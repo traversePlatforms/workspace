@@ -494,7 +494,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-26.1';
+  var BUILD = '2026-11-28.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1665,8 +1665,10 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     bar.appendChild(eb); if (!research()) bar.appendChild(rb); ct.appendChild(bar);   /* the research account corrects, never removes */
     eb.addEventListener('click', function () { var o = ct.querySelector('.cform'); if (o) { o.remove(); return; } ct.appendChild(editForm(r, p, nm)); var i = ct.querySelector('.cform input'); if (i) i.focus(); });
     rb.addEventListener('click', function () {
-      if (!confirm('Remove ' + nm + ' from ' + r.name + '?\n\nThey come off the card and the email lists. The record keeps a note of who they were' + (p.dnc ? ', and they stay on the Don’t contact list.' : '.'))) return;
-      save('contactdel', { id: r.id, key: p.key, n: p.kn || 0 }, 'Removed ' + nm);
+      removeAsk('Remove ' + nm + ' from ' + r.name + '?', 'They come off the card and the email lists. The record keeps a note of who they were' + (p.dnc ? ', and they stay on the Don’t contact list.' : '.'),
+        p.dnc || !p.key ? null : 'Don’t contact them again (blocks email from the desk and the blasts)', function (dnc) {
+          return save('contactdel', { id: r.id, key: p.key, n: p.kn || 0, dnc: dnc }, 'Removed ' + nm + (dnc ? ', marked Don’t contact' : ''));
+        });
     });
     return bar;
   }
@@ -2032,9 +2034,27 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     var src = el('small', null, 'From Peak’s sponsorship tracker, sent by Nneka on 25 Oct 2026.'); src.style.cssText = 'display:block;color:var(--soft);margin-top:8px'; s.appendChild(src);
     return s;
   }
+  /* the Remove confirm (2026-11-28, Matthew: "going forward lets prompt that message on removal"): Remove asks once, with "Don't contact them
+     again" ticked; untick it to only remove. dncLabel null: no tick (nobody on the card to mark, or they are marked already). fn(dnc) saves. */
+  function removeAsk(title, text, dncLabel, fn) {
+    var sh = sheet(title), cb = null; sh.box.classList.add('rmask'); sh.box.appendChild(el('p', null, text));
+    if (dncLabel) {
+      var box = el('div', 'tmtick'), lab = el('label'); cb = el('input'); cb.type = 'checkbox'; cb.checked = true; cb.setAttribute('data-rm', 'dnc');
+      lab.appendChild(cb); lab.appendChild(el('span', null, dncLabel)); box.appendChild(lab);
+      box.appendChild(el('small', null, 'Until someone presses Allow contact again on purpose. Bring back does not undo it.')); sh.box.appendChild(box);
+    }
+    var row = el('div', 'seg'), go = el('button', 'btn', 'Remove'), no = el('button', 'btn ghost', 'Cancel'); row.style.marginTop = '12px';
+    go.type = 'button'; no.type = 'button'; go.setAttribute('data-rm', 'go'); no.setAttribute('data-rm', 'cancel'); row.appendChild(go); row.appendChild(no); sh.box.appendChild(row);
+    no.addEventListener('click', sh.close);
+    go.addEventListener('click', function () { go.disabled = true; var d = !!(cb && cb.checked); sh.close(); fn(d); });
+    go.focus();
+  }
   function removeRec(r) {
-    if (!confirm('Remove ' + r.name + (isX() ? ' from the Expo leads?' : ' from the desk?') + '\n\nIts touches, notes and history are kept, and you can bring it back from Removed.')) return;
-    save('del', { id: r.id }, 'Removed: ' + r.name).then(function (j) { if (j && j.ok) { S.sel = null; draw(); } });
+    var marks = (r.people || []).filter(function (p) { return p.key && !p.dnc; }).length;
+    removeAsk('Remove ' + r.name + (isX() ? ' from the Expo leads?' : ' from the desk?'), 'Its touches, notes and history are kept, and you can bring it back from Removed.',
+      marks ? 'Don’t contact ' + (marks === 1 ? 'the person' : 'the ' + marks + ' people') + ' on this card again (blocks email from the desk and the blasts)' : null, function (dnc) {
+        return save('del', { id: r.id, dnc: dnc }, 'Removed: ' + r.name + (dnc ? ' (Don’t contact marked)' : '')).then(function (j) { if (j && j.ok) { S.sel = null; draw(); } });
+      });
   }
 
   /* ---- looked up: what the company's website shows (2026-10-24) ---- */

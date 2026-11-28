@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-11-26.1';   /* Reply all in the Inbox (desk-inbox.php inOthers; the Peak email sender's pmCcList) */
+const BUILD = '2026-11-28.1';   /* Remove asks "Don't contact them again" (ticked): del / contactdel take dnc */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
@@ -774,10 +774,16 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             return ['ok' => true, 'key' => $y ? $y[2] : ''];
         }
         /* remove a person from the card (2026-11-18); the log keeps them */
+        /* 2026-11-28 (Matthew): dnc: true (the confirm's tick, on by default) writes their Don't contact first, in the same save, so the
+           block outlives the person on the card (the mark stays on the record; contactDelRow then keeps their email and phone out of the row) */
         case 'contactdel': {
-            $R = needRec($X, $w, $id); $row = contactDelRow($w, $R, clean($body['key'] ?? '', 200), max(0, (int) ($body['n'] ?? 0)), $ME, $now);
+            $R = needRec($X, $w, $id); $ck = clean($body['key'] ?? '', 200); $cn = max(0, (int) ($body['n'] ?? 0)); $rows = [];
+            if (!empty($body['dnc']) && contactAt($R, $ck, $cn)) foreach (dncKeysOf($R, $ck) as $k) if (!isset(($R['dnc'] ?? [])[$k])) {
+                $rows[] = ['t' => $T['dnc'], 'id' => $id, 'key' => $k, 'on' => true, 'why' => 'Removed from the card', 'by' => $ME, 'at' => $now]; $R['dnc'][$k] = ['why' => 'Removed from the card'];
+            }
+            $row = contactDelRow($w, $R, $ck, $cn, $ME, $now);
             if (!$row) fail('That contact is not on this card any more. Reload and try again.', 404);
-            commit($w, [$row]); return ['ok' => true];
+            $rows[] = $row; commit($w, $rows); return ['ok' => true, 'dnc' => count($rows) - 1];
         }
         /* Don't contact (2026-11-18): this person asked not to be contacted. Their call, text and email buttons go, and the email sender skips
            them. on: false takes it off again. */
@@ -849,7 +855,17 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             return ['ok' => true, 'id' => $nid];
         }
         /* take a company off the desk (2026-10-24); everything stays in the log, and it can come back */
-        case 'del': { needRec($X, $w, $id); commit($w, [['t' => $T['del'], 'id' => $id, 'by' => $ME, 'at' => $now]]); return ['ok' => true]; }
+        /* 2026-11-28 (Matthew): dnc: true (the confirm's tick, on by default) marks everyone on the card Don't contact in the same save, each
+           with its own row. Bring back leaves those marks: they come off only by Allow contact again. */
+        case 'del': {
+            $R = needRec($X, $w, $id); $rows = [];
+            if (!empty($body['dnc'])) {
+                $P = people($w, $R + ['scan' => $w === 'sponsor' ? (jread('scans.json', [])[$id] ?? []) : []]); $seen = [];
+                foreach ($P as $p) { $k = (string) ($p['key'] ?? ''); if ($k === '' || isset($seen[$k]) || isset(($R['dnc'] ?? [])[$k])) continue; $seen[$k] = 1;
+                    $rows[] = ['t' => $T['dnc'], 'id' => $id, 'key' => $k, 'on' => true, 'why' => 'Removed with the company', 'by' => $ME, 'at' => $now]; }
+            }
+            $rows[] = ['t' => $T['del'], 'id' => $id, 'by' => $ME, 'at' => $now]; commit($w, $rows); return ['ok' => true, 'dnc' => count($rows) - 1];
+        }
         case 'back': {
             $R = needRec($X, $w, $id, true); if (empty($R['off'])) fail($w === 'expo' ? 'That lead is in the Expo leads already.' : 'That company is on the desk already.');
             commit($w, [['t' => $T['back'], 'id' => $id, 'by' => $ME, 'at' => $now]]); return ['ok' => true];

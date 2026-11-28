@@ -520,6 +520,16 @@ function contactDelRow(string $w, array $R, string $key, int $n, string $by, int
     if (!empty($c['dnc']) || isset(($R['dnc'] ?? [])[$key])) unset($was['email'], $was['phone']);
     return ['t' => W($w)['T']['contactdel'], 'id' => (string) $R['id'], 'key' => $key, 'n' => $n, 'was' => $was, 'by' => $by, 'at' => $at];
 }
+/* the Don't contact keys for one person (2026-11-28): their own key, plus 'e:<address>' for any email on their entries (an email added to a
+   name-only person sits on an "add the new details to" entry) so the address stays on the no-contact list after they come off the card */
+function dncKeysOf(array $R, string $key): array {
+    $o = $key !== '' ? [$key => 1] : [];
+    foreach (['contacts', 'added'] as $f) foreach (($R[$f] ?? []) as $c) {
+        if (personKey($c) !== $key && (string) ($c['of'] ?? '') !== $key) continue;
+        $e = strtolower(trim((string) (($c['email'] ?? '') !== '' ? $c['email'] : ($c['dncEmail'] ?? '')))); if ($e !== '') $o['e:' . $e] = 1;
+    }
+    return array_map('strval', array_keys($o));
+}
 /* a company name as the duplicate check compares it (Sixfold's lead doubles, 2026-11-18): case, punctuation, "&" and the legal endings
    (Inc, LLC, Co ...) do not make two companies different */
 function normName(string $n): string {

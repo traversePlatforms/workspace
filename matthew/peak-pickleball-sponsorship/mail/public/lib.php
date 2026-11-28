@@ -503,7 +503,17 @@ function pmSkipNow(array $p, array $set): string {
     $w = pmWorld($p); $all = pmDeskRecs($w, true);
     if ($all === null) return 'the Peak desk could not be read';
     $R = $all[$p['org']] ?? null; if (!$R) return 'no longer on the desk';
-    $c = pmCompanySkip($w, $R, $set, pmNow()); return $c === '' ? '' : pmSkipWhy($w, $c, $R);
+    $c = pmCompanySkip($w, $R, $set, pmNow()); if ($c !== '') return pmSkipWhy($w, $c, $R);
+    $o = $w === 'expo' ? 'sponsor' : 'expo'; $no = pmDeskNoContact($w === 'sponsor' ? $all : pmDeskRecs($o), $w === 'expo' ? $all : pmDeskRecs($o));
+    return isset($no[strtolower(trim((string) ($p['to'] ?? '')))]) ? PM_DNC : '';
+}
+/** 2026-11-28: the addresses marked Don't contact anywhere on the desk (both lists, removed companies and removed people included: the mark
+    stays on the record), as [address => 1]. A person marked on one card is never emailed from another card or a website scan. */
+const PM_DNC = 'marked Don\'t contact on the desk';
+function pmDeskNoContact(?array $SP, ?array $XP): array {
+    $o = []; if (!function_exists('deskNoContactOf')) return $o;
+    foreach ([(array) $SP, (array) $XP] as $A) foreach ($A as $R) foreach (deskNoContactOf((array) $R) as $e) $o[strtolower($e)] = 1;
+    return $o;
 }
 
 /** both lists as the desk has them now: ['lists' => [list => [person ...]], 'left' => [list => [[name, why, code] ...]], 'skips' => [list =>
@@ -518,12 +528,14 @@ function pmImport(array $set): array {
     /* the addresses of current Peak sponsors (the Peak sponsors tab): never emailed from either list */
     $peakMail = [];
     foreach ($SP as $R) if (($R['list'] ?? '') === 'renew') foreach (array_merge((array) ($R['contacts'] ?? []), (array) ($R['added'] ?? [])) as $c) if (!empty($c['email'])) $peakMail[strtolower((string) $c['email'])] = (string) ($R['name'] ?? '');
-    $add = function (string $list, string $org, string $kind, string $company, string $town, array $cands) use (&$lists, &$used, $perOrg, $peakMail): int {
+    $noC = pmDeskNoContact($SP, $XP);
+    $add = function (string $list, string $org, string $kind, string $company, string $town, array $cands) use (&$lists, &$used, $perOrg, $peakMail, $noC): int {
         $n = 0; $seen = [];
         foreach ($cands as $c) {
             $to = strtolower(trim((string) $c['email'])); if ($to === '' || isset($seen[$to])) continue; $seen[$to] = 1;
             $flags = []; if (pmGeneric($to)) $flags[] = 'generic'; if (!empty($c['guess'])) $flags[] = 'guessed';
             $bad = pmAddrBad($to);
+            if ($bad === '' && isset($noC[$to])) $bad = PM_DNC;
             if ($bad === '' && isset($peakMail[$to])) $bad = 'a contact at a current Peak sponsor (' . $peakMail[$to] . ')';
             if ($bad === '' && !pmMxOk($to)) $bad = 'its domain cannot take mail';
             $hold = $bad;

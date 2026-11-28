@@ -489,6 +489,64 @@ try {
   D = await b('data'); const s1 = snap(); php(['rebuild']); D = await b('data');
   ok(snap() === s1, 'php desk.php rebuild gives the same people, changes and Don’t contact marks');
 
+  console.log('Remove asks "Don’t contact them again" (2026-11-28, Matthew: "going forward lets prompt that message on removal")');
+  {
+    const R1 = NEW[36], R2 = NEW[37], R3 = NEW[38];
+    const imh = () => JSON.parse(execFileSync('php', ['-r', 'require getenv("LIB"); $r = pmImport(["perOrg" => 3, "deskSkip" => false]); $o = []; foreach ($r["lists"] as $k => $ps) foreach ($ps as $p) $o[$p["to"]] = $p["hold"]; echo json_encode($o);'],
+      { encoding: 'utf8', env: { ...env, LIB: join(ROOT, 'mail/public/lib.php'), PEAK_MAIL_DATA: MD, PEAK_DESK_DATA: LD, PEAK_DESK_STORE: join(WEB, 'api/desk-store.php'), PEAK_MAIL_MX: 'skip' } }));
+    const skipNow = (to, org) => execFileSync('php', ['-r', 'require getenv("LIB"); echo pmSkipNow(["to" => getenv("TO"), "org" => getenv("ORG"), "kind" => "lead"], ["deskSkip" => false]);'],
+      { encoding: 'utf8', env: { ...env, LIB: join(ROOT, 'mail/public/lib.php'), PEAK_MAIL_DATA: MD, PEAK_DESK_DATA: LD, PEAK_DESK_STORE: join(WEB, 'api/desk-store.php'), PEAK_MAIL_MX: 'skip', TO: to, ORG: org } });
+    await b('contact', { world: 'sponsor', id: R1.id, name: 'Rae Remove', role: 'Owner', email: 'rae@removed.example', phone: '719-555-0141', keep: 1 });
+    await b('contact', { world: 'sponsor', id: R1.id, name: 'Nico Nameonly' });
+    D = await b('data'); const pk = find('sponsor', R1.id).people.filter((p) => p.key && !p.dnc).map((p) => p.key);
+    const before = lines('events.log').length;
+    const rd = await b('del', { world: 'sponsor', id: R1.id, dnc: true });
+    const rows = lines('events.log').slice(before).map((l) => JSON.parse(l));
+    ok(rd.ok && rd.dnc === pk.length && pk.length >= 2 && rows.length === pk.length + 1 && rows.slice(0, -1).every((r) => r.t === 'dnc' && r.on === true && r.why === 'Removed with the company' && r.by === 'Test Seller') && rows[rows.length - 1].t === 'leaddel',
+      'Remove a company with the tick: one Don’t contact row per person on the card, then the Remove, in one save');
+    let rw = rawOf('sponsor', R1.id);
+    ok(pk.every((k) => rw.R.dnc[k]) && rw.no.includes('rae@removed.example') && !JSON.stringify([rw.R.contacts, rw.R.added]).includes('"email":"rae@removed.example"'), 'every person is marked on the record, their emails are hidden, and deskNoContact() lists the address');
+    ok((await b('back', { world: 'sponsor', id: R1.id })).ok, 'Bring back');
+    D = await b('data'); rw = rawOf('sponsor', R1.id);
+    ok(pk.every((k) => rw.R.dnc[k]) && find('sponsor', R1.id).people.filter((p) => pk.includes(p.key)).every((p) => p.dnc && p.email === '' && p.phone === '') && rw.no.includes('rae@removed.example'), 'Bring back leaves the Don’t contact marks (they come off only by Allow contact again)');
+    let ih = imh(); ok(!('rae@removed.example' in ih), 'the email sender’s import leaves them out after Bring back');
+    /* the same address on another card (Keep both): the blasts hold it there too */
+    ok((await b('contact', { world: 'sponsor', id: R3.id, name: 'Rae Elsewhere', email: 'rae@removed.example', keep: 1 })).ok, 'the same address added on another company (Keep both)');
+    ih = imh(); ok(ih['rae@removed.example'] === 'marked Don\'t contact on the desk', 'the blasts hold it on the other card too: "marked Don’t contact on the desk"');
+    ok(skipNow('rae@removed.example', R3.id) === 'marked Don\'t contact on the desk' && skipNow('someone.else@example.com', R3.id) === '', 'and the check just before each email says the same (pmSkipNow); anyone else goes');
+    await b('contactdel', { world: 'sponsor', id: R3.id, key: 'e:rae@removed.example', n: 0, dnc: false });
+    ok((await b('dnc', { world: 'sponsor', id: R1.id, key: 'e:rae@removed.example', on: false })).ok && !rawOf('sponsor', R1.id).no.includes('rae@removed.example'), 'Allow contact again on purpose takes it off');
+    /* without the tick: only the Remove */
+    const b2 = lines('events.log').length; const rd2 = await b('del', { world: 'sponsor', id: R2.id, dnc: false });
+    ok(rd2.ok && rd2.dnc === 0 && lines('events.log').length === b2 + 1 && JSON.parse(lines('events.log').pop()).t === 'leaddel', 'untick it: only the Remove is written');
+    await b('back', { world: 'sponsor', id: R2.id });
+    /* a person, with the tick */
+    await b('contact', { world: 'sponsor', id: R2.id, name: 'Dana Drop', role: 'Manager', email: 'dana@drop.example', phone: '719-555-0142', keep: 1 });
+    const b3 = lines('events.log').length; const cd = await b('contactdel', { world: 'sponsor', id: R2.id, key: 'e:dana@drop.example', n: 0, dnc: true });
+    const rows3 = lines('events.log').slice(b3).map((l) => JSON.parse(l)); D = await b('data'); rw = rawOf('sponsor', R2.id);
+    ok(cd.ok && cd.dnc === 1 && rows3.length === 2 && rows3[0].t === 'dnc' && rows3[0].key === 'e:dana@drop.example' && rows3[0].why === 'Removed from the card' && rows3[1].t === 'contactdel' && !('email' in rows3[1].was) && !('phone' in rows3[1].was) && rows3[1].was.role === 'Manager',
+      'Remove a person with the tick: the Don’t contact row first, then the Remove (their email and phone stay out of it)');
+    ok(!find('sponsor', R2.id).people.some((p) => p.name === 'Dana Drop') && rw.R.dnc['e:dana@drop.example'] && rw.no.includes('dana@drop.example'), 'off the card, and the block survives them (deskNoContact() lists the address)');
+    /* a name-only person whose email came on an "add the new details to" entry: the address is blocked too */
+    await b('contact', { world: 'sponsor', id: R2.id, name: 'Olly Of' });
+    await b('contact', { world: 'sponsor', id: R2.id, name: '', email: 'olly@of.example', of: 'n:olly of' });
+    const cd2 = await b('contactdel', { world: 'sponsor', id: R2.id, key: 'n:olly of', n: 0, dnc: true }); rw = rawOf('sponsor', R2.id);
+    ok(cd2.ok && cd2.dnc === 2 && rw.R.dnc['n:olly of'] && rw.R.dnc['e:olly@of.example'] && rw.no.includes('olly@of.example') && !JSON.stringify(rw.R.added).includes('olly@of.example'), 'a name-only person with an added email: both marks, so the address stays blocked once they are off the card');
+    const cd3 = await b('contactdel', { world: 'sponsor', id: R2.id, key: 'e:dana@drop.example', n: 0, dnc: true });
+    ok(cd3._status === 404 && lines('events.log').slice(-1)[0].includes('olly'), 'removing someone not there (any more) writes nothing, the tick included');
+    /* expo, and the expo-only account */
+    const XR = D.expo.recs.find((r) => !r.off && r.people.some((p) => p.key && !p.dnc) && r.name !== 'Tri-Lakes Chamber of Commerce' && !r.people.some((p) => /fixed/.test(p.email || '')));
+    const xk = XR.people.filter((p) => p.key && !p.dnc).map((p) => p.key);
+    const xd = await ex('del', { world: 'expo', id: XR.id, dnc: true }); const xrw = rawOf('expo', XR.id);
+    ok(xd.ok && xd.dnc === new Set(xk).size && xk.every((k) => xrw.R.dnc[k]) && lines('expo-events.log').slice(-1 - xd.dnc).every((l) => /"t":"x(dnc|del)"/.test(l)), 'expo: the expo-only account’s Remove marks everyone too (xdnc rows, then xdel)');
+    ok((await ex('back', { world: 'expo', id: XR.id })).ok && xk.every((k) => rawOf('expo', XR.id).R.dnc[k]), 'expo: Bring back keeps the marks');
+    for (const k of new Set(xk)) await b('dnc', { world: 'expo', id: XR.id, key: k, on: false });   /* as it was, for the screens below */
+    ok((await cc('del', { world: 'sponsor', id: R3.id, dnc: true }))._status === 403, 'Claude Check: refused');
+    const s1 = JSON.stringify([rawOf('sponsor', R1.id).R.dnc, rawOf('sponsor', R2.id).R.dnc, rawOf('sponsor', R2.id).no]); php(['rebuild']);
+    ok(JSON.stringify([rawOf('sponsor', R1.id).R.dnc, rawOf('sponsor', R2.id).R.dnc, rawOf('sponsor', R2.id).no]) === s1, 'php desk.php rebuild gives the same marks');
+    D = await b('data');
+  }
+
   console.log('The end-of-day email (OFF until an admin turns it on)');
   const MAILF = join(LD, 'mail-out.jsonl'), envM = { ...env, DESK_MAIL_FILE: MAILF };
   const eod = (args, now) => execFileSync('php', [join(WEB, 'api/desk.php'), 'eod', ...args], { encoding: 'utf8', env: now ? { ...envM, DESK_NOW: String(now) } : envM });
@@ -1915,8 +1973,9 @@ try {
   ok(await jsUntil(`/already on the desk/.test(document.querySelector('.sheet').textContent)`), '+ Add a sponsor: a company already on the desk is offered instead');
   await js(`(()=>{const i=document.querySelector('.sheet input');i.value='Sheet Sponsor LLC';i.dispatchEvent(new Event('input'));[...document.querySelectorAll('.sheet button')].find(b=>b.textContent==='Add the sponsor').click();return 1})()`); await sleep(900);
   ok(await jsUntil(`!document.querySelector('.sheet')&&/Sheet Sponsor LLC/.test(document.querySelector('main').textContent)`), 'the new sponsor is listed under Signed'); await shot('desk-signed.png');
-  await js(`(()=>{const c=[...document.querySelectorAll('main .card')].find(c=>/Sheet Sponsor LLC/.test(c.textContent));[...c.querySelectorAll('button')].find(b=>b.textContent==='Remove').click();return 1})()`); await sleep(900);
-  ok(!/Sheet Sponsor LLC/.test(await text()), 'Remove takes it off Signed');
+  await js(`(()=>{const c=[...document.querySelectorAll('main .card')].find(c=>/Sheet Sponsor LLC/.test(c.textContent));[...c.querySelectorAll('button')].find(b=>b.textContent==='Remove').click();return 1})()`); await sleep(300);
+  await click('.sheet.rmask [data-rm="go"]', 900);
+  ok(!/Sheet Sponsor LLC/.test(await text()), 'Remove (after its confirm) takes it off Signed');
   await tab('leads'); await sub('removed');
   ok(/Sheet Sponsor LLC/.test(await text()), 'Leads › Removed lists it');
   await js(`(()=>{const r=[...document.querySelectorAll('main .row')].find(r=>/Sheet Sponsor LLC/.test(r.textContent));r.querySelector('button').click();return 1})()`); await sleep(900);
@@ -1997,7 +2056,11 @@ try {
   await sub('all'); await clickText('.shead button', '/Add an expo lead/', 200);
   await js(`(()=>{const i=document.querySelectorAll('.addcard input');i[0].value='Screen Expo Co';i[1].value='Senior expos';[...document.querySelectorAll('.addcard button')].find(b=>b.textContent==='Add').click();return 1})()`); await sleep(1000);
   ok(await jsUntil(`/Screen Expo Co/.test(document.querySelector('.detail h2').textContent)`) && !(await b('data')).sponsor.recs.some((r) => r.name === 'Screen Expo Co'), '+ Add an expo lead opens it, and it never reaches the sponsors');
-  await clickText('.detail button', '/Remove this lead/', 900);
+  await clickText('.detail button', '/Remove this lead/', 400);
+  ok(await js(`(()=>{const s=document.querySelector('.sheet.rmask');return !!s&&/Remove Screen Expo Co from the Expo leads\\?/.test(s.textContent)&&!s.querySelector('[data-rm="dnc"]')&&!!s.querySelector('[data-rm="go"]')&&!!s.querySelector('[data-rm="cancel"]')})()`), 'Remove asks first, on the page (no tick: nobody on the card to mark)');
+  await click('.sheet.rmask [data-rm="cancel"]', 300);
+  ok(!(await js(`!!document.querySelector('.sheet.rmask')`)) && !(await b('data')).expo.removed.some((r) => r.name === 'Screen Expo Co'), 'Cancel: nothing removed');
+  await clickText('.detail button', '/Remove this lead/', 400); await click('.sheet.rmask [data-rm="go"]', 900);
   ok((await b('data')).expo.removed.some((r) => r.name === 'Screen Expo Co'), 'Remove this lead takes it out (to Removed)');
   await tab('more'); await sub('ref'); ok(await jsUntil(`/Douglas County Fairgrounds/.test(document.querySelector('.xvenues').textContent)`), 'the competing venues table');
   await js(`(()=>{localStorage.removeItem('peakdesk.theme');window.__lookApply();return 1})()`); await sleep(300); await tab('leads');
@@ -2026,10 +2089,13 @@ try {
   ok(pf.wide <= 1 && pf.fits && !pf.sm.length, 'on a phone the Edit form fits and Edit, Remove and Save are finger-sized' + (pf.wide <= 1 && pf.fits && !pf.sm.length ? '' : ': ' + JSON.stringify(pf)));
   await js(`document.querySelector(${JSON.stringify(scSel('e:screen@example.com'))}).scrollIntoView({block:'center'})`); await sleep(150); await shot('contact-edit-phone.png');
   await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200);
-  await js(`window.__cf=window.confirm;window.confirm=()=>true`);
-  await click(scSel('e:screen@example.com') + ' [data-act="cdel"]', 1500);
-  await js(`window.confirm=window.__cf`);
+  await click(scSel('e:screen@example.com') + ' [data-act="cdel"]', 400);
+  const rq = await js(`(()=>{const s=document.querySelector('.sheet.rmask'),c=s&&s.querySelector('[data-rm="dnc"]');return {t:s?s.textContent:'',on:!!c&&c.checked}})()`);
+  ok(/Remove Screen Person from/.test(rq.t) && rq.on && /Don’t contact them again \(blocks email from the desk and the blasts\)/.test(rq.t), 'Remove on a person asks "Don’t contact them again", ticked');
+  await shot('remove-ask-desktop.png');
+  await click('.sheet.rmask [data-rm="go"]', 1500);
   ok(await jsUntil(`!document.querySelector(${JSON.stringify(scSel('e:screen@example.com'))})&&/Contact removed: Screen Person/.test(document.querySelector('.detail .tl').textContent)`), 'Remove (after a confirm): off the card, and the Activity says so');
+  ok(rawOf('sponsor', E1.id).no.includes('screen@example.com'), 'and with the tick left on they are marked Don’t contact (deskNoContact() lists them)');
   /* phone */
   await world('sponsor'); await tab('today');
   await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
@@ -2041,6 +2107,13 @@ try {
   const ph = await js(`(()=>{const d=document.querySelector('.detail');const small=[...d.querySelectorAll('.qb button,.seg button,.btn')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<40).map(b=>b.textContent);return {fixed:getComputedStyle(d).position==='fixed',wide:d.scrollWidth-d.clientWidth,small}})()`);
   ok(ph.fixed && ph.wide <= 1 && !ph.small.length, 'on a phone a card opens full screen, fits, buttons finger-sized' + (ph.fixed && ph.wide <= 1 && !ph.small.length ? '' : ': ' + JSON.stringify(ph)));
   await shot('phone-card.png');
+  /* the Remove confirm on a phone (2026-11-28): it fits, the tick and its two buttons are finger-sized; Cancel leaves the company */
+  const rmName = await js(`document.querySelector('.detail h2').textContent`);
+  await clickText('.detail button', '/Remove this company/', 400);
+  const rmq = await js(`(()=>{const s=document.querySelector('.sheet.rmask');if(!s)return null;const r=s.getBoundingClientRect(),W=document.documentElement.clientWidth;const sm=[...s.querySelectorAll('[data-rm="go"],[data-rm="cancel"]')].filter(b=>b.getBoundingClientRect().height<36).map(b=>b.textContent);return {fits:r.left>=0&&r.right<=W+1,sm,tick:!!s.querySelector('[data-rm="dnc"]')}})()`);
+  ok(rmq && rmq.fits && !rmq.sm.length, 'on a phone the Remove confirm fits and Remove and Cancel are finger-sized' + (rmq && rmq.fits && !rmq.sm.length ? '' : ': ' + JSON.stringify(rmq)));
+  await shot('remove-ask-phone.png'); await click('.sheet.rmask [data-rm="cancel"]', 300);
+  ok((await b('data')).sponsor.recs.some((r) => r.name === rmName), 'Cancel on a phone: still on the desk');
   await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200);
 
   console.log('Tour confirmations on the screen');
