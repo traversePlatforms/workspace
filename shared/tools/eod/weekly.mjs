@@ -52,6 +52,9 @@ function collect() {
   raw.reads = tryJson('server reads', () => sg('reads.php', [START, END]));
   // 29 Nov 2026 (Matthew): Traverse's Google Business Profile, read only, through the Traverse login's business.manage sign-in
   raw.gbpTraverse = tryJson('Google Business Profile', () => sg('gbp-week.php', [START, END, "'Traverse Platforms'"]));
+  // 29 Nov 2026: Sixfold 365 and Surge profiles too, once the Traverse login owns them (Matthew: manage everything from Traverse)
+  raw.gbpSixfold = tryJson('Google Business Profile', () => sg('gbp-week.php', [START, END, "'Sixfold 365'"]));
+  raw.gbpSurge = tryJson('Google Business Profile', () => sg('gbp-week.php', [START, END, "'Surge Inc'"]));
   try { raw.profitLine = sg(null, ['cd ~/www/traverseplatforms.com/sixfold-tools && php profit-check.php --line']); } catch (e) { raw.profitLine = { error: 'profit-check.php did not answer' }; }
   // Stripe: the J.A.R.V.I.S. money summary's own read (GET /v1/balance and this month's charges), into the eod folder so the Assistant's
   // copy is not touched. The key stays in ~/.ssh; only dollars come back.
@@ -87,7 +90,7 @@ const usd = (v) => (v < 0 ? '-' : '') + '$' + Math.abs(Math.round(v)).toLocaleSt
 const usd2 = (v) => (v < 0 ? '-' : '') + '$' + Math.abs(v).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (v, u) => (v == null ? '' : u === '$' ? usd(v) : u === '$2' ? usd2(v) : u === '%' ? Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 }) + '%' : Number(v).toLocaleString('en-US', { maximumFractionDigits: 1 }));
 function build(raw, prev) {
-  const S = { sixfold: [], traverse: [], peak: [] };
+  const S = { sixfold: [], traverse: [], peak: [], surge: [] };
   const err = (x) => x && x.error;
   const P = prev && prev.raw ? prev.raw : null;
   const prevNote = prev ? (prev.exact ? '' : ` (compared with the ${shortDay(prev.day)} snapshot)`) : '';
@@ -152,17 +155,19 @@ function build(raw, prev) {
   site('traverse', 'traverseplatforms.com', S.traverse);
   metaRows(S.traverse, 'traverse', 'Traverse', false);
   const rd = raw.reads || {};
-  { // Traverse's Google Business Profile (gbp-week.php). Google posts each day about 3 days late, so this week is partial until then.
-    const g = raw.gbpTraverse || {};
-    if (g.error || !g.this) S.traverse.push({ label: 'Google profile', src: 'Google Business Profile API (gbp-week.php)', na: `not available yet (${g.error || 'no answer'})` });
-    else {
-      const lag = g.complete ? `Google's numbers are in up to ${g.complete}; later days fill in over about 3 days` : 'Google had no numbers yet for these days';
-      S.traverse.push({ label: 'Google profile views', src: `Google Business Profile, Search + Maps, phone + computer. ${lag}`, last: g.last.views, this: g.this.views, better: 'up' });
-      S.traverse.push({ label: 'Google profile website clicks', src: 'Google Business Profile', last: g.last.website, this: g.this.website, better: 'up' });
-      S.traverse.push({ label: 'Google profile calls', src: 'Google Business Profile (call button taps)', last: g.last.calls, this: g.this.calls, better: 'up' });
-      S.traverse.push({ label: 'Google reviews', src: `Google Business Profile: new reviews in the week (${g.reviews && g.reviews.total ? `${g.reviews.total} in all, average ${Number(g.reviews.average).toFixed(1)}` : 'none yet'})`, last: (g.reviews && g.reviews.last) || 0, this: (g.reviews && g.reviews.this) || 0, better: 'up' });
-    }
-  }
+  // Google Business Profiles (gbp-week.php), read only through the Traverse login. Google posts each day about 3 days late.
+  const gbpRows = (g, list) => {
+    g = g || {};
+    if (g.error || !g.this) { list.push({ label: 'Google profile', src: 'Google Business Profile API (gbp-week.php)', na: `not available yet (${g.error || 'no answer'})` }); return; }
+    const lag = g.complete ? `Google's numbers are in up to ${g.complete}; later days fill in over about 3 days` : 'Google had no numbers yet for these days';
+    list.push({ label: 'Google profile views', src: `Google Business Profile, Search + Maps, phone + computer. ${lag}`, last: g.last.views, this: g.this.views, better: 'up' });
+    list.push({ label: 'Google profile website clicks', src: 'Google Business Profile', last: g.last.website, this: g.this.website, better: 'up' });
+    list.push({ label: 'Google profile calls', src: 'Google Business Profile (call button taps)', last: g.last.calls, this: g.this.calls, better: 'up' });
+    list.push({ label: 'Google reviews', src: `Google Business Profile: new reviews in the week (${g.reviews && g.reviews.total ? `${g.reviews.total} in all, average ${Number(g.reviews.average).toFixed(1)}` : 'none yet'})`, last: (g.reviews && g.reviews.last) || 0, this: (g.reviews && g.reviews.this) || 0, better: 'up' });
+  };
+  gbpRows(raw.gbpTraverse, S.traverse);
+  gbpRows(raw.gbpSixfold, S.sixfold);
+  gbpRows(raw.gbpSurge, S.surge);
   if (rd.demos && !rd.demos.error) S.traverse.push({ label: 'Demo bookings', src: `the website's /demo/ page bookings, by the day booked (cancelled: ${rd.demos.this.cancelled} this week, ${rd.demos.last.cancelled} last week; ${rd.demos.allTime} ever)`, last: rd.demos.last.booked, this: rd.demos.this.booked, better: 'up' });
   else S.traverse.push({ label: 'Demo bookings', src: 'traverse-site-private/bookings.json', na: `not available yet (${(rd.demos && rd.demos.error) || rd.error || 'no answer'})` });
   if (rd.installs && !rd.installs.error) {
@@ -326,6 +331,7 @@ function render(snap) {
     section('Sixfold 365', S.sixfold),
     section('Traverse', S.traverse),
     section('Peak Pickleball: outreach and sponsor desk', S.peak),
+    S.surge && S.surge.length ? section('Surge', S.surge) : '',
     S.peakClub ? clubSection(S.peakClub, snap.raw.peakScore && !snap.raw.peakScore.error ? snap.raw.peakScore : null) : '',
     `<div class="foot">Week ${esc(longDay(snap.start, { weekday: 'short', day: 'numeric', month: 'short' }))} to ${esc(longDay(snap.end, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }))}, compared with the 7 days before it, Colorado time. Every number above comes from the source named under it, read only; ${na} metric${na === 1 ? ' has' : 's have'} no source yet and ${na === 1 ? 'says' : 'say'} why. Collected ${esc(new Date(snap.raw.collectedAt).toLocaleString('en-US', { timeZone: 'America/Denver', dateStyle: 'medium', timeStyle: 'short' }))} MT by shared/tools/eod/weekly.mjs; snapshot weekly-${esc(snap.end)}.json in ProjectBackup/eod. Sixfold figures are company numbers: keep this inside the company. Surge's numbers are not in this report.</div>`,
   ].join('\n\n');
