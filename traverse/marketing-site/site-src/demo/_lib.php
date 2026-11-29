@@ -47,12 +47,16 @@ function fail(string $m, int $code = 400): never { http_response_code($code); ou
 function client_ip(): string { return (string) ($_SERVER['REMOTE_ADDR'] ?? ''); }
 function append_line(string $f, array $row): void { @file_put_contents($f, json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); }
 
-function clean_fields(array $in, array $max): array {
+/* 29 Nov 2026 (code review): only $multiline fields (the notes box) keep their line breaks. A one-line field used to keep them too, and
+   the company goes into the email's Subject and the invite: a line break there started a new header, so a form post could put its own
+   words into the confirmation that goes out from our mailbox. */
+function clean_fields(array $in, array $max, array $multiline = ['notes']): array {
     $o = [];
     foreach ($max as $k => $n) {
-        $v = (string) ($in[$k] ?? '');
-        $v = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $v);
-        $v = trim(preg_replace('/[ \t]+/', ' ', $v));
+        $v = is_scalar($in[$k] ?? '') ? (string) ($in[$k] ?? '') : '';
+        $v = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', $v);
+        if (!in_array($k, $multiline, true)) $v = (string) preg_replace('/[\r\n]+/', ' ', $v);
+        $v = trim((string) preg_replace('/[ \t]+/', ' ', $v));
         $o[$k] = mb_substr($v, 0, $n);
     }
     return $o;
@@ -77,7 +81,10 @@ function with_bookings(callable $fn): array {
     flock($fp, LOCK_EX);
     $all = json_decode((string) stream_get_contents($fp), true); if (!is_array($all)) $all = [];
     $res = $fn($all);
-    ftruncate($fp, 0); rewind($fp); fwrite($fp, json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); fflush($fp);
+    $json = json_encode($all, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    /* 29 Nov 2026 (code review): a list that will not encode used to be written as an empty file, losing every booking */
+    if ($json === false) { flock($fp, LOCK_UN); fclose($fp); fail('The booking could not be saved. Please email hello@traverseplatforms.com.', 500); }
+    ftruncate($fp, 0); rewind($fp); fwrite($fp, $json); fflush($fp);
     flock($fp, LOCK_UN); fclose($fp);
     return $res;
 }
@@ -126,13 +133,14 @@ function ics(array $c, array $b, string $method): string {
     $tz = new DateTimeZone($c['timezone']); $utc = new DateTimeZone('UTC');
     $s = (new DateTimeImmutable($b['date'] . ' ' . $b['time'], $tz))->setTimezone($utc);
     $e = $s->modify('+' . (int) $b['minutes'] . ' minutes');
-    $esc = fn($v) => str_replace(["\\", ';', ',', "\n"], ["\\\\", '\;', '\,', '\n'], (string) $v);
+    $esc = fn($v) => str_replace(["\\", ';', ',', "\n"], ["\\\\", '\;', '\,', '\n'], str_replace(["\r\n", "\r"], "\n", (string) $v));
+    $cn = fn($v) => '"' . trim((string) preg_replace('/["\r\n]+/', ' ', (string) $v)) . '"';   /* a name in quotes, so a colon or comma in it stays part of the name */
     $L = ['BEGIN:VCALENDAR', 'PRODID:-//Traverse Platforms//Demo booking//EN', 'VERSION:2.0', 'CALSCALE:GREGORIAN', 'METHOD:' . $method, 'BEGIN:VEVENT',
           'UID:' . $b['id'] . '@traverseplatforms.com', 'DTSTAMP:' . gmdate('Ymd\THis\Z'), 'DTSTART:' . $s->format('Ymd\THis\Z'), 'DTEND:' . $e->format('Ymd\THis\Z'),
           'SUMMARY:' . $esc('Traverse demo: ' . $b['company']),
           'DESCRIPTION:' . $esc(($b['meet'] === 'phone' ? 'Phone call. We call ' . $b['phone'] : 'Video call. The link comes by email before the demo') . '.'),
-          'ORGANIZER;CN=' . $esc($c['organizer_name']) . ':mailto:' . $c['smtp']['user'],
-          'ATTENDEE;CN=' . $esc($b['name']) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $b['email'],
+          'ORGANIZER;CN=' . $cn($c['organizer_name']) . ':mailto:' . $c['smtp']['user'],
+          'ATTENDEE;CN=' . $cn($b['name']) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $b['email'],
           'STATUS:' . ($method === 'CANCEL' ? 'CANCELLED' : 'CONFIRMED'), 'SEQUENCE:' . ($method === 'CANCEL' ? '1' : '0'), 'END:VEVENT', 'END:VCALENDAR'];
     return implode("\r\n", $L) . "\r\n";
 }
@@ -209,6 +217,7 @@ function send_mail(array $c, string $to, string $subject, string $body, array $e
     given. Split out of send_mail on 2026-11-20 so a test can read it without a mail server. */
 function mail_payload(array $s, string $to, string $subject, string $body, array $extra, ?string $ics, ?string $html): string {
     $eol = "\r\n"; $dom = 'traverseplatforms.com';
+    $to = (string) preg_replace('/[\r\n]+/', '', $to); $subject = trim((string) preg_replace('/[\r\n]+/', ' ', $subject));   /* a header is one line, whatever the caller passed */
     $h = ['Date: ' . date('r'), 'From: ' . mime_h($s['from_name']) . ' <' . $s['user'] . '>', 'To: ' . $to, 'Subject: ' . mime_h($subject),
           'Message-ID: <' . bin2hex(random_bytes(12)) . '@' . $dom . '>', 'MIME-Version: 1.0'];
     foreach ($extra as $x) { $x = trim(preg_replace('/[\r\n]+/', ' ', (string) $x)); if ($x !== '') $h[] = $x; }

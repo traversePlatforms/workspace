@@ -24,7 +24,8 @@ $cfg = site_config();
 if ($action === 'slots') {
     $from = (string) ($_GET['from'] ?? '');
     $tz = new DateTimeZone($cfg['timezone']);
-    $start = preg_match('/^\d{4}-\d{2}-\d{2}$/D', $from) ? new DateTimeImmutable($from, $tz) : new DateTimeImmutable('today', $tz);
+    /* a made-up day like 2026-13-45 used to throw here (a 500), as it once did for a booking */
+    $start = preg_match('/^(\d{4})-(\d{2})-(\d{2})$/D', $from, $fm) && checkdate((int) $fm[2], (int) $fm[3], (int) $fm[1]) ? new DateTimeImmutable($from, $tz) : new DateTimeImmutable('today', $tz);
     $days = max(1, min(62, (int) ($_GET['days'] ?? 35)));
     out(['ok' => true, 'tz' => $cfg['timezone'], 'tzLabel' => $cfg['timezone_label'], 'minutes' => $cfg['slot_minutes'],
          'days' => open_slots($cfg, $start, $days)]);
