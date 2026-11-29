@@ -143,6 +143,12 @@ function oaEmailHash(string $e): string { return hash('sha256', strtolower(trim(
 
 /* ================================================================ suppression: any "no" wins */
 function oaSup(string $ws): array { $s = oaJ('ws/' . $ws . '/suppress.json', []); return ['ids' => (array) ($s['ids'] ?? []), 'emails' => (array) ($s['emails'] ?? [])]; }
+/** false when the list is there but cannot be read (or is not what was saved): the sender then refuses, and nothing is written over it */
+function oaSupOk(string $ws): bool {
+    $f = oaData() . '/ws/' . $ws . '/suppress.json'; if (!file_exists($f)) return true;   /* nobody on it yet */
+    $s = @file_get_contents($f); if ($s === false) return false; $j = json_decode($s, true);
+    return is_array($j) && is_array($j['ids'] ?? []) && is_array($j['emails'] ?? []);
+}
 function oaSupSave(string $ws, array $s): bool { return oaW('ws/' . $ws . '/suppress.json', $s); }
 /** add people to the suppression list: ids from a connector, or addresses (kept as sha256 only). Returns how many were new. */
 function oaSupAdd(string $ws, array $ids, array $emails, string $why, string $src): int {
@@ -158,7 +164,10 @@ function oaSupAdd(string $ws, array $ids, array $emails, string $why, string $sr
 function oaSupEdit(string $ws, callable $fn): int {
     $d = oaData() . '/ws/' . $ws; if (!is_dir($d) && !@mkdir($d, 0700, true)) return 0;
     $lk = @fopen($d . '/suppress.lock', 'c'); if ($lk) flock($lk, LOCK_EX);
-    try { $s = oaSup($ws); $n = (int) $fn($s); if ($n) oaSupSave($ws, $s); return $n; }
+    try {
+        if (!oaSupOk($ws)) { oaLog($ws, ['by' => 'Outbox', 'what' => 'the suppression list could not be read: nothing was added and nothing written over it']); return 0; }
+        $s = oaSup($ws); $n = (int) $fn($s); if ($n) oaSupSave($ws, $s); return $n;
+    }
     finally { if ($lk) { flock($lk, LOCK_UN); fclose($lk); } }
 }
 function oaSupWhy(array $S, array $p): ?string {

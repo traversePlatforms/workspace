@@ -178,6 +178,13 @@ file_put_contents(oaData() . '/aws-ses.json', json_encode(['accessKeyId' => 'AKI
 $Wk = $Won; $Wk['sending']['on'] = false; t(oaAdapterBlockers($Wk, 'ses', 'opted-in') === [] && oaSendView($Wk, ['super' => true])['sesKey'] === true && !str_contains(json_encode(oaSendView($Wk, ['super' => true])), 'not-a-real-secret'), 'with a key file SES is ready, and the page never sees the key');
 t(!str_contains(json_encode(oaSendView($Wk, null)), 'AKIDEXAMPLE'), 'not even the key id');
 putenv('OA_SES_KEY=');
+/* ---- 29 Nov (Matthew: "No emails should go to anyone who has unsubscribed"): a list that cannot be read stops the send, and is never written over */
+$sf = oaData() . '/ws/club/suppress.json'; $keep = (string) file_get_contents($sf); $fo = (string) getenv('OA_FAKE_SENDER'); $n0 = $fo !== '' && is_file($fo) ? count(file($fo)) : 0;
+file_put_contents($sf, '{"ids": {"gus"');
+$d = oaDeliver($Won, $live, ['id' => 'zed', 'email' => 'zed@example.com'], $m);
+t(!$d['ok'] && in_array('The suppression list could not be read: nothing is sent.', $d['all'], true) && ($fo === '' || !is_file($fo) || count(file($fo)) === $n0), 'the suppression list cannot be read: deliver refuses (fails closed)');
+t(oaSupAdd('club', ['zz9'], [], 'test', 'test') === 0 && file_get_contents($sf) === '{"ids": {"gus"', 'and nothing is written over the unreadable list');
+file_put_contents($sf, $keep); t(oaSupOk('club') && oaSupOk('nobody-yet'), 'a good list, or none yet, reads fine');
 /* ---- suppression saves take turns (29 Nov review): twelve at the same moment, each adding one of its own, and none is written over */
 @mkdir(oaData() . '/ws/race', 0700, true); $procs = []; $go = (string) (microtime(true) + 1.2);   /* all start on the same instant (the old code kept 1 to 10 of 12) */
 for ($i = 0; $i < 12; $i++) $procs[] = proc_open([PHP_BINARY, '-r', 'require $argv[1]; time_sleep_until((float) $argv[3]); oaSupAdd("race", ["m" . $argv[2]], ["r" . $argv[2] . "@example.com"], "test", "race");', '--', $argv[1], (string) $i, $go], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp, null, getenv() + ['OA_DATA' => oaData()]);

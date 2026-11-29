@@ -76,6 +76,7 @@ function oaFakeOn(): bool { return obTestOk() && (string) getenv('OA_FAKE_SENDER
 function oaDeliver(array $W, array $a, array $person, array $msg): array {
     $adapter = oaAdapterFor($W, $a); $fake = oaFakeOn();
     $why = oaSendBlockers($W, $a, $fake);
+    if (!oaSupOk((string) $W['id'])) $why[] = 'The suppression list could not be read: nothing is sent.';   /* fails closed (29 Nov 2026: no email to anyone who unsubscribed) */
     if (oaSupWhy(oaSup((string) $W['id']), $person) !== null || !empty($person['unsubscribed'])) $why[] = 'The person is unsubscribed or suppressed.';
     if ($why) return ['ok' => false, 'adapter' => $adapter, 'error' => $why[0], 'all' => $why];
     $mime = oaMime($msg);
