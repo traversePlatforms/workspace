@@ -73,7 +73,9 @@ mkdir -p "$SH/sixfold-tools"; cp "$R/app/tools/nightly-backup.php" "$R/app/tools
 for f in $(find "$SH" -name '*.php'); do php -l "$f" > /dev/null 2>&1 || { echo "LINT FAIL $f"; exit 1; }; done
 cd "$ST" || exit 1
 for f in $(find api -name '*.php'); do php -l "$f" > /dev/null 2>&1 || { echo "LINT FAIL $f"; exit 1; }; done
-find . -type f | sed 's#^\./##' | sort > files.txt
+# 29 Nov 2026 (code review): the list is made before files.txt exists in this folder. The shell used to create files.txt first, so the list named
+# itself, went into the package and was served at traverseplatforms.com/files.txt: every app folder and api file name, open to anyone.
+LIST=$(find . -type f | sed 's#^\./##' | sort); printf '%s\n' "$LIST" > files.txt
 N=$(wc -l < files.txt)
 while IFS= read -r f; do md5sum "$f"; done < files.txt | sed 's/ \*/  /' | sort -k2 > local.md5
 tar czf pkg.tgz -T files.txt
