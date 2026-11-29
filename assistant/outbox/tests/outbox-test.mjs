@@ -304,8 +304,9 @@ try {
       /* the desk: Nneka claimed one company, Lance called another 3 days ago */
       const seed = JSON.parse(fs.readFileSync(path.join(DESKSRC, 'desk-seed.json'), 'utf8')).leads.filter(l => l.list !== 'renew' && (l.contacts || []).some(c => c.email));
       const own = seed[0], tch = seed[1];
+      const REAL = Math.floor(Date.now() / 1000);   /* 29 Nov: the page's Bring in runs on the real clock (the web server gets no PEAK_MAIL_NOW), so "3 days ago" is from today: from 16 Nov it fell out of the 14 days on 28 Nov and three checks failed */
       fs.writeFileSync(path.join(R, 'peak-desk-data', 'events.log'), jl([{ t: 'owner', id: own.id, owner: 'Nneka', by: 'Nneka', at: RUN - 3600, v: 2 },
-        { t: 'touch', id: tch.id, k: 'tk00000009', touch: { m: 'call', out: 'noanswer', note: '', when: RUN - 3 * DAY }, by: 'Lance', at: RUN - 3 * DAY, v: 2 }]));
+        { t: 'touch', id: tch.id, k: 'tk00000009', touch: { m: 'call', out: 'noanswer', note: '', when: REAL - 3 * DAY }, by: 'Lance', at: REAL - 3 * DAY, v: 2 }]));
       const P = (a, b) => req(b === undefined ? 'GET' : 'POST', '/outbox-092b0f/peak/api.php?action=' + a, b, { Cookie: COOKIE, ...(b !== undefined ? { 'X-PM': '1' } : {}) });
       r = await P('import', {}); const dsp = r.json.diff.sponsors;
       ok(r.status === 200 && dsp.queued > 20 && dsp.skips.owned === 1 && dsp.skips.touched === 1, 'Bring the lists in again (inside Outbox): ' + dsp.queued + ' sponsors at ' + dsp.orgs + ' organisations; owned 1, touched 1 skipped');

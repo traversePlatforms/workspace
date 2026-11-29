@@ -18,6 +18,8 @@ for (const d of [A, P, O]) { fs.rmSync(d, { recursive: true, force: true }); fs.
 const php = d => fs.readdirSync(d).filter(f => f.endsWith('.php'));
 for (const f of php(path.join(OB, 'public'))) fs.copyFileSync(path.join(OB, 'public', f), f === 'peak-site.php' ? path.join(P, 'site.php') : path.join(A, f));
 for (const f of php(PEAK)) { if (f === 'site.php') throw new Error('the Peak source must not carry a site.php'); fs.copyFileSync(path.join(PEAK, f), path.join(P, f)); }
+/* the logo every Peak email's signature shows is served from this folder too (29 Nov: it was left out, so a fresh upload had no logo) */
+for (const f of fs.readdirSync(PEAK).filter(f => f.endsWith('.png'))) fs.copyFileSync(path.join(PEAK, f), path.join(P, f));
 /* Outbox automations: the whole folder, as it is (php, js, css, json, the seeds and their brand files) */
 fs.cpSync(path.join(OB, 'auto', 'public'), path.join(A, 'auto'), { recursive: true });
 /* the host's front server hands out plain files itself (NGINX direct delivery, so .htaccess does not stop it): every .json goes up as
