@@ -202,6 +202,10 @@ function tmMayGet(array $R, string $email): string {
     if ($e === '') return 'no email was given';
     if (!filter_var($e, FILTER_VALIDATE_EMAIL)) return $e . ' does not look like an email';
     if (isset(($R['dnc'] ?? [])['e:' . $e]) || in_array($e, deskNoContact(), true)) return $e . ' is marked Don\'t contact';
+    /* 29 Nov 2026 (Matthew: "No emails should go to anyone who has unsubscribed"): the email sender's do-not-email list (unsubscribed,
+       replied STOP, bounced, added by hand) stops every desk email: tour confirmations, updates and cancellations, typed emails, Inbox
+       replies and copies. If the sender is here and its list cannot be read, the answer is no. (With no sender at all nothing can send.) */
+    if (tmLoad() === '') { if (!function_exists('pmNoEmail')) return 'The do-not-email list could not be read: no email sent'; $s = pmNoEmail($e); if ($s !== '') return $s; }
     return '';
 }
 /** every tour of a list, cancelled ones too (a cancellation that did not go out still needs its Retry) */

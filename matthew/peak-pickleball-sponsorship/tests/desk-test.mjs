@@ -1211,6 +1211,11 @@ try {
         const fb = JSON.parse(await new Promise((res, rej) => execFile('php', ['-r', 'require getenv("LIB"); echo json_encode(pmDeskSend(["ref" => "dm" . bin2hex(random_bytes(5)), "to" => "dana@ratest.com", "name" => "Dana Ra", "subject" => "RE: Event dates", "text" => "x", "html" => "<p>x</p>", "cc" => [["address" => "traci@ratest.com", "name" => "Traci Anderson"], ["address" => "gone2@ratest.com"], ["address" => "dana@ratest.com"]], "reply" => ["mid" => "", "mb" => "", "imid" => "<ra1@ratest.com>"], "by" => "Test Seller"]));'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB } }, (e, so) => e ? rej(e) : res(so))));
         const fm = GM.sent[GM.sent.length - 1] || '';
         ok(fb.ok && fb.cc.join() === 'traci@ratest.com' && /^Cc: Traci Anderson <traci@ratest\.com>\r$/m.test(fm) && !/gone2@/.test(fm) && /^In-Reply-To: <ra1@ratest\.com>\r$/m.test(fm) && /^To: Dana Ra <dana@ratest\.com>\r$/m.test(fm), 'the fallback (their email gone): a new email with In-Reply-To and the same Cc line, the do-not-email one left off, never her twice');
+        {   /* 29 Nov 2026: an Inbox reply never goes to someone who has since unsubscribed */
+          const g9 = GM.calls; writeFileSync(join(MAILD, 'events.log'), JSON.stringify({ t: 'unsub', to: 'dana@ratest.com', at: Math.floor(Date.now() / 1000) }) + '\n', { flag: 'a' });
+          const un = await b('inboxreply', { iid: RA, subject: 'RE: x', text: 'One more thing', all: true, take: true });
+          ok(!un.ok && /This person unsubscribed: no email sent/.test(un.error || '') && GM.calls === g9, 'an Inbox reply (Reply all too) to someone who unsubscribed is refused, with the reason (' + (un.error || '') + ')');
+        }
       }
       /* the counts on each tab */
       const CT = await lst('open'), SUMS = {};
@@ -1635,6 +1640,29 @@ try {
     /* leave it as it was: drafts, desk emails as before */
     globalThis.__CLX = { free: F4.id, freeName: F4.name, team: TEAM.id, teamName: TEAM.name, mm: MMC };
     ok((await mt('otplset', { k: 'spmail', on: false })).ok && (await cl('data')).outreach.templates.every((t) => !t.ok), 'the approval taken off again: every template a draft');
+    {   /* 29 Nov 2026 (Matthew: "No emails should go to anyone who has unsubscribed"): every desk path reads the sender's do-not-email list */
+      const mlog = (row) => writeFileSync(join(MAILD, 'events.log'), JSON.stringify({ at: Math.floor(Date.now() / 1000), ...row }) + '\n', { flag: 'a' });
+      const c0 = GM.calls, tm0 = (await a('data')).tourmail.on; if (!tm0) await a('tourmailset', { on: true });
+      const t1 = await b('tour', { world: 'sponsor', id: NEW[35].id, date: later(16), time: '09:00', who: 'Gone Person', email: 'Gone@Example.com', mail: true });
+      const tms1 = ((await b('data')).sponsor.tours.find((t) => t.tid === t1.tid) || {}).tms || {};
+      ok(t1.ok && t1.mail.state === 'blocked' && /^This person unsubscribed: no email sent/.test(t1.mail.why) && GM.calls === c0 && tms1.s === 'blocked' && /unsubscribed: no email sent/.test(tms1.text || ''), 'a tour confirmation never goes to someone who unsubscribed: the tour is booked, no email, and the tour says why (' + (t1.mail || {}).why + ')');
+      const t2 = await b('tour', { world: 'sponsor', id: NEW[35].id, date: later(17), time: '09:00', who: 'Later Stop', email: 'laterstop@example.com', mail: true }), c1 = GM.calls;
+      mlog({ t: 'reply', to: 'laterstop@example.com', stop: true });
+      const mv = await b('tourmove', { world: 'sponsor', tid: t2.tid, date: later(18), time: '10:00', mail: true }), cx = await b('tourdel', { world: 'sponsor', tid: t2.tid });
+      ok(t2.mail.state === 'sent' && c1 === c0 + 1 && mv.ok && mv.mail.state === 'blocked' && cx.ok && cx.mail.state === 'blocked' && /replied STOP/.test(cx.mail.why) && /no email sent/.test(mv.mail.why) && GM.calls === c1, 'their invite went, then they replied STOP: the updated invite and the cancellation are not sent');
+      mlog({ t: 'bounce', to: 'bounced@example.com' }); mlog({ t: 'suppress', to: 'byhand@example.com', why: 'asked on the phone' });
+      const eb = (await b('dmsend', { world: 'sponsor', id: NEW[35].id, to: 'bounced@example.com', subject: 'Hi', text: 'Hello' })).error || '', eh = (await b('dmsend', { world: 'sponsor', id: NEW[35].id, to: 'byhand@example.com', subject: 'Hi', text: 'Hello' })).error || '';
+      ok(/Email to this address bounced: no email sent/.test(eb) && /put on the do-not-email list: no email sent/.test(eh) && GM.calls === c1, 'a typed desk email: not to a bounced address, nor one added by hand');
+      /* the list cannot be read: nothing goes (it fails closed), and it goes again once it can */
+      const { chmodSync } = await import('node:fs'); chmodSync(join(MAILD, 'events.log'), 0o000);
+      const ec = (await b('dmsend', { world: 'sponsor', id: NEW[35].id, to: 'fine@example.com', subject: 'Hi', text: 'Hello' })).error || '';
+      const t3 = await b('tour', { world: 'sponsor', id: NEW[35].id, date: later(19), time: '09:00', who: 'Fine Person', email: 'fine@example.com', mail: true });
+      chmodSync(join(MAILD, 'events.log'), 0o644);
+      ok(/do-not-email list could not be read: no email sent/.test(ec) && t3.ok && t3.mail.state === 'blocked' && /could not be read/.test(t3.mail.why) && GM.calls === c1, 'the do-not-email list cannot be read: no desk email and no tour confirmation goes');
+      for (const t of [t1, t3]) await b('tourdel', { world: 'sponsor', tid: t.tid });
+      ok(GM.calls === c1, 'and cancelling those tours emails nobody (no invite ever went)');
+      if (!tm0) await a('tourmailset', { on: false });
+    }
     if (!dm0) await a('dmset', { on: false });
   }
 

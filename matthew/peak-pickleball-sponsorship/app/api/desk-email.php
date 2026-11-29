@@ -62,9 +62,7 @@ function dmOut(bool $admin, string $me): array {
 }
 /** '' when this address may get a desk email, else why not */
 function dmMayGet(array $R, string $to): string {
-    $no = tmMayGet($R, $to); if ($no !== '') return $no;
-    if (tmLoad() === '' && function_exists('pmSuppressedWhy')) { $s = pmSuppressedWhy($to); if ($s !== '') return $to . ' is on the do-not-email list (' . $s . ')'; }
-    return '';
+    return tmMayGet($R, $to);   /* the desk's Don't contact and the sender's do-not-email list, both (29 Nov 2026: one rule for every desk email) */
 }
 /** the words as typed: to, name, subject, text (with {book}), template, follow-up; or ['error' => ...] */
 function dmIn(array $b): array {

@@ -738,6 +738,8 @@ function pmMime(array $m): string {
     server|address|blocked|auth|sendas|other, 'why']. As the shared mailbox a refusal (403, ErrorSendAsDenied, the mailbox gone) is 'sendas':
     said plainly, and never sent from Matthew's own mailbox instead. Saved in that mailbox's Sent Items. */
 function pmSendOne(array $m, ?array $set = null, ?array $F = null): array {
+    /* the last gate, whatever called this (29 Nov 2026): nobody on the do-not-email list, and nobody when the list cannot be read */
+    $no = pmNoEmail((string) ($m['to'] ?? '')); if ($no !== '') return ['ok' => false, 'kind' => 'donotemail', 'why' => $no];
     $F ??= pmFrom($set); $p = $F['base'] . '/sendMail';
     if (isset($m['mime'])) [$s, $j, $raw, $a] = pmGraph('POST', $p, null, [], base64_encode((string) $m['mime']));   /* a whole MIME email made by the caller (its From: line from pmFromHead) */
     elseif (isset($m['html'])) [$s, $j, $raw, $a] = pmGraph('POST', $p, null, [], base64_encode(pmMime($m + ['fromHead' => pmFromHead($F)])));   /* MIME: saved to Sent Items too */
@@ -798,6 +800,8 @@ function pmTourSend(array $m): array {
         if (!preg_match('/^[a-z0-9-]{4,80}$/', $ref)) return ['ok' => false, 'kind' => 'other', 'why' => 'no reference for this email'];
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'kind' => 'address', 'why' => 'that email does not look right'];
         if (trim((string) ($m['subject'] ?? '')) === '' || trim((string) ($m['text'] ?? '')) === '' || !str_contains((string) ($m['ics'] ?? ''), 'BEGIN:VCALENDAR')) return ['ok' => false, 'kind' => 'other', 'why' => 'the email is incomplete'];
+        /* 29 Nov 2026 (Matthew): a confirmation, an updated invite or a cancellation never goes to someone on the do-not-email list either */
+        $no = pmNoEmail($to); if ($no !== '') { pmRefused('tour', $to, $no, $m); return ['ok' => false, 'kind' => 'donotemail', 'why' => $no]; }
         $lk = @fopen(pmData() . '/tour.lock', 'c'); if ($lk) flock($lk, LOCK_EX);
         try {
             if (pmTourRow($ref)) return ['ok' => true, 'dup' => true];
@@ -873,10 +877,10 @@ function pmDeskSend(array $m): array {
         if (!preg_match('/^dm[0-9a-f]{10}$/', $ref)) return ['ok' => false, 'kind' => 'other', 'why' => 'no reference for this email'];
         if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['ok' => false, 'kind' => 'address', 'why' => 'that email does not look right'];
         if (trim((string) ($m['subject'] ?? '')) === '' || trim((string) ($m['text'] ?? '')) === '') return ['ok' => false, 'kind' => 'other', 'why' => 'the email is incomplete'];
-        $S = pmState(); if (isset($S['suppressed'][$to])) return ['ok' => false, 'kind' => 'blocked', 'why' => $to . ' is on the do-not-email list (' . $S['suppressed'][$to] . ')'];
+        $S = pmState(); $no = pmNoEmail($to, $S); if ($no !== '') { pmRefused('desk', $to, $no, $m); return ['ok' => false, 'kind' => 'blocked', 'why' => $no]; }
         /* Reply all (2026-11-26): a copied address on the do-not-email list is left off (said so), never the reason the reply fails */
         $cc = []; $ccOff = [];
-        foreach (pmCcList($m['cc'] ?? [], $to) as $c) { if (isset($S['suppressed'][$c['address']])) $ccOff[] = ['address' => $c['address'], 'why' => $c['address'] . ' is on the do-not-email list (' . $S['suppressed'][$c['address']] . ')']; else $cc[] = $c; }
+        foreach (pmCcList($m['cc'] ?? [], $to) as $c) { $cn = pmNoEmail((string) $c['address'], $S); if ($cn !== '') { $ccOff[] = ['address' => $c['address'], 'why' => $cn]; pmRefused('cc', (string) $c['address'], $cn, $m); } else $cc[] = $c; }
         $m['cc'] = $cc; $ccOut = ['cc' => array_column($cc, 'address'), 'ccOff' => $ccOff];
         $lk = @fopen(pmData() . '/deskmail.lock', 'c'); if ($lk) flock($lk, LOCK_EX);
         try {
@@ -946,6 +950,23 @@ function pmDeskMailStats(?array $rows = null): array {
 }
 /** is an address on this sender's do-not-email list (unsubscribed, bounced, STOP, added by hand): the reason, or '' */
 function pmSuppressedWhy(string $to): string { if (!pmReady()) return ''; $S = pmState(); return (string) ($S['suppressed'][strtolower(trim($to))] ?? ''); }
+/** The one rule for every email this sender puts out, to anyone, by any path (Matthew, 29 Nov 2026: "No emails should go to anyone who has
+    unsubscribed"): '' when the address may be emailed, otherwise the words for the person sending. The do-not-email list is everyone who
+    unsubscribed, replied STOP, bounced, or was added by hand. When the list cannot be read the answer is no (it fails closed). */
+const PM_NOLIST = 'The do-not-email list could not be read: no email sent';
+function pmNoEmail(string $to, ?array $S = null): string {
+    $to = strtolower(trim($to)); $f = pmData() . '/events.log';
+    if (!pmReady() || (file_exists($f) && !is_readable($f))) return PM_NOLIST;
+    try { $S ??= pmState(); } catch (Throwable $e) { return PM_NOLIST; }
+    if (!is_array($S['suppressed'] ?? null)) return PM_NOLIST;
+    $why = (string) ($S['suppressed'][$to] ?? ''); if ($why === '') return '';
+    $lead = match (true) { $why === 'unsubscribed' => 'This person unsubscribed', $why === 'replied STOP' => 'This person asked not to be emailed again (replied STOP)', $why === 'bounced' => 'Email to this address bounced', default => 'This address was put on the do-not-email list' };
+    return $lead . ': no email sent. ' . $to . ' is on the do-not-email list (' . $why . ')';
+}
+/** a send refused by that rule, written down (the replay ignores the row) */
+function pmRefused(string $path, string $to, string $why, array $m = []): void {
+    pmLog(['t' => 'refused', 'path' => $path, 'to' => strtolower(trim($to)), 'why' => mb_substr($why, 0, 200), 'ref' => (string) ($m['ref'] ?? ''), 'by' => pmClean($m['by'] ?? '', 60), 'company' => pmClean($m['company'] ?? '', 100)]);
+}
 
 /* ---- {book} on the Peak desk's booking page (2026-11-19, Matthew: one shared schedule for the whole Peak desk). When the desk's booking
    code is on this server, b.php sends the person on to the desk's own booking page (app/api/book.php, public at /peak-book/) with a link the
@@ -1384,6 +1405,7 @@ function pmCronRun(): int {
             try { pmDeskNow($row, $S['settings']); } catch (Throwable $e) { error_log('peak-mail: desk after send: ' . $e->getMessage()); }
             continue;
         }
+        if ($r['kind'] === 'donotemail') { pmRefused('list', (string) $p['to'], (string) $r['why']); $i--; if (!$turn) break; continue; }   /* they went on the do-not-email list this very minute: skipped, costs no send */
         if ($r['kind'] === 'address') { pmLog(['t' => 'fail', 'l' => $k, 'to' => $p['to'], 'why' => $r['why'], 'final' => true]); $i--; continue; }
         if ($r['kind'] === 'other') { pmLog(['t' => 'fail', 'l' => $k, 'to' => $p['to'], 'why' => $r['why'], 'final' => false]); continue; }
         if ($r['kind'] === 'blocked') { foreach (PM_LISTS as $kk => $nn) if ($S['lists'][$kk]['status'] === 'running') pmLog(['t' => 'pause', 'l' => $kk, 'by' => 'the hourly run', 'why' => 'Microsoft refused to send from the mailbox: ' . $r['why']]); $stopWhy = 'Microsoft refused to send (' . $r['why'] . '): both lists paused'; break; }

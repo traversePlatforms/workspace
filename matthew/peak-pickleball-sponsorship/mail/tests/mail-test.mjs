@@ -645,6 +645,26 @@ try {
     fs.chmodSync(path.join(D2, 'events.log'), 0o644);
     ok(lg === 'refused' && run('echo pmLog(["t" => "try"]) ? "written" : "refused";', H, []) === 'written', 'pmLog says when a row did not reach the log');
   }
+  /* 13c. 29 Nov 2026 (Matthew: "No emails should go to anyone who has unsubscribed"): one rule at every way out, and it fails closed */
+  {
+    const D3 = path.join(TMP, 'noemail-data'); fs.mkdirSync(D3, { recursive: true }); for (const f of ['app.json', 'token.json']) if (fs.existsSync(path.join(DATA, f))) fs.copyFileSync(path.join(DATA, f), path.join(D3, f));
+    const H = T(2026, 11, 24, 10, 0), rows = [{ t: 'unsub', to: 'un@example.com', at: H - 500 }, { t: 'reply', to: 'stop@example.com', stop: true, at: H - 400 }, { t: 'bounce', to: 'bn@example.com', at: H - 300 }, { t: 'suppress', to: 'hand@example.com', why: 'asked', at: H - 200 }];
+    fs.writeFileSync(path.join(D3, 'events.log'), rows.map(r => JSON.stringify(r)).join('\n') + '\n');
+    const run3 = code => spawnSync('php', ['-r', 'require getenv("LIB"); ' + code], { env: { ...ENV, LIB: path.join(PUB, 'lib.php'), PEAK_MAIL_DATA: D3, PEAK_MAIL_NOW: String(H) } }).stdout.toString();
+    const n0 = M.sent.length, ICS = 'BEGIN:VCALENDAR\\r\\nEND:VCALENDAR';
+    const why = JSON.parse(run3('echo json_encode(array_map("pmNoEmail", ["UN@example.com", "stop@example.com", "bn@example.com", "hand@example.com", "fine@example.com"]));'));
+    ok(/^This person unsubscribed: no email sent/.test(why[0]) && /replied STOP\): no email sent/.test(why[1]) && /^Email to this address bounced: no email sent/.test(why[2]) && /put on the do-not-email list: no email sent/.test(why[3]) && why[4] === '', 'the do-not-email rule: unsubscribed, STOP, bounced and added by hand are all refused, in words for the seller; anyone else may be emailed');
+    const tour = JSON.parse(run3('$o = []; foreach (["un@example.com", "stop@example.com", "bn@example.com"] as $i => $t) foreach (["REQUEST", "CANCEL"] as $me) $o[] = pmTourSend(["ref" => "tour-na" . $i . strtolower($me), "to" => $t, "subject" => "Your visit", "text" => "x", "html" => "<p>x</p>", "ics" => "' + ICS + '", "method" => $me, "by" => "Test"]); echo json_encode($o);'));
+    ok(tour.length === 6 && tour.every(x => !x.ok && x.kind === 'donotemail' && /no email sent/.test(x.why)) && M.sent.length === n0, 'tour confirmations and cancellations: never to an unsubscribed, STOP or bounced address');
+    const desk = JSON.parse(run3('echo json_encode([pmDeskSend(["ref" => "dm00000000b1", "to" => "stop@example.com", "subject" => "Hi", "text" => "x", "html" => "<p>x</p>"]), pmDeskSend(["ref" => "dm00000000b2", "to" => "bn@example.com", "subject" => "Hi", "text" => "x", "html" => "<p>x</p>", "reply" => ["mid" => "AAMk1", "mb" => "partnerships@peakpickleball.us", "imid" => "<a@b>"]]), pmSendOne(["to" => "un@example.com", "subject" => "s", "body" => "b"]), pmSendOne(["to" => "hand@example.com", "mime" => "To: hand@example.com\r\n\r\nx"])]);'));
+    ok(desk.length === 4 && desk.every(x => !x.ok && /no email sent/.test(x.why)) && M.sent.length === n0, 'desk emails, replies and the send function itself (the last gate) refuse the same addresses');
+    const ref = fs.readFileSync(path.join(D3, 'events.log'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(r => r.t === 'refused');
+    ok(ref.filter(r => r.path === 'tour').length === 6 && ref.filter(r => r.path === 'desk').length === 2 && ref.every(r => /no email sent/.test(r.why)), 'each refusal is written in the log with its reason (' + ref.length + ' rows)');
+    fs.chmodSync(path.join(D3, 'events.log'), 0o000);
+    const shut = JSON.parse(run3('echo json_encode([pmNoEmail("fine@example.com"), pmTourSend(["ref" => "tour-shut1", "to" => "fine@example.com", "subject" => "Your visit", "text" => "x", "html" => "<p>x</p>", "ics" => "' + ICS + '"]), pmDeskSend(["ref" => "dm00000000c1", "to" => "fine@example.com", "subject" => "Hi", "text" => "x", "html" => "<p>x</p>"]), pmSendOne(["to" => "fine@example.com", "subject" => "s", "body" => "b"])]);'));
+    fs.chmodSync(path.join(D3, 'events.log'), 0o644);
+    ok(/could not be read: no email sent/.test(shut[0]) && shut.slice(1).every(x => !x.ok && /could not be read/.test(x.why)) && M.sent.length === n0, 'the do-not-email list cannot be read: every way out refuses (it fails closed)');
+  }
   /* 14. nothing secret anywhere it could be seen */
   const logs = ['events.log', 'run.log'].map(f => fs.readFileSync(path.join(DATA, f), 'utf8')).join('');
   ok(!/RT-SECRET|AT-\d|mock-secret|TESTCODE12/.test(logs), 'no token, secret or code in the logs');
