@@ -118,3 +118,35 @@ Not uploaded: `tools/assemble.mjs` now copies `peak-logo.png` (build tool only; 
 Two read-only reviewers went through the desk and the sender plus Outbox; I took the automations and the Prospect Desk, then verified
 every finding against the code (and the live run log for the rate) before touching anything. Findings that did not hold up or were not
 worth the risk are not listed as fixed. Commits: 51483578, 0d22e0eb, 1bd737f9, 5e111088, 06e167e9.
+
+## Added later on 29 Nov: "No emails should go to anyone who has unsubscribed" (Matthew's decision on item 2)
+
+One rule now sits at every way an email leaves these apps. The do-not-email list is everyone who unsubscribed, replied STOP, bounced
+or was added by hand, plus the desk's Don't contact marks.
+
+- **Peak sender** (`mail/public/lib.php`): `pmNoEmail()` is checked in tour confirmations, updated invites and cancellations
+  (`pmTourSend`, which had no check), desk emails and Inbox replies (`pmDeskSend`), each copied address, and as the last gate inside
+  `pmSendOne`, which every email passes through. A refusal is written to the log (`refused`, with the path and the reason).
+- **Peak desk** (`app/api/tour-mail.php` `tmMayGet`, used by every desk path): tours booked by a seller or on the booking page, tour
+  moves and cancellations, typed emails, the outreach account's emails, Inbox replies and Reply all. The seller reads, for example,
+  "Not sent: This person unsubscribed: no email sent." A tour is still booked; only the email is held, and the tour shows why.
+- **It fails closed.** If the list cannot be read, nothing goes: the sender, the desk, the Prospect Desk's queue (it stops and the
+  messages keep their place) and the automations sender (which also never writes over a list it cannot read).
+- **Prospect Desk** already skipped unsubscribed, bounced and Not interested companies at send time; now tested by name.
+- **Outbox automations** already checked the suppression list last before a send (sending is off in this build).
+
+Tests: desk 927/927 (+6), sender 208/208 (+5), automations 250/250 (+3), Prospect Desk queue 51/51 (+2), page 164/164, Outbox 157/157.
+Live 29 Nov about 19:40 UTC, backups `~/upload-backups/*.before-no-email-unsub-20261129`, md5 matched: `peak-desk-28d38d/api/tour-mail.php`
+and `desk-email.php`, `outbox-092b0f/peak/lib.php`, `outbox-092b0f/auto/lib.php` and `send.php`, `prospects-47bfe6/api/desk.php`.
+Checked on the server: both addresses on Peak's live list are refused, a made-up address is not, the desk loads the sender's rule,
+all four automation lists read fine, pages and APIs answer as before.
+
+Not done, and why:
+- **Complaints.** None of these senders gets a complaint feed (they send from ordinary mailboxes, and the automations have no sender
+  yet), so there is nothing to read. A complaint someone forwards has to be added by hand in Outbox; when the automations get a real
+  sender (SES), its complaint feed must be wired to the suppression list before sending is switched on.
+- **The booking page** is covered by the same function as a seller's booking and is tested at that level, not through the page (the
+  suite's hourly booking limit left no room for one more page booking).
+- **Test emails to yourself** follow the rule too: an address on the list gets none.
+- The desk's two files went up one by one, not with `deploy-desk.sh`: the script wanted to send someone else's newer `jv-chat` files
+  as well, which are not mine to deploy.
