@@ -1,0 +1,168 @@
+<?php
+declare(strict_types=1);
+/* Outbox automations: the rules engine, the email builder and the sender layer, on a throwaway data folder (OA_DATA) with a fixed clock
+   (OUTBOX_NOW). Run by auto-test.mjs: php engine-test.php <path to the assembled auto/lib.php>. Prints "ok <what>" or "FAIL <what>". Nothing sends. */
+require $argv[1];
+$P = 0; $F = 0;
+function t(bool $c, string $w): void { global $P, $F; if ($c) { $P++; echo "ok $w\n"; } else { $F++; echo "FAIL $w\n"; } }
+@mkdir(oaData() . '/ws/club/assets', 0700, true);
+$W = oaWsDefaults(['id' => 'club', 'name' => 'Test club', 'tz' => 'America/Denver', 'on' => true, 'address' => '1 Test Road, Testville', 'secret' => str_repeat('ab', 24),
+    'sending' => ['fromEmail' => 'hello@mail.test.example', 'fromName' => 'Test club', 'domain' => 'mail.test.example']]);
+oaWsSave($W);
+$today = oaDay($W); $y = oaAddDays($today, -1); $tm = oaAddDays($today, 1);
+t($today === '2026-11-17', 'the fixed clock is 17 Nov 2026 in Colorado (' . $today . ')');
+
+/* ---- quiet hours */
+t(date('Y-m-d H:i', oaQuiet($W, oaAt($W, $today, 21))) === $tm . ' 07:00', 'due at 9 pm waits until 7 am the next day');
+t(date('Y-m-d H:i', oaQuiet($W, oaAt($W, $today, 5))) === $today . ' 07:00', 'due at 5 am waits until 7 am');
+t(oaQuiet($W, oaAt($W, $today, 12)) === oaAt($W, $today, 12), 'due at noon goes at noon');
+
+/* ---- facts and an automation per trigger */
+$p = fn(string $id, array $x = []) => $x + ['id' => $id, 'email' => $id . '@example.com', 'first_name' => ucfirst($id), 'email_ok' => true, 'unsubscribed' => false, 'tags' => [], 'plan' => null, 'prev_paid' => false, 'created' => null, 'checkins' => [], 'checkins_before' => 0, 'bookings' => [], 'birth_month' => null];
+$facts = ['people' => [
+    $p('ann', ['plan' => ['name' => 'Starter', 'paid' => true, 'start' => $y . 'T15:00:00']]),                                   // new paid plan yesterday: welcome today 8 am
+    $p('bob', ['plan' => ['name' => 'Play', 'paid' => true, 'start' => $y . 'T15:00:00'], 'prev_paid' => true]),                  // a change between paid plans: no welcome
+    $p('cat', ['plan' => ['name' => 'Starter', 'paid' => true, 'start' => $y . 'T15:00:00'], 'email_ok' => false]),               // no consent
+    $p('dan', ['plan' => ['name' => 'Starter', 'paid' => true, 'start' => $y . 'T15:00:00'], 'unsubscribed' => true]),            // unsubscribed at the source
+    $p('eve', ['plan' => ['name' => 'Starter', 'paid' => true, 'start' => $y . 'T15:00:00'], 'tags' => ['staff']]),               // staff
+    $p('fay', ['plan' => ['name' => 'Starter', 'paid' => true, 'start' => $y . 'T15:00:00'], 'email' => '']),                     // no email
+    $p('gus', ['plan' => ['name' => 'Starter', 'paid' => true, 'start' => $y . 'T15:00:00']]),                                    // on the suppression list by address
+    $p('hal', ['bookings' => [['cat' => 'Learn to Play', 'start' => $tm . 'T18:00:00', 'end' => $tm . 'T19:30:00', 'attended' => null]]]),   // class tomorrow: reminder today 4 pm
+    $p('ivy', ['bookings' => [['cat' => 'Learn to Play', 'start' => $y . 'T18:00:00', 'end' => $y . 'T19:30:00', 'attended' => true]]]),    // attended yesterday: follow-up today 8 am
+    $p('jon', ['bookings' => [['cat' => 'Learn to Play', 'start' => $y . 'T18:00:00', 'end' => $y . 'T19:30:00', 'attended' => true]], 'plan' => ['name' => 'Starter', 'paid' => true, 'start' => $today . 'T07:30:00']]),  // joined: exits
+    $p('kim', ['bookings' => [['cat' => 'Open Play', 'start' => $tm . 'T18:00:00', 'end' => $tm . 'T20:00:00']]]),               // not the class category
+    $p('lee', ['checkins' => [$y . 'T17:00:00'], 'checkins_before' => 4]),                                                       // 5th check-in yesterday: review today
+    $p('max', ['checkins' => [$y . 'T17:00:00'], 'checkins_before' => 1]),                                                       // 2nd check-in: not yet
+    $p('ned', ['created' => $y . 'T19:00:00']),                                                                                  // new account yesterday
+    $p('ola', ['created' => $y . 'T19:00:00', 'bookings' => [['cat' => 'Learn to Play', 'start' => $today . 'T06:00:00', 'end' => $today . 'T07:00:00']]]),   // booked the class since: exits
+    $p('pam', ['birth_month' => 11]),
+]];
+oaW('ws/club/people.json', $facts + ['at' => obNow(), 'source' => 'test']);
+oaSupAdd('club', [], ['GUS@example.com'], 'bounced elsewhere', 'test');
+$lib = []; foreach (oaLibrary() as $x) $lib[$x['key']] = $x;
+$mk = fn(string $key, string $id, array $over = []) => array_replace(oaFromTemplate($lib[$key], 'test', $over), ['id' => $id, 'state' => 'Shadow']);
+$A = [
+    $mk('new-member-welcome', 'welcome'),
+    $mk('class-reminder-followup', 'remind', ['trigger' => ['type' => 'class_booked', 'category' => 'learn to play']]),
+    $mk('class-followup', 'follow', ['trigger' => ['type' => 'class_attended', 'category' => 'Learn to Play']]),
+    $mk('review-request', 'review'),
+    $mk('new-account-welcome', 'newacct'),
+    $mk('birthday', 'bday', ['trigger' => ['type' => 'birthday']]),
+];
+t(count($lib) >= 6 && isset($lib['win-back'], $lib['birthday'], $lib['review-request']), 'the template library has the reusable starting points (' . count($lib) . ')');
+$rows = oaEval($W, $A, $facts, $today, []);
+$r = function (string $a, string $pid) use (&$rows) { foreach ($rows as $x) if ($x['a'] === $a && $x['p'] === $pid) return $x; return null; };
+t(($x = $r('welcome', 'ann')) && $x['ok'] && date('H:i', $x['due']) === '08:00', 'a new paid plan: the welcome would go the next morning at 8');
+t($r('welcome', 'bob') === null, 'a change between paid plans is not a new member');
+t(($x = $r('welcome', 'cat')) && !$x['ok'] && str_contains($x['why'], 'opted in'), 'no marketing consent: left out, and says why');
+t(($x = $r('welcome', 'dan')) && !$x['ok'] && str_contains($x['why'], 'unsubscribed'), 'unsubscribed at the source: left out');
+t(($x = $r('welcome', 'eve')) && !$x['ok'] && str_contains($x['why'], 'staff'), 'a staff account: left out');
+t(($x = $r('welcome', 'fay')) && !$x['ok'] && $x['why'] === 'no email address', 'no email: left out');
+t(($x = $r('welcome', 'gus')) && !$x['ok'] && str_contains($x['why'], 'suppression'), 'on the suppression list by address (case does not matter): left out');
+t(($x = $r('remind', 'hal')) && $x['ok'] && date('H:i', $x['due']) === '16:00' && $x['ctx']['class_time'] === '6:00 pm', 'class tomorrow: the reminder at 4 pm today, with the class time');
+t($r('remind', 'kim') === null, 'a booking in another category does not trigger the class reminder');
+t(($x = $r('follow', 'ivy')) && $x['ok'] && date('H:i', $x['due']) === '08:00', 'attended yesterday: the follow-up this morning');
+t(($x = $r('follow', 'jon')) && !$x['ok'] && str_contains($x['why'], 'paid'), 'started a paid plan since the class: out of the free-class flow');
+t(($x = $r('review', 'lee')) && $x['ok'], 'the 5th check-in triggers the review ask');
+t($r('review', 'max') === null, 'the 2nd check-in does not');
+t(($x = $r('newacct', 'ned')) && $x['ok'] && date('H:i', $x['due']) === '09:00', 'a new account: the welcome next morning at 9');
+t(($x = $r('newacct', 'ola')) && !$x['ok'] && str_contains($x['why'], 'booked a class'), 'booked a class since: out of the new-account welcome');
+t(($x = $r('bday', 'pam')) === null || $x['ok'], 'birthday rows only fall on the first of the month');
+$rows1 = oaEval($W, $A, $facts, '2026-11-01', []); t((bool) array_filter($rows1, fn($x) => $x['a'] === 'bday' && $x['p'] === 'pam' && $x['ok']), 'a birthday month: the email on the 1st at 10');
+
+/* ---- once-only rules and caps, through the ledger */
+$L = [['a' => 'review', 's' => 0, 'p' => 'lee', 'anchor' => 1, 'day' => '2026-10-01', 'svc' => false]];
+t(($x = oaEval($W, [$A[3]], $facts, $today, $L)[0] ?? null) && !$x['ok'] && str_contains($x['why'], 'once per person'), 'the review ask goes once per person, ever');
+$W2 = $W; $W2['rules']['capN'] = 1;
+$L2 = [['a' => 'other', 's' => 0, 'p' => 'ann', 'anchor' => 1, 'day' => $y, 'svc' => false]];
+t(($x = oaEval($W2, [$A[0]], $facts, $today, $L2)) && !array_filter($x, fn($z) => $z['p'] === 'ann' && $z['ok']), 'the per-person cap holds an email back when they had one yesterday');
+$L3 = [['a' => 'other', 's' => 0, 'p' => 'hal', 'anchor' => 1, 'day' => $y, 'svc' => false]];
+t((bool) array_filter(oaEval($W2, [$A[1]], $facts, $today, $L3), fn($z) => $z['p'] === 'hal' && $z['ok']), 'a service email (the class reminder) does not count toward the cap');
+$A5 = $A[0]; $A5['dailyMax'] = 1; $f2 = $facts; $f2['people'][] = $p('zed', ['plan' => ['name' => 'Play', 'paid' => true, 'start' => $y . 'T16:00:00']]);
+$x = oaEval($W, [$A5], $f2, $today, []); t(count(array_filter($x, fn($z) => $z['ok'])) === 1 && (bool) array_filter($x, fn($z) => str_contains($z['why'], 'daily cap')), 'an automation\'s daily cap');
+$f3 = ['people' => [$p('two', ['checkins' => [oaAddDays($today, -3) . 'T17:00:00', $y . 'T17:00:00'], 'checkins_before' => 0])]];
+$cls = $A[3]; $cls['trigger'] = ['type' => 'checkin', 'nth' => 1]; $cls['once'] = 'anchor'; $cls['steps'][0]['when'] = ['rel' => 'after', 'days' => 3, 'hour' => 8];
+$x = oaEval($W, [$cls], $f3, $today, []); t(count($x) === 1 && $x[0]['ok'], 'check-in number 1 anchors the first visit only (day 3 after it is today)');
+$fl = $A[2]; $fl['steps'][1]['when'] = ['rel' => 'after', 'days' => 1, 'hour' => 10];
+$f4 = ['people' => [$p('new', ['bookings' => [['cat' => 'Learn to Play', 'start' => oaAddDays($today, -1) . 'T08:00:00', 'end' => oaAddDays($today, -1) . 'T09:00:00', 'attended' => true], ['cat' => 'Learn to Play', 'start' => oaAddDays($today, -1) . 'T18:00:00', 'end' => oaAddDays($today, -1) . 'T19:00:00', 'attended' => true]]])]];
+$x = oaEval($W, [$fl], $f4, $today, []); t((bool) array_filter($x, fn($z) => str_contains($z['why'], 'newer')), 'someone already in a newer run of the flow is left out of the older one');
+
+/* ---- the shadow day, the comparison and "this week" */
+$auto = oaAutosSave('club', $A);
+$facts['compare'] = [['p' => 'ann', 'key' => 'welcome', 'at' => $today . 'T08:30:00'], ['p' => 'cat', 'key' => 'welcome', 'at' => $today . 'T08:30:00'], ['p' => 'zzz', 'key' => 'welcome', 'at' => $today . 'T08:30:00']];
+oaW('ws/club/people.json', $facts + ['at' => obNow(), 'source' => 'test']);
+$s = oaShadowDay($W, $today);
+t(is_file(oaData() . '/ws/club/shadow/' . $today . '.json') && count(array_filter($s['rows'], fn($z) => $z['ok'])) >= 5, 'the shadow day is kept: who would have got what');
+t(!str_contains(json_encode($s, JSON_UNESCAPED_UNICODE), 'ann@example.com') && str_contains(json_encode($s, JSON_UNESCAPED_UNICODE), 'a•••@example.com'), 'the shadow readout holds masked addresses only');
+$c = $s['compare']['welcome']; t($c['both'] === 1 && $c['onlyTheirs'] === 2 && ($c['onlyTheirsWhy']['not opted in to marketing email'] ?? 0) === 1 && ($c['onlyTheirsWhy']['no trigger seen'] ?? 0) === 1, 'side by side with the old system: both, only theirs, and our reasons');
+t(count(array_filter(oaLedger('club'), fn($l) => $l['day'] === $today)) === count(array_filter($s['rows'], fn($z) => $z['ok'])), 'the ledger holds today\'s would-sends');
+oaShadowDay($W, $today); t(count(array_filter(oaLedger('club'), fn($l) => $l['day'] === $today)) === count(array_filter($s['rows'], fn($z) => $z['ok'])), 'running the same day again does not count anyone twice');
+$wk = oaWeek($W, $A[1]); t($wk['people'] >= 1 && $wk['from'] === $today, '"would match N people this week" (' . $wk['people'] . ')');
+$W3 = $W; $W3['on'] = false; oaWsSave($W3); t(oaTick('club') === [], 'a workspace that is off is never run'); oaWsSave($W);
+
+/* ---- suppression from a connector: any no wins, and stays */
+$n = oaIngest($W, ['people' => [$p('qq', ['unsubscribed' => true, 'phone' => '555-0100', 'address' => '9 Secret St'])], 'suppress' => [['p' => 'rr', 'why' => 'complained in Patch']]], 'test');
+$S = oaSup('club'); t(isset($S['ids']['qq'], $S['ids']['rr']) && $S['ids']['rr']['why'] === 'complained in Patch' && $n['suppressedNew'] === 2, 'ingest puts source unsubscribes and the other system\'s complaints on the suppression list');
+t(!str_contains((string) file_get_contents(oaData() . '/ws/club/people.json'), '9 Secret St') && !str_contains((string) file_get_contents(oaData() . '/ws/club/people.json'), '555-0100'), 'facts keep only the fields the rules need (no phone, no address)');
+oaIngest($W, ['people' => [$p('qq', ['unsubscribed' => false])]], 'test'); t(isset(oaSup('club')['ids']['qq']), 'a later "yes" at the source never takes anyone off the list');
+t(!str_contains((string) file_get_contents(oaData() . '/ws/club/suppress.json'), 'GUS@example.com') && !str_contains(strtolower((string) file_get_contents(oaData() . '/ws/club/suppress.json')), 'gus@example.com'), 'addresses on the list are kept as fingerprints, not addresses');
+$csv = oaCsvFacts("email,first_name,consent,plan,paid,plan_start\nmia@example.com,Mia,yes,Play,yes,2026-11-16T10:00:00\n,NoEmail,yes,,,\n");
+t(count($csv['people']) === 1 && $csv['people'][0]['email_ok'] && $csv['people'][0]['plan']['paid'], 'a CSV list becomes facts');
+$d1 = oaDemoFacts($W, $today); $d2 = oaDemoFacts($W, $today);
+t($d1 === $d2 && count($d1['people']) > 50 && !array_filter($d1['people'], fn($x) => $x['email'] !== '' && !str_ends_with($x['email'], '@example.com')), 'the demo people are made up (example.com) and the same for the same day');
+
+/* ---- the email */
+$v = ['v' => 3, 'subject' => 'Hi {first_name} <b>', 'pre' => 'Pre & text', 'blocks' => [['t' => 'text', 'h' => true, 'v' => 'Welcome'], ['t' => 'text', 'v' => "Hi {first_name},\n\nLine <script>x</script>"], ['t' => 'button', 'label' => 'Go', 'link' => 'https://example.com/go?a=1&b=2']]];
+$m = oaMessage($W, $A[0], $A[0]['steps'][0], $v, ['id' => 'ann', 'email' => 'ann@example.com', 'first_name' => ''], []);
+t($m['subject'] === 'Hi there <b>', 'merge fields with the workspace fallback ("there")');
+t(!str_contains($m['html'], '<script>') && str_contains($m['html'], '&lt;script&gt;') && str_contains($m['html'], 'href="https://example.com/go?a=1&amp;b=2"'), 'the HTML escapes the words and keeps the link');
+t(str_contains($m['html'], '1 Test Road, Testville') && str_contains($m['text'], '1 Test Road, Testville'), 'the postal address is in the HTML and the text');
+t(preg_match('#^<https://traverseplatforms\.com/outbox-092b0f/auto/u\.php\?t=[^>]+>, <mailto:hello@mail\.test\.example\?subject=unsubscribe>$#', $m['headers']['List-Unsubscribe']) === 1, 'List-Unsubscribe: an https link and a mailto');
+t($m['headers']['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click', 'List-Unsubscribe-Post: one click (RFC 8058)');
+t(str_contains($m['text'], 'Unsubscribe: https://') && str_contains($m['text'], 'Go: https://example.com/go?a=1&b=2'), 'the plain-text copy has the button link and the unsubscribe link');
+$mime = oaMime($m, 'BOUNDARY');
+t(str_contains($mime, 'Content-Type: multipart/alternative; boundary="BOUNDARY"') && strpos($mime, 'text/plain') < strpos($mime, 'text/html') && str_contains($mime, "List-Unsubscribe-Post: List-Unsubscribe=One-Click\r\n"), 'MIME: plain text first, then HTML, with the headers');
+t(str_contains($mime, 'Subject: =?UTF-8?B?') || str_contains($mime, 'Subject: Hi there <b>'), 'the subject header is safe');
+$tok = substr($m['unsubUrl'], strpos($m['unsubUrl'], 't=') + 2); $u = oaUnsubRead($tok);
+t($u && $u[0] === 'club' && $u[1] === 'ann' && $u[2] === oaEmailHash('ann@example.com'), 'the unsubscribe token names the workspace and the person');
+t(oaUnsubRead(substr($tok, 0, -2) . 'xx') === null, 'a changed token is refused');
+t(oaContrast('#23C5E2', '#1F3D67') >= 4.5 && oaContrast('#23C5E2', '#FFFFFF') < 4.5, 'contrast: navy on cyan passes, white on cyan fails');
+$bl = oaBlockers($W, oaFromTemplate($lib['birthday'], 'test')); t((bool) array_filter($bl, fn($x) => str_contains($x, 'bracket')), '[brackets] block approval');
+$W4 = $W; $W4['address'] = ''; t((bool) array_filter(oaBlockers($W4, $A[3]), fn($x) => str_contains($x, 'postal address')), 'no postal address blocks approval');
+
+/* ---- the sender layer: disabled, every gate, and the fake adapter */
+t(OA_SENDING_IN_BUILD === false, 'this build has live sending switched off in the code');
+$live = array_replace($A[0], ['state' => 'Live']);
+$b = oaSendBlockers($W, $live); t(str_contains($b[0], 'does not send'), 'the first gate is the build switch');
+t((bool) array_filter(oaSendBlockers($W, $A[0]), fn($x) => str_contains($x, 'not Live')), 'an automation that is not Live does not send');
+t((bool) array_filter($b, fn($x) => str_contains($x, 'only Matthew')), 'sending is off for the workspace until Matthew switches it on');
+$Ws = $W; $Ws['sending']['adapter'] = 'ses'; t((bool) array_filter(oaAdapterBlockers($Ws, 'ses', 'opted-in'), fn($x) => str_contains($x, 'aws-ses.json')), 'SES refuses without the key file');
+t(oaAdapterBlockers($Ws, 'ses', 'cold') === ['Cold outreach can never go through Amazon SES. Use a mailbox (Microsoft 365 or Google Workspace).'], 'cold outreach can never use SES');
+t(oaSendDefaults(['coldAdapter' => 'ses'])['coldAdapter'] === 'none', 'a stored cold sender of SES is never honoured');
+t((bool) array_filter(oaAdapterBlockers($W, 'graph', 'opted-in'), fn($x) => str_contains($x, 'connected')) && (bool) array_filter(oaAdapterBlockers($W, 'google', 'cold'), fn($x) => str_contains($x, 'connected')), 'the mailbox adapters refuse with no mailbox connected');
+$person = ['id' => 'ann', 'email' => 'ann@example.com', 'first_name' => 'Ann'];
+$d = oaDeliver($W, $live, $person, $m); t(!$d['ok'], 'deliver is refused in this build (' . $d['error'] . ')');
+putenv('OA_FAKE_SENDER=' . oaData() . '/fake-sent.log');
+$d = oaDeliver($W, $live, $person, $m); t(!$d['ok'] && str_contains($d['error'], 'only Matthew'), 'even the fake adapter needs the workspace\'s sending switch');
+$Won = $W; $Won['sending']['on'] = true; $Won['sending']['adapter'] = 'ses';
+$d = oaDeliver($Won, $live, $person, $m); t($d['ok'] && str_contains($d['adapter'], 'fake'), 'with every gate passed, the fake adapter takes it (nothing leaves the machine)');
+$fl = json_decode(trim((string) file_get_contents(oaData() . '/fake-sent.log')), true);
+t($fl['headers']['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click' && $fl['to'] === 'ann@example.com', 'the fake adapter saw the one-click headers');
+$d = oaDeliver($Won, $live, ['id' => 'gus', 'email' => 'gus@example.com'], $m); t(!$d['ok'] && str_contains($d['error'], 'suppressed'), 'deliver checks the suppression list again, last');
+$cold = array_replace($live, ['kind' => 'cold']); $Wc = $Won; $Wc['sending']['coldAdapter'] = 'ses';
+t(oaAdapterFor(oaWsDefaults($Wc), $cold) === 'none', 'a cold automation never gets SES as its sender');
+putenv('OA_FAKE_SENDER=');
+/* SigV4, against AWS's own published example (IAM ListUsers, 30 Aug 2015) */
+$sig = oaSigV4('GET', 'https://iam.amazonaws.com/?Action=ListUsers&Version=2010-05-08', ['Content-Type' => 'application/x-www-form-urlencoded; charset=utf-8', 'Host' => 'iam.amazonaws.com', 'X-Amz-Date' => '20150830T123600Z'], '', 'AKIDEXAMPLE', 'wJalrXUtnFEMI/K7MDENG+bPxRfiCYEXAMPLEKEY', 'us-east-1', 'iam', '20150830T123600Z');
+t(str_ends_with($sig, 'Signature=5d672d79c15b13162d9279b0855cfba6789a8edb4c82c400e06b5924a6f2b5d7'), 'Signature Version 4 matches AWS\'s published example');
+$req = oaSesRequest($Won, $mime, ['id' => 'AKIDEXAMPLE', 'secret' => 'not-a-real-secret', 'region' => ''], 'ann@example.com', 1764000000);
+$body = json_decode($req['body'], true);
+t($req['url'] === 'https://email.us-east-1.amazonaws.com/v2/email/outbound-emails' && base64_decode($body['Content']['Raw']['Data']) === $mime && $body['FromEmailAddress'] === 'hello@mail.test.example' && str_starts_with($req['headers']['Authorization'], 'AWS4-HMAC-SHA256 Credential=AKIDEXAMPLE/'), 'the SES v2 request: raw MIME, the From, signed');
+t(!str_contains(json_encode($req), 'not-a-real-secret'), 'the secret is never in the request');
+$g = oaGraphRequest('box@example.com', $mime, 'TOKEN'); t(base64_decode($g['body']) === $mime && str_contains($g['url'], '/users/box%40example.com/sendMail'), 'the Graph request: MIME as base64');
+$gm = oaGmailRequest($mime, 'TOKEN'); t(base64_decode(strtr(json_decode($gm['body'], true)['raw'], '-_', '+/')) === $mime, 'the Gmail request: MIME as base64url');
+file_put_contents(oaData() . '/aws-ses.json', json_encode(['accessKeyId' => 'AKIDEXAMPLE', 'secretAccessKey' => 'not-a-real-secret'])); putenv('OA_SES_KEY=' . oaData() . '/aws-ses.json');
+$Wk = $Won; $Wk['sending']['on'] = false; t(oaAdapterBlockers($Wk, 'ses', 'opted-in') === [] && oaSendView($Wk, ['super' => true])['sesKey'] === true && !str_contains(json_encode(oaSendView($Wk, ['super' => true])), 'not-a-real-secret'), 'with a key file SES is ready, and the page never sees the key');
+t(!str_contains(json_encode(oaSendView($Wk, null)), 'AKIDEXAMPLE'), 'not even the key id');
+putenv('OA_SES_KEY=');
+echo "engine: $P passed, $F failed\n"; exit($F ? 1 : 0);

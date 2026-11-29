@@ -1,0 +1,445 @@
+/* Outbox automations (29 Nov 2026): the screens of the approved mock (v2, 24 Nov), wired to api.php. Matthew's own retention product:
+   one workspace per client, each with its own brand kit, automations, rules, suppression list and people. NOTHING SENDS: automations run in
+   shadow (who they would email), Live is not reachable, and the sending switch is Matthew's alone and refuses until a sender is ready.
+   Routes: #/automations[/<id>[/flow|/rules|/stats]], #/edit/<id>/<step>, #/approvals, #/results[/<day>], #/settings */
+'use strict';
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+const nf = n => n === null || n === undefined ? '<span class="dash">–</span>' : Number(n).toLocaleString('en-US');
+const paras = t => String(t || '').split(/\n\s*\n/).map(p => p.trim()).filter(Boolean);
+const I = {
+  eye: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  up: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>',
+  down: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12l7 7 7-7"/></svg>',
+  x: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  grip: '<svg width="10" height="14" viewBox="0 0 10 14" fill="currentColor" aria-hidden="true"><circle cx="2" cy="2" r="1.3"/><circle cx="8" cy="2" r="1.3"/><circle cx="2" cy="7" r="1.3"/><circle cx="8" cy="7" r="1.3"/><circle cx="2" cy="12" r="1.3"/><circle cx="8" cy="12" r="1.3"/></svg>',
+  lock: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>',
+  ok: '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" aria-hidden="true"><path d="M5 12l5 5L20 7"/></svg>',
+  warn: '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M12 5v9"/><circle cx="12" cy="19" r="1.2" fill="currentColor"/></svg>',
+  phone: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg>',
+  desk: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>'};
+
+let V = null, WS = '', ME = null;
+async function api(action, body, get) {
+  const q = new URLSearchParams(Object.assign({action}, get || {}));
+  const r = await fetch('api.php?' + q, body ? {method: 'POST', headers: {'Content-Type': 'application/json', 'X-OB': '1'}, body: JSON.stringify(body)} : {cache: 'no-store'});
+  const j = await r.json().catch(() => ({ok: false, error: 'The server did not answer.'}));
+  if (r.status === 401 && j.signin) { signin(); throw new Error('signin') }
+  if (!j.ok) { const e = new Error(j.error || 'That did not work.'); e.j = j; throw e }
+  return j;
+}
+const post = (action, body) => api(action, Object.assign({w: WS}, body));
+function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200) }
+const fail = e => { if (e.message !== 'signin') toast(e.message) };
+const when = ts => ts ? new Date(ts * 1000).toLocaleString('en-US', {timeZone: V ? V.ws.tz : undefined, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '–';
+const fmtH = h => (h % 12 || 12) + ':00 ' + (h < 12 ? 'am' : 'pm');
+const byId = id => V.automations.find(a => a.id === id);
+const can = k => !!(V && V.me.can[k]);
+const cur = s => s.versions[s.versions.length - 1] || {v: 0, subject: '', pre: '', blocks: []};
+
+/* ---------- sign-in (workspace users; Matthew comes in through Outbox) */
+function signin() {
+  $('#nav').classList.add('hide'); $('#wsel').closest('.ws').classList.add('hide');
+  $('#view').innerHTML = '<div class="signin"><h1>Outbox automations</h1><p class="soft">Sign in with the code you were given.</p><input id="code" type="password" autocomplete="current-password" aria-label="Code"><div class="err" id="serr"></div><button class="btn pri" id="go">Sign in</button>'
+    + '<p class="soft tiny" style="margin-top:18px">Matthew: <a href="../">open Outbox</a> and sign in there.</p></div>';
+  const go = async () => { try { await api('signin', {code: $('#code').value}); location.reload() } catch (e) { $('#serr').textContent = e.message } };
+  $('#go').onclick = go; $('#code').onkeydown = e => { if (e.key === 'Enter') go() }; $('#code').focus();
+}
+
+/* ---------- loading */
+async function load(keepView) {
+  try {
+    if (!ME) { ME = await api('me'); if (!ME.workspaces.length) { $('#view').innerHTML = '<p>No workspace is shared with you yet.</p>'; return } }
+    if (!WS) { const h = new URLSearchParams(location.search).get('w'); let s = ''; try { s = localStorage.getItem('oa.ws') || '' } catch (e) {} WS = [h, s].find(x => x && ME.workspaces.some(w => w.id === x)) || ME.workspaces[0].id }
+    V = await api('state', null, {w: WS});
+    $('#wsel').innerHTML = V.workspaces.map(w => '<option value="' + esc(w.id) + '"' + (w.id === WS ? ' selected' : '') + '>' + esc(w.name) + (w.on ? '' : ' (off)') + '</option>').join('');
+    $('#who').innerHTML = '<span>' + esc(V.me.name) + '<small>' + esc(V.me.super ? 'Owner (all workspaces)' : V.me.role) + '</small></span><b aria-hidden="true">' + esc(V.me.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</b>';
+    if (!keepView) route(); else { badge(); if (drId) drDraw() }
+  } catch (e) { fail(e) }
+}
+$('#wsel').onchange = e => { WS = e.target.value; try { localStorage.setItem('oa.ws', WS) } catch (x) {} location.hash = '#/automations'; load() };
+
+/* ---------- statuses */
+const ST = ['Draft', 'Shadow', 'Awaiting approval', 'Approved', 'Live'];
+const sCls = s => 'st st-' + ({Draft: 'draft', Shadow: 'shadow', 'Awaiting approval': 'waiting', Approved: 'approved', Live: 'running', Paused: 'paused'}[s] || 'draft');
+const pill = s => '<span class="' + sCls(s) + '">' + esc(s) + '</span>';
+const statusOf = a => a.paused && a.state !== 'Draft' ? 'Paused' : a.state;
+const kindPill = a => '<span class="pillk' + (a.kind === 'cold' ? ' cold' : '') + '">' + (a.kind === 'cold' ? 'Cold outreach' : 'Opted-in') + '</span>';
+function badge() { const n = V.automations.filter(a => a.state === 'Awaiting approval').length; $('#nbA').textContent = n || '' }
+
+/* ---------- routing */
+let drId = null, drTab = 'messages';
+function route() {
+  if (!V) return;
+  $('#nav').classList.remove('hide'); $('#wsel').closest('.ws').classList.remove('hide');
+  const h = (location.hash || '#/automations').slice(2).split('/'), r = h[0] || 'automations';
+  $$('#nav a').forEach(a => a.removeAttribute('aria-current'));
+  const c = $('#nav a[data-r="' + (r === 'edit' ? 'automations' : r) + '"]'); if (c) c.setAttribute('aria-current', 'page');
+  badge();
+  if (r === 'edit') return drawEditor(h[1], +h[2] || 0);
+  drClose(true); window.scrollTo(0, 0);
+  if (r === 'approvals') return drawApprovals();
+  if (r === 'results') return drawResults(h[1]);
+  if (r === 'settings') return drawSettings();
+  drawList(); if (h[1]) drOpen(h[1], h[2]);
+}
+window.addEventListener('hashchange', route);
+
+/* ---------- 1. the Automations list */
+const F = {st: '', q: ''};
+function sw(a) {
+  const live = a.state !== 'Draft', on = live && !a.paused;
+  return '<button class="sw' + (on ? ' on' : '') + (live && can('pause') ? '' : ' ro') + '" role="switch" aria-checked="' + on + '" data-sw="' + esc(a.id) + '" aria-label="Running or paused: ' + esc(a.name) + '" title="'
+    + (live ? (on ? 'Running in shadow. Click to pause.' : 'Paused. Click to run the shadow again.') : 'A Draft does not run. Start the shadow run first.') + '"><span></span></button>';
+}
+function numsRow() {
+  const A = V.automations, t = k => A.reduce((s, a) => s + (k(a) || 0), 0);
+  return '<div class="nums desk"><div><span>Would match this week</span><b>' + nf(t(a => a.week.people)) + '</b><small>people</small></div>'
+    + '<div><span>Would send today</span><b>' + nf(t(a => a.today.would)) + '</b></div><div><span>Shadow sends, 30 days</span><b>' + nf(t(a => a.d30)) + '</b></div>'
+    + '<div><span>Sent</span><b>' + nf(0) + '</b><small>nothing sends yet</small></div><div><span>People from ' + esc(V.ws.connector.type) + '</span><b>' + nf(V.facts.people) + '</b><small>' + (V.facts.at ? when(V.facts.at) : 'none yet') + '</small></div>'
+    + '<div><span>Never emailed</span><b>' + nf(V.suppressed.ids + V.suppressed.emails) + '</b><small>suppression list</small></div></div>';
+}
+function drawList() {
+  const A = V.automations;
+  const R = A.filter(a => (!F.st || statusOf(a) === F.st) && (!F.q || (a.name + ' ' + a.desc).toLowerCase().includes(F.q.toLowerCase())));
+  const off = !V.ws.on ? '<p class="wk">This workspace is <b>off</b>: nothing runs for it, not even the shadow. ' + (can('settings') ? 'Switch it on in <a href="#/settings">Settings</a> when the client is ready.' : '') + '</p>' : '';
+  let h = '<div class="lhead"><div class="ph"><h1>Automations</h1><span class="soft">' + A.length + '</span><div class="r">' + (can('edit') ? '<button class="btn" id="newa">New automation</button>' : '') + '</div></div>'
+    + '<p class="intro">' + esc(V.ws.name) + '\'s automatic emails, started by what happens in ' + esc((V.connector || {}).name || V.ws.connector.type) + '. Each one runs in shadow first, then waits for approval. Nothing sends in this build.</p>' + off + numsRow() + '</div>';
+  h += '<div class="bar"><input id="fq" class="q" type="search" placeholder="Search name or trigger" aria-label="Search" value="' + esc(F.q) + '">'
+    + '<select id="fst" aria-label="Status"><option value="">Status: all</option>' + ['Draft', 'Shadow', 'Awaiting approval', 'Approved', 'Paused'].map(x => '<option' + (x === F.st ? ' selected' : '') + '>' + x + '</option>').join('') + '</select></div>';
+  h += '<div class="tw lst"><table class="lt"><thead><tr><th class="nm">Name</th><th>Status</th><th>Kind</th><th class="num" title="Today and the next 6 days, on the facts held now">This week</th><th class="num">Today</th><th class="num" title="Shadow: who it would have emailed, last 30 days">Shadow, 30 days</th><th class="num">Sent</th><th class="act"><span class="sr">View</span></th></tr></thead><tbody>';
+  h += R.map(a => '<tr><td class="nm"><button data-open="' + esc(a.id) + '">' + esc(a.name) + '</button><small>' + esc(a.desc || V.triggers[a.trigger.type]) + '</small></td><td><div class="stc">' + sw(a) + pill(statusOf(a)) + '</div></td><td>' + kindPill(a) + '</td>'
+    + '<td class="num">' + nf(a.week.people) + '</td><td class="num">' + nf(a.today.would) + '</td><td class="num">' + nf(a.d30) + '</td><td class="num">' + nf(null) + '</td>'
+    + '<td class="act"><button class="eye" data-open="' + esc(a.id) + '" aria-label="View ' + esc(a.name) + '">' + I.eye + '</button></td></tr>').join('') || '<tr><td colspan="8" class="empty">Nothing matches.</td></tr>';
+  h += '</tbody></table></div><ul class="pcards">' + R.map(a => '<li class="pcard"><div class="t"><div><button class="n" data-open="' + esc(a.id) + '">' + esc(a.name) + '</button><small>' + esc(a.desc) + '</small></div>' + sw(a) + '</div><div class="m">' + pill(statusOf(a))
+    + '<div class="k"><span>This week <b>' + nf(a.week.people) + '</b></span><span>Today <b>' + nf(a.today.would) + '</b></span></div></div></li>').join('') + '</ul>'
+    + '<p class="listnote">This week: people the rules would match from today to ' + esc(V.today === (A[0] || {week: {}}).week.from ? (A[0] || {week: {}}).week.to : '') + ', on the facts held now. Today and Shadow: who it would have emailed. Sent stays at – because nothing sends.</p>'
+    + (can('edit') ? '<div id="newp" class="panel hide" style="margin-top:16px"><div class="hd"><h2>New automation from a template</h2></div><div class="bd"><div class="btnrow">' + V.library.map(t => '<button class="btn" data-tpl="' + esc(t.key) + '">' + esc(t.name) + '</button>').join('') + '</div><p class="hint">It starts as a Draft with the template\'s words. Words in [brackets] are yours to fill.</p></div></div>' : '');
+  $('#view').innerHTML = h;
+  $('#fst').onchange = e => { F.st = e.target.value; drawList() };
+  $('#fq').oninput = e => { F.q = e.target.value; const p = e.target.selectionStart; drawList(); const q = $('#fq'); q.focus(); q.setSelectionRange(p, p) };
+  $$('[data-open]').forEach(b => b.onclick = () => { location.hash = '#/automations/' + b.dataset.open });
+  $$('#view [data-sw]').forEach(b => b.onclick = () => flip(b.dataset.sw));
+  if ($('#newa')) $('#newa').onclick = () => $('#newp').classList.toggle('hide');
+  $$('[data-tpl]').forEach(b => b.onclick = async () => { try { const r = await post('create', {template: b.dataset.tpl}); await load(true); location.hash = '#/automations/' + r.id; toast('Created as a Draft.') } catch (e) { fail(e) } });
+}
+async function flip(id) {
+  const a = byId(id); if (a.state === 'Draft') { toast('A Draft does not run. Start the shadow run in its drawer first.'); return }
+  if (!can('pause')) { toast('Your role cannot pause it.'); return }
+  try { await post('pause', {a: id, paused: !a.paused}); toast(a.paused ? 'Running in shadow again. Nothing sends.' : 'Paused.'); await load(true); if (!drId) drawList() } catch (e) { fail(e) }
+}
+
+/* ---------- 2. the drawer */
+function drOpen(id, tab) { if (!byId(id)) return; drTab = tab || (drId === id ? drTab : 'messages'); drId = id; $('#dr').classList.remove('hide'); $('#drbg').classList.remove('hide'); drDraw(); setTimeout(() => { const x = $('#drx'); if (x) x.focus() }, 0) }
+function drClose(quiet) { if (!drId) return; drId = null; $('#dr').classList.add('hide'); $('#drbg').classList.add('hide'); if (!quiet && location.hash.split('/').length > 2) history.replaceState(null, '', '#/automations'); if (!quiet) drawList() }
+$('#drbg').onclick = () => drClose(); document.addEventListener('keydown', e => { if (e.key === 'Escape' && drId) drClose() });
+const whenText = w => w.rel === 'before' ? (w.days === 1 ? 'The day before' : w.days + ' days before') + ', ' + fmtH(w.hour) : w.days === 0 ? 'The same day, ' + fmtH(w.hour) : w.days === 1 ? 'Next morning, ' + fmtH(w.hour) : 'Day ' + w.days + ', ' + fmtH(w.hour);
+const onceText = o => o === 'ever' ? 'Once per person, ever' : o === 'year' ? 'Once a year per person' : /^days:/.test(o) ? 'At most once every ' + o.slice(5) + ' days' : 'Once per trigger';
+function howRows(a) {
+  const t = a.trigger, T = V.triggers[t.type] + (t.category ? ' (' + t.category + ')' : '') + (t.type === 'checkin' ? ': check-in number ' + t.nth : '');
+  const au = a.audience, who = (au.plans === 'paid' ? 'People on a paid plan' : au.plans === 'free' ? 'People with no paid plan' : 'Everyone') + (a.kind === 'cold' ? ', cold outreach (no opt-in needed; unsubscribes still win)' : au.consent ? ', opted in to marketing email' : '') + (au.excludeTags.length ? '. Not: ' + au.excludeTags.join(', ') : '') + '. Never anyone unsubscribed or on the suppression list.';
+  return [['WHEN', T + '.'], ['WHO', who], ['THEN', a.steps.map(s => s.label + ' (' + whenText(s.when) + ')').join(', then ') + '. ' + onceText(a.once) + '.'], ['EXIT', a.exit.length ? a.exit.map(x => V.exits[x]).join(', or ') + '.' : 'After the last email.']];
+}
+function drDraw() {
+  const a = byId(drId); if (!a) return; const s = statusOf(a);
+  let h = '<div class="dh"><div><h2 id="drt">' + esc(a.name) + '</h2><div class="dmeta">' + pill(s) + kindPill(a) + '<span>Updated ' + esc(when(a.updated)) + '</span></div></div><button id="drx" class="btn sm x" aria-label="Close">' + I.x + '</button></div><div class="dbody">';
+  h += '<div class="dctl">' + sw(a) + '<div class="tx"><b>' + esc(s) + '</b><span>' + ({Draft: 'Not running. Start the shadow run to see who it would email.', Shadow: 'Working out who it would email each day. Nothing sends.', 'Awaiting approval': 'Waiting for the approver. Still running in shadow.', Approved: 'Approved. Live needs a sender, and this build has none.', Paused: 'Paused: the shadow run skips it.'}[s] || '') + '</span></div></div>';
+  h += '<div class="wk">This rule would match <b>' + nf(a.week.people) + '</b> ' + (a.week.people === 1 ? 'person' : 'people') + ' this week (' + nf(a.week.sends) + ' emails)' + (Object.keys(a.week.out).length ? '. Left out: ' + Object.entries(a.week.out).slice(0, 4).map(([k, n]) => n + ' ' + esc(k)).join('; ') : '') + '.</div>';
+  h += '<dl class="facts"><dt>Trigger</dt><dd>' + esc(V.triggers[a.trigger.type]) + '</dd><dt>Kind</dt><dd>' + (a.kind === 'cold' ? 'Cold outreach: only ever through a mailbox, never Amazon SES.' : 'Opted-in members or customers.') + '</dd><dt>Sender</dt><dd>' + esc(((V.sending.adapters.find(x => x.id === a.adapter)) || {}).name || a.adapter) + '</dd><dt>Channel</dt><dd>Email</dd></dl>';
+  h += '<h3>How it works</h3><ol class="how">' + howRows(a).map(x => '<li><span class="k k-' + x[0].toLowerCase() + '">' + x[0] + '</span><span>' + esc(x[1]) + '</span></li>').join('') + '</ol>';
+  h += '<div class="btnrow" style="margin:10px 0 4px">' + stateButtons(a) + '</div>' + (a.blockers.length && ['Shadow', 'Awaiting approval'].includes(a.state) ? '<p class="blockmsg">Before approval: ' + esc(a.blockers.join(' ')) + '</p>' : '');
+  h += '<div class="dtabs" role="tablist">' + [['messages', 'Messages'], ['flow', 'Flow'], ['rules', 'Rules'], ['stats', 'Stats']].map(t => '<button role="tab" data-dt="' + t[0] + '" aria-selected="' + (drTab === t[0]) + '">' + t[1] + '</button>').join('') + '</div><div role="tabpanel" id="drp">' + drPanel(a) + '</div></div>';
+  $('#dr').innerHTML = h;
+  $('#drx').onclick = () => drClose();
+  $$('[data-dt]').forEach(b => b.onclick = () => { drTab = b.dataset.dt; drDraw() });
+  $$('#dr [data-sw]').forEach(b => b.onclick = () => flip(b.dataset.sw));
+  wireState(a, () => drDraw());
+  if (drTab === 'rules') wireRules(a);
+}
+function stateButtons(a) {
+  const b = (to, lab, pri, need) => can(need) ? '<button class="btn' + (pri ? ' pri' : '') + '" data-to="' + to + '">' + lab + '</button>' : '';
+  return ({Draft: b('Shadow', 'Start the shadow run', 1, 'edit'), Shadow: b('Awaiting approval', 'Send for approval', 1, 'edit') + b('Draft', 'Back to Draft', 0, 'edit'),
+    'Awaiting approval': b('Approved', 'Approve', 1, 'approve') + '<a class="btn" href="#/approvals">Review and comment</a>', Approved: '<button class="btn" disabled title="Live needs a sender, and this build has none">Go live</button>' + b('Shadow', 'Back to Shadow', 0, 'edit')}[a.state] || '');
+}
+function wireState(a, redraw) {
+  $$('[data-to]').forEach(x => x.onclick = async () => {
+    try { await post('state-to', {a: a.id, to: x.dataset.to}); await load(true); toast({Shadow: 'Shadow run on. It works out who it would email; nothing sends.', 'Awaiting approval': 'Sent for approval. (No email goes to the approver in this build.)', Approved: 'Approved.', Draft: 'Back to Draft.'}[x.dataset.to]); redraw() }
+    catch (e) { fail(e) }
+  });
+}
+function drPanel(a) {
+  if (drTab === 'messages') return a.steps.map((s, i) => { const v = cur(s); return '<div class="msg"><h4>' + (i + 1) + '. ' + esc(s.label) + (s.service ? ' <span class="pillk">service email</span>' : '') + '</h4><p>' + esc(whenText(s.when)) + ' · version ' + v.v + '</p><p>' + esc(v.subject) + '</p>'
+    + '<a class="btn sm' + (i === 0 ? ' pri' : '') + '" href="#/edit/' + esc(a.id) + '/' + i + '">' + (can('edit') ? 'Edit' : 'Open') + '</a></div>' }).join('');
+  if (drTab === 'flow') {
+    const fnb = (k, t, p) => '<div class="fn fn-' + k.toLowerCase() + '"><div class="fx"><span class="k k-' + k.toLowerCase() + '">' + k + '</span></div><p>' + t + '</p>' + (p ? '<p class="s">' + p + '</p>' : '') + '</div>', ar = '<div class="fa" aria-hidden="true"></div>';
+    const H = howRows(a); let h = '<div class="flow">' + fnb('WHEN', esc(H[0][1]), esc(H[1][1]));
+    a.steps.forEach((s, i) => { h += ar + '<div class="fn fn-wait"><div class="fx"><span class="k">WAIT</span><span class="tiny">' + esc(whenText(s.when)) + '</span></div></div>' + ar + fnb('THEN', '<b>' + esc(s.label) + ':</b> ' + esc(cur(s).subject), '<a class="tiny" href="#/edit/' + esc(a.id) + '/' + i + '">Open</a>') });
+    return h + ar + fnb('EXIT', esc(H[3][1])) + '<p class="note">Quiet hours (' + fmtH(V.ws.rules.quietFrom) + ' to ' + fmtH(V.ws.rules.quietTo) + ') move anything due inside them to ' + fmtH(V.ws.rules.quietTo) + '.</p></div>';
+  }
+  if (drTab === 'rules') return rulesForm(a);
+  return '<div class="sgrid"><div class="sbx"><h4>Shadow, today</h4><dl><dt>Would send</dt><dd>' + nf(a.today.would) + '</dd><dt>Left out</dt><dd>' + nf(a.today.out) + '</dd></dl></div><div class="sbx"><h4>Shadow, 30 days</h4><dl><dt>Would have sent</dt><dd>' + nf(a.d30) + '</dd><dt>Sent</dt><dd>' + nf(0) + '</dd></dl></div></div>'
+    + '<p class="note">Sends, clicks and joins show here once it can send. Until then, <a href="#/results">Results</a> lists who it would have emailed each day' + (a.compareKey ? ', next to what the old system sent' : '') + '.</p>';
+}
+function rulesForm(a) {
+  const ed = can('edit') ? '' : ' disabled', t = a.trigger, au = a.audience;
+  const opt = (v, list) => list.map(([k, l]) => '<option value="' + esc(k) + '"' + (k === v ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
+  const once = /^days:/.test(a.once) ? 'days' : a.once;
+  let h = '<div class="rulesf"><label for="r-name">Name</label><input id="r-name" value="' + esc(a.name) + '"' + ed + '>'
+    + '<label for="r-kind">Kind</label><select id="r-kind"' + ed + '>' + opt(a.kind, [['opted-in', 'Opted-in members or customers'], ['cold', 'Cold outreach (mailbox only, never SES)']]) + '</select>'
+    + '<label for="r-trig">Trigger</label><select id="r-trig"' + ed + '>' + opt(t.type, Object.entries(V.triggers)) + '</select>'
+    + '<label for="r-cat">Class category</label><input id="r-cat" value="' + esc(t.category || '') + '" placeholder="Words in the category name"' + ed + '>'
+    + '<label for="r-nth">Check-in number</label><input id="r-nth" type="number" min="1" max="100" value="' + esc(t.nth || 1) + '"' + ed + '>'
+    + '<label for="r-plans">Who</label><select id="r-plans"' + ed + '>' + opt(au.plans, [['any', 'Everyone'], ['free', 'No paid plan'], ['paid', 'On a paid plan']]) + '</select>'
+    + '<label for="r-tags">Leave out tags</label><input id="r-tags" value="' + esc(au.excludeTags.join(', ')) + '"' + ed + '>'
+    + '<label>Consent</label><label class="inl"><input type="checkbox" id="r-consent"' + (au.consent ? ' checked' : '') + ed + ' style="width:auto;height:auto"> Only people opted in to marketing email</label>'
+    + '<label>Exit when</label><div class="inl">' + Object.entries(V.exits).map(([k, l]) => '<label class="inl"><input type="checkbox" data-exit="' + k + '"' + (a.exit.includes(k) ? ' checked' : '') + ed + ' style="width:auto;height:auto"> ' + esc(l) + '</label>').join(' ') + '</div>'
+    + '<label for="r-once">How often</label><div class="inl"><select id="r-once"' + ed + '>' + opt(once, [['anchor', 'Once per trigger'], ['ever', 'Once per person, ever'], ['year', 'Once a year'], ['days', 'At most once every…']]) + '</select><input id="r-days" type="number" min="1" max="999" value="' + esc(/^days:/.test(a.once) ? a.once.slice(5) : 90) + '"' + ed + ' style="width:80px"> days</div>'
+    + '<label for="r-max">Daily cap</label><div class="inl"><input id="r-max" type="number" min="0" value="' + esc(a.dailyMax) + '"' + ed + ' style="width:100px"> emails a day (0 = no cap)</div></div>';
+  h += '<h3 style="font-size:13px;margin:16px 0 6px">Timing</h3>' + a.steps.map((s, i) => '<div class="rulesf" style="margin-bottom:6px"><label>' + esc(s.label) + '</label><div class="inl"><select data-rel="' + i + '"' + ed + '>' + opt(s.when.rel, [['after', 'after the trigger'], ['before', 'before the trigger']]) + '</select>'
+    + '<input type="number" min="0" max="365" data-days="' + i + '" value="' + s.when.days + '"' + ed + ' style="width:70px"> days, at <select data-hour="' + i + '"' + ed + '>' + [...Array(24).keys()].map(x => '<option value="' + x + '"' + (x === s.when.hour ? ' selected' : '') + '>' + fmtH(x) + '</option>').join('') + '</select>'
+    + '<label class="inl"><input type="checkbox" data-svc="' + i + '"' + (s.service ? ' checked' : '') + ed + ' style="width:auto;height:auto"> service email</label></div></div>').join('');
+  h += '<div class="wk" id="rwk">Would match <b>' + nf(a.week.people) + '</b> this week, with the rules as saved.</div>';
+  if (can('edit')) h += '<div class="btnrow"><button class="btn" id="rchk">Check the count</button><button class="btn pri" id="rsave">Save the rules</button></div>' + (['Awaiting approval', 'Approved'].includes(a.state) ? '<p class="hint">Saving changes the rules, so it goes back to Shadow and needs approving again.</p>' : '');
+  return h;
+}
+function readRules(a) {
+  const v = id => $(id).value, once = v('#r-once') === 'days' ? 'days:' + Math.max(1, +v('#r-days') || 90) : v('#r-once');
+  return {name: v('#r-name'), kind: v('#r-kind'), trigger: {type: v('#r-trig'), category: v('#r-cat'), nth: +v('#r-nth') || 1}, audience: {plans: v('#r-plans'), excludeTags: v('#r-tags').split(',').map(x => x.trim()).filter(Boolean), consent: $('#r-consent').checked},
+    exit: $$('[data-exit]').filter(x => x.checked).map(x => x.dataset.exit), once, dailyMax: +v('#r-max') || 0,
+    steps: a.steps.map((s, i) => ({when: {rel: $('[data-rel="' + i + '"]').value, days: +$('[data-days="' + i + '"]').value || 0, hour: +$('[data-hour="' + i + '"]').value}, service: $('[data-svc="' + i + '"]').checked}))};
+}
+function wireRules(a) {
+  if (!can('edit')) return;
+  const wk = w => 'Would match <b>' + nf(w.people) + '</b> ' + (w.people === 1 ? 'person' : 'people') + ' this week (' + nf(w.sends) + ' emails)' + (Object.keys(w.out).length ? '. Left out: ' + Object.entries(w.out).slice(0, 4).map(([k, n]) => n + ' ' + esc(k)).join('; ') : '') + '.';
+  $('#rchk').onclick = async () => { try { const r = await post('rules', {a: a.id, rules: readRules(a), dry: 1}); $('#rwk').innerHTML = wk(r.week) + ' <span class="soft">(not saved)</span>' } catch (e) { fail(e) } };
+  $('#rsave').onclick = async () => { try { const r = await post('rules', {a: a.id, rules: readRules(a)}); await load(true); toast('Rules saved.' + (r.state === 'Shadow' && a.state !== 'Shadow' ? ' It needs approving again.' : '')) } catch (e) { fail(e) } };
+}
+
+/* ---------- 3. the block editor */
+const SAMPLES = () => V.ws.samples.length ? V.ws.samples : [{id: 'sample', label: 'A made-up person', first_name: 'Alex', email: 'alex.sample@example.com'}];
+let who = null, view = 'desktop', lastField = null, dragI = null, E = null;
+document.addEventListener('focusin', e => { if (e.target.matches && e.target.matches('[data-mfok]')) lastField = e.target });
+function checks(s) {
+  const imgs = s.blocks.filter(b => b.t === 'image').length;
+  const words = s.blocks.filter(b => b.t === 'text').map(b => b.v).join(' ').split(/\s+/).filter(Boolean).length;
+  const links = s.blocks.filter(b => b.t === 'button' && b.label).length + s.blocks.filter(b => b.t === 'text').reduce((t, b) => t + (b.v.match(/https?:\/\/\S+/g) || []).length, 0);
+  const L = [...s.subject.trim()].length, all = [s.subject, s.pre].concat(s.blocks.flatMap(b => [b.v, b.label, b.link, b.alt])).filter(Boolean).join(' '), br = all.match(/\[[^\]]+\]/g) || [];
+  const C = [];
+  C.push(!imgs ? {ok: 1, t: 'Images and text', w: 'Text only, ' + words + ' words. Reads like a note from a person.'} : words / imgs >= 60 ? {ok: 1, t: 'Images and text', w: imgs + ' image(s), ' + words + ' words: a healthy balance.'} : {ok: 0, t: 'Images and text', w: 'Mostly picture: add text or drop an image.'});
+  C.push(links <= 2 ? {ok: 1, t: 'Links', w: links + ' link' + (links === 1 ? '' : 's') + '. One or two is best.'} : {ok: 0, t: 'Links', w: links + ' links. More links look like a promotion.'});
+  C.push({ok: 1, t: 'Unsubscribe', w: 'A link in the locked footer, plus the one-click List-Unsubscribe headers.'});
+  C.push(!V.ws.address ? {ok: 0, block: 1, t: 'Postal address', w: 'The workspace has none (Settings).'} : {ok: 1, t: 'Postal address', w: 'In the footer: ' + V.ws.address});
+  C.push(!L ? {ok: 0, block: 1, t: 'Subject length', w: 'No subject yet.'} : L <= 50 ? {ok: 1, t: 'Subject length', w: L + ' characters.'} : {ok: 0, t: 'Subject length', w: L + ' characters. Phones show about 40 to 50.'});
+  C.push(!br.length ? {ok: 1, t: '[Brackets] to fill', w: 'None left.'} : {ok: 0, block: 1, t: '[Brackets] to fill', w: br.length + ' still to fill: ' + br.slice(0, 2).join(', ') + (br.length > 2 ? ' and more' : '') + '.'});
+  return {C, promo: imgs >= 2 || links >= 3};
+}
+function lines(v) { const L = ['Subject: ' + v.subject, 'Preview text: ' + (v.pre || '')]; v.blocks.forEach(b => { if (b.t === 'text') paras(b.v).forEach(p => L.push((b.h ? 'Heading: ' : 'Text: ') + p.replace(/\n/g, ' '))); else if (b.t === 'button') L.push('Button: ' + b.label + ' (' + b.link + ')'); else if (b.t === 'image') L.push('Image: ' + (b.alt || b.src)); else L.push(b.t) }); return L }
+function drawEditor(aid, si) {
+  const a = byId(aid), st = a && a.steps[si];
+  if (!st) { $('#view').innerHTML = '<p>That email is not here. <a href="#/automations">Back to Automations</a></p>'; return }
+  drClose(true); lastField = null; who = who && SAMPLES().some(x => x.id === who.id) ? who : SAMPLES()[0];
+  const v = cur(st); E = {a, si, st, s: {subject: v.subject, pre: v.pre, blocks: JSON.parse(JSON.stringify(v.blocks))}, dirty: false};
+  const ro = can('edit') ? '' : ' disabled', s = E.s;
+  const chips = '<div class="chips" aria-label="Insert a merge field">' + Object.keys(V.merge).map(k => '<button type="button" class="chip" data-mf="' + k + '"' + ro + '>{' + k + '}</button>').join('') + '</div>';
+  let h = '<p class="crumb"><a href="#/automations">Automations</a> › <a href="#/automations/' + esc(a.id) + '">' + esc(a.name) + '</a> › ' + esc(st.label) + '</p>'
+    + '<div class="edtop"><h1>' + esc(st.label) + '</h1>' + pill(statusOf(a)) + '<span class="soft tiny">' + esc(whenText(st.when)) + (st.service ? ' · service email' : '') + ' · version ' + v.v + '</span>'
+    + '<div class="r"><label class="pa">Preview as <select id="pas">' + SAMPLES().map(p => '<option value="' + esc(p.id) + '"' + (p.id === who.id ? ' selected' : '') + '>' + esc(p.label || p.first_name) + '</option>').join('') + '</select></label>'
+    + '<button class="btn" disabled title="Nothing sends in this build">Test send</button>' + (can('edit') ? '<button class="btn pri" id="save">Save</button>' : '') + '</div></div>'
+    + '<div class="ed"><div class="c c1"><section class="panel"><div class="hd"><h2>Inbox line</h2></div><div class="bd">'
+    + '<div class="fld"><label class="l" for="e-subject">Subject <span class="cnt" id="sl"></span></label><input id="e-subject" data-f="subject" data-mfok value="' + esc(s.subject) + '"' + ro + '>' + chips + '</div>'
+    + '<div class="fld"><label class="l" for="e-pre">Preview text</label><input id="e-pre" data-f="pre" data-mfok value="' + esc(s.pre) + '"' + ro + '><div class="hint">The grey line after the subject in the inbox.</div></div></div></section>'
+    + '<section class="panel"><div class="hd"><h2>Blocks</h2></div><div class="bd"><div class="blocks" id="blocks"></div>'
+    + (can('edit') ? '<div class="addb">Add: ' + [['text', 'Text'], ['image', 'Image'], ['button', 'Button'], ['divider', 'Divider'], ['spacer', 'Spacer']].map(x => '<button class="btn" data-add="' + x[0] + '">+ ' + x[1] + '</button>').join('') + '</div>' : '') + '</div></section>'
+    + '<section class="panel"><div class="hd"><h2>Merge fields</h2></div><div class="bd"><div class="mfl">' + Object.entries(V.merge).map(([k, l]) => '<div class="mfr"><span class="chip">{' + k + '}</span><span class="soft tiny">' + esc(l) + '. If empty: "' + esc(V.ws.fallbacks[k] || '') + '"</span></div>').join('') + '</div><p class="hint">Fallbacks are set once for the workspace, in Settings.</p></div></section>'
+    + brandKit() + '<section class="panel"><div class="hd"><h2>Versions</h2></div><div class="bd"><ul class="vers">' + [...st.versions].reverse().map(x => '<li><span><b>v' + x.v + '</b> ' + esc(when(x.at)) + ' · ' + esc(x.by) + (x.note ? ' · ' + esc(x.note) : '') + '</span>' + (x.v !== v.v && can('edit') ? '<button class="btn sm" data-restore="' + x.v + '">Put this back</button>' : x.v === v.v ? '<span class="soft tiny">current</span>' : '') + '</li>').join('') + '</ul></div></section></div>'
+    + '<div class="c c2"><div class="pvw"><section class="panel"><div class="pvbar"><div class="seg" role="group" aria-label="View"><button type="button" data-k="html" aria-pressed="true">Email</button><button type="button" data-k="text" aria-pressed="false">Plain text</button><button type="button" data-k="hdr" aria-pressed="false">Headers</button></div>'
+    + '<div class="seg r" role="group" aria-label="Preview size"><button type="button" data-v="phone" aria-pressed="' + (view === 'phone') + '">' + I.phone + 'Phone</button><button type="button" data-v="desktop" aria-pressed="' + (view === 'desktop') + '">' + I.desk + 'Desktop</button></div></div>'
+    + '<p class="segnote">The preview is the real email, built by the server from these blocks and the workspace\'s brand kit.</p><div class="inbox" id="pv"></div></section></div></div>'
+    + '<div class="c c3"><section class="panel"><div class="hd"><h2>Inbox checks</h2><span class="r soft tiny">Update as you edit</span></div><div class="bd"><ul class="chks" id="chk"></ul></div></section><section class="panel" id="appr"></section></div></div>';
+  $('#view').innerHTML = h;
+  let pvKind = 'html', tmr = null, seq = 0;
+  const pv = async () => {
+    const K = checks(s);
+    $('#chk').innerHTML = K.C.map(c => '<li class="' + (c.ok ? 'g' : 'a') + (c.block ? ' block' : '') + '"><span class="d">' + (c.ok ? I.ok : I.warn) + '</span><div><b>' + esc(c.t) + '</b><span>' + esc(c.w) + '</span></div></li>').join('');
+    $('#sl').textContent = [...s.subject].length + ' characters'; appr();
+    clearTimeout(tmr); tmr = setTimeout(async () => {
+      const my = ++seq;
+      try {
+        const r = await post('preview', {a: a.id, s: si, subject: s.subject, pre: s.pre, blocks: s.blocks, sample: who.id}); if (my !== seq) return;
+        const box = $('#pv'); if (!box) return; box.className = 'inbox' + (view === 'phone' ? ' phone' : '');
+        const top = '<div class="ih"><div class="tp"><span><b>' + esc(/not-set@invalid/.test(r.headers.From) ? r.headers.From.replace(/<not-set@invalid>/, '(no sending address yet)') : r.headers.From) + '</b></span><span class="tabi' + (K.promo ? ' pr">Likely: Promotions' : '">Likely: Primary inbox') + '</span></div><span class="su">' + esc(r.subject) + '</span>' + (r.pre ? '<span class="pre">' + esc(r.pre) + '</span>' : '') + '<div class="tiny soft">To: ' + esc(r.headers.To) + ' (made up)</div></div>';
+        if (pvKind === 'html') { box.innerHTML = top + '<iframe class="pvf" title="Email preview" sandbox="allow-same-origin"></iframe>'; const f = box.querySelector('iframe'); f.srcdoc = r.html; f.onload = () => { try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 10) + 'px' } catch (e) {} } }
+        else if (pvKind === 'text') box.innerHTML = top + '<pre class="txt">' + esc(r.text) + '</pre>';
+        else box.innerHTML = top + '<pre class="txt">' + esc(Object.entries(r.headers).map(([k, x]) => k + ': ' + x).join('\n')) + '\n\n(' + r.bytes + ' bytes as MIME: plain text + HTML)</pre>';
+      } catch (e) { fail(e) }
+    }, 250);
+  };
+  const changed = () => { E.dirty = true; pv() };
+  const drawBlocks = () => {
+    const B = s.blocks, n = B.length;
+    const head = (i, ty) => '<div class="bh">' + (can('edit') ? '<span class="grip" title="Drag to move" data-grip="' + i + '">' + I.grip + '</span>' : '') + '<span class="ty">' + ty + '</span>' + (can('edit') ? '<span class="r"><button class="ib2" data-mv="' + i + '" data-dir="-1" aria-label="Move up"' + (i ? '' : ' disabled') + '>' + I.up + '</button><button class="ib2" data-mv="' + i + '" data-dir="1" aria-label="Move down"' + (i < n - 1 ? '' : ' disabled') + '>' + I.down + '</button><button class="ib2 del" data-rm="' + i + '" aria-label="Remove block">' + I.x + '</button></span>' : '') + '</div>';
+    $('#blocks').innerHTML = B.map((b, i) => {
+      if (b.t === 'text') return '<div class="blk" data-i="' + i + '">' + head(i, b.h ? 'Text · heading' : 'Text') + '<div class="bb"><textarea data-b="' + i + '" data-k="v" data-mfok rows="' + (b.h ? 1 : Math.min(10, Math.max(3, paras(b.v).length * 2))) + '" aria-label="Text"' + ro + '>' + esc(b.v) + '</textarea><div class="sm">Style <select data-b="' + i + '" data-k="h"' + ro + '><option value="">Paragraph</option><option value="1"' + (b.h ? ' selected' : '') + '>Heading</option></select><span>A blank line starts a new paragraph.</span></div></div></div>';
+      if (b.t === 'image') return '<div class="blk" data-i="' + i + '">' + head(i, 'Image') + '<div class="bb"><div class="sm">File <select data-b="' + i + '" data-k="src"' + ro + '>' + ['<option value="">(choose)</option>'].concat(V.assets.map(f => '<option' + (f === b.src ? ' selected' : '') + '>' + esc(f) + '</option>')).join('') + '</select></div><div class="sm">Alt text <input data-b="' + i + '" data-k="alt" value="' + esc(b.alt || '') + '"' + ro + ' aria-label="Alt text"></div></div></div>';
+      if (b.t === 'button') return '<div class="blk" data-i="' + i + '">' + head(i, 'Button') + '<div class="bb"><div class="row2"><input data-b="' + i + '" data-k="label" data-mfok value="' + esc(b.label) + '" placeholder="Label" aria-label="Button label"' + ro + '><input data-b="' + i + '" data-k="link" value="' + esc(b.link) + '" placeholder="https://…" aria-label="Button link"' + ro + '></div></div></div>';
+      if (b.t === 'divider') return '<div class="blk dv" data-i="' + i + '">' + head(i, 'Divider') + '<div class="bb"><hr></div></div>';
+      return '<div class="blk sp" data-i="' + i + '">' + head(i, 'Spacer') + '<div class="bb">Height <select data-b="' + i + '" data-k="size"' + ro + ' style="width:auto;height:28px">' + [16, 24, 40].map(z => '<option' + ((b.size || 24) === z ? ' selected' : '') + '>' + z + '</option>').join('') + '</select> px</div></div>';
+    }).join('') || '<p class="soft tiny">No blocks. Add one below.</p>';
+    $$('#blocks [data-b]').forEach(el => { const ev = el.tagName === 'SELECT' ? 'onchange' : 'oninput'; el[ev] = () => { const b = B[+el.dataset.b], k = el.dataset.k; b[k] = k === 'h' ? !!el.value : k === 'size' ? +el.value : el.value; if (k === 'h') drawBlocks(); changed() } });
+    $$('#blocks [data-mv]').forEach(x => x.onclick = () => { const i = +x.dataset.mv, j = i + +x.dataset.dir; [B[i], B[j]] = [B[j], B[i]]; drawBlocks(); changed() });
+    $$('#blocks [data-rm]').forEach(x => x.onclick = () => { B.splice(+x.dataset.rm, 1); drawBlocks(); changed() });
+    $$('#blocks .grip').forEach(g => { const el = g.closest('.blk'); g.onmousedown = () => { el.draggable = true } });
+    $$('#blocks .blk').forEach(el => {
+      el.ondragstart = e => { dragI = +el.dataset.i; el.classList.add('drag'); e.dataTransfer.effectAllowed = 'move' };
+      el.ondragend = () => { el.draggable = false; el.classList.remove('drag'); $$('#blocks .over').forEach(x => x.classList.remove('over')) };
+      el.ondragover = e => { e.preventDefault(); el.classList.add('over') }; el.ondragleave = () => el.classList.remove('over');
+      el.ondrop = e => { e.preventDefault(); const to = +el.dataset.i; if (dragI === null || dragI === to) return; const [m] = B.splice(dragI, 1); B.splice(to, 0, m); dragI = null; drawBlocks(); changed() };
+    });
+  };
+  const appr = () => {
+    const i = ST.indexOf(a.state), K = checks(s);
+    const step = '<div class="flowp" aria-label="Approval steps">' + ST.map((x, j) => (j ? '<b class="' + (j <= i ? 'done' : '') + '"></b>' : '') + '<span class="' + (j < i ? 'done' : j === i ? 'cur' : '') + '"' + (x === 'Live' ? ' title="Needs a sender: not in this build"' : '') + '><i>' + (j < i ? '✓' : j + 1) + '</i>' + x + '</span>').join('') + '</div>';
+    const ap = a.approved ? 'Last approved by ' + esc(a.approved.by) + ', ' + esc(when(a.approved.at)) + '.' : 'Not approved yet.';
+    $('#appr').innerHTML = '<div class="hd"><h2>Approval</h2><span class="r"><a class="tiny" href="#/approvals">History and comments</a></span></div><div class="bd">' + step + '<p class="soft tiny" style="margin-bottom:12px">' + ap + ' Live needs a sender, and this build has none.</p><div class="btnrow">' + stateButtons(a) + '</div>'
+      + (K.C.some(c => c.block && !c.ok) ? '<p class="blockmsg">Approval stays blocked until every [bracket] is filled and the workspace has a postal address.</p>' : '') + '<p class="mailnote">' + I.lock + '<span>The approver gets no email in this build: Approvals shows what waits.</span></p></div>';
+    wireState(a, () => drawEditor(a.id, si));
+  };
+  drawBlocks(); pv();
+  $$('[data-f]').forEach(el => el.oninput = () => { s[el.dataset.f] = el.value; changed() });
+  $$('[data-add]').forEach(b => b.onclick = () => { const t = b.dataset.add; s.blocks.push(t === 'text' ? {t: 'text', v: 'New paragraph.', h: false} : t === 'image' ? {t: 'image', src: V.assets[0] || '', alt: ''} : t === 'button' ? {t: 'button', label: 'Button', link: '[link]'} : t === 'divider' ? {t: 'divider'} : {t: 'spacer', size: 24}); drawBlocks(); changed() });
+  $$('[data-mf]').forEach(b => { b.onmousedown = e => e.preventDefault(); b.onclick = () => {
+    const ae = document.activeElement, el = ae && ae.matches && ae.matches('[data-mfok]') ? ae : lastField && document.body.contains(lastField) ? lastField : $('#e-subject'), t = '{' + b.dataset.mf + '}', p = el.selectionStart ?? el.value.length;
+    el.value = el.value.slice(0, p) + t + el.value.slice(el.selectionEnd ?? p); el.focus(); el.setSelectionRange(p + t.length, p + t.length); el.dispatchEvent(new Event('input')) } });
+  $('#pas').onchange = e => { who = SAMPLES().find(p => p.id === e.target.value); pv() };
+  $$('[data-k]').forEach(b => b.onclick = () => { pvKind = b.dataset.k; $$('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); pv() });
+  $$('[data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; $$('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); pv() });
+  if ($('#save')) $('#save').onclick = async () => { try { const r = await post('save', {a: a.id, s: si, subject: s.subject, pre: s.pre, blocks: s.blocks}); if (r.same) { toast('No changes to save.'); return } await load(true); toast('Saved as version ' + r.v + '.' + (r.state === 'Shadow' && a.state !== 'Shadow' && a.state !== 'Draft' ? ' It needs approving again.' : '')); drawEditor(a.id, si) } catch (e) { fail(e) } };
+  $$('[data-restore]').forEach(b => b.onclick = async () => { try { const r = await post('restore', {a: a.id, s: si, v: +b.dataset.restore}); await load(true); toast('Put back as version ' + r.v + '.'); drawEditor(a.id, si) } catch (e) { fail(e) } });
+}
+function brandKit(inSettings) {
+  const B = V.ws.brand, C = B.colors;
+  return '<section class="panel' + (inSettings ? ' wide' : '') + '"><div class="hd"><h2>Brand kit</h2><span class="r"><span class="lock">' + I.lock + (inSettings ? 'Owner edits' : 'Locked') + '</span></span></div><div class="bd"><div class="bk">'
+    + '<div class="rw"><span>Logo</span><span class="lg">' + (B.logo ? '<img src="a.php?w=' + encodeURIComponent(WS) + '&f=' + encodeURIComponent(B.logo) + '" alt="' + esc(B.logoAlt) + '">' : '<span class="soft">No logo file: the name is used.</span>') + '</span></div>'
+    + '<div class="rw"><span>Colours</span><span class="sw3">' + [['button', 'Button'], ['buttonText', 'Button text'], ['heading', 'Headings'], ['text', 'Text'], ['bg', 'Background']].map(([k, l]) => '<span title="' + l + '"><i style="background:' + esc(C[k]) + '"></i>' + esc(C[k]) + '</span>').join('') + '</span></div>'
+    + '<div class="rw fo"><span>Fonts</span><span>' + esc(B.fontHeading) + ' headings, ' + esc(B.fontBody) + ' body. Arial where an inbox blocks web fonts.</span></div>'
+    + '<div class="rw"><span>Footer</span><span>' + esc(V.ws.name) + (V.ws.address ? ', ' + esc(V.ws.address) : ' <b>(no postal address yet)</b>') + '. Unsubscribe link. Sign-off: ' + esc(B.signoff || '(none)') + '</span></div>'
+    + '<div class="bk ok">' + I.ok + 'Every email stays on-brand automatically</div></div></div></section>';
+}
+
+/* ---------- 4. Approvals */
+function diffHTML(a, k) {
+  const was = a.approved && a.approved.versions && a.approved.versions[k]; if (!was) return '<p class="soft tiny">Not approved before: nothing to compare yet.</p>';
+  const now = lines(cur(a.steps[k])), old = lines(was), gone = old.filter(x => !now.includes(x)), add = now.filter(x => !old.includes(x));
+  if (!gone.length && !add.length) return '<p class="soft tiny">No changes since it was approved (' + esc(when(a.approved.at)) + ').</p>';
+  let h = '<div class="diff"><div class="dhd"><span>Approved ' + esc(when(a.approved.at)) + '</span><span>Now</span></div>';
+  for (let i = 0; i < Math.max(gone.length, add.length); i++) h += '<div class="dr"><span class="o">' + esc(gone[i] || '') + '</span><span class="n">' + esc(add[i] || '') + '</span></div>';
+  return h + '</div>';
+}
+function drawApprovals() {
+  const W = V.automations.filter(a => a.state === 'Awaiting approval'), R = V.automations.filter(a => a.state === 'Approved');
+  const item = a => '<article class="aitem"><div class="ah"><div><h3>' + esc(a.name) + ' ' + pill(a.state) + '</h3><p class="meta">Sent for approval by <b>' + esc((a.sentForApproval || {}).by || '') + '</b>, ' + esc(when((a.sentForApproval || {}).at)) + ' · ' + a.steps.length + ' email' + (a.steps.length > 1 ? 's' : '') + ' · would match ' + nf(a.week.people) + ' this week</p></div><a class="btn" href="#/automations/' + esc(a.id) + '">Open</a></div>'
+    + '<div class="ab"><div>' + a.steps.map((s, k) => '<h4>' + esc(s.label) + ': ' + esc(cur(s).subject) + ' <a class="tiny" href="#/edit/' + esc(a.id) + '/' + k + '">Open in the editor</a></h4>' + diffHTML(a, k)).join('')
+    + '<h4 style="margin-top:16px">History</h4><ul class="hist">' + [...a.hist].reverse().slice(0, 12).map(x => '<li class="' + (x.ap ? 'ap' : '') + '"><span><b>' + esc(x.by) + '</b> ' + esc(x.what) + ' · ' + esc(when(x.at)) + '</span></li>').join('') + '</ul></div>'
+    + '<div><h4>Comments</h4><div class="thread">' + (a.thread.length ? a.thread.map(c => '<div class="cm"><span class="av">' + esc(c.by.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span><div><div class="w"><b>' + esc(c.by) + '</b>' + esc(when(c.at)) + '</div><p>' + esc(c.text) + '</p></div></div>').join('') : '<p class="soft tiny">No comments yet.</p>') + '</div>'
+    + '<div class="reply"><textarea id="rp-' + esc(a.id) + '" rows="2" placeholder="Add a comment, or say what to change" aria-label="Comment"></textarea><div><button class="btn sm" data-post="' + esc(a.id) + '">Comment</button></div></div></div></div>'
+    + '<div class="af">' + (a.blockers.length ? '<p class="blockmsg" style="flex-basis:100%;margin:0">Approve is blocked: ' + esc(a.blockers.join(' ')) + '</p>' : '')
+    + (can('approve') ? '<button class="btn" data-chg="' + esc(a.id) + '">Ask for changes</button><button class="btn pri" data-ok="' + esc(a.id) + '"' + (a.blockers.length ? ' disabled' : '') + '>Approve</button>' : '<span class="soft tiny">Only the workspace\'s approver can approve.</span>') + '</div></article>';
+  let h = '<div class="ph"><h1>Approvals</h1><span class="soft">' + W.length + ' waiting</span></div><p class="intro">Each automation goes Draft → Shadow → Awaiting approval → Approved → Live. ' + (V.ws.ownerMayApprove ? 'In this workspace the owner may approve.' : 'In this workspace only the approver approves.') + ' Any later change to the words or rules comes back here. Live needs a sender, and this build has none.</p>'
+    + '<section><div class="aq">' + (W.length ? W.map(item).join('') : '<p class="soft">Nothing is waiting.</p>') + '</div></section>'
+    + '<section class="sec"><h2>Approved</h2>' + (R.length ? R.map(a => '<article class="aitem"><div class="ah"><div><h3>' + esc(a.name) + ' ' + pill(a.state) + '</h3><p class="meta">Approved by <b>' + esc(a.approved.by) + '</b>, ' + esc(when(a.approved.at)) + '. Waiting for a sender.</p></div><a class="btn" href="#/automations/' + esc(a.id) + '">Open</a></div></article>').join('') : '<p class="soft">None.</p>') + '</section>';
+  $('#view').innerHTML = h;
+  const st = async (id, to, note) => { try { await post('state-to', {a: id, to, note}); await load(true); drawApprovals(); toast(to === 'Approved' ? 'Approved.' : 'Sent back with your comment.') } catch (e) { fail(e) } };
+  $$('[data-ok]').forEach(b => b.onclick = () => st(b.dataset.ok, 'Approved'));
+  $$('[data-chg]').forEach(b => b.onclick = () => { const t = $('#rp-' + CSS.escape(b.dataset.chg)); if (!t.value.trim()) { t.focus(); toast('Say what to change in a comment first.'); return } st(b.dataset.chg, 'Shadow', t.value.trim()) });
+  $$('[data-post]').forEach(b => b.onclick = async () => { const t = $('#rp-' + CSS.escape(b.dataset.post)); if (!t.value.trim()) { t.focus(); return } try { await post('comment', {a: b.dataset.post, text: t.value.trim()}); await load(true); drawApprovals() } catch (e) { fail(e) } });
+}
+
+/* ---------- 5. Results: the shadow readout */
+async function drawResults(day) {
+  day = day || V.today;
+  const days = [...new Set([V.today].concat(V.days))].sort().reverse();
+  let h = '<div class="ph"><h1>Results</h1><span class="soft">Shadow: who each automation would have emailed</span></div><p class="intro">Nothing has been sent. Each day lists who would have got each email, and who was left out and why' + (V.facts.compare ? ', next to what the old system actually sent (matched by person)' : '') + '.</p>'
+    + '<div class="bar"><label class="pa">Day <select id="rday">' + days.map(d => '<option' + (d === day ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></label>' + (can('settings') && V.ws.on ? '<div class="r"><button class="btn" id="rrun">Run today again</button></div>' : '') + '</div><div id="rbody"><p class="soft">Loading…</p></div>';
+  $('#view').innerHTML = h;
+  $('#rday').onchange = e => { location.hash = '#/results/' + e.target.value };
+  if ($('#rrun')) $('#rrun').onclick = async () => { try { const r = await post('tick', {}); toast(r.would + ' would send today. Nothing sent.'); await load(true); drawResults(day) } catch (e) { fail(e) } };
+  let r; try { r = await api('shadow', null, {w: WS, day}) } catch (e) { fail(e); return }
+  if (r.none) { $('#rbody').innerHTML = '<p class="soft">' + (r.on ? 'No shadow run for that day.' : 'The workspace is off, so no shadow run has happened.') + '</p>'; return }
+  const A = V.automations, rows = r.rows;
+  let b = '<p class="soft tiny">Worked out ' + esc(when(r.at)) + ' from ' + esc(r.source || 'the connector') + '\'s facts of ' + esc(when(r.factsAt)) + '.</p><section class="panel"><div class="hd"><h2>By automation</h2></div><div class="bd" style="padding-top:6px"><div class="tw"><table class="t"><tr><th>Automation</th><th class="num">Would send</th><th class="num">Left out</th><th>Why left out</th>' + (V.facts.compare ? '<th class="num">Both</th><th class="num">Only us</th><th class="num">Only the old system</th>' : '') + '</tr>';
+  A.forEach(a => {
+    const my = rows.filter(x => x.a === a.id), ok = my.filter(x => x.ok).length, why = {}; my.filter(x => !x.ok).forEach(x => { why[x.why] = (why[x.why] || 0) + 1 });
+    const c = r.compare[a.id]; if (!my.length && !c) return;
+    b += '<tr><td><a href="#/automations/' + esc(a.id) + '/stats">' + esc(a.name) + '</a></td><td class="num">' + nf(ok) + '</td><td class="num">' + nf(my.length - ok) + '</td><td class="why">' + esc(Object.entries(why).map(([k, n]) => n + ' ' + k).join('; ')) + '</td>'
+      + (V.facts.compare ? (c ? '<td class="num">' + nf(c.both) + '</td><td class="num">' + nf(c.onlyOurs) + '</td><td class="num" title="' + esc(Object.entries(c.onlyTheirsWhy).map(([k, n]) => n + ' ' + k).join('; ')) + '">' + nf(c.onlyTheirs) + '</td>' : '<td></td><td></td><td></td>') : '') + '</tr>';
+  });
+  b += '</table></div>' + (rows.length ? '' : '<p class="soft">Nothing fell due that day.</p>') + '</div></section>';
+  b += '<section class="panel" style="margin-top:16px"><div class="hd"><h2>Each person</h2><span class="r soft tiny">First name and a masked address only</span></div><div class="bd"><div class="tw"><table class="t rtab"><tr><th>Due</th><th>Automation</th><th>Email</th><th>Person</th><th>Result</th></tr>'
+    + rows.map(x => '<tr><td>' + esc(when(x.due)) + '</td><td>' + esc((byId(x.a) || {name: x.a}).name) + '</td><td>' + esc(x.step) + '</td><td>' + esc(x.first || '(no first name)') + ' <span class="soft">' + esc(x.email) + '</span></td>' + (x.ok ? '<td class="ok">Would send</td>' : '<td class="why">' + esc(x.why) + '</td>') + '</tr>').join('') + '</table></div></div></section>';
+  $('#rbody').innerHTML = b;
+}
+
+/* ---------- 6. Settings */
+function drawSettings() {
+  const W = V.ws, R = W.rules, S = V.sending, own = can('settings'), ro = own ? '' : ' disabled';
+  const hsel = (id, v) => '<select id="' + id + '"' + ro + '>' + [...Array(24).keys()].map(x => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + fmtH(x) + '</option>').join('') + '</select>';
+  const inp = (id, v, ph, extra) => '<input id="' + id + '" value="' + esc(v) + '" placeholder="' + esc(ph || '') + '"' + ro + (extra || '') + '>';
+  const C = W.brand.colors, ratio = (() => { const L = h => { const c = h.replace('#', '').match(/../g).map(x => { x = parseInt(x, 16) / 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4 }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2] }; const a = L(C.button), b = L(C.buttonText); return ((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)).toFixed(2) })();
+  const adOpt = (v, cold) => S.adapters.filter(x => !cold || x.cold).map(x => '<option value="' + x.id + '"' + (x.id === v ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
+  let h = '<div class="ph"><h1>Settings</h1><span class="soft">' + esc(W.name) + ' workspace</span></div><p class="intro">' + (own ? 'You own this workspace.' : 'Only the workspace owner changes these.') + '</p><div class="sets">'
+    + '<section class="panel wide"><div class="hd"><h2>Workspace</h2><span class="r">' + (W.on ? '<span class="okdot"></span><b>On</b>: the shadow runs' : '<b>Off</b>: nothing runs') + '</span></div><div class="bd"><dl class="kvs">'
+    + '<dt>Name</dt><dd>' + inp('s-name', W.name) + '</dd><dt>Postal address</dt><dd>' + inp('s-addr', W.address, 'Required: it goes in every email') + '</dd><dt>Phone</dt><dd>' + inp('s-phone', W.phone) + '</dd><dt>Time zone</dt><dd>' + inp('s-tz', W.tz) + '</dd>'
+    + '<dt>Owner may approve</dt><dd><label class="inl"><input type="checkbox" id="s-oma"' + (W.ownerMayApprove ? ' checked' : '') + ro + ' style="width:auto;height:auto"> The owner can approve emails here (off = only the client\'s approver)</label></dd></dl>'
+    + (own ? '<div class="btnrow" style="margin-top:10px"><button class="btn" id="s-on">' + (W.on ? 'Switch the workspace off' : 'Switch the workspace on (shadow only)') + '</button></div>' : '') + '</div></section>'
+    + '<section class="panel wide" id="rules"><div class="hd"><h2>Sending rules</h2><span class="r soft tiny">Across every automation</span></div><div class="bd"><div class="rules">'
+    + '<div><h3>Emails per person</h3><p class="d">So nobody hears from ' + esc(W.name) + ' too often.</p><div class="inl"><label class="inl"><input type="checkbox" id="s-capon"' + (R.capOn ? ' checked' : '') + ro + ' style="width:auto;height:auto"> At most</label> <input type="number" id="s-capn" min="1" max="50" value="' + R.capN + '"' + ro + ' style="width:70px"> emails in <input type="number" id="s-capd" min="1" max="60" value="' + R.capDays + '"' + ro + ' style="width:70px"> days</div>'
+    + '<p class="d"><label class="inl"><input type="checkbox" id="s-svc"' + (R.serviceExempt ? ' checked' : '') + ro + ' style="width:auto;height:auto"> Service emails (class reminders) don\'t count toward the cap</label></p>'
+    + '<p class="d"><label class="inl"><input type="checkbox" id="s-csvc"' + (R.consentForService ? ' checked' : '') + ro + ' style="width:auto;height:auto"> Service emails also need marketing consent (the safe default)</label></p></div>'
+    + '<div><h3>Quiet hours</h3><p class="d">Times are the workspace\'s own (' + esc(W.tz) + ').</p><div class="inl">No sends between ' + hsel('s-qf', R.quietFrom) + ' and ' + hsel('s-qt', R.quietTo) + '</div><p class="d">Anything due inside them waits until ' + fmtH(R.quietTo) + '.</p>'
+    + '<h3 style="margin-top:14px">Merge-field fallbacks</h3>' + Object.keys(V.merge).map(k => '<div class="inl" style="margin:4px 0"><span class="chip">{' + k + '}</span> if empty: <input data-fbk="' + k + '" value="' + esc(W.fallbacks[k] || '') + '"' + ro + ' style="width:160px"></div>').join('') + '</div></div></div></section>'
+    + '<section class="panel wide"><div class="hd"><h2>Brand kit</h2><span class="r soft tiny">Logo files: only the client\'s own</span></div><div class="bd"><dl class="kvs">'
+    + '<dt>Logo</dt><dd><select id="s-logo"' + ro + '><option value="">(no logo: use the name)</option>' + V.assets.map(f => '<option' + (f === W.brand.logo ? ' selected' : '') + '>' + esc(f) + '</option>').join('') + '</select></dd>'
+    + [['button', 'Button'], ['buttonText', 'Button text'], ['heading', 'Headings'], ['text', 'Text'], ['bg', 'Background']].map(([k, l]) => '<dt>' + l + '</dt><dd><span class="inl"><input type="color" data-col="' + k + '" value="' + esc(C[k]) + '"' + ro + ' style="width:48px;padding:2px"> <code>' + esc(C[k]) + '</code></span></dd>').join('')
+    + '<dt>Contrast</dt><dd>Button text on the button: <b>' + ratio + ':1</b> ' + (ratio >= 4.5 ? '(passes)' : '(fails: needs 4.5)') + '</dd>'
+    + '<dt>Fonts</dt><dd><span class="inl">' + inp('s-fh', W.brand.fontHeading, '', ' style="width:150px"') + ' headings, ' + inp('s-fb', W.brand.fontBody, '', ' style="width:150px"') + ' body</span></dd>'
+    + '<dt>Sign-off</dt><dd>' + inp('s-sign', W.brand.signoff) + '</dd><dt>Tagline</dt><dd>' + inp('s-tag', W.brand.tagline) + '</dd></dl>'
+    + (own ? '<div class="btnrow" style="margin-top:12px"><button class="btn pri" id="s-save">Save workspace, rules and brand</button></div>' : '') + '</div></section>'
+    + '<section class="panel wide"><div class="hd"><h2>Sending</h2><span class="r">' + (S.on ? '<b>On</b>' : '<b>Off</b>') + ' · ' + (S.inBuild ? 'this build can send' : 'this build sends nothing') + '</span></div><div class="bd">'
+    + '<p class="soft" style="font-size:13px;margin-bottom:10px">Opted-in email can go through Amazon SES or a mailbox. <b>Cold outreach can never go through Amazon SES</b> (AWS bars unsolicited email, and it would risk the whole account): only a Microsoft 365 or Google Workspace mailbox.</p><dl class="kvs">'
+    + '<dt>Opted-in sender</dt><dd><select id="x-ad"' + ro + '>' + adOpt(S.settings.adapter) + '</select></dd><dt>Cold-outreach sender</dt><dd><select id="x-cad"' + ro + '>' + adOpt(S.settings.coldAdapter, 1) + '</select></dd>'
+    + '<dt>From name</dt><dd>' + inp('x-fn', S.settings.fromName) + '</dd><dt>From address</dt><dd>' + inp('x-fe', S.settings.fromEmail, 'e.g. hello@mail.example.com') + '</dd><dt>Replies go to</dt><dd>' + inp('x-rt', S.settings.replyTo) + '</dd>'
+    + '<dt>Sending domain</dt><dd>' + inp('x-dom', S.settings.domain, 'e.g. mail.example.com') + '</dd><dt>MAIL FROM</dt><dd>' + inp('x-mf', S.settings.mailFrom, 'e.g. bounce.mail.example.com') + '</dd><dt>SES region</dt><dd>' + inp('x-rg', S.settings.region) + '</dd><dt>Configuration set</dt><dd>' + inp('x-cs', S.settings.configurationSet) + '</dd>'
+    + '<dt>Mailbox (opted-in)</dt><dd>' + inp('x-mb', S.settings.mailbox, 'for a Microsoft 365 or Google sender') + '</dd><dt>Mailbox (cold)</dt><dd>' + inp('x-cmb', S.settings.coldMailbox) + '</dd>'
+    + '<dt>AWS key file</dt><dd>' + (S.sesKey ? 'present on the server' : 'none on the server') + ' <span class="soft tiny">(~/.ssh/aws-ses.json; never shown)</span></dd></dl>'
+    + (S.dns.length ? '<h3 style="font-size:13px;margin:12px 0 4px">DNS for ' + esc(S.settings.domain) + '</h3><ul class="gate">' + S.dns.map(d => '<li><span><b>' + esc(d.name) + '</b>: ' + esc(d.what) + ' · ' + esc(d.state) + '</span></li>').join('') + '</ul>' : '')
+    + '<h3 style="font-size:13px;margin:12px 0 4px">Before sending can go on</h3><ul class="gate">' + (S.inBuild ? '' : '<li>This build sends nothing: live sending is switched off in the code.</li>') + S.missing.map(x => '<li>' + esc(x) + '</li>').join('') + S.missingCold.map(x => '<li>Cold: ' + esc(x) + '</li>').join('') + '<li>Only Matthew can switch sending on, and each automation must be approved and Live.</li></ul>'
+    + '<div class="btnrow" style="margin-top:10px">' + (own ? '<button class="btn" id="x-save">Save sending settings</button>' : '') + (S.canSwitch ? '<button class="btn" id="x-on"' + (!S.on && S.missing.length ? ' disabled title="Not ready: see the list"' : '') + '>' + (S.on ? 'Switch sending off' : 'Switch sending on') + '</button>' : '') + (S.onBy ? '<span class="soft tiny">Last switched by ' + esc(S.onBy) + ', ' + esc(when(S.onAt)) + '</span>' : '') + '</div></div></section>'
+    + '<section class="panel"><div class="hd"><h2>Where the people come from</h2></div><div class="bd"><dl class="kvs"><dt>Connector</dt><dd>' + esc((V.connector || {}).name || W.connector.type) + '</dd><dt>Runs</dt><dd>' + esc(W.connector.schedule) + ' · ' + esc((V.connector || {}).where || '') + '</dd><dt>People held</dt><dd>' + nf(V.facts.people) + (V.facts.at ? ', ' + esc(when(V.facts.at)) : '') + '</dd><dt>Never</dt><dd>Changes anything in the client\'s system</dd></dl>'
+    + (W.connector.note ? '<p class="hint">' + esc(W.connector.note) + '</p>' : '') + (W.connector.type === 'csv' && can('edit') ? '<textarea id="csv" rows="4" placeholder="email,first_name,consent,plan,paid,plan_start,created,birth_month,tags"></textarea><button class="btn sm" id="csvb">Upload the list</button>' : '') + '</div></section>'
+    + '<section class="panel"><div class="hd"><h2>Never emailed</h2></div><div class="bd"><p class="soft" style="font-size:13px;margin-bottom:8px">Any "no" wins: unsubscribed in the client\'s system, through an email\'s link, bounced or complained elsewhere.</p><dl class="kvs"><dt>By account</dt><dd><b>' + nf(V.suppressed.ids) + '</b></dd><dt>By address</dt><dd><b>' + nf(V.suppressed.emails) + '</b> (kept as a fingerprint, not the address)</dd></dl>'
+    + (can('edit') ? '<textarea id="sup" rows="3" placeholder="Paste addresses to add, any separator" style="margin-top:8px"></textarea><div class="btnrow" style="margin-top:6px"><input id="supw" placeholder="Why (e.g. unsubscribed in the old system)"><button class="btn sm" id="supb">Add</button></div>' : '') + '</div></section>'
+    + '<section class="panel"><div class="hd"><h2>People and roles</h2></div><div class="bd"><dl class="kvs"><dt>Matthew Sharpe</dt><dd>Owner of every workspace; the only one who can switch sending on</dd>'
+    + V.users.map(u => '<dt>' + esc(u.name) + '</dt><dd>' + esc(u.role) + '</dd>').join('') + '</dl><p class="hint">Roles: owner (everything here), editor (words and rules), approver (approves and pauses), viewer (reads). People are added on the server, and their codes are never shown here.</p></div></section>'
+    + brandKit(1).replace('panel wide', 'panel') + '<section class="panel wide"><div class="hd"><h2>Activity</h2></div><div class="bd" id="logb"><p class="soft tiny">Loading…</p></div></section></div>';
+  $('#view').innerHTML = h;
+  const v = id => ($(id) || {}).value;
+  if ($('#s-save')) $('#s-save').onclick = async () => {
+    const colors = {}; $$('[data-col]').forEach(x => colors[x.dataset.col] = x.value); const fb = {}; $$('[data-fbk]').forEach(x => fb[x.dataset.fbk] = x.value);
+    try { await post('settings', {settings: {name: v('#s-name'), address: v('#s-addr'), phone: v('#s-phone'), tz: v('#s-tz'), ownerMayApprove: $('#s-oma').checked, fallbacks: fb,
+      rules: {capOn: $('#s-capon').checked, capN: +v('#s-capn'), capDays: +v('#s-capd'), serviceExempt: $('#s-svc').checked, consentForService: $('#s-csvc').checked, quietFrom: +v('#s-qf'), quietTo: +v('#s-qt')},
+      brand: {logo: v('#s-logo'), colors, fontHeading: v('#s-fh'), fontBody: v('#s-fb'), signoff: v('#s-sign'), tagline: v('#s-tag')}}}); await load(true); drawSettings(); toast('Saved.') } catch (e) { fail(e) } };
+  if ($('#s-on')) $('#s-on').onclick = async () => { try { await post('wson', {on: !W.on}); await load(true); drawSettings(); toast(W.on ? 'Switched off.' : 'Switched on: the shadow runs. Nothing sends.') } catch (e) { fail(e) } };
+  if ($('#x-save')) $('#x-save').onclick = async () => { try { await post('settings', {settings: {sending: {adapter: v('#x-ad'), coldAdapter: v('#x-cad'), fromName: v('#x-fn'), fromEmail: v('#x-fe'), replyTo: v('#x-rt'), domain: v('#x-dom'), mailFrom: v('#x-mf'), region: v('#x-rg'), configurationSet: v('#x-cs'), mailbox: v('#x-mb'), coldMailbox: v('#x-cmb')}}}); await load(true); drawSettings(); toast('Saved. Nothing sends.') } catch (e) { fail(e) } };
+  if ($('#x-on')) $('#x-on').onclick = async () => { try { await post('sendswitch', {on: !S.on}); await load(true); drawSettings(); toast(S.on ? 'Sending switched off.' : 'Sending switched on (this build still sends nothing).') } catch (e) { fail(e) } };
+  if ($('#supb')) $('#supb').onclick = async () => { try { const r = await post('suppress', {emails: v('#sup'), why: v('#supw')}); await load(true); drawSettings(); toast(r.added + ' added (' + r.seen + ' addresses read).') } catch (e) { fail(e) } };
+  if ($('#csvb')) $('#csvb').onclick = async () => { try { const r = await post('csv', {csv: v('#csv')}); await load(true); drawSettings(); toast(r.people + ' people kept.') } catch (e) { fail(e) } };
+  api('log', null, {w: WS}).then(r => { $('#logb').innerHTML = r.log.length ? '<ul class="hist">' + r.log.slice(0, 25).map(x => '<li><span><b>' + esc(x.by) + '</b> ' + esc(x.what) + ' · ' + esc(when(x.at)) + '</span></li>').join('') + '</ul>' : '<p class="soft tiny">Nothing yet.</p>' }).catch(fail);
+}
+
+load();
+
+// Theme: Auto follows the device; Light and Dark stick (this browser only).
+(function(){var root=document.documentElement,bs=document.querySelectorAll(".thm button");
+function cur(){return root.dataset.theme||"auto"}
+function paint(){bs.forEach(function(b){var on=b.dataset.t===cur();b.setAttribute("aria-pressed",on?"true":"false")})}
+var order=["auto","light","dark"];bs.forEach(function(b){b.addEventListener("click",function(){var t=b.dataset.t;var narrow=[].some.call(bs,function(x){return x!==b&&x.offsetParent===null});if(narrow&&t===cur())t=order[(order.indexOf(t)+1)%3];if(t==="auto"){delete root.dataset.theme}else{root.dataset.theme=t}try{localStorage.setItem("om-theme",t)}catch(e){}paint()})});paint()})();

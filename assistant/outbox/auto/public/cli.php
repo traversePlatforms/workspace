@@ -1,0 +1,59 @@
+<?php
+declare(strict_types=1);
+/* Outbox automations, command line (never a web page). Nothing here sends.
+     php cli.php init                         makes outbox-auto-data (0700) and sets up the Demo club and Peak (switched off) if they are missing
+     php cli.php seed <name> [--force]        sets up a workspace from seed/<name>.json
+     php cli.php tick [workspace]             the shadow run for today, for every workspace that is ON
+     php cli.php ingest <workspace> <source> [--allow-off] < facts.json
+                                              keeps a connector's facts. Refused for a workspace that is OFF unless --allow-off.
+     php cli.php adduser <id> <name> < code   a person who can sign in (code read from a pipe, kept hashed, never printed)
+     php cli.php role <id> <workspace> <owner|editor|approver|viewer|none>
+     php cli.php check                        what is set up (never a code or a key) */
+if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
+require __DIR__ . '/lib.php';
+$a = $argv; $cmd = $a[1] ?? '';
+$need = function () { if (!oaReady()) { fwrite(STDERR, "not set up: run init\n"); exit(1); } };
+if ($cmd === 'init') {
+    if (!is_dir(oaData()) && !@mkdir(oaData(), 0700, true)) { fwrite(STDERR, "cannot make the data folder\n"); exit(1); }
+    @chmod(oaData(), 0700); @mkdir(oaData() . '/ws', 0700);
+    if (!is_file(oaData() . '/users.json')) oaW('users.json', ['users' => []]);
+    foreach (['demo', 'peak'] as $s) echo oaSeed($s), "\n";
+    exit(0);
+}
+$need();
+if ($cmd === 'seed') { echo oaSeed((string) ($a[2] ?? ''), in_array('--force', $a, true)), "\n"; exit(0); }
+if ($cmd === 'tick') { $r = oaTick($a[2] ?? null); foreach ($r as $w => $n) echo "$w: $n would send today (shadow, nothing sent)\n"; if (!$r) echo "no workspace is on\n"; exit(0); }
+if ($cmd === 'ingest') {
+    $W = oaWs((string) ($a[2] ?? '')); $src = (string) ($a[3] ?? '');
+    if (!$W || !isset(OA_CONNECTORS[$src])) { fwrite(STDERR, "usage: ingest <workspace> <" . implode('|', array_keys(OA_CONNECTORS)) . ">\n"); exit(2); }
+    if ($W['connector']['type'] !== $src) { fwrite(STDERR, "this workspace's connector is " . $W['connector']['type'] . "\n"); exit(2); }
+    if (empty($W['on']) && !in_array('--allow-off', $a, true)) { fwrite(STDERR, "refused: the workspace is off, so its people are not kept here\n"); exit(3); }
+    $raw = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($raw)) { fwrite(STDERR, "not JSON\n"); exit(2); }
+    $r = oaIngest($W, $raw, $src); echo "kept: {$r['people']} people, {$r['compare']} comparison sends, {$r['suppressedNew']} new on the suppression list\n"; exit(0);
+}
+if ($cmd === 'adduser') {
+    $id = (string) ($a[2] ?? ''); $name = trim((string) ($a[3] ?? ''));
+    if (!oaSafeId($id) || $id === 'matthew' || $name === '') { fwrite(STDERR, "usage: adduser <id> <name> < code\n"); exit(2); }
+    $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) stream_get_contents(STDIN))); if (strlen($code) < 12) { fwrite(STDERR, "code too short (12 or more)\n"); exit(2); }
+    $U = oaJ('users.json', ['users' => []]); $U['users'] = array_values(array_filter((array) $U['users'], fn($u) => $u['id'] !== $id));
+    $U['users'][] = ['id' => $id, 'name' => $name, 'code' => password_hash($code, PASSWORD_DEFAULT), 'roles' => [], 'added' => obNow()]; oaW('users.json', $U);
+    echo "user $id saved (code hashed)\n"; exit(0);
+}
+if ($cmd === 'role') {
+    [$id, $ws, $role] = [(string) ($a[2] ?? ''), (string) ($a[3] ?? ''), (string) ($a[4] ?? '')];
+    if (!oaWs($ws) || !(in_array($role, OA_ROLES, true) || $role === 'none')) { fwrite(STDERR, "usage: role <id> <workspace> <owner|editor|approver|viewer|none>\n"); exit(2); }
+    $U = oaJ('users.json', ['users' => []]); $hit = false;
+    foreach ($U['users'] as &$u) if ($u['id'] === $id) { $hit = true; if ($role === 'none') unset($u['roles'][$ws]); else $u['roles'][$ws] = $role; } unset($u);
+    if (!$hit) { fwrite(STDERR, "no user $id\n"); exit(2); }
+    oaW('users.json', $U); oaLog($ws, ['by' => 'command line', 'what' => "role for $id: $role"]); echo "ok\n"; exit(0);
+}
+if ($cmd === 'check') {
+    echo 'data folder: ', oaData(), ' (', substr(sprintf('%o', fileperms(oaData())), -4), ")\n";
+    foreach (oaWsIds() as $id) { $W = oaWs($id); $F = oaFacts($id); $S = oaSup($id);
+        echo "workspace $id: ", $W['on'] ? 'ON' : 'off', ', connector ', $W['connector']['type'], ' (', $W['connector']['schedule'], '), ', count(oaAutos($id)), ' automations, ', count((array) $F['people']), ' people kept, ',
+            count($S['ids']) + count($S['emails']), ' suppressed, sender ', $W['sending']['adapter'], ', sending ', $W['sending']['on'] ? 'ON' : 'off', "\n"; }
+    $U = oaJ('users.json', ['users' => []]); echo 'users besides Matthew: ', count((array) $U['users']), "\n";
+    echo 'live sending in this build: ', OA_SENDING_IN_BUILD ? 'YES' : 'no', "\n", 'AWS key file present: ', oaSesKey() ? 'yes' : 'no', "\n";
+    exit(0);
+}
+fwrite(STDERR, "usage: php cli.php init | seed | tick | ingest | adduser | role | check\n"); exit(1);

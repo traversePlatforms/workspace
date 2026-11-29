@@ -1,6 +1,7 @@
 // Builds what goes up to public_html for Outbox, from the two sources (2026-11-17):
 //   <out>/outbox-092b0f/        assistant/outbox/public/* (peak-site.php becomes peak/site.php)
 //   <out>/outbox-092b0f/peak/   matthew/peak-pickleball-sponsorship/mail/public/* (the Peak sender) + site.php
+//   <out>/outbox-092b0f/auto/   assistant/outbox/auto/public/** (Outbox automations, 29 Nov 2026), every file and folder
 //   <out>/peak-mail-31dc56/     assistant/outbox/old-address/* (the forward and the pointers Microsoft and the cron still use)
 //   node assistant/outbox/tools/assemble.mjs <out folder>
 import fs from 'node:fs';
@@ -17,6 +18,8 @@ for (const d of [A, P, O]) { fs.rmSync(d, { recursive: true, force: true }); fs.
 const php = d => fs.readdirSync(d).filter(f => f.endsWith('.php'));
 for (const f of php(path.join(OB, 'public'))) fs.copyFileSync(path.join(OB, 'public', f), f === 'peak-site.php' ? path.join(P, 'site.php') : path.join(A, f));
 for (const f of php(PEAK)) { if (f === 'site.php') throw new Error('the Peak source must not carry a site.php'); fs.copyFileSync(path.join(PEAK, f), path.join(P, f)); }
+/* Outbox automations: the whole folder, as it is (php, js, css, json, the seeds and their brand files) */
+fs.cpSync(path.join(OB, 'auto', 'public'), path.join(A, 'auto'), { recursive: true });
 for (const f of php(path.join(OB, 'old-address'))) fs.copyFileSync(path.join(OB, 'old-address', f), path.join(O, f));
 const list = d => fs.readdirSync(d, { recursive: true }).filter(f => fs.statSync(path.join(d, f)).isFile()).sort();
 console.log('outbox-092b0f:', list(A).join(' '));

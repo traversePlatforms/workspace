@@ -1,0 +1,60 @@
+{
+ "note": "Outbox automation templates (29 Nov 2026): reusable starting points. A workspace copies one and edits it. Words in [brackets] are for the workspace to fill; approval is blocked until they are.",
+ "templates": [
+  {"key": "new-member-welcome", "name": "New-member welcome", "desc": "A paid plan starts", "kind": "opted-in",
+   "trigger": {"type": "plan_start"}, "audience": {"plans": "paid", "excludeTags": ["staff", "test", "sponsor"], "consent": true}, "exit": [], "once": "anchor", "compareKey": "welcome",
+   "steps": [
+    {"id": "welcome", "label": "Welcome", "when": {"rel": "after", "days": 1, "hour": 8}, "service": false,
+     "subject": "Welcome, {first_name}!", "pre": "Everything you need for your first week.",
+     "blocks": [{"t": "text", "h": true, "v": "Welcome aboard"}, {"t": "text", "v": "Hi {first_name},\n\nThanks for joining. Your {plan_name} is active, and we can't wait to see you.\n\n[What to do first: the app, check-in, booking]"}, {"t": "button", "label": "[Button: first thing to do]", "link": "[link]"}]},
+    {"id": "day-14", "label": "Day 14: how's it going?", "when": {"rel": "after", "days": 14, "hour": 10}, "service": false,
+     "subject": "How's it going, {first_name}?", "pre": "Just hit reply.",
+     "blocks": [{"t": "text", "v": "Hi {first_name},\n\nYou've been with us for two weeks. How's it going? Just hit reply and tell us anything: what you love, what's confusing, what you'd like more of."}]}
+   ]},
+  {"key": "class-reminder-followup", "name": "Class reminder", "desc": "Books the intro class", "kind": "opted-in",
+   "trigger": {"type": "class_booked", "category": "[class category]"}, "audience": {"plans": "free", "excludeTags": ["staff", "test"], "consent": true}, "exit": ["paid_plan"], "once": "anchor", "compareKey": "class",
+   "steps": [
+    {"id": "reminder", "label": "Reminder", "when": {"rel": "before", "days": 1, "hour": 16}, "service": true,
+     "subject": "Your class is tomorrow!", "pre": "Here's what to expect, and what to bring.",
+     "blocks": [{"t": "text", "h": true, "v": "See you tomorrow"}, {"t": "text", "v": "Hi {first_name},\n\nYou're booked for the class tomorrow at {class_time}.\n\n[What to bring and where to go]\n\nCan't make it? Please cancel [how] so someone else can take your spot."}, {"t": "button", "label": "See my booking", "link": "[booking link]"}]}
+   ]},
+  {"key": "class-followup", "name": "Class follow-up", "desc": "Attends the intro class", "kind": "opted-in",
+   "trigger": {"type": "class_attended", "category": "[class category]"}, "audience": {"plans": "free", "excludeTags": ["staff", "test"], "consent": true}, "exit": ["paid_plan"], "once": "anchor", "compareKey": "class-followup",
+   "steps": [
+    {"id": "follow-up", "label": "Follow-up", "when": {"rel": "after", "days": 1, "hour": 8}, "service": false,
+     "subject": "You did it, {first_name}! Here's your next step", "pre": "[The offer for new players]",
+     "blocks": [{"t": "text", "h": true, "v": "Great first class"}, {"t": "text", "v": "Hi {first_name},\n\nThanks for coming to the class. [The next step and its offer]"}, {"t": "button", "label": "[Button]", "link": "[link]"}]},
+    {"id": "day-7", "label": "Day 7, not joined yet", "when": {"rel": "after", "days": 7, "hour": 10}, "service": false,
+     "subject": "Ready for round two, {first_name}?", "pre": "",
+     "blocks": [{"t": "text", "v": "Hi {first_name},\n\nIt's been a week since your class. The best time to come back is now, while it's all fresh. [The easiest way back in]"}, {"t": "button", "label": "[Button]", "link": "[link]"}]}
+   ]},
+  {"key": "new-account-welcome", "name": "New free-account welcome", "desc": "A free account is created", "kind": "opted-in",
+   "trigger": {"type": "account_created"}, "audience": {"plans": "free", "excludeTags": ["staff", "test"], "consent": true}, "exit": ["paid_plan", "booked_class"], "once": "ever", "compareKey": "new-account",
+   "steps": [
+    {"id": "welcome", "label": "Welcome", "when": {"rel": "after", "days": 1, "hour": 9}, "service": false,
+     "subject": "You're in, {first_name}!", "pre": "And a free class if you're new.",
+     "blocks": [{"t": "text", "h": true, "v": "You're in!"}, {"t": "text", "v": "Hi {first_name},\n\nYour account is ready. [How to book and what it costs]\n\nNew here? Start with our free intro class."}, {"t": "button", "label": "Book the free class", "link": "[link]"}]}
+   ]},
+  {"key": "review-request", "name": "Google review request", "desc": "Checks in", "kind": "opted-in",
+   "trigger": {"type": "checkin", "nth": 5}, "audience": {"plans": "any", "excludeTags": ["staff", "test"], "consent": true}, "exit": [], "once": "ever", "compareKey": "review",
+   "steps": [
+    {"id": "ask", "label": "Review ask", "when": {"rel": "after", "days": 1, "hour": 8}, "service": false,
+     "subject": "Thanks for coming in, {first_name}", "pre": "Would you share how it went?",
+     "blocks": [{"t": "text", "v": "Hi {first_name},\n\nThanks for coming in. If you've enjoyed it, a quick Google review helps other people find us. It takes about a minute."}, {"t": "button", "label": "Leave a Google review", "link": "[Google review link]"}]}
+   ]},
+  {"key": "birthday", "name": "Birthday", "desc": "Birthday month", "kind": "opted-in",
+   "trigger": {"type": "birthday"}, "audience": {"plans": "any", "excludeTags": ["staff", "test"], "consent": true}, "exit": [], "once": "year", "compareKey": "birthday",
+   "steps": [
+    {"id": "birthday", "label": "Birthday", "when": {"rel": "after", "days": 0, "hour": 10}, "service": false,
+     "subject": "Happy birthday, {first_name}!", "pre": "[The birthday offer]",
+     "blocks": [{"t": "text", "h": true, "v": "Happy birthday!"}, {"t": "text", "v": "Hi {first_name},\n\nHappy birthday from all of us. [Birthday offer and how to use it]"}, {"t": "button", "label": "[Button]", "link": "[link]"}]}
+   ]},
+  {"key": "win-back", "name": "Lapsed-member win-back", "desc": "A paid plan ends", "kind": "opted-in",
+   "trigger": {"type": "plan_ended"}, "audience": {"plans": "free", "excludeTags": ["staff", "test", "sponsor"], "consent": true}, "exit": ["paid_plan"], "once": "days:90", "compareKey": "win-back",
+   "steps": [
+    {"id": "day-14", "label": "Day 14", "when": {"rel": "after", "days": 14, "hour": 10}, "service": false,
+     "subject": "We miss you, {first_name}", "pre": "[A reason to come back]",
+     "blocks": [{"t": "text", "v": "Hi {first_name},\n\nWe noticed your membership ended, and we'd love to know why. Just reply.\n\n[A reason to come back: an offer or an event]"}, {"t": "button", "label": "[Button]", "link": "[link]"}]}
+   ]}
+ ]
+}

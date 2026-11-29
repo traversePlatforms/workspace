@@ -1,0 +1,135 @@
+<?php
+declare(strict_types=1);
+/* Outbox automations: the sender layer (29 Nov 2026). Pluggable: each workspace picks a sender for opted-in email and, separately, a mailbox
+ * for cold outreach. Matthew: build it now (an Amazon SES v2 adapter, plus the Microsoft 365 and Google Workspace mailbox path), ship it
+ * DISABLED, test it with fake adapters. NOTHING SENDS FROM THIS BUILD. Every gate in oaSendBlockers() must pass, and the first one cannot:
+ *   1. OA_SENDING_IN_BUILD is false: no real adapter runs from this code, whatever the settings say.
+ *   2. The automation must be Live, and Live is not reachable in this build (api.php refuses it).
+ *   3. The workspace's own "sending on" switch, which only Matthew (the super user) can flip, and only once its sender is ready.
+ *   4. A ready adapter: SES needs ~/.ssh/aws-ses.json (never printed, never in git) and a From address on the workspace's sending domain;
+ *      a mailbox needs a connected mailbox (none is connected in this build).
+ *   5. Cold outreach can NEVER use SES (AWS's policy bars unsolicited email and it would risk the whole account): only a mailbox adapter.
+ * The only adapter that "sends" is the fake one, and it exists only under the test server (OA_FAKE_SENDER, a file it appends to). */
+if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+
+const OA_SENDING_IN_BUILD = false;
+const OA_ADAPTERS = [
+    'none' => ['name' => 'No sender', 'cold' => true, 'optin' => true, 'mailbox' => false],
+    'ses' => ['name' => 'Amazon SES (bulk, opted-in email only)', 'cold' => false, 'optin' => true, 'mailbox' => false],
+    'graph' => ['name' => 'Microsoft 365 mailbox (Graph)', 'cold' => true, 'optin' => true, 'mailbox' => true],
+    'google' => ['name' => 'Google Workspace mailbox (Gmail API)', 'cold' => true, 'optin' => true, 'mailbox' => true],
+];
+function oaSendDefaults(array $s): array {
+    $s += ['on' => false, 'onBy' => '', 'onAt' => 0, 'adapter' => 'none', 'coldAdapter' => 'none', 'fromName' => '', 'fromEmail' => '', 'replyTo' => '',
+        'domain' => '', 'mailFrom' => '', 'region' => 'us-east-1', 'configurationSet' => '', 'mailbox' => '', 'coldMailbox' => ''];
+    if (!isset(OA_ADAPTERS[$s['adapter']])) $s['adapter'] = 'none';
+    if (!isset(OA_ADAPTERS[$s['coldAdapter']]) || !OA_ADAPTERS[$s['coldAdapter']]['cold']) $s['coldAdapter'] = 'none';   /* SES is never a cold sender */
+    return $s;
+}
+/** which adapter an automation would use: cold outreach only ever goes through a mailbox */
+function oaAdapterFor(array $W, array $a): string { $S = $W['sending']; return ($a['kind'] ?? 'opted-in') === 'cold' ? (string) $S['coldAdapter'] : (string) $S['adapter']; }
+
+/* ---- the AWS key: read only here, never printed, never sent to the page */
+function oaSesKeyFile(): string { $e = obTestOk() ? (string) getenv('OA_SES_KEY') : ''; return $e !== '' ? $e : rtrim((string) (getenv('HOME') ?: (posix_getpwuid(posix_geteuid())['dir'] ?? '')), '/') . '/.ssh/aws-ses.json'; }
+function oaSesKey(): ?array {
+    $j = json_decode((string) @file_get_contents(oaSesKeyFile()), true);
+    return is_array($j) && !empty($j['accessKeyId']) && !empty($j['secretAccessKey']) ? ['id' => (string) $j['accessKeyId'], 'secret' => (string) $j['secretAccessKey'], 'region' => (string) ($j['region'] ?? '')] : null;
+}
+/** a mailbox token for Graph or Gmail. None is connected in this build; the Peak sender's Microsoft connection stays its own. */
+function oaMailboxToken(array $W, string $adapter): ?string { return null; }
+
+/** why an adapter is not ready for this workspace (empty = ready). Never names a key. */
+function oaAdapterBlockers(array $W, string $adapter, string $kind): array {
+    $S = $W['sending']; $o = [];
+    if ($adapter === 'none') return ['No sender chosen for ' . ($kind === 'cold' ? 'cold outreach' : 'opted-in email') . '.'];
+    if (!isset(OA_ADAPTERS[$adapter])) return ['Unknown sender.'];
+    if ($kind === 'cold' && !OA_ADAPTERS[$adapter]['cold']) return ['Cold outreach can never go through Amazon SES. Use a mailbox (Microsoft 365 or Google Workspace).'];
+    $from = trim((string) $S['fromEmail']);
+    if ($adapter === 'ses') {
+        if (!oaSesKey()) $o[] = 'No AWS key file on the server (~/.ssh/aws-ses.json).';
+        if (!filter_var($from, FILTER_VALIDATE_EMAIL)) $o[] = 'No From address.';
+        $dom = strtolower(trim((string) $S['domain']));
+        if ($dom === '') $o[] = 'No sending domain.'; elseif ($from !== '' && strtolower(substr(strrchr($from, '@') ?: '', 1)) !== $dom) $o[] = 'The From address is not on the sending domain (' . $dom . ').';
+    } else {
+        if (oaMailboxToken($W, $adapter) === null) $o[] = 'No ' . OA_ADAPTERS[$adapter]['name'] . ' is connected.';
+        if (!filter_var(trim((string) ($kind === 'cold' ? $S['coldMailbox'] : $S['mailbox'])), FILTER_VALIDATE_EMAIL)) $o[] = 'No mailbox address.';
+    }
+    return $o;
+}
+/** every reason this email would not go out. The first is always there in this build. */
+function oaSendBlockers(array $W, array $a, bool $fake = false): array {
+    $o = [];
+    if (!OA_SENDING_IN_BUILD && !$fake) $o[] = 'This build does not send: live sending is switched off in the code.';
+    if (($a['state'] ?? '') !== 'Live') $o[] = 'The automation is not Live.';
+    if (!empty($a['paused'])) $o[] = 'The automation is paused.';
+    if (empty($W['sending']['on'])) $o[] = 'Sending is off for this workspace (only Matthew can switch it on).';
+    if (!$fake) $o = array_merge($o, oaAdapterBlockers($W, oaAdapterFor($W, $a), (string) ($a['kind'] ?? 'opted-in')));
+    elseif (($a['kind'] ?? '') === 'cold' && oaAdapterFor($W, $a) === 'ses') $o[] = 'Cold outreach can never go through Amazon SES.';
+    if (trim((string) $W['address']) === '') $o[] = 'No postal address.';
+    return $o;
+}
+function oaFakeOn(): bool { return obTestOk() && (string) getenv('OA_FAKE_SENDER') !== ''; }
+/**
+ * Hand one built message (oaMessage) to the workspace's sender. Returns {ok, adapter, error?}. Suppression is checked again here, last.
+ * In this build: refused, unless the test server's fake adapter is on (then the message is appended to that file and nothing leaves the machine).
+ */
+function oaDeliver(array $W, array $a, array $person, array $msg): array {
+    $adapter = oaAdapterFor($W, $a); $fake = oaFakeOn();
+    $why = oaSendBlockers($W, $a, $fake);
+    if (oaSupWhy(oaSup((string) $W['id']), $person) !== null || !empty($person['unsubscribed'])) $why[] = 'The person is unsubscribed or suppressed.';
+    if ($why) return ['ok' => false, 'adapter' => $adapter, 'error' => $why[0], 'all' => $why];
+    $mime = oaMime($msg);
+    if ($fake) {
+        $line = json_encode(['at' => obNow(), 'ws' => $W['id'], 'a' => $a['id'], 'adapter' => $adapter, 'to' => $msg['headers']['To'], 'subject' => $msg['subject'], 'headers' => $msg['headers'], 'bytes' => strlen($mime)], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        file_put_contents((string) getenv('OA_FAKE_SENDER'), $line . "\n", FILE_APPEND | LOCK_EX);
+        return ['ok' => true, 'adapter' => 'fake (' . $adapter . ')'];
+    }
+    return ['ok' => false, 'adapter' => $adapter, 'error' => 'not reachable in this build'];   /* never reached: OA_SENDING_IN_BUILD is false */
+}
+
+/* ================================================================ the adapters' requests (built, signed and tested; never sent from this build) */
+/** AWS Signature Version 4. Returns the Authorization header value. */
+function oaSigV4(string $method, string $url, array $headers, string $payload, string $keyId, string $secret, string $region, string $service, string $amzDate): string {
+    $u = parse_url($url); $path = $u['path'] ?? '/'; if ($path === '') $path = '/';
+    $path = implode('/', array_map(fn($s) => rawurlencode(rawurldecode($s)), explode('/', $path)));
+    $q = []; parse_str($u['query'] ?? '', $qq); foreach ($qq as $k => $v) $q[rawurlencode((string) $k)] = rawurlencode((string) $v); ksort($q, SORT_STRING);
+    $qs = implode('&', array_map(fn($k, $v) => $k . '=' . $v, array_keys($q), $q));
+    $h = []; foreach ($headers as $k => $v) $h[strtolower($k)] = trim(preg_replace('/\s+/', ' ', (string) $v)); ksort($h, SORT_STRING);
+    $canonH = ''; foreach ($h as $k => $v) $canonH .= $k . ':' . $v . "\n"; $signed = implode(';', array_keys($h));
+    $creq = implode("\n", [$method, $path, $qs, $canonH, $signed, hash('sha256', $payload)]);
+    $day = substr($amzDate, 0, 8); $scope = "$day/$region/$service/aws4_request";
+    $sts = "AWS4-HMAC-SHA256\n$amzDate\n$scope\n" . hash('sha256', $creq);
+    $k = hash_hmac('sha256', 'aws4_request', hash_hmac('sha256', $service, hash_hmac('sha256', $region, hash_hmac('sha256', $day, 'AWS4' . $secret, true), true), true), true);
+    return "AWS4-HMAC-SHA256 Credential=$keyId/$scope, SignedHeaders=$signed, Signature=" . hash_hmac('sha256', $sts, $k);
+}
+/** SES v2 SendEmail with the raw MIME message. Returns {method, url, headers, body}: a request, not a send. */
+function oaSesRequest(array $W, string $mime, array $key, string $to, int $ts): array {
+    $S = $W['sending']; $region = (string) ($key['region'] !== '' ? $key['region'] : $S['region']); $host = 'email.' . $region . '.amazonaws.com';
+    $body = ['FromEmailAddress' => (string) $S['fromEmail'], 'Destination' => ['ToAddresses' => [$to]], 'Content' => ['Raw' => ['Data' => base64_encode($mime)]]];
+    if ((string) $S['configurationSet'] !== '') $body['ConfigurationSetName'] = (string) $S['configurationSet'];
+    $json = (string) json_encode($body, JSON_UNESCAPED_SLASHES); $amz = gmdate('Ymd\THis\Z', $ts); $url = 'https://' . $host . '/v2/email/outbound-emails';
+    $hd = ['Content-Type' => 'application/json', 'Host' => $host, 'X-Amz-Date' => $amz, 'X-Amz-Content-Sha256' => hash('sha256', $json)];
+    $hd['Authorization'] = oaSigV4('POST', $url, $hd, $json, $key['id'], $key['secret'], $region, 'ses', $amz);
+    return ['method' => 'POST', 'url' => $url, 'headers' => $hd, 'body' => $json];
+}
+/** Microsoft Graph sendMail with the MIME message (base64, text/plain), as the Peak sender does. A request, not a send. */
+function oaGraphRequest(string $mailbox, string $mime, string $token): array {
+    return ['method' => 'POST', 'url' => 'https://graph.microsoft.com/v1.0/users/' . rawurlencode($mailbox) . '/sendMail', 'headers' => ['Authorization' => 'Bearer ' . $token, 'Content-Type' => 'text/plain'], 'body' => base64_encode($mime)];
+}
+/** Gmail API users.messages.send with the MIME message (base64url). A request, not a send. */
+function oaGmailRequest(string $mime, string $token): array {
+    return ['method' => 'POST', 'url' => 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send', 'headers' => ['Authorization' => 'Bearer ' . $token, 'Content-Type' => 'application/json'], 'body' => (string) json_encode(['raw' => rtrim(strtr(base64_encode($mime), '+/', '-_'), '=')])];
+}
+/** what the page shows about sending for a workspace: the choices and what is still missing. Never a key. */
+function oaSendView(array $W, ?array $u): array {
+    $S = $W['sending'];
+    return ['on' => !empty($S['on']), 'onBy' => (string) $S['onBy'], 'onAt' => (int) $S['onAt'], 'inBuild' => OA_SENDING_IN_BUILD, 'canSwitch' => !empty($u['super']),
+        'adapters' => array_map(fn($k, $x) => ['id' => $k, 'name' => $x['name'], 'cold' => $x['cold']], array_keys(OA_ADAPTERS), OA_ADAPTERS),
+        'settings' => array_intersect_key($S, array_flip(['adapter', 'coldAdapter', 'fromName', 'fromEmail', 'replyTo', 'domain', 'mailFrom', 'region', 'configurationSet', 'mailbox', 'coldMailbox'])),
+        'missing' => oaAdapterBlockers($W, (string) $S['adapter'], 'opted-in'), 'missingCold' => $S['coldAdapter'] === 'none' ? [] : oaAdapterBlockers($W, (string) $S['coldAdapter'], 'cold'),
+        'sesKey' => oaSesKey() !== null,
+        'dns' => (string) $S['domain'] === '' ? [] : [
+            ['name' => 'DKIM', 'what' => 'Three CNAME records from SES (Easy DKIM) on ' . $S['domain'], 'state' => 'not checked'],
+            ['name' => 'MAIL FROM', 'what' => 'MX and SPF TXT on ' . ((string) $S['mailFrom'] !== '' ? $S['mailFrom'] : 'bounce.' . $S['domain']), 'state' => 'not checked'],
+            ['name' => 'DMARC', 'what' => '_dmarc on the root domain (p=none to start)', 'state' => 'not checked']]];
+}

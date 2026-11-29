@@ -1,0 +1,30 @@
+{
+ "note": "The Demo club: a made-up workspace with made-up people (connector: demo), for building and showing Outbox automations. Nothing here is a real club or a real person.",
+ "workspace": {
+  "id": "demo", "name": "Demo club", "tz": "America/Denver", "on": true, "ownerMayApprove": true,
+  "address": "100 Example Street, Springfield, CO 80000 (made up)", "phone": "",
+  "brand": {"logo": "", "logoAlt": "Demo club", "signoff": "The Demo club team", "tagline": "",
+            "fontHeading": "Arial", "fontBody": "Arial",
+            "colors": {"accent": "#0f766e", "button": "#0f766e", "buttonText": "#ffffff", "heading": "#0f3d3a", "text": "#1f2937", "bg": "#f3f4f6"}},
+  "connector": {"type": "demo", "schedule": "each day", "note": "Made-up people, regenerated each day around today."},
+  "sending": {"adapter": "none", "coldAdapter": "none", "fromName": "Demo club", "fromEmail": "", "domain": ""},
+  "samples": [
+   {"id": "s1", "label": "Alex Sample", "first_name": "Alex", "email": "alex.sample@example.com", "class_time": "6:00 pm", "plan_name": "Starter"},
+   {"id": "s2", "label": "No first name on file", "first_name": "", "email": "member.4417@example.com", "class_time": "9:30 am", "plan_name": ""},
+   {"id": "s3", "label": "Riley Testcase (no class booked)", "first_name": "Riley", "email": "riley.testcase@example.com", "class_time": "", "plan_name": "Play"}]
+ },
+ "automations": [
+  {"template": "new-member-welcome", "id": "welcome", "state": "Approved", "over": {"stepWords": [
+    {"subject": "Welcome, {first_name}!", "pre": "Everything you need for your first week.", "blocks": [{"t": "text", "h": true, "v": "Welcome aboard"}, {"t": "text", "v": "Hi {first_name},\n\nThanks for joining. Your {plan_name} is active, and we can't wait to see you.\n\nThe app is where you book, sign up and check in."}, {"t": "button", "label": "Get the app", "link": "https://example.com/app"}]},
+    {}]}},
+  {"template": "class-reminder-followup", "id": "class-reminder", "state": "Shadow", "over": {"trigger": {"type": "class_booked", "category": "Intro class"}, "stepWords": [
+    {"blocks": [{"t": "text", "h": true, "v": "See you tomorrow"}, {"t": "text", "v": "Hi {first_name},\n\nYou're booked for the intro class tomorrow at {class_time}.\n\nWear comfortable clothes and bring water. We have everything else.\n\nCan't make it? Please cancel in the app so someone else can take your spot."}, {"t": "button", "label": "See my booking", "link": "https://example.com/bookings"}]}]}},
+  {"template": "class-followup", "id": "class-followup", "state": "Awaiting approval", "over": {"trigger": {"type": "class_attended", "category": "Intro class"}}},
+  {"template": "new-account-welcome", "id": "new-account", "state": "Shadow", "over": {"stepWords": [
+    {"blocks": [{"t": "text", "h": true, "v": "You're in!"}, {"t": "text", "v": "Hi {first_name},\n\nYour account is ready. Book online any time, or just drop in.\n\nNew here? Start with our free intro class."}, {"t": "button", "label": "Book the free class", "link": "https://example.com/intro"}]}]}},
+  {"template": "review-request", "id": "review", "state": "Shadow", "over": {"stepWords": [
+    {"blocks": [{"t": "text", "v": "Hi {first_name},\n\nThanks for coming in. If you've enjoyed it, a quick Google review helps other people find us. It takes about a minute."}, {"t": "button", "label": "Leave a Google review", "link": "https://example.com/review"}]}]}},
+  {"template": "birthday", "id": "birthday", "state": "Draft"},
+  {"template": "win-back", "id": "win-back", "state": "Draft"}
+ ]
+}

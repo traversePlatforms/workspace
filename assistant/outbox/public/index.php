@@ -186,7 +186,7 @@ ol.how li{align-items:center}
 </style>
 </head>
 <body>
-<header><h1>Outbox</h1><span class="note" style="color:#dfe6ef" id="asof"></span><button id="reload" class="hide">Reload</button><button id="out" class="hide">Sign out</button></header>
+<header><h1>Outbox</h1><span class="note" style="color:#dfe6ef" id="asof"></span><a href="auto/" id="autol" style="color:#fff;font:600 14px system-ui,sans-serif;border:1px solid rgba(255,255,255,.4);border-radius:9px;padding:9px 13px;text-decoration:none" title="Automations for client workspaces (29 Nov 2026): shadow only, nothing sends">Automations</a><button id="reload" class="hide">Reload</button><button id="out" class="hide">Sign out</button></header>
 <div id="signin" class="card hide">
   <h2>Sign in</h2>
   <label for="code">Sign-in code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false">

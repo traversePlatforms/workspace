@@ -1,0 +1,57 @@
+{
+ "note": "Peak Pickleball as one example workspace, SWITCHED OFF (29 Nov 2026, Matthew: not replacing Patch yet). Brand kit from Cammie's Peak Pickleball Branding Package; logo = the brand kit's Logo Fit Black, resized only. The words are Patch's current words (23 Nov pull and audit) as DRAFT PLACEHOLDERS: Cammie's redesign replaces them, and approval stays blocked until it does.",
+ "workspace": {
+  "id": "peak", "name": "Peak Pickleball", "tz": "America/Denver", "on": false, "ownerMayApprove": false,
+  "address": "1730 Briargate Blvd, Colorado Springs, CO 80920", "phone": "(719) 377-4725",
+  "brand": {"logo": "peak-logo-fit-black.png", "logoAlt": "Peak Pickleball", "icon": "peak-favicon.png", "signoff": "— The Peak Pickleball Team", "tagline": "Learn. Play. Connect. Belong.",
+            "fontHeading": "Golos Text", "fontBody": "Inter",
+            "colors": {"accent": "#23C5E2", "button": "#23C5E2", "buttonText": "#1F3D67", "heading": "#1F3D67", "text": "#231F20", "bg": "#F3F5F7"}},
+  "connector": {"type": "courtreserve", "schedule": "off", "note": "Read-only CourtReserve. Not scheduled: Peak is not switching from Patch yet. The connection was checked once on 29 Nov (counts only)."},
+  "sending": {"adapter": "none", "coldAdapter": "none", "fromName": "Peak Pickleball", "fromEmail": "", "domain": "", "replyTo": ""},
+  "samples": [
+   {"id": "s1", "label": "Alex Sample", "first_name": "Alex", "email": "alex.sample@example.com", "class_time": "6:00 pm", "plan_name": "Peak Starter"},
+   {"id": "s2", "label": "No first name on file", "first_name": "", "email": "member.4417@example.com", "class_time": "9:30 am", "plan_name": ""},
+   {"id": "s3", "label": "Riley Testcase (no class booked)", "first_name": "Riley", "email": "riley.testcase@example.com", "class_time": "", "plan_name": "Peak Play"}]
+ },
+ "assets": ["peak-logo-fit-black.png", "peak-favicon.png"],
+ "automations": [
+  {"template": "new-member-welcome", "id": "new-member-welcome", "over": {"desc": "A paid plan starts in CourtReserve", "stepWords": [
+    {"subject": "Welcome to Peak Starter — your journey begins here", "pre": "", "note": "Patch's Starter welcome (Patch has one per plan), as a DRAFT placeholder",
+     "blocks": [
+      {"t": "text", "v": "[DRAFT PLACEHOLDER: Patch's words as of 23 Nov 2026. Patch sends one welcome per plan; this is its Starter one. Cammie's redesign replaces it.]"},
+      {"t": "text", "h": true, "v": "FROM INTRO TO GAME ON — YOUR STARTER MEMBERSHIP IS LIVE"},
+      {"t": "text", "v": "Hi {first_name},\n\nWelcome to your Peak Starter Membership — an exclusive plan available only to players who’ve completed our Intro to Pickleball class. You’re officially on your way to leveling up your game!\n\n1. Download the CourtReserve app\nBook courts, check in with your QR code, and manage your reservations all in one place. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Your Starter Benefits\nTwo free punches for Peak Pickleball University (PPU 101 Dinking, Dropping & Resetting and PPU 102 Serve, Return & Gameplay). Guided Open Play sessions to build confidence while getting light instruction. Just $35/month (or $399/year). Play for only [$6 per hour in Patch's copy; CourtReserve says $7]. Priority booking up to 7 days in advance.\n\n3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n\n4. Reservation etiquette\nCancel at least 4 hours in advance to avoid fees. Reservations must accurately list all players.\n\nWe’re excited to see you take the next step in your pickleball journey — welcome to the Peak family!"},
+      {"t": "button", "label": "Check out our PPU class times", "link": "https://app.courtreserve.com/Online/Events/List/11811/PH9MXCRBS811811"}]},
+    {"subject": "[DRAFT: no day-14 email in Patch]", "pre": "", "note": "not in Patch: from the template",
+     "blocks": [{"t": "text", "v": "[DRAFT PLACEHOLDER: Patch has no day-14 email. Cammie to decide whether to keep this step.]"}]}]}},
+  {"template": "class-reminder-followup", "id": "free-class-reminder", "over": {"name": "Free-class reminder", "desc": "Books the free Learn to Play class in CourtReserve", "trigger": {"type": "class_booked", "category": "Learn to Play"}, "stepWords": [
+    {"subject": "Your Free Intro to Pickleball Class is tomorrow!", "pre": "Paddles and balls are on us. Here's what to expect.", "note": "Patch's subject; Patch no longer holds this email's body, so the body is the 23 Nov audit's A1 draft",
+     "blocks": [
+      {"t": "text", "v": "[DRAFT PLACEHOLDER: Patch's subject; the body is from the 23 Nov audit (Patch no longer returns this email's text). Cammie's redesign replaces it.]"},
+      {"t": "text", "h": true, "v": "SEE YOU TOMORROW AT PEAK!"},
+      {"t": "text", "v": "Hi {first_name},\n\nYou're booked for our free Intro to Pickleball class tomorrow at {class_time}. We can't wait to get you on court.\n\nWhat to bring: comfortable clothes, court or athletic shoes, and water. Paddles and balls are on us.\n\nWhen you arrive: check in at the front desk, and our coaches will take it from there. No experience needed.\n\nWhere: Peak Pickleball, 1730 Briargate Blvd, Colorado Springs.\n\nCan't make it? Please cancel in the CourtReserve app so someone on the waitlist can take your spot.\n\nSee you on the courts!"}]}]}},
+  {"template": "class-followup", "id": "free-class-follow-up", "over": {"name": "Free-class follow-up", "desc": "Attended the free Learn to Play class", "trigger": {"type": "class_attended", "category": "Learn to Play"}, "stepWords": [
+    {"subject": "Congrats on completing Intro! Unlock your Starter Membership 🎉", "pre": "An exclusive plan just for Intro grads.", "note": "Patch's subject; body from the 23 Nov audit's A3",
+     "blocks": [
+      {"t": "text", "v": "[DRAFT PLACEHOLDER: Patch's subject; the body is from the 23 Nov audit. Cammie's redesign replaces it.]"},
+      {"t": "text", "h": true, "v": "FROM INTRO TO GAME ON"},
+      {"t": "text", "v": "Hi {first_name},\n\nThanks for joining us for Intro to Pickleball! You've now unlocked Peak Starter, a membership only for players who've completed Intro: $35/month, no contract, courts at [$7 per hour: confirm], and two free Peak Pickleball University classes.\n\nQuestions? Our front desk Player Assistants are happy to help."},
+      {"t": "button", "label": "Start my Starter Membership", "link": "[CourtReserve Starter link]"}]},
+    {"subject": "[DRAFT: no day-7 email in Patch]", "pre": "", "blocks": [{"t": "text", "v": "[DRAFT PLACEHOLDER: Patch has no day-7 email. Cammie to decide whether to keep this step.]"}]}]}},
+  {"template": "new-account-welcome", "id": "new-free-account", "over": {"desc": "A free Drop In account is created in CourtReserve", "stepWords": [
+    {"subject": "You're in! Drop in & play pickleball whenever it works for you", "pre": "", "note": "Patch's subject; Patch no longer holds the body",
+     "blocks": [
+      {"t": "text", "v": "[DRAFT PLACEHOLDER: Patch's subject. Patch no longer returns this email's text (last sent 13 Jul 2026). Cammie's redesign replaces it.]"},
+      {"t": "text", "h": true, "v": "You're in!"},
+      {"t": "text", "v": "Hi {first_name},\n\n[Patch's body, from Patch's own screens]\n\nNew to pickleball? Start with our free Intro to Pickleball class."},
+      {"t": "button", "label": "Book the free class", "link": "[free class booking link]"}]}]}},
+  {"template": "review-request", "id": "google-review", "over": {"desc": "Checks in (Patch: the first visit; the audit suggests the 5th)", "trigger": {"type": "checkin", "nth": 1}, "stepWords": [
+    {"subject": "Thank you for visiting today!", "pre": "", "note": "Patch's words, 23 Nov pull",
+     "blocks": [
+      {"t": "text", "v": "[DRAFT PLACEHOLDER: Patch's words as of 23 Nov 2026. Cammie's redesign replaces them.]"},
+      {"t": "text", "h": true, "v": "Leave us a review! ⭐⭐⭐⭐⭐"},
+      {"t": "text", "v": "Thank you for joining us at Peak Pickleball!\n\nYour time on the court helps make Peak special. Share your experience and let other players know why Peak is the place to play pickleball!"},
+      {"t": "button", "label": "🙌 Tell Us How We Did", "link": "https://www.google.com/maps/place/Peak+Pickleball/@38.9485116,-104.7972428,17z/data=!4m8!3m7!1s0x87134ff6e67e34a9:0xdff4ce111a0609ff!8m2!3d38.9485116!4d-104.7946679!9m1!1b1!16s%2Fg%2F11wbdqrp16"},
+      {"t": "text", "v": "We Value Your Thoughts!"}]}]}}
+ ]
+}

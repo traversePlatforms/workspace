@@ -1,0 +1,204 @@
+<?php
+declare(strict_types=1);
+/* Outbox automations API (29 Nov 2026). Matthew's Outbox sign-in, or a workspace user's own code. A POST must carry X-OB: 1.
+ * Every action names a workspace (w) and checks the caller's role in it. NOTHING HERE SENDS: there is no send action, "Live" is refused,
+ * and the sending switch only records Matthew's choice (and refuses while the sender is not ready). */
+require __DIR__ . '/lib.php';
+header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff'); header('X-Robots-Tag: noindex');
+function out(array $a): never { echo json_encode($a, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE); exit; }
+function fail(string $m, int $code = 400, array $more = []): never { http_response_code($code); out(['ok' => false, 'error' => $m] + $more); }
+if (!oaReady()) fail('Outbox automations are not set up on the server.', 500);
+
+$action = (string) ($_GET['action'] ?? '');
+$isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+$B = $isPost ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
+if ($isPost && ($_SERVER['HTTP_X_OB'] ?? '') !== '1') fail('Bad request.');
+$now = obNow(); $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
+
+/* ---- sign-in for workspace users (Matthew uses Outbox's own). Ten wrong tries in 15 minutes from one place pause it. */
+if ($action === 'signin') {
+    if (!$isPost) fail('POST required', 405);
+    $T = oaJ('tries.json', []); $mine = array_values(array_filter((array) ($T[$ip] ?? []), fn($t) => $t > $now - 900));
+    if (count($mine) >= 10) fail('Too many tries. Wait 15 minutes.', 429);
+    $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($B['code'] ?? ''))); $hit = null;
+    if (strlen($code) >= 12) foreach ((array) oaJ('users.json', ['users' => []])['users'] as $u) if (empty($u['disabled']) && password_verify($code, (string) ($u['code'] ?? ''))) { $hit = $u; break; }
+    if (!$hit) { $mine[] = $now; $T[$ip] = $mine; oaW('tries.json', $T); fail('That code did not work.', 401); }
+    $tok = bin2hex(random_bytes(24)); $S = oaJ('sessions.json', []); foreach ($S as $k => $s) if ((int) $s['last'] < $now - 30 * OB_DAY) unset($S[$k]);
+    $S[hash('sha256', $tok)] = ['user' => $hit['id'], 'at' => $now, 'last' => $now]; oaW('sessions.json', $S);
+    setcookie(oaCookie(), $tok, ['expires' => $now + 30 * OB_DAY, 'path' => OA_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+    out(['ok' => true]);
+}
+$U = oaUser(); if (!$U) fail('Sign in first.', 401, ['signin' => true]);
+if ($action === 'signout') {
+    if (empty($U['super'])) { $S = oaJ('sessions.json', []); unset($S[hash('sha256', (string) ($_COOKIE[oaCookie()] ?? ''))]); oaW('sessions.json', $S); setcookie(oaCookie(), '', ['expires' => 1, 'path' => OA_PATH . '/']); }
+    out(['ok' => true, 'outbox' => !empty($U['super'])]);
+}
+$mine = array_values(array_filter(oaWsIds(), fn($id) => oaRole($U, $id) !== null));
+if ($action === 'me') out(['ok' => true, 'me' => ['name' => $U['name'], 'super' => !empty($U['super'])], 'workspaces' => array_map(fn($id) => ['id' => $id, 'name' => oaWs($id)['name'], 'on' => !empty(oaWs($id)['on']), 'role' => oaRole($U, $id)], $mine)]);
+
+$wid = (string) ($isPost ? ($B['w'] ?? '') : ($_GET['w'] ?? '')); $W = in_array($wid, $mine, true) ? oaWs($wid) : null;
+if (!$W) fail('No such workspace, or no access to it.', 404);
+$need = function (string $what) use ($U, &$W) { if (!oaCan($U, $W, $what)) fail('Your role in this workspace cannot do that.', 403); };
+$by = (string) $U['name'];
+$A = array_map('oaAutoDefaults', oaAutos($wid));
+$autoIdx = function () use (&$A, $B): int { $i = oaAutoFind($A, (string) ($B['a'] ?? '')); if ($i === null) fail('No such automation.', 404); return $i; };
+$hist = function (array &$a, string $what, bool $ap = false) use ($by, $now) { $a['hist'][] = ['at' => $now, 'by' => $by, 'what' => $what, 'ap' => $ap]; $a['updated'] = $now; };
+/** a change to the words or the rules of something already sent for approval goes back to Shadow and needs approving again */
+$reopen = function (array &$a, string $what) use ($hist) { if (in_array($a['state'], ['Awaiting approval', 'Approved'], true)) { $a['state'] = 'Shadow'; $a['sentForApproval'] = null; $hist($a, $what . ': back to Shadow, it needs approving again'); } else $hist($a, $what); };
+$save = function () use (&$A, $wid) { if (!oaAutosSave($wid, $A)) fail('Could not save.', 500); };
+$cleanBlocks = function ($blocks): array {
+    $o = [];
+    foreach (array_slice((array) $blocks, 0, 30) as $b) {
+        $t = (string) ($b['t'] ?? ''); if (!in_array($t, OA_BLOCKS, true)) continue;
+        $x = ['t' => $t];
+        if ($t === 'text') { $x['v'] = mb_substr((string) ($b['v'] ?? ''), 0, 6000); $x['h'] = !empty($b['h']); }
+        if ($t === 'button') { $x['label'] = mb_substr((string) ($b['label'] ?? ''), 0, 80); $x['link'] = mb_substr(trim((string) ($b['link'] ?? '')), 0, 600); if ($x['link'] !== '' && !str_starts_with($x['link'], '[') && !preg_match('#^(https?://|mailto:|tel:)#i', $x['link'])) fail('A button link must start with https://, mailto: or tel: (or be a [placeholder]).'); }
+        if ($t === 'image') { $x['src'] = mb_substr((string) ($b['src'] ?? ''), 0, 600); $x['alt'] = mb_substr((string) ($b['alt'] ?? ''), 0, 200); }
+        if ($t === 'spacer') $x['size'] = max(8, min(64, (int) ($b['size'] ?? 24)));
+        $o[] = $x;
+    }
+    return $o;
+};
+$assets = fn() => array_values(array_map('basename', array_filter(glob(oaData() . '/ws/' . $wid . '/assets/*') ?: [], fn($f) => preg_match('/\.(png|jpe?g|gif|webp)$/i', $f))));
+
+if ($action === 'state') {
+    $F = oaFacts($wid); $S = oaSup($wid); $today = oaDay($W); $sh = !empty($W['on']) ? oaShadowRead($W, $today) : null;
+    $L = []; foreach (oaLedger($wid) as $l) if ((string) $l['day'] >= oaAddDays($today, -29)) { $L[$l['a']] = ($L[$l['a']] ?? 0) + 1; }
+    $autos = [];
+    foreach ($A as $a) {
+        $t = ['would' => 0, 'out' => 0]; foreach ((array) ($sh['rows'] ?? []) as $r) if ($r['a'] === $a['id']) $t[$r['ok'] ? 'would' : 'out']++;
+        $autos[] = $a + ['week' => oaWeek($W, $a, $F), 'today' => $t, 'd30' => $L[$a['id']] ?? 0, 'blockers' => oaBlockers($W, $a), 'adapter' => oaAdapterFor($W, $a), 'sendBlockers' => oaSendBlockers($W, $a)];
+    }
+    $days = array_map(fn($f) => basename($f, '.json'), glob(oaData() . '/ws/' . $wid . '/shadow/*.json') ?: []); rsort($days);
+    out(['ok' => true, 'me' => ['name' => $U['name'], 'super' => !empty($U['super']), 'role' => oaRole($U, $wid), 'can' => array_combine($c = ['edit', 'approve', 'pause', 'settings', 'sendswitch'], array_map(fn($x) => oaCan($U, $W, $x), $c))],
+        'workspaces' => array_map(fn($id) => ['id' => $id, 'name' => oaWs($id)['name'], 'on' => !empty(oaWs($id)['on'])], $mine),
+        'ws' => oaWsPublic($W), 'connector' => OA_CONNECTORS[$W['connector']['type']] ?? null, 'connectors' => OA_CONNECTORS, 'automations' => $autos, 'today' => $today, 'now' => $now,
+        'library' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'desc' => $t['desc']], oaLibrary()), 'triggers' => OA_TRIGGERS, 'exits' => OA_EXITS, 'merge' => OA_MERGE, 'states' => OA_STATES,
+        'facts' => ['people' => count((array) ($F['people'] ?? [])), 'at' => (int) ($F['at'] ?? 0), 'source' => (string) ($F['source'] ?? ''), 'compare' => count((array) ($F['compare'] ?? []))],
+        'suppressed' => ['ids' => count($S['ids']), 'emails' => count($S['emails'])], 'sending' => oaSendView($W, $U), 'assets' => $assets(), 'days' => array_slice($days, 0, 30),
+        'users' => array_values(array_map(fn($u) => ['name' => $u['name'], 'role' => $u['roles'][$wid]], array_filter((array) oaJ('users.json', ['users' => []])['users'], fn($u) => isset($u['roles'][$wid]))))]);
+}
+if ($action === 'shadow') {
+    $day = (string) ($_GET['day'] ?? oaDay($W)); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) fail('Which day?');
+    $s = oaShadowRead($W, $day); if (!$s) out(['ok' => true, 'day' => $day, 'none' => true, 'on' => !empty($W['on'])]);
+    $rows = array_map(fn($r) => array_intersect_key($r, array_flip(['a', 's', 'step', 'first', 'email', 'due', 'ok', 'why', 'svc'])), (array) $s['rows']);
+    out(['ok' => true, 'day' => $day, 'at' => (int) $s['at'], 'factsAt' => (int) $s['factsAt'], 'source' => (string) $s['source'], 'rows' => $rows, 'compare' => $s['compare'], 'on' => !empty($W['on'])]);
+}
+if ($action === 'log') { $L = array_slice(@file(oaData() . '/ws/' . $wid . '/log.jsonl', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [], -60); out(['ok' => true, 'log' => array_reverse(array_map(fn($l) => json_decode($l, true), $L))]); }
+if (!$isPost) fail('Unknown action.', 404);
+
+if ($action === 'preview') {
+    $i = $autoIdx(); $a = $A[$i]; $si = (int) ($B['s'] ?? 0); $st = $a['steps'][$si] ?? null; if (!$st) fail('No such email.');
+    $v = ['v' => (int) oaStepCur($st)['v'], 'subject' => mb_substr((string) ($B['subject'] ?? ''), 0, 300), 'pre' => mb_substr((string) ($B['pre'] ?? ''), 0, 300), 'blocks' => $cleanBlocks($B['blocks'] ?? [])];
+    $samples = (array) $W['samples']; $p = null; foreach ($samples as $x) if (($x['id'] ?? '') === ($B['sample'] ?? '')) $p = $x; $p ??= $samples[0] ?? ['id' => 'sample', 'first_name' => 'Alex', 'email' => 'alex.sample@example.com'];
+    $m = oaMessage($W, $a, $st, $v, $p, ['class_time' => (string) ($p['class_time'] ?? ''), 'plan_name' => (string) ($p['plan_name'] ?? '')], 'a.php?w=' . rawurlencode($wid) . '&f=');
+    out(['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'headers' => $m['headers'], 'bytes' => strlen(oaMime($m))]);
+}
+if ($action === 'save') {
+    $need('edit'); $i = $autoIdx(); $si = (int) ($B['s'] ?? -1); if (!isset($A[$i]['steps'][$si])) fail('No such email.');
+    $st = &$A[$i]['steps'][$si]; $cur = oaStepCur($st);
+    $v = ['v' => (int) $cur['v'] + 1, 'at' => $now, 'by' => $by, 'subject' => mb_substr(trim((string) ($B['subject'] ?? '')), 0, 300), 'pre' => mb_substr(trim((string) ($B['pre'] ?? '')), 0, 300), 'blocks' => $cleanBlocks($B['blocks'] ?? []), 'note' => mb_substr(trim((string) ($B['note'] ?? '')), 0, 200)];
+    if ($v['subject'] === $cur['subject'] && $v['pre'] === $cur['pre'] && $v['blocks'] === $cur['blocks']) out(['ok' => true, 'same' => true]);
+    $st['versions'][] = $v; $label = $st['label']; unset($st);
+    $reopen($A[$i], 'changed the words of "' . $label . '" (version ' . $v['v'] . ')'); $save(); oaLog($wid, ['by' => $by, 'what' => 'words saved', 'a' => $A[$i]['id'], 'v' => $v['v']]);
+    out(['ok' => true, 'v' => $v['v'], 'state' => $A[$i]['state']]);
+}
+if ($action === 'restore') {
+    $need('edit'); $i = $autoIdx(); $si = (int) ($B['s'] ?? -1); if (!isset($A[$i]['steps'][$si])) fail('No such email.');
+    $old = null; foreach ($A[$i]['steps'][$si]['versions'] as $x) if ((int) $x['v'] === (int) ($B['v'] ?? 0)) $old = $x; if (!$old) fail('No such version.');
+    $n = (int) oaStepCur($A[$i]['steps'][$si])['v'] + 1;
+    $A[$i]['steps'][$si]['versions'][] = ['v' => $n, 'at' => $now, 'by' => $by, 'subject' => $old['subject'], 'pre' => $old['pre'], 'blocks' => $old['blocks'], 'note' => 'put back version ' . $old['v']];
+    $reopen($A[$i], 'put back version ' . $old['v'] . ' of "' . $A[$i]['steps'][$si]['label'] . '"'); $save(); out(['ok' => true, 'v' => $n]);
+}
+if ($action === 'rules') {
+    $need('edit'); $i = $autoIdx(); $a = $A[$i]; $r = (array) ($B['rules'] ?? []);
+    $t = (array) ($r['trigger'] ?? $a['trigger']); if (!isset(OA_TRIGGERS[$t['type'] ?? ''])) fail('Which trigger?');
+    $trig = ['type' => $t['type']]; if (in_array($t['type'], ['class_booked', 'class_attended'], true)) $trig['category'] = mb_substr(trim((string) ($t['category'] ?? '')), 0, 60); if ($t['type'] === 'checkin') $trig['nth'] = max(1, min(100, (int) ($t['nth'] ?? 1)));
+    $au = (array) ($r['audience'] ?? $a['audience']); $plans = in_array($au['plans'] ?? '', ['any', 'free', 'paid'], true) ? $au['plans'] : 'any';
+    $tags = array_values(array_filter(array_map(fn($x) => strtolower(trim((string) $x)), array_slice((array) ($au['excludeTags'] ?? []), 0, 10))));
+    $once = (string) ($r['once'] ?? $a['once']); if (!preg_match('/^(anchor|ever|year|days:\d{1,3})$/', $once)) fail('Once per what?');
+    $kind = (string) ($r['kind'] ?? $a['kind']); if (!in_array($kind, OA_KINDS, true)) fail('Opted-in or cold?');
+    if ($kind === 'cold' && $W['sending']['coldAdapter'] === 'ses') fail('Cold outreach can never use Amazon SES.');
+    $steps = $a['steps'];
+    foreach ((array) ($r['steps'] ?? []) as $k => $x) if (isset($steps[$k])) {
+        $steps[$k]['when'] = ['rel' => ($x['when']['rel'] ?? '') === 'before' ? 'before' : 'after', 'days' => max(0, min(365, (int) ($x['when']['days'] ?? 0))), 'hour' => max(0, min(23, (int) ($x['when']['hour'] ?? 9)))];
+        $steps[$k]['service'] = !empty($x['service']); if (isset($x['label']) && trim((string) $x['label']) !== '') $steps[$k]['label'] = mb_substr(trim((string) $x['label']), 0, 60);
+    }
+    $new = array_replace($a, ['name' => mb_substr(trim((string) ($r['name'] ?? $a['name'])), 0, 80) ?: $a['name'], 'desc' => mb_substr(trim((string) ($r['desc'] ?? $a['desc'])), 0, 120), 'kind' => $kind, 'trigger' => $trig,
+        'audience' => ['plans' => $plans, 'excludeTags' => $tags, 'consent' => !empty($au['consent'])], 'exit' => array_values(array_intersect((array) ($r['exit'] ?? $a['exit']), array_keys(OA_EXITS))), 'once' => $once,
+        'dailyMax' => max(0, min(100000, (int) ($r['dailyMax'] ?? $a['dailyMax']))), 'steps' => $steps]);
+    if (!empty($B['dry'])) out(['ok' => true, 'week' => oaWeek($W, $new)]);   /* "would match N people this week", before saving */
+    $A[$i] = $new; $reopen($A[$i], 'changed the rules'); $save(); oaLog($wid, ['by' => $by, 'what' => 'rules saved', 'a' => $a['id']]);
+    out(['ok' => true, 'week' => oaWeek($W, $A[$i]), 'state' => $A[$i]['state']]);
+}
+if ($action === 'state-to') {
+    $i = $autoIdx(); $a = &$A[$i]; $to = (string) ($B['to'] ?? ''); $from = $a['state']; $note = trim((string) ($B['note'] ?? ''));
+    if ($to === 'Live') fail('Live needs a sender, and this build has none. Nothing sends.', 409, ['why' => oaSendBlockers($W, array_replace($a, ['state' => 'Live']))]);
+    $ok = [['Draft', 'Shadow', 'edit'], ['Shadow', 'Draft', 'edit'], ['Shadow', 'Awaiting approval', 'edit'], ['Awaiting approval', 'Approved', 'approve'], ['Awaiting approval', 'Shadow', 'approve'], ['Approved', 'Shadow', 'edit'], ['Awaiting approval', 'Draft', 'edit']];
+    $rule = null; foreach ($ok as $x) if ($x[0] === $from && $x[1] === $to) $rule = $x; if (!$rule) fail('It cannot go from ' . $from . ' to ' . $to . '.', 409);
+    $need($rule[2]);
+    if ($to === 'Awaiting approval' || $to === 'Approved') { $bl = oaBlockers($W, $a); if ($bl) fail('Not yet: ' . $bl[0], 409, ['blockers' => $bl]); }
+    if ($from === 'Awaiting approval' && $to === 'Shadow' && $note === '') fail('Say what to change in a comment.');
+    $a['state'] = $to;
+    if ($to === 'Awaiting approval') { $a['sentForApproval'] = ['at' => $now, 'by' => $by]; $hist($a, 'sent it for approval'); }
+    elseif ($to === 'Approved') { $a['approved'] = ['at' => $now, 'by' => $by, 'versions' => array_map(fn($s) => oaStepCur($s), $a['steps'])]; $hist($a, 'approved it', true); }
+    elseif ($from === 'Awaiting approval' && $to === 'Shadow') { $hist($a, 'asked for changes'); }
+    else $hist($a, $to === 'Shadow' ? 'started the shadow run (works out who it would email; sends nothing)' : 'moved it to ' . $to);
+    if ($note !== '') $a['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($note, 0, 2000)];
+    unset($a); $save(); oaLog($wid, ['by' => $by, 'what' => "$from -> $to", 'a' => $A[$i]['id']]);
+    out(['ok' => true, 'state' => $to]);
+}
+if ($action === 'pause') { $need('pause'); $i = $autoIdx(); $A[$i]['paused'] = !empty($B['paused']); $hist($A[$i], $A[$i]['paused'] ? 'paused it' : 'resumed it'); $save(); out(['ok' => true, 'paused' => $A[$i]['paused']]); }
+if ($action === 'comment') { $i = $autoIdx(); $t = trim((string) ($B['text'] ?? '')); if ($t === '') fail('Write something first.'); $A[$i]['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($t, 0, 2000)]; $save(); out(['ok' => true]); }
+if ($action === 'create') {
+    $need('edit'); $t = null; foreach (oaLibrary() as $x) if ($x['key'] === ($B['template'] ?? '')) $t = $x; if (!$t) fail('Which template?');
+    $a = oaFromTemplate($t, $by, ['name' => mb_substr(trim((string) ($B['name'] ?? '')), 0, 80) ?: $t['name']]); $a['id'] = oaNewId($A, $a['name']); $A[] = $a; $save();
+    oaLog($wid, ['by' => $by, 'what' => 'new automation from ' . $t['key'], 'a' => $a['id']]); out(['ok' => true, 'id' => $a['id']]);
+}
+if ($action === 'remove') {
+    $need('edit'); $i = $autoIdx(); if ($A[$i]['state'] !== 'Draft') fail('Only a Draft can be removed. Move it back to Draft first.', 409);
+    $old = $A[$i]; array_splice($A, $i, 1); $save(); oaW('ws/' . $wid . '/removed/' . $old['id'] . '-' . $now . '.json', $old); oaLog($wid, ['by' => $by, 'what' => 'removed (kept a copy)', 'a' => $old['id']]); out(['ok' => true]);
+}
+if ($action === 'settings') {
+    $need('settings'); $s = (array) ($B['settings'] ?? []); $w = $W;
+    foreach (['name' => 80, 'address' => 200, 'phone' => 40] as $k => $n) if (isset($s[$k])) $w[$k] = mb_substr(trim((string) $s[$k]), 0, $n);
+    if (isset($s['tz'])) { try { new DateTimeZone((string) $s['tz']); $w['tz'] = (string) $s['tz']; } catch (Throwable) { fail('Unknown time zone.'); } }
+    if (isset($s['brand'])) {
+        $b = (array) $s['brand']; foreach (['logoAlt' => 80, 'signoff' => 120, 'tagline' => 120, 'fontHeading' => 40, 'fontBody' => 40] as $k => $n) if (isset($b[$k])) $w['brand'][$k] = mb_substr(trim((string) $b[$k]), 0, $n);
+        if (isset($b['logo'])) { if ((string) $b['logo'] !== '' && !in_array((string) $b['logo'], $assets(), true)) fail('That logo file is not in this workspace.'); $w['brand']['logo'] = (string) $b['logo']; }
+        foreach ((array) ($b['colors'] ?? []) as $k => $v) { if (!isset($w['brand']['colors'][$k])) continue; if (!oaHex((string) $v)) fail('Colours are #RRGGBB.'); $w['brand']['colors'][$k] = strtoupper((string) $v); }
+        if (oaContrast($w['brand']['colors']['button'], $w['brand']['colors']['buttonText']) < 4.5) fail('The button text fails the contrast check on the button colour (needs 4.5:1, has ' . oaContrast($w['brand']['colors']['button'], $w['brand']['colors']['buttonText']) . ').');
+    }
+    if (isset($s['rules'])) { $r = (array) $s['rules']; foreach (['quietFrom' => [0, 23], 'quietTo' => [0, 23], 'capN' => [1, 50], 'capDays' => [1, 60]] as $k => [$lo, $hi]) if (isset($r[$k])) $w['rules'][$k] = max($lo, min($hi, (int) $r[$k])); foreach (['capOn', 'serviceExempt', 'consentForService'] as $k) if (isset($r[$k])) $w['rules'][$k] = !empty($r[$k]); }
+    if (isset($s['fallbacks'])) foreach (array_keys(OA_MERGE) as $k) if (isset($s['fallbacks'][$k])) $w['fallbacks'][$k] = mb_substr(trim((string) $s['fallbacks'][$k]), 0, 40);
+    if (isset($s['ownerMayApprove'])) $w['ownerMayApprove'] = !empty($s['ownerMayApprove']);
+    if (isset($s['sending'])) {
+        $x = (array) $s['sending']; foreach (['fromName' => 80, 'fromEmail' => 160, 'replyTo' => 160, 'domain' => 120, 'mailFrom' => 120, 'region' => 20, 'configurationSet' => 64, 'mailbox' => 160, 'coldMailbox' => 160] as $k => $n) if (isset($x[$k])) $w['sending'][$k] = mb_substr(trim((string) $x[$k]), 0, $n);
+        foreach (['fromEmail', 'replyTo', 'mailbox', 'coldMailbox'] as $k) if ($w['sending'][$k] !== '' && !filter_var($w['sending'][$k], FILTER_VALIDATE_EMAIL)) fail('That is not an email address: ' . $k . '.');
+        if (isset($x['adapter'])) { if (!isset(OA_ADAPTERS[$x['adapter']])) fail('Which sender?'); $w['sending']['adapter'] = (string) $x['adapter']; }
+        if (isset($x['coldAdapter'])) { if (!isset(OA_ADAPTERS[$x['coldAdapter']])) fail('Which sender?'); if (!OA_ADAPTERS[$x['coldAdapter']]['cold']) fail('Cold outreach can never use Amazon SES (AWS bars unsolicited email; it would risk the whole account). Choose a mailbox.'); $w['sending']['coldAdapter'] = (string) $x['coldAdapter']; }
+        if (!preg_match('/^[a-z]{2}-[a-z]+-\d$/', (string) $w['sending']['region'])) fail('That is not an AWS region.');
+        if ($w['sending']['on'] && oaAdapterBlockers($w, (string) $w['sending']['adapter'], 'opted-in')) { $w['sending']['on'] = false; $w['sending']['onBy'] = $by; $w['sending']['onAt'] = $now; }   /* a change that breaks the sender switches sending off */
+    }
+    if (!oaWsSave($w)) fail('Could not save.', 500); oaLog($wid, ['by' => $by, 'what' => 'settings saved: ' . implode(', ', array_keys($s))]); out(['ok' => true]);
+}
+if ($action === 'wson') {
+    $need('settings'); $W['on'] = !empty($B['on']); oaWsSave($W); oaLog($wid, ['by' => $by, 'what' => $W['on'] ? 'workspace switched ON (shadow runs; nothing sends)' : 'workspace switched off']); out(['ok' => true, 'on' => $W['on']]);
+}
+if ($action === 'sendswitch') {
+    $need('sendswitch'); $on = !empty($B['on']);
+    if ($on) { $bl = oaAdapterBlockers($W, (string) $W['sending']['adapter'], 'opted-in'); if ($bl) fail('Sending cannot be switched on yet: ' . $bl[0], 409, ['why' => $bl]); }
+    $W['sending']['on'] = $on; $W['sending']['onBy'] = $by; $W['sending']['onAt'] = $now; oaWsSave($W);
+    oaLog($wid, ['by' => $by, 'what' => 'sending switched ' . ($on ? 'ON' : 'off') . (OA_SENDING_IN_BUILD ? '' : ' (this build sends nothing either way)')]); out(['ok' => true, 'on' => $on]);
+}
+if ($action === 'suppress') {
+    $need('edit'); preg_match_all('/[^\s,;<>"]+@[^\s,;<>"]+\.[^\s,;<>"]+/', (string) ($B['emails'] ?? ''), $m);
+    $n = oaSupAdd($wid, [], $m[0], mb_substr(trim((string) ($B['why'] ?? 'added by hand')), 0, 60) ?: 'added by hand', 'Settings (' . $by . ')');
+    oaLog($wid, ['by' => $by, 'what' => "suppression list: $n added by hand"]); out(['ok' => true, 'added' => $n, 'seen' => count($m[0])]);
+}
+if ($action === 'csv') {
+    $need('edit'); if ($W['connector']['type'] !== 'csv') fail('This workspace takes its people from ' . $W['connector']['type'] . ', not a list.');
+    $r = oaIngest($W, oaCsvFacts(mb_substr((string) ($B['csv'] ?? ''), 0, 5000000)), 'csv'); out(['ok' => true] + $r);
+}
+if ($action === 'tick') { $need('settings'); if (empty($W['on'])) fail('The workspace is off.', 409); $r = oaTick($wid); out(['ok' => true, 'would' => $r[$wid] ?? 0]); }
+fail('Unknown action.', 404);
