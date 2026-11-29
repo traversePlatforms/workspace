@@ -44,6 +44,14 @@ AddType application/manifest+json .webmanifest
   RewriteRule ^terms-conditions/?$                             /terms/           [R=301,L]
   # the three posts kept their slugs, one level down
   RewriteRule ^(leadership-skills|entering-new-markets|scale-your-team)/?$ /blog/$1/ [R=301,L]
+  # 2026-11-29 (Search Console 404s, Matthew: "do the surge redirects"): the three posts retired 4 Nov
+  # (surge/website/retired/blog-2026-11-04/) go to the blog; the WordPress front page's own slug and
+  # index.php go home; the common old page names crawlers still ask for go to the page that does that job.
+  RewriteRule ^blog/(discovery-questions|talk-ratio|training-retention)/?$ /blog/ [R=301,L]
+  RewriteRule ^(home|index\.php)/?$                            /                 [R=301,L]
+  RewriteRule ^about-us/?$                                     /about/           [R=301,L]
+  RewriteRule ^our-team/?$                                     /team/            [R=301,L]
+  RewriteRule ^contact-us/?$                                   /contact/         [R=301,L]
   # WordPress archives, feeds and paging
   RewriteRule ^blog/page/[0-9]+/?$                             /blog/            [R=301,L]
   RewriteRule ^[0-9]{4}/[0-9]{2}(/[0-9]{2})?/?$                /blog/            [R=301,L]

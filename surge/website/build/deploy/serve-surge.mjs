@@ -46,6 +46,12 @@ const REDIRECTS = [
   [/^\/privacy-policy\/?$/, '/privacy/'],
   [/^\/terms-conditions\/?$/, '/terms/'],
   [/^\/(leadership-skills|entering-new-markets|scale-your-team)\/?$/, (m) => `/blog/${m[1]}/`],
+  // 2026-11-29 (Search Console 404s): the posts retired 4 Nov, WordPress's /home and index.php, old page names
+  [/^\/blog\/(discovery-questions|talk-ratio|training-retention)\/?$/, '/blog/'],
+  [/^\/(home|index\.php)\/?$/, '/'],
+  [/^\/about-us\/?$/, '/about/'],
+  [/^\/our-team\/?$/, '/team/'],
+  [/^\/contact-us\/?$/, '/contact/'],
   [/^\/blog\/page\/\d+\/?$/, '/blog/'],
   [/^\/\d{4}\/\d{2}(\/\d{2})?\/?$/, '/blog/'],
   [/^\/(category|tag|author)(\/.*)?$/, '/blog/'],
