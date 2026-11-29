@@ -42,6 +42,52 @@ if (trim((string) ($_POST['_hp'] ?? '')) !== '') {
     finish(true, '', $cfg);
 }
 
+// 2026-11-29 (code review): a cap on how many forms one connection can send in an hour. There was none, so a script could post
+// without end: each post is an email to the inbox and, on two of the forms, a file of up to 10 MB kept in api/uploads/.
+// The count lives outside public_html (no names, a hash of the address only). If that folder cannot be written the form
+// still works as before: a real enquiry is never turned away by a broken counter.
+(static function (array $cfg): void {
+    $dir = (string) ($cfg['rate_dir'] ?? '');
+    $max = (int) ($cfg['rate_per_hour'] ?? 0);
+    if ($dir === '' || $max < 1) {
+        return;
+    }
+    if (!is_dir($dir) && !@mkdir($dir, 0700, true)) {
+        return;
+    }
+    $fp = @fopen($dir . '/rate.json', 'c+');
+    if (!$fp) {
+        return;
+    }
+    flock($fp, LOCK_EX);
+    $now  = time();
+    $seen = json_decode((string) stream_get_contents($fp), true);
+    $seen = is_array($seen) ? $seen : [];
+    foreach ($seen as $k => $times) {
+        $seen[$k] = array_values(array_filter((array) $times, static fn ($t) => (int) $t > $now - 3600));
+        if (!$seen[$k]) {
+            unset($seen[$k]);
+        }
+    }
+    $me   = substr(hash('sha256', 'surge-form|' . ($_SERVER['REMOTE_ADDR'] ?? '')), 0, 24);
+    $over = count($seen[$me] ?? []) >= $max;
+    if (!$over) {
+        $seen[$me][] = $now;
+    }
+    $json = json_encode($seen);
+    if ($json !== false) {
+        ftruncate($fp, 0);
+        rewind($fp);
+        fwrite($fp, $json);
+        fflush($fp);
+    }
+    flock($fp, LOCK_UN);
+    fclose($fp);
+    if ($over) {
+        finish(false, 'Too many messages from this connection in the last hour.', $cfg, 429);
+    }
+})($cfg);
+
 $field = static function (string $key, int $max = 2000): string {
     $v = trim((string) ($_POST[$key] ?? ''));
     $v = str_replace("\0", '', $v);

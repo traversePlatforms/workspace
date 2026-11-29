@@ -31,6 +31,11 @@ return [
     'max_upload_doc'  => 10 * 1024 * 1024,          // 10 MB — client attachment
     'allowed_ext_doc' => ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'csv', 'txt', 'png', 'jpg', 'jpeg'],
 
+    // How many forms one connection may send in an hour (2026-11-29), and where the count is kept:
+    // a folder beside public_html, never inside it. 0 turns the cap off.
+    'rate_per_hour'  => 12,
+    'rate_dir'       => dirname(__DIR__, 2) . '/surge-form-private',
+
     // Where a no-JavaScript submit is redirected on success.
     'thank_you'      => '/thank-you/',
 ];
