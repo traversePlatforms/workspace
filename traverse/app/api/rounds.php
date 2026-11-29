@@ -466,7 +466,8 @@ function loadAccounts(): array {
 }
 function saveAccounts(array $a): bool {
     $f = accountsFile(); $tmp = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (@file_put_contents($tmp, json_encode($a, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX) === false) return false;
+    $t = json_encode($a, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($t === false || @file_put_contents($tmp, $t, LOCK_EX) !== strlen($t)) { @unlink($tmp); return false; }   /* a failed encode or a short write never replaces the accounts (review 2026-11-29) */
     @chmod($tmp, 0600);
     if (!@rename($tmp, $f)) { @unlink($tmp); return false; }
     return true;
@@ -1633,6 +1634,7 @@ function custFromLead(string $lid, string $by): ?array {
  *  through the form and missing from Customers). Lost leads and test names are left alone. Returns how many it made or tied. */
 function ensureBookedCustomers(): int {
     if (!feature('walkdesk')) return 0;
+    $lk = @fopen(custDir() . '/customers.log.lock', 'c'); if ($lk) flock($lk, LOCK_EX);   /* one at a time (review 2026-11-29): two requests ending together each made the same customer */
     $has = []; foreach (loadCustomers() as $c) if (!empty($c['lead'])) $has[(string) $c['lead']] = 1;
     $job = []; foreach (jobsAll() as $j) if (!$j['off'] && !empty($j['lead'])) $job[(string) $j['lead']] = 1;
     $n = 0;
@@ -1641,6 +1643,7 @@ function ensureBookedCustomers(): int {
         if (($l['status'] ?? '') !== 'won' && !isset($job[$id])) continue;
         if (custFromLead($id, 'the app (booked)')) $n++;
     }
+    if ($lk) { flock($lk, LOCK_UN); fclose($lk); }
     return $n;
 }
 function loadVisits(): array {
@@ -1716,9 +1719,12 @@ function walkFor(?array $m, ?array $w): ?array {
     return (int) $w['at'] >= (int) ($m['at'] ?? 0) ? $w : null;
 }
 function regionLabel(string $key): string {
-    $idx = json_decode((string) @file_get_contents(DATA_DIR . '/index.json'), true) ?: ['regions' => []];
-    foreach (($idx['regions'] ?? []) as $r) if (($r['key'] ?? '') === $key) return (string) ($r['label'] ?? $key);
-    return $key;
+    static $lab = null;   /* once per request (review 2026-11-29: it decoded index.json per call, and three callers are loops) */
+    if ($lab === null) {
+        $lab = []; $idx = json_decode((string) @file_get_contents(DATA_DIR . '/index.json'), true) ?: ['regions' => []];
+        foreach (($idx['regions'] ?? []) as $r) { $k = (string) ($r['key'] ?? ''); if (!isset($lab[$k])) $lab[$k] = (string) ($r['label'] ?? $k); }
+    }
+    return $lab[$key] ?? $key;
 }
 /* iCalendar text: escape, then fold at 75 octets (RFC 5545 3.1, 3.3.11) */
 function icsEsc(string $v): string { return str_replace(["\\", ';', ',', "\r\n", "\n", "\r"], ["\\\\", '\;', '\,', '\n', '\n', ''], $v); }
@@ -1828,7 +1834,7 @@ function bestTownPoints(string $trade, string $key, array $data, ?array &$parts 
     if (edition()) $src[] = 'moved';   /* new movers (2026-10-29): a county sale counts like the pest file's sale month */
     $files = array_map(fn($p) => DATA_DIR . '/' . $p . '-' . $key . '.json', $src);
     $files[] = DATA_DIR . '/' . $key . '.json'; $files[] = DATA_DIR . '/permit-index.json';
-    $sig = md5(implode('|', array_map(fn($f) => (string) (@filemtime($f) ?: 0), $files)) . '|' . date('Y') . '|v3');   /* v3 2026-10-12: aeration-first lawn points */
+    $sig = md5(implode('|', array_map(fn($f) => (string) (@filemtime($f) ?: 0), $files)) . '|' . date('Y') . '|v3|' . occShow() . hkSig());   /* + which doors the lists keep (review 2026-11-29), as townSplit */   /* v3 2026-10-12: aeration-first lawn points */
     $cf = DATA_DIR . '/best-' . $trade . '-' . $key . '.json';
     $c = json_decode((string) @file_get_contents($cf), true);
     if (is_array($c) && ($c['sig'] ?? '') === $sig && is_array($c['p'] ?? null) && is_array($c['q'] ?? null)) { $parts = $c['q']; return $c['p']; }
@@ -2142,7 +2148,11 @@ function hailDayFetch(string $day, array $box): ?array {
     return $outage ? null : ['missing' => 'unreadable'];
 }
 function keepCutoffs(): array { return ['keep' => date('Y-m-d', strtotime('-' . KEEP_YEARS . ' years')), 'major' => date('Y-m-d', strtotime('-' . KEEP_MAJOR_YEARS . ' years'))]; }
-function writeJsonAtomic(string $f, array $j): bool { return writeTextAtomic($f, (string) json_encode($j, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); }
+function writeJsonAtomic(string $f, array $j): bool {
+    $t = json_encode($j, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($t === false) { error_log('rounds: writeJsonAtomic: ' . basename($f) . ' not written (' . json_last_error_msg() . ')'); return false; }   /* review 2026-11-29: one bad byte emptied the file and reported success */
+    return writeTextAtomic($f, $t);
+}
 function writeTextAtomic(string $f, string $txt): bool {
     $tmp = $f . '.tmp' . getmypid() . bin2hex(random_bytes(3));   /* threaded servers share a pid */
     /* the whole text or nothing (review 2026-10-10): a full disk makes file_put_contents write part and return the count,
@@ -3127,6 +3137,7 @@ function a365WebMailFlush(): int {
             if (!empty($res['ok'])) { $sent++; continue; }
             $m['tries'] = (int) ($m['tries'] ?? 0) + 1; if ($m['tries'] < 288) $keep[] = $m;   /* every 5 minutes for about a day */
         }
+        foreach (array_slice(jsonLines($q), count($rows)) as $late) $keep[] = $late;   /* a form that landed while these were sending stays queued (review 2026-11-29: the rewrite dropped it) */
         writeTextAtomic($q, $keep ? implode("\n", array_map(fn($m) => json_encode($m, JSON_UNESCAPED_UNICODE), $keep)) . "\n" : '');
     } catch (Throwable $e) { error_log('rounds weblead mail: ' . $e->getMessage()); }
     flock($lk, LOCK_UN); fclose($lk);
@@ -4322,7 +4333,7 @@ function nlSweep(?int $now = null, int $budget = 45): array {
         $un = nlUnsubs();
         foreach ((array) $sent['queue'] as $em) {
             if (isset($done[$em])) continue;
-            if (microtime(true) - $t0 > $budget) break 2;
+            if (microtime(true) - $t0 > $budget) { $over = true; break; }   /* the tally below is still saved (review 2026-11-29: break 2 skipped it, so the screen said 0 sent until the last run) */
             if (isset($un[$em])) { appendLine($logf, ['id' => $em, 'ok' => false, 'stage' => 'unsubscribed', 'at' => time()]); $done[$em] = true; continue; }
             [$s, $tx, $ht, $hd] = nlRender($is, $em);
             $r = a365SendTracked('newsletter', ['v' => $id, 'issue' => $id], $em, $s, $tx, $ht, $hd);   /* opens and clicks per issue (2026-11-18); the unsubscribe links stay as they are */
@@ -4332,6 +4343,7 @@ function nlSweep(?int $now = null, int $budget = 45): array {
         $ok = 0; $bad = 0; foreach (readLines($logf) as $r) { if (!empty($r['ok'])) $ok++; else $bad++; }
         $fin = count(array_diff((array) $sent['queue'], array_keys($done))) === 0;
         nlEdit(function ($dd) use ($id, $ok, $bad, $fin) { foreach ($dd['issues'] as &$x) if ($x['id'] === $id) { $x['sent']['ok'] = $ok; $x['sent']['bad'] = $bad; $x['sent']['n'] = $ok + $bad; if ($fin) { $x['sent']['done'] = true; $x['sent']['end'] = time(); } } unset($x); return $dd; });
+        if (!empty($over)) break;
         if ($fin) a365Alert('Newsletter sent: ' . (string) $is['subject'], $ok . ' sent' . ($bad ? ', ' . $bad . ' not sent (see the Newsletter screen)' : '') . '.', true, false, true);   /* the summary to Matthew */
     }
     flock($lk, LOCK_UN);
@@ -4455,8 +4467,11 @@ if (!defined('SIXFOLD_CLI') && !$viewing && in_array($role, ['office', 'quote'],
 /* one of Matthew's leads asked for by id from an account that does not see it: as if it were not there (2026-10-22). Since 2026-10-27 only
    a lead with no job: a booked one, its job and its customer are the office's to see and manage (Matthew), see leadsAll() */
 if (webHide()) {
-    $wIds = array_diff_key(webLeadIds(), webJobbedIds()); $wRaw = leadsAllRaw(); foreach (array_keys($wIds) as $wk0) if (sentToMe($wRaw[$wk0] ?? [])) unset($wIds[$wk0]);   /* + sent to them (2026-10-27) */
-    foreach (['id', 'lead', 'job', 'cid', 'customer'] as $wk) { $wv = $body[$wk] ?? ($_GET[$wk] ?? null); if (is_string($wv) && $wv !== '' && isset($wIds[$wv])) fail('Not found.', 404); }
+    $wVals = []; foreach (['id', 'lead', 'job', 'cid', 'customer'] as $wk) { $wv = $body[$wk] ?? ($_GET[$wk] ?? null); if (is_string($wv) && $wv !== '') $wVals[] = $wv; }
+    if ($wVals) {   /* only a request that names something (review 2026-11-29: every poll replayed the leads and jobs logs for this check) */
+        $wIds = array_diff_key(webLeadIds(), webJobbedIds()); $wRaw = leadsAllRaw(); foreach (array_keys($wIds) as $wk0) if (sentToMe($wRaw[$wk0] ?? [])) unset($wIds[$wk0]);   /* + sent to them (2026-10-27) */
+        foreach ($wVals as $wv) if (isset($wIds[$wv])) fail('Not found.', 404);
+    }
 }
 if ($role === 'quote' && in_array($action, ['leadquote', 'leadhouse', 'leadcontact', 'signsend', 'a365mailsigned', 'squarecheck'], true) && !($action === 'squarecheck' && !empty($body['job']))) {   /* only her own leads (2026-10-15); a job's pay link is checked against the job (2026-10-19) */
     $qlid = (string) ($body['id'] ?? ($body['lead'] ?? '')); $qL = leadsAll()[$qlid] ?? null;
@@ -4910,7 +4925,7 @@ if ($action === 'perms' || $action === 'permset') {
     }
     if ($mine) $sv[$r] = $mine; else unset($sv[$r]);
     $sv['_at'] = time(); $sv['_by'] = $me;
-    if (@file_put_contents(permFile(), json_encode($sv, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), LOCK_EX) === false) fail('Could not save that. Try again.', 500);
+    if (!writeJsonAtomic(permFile(), $sv)) fail('Could not save that. Try again.', 500);   /* atomic (review 2026-11-29): a request reading mid-write saw no permissions at all */
     permSaved(true); flock($plock, LOCK_UN);
     if ($rep !== null) {   /* the sales reps' agreements: the company switch */
         $acctLock = @fopen(accountsFile() . '.lock', 'c');
@@ -6550,7 +6565,7 @@ if ($action === 'aroundjobs') {
     $need = [];   /* the towns to decode: each job's own, plus the ones it shares marks with */
     foreach ($wins as $w) foreach (array_merge([$w['region']], sharedWith($w['region'])) as $p) $need[$p] = true;
     $need = array_keys(array_intersect_key($need, $labels));
-    $sigs = [implode('|', $sigR), fileSig(custDir() . '/customers.log'), $role, date('Y-m-d'), occShow() . hkSig()];   /* + which doors the lists keep (2026-11-15) */
+    $sigs = [implode('|', $sigR), fileSig(custDir() . '/customers.log'), ($role === 'admin' ? 'a' : 'c'), date('Y-m-d'), occShow() . hkSig()];   /* + which doors the lists keep (2026-11-15) */
     foreach ($need as $k) { $sigs[] = fileSig((string) regionFile($k)); $sigs[] = fileSig(DATA_DIR . '/marks-' . $k . '.log'); }
     $asig = md5(implode('|', $sigs));
     $acf = DATA_DIR . '/town-cache/aroundjobs-' . ($role === 'admin' ? 'a' : 'c') . '.json';
@@ -7201,12 +7216,12 @@ if ($action === 'proppull') {
     if (!is_file($script) || !function_exists('proc_open')) fail('Property lookups are not set up on this server.', 503);
     $node = is_file('/usr/local/bin/node') ? '/usr/local/bin/node' : 'node';
     @set_time_limit(115);
-    $proc = @proc_open([$node, $script, '--address', $street, '--town', $town], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname($script));
+    $proc = @proc_open([$node, $script, '--address', $street, '--town', $town], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, dirname($script));
     if (!is_resource($proc)) fail('The lookup did not start. Try again.', 500);
     stream_set_blocking($pipes[1], false); $outTxt = ''; $t0 = time();
     while (time() - $t0 < 95) { $r = [$pipes[1]]; $w = null; $e = null; if (@stream_select($r, $w, $e, 1) > 0) { $chunk = fread($pipes[1], 65536); if ($chunk === '' || $chunk === false) { if (feof($pipes[1])) break; } else $outTxt .= $chunk; } elseif (!proc_get_status($proc)['running']) { $outTxt .= (string) stream_get_contents($pipes[1]); break; } }
     if (proc_get_status($proc)['running']) proc_terminate($proc);
-    fclose($pipes[1]); fclose($pipes[2]); proc_close($proc);
+    fclose($pipes[1]); proc_close($proc);   /* stderr goes nowhere (review 2026-11-29): an unread pipe that filled would have hung the script */
     $lines = array_values(array_filter(explode("\n", trim($outTxt)))); $res = $lines ? json_decode((string) end($lines), true) : null;
     appendLine(DATA_DIR . '/prop-pulls.log', ['by' => $me, 'at' => time(), 'address' => $street, 'town' => $town, 'ok' => !empty($res['ok']), 'error' => is_array($res) ? ($res['error'] ?? null) : 'no answer']);
     if (!is_array($res)) fail('The lookup took too long. Try again in a minute.', 504);
@@ -7389,16 +7404,6 @@ function a365PkgPrice(int $sq, array $P, string $pkg, float $drive): int {
 function a365PkgSeeds(string $pkg): bool { return in_array($pkg, ['full', 'plan', 'seed', 'seedfert'], true); }
 function a365PkgFeeds(string $pkg): bool { return in_array($pkg, ['full', 'plan', 'fert', 'seedfert'], true); }
 function a365PkgAerates(string $pkg): bool { return !in_array($pkg, ['seed', 'fert', 'seedfert'], true); }
-/* aerate only (2026-10-28, Matthew: "shouldnt we just do the quote cost minus seed and fertilizer?"): the full list price (drive included)
-   less the seed at the base rate and the default fertilizer that job would use, at today's bag prices; whole dollars. Jen can still type hers. */
-function a365AerOnly(int $sq, array $P, float $drive): int {
-    if ($sq <= 0) return 0;
-    $full =a365ListPrice($sq, $P) + (int) ceil($drive);
-    $seed = $P['seedBagLb'] ? $sq / 1000 * (float) $P['seedBase'] * (float) $P['seedBagCost'] / (float) $P['seedBagLb'] : 0.0;
-    $F = null; foreach ($P['ferts'] as $f) if ($f['k'] === $P['fertDefault']) $F = $f; if (!$F) $F = $P['ferts'][0] ?? null;
-    $fert = ($F && $F['coverSq'] > 0 && $F['bagLb'] > 0) ? $sq / (float) $F['coverSq'] * (float) $F['bagCost'] : 0.0;
-    return max(1, (int) round($full - $seed - $fert));
-}
 if ($action === 'a365calc') {
     if (!desk() && $role !== 'quote') fail('Not allowed.', 403);
     $P = a365Pricing(); $sq = max(0, min(1000000, (int) ($_GET['sq'] ?? 0))); $pkg = in_array($_GET['pkg'] ?? 'full', ['aerate', 'other', 'seed', 'fert', 'seedfert'], true) ? (string) $_GET['pkg'] : 'full';   /* + other: a custom quote, no list price (2026-10-28) */   /* + seed only, fertilize only, seed & feed (2026-11-09) */
@@ -7971,6 +7976,7 @@ if ($action === 'jobsave') {
     if ($wp0) $payIn = (int) $wp0['amt'] >= $price ? ['s' => 'paid', 'how' => $wp0['how'] ?? 'other'] : ['s' => 'deposit', 'amt' => (int) $wp0['amt'], 'how' => $wp0['how'] ?? 'other'];
     $pay = ['s' => in_array($payIn['s'] ?? '', ['unpaid', 'deposit', 'paid', 'plan'], true) ? $payIn['s'] : 'unpaid'];
     if ($pay['s'] === 'deposit') { $pay['amt'] = (int) ($payIn['amt'] ?? 0); if ($pay['amt'] < 1 || $pay['amt'] >= $price) fail('Give the deposit amount (less than the price).'); }
+    if ($pay['s'] === 'deposit' && $have && !empty($have['pay']['part']) && ($have['pay']['s'] ?? '') === 'deposit' && (int) ($have['pay']['amt'] ?? 0) === $pay['amt']) $pay['part'] = 1;   /* the same part payment (jobAddPart) is still one after a move (review 2026-11-29: a save turned "Paid $350 so far" into "Deposit $350 paid") */
     if (in_array($pay['s'], ['deposit', 'paid'], true)) $pay['how'] = in_array($payIn['how'] ?? '', ['square', 'card', 'cash', 'zelle', 'venmo', 'cashapp', 'paypal', 'check', 'other'], true) ? $payIn['how'] : 'other';
     $card = array_key_exists('card', $body) ? !empty($body['card']) : (bool) ($have['card'] ?? false);
     $note = array_key_exists('note', $body) ? $clean($body['note'], 1000) : (string) ($have['note'] ?? '');   /* crew notes: was 300 (2026-10-29) */
@@ -8172,14 +8178,14 @@ function squareBalancePaid(array $j, array $l, ?array $pays = null): ?array {
     if ($pays === null) $pays = squarePaymentsSince(max(0, (int) ($j['at'] ?? time()) - 3 * 86400), 4, true) ?? [];
     if ($cust === '') return squareNameMatch($j, $l, $pays);   /* no Square customer linked: the name-and-amount match only */
     [$ids, $orders] = jobKnownPays($j, $l);
+    [$used, $usedOrders] = squarePayUsed();   /* + what any OTHER job or lead already counted (review 2026-11-29: a repeat customer's second job was marked paid by the first job's payment) */
     $sum = 0; $hit = null;
-    for ($pg = 0; $pg < 1; $pg++) {
-        foreach ($pays as $py) {
-            if (($py['status'] ?? '') !== 'COMPLETED' || (string) ($py['customer_id'] ?? '') !== $cust) continue;
-            if (in_array((string) $py['id'], $ids, true) || in_array((string) ($py['order_id'] ?? ''), $orders, true)) continue;
-            $sum += (int) ($py['amount_money']['amount'] ?? 0) - (int) ($py['refunded_money']['amount'] ?? 0);
-            if (!$hit || strcmp((string) $py['created_at'], (string) $hit['created_at']) > 0) $hit = $py;
-        }
+    foreach ($pays as $py) {
+        if (($py['status'] ?? '') !== 'COMPLETED' || (string) ($py['customer_id'] ?? '') !== $cust) continue;
+        if (in_array((string) $py['id'], $ids, true) || in_array((string) ($py['order_id'] ?? ''), $orders, true)) continue;
+        if (isset($used[(string) $py['id']]) || isset($usedOrders[(string) ($py['order_id'] ?? '')])) continue;
+        $sum += (int) ($py['amount_money']['amount'] ?? 0) - (int) ($py['refunded_money']['amount'] ?? 0);
+        if (!$hit || strcmp((string) $py['created_at'], (string) $hit['created_at']) > 0) $hit = $py;
     }
     if (!$hit || $sum < $owed * 100) return squareNameMatch($j, $l, $pays);   /* nothing under their linked customer: try the name and amount */
     return ['payment' => (string) $hit['id'], 'amt' => intdiv($sum, 100), 'last4' => (string) ($hit['card_details']['card']['last_4'] ?? ''), 'brand' => (string) ($hit['card_details']['card']['card_brand'] ?? ''), 'when' => (string) $hit['created_at']];
@@ -8297,7 +8303,7 @@ function squareConfirmAlert(array $pays): int {
     $list = squareToConfirm($pays); $f = DATA_DIR . '/square-confirm-seen.json';
     $seen = json_decode((string) @file_get_contents($f), true); if (!is_array($seen)) $seen = [];
     $new = array_values(array_filter($list, fn($x) => !isset($seen[$x['payment']])));
-    foreach ($new as $x) { $seen[$x['payment']] = time(); a365Alert('Square payment to confirm', ($x['name'] !== '' ? $x['name'] : 'Someone') . ' paid $' . number_format($x['amt'], 2) . (!empty($x['cands']) ? ' · maybe ' . $x['cands'][0]['name'] . ' ($' . $x['cands'][0]['owed'] . ' owed)' : ''), true, false, !empty($x['cands']) && isset(webLeadIds()[(string) (jobsAll()[(string) $x['cands'][0]['job']]['lead'] ?? '')])); }
+    foreach ($new as $x) { $seen[$x['payment']] = time(); a365Alert('Square payment to confirm', ($x['name'] !== '' ? $x['name'] : 'Someone') . ' paid $' . number_format($x['amt'], 2) . (!empty($x['cands']) ? ' · maybe ' . $x['cands'][0]['name'] . ' ($' . $x['cands'][0]['owed'] . ' owed)' : ''), true, false, !empty($x['cands']) && isset(webLeadIds()[isset($x['cands'][0]['job']) ? (string) (jobsAll()[(string) $x['cands'][0]['job']]['lead'] ?? '') : (string) ($x['cands'][0]['lead'] ?? '')])); }   /* a candidate can be a lead with no job, or a visit (review 2026-11-29: 'job' was read unguarded) */
     if ($new) writeJsonAtomic($f, $seen);
     return count($list);
 }
@@ -9429,9 +9435,10 @@ if (in_array($action, ['followup', 'followupset', 'followuppreview', 'followupte
             if (!saveAccounts($acct)) fail('Could not save that. Try again.', 500);
             out(['ok' => true, 'email' => $em]);
         }
-        $on = !empty($body['on']); $cfg = followupCfg();
+        $on = !empty($body['on']);
         $lk = @fopen(DATA_DIR . '/followup.json.lock', 'c'); if (!$lk || !flock($lk, LOCK_EX)) fail('Could not save that. Try again.', 500);
-        if (!writeJsonAtomic(DATA_DIR . '/followup.json', ['on' => $on, 'at' => $on ? ($cfg['on'] ? $cfg['at'] : time()) : 0, 'by' => $me, 'changed' => time()])) fail('Could not save that. Try again.', 500);   /* turned on: the time it was, so no backlog */
+        $cfg = followupCfg(); $fuRaw = json_decode((string) @file_get_contents(DATA_DIR . '/followup.json'), true);   /* read inside the lock; 'past' (every past customer once, set with the go-live) outlives a tap on the switch (review 2026-11-29: the tap dropped it) */
+        if (!writeJsonAtomic(DATA_DIR . '/followup.json', ['on' => $on, 'at' => $on ? ($cfg['on'] ? $cfg['at'] : time()) : 0, 'by' => $me, 'changed' => time()] + (!empty($fuRaw['past']) ? ['past' => $fuRaw['past']] : []))) fail('Could not save that. Try again.', 500);   /* turned on: the time it was, so no backlog */
         accountLog(['by' => $me, 'what' => $on ? 'follow-up emails on' : 'follow-up emails off']);
         out(['ok' => true] + followupCfg());
     }
@@ -11857,7 +11864,7 @@ if ($action === 'payments' || $action === 'paymentsexport') {
         header('Content-Disposition: attachment; filename="payments-' . $from . '-to-' . $to . ($how !== '' ? '-' . $how : '') . '.csv"');
         $fh = fopen('php://output', 'w');
         fputcsv($fh, ['Date', 'Customer', 'Address', 'For', 'Method', 'Amount', 'Square payment ID', 'Job date', 'Job canceled'], ',', '"', '');
-        foreach ($rows as $p) fputcsv($fh, array_map('csvSafe', [$p['date'], $p['customer'], $p['addr'], $p['kind'], $p['howL'], number_format($p['amt'], 2, '.', ''), $p['ref'], $p['jobDate'], $p['cancelled'] ? 'yes' : '']), ',', '"', '');
+        foreach ($rows as $p) { $cells = array_map('csvSafe', [$p['date'], $p['customer'], $p['addr'], $p['kind'], $p['howL'], '', $p['ref'], $p['jobDate'], $p['cancelled'] ? 'yes' : '']); $cells[5] = number_format($p['amt'], 2, '.', ''); fputcsv($fh, $cells, ',', '"', ''); }   /* the amount is ours: a correction's -50.00 stays a number (review 2026-11-29: csvSafe wrote '-50.00 and the column no longer summed) */
         fputcsv($fh, ['', '', '', '', 'Total', number_format(array_sum(array_column($rows, 'amt')), 2, '.', ''), '', '', ''], ',', '"', '');
         fclose($fh); exit;
     }
@@ -12458,7 +12465,7 @@ if (in_array($action, ['customers', 'customersave', 'custjob', 'customerfrom', '
         accountLog(['by' => $me, 'what' => 'backup', 'copy' => $n]);
         header('Content-Type: application/json; charset=utf-8');
         exportLog(['what' => 'backup copy']);
-        header('Content-Disposition: attachment; filename="' . substr($n, 0, -3) . '"');   /* the same JSON as a fresh download */
+        header('Content-Disposition: attachment; filename="sixfold-backup-' . substr($n, 15, 10) . '.json"');   /* the same JSON as a fresh download; spelled out so an edition's build renames the download, not the file it looks for (review 2026-11-29) */
         header('Cache-Control: no-store');
         echo $json;
         exit;
@@ -12504,8 +12511,9 @@ if (in_array($action, ['customers', 'customersave', 'custjob', 'customerfrom', '
         $fh = fopen('php://output', 'w');
         fputcsv($fh, ['Name', 'Phone', 'Email', 'Address', 'Town', 'Service', 'Plan', 'Price', 'Customer since', 'Next due', 'Status', 'Visits done', 'Spent', 'Agreement', 'Notes', 'Door', 'Customer ID'], ',', '"', '');
         $jDone = []; foreach (jobsAll() as $j) if (!$j['off'] && !empty($j['lead']) && (($j['done']['o'] ?? '') === 'done')) $jDone[(string) $j['lead']][] = $j;   /* done jobs count, as on the screen (2026-10-22) */
+        $vDoneBy = []; foreach ($vs as $v) if (($v['status'] ?? 'done') === 'done') $vDoneBy[(string) $v['cid']][] = $v;   /* one pass (review 2026-11-29: it scanned every visit for every customer) */
         foreach ($cs as $c) {
-            $done = array_values(array_filter($vs, fn($v) => (string) $v['cid'] === $c['id'] && ($v['status'] ?? 'done') === 'done'));
+            $done = $vDoneBy[(string) $c['id']] ?? [];
             $vDay = array_flip(array_map(fn($v) => (string) ($v['date'] ?? ''), $done)); $nDone = count($done); $spent = array_sum(array_map(fn($v) => (float) ($v['price'] ?? 0), $done));
             foreach ($jDone[(string) ($c['lead'] ?? '')] ?? [] as $j) if (!isset($vDay[(string) $j['date']])) { $nDone++; $spent += (float) ($j['price'] ?? 0); }
             fputcsv($fh, array_map('csvSafe', [$c['name'] ?? '', $c['phone'] ?? '', $c['email'] ?? '', $c['address'] ?? '', $c['town'] ?? '', $c['service'] ?? '', $c['plan'] ?? '',
@@ -13951,12 +13959,12 @@ if ($action === 'lawnrange') {
         if (!is_file($script) || !function_exists('proc_open')) fail('The range is not set up on this server.', 503);
         $node = is_file('/usr/local/bin/node') ? '/usr/local/bin/node' : 'node';
         @set_time_limit(90);
-        $proc = @proc_open([$node, $script, '--lat', (string) $hf['lat'], '--lon', (string) $hf['lon']], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes, dirname($script));
+        $proc = @proc_open([$node, $script, '--lat', (string) $hf['lat'], '--lon', (string) $hf['lon']], [1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, dirname($script));
         if (!is_resource($proc)) fail('The measure did not start. Try again.', 500);
         stream_set_blocking($pipes[1], false); $outTxt = ''; $t0 = time();
         while (time() - $t0 < 70) { $r = [$pipes[1]]; $w = null; $e = null; if (@stream_select($r, $w, $e, 1) > 0) { $chunk = fread($pipes[1], 65536); if ($chunk === '' || $chunk === false) { if (feof($pipes[1])) break; } else $outTxt .= $chunk; } if (!proc_get_status($proc)['running'] && feof($pipes[1])) break; }
         if (proc_get_status($proc)['running']) proc_terminate($proc);
-        fclose($pipes[1]); fclose($pipes[2]); proc_close($proc);
+        fclose($pipes[1]); proc_close($proc);   /* stderr goes nowhere (review 2026-11-29): an unread pipe that filled would have hung the script */
         $lines = array_values(array_filter(explode("\n", trim($outTxt)))); $res = $lines ? json_decode((string) end($lines), true) : null;
     }
     if (!is_array($res)) fail('The measure took too long. Try again in a minute.', 504);
@@ -15080,7 +15088,12 @@ if ($action === 'digest') {
     $week = (new DateTime('today', $tz))->modify('+7 days')->format('Y-m-d');
     /* leads still New, newest first (the same merge as the leads action) */
     $leads = []; foreach (readLines(leadsDir() . '/leads.log') as $l) $leads[$l['id']] = $l + ['status' => 'new'];
-    foreach (readLines(leadsDir() . '/leadst.log') as $u) if (isset($leads[$u['id']]) && !empty($u['status'])) $leads[$u['id']]['status'] = $u['status'];
+    foreach (readLines(leadsDir() . '/leadst.log') as $u) {
+        if (!isset($leads[$u['id']])) continue;
+        if (!empty($u['undone'])) { unset($leads[$u['id']]); continue; }   /* Undo this import, as leadsAllRaw (review 2026-11-29: undone leads stayed in the morning email) */
+        if (!empty($u['status'])) $leads[$u['id']]['status'] = $u['status'];
+        if (!empty($u['contact']) && is_array($u['contact'])) foreach (['name', 'phone'] as $ck) if (isset($u['contact'][$ck]) && is_string($u['contact'][$ck])) $leads[$u['id']][$ck] = $u['contact'][$ck];
+    }
     $new = array_values(array_filter($leads, fn($l) => $l['status'] === 'new'));
     usort($new, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0));
     $newOut = array_map(fn($l) => ['name' => (string) ($l['name'] ?? ''), 'src' => (string) ($l['src'] ?? ''), 'need' => (string) ($l['need'] ?? ''),
@@ -16588,7 +16601,7 @@ function prcUnzip(string $bin, callable $want): array {
         $name = substr($bin, $p + 46, $h['nlen']); $p += 46 + $h['nlen'] + $h['elen'] + $h['clen'];
         if (!$want($name) || $h['usize'] > 8 * 1048576) continue;
         $l = unpack('vnlen/velen', substr($bin, $h['off'] + 26, 4)); $data = substr($bin, $h['off'] + 30 + $l['nlen'] + $l['elen'], $h['csize']);
-        $x = $h['method'] === 8 ? @gzinflate($data) : ($h['method'] === 0 ? $data : false);
+        $x = $h['method'] === 8 ? @gzinflate($data, 8 * 1048576) : ($h['method'] === 0 ? $data : false);
         if (is_string($x)) $o[$name] = $x;
     }
     return $o;
@@ -17503,9 +17516,11 @@ function bookedLeads(): array {
     $day = fn(string $ymd) => ($t = strtotime($ymd)) ? date('M j, Y', $t) : $ymd;
     foreach (($idx['regions'] ?? []) as $r) {
         $key = (string) $r['key'];
+        $marks = loadMarks($key);
+        $any = false; foreach ($marks as $m0) if (($m0['outcome'] ?? '') === 'booked') { $any = true; break; }
+        if (!$any) continue;   /* only towns with a booking are decoded (review 2026-11-29), as the quotes action does */
         $data = loadRegion($key);
         if (!$data) continue;
-        $marks = loadMarks($key);
         $booked = [];
         foreach ($data['areas'] as $a) foreach ($a['doors'] as $d) { $m = freshMark($d, $marks[$d['id']] ?? null); if ($m && $m['outcome'] === 'booked') $booked[(string) $d['id']] = [$d, $m]; }
         if (!$booked) continue;
@@ -17647,7 +17662,7 @@ if ($action === 'report' || $action === 'export') {
                with the CSV export, which has always matched marks to doors. Found
                live 2026-09-30: the report showed a knock the export could not. */
             $live = [];
-            $data = loadRegion($r['key']);
+            $data = $marks ? loadRegion($r['key']) : null;   /* a town nobody marked is all zeroes: its door file is not decoded (review 2026-11-29) */
             foreach (($data['areas'] ?? []) as $a) {
                 foreach ($a['doors'] as $d) $live[$d['id']] = true;
             }
