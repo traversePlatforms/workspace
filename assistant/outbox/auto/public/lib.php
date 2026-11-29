@@ -118,7 +118,10 @@ function oaAutoFind(array $A, string $id): ?int { foreach ($A as $i => $a) if ((
 function oaStepCur(array $s): array { $v = $s['versions']; return $v ? $v[count($v) - 1] : ['v' => 0, 'subject' => '', 'pre' => '', 'blocks' => []]; }
 
 /* ================================================================ dates (each workspace's own time zone) */
-function oaTz(array $W): DateTimeZone { try { return new DateTimeZone((string) $W['tz']); } catch (Throwable) { return new DateTimeZone('America/Denver'); } }
+function oaTz(array $W): DateTimeZone {   /* kept per zone name: the rules engine asks for it for every person, anchor and step */
+    static $Z = []; $k = (string) $W['tz'];
+    try { return $Z[$k] ??= new DateTimeZone($k); } catch (Throwable) { return $Z[$k] = new DateTimeZone('America/Denver'); }
+}
 function oaDay(array $W, ?int $ts = null): string { return (new DateTimeImmutable('@' . ($ts ?? obNow())))->setTimezone(oaTz($W))->format('Y-m-d'); }
 /** a connector time ("2026-11-28T18:00:00", local to the workspace, or a number) -> unix time */
 function oaTs(array $W, $v): ?int {
@@ -143,10 +146,20 @@ function oaSup(string $ws): array { $s = oaJ('ws/' . $ws . '/suppress.json', [])
 function oaSupSave(string $ws, array $s): bool { return oaW('ws/' . $ws . '/suppress.json', $s); }
 /** add people to the suppression list: ids from a connector, or addresses (kept as sha256 only). Returns how many were new. */
 function oaSupAdd(string $ws, array $ids, array $emails, string $why, string $src): int {
-    $s = oaSup($ws); $n = 0; $now = obNow();
-    foreach ($ids as $id) { $id = (string) $id; if ($id === '' || isset($s['ids'][$id])) continue; $s['ids'][$id] = ['why' => $why, 'src' => $src, 'at' => $now]; $n++; }
-    foreach ($emails as $e) { $e = trim((string) $e); if (!filter_var($e, FILTER_VALIDATE_EMAIL)) continue; $h = oaEmailHash($e); if (isset($s['emails'][$h])) continue; $s['emails'][$h] = ['why' => $why, 'src' => $src, 'at' => $now]; $n++; }
-    if ($n) oaSupSave($ws, $s); return $n;
+    return oaSupEdit($ws, function (array &$s) use ($ids, $emails, $why, $src): int {
+        $n = 0; $now = obNow();
+        foreach ($ids as $id) { $id = (string) $id; if ($id === '' || isset($s['ids'][$id])) continue; $s['ids'][$id] = ['why' => $why, 'src' => $src, 'at' => $now]; $n++; }
+        foreach ($emails as $e) { $e = trim((string) $e); if (!filter_var($e, FILTER_VALIDATE_EMAIL)) continue; $h = oaEmailHash($e); if (isset($s['emails'][$h])) continue; $s['emails'][$h] = ['why' => $why, 'src' => $src, 'at' => $now]; $n++; }
+        return $n;
+    });
+}
+/** every change to a suppression list: read, change and save under that workspace's own lock, so an unsubscribe that lands while a connector
+ *  run (or another unsubscribe) is saving is never written over. $fn changes the list in place and returns how many it added (0 = no save). */
+function oaSupEdit(string $ws, callable $fn): int {
+    $d = oaData() . '/ws/' . $ws; if (!is_dir($d) && !@mkdir($d, 0700, true)) return 0;
+    $lk = @fopen($d . '/suppress.lock', 'c'); if ($lk) flock($lk, LOCK_EX);
+    try { $s = oaSup($ws); $n = (int) $fn($s); if ($n) oaSupSave($ws, $s); return $n; }
+    finally { if ($lk) { flock($lk, LOCK_UN); fclose($lk); } }
 }
 function oaSupWhy(array $S, array $p): ?string {
     if (isset($S['ids'][(string) $p['id']])) return (string) $S['ids'][(string) $p['id']]['why'];
@@ -306,7 +319,7 @@ function oaCompare(array $W, array $A, array $F, string $day, array $rows): arra
 }
 /** for people the other system emailed and we didn't: our reasons, counted */
 function oaWhyNot(array $rows, string $aid, array $pids): array {
-    $c = []; $set = array_flip(array_map('strval', $pids));
+    $c = [];
     foreach ($pids as $pid) { $why = 'no trigger seen'; foreach ($rows as $r) if ($r['a'] === $aid && (string) $r['p'] === (string) $pid && !$r['ok']) { $why = $r['why']; break; } $c[$why] = ($c[$why] ?? 0) + 1; }
     arsort($c); return $c;
 }

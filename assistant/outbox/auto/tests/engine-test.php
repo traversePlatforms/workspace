@@ -178,4 +178,9 @@ file_put_contents(oaData() . '/aws-ses.json', json_encode(['accessKeyId' => 'AKI
 $Wk = $Won; $Wk['sending']['on'] = false; t(oaAdapterBlockers($Wk, 'ses', 'opted-in') === [] && oaSendView($Wk, ['super' => true])['sesKey'] === true && !str_contains(json_encode(oaSendView($Wk, ['super' => true])), 'not-a-real-secret'), 'with a key file SES is ready, and the page never sees the key');
 t(!str_contains(json_encode(oaSendView($Wk, null)), 'AKIDEXAMPLE'), 'not even the key id');
 putenv('OA_SES_KEY=');
+/* ---- suppression saves take turns (29 Nov review): twelve at the same moment, each adding one of its own, and none is written over */
+@mkdir(oaData() . '/ws/race', 0700, true); $procs = []; $go = (string) (microtime(true) + 1.2);   /* all start on the same instant (the old code kept 1 to 10 of 12) */
+for ($i = 0; $i < 12; $i++) $procs[] = proc_open([PHP_BINARY, '-r', 'require $argv[1]; time_sleep_until((float) $argv[3]); oaSupAdd("race", ["m" . $argv[2]], ["r" . $argv[2] . "@example.com"], "test", "race");', '--', $argv[1], (string) $i, $go], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp, null, getenv() + ['OA_DATA' => oaData()]);
+foreach ($procs as $pr) proc_close($pr);
+$rs = oaSup('race'); t(count($rs['ids']) === 12 && count($rs['emails']) === 12, 'twelve suppression saves at once: all twelve are kept (' . count($rs['ids']) . ' ids, ' . count($rs['emails']) . ' addresses)');
 echo "engine: $P passed, $F failed\n"; exit($F ? 1 : 0);
