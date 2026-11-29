@@ -1,12 +1,13 @@
 # Post calendar pictures (2026-10-31): plain image files only, fetched by Facebook and Instagram at publish time. No scripts run here,
-# no folder listing, and only .jpg and .png files are served.
+# no folder listing, and only .jpg, .png and .mp4 files are served (29 Nov: .mp4 added; videos have been kept here since 5 Nov, and only
+# the host's front server handing plain files out past this rule let Instagram fetch them).
 Options -Indexes
 <IfModule mod_php.c>
 php_flag engine off
 </IfModule>
 RemoveHandler .php .phtml .php3 .php4 .php5 .php7 .php8 .phar
 RemoveType .php .phtml .phar
-<FilesMatch "\.(?!(jpg|png)$)[^.]+$">
+<FilesMatch "\.(?!(jpg|png|mp4)$)[^.]+$">
 Require all denied
 </FilesMatch>
 <IfModule mod_headers.c>

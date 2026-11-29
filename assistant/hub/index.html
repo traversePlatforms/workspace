@@ -37,7 +37,9 @@
   @media (max-width:560px){.tab span,.tab kbd{display:none}.tab{padding:8px 12px 7px}}
   /* finger-sized on touch screens (device QA D4, 2026-10-27): tabs and the bell/look/reload/open buttons at least 40 px */
   @media (pointer:coarse),(max-width:560px){.tab{min-height:42px;min-width:44px;justify-content:center;margin-top:3px}.tool{min-width:40px;min-height:40px;justify-content:center;margin:3px 0;padding:0 8px}}
-  @media (max-width:760px){.tab kbd{display:none}}
+  @media (max-width:1519px){.tab kbd{display:none}}   /* 29 Nov: eight tabs with their Alt+N hints need 1,506 px; below that the hints go (they are in each tab's title) */
+  /* 29 Nov: the bar never cut its right-hand buttons off: tabs keep their size and the row slides sideways when it must */
+  .bar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.bar::-webkit-scrollbar{display:none}.tab,.tool{flex:none}
 </style>
 </head>
 <body>

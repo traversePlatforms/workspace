@@ -10,8 +10,8 @@ import { fileURLToPath } from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HUB = path.resolve(HERE, '..', '..', 'hub');
-const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const WANT = ['Field app', 'J.A.R.V.I.S.', 'Assistant', 'Peak desk', 'Prospects', 'Posts', 'Website', 'Outbox'];
+const CHROME = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome');
+const WANT = ['Field app', 'J.A.R.V.I.S.', 'Peak desk', 'Prospects', 'Posts', 'Website', 'Outbox', 'Site stats'];   /* 29 Nov: brought in line with the hub (the Assistant tab left 19 Nov, Site stats came 20 Nov) */
 let pass = 0, failN = 0; const ok = (c, w) => { if (c) pass++; else { failN++; console.log('FAIL:', w); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -19,7 +19,7 @@ const live = process.env.HUB_URL || '';
 const R = fs.mkdtempSync(path.join(os.tmpdir(), 'hubt-')); let srv = null; const PORT = 8797;
 if (!live) {
   fs.cpSync(HUB, path.join(R, 'hub-cc1f31de'), { recursive: true });
-  for (const p of ['summit-de59ae83', 'a-e018bb82', 'a-e018bb82/jarvis', 'peak-desk-28d38d', 'prospects-47bfe6', 'posts-ab8c57', 'outbox-092b0f']) { fs.mkdirSync(path.join(R, p), { recursive: true }); fs.writeFileSync(path.join(R, p, 'index.html'), '<!doctype html><title>stub ' + p + '</title><p>' + p); }
+  for (const p of ['summit-de59ae83', 'a-e018bb82', 'a-e018bb82/jarvis', 'peak-desk-28d38d', 'prospects-47bfe6', 'posts-ab8c57', 'outbox-092b0f', 'stats-54b859']) { fs.mkdirSync(path.join(R, p), { recursive: true }); fs.writeFileSync(path.join(R, p, 'index.html'), '<!doctype html><title>stub ' + p + '</title><p>' + p); }
   fs.writeFileSync(path.join(R, 'index.html'), '<!doctype html><title>stub site</title>');
   srv = spawn('php', ['-S', '127.0.0.1:' + PORT, '-t', R], { stdio: 'ignore' }); await sleep(800);
 }
@@ -46,11 +46,17 @@ try {
       const r = await ev('(()=>{const f=[...document.querySelectorAll("#frames iframe")].filter(x=>!x.hidden);let t="";try{t=f[0].contentDocument.title}catch(e){t="cross"}return {n:f.length,src:f[0]&&f[0].getAttribute("src"),t,sel:document.querySelector(".tab[aria-selected=true]").title}})()');
       ok(r && r.n === 1 && /^stub /.test(r.t) && r.sel.startsWith(WANT[i]), WANT[i] + ' opens in its frame (' + JSON.stringify(r) + ')');
     }
-    await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"8",altKey:true,bubbles:true}))'); await sleep(500);
-    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Outbox'), 'Alt+8 opens Outbox');
+    await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"7",altKey:true,bubbles:true}))'); await sleep(500);
+    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Outbox'), 'Alt+7 opens Outbox');
     await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"1",altKey:true,bubbles:true}))'); await sleep(500);
     ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Field app'), 'Alt+1 still opens the field app');
     ok((await ev('document.querySelectorAll("#frames iframe").length')) === WANT.length, 'every opened tab stays loaded');
+    /* 29 Nov: the bar's right-hand buttons were cut off below 1,506 px (eight tabs): all of it fits at 1440, and narrower it slides sideways */
+    for (const [w, mobile] of [[1440, false], [820, true], [390, true]]) {
+      await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: 800, deviceScaleFactor: 1, mobile }); await sleep(400);
+      const m = await ev('(()=>{const b=document.querySelector(".bar"),k=[...b.children],last=k[k.length-1];b.scrollLeft=1e6;const r=last.getBoundingClientRect();return {fits:b.scrollWidth<=b.clientWidth+1,right:Math.round(r.right),left:Math.round(r.left),w:innerWidth}})()');
+      ok(m && m.right <= m.w + 1 && m.left >= 0 && (w < 1440 || m.fits), 'at ' + w + ' px the last button of the bar can be reached' + (w >= 1440 ? ' without sliding' : '') + ' (' + JSON.stringify(m) + ')');
+    }
   }
 } finally { try { ws && ws.close(); } catch {} ch.kill(); if (srv) srv.kill(); }
 console.log('\n' + pass + ' passed, ' + failN + ' failed');
