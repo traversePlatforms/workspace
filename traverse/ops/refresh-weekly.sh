@@ -23,8 +23,11 @@ SG_DEF="bash /c/Users/SURGEI~1/.ssh/sg.sh trav"; [ -f /c/Users/SURGEI~1/.ssh/sg.
 UPLOAD=1; [ "${1:-}" = "--no-upload" ] && UPLOAD=0
 STAMP=$(date +%Y-%m-%d)
 LOCK="$LOGD/weekly.lock"
+# 29 Nov: a lock left by a run that was killed (reboot, out of memory) is cleared after 13 hours (the timer allows a run 12): before, every
+# later run logged "skipped" and ended ok, for good
+[ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +780 2>/dev/null)" ] && rmdir "$LOCK" 2>/dev/null && echo "$STAMP cleared a lock left by a run that never finished" >> "$LOG"
 if ! mkdir "$LOCK" 2>/dev/null; then echo "$STAMP skipped: another run holds the lock" >> "$LOG"; exit 0; fi
-trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+trap 'rmdir "$LOCK" 2>/dev/null; [ -n "${SAVE:-}" ] && rm -rf "$SAVE"' EXIT   # 29 Nov: the saved copies too (each stopped run left ~340 MB in /tmp)
 exec > "$OUT" 2>&1
 say() { echo "$(date +%H:%M:%S) $*"; }
 SAVE=$(mktemp -d)

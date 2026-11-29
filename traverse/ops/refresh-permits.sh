@@ -30,8 +30,11 @@ UPLOAD=1; [ "${1:-}" = "--no-upload" ] && UPLOAD=0
 ONLYUP=0; [ "${1:-}" = "--upload-only" ] && ONLYUP=1   # send what the last run built (it must be less than a day old)
 STAMP=$(date +%Y-%m-%d)
 LOCK="$LOGD/permit-refresh.lock"
+# 29 Nov: a lock left by a run that was killed (reboot, out of memory) is cleared after 13 hours (the timer allows a run 12): before, every
+# later run logged "skipped" and ended ok, for good
+[ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +780 2>/dev/null)" ] && rmdir "$LOCK" 2>/dev/null && echo "$STAMP cleared a lock left by a run that never finished" >> "$LOG"
 if ! mkdir "$LOCK" 2>/dev/null; then echo "$STAMP skipped: another run holds the lock" >> "$LOG"; exit 0; fi
-trap 'rmdir "$LOCK" 2>/dev/null' EXIT
+trap 'rmdir "$LOCK" 2>/dev/null; [ -n "${SAVE:-}" ] && rm -rf "$SAVE"' EXIT   # 29 Nov: the saved copies too (each stopped run left ~340 MB in /tmp)
 exec > "$OUT" 2>&1
 say() { echo "$(date +%H:%M:%S) $*"; }
 fail() { say "STOPPED: $*"; echo "$STAMP STOPPED: $*" >> "$LOG"; restore; exit 1; }
@@ -80,7 +83,7 @@ TOTAL=0
 if [ $UPLOAD = 1 ]; then
   for dd in "$ED"/dist/*-data; do
     d=$(basename "$dd"); ls "$dd/rounds"/permit-*.json >/dev/null 2>&1 || continue
-    has=$($SG "ls ~/www/traverseplatforms.com/$d/rounds 2>/dev/null | grep -c '^permit-'" < /dev/null)
+    has=$($SG "ls ~/www/traverseplatforms.com/$d/rounds 2>/dev/null | grep -c '^permit-'; true" < /dev/null) || fail "$d: could not reach the server"   # 29 Nov: an unreachable server read as "this install carries no permits" and the run ended ok with nothing uploaded
     [ "${has:-0}" -gt 0 ] || continue                                   # only installs that already carry permits
     cd "$dd/rounds" || continue
     md5sum permit-*.json | sed 's/ \*/  /' | LC_ALL=C sort -k2 > "$SAVE/loc.md5"
