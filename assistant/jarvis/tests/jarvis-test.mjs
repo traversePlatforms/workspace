@@ -1680,6 +1680,19 @@ try {
     await ev('document.querySelectorAll(".chat .tfit").forEach(n=>n.remove())'); await sleep(900); ok(await gw() >= wA - 2, 'laptop: and it grows back when the conversation is cleared');
     await desk(); await sleep(600); ok(await gw() === w0, 'laptop: and goes back to its size when the window does'); }
 
+  /* 29 Nov: a sideways iPad. The middle column holds the globe and the command bar with room, nothing spills sideways, and 1440 is as it was */
+  { const geo = () => ev('(()=>{const m=document.querySelector(".desk .mid").getBoundingClientRect(),c=document.querySelector(".desk .mid .jvg canvas").getBoundingClientRect(),b=document.querySelector(".desk .cmdbar").getBoundingClientRect(),p=document.querySelector(".desk .pans");return {mid:Math.round(m.width),globe:Math.round(c.width),bar:Math.round(b.width),pan:p?Math.round(p.getBoundingClientRect().width):0,spill:document.documentElement.scrollWidth-innerWidth,narrow:document.getElementById("app").classList.contains("narrow")}})()');
+    const g1440 = await geo();
+    for (const [w, h] of [[1024, 768], [1180, 820]]) {
+      await cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(900);
+      const g = await geo(); await shot('jarvis-ipad-' + w);
+      ok(g && g.narrow && g.mid >= 330 && g.globe <= g.mid && g.bar >= 280 && g.pan >= 240 && g.spill <= 0, 'sideways iPad, ' + w + ' x ' + h + ': the middle fits the globe and the command bar, the panels stay readable (' + JSON.stringify(g) + ')');
+    }
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(700);
+    ok(!(await geo()).narrow, 'from 1200 px the laptop layout is the one it was');
+    await desk(); await sleep(700); const gB = await geo();
+    ok(JSON.stringify(gB) === JSON.stringify(g1440) && !gB.narrow, 'and 1440 is unchanged (' + JSON.stringify(gB) + ')'); }
+
   /* ================================================================ 11. the phone */
   await phone(); await cdp('Page.reload'); await until('!!document.querySelector(".phone .tabs")', 9000); await sleep(1400);
   ok(await ev('document.getElementById("app").classList.contains("phone") && document.querySelectorAll(".phone .tabs button").length===5'), 'phone: the Halo phone layout with five tabs');
@@ -1799,6 +1812,23 @@ try {
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await until('!!document.querySelector(".desk .cmdbar")', 6000); await sleep(400);   /* the laptop screen: the command bar, whose chips row added the listener, is on it */
     const rz0 = await nResize(); await again(); await again(); await again();
     ok(rz0 > 0 && await nResize() === rz0, 'three more redraws add no window resize listener (' + rz0 + ' before and after; one more each time before)');
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 420, deviceScaleFactor: 2, mobile: true }); await until('!!document.querySelector(".phone .pscroll")', 6000); await sleep(400);
+    /* drafts are kept (29 Nov, Matthew): typed and not sent survives another sheet taking its place, with no question asked */
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await until('!!document.querySelector(".desk .needs .li")', 6000); await sleep(300);
+    await click('.desk .needs .li'); await until('!!document.getElementById("reply")', 9000);
+    await ev('(()=>{const t=document.getElementById("reply");t.value="Half a reply, kept";t.dispatchEvent(new Event("input",{bubbles:true}))})()');
+    ok(await ev('document.querySelector("#sheet .drnote").textContent') === 'Draft saved', 'email reply: typing shows the small Draft saved note');
+    await ev('[...document.querySelectorAll(".chip")].find(b=>/Meeting notes/.test(b.textContent))?.click()'); await sleep(500);
+    if (await ev('!!document.getElementById("reply")')) { await ev('document.querySelector("#sheet .x").click()'); await sleep(300); }   /* no chip on this screen: close it by hand */
+    ok(await ev('!document.getElementById("confirm") && !document.getElementById("reply")'), 'another sheet (or Close) takes its place with no "Close without saving?" question');
+    if (await ev('!!document.getElementById("sheet")')) { await ev('(()=>{const n=document.querySelector("#sheet textarea");if(n){n.value="Notes typed and left";n.dispatchEvent(new Event("input",{bubbles:true}))}})()'); await ev('document.querySelector("#sheet .x").click()'); await sleep(300); }
+    ok(await ev('!document.getElementById("confirm") && !document.getElementById("sheet")'), 'meeting notes close without a question too');
+    await click('.desk .needs .li'); await until('!!document.getElementById("reply")', 9000);
+    ok(await ev('document.getElementById("reply").value') === 'Half a reply, kept' && await ev('document.querySelector("#sheet .drnote").textContent') === 'Draft saved', 'opening that email again brings the half-written reply back');
+    ok(await ev('JSON.parse(localStorage.getItem("jarvis.drafts")||"{}")') && Object.keys(await ev('JSON.parse(localStorage.getItem("jarvis.drafts")||"{}")')).some(k => /^r:/.test(k)), 'the draft is kept on this device under that email');
+    await click('#savedraft'); await until('/Saved as a draft/.test(document.querySelector("#sheet .racts .said").textContent)', 6000);
+    ok(await ev('document.querySelector("#sheet .drnote").textContent') === '' && !Object.keys(await ev('JSON.parse(localStorage.getItem("jarvis.drafts")||"{}")')).some(k => /^r:/.test(k)), 'saving it to Gmail clears the kept copy');
+    await ev('document.querySelector("#sheet .x").click()'); await sleep(300);
     await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 420, deviceScaleFactor: 2, mobile: true }); await until('!!document.querySelector(".phone .pscroll")', 6000); await sleep(400);
     /* signed out underneath it: the sign-in form once, a half-typed password kept, the timers stopped; signing in again starts four, not eight */
     const iv0 = await ev('window.__ivN()');

@@ -215,6 +215,7 @@ button.li:hover .lt{color:#fff}
 
 /* ---- desktop ---- */
 .desk{display:grid;grid-template-rows:56px minmax(0,1fr);gap:18px 22px;padding:16px 26px 22px}
+.desk.narrow{gap:18px 14px;padding:16px 16px 22px}.desk.narrow .brain{flex-wrap:wrap}.desk.narrow .brain .bl{flex:1 1 100%}
 .desk>.top{grid-column:1/-1;border-bottom:1px solid #3ee8ff1c;padding-bottom:12px;position:relative;z-index:1}
 .desk .col{display:flex;gap:10px;min-height:0;position:relative;z-index:1}
 .desk .colL{flex-direction:row}
@@ -280,6 +281,7 @@ button.li:hover .lt{color:#fff}
 .sheet .note input{flex:1;min-width:180px;border:1px solid #3ee8ff2a;background:#04111b;border-radius:6px;padding:8px 10px;font-size:13px;outline:none}
 .sheet .racts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .sheet .racts .said{flex:1;min-width:160px;font-size:12px;color:var(--mut)}
+.sheet .drnote{font-size:11px;color:var(--mut);min-height:14px;margin-top:-6px}
 .sheet .thr{display:flex;flex-direction:column;gap:10px}
 .sheet .tm{max-width:88%;padding:8px 12px;border-radius:12px;font-size:13.5px;white-space:pre-wrap;overflow-wrap:anywhere}
 .sheet .tm.them{align-self:flex-start;border:1px solid #3ee8ff2e;background:#3ee8ff0a}
@@ -430,7 +432,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
 </head>
 <body>
 <div id="app" class="jv s-idle"></div>
-<!-- 21 Nov: the J.A.R.V.I.S. globe (JvGlobe), the same block as globe-preview.html: keep the two the same -->
+<!-- 21 Nov: the J.A.R.V.I.S. globe (JvGlobe) -->
 <script id="jv-globe">
 (function (root) {
   'use strict';
@@ -1851,7 +1853,10 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   function setDrive(on) { S.drive = !!on; store('jarvis.drive', S.drive); app.classList.remove('drive'); if (on) { touched = true; } else hush(); draw(); }
   function drawDesk() {
     app.classList.add('desk'); app.classList.remove('phone'); app.classList.remove('drive');
-    var wide = window.innerWidth >= 1280 ? 340 : 300, cols = [];
+    /* 29 Nov: a sideways iPad (980 to 1199 px wide) left the middle about 220 px, narrower than the globe: there the side panels are 250 px and
+       the page's edges and gaps are tighter, so the middle gets about 350 px at 1024 */
+    var narrow = window.innerWidth < 1200, wide = window.innerWidth >= 1280 ? 340 : narrow ? 250 : 300, cols = [];
+    app.classList.toggle('narrow', narrow);
     app.appendChild(topBar());
     ['L', 'R'].forEach(function (side) {
       var keys = Object.keys(PANELS).filter(function (k) { return PANELS[k].side === side && (k !== 'team' || teamOpen().length); });   /* 21 Nov: Team requests only while one is open (Matthew: "Only populate it when there an actual request") */
@@ -2582,14 +2587,15 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     notes.addEventListener('input', check); who.addEventListener('input', check);
     var r = el('div', 'racts'); add(r, said, mic, go);
     var ml = el('div', 'mlist'); ml.id = 'meetlist';
-    add(sh.body, el('label', 'rl', 'Which company? (required)'), cos, oth, recRow, fld('Date', dt), el('label', 'rl', 'Or type the notes'), notes, r, el('label', 'rl', 'Recordings'), ml);
+    var nd = drBind(notes, function () { return 'n:meeting'; });
+    add(sh.body, el('label', 'rl', 'Which company? (required)'), cos, oth, recRow, fld('Date', dt), el('label', 'rl', 'Or type the notes'), notes, nd.note, r, el('label', 'rl', 'Recordings'), ml);
     mrList(ml);
-    var dirty = false; notes.addEventListener('input', function () { dirty = true; }); sh.setGuard(function () { return !dirty || confirmBox('Close without sending the notes? They are not kept.', 'Close it'); });
+    check();   /* a kept draft may already be long enough */
     go.addEventListener('click', function () {
       check(); if (go.disabled) return;
       var label = pick === 'Other' ? 'Other: ' + who.value.trim() : pick === 'Peak' ? 'Peak (Matthew\'s own client work)' : pick === 'Personal' ? 'Personal (keep out of git)' : pick;
       var text = '[MEETING NOTES]\nCompany: ' + label + '\nDate: ' + (dt.value || ymdOf(new Date())) + '\n\n' + notes.value.trim() + '\n\n(Meeting mode: file these notes under that company only, turn the asks into to-dos in TASKS.md, draft any follow-up as a draft file only (never sent), and reply with a short summary. Rules: "Meeting notes" in your prompt.)';
-      go.disabled = true; dirty = false; sh.force();
+      go.disabled = true; nd.clear(); sh.force();
       deskSend(text, { show: 'Meeting notes · ' + label + ' · ' + plural(notes.value.trim().split(/\n+/).length, 'line'), title: 'Meeting notes sent to the desk' });
     });
   }
@@ -3199,12 +3205,31 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     shPush({ bg: bg, close: close });
     return { body: body, close: close, setGuard: function (g) { guard = g; }, force: force };
   }
+  /* 29 Nov (Matthew: keep the draft instead of asking): what he has typed and not sent is kept per email, per desk chat and for the
+     meeting notes, on this device (memory + localStorage, the newest 30), put back when he opens it again, and cleared when it is sent or
+     saved. So a sheet that another one replaces (an alert tap), or one he closes, loses nothing, and no "Close without…?" stands in the way. */
+  var DR = store('jarvis.drafts') || {};
+  function drGet(k) { var d = DR[k]; return d && typeof d.t === 'string' ? d.t : ''; }
+  function drSet(k, t) {
+    if (t && String(t).trim()) DR[k] = { t: String(t).slice(0, 20000), at: Date.now() }; else delete DR[k];
+    var ks = Object.keys(DR); if (ks.length > 30) ks.sort(function (a, b) { return DR[a].at - DR[b].at; }).slice(0, ks.length - 30).forEach(function (x) { delete DR[x]; });
+    store('jarvis.drafts', DR);
+  }
+  /** ta keeps its draft under key(); returns { note: the small "Draft saved" line to place under it, clear() } */
+  function drBind(ta, key) {
+    var n = el('div', 'drnote'); n.setAttribute('aria-live', 'polite');
+    var show = function () { n.textContent = drGet(key()) ? 'Draft saved' : ''; };
+    var had = drGet(key()); if (had && had !== ta.value) ta.value = had;
+    ta.addEventListener('input', function () { drSet(key(), ta.value); show(); });
+    show();
+    return { note: n, clear: function () { drSet(key(), ''); show(); }, keep: function () { drSet(key(), ta.value); show(); } };
+  }
   function gmailUrl(email, frag) { return 'https://accounts.google.com/AccountChooser?Email=' + encodeURIComponent(email) + '&continue=' + encodeURIComponent('https://mail.google.com/mail/?authuser=' + email + '#' + frag); }
   /* an email in full, its reply, and Send (with the confirm) — the Assistant's own reply sheet, in the Halo look */
   function openMail(i) {
     var a = acctOf(i.acct), k = i.acct + ':' + i.id, sh = sheet(i.subject || '(no subject)', (a ? a.label : i.acct) + ' · ' + ago(i.date) + ' ago');
     sh.body.appendChild(el('div', 'empty', 'Opening the email…'));
-    var dirty = false; sh.setGuard(function () { return !dirty || confirmBox('Close without saving your reply? It stays as it was in Gmail.', 'Close it'); });
+    var dirty = false;
     apost('open', { key: k }).then(function (m) {
       sh.body.textContent = '';
       if (!m.ok) { sh.body.appendChild(el('div', 'warnline', m.error || 'Could not open it.')); return; }
@@ -3215,6 +3240,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
       sh.body.appendChild(og);
       sh.body.appendChild(el('label', 'rl', 'Reply to ' + m.replyTo));
       var ta = el('textarea'); ta.id = 'reply'; ta.value = m.draft || ''; ta.placeholder = 'Write your reply, or press Write it for me.'; ta.addEventListener('input', function () { dirty = true; }); sh.body.appendChild(ta);
+      var rd = drBind(ta, function () { return 'r:' + k; }); sh.body.appendChild(rd.note);
       var nr = el('div', 'note'), note = el('input'); note.placeholder = 'Tell it what to say (optional)'; note.setAttribute('aria-label', 'What the reply should say');
       var wr = btn(m.draft ? 'Rewrite it' : 'Write it for me', 'pen', 'btn sec'); wr.title = 'The Assistant writes it (an API call)'; add(nr, note, wr); sh.body.appendChild(nr);
       var row = el('div', 'racts'), said = el('div', 'said', m.draft ? 'This is the draft in ' + (a ? a.label : 'that inbox') + '’s Gmail. Nothing is sent until you press Send and say yes.' : 'Nothing is sent until you press Send and say yes.');
@@ -3228,16 +3254,16 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
         apost('trash', { key: k }).then(function (r) {
           busy(false); if (!r || !r.ok) { said.textContent = (r && r.error) || 'It did not move.'; return; }
           var keep = S.home.items.filter(function (y) { return y.acct + ':' + y.id === k; })[0];
-          dirty = false; sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw();
+          dirty = false; rd.clear(); sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw();
           toastUndo('Moved to the Trash in ' + (a ? a.label : 'that inbox') + '.', function () {
             apost('untrash', { key: k }).then(function (u) { if (u && u.ok) { if (keep) { S.home.items.unshift(keep); draw(); } toast('It’s back in the inbox.'); } else toast((u && u.error) || 'It did not come back.'); }, function () { toast('No connection: still in the Trash.'); });
           });
         }, function () { busy(false); said.textContent = 'No connection: not deleted.'; });
       });
       wr.addEventListener('click', function () { busy(true); said.textContent = 'Writing…'; setState('think');
-        apost('write', { key: k, note: note.value }).then(function (r) { busy(false); setState('idle'); if (!r.ok) { said.textContent = r.error; return; } ta.value = r.text; dirty = true; said.textContent = 'Written. Read it over, change what you like, then save or send.'; ta.focus(); }, function () { busy(false); setState('idle'); said.textContent = 'No connection.'; }); });
+        apost('write', { key: k, note: note.value }).then(function (r) { busy(false); setState('idle'); if (!r.ok) { said.textContent = r.error; return; } ta.value = r.text; dirty = true; rd.keep(); said.textContent = 'Written. Read it over, change what you like, then save or send.'; ta.focus(); }, function () { busy(false); setState('idle'); said.textContent = 'No connection.'; }); });
       sv.addEventListener('click', function () { busy(true); said.textContent = 'Saving…';
-        apost('savedraft', { key: k, text: ta.value }).then(function (r) { busy(false); if (!r.ok) { said.textContent = r.error; return; } dirty = false; i.draftId = i.draftId || 'saved'; said.textContent = 'Saved as a draft in ' + (a ? a.label : 'that inbox') + '’s Gmail. Not sent.'; }, function () { busy(false); said.textContent = 'No connection.'; }); });
+        apost('savedraft', { key: k, text: ta.value }).then(function (r) { busy(false); if (!r.ok) { said.textContent = r.error; return; } dirty = false; rd.clear(); i.draftId = i.draftId || 'saved'; said.textContent = 'Saved as a draft in ' + (a ? a.label : 'that inbox') + '’s Gmail. Not sent.'; }, function () { busy(false); said.textContent = 'No connection.'; }); });
       sd.addEventListener('click', function () {
         if (!ta.value.trim()) { said.textContent = 'The reply is empty.'; return; }
         confirmBox('Send this reply to ' + m.replyTo + ' from ' + m.inbox + '?', 'Yes, send it').then(function (yes) {
@@ -3245,12 +3271,12 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
           busy(true); said.textContent = 'Sending…';
           apost('send', { key: k, text: ta.value, confirmed: true }).then(function (r) {
             busy(false); if (!r.ok) { said.textContent = r.error; return; }
-            dirty = false; sh.force(); toast('Sent to ' + m.replyTo + '. It is in ' + (a ? a.label : 'that inbox') + '’s Gmail Sent.');
+            dirty = false; rd.clear(); sh.force(); toast('Sent to ' + m.replyTo + '. It is in ' + (a ? a.label : 'that inbox') + '’s Gmail Sent.');
             S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw();
           }, function () { busy(false); said.textContent = 'No connection: not sent.'; });
         });
       });
-      dn.addEventListener('click', function () { busy(true); apost('done', { key: k }).then(function (r) { if (!r || !r.ok) { busy(false); toast((r && r.error) || 'That did not work.'); return; } dirty = false; sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw(); }, function () { busy(false); toast('No connection.'); }); });   /* 29 Nov: a refusal or no signal no longer takes the email off the list or leaves the buttons dead */
+      dn.addEventListener('click', function () { busy(true); apost('done', { key: k }).then(function (r) { if (!r || !r.ok) { busy(false); toast((r && r.error) || 'That did not work.'); return; } dirty = false; rd.clear(); sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw(); }, function () { busy(false); toast('No connection.'); }); });   /* 29 Nov: a refusal or no signal no longer takes the email off the list or leaves the buttons dead */
       if (m.draft) setTimeout(function () { ta.scrollIntoView({ block: 'center' }); }, 60);
     }, function () { sh.body.textContent = 'No connection.'; });
   }
@@ -3319,6 +3345,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     paint(th);
     sh.body.appendChild(el('label', 'rl', th ? 'Add to this chat' : 'Your message'));
     var ta = el('textarea'); ta.id = 'deskreply'; ta.style.minHeight = '90px'; sh.body.appendChild(ta);
+    var dd = drBind(ta, function () { return 'd:' + (th ? th.id : 'new'); }); sh.body.appendChild(dd.note);
     /* photos (up to 4, made smaller on the device) and one voice note, as the Field app's chat allowed */
     var pics = [], voiceNote = null, att = el('div', 'attrow');
     var fi = el('input'); fi.type = 'file'; fi.accept = 'image/*'; fi.multiple = true; fi.style.display = 'none'; fi.id = 'deskphotos';
@@ -3345,7 +3372,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     add(att, pb, vb, fi); sh.body.appendChild(att); sh.body.appendChild(chips);
     var row = el('div', 'racts'), sd = el('div', 'said', 'Answered by J.A.R.V.I.S. desk on your laptop, in a few minutes.'), go = btn('Send to the desk', 'send', 'btn pri'); go.id = 'desksend';
     add(row, sd, go); sh.body.appendChild(row);
-    sh.setGuard(function () { return !(ta.value.trim() || pics.length || voiceNote) || confirmBox('Close without sending what you wrote?', 'Close it'); });
+    sh.setGuard(function () { return !(pics.length || voiceNote) || confirmBox('Close without sending what you wrote?', 'Close it'); });   /* 29 Nov: the words are kept as a draft; only photos and a voice note, which are not, still ask */
     go.addEventListener('click', function () {
       var text = ta.value.trim(); if (text.length < 2 && !pics.length && !voiceNote) { sd.textContent = 'Write it first.'; return; }
       go.disabled = true; sd.textContent = 'Sending…';
@@ -3353,7 +3380,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
       apost('jvdesksend', body).then(function (r) {
         go.disabled = false;
         if (!r.ok || !r.thread) { sd.textContent = r.error || 'Not sent.'; return; }
-        th = r.thread; jdPut(th); ta.value = ''; pics = []; voiceNote = null; paintAtt(); paint(th);
+        dd.clear(); th = r.thread; jdPut(th); ta.value = ''; pics = []; voiceNote = null; paintAtt(); paint(th);
         sd.textContent = 'Sent. The answer appears here.'; S.pending[th.id] = { seen: (th.msgs || []).length, at: Date.now() }; pollDesk(); draw();
       }, function () { go.disabled = false; sd.textContent = 'No connection: not sent.'; });
     });

@@ -132,3 +132,24 @@ the request watcher picks up the new `pc.mjs` from the repository on its next ru
    reloads); the page is served unminified (345 KB before compression).
 8. An unreadable `state.json` now stops the calendar instead of silently restarting it empty. If that ever happens the page shows an error
    and the runner sends nothing until the file is put back from a backup: that is the intent.
+
+## Follow-up, same day (Matthew's go on items 2-4: "do what you think is the best fixes")
+
+1. **Drafts are kept instead of asking.** What he types and does not send is kept per email (`r:<inbox>:<id>`), per desk chat
+   (`d:<chat id>` or `d:new`) and for the meeting notes, in memory and on the device (`localStorage` `jarvis.drafts`, the newest 30, 20,000
+   characters each), put back when he opens it again, with a small "Draft saved" line under the box. Cleared on Send, Save draft, Done,
+   Delete, and when a desk message or the notes go. So an alert tap that opens another sheet loses nothing. The three "Close without…?"
+   questions are gone for words; the desk chat still asks when a photo or a voice note is attached, because those are not kept.
+   A reply draft now sits in the browser's storage on his own devices until sent or saved (it did not before).
+2. **Sideways iPad (980-1199 px).** Side panels 250 px (were 300) and tighter edges and gaps in that range only; the status line above the
+   command bar wraps onto its own line there. Middle column at 1024 x 768: 220 px -> 356 px (the globe is 316 px, so it now fits; the
+   command bar 160 -> 296 px). At 1180 x 820: 376 -> 496 px. From 1200 px up nothing changed: at 1440 the measured middle, globe, bar and
+   panel widths are the same numbers before and after (556 / 528 / 496 / 394); the phone layout's code was not touched. Screens:
+   `reviews/2026-11-29-fable/shots/` (1024 and 1180 before and after, 1440 and phone before and after).
+3. **`globe-preview.html` removed** from the repo and the server. Nothing linked to it (only a code comment, the README and a closed TASKS
+   line named it); the README sentence now says where it went. It stays in git history and in the server backup below.
+
+Tests: `jarvis-test.mjs` 678 pass, 3 fail (the same brief-voice checks); 10 new checks (drafts 6, iPad 4). The draft checks and the two
+iPad-size checks fail on the old page. Upload: backup `~/upload-backups/before-jarvis-followup-20261129.tgz` (the page and the preview
+page); `jarvis/index.html` md5 34942df373d2961151143feb141d02e4 on both sides, chmod 600; live: page 200 and carrying both changes,
+`globe-preview.html` 404.
