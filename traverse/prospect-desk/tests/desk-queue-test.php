@@ -144,6 +144,15 @@ $o = run(); t(count(sent()) === 1 && count(j('queue.json')) === 1 && str_contain
 fresh([lead('h5')], [msg('h5', $now - 1)]);
 $o = run(1); t(count(sent()) === 1 && str_contains($o, 'sent 1'), 'sendqueue 1 sends one');
 
+echo "No email to anyone who unsubscribed (29 Nov 2026)\n";
+fresh([lead('u1'), lead('u2'), lead('u3'), lead('u4')], [msg('u1', $now - 1), msg('u2', $now - 1), msg('u3', $now - 1, ['followup' => 1]), msg('u4', $now - 1)],
+    [['t' => 'unsub', 'id' => 'u1', 'by' => 'the company', 'at' => $now - 50], ['t' => 'bounce', 'id' => 'u2', 'at' => $now - 50], ['t' => 'status', 'id' => 'u3', 'status' => 'no', 'by' => 'Test', 'at' => $now - 50]]);
+$o = run(); $tos = array_column(sent(), 'to');
+t($tos === ['u4@example-co.test'] && count(events('skipped')) === 3 && j('queue.json') === [], 'unsubscribed, bounced and Not interested get nothing (each logged as skipped with why); the one other company is emailed');
+fresh([lead('u5')], [msg('u5', $now - 1)], [['t' => 'unsub', 'id' => 'u5', 'by' => 'the company', 'at' => $now - 50]]);
+chmod($T . '/events.log', 0000); $o = run(); chmod($T . '/events.log', 0644);
+t(sent() === [] && count(j('queue.json')) === 1 && str_contains($o, 'cannot be read'), 'the log cannot be read: nothing is sent and the message keeps its place (it fails closed)');
+
 echo "Two runs at once\n";
 $L = []; $Q = []; for ($i = 0; $i < 6; $i++) { $L[] = lead('k' . $i); $Q[] = msg('k' . $i, $now - 1); }
 fresh($L, $Q);

@@ -422,6 +422,10 @@ function sendQueue(int $max): int {
     $gap = getenv('DESK_GAP') !== false ? max(0, (int) getenv('DESK_GAP')) : 120;
     $sentN = 0;
     for ($i = 0; $i < $max; $i++) {
+        /* 29 Nov 2026 (Matthew: "No emails should go to anyone who has unsubscribed"): who unsubscribed or bounced is in the log. If it
+           cannot be read, every company would look fresh, so nothing goes (it fails closed) and the messages keep their place. */
+        $lf = DATA_DIR . '/events.log'; clearstatcache(true, $lf);
+        if (file_exists($lf) && !is_readable($lf)) { echo "the desk's log cannot be read, so who unsubscribed is not known: not sending\n"; break; }
         $S = state(); $set = $S['settings'];
         if (trim((string) $set['address']) === '') { echo "no postal address: not sending\n"; break; }
         if (sentToday() >= max(1, min(CAP_MAX, (int) $set['cap']))) { echo "today's cap reached\n"; break; }
