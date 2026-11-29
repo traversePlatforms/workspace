@@ -3,7 +3,7 @@
  "workspace": {
   "id": "traverse", "name": "Traverse Platforms", "tz": "America/Denver", "on": false, "ownerMayApprove": true,
   "note": "Matthew's own business. Traverse app connector: later (the app's sign-ups, trials and plans are not read in yet). Off: nothing runs and nothing sends.",
-  "address": "", "phone": "(303) 596-9515",
+  "address": "333 W Hampden Ave, Suite 300, Englewood, CO 80110", "phone": "(303) 596-9515",
   "brand": {"logo": "traverse-mark-192.png", "logoName": true, "logoAlt": "Traverse", "signoff": "Matthew Sharpe, Traverse Platforms", "tagline": "",
             "fontHeading": "Arial", "fontBody": "Arial",
             "colors": {"accent": "#D6400C", "button": "#D6400C", "buttonText": "#FFFFFF", "heading": "#13294B", "text": "#0F1B2D", "bg": "#F3F5F8"}},

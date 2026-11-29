@@ -3,7 +3,7 @@
  "workspace": {
   "id": "aeration365", "name": "Sixfold 365", "publicName": "365 Aeration & Seeding", "tz": "America/Denver", "on": false, "ownerMayApprove": false,
   "note": "Does not replace or touch the Sixfold app's own emails: aftercare, the two-day follow-up and the newsletter keep going out from the app as they do now (Jen's side). These are copies for comparison only. Off: nothing runs and nothing sends.",
-  "address": "", "phone": "(720) 830-4553",
+  "address": "333 W Hampden Ave, Suite 300, Englewood, CO 80110", "phone": "(720) 830-4553",
   "brand": {"logo": "365-logo-horizontal.png", "logoAlt": "365 Aeration & Seeding", "signoff": "The 365 Aeration & Seeding team", "tagline": "",
             "fontHeading": "Outfit", "fontBody": "DM Sans",
             "colors": {"accent": "#2F5D2C", "button": "#2F5D2C", "buttonText": "#FFFFFF", "heading": "#2F5D2C", "text": "#0E1512", "bg": "#FFF8EC"}},
