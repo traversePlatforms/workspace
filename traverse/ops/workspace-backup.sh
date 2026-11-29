@@ -11,6 +11,10 @@
 # How: Sunday a full archive (level 0); other nights only what changed since (GNU tar --listed-incremental). Each archive is ENCRYPTED with
 #   age to ~/backup/recipient.txt before it leaves; the only key that opens it is on the laptop (~/.ssh/jarvis-backup-age.key), never here.
 #   Keeps 5 weeks. Restore: unpack the Sunday full, then each night after it in order (tar -x -g /dev/null), git clone the bundle.
+# 29 Nov 2026 (Matthew's go): failed 25-29 Nov with "No space left on device" (the whole archive was built on a 90%-full disk before
+#   upload). Now tar | age | split streams it to Azure in 1 GB parts (<name>.part-000, -001 ...; restore: cat the parts in order | age -d |
+#   tar -x), so it needs ~1 GB free, never the whole archive. Also left out, like the laptop's core archive: downloads that can be fetched
+#   again (door-territory raw county files, lidar-cache, buildings, caches, se-cache, days, logs-*, elpaso-imagery, pictures).
 # Log: ~/backup/backup.log (one line per run, beside the server backup's).
 set -u -o pipefail
 B="$HOME/backup"; LOG="$B/backup.log"; D=$(date -u +%Y-%m-%d); C=server-backups; P=workspace
@@ -30,17 +34,28 @@ git -C main ls-files --others --exclude-standard -z | tr '\0' '\n' | sed 's#^#ma
 for p in .ssh .claude/projects/-home-yard-main/memory .claude/CLAUDE.md jarvis/config jarvis/state jarvis/secrets jarvis/memory-base jarvis/localappdata backup/secrets backup/recipient.txt; do
   [ -e "$p" ] && echo "$p" >> "$W/list"; done
 sort -u -o "$W/list" "$W/list"
-tar -czf "$W/w.tgz" -g "$W/snap" --ignore-failed-read --exclude='main/traverse/editions/dist' --exclude='*/node_modules' \
-  -C "$HOME" -T "$W/list" "${W#$HOME/}/repo.bundle" 2> "$W/err"
-rc=$?; [ $rc -le 1 ] && [ -s "$W/w.tgz" ] || { log "FAILED: tar ($rc: $(tail -c 200 "$W/err" | tr '\n' ' '))"; exit 1; }
-grep -q 'jarvis-backup-age.key' <(tar -tzf "$W/w.tgz") && { log "FAILED: the backup opening key got into the archive; nothing uploaded"; exit 1; }
-N=$(tar -tzf "$W/w.tgz" | grep -vc '/$'); SZ=$(du -h "$W/w.tgz" | cut -f1)
-age -r "$R" -o "$W/w.tgz.age" "$W/w.tgz" || { log "FAILED: encrypting"; exit 1; }
-rm -f "$W/w.tgz"
+# the opening key must never leave: check the paths first (nothing is uploaded if it is there)
+tr '\n' '\0' < "$W/list" | (cd "$HOME" && xargs -0 -r find 2>/dev/null) | grep -q 'jarvis-backup-age.key' && { log "FAILED: the backup opening key is in the list; nothing uploaded"; exit 1; }
+DT='main/traverse/data-pipeline/door-territory'
 NAME="$P/$D-$LEVEL.tgz.age"
-az storage blob upload -c "$C" -n "$NAME" -f "$W/w.tgz.age" --overwrite --no-progress -o none || { log "FAILED: upload to Azure"; exit 1; }
+# stale parts from an earlier try of the same night go first
+az storage blob list -c "$C" --prefix "$NAME.part-" --query "[].name" -o tsv | while read -r n; do az storage blob delete -c "$C" -n "$n" -o none; done
+export C NAME W
+tar -czf - -g "$W/snap" --ignore-failed-read --index-file="$W/index" -v \
+  --exclude='main/traverse/editions/dist' --exclude='*/node_modules' \
+  --exclude="$DT/*/raw" --exclude="$DT/*/lidar-cache" --exclude="$DT/*/buildings" --exclude="$DT/*cache" --exclude="$DT/*/se-cache" \
+  --exclude="$DT/*/days" --exclude="$DT/*/days-dfw" --exclude="$DT/*/logs-*" --exclude="$DT/*/elpaso-imagery" --exclude="$DT/*/pictures" \
+  -C "$HOME" -T "$W/list" "${W#$HOME/}/repo.bundle" 2> "$W/err" \
+  | age -r "$R" \
+  | split -b 1G -d -a 3 --filter='cat > "$W/part" && az storage blob upload -c "$C" -n "$NAME.$FILE" -f "$W/part" --overwrite --no-progress -o none && rm -f "$W/part"' - part-
+rcs=("${PIPESTATUS[@]}")
+if [ "${rcs[0]}" -gt 1 ] || [ "${rcs[1]}" -ne 0 ] || [ "${rcs[2]}" -ne 0 ]; then
+  log "FAILED: stream (tar ${rcs[0]}, age ${rcs[1]}, upload ${rcs[2]}: $(tail -c 200 "$W/err" | tr '\n' ' '))"; exit 1; fi
+grep -q 'jarvis-backup-age.key' "$W/index" && { az storage blob list -c "$C" --prefix "$NAME.part-" --query "[].name" -o tsv | while read -r n; do az storage blob delete -c "$C" -n "$n" -o none; done; log "FAILED: the opening key got into the archive; parts deleted"; exit 1; }
+N=$(grep -vc '/$' "$W/index"); PARTS=$(az storage blob list -c "$C" --prefix "$NAME.part-" --query "length(@)" -o tsv)
+SZ=$(az storage blob list -c "$C" --prefix "$NAME.part-" --query "sum([].properties.contentLength)" -o tsv | awk '{printf "%.1fG", $1/1073741824}')
 cp "$W/snap" "$S/snap"   # only now: the next night's top-up starts from this one
 # keep 5 weeks (36 days, so the oldest kept nightly still has its Sunday full)
 cut=$(date -u -d '36 days ago' +%Y-%m-%d)
 az storage blob list -c "$C" --prefix "$P/" --query "[].name" -o tsv | while read -r n; do d=${n#$P/}; d=${d:0:10}; [[ "$d" < "$cut" ]] && az storage blob delete -c "$C" -n "$n" -o none; done
-log "ok $LEVEL: $N files, $SZ, encrypted and uploaded as $NAME"
+log "ok $LEVEL: $N files, $SZ in $PARTS part(s), encrypted and uploaded as $NAME.part-*"
