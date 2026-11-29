@@ -87,7 +87,7 @@ snapshot is not exactly 7 days old, the row says which day it was compared with.
   - `profit-check.php --line` is the only existing command run as-is. Never `--monthly` or `--alert`: those send email.
 - Nothing is sent and no server data changes.
 
-**Schedule (not installed yet):** a systemd **user** timer on this machine, Sundays at about 8:30 pm MT. That is after Sixfold's 8 pm
+**Schedule (installed: `traverse-weekly-report.timer`, units in `traverse/ops/vm-timers/`; the sketch below is the first plan, kept for the reasoning):** a systemd **user** timer on this machine, Sundays at about 8:30 pm MT. That is after Sixfold's 8 pm
 end-of-day email, so the day's ad spend is usually typed in by then. It would look like this:
 
 ```
