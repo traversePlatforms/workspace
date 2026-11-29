@@ -17,7 +17,7 @@ if ($cmd === 'init') {
     if (!is_dir(oaData()) && !@mkdir(oaData(), 0700, true)) { fwrite(STDERR, "cannot make the data folder\n"); exit(1); }
     @chmod(oaData(), 0700); @mkdir(oaData() . '/ws', 0700);
     if (!is_file(oaData() . '/users.json')) oaW('users.json', ['users' => []]);
-    foreach (['demo', 'peak'] as $s) echo oaSeed($s), "\n";
+    foreach (['demo', 'peak', 'traverse', 'sixfold'] as $s) echo oaSeed($s), "\n";
     exit(0);
 }
 $need();

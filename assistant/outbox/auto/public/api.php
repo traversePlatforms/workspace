@@ -113,7 +113,7 @@ if ($action === 'restore') {
 if ($action === 'rules') {
     $need('edit'); $i = $autoIdx(); $a = $A[$i]; $r = (array) ($B['rules'] ?? []);
     $t = (array) ($r['trigger'] ?? $a['trigger']); if (!isset(OA_TRIGGERS[$t['type'] ?? ''])) fail('Which trigger?');
-    $trig = ['type' => $t['type']]; if (in_array($t['type'], ['class_booked', 'class_attended'], true)) $trig['category'] = mb_substr(trim((string) ($t['category'] ?? '')), 0, 60); if ($t['type'] === 'checkin') $trig['nth'] = max(1, min(100, (int) ($t['nth'] ?? 1)));
+    $trig = ['type' => $t['type']]; if (in_array($t['type'], ['class_booked', 'class_attended'], true)) $trig['category'] = mb_substr(trim((string) ($t['category'] ?? '')), 0, 60); if ($t['type'] === 'checkin') $trig['nth'] = max(1, min(100, (int) ($t['nth'] ?? 1))); if ($t['type'] === 'monthly') $trig['day'] = max(1, min(28, (int) ($t['day'] ?? 1)));
     $au = (array) ($r['audience'] ?? $a['audience']); $plans = in_array($au['plans'] ?? '', ['any', 'free', 'paid'], true) ? $au['plans'] : 'any';
     $tags = array_values(array_filter(array_map(fn($x) => strtolower(trim((string) $x)), array_slice((array) ($au['excludeTags'] ?? []), 0, 10))));
     $once = (string) ($r['once'] ?? $a['once']); if (!preg_match('/^(anchor|ever|year|days:\d{1,3})$/', $once)) fail('Once per what?');
@@ -121,7 +121,7 @@ if ($action === 'rules') {
     if ($kind === 'cold' && $W['sending']['coldAdapter'] === 'ses') fail('Cold outreach can never use Amazon SES.');
     $steps = $a['steps'];
     foreach ((array) ($r['steps'] ?? []) as $k => $x) if (isset($steps[$k])) {
-        $steps[$k]['when'] = ['rel' => ($x['when']['rel'] ?? '') === 'before' ? 'before' : 'after', 'days' => max(0, min(365, (int) ($x['when']['days'] ?? 0))), 'hour' => max(0, min(23, (int) ($x['when']['hour'] ?? 9)))];
+        $steps[$k]['when'] = ['rel' => ($x['when']['rel'] ?? '') === 'before' ? 'before' : 'after', 'days' => max(0, min(365, (int) ($x['when']['days'] ?? 0))), 'hour' => max(-1, min(23, (int) ($x['when']['hour'] ?? 9)))];
         $steps[$k]['service'] = !empty($x['service']); if (isset($x['label']) && trim((string) $x['label']) !== '') $steps[$k]['label'] = mb_substr(trim((string) $x['label']), 0, 60);
     }
     $new = array_replace($a, ['name' => mb_substr(trim((string) ($r['name'] ?? $a['name'])), 0, 80) ?: $a['name'], 'desc' => mb_substr(trim((string) ($r['desc'] ?? $a['desc'])), 0, 120), 'kind' => $kind, 'trigger' => $trig,
@@ -161,7 +161,7 @@ if ($action === 'remove') {
 }
 if ($action === 'settings') {
     $need('settings'); $s = (array) ($B['settings'] ?? []); $w = $W;
-    foreach (['name' => 80, 'address' => 200, 'phone' => 40] as $k => $n) if (isset($s[$k])) $w[$k] = mb_substr(trim((string) $s[$k]), 0, $n);
+    foreach (['name' => 80, 'publicName' => 80, 'address' => 200, 'phone' => 40] as $k => $n) if (isset($s[$k])) $w[$k] = mb_substr(trim((string) $s[$k]), 0, $n);
     if (isset($s['tz'])) { try { new DateTimeZone((string) $s['tz']); $w['tz'] = (string) $s['tz']; } catch (Throwable) { fail('Unknown time zone.'); } }
     if (isset($s['brand'])) {
         $b = (array) $s['brand']; foreach (['logoAlt' => 80, 'signoff' => 120, 'tagline' => 120, 'fontHeading' => 40, 'fontBody' => 40] as $k => $n) if (isset($b[$k])) $w['brand'][$k] = mb_substr(trim((string) $b[$k]), 0, $n);

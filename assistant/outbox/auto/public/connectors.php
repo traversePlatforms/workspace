@@ -10,6 +10,7 @@ declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
 const OA_CONNECTORS = [
+    'none' => ['name' => 'No connector yet', 'where' => 'nowhere: no people are read in', 'readOnly' => true],
     'demo' => ['name' => 'Demo (made-up people)', 'where' => 'here, regenerated each day', 'readOnly' => true],
     'csv' => ['name' => 'A list (CSV upload)', 'where' => 'uploaded in Settings', 'readOnly' => true],
     'courtreserve' => ['name' => 'CourtReserve (read only)', 'where' => 'the cloud computer reads CourtReserve and sends the facts here', 'readOnly' => true],
@@ -28,6 +29,7 @@ function oaFactsClean(array $raw, string $source): array {
             'plan_ended' => $t($p['plan_ended'] ?? null), 'created' => $t($p['created'] ?? null),
             'checkins' => array_values(array_map($t, array_slice((array) ($p['checkins'] ?? []), -60))), 'checkins_before' => max(0, (int) ($p['checkins_before'] ?? 0)),
             'bookings' => array_values(array_map(fn($b) => ['cat' => $s($b['cat'] ?? '', 60), 'start' => $t($b['start'] ?? null), 'end' => $t($b['end'] ?? null), 'attended' => isset($b['attended']) ? (bool) $b['attended'] : null], array_slice(array_filter((array) ($p['bookings'] ?? []), 'is_array'), -20))),
+            'jobs' => array_values(array_map(fn($j) => ['done' => $t($j['done'] ?? null), 'kind' => $s($j['kind'] ?? '', 40)], array_slice(array_filter((array) ($p['jobs'] ?? []), 'is_array'), -20))),
             'birth_month' => ($m = (int) ($p['birth_month'] ?? 0)) >= 1 && $m <= 12 ? $m : null];
     }
     $C = []; foreach ((array) ($raw['compare'] ?? []) as $c) if (is_array($c) && $s($c['p'] ?? '') !== '' && $s($c['key'] ?? '') !== '') $C[] = ['p' => $s($c['p'], 40), 'key' => $s($c['key'], 40), 'at' => $t($c['at'] ?? null)];

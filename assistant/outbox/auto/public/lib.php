@@ -90,10 +90,10 @@ function oaWsDefaults(array $w): array {
     $w['brand'] = (array) ($w['brand'] ?? []) + ['logo' => '', 'logoAlt' => (string) ($w['name'] ?? ''), 'signoff' => '', 'tagline' => '', 'fontHeading' => 'Arial', 'fontBody' => 'Arial'];
     $w['brand']['colors'] = (array) ($w['brand']['colors'] ?? []) + ['accent' => '#0f766e', 'button' => '#0f766e', 'buttonText' => '#ffffff', 'heading' => '#111827', 'text' => '#1f2937', 'bg' => '#f3f4f6'];
     $w['rules'] = (array) ($w['rules'] ?? []) + ['quietFrom' => 20, 'quietTo' => 7, 'capOn' => true, 'capN' => 3, 'capDays' => 7, 'serviceExempt' => true, 'consentForService' => true];
-    $w['fallbacks'] = (array) ($w['fallbacks'] ?? []) + ['first_name' => 'there', 'class_time' => 'your booked time', 'plan_name' => 'your plan'];
+    $w['fallbacks'] = (array) ($w['fallbacks'] ?? []) + ['first_name' => 'there', 'class_time' => 'your booked time', 'plan_name' => 'your plan', 'company' => ''];
     $w['connector'] = (array) ($w['connector'] ?? []) + ['type' => 'csv', 'schedule' => 'off', 'note' => ''];
     $w['sending'] = oaSendDefaults((array) ($w['sending'] ?? []));
-    $w += ['name' => $w['id'], 'tz' => 'America/Denver', 'on' => false, 'ownerMayApprove' => false, 'address' => '', 'phone' => '', 'secret' => '', 'samples' => []];
+    $w += ['name' => $w['id'], 'publicName' => '', 'tz' => 'America/Denver', 'on' => false, 'ownerMayApprove' => false, 'address' => '', 'phone' => '', 'secret' => '', 'samples' => []];
     return $w;
 }
 function oaWsSave(array $w): bool { $id = (string) $w['id']; $w['updated'] = obNow(); return oaW('ws/' . $id . '/workspace.json', $w); }
@@ -186,6 +186,14 @@ function oaAnchors(array $W, array $a, array $p): array {
         case 'birthday':
             $m = (int) ($p['birth_month'] ?? 0); if ($m < 1 || $m > 12) break;
             $y = (int) oaDay($W); foreach ([$y - 1, $y, $y + 1] as $yy) $o[] = ['at' => oaAt($W, sprintf('%04d-%02d-01', $yy, $m), 0), 'ctx' => []]; break;
+        case 'job_done':   /* a job finished (a lawn service, an install): one anchor per job */
+            foreach ((array) ($p['jobs'] ?? []) as $j) if ($x = oaTs($W, $j['done'] ?? null)) $o[] = ['at' => $x, 'ctx' => []];
+            break;
+        case 'monthly':    /* the same day each month, for customers (anyone with a job or a paid plan) */
+            if (empty($p['jobs']) && empty(((array) ($p['plan'] ?? []))['paid'] ?? null)) break;
+            $dd = max(1, min(28, (int) ($t['day'] ?? 1))); $m0 = new DateTimeImmutable(substr(oaDay($W), 0, 7) . '-01 12:00:00', new DateTimeZone('UTC'));
+            foreach ([-1, 0, 1] as $k) $o[] = ['at' => oaAt($W, $m0->modify(($k >= 0 ? '+' : '') . $k . ' month')->format('Y-m-') . sprintf('%02d', $dd), 0), 'ctx' => []];
+            break;
         case 'plan_ended':
             if (empty(((array) ($p['plan'] ?? []))['paid'] ?? null) && ($x = oaTs($W, $p['plan_ended'] ?? null))) $o[] = ['at' => $x, 'ctx' => []]; break;
     }
@@ -194,11 +202,13 @@ function oaAnchors(array $W, array $a, array $p): array {
 /** when a step falls due for an anchor (before quiet hours) */
 function oaDue(array $W, array $step, int $anchor): int {
     $w = (array) $step['when']; $day = oaDay($W, $anchor); $d = (int) ($w['days'] ?? 0); $h = (int) ($w['hour'] ?? 9);
+    if ($h < 0) return $anchor + $d * OB_DAY;   /* "right away" (hour -1): the moment it happens, plus any days */
     return oaAt($W, oaAddDays($day, ($w['rel'] ?? 'after') === 'before' ? -$d : $d), $h);
 }
 const OA_TRIGGERS = [
     'plan_start' => 'A paid plan starts (not a change between paid plans)', 'account_created' => 'A new account is created', 'class_booked' => 'Books a class',
-    'class_attended' => 'Attends a class (checked in)', 'checkin' => 'Checks in', 'birthday' => 'Birthday month', 'plan_ended' => 'A paid plan ends'];
+    'class_attended' => 'Attends a class (checked in)', 'checkin' => 'Checks in', 'birthday' => 'Birthday month', 'plan_ended' => 'A paid plan ends',
+    'job_done' => 'A job is finished', 'monthly' => 'The same day each month (customers)'];
 const OA_EXITS = ['paid_plan' => 'They start a paid plan', 'booked_class' => 'They book a class'];
 /** ledger rows: {a, s, p, anchor, day} */
 function oaLedger(string $ws): array { return (array) oaJ('ws/' . $ws . '/ledger.json', ['rows' => []])['rows']; }
@@ -240,7 +250,7 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
             if ($ex === 'paid_plan' && $paid && $planStart > $c['anchor'] && $a['trigger']['type'] !== 'plan_start') { $why = 'left the flow: started a paid plan'; break; }
             if ($ex === 'booked_class') foreach ((array) ($p['bookings'] ?? []) as $b) if ((oaTs($W, $b['start'] ?? null) ?? 0) > $c['anchor']) { $why = 'left the flow: booked a class'; break 2; }
         }
-        if ($why === null && $c['newer'] && !in_array($a['trigger']['type'], ['birthday', 'class_booked'], true)) $why = 'a newer one started for them';
+        if ($why === null && $c['newer'] && !in_array($a['trigger']['type'], ['birthday', 'class_booked', 'monthly', 'job_done'], true)) $why = 'a newer one started for them';
         if ($why === null) {
             $mine = array_values(array_filter($byP[$pid] ?? [], fn($l) => $l['a'] === $a['id']));
             $once = (string) $a['once'];
@@ -353,7 +363,7 @@ function oaFromTemplate(array $t, string $by, array $over = []): array {
         'trigger' => $t['trigger'], 'audience' => $t['audience'] ?? [], 'exit' => $t['exit'] ?? [], 'once' => $t['once'] ?? 'anchor', 'dailyMax' => 0, 'compareKey' => $t['compareKey'] ?? '',
         'created' => $now, 'updated' => $now], array_diff_key($over, ['steps' => 1, 'stepWords' => 1]));
     $steps = [];
-    foreach ((array) $t['steps'] as $i => $s) {
+    foreach ((array) ($over['steps'] ?? $t['steps']) as $i => $s) {
         $w = (array) (($over['stepWords'] ?? [])[$i] ?? []); $s = array_replace($s, array_intersect_key($w, array_flip(['label', 'when', 'service'])));
         $steps[] = ['id' => (string) $s['id'], 'label' => (string) $s['label'], 'when' => (array) $s['when'], 'service' => !empty($s['service']), 'design' => 'light',
             'versions' => [['v' => 1, 'at' => $now, 'by' => $by, 'subject' => (string) ($w['subject'] ?? $s['subject']), 'pre' => (string) ($w['pre'] ?? $s['pre'] ?? ''), 'blocks' => (array) ($w['blocks'] ?? $s['blocks']), 'note' => (string) ($w['note'] ?? 'from the template')]]];

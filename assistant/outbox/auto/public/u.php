@@ -17,6 +17,6 @@ if (!$W) { http_response_code(404); $page('This link has expired', '<p>We could 
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $S = oaSup((string) $W['id']); $was = isset($S['ids'][$x[1]]) || isset($S['emails'][$x[2]]);
     if (!$was) { $S['ids'][$x[1]] = ['why' => 'unsubscribed (link)', 'src' => 'unsubscribe link', 'at' => obNow()]; $S['emails'][$x[2]] = ['why' => 'unsubscribed (link)', 'src' => 'unsubscribe link', 'at' => obNow()]; oaSupSave((string) $W['id'], $S); oaLog((string) $W['id'], ['by' => 'unsubscribe link', 'what' => 'one person unsubscribed']); }
-    $page('You are unsubscribed', '<p>You will not get these emails from ' . oaH((string) $W['name']) . ' again.</p>');
+    $page('You are unsubscribed', '<p>You will not get these emails from ' . oaH(oaPublicName($W)) . ' again.</p>');
 }
-$page('Unsubscribe from ' . $W['name'] . '?', '<p>Press the button and you will not get these emails from ' . oaH((string) $W['name']) . ' again.</p><form method="post"><button type="submit">Unsubscribe</button></form>');
+$page('Unsubscribe from ' . oaPublicName($W) . '?', '<p>Press the button and you will not get these emails from ' . oaH(oaPublicName($W)) . ' again.</p><form method="post"><button type="submit">Unsubscribe</button></form>');

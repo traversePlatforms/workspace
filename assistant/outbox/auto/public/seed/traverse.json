@@ -1,0 +1,39 @@
+{
+ "note": "Traverse Platforms: Matthew's own field-sales app business, as an Outbox automations workspace, SWITCHED OFF (29 Nov 2026, Matthew: 'can we go ahead and add traverse and sixfold into there as well?'). Brand kit from the Traverse brand (navy #13294b, orange #d6400c, the site's app icon). No postal address is on file in the repo, so it is left empty and approval stays blocked until one is added. Words are DRAFT PLACEHOLDERS.",
+ "workspace": {
+  "id": "traverse", "name": "Traverse Platforms", "tz": "America/Denver", "on": false, "ownerMayApprove": true,
+  "note": "Matthew's own business. Traverse app connector: later (the app's sign-ups, trials and plans are not read in yet). Off: nothing runs and nothing sends.",
+  "address": "", "phone": "(303) 596-9515",
+  "brand": {"logo": "traverse-mark-192.png", "logoName": true, "logoAlt": "Traverse", "signoff": "Matthew Sharpe, Traverse Platforms", "tagline": "",
+            "fontHeading": "Arial", "fontBody": "Arial",
+            "colors": {"accent": "#D6400C", "button": "#D6400C", "buttonText": "#FFFFFF", "heading": "#13294B", "text": "#0F1B2D", "bg": "#F3F5F8"}},
+  "connector": {"type": "none", "schedule": "off", "note": "Traverse app connector: later."},
+  "sending": {"adapter": "none", "coldAdapter": "none", "fromName": "Traverse Platforms", "fromEmail": "", "domain": "", "replyTo": ""},
+  "samples": [
+   {"id": "s1", "label": "Alex Sample (a roofing company owner)", "first_name": "Alex", "email": "alex.sample@example.com", "plan_name": "Traverse Roofing"},
+   {"id": "s2", "label": "No first name on file", "first_name": "", "email": "owner.4417@example.com", "plan_name": ""}]
+ },
+ "assets": ["traverse-mark-192.png"],
+ "automations": [
+  {"template": "trial-onboarding", "id": "trial-onboarding", "over": {"desc": "A company starts its 7-day trial", "stepWords": [
+    {"subject": "Welcome to Traverse, {first_name}", "pre": "Your 7-day trial has started.", "blocks": [
+      {"t": "text", "v": "[DRAFT PLACEHOLDER: Matthew writes the Traverse words.]"},
+      {"t": "text", "h": true, "v": "Your trial has started"},
+      {"t": "text", "v": "Hi {first_name},\n\nThanks for trying Traverse. [The first thing to set up: your territory and your team]"},
+      {"t": "button", "label": "Open Traverse", "link": "[the company's app link]"}]},
+    {"subject": "How's the first week going, {first_name}?", "pre": "", "blocks": [
+      {"t": "text", "v": "[DRAFT PLACEHOLDER: Matthew writes the Traverse words.]"},
+      {"t": "text", "v": "Hi {first_name},\n\n[One getting-started tip: the first knocked street, or adding a rep]"}]},
+    {"subject": "Your Traverse trial ends tomorrow", "pre": "", "blocks": [
+      {"t": "text", "v": "[DRAFT PLACEHOLDER: Matthew writes the Traverse words.]"},
+      {"t": "text", "v": "Hi {first_name},\n\nYour 7-day trial ends tomorrow. [What happens next, the price, how to keep going]"},
+      {"t": "button", "label": "Keep using Traverse", "link": "[billing link]"}]}]}},
+  {"template": "new-member-welcome", "id": "new-customer", "over": {"name": "New customer welcome", "desc": "A company starts paying", "audience": {"plans": "paid", "excludeTags": ["staff", "test"], "consent": false}, "stepWords": [
+    {"subject": "Welcome aboard, {first_name}", "pre": "", "blocks": [{"t": "text", "v": "[DRAFT PLACEHOLDER: Matthew writes the Traverse words.]"}, {"t": "text", "v": "Hi {first_name},\n\nThanks for choosing Traverse. [Who to call, how support works]"}]},
+    {"subject": "Two weeks in: how's it going?", "pre": "", "blocks": [{"t": "text", "v": "[DRAFT PLACEHOLDER: Matthew writes the Traverse words.]"}, {"t": "text", "v": "Hi {first_name},\n\nYou've been on Traverse for two weeks. How's it going? Just hit reply."}]}]}},
+  {"template": "review-request", "id": "review-request", "over": {"desc": "30 days on a paid plan", "trigger": {"type": "plan_start"}, "audience": {"plans": "paid", "excludeTags": ["staff", "test"], "consent": false}, "steps": [
+    {"id": "ask", "label": "Review ask", "when": {"rel": "after", "days": 30, "hour": 10}, "service": false,
+     "subject": "Would you recommend Traverse, {first_name}?", "pre": "",
+     "blocks": [{"t": "text", "v": "[DRAFT PLACEHOLDER: Matthew writes the Traverse words.]"}, {"t": "text", "v": "Hi {first_name},\n\nYou've been using Traverse for a month. If it's working for your team, a short Google review helps other companies find us."}, {"t": "button", "label": "Leave a Google review", "link": "[Traverse Google review link]"}]}]}}
+ ]
+}

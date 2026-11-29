@@ -28,6 +28,16 @@ ok(fs.existsSync(path.join(DATA, 'ws', 'peak', 'assets', 'peak-logo-fit-black.pn
 const pA = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations;
 ok(pA.length === 5 && pA.every(a => a.state === 'Draft') && pA.every(a => a.steps.every(s => /DRAFT/.test(JSON.stringify(s.versions[0])))), 'Peak: the four automations (five, the free class in two), all Draft, words marked DRAFT');
 ok(!fs.existsSync(path.join(DATA, 'ws', 'peak', 'people.json')), 'Peak: no member data kept');
+for (const id of ['traverse', 'aeration365']) {
+  const w = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', id, 'workspace.json'), 'utf8')), a = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', id, 'automations.json'), 'utf8')).automations;
+  ok(w.on === false && w.connector.type === 'none' && w.sending.on === false && w.address === '' && !fs.existsSync(path.join(DATA, 'ws', id, 'people.json')), id + ': off, no connector, sending off, no address on file, no people');
+  ok(a.length === 3 && a.every(x => x.state === 'Draft' && x.steps.every(st => /DRAFT PLACEHOLDER/.test(JSON.stringify(st.versions[0])))), id + ': three Draft automations, words marked DRAFT PLACEHOLDER');
+  ok(fs.existsSync(path.join(DATA, 'ws', id, 'assets', w.brand.logo)), id + ': its own logo file');
+}
+ok(!fs.existsSync(path.join(DATA, 'ws', 'surge')), 'no Surge workspace');
+{ const w = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'aeration365', 'workspace.json'), 'utf8'));
+  ok(w.publicName === '365 Aeration & Seeding' && w.sending.fromName === '365 Aeration & Seeding' && /does not replace or touch/i.test(w.note), 'Sixfold 365: customers see 365 Aeration & Seeding; the note says the app\'s own emails are untouched'); }
+{ const w = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'traverse', 'workspace.json'), 'utf8')); ok(w.brand.colors.heading === '#13294B' && w.brand.colors.button === '#D6400C' && /connector: later/.test(w.note), 'Traverse: navy and orange; "Traverse app connector: later"'); }
 const ing = spawnSync('php', [path.join(AUTO, 'cli.php'), 'ingest', 'peak', 'courtreserve'], { input: '{"people":[]}' }); ok(ing.status === 3 && /off/.test(ing.stderr), 'ingest refuses a workspace that is off');
 ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toString().includes('exists already'), 'seeding again leaves a workspace as it is');
 
@@ -83,7 +93,7 @@ try {
   const si = await fetch('http://127.0.0.1:' + PORT + '/outbox-092b0f/api.php?action=signin', { method: 'POST', headers: { 'X-OB': '1' }, body: JSON.stringify({ code: 'OUTBOXTEST12' }) });
   jar = (si.headers.get('set-cookie') || '').split(';')[0]; ok(jar.startsWith('outbox='), 'Matthew signs in through Outbox');
   let s = (await call('state', null, { w: 'demo' })).j;
-  ok(s.ok && s.me.super && s.workspaces.length === 2 && s.automations.length === 7, 'Matthew sees both workspaces; the Demo club has 7 automations');
+  ok(s.ok && s.me.super && s.workspaces.map(w => w.id).join() === 'aeration365,demo,peak,traverse' && s.automations.length === 7, 'Matthew sees the four workspaces (never Surge); the Demo club has 7 automations');
   ok(s.facts.people > 50 && s.facts.source === 'demo', 'the Demo club has its made-up people');
   ok(!JSON.stringify(s).includes('"secret"') && !JSON.stringify(s.ws).includes(peakWs.secret), 'the unsubscribe secret never reaches the page');
   ok(s.automations.every(a => a.week && typeof a.week.people === 'number'), 'each automation carries "would match N this week"');
@@ -91,6 +101,13 @@ try {
   const P = (await call('state', null, { w: 'peak' })).j;
   ok(P.ok && P.ws.on === false && P.me.can.approve === false && P.automations.every(a => a.blockers.length), 'Peak: off; Matthew cannot approve there (only the client\'s approver); every automation still blocked (DRAFT words)');
   ok((await call('state', null, { w: 'nope' })).status === 404, 'an unknown workspace: 404');
+  for (const [id, addr] of [['traverse', 'Traverse Platforms'], ['aeration365', '365 Aeration & Seeding']]) {
+    const W2 = (await call('state', null, { w: id })).j; const a0 = W2.automations[0], v0 = a0.steps[0].versions[0];
+    ok(W2.ws.on === false && W2.automations.every(a => a.blockers.some(b => /postal address/.test(b))), id + ': approval blocked (no postal address, DRAFT words)');
+    const pv2 = (await call('preview', { w: id, a: a0.id, s: 0, subject: v0.subject, pre: v0.pre, blocks: v0.blocks })).j;
+    ok(pv2.ok && pv2.text.includes(addr) && !/sixfold/i.test(id === 'aeration365' ? pv2.html + pv2.text + pv2.subject + JSON.stringify(pv2.headers) : '') && pv2.headers['List-Unsubscribe-Post'], id + ': the preview carries the name customers see' + (id === 'aeration365' ? ', never "Sixfold"' : ''));
+    ok((await call('shadow', null, { w: id })).j.none === true, id + ': no shadow run (off)');
+  }
   ok((await call('save', { w: 'demo' }, {}, jar, { 'X-OB': '' })).status === 400, 'a POST without X-OB is refused');
 
   /* preview, save, versions */

@@ -7,7 +7,7 @@ declare(strict_types=1);
  * The editor's preview is this same code, so what you see is what would go out. Nothing here sends. */
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const OA_MERGE = ['first_name' => 'First name', 'class_time' => 'Class time', 'plan_name' => 'Plan name'];
+const OA_MERGE = ['first_name' => 'First name', 'class_time' => 'Class time', 'plan_name' => 'Plan name', 'company' => 'Business name'];
 const OA_BLOCKS = ['text', 'image', 'button', 'divider', 'spacer'];
 
 function oaH(string $s): string { return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8'); }
@@ -42,6 +42,8 @@ function oaUnsubRead(string $tok): ?array {
     if (!hash_equals(substr(oaB64u(hash_hmac('sha256', $body, (string) $W['secret'], true)), 0, 22), $p[1])) return null;
     return $x;
 }
+/** the name customers see (a workspace can be called one thing inside Outbox and trade as another, e.g. Sixfold 365 trades as 365 Aeration & Seeding) */
+function oaPublicName(array $W): string { return trim((string) ($W['publicName'] ?? '')) !== '' ? trim((string) $W['publicName']) : (string) $W['name']; }
 function oaBase(): string { return OB_ORIGIN . OA_PATH; }
 
 /**
@@ -51,7 +53,7 @@ function oaBase(): string { return OB_ORIGIN . OA_PATH; }
  */
 function oaMessage(array $W, array $a, array $step, array $v, array $person, array $ctx = [], ?string $assetBase = null): array {
     $B = $W['brand']; $C = $B['colors']; $fb = $W['fallbacks'];
-    $vals = ['first_name' => (string) ($person['first_name'] ?? '')] + $ctx;
+    $vals = ['first_name' => (string) ($person['first_name'] ?? ''), 'company' => oaPublicName($W)] + $ctx;
     $M = fn(string $t) => oaMergeText($t, $vals, $fb);
     $subject = trim($M((string) $v['subject'])); $pre = trim($M((string) ($v['pre'] ?? '')));
     $email = (string) ($person['email'] ?? ''); $pid = (string) ($person['id'] ?? 'preview');
@@ -77,10 +79,13 @@ function oaMessage(array $W, array $a, array $step, array $v, array $person, arr
         elseif ($t === 'spacer') { $h = max(8, min(64, (int) ($b['size'] ?? 24))); $html .= '<div style="height:' . $h . 'px;line-height:' . $h . 'px">&nbsp;</div>'; }
     }
     if (trim((string) $B['signoff']) !== '') { $html .= '<p style="margin:18px 0 0;font:16px/1.55 ' . $fontB . ';color:' . oaH($C['text']) . '">' . oaH((string) $B['signoff']) . '</p>'; $text[] = (string) $B['signoff']; }
-    $addr = trim((string) $W['address']); $name = (string) $W['name'];
+    $addr = trim((string) $W['address']); $name = oaPublicName($W);
     $foot = '<p style="margin:0 0 6px">' . oaH($name) . ($addr !== '' ? ' · ' . oaH($addr) : '') . ((string) $W['phone'] !== '' ? ' · ' . oaH((string) $W['phone']) : '') . '</p>'
         . '<p style="margin:0">You get this email because of your account with ' . oaH($name) . '. <a href="' . oaH($unsub) . '" style="color:#4b5563">Unsubscribe</a></p>';
-    $logo = (string) $B['logo'] !== '' ? '<img src="' . oaH($assetBase . rawurlencode((string) $B['logo'])) . '" alt="' . oaH((string) $B['logoAlt']) . '" height="44" style="display:block;height:44px;width:auto;border:0;margin:0 0 24px">' : '<p style="margin:0 0 24px;font:700 20px ' . $fontH . ';color:' . oaH($C['heading']) . '">' . oaH($name) . '</p>';
+    $img = (string) $B['logo'] !== '' ? '<img src="' . oaH($assetBase . rawurlencode((string) $B['logo'])) . '" alt="' . oaH((string) $B['logoAlt']) . '" height="44" style="display:block;height:44px;width:auto;border:0' . (empty($B['logoName']) ? ';margin:0 0 24px' : '') . '">' : '';
+    /* a square mark (logoName): the mark, then the name beside it */
+    if ($img !== '' && !empty($B['logoName'])) $img = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 24px"><tr><td style="padding-right:12px">' . $img . '</td><td style="font:700 20px ' . $fontH . ';color:' . oaH($C['heading']) . '">' . oaH($name) . '</td></tr></table>';
+    $logo = $img !== '' ? $img : '<p style="margin:0 0 24px;font:700 20px ' . $fontH . ';color:' . oaH($C['heading']) . '">' . oaH($name) . '</p>';
     $doc = '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>' . oaH($subject) . '</title></head>'
         . '<body style="margin:0;padding:0;background:' . oaH($C['bg']) . '">'
         . ($pre !== '' ? '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' . oaH($pre) . str_repeat('&#847;&zwnj;&nbsp;', 30) . '</div>' : '')

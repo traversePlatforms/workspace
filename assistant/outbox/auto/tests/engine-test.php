@@ -111,6 +111,19 @@ t(count($csv['people']) === 1 && $csv['people'][0]['email_ok'] && $csv['people']
 $d1 = oaDemoFacts($W, $today); $d2 = oaDemoFacts($W, $today);
 t($d1 === $d2 && count($d1['people']) > 50 && !array_filter($d1['people'], fn($x) => $x['email'] !== '' && !str_ends_with($x['email'], '@example.com')), 'the demo people are made up (example.com) and the same for the same day');
 
+/* ---- jobs, monthly, right away, the business name */
+$fj = ['people' => [$p('job', ['jobs' => [['done' => $today . 'T10:15:00', 'kind' => 'aeration']]]), $p('old', ['jobs' => [['done' => oaAddDays($today, -2) . 'T11:00:00']]]), $p('nojob')]];
+$after = oaFromTemplate($lib['job-aftercare'], 't'); $after['id'] = 'after'; $after['state'] = 'Shadow';
+$fu = oaFromTemplate($lib['job-followup'], 't'); $fu['id'] = 'fu'; $fu['state'] = 'Shadow';
+$x = oaEval($W, [$after, $fu], $fj, $today, []);
+t(count($x) === 2 && (bool) array_filter($x, fn($z) => $z['a'] === 'after' && $z['p'] === 'job' && date('H:i', $z['due']) === '10:15') && (bool) array_filter($x, fn($z) => $z['a'] === 'fu' && $z['p'] === 'old' && date('H:i', $z['due']) === '10:00'), 'a finished job: aftercare right away, the follow-up two days later');
+$nl = oaFromTemplate($lib['monthly-newsletter'], 't'); $nl['id'] = 'nl'; $nl['state'] = 'Shadow';
+$x1 = oaEval($W, [$nl], $fj, '2026-12-01', []); t(count($x1) === 2 && !array_filter($x1, fn($z) => $z['p'] === 'nojob'), 'the monthly newsletter goes on the 1st to customers only (people with a job)');
+t(oaEval($W, [$nl], $fj, $today, []) === [], 'and on no other day');
+$Wp = $W; $Wp['publicName'] = 'Trading Name';
+$mp = oaMessage($Wp, $A[0], $A[0]['steps'][0], ['v' => 1, 'subject' => 'From {company}', 'blocks' => []], ['id' => 'x', 'email' => 'x@example.com']);
+t($mp['subject'] === 'From Trading Name' && str_contains($mp['html'], 'Trading Name') && !str_contains($mp['html'], 'Test club') && str_contains($mp['headers']['From'], 'Test club') === ($W['sending']['fromName'] === 'Test club'), '{company} and the footer use the name customers see');
+
 /* ---- the email */
 $v = ['v' => 3, 'subject' => 'Hi {first_name} <b>', 'pre' => 'Pre & text', 'blocks' => [['t' => 'text', 'h' => true, 'v' => 'Welcome'], ['t' => 'text', 'v' => "Hi {first_name},\n\nLine <script>x</script>"], ['t' => 'button', 'label' => 'Go', 'link' => 'https://example.com/go?a=1&b=2']]];
 $m = oaMessage($W, $A[0], $A[0]['steps'][0], $v, ['id' => 'ann', 'email' => 'ann@example.com', 'first_name' => ''], []);

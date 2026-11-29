@@ -32,7 +32,7 @@ const post = (action, body) => api(action, Object.assign({w: WS}, body));
 function toast(t) { const el = $('#toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 3200) }
 const fail = e => { if (e.message !== 'signin') toast(e.message) };
 const when = ts => ts ? new Date(ts * 1000).toLocaleString('en-US', {timeZone: V ? V.ws.tz : undefined, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'}) : '–';
-const fmtH = h => (h % 12 || 12) + ':00 ' + (h < 12 ? 'am' : 'pm');
+const fmtH = h => h < 0 ? 'right away' : (h % 12 || 12) + ':00 ' + (h < 12 ? 'am' : 'pm');
 const byId = id => V.automations.find(a => a.id === id);
 const can = k => !!(V && V.me.can[k]);
 const cur = s => s.versions[s.versions.length - 1] || {v: 0, subject: '', pre: '', blocks: []};
@@ -102,7 +102,7 @@ function numsRow() {
 function drawList() {
   const A = V.automations;
   const R = A.filter(a => (!F.st || statusOf(a) === F.st) && (!F.q || (a.name + ' ' + a.desc).toLowerCase().includes(F.q.toLowerCase())));
-  const off = !V.ws.on ? '<p class="wk">This workspace is <b>off</b>: nothing runs for it, not even the shadow. ' + (can('settings') ? 'Switch it on in <a href="#/settings">Settings</a> when the client is ready.' : '') + '</p>' : '';
+  const off = (V.ws.note ? '<p class="wk">' + esc(V.ws.note) + '</p>' : '') + (!V.ws.on ? '<p class="wk">This workspace is <b>off</b>: nothing runs for it, not even the shadow. ' + (can('settings') ? 'Switch it on in <a href="#/settings">Settings</a> when the client is ready.' : '') + '</p>' : '');
   let h = '<div class="lhead"><div class="ph"><h1>Automations</h1><span class="soft">' + A.length + '</span><div class="r">' + (can('edit') ? '<button class="btn" id="newa">New automation</button>' : '') + '</div></div>'
     + '<p class="intro">' + esc(V.ws.name) + '\'s automatic emails, started by what happens in ' + esc((V.connector || {}).name || V.ws.connector.type) + '. Each one runs in shadow first, then waits for approval. Nothing sends in this build.</p>' + off + numsRow() + '</div>';
   h += '<div class="bar"><input id="fq" class="q" type="search" placeholder="Search name or trigger" aria-label="Search" value="' + esc(F.q) + '">'
@@ -133,10 +133,10 @@ async function flip(id) {
 function drOpen(id, tab) { if (!byId(id)) return; drTab = tab || (drId === id ? drTab : 'messages'); drId = id; $('#dr').classList.remove('hide'); $('#drbg').classList.remove('hide'); drDraw(); setTimeout(() => { const x = $('#drx'); if (x) x.focus() }, 0) }
 function drClose(quiet) { if (!drId) return; drId = null; $('#dr').classList.add('hide'); $('#drbg').classList.add('hide'); if (!quiet && location.hash.split('/').length > 2) history.replaceState(null, '', '#/automations'); if (!quiet) drawList() }
 $('#drbg').onclick = () => drClose(); document.addEventListener('keydown', e => { if (e.key === 'Escape' && drId) drClose() });
-const whenText = w => w.rel === 'before' ? (w.days === 1 ? 'The day before' : w.days + ' days before') + ', ' + fmtH(w.hour) : w.days === 0 ? 'The same day, ' + fmtH(w.hour) : w.days === 1 ? 'Next morning, ' + fmtH(w.hour) : 'Day ' + w.days + ', ' + fmtH(w.hour);
+const whenText = w => w.hour < 0 ? (w.days ? w.days + ' day' + (w.days > 1 ? 's' : '') + ' after, at the same time' : 'Right away') : w.rel === 'before' ? (w.days === 1 ? 'The day before' : w.days + ' days before') + ', ' + fmtH(w.hour) : w.days === 0 ? 'The same day, ' + fmtH(w.hour) : w.days === 1 ? 'Next morning, ' + fmtH(w.hour) : 'Day ' + w.days + ', ' + fmtH(w.hour);
 const onceText = o => o === 'ever' ? 'Once per person, ever' : o === 'year' ? 'Once a year per person' : /^days:/.test(o) ? 'At most once every ' + o.slice(5) + ' days' : 'Once per trigger';
 function howRows(a) {
-  const t = a.trigger, T = V.triggers[t.type] + (t.category ? ' (' + t.category + ')' : '') + (t.type === 'checkin' ? ': check-in number ' + t.nth : '');
+  const t = a.trigger, T = V.triggers[t.type] + (t.category ? ' (' + t.category + ')' : '') + (t.type === 'checkin' ? ': check-in number ' + t.nth : '') + (t.type === 'monthly' ? ': day ' + (t.day || 1) : '');
   const au = a.audience, who = (au.plans === 'paid' ? 'People on a paid plan' : au.plans === 'free' ? 'People with no paid plan' : 'Everyone') + (a.kind === 'cold' ? ', cold outreach (no opt-in needed; unsubscribes still win)' : au.consent ? ', opted in to marketing email' : '') + (au.excludeTags.length ? '. Not: ' + au.excludeTags.join(', ') : '') + '. Never anyone unsubscribed or on the suppression list.';
   return [['WHEN', T + '.'], ['WHO', who], ['THEN', a.steps.map(s => s.label + ' (' + whenText(s.when) + ')').join(', then ') + '. ' + onceText(a.once) + '.'], ['EXIT', a.exit.length ? a.exit.map(x => V.exits[x]).join(', or ') + '.' : 'After the last email.']];
 }
@@ -189,6 +189,7 @@ function rulesForm(a) {
     + '<label for="r-trig">Trigger</label><select id="r-trig"' + ed + '>' + opt(t.type, Object.entries(V.triggers)) + '</select>'
     + '<label for="r-cat">Class category</label><input id="r-cat" value="' + esc(t.category || '') + '" placeholder="Words in the category name"' + ed + '>'
     + '<label for="r-nth">Check-in number</label><input id="r-nth" type="number" min="1" max="100" value="' + esc(t.nth || 1) + '"' + ed + '>'
+    + '<label for="r-day">Day of the month</label><input id="r-day" type="number" min="1" max="28" value="' + esc(t.day || 1) + '"' + ed + '>'
     + '<label for="r-plans">Who</label><select id="r-plans"' + ed + '>' + opt(au.plans, [['any', 'Everyone'], ['free', 'No paid plan'], ['paid', 'On a paid plan']]) + '</select>'
     + '<label for="r-tags">Leave out tags</label><input id="r-tags" value="' + esc(au.excludeTags.join(', ')) + '"' + ed + '>'
     + '<label>Consent</label><label class="inl"><input type="checkbox" id="r-consent"' + (au.consent ? ' checked' : '') + ed + ' style="width:auto;height:auto"> Only people opted in to marketing email</label>'
@@ -196,7 +197,7 @@ function rulesForm(a) {
     + '<label for="r-once">How often</label><div class="inl"><select id="r-once"' + ed + '>' + opt(once, [['anchor', 'Once per trigger'], ['ever', 'Once per person, ever'], ['year', 'Once a year'], ['days', 'At most once every…']]) + '</select><input id="r-days" type="number" min="1" max="999" value="' + esc(/^days:/.test(a.once) ? a.once.slice(5) : 90) + '"' + ed + ' style="width:80px"> days</div>'
     + '<label for="r-max">Daily cap</label><div class="inl"><input id="r-max" type="number" min="0" value="' + esc(a.dailyMax) + '"' + ed + ' style="width:100px"> emails a day (0 = no cap)</div></div>';
   h += '<h3 style="font-size:13px;margin:16px 0 6px">Timing</h3>' + a.steps.map((s, i) => '<div class="rulesf" style="margin-bottom:6px"><label>' + esc(s.label) + '</label><div class="inl"><select data-rel="' + i + '"' + ed + '>' + opt(s.when.rel, [['after', 'after the trigger'], ['before', 'before the trigger']]) + '</select>'
-    + '<input type="number" min="0" max="365" data-days="' + i + '" value="' + s.when.days + '"' + ed + ' style="width:70px"> days, at <select data-hour="' + i + '"' + ed + '>' + [...Array(24).keys()].map(x => '<option value="' + x + '"' + (x === s.when.hour ? ' selected' : '') + '>' + fmtH(x) + '</option>').join('') + '</select>'
+    + '<input type="number" min="0" max="365" data-days="' + i + '" value="' + s.when.days + '"' + ed + ' style="width:70px"> days, at <select data-hour="' + i + '"' + ed + '>' + [-1, ...Array(24).keys()].map(x => '<option value="' + x + '"' + (x === s.when.hour ? ' selected' : '') + '>' + fmtH(x) + '</option>').join('') + '</select>'
     + '<label class="inl"><input type="checkbox" data-svc="' + i + '"' + (s.service ? ' checked' : '') + ed + ' style="width:auto;height:auto"> service email</label></div></div>').join('');
   h += '<div class="wk" id="rwk">Would match <b>' + nf(a.week.people) + '</b> this week, with the rules as saved.</div>';
   if (can('edit')) h += '<div class="btnrow"><button class="btn" id="rchk">Check the count</button><button class="btn pri" id="rsave">Save the rules</button></div>' + (['Awaiting approval', 'Approved'].includes(a.state) ? '<p class="hint">Saving changes the rules, so it goes back to Shadow and needs approving again.</p>' : '');
@@ -204,7 +205,7 @@ function rulesForm(a) {
 }
 function readRules(a) {
   const v = id => $(id).value, once = v('#r-once') === 'days' ? 'days:' + Math.max(1, +v('#r-days') || 90) : v('#r-once');
-  return {name: v('#r-name'), kind: v('#r-kind'), trigger: {type: v('#r-trig'), category: v('#r-cat'), nth: +v('#r-nth') || 1}, audience: {plans: v('#r-plans'), excludeTags: v('#r-tags').split(',').map(x => x.trim()).filter(Boolean), consent: $('#r-consent').checked},
+  return {name: v('#r-name'), kind: v('#r-kind'), trigger: {type: v('#r-trig'), category: v('#r-cat'), nth: +v('#r-nth') || 1, day: +v('#r-day') || 1}, audience: {plans: v('#r-plans'), excludeTags: v('#r-tags').split(',').map(x => x.trim()).filter(Boolean), consent: $('#r-consent').checked},
     exit: $$('[data-exit]').filter(x => x.checked).map(x => x.dataset.exit), once, dailyMax: +v('#r-max') || 0,
     steps: a.steps.map((s, i) => ({when: {rel: $('[data-rel="' + i + '"]').value, days: +$('[data-days="' + i + '"]').value || 0, hour: +$('[data-hour="' + i + '"]').value}, service: $('[data-svc="' + i + '"]').checked}))};
 }
@@ -388,7 +389,7 @@ function drawSettings() {
   const adOpt = (v, cold) => S.adapters.filter(x => !cold || x.cold).map(x => '<option value="' + x.id + '"' + (x.id === v ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('');
   let h = '<div class="ph"><h1>Settings</h1><span class="soft">' + esc(W.name) + ' workspace</span></div><p class="intro">' + (own ? 'You own this workspace.' : 'Only the workspace owner changes these.') + '</p><div class="sets">'
     + '<section class="panel wide"><div class="hd"><h2>Workspace</h2><span class="r">' + (W.on ? '<span class="okdot"></span><b>On</b>: the shadow runs' : '<b>Off</b>: nothing runs') + '</span></div><div class="bd"><dl class="kvs">'
-    + '<dt>Name</dt><dd>' + inp('s-name', W.name) + '</dd><dt>Postal address</dt><dd>' + inp('s-addr', W.address, 'Required: it goes in every email') + '</dd><dt>Phone</dt><dd>' + inp('s-phone', W.phone) + '</dd><dt>Time zone</dt><dd>' + inp('s-tz', W.tz) + '</dd>'
+    + '<dt>Name</dt><dd>' + inp('s-name', W.name) + '</dd><dt>Name customers see</dt><dd>' + inp('s-pname', W.publicName, 'Leave empty to use the name above') + '</dd><dt>Postal address</dt><dd>' + inp('s-addr', W.address, 'Required: it goes in every email') + '</dd><dt>Phone</dt><dd>' + inp('s-phone', W.phone) + '</dd><dt>Time zone</dt><dd>' + inp('s-tz', W.tz) + '</dd>'
     + '<dt>Owner may approve</dt><dd><label class="inl"><input type="checkbox" id="s-oma"' + (W.ownerMayApprove ? ' checked' : '') + ro + ' style="width:auto;height:auto"> The owner can approve emails here (off = only the client\'s approver)</label></dd></dl>'
     + (own ? '<div class="btnrow" style="margin-top:10px"><button class="btn" id="s-on">' + (W.on ? 'Switch the workspace off' : 'Switch the workspace on (shadow only)') + '</button></div>' : '') + '</div></section>'
     + '<section class="panel wide" id="rules"><div class="hd"><h2>Sending rules</h2><span class="r soft tiny">Across every automation</span></div><div class="bd"><div class="rules">'
@@ -415,7 +416,7 @@ function drawSettings() {
     + '<h3 style="font-size:13px;margin:12px 0 4px">Before sending can go on</h3><ul class="gate">' + (S.inBuild ? '' : '<li>This build sends nothing: live sending is switched off in the code.</li>') + S.missing.map(x => '<li>' + esc(x) + '</li>').join('') + S.missingCold.map(x => '<li>Cold: ' + esc(x) + '</li>').join('') + '<li>Only Matthew can switch sending on, and each automation must be approved and Live.</li></ul>'
     + '<div class="btnrow" style="margin-top:10px">' + (own ? '<button class="btn" id="x-save">Save sending settings</button>' : '') + (S.canSwitch ? '<button class="btn" id="x-on"' + (!S.on && S.missing.length ? ' disabled title="Not ready: see the list"' : '') + '>' + (S.on ? 'Switch sending off' : 'Switch sending on') + '</button>' : '') + (S.onBy ? '<span class="soft tiny">Last switched by ' + esc(S.onBy) + ', ' + esc(when(S.onAt)) + '</span>' : '') + '</div></div></section>'
     + '<section class="panel"><div class="hd"><h2>Where the people come from</h2></div><div class="bd"><dl class="kvs"><dt>Connector</dt><dd>' + esc((V.connector || {}).name || W.connector.type) + '</dd><dt>Runs</dt><dd>' + esc(W.connector.schedule) + ' · ' + esc((V.connector || {}).where || '') + '</dd><dt>People held</dt><dd>' + nf(V.facts.people) + (V.facts.at ? ', ' + esc(when(V.facts.at)) : '') + '</dd><dt>Never</dt><dd>Changes anything in the client\'s system</dd></dl>'
-    + (W.connector.note ? '<p class="hint">' + esc(W.connector.note) + '</p>' : '') + (W.connector.type === 'csv' && can('edit') ? '<textarea id="csv" rows="4" placeholder="email,first_name,consent,plan,paid,plan_start,created,birth_month,tags"></textarea><button class="btn sm" id="csvb">Upload the list</button>' : '') + '</div></section>'
+    + (W.note ? '<p class="wk">' + esc(W.note) + '</p>' : '') + (W.connector.note ? '<p class="hint">' + esc(W.connector.note) + '</p>' : '') + (W.connector.type === 'csv' && can('edit') ? '<textarea id="csv" rows="4" placeholder="email,first_name,consent,plan,paid,plan_start,created,birth_month,tags"></textarea><button class="btn sm" id="csvb">Upload the list</button>' : '') + '</div></section>'
     + '<section class="panel"><div class="hd"><h2>Never emailed</h2></div><div class="bd"><p class="soft" style="font-size:13px;margin-bottom:8px">Any "no" wins: unsubscribed in the client\'s system, through an email\'s link, bounced or complained elsewhere.</p><dl class="kvs"><dt>By account</dt><dd><b>' + nf(V.suppressed.ids) + '</b></dd><dt>By address</dt><dd><b>' + nf(V.suppressed.emails) + '</b> (kept as a fingerprint, not the address)</dd></dl>'
     + (can('edit') ? '<textarea id="sup" rows="3" placeholder="Paste addresses to add, any separator" style="margin-top:8px"></textarea><div class="btnrow" style="margin-top:6px"><input id="supw" placeholder="Why (e.g. unsubscribed in the old system)"><button class="btn sm" id="supb">Add</button></div>' : '') + '</div></section>'
     + '<section class="panel"><div class="hd"><h2>People and roles</h2></div><div class="bd"><dl class="kvs"><dt>Matthew Sharpe</dt><dd>Owner of every workspace; the only one who can switch sending on</dd>'
@@ -425,7 +426,7 @@ function drawSettings() {
   const v = id => ($(id) || {}).value;
   if ($('#s-save')) $('#s-save').onclick = async () => {
     const colors = {}; $$('[data-col]').forEach(x => colors[x.dataset.col] = x.value); const fb = {}; $$('[data-fbk]').forEach(x => fb[x.dataset.fbk] = x.value);
-    try { await post('settings', {settings: {name: v('#s-name'), address: v('#s-addr'), phone: v('#s-phone'), tz: v('#s-tz'), ownerMayApprove: $('#s-oma').checked, fallbacks: fb,
+    try { await post('settings', {settings: {name: v('#s-name'), publicName: v('#s-pname'), address: v('#s-addr'), phone: v('#s-phone'), tz: v('#s-tz'), ownerMayApprove: $('#s-oma').checked, fallbacks: fb,
       rules: {capOn: $('#s-capon').checked, capN: +v('#s-capn'), capDays: +v('#s-capd'), serviceExempt: $('#s-svc').checked, consentForService: $('#s-csvc').checked, quietFrom: +v('#s-qf'), quietTo: +v('#s-qt')},
       brand: {logo: v('#s-logo'), colors, fontHeading: v('#s-fh'), fontBody: v('#s-fb'), signoff: v('#s-sign'), tagline: v('#s-tag')}}}); await load(true); drawSettings(); toast('Saved.') } catch (e) { fail(e) } };
   if ($('#s-on')) $('#s-on').onclick = async () => { try { await post('wson', {on: !W.on}); await load(true); drawSettings(); toast(W.on ? 'Switched off.' : 'Switched on: the shadow runs. Nothing sends.') } catch (e) { fail(e) } };
