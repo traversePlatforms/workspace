@@ -412,7 +412,7 @@ function worker(E) {
 function api(E, name) {
   let s = fs.readFileSync(path.join(SRC, 'api', name), 'utf8');
   s = s.split('sixfold-data').join(E.data).split('sixfold-private').join(E.priv)
-    .split('sixfold-backup').join(E.api + '-backup').split('filename="sixfold-').join('filename="' + E.api + '-')
+    .split('filename="sixfold-').join('filename="' + E.api + '-')   /* the download's name only. The nightly copies are sixfold-backup-<day>.json.gz in every install's folder (tools/nightly-backup.php), so the list and the fetch keep that name (review 2026-11-29: renamed here, an edition's Backups screen found none of its 31 nightly copies) */
     .split('SIXFOLD_SKIPTRACE').join(E.api.toUpperCase().replace(/-/g, '_') + '_SKIPTRACE')
     .split('SIXFOLD_SMS').join(E.api.toUpperCase().replace(/-/g, '_') + '_SMS')
     .split('SIXFOLD_BILLING').join(E.api.toUpperCase().replace(/-/g, '_') + '_BILLING');

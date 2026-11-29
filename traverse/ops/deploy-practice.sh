@@ -25,7 +25,7 @@ find . -type f | sed 's#^\./##' | sort > ../files.txt; N=$(wc -l < ../files.txt)
 while IFS= read -r f; do md5sum "$f"; done < ../files.txt | sed 's/ \*/  /' | sort -k2 > ../local.md5
 tar czf ../code.tgz -T ../files.txt
 echo "practice code: $N files"
-base64 -w0 ../files.txt | $SG "cd $SITE/public_html && base64 -d > /tmp/pr-$STAMP.txt && L=\$(while read f; do [ -f \"\$f\" ] && echo \"\$f\"; done < /tmp/pr-$STAMP.txt) && { [ -z \"\$L\" ] && echo 'nothing to back up (new)' || { tar czf ~/upload-backups/before-practice-$STAMP.tgz \$L && echo backed-up; }; } ; rm -f /tmp/pr-$STAMP.txt" || { echo "backup FAILED"; exit 1; }
+base64 -w0 ../files.txt | $SG "cd $SITE/public_html && base64 -d > /tmp/pr-$STAMP.txt && L=\$(while read f; do [ -f \"\$f\" ] && echo \"\$f\"; done < /tmp/pr-$STAMP.txt) && { [ -z \"\$L\" ] && echo 'nothing to back up (new)' || { tar czf ~/upload-backups/before-practice-$STAMP.tgz \$L && echo backed-up; }; } ; rc=\$?; rm -f /tmp/pr-$STAMP.txt; exit \$rc" || { echo "backup FAILED"; exit 1; }
 cat ../code.tgz | $SG "~/bin/safe-extract.sh $SITE/public_html -" | sed 's/ \*/  /' | sort -k2 > ../placed.md5 || { echo "upload FAILED"; exit 1; }
 if diff -q ../local.md5 ../placed.md5 > /dev/null; then echo "MD5 MATCH ($N)"; else echo "MD5 MISMATCH"; diff ../local.md5 ../placed.md5 | head; exit 1; fi
 if [ "${1:-}" = "--first" ]; then

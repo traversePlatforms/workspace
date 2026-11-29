@@ -192,7 +192,7 @@ foreach ($leads as $l) {
     }
     /* said no or gave up, in the last 7 days (2026-10-26, Matthew: "include a lost section or people that said no") */
     if ((int) ($l['statusAt'] ?? 0) >= $wk0) {
-        if ($st === 'lost') { $why = ''; foreach (array_reverse((array) ($l['notes'] ?? [])) as $n) { $tx = (string) ($n['note'] ?? ($n['t'] ?? '')); if (preg_match('/not interested[^:]*:s*(.+)$/i', $tx, $mm)) { $why = trim($mm[1], ' .'); break; } } $saidNo[] = [$l, $why]; }
+        if ($st === 'lost') { $why = ''; foreach (array_reverse((array) ($l['notes'] ?? [])) as $n) { $tx = (string) ($n['note'] ?? ($n['t'] ?? '')); if (preg_match('/not interested[^:]*:\s*(.+)$/i', $tx, $mm)) { $why = trim($mm[1], ' .'); break; } } $saidNo[] = [$l, $why]; }
         elseif ($st === 'unreached') $gaveUp++;
     }
     /* how fast the online leads of the last 7 days got their first call, text or email */
