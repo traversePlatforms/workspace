@@ -6,6 +6,9 @@ declare(strict_types=1);
      php cli.php tick [workspace]             the shadow run for today, for every workspace that is ON
      php cli.php ingest <workspace> <source> [--allow-off] < facts.json
                                               keeps a connector's facts. Refused for a workspace that is OFF unless --allow-off.
+     php cli.php poll                         Sixfold app + Traverse facts (read only), then the shadow for every workspace that is on
+     php cli.php connect <ws> <type> [schedule]  connector + shadow run on (sending stays off)
+     php cli.php pollstatus                   one line per polled workspace (for the cloud computer's alerts)
      php cli.php adduser <id> <name> < code   a person who can sign in (code read from a pipe, kept hashed, never printed)
      php cli.php role <id> <workspace> <owner|editor|approver|viewer|none>
      php cli.php check                        what is set up (never a code or a key) */
@@ -29,7 +32,23 @@ if ($cmd === 'ingest') {
     if ($W['connector']['type'] !== $src) { fwrite(STDERR, "this workspace's connector is " . $W['connector']['type'] . "\n"); exit(2); }
     if (empty($W['on']) && !in_array('--allow-off', $a, true)) { fwrite(STDERR, "refused: the workspace is off, so its people are not kept here\n"); exit(3); }
     $raw = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($raw)) { fwrite(STDERR, "not JSON\n"); exit(2); }
-    $r = oaIngest($W, $raw, $src); echo "kept: {$r['people']} people, {$r['compare']} comparison sends, {$r['suppressedNew']} new on the suppression list\n"; exit(0);
+    $r = oaIngest($W, $raw, $src, $src === 'courtreserve'); echo "kept: {$r['people']} people, {$r['compare']} comparison sends, {$r['suppressedNew']} new on the suppression list\n"; exit(0);
+}
+/* the 10-minute poll of the connectors that read this server's own files (Sixfold app, Traverse), then the shadow for every workspace that is on.
+   Started by the cloud computer's outbox-auto-poll timer (SiteGround's cron lives in Site Tools only). Nothing sends. */
+if ($cmd === 'poll') { foreach (oaPoll() as $w => $t) echo "$w: $t\n"; exit(0); }
+/* one line per polled workspace for the cloud computer's alerts: id fails last-ok-unix error */
+if ($cmd === 'pollstatus') { foreach ((array) oaJ('poll-state.json', []) as $w => $x) echo $w, ' ', (int) ($x['fails'] ?? 0), ' ', (int) ($x['ok'] ?? 0), ' ', str_replace(["\n", ' '], ['', '_'], (string) ($x['err'] ?? '')), "\n"; exit(0); }
+/* connect a workspace to its connector and start its SHADOW run (29 Nov 2026, Matthew: "go ahead and start app connections"): connector type and
+   schedule, workspace on, every Draft automation to Shadow. Sending stays off (checked, and forced off). Nothing sends. */
+if ($cmd === 'connect') {
+    $W = oaWs((string) ($a[2] ?? '')); $type = (string) ($a[3] ?? ''); $sched = (string) ($a[4] ?? 'every 10 minutes');
+    if (!$W || !isset(OA_CONNECTORS[$type])) { fwrite(STDERR, "usage: connect <workspace> <" . implode('|', array_keys(OA_CONNECTORS)) . "> [schedule]\n"); exit(2); }
+    $W['connector']['type'] = $type; $W['connector']['schedule'] = $sched; $W['on'] = true; $W['sending']['on'] = false; oaWsSave($W);
+    $A = array_map('oaAutoDefaults', oaAutos($W['id'])); $n = 0;
+    foreach ($A as &$x) if ($x['state'] === 'Draft') { $x['state'] = 'Shadow'; $x['hist'][] = ['at' => obNow(), 'by' => 'Outbox (connect)', 'what' => 'started the shadow run (works out who it would email; sends nothing)']; $n++; } unset($x);
+    oaAutosSave($W['id'], $A); oaLog($W['id'], ['by' => 'command line', 'what' => "connected to $type ($sched); workspace on for the SHADOW run; $n automations to Shadow; sending off"]);
+    echo "{$W['id']}: connector $type ($sched), shadow on, $n automations to Shadow, sending off\n"; exit(0);
 }
 if ($cmd === 'adduser') {
     $id = (string) ($a[2] ?? ''); $name = trim((string) ($a[3] ?? ''));

@@ -187,10 +187,10 @@ function oaAnchors(array $W, array $a, array $p): array {
             $m = (int) ($p['birth_month'] ?? 0); if ($m < 1 || $m > 12) break;
             $y = (int) oaDay($W); foreach ([$y - 1, $y, $y + 1] as $yy) $o[] = ['at' => oaAt($W, sprintf('%04d-%02d-01', $yy, $m), 0), 'ctx' => []]; break;
         case 'job_done':   /* a job finished (a lawn service, an install): one anchor per job */
-            foreach ((array) ($p['jobs'] ?? []) as $j) if ($x = oaTs($W, $j['done'] ?? null)) $o[] = ['at' => $x, 'ctx' => []];
+            foreach ((array) ($p['jobs'] ?? []) as $j) if ($x = oaTs($W, $j['done'] ?? null)) { $no = []; foreach ((array) ($j['no'] ?? []) as $n) $no[(string) ($n['k'] ?? '')] = (string) ($n['why'] ?? 'not sent for this job'); $o[] = ['at' => $x, 'ctx' => ['_no' => $no]]; }
             break;
         case 'monthly':    /* the same day each month, for customers (anyone with a job or a paid plan) */
-            if (empty($p['jobs']) && empty(((array) ($p['plan'] ?? []))['paid'] ?? null)) break;
+            if (empty($t['all']) && empty($p['jobs']) && empty(((array) ($p['plan'] ?? []))['paid'] ?? null)) break;
             $dd = max(1, min(28, (int) ($t['day'] ?? 1))); $m0 = new DateTimeImmutable(substr(oaDay($W), 0, 7) . '-01 12:00:00', new DateTimeZone('UTC'));
             foreach ([-1, 0, 1] as $k) $o[] = ['at' => oaAt($W, $m0->modify(($k >= 0 ? '+' : '') . $k . ' month')->format('Y-m-') . sprintf('%02d', $dd), 0), 'ctx' => []];
             break;
@@ -246,6 +246,7 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
         elseif (array_intersect($c['exc'], array_map('strtolower', (array) ($p['tags'] ?? [])))) $why = implode(', ', array_intersect(array_map('strtolower', (array) ($p['tags'] ?? [])), $c['exc'])) . ' account';
         elseif ($a['audience']['plans'] === 'free' && $paid && $a['trigger']['type'] !== 'plan_start') $why = 'on a paid plan';
         elseif ($a['audience']['plans'] === 'paid' && !$paid) $why = 'not on a paid plan';
+        if ($why === null && isset($c['ctx']['_no'][(string) $a['compareKey']])) $why = $c['ctx']['_no'][(string) $a['compareKey']];
         if ($why === null) foreach ((array) $a['exit'] as $ex) {
             if ($ex === 'paid_plan' && $paid && $planStart > $c['anchor'] && $a['trigger']['type'] !== 'plan_start') { $why = 'left the flow: started a paid plan'; break; }
             if ($ex === 'booked_class') foreach ((array) ($p['bookings'] ?? []) as $b) if ((oaTs($W, $b['start'] ?? null) ?? 0) > $c['anchor']) { $why = 'left the flow: booked a class'; break 2; }
@@ -267,7 +268,7 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
         if ($why === null && (int) $a['dailyMax'] > 0 && ($autoCount[$a['id']] ?? 0) >= (int) $a['dailyMax']) $why = 'over this automation\'s daily cap';
         if ($why === null) { if (!($svc && !empty($R['serviceExempt']))) $todayCount[$pid] = ($todayCount[$pid] ?? 0) + 1; $autoCount[$a['id']] = ($autoCount[$a['id']] ?? 0) + 1; }
         $rows[] = ['a' => (string) $a['id'], 's' => $c['si'], 'step' => (string) $st['label'], 'p' => $pid, 'first' => (string) ($p['first_name'] ?? ''), 'email' => oaMask((string) ($p['email'] ?? '')),
-            'due' => $c['due'], 'anchor' => $c['anchor'], 'ok' => $why === null, 'why' => $why ?? '', 'svc' => $svc, 'ctx' => $c['ctx']];
+            'due' => $c['due'], 'anchor' => $c['anchor'], 'ok' => $why === null, 'why' => $why ?? '', 'svc' => $svc, 'ctx' => array_diff_key($c['ctx'], ['_no' => 1])];
     }
     return $rows;
 }
@@ -296,6 +297,8 @@ function oaCompare(array $W, array $A, array $F, string $day, array $rows): arra
         $k = (string) ($a['compareKey'] ?? ''); if ($k === '') continue;
         $ours = []; foreach ($rows as $r) if ($r['a'] === $a['id'] && $r['ok']) $ours[$r['p']] = 1;
         $theirs = []; foreach ((array) ($F['compare'] ?? []) as $c) if ((string) ($c['key'] ?? '') === $k && oaDay($W, (int) oaTs($W, $c['at'] ?? null)) === $day) $theirs[(string) $c['p']] = 1;
+        $agg = null; if (!$theirs) foreach ((array) ($F['counts'] ?? []) as $x) if ((string) ($x['key'] ?? '') === $k && (string) ($x['day'] ?? '') === $day) $agg = ($agg ?? 0) + (int) ($x['n'] ?? 0);
+        if ($agg !== null) { $o[$a['id']] = ['key' => $k, 'both' => null, 'onlyOurs' => null, 'onlyTheirs' => null, 'ours' => count($ours), 'theirsCount' => $agg, 'onlyTheirsWhy' => []]; continue; }
         $o[$a['id']] = ['key' => $k, 'both' => count(array_intersect_key($ours, $theirs)), 'onlyOurs' => count(array_diff_key($ours, $theirs)), 'onlyTheirs' => count(array_diff_key($theirs, $ours)),
             'onlyTheirsWhy' => oaWhyNot($rows, $a['id'], array_keys(array_diff_key($theirs, $ours)))];
     }

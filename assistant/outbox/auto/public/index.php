@@ -14,7 +14,7 @@ $v = substr(md5((string) @filemtime(__DIR__ . '/app.js') . (string) @filemtime(_
 <link rel="stylesheet" href="app.css?v=<?= $v ?>">
 </head>
 <body>
-<div class="mockbar" role="note"><b>Nothing sends.</b> Automations run in shadow: they work out who they would email. Sending is switched off in this build.</div>
+<div class="mockbar" role="note"><b>Shadow only: nothing sends.</b> Automations work out who they would email. Sending is switched off in this build and for every workspace.</div>
 <header>
   <a class="logo" href="../"><i aria-hidden="true"></i>Outbox</a>
   <label class="ws" title="Client workspace"><small>Workspace</small><select id="wsel" class="wsel" aria-label="Workspace"></select></label>

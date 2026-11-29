@@ -1,0 +1,11 @@
+[Unit]
+Description=Outbox automations 10-minute poll: CourtReserve -> Peak (read only), then the server's Sixfold app + Traverse connectors and the shadow run. Nothing sends. (Matthew 29 Nov 2026)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/yard/main/assistant/outbox/auto/connectors
+Environment=PATH=/home/yard/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=TZ=America/Denver
+ExecStart=/bin/bash /home/yard/main/assistant/outbox/auto/connectors/poll.sh
+TimeoutStartSec=9min
+Nice=10

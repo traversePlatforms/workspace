@@ -98,16 +98,44 @@ const main = async () => {
     process.exit(out.every((x) => x[1] === '' || x[1] === 200) ? 0 : 1);
   }
   if (args.includes('--facts')) {
-    if (!args.includes('--i-mean-it')) { console.error('refused: Peak is not switching from Patch yet, so its members are not read into Outbox. Add --i-mean-it once Matthew says go.'); process.exit(3); }
-    const since = (args.find((a) => a.startsWith('--since=')) || '').slice(8) || addDays(today, -1) + 'T00:00:00';
-    const changed = []; for (let p = 1, n = 1; p <= n && p <= 50; p++) { const r = await cr('/api/v1/member/get', { pageSize: 100, pageNumber: p, createdOrUpdatedFrom: since, includeMarketingConsent: true }); if (!r.ok) process.exit(1); n = r.data?.TotalPages || 1; changed.push(...rows(r.data)); }
-    const ch = await cr('/api/v1/attendancereport/checkin', { checkInStartDate: addDays(today, -1), checkInEndDate: today, includeCourtBooking: true, includeEvents: true }); if (!ch.ok) process.exit(1);
-    const er = await cr('/api/v1/eventregistrationreport/listactive', { eventDateFrom: addDays(today, -1), eventDateTo: addDays(today, 2) }); if (!er.ok) process.exit(1);
-    const have = new Set(changed.map((m) => m.OrganizationMemberId)); const need = new Set();
-    for (const r of rows(ch.data)) if (r.OrganizationMemberId && !have.has(r.OrganizationMemberId)) need.add(r.OrganizationMemberId);
-    for (const r of rows(er.data)) if (r.OrganizationMemberId && !have.has(r.OrganizationMemberId) && PEAK_RULES.classCategory.test(r.EventCategoryName || '')) need.add(r.OrganizationMemberId);
-    for (const id of [...need].slice(0, 300)) { const r = await cr('/api/v1/member/get', { organizationMemberId: id, includeMarketingConsent: true }); if (r.ok) changed.push(...rows(r.data)); }
-    process.stdout.write(JSON.stringify(mapToFacts({ members: changed, checkins: rows(ch.data), regs: rows(er.data), day: today })));
+    if (!args.includes('--i-mean-it')) { console.error('refused: add --i-mean-it (Matthew gave the go for the read-only Peak connection on 29 Nov 2026).'); process.exit(3); }
+    const { readStore, readGz, PULLS } = await import(PULL_LIB);
+    const fs = await import('node:fs');
+    const since = (args.find((a) => a.startsWith('--since=')) || '').slice(8) || addDays(today, -2) + 'T00:00:00';
+    const changed = []; for (let p = 1, n = 1; p <= n && p <= 50; p++) { const r = await cr('/api/v1/member/get', { pageSize: 100, pageNumber: p, createdOrUpdatedFrom: since, includeMarketingConsent: true }); if (!r.ok) { console.error('member/get', r.status); process.exit(1); } n = r.data?.TotalPages || 1; changed.push(...rows(r.data)); }
+    const ch = await cr('/api/v1/attendancereport/checkin', { checkInStartDate: addDays(today, -1), checkInEndDate: today, includeCourtBooking: true, includeEvents: true }); if (!ch.ok) { console.error('checkin', ch.status); process.exit(1); }
+    const er = await cr('/api/v1/eventregistrationreport/listactive', { eventDateFrom: addDays(today, -1), eventDateTo: addDays(today, 2) }); if (!er.ok) { console.error('eventreg', er.status); process.exit(1); }
+    // people worth keeping: something recent happened to them (or they unsubscribed); everyone else is dropped before anything is sent on
+    const t0 = Date.parse(addDays(today, -35) + 'T00:00:00'), t3 = Date.parse(addDays(today, -3) + 'T00:00:00');
+    const active = new Set(); for (const r of rows(ch.data)) if (r.OrganizationMemberId && r.CheckInStatusName === 'Checked-In') active.add(r.OrganizationMemberId);
+    for (const r of rows(er.data)) if (r.OrganizationMemberId && PEAK_RULES.classCategory.test(r.EventCategoryName || '')) active.add(r.OrganizationMemberId);
+    const keep = (m) => active.has(m.OrganizationMemberId) || m.UnsubscribeFromMarketingEmails || Date.parse(m.CreatedDate || 0) >= t3 || Date.parse(m.MembershipStartDate || 0) >= t0;
+    const members = changed.filter(keep); const have = new Set(members.map((m) => m.OrganizationMemberId));
+    // a person looked up in the last day is sent without a fresh lookup (the server keeps their email); only ids and times are kept here
+    const cacheF = (process.env.HOME || '') + '/.local/state/outbox-poll/cr-looked-up.json'; let cache = {}; try { cache = JSON.parse(fs.readFileSync(cacheF, 'utf8')); } catch {}
+    const now = Date.now(); for (const k of Object.keys(cache)) if (now - cache[k] > 864e5) delete cache[k];
+    let looked = 0;
+    for (const id of active) {
+      if (have.has(id)) continue;
+      if (cache[id]) { members.push({ OrganizationMemberId: id, _known: true }); continue; }
+      if (looked >= 60) continue; looked++;
+      const r = await cr('/api/v1/member/get', { organizationMemberId: id, includeMarketingConsent: true }); if (r.ok) { members.push(...rows(r.data)); cache[id] = now; }
+    }
+    fs.mkdirSync(dirname(cacheF), { recursive: true, mode: 0o700 }); fs.writeFileSync(cacheF, JSON.stringify(cache), { mode: 0o600 });
+    // from the nightly pull on this machine (ids only): who was on a paid plan yesterday, check-ins before the window, Patch's sends and its unsubscribes/bounces
+    const snaps = fs.readdirSync(PULLS).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && fs.existsSync(join(PULLS, d, 'courtreserve', 'members.noname.json.gz'))).sort();
+    const snap = snaps.length ? readGz(join(PULLS, snaps[snaps.length - 1], 'courtreserve', 'members.noname.json.gz')) : [];
+    const prevPaid = new Set(snap.filter((m) => PEAK_RULES.paid.test(m.MembershipTypeName || '') && !PEAK_RULES.notPaid.test(m.MembershipTypeName || '') && !PEAK_RULES.staff.test(m.MembershipTypeName || '') && !PEAK_RULES.sponsor.test(m.MembershipTypeName || '') && m.MembershipStatus === 'Active').map((m) => m.OrganizationMemberId));
+    const byPatch = new Map(snap.filter((m) => m.PatchContactId).map((m) => [m.PatchContactId, m.OrganizationMemberId]));
+    const before = new Map(); const w0 = addDays(today, -1);
+    for (const r of readStore('courtreserve/checkins')) if (r.OrganizationMemberId && r.CheckInStatusName === 'Checked-In' && String(r.CheckinDateTime) < w0 && active.has(r.OrganizationMemberId)) before.set(r.OrganizationMemberId, (before.get(r.OrganizationMemberId) || 0) + 1);
+    const p35 = new Date(t0).toISOString();
+    const patch = readStore('patch/messages').filter((m) => m.ev === 'message.out' && (m.at >= p35 || Object.values(m.stats || {}).some(Boolean) && (m.stats.unsubscribed || m.stats.bounced || m.stats.complained || m.stats.dropped)));
+    const f = mapToFacts({ members, checkins: rows(ch.data), regs: rows(er.data), prevPaid, before, patch, byPatch, day: today });
+    for (const p of f.people) { const m = members.find((x) => 'cr-' + x.OrganizationMemberId === p.id); if (m && m._known) { p.email = ''; p.first_name = ''; p.plan = null; p.created = null; p.tags = []; } }
+    f.compare = f.compare.filter((c) => c.at >= p35);
+    process.stdout.write(JSON.stringify(f));
+    console.error('facts: ' + f.people.length + ' people, ' + f.compare.length + ' Patch sends, ' + f.suppress.length + ' Patch no\'s; ' + looked + ' look-ups');
     return;
   }
   console.error('usage: node courtreserve.mjs --check | --facts --i-mean-it [--since=YYYY-MM-DDTHH:MM:SS]'); process.exit(2);

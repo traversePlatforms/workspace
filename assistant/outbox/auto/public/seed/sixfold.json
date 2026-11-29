@@ -1,33 +1,177 @@
 {
  "note": "Sixfold 365 (lawn care and aeration, run by Jen; Matthew is a consultant) as an Outbox automations workspace, SWITCHED OFF (29 Nov 2026). It does NOT replace or touch the Sixfold app's own emails: those keep running as they are (Jen's side). The automations here mirror what the app already sends (aftercare, the two-day follow-up, the newsletter), as DRAFT PLACEHOLDERS, so the two can be compared later. Customers see 365 Aeration & Seeding (the app's From name), never Sixfold. Brand kit from the 365 brand pack (Forest green #2F5D2C, Cream #FFF8EC, Pine black #0E1512; the 365 horizontal logo, resized only). No postal address is in the repo (the app keeps its own on the server), so it is left empty.",
  "workspace": {
-  "id": "aeration365", "name": "Sixfold 365", "publicName": "365 Aeration & Seeding", "tz": "America/Denver", "on": false, "ownerMayApprove": false,
-  "note": "Does not replace or touch the Sixfold app's own emails: aftercare, the two-day follow-up and the newsletter keep going out from the app as they do now (Jen's side). These are copies for comparison only. Off: nothing runs and nothing sends.",
-  "address": "333 W Hampden Ave, Suite 300, Englewood, CO 80110", "phone": "(720) 830-4553",
-  "brand": {"logo": "365-logo-horizontal.png", "logoAlt": "365 Aeration & Seeding", "signoff": "The 365 Aeration & Seeding team", "tagline": "",
-            "fontHeading": "Outfit", "fontBody": "DM Sans",
-            "colors": {"accent": "#2F5D2C", "button": "#2F5D2C", "buttonText": "#FFFFFF", "heading": "#2F5D2C", "text": "#0E1512", "bg": "#FFF8EC"}},
-  "connector": {"type": "none", "schedule": "off", "note": "Sixfold app connector: later (jobs and customers are not read in). The app's own emails are not affected."},
-  "sending": {"adapter": "none", "coldAdapter": "none", "fromName": "365 Aeration & Seeding", "fromEmail": "", "domain": "", "replyTo": ""},
+  "id": "aeration365",
+  "name": "Sixfold 365",
+  "publicName": "365 Aeration & Seeding",
+  "tz": "America/Denver",
+  "on": false,
+  "ownerMayApprove": false,
+  "note": "Does not replace or touch the Sixfold app's own emails: aftercare, the two-day follow-up and the newsletter keep going out from the app as they do now (Jen's side). Shadow only: these work out who they would email, next to what the app actually sent. Nothing sends from here.",
+  "address": "333 W Hampden Ave, Suite 300, Englewood, CO 80110",
+  "phone": "(720) 830-4553",
+  "brand": {
+   "logo": "365-logo-horizontal.png",
+   "logoAlt": "365 Aeration & Seeding",
+   "signoff": "The 365 Aeration & Seeding team",
+   "tagline": "",
+   "fontHeading": "Outfit",
+   "fontBody": "DM Sans",
+   "colors": {
+    "accent": "#2F5D2C",
+    "button": "#2F5D2C",
+    "buttonText": "#FFFFFF",
+    "heading": "#2F5D2C",
+    "text": "#0E1512",
+    "bg": "#FFF8EC"
+   }
+  },
+  "connector": {
+   "type": "none",
+   "schedule": "off",
+   "note": "Sixfold app connector: later (jobs and customers are not read in). The app's own emails are not affected."
+  },
+  "sending": {
+   "adapter": "none",
+   "coldAdapter": "none",
+   "fromName": "365 Aeration & Seeding",
+   "fromEmail": "",
+   "domain": "",
+   "replyTo": ""
+  },
   "samples": [
-   {"id": "s1", "label": "Alex Sample (a lawn customer)", "first_name": "Alex", "email": "alex.sample@example.com"},
-   {"id": "s2", "label": "No first name on file", "first_name": "", "email": "customer.4417@example.com"}]
+   {
+    "id": "s1",
+    "label": "Alex Sample (a lawn customer)",
+    "first_name": "Alex",
+    "email": "alex.sample@example.com"
+   },
+   {
+    "id": "s2",
+    "label": "No first name on file",
+    "first_name": "",
+    "email": "customer.4417@example.com"
+   }
+  ]
  },
- "assets": ["365-logo-horizontal.png"],
+ "assets": [
+  "365-logo-horizontal.png"
+ ],
  "automations": [
-  {"template": "job-aftercare", "id": "aftercare", "over": {"desc": "A lawn job is finished (the app sends this now)", "stepWords": [
-    {"subject": "Your lawn after today: a few tips from {company}", "pre": "", "note": "the Sixfold app's built-in aftercare words (v0), as a DRAFT placeholder", "blocks": [
-      {"t": "text", "v": "[DRAFT PLACEHOLDER: the app's built-in aftercare words. The app's own email keeps sending; this copy is for comparison only.]"},
-      {"t": "text", "v": "Hi {first_name},\n\nThanks for having us! Your lawn is done. A few tips for the next couple of weeks:\n\nLeave the plugs on the lawn. They work back into the grass on their own.\n\nGive the lawn a good watering soon.\n\n[The seed, mowing and fertilizer tips, and the balance or pay line, as the app picks them for each job]\n\nAny questions: call or text (720) 830-4553."}]}]}},
-  {"template": "job-followup", "id": "two-day-follow-up", "over": {"name": "Two-day follow-up", "desc": "Two days after a lawn job (the app sends this now)", "stepWords": [
-    {"subject": "How's the lawn, {first_name}?", "pre": "", "note": "the Sixfold app's built-in follow-up words (v0), as a DRAFT placeholder", "blocks": [
-      {"t": "text", "v": "[DRAFT PLACEHOLDER: the app's built-in two-day follow-up. The app's own email keeps sending; this copy is for comparison only.]"},
-      {"t": "text", "v": "Hi {first_name},\n\nThanks again for having us out. How's the lawn looking? If anything doesn't look right, just reply to this email.\n\n[The new-seed line, the balance line and the crew's notes, as the app picks them]\n\nIf you have a minute, we'd appreciate an honest Google review."},
-      {"t": "button", "label": "Leave a Google review", "link": "[365 Google review link]"}]}]}},
-  {"template": "monthly-newsletter", "id": "newsletter", "over": {"desc": "The 1st of each month, customers only (the app sends this now, each issue approved by Matthew)", "stepWords": [
-    {"subject": "[This month's subject]", "pre": "", "note": "the app's newsletter is written each month; placeholder only", "blocks": [
-      {"t": "text", "v": "[DRAFT PLACEHOLDER: the app writes and sends the newsletter each month (Matthew approves each issue). This copy is for comparison only.]"},
-      {"t": "text", "h": true, "v": "[Headline]"},
-      {"t": "text", "v": "Hi {first_name},\n\n[This month's lawn news and the 10% customer offer]"}]}]}}
+  {
+   "template": "job-aftercare",
+   "id": "aftercare",
+   "over": {
+    "desc": "A lawn job is finished (the app sends this now)",
+    "stepWords": [
+     {
+      "subject": "Your lawn after today: a few tips from {company}",
+      "pre": "",
+      "note": "the Sixfold app's built-in aftercare words (v0), as a DRAFT placeholder",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: the app's built-in aftercare words. The app's own email keeps sending; this copy is for comparison only.]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nThanks for having us! Your lawn is done. A few tips for the next couple of weeks:\n\nLeave the plugs on the lawn. They work back into the grass on their own.\n\nGive the lawn a good watering soon.\n\n[The seed, mowing and fertilizer tips, and the balance or pay line, as the app picks them for each job]\n\nAny questions: call or text (720) 830-4553."
+       }
+      ]
+     }
+    ],
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test",
+      "removed"
+     ],
+     "consent": false
+    }
+   }
+  },
+  {
+   "template": "job-followup",
+   "id": "two-day-follow-up",
+   "over": {
+    "name": "Two-day follow-up",
+    "desc": "Two days after a lawn job (the app sends this now)",
+    "stepWords": [
+     {
+      "subject": "How's the lawn, {first_name}?",
+      "pre": "",
+      "note": "the Sixfold app's built-in follow-up words (v0), as a DRAFT placeholder",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: the app's built-in two-day follow-up. The app's own email keeps sending; this copy is for comparison only.]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nThanks again for having us out. How's the lawn looking? If anything doesn't look right, just reply to this email.\n\n[The new-seed line, the balance line and the crew's notes, as the app picks them]\n\nIf you have a minute, we'd appreciate an honest Google review."
+       },
+       {
+        "t": "button",
+        "label": "Leave a Google review",
+        "link": "[365 Google review link]"
+       }
+      ]
+     }
+    ],
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test",
+      "removed"
+     ],
+     "consent": false
+    }
+   }
+  },
+  {
+   "template": "monthly-newsletter",
+   "id": "newsletter",
+   "over": {
+    "desc": "The 1st of each month, customers only (the app sends this now, each issue approved by Matthew)",
+    "stepWords": [
+     {
+      "subject": "[This month's subject]",
+      "pre": "",
+      "note": "the app's newsletter is written each month; placeholder only",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: the app writes and sends the newsletter each month (Matthew approves each issue). This copy is for comparison only.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "[Headline]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\n[This month's lawn news and the 10% customer offer]"
+       }
+      ]
+     }
+    ],
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test",
+      "removed"
+     ],
+     "consent": false
+    },
+    "trigger": {
+     "type": "monthly",
+     "day": 1,
+     "all": true
+    }
+   }
+  }
  ]
 }

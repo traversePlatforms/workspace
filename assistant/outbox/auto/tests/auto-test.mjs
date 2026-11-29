@@ -41,6 +41,78 @@ ok(!fs.existsSync(path.join(DATA, 'ws', 'surge')), 'no Surge workspace');
 const ing = spawnSync('php', [path.join(AUTO, 'cli.php'), 'ingest', 'peak', 'courtreserve'], { input: '{"people":[]}' }); ok(ing.status === 3 && /off/.test(ing.stderr), 'ingest refuses a workspace that is off');
 ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toString().includes('exists already'), 'seeding again leaves a workspace as it is');
 
+/* ---- the app connectors (29 Nov, read only), on made-up copies of the Sixfold app's and Traverse's files, a fixed clock (17 Nov 2026, 3 pm MT) */
+{
+  const NOW = String(Math.floor(Date.UTC(2026, 10, 17, 22) / 1000)), at = (d, h, m = 0) => Math.floor(Date.UTC(2026, 10, d, h + 7, m) / 1000);
+  const mk = (rel, s) => { const f = path.join(R, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
+  const jl = rows => rows.map(r => JSON.stringify(r)).join('\n') + '\n';
+  mk('sixfold-data/leads/leads.log', jl([
+    { id: 'L1', src: 'a365web', name: 'Ann Example', email: 'ann@example.com', at: at(1, 9) }, { id: 'L2', src: 'door', name: 'Bob Example', email: 'bob@example.com', at: at(1, 9) },
+    { id: 'L3', src: 'a365web', name: 'Cat Example', email: 'cat@example.com', at: at(1, 9) }, { id: 'L4', src: 'meta', name: 'Test Person', email: 'tp@example.com', at: at(1, 9) },
+    { id: 'L5', src: 'a365web', name: 'Eve Example', email: 'eve@example.com', at: at(1, 9) }, { id: 'L6', src: 'a365web', name: 'Gone Example', email: 'gone@example.com', at: at(1, 9) }]));
+  mk('sixfold-data/leads/leadst.log', jl([{ id: 'L1', contact: { email: 'ann.new@example.com' }, by: 'Jen', at: at(2, 9) }, { id: 'L6', undone: 1, at: at(2, 9) }]));
+  mk('sixfold-data/rounds/jobs.log', jl([
+    { id: 'J1', lead: 'L1', crew: 'Brad', date: '2026-11-15', price: 200, pay: { s: 'paid' }, by: 'Jen', at: at(10, 9) }, { id: 'J1', done: { o: 'done', at: at(15, 11) }, by: 'Brad', at: at(15, 11) },
+    { id: 'J2', lead: 'L2', crew: 'Brad', date: '2026-11-15', price: 200, by: 'Jen', at: at(10, 9) }, { id: 'J2', done: { o: 'done', at: at(15, 12) }, by: 'Brad', at: at(15, 12) },
+    { id: 'J3', lead: 'L3', crew: 'Brad', date: '2026-11-17', price: 200, by: 'Jen', at: at(10, 9) }, { id: 'J3', done: { o: 'done', at: at(17, 10) }, by: 'Brad', at: at(17, 10) },
+    { id: 'J5', lead: 'L5', crew: 'Brad', date: '2026-11-15', price: 200, by: 'Jen', at: at(10, 9) }, { id: 'J5', done: { o: 'done', at: at(15, 13) }, funo: true, by: 'Jen', at: at(15, 13) },
+    { id: 'J6', lead: 'L5', crew: 'Brad', date: '2026-11-20', price: 200, by: 'Jen', at: at(10, 9) }]));
+  mk('sixfold-data/customers/customers.log', jl([{ id: 'C1', f: { name: 'Dee Example', email: 'dee@example.com' }, by: 'Jen', at: at(3, 9) }, { id: 'C2', f: { name: 'Ann Example', email: 'ann.new@example.com' }, by: 'Jen', at: at(3, 9) }]));
+  mk('sixfold-data/rounds/newsletter-unsub.json', JSON.stringify({ 'cat@example.com': { at: at(5, 9) } }));
+  mk('sixfold-data/rounds/followup.json', JSON.stringify({ on: true, at: at(1, 0), from: at(1, 0), past: true }));
+  mk('sixfold-data/rounds/a365-mail.log', jl([{ at: at(17, 11), lead: 'L1', job: 'J1', what: 'followup', ok: true, stage: 'sent' }, { at: at(15, 11, 5), lead: 'L1', job: 'J1', what: 'aftercare', ok: true, stage: 'sent' }, { at: at(17, 11), lead: 'L9', job: 'J9', what: 'followup', ok: true, stage: 'sent' }]));
+  mk('sixfold-data/rounds/newsletter-sent-n1.log', jl([{ id: 'x', ok: true, stage: 'sent', at: at(1, 9) }, { id: 'y', ok: true, stage: 'sent', at: at(1, 9, 1) }]));
+  mk('traverse-shared/clients/registry.json', JSON.stringify({ c1a2b3c4d: { admin: 'Ray Roofer', email: 'ray@example.com', company: 'Ray Roofing', plan: 'crew', status: 'live', created: at(17, 9) } }));
+  mk('traverse-c1a2b3c4d-data/rounds/billing.json', JSON.stringify({ status: 'trialing', trial_end: at(23, 10) }));
+  mk('traverse-c1a2b3c4d-data/rounds/leads.log', '{"secret":"their own customer, never read"}\n');
+  mk('traverse-shared/clients/clients.log', jl([{ what: 'mail', subject: 'Finish setting up your Traverse', ok: true, stage: 'sent', at: at(16, 10, 5) }, { what: 'mail', subject: 'Traverse: new sign-up', ok: true, at: at(16, 10, 5) }]));
+  const md5 = d => spawnSync('bash', ['-c', 'cd "' + R + '" && find sixfold-data traverse-shared traverse-c1a2b3c4d-data -type f -exec md5sum {} + | sort']).stdout.toString();
+  const before = md5();
+  const cli = (...x) => spawnSync('php', [path.join(AUTO, 'cli.php'), ...x], { env: { ...process.env, OUTBOX_NOW: NOW } });
+  ok(cli('connect', 'aeration365', 'sixfold-app').status === 0 && cli('connect', 'traverse', 'traverse-app').status === 0, 'connect: Sixfold 365 and Traverse to their app connectors');
+  const pw = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'aeration365', 'workspace.json'), 'utf8'));
+  ok(pw.on === true && pw.sending.on === false && pw.connector.type === 'sixfold-app', 'connected: the shadow runs, sending stays off');
+  ok(JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'aeration365', 'automations.json'), 'utf8')).automations.every(a => a.state === 'Shadow'), 'connected: every automation in Shadow');
+  const poll = cli('poll'); ok(poll.status === 0 && /aeration365: ok/.test(poll.stdout) && /traverse: ok/.test(poll.stdout), 'poll: ' + poll.stdout.toString().replace(/\n/g, ' | '));
+  ok(md5() === before, 'the poll changed nothing in the app\'s or Traverse\'s files (read only)');
+  const sf = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'aeration365', 'people.json'), 'utf8'));
+  const sp = id => sf.people.find(p => p.id === id);
+  ok(sp('sx-L1').email === 'ann.new@example.com' && sp('sx-L1').first_name === 'Ann' && !sp('sx-L6') && sp('sx-L3').unsubscribed && sp('sx-L4').tags.includes('test'), 'Sixfold facts: changed contact, undone lead dropped, newsletter unsubscribe, test names');
+  ok(sp('sxc-C1') && !sf.people.some(p => p.id.startsWith('sxc-') && p.email === 'ann.new@example.com'), 'a customer with no lead is in once; one with the same address as a lead is not twice');
+  ok(sp('sx-L5').jobs.length === 1 && sp('sx-L5').jobs[0].no.some(n => n.k === 'followup' && /Don't send/.test(n.why)), 'only Done jobs; the app\'s Don\'t send comes along');
+  ok(sp('sx-L2').jobs[0].no.some(n => /not a 365 job/.test(n.why)), 'a job that is not a 365 job: no aftercare, no follow-up');
+  ok(!JSON.stringify(sf).includes('Example"') && !JSON.stringify(sf).includes('phone'), 'only first names are kept');
+  const sh = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'aeration365', 'shadow', '2026-11-17.json'), 'utf8'));
+  const row = (a, p) => sh.rows.find(r => r.a === a && r.p === p);
+  ok(row('two-day-follow-up', 'sx-L1')?.ok && sh.compare['two-day-follow-up'].both === 1 && sh.compare['two-day-follow-up'].onlyTheirs === 1, 'follow-up: would send to Ann, and the app sent hers too (matched by person); one only the app sent');
+  ok(row('two-day-follow-up', 'sx-L5') && /Don't send/.test(row('two-day-follow-up', 'sx-L5').why), 'follow-up: the job with Don\'t send is left out, saying so');
+  ok(row('two-day-follow-up', 'sx-L2') && /not a 365 job/.test(row('two-day-follow-up', 'sx-L2').why), 'follow-up: the non-365 job is left out, saying so');
+  ok(row('aftercare', 'sx-L3') && /unsubscribed|suppression/.test(row('aftercare', 'sx-L3').why), 'aftercare: an unsubscribed customer is left out');
+  const sh1 = cli('tick'); const n1 = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'aeration365', 'people.json'), 'utf8')).counts;
+  ok(n1.some(c => c.key === 'newsletter' && c.day === '2026-11-01' && c.n === 2), 'the app\'s newsletter sends come along as counts by day');
+  const tf = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'traverse', 'people.json'), 'utf8'));
+  ok(tf.people.length === 1 && tf.people[0].email === 'ray@example.com' && tf.people[0].first_name === 'Ray' && tf.people[0].plan.paid === false, 'Traverse facts: the client company\'s admin, on a trial');
+  ok(!JSON.stringify(tf).includes('their own customer'), 'Traverse: never a client\'s own data');
+  ok(tf.counts.length === 1 && tf.counts[0].n === 1, 'Traverse: its sign-up emails to buyers, as counts (notes to Matthew left out)');
+  const ts = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'traverse', 'shadow', '2026-11-17.json'), 'utf8'));
+  ok(ts.rows.some(r => r.a === 'trial-onboarding' && r.p === 'tc-c1a2b3c4d'), 'Traverse: the trial onboarding works out its next email for the new client');
+  /* Peak: an incremental connector, merged */
+  ok(cli('connect', 'peak', 'courtreserve', 'every 10 minutes (the cloud computer)').status === 0, 'connect: Peak to CourtReserve');
+  const ing = (o) => spawnSync('php', [path.join(AUTO, 'cli.php'), 'ingest', 'peak', 'courtreserve'], { input: JSON.stringify(o), env: { ...process.env, OUTBOX_NOW: NOW } });
+  ok(ing({ people: [{ id: 'cr-1', email: 'pat@example.com', first_name: 'Pat', email_ok: true, checkins: ['2026-11-16T17:00:00'], checkins_before: 0 }], compare: [], suppress: [{ p: 'cr-9', why: 'bounced in Patch' }] }).status === 0, 'Peak: facts in');
+  ok(ing({ people: [{ id: 'cr-1', email: '', first_name: '', email_ok: false, checkins: ['2026-11-17T09:00:00'] }] }).status === 0, 'Peak: a known person sent again without their details');
+  const pf = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people;
+  ok(pf.length === 1 && pf[0].email === 'pat@example.com' && pf[0].email_ok === true && pf[0].checkins.length === 2, 'the merge keeps their email and consent and adds the new check-in');
+  ok(JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'suppress.json'), 'utf8')).ids['cr-9'], 'Patch\'s bounces go on Peak\'s suppression list');
+  const ps = cli('pollstatus').stdout.toString(); ok(/aeration365 0 \d+/.test(ps) && /traverse 0 \d+/.test(ps), 'pollstatus for the alerts: ' + ps.trim().replace(/\n/g, ' | '));
+  for (const id of ['aeration365', 'traverse', 'peak']) ok(JSON.parse(fs.readFileSync(path.join(DATA, 'ws', id, 'workspace.json'), 'utf8')).sending.on === false, id + ': sending still off');
+  fs.renameSync(path.join(R, 'sixfold-data', 'rounds', 'jobs.log'), path.join(R, 'sixfold-data', 'rounds', 'jobs.log.x'));
+  const pf2 = cli('poll'); const st = JSON.parse(fs.readFileSync(path.join(DATA, 'poll-state.json'), 'utf8'));
+  ok(/aeration365: FAIL/.test(pf2.stdout) && st.aeration365.fails === 1 && st.aeration365.ok > 0, 'a failed poll is counted and logged; the last good one is kept');
+  fs.renameSync(path.join(R, 'sixfold-data', 'rounds', 'jobs.log.x'), path.join(R, 'sixfold-data', 'rounds', 'jobs.log'));
+  cli('poll');
+}
+
 /* ---- the engine, the email and the sender (PHP) */
 const eng = spawnSync('php', [path.join(HERE, 'engine-test.php'), path.join(AUTO, 'lib.php')], { env: { ...process.env, OA_DATA: path.join(R, 'engine-data'), OUTBOX_NOW: String(Math.floor(Date.UTC(2026, 10, 17, 22) / 1000)) } });
 const el = eng.stdout.toString().split('\n'); for (const l of el) { if (l.startsWith('ok ')) pass++; if (l.startsWith('FAIL ')) { failN++; console.log('FAIL (engine):', l.slice(5)); } }
@@ -99,14 +171,14 @@ try {
   ok(s.automations.every(a => a.week && typeof a.week.people === 'number'), 'each automation carries "would match N this week"');
   ok(s.sending.on === false && s.sending.inBuild === false && s.sending.missing.length > 0, 'sending: off, not in this build, and says what is missing');
   const P = (await call('state', null, { w: 'peak' })).j;
-  ok(P.ok && P.ws.on === false && P.me.can.approve === false && P.automations.every(a => a.blockers.length), 'Peak: off; Matthew cannot approve there (only the client\'s approver); every automation still blocked (DRAFT words)');
+  ok(P.ok && P.ws.on === true && P.ws.sending.on === false && P.me.can.approve === false && P.automations.every(a => a.blockers.length), 'Peak: shadow on, sending off; Matthew cannot approve there (only the client\'s approver); every automation still blocked (DRAFT words)');
   ok((await call('state', null, { w: 'nope' })).status === 404, 'an unknown workspace: 404');
   for (const [id, addr] of [['traverse', 'Traverse Platforms'], ['aeration365', '365 Aeration & Seeding']]) {
     const W2 = (await call('state', null, { w: id })).j; const a0 = W2.automations[0], v0 = a0.steps[0].versions[0];
-    ok(W2.ws.on === false && W2.automations.every(a => a.blockers.some(b => /DRAFT|placeholder/i.test(b)) && !a.blockers.some(b => /postal address/.test(b))), id + ': approval blocked by the DRAFT words (address on file since 29 Nov)');
+    ok(W2.ws.on === true && W2.ws.sending.on === false && W2.automations.every(a => a.blockers.some(b => /DRAFT|placeholder/i.test(b)) && !a.blockers.some(b => /postal address/.test(b))), id + ': approval blocked by the DRAFT words (address on file since 29 Nov)');
     const pv2 = (await call('preview', { w: id, a: a0.id, s: 0, subject: v0.subject, pre: v0.pre, blocks: v0.blocks })).j;
     ok(pv2.ok && pv2.text.includes(addr) && !/sixfold/i.test(id === 'aeration365' ? pv2.html + pv2.text + pv2.subject + JSON.stringify(pv2.headers) : '') && pv2.headers['List-Unsubscribe-Post'], id + ': the preview carries the name customers see' + (id === 'aeration365' ? ', never "Sixfold"' : ''));
-    ok((await call('shadow', null, { w: id })).j.none === true, id + ': no shadow run (off)');
+    { const sh = (await call('shadow', null, { w: id })).j; ok(sh.ok && !sh.none && sh.on === true, id + ': the shadow runs (sending off)'); }
   }
   ok((await call('save', { w: 'demo' }, {}, jar, { 'X-OB': '' })).status === 400, 'a POST without X-OB is refused');
 
@@ -139,7 +211,7 @@ try {
   await call('state-to', { w: 'demo', a: 'review', to: 'Awaiting approval' });
   r = await call('state-to', { w: 'demo', a: 'review', to: 'Approved' }); ok(r.j.ok, 'the owner approves where the workspace allows it (Demo club)');
   r = await call('state-to', { w: 'demo', a: 'review', to: 'Live' }); ok(r.status === 409 && /no(ne)?\b|Nothing sends/.test(r.j.error) && r.j.why[0].includes('does not send'), 'Live is refused: there is no sender in this build');
-  r = await call('state-to', { w: 'peak', a: 'google-review', to: 'Shadow' }); ok(r.j.ok, 'Peak: Draft -> Shadow works (the workspace is off, so nothing runs)');
+  ok(P.automations.find(a => a.id === 'google-review').state === 'Shadow', 'Peak: the automations run in Shadow since the connection');
   r = await call('state-to', { w: 'peak', a: 'google-review', to: 'Awaiting approval' }); ok(r.status === 409 && /DRAFT|bracket/.test(r.j.error), 'Peak: the DRAFT placeholder words block approval');
   r = await call('pause', { w: 'demo', a: 'review', paused: true }); ok(r.j.paused === true, 'pause');
   r = await call('comment', { w: 'demo', a: 'review', text: 'Looks good.' }); ok(r.j.ok, 'comment');
@@ -157,13 +229,12 @@ try {
   ok(s.automations.find(a => a.id === 'new-account').blockers.some(x => /postal address/.test(x)), 'no postal address: approval blocked'); await call('settings', { w: 'demo', settings: { address: '100 Example Street, Springfield, CO 80000 (made up)' } });
   r = await call('suppress', { w: 'demo', emails: 'One@Example.com, two@example.com; not-an-address', why: 'unsubscribed in the old system' });
   ok(r.j.added === 2 && !fs.readFileSync(path.join(DATA, 'ws', 'demo', 'suppress.json'), 'utf8').toLowerCase().includes('one@example.com'), 'addresses pasted onto the list are kept as fingerprints');
-  r = await call('wson', { w: 'peak', on: false }); ok(r.j.ok && r.j.on === false, 'the owner can switch a workspace on and off (Peak stays off)');
+  r = await call('wson', { w: 'demo', on: true }); ok(r.j.ok && r.j.on === true, 'the owner can switch a workspace on and off');
 
   /* the shadow readout */
   r = await call('shadow', null, { w: 'demo' }); ok(r.j.ok && Array.isArray(r.j.rows) && r.j.rows.every(x => !/@example\.com$/.test(x.email) || x.email.includes('•••')), 'the readout: rows with masked addresses only');
   ok(Object.keys(r.j.compare).length > 0, 'the readout compares with the old system\'s sends');
-  r = await call('shadow', null, { w: 'peak' }); ok(r.j.none === true && r.j.on === false, 'Peak: no shadow run (the workspace is off)');
-  r = await call('tick', { w: 'peak' }); ok(r.status === 409, 'running Peak by hand is refused while it is off');
+  r = await call('shadow', null, { w: 'peak' }); ok(r.j.ok && r.j.on === true && !JSON.stringify(r.j).includes('pat@example.com'), 'Peak: the shadow runs, and the readout holds no full address');
 
   /* unsubscribe page and brand images */
   const pv = (await call('preview', { w: 'demo', a: 'welcome', s: 0, subject: 'x', blocks: [] })).j;
@@ -220,7 +291,7 @@ try {
     await size(1440, 950);
     await cdp('Page.navigate', { url: BASE + '?w=demo#/automations' });
     ok(await until('document.querySelectorAll(".lt tbody tr").length>=7'), 'the Automations list draws');
-    ok(/Nothing sends/.test(await ev('document.querySelector(".mockbar").textContent')), 'the bar says nothing sends');
+    ok(/nothing sends/i.test(await ev('document.querySelector(".mockbar").textContent')), 'the bar says nothing sends');
     ok(await ev('document.documentElement.scrollWidth<=1440'), 'no sideways scroll at 1440 px');
     await shot('desktop-list');
     await ev('location.hash="#/automations/class-reminder"'); ok(await until('/would match/i.test(document.querySelector("#dr").textContent)'), 'the drawer: "would match N people this week"');
@@ -242,7 +313,7 @@ try {
     ok(!(await ev('document.querySelector("#rbody").textContent')).match(/[a-z]+\.[a-z]+\d+@example\.com/), 'Results shows no full address');
     await ev('location.hash="#/settings"'); ok(await until('/Cold outreach can never go through Amazon SES/.test(document.querySelector("#view").textContent)'), 'Settings: the cold-outreach rule is said plainly'); await shot('desktop-settings');
     ok(await ev('!!document.querySelector("#x-on") && document.querySelector("#x-on").disabled'), 'Settings: the sending switch is there for Matthew, and disabled while not ready');
-    await ev('(()=>{const s=document.querySelector("#wsel");s.value="peak";s.dispatchEvent(new Event("change"))})()'); ok(await until('/is <b>off<\\/b>|is off/.test(document.querySelector("#view").innerHTML) && document.querySelectorAll(".lt tbody tr").length===5'), 'switching to Peak: off, five automations');
+    await ev('(()=>{const s=document.querySelector("#wsel");s.value="peak";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr").length===5 && /Shadow only: nothing sends/.test(document.body.textContent)'), 'switching to Peak: five automations, "Shadow only: nothing sends"');
     await shot('desktop-peak');
     await ev('location.hash="#/edit/new-member-welcome/0"'); ok(await until('!!document.querySelector("#pv iframe") && document.querySelector("#pv iframe").srcdoc.includes("1730 Briargate")', 8000), 'Peak\'s email: its own footer address');
     ok(await ev('document.querySelector("#pv iframe").srcdoc.includes("#23C5E2") && document.querySelector("#pv iframe").srcdoc.includes("#1F3D67")'), 'Peak\'s email: navy text on cyan buttons');

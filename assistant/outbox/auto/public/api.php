@@ -74,7 +74,7 @@ if ($action === 'state') {
         'workspaces' => array_map(fn($id) => ['id' => $id, 'name' => oaWs($id)['name'], 'on' => !empty(oaWs($id)['on'])], $mine),
         'ws' => oaWsPublic($W), 'connector' => OA_CONNECTORS[$W['connector']['type']] ?? null, 'connectors' => OA_CONNECTORS, 'automations' => $autos, 'today' => $today, 'now' => $now,
         'library' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'desc' => $t['desc']], oaLibrary()), 'triggers' => OA_TRIGGERS, 'exits' => OA_EXITS, 'merge' => OA_MERGE, 'states' => OA_STATES,
-        'facts' => ['people' => count((array) ($F['people'] ?? [])), 'at' => (int) ($F['at'] ?? 0), 'source' => (string) ($F['source'] ?? ''), 'compare' => count((array) ($F['compare'] ?? []))],
+        'facts' => ['people' => count((array) ($F['people'] ?? [])), 'at' => (int) ($F['at'] ?? 0), 'source' => (string) ($F['source'] ?? ''), 'compare' => count((array) ($F['compare'] ?? [])), 'counts' => count((array) ($F['counts'] ?? []))],
         'suppressed' => ['ids' => count($S['ids']), 'emails' => count($S['emails'])], 'sending' => oaSendView($W, $U), 'assets' => $assets(), 'days' => array_slice($days, 0, 30),
         'users' => array_values(array_map(fn($u) => ['name' => $u['name'], 'role' => $u['roles'][$wid]], array_filter((array) oaJ('users.json', ['users' => []])['users'], fn($u) => isset($u['roles'][$wid]))))]);
 }
