@@ -16,6 +16,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readStore, addDays } from './pull-lib.mjs';
+import { talkingPoints } from './peak-talking-points.mjs';
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(TOOLS, '..', '..', '..', '..');
@@ -98,6 +99,7 @@ const notFinal = !T.final7d ? '<p class="note">Some measures look a week or more
 const defs = T.metrics.filter((m) => m.note).map((m) => `<li><b>${esc(m.label)}:</b> ${esc(m.note)}</li>`).join('');
 
 const body = `
+${talkingPoints({ esc, shortDay, longDay, week: T.week, ad: grData() })}
 <div class="kpis k4">${tiles}</div>
 <p class="note"><b>${esc(T.weekLabel)}</b>: ${esc(longDay(T.week.from, { day: 'numeric', month: 'short' }))} to ${esc(longDay(T.week.to, { day: 'numeric', month: 'short', year: 'numeric' }))}.
 Week 0 is ${esc(shortDay(Z.week.from))} to ${esc(shortDay(Z.week.to))}, the week before you started (${esc(shortDay(START))}). Normal week = the average week over ${esc(longDay(NORM.from, { month: 'short', year: 'numeric' }))} to ${esc(longDay(NORM.to, { month: 'short', year: 'numeric' }))} (an average day for counts that are a level, like members). Last year = the same week, 364 days earlier.</p>
@@ -112,6 +114,15 @@ ${(T.notAvailable || []).length ? `<div class="sec"><h2>Not in this report yet</
 
 
 // ---- Golden Ring 2027 Meta ad, proof of concept (25 Nov 2026): store/goldenring/daily.json from tools/golden-ring-ad.mjs -----------------
+function grData() {   // this week's and launch-to-date Golden Ring numbers, shared by the talking points and the ad section
+  let G = []; try { G = JSON.parse(fs.readFileSync(path.join(TOOLS, '..', 'data', 'pulls', 'store', 'goldenring', 'daily.json'), 'utf8')); } catch (e) { return null; }
+  if (!G.length) return null;
+  const n = (v) => Number(v || 0), sum = (xs, k) => xs.reduce((a, r) => a + n(r[k]), 0);
+  const wk = G.filter((r) => r.date >= T.week.from && r.date <= T.week.to), upTo = G.filter((r) => r.date <= T.week.to);
+  const pl = upTo.filter((r) => r.players != null), last = pl[pl.length - 1], wkStart = [...pl].reverse().find((r) => r.date < T.week.from);
+  return { wkSpend: sum(wk, 'spend'), wkImpr: sum(wk, 'impressions'), wkClicks: sum(wk, 'linkClicks'), wkLand: sum(wk, 'landingViews'),
+    players: last ? last.players : null, regsWk: last ? last.players - (wkStart ? wkStart.players : 4) : null };
+}
 function grBlock() {
   let G = []; try { G = JSON.parse(fs.readFileSync(path.join(TOOLS, '..', 'data', 'pulls', 'store', 'goldenring', 'daily.json'), 'utf8')); } catch (e) { return ''; }
   if (!G.length) return '';
@@ -125,7 +136,7 @@ function grBlock() {
   const $ = (v) => '$' + v.toFixed(2);
   return `<div class="sec"><h2>Golden Ring 2027 ad (Meta, from 25 Nov)</h2><div class="card"><div class="mrow c6 th"><span>Measure</span><span class="n">This week</span><span class="n">Since launch</span><span class="n"></span><span class="n"></span><span class="n"></span></div>
 ${row('Spend', $(sum(wk, 'spend')), $(sp))}${row('Times shown', sum(wk, 'impressions').toLocaleString(), sum(upTo, 'impressions').toLocaleString())}
-${row('Link clicks', sum(wk, 'linkClicks'), cl)}${row('Registration page loaded', sum(wk, 'landingViews'), lv)}
+${row('Link clicks', sum(wk, 'linkClicks'), cl)}${row('Cost per link click', sum(wk, 'linkClicks') ? $(sum(wk, 'spend') / sum(wk, 'linkClicks')) : '-', cl ? $(sp / cl) : '-')}${row('Registration page loaded', sum(wk, 'landingViews'), lv)}
 ${row('Cost per page load', sum(wk, 'landingViews') ? $(sum(wk, 'spend') / sum(wk, 'landingViews')) : '-', lv ? $(sp / lv) : '-')}
 ${row('Players registered (total on pickleballtournaments.com)', last ? last.players : '-', last ? last.players + ' (was 4 at launch)' : '-')}
 ${row('New registrations', regsWk != null ? regsWk : '-', regs != null ? regs : '-')}
@@ -135,6 +146,7 @@ ${row('Shown in Colorado', all ? Math.round(100 * (rg.Colorado || 0) / all) + '%
 }
 
 const css = `<style>.mrow.c6{grid-template-columns:1fr 84px 84px 84px 84px 84px}.mrow.c6 .txt{grid-column:2 / 7}.kpis.k4{grid-template-columns:repeat(4,1fr)}
+.tps .row{grid-template-columns:190px 1fr}.tps ul.tp{margin:3px 0 5px;padding-left:18px}.tps ul.tp li{margin:1px 0}.tps .v em{display:block;margin-top:3px;font-size:12px}
 .note{color:var(--soft);font-size:12.5px;margin:6px 2px}.defs ul{font-size:11px;color:var(--soft);padding-left:18px;columns:2;column-gap:22px}.defs li{break-inside:avoid;margin-bottom:4px}
 @media print{.mrow.c6{padding:5px 14px}.mrow.c6 .m{font-weight:600}.kpis.k4 .kpi b{font-size:24px}}</style>`;
 let html = page({ title: `Peak weekly report, ${T.weekLabel}`, comment: 'Peak weekly report for Matthew.', tag: 'Peak Pickleball · for Matthew',
