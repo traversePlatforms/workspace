@@ -17,6 +17,12 @@ traverseplatforms.com, on top of the laptop's nightly `pull-server-backup.sh`.
 
 **29 Nov 2026:** `outbox-auto-data/` (Outbox automations) is included whole (Matthew's go).
 
+**29 Nov 2026 (code review):** the desks that keep their data outside `rounds/` were only half covered (their `.log` files, not their
+database and settings). Now whole, like `outbox-auto-data/`: `peak-desk-data/` (desk.sqlite, accounts, booking links, settings),
+`peak-mail-data/` (lists, links, the mailbox sign-in), `post-calendar-data/` (state.json, pages, accounts), `traverse-prospects-data/`
+and `outbox-data/`. About 5 MB more a night. `desk.sqlite` is copied as a file while the desk may be writing; the desk's own `events.log`
+(also in the archive) is the fallback if a night's copy were caught mid-write. A failed monthly upload now shows in the log line.
+
 Verified 22 Nov: the first backup (4,690 files, 32 MB) was downloaded from Azure and decrypted with the laptop key, and all 4,690 files listed.
 
 ## Restore (a day's backup, to look at or to put back)
