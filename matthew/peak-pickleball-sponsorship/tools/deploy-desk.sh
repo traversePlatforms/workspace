@@ -4,7 +4,8 @@
 # What goes: the page (index.html, sw.js and jv-chat.js, minified like before with shared/tools/minify-public.cjs), every api/*.php, the
 # chat code api/jv-lib.php (from shared/jv-chat/), and the J.A.R.V.I.S. server tool jv-tools/jv.php (beside public_html, never served).
 # Only files that differ from the live copy are sent. Before anything is sent, each live file must still be what git <base> (default HEAD)
-# would have uploaded: if someone changed it since, it stops and sends nothing. Then each file is backed up
+# would have uploaded, or what an earlier commit of that file would have (29 Nov: so commits made since the last deploy go up without
+# --base): if someone changed it by hand since, it stops and sends nothing. Then each file is backed up
 # (cp -p to ~/upload-backups/<name>.before-<label>), sent as X.new, checked (php -l), given the old file's mode, moved into place, and the
 # md5 of every file is compared after. Ends "deploy: OK" or "deploy: FAILED ...". --check: compare only, send nothing.
 # The data (peak-desk-data/) is never touched. On the cloud J.A.R.V.I.S. machine it refuses unless that machine holds the write turn.
@@ -39,11 +40,26 @@ done
 md5of() { [ -f "$1" ] && md5sum "$1" | cut -d' ' -f1 || echo none; }
 REMOTE=""; for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"; REMOTE="$REMOTE $dst"; done
 LIVE=$($SG "cd $SITE && for f in$REMOTE; do if [ -f \"\$f\" ]; then md5sum \"\$f\"; else echo \"none \$f\"; fi; done" < /dev/null) || { echo "deploy: FAILED (server not reachable)"; exit 1; }
+# was_committed <source in git> <min|copy> <live md5>: the newest of the last 40 commits (reachable from the base) whose version of that
+# file, built the same way, is the live copy. Prints its short id; fails when none is (then someone changed live by hand).
+was_committed() {
+  local src="$1" how="$2" want="$3" r bn; bn=$(basename "$src")
+  for r in $(git log -n 40 --format=%h "$BASE" -- "$src" 2>/dev/null); do
+    rm -rf "$T/hist"; mkdir -p "$T/hist/src" "$T/hist/out"
+    git show "$r:$src" > "$T/hist/src/$bn" 2>/dev/null || continue
+    if [ "$how" = min ]; then node shared/tools/minify-public.cjs "$T/hist/src" "$T/hist/out" "$bn" > /dev/null 2>&1 || continue; else cp "$T/hist/src/$bn" "$T/hist/out/$bn"; fi
+    [ "$(md5of "$T/hist/out/$bn")" = "$want" ] && { echo "$r"; return 0; }
+  done
+  return 1
+}
 SEND=(); STOP=0
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   n=$(echo "$dst" | tr '/' '_'); new=$(md5of "$loc"); base=$(md5of "$T/basejv/$n"); live=$(printf '%s\n' "$LIVE" | awk -v d="$dst" '$2==d {print $1}' | head -1); live="${live:-none}"
   if [ "$new" = "$live" ]; then continue; fi
-  if [ "$live" != "$base" ]; then echo "  $dst: the live copy ($live) is not what $BASE uploads ($base): changed by someone else since. Stopping."; STOP=1; continue; fi
+  if [ "$live" != "$base" ] && [ "$live" != none ]; then   # 29 Nov: not the base, but an earlier committed version of the same file is still ours (a commit made since the last deploy)
+    was=$(was_committed "$src" "$how" "$live") && { echo "  $dst: live is the version from git $was (older than $BASE)"; base="$live"; }
+  fi
+  if [ "$live" != "$base" ]; then echo "  $dst: the live copy ($live) is not what $BASE uploads ($base) nor any earlier committed version: changed by someone else since. Stopping."; STOP=1; continue; fi
   SEND+=("$e"); echo "  $dst: to send${CHECK:+}"
 done
 [ "$STOP" = 1 ] && { echo "deploy: FAILED (live differs from git $BASE; nothing sent)"; exit 1; }
