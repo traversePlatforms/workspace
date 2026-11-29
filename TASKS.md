@@ -881,6 +881,7 @@ possible, and right now nobody could list those accounts from memory. That's X-1
 - [ ] **SX-77 — Leann G. got no aftercare or follow-up email (8 Nov check).** Her lead was added by hand as "other" with no quote or form, so the app does not count her as a 365 customer. **Matthew is asking Jen;** then: send both by hand and/or change the rule.
 
 - [ ] **SX-80 — Matthew: move the Sixfold 365 Google Business Profile off his Surge email onto his Sixfold email (16 Nov).** It is owned by m.sharpe@surgeftw.com today; review alerts land in the Surge inbox (Mike Crook's 5-star review, 16 Nov).
+- [ ] **SX-81 — Sixfold 365 Google profile into the weekly numbers (Matthew 29 Nov), AFTER SX-80.** Once the ownership move is done, the new owner adds **m.sharpe@traverseplatforms.com as a Manager** on the 365 profile (Business Profile > People and access). No new Google approval is needed: the API approval is for the project, not the business. Then Claude adds a row like Traverse's (shared/tools/eod/server/gbp-week.php finds the profile by its title) to the Sixfold section of the weekly report. Jen runs Sixfold: tell her.
   1. Signed in as the Surge email: Business Profile → ⋮ → Business Profile settings → People and access → Add → the Sixfold email → role **Owner**.
   2. Accept the invite from the Sixfold inbox.
   3. Google only lets someone become **primary owner** after they have been an owner for 7 days. After that week: People and access → Transfer ownership to the Sixfold email.
@@ -931,6 +932,7 @@ possible, and right now nobody could list those accounts from memory. That's X-1
       and fact-check log, draft only — **publishing the post to the live site still needs his go**
       (and the site itself is not launched yet; until then a post goes to staging).
 - [ ] **SG-8 — Move Surge's Facebook page (and Instagram) out of the 365 business portfolio
+- [ ] **SG-10 — Surge Google profile into the weekly numbers (Matthew 29 Nov), after its ownership is sorted.** Whoever owns Surge's Business Profile adds **m.sharpe@traverseplatforms.com as a Manager**; no new Google approval needed. Then Claude adds Surge's views, calls, website clicks and new reviews to the weekly report (gbp-week.php, by title). Read only.
       into Surge's own (Matthew 2026-10-27).** He added Surge to Sixfold's 365 portfolio so Surge
       can post through the same Meta connection (Pipeline system user) for now, because he has
       hit Meta's limit on new business portfolios. Workspace rule: Surge and Sixfold stay
