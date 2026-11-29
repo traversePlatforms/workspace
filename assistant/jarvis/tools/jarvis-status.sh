@@ -48,6 +48,10 @@ BUILDS="$DIR/builds.json"; LATEST="$PBR/ProjectBackup/overnight-latest.txt"
 SG_DEF="bash /c/Users/SURGEI~1/.ssh/sg.sh trav"; [ -f /c/Users/SURGEI~1/.ssh/sg.sh ] || SG_DEF="bash $HOME/jarvis/bin/sg.sh trav"   # off the laptop: the VM's own wrapper
 SG="${JARVIS_SG:-$SG_DEF}"
 DEST='~/www/traverseplatforms.com/assistant-private/data/jarvis'
+# 29 Nov: one caller at a time. Several builders report every few minutes and the overnight check pushes too; two at once read and
+# rewrote builds.json together (a half-written list read as empty, so the other builds were dropped) and shared the payload files.
+# flock is not in Git Bash, so the laptop runs as before. alert and needs touch no files and do not wait.
+case "${1:-}" in alert|needs) ;; *) if command -v flock > /dev/null 2>&1; then exec 7> "$DIR/status.lock"; flock -w 120 7 || echo "jarvis-status.sh: another call held the list for 2 minutes; going on without the lock" >&2; fi;; esac
 [ -s "$BUILDS" ] || echo '[]' > "$BUILDS"
 
 R0="/c/Users/Matthew sharpe/Desktop/claude test 2"; [ -d "$R0" ] || R0="$(cd "$(dirname "$0")/../../.." && pwd)"
@@ -147,7 +151,7 @@ edit() {   # edit <op> <id> [args...]: the builds list, by node
     else if (op === "done") Object.assign(x, { pct: 100, note: a || "done", state: "done", at: now });
     else if (op === "fail") Object.assign(x, { note: a || "stopped", state: "failed", at: now });
     L = L.filter(r => r.state === "running" || now - (r.at || 0) < 86400 * 2).slice(-20);
-    fs.writeFileSync(f, JSON.stringify(L, null, 1));
+    fs.writeFileSync(f + ".tmp", JSON.stringify(L, null, 1)); fs.renameSync(f + ".tmp", f);   // whole or not at all
   ' "$BUILDS" "$@"
 }
 beat() {   # 19 Nov: the heartbeat, one line; quiet when the server is out of reach (the next one tries again)
