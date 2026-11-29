@@ -10,6 +10,7 @@
 #
 # Each night's archive is ENCRYPTED with age to a public key (~/backup/recipient.txt) before it leaves this machine. The only key that
 # opens it is on the laptop (~/.ssh/jarvis-backup-age.key), not here and not in Azure. Restore: traverse/ops/SERVER-BACKUP-CLOUD.md.
+# 29 Nov 2026 (Matthew): outbox-auto-data/ (Outbox automations: workspaces, automations, suppression fingerprints, demo people) is backed up whole.
 # Keeps daily/ for 30 days and monthly/ (the 1st of the month) for 13 months. Log: ~/backup/backup.log (one line per run).
 # Install on the VM as ~/backup/server-backup.sh; cron 15 9 * * * (2:15 am Colorado).
 set -u -o pipefail
@@ -19,7 +20,7 @@ C=server-backups; R=$(cat "$B/recipient.txt"); W=$(mktemp -d /dev/shm/bk.XXXXXX)
 log() { echo "$(date -u '+%Y-%m-%d %H:%M')Z $*" >> "$LOG"; }
 ok=0
 for try in 1 2 3; do
-  bash "$HOME/jarvis/bin/sg.sh" trav 'cd ~/www/traverseplatforms.com && { find *-private -type f -not -path "assistant-private/data/finance/*"; find *-data -type f \( -name "*.log" -o -path "*/leads/*" -o -path "*/customers/*" -o -path "*/digest/*" -o -path "*/backups/*" -o -path "*/photos/*" -o -path "*/avatars/*" -o -name "training.json" -o -name "goals*.json" -o -name "roof-settings.json" -o -name "company*.json" -o -name "push*.json" \) ! -name "*.lock"; } | tar czf - -T -' > "$W/a.tgz" 2> "$W/err"
+  bash "$HOME/jarvis/bin/sg.sh" trav 'cd ~/www/traverseplatforms.com && { find *-private -type f -not -path "assistant-private/data/finance/*"; find *-data -type f \( -name "*.log" -o -path "*/leads/*" -o -path "*/customers/*" -o -path "*/digest/*" -o -path "*/backups/*" -o -path "*/photos/*" -o -path "*/avatars/*" -o -name "training.json" -o -name "goals*.json" -o -name "roof-settings.json" -o -name "company*.json" -o -name "push*.json" -o -path "outbox-auto-data/*" \) ! -name "*.lock"; } | tar czf - -T -' > "$W/a.tgz" 2> "$W/err"
   if [ -s "$W/a.tgz" ] && tar tzf "$W/a.tgz" > "$W/list" 2>/dev/null; then ok=1; break; fi
   sleep 120
 done

@@ -15,6 +15,8 @@ traverseplatforms.com, on top of the laptop's nightly `pull-server-backup.sh`.
 | Watched by | the laptop's overnight check (2c): a problem if the last run isn't "ok" or is over 30 hours old; it turns the J.A.R.V.I.S. globe red |
 | Log | `~/backup/backup.log` on the VM, one line per night |
 
+**29 Nov 2026:** `outbox-auto-data/` (Outbox automations) is included whole (Matthew's go).
+
 Verified 22 Nov: the first backup (4,690 files, 32 MB) was downloaded from Azure and decrypted with the laptop key, and all 4,690 files listed.
 
 ## Restore (a day's backup, to look at or to put back)
