@@ -99,8 +99,9 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;                       /* writes go straight through; the page queues them */
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;        /* map tiles, fonts, Leaflet: the browser's own cache */
+  if (req.headers.get('X-View-As')) return;               /* looking through someone's eyes: never kept, never answered from what is kept (review 2026-11-29: their answers were saved under the super admin's own addresses) */
   if (req.mode === 'navigate' && url.pathname.startsWith(new URL('./', self.location).pathname)) {
-    if (/quote\.html$/.test(url.pathname)) return;        /* the quote tool stays online-only */
+    if (/\/(quote|q|sign|practice-pay)\.html$/.test(url.pathname)) return;   /* the quote tool and the customer's own pages stay online-only (review 2026-11-29: opening a customer's quote page saved it as the app's offline page) */
     e.respondWith(networkFirst(e, req, SHELL_V, './', false));
     return;
   }
