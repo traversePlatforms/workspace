@@ -381,7 +381,7 @@ function socialIn(r) {
   const sum = (f) => ads.reduce((s, a) => s + (f(a) || 0), 0);
   const covered = r.from >= SOC.adsFrom && r.to <= (folLatest ? addDays(folLatest.date, -1) : '0000');
   const spend = covered ? round(sum((a) => a.spend), 2) : null, link = covered ? sum((a) => a.actions.link_click) : null, lp = covered ? sum((a) => a.actions.landing_page_view) : null;
-  const leads = covered ? sum((a) => (a.actions.lead || 0) + (a.actions['onsite_conversion.lead_grouped'] || 0)) : null;
+  const leads = covered ? sum((a) => a.actions.lead ?? a.actions['onsite_conversion.lead_grouped'] ?? 0)   /* 29 Nov: not the sum; "lead" already holds the form leads */ : null;
   const posts = (rows, from) => (from && r.from >= from ? rows.filter((p) => p.date >= r.from && p.date <= r.to) : null);
   const fp = posts(mPosts, SOC.postsFrom), ip = posts(mIgMedia, SOC.igMediaFrom);
   const prev = { from: addDays(r.from, -7), to: addDays(r.from, -1) };

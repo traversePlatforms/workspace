@@ -75,7 +75,7 @@ for (const [ent, a] of Object.entries(ASSETS)) {
       if (r.error) { out.problems.push(`${ent} ads ${k}: ${r.error}`); out[ent][k].adSpend = null; continue; }
       const x = (r.data && r.data[0]) || {}, act = Object.fromEntries((x.actions || []).map((y) => [y.action_type, Number(y.value)]));
       out[ent][k].adSpend = x.spend ? Number(x.spend) : 0;
-      out[ent][k].adLeads = (act.lead || 0) + (act['onsite_conversion.lead_grouped'] || 0);
+      out[ent][k].adLeads = act.lead ?? act['onsite_conversion.lead_grouped'] ?? 0;   // 29 Nov: not the sum. Meta's "lead" already holds the on-Facebook form leads (lead_grouped): the sum counted every form lead twice (23 leads read as 46)
       out[ent][k].adLinkClicks = act.link_click || 0;
     }
   }
