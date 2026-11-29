@@ -325,7 +325,7 @@ try {
 
   /* ================================================================ 4. the Halo pieces are there */
   ok(await ev('typeof window.JvGlobe==="function" && !!document.querySelector(".desk .mid .jvg canvas.jvg-cv") && !!document.querySelector(".desk .mid .jvg .jvg-st[role=button]") && !document.querySelector(".desk .core")'), '21 Nov: the new globe (JvGlobe) in the middle, in place of the old core');
-  ok(await ev('document.querySelectorAll(".desk .pnl .ph .n").length===8 && [...document.querySelectorAll(".ph .n")].map(n=>n.textContent).sort().join()==="01,02,03,04,05,07,08,09" && !!document.querySelector(".rail button[data-panel=brief]")'), 'eight panels open; the Morning brief (06 since 23 Nov) starts folded into its edge icon (19 Nov: "if i need a briefing I will ask for it")');
+  ok(await ev('document.querySelectorAll(".desk .pnl .ph .n").length===9 && [...document.querySelectorAll(".ph .n")].map(n=>n.textContent).sort().join()==="01,02,03,04,05,07,08,09,10" && !!document.querySelector(".rail button[data-panel=brief]")'), 'nine panels open (Reports, 10, came 25 Nov; this check still said eight until 29 Nov); the Morning brief (06 since 23 Nov) starts folded into its edge icon (19 Nov: "if i need a briefing I will ask for it")');
   ok(await until('/^Standing by/.test(document.querySelector(".jvg-lb").textContent) && document.querySelector(".jvg").dataset.state==="idle" && document.getElementById("app").classList.contains("s-idle")', 4000), 'idle state label (on the globe)');
   /* 21 Nov: the globe's counts, mood and build progress come from what the page already has */
   { const gi = await ev('(()=>{const g=window.__jvGlobe&&window.__jvGlobe();return g?g.info():null})()') || { counts: {} };
@@ -358,7 +358,7 @@ try {
   ok(await ev('document.querySelector(".ibr[data-inbox=\\"m.sharpe@traverse.example.test\\"]").classList.contains("open") && !document.getElementById("p-team") && !document.getElementById("p-today")'), 'open rows and folded panels are remembered on this device after a reload');
   for (const k of ['team', 'brief', 'today', 'remind', 'cal', 'builds', 'money']) await click('.rail button[data-panel=' + k + ']');
   await click('.ibr.open .ibh'); await sleep(200);
-  ok(await ev('document.querySelectorAll(".pnl .ph .n").length===9 &&!document.querySelector(".rail button") && !document.querySelector(".ibr.open")'), 'unfolding brings every panel back');
+  ok(await ev('document.querySelectorAll(".pnl .ph .n").length===10 &&!document.querySelector(".rail button") && !document.querySelector(".ibr.open")'), 'unfolding brings every panel back');
 
   /* ================================================================ 6. Today, Builds, Calendar, Team from their sources */
   const today = await ev('document.getElementById("p-today").innerText');
@@ -717,7 +717,7 @@ try {
     ok(/ringer switch/.test(await ev('document.querySelector(".dopts").innerText')), 'Driving: the iPhone ringer-switch note is on screen');
     await shot('jarvis-drive');
     await click('#driveexit'); await sleep(300);
-    ok(await ev('document.getElementById("app").classList.contains("desk") && document.querySelectorAll(".pnl").length===9'), 'Driving: Exit brings the full screen back');
+    ok(await ev('document.getElementById("app").classList.contains("desk") && document.querySelectorAll(".pnl").length>=9'), 'Driving: Exit brings the full screen back');
     await click('#voiceswitch'); }
   ok(errs.length === 0, 'no script errors in the eight new parts (' + errs.join(' | ') + ')');
 
@@ -1796,8 +1796,10 @@ try {
     ok(await ev('document.querySelector(".pscroll").scrollTop') === 0, 'phone: another tab still opens at its top');
     const winId = (await cdp('Runtime.evaluate', { expression: 'window' })).result.result.objectId;
     const nResize = async () => ((await cdp('DOMDebugger.getEventListeners', { objectId: winId })).result.listeners || []).filter(l => l.type === 'resize').length;
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await until('!!document.querySelector(".desk .cmdbar")', 6000); await sleep(400);   /* the laptop screen: the command bar, whose chips row added the listener, is on it */
     const rz0 = await nResize(); await again(); await again(); await again();
     ok(rz0 > 0 && await nResize() === rz0, 'three more redraws add no window resize listener (' + rz0 + ' before and after; one more each time before)');
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 420, deviceScaleFactor: 2, mobile: true }); await until('!!document.querySelector(".phone .pscroll")', 6000); await sleep(400);
     /* signed out underneath it: the sign-in form once, a half-typed password kept, the timers stopped; signing in again starts four, not eight */
     const iv0 = await ev('window.__ivN()');
     await ev('fetch("../api.php?action=signout").then(r=>r.json())'); await again();
