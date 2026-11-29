@@ -119,14 +119,18 @@ while IFS='|' read -r n t r; do [ -z "$n" ] && continue
 done <<< "$TASKS"
 GD=$(tail -1 "$LOGDIR/gdrive.log" 2>/dev/null); say "  info  Drive backup log: ${GD:-none}"
 # 4b. 23 Nov: the cloud computer's own timers (the jobs moved off the laptop, traverse/ops/runs-on-vm.txt)
-if [ $ONVM = 1 ]; then for u in $(systemctl --user list-unit-files 'traverse-*.timer' 'jarvis-*.timer' --no-legend 2>/dev/null | awk '{print $1}'); do
+#     29 Nov: Peak's nightly pull and weekly report too (a failed pull only wrote to its own log). The Outbox poll alerts by itself.
+if [ $ONVM = 1 ]; then for u in $(systemctl --user list-unit-files 'traverse-*.timer' 'jarvis-*.timer' 'peak-*.timer' --no-legend 2>/dev/null | awk '{print $1}'); do
   sv=${u%.timer}.service; res=$(systemctl --user show "$sv" -p Result --value 2>/dev/null); last=$(systemctl --user show "$sv" -p ExecMainExitTimestamp --value 2>/dev/null)
   if [ -z "$last" ] || [ "$last" = n/a ]; then ok "${u%.timer}: not run yet"; elif [ "$res" = success ]; then ok "${u%.timer}: last run ${last% *} ok"; else bad "${u%.timer}: last run ${last% *} ended: $res (journalctl --user -u $sv)"; fi
 done; fi
 
 # 5. This computer's disk
 # throwaway Chrome profiles from test and print scripts (cdp-*), more than a day old (2026-10-25: 10,717 had piled up, about 170 GB)
-SWEPT=$(find "$LOCALAPPDATA/Temp" -maxdepth 1 -type d -name 'cdp-*' -mtime +1 2>/dev/null | head -2000 | while IFS= read -r d; do rm -rf "$d" 2>/dev/null && echo x; done | wc -l)
+# 29 Nov: on the cloud computer they land in /tmp under several names (2.6 GB more than a day old on a 90% full disk; the system only clears /tmp after 30 days)
+SWEEP=("$LOCALAPPDATA/Temp" -maxdepth 1 -type d -name 'cdp-*' -mtime +1)
+[ $ONVM = 1 ] && SWEEP=(/tmp -maxdepth 1 -type d -user "$(id -un)" \( -name 'cdp*' -o -name 'com.google.Chrome.*' -o -name '.com.google.Chrome.*' -o -name 'jarvischrome-*' -o -name 'oachrome*' -o -name 'md2pdf*' -o -name 'eod-chrome-*' \) -mtime +1)
+SWEPT=$(find "${SWEEP[@]}" 2>/dev/null | head -2000 | while IFS= read -r d; do rm -rf "$d" 2>/dev/null && echo x; done | wc -l)
 [ "$SWEPT" -gt 0 ] && say "  info  removed $SWEPT old test-browser folders from Temp"
 DFP=/c; [ -d /c ] || DFP="$REPO"   # 23 Nov: laptop or VM
 FREE=$(df -Pm "$DFP" | awk 'NR==2{print int($4/1024)}'); DL="C:"; [ -d /c ] || DL="disk"; [ "$FREE" -lt 20 ] && bad "$DL has only ${FREE} GB free" || ok "$DL ${FREE} GB free"
@@ -136,7 +140,10 @@ JP=$(bash "$REPO/traverse/ops/pull-job-photos.sh" 2>&1 | tail -1)
 case "$JP" in *FAILED*) bad "$JP";; *) say "  info  $JP";; esac
 
 # 7. The cloud machine's stages: copy back, build and upload each one when it finishes (2026-10-26)
-CF=$(bash "$REPO/traverse/ops/run-cloud-finishers.sh" 2>&1 | tail -1)
+# 29 Nov: only on the laptop. Its record of finished stages is the laptop's; here the list looked unstarted ("waiting for layers") and
+# every check tried to reach the old build machine with a key that is not on this one.
+if [ $ONVM = 1 ]; then CF="cloud finish: runs on the laptop (its record of finished stages is not on the cloud computer)"; else
+CF=$(bash "$REPO/traverse/ops/run-cloud-finishers.sh" 2>&1 | tail -1); fi
 case "$CF" in *FAILED*) bad "$CF";; *) say "  info  $CF";; esac
 
 # 8. Website visitors since the site opened, bots and our own visits left out (2026-10-31, Matthew: "how many website views have we had").
@@ -176,6 +183,8 @@ case "$PM" in *"NEEDS RECONNECT"*) bad "$PM";; "") ;; *) say "  info  $PM";; esa
 
 say "  => $( [ $BAD = 0 ] && echo 'all fine' || echo "$BAD problem(s)")"
 printf '%s' "$OUT" >> "$LOG"; printf '%s' "$OUT" > "$LATEST"; printf '%s' "$OUT"
+# 29 Nov: the log is kept to about a month (it grew ~130 KB a day, for good)
+[ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 6000000 ] && tail -c 4000000 "$LOG" > "$LOG.tmp" && mv -f "$LOG.tmp" "$LOG"
 
 # 13. J.A.R.V.I.S. (2026-11-18, the merged page): this run's ok count and PROBLEM lines, and the builds list, go up to the Assistant's private
 # data, so the page's Today panel and "Laptop online" stay current. Source: assistant/jarvis/tools/jarvis-status.sh (one SSH call).
