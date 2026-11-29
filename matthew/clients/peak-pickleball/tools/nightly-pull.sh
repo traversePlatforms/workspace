@@ -17,7 +17,9 @@ mkdir -p "$PULLS/$DAY"
 
 # one run at a time
 exec 9>"$PULLS/.nightly.lock"
-if ! flock -n 9; then echo "$(date -Is) SKIP another pull is still running" >> "$LOG"; exit 75; fi
+# 29 Nov: waits up to 30 s. The Outbox poll tests this lock for an instant every 10 minutes (poll.sh); starting in that instant used to
+# read as "another pull is still running" and the whole night's pull was skipped.
+if ! flock -w 30 9; then echo "$(date -Is) SKIP another pull is still running" >> "$LOG"; exit 75; fi
 
 NODE="$(command -v node || echo /usr/bin/node)"
 start=$(date +%s)
