@@ -161,7 +161,7 @@ try {
   const oCo = await O.call('admin', 'company'); t(oCo.ok && !(oCo.company.features || {}).measure, 'that install\u2019s company says no measure feature');
 
   /* ---------------- the browser ---------------- */
-  const CH = 'C:/Program Files/Google/Chrome/Application/chrome.exe', CP = 9541; prof = mkdtempSync(join(tmpdir(), 'cdp-measure-'));
+  const CH = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), CP = 9541; prof = mkdtempSync(join(tmpdir(), 'cdp-measure-'));
   chrome = spawn(CH, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${CP}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
   let tg; for (let k = 0; k < 60 && !tg; k++) { try { tg = (await (await fetch(`http://127.0.0.1:${CP}/json/list`)).json()).find((x) => x.type === 'page'); } catch {} if (!tg) await sleep(200); }
   const ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((x) => (ws.onopen = x));

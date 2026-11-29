@@ -220,7 +220,7 @@ try {
   r = await req(A + '/api/rounds.php?action=a365words', { headers: { 'X-Outbox-Key': KEY } }); t(r.status === 404, 'an edition answers the words door with 404, key or not');
   mk('sixfold-data/rounds/company.json', JSON.stringify(CO));
   /* ================= 6. the page itself, in headless Chrome: the numbers under the cards, the editor, a live preview ================= */
-  const CHROME = process.env.CHROME || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+  const CHROME = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome');
   if (fs.existsSync(CHROME)) {
     const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'mschrome-')); const ch = spawn(CHROME, ['--headless=new', '--remote-debugging-port=9241', '--user-data-dir=' + prof, '--no-first-run', '--disable-gpu', '--window-size=1280,1400', 'about:blank'], { stdio: 'ignore' });
     let ws;

@@ -121,7 +121,7 @@ try {
   J = await jobsOf(S6, E.id); t(sg.ok && J.length === 1 && J[0].pkg === 'aerate' && J[0].date === D1 && J[0].slot === 's4', 'and signing books its job on the form\u2019s day');
 
   /* ---------------- the browser ---------------- */
-  const CH = 'C:/Program Files/Google/Chrome/Application/chrome.exe', CP = 9531; prof = mkdtempSync(join(tmpdir(), 'cdp-custform-'));
+  const CH = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), CP = 9531; prof = mkdtempSync(join(tmpdir(), 'cdp-custform-'));
   chrome = spawn(CH, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${CP}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
   let tg; for (let k = 0; k < 60 && !tg; k++) { try { tg = (await (await fetch(`http://127.0.0.1:${CP}/json/list`)).json()).find((x) => x.type === 'page'); } catch {} if (!tg) await sleep(200); }
   const ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((x) => (ws.onopen = x));
