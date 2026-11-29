@@ -43,7 +43,9 @@ function mtGet(string $id): ?array {
 }
 function mtPut(array $m): bool {
     $f = mtDir($m['id']) . '/meta.json'; $t = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (@file_put_contents($t, json_encode($m, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX) === false) return false;
+    $j = json_encode($m, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);   /* 29 Nov: never an empty meta.json in the real one's place (store.php jput) */
+    if ($j === false || $j === '') return false;
+    if (@file_put_contents($t, $j, LOCK_EX) !== strlen($j)) { @unlink($t); return false; }
     @chmod($t, 0600); return @rename($t, $f);
 }
 /** read-modify-write one meeting under its lock; $fn returns the new meta, or null to leave it */

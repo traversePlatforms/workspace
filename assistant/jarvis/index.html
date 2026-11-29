@@ -163,12 +163,10 @@ button.li:hover .lt{color:#fff}
 .brain{display:flex;align-items:center;gap:10px;margin-bottom:8px;font:11px "JetBrains Mono",monospace;letter-spacing:.04em;color:var(--mut);min-width:0}
 .brain .bl{display:flex;align-items:center;gap:7px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brain .bl i{width:7px;height:7px;border-radius:50%;background:var(--c);box-shadow:0 0 8px var(--c);flex:none}
-.brain.bdesk .bl i{background:var(--warn);box-shadow:0 0 8px var(--warn)}
 .brain .sw{margin-left:auto;color:var(--c);white-space:nowrap;flex:none;border:1px solid #3ee8ff33;border-radius:999px;padding:3px 10px}
 .brain .sw:hover{background:#3ee8ff10}
 .brain .vo{margin-left:auto}.brain .vo+.sw{margin-left:0}.brain .hf+.sw{margin-left:0}.phone .brain .hf{display:none}.brain .vo.off,.brain .hf.off{color:var(--mut);border-color:#ffffff22}
 .cmdbar{display:flex;align-items:center;gap:10px;border:1px solid #3ee8ff40;background:#04111bcc;border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 0 0 4px #3ee8ff08,0 0 40px #3ee8ff12}
-.brain.bdesk+.cmdbar{border-color:#ffb64855}
 .cmdbar input{flex:1;min-width:0;font-size:14px;color:var(--ink);outline:none;padding:6px 0}
 .cmdbar input::placeholder{color:var(--mut)}
 .ib{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--mut);flex:none}
@@ -1409,7 +1407,6 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
       /* 18 Nov: the Traverse calendar, next 7 days; Connect asks Google for Calendar events on that inbox and comes back here */
       var cerr = new URLSearchParams(location.search).get('err');
       /* 18 Nov fix: inside the hub's frame Google's sign-in answers 403 (it refuses to be framed), so the whole window goes to Google */
-      function connectCal() { apost('connect', { cal: 1, hub: window.top !== window }).then(function (r) { if (!r.ok) { alert(r.error || ('Could not start the connect (' + (r._status || '?') + ').')); return; } try { window.top.location.href = r.url; } catch (e) { var w = window.open(r.url, '_blank'); if (!w) location.href = r.url; } }); }
       if (c.source === 'none' || c.error) {
         var h = el('div', 'hint'); add(h, c.error || (cerr ? 'Google said: ' + cerr : 'Your Traverse calendar is not connected yet. '), ' ', btn(c.source === 'none' ? 'Connect Traverse calendar' : 'Connect again', null, null, connectCal));
         out.push(h);
@@ -1761,6 +1758,8 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     return b;
   }
   function nowLine() { var d = new Date(), h = d.getHours(), m = d.getMinutes(); return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' · ' + (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m; }
+  var chipsOvf = null;
+  window.addEventListener('resize', function () { if (chipsOvf) chipsOvf(); });
   function cmd() {
     var w = el('div', 'cmd');
     var ch = el('div', 'chips');
@@ -1770,7 +1769,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     /* 21 Nov: Record meeting is built in (Matthew: "should that just be built into the jarvis app"); Team requests and Peak follow-ups left the
        chips ("Remove team request ... Peak followups can leave as well"). The fade shows only while chips are hidden to the right. */
     var ovf = function () { ch.classList.toggle('ovf', ch.scrollWidth - ch.clientWidth - ch.scrollLeft > 4); };
-    ch.addEventListener('scroll', ovf, { passive: true }); window.addEventListener('resize', ovf); setTimeout(ovf, 0);
+    ch.addEventListener('scroll', ovf, { passive: true }); chipsOvf = ovf; setTimeout(ovf, 0);   /* 29 Nov: one resize listener for the page (below), not one more per redraw */
     brainBar = el('div', 'brain'); brainBar.id = 'brain';
     lpLine = el('div', 'lpline'); lpLine.id = 'lpline';
     var bar = el('form', 'cmdbar'); bar.setAttribute('autocomplete', 'off');
@@ -1812,9 +1811,12 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   function draw() {
     if (!S.home) return;
     var keepVal = field ? field.value : '', hadFocus = document.activeElement === field;
+    /* 29 Nov: the minute's redraw sent the phone's list and the laptop's side panels back to the top; the same screen keeps its place */
+    var vk = S.drive ? 'drive' : phoneMq.matches ? 'phone:' + S.tab : 'desk', sc = vk === draw.vk ? [].map.call(app.querySelectorAll('.pscroll,.pans'), function (n) { return n.scrollTop; }) : null;
     app.textContent = '';
     isPhone = phoneMq.matches;
     if (S.drive) drawDrive(); else if (isPhone) drawPhone(); else drawDesk();
+    draw.vk = vk; if (sc) [].forEach.call(app.querySelectorAll('.pscroll,.pans'), function (n, i) { if (sc[i]) n.scrollTop = sc[i]; });
     if (keepVal) field.value = keepVal; if (hadFocus) field.focus();
     setState(S.state); globeSync();
     [].forEach.call(document.querySelectorAll('.gl'), fitGlance);
@@ -1890,7 +1892,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     if (S.tab === 'home') {
       G = globeAt(170); stateLbl = null; coreBox = null;
       if (!G) { coreBox = core(170); stateLbl = el('div', 'slbl'); stateLbl.style.cssText = 'margin:-4px 0 10px;font-size:10px;letter-spacing:.3em'; }
-      var dd = deskDue(), tiles = el('div', 'tiles');
+      var tiles = el('div', 'tiles');
       /* 21 Nov: Peak due left the home tiles (Matthew: "Peak followups can leave"); Team asks only while one is open */
       [[items().length, 'Inbox', 'inbox', ''], [waitingOpen().length, 'To decide', 'team', ''], teamOpen().length ? [teamOpen().length, 'Team asks', 'team', ''] : [remDue().length, 'Reminders due', 'today', remDue().length ? '#ffb648' : '']].forEach(function (x) {
         var b = btn(null, null, 'pnl', function () { if (x[2] === 'peak') localPeak(); else { S.tab = x[2]; draw(); } }); var kv = el('div', 'kv', String(x[0])); if (x[3]) kv.style.color = x[3]; add(b, kv, el('div', 'kl', x[1])); tiles.appendChild(b);
@@ -2132,12 +2134,6 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   function teamCard(x) {
     var t = x.t, last = (t.msgs || [])[t.msgs.length - 1] || { text: '' }, b = STB[t.status] || ['mu', t.status];
     card({ icon: 'help', title: t.by + ' · ' + x.src.name, badge: [b[1], b[0]], quote: oneLine(last.text, 260), meta: 'J.A.R.V.I.S. desk · ' + ago(t.updated) + ' ago', acts: [['Open the thread', 'help', 'pri', function () { openThread(x); }], ['Open in the app', 'open', 'sec', function () { openView('page', x.src, t.id); }]] });
-  }
-  function localTeam() {
-    var o = teamOpen();
-    if (!o.length) { msgAi(Object.keys(S.team).length ? 'No open requests from the team.' : 'The team requests are still loading.'); setState('answer'); return; }
-    msgAi(plural(o.length, 'team request') + ' open. J.A.R.V.I.S. desk answers these from your laptop.');
-    o.slice(0, 4).forEach(teamCard); setState('answer');
   }
   function localCheck() {
     var o = S.st && S.st.overnight;
@@ -2718,8 +2714,9 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     if (was && (!MR.mr || MR.mr.state !== 'recording' || Date.now() - MR.lastData > MRS.slice + 5000)) mrBroken('hidden');
   });
   /* the level meter, only while the page is on screen */
-  function mrLevelLoop() {
+  function mrLevelLoop(ts) {
     if (!MR || MR.over) return; requestAnimationFrame(mrLevelLoop);
+    if (ts && ts - (MR.lvAt || 0) < 66) return; MR.lvAt = ts || 0;   /* 29 Nov: the level bar at about 15 a second, not every frame for a 3-hour recording (phone battery) */
     var bar = document.querySelector('#meetrec .mlvl i'); if (!bar || !MR.an || document.hidden) return;
     if (MR.paused || MR.broken) { bar.style.width = '0%'; return; }
     MR.an.getByteTimeDomainData(MR.lvBuf); var s = 0; for (var i = 0; i < MR.lvBuf.length; i++) { var v = (MR.lvBuf[i] - 128) / 128; s += v * v; }
@@ -3197,8 +3194,8 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     var close = function () { var g = guard(); if (g === true) force(); else if (g && g.then) g.then(function (y) { if (y) force(); }); };
     var esc = function (e) { if (e.key === 'Escape' && !e.defaultPrevented && !document.getElementById('confirm')) close(); };
     x.addEventListener('click', close); cl.addEventListener('click', close); bg.addEventListener('click', function (e) { if (e.target === bg) close(); }); document.addEventListener('keydown', esc);
-    var old = document.getElementById('sheet'); if (old) old.remove();
-    document.body.appendChild(bg);
+    var old = document.getElementById('sheet'); if (old) { if (old.__esc) document.removeEventListener('keydown', old.__esc); old.remove(); }   /* 29 Nov: a replaced sheet no longer answers Escape */
+    bg.__esc = esc; document.body.appendChild(bg);
     shPush({ bg: bg, close: close });
     return { body: body, close: close, setGuard: function (g) { guard = g; }, force: force };
   }
@@ -3253,7 +3250,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
           }, function () { busy(false); said.textContent = 'No connection: not sent.'; });
         });
       });
-      dn.addEventListener('click', function () { busy(true); apost('done', { key: k }).then(function () { dirty = false; sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw(); }); });
+      dn.addEventListener('click', function () { busy(true); apost('done', { key: k }).then(function (r) { if (!r || !r.ok) { busy(false); toast((r && r.error) || 'That did not work.'); return; } dirty = false; sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw(); }, function () { busy(false); toast('No connection.'); }); });   /* 29 Nov: a refusal or no signal no longer takes the email off the list or leaves the buttons dead */
       if (m.draft) setTimeout(function () { ta.scrollIntoView({ block: 'center' }); }, 60);
     }, function () { sh.body.textContent = 'No connection.'; });
   }
@@ -3337,8 +3334,9 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
       navigator.mediaDevices.getUserMedia({ audio: true }).then(function (stream) {
         var parts = [], mr = new MediaRecorder(stream); rec2 = mr; recT = Date.now(); vb.classList.add('rec'); vb.lastChild.textContent = 'Stop (2 min max)';
         var cap = setTimeout(function () { if (mr.state !== 'inactive') mr.stop(); }, 120000);
+        var gone = setInterval(function () { if (!document.body.contains(sh.body) && mr.state !== 'inactive') mr.stop(); }, 1000);   /* 29 Nov: the chat closed while recording: the microphone is let go (it stayed on up to 2 minutes) */
         mr.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
-        mr.onstop = function () { clearTimeout(cap); stream.getTracks().forEach(function (tr) { tr.stop(); }); rec2 = null; vb.classList.remove('rec'); vb.lastChild.textContent = 'Voice note';
+        mr.onstop = function () { clearTimeout(cap); clearInterval(gone); stream.getTracks().forEach(function (tr) { tr.stop(); }); rec2 = null; vb.classList.remove('rec'); vb.lastChild.textContent = 'Voice note';
           var blob = new Blob(parts, { type: mr.mimeType || 'audio/webm' }), secs = Math.max(1, Math.round((Date.now() - recT) / 1000));
           var fr = new FileReader(); fr.onload = function () { voiceNote = { data: String(fr.result).split(',')[1], mime: blob.type, secs: secs }; paintAtt(); }; fr.readAsDataURL(blob); };
         hush(); mr.start();
@@ -3361,7 +3359,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     });
     /* fresh while open */
     var tick = setInterval(function () {
-      if (!document.getElementById('deskthread')) { clearInterval(tick); return; }
+      if (!document.body.contains(sh.body)) { clearInterval(tick); return; }   /* 29 Nov: this chat's own sheet (another chat opened within 10 s kept the old timer alive, marking the old chat read for ever) */
       if (document.hidden || !th) return;
       loadDesk().then(function () { var n = myDesk().filter(function (x) { return x.id === th.id; })[0]; if (n) { th = n; paint(n); } });
     }, 10000);
@@ -3638,10 +3636,12 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
       });
       pushCheck().then(draw);
       loadWx();   /* 21 Nov: the top bar's weather, then every 25 minutes (the server keeps its copy as long) */
-      setInterval(function () { if (!document.hidden) loadWx(); }, 25 * 60000);
-      setInterval(function () { if (!document.hidden && !document.getElementById('view')) refresh(); }, 60000);
-      setInterval(function () { if (!document.hidden) loadSlow().then(draw); }, 300000);
-      setInterval(function () { var c = document.querySelector('.top .clock'); if (c) c.textContent = nowLine(); paintGlance(); }, 20000);
+      /* 29 Nov: the four timers are kept, so a sign-out stops them (signin) and signing in again does not add four more */
+      TICKS.forEach(clearInterval);
+      TICKS = [setInterval(function () { if (!document.hidden) loadWx(); }, 25 * 60000),
+        setInterval(function () { if (!document.hidden && !document.getElementById('view')) refresh(); }, 60000),
+        setInterval(function () { if (!document.hidden) loadSlow().then(draw); }, 300000),
+        setInterval(function () { if (document.hidden) return; var c = document.querySelector('.top .clock'); if (c) c.textContent = nowLine(); paintGlance(); }, 20000)];
     });
   }
   /* 19 Nov: ?listen=1 (the wake word's window, a Home Screen link): listen at once; a phone, or a browser that will not, gets one big Tap to talk */
@@ -3651,7 +3651,10 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     if (isPhoneUa() && !(navigator.userActivation && navigator.userActivation.isActive)) { tapToTalk(); return; }
     listenNow(); if (!rec) tapToTalk();
   }
+  var TICKS = [];
   function signin() {
+    TICKS.forEach(clearInterval); TICKS = [];
+    if (app.querySelector('.signin')) return;   /* 29 Nov: already asking: a second 401 used to rebuild the form and wipe a half-typed password */
     app.className = 'jv s-idle'; app.textContent = ''; app.style.gridTemplateColumns = '';
     var w = el('div', 'signin'); w.appendChild(core(isPhone ? 170 : 220)); w.appendChild(el('div', 'wm', 'J.A.R.V.I.S.'));
     aget('state').then(function (st) {

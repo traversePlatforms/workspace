@@ -120,7 +120,7 @@ if ($action === 'jvremind') { if (!$isPost) out(['ok' => false], 405); out(jvRem
 if ($action === 'jvremindset') { if (!$isPost) out(['ok' => false], 405); out(jvRemSet((string) ($body['id'] ?? ''), (string) ($body['op'] ?? ''), (int) ($body['days'] ?? 1))); }
 if ($action === 'jvdecide') { if (!$isPost) out(['ok' => false], 405); out(jvDecide($body)); }
 /* 19 Nov: his desk chats, in J.A.R.V.I.S. itself (lib/desk.php), and its own phone alerts (lib/jarvis.php jvPush) */
-if ($action === 'jvdesk') out(['ok' => true, 'threads' => jdList(), 'pending' => jdPending()]);
+if ($action === 'jvdesk') { $T = jdAll(); out(['ok' => true, 'threads' => jdList($T), 'pending' => jdPending($T)]); }   /* 29 Nov: the log is read once a look, not twice */
 /* 25 Nov: one PDF from the Reports shelf (lib/jarvis.php rpServe) */
 if ($action === 'jvreportfile') rpServe((string) ($_GET['f'] ?? ''));
 if ($action === 'jvdeskfile') jdServeFile((string) ($_GET['id'] ?? ''), (string) ($_GET['f'] ?? ''), !empty($_GET['dl']));

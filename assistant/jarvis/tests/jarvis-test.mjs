@@ -1772,6 +1772,46 @@ try {
   await ev('[...document.querySelectorAll(".vlist button")].find(b=>/Full inbox/.test(b.textContent)).click()'); await sleep(1500);
   ok(await ev('(()=>{const f=document.querySelector("#view iframe");try{return f && /a-e018bb82\\/$/.test(f.contentWindow.location.pathname)}catch(e){return false}})()'), 'the full inbox opens inside, as a view');
   ok(errs.length === 0, 'no script errors on the phone (' + errs.join(' | ') + ')');
+
+  /* ================================================================ 21. review 29 Nov: files never emptied, the redraw keeps its place, timers and listeners do not pile up */
+  {
+    const phpDo = code => spawnSync('php', ['-r', 'declare(strict_types=1); require ' + JSON.stringify(path.join(PRIV, 'lib', 'store.php')) + '; ' + code], { encoding: 'utf8' });
+    const cfg0 = fs.readFileSync(path.join(DATA, 'config.json'), 'utf8');
+    let d = phpDo('var_export(jput("probe29.json", ["a" => "caf\\xC3"]));'), raw = fs.existsSync(path.join(DATA, 'probe29.json')) ? fs.readFileSync(path.join(DATA, 'probe29.json'), 'utf8') : '', pj = null; try { pj = JSON.parse(raw); } catch {}
+    ok(/true/.test(d.stdout) && pj && /^caf/.test(pj.a), 'store: words that are not UTF-8 are saved with a replacement mark (an EMPTY file used to take the real one\'s place)');
+    d = phpDo('var_export(jput("probe29.json", ["n" => NAN]));');
+    ok(/false/.test(d.stdout) && fs.readFileSync(path.join(DATA, 'probe29.json'), 'utf8') === raw && fs.readFileSync(path.join(DATA, 'config.json'), 'utf8') === cfg0, 'store: a value that cannot be written leaves the file as it was');
+    fs.rmSync(path.join(DATA, 'probe29.json'));
+    /* the page: every timer counted from the first script on */
+    await cdp('Page.addScriptToEvaluateOnNewDocument', { source: '(function(){var si=window.setInterval,ci=window.clearInterval,live={};window.__ivN=function(){return Object.keys(live).length};window.setInterval=function(){var id=si.apply(window,arguments);live[id]=1;return id};window.clearInterval=function(id){delete live[id];return ci.call(window,id)}})();' });
+    await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 420, deviceScaleFactor: 2, mobile: true });
+    await cdp('Page.navigate', { url: PAGE }); await until('!!document.querySelector(".phone .pscroll")', 9000); await sleep(3200);
+    await click('.tabs button[data-tab=more]'); await sleep(300);
+    const again = async () => { await ev('document.dispatchEvent(new Event("visibilitychange"))'); await sleep(1300); };   /* coming back to the tab reads everything again and redraws */
+    await ev('(()=>{const p=document.querySelector(".pscroll");p.__old=1;p.scrollTop=150;return p.scrollTop})()');
+    const top0 = await ev('document.querySelector(".pscroll").scrollTop');
+    await again();
+    ok(top0 > 40 && await ev('(()=>{const p=document.querySelector(".pscroll");return !p.__old && Math.abs(p.scrollTop-' + top0 + ')<2})()'), 'phone: the minute\'s redraw keeps the list where he had scrolled it (it jumped to the top)');
+    await click('.tabs button[data-tab=today]'); await sleep(300);
+    ok(await ev('document.querySelector(".pscroll").scrollTop') === 0, 'phone: another tab still opens at its top');
+    const winId = (await cdp('Runtime.evaluate', { expression: 'window' })).result.result.objectId;
+    const nResize = async () => ((await cdp('DOMDebugger.getEventListeners', { objectId: winId })).result.listeners || []).filter(l => l.type === 'resize').length;
+    const rz0 = await nResize(); await again(); await again(); await again();
+    ok(rz0 > 0 && await nResize() === rz0, 'three more redraws add no window resize listener (' + rz0 + ' before and after; one more each time before)');
+    /* signed out underneath it: the sign-in form once, a half-typed password kept, the timers stopped; signing in again starts four, not eight */
+    const iv0 = await ev('window.__ivN()');
+    await ev('fetch("../api.php?action=signout").then(r=>r.json())'); await again();
+    ok(await until('!!document.querySelector(".signin input[type=password]")', 6000), 'signed out elsewhere: the page asks for the password');
+    const iv1 = await ev('window.__ivN()');
+    await ev('document.querySelector(".signin input[type=password]").value="half-typ"'); await again(); await again();
+    ok(await ev('document.querySelectorAll(".signin").length===1 && document.querySelector(".signin input[type=password]").value==="half-typ"'), 'another look while signed out leaves the form and the half-typed password alone');
+    ok(iv1 <= iv0 - 4, 'the page\'s four timers stop while it waits for the password (' + iv0 + ' -> ' + iv1 + ')');
+    await ev('(()=>{const f=document.querySelector(".signin form");f.querySelector("input").value=' + JSON.stringify(PASSWORD) + ';f.dispatchEvent(new Event("submit",{cancelable:true}))})()');
+    ok(await until('!!document.querySelector(".phone .pscroll")', 9000), 'signing in again brings the page back'); await sleep(3200);
+    const iv2 = await ev('window.__ivN()');
+    ok(iv2 <= iv0, 'and starts its timers once, not a second set on top (' + iv0 + ' before, ' + iv2 + ' after)');
+    ok(errs.length === 0, 'no script errors in the review checks (' + errs.join(' | ') + ')');
+  }
 } finally { try { ws && ws.close(); } catch {} ch.kill(); srv.kill(); gsrv.close(); }
 
 /* ================================================================ 12. the hub tab opens it; the staff J.A.R.V.I.S. has no way here */

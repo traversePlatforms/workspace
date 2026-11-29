@@ -20,7 +20,11 @@ function jget(string $name, array $def = []): array {
 function jput(string $name, array $v): bool {
     $f = aDataDir() . '/' . $name;
     $t = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
-    if (file_put_contents($t, json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX) === false) return false;
+    /* 29 Nov: a value json_encode refuses (bytes that are not UTF-8) used to put an EMPTY file in the real one's place (config.json included):
+       such bytes become the replacement mark, and a failed encode or a short write leaves the file as it was */
+    $j = json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($j === false || $j === '') return false;
+    if (file_put_contents($t, $j, LOCK_EX) !== strlen($j)) { @unlink($t); return false; }
     @chmod($t, 0600);
     return rename($t, $f);
 }
