@@ -246,3 +246,14 @@ function page_msg(string $title, string $text): string {
          . "<style>body{margin:0;font:17px/1.6 system-ui,sans-serif;background:#f4f6f9;color:#0f1b2d}main{max-width:560px;margin:12vh auto;padding:0 20px}h1{font-size:28px;margin:0 0 8px}a{color:#d6400c}</style></head>"
          . "<body><main><h1>$t</h1><p>$x</p><p><a href=\"../\">traverseplatforms.com</a></p></main></body></html>";
 }
+
+/** the page the email's cancel link opens (29 Nov 2026): the booking, a button that cancels (POST) and a way out. Words: Matthew's. */
+function page_cancel_ask(array $c, array $b): string {
+    $e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES);
+    return "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"robots\" content=\"noindex\"><title>Cancel your Traverse demo?</title>"
+         . "<style>body{margin:0;font:17px/1.6 system-ui,sans-serif;background:#f4f6f9;color:#0f1b2d}main{max-width:560px;margin:12vh auto;padding:0 20px}h1{font-size:28px;margin:0 0 8px}a{color:#d6400c}"
+         . "form{margin:22px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:14px 22px}button{font:700 17px/1 system-ui,sans-serif;min-height:48px;padding:0 22px;border:0;border-radius:10px;background:#d6400c;color:#fff;cursor:pointer}</style></head>"
+         . "<body><main><h1>Cancel your Traverse demo?</h1><p>" . $e(when_text($c, $b)) . "</p>"
+         . "<form method=\"post\" action=\"api.php?action=cancel\"><input type=\"hidden\" name=\"id\" value=\"" . $e($b['id']) . "\"><input type=\"hidden\" name=\"k\" value=\"" . $e($b['key']) . "\">"
+         . "<button type=\"submit\">Yes, cancel it</button><a href=\"../\">Keep my demo</a></form></main></body></html>";
+}

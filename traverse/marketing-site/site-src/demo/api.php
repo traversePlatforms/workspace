@@ -6,7 +6,8 @@
  *   GET  api.php?action=slots&from=YYYY-MM-DD&days=35   open times per day (Mountain Time), from the availability rules
  *   POST api.php?action=book       {date, time, name, company, trade, email, phone, team, towns, meet, notes, hp, t}
  *   POST api.php?action=linkhelp   {name, company, email, phone, hp, t}   a client who lost their app's address
- *   GET  api.php?action=cancel&id=..&k=..   the visitor's own cancel link (from their confirmation email)
+ *   GET  api.php?action=cancel&id=..&k=..   the visitor's own cancel link (from their confirmation email): shows the booking and asks
+ *   POST api.php?action=cancel     id, k (the form on that page): cancels
  *
  * Everything is kept OUTSIDE public_html, in ../traverse-site-private/ (site-config.php, bookings.json, requests.log,
  * mail.log). Bookings are saved before any email is tried, so a mail failure never loses one; the manage page lists them.
@@ -31,11 +32,25 @@ if ($action === 'slots') {
          'days' => open_slots($cfg, $start, $days)]);
 }
 
+/* 29 Nov 2026 (code review, Matthew's wording): opening the link no longer cancels. Some mail systems open every link in an email before
+   the person does, which would have cancelled a demo nobody meant to cancel. The link (old emails' links too) shows the booking and asks;
+   only the button, a POST with the booking's key, cancels. Asking twice is harmless: an already-cancelled demo says so. */
 if ($action === 'cancel') {
-    $id = (string) ($_GET['id'] ?? ''); $k = (string) ($_GET['k'] ?? '');
+    $post = $_SERVER['REQUEST_METHOD'] === 'POST';
+    $id = (string) ($post ? ($_POST['id'] ?? '') : ($_GET['id'] ?? '')); $k = (string) ($post ? ($_POST['k'] ?? '') : ($_GET['k'] ?? ''));
+    header('Content-Type: text/html; charset=utf-8'); header('X-Robots-Tag: noindex, nofollow');
+    $gone = fn() => page_msg('Your demo is cancelled', 'Thanks for letting us know. If you would like another time, book again at traverseplatforms.com/demo.');
+    $none = function (): never { http_response_code(404); echo page_msg('That link did not match a booking', 'It may have been changed. Email hello@traverseplatforms.com and we will sort it out.'); exit; };
+    if (!$post) {
+        $mine = null;
+        foreach (read_bookings() as $b) if ($id !== '' && ($b['id'] ?? '') === $id && hash_equals((string) ($b['key'] ?? ''), $k)) { $mine = $b; break; }
+        if ($mine === null) $none();
+        echo ($mine['status'] ?? '') === 'cancelled' ? $gone() : page_cancel_ask($cfg, $mine);
+        exit;
+    }
     $res = with_bookings(function (array &$all) use ($id, $k) {
         foreach ($all as &$b) {
-            if (($b['id'] ?? '') === $id && hash_equals((string) ($b['key'] ?? ''), $k)) {
+            if ($id !== '' && ($b['id'] ?? '') === $id && hash_equals((string) ($b['key'] ?? ''), $k)) {
                 if (($b['status'] ?? '') === 'cancelled') return ['ok' => true, 'already' => true, 'b' => $b];
                 $b['status'] = 'cancelled'; $b['cancelled_at'] = time(); $b['cancelled_by'] = 'visitor';
                 return ['ok' => true, 'b' => $b];
@@ -43,10 +58,9 @@ if ($action === 'cancel') {
         }
         return ['ok' => false];
     });
-    header('Content-Type: text/html; charset=utf-8');
-    if (!$res['ok']) { http_response_code(404); echo page_msg('That link did not match a booking', 'It may have been changed. Email hello@traverseplatforms.com and we will sort it out.'); exit; }
+    if (!$res['ok']) $none();
     if (empty($res['already'])) notify_cancel($cfg, $res['b']);
-    echo page_msg('Your demo is cancelled', 'Thanks for letting us know. If you would like another time, book again at traverseplatforms.com/demo.'); exit;
+    echo $gone(); exit;
 }
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') fail('Not found.', 404);
