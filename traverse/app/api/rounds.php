@@ -3477,6 +3477,7 @@ function jobLinkPaid(array $j): array {
 /** the job's pay link was paid: the job paid in full, the same row the Square check always wrote; a note and an alert when it was on their form */
 function jobLinkPaidSave(array $j, string $pid, string $found): void {
     $L = (array) $j['sqlink']; $stripe = ($L['kind'] ?? '') === 'stripe';
+    if ((int) ($L['amt'] ?? 0) === jobOwedNow($j) && ($dr = jobDoorRow($j))) appendLine(DATA_DIR . '/jobs.log', $dr + ['by' => $stripe ? 'Stripe' : 'Square', 'at' => time()]);   /* a link for what was left after the door money: that money first, as its own payment (2026-11-29) */
     appendLine(DATA_DIR . '/jobs.log', ['id' => (string) $j['id'], 'pay' => ['s' => 'paid', 'how' => $stripe ? 'card' : 'square'], 'sqpaid' => ['order' => (string) ($L['order'] ?? ''), 'payment' => $pid, 'at' => time()], 'by' => $stripe ? 'Stripe' : 'Square', 'at' => time()]);
     if (empty($L['form'])) return;
     $l = leadsAll()[(string) $j['lead']] ?? [];
@@ -6230,6 +6231,7 @@ if ($action === 'stats') {
     /* a manager's Team stats: their team, all at once (team=1) */
     if (mgr() && !empty($_REQUEST['team']) && trim((string) ($_REQUEST['who'] ?? '')) === '') $who = '';
     if (ownerHide() && $who !== '' && $who !== $me && meHides($who)) fail('Not allowed.', 403);   /* 2026-11-15 */
+    if (superPrivate($who)) fail('Not allowed.', 403);   /* + for every role and install (2026-11-29) */
     $list = teamDays($days, $who);
     if (ownerHide()) $list = array_values(array_filter($list, fn($p) => $p['name'] === $me || !meHides((string) $p['name'])));
     if (($role === 'manager' || (mgr() && !empty($_REQUEST['team']))) && $who === '') $list = array_values(array_filter($list, fn($p) => $p['name'] === $me || sameTeam($p['name'])));
@@ -6245,6 +6247,7 @@ if ($action === 'mydoors') {
     $days = max(1, min(120, (int) ($_REQUEST['days'] ?? 30)));
     $who = whoFor((string) ($_REQUEST['who'] ?? ''));
     if ($who === '') $who = $me;
+    if (superPrivate($who)) fail('Not allowed.', 403);   /* his own doors (2026-11-29) */
     $since = (new DateTime('today', new DateTimeZone(appTz())))->modify('-' . ($days - 1) . ' days')->getTimestamp();
     /* rows come through logRows(), so a door that now belongs to another town keeps its history
        (2026-10-03: each door belongs to one town; its old rows stay in the old town's file) */
@@ -6810,6 +6813,18 @@ function ownerHide(): bool { global $role; return ($role ?? '') === 'admin' && !
 function ownerHidden(string $name, string $role = ''): bool { return $role === 'super' || boardHidden($name) || (bool) preg_match('/\b(test|tester|practice)\b/i', $name); }
 /** a name left out of what the signed-in person sees (the team, the leaderboard, calendars, hours): the check accounts for everyone, and for a
     Sixfold 365 admin who is not the super admin also the super admin's own name and the test sign-ins (2026-11-15). Never used for alerts. */
+/** the super admin's own things are his alone (Matthew 2026-11-29: "Jen should have access to calendar and door but she shouldn't have access to
+    my personal calendar or doors"): true when $who is a super admin's name and the person asking is not a super admin. Every action that takes a
+    person by name asks this (stats, mydoors, myleads, calendar, calsave, myjobs, mywalks, mygoal, hoursset) and refuses; the calendar's picker
+    leaves him out. Everyone else's stay open to admins and the office as before. A super admin, and the command line, are never refused; looking
+    through someone's eyes follows that person's rule. All installs. */
+function superPrivate(string $who): bool {
+    global $isSuper, $me, $basePeople, $acct, $sessionKey;
+    if (!empty($isSuper) || defined('SIXFOLD_CLI')) return false;
+    $w = mb_strtolower(trim($who)); if ($w === '' || $w === mb_strtolower(trim((string) ($me ?? '')))) return false;
+    static $sup = null; if ($sup === null) { $sup = []; foreach (acctRows($basePeople, $acct, $sessionKey) as $r) if ($r['role'] === 'super') $sup[mb_strtolower(trim((string) $r['name']))] = true; }
+    return isset($sup[$w]);
+}
 function meHides(string $name): bool {
     if (boardHidden($name)) return true;
     if (!ownerHide()) return false;
@@ -6990,6 +7005,7 @@ if ($action === 'leadremove') {
 }
 if ($action === 'myleads') {
     $who = whoFor((string) ($_GET['who'] ?? '')) ?: $me;
+    if (superPrivate($who)) fail('Not allowed.', 403);   /* 2026-11-29 */
     $whoAll = $who === $me ? meNames() : [$who];   /* leads handed to a linked sign-in are this person's too (2026-10-21) */
     $list = array_values(array_filter(leadsAll(), fn($l) => in_array($l['owner'], $whoAll, true) && !(webHide() && webLead($l) && !sentToMe($l))));   /* never Matthew's, unless he sent it to them (2026-10-27) */
     if ((edSub() === 'setter' && !permAdded('quote.prices')) || permOff('quote.prices')) $list = array_map(fn($l) => array_diff_key($l, ['quote' => 1, 'sign' => 1, 'signed' => 1, 'job' => 1, 'value' => 1]), $list);   /* a setter sees no prices (2026-10-29) */
@@ -7045,7 +7061,7 @@ function calRange(): array {
 if ($action === 'calpeople') {
     $list = [];
     foreach ($TEAM['byName'] as $n => $x) {
-        if ($n !== $me && meHides($n)) continue;
+        if ($n !== $me && (meHides($n) || superPrivate((string) $n))) continue;   /* + the super admin's own calendar, for everyone but him (2026-11-29) */
         if (!canViewCal((string) $n)) continue;
         $list[] = ['name' => (string) $n, 'role' => $x['role'], 'team' => $x['team'], 'lead' => $x['role'] === 'manager' || ($x['role'] === 'office' && acctFlag('runsteam', (string) $x['id'])), 'edit' => canManage((string) $n), 'me' => $n === $me, 'walker' => !empty($x['walker'])];
     }
@@ -7113,7 +7129,7 @@ function calEventsFor(string $who, string $from, string $to): array {
 }
 if ($action === 'calendar') {
     $who = trim((string) ($_GET['who'] ?? '')) ?: $me;
-    if (!canViewCal($who)) fail('Not allowed.', 403);
+    if (!canViewCal($who) || superPrivate($who)) fail('Not allowed.', 403);   /* + his own calendar is his alone (2026-11-29) */
     [$from, $to] = calRange();
     out(['ok' => true, 'who' => $who, 'from' => $from, 'to' => $to, 'edit' => canManage($who), 'events' => calEventsFor($who, $from, $to)]);
 }
@@ -7133,7 +7149,7 @@ if ($action === 'calfeedurl' || $action === 'calfeedreset') {
 if ($action === 'calsave') {
     if (!$isPost) fail('POST required', 405);
     $who = trim((string) ($body['who'] ?? '')) ?: $me;
-    if (!canManage($who)) fail('Not allowed.', 403);
+    if (!canManage($who) || superPrivate($who)) fail('Not allowed.', 403);   /* nobody adds, changes or deletes an entry on his calendar but him (2026-11-29) */
     $cid = (string) ($body['id'] ?? '');
     if ($cid !== '' && !preg_match('/^c[0-9a-f]{12}$/D', $cid)) fail('No such entry.', 404);
     $have = $cid !== '' ? (calEntries()[$cid] ?? null) : null;
@@ -7888,7 +7904,7 @@ if ($action === 'jobblockadd' || $action === 'jobblockdel') {
 if ($action === 'hours' || $action === 'hoursset') {
     $who = trim((string) ($body['who'] ?? ($_GET['who'] ?? ''))) ?: $me;
     if (!activeName($who)) fail('No such person.', 404);
-    $mayEdit = $who === $me || $role === 'admin' || (mgr() && sameTeam($who));
+    $mayEdit = ($who === $me || $role === 'admin' || (mgr() && sameTeam($who))) && !superPrivate($who);   /* his own hours: read for booking, changed only by him (2026-11-29) */
     if ($action === 'hours') { if ($who !== $me && !$mayEdit && !desk() && $role !== 'quote') fail('Not allowed.', 403); out(['ok' => true, 'who' => $who, 'hours' => hoursOf($who), 'edit' => $mayEdit]); }
     if (!$isPost) fail('POST required', 405);
     if (!$mayEdit) fail('Only ' . strtok($who, ' ') . ', an admin or their team\'s manager changes these.', 403);
@@ -8006,6 +8022,8 @@ if ($action === 'myjobs') {
         out(['ok' => true, 'who' => $me, 'jobs' => [jobShow($qj)]]);
     }
     $who = trim((string) ($_GET['who'] ?? '')); if ($who === '' || !desk()) $who = $me;
+    $supOne = superPrivate($who);   /* his own jobs list is his alone (2026-11-29); one job the office opens from the Jobs board by its id still opens, by itself */
+    if ($supOne && (string) ($_GET['id'] ?? '') === '') fail('Not allowed.', 403);
     $from = (new DateTime('today', new DateTimeZone(appTz())))->modify('-14 days')->format('Y-m-d');
     $leads = leadsAll(); $list = [];
     $want = (string) ($_GET['id'] ?? '');   /* a link to one job opens it whatever its date (Fable review 2026-10-14) */
@@ -8016,7 +8034,7 @@ if ($action === 'myjobs') {
        access as well"): accounts "rides" {account id: [crew names]} adds those crews' jobs to this person's own list, to look at; the job's own
        crew still marks it done (jobOpen is unchanged). Set on the server by the admin. */
     $rides = $who === $me ? array_values(array_filter((array) (($acct['rides'] ?? [])[(string) ($session['c'] ?? '')] ?? []), 'is_string')) : [];
-    foreach (jobsAll() as $j) if (!$j['off'] && ($j['crew'] === $who || in_array($j['crew'], $rides, true)) && ($j['date'] >= $from || $j['id'] === $want)) $list[] = jobShow($j, $leads) + ($j['crew'] !== $who ? ['ride' => (string) $j['crew']] : []);
+    foreach (jobsAll() as $j) if (!$j['off'] && ($j['crew'] === $who || in_array($j['crew'], $rides, true)) && ($supOne ? $j['id'] === $want : ($j['date'] >= $from || $j['id'] === $want))) $list[] = jobShow($j, $leads) + ($j['crew'] !== $who ? ['ride' => (string) $j['crew']] : []);
     usort($list, fn($a, $b) => [$a['date'], $a['slot']] <=> [$b['date'], $b['slot']]);
     out(['ok' => true, 'who' => $who, 'jobs' => $list]);
 }
@@ -8686,6 +8704,15 @@ function jobAutoPayLink(string $jid, string $by): array {
     return jobAftercare($jid, 'link');
 }
 /** what is still owed once cash taken on the spot at Done is counted (1 Nov night: the aftercare said a balance even when the crew collected it) */
+/** what the crew collected at the door on a job marked done, in whole dollars (never more than was owing) */
+function jobDoorMoney(array $j): int { return ($j['done']['o'] ?? '') === 'done' ? min(jobOwed($j), max(0, (int) ($j['done']['collected'] ?? 0))) : 0; }
+/** the jobs.log row that records the door money as a payment of its own, written just before a card charge or a paid link settles the rest
+    (2026-11-29): without it the books counted the whole balance as the card's. null when there was none, or it covers the balance by itself. */
+function jobDoorRow(array $j): ?array {
+    $door = jobDoorMoney($j); $dep = ($j['pay']['s'] ?? '') === 'deposit' ? (int) ($j['pay']['amt'] ?? 0) : 0;
+    if ($door < 1 || $dep + $door >= (int) $j['price']) return null;
+    return ['id' => (string) $j['id'], 'pay' => ['s' => 'deposit', 'amt' => $dep + $door, 'how' => 'other', 'part' => 1]];
+}
 function jobOwedNow(array $j): int { return max(0, jobOwed($j) - max(0, (int) ($j['done']['collected'] ?? 0))); }
 function jobOwed(array $j): int { $p = $j['pay'] ?? ['s' => 'unpaid']; if (in_array($p['s'] ?? '', ['paid', 'plan'], true)) return 0; return max(0, (int) $j['price'] - (($p['s'] ?? '') === 'deposit' ? (int) ($p['amt'] ?? 0) : 0)); }
 /* the aftercare email (2026-10-19, Matthew: "follow up with aftercare and a reminder to pay if he hasn't already ... how can we automate that
@@ -9983,7 +10010,7 @@ function deskClashes(string $walker, string $date, string $time, int $mins, stri
         if (($ev['time'] ?? '') === '' || ($exceptId !== '' && ($ev['dw'] ?? '') === $exceptId)) continue;
         if ($exceptDoor !== '' && $ev['kind'] === 'walk' && empty($ev['dw']) && ($ev['region'] ?? '') . ':' . ($ev['id'] ?? '') === $exceptDoor) continue;
         $s2 = deskMin((string) $ev['time']); $e2 = $s2 + (int) ($ev['mins'] ?? ($ev['kind'] === 'walk' ? 60 : 30));
-        if ($s < $e2 && $s2 < $e) $out[] = ['time' => (string) $ev['time'], 'mins' => $e2 - $s2, 'title' => (string) $ev['title'], 'kind' => (string) $ev['kind']];
+        if ($s < $e2 && $s2 < $e) $out[] = ['time' => (string) $ev['time'], 'mins' => $e2 - $s2, 'title' => superPrivate($walker) && empty($ev['dw']) ? 'Busy' : (string) $ev['title'], 'kind' => (string) $ev['kind']];   /* the super admin's own entries: the time, not what it is (2026-11-29) */
     }
     return $out;
 }
@@ -10033,6 +10060,7 @@ if ($action === 'deskday') {
     foreach (walkerList() as $n) {
         $ev = array_map(fn($e) => ['time' => (string) ($e['time'] ?? ''), 'mins' => (int) ($e['mins'] ?? ($e['kind'] === 'walk' ? 60 : 30)), 'title' => (string) $e['title'], 'kind' => (string) $e['kind'], 'dw' => (string) ($e['dw'] ?? ''),
                                  'door' => $e['kind'] === 'walk' && empty($e['dw']) ? (string) ($e['region'] ?? '') . ':' . (string) ($e['id'] ?? '') : ''], calEventsFor($n, $date, $date));
+        if (superPrivate((string) $n)) $ev = array_map(fn($e) => $e['dw'] !== '' ? $e : ['title' => 'Busy', 'door' => ''] + $e, $ev);   /* his own entries show as Busy: the desk can book around them without reading them (2026-11-29) */
         $cols[] = ['name' => $n, 'alerts' => pushDevices($n) > 0, 'events' => $ev];
     }
     out(['ok' => true, 'date' => $date, 'walkers' => $cols, 'from' => '08:00', 'to' => '18:00']);
@@ -10129,11 +10157,13 @@ if ($action === 'deskwalk') {
 /* the walker's own list: today's and what is coming, with everything for each; the last two weeks' too, to say how they went */
 if ($action === 'mywalks') {
     $who = trim((string) ($_GET['who'] ?? '')); if ($who === '' || !desk()) $who = $me;
+    $supOne = superPrivate($who);   /* his own walks list is his alone (2026-11-29); one walk the desk booked and opens by its id still opens, by itself */
+    if ($supOne && (string) ($_GET['id'] ?? '') === '') fail('Not allowed.', 403);
     $tz = new DateTimeZone(appTz()); $from = (new DateTime('today', $tz))->modify('-14 days')->format('Y-m-d');
     $seenAll = json_decode((string) @file_get_contents(deskSeenFile()), true) ?: []; $seen = (int) ($seenAll[$who] ?? 0);
     $leads = leadsAll(); $list = [];
     $want = (string) ($_GET['id'] ?? '');   /* a link to one walk opens it whatever its date (Fable review 2026-10-14) */
-    foreach (deskWalks() as $w) if (!$w['off'] && $w['walker'] === $who && ($w['date'] >= $from || $w['id'] === $want)) $list[] = deskShow($w, $leads) + ['fresh' => $w['chg'] > $seen && ($w['by'] ?? '') !== $who];
+    foreach (deskWalks() as $w) if (!$w['off'] && $w['walker'] === $who && ($supOne ? $w['id'] === $want : ($w['date'] >= $from || $w['id'] === $want))) $list[] = deskShow($w, $leads) + ['fresh' => $w['chg'] > $seen && ($w['by'] ?? '') !== $who];
     usort($list, fn($a, $b) => [$a['date'], $a['time']] <=> [$b['date'], $b['time']]);
     if ($who === $me && !empty($_GET['seen'])) { $seenAll[$me] = time(); @file_put_contents(deskSeenFile(), json_encode($seenAll, JSON_UNESCAPED_UNICODE), LOCK_EX); }
     out(['ok' => true, 'who' => $who, 'walks' => $list]);
@@ -10167,7 +10197,7 @@ function loadPGoals(): array { $g = json_decode((string) @file_get_contents(DATA
 if ($action === 'mygoal') {
     if (!$isPost) fail('POST required', 405);
     $who = trim((string) ($body['who'] ?? '')) ?: $me;
-    if (!canManage($who)) fail('Not allowed.', 403);
+    if (!canManage($who) || superPrivate($who)) fail('Not allowed.', 403);   /* 2026-11-29 */
     $g = ['by' => $me, 'at' => time()]; $any = false;
     foreach (['doors', 'talked', 'booked'] as $k) {
         $v = $body[$k] ?? null;
@@ -11515,8 +11545,11 @@ if ($action === 'jobcharge') {
     if (($j['pay']['s'] ?? '') === 'paid') fail('This job is already paid.');
     $l = leadsAll()[$j['lead']] ?? null; $cc = $l['sqcard'] ?? null;
     if (!$l || empty($cc['id']) || empty($l['sqcust'])) fail('No card is saved for this customer.');
-    $left = (int) $j['price'] - (($j['pay']['s'] ?? '') === 'deposit' ? (int) ($j['pay']['amt'] ?? 0) : 0);
-    if ($left < 1) fail('Nothing is left to pay.');
+    /* what the crew collected at the door is not charged again (Matthew 2026-11-29: "yes fix the cash charge issue"): the card takes only what is
+       still owing after it, and nothing at all when the door money covers the balance */
+    $door = jobDoorMoney($j);
+    $left = (int) $j['price'] - (($j['pay']['s'] ?? '') === 'deposit' ? (int) ($j['pay']['amt'] ?? 0) : 0) - $door;
+    if ($left < 1) fail($door > 0 ? 'The crew collected $' . $door . ' at the door, so nothing is left to charge. Mark the job paid instead.' : 'Nothing is left to pay.');
     if ((int) ($body['amount'] ?? 0) !== $left) fail('The balance is now $' . $left . '. Open the job again.');
     if (!empty($j['sqlink']['order'])) {   /* 2026-10-19: a pay link sent earlier may already be paid; ask Square before charging the card */
         [$lp, $lpid] = jobLinkPaid($j);
@@ -11540,6 +11573,7 @@ if ($action === 'jobcharge') {
         if ($p || !empty($r['errors'])) appendLine(DATA_DIR . '/jobs.log', ['id' => $jid, 'chgfail' => ['n' => $tries + 1, 'why' => mb_substr($why, 0, 160), 'at' => time(), 'by' => $me], 'by' => $me, 'at' => time()]);   /* a real no: the next try is a new charge */
         flock($lk, LOCK_UN); fail('The card was not charged: ' . $why . '. Take the balance another way, or try again.', 402);
     }
+    if ($dr = jobDoorRow($j)) appendLine(DATA_DIR . '/jobs.log', $dr + ['by' => $me, 'at' => time()]);   /* the door money first, as its own payment, so the books show it apart from the card (2026-11-29) */
     appendLine(DATA_DIR . '/jobs.log', ['id' => $jid, 'pay' => ['s' => 'paid', 'how' => 'square'], 'sqcharge' => ['payment' => (string) $p['id'], 'amt' => $left, 'last4' => (string) ($cc['last4'] ?? ''), 'brand' => (string) ($cc['brand'] ?? ''), 'at' => time(), 'by' => $me], 'by' => $me, 'at' => time()]);
     flock($lk, LOCK_UN);
     a365Alert('Balance charged', $who . ' · $' . $left . ' · ' . ($cc['brand'] ?? 'card') . ' ending ' . ($cc['last4'] ?? ''));
@@ -11557,7 +11591,9 @@ if ($action === 'jobpaylink') {
     /* the link already on the job, the one on their form too (Pay now, 2026-11-12): asked first whether it was paid, so nobody is sent a second link for money already in */
     $old = !empty($j['sqlink']['order']) ? (array) $j['sqlink'] : null;
     if ($old) { [$op, $opid] = jobLinkPaid($j); if ($op) { jobLinkPaidSave($j, $opid, 'before a new pay link'); jobAftercare($jid, 'paid'); fail('They already paid the $' . (int) ($old['amt'] ?? 0) . ' on the pay link' . (!empty($old['form']) ? ' on their form' : '') . ', so no new link was made. The job now shows paid.', 409); } }
-    $left = (int) $j['price'] - (in_array($j['pay']['s'] ?? '', ['deposit'], true) ? (int) ($j['pay']['amt'] ?? 0) : 0);
+    $door = jobDoorMoney($j);
+    $left = (int) $j['price'] - (in_array($j['pay']['s'] ?? '', ['deposit'], true) ? (int) ($j['pay']['amt'] ?? 0) : 0) - $door;   /* less what was collected at the door (2026-11-29) */
+    if ($left < 1 && $door > 0 && !isset($body['amount'])) fail('The crew collected $' . $door . ' at the door, so nothing is left to pay. Mark the job paid instead.');
     if (isset($body['amount']) && is_numeric($body['amount'])) { $a = (int) $body['amount']; if ($a < 1 || $a > (int) $j['price']) fail('Pick an amount between $1 and the price.'); $left = $a; }
     if ($left < 1) fail('Nothing is left to pay.');
     if ($old && !empty($old['url']) && (int) ($old['amt'] ?? 0) === $left && !jobLinkStale($old)) out(['ok' => true, 'url' => (string) $old['url'], 'amt' => $left, 'again' => true, 'form' => !empty($old['form'])]);   /* the same link, never a second one for the same amount */

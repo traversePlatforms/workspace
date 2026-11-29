@@ -7532,6 +7532,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     addGmail(ct); host.appendChild(ct);
     host.appendChild(q('div', 'ltrynote', 'These do not tell the app when the money arrives. When it comes in, mark it paid above and pick how they paid (Venmo, Cash App, PayPal, Zelle or Other).'));
   }
+  function jobDoorMoney(jb) { return jb && jb.done && jb.done.o === 'done' ? Math.max(0, +jb.done.collected || 0) : 0; }   /* what the crew collected at the door, as the server's jobDoorMoney */
   function jobAfterBox(jb, owe, redraw) {
     var w = q('div', 'jafter');
     if (owe > 0) {
@@ -8334,7 +8335,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     c.appendChild(facts);
     c.insertBefore(sqBox, facts.nextSibling);
     if (S.pays || wdOn()) sqState(function (sq) {   /* card charges and pay links: only for people an admin trusts with payments (2026-10-19) */
-      var owe0 = (jb.pay && (jb.pay.s === 'paid' || jb.pay.s === 'plan')) ? 0 : jb.price - ((jb.pay && jb.pay.s === 'deposit' && jb.pay.amt) || 0);
+      var owe0 = (jb.pay && (jb.pay.s === 'paid' || jb.pay.s === 'plan')) ? 0 : Math.max(0, jb.price - ((jb.pay && jb.pay.s === 'deposit' && jb.pay.amt) || 0) - jobDoorMoney(jb));   /* less what the crew collected at the door (Matthew 2026-11-29): never a card charge or a pay link for money already taken */
       if (sq.on && CO.a365 && jb.sqcharge) sqBox.appendChild(q('div', 'qline qyes', 'Balance ' + money0(jb.sqcharge.amt) + ' charged to their ' + (jb.sqcharge.brand || 'card') + ' ending ' + jb.sqcharge.last4 + ', ' + ago(jb.sqcharge.at)));
       if (!sq.on || !CO.a365 || owe0 < 1) return;
       if (jb.cof) {   /* the card they saved with the deposit (2026-10-15): one tap on the day */
@@ -8391,6 +8392,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     c.appendChild(jobPhotoBox(jb, redraw));   /* photos (2026-10-19); Jen's account too since 2026-10-29 (Matthew: 'Allow jen to be able to open job photos') */
     c.appendChild(q('div', 'dwh', 'How did it go?'));
     var owe = (jb.pay && jb.pay.s === 'paid') || (jb.pay && jb.pay.s === 'plan') ? 0 : jb.price - ((jb.pay && jb.pay.amt) || 0);
+    var oweNow = Math.max(0, owe - jobDoorMoney(jb));   /* what is still owing after the door money (2026-11-29); "owe" stays the balance the Done form asks about */
     var panel = null;
     if (jb.ride) {   /* riding along with this crew (2026-10-23, Matthew: give Bria "the option to input how long it took her to do the job"): her own time; the crew still marks it done */
       if (jb.done) c.appendChild(q('div', 'qline' + (jb.done.o === 'done' ? ' qyes' : ''), (jb.done.o === 'done' ? 'Done' : 'Could not do it') + ' \u00b7 ' + jb.done.by + ', ' + ago(jb.done.at)));
@@ -8434,7 +8436,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
         tsv.addEventListener('click', function () { var mm = (+th.value) * 60 + (+tmn.value); if (mm < 5) { terr.textContent = 'Add about how long it took.'; return; } done('done', { mins: mm, note: jb.done.note || '', collected: jb.done.collected || 0 }, tsv, terr); });
         c.appendChild(tw);
       }
-      if (jb.done.o === 'done' && owe > 0) c.appendChild(q('div', 'ltrynote', 'Balance ' + money0(owe) + ' still owing' + ((S.pays || wdOn()) ? (jb.cof ? ': charge the card on file above, or make a pay link.' : ': make a pay link above, or the office follows up.') : ': the office follows up.') + (S.a365mail ? ' The aftercare email goes once it is settled.' : '')));   /* ask first: nothing is charged by itself */
+      if (jb.done.o === 'done' && oweNow > 0) c.appendChild(q('div', 'ltrynote', 'Balance ' + money0(oweNow) + ' still owing' + ((S.pays || wdOn()) ? (jb.cof ? ': charge the card on file above, or make a pay link.' : ': make a pay link above, or the office follows up.') : ': the office follows up.') + (S.a365mail ? ' The aftercare email goes once it is settled.' : '')));   /* ask first: nothing is charged by itself */
     } else {
       /* 2026-10-19 (Matthew): each one opens its own notes. Done asks about how long it took, an estimate in hours and minutes ("this is going
          to help us track how long it takes to do the job, how long it takes to do certain sized lawns"); Could not do it needs what happened */
@@ -8449,7 +8451,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
       });
       c.appendChild(st); c.appendChild(panel);
     }
-    if (qView() || wdOn()) { var afb = jobAfterBox(jb, owe, redraw); if (qView()) c.insertBefore(afb, sqBox.nextSibling); else c.appendChild(afb); var fub = jobFollowBox(jb, redraw); if (fub) afb.parentNode.insertBefore(fub, afb.nextSibling); var rcb = jobReceiptBox(jb, redraw); if (rcb) afb.parentNode.insertBefore(rcb, afb.nextSibling); }   /* the balance and the aftercare (2026-10-19); for Jen up under the price, not at the bottom */   /* + the follow-up email (2026-10-27) */
+    if (qView() || wdOn()) { var afb = jobAfterBox(jb, owe, redraw);   /* the whole balance: Mark it paid is how the office records the door money */ if (qView()) c.insertBefore(afb, sqBox.nextSibling); else c.appendChild(afb); var fub = jobFollowBox(jb, redraw); if (fub) afb.parentNode.insertBefore(fub, afb.nextSibling); var rcb = jobReceiptBox(jb, redraw); if (rcb) afb.parentNode.insertBefore(rcb, afb.nextSibling); }   /* the balance and the aftercare (2026-10-19); for Jen up under the price, not at the bottom */   /* + the follow-up email (2026-10-27) */
     if (wdOn()) {
       var ch = q('button', 'lnk', 'Change the booking ›'); ch.type = 'button';
       ch.addEventListener('click', function () { jobBookView(null, jb, null); });

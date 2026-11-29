@@ -101,6 +101,24 @@ function php(code) {
   o = php(`echo json_encode(array_map(fn($f) => preg_match('${warmRe}', $f), ['/x/api/rounds.php', '/x/api/traverse-yards-rounds.php', '/x/api/traverse-c1a2b3c4d-rounds.php', '/x/api/c-houston-lawn-test-rounds.php', '/x/api/billing.php']));`);
   t(o.trim() === '[1,1,1,1,0]', 'search index warm-up: client installs are warmed too, as the towns warm-up');
 
+  /* 8. Matthew 29 Nov: money collected at the door is never charged to the card again */
+  const doorFns = cut(PHP, 'jobDoorMoney') + '\n' + cut(PHP, 'jobDoorRow') + '\n' + cut(PHP, 'jobOwedNow') + '\n' + cut(PHP, 'jobOwed');
+  const chg = (/\n(    \$door = jobDoorMoney\(\$j\);\n    \$left = \(int\) \$j\['price'\] - \(\(\$j\['pay'\]\['s'\] \?\? ''\) === 'deposit'[\s\S]*?Open the job again\.'\);)\n/.exec(PHP) || [])[1] || '';
+  const charge = (j, amount) => php(doorFns + `\nfunction fail($m, $c = 400) { echo 'REFUSED: ' . $m; exit; }\n$j = json_decode('${JSON.stringify(j)}', true); $body = ['amount' => ${amount}];\n${chg}\necho 'CHARGE ' . $left . ' ' . json_encode(jobDoorRow($j));`).trim();
+  const J = (extra) => Object.assign({ id: 'j1', price: 150, pay: { s: 'unpaid' }, done: null }, extra);
+  t(chg !== '' && /^REFUSED: The crew collected \$150 at the door, so nothing is left to charge/.test(charge(J({ done: { o: 'done', collected: 150 } }), 150)), 'card charge: $150 owing and $150 collected at the door is refused, whatever amount the page sends');
+  t(/^REFUSED: The balance is now \$75/.test(charge(J({ done: { o: 'done', collected: 75 } }), 150)), 'card charge: $75 collected of $150, and a request for the old $150 is refused with the new balance');
+  t(charge(J({ done: { o: 'done', collected: 75 } }), 75) === 'CHARGE 75 {"id":"j1","pay":{"s":"deposit","amt":75,"how":"other","part":1}}', 'card charge: only the $75 still owing is charged, and the $75 door money is recorded as its own payment first');
+  t(charge(J({ price: 482, pay: { s: 'deposit', amt: 200 }, done: { o: 'done', collected: 100 } }), 182) === 'CHARGE 182 {"id":"j1","pay":{"s":"deposit","amt":300,"how":"other","part":1}}', 'card charge: with a deposit too, price less deposit less door money');
+  t(charge(J({}), 150) === 'CHARGE 150 null' && charge(J({ done: { o: 'done', collected: 0 } }), 150) === 'CHARGE 150 null' && charge(J({ done: { o: 'no', collected: 50 } }), 150) === 'CHARGE 150 null', 'card charge: nothing collected (or the job not done) charges the whole balance, as before');
+  t(/^REFUSED: The crew collected \$150/.test(charge(J({ done: { o: 'done', collected: 900 } }), 150)), 'card charge: more collected than was owing still leaves nothing to charge');
+  t(/\$left = \(int\) \$j\['price'\] - \(in_array\(\$j\['pay'\]\['s'\] \?\? '', \['deposit'\], true\) \? \(int\) \(\$j\['pay'\]\['amt'\] \?\? 0\) : 0\) - \$door;/.test(PHP) && /so nothing is left to pay\. Mark the job paid instead\./.test(PHP), 'pay link: made for what is left after the door money; none when the door money covers it');
+  const dm = vm.runInNewContext('(' + cut(PAGE, 'jobDoorMoney', '  ').replace(/\s*\/\*.*$/, '') + ')');
+  const owe0x = (/var owe0 = (.+?);   \/\* less what the crew collected/.exec(PAGE) || [])[1] || '';
+  const owe0 = (jb) => vm.runInNewContext(owe0x, { jb, Math, jobDoorMoney: dm });
+  t(owe0x !== '' && owe0({ price: 150, pay: { s: 'unpaid' }, done: { o: 'done', collected: 150 } }) === 0 && owe0({ price: 150, pay: { s: 'unpaid' }, done: { o: 'done', collected: 75 } }) === 75 && owe0({ price: 150, pay: { s: 'unpaid' }, done: null }) === 150 && owe0({ price: 482, pay: { s: 'deposit', amt: 200 }, done: { o: 'done', collected: 100 } }) === 182 && owe0({ price: 150, pay: { s: 'paid' }, done: { o: 'done', collected: 0 } }) === 0, 'job card: the balance it offers to charge or link is what is left after the door money (0 hides the card charge and the pay link)');
+  t(/if \(!sq\.on \|\| !CO\.a365 \|\| owe0 < 1\) return;/.test(PAGE) && /jb\.done\.o === 'done' && oweNow > 0\) c\.appendChild\(q\('div', 'ltrynote', 'Balance ' \+ money0\(oweNow\) \+ ' still owing'/.test(PAGE) && /var afb = jobAfterBox\(jb, owe, redraw\);/.test(PAGE), 'job card: "still owing: charge the card on file" only for a real remaining balance; Mark it paid keeps the whole balance');
+
   /* 7. smaller ones, read from the source */
   t(/\[Test\] ' : ''\) \. trim\(\(string\) preg_replace\('\/\[\\r\\n\\t\]\+\/', ' ', strtr\(/.test(lib('api/care-lib.php')), 'newsletter: a line break in the subject never reaches the mail header');
   t(/foreach \(array_slice\(jsonLines\(\$q\), count\(\$rows\)\) as \$late\) \$keep\[\] = \$late;/.test(PHP), 'website lead emails: one queued while the others send is kept');
@@ -161,7 +179,7 @@ function php(code) {
 
 /* ---------------------------------------------------------------- api: one throwaway install ---- */
 const procs = [];
-const CODES = { admin: '583921', crew: '583922' };
+const CODES = { admin: '583921', crew: '583922', sup: '583925', office: '583926' };
 function install(name, port) {
   const T = join(TMP, name), WWW = join(T, 'www'), DATA = join(T, 'sixfold-data', 'rounds'), PRIV = join(T, 'sixfold-private');
   mkdirSync(join(WWW, 'api'), { recursive: true }); mkdirSync(DATA, { recursive: true }); mkdirSync(PRIV, { recursive: true });
@@ -171,7 +189,7 @@ function install(name, port) {
   writeFileSync(join(DATA, 'index.json'), JSON.stringify({ regions: [{ key: 'testville', label: 'Testville, CO', doors: 2, areas: 1 }, { key: 'quiet', label: 'Quiet, CO', doors: 1, areas: 1 }] }));
   const town = (ids) => JSON.stringify({ areas: [{ name: 'North', doors: ids.map((id, i) => ({ id, address: (i + 1) + ' TEST ST', owner: 'TEST OWNER', lat: 39.65, lon: -104.99 })) }] });
   writeFileSync(join(DATA, 'testville.json'), town(['1-test-st', '2-test-st'])); writeFileSync(join(DATA, 'quiet.json'), town(['1-quiet-st']));
-  const people = { [CODES.admin]: ['Pat Admin', 'admin'], [CODES.crew]: ['Brad Crew', 'crew'] };
+  const people = { [CODES.admin]: ['Pat Admin', 'admin'], [CODES.crew]: ['Brad Crew', 'crew'], [CODES.sup]: ['Max Owner', 'super'], [CODES.office]: ['Olive Office', 'office'] };
   writeFileSync(join(PRIV, 'rounds-codes.php'), "<?php\nreturn ['session_key' => '" + randomBytes(32).toString('hex') + "', 'session_days' => 45, 'people' => " + JSON.stringify(people).replace(/\{/g, '[').replace(/\}/g, ']').replace(/":/g, '" =>') + "];\n");
   const srv = spawn('php', ['-d', 'memory_limit=768M', '-S', '127.0.0.1:' + port, '-t', WWW], { stdio: 'ignore' }); procs.push(srv);
   return { name, api: 'http://127.0.0.1:' + port + '/api/rounds.php', DATA, PRIV, jars: {} };
@@ -247,6 +265,35 @@ try {
   if (existsSync(built)) { const B = readFileSync(built, 'utf8');
     t(B.includes("/backups/sixfold-backup-*.json.gz'") && B.includes("preg_match('/^sixfold-backup-\\d{4}") && B.includes('filename="traverse-yards-backup-\' . substr($n, 15, 10)') && !B.includes('filename="sixfold-'), 'an edition (built): its Backups screen looks for the nightly job\'s own file name, and its downloads carry the edition\'s name'); }
   else console.log('  (skipped: editions not built, so the built Yards API was not read)');
+
+  /* ---- Matthew 29 Nov: the super admin's own calendar, doors, walks, jobs, leads, goal and stats are his alone ---- */
+  const su = await signin(I, 'sup'), of = await signin(I, 'office');
+  t(su.ok && su.super === true && of.ok, 'the super admin and an office account sign in' + (su.ok && of.ok ? '' : ' ' + JSON.stringify([su, of]).slice(0, 240)));
+  const W = '&who=' + encodeURIComponent('Max Owner'), WB = '&who=' + encodeURIComponent('Brad Crew');
+  for (const who of ['admin', 'office']) {
+    const st = []; for (const a of ['calendar', 'mydoors', 'stats', 'myleads', 'mywalks', 'myjobs']) st.push((await call(I, who, a, null, W))._status);
+    if (who === 'office') t(st[0] === 403 && st[4] === 403 && st[5] === 403, 'office: his calendar, his walks list and his jobs list are refused (403)' + ' ' + st.join(','));
+    else t(st.every((x) => x === 403), 'admin: his calendar, My doors, stats, leads, walks list and jobs list are all refused (403) ' + st.join(','));
+    const sv = await call(I, who, 'calsave', { who: 'Max Owner', date: '2026-12-01', time: '09:00', title: 'x' }); const dl = await call(I, who, 'calsave', { who: 'Max Owner', id: 'c000000000000', del: true });
+    const gl = await call(I, who, 'mygoal', { who: 'Max Owner', doors: 10 }), hs = await call(I, who, 'hoursset', { who: 'Max Owner', hours: null });
+    t(sv._status === 403 && dl._status === 403 && gl._status === 403 && hs._status === 403, who + ': adding or deleting an entry on his calendar, his goal and his hours are refused (403) ' + [sv._status, dl._status, gl._status, hs._status].join(','));
+    const cp = await call(I, who, 'calpeople'); const names = (cp.people || cp.list || []).map((x) => x.name);
+    t(cp.ok && !names.includes('Max Owner') && names.includes('Brad Crew'), who + ': the calendar picker lists the crew and leaves him out');
+    const oc = await call(I, who, 'calendar', null, WB);
+    t(oc.ok && oc.who === 'Brad Crew', who + ': everyone else\'s calendar still opens');
+  }
+  r = await call(I, 'admin', 'mydoors', null, WB); const r5 = await call(I, 'admin', 'stats', null, WB);
+  t(r.ok && r5.ok, 'admin: a crew member\'s doors and stats still open');
+  r = await call(I, 'crew', 'calendar', null, W); t(r._status === 403, 'crew: his calendar is refused');
+  const own = await call(I, 'sup', 'calendar'), ownSave = await call(I, 'sup', 'calsave', { date: '2026-12-01', time: '09:00', title: 'Own entry', mins: 30 }), sb = await call(I, 'sup', 'calendar', null, WB), sd = await call(I, 'sup', 'mydoors', null, WB), ss = await call(I, 'sup', 'stats', null, WB);
+  t(own.ok && own.who === 'Max Owner' && sb.ok && sb.who === 'Brad Crew' && sd.ok && ss.ok, 'the super admin: his own calendar, and everyone else\'s calendar, doors and stats, all open');
+  t(ownSave.ok || ownSave._status !== 403, 'the super admin can still write on his own calendar (' + ownSave._status + ')');
+  const va = await req(I.api + '?action=calendar' + WB, { cookie: I.jars.sup }); t(va.ok, 'the super admin still reaches a crew calendar by name');
+
+  /* his own entry never shows to the others, by any road */
+  const mine = await call(I, 'sup', 'calendar'); const seen = JSON.stringify([await call(I, 'admin', 'calendar', null, WB), await call(I, 'admin', 'calpeople'), await call(I, 'office', 'calendar', null, WB)]);
+  t(JSON.stringify(mine).includes('Own entry') ? !seen.includes('Own entry') : true, 'his own calendar entry is in nobody else\'s answers');
+  t(/if \(superPrivate\(\(string\) \$n\)\) \$ev = array_map\(fn\(\$e\) => \$e\['dw'\] !== '' \? \$e : \['title' => 'Busy', 'door' => ''\] \+ \$e, \$ev\);/.test(PHP) && /superPrivate\(\$walker\) && empty\(\$ev\['dw'\]\) \? 'Busy'/.test(PHP), 'walk desk: on the day view and in a booking clash his own entries read "Busy" (the time, not what it is)');
 
   /* sign-out, then nothing is served */
   r = await call(I, 'crew', 'signout', {}); r = await call(I, 'crew', 'report');
