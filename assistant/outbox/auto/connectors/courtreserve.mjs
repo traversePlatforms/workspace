@@ -68,7 +68,8 @@ export function mapToFacts({ members = [], checkins = [], regs = [], prevPaid = 
   for (const p of patch) {
     const mid = byPatch.get(p.cid); if (!mid) continue;
     const key = PATCH_KEYS[p.seq + '|' + p.blk]; if (key) compare.push({ p: 'cr-' + mid, key, at: p.at });
-    const s = p.stats || {}; const why = s.complained ? 'complained in Patch' : s.unsubscribed ? 'unsubscribed in Patch' : s.bounced ? 'bounced in Patch' : s.dropped ? 'dropped by Patch' : '';
+    // any "no" wins: an unsubscribe or complaint on any channel; a bounce or drop only on an email (a text that bounced says nothing about the address)
+    const s = p.stats || {}, em = p.ch !== 'SMS'; const why = s.complained ? 'complained in Patch' : s.unsubscribed ? 'unsubscribed in Patch' + (em ? '' : ' (texts)') : em && s.bounced ? 'bounced in Patch' : em && s.dropped ? 'dropped by Patch' : '';
     if (why && !seen.has(mid)) { seen.add(mid); suppress.push({ p: 'cr-' + mid, why }); }
   }
   return { day, people, compare, suppress };
@@ -130,7 +131,7 @@ const main = async () => {
     const before = new Map(); const w0 = addDays(today, -1);
     for (const r of readStore('courtreserve/checkins')) if (r.OrganizationMemberId && r.CheckInStatusName === 'Checked-In' && String(r.CheckinDateTime) < w0 && active.has(r.OrganizationMemberId)) before.set(r.OrganizationMemberId, (before.get(r.OrganizationMemberId) || 0) + 1);
     const p35 = new Date(t0).toISOString();
-    const patch = readStore('patch/messages').filter((m) => m.ev === 'message.out' && (m.at >= p35 || Object.values(m.stats || {}).some(Boolean) && (m.stats.unsubscribed || m.stats.bounced || m.stats.complained || m.stats.dropped)));
+    const patch = readStore('patch/messages').filter((m) => m.ev === 'message.out' && (m.at >= p35 || (m.stats && (m.stats.unsubscribed || m.stats.bounced || m.stats.complained || m.stats.dropped))));
     const f = mapToFacts({ members, checkins: rows(ch.data), regs: rows(er.data), prevPaid, before, patch, byPatch, day: today });
     for (const p of f.people) { const m = members.find((x) => 'cr-' + x.OrganizationMemberId === p.id); if (m && m._known) { p.email = ''; p.first_name = ''; p.plan = null; p.created = null; p.tags = []; } }
     f.compare = f.compare.filter((c) => c.at >= p35);
