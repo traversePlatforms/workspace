@@ -50,6 +50,6 @@ foreach ((array) ($v['orgs'] ?? []) as $o) {
 $more = '<p>Connected as <b>' . h($v['member'] ?? '') . '</b>. Pick the LinkedIn Page ' . h($name) . ' posts as:</p>' . ($btn !== '' ? $btn : '<p><b>No Pages came back.</b></p>') . '<p id="msg"></p>'
       . '<script>(function(){var m=document.getElementById("msg");[].forEach.call(document.querySelectorAll("button[data-org]"),function(b){b.onclick=function(){'
       . 'm.textContent="Saving...";fetch("cal.php?action=lipick",{method:"POST",credentials:"same-origin",headers:{"Content-Type":"application/json","X-PC":"1"},body:JSON.stringify({id:' . json_encode($cid) . ',org:b.getAttribute("data-org")})})'
-      . '.then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||"Not saved.");m.textContent="Done: ' . h($name) . ' posts to LinkedIn as "+j.li.org_name+". You can close this tab.";'
+      . '.then(function(r){return r.json()}).then(function(j){if(!j.ok)throw new Error(j.error||"Not saved.");m.textContent="Done: "+' . json_encode($name, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) . '+" posts to LinkedIn as "+j.li.org_name+". You can close this tab.";'
       . '[].forEach.call(document.querySelectorAll("button[data-org]"),function(x){x.disabled=true})}).catch(function(e){m.textContent=e.message})}})})();</script>';
 page('ok', 'LinkedIn connected', $r['text'], $more);

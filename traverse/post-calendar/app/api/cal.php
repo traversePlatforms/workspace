@@ -24,6 +24,7 @@ $cookiePath = '/' . PC_PUBLIC . '/';
 if ($action === 'signin') {
     if (!$isPost) fail('POST required', 405);
     $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $now = time();
+    $trk = fopen(pcDir() . '/tries.json.lock', 'c'); flock($trk, LOCK_EX);   /* 29 Nov: one sign-in try at a time, so a burst of wrong codes cannot all read the same count (let go when this request ends) */
     $tries = pcJread('tries.json', []);
     $mine = array_values(array_filter((array) ($tries[$ip] ?? []), fn($t) => $t > $now - 900));
     if (count($mine) >= 10) fail('Too many tries. Wait 15 minutes.', 429);
@@ -32,9 +33,10 @@ if ($action === 'signin') {
     $code = preg_replace('/\D/', '', (string) ($body['code'] ?? ''));
     $acc = pcJread('accounts.json', ['codes' => []]); $a = $acc['codes'][pcCodeHash($code)] ?? null;
     if (!$a || strlen($code) !== 8) { $mine[] = $now; $tries[$ip] = $mine; pcJwrite('tries.json', $tries); fail('That code did not work.', 401); }
-    $tok = bin2hex(random_bytes(24)); $ses = pcJread('sessions.json', []);
+    $tok = bin2hex(random_bytes(24));
+    pcJedit('sessions.json', function (&$ses) use ($now, $tok, $a, $code) {
     foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 365 * 86400) unset($ses[$k]);   /* a year (2026-11-10, Matthew: 'stays logged in'); was 60 days */
-    $ses[hash('sha256', $tok)] = ['name' => $a['name'], 'role' => $a['role'], 'at' => $now, 'acct' => pcCodeHash($code)]; pcJwrite('sessions.json', $ses, 0600);   /* acct: the account is read again on every call, so a removed account or a changed scope counts at once */
+    $ses[hash('sha256', $tok)] = ['name' => $a['name'], 'role' => $a['role'], 'at' => $now, 'acct' => pcCodeHash($code)]; }, 0600);   /* acct: the account is read again on every call, so a removed account or a changed scope counts at once */
     setcookie('postcal', $tok, ['expires' => $now + 365 * 86400, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
     pcEvent(['t' => 'signin', 'by' => $a['name']]);
     out(['ok' => true, 'name' => $a['name'], 'role' => $a['role']] + (isset($a['clients']) ? ['clients' => array_values((array) $a['clients'])] : []));
@@ -43,14 +45,14 @@ $ses = pcJread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['
 if (!$me) fail('Signed out.', 401);
 if (isset($me['acct'])) {   /* sessions since 2026-11-16 point at their account: gone means signed out, and the role and scope are the account's now */
     $a = pcJread('accounts.json', ['codes' => []])['codes'][$me['acct']] ?? null;
-    if (!$a) { unset($ses[$tokH]); pcJwrite('sessions.json', $ses, 0600); fail('Signed out.', 401); }
+    if (!$a) { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); fail('Signed out.', 401); }
     $me = ['name' => (string) $a['name'], 'role' => (string) $a['role'], 'clients' => $a['clients'] ?? null] + $me;
 }
 $ROLE = (string) ($me['role'] ?? ''); if (!in_array($ROLE, PC_ROLES, true)) fail('Signed out.', 401);
 $ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client';
 $SCOPE = $ROLE === 'client' ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client sign-in with none sees nothing */
 $MEVIEW = ['name' => $ME, 'role' => $ROLE] + ($SCOPE !== null ? ['clients' => $SCOPE] : []);
-if ($action === 'signout') { unset($ses[$tokH]); pcJwrite('sessions.json', $ses, 0600); setcookie('postcal', '', ['expires' => 1, 'path' => $cookiePath]); out(['ok' => true]); }
+if ($action === 'signout') { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); setcookie('postcal', '', ['expires' => 1, 'path' => $cookiePath]); out(['ok' => true]); }
 function needAdmin(): void { global $ADMIN; if (!$ADMIN) fail('Only Matthew\'s sign-in can do that.', 403); }
 function needApprover(): void { global $APPROVER; if (!$APPROVER) fail('Only an approver\'s sign-in can do that. This one adds drafts and answers change requests.', 403); }
 function inScope(string $cid): bool { global $SCOPE; return $SCOPE === null || in_array($cid, $SCOPE, true); }
@@ -296,6 +298,7 @@ switch ($action) {
         }
         $p = pcMutate(function (array &$S) use ($id, $text, $ME, $photos) {
             $p = needPost($S, $id); if (in_array($p['status'], ['publishing', 'published'], true)) fail('This post has gone out already.', 409);
+            if ($p['status'] === 'failed') { $p['emailed'] = false; $p['errors'] = []; }   /* 29 Nov: a failed post leaves "failed" here too (as Back to draft does), so a second failure after it is approved again is emailed */
             $p['requests'][] = ['id' => pcId('r'), 'text' => $text, 'by' => $ME, 'at' => pcNow(), 'answered' => null] + ($photos ? ['photos' => $photos] : []);
             if ($p['status'] === 'approved') pcLog($p, $ME, 'Approval dropped: changes requested');
             $p['status'] = 'changes'; $p['approval'] = null; pcLog($p, $ME, 'Changes requested: ' . mb_substr($text, 0, 140) . ($photos ? ' (+' . count($photos) . ' photo' . (count($photos) > 1 ? 's' : '') . ')' : ''));

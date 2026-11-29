@@ -11,7 +11,7 @@ customer pages, the cron tools, the editions build and the deploy scripts. Not t
 - **56 fixes are in and live** on Sixfold 365, the five editions, the practice copy and the Houston test install.
 - **Two were serious.** A new client's company name could write PHP into its own sign-in file (a stranger with a card could have
   run code on the server). Square could mark a repeat customer's second job "Paid in full" from the payment for their first job.
-- **About 45 are not fixed and are listed for you below.** They either change what staff see, touch money or outgoing email, or
+- **39 items are not fixed and are listed for you below** (some group several small findings). They either change what staff see, touch money or outgoing email, or
   need your call.
 - Tests: 672 of 683 passed before and after (the same 11 fail both times; none is in the app, see Tests). A new suite adds 63
   checks, all passing.

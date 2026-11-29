@@ -35,7 +35,10 @@ function jvLog(): string { return jvDir() . '/help.log'; }
 function jvFilesDir(): string { return jvDir('help-files'); }
 function jvTz(): DateTimeZone { return new DateTimeZone('America/Denver'); }
 function jvNow(): int { $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('JV_NOW') : ''; return ctype_digit($e) ? (int) $e : time(); }
-function jvAppend(array $row): bool { return file_put_contents(jvLog(), json_encode($row + ['at' => jvNow()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX) !== false; }
+function jvAppend(array $row): bool {   /* 29 Nov: a row that cannot be written is a failure, not an empty line called saved */
+    $j = json_encode($row + ['at' => jvNow()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);
+    return is_string($j) && file_put_contents(jvLog(), $j . "\n", FILE_APPEND | LOCK_EX) !== false;
+}
 function jvRows(): array { $o = []; $fh = @fopen(jvLog(), 'r'); if (!$fh) return $o; while (($l = fgets($fh)) !== false) { $r = json_decode($l, true); if (is_array($r)) $o[] = $r; } fclose($fh); return $o; }
 function jvPhotoName(string $f): bool { return (bool) preg_match('/^p[0-9]{10}[0-9a-f]{6}\.(jpg|png|webp)$/D', $f); }
 function jvAudioName(string $f): bool { return (bool) preg_match('/^a[0-9]{10}[0-9a-f]{6}\.(webm|ogg|m4a|mp3|aac)$/D', $f); }

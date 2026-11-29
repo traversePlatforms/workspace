@@ -75,7 +75,8 @@ function jdAll(): array {
 /** one row on the end of the log, then the per-thread state */
 function jdAppend(array $row): bool {
     $f = jdLogFile(); $new = !is_file($f);
-    $ok = @file_put_contents($f, json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX) !== false;
+    $j = json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE);   /* 29 Nov: a row that cannot be written is a failure, not an empty line called saved */
+    $ok = is_string($j) && @file_put_contents($f, $j . "\n", FILE_APPEND | LOCK_EX) !== false;
     if ($new) @chmod($f, 0600);
     if ($ok) jdStateWrite();
     return $ok;
@@ -88,8 +89,8 @@ function jdStateWrite(): void {
 function jdLock() { $lk = fopen(jdDir() . '/desk.lock', 'c'); flock($lk, LOCK_EX); return $lk; }
 function jdUnlock($lk): void { flock($lk, LOCK_UN); fclose($lk); }
 /** the page's list: newest first, the last 40 */
-function jdList(): array {
-    $l = array_values(jdAll()); usort($l, fn($a, $b) => $b['updated'] <=> $a['updated']);
+function jdList(?array $T = null): array {
+    $l = array_values($T ?? jdAll()); usort($l, fn($a, $b) => $b['updated'] <=> $a['updated']);
     $l = array_slice($l, 0, 40);
     /* 20 Nov (P-12): a recorded meeting's message holds its whole transcript; the page gets the first 6,000 characters (the laptop's
        jvdesk.php next still gets all of it), and the full raw transcript opens from Meetings */
@@ -97,7 +98,7 @@ function jdList(): array {
     unset($t, $m);
     return $l;
 }
-function jdPending(): int { return count(array_filter(jdAll(), fn($t) => $t['status'] === 'new')); }
+function jdPending(?array $T = null): int { return count(array_filter($T ?? jdAll(), fn($t) => $t['status'] === 'new')); }
 function jdClean(string $s, int $n): string { return mb_substr(trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', str_replace("\r\n", "\n", $s))), 0, $n); }
 
 /** Matthew's message (the page), a new thread or more in one: ['ok'=>true,'thread'=>...] or ['ok'=>false,'error'=>...] */
