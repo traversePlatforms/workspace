@@ -31,7 +31,16 @@ if (!is_dir(DATA_DIR)) { if ($LOCAL) @mkdir(DATA_DIR, 0770, true); else { http_r
 function jread(string $f, $def) { $s = @file_get_contents(DATA_DIR . '/' . $f); if ($s === false) return $def; $j = json_decode($s, true); return $j === null ? $def : $j; }
 function jwrite(string $f, $v): bool { $t = DATA_DIR . '/' . $f . '.tmp' . bin2hex(random_bytes(3)); if (file_put_contents($t, json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) === false) return false; return rename($t, DATA_DIR . '/' . $f); }
 function logAdd(array $row): bool { return (bool) file_put_contents(DATA_DIR . '/events.log', json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); }
-function logRows(): array { $out = []; $fh = @fopen(DATA_DIR . '/events.log', 'r'); if (!$fh) return $out; while (($l = fgets($fh)) !== false) { $r = json_decode($l, true); if (is_array($r)) $out[] = $r; } fclose($fh); return $out; }
+/** every row of the log. Kept for the rest of the request while the file is the same size (it only ever grows): one page load read and
+    decoded the 1 MB log four times (the replay, the queue's recent list, today's count, the click numbers). */
+function logRows(): array {
+    static $at = -1, $rows = [];
+    $f = DATA_DIR . '/events.log'; clearstatcache(true, $f); $sz = (int) @filesize($f);
+    if ($sz === $at) return $rows;
+    $out = []; $fh = @fopen($f, 'r'); if (!$fh) { $at = -1; return $out; }
+    while (($l = fgets($fh)) !== false) { $r = json_decode($l, true); if (is_array($r)) $out[] = $r; }
+    fclose($fh); $at = $sz; return $rows = $out;
+}
 function clean($v, int $max): string { $t = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $v) ?? ''); return mb_substr($t, 0, $max); }
 function cleanText($v, int $max): string { $t = str_replace(["\r\n", "\r"], "\n", (string) $v); $t = preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/u', ' ', $t) ?? ''; return mb_substr(trim($t), 0, $max); }   /* keeps line breaks */
 function codeHash(string $c): string { return hash('sha256', 'prospectdesk|' . $c); }

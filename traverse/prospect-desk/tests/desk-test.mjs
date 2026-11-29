@@ -133,7 +133,7 @@ try {
     globalThis.__OCODE = OCODE; globalThis.__OL2 = OL2.name;
   }
   /* the page, before an address is set */
-  const CH = 'C:/Program Files/Google/Chrome/Application/chrome.exe', CP = 9481; prof = mkdtempSync(join(tmpdir(), 'pd-'));
+  const CH = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), CP = 9481;   /* 29 Nov: the cloud computer is Linux */ prof = mkdtempSync(join(tmpdir(), 'pd-'));
   chrome = spawn(CH, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${CP}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
   let tg; for (let k = 0; k < 60 && !tg; k++) { try { tg = (await (await fetch(`http://127.0.0.1:${CP}/json/list`)).json()).find((x) => x.type === 'page'); } catch {} if (!tg) await sleep(200); }
   const ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((x) => (ws.onopen = x));
