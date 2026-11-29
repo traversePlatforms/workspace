@@ -90,12 +90,22 @@ function okDay(string $d): bool { return (bool) preg_match('/^\d{4}-\d{2}-\d{2}$
 function okTime(string $t): bool { return (bool) preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $t); }
 
 /* one writer at a time: the database and the logs change together */
+function &deskLockHeld() { static $fh = null; return $fh; }
 function withLock(callable $fn) {
-    static $held = false;
+    $held = &deskLockHeld();
     if ($held) return $fn();   /* already ours in this request: a second flock on a new handle would wait on itself */
     $fh = fopen(DATA_DIR . '/desk.lock', 'c'); if (!$fh) throw new RuntimeException('No lock file.');
-    flock($fh, LOCK_EX); $held = true;
-    try { return $fn(); } finally { $held = false; flock($fh, LOCK_UN); fclose($fh); }
+    flock($fh, LOCK_EX); $held = $fh;
+    try { return $fn(); } finally { $held = null; flock($fh, LOCK_UN); fclose($fh); }
+}
+/* let go of the desk's lock for slow work that saves nothing on the desk (29 Nov review: a website look-up fetched pages for up to two
+   minutes while every other save, the email sender's notes and bookings waited behind it), then take it again. Only for a caller that
+   writes nothing to the desk from what it read before the pause. */
+function lockPause(callable $fn) {
+    $held = &deskLockHeld(); $fh = $held;
+    if (!$fh) return $fn();
+    $held = null; flock($fh, LOCK_UN);
+    try { return $fn(); } finally { flock($fh, LOCK_EX); $held = $fh; }
 }
 
 /* who can own a company: the sellers and admins (and, for expo leads, the expo-only accounts); never the read-only check account */
@@ -569,8 +579,11 @@ function deskNoContact(): array {
 }
 /* the same for one record the caller already has (the sender builds its own from seedModel() + apply(), so this writes nothing) */
 function deskNoContactOf(array $R): array {
-    $o = []; foreach (array_keys($R['dnc'] ?? []) as $k) if (str_starts_with((string) $k, 'e:')) $o[] = substr((string) $k, 2);
-    return $o;
+    $o = []; foreach (array_keys($R['dnc'] ?? []) as $k) if (str_starts_with((string) $k, 'e:')) $o[(string) substr((string) $k, 2)] = 1;
+    /* 29 Nov review: a person marked by their phone or name whose email came later (on an "add the new details to" entry) has no
+       'e:<address>' mark; their entries hold the address as dncEmail, and it counts the same */
+    foreach (['contacts', 'added'] as $f) foreach (($R[$f] ?? []) as $c) if (!empty($c['dnc']) && ($e = strtolower(trim((string) ($c['dncEmail'] ?? '')))) !== '') $o[$e] = 1;
+    return array_map('strval', array_keys($o));
 }
 
 /* ---- message templates (Sixfold's, 2026-11-18): plain friendly words, no prices and nothing Peak has not published. Merge fields: {first}

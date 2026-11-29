@@ -534,6 +534,13 @@ try {
     ok(cd2.ok && cd2.dnc === 2 && rw.R.dnc['n:olly of'] && rw.R.dnc['e:olly@of.example'] && rw.no.includes('olly@of.example') && !JSON.stringify(rw.R.added).includes('olly@of.example'), 'a name-only person with an added email: both marks, so the address stays blocked once they are off the card');
     const cd3 = await b('contactdel', { world: 'sponsor', id: R2.id, key: 'e:dana@drop.example', n: 0, dnc: true });
     ok(cd3._status === 404 && lines('events.log').slice(-1)[0].includes('olly'), 'removing someone not there (any more) writes nothing, the tick included');
+    /* 29 Nov review: the same person marked Don't contact while still ON the card (not removed): the address is blocked as well */
+    await b('contact', { world: 'sponsor', id: R2.id, name: 'Pia Plain' });
+    await b('contact', { world: 'sponsor', id: R2.id, name: '', email: 'pia@plain.example', of: 'n:pia plain' });
+    const pd1 = await b('dnc', { world: 'sponsor', id: R2.id, key: 'n:pia plain', on: true }); rw = rawOf('sponsor', R2.id); const piaOn = rw.no.includes('pia@plain.example');
+    const pd2 = await b('dnc', { world: 'sponsor', id: R2.id, key: 'n:pia plain', on: false }); rw = rawOf('sponsor', R2.id);
+    ok(pd1.ok && piaOn && pd2.ok && !rw.no.includes('pia@plain.example'), 'a name-only person with an added email, marked Don’t contact on the card: deskNoContact() lists the address (and not once the mark is off)');
+    await b('contactdel', { world: 'sponsor', id: R2.id, key: 'n:pia plain', n: 0 });
     /* expo, and the expo-only account */
     const XR = D.expo.recs.find((r) => !r.off && r.people.some((p) => p.key && !p.dnc) && r.name !== 'Tri-Lakes Chamber of Commerce' && !r.people.some((p) => /fixed/.test(p.email || '')));
     const xk = XR.people.filter((p) => p.key && !p.dnc).map((p) => p.key);
@@ -988,7 +995,8 @@ try {
       /* Reply on an email on no card: same thread, on the Inbox only; {book} needs a card */
       ok(/needs a company/.test((await c2('inboxreply', { iid: ST, subject: 'RE: x', text: 'Pick a time that suits you: {book}' })).error || ''), 'a booking link needs a company first');
       const tc0 = JSON.stringify(D.sponsor.recs.map((r) => r.touches.length));
-      n0 = GM.calls; rr = await c2('inboxreply', { iid: ST, subject: 'RE: Sponsorship question', text: 'Hello Pat, happy to help.' }); RP = GM.replies[GM.replies.length - 1] || {}; D = await b('data');
+      n0 = GM.calls; rr = await c2('inboxreply', { iid: ST, subject: 'RE: Sponsorship question', text: 'Hello Pat, happy to help.', to: 'elsewhere@example.com' }); RP = GM.replies[GM.replies.length - 1] || {}; D = await b('data');
+      ok(rr.ok && !JSON.stringify(RP).includes('elsewhere@example.com') && !lines('inbox.log').slice(-3).join('').includes('elsewhere@example.com'), 'a reply always goes to the person who wrote: an address in the request is ignored (29 Nov review)');
       ok(rr.ok && rr.state === 'sent' && GM.calls === n0 + 1 && RP.of === 'AAMkInbox2' && /Hello Pat, happy to help\.[\s\S]*Second Seller/.test(RP.body.content) && JSON.stringify(D.sponsor.recs.map((r) => r.touches.length)) === tc0 && (await b('inbox&f=wait')).items.find((x) => x.iid === ST).replies[0].by === 'Second Seller' && (await b('inbox&f=wait')).items.find((x) => x.iid === ST).claim.by === 'Second Seller', 'on no card: the same thread, logged on the Inbox only (no card touched); once released the second seller answers it, and it is theirs');
       /* Attach to a company */
       let at = await b('inboxattach', { iid: ST, w: 'sponsor', id: EA.id }); D = await b('data'); const ea = find('sponsor', EA.id), eat = ea.touches.filter((x) => x.mail && x.mail.from === 'pat@acmeplumbing.com');
@@ -1375,11 +1383,20 @@ try {
     A1 = await as('Test Seller', 'tour', { id: NEW[30].id, date: later(9), time: '10:00', email: 'visitor@example.com', mail: true });
     const tr = (await b('data')).sponsor.tours.find((t) => t.tid === (A1.j || {}).tid);
     ok(A1.code === 0 && tr && !tr.mail && (await b('data')).sponsor.tours.length === T0 + 1, 'as: a tour is booked, and never with a confirmation email');
-    for (const [act, body, why] of [['dmsend', { id: K.id }, 'email'], ['dmretry', { id: K.id }, 'email'], ['tourmail', {}, 'confirmation'], ['inboxreply', {}, 'email'], ['bookset', {}, 'booking'], ['dmset', { on: true }, 'email settings'], ['tourmailset', { on: true }, 'confirmation settings'], ['settings', {}, 'settings'],
+    {   /* 29 Nov review: a tour whose invite went out, cancelled through here, sends no cancellation either */
+      const g0 = GM.sent.length, bk = await b('tour', { world: 'sponsor', id: NEW[31].id, date: later(10), time: '11:00', email: 'visitor2@example.com', mail: true });
+      const z = await as('Test Seller', 'tourdel', { world: 'sponsor', tid: bk.tid });
+      ok(bk.ok && bk.mail.state === 'sent' && z.code === 0 && z.j.mail.state === 'none' && GM.sent.length === g0 + 1 && !(await b('data')).sponsor.tours.some((t) => t.tid === bk.tid), 'as: cancelling a tour whose invite went out cancels it and emails nobody');
+    }
+    for (const [act, body, why] of [['dmsend', { id: K.id }, 'email'], ['dmretry', { id: K.id }, 'email'], ['osend', { id: K.id }, 'email'], ['myset', {}, 'email settings'], ['tourmail', {}, 'confirmation'], ['inboxreply', {}, 'email'], ['bookset', {}, 'booking'], ['dmset', { on: true }, 'email settings'], ['tourmailset', { on: true }, 'confirmation settings'], ['settings', {}, 'settings'],
       ['packages', { packages: [] }, 'prices'], ['proposal', {}, 'prices'], ['signed', {}, 'money'], ['sponsor', {}, 'money'], ['pl', {}, 'profit'], ['pushsub', {}, 'devices'], ['alertset', {}, 'alerts'], ['callink', {}, 'calendar']]) {
       const z = await as('Test Admin', act, body); ok(z.code === 3 && /^REFUSED: /.test(z.out), 'as: ' + act + ' is refused even for an admin (' + why + ' stays with Matthew)');
     }
     ok((await as('Test Seller', 'scan', { id: K.id, hunter: true })).code === 3, 'as: paid look-ups (Hunter) are refused');
+    {   /* 29 Nov review: a website look-up lets go of the desk's lock while it fetches, and holds it again after */
+      const lp = execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); $try = function () { $h = fopen(DATA_DIR . "/desk.lock", "c"); $ok = flock($h, LOCK_EX | LOCK_NB); if ($ok) flock($h, LOCK_UN); fclose($h); return $ok ? 1 : 0; }; echo withLock(fn() => $try() . lockPause(fn() => $try() . withLock($try)) . $try()), $try();'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php') } });
+      ok(lp === '01001', 'lockPause: held, free during the pause, a save inside the pause takes it properly, held again after, free at the end (' + lp + ')');
+    }
     ok((await as('Nobody Here', 'note', { id: K.id, note: 'x' })).code === 3 && (await as('Claude Check', 'note', { id: K.id, note: 'x' })).code === 3, 'as: no such person, and never Claude Check');
     const dd = await as('Test Seller', 'data'); ok(dd.code === 0 && dd.j.me.name === 'Test Seller' && dd.j.sponsor.recs.length > 0, 'as: data reads the desk as that person');
     /* the reply: the writer is told the desk's own way (alerts), the chat shows it */
@@ -1533,7 +1550,7 @@ try {
     const win = execFileSync('php', ['-r', 'date_default_timezone_set("America/Denver"); require getenv("O"); foreach (["2026-11-23 09:00", "2026-11-23 15:59", "2026-11-23 08:59", "2026-11-23 16:00", "2026-11-28 11:00", "2026-11-29 11:00", "2026-11-27 12:00"] as $t) echo otInWindow(strtotime($t)) ? 1 : 0;'], { encoding: 'utf8', env: { ...env, O: join(WEB, 'api/desk-outreach.php') } });
     ok(win === '1100001', 'the window: Monday 9:00 and 3:59 pm yes; 8:59 am, 4 pm, Saturday and Sunday no; Friday noon yes (' + win + ')');
     z = await asC('Test Claire', 'osend', { world: 'sponsor', id: F5.id, tpl: 'spmail', to: mailOf(F5) }, { DESK_OUTREACH_ANYTIME: '', DESK_NOW: String(Math.floor(new Date('2026-11-28T18:00:00Z').getTime() / 1000)) });
-    ok(z.code === 1 && z.j && z.j.code === 409 && /Monday to Friday/.test(z.j.error), 'outside the window (a Saturday) her email is refused');
+    ok(z.code === 3 && /^REFUSED: sending an email/.test(z.out), 'through J.A.R.V.I.S. (desk.php as) her email is refused outright: sending stays with people (29 Nov review; the window itself is checked just above)');
     /* attribution: a reply to her email is Matthew's, in My leads, hidden from everyone else, her included */
     const inj = (code, extra) => execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); require getenv("TM"); require getenv("BL"); tmLoad(); ' + code],
       { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), TM: join(WEB, 'api/tour-mail.php'), BL: join(WEB, 'api/book-lib.php'), ...extra } });
@@ -1545,6 +1562,10 @@ try {
     const ML = await mt('myleads'), ML1 = (ML.items || []).find((x) => x.iid === RIID);
     ok(ML1 && ML1.via && ML1.via.for === 'Matthew Sharpe' && ML1.via.by === 'Test Claire', 'Matthew’s My leads has it, saying Test Claire sent the email it answers, for him');
     ok(!(await b('inbox')).items.some((x) => x.iid === RIID) && (await b('inboxone&iid=' + RIID))._status === 404 && (await a('inboxone&iid=' + RIID))._status === 404 && (await cl('inboxone&iid=' + RIID))._status === 403 && (await cl('myleads'))._status === 403, 'hidden from the team (not in the Inbox, 404 by id, to another admin too) and from her (403)');
+    {   /* 29 Nov review: the check reads the id the save will act on (a visible id in the address used to get a hidden one in the body past it) */
+      const vis = ((await b('inbox')).items[0] || {}).iid, sneak = await b('inboxclaim&iid=' + vis, { iid: RIID, on: true });
+      ok(vis && sneak._status === 404 && !lines('inbox.log').some((l) => { const x = JSON.parse(l); return x.t === 'claim' && x.iid === RIID && x.by === 'Test Seller'; }), 'a hidden email cannot be claimed by naming a visible one in the address');
+    }
     const hasWords = (D2) => JSON.stringify(D2.sponsor.recs.find((x) => x.id === F1.id)).includes('ZZCLAIREREPLY');
     ok(!hasWords(await cl('data')) && !hasWords(await b('data')) && hasWords(await mt('data')), 'the reply’s words are on the card for Matthew alone (not for her, not for the seller)');
     /* a warm reply: a note, a follow-up today on Matthew's desk, a J.A.R.V.I.S. message */

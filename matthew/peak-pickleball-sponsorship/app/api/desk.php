@@ -204,7 +204,7 @@ if (PHP_SAPI === 'cli') {
         foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) if (strcasecmp((string) ($a['name'] ?? ''), $name) === 0) $who = $a;
         $refuse = function (string $m) { echo 'REFUSED: ', $m, "\n"; exit(3); };
         if (!$who || (string) $who['name'] === 'Claude Check') $refuse('no desk account named ' . $name);
-        $NO = ['dmsend' => 'sending an email', 'dmretry' => 'sending an email', 'tourmail' => 'sending a tour confirmation', 'tourmailtest' => 'sending a test email', 'inboxreply' => 'sending an email reply',
+        $NO = ['dmsend' => 'sending an email', 'dmretry' => 'sending an email', 'osend' => 'sending an email', 'myset' => 'a person\'s email settings', 'tourmail' => 'sending a tour confirmation', 'tourmailtest' => 'sending a test email', 'inboxreply' => 'sending an email reply',
             'dmset' => 'the desk email settings', 'bookset' => 'the booking-link rules', 'bookgeneric' => 'the booking links', 'booklink' => 'the booking links', 'tourmailset' => 'the tour confirmation settings', 'settings' => 'the desk settings',
             'emailed' => 'the email sender\'s records', 'emailreply' => 'the email sender\'s records', 'emailbounce' => 'the email sender\'s records',
             'packages' => 'prices and packages', 'proposal' => 'prices in a proposal', 'signed' => 'a signed deal\'s money', 'sponsor' => 'a signed deal\'s money', 'pl' => 'profit and loss',
@@ -326,7 +326,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     $INBOX = ['inbox', 'inboxone', 'inboxfile', 'inboxclaim', 'inboxdone', 'inboxattach', 'inboxreply', 'inboxback', 'inboxhide', 'inboxanswered'];
     if (in_array($action, $INBOX, true) && !in_array($ROLE, ['admin', 'seller'], true)) fail('The Inbox is for the sellers and admins.', 403);
     /* My leads (2026-11-24): an email there is Matthew's alone; to anyone else it does not exist */
-    if (in_array($action, $INBOX, true)) { $giid = (string) ($_GET['iid'] ?? ($body['iid'] ?? '')); if ($giid !== '' && !inSees($giid, $ME)) fail('No such email.', 404); }
+    if (in_array($action, $INBOX, true)) foreach ([(string) ($_GET['iid'] ?? ''), (string) ($body['iid'] ?? '')] as $giid) if ($giid !== '' && !inSees($giid, $ME)) fail('No such email.', 404);   /* both: the saves act on the body's id (29 Nov review) */
     $MY = ['myleads', 'mytoin', 'myback', 'myoutcome'];
     if (in_array($action, $MY, true)) {
         if (!inIsOwner($ME)) fail('My leads is Matthew’s own.', 403);
@@ -915,13 +915,13 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             if ($hun) {
                 if (hunterDomain($L) === '') fail('Add their website first: Hunter searches by it.');
                 $left = hunterLeft(true); if ($left === null) fail('Hunter is not set up here.'); if ($left < 1) fail('No Hunter searches left this month.');
-                $r = scanAndSave($L, 'hunter'); if ($r['hunter']['err'] !== '') fail($r['hunter']['err']);
+                $r = scanAndSave($L, 'hunter');   /* a paid search stays under the lock: two at once could pass the same "searches left" check */ if ($r['hunter']['err'] !== '') fail($r['hunter']['err']);
                 return ['ok' => true, 'found' => count($r['hunter']['people'])];
             }
             if (siteOf($L) === '' && srcUrl($L) === '') fail('Add their website first.');
             $prev = jread('scans.json', [])[$id] ?? null;
             if ($prev && ($prev['at'] ?? 0) > time() - 60) return ['ok' => true, 'scan' => $prev];   /* looked up a minute ago */
-            return ['ok' => true, 'scan' => scanAndSave($L, 'site')];
+            return ['ok' => true, 'scan' => lockPause(fn() => scanAndSave($L, 'site'))];   /* the fetch runs outside the desk's lock (it saves under scans.lock) */
         }
         case 'proposal': {
             $R = needRec($X, $w, $id); $lines = lines($body['lines'] ?? []);

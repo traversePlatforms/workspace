@@ -669,7 +669,7 @@ function inReply(string $iid, array $b, string $me, string $role = 'seller'): ar
     if (!dmConf()['on']) return ['ok' => false, 'error' => 'Desk emails are off. They turn on once Matthew says go.', 'code' => 400];
     $c = inClaimOf($iid); if (inLocked($c, $me) && !($role === 'admin' && !empty($b['take']))) return ['ok' => false, 'error' => inLockMsg((string) $c['by']), 'code' => 409, 'claim' => $c];
     if ((string) ($R['mid'] ?? '') === '' && (string) ($R['imid'] ?? '') === '') return ['ok' => false, 'error' => 'This one can’t be answered from the desk.', 'code' => 400];
-    $d = dmIn($b + ['to' => $R['from']]); if (isset($d['error'])) return ['ok' => false, 'error' => $d['error'], 'code' => 400];
+    $d = dmIn(['to' => $R['from']] + $b);   /* always to the person who wrote, whatever the request says (29 Nov review) */ if (isset($d['error'])) return ['ok' => false, 'error' => $d['error'], 'code' => 400];
     $mb = tmMailbox(); if (!$mb['ok']) return ['ok' => false, 'error' => 'It can\'t send right now: ' . $mb['why'] . '.', 'code' => 400];
     $re = ['k' => '', 'mid' => (string) $R['mid'], 'mb' => (string) $R['mb'], 'imid' => (string) $R['imid'], 'from' => (string) $R['from'], 'subject' => (string) $R['subject']];
     unset($d['re']);

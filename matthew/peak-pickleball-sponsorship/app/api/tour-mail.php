@@ -261,6 +261,9 @@ function tmSend(string $w, string $tid, string $me, bool $cancel): array {
 }
 /** after a booking, a move or a cancel: whether to send, and the send. $want: the booker's tick (null: keep what the tour said). */
 function tmAfter(string $op, string $w, string $tid, ?bool $want, string $me): array {
+    /* through `desk.php as` (J.A.R.V.I.S.) nothing is ever emailed to the visitor: not the invite, not a move, and (29 Nov review: it used
+       to go) not the cancellation of a tour whose invite had gone out. The tour keeps its "not sent" state and its Retry for a person. */
+    if (defined('DESK_VIA')) return ['state' => 'none', 'why' => 'not sent from here', 'to' => ''];
     try {
         $conf = tmConf(); if (!$conf['on']) return ['state' => 'off', 'why' => 'tour confirmation emails are off', 'to' => ''];
         $t = tmTourAny($w, $tid); if (!$t) return ['state' => 'none', 'why' => '', 'to' => ''];

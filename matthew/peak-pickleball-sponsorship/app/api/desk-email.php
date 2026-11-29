@@ -219,13 +219,14 @@ function dmNums(string $w, int $from): array {
     }
     $bs = bkStats()['ref']; $seen = []; $rep = [];
     foreach ($rows as $r) if (($r['t'] ?? '') === 'reply' && empty($r['stop'])) { $a = strtolower((string) ($r['to'] ?? '')); $rep[$a] = max($rep[$a] ?? 0, (int) ($r['at'] ?? 0)); }
+    $pixelOn = !empty(dmConf()['pixel']);   /* read once, not once per email */
     foreach ($rows as $r) {
         $t = (string) ($r['t'] ?? ''); if (($t !== 'deskmail' && $t !== 'tourmail') || empty($r['ok']) || !empty($r['test']) || ($r['w'] ?? '') !== $w || (int) ($r['at'] ?? 0) < $from) continue;
         $ref = (string) ($r['ref'] ?? ''); if ($ref === '' || isset($seen[$ref])) continue; $seen[$ref] = 1;
         $k = $t === 'deskmail' ? 'desk' : 'tour'; $b = $bs[$ref] ?? [];
         $o[$k]['sent']++; $o[$k]['replied'] += (int) (($rep[strtolower((string) ($r['to'] ?? ''))] ?? 0) > (int) ($r['at'] ?? 0)); $o[$k]['opened'] += (int) (($b['opens'] ?? 0) > 0);
         /* tour emails log 'pxsent' when they carried the image; a desk email carries it while the setting is on (its opens show it did) */
-        $o[$k]['px'] += (int) ($k === 'desk' ? (dmConf()['pixel'] || ($b['opens'] ?? 0) > 0) : (!empty($b['px']) || ($b['opens'] ?? 0) > 0));
+        $o[$k]['px'] += (int) ($k === 'desk' ? ($pixelOn || ($b['opens'] ?? 0) > 0) : (!empty($b['px']) || ($b['opens'] ?? 0) > 0));
         if ($k === 'desk') { $o[$k]['clicked'] += (int) (($b['clicks'] ?? 0) > 0 || ($b['views'] ?? 0) > 0); $o[$k]['views'] += (int) (($b['views'] ?? 0) > 0); $o[$k]['booked'] += (int) (($b['booked'] ?? 0) > 0); }
     }
     return $o + ['ready' => true];
