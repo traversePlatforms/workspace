@@ -36,7 +36,7 @@ const SATC_CO = [-109.10, 36.95, -102.00, 41.05];   /* Colorado's box (W, S, E, 
 const SATC_Q = 'collection=naip&assets=image&asset_bidx=image%7C1%2C2%2C3&format=png';   /* exactly the page's query, so the pictures match */
 const SATC_FALLBACK = 'fe04cec383767467e9a31d04fab20050';   /* the page's SAT_FALLBACK, for co2023 only */
 const SATC_ID_OK ='/^(?:[a-f0-9]{16,64}|pc1\.\d{6,14}\.[a-f0-9]{8,64})$/';   /* the page's SAT_ID_OK */
-const SATC_ITEM_OK = '/^co_m_\d{7}_(?:ne|nw|se|sw)_1[23]_\d{3}_\d{8}(?:_\d{8})?$/';   /* Colorado NAIP photo ids (UTM 12 and 13) */
+const SATC_ITEM_OK = '/^co_m_\d{7}_(?:ne|nw|se|sw)_1[23]_\d{3}_\d{8}(?:_\d{8})?$/D';   /* Colorado NAIP photo ids (UTM 12 and 13) */
 
 function satcDir(): string {
     $d = getenv('SATCACHE_DIR');   /* the test harness points it at a throwaway folder */
@@ -213,7 +213,7 @@ function satcServe(array $q): void {
     if ($z === false || $x === false || $y === false || $z < 12 || $z > 19 || $x < 0 || $y < 0 || $x >= 2 ** $z || $y >= 2 ** $z) { satcFail(400, 'Bad tile.'); return; }
     $layer = (string) ($q['l'] ?? ''); $item = (string) ($q['i'] ?? '');
     if ($layer !== '' && $item !== '') { satcFail(400, 'One kind of tile at a time.'); return; }
-    if ($layer !== '' && preg_match('/^co(20[1-3]\d)$/', $layer, $lm)) { $key = 'm-' . $layer; }
+    if ($layer !== '' && preg_match('/^co(20[1-3]\d)$/D', $layer, $lm)) { $key = 'm-' . $layer; }
     elseif ($layer === '' && $item !== '' && preg_match(SATC_ITEM_OK, $item)) { $key = 'i-' . $item; }
     else { satcFail(400, 'Only Colorado NAIP photos.'); return; }
     if (!satcInCo($z, $x, $y)) { satcFail(404, 'Outside Colorado.', 'n'); return; }

@@ -334,7 +334,7 @@ function careNlRender(array $is, string $to, string $name, bool $test = false): 
           . '<div style="max-width:600px;margin:0 auto;padding:24px 18px">' . mailBrandHead($B, $col) . $h
           . '<div style="margin-top:28px;padding-top:14px;border-top:1px solid #dce2ea;color:#566476;font-size:12px;line-height:1.5">' . $e($foot) . '<br>' . $e($why) . ' <a href="' . $e($un) . '" style="color:#566476">Unsubscribe</a><br>' . nl2br($e($addr)) . '</div>'
           . '</div></body></html>';
-    return [($test ? '[Test] ' : '') . strtr((string) ($is['subject'] ?? ''), $vals), $text, $html, ['List-Unsubscribe: <' . $un . '>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click']];
+    return [($test ? '[Test] ' : '') . trim((string) preg_replace('/[\r\n\t]+/', ' ', strtr((string) ($is['subject'] ?? ''), $vals))), $text, $html, ['List-Unsubscribe: <' . $un . '>', 'List-Unsubscribe-Post: List-Unsubscribe=One-Click']];
 }
 function careNlOut(array $is): array {
     $ap = is_array($is['approved'] ?? null) && ($is['approved']['h'] ?? '') === careNlHash($is) ? $is['approved'] : null; $s = is_array($is['sent'] ?? null) ? $is['sent'] : null;

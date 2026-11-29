@@ -646,6 +646,7 @@ function billingTakeEvent(array $c, array $ev): string {
     $did = '';
     $evAt = min(time(), (int) ($ev['created'] ?? 0) ?: time());   /* Stripe's own time for the event (2026-10-29: the past-due clock) */
     billingSave(function (array $b) use ($c, $type, $o, $id, $evAt, &$did) {
+        if ($id !== '' && in_array($id, (array) ($b['events'] ?? []), true)) { $did = 'repeat'; return $b; }   /* checked again inside the lock (review 2026-11-29): two deliveries of one event at once both passed the check above */
         if ($type === 'checkout.session.completed') {
             $b['customer'] = (string) ($o['customer'] ?? ($b['customer'] ?? ''));
             if (!empty($o['subscription'])) $b['subscription'] = (string) $o['subscription'];

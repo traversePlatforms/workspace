@@ -118,16 +118,6 @@ function tcPend(string $cid): array { return tcCidOk($cid) ? tcJson(tcPendFile($
 function tcPendSave(string $cid, callable $fn): array { $p = $fn(tcPend($cid)); tcWrite(tcPendFile($cid), (string) json_encode($p, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 0600); return $p; }
 /** one company at a time: the webhook, the welcome form and relink all take this lock (held until the request ends) */
 function tcLock(string $cid) { $h = @fopen(tcPendFile($cid) . '.lock', 'c'); if ($h) flock($h, LOCK_EX); return $h; }
-/** the client a Stripe object belongs to: its id in metadata, else its customer or subscription as the registry or a pending record knows them */
-function tcCidOf(array $o): string {
-    foreach ([$o['metadata']['install'] ?? null, $o['client_reference_id'] ?? null, $o['subscription_details']['metadata']['install'] ?? null,
-              $o['parent']['subscription_details']['metadata']['install'] ?? null] as $v) if (is_string($v) && tcCidOk($v)) return $v;
-    $cus = (string) ($o['customer'] ?? ''); $sub = (string) ($o['object'] ?? '') === 'subscription' ? (string) ($o['id'] ?? '') : (string) ($o['subscription'] ?? '');
-    if ($cus === '' && $sub === '') return '';
-    foreach (tcReg() as $cid => $e) if (($cus !== '' && ($e['customer'] ?? '') === $cus) || ($sub !== '' && ($e['subscription'] ?? '') === $sub)) return (string) $cid;
-    foreach (glob(tcDir() . '/pending/c*.json') ?: [] as $f) { $p = tcJson($f); if (($cus !== '' && ($p['customer'] ?? '') === $cus) || ($sub !== '' && ($p['subscription'] ?? '') === $sub)) return (string) ($p['cid'] ?? ''); }
-    return '';
-}
 
 /* ---------------------------------------------------------------- plans and prices, from billing.php */
 /** every price the checkout page shows: billing.php's display numbers and its founding rule (each part, rounded to whole dollars) */
@@ -314,6 +304,7 @@ function tcLinkTowns(string $cid): array {
     $src = tcSite() . '/' . $edj['data'] . '/rounds'; $dst = tcSite() . '/' . $e['data'] . '/rounds';
     if (!is_dir($src) || !is_dir($dst)) return ['error' => 'missing data folder'];
     $a = (array) ($e['area'] ?? []); $want = []; $towns = [];
+    if (!is_file($src . '/index.json') || empty(tcJson($src . '/index.json')['regions'])) return ['error' => 'edition index unreadable'];   /* mid-rewrite or broken (review 2026-11-29): an empty read unlinked every town the client had */
     $idx = tcJson($src . '/index.json');
     if (($a['mode'] ?? '') === 'counties') {   /* the counties picked: every town of the edition in them */
         $inState = true; $a['lat'] = $a['lat'] ?? null;
@@ -563,7 +554,7 @@ function tcProvision(array $c, string $cid, string $cs, array $in): array {
     $adminCode = '';
     foreach ($people as $code => $who) if (($who[1] ?? '') === 'admin') { $adminCode = (string) $code; $people[$code] = [$v['admin'], 'admin']; }
     if ($adminCode === '') { $adminCode = tcCode($people); $people[$adminCode] = [$v['admin'], 'admin']; }
-    $php = "<?php\n/* Sign-in codes for " . str_replace('*/', '', $v['company']) . ' (made on the server by api/traverse-clients-lib.php, ' . date('Y-m-d') . ").\n   Never in git, never in public_html. People are added from the app's Accounts screen. */\nreturn " . var_export(['session_key' => $key, 'session_days' => 45, 'people' => $people], true) . ";\n";
+    $php = "<?php\n/* Sign-in codes for " . preg_replace('/[^\p{L}\p{N} .,&\'-]/u', '', (string) $v['company']) . ' (made on the server by api/traverse-clients-lib.php, ' . date('Y-m-d') . ").\n   Never in git, never in public_html. People are added from the app's Accounts screen. */\nreturn " . var_export(['session_key' => $key, 'session_days' => 45, 'people' => $people], true) . ";\n";
     if (!tcWrite($codesFile, $php, 0600)) return ['error' => 'We could not make your app. We have been told.', 'code' => 500];
     /* the Terms of Use and Subscription Agreement were accepted on the checkout page: kept for the admin, so the app does not ask again
        (rounds.php termsState reads accounts "terms"; a newer version than the one accepted still asks) */
