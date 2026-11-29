@@ -101,7 +101,9 @@ function oaWsSave(array $w): bool { $id = (string) $w['id']; $w['updated'] = obN
 function oaWsPublic(array $w): array { unset($w['secret']); return $w; }
 function oaAutos(string $ws): array { return (array) oaJ('ws/' . $ws . '/automations.json', ['automations' => []])['automations']; }
 function oaAutosSave(string $ws, array $A): bool { return oaW('ws/' . $ws . '/automations.json', ['automations' => array_values($A)]); }
-function oaLibrary(): array { $j = json_decode((string) @file_get_contents(__DIR__ . '/library.json'), true); return is_array($j) ? (array) ($j['templates'] ?? []) : []; }
+/** a JSON file that ships with the code: as uploaded it is <name>.json.php, whose first line answers 404 if anyone asks for it */
+function oaJsonFile(string $p) { $s = @file_get_contents($p . '.php'); if ($s !== false) $s = substr($s, (int) strpos($s, "\n") + 1); else $s = @file_get_contents($p); return $s === false ? null : json_decode($s, true); }
+function oaLibrary(): array { $j = oaJsonFile(__DIR__ . '/library.json'); return is_array($j) ? (array) ($j['templates'] ?? []) : []; }
 
 /* ---- an automation as stored: fill anything missing so old files keep working */
 function oaAutoDefaults(array $a): array {
@@ -362,7 +364,7 @@ function oaFromTemplate(array $t, string $by, array $over = []): array {
 function oaNewId(array $A, string $base): string { $b = preg_replace('/[^a-z0-9-]+/', '-', strtolower($base)) ?: 'automation'; $b = trim(substr($b, 0, 30), '-'); $id = $b; $n = 2; while (oaAutoFind($A, $id) !== null) $id = $b . '-' . $n++; return $id; }
 /** set up a workspace from seed/<name>.json (once: refuses if it exists, unless $force) */
 function oaSeed(string $name, bool $force = false): string {
-    $seed = json_decode((string) @file_get_contents(__DIR__ . '/seed/' . basename($name) . '.json'), true); if (!is_array($seed)) return 'no seed called ' . $name;
+    $seed = oaJsonFile(__DIR__ . '/seed/' . basename($name) . '.json'); if (!is_array($seed)) return 'no seed called ' . $name;
     $w = (array) $seed['workspace']; $id = (string) $w['id']; if (!oaSafeId($id)) return 'bad id';
     if (oaWs($id) && !$force) return 'workspace ' . $id . ' exists already (left as it is)';
     $w['secret'] = bin2hex(random_bytes(24)); $w['created'] = obNow(); oaWsSave(oaWsDefaults($w));

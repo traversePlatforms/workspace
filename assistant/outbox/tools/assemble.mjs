@@ -20,6 +20,11 @@ for (const f of php(path.join(OB, 'public'))) fs.copyFileSync(path.join(OB, 'pub
 for (const f of php(PEAK)) { if (f === 'site.php') throw new Error('the Peak source must not carry a site.php'); fs.copyFileSync(path.join(PEAK, f), path.join(P, f)); }
 /* Outbox automations: the whole folder, as it is (php, js, css, json, the seeds and their brand files) */
 fs.cpSync(path.join(OB, 'auto', 'public'), path.join(A, 'auto'), { recursive: true });
+/* the host's front server hands out plain files itself (NGINX direct delivery, so .htaccess does not stop it): every .json goes up as
+   .json.php with a first line that answers 404, and lib.php reads it past that line (oaJsonFile) */
+for (const f of fs.readdirSync(path.join(A, 'auto'), { recursive: true }).filter(f => f.endsWith('.json'))) {
+  const src = path.join(A, 'auto', f); fs.writeFileSync(src + '.php', '<?php http_response_code(404); exit; ?>\n' + fs.readFileSync(src, 'utf8')); fs.rmSync(src);
+}
 for (const f of php(path.join(OB, 'old-address'))) fs.copyFileSync(path.join(OB, 'old-address', f), path.join(O, f));
 const list = d => fs.readdirSync(d, { recursive: true }).filter(f => fs.statSync(path.join(d, f)).isFile()).sort();
 console.log('outbox-092b0f:', list(A).join(' '));

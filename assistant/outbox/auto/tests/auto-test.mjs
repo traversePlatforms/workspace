@@ -16,7 +16,8 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /* ---- assemble, set up */
 const as = spawnSync('node', [path.join(REPO, 'assistant', 'outbox', 'tools', 'assemble.mjs'), PUB]); ok(as.status === 0, 'assemble: ' + as.stderr);
-ok(fs.existsSync(path.join(AUTO, 'api.php')) && fs.existsSync(path.join(AUTO, 'seed', 'peak.json')) && fs.existsSync(path.join(AUTO, 'app.js')), 'the automations folder goes up inside Outbox');
+ok(fs.existsSync(path.join(AUTO, 'api.php')) && fs.existsSync(path.join(AUTO, 'seed', 'peak.json.php')) && fs.existsSync(path.join(AUTO, 'app.js')), 'the automations folder goes up inside Outbox');
+ok(!fs.readdirSync(AUTO, { recursive: true }).some(f => f.endsWith('.json')), 'no plain .json goes up (the host serves plain files itself): seeds and the library go as .json.php');
 ok(spawnSync('php', [path.join(PUB, 'outbox-092b0f', 'cli.php'), 'setcode'], { input: 'OUTBOXTEST12' }).status === 0, 'Outbox sign-in code set');
 const init = spawnSync('php', [path.join(AUTO, 'cli.php'), 'init']); ok(init.status === 0 && /demo set up/.test(init.stdout) && /peak set up/.test(init.stdout), 'init sets up the Demo club and Peak: ' + init.stdout);
 ok((fs.statSync(DATA).mode & 0o777) === 0o700, 'the data folder is 0700');
@@ -78,6 +79,7 @@ const call = async (action, body, get = {}, cookie = jar, extra = {}) => {
 try {
   for (let i = 0; i < 40; i++) { try { await fetch(BASE); break; } catch { await sleep(150); } }
   ok((await call('state', null, { w: 'demo' }, '')).status === 401, 'not signed in: 401');
+  ok((await fetch(BASE + 'seed/peak.json.php')).status === 404 && (await fetch(BASE + 'library.json.php')).status === 404, 'the seeds and the library answer 404 on the web');
   const si = await fetch('http://127.0.0.1:' + PORT + '/outbox-092b0f/api.php?action=signin', { method: 'POST', headers: { 'X-OB': '1' }, body: JSON.stringify({ code: 'OUTBOXTEST12' }) });
   jar = (si.headers.get('set-cookie') || '').split(';')[0]; ok(jar.startsWith('outbox='), 'Matthew signs in through Outbox');
   let s = (await call('state', null, { w: 'demo' })).j;
