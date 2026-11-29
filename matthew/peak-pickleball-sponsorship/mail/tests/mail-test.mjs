@@ -240,6 +240,9 @@ try {
   /* 6. Start, then the hourly runs */
   st = await api('start', { list: 'sponsors' }); ok(st.status === 200 && st.json.lists.sponsors.status === 'running', 'sponsors started');
   let out = await cron(T(2026, 11, 17, 8)); ok(/outside the sending window/.test(out) && M.sent.length === 0, '8 am: outside the window');
+  /* 29 Nov review: a log that cannot be written (a full disk) stops the run before the first email, or the same people would get it again every hour */
+  fs.chmodSync(path.join(DATA, 'events.log'), 0o444); out = await cron(NOW1); fs.chmodSync(path.join(DATA, 'events.log'), 0o644);
+  ok(M.sent.length === 0 && /the log cannot be written/.test(out) && !events().some(e => e.t === 'sent' || e.t === 'try'), 'the log cannot be written: nothing is sent, and the run says why');
   out = await cron(NOW1); ok(M.sent.length === 10, 'first day: ramp holds it to 10 (got ' + M.sent.length + ')');
   const g = M.sent[0];
   ok(M.sent.every(x => x.box === 'partnerships@peakpickleball.us') && g.fromHead === '"Peak Partnerships" <partnerships@peakpickleball.us>', 'every email goes out as Peak Partnerships (/users/partnerships@.../sendMail, From: "Peak Partnerships"): ' + g.fromHead);
@@ -345,7 +348,7 @@ try {
     && ['m1', 'm2', 'm3', 'm4', 'm5'].every(id => M.patched.some(p => p[1] === id)) && !M.patched.some(p => p[1] === 'm6'), 'nothing moved or deleted; in Peak Partnerships only the handled ones are marked read (m6, unrelated, left alone)');
   D = desk();
   const R2 = D.sponsor[orgOf(to2)], R3 = D.sponsor[orgOf(to3)], R4 = D.sponsor[orgOf(to4)];
-  ok(auto(R2).some(t => t.out === 'replied' && t.mail && /Sounds interesting/.test(t.mail.text) && t.mail.mb === 'partnerships@peakpickleball.us') && R2.next && R2.next.date === today() && /answer them/.test(R2.next.what) && R2.stage === 'emailed', 'a reply shows on the desk’s Today: a Replied touch and a follow-up today');
+  ok(auto(R2).some(t => t.out === 'replied' && t.mail && /Sounds interesting/.test(t.mail.text) && t.mail.mb === 'partnerships@peakpickleball.us') && !R2.next && R2.stage === 'emailed', 'a reply to a list email shows on the desk as a Replied touch; since 24 Nov it is one of Matthew’s My leads, so no follow-up goes on the shared Today (the desk’s own tests check he is told)');   /* 29 Nov: this check still expected the follow-up and had failed since the My leads change */
   ok(R3.stage === 'notnow' && auto(R3).some(t => t.out === 'replied' && /not to be emailed/.test(t.note)), 'a STOP reply: the desk marks it Not now (nobody owned it)');
   ok(auto(R4).some(t => t.out === 'bounced' && t.note.includes(to4)) && R4.stage === 'emailed', 'a bounce: a Bounced touch on the desk, the stage stays');
   const unsentOrg = L.lists.sponsors.find(p => p.to === unsentReplier).org;
@@ -617,6 +620,31 @@ try {
   ok((await api('settings', { s: { address: '[ADDRESS]' } })).status === 400, 'a placeholder address is refused');
   ok((await api('settings', { s: { rate: 31 } })).status === 400 && (await api('settings', { s: { rate: 20 } })).json.settings.rate === 20, 'rate capped at 30');
 
+  /* 13b. the 29 Nov review: each on its own throwaway data folder, nothing sent */
+  {
+    const D2 = path.join(TMP, 'review-data'); fs.mkdirSync(D2, { recursive: true });
+    const run = (code, now, rows) => { fs.writeFileSync(path.join(D2, 'events.log'), rows.map(r => JSON.stringify(r)).join('\n') + (rows.length ? '\n' : '')); return spawnSync('php', ['-r', 'require getenv("LIB"); ' + code], { env: { ...ENV, LIB: path.join(PUB, 'lib.php'), PEAK_MAIL_DATA: D2, PEAK_MAIL_NOW: String(now) } }).stdout.toString(); };
+    const H = T(2026, 11, 24, 9, 0), six = [10, 310, 610, 910, 1210, 1510].map((d, i) => ({ t: 'sent', l: 'sponsors', to: 'p' + i + '@example.com', at: H + d }));
+    const base = [{ t: 'settings', s: { rate: 6, ramp: false }, at: H - 86400 }, { t: 'sent', l: 'sponsors', to: 'first@example.com', at: H - 86400 }];
+    const bud = now => run('echo pmHourBudget(pmState());', now, [...base, ...six]);
+    ok(bud(H + 1600) === '0' && bud(H + 3540) === '0' && bud(H + 3615) === '6' && bud(H + 3600 + 1800) === '6', 'the hour is the clock hour: 6 sent from 9:00 to 9:25 leave 0 until 10:00 and the full 6 at 10:00 (it used to be 0 again at 10:00, so lists went at half the rate)');
+    ok(run('echo pmHourBudget(pmState());', H + 3615, [...base, ...six, { t: 'sent', l: 'sponsors', to: 'q@example.com', at: H + 3605 }]) === '5', 'a send already in this hour still counts against it');
+    const sup = run('$S = pmState(); echo json_encode([$S["suppressed"]["a@example.com"] ?? "", $S["suppressed"]["b@example.com"] ?? "", $S["suppressed"]["c@example.com"] ?? "", pmBlocked($S, "A@example.com")]);', H,
+      [{ t: 'sent', l: 'sponsors', to: 'a@example.com', at: H - 9000 }, { t: 'unsub', to: 'a@example.com', at: H - 8000 }, { t: 'suppress', to: 'a@example.com', why: 'x', at: H - 7000 }, { t: 'unsuppress', to: 'a@example.com', at: H - 6000 },
+       { t: 'suppress', to: 'b@example.com', why: 'asked', at: H - 5000 }, { t: 'suppress', to: 'c@example.com', at: H - 5000 }, { t: 'unsuppress', to: 'c@example.com', at: H - 4000 }]);
+    ok(sup === JSON.stringify(['unsubscribed', 'added by hand: asked', '', 'suppressed: unsubscribed']), 'adding an unsubscribed address by hand and taking it off again leaves the unsubscribe in place; a hand entry on its own still comes off (' + sup + ')');
+    const words = ['STOP', 'unsubscribe', 'Please stop', 'please unsubscribe', 'Please remove me', 'Hi, please remove us from your list', 'Stop sending these', 'No more emails please', 'please take us off your list', 'Thanks, stop',
+      'Sounds interesting, call me Thursday.', 'Please stop by the office', 'We could stop in next week', 'Thank you, please send more', 'Happy to chat, no more than 20 minutes'];
+    const got = spawnSync('php', ['-r', 'require getenv("LIB"); $o = ""; foreach (json_decode(getenv("W"), true) as $w) $o .= pmIsStop($w) ? "1" : "0"; echo $o;'], { env: { ...ENV, LIB: path.join(PUB, 'lib.php'), PEAK_MAIL_DATA: D2, W: JSON.stringify(words) } }).stdout.toString();
+    ok(got === '111111111100000', 'STOP is read with a polite word first and with "us": Please stop, please unsubscribe, remove us, no more emails; ordinary replies are not (' + got + ')');
+    const toH = run('foreach ([["Doe, Jane <x@y.example>", "a@b.example"], ["Zoë Ray", "z@b.example"], ["", "n@b.example"]] as [$n, $t]) foreach (explode("\r\n", pmMime(["to" => $t, "name" => $n, "subject" => "s", "body" => "b", "html" => "<p>b</p>", "fromHead" => "x <f@g.example>"])) as $l) if (str_starts_with($l, "To: ")) echo $l, "|";', H, []);
+    ok(toH === 'To: "Doe, Jane x@y.example" <a@b.example>|To: =?UTF-8?B?' + Buffer.from('Zoë Ray').toString('base64') + '?= <z@b.example>|To: n@b.example|', 'the name in To: is quoted, so a comma or an address typed into a name is not a second mailbox (' + toH + ')');
+    /* the log cannot be written: pmLog says so */
+    fs.writeFileSync(path.join(D2, 'events.log'), ''); fs.chmodSync(path.join(D2, 'events.log'), 0o444);
+    const lg = spawnSync('php', ['-r', 'require getenv("LIB"); echo pmLog(["t" => "try"]) ? "written" : "refused";'], { env: { ...ENV, LIB: path.join(PUB, 'lib.php'), PEAK_MAIL_DATA: D2 } }).stdout.toString();
+    fs.chmodSync(path.join(D2, 'events.log'), 0o644);
+    ok(lg === 'refused' && run('echo pmLog(["t" => "try"]) ? "written" : "refused";', H, []) === 'written', 'pmLog says when a row did not reach the log');
+  }
   /* 14. nothing secret anywhere it could be seen */
   const logs = ['events.log', 'run.log'].map(f => fs.readFileSync(path.join(DATA, f), 'utf8')).join('');
   ok(!/RT-SECRET|AT-\d|mock-secret|TESTCODE12/.test(logs), 'no token, secret or code in the logs');

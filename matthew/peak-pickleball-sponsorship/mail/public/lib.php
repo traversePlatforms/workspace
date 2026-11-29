@@ -106,9 +106,9 @@ function pmW(string $f, $v): bool {
     if (@file_put_contents($t, $s, LOCK_EX) !== strlen($s)) { @unlink($t); return false; }
     @chmod($t, 0600); return @rename($t, $p);
 }
-function pmLog(array $row): void {
-    $row += ['at' => pmNow()];
-    @file_put_contents(pmData() . '/events.log', json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+function pmLog(array $row): bool {   /* true when the whole row reached the log */
+    $row += ['at' => pmNow()]; $l = json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n";
+    return @file_put_contents(pmData() . '/events.log', $l, FILE_APPEND | LOCK_EX) === strlen($l);
 }
 function pmRows(string $f = 'events.log', ?string $dir = null): array {
     $out = []; $fh = @fopen(($dir ?? pmData()) . '/' . $f, 'r'); if (!$fh) return $out;
@@ -392,7 +392,7 @@ function pmState(): array {
             case 'open': $k = $p($to); $P[$k]['opens']++; $P[$k]['open1'] = $P[$k]['open1'] ?: $at; $P[$k]['openLast'] = max($P[$k]['openLast'], $at); break;
             case 'bookview': $k = $p($to); $P[$k]['views']++; break;
             case 'booked': $k = $p($to); $P[$k]['booked'] = ['date' => (string) $r['date'], 'time' => (string) $r['time'], 'at' => $at, 'ref' => (string) ($r['dref'] ?? '')]; $B[(string) ($r['dref'] ?? $at)] = $r['date'] . ' ' . $r['time']; break;
-            case 'suppress': $sup[$to] = 'added by hand' . (!empty($r['why']) ? ': ' . $r['why'] : ''); break;
+            case 'suppress': if (!isset($sup[$to])) $sup[$to] = 'added by hand' . (!empty($r['why']) ? ': ' . $r['why'] : ''); break;   /* never over an unsubscribe, a bounce or a STOP: taking the hand entry off again used to erase those (29 Nov review) */
             case 'unsuppress': if (($sup[$to] ?? '') !== '' && str_starts_with($sup[$to], 'added by hand')) unset($sup[$to]); break;
         }
     }
@@ -460,7 +460,7 @@ function pmDeskLoad(): string {
         defined('DATA_DIR') || define('DATA_DIR', pmDesk());
         try { require_once $f; } catch (Throwable $e) { return $why = 'the desk\'s code did not load (' . mb_substr($e->getMessage(), 0, 100) . ')'; }
     }
-    foreach (['seedModel', 'apply', 'logRows', 'deskEmailed', 'deskReplied', 'deskBounced', 'deskBooked'] as $fn) if (!function_exists($fn)) return $why = 'the desk\'s code is an older version';
+    foreach (['seedModel', 'apply', 'logRows', 'deskEmailed', 'deskReplied', 'deskBounced', 'deskBooked', 'deskNoContactOf'] as $fn) if (!function_exists($fn)) return $why = 'the desk\'s code is an older version';
     return $why = '';
 }
 function pmWorld(array $p): string { return ($p['kind'] ?? '') === 'xorg' ? 'expo' : 'sponsor'; }
@@ -504,7 +504,8 @@ function pmSkipNow(array $p, array $set): string {
     if ($all === null) return 'the Peak desk could not be read';
     $R = $all[$p['org']] ?? null; if (!$R) return 'no longer on the desk';
     $c = pmCompanySkip($w, $R, $set, pmNow()); if ($c !== '') return pmSkipWhy($w, $c, $R);
-    $o = $w === 'expo' ? 'sponsor' : 'expo'; $no = pmDeskNoContact($w === 'sponsor' ? $all : pmDeskRecs($o), $w === 'expo' ? $all : pmDeskRecs($o));
+    $o = $w === 'expo' ? 'sponsor' : 'expo'; $other = pmDeskRecs($o, true);   /* fresh as well: a Don't contact marked on the other list's card during this run counts now */
+    $no = pmDeskNoContact($w === 'sponsor' ? $all : $other, $w === 'expo' ? $all : $other);
     return isset($no[strtolower(trim((string) ($p['to'] ?? '')))]) ? PM_DNC : '';
 }
 /** 2026-11-28: the addresses marked Don't contact anywhere on the desk (both lists, removed companies and removed people included: the mark
@@ -727,7 +728,8 @@ function pmByRid(string $rid): array {
 /** the whole email as MIME, plain text first and HTML second (multipart/alternative), for Graph's MIME sendMail */
 function pmMime(array $m): string {
     $b = 'pm-' . bin2hex(random_bytes(12)); $enc = fn(string $s) => preg_match('/[\x80-\xFF]/', $s) ? '=?UTF-8?B?' . base64_encode($s) . '?=' : $s;
-    $to = $m['to']; $nm = trim((string) ($m['name'] ?? '')); if ($nm !== '') $to = $enc(str_replace(['"', '\\'], '', $nm)) . ' <' . $m['to'] . '>';
+    $to = $m['to']; $nm = trim(str_replace(['"', '\\', '<', '>'], '', (string) ($m['name'] ?? '')));
+    if ($nm !== '') $to = (preg_match('/[\x80-\xFF]/', $nm) ? $enc($nm) : '"' . $nm . '"') . ' <' . $m['to'] . '>';   /* quoted (29 Nov review): "Doe, Jane" unquoted read as two mailboxes */
     $part = fn(string $type, string $s) => "--$b\r\nContent-Type: $type; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n" . rtrim(chunk_split(base64_encode($s), 76, "\r\n")) . "\r\n";
     return "To: $to\r\n" . (string) ($m['fromHead'] ?? '') . "Subject: " . $enc((string) $m['subject']) . "\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\"$b\"\r\n\r\n"
         . $part('text/plain', str_replace("\n", "\r\n", (string) $m['body'])) . $part('text/html', (string) $m['html']) . "--$b--\r\n";
@@ -983,12 +985,15 @@ function pmWindowText(array $set): string {
     $hr = fn(int $h) => $h === 0 ? '12 am' : ($h < 12 ? $h . ' am' : ($h === 12 ? '12 pm' : ($h - 12) . ' pm'));
     return $days . ' ' . $hr((int) $set['from']) . ' to ' . $hr((int) $set['to']) . ' Colorado time';
 }
-/** how many may go this hour: the rate, at most 10 on the first sending day, less what went in the last 60 minutes */
+/** how many may go this hour: the rate, at most 10 on the first sending day, less what already went in this clock hour.
+    29 Nov review: it counted the last 60 minutes, and a run spreads its emails over up to 55 minutes, so the next hour's run still saw
+    them and sent nothing: a list set to 6 an hour went at 6 every OTHER hour (run.log, 24 Nov: "this hour's 6 already went"). */
 function pmHourBudget(array $S): int {
     $n = (int) $S['settings']['rate'];
     $today = date('Y-m-d', pmNow());
     if (!empty($S['settings']['ramp']) && (!$S['firstSent'] || date('Y-m-d', $S['firstSent']) === $today)) $n = min($n, PM_RAMP);
-    $last = count(array_filter($S['sentTimes'], fn($t) => $t > pmNow() - 3600));
+    $hour = pmNow() - pmNow() % 3600;   /* the top of this hour (Colorado's offset is whole hours) */
+    $last = count(array_filter($S['sentTimes'], fn($t) => $t >= $hour));
     return max(0, $n - $last);
 }
 
@@ -1065,7 +1070,13 @@ function pmIsNdr(array $m): bool {
         || preg_match('/^(undeliverable|undelivered|delivery (has )?failed|delivery status notification \(failure\)|mail delivery (failed|subsystem)|returned mail|failure notice|message not delivered)/i', $sub));
 }
 function pmIsAuto(array $m): bool { return (bool) preg_match('/^(automatic reply|auto(matic)?[- ]?(reply|response)|out of (the )?office|ooo\b|away from|on vacation|i am (currently )?out)/i', trim((string) ($m['subject'] ?? ''))); }
-function pmIsStop(string $text): bool { return (bool) preg_match('/^\W*(stop|unsubscribe|remove( me)?|take me off|no thanks|not interested)\b|\b(unsubscribe me|remove me from|stop emailing|take me off|do not (email|contact)|don\'t (email|contact))\b/i', trim($text)); }
+function pmIsStop(string $text): bool {
+    $t = trim($text);
+    if (preg_match('/^\W*(stop|unsubscribe|remove( me)?|take me off|no thanks|not interested)\b|\b(unsubscribe me|remove me from|stop emailing|take me off|do not (email|contact)|don\'t (email|contact))\b/i', $t)) return true;
+    /* 29 Nov review: the same asks with a polite word first or "us" for "me" were read as ordinary replies ("Please stop", "Please
+       unsubscribe", "Hi, please remove us", "Stop sending these", "No more emails please") */
+    return (bool) preg_match('/^\W*((hi|hello|hey|thanks|thank you|please|kindly|pls)\W+){1,3}(stop|unsubscribe|remove (me|us)|take (me|us) off)\b(?!\s+by\b)|\b(please (unsubscribe|remove (me|us)|stop (emailing|sending|contacting))|unsubscribe us|remove us from|take us off|stop (sending|contacting) (me|us|these|this)|no more emails?)\b/i', $t);
+}
 /** their own words from a reply, as plain text for the desk (2026-11-19): the quoted history under "On ... wrote:", "-----Original Message-----",
     Outlook's "From: ... Sent:" block or its line of underscores is cut off, and so are lines starting with ">"; at most $max characters */
 function pmReplyText(string $t, int $max = 3000): string {
@@ -1361,6 +1372,10 @@ function pmCronRun(): int {
         $m = pmRender($p, $S['templates'][$k], $S['settings'], true);
         if (isset($m['badph'])) { pmLog(['t' => 'fail', 'l' => $k, 'to' => $p['to'], 'why' => 'the template has ' . $m['badph'] . ' in it', 'final' => false]); $stopWhy = 'the ' . $k . ' template has ' . $m['badph'] . ' in it'; pmLog(['t' => 'pause', 'l' => $k, 'by' => 'the hourly run', 'why' => $stopWhy]); break; }
         $sid = 'pm-' . bin2hex(random_bytes(6));   /* this send's own id: the desk keeps it, so telling the desk twice is harmless */
+        /* 29 Nov review: "already emailed" and the hour's count come only from the log's 'sent' rows. If the log cannot be written (a full
+           disk, a permission lost in a restore) a send would leave no trace and the same people would get the email again every hour.
+           So a 'try' row is written first (the replay ignores it); when that fails nothing is sent and the run stops. */
+        if (!pmLog(['t' => 'try', 'l' => $k, 'to' => $p['to'], 'sid' => $sid])) { $stopWhy = 'the log cannot be written, so nothing more is sent (check the disk space and peak-mail-data/events.log)'; break; }
         $r = pmSendOne($m, $S['settings']); $tried = true;
         if ($r['ok']) {
             /* the send is logged first; the desk is told after, and a desk failure only leaves a row for the next run to retry */
