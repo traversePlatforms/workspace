@@ -56,6 +56,7 @@ Header always set Strict-Transport-Security "max-age=31536000"
 #   chmod 600 index.html; find demo editions privacy terms terms-of-use cancellation shots start find -type f -exec chmod 600 {} \;
 
 # 2026-10-28 launch: only the seven marketing pages may be indexed; every app, api, map and desk keeps noindex
-<If "%{REQUEST_URI} !~ m#^/(index\.html)?$# && %{REQUEST_URI} !~ m#^/(demo|editions|privacy|terms|terms-of-use|cancellation)(/|$)# && %{REQUEST_URI} !~ m#^/(robots\.txt|sitemap\.xml|og\.png)$#">
+# 2026-11-29: the icon files too (Google Search reads /favicon.ico for the result favicon)
+<If "%{REQUEST_URI} !~ m#^/(index\.html)?$# && %{REQUEST_URI} !~ m#^/(demo|editions|privacy|terms|terms-of-use|cancellation)(/|$)# && %{REQUEST_URI} !~ m#^/(robots\.txt|sitemap\.xml|og\.png|favicon\.ico|favicon\.svg|icon-48\.png|icon-192\.png|apple-touch-icon\.png)$#">
   Header set X-Robots-Tag "noindex, nofollow"
 </If>

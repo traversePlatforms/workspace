@@ -70,7 +70,19 @@ for (const rel of ['index.html', 'editions/index.html', 'demo/index.html', 'term
   if (t.split('</head>').length !== 2) throw new Error(rel + ': expected one </head> for the visit-counting script');
   fs.writeFileSync(p, t.replace('</head>', SV_TAG + '</head>'));
 }
+/* 29 Nov 2026 (Search Console: /favicon.ico 404; Matthew: "yes fix them"): the mark as real files at the top of the site (make-icons.cjs
+   makes them from the homepage's own inline icon), and every page's head links the files instead of a data: icon, which Google Search
+   can't use for the result favicon. */
+const ICONS = ['favicon.ico', 'favicon.svg', 'icon-48.png', 'icon-192.png', 'apple-touch-icon.png'];
+for (const f of ICONS) { const p = path.join(SRC, 'icons', f); if (!fs.existsSync(p)) throw new Error('site-src/icons/' + f + ' is missing (run make-icons.cjs)'); fs.copyFileSync(p, path.join(OUT, f)); }
+const ICON_LINKS = '<link rel="icon" href="/favicon.ico" sizes="any"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png">';
+for (const rel of ['index.html', 'editions/index.html', 'demo/index.html', 'terms/index.html', 'terms-of-use/index.html', 'privacy/index.html', 'cancellation/index.html', 'start/index.html', 'start/welcome/index.html', 'find/index.html']) {
+  const p = path.join(OUT, rel); const t = fs.readFileSync(p, 'utf8');
+  const n = (t.match(/<link rel="icon" href="data:image\/svg\+xml,[^"]*">/g) || []).length;
+  if (n !== 1) throw new Error(rel + ': expected one inline icon link to replace, found ' + n);
+  fs.writeFileSync(p, t.replace(/<link rel="icon" href="data:image\/svg\+xml,[^"]*">/, ICON_LINKS));
+}
 /* bsdtar (Windows' own tar) writes forward-slash zips; Compress-Archive's backslash paths do not extract on the host */
 // 23 Nov: laptop or VM (bsdtar writes the same forward-slash zip)
-execFileSync(process.platform === 'win32' ? 'C:/Windows/System32/tar.exe' : 'bsdtar', ['-a', '-c', '-f', path.join(here, 'site', 'extract-in-traverseplatforms-public_html.zip'), 'index.html', 'editions', '.htaccess', 'sv', ...EXTRA], { cwd: OUT });
+execFileSync(process.platform === 'win32' ? 'C:/Windows/System32/tar.exe' : 'bsdtar', ['-a', '-c', '-f', path.join(here, 'site', 'extract-in-traverseplatforms-public_html.zip'), 'index.html', 'editions', '.htaccess', 'sv', ...ICONS, ...EXTRA], { cwd: OUT });
 console.log('wrote site/public_html and site/extract-in-traverseplatforms-public_html.zip');
