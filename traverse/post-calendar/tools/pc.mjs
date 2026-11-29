@@ -237,3 +237,4 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   }
   else { console.log('usage: pc.mjs import <manifest.json> [--dry-run] | requests [client] | answer <post-id> [--image f] [--replace N] [--keep 1,3,2] [--card-bg photo|keep [--zoom Z --x X --y Y --dim D --card-out f]] [--card-orig] [--fb f] [--ig f] [--note text] | note <post-id> --note text | card <post-id> <recipe.card.json> [--keep-orig] | photos <post-id> [--out dir] | look <post-id> --card-bg f --card-out f'); process.exitCode = 1; }
 } catch (e) { console.error(String(e.message || e)); process.exitCode = 1; }
+finally { if (cookie) try { await call('signout', {}); } catch {} }   /* 29 Nov: each run signed in and left its session on the server for a year (about 144 a day from the request watcher) */

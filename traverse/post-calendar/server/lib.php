@@ -47,8 +47,18 @@ function pcDir(string $sub = ''): string { $d = PC_DATA . ($sub !== '' ? '/' . $
 function pcJread(string $f, $def) { $s = @file_get_contents(pcDir() . '/' . $f); if ($s === false) return $def; $j = json_decode($s, true); return $j === null ? $def : $j; }
 function pcJwrite(string $f, $v, int $mode = 0640): bool {
     $p = pcDir() . '/' . $f; $t = $p . '.tmp' . bin2hex(random_bytes(3));
-    if (file_put_contents($t, json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT)) === false) return false;
+    /* 29 Nov: words that are not UTF-8 (a reply cut mid-letter) made json_encode fail and an EMPTY file took the real one's place: such
+       bytes are swapped for the replacement mark, and a failed encode or a short write leaves the file as it was */
+    $j = json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT | JSON_INVALID_UTF8_SUBSTITUTE);
+    if ($j === false || $j === '') return false;
+    if (file_put_contents($t, $j) !== strlen($j)) { @unlink($t); return false; }
     @chmod($t, $mode); return rename($t, $p);
+}
+/** read, change and write one small file (the sign-in tries, the sessions) under its own lock: $fn(&$v) returns anything; written only when it changed */
+function pcJedit(string $f, callable $fn, int $mode = 0640) {
+    $lk = fopen(pcDir() . '/' . $f . '.lock', 'c'); flock($lk, LOCK_EX);
+    try { $v = pcJread($f, []); $was = $v; $r = $fn($v); if ($v !== $was) pcJwrite($f, $v, $mode); return $r; }
+    finally { flock($lk, LOCK_UN); fclose($lk); }
 }
 function pcEvent(array $row): void { $row += ['at' => pcNow()]; @file_put_contents(pcDir() . '/events.log', json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); }
 function pcClean($v, int $max): string { $t = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $v) ?? ''); return mb_substr($t, 0, $max); }
@@ -72,6 +82,8 @@ function pcSeedClients(): array {
 }
 function pcState(): array {
     $s = pcJread('state.json', null);
+    /* 29 Nov: a state file that is there but cannot be read is never taken for a first run (that started the calendar again, empty) */
+    if (!is_array($s) && is_file(pcDir() . '/state.json')) throw new RuntimeException('state.json is there but cannot be read: put it back from a backup');
     if (!is_array($s)) $s = ['clients' => pcSeedClients(), 'posts' => []];
     $s += ['clients' => [], 'posts' => []];
     return $s;
@@ -342,9 +354,9 @@ function pcRemoveAccount(string $name, string $role = ''): int {
     foreach ($acc['codes'] as $h => $a) if (($a['name'] ?? '') === $name && ($role === '' || ($a['role'] ?? '') === $role)) { $gone[] = $h; unset($acc['codes'][$h]); }
     if (!$gone) return 0;
     pcJwrite('accounts.json', $acc, 0600);
-    $ses = pcJread('sessions.json', []);
-    foreach ($ses as $k => $s) if (in_array($s['acct'] ?? '', $gone, true) || (!isset($s['acct']) && ($s['name'] ?? '') === $name && ($role === '' || ($s['role'] ?? '') === $role))) unset($ses[$k]);
-    pcJwrite('sessions.json', $ses, 0600);
+    pcJedit('sessions.json', function (&$ses) use ($gone, $name, $role) {
+        foreach ($ses as $k => $s) if (in_array($s['acct'] ?? '', $gone, true) || (!isset($s['acct']) && ($s['name'] ?? '') === $name && ($role === '' || ($s['role'] ?? '') === $role))) unset($ses[$k]);
+    }, 0600);
     return count($gone);
 }
 /** the accounts without their codes: name, role and, for a client sign-in, its clients (never the hashes) */

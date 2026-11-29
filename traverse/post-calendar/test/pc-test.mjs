@@ -144,7 +144,7 @@ writeFileSync(join(SITE, 'post-calendar-data', 'private', 'meta-token.json'), JS
 const MAIL = join(T, 'mail.jsonl');
 const port = 18000 + Math.floor(Math.random() * 2000);
 const ORIGIN = 'http://127.0.0.1:' + port;
-const env = { ...process.env, PC_SITE: SITE, PC_PUBLIC: PUB, PC_ORIGIN: ORIGIN, PC_GRAPH: 'http://127.0.0.1:' + GPORT + '/', PC_POLL_SLEEP: '0', TRAV_MAIL_MOCK: MAIL, PC_RUPLOAD: 'http://127.0.0.1:' + GPORT + '/rup/', PC_LI_API: LIBASE + 'rest/', PC_LI_OAUTH: LIBASE + 'oauth/' };
+const env = { ...process.env, PC_SITE: SITE, PC_PUBLIC: PUB, PC_ORIGIN: ORIGIN, PC_GRAPH: 'http://127.0.0.1:' + GPORT + '/', PC_POLL_SLEEP: '0', PC_FFMPEG: '-', PC_FFPROBE: '-' /* 29 Nov: the cloud computer has ffprobe; these sections are the no-ffprobe path (the phone-video section passes the real ones) */, TRAV_MAIL_MOCK: MAIL, PC_RUPLOAD: 'http://127.0.0.1:' + GPORT + '/rup/', PC_LI_API: LIBASE + 'rest/', PC_LI_OAUTH: LIBASE + 'oauth/' };
 const php = spawn('php', ['-d', 'upload_max_filesize=2M', '-d', 'post_max_size=8M', '-S', '127.0.0.1:' + port, '-t', join(SITE, 'public_html')], { env, stdio: 'ignore' });
 const runPhp = (args, extra = {}) => new Promise((r) => execFile('php', [join(SITE, 'post-calendar-tools', 'runner.php'), ...args], { env: { ...env, ...extra } }, (e, so, se) => r({ code: e ? e.code : 0, out: so, err: se })));
 const runner = (nowIso) => runPhp([], { PC_NOW: String(Math.floor(Date.parse(nowIso) / 1000)) });
@@ -991,6 +991,42 @@ console.log('J.A.R.V.I.S. chat (2026-11-21)');
   const hs = state(); hs.clients.surge.holds = { fb: { why: 'test' } }; writeFileSync(join(SITE, 'post-calendar-data', 'state.json'), JSON.stringify(hs));
   ok(!sd || (await jv(['act', TA, 'date', sd.id, '2027-12-09', '15:00'])).code === 3, "act date: a held client's dates are refused even for Matthew's sign-in");
   const hs2 = state(); delete hs2.clients.surge.holds; writeFileSync(join(SITE, 'post-calendar-data', 'state.json'), JSON.stringify(hs2));
+}
+
+console.log('review 29 Nov: the state file is never emptied, a failed post emails again, the loader signs out');
+{
+  const DATA = join(SITE, 'post-calendar-data'), LIB = join(SITE, 'post-calendar-tools', 'lib.php');
+  const phpDo = (code) => new Promise((res) => execFile('php', ['-r', 'define("PC", 1); require ' + JSON.stringify(LIB) + '; ' + code], { env }, (e, so, se) => res({ code: e ? e.code : 0, out: so + se })));
+  const nBefore = Object.keys(state().posts).length, anyId = Object.keys(state().posts)[0];
+  /* words cut in the middle of a letter (what a byte-cut error reply is): json_encode refused them and an empty state.json took the real one's place */
+  let d = await phpDo('pcMutate(function (array &$S) { $S["posts"][' + JSON.stringify(anyId) + ']["error"] = "refused: caf\\xC3"; });');
+  let raw = readFileSync(join(DATA, 'state.json'), 'utf8'), st = null; try { st = JSON.parse(raw); } catch {}
+  ok(d.code === 0 && raw.length > 100 && st && Object.keys(st.posts).length === nBefore && /^refused: caf/.test(st.posts[anyId].error), 'words that are not UTF-8 are saved with a replacement mark; state.json keeps every post');
+  d = await phpDo('var_export(pcJwrite("probe.json", ["n" => NAN]));');
+  ok(/false/.test(d.out) && !existsSync(join(DATA, 'probe.json')), 'a value that cannot be encoded writes no file at all');
+  writeFileSync(join(DATA, 'probe.json'), '{"keep":1}'); await phpDo('pcJwrite("probe.json", ["n" => NAN]);');
+  ok(readFileSync(join(DATA, 'probe.json'), 'utf8') === '{"keep":1}', 'and leaves the file that was there as it was'); rmSync(join(DATA, 'probe.json'));
+  /* a state file that is there but unreadable is never taken for a first run */
+  const keep = readFileSync(join(DATA, 'state.json'));
+  writeFileSync(join(DATA, 'state.json'), '');
+  calls = []; const rr = await runner('2027-12-20T22:00:00Z');
+  ok(readFileSync(join(DATA, 'state.json')).length === 0 && rr.code !== 0 && calls.filter((x) => x.m === 'POST').length === 0, 'an unreadable state.json stops the runner; it is not started again from the two first clients');
+  writeFileSync(join(DATA, 'state.json'), keep);
+  ok(Object.keys(state().posts).length === nBefore, '(the state put back for the rest of the checks)');
+  /* failed -> Request changes -> closed -> approved -> fails again: the second failure is emailed too */
+  const PF2 = await mk('sixfold', { fb: 'twice29', ig: 'twice29', targets: ['fb', 'ig'], date: '2027-12-21', time: '15:00' }); await A.call('approve', { id: PF2 });
+  failOn = { igmedia: true }; await runner('2027-12-21T22:01:00Z');
+  ok(state().posts[PF2].status === 'failed' && mailsFor('twice29').length === 1, 'a post fails: one email');
+  let q = await A.call('request', { id: PF2, text: 'Try a different picture' }); ok(q.ok && q.post.status === 'changes' && state().posts[PF2].emailed === false && !state().posts[PF2].errors.length, 'Request changes on a failed post clears the failure, as Back to draft does');
+  q = await A.call('withdraw', { id: PF2 }); q = await A.call('approve', { id: PF2 }); ok(q.ok && q.post.status === 'approved', 'closed and approved again');
+  await runner('2027-12-21T22:30:00Z');
+  ok(state().posts[PF2].status === 'failed' && mailsFor('twice29').length === 2, 'it fails again: Matthew is emailed again (was silent)');
+  failOn = {};
+  /* the loader leaves no session behind */
+  const sesN = () => Object.keys(JSON.parse(readFileSync(join(DATA, 'sessions.json'), 'utf8'))).length;
+  const s0 = sesN(); const tl = await tool(['list', 'sixfold']);
+  ok(tl.code === 0 && sesN() === s0, 'pc.mjs signs out when it is done: no session left on the server');
+  ok((await A.call('data', null, '&client=sixfold')).ok && (await E.call('data', null, '&client=sixfold')).ok, 'and the other sign-ins are still signed in');
 }
 
 console.log('check (read-only)');

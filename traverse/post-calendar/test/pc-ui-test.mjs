@@ -65,7 +65,7 @@ await runPhp(['hold', 'surge', 'fb,ig', 'Matthew 18 Nov: Surge Facebook on hold'
 
 /* ---- Chrome ---- */
 const prof = mkdtempSync(join(tmpdir(), 'pcui-chrome-')); const dport = 9600 + Math.floor(Math.random() * 300);
-const chrome = spawn('C:/Program Files/Google/Chrome/Application/chrome.exe', ['--headless=new', '--disable-gpu', '--remote-debugging-port=' + dport, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore' });
+const chrome = spawn(process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), ['--headless=new', '--disable-gpu', '--remote-debugging-port=' + dport, '--user-data-dir=' + prof, 'about:blank'], { stdio: 'ignore' });
 let tg; for (let i = 0; i < 40 && !tg; i++) { await sleep(250); try { tg = (await (await fetch('http://127.0.0.1:' + dport + '/json')).json()).find((x) => x.type === 'page'); } catch {} }
 const ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
 let mid = 0; const pend = new Map(); const errors = [];
@@ -115,6 +115,7 @@ ok(await js(`document.querySelector('.good') && document.querySelector('.good').
 await shot('05-approved');
 await js(`var t=document.getElementById('ffb');t.value=t.value+' Edited.';t.dispatchEvent(new Event('input',{bubbles:true}))`); await sleep(100);
 ok(await js(`!document.getElementById('savebar').hidden && document.getElementById('save').textContent.indexOf('drops the approval')>=0`), 'editing an approved post warns that saving drops the approval');
+ok(await js(`(function(){var a=document.getElementById('jvfab').getBoundingClientRect(),b=document.getElementById('save').getBoundingClientRect();return a.right<=b.left||a.left>=b.right||a.bottom<=b.top||a.top>=b.bottom})()`), 'J.A.R.V.I.S.: on a phone the chat button does not sit on the Save button (29 Nov)');
 await js(`window.confirm=function(){return true}`);
 await click(`document.getElementById('save')`); await sleep(700);
 ok(await js(`document.querySelector('.sheethead .pill').textContent==='Draft' && !!document.getElementById('approve')`), 'saved: back to draft, Approve offered again');

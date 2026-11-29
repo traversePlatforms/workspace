@@ -263,13 +263,13 @@
     sb.addEventListener('click', send);
     ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
     ta.addEventListener('input', function () { ta.style.height = ''; ta.style.height = Math.min(ta.scrollHeight, 140) + 'px'; });
-    HC.id = openId || null; draw(null); load();
-    clearInterval(HC.tick); HC.tick = setInterval(load, 15000);
+    HC.id = openId || null; HC.load = load; draw(null); load();
+    clearInterval(HC.tick); HC.tick = setInterval(function () { if (!document.hidden) load(); }, 15000);   /* 29 Nov: no reads while the tab is hidden; coming back reads at once (below) */
     setTimeout(function () { try { ta.focus(); } catch (e) {} }, 50);
   }
   function fromHash() { var m = /^#jarvis(?:\/(h[0-9]{14}[0-9a-f]{4}))?$/.exec(location.hash || ''); if (m) chat(m[1] || null); }
   window.JVChat = {
-    mount: function (opts) { O = opts; O.seenKey = O.seenKey || 'jvSeen'; css(); fab(); fromHash(); if (!window.__jvHash) { window.__jvHash = 1; window.addEventListener('hashchange', fromHash); } },
+    mount: function (opts) { O = opts; O.seenKey = O.seenKey || 'jvSeen'; css(); fab(); fromHash(); if (!window.__jvHash) { window.__jvHash = 1; window.addEventListener('hashchange', fromHash); document.addEventListener('visibilitychange', function () { if (!document.hidden && HC.el && HC.load) HC.load(); }); } },
     open: function (id) { if (O) chat(id || null); },
     unmount: function () { clearInterval(HC.dotTick); clearInterval(HC.tick); if (HC.voiceOff) HC.voiceOff(); if (HC.el) HC.el.remove(); HC.el = null; var b = document.getElementById('jvfab'); if (b) b.remove(); document.body.classList.remove('jvchat-on'); O = null; }
   };

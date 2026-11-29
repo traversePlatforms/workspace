@@ -77,7 +77,14 @@ function pcLiOpen(string $s): ?array {
 
 /* ---- one client's LinkedIn file: the connection (tokens sealed), the Pages he can post to, the last thing LinkedIn said ---- */
 function pcLiFile(string $cid): string { return 'private/linkedin-' . preg_replace('/[^a-z0-9-]/', '', $cid) . '.json'; }
-function pcLiRead(string $cid): array { $L = pcJread(pcLiFile($cid), []); return is_array($L) ? $L + ['conn' => null, 'last' => null, 'dropped' => []] : ['conn' => null, 'last' => null, 'dropped' => []]; }
+/* 29 Nov: the page's list asked for this file once per LinkedIn post; it is kept for the request while the file's time and size stay the same */
+function pcLiRead(string $cid): array {
+    static $C = [];
+    $p = pcDir() . '/' . pcLiFile($cid); clearstatcache(true, $p); $k = (string) @filemtime($p) . ':' . (string) @filesize($p) . ':' . (string) @fileinode($p);   /* every write is a new file moved into place, so a new inode */
+    if (isset($C[$cid]) && $C[$cid][0] === $k && $k !== '::') return $C[$cid][1];
+    $L = pcJread(pcLiFile($cid), []); $L = is_array($L) ? $L + ['conn' => null, 'last' => null, 'dropped' => []] : ['conn' => null, 'last' => null, 'dropped' => []];
+    $C[$cid] = [$k, $L]; return $L;
+}
 function pcLiWrite(string $cid, array $L): void { pcDir('private'); pcJwrite(pcLiFile($cid), $L, 0600); }
 /** change the file under its own lock (a refresh from the runner and a tap on the page never cross) */
 function pcLiMutate(string $cid, callable $fn) {
