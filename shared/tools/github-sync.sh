@@ -28,3 +28,4 @@ echo "$(git rev-list --count main) commits, $(git ls-files | wc -l) files; Surge
 [ "${1:-}" = --dry ] && { echo "dry run: nothing pushed"; exit 0; }
 git remote add origin "$REMOTE"
 git push -u origin main
+cd / && rm -rf "$MIRROR"   # 29 Nov: the stripped copy (1.1 GB) is rebuilt from nothing every run, so it is not left on the disk
