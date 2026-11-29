@@ -50,6 +50,8 @@ function collect() {
   const raw = { collectedAt: new Date().toISOString() };
   raw.sixfold = tryJson('Sixfold app', () => sg('sixfold-week.php', [START, END]));
   raw.reads = tryJson('server reads', () => sg('reads.php', [START, END]));
+  // 29 Nov 2026 (Matthew): Traverse's Google Business Profile, read only, through the Traverse login's business.manage sign-in
+  raw.gbpTraverse = tryJson('Google Business Profile', () => sg('gbp-week.php', [START, END, "'Traverse Platforms'"]));
   try { raw.profitLine = sg(null, ['cd ~/www/traverseplatforms.com/sixfold-tools && php profit-check.php --line']); } catch (e) { raw.profitLine = { error: 'profit-check.php did not answer' }; }
   // Stripe: the J.A.R.V.I.S. money summary's own read (GET /v1/balance and this month's charges), into the eod folder so the Assistant's
   // copy is not touched. The key stays in ~/.ssh; only dollars come back.
@@ -150,6 +152,17 @@ function build(raw, prev) {
   site('traverse', 'traverseplatforms.com', S.traverse);
   metaRows(S.traverse, 'traverse', 'Traverse', false);
   const rd = raw.reads || {};
+  { // Traverse's Google Business Profile (gbp-week.php). Google posts each day about 3 days late, so this week is partial until then.
+    const g = raw.gbpTraverse || {};
+    if (g.error || !g.this) S.traverse.push({ label: 'Google profile', src: 'Google Business Profile API (gbp-week.php)', na: `not available yet (${g.error || 'no answer'})` });
+    else {
+      const lag = g.complete ? `Google's numbers are in up to ${g.complete}; later days fill in over about 3 days` : 'Google had no numbers yet for these days';
+      S.traverse.push({ label: 'Google profile views', src: `Google Business Profile, Search + Maps, phone + computer. ${lag}`, last: g.last.views, this: g.this.views, better: 'up' });
+      S.traverse.push({ label: 'Google profile website clicks', src: 'Google Business Profile', last: g.last.website, this: g.this.website, better: 'up' });
+      S.traverse.push({ label: 'Google profile calls', src: 'Google Business Profile (call button taps)', last: g.last.calls, this: g.this.calls, better: 'up' });
+      S.traverse.push({ label: 'Google reviews', src: `Google Business Profile: new reviews in the week (${g.reviews && g.reviews.total ? `${g.reviews.total} in all, average ${Number(g.reviews.average).toFixed(1)}` : 'none yet'})`, last: (g.reviews && g.reviews.last) || 0, this: (g.reviews && g.reviews.this) || 0, better: 'up' });
+    }
+  }
   if (rd.demos && !rd.demos.error) S.traverse.push({ label: 'Demo bookings', src: `the website's /demo/ page bookings, by the day booked (cancelled: ${rd.demos.this.cancelled} this week, ${rd.demos.last.cancelled} last week; ${rd.demos.allTime} ever)`, last: rd.demos.last.booked, this: rd.demos.this.booked, better: 'up' });
   else S.traverse.push({ label: 'Demo bookings', src: 'traverse-site-private/bookings.json', na: `not available yet (${(rd.demos && rd.demos.error) || rd.error || 'no answer'})` });
   if (rd.installs && !rd.installs.error) {

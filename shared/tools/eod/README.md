@@ -136,6 +136,7 @@ with the same filters: test leads and their jobs are left out, and jobs taken of
 |---|---|---|
 | traverseplatforms.com visitors, views, conversions | `site-analytics/lib.php` `svSummary()` on this server's own data, any range | yes, from 20 Nov 2026 |
 | Demo bookings | `traverse-site-private/bookings.json` (the /demo/ page), by the day booked; cancelled counted apart | yes |
+| Google profile views, website clicks, calls, new reviews | `server/gbp-week.php` (29 Nov 2026): Business Profile Performance API + v4 reviews, read only, the Traverse login's business.manage sign-in; the profile is found by title ("Traverse Platforms"), so Sixfold 365 / Surge work once that login is a Manager on them. Google posts each day ~3 days late; the row says up to which day | yes (Google keeps 18 months) |
 | Installs in a Stripe trial, paying installs | every install's `*-data/rounds/billing.json` status (`trialing` / `active`, written by Stripe webhooks) | yes (0 billing records on 23 Nov) |
 | New paying installs | `billing.json` `paid_at` in the week | yes |
 | Website sign-ups | `traverse-shared/clients/registry.json` (the /start/ checkout) | yes |
