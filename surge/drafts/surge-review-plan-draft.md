@@ -12,7 +12,7 @@
 
 | Platform | What we know | Date | Source |
 |---|---|---|---|
-| Google Business Profile (Place ID `ChIJQ1kalQKBa4cRssnR-U4ThW8`) | About 1 star, one review Matthew is trying to get removed. Interactions falling (298 in April to 92 in July). | July 2026 | Our note from `Social Data analytics.docx` (memory: surge-baseline-metrics). **Not re-checked:** Google Maps would not show the rating to an automated fetch on 29 Nov. |
+| Google Business Profile (Place ID `ChIJQ1kalQKBa4cRssnR-U4ThW8`) | **4 reviews, 3.8 average** (Business Profile API through Matthew's Traverse login, 29 Nov 2026). Profile views 153 the week of 16-22 Nov. Earlier note: about 1 star with one review in July 2026 (`Social Data analytics.docx`). | 29 Nov 2026 | Google Business Profile API (gbp-week.php), read only |
 | Glassdoor | **Unknown.** No Glassdoor page for Surge (Englewood) is confirmed. Search turns up "Surge Direct" (E2903358, 3.4 from 29 reviews, on glassdoor.sg) and "Surge Staffing", neither tied to Englewood or surgeftw.com. Glassdoor refused automated fetches (403). | 29 Nov 2026 | Web search; nothing in our notes |
 | Indeed company reviews | **Unknown.** indeed.com/cmp pages refused automated fetches (403); no match found in search. | 29 Nov 2026 | Web search; nothing in our notes |
 | Yelp | No rating; 6 to 17 views a month. A separate "Surge Lakewood" Yelp listing exists. | July 2026 | Our notes (surge-baseline-metrics, surge-google-review-link) |
@@ -191,7 +191,7 @@ Negative:
 |---|---|---|
 | Glassdoor + Indeed | Roughly 1 in 5 people asked post a review. Example: 20 asks in a quarter (new reps, leavers, annual ask) gives about 4 new reviews across both sites. | Monthly count in the tracker |
 | Glassdoor interview reviews | A few a quarter, depending on how many people interview | Monthly count |
-| Google | 2 to 4 client reviews in the first six months. With six active clients that is a realistic ceiling, and each one counts for a lot against a single 1-star review. | Monthly rating and count |
+| Google | 2 to 4 client reviews in the first six months. With six active clients that is a realistic ceiling, and each one counts for a lot with only 4 reviews on the profile. | Monthly rating and count |
 
 **Say this to whoever expects a jump:** honest asks bring honest reviews, including some negative ones about pay, hours or turnover. The employer rating may dip before it rises. Volume is what makes a rating believable, and it builds over months, not weeks. Review again after 90 days with the tracker numbers.
 
@@ -235,7 +235,7 @@ Negative:
 
 **Unresolved:**
 - Surge's **Glassdoor and Indeed profiles, ratings and counts.** Unknown. "Surge Direct" (Glassdoor E2903358, 3.4 from 29 reviews) is **not** confirmed as Surge and is not used.
-- **Current Google rating.** Last known about 1 star (July 2026, our notes). Not re-checked live.
+- **Current Google rating:** now verified, 4 reviews at 3.8 (API, 29 Nov).
 - Whether **Indeed has interview reviews** for candidates. Not checked; candidates go to Glassdoor only.
 - **Headcount and monthly hires and leavers.** Unverified (Tier 3), so section 7 uses rates, not totals.
 
