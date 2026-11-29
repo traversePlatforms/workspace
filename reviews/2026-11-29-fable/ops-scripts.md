@@ -132,8 +132,9 @@ Nothing was deleted: none of these could be proven unused by a search alone (han
 
 ## Disk
 
-90% used, 13 GB free (was 91%, 12 GB). Freed now: 676 MB of leftover refresh copies. Frees itself from here: 1.1 GB (GitHub copy,
-tonight) and about 2.6 GB (old test-browser folders, at the next overnight check). The big items are the door data in `~/main` (83 GB),
+89% used, 14 GB free (was 91%, 12 GB). Freed: 676 MB of leftover refresh copies and 337 old test-browser folders (the new overnight
+check, run once through its own timer unit: Peak's timers show, the finishers line reads "runs on the laptop"). Frees itself tonight:
+1.1 GB (the GitHub copy). The big items are the door data in `~/main` (83 GB),
 not the scripts.
 
 ## Commits
