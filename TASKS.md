@@ -1125,6 +1125,7 @@ Matthew's own work for Peak (matthew/clients/peak-pickleball/, matthew/peak-pick
 - [ ] **X-19 — AWS setup for email sending, Mon 30 Nov 6 pm (Matthew + Claude):** upgrade to Paid, root MFA first, rename "Hello World" to Traverse Platforms, SES domain on traverseplatforms.com, production-access request, SES-send-only key to ~/.ssh/aws-ses.json.
 - [ ] **X-20 — Unfreeze the card for Azure by Wed 9 Dec** (~$66 first PAYG invoice; reminder 7 Dec; support asked 29 Nov about the $91).
 - [ ] **X-21 — Fable code review of everything (29 Nov):** field app + editions, Peak desk + Outbox + Prospect Desk, then J.A.R.V.I.S., websites, ops scripts. Reports in reviews/2026-11-29-fable/.
+- [ ] **LA-5 / sales tax: GROUPED into register LA-1 (29 Nov), first step after the LLC.** Colorado HB 26-1223: software incl. SaaS taxable from 1 Jan 2027 (custom software and negotiated license agreements exempt); Denver and some home-rule cities already tax SaaS. Steps: state license (MyBizColorado), home-rule city licenses, collect at checkout (Stripe Tax or manual), file returns; one accountant consult. Deadline: before the first paid invoice, by 1 Jan 2027 at the latest. Reminder 15 Dec.
 - [ ] **PK-7 — Peak site metrics.** Needs GA4 (or Search Console) read access from Peak: ask Tyler.
 - [x] **PK-8 — Peak desk Inbox: links in emails clickable** (the Snooze email). Deployed 23 Nov (inbox-links-1123).
 
