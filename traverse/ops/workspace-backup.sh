@@ -36,10 +36,15 @@ for p in .ssh .claude/projects/-home-yard-main/memory .claude/CLAUDE.md jarvis/c
 sort -u -o "$W/list" "$W/list"
 # the opening key must never leave: check the paths first (nothing is uploaded if it is there)
 tr '\n' '\0' < "$W/list" | (cd "$HOME" && xargs -0 -r find 2>/dev/null) | grep -q 'jarvis-backup-age.key' && { log "FAILED: the backup opening key is in the list; nothing uploaded"; exit 1; }
+# 29 Nov: and by what it IS, not only its name: any age key in the small private folders whose public half is the backup's recipient
+for f in $(grep -rIl 'AGE-SECRET-KEY-' .ssh jarvis/config jarvis/state jarvis/secrets backup/secrets .claude/CLAUDE.md .claude/projects/-home-yard-main/memory 2>/dev/null); do
+  [ "$(age-keygen -y "$f" 2>/dev/null)" = "$R" ] && { log "FAILED: a copy of the backup opening key is on this machine under another name ($f); nothing uploaded"; exit 1; }
+done
 DT='main/traverse/data-pipeline/door-territory'
 NAME="$P/$D-$LEVEL.tgz.age"
 # stale parts from an earlier try of the same night go first
-az storage blob list -c "$C" --prefix "$NAME.part-" --query "[].name" -o tsv | while read -r n; do az storage blob delete -c "$C" -n "$n" -o none; done
+drop_parts() { az storage blob list -c "$C" --prefix "$NAME.part-" --query "[].name" -o tsv | while read -r n; do az storage blob delete -c "$C" -n "$n" -o none; done; }
+drop_parts
 export C NAME W
 tar -czf - -g "$W/snap" --ignore-failed-read --index-file="$W/index" -v \
   --exclude='main/traverse/editions/dist' --exclude='*/node_modules' \
@@ -50,8 +55,9 @@ tar -czf - -g "$W/snap" --ignore-failed-read --index-file="$W/index" -v \
   | split -b 1G -d -a 3 --filter='cat > "$W/part" && az storage blob upload -c "$C" -n "$NAME.$FILE" -f "$W/part" --overwrite --no-progress -o none && rm -f "$W/part"' - part-
 rcs=("${PIPESTATUS[@]}")
 if [ "${rcs[0]}" -gt 1 ] || [ "${rcs[1]}" -ne 0 ] || [ "${rcs[2]}" -ne 0 ]; then
-  log "FAILED: stream (tar ${rcs[0]}, age ${rcs[1]}, upload ${rcs[2]}: $(tail -c 200 "$W/err" | tr '\n' ' '))"; exit 1; fi
-grep -q 'jarvis-backup-age.key' "$W/index" && { az storage blob list -c "$C" --prefix "$NAME.part-" --query "[].name" -o tsv | while read -r n; do az storage blob delete -c "$C" -n "$n" -o none; done; log "FAILED: the opening key got into the archive; parts deleted"; exit 1; }
+  drop_parts   # 29 Nov: a half-uploaded night must not sit in Azure looking like a backup (restore cats every part it finds)
+  log "FAILED: stream (tar ${rcs[0]}, age ${rcs[1]}, upload ${rcs[2]}: $(tail -c 200 "$W/err" | tr '\n' ' ')); its parts deleted"; exit 1; fi
+grep -q 'jarvis-backup-age.key' "$W/index" && { drop_parts; log "FAILED: the opening key got into the archive; parts deleted"; exit 1; }
 N=$(grep -vc '/$' "$W/index"); PARTS=$(az storage blob list -c "$C" --prefix "$NAME.part-" --query "length(@)" -o tsv)
 SZ=$(az storage blob list -c "$C" --prefix "$NAME.part-" --query "sum([].properties.contentLength)" -o tsv | awk '{printf "%.1fG", $1/1073741824}')
 cp "$W/snap" "$S/snap"   # only now: the next night's top-up starts from this one
