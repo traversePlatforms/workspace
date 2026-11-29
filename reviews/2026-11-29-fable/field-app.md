@@ -136,7 +136,7 @@ and deploy scripts, `5e7b1676` tests, plus the Chrome path commit before them.
 
 Not fixed, because each one changes what people see, touches money or outgoing email, or needs your decision. None is deployed.
 
-**Decide first**
+**Decide first** (items 1 and 2 were decided and fixed the same day, see the section after this list)
 
 1. **Charge the card for money already collected.** A job marked Done with $150 collected in cash still shows "Charge the $150
    balance to their Visa" and "Balance $150 still owing"; one tap and a confirm charges it. The aftercare side already counts the
@@ -205,6 +205,49 @@ Not fixed, because each one changes what people see, touches money or outgoing e
     (one of them replays the leads and jobs logs).
 39. Twelve more exact-duplicate or fully overridden CSS rules; five copies of the map credit handler; two copies each of the
     NAIP search, the haversine, the OAuth launch and the iCalendar escape; eleven identical append helpers.
+
+## Added the same day: Matthew's two decisions (items 1 and 2 above), fixed and live
+
+**1. Money collected at the door is never charged again** ("yes fix the cash charge issue").
+- The job card works out what is still owing after the door money. With $150 owing and $150 collected it offers no card charge and no
+  pay link. With $75 collected it offers "Charge the $75 balance". "Balance still owing: charge the card on file" shows only for a real
+  remaining balance.
+- The server refuses too: `jobcharge` charges only price less deposit less door money, refuses a request for the old amount ("The balance
+  is now $75"), and refuses outright when the door money covers it ("The crew collected $150 at the door, so nothing is left to charge.
+  Mark the job paid instead."). `jobpaylink` makes its link for the same remaining amount.
+- When the rest is then paid by card or link, the door money is written first as its own payment, so Payments and receipts show it apart
+  from the card instead of counting the whole balance as the card's.
+- Unchanged on purpose: "Mark it paid" still shows the whole balance. That is how the office records the door money when it covers
+  everything; until someone marks it, the job still counts as owing in Stats and the "balance to collect" reminders.
+- One source, so every install has it. The card-on-file button itself only exists on Sixfold 365; the server rule is in all of them.
+
+**2. Your own calendar, doors and the rest are yours alone** ("Jen should have access to calendar and door but she shouldn't have access
+to my personal calendar or doors").
+- One rule, `superPrivate()`: a super admin's name asked for by anyone who is not a super admin is refused (403). It is on every action
+  that takes a person by name: `calendar`, `calsave` (add, change, delete), `mydoors`, `stats`, `myleads`, `mywalks`, `myjobs`, `mygoal`,
+  `hoursset`. Admins, the office, managers, crew, in every install.
+- The calendar's person picker leaves you out. Everyone else's calendars, doors and stats open for admins and the office exactly as before.
+- You keep everything: your own, everyone else's, and view-as.
+- Two places the office still needs something of yours, kept narrow:
+  - A walk or job booked with you still opens by itself from the walk desk or Jobs board; your list of them does not.
+  - On the walk desk's day view and in a booking clash, your own entries show as "Busy" with their time, so a walk can be booked around
+    them without anyone reading them. Your work hours can still be read for booking, not changed.
+- The calendar feed (.ics) was already safe: it opens only with each person's own secret link.
+- Not changed: the leaderboard and team totals still count you where they did (Jen's admin account already has you hidden there since
+  15 Nov; an office account still sees your name on the board, and a tap on it now says "Not allowed").
+
+**Tests:** the new suite is 88 checks, all passing (25 added: the charge rule run with six money cases, the job card's balance, and a
+throwaway install with a super admin, an admin, an office account and a crew account trying each action). The 11 existing suites: 672
+pass, the same 11 fail as before.
+
+**Deployed:** `deploy-app.sh fable-decisions-1129`: backup `before-fable-decisions-1129-20261129-194247.tgz`, MD5 MATCH (74), templates
+MD5 MATCH (74), all checks passed. Practice copy: MD5 MATCH (25), all checks passed. Houston test: MD5 MATCH (17), all checks passed.
+Live from the server: `rounds.php` md5 equals local, all 8 APIs carry the two rules and answer 200 / 401 as expected, no new PHP errors.
+Signed in read-only as the Claude Check admin on Sixfold 365: its own calendar and another person's open (200); yours by name is refused
+(403) for calendar, My doors, stats, walks and jobs; you are not in the calendar picker. Commit `06037e51`.
+
+**Not tested live:** a real card charge after door money (it would move money). It is covered by running the shipped charge lines with
+stand-ins, not by a charge against Square.
 
 ## Notes
 
