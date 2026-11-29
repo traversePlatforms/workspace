@@ -82,7 +82,53 @@ for (const rel of ['index.html', 'editions/index.html', 'demo/index.html', 'term
   if (n !== 1) throw new Error(rel + ': expected one inline icon link to replace, found ' + n);
   fs.writeFileSync(p, t.replace(/<link rel="icon" href="data:image\/svg\+xml,[^"]*">/, ICON_LINKS));
 }
+/* 29 Nov 2026 (code review): the three typefaces come from this site, not from Google. Every page waited on a stylesheet from
+   fonts.googleapis.com and then on font files from a second Google server before its words settled; on a computer the Subscription
+   agreement moved after first paint (layout shift 0.36) when the faces arrived. The same files (site-src/fonts/, Google's own latin and
+   latin-ext woff2, SIL Open Font License) are served from /fonts/, declared in the page, and the two faces every page opens with are
+   asked for early. Each page keeps exactly the families and weights its Google link named, so nothing looks different. */
+const FONT_FILES = { 'Atkinson Hyperlegible': (w) => 'atkinson-' + w, 'Familjen Grotesk': () => 'familjen-var', 'JetBrains Mono': () => 'jetbrains-var' };
+const RANGES = { 'latin-ext': 'U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C4,U+2113,U+2C60-2C7F,U+A720-A7FF',
+  latin: 'U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD' };
+const GOOGLE_FONTS = /<link rel="preconnect" href="https:\/\/fonts\.googleapis\.com">\s*<link rel="preconnect" href="https:\/\/fonts\.gstatic\.com" crossorigin>\s*<link rel="stylesheet" href="https:\/\/fonts\.googleapis\.com\/css2\?([^"]+)">/;
+function ownFonts(rel, html) {
+  const m = GOOGLE_FONTS.exec(html);
+  if (!m) throw new Error(rel + ': expected the Google Fonts links to replace with our own font files');
+  const q = m[1].replace(/&amp;/g, '&'); if (!/(^|&)display=swap($|&)/.test(q)) throw new Error(rel + ': the font link is not display=swap');
+  const faces = [], files = new Set();
+  for (const part of q.split('&')) {
+    const fm = /^family=([^:]+):wght@([\d;]+)$/.exec(part); if (!fm) { if (part !== 'display=swap') throw new Error(rel + ': a font request this build does not know: ' + part); continue; }
+    const fam = fm[1].replace(/\+/g, ' '); if (!FONT_FILES[fam]) throw new Error(rel + ': no font files for ' + fam);
+    for (const w of fm[2].split(';')) for (const sub of ['latin-ext', 'latin']) {
+      const file = FONT_FILES[fam](w) + '-' + sub + '.woff2'; files.add(file);
+      if (!fs.existsSync(path.join(SRC, 'fonts', file))) throw new Error('site-src/fonts/' + file + ' is missing');
+      faces.push("@font-face{font-family:'" + fam + "';font-style:normal;font-weight:" + w + ';font-display:swap;src:url(/fonts/' + file + ") format('woff2');unicode-range:" + RANGES[sub] + '}');
+    }
+  }
+  const early = ['atkinson-400-latin.woff2', 'familjen-var-latin.woff2'].filter((f) => files.has(f)).map((f) => '<link rel="preload" href="/fonts/' + f + '" as="font" type="font/woff2" crossorigin>').join('');
+  const out = html.replace(GOOGLE_FONTS, () => early + '\n<style>' + faces.join('\n') + '</style>');
+  if (/fonts\.(googleapis|gstatic)\.com/.test(out)) throw new Error(rel + ': a Google Fonts address is still on the page');
+  return out;
+}
+/* 29 Nov 2026: a link to /demo/ or a legal page showed a blank card when shared (LinkedIn, Messages): only the homepage and the trades page
+   carried the share tags. A public page without them gets the homepage's set, made from its OWN title, description and canonical address
+   (no new words) and the same picture. Checkout and Find my app are not for sharing and stay without. */
+function shareTags(rel, html) {
+  if (/property="og:image"/.test(html)) return html;
+  const title = (/<title>([^<]*)<\/title>/.exec(html) || [])[1], desc = (/<meta name="description" content="([^"]*)">/.exec(html) || [])[1], url = (/<link rel="canonical" href="([^"]*)">/.exec(html) || [])[1];
+  if (!title || !desc || !url) throw new Error(rel + ': needs a title, a description and a canonical link for its share tags');
+  const tags = '<meta property="og:type" content="website">\n<meta property="og:site_name" content="Traverse Platforms">\n<meta property="og:title" content="' + title.replace(/"/g, '&quot;') + '">\n<meta property="og:description" content="' + desc + '">\n<meta property="og:url" content="' + url + '">\n'
+    + '<meta property="og:image" content="https://traverseplatforms.com/og.png">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n';
+  return html.replace(/<link rel="canonical" href="[^"]*">\n?/, (x) => x + (x.endsWith('\n') ? '' : '\n') + tags);
+}
+const PUBLIC_PAGES = ['index.html', 'editions/index.html', 'demo/index.html', 'terms/index.html', 'terms-of-use/index.html', 'privacy/index.html', 'cancellation/index.html'];
+fs.cpSync(path.join(SRC, 'fonts'), path.join(OUT, 'fonts'), { recursive: true });
+for (const rel of [...PUBLIC_PAGES, 'start/index.html', 'start/welcome/index.html', 'find/index.html']) {
+  const p = path.join(OUT, rel); let t = ownFonts(rel, fs.readFileSync(p, 'utf8'));
+  if (PUBLIC_PAGES.includes(rel)) t = shareTags(rel, t);
+  fs.writeFileSync(p, t);
+}
 /* bsdtar (Windows' own tar) writes forward-slash zips; Compress-Archive's backslash paths do not extract on the host */
 // 23 Nov: laptop or VM (bsdtar writes the same forward-slash zip)
-execFileSync(process.platform === 'win32' ? 'C:/Windows/System32/tar.exe' : 'bsdtar', ['-a', '-c', '-f', path.join(here, 'site', 'extract-in-traverseplatforms-public_html.zip'), 'index.html', 'editions', '.htaccess', 'sv', ...ICONS, ...EXTRA], { cwd: OUT });
+execFileSync(process.platform === 'win32' ? 'C:/Windows/System32/tar.exe' : 'bsdtar', ['-a', '-c', '-f', path.join(here, 'site', 'extract-in-traverseplatforms-public_html.zip'), 'index.html', 'editions', '.htaccess', 'sv', 'fonts', ...ICONS, ...EXTRA], { cwd: OUT });
 console.log('wrote site/public_html and site/extract-in-traverseplatforms-public_html.zip');
