@@ -29,6 +29,8 @@ button{cursor:pointer}
 /* banner, header, tabs */
 .mockbar{position:sticky;top:0;z-index:60;background:var(--mbg);color:var(--mink);border-bottom:1px solid var(--ml);text-align:center;font-size:12.5px;padding:5px 12px;height:30px}
 header{display:flex;align-items:center;gap:16px;padding:0 28px;height:56px;max-width:1440px;margin:0 auto}
+.backob{font-size:14px;font-weight:600;color:var(--ink);text-decoration:none;border:1px solid var(--line,rgba(127,127,127,.35));border-radius:9px;padding:7px 12px;white-space:nowrap}.backob:hover{border-color:var(--ac)}
+.backob .lg{display:inline}@media (max-width:520px){.backob{display:none}.logo i{display:none}.logo::before{content:"\2190";font-weight:700}}
 .logo{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:700;letter-spacing:-.01em;color:var(--ink);text-decoration:none}
 .logo i{width:20px;height:20px;border-radius:6px;background:var(--ac);display:inline-grid;place-items:center}
 .logo i::after{content:"";width:8px;height:8px;border:2px solid var(--onac);border-radius:2px;transform:translate(1px,-1px)}

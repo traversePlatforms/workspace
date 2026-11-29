@@ -30,7 +30,7 @@ ok(pA.length === 5 && pA.every(a => a.state === 'Draft') && pA.every(a => a.step
 ok(!fs.existsSync(path.join(DATA, 'ws', 'peak', 'people.json')), 'Peak: no member data kept');
 for (const id of ['traverse', 'aeration365']) {
   const w = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', id, 'workspace.json'), 'utf8')), a = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', id, 'automations.json'), 'utf8')).automations;
-  ok(w.on === false && w.connector.type === 'none' && w.sending.on === false && w.address === '' && !fs.existsSync(path.join(DATA, 'ws', id, 'people.json')), id + ': off, no connector, sending off, no address on file, no people');
+  ok(w.on === false && w.connector.type === 'none' && w.sending.on === false && w.address === '333 W Hampden Ave, Suite 300, Englewood, CO 80110' && !fs.existsSync(path.join(DATA, 'ws', id, 'people.json')), id + ': off, no connector, sending off, 333 W Hampden address (29 Nov), no people');
   ok(a.length === 3 && a.every(x => x.state === 'Draft' && x.steps.every(st => /DRAFT PLACEHOLDER/.test(JSON.stringify(st.versions[0])))), id + ': three Draft automations, words marked DRAFT PLACEHOLDER');
   ok(fs.existsSync(path.join(DATA, 'ws', id, 'assets', w.brand.logo)), id + ': its own logo file');
 }
@@ -103,7 +103,7 @@ try {
   ok((await call('state', null, { w: 'nope' })).status === 404, 'an unknown workspace: 404');
   for (const [id, addr] of [['traverse', 'Traverse Platforms'], ['aeration365', '365 Aeration & Seeding']]) {
     const W2 = (await call('state', null, { w: id })).j; const a0 = W2.automations[0], v0 = a0.steps[0].versions[0];
-    ok(W2.ws.on === false && W2.automations.every(a => a.blockers.some(b => /postal address/.test(b))), id + ': approval blocked (no postal address, DRAFT words)');
+    ok(W2.ws.on === false && W2.automations.every(a => a.blockers.some(b => /DRAFT|placeholder/i.test(b)) && !a.blockers.some(b => /postal address/.test(b))), id + ': approval blocked by the DRAFT words (address on file since 29 Nov)');
     const pv2 = (await call('preview', { w: id, a: a0.id, s: 0, subject: v0.subject, pre: v0.pre, blocks: v0.blocks })).j;
     ok(pv2.ok && pv2.text.includes(addr) && !/sixfold/i.test(id === 'aeration365' ? pv2.html + pv2.text + pv2.subject + JSON.stringify(pv2.headers) : '') && pv2.headers['List-Unsubscribe-Post'], id + ': the preview carries the name customers see' + (id === 'aeration365' ? ', never "Sixfold"' : ''));
     ok((await call('shadow', null, { w: id })).j.none === true, id + ': no shadow run (off)');
