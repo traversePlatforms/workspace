@@ -38,20 +38,39 @@ fi
 # pulling you and I on our end as brad adds new photos"): every photo is also copied into the Sixfold "Photo content dump" shared drive
 # (I:, the contact@sixfoldcolorado.com account), named as that drive already is: "YYYY-MM/YYYY-MM-DD Street, Town", with no customer name
 # and no house number. Copy only, never delete; a missing drive is a note, not a failure.
+# 29 Nov 2026 (Matthew: "do whatever you need to to allow for the cloud computer to continue the job"): on the cloud computer there is
+# no I: drive, so the same layout is built in a temp folder and sent with rclone through the Traverse login (m.sharpe@traverseplatforms.com is
+# a manager on the "Sixfold" shared drive since 29 Nov). `rclone copy --ignore-existing`: it only adds, never deletes or overwrites.
 SHARE="/i/Shared drives/Sixfold/08 Photos and content/Job photos"; SN=0   # 16 Nov: the Photo content dump drive was merged into the Sixfold drive (Matthew: one drive to share with Jen)
+SIXDRIVE_ID="0AEjSrNUEQC13Uk9PVA"; RDEST="08 Photos and content/Job photos"
+jp_target() { local rp="$1" d day rest; d=$(dirname "$rp"); day=${d:0:10}
+  rest=$(printf '%s' "${d:11}" | sed -E 's/^.* - //; s/^[0-9]+[A-Za-z]? +//')
+  case "${d:11}" in *" - "*) ;; *) rest="";; esac   # no " - ": the folder holds only a name, never copy it
+  [ -n "$rest" ] || rest="Street not on file"
+  printf '%s/%s %s' "${day:0:7}" "$day" "$rest"; }
+ALLJPG="$(cd "$DEST" && find . -type f -name "*.jpg" | sed 's#^\./##' | sort)"
 if [ -d "$SHARE" ]; then
   while IFS= read -r rp; do
-    [ -n "$rp" ] || continue; d=$(dirname "$rp"); day=${d:0:10}
-    rest=$(printf '%s' "${d:11}" | sed -E 's/^.* - //; s/^[0-9]+[A-Za-z]? +//')
-    case "${d:11}" in *" - "*) ;; *) rest="";; esac   # no " - ": the folder holds only a name, never copy it
-    [ -n "$rest" ] || rest="Street not on file"
-    tgt="$SHARE/${day:0:7}/$day $rest"; f=$(basename "$rp")
+    [ -n "$rp" ] || continue
+    tgt="$SHARE/$(jp_target "$rp")"; f=$(basename "$rp")
     [ -f "$tgt/$f" ] && continue
     mkdir -p "$tgt" && cp -p "$DEST/$rp" "$tgt/$f" && SN=$((SN + 1))
-  done <<< "$(cd "$DEST" && find . -type f -name "*.jpg" | sed 's#^\./##' | sort)"
+  done <<< "$ALLJPG"
   echo "job photos: $SN copied to the shared drive"
+elif command -v rclone >/dev/null 2>&1 && rclone listremotes 2>/dev/null | grep -qx 'gtrav:'; then
+  STG=$(mktemp -d); trap 'rm -rf "$STG"' EXIT
+  while IFS= read -r rp; do
+    [ -n "$rp" ] || continue
+    tgt="$STG/$(jp_target "$rp")"; mkdir -p "$tgt" && ln -f "$DEST/$rp" "$tgt/$(basename "$rp")" 2>/dev/null || cp -p "$DEST/$rp" "$tgt/$(basename "$rp")"
+  done <<< "$ALLJPG"
+  if out=$(rclone copy "$STG" "gtrav:$RDEST" --drive-team-drive "$SIXDRIVE_ID" --ignore-existing --stats-one-line -v 2>&1); then
+    SN=$(printf '%s\n' "$out" | grep -c ': Copied (new)')
+    echo "job photos: $SN copied to the Sixfold shared drive (rclone)"
+  else
+    echo "job photos: shared drive copy FAILED: $(printf '%s' "$out" | tail -2 | tr '\n' ' ')"; exit 1
+  fi
 else
-  echo "job photos: shared drive I: not mounted, nothing copied there"
+  echo "job photos: no shared drive (no I: and no rclone gtrav), nothing copied there"
 fi
 echo "$TODAY" > "$STAMP"
 echo "job photos: $N new, $(printf '%s\n' "$REMOTE" | grep -c .) on the server, folders $(find "$DEST" -mindepth 1 -maxdepth 1 -type d | wc -l)"
