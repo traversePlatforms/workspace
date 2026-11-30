@@ -202,6 +202,73 @@ Best for trades, home services, local shops and nonprofits. Not for online store
 
 ---
 
+## Landing pages
+
+### 1. Overview
+
+- **Title (45/80):** I will build a landing page for your business
+- **Category:** Programming & Tech
+- **Subcategory:** Website Development
+- **Service type:** Landing page (or the closest website option)
+- **Gig metadata:**
+  - Platform: Custom / HTML (not WordPress, Shopify or Wix)
+  - Website type: Landing page, Business
+  - Features: Responsive / mobile, Contact form, Basic SEO
+- **Search tags (5):** landing page (12) · landing page design (19) · one page website (16) · html landing page (17) · small business page (19)
+
+### 2. Pricing
+
+| | Basic | Standard | Premium |
+|---|---|---|---|
+| Name | One page, template | Wording and a form | 3 more sections, SEO |
+| Description | One page from a template with your logo, colours, photos and words, and a call or contact button. (97/100) | Basic, plus wording written for you, a contact form that emails you, and put live on your hosting. (98/100) | Standard, plus up to 3 more sections (services, reviews, questions) and basic Google setup. (91/100) |
+| Delivery | 2 days | 3 days | 4 days |
+| Revisions | 1 | 2 | 2 |
+| Price | $50 | $100 | $150 |
+
+**Extras:** Extra-fast delivery +$25 · Extra revision +$15
+
+### 3. Description and FAQ
+
+**Description (612/1200):**
+
+```
+A clean one-page site for your business, an offer, an event or a new service.
+
+Built from a tested template and made yours:
+- Your logo, colours, photos and words
+- Built for phones first
+- A call, text or contact button
+- Loads fast, with no page builder to maintain
+
+Standard adds wording written for you and a contact form that emails you. Premium adds up to 3 more sections (services, reviews, questions) and basic Google setup.
+
+You keep all the files. I can put it live on your hosting or help you choose one. Domain and hosting are paid by you.
+
+Need more than one page? See my small business website gig.
+```
+
+- **What's the difference from your website gig?** This is one page built from a ready-made template. The website gig is designed around your brand and can have up to 7 pages.
+- **Do I need hosting first?** No. Order first; I can help you pick a host before the page goes live.
+- **Can I edit it later?** Yes. You get the files, and I can show you how to change text and photos.
+- **Do you use AI?** I use AI tools to draft and build faster. The template choice, wording and testing are mine.
+
+### 4. Requirements (questions for the buyer)
+
+1. Your business name and what the page is for (the offer, event or service).
+2. What a visitor should do: call, text, email or fill in a form.
+3. Logo and colours, if you have them.
+4. Photos, if you have them.
+5. Your wording, if you are on Basic (Standard and Premium: a few lines about your business is enough).
+6. Your domain and hosting, if you have them already.
+
+### 5. Gallery
+
+- Image 1: covers/landing-page.png
+- Then the samples in gallery/ and pdf/ that start with landing-page
+
+---
+
 ## Print design
 
 ### 1. Overview

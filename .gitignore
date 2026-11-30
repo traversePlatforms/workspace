@@ -421,3 +421,6 @@ traverse/prospect-desk/drafts/followup-email-check-2026-11-22.csv
 # 22 Nov 2026 low-green re-measure (CLOUD-JOBS-2026-11-22.md): target door lists and the copied-back results, data with door ids
 traverse/data-pipeline/door-territory/lawn-trial/yard-low-targets/
 traverse/data-pipeline/door-territory/lawn-trial/yard-v4/
+# Websites and growth services page (30 Nov 2026): dist = the minified upload copy
+traverse/marketing-site/services-page/dist/
+traverse/research/prospects/site-score/

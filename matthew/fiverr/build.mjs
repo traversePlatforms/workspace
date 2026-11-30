@@ -1,6 +1,6 @@
 // Builds the Fiverr preview from gigs.mjs (2026-11-01):
 //   covers/<slug>.html + covers/<slug>.png   1280x769 gig images (Fiverr's recommended size), rendered with headless Chrome
-//   preview.html                             the profile and all seven gigs, the way a buyer would read them, with length checks
+//   preview.html                             the profile and every gig, the way a buyer would read them, with length checks
 // Run: node matthew/fiverr/build.mjs        (add --no-png to skip the Chrome step)
 import { writeFileSync, mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { profile, gigs } from './gigs.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const CHROME = process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome';   /* 30 Nov: the cloud computer too */
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const descText = (g) => g.description.join('\n');
 // Limits from Fiverr's help centre (see the fact-check log in fiverr-gigs-draft.md).
@@ -52,6 +52,22 @@ const mocks = {
         <div style="margin-top:12px;height:92px;border-radius:10px;background:linear-gradient(135deg,${C.teal},#2B7F75)"></div>
         <div class="bar"></div><div class="bar"></div><div class="bar" style="width:55%"></div>
         <div style="height:24px;border-radius:12px;background:${C.amber};margin-top:14px"></div>
+      </div>
+    </div>`,
+  landing: () => `
+    <div style="position:relative;width:470px;height:470px">
+      <div class="card" style="position:absolute;left:40px;top:0;width:250px;height:460px;padding:14px;border-radius:30px;overflow:hidden">
+        <div style="display:flex;justify-content:space-between;align-items:center"><div class="logo" style="background:${C.ink};width:70px;height:14px"></div><div style="width:54px;height:20px;border-radius:10px;background:${C.amber}"></div></div>
+        <div style="margin-top:14px;height:150px;border-radius:14px;background:linear-gradient(135deg,${C.teal},#2B7F75);display:flex;flex-direction:column;justify-content:flex-end;padding:14px">
+          <div class="bar" style="width:80%;height:14px;background:#fff;margin:0 0 8px"></div><div class="bar" style="width:55%;background:rgba(255,255,255,.7);margin:0 0 12px"></div>
+          <div style="width:96px;height:24px;border-radius:12px;background:${C.amber}"></div></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:14px">${'<div style="height:54px;border-radius:8px;background:#F1EDE4"></div>'.repeat(3)}</div>
+        <div class="bar" style="margin-top:16px"></div><div class="bar"></div><div class="bar" style="width:60%"></div>
+        <div style="height:34px;border-radius:17px;background:${C.ink};margin-top:16px"></div>
+      </div>
+      <div class="card" style="position:absolute;right:0;top:120px;width:190px;padding:18px 20px">
+        <div class="lbl">Ready in</div><div style="font:800 40px ${FONT};color:${C.ink}">2 days</div>
+        <div style="margin-top:10px;font:700 16px ${FONT};color:${C.teal}">1 page &middot; phone-first</div>
       </div>
     </div>`,
   print: () => `
@@ -263,7 +279,7 @@ const css = `
 
 const html = `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fiverr gigs preview: ${esc(profile.name)}</title><style>${css}</style></head><body>
-<div class="note"><b>Preview only, not posted.</b> This is how the seven gigs read to a buyer. Words live in <code>gigs.mjs</code>; rebuild with <code>node matthew/fiverr/build.mjs</code>. Prices are starting prices, to raise after about 10 good reviews.</div>
+<div class="note"><b>Preview only, not posted.</b> This is how the ${gigs.length} gigs read to a buyer. Words live in <code>gigs.mjs</code>; rebuild with <code>node matthew/fiverr/build.mjs</code>. Prices are starting prices, to raise after about 10 good reviews.</div>
 <header class="pro"><div class="w"><div class="bigav">MS</div><div>
   <h1>${esc(profile.name)}</h1><div class="hl">${esc(profile.headline)}</div><p class="about">${esc(profile.about)}</p>
   <div class="meta">${esc(profile.location)} &middot; ${esc(profile.languages)} &middot; About: ${profile.about.length} characters</div></div></div></header>
