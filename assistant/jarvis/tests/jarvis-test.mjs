@@ -659,6 +659,7 @@ try {
   /* ---- 6. Money */
   { const mt = await ev('document.getElementById("p-money").innerText');
     ok(/\$212\.66/.test(mt) && /Surge \$104\.84/.test(mt) && /\$1,900/.test(mt) && /Spend Ledger/.test(mt), 'Money: the Spend Ledger totals, by company');
+    ok(await ev('(()=>{const a=document.querySelector("#p-money #writeoffs");return !!a && a.href==="https://claude.ai/artifact/HkpfBRs3xfzaHUcYkymiw2" && a.target==="_blank" && /noopener/.test(a.rel) && /Write-offs/.test(a.textContent)})()'), 'Money: Write-offs opens the claude.ai tracker in a new tab (30 Nov)');
     ok(/\$399/.test(mt) && /3 payments/.test(mt) && /\$120\.50 · \$40/.test(mt) && /Read only/.test(mt), 'Money: Traverse Stripe, read only: this month, available and pending');
     ok(new Date('2026-12-10T08:00:00-07:00') < new Date() || (/Adobe Express trial/.test(mt) && /trial ends/i.test(mt) && /reMarkable subscription/.test(mt)), 'Money: renewals and trial ends from the reminders');
     const js = await ev('fetch("../api.php?action=jvstatus").then(r=>r.text())');
@@ -724,7 +725,7 @@ try {
   /* ================================================================ 14. J.A.R.V.I.S. on its own (19 Nov): desk store, alerts, app */
   { /* top bar: Posts and the Sixfold app beside Outbox, Peak, inbox, groceries, settings */
     const vw = await ev('[...document.querySelectorAll(".top .vw button")].map(b=>b.title).join("|")');
-    ok(/Full inbox/.test(vw) && /Groceries/.test(vw) && /Outbox/.test(vw) && /Peak desk/.test(vw) && /Posts/.test(vw) && /Sixfold app/.test(vw) && /Settings/.test(vw) && !/Phone alerts/.test(vw), 'P-9 top bar: Posts and the Sixfold app beside Outbox, Peak, inbox, groceries, settings; the alerts bell now inside Settings (' + vw + ')');
+    ok(/Full inbox/.test(vw) && /Groceries/.test(vw) && /Outbox/.test(vw) && /Peak desk/.test(vw) && /Posts/.test(vw) && /Sixfold app/.test(vw) && /Write-offs/.test(vw) && /Settings/.test(vw) && !/Phone alerts/.test(vw), 'P-9 top bar: Posts and the Sixfold app beside Outbox, Peak, inbox, groceries, settings; the alerts bell now inside Settings (' + vw + ')');
     await click('.top .vw button[data-view=posts]'); await sleep(900);
     ok(await ev('(()=>{const f=document.querySelector("#view iframe");return !!f && /\\/posts-ab8c57\\/$/.test(new URL(f.src).pathname)})()'), 'Posts opens inside J.A.R.V.I.S.');
     await click('#vclose'); await sleep(200);

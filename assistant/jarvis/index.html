@@ -994,6 +994,12 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   var OUTBOX = '/outbox-092b0f/', PEAK = '/peak-desk-28d38d/';
   /* 19 Nov (P-9): Posts (his post calendar) and the Sixfold app, one tap from the top bar; each with its own sign-in, as before */
   var POSTS = '/posts-ab8c57/', SIXAPP = '/summit-de59ae83/';
+  /* 30 Nov (Matthew: "add these work deductions as an app attached to Jarvis so I can view it from Jarvis and add and make changes"): Write-offs is
+     the Spend Ledger, a claude.ai artifact (deductions, receipts, mileage, tax projection). It needs his claude.ai sign-in and saves only there,
+     so it always opens in a new tab, never in a frame here. */
+  var WRITEOFFS = 'https://claude.ai/artifact/HkpfBRs3xfzaHUcYkymiw2';
+  function openWriteoffs() { var a = document.createElement('a'); a.href = WRITEOFFS; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+  function writeoffsLink(cls) { var a = el('a', cls || 'btn sec'); a.appendChild(ic('tax')); a.appendChild(document.createTextNode('Write-offs')); a.href = WRITEOFFS; a.target = '_blank'; a.rel = 'noopener'; a.title = 'Your deductions, receipts and mileage (opens Claude in a new tab)'; return a; }
   /* 19 Nov: his own desk chats, in J.A.R.V.I.S. itself (../api.php?action=jvdesk...), never the Sixfold app */
   var JD = { id: 'jarvis', name: 'J.A.R.V.I.S.' };
   var ME = 'Matthew Sharpe';
@@ -1040,7 +1046,8 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     app: '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>',
     wave: '<path d="M3 11v2M7 8v8M11 4v16M15 7v10M19 10v4"/>',
     stop: '<rect x="6" y="6" width="12" height="12" rx="1.5"/>',
-    pause: '<path d="M9 5v14M15 5v14"/>'
+    pause: '<path d="M9 5v14M15 5v14"/>',
+    tax: '<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>'
   };
   function ic(n) { var s = document.createElement('span'); s.style.display = 'contents'; s.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; return s.firstChild; }
   function el(t, cls, txt) { var e = document.createElement(t); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; }
@@ -1538,9 +1545,10 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
         if (by) out.push(el('div', 'ls', by));
         if (g.once) { var r4 = el('div', 'mrow'); add(r4, el('span', null, 'One-off purchases'), el('b', null, usd(g.once))); out.push(r4); }
         if (g.planned) out.push(el('div', 'ls', 'Planned, not paying yet: ' + usd(g.planned) + ' a month'));
-        var lk = el('a', 'more', 'Open the Spend Ledger'); lk.href = 'https://claude.ai/artifact/HkpfBRs3xfzaHUcYkymiw2'; lk.target = '_blank'; lk.rel = 'noopener';
-        out.push(el('div', 'lm', 'From the ledger, ' + (g.asOf ? dayName(g.asOf) : '') + ' · ' + plural(g.items, 'item'))); out.push(lk);
+        out.push(el('div', 'lm', 'From the ledger, ' + (g.asOf ? dayName(g.asOf) : '') + ' · ' + plural(g.items, 'item')));
       }
+      var wo = writeoffsLink(); wo.id = 'writeoffs'; wo.style.alignSelf = 'flex-start'; out.push(wo);   /* 30 Nov: always here, filled or not */
+      out.push(el('div', 'lm', 'The Spend Ledger: your own deductions, what needs a receipt, and mileage. Add and change them there.'));
       return out;
     }
   };
@@ -1650,7 +1658,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
        pushes at 75%, 90% and 100%); Phone alerts and Talk without Siri now sit inside Settings, the gear */
     add(t, el('span', 'wm', 'J.A.R.V.I.S.'), st, glance(false));
     var vw = el('div', 'vw');
-    [['inbox', 'Full inbox'], ['cart', 'Groceries'], ['out', 'Outbox'], ['peak', 'Peak desk'], ['posts', 'Posts'], ['leaf', 'Sixfold app'], ['cog', 'Settings']].forEach(function (v) { var b = btn(null, v[0], null, v[0] === 'cog' ? function () { settingsSheet(); } : function () { openView({ inbox: 'inbox', cart: 'groceries', out: 'outbox', peak: 'peak', posts: 'posts', leaf: 'sixfold', cog: 'settings' }[v[0]]); }); b.title = v[1]; b.setAttribute('aria-label', v[1]); b.setAttribute('data-view', v[0]); vw.appendChild(b); });
+    [['inbox', 'Full inbox'], ['cart', 'Groceries'], ['out', 'Outbox'], ['peak', 'Peak desk'], ['posts', 'Posts'], ['leaf', 'Sixfold app'], ['tax', 'Write-offs'], ['cog', 'Settings']].forEach(function (v) { var b = btn(null, v[0], null, v[0] === 'cog' ? function () { settingsSheet(); } : v[0] === 'tax' ? openWriteoffs : function () { openView({ inbox: 'inbox', cart: 'groceries', out: 'outbox', peak: 'peak', posts: 'posts', leaf: 'sixfold', cog: 'settings' }[v[0]]); }); b.title = v[1]; b.setAttribute('aria-label', v[1]); b.setAttribute('data-view', v[0]); vw.appendChild(b); });
     /* 21 Nov: no Drive button on the laptop (Matthew: "we should remove the driving button up top on the laptop version that way the banner has less"); the phone header keeps it */
     add(t, vw, el('span', 'clock mono', nowLine()));
     return t;
@@ -1925,8 +1933,8 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   function moreList() {
     var w = el('div', 'vlist'), g = groCount();
     [['inbox', 'inbox', 'Full inbox', 'Every email the Assistant sorted, by inbox and kind'], ['cart', 'groceries', 'Groceries', g == null ? 'The shared list' : g + ' on the list'],
-     ['out', 'outbox', 'Outbox', 'Every automatic email, by business'], ['peak', 'peak', 'Peak desk', 'Sponsors and expo leads'], ['posts', 'posts', 'Posts', 'The post calendar'], ['leaf', 'sixfold', 'Sixfold app', 'The Field app, with its own sign-in'], ['cog', 'settings', 'Settings', 'Inboxes, keys, spending']].forEach(function (v) {
-      var b = btn(null, v[0], null, function () { openView(v[1]); }), x = el('span'); add(x, v[2], el('small', null, v[3])); b.appendChild(x); w.appendChild(b);
+     ['out', 'outbox', 'Outbox', 'Every automatic email, by business'], ['peak', 'peak', 'Peak desk', 'Sponsors and expo leads'], ['posts', 'posts', 'Posts', 'The post calendar'], ['leaf', 'sixfold', 'Sixfold app', 'The Field app, with its own sign-in'], ['tax', 'writeoffs', 'Write-offs', 'Deductions, receipts and mileage (opens Claude)'], ['cog', 'settings', 'Settings', 'Inboxes, keys, spending']].forEach(function (v) {
+      var b = btn(null, v[0], null, v[1] === 'writeoffs' ? openWriteoffs : function () { openView(v[1]); }), x = el('span'); add(x, v[2], el('small', null, v[3])); b.appendChild(x); w.appendChild(b);
     });
     var vb = btn(null, 'wave', null, function () { voiceSheet(); }), vx = el('span'); add(vx, 'Talk without Siri', el('small', null, '“Hey Jarvis”, the Shortcut, voice keys and the natural voice')); vb.appendChild(vx); vb.id = 'morevoice';
     var al = btn(null, 'bell', null, function () { notifySheet(); }), ax = el('span'); add(ax, 'Phone alerts and the app', el('small', null, S.pushOn ? 'On for this device' : 'Off on this device: tap to turn on')); al.appendChild(ax); al.id = 'morealerts'; w.insertBefore(al, w.firstChild); w.insertBefore(vb, w.firstChild);
@@ -2386,7 +2394,8 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     var sa = btn('Save the settings', 'check', 'btn sec', function () { var on = {}; Object.keys(boxes).forEach(function (k) { on[k] = boxes[k].checked; });
       set({ op: 'settings', settings: { bigCharge: +bc.value, lowBalance: +lb.value, floor: +fl.value, taxPct: +tp.value, taxIncludeReimb: ri.checked, on: on } }, 'Settings saved.'); }); sa.id = 'msetsave'; out.push(sa);
     out.push(el('div', 'hint', 'Each alert comes once per event. Quiet hours 9 pm to 7 am: anything then waits until 7 am. Alerts never show an account number.'));
-    out.push(el('div', 'hint', 'The Spend Ledger is separate and is not filled from the bank yet.'));
+    out.push(el('div', 'hint', 'The Spend Ledger (Write-offs) is separate and is not filled from the bank yet.'));
+    var wo2 = writeoffsLink(); wo2.id = 'mwriteoffs'; wo2.style.alignSelf = 'flex-start'; out.push(wo2);
     return out;
   }
   /* the Bills & debts register: what he owes, typed by him; payments matched from the bank feed */
