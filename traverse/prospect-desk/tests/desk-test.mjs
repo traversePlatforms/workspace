@@ -43,7 +43,7 @@ function call(action, body, q = '') {
     rq.on('error', () => res({ _status: 0 })); if (data) rq.write(data); rq.end();
   });
 }
-let chrome, prof;
+let chrome, prof, WS, NOSITE;
 try {
   /* ---- API ---- */
   t((await call('data'))._status === 401, 'signed out: the data is refused (401)');
@@ -51,6 +51,28 @@ try {
   t((await call('signin', { code }))?.ok, 'sign in with the code');
   let D = await call('data');
   t(D.ok && D.leads.length === seed.leads.length, `all ${seed.leads.length} companies load`);
+  /* the website Site score (2026-11-29): a sitescore.json beside the seed, as tools/site-score.mjs publish writes it, for seven real companies */
+  const hostOf = (u) => { try { return new URL(/^https?:/i.test(u) ? u : 'http://' + u).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
+  const withSite = D.leads.filter((l) => l.site && l.phone && l.id !== badMail.id && !/\s/.test(l.site));
+  WS = { need: withSite.find((l) => l.email && !l.nomail && l.trade === 'roofing'), dated: withSite.find((l) => l.trade === 'yards'), low: withSite[3], down: withSite[4], parked: withSite[5], social: withSite[6], moved: withSite[7] };
+  NOSITE = D.leads.find((l) => !l.site && l.phone);
+  const wsE = (l, c, sc, r) => ({ s: sc, c, r, d: '2026-11-29', u: hostOf(l.site) });
+  writeFileSync(join(DATA, 'sitescore.json'), JSON.stringify({ v: 1, checked: '2026-11-29', s: {
+    [WS.need.id]: wsE(WS.need, 'scored', 80, 'No HTTPS · not mobile-friendly · © 2014'), [WS.dated.id]: wsE(WS.dated, 'scored', 50, 'not mobile-friendly · © 2019'),
+    [WS.low.id]: wsE(WS.low, 'scored', 20, 'No HTTPS'), [WS.down.id]: wsE(WS.down, 'down', null, 'Site down (ENOTFOUND)'),
+    [WS.parked.id]: wsE(WS.parked, 'parked', null, 'Parked, for-sale or empty page'), [WS.social.id]: wsE(WS.social, 'social', null, 'No real website (facebook.com only)'),
+    [WS.moved.id]: { s: 90, c: 'scored', r: 'an old site', d: '2026-11-29', u: 'not-their-site-any-more.example' } } }));
+  D = await call('data');
+  {
+    const g = (id) => D.leads.find((l) => l.id === id);
+    t(g(WS.need.id).web?.s === 80 && g(WS.need.id).web?.c === 'scored' && /No HTTPS/.test(g(WS.need.id).web?.r) && g(WS.need.id).web?.d === '2026-11-29', 'site score: the list carries the score, reason and day for a scored company');
+    t(g(WS.down.id).web?.c === 'down' && g(WS.parked.id).web?.c === 'parked' && g(WS.social.id).web?.c === 'social', 'site score: down, parked and social-only come through');
+    t(!g(WS.moved.id).web, 'site score: dropped when the company\u2019s website is not the one that was scored');
+    t(!g(NOSITE.id).web && !g(NOSITE.id).site, 'site score: a company with no website has no score row (the page calls it No website)');
+    t(D.leads.filter((l) => l.web).length === 6, 'site score: only the six scored companies carry one');
+    const pv0 = await call('preview', { ids: [WS.need.id], tpl: 'roofing' });
+    t(pv0.ok && pv0.messages.length === 1 && !/Needs a new site|No HTTPS|site score/i.test(pv0.messages[0].subject + pv0.messages[0].body), 'site score: not in the email (no merge field, nothing in the words)');
+  }
   const L0 = D.leads.find((l) => l.email && l.id !== badMail.id && l.where === 'in our towns');
   t(D.leads.find((l) => l.id === badMail.id).nomail === 'email address cannot take mail', 'an email that cannot take mail is marked so');
   await call('status', { id: L0.id, status: 'no' }); D = await call('data');
@@ -156,6 +178,53 @@ try {
   t(await js(`[...document.querySelectorAll('.chips')].find(function(c){return /Reach/i.test((c.querySelector('.chiplab')||{}).textContent)}).querySelector('[aria-pressed=true]').textContent.startsWith('Any way in')`), 'default view: only companies with a phone, email or social page');
   t(await js(`(function(){var r=[...document.querySelectorAll('.row small')].slice(0,5).map(x=>x.textContent);return r.every(x=>!/next to our towns|elsewhere/.test(x));})()`), 'our towns first');
   await shot('pd-1-list.png');
+  /* the Site score on the page (2026-11-29): chips, the Website filters, the sort, the reason on the company */
+  {
+    const webRow = `[...document.querySelectorAll('.chips')].find(function(c){return /Website/i.test((c.querySelector('.chiplab')||{}).textContent)})`;
+    const pick = async (k) => { await js(`${webRow}.querySelector('[data-k="${k}"]').click()`); await sleep(300); };
+    const rowIds = async () => js(`[...document.querySelectorAll('.row')].map(r=>r.dataset.id)`);
+    const chipOf = async (id) => js(`(function(){var c=document.querySelector('.row[data-id="${id}"] .web');return c?c.dataset.web+'|'+c.textContent+'|'+c.title:''})()`);
+    t(await js(`!!${webRow} && ['all','s60','s40','dp','none'].every(function(k){return !!${webRow}.querySelector('[data-k="'+k+'"]')})`), 'Website filters: All, Site score 60+, 40+, Site down or parked, No website');
+    const s60 = await js(`+${webRow}.querySelector('[data-k="s60"] b').textContent`), s40 = await js(`+${webRow}.querySelector('[data-k="s40"] b').textContent`), dp = await js(`+${webRow}.querySelector('[data-k="dp"] b').textContent`), nw = await js(`+${webRow}.querySelector('[data-k="none"] b').textContent`);
+    const reachable = (l) => !['no', 'notnow'].includes(l.status) && (l.phone || l.email || (l.socials || []).length);
+    const DW = await call('data'); const expNone = DW.leads.filter((l) => reachable(l) && (!l.site || l.web?.c === 'social')).length;
+    t(s60 === 1 && s40 === 2 && dp === 2 && nw === expNone, `Website counts: 60+ ${s60}, 40+ ${s40}, down or parked ${dp}, no website ${nw} (expected ${expNone})`);
+    await pick('s60'); let ids = await rowIds();
+    t(ids.length === 1 && ids[0] === WS.need.id && /^need\|Needs a new site · 80\|No HTTPS/.test(await chipOf(WS.need.id)), 'Site score 60+: the one company, red chip "Needs a new site · 80", reason in the tooltip');
+    await pick('s40'); ids = await rowIds();
+    t(ids.length === 2 && /^dated\|Dated site · 50/.test(await chipOf(WS.dated.id)), 'Site score 40+: 60+ and the 40-59 one (amber "Dated site · 50")');
+    await send('Runtime.evaluate', { expression: `(function(){var s=document.querySelector('.sortby select');s.value='web';s.dispatchEvent(new Event('change'));})()` }); await sleep(300);
+    ids = await rowIds(); t(ids.join() === [WS.need.id, WS.dated.id].join(), 'sort Best web-service leads first: 80 before 50');
+    await pick('dp'); ids = await rowIds();
+    t(ids.join() === [WS.parked.id, WS.down.id].join() && /^parked\|Parked site/.test(await chipOf(WS.parked.id)) && /^down\|Site down\|.*may have closed/.test(await chipOf(WS.down.id)), 'Site down or parked: parked (95) above down (90), chips Parked site / Site down (may have closed)');
+    await pick('none'); ids = await rowIds();
+    t(ids.length === Math.min(expNone, 150) && await js(`[...document.querySelectorAll('.row')].every(r=>r.querySelector('.web[data-web="none"]'))`), 'No website: every row has the No website chip');
+    await js(`(function(){var q=document.querySelector('.search');q.value=${JSON.stringify(WS.social.name)};q.dispatchEvent(new Event('input'));})()`); await sleep(300);
+    t(/^none\|No website\|No real website \(facebook/.test(await chipOf(WS.social.id)), 'No website includes a social-only company (its reason in the tooltip)');
+    await js(`(function(){var q=document.querySelector('.search');q.value='';q.dispatchEvent(new Event('input'));})()`); await sleep(200);
+    /* combined with a trade: the 60+ company's trade, then another */
+    await pick('s60'); await js(`[...document.querySelectorAll('.chips')][0].querySelector('[data-k="${WS.need.trade}"]').click()`); await sleep(300);
+    const inT = (await rowIds()).length; await js(`[...document.querySelectorAll('.chips')][0].querySelector('[data-k="pest"]').click()`); await sleep(300);
+    t(inT === 1 && (await rowIds()).length === 0, 'Website filter combines with the trade filter (roofing 1, pest 0)');
+    await js(`[...document.querySelectorAll('.chips')][0].querySelector('[data-k="all"]').click()`); await sleep(200);
+    await pick('all');
+    await js(`(function(){var q=document.querySelector('.search');q.value=${JSON.stringify(WS.low.name)};q.dispatchEvent(new Event('input'));})()`); await sleep(300);
+    t(await js(`!!document.querySelector('.row[data-id="${WS.low.id}"]') && !document.querySelector('.row[data-id="${WS.low.id}"] .web')`), 'under 40: no chip');
+    await js(`(function(){var q=document.querySelector('.search');q.value='';q.dispatchEvent(new Event('input'));})()`); await sleep(200);
+    ids = await rowIds(); const top = await js(`[...document.querySelectorAll('.row')].slice(0,5).map(r=>(r.querySelector('.web')||{dataset:{}}).dataset.web)`);
+    t(top.every((k) => k === 'none'), 'sort Best web-service leads first, all companies: No website first (' + top.join() + ')');
+    /* the reason on the company */
+    await js(`(function(){var q=document.querySelector('.search');q.value=${JSON.stringify(WS.need.name)};q.dispatchEvent(new Event('input'));})()`); await sleep(300);
+    await js(`document.querySelector('.row[data-id="${WS.need.id}"]').click()`); await until(`!!document.querySelector('.detail')`);
+    t(await js(`/Needs a new site · 80/.test(document.querySelector('.detail .webwhy')?.innerText||'') && /No HTTPS · not mobile-friendly · © 2014/.test(document.querySelector('.detail .webwhy').innerText) && /checked/.test(document.querySelector('.detail .webwhy').innerText)`), 'the company shows the chip, the reason and the day checked');
+    await js(`document.querySelector('.detail .close').click()`); await sleep(200);
+    await js(`(function(){var q=document.querySelector('.search');q.value=${JSON.stringify(NOSITE.name)};q.dispatchEvent(new Event('input'));})()`); await sleep(300);
+    await js(`document.querySelector('.row[data-id="${NOSITE.id}"]').click()`); await until(`!!document.querySelector('.detail')`);
+    t(await js(`/No website listed/.test(document.querySelector('.detail .webwhy')?.innerText||'')`), 'a company with no website: "No website listed" on the company');
+    await js(`document.querySelector('.detail .close').click()`); await sleep(200);
+    await js(`(function(){var q=document.querySelector('.search');q.value='';q.dispatchEvent(new Event('input'));var s=document.querySelector('.sortby select');s.value='fit';s.dispatchEvent(new Event('change'));})()`); await sleep(300);
+    await shot('pd-1b-site-score.png');
+  }
   /* filter by trade */
   await js(`[...document.querySelectorAll('.chips')][0].querySelector('[data-k="pest"]').click()`); await sleep(300);
   const pestN = await js(`+([...document.querySelectorAll('.chips')][0].querySelector('[data-k="pest"] b').textContent)`), rowsN = await js(`document.querySelectorAll('.row').length`);

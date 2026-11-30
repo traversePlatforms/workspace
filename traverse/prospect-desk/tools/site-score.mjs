@@ -5,16 +5,19 @@
 //   node traverse/prospect-desk/tools/site-score.mjs prepare   # filter leads-raw.json -> targets (skips unsubscribed / No / Not now / bounced-only)
 //   node traverse/prospect-desk/tools/site-score.mjs run       # fetch + score, resumable (progress saved every 100)
 //   node traverse/prospect-desk/tools/site-score.mjs report    # CSV + summary.md
+//   node traverse/prospect-desk/tools/site-score.mjs publish   # sitescore.json -> the desk's data folder on the server (chips + filters)
+//        publish --local  writes it here only (no upload)
+// Monthly: export leads-raw.json, then prepare, run (after moving progress.json aside so every site is fetched again), report, publish.
 //
 // leads-raw.json is the desk's current state (seed.json replayed with events.log) exported on the server; everything lives in the
 // gitignored folder traverse/research/prospects/site-score/.
 import fs from 'node:fs'; import path from 'node:path'; import https from 'node:https'; import http from 'node:http'; import zlib from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath } from 'node:url'; import { spawnSync } from 'node:child_process'; import crypto from 'node:crypto';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DIR = path.resolve(HERE, '../../research/prospects/site-score');
 const RAW = path.join(DIR, 'leads-raw.json'), TARGETS = path.join(DIR, 'targets.json'), PROG = path.join(DIR, 'progress.json');
-const CSV = path.join(DIR, 'site-scores.csv'), SUMMARY = path.join(DIR, 'summary.md');
+const CSV = path.join(DIR, 'site-scores.csv'), SUMMARY = path.join(DIR, 'summary.md'), PUB = path.join(DIR, 'sitescore.json');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const PAR = 3, TIMEOUT = 10000, MAXBYTES = 3 * 1024 * 1024;
 const NOT_REAL = /(facebook\.com|fb\.com|instagram\.com|nextdoor\.com|yelp\.com|angi\.com|angieslist\.com|homeadvisor\.com|thumbtack\.com|linkedin\.com|twitter\.com|x\.com|youtube\.com|tiktok\.com|bbb\.org|yellowpages\.com|mapquest\.com|manta\.com|google\.[a-z.]+|business\.site|g\.page|goo\.gl|maps\.app|linktr\.ee|sites\.google\.com|porch\.com|houzz\.com|buildzoom\.com|networx\.com|expertise\.com|alignable\.com|chamberofcommerce\.com|sos\.state\.co\.us)$/i;
@@ -149,7 +152,7 @@ async function run() {
       let res;
       if (cache.has(k)) res = { ...(await cache.get(k)), id: t.id, name: t.name, trade: t.trade, city: t.city };
       else { const p = scoreOne(t).catch(e => ({ id: t.id, name: t.name, trade: t.trade, city: t.city, website: t.site, category: 'error', score: '', reason: 'scorer error: ' + e.message })); cache.set(k, p); res = await p; }
-      prog[t.id] = res; n++;
+      prog[t.id] = { ...res, at: Date.now() }; n++;
       if (n % 100 === 0) { fs.writeFileSync(PROG, JSON.stringify(prog)); console.log(n, 'done,', Math.round((Date.now() - t0) / 1000), 's'); }
     }
   }
@@ -174,5 +177,34 @@ function report() {
   fs.writeFileSync(SUMMARY, L.join('\n') + '\n'); console.log(L.join('\n'));
 }
 
+// The desk's copy (2026-11-29, Matthew: "add the site score filter to the prospect desk"): one small entry per scored company, keyed by
+// id: s score (null when not scored), c scored|down|parked|social|none|skip, r the reason, d the day it was checked (Mountain), u the
+// website's host, so the desk drops a score once the company's website is changed. Uploaded beside seed.json (outside public_html), so a
+// new seed keeps it. Display only on the desk: no status, queue or email reads it.
+const CAT = { 'scored': 'scored', 'site down': 'down', 'parked': 'parked', 'no real website': 'social', 'no website': 'none', 'skipped': 'skip' };
+const denverDay = ms => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+const hostOf = u => { u = normUrl(u); try { return u ? new URL(u).hostname.toLowerCase().replace(/^www\./, '') : ''; } catch { return ''; } };
+function publish(local) {
+  const prog = jread(PROG, null); if (!prog) throw new Error('no progress.json: run first');
+  const fallback = fs.statSync(PROG).mtimeMs; const S = {}; const n = {};
+  for (const r of Object.values(prog)) {
+    const c = CAT[r.category]; if (!c) continue;   /* scorer errors are left off */
+    S[r.id] = { s: c === 'scored' && r.score !== '' ? +r.score : null, c, r: String(r.reason || '').slice(0, 200), d: denverDay(r.at || fallback), u: hostOf(r.website) };
+    n[c] = (n[c] || 0) + 1;
+  }
+  const out = { v: 1, made: new Date().toISOString(), checked: denverDay(fallback), n, s: S };
+  fs.writeFileSync(PUB, JSON.stringify(out)); console.log('sitescore.json:', Object.keys(S).length, 'companies', JSON.stringify(n), (fs.statSync(PUB).size / 1024).toFixed(0) + ' KB');
+  if (local) return;
+  const def = fs.existsSync('/c/Users/SURGEI~1/.ssh/sg.sh') ? 'bash /c/Users/SURGEI~1/.ssh/sg.sh trav' : 'bash ' + path.join(process.env.HOME, 'jarvis/bin/sg.sh') + ' trav';
+  const sg = (process.env.JARVIS_SG || def).split(' ');
+  const W = '~/www/traverseplatforms.com/traverse-prospects-data';
+  const remote = `W=${W}; [ -f $W/sitescore.json ] && cp $W/sitescore.json $W/sitescore.before-$(date +%Y%m%d-%H%M).json; base64 -d > $W/sitescore.new && php -r '$j=json_decode(file_get_contents($argv[1]),true); exit(is_array($j["s"] ?? null) && count($j["s"]) > 100 ? 0 : 1);' $W/sitescore.new && mv $W/sitescore.new $W/sitescore.json && chmod 600 $W/sitescore.json && echo "on the server: $(md5sum < $W/sitescore.json | cut -c1-32)"`;
+  const res = spawnSync(sg[0], [...sg.slice(1), remote], { input: fs.readFileSync(PUB).toString('base64'), encoding: 'utf8' });
+  process.stdout.write(res.stdout || ''); process.stderr.write(res.stderr || '');
+  const here = crypto.createHash('md5').update(fs.readFileSync(PUB)).digest('hex');
+  console.log('here:          ' + here + (String(res.stdout).includes(here) ? '  (match)' : '  (NO MATCH)'));
+  if (res.status !== 0 || !String(res.stdout).includes(here)) process.exit(1);
+}
+
 const cmd = process.argv[2];
-if (cmd === 'prepare') prepare(); else if (cmd === 'run') await run(); else if (cmd === 'report') report(); else console.log('usage: site-score.mjs prepare|run|report');
+if (cmd === 'prepare') prepare(); else if (cmd === 'run') await run(); else if (cmd === 'report') report(); else if (cmd === 'publish') publish(process.argv.includes('--local')); else console.log('usage: site-score.mjs prepare|run|report|publish [--local]');

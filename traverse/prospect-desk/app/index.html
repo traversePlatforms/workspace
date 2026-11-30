@@ -65,6 +65,9 @@ main{max-width:1180px;margin:0 auto;padding:18px}
 .grade.g-A{background:var(--accent);color:var(--onaccent)}.grade.g-C{border-color:var(--line);color:var(--soft)}
 .socials{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}.socials .soc{font-size:13px;font-weight:650;padding:3px 10px;border-radius:999px;background:var(--chip);text-decoration:none}
 .fitwhy{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--soft);margin:8px 0 2px}.fitwhy .grade{flex:none}
+/* the website Site score (2026-11-29): a chip on the row, the reason on the company */
+.web{display:inline-block;font-size:11.5px;font-weight:750;padding:1px 8px;border-radius:999px;margin-top:3px;background:var(--chip);color:var(--soft);white-space:nowrap}.web.w-need{background:#fde4e1;color:#a3180d}.web.w-dated{background:#fdf0d5;color:#8a5300}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .web.w-need{background:#4a1d1a;color:#ffb4a9}:root:not([data-theme="light"]) .web.w-dated{background:#45330f;color:#ffd27a}}:root[data-theme="dark"] .web.w-need{background:#4a1d1a;color:#ffb4a9}:root[data-theme="dark"] .web.w-dated{background:#45330f;color:#ffd27a}
+.webwhy{display:flex;gap:8px;align-items:flex-start;font-size:13.5px;color:var(--soft);margin:6px 0 2px}.webwhy .web{flex:none;margin-top:0}
 .due{font-size:12px;color:var(--soft);text-align:right}.due.late{color:var(--warn);font-weight:700}
 .more{display:block;width:100%;padding:12px;border:0;border-top:1px solid var(--line);background:var(--card);color:var(--accent);font-weight:700}
 .detail{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;align-self:start;position:sticky;top:76px;max-height:calc(100vh - 92px);overflow:auto}
@@ -136,7 +139,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 (function () {
   'use strict';
   var API = 'api/desk.php';
-  var S = { data: null, tab: 'list', f: { trade: 'all', where: 'all', reach: 'any', st: 'open', grade: 'all' }, q: '', sort: 'fit', sel: null, shown: 150,
+  var S = { data: null, tab: 'list', f: { trade: 'all', where: 'all', reach: 'any', st: 'open', grade: 'all', web: 'all' }, q: '', sort: 'fit', sel: null, shown: 150,
             em: { trade: 'all', where: 'all', fresh: true, ticks: null, tpl: 'auto', style: 'map', shown: 200, preview: null } };
   try { var st0 = localStorage.getItem('desk.style'); if (st0 === 'map' || st0 === 'plain') S.em.style = st0; } catch (e) {}   /* With map by default (Matthew 2026-10-30); this device's own pick wins */
   var $ = function (id) { return document.getElementById(id); };
@@ -244,11 +247,28 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
     bits.push(f.trade && f.trade !== 'all' ? trName(f.trade) : 'all-trade');
     bits.push('companies');
     if (f.where && f.where !== 'all') bits.push((WHERE.filter(function (w) { return w[0] === f.where; })[0] || [0, f.where])[1].toLowerCase());
+    if (f.web && f.web !== 'all') bits.push('(' + (WEB_F.filter(function (w) { return w[0] === f.web; })[0] || [0, f.web])[1].toLowerCase() + ')');
     if (q && q.trim()) bits.push('matching “' + q.trim() + '”');
     return bits.join(' ');
   }
+  /* the website Site score (2026-11-29, Matthew: "add the site score filter to the prospect desk"). Display only: l.web comes from the
+     desk's sitescore.json (tools/site-score.mjs publish); a company with no website on the desk is "No website" (scored or not). */
+  function webInfo(l) {
+    var w = l.web, s = w && w.s, r = (w && w.r) || '';
+    if (w && w.c === 'scored') return s >= 60 ? { k: 'need', label: 'Needs a new site · ' + s, why: r, rank: s } : s >= 40 ? { k: 'dated', label: 'Dated site · ' + s, why: r, rank: s } : { k: '', label: '', why: r, rank: s || 0, s: s };
+    if (w && w.c === 'down') return { k: 'down', label: 'Site down', why: (r || 'Site down') + (/HTTP 40[13]|ECONNRESET|EPROTO/.test(r) ? ': it may only turn away automatic checks, or the company may have closed' : ': may have closed'), rank: 90 };   /* 403s and resets are often a bot wall, not a dead site */
+    if (w && w.c === 'parked') return { k: 'parked', label: 'Parked site', why: r || 'Parked, for-sale or empty page', rank: 95 };
+    if ((w && (w.c === 'social' || w.c === 'none')) || !l.site) return { k: 'none', label: 'No website', why: r || 'No website listed', rank: 100 };
+    return { k: '', label: '', why: '', rank: -1 };   /* not checked (or robots.txt asked not to be): no chip */
+  }
+  var WEB_F = [['all', 'All'], ['s60', 'Site score 60+'], ['s40', 'Site score 40+'], ['dp', 'Site down or parked'], ['none', 'No website']];
+  function matchWeb(l, w) {
+    if (!w || w === 'all') return true; var i = webInfo(l);
+    return w === 's60' ? i.k === 'need' : w === 's40' ? (i.k === 'need' || i.k === 'dated') : w === 'dp' ? (i.k === 'down' || i.k === 'parked') : w === 'none' ? i.k === 'none' : true;
+  }
+  function webChip(l) { var i = webInfo(l); if (!i.k) return null; var c = el('span', 'web w-' + i.k, i.label); c.setAttribute('data-web', i.k); c.title = i.why + (l.web && l.web.d ? ' (checked ' + fmtDay(l.web.d) + ')' : ''); return c; }
   function matchBase(l, f) {
-    return (f.trade === 'all' || l.trade === f.trade) && (f.where === 'all' || l.where === f.where) && (!f.grade || f.grade === 'all' || (l.grade || 'C') === f.grade);
+    return (f.trade === 'all' || l.trade === f.trade) && (f.where === 'all' || l.where === f.where) && (!f.grade || f.grade === 'all' || (l.grade || 'C') === f.grade) && matchWeb(l, f.web);
   }
   var hasSoc = function (l) { return !!(l.socials && l.socials.length); };
   var hasNd = function (l) { return !!(l.socials || []).filter(function (u) { return /nextdoor.com/i.test(u); }).length; };   /* a Nextdoor business page (31 Oct, Matthew: sort by the ones on Nextdoor) */   /* a social page is a way in too (2026-10-26) */
@@ -267,13 +287,14 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
     main.appendChild(chipRow('Where', [['all', 'All']].concat(WHERE.map(function (w) { return [w[0], w[1], cnt(function (l) { return l.where === w[0] && (f.trade === 'all' || l.trade === f.trade) && matchReach(l, f.reach) && matchSt(l, f.st); })]; })), f.where, function (k) { f.where = k; S.sel = null; S.shown = 150; draw(); }));
     /* the rank (2026-10-26): A best fit, then B and C; the reasons are on each company */
     main.appendChild(chipRow('Fit', [['all', 'All'], ['A', 'A: best fit'], ['B', 'B'], ['C', 'C']].map(function (o) { return o[0] === 'all' ? o : o.concat([cnt(function (l) { return (l.grade || 'C') === o[0] && (f.trade === 'all' || l.trade === f.trade) && (f.where === 'all' || l.where === f.where) && matchReach(l, f.reach) && matchSt(l, f.st); })]); }), f.grade, function (k) { f.grade = k; S.sel = null; S.shown = 150; draw(); }));
+    main.appendChild(chipRow('Website', WEB_F.map(function (o) { return o[0] === 'all' ? o : o.concat([cnt(function (l) { return matchBase(l, { trade: f.trade, where: f.where, grade: f.grade, web: o[0] }) && matchReach(l, f.reach) && matchSt(l, f.st); })]); }), f.web, function (k) { f.web = k; S.sel = null; S.shown = 150; draw(); }));
     main.appendChild(chipRow('Reach', [['any', 'Any way in'], ['phone', 'Phone'], ['email', 'Email'], ['social', 'Social page'], ['nextdoor', 'Nextdoor'], ['none', 'Nothing yet'], ['all', 'All']].map(function (o) { return o.concat([cnt(function (l) { return matchBase(l, f) && matchReach(l, o[0]) && matchSt(l, f.st); })]); }), f.reach, function (k) { f.reach = k; S.sel = null; S.shown = 150; draw(); }));
     var stOpts = [['open', 'Still on the list']].concat(Object.keys(D.statuses).filter(function (k) { return OFF.indexOf(k) < 0; }).map(function (k) { return [k, D.statuses[k]]; })).concat([['off', 'Knocked off']]);
     var stRow = chipRow('Stage', stOpts.map(function (o) { return o.concat([cnt(function (l) { return matchBase(l, f) && matchReach(l, f.reach) && matchSt(l, o[0]); })]); }).filter(function (o) { return o[2] || o[0] === f.st || o[0] === 'open'; }), f.st, function (k) { f.st = k; S.sel = null; S.shown = 150; draw(); });
     main.appendChild(stRow);
     var c = el('div', 'controls'); var q = el('input', 'search'); q.type = 'search'; q.placeholder = 'Search name or town'; q.value = S.q; c.appendChild(q);
     var lab = el('label', 'sortby'); lab.appendChild(el('span', null, 'Sort')); var sel = el('select'); sel.setAttribute('aria-label', 'Sort');
-    [['fit', 'Best fit first'], ['best', 'Our towns and best contact first'], ['name', 'Name A to Z'], ['next', 'Next step soonest'], ['new', 'Newest companies first'], ['nd', 'On Nextdoor first']].forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; sel.appendChild(x); }); sel.value = S.sort;
+    [['fit', 'Best fit first'], ['best', 'Our towns and best contact first'], ['name', 'Name A to Z'], ['next', 'Next step soonest'], ['new', 'Newest companies first'], ['nd', 'On Nextdoor first'], ['web', 'Best web-service leads first']].forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; sel.appendChild(x); }); sel.value = S.sort;
     lab.appendChild(sel); c.appendChild(lab); main.appendChild(c);
     var split = el('div', 'split' + (S.sel ? ' open' : '')), list = el('div', 'list'); split.appendChild(list); main.appendChild(split);
     var rows = [];
@@ -282,7 +303,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
       rows = L.filter(function (l) { return matchBase(l, f) && matchReach(l, f.reach) && matchSt(l, f.st) && (!qq || (l.name + ' ' + l.city + ' ' + (l.person || '')).toLowerCase().indexOf(qq) >= 0); });
       var byName = function (a, b) { return a.name.localeCompare(b.name); };
       var nx = function (l) { return (l.next && l.next.date) || '9999'; };
-      rows.sort({ fit: function (a, b) { return (b.score || 0) - (a.score || 0) || whereRank(a) - whereRank(b) || reachN(b) - reachN(a) || byName(a, b); }, best: function (a, b) { return whereRank(a) - whereRank(b) || reachN(b) - reachN(a) || byName(a, b); }, name: byName, next: function (a, b) { return nx(a).localeCompare(nx(b)) || byName(a, b); }, 'new': function (a, b) { return String(b.formed || '').localeCompare(String(a.formed || '')) || byName(a, b); }, nd: function (a, b) { return (hasNd(b) ? 1 : 0) - (hasNd(a) ? 1 : 0) || (b.score || 0) - (a.score || 0) || byName(a, b); } }[S.sort] || byName);
+      rows.sort({ fit: function (a, b) { return (b.score || 0) - (a.score || 0) || whereRank(a) - whereRank(b) || reachN(b) - reachN(a) || byName(a, b); }, best: function (a, b) { return whereRank(a) - whereRank(b) || reachN(b) - reachN(a) || byName(a, b); }, name: byName, next: function (a, b) { return nx(a).localeCompare(nx(b)) || byName(a, b); }, 'new': function (a, b) { return String(b.formed || '').localeCompare(String(a.formed || '')) || byName(a, b); }, nd: function (a, b) { return (hasNd(b) ? 1 : 0) - (hasNd(a) ? 1 : 0) || (b.score || 0) - (a.score || 0) || byName(a, b); }, web: function (a, b) { return webInfo(b).rank - webInfo(a).rank || (b.score || 0) - (a.score || 0) || byName(a, b); } }[S.sort] || byName);
       mail.textContent = 'Email these (' + rows.filter(function (l) { return !l.nomail; }).length + ')';
     }
     function drawRows() {
@@ -291,7 +312,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
       rows.slice(0, S.shown).forEach(function (l) {
         var r = el('button', 'row' + (S.sel === l.id ? ' on' : '')); r.type = 'button'; r.setAttribute('data-id', l.id);
         r.appendChild(el('div', 'tr', SHORT[l.trade] || '•'));
-        var nm = el('div', 'nm'); nm.appendChild(el('b', null, l.name)); nm.appendChild(el('small', null, [l.city, l.where === 'in our towns' ? '' : l.where, l.person].filter(Boolean).join(' · '))); r.appendChild(nm);
+        var nm = el('div', 'nm'); nm.appendChild(el('b', null, l.name)); nm.appendChild(el('small', null, [l.city, l.where === 'in our towns' ? '' : l.where, l.person].filter(Boolean).join(' · '))); var wc = webChip(l); if (wc) { nm.appendChild(el('br')); nm.appendChild(wc); } r.appendChild(nm);
         var right = el('div'); right.style.textAlign = 'right';
         if (l.grade) { var gb = el('span', 'grade g-' + l.grade, l.grade); gb.title = 'Fit ' + l.grade + ' (' + (l.score || 0) + ' points)'; right.appendChild(gb); }
         var mk = el('span', 'reach', (l.phone ? '☎' : '') + (l.email ? ' ✉' : '')); mk.title = (l.email ? 'Has an email' : 'No email') + ' · ' + (l.phone ? 'has a phone' : 'no phone'); right.appendChild(mk);
@@ -343,6 +364,8 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
     d.appendChild(el('h2', null, l.name));
     d.appendChild(el('div', 'sub', [trName(l.trade), [l.city, l.zip].filter(Boolean).join(' '), l.where, l.formed ? 'since ' + l.formed : '', l.added ? 'added on the desk' : ''].filter(Boolean).join(' · ')));
     if (l.grade) { var fw = el('div', 'fitwhy'); fw.appendChild(el('span', 'grade g-' + l.grade, l.grade)); fw.appendChild(el('span', null, 'Fit ' + (l.score || 0) + ' of 100' + ((l.why || []).length ? ': ' + l.why.join(', ') : ''))); d.appendChild(fw); }
+    var wi = webInfo(l);
+    if (wi.why) { var ww = el('div', 'webwhy'); ww.setAttribute('data-webwhy', wi.k || 'low'); var wch = webChip(l); if (wch) ww.appendChild(wch); ww.appendChild(el('span', null, (wi.k ? '' : 'Site score ' + (wi.s || 0) + ' of 100: ') + wi.why + (l.web && l.web.d ? ' (checked ' + fmtDay(l.web.d) + ')' : ''))); d.appendChild(ww); }
     if (outreach()) return outreachCard(l, d);
     /* status: the working stages, then the two that knock it off the list */
     var s1 = el('div', 'sec'); s1.appendChild(el('h3', null, 'Status')); s1.appendChild(el('small', 'sub', 'Emailed, Called and Messaged on Nextdoor can all be ticked at once.'));

@@ -79,6 +79,21 @@ words as the plain part.
   sent, companies who clicked, clicks and scanner hits by style. Rows from before 18 Nov have no style and are one group: their clicks
   came only from the picture emails' links (`action=go`, still answered for emails already sent).
 
+## Site score (2026-11-29)
+
+Matthew: "add the site score filter to the prospect desk". Display only: no status, queue or email reads it, and it is not a merge field.
+`tools/site-score.mjs` (prepare, run, report) fetches each company's homepage once and scores it 0-100 (higher = more in need of a new
+site); `site-score.mjs publish` writes `sitescore.json` (by company id: score, category scored/down/parked/social/skip, reason, day
+checked, the site's host) and uploads it to the data folder beside seed.json (old copy kept as sitescore.before-*.json; md5 checked).
+A new seed keeps it; a score is dropped once the company's website is changed on the desk.
+
+- **Chips** on each company: 60+ red "Needs a new site · N", 40-59 amber "Dated site · N", "Site down" (may have closed; a 403 or reset
+  may only be a wall against automatic checks), "Parked site", "No website" (none on the desk, or only a social or directory page). Under
+  40 or not checked: no chip. The reason (and the day) is the chip's tooltip and a line on the company.
+- **Filters** (Website row): Site score 60+, 40+, Site down or parked, No website; they combine with trade, town, fit, reach and stage.
+  **Sort** "Best web-service leads first": No website 100, parked 95, down 90, then the score.
+- Monthly refresh: export leads-raw.json from the server, `prepare`, move progress.json aside, `run`, `report`, `publish`.
+
 ## Tests
 
 `node traverse/prospect-desk/tests/desk-test.mjs` (moved from a session scratchpad on 18 Nov; `DESK_TEST_DIR` for where the throwaway

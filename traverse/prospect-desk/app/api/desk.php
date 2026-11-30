@@ -613,9 +613,19 @@ function queueView(array $S): array {
     return ['waiting' => count($Q), 'next' => array_map(fn($m) => ['id' => $m['id'], 'name' => $S['leads'][$m['id']]['name'] ?? '', 'to' => $m['to']], array_slice($Q, 0, 8)), 'sentToday' => sentToday(), 'recent' => $recent, 'mailbox' => mailCfg()['user']];
 }
 
+/* the website "Site score" (2026-11-29, Matthew: "add the site score filter to the prospect desk"): sitescore.json in the data folder,
+   written by tools/site-score.mjs publish. Display only: attached to the list as 'web', never part of state(), so it is not a merge
+   field and nothing about sending reads it. A score is dropped when the company's website has since changed on the desk. */
+function siteHost(string $u): string { $u = trim($u); if ($u === '') return ''; if (!preg_match('~^https?://~i', $u)) $u = 'http://' . $u; return (string) preg_replace('/^www\./', '', strtolower((string) parse_url($u, PHP_URL_HOST))); }
+function webScores(): array { static $w = null; if ($w === null) { $j = jread('sitescore.json', []); $w = is_array($j['s'] ?? null) ? $j['s'] : []; } return $w; }
+function webFor(array $l): ?array {
+    $e = webScores()[$l['id']] ?? null; if (!is_array($e)) return null;
+    if (!empty($e['u']) && siteHost((string) ($l['site'] ?? '')) !== $e['u']) return null;
+    return ['s' => isset($e['s']) && is_numeric($e['s']) ? (int) $e['s'] : null, 'c' => (string) ($e['c'] ?? ''), 'r' => (string) ($e['r'] ?? ''), 'd' => (string) ($e['d'] ?? '')];
+}
 if ($action === 'data') {
     $S = state(); $queued = array_flip(array_column(jread('queue.json', []), 'id'));
-    $leads = []; foreach ($S['leads'] as $l) { $l['queued'] = isset($queued[$l['id']]); $l['nomail'] = noMail($l); unset($l['log']); $leads[] = $l; }
+    $leads = []; foreach ($S['leads'] as $l) { $l['queued'] = isset($queued[$l['id']]); $l['nomail'] = noMail($l); unset($l['log']); $w = webFor($l); if ($w) $l['web'] = $w; $leads[] = $l; }
     if ($OUTREACH) out(['ok' => true, 'me' => ['name' => $ME, 'role' => $me['role']], 'statuses' => STATUSES, 'trades' => TRADES, 'leads' => $leads, 'templates' => [], 'settings' => [],
         'queue' => ['waiting' => 0, 'next' => [], 'sentToday' => 0, 'recent' => [], 'mailbox' => ''], 'capMax' => 0, 'clickStats' => [], 'touchWays' => TOUCH_WAYS, 'touchOuts' => TOUCH_OUTS, 'touchOk' => TOUCH_OK]);
     out(['ok' => true, 'me' => ['name' => $ME, 'role' => $me['role']], 'touchWays' => TOUCH_WAYS, 'touchOuts' => TOUCH_OUTS, 'touchOk' => TOUCH_OK, 'statuses' => STATUSES, 'trades' => TRADES, 'leads' => $leads, 'templates' => $S['templates'], 'settings' => $S['settings'], 'queue' => queueView($S), 'capMax' => CAP_MAX, 'clickStats' => clickStats()]);
