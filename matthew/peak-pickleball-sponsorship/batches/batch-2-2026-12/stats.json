@@ -1,0 +1,169 @@
+{
+ "leads": 194,
+ "byCat": [
+  [
+   "Restaurant / brewery",
+   22
+  ],
+  [
+   "Dentist / eye care",
+   22
+  ],
+  [
+   "Home services",
+   21
+  ],
+  [
+   "PT / chiro / rehab",
+   17
+  ],
+  [
+   "Sporting goods",
+   16
+  ],
+  [
+   "Bank / credit union",
+   16
+  ],
+  [
+   "Large employer",
+   14
+  ],
+  [
+   "Fitness",
+   14
+  ],
+  [
+   "Car dealer",
+   10
+  ],
+  [
+   "Doctor / clinic",
+   10
+  ],
+  [
+   "Insurance",
+   9
+  ],
+  [
+   "Realtor",
+   8
+  ],
+  [
+   "Financial",
+   5
+  ],
+  [
+   "Hospital / health system",
+   3
+  ],
+  [
+   "Retail chain",
+   3
+  ],
+  [
+   "Other",
+   3
+  ],
+  [
+   "Utility / telecom",
+   1
+  ]
+ ],
+ "byBand": [
+  [
+   "3-7 mi",
+   67
+  ],
+  [
+   "7-15 mi",
+   63
+  ],
+  [
+   "0-3 mi",
+   60
+  ],
+  [
+   "not placed",
+   4
+  ]
+ ],
+ "byFit": [
+  [
+   "A",
+   15
+  ],
+  [
+   "B",
+   133
+  ],
+  [
+   "C",
+   46
+  ]
+ ],
+ "withPhone": 172,
+ "withEmail": 34,
+ "withSite": 180,
+ "sitesRead": 142,
+ "personMailLeftOut": 33,
+ "dropped": [
+  [
+   "no way to reach",
+   575
+  ],
+  [
+   "below the cut",
+   443
+  ],
+  [
+   "on the desk",
+   252
+  ],
+  [
+   "duplicate in the source",
+   228
+  ],
+  [
+   "sponsor chain",
+   18
+  ],
+  [
+   "competitor",
+   13
+  ],
+  [
+   "not a fit",
+   8
+  ]
+ ],
+ "droppedDesk": [
+  [
+   "same name",
+   243
+  ],
+  [
+   "same website",
+   5
+  ],
+  [
+   "same group",
+   3
+  ],
+  [
+   "same phone",
+   1
+  ]
+ ],
+ "deskCounts": {
+  "sponsor": {
+   "live": 231,
+   "removed": 2
+  },
+  "expo": {
+   "live": 64,
+   "removed": 0
+  }
+ },
+ "candidates": 1220
+}

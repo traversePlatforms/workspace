@@ -1,0 +1,65 @@
+--- a/matthew/peak-pickleball-sponsorship/app/index.html
++++ b/matthew/peak-pickleball-sponsorship/app/index.html
+@@ -664,7 +664,7 @@
+   var hasMail = function (r) { return (r.people || []).some(function (c) { return c.email; }) || found(r, 'emails').length > 0; };
+   var hasPhone = function (r) { return !!r.phone || (r.people || []).some(function (c) { return c.phone; }) || found(r, 'phones').length > 0; };
+   var milesOf = function (r) { return r.miles != null ? r.miles : (r.scan && r.scan.miles != null ? r.scan.miles : null); };
+-  var LISTNAME = { 'new': 'New lead', renew: 'Peak sponsor', local: 'Local business', added: 'Added on the desk' };
++  var LISTNAME = { 'new': 'New lead', renew: 'Peak sponsor', local: 'Local business', added: 'Added on the desk', batch2: 'Batch 2 (Dec)' };
+   var secOf = function (r) { return r.list === 'renew' ? 'peak' : r.list || 'local'; };
+   /* who a call reaches first (2026-10-21): direct to a good person, a small organisation's main line, a front desk, then email only */
+   var grp = function (r) { return r.callTier === 1 ? 6 : r.callTier === 2 ? 5 : r.callTier === 3 ? 4 : (r.callTier ? 0 : hasPhone(r) && hasMail(r) ? 3 : hasPhone(r) ? 2 : 0) + (hasMail(r) ? 1 : 0); };
+@@ -766,7 +766,7 @@
+   var MYDESC = 'Mine: replies to your own emails (the Peak email blasts and the desk emails you sent yourself), for you alone: nobody else on the desk sees them, here, in the Inbox or on a card. Each one says which email it answered and when that went. Reply goes from Peak Partnerships in the same thread. Outcome is your dated record of how it stands. Send to the Inbox hands one to the team (one person, or anyone), with a note; later emails in that thread go there too, and Bring back returns it while nobody has replied to it.';
+   var INSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['other', 'Other'], ['mine', 'Mine']];
+   var SUBS = {
+-    sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['added', 'Added'], ['removed', 'Removed']],
++    sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['added', 'Added'], ['removed', 'Removed']],
+       more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] },
+     expo: { inbox: INSUBS, leads: [['all', 'All'], ['removed', 'Removed']],
+       more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] }
+@@ -966,7 +966,7 @@
+     opt = opt || {};
+     var b = el('button', 'row' + (S.sel === r.id ? ' on' : '') + (isLate(r) ? ' late' : '')); b.type = 'button'; b.setAttribute('data-id', r.id);
+     var s = isX() ? el('div', 'sc', String(r.pri)) : el('div', 'sc', r.score != null ? String(r.score) : '•');
+-    if (isX()) s.appendChild(el('small', null, 'priority')); else if (r.score != null) s.appendChild(el('small', null, r.list === 'local' ? 'fit' : '/9'));
++    if (isX()) s.appendChild(el('small', null, 'priority')); else if (r.score != null) s.appendChild(el('small', null, r.list === 'local' ? 'fit' : r.list === 'batch2' ? '/10' : '/9'));
+     b.appendChild(s);
+     var nm = el('div', 'nm'); nm.appendChild(el('b', null, r.name));
+     var sm = el('small', null, [opt.where ? LISTNAME[r.list] : '', isX() ? r.cat : r.kind, !isX() && milesOf(r) != null ? milesOf(r) + ' mi' : ''].filter(Boolean).join(' · ') || ' ');
+@@ -1004,7 +1004,7 @@
+       function (r) { var n = -daysTo(r.next.date); return ['red', 'Follow-up ' + plural(n, 'day') + ' late']; }, 'late');
+     add(R.filter(function (r) { return live(r) && r.next && r.next.date === t; }).sort(best), function () { return [isX() ? 'orange' : 'cyan', 'Follow-up due today']; }, 'today');
+     add(R.filter(function (r) { return r.stage === 'new' && !r.last && r.list !== 'renew'; }).sort(best),
+-      function (r) { return ['slate', isX() ? 'New · priority ' + r.pri : 'New · ' + (r.score != null ? 'score ' + r.score + (r.list === 'local' ? '' : '/9') : 'not reached yet') + (r.callTier === 1 ? ' · a direct line' : '')]; }, 'new');
++      function (r) { return ['slate', isX() ? 'New · priority ' + r.pri : 'New · ' + (r.score != null ? 'score ' + r.score + (r.list === 'local' ? '' : r.list === 'batch2' ? '/10' : '/9') : 'not reached yet') + (r.callTier === 1 ? ' · a direct line' : '')]; }, 'new');
+     add(R.filter(function (r) { return r.stage === WAIT(); }).sort(function (a, b) { return a.stageAt - b.stageAt; }),
+       function (r) { return ['pink', (isX() ? 'Quote' : 'Proposal') + ' waiting ' + plural(Math.max(0, daysSince(r.stageAt)), 'day')]; }, 'wait');
+     return out;
+@@ -1261,7 +1261,7 @@
+       var base = recs().filter(function (r) { return ownerOk(r) && (X || sub === 'all' || secOf(r) === sub); });
+       var SORT = X ? [['pri', 'Priority first'], ['next', 'Next step soonest'], ['last', 'Contacted longest ago'], ['name', 'Name A to Z']]
+         : sub === 'peak' ? [['peak', 'Active first'], ['end', 'Contract ends soonest'], ['name', 'Name A to Z']]
+-        : [['reach', 'Best contact first'], ['score', 'Score'], ['next', 'Next step soonest'], ['last', 'Contacted longest ago'], ['name', 'Name A to Z']].concat(sub === 'local' || sub === 'all' ? [['miles', 'Nearest first']] : []);
++        : [['reach', 'Best contact first'], ['score', 'Score'], ['next', 'Next step soonest'], ['last', 'Contacted longest ago'], ['name', 'Name A to Z']].concat(sub === 'local' || sub === 'batch2' || sub === 'all' ? [['miles', 'Nearest first']] : []);
+       var sortOf = function () { var v = S.sort[key]; return SORT.some(function (o) { return o[0] === v; }) ? v : SORT[0][0]; };
+       var c = el('div', 'controls lctl'); searchBox(c, key, X ? 'Search expo leads, events, venues, people' : 'Search companies, people', function () { paint(); });
+       var vw = el('div', 'seg viewseg'); vw.setAttribute('role', 'group'); vw.setAttribute('aria-label', 'List or board');
+@@ -1382,7 +1382,7 @@
+     var X = isX(), d = el('aside', 'detail'); d.setAttribute('data-id', r.id);
+     var cx = el('button', 'lnk close', 'Close ×'); cx.type = 'button'; cx.addEventListener('click', function () { S.sel = null; draw(); window.scrollTo(0, S.listY || 0); }); d.appendChild(cx);
+     d.appendChild(el('h2', null, r.name));
+-    d.appendChild(el('div', 'sub', (X ? ['Priority ' + r.pri, r.cat, r.mine ? 'added on the desk by ' + r.by : ''] : [LISTNAME[r.list], r.kind, r.score != null ? 'score ' + r.score + (r.list === 'local' ? '' : '/9') : '', milesOf(r) != null ? milesOf(r) + ' mi from Peak' : '']).filter(Boolean).join(' · ')));
++    d.appendChild(el('div', 'sub', (X ? ['Priority ' + r.pri, r.cat, r.mine ? 'added on the desk by ' + r.by : ''] : [LISTNAME[r.list], r.kind, r.score != null ? 'score ' + r.score + (r.list === 'local' ? '' : r.list === 'batch2' ? '/10' : '/9') : '', milesOf(r) != null ? milesOf(r) + ' mi from Peak' : '']).filter(Boolean).join(' · ')));
+     var qb = quickBar(r, d); if (qb) d.appendChild(qb);   /* Call, Text, Email: pinned at the top (2026-11-25) */
+     if (r.why) { var w = el('div'); w.style.fontSize = '14px'; if (X) w.appendChild(el('b', null, 'Why Peak: ')); w.appendChild(document.createTextNode(r.why)); d.appendChild(w); }
+     if (r.about) { var ab = el('div', 'aboutline'); ab.style.fontSize = '14px'; ab.appendChild(el('b', null, 'What they do: ')); ab.appendChild(document.createTextNode(r.about)); ab.appendChild(el('small', null, ' · from their website')); d.appendChild(ab); }   /* the look-up after adding (2026-11-24) */
+@@ -3253,7 +3253,7 @@
+     d.appendChild(el('div', 'k', X ? 'Peak Pickleball · expo and event rentals' : 'Peak Pickleball · corporate sponsors'));
+     d.appendChild(el('h1', null, X ? 'Expo pipeline' : 'Sponsor pipeline'));
+     d.appendChild(el('div', 'soft', new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }) + ' · prepared by ' + me()));
+-    var cols = X ? [['1', 'Priority 1'], ['2', 'Priority 2'], ['3', 'Priority 3']] : [['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local'], ['added', 'Added']].filter(function (x) { return x[0] !== 'added' || R.some(function (r) { return r.list === 'added'; }); });
++    var cols = X ? [['1', 'Priority 1'], ['2', 'Priority 2'], ['3', 'Priority 3']] : [['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local'], ['batch2', 'Batch 2'], ['added', 'Added']].filter(function (x) { return (x[0] !== 'added' && x[0] !== 'batch2') || R.some(function (r) { return r.list === x[0]; }); });
+     var colOf = function (r) { return X ? String(r.pri) : secOf(r); };
+     var t = el('table'), h = el('tr'); h.appendChild(el('th', null, 'Stage')); cols.forEach(function (x) { h.appendChild(el('th', 'n', x[1])); }); h.appendChild(el('th', 'n', 'All')); t.appendChild(h);
+     W().stages.forEach(function (s) { var r = el('tr'); r.appendChild(el('td', null, s[1])); cols.forEach(function (x) { r.appendChild(el('td', 'n', String(R.filter(function (l) { return colOf(l) === x[0] && l.stage === s[0]; }).length))); }); r.appendChild(el('td', 'n', String(R.filter(function (l) { return l.stage === s[0]; }).length))); t.appendChild(r); });

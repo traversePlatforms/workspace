@@ -1,0 +1,5 @@
+[out:json][timeout:180];
+(
+ nwr(around:24140,38.9475,-104.7956)[name][~"^(healthcare|amenity|shop|office|craft|leisure)$"~"^(physiotherapist|rehabilitation|alternative|massage|sports|bicycle|outdoor|car|roofer|electrician|plumber|hvac|window_construction|construction_company|flooring|kitchen|fitness_centre|dentist|doctors|clinic|optometrist|optician|hearing_aids|insurance|estate_agent|financial_advisor|financial|bank|restaurant|bar|pub|brewery|furniture|company|chiropractor|sports_centre|hospital)$"];
+);
+out center tags;

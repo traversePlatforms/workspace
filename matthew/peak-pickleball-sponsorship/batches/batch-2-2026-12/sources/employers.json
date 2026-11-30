@@ -1,0 +1,788 @@
+{
+ "checked": "2026-11-30",
+ "employers": [
+  {
+   "name": "Children's Hospital Colorado, Colorado Springs",
+   "category": "Hospital / health system",
+   "addr": "4090 Briargate Parkway, Colorado Springs, CO 80920",
+   "site": "https://www.childrenscolorado.org/locations/colorado-springs-hospital/",
+   "phone": "719-305-1234",
+   "email": "",
+   "staff": null,
+   "giving": "https://www.childrenscolorado.org/community/support-childrens-colorado/",
+   "sources": [
+    "https://www.childrenscolorado.org/locations/colorado-springs-hospital/",
+    "https://www.childrenscolorado.org/about/news/2020/may-2020/colorado-springs-hospital-first-birthday/"
+   ],
+   "note": "About 1 mile from Chapel Hills Mall on Briargate Pkwy. No local headcount published; a 2020 release gives 9,000+ system-wide full-time staff, too old to use. Community page is donation-oriented (Children's Colorado Foundation), not a sponsorship desk."
+  },
+  {
+   "name": "CommonSpirit Penrose-St. Francis (St. Francis Hospital - Interquest)",
+   "category": "Hospital / health system",
+   "addr": "10860 New Allegiance Drive, Colorado Springs, CO 80921",
+   "site": "https://www.mountain.commonspirit.org/node/455917",
+   "phone": "719-757-7000",
+   "email": "philanthropy@commonspirit.org",
+   "staff": null,
+   "giving": "https://give.commonspirit.org/penrosestfrancishealthfoundation/who-we-are",
+   "sources": [
+    "https://www.mountain.commonspirit.org/node/455917",
+    "https://give.commonspirit.org/penrosestfrancishealthfoundation/who-we-are",
+    "https://epc-assets.elpasoco.com/wp-content/uploads/sites/18/2025/06/6.20.25-PH-ACFR-Final-REDUCED-SIZEAccessibilityCheckedJune2025.pdf"
+   ],
+   "note": "Three Colorado Springs hospitals (Penrose, St. Francis, St. Francis-Interquest); Interquest is the one nearest the mall. The Interquest page lists '201 caregivers' without saying what it covers, so not used. El Paso County Public Health ACFR (2024) shows Penrose-St. Francis at 2,833 staff in 2015 only; no current figure. Email is the foundation's website-feedback address; foundation main line 719.776.7760."
+  },
+  {
+   "name": "Peak Vista Community Health Centers",
+   "category": "Hospital / health system",
+   "addr": "3205 N. Academy Blvd., Suite 100, Colorado Springs, CO 80917 (Convenient Care Center)",
+   "site": "https://www.peakvista.org/locations",
+   "phone": "(719) 632-5700",
+   "email": "",
+   "staff": {
+    "n": 700,
+    "year": 2026,
+    "scope": "local",
+    "src": "https://www.peakvista.org/resources/career"
+   },
+   "giving": "",
+   "sources": [
+    "https://www.peakvista.org/resources/career",
+    "https://www.peakvista.org/",
+    "https://www.peakvista.org/locations"
+   ],
+   "note": "Nonprofit community health centre (safety-net); careers page says 'over 700 employees in the Pikes Peak and East Central regions' (undated page, read 30 Nov 2026). Weaker sponsor fit: grant/donation funded. Address picked from the locations list; nearest-to-mall site not checked."
+  },
+  {
+   "name": "Air Academy Credit Union (AACU)",
+   "category": "Bank / credit union",
+   "addr": "Cordera Branch, 9810 N Union Blvd, Colorado Springs, CO 80924",
+   "site": "https://www.aacu.com/locations/cordera-branch.html",
+   "phone": "719.593.8600",
+   "email": "",
+   "staff": null,
+   "giving": "https://www.aacu.com/about-us/welcome-to-the-community/aafcu-foundation",
+   "sources": [
+    "https://www.aacu.com/locations/cordera-branch.html",
+    "https://aacu.com/locations/contact-center.html",
+    "https://www.aacu.com/about-us/welcome-to-the-community/aafcu-foundation",
+    "https://www.aacu.com/about-us/careers"
+   ],
+   "note": "Headquartered in Colorado Springs. Also a service point inside Children's Hospital Colorado Springs (4090 Briargate Pkwy) per its contact page. No staff count on its own site; third-party figures conflict (about 142 to 500), left out. Foundation focuses on financial education and scholarships."
+  },
+  {
+   "name": "Security Service Federal Credit Union",
+   "category": "Bank / credit union",
+   "addr": "Briargate branch, 1485 Kelly Johnson Blvd, Colorado Springs, CO 80920",
+   "site": "https://www.ssfcu.org/locations",
+   "phone": "1.888.415.7878",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://ssfcu.org/about-us",
+    "https://www.creditunionsonline.com/credit-union-1575-901098.html"
+   ],
+   "note": "HQ San Antonio; in Colorado Springs since a 1980 merger with Fort Carson CU, with many local branches. Branch address from a third-party directory (own locations page is script-driven and did not render); phone is the corporate HQ number from its own About page. No local staff figure found; 100+ local is likely but unverified. Mentions a Security Service Charitable Foundation but no link found."
+  },
+  {
+   "name": "Focus on the Family",
+   "category": "Other employer",
+   "addr": "8605 Explorer Drive, Colorado Springs, CO 80920-1051",
+   "site": "https://www.focusonthefamily.com/contact-us/",
+   "phone": "1-800-A-FAMILY (232-6459)",
+   "email": "help@focusonthefamily.com",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://www.focusonthefamily.com/contact-us/"
+   ],
+   "note": "Christian nonprofit HQ on the north side, about 2 miles from the mall. Staff figures conflict (about 700 in a 2025 job ad, about 880 per MinistryWatch citing its site, 1,207 on BuiltIn), so left out. Nonprofit; sponsorship fit uncertain, and a religious brand may not suit every club audience."
+  },
+  {
+   "name": "Compassion International",
+   "category": "Other employer",
+   "addr": "Global Ministry Center, 12290 Voyager Parkway, Colorado Springs, CO 80921",
+   "site": "https://www.compassion.com/contact/",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 900,
+    "year": 2013,
+    "scope": "local",
+    "src": "https://gazette.com/?p=1145306"
+   },
+   "giving": "",
+   "sources": [
+    "https://gazette.com/?p=1145306"
+   ],
+   "note": "Christian child-sponsorship nonprofit, HQ about 2-3 miles north of the mall. Address from search results quoting its contact page (page itself redirect-looped, not opened). Staff figure is the Gazette, 21 Jul 2013 (about 900 of 2,500 staff in the Pikes Peak area): STALE. Phone not taken from own site. Nonprofit; sponsorship fit uncertain."
+  },
+  {
+   "name": "Lockheed Martin",
+   "category": "Aerospace / defence",
+   "addr": "9970 Federal Dr, Colorado Springs, CO 80921",
+   "site": "https://www.lockheedmartin.com/en-us/careers/locations/colorado.html",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 2000,
+    "year": 2014,
+    "scope": "local",
+    "src": "https://www.tmcnet.com/usubmit/2014/08/09/7964447.htm"
+   },
+   "giving": "https://www.lockheedmartin.com/en-us/who-we-are/communities.html",
+   "sources": [
+    "https://www.lockheedmartin.com/en-us/careers/locations/colorado.html",
+    "https://www.tmcnet.com/usubmit/2014/08/09/7964447.htm",
+    "https://www.lockheedmartin.com/en-us/who-we-are/communities.html"
+   ],
+   "note": "The 2,000+ local figure comes from a Gazette article dated 9 Aug 2014, republished on TMCnet. It is old: a 2015 report covered up to 270 layoffs, and no newer local count turned up. The company's own Colorado careers page (2026) gives more than 14,000 employees statewide and lists Colorado Springs as a hub, but gives no street address. The 9970 Federal Dr address (InterQuest, about 2 miles from Chapel Hills) comes from third-party contract and IPC directory listings, not opened and not first-party. The 2014 Gazette article names two main sites: InterQuest and Powers Blvd north of Peterson. The giving page is the corporate 'Our Social Impact' page. Nothing local found."
+  },
+  {
+   "name": "Northrop Grumman",
+   "category": "Aerospace / defence",
+   "addr": "10125 Federal Drive, Colorado Springs, CO (InterQuest)",
+   "site": "https://www.northropgrumman.com/careers/northrop-grumman-in-colorado",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 3500,
+    "year": 2025,
+    "scope": "state",
+    "src": "https://www.coloradopolitics.com/2025/06/24/one-of-the-largest-u-s-defense-contractors-debuts-a-major-colorado-expansion-267680b0-6d26-5f7c-96aa-e31a479d27a3/"
+   },
+   "giving": "",
+   "sources": [
+    "https://www.northropgrumman.com/careers/northrop-grumman-in-colorado",
+    "https://www.coloradopolitics.com/2025/06/24/one-of-the-largest-u-s-defense-contractors-debuts-a-major-colorado-expansion-267680b0-6d26-5f7c-96aa-e31a479d27a3/",
+    "https://crej.com/news/northrop-grumman-leases-99359-square-feet-in-interquest/"
+   ],
+   "note": "The 3,500 figure covers all of Colorado, not Colorado Springs alone. The Denver Gazette, syndicated by Colorado Politics on 24 Jun 2025, says the company has 'several facilities in Colorado Springs'. No Colorado Springs-only count was found. The address comes from a CREJ news item dated 7 Sep 2020 on a 99,359 sq ft office lease at 10125 Federal Drive in InterQuest, close to Chapel Hills. CREJ gives no ZIP; directories show 80908, unverified. A directory also lists an older site at 3535 Northrop Grumman Pt, 80916 (airport area), unverified. The company's own Colorado page gives no address. northropgrumman.com/community redirects to the home page, so the giving field is blank."
+  },
+  {
+   "name": "L3Harris Technologies",
+   "category": "Aerospace / defence",
+   "addr": "",
+   "site": "https://careers.l3harris.com/en/colorado",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 830,
+    "year": 2026,
+    "scope": "state",
+    "src": "https://www.l3harris.com/sites/default/files/2026-09/L3Harris-Colorado-State-Fact-Sheet.pdf"
+   },
+   "giving": "",
+   "sources": [
+    "https://www.l3harris.com/sites/default/files/2026-09/L3Harris-Colorado-State-Fact-Sheet.pdf"
+   ],
+   "note": "The company's own Colorado fact sheet (PDF created 16 Jul 2026) gives 830 Colorado employees at 7 locations. It names Colorado Springs as the main mission site (space control and space domain awareness, Schriever SFB support). A Gazette article from about 2019 put local staff near 850, so most of the state figure is probably in Colorado Springs. That is an inference, not a published number. The fact sheet gives no street address, so addr is blank. Job postings show ZIPs 80916 and 80925 (southeast, airport side, far from Chapel Hills); not opened. No community page confirmed: two guessed URLs returned 404."
+  },
+  {
+   "name": "Boeing",
+   "category": "Aerospace / defence",
+   "addr": "Federal Drive, Colorado Springs, CO (InterQuest area; street number not published). Other local sites: Tech Center Dr and Wooten Rd",
+   "site": "https://jobs.boeing.com/location/colorado-springs-jobs/185/6252001-5417618-5417598/4/2",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 1500,
+    "year": 2023,
+    "scope": "state",
+    "src": "https://gazette.com/2024/11/20/boeing-to-lay-off-dozens-of-colorado-employees/"
+   },
+   "giving": "https://www.boeing.com/community",
+   "sources": [
+    "https://gazette.com/2024/11/20/boeing-to-lay-off-dozens-of-colorado-employees/",
+    "https://www.boeing.com/community"
+   ],
+   "note": "The Gazette (20 Nov 2024) reported more than 1,500 Colorado employees at the end of 2023. That is statewide; no Colorado Springs-only count was found. The same article gives the local sites: two at Schriever SFB, plus Wooten Road, Tech Center Drive and Federal Drive. Federal Drive is the one nearest Chapel Hills, but no street number was found. About 63 Colorado jobs were cut from Jan 2025. The giving URL is Boeing's corporate community-engagement page."
+  },
+  {
+   "name": "RTX (Raytheon)",
+   "category": "Aerospace / defence",
+   "addr": "1330 Inverness Dr, Suite 200, Colorado Springs, CO 80910 (federal registry listing, unverified)",
+   "site": "https://raytheon.mediaroom.com/2015-09-02-Raytheon-expanding-in-Colorado-Springs",
+   "phone": "",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://raytheon.mediaroom.com/2015-09-02-Raytheon-expanding-in-Colorado-Springs"
+   ],
+   "note": "The company's own release (2 Sep 2015) said it would hire up to 700 in Colorado Springs by the end of 2016 for the NORAD/Cheyenne Mountain contract. That was a plan, not a count, and it is 11 years old, so staff is null. The address comes from a SAM-registry aggregator in search results (opengovus.com), not opened; it is south-central, near the airport, far from Chapel Hills. RTX's main Colorado campus is in Aurora. Weakest row on staff: confirm before outreach."
+  },
+  {
+   "name": "The Aerospace Corporation",
+   "category": "Aerospace / defence",
+   "addr": "7246 Getting Heights, Colorado Springs, CO 80916",
+   "site": "https://aerospace.org/sites/default/files/2026-01/Colorado%20Springs%2C%20Colorado%20%28COS%29.pdf",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 430,
+    "year": 2026,
+    "scope": "local",
+    "src": "https://aerospace.org/sites/default/files/2026-01/Colorado%20Springs%2C%20Colorado%20%28COS%29.pdf"
+   },
+   "giving": "",
+   "sources": [
+    "https://aerospace.org/sites/default/files/2026-01/Colorado%20Springs%2C%20Colorado%20%28COS%29.pdf",
+    "https://aerospace.org/sites/default/files/2025-12/SWC_Fact_Sheet_12-25.pdf"
+   ],
+   "note": "Best-documented row. The organisation's own Colorado Springs fact sheet (PDF dated 15 Jan 2026) gives about 430 employees at its Colorado Springs facility and nearby customer sites, and the Space Warfighting Center address. It also says local employees volunteered nearly 500 hours in the year. It is a federally funded research centre (nonprofit), which may limit sponsorship. The site is on the southeast side near the airport, far from Chapel Hills. No giving page found (aerospace.org/community returned 403)."
+  },
+  {
+   "name": "Booz Allen Hamilton",
+   "category": "Aerospace / defence",
+   "addr": "",
+   "site": "https://news.clearancejobs.com/?p=1075436",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 400,
+    "year": 2019,
+    "scope": "local",
+    "src": "https://www.builtincolorado.com/articles/booz-allen-hamilton-opens-aurora-office"
+   },
+   "giving": "",
+   "sources": [
+    "https://www.builtincolorado.com/articles/booz-allen-hamilton-opens-aurora-office",
+    "https://news.clearancejobs.com/?p=1075436"
+   ],
+   "note": "Built In Colorado (2019) reported 400 employees at the Colorado Springs 'defense-industry hub'. That figure is 7 years old. The second source is a ClearanceJobs piece written in Booz Allen's voice, saying it is active in Colorado Springs communities; it is not boozallen.com. A June 2025 release said the Colorado Springs office won the DCSA Cogswell security award (not opened). No street address was found on its own site (boozallen.com/about/locations.html returned 404), so addr is blank. The site field is not first-party."
+  },
+  {
+   "name": "MITRE",
+   "category": "Aerospace / defence",
+   "addr": "1155 Academy Park Loop, Colorado Springs, CO 80910",
+   "site": "https://www.mitre.org/locations",
+   "phone": "",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://gazette.com/?p=1264544"
+   ],
+   "note": "The address appears in a search excerpt of mitre.org/locations, which returned 403 when opened. The excerpt also listed an Applied Research Center at 1915 Aerotech Dr, Suite 150, 80916. A job posting mentions a move to a 'new MITRE Colorado Springs facility', so the address may be out of date. The Gazette (18 Aug 2010) reported 180 local employees, too old to use, so staff is null. MITRE is a nonprofit FFRDC operator. Could be under 100 locally: confirm."
+  },
+  {
+   "name": "Microchip Technology",
+   "category": "Technology",
+   "addr": "1150 E Cheyenne Mountain Blvd, Colorado Springs, CO 80906",
+   "site": "https://www.microchip.com/en-us/about/news-releases/corporate/microchip-plans-to-invest-880-million-to-expand-its-silicon",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 1000,
+    "year": 2025,
+    "scope": "state",
+    "src": "https://www.coloradopolitics.com/2025/03/05/hundreds-of-colorado-springs-microchip-employees-to-lose-jobs"
+   },
+   "giving": "",
+   "sources": [
+    "https://www.coloradopolitics.com/2025/03/05/hundreds-of-colorado-springs-microchip-employees-to-lose-jobs",
+    "https://krdo.com/news/local-news/top-stories/2023/02/17/microchip-plans-880-million-expansion-400-new-jobs-at-colorado-springs-facility/"
+   ],
+   "note": "Colorado Politics (5 Mar 2025) said about 1,000 Colorado employees before 238 Colorado Springs layoffs under a WARN notice. Net local headcount after the cuts is unknown, probably around 750 (inference). The Colorado Springs fab is the main Colorado site. The address comes from several directory and news listings in search results; the company's own release was not opened (403). KRDO (17 Feb 2023) confirms the 50-acre site on Cheyenne Mountain Blvd, southwest side, far from Chapel Hills. No giving page confirmed (403)."
+  },
+  {
+   "name": "Keysight Technologies",
+   "category": "Technology",
+   "addr": "1900 Garden of the Gods Road, Colorado Springs, CO 80907-3423",
+   "site": "https://www.keysight.com/go/contactus",
+   "phone": "",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://www.keysight.com/go/contactus"
+   ],
+   "note": "The address is from Keysight's own contact page, which lists it as a Colorado Springs contact address. Its only phone is the national toll-free 1 800 829-4444, so phone is blank as it is not a local number. Job postings call it the Colorado Springs Technology Center (manufacturing, test, R&D), but no local headcount was found from a first-party or news source, so staff is null. It is on the west side, roughly 15-20 minutes from Chapel Hills."
+  },
+  {
+   "name": "Philips (Image Guided Therapy Devices, formerly Spectranetics)",
+   "category": "Technology",
+   "addr": "9965 Federal Drive, Colorado Springs, CO 80921",
+   "site": "https://www.philips.com/a-w/about/news/archive/standard/news/press/2017/20170809-philips-completes-acquisition-of-the-spectranetics-corporation.html",
+   "phone": "",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [],
+   "note": "Medical device maker; Technology here. The address (a 2019 conference listing) and the site's current hiring (plant director, assembler and quality roles) come only from search-result excerpts, not opened. 9965 Federal Dr is in InterQuest, about 2 miles from Chapel Hills, which makes it geographically one of the closest. Philips' 2017 release (seen only in search results) gave Spectranetics 'over 900 employees' company-wide, not local and 9 years old, so staff is null. No Colorado WARN filing found. Confirm before use."
+  },
+  {
+   "name": "Amazon (Colorado Springs robotics fulfillment center)",
+   "category": "Other employer",
+   "addr": "Peak Innovation Park, Colorado Springs Airport (southeast of Powers Blvd and Milton E. Proby Pkwy), Colorado Springs, CO 80916",
+   "site": "https://www.aboutamazon.com/impact/community",
+   "phone": "",
+   "email": "",
+   "staff": null,
+   "giving": "https://www.aboutamazon.com/impact/community",
+   "sources": [
+    "https://www.aboutamazon.com/impact/community"
+   ],
+   "note": "No current headcount. In 2021 Amazon said it would hire about 2,500 for the centre, but a later Gazette piece said Amazon declined to give a Colorado Springs count, so staff is null. Location comes from Gazette and CBS coverage in search results (not opened). Third-party lists give the building as 4222 Integration Loop, 80916, under facility code DEN4, not COS1. COS1 may not be this building's code: unverified. It is on the southeast side, far from Chapel Hills. A separate delivery station with about 100 jobs opened 17 Sep 2025 (KRDO, search result)."
+  },
+  {
+   "name": "SCHEELS (Colorado Springs store)",
+   "category": "Sporting goods",
+   "addr": "1226 Interquest Pkwy, Colorado Springs, CO 80921 (InterQuest Marketplace, NE of I-25 and InterQuest Pkwy)",
+   "site": "https://www.scheels.com/store/colorado-springs/022",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 415,
+    "year": 2021,
+    "scope": "local",
+    "src": "https://www.denvergazette.com/2021/03/24/scheels-debuts-massive-outdoor-equipment-and-sporting-goods-store-in-colorado-56c040fe-bd1c-5720-8454-9cdfb0d1ac97"
+   },
+   "giving": "https://www.scheels.com/sponsorships-donations",
+   "sources": [
+    "https://www.denvergazette.com/2021/03/24/scheels-debuts-massive-outdoor-equipment-and-sporting-goods-store-in-colorado-56c040fe-bd1c-5720-8454-9cdfb0d1ac97",
+    "https://www.koaa.com/news/covering-colorado/sports-retailer-scheels-hiring-in-colorado-springs"
+   ],
+   "note": "Best fit in this slice: about 3 miles north of Chapel Hills, employee-owned, and the 2021 story counts 415 hired at the opening (about 60 of them transferred from other stores). That is an opening-day count; the current headcount is not published. scheels.com returned 403 to every fetch, so the address and the giving pages come from search listings of scheels.com, not opened pages, and phone is left blank. The search listings show a 'Colorado Springs SCHEELS Giving Campaign' page (scheels.com/stores/colorado/colorado-springs/features/colorado-springs-giving-campaign) and a store email for donations, but the email was redacted, so none is given. Pickleball fits the store's range (it carries paddles)."
+  },
+  {
+   "name": "Bass Pro Shops (Colorado Springs)",
+   "category": "Sporting goods",
+   "addr": "13012 Bass Pro Dr, Colorado Springs, CO 80921",
+   "site": "https://stores.basspro.com/us/co/colorado-springs/13012-bass-pro-dr.html",
+   "phone": "(719) 488-7300",
+   "email": "",
+   "staff": {
+    "n": 400,
+    "year": 2013,
+    "scope": "local",
+    "src": "https://www.outdoorhub.com/?p=349983"
+   },
+   "giving": "https://about.basspro.com/community/support",
+   "sources": [
+    "https://stores.basspro.com/us/co/colorado-springs/13012-bass-pro-dr.html",
+    "https://www.outdoorhub.com/?p=349983"
+   ],
+   "note": "This is an add to the candidate list: a large north-side store (Northgate, near I-25) about 4 to 5 miles from Chapel Hills. The figure of 400 associates hired comes from the November 2013 opening announcement, a trade reprint of the company's release. It is stale, and the current headcount is not published. The giving link comes from a search listing and was not opened. The search listing says the Outdoor Fund funds conservation and 'connecting new audiences to the outdoors' projects, so an indoor pickleball club is a weak fit. Its help page sends local event requests to the store itself. The store page names individual managers; those names are left out."
+  },
+  {
+   "name": "DICK'S Sporting Goods (Chapel Hills)",
+   "category": "Sporting goods",
+   "addr": "1710 Briar Gate Blvd, Colorado Springs, CO 80920 (Chapel Hills Mall, store #322)",
+   "site": "https://stores.dickssportinggoods.com/co/colorado-springs/",
+   "phone": "719-264-1810",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://stores.dickssportinggoods.com/co/colorado-springs/",
+    "https://stores.dickssportinggoods.com/co/colorado-springs/431",
+    "https://gazette.com/2024/11/06/dicks-sporting-goods-eyes-new-store-on-colorado-springs-north-side/"
+   ],
+   "note": "Same mall as the club. The second Colorado Springs store is at 3133 Cinema Point (First & Main), 719-638-3400. Local headcount is not published; two stores are unlikely to reach 100+ staff. Per the Gazette (Nov 2024), DICK'S proposed a two-story House of Sport store of about 99,500 sq ft at The Crest at Woodmen, aiming to start construction in fall 2025. Whether it was built, and whether the Chapel Hills store stays open, is unconfirmed. A giving page (the DICK'S Foundation / Sports Matter) was not opened."
+  },
+  {
+   "name": "REI Co-op (Colorado Springs)",
+   "category": "Sporting goods",
+   "addr": "1376 E Woodmen Rd, Colorado Springs, CO 80920",
+   "site": "https://www.rei.com/stores/colorado-springs",
+   "phone": "",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://gazette.com/2020/10/26/rei-doubling-down-with-expansion-of-colorado-springs-store-e1a02d42-1250-11eb-bab2-d77a82d27bd3/"
+   ],
+   "note": "rei.com timed out or returned 403, so the address comes from the Gazette (Oct 2020) and phone is left blank. The Gazette says REI planned to hire 40 for an expansion into a second building at 1238 E Woodmen. That figure is not the store total, so staff is null and 100+ local staff is unverified. About 2.5 miles from Chapel Hills."
+  },
+  {
+   "name": "Sportsman's Warehouse (N. Colorado Springs)",
+   "category": "Sporting goods",
+   "addr": "5326 North Nevada Ave, Colorado Springs, CO 80918",
+   "site": "https://stores.sportsmans.com/sportsmans-warehouse/us/co/n-colorado-springs/5326-north-nevada-ave",
+   "phone": "(719) 284-6200",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://stores.sportsmans.com/sportsmans-warehouse/us/co/n-colorado-springs/5326-north-nevada-ave"
+   ],
+   "note": "The store page has no donation or sponsorship information. A second store at 555 N Chelton Rd shows only in search listings and was not opened. Local headcount is not published; 100+ local staff is unlikely and unverified."
+  },
+  {
+   "name": "Christy Sports (Colorado Springs)",
+   "category": "Sporting goods",
+   "addr": "5294 N. Nevada Ave., Colorado Springs, CO 80918-8606",
+   "site": "https://www.christysports.com/stores",
+   "phone": "719.597.5222",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://www.christysports.com/stores"
+   ],
+   "note": "One store in Colorado Springs, selling ski and snowboard rentals and patio furniture. It is a Colorado chain, but local staff is far below 100. Keep it only as a small-ticket prospect."
+  },
+  {
+   "name": "Heuberger Subaru (Heuberger Motors)",
+   "category": "Car dealer",
+   "addr": "1080 Motor City Dr, Colorado Springs, CO",
+   "site": "https://www.bestbuysubaru.com/about-us/",
+   "phone": "(719) 475-1920",
+   "email": "",
+   "staff": null,
+   "giving": "https://www.bestbuysubaru.com/community/",
+   "sources": [
+    "https://www.bestbuysubaru.com/about-us/",
+    "https://www.bestbuysubaru.com/community/",
+    "https://gazette.com/?p=1216790"
+   ],
+   "note": "Family-owned and based in Colorado Springs. The phone given is Sales (Service is 719-475-1925). The about page stresses community and military-charity work. The /community/ page is Subaru's national Share the Love event (Nov 19, 2026 to Jan 4, 2027, with hometown charities if the retailer takes part), not a sponsorship form. The Gazette's 2015 piece is sponsored content about a car donated to the Humane Society. Headcount is not published (the NADA profile returned 403). Its claim to be the largest-volume Subaru dealer in the US comes from the dealer only and was not used. Motor City is south-central, about 10 miles from Chapel Hills."
+  },
+  {
+   "name": "Bob Penkhus dealerships (Penkhus Motor Co.)",
+   "category": "Car dealer",
+   "addr": "1101 Motor City Drive, Colorado Springs, CO 80905 (Bob Penkhus Volkswagen)",
+   "site": "https://www.bobpenkhusvw.com/",
+   "phone": "719-473-7283",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://www.bobpenkhusvw.com/",
+    "https://www.bobpenkhusmazda.com/",
+    "https://www.bobpenkhusvolvocars.com/our-community-involvement.htm"
+   ],
+   "note": "A Colorado Springs family dealer group running since 1951, with Volkswagen, Mazda, Volvo and Mitsubishi stores (franchise history from search listings). The Volvo 'community involvement' URL loaded only the general dealer page, so no giving content was confirmed. A combined headcount for the group is not published. 100+ across all the stores is plausible but unverified."
+  },
+  {
+   "name": "Walmart (Colorado Springs Supercenters)",
+   "category": "Grocery / retail chain",
+   "addr": "8250 Razorback Rd, Colorado Springs, CO 80920 (Supercenter #1896); also 5550 E Woodmen Rd, 80920 (#5123)",
+   "site": "https://www.walmart.com/store/1896-colorado-springs-co",
+   "phone": "",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://corporate.walmart.com/about/location-facts/united-states/colorado",
+    "https://corporate.walmart.com/content/corporate/en_us/about/location-facts/united-states/colorado.html"
+   ],
+   "note": "walmart.com store pages return a bot check, so the addresses come from walmart.com search listings and phone is left blank. Walmart's Colorado facts page loads its numbers by script, and the opened text had no values (associates 'as of July 25, 2025'). A search summary quoted 30,181 Colorado associates as of July 31, 2024, but that number was not seen on an opened page, so staff is null. A Supercenter likely has 100+ staff, but that is unverified. Local giving works through Walmart's community grant program (walmart.org), which was not opened."
+  },
+  {
+   "name": "King Soopers (Kroger) - Briargate",
+   "category": "Grocery / retail chain",
+   "addr": "9225 N Union Blvd, Colorado Springs, CO 80920 (Briargate store; also 3570 Hartsel Dr, 80920)",
+   "site": "https://www.kingsoopers.com/stores/grocery/co/colorado-springs/briargate/620/00119",
+   "phone": "",
+   "email": "",
+   "staff": null,
+   "giving": "https://www.kingsoopers.com/i/community/community-rewards",
+   "sources": [],
+   "note": "kingsoopers.com timed out on every fetch, so the store address and the Community Rewards URL come from search listings of kingsoopers.com, and phone is left blank. A KOAA 2024 union piece counted 10 Colorado Springs stores, but neither a local nor a per-store headcount is published. Community Rewards is shopper-linked donations to enrolled nonprofits, not event sponsorship. No sponsorship request page was found."
+  },
+  {
+   "name": "Natural Grocers (North Academy)",
+   "category": "Grocery / retail chain",
+   "addr": "7298 N Academy Blvd, Colorado Springs, CO 80920 (corner of Academy and Briargate)",
+   "site": "https://www.naturalgrocers.com/node/1156",
+   "phone": "(719) 266-3127",
+   "email": "",
+   "staff": null,
+   "giving": "",
+   "sources": [
+    "https://www.naturalgrocers.com/node/1156"
+   ],
+   "note": "About 1 mile from Chapel Hills. The chain is based in Colorado (Lakewood). The store page shows a holiday food drive and a guest-presenter program, but no sponsorship form. Local staff is well under 100 (one store), so this is a health-and-nutrition fit, not a large employer."
+  },
+  {
+   "name": "Mountain View Electric Association (MVEA)",
+   "category": "Utility / telecom",
+   "addr": "11140 E. Woodmen Rd, Falcon, CO 80831 (Falcon Operations Center; HQ in Limon)",
+   "site": "https://www.mvea.coop/",
+   "phone": "",
+   "email": "",
+   "staff": {
+    "n": 100,
+    "year": 2014,
+    "scope": "local",
+    "src": "https://newfalconherald.com/?p=17436"
+   },
+   "giving": "",
+   "sources": [
+    "https://newfalconherald.com/?p=17436",
+    "https://newfalconherald.com/?p=13022"
+   ],
+   "note": "A member-owned electric co-op, not government, serving Falcon, Black Forest and Monument. The staff figure is stale: New Falcon Herald, March 2014, says 100 of 135 employees were based in Falcon. mvea.coop returned 403, so the address comes from local listings and phone is left blank (listings conflict: 800-388-9881 vs 719-495-2283). Its giving is Operation Round Up, which members fund and an independent board awards (per Colorado Country Life, seen in search listings only). Falcon is about 10 to 12 miles east of Chapel Hills."
+  }
+ ],
+ "factcheck": [
+  {
+   "claim": "L3Harris has 830 Colorado employees across 7 locations",
+   "source": "https://www.l3harris.com/sites/default/files/2026-09/L3Harris-Colorado-State-Fact-Sheet.pdf",
+   "status": "Verified",
+   "note": "First-party fact sheet, PDF created 16 Jul 2026. Statewide, not Colorado Springs only."
+  },
+  {
+   "claim": "The Aerospace Corporation employs about 430 people in Colorado Springs, at 7246 Getting Heights 80916",
+   "source": "https://aerospace.org/sites/default/files/2026-01/Colorado%20Springs%2C%20Colorado%20%28COS%29.pdf",
+   "status": "Verified",
+   "note": "First-party, Jan 2026. Includes nearby customer sites. Supersedes the 2022 figure of about 250."
+  },
+  {
+   "claim": "Lockheed Martin employs more than 14,000 in Colorado",
+   "source": "https://www.lockheedmartin.com/en-us/careers/locations/colorado.html",
+   "status": "Verified",
+   "note": "First-party, 2026 page. Statewide; most are at Waterton (Littleton)."
+  },
+  {
+   "claim": "Lockheed Martin employs more than 2,000 in Colorado Springs",
+   "source": "https://www.tmcnet.com/usubmit/2014/08/09/7964447.htm",
+   "status": "Verified",
+   "note": "Gazette text dated Aug 2014. Stale; 2015 layoffs followed. Use only with its date."
+  },
+  {
+   "claim": "Lockheed Martin's Colorado Springs address is 9970 Federal Dr 80921",
+   "source": "governmentcontractswon.com / electronics.org directory (search results)",
+   "status": "Unresolved, left out",
+   "note": "Only third-party directories. Put in addr as best available and flagged in the row note."
+  },
+  {
+   "claim": "Northrop Grumman employs more than 3,500 in Colorado with several Colorado Springs facilities",
+   "source": "https://www.coloradopolitics.com/2025/06/24/one-of-the-largest-u-s-defense-contractors-debuts-a-major-colorado-expansion-267680b0-6d26-5f7c-96aa-e31a479d27a3/",
+   "status": "Verified",
+   "note": "Denver Gazette, 24 Jun 2025. Statewide."
+  },
+  {
+   "claim": "Northrop Grumman leased 99,359 sq ft at 10125 Federal Drive, InterQuest",
+   "source": "https://crej.com/news/northrop-grumman-leases-99359-square-feet-in-interquest/",
+   "status": "Verified",
+   "note": "CREJ, 7 Sep 2020. Current occupancy assumed, not confirmed."
+  },
+  {
+   "claim": "Boeing had more than 1,500 Colorado employees at end of 2023; Colorado Springs sites on Wooten Rd, Tech Center Dr, Federal Dr and Schriever",
+   "source": "https://gazette.com/2024/11/20/boeing-to-lay-off-dozens-of-colorado-employees/",
+   "status": "Verified",
+   "note": "Gazette, 20 Nov 2024. Statewide."
+  },
+  {
+   "claim": "Raytheon to hire up to 700 in Colorado Springs",
+   "source": "https://raytheon.mediaroom.com/2015-09-02-Raytheon-expanding-in-Colorado-Springs",
+   "status": "Unresolved, left out",
+   "note": "First-party, but a 2015 hiring plan, not a current count. Staff set to null."
+  },
+  {
+   "claim": "Booz Allen has 400 employees in Colorado Springs",
+   "source": "https://www.builtincolorado.com/articles/booz-allen-hamilton-opens-aurora-office",
+   "status": "Verified",
+   "note": "Built In Colorado, 2019. 7 years old. Used with its date."
+  },
+  {
+   "claim": "MITRE has 180 Colorado Springs employees",
+   "source": "https://gazette.com/?p=1264544",
+   "status": "Unresolved, left out",
+   "note": "Gazette, 18 Aug 2010. Too old. Staff set to null."
+  },
+  {
+   "claim": "Microchip employs about 1,000 in Colorado; 238 Colorado Springs layoffs",
+   "source": "https://www.coloradopolitics.com/2025/03/05/hundreds-of-colorado-springs-microchip-employees-to-lose-jobs",
+   "status": "Verified",
+   "note": "5 Mar 2025. Pre-layoff figure, statewide. An older figure of 850 at the fab (coloradobiz) was not used."
+  },
+  {
+   "claim": "Keysight Colorado Springs address 1900 Garden of the Gods Road 80907-3423",
+   "source": "https://www.keysight.com/go/contactus",
+   "status": "Verified",
+   "note": "First-party contact page. The only phone is national toll-free, so none used."
+  },
+  {
+   "claim": "Philips IGT Colorado Springs at 9965 Federal Drive 80921",
+   "source": "scai.confex.com 2019 listing (search result)",
+   "status": "Unresolved, left out",
+   "note": "Not first-party and not opened. Put in addr with a flag in the row note."
+  },
+  {
+   "claim": "Amazon Colorado Springs fulfillment center code COS1 at 4222 Integration Loop",
+   "source": "taxjar.com / flexfulfillment.eu (search results)",
+   "status": "Corrected",
+   "note": "These lists call 4222 Integration Loop DEN4 and pair COS1 with Thornton. The code is unconfirmed. Addr uses the news-reported location instead."
+  },
+  {
+   "claim": "Amazon hiring 2,500 for the Colorado Springs center",
+   "source": "https://www.denvergazette.com/2021/06/09/amazon-hiring-2500-for-colorado-springs-distribution-center/",
+   "status": "Unresolved, left out",
+   "note": "Seen in search results only (2021 hiring plan). Amazon later declined to give a local count. Staff null."
+  },
+  {
+   "claim": "Scheels hired 415 people for its Colorado Springs store (about 60 transfers)",
+   "source": "https://www.denvergazette.com/2021/03/24/scheels-debuts-massive-outdoor-equipment-and-sporting-goods-store-in-colorado-56c040fe-bd1c-5720-8454-9cdfb0d1ac97",
+   "status": "Verified",
+   "note": "Gazette (Rich Laden), published March 24, 2021. Opening count, not current. KOAA's earlier piece said the plan was to hire 350."
+  },
+  {
+   "claim": "Scheels Colorado Springs is at 1226 Interquest Pkwy, 80921",
+   "source": "search listings of scheels.com and directories",
+   "status": "Verified",
+   "note": "Several listings agree; one directory showed 11226 (typo). scheels.com itself returned 403."
+  },
+  {
+   "claim": "Bass Pro Shops Colorado Springs hired 400 associates",
+   "source": "https://www.outdoorhub.com/?p=349983",
+   "status": "Verified",
+   "note": "Opening release, November 2013; stale."
+  },
+  {
+   "claim": "Bass Pro Colorado Springs address and phone",
+   "source": "https://stores.basspro.com/us/co/colorado-springs/13012-bass-pro-dr.html",
+   "status": "Verified",
+   "note": "From the company's own store page."
+  },
+  {
+   "claim": "DICK'S Chapel Hills store at 1710 Briar Gate Blvd, 719-264-1810",
+   "source": "https://stores.dickssportinggoods.com/co/colorado-springs/",
+   "status": "Verified",
+   "note": "From the company's own store list."
+  },
+  {
+   "claim": "DICK'S planned a House of Sport store at The Crest at Woodmen",
+   "source": "https://gazette.com/2024/11/06/dicks-sporting-goods-eyes-new-store-on-colorado-springs-north-side/",
+   "status": "Unresolved, left out",
+   "note": "This was a 2024 proposal; whether it was built is not confirmed. Mentioned in the note only."
+  },
+  {
+   "claim": "REI to hire 40 for its Colorado Springs expansion",
+   "source": "https://gazette.com/2020/10/26/rei-doubling-down-with-expansion-of-colorado-springs-store-e1a02d42-1250-11eb-bab2-d77a82d27bd3/",
+   "status": "Unresolved, left out",
+   "note": "This is incremental hiring, not total staff, so staff is null."
+  },
+  {
+   "claim": "MVEA: 100 of 135 employees based in Falcon",
+   "source": "https://newfalconherald.com/?p=17436",
+   "status": "Verified",
+   "note": "March 2014; stale. Another undated search snippet said 110 of 145; not opened, so not used."
+  },
+  {
+   "claim": "Walmart has 30,181 associates in Colorado",
+   "source": "search summary of corporate.walmart.com",
+   "status": "Unresolved, left out",
+   "note": "The opened page renders its numbers by script; the figure was not seen first-hand, and it is statewide anyway."
+  },
+  {
+   "claim": "Heuberger is the largest-volume Subaru dealer in the US",
+   "source": "dealer self-claim in search listings",
+   "status": "Unresolved, left out",
+   "note": "Self-reported, with no independent source."
+  },
+  {
+   "claim": "Heuberger raised over $1 million for local charities through Share the Love",
+   "source": "search snippet of bestbuysubaru.com",
+   "status": "Unresolved, left out",
+   "note": "Self-reported and undated."
+  },
+  {
+   "claim": "King Soopers Briargate store at 9225 N Union Blvd",
+   "source": "search listing of kingsoopers.com store page",
+   "status": "Verified",
+   "note": "Address matches a third-party listing; the own page timed out, so phone is withheld."
+  },
+  {
+   "claim": "Natural Grocers North Academy at 7298 N Academy Blvd, (719) 266-3127",
+   "source": "https://www.naturalgrocers.com/node/1156",
+   "status": "Verified",
+   "note": "From the company's own store page."
+  },
+  {
+   "claim": "Comcast, Verizon, Lumen have a large Colorado Springs staff",
+   "source": "searches (Gazette, Denver7, BizWest)",
+   "status": "Unresolved, left out",
+   "note": "No local office or headcount was documented. Comcast's Colorado cuts were in Centennial; Lumen's staff work from home or in Denver."
+  },
+  {
+   "claim": "Southern Hospitality / Bourbon Brothers is a Colorado Springs restaurant group with 100+ staff",
+   "source": "Gazette and SEC 2014-2015 items in search",
+   "status": "Unresolved, left out",
+   "note": "Only 2014-2015 material was found; current status unknown."
+  },
+  {
+   "claim": "A Colorado Springs home-services firm with 100+ staff",
+   "source": "searches",
+   "status": "Unresolved, left out",
+   "note": "No headcount found from first-party or news sources (Douglass Colony is based in Commerce City)."
+  },
+  {
+   "claim": "Peak Vista has over 700 employees",
+   "source": "https://www.peakvista.org/resources/career",
+   "status": "Verified",
+   "note": "Own careers page; undated. Third-party 564-1,063 ignored."
+  },
+  {
+   "claim": "St. Francis Hospital-Interquest: 10860 New Allegiance Dr, 719-757-7000",
+   "source": "https://www.mountain.commonspirit.org/node/455917",
+   "status": "Verified",
+   "note": ""
+  },
+  {
+   "claim": "Penrose-St. Francis current headcount",
+   "source": "https://epc-assets.elpasoco.com/wp-content/uploads/sites/18/2025/06/6.20.25-PH-ACFR-Final-REDUCED-SIZEAccessibilityCheckedJune2025.pdf",
+   "status": "Unresolved, left out",
+   "note": "ACFR principal-employers table shows 2,833 for 2015 only; not in 2024 top ten. Interquest page '201 caregivers' unclear scope."
+  },
+  {
+   "claim": "Children's Hospital Colorado Springs: 4090 Briargate Pkwy, 719-305-1234",
+   "source": "https://www.childrenscolorado.org/locations/colorado-springs-hospital/",
+   "status": "Verified",
+   "note": "Page also shows 719-305-1324 in one place; the link uses 1234."
+  },
+  {
+   "claim": "Children's Colorado Springs local headcount",
+   "source": "https://www.childrenscolorado.org/about/news/2020/may-2020/colorado-springs-hospital-first-birthday/",
+   "status": "Unresolved, left out",
+   "note": "No local figure published."
+  },
+  {
+   "claim": "AACU Cordera branch 9810 N Union Blvd; main line 719.593.8600",
+   "source": "https://www.aacu.com/locations/cordera-branch.html",
+   "status": "Verified",
+   "note": ""
+  },
+  {
+   "claim": "AACU staff count",
+   "source": "https://www.americanbanker.com/creditunions/news/air-academy-fcu-opens-10-million-new-headquarters",
+   "status": "Unresolved, left out",
+   "note": "Seen only in search snippets: 173 (American Banker, undated), about 142 (LeadIQ), 201-500 (Seamless). Not opened, conflicting."
+  },
+  {
+   "claim": "Security Service FCU Briargate branch at 1485 Kelly Johnson Blvd",
+   "source": "https://www.creditunionsonline.com/credit-union-1575-901098.html",
+   "status": "Unresolved, left out",
+   "note": "Third-party directory only; one guide said 3715 Briargate Pkwy. Kept in the row with a flag; confirm on ssfcu.org."
+  },
+  {
+   "claim": "Focus on the Family staff count",
+   "source": "https://ministrywatch.com/amp/focus-on-the-family-board-launches-national-search-for-successor/",
+   "status": "Unresolved, left out",
+   "note": "700 / 880 / 1,207 across sources."
+  },
+  {
+   "claim": "Compassion International about 900 local staff",
+   "source": "https://gazette.com/?p=1145306",
+   "status": "Verified",
+   "note": "True as of 21 Jul 2013 only; stale."
+  },
+  {
+   "claim": "The Broadmoor (about 2,700 staff, Gazette 2018)",
+   "source": "https://gazette.com/2018/06/19/one-day-at-the-broadmoor-2700-employees-2000-visitors-1-million-in-revenue/",
+   "status": "Unresolved, left out",
+   "note": "Left off the list: resort with its own tennis/racquet facilities, likely a competitor under the exclusion rule. Search snippet only."
+  },
+  {
+   "claim": "Major private employers list from city/county ACFR",
+   "source": "https://epc-assets.elpasoco.com/wp-content/uploads/sites/18/2025/06/6.20.25-PH-ACFR-Final-REDUCED-SIZEAccessibilityCheckedJune2025.pdf",
+   "status": "Verified",
+   "note": "2024 top ten is all military, government, UCHealth or CU; no private employer usable for this list. City ACFR PDF would not download."
+  }
+ ]
+}
