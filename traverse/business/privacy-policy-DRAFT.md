@@ -8,7 +8,7 @@
 
 **Last updated: [DATE]**
 
-This policy explains what Traverse Platforms LLC ("Traverse", "we", "us") collects, why, and what you can do about it. It covers three groups of people:
+This policy explains what Traverse Platforms LLC ("Traverse", "we", "us") collects, why, and what you can do about it. It covers the Traverse app, traverseplatforms.com, and the other apps Traverse runs for its clients, such as a client's sponsor desk. It covers three groups of people:
 
 1. **Visitors to traverseplatforms.com**, including anyone who books a demo.
 2. **Our clients and the people who use Traverse for them** (their admins, managers and crews).
@@ -40,6 +40,8 @@ Questions or requests: **privacy@traverseplatforms.com**, or (303) 596-9515.
 
 **Deposits clients take.** Clients can take deposits from homeowners through their own payment providers: Square, Stripe, or the pay links they add (for example Venmo, Cash App, PayPal or Zelle). Those payments go to the client under that provider's terms. We receive whether a deposit was paid, never card numbers.
 
+**Connecting QuickBooks.** A client can connect its own QuickBooks Online company (from Intuit) so that the app can create the customer and the invoice for a deal its people close, show the invoice's payment link, and read whether it has been paid. We send QuickBooks the customer's name, business name, email and the invoice lines, and receive back the invoice, its payment link and its paid status. Card and bank details are entered on Intuit's own payment page and never reach Traverse. The connection uses Intuit's sign-in and can be ended at any time in the app or in QuickBooks; we then delete the stored connection keys.
+
 **Connecting a mailbox (Google or Microsoft).** A client can connect its own email account so that quotes, signed agreements and receipts go to its customers from its own address. When it chooses "Sign in with Google" or "Sign in with Microsoft", we receive the account's email address and permission to **send** email on the client's behalf (Google's gmail.send scope; Microsoft's Mail.Send). We use that permission only to send the emails the client's own people start in the app. **We never read, search, store or delete anyone's email**, and we don't use it for advertising or to train any AI model. The access key is kept encrypted on our servers, for that client only, and is deleted when the client disconnects; the client can also remove our access at any time in its Google or Microsoft account. Traverse's use and transfer to any other app of information received from Google APIs will adhere to the [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy), including the Limited Use requirements.
 
 **Price lists a client uploads.** When a client chooses to import its price list, the file it uploads is sent to Anthropic, which provides the AI model that reads it, and only that file: no customer, homeowner or property information. The result is a draft the client reviews before anything is saved.
@@ -68,6 +70,7 @@ We do not sell the personal information of our website visitors or app users. We
 - **Google Workspace** carries our email.
 - **Stripe** processes subscription payments.
 - **Square or Stripe**, when a client connects its own account to take deposits, receives the payment details the homeowner enters there.
+- **Intuit (QuickBooks Online)**, when a client connects its own QuickBooks company, receives the customer and invoice details the client sends it and processes the payment on its own page.
 - **Twilio** sends text messages, when a client turns texting on; texts go from that client's own number.
 - **JobNimbus**, when a client connects it, receives the bookings the client sends it.
 - **Google or Microsoft**, when a client connects its mailbox, sends the client's emails (section 2).
@@ -122,6 +125,7 @@ If we change this policy, we will post the new version here with its date, and t
 | Signature record: signer's name, time, IP address and device | rounds.php signing (ip and ua kept with the signature), 2026-10-29 | Verified |
 | Clients' own deposit providers (Square, Stripe, pay links) | Setup › Payments tile ("Connect your own Square or Stripe for deposits"); pay links being built 2026-10-29 | Verified for Square and Stripe; **pay links live once built** |
 | Codes six digits, one phone + one tablet + one computer (three-device rule being built 2026-10-29), 500-door download cap, nightly backups | rounds.php; TASKS TR-10 | Verified |
+| QuickBooks connection (Traverse Sponsor Desk, Intuit app in development 30 Nov 2026) | Build plan | Verified against the build plan; code in progress |
 | Service providers listed | The app's integrations (SiteGround, Workspace, Stripe, Twilio, JobNimbus, phone lookups, map and radar tiles) | Verified against the code |
 | 45-day answer window, rights list | Colorado Privacy Act general shape | **Counsel to confirm** |
 | Retention of 24 months for bookings | Business choice, bracketed | **Matthew to decide** |
