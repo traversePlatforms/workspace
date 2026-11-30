@@ -187,6 +187,7 @@ function dlSave(array $b, string $me, string $role): array {
         if ($did !== '') { $D = $all['deals'][$did] ?? null; if (!$D || $D['id'] !== $id) return ['error' => 'No such proposal.', 'code' => 404]; if (!empty($D['signed'])) return ['error' => 'That proposal is signed. Make a new proposal to change it.', 'code' => 409]; }
         else { $did = 'd' . bin2hex(random_bytes(5)); $D = ['did' => $did, 'id' => $id, 'company' => (string) $R['name'], 'by' => $me, 'at' => $now, 'versions' => []]; }
         $v = count($D['versions']) + 1;
+        if ($v > 1 && function_exists('ctOnNewVersion')) ctOnNewVersion($did, $me);   /* a contract link out for the old version is voided (2026-11-30, desk-contracts.php) */
         $appr = null; if ($c['below']) $appr = $role === 'admin' && !defined('DESK_VIA') ? ['state' => 'ok', 'by' => $me, 'at' => $now, 'why' => 'Made by an admin'] : ['state' => 'wait', 'at' => $now];
         $ver = ['v' => $v, 'by' => $me, 'at' => $now, 'to' => clean($b['to'] ?? '', 120), 'note' => clean($b['note'] ?? '', 1200), 'pid' => bin2hex(random_bytes(5)), 'appr' => $appr] + $c;
         $D['versions'][] = $ver; $D['at'] = $now; $D['company'] = (string) $R['name']; $all['deals'][$did] = $D;
@@ -257,17 +258,21 @@ function dlSign(array $b, string $me): array {
         return ['ok' => true, 'D' => $D];
     });
     if (empty($res['ok'])) return $res;
-    $D = $res['D']; $ver = dlLast($D); $id = (string) $D['id'];
-    withLock(function () use ($D, $ver, $id, $me, $name, $title) {
+    $D = $res['D']; dlSignedCard($D, $me);
+    return ['ok' => true, 'did' => $D['did']];
+}
+/** a signed deal onto its card (the tablet's signing, and since 2026-11-30 a contract signed online): what they bought, Signed, the seller owns it */
+function dlSignedCard(array $D, string $me): void {
+    $ver = dlLast($D); foreach ($D['versions'] as $x) if ($x['v'] === (int) $D['signed']['v']) $ver = $x; $id = (string) $D['id']; $S = $D['signed'];
+    withLock(function () use ($D, $ver, $id, $me, $S) {
         $R = recs('sponsor')[$id] ?? null; if (!$R) return; $now = time();
-        $sg = ['lines' => dlLegacyLines($ver), 'total' => (int) round($ver['totals']['perYear'] / 100), 'start' => $ver['start'], 'months' => $ver['months'], 'who' => $name . ', ' . $title,
-            'note' => 'Signed on the desk (deal version ' . $ver['v'] . ', ' . DL_PLANS[$ver['plan']] . ').', 'did' => $D['did']];
+        $sg = ['lines' => dlLegacyLines($ver), 'total' => (int) round($ver['totals']['perYear'] / 100), 'start' => $ver['start'], 'months' => $ver['months'], 'who' => $S['name'] . ', ' . $S['title'],
+            'note' => (!empty($S['online']) ? 'Signed online (contract ' . $S['cid'] . ', ' : 'Signed on the desk (') . 'deal version ' . $ver['v'] . ', ' . DL_PLANS[$ver['plan']] . ').', 'did' => $D['did']];
         $rows = [['t' => 'signed', 'id' => $id, 'signed' => $sg, 'by' => $me, 'at' => $now]];
         if ($R['stage'] !== 'signed') $rows[] = rowStage('sponsor', $id, 'signed', $me, $now);
         if (in_array($me, owners('sponsor'), true) && ownerOpen((string) $R['owner'])) $rows[] = rowOwner('sponsor', $id, $me, $me, $now);
         commit('sponsor', $rows);
     });
-    return ['ok' => true, 'did' => $D['did']];
 }
 /** the kind of device and its browser, from the browser's own description (as the field app's rounds.php; an iPad on Safari says Mac) */
 function dlDevice(): string {

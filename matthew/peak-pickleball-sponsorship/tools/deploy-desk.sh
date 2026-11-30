@@ -1,7 +1,7 @@
 #!/bin/bash
 # Upload the Peak Sponsor Desk (2026-11-21, TASKS JV-APPS: written for J.A.R.V.I.S.'s own fixes, and used for its first deploy).
 #   bash matthew/peak-pickleball-sponsorship/tools/deploy-desk.sh <label> [--check] [--base <git rev>]
-# What goes: the page (index.html, sw.js and jv-chat.js, minified like before with shared/tools/minify-public.cjs), every api/*.php, the
+# What goes: the page (index.html, sw.js and jv-chat.js, minified like before with shared/tools/minify-public.cjs), every api/*.php, /peak-sign/index.php (30 Nov), the
 # chat code api/jv-lib.php (from shared/jv-chat/), and the J.A.R.V.I.S. server tool jv-tools/jv.php (beside public_html, never served).
 # Only files that differ from the live copy are sent. Before anything is sent, each live file must still be what git <base> (default HEAD)
 # would have uploaded, or what an earlier commit of that file would have (29 Nov: so commits made since the last deploy go up without
@@ -29,6 +29,7 @@ for f in index.html sw.js; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship
 L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min")
 for f in "$P"/app/api/*.php; do b=$(basename "$f"); L+=("$f|matthew/peak-pickleball-sponsorship/app/api/$b|$PUB/api/$b|copy"); done
 L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.php|copy" "$REPO/shared/jv-chat/jv.php|shared/jv-chat/jv.php|jv-tools/jv.php|copy")
+L+=("$P/app/peak-sign/index.php|matthew/peak-pickleball-sponsorship/app/peak-sign/index.php|public_html/peak-sign/index.php|copy")   # 30 Nov: the public contract signing page (it requires api/sign.php)
 # what git <base> would have uploaded
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   n=$(echo "$dst" | tr '/' '_')

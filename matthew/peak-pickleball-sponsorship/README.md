@@ -90,3 +90,35 @@ Matthew, 30 Nov: "Go ahead and build out 1-2-3-4. Have 5 be an internal thing wi
   through J.A.R.V.I.S.). His rates live only in the code (10% new, 5% renewal); nobody else's exist.
 - `php desk.php as` refuses every deal, payment and QuickBooks action. Tests: the "Sponsor deals" sections of `tests/desk-test.mjs`, with a
   stand-in for Intuit (`DESK_QBO_MOCK`). The add-on catalog seed is generated: `tools/build-add-ons.py` writes `app/api/deal-addons.php`.
+
+## Contracts: send to sign, sign online, the welcome package (built 2026-11-30 night)
+
+Matthew, 30 Nov: "when brandon selects packages and addons that it will automatically develop a form that can be sent that has all that
+information but all the company information of the company that is signing. And then automatically send it to them and some sort of welcome
+package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign.php` (the public page, at `/peak-sign/` through
+`app/peak-sign/index.php`), the page's `ctSendSheet()`, `ctLines()`, `ctPostSheet()`, `ctSettings()`.
+
+- **The agreement** (More, Proposals, admins): Tyler's contract uploaded (.docx, .pdf or .txt: its text comes into the box to check) or pasted,
+  with merge fields `{sponsor.legal_name} {sponsor.address} {sponsor.signer_name} {sponsor.signer_title} {sponsor.email} {sponsor.phone}
+  {sponsor.billing_email} {sponsor.website} {packages} {addons} {lines_table} {term} {start_date} {total} {first_payment} {schedule}
+  {peak.legal_name} {peak.signer} {date}`. Each save is a version; each contract keeps the version it was sent with. Until Tyler's contract
+  is in, version 0 is a marked PLACEHOLDER (it merges every field) and sending is refused: "Waiting on Peak's contract from Tyler." Also
+  refused while the template uses `{peak.legal_name}` with Peak's legal name blank, or `{peak.signer}` with Brandon's title blank ("[title]").
+  **Brandon signs for Peak** by default (Matthew, 30 Nov); his title is a setting.
+- **Send to sign** (a proposal's block, the Proposals page, or "Send it to sign by email" at the end of the builder): the contract filled from
+  the proposal and the card (name, website, phone, the contact; what was typed for that company last time), every detail editable, the
+  contract and the email previewed; ONE tap of Send = one desk email (dmSend: Peak Partnerships, the seller's signature and reply address,
+  Don't contact and the do-not-email list, no opt-out line, as tour confirmations) with a signed link. Links last 30 days (a setting), can be
+  voided, and are voided by sending again or by a new version of the proposal.
+- **The signing page**: the contract, the company's details to confirm (legal name, billing address, signer and title, billing email, phone,
+  an optional logo: png/svg/pdf up to 5 MB, kept 0600), a typed name, a drawn signature, I agree. Kept: name, title, time, IP and device.
+  The contract is filled again with what they entered; the signed PDF is made in plain PHP (`ctPdf`, `ctPngDecode`: no tools needed on the
+  server). The deal becomes Signed (`signed.online`, `signed.cid`, `signed.billing`: Take payment invoices the billing email), the card moves
+  to Signed, the seller and Matthew get an alert. "Peak countersigns" (OFF; Brandon decides) sends Brandon a countersign link first.
+- **After signing**: the signed copy (PDF link; the QuickBooks pay link when connected, else "we'll send your first invoice"; copying the seller
+  and Matthew if set) and the welcome package (wording: `mail/welcome-package-DRAFT.md`). OFF behind "Send the welcome package
+  automatically"; until then each is a Preview and send on the signed proposal. An email with a `[bracketed note]` never goes. Automatic ones
+  go by "Peak email", so replies are Matthew's (`inViaOf`); the seller's own go to the card.
+- `php desk.php as` refuses ctsend, ctvoid, ctpost, ctset, cttplsave, cttplread, ctfile. Nothing here reads or writes the commission.
+- Files: `peak-desk-data/deals/contracts.json`, `csig-*.png`, `cpsig-*.png`, `clogo-*`, `contract-*.pdf` (0600). Tests: the "Contracts"
+  sections of `tests/desk-test.mjs` (`DESK_SIGN_BASE` points the links at the test server). Screens: `reviews/2026-11-30-sponsor-deals/contracts/`.

@@ -1,0 +1,659 @@
+<?php
+/* Contracts: send to sign, sign online, the welcome package (2026-11-30, Matthew: "tyler is suppose to be sending me some contracts for these
+   sponsor stuff and what id like to do is have it so when brandon selects packages and addons that it will automatically develop a form that
+   can be sent that has all that information but all the company information of the company that is signing. And then automatically send it
+   to them and some sort of welcome package").
+
+   1. The template (More, Proposals; admins): Peak's sponsorship agreement as plain text with merge fields ({sponsor.legal_name},
+      {lines_table}, {total}, {peak.legal_name} ... CT_FIELDS). Uploaded (.docx, .pdf, .txt: the text is read out for the admin to check) or
+      pasted. Every save is a new version; each contract keeps the version it was sent with. Until Tyler's contract is in, the built-in
+      version 0 is a marked PLACEHOLDER that merges every field, and sending is refused ("Waiting on Peak's contract from Tyler.").
+   2. Send to sign (sellers and admins, on a proposal): the contract filled from the proposal (packages, add-ons, lines, term, schedule, totals)
+      and the company's details from the card (name, website, phone, the contact), which the seller can fill in or correct in a preview. ONE
+      tap of Send = one desk email from Peak Partnerships with the seller's signature to the signer (desk-email.php dmSend: Don't contact and
+      the do-not-email list, the desk's open image when that setting is on), carrying a signed link to the public signing page (sign.php,
+      /peak-sign/). Not an attachment. The link expires (30 days, a setting) and can be voided; sending again voids the old link, and so does
+      saving a new version of the proposal.
+   3. The signing page (sign.php): the full contract; the sponsor confirms or completes the company's details (legal name, billing address,
+      signer and title, billing email and phone, optionally a logo for signage: png, svg or pdf up to CT_LOGO_MAX, kept 0600), types their
+      name, draws a signature and ticks I agree. Kept: name, title, time, IP address and device (Traverse's privacy policy, "Signing an
+      agreement online"). The contract is filled again with what they entered and a signed PDF is made here (ctPdf: plain PHP, no tools on the
+      server needed; the signature PNG is decoded and drawn on white). The proposal becomes Signed (deals.json, the same record the tablet
+      signing makes, so Take payment and the rest work as before), the card moves to Signed, and the seller and Matthew get an alert.
+      Optional: "Peak countersigns" (OFF): the countersigner gets a link (the server's own mailbox) and the deal is final only once they sign.
+   4. After signing: the signed copy (a link to the PDF; the QuickBooks pay link when QuickBooks is connected, else "we'll send your first
+      invoice"), copying the seller (their reply address) and Matthew (if set), and the welcome package. OFF by default behind "Send the
+      welcome package automatically" (admins), wording Matthew approves first (mail/welcome-package-DRAFT.md). Until then the seller sends
+      each by hand from the signed proposal, with a preview. Automatic ones go by "Peak email", so their replies are Matthew's (desk-inbox.php
+      inViaOf); the seller's own go to the card. A [bracketed placeholder] in an email stops it.
+   J.A.R.V.I.S. (desk.php as) is refused every send, the settings and the template. Nothing here touches Matthew's commission.
+   Files in DATA_DIR/deals/ (0700): contracts.json (templates, settings, contracts), csig-<cid>.png, clogo-<cid>.<ext>, contract-<cid>.pdf (0600). */
+declare(strict_types=1);
+if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+
+const CT_BASE = 'https://traverseplatforms.com/peak-sign/';
+const CT_WAIT = 'Waiting on Peak’s contract from Tyler.';
+const CT_LOGO_MAX = 5 * 1048576;
+/* Brandon is in charge of Peak's signing (Matthew, 30 Nov): the default {peak.signer}, and who gets the countersign link when "Peak countersigns"
+   is on (OFF by default; Brandon decides). His title is an admin setting; until it is typed the contract says [title] and nothing is sent. */
+const CT_SIGNER = 'Brandon Long';
+const CT_SIGNER_EMAIL = 'brandonlong@peakpickleball.us';
+const CT_SP = ['legal_name' => 'Legal business name', 'address' => 'Billing address', 'signer_name' => 'Signer’s name', 'signer_title' => 'Signer’s title',
+    'email' => 'Signer’s email', 'phone' => 'Phone', 'billing_email' => 'Billing email', 'website' => 'Website'];
+const CT_MUST = ['legal_name', 'address', 'signer_name', 'signer_title', 'billing_email', 'phone'];   /* the sponsor completes these to sign */
+const CT_FIELDS = ['sponsor.legal_name', 'sponsor.address', 'sponsor.signer_name', 'sponsor.signer_title', 'sponsor.email', 'sponsor.phone', 'sponsor.billing_email', 'sponsor.website',
+    'packages', 'addons', 'lines_table', 'term', 'start_date', 'total', 'first_payment', 'schedule', 'peak.legal_name', 'peak.signer', 'date'];
+const CT_WFIELDS = ['first', 'company', 'bought', 'term', 'start_date', 'total', 'first_payment', 'logo_line', 'invoice_line', 'perks_line'];
+const CT_PEAK_SIG = "Peak Partnerships\nPeak Pickleball\npartnerships@peakpickleball.us\n(719) 377-4725";   /* the automatic emails' signature */
+const CT_PLACEHOLDER = "[PLACEHOLDER: Peak Pickleball’s sponsorship agreement goes here. Tyler is sending Peak’s own contracts; an admin puts the wording in More, Proposals, Sponsorship agreement. The desk will not send a contract while this text is here.]\n\n"
+    . "SPONSORSHIP AGREEMENT (sample wording to test the fields, not a contract)\n\n"
+    . "Date: {date}\n\nThis agreement is between {peak.legal_name} (\"Peak\") and {sponsor.legal_name} (\"Sponsor\"), {sponsor.address}. Website: {sponsor.website}.\n\n"
+    . "Sponsor contact: {sponsor.signer_name}, {sponsor.signer_title}, {sponsor.email}, {sponsor.phone}. Invoices go to {sponsor.billing_email}.\n\n"
+    . "1. What the Sponsor buys\nPackages: {packages}\nAdd-ons: {addons}\n\n{lines_table}\n\n"
+    . "2. Term\n{term}, starting {start_date}.\n\n"
+    . "3. Payment\nTotal: {total}. First payment at signing: {first_payment}.\n{schedule}\n\n"
+    . "4. Signatures\nFor Peak: {peak.signer}\nFor the Sponsor: {sponsor.signer_name}, {sponsor.signer_title}";
+
+/* ---- the file ---- */
+function ctAll(): array { $j = dlJ('contracts.json', []); return ['tpl' => is_array($j['tpl'] ?? null) ? $j['tpl'] : [], 'set' => is_array($j['set'] ?? null) ? $j['set'] : [], 'c' => is_array($j['c'] ?? null) ? $j['c'] : []]; }
+function ctSave(array $A): bool { return dlW('contracts.json', $A); }
+function ctNow(): int { return bkNow(); }
+function ctBase(): string { $e = bkTest() ? (string) getenv('DESK_SIGN_BASE') : ''; return $e !== '' ? $e : CT_BASE; }
+
+/* ---- the template ---- */
+function ctTpl(?array $A = null, ?int $v = null): array {
+    $A ??= ctAll(); $L = $A['tpl'];
+    if ($v !== null) { foreach ($L as $t) if ((int) $t['v'] === $v) return $t + ['placeholder' => ctIsPh((string) $t['text'])]; if ($v !== 0) return ['v' => $v, 'text' => '', 'placeholder' => true]; }
+    if ($v === null && $L) { $t = $L[count($L) - 1]; return $t + ['placeholder' => ctIsPh((string) $t['text'])]; }
+    return ['v' => 0, 'text' => CT_PLACEHOLDER, 'by' => 'built in', 'at' => 0, 'src' => 'seed', 'placeholder' => true];
+}
+function ctIsPh(string $t): bool { return trim($t) === '' || stripos($t, '[PLACEHOLDER') !== false; }
+/** '' when the template's fields are all known, else what is wrong */
+function ctTplCheck(string $t): string {
+    if (trim($t) === '') return 'The agreement is empty.';
+    if (mb_strlen($t) > 80000) return 'Keep the agreement under 80,000 characters.';
+    if (preg_match_all('/\{([^{}\n]{1,60})\}/', $t, $m)) foreach ($m[1] as $f) if (!in_array($f, CT_FIELDS, true)) return '{' . $f . '} is not one of the fields. The fields are {' . implode('}, {', CT_FIELDS) . '}.';
+    return '';
+}
+function ctTplSave(array $b, string $me): array {
+    $t = trim(str_replace(["\r\n", "\r"], "\n", (string) ($b['text'] ?? ''))); $why = ctTplCheck($t); if ($why !== '') return ['error' => $why];
+    $src = in_array($b['src'] ?? '', ['docx', 'pdf', 'txt', 'paste'], true) ? (string) $b['src'] : 'paste'; $name = clean($b['name'] ?? '', 120);
+    return dlLock(function () use ($t, $src, $name, $me) {
+        $A = ctAll(); $cur = ctTpl($A); if ($A['tpl'] && (string) $cur['text'] === $t) return ['ok' => true, 'v' => (int) $cur['v'], 'same' => true];
+        $v = (int) $cur['v'] + 1; $A['tpl'][] = ['v' => $v, 'text' => $t, 'by' => $me, 'at' => ctNow(), 'src' => $src, 'name' => $name];
+        if (!ctSave($A)) return ['error' => 'The agreement could not be saved.', 'code' => 500];
+        dlLog(['t' => 'ct-template', 'v' => $v, 'by' => $me, 'src' => $src, 'placeholder' => ctIsPh($t)]); return ['ok' => true, 'v' => $v, 'placeholder' => ctIsPh($t)];
+    });
+}
+/** the text of an uploaded .docx, .pdf or .txt (nothing is saved: the admin checks it, adds the fields, then saves) */
+function ctTplRead(array $b): array {
+    $name = strtolower(clean($b['name'] ?? '', 160)); $raw = base64_decode((string) ($b['file'] ?? ''), true);
+    if ($raw === false || $raw === '') return ['error' => 'That file did not come through.'];
+    if (strlen($raw) > 8 * 1048576) return ['error' => 'Keep the file under 8 MB.'];
+    if (substr($raw, 0, 2) === 'PK') { $x = ctZipEntry($raw, 'word/document.xml'); if ($x === null) return ['error' => 'That does not look like a Word (.docx) file. Save it as .docx, or paste the text.']; $text = ctDocxText($x); $src = 'docx'; }
+    elseif (substr($raw, 0, 5) === '%PDF-') { $text = ctPdfText($raw); if ($text === null) return ['error' => 'The text could not be read out of that PDF. Copy the text from it and paste it instead.']; $src = 'pdf'; }
+    elseif (preg_match('//u', $raw) && !preg_match('/[\x00-\x08\x0E-\x1F]/', $raw)) { $text = $raw; $src = 'txt'; }
+    else return ['error' => 'Upload a .docx, a .pdf or a .txt file, or paste the text.'];
+    $text = trim((string) preg_replace("/\n{3,}/", "\n\n", str_replace(["\r\n", "\r", "\f"], "\n", $text)));
+    if ($text === '') return ['error' => 'There was no text in that file' . ($src === 'pdf' ? ' (a scanned PDF has none). Paste the text instead.' : '.')];
+    return ['ok' => true, 'text' => mb_substr($text, 0, 80000), 'src' => $src, 'name' => $name];
+}
+/** one file out of a zip (a .docx), stored or deflated */
+function ctZipEntry(string $zip, string $want): ?string {
+    $e = strrpos($zip, "PK\x05\x06"); if ($e === false || $e + 22 > strlen($zip)) return null;
+    $n = unpack('v', substr($zip, $e + 10, 2))[1]; $off = unpack('V', substr($zip, $e + 16, 4))[1];
+    for ($i = 0; $i < $n && $off + 46 <= strlen($zip); $i++) {
+        if (substr($zip, $off, 4) !== "PK\x01\x02") return null;
+        $h = unpack('vmethod/vtime/vdate/Vcrc/Vcsize/Vusize/vnlen/velen/vclen/vdisk/viattr/Veattr/Vlh', substr($zip, $off + 10, 36));
+        $nm = substr($zip, $off + 46, $h['nlen']); $off += 46 + $h['nlen'] + $h['elen'] + $h['clen'];
+        if ($nm !== $want) continue;
+        $lh = $h['lh']; if (substr($zip, $lh, 4) !== "PK\x03\x04") return null;
+        $l = unpack('vnlen/velen', substr($zip, $lh + 26, 4)); $data = substr($zip, $lh + 30 + $l['nlen'] + $l['elen'], $h['csize']);
+        if ($h['usize'] > 40 * 1048576) return null;
+        if ($h['method'] === 0) return $data;
+        if ($h['method'] === 8) { $x = @gzinflate($data); return $x === false ? null : $x; }
+        return null;
+    }
+    return null;
+}
+function ctDocxText(string $xml): string {
+    $x = (string) preg_replace('~<w:tab\b[^>]*/>~', "\t", $xml); $x = (string) preg_replace('~<w:(br|cr)\b[^>]*/>~', "\n", $x); $x = (string) preg_replace('~</w:p>~', "\n", $x);
+    $x = (string) preg_replace('~<w:instrText\b.*?</w:instrText>~s', '', $x);
+    return html_entity_decode(strip_tags($x), ENT_QUOTES | ENT_XML1, 'UTF-8');
+}
+/** a PDF's text: pdftotext where it is installed, else Ghostscript's text device (the server has gs); null when neither reads it */
+function ctPdfText(string $pdf): ?string {
+    $tmp = tempnam(sys_get_temp_dir(), 'ctpdf'); if ($tmp === false) return null; file_put_contents($tmp, $pdf);
+    try {
+        foreach ([['/usr/bin/pdftotext', '-layout', '-enc', 'UTF-8', $tmp, '-'], ['/usr/local/bin/pdftotext', '-layout', '-enc', 'UTF-8', $tmp, '-'], ['/usr/bin/gs', '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=txtwrite', '-sOutputFile=-', $tmp], ['/bin/gs', '-q', '-dNOPAUSE', '-dBATCH', '-dSAFER', '-sDEVICE=txtwrite', '-sOutputFile=-', $tmp]] as $cmd) {
+            if (!is_executable($cmd[0])) continue;
+            $p = proc_open($cmd, [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pp); if (!is_resource($p)) continue;
+            fclose($pp[0]); $o = (string) stream_get_contents($pp[1]); fclose($pp[1]); fclose($pp[2]); $rc = proc_close($p);
+            if ($rc === 0 && trim($o) !== '') return mb_convert_encoding($o, 'UTF-8', 'UTF-8');
+        }
+        return null;
+    } finally { @unlink($tmp); }
+}
+
+/* ---- the settings (admins) ---- */
+function ctWelcomeDefaults(): array {
+    return [
+        'subject' => 'Welcome to Peak Pickleball, {company}',
+        'body' => "Hi {first},\n\nThank you for sponsoring Peak Pickleball. We're glad to have {company} with us.\n\nWhat you have with us:\n{bought}\n{term}, starting {start_date}. Total {total}.\n\n"
+            . "What happens next:\n1. Your signage and artwork. {logo_line} [Who at Peak handles the artwork, and how long signs take to go up: Brandon or Tyler to fill in.]\n"
+            . "2. A kickoff call. [When and who sets it up: Brandon to fill in.]\n3. Your first payment ({first_payment}). {invoice_line}\n{perks_line}\n"
+            . "Who to contact: reply to this email, or write to partnerships@peakpickleball.us.\n\n"
+            . "How to reach Peak:\nPeak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920\n(719) 377-4725\nThe entrance is from the parking lot off Jamboree Drive; there is no way in from inside Chapel Hills Mall.\n\nThanks again,",
+        'perks' => 'Member deal code: [How the member deal code in your package is set up and shared with Peak members: Brandon or Tyler to fill in.]',
+    ];
+}
+function ctConf(?array $A = null): array {
+    $s = ($A ?? ctAll())['set']; $d = ctWelcomeDefaults(); $w = is_array($s['welcome'] ?? null) ? $s['welcome'] : [];
+    $words = []; foreach ($d as $k => $v) $words[$k] = is_string($w[$k] ?? null) && trim($w[$k]) !== '' ? (string) $w[$k] : $v;
+    return ['auto' => !empty($s['auto']), 'countersign' => !empty($s['countersign']), 'csName' => (string) ($s['csName'] ?? CT_SIGNER), 'csEmail' => (string) ($s['csEmail'] ?? CT_SIGNER_EMAIL),
+        'ccMatthew' => (string) ($s['ccMatthew'] ?? ''), 'peakLegal' => (string) ($s['peakLegal'] ?? ''), 'peakSigner' => (string) ($s['peakSigner'] ?? CT_SIGNER), 'peakTitle' => (string) ($s['peakTitle'] ?? ''),
+        'days' => max(1, min(90, (int) ($s['days'] ?? 30))), 'welcome' => $words, 'wcustom' => $words !== $d, 'by' => (string) ($s['by'] ?? ''), 'at' => (int) ($s['at'] ?? 0),
+        'autoBy' => (string) ($s['autoBy'] ?? ''), 'autoAt' => (int) ($s['autoAt'] ?? 0)];
+}
+function ctSetSave(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $A = ctAll(); $s = $A['set']; $now = ctNow();
+        foreach (['csName' => 80, 'peakLegal' => 160, 'peakSigner' => 120, 'peakTitle' => 100] as $k => $n) if (array_key_exists($k, $b)) $s[$k] = clean($b[$k], $n);
+        foreach (['csEmail', 'ccMatthew'] as $k) if (array_key_exists($k, $b)) { $e = strtolower(clean($b[$k], 160)); if ($e !== '' && !filter_var($e, FILTER_VALIDATE_EMAIL)) return ['error' => ($k === 'csEmail' ? 'The countersigner’s' : 'Matthew’s copy') . ' email does not look right.']; $s[$k] = $e; }
+        if (array_key_exists('days', $b)) { $d = (int) $b['days']; if ($d < 1 || $d > 90) return ['error' => 'A signing link lasts 1 to 90 days.']; $s['days'] = $d; }
+        if (array_key_exists('countersign', $b)) { $s['countersign'] = !empty($b['countersign']); if ($s['countersign'] && !filter_var((string) ($s['csEmail'] ?? CT_SIGNER_EMAIL), FILTER_VALIDATE_EMAIL)) return ['error' => 'Type who countersigns, and their email, first.']; }
+        if (is_array($b['welcome'] ?? null)) {
+            $w = []; foreach (ctWelcomeDefaults() as $k => $v) $w[$k] = trim(str_replace("\r", '', (string) ($b['welcome'][$k] ?? '')));
+            foreach ($w as $k => $v) { if ($v === '' && $k !== 'perks') return ['error' => 'The welcome email’s ' . ($k === 'subject' ? 'subject' : 'words') . ' can’t be empty.'];
+                if (preg_match_all('/\{([^{}\n]{1,40})\}/', $v, $m)) foreach ($m[1] as $f) if (!in_array($f, CT_WFIELDS, true)) return ['error' => '{' . $f . '} is not one of the welcome fields: {' . implode('}, {', CT_WFIELDS) . '}.']; }
+            if (mb_strlen($w['body']) > 5000 || mb_strlen($w['subject']) > 160) return ['error' => 'Keep the welcome email under 5,000 characters and its subject under 160.'];
+            if ($w !== ($s['welcome'] ?? null)) { $s['welcome'] = $w; $s['wby'] = $me; $s['wat'] = $now; }
+        }
+        if (array_key_exists('auto', $b)) { $on = !empty($b['auto']); if ($on !== !empty($s['auto'])) { $s['autoBy'] = $me; $s['autoAt'] = $now; } $s['auto'] = $on; }
+        $s['by'] = $me; $s['at'] = $now; $A['set'] = $s;
+        if (!ctSave($A)) return ['error' => 'Not saved.', 'code' => 500];
+        dlLog(['t' => 'ct-settings', 'by' => $me, 'keys' => array_values(array_intersect(array_keys($b), ['auto', 'countersign', 'csName', 'csEmail', 'ccMatthew', 'peakLegal', 'peakSigner', 'peakTitle', 'days', 'welcome']))]);
+        return ['ok' => true];
+    });
+}
+
+/* ---- filling it in ---- */
+function ctMoney(int $c): string { return dlUsd($c); }
+function ctDay(string $d): string { return okDay($d) ? date('F j, Y', (int) strtotime($d)) : $d; }
+/** the sponsor's details as typed (cleaned; '' for anything missing) */
+function ctFieldsIn($in): array {
+    $o = []; $in = is_array($in) ? $in : [];
+    foreach (CT_SP as $k => $_) { $v = $k === 'address' ? trim(preg_replace('/[ \t]+/', ' ', str_replace("\r", '', (string) ($in[$k] ?? ''))) ?? '') : clean($in[$k] ?? '', 200); $o[$k] = mb_substr($v, 0, 300); }
+    foreach (['email', 'billing_email'] as $k) $o[$k] = strtolower($o[$k]);
+    return $o;
+}
+/** the values of every field for one proposal version and these details */
+function ctVals(array $D, array $ver, array $f, array $conf, int $when): array {
+    $blank = '________________'; $v = [];
+    foreach (CT_SP as $k => $_) $v['sponsor.' . $k] = trim((string) ($f[$k] ?? '')) !== '' ? (string) $f[$k] : $blank;
+    $nm = fn(array $l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'];
+    $pk = array_map($nm, array_values(array_filter($ver['lines'], fn($l) => $l['kind'] === 'pk')));
+    $ad = array_map($nm, array_values(array_filter($ver['lines'], fn($l) => $l['kind'] !== 'pk')));
+    $v['packages'] = $pk ? implode(', ', $pk) : 'None'; $v['addons'] = $ad ? implode(', ', $ad) : 'None';
+    $rows = []; foreach ($ver['lines'] as $l) $rows[] = '- ' . $nm($l) . ': ' . dlPerText($l) . '; ' . ctMoney((int) $l['value']) . ' over the term';
+    $rows[] = 'Total: ' . ctMoney((int) $ver['totals']['total']) . ' (' . ctMoney((int) $ver['totals']['perYear']) . ' a year' . ((int) $ver['totals']['once'] ? ', ' . ctMoney((int) $ver['totals']['once']) . ' one-time' : '') . ')';
+    $v['lines_table'] = implode("\n", $rows);
+    $v['term'] = (int) $ver['months'] . ' months'; $v['start_date'] = ctDay((string) $ver['start']); $v['total'] = ctMoney((int) $ver['totals']['total']);
+    $v['first_payment'] = ctMoney((int) $ver['totals']['first']);
+    $s = [DL_PLANS[$ver['plan']] . ', ' . count($ver['schedule']) . ' payment' . (count($ver['schedule']) === 1 ? '' : 's') . ':'];
+    foreach ($ver['schedule'] as $p) $s[] = '- ' . ($p['date'] === '' ? 'At signing' . (!empty($ver['deposit']) ? ' (deposit)' : '') : ctDay((string) $p['date'])) . ': ' . ctMoney((int) $p['amount']);
+    $v['schedule'] = implode("\n", $s);
+    $v['peak.legal_name'] = $conf['peakLegal'] !== '' ? $conf['peakLegal'] : $blank;
+    $v['peak.signer'] = ($conf['countersign'] && $conf['csName'] !== '' ? $conf['csName'] : ($conf['peakSigner'] !== '' ? $conf['peakSigner'] : $blank)) . ', ' . ($conf['peakTitle'] !== '' ? $conf['peakTitle'] : '[title]');
+    $v['date'] = date('F j, Y', $when);
+    return $v;
+}
+function ctMerge(string $text, array $vals): string { return (string) preg_replace_callback('/\{([a-z_.]{1,40})\}/', fn($m) => array_key_exists($m[1], $vals) ? (string) $vals[$m[1]] : $m[0], $text); }
+/** why this template can't go out yet with these settings, or '' */
+function ctBlock(array $tpl, array $conf): string {
+    if ($tpl['placeholder']) return CT_WAIT;
+    if (str_contains((string) $tpl['text'], '{peak.legal_name}') && $conf['peakLegal'] === '') return 'Peak’s legal name is not set yet. An admin types it in More, Proposals, Sponsorship agreement.';
+    if (str_contains((string) $tpl['text'], '{peak.signer}') && $conf['peakSigner'] === '' && !($conf['countersign'] && $conf['csName'] !== '')) return 'Who signs for Peak is not set yet. An admin types it in More, Proposals, Sponsorship agreement.';
+    if (str_contains((string) $tpl['text'], '{peak.signer}') && $conf['peakTitle'] === '') return 'Brandon’s title for Peak’s signature is not set yet ([title]). An admin types it in More, Proposals, Sponsorship agreement.';
+    return '';
+}
+
+/* ---- the contracts ---- */
+function ctTok(array $c, string $what): string { return substr(hash_hmac('sha256', 'ct|' . $what . '|' . $c['cid'] . '|' . (int) $c['at'], dlKey()), 0, 32); }
+function ctUrl(array $c): string { return ctBase() . '?c=' . $c['cid'] . '&token=' . ctTok($c, 'sign'); }
+function ctPdfUrl(array $c): string { return ctBase() . '?pdf=' . $c['cid'] . '&token=' . ctTok($c, 'pdf'); }
+function ctCsUrl(array $c): string { return ctBase() . '?cs=' . $c['cid'] . '&token=' . ctTok($c, 'cs'); }
+/** sent | void | expired | countersign | signed */
+function ctState(array $c): string { $s = (string) ($c['state'] ?? 'sent'); return $s === 'sent' && (int) $c['exp'] < ctNow() ? 'expired' : $s; }
+function ctLastFields(string $id, array $A): array { $best = null; foreach ($A['c'] as $c) if ($c['id'] === $id && (!$best || $c['at'] > $best['at'])) $best = $c; return $best ? (array) ($best['signed']['fields'] ?? $best['fields'] ?? []) : []; }
+/** the company's details as the card has them: name, website, phone, the best contact */
+function ctFromCard(array $R, array $A): array {
+    $p = null; foreach (function_exists('people') ? people('sponsor', $R) : ($R['people'] ?? []) as $x) if (!empty($x['email']) && ($x['name'] ?? '') !== 'general inbox') { if (!$p || !empty($x['best'])) $p = $x; if (!empty($x['best'])) break; }
+    $f = ['legal_name' => (string) $R['name'], 'address' => '', 'signer_name' => (string) ($p['name'] ?? ''), 'signer_title' => (string) ($p['role'] ?? ''), 'email' => strtolower((string) ($p['email'] ?? '')),
+        'phone' => (string) ($p['phone'] ?? '') ?: (string) ($R['phone'] ?? ''), 'billing_email' => '', 'website' => (string) ($R['site'] ?? '')];
+    foreach (ctLastFields((string) $R['id'], $A) as $k => $v) if (isset(CT_SP[$k]) && trim((string) $v) !== '') $f[$k] = (string) $v;   /* what was typed for this company last time */
+    return ctFieldsIn($f);
+}
+/** the proposal a contract can be sent for: [D, last version, R] or an error */
+function ctDealFor(string $did): array {
+    $D = dlAll()[$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+    if (!empty($D['signed'])) return ['error' => 'That proposal is already signed.', 'code' => 409];
+    $ver = dlLast($D); $a = $ver['appr'] ?? null;
+    if ($a && $a['state'] === 'wait') return ['error' => 'This proposal needs Matthew’s OK on the price before it can be sent to sign.', 'code' => 409];
+    if ($a && $a['state'] === 'no') return ['error' => 'Matthew declined this price. Change the proposal first.', 'code' => 409];
+    $R = recs('sponsor')[$D['id']] ?? null; if (!$R || !empty($R['off'])) return ['error' => 'That company is off the desk.', 'code' => 404];
+    return [$D, $ver, $R];
+}
+function ctFirst(string $name): string { return tmFirst($name, ''); }
+/** the email that carries the link */
+function ctSendWords(array $D, array $ver, array $f, string $url, int $exp): array {
+    $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $ver['lines']));
+    $co = trim($f['legal_name']) !== '' ? $f['legal_name'] : (string) $D['company'];
+    return ['subject' => 'Your Peak Pickleball sponsorship agreement to sign',
+        'text' => 'Hi ' . ctFirst($f['signer_name']) . ",\n\nHere is " . $co . '’s sponsorship agreement with Peak Pickleball to review and sign: ' . $what . ', ' . ctMoney((int) $ver['totals']['total']) . ' over ' . (int) $ver['months'] . " months.\n\n"
+            . "Review and sign it here:\n" . $url . "\n\nOn that page you can fill in or correct your company’s details before you sign. The link works until " . date('F j, Y', $exp) . ".\n\nIf anything looks wrong, reply to this email.\n\nThanks,"];
+}
+/** Send to sign, the preview: the details from the card (or typed), what is missing, the contract and the email as they would go */
+function ctPrep(array $b, string $me): array {
+    $x = ctDealFor((string) ($b['did'] ?? '')); if (isset($x['error'])) return $x; [$D, $ver, $R] = $x;
+    $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A);
+    $f = ctFromCard($R, $A); if (is_array($b['fields'] ?? null)) $f = ctFieldsIn($b['fields']);
+    $now = ctNow(); $exp = $now + $conf['days'] * 86400;
+    $open = null; foreach ($A['c'] as $c) if ($c['did'] === $D['did'] && in_array(ctState($c), ['sent', 'countersign'], true)) $open = ctCard($c);
+    $m = ctSendWords($D, $ver, $f, ctBase() . '?c=…', $exp); $mine = dmMine($me);
+    $to = $f['email']; $can = filter_var($to, FILTER_VALIDATE_EMAIL) ? dmMayGet($R, $to) : 'type the signer’s email';
+    return ['ok' => true, 'fields' => $f, 'labels' => CT_SP, 'need' => array_values(array_filter(array_keys(CT_SP), fn($k) => $k !== 'website' && trim($f[$k]) === '')), 'must' => CT_MUST,
+        'text' => ctMerge((string) $tpl['text'], ctVals($D, $ver, $f, $conf, $now)), 'tv' => (int) $tpl['v'], 'placeholder' => $tpl['placeholder'], 'block' => ctBlock($tpl, $conf),
+        'email' => ['subject' => $m['subject'], 'text' => rtrim($m['text']) . "\n" . $mine['sig'], 'from' => dmOut(false, $me)['from'], 'replyto' => $mine['replyto']], 'can' => $can, 'days' => $conf['days'],
+        'exp' => $exp, 'v' => (int) $ver['v'], 'open' => $open, 'deskmail' => dmConf()['on']];
+}
+/** void every open link of one proposal (inside the deals lock): sending again, or a new version of the proposal */
+function ctVoidOpen(array &$A, string $did, string $by, string $why): int {
+    $n = 0; foreach ($A['c'] as $k => $c) if ($c['did'] === $did && in_array((string) ($c['state'] ?? 'sent'), ['sent'], true)) { $A['c'][$k]['state'] = 'void'; $A['c'][$k]['void'] = ['by' => $by, 'at' => ctNow(), 'why' => $why]; $n++; }
+    return $n;
+}
+/** desk-deals.php dlSave calls this inside its lock when a proposal gets a new version: the old link would show old terms */
+function ctOnNewVersion(string $did, string $by): void {
+    $A = ctAll(); if (ctVoidOpen($A, $did, $by, 'the proposal changed (a new version)')) { ctSave($A); dlLog(['t' => 'ct-void', 'did' => $did, 'by' => $by, 'why' => 'new version']); }
+}
+/** Send: ONE email (the seller's one tap), from Peak Partnerships with the seller's signature, with the link. Never without the tap. */
+function ctSend(array $b, string $me): array {
+    $x = ctDealFor((string) ($b['did'] ?? '')); if (isset($x['error'])) return $x; [$D, $ver, $R] = $x;
+    if ((int) ($b['v'] ?? 0) !== (int) $ver['v']) return ['error' => 'The proposal changed since this was opened (now version ' . $ver['v'] . '). Look at the new one and send that.', 'code' => 409];
+    $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A); $why = ctBlock($tpl, $conf); if ($why !== '') return ['error' => $why, 'code' => 409];
+    $f = ctFieldsIn($b['fields'] ?? []); $to = $f['email'];
+    if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['error' => 'Type the signer’s email: the link goes there.'];
+    if (!dmConf()['on']) return ['error' => 'Desk emails are off. They turn on once Matthew says go.', 'code' => 409];
+    $no = dmMayGet($R, $to); if ($no !== '') return ['error' => 'Not sent: ' . $no . '.', 'code' => 409];
+    $now = ctNow(); $cid = 'c' . bin2hex(random_bytes(5));
+    $c = ['cid' => $cid, 'did' => $D['did'], 'v' => (int) $ver['v'], 'id' => (string) $D['id'], 'company' => (string) $R['name'], 'tv' => (int) $tpl['v'], 'by' => $me, 'at' => $now,
+        'exp' => $now + $conf['days'] * 86400, 'to' => $to, 'fields' => $f, 'state' => 'sent', 'views' => [], 'text' => ctMerge((string) $tpl['text'], ctVals($D, $ver, $f, $conf, $now))];
+    $res = dlLock(function () use ($c, $me) {
+        $A = ctAll(); $n = ctVoidOpen($A, $c['did'], $me, 'sent again'); $A['c'][$c['cid']] = $c;
+        if (!ctSave($A)) return ['error' => 'The contract could not be saved.', 'code' => 500];
+        dlLog(['t' => 'ct-send', 'cid' => $c['cid'], 'did' => $c['did'], 'v' => $c['v'], 'tv' => $c['tv'], 'by' => $me, 'to' => $c['to'], 'voided' => $n]); return ['ok' => true, 'voided' => $n];
+    });
+    if (empty($res['ok'])) return $res;
+    $m = ctSendWords($D, $ver, $f, ctUrl($c), (int) $c['exp']);
+    $mx = dmSend('sponsor', $R, ['to' => $to, 'name' => $f['signer_name'], 'subject' => $m['subject'], 'text' => $m['text']], $me, ['tx' => 1]);
+    dlLock(function () use ($cid, $mx) { $A = ctAll(); if (!isset($A['c'][$cid])) return; $A['c'][$cid]['mail'] = ['ok' => !empty($mx['ok']), 'state' => (string) ($mx['state'] ?? ''), 'ref' => (string) ($mx['ref'] ?? ''), 'why' => (string) ($mx['why'] ?? $mx['error'] ?? '')];
+        if (empty($mx['ok'])) { $A['c'][$cid]['state'] = 'void'; $A['c'][$cid]['void'] = ['by' => 'the desk', 'at' => ctNow(), 'why' => 'the email was not sent']; } ctSave($A); });
+    if (empty($mx['ok'])) return ['error' => (string) ($mx['error'] ?? 'It did not send.'), 'code' => 409];
+    return ['ok' => true, 'cid' => $cid, 'state' => (string) ($mx['state'] ?? ''), 'why' => (string) ($mx['why'] ?? ''), 'to' => $to, 'voided' => (int) $res['voided']];
+}
+function ctVoid(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $A = ctAll(); $cid = (string) ($b['cid'] ?? ''); $c = $A['c'][$cid] ?? null; if (!$c) return ['error' => 'No such contract.', 'code' => 404];
+        if (in_array((string) $c['state'], ['signed', 'countersign'], true)) return ['error' => 'It is signed: the link can’t be voided.', 'code' => 409];
+        if ($c['state'] === 'void') return ['ok' => true, 'dup' => true];
+        $A['c'][$cid]['state'] = 'void'; $A['c'][$cid]['void'] = ['by' => $me, 'at' => ctNow(), 'why' => clean($b['why'] ?? '', 200) ?: 'voided']; ctSave($A);
+        dlLog(['t' => 'ct-void', 'cid' => $cid, 'by' => $me]); return ['ok' => true];
+    });
+}
+/** what the page gets for one contract: no tokens, no file names, no browser string */
+function ctCard(array $c): array {
+    $o = ['cid' => $c['cid'], 'did' => $c['did'], 'v' => $c['v'], 'id' => $c['id'], 'company' => $c['company'], 'tv' => $c['tv'], 'by' => $c['by'], 'at' => $c['at'], 'exp' => $c['exp'], 'to' => $c['to'],
+        'state' => ctState($c), 'views' => count(array_filter((array) ($c['views'] ?? []), fn($v) => empty($v['bot']))), 'seen' => ctLastSeen($c), 'mail' => $c['mail'] ?? null, 'void' => $c['void'] ?? null];
+    if (!empty($c['signed'])) { $s = $c['signed']; $o['signed'] = ['name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'legal' => $s['fields']['legal_name'], 'at' => $s['at'], 'device' => $s['device'], 'ip' => $s['ip'], 'logo' => !empty($s['logo']), 'logoName' => (string) ($s['logoName'] ?? '')]; }
+    if (!empty($c['counter'])) $o['counter'] = ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at']];
+    $o['pdf'] = !empty($c['pdf']) && is_file(dlDir() . '/' . $c['pdf']); $o['post'] = $c['post'] ?? new stdClass();
+    return $o;
+}
+function ctLastSeen(array $c): int { $t = 0; foreach ((array) ($c['views'] ?? []) as $v) if (empty($v['bot'])) $t = max($t, (int) $v['at']); return $t; }
+function ctOut(): array { $o = []; foreach (ctAll()['c'] as $c) $o[] = ctCard($c); usort($o, fn($a, $b) => $b['at'] <=> $a['at']); return $o; }
+function ctConfOut(bool $admin): array {
+    $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A);
+    $o = ['placeholder' => $tpl['placeholder'], 'tv' => (int) $tpl['v'], 'wait' => CT_WAIT, 'block' => ctBlock($tpl, $conf), 'auto' => $conf['auto'], 'countersign' => $conf['countersign'], 'days' => $conf['days'], 'logoMax' => CT_LOGO_MAX];
+    if ($admin) {
+        $o += ['text' => $tpl['text'], 'fields' => CT_FIELDS, 'wfields' => CT_WFIELDS, 'versions' => array_map(fn($t) => ['v' => (int) $t['v'], 'by' => (string) $t['by'], 'at' => (int) $t['at'], 'src' => (string) ($t['src'] ?? ''), 'name' => (string) ($t['name'] ?? ''), 'placeholder' => ctIsPh((string) $t['text']), 'chars' => mb_strlen((string) $t['text'])], array_reverse($A['tpl'])),
+            'welcome' => $conf['welcome'], 'wdefaults' => ctWelcomeDefaults(), 'wcustom' => $conf['wcustom'], 'csName' => $conf['csName'], 'csEmail' => $conf['csEmail'], 'ccMatthew' => $conf['ccMatthew'],
+            'peakLegal' => $conf['peakLegal'], 'peakSigner' => $conf['peakSigner'], 'peakTitle' => $conf['peakTitle'], 'autoBy' => $conf['autoBy'], 'autoAt' => $conf['autoAt']];
+    }
+    return $o;
+}
+
+/* ---- the signing page's side (sign.php) ---- */
+/** the contract a public link opens: ['c' => ..., 'D' => ..., 'R' => ...] or ['why' => words for the visitor, 'code' => http] */
+function ctOpen(string $cid, string $tok, string $what): array {
+    if (!preg_match('/^c[0-9a-f]{10}$/', $cid)) return ['why' => 'That link did not work.', 'code' => 404];
+    $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c || !hash_equals(ctTok($c, $what), $tok)) return ['why' => 'That link did not work.', 'code' => 404];
+    $D = dlAll()[$c['did']] ?? null; $R = recs('sponsor')[$c['id']] ?? ['id' => $c['id'], 'name' => $c['company']];
+    return ['c' => $c, 'D' => $D, 'R' => $R, 'conf' => ctConf($A)];
+}
+function ctSeen(string $cid, bool $bot): void { dlLock(function () use ($cid, $bot) { $A = ctAll(); if (!isset($A['c'][$cid])) return; $v = (array) ($A['c'][$cid]['views'] ?? []); $v[] = ['at' => ctNow()] + ($bot ? ['bot' => 1] : []); $A['c'][$cid]['views'] = array_slice($v, -50); ctSave($A); }); }
+/** what a signature PNG must be (as the tablet's dlSign checks it) */
+function ctSigOk(string $data): ?string {
+    if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $data, $m)) return null; $png = (string) base64_decode($m[1], true);
+    if (strlen($png) < 200 || strlen($png) > 900000 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n" || substr($png, 12, 4) !== 'IHDR') return null;
+    $wd = unpack('N', substr($png, 16, 4))[1]; $ht = unpack('N', substr($png, 20, 4))[1]; if ($wd < 100 || $ht < 40 || $wd > 4000 || $ht > 3000) return null;
+    return $png;
+}
+/** a logo for signage: png, svg or pdf, at most CT_LOGO_MAX; [ext, bytes] or an error */
+function ctLogoOk(array $file): array {
+    if (in_array($file['error'] ?? 0, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true) || (int) ($file['size'] ?? 0) > CT_LOGO_MAX) return ['error' => 'The logo is too big: keep it under ' . (CT_LOGO_MAX / 1048576) . ' MB.'];
+    if (($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE || (int) ($file['size'] ?? 0) === 0) return [];
+    if (($file['error'] ?? 0) !== UPLOAD_ERR_OK) return ['error' => 'The logo did not upload. Try again, or leave it out and email it later.'];
+    $tmp = (string) ($file['tmp_name'] ?? ''); $raw = (PHP_SAPI === 'cli' || is_uploaded_file($tmp)) ? (string) @file_get_contents($tmp) : '';
+    if ($raw === '' || strlen($raw) > CT_LOGO_MAX) return ['error' => 'The logo did not upload. Try again, or leave it out and email it later.'];
+    if (substr($raw, 0, 8) === "\x89PNG\r\n\x1a\n") return ['ext' => 'png', 'raw' => $raw];
+    if (substr($raw, 0, 5) === '%PDF-') return ['ext' => 'pdf', 'raw' => $raw];
+    $head = strtolower(substr(ltrim($raw, "\xEF\xBB\xBF \t\r\n"), 0, 2000)); if ((str_starts_with($head, '<?xml') || str_starts_with($head, '<svg') || str_starts_with($head, '<!--')) && str_contains($head, '<svg')) return ['ext' => 'svg', 'raw' => $raw];
+    return ['error' => 'The logo must be a PNG, SVG or PDF file.'];
+}
+/** the sponsor signs (or Peak countersigns): everything checked again under the lock. $in: the form; $sig: the PNG; $logo: ctLogoOk's answer */
+function ctSign(string $cid, array $in, string $sig, array $logo): array {
+    $f = ctFieldsIn($in); $typed = clean($in['typed'] ?? '', 100);
+    foreach (CT_MUST as $k) if (trim($f[$k]) === '') return ['why' => 'Fill in ' . strtolower(CT_SP[$k]) . '.'];
+    if (!filter_var($f['billing_email'], FILTER_VALIDATE_EMAIL)) return ['why' => 'The billing email does not look right.'];
+    if (strlen(preg_replace('/\D/', '', $f['phone'])) < 7) return ['why' => 'The phone number does not look right.'];
+    if ($typed === '') return ['why' => 'Type your full name to sign.'];
+    if (empty($in['agree'])) return ['why' => 'Tick “I agree” to sign.'];
+    $png = ctSigOk($sig); if ($png === null) return ['why' => 'Draw your signature in the box first.'];
+    $res = dlLock(function () use ($cid, $f, $typed, $png, $logo, $in) {
+        $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c) return ['why' => 'That link did not work.'];
+        $st = ctState($c); if ($st !== 'sent') return ['why' => ctClosedWhy($st)];
+        $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$c['did']] ?? null;
+        if (!$D || !empty($D['off']) || !empty($D['signed']) || (int) dlLast($D)['v'] !== (int) $c['v']) return ['why' => 'This agreement was replaced by a newer one. Use the link in the newest email from Peak, or reply to it.'];
+        $conf = ctConf($A); $now = ctNow(); $ver = dlLast($D);
+        $f['email'] = (string) $c['to'];   /* the address the link went to: it is who signed */
+        $sf = 'csig-' . $cid . '.png'; $t = dlDir() . '/' . $sf . '.tmp'; if (file_put_contents($t, $png) === false) return ['why' => 'The signature could not be saved. Try again.']; @chmod($t, 0600); rename($t, dlDir() . '/' . $sf);
+        $lf = ''; if (!empty($logo['raw'])) { $lf = 'clogo-' . $cid . '.' . $logo['ext']; $t = dlDir() . '/' . $lf . '.tmp'; file_put_contents($t, $logo['raw']); @chmod($t, 0600); rename($t, dlDir() . '/' . $lf); }
+        $text = ctMerge((string) ctTpl($A, (int) $c['tv'])['text'], ctVals($D, $ver, $f, $conf, $now));
+        $c['signed'] = ['fields' => $f, 'typed' => $typed, 'at' => $now, 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice(),
+            'sig' => $sf, 'logo' => $lf, 'logoName' => $lf !== '' ? clean($in['logoName'] ?? '', 120) : '', 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16)];   /* Traverse's privacy policy: the name as signed, the time, the IP address and the device */
+        $c['state'] = $conf['countersign'] ? 'countersign' : 'signed'; $c['csWho'] = $conf['countersign'] ? ['name' => $conf['csName'], 'email' => $conf['csEmail']] : null;
+        $A['c'][$cid] = $c;
+        if ($c['state'] === 'signed') { $x = ctFinalIn($A, $all, $cid); if (isset($x['why'])) return $x; }
+        if (!ctSave($A)) return ['why' => 'It was not saved. Try again.'];
+        if ($c['state'] === 'signed' && !dlW('deals.json', $all)) return ['why' => 'It was not saved. Try again.'];
+        dlLog(['t' => 'ct-signed', 'cid' => $cid, 'did' => $c['did'], 'signer' => $typed, 'state' => $c['state']]);
+        return ['ok' => true, 'state' => $c['state']];
+    });
+    if (empty($res['ok'])) return $res;
+    if ($res['state'] === 'signed') ctAfterFinal($cid); else ctAskCountersign($cid);
+    return $res;
+}
+function ctClosedWhy(string $st): string {
+    return ['void' => 'This link was withdrawn or replaced. Use the link in the newest email from Peak Pickleball, or reply to that email.', 'expired' => 'This link has expired. Reply to the email it came in, and Peak will send you a new one.',
+        'signed' => 'This agreement is already signed. Thank you!', 'countersign' => 'You have signed. Peak countersigns next, and you will get the final copy by email.'][$st] ?? 'That link did not work.';
+}
+/** make it final (inside the lock, on the loaded files): the deal is Signed with the contract's words, the signed copy and the PDF are kept */
+function ctFinalIn(array &$A, array &$all, string $cid): array {
+    $c = &$A['c'][$cid]; $D = $all['deals'][$c['did']] ?? null; if (!$D) return ['why' => 'This agreement was replaced by a newer one.']; $s = $c['signed'];
+    $c['state'] = 'signed';
+    $D['signed'] = ['v' => (int) $c['v'], 'name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'email' => (string) $c['to'], 'billing' => $s['fields']['billing_email'], 'at' => $s['at'], 'peakBy' => (string) $c['by'],
+        'terms' => $s['text'], 'th' => $s['th'], 'sig' => $s['sig'], 'ip' => $s['ip'], 'ua' => $s['ua'], 'device' => $s['device'], 'cid' => $cid, 'online' => 1]
+        + (!empty($c['counter']) ? ['counter' => ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at']]] : []);
+    $D['at'] = max((int) ($D['at'] ?? 0), (int) $s['at']); $all['deals'][$c['did']] = $D;
+    @file_put_contents(dlDir() . '/copy-' . $D['did'] . '.html', dlCopyHtml($D, true)); @chmod(dlDir() . '/copy-' . $D['did'] . '.html', 0600);
+    $pf = 'contract-' . $cid . '.pdf'; $t = dlDir() . '/' . $pf . '.tmp';
+    if (file_put_contents($t, ctPdfFor($c, $D)) !== false) { @chmod($t, 0600); rename($t, dlDir() . '/' . $pf); $c['pdf'] = $pf; }
+    unset($c); return ['ok' => true];
+}
+/** after it is final: the card to Signed (as the tablet does), the alert to the seller and Matthew, the automatic emails if they are on */
+function ctAfterFinal(string $cid): void {
+    $A = ctAll(); $c = $A['c'][$cid] ?? null; $D = $c ? dlAll()[$c['did']] ?? null : null; if (!$c || !$D) return;
+    try { dlSignedCard($D, (string) $c['by']); } catch (Throwable $e) { error_log('peak contract card: ' . $e->getMessage()); }
+    try {
+        $v = dlLast($D); $who = array_values(array_unique(array_filter([(string) $c['by'], IN_OWNER], fn($n) => $n !== '' && alReach($n))));
+        alertNew('ct-signed:' . $cid, 'inbox', 'Signed online: ' . $c['company'] . ', ' . ctMoney((int) $v['totals']['total']) . ' (' . $c['signed']['typed'] . ')', './#card/sponsor/' . $c['id'], $who);
+    } catch (Throwable $e) { error_log('peak contract alert: ' . $e->getMessage()); }
+    if (ctConf($A)['auto']) { ctPost(['cid' => $cid, 'what' => 'copy'], PE_BY); ctPost(['cid' => $cid, 'what' => 'welcome'], PE_BY); }
+}
+/** the countersign link to Peak's countersigner (the server's own mailbox, as the end-of-day email) */
+function ctAskCountersign(string $cid): void {
+    $c = ctAll()['c'][$cid] ?? null; if (!$c || empty($c['csWho']['email'])) return;
+    $r = ctInternalMail((string) $c['csWho']['email'], 'Countersign: ' . $c['company'] . ' sponsorship agreement', 'Hi ' . ctFirst((string) $c['csWho']['name']) . ",\n\n" . $c['signed']['typed'] . ' signed ' . $c['company']
+        . "'s sponsorship agreement with Peak Pickleball. It is final once Peak countersigns:\n" . ctCsUrl($c) . "\n\nThe link works until " . date('F j, Y', (int) $c['exp'] + 14 * 86400) . ".\n");
+    dlLock(function () use ($cid, $r) { $A = ctAll(); if (isset($A['c'][$cid])) { $A['c'][$cid]['csMail'] = ['ok' => !empty($r['ok']), 'at' => ctNow(), 'stage' => (string) ($r['stage'] ?? '')]; ctSave($A); } });
+}
+function ctInternalMail(string $to, string $subject, string $body): array {
+    $f = bkTest() ? (string) getenv('DESK_MAIL_FILE') : '';
+    if ($f !== '') { file_put_contents($f, json_encode(['to' => $to, 'subject' => $subject, 'body' => $body], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); return ['ok' => true, 'stage' => 'test file']; }
+    try {
+        $p = proc_open([deskPhp(), __DIR__ . '/desk-mail.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes); if (!is_resource($p)) return ['ok' => false, 'stage' => 'the mail helper did not start'];
+        fwrite($pipes[0], (string) json_encode(['to' => $to, 'subject' => $subject, 'body' => $body])); fclose($pipes[0]);
+        $o = (string) stream_get_contents($pipes[1]); fclose($pipes[1]); fclose($pipes[2]); proc_close($p);
+        $j = json_decode(trim($o), true); return is_array($j) ? $j : ['ok' => false, 'stage' => 'no answer from the mail helper'];
+    } catch (Throwable $e) { return ['ok' => false, 'stage' => mb_substr($e->getMessage(), 0, 100)]; }
+}
+/** Peak countersigns (only when that setting was on as the sponsor signed) */
+function ctCountersign(string $cid, array $in, string $sig): array {
+    $name = clean($in['typed'] ?? '', 100); $title = clean($in['title'] ?? '', 100);
+    if ($name === '' || $title === '') return ['why' => 'Type your name and title.']; if (empty($in['agree'])) return ['why' => 'Tick “I agree” to countersign.'];
+    $png = ctSigOk($sig); if ($png === null) return ['why' => 'Draw your signature in the box first.'];
+    $res = dlLock(function () use ($cid, $name, $title, $png) {
+        $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c || $c['state'] !== 'countersign') return ['why' => $c && $c['state'] === 'signed' ? 'It is already countersigned.' : 'That link did not work.'];
+        $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$c['did']] ?? null; if (!$D || !empty($D['signed'])) return ['why' => 'This agreement was replaced.'];
+        $sf = 'cpsig-' . $cid . '.png'; $t = dlDir() . '/' . $sf . '.tmp'; file_put_contents($t, $png); @chmod($t, 0600); rename($t, dlDir() . '/' . $sf);
+        $A['c'][$cid]['counter'] = ['name' => $name, 'title' => $title, 'at' => ctNow(), 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice(), 'sig' => $sf];
+        $x = ctFinalIn($A, $all, $cid); if (isset($x['why'])) return $x;
+        if (!ctSave($A) || !dlW('deals.json', $all)) return ['why' => 'It was not saved. Try again.'];
+        dlLog(['t' => 'ct-countersigned', 'cid' => $cid, 'by' => $name]); return ['ok' => true];
+    });
+    if (!empty($res['ok'])) ctAfterFinal($cid);
+    return $res;
+}
+
+/* ---- after signing: the signed copy and the welcome package (by hand, or automatic once that switch is on) ---- */
+function ctWelcomeVals(array $c, array $D, array $conf): array {
+    $v = dlLast($D); foreach ($D['versions'] as $x) if ($x['v'] === $c['v']) $v = $x; $s = $c['signed'];
+    $bought = implode("\n", array_map(fn($l) => '- ' . ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
+    $perks = false; foreach ($v['lines'] as $l) if ($l['kind'] === 'ad' && in_array((string) $l['k'], ['starter', 'tier-100', 'tier-250', 'deal'], true)) $perks = true;
+    $paid = !empty($D['pay']['link']) && !empty($D['pay']['payOk']);
+    return ['first' => ctFirst($s['typed']), 'company' => $s['fields']['legal_name'] ?: $c['company'], 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
+        'total' => ctMoney((int) $v['totals']['total']), 'first_payment' => ctMoney((int) $v['totals']['first']),
+        'logo_line' => !empty($s['logo']) ? 'Thank you for sending your logo with the agreement; we have it.' : 'Please reply to this email with your logo (a PNG, SVG or PDF works best).',
+        'invoice_line' => !empty($D['pay']['paid']) ? 'It is paid. Thank you!' : ($paid ? 'The link to pay it online is in the email with your signed agreement.' : 'We’ll send your first invoice.'),
+        'perks_line' => $perks && trim($conf['welcome']['perks']) !== '' ? $conf['welcome']['perks'] . "\n" : ''];
+}
+function ctFill(string $s, array $vals): string { return (string) preg_replace_callback('/\{(' . implode('|', CT_WFIELDS) . ')\}/', fn($m) => (string) ($vals[$m[1]] ?? ''), $s); }
+/** the words of one post-sign email: subject, text (without the signature), to, cc */
+function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay): array {
+    $s = $c['signed']; $v = dlLast($D); foreach ($D['versions'] as $x) if ($x['v'] === $c['v']) $v = $x;
+    if ($what === 'welcome') { $W = ctWelcomeVals($c, $D, $conf); return ['subject' => trim(ctFill($conf['welcome']['subject'], $W)), 'text' => trim((string) preg_replace("/\n{3,}/", "\n\n", ctFill($conf['welcome']['body'], $W)))]; }
+    $payTxt = $pay === null ? 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.'
+        : ($pay === [] ? '(When QuickBooks is connected, the link to pay the first ' . ctMoney((int) $v['totals']['first']) . ' online goes here.)'
+        : (!empty($pay['paid']) ? 'Your first payment is in. Thank you!' : (!empty($pay['payOk']) && !empty($pay['link']) ? 'Your first payment, ' . ctMoney((int) $pay['amount']) . ", can be paid online by bank transfer (ACH) or card here:\n" . $pay['link'] : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')));
+    return ['subject' => 'Your signed Peak Pickleball sponsorship agreement',
+        'text' => 'Hi ' . ctFirst($s['typed']) . ",\n\nThank you for signing. Here is your signed sponsorship agreement with Peak Pickleball (PDF):\n" . ctPdfUrl($c) . "\n\n" . $payTxt
+            . "\n\nTotal: " . ctMoney((int) $v['totals']['total']) . ' over ' . (int) $v['months'] . ' months, from ' . ctDay((string) $v['start']) . ".\nSigned " . date('F j, Y', (int) $s['at']) . ' by ' . $s['typed'] . ".\n\nThanks,"];
+}
+/** preview or send one post-sign email ('copy' or 'welcome'). $by: the seller who tapped (their signature, replies to the card) or PE_BY (automatic: Peak Partnerships' signature, replies Matthew's) */
+function ctPost(array $b, string $by): array {
+    $cid = (string) ($b['cid'] ?? ''); $what = ($b['what'] ?? '') === 'welcome' ? 'welcome' : 'copy'; $prev = !empty($b['preview']);
+    $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c) return ['error' => 'No such contract.', 'code' => 404];
+    if ($c['state'] !== 'signed') return ['error' => $c['state'] === 'countersign' ? 'Peak has not countersigned yet.' : 'It is not signed yet.', 'code' => 409];
+    $D = dlAll()[$c['did']] ?? null; $R = recs('sponsor')[$c['id']] ?? null; if (!$D || !$R) return ['error' => 'No such proposal.', 'code' => 404];
+    $conf = ctConf($A); $done = $c['post'][$what] ?? null;
+    if (!$prev && is_array($done) && ($done['state'] ?? '') === 'sent') return ['ok' => true, 'dup' => true, 'state' => 'dup', 'at' => (int) $done['at']];
+    $auto = $by === PE_BY; $mine = $auto ? ['sig' => CT_PEAK_SIG, 'replyto' => ''] : dmMine($by);
+    $cc = []; if ($what === 'copy') { $sm = dmMine((string) $c['by'])['replyto']; foreach ([$sm, $conf['ccMatthew']] as $a) if ($a !== '' && filter_var($a, FILTER_VALIDATE_EMAIL) && strcasecmp($a, (string) $c['to']) !== 0) $cc[strtolower($a)] = ['address' => strtolower($a), 'name' => '']; }
+    $qOn = !empty(qbOut(false)['on']); $pay = null;
+    if ($what === 'copy' && $qOn) {
+        if ($prev) $pay = !empty($D['pay']['inv']) ? $D['pay'] : [];
+        else { $x = qbTakePay(['did' => $c['did']], $auto ? 'automatic' : $by); $pay = isset($x['error']) ? null : (array) ($x['pay'] ?? null); if (isset($x['error'])) dlLog(['t' => 'ct-pay', 'cid' => $cid, 'why' => (string) $x['error']]); }
+    }
+    $m = ctPostWords($c, $D, $what, $conf, $pay); $to = (string) $c['to'];
+    $hole = preg_match('/\[[^\]\n]{3,}\]/', $m['subject'] . "\n" . $m['text'], $hm) ? $hm[0] : '';
+    $out = ['ok' => true, 'what' => $what, 'to' => $to, 'cc' => array_keys($cc), 'subject' => $m['subject'], 'text' => rtrim($m['text']) . "\n" . $mine['sig'], 'from' => dmOut(false, $by)['from'], 'auto' => $conf['auto'],
+        'hole' => $hole, 'can' => dmMayGet($R, $to), 'qbo' => $qOn, 'done' => $done];
+    if ($prev) return $out;
+    if ($hole !== '') return ['error' => 'Not sent: the ' . ($what === 'welcome' ? 'welcome email' : 'email') . ' still has ' . $hole . ' in it. Matthew fills that in (More, Proposals) before it goes.', 'code' => 409];
+    $x = dmSend('sponsor', $R, ['to' => $to, 'name' => (string) $c['signed']['typed'], 'subject' => $m['subject'], 'text' => $m['text']], $by, ['tx' => 1, 'sig' => $mine['sig'], 'replyto' => $mine['replyto']] + ($cc ? ['cc' => array_values($cc)] : []));
+    $row = ['state' => !empty($x['ok']) ? (string) ($x['state'] ?? 'failed') : 'failed', 'why' => (string) ($x['why'] ?? $x['error'] ?? ''), 'ref' => (string) ($x['ref'] ?? ''), 'by' => $by, 'at' => ctNow()];
+    if ($row['state'] === 'dup') $row['state'] = 'sent';
+    dlLock(function () use ($cid, $what, $row) { $A = ctAll(); if (isset($A['c'][$cid])) { $A['c'][$cid]['post'][$what] = $row; ctSave($A); } });
+    dlLog(['t' => 'ct-post', 'cid' => $cid, 'what' => $what, 'by' => $by, 'state' => $row['state']]);
+    if (empty($x['ok'])) return ['error' => (string) ($x['error'] ?? 'It did not send.'), 'code' => 409];
+    return ['ok' => true, 'state' => $row['state'], 'why' => $row['why'], 'to' => $to, 'cc' => array_keys($cc)];
+}
+/** the signed PDF or the logo, for a signed-in seller or admin */
+function ctFileOut(string $cid, string $k): void {
+    $c = ctAll()['c'][$cid] ?? null; $f = $c ? ($k === 'logo' ? (string) ($c['signed']['logo'] ?? '') : (string) ($c['pdf'] ?? '')) : '';
+    if ($f === '' || !is_file(dlDir() . '/' . $f)) { http_response_code(404); header('Content-Type: text/plain'); echo 'Not found.'; exit; }
+    ctStream(dlDir() . '/' . $f, $k === 'logo' ? 'logo-' . preg_replace('/[^a-z0-9]+/i', '-', (string) $c['company']) : 'Peak-sponsorship-' . preg_replace('/[^a-z0-9]+/i', '-', (string) $c['company']));
+}
+function ctStream(string $path, string $base): void {
+    $ext = strtolower(pathinfo($path, PATHINFO_EXTENSION)); $type = ['pdf' => 'application/pdf', 'png' => 'image/png', 'svg' => 'image/svg+xml'][$ext] ?? 'application/octet-stream';
+    header_remove('Content-Type'); header('Content-Type: ' . $type); header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff'); header("Content-Security-Policy: sandbox; default-src 'none'");
+    header('Content-Disposition: ' . ($ext === 'svg' ? 'attachment' : 'inline') . '; filename="' . trim($base, '-') . '.' . $ext . '"'); header('Content-Length: ' . filesize($path)); readfile($path); exit;
+}
+
+/* ---- the actions (desk.php handleIn sends ct* here; the role checks are here) ---- */
+const CT_SELLER = ['ctprep', 'ctsend', 'ctvoid', 'ctpost'];
+const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread'];
+function ctAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
+    if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Contracts are for the sellers and admins.', 403);
+    if ($action === 'ctfile') { ctFileOut((string) ($_GET['cid'] ?? ''), (string) ($_GET['k'] ?? 'pdf')); }
+    if (!$isPost) fail('POST required', 405);
+    if (in_array($action, CT_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
+    $look = $action === 'ctprep' || ($action === 'ctpost' && !empty($body['preview']));
+    if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
+    if (defined('DESK_VIA') && !$look) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
+    $x = match ($action) {
+        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctpost' => ctPost($body, $ME),
+        'ctset' => ctSetSave($body, $ME), 'cttplsave' => ctTplSave($body, $ME), 'cttplread' => ctTplRead($body),
+        default => ['error' => 'Unknown action.', 'code' => 404] };
+    if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));
+    unset($x['code']); return $x;
+}
+
+/* ---- the signed PDF: a small PDF writer (Letter, Helvetica, text that wraps, the signature drawn on white) ---- */
+function ctPdfFor(array $c, array $D): string {
+    $s = $c['signed']; $B = [];
+    $B[] = ['k', 'PEAK PICKLEBALL · SPONSORSHIP AGREEMENT'];
+    $B[] = ['h1', (string) ($s['fields']['legal_name'] ?: $c['company'])];
+    $B[] = ['small', 'Reference ' . $c['cid'] . ' · proposal ' . $c['did'] . ' version ' . $c['v'] . ' · agreement version ' . $c['tv']];
+    $B[] = ['gap', 6];
+    foreach (explode("\n", (string) $s['text']) as $ln) $B[] = $ln === '' ? ['gap', 7] : ['p', $ln];
+    $B[] = ['h2', 'Signatures'];
+    $B[] = ['b', 'For the sponsor: ' . $s['fields']['legal_name']];
+    $img = ctPngDecode((string) @file_get_contents(dlDir() . '/' . $s['sig'])); if ($img) $B[] = ['img', $img];
+    $B[] = ['p', $s['typed'] . ', ' . $s['fields']['signer_title'] . ' · ' . $c['to']];
+    $B[] = ['small', 'Signed online ' . date('F j, Y \a\t g:i a', (int) $s['at']) . ' (Colorado time) from IP address ' . $s['ip'] . ', ' . $s['device'] . '.'];
+    if (!empty($c['counter'])) {
+        $k = $c['counter']; $B[] = ['gap', 8]; $B[] = ['b', 'For Peak Pickleball'];
+        $im2 = ctPngDecode((string) @file_get_contents(dlDir() . '/' . $k['sig'])); if ($im2) $B[] = ['img', $im2];
+        $B[] = ['p', $k['name'] . ', ' . $k['title']]; $B[] = ['small', 'Countersigned ' . date('F j, Y \a\t g:i a', (int) $k['at']) . ' (Colorado time) from IP address ' . $k['ip'] . ', ' . $k['device'] . '.'];
+    } else { $B[] = ['gap', 8]; $B[] = ['small', 'Sent for Peak Pickleball by ' . $c['by'] . ' on ' . date('F j, Y', (int) $c['at']) . '.']; }
+    if (!empty($s['logo'])) $B[] = ['small', 'A logo for signage came with the signature (' . ($s['logoName'] ?: strtoupper(pathinfo($s['logo'], PATHINFO_EXTENSION)) . ' file') . ').'];
+    return ctPdf($B, 'Peak Pickleball sponsorship agreement · ' . ($s['fields']['legal_name'] ?: $c['company']), 'Reference ' . $c['cid']);
+}
+const CT_W_REG = [32 => 278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556, 1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556, 333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556, 556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+const CT_W_BOLD = [32 => 278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278, 556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611, 975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778, 667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556, 333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611, 611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+function ctW1252(string $s): string { $s = strtr($s, ["\t" => '    ', '→' => '->', '≥' => '>=', '≤' => '<=', '✓' => 'v']); $x = @mb_convert_encoding($s, 'CP1252', 'UTF-8'); return is_string($x) ? $x : (string) preg_replace('/[^\x20-\x7E]/', '?', $s); }
+function ctTw(string $s, bool $bold, float $size): float {
+    $T = $bold ? CT_W_BOLD : CT_W_REG; $w = 0;
+    for ($i = 0, $n = strlen($s); $i < $n; $i++) { $o = ord($s[$i]); $w += $T[$o] ?? ([0x96 => 556, 0x97 => 1000, 0x91 => 222, 0x92 => 222, 0x93 => 333, 0x94 => 333, 0x95 => 350, 0xA0 => 278, 0xB7 => 278][$o] ?? 556); }
+    return $w * $size / 1000;
+}
+/** words to lines that fit $max points (a word longer than a line is broken) */
+function ctWrap(string $s, bool $bold, float $size, float $max): array {
+    $lead = strlen($s) - strlen(ltrim($s, ' ')); $ind = str_repeat(' ', min($lead, 12)); $words = preg_split('/ +/', ltrim($s, ' ')) ?: ['']; $L = []; $cur = $ind;
+    foreach ($words as $w) {
+        $try = $cur === $ind ? $ind . $w : $cur . ' ' . $w;
+        if (ctTw($try, $bold, $size) <= $max) { $cur = $try; continue; }
+        if ($cur !== $ind) { $L[] = $cur; $cur = $ind; }
+        while (ctTw($ind . $w, $bold, $size) > $max && strlen($w) > 1) { $k = strlen($w) - 1; while ($k > 1 && ctTw($ind . substr($w, 0, $k), $bold, $size) > $max) $k--; $L[] = $ind . substr($w, 0, $k); $w = substr($w, $k); }
+        $cur = $ind . $w;
+    }
+    $L[] = $cur; return $L;
+}
+function ctPdfStr(string $s): string { return '(' . strtr($s, ['\\' => '\\\\', '(' => '\\(', ')' => '\\)', "\r" => '', "\n" => '']) . ')'; }
+/** the blocks to a PDF: k (a small green label), h1, h2, b (bold line), p, small, gap, img (ctPngDecode's answer) */
+function ctPdf(array $blocks, string $title, string $foot): string {
+    $W = 612.0; $H = 792.0; $M = 54.0; $max = $W - 2 * $M; $pages = []; $ops = ''; $y = $H - $M; $imgs = []; $pimg = [];
+    $newPage = function () use (&$pages, &$ops, &$y, &$pimg, $H, $M) { if ($ops !== '') $pages[] = [$ops, $pimg]; $ops = ''; $pimg = []; $y = $H - $M - 14; };
+    $text = function (string $s, bool $bold, float $size, array $rgb = [0, 0, 0]) use (&$ops, &$y, $M, $max, $newPage, $H) {
+        foreach (ctWrap(ctW1252($s), $bold, $size, $max) as $ln) {
+            if ($y - $size * 1.35 < $M + 20) $newPage();
+            $y -= $size * 1.35; $ops .= sprintf("BT /%s %.1F Tf %.3F %.3F %.3F rg %.2F %.2F Td %s Tj ET\n", $bold ? 'F2' : 'F1', $size, $rgb[0], $rgb[1], $rgb[2], $M, $y, ctPdfStr($ln));
+        }
+    };
+    $newPage(); $y = $H - $M;
+    foreach ($blocks as $bk) {
+        [$k, $v] = [$bk[0], $bk[1] ?? ''];
+        if ($k === 'gap') { $y -= (float) $v; continue; }
+        if ($k === 'k') { $text((string) $v, true, 9, [0.118, 0.478, 0.235]); continue; }
+        if ($k === 'h1') { $y -= 4; $text((string) $v, true, 20); $y -= 4; continue; }
+        if ($k === 'h2') { $y -= 12; if ($y < $M + 90) $newPage(); $text((string) $v, true, 13); $ops .= sprintf("0.118 0.478 0.235 RG 1.2 w %.2F %.2F m %.2F %.2F l S\n", $M, $y - 4, $W - $M, $y - 4); $y -= 10; continue; }
+        if ($k === 'b') { $text((string) $v, true, 11); continue; }
+        if ($k === 'small') { $text((string) $v, false, 8.5, [0.33, 0.33, 0.33]); continue; }
+        if ($k === 'p') { $text((string) $v, false, 10.5); continue; }
+        if ($k === 'img' && is_array($v)) {
+            $iw = min(240.0, (float) $v['w']); $ih = $iw * $v['h'] / $v['w']; if ($ih > 90) { $ih = 90.0; $iw = $ih * $v['w'] / $v['h']; }
+            if ($y - $ih - 8 < $M + 20) $newPage();
+            $n = count($imgs); $imgs[] = $v; $pimg[] = $n; $y -= $ih + 6;
+            $ops .= sprintf("0.8 0.8 0.8 RG 0.6 w %.2F %.2F %.2F %.2F re S q %.2F 0 0 %.2F %.2F %.2F cm /Im%d Do Q\n", $M - 2, $y - 2, $iw + 4, $ih + 4, $iw, $ih, $M, $y, $n);
+        }
+    }
+    $pages[] = [$ops, $pimg]; $N = count($pages);
+    /* objects: 1 catalog, 2 pages, 3 Helvetica, 4 Helvetica-Bold, 5 info, then the images, then each page and its content */
+    $obj = []; $obj[3] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>'; $obj[4] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>';
+    $obj[5] = '<< /Title ' . ctPdfStr(ctW1252($title)) . ' /Producer (Peak desk) /CreationDate (D:' . date('YmdHis') . ') >>';
+    $next = 6; $imgId = [];
+    foreach ($imgs as $i => $im) { $z = (string) gzcompress($im['data'], 6); $imgId[$i] = $next; $obj[$next++] = "<< /Type /XObject /Subtype /Image /Width {$im['w']} /Height {$im['h']} /ColorSpace /{$im['cs']} /BitsPerComponent 8 /Filter /FlateDecode /Length " . strlen($z) . " >>\nstream\n" . $z . "\nendstream"; }
+    $kids = [];
+    foreach ($pages as $pi => [$o, $pim]) {
+        $o .= sprintf("BT /F1 8 Tf 0.45 0.45 0.45 rg %.2F %.2F Td %s Tj ET\n", $M, 30.0, ctPdfStr(ctW1252($foot . ' · Page ' . ($pi + 1) . ' of ' . $N)));
+        $z = (string) gzcompress($o, 6); $cid = $next++; $obj[$cid] = '<< /Length ' . strlen($z) . " /Filter /FlateDecode >>\nstream\n" . $z . "\nendstream";
+        $xo = ''; foreach (array_unique($pim) as $ii) $xo .= '/Im' . $ii . ' ' . $imgId[$ii] . ' 0 R ';
+        $pid = $next++; $kids[] = $pid . ' 0 R';
+        $obj[$pid] = "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R /F2 4 0 R >>" . ($xo !== '' ? ' /XObject << ' . $xo . '>>' : '') . " >> /Contents $cid 0 R >>";
+    }
+    $obj[1] = '<< /Type /Catalog /Pages 2 0 R >>'; $obj[2] = '<< /Type /Pages /Kids [' . implode(' ', $kids) . '] /Count ' . $N . ' >>';
+    ksort($obj); $out = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n"; $off = [];
+    foreach ($obj as $i => $body) { $off[$i] = strlen($out); $out .= $i . " 0 obj\n" . $body . "\nendobj\n"; }
+    $x = strlen($out); $n = max(array_keys($obj)) + 1; $out .= "xref\n0 $n\n0000000000 65535 f \n";
+    for ($i = 1; $i < $n; $i++) $out .= isset($off[$i]) ? sprintf("%010d 00000 n \n", $off[$i]) : "0000000000 65535 f \n";
+    return $out . "trailer\n<< /Size $n /Root 1 0 R /Info 5 0 R >>\nstartxref\n$x\n%%EOF\n";
+}
+/** a PNG (8-bit, not interlaced: what a canvas gives) to raw pixels on white: ['w', 'h', 'cs' => DeviceGray|DeviceRGB, 'data'], or null */
+function ctPngDecode(string $png): ?array {
+    if (substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") return null;
+    $p = 8; $n = strlen($png); $idat = ''; $w = $h = $bd = $ct = $il = 0;
+    while ($p + 8 <= $n) {
+        $len = unpack('N', substr($png, $p, 4))[1]; $type = substr($png, $p + 4, 4); $data = substr($png, $p + 8, $len); $p += 12 + $len;
+        if ($type === 'IHDR') { $w = unpack('N', substr($data, 0, 4))[1]; $h = unpack('N', substr($data, 4, 4))[1]; $bd = ord($data[8]); $ct = ord($data[9]); $il = ord($data[12]); }
+        elseif ($type === 'IDAT') $idat .= $data; elseif ($type === 'IEND') break;
+    }
+    if ($bd !== 8 || $il !== 0 || !in_array($ct, [0, 2, 4, 6], true) || $w < 1 || $h < 1 || $w * $h > 4000000) return null;
+    $raw = @gzuncompress($idat); if ($raw === false) return null;
+    $bpp = [0 => 1, 2 => 3, 4 => 2, 6 => 4][$ct]; $st = $w * $bpp; if (strlen($raw) < $h * ($st + 1)) return null;
+    $prev = array_fill(0, $st, 0); $out = '';
+    for ($y = 0; $y < $h; $y++) {
+        $f = ord($raw[$y * ($st + 1)]); $cur = array_values(unpack('C*', substr($raw, $y * ($st + 1) + 1, $st)));
+        if ($f === 1) { for ($i = $bpp; $i < $st; $i++) $cur[$i] = ($cur[$i] + $cur[$i - $bpp]) & 255; }
+        elseif ($f === 2) { for ($i = 0; $i < $st; $i++) $cur[$i] = ($cur[$i] + $prev[$i]) & 255; }
+        elseif ($f === 3) { for ($i = 0; $i < $st; $i++) $cur[$i] = ($cur[$i] + (($i >= $bpp ? $cur[$i - $bpp] : 0) + $prev[$i] >> 1)) & 255; }
+        elseif ($f === 4) { for ($i = 0; $i < $st; $i++) { $a = $i >= $bpp ? $cur[$i - $bpp] : 0; $b = $prev[$i]; $c = $i >= $bpp ? $prev[$i - $bpp] : 0; $pp = $a + $b - $c; $pa = abs($pp - $a); $pb = abs($pp - $b); $pc = abs($pp - $c); $cur[$i] = ($cur[$i] + ($pa <= $pb && $pa <= $pc ? $a : ($pb <= $pc ? $b : $c))) & 255; } }
+        elseif ($f !== 0) return null;
+        $prev = $cur;
+        if ($ct === 0 || $ct === 2) { $out .= pack('C*', ...$cur); continue; }
+        $row = []; $chan = $ct === 4 ? 1 : 3;
+        for ($i = 0; $i < $st; $i += $bpp) { $al = $cur[$i + $chan]; for ($k = 0; $k < $chan; $k++) $row[] = intdiv($cur[$i + $k] * $al + 255 * (255 - $al), 255); }
+        $out .= pack('C*', ...$row);
+    }
+    return ['w' => $w, 'h' => $h, 'cs' => in_array($ct, [0, 4], true) ? 'DeviceGray' : 'DeviceRGB', 'data' => $out];
+}

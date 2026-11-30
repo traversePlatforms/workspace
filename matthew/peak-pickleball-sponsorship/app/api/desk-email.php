@@ -113,7 +113,8 @@ function dmCompose(array $d, string $ref): array {
     $body = str_replace('{book}', $link, (string) $d['text']);
     /* a sign-off line ("Thanks,") sits right above the signature */
     $sep = preg_match('/\n(thanks|thank you|many thanks|best|best wishes|cheers|regards|best regards|kind regards|warm regards|talk soon|see you soon),?[ \t]*$/i', "\n" . rtrim($body)) ? "\n" : "\n\n";
-    $text = rtrim($body) . $sep . trim((string) $d['sig']) . "\n\n" . DM_FOOTER;
+    $foot = !empty($d['tx']) ? BK_ADDRESS : DM_FOOTER;   /* a contract and what follows its signing: no opt-out line (2026-11-30, as tour confirmations) */
+    $text = rtrim($body) . $sep . trim((string) $d['sig']) . "\n\n" . $foot;
     /* HTML link text (2026-11-20, Matthew: "do the same for the desk emails"): the booking link shows as words, not its long address.
        "Pick a time that suits you: {book}" (what Insert my booking link adds) becomes that phrase as the link; any other {book}, or a
        booking link pasted in full, shows "Book a time". Other addresses show as written. The plain-text part keeps the address. */
@@ -133,7 +134,7 @@ function dmCompose(array $d, string $ref): array {
     $px = dmConf()['pixel'] ? '<img src="' . htmlspecialchars(bkPixelUrl($ref), ENT_QUOTES, 'UTF-8') . '" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px">' : '';
     $html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div style="font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.45;color:#111">'
         . str_replace("\n", "<br>\n", $h) . str_repeat('<br>', strlen($sep)) . "\n" . dmSigHtml((string) $d['sig'])
-        . '<div style="margin-top:14px;font-family:Arial,Helvetica,sans-serif;font-size:9pt;line-height:1.4;color:#777">' . str_replace("\n", '<br>', htmlspecialchars(DM_FOOTER, ENT_QUOTES, 'UTF-8')) . '</div>'
+        . '<div style="margin-top:14px;font-family:Arial,Helvetica,sans-serif;font-size:9pt;line-height:1.4;color:#777">' . str_replace("\n", '<br>', htmlspecialchars($foot, ENT_QUOTES, 'UTF-8')) . '</div>'
         . '</div>' . $px . '</body></html>';
     return ['subject' => (string) $d['subject'], 'text' => $text, 'html' => $html, 'link' => !empty($d['book']) ? $link : ''];
 }
@@ -157,7 +158,10 @@ function dmSend(string $w, array $R, array $b, string $me, array $extra = []): a
     $re = null; if ($d['re'] !== '') { $re = dmReOf($R, $d['re']); if (!$re) return ['ok' => false, 'error' => 'That email of theirs is no longer on the card, so this can\'t go as a reply. Close it and write a new email instead.']; }
     $d['re'] = $re ?? '';
     $mine = dmMine($me); $ref = 'dm' . bin2hex(random_bytes(5)); $id = (string) $R['id'];
-    withLock(fn() => commit($w, [['t' => W($w)['T']['dmail'], 'id' => $id, 'ref' => $ref, 'sig' => $mine['sig'], 'replyto' => $mine['replyto'], 'by' => $me, 'at' => time()] + $d + array_intersect_key($extra, ['for' => 1, 'otpl' => 1, 'oh' => 1])]));
+    /* contracts (2026-11-30, desk-contracts.php): $extra may set the signature and reply address (the automatic ones sign as Peak Partnerships),
+       copy others (cc, as Reply all does) and mark it transactional (tx: Peak's address in the footer, no opt-out line, as tour confirmations) */
+    if (isset($extra['sig'])) $mine['sig'] = (string) $extra['sig']; if (isset($extra['replyto'])) $mine['replyto'] = (string) $extra['replyto'];
+    withLock(fn() => commit($w, [['t' => W($w)['T']['dmail'], 'id' => $id, 'ref' => $ref, 'sig' => $mine['sig'], 'replyto' => $mine['replyto'], 'by' => $me, 'at' => time()] + $d + array_intersect_key($extra, ['for' => 1, 'otpl' => 1, 'oh' => 1, 'cc' => 1, 'tx' => 1])]));
     return ['ok' => true, 'ref' => $ref] + dmDeliver($w, $id, $ref, $me);
 }
 /** send (or send again) the email kept on the card under $ref; the touch once it went. Never throws. */

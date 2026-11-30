@@ -14,7 +14,7 @@
 import { spawn, execFileSync, execFile } from 'node:child_process';
 import crypto from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync, cpSync, mkdirSync, copyFileSync, statSync } from 'node:fs';
-import { crc32 as zlibCrc, deflateSync as zlibDeflate } from 'node:zlib';
+import { crc32 as zlibCrc, deflateSync as zlibDeflate, deflateRawSync as zlibDeflateRaw } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import http from 'node:http';
 import { join, dirname } from 'node:path';
@@ -109,7 +109,7 @@ const lines = (f) => existsSync(join(LD, f)) ? readFileSync(join(LD, f), 'utf8')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, failN = 0; const ok = (c, m) => { if (c) { pass++; console.log('  ok  ' + m); } else { failN++; console.log('  FAIL ' + m); } };
 const PORT = 8790 + Math.floor(Math.random() * 400), ORIGIN = `http://127.0.0.1:${PORT}`, API = ORIGIN + '/api/desk.php';
-env.DESK_BOOK_BASE = ORIGIN + '/api/book.php';   /* the booking page (2026-11-19) on the test's own server */
+env.DESK_BOOK_BASE = ORIGIN + '/api/book.php';   env.DESK_SIGN_BASE = ORIGIN + '/api/sign.php';   /* the contract signing page (2026-11-30) on the test's own server */   /* the booking page (2026-11-19) on the test's own server */
 env.DESK_UID_SINCE = '0';
 /* Claire's outreach (2026-11-24): any hour here (the window itself is checked below), a cap of 2 instead of 25, and a stand-in for
    J.A.R.V.I.S.'s jvdesk.php that only writes down what it is given */
@@ -2052,6 +2052,178 @@ try {
     /* the test's signed companies off the desk again, so the P&L and Signed checks below count only their own */
     ok((await a('del', { id: K1.id })).ok && (await a('del', { id: K2.id })).ok && (await a('del', { id: K3.id })).ok, 'the test’s signed companies removed again (the checks after count their own)');
   }
+  /* ---- contracts (2026-11-30 night, desk-contracts.php): the agreement template and its fields, Send to sign (one tap, one email), the
+     public signing page (details, signature, IP and device, the logo's limits, expired and voided links), the signed PDF, the signed copy and
+     the welcome package (not sent while the switch is off, sent once when it is on), Peak countersigns, and who may do what ---- */
+  console.log('Contracts: send to sign, sign online, the welcome package (2026-11-30)');
+  {
+    const asC = (who, act, body = {}) => new Promise((r) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', who, act], { env, maxBuffer: 64 * 1024 * 1024 }, (e, so) => r({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify(body)); });
+    const mm = client(); await mm('signin', { code: deal.MM });
+    const drs = client(); await drs('signin', { code: addAccount('Contract Research', 'research') });
+    const dex = client(); await dex('signin', { code: addAccount('Contract Expo', 'expo') });
+    const crcT = (b) => { const c = Buffer.alloc(4); c.writeUInt32BE(zlibCrc(b) >>> 0); return c; }, chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); return Buffer.concat([l, td, crcT(td)]); };
+    /* an RGBA signature (as a canvas gives it): transparent, a black stroke */
+    const pngRGBA = (w, h) => { const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 6; const rows = [];
+      for (let y = 0; y < h; y++) { const r = Buffer.alloc(w * 4 + 1, 0); r[0] = y % 5; for (let x = 10; x < w - 10; x++) if (Math.abs(y - h / 2 - Math.sin(x / 20) * 20) < 3) { r[1 + x * 4 + 3] = 255; } rows.push(r); }
+      /* the filters: encode each row with its filter type so the decoder's Sub/Up/Average/Paeth paths run */
+      const enc = []; let prev = Buffer.alloc(w * 4, 0);
+      for (const r of rows) { const f = r[0], raw = r.subarray(1), o = Buffer.alloc(w * 4 + 1); o[0] = f;
+        for (let i = 0; i < raw.length; i++) { const a = i >= 4 ? raw[i - 4] : 0, b = prev[i], c = i >= 4 ? prev[i - 4] : 0; const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+          const pr = f === 0 ? 0 : f === 1 ? a : f === 2 ? b : f === 3 ? (a + b) >> 1 : (pa <= pb && pa <= pc ? a : pb <= pc ? b : c); o[i + 1] = (raw[i] - pr) & 255; }
+        enc.push(o); prev = Buffer.from(raw); }
+      return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlibDeflate(Buffer.concat(enc))), chunk('IEND', Buffer.alloc(0))]); };
+    const SIGB = pngRGBA(600, 160), SIG = 'data:image/png;base64,' + SIGB.toString('base64');
+    /* a .docx (a zip with word/document.xml), made here */
+    const zip = (files) => { const parts = [], cen = []; let off = 0; for (const [n, d] of files) { const nm = Buffer.from(n), z = zlibDeflateRaw(d), h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(8, 8); h.writeUInt32LE(zlibCrc(d) >>> 0, 14); h.writeUInt32LE(z.length, 18); h.writeUInt32LE(d.length, 22); h.writeUInt16LE(nm.length, 26);
+      parts.push(h, nm, z); const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(8, 10); c.writeUInt32LE(zlibCrc(d) >>> 0, 16); c.writeUInt32LE(z.length, 20); c.writeUInt32LE(d.length, 24); c.writeUInt16LE(nm.length, 28); c.writeUInt32LE(off, 42); cen.push(c, nm); off += 30 + nm.length + z.length; }
+      const cd = Buffer.concat(cen), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(files.length, 8); e.writeUInt16LE(files.length, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16); return Buffer.concat([...parts, cd, e]); };
+    const DOCX = zip([['[Content_Types].xml', Buffer.from('<Types/>')], ['word/document.xml', Buffer.from('<?xml version="1.0"?><w:document><w:body><w:p><w:r><w:t>PEAK SPONSORSHIP AGREEMENT</w:t></w:r></w:p><w:p><w:r><w:t>Between Peak &amp; the Sponsor.</w:t><w:tab/><w:t>Clause 1.</w:t></w:r></w:p></w:body></w:document>')]]);
+    await a('dmset', { on: true });
+    let DA = await a('data'), DB = await b('data');
+    ok(DA.ctConf && DA.ctConf.placeholder && DA.ctConf.tv === 0 && DA.ctConf.block === 'Waiting on Peak’s contract from Tyler.' && DA.ctConf.fields.length === 19 && /\[PLACEHOLDER/.test(DA.ctConf.text) && DA.ctConf.auto === false && DA.ctConf.countersign === false, 'the agreement starts as the built-in PLACEHOLDER (version 0), sending blocked; automatic welcome and countersign both off');
+    ok(DA.ctConf.peakSigner === 'Brandon Long' && DA.ctConf.csName === 'Brandon Long' && DA.ctConf.csEmail === 'brandonlong@peakpickleball.us' && DA.ctConf.peakTitle === '', 'Brandon signs for Peak by default (and gets the countersign link if that is turned on); his title is blank until an admin types it');
+    ok(DB.ctConf && !('text' in DB.ctConf) && !('welcome' in DB.ctConf) && Array.isArray(DB.sponsor.contracts) && !(await drs('data')).ctConf && !(await dex('data')).ctConf, 'a seller gets the switches but not the agreement or the wording; research and expo get nothing');
+    const PKS = DB.sponsor.packages, court = PKS.find((p) => /Court/.test(p.name)) || PKS[0];
+    const FREE = DB.sponsor.recs.filter((x) => !LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner && !x.next && !(x.people || []).some((p) => p.email)).slice(-4), C1 = FREE[0], C2 = FREE[1], C3 = FREE[2], C4 = FREE[3];
+    for (const C of [C1, C2, C3, C4]) await b('contact', { world: 'sponsor', id: C.id, name: 'Dana Fox', role: 'Owner', email: 'dana.' + C.id.slice(-6).toLowerCase() + '@example.com' });
+    const mk = async (C, extra = {}) => (await b('dealsave', { id: C.id, pk: [{ k: court.k, qty: 1, price: court.price }], ad: [{ k: 'starter', qty: 1 }], months: 12, plan: 'monthly', start: '2027-01-01', ...extra })).did;
+    const did1 = await mk(C1);
+    /* the placeholder merges every field and refuses to send */
+    let P = await b('ctprep', { did: did1 });
+    ok(P.ok && P.fields.legal_name === C1.name && P.fields.signer_name === 'Dana Fox' && P.fields.signer_title === 'Owner' && /^dana\./.test(P.fields.email) && P.need.includes('address') && P.need.includes('billing_email'), 'Send to sign fills the company’s details from the card (name, the contact and their email); the missing ones are listed');
+    ok(P.block === 'Waiting on Peak’s contract from Tyler.' && P.placeholder && !/\{[a-z_.]+\}/.test(P.text) && P.text.includes(court.name) && P.text.includes('Starter pack') && P.text.includes('Brandon Long, [title]') && /At signing: \$/.test(P.text), 'the placeholder merges every field (no {field} left; packages, add-ons, the schedule, Brandon Long, [title])');
+    let g0 = GM.sent.length, r = await b('ctsend', { did: did1, v: 1, fields: P.fields });
+    ok(r._status === 409 && r.error === 'Waiting on Peak’s contract from Tyler.' && GM.sent.length === g0, 'Send is refused while the agreement is the placeholder: “Waiting on Peak’s contract from Tyler.”, and nothing is emailed');
+    /* the template: upload, fields, versions */
+    ok((await b('cttplsave', { text: 'x {total}' }))._status === 403 && (await cc('cttplsave', { text: 'x' }))._status === 403 && (await b('cttplread', { name: 'a.txt', file: 'eA==' }))._status === 403 && (await b('ctset', { auto: true }))._status === 403, 'only an admin changes the agreement or the after-signing settings');
+    r = await a('cttplread', { name: 'Peak contract.docx', file: DOCX.toString('base64') }); ok(r.ok && r.src === 'docx' && r.text === 'PEAK SPONSORSHIP AGREEMENT\nBetween Peak & the Sponsor.\tClause 1.', 'a Word file’s text is read out (paragraphs, a tab, &amp;) for the admin to check; nothing saved');
+    r = await a('cttplread', { name: 'c.txt', file: Buffer.from('Plain terms\r\nline two').toString('base64') }); ok(r.ok && r.text === 'Plain terms\nline two' && r.src === 'txt', 'a .txt file is read too');
+    ok((await a('cttplread', { name: 'x.gif', file: Buffer.from('GIF89a\x00\x01\x02').toString('base64') }))._status === 400, 'anything else is refused (upload a .docx, .pdf or .txt, or paste)');
+    { const pdfSrc = join(LD, 'probe.pdf'); execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("API") . "/desk-store.php"; require getenv("API") . "/desk-deals.php"; require getenv("API") . "/book-lib.php"; require getenv("API") . "/desk-contracts.php"; file_put_contents(getenv("OUT"), ctPdf([["h1", "Probe agreement"], ["p", "Clause one: the sponsor pays."]], "t", "f"));'], { env: { ...env, API: join(WEB, 'api'), OUT: pdfSrc } });
+      r = await a('cttplread', { name: 'c.pdf', file: readFileSync(pdfSrc).toString('base64') }); ok(r.ok && r.src === 'pdf' && /Clause one: the sponsor pays\./.test(r.text), 'a PDF’s text is read out (pdftotext, or Ghostscript on the server)'); }
+    ok(/is not one of the fields/.test((await a('cttplsave', { text: 'Terms {sponsor.shoe_size}' })).error), 'a {field} that does not exist is refused, with the list');
+    const TPL = 'PEAK PICKLEBALL SPONSORSHIP AGREEMENT\nDated {date}, between {peak.legal_name} and {sponsor.legal_name} of {sponsor.address} ({sponsor.website}).\nContact: {sponsor.signer_name}, {sponsor.signer_title}, {sponsor.email}, {sponsor.phone}; invoices to {sponsor.billing_email}.\nPackages: {packages}. Add-ons: {addons}.\n{lines_table}\nTerm: {term} from {start_date}. Total {total}; first payment {first_payment}.\n{schedule}\nSigned for Peak: {peak.signer}';
+    r = await a('cttplsave', { text: TPL, src: 'docx', name: 'Peak contract.docx' }); DA = await a('data');
+    ok(r.ok && r.v === 1 && !DA.ctConf.placeholder && DA.ctConf.tv === 1 && DA.ctConf.versions[0].v === 1 && DA.ctConf.versions[0].by === 'Test Admin' && DA.ctConf.versions[0].name === 'Peak contract.docx', 'an admin saves Tyler’s contract: version 1, who and from which file');
+    ok(/legal name is not set/.test(DA.ctConf.block), 'still blocked while the template uses {peak.legal_name} and Peak’s legal name is blank');
+    await a('ctset', { peakLegal: 'Peak Test Entity LLC' }); ok(/\[title\]/.test((await b('data')).ctConf.block), 'then blocked until Brandon’s title is typed ([title])');
+    ok((await a('ctset', { peakTitle: 'Partnerships Director' })).ok && (await b('data')).ctConf.block === '', 'with Brandon’s title typed, Send to sign is open');
+    ok((await a('cttplsave', { text: TPL })).same === true, 'saving the same words again makes no new version');
+    /* merge fields */
+    const F1 = { legal_name: 'Fox Dental LLC', address: '12 Pine St, Colorado Springs, CO 80920', signer_name: 'Dana Fox', signer_title: 'Owner', email: P.fields.email, phone: '719-555-0100', billing_email: 'billing@foxdental.example', website: 'foxdental.example' };
+    P = await b('ctprep', { did: did1, fields: F1 }); const V1 = lastOf((await b('data')).sponsor.deals.find((d) => d.did === did1));
+    const want = ['Peak Test Entity LLC', 'Fox Dental LLC of 12 Pine St, Colorado Springs, CO 80920 (foxdental.example)', 'Dana Fox, Owner, ' + F1.email + ', 719-555-0100; invoices to billing@foxdental.example', 'Packages: ' + court.name + '. Add-ons: Starter pack.', '- Starter pack: $50 a month + $150 set-up; $750 over the term', 'Term: 12 months from January 1, 2027.', 'Monthly, 12 payments:', '- February 1, 2027: $', 'Signed for Peak: Brandon Long, Partnerships Director', 'Total $' + (V1.totals.total / 100).toLocaleString('en-US')];
+    ok(P.ok && P.tv === 1 && want.every((w) => P.text.includes(w)) && !/\{[a-z_.]+\}/.test(P.text), 'every field merges: Peak’s name, the company’s details, packages, add-ons, the lines, the term, the schedule, totals, Brandon as Peak’s signer' + (want.filter((w) => !P.text.includes(w)).map((w) => ' MISSING ' + w).join('')));
+    ok(P.email.subject === 'Your Peak Pickleball sponsorship agreement to sign' && /Review and sign it here:/.test(P.email.text) && /Test Seller/.test(P.email.text), 'the preview shows the email, signed by the seller');
+    /* who may */
+    for (const [cl, nm] of [[drs, 'research'], [dex, 'expo'], [cc, 'Claude Check']]) ok((await cl('ctsend', { did: did1, v: 1, fields: F1 }))._status === 403, 'Send to sign refused for ' + nm);
+    ok((await cc('ctprep', { did: did1 })).ok, 'Claude Check may look at the preview');
+    for (const act of ['ctsend', 'ctvoid', 'ctpost', 'ctset', 'cttplsave', 'cttplread', 'ctfile']) { const z = await asC('Test Seller', act, { did: did1 }); ok(z.code === 3 && /^REFUSED: /.test(z.out), 'as (J.A.R.V.I.S.): ' + act + ' is refused'); }
+    ok((await b('ctsend', { did: did1, v: 1, fields: { ...F1, email: 'nope' } }))._status === 400, 'no signer email, no send');
+    /* one tap, one email */
+    g0 = GM.sent.length; r = await b('ctsend', { did: did1, v: 1, fields: F1 });
+    const M1 = mimeParts(GM.sent[GM.sent.length - 1] || ''), link1 = (M1.text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    ok(r.ok && r.state === 'sent' && /^c[0-9a-f]{10}$/.test(r.cid) && GM.sent.length === g0 + 1, 'Send: exactly one email');
+    ok(M1.to.includes(F1.email) && M1.subject === 'Your Peak Pickleball sponsorship agreement to sign' && link1.startsWith(ORIGIN + '/api/sign.php?c=' + r.cid) && /Test Seller/.test(M1.text) && !/rather not get emails/.test(M1.text) && /1730 Briargate Blvd/.test(M1.text), 'to the signer, from the seller, with the signing link (no attachment, no opt-out line, Peak’s address)');
+    ok(!/c=dm[0-9a-f]+-/.test((M1.html.match(/href="([^"]*sign\.php[^"]*)"/) || ['', 'c=dm0-'])[1]), 'the signing link is never wrapped by the click counter');
+    const cid1 = r.cid; DB = await b('data'); const K1c = DB.sponsor.contracts.find((c) => c.cid === cid1);
+    ok(K1c && K1c.state === 'sent' && K1c.to === F1.email && K1c.tv === 1 && K1c.v === 1 && K1c.exp - K1c.at === 30 * 86400 && !JSON.stringify(DB.sponsor.contracts).includes('token'), 'the contract keeps the agreement version it used (1), expires in 30 days; the page gets no tokens');
+    ok(DB.sponsor.recs.find((x) => x.id === C1.id).touches.some((t) => /Emailed “Your Peak Pickleball sponsorship agreement to sign”/.test(t.note)), 'the email is on the card’s Activity, as every desk email');
+    /* the signing page */
+    let pg = await fetch(link1), html = await pg.text();
+    ok(pg.status === 200 && html.includes('Fox Dental LLC') && html.includes('Peak Test Entity LLC') && /name="billing_email"[^>]*value="billing@foxdental\.example"/.test(html) && /<canvas id="pad"/.test(html) && /name="agree"/.test(html) && /accept="\.png,\.svg,\.pdf/.test(html) && !/TEAM|floor|commission/i.test(html), 'the signing page: the whole agreement, their details to confirm, the logo, the signature box and I agree; nothing internal');
+    ok(/script-src 'nonce-/.test(pg.headers.get('content-security-policy') || '') && pg.headers.get('x-robots-tag') === 'noindex', 'locked down (its own script only) and not indexed');
+    ok((await fetch(link1.replace(/token=[0-9a-f]+/, 'token=' + '0'.repeat(32)))).status === 404 && (await fetch(ORIGIN + '/api/sign.php?c=cffffffffff&token=' + '0'.repeat(32))).status === 404, 'a wrong token, or no such contract: That link did not work (404)');
+    const ft = (h) => (h.match(/name="ft" value="([0-9a-f]+)"/) || [])[1];
+    const post = async (url, fields, logo) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, v); if (logo) fd.append('logo', new Blob([logo.data], { type: logo.type }), logo.name); const x = await fetch(url, { method: 'POST', body: fd, headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' } }); return { s: x.status, t: await x.text() }; };
+    const good = { ...F1, address: '44 Oak Ave, Colorado Springs, CO 80918', typed: 'Dana Q. Fox', agree: '1', sig: SIG, ft: ft(html) };
+    let x1 = await post(link1, { ...good, ft: 'bad' }); ok(/That did not go through/.test(x1.t), 'a post without the page’s own token is refused');
+    x1 = await post(link1, { ...good, address: '' }); ok(/Fill in billing address/.test(x1.t), 'every company detail it needs: a blank billing address is refused');
+    x1 = await post(link1, { ...good, typed: '' }); ok(/Type your full name/.test(x1.t), 'no typed name, no signature');
+    x1 = await post(link1, { ...good, agree: '' }); ok(/Tick “I agree”/.test(x1.t), 'no I agree, no signature');
+    x1 = await post(link1, { ...good, sig: 'data:image/png;base64,AAAA' }); ok(/Draw your signature/.test(x1.t), 'no drawn signature, no signature');
+    x1 = await post(link1, good, { data: Buffer.alloc(5.5 * 1048576, 1), type: 'image/png', name: 'huge.png' }); ok(/too big/.test(x1.t), 'a logo over 5 MB is refused');
+    x1 = await post(link1, good, { data: Buffer.from('GIF89a......'), type: 'image/gif', name: 'logo.gif' }); ok(/must be a PNG, SVG or PDF/.test(x1.t), 'a logo that is not PNG, SVG or PDF is refused');
+    ok(!(await b('data')).sponsor.deals.find((d) => d.did === did1).signed, 'none of those signed anything');
+    g0 = GM.sent.length; const t0 = Math.floor(Date.now() / 1000);
+    x1 = await post(link1, good, { data: Buffer.from('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'), type: 'image/svg+xml', name: 'fox-logo.svg' });
+    ok(/Signed\./.test(x1.t) && /Download the signed agreement \(PDF\)/.test(x1.t) && /Peak Pickleball will email you a copy/.test(x1.t), 'signed: the thank-you page with the signed PDF (and “Peak will email you a copy”, the automatic email being off)');
+    const CJ = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')), S1 = CJ.c[cid1].signed;
+    ok(CJ.c[cid1].state === 'signed' && S1.typed === 'Dana Q. Fox' && S1.fields.signer_title === 'Owner' && S1.ip === '127.0.0.1' && /iPhone/.test(S1.ua) && S1.device === 'iPhone, Safari' && S1.at >= t0 && S1.fields.address === '44 Oak Ave, Colorado Springs, CO 80918', 'kept: the name as typed, the title, the time, the IP address and the device, and the details they entered');
+    ok(S1.text.includes('Fox Dental LLC of 44 Oak Ave, Colorado Springs, CO 80918') && !S1.text.includes('12 Pine St'), 'the contract is filled again with what they entered (their new address)');
+    const DDc = join(LD, 'deals'), modeC = (f) => (statSync(f).mode & 0o777).toString(8);
+    ok(modeC(join(DDc, 'csig-' + cid1 + '.png')) === '600' && modeC(join(DDc, 'clogo-' + cid1 + '.svg')) === '600' && modeC(join(DDc, 'contract-' + cid1 + '.pdf')) === '600' && modeC(join(DDc, 'contracts.json')) === '600', 'the signature, the logo and the PDF are kept 0600');
+    const PDF1 = readFileSync(join(DDc, 'contract-' + cid1 + '.pdf')), PT = execFileSync('pdftotext', ['-layout', join(DDc, 'contract-' + cid1 + '.pdf'), '-'], { encoding: 'utf8' });
+    ok(PDF1.subarray(0, 5).toString() === '%PDF-' && /\/Subtype \/Image/.test(PDF1.toString('latin1')) && PT.includes('Fox Dental LLC') && PT.includes('Dana Q. Fox, Owner') && /IP address 127\.0\.0\.1, iPhone, Safari/.test(PT) && PT.includes('Brandon Long, Partnerships Director') && /Page 1 of \d/.test(PT), 'the signed PDF: the agreement, the drawn signature (an image), the name, title, time, IP and device, page numbers');
+    DB = await b('data'); const Ds = DB.sponsor.deals.find((d) => d.did === did1), Rs = DB.sponsor.recs.find((x) => x.id === C1.id);
+    ok(Ds.status === 'signed' && Ds.signed.online === 1 && Ds.signed.cid === cid1 && Ds.signed.name === 'Dana Q. Fox' && Ds.signed.billing === 'billing@foxdental.example' && Ds.signed.peakBy === 'Test Seller' && Rs.stage === 'signed' && Rs.owner === 'Test Seller', 'the proposal is Signed (the same record the tablet makes) and the card moves to Signed, owned by the seller who sent it');
+    const AL = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')); ok(AL.q.some((q) => q.k === 'ct-signed:' + cid1 && q.who === 'Matthew Sharpe' && /Signed online: /.test(q.text)), 'Matthew gets an alert (and the seller, on a device with alerts on)');
+    ok(GM.sent.length === g0, 'with the automatic switch off nothing is emailed when they sign: not the copy, not the welcome package');
+    pg = await fetch(link1); html = await pg.text(); ok(/already signed/.test(html) && !/<canvas/.test(html), 'the link again: already signed, nothing to sign');
+    x1 = await post(link1, good); ok(/already signed/.test(x1.t), 'and posting again signs nothing');
+    /* the desk's files */
+    const fr = await fetch(API + '?action=ctfile&k=pdf&cid=' + cid1, { headers: { Cookie: b.cookie() } }); ok(fr.status === 200 && fr.headers.get('content-type') === 'application/pdf', 'a seller opens the signed PDF on the desk');
+    const fl = await fetch(API + '?action=ctfile&k=logo&cid=' + cid1, { headers: { Cookie: b.cookie() } }); ok(fl.status === 200 && /attachment/.test(fl.headers.get('content-disposition') || '') && /sandbox/.test(fl.headers.get('content-security-policy') || ''), 'and their logo (an SVG downloads, never runs)');
+    ok((await fetch(API + '?action=ctfile&k=pdf&cid=' + cid1)).status === 401 && (await fetch(API + '?action=ctfile&k=pdf&cid=' + cid1, { headers: { Cookie: drs.cookie() } })).status === 403, 'not signed out, not the research account');
+    /* after signing, by hand */
+    let W = await b('ctpost', { cid: cid1, what: 'welcome', preview: true });
+    ok(W.ok && /^Welcome to Peak Pickleball, Fox Dental LLC$/.test(W.subject) && W.text.includes(court.name) && /Thank you for sending your logo/.test(W.text) && /Member deal code/.test(W.text) && /\[Who at Peak handles the artwork/.test(W.hole) && W.auto === false, 'the welcome preview: what they bought, the logo thanks, the member deal code line (the Starter pack has one), and the [placeholder] it still has');
+    g0 = GM.sent.length; r = await b('ctpost', { cid: cid1, what: 'welcome' }); ok(r._status === 409 && /still has \[/.test(r.error) && GM.sent.length === g0, 'the welcome package will not go while it has a [placeholder] in it');
+    await a('ctset', { ccMatthew: 'matthew.copy@example.com' });
+    W = await b('ctpost', { cid: cid1, what: 'copy', preview: true }); const pdfLink = (W.text.match(/https?:\/\/\S+\?pdf=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    ok(W.ok && W.subject === 'Your signed Peak Pickleball sponsorship agreement' && pdfLink && W.cc.includes('matthew.copy@example.com') && /goes here/.test(W.text) && !W.hole, 'the signed copy’s preview: the PDF link, Matthew copied, where the QuickBooks pay link goes');
+    const pr = await fetch(pdfLink); ok(pr.status === 200 && pr.headers.get('content-type') === 'application/pdf' && Buffer.from(await pr.arrayBuffer()).subarray(0, 5).toString() === '%PDF-', 'the sponsor’s PDF link opens the signed PDF without a sign-in');
+    ok((await fetch(pdfLink.replace(/token=[0-9a-f]+/, 'token=' + 'a'.repeat(32)))).status === 404, 'a wrong PDF token is Not found');
+    g0 = GM.sent.length; const nInv = Object.keys(QB.invoices).length; r = await b('ctpost', { cid: cid1, what: 'copy' }); const M2 = GM.sent[GM.sent.length - 1] || '', M2p = mimeParts(M2);
+    ok(r.ok && r.state === 'sent' && GM.sent.length === g0 + 1 && /^Cc: .*matthew\.copy@example\.com/m.test(M2) && M2p.text.includes('?pdf=' + cid1) && /connect\.intuit\.com/.test(M2p.text) && Object.keys(QB.invoices).length === nInv + 1, 'Send the signed copy (by hand): one email, Matthew copied, the PDF link and the QuickBooks pay link (the invoice made as it went)');
+    ok(QB.invoices[Object.keys(QB.invoices).pop()].BillEmail.Address === 'billing@foxdental.example', 'the invoice goes to the billing email they gave');
+    r = await b('ctpost', { cid: cid1, what: 'copy' }); ok(r.dup && GM.sent.length === g0 + 1, 'a second tap sends nothing (once)');
+    /* the automatic switch: the welcome email once, on signing */
+    const WW = { subject: 'Welcome to Peak, {company}', body: 'Hi {first},\n\nThank you. You have:\n{bought}\n{logo_line}\n{invoice_line}\n{perks_line}\nThanks,', perks: 'Your member deal code comes next week.' };
+    ok((await a('ctset', { welcome: { ...WW, body: 'Hi {name}' } }))._status === 400, 'an unknown welcome field is refused');
+    ok((await a('ctset', { welcome: WW, auto: true })).ok && (await b('data')).ctConf.auto, 'an admin approves new wording and turns the automatic sending on');
+    const did2 = await mk(C2); P = await b('ctprep', { did: did2 }); r = await b('ctsend', { did: did2, v: 1, fields: { ...P.fields, address: '1 Main St', billing_email: 'ap@example.com', phone: '7195550101' } }); const cid2 = r.cid;
+    const link2 = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    g0 = GM.sent.length; html = await (await fetch(link2)).text();
+    x1 = await post(link2, { legal_name: C2.name, address: '1 Main St', signer_name: 'Dana Fox', signer_title: 'Owner', billing_email: 'ap@example.com', phone: '7195550101', typed: 'Dana Fox', agree: '1', sig: SIG, ft: ft(html) });
+    const sentNow = GM.sent.slice(g0).map(mimeParts);
+    ok(/Signed\./.test(x1.t) && /A copy is on its way/.test(x1.t) && sentNow.length === 2 && sentNow.some((m) => m.subject === 'Your signed Peak Pickleball sponsorship agreement') && sentNow.some((m) => m.subject === 'Welcome to Peak, ' + C2.name), 'switch on: signing sends the signed copy and the welcome package at once, one each');
+    ok(sentNow.every((m) => /Peak Partnerships/.test(m.text) && !/Test Seller/.test(m.text)) && /Your member deal code comes next week\./.test(sentNow.find((m) => /Welcome/.test(m.subject)).text) && /We’ll send your first invoice|pay it online/.test(sentNow.find((m) => /Welcome/.test(m.subject)).text), 'signed by Peak Partnerships (automatic), with the approved words');
+    const ev = readFileSync(join(MAILD, 'events.log'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((e) => e.t === 'deskmail' && e.org === C2.id && /Welcome|signed Peak/.test(e.subject));
+    ok(ev.length === 2 && ev.every((e) => e.by === 'Peak email'), 'the Peak email sender logs them as by “Peak email”, so a reply to them is Matthew’s (My leads), as for his automatic emails');
+    r = await b('ctpost', { cid: cid2, what: 'welcome' }); ok(r.dup && GM.sent.length === g0 + 2, 'and only once: tapping Send after it went sends nothing');
+    ok((await a('ctset', { auto: false, welcome: DA.ctConf.wdefaults })).ok && !(await b('data')).ctConf.auto && !(await a('data')).ctConf.wcustom, 'switched off again, and the first wording back');
+    /* expired and voided links; a new version voids the link */
+    const did3 = await mk(C3); P = await b('ctprep', { did: did3 }); r = await b('ctsend', { did: did3, v: 1, fields: P.fields }); const cid3 = r.cid;
+    const link3 = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    r = await b('ctsend', { did: did3, v: 1, fields: P.fields }); const cid3b = r.cid; ok(r.ok && r.voided === 1, 'sending again voids the old link');
+    html = await (await fetch(link3)).text(); ok(/withdrawn or replaced/.test(html) && !/<canvas/.test(html), 'the old link: withdrawn or replaced, nothing to sign');
+    await b('dealsave', { id: C3.id, did: did3, pk: [{ k: court.k, qty: 2, price: court.price }], months: 12, plan: 'monthly' });
+    DB = await b('data'); ok(DB.sponsor.contracts.find((c) => c.cid === cid3b).state === 'void' && /the proposal changed/.test(DB.sponsor.contracts.find((c) => c.cid === cid3b).void.why), 'a new version of the proposal voids the link that was out');
+    ok((await b('ctsend', { did: did3, v: 1, fields: P.fields }))._status === 409, 'sending the old version is refused (the proposal changed)');
+    r = await b('ctsend', { did: did3, v: 2, fields: P.fields }); const cid3c = r.cid, link3c = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    { const f = join(LD, 'deals', 'contracts.json'), j = JSON.parse(readFileSync(f, 'utf8')); j.c[cid3c].exp = Math.floor(Date.now() / 1000) - 60; writeFileSync(f, JSON.stringify(j)); }
+    html = await (await fetch(link3c)).text(); ok(/This link has expired/.test(html) && !/<canvas/.test(html) && (await b('data')).sponsor.contracts.find((c) => c.cid === cid3c).state === 'expired', 'an expired link says so, and the desk shows Link expired');
+    r = await b('ctsend', { did: did3, v: 2, fields: P.fields }); const cid3d = r.cid; ok((await b('ctvoid', { cid: cid3d })).ok && (await b('data')).sponsor.contracts.find((c) => c.cid === cid3d).state === 'void', 'Void the link');
+    ok((await b('ctvoid', { cid: cid1 }))._status === 409, 'a signed one can’t be voided');
+    /* Peak countersigns (off by default; Brandon decides): the link goes to Brandon */
+    ok((await a('ctset', { countersign: true })).ok, 'an admin turns Peak countersigns on');
+    const did4 = await mk(C4); P = await b('ctprep', { did: did4 }); r = await b('ctsend', { did: did4, v: 1, fields: { ...P.fields, address: '9 Elm', billing_email: 'ap4@example.com', phone: '7195550104' } }); const cid4 = r.cid;
+    const link4 = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    html = await (await fetch(link4)).text(); const nf = lines('notify-out.jsonl').length;
+    x1 = await post(link4, { legal_name: C4.name, address: '9 Elm', signer_name: 'Dana Fox', signer_title: 'Owner', billing_email: 'ap4@example.com', phone: '7195550104', typed: 'Dana Fox', agree: '1', sig: SIG, ft: ft(html) });
+    const csMail = lines('notify-out.jsonl').slice(nf).map((l) => JSON.parse(l)).find((m) => /Countersign/.test(m.subject));
+    ok(/Peak countersigns next/.test(x1.t) && !(await b('data')).sponsor.deals.find((d) => d.did === did4).signed && csMail && csMail.to === 'brandonlong@peakpickleball.us' && /\?cs=c[0-9a-f]{10}&token=/.test(csMail.body), 'with countersign on: the sponsor signs, the deal waits, and the countersign link goes to Brandon');
+    const csl = csMail.body.match(/https?:\/\/\S+\?cs=\S+/)[0]; html = await (await fetch(csl)).text();
+    x1 = await post(csl, { typed: 'Brandon Long', title: 'Partnerships Director', agree: '1', sig: SIG, ft: ft(html) });
+    const D4 = (await b('data')).sponsor.deals.find((d) => d.did === did4);
+    ok(/Countersigned/.test(x1.t) && D4.status === 'signed' && D4.signed.counter.name === 'Brandon Long' && execFileSync('pdftotext', [join(DDc, 'contract-' + cid4 + '.pdf'), '-'], { encoding: 'utf8' }).includes('For Peak Pickleball'), 'Brandon countersigns: final, Signed, and the PDF carries both signatures');
+    ok((await a('ctset', { countersign: false })).ok && !(await b('data')).ctConf.countersign, 'countersign off again (its default)');
+    /* nothing of Matthew's commission */
+    ok(!/"rate"|commission|mybook|onSigned|onPaid/i.test(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')) && !/mybook|onSigned|commission/.test(JSON.stringify((await b('data')).sponsor.contracts)), 'nothing about Matthew’s commission in the contracts');
+    globalThis.__CT = { C3, did3 };
+    for (const C of [C1, C2, C4]) await a('del', { id: C.id });
+  }
   /* ---- the screens ---- */
   console.log('The screens');
   const CPORT = 9300 + Math.floor(Math.random() * 300);
@@ -2097,7 +2269,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-11-30.7' && old !== pg, 'the build stamp is 2026-11-30.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-11-30.8' && old !== pg, 'the build stamp is 2026-11-30.8 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -3082,6 +3254,66 @@ try {
     ok(await jsUntil(`!!document.querySelector('.mybook table')&&document.querySelectorAll('.mybook tr[data-did]').length>=3&&/Only you see this page/.test(document.querySelector('main').textContent)`), 'Matthew’s More, My commission: his signed deals, what counts, this month and to date');
     await shotR('my-commission.png');
     await signAs(SELLER, 'the seller again');
+  }
+  /* ---- contracts on the screen (2026-11-30 night): Send to sign's preview, the email, the signing page on a computer and a phone, the signed
+     PDF's first page, the signed proposal's after-signing rows and the welcome email's preview, the agreement in More, Proposals ---- */
+  if (globalThis.__CT) {
+    console.log('Contracts on the screen');
+    const { C3, did3 } = globalThis.__CT; await a('dmset', { on: true });
+    const signAs = async (code, label) => { await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
+      await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(400); };
+    const RC = join(ROOT, '..', '..', 'reviews', '2026-11-30-sponsor-deals', 'contracts'); mkdirSync(RC, { recursive: true });
+    const shotC = async (n, full) => { let clip; if (full) { const m = await send('Page.getLayoutMetrics'); clip = { x: 0, y: 0, width: m.cssContentSize.width, height: Math.min(m.cssContentSize.height, 4000), scale: 1 }; }
+      writeFileSync(join(RC, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', ...(clip ? { clip, captureBeyondViewport: true } : { captureBeyondViewport: false }) })).data, 'base64')); };
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+    await goHash('#sponsor/today'); await signAs(SELLER, 'the seller (contracts)');
+    await goHash('#card/sponsor/' + C3.id); await waitFor(`!!document.querySelector('.detail .propsec')`, 'the card');
+    await js(`(()=>{[...document.querySelectorAll('.detail .dline .dlt[aria-expanded="false"]')].forEach(b=>b.click());return 1})()`); await sleep(300);
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline');return !!l&&l.dataset.ct==='void'&&/Link voided/.test(l.textContent)&&!!document.querySelector('.detail .dealblk[data-did="${did3}"] [data-act="ctsend"]')})()`), 'the proposal shows its last link (voided) and Send to sign');
+    await click(`.detail .dealblk[data-did="${did3}"] [data-act="ctsend"]`, 300);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.ctsend');return !!s&&!!s.querySelector('.ctdoc')&&/Brandon Long, Partnerships Director/.test(s.querySelector('.ctdoc').textContent)&&s.querySelectorAll('[data-f]').length===8&&!!s.querySelector('[data-f="address"].ctneed')&&!s.querySelector('[data-act="ctgo"]').disabled&&/Send to dana\\./.test(s.querySelector('[data-act="ctgo"]').textContent)})()`, 8000), 'Send to sign: the company’s details (missing ones marked), the filled contract, the email, and Send to the signer');
+    await js(`(()=>{const i=document.querySelector('.sheet.ctsend [data-f="address"]');i.value='20 Spruce Rd, Colorado Springs, CO 80919';i.dispatchEvent(new Event('input'));return 1})()`);
+    await click('.sheet.ctsend [data-act="ctprev"]', 900);
+    ok(await jsUntil(`/20 Spruce Rd/.test(document.querySelector('.sheet.ctsend .ctdoc').textContent)`), 'a corrected detail shows in the contract with Update the preview');
+    await js(`document.querySelector('.sheet.ctsend').scrollTop=0`); await shotC('send-to-sign-preview-computer.png');
+    await js(`(()=>{const d=document.querySelector('.sheet.ctsend .ctmail');d.scrollIntoView({block:'center'});return 1})()`); await sleep(200); await shotC('send-to-sign-email-preview.png');
+    const g0 = GM.sent.length; await js(`document.querySelector('.sheet.ctsend [data-act="ctgo"]').click();document.querySelector('.sheet.ctsend [data-act="ctgo"]').click()`); await sleep(1500);
+    ok(GM.sent.length === g0 + 1 && await jsUntil(`!document.querySelector('.sheet.ctsend')`), 'one tap of Send (a double tap too) sends exactly one email');
+    const M = mimeParts(GM.sent[GM.sent.length - 1]), LNK = (M.text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline');return !!l&&l.dataset.ct==='sent'&&/Sent to sign to dana\\./.test(l.textContent)&&/not opened yet/.test(l.textContent)&&!!l.querySelector('[data-act="ctvoid"]')})()`), 'the proposal: Sent to sign to …, not opened yet, works until …, Void the link');
+    /* the email as it lands */
+    await send('Page.navigate', { url: 'data:text/html;base64,' + Buffer.from('<meta charset="utf-8"><div style="font:13px Arial;color:#555;padding:12px 16px;border-bottom:1px solid #ddd">From: Peak Partnerships &lt;partnerships@peakpickleball.us&gt;<br>To: ' + M.to.replace(/</g, '&lt;') + '<br>Subject: ' + M.subject + '</div><div style="padding:12px 16px">' + M.html.replace(/^[\s\S]*<body>|<\/body>[\s\S]*$/g, '') + '</div>').toString('base64') }); await sleep(600);
+    await shotC('email-to-sign.png');
+    /* the signing page: a computer, then a phone */
+    await send('Page.navigate', { url: LNK }); await waitFor(`!!document.getElementById('pad')`, 'the signing page'); await sleep(400);
+    ok(await js(`/20 Spruce Rd/.test(document.querySelector('[data-doc]').textContent)&&document.title.startsWith('Peak Pickleball')&&!document.querySelector('.shead')`), 'the signing page: Peak’s, no desk chrome, the contract as sent');
+    await shotC('signing-page-computer.png'); await js(`document.getElementById('f-legal_name').scrollIntoView({block:'start'})`); await sleep(200); await shotC('signing-page-computer-details.png');
+    await js(`document.getElementById('pad').scrollIntoView({block:'center'})`); await sleep(200); await shotC('signing-page-computer-sign.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Page.reload'); await waitFor(`!!document.getElementById('pad')`, 'the signing page (phone)'); await sleep(500);
+    ok(await js(fits), 'the signing page fits a phone (390 px), no sideways scroll');
+    await shotC('signing-page-phone.png');
+    await js(`(()=>{const v=(i,x)=>{document.getElementById(i).value=x};v('f-billing_email','ap@spruce.example');v('f-phone','719-555-0199');v('ty','Dana Fox');document.getElementById('ag').checked=true;window.__padDraw();document.getElementById('pad').scrollIntoView({block:'center'});return 1})()`); await sleep(300);
+    await shotC('signing-page-phone-signature.png');
+    await js(`document.getElementById('go').click()`); await waitFor(`/Signed\\./.test(document.body.textContent)`, 'signed'); await sleep(300);
+    await shotC('signed-thank-you-phone.png');
+    const cidS = (await b('data')).sponsor.contracts.find((c) => c.did === did3 && c.state === 'signed');
+    ok(!!cidS && /, (Chrome|Safari)$/.test(cidS.signed.device), 'signed from the page in a real browser (its device recorded)');
+    { const pdf = join(LD, 'deals', 'contract-' + cidS.cid + '.pdf'); execFileSync('pdftoppm', ['-png', '-r', '80', '-f', '1', '-l', '1', '-singlefile', pdf, join(RC, 'signed-pdf-page1')]); ok(existsSync(join(RC, 'signed-pdf-page1.png')), 'the signed PDF’s first page, as a picture'); }
+    /* back on the desk: the signed proposal and the welcome package */
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: ORIGIN + '/#card/sponsor/' + C3.id }); await waitFor(`!!document.querySelector('.detail .propsec')`, 'the card again');
+    await js(`(()=>{[...document.querySelectorAll('.detail .dline .dlt[aria-expanded="false"]')].forEach(b=>b.click());return 1})()`); await sleep(300);
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline[data-ct="signed"]');return !!l&&/Signed online by Dana Fox/.test(l.textContent)&&!!l.querySelector('[data-act="ctpdf"]')&&l.querySelectorAll('.ctprow[data-state="none"]').length===2&&/automatic sending is off/.test(l.textContent)})()`), 'the signed proposal: Signed online, the PDF, and the signed copy and the welcome package not sent (automatic sending is off), each with Preview and send');
+    await js(`document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline').scrollIntoView({block:'center'})`); await sleep(200); await shotC('signed-proposal-after-signing.png');
+    await click(`.detail .dealblk[data-did="${did3}"] [data-act="ctpost-welcome"]`, 300);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.ctpostsh[data-what="welcome"]');return !!s&&/Welcome to Peak Pickleball/.test(s.textContent)&&!!s.querySelector('.cthole')&&s.querySelector('[data-act="ctpostgo"]').disabled})()`, 8000), 'the welcome package’s preview: the words, the [placeholders] it still has, Send greyed until they are filled');
+    await shotC('welcome-email-preview.png'); await click('.sheet-bg .close', 200);
+    /* the admin's More, Proposals */
+    await signAs(ADMIN, 'the admin (contracts)'); await goHash('#sponsor/more/dealset');
+    ok(await jsUntil(`!!document.querySelector('[data-set="cttpl"] .cttplin')&&!!document.querySelector('[data-set="ctafter"] [data-set="ctauto"]')&&!document.querySelector('[data-set="ctafter"] [data-set="ctauto"]').checked&&document.querySelector('[data-set="peaktitle"]').value==='Partnerships Director'`), 'More, Proposals: the agreement (upload, fields, versions, Brandon’s title) and After signing (the automatic switch off)');
+    await js(`document.querySelector('[data-set="cttpl"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-agreement.png');
+    await js(`document.querySelector('[data-set="ctafter"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-after-signing.png');
+    await a('del', { id: C3.id }); await a('dmset', { on: false }); await signAs(SELLER, 'the seller again');
   }
   /* before/after screenshots of the redesign (2026-11-25): DESK_SHOTS=before|after, as Matthew (his page has every tab) */
   if (process.env.DESK_SHOTS && globalThis.__ML) {

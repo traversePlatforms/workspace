@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-11-30.7';   /* 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-11-30.8';   /* 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
@@ -84,6 +84,7 @@ require __DIR__ . '/desk-email.php';  /* Write an email on a card (2026-11-19) *
 require __DIR__ . '/desk-outreach.php';  /* the outreach accounts (Claire, Bria) reach out for Matthew (2026-11-24) */
 require __DIR__ . '/desk-deals.php';     /* sponsor deals: build, sign, pay (2026-11-30) */
 require __DIR__ . '/desk-qbo.php';       /* QuickBooks Online for the deals' payments (2026-11-30) */
+require __DIR__ . '/desk-contracts.php'; /* contracts: send to sign, sign online, the welcome package (2026-11-30) */
 
 function codeHash(string $c): string { return hash('sha256', 'peakdesk|' . $c); }
 function keyHash(string $c): string { return hash('sha256', 'peakdesk-service|' . $c); }
@@ -214,6 +215,7 @@ if (PHP_SAPI === 'cli') {
             'packages' => 'prices and packages', 'proposal' => 'prices in a proposal', 'signed' => 'a signed deal\'s money', 'sponsor' => 'a signed deal\'s money', 'pl' => 'profit and loss',
             'pushsub' => 'a person\'s devices', 'pushunsub' => 'a person\'s devices', 'alertset' => 'a person\'s alerts', 'alerttest' => 'a person\'s alerts', 'callink' => 'a person\'s calendar link', 'pushkey' => 'the alert key',
             'dealsave' => 'prices in a deal', 'dealapprove' => 'approving a price', 'dealsign' => 'signing a deal', 'dealmail' => 'sending an email', 'dealdel' => 'deals', 'dealset' => 'the deal settings', 'dealpaid' => 'payments', 'dealpay' => 'payments and QuickBooks', 'dealpaycheck' => 'payments and QuickBooks', 'dealpaymail' => 'payments and QuickBooks', 'qboconnect' => 'QuickBooks', 'qbodisconnect' => 'QuickBooks', 'qboitems' => 'QuickBooks', 'dealsig' => 'a signature', 'dealcopyhtml' => 'a signed agreement', 'mybook' => 'that', 'mytick' => 'that',
+            'ctsend' => 'sending a contract', 'ctvoid' => 'contracts', 'ctpost' => 'sending the signed copy or the welcome package', 'ctset' => 'the contract settings', 'cttplsave' => 'the sponsorship agreement', 'cttplread' => 'the sponsorship agreement', 'ctfile' => 'a signed agreement',
             'signin' => 'signing in', 'signout' => 'signing out', 'jvsend' => 'the chat', 'jvclose' => 'the chat', 'jvlist' => 'the chat', 'jvfile' => 'the chat', 'calfeed' => 'the calendar feed', 'inboxfile' => 'downloads'];
         if (isset($NO[$act])) $refuse($NO[$act] . ' stays with Matthew');
         $body = json_decode((string) stream_get_contents(STDIN), true); $body = is_array($body) ? $body : [];
@@ -320,6 +322,9 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* sponsor deals (2026-11-30): sellers and admins build, sign and take payment; admins set the floor, catalog, terms and QuickBooks; Matthew's
        own book (mybook) answers to his login only (desk-deals.php dlAction holds the rules) */
     if (in_array($action, array_merge(DL_SELLER, DL_ADMIN, ['dealsig', 'dealcopyhtml', 'qboitems', 'mybook', 'mytick']), true)) return dlAction($action, $isPost, $body, $ME, $ROLE);
+    /* contracts (2026-11-30, desk-contracts.php): Send to sign, void, the signed copy and the welcome package (sellers and admins); the agreement
+       template and the after-signing settings (admins) */
+    if (in_array($action, array_merge(CT_SELLER, CT_ADMIN, ['ctfile']), true)) return ctAction($action, $isPost, $body, $ME, $ROLE);
 
     /* which list an action works on; the old desk's action names still work (a page left open from before) */
     $ALIAS = ['status' => ['stage', 'sponsor'], 'lead' => ['add', 'sponsor'], 'leaddel' => ['del', 'sponsor'], 'leadback' => ['back', 'sponsor'],
@@ -601,7 +606,7 @@ function dataOut(string $ME, string $ROLE): array {
     if ($ROLE === 'outreach') { $S = otView('sponsor', $S, $ME); $X = otView('expo', $X, $ME); $base['outreach'] = otOut($ME); }
     if (inIsOwner($ME)) $base['otpl'] = otList(true);   /* the outreach scripts and Matthew's approve switch: his login only */
     /* sponsor deals (2026-11-30): sellers and admins; Matthew's own book only on his own login, never through J.A.R.V.I.S. */
-    if (in_array($ROLE, ['admin', 'seller'], true)) { $S['deals'] = dlOut(); $base['dealConf'] = dlConfOut($ROLE === 'admin'); }
+    if (in_array($ROLE, ['admin', 'seller'], true)) { $S['deals'] = dlOut(); $base['dealConf'] = dlConfOut($ROLE === 'admin'); $S['contracts'] = ctOut(); $base['ctConf'] = ctConfOut($ROLE === 'admin'); }
     if (inIsOwner($ME) && !defined('DESK_VIA')) $base['mybook'] = dlMyBook();
     return $base + ['sponsor' => $S, 'expo' => $X];
 }

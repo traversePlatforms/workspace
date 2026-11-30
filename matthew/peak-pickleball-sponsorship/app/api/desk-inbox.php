@@ -143,7 +143,8 @@ function inViaOf(array $R, array $S): array {
     $by = $best['k'] === 'sent' ? ($best['by'] !== '' ? $best['by'] : IN_OWNER) : $best['by'];
     /* a desk email Claire sent for Matthew (2026-11-24, desk-outreach.php) is his: for, from outreach.log by the send's ref */
     $for = $best['k'] === 'deskmail' && !inIsOwner($best['by']) ? otForRef((string) ($best['ref'] ?? '')) : '';
-    return ['k' => $best['k'], 'own' => $best['k'] === 'sent' || inIsOwner($best['by']) || inIsOwner($for) ? 'me' : 'inbox', 'how' => $how, 'by' => $by, 'at' => $best['at'], 'subject' => $best['subject'], 'l' => $best['l'], 'to' => $best['to'], 'set' => inNow()]
+    /* 30 Nov: a desk email sent automatically (by "Peak email": a signed contract's copy and the welcome package) is Matthew's, as his blasts are */
+    return ['k' => $best['k'], 'own' => $best['k'] === 'sent' || inIsOwner($best['by']) || inIsOwner($for) || ($best['k'] === 'deskmail' && $best['by'] === PE_BY) ? 'me' : 'inbox', 'how' => $how, 'by' => $by, 'at' => $best['at'], 'subject' => $best['subject'], 'l' => $best['l'], 'to' => $best['to'], 'set' => inNow()]
         + ($for !== '' ? ['for' => $for] : []);
 }
 /** who a desk email was sent for (2026-11-24): '' unless the outreach account (Claire) sent it on Matthew's behalf; outreach.log, read here

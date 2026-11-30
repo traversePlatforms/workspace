@@ -452,6 +452,13 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dcrow{display:grid;grid-template-columns:30px minmax(130px,2fr) minmax(80px,1fr) 78px 78px 78px 44px;gap:6px;align-items:center;margin:4px 0}.dcrow input{width:100%;padding:7px;border-radius:8px;background:var(--bg);border:1px solid var(--line);color:var(--ink);min-height:40px}.dcrow input[type=checkbox]{width:20px;height:20px;min-height:0}.dchead{font-size:11.5px;color:var(--soft);font-weight:650}
 @media (max-width:640px){.dcrow{grid-template-columns:28px minmax(0,1fr) 64px 64px 44px}.dcrow>:nth-child(3),.dcrow>:nth-child(5){display:none}}
 .dtermsin{width:100%;font:13px/1.45 var(--sans);padding:10px;border-radius:9px;background:var(--bg);color:var(--ink);border:1px solid var(--line);margin:6px 0}
+/* contracts (30 Nov night): Send to sign, the link's state, after signing, the agreement in More, Proposals */
+.ctline{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}.ctline>small{display:block;color:var(--soft);font-size:13px;overflow-wrap:anywhere}.ctline[data-ct="signed"]>small{color:var(--ink)}
+.ctacts{margin-top:6px}.ctacts a{display:inline-flex;align-items:center}.ctpost{display:grid;gap:6px;margin-top:8px}.ctprow{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13.5px}.ctprow span{flex:1;min-width:180px}
+.ctdoc,.ctmail pre,.ctwprev{white-space:pre-wrap;font:13px/1.5 var(--sans);border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--bg);color:var(--ink);max-height:42vh;overflow:auto;margin:6px 0;overflow-wrap:anywhere}
+.ctmail{font-size:13.5px;overflow-wrap:anywhere}.ctmail>div{color:var(--soft)}.ctfields .lab{display:block}.ctfields input,.ctfields textarea{width:100%}.ctneed{border-color:var(--warn)!important}
+.ctsend h3,.ctpostsh h3{margin:16px 0 4px}.ctchips{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0 8px}.ctchips .chip{font:600 11.5px ui-monospace,Menlo,Consolas,monospace;padding:4px 8px;border:1px solid var(--line);border-radius:7px;background:var(--card);color:var(--ink);cursor:pointer}.ctvers{display:grid;margin:8px 0}.ctvers small{color:var(--soft)}
+.dsendsign{margin-top:8px;width:100%}.ctauto span{font-weight:700}
 .mybook tr.dout td{opacity:.6}.mybook td small{display:block;color:var(--soft);font-size:11.5px}
 @media print{.dover .dobar{display:none}.dover{position:static;padding:0;background:#fff}}
 @media print{@page{size:letter;margin:.5in} html,body{background:#fff!important;color:#111} .bar,.printbar,.toast,.ubar,.tabs{display:none!important} main{padding:0;max-width:none} .paper{box-shadow:none;padding:0;max-width:none}}
@@ -620,7 +627,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-30.7';
+  var BUILD = '2026-11-30.8';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -3586,6 +3593,8 @@ body:has(.sheet.dealb) .jvfab{display:none}
     [['full', 'Up front'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly']].forEach(function (x) { var b = button(x[1]); b.setAttribute('data-plan', x[0]); b.addEventListener('click', function () { st.plan = x[0]; st.first = null; fIn.value = ''; ppaint(); calc(); }); pseg.appendChild(b); });
     var ppaint = function () { [].forEach.call(pseg.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-plan') === st.plan)); }); };
     var sum = el('div', 'dsum'), sumB = el('b'), sumP = el('p'), sumN = el('div', 'dneed'); sum.setAttribute('aria-live', 'polite'); sum.appendChild(sumB); sum.appendChild(sumP); sum.appendChild(sumN); s3.appendChild(sum);
+    /* contracts (30 Nov night): the proposal saved, then Send to sign (the filled contract by email, with a preview first) */
+    var sendB = el('button', 'btn ghost small dsendsign', 'Send it to sign by email ›'); sendB.type = 'button'; sendB.setAttribute('data-act', 'dealsend'); if (CC()) s3.appendChild(sendB);
     var depL = el('label', 'dtog'), depC = el('input'), depT = el('span'); depC.type = 'checkbox'; depC.setAttribute('data-act', 'deposit'); depL.appendChild(depC); depL.appendChild(depT); s3.appendChild(depL);
     depC.addEventListener('change', function () { st.deposit = depC.checked; st.first = null; fIn.value = ''; calc(); });
     var later0 = st.start && st.start !== today(), stL = button('Start later?', 'lnk', 'startlater'), stB = el('label', 'lab dstartb', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; stB.appendChild(sti);
@@ -3631,7 +3640,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
       btS.textContent = why || (below.length && !isAdmin() ? 'Needs Matthew’s OK on the price' : c.months + ' months · ' + ({ full: 'up front', monthly: 'monthly', quarterly: 'quarterly' })[c.plan]); btS.className = why || (below.length && !isAdmin()) ? 'warn' : '';
       if (!c.error) { depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a ' + C.depositPct + '% deposit today (' + cents(c.depositAmt) + ')'; fIn.placeholder = cents(c.dfirst).replace('$', '') + (c.deposit ? ' (the deposit)' : c.plan === 'full' ? ' (all of it)' : ' (the first ' + (c.plan === 'quarterly' ? 'quarter' : 'month') + (c.totals.once ? ' + set-up' : '') + ')'); }
       else depL.hidden = true;
-      later.disabled = show.disabled = !!why; show.textContent = below.length && !isAdmin() ? 'Send to Matthew' : 'Show the sponsor';
+      later.disabled = show.disabled = sendB.disabled = !!why || (below.length && !isAdmin()); later.disabled = show.disabled = !!why; show.textContent = below.length && !isAdmin() ? 'Send to Matthew' : 'Show the sponsor';
     }
     var doSave = function (andShow) {
       if (!cur || cur.error) return; later.disabled = show.disabled = true;
@@ -3642,10 +3651,10 @@ body:has(.sheet.dealb) .jvfab{display:none}
         S.dOpenNew = null; if (j && j.did) S.dOpen[j.did] = 1;
         if (!(j && j.ok)) { calc(); return; } sh.close();
         if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price before it can be signed.');
-        if (andShow) { var dd = dealBy(j.did || (d && d.did)); if (dd) dealShow(dd); }
+        var dd = dealBy(j.did || (d && d.did)); if (andShow === 'send') { if (dd) ctSendSheet(r, dd); } else if (andShow && dd) dealShow(dd);
       });
     };
-    later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); });
+    later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); }); sendB.addEventListener('click', function () { doSave('send'); });
     paintCu(); goStep(1); calc();
   }
   /* Proposals on a sponsor card (30 Nov late, Matthew: "I just want a proposal button up top so he can just go right there. It doesnt need to
@@ -3776,12 +3785,14 @@ body:has(.sheet.dealb) .jvfab{display:none}
     if (v.note) b.appendChild(el('div', 'note', v.note));
     var ap = v.appr; if (ap && ap.state === 'wait' && !d.signed) b.appendChild(el('div', 'warnline', 'Below the floor on ' + v.below.join(', ') + '. Waiting for Matthew’s OK before it can be signed.'));
     if (ap && ap.state === 'no' && !d.signed) b.appendChild(el('div', 'warnline', 'Matthew declined this price' + (ap.why ? ': ' + ap.why : '') + '. Change the proposal.'));
-    if (d.signed) b.appendChild(el('div', 'dsigned', 'Signed by ' + d.signed.name + ', ' + d.signed.title + ' (' + d.signed.email + '), ' + when(d.signed.at) + '. Peak: ' + d.signed.peakBy + '.'));
+    if (d.signed) b.appendChild(el('div', 'dsigned', (d.signed.online ? 'Signed online by ' : 'Signed by ') + d.signed.name + ', ' + d.signed.title + ' (' + d.signed.email + '), ' + when(d.signed.at) + '. Peak: ' + d.signed.peakBy + '.'));
+    if (CC()) ctLines(d, b);
     if (d.pay && d.pay.inv) b.appendChild(el('div', 'dpaid', d.pay.paid ? 'First payment in (' + cents(d.pay.amount) + '), ' + when(d.pay.paid) + '.' : 'QuickBooks invoice ' + (d.pay.doc || d.pay.inv) + ' for ' + cents(d.pay.amount) + ': waiting for payment.'));
     else if (d.pay && d.pay.paid) b.appendChild(el('div', 'dpaid', 'First payment in, ' + when(d.pay.paid) + '.'));
     var row = el('div', 'seg dacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
     if (!d.signed) {
       B('Show the sponsor', 'dealshow', function () { dealShow(d); }, 'dprimary');
+      if (CC() && !(ap && ap.state !== 'ok')) B(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); });
       B('Change it', 'dealedit', function () { dealBuilder(r, d); });
       B('Print / PDF', 'dealprint', function () { S.print = { kind: 'deal', did: d.did }; draw(); window.scrollTo(0, 0); });
       if (ap && ap.state === 'wait' && isAdmin()) { B('Approve the price', 'dealok', function () { dealApprove(d, true); }, 'dprimary'); B('Decline', 'dealno', function () { dealApprove(d, false); }); }
@@ -3793,6 +3804,93 @@ body:has(.sheet.dealb) .jvfab{display:none}
       if (!(d.pay && d.pay.paid)) B('Paid by check or transfer', 'dealpaid', function () { dealPaidForm(d); });
     }
     b.appendChild(row); return b;
+  }
+  /* ---- contracts (30 Nov night, desk-contracts.php; Matthew: "when brandon selects packages and addons that it will automatically develop a
+     form that can be sent that has all that information but all the company information of the company that is signing"): Send to sign (the
+     filled contract, the company's details to check, the email, then ONE tap of Send), the link's state on the proposal, and after signing
+     the signed copy and the welcome package (by hand with a preview until Matthew turns the automatic sending on) ---- */
+  var CC = function () { return (S.data && S.data.ctConf) || null; };
+  var ctList = function () { return (S.data && S.data.sponsor && S.data.sponsor.contracts) || []; };
+  var ctOfDeal = function (did) { return ctList().filter(function (c) { return c.did === did; }); };
+  var ctOpenOf = function (d) { return ctOfDeal(d.did).filter(function (c) { return c.state === 'sent'; })[0] || null; };
+  var CTST = { sent: 'Sent to sign', expired: 'Link expired', void: 'Link voided', countersign: 'Signed: waiting for Peak to countersign', signed: 'Signed online' };
+  function ctLines(d, into) {
+    var L = ctOfDeal(d.did); if (!L.length) return; var c = L[0], w = el('div', 'ctline'); w.setAttribute('data-cid', c.cid); w.setAttribute('data-ct', c.state); into.appendChild(w);
+    var t = CTST[c.state] + (c.state === 'signed' || c.state === 'countersign' ? '' : ' to ' + c.to + ', ' + when(c.at) + ' by ' + first(c.by));
+    if (c.state === 'sent') t += ' · ' + (c.views ? 'opened' + (c.views > 1 ? ' ' + c.views + '×' : '') + (c.seen ? ' (last ' + ago(c.seen) + ')' : '') : 'not opened yet') + ' · works until ' + ago(c.exp);
+    if (c.state === 'void' && c.void) t += ' (' + c.void.why + ')';
+    if (c.mail && c.mail.ok && c.mail.state && c.mail.state !== 'sent' && c.mail.state !== 'dup' && c.state === 'sent') t += ' · the email did not go: ' + (c.mail.why || c.mail.state);
+    if (c.signed) t = CTST[c.state] + ' by ' + c.signed.name + ', ' + c.signed.title + ' for ' + c.signed.legal + ', ' + when(c.signed.at) + (c.signed.logo ? ' · logo received' : '');
+    w.appendChild(el('small', null, t));
+    var row = el('div', 'seg ctacts'), B = function (txt, act, fn) { var x = el('button', null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
+    if (c.state === 'sent') B('Void the link', 'ctvoid', function () { if (confirm('Void the signing link sent to ' + c.to + '? It stops working at once.')) save('ctvoid', { cid: c.cid }, 'Link voided'); });
+    if (c.pdf) { var a = el('a', null, 'Signed PDF'); a.href = API + '?action=ctfile&k=pdf&cid=' + encodeURIComponent(c.cid); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-act', 'ctpdf'); row.appendChild(a); }
+    if (c.signed && c.signed.logo) { var lg = el('a', null, 'Their logo'); lg.href = API + '?action=ctfile&k=logo&cid=' + encodeURIComponent(c.cid); lg.target = '_blank'; lg.rel = 'noopener'; row.appendChild(lg); }
+    if (row.children.length) w.appendChild(row);
+    if (c.state !== 'signed') return;
+    /* after signing: the signed copy and the welcome package */
+    var ps = el('div', 'ctpost'); w.appendChild(ps);
+    [['copy', 'The signed copy (PDF link' + (S.data.dealConf && S.data.dealConf.qbo && S.data.dealConf.qbo.on ? ' and the pay link' : '') + ')'], ['welcome', 'The welcome package']].forEach(function (x) {
+      var p = (c.post || {})[x[0]], r2 = el('div', 'ctprow'); r2.setAttribute('data-post', x[0]); r2.setAttribute('data-state', p ? p.state : 'none');
+      r2.appendChild(el('span', null, x[1] + ': ' + (p ? (p.state === 'sent' ? 'sent ' + when(p.at) + (p.by === 'Peak email' ? ' (automatic)' : ' by ' + first(p.by)) : 'not sent: ' + (p.why || p.state)) : CC().auto ? 'not sent' : 'not sent (automatic sending is off)')));
+      var b2 = el('button', 'btn small' + (p && p.state === 'sent' ? ' ghost' : ''), p && p.state === 'sent' ? 'See it' : 'Preview and send'); b2.type = 'button'; b2.setAttribute('data-act', 'ctpost-' + x[0]); b2.addEventListener('click', function () { ctPostSheet(c, x[0]); }); r2.appendChild(b2); ps.appendChild(r2);
+    });
+  }
+  /* Send to sign: the filled contract with the company's details to check, the email, and Send (one tap, one email) */
+  function ctSendSheet(r, d) {
+    var sh = sheet('Send to sign: ' + r.name), B = sh.box; B.classList.add('ctsend'); var wait = el('p', 'soft', 'Filling in the contract…'); B.appendChild(wait);
+    var F = {}, cur = null, body = el('div'); B.appendChild(body);
+    var paint = function (j) {
+      cur = j; body.textContent = ''; wait.remove();
+      if (j.block) { var bl = el('div', 'warnline ctblock', j.block); bl.setAttribute('role', 'status'); body.appendChild(bl); }
+      if (!j.deskmail) body.appendChild(el('div', 'warnline', 'Desk emails are off, so the contract can’t be emailed yet. Matthew turns them on.'));
+      if (j.open) body.appendChild(el('p', 'soft ctagain', 'A link went to ' + j.open.to + ' on ' + when(j.open.at) + '. Sending again voids that one.'));
+      body.appendChild(el('h3', null, 'The company'));
+      body.appendChild(el('p', 'soft', 'From the card. Fill in or correct anything; what is still blank the sponsor fills in on the signing page.'));
+      var f = el('div', 'form ctfields'); body.appendChild(f);
+      Object.keys(j.labels).forEach(function (k) {
+        var lab = el('label', 'lab', j.labels[k] + (k === 'email' ? ' (the link goes here)' : '')), i = k === 'address' ? el('textarea') : el('input'); if (k === 'address') i.rows = 2;
+        if (/email/.test(k)) i.type = 'email'; i.value = j.fields[k] || ''; i.setAttribute('data-f', k); i.setAttribute('aria-label', j.labels[k]);
+        var miss = !i.value.trim() && k !== 'website'; if (miss) { i.classList.add('ctneed'); i.placeholder = k === 'email' ? 'Needed to send' : 'Missing: the sponsor can fill it in'; }
+        i.addEventListener('input', function () { F[k] = i.value; i.classList.toggle('ctneed', !i.value.trim() && k !== 'website'); if (k === 'email') go.textContent = 'Send to ' + (i.value.trim() || '…'); });
+        F[k] = i.value; lab.appendChild(i); f.appendChild(lab);
+      });
+      var up = el('button', 'btn ghost small', 'Update the preview'); up.type = 'button'; up.setAttribute('data-act', 'ctprev'); up.addEventListener('click', function () { api('ctprep', { did: d.did, fields: F }).then(function (x) { if (x.ok) paint(x); else toast(x.error || 'No preview.'); }); }); body.appendChild(up);
+      body.appendChild(el('h3', null, 'The contract (version ' + j.tv + ')')); var doc = el('div', 'ctdoc'); doc.textContent = j.text; body.appendChild(doc);
+      body.appendChild(el('h3', null, 'The email'));
+      var em = el('div', 'ctmail'); em.appendChild(el('div', null, 'From: ' + FROML())); em.appendChild(el('div', null, 'To: ' + (j.fields.email || '(type the signer’s email)')));
+      if (j.email.replyto) em.appendChild(el('div', null, 'Replies to: ' + j.email.replyto)); em.appendChild(el('div', null, 'Subject: ' + j.email.subject)); var et = el('pre'); et.textContent = j.email.text; em.appendChild(et); body.appendChild(em);
+      body.appendChild(el('p', 'soft', 'The link is the sponsor’s alone and works for ' + j.days + ' days. Nothing is sent until you tap Send.'));
+      var msg = el('div', 'warnline'); msg.hidden = true; body.appendChild(msg);
+      var go = el('button', 'btn dsignbtn', 'Send to ' + (j.fields.email || '…')); go.type = 'button'; go.setAttribute('data-act', 'ctgo'); body.appendChild(go);
+      if (j.block || !j.deskmail) go.disabled = true;
+      if (j.can && j.fields.email) { msg.hidden = false; msg.textContent = 'Not to ' + j.fields.email + ': ' + j.can + '.'; }
+      go.addEventListener('click', function () {
+        if (go.disabled) return; go.disabled = true; go.textContent = 'Sending…'; msg.hidden = true;
+        api('ctsend', { did: d.did, v: j.v, fields: F }).then(function (x) {
+          if (!x.ok) { go.disabled = false; go.textContent = 'Send to ' + (F.email || '…'); msg.hidden = false; msg.textContent = x.error || 'Not sent.'; return; }
+          sh.close(); toast(x.state === 'sent' ? 'Sent to sign: ' + x.to : 'Saved, but the email did not go: ' + (x.why || 'try again from the card')); S.dOpen = S.dOpen || {}; S.dOpen[d.did] = 1; load(function () { draw(); }, true);
+        }).catch(function () { go.disabled = false; go.textContent = 'Send to ' + (F.email || '…'); msg.hidden = false; msg.textContent = 'No connection. Not sent.'; });
+      });
+    };
+    api('ctprep', { did: d.did }).then(function (j) { if (!j.ok) { wait.textContent = j.error || 'It could not be filled in.'; wait.className = 'warnline'; return; } paint(j); }).catch(function () { wait.textContent = 'No connection.'; });
+  }
+  /* the signed copy or the welcome package: the preview, then Send (by hand until the automatic sending is on) */
+  function ctPostSheet(c, what) {
+    var sh = sheet((what === 'welcome' ? 'Welcome package: ' : 'Signed copy: ') + c.company), B = sh.box; B.classList.add('ctpostsh'); B.setAttribute('data-what', what); var wait = el('p', 'soft', 'Writing it…'); B.appendChild(wait);
+    api('ctpost', { cid: c.cid, what: what, preview: true }).then(function (j) {
+      wait.remove(); if (!j.ok) { B.appendChild(el('div', 'warnline', j.error || 'No preview.')); return; }
+      var done = j.done && j.done.state === 'sent';
+      if (done) B.appendChild(el('p', 'soft', 'Sent ' + when(j.done.at) + (j.done.by === 'Peak email' ? ' automatically.' : ' by ' + j.done.by + '.')));
+      if (j.hole) B.appendChild(el('div', 'warnline cthole', 'It still has ' + j.hole + ' in it. Matthew fills that in (More, Proposals, After signing) before it can go.'));
+      if (j.can) B.appendChild(el('div', 'warnline', 'Not to ' + j.to + ': ' + j.can + '.'));
+      var em = el('div', 'ctmail'); em.appendChild(el('div', null, 'From: ' + FROML())); em.appendChild(el('div', null, 'To: ' + j.to)); if (j.cc.length) em.appendChild(el('div', null, 'Copy: ' + j.cc.join(', ')));
+      em.appendChild(el('div', null, 'Subject: ' + j.subject)); var et = el('pre'); et.textContent = j.text; em.appendChild(et); B.appendChild(em);
+      if (!j.auto) B.appendChild(el('p', 'soft', 'Automatic sending is off until Matthew approves the wording, so this goes only when you tap Send.'));
+      if (done) return;
+      var go = el('button', 'btn dsignbtn', 'Send to ' + j.to); go.type = 'button'; go.setAttribute('data-act', 'ctpostgo'); go.disabled = !!(j.hole || j.can); B.appendChild(go);
+      go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Sending…'; api('ctpost', { cid: c.cid, what: what }).then(function (x) { if (!x.ok) { go.disabled = false; go.textContent = 'Send to ' + j.to; return toast(x.error || 'Not sent.'); } sh.close(); toast(x.state === 'sent' ? 'Sent to ' + x.to : 'It did not send: ' + (x.why || 'try again')); load(function () { draw(); }, true); }); });
+    });
   }
   function dealApprove(d, okd) {
     var why = okd ? '' : prompt('Why not? (the seller sees this)') || ''; if (!okd && why === '' && !confirm('Decline without a reason?')) return;
@@ -3955,6 +4053,56 @@ body:has(.sheet.dealb) .jvfab{display:none}
     c4.appendChild(qs);
     var il = el('label', 'lab', 'QuickBooks product for sponsor invoices (picked first on Take payment)'), ii = el('input'); ii.value = C.qboItem || ''; ii.placeholder = 'e.g. Monthly Court Sponsorship'; il.appendChild(ii); c4.appendChild(il);
     var s4 = el('button', 'btn small', 'Save'); s4.type = 'button'; s4.addEventListener('click', function () { save('dealset', { qboItem: ii.value }, 'Saved'); }); c4.appendChild(s4);
+    ctSettings(g);
+  }
+  /* More, Proposals (admins): the sponsorship agreement (Tyler's contract) with its fields and versions, and what happens after signing */
+  function ctSettings(g) {
+    var K = CC(); if (!K || !K.fields) return;
+    var lab = function (t, i) { var w = el('label', 'lab', t); w.appendChild(i); return w; };
+    var c5 = el('div', 'card info cttpl'); c5.setAttribute('data-set', 'cttpl'); g.appendChild(c5); c5.appendChild(el('h3', null, 'Sponsorship agreement (the contract)'));
+    c5.appendChild(el('p', K.placeholder ? 'warnline' : 'soft', K.placeholder ? 'Still the placeholder: no contract can be sent. Brandon sees “' + K.wait + '” Upload or paste Tyler’s contract here, put the fields where the details go, and save.'
+      : 'Version ' + K.tv + ' is what Send to sign fills in. A contract keeps the version it was sent with.' + (K.versions[0] ? ' Saved by ' + K.versions[0].by + ', ' + ago(K.versions[0].at) + '.' : '')));
+    var fi = el('input'); fi.type = 'file'; fi.accept = '.docx,.pdf,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain'; fi.setAttribute('data-act', 'cttplfile');
+    c5.appendChild(lab('Upload Tyler’s contract (.docx, .pdf or .txt): its text comes into the box below to check', fi));
+    var ta = el('textarea', 'dtermsin cttplin'); ta.rows = 16; ta.value = K.text; ta.setAttribute('aria-label', 'The agreement'); c5.appendChild(ta); var src = 'paste', nm = '';
+    fi.addEventListener('change', function () { var f = fi.files && fi.files[0]; if (!f) return; if (f.size > 8 * 1048576) return toast('Keep the file under 8 MB.'); var rd = new FileReader();
+      rd.onload = function () { api('cttplread', { name: f.name, file: String(rd.result).split(',')[1] || '' }).then(function (j) { if (!j.ok) return toast(j.error || 'It could not be read.'); ta.value = j.text; src = j.src; nm = j.name; toast('Read from ' + f.name + '. Check it, put the fields in, then save.'); }); };
+      rd.readAsDataURL(f); });
+    c5.appendChild(el('small', null, 'Tap a field to put it where the cursor is:'));
+    var chips = el('div', 'ctchips'); K.fields.forEach(function (x) { var b = el('button', 'chip', '{' + x + '}'); b.type = 'button'; b.addEventListener('click', function () { var a = ta.selectionStart || 0, e = ta.selectionEnd || a; ta.value = ta.value.slice(0, a) + '{' + x + '}' + ta.value.slice(e); ta.focus(); ta.selectionStart = ta.selectionEnd = a + x.length + 2; }); chips.appendChild(b); }); c5.appendChild(chips);
+    var sv = el('button', 'btn small', 'Save as a new version'); sv.type = 'button'; sv.setAttribute('data-act', 'cttplsave'); sv.addEventListener('click', function () { save('cttplsave', { text: ta.value, src: src, name: nm }, 'Agreement saved'); }); c5.appendChild(sv);
+    if (K.versions.length) { var vl = el('div', 'ctvers'); K.versions.slice(0, 6).forEach(function (x) { vl.appendChild(el('small', null, 'Version ' + x.v + ': ' + x.by + ', ' + ago(x.at) + (x.name ? ', from ' + x.name : x.src ? ', ' + x.src : '') + (x.placeholder ? ' (placeholder)' : ''))); }); c5.appendChild(vl); }
+    var two = el('div', 'two'), pl = el('input'), ps = el('input'); pl.value = K.peakLegal; pl.placeholder = 'e.g. Peak Pickleball LLC (as Tyler’s contract has it)'; ps.value = K.peakSigner; ps.placeholder = 'Brandon Long'; var pt = el('input'); pt.value = K.peakTitle; pt.placeholder = '[title]'; pt.setAttribute('data-set', 'peaktitle');
+    pl.setAttribute('data-set', 'peaklegal'); two.appendChild(lab('Peak’s legal name {peak.legal_name}', pl)); two.appendChild(lab('Who signs for Peak {peak.signer}', ps)); c5.appendChild(two); c5.appendChild(lab('Their title (the contract says [title] and nothing is sent until it is typed)', pt));
+    var dy = el('input'); dy.type = 'number'; dy.min = 1; dy.max = 90; dy.value = K.days; c5.appendChild(lab('A signing link works for (days)', dy));
+    var s6 = el('button', 'btn small', 'Save'); s6.type = 'button'; s6.setAttribute('data-act', 'ctsetpeak'); s6.addEventListener('click', function () { save('ctset', { peakLegal: pl.value, peakSigner: ps.value, peakTitle: pt.value, days: +dy.value }, 'Saved'); }); c5.appendChild(s6);
+    /* after signing */
+    var c6 = el('div', 'card info ctafter'); c6.setAttribute('data-set', 'ctafter'); g.appendChild(c6); c6.appendChild(el('h3', null, 'After signing'));
+    var sw = el('label', 'dcheck ctauto'), swc = el('input'); swc.type = 'checkbox'; swc.checked = K.auto; swc.setAttribute('data-set', 'ctauto'); sw.appendChild(swc); sw.appendChild(el('span', null, 'Send the welcome package automatically (and the signed copy with the pay link)')); c6.appendChild(sw);
+    c6.appendChild(el('p', K.auto ? 'soft' : 'warnline', K.auto ? 'On' + (K.autoBy ? ' (' + K.autoBy + ', ' + ago(K.autoAt) + ')' : '') + ': the moment a sponsor signs, both emails go from ' + FROML() + '. Replies to them come to Matthew.'
+      : 'Off: Brandon sends the signed copy and the welcome package by hand from the signed proposal, each with a preview. Turn it on once you approve the wording below (the draft is mail/welcome-package-DRAFT.md).'));
+    var cm = el('input'); cm.type = 'email'; cm.value = K.ccMatthew; cm.placeholder = 'Matthew’s address, or blank'; c6.appendChild(lab('Copy Matthew on the signed copy (the seller is copied at their reply address)', cm));
+    var cs = el('label', 'dcheck'), csc = el('input'); csc.type = 'checkbox'; csc.checked = K.countersign; csc.setAttribute('data-set', 'ctcs'); cs.appendChild(csc); cs.appendChild(el('span', null, 'Peak countersigns (the agreement is final only once Brandon signs for Peak too; Brandon decides)')); c6.appendChild(cs);
+    var two2 = el('div', 'two'), cn = el('input'), ce = el('input'); cn.value = K.csName; cn.placeholder = 'Brandon Long'; ce.type = 'email'; ce.value = K.csEmail; ce.placeholder = 'Their email';
+    two2.appendChild(lab('Who countersigns', cn)); two2.appendChild(lab('Their email (the link goes there)', ce)); c6.appendChild(two2);
+    var s7 = el('button', 'btn small', 'Save'); s7.type = 'button'; s7.setAttribute('data-act', 'ctsetafter');
+    s7.addEventListener('click', function () { if (swc.checked && !K.auto && !confirm('Turn on the automatic welcome package? Every sponsor who signs gets both emails at once.')) return; save('ctset', { ccMatthew: cm.value, csName: cn.value, csEmail: ce.value, countersign: csc.checked, auto: swc.checked }, 'Saved'); }); c6.appendChild(s7);
+    /* the welcome wording */
+    c6.appendChild(el('h3', null, 'The welcome email'));
+    c6.appendChild(el('p', 'soft', 'A [bracketed note] stops it from sending: fill each one in or take it out. Fields: {' + K.wfields.join('}, {') + '}. The member deal code line shows only when the package includes one.'));
+    var wsI = el('input'); wsI.value = K.welcome.subject; wsI.setAttribute('data-w', 'subject'); c6.appendChild(lab('Subject', wsI));
+    var wbI = el('textarea', 'dtermsin'); wbI.rows = 14; wbI.value = K.welcome.body; wbI.setAttribute('data-w', 'body'); c6.appendChild(lab('The email', wbI));
+    var wpI = el('textarea', 'dtermsin'); wpI.rows = 2; wpI.value = K.welcome.perks; wpI.setAttribute('data-w', 'perks'); c6.appendChild(lab('The member deal code line {perks_line}', wpI));
+    var pv = el('pre', 'ctwprev'); pv.hidden = true;
+    var row = el('div', 'seg'), wb = function (t, a, fn) { var x = el('button', null, t); x.type = 'button'; x.setAttribute('data-act', a); x.addEventListener('click', fn); row.appendChild(x); return x; };
+    wb('Preview', 'ctwprev', function () {
+      var V = { first: 'Pat', company: 'Sample Company', bought: '- Court sponsorship\n- Starter pack', term: '12 months', start_date: 'January 1, 2027', total: '$12,900', first_payment: '$1,225', logo_line: 'Please reply to this email with your logo (a PNG, SVG or PDF works best).', invoice_line: 'We’ll send your first invoice.', perks_line: wpI.value ? wpI.value + '\n' : '' };
+      var fill = function (t) { return t.replace(/\{(\w+)\}/g, function (m, k) { return k in V ? V[k] : m; }); };
+      pv.hidden = false; pv.textContent = 'Subject: ' + fill(wsI.value) + '\n\n' + fill(wbI.value).replace(/\n{3,}/g, '\n\n') + '\n' + 'Peak Partnerships\nPeak Pickleball\npartnerships@peakpickleball.us\n(719) 377-4725';
+    });
+    wb('Save the wording', 'ctwsave', function () { save('ctset', { welcome: { subject: wsI.value, body: wbI.value, perks: wpI.value } }, 'Wording saved'); });
+    if (K.wcustom) wb('Back to the first wording', 'ctwreset', function () { if (confirm('Put the welcome email back to the first wording?')) save('ctset', { welcome: K.wdefaults }, 'Back to the first wording'); });
+    c6.appendChild(row); c6.appendChild(pv);
   }
   /* 5. Matthew's own book: his login only (the server sends it to nobody else) */
   function drawMyBook() {

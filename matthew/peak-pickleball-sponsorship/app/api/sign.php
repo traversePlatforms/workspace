@@ -1,0 +1,141 @@
+<?php
+/* The signing page (2026-11-30, desk-contracts.php explains): where a contract's link lands. Public at https://traverseplatforms.com/peak-sign/
+ * (a two-line index.php there requires this file), as the booking page is. Peak-branded, nothing of the desk on it.
+ *   ?c=<contract>&token=   the sponsor's link: the agreement, their company's details, a typed name and a drawn signature, I agree
+ *   ?pdf=<contract>&token= the signed PDF (the link in the signed copy's email)
+ *   ?cs=<contract>&token=  Peak's countersign link (only when "Peak countersigns" is on)
+ * Opening it only logs a view (link scanners open every link); only the Sign button (a POST with this page's own token) signs. */
+declare(strict_types=1);
+require __DIR__ . '/desk-store.php';
+require __DIR__ . '/tour-mail.php';
+require __DIR__ . '/book-lib.php';
+require __DIR__ . '/desk-email.php';
+require __DIR__ . '/desk-deals.php';
+require __DIR__ . '/desk-qbo.php';
+require __DIR__ . '/desk-contracts.php';
+if (!defined('DESK_URL')) define('DESK_URL', 'https://traverseplatforms.com/peak-desk-28d38d/');
+header('Cache-Control: no-store'); header('X-Robots-Tag: noindex'); header('Referrer-Policy: no-referrer'); header('X-Content-Type-Options: nosniff');
+$h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
+$q = $_GET; $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+
+/* the signed PDF */
+if (isset($q['pdf'])) {
+    $o = ctOpen((string) $q['pdf'], (string) ($q['token'] ?? ''), 'pdf');
+    if (isset($o['c']) && !empty($o['c']['pdf']) && is_file(dlDir() . '/' . $o['c']['pdf'])) ctStream(dlDir() . '/' . $o['c']['pdf'], 'Peak-sponsorship-agreement-' . preg_replace('/[^a-z0-9]+/i', '-', (string) $o['c']['company']));
+    http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'Not found. Reply to the email this link came in, and Peak will send it again.'; exit;
+}
+
+$nonce = base64_encode(random_bytes(12));
+header('Content-Type: text/html; charset=utf-8'); header('X-Frame-Options: DENY');
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$nonce'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+$page = function (string $title, string $inner, bool $wide = false) use ($h): void {
+    echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Peak Pickleball: ', $h($title), '</title>',
+        '<style>body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#eef3f0;color:#14231d;padding:14px}main{max-width:', $wide ? '780' : '560', 'px;margin:3vh auto;background:#fff;border-radius:14px;padding:22px 24px;box-shadow:0 1px 4px rgba(0,0,0,.08)}',
+        '.brand{margin:0 0 4px;font-weight:800;letter-spacing:.06em;color:#1f5b46;font-size:13px}h1{font-size:22px;margin:0 0 6px;line-height:1.25}h2{font-size:17px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #1f5b46}',
+        '.sum{display:flex;flex-wrap:wrap;gap:8px 18px;background:#f3f7f5;border-radius:10px;padding:10px 14px;margin:10px 0}.sum b{display:block;font-size:18px}.sum span{font-size:13px;color:#4a5a53}',
+        '.doc{white-space:pre-wrap;font:14px/1.55 Georgia,"Times New Roman",serif;border:1px solid #c3d3ca;border-radius:10px;padding:14px 16px;max-height:60vh;overflow:auto;background:#fcfdfc}',
+        'label{display:block;margin:12px 0 4px;font-weight:600}input,textarea{width:100%;box-sizing:border-box;font:inherit;padding:9px;border:1px solid #c3d3ca;border-radius:8px;background:#fff;color:#14231d}',
+        '.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.two{grid-template-columns:1fr}main{padding:18px 16px}}small,.soft{color:#4a5a53;font-size:13px}',
+        '.pad{position:relative;border:1px solid #9fb6aa;border-radius:10px;background:#fff;touch-action:none;margin-top:4px}.pad canvas{display:block;width:100%;height:170px;border-radius:10px}',
+        '.pad .ln{position:absolute;left:16px;right:16px;bottom:34px;border-bottom:1px dashed #b7c7be;pointer-events:none}.pad button{position:absolute;right:8px;top:8px;font:600 13px system-ui,sans-serif;background:#f3f7f5;border:1px solid #c3d3ca;border-radius:8px;padding:5px 10px;cursor:pointer}',
+        '.agree{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;font-weight:500}.agree input{width:22px;height:22px;flex:none;margin-top:2px}',
+        '.go{font:700 17px system-ui,sans-serif;background:#1f5b46;color:#fff;border:0;border-radius:10px;padding:13px 26px;cursor:pointer;margin-top:16px}.go:disabled{opacity:.5;cursor:default}',
+        '.err{margin:0 0 12px;padding:9px 12px;border-radius:9px;background:#fdecea;color:#7a1d12}.ok{font-size:28px;font-weight:800;color:#1f5b46;margin:4px 0 8px}a.btn{display:inline-block;background:#1f5b46;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:11px 18px}</style>',
+        '<body><main><p class="brand">PEAK PICKLEBALL</p><h1>', $h($title), '</h1>', $inner, '</main></body></html>';
+    exit;
+};
+$phone = '<p style="margin:14px 0 0">Questions? Reply to the email this link came in, or call Peak at ' . BK_PHONE . '.</p>';
+$cs = isset($q['cs']); $cid = (string) ($cs ? $q['cs'] : ($q['c'] ?? ''));
+$o = ctOpen($cid, (string) ($q['token'] ?? ''), $cs ? 'cs' : 'sign');
+if (!isset($o['c'])) { http_response_code(404); $page('That link did not work', '<p style="margin:0">Reply to the email it came in, and Peak will send you a new one.</p>' . $phone); }
+$c = $o['c']; $D = $o['D']; $conf = $o['conf']; $st = ctState($c);
+$ver = $D ? dlLast($D) : null; if ($D) foreach ($D['versions'] as $x) if ($x['v'] === $c['v']) $ver = $x;
+$pdfLink = fn(array $c2) => '<p style="margin:14px 0 0"><a class="btn" href="?pdf=' . $h($c2['cid']) . '&amp;token=' . $h(ctTok($c2, 'pdf')) . '">Download the signed agreement (PDF)</a></p>';
+if (!$D || !$ver) $page('This agreement was replaced', '<p style="margin:0">' . $h(ctClosedWhy('void')) . '</p>' . $phone);
+
+/* ---- Peak countersigns ---- */
+if ($cs) {
+    if ($st === 'signed') $page('Already countersigned', '<p style="margin:0">' . $h($c['company']) . '’s agreement is final.</p>' . $pdfLink($c));
+    if ($st !== 'countersign') $page('Not ready to countersign', '<p style="margin:0">The sponsor has not signed this one.</p>');
+    $err = ''; $val = ['typed' => (string) ($c['csWho']['name'] ?? ''), 'title' => ''];
+    $ftok = substr(hash_hmac('sha256', 'ctform|cs|' . $c['cid'], dlKey()), 0, 24);
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        foreach ($val as $k => $v) if (isset($_POST[$k])) $val[$k] = (string) $_POST[$k];
+        if (!hash_equals($ftok, (string) ($_POST['ft'] ?? ''))) $page('That did not go through', '<p style="margin:0">Go back, reload the page and try again.</p>');
+        $r = ctCountersign($c['cid'], $_POST + ['agree' => ''], (string) ($_POST['sig'] ?? ''));
+        if (!empty($r['ok'])) { $c2 = ctAll()['c'][$c['cid']]; $page('Countersigned', '<p class="ok">Done. Thank you!</p><p style="margin:0">' . $h($c['company']) . '’s agreement is final. The desk shows it as Signed.</p>' . $pdfLink($c2)); }
+        $err = (string) ($r['why'] ?? 'That did not go through.');
+    }
+    $s = $c['signed'];
+    $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '') . '<p class="soft" style="margin:0">' . $h($s['typed']) . ', ' . $h($s['fields']['signer_title']) . ', signed for ' . $h($s['fields']['legal_name']) . ' on ' . $h(date('F j, Y \a\t g:i a', (int) $s['at'])) . '. It is final once Peak countersigns.</p>'
+        . '<h2>The agreement</h2><div class="doc">' . $h($s['text']) . '</div><h2>Countersign for Peak</h2><form method="post" id="sf">'
+        . '<div class="two"><div><label for="ty">Your name</label><input id="ty" name="typed" maxlength="100" required value="' . $h($val['typed']) . '"></div><div><label for="ti">Your title</label><input id="ti" name="title" maxlength="100" required value="' . $h($val['title']) . '"></div></div>';
+    $page('Countersign: ' . $c['company'], $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for Peak Pickleball, and that my typed name and drawn signature are my signature.', 'Countersign'), true);
+}
+
+/* ---- the sponsor ---- */
+if ($st === 'signed' || $st === 'countersign') $page($st === 'signed' ? 'Signed. Thank you!' : 'Signed. Thank you!', '<p style="margin:0">' . $h(ctClosedWhy($st)) . '</p>' . ($st === 'signed' && !empty($c['pdf']) ? $pdfLink($c) : '') . $phone);
+if ($st !== 'sent') $page($st === 'expired' ? 'This link has expired' : 'This link no longer works', '<p style="margin:0">' . $h(ctClosedWhy($st)) . '</p>' . $phone);
+$ftok = substr(hash_hmac('sha256', 'ctform|sign|' . $c['cid'], dlKey()), 0, 24);
+$val = $c['fields'] + ['typed' => '']; $err = '';
+if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+    foreach (array_keys(CT_SP) as $k) if (isset($_POST[$k])) $val[$k] = (string) $_POST[$k]; $val['typed'] = (string) ($_POST['typed'] ?? '');
+    if (!hash_equals($ftok, (string) ($_POST['ft'] ?? '')) || (string) ($_POST['website2'] ?? '') !== '') $page('That did not go through', '<p style="margin:0">Go back, reload the page and try again.</p>' . $phone);
+    /* at most 20 tries an hour from one address */
+    $ip = hash('sha256', 'ct|' . (string) ($_SERVER['REMOTE_ADDR'] ?? '')); $tries = dlJ('ct-tries.json', []); $now = ctNow();
+    foreach ($tries as $k => $ts) { $tries[$k] = array_values(array_filter((array) $ts, fn($t) => $t > $now - 3600)); if (!$tries[$k]) unset($tries[$k]); }
+    if (count($tries[$ip] ?? []) >= 20) $page('Too many tries', '<p style="margin:0">Wait a little and try again.</p>' . $phone);
+    $tries[$ip][] = $now; dlW('ct-tries.json', $tries);
+    $logo = ctLogoOk($_FILES['logo'] ?? []);
+    if (isset($logo['error'])) $err = $logo['error'];
+    else {
+        $in = $_POST; $in['logoName'] = !empty($logo['raw']) ? (string) ($_FILES['logo']['name'] ?? '') : '';
+        $r = ctSign($c['cid'], $in + ['agree' => ''], (string) ($_POST['sig'] ?? ''), $logo);
+        if (!empty($r['ok'])) {
+            $c2 = ctAll()['c'][$c['cid']];
+            if ($r['state'] === 'countersign') $page('Signed. Thank you!', '<p class="ok">Signed.</p><p style="margin:0">' . $h(ctClosedWhy('countersign')) . '</p>' . $phone);
+            $page('Signed. Thank you!', '<p class="ok">Signed.</p><p style="margin:0">' . $h($c2['signed']['fields']['legal_name']) . '’s sponsorship agreement with Peak Pickleball is signed. Keep a copy:</p>' . $pdfLink($c2)
+                . '<p style="margin:14px 0 0">' . (!empty($c2['post']['copy']) && ($c2['post']['copy']['state'] ?? '') === 'sent' ? 'A copy is on its way to ' . $h($c2['to']) . '.' : 'Peak Pickleball will email you a copy.') . '</p>' . $phone);
+        }
+        $err = (string) ($r['why'] ?? 'That did not go through. Try again.');
+    }
+} else ctSeen($c['cid'], bkBot($ua, (int) $c['at']));
+
+$v = $ver; $draft = ctMerge((string) ctTpl(null, (int) $c['tv'])['text'], ctVals($D, $v, ctFieldsIn($val), $conf, ctNow()));
+$in = function (string $k, string $label, string $type = 'text', string $ac = '') use ($h, $val) {
+    $req = in_array($k, CT_MUST, true) ? ' required' : '';
+    return '<div><label for="f-' . $k . '">' . $h($label) . ($req ? '' : ' <small>(optional)</small>') . '</label>' . ($k === 'address'
+        ? '<textarea id="f-' . $k . '" name="' . $k . '" rows="2" maxlength="300"' . $req . ' autocomplete="street-address">' . $h($val[$k] ?? '') . '</textarea>'
+        : '<input id="f-' . $k . '" name="' . $k . '" type="' . $type . '" maxlength="200"' . $req . ($ac ? ' autocomplete="' . $ac . '"' : '') . ' value="' . $h($val[$k] ?? '') . '">') . '</div>';
+};
+$f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
+    . '<p class="soft" style="margin:0">Sent by ' . $h($c['by']) . ' at Peak Pickleball on ' . $h(date('F j, Y', (int) $c['at'])) . '. This link works until ' . $h(date('F j, Y', (int) $c['exp'])) . '.</p>'
+    . '<div class="sum"><div><b>' . $h(ctMoney((int) $v['totals']['total'])) . '</b><span>over ' . (int) $v['months'] . ' months</span></div><div><b>' . $h(ctMoney((int) $v['totals']['first'])) . '</b><span>first payment</span></div><div><b>' . $h(DL_PLANS[$v['plan']]) . '</b><span>from ' . $h(ctDay((string) $v['start'])) . '</span></div></div>'
+    . '<h2>The agreement</h2><div class="doc" data-doc="1">' . $h($draft) . '</div><p class="soft">The blanks fill in with your company’s details below when you sign.</p>'
+    . '<form method="post" enctype="multipart/form-data" id="sf"><h2>Your company’s details</h2><p class="soft" style="margin:0">Check them, and fill in anything missing.</p>'
+    . '<div class="two">' . $in('legal_name', 'Legal business name', 'text', 'organization') . $in('website', 'Website', 'text', 'url') . '</div>'
+    . $in('address', 'Billing address')
+    . '<div class="two">' . $in('signer_name', 'Signer’s name', 'text', 'name') . $in('signer_title', 'Signer’s title', 'text', 'organization-title') . '</div>'
+    . '<div class="two">' . $in('billing_email', 'Billing email (invoices go here)', 'email', 'email') . $in('phone', 'Phone', 'tel', 'tel') . '</div>'
+    . '<div><label for="f-logo">Your logo for signage <small>(optional: PNG, SVG or PDF, up to ' . (int) (CT_LOGO_MAX / 1048576) . ' MB)</small></label><input id="f-logo" name="logo" type="file" accept=".png,.svg,.pdf,image/png,image/svg+xml,application/pdf"></div>'
+    . '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave this empty <input name="website2" tabindex="-1" autocomplete="off"></label></div>'
+    . '<h2>Sign</h2><label for="ty">Type your full name</label><input id="ty" name="typed" maxlength="100" required autocomplete="name" value="' . $h($val['typed']) . '">';
+$co = trim((string) ($val['legal_name'] ?? '')) !== '' ? (string) $val['legal_name'] : (string) $c['company'];
+$page('Sponsorship agreement: ' . $co, $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for ' . $co . ', and that my typed name and drawn signature are my signature.', 'Sign the agreement')
+    . '<p class="soft" style="margin:14px 0 0">When you sign, we keep your name and title, the time, your IP address and your device (the kind and the browser) with the agreement.</p>' . $phone, true);
+
+/** the signature box, I agree and the button (ends the form) */
+function ctPadHtml(callable $h, string $nonce, string $ftok, string $agree, string $btn): string {
+    return '<label for="pad">Draw your signature <small>(with a finger or the mouse)</small></label><div class="pad"><canvas id="pad" aria-label="Signature box"></canvas><div class="ln"></div><button type="button" id="clr">Clear</button></div>'
+        . '<label class="agree"><input type="checkbox" name="agree" value="1" id="ag" required> <span>' . $h($agree) . '</span></label>'
+        . '<input type="hidden" name="sig" id="sig"><input type="hidden" name="ft" value="' . $h($ftok) . '"><button class="go" type="submit" id="go">' . $h($btn) . '</button><p class="err" id="msg" hidden></p></form>'
+        . '<script nonce="' . $h($nonce) . '">(function(){var cv=document.getElementById("pad"),g=cv.getContext("2d"),n=0,dn=false,last=null,r=Math.min(2,window.devicePixelRatio||1);'
+        . 'function size(){var w=cv.clientWidth||600;cv.width=w*r;cv.height=170*r;g.setTransform(r,0,0,r,0,0);g.fillStyle="#fff";g.fillRect(0,0,w,170);g.lineWidth=2.6;g.lineCap=g.lineJoin="round";g.strokeStyle="#111";n=0;}'
+        . 'function pos(e){var b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top];}'
+        . 'cv.addEventListener("pointerdown",function(e){e.preventDefault();cv.setPointerCapture(e.pointerId);dn=true;last=pos(e);g.beginPath();g.arc(last[0],last[1],1.2,0,7);g.fillStyle="#111";g.fill();});'
+        . 'cv.addEventListener("pointermove",function(e){if(!dn)return;e.preventDefault();var p=pos(e);g.beginPath();g.moveTo(last[0],last[1]);g.lineTo(p[0],p[1]);g.stroke();last=p;});'
+        . 'function up(){if(dn){dn=false;n++;}}cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);document.getElementById("clr").addEventListener("click",size);'
+        . 'document.getElementById("sf").addEventListener("submit",function(e){var m=document.getElementById("msg");if(!n){e.preventDefault();m.hidden=false;m.textContent="Draw your signature in the box first.";return;}'
+        . 'document.getElementById("sig").value=cv.toDataURL("image/png");var b=document.getElementById("go");setTimeout(function(){b.disabled=true;b.textContent="Signing…";},0);});'
+        . 'size();window.__padDraw=function(){var w=cv.clientWidth;g.beginPath();g.moveTo(20,120);g.bezierCurveTo(w*0.3,20,w*0.5,160,w-30,60);g.stroke();n++;};})();</script>';
+}

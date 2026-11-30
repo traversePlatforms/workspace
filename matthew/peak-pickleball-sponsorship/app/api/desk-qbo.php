@@ -155,7 +155,7 @@ function qbTakePay(array $b, string $me): array {
     if (!empty($D['pay']['paid'])) return ['error' => 'The first payment is already in.', 'code' => 409];
     $item = (string) ($b['item'] ?? ''); if ($item === '') { $I = qbItems(); if (isset($I['error'])) return $I; $item = $I['pick']; }
     if (!preg_match('/^\d{1,20}$/', $item)) return ['error' => 'Pick the QuickBooks product for the invoice.'];
-    $v = dlLast($D); $S = $D['signed']; $email = $S['email'];
+    $v = dlLast($D); $S = $D['signed']; $email = filter_var((string) ($S['billing'] ?? ''), FILTER_VALIDATE_EMAIL) ? (string) $S['billing'] : $S['email'];   /* a contract signed online gives a billing email (2026-11-30) */
     $c = qbCustomer((string) $D['company'], $email); if (isset($c['error'])) return $c;
     if ($c['id'] === '') return ['error' => 'QuickBooks did not add the customer.'];
     $line = fn(int $cents, string $desc) => ['Amount' => round($cents / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr($desc, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($cents / 100, 2)]];
