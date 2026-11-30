@@ -217,7 +217,7 @@ try {
   ok(/Two-day follow-up: 1 failed/.test(att), 'attention: a Sixfold failure');
   ok(!/end-of-day report has not gone out/.test(att), 'no false alarm: at 3 pm the end of day is not due');
   ok(s.attention[0].level === 'bad', 'problems listed before notes');
-  ok(V.peak.ready && V.peak.lists.length === 2 && V.peak.lists.every(l => l.status === 'paused'), 'Peak summary read through the Peak sender itself');
+  ok(V.peak.ready && V.peak.lists.length === 3 && V.peak.lists.map(l => l.id).join() === 'sponsors,expo,followup' && V.peak.lists.every(l => l.status === 'paused'), 'Peak summary read through the Peak sender itself (the two lists and the sponsor follow-up, 30 Nov)');
   /* 3b. tour confirmations from the Peak desk (2026-11-19): counted, and the ones not sent flagged with where to retry */
   ok(V.peak.tours && V.peak.tours.on === false && V.peak.tours.d30 === 0 && !V.peak.tours.open.length && !/tour confirmation/.test(att), 'tour confirmations: off, none yet, nothing flagged');
   fs.appendFileSync(path.join(R, 'peak-mail-data/events.log'), jl([
@@ -336,7 +336,17 @@ try {
       fs.writeFileSync(path.join(R, 'peak-mail-data', 'from.json'), JSON.stringify({ sendas: { ok: false, why: '403 ErrorSendAsDenied: no right to send', at: RUN } }));
       r = await api('state'); ok(r.json.summary.attention.some(a => a.level === 'bad' && /^Peak email: Microsoft hasn't finished giving Send As yet, or it was removed: 403 ErrorSendAsDenied/.test(a.text)), 'a Send As refusal is flagged in Outbox in plain words');
       fs.unlinkSync(path.join(R, 'peak-mail-data', 'from.json'));
+      /* 30 Nov: the sponsor follow-up, loaded on the command line: Outbox shows it PAUSED, with its count, its first day and each email */
+      const lo = spawnSync('php', [path.join(PUB, 'peak-mail-31dc56', 'cron.php'), 'followup', 'load'], { env: menv, input: JSON.stringify({ subject: 'Re: Outbox test for you', body: 'Hi {first},\n\nFollowing up.\n\nhttps://peakpickleball.us/', of: 'sponsors', since: '2026-11-16', until: '2026-11-16', notBefore: '2030-01-07 09:00', by: 'test' }) });
+      ok(lo.status === 0 && /10 first emails, 10 to follow up/.test(lo.stdout.toString()), 'the follow-up loads on the command line: ' + lo.stdout.toString().split('\n')[2]);
+      r = await api('state'); const FL = r.json.peak.lists.find(l => l.id === 'followup'), FS = r.json.streams.peak.find(x => x.id === 'peak-followup');
+      ok(FL && FL.status === 'paused' && FL.queued === 10 && FL.notBefore === T(2030, 1, 7, 9) && !FL.blocks.length && FL.previews.length === 10 && FL.previews.every(m => /^Re: Outbox test/.test(m.subject) && /Following up/.test(m.body) && /reply STOP/.test(m.body)), 'Outbox: the follow-up PAUSED, 10 waiting, its first day, nothing blocks Start, each email rendered');
+      ok(FS && FS.status === 'Paused' && /begins no earlier than Mon Jan 7, 9:00 am/.test(FS.statusWhy) && FS.messages.length === 11 && FS.control.kind === 'peaklist' && /reply in the same thread/.test(FS.desc), 'its row: Paused, "begins no earlier than", the email and the 10 per-person previews in the drawer');
+      r = await P('preview&list=followup'); ok(r.status === 200 && r.json.messages.length === 10, 'the Peak controls preview every follow-up email, not just 3');
       await P('pause', { list: 'sponsors' });
+      r = await P('start', { list: 'followup' }); o = await cron({ PEAK_MAIL_NOW: String(RUN + 3600) });
+      ok(r.status === 200 && /followup waits until/.test(o) && MS.sent.length === 10, 'Start pressed early: the run waits for its day, nothing more is sent (' + o.trim() + ')');
+      await P('pause', { list: 'followup' });
     } finally { mock.close(); }
   }
 
@@ -449,7 +459,7 @@ try {
       /* Peak: only the two list blasts have a working switch; they are the Peak sender's own Start and Pause */
       await open('peak');
       const PS = JSON.parse(await ev('JSON.stringify({sw:[...document.querySelectorAll("#secList button[role=switch][data-peaksw]")].map(b=>b.dataset.peaksw),ro:[...document.querySelectorAll("#secList span.sw.ro")].map(s=>s.closest("tr").dataset.row),frame:!!document.querySelector("#pf"),ret:!!document.querySelector("#ret [data-ret=old]")})'));
-      ok(PS.sw.join() === 'sponsors,expo' && PS.ro.join() === 'peak-tours,peak-deskmails' && PS.frame && PS.ret, 'Peak: switches for the two lists only; tour confirmations and desk emails read only; the Peak controls and the redirect switch are still there (' + JSON.stringify(PS) + ')');
+      ok(PS.sw.join() === 'sponsors,expo,followup' && PS.ro.join() === 'peak-tours,peak-deskmails' && PS.frame && PS.ret, 'Peak: switches for the two lists and the follow-up only; tour confirmations and desk emails read only; the Peak controls and the redirect switch are still there (' + JSON.stringify(PS) + ')');
       const peakLog = () => fs.readFileSync(path.join(R, 'peak-mail-data', 'events.log'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(e => e.t === 'start' || e.t === 'pause');
       let n0 = peakLog().length, q0 = reqs.length;
       await ev('window.__confirm=false;document.querySelector("[data-peaksw=sponsors]").click()'); await sleep(700);

@@ -50,7 +50,7 @@ $needList = function () use ($body): string { $l = (string) ($body['list'] ?? $_
 function pmWhat(array $r): string {
     $l = PM_LISTS[$r['l'] ?? ''] ?? ''; $to = (string) ($r['to'] ?? '');
     return match ((string) ($r['t'] ?? '')) {
-        'sent' => 'Sent to ' . $to . ' (' . $l . ')',
+        'sent' => 'Sent to ' . $to . ' (' . $l . ')' . (($r['re'] ?? '') === 'reply' ? ', a reply in their thread' : (($r['re'] ?? '') === 'thread' ? ', in their thread (In-Reply-To)' : '')),
         'fail' => 'Could not send to ' . $to . ': ' . ($r['why'] ?? '') . (!empty($r['final']) ? ' (will not try again)' : ''),
         'reply' => (!empty($r['stop']) ? 'STOP reply from ' : 'Reply from ') . $to . (!empty($r['before']) ? ' (wrote before we emailed: not emailed)' : '') . (is_array($r['mail'] ?? null) ? ' (in ' . (($r['mail']['mb'] ?? '') === PM_SHARED ? PM_SHARED_NAME : 'Matthew\'s mailbox') . ', on the Peak desk card)' : ''),
         'auto' => 'Auto-reply from ' . $to . (!empty($r['org']) ? ' (shown on the Peak desk card, not counted as a reply)' : ''),
@@ -81,7 +81,7 @@ function pmWhat(array $r): string {
 }
 function pmView(): array {
     $S = pmState(); $lj = pmJ('lists.json', null); $st = pmStats($S); $L = [];
-    foreach (PM_LISTS as $k => $n) $L[$k] = ['name' => $n, 'template' => $S['templates'][$k], 'draft' => pmIsDraft($S['templates'][$k]), 'blocks' => pmStartBlocks($S, $k), 'by' => $S['lists'][$k]['by'], 'started' => $S['lists'][$k]['started']] + $st[$k];
+    foreach (PM_LISTS as $k => $n) $L[$k] = ['name' => $n, 'template' => $S['templates'][$k], 'draft' => pmIsDraft($S['templates'][$k]), 'blocks' => pmStartBlocks($S, $k), 'by' => $S['lists'][$k]['by'], 'started' => $S['lists'][$k]['started'], 'follow' => $k === PM_FOLLOW] + $st[$k] + ['notBefore' => 0];
     $act = []; foreach (array_reverse(array_slice(pmRows(), -400)) as $r) { if (in_array($r['t'] ?? '', ['scan'], true)) continue; $w = pmWhat($r); if ($w !== '') $act[] = ['at' => (int) $r['at'], 'what' => $w]; if (count($act) >= 40) break; }
     $sup = []; foreach ($S['suppressed'] as $a => $why) $sup[] = ['to' => $a, 'why' => $why];
     $rl = @file(pmData() . '/run.log', FILE_IGNORE_NEW_LINES) ?: [];
@@ -94,6 +94,17 @@ function pmView(): array {
 }
 if ($action === 'state') out(pmView());
 
+if ($action === 'people' && (string) ($_GET['list'] ?? '') === PM_FOLLOW) {
+    /* the follow-up (2026-11-30): everyone the first sponsor email went to on those days, with who gets the follow-up and why the others do not */
+    $S = pmState(); $rows = [];
+    foreach (pmFollowRoster($S) as $e) {
+        $p = $e['p']; $x = $S['people'][$p['to']] ?? null;
+        $rows[] = ['to' => $p['to'], 'person' => (string) ($p['person'] ?? ''), 'role' => (string) ($p['role'] ?? ''), 'company' => (string) ($p['company'] ?? ''), 'town' => (string) ($p['town'] ?? ''), 'flags' => (array) ($p['flags'] ?? []),
+            'state' => $e['why'] === '' ? 'waiting (first email ' . date('M j', $e['first']) . ')' : $e['why'], 'tags' => [], 'src' => '', 'on' => $e['why'] === '' || $e['fsent'] > 0,
+            'opens' => $x ? $x['opens'] : 0, 'open1' => $x ? $x['open1'] : 0, 'openLast' => $x ? $x['openLast'] : 0, 'clicks' => $x ? $x['clicks'] : 0, 'sent' => $e['fsent']];
+    }
+    out(['ok' => true, 'people' => $rows, 'left' => []]);
+}
 if ($action === 'people') {
     $l = $needList(); $S = pmState(); $lj = pmJ('lists.json', ['lists' => [], 'left' => []]); $fresh = pmImport($S['settings']);
     $ok = []; foreach ($fresh['lists'][$l] ?? [] as $p) if ($p['hold'] === '') $ok[$p['to']] = 1;
@@ -108,7 +119,7 @@ if ($action === 'people') {
     out(['ok' => true, 'people' => $rows, 'left' => (array) ($lj['left'][$l] ?? [])]);
 }
 if ($action === 'preview') {
-    $l = $needList(); $S = pmState(); $q = array_slice(pmQueue($S, $l), 0, 3); $o = [];
+    $l = $needList(); $S = pmState(); $q = array_slice(pmQueue($S, $l), 0, $l === PM_FOLLOW ? 60 : 3); $o = [];   /* the follow-up: every email it would send */
     foreach ($q as $p) { $m = pmRender($p, $S['templates'][$l], $S['settings'], false); $o[] = $m + ['flags' => $p['flags'], 'company' => $p['company']]; }
     out(['ok' => true, 'messages' => $o, 'draft' => pmIsDraft($S['templates'][$l])]);
 }

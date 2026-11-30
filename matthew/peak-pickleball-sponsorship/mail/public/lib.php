@@ -40,7 +40,11 @@ date_default_timezone_set('America/Denver');
 if (is_file(__DIR__ . '/site.php')) require_once __DIR__ . '/site.php';
 defined('PM_PATH') || define('PM_PATH', '/peak-mail-31dc56');
 defined('PM_ROOT') || define('PM_ROOT', dirname(__DIR__, 2));
-const PM_LISTS = ['sponsors' => 'Peak sponsors', 'expo' => 'Expo space rental'];
+const PM_LISTS = ['sponsors' => 'Peak sponsors', 'expo' => 'Expo space rental', 'followup' => 'Sponsor follow-up'];
+/* the sponsor follow-up (2026-11-30, Matthew: "approve all four, load 1 for tuesday"): a small third list. Nobody is imported into it: it is
+   worked out from the log each time (the people the first sponsor email went to who have done nothing since), and each email goes as a reply
+   in the thread of their first one. See pmFollowRoster(). */
+const PM_FOLLOW = 'followup';
 /* Peak Partnerships (2026-11-19, Matthew set up the shared mailbox "Peak Partnerships" <partnerships@peakpickleball.us> in Peak's Microsoft 365
    with Send As and Full Access for himself, and Mail.Send.Shared + Mail.ReadWrite.Shared on "Matthew outreach", admin-consented): every Peak
    email goes out as the shared mailbox (/v1.0/users/{it}/sendMail, kept in its Sent Items), and replies, bounces, auto-replies and STOP are
@@ -352,14 +356,18 @@ function pmDefaults(): array {
             /* the "book a time" page (2026-11-18, Matthew: "whatever replies to come to me unless they are just booking things directly"): {book}
                in an email is a link to b.php, where they pick a time from this weekly pattern (Colorado time). Off until Matthew turns it on. */
             'book' => ['on' => false, 'kind' => 'tour', 'mins' => 30, 'ahead' => 14, 'notice' => 24,
-                'week' => [2 => ['10:00-12:00', '13:00-16:00'], 3 => ['10:00-12:00', '13:00-16:00'], 4 => ['10:00-12:00', '13:00-16:00']]]];
+                'week' => [2 => ['10:00-12:00', '13:00-16:00'], 3 => ['10:00-12:00', '13:00-16:00'], 4 => ['10:00-12:00', '13:00-16:00']]],
+            /* the follow-up list (2026-11-30): which list's first email it follows (of), the days that email went (since .. until, Colorado
+               dates), and the first moment it may send (notBefore, a Unix time). Empty since = not loaded: Start is refused. */
+            'followup' => ['of' => 'sponsors', 'since' => '', 'until' => '', 'notBefore' => 0]];
 }
 /* The starting templates are PLACEHOLDERS ONLY (the real emails are written separately and Matthew approves them). They carry the DRAFT
    marker, and nothing with that marker can be started or sent. */
 function pmDefaultTemplates(): array {
     $b = "[DRAFT PLACEHOLDER - NOT APPROVED. Replace this whole email with the approved copy before pressing Start.]\n\nHi {first},\n\n(The %s email for {company} goes here.)\n\nhttps://peakpickleball.us/";
     return ['sponsors' => ['subject' => '[DRAFT] Peak sponsor email - not approved', 'body' => sprintf($b, 'sponsor')],
-            'expo' => ['subject' => '[DRAFT] Peak expo space email - not approved', 'body' => sprintf($b, 'expo space')]];
+            'expo' => ['subject' => '[DRAFT] Peak expo space email - not approved', 'body' => sprintf($b, 'expo space')],
+            'followup' => ['subject' => '[DRAFT] Peak sponsor follow-up - not approved', 'body' => sprintf($b, 'sponsor follow-up')]];
 }
 function pmIsDraft(array $t): bool { return (bool) preg_match('/\[DRAFT|DRAFT PLACEHOLDER|NOT APPROVED/i', ($t['subject'] ?? '') . "\n" . ($t['body'] ?? '')); }
 function pmAddressOk(string $a): bool { return mb_strlen(trim($a)) >= 15 && !preg_match('/\[|\]|placeholder|todo|address here/i', $a) && preg_match('/\d/', $a); }
@@ -371,10 +379,18 @@ function pmState(): array {
     $P = [];   /* per address: sent, reply, bounce, unsub, clicks, ... */
     $sup = []; $first = 0; $byDay = []; $recent = [];
     $p = function (string $to) use (&$P) { $to = strtolower($to); if (!isset($P[$to])) $P[$to] = ['sent' => 0, 'list' => '', 'reply' => 0, 'stop' => false, 'auto' => 0, 'bounce' => 0, 'unsub' => 0, 'clicks' => 0, 'scans' => 0, 'fails' => 0, 'bad' => '',
-        'opens' => 0, 'open1' => 0, 'openLast' => 0, 'booked' => null, 'views' => 0]; return $to; };
+        'opens' => 0, 'open1' => 0, 'openLast' => 0, 'booked' => null, 'views' => 0, 'fsent' => 0, 'ffails' => 0, 'fbad' => '']; return $to; };
     $B = [];   /* bookings by ref, for the slots already taken */
     foreach (pmRows() as $r) {
         $t = (string) ($r['t'] ?? ''); $at = (int) ($r['at'] ?? 0); $to = isset($r['to']) ? strtolower((string) $r['to']) : '';
+        /* a follow-up's send or failure (2026-11-30) leaves the first email's list and time alone: the person still counts on the list they
+           were first emailed from, and the follow-up has its own time (fsent) and its own failures */
+        if (($t === 'sent' || $t === 'fail') && ($r['l'] ?? '') === PM_FOLLOW && $to !== '') {
+            $k = $p($to);
+            if ($t === 'sent') { $P[$k]['fsent'] = $P[$k]['fsent'] ?: $at; $d = date('Y-m-d', $at); $byDay[$d] = ($byDay[$d] ?? 0) + 1; $recent[] = $at; }
+            else { $P[$k]['ffails']++; if (!empty($r['final'])) $P[$k]['fbad'] = (string) ($r['why'] ?? 'refused'); }
+            continue;
+        }
         switch ($t) {
             case 'settings': foreach ((array) ($r['s'] ?? []) as $k => $v) if (array_key_exists($k, $set)) $set[$k] = $v; break;
             case 'template': if (isset($tpl[$r['l'] ?? ''])) $tpl[$r['l']] = ['subject' => (string) $r['subject'], 'body' => (string) $r['body']]; break;
@@ -396,7 +412,7 @@ function pmState(): array {
             case 'unsuppress': if (($sup[$to] ?? '') !== '' && str_starts_with($sup[$to], 'added by hand')) unset($sup[$to]); break;
         }
     }
-    $set['rate'] = max(1, min(PM_RATE_MAX, (int) $set['rate'])); $set['book'] = (array) $set['book'] + pmDefaults()['book'];
+    $set['rate'] = max(1, min(PM_RATE_MAX, (int) $set['rate'])); $set['book'] = (array) $set['book'] + pmDefaults()['book']; $set['followup'] = (array) $set['followup'] + pmDefaults()['followup'];
     return ['settings' => $set, 'templates' => $tpl, 'lists' => $L, 'people' => $P, 'suppressed' => $sup, 'firstSent' => $first, 'byDay' => $byDay, 'sentTimes' => $recent, 'taken' => array_values($B)];
 }
 /** why an address may not be emailed now ('' = it may) */
@@ -646,6 +662,7 @@ function pmImportSave(string $by): array {
     $out = ['at' => pmNow(), 'lists' => $new['lists'], 'left' => $new['left'], 'skips' => $new['skips']]; pmW('lists.json', $out);
     $diff = [];
     foreach (PM_LISTS as $k => $n) {
+        if (!isset($new['lists'][$k])) continue;   /* the follow-up (2026-11-30) is worked out from the log, never imported */
         $was = []; foreach ((array) ($old['lists'][$k] ?? []) as $p) if ($p['hold'] === '') $was[$p['to']] = 1;
         $now = array_filter($new['lists'][$k], fn($p) => $p['hold'] === '');
         $added = count(array_filter($now, fn($p) => !isset($was[$p['to']])));
@@ -952,8 +969,10 @@ function pmReplySend(array $re, string $to, array $m, array $F): array {
     if (preg_match('/<body[^>]*>/i', $orig, $bm, PREG_OFFSET_CAPTURE)) { $at = $bm[0][1] + strlen($bm[0][0]); $html = substr($orig, 0, $at) . $mine . '<br>' . substr($orig, $at); }
     else $html = $mine . '<br>' . $orig;
     $left = ' (a draft of it is left in the mailbox\'s Drafts)';
+    /* a follow-up (2026-11-30, 'to1') answers our own email in Sent Items: Microsoft's reply there would be addressed to Peak Partnerships
+       itself, so the draft's To is set again to them alone */
     [$s2, $d2, $raw2, $a2] = pmGraph('PATCH', $base . rawurlencode($id), ['subject' => (string) ($m['subject'] ?? ''), 'body' => ['contentType' => 'HTML', 'content' => $html]]
-        + ($cc ? ['toRecipients' => $msg['toRecipients'], 'ccRecipients' => $msg['ccRecipients']] : []));
+        + ($cc ? ['toRecipients' => $msg['toRecipients'], 'ccRecipients' => $msg['ccRecipients']] : (!empty($m['to1']) ? ['toRecipients' => $msg['toRecipients'], 'ccRecipients' => [], 'bccRecipients' => []] : [])));
     if ($s2 !== 200) { $e = pmSendErr($s2, $d2, $raw2, $a2, $F); $e['why'] .= $left; return $e + ['via' => 'reply']; }
     [$s3, $d3, $raw3, $a3] = pmGraph('POST', $base . rawurlencode($id) . '/send', null, ['Content-Length: 0']);
     if ($s3 === 202 || $s3 === 200) { if ($F['shared']) pmFromMark('sendas', true); return ['ok' => true, 'from' => $F['email'], 'via' => 'reply']; }
@@ -1044,6 +1063,7 @@ function pmHourBudget(array $S): int {
 /* ---------------------------------------------------------------- who is next */
 /** the people still to email on a list, in order (only those the desk still lists and nothing blocks) */
 function pmQueue(array $S, string $list, ?array $fresh = null): array {
+    if ($list === PM_FOLLOW) return pmFollowQueue($S);
     $lj = pmJ('lists.json', ['lists' => []]); $fresh ??= pmImport($S['settings']);
     $ok = []; foreach ($fresh['lists'][$list] ?? [] as $p) if ($p['hold'] === '') $ok[$p['to']] = 1;
     $q = [];
@@ -1060,9 +1080,161 @@ function pmStartBlocks(array $S, string $list): array {
     if (pmIsDraft($S['templates'][$list])) $b[] = 'The template is still the DRAFT placeholder. Put the approved email in and save it.';
     if (!str_contains(strtolower((string) $S['templates'][$list]['body']), 'http') ) $b[] = 'The email has no web address, so clicks cannot be counted (add Peak\'s website).';
     if (str_contains((string) $S['templates'][$list]['body'], '{book}') && !pmBookReady($S)) $b[] = pmBookLib() === '' ? 'The email has a {book} link, but Booking links are off on the Peak desk (More, Settings), or it has no open times.' : 'The email has a {book} link, but booking is off in Settings (or has no open times).';
-    if (!is_file(pmData() . '/lists.json')) $b[] = 'The list has not been brought in from the Peak desk yet.';
+    if ($list === PM_FOLLOW) {
+        $C = pmFollowConf($S['settings']);
+        if ($C['since'] === '') $b[] = 'The follow-up is not loaded (which email it follows, and from when it may send).';
+        elseif (!pmFollowQueue($S)) $b[] = 'Nobody is waiting on this list.';
+    }
+    elseif (!is_file(pmData() . '/lists.json')) $b[] = 'The list has not been brought in from the Peak desk yet.';
     elseif (!pmQueue($S, $list)) $b[] = 'Nobody is waiting on this list.';
     return $b;
+}
+
+/* ---------------------------------------------------------------- the sponsor follow-up (2026-11-30) */
+/* Matthew, 30 Nov: "approve all four, load 1 for tuesday" (mail/drafts-2026-11-26-sponsor-followup.md, section 1). One follow-up to the people
+   the first sponsor email went to (23-24 Nov) who have done nothing since. Nobody is imported: the roster is worked out from the log and the
+   Peak desk each time it is looked at, and again just before each email, so anyone who opens, clicks, replies (an auto-reply too), books,
+   unsubscribes, replies STOP, bounces, goes on the do-not-email list, or whose company the desk moves on, owns or a person touches, drops off
+   by themselves. Each email is Microsoft's own reply to their first email in Peak Partnerships' Sent Items (createReply, as the desk's Reply),
+   so it lands in the same thread; when that message is gone it goes as a new email with In-Reply-To. Never sent outside the thread. Same rate,
+   window, opens, tracked links, STOP line and bounce pause as the other lists; and not before settings.followup.notBefore. */
+function pmFollowConf(array $set): array { return (array) ($set['followup'] ?? []) + pmDefaults()['followup']; }
+/** the first emails the follow-up follows: [address => that 'sent' row], the first one to each address on the days it covers */
+function pmFollowFirsts(array $C, ?array $rows = null): array {
+    $o = []; if ($C['since'] === '' || !isset(PM_LISTS[$C['of']]) || $C['of'] === PM_FOLLOW) return $o;
+    $until = (string) ($C['until'] ?: $C['since']);
+    foreach ($rows ?? pmRows() as $r) {
+        if (($r['t'] ?? '') !== 'sent' || ($r['l'] ?? '') !== $C['of'] || empty($r['to'])) continue;
+        $d = date('Y-m-d', (int) ($r['at'] ?? 0)); if ($d < $C['since'] || $d > $until) continue;
+        $o[strtolower((string) $r['to'])] ??= $r;
+    }
+    return $o;
+}
+/** why this person gets no follow-up, from this sender's own log ('' = they may): what they did since the first email */
+function pmFollowWhy(array $S, string $to): string {
+    $to = strtolower($to); $x = $S['people'][$to] ?? null;
+    if (!$x || !$x['sent']) return 'the first email never went';
+    if ($x['fsent']) return 'followed up ' . date('D M j, g:i a', (int) $x['fsent']);
+    if (isset($S['suppressed'][$to])) return 'on the do-not-email list (' . $S['suppressed'][$to] . ')';
+    if ($x['bounce']) return 'the first email bounced';
+    if ($x['unsub']) return 'unsubscribed';
+    if ($x['reply']) return $x['stop'] ? 'replied STOP' : 'replied';
+    if ($x['auto']) return 'sent an auto-reply';
+    if ($x['opens']) return 'opened the first email';
+    if ($x['clicks']) return 'clicked a link in the first email';
+    if ($x['booked']) return 'booked a time';
+    if ($x['views']) return 'opened the booking page';
+    if ($x['fbad'] !== '') return 'the follow-up could not be sent: ' . $x['fbad'];
+    if ($x['ffails'] >= 3) return 'three tries failed';
+    return '';
+}
+/** everyone the first email went to on those days, in the order it went: [['p' => person (as on the list), 'why' => '' or why not, 'first' =>
+    when the first email went, 'fsent' => when the follow-up went (0 = not yet)]]. $desk: the Peak desk is read too (fresh): the company moved
+    on, owned or touched by a person (pmCompanySkip), marked Don't contact; and anyone else at the company who wrote back. Fails closed: when the
+    desk cannot be read nobody is queued. */
+function pmFollowRoster(array $S, bool $desk = true): array {
+    $C = pmFollowConf($S['settings']); $rows = pmRows(); $first = pmFollowFirsts($C, $rows); if (!$first) return [];
+    $org = [];   /* anyone at the company writing back (a reply, an auto-reply, an unsubscribe, a booking), by desk id */
+    foreach ($rows as $r) if (in_array($r['t'] ?? '', ['reply', 'auto', 'unsub', 'booked'], true) && (string) ($r['org'] ?? '') !== '' && ($r['w'] ?? 'sponsor') === 'sponsor')
+        $org[(string) $r['org']][] = ['t' => (string) $r['t'], 'at' => (int) ($r['at'] ?? 0), 'to' => strtolower((string) ($r['to'] ?? ''))];
+    $lj = pmJ('lists.json', ['lists' => []]); $on = [];
+    foreach ((array) ($lj['lists'][$C['of']] ?? []) as $p) $on[strtolower((string) $p['to'])] ??= $p;
+    $recs = null; $noC = []; $deskWhy = '';
+    if ($desk) {
+        $recs = pmDeskRecs('sponsor', true); $other = pmDeskRecs('expo', true);
+        if ($recs === null || $other === null) $deskWhy = 'the Peak desk could not be read'; else $noC = pmDeskNoContact($recs, $other);
+    }
+    $out = [];
+    foreach ($first as $to => $r) {
+        $p = $on[$to] ?? pmByRid((string) ($r['rid'] ?? '') ?: pmRid($to));
+        if (!$p || strtolower((string) ($p['to'] ?? '')) !== $to) $p = ['rid' => pmRid($to), 'to' => $to, 'first' => '', 'person' => (string) ($r['person'] ?? ''), 'role' => '', 'company' => (string) ($r['company'] ?? ''),
+            'town' => '', 'org' => (string) ($r['org'] ?? ''), 'kind' => 'lead', 'flags' => [], 'hold' => '', 'src' => ''];
+        if ((string) ($p['org'] ?? '') === '') $p['org'] = (string) ($r['org'] ?? '');
+        $p = ['list' => PM_FOLLOW, 'hold' => '', 'past' => false] + $p; $p['list'] = PM_FOLLOW; $p['hold'] = '';
+        $why = pmFollowWhy($S, $to);
+        if ($why === '') foreach ($org[(string) $p['org']] ?? [] as $o) if ($o['at'] >= (int) $r['at'] && $o['to'] !== $to) { $why = ['reply' => 'someone else at the company replied', 'auto' => 'someone else at the company sent an auto-reply', 'unsub' => 'someone else at the company unsubscribed', 'booked' => 'someone else at the company booked a time'][$o['t']]; break; }
+        if ($why === '' && $desk) {
+            if ($deskWhy !== '') $why = $deskWhy;
+            else {
+                $R = $recs[(string) $p['org']] ?? null; $c = $R ? pmCompanySkip('sponsor', $R, $S['settings'], pmNow()) : '';
+                if (!$R) $why = 'no longer on the desk'; elseif ($c !== '') $why = pmSkipWhy('sponsor', $c, $R); elseif (isset($noC[$to])) $why = PM_DNC;
+            }
+        }
+        $out[] = ['p' => $p, 'why' => $why, 'first' => (int) $r['at'], 'fsent' => (int) ($S['people'][$to]['fsent'] ?? 0)];
+    }
+    return $out;
+}
+/** the people the follow-up will go to, in order */
+function pmFollowQueue(array $S): array { $o = []; foreach (pmFollowRoster($S) as $e) if ($e['why'] === '') $o[] = $e['p']; return $o; }
+/** just before a follow-up: why this person should not get it now ('' = send). The log and the desk are read again. */
+function pmFollowNow(array $S, string $to): string {
+    $to = strtolower($to); foreach (pmFollowRoster($S) as $e) if ($e['p']['to'] === $to) return $e['why'];
+    return 'no longer on the follow-up';
+}
+/** their first email in the sending mailbox's Sent Items: ['ok' => true, 'mid', 'imid'] or ['ok' => false, 'kind', 'why'] (read only) */
+function pmFollowOrig(array $S, string $to, array $F): array {
+    $to = strtolower($to); $r = pmFollowFirsts(pmFollowConf($S['settings']))[$to] ?? null;
+    if (!$r) return ['ok' => false, 'kind' => 'nothread', 'why' => 'no first email to them in the log'];
+    $from = strtolower((string) ($r['from'] ?? ''));
+    if ($from !== '' && $from !== strtolower((string) $F['email'])) return ['ok' => false, 'kind' => 'nothread', 'why' => 'the first email went from ' . $from . ', and the follow-up would go from ' . $F['email'] . ': not the same thread'];
+    $at = (int) $r['at']; $iso = fn(int $t) => gmdate('Y-m-d\TH:i:s\Z', $t);
+    $q = $F['base'] . '/mailFolders/sentitems/messages?$select=id,internetMessageId,subject,toRecipients,sentDateTime&$filter=' . rawurlencode('sentDateTime ge ' . $iso($at - 1800) . ' and sentDateTime le ' . $iso($at + 1800)) . '&$top=100';
+    [$s, $j] = pmGraph('GET', $q);
+    if ($s !== 200) return ['ok' => false, 'kind' => 'server', 'why' => 'Sent Items could not be read (' . $s . ' ' . mb_substr((string) ($j['error']['code'] ?? ''), 0, 60) . ')'];
+    $sub = mb_strtolower(trim((string) ($r['subject'] ?? ''))); $best = null;
+    foreach ((array) ($j['value'] ?? []) as $m) {
+        $tos = array_map(fn($x) => strtolower(trim((string) ($x['emailAddress']['address'] ?? ''))), (array) ($m['toRecipients'] ?? []));
+        if (!in_array($to, $tos, true) || (string) ($m['id'] ?? '') === '') continue;
+        if ($sub !== '' && mb_strtolower(trim((string) ($m['subject'] ?? ''))) !== $sub) continue;
+        $d = abs((int) strtotime((string) ($m['sentDateTime'] ?? '')) - $at); if (!$best || $d < $best[0]) $best = [$d, $m];
+    }
+    if (!$best) return ['ok' => false, 'kind' => 'nothread', 'why' => 'their first email is not in ' . ($F['shared'] ? PM_SHARED_NAME : 'the mailbox') . '\'s Sent Items, so the follow-up could not go in the same thread'];
+    return ['ok' => true, 'mid' => (string) $best[1]['id'], 'imid' => (string) ($best[1]['internetMessageId'] ?? '')];
+}
+/** send one follow-up: Microsoft's reply to their first email (pmReplySend: createReply, the follow-up's words above it, send), or, when that
+    message is no longer there, a new email with In-Reply-To. Answers like pmSendOne, plus 'via' => reply | thread. */
+function pmFollowSend(array $p, array $m, array $S): array {
+    $to = strtolower((string) $p['to']);
+    $no = pmNoEmail($to, $S); if ($no !== '') return ['ok' => false, 'kind' => 'donotemail', 'why' => $no];
+    $F = pmFrom($S['settings']);
+    $o = pmFollowOrig($S, $to, $F); if (!$o['ok']) return $o;
+    $html = (string) ($m['html'] ?? '');
+    if ($html === '') $html = '<div style="font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.45;color:#111">' . str_replace("\n", "<br>\n", htmlspecialchars((string) $m['body'], ENT_QUOTES, 'UTF-8')) . '</div>';
+    return pmReplySend(['mid' => $o['mid'], 'mb' => $F['email'], 'imid' => $o['imid']], $to, ['subject' => (string) $m['subject'], 'name' => (string) ($m['name'] ?? ''), 'html' => $html, 'text' => (string) $m['body'], 'to1' => true], $F) + ['from' => $F['email']];
+}
+/** load the follow-up (`php cron.php followup load` < JSON): its email and when it may start; the list stays (or is put) PAUSED. Answers the
+    words for the command line, or ['error' => ...]. */
+function pmFollowLoad(array $in, string $by): array {
+    $S = pmState(); $C = pmFollowConf($S['settings']);
+    $sub = pmClean($in['subject'] ?? '', 200); $txt = pmText($in['body'] ?? '', 8000);
+    if ($sub === '' || $txt === '') return ['error' => 'give the subject and the email'];
+    if (preg_match_all('/\{([a-z_]+)\}/i', $sub . "\n" . $txt, $mm)) foreach ($mm[1] as $f) if (!in_array($f, ['first', 'company', 'town'], true)) return ['error' => '{' . $f . '} is not a merge field here'];
+    if (pmIsDraft(['subject' => $sub, 'body' => $txt])) return ['error' => 'the email still says DRAFT'];
+    $of = (string) ($in['of'] ?? $C['of']); if (!isset(PM_LISTS[$of]) || $of === PM_FOLLOW) return ['error' => 'which list does it follow?'];
+    $since = (string) ($in['since'] ?? ''); $until = (string) ($in['until'] ?? $since);
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $since) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $until) || $until < $since) return ['error' => 'since and until are days like 2026-11-23'];
+    $nb = (int) strtotime((string) ($in['notBefore'] ?? '')); if ($nb <= 0) return ['error' => 'notBefore is a time like 2026-12-01 09:00 (Colorado time)'];
+    $set = $S['settings']; $set['followup'] = ['of' => $of, 'since' => $since, 'until' => $until, 'notBefore' => $nb];
+    if ($S['lists'][PM_FOLLOW]['status'] === 'running') pmLog(['t' => 'pause', 'l' => PM_FOLLOW, 'by' => $by, 'why' => 'the follow-up was loaded again: check the preview and press Start again']);
+    pmLog(['t' => 'settings', 's' => $set, 'by' => $by]);
+    pmLog(['t' => 'template', 'l' => PM_FOLLOW, 'subject' => $sub, 'body' => $txt, 'by' => $by]);
+    return ['ok' => true];
+}
+/** the follow-up in words, for the command line (`php cron.php followup show [look]`): the count, then each person (company, and why not).
+    $look: also finds each first email in Sent Items (read only). */
+function pmFollowShow(bool $look = false): string {
+    $S = pmState(); $C = pmFollowConf($S['settings']); $R = pmFollowRoster($S); $L = $S['lists'][PM_FOLLOW];
+    $q = array_values(array_filter($R, fn($e) => $e['why'] === ''));
+    $o = 'follow-up: ' . strtoupper($L['status']) . ', template ' . (pmIsDraft($S['templates'][PM_FOLLOW]) ? 'DRAFT' : 'set') . ', follows ' . $C['of'] . ' ' . ($C['since'] ?: '(not loaded)') . ($C['until'] !== '' && $C['until'] !== $C['since'] ? '..' . $C['until'] : '')
+       . ', not before ' . ($C['notBefore'] ? date('D M j Y, g:i a T', (int) $C['notBefore']) : '(not set)') . "\n"
+       . count($R) . ' first emails, ' . count($q) . ' to follow up, ' . (count($R) - count($q)) . " left out\n";
+    $F = $look ? pmFrom($S['settings']) : null;
+    foreach ($R as $e) {
+        $line = ($e['why'] === '' ? '  SEND  ' : '  skip  ') . str_pad(mb_substr((string) ($e['p']['company'] ?? ''), 0, 44), 46) . ($e['why'] !== '' ? $e['why'] : 'waiting');
+        if ($look && $e['why'] === '') { $x = pmFollowOrig($S, (string) $e['p']['to'], $F); $line .= $x['ok'] ? ' (first email found in Sent Items)' : ' (NOT FOUND: ' . $x['why'] . ')'; }
+        $o .= $line . "\n";
+    }
+    return $o;
 }
 
 /* ---------------------------------------------------------------- the book-a-time page (b.php) */
@@ -1392,7 +1564,7 @@ function pmCronRun(): int {
     /* a list whose bounces pass 8% after 20 sends stops itself: a mailbox that keeps hitting dead addresses gets blocked */
     foreach (PM_LISTS as $k => $nm) {
         if ($S['lists'][$k]['status'] !== 'running') continue;
-        $sent = 0; $bn = 0; foreach ($S['people'] as $x) if ($x['list'] === $k && $x['sent']) { $sent++; if ($x['bounce']) $bn++; }
+        $sent = 0; $bn = 0; foreach ($S['people'] as $x) { $at = pmListSent($x, $k); if ($at) { $sent++; if ($x['bounce'] >= $at) $bn++; } }
         if ($sent >= 20 && $bn / $sent > 0.08) { pmLog(['t' => 'pause', 'l' => $k, 'by' => 'the hourly run', 'why' => "bounces are $bn of $sent: paused to protect the mailbox"]); $said[] = "$k paused (bounces $bn/$sent)"; }
     }
     $S = pmState(); $running = array_keys(array_filter($S['lists'], fn($l) => $l['status'] === 'running'));
@@ -1401,6 +1573,8 @@ function pmCronRun(): int {
     $fresh = pmImport($S['settings']);
     if ($fresh['error'] !== '') { pmRunLine(implode('; ', array_merge($said, ['nothing sent: ' . $fresh['error']]))); return 0; }
     $Q = []; foreach ($running as $k) {
+        /* the follow-up waits for its day (2026-11-30): Start pressed early does nothing until then */
+        if ($k === PM_FOLLOW && pmNow() < (int) pmFollowConf($S['settings'])['notBefore']) { $said[] = $k . ' waits until ' . date('D M j, g:i a', (int) pmFollowConf($S['settings'])['notBefore']); continue; }
         $why = pmStartBlocks($S, $k);
         $why = array_values(array_filter($why, fn($w) => !str_starts_with($w, 'Nobody is waiting')));
         if ($why) { $said[] = $k . ' not sending: ' . $why[0]; continue; }
@@ -1411,7 +1585,7 @@ function pmCronRun(): int {
     if (!$Q || $n === 0) { pmRunLine(implode('; ', array_merge($said, [$n === 0 && $Q ? 'this hour\'s ' . $S['settings']['rate'] . ' already went' : 'nothing to send']))); return 0; }
     $gapEnv = pmEnv('PEAK_MAIL_GAP');
     $gap = $gapEnv !== '' ? max(0, (int) $gapEnv) : ($n > 1 ? min(300, intdiv(3300, $n)) : 0);   /* spread over about 55 minutes */
-    $sent = ['sponsors' => 0, 'expo' => 0]; $skipped = 0; $turn = array_keys($Q); $ti = 0; $stopWhy = ''; $tried = false;
+    $sent = array_fill_keys(array_keys(PM_LISTS), 0); $skipped = 0; $turn = array_keys($Q); $ti = 0; $stopWhy = ''; $tried = false;
     for ($i = 0; $i < $n && $Q; $i++) {
         if ($tried && $gap) sleep($gap);   /* only after an email went (a skipped person costs no wait) */
         $tried = false;
@@ -1420,11 +1594,11 @@ function pmCronRun(): int {
         $k = $turn[$ti % count($turn)]; $ti++;
         if ($S['lists'][$k]['status'] !== 'running') { unset($Q[$k]); $turn = array_keys($Q); $i--; if (!$turn) break; continue; }
         if (pmIsDraft($S['templates'][$k]) || !pmAddressOk((string) $S['settings']['address'])) { unset($Q[$k]); $turn = array_keys($Q); $i--; if (!$turn) break; continue; }
-        $p = null; while ($Q[$k] && $p === null) { $x = array_shift($Q[$k]); if (pmBlocked($S, $x['to']) === '') $p = $x; }
+        $p = null; while ($Q[$k] && $p === null) { $x = array_shift($Q[$k]); if (($k === PM_FOLLOW ? pmFollowWhy($S, $x['to']) : pmBlocked($S, $x['to'])) === '') $p = $x; }
         if (!$Q[$k]) { unset($Q[$k]); $turn = array_keys($Q); }
         if ($p === null) { $i--; if (!$turn) break; continue; }
         /* the desk again, just before this email: someone may have taken the company on since the run started */
-        if (pmSkipNow($p, $S['settings']) !== '') { $skipped++; $i--; if (!$turn) break; continue; }
+        if (($k === PM_FOLLOW ? pmFollowNow($S, $p['to']) : pmSkipNow($p, $S['settings'])) !== '') { $skipped++; $i--; if (!$turn) break; continue; }
         $m = pmRender($p, $S['templates'][$k], $S['settings'], true);
         if (isset($m['badph'])) { pmLog(['t' => 'fail', 'l' => $k, 'to' => $p['to'], 'why' => 'the template has ' . $m['badph'] . ' in it', 'final' => false]); $stopWhy = 'the ' . $k . ' template has ' . $m['badph'] . ' in it'; pmLog(['t' => 'pause', 'l' => $k, 'by' => 'the hourly run', 'why' => $stopWhy]); break; }
         $sid = 'pm-' . bin2hex(random_bytes(6));   /* this send's own id: the desk keeps it, so telling the desk twice is harmless */
@@ -1432,16 +1606,18 @@ function pmCronRun(): int {
            disk, a permission lost in a restore) a send would leave no trace and the same people would get the email again every hour.
            So a 'try' row is written first (the replay ignores it); when that fails nothing is sent and the run stops. */
         if (!pmLog(['t' => 'try', 'l' => $k, 'to' => $p['to'], 'sid' => $sid])) { $stopWhy = 'the log cannot be written, so nothing more is sent (check the disk space and peak-mail-data/events.log)'; break; }
-        $r = pmSendOne($m, $S['settings']); $tried = true;
+        $r = $k === PM_FOLLOW ? pmFollowSend($p, $m, $S) : pmSendOne($m, $S['settings']); $tried = true;
         if ($r['ok']) {
             /* the send is logged first; the desk is told after, and a desk failure only leaves a row for the next run to retry */
             $row = ['t' => 'sent', 'l' => $k, 'to' => $p['to'], 'from' => (string) ($r['from'] ?? ''), 'subject' => $m['subject'], 'by' => $S['lists'][$k]['by'], 'sid' => $sid, 'html' => isset($m['html']), 'at' => pmNow()] + pmDeskTag($p, $sid)
                  + ['rid' => (string) $p['rid'], 'person' => (string) ($p['person'] ?? ''), 'company' => (string) ($p['company'] ?? ''), 'role' => (string) ($p['role'] ?? '')];   /* 30 Nov: so its links still resolve after the person leaves the list (pmByRid) */
+            if (isset($r['via'])) $row['re'] = (string) $r['via'];   /* a follow-up: Microsoft's reply in their thread, or a new email with In-Reply-To */
             pmLog($row); $sent[$k]++;
             try { pmDeskNow($row, $S['settings']); } catch (Throwable $e) { error_log('peak-mail: desk after send: ' . $e->getMessage()); }
             continue;
         }
         if ($r['kind'] === 'donotemail') { pmRefused('list', (string) $p['to'], (string) $r['why']); $i--; if (!$turn) break; continue; }   /* they went on the do-not-email list this very minute: skipped, costs no send */
+        if ($r['kind'] === 'nothread') { pmLog(['t' => 'fail', 'l' => $k, 'to' => $p['to'], 'why' => $r['why'], 'final' => true]); $i--; if (!$turn) break; continue; }   /* never sent outside their thread */
         if ($r['kind'] === 'address') { pmLog(['t' => 'fail', 'l' => $k, 'to' => $p['to'], 'why' => $r['why'], 'final' => true]); $i--; continue; }
         if ($r['kind'] === 'other') { pmLog(['t' => 'fail', 'l' => $k, 'to' => $p['to'], 'why' => $r['why'], 'final' => false]); continue; }
         if ($r['kind'] === 'blocked') { foreach (PM_LISTS as $kk => $nn) if ($S['lists'][$kk]['status'] === 'running') pmLog(['t' => 'pause', 'l' => $kk, 'by' => 'the hourly run', 'why' => 'Microsoft refused to send from the mailbox: ' . $r['why']]); $stopWhy = 'Microsoft refused to send (' . $r['why'] . '): both lists paused'; break; }
@@ -1449,15 +1625,18 @@ function pmCronRun(): int {
         $stopWhy = ($r['kind'] === 'auth' ? 'the Microsoft sign-in needs attention: ' : 'Microsoft trouble, trying next hour: ') . $r['why']; break;
     }
     $dk = !empty($S['settings']['deskNotes']) ? count(pmDeskPending()) : 0;
-    $said[] = 'sent ' . $sent['sponsors'] . ' sponsors, ' . $sent['expo'] . ' expo' . ($skipped ? ' (' . $skipped . ' skipped: the desk moved them on)' : '') . ($dk ? '; ' . $dk . ' desk updates wait for the next run' : '') . ($stopWhy !== '' ? ' (stopped: ' . $stopWhy . ')' : '');
+    $said[] = 'sent ' . $sent['sponsors'] . ' sponsors, ' . $sent['expo'] . ' expo' . ($sent[PM_FOLLOW] ? ', ' . $sent[PM_FOLLOW] . ' follow-ups' : '') . ($skipped ? ' (' . $skipped . ' skipped: the desk moved them on)' : '') . ($dk ? '; ' . $dk . ' desk updates wait for the next run' : '') . ($stopWhy !== '' ? ' (stopped: ' . $stopWhy . ')' : '');
     pmRunLine(implode('; ', $said)); flock($lk, LOCK_UN); return 0;
 }
 
 /* ---------------------------------------------------------------- stats */
+/** when list $k's email went to this person (0 = it did not): the follow-up has its own time (2026-11-30) */
+function pmListSent(array $x, string $k): int { return $k === PM_FOLLOW ? (int) ($x['fsent'] ?? 0) : ($x['list'] === $k ? (int) $x['sent'] : 0); }
 function pmStats(?array $S = null): array {
     $S ??= pmState(); $lj = pmJ('lists.json', ['lists' => [], 'left' => []]); $fresh = is_file(pmData() . '/lists.json') ? pmImport($S['settings']) : null; $o = [];
     $pend = !empty($S['settings']['deskNotes']) ? count(pmDeskPending()) : 0;
     foreach (PM_LISTS as $k => $nm) {
+        if ($k === PM_FOLLOW) { $o[$k] = pmFollowStats($S, $pend); continue; }
         $ps = (array) ($lj['lists'][$k] ?? []); $on = array_filter($ps, fn($p) => $p['hold'] === '');
         $c = ['people' => count($on), 'held' => count($ps) - count($on), 'left' => count((array) ($lj['left'][$k] ?? [])), 'queued' => $fresh ? count(pmQueue($S, $k, $fresh)) : 0,
               'sent' => 0, 'replied' => 0, 'bounced' => 0, 'unsubscribed' => 0, 'clicked' => 0, 'clicks' => 0, 'auto' => 0, 'failed' => 0, 'generic' => 0, 'guessed' => 0,
@@ -1477,6 +1656,28 @@ function pmStats(?array $S = null): array {
         $o[$k] = $c + ['status' => $st, 'pausedWhy' => $S['lists'][$k]['pausedWhy']];
     }
     return $o;
+}
+/** the follow-up's numbers (2026-11-30), in pmStats' shape: people = everyone it goes or went to, held = the ones left out (skips says why),
+    and what each did after their follow-up */
+function pmFollowStats(array $S, int $pend = 0): array {
+    $R = pmFollowRoster($S); $on = array_filter($R, fn($e) => $e['why'] === '' || $e['fsent']); $why = [];
+    foreach ($R as $e) if ($e['why'] !== '' && !$e['fsent']) { $w = (string) preg_replace('/^(touched by|owned by) .*/', '$1 someone on the desk', $e['why']); $why[$w] = ($why[$w] ?? 0) + 1; }
+    arsort($why); $skips = []; foreach ($why as $w => $n) $skips[] = [$w, $n];
+    $c = ['people' => count($on), 'held' => count($R) - count($on), 'left' => 0, 'queued' => count(array_filter($R, fn($e) => $e['why'] === '')), 'sent' => 0, 'replied' => 0, 'bounced' => 0, 'unsubscribed' => 0,
+          'clicked' => 0, 'clicks' => 0, 'auto' => 0, 'failed' => 0, 'generic' => 0, 'guessed' => 0, 'opened' => 0, 'opens' => 0, 'booked' => 0, 'views' => 0,
+          'orgs' => count(array_unique(array_map(fn($e) => (string) $e['p']['org'], $on))), 'skips' => $skips, 'deskError' => '', 'deskPending' => $pend];
+    foreach ($on as $e) { if (in_array('generic', (array) ($e['p']['flags'] ?? []), true)) $c['generic']++; if (in_array('guessed', (array) ($e['p']['flags'] ?? []), true)) $c['guessed']++; }
+    foreach ($S['people'] as $x) {
+        if ($x['fbad'] !== '') $c['failed']++;
+        $at = (int) $x['fsent']; if (!$at) continue;
+        $c['sent']++; if ($x['reply'] >= $at) $c['replied']++; if ($x['bounce'] >= $at) $c['bounced']++; if ($x['unsub'] >= $at) $c['unsubscribed']++;
+        if ($x['clicks']) $c['clicked']++; $c['clicks'] += $x['clicks']; if ($x['auto']) $c['auto']++;   /* nobody on it had clicked or auto-replied before */
+        if ($x['openLast'] >= $at) { $c['opened']++; $c['opens'] += $x['opens']; } if ($x['booked'] && (int) $x['booked']['at'] >= $at) $c['booked']++; if ($x['views']) $c['views']++;
+    }
+    $st = $S['lists'][PM_FOLLOW]['status']; if ($st === 'running' && $c['queued'] === 0 && $c['sent'] > 0) $st = 'done';
+    $pc = fn(int $n) => $c['sent'] ? round(100 * $n / $c['sent'], 1) : 0;
+    $c['rates'] = ['open' => $pc($c['opened']), 'click' => $pc($c['clicked']), 'reply' => $pc($c['replied']), 'bounce' => $pc($c['bounced']), 'booked' => $pc($c['booked'])];
+    return $c + ['status' => $st, 'pausedWhy' => $S['lists'][PM_FOLLOW]['pausedWhy'], 'notBefore' => (int) pmFollowConf($S['settings'])['notBefore']];
 }
 /** one line for the overnight check */
 function pmStatsLine(): string {

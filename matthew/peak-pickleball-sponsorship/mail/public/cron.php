@@ -12,6 +12,10 @@ declare(strict_types=1);
      php cron.php dns       check SPF, DKIM and DMARC for peakpickleball.us (or the connected mailbox's domain) and save it for the page
      php cron.php links     check Peak's own link address (links.peakpickleball.us: DNS, certificate, every handler); changes nothing
      php cron.php links-on  switch every Peak link to it, only if that check passes;  links-off  back to traverseplatforms.com
+     php cron.php followup show [look]   the sponsor follow-up (2026-11-30): its count and each company, sent or left out and why; look also
+                            finds each first email in Peak Partnerships' Sent Items (read only). Sends nothing.
+     php cron.php followup load < JSON   {subject, body, of, since, until, notBefore, by}: its email and when it may start. The list stays
+                            PAUSED (a running one is paused); only Matthew's Start sends, and never before notBefore.
    Setup, each reading from a pipe so nothing is typed on a command line or printed:
      php cron.php setapp  < 3 lines: client ID, tenant ID, secret     (writes app.json, 0600)
      php cron.php setcode < the sign-in code                          (writes code.hash, a password hash) */
@@ -55,6 +59,15 @@ if ($cmd === 'links' || $cmd === 'links-on' || $cmd === 'links-off') {
     if (!$r['ok']) { fwrite(STDERR, $r['why'] . "\n"); exit(1); }
     echo $cmd === 'links-on' ? 'ON: every new Peak email and booking link now uses ' . $r['base'] . ". Links already sent keep working.\n" : 'off: back to ' . $r['base'] . "\n";
     exit(0);
+}
+if ($cmd === 'followup') {
+    $sub = $argv[2] ?? 'show';
+    if ($sub === 'load') {
+        $in = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($in)) { fwrite(STDERR, "give the follow-up as JSON on a pipe\n"); exit(1); }
+        $r = pmFollowLoad($in, pmClean($in['by'] ?? 'command line', 60) ?: 'command line'); if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(1); }
+        echo "loaded (PAUSED until Matthew presses Start)\n", pmFollowShow(false); exit(0);
+    }
+    echo pmFollowShow(($argv[3] ?? '') === 'look' && pmConn()['connected']); exit(0);
 }
 if ($cmd === 'run') exit(pmCronRun());
 if ($cmd === 'inbox') exit(pmInboxRun());

@@ -86,6 +86,23 @@ prospects and expo-space rental leads. Built on Matthew's ask of 17 Nov ("sendin
   Emails that matched no card stay unread in Outlook until a seller opens them on the desk.
   `php cron.php inbox-backfill [days]` (run once at go-live, 20 Nov) put the emails already in the Inbox (14 days) on the desk's Inbox:
   read only, no alerts; the ones already read in Outlook went straight to Done. Counts only.
+- **Sponsor follow-up (30 Nov 2026; Matthew: "approve all four, load 1 for tuesday"):** a small third list, `followup` ("Sponsor follow-up"),
+  with the approved wording of `drafts-2026-11-26-sponsor-followup.md` section 1. Loaded PAUSED; only Matthew's Start sends, and never before
+  `settings.followup.notBefore` (Tue 1 Dec 2026, 9:00 am MT): Start earlier and the hourly run says it waits.
+  - Nobody is imported into it. `pmFollowRoster()` works it out from the log each time: everyone the sponsors list emailed on 23-24 Nov, less
+    anyone who has since opened, clicked, replied (an auto-reply too), booked or looked at the booking page, unsubscribed, replied STOP,
+    bounced, is on the do-not-email list, or whose company the desk moved on, someone owns, a person touched in 14 days, or marked Don't
+    contact; and anyone at a company where someone else wrote back. Checked again just before each email. The held second and third contacts
+    are never on it.
+  - Each email is Microsoft's own reply to their first email in Peak Partnerships' Sent Items (found by address, subject and time; createReply
+    via `pmReplySend`, To set to them alone), so it sits in the same thread; if that message is gone it goes as a new email with In-Reply-To.
+    If the first email cannot be found at all it is not sent (a `fail`, final): never outside the thread.
+  - Same rate (shared with the other lists), window, opens, tracked links, signature, address and STOP line, bounce pause and desk touch
+    (`deskEmailed`, an automatic touch) as the first email. A follow-up's `sent` row keeps the person on the sponsors list (its own time is
+    `fsent` in the replay), so the sponsors numbers stay as they were.
+  - Outbox shows it as its own row (Start/Pause, "begins no earlier than", the count, and every email in the drawer); the Peak controls
+    preview every email and show who is left out and why.
+  - `php cron.php followup show [look]` (look also finds each first email in Sent Items, read only); `php cron.php followup load < JSON`.
 - **Commands (server):** `php cron.php run | inbox | stats | import | check | dns | links | links-on | links-off`. `setapp` and `setcode` read from a pipe.
 - **Overnight check:** section 12 of `shared/tools/overnight-check.sh` prints `cron.php stats`.
 - **Test:** `node matthew/peak-pickleball-sponsorship/mail/tests/mail-test.mjs`. It mocks Microsoft and uses throwaway data, and

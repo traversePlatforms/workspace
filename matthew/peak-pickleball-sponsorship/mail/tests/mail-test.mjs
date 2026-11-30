@@ -101,6 +101,8 @@ const mock = http.createServer((req, res) => {
       const f = rest.includes('inbox') ? (box === 'me' ? M.meInbox : M.inbox) : []; return j(200, { value: f });
     }
     if (req.method === 'GET' && rest === '/mailFolders/inbox') return M.noAccess && box !== 'me' ? j(403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }) : j(200, { id: 'inbox-id' });
+    /* the follow-up (2026-11-30) looks for each first email in Sent Items by when it went (M.sentItems); the From probe asks for one */
+    if (req.method === 'GET' && rest === '/mailFolders/sentitems/messages' && /sentDateTime ge/.test(u.searchParams.get('$filter') || '')) { (M.sentLooks ||= []).push(u.searchParams.get('$filter')); return M.sentItemsFail ? j(M.sentItemsFail, { error: { code: 'ErrorServerBusy' } }) : j(200, { value: box === 'me' ? [] : (M.sentItems || []) }); }
     if (req.method === 'GET' && rest === '/mailFolders/sentitems/messages') return j(200, { value: box === 'me' ? [] : [{ from: { emailAddress: { name: 'Peak Partnerships', address: 'partnerships@peakpickleball.us' } } }] });
     if (req.method === 'GET' && /^\/messages\/[^/]+\/attachments$/.test(rest)) { const id = decodeURIComponent(rest.split('/')[2]); return j(200, { value: M.atts[id] || [] }); }
     if (req.method === 'GET' && /^\/messages\/[^/]+$/.test(rest)) {
@@ -695,6 +697,108 @@ try {
     const shut = JSON.parse(run3('echo json_encode([pmNoEmail("fine@example.com"), pmTourSend(["ref" => "tour-shut1", "to" => "fine@example.com", "subject" => "Your visit", "text" => "x", "html" => "<p>x</p>", "ics" => "' + ICS + '"]), pmDeskSend(["ref" => "dm00000000c1", "to" => "fine@example.com", "subject" => "Hi", "text" => "x", "html" => "<p>x</p>"]), pmSendOne(["to" => "fine@example.com", "subject" => "s", "body" => "b"])]);'));
     fs.chmodSync(path.join(D3, 'events.log'), 0o644);
     ok(/could not be read: no email sent/.test(shut[0]) && shut.slice(1).every(x => !x.ok && /could not be read/.test(x.why)) && M.sent.length === n0, 'the do-not-email list cannot be read: every way out refuses (it fails closed)');
+  }
+  /* 17. the sponsor follow-up (2026-11-30, Matthew: "approve all four, load 1 for tuesday"): a third list worked out from the log, each email a
+     reply in the thread of the first one, PAUSED until Start, never before its day, everyone checked again just before their email */
+  {
+    const D4 = path.join(TMP, 'followup-data'), DK4 = path.join(TMP, 'followup-desk'); fs.mkdirSync(D4); fs.mkdirSync(DK4);
+    for (const f of ['seed.json', 'expo-seed.json', 'peak-records.json', 'scans.json']) fs.copyFileSync(path.join(DESK, f), path.join(DK4, f));
+    fs.copyFileSync(path.join(DATA, 'app.json'), path.join(D4, 'app.json'));
+    const MON = T(2026, 11, 30, 10), TUE = T(2026, 12, 1, 9), NB = T(2026, 12, 1, 9, 0);
+    const fenv = (now, more = {}) => ({ PEAK_MAIL_DATA: D4, PEAK_DESK_DATA: DK4, PEAK_MAIL_NOW: String(now), ...more });
+    const fphp = (code, now = MON, more = {}) => php(code, fenv(now, more));
+    const fcron = (now, cmd = 'run', input = null) => new Promise(res => { const p = spawn('php', [path.join(PUB, 'cron.php'), ...cmd.split(' ')], { env: { ...ENV, ...fenv(now) } }); let o = ''; p.stdout.on('data', d => o += d); p.stderr.on('data', d => o += d); p.on('close', () => res(o)); if (input !== null) { p.stdin.write(input); } p.stdin.end(); });
+    const fev = () => fs.readFileSync(path.join(D4, 'events.log'), 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l));
+    await fphp('pmW("ms.json", ["email" => "m.sharpe@peakpickleball.us", "name" => "Matthew Sharpe", "status" => "ok", "tok" => pmSeal(["r" => "RT-SECRET-9", "a" => "AT-9", "x" => pmNow() + 86400 * 30]), "at" => pmNow(), "refreshed" => pmNow()]); echo "ok";');
+    M.sendAs = false; M.noAccess = false; M.sendFail = null; M.inbox = []; M.meInbox = [];
+    /* 15 companies from the seed, each with its first email on 23-24 Nov (one on 25 Nov, outside the days the follow-up covers) */
+    const co = seed.leads.filter(l => l.list !== 'renew').slice(0, 15), who = 'abcdefghijklmno'.split('');
+    const addr = c => 'fu-' + c + '@co-' + c + '.example', FIRST = 'Partnering with Peak Pickleball';
+    const rows = [], items = [];
+    who.forEach((c, i) => {
+      const at = c === 'k' ? T(2026, 11, 25, 10) : T(2026, 11, 23 + (i % 2), 9 + (i % 6));
+      rows.push({ t: 'sent', l: 'sponsors', to: addr(c), from: 'partnerships@peakpickleball.us', subject: FIRST, by: 'Matthew Sharpe', sid: 'pm-fu' + c, html: true, at, w: 'sponsor', org: co[i].id, dref: 'pm-fu' + c, rid: '', person: 'Pat ' + c.toUpperCase(), company: co[i].name, role: '' });
+      if (c !== 'n') items.push({ id: 'SENT-' + c, internetMessageId: '<first-' + c + '@peak.example>', subject: FIRST, sentDateTime: new Date((at + 20) * 1000).toISOString(), toRecipients: [{ emailAddress: { address: addr(c) } }] });
+    });
+    /* someone else's first email at almost the same time, to show the match is by address and subject */
+    items.push({ id: 'SENT-other', internetMessageId: '<other@peak.example>', subject: 'Hosting your next event at Peak Pickleball', sentDateTime: items[0].sentDateTime, toRecipients: [{ emailAddress: { address: addr('a') } }] });
+    M.sentItems = items; M.gone.push('SENT-m');   /* m's first email was deleted from Sent Items: the follow-up goes with In-Reply-To */
+    const H0 = T(2026, 11, 25, 12);
+    rows.push({ t: 'open', to: addr('b'), l: 'sponsors', at: H0 }, { t: 'click', to: addr('c'), l: 'sponsors', at: H0 },
+      { t: 'reply', to: addr('d'), l: 'sponsors', w: 'sponsor', org: co[3].id, dref: 'reply:d', at: H0 }, { t: 'auto', to: addr('e'), l: 'sponsors', w: 'sponsor', org: co[4].id, dref: 'auto:e', at: H0 },
+      { t: 'unsub', to: addr('f'), l: 'sponsors', w: 'sponsor', org: co[5].id, dref: 'unsub:f', at: H0 }, { t: 'bounce', to: addr('g'), l: 'sponsors', at: H0 },
+      { t: 'reply', to: addr('h'), l: 'sponsors', stop: true, w: 'sponsor', org: co[7].id, dref: 'reply:h', at: H0 },
+      { t: 'reply', to: 'boss@co-o.example', l: '', w: 'sponsor', org: co[14].id, dref: 'reply:o', at: H0 }, { t: 'suppress', to: addr('l'), why: 'asked', at: H0 });
+    fs.writeFileSync(path.join(D4, 'events.log'), rows.map(r => JSON.stringify(r)).join('\n') + '\n');
+    /* the desk: Brandon owns i, Lance called j 3 days ago; a held second contact at a, never emailed (email #2 territory) */
+    fs.writeFileSync(path.join(DK4, 'events.log'), [
+      { t: 'owner', id: co[8].id, owner: 'Brandon Long', by: 'Brandon Long', at: MON - 86400, v: 2 },
+      { t: 'touch', id: co[9].id, k: 'tk00000fu1', touch: { m: 'call', out: 'noanswer', note: '', when: MON - 3 * 86400 }, by: 'Lance', at: MON - 3 * 86400, v: 2 },
+    ].map(r => JSON.stringify(r)).join('\n') + '\n');
+    const rid = JSON.parse(await fphp('echo json_encode(array_map("pmRid", json_decode(getenv("A"), true)));', MON, { A: JSON.stringify(who.map(addr).concat(['held2@co-a.example'])) }));
+    fs.writeFileSync(path.join(D4, 'lists.json'), JSON.stringify({ at: H0, lists: { sponsors: who.map((c, i) => ({ rid: rid[i], to: addr(c), first: 'Pat', person: 'Pat ' + c.toUpperCase(), role: '', company: co[i].name, town: '', org: co[i].id, kind: 'lead', flags: [], hold: '', src: 'desk research' }))
+      .concat([{ rid: rid[15], to: 'held2@co-a.example', first: 'Held', person: 'Held Two', role: '', company: co[0].name, town: '', org: co[0].id, kind: 'lead', flags: [], hold: 'another contact at this organisation is queued', src: 'desk research' }]), expo: [] }, left: { sponsors: [], expo: [] } }));
+
+    /* not loaded: Start is refused; the list is PAUSED */
+    let b = JSON.parse(await fphp('$S = pmState(); echo json_encode(["st" => $S["lists"]["followup"]["status"], "b" => pmStartBlocks($S, "followup"), "draft" => pmIsDraft($S["templates"]["followup"])]);'));
+    ok(b.st === 'paused' && b.draft && b.b.some(x => /not loaded/.test(x)) && b.b.some(x => /DRAFT/.test(x)), 'the follow-up starts PAUSED, a DRAFT, and Start is refused until it is loaded');
+    /* load it: the approved words, the days of the first email, not before Tue 1 Dec 9 am */
+    const BODY = 'Hi {first},\n\nFollowing up on my note last week. A quick look at the exposure a sponsor gets at Peak.\n\nWould you be open to a 20-minute walk-through of the building? Just reply with a day that works, or take a look at the space first: https://www.peakpickleball.us/\n\nThanks,';
+    let out17 = await fcron(MON, 'followup load', JSON.stringify({ subject: 'Re: ' + FIRST, body: BODY, of: 'sponsors', since: '2026-11-23', until: '2026-11-24', notBefore: '2026-12-01 09:00', by: 'Matthew Sharpe (via Claude)' }));
+    ok(/loaded \(PAUSED/.test(out17) && /14 first emails, 3 to follow up, 11 left out/.test(out17), 'loaded: 14 first emails on 23-24 Nov (the 25 Nov one is not covered), and the count (' + out17.split('\n')[2] + ')');
+    for (const [c, w] of [['b', 'opened the first email'], ['c', 'clicked a link'], ['d', 'replied'], ['e', 'auto-reply'], ['f', 'unsubscribed'], ['g', 'bounced'], ['h', 'replied STOP'], ['i', 'owned by Brandon Long'], ['j', 'touched by Lance'], ['l', 'do-not-email'], ['o', 'someone else at the company replied']])
+      ok(new RegExp('skip  ' + co[who.indexOf(c)].name.slice(0, 20).replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '.*' + w).test(out17), 'left out: ' + w);
+    ok(!out17.split('\n').some(l => /^  (SEND|skip)  /.test(l) && l.includes(co[10].name.slice(0, 20))), 'the 25 Nov first email is not followed up');
+    b = JSON.parse(await fphp('$S = pmState(); echo json_encode(["st" => $S["lists"]["followup"]["status"], "b" => pmStartBlocks($S, "followup"), "q" => array_column(pmQueue($S, "followup"), "to"), "nb" => pmFollowConf($S["settings"])["notBefore"], "stats" => pmStats($S)["followup"], "sp" => pmStats($S)["sponsors"]["sent"]]);'));
+    ok(b.st === 'paused' && b.b.length === 0, 'loaded: still PAUSED, and nothing blocks Start');
+    ok(b.q.length === 3 && [addr('a'), addr('m'), addr('n')].every(x => b.q.includes(x)), 'the queue: a, m and n (' + b.q.join(' ') + ')');
+    ok(b.nb === NB && b.stats.queued === b.q.length && b.stats.sent === 0 && b.stats.held === 11 && b.stats.notBefore === NB, 'stats: queued, left out (11) and not before Tue 1 Dec 9:00');
+    ok(!b.q.includes('held2@co-a.example'), 'a held second contact (email #2) is never on the follow-up');
+    /* the preview: the approved words, {first} filled, the signature, address and STOP line as on the first email, links tracked */
+    const pv = JSON.parse(await fphp('$S = pmState(); $o = []; foreach (pmQueue($S, "followup") as $p) $o[] = pmRender($p, $S["templates"]["followup"], $S["settings"], false); echo json_encode($o);'));
+    ok(pv.length === b.q.length && pv.every(m => m.subject === 'Re: ' + FIRST && /^Hi Pat,\n\nFollowing up on my note last week/.test(m.body) && /\/r\.php\?r=[0-9a-f]{10}&l=/.test(m.body) && /reply STOP\.$/.test(m.body) && /Briargate/.test(m.body) && /o\.php\?r=/.test(m.html)), 'the per-person preview: Re: subject, first name, tracked link, address, STOP line, open image');
+    const n0 = M.sent.length, r0 = M.replies.length;
+    /* Start today (Monday): it waits for Tuesday 9 am, nothing goes */
+    await fphp('pmLog(["t" => "start", "l" => "followup", "by" => "Matthew Sharpe"]); echo "ok";');
+    out17 = await fcron(MON);
+    ok(/followup waits until Tue Dec 1, 9:00 am/.test(out17) && M.sent.length === n0 && M.replies.length === r0 && !fev().some(r => r.t === 'sent' && r.l === 'followup'), 'started on Monday: nothing is sent, the run says it waits until Tue Dec 1, 9:00 am');
+    out17 = await fcron(T(2026, 12, 1, 8, 30));
+    ok(M.replies.length === r0 && !fev().some(r => r.t === 'try' && r.l === 'followup'), 'Tuesday 8:30 am: still nothing');
+    /* the sponsors and expo lists are not running here: only the follow-up sends */
+    /* just before Tuesday 9 am: a opens the first email after all, so a drops off at send time */
+    const T9 = TUE;
+    fs.appendFileSync(path.join(D4, 'events.log'), JSON.stringify({ t: 'open', to: addr('a'), l: 'sponsors', at: T9 - 60 }) + '\n');
+    out17 = await fcron(T9);
+    const fs1 = fev().filter(r => r.t === 'sent' && r.l === 'followup');
+    ok(fs1.length === 1 && fs1[0].to === addr('m') && fs1[0].re === 'thread' && /1 follow-ups/.test(out17), 'Tuesday 9 am: one follow-up (m); a opened at 8:59 and was left out (' + out17.trim().split('\n').pop() + ')');
+    const mt = M.sent.slice(n0).find(x => x.message.toRecipients[0].emailAddress.address === addr('m'));
+    ok(mt && mt.inReplyTo === '<first-m@peak.example>' && mt.message.subject === 'Re: ' + FIRST && /reply STOP/.test(mt.message.body.content) && /partnerships@peakpickleball\.us/.test(mt.fromHead), 'm\'s first email was gone from Sent Items: a new email with In-Reply-To <first-m@...>, as Peak Partnerships');
+    const nf = fev().filter(r => r.t === 'fail' && r.l === 'followup');
+    ok(nf.length === 1 && nf[0].to === addr('n') && nf[0].final && /Sent Items/.test(nf[0].why) && !M.sent.slice(n0).some(x => x.message.toRecipients[0].emailAddress.address === addr('n')), 'n\'s first email is not in Sent Items at all: not sent (never outside the thread), and never tried again');
+    /* a second Tuesday: the createReply path, one that never opened */
+    const P2 = addr('a').replace('fu-a', 'fu-p');
+    fs.appendFileSync(path.join(D4, 'events.log'), JSON.stringify({ t: 'sent', l: 'sponsors', to: P2, from: 'partnerships@peakpickleball.us', subject: FIRST, at: T(2026, 11, 24, 15, 10), w: 'sponsor', org: co[10].id, dref: 'pm-fup', person: 'Pat P', company: co[10].name }) + '\n');
+    M.sentItems.push({ id: 'SENT-p', internetMessageId: '<first-p@peak.example>', subject: FIRST, sentDateTime: new Date((T(2026, 11, 24, 15, 10) + 15) * 1000).toISOString(), toRecipients: [{ emailAddress: { address: P2 } }] });
+    out17 = await fcron(T(2026, 12, 1, 10));
+    const rp = M.replies.slice(r0).find(d => d.of === 'SENT-p');
+    ok(rp && rp.subject === 'Re: ' + FIRST && rp.toRecipients.length === 1 && rp.toRecipients[0].emailAddress.address === P2 && rp.box === 'partnerships@peakpickleball.us', 'a reply to their first email in Peak Partnerships\' Sent Items (createReply), To them alone, Re: subject');
+    ok(rp && /Following up on my note last week/.test(rp.body.content) && rp.body.content.indexOf('Following up') < rp.body.content.indexOf('Their words, quoted') && /r\.php\?r=/.test(rp.body.content) && /o\.php\?r=/.test(rp.body.content) && /reply STOP/.test(rp.body.content), 'its words above the first email, links tracked, the open image and the STOP line in it');
+    const pr = fev().filter(r => r.t === 'sent' && r.l === 'followup' && r.to === P2);
+    ok(pr.length === 1 && pr[0].re === 'reply' && pr[0].org === co[10].id, 'logged once as a follow-up (a reply in their thread)');
+    const dk = JSON.parse(spawnSync('php', [path.join(TMP, 'desk-read.php')], { env: { ...process.env, PEAK_DESK_DATA: DK4, PEAK_DESK_STORE: STORE } }).stdout.toString()).sponsor[co[10].id]; ok((dk.touches || []).some(t => t.ref === pr[0].dref && /Re: Partnering/.test(t.note) && t.auto), 'the desk card shows the follow-up (an automatic email, not a person\'s touch)');
+    b = JSON.parse(await fphp('$S = pmState(); echo json_encode(["st" => pmStats($S)["followup"], "sp" => pmStats($S)["sponsors"]["sent"], "p" => $S["people"][getenv("P2")]]);', T(2026, 12, 1, 10), { P2 }));
+    ok(b.st.sent === 2 && b.st.queued === 0 && b.p.sent === T(2026, 11, 24, 15, 10) && b.p.list === 'sponsors' && b.p.fsent > 0, 'the follow-up has its own send time: the person still counts on the sponsors list (' + JSON.stringify([b.st.sent, b.st.queued]) + ')');
+    /* nobody twice: another run sends nothing */
+    const rl = M.replies.length, sl = M.sent.length; out17 = await fcron(T(2026, 12, 1, 11));
+    ok(M.replies.length === rl && M.sent.length === sl && /followup done|nothing to send/.test(out17), 'the next hour sends nothing: everyone has had theirs');
+    /* a re-import never touches the follow-up */
+    const ri = await fphp('$r = pmImportSave("test"); echo json_encode(["keys" => array_keys($r), "lists" => array_keys(pmJ("lists.json", [])["lists"] ?? [])]);', T(2026, 12, 1, 11));
+    ok(/"keys":\["sponsors","expo"\]/.test(ri) && !/followup/.test(JSON.parse(ri).lists.join()), 'a re-import from the desk leaves the follow-up out of lists.json (' + ri + ')');
+    /* the bounce pause counts the follow-up's own sends; a Sent Items that cannot be read stops the run without sending */
+    b = JSON.parse(await fphp('echo json_encode(pmFollowOrig(pmState(), getenv("P2"), pmFrom()));', T(2026, 12, 1, 11), { P2 }));
+    ok(b.ok && b.mid === 'SENT-p' && b.imid === '<first-p@peak.example>', 'the first email is found by address, subject and time (not the expo email to the same address a minute apart)');
+    M.sentItemsFail = 503; b = JSON.parse(await fphp('echo json_encode(pmFollowOrig(pmState(), getenv("P2"), pmFrom()));', T(2026, 12, 1, 11), { P2 })); M.sentItemsFail = 0;
+    ok(!b.ok && b.kind === 'server', 'Sent Items not answering: Microsoft trouble, the run stops and tries next hour');
   }
   /* 14. nothing secret anywhere it could be seen */
   const logs = ['events.log', 'run.log'].map(f => fs.readFileSync(path.join(DATA, f), 'utf8')).join('');

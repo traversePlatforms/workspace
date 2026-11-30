@@ -579,8 +579,12 @@ function obPeak(): array {
             /* the list view (2026-11-23): what Start would refuse on, the email as saved, when the list last changed, its last send, the next
                hourly run inside the window, and the numbers of the emails sent in the last 7 and 30 days (each person counted once) */
             'blocks' => pmStartBlocks($S, $k), 'template' => ['subject' => (string) $S['templates'][$k]['subject'], 'body' => mb_substr((string) $S['templates'][$k]['body'], 0, 4000)],
-            'updated' => $per[$k]['updated'], 'last' => $per[$k]['last'], 'sentToday' => $per[$k]['today'], 'next' => $L['status'] === 'running' ? obPeakNext($S['settings']) : 0,
-            'w7' => obPeakWin($S, $k, 7, $per[$k]['fail']), 'w30' => obPeakWin($S, $k, 30, $per[$k]['fail'])];
+            'updated' => $per[$k]['updated'], 'last' => $per[$k]['last'], 'sentToday' => $per[$k]['today'], 'next' => $L['status'] === 'running' ? obPeakNext($S['settings'], (int) ($L['notBefore'] ?? 0)) : 0,
+            'w7' => obPeakWin($S, $k, 7, $per[$k]['fail']), 'w30' => obPeakWin($S, $k, 30, $per[$k]['fail']),
+            /* the sponsor follow-up (2026-11-30): the first moment it may send, and each email it would send now (rendered as the hourly run
+               would, links not saved; the Peak sender checks everyone again just before each one) */
+            'notBefore' => (int) ($L['notBefore'] ?? 0), 'follow' => defined('PM_FOLLOW') && $k === PM_FOLLOW,
+            'previews' => defined('PM_FOLLOW') && $k === PM_FOLLOW ? array_map(fn($p) => ['company' => (string) ($p['company'] ?? ''), 'to' => (string) $p['to']] + array_intersect_key(pmRender($p, $S['templates'][$k], $S['settings'], false), ['subject' => 1, 'body' => 1]), array_slice(pmQueue($S, $k), 0, 60)) : []];
         if (!empty($L['deskError'])) $att[] = ['bad', $pn . ': ' . $L['deskError']];
     }
     /* who the emails go out as (2026-11-19): a Send As refusal or a shared mailbox that will not open is said plainly here */
@@ -620,9 +624,28 @@ function obPeak(): array {
         'redirect' => ['now' => obPeakRedirect(), 'old' => OB_REDIRECT_OLD, 'new' => OB_REDIRECT_NEW, 'choice' => obSettings()['peakReturn']], 'tours' => $tours, 'deskmails' => $dms, 'from' => ['email' => (string) $from['email'], 'name' => (string) $from['name'], 'shared' => (bool) $from['shared'], 'warn' => (string) $from['warn']]] + obCount($sent) + $f;
 }
 
-/** the next hour, from the coming one, inside Peak's sending window (the hourly run sends only then); 0 if none in two weeks */
-function obPeakNext(array $set): int {
-    $t = (int) (floor(obNow() / 3600) + 1) * 3600;
+/** the sponsor follow-up's row (2026-11-30, Matthew: "approve all four, load 1 for tuesday"): loaded PAUSED, Start in Outbox, never before its
+    day; the drawer's Messages tab shows each email it would send */
+function obPeakFollowStream(array $L, array $P, string $from, string $st): array {
+    $nb = (int) $L['notBefore']; $nbT = $nb ? date('D M j, g:i a', $nb) : 'not set';
+    $w = fn(array $x) => ['sent' => $x['sent'], 'opened' => $x['opened'], 'clicked' => $x['clicked'], 'replies' => $x['replies'], 'conv' => $x['booked'], 'optouts' => $x['optouts'], 'bounces' => $x['bounces'], 'failed' => $x['failed']];
+    $msgs = [['label' => 'The email' . ($L['draft'] ? ' (still a DRAFT: it cannot be sent)' : ''), 'from' => $from, 'subject' => $L['template']['subject'], 'preview' => $L['template']['body'],
+        'note' => 'Goes as a reply in the thread of their first email. {first} and {company} are filled in for each person; the signature, Peak\'s postal address and the STOP line are added under it, as on the first email.']];
+    foreach ((array) $L['previews'] as $i => $m) $msgs[] = ['label' => ($i + 1) . '. ' . $m['company'], 'from' => $from, 'subject' => $m['subject'], 'preview' => 'To ' . $m['to'] . "\n\n" . $m['body'], 'note' => ''];
+    return obStream(['id' => 'peak-' . $L['id'], 'ref' => $L['id'], 'name' => $L['name'], 'desc' => 'One follow-up, as a reply in the same thread, to the people the first sponsor email went to (23-24 Nov) who have not opened, clicked or answered it.',
+        'who' => $L['queued'] . ' people at ' . $L['orgs'] . ' organisations' . ($L['held'] ? ' (' . $L['held'] . ' left out)' : ''), 'enabled' => $L['status'] === 'running', 'control' => ['kind' => 'peaklist', 'list' => $L['id'], 'blocks' => $L['blocks']],
+        'status' => $st, 'statusWhy' => $L['status'] === 'paused' ? ($L['pausedWhy'] !== '' ? 'paused: ' . $L['pausedWhy'] : ($L['draft'] ? 'paused: the email is still a DRAFT' : 'loaded and paused: begins no earlier than ' . $nbT . ' once you press Start')) : ($L['status'] === 'done' ? 'done: everyone on it has been followed up' : (obNow() < $nb ? 'started: waits until ' . $nbT : 'sending')),
+        'type' => 'One time', 'last' => $L['last'], 'next' => (int) $L['next'], 'nextText' => $L['status'] === 'running' ? 'the hourly run, inside the window, not before ' . $nbT : 'not while paused (begins no earlier than ' . $nbT . ')',
+        'updated' => $L['updated'], 'switchText' => 'Start and Pause: here, or in the Peak controls below.',
+        'n' => ['today' => (int) $L['sentToday'], 'tracked30' => $L['w30']['sent'], 'tracked7' => $L['w7']['sent'], 'd30' => $w($L['w30']), 'd7' => $w($L['w7'])],
+        'how' => [['WHEN', 'You press Start. Not before ' . $nbT . ' (Start earlier and it waits), then every hourly run inside the window: ' . $P['window'] . '.'],
+            ['THEN', 'Everyone is checked again just before their email: anyone who has since opened, clicked, replied (an auto-reply too), booked, unsubscribed, replied STOP or bounced, is on the do-not-email list, or whose company the Peak desk moved on, someone owns or a person touched in the last 14 days, is left out.'],
+            ['SEND', 'Up to ' . (int) $P['rate'] . ' an hour (all Peak lists together), as ' . $from . ', as Microsoft\'s own reply to their first email in its Sent Items (or with In-Reply-To if that email is gone; never outside the thread). Links tracked, opens counted, the STOP line as on the first email; it pauses itself if bounces pass 8%.']],
+        'messages' => $msgs]);
+}
+/** the next hour, from the coming one, inside Peak's sending window (the hourly run sends only then); 0 if none in two weeks. $after: not before then */
+function obPeakNext(array $set, int $after = 0): int {
+    $t = (int) (floor(max(obNow(), $after - 1) / 3600) + 1) * 3600;
     for ($i = 0; $i < 24 * 14; $i++, $t += 3600) if (pmInWindow($set, $t)) return $t;
     return 0;
 }
@@ -630,7 +653,8 @@ function obPeakNext(array $set): int {
 function obPeakWin(array $S, string $k, int $days, array $fails): array {
     $since = obNow() - $days * OB_DAY; $o = ['sent' => 0, 'opened' => 0, 'clicked' => 0, 'replies' => 0, 'booked' => 0, 'optouts' => 0, 'bounces' => 0, 'failed' => 0];
     foreach ($S['people'] as $x) {
-        if ($x['list'] !== $k || (int) $x['sent'] < $since) continue;
+        $at = function_exists('pmListSent') ? pmListSent($x, $k) : ($x['list'] === $k ? (int) $x['sent'] : 0);   /* the follow-up has its own send time (2026-11-30) */
+        if (!$at || $at < $since) continue;
         $o['sent']++; $o['opened'] += (int) ($x['opens'] > 0); $o['clicked'] += (int) ($x['clicks'] > 0); $o['replies'] += (int) ($x['reply'] && !$x['stop']);
         $o['booked'] += (int) !empty($x['booked']); $o['optouts'] += (int) ($x['unsub'] || $x['stop']); $o['bounces'] += (int) ($x['bounce'] > 0);
     }
@@ -692,6 +716,7 @@ function obStreams(array $P, array $X, array $T): array {
         $win = (string) $P['window']; $rate = (int) $P['rate'];
         foreach ($P['lists'] as $L) {
             $st = $L['status'] === 'running' ? 'Running' : ($L['status'] === 'done' ? 'Done' : ($L['draft'] ? 'Draft' : 'Paused'));
+            if (!empty($L['follow'])) { $out['peak'][] = obPeakFollowStream($L, $P, $from, $st); continue; }
             $w = fn(array $x) => ['sent' => $x['sent'], 'opened' => $x['opened'], 'clicked' => $x['clicked'], 'replies' => $x['replies'], 'conv' => $x['booked'], 'optouts' => $x['optouts'], 'bounces' => $x['bounces'], 'failed' => $x['failed']];
             $out['peak'][] = obStream(['id' => 'peak-' . $L['id'], 'ref' => $L['id'], 'name' => $L['name'] . ' list blast', 'desc' => 'One email to each person on the ' . $L['name'] . ' list from the Peak desk, in hourly batches until the list is used up.',
                 'who' => $L['people'] . ' people at ' . $L['orgs'] . ' organisations (' . $L['queued'] . ' waiting)', 'enabled' => $L['status'] === 'running', 'control' => ['kind' => 'peaklist', 'list' => $L['id'], 'blocks' => $L['blocks']],

@@ -349,7 +349,7 @@ async function peakSwitch(k){
   try{
     if(L.status==='running'){await peakApi('pause',{list:k});msg=esc(L.name)+' paused. Nothing more goes out from this list until you press Start.'}
     else{
-      if(!confirm('Start sending "'+L.name+'" as '+(F0.email||'Peak Partnerships')+'?\n\n'+L.queued+' people, '+V.peak.rate+' an hour, '+V.peak.window+'.\n\nSubject: '+((L.template&&L.template.subject)||'')))return;
+      if(!confirm('Start sending "'+L.name+'" as '+(F0.email||'Peak Partnerships')+'?\n\n'+L.queued+' people, '+V.peak.rate+' an hour, '+V.peak.window+'.'+(L.notBefore&&L.notBefore*1000>Date.now()?'\nIt waits until '+new Date(L.notBefore*1000).toLocaleString([], {weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' before the first one.':'')+'\n\nSubject: '+((L.template&&L.template.subject)||'')))return;
       await peakApi('start',{list:k});msg=esc(L.name)+' started. The next hourly run sends the first ones.'}
   }catch(e){if(e.message==='signin')return;msg=esc(e.message);cls=''}
   await load(); flash(msg,cls); if(peakFrame)try{peakFrame.contentWindow.location.reload()}catch(e){}
@@ -369,7 +369,7 @@ function drDraw(){
   if(r.control&&r.control.kind==='peaklist'){const L=V.peak.lists.find(x=>x.id===r.ref)||{blocks:[]};
     h+='<div class="row">'+sw(r)+'<b>'+(r.enabled?'Sending':'Paused')+'</b><span class="note">The Peak sender\'s own Start and Pause.</span></div>'
       +(L.status!=='running'&&L.blocks&&L.blocks.length?'<div class="fails"><b>Start is blocked:</b><br>'+L.blocks.map(esc).join('<br>')+'</div>':'')
-      +'<div class="row" style="margin-top:8px"><button id="drprev" data-list="'+esc(r.ref)+'">Preview the next 3</button><button id="drpc">Edit the email, settings, who is on it</button></div><div id="drpv"></div>'}
+      +'<div class="row" style="margin-top:8px"><button id="drprev" data-list="'+esc(r.ref)+'">'+(L.follow?'Preview each email ('+(L.queued||0)+')':'Preview the next 3')+'</button><button id="drpc">Edit the email, settings, who is on it</button></div><div id="drpv"></div>'}
   else h+='<div class="row">'+sw(r)+'<span class="note"><b>Read only here.</b> '+esc(r.switchText)+'</span></div>';
   if(r.editable)h+='<div class="row" style="margin-top:8px"><button data-ed="'+esc(r.ref)+'">Change the words</button><span class="note">The wording, a preview and the saved versions.</span></div>';
   if(r.id==='peak-tours'&&V.peak.tours)h+='<p class="note"><a href="'+esc(V.peak.tours.desk)+'" target="_blank" rel="noopener">Open the Peak desk\'s Tours</a> (Retry for one not sent).</p>';
