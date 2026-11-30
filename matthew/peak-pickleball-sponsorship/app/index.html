@@ -375,20 +375,61 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   .xvenues{font-size:13px}.xvenues td:first-child{min-width:110px}
 }
 /* sponsor deals (2026-11-30): the builder, the deals on a card, the sponsor's screen, the pay QR, the settings, Matthew's book */
-.sheet.dealb{max-width:760px}.sheet.dealb input:not([type=checkbox]),.sheet.dealb select{min-height:44px}
-.dbh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px;border-top:1px solid var(--line);padding-top:10px}.dbh b{font-size:15px}.dbh small{color:var(--soft);font-size:12.5px}
-.dlines{display:grid;gap:8px}.dempty{color:var(--soft);font-size:13px}
-.dline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
-.dline.below{border-color:var(--warn);box-shadow:inset 4px 0 0 var(--warn)}.dln b{display:block;font-size:14px}.dli{color:var(--soft);font-size:12px}.dline.below .dli{color:var(--warn);font-weight:650}
-.dlr{display:flex;gap:6px;align-items:center}.form .dline .dprice{width:110px}.form .dline select{width:auto}
+/* the deal builder, three short steps (30 Nov evening, Matthew: "lets simplify how building a deal functions for brandon"): tiles to tap,
+   the rest folded away, one total line, a bar kept at the bottom. A phone or tablet shows one step at a time; 1200px and up shows all three. */
+.sheet.dealb{max-width:760px;padding-bottom:0;display:flex;flex-direction:column}.sheet.dealb input:not([type=checkbox]),.sheet.dealb select{min-height:44px}
+body:has(.sheet.dealb) .jvfab{display:none}
+.sheet.dealb{position:relative}.sheet.dealb>.close{position:absolute;top:12px;right:18px;min-height:44px}.sheet.dealb>h2{padding-right:80px;margin-top:8px}
+.dsteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0 0 14px}
+.dsteps button{min-height:44px;border:1px solid var(--line);background:var(--card);color:var(--soft);border-radius:10px;font-weight:700;font-size:13px;padding:4px 6px}
+.dsteps button[aria-current="step"]{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}
+.dbody{display:grid;gap:18px;flex:1;align-content:start}
+.dstep{display:none;gap:12px;align-content:start;min-width:0}.dealb[data-step="1"] .dstep[data-n="1"],.dealb[data-step="2"] .dstep[data-n="2"],.dealb[data-step="3"] .dstep[data-n="3"]{display:grid}
+.dstep>h3{margin:0;font:800 21px/1.2 var(--disp)}.dsub{color:var(--soft);font-size:13.5px;margin-top:-6px}
+.dband{font-size:11.5px;font-weight:750;color:var(--soft);text-transform:uppercase;letter-spacing:.07em;margin-top:2px}
+.dtiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:10px}
+.dti{display:grid;gap:2px;align-content:start;min-width:0}
+.dtile{position:relative;text-align:left;min-height:78px;padding:12px 38px 12px 14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;display:grid;gap:3px;align-content:center;width:100%;cursor:pointer}
+.dtile b{font-size:15.5px;line-height:1.25;font-weight:750}.dtile span{font-weight:700;color:var(--accInk);font-size:14.5px}
+.dtile::after{content:'';position:absolute;top:11px;right:11px;width:20px;height:20px;border-radius:50%;border:2px solid var(--line);box-sizing:border-box;display:grid;place-items:center;font-size:12px;font-weight:900;line-height:1}
+.dtile[aria-pressed="true"]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,var(--bg))}
+.dtile[aria-pressed="true"]::after{content:'\2713';background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}
+.dtile.sm{min-height:60px}.dtile.sm b{font-size:14px}.dtile.sm span{font-size:13px}.dtile.below{border-color:var(--warn)}
+.dtx{display:flex;flex-wrap:wrap;gap:2px 16px;align-items:center;padding:0 4px}.dtx .lnk{min-height:44px;font-size:13.5px}
+.form .dtx .dprice{width:130px}.dneed{color:var(--warn);font-weight:650;font-size:13px;width:100%;padding-bottom:4px}
 .dqty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}.dqty button{min-width:44px;min-height:44px;border:0;background:var(--chip);color:var(--ink);font-size:18px;font-weight:700}.dqty span{min-width:28px;text-align:center;font-weight:700}
-.dx{min-width:44px;min-height:44px;flex:none}.dadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.dadd select,.form .dfirst,.form .dmonths,.dstart input{min-height:44px}
-.dcheck{display:flex;gap:10px;align-items:center;font-size:14px;min-height:44px;cursor:pointer}.form .dcheck input,.dcheck input{width:22px;height:22px;flex:none;margin:0}.dwaive{grid-column:1/-1}
-.form .dmonths{max-width:140px}.dstart{display:flex;align-items:center;gap:8px}.dstart input{width:auto}
-.dtotals{position:sticky;bottom:-18px;background:var(--card);border-top:2px solid var(--acc);margin:14px -18px -18px;padding:12px 18px 16px;display:grid;gap:8px;z-index:2;border-radius:0 0 14px 14px}
-.dtg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.dtc{background:var(--chip);border-radius:10px;padding:8px 10px;min-width:0}.dtc span{display:block;font-size:11.5px;color:var(--soft);font-weight:650}.dtc b{font:800 18px/1.2 var(--disp);overflow-wrap:anywhere}.dtc.big b{color:var(--accInk)}
-.dsched{font-size:13px;color:var(--soft)}
-@media (max-width:640px){.dtg{grid-template-columns:1fr 1fr}.dline{grid-template-columns:1fr}.form .dline .dprice{width:100px}.dtotals{position:static;margin-top:18px}}
+.dx{min-width:44px;min-height:44px;flex:none}
+.dcheck{display:flex;gap:10px;align-items:center;font-size:14px;min-height:44px;cursor:pointer}.form .dcheck input,.dcheck input{width:22px;height:22px;flex:none;margin:0}
+.dfold{border:1px solid var(--line);border-radius:12px;background:var(--bg)}.dfold>summary{min-height:48px;display:flex;align-items:center;gap:8px;padding:0 14px;font-weight:700;cursor:pointer;list-style:none}
+.dfold>summary::-webkit-details-marker{display:none}.dfold>summary::after{content:'+';margin-left:auto;font-size:20px;color:var(--soft);font-weight:600}.dfold[open]>summary::after{content:'\2212'}
+.dfold>summary small{color:var(--accInk);font-weight:700}.dfin{padding:2px 12px 12px;display:grid;gap:10px}
+.dline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center}.dlr{display:flex;gap:6px;align-items:center}.form .dline .dprice{width:100px}.form .dline select{width:auto}
+.dfld{display:grid;gap:8px}.dfld>.lab{margin:0}
+.dchips{display:flex;flex-wrap:wrap;gap:8px}.dchips button{min-height:44px;min-width:60px;padding:0 16px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;font-weight:700;font-size:14.5px}
+.dchips button[aria-pressed="true"]{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.form .dmonths{max-width:150px}
+.dplans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.dplans button{min-height:60px;border:2px solid var(--line);border-radius:14px;background:var(--bg);color:var(--ink);font-weight:800;font-size:15.5px;padding:6px}
+.dplans button[aria-pressed="true"]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,var(--bg));color:var(--ink)}
+.dsum{border-radius:14px;background:var(--chip);padding:14px 16px;display:grid;gap:4px}.dsum b{font:800 24px/1.2 var(--disp);overflow-wrap:anywhere}.dsum p{margin:0;color:var(--soft);font-size:14px}
+.dsum.none b{font-size:17px;color:var(--soft)}.dsum .dneed{padding:0}
+.dtog{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-size:14.5px;font-weight:600}
+.dtog input{appearance:none;padding:0;-webkit-appearance:none;width:46px;height:28px;border-radius:999px;background:var(--line);position:relative;flex:none;margin:0;cursor:pointer;transition:background .15s}
+.dtog input::after{content:'';position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0005;transition:left .15s}
+.dtog input:checked{background:var(--btnBg)}.dtog input:checked::after{left:21px}.dtog input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.dstartb{display:flex;align-items:center;gap:10px}.form .dstartb input{width:auto}.dstep>.lnk{justify-self:start;min-height:44px}
+.dbar{position:sticky;bottom:0;margin:16px -18px 0;padding:10px 18px calc(10px + env(safe-area-inset-bottom,0px));background:var(--card);border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;z-index:3;border-radius:0 0 14px 14px;box-shadow:0 -6px 16px rgba(0,0,0,.12)}
+.dbt{flex:1;min-width:0;display:grid}.dbt b{font:800 16px/1.25 var(--disp)}.dbt small{color:var(--soft);font-size:12.5px;font-weight:600}.dbt small.warn{color:var(--warn)}
+.dbar .btn{min-height:48px;white-space:nowrap}.dbar .btn:disabled{opacity:.5}
+.dbar [data-act="dback"]{display:none}.dealb:not([data-step="1"]) .dbar [data-act="dback"]{display:inline-flex}.dealb[data-step="3"] .dbar [data-act="dnext"]{display:none}
+.dealb:not([data-step="3"]) .dbar [data-act="dealsave"],.dealb:not([data-step="3"]) .dbar [data-act="dealgo"]{display:none}.dealb[data-step="3"] .dbt{display:none}.dealb[data-step="3"] .dbar [data-act="dealgo"]{flex:1}
+@media (min-width:1200px){
+  .sheet.dealb{max-width:1240px}.sheet.dealb .dsteps{display:none}.sheet.dealb .dbody{grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
+  .sheet.dealb .dstep{display:grid;padding:0 22px}.sheet.dealb .dstep:first-child{padding-left:0}.sheet.dealb .dstep:last-child{padding-right:0}.sheet.dealb .dstep+.dstep{border-left:1px solid var(--line)}
+  .sheet.dealb .dbar [data-act="dback"],.sheet.dealb .dbar [data-act="dnext"]{display:none}.sheet.dealb .dbar [data-act="dealsave"],.sheet.dealb .dbar [data-act="dealgo"]{display:inline-flex}.sheet.dealb .dbt{display:grid}.sheet.dealb .dbar [data-act="dealgo"]{flex:none}
+}
+@media (max-width:640px){
+  .sheet-bg:has(.sheet.dealb){padding:0}.sheet.dealb{border-radius:0;border:0;min-height:100%;padding:14px 16px 0}.dbar{margin:16px -16px 0;padding-left:16px;padding-right:16px;border-radius:0;gap:6px}
+  .dbar .btn{padding:10px 12px;font-size:14.5px}.sheet.dealb>.close{right:16px}.dbar [data-act="dback"]{padding:10px 12px}.dsum b{font-size:21px}
+}
 .dealblk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;background:var(--bg)}
 .dealblk[data-status=wait],.dealblk[data-status=declined]{border-color:var(--warn)}.dealblk[data-status=signed],.dealblk[data-status=paid]{border-color:color-mix(in srgb,#2bc764 55%,var(--line))}
 .dbhd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.dealblk small{color:var(--soft)}.dacts{margin-top:6px}
@@ -556,7 +597,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-30.4';
+  var BUILD = '2026-11-30.5';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -917,8 +958,8 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   var NOTE = { id: 'deals-2026-11-30', title: 'Build a deal, sign on the tablet' };   /* 30 Nov: sponsor deals; was look-2026-11-30 (A cleaner phone screen) */
   function noteLines() {
     var C = DC(); if (!C || research() || expoOnly()) return [];   /* deals are the sellers' and admins'; nothing new for the other accounts */
-    var L = ['Open a company and tap Build a deal: Tyler’s packages, the term, add-ons and your price on each line. The totals add up as you go.',
-      'Pick how they pay: in full, monthly or quarterly, with the first payment at signing.',
+    var L = ['Open a company and tap Build a deal. Three short steps: tap what they are buying, any extras, then how they pay.',
+      'Pick the length and Up front, Monthly or Quarterly. One line shows the total and what they pay today. Show the sponsor saves it and puts it on the screen.',
       'Show the sponsor puts a clean page on the screen for them, with nothing internal on it. They sign with a finger and the card moves to Signed.',
       'A price more than ' + C.floorPct + '% under the list needs Matthew’s OK before it can be signed. The desk tells him.',
       'Signed copy keeps the agreement on the card. Email them the copy sends it from Peak Partnerships, only when you tap it.'];
@@ -3431,7 +3472,13 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     var rest = s.slice(1), even = rest.every(function (p) { return Math.abs(p.amount - rest[0].amount) <= 1; });
     return cents(s[0].amount) + ' at signing' + (c.deposit ? ' (deposit)' : '') + ', then ' + (rest.length === 1 ? cents(rest[0].amount) + ' on ' + fmtYear(rest[0].date) : plural(rest.length, c.plan === 'quarterly' ? 'quarterly payment' : 'monthly payment') + ' of ' + (even ? '' : 'about ') + cents(rest[0].amount) + ' on the 1st, from ' + fmtYear(rest[0].date)) + '. Total ' + cents(t.total) + '.';
   };
-  /* 1. the deal builder: a full sheet; d = the deal to change (a new version), or none for a new deal */
+  /* 1. the deal builder (30 Nov; simplified the same evening, Matthew: "lets simplify how building a deal functions for brandon it looks over
+     complicated"). Brandon builds it mid-tour on a tablet or phone, in front of the sponsor, in three short steps: What are they buying?
+     (Tyler's packages as tiles), Extras (the priced add-ons as tiles; the rest of the catalog and a line of his own folded away) and How do
+     they pay? (length, plan, one total line). A second one, a price change, a custom length, a later start, the first payment and the team
+     note are each a tap away, never on show; the floor shows only when a price is under it. A bar at the bottom keeps the total, Back and
+     Next; on a computer (1200px and up) the three steps sit side by side. Show the sponsor saves (a new version, as before) and opens the
+     sponsor's screen. What is saved is the same as before; d = the deal to change (a new version), or none for a new deal. */
   function dealBuilder(r, d) {
     var C = DC(); if (!C) return toast('Deals are for the sellers and admins.');
     var v0 = d ? lastV(d) : null, P = S.data.sponsor.packages || [];
@@ -3440,94 +3487,140 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       : { pk: [], ad: [], cu: [], months: 12, plan: 'monthly', start: today(), first: null, deposit: null, to: '', note: '' };
     if (!v0) { var pick = (r.people || []).filter(function (x) { return x.best; })[0]; if (pick && pick.name && pick.name !== 'general inbox') st.to = pick.name + (pick.role ? ', ' + pick.role : ''); }
     var sh = sheet((d ? 'Change the deal: ' : 'Build a deal: ') + r.name); sh.box.classList.add('dealb'); sh.box.setAttribute('data-deal', d ? d.did : 'new');
-    var f = el('div', 'form'); sh.box.appendChild(f);
-    var sec = function (t, hint) { var h = el('div', 'dbh'); h.appendChild(el('b', null, t)); if (hint) h.appendChild(el('small', null, hint)); f.appendChild(h); var b = el('div', 'dbsec'); f.appendChild(b); return b; };
-    var mkSel = function (opts, ph) { var s = el('select'); var o0 = el('option', null, ph); o0.value = ''; s.appendChild(o0); opts.forEach(function (o) { if (o.group) { var g = document.createElement('optgroup'); g.label = o.group; o.items.forEach(function (x) { var oo = el('option', null, x[1]); oo.value = x[0]; g.appendChild(oo); }); s.appendChild(g); } else { var oo = el('option', null, o[1]); oo.value = o[0]; s.appendChild(oo); } }); return s; };
+    var PKBY = {}; P.forEach(function (p) { PKBY[p.k] = p; }); var CTBY = {}; C.catalog.forEach(function (c) { CTBY[c.k] = c; });
+    var arrOf = function (kind) { return kind === 'pk' ? st.pk : st.ad; };
+    var listOf = function (kind, s) { return kind === 'pk' ? +s.price : s.monthly == null ? null : +s.monthly; };
+    var tagOf = function (kind, s, o) { var p = o && num(o.price) != null ? num(o.price) : listOf(kind, s); if (p == null) return 'Price to agree';
+      return dollars(p) + (kind === 'pk' ? '/yr' : '/mo') + (kind === 'ad' && s.setup && !(o && o.waive) ? ' + ' + dollars(s.setup) + ' set-up' : ''); };
+    var button = function (t, cls, act) { var b = el('button', cls, t); b.type = 'button'; if (act) b.setAttribute('data-act', act); return b; };
     var priceIn = function (v, ph, fn) { var i = el('input'); i.inputMode = 'decimal'; i.placeholder = ph; i.value = v == null ? '' : v; i.className = 'dprice'; i.addEventListener('input', function () { fn(i.value); calc(); }); return i; };
-    var qtyIn = function (o) { var w = el('div', 'dqty'), m = el('button', null, '−'), q = el('span', null, String(o.qty)), p = el('button', null, '+'); m.type = p.type = 'button'; m.setAttribute('aria-label', 'One fewer'); p.setAttribute('aria-label', 'One more');
+    var qtyIn = function (o) { var w = el('div', 'dqty'), m = button('−'), q = el('span', null, String(o.qty)), p = button('+'); m.setAttribute('aria-label', 'One fewer'); p.setAttribute('aria-label', 'One more');
       m.addEventListener('click', function () { o.qty = Math.max(1, (+o.qty || 1) - 1); q.textContent = o.qty; calc(); }); p.addEventListener('click', function () { o.qty = Math.min(50, (+o.qty || 1) + 1); q.textContent = o.qty; calc(); }); w.appendChild(m); w.appendChild(q); w.appendChild(p); return w; };
-    var rmBtn = function (arr, o) { var x = el('button', 'btn ghost small dx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Take it out'); x.addEventListener('click', function () { arr.splice(arr.indexOf(o), 1); paint(); }); return x; };
-    /* packages */
-    var pkBox = sec('Packages', 'Tyler’s list, prices a year. Change a price on its line.'), pkRows = el('div', 'dlines'), pkAdd = el('div', 'dadd');
-    var pkSel = mkSel(P.map(function (p) { return [p.k, p.name + ' · ' + money(p.price) + ' a year']; }), 'Pick a package…'); pkSel.setAttribute('aria-label', 'Add a package'); pkSel.setAttribute('data-pick', 'pk');
-    var pkB = el('button', 'btn small', 'Add'); pkB.type = 'button'; pkB.addEventListener('click', function () { if (!pkSel.value) return; var p = P.filter(function (x) { return x.k === pkSel.value; })[0]; st.pk.push({ k: p.k, qty: 1, price: p.price }); pkSel.value = ''; paint(); });
-    pkSel.addEventListener('change', function () { pkB.click(); });
-    pkAdd.appendChild(pkSel); pkAdd.appendChild(pkB); pkBox.appendChild(pkRows); pkBox.appendChild(pkAdd);
-    /* term */
-    var tBox = sec('Term'), tseg = el('div', 'seg'), tCu = el('input'); tCu.type = 'number'; tCu.min = 1; tCu.max = 60; tCu.className = 'dmonths'; tCu.setAttribute('aria-label', 'Months'); tCu.placeholder = 'months';
-    [[6, '6 months'], [12, '12 months'], [24, '24 months'], [0, 'Custom']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-term', o[0]); b.addEventListener('click', function () { if (o[0]) { st.months = o[0]; tCu.hidden = true; } else { tCu.hidden = false; tCu.value = st.months; tCu.focus(); } tpaint(); calc(); }); tseg.appendChild(b); });
-    var custom = [6, 12, 24].indexOf(+st.months) < 0; tCu.hidden = !custom; tCu.value = st.months; tCu.addEventListener('input', function () { st.months = Math.max(0, Math.min(60, parseInt(tCu.value, 10) || 0)); calc(); });
-    var tpaint = function () { var cu = !tCu.hidden; [].forEach.call(tseg.children, function (b) { var k = +b.getAttribute('data-term'); b.setAttribute('aria-pressed', String(cu ? k === 0 : k === +st.months)); }); };
-    var stl = el('label', 'lab dstart', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; sti.addEventListener('change', function () { st.start = sti.value; calc(); }); stl.appendChild(sti);
-    tBox.appendChild(tseg); tBox.appendChild(tCu); tBox.appendChild(stl); tpaint();
-    /* add-ons */
-    var cats = {}; C.catalog.filter(function (c) { return c.on !== false; }).forEach(function (c) { (cats[c.cat || 'Other'] = cats[c.cat || 'Other'] || []).push([c.k, c.name + (c.monthly != null ? ' · ' + dollars(c.monthly) + '/mo' + (c.setup ? ' + ' + dollars(c.setup) + ' set-up' : '') : ' · price to agree')]); });
-    var adBox = sec('Add-ons', 'From the catalog, a month each.'), adRows = el('div', 'dlines'), adAdd = el('div', 'dadd');
-    var adSel = mkSel(Object.keys(cats).map(function (k) { return { group: k, items: cats[k] }; }), 'Pick an add-on…'); adSel.setAttribute('aria-label', 'Add an add-on'); adSel.setAttribute('data-pick', 'ad');
-    var adB = el('button', 'btn small', 'Add'); adB.type = 'button'; adB.addEventListener('click', function () { if (!adSel.value) return; var c = C.catalog.filter(function (x) { return x.k === adSel.value; })[0]; st.ad.push({ k: c.k, qty: 1, price: c.monthly, waive: false }); adSel.value = ''; paint(); });
-    adSel.addEventListener('change', function () { adB.click(); });
-    adAdd.appendChild(adSel); adAdd.appendChild(adB); adBox.appendChild(adRows); adBox.appendChild(adAdd);
-    /* custom lines */
-    var cuBox = sec('Other lines', 'Anything else agreed: a one-off, a month or a year.'), cuRows = el('div', 'dlines'), cuB = el('button', 'lnk', '+ Add a line'); cuB.type = 'button'; cuB.setAttribute('data-act', 'addline');
-    cuB.addEventListener('click', function () { st.cu.push({ name: '', amount: '', per: 'once' }); paint(); var ins = cuRows.querySelectorAll('input.dcuname'); if (ins.length) ins[ins.length - 1].focus(); });
-    cuBox.appendChild(cuRows); cuBox.appendChild(cuB);
-    /* the plan */
-    var plBox = sec('How they pay'), pseg = el('div', 'seg');
-    Object.keys(PLANS).forEach(function (k) { var b = el('button', null, PLANS[k]); b.type = 'button'; b.setAttribute('data-plan', k); b.addEventListener('click', function () { st.plan = k; st.first = null; fIn.value = ''; ppaint(); calc(); }); pseg.appendChild(b); });
-    var ppaint = function () { [].forEach.call(pseg.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-plan') === st.plan)); }); };
-    var depL = el('label', 'dcheck'), depC = el('input'); depC.type = 'checkbox'; depL.appendChild(depC); var depT = el('span'); depL.appendChild(depT); depC.addEventListener('change', function () { st.deposit = depC.checked; st.first = null; fIn.value = ''; calc(); });
-    var fl = el('label', 'lab', 'First payment at signing'), fIn = el('input'); fIn.inputMode = 'decimal'; fIn.className = 'dfirst'; fIn.addEventListener('input', function () { st.first = fIn.value.trim() === '' ? null : fIn.value; calc(); });
-    plBox.appendChild(pseg); plBox.appendChild(depL); plBox.appendChild(fl); plBox.appendChild(fIn); ppaint();
-    /* who it is for, and a note for the team (never shown to the sponsor) */
-    var oBox = sec('Prepared for'), toI = el('input'); toI.placeholder = 'Name, role'; toI.value = st.to; toI.addEventListener('input', function () { st.to = toI.value; }); oBox.appendChild(toI);
-    var ntI = el('textarea'); ntI.rows = 2; ntI.placeholder = 'Note for the team (the sponsor never sees it)'; ntI.value = st.note; ntI.addEventListener('input', function () { st.note = ntI.value; }); oBox.appendChild(ntI);
-    /* live totals, kept in view at the bottom */
-    var tot = el('div', 'dtotals'); tot.setAttribute('aria-live', 'polite'); sh.box.appendChild(tot);
-    var go = el('button', 'btn', d ? 'Save as version ' + (v0.v + 1) : 'Save the deal'); go.type = 'button'; go.setAttribute('data-act', 'dealsave');
-    var lineRow = function (into, o, arr, kind) {
-      var row = el('div', 'dline'); row.setAttribute('data-kind', kind);
-      if (kind === 'cu') {
-        var n = el('input'); n.placeholder = 'What'; n.className = 'dcuname'; n.value = o.name; n.addEventListener('input', function () { o.name = n.value; calc(); });
-        var a = priceIn(o.amount, '$', function (v) { o.amount = v; }); var ps = el('select'); [['once', 'once'], ['month', 'a month'], ['year', 'a year']].forEach(function (x) { var op = el('option', null, x[1]); op.value = x[0]; if (o.per === x[0]) op.selected = true; ps.appendChild(op); });
-        ps.setAttribute('aria-label', 'How often'); ps.addEventListener('change', function () { o.per = ps.value; calc(); });
-        row.appendChild(n); var w = el('div', 'dlr'); w.appendChild(a); w.appendChild(ps); w.appendChild(rmBtn(arr, o)); row.appendChild(w); into.appendChild(row); return;
-      }
-      var src = kind === 'pk' ? P.filter(function (p) { return p.k === o.k; })[0] : C.catalog.filter(function (c) { return c.k === o.k; })[0]; if (!src) return;
-      var nm = el('div', 'dln'); nm.appendChild(el('b', null, src.name)); var info = el('small', 'dli'); nm.appendChild(info); row.appendChild(nm);
-      var w2 = el('div', 'dlr'); w2.appendChild(qtyIn(o)); var pi = priceIn(o.price, kind === 'pk' ? '$ a year' : '$ a month', function (v) { o.price = v; }); pi.setAttribute('aria-label', 'Price for ' + src.name); w2.appendChild(pi); w2.appendChild(rmBtn(arr, o)); row.appendChild(w2);
-      if (kind === 'ad' && src.setup) { var wl = el('label', 'dcheck dwaive'), wc = el('input'); wc.type = 'checkbox'; wc.checked = !!o.waive; wc.addEventListener('change', function () { o.waive = wc.checked; calc(); }); wl.appendChild(wc); wl.appendChild(el('span', null, 'Waive the ' + dollars(src.setup) + ' set-up')); row.appendChild(wl); }
-      row._info = info; row._o = o; row._kind = kind; into.appendChild(row);
+    var fold = function (into, title, cls, open) { var dd = el('details', 'dfold ' + cls), sm = el('summary'), tx = el('span', null, title), ct = el('small'); sm.appendChild(tx); sm.appendChild(ct); dd.appendChild(sm); var inner = el('div', 'dfin'); dd.appendChild(inner); dd.open = !!open; into.appendChild(dd); return { d: dd, box: inner, count: ct }; };
+    /* the steps: tabs on a phone or tablet, side by side on a computer */
+    var step = 1, nav = el('div', 'dsteps'), body = el('div', 'dbody form'); sh.box.appendChild(nav); sh.box.appendChild(body);
+    ['What they buy', 'Extras', 'How they pay'].forEach(function (t, i) { var b = button((i + 1) + '. ' + t); b.setAttribute('data-go', i + 1); b.addEventListener('click', function () { goStep(i + 1); }); nav.appendChild(b); });
+    var mkStep = function (n, title, sub) { var s = el('section', 'dstep'); s.setAttribute('data-n', n); s.appendChild(el('h3', null, title)); if (sub) s.appendChild(el('div', 'dsub', sub)); body.appendChild(s); return s; };
+    var goStep = function (n) { step = n; sh.box.setAttribute('data-step', n); [].forEach.call(nav.children, function (b) { if (+b.getAttribute('data-go') === n) b.setAttribute('aria-current', 'step'); else b.removeAttribute('aria-current'); }); var bg = sh.box.parentNode; if (bg) bg.scrollTop = 0; };
+    /* a tile: tap to pick or drop it; once picked, "2×?" and "Change price" (and the set-up waiver on the starter pack) under it */
+    var tiles = [];
+    var tile = function (into, kind, s, small) {
+      var w = el('div', 'dti'), b = el('button', 'dtile' + (small ? ' sm' : '')), pr = el('span'), x = el('div'); b.type = 'button'; b.setAttribute('data-kind', kind); b.setAttribute('data-k', s.k);
+      b.appendChild(el('b', null, s.name)); b.appendChild(pr); w.appendChild(b); w.appendChild(x); into.appendChild(w);
+      var t = { b: b, pr: pr, x: x, kind: kind, s: s, rows: [] }; tiles.push(t);
+      b.addEventListener('click', function () { var A = arrOf(kind), mine = A.filter(function (o) { return o.k === s.k; });
+        if (mine.length) mine.forEach(function (o) { A.splice(A.indexOf(o), 1); }); else A.push(kind === 'pk' ? { k: s.k, qty: 1, price: s.price } : { k: s.k, qty: 1, price: s.monthly, waive: false });
+        drawTile(t); calc(); });
+      drawTile(t); return t;
     };
-    function paint() {
-      pkRows.textContent = ''; adRows.textContent = ''; cuRows.textContent = '';
-      st.pk.forEach(function (o) { lineRow(pkRows, o, st.pk, 'pk'); }); st.ad.forEach(function (o) { lineRow(adRows, o, st.ad, 'ad'); }); st.cu.forEach(function (o) { lineRow(cuRows, o, st.cu, 'cu'); });
-      if (!st.pk.length) pkRows.appendChild(el('div', 'dempty', 'No package yet.')); calc();
-    }
+    var drawTile = function (t) {
+      var A = arrOf(t.kind), mine = A.filter(function (o) { return o.k === t.s.k; }), list = listOf(t.kind, t.s); t.b.setAttribute('aria-pressed', String(!!mine.length)); t.x.textContent = ''; t.rows = [];
+      mine.forEach(function (o) {
+        var row = el('div', 'dtx'); row.setAttribute('data-k', t.s.k); row.setAttribute('data-kind', t.kind);
+        if (+o.qty > 1 || o._q) row.appendChild(qtyIn(o)); else { var q2 = button('2×?', 'lnk', 'dqty'); q2.setAttribute('aria-label', 'More than one of ' + t.s.name); q2.addEventListener('click', function () { o._q = 1; o.qty = 2; drawTile(t); calc(); }); row.appendChild(q2); }
+        var pv = num(o.price);
+        if (o._p || list == null || (pv != null && Math.abs(pv - list) > 0.001)) { var pi = priceIn(o.price, t.kind === 'pk' ? '$ a year' : '$ a month', function (v) { o.price = v; }); pi.setAttribute('aria-label', 'Price for ' + t.s.name); row.appendChild(pi); }
+        else { var cp = button('Change price', 'lnk', 'chprice'); cp.addEventListener('click', function () { o._p = 1; drawTile(t); var i = t.x.querySelector('.dprice'); if (i) { i.focus(); i.select(); } }); row.appendChild(cp); }
+        if (mine.length > 1) { var rm = button('×', 'btn ghost small dx'); rm.setAttribute('aria-label', 'Take this one out'); rm.addEventListener('click', function () { A.splice(A.indexOf(o), 1); drawTile(t); calc(); }); row.appendChild(rm); }
+        if (t.kind === 'ad' && t.s.setup) { var wl = el('label', 'dcheck dwaive'), wc = el('input'); wc.type = 'checkbox'; wc.checked = !!o.waive; wc.addEventListener('change', function () { o.waive = wc.checked; calc(); }); wl.appendChild(wc); wl.appendChild(el('span', null, 'Waive the ' + dollars(t.s.setup) + ' set-up')); row.appendChild(wl); }
+        var need = el('div', 'dneed'); need.hidden = true; row.appendChild(need); row._o = o; row._need = need; t.rows.push(row); t.x.appendChild(row);
+      });
+    };
+    /* step 1: Tyler's packages (by price band once there are many) */
+    var s1 = mkStep(1, 'What are they buying?', P.length ? 'Tap one or more.' : '');
+    if (!P.length) s1.appendChild(el('div', 'note', 'No packages yet. An admin adds Tyler’s list in More, Packages.'));
+    (P.length > 6 ? [[0, 5000, 'Up to $5,000'], [5000, 15000, '$5,000 to $15,000'], [15000, Infinity, '$15,000 and up']] : [[-Infinity, Infinity, '']]).forEach(function (bd) {
+      var L = P.filter(function (p) { return +p.price >= bd[0] && +p.price < bd[1]; }); if (!L.length) return; if (bd[2]) L.sort(function (a, b) { return a.price - b.price; });
+      if (bd[2]) s1.appendChild(el('div', 'dband', bd[2])); var g = el('div', 'dtiles'); s1.appendChild(g); L.forEach(function (p) { tile(g, 'pk', p); }); });
+    /* step 2: the priced add-ons; the rest of the catalog and a line of his own folded away */
+    var s2 = mkStep(2, 'Extras', 'Optional. Skip it if they want nothing more.'), onC = C.catalog.filter(function (c) { return c.on !== false || st.ad.some(function (o) { return o.k === c.k; }); });
+    var main = onC.filter(function (c) { return c.on !== false && c.monthly != null && +c.monthly > 0; }), more = onC.filter(function (c) { return main.indexOf(c) < 0; });
+    var g2 = el('div', 'dtiles'); s2.appendChild(g2); main.forEach(function (c) { tile(g2, 'ad', c); });
+    var mf = null;
+    if (more.length) { mf = fold(s2, 'More add-ons', 'dmore', more.some(function (c) { return st.ad.some(function (o) { return o.k === c.k; }); }));
+      var cats = {}; more.forEach(function (c) { (cats[c.cat || 'Other'] = cats[c.cat || 'Other'] || []).push(c); });
+      Object.keys(cats).forEach(function (k) { mf.box.appendChild(el('div', 'dband', k)); var g = el('div', 'dtiles'); mf.box.appendChild(g); cats[k].forEach(function (c) { tile(g, 'ad', c, true); }); }); }
+    var sf = fold(s2, 'Something else', 'dsome', st.cu.length > 0), cuRows = el('div', 'dfin'); cuRows.style.padding = '0'; sf.box.appendChild(cuRows);
+    var cuB = button('+ Add a line', 'lnk', 'addline'); cuB.style.minHeight = '44px'; cuB.style.justifySelf = 'start'; sf.box.appendChild(cuB);
+    var cuAdd = function () { st.cu.push({ name: '', amount: '', per: 'once' }); paintCu(); var ins = cuRows.querySelectorAll('input.dcuname'); if (ins.length) ins[ins.length - 1].focus(); };
+    cuB.addEventListener('click', cuAdd); sf.d.addEventListener('toggle', function () { if (sf.d.open && !st.cu.length) cuAdd(); });
+    var paintCu = function () { cuRows.textContent = ''; st.cu.forEach(function (o) {
+      var row = el('div', 'dline'); row.setAttribute('data-kind', 'cu');
+      var n = el('input'); n.placeholder = 'What (e.g. Banner printing)'; n.className = 'dcuname'; n.value = o.name; n.addEventListener('input', function () { o.name = n.value; calc(); });
+      var a = priceIn(o.amount, '$', function (v) { o.amount = v; }); a.setAttribute('aria-label', 'Amount'); var ps = el('select'); [['once', 'once'], ['month', 'monthly'], ['year', 'yearly']].forEach(function (x) { var op = el('option', null, x[1]); op.value = x[0]; if (o.per === x[0]) op.selected = true; ps.appendChild(op); });
+      ps.setAttribute('aria-label', 'How often'); ps.addEventListener('change', function () { o.per = ps.value; calc(); });
+      var rm = button('×', 'btn ghost small dx'); rm.setAttribute('aria-label', 'Take it out'); rm.addEventListener('click', function () { st.cu.splice(st.cu.indexOf(o), 1); paintCu(); calc(); });
+      row.appendChild(n); var w = el('div', 'dlr'); w.appendChild(a); w.appendChild(ps); w.appendChild(rm); row.appendChild(w); cuRows.appendChild(row); }); };
+    /* step 3: how long, how they pay, one total line */
+    var s3 = mkStep(3, 'How do they pay?');
+    var lenF = el('div', 'dfld'), tseg = el('div', 'dchips'), tCu = el('input'); lenF.appendChild(el('div', 'lab', 'How long')); lenF.appendChild(tseg); s3.appendChild(lenF);
+    tCu.type = 'number'; tCu.min = 1; tCu.max = 60; tCu.className = 'dmonths'; tCu.setAttribute('aria-label', 'Months'); tCu.placeholder = 'months';
+    [[6, '6 months'], [12, '12 months'], [24, '24 months'], [0, 'Other']].forEach(function (o) { var b = button(o[1]); b.setAttribute('data-term', o[0]); b.addEventListener('click', function () { if (o[0]) { st.months = o[0]; tCu.hidden = true; } else { tCu.hidden = false; tCu.value = st.months; tCu.focus(); } tpaint(); calc(); }); tseg.appendChild(b); });
+    tCu.hidden = [6, 12, 24].indexOf(+st.months) >= 0; tCu.value = st.months; tCu.addEventListener('input', function () { st.months = Math.max(0, Math.min(60, parseInt(tCu.value, 10) || 0)); calc(); }); lenF.appendChild(tCu);
+    var tpaint = function () { var cu = !tCu.hidden; [].forEach.call(tseg.children, function (b) { var k = +b.getAttribute('data-term'); b.setAttribute('aria-pressed', String(cu ? k === 0 : k === +st.months)); }); };
+    var plF = el('div', 'dfld'), pseg = el('div', 'dplans'); plF.appendChild(el('div', 'lab', 'How they pay')); plF.appendChild(pseg); s3.appendChild(plF);
+    [['full', 'Up front'], ['monthly', 'Monthly'], ['quarterly', 'Quarterly']].forEach(function (x) { var b = button(x[1]); b.setAttribute('data-plan', x[0]); b.addEventListener('click', function () { st.plan = x[0]; st.first = null; fIn.value = ''; ppaint(); calc(); }); pseg.appendChild(b); });
+    var ppaint = function () { [].forEach.call(pseg.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-plan') === st.plan)); }); };
+    var sum = el('div', 'dsum'), sumB = el('b'), sumP = el('p'), sumN = el('div', 'dneed'); sum.setAttribute('aria-live', 'polite'); sum.appendChild(sumB); sum.appendChild(sumP); sum.appendChild(sumN); s3.appendChild(sum);
+    var depL = el('label', 'dtog'), depC = el('input'), depT = el('span'); depC.type = 'checkbox'; depC.setAttribute('data-act', 'deposit'); depL.appendChild(depC); depL.appendChild(depT); s3.appendChild(depL);
+    depC.addEventListener('change', function () { st.deposit = depC.checked; st.first = null; fIn.value = ''; calc(); });
+    var later0 = st.start && st.start !== today(), stL = button('Start later?', 'lnk', 'startlater'), stB = el('label', 'lab dstartb', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; stB.appendChild(sti);
+    stL.hidden = later0; stB.hidden = !later0; stL.addEventListener('click', function () { stL.hidden = true; stB.hidden = false; sti.focus(); }); sti.addEventListener('change', function () { st.start = sti.value || today(); calc(); });
+    s3.appendChild(stL); s3.appendChild(stB);
+    var of = fold(s3, 'More options', 'dopts', st.first != null || !!st.note);
+    var fl = el('label', 'lab', 'First payment at signing'), fIn = el('input'); fIn.inputMode = 'decimal'; fIn.className = 'dfirst'; fIn.value = st.first == null ? '' : st.first; fIn.addEventListener('input', function () { st.first = fIn.value.trim() === '' ? null : fIn.value; calc(); });
+    of.box.appendChild(fl); of.box.appendChild(fIn);
+    var toI = el('input'); toI.placeholder = 'Name, role'; toI.value = st.to; toI.setAttribute('aria-label', 'Prepared for'); toI.addEventListener('input', function () { st.to = toI.value; }); of.box.appendChild(el('label', 'lab', 'Prepared for')); of.box.appendChild(toI);
+    var ntI = el('textarea'); ntI.rows = 2; ntI.placeholder = 'Note for the team (the sponsor never sees it)'; ntI.value = st.note; ntI.addEventListener('input', function () { st.note = ntI.value; }); of.box.appendChild(ntI);
+    /* the bar at the bottom: the running total, Back and Next; on the last step (or a computer) Save for later and Show the sponsor */
+    var bar = el('div', 'dbar'), bt = el('div', 'dbt'), btB = el('b'), btS = el('small'); bt.appendChild(btB); bt.appendChild(btS); bar.appendChild(bt); bt.setAttribute('aria-live', 'polite');
+    var back = button('‹ Back', 'btn ghost', 'dback'), next = button('Next ›', 'btn', 'dnext'), later = button('Save for later', 'btn ghost', 'dealsave'), show = button('Show the sponsor', 'btn', 'dealgo');
+    back.setAttribute('aria-label', 'Back'); back.addEventListener('click', function () { goStep(Math.max(1, step - 1)); }); next.addEventListener('click', function () { goStep(Math.min(3, step + 1)); });
+    [back, next, later, show].forEach(function (b) { bar.appendChild(b); }); sh.box.appendChild(bar);
+    var restLine = function (c) {
+      var s = c.schedule, sd = function (x) { return dOf(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }, once = c.totals.once ? ' Includes ' + cents(c.totals.once) + ' one-time.' : '';
+      if (s.length === 1) return (c.plan === 'full' ? 'Paid in full today.' : 'All of it today.') + once;
+      var R = s.slice(1), even = R.every(function (p) { return Math.abs(p.amount - R[0].amount) <= 1; });
+      if (R.length === 1) return (c.deposit ? 'The deposit today, then ' : 'Then ') + cents(R[0].amount) + ' on ' + fmtYear(R[0].date) + '.' + once;
+      return (c.deposit ? 'The deposit today, then ' : 'Then ') + (even ? '' : 'about ') + cents(R[0].amount) + (c.plan === 'quarterly' ? ' a quarter' : ' a month') + ' from ' + sd(R[0].date) + ' (' + R.length + ' more).' + once;
+    };
     var cur = null;
     function calc() {
-      var c = dealCalc(st); cur = c; tot.textContent = '';
-      if (c.error) { tot.appendChild(el('div', 'warnline', c.error)); go.disabled = true; return; }
-      /* each line: its list price, the floor, and whether it is under it */
-      [].forEach.call(sh.box.querySelectorAll('.dline'), function (row) {
-        if (!row._o) return; var l = c.lines.filter(function (x) { return x.kind === row._kind; })[(row._kind === 'pk' ? st.pk : st.ad).indexOf(row._o)];
-        if (!l) return; row.classList.toggle('below', l.below);
-        row._info.textContent = (l.list != null ? 'List ' + dollars(l.list) + (l.per === 'year' ? ' a year' : ' a month') + (l.floor != null ? ' · lowest without OK ' + dollars(l.floor) : '') : 'No catalog price: type it') + ' · ' + cents(l.value) + ' over ' + c.months + ' months' + (l.below ? ' · BELOW THE FLOOR' : '');
+      var c = dealCalc(st), has = !c.error && c.lines.length > 0; cur = c;
+      /* each picked tile: its price, and a note only when it is under the floor */
+      tiles.forEach(function (t) {
+        var A = arrOf(t.kind), mine = A.filter(function (o) { return o.k === t.s.k; }), low = false; t.pr.textContent = tagOf(t.kind, t.s, mine[0]);
+        t.rows.forEach(function (row) { var l = c.error ? null : c.lines.filter(function (x) { return x.kind === t.kind; })[A.indexOf(row._o)]; row._need.hidden = true; if (!l) return;
+          if (l.noPrice) { row._need.hidden = false; row._need.textContent = 'Type the price a month'; }
+          else if (l.below) { low = true; row._need.hidden = false; row._need.textContent = 'Below ' + dollars(l.floor) + (isAdmin() ? ': you are an admin, so saving approves it' : ' needs Matthew’s OK'); } });
+        t.b.classList.toggle('below', low);
       });
-      depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a deposit (' + C.depositPct + '% = ' + cents(c.depositAmt) + '): deals of ' + money(C.depositFrom) + ' or more';
-      fIn.placeholder = cents(c.dfirst).replace('$', '') + (c.deposit ? ' (the deposit)' : c.plan === 'full' ? ' (all of it)' : ' (the first ' + (c.plan === 'quarterly' ? 'quarter' : 'month') + (c.totals.once ? ' + set-up' : '') + ')');
-      var g = el('div', 'dtg'), cell = function (k, v, cls) { var x = el('div', 'dtc' + (cls ? ' ' + cls : '')); x.appendChild(el('span', null, k)); x.appendChild(el('b', null, v)); g.appendChild(x); };
-      cell('Total, ' + c.months + ' months', cents(c.totals.total), 'big'); cell('A year', cents(c.totals.perYear)); cell('A month', cents(c.totals.perMonth)); cell('First payment', cents(c.totals.first));
-      tot.appendChild(g); var sl = el('div', 'dsched', schedLine(c) + (c.totals.once ? ' Includes ' + cents(c.totals.once) + ' one-time.' : '')); tot.appendChild(sl);
-      if (c.below.length) { var wb = el('div', 'warnline dneed'); wb.setAttribute('data-need', '1'); wb.textContent = isAdmin() ? 'Below the floor on ' + c.below.join(', ') + '. You are an admin, so saving approves it.' : 'Below the floor on ' + c.below.join(', ') + ': it needs Matthew’s OK before it can be signed. Saving sends him an alert.'; tot.appendChild(wb); }
-      var noP = c.lines.filter(function (l) { return l.noPrice; }); go.disabled = !!noP.length; if (noP.length) tot.appendChild(el('div', 'warnline', 'Type a monthly price for ' + noP.map(function (l) { return l.name; }).join(', ') + '.'));
-      tot.appendChild(go);
+      if (mf) { var nOn = more.filter(function (m) { return st.ad.some(function (o) { return o.k === m.k; }); }).length; mf.count.textContent = nOn ? nOn + ' on' : ''; }
+      sf.count.textContent = st.cu.filter(function (x) { return String(x.name).trim(); }).length ? st.cu.filter(function (x) { return String(x.name).trim(); }).length + ' added' : '';
+      tpaint(); ppaint();
+      var noP = has ? c.lines.filter(function (l) { return l.noPrice; }) : [], below = has ? c.below : [];
+      var why = c.error || (!has ? 'Pick what they are buying first.' : noP.length ? 'Type a monthly price for ' + noP.map(function (l) { return l.name; }).join(', ') + '.' : c.totals.total <= 0 ? 'The deal comes to $0. Add a price.' : '');
+      sum.classList.toggle('none', !!why); sum.setAttribute('data-total', has ? String(c.totals.total) : '');
+      if (has && !why) { sumB.textContent = cents(c.totals.total) + ' total · ' + cents(c.totals.first) + ' today'; sumP.textContent = restLine(c); btB.textContent = cents(c.totals.total) + ' total · ' + cents(c.totals.first) + ' today'; }
+      else { sumB.textContent = why; sumP.textContent = ''; btB.textContent = has ? cents(c.totals.total) + ' total' : 'Nothing picked yet'; }
+      sumN.hidden = !(below.length && !isAdmin()); sumN.setAttribute('data-need', '1'); sumN.textContent = sumN.hidden ? '' : 'The price on ' + below.join(', ') + ' needs Matthew’s OK before they sign. Saving sends him an alert.';
+      btS.textContent = why || (below.length && !isAdmin() ? 'Needs Matthew’s OK on the price' : c.months + ' months · ' + ({ full: 'up front', monthly: 'monthly', quarterly: 'quarterly' })[c.plan]); btS.className = why || (below.length && !isAdmin()) ? 'warn' : '';
+      if (!c.error) { depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a ' + C.depositPct + '% deposit today (' + cents(c.depositAmt) + ')'; fIn.placeholder = cents(c.dfirst).replace('$', '') + (c.deposit ? ' (the deposit)' : c.plan === 'full' ? ' (all of it)' : ' (the first ' + (c.plan === 'quarterly' ? 'quarter' : 'month') + (c.totals.once ? ' + set-up' : '') + ')'); }
+      else depL.hidden = true;
+      later.disabled = show.disabled = !!why; show.textContent = below.length && !isAdmin() ? 'Send to Matthew' : 'Show the sponsor';
     }
-    go.addEventListener('click', function () {
-      if (!cur || cur.error) return; go.disabled = true;
-      var body = { id: r.id, did: d ? d.did : '', pk: st.pk, ad: st.ad, cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, to: st.to, note: st.note };
-      save('dealsave', body, d ? 'Saved as version ' + (v0.v + 1) : 'Deal saved').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); if (j.wait) toast('Saved. It waits for Matthew’s OK on the price before it can be signed.'); } });
-    });
-    paint();
+    var doSave = function (andShow) {
+      if (!cur || cur.error) return; later.disabled = show.disabled = true;
+      var body = { id: r.id, did: d ? d.did : '', pk: st.pk.map(function (o) { return { k: o.k, qty: o.qty, price: o.price }; }), ad: st.ad.map(function (o) { return { k: o.k, qty: o.qty, price: o.price, waive: !!o.waive }; }),
+        cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }).map(function (x) { return { name: x.name, amount: x.amount, per: x.per }; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, to: st.to, note: st.note };
+      save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Deal saved').then(function (j) {
+        if (!(j && j.ok)) { calc(); return; } sh.close();
+        if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price before it can be signed.');
+        if (andShow) { var dd = dealBy(j.did || (d && d.did)); if (dd) dealShow(dd); }
+      });
+    };
+    later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); });
+    paintCu(); goStep(1); calc();
   }
   /* the deals on a card */
   function dealsSec(r) {

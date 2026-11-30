@@ -2087,7 +2087,7 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===6&&n.getAttribute('data-note')==='deals-2026-11-30'&&/Build a deal, sign on the tablet/.test(n.textContent)&&/tap Build a deal/.test(n.textContent)&&/in full, monthly or quarterly/.test(n.textContent)&&/Show the sponsor/.test(n.textContent)&&/more than 10% under the list needs Matthew/.test(n.textContent)&&/Email them the copy/.test(n.textContent)&&/Take payment shows a QR code/.test(n.textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov deals): "Build a deal, sign on the tablet", 6 lines for a seller (Take payment too, QuickBooks being connected), nothing about commission, and Got it');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===6&&n.getAttribute('data-note')==='deals-2026-11-30'&&/Build a deal, sign on the tablet/.test(n.textContent)&&/tap Build a deal/.test(n.textContent)&&/Up front, Monthly or Quarterly/.test(n.textContent)&&/three short steps/i.test(n.textContent)&&/Show the sponsor/.test(n.textContent)&&/more than 10% under the list needs Matthew/.test(n.textContent)&&/Email them the copy/.test(n.textContent)&&/Take payment shows a QR code/.test(n.textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov deals): "Build a deal, sign on the tablet", 6 lines for a seller (Take payment too, QuickBooks being connected), nothing about commission, and Got it');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
@@ -2097,7 +2097,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-11-30.4' && old !== pg, 'the build stamp is 2026-11-30.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-11-30.5' && old !== pg, 'the build stamp is 2026-11-30.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -2835,6 +2835,7 @@ try {
       await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(400); };
     const RS = join(ROOT, '..', '..', 'reviews', '2026-11-30-sponsor-deals'); mkdirSync(RS, { recursive: true });
     const shotR = async (n) => writeFileSync(join(RS, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const RSS = join(RS, 'simple'); mkdirSync(RSS, { recursive: true }); const shotS = async (n) => writeFileSync(join(RSS, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
     const theme = async (m) => { await js(`(()=>{localStorage.setItem('peakdesk.theme','${m}');window.__lookApply&&window.__lookApply();return 1})()`); await sleep(200); };
     const openDeals = async (id) => { await goHash('#card/sponsor/' + id); await waitFor(`!!document.querySelector('.detail .dealsec')`, 'the card’s deals'); await js(`(()=>{const s=document.querySelector('.detail .dealsec');const b=s.querySelector('.secb');if(b&&b.hidden)s.querySelector('h3').click();return 1})()`); await sleep(200); };
     const pickIn = (sel, v) => js(`(()=>{const s=document.querySelector(${JSON.stringify(sel)});s.value=${JSON.stringify(v)};s.dispatchEvent(new Event('change'));return 1})()`);
@@ -2846,22 +2847,40 @@ try {
     await openDeals(U1.id);
     ok(await js(`!!document.querySelector('.detail [data-act="dealnew"]')&&/No deal yet/.test(document.querySelector('.detail .dealsec').textContent)`), 'a card has Deals with Build a deal');
     await click('.detail [data-act="dealnew"]', 400);
-    ok(await js(`!!document.querySelector('.sheet.dealb')&&document.querySelectorAll('.sheet.dealb select[data-pick="pk"] option').length===${PK.length + 1}`), 'Build a deal opens the builder with Tyler’s packages to pick');
-    await pickIn('.sheet.dealb select[data-pick="pk"]', CT.k); await sleep(150);
-    await pickIn('.sheet.dealb select[data-pick="ad"]', 'tier-100'); await sleep(150);
-    await typeIn('.sheet.dealb .dline[data-kind="ad"] .dprice', '70'); await sleep(150);
-    ok(await js(`(()=>{const b=document.querySelector('.sheet.dealb');return b.querySelectorAll('.dline.below').length===1&&!!b.querySelector('.dneed')&&/needs Matthew/.test(b.querySelector('.dneed').textContent)})()`), 'a price under the floor is marked on its line, with "needs Matthew’s OK" in the totals');
-    await typeIn('.sheet.dealb .dline[data-kind="ad"] .dprice', '100'); await click('.sheet.dealb [data-term="24"]', 150); await click('.sheet.dealb [data-plan="quarterly"]', 150);
-    await click('.sheet.dealb [data-act="addline"]', 150); await typeIn('.sheet.dealb .dcuname', 'Banner printing'); await typeIn('.sheet.dealb .dline[data-kind="cu"] .dprice', '250');
+    /* 30 Nov evening (Matthew: "lets simplify how building a deal functions for brandon"): three short steps, tiles to tap, the rest one tap away */
+    const SB = '.sheet.dealb', vis = (s) => `(()=>{const e=document.querySelector(${JSON.stringify(s)});return !!e&&!!e.offsetParent})()`;
+    const needs = `[...document.querySelectorAll('.sheet.dealb .dneed')].filter(e=>!e.hidden&&e.offsetParent).map(e=>e.textContent)`;
+    ok(await js(`(()=>{const b=document.querySelector('${SB}');return !!b&&b.querySelectorAll('.dtile[data-kind="pk"]').length===${PK.length}&&!b.querySelector('select[data-pick]')&&!/lowest without|List \\$|floor/i.test(b.textContent)&&b.querySelectorAll('.dstep').length===3})()`), 'Build a deal opens three steps with Tyler’s packages as tiles; no dropdowns, no list or floor text');
+    await click(`${SB} .dtile[data-kind="pk"][data-k="${CT.k}"]`, 150);
+    ok(await js(`(()=>{const t=document.querySelector('${SB} .dtile[data-k="${CT.k}"]');return t.getAttribute('aria-pressed')==='true'&&t.textContent==='${CT.name}'+'${'$' + CT.price.toLocaleString('en-US')}/yr'&&!!document.querySelector('${SB} .dtx[data-k="${CT.k}"] [data-act="dqty"]')&&!!document.querySelector('${SB} .dtx[data-k="${CT.k}"] [data-act="chprice"]')&&!document.querySelector('${SB} .dtx[data-k="${CT.k}"] .dprice')&&!document.querySelector('${SB} .dtx .dqty')})()`), 'a tapped package is picked (name and price only); "2×?" and "Change price" under it, no quantity or price box on show');
+    await click(`${SB} .dtx[data-k="${CT.k}"] [data-act="dqty"]`, 150);
+    ok(await js(`document.querySelector('${SB} .dtx[data-k="${CT.k}"] .dqty span').textContent==='2'`), '"2×?" makes it two, with a stepper');
+    await click(`${SB} .dtile[data-kind="ad"][data-k="starter"]`, 150);
+    ok(await js(vis(`${SB} .dtx[data-k="starter"] .dwaive`)) && await js(`document.querySelectorAll('${SB} .dwaive').length===1`), 'the starter pack’s set-up waiver shows once it is on');
+    await click(`${SB} .dtile[data-kind="ad"][data-k="starter"]`, 150);
+    ok(await js(`!document.querySelector('${SB} .dwaive')&&document.querySelector('${SB} .dtile[data-k="starter"]').getAttribute('aria-pressed')==='false'`), 'tapping it again takes it out, and the waiver goes with it');
+    ok(await js(`(()=>{const m=document.querySelector('${SB} details.dmore');return !!m&&!m.open&&m.querySelectorAll('.dtile').length>=20&&document.querySelectorAll('${SB} .dstep[data-n="2"] > .dtiles .dtile').length===3&&!document.querySelector('${SB} details.dsome').open})()`), 'Extras: the three priced add-ons as tiles; More add-ons (the rest of the catalog) and Something else folded away');
+    await click(`${SB} .dtile[data-kind="ad"][data-k="tier-100"]`, 150);
+    await click(`${SB} .dtx[data-k="tier-100"] [data-act="chprice"]`, 150);
+    await typeIn(`${SB} .dtx[data-k="tier-100"] .dprice`, '70'); await sleep(150);
+    const nd = await js(needs);
+    ok(await js(`document.querySelectorAll('${SB} .dtile.below').length===1&&document.querySelector('${SB} [data-act="dealgo"]').textContent==='Send to Matthew'&&/needs Matthew/.test(document.querySelector('${SB} .dsum .dneed').textContent)`) && nd.includes('Below $75 needs Matthew’s OK'), 'Change price under the floor: "Below $75 needs Matthew’s OK" on that add-on, and the button says Send to Matthew' + (nd.length ? '' : ': ' + JSON.stringify(nd)));
+    await typeIn(`${SB} .dtx[data-k="tier-100"] .dprice`, '100'); await click(`${SB} [data-term="24"]`, 150); await click(`${SB} [data-plan="quarterly"]`, 150);
+    ok((await js(needs)).length === 0 && await js(`document.querySelector('${SB} [data-act="dealgo"]').textContent==='Show the sponsor'&&!document.querySelector('${SB} .dtile.below')`), 'back at the list price: no floor note anywhere');
+    ok(await js(`(()=>{const l=document.querySelector('${SB} .dtog');return !!l&&!l.hidden&&/deposit today/.test(l.textContent)})()`), 'two court sponsors for 24 months: the deposit line shows, with its toggle');
+    await click(`${SB} .dtx[data-k="${CT.k}"] .dqty button`, 150);
+    ok(await js(`document.querySelector('${SB} .dtog').hidden&&document.querySelector('${SB} .dtx[data-k="${CT.k}"] .dqty span').textContent==='1'`), 'back to one: under the deposit size, the deposit line is gone');
+    await click(`${SB} details.dsome summary`, 250); await typeIn(`${SB} .dcuname`, 'Banner printing'); await typeIn(`${SB} .dline[data-kind="cu"] .dprice`, '250');
+    ok(await js(`!document.querySelector('${SB} details.dopts').open&&!document.querySelector('${SB} .dstartb').offsetParent&&!!document.querySelector('${SB} [data-act="startlater"]')`), 'the first payment, Prepared for and the team note are under More options; the start date under "Start later?"');
+    await click(`${SB} details.dopts summary`, 150);
     await js(`(()=>{const t=document.querySelector('.sheet.dealb textarea');t.value='UI-TEAM-NOTE';t.dispatchEvent(new Event('input'));return 1})()`);
     const want = CT.price * 2 + 100 * 24 + 250;
-    ok(await jsUntil(`(()=>{const t=document.querySelector('.sheet.dealb .dtotals');return t&&!document.querySelector('.sheet.dealb .dline.below')&&t.querySelector('.dtc.big b').textContent==='${'$' + want.toLocaleString('en-US')}'&&/Total, 24 months/.test(t.textContent)&&/8 quarterly payments|7 quarterly payments/.test(t.textContent)})()`), 'live totals: 24 months, quarterly, ' + want + ' total');
-    await shotR('builder-desktop-dark.png');
-    await click('.sheet.dealb [data-act="dealsave"]', 900);
-    ok(await jsUntil(`!document.querySelector('.sheet.dealb')&&!!document.querySelector('.detail .dealblk[data-status="draft"]')`), 'saved: the deal is on the card, not signed yet');
-    await shotR('card-deal-desktop-dark.png');
+    ok(await jsUntil(`(()=>{const s=document.querySelector('${SB} .dsum');return s&&s.getAttribute('data-total')==='${want * 100}'&&s.querySelector('b').textContent==='${'$' + want.toLocaleString('en-US')} total · $3,550 today'&&/^Then \\$3,300 a quarter from Feb 1 \\(7 more\\)\\. Includes \\$250 one-time\\.$/.test(s.querySelector('p').textContent)&&/24 months · quarterly/.test(document.querySelector('${SB} .dbar').textContent)})()`), 'one line: "$' + want.toLocaleString('en-US') + ' total · $3,550 today", then one sentence for the rest (24 months, quarterly)');
+    await shotS('computer-1366-dark-filled.png');
+    await click(`${SB} [data-act="dealgo"]`, 900);
+    ok(await jsUntil(`!document.querySelector('.sheet.dealb')&&!!document.querySelector('.dover.dshow')&&!!document.querySelector('.detail .dealblk[data-status="draft"]')`), 'Show the sponsor: saved (the deal is on the card, not signed yet) and the sponsor’s screen is open');
+    ok((await b('data')).sponsor.deals.some((x) => x.id === U1.id && x.versions.length === 1 && x.versions[0].months === 24 && x.versions[0].plan === 'quarterly' && x.versions[0].note === 'UI-TEAM-NOTE' && x.versions[0].lines.length === 3 && x.versions[0].totals.total === want * 100), 'on the server: the same deal as before (24 months, quarterly, three lines, the team note)');
     /* show the sponsor and sign with a finger */
-    await click('.detail .dealblk [data-act="dealshow"]', 500);
     ok(await js(`(()=>{const o=document.querySelector('.dover.dshow');if(!o)return false;const t=o.textContent;return /Agreement terms/.test(t)&&/Sponsor pays as scheduled/.test(t)&&!/UI-TEAM-NOTE/.test(t)&&!/floor|List \\$|lowest without/i.test(t)&&document.querySelector('.dsignbtn').disabled})()`), 'the sponsor’s screen: the deal and Peak’s terms, no team note, no list prices or floors; Sign stays off until they sign');
     await typeIn('.dover .dsign input', 'Jordan Fox', 0); await typeIn('.dover .dsign input', 'Marketing Director', 1); await typeIn('.dover .dsign input', 'jordan@example.com', 2);
     await js(`document.querySelector('.dcanvas').scrollIntoView({block:'center'})`); await sleep(200);
@@ -2896,16 +2915,46 @@ try {
     ok(await jsUntil(`(()=>{const p=document.querySelector('main .paper.dpaper');return !!p&&/Jordan Fox, Marketing Director/.test(p.textContent)&&!!p.querySelector('.dsigbox img')&&p.querySelector('.dsigbox img').naturalWidth>100})()`), 'Signed copy: the agreement with the signature image, ready to save as a PDF');
     await shotR('signed-copy.png');
     await js(`document.querySelector('.printbar button').click()`); await sleep(300);
-    /* a phone: the builder fits, every control 44px, light and dark */
+    /* a phone: one step at a time, the bar at the bottom, every control 44px, light and dark; editing opens with the choices filled in */
+    const small44 = `[...document.querySelectorAll('.sheet.dealb button,.sheet.dealb select,.sheet.dealb input:not([type=checkbox]),.sheet.dealb summary')].filter(e=>e.offsetParent&&!e.classList.contains('close')&&e.getBoundingClientRect().height<43.5).map(e=>e.textContent||e.className)`;
+    const onlyStep = (n) => `(()=>{const s=[...document.querySelectorAll('.sheet.dealb .dstep')].filter(e=>e.offsetParent).map(e=>e.getAttribute('data-n'));const bar=document.querySelector('.sheet.dealb .dbar').getBoundingClientRect();return s.join()==='${n}'&&bar.bottom<=innerHeight+1&&bar.top<innerHeight&&[...document.querySelectorAll('.sheet.dealb .dbar .btn')].filter(e=>e.offsetParent).every(e=>e.getBoundingClientRect().right<=innerWidth-8)})()`;
     for (const [mode, nm] of [['light', 'light'], ['dark', 'dark']]) {
       await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await theme(mode);
       await openDeals(U2.id); await js(`(()=>{const b=document.querySelector('.detail [data-act="dealnew"]');b.scrollIntoView();return 1})()`); await shotR(`card-deals-phone-${nm}.png`);
-      await click('.detail [data-act="dealnew"]', 400); await pickIn('.sheet.dealb select[data-pick="pk"]', CT.k); await pickIn('.sheet.dealb select[data-pick="ad"]', 'starter'); await sleep(200);
-      const small = await js(`[...document.querySelectorAll('.sheet.dealb button,.sheet.dealb select,.sheet.dealb input:not([type=checkbox])')].filter(e=>e.offsetParent&&!e.classList.contains('lnk')&&!e.classList.contains('close')&&e.getBoundingClientRect().height<43.5).map(e=>e.textContent||e.className)`);
-      ok(!small.length && await js(fits), `phone (${nm}): the builder fits the screen and every button and box is 44px or more` + (small.length ? ': ' + JSON.stringify(small.slice(0, 5)) : ''));
-      await shotR(`builder-phone-${nm}.png`); await js(`document.querySelector('.sheet.dealb .dtotals').scrollIntoView();window.scrollBy(0,0)`); await js(`document.querySelector('.sheet-bg').scrollTop=99999`); await sleep(150); await shotR(`builder-phone-${nm}-totals.png`);
-      if (mode === 'light') { await click('.sheet.dealb [data-act="dealsave"]', 900); await click('.detail .dealblk [data-act="dealshow"]', 500); await shotR('sponsor-screen-phone.png'); ok(await js(fits.replace(/document\.documentElement/g, 'document.querySelector(".dover")')), 'phone: the sponsor’s screen fits'); await click('.dover [data-act="showback"]', 300); }
-      else await click('.sheet.dealb .close', 200);
+      await click('.detail [data-act="dealnew"]', 400); await click(`${SB} .dtile[data-kind="pk"][data-k="${CT.k}"]`, 200);
+      let sm = await js(small44);
+      ok(await js(onlyStep(1)) && !sm.length && await js(fits) && await js(`!${vis(`${SB} [data-act="dback"]`)}&&${vis(`${SB} [data-act="dnext"]`)}&&!${vis(`${SB} [data-act="dealgo"]`)}&&/\\$[\\d,]+ total · \\$[\\d,]+ today/.test(document.querySelector('${SB} .dbt').textContent)`), `phone (${nm}), step 1: only What are they buying?, the total and Next in the bar at the bottom, 44px targets, fits` + (sm.length ? ': ' + JSON.stringify(sm.slice(0, 5)) : ''));
+      await shotS(`phone-390-${nm}-step1.png`);
+      await click(`${SB} [data-act="dnext"]`, 200); await click(`${SB} .dtile[data-kind="ad"][data-k="starter"]`, 200); sm = await js(small44);
+      ok(await js(onlyStep(2)) && !sm.length && await js(fits) && await js(vis(`${SB} .dwaive`)), `phone (${nm}), step 2: Extras with Back and Next, the starter pack on with its waiver, 44px, fits` + (sm.length ? ': ' + JSON.stringify(sm.slice(0, 5)) : ''));
+      await shotS(`phone-390-${nm}-step2.png`);
+      await click(`${SB} [data-act="dnext"]`, 200); sm = await js(small44);
+      ok(await js(onlyStep(3)) && !sm.length && await js(fits) && await js(`${vis(`${SB} [data-act="dealgo"]`)}&&${vis(`${SB} [data-act="dealsave"]`)}&&!${vis(`${SB} [data-act="dnext"]`)}&&document.querySelector('${SB} [data-term="12"]').getAttribute('aria-pressed')==='true'&&document.querySelector('${SB} [data-plan="monthly"]').getAttribute('aria-pressed')==='true'&&/total · .* today/.test(document.querySelector('${SB} .dsum b').textContent)`), `phone (${nm}), step 3: 12 months and Monthly picked, one total line, Show the sponsor and Save for later, 44px, fits` + (sm.length ? ': ' + JSON.stringify(sm.slice(0, 5)) : ''));
+      await shotS(`phone-390-${nm}-step3.png`);
+      if (mode === 'light') {
+        /* everything tucked away is still there: two of a package, a price, another length, a later start */
+        await click(`${SB} [data-act="dback"]`, 150); await click(`${SB} [data-act="dback"]`, 150); await click(`${SB} .dtx[data-k="${CT.k}"] [data-act="dqty"]`, 150);
+        await click(`${SB} [data-act="dnext"]`, 150); await click(`${SB} .dtx[data-k="starter"] [data-act="chprice"]`, 150); await typeIn(`${SB} .dtx[data-k="starter"] .dprice`, '60'); await js(`(()=>{const c=document.querySelector('.sheet.dealb .dwaive input');c.click();return 1})()`);
+        await click(`${SB} [data-act="dnext"]`, 150); await click(`${SB} [data-term="0"]`, 150); await typeIn(`${SB} .dmonths`, '18'); await click(`${SB} [data-act="startlater"]`, 150);
+        await js(`(()=>{const i=document.querySelector('.sheet.dealb .dstartb input');i.value='2027-01-15';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(150);
+        await click(`${SB} [data-act="dealgo"]`, 900); await waitFor(`!!document.querySelector('.dover.dshow')`, 'the sponsor’s screen');
+        await shotR('sponsor-screen-phone.png'); ok(await js(fits.replace(/document\.documentElement/g, 'document.querySelector(".dover")')), 'phone: Show the sponsor opens the sponsor’s screen, and it fits'); await click('.dover [data-act="showback"]', 300);
+        const V = (await b('data')).sponsor.deals.find((x) => x.id === U2.id).versions[0], lp = V.lines.find((l) => l.kind === 'pk'), la = V.lines.find((l) => l.kind === 'ad');
+        ok(V.months === 18 && V.start === '2027-01-15' && lp.qty === 2 && la.k === 'starter' && la.price === 60 && la.waive === true, 'on the server: two court sponsors, the starter pack at $60 with the set-up waived, 18 months from 15 Jan');
+        await click('.detail .dealblk [data-act="dealedit"]', 400);
+        ok(await js(`(()=>{const b=document.querySelector('${SB}');return /Change the deal/.test(b.textContent)&&b.querySelector('.dtile[data-k="${CT.k}"]').getAttribute('aria-pressed')==='true'&&b.querySelector('.dtx[data-k="${CT.k}"] .dqty span').textContent==='2'&&b.querySelector('.dtx[data-k="starter"] .dprice').value==='60'&&b.querySelector('.dwaive input').checked&&b.querySelector('[data-term="0"]').getAttribute('aria-pressed')==='true'&&b.querySelector('.dmonths').value==='18'&&b.querySelector('.dstartb input').value==='2027-01-15'})()`), 'Change it: the builder opens with that version’s choices filled in (two, $60, waived, 18 months, the start date)');
+        await click(`${SB} [data-act="dnext"]`, 150); await click(`${SB} [data-act="dnext"]`, 150); await click(`${SB} [data-act="dealsave"]`, 900);
+        ok((await b('data')).sponsor.deals.find((x) => x.id === U2.id).versions.length === 2, 'Save for later on a changed deal: version 2');
+      } else await click('.sheet.dealb .close', 200);
+    }
+    /* a computer (1440): the three steps side by side, light and dark */
+    for (const mode of ['light', 'dark']) {
+      await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await theme(mode);
+      await openDeals(U2.id); await click('.detail [data-act="dealnew"]', 400);
+      await click(`${SB} .dtile[data-kind="pk"][data-k="${CT.k}"]`, 150); await click(`${SB} .dtile[data-kind="ad"][data-k="tier-100"]`, 150); await click(`${SB} .dtile[data-kind="ad"][data-k="starter"]`, 150);
+      ok(await js(`(()=>{const s=[...document.querySelectorAll('.sheet.dealb .dstep')].filter(e=>e.offsetParent);return s.length===3&&!document.querySelector('.sheet.dealb .dsteps').offsetParent&&${vis(`${SB} [data-act="dealgo"]`)}&&!${vis(`${SB} [data-act="dnext"]`)}})()`) && await js(fits), `computer (${mode}): all three steps side by side, no Back or Next, Show the sponsor in the bar`);
+      await shotS(`computer-1440-${mode}-all-steps.png`);
+      await click('.sheet.dealb .close', 200);
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await theme('dark');
     /* sellers' More: no Deals settings, no commission */

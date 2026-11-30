@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-11-30.4';   /* 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-11-30.5';   /* 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */

@@ -62,6 +62,14 @@ Matthew, 30 Nov: "Go ahead and build out 1-2-3-4. Have 5 be an internal thing wi
   $50,000+); live totals. Each save is a version, plus a proposal row (Proposals list, Proposal sent, counts). A price more than the floor
   (10%, or an add-on's own floor) under the list waits for an admin's OK; Matthew gets a push. Code: `app/api/desk-deals.php`, page
   `dealBuilder()`, `dealCalc()` (the same sums as `dlCalc()`).
+- **The builder in three steps** (30 Nov evening, Matthew: "lets simplify how building a deal functions for brandon it looks over
+  complicated"): 1. What are they buying? (Tyler's packages as tiles, name and price; by price band past six), 2. Extras (the priced
+  add-ons as tiles; More add-ons and Something else folded), 3. How do they pay? (12 months picked, 6/24/Other; Up front, Monthly,
+  Quarterly; one line "$X total · $Y today" and one sentence for the rest; the deposit line only when it applies; Start later?; More
+  options = first payment, Prepared for, team note). "2×?" and "Change price" sit under a picked tile; the floor shows only when a price
+  is under it ("Below $10,800 needs Matthew's OK"). A bar at the bottom: total, Back/Next; Show the sponsor saves and opens the sponsor's
+  screen (Send to Matthew when the price needs his OK), Save for later only saves. A phone or tablet shows one step at a time; 1200px and
+  up shows all three. Same saved data as before.
 - **Show the sponsor / sign**: a full-screen page with nothing internal, Peak's agreement terms (More, Deals; signing is refused while the
   placeholder is there), a finger signature. Kept in `peak-desk-data/deals/` (0700): `deals.json`, `sig-<deal>.png` and `copy-<deal>.html`
   (0600). The card moves to Signed. Signed copy prints to PDF; Email them the copy is a desk email from Peak Partnerships, only on the tap,
