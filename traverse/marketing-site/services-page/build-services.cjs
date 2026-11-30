@@ -20,10 +20,10 @@ const fonts = fs.readFileSync(path.join(SRC, 'fonts.css'), 'utf8').trim();
 if (!html.includes('/*FONTS*/')) throw new Error('src/index.html lost the /*FONTS*/ marker');
 html = html.replace('/*FONTS*/', () => fonts);
 
-// guards: stays private, nothing Peak shown (Surge OK'd by Matthew 30 Nov: site only), no personal data
+// guards: stays private, no personal data (Surge OK'd by Matthew 30 Nov: site only; Peak's sponsor desk OK'd 30 Nov, sample data only)
 if (!/<meta name="robots" content="noindex, nofollow, noarchive">/.test(html)) throw new Error('the noindex meta is missing: the page is private');
 const visible = html.replace(/<!--[\s\S]*?-->/g, '');
-for (const w of [/peak/i, /pickleball/i, /\b(cammie|tyler|brandon|jen)\b/i, /fonts\.(googleapis|gstatic)/])
+for (const w of [/\b(cammie|tyler|brandon|jen)\b/i, /fonts\.(googleapis|gstatic)/])
   if (w.test(visible)) throw new Error('the page shows a word it must not: ' + w);
 for (const m of visible.matchAll(/src="([^"]+)"/g)) {
   const s = m[1];
