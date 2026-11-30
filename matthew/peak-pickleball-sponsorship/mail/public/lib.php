@@ -720,10 +720,33 @@ function pmHtml(string $text, string $pixel, string $sig = '', array $labels = [
 function pmOpenUrl(string $rid): string { return pmLinkBase() . '/o.php?r=' . $rid . '&s=' . pmSig('o|' . $rid); }
 /* on the Peak name b.php is /book.php: SiteGround's front server refuses /b.php (and most one-letter .php names) at the top of a site */
 function pmBookUrl(string $rid): string { $b = pmLinkBase(); return $b . ($b !== pmBase() ? '/book.php' : '/b.php') . '?r=' . $rid . '&s=' . pmSig('b|' . $rid); }
-/** the person on the lists with this link id, with their list ([] when none) */
+/** the person on the lists with this link id, with their list ([] when none). 30 Nov (review item 3): after a reply the company moves on and
+    lists.json drops them, which killed the links in an email they already have ({book} said "That link did not work", opens and clicks
+    stopped counting, and the unsubscribe link failed too). So a person no longer on the lists is found from the log's own 'sent' rows (the
+    list email that carried the link), with 'past' => true. This only resolves links: nothing here queues or sends anything, and the
+    do-not-email rules still sit at every send. */
 function pmByRid(string $rid): array {
     foreach ((array) (pmJ('lists.json', ['lists' => []])['lists'] ?? []) as $k => $ps) foreach ($ps as $p) if (($p['rid'] ?? '') === $rid) return $p + ['list' => $k];
-    return [];
+    if (!preg_match('/^[0-9a-f]{10}$/', $rid)) return [];
+    $hit = null;
+    foreach (pmRows() as $r) {
+        if (($r['t'] ?? '') !== 'sent' || !isset(PM_LISTS[(string) ($r['l'] ?? '')]) || empty($r['to'])) continue;
+        $to = strtolower((string) $r['to']);
+        if ((string) ($r['rid'] ?? '') === $rid || pmRid($to) === $rid) $hit = $r;   /* the last email that carried it */
+    }
+    if (!$hit) return [];
+    $to = strtolower((string) $hit['to']); $w = (string) ($hit['w'] ?? 'sponsor') === 'expo' ? 'expo' : 'sponsor'; $org = (string) ($hit['org'] ?? '');
+    $person = (string) ($hit['person'] ?? ''); $company = (string) ($hit['company'] ?? ''); $role = (string) ($hit['role'] ?? '');
+    if ($org !== '' && ($company === '' || $person === '')) {   /* older rows carry no names: the desk's own record (read only) */
+        $R = (pmDeskRecs($w) ?? [])[$org] ?? null;
+        if (is_array($R)) {
+            if ($company === '') $company = (string) ($R['name'] ?? '');
+            foreach (array_merge((array) ($R['contacts'] ?? []), (array) ($R['added'] ?? [])) as $c)
+                if (strtolower(trim((string) ($c['email'] ?? ''))) === $to) { if ($person === '') $person = pmClean($c['name'] ?? '', 80); if ($role === '') $role = pmClean($c['pos'] ?? $c['role'] ?? '', 100); break; }
+        }
+    }
+    return ['rid' => $rid, 'to' => $to, 'first' => pmFirst($person, $to), 'person' => $person, 'role' => $role, 'company' => $company, 'town' => '', 'org' => $org,
+            'kind' => $w === 'expo' ? 'xorg' : 'lead', 'flags' => [], 'hold' => 'no longer on the list', 'src' => '', 'list' => (string) $hit['l'], 'past' => true];
 }
 /** the whole email as MIME, plain text first and HTML second (multipart/alternative), for Graph's MIME sendMail */
 function pmMime(array $m): string {
@@ -1092,11 +1115,23 @@ function pmIsNdr(array $m): bool {
 }
 function pmIsAuto(array $m): bool { return (bool) preg_match('/^(automatic reply|auto(matic)?[- ]?(reply|response)|out of (the )?office|ooo\b|away from|on vacation|i am (currently )?out)/i', trim((string) ($m['subject'] ?? ''))); }
 function pmIsStop(string $text): bool {
-    $t = trim($text);
-    if (preg_match('/^\W*(stop|unsubscribe|remove( me)?|take me off|no thanks|not interested)\b|\b(unsubscribe me|remove me from|stop emailing|take me off|do not (email|contact)|don\'t (email|contact))\b/i', $t)) return true;
-    /* 29 Nov review: the same asks with a polite word first or "us" for "me" were read as ordinary replies ("Please stop", "Please
-       unsubscribe", "Hi, please remove us", "Stop sending these", "No more emails please") */
-    return (bool) preg_match('/^\W*((hi|hello|hey|thanks|thank you|please|kindly|pls)\W+){1,3}(stop|unsubscribe|remove (me|us)|take (me|us) off)\b(?!\s+by\b)|\b(please (unsubscribe|remove (me|us)|stop (emailing|sending|contacting))|unsubscribe us|remove us from|take us off|stop (sending|contacting) (me|us|these|this)|no more emails?)\b/i', $t);
+    /* 30 Nov (review item 4): rebuilt so a reply that starts "Stop by anytime" or "Remove the Tuesday slot" is an ordinary reply. The
+       first words (after a greeting or a polite word, "Hi Matthew," "Thanks!" "Please") are STOP when they are: stop on its own or with
+       what to stop (emailing, sending, these, me ...); unsubscribe; remove on its own, remove me/us or remove from the list; take me/us
+       off; opt out; no thanks; not interested. Anywhere in the text: "please stop emailing", "remove me from your list", "do not email
+       me", "no more emails" and the like. "Stop by", "stop in", "remove the ..." are not. Tested on a table of 85 phrasings (mail-test.mjs). "No thanks" / "Not interested" followed by a "but" in the same
+       sentence ("Not interested in sponsoring, but the expo ...") is an ordinary reply. */
+    $t = trim(str_replace(["\u{2019}", "\u{2018}"], "'", $text));
+    if ($t === '') return false;
+    $lead = '^[\s\W]*(?:(?:thanks for (?:reaching out|the (?:e-?mail|note|offer|info))|thank you for (?:reaching out|the (?:e-?mail|note|offer|info))|hi|hello|hey|dear|thanks|thank you|thx|please|pls|plz|kindly|ok|okay|yes|sorry|again)(?:\s+(?!stop|remove|unsubscribe|take|opt|no\b|not\b)[A-Z][\w\'-]*)?[\s,.!:;-]+){0,3}';
+    $what = '(?:e-?mail(?:s|ing)?|mail(?:ing)?|sending|send(?:ing)? (?:me|us)|contacting|messaging|messages|writing|spamming|spam|it|all|now|please|these|this|them|those|me|us|the (?:e-?mails?|messages?|spam|emails))';
+    $off = '(?:list|mailing|emails?|e-mails?|distribution|contacts?)';
+    $start = '(?:stop(?=\s*(?:[.!]|\n|$))|stop\s+' . $what . '\b|unsubscribe\b|remove(?=\s*(?:[.!]|\n|$))|remove\s+(?:me|us|(?:my|our|this) (?:e-?mail|address|name|contact)s?)\b(?!\s+(?:to|as|from the (?:invite|meeting|calendar|call|event|tour|booking)))'
+           . '|remove\s+from\s+(?:(?:your|the|this|all|any)\s+)?' . $off . '|take\s+(?:me|us)\s+off\b|opt\s*(?:me\s+|us\s+)?out\b|no thanks\b(?![^.!?\n]*\bbut\b)|no thank you\b(?![^.!?\n]*\bbut\b)|not interested\b(?![^.!?\n]*\bbut\b))';
+    if (preg_match('/' . $lead . $start . '/iu', $t)) return true;
+    return (bool) preg_match('/\b(?:unsubscribe (?:me|us)|remove (?:me|us|my (?:e-?mail|address|name)|our (?:e-?mail|address|name)) from (?:your|the|this|all|any)\b(?!\s+(?:calendar|invite|meeting|call|event|tour|booking|zoom|teams|cc))|(?:like|want|wish|need|how (?:do|can) (?:i|we)) to (?:unsubscribe|opt out|be removed)\b|take (?:me|us) off (?:your|the|this|all|any)\b'
+        . '|stop (?:e-?mailing|contacting|messaging|spamming|sending (?:me|us|these|this|them|e-?mails?)|(?:the|these|your) (?:e-?mails?|messages))\b|(?:do not|don\'t|dont|never) (?:e-?mail|contact|message) (?:me|us)\b'
+        . '|please (?:unsubscribe|stop|remove (?:me|us))\b(?!\s+(?:by|in|over|at|from the (?:invite|meeting|calendar|call)))|no more (?:e-?mails?|messages)\b(?!\s+(?:than|to|from (?:me|us)))|opt (?:me|us) out|(?:could|can|would|will) you (?:please |kindly )?(?:remove|unsubscribe) (?:me|us)\b(?!\s+from the (?:calendar|invite|meeting|call|event|tour|booking)))/iu', $t);
 }
 /** their own words from a reply, as plain text for the desk (2026-11-19): the quoted history under "On ... wrote:", "-----Original Message-----",
     Outlook's "From: ... Sent:" block or its line of underscores is cut off, and so are lines starting with ">"; at most $max characters */
@@ -1400,7 +1435,8 @@ function pmCronRun(): int {
         $r = pmSendOne($m, $S['settings']); $tried = true;
         if ($r['ok']) {
             /* the send is logged first; the desk is told after, and a desk failure only leaves a row for the next run to retry */
-            $row = ['t' => 'sent', 'l' => $k, 'to' => $p['to'], 'from' => (string) ($r['from'] ?? ''), 'subject' => $m['subject'], 'by' => $S['lists'][$k]['by'], 'sid' => $sid, 'html' => isset($m['html']), 'at' => pmNow()] + pmDeskTag($p, $sid);
+            $row = ['t' => 'sent', 'l' => $k, 'to' => $p['to'], 'from' => (string) ($r['from'] ?? ''), 'subject' => $m['subject'], 'by' => $S['lists'][$k]['by'], 'sid' => $sid, 'html' => isset($m['html']), 'at' => pmNow()] + pmDeskTag($p, $sid)
+                 + ['rid' => (string) $p['rid'], 'person' => (string) ($p['person'] ?? ''), 'company' => (string) ($p['company'] ?? ''), 'role' => (string) ($p['role'] ?? '')];   /* 30 Nov: so its links still resolve after the person leaves the list (pmByRid) */
             pmLog($row); $sent[$k]++;
             try { pmDeskNow($row, $S['settings']); } catch (Throwable $e) { error_log('peak-mail: desk after send: ' . $e->getMessage()); }
             continue;

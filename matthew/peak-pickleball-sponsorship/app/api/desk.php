@@ -66,10 +66,12 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-11-28.1';   /* Remove asks "Don't contact them again" (ticked): del / contactdel take dnc */
+const BUILD = '2026-11-30.1';   /* 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
+/* the fixed parts of the data, fingerprinted as one (dataSlim, 30 Nov) */
+const SEED_KEYS = ['stages', 'path', 'reach', 'starters', 'questions', 'venues', 'venueNote', 'built', 'from', 'offer', 'better'];
 const RESEARCH_OK = ['data', 'note', 'site', 'scan', 'contact', 'contactedit', 'jvlist'];
 $LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 require __DIR__ . '/desk-store.php';
@@ -270,6 +272,10 @@ function handle(string $action, bool $isPost, array $body): array {
     }
     $ses = jread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['peakdesk'] ?? '')); $me = $ses[$tokH] ?? null;
     if (!$me) fail('Signed out.', 401);
+    /* 30 Nov (review item 5): a session ends on time (60 days, Matthew a year from his last use), not only at someone's next sign-in */
+    if ((int) ($me['at'] ?? 0) < time() - sesDays((string) ($me['name'] ?? '')) * 86400) {
+        unset($ses[$tokH]); jwrite('sessions.json', $ses); setcookie('peakdesk', '', ['expires' => 1, 'path' => '/']); fail('Signed out.', 401);
+    }
     /* Matthew stays signed in (2026-11-13: "i also need to stay logged in"): a year from his last use, renewed at most once a day */
     if (sesDays((string) $me['name']) > 60 && (int) ($me['at'] ?? 0) < time() - 86400) {
         $ses[$tokH]['at'] = time(); jwrite('sessions.json', $ses); sesCookie((string) $_COOKIE['peakdesk'], (string) $me['name'], time());
@@ -321,7 +327,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* the expo-only account (2026-11-13): the Expo leads and nothing else, read or write */
     if ($ROLE === 'expo' && !in_array($action, ['data', 'callink', 'myset', 'booklink', 'pushkey', 'pushsub', 'pushunsub', 'alertset', 'alerttest'], true) && $w !== 'expo') fail('This account is for the Expo leads only.', 403);
 
-    if ($action === 'data') return dataOut($ME, $ROLE);
+    if ($action === 'data') return dataSlim(dataOut($ME, $ROLE), $isPost ? $body : ['seedv' => (string) ($_GET['seedv'] ?? '')]);
     /* the Inbox (2026-11-20): sellers and admins; Claude Check may look (it is never marked read for it) and never acts */
     $INBOX = ['inbox', 'inboxone', 'inboxfile', 'inboxclaim', 'inboxdone', 'inboxattach', 'inboxreply', 'inboxback', 'inboxhide', 'inboxanswered'];
     if (in_array($action, $INBOX, true) && !in_array($ROLE, ['admin', 'seller'], true)) fail('The Inbox is for the sellers and admins.', 403);
@@ -585,6 +591,31 @@ function dataOut(string $ME, string $ROLE): array {
     if ($ROLE === 'outreach') { $S = otView('sponsor', $S, $ME); $X = otView('expo', $X, $ME); $base['outreach'] = otOut($ME); }
     if (inIsOwner($ME)) $base['otpl'] = otList(true);   /* the outreach scripts and Matthew's approve switch: his login only */
     return $base + ['sponsor' => $S, 'expo' => $X];
+}
+/* 30 Nov (review item 9): a save used to reload everything (about 650 KB: every card with its research, and the fixed lists). Now each card
+   carries a short fingerprint (_h) of exactly what this person is sent for it, and the page sends back the fingerprints it holds (POST data
+   {have: {sponsor: {id: h}, expo: {...}}, seedv}); the answer then carries only the cards that changed, plus every card's id in order
+   (ids, delta: 1). The fixed parts (the stages, the starter templates, the questions and venues, what Peak offers) carry one fingerprint
+   (seedv) and are left out when the page has them (seedSame: 1). Everything else is small and always sent. The answer is worked out from
+   the same dataOut as before, so a role's view (research, outreach, My leads hidden) is what is fingerprinted and nothing extra can leak.
+   A plain GET is the full answer, as before (with _h and seedv added). */
+function dataSlim(array $D, array $q): array {
+    $seed = []; foreach (['sponsor', 'expo'] as $w) if (isset($D[$w])) foreach (SEED_KEYS as $k) if (array_key_exists($k, $D[$w])) $seed[$w][$k] = $D[$w][$k];
+    $D['seedv'] = substr(md5((string) json_encode($seed, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), 0, 12);
+    $same = (string) ($q['seedv'] ?? '') === $D['seedv'];
+    $have = is_array($q['have'] ?? null) ? $q['have'] : null;
+    foreach (['sponsor', 'expo'] as $w) {
+        if (!isset($D[$w])) continue;
+        foreach ($D[$w]['recs'] as &$r) $r['_h'] = substr(md5((string) json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)), 0, 10);
+        unset($r);
+        if ($same) { foreach (SEED_KEYS as $k) unset($D[$w][$k]); $D[$w]['seedSame'] = 1; }
+        if ($have !== null && is_array($have[$w] ?? null)) {
+            $H = $have[$w]; $ids = []; $ch = [];
+            foreach ($D[$w]['recs'] as $r) { $ids[] = $r['id']; if ((string) ($H[$r['id']] ?? '') !== $r['_h']) $ch[] = $r; }
+            $D[$w]['recs'] = $ch; $D[$w]['ids'] = $ids; $D[$w]['delta'] = 1;
+        }
+    }
+    return $D;
 }
 /* the research account's view of a list (2026-11-21): the cards, without what only the sellers work with: tours (visitors' names and
    emails), message templates, the desk emails sent and the words of emails received (the Inbox's) */

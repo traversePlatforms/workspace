@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+if (!process.env.TZ) process.env.TZ = 'America/Denver';   /* 30 Nov: the cloud computer runs in UTC; after 5 pm Colorado time "today" here was tomorrow (two follow-up checks failed every evening) */
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PUB = path.resolve(HERE, '..', 'public');
@@ -616,6 +617,31 @@ try {
     L = await links(noMock); ok(L.base === 'https://traverseplatforms.com/peak-mail-31dc56', 'and the emails are back on traverseplatforms.com');
   }
 
+  /* 16b. 30 Nov (review item 3): an email's links keep working after the person leaves lists.json (a reply moves the company on). The
+     person is found from the log's own 'sent' row; opens and clicks still count; the booking and unsubscribe pages still open; nothing
+     about them is queued again. */
+  {
+    const LJ = path.join(DATA, 'lists.json'), keep = fs.readFileSync(LJ, 'utf8');
+    const P0 = JSON.parse(await php('$S = pmState(); $p = null; foreach ((pmJ("lists.json", ["lists" => []])["lists"] ?? []) as $k => $ps) foreach ($ps as $x) if (!$p && !empty($S["people"][$x["to"]]["sent"])) $p = $x + ["list" => $k]; echo json_encode($p);'));
+    const lj = JSON.parse(keep); for (const k of Object.keys(lj.lists)) lj.lists[k] = lj.lists[k].filter(p => p.to !== P0.to); fs.writeFileSync(LJ, JSON.stringify(lj));
+    const U = JSON.parse(await php('$r = getenv("RID"); echo json_encode(["p" => pmByRid($r), "r" => pmTrack("https://peakpickleball.us/sponsorship", $r, true), "o" => pmOpenUrl($r), "b" => pmBookUrl($r), "u" => pmUnsubUrl($r), "bad" => pmByRid("0000000000"), "blocked" => pmBlocked(pmState(), getenv("TO"))]);', { RID: P0.rid, TO: P0.to }));
+    ok(U.p.to === P0.to && U.p.past === true && U.p.list === P0.list && U.p.org === P0.org && U.p.company !== '' && Array.isArray(U.bad) && U.bad.length === 0, 'a person no longer on the lists is found by their link id from the sent row (past, same list, org and company); an unknown id is still nobody');
+    ok(/already emailed|suppressed/.test(U.blocked), 'and they stay blocked from the lists (' + U.blocked + ')');
+    const rel = u => u.replace(/^https?:\/\/[^/]+(\/peak-mail-31dc56)?/, '');
+    const n1 = events().length;
+    let g = await req('GET', rel(U.r), undefined, { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/120' });
+    ok(g.status === 302 && g.headers.location === 'https://peakpickleball.us/sponsorship' && events().slice(n1).some(e => (e.t === 'click' || e.t === 'scan') && e.to === P0.to), 'after leaving the list: a click on their email still counts and lands');
+    g = await req('GET', rel(U.o));
+    ok(g.status === 200 && events().slice(n1).some(e => e.t === 'open' && e.to === P0.to), 'after leaving the list: an open still counts');
+    g = await req('GET', rel(U.b));
+    ok((g.status === 302 || (g.status === 200 && !/That link did not work/.test(g.text))) && events().slice(n1).some(e => e.t === 'bookview' && e.to === P0.to), 'after leaving the list: their {book} link still opens the booking page (it said "That link did not work")');
+    g = await req('GET', rel(U.u));
+    ok(g.status === 200 && !/That link did not work/.test(g.text) && /Stop these emails|You are unsubscribed/.test(g.text), 'after leaving the list: the unsubscribe page still works for them');
+    const sentNow = events().filter(e => e.t === 'sent' && e.to === P0.to).length;
+    ok(sentNow === 1, 'and nobody was emailed by any of it (one sent row for them, as before)');
+    fs.writeFileSync(LJ, keep);
+  }
+
   /* 13. the address guard */
   ok((await api('settings', { s: { address: '[ADDRESS]' } })).status === 400, 'a placeholder address is refused');
   ok((await api('settings', { s: { rate: 31 } })).status === 400 && (await api('settings', { s: { rate: 20 } })).json.settings.rate === 20, 'rate capped at 30');
@@ -633,10 +659,15 @@ try {
       [{ t: 'sent', l: 'sponsors', to: 'a@example.com', at: H - 9000 }, { t: 'unsub', to: 'a@example.com', at: H - 8000 }, { t: 'suppress', to: 'a@example.com', why: 'x', at: H - 7000 }, { t: 'unsuppress', to: 'a@example.com', at: H - 6000 },
        { t: 'suppress', to: 'b@example.com', why: 'asked', at: H - 5000 }, { t: 'suppress', to: 'c@example.com', at: H - 5000 }, { t: 'unsuppress', to: 'c@example.com', at: H - 4000 }]);
     ok(sup === JSON.stringify(['unsubscribed', 'added by hand: asked', '', 'suppressed: unsubscribed']), 'adding an unsubscribed address by hand and taking it off again leaves the unsubscribe in place; a hand entry on its own still comes off (' + sup + ')');
-    const words = ['STOP', 'unsubscribe', 'Please stop', 'please unsubscribe', 'Please remove me', 'Hi, please remove us from your list', 'Stop sending these', 'No more emails please', 'please take us off your list', 'Thanks, stop',
-      'Sounds interesting, call me Thursday.', 'Please stop by the office', 'We could stop in next week', 'Thank you, please send more', 'Happy to chat, no more than 20 minutes'];
+    /* 30 Nov (review item 4): a table of real-world phrasings both ways (mail/tests/stop-phrasings.json): STOP, unsubscribe, remove me,
+       no more emails ... are STOP; "Stop by anytime", "Remove the Tuesday slot", "Not interested in sponsoring but ..." are not */
+    const ST = JSON.parse(fs.readFileSync(path.join(HERE, 'stop-phrasings.json'), 'utf8')), words = [...ST.yes, ...ST.no];
     const got = spawnSync('php', ['-r', 'require getenv("LIB"); $o = ""; foreach (json_decode(getenv("W"), true) as $w) $o .= pmIsStop($w) ? "1" : "0"; echo $o;'], { env: { ...ENV, LIB: path.join(PUB, 'lib.php'), PEAK_MAIL_DATA: D2, W: JSON.stringify(words) } }).stdout.toString();
-    ok(got === '111111111100000', 'STOP is read with a polite word first and with "us": Please stop, please unsubscribe, remove us, no more emails; ordinary replies are not (' + got + ')');
+    ok(words.length >= 60 && got.length === words.length, 'the STOP table ran (' + words.length + ' phrasings)');
+    const wrong = words.filter((w, i) => (got[i] === '1') !== (i < ST.yes.length));
+    ok(!wrong.length, 'STOP is read right on every phrasing of the table, ' + ST.yes.length + ' STOP and ' + ST.no.length + ' ordinary replies (wrong: ' + JSON.stringify(wrong) + ')');
+    for (const w of ['Stop by anytime', 'Remove the Tuesday slot']) ok(got[words.indexOf(w)] === '0', '"' + w + '" is an ordinary reply, not STOP');
+    for (const w of ['STOP', 'Please stop', 'Remove me', 'No more emails please', 'unsubscribe']) ok(got[words.indexOf(w)] === '1', '"' + w + '" is still STOP');
     const toH = run('foreach ([["Doe, Jane <x@y.example>", "a@b.example"], ["Zoë Ray", "z@b.example"], ["", "n@b.example"]] as [$n, $t]) foreach (explode("\r\n", pmMime(["to" => $t, "name" => $n, "subject" => "s", "body" => "b", "html" => "<p>b</p>", "fromHead" => "x <f@g.example>"])) as $l) if (str_starts_with($l, "To: ")) echo $l, "|";', H, []);
     ok(toH === 'To: "Doe, Jane x@y.example" <a@b.example>|To: =?UTF-8?B?' + Buffer.from('Zoë Ray').toString('base64') + '?= <z@b.example>|To: n@b.example|', 'the name in To: is quoted, so a comma or an address typed into a name is not a second mailbox (' + toH + ')');
     /* the log cannot be written: pmLog says so */

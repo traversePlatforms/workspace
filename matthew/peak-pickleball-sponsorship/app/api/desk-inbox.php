@@ -37,6 +37,11 @@
  * email's words or the sender's address, at most one every 10 minutes per person (the rest wait and go together), off by default. The
  * queue is alerts.json (alerts.lock); devices push-subs.json; the desk's own Web Push key push-vapid.json (0600, made the first time it is
  * needed and never replaced). Delivered by alertsFlush(): the 5-minute run, the hourly run, `php desk.php alerts`.
+ * 30 Nov (review item 8): delivery no longer holds alerts.lock while it talks to a push service or the mail helper (one slow phone, 10 s a
+ * device, used to keep every save that queues an alert waiting). The run takes the lock twice, briefly: once to pick what is due (and count
+ * the try), once to write what went. In between, nothing is locked but the run's own alerts-run.lock (one run at a time, so nothing goes
+ * twice). A push that fails is tried again on later runs only to the devices it missed (pdev), and an email heads-up the same, up to
+ * AL_TRIES; then it is dropped and the alerts log says so.
  *
  * My leads (2026-11-24, Matthew: "build the my leads section and just make sure responses that are from my emails come there and everything
  * else thats related to cai nneka brandon lance go to the inbox ... Also build in an option for me to send an email to the inbox"). He earns
@@ -67,6 +72,7 @@ const AL_GAP = 600;                 /* an email alert at most once every 10 minu
 const AL_KEEP = 3 * 86400;          /* an alert not delivered in 3 days is dropped */
 const AL_DEVICES = 6;               /* devices per person */
 const AL_FILE = 'alerts.json';
+const AL_TRIES = 6;                /* 30 Nov: a push or email heads-up that fails is tried again on the next runs, up to 6 times */
 
 function inTestEnv(string $k): string { return in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv($k) : ''; }
 function inNow(): int { $e = inTestEnv('DESK_NOW'); return ctype_digit($e) ? (int) $e : time(); }
@@ -788,11 +794,20 @@ function alVapid(bool $make = false): ?array {
     finally { flock($lk, LOCK_UN); fclose($lk); }
 }
 function alHttpOk(): bool { return inTestEnv('DESK_PUSH_ALLOW_HTTP') !== ''; }   /* the tests' push service is a plain listener on 127.0.0.1 */
+/* 30 Nov (review item 7): a device's push address must be one of the browsers' own push services (Chrome/Edge/Android: Google; Firefox:
+   Mozilla; Windows: WNS; Safari and iPhone: Apple), so a signed-in person cannot make the server post to a host of their choosing */
+const AL_PUSH_HOSTS = '/(^|\.)(fcm\.googleapis\.com|android\.googleapis\.com|push\.services\.mozilla\.com|notify\.windows\.com|push\.apple\.com)$/i';
+function alHostOk(string $endpoint): bool {
+    if (alHttpOk() && str_starts_with($endpoint, 'http://127.0.0.1')) return true;
+    $h = (string) parse_url($endpoint, PHP_URL_HOST);
+    return str_starts_with($endpoint, 'https://') && $h !== '' && (bool) preg_match(AL_PUSH_HOSTS, $h);
+}
 function alSubAdd(string $who, array $sub, string $device, bool $phone): array {
     require_once __DIR__ . '/webpush.php';
     $chk = $sub; $ep = (string) ($sub['endpoint'] ?? '');
     if (alHttpOk() && str_starts_with($ep, 'http://127.0.0.1')) $chk['endpoint'] = 'https://' . substr($ep, 7);
     if (($e = webpushSubscriptionError($chk)) !== null) return ['ok' => false, 'error' => 'This device’s alert sign-up is not usable (' . $e . ').'];
+    if (!alHostOk($ep)) return ['ok' => false, 'error' => 'This device’s alert sign-up is not usable (its push address is not a browser push service).'];
     $h = substr(hash('sha256', $ep), 0, 16);
     $lk = fopen(DATA_DIR . '/push-subs.lock', 'c'); flock($lk, LOCK_EX);
     try {
@@ -820,23 +835,27 @@ function alOut(string $me): array {
     return alPrefs($me) + ['devices' => $d, 'addr' => alAddr($me)];
 }
 /** one push to every device of one person: the number it reached */
-function alPush(string $who, string $text, string $url, string $tag): int {
-    $subs = alDevices($who); if (!$subs) return 0;
-    $v = alVapid(false); if (!$v) return 0;
+function alPush(string $who, string $text, string $url, string $tag): int { return alPushTo($who, $text, $url, $tag)['n']; }
+/** one push to a person's devices (all, or only the ids in $only): ['n' => reached, 'failed' => ids that should be tried again]; a device
+    the push service says is gone (404/410) is taken off and not retried */
+function alPushTo(string $who, string $text, string $url, string $tag, ?array $only = null): array {
+    $subs = array_filter(alDevices($who), fn($s) => alHostOk((string) ($s['sub']['endpoint'] ?? ''))); if ($only !== null) $subs = array_intersect_key($subs, array_flip($only));
+    if (!$subs) return ['n' => 0, 'failed' => []];
+    $v = alVapid(false); if (!$v) return ['n' => 0, 'failed' => []];
     require_once __DIR__ . '/webpush.php';
     $payload = (string) json_encode(['title' => 'Peak desk', 'body' => $text, 'url' => $url, 'tag' => $tag, 'at' => inNow()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
     $opts = ['urgency' => 'high', 'topic' => substr((string) preg_replace('/[^A-Za-z0-9_-]/', '', $tag), 0, 32) ?: 'peakdesk', 'timeout' => 10] + (alHttpOk() ? ['allowHttp' => true] : []);
-    $n = 0; $gone = []; $ok = [];
+    $n = 0; $gone = []; $ok = []; $failed = [];
     foreach ($subs as $h => $s) {
         $r = webpushSend((array) $s['sub'], $payload, $v, 86400, $opts);
-        if ($r['ok']) { $n++; $ok[] = $h; } elseif ($r['gone']) $gone[] = $h; else error_log('peak desk push failed (' . mb_substr((string) ($s['device'] ?? ''), 0, 30) . '): ' . mb_substr((string) $r['error'], 0, 160));
+        if ($r['ok']) { $n++; $ok[] = $h; } elseif ($r['gone']) $gone[] = $h; else { $failed[] = (string) $h; error_log('peak desk push failed (' . mb_substr((string) ($s['device'] ?? ''), 0, 30) . '): ' . mb_substr((string) $r['error'], 0, 160)); }
     }
     if ($gone || $ok) {
         $lk = fopen(DATA_DIR . '/push-subs.lock', 'c'); flock($lk, LOCK_EX);
         try { $a = alSubs(); foreach ($gone as $h) unset($a[$h]); foreach ($ok as $h) if (isset($a[$h])) $a[$h]['ok'] = time(); jwrite('push-subs.json', $a); }
         finally { flock($lk, LOCK_UN); fclose($lk); }
     }
-    return $n;
+    return ['n' => $n, 'failed' => $failed];
 }
 /** one email through the server's own mailbox (desk-mail.php, its own process); DESK_MAIL_FILE catches it in the tests */
 function alMail(string $to, string $subject, string $body): array {
@@ -857,41 +876,93 @@ function alMailText(array $items): array {
         . "\n\nYou get this because you turned on email alerts in the Peak desk (More, My email & booking link). Turn them off there.";
     return ['subject' => $subject, 'body' => $body];
 }
-/** deliver what is due: pushes now (outside quiet hours), the email heads-up at most every 10 minutes per person. Returns counts. */
+/** deliver what is due: pushes now (outside quiet hours), the email heads-up at most every 10 minutes per person. Returns counts.
+    Three steps (30 Nov): pick under alerts.lock, deliver with no lock held, write the outcome under alerts.lock. An alert queued while a
+    delivery is under way waits for the next run; the queue is matched by key and person, never by position. */
 function alertsFlush(?int $now = null): array {
-    $now ??= inNow(); $out = ['push' => 0, 'mail' => 0, 'held' => 0, 'dropped' => 0];
+    $now ??= inNow(); $out = ['push' => 0, 'mail' => 0, 'held' => 0, 'dropped' => 0, 'retry' => 0, 'failed' => 0];
     $run = fopen(DATA_DIR . '/alerts-run.lock', 'c'); if (!$run || !flock($run, LOCK_EX | LOCK_NB)) return $out + ['busy' => 1];
+    $id = fn(array $x) => $x['k'] . "\x1f" . $x['who'];
     try {
-        alEdit(function (array $A) use ($now, &$out) {
+        /* 1. what is due, per person (the lock is held only while alerts.json is read and written) */
+        $plan = [];
+        alEdit(function (array $A) use ($now, &$out, &$plan, $id) {
             $by = []; foreach ($A['q'] as $i => $x) $by[$x['who']][] = $i;
             foreach ($by as $who => $ix) {
                 $P = alPrefs($who); $push = []; $mail = [];
-                foreach ($ix as $i) { $x = $A['q'][$i]; if ($x['at'] < $now - AL_KEEP) { $A['q'][$i]['push'] = $A['q'][$i]['mail'] = 1; $out['dropped']++; continue; } if (!$x['push']) $push[] = $i; if (!$x['mail']) $mail[] = $i; }
+                foreach ($ix as $i) {
+                    $x = $A['q'][$i];
+                    if ($x['at'] < $now - AL_KEEP) { $A['q'][$i]['push'] = $A['q'][$i]['mail'] = 1; $out['dropped']++; continue; }
+                    if (!$x['push'] && (int) ($x['pnext'] ?? 0) <= $now) $push[] = $i;
+                    if (!$x['mail'] && (int) ($x['mnext'] ?? 0) <= $now) $mail[] = $i;
+                }
                 if (($push || $mail) && $P['quiet'] && alQuiet($now)) { $out['held'] += count(array_unique(array_merge($push, $mail))); continue; }
+                $pl = ['push' => [], 'mail' => null];
                 if ($push) {
-                    $it = array_map(fn($i) => $A['q'][$i], $push); $n = count($it);
-                    $text = $n === 1 ? $it[0]['text'] : $n . ' new: ' . implode('; ', array_slice(array_values(array_unique(array_map(fn($x) => $x['text'], $it))), 0, 3));
-                    $url = $n === 1 ? $it[0]['url'] : (count(array_filter($it, fn($x) => $x['kind'] === 'inbox')) ? './#inbox' : $it[0]['url']);
-                    if (alDevices($who)) $out['push'] += alPush($who, $text, $url, $n === 1 ? substr(sha1($it[0]['k']), 0, 12) : 'peakdesk');
-                    foreach ($push as $i) $A['q'][$i]['push'] = 1;
+                    if (!alDevices($who)) { foreach ($push as $i) $A['q'][$i]['push'] = 1; }   /* no device: nothing to deliver */
+                    else {
+                        /* a retry goes only to the devices it missed; first tries go together, as one batch */
+                        $groups = []; foreach ($push as $i) $groups[isset($A['q'][$i]['pdev']) ? implode(',', (array) $A['q'][$i]['pdev']) : '*'][] = $i;
+                        foreach ($groups as $g => $gi) {
+                            $it = array_map(fn($i) => $A['q'][$i], $gi); $n = count($it);
+                            $text = $n === 1 ? $it[0]['text'] : $n . ' new: ' . implode('; ', array_slice(array_values(array_unique(array_map(fn($x) => $x['text'], $it))), 0, 3));
+                            $url = $n === 1 ? $it[0]['url'] : (count(array_filter($it, fn($x) => $x['kind'] === 'inbox')) ? './#inbox' : $it[0]['url']);
+                            $pl['push'][] = ['ids' => array_map($id, $it), 'text' => $text, 'url' => $url, 'tag' => $n === 1 ? substr(sha1($it[0]['k']), 0, 12) : 'peakdesk', 'only' => $g === '*' ? null : explode(',', $g)];
+                            foreach ($gi as $i) $A['q'][$i]['ptry'] = (int) ($A['q'][$i]['ptry'] ?? 0) + 1;
+                        }
+                    }
                 }
                 if ($mail) {
                     $addr = $P['email'] ? alAddr($who) : '';
                     if ($addr === '') { foreach ($mail as $i) $A['q'][$i]['mail'] = 1; }
                     elseif ((int) ($A['mailLast'][$who] ?? 0) <= $now - AL_GAP) {
-                        $m = alMailText(array_map(fn($i) => $A['q'][$i], $mail)); $r = alMail($addr, $m['subject'], $m['body']);
-                        if (!empty($r['ok'])) { $out['mail']++; $A['mailLast'][$who] = $now; foreach ($mail as $i) $A['q'][$i]['mail'] = 1; }
-                        else error_log('peak desk email alert not sent: ' . mb_substr((string) ($r['stage'] ?? ''), 0, 120));
+                        $pl['mail'] = ['ids' => array_map(fn($i) => $id($A['q'][$i]), $mail), 'to' => $addr] + alMailText(array_map(fn($i) => $A['q'][$i], $mail));
+                        foreach ($mail as $i) $A['q'][$i]['mtry'] = (int) ($A['q'][$i]['mtry'] ?? 0) + 1;
                     } else $out['held'] += count($mail);
+                }
+                if ($pl['push'] || $pl['mail']) $plan[$who] = $pl;
+            }
+            $A['q'] = array_values(array_filter($A['q'], fn($x) => !($x['push'] && $x['mail'])));
+            return $A;
+        });
+        if (!$plan) return $out;
+        /* 2. deliver, nothing locked but this run */
+        $res = [];
+        foreach ($plan as $who => $pl) {
+            foreach ($pl['push'] as $j => $pp) { $r = alPushTo((string) $who, $pp['text'], $pp['url'], $pp['tag'], $pp['only']); $out['push'] += $r['n']; $res[$who]['push'][$j] = $r['failed']; }
+            if ($pl['mail']) { $r = alMail($pl['mail']['to'], $pl['mail']['subject'], $pl['mail']['body']); $res[$who]['mail'] = !empty($r['ok']);
+                if (!empty($r['ok'])) $out['mail']++; else error_log('peak desk email alert not sent: ' . mb_substr((string) ($r['stage'] ?? ''), 0, 120)); }
+        }
+        /* 3. what went (by key and person: alerts queued meanwhile are untouched) */
+        alEdit(function (array $A) use ($now, &$out, $plan, $res, $id) {
+            $at = []; foreach ($A['q'] as $i => $x) $at[$id($x)] = $i;
+            foreach ($plan as $who => $pl) {
+                foreach ($pl['push'] as $j => $pp) {
+                    $failed = $res[$who]['push'][$j] ?? [];
+                    foreach ($pp['ids'] as $k) { if (!isset($at[$k])) continue; $i = $at[$k];
+                        if (!$failed) { $A['q'][$i]['push'] = 1; unset($A['q'][$i]['pdev'], $A['q'][$i]['pnext']); continue; }
+                        if ((int) ($A['q'][$i]['ptry'] ?? 0) >= AL_TRIES) { $A['q'][$i]['push'] = 1; $out['failed']++; continue; }
+                        $A['q'][$i]['pdev'] = array_values($failed); $A['q'][$i]['pnext'] = $now + 120 * (int) $A['q'][$i]['ptry']; $out['retry']++;
+                    }
+                }
+                if ($pl['mail']) {
+                    $ok = !empty($res[$who]['mail']); if ($ok) $A['mailLast'][$who] = $now;
+                    foreach ($pl['mail']['ids'] as $k) { if (!isset($at[$k])) continue; $i = $at[$k];
+                        if ($ok) { $A['q'][$i]['mail'] = 1; unset($A['q'][$i]['mnext']); continue; }
+                        if ((int) ($A['q'][$i]['mtry'] ?? 0) >= AL_TRIES) { $A['q'][$i]['mail'] = 1; $out['failed']++; continue; }
+                        $A['q'][$i]['mnext'] = $now + 120 * (int) $A['q'][$i]['mtry']; $out['retry']++;
+                    }
                 }
             }
             $A['q'] = array_values(array_filter($A['q'], fn($x) => !($x['push'] && $x['mail'])));
             foreach ($A['mailLast'] as $k => $t) if ($t < $now - 86400) unset($A['mailLast'][$k]);
             return $A;
         });
-    } finally { flock($run, LOCK_UN); fclose($run); }
-    try { if (function_exists('lkKick') && lkKick()) $out['lookups'] = 1; } catch (Throwable $e) { error_log('peak desk look-up kick: ' . $e->getMessage()); }   /* companies just added (2026-11-24) */
-    if ($out['push'] || $out['mail']) @file_put_contents(DATA_DIR . '/alerts.log', date('Y-m-d H:i', $now) . ' push ' . $out['push'] . ', email ' . $out['mail'] . ($out['held'] ? ', held ' . $out['held'] : '') . "\n", FILE_APPEND | LOCK_EX);
+    } finally {
+        flock($run, LOCK_UN); fclose($run);
+        try { if (function_exists('lkKick') && lkKick()) $out['lookups'] = 1; } catch (Throwable $e) { error_log('peak desk look-up kick: ' . $e->getMessage()); }   /* companies just added (2026-11-24) */
+        if ($out['push'] || $out['mail'] || $out['failed']) @file_put_contents(DATA_DIR . '/alerts.log', date('Y-m-d H:i', $now) . ' push ' . $out['push'] . ', email ' . $out['mail'] . ($out['held'] ? ', held ' . $out['held'] : '') . ($out['retry'] ? ', to try again ' . $out['retry'] : '') . ($out['failed'] ? ', gave up ' . $out['failed'] : '') . "\n", FILE_APPEND | LOCK_EX);
+    }
     return $out;
 }
 /** a test alert to my own devices, now (More, Send me a test alert) */

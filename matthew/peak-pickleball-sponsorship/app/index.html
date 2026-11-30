@@ -376,7 +376,11 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
 }
 @media print{@page{size:letter;margin:.5in} html,body{background:#fff!important;color:#111} .bar,.printbar,.toast,.ubar,.tabs{display:none!important} main{padding:0;max-width:none} .paper{box-shadow:none;padding:0;max-width:none}}
 /* finger-sized targets on touch screens (device QA D2/D3, 2026-10-27): at least 40 px tall; desktop density unchanged */
-@media (pointer:coarse),(max-width:640px){.chips button,.world button,.seg button,.btn,.btn.small,.qb button{min-height:40px}.fu button{min-height:34px}.who .lnk,#signout{min-height:40px;padding:0 6px}.tabs button{min-height:48px}}
+@media (pointer:coarse),(max-width:640px){.chips button,.world button,.seg button,.btn,.btn.small,.qb button{min-height:44px}.fu button{min-height:40px}.who .lnk,#signout{min-height:44px;padding:0 6px}.tabs button{min-height:48px}
+  /* 30 Nov polish: every control a finger uses is at least 44px to hit (Apple's and Google's guidance); small round buttons keep their size and get a bigger invisible hit area */
+  .ownsel,.schednav button,.schedjump button,.schedpick,.perseg button,.nxtouch button{min-height:44px}.ibtn,.lookbtn{position:relative}.ibtn::after,.lookbtn::after{content:'';position:absolute;inset:-10px}.lookbtn::after{inset:-5px}}
+/* 30 Nov polish: on a phone the J.A.R.V.I.S. button sat on top of More in the bottom bar; it now sits just above the bar */
+@media (max-width:640px){body .jvfab{bottom:calc(76px + env(safe-area-inset-bottom));right:12px;width:52px;height:52px}}
 .perseg{display:inline-flex;gap:0;vertical-align:middle;flex:none}.blk>.bh .perseg{margin-left:auto}.perh{display:flex;align-items:center;justify-content:space-between;gap:8px 12px;flex-wrap:wrap}.perh h2{margin-right:auto}.mnote{padding:0 16px 12px;font-size:12px;color:var(--soft)}.tb.mt td.n,.tb.mt th.n{white-space:nowrap}@media print{.perseg{display:none}}.perseg button{font:inherit;font-size:13px;padding:4px 12px;border:1px solid var(--line,#ccd);background:transparent;color:inherit;cursor:pointer}.perseg button:first-child{border-radius:8px 0 0 8px}.perseg button:last-child{border-radius:0 8px 8px 0;border-left:0}.perseg button.on{background:#1f5fad;color:#fff;border-color:transparent}
 /* 2026-11-25 redesign: five tabs, folding tiles, the (i) button, quick contacting, the week of tours, More as a menu */
 .shead h1{margin:0}.shtop>.ibtn{margin-right:auto}
@@ -438,7 +442,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
 .tday{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}.tday.now{border-color:var(--acc)}.tday.lit{box-shadow:0 0 0 3px var(--acc)}
 .tdh{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--chip)}.tdh b{font:700 14px var(--disp)}.tdh .tag{margin:0}.tdn{margin-left:auto;font-size:12.5px;color:var(--soft)}
 .tday.free .tdn{color:var(--soft);font-weight:400}
-.tdh[role=button]{cursor:pointer;user-select:none}.tdh .chev{margin-left:4px}.tday.shut .tdh .chev{transform:rotate(-45deg);margin-top:0}.tdempty{padding:10px 14px;color:var(--soft);font-size:13px}
+.tdh[role=button]{cursor:pointer;user-select:none;min-height:44px}.tdh .chev{margin-left:4px}.tday.shut .tdh .chev{transform:rotate(-45deg);margin-top:0}.tdempty{padding:10px 14px;color:var(--soft);font-size:13px}
 .trow{border-top:1px solid var(--line)}.trow.open{background:var(--accent2)}
 .trh{display:grid;grid-template-columns:76px minmax(0,1fr);gap:10px;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:10px 14px;align-items:start}
 .trh:hover{background:var(--accent2)}.ttime{font:800 14px var(--disp);color:var(--accInk);padding-top:1px}
@@ -467,7 +471,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   .nextc{padding:12px 13px}.nxname{font-size:19px}
   .qc{flex-direction:column;justify-content:center;gap:3px;padding:8px 4px;text-align:center;min-height:58px}.qc .qt{justify-items:center}.qc small{max-width:100%}
   .detail .qcall{top:-14px}
-  .nxtouch button{min-height:38px}
+  .nxtouch button{min-height:44px}
   .trh{grid-template-columns:64px minmax(0,1fr);padding:10px 12px}.schednav button{padding:8px 9px;font-size:12.5px}.schednav b{font-size:13.5px}
   .shtop .btn.small{padding:6px 10px}
   .p5>.bh{flex-wrap:nowrap}.p5>.bh>span{flex-basis:auto}.p5>.bh>span.chev{flex:none}
@@ -486,13 +490,13 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   <nav class="tabs" id="tabs"></nav>
   <div class="who"><button class="lookbtn" id="lookbtn" type="button"></button><span id="whoAv"></span><span id="whoName"></span><button class="lnk" id="signout" type="button">Sign out</button></div>
 </div>
-<main id="main"></main>
+<main id="main"><div class="empty" role="status">Loading the desk…</div></main>
 <div class="toast" id="toast" hidden></div>
 <script src="jv-chat.js"></script>   <!-- J.A.R.V.I.S. (2026-11-21): the chat, one file shared with the post calendar (shared/jv-chat/jv-chat.js) -->
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-28.1';
+  var BUILD = '2026-11-30.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -645,7 +649,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     b.addEventListener('submit', function (ev) { ev.preventDefault(); go.disabled = true; api('signin', { code: i.value }).then(function (j) { go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That did not work.'; return; } load(); }).catch(function () { go.disabled = false; er.textContent = 'No connection.'; }); });
     main.appendChild(b); setTimeout(function () { i.focus(); }, 30);
   }
-  $('signout').addEventListener('click', function () { api('signout', {}).then(function () { S.data = null; if (window.JVChat) JVChat.unmount(); signin(); }); });
+  $('signout').addEventListener('click', function () { seedDrop(); api('signout', {}).then(function () { S.data = null; if (window.JVChat) JVChat.unmount(); signin(); }); });
   $('brandMk').innerHTML = MARK;   /* fixed markup */
   /* light or dark in one tap, kept on this device (dark is the default) */
   var isLight = function () { return document.documentElement.getAttribute('data-theme') === 'light'; };
@@ -653,10 +657,43 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   $('lookbtn').addEventListener('click', function () { try { localStorage.setItem('peakdesk.theme', isLight() ? 'dark' : 'light'); } catch (e) {} if (window.__lookApply) window.__lookApply(); paintLook(); if (S.data && S.tab === 'more' && subOf('more') === 'look') draw(); });
   window.__lookChanged = function () { paintLook(); };
   paintLook();
-  function load(then) {
-    return api('data').then(function (j) {
+  /* 30 Nov (review item 9): after a save only what changed comes back. The page sends the fingerprint (_h) of each card it holds and of the
+     fixed parts (seedv); the answer has the changed cards and every id in order. If anything does not add up, the full load runs. The fixed
+     parts are also kept on this device between visits (not the cards, nothing personal), and cleared at Sign out. */
+  var SEEDK = ['stages', 'path', 'reach', 'starters', 'questions', 'venues', 'venueNote', 'built', 'from', 'offer', 'better'];
+  var seedKey = function (n) { return 'peakdesk.seed.' + String(n || '').toLowerCase(); };
+  var seedLocal = function () { try { var n = localStorage.getItem('peakdesk.who'); var x = n && JSON.parse(localStorage.getItem(seedKey(n)) || 'null'); return x && x.v ? x : null; } catch (e) { return null; } };
+  var seedKeep = function (j) { try { var x = { v: j.seedv }; ['sponsor', 'expo'].forEach(function (w) { if (!j[w]) return; x[w] = {}; SEEDK.forEach(function (k) { if (k !== 'offer' && k !== 'better' && k in j[w]) x[w][k] = j[w][k]; }); });
+    if (j.me.role === 'admin') { x.v = ''; }   /* an admin's fixed parts carry Peak's figures (offer, better): those stay off the device */
+    localStorage.setItem('peakdesk.who', j.me.name); localStorage.setItem(seedKey(j.me.name), JSON.stringify(x)); } catch (e) {} };
+  var seedDrop = function () { try { var n = localStorage.getItem('peakdesk.who'); if (n) localStorage.removeItem(seedKey(n)); localStorage.removeItem('peakdesk.who'); } catch (e) {} };
+  /* put a slim answer together with what the page holds; false when it cannot (then the full load runs) */
+  function mergeSlim(j, old) {
+    var ok = true;
+    ['sponsor', 'expo'].forEach(function (w) {
+      var X = j[w]; if (!X || !ok) return; var O = old && old[w];
+      if (X.seedSame) { var src = O || ((seedLocal() || {})[w]); if (!src) { ok = false; return; } SEEDK.forEach(function (k) { if (!(k in X) && src && k in src) X[k] = src[k]; }); delete X.seedSame; }
+      if (X.delta) {
+        if (!O) { ok = false; return; }
+        var by = {}; O.recs.forEach(function (r) { by[r.id] = r; }); X.recs.forEach(function (r) { by[r.id] = r; });
+        var out = []; for (var i = 0; i < X.ids.length; i++) { var r = by[X.ids[i]]; if (!r) { ok = false; return; } out.push(r); }
+        X.recs = out; delete X.ids; delete X.delta;
+      }
+    });
+    return ok;
+  }
+  function dataCall(slim) {
+    if (!slim || !S.data) { var L = seedLocal(); return api('data' + (L ? '&seedv=' + encodeURIComponent(L.v) : '')); }
+    var have = {}; ['sponsor', 'expo'].forEach(function (w) { var X = S.data[w]; if (!X) return; var m = {}; X.recs.forEach(function (r) { if (r._h) m[r.id] = r._h; }); have[w] = m; });
+    return api('data', { have: have, seedv: S.data.seedv || '' });
+  }
+  function load(then, slim) {
+    var old = S.data;
+    return dataCall(slim).then(function (j) {
       if (j._status === 401) return signin();
-      if (!j.ok) { main.textContent = ''; main.appendChild(el('div', 'empty', j.error || 'Could not load.')); return; }
+      if (!j.ok) { if (slim) return load(then); loadFail(j.error || 'The desk could not load.'); return; }
+      if (!mergeSlim(j, old)) return slim ? load(then) : (seedDrop(), load(then, false));
+      if (!slim) seedKeep(j);
       S.data = j; $('bar').hidden = false; $('ubar').hidden = !j.build || j.build === BUILD;
       $('whoName').textContent = j.me.name + (j.me.role === 'admin' ? ' (admin)' : j.me.role === 'research' ? ' (look-ups)' : j.me.role === 'outreach' ? ' (for Matthew)' : '');
       $('whoAv').textContent = ''; $('whoAv').appendChild(avatar(j.me.name, 'lg'));
@@ -665,11 +702,13 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       if (S.owner !== 'all' && S.owner !== 'mine' && S.owner !== 'open' && W().owners.indexOf(S.owner) < 0) S.owner = 'all';
       bar(); if (!then) remember(); (then || draw)();
       jvMount();
-    }).catch(function () { main.textContent = ''; main.appendChild(el('div', 'empty', 'No connection. Try again when you have signal.')); });
+    }).catch(function () { if (slim && S.data) { toast('Saved. The screen could not refresh: no connection.', 'Try again', function () { load(then, true); }); return; } loadFail('No connection. Try again when you have signal.'); });
   }
+  /* 30 Nov polish: a failed first load says so with a Try again button (it used to leave only the words) */
+  function loadFail(msg) { main.textContent = ''; var b = el('div', 'empty', msg + ' '), t = el('button', 'btn small', 'Try again'); t.type = 'button'; t.addEventListener('click', function () { main.textContent = ''; main.appendChild(el('div', 'empty', 'Loading the desk…')); load(); }); b.appendChild(t); main.appendChild(b); }
   function save(action, body, msg, keep) {
     if (body && !body.world && ['packages', 'pl', 'settings', 'callink'].indexOf(action) < 0) body.world = S.world;
-    return api(action, body, keep).then(function (j) { if (j._status === 401) { signin('Signed out. Enter your code again.'); return j; } if (!j.ok) { if (!(j._status === 409 && j.dupes)) toast(j.error || 'Not saved.'); return j; } if (msg) toast(msg); return new Promise(function (res) { load(function () { draw(); res(j); }); }); })
+    return api(action, body, keep).then(function (j) { if (j._status === 401) { signin('Signed out. Enter your code again.'); return j; } if (!j.ok) { if (!(j._status === 409 && j.dupes)) toast(j.error || 'Not saved.'); return j; } if (msg) toast(msg); return new Promise(function (res) { load(function () { draw(); res(j); }, true); }); })
       .catch(function () { toast('No connection. Not saved.'); return {}; });
   }
 
@@ -1082,7 +1121,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     var names = Object.keys(T || {}).filter(function (n) { return n !== 'Claude Check' && n !== 'Peak email'; }), max = 1;
     var tot = function (a) { return (a.calls || 0) + (a.emails || 0) + (a.texts || 0) + (a.other || 0); };
     names.forEach(function (n) { max = Math.max(max, tot(T[n])); }); names.sort(function (a, b) { return tot(T[b]) - tot(T[a]); });
-    if (!names.length) { into.appendChild(el('div', 'empty', 'Nothing logged this week yet.')); return; }
+    if (!names.length) { into.appendChild(el('div', 'empty', 'Nothing logged ' + (PER().k === 'month' ? 'this month' : 'this week') + ' yet.')); return; }   /* 30 Nov: it said "this week" with Month picked */
     names.forEach(function (n) {
       var a = T[n], p = el('div', 'pp'); p.appendChild(avatar(n)); p.appendChild(el('span', 'pn', n === me() ? 'You' : first(n)));
       var bar = el('div', 'pbar'); [['calls', 'blue', (a.calls || 0) - (a.vms || 0)], ['vms', 'indigo', a.vms || 0], ['emails', 'violet', a.emails || 0], ['texts', 'teal', a.texts || 0], ['other', 'amber', a.other || 0]].forEach(function (x) { if (!x[2]) return; var i = el('i', 'h-' + x[1]); i.style.width = (x[2] / max * 100) + '%'; i.title = x[2] + ' ' + x[0]; bar.appendChild(i); });
@@ -2116,7 +2155,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       if (!j.ok) toast(j.error || 'Could not look them up.');
       else if (hunter) toast(j.found ? 'Hunter found ' + plural(j.found, 'person') : 'Hunter found nobody there (free)');
       else { var s = j.scan; toast(!s.site ? 'Checked the phone’s source page' : !s.ok ? 'Their website could not be read: ' + s.err : 'Found ' + plural(s.phones.length, 'phone') + ', ' + plural(s.emails.length, 'email') + (s.addr ? ' and the address' : '')); }
-      load();
+      load(null, true);
     }).catch(function () { toast('No connection.'); if (btn) btn.disabled = false; });
   }
 
@@ -2616,7 +2655,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       body.appendChild(acts);
       if (theirs) body.appendChild(el('div', 'fuhint inlock', it.claim.by + ' is answering this. ' + (isAdmin() ? 'Only they can answer it until it is released: Release it, or Take it over to answer it yourself.' : 'Ask ' + (/^matthew\b/i.test(it.claim.by) ? 'Matthew' : it.claim.by + ' or Matthew') + ' to release it.')));
       var pane = el('div', 'inpane'); body.appendChild(pane);
-      var after = function (msg) { if (msg) toast(msg); load(function () { draw(); }); };
+      var after = function (msg) { if (msg) toast(msg); load(function () { draw(); }, true); };
       var claim = function (b, on, take, msg) { b.disabled = true; return api('inboxclaim', { iid: it.iid, on: on, take: !!take }).then(function (x) { b.disabled = false; if (!x.ok) { toast(x.error || 'Not saved.'); return; } after(msg); }); };
       if (kb) kb.addEventListener('click', function () {
         if (theirs && !confirm(it.claim.by + ' is answering this. Take it over? Then only you can answer it.')) return;
@@ -2631,7 +2670,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       if (bk) bk.addEventListener('click', function () { back(bk); });
       var answered = function (b, on) { b.disabled = true; return api('inboxanswered', { iid: it.iid, on: on }).then(function (x) {
         b.disabled = false; if (!x.ok) { toast(x.error || 'Not saved.'); return; }
-        if (on) { load(function () { draw(); }); toast('Marked as answered: it is under Waiting on them', 'Undo', function () { api('inboxanswered', { iid: it.iid, on: false }).then(function (y) { after(y.ok ? 'Undone: not marked as answered' : (y.error || 'Not saved.')); }); }); }
+        if (on) { load(function () { draw(); }, true); toast('Marked as answered: it is under Waiting on them', 'Undo', function () { api('inboxanswered', { iid: it.iid, on: false }).then(function (y) { after(y.ok ? 'Undone: not marked as answered' : (y.error || 'Not saved.')); }); }); }
         else after('Undone: not marked as answered'); }); };
       if (ma) ma.addEventListener('click', function () { if (confirm('Mark this as answered? Use it when you answered them outside the desk (Outlook, your phone or a call). It moves to Waiting on them' + (it.claim ? '.' : ' and is claimed for you.'))) answered(ma, true); });
       if (mu) mu.addEventListener('click', function () { answered(mu, false); });
@@ -2640,7 +2679,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
         api('inboxhide', { iid: it.iid, on: on }).then(function (x) {
           hb.disabled = false; if (!x.ok) { toast(x.error || 'Not saved.'); return; }
           var bn = (x.bounce || []).map(function (y) { return y.how === 'no card' ? 'the bounce to ' + y.to + ' is on no card (kept under Removed)' : 'the bounce to ' + y.to + ' is on ' + y.name + '’s card'; }).join('; ');
-          load(function () { draw(); });
+          load(function () { draw(); }, true);
           if (on) toast('Removed' + (bn ? ': ' + bn : ''), 'Undo', function () { api('inboxhide', { iid: it.iid, on: false }).then(function () { after('Put back'); }); }); else toast('Put back on Other');
         });
       });
@@ -2790,7 +2829,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       if (it.answered) body.appendChild(el('div', 'tmline', 'Answered outside the desk by ' + it.answered.by + ', ' + when(it.answered.at)));
       (it.ev || []).forEach(function (e) { body.appendChild(el('div', 'myev', evText(e))); });
       if (sent && it.claim) body.appendChild(el('div', 'myev', it.claim.by + ' is answering it.'));
-      var after = function (msg) { if (msg) toast(msg); load(function () { draw(); }); };
+      var after = function (msg) { if (msg) toast(msg); load(function () { draw(); }, true); };
       var acts = el('div', 'acts'), pane = el('div', 'inpane');
       var mk = function (t, act, cls) { var b = el('button', cls || 'btn small ghost', t); b.type = 'button'; b.setAttribute('data-act', act); acts.appendChild(b); return b; };
       if (sent) {
@@ -2882,7 +2921,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     var tst = el('button', null, 'Send me a test alert'); tst.type = 'button'; tst.setAttribute('data-act', 'pushtest'); row.appendChild(tst); c.appendChild(row);
     c.appendChild(el('small', null, 'iPhone: only from the desk added to the Home Screen (Safari, Share, Add to Home Screen), iOS 16.4 or later.'));
     var devs = el('div', 'indevs'); c.appendChild(devs);
-    (A.devices || []).forEach(function (d) { var x = el('div', 'tmline', d.device + ' · on since ' + ago(d.at) + (d.ok ? ' · last alert ' + ago(d.ok) : '')); var rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.addEventListener('click', function () { api('pushunsub', { id: d.id }).then(function () { load(function () { draw(); }); }); }); x.appendChild(rm); devs.appendChild(x); });
+    (A.devices || []).forEach(function (d) { var x = el('div', 'tmline', d.device + ' · on since ' + ago(d.at) + (d.ok ? ' · last alert ' + ago(d.ok) : '')); var rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.addEventListener('click', function () { api('pushunsub', { id: d.id }).then(function () { load(function () { draw(); }, true); }); }); x.appendChild(rm); devs.appendChild(x); });
     var f = el('div', 'form'); c.appendChild(f);
     var box = function (k, label, val) { var lb = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!val; cb.setAttribute('data-al', k); lb.appendChild(cb); lb.appendChild(document.createTextNode(' ' + label)); lb.style.cssText = 'display:block;margin:6px 0;font-size:13.5px'; f.appendChild(lb); return cb; };
     var cMine = box('mine', 'Replies on my companies', A.mine), cIn = box('inbox', 'New Inbox mail (replies to the Peak email, and new emails to partnerships@)', A.inbox);
@@ -2899,7 +2938,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       st.textContent = here ? 'On for this device.' : !pushOk() ? (isIos() && !standalone() ? PUSHSAY.ios : PUSHSAY.unsupported) : 'Off on this device.';
       on.onclick = function () {
         on.disabled = true;
-        (here ? pushOff().then(function () { return 'off'; }) : pushOn()).then(function (r) { on.disabled = false; if (r === 'on' || r === 'off') { toast(r === 'on' ? 'Alerts are on for this device' : 'Alerts are off for this device'); load(function () { draw(); }); } else toast(PUSHSAY[r] || PUSHSAY.failed); });
+        (here ? pushOff().then(function () { return 'off'; }) : pushOn()).then(function (r) { on.disabled = false; if (r === 'on' || r === 'off') { toast(r === 'on' ? 'Alerts are on for this device' : 'Alerts are off for this device'); load(function () { draw(); }, true); } else toast(PUSHSAY[r] || PUSHSAY.failed); });
       };
     };
     pushSub().then(paint);
@@ -2925,7 +2964,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     if (h[0] === 'card' && (h[1] === 'sponsor' || h[1] === 'expo') && S.data && S.data[h[1]]) { if (S.world !== h[1]) S.world = h[1]; var r = rec(h[2] || ''); if (r) { bar(); openRec(r); return true; } }
     return false;
   }
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'push-open' && S.data) load(function () { if (!route(e.data.url)) draw(); }); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', function (e) { if (e.data && e.data.type === 'push-open' && S.data) load(function () { if (!route(e.data.url)) draw(); }, true); });
 
   /* ---- More ---- */
   /* More (2026-11-25): the same contents, as a menu list. On a computer the menu sits on the left beside what is open; on a phone the

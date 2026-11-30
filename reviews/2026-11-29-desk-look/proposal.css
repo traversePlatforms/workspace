@@ -1,0 +1,21 @@
+/* Proposed look changes for the Peak desk, 30 Nov 2026. NOT live: injected only to make the "after" screenshots in this folder.
+   P1 phone header in one row; P2 phone Leads controls behind Filters; P3 a louder "Next to reach" card (phone and computer). */
+@media (max-width:640px){
+  /* P1: one row: the mark, Sponsors | Expo leads, your initials. The sun/moon and Sign out move to More (Look, and a Sign out line). */
+  .bar{flex-wrap:nowrap;padding:8px 12px;gap:8px}
+  #brandName{display:none}
+  .world{order:0;width:auto;flex:1;min-width:0}
+  .world button{padding:6px 4px;font-size:13px;min-height:40px}
+  .lookbtn,#signout{display:none!important}
+  /* P2: Leads opens on the list: search, List/Board and Filters on one line; the list and stage chips and Stages at a glance live in Filters. */
+  main[data-section="leads"] .subchips,main[data-section="leads"] .xstagechips,main[data-section="leads"] .controls~.blk.fold{display:none}
+  main[data-section="leads"] .controls{flex-wrap:nowrap}
+  main[data-section="leads"] .viewseg{flex-wrap:nowrap;flex:none}main[data-section="leads"] .viewseg button{font-size:0;gap:0;padding:0 13px}main[data-section="leads"] .viewseg button svg{width:18px;height:18px}
+  main[data-section="leads"] .shtop .btn.ghost.small{font-size:0;width:44px;padding:0}
+  main[data-section="leads"] .shtop .btn.ghost.small::before{content:'+';font-size:24px;font-weight:700}
+}
+/* P3: the next company to reach is the one thing on Today that should shout: a tinted card in the list's colour, a bigger name */
+.nextc{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 24%,var(--card)) 0%,var(--card) 70%)!important;border:2px solid var(--acc)!important;border-left-width:2px!important;box-shadow:0 10px 28px color-mix(in srgb,var(--acc) 22%,transparent)}
+.nextc .nxname{font-size:28px}
+.nextc .nxk{color:var(--accInk);font-size:12.5px}
+@media (max-width:640px){.nextc .nxname{font-size:24px}}

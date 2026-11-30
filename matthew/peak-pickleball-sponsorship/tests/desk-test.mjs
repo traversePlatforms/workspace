@@ -268,6 +268,37 @@ try {
   const ccw = [['touch', { world: 'sponsor', id: K.id, m: 'call', out: 'talked' }], ['touch', { world: 'expo', id: XB.id, m: 'call', out: 'talked' }], ['owner', { world: 'sponsor', id: K.id, owner: '' }], ['stage', { world: 'expo', id: XB.id, stage: 'lost', why: 'x' }], ['emailed', { world: 'sponsor', id: K.id, to: 'a@b.co' }]];
   let ccd = 0; for (const [act, body] of ccw) if ((await cc(act, body))._status === 403) ccd++;
   ok(ccd === ccw.length, `Claude Check saves nothing (403 on ${ccd} of ${ccw.length})`);
+
+  /* 30 Nov (review item 9): after a save only what changed comes back */
+  console.log('Slim reload after a save');
+  { const F0 = await b('data'), haveOf = (D) => { const o = {}; for (const w of ['sponsor', 'expo']) { o[w] = {}; for (const r of D[w].recs) o[w][r.id] = r._h; } return o; };
+    ok(F0.sponsor.recs.every((r) => /^[0-9a-f]{10}$/.test(r._h)) && /^[0-9a-f]{12}$/.test(F0.seedv) && F0.sponsor.stages && F0.expo.questions, 'the full load: every card has a fingerprint, the fixed parts one too');
+    const S0 = await b('data', { have: haveOf(F0), seedv: F0.seedv });
+    ok(S0.ok && S0.sponsor.delta === 1 && S0.sponsor.recs.length === 0 && S0.expo.recs.length === 0 && S0.sponsor.ids.length === F0.sponsor.recs.length && S0.sponsor.ids.join() === F0.sponsor.recs.map((r) => r.id).join(), 'nothing changed: no cards come back, only the ids in order');
+    ok(S0.sponsor.seedSame === 1 && !S0.sponsor.stages && !S0.expo.questions && !S0.sponsor.starters, 'and the fixed parts are left out (the page has them)');
+    ok(JSON.stringify(S0).length * 5 < JSON.stringify(F0).length, 'the slim answer is a fraction of the full one (' + JSON.stringify(S0).length + ' vs ' + JSON.stringify(F0).length + ' bytes)');
+    await b('note', { world: 'sponsor', id: K.id, note: 'slim reload check' });
+    const S1 = await b('data', { have: haveOf(F0), seedv: F0.seedv }), F1 = await b('data');
+    ok(S1.sponsor.recs.length === 1 && S1.sponsor.recs[0].id === K.id && JSON.stringify(S1.sponsor.recs[0]) === JSON.stringify(F1.sponsor.recs.find((r) => r.id === K.id)), 'after a note: only that card comes back, exactly as the full load has it');
+    const S2 = await b('data', { have: haveOf(F0), seedv: 'old' });
+    ok(S2.sponsor.stages && S2.expo.questions && !S2.sponsor.seedSame, 'an old fingerprint for the fixed parts: they come in full');
+    const XS = await ex('data', { have: { expo: {} }, seedv: '' });
+    ok(XS.ok && !XS.sponsor && XS.expo.recs.length === XJ.expo.recs.length, 'the expo-only account: still nothing of the sponsors in a slim answer');
+    const CS = await cc('data', { have: haveOf(CJ), seedv: CJ.seedv }); ok(CS.ok && CS.sponsor.delta === 1, 'Claude Check may ask for it too (it only reads)');
+  }
+  /* 30 Nov (review items 5 and 7): a session ends on time; a push address must be a browser's push service */
+  { const old = client(); await old('signin', { code: EXPO }); const ses = json('sessions.json'), mine = Object.keys(ses).filter((k) => ses[k].name === 'Test Expo');
+    for (const k of mine) ses[k].at = Math.floor(Date.now() / 1000) - 61 * 86400; writeFileSync(join(LD, 'sessions.json'), JSON.stringify(ses));
+    const o1 = (await old('data'))._status, o2 = (await ex('data'))._status;
+    ok(o1 === 401 && o2 === 401 && !Object.values(json('sessions.json')).some((s) => s.name === 'Test Expo' && s.at < Date.now() / 1000 - 60 * 86400), 'a session 61 days old is signed out at its next use, and removed');
+    await ex('signin', { code: EXPO });
+    const e = crypto.createECDH('prime256v1'); e.generateKeys(); const keys = { p256dh: e.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') };
+    ok(/not a browser push service/.test((await b('pushsub', { subscription: { endpoint: 'https://evil.example.com/hook', keys }, device: 'x' })).error || ''), 'a device push address on any other host is refused');
+    ok(/not a browser push service/.test((await b('pushsub', { subscription: { endpoint: 'https://fcm.googleapis.com.evil.example/x', keys }, device: 'x' })).error || ''), 'and a look-alike name');
+    const g = await b('pushsub', { subscription: { endpoint: 'https://fcm.googleapis.com/fcm/send/test-' + Date.now(), keys }, device: 'Test Chrome' });
+    ok(g.ok && g.alerts.devices.some((d) => d.device === 'Test Chrome'), 'Google’s push service is accepted (as are Mozilla’s, Windows’ and Apple’s)');
+    for (const d of g.alerts.devices) await b('pushunsub', { id: d.id });
+  }
   ok((await a('touch', { world: 'sponsor', id: NEW[20].id, m: 'call', out: 'talked' })).owner === 'Test Admin', 'the admin works the desk like a seller');
 
   console.log('The email link (for the Peak email sender)');
@@ -1013,7 +1044,10 @@ try {
       ok(!readFileSync(join(LD, 'inbox.log'), 'utf8').includes('AT-') && php(['inboxcount']).includes('"open"'), 'php desk.php inboxcount (counts only); no token in the Inbox log');
 
       /* ---- alerts ---- */
-      const PUSHES = []; const psrv = http.createServer((req, res) => { const ch = []; req.on('data', (d) => ch.push(d)); req.on('end', () => { PUSHES.push({ path: req.url, h: req.headers, body: Buffer.concat(ch) }); res.writeHead(/gone/.test(req.url) ? 410 : 201); res.end(); }); });
+      const PUSHES = []; const psrv = http.createServer((req, res) => { const ch = []; req.on('data', (d) => ch.push(d)); req.on('end', () => { PUSHES.push({ path: req.url, h: req.headers, body: Buffer.concat(ch) });
+        /* 30 Nov: /sub/slow answers after 3 seconds (a slow phone's push service); /sub/flaky fails its first push (500), then works */
+        const code = /gone/.test(req.url) ? 410 : (/flaky/.test(req.url) && PUSHES.filter((p) => p.path === req.url).length === 1 ? 500 : 201);
+        if (/slow/.test(req.url)) setTimeout(() => { res.writeHead(code); res.end(); }, 3000); else { res.writeHead(code); res.end(); } }); });
       await new Promise((r) => psrv.listen(0, '127.0.0.1', r)); const PP = 'http://127.0.0.1:' + psrv.address().port;
       const dev = (name) => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); const auth = crypto.randomBytes(16); return { e, auth, sub: { endpoint: PP + '/sub/' + name, keys: { p256dh: e.getPublicKey().toString('base64url'), auth: auth.toString('base64url') } } }; };
       const open = (p, d) => { const body = p.body, salt = body.subarray(0, 16), idl = body[20], asPub = body.subarray(21, 21 + idl), ct = body.subarray(21 + idl);
@@ -1086,6 +1120,26 @@ try {
       await b('pushunsub', { id: cdev }); ok((await c2('data')).alerts.devices.length === 1, 'nobody can take off another person’s device');
       ok((await b('pushunsub', { endpoint: DB.sub.endpoint })).alerts.devices.length === 0, 'Turn off on this device takes it off');
       ok(!/PRIVATE KEY/.test(JSON.stringify(await b('data'))) && !lines('alerts.log').join('').match(/@|Secret/), 'no key in the data; the alerts log has counts only');
+      /* 30 Nov (review item 8): delivery holds no lock while it talks to a push service, so a slow phone never stalls a save; a push
+         that fails is tried again on a later run, to the device it missed only (no second push to the others) */
+      {
+        const DS = dev('slow'), DF = dev('flaky');
+        await a('pushsub', { subscription: DS.sub, device: 'Slow phone' }); await a('pushsub', { subscription: DF.sub, device: 'Flaky tablet' });
+        const cnt = (n) => PUSHES.filter((p) => p.path === '/sub/' + n).length, a10 = cnt('a1'), s0 = cnt('slow'), f0 = cnt('flaky');
+        const N4 = inIn({ from: 'pat@slowtest.com', subject: 'Slow', mid: 'AAMkInbox10', mb: MB, imid: '<in10@slowtest.com>' });
+        const t8 = seven + 3600, injectA = (code, extra) => new Promise((res) => execFile('php', ['-r', 'require getenv("STORE"); ' + code], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ...extra } }, () => res()));
+        const run1 = flush(t8); await new Promise((r) => setTimeout(r, 700));
+        const ts = Date.now(); await injectA('echo json_encode(deskReplied("sponsor", getenv("CID"), "Jo", "x", "Peak email", "reply:al-during", false, []));', { CID: EO.id }); const took = Date.now() - ts;
+        const F4 = await run1;
+        ok(took < 2000 && cnt('slow') === s0 + 1, 'a reply saved while a push waits on a slow phone (3 s) is not held up (' + took + ' ms)');
+        ok(queue().some((x) => x.k === 'rp:reply:al-during' && !x.push), 'and its alert, queued during the delivery, waits for the next run (not marked as sent)');
+        const qa = queue().find((x) => x.k === 'in:' + N4 && x.who === ADM);
+        ok(F4.retry >= 1 && qa && !qa.push && Array.isArray(qa.pdev) && qa.pdev.length === 1 && cnt('flaky') === f0 + 1 && cnt('a1') === a10 + 1, 'a push the service refused (500) is kept to try again, for that one device only');
+        await flush(t8 + 60); ok(cnt('flaky') === f0 + 1, 'not before its retry time');
+        const F5 = await flush(t8 + 300);
+        ok(cnt('flaky') === f0 + 2 && cnt('a1') === a10 + 1 && cnt('slow') === s0 + 1 && !queue().some((x) => x.k === 'in:' + N4 && x.who === ADM) && F5.push >= 1, 'the retry reaches the device it missed; the others are not pushed twice; then it leaves the queue');
+        const ad = (await a('data')).alerts.devices; for (const d of ad) if (/Slow|Flaky/.test(d.device)) await a('pushunsub', { id: d.id });
+      }
       psrv.close();
       /* ---- the four lists (2026-11-23, Matthew): To answer | Waiting on them | Done | Other ---- */
       console.log('The Inbox: four lists');
