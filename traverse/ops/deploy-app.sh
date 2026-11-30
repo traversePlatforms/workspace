@@ -23,7 +23,7 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 [ "${2:-}" = "--check" ] && CG_CHECK=1; . "$R/ops/cloud-guard.sh"; cloud_guard_before "$LABEL" || exit 1   # two places can deploy since 19 Nov (the cloud J.A.R.V.I.S.): never older code over newer
 cp_if() { [ -f "$1" ] && { mkdir -p "$ST/$2"; cp "$1" "$ST/$2/"; }; return 0; }
 # the Spanish dictionary lives beside each page since 2026-10-27: without it a Spanish phone shows English, so it must be there
-for p in summit tr-cb2e8587 ty-25604fff ts-016064fc tq-9cf8d9de tg-3b0b89e7; do
+for p in summit tr-cb2e8587 ty-25604fff ts-016064fc tq-9cf8d9de tg-3b0b89e7 tx-5e1f0a3c; do
   f="$D/$p/es.json"; [ "$p" = summit ] && f="$R/app/summit-de59ae83/es.json"
   [ -s "$f" ] || { echo "MISSING $f: run node i18n/sync-es.cjs and build-editions.cjs first"; exit 1; }; done
 # 18 Nov: refuse a stale build. Jen's 13:16 help-desk fix was committed and "deployed" (all checks passed) without a rebuild, so the old page
@@ -51,9 +51,9 @@ cp_if "$R/app/api/satcache.php" api
 for f in fb-oauth.php fb-leads-lib.php; do cp_if "$R/app/api/$f" api; done
 # Jobber for Sync from another system (TR-46, 2026-10-31): the one Connect Jobber callback, the APP_DISCONNECT webhook and the library every install loads
 for f in jobber-oauth.php jobber-hook.php jobber-lib.php; do cp_if "$R/app/api/$f" api; done
-EDS="tr-cb2e8587 ty-25604fff ts-016064fc tq-9cf8d9de tg-3b0b89e7"
+EDS="tr-cb2e8587 ty-25604fff ts-016064fc tq-9cf8d9de tg-3b0b89e7 tx-5e1f0a3c"   # + the solar contract-exit proof of concept (solarexit, 2026-11-30)
 for e in $EDS; do for f in index.html version.txt q.html sign.html sw.js es.json; do cp_if "$D/$e/$f" "$e"; done; done
-for a in traverse traverse-yards traverse-solar traverse-pest traverse-security; do for k in rounds billing sms webpush; do cp_if "$D/api/$a-$k.php" api; done; done
+for a in traverse traverse-yards traverse-solar traverse-pest traverse-security traverse-solarexit; do for k in rounds billing sms webpush; do cp_if "$D/api/$a-$k.php" api; done; done
 # the website's checkout, the central Stripe webhook and the client-install library (2026-10-29; the shared billing.php above is theirs too)
 # + the website's find-my-app (traverse-findapp.php, 2026-10-30)
 for f in traverse-clients-lib.php traverse-start.php traverse-hook.php traverse-findapp.php; do cp_if "$R/app/api/$f" api; done
@@ -96,8 +96,8 @@ $SG "cd ~/www/traverseplatforms.com && php traverse-tools/clients.php regen && {
 bad=0
 # the checks are fetched FROM THE SERVER (one SSH call), not from this laptop: on 9 Nov 2026 SiteGround's bot captcha was answering the
 # laptop's address with a 202 page, which would have failed every check below after a sound upload. Same checks, same pass rule.
-CHK=$($SG 'U=https://traverseplatforms.com; for p in summit-de59ae83 tr-cb2e8587 ty-25604fff ts-016064fc tq-9cf8d9de tg-3b0b89e7; do echo "v $p $(curl -s "$U/$p/version.txt?x=$RANDOM" | head -c 40 | tr -d "\r\n")"; done
-for a in rounds traverse-rounds traverse-yards-rounds traverse-solar-rounds traverse-pest-rounds traverse-security-rounds; do echo "a $a $(curl -s -o /dev/null -w "%{http_code}" "$U/api/$a.php?action=leads")"; done
+CHK=$($SG 'U=https://traverseplatforms.com; for p in summit-de59ae83 tr-cb2e8587 ty-25604fff ts-016064fc tq-9cf8d9de tg-3b0b89e7 tx-5e1f0a3c; do echo "v $p $(curl -s "$U/$p/version.txt?x=$RANDOM" | head -c 40 | tr -d "\r\n")"; done
+for a in rounds traverse-rounds traverse-yards-rounds traverse-solar-rounds traverse-pest-rounds traverse-security-rounds traverse-solarexit-rounds; do echo "a $a $(curl -s -o /dev/null -w "%{http_code}" "$U/api/$a.php?action=leads")"; done
 echo "s $(curl -s -o /dev/null -w "%{http_code}" "$U/api/satcache.php?l=xx&z=1&x=0&y=0")"; echo "m $(curl -s -o /dev/null -w "%{http_code}" "$U/m/?c=0") $(curl -s -o /dev/null -w "%{http_code}:%{content_type}" "$U/m/?o=0")"; echo "j $(curl -s -o /dev/null -w "%{http_code}" "$U/api/jobber-oauth.php")"; echo "h $(curl -s -o /dev/null -w "%{http_code}" "$U/api/jobber-hook.php")"' < /dev/null)
 chk() { printf '%s\n' "$CHK" | awk -v k="$1" -v n="$2" '$1==k && $2==n {print $3}'; }
 for p in summit-de59ae83 $EDS; do
@@ -105,7 +105,7 @@ for p in summit-de59ae83 $EDS; do
   live=$(chk v "$p"); want=$(cat "$p/version.txt")
   [ "$live" = "$want" ] && echo "  $p version $live" || { echo "  $p VERSION live=$live want=$want"; bad=1; }
 done
-for a in rounds traverse-rounds traverse-yards-rounds traverse-solar-rounds traverse-pest-rounds traverse-security-rounds; do
+for a in rounds traverse-rounds traverse-yards-rounds traverse-solar-rounds traverse-pest-rounds traverse-security-rounds traverse-solarexit-rounds; do
   c=$(chk a "$a"); [ "$c" = 401 ] || { echo "  api/$a.php answered $c"; bad=1; }
 done
 # the tile cache refuses anything but a Colorado NAIP tile (400), without fetching (TR-52)

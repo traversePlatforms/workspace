@@ -12,6 +12,10 @@
  * permit-index.json gains kinds: what the town's source records at all, so the card only says "no re-roof permit since ..." where
  * re-roofs are recorded (Denver publishes none). Each edition gets only the keys it shows (build-editions.cjs, permitKeys).
  * Street addresses match exactly first, then without the N/S/E/W after the number when only one door in the town has that street.
+ * 2026-11-30 (solarexit, the contract-exit proof of concept): si = the installer company on the permit that set the door's solar month,
+ * from installers-<src>.json (fetch-installers.mjs: company names only, never a person). Only a 'solar' permit names the installer (a
+ * remove-and-reinstall is a roofer's). Only the solarexit edition keeps si (build-editions.cjs permitKinds 'installer'); every other
+ * edition's permit files drop it, as they drop every key they do not show.
  * TRAVERSE_MAIN=<repo root> reads and writes that tree's data (from a worktree).
  *   node build-permits.mjs */
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
@@ -64,16 +68,22 @@ function parseCSV(s) {
 function index(file, keyOf) {
   const m = new Map(); if (!existsSync(join(HERE, file))) return { m, meta: null };
   const j = JSON.parse(readFileSync(join(HERE, file), 'utf8'));
-  for (const p of Object.values(j.permits)) { const k = keyOf(p[0]); if (!m.has(k)) m.set(k, []); m.get(k).push(p); }
+  /* each permit keeps its number beside it (p.num, 2026-11-30), for the installer lookup */
+  for (const [num, p] of Object.entries(j.permits)) { p.num = num; const k = keyOf(p[0]); if (!m.has(k)) m.set(k, []); m.get(k).push(p); }
   for (const v of m.values()) v.sort((a, b) => a[1].localeCompare(b[1]));
   return { m, meta: { through: j.through, since: j.since } };
 }
-function summary(list) {
+/* the installer companies per source (installers-<src>.json), when fetched */
+const INST = {};
+for (const src of ['pprbd', 'boulder', 'centennial', 'thornton', 'parker']) { const f = join(HERE, `installers-${src}.json`); if (existsSync(f)) INST[src] = JSON.parse(readFileSync(f, 'utf8')).permits || {}; }
+const INST_OF = { pprbd: 'pprbd', boulder: 'boulder', centennial: 'centennial', thornton: 'thornton', parker: 'parker' };
+function summary(list, inst) {
   const o = {};
-  for (const [, day, k, mat] of list) {
+  for (const p of list) {
+    const [, day, k, mat] = p;
     const ym = day.slice(0, 7);
     if (k === 'roof' || k === 'rr') { o.r = ym; if (mat) o.m = mat; else if (k === 'rr') delete o.m; }
-    if (k === 'solar' || k === 'rr') { if (!o.s) o.s = ym; delete o.so; }
+    if (k === 'solar' || k === 'rr') { if (!o.s) { o.s = ym; if (k === 'solar' && inst && inst[p.num]) o.si = inst[p.num]; } delete o.so; }
     if (k === 'off' && o.s) o.so = ym;
     if (DOOR_KEY[k]) o[DOOR_KEY[k]] = ym;   /* the latest of each other kind (the list runs oldest first) */
   }
@@ -112,7 +122,7 @@ for (const town of [...EL_PASO, ...DOUGLAS, ...Object.keys(CITY)]) {
     let key = byParcel ? parcelOf.get(String(x.address).trim().toUpperCase()) : normAddr(x.address);
     if (!byParcel && key && !idx.m.has(key) && doorForms.get(noDir(key)) === 1) { const alt = loose.get(noDir(key)); if (alt) key = alt; }
     const list = key && idx.m.get(key); if (!list) continue;
-    const s = summary(list); if (!s) continue;
+    const s = summary(list, INST[CITY[town] ? INST_OF[town] : isEP ? 'pprbd' : '']); if (!s) continue;
     doors[x.id] = s; k++; if (s.r) nr++; if (s.s && !s.so) ns++;
     if (s.n || s.a || s.pl || s.f || s.d || s.ir || s.ld) nx++;
     for (const kk of Object.keys(s)) byKind[kk] = (byKind[kk] || 0) + 1;

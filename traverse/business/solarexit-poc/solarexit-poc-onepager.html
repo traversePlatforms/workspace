@@ -1,0 +1,96 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><title>Solar contract-exit proof of concept</title>
+<style>
+    body { font-size: 8.4pt !important; line-height: 1.28 !important; }
+  p, li, td, th { font-size: inherit; }
+  .cols { display: grid; grid-template-columns: 1fr 2.35in; gap: 0.22in; align-items: start; }
+  .shot img { width: 1.75in; margin: 0 auto; border: 1px solid #dce2ea; border-radius: 8px; display: block; }
+  .shot small { display: block; margin-top: 4px; font-size: 7.4pt; color: #566476; line-height: 1.25; }
+  h2 { margin: 7px 0 3px !important; font-size: 10.5pt !important; }
+  table { width: 100%; border-collapse: collapse; font-size: 7.8pt !important; }
+  th, td { padding: 1px 4px !important; text-align: left; white-space: nowrap; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  .two { display: grid; grid-template-columns: 1.45fr 1fr; gap: 0.16in; }
+  ul { margin: 3px 0 0 0; padding-left: 15px; }
+  li { margin: 0.5px 0; }
+  .shot ul { font-size: 7.8pt; }
+  .tv-callout { padding: 7px 10px; margin: 8px 0 4px; }
+  .src { font-size: 7.3pt !important; color: #3b4656; }
+  .tv-foot { margin-top: 6px; }
+  .tv-top { padding: 0.24in 0.6in 0.18in !important; }
+</style></head><body>
+<header class="tv-top">
+  <div><div class="tv-brand"><tv-mark></tv-mark><span class="tv-wm">Traverse</span></div>
+    <div class="tv-kicker">Proof of concept · white-label edition</div><h1>Homes with solar on record</h1></div>
+  <div class="tv-meta"><b>For Matthew and Brandon</b>30 November 2026 · internal, not for the client yet</div>
+</header><div class="tv-bar"></div>
+
+<div class="tv-callout"><div class="tv-label">Bottom line</div>
+<b>27,890 homes with a solar permit in 20 Colorado towns</b>, each on a door card with the permit month, the installer company where the town records it (15,296 homes, 55%), the power company, and the laser-scan roof estimate where measured. Built as a private, admin-only edition under a made-up name ("Example Solar Exit Co"); the client's name and logo go in only when they sign.</div>
+
+<div class="cols"><div>
+<div class="two"><div>
+<h2>Homes by town</h2>
+<table><thead><tr><th>Town</th><th class="n">Homes</th><th class="n">Installer</th></tr></thead><tbody>
+<tr><td>Aurora</td><td class="n">6,616</td><td class="n">—</td></tr>
+<tr><td>Boulder</td><td class="n">3,470</td><td class="n">3,296</td></tr>
+<tr><td>Centennial</td><td class="n">2,366</td><td class="n">—</td></tr>
+<tr><td>C. Springs NE</td><td class="n">2,247</td><td class="n">2,208</td></tr>
+<tr><td>Highlands Ranch</td><td class="n">2,226</td><td class="n">—</td></tr>
+<tr><td>C. Springs SE</td><td class="n">2,207</td><td class="n">2,138</td></tr>
+<tr><td>C. Springs NW</td><td class="n">1,968</td><td class="n">1,870</td></tr>
+<tr><td>C. Springs SW</td><td class="n">1,771</td><td class="n">1,688</td></tr>
+<tr><td>Thornton</td><td class="n">1,509</td><td class="n">1,502</td></tr>
+<tr><td>Black Forest</td><td class="n">861</td><td class="n">820</td></tr>
+<tr><td>Fountain</td><td class="n">678</td><td class="n">661</td></tr>
+<tr><td>Security-Widefield</td><td class="n">594</td><td class="n">577</td></tr>
+<tr><td>Parker</td><td class="n">527</td><td class="n">6</td></tr>
+<tr><td>Monument</td><td class="n">499</td><td class="n">469</td></tr>
+<tr><td>Longmont</td><td class="n">199</td><td class="n">—</td></tr>
+<tr><td>Woodland Park</td><td class="n">43</td><td class="n">41</td></tr>
+<tr><td>Franktown</td><td class="n">38</td><td class="n">—</td></tr>
+<tr><td>Larkspur</td><td class="n">26</td><td class="n">—</td></tr>
+<tr><td>Palmer Lake</td><td class="n">23</td><td class="n">20</td></tr>
+<tr><td>Sedalia</td><td class="n">22</td><td class="n">—</td></tr>
+<tr><th>All 20 towns</th><th class="n">27,890</th><th class="n">15,296</th></tr>
+</tbody></table>
+</div><div>
+<h2>By install year</h2>
+<table><thead><tr><th>Permit year</th><th class="n">Homes</th></tr></thead><tbody>
+<tr><td>2016</td><td class="n">458</td></tr><tr><td>2017</td><td class="n">723</td></tr><tr><td>2018</td><td class="n">1,639</td></tr>
+<tr><td>2019</td><td class="n">2,006</td></tr><tr><td>2020</td><td class="n">1,911</td></tr><tr><td>2021</td><td class="n">2,855</td></tr>
+<tr><td>2022</td><td class="n">6,039</td></tr><tr><td>2023</td><td class="n">5,205</td></tr><tr><td>2024</td><td class="n">3,121</td></tr>
+<tr><td>2025</td><td class="n">2,682</td></tr><tr><td>2026 (to Nov)</td><td class="n">1,251</td></tr>
+</tbody></table>
+<p class="src">The year of the first solar permit on file. Most sources start in 2016 (Centennial 2018, Aurora late 2021, Parker 2023, Longmont 2024; Thornton labels solar from 2023), so older systems are under-counted there.</p>
+<h2>Filters and order</h2>
+<ul><li>Install year (bands)</li><li>Installer</li><li>Power company</li><li>Town (the town picker)</li><li>Newest or oldest install first</li></ul>
+</div></div>
+
+<h2>What a rep sees on a door</h2>
+<ul>
+<li><b>Solar permit: month and year</b>, and "about N years ago"; the building department named.</li>
+<li><b>Installer on the permit</b>: company names only. Names that read as a person, "owner" or "homeowner" are dropped.</li>
+<li><b>Panels removed</b>, where a later permit says so (15 homes today).</li>
+<li><b>Power company</b> (27,618 homes) and the <b>laser-scan estimate</b>: kW that fits and sun-facing roof (20,769 homes).</li>
+<li>The base card as in every edition: lot, owner of record, last sale month, roof size, knocking outcomes, notes, routes, the Plan table.</li>
+</ul>
+
+<h2>Sources</h2>
+<p class="src">Pikes Peak Regional Building Department public permit map (El Paso towns, Woodland Park); Douglas County open data; City of Aurora open data (<b>CC BY-SA: share-alike, flag before any resale</b>); City of Boulder open data (CC0); Longmont permits via Boulder County (CC BY 4.0); City of Centennial public permit search; Thornton and Parker permit reports (records requests). Roof estimates: USGS 3DEP laser scans. Power company: Colorado OIT electric utility service territories. Owner of record and last sale: county assessor records. Licences per town: the permits README.</p>
+</div>
+
+<div class="shot"><img src="door-card-crop.png" alt="A door card in the solar edition">
+<small>A door card from a throwaway copy of the edition, on a phone. The address, street, owner's name and lot photo are hidden.</small>
+<h2>Terms</h2><p class="src">An acceptable-use addendum to the subscription agreement is drafted, not sent: the client is responsible for lawful use (Colorado's Debt-Management Services Act, door-to-door and telemarketing rules, licensing) and indemnifies Traverse. For the client's attorney to adjust.</p>
+<h2>What is not included</h2>
+<ul>
+<li>No money of any kind: no home value, no Census income or home-value figures, no power prices or bills.</li>
+<li>Nothing on loans, credit, contracts or payments, and nothing on whether panels are owned, leased or financed. Permits don't record it and the app doesn't guess.</li>
+<li>No people-search ("Look up number" is taken out), no skip-tracing, no Google imagery.</li>
+<li>Not yet: installer names for Aurora, Highlands Ranch / Douglas County, Centennial, Longmont (their feeds carry no contractor field) and most of Parker. Houses with solar but no permit on file.</li>
+</ul>
+
+</div></div>
+
+<div class="tv-foot"><span>Traverse · solar contract-exit proof of concept</span><span>Private: admin only · 30 Nov 2026</span></div>
+</body></html>

@@ -1,7 +1,7 @@
 // Builds the Traverse editions of the door app: TraverseRoofing and TraverseYards, each with a made-up client.
 //
 //   node traverse/editions/build-editions.cjs            both
-//   node traverse/editions/build-editions.cjs yards      one (roofing, yards, solar, pest or security)
+//   node traverse/editions/build-editions.cjs yards      one (roofing, yards, solar, pest, security or solarexit)
 //
 // Matthew, 2026-10-06: rebrand the app as Traverse but leave Sixfold's app alone; then split Yards from Roofing,
 // each standing alone with its own colours ("hail, wind etc. don't play as much of an impact" for yards). So this is
@@ -205,6 +205,39 @@ const EDITIONS = {
     })
   }
 };
+/* the solar contract-exit proof of concept (2026-11-30, Matthew with Brandon: "build out a proof of concept with all the info we have now"):
+   houses that already have solar, white-label under a made-up name until a client signs. What sets it apart is in ./solarexit.cjs, applied to
+   this edition only (its page and API swaps, its door filter), so the other editions build as before. Admin-only (Matthew's super sign-in). */
+const SX = require('./solarexit.cjs');
+EDITIONS.solarexit = {
+  name: 'Example Solar Exit Co', short: 'Solar Exit', folder: 'tx-5e1f0a3c',
+  api: 'traverse-solarexit', data: 'traverse-solarexit-data', priv: 'traverse-solarexit-private', cookie: 'tvx',
+  store: 'tvsx.', storeApp: 'tvsx.app.', idb: 'tvsx-rounds', cache: 'tvsx-',
+  blurb: 'Homes with solar on record, for a solar review team.',
+  icon: '#f2a900', iconInk: '#0f1b2d',
+  c: EDITIONS.solar.c,
+  keep: SX.keep,
+  permitKinds: ['solar', 'installer'],   /* the solar permit (s, so) and the installer company on it (si) */
+  solarOnly: true,                       /* doors with a solar permit only (SX.townPack) */
+  keepName: true,                        /* the made-up company's name shows, not an edition name: white-label */
+  noTemplate: true,                      /* no client template: a signed client gets its own build */
+  pageSwaps: SX.pageSwaps, apiSwaps: SX.apiSwaps,
+  money: false, extraRegions: null,
+  company: () => ({
+    name: 'Example Solar Exit Co', short: 'Solar Exit', tagline: 'Solar reviews for homeowners',
+    phone: '(555) 010-0000', email: '', site: '', appUrl: '',
+    visit: 'consultation', visitShort: 'Consult', logo: null,
+    services: [['review', 'Solar review'], ['other', 'Other']],
+    leadNeeds: ['Solar review', 'Question'],
+    extraWork: [['panels', 'Panels seen on the roof'], ['nopanels', 'No panels seen'], ['talked', 'Talked to the owner'], ['newowner', 'New owner'], ['nosolicit', 'No soliciting sign']],
+    best: null,   /* no door score: the TraverseSolar score marks houses WITH solar down, the opposite of this list */
+    alerts: withWinter(['Severe Thunderstorm Warning', 'Tornado Warning']),   /* safety only, as TraverseSolar */
+    townGroups: coloradoGroups(),
+    features: { quote: false, communities: false, firecheck: false, skiptrace: false, hail: false, roof: true, solar: true, billing: true, billexempt: true },
+    card: { lawn: false, trees: false, fire: false, money: false, water: false, fc: false, hail: false, roof: true, solar: true },
+    links: { googleReview: '' }
+  })
+};
 /* client installs (2026-10-08): one per signed company, from ./clients/<slug>.json (clients.cjs, new-client.cjs) */
 const CLIENTS = require('./clients.cjs')(EDITIONS);
 
@@ -212,13 +245,13 @@ const CLIENTS = require('./clients.cjs')(EDITIONS);
    One permit-<town>.json per town holds every kind the building department records; each edition keeps only the kinds it shows
    (E.permitKinds), so Yards never carries re-roofs and Roofing never carries fences. A door left with nothing is dropped, and a town
    whose source records none of the edition's kinds leaves the edition's permit-index.json (no "no permit since" line there). */
-const PERMIT_KEY = { roof: ['r', 'm'], solar: ['s', 'so'], new: ['n'], add: ['a'], pool: ['pl'], fence: ['f'], deck: ['d'], irr: ['ir'], land: ['ld'] };
+const PERMIT_KEY = { installer: ['si'], roof: ['r', 'm'], solar: ['s', 'so'], new: ['n'], add: ['a'], pool: ['pl'], fence: ['f'], deck: ['d'], irr: ['ir'], land: ['ld'] };
 function permitPack(E, f, buf) {
   const kinds = E.permitKinds || [];
   if (!kinds.length) return null;
   const j = JSON.parse(buf.toString('utf8'));
   /* a file built before 2026-10-29 has no kinds: re-roof and solar only */
-  const has = (k) => kinds.filter((x) => (k || ['roof', 'solar']).includes(x));
+  const has = (k) => kinds.filter((x) => (k || ['roof', 'solar']).includes(x) || (x === 'installer' && (k || ['roof', 'solar']).includes('solar')));   /* installer (si, solarexit) rides with solar */
   if (f === 'permit-index.json') {
     const o = {};
     for (const [t, v] of Object.entries(j)) { const ks = has(v.kinds); if (ks.length) o[t] = Object.assign({}, v, { kinds: ks }); }
@@ -363,6 +396,7 @@ function page(E) {
 </head>`;
   html = rep(html, '\n</head>', '\n' + tokens, 1, 'head');   // the page's own, on its line (2026-10-19: a printed receipt carries '</style></head><body>' in a string)
   html = rep(html, '<meta name="viewport"', '<meta name="robots" content="noindex, nofollow">\n<meta name="viewport"', 1, 'robots');
+  if (E.pageSwaps) html = E.pageSwaps(html, rep);   /* an edition's own (solarexit, 2026-11-30) */
   // last, after every swap and check above has seen the source as written: comments, whitespace and local names out of the
   // copy that ships (2026-10-09, speed: 820 KB -> 570 KB, 226 KB -> 164 KB gzipped). The source keeps its record.
   const min = minifyPage(html);
@@ -431,6 +465,7 @@ function apiFiles(E) {
   r = rep(r, "require_once __DIR__ . '/webpush.php';", "require_once __DIR__ . '/" + E.api + "-webpush.php';", 1, 'require webpush');
   r = rep(r, "require_once __DIR__ . '/sms.php';", "require_once __DIR__ . '/" + E.api + "-sms.php';", 1, 'require sms');
   r = rep(r, "require_once __DIR__ . '/billing.php';", "require_once __DIR__ . '/" + E.api + "-billing.php';", 1, 'require billing');
+  if (E.apiSwaps) r = E.apiSwaps(r, rep);   /* an edition's own (solarexit, 2026-11-30) */
   for (const bad of ['sixfold-data', 'sixfold-private', "'sfr'"]) if (r.indexOf(bad) >= 0) throw new Error('API still names ' + bad);
   const st = api(E, 'skiptrace.php');
   if (st.indexOf('sixfold-private') >= 0) throw new Error('skiptrace still names sixfold-private');
@@ -510,6 +545,18 @@ async function build(key) {
     .concat(E.extraRegions ? JSON.parse(fs.readFileSync(path.join(__dirname, E.extraRegions), 'utf8')).regions : []);
   /* a market install (clients.cjs market, 2026-10-11) shows its market's towns and no others, grouped or not */
   const notHere = new Set(allRegions.filter((r) => E.marketGroup ? r.group !== E.marketGroup : (r.group && !groupsShown.includes(r.group))).map((r) => r.key));
+  /* solarexit (2026-11-30): only the towns whose permit source records solar, and in them only the doors with a solar permit */
+  const solarIds = {}, sxTown = {};
+  if (E.solarOnly) {
+    const pi = JSON.parse(fs.readFileSync(path.join(DATA, 'permit-index.json'), 'utf8'));
+    for (const [t, v] of Object.entries(pi)) {
+      if (!(v.kinds || ['roof', 'solar']).includes('solar') || !fs.existsSync(path.join(DATA, 'permit-' + t + '.json'))) continue;
+      const pd = JSON.parse(fs.readFileSync(path.join(DATA, 'permit-' + t + '.json'), 'utf8')).doors || {};
+      const ids = new Set(Object.entries(pd).filter(([, v0]) => (typeof v0 === 'string' ? JSON.parse(v0) : v0).s).map(([id]) => id));
+      if (ids.size) solarIds[t] = ids;
+    }
+    for (const r of allRegions) if (!solarIds[r.key]) notHere.add(r.key);
+  }
   /* metro groups come from the metro configs themselves, not the index: an index built before a metro existed let
      wind-storms-dfw.json into Roofing's pack (caught locally 2026-10-11, never uploaded) */
   const METROS = path.join(__dirname, '..', 'data-pipeline', 'door-territory', 'metros');
@@ -546,6 +593,15 @@ async function build(key) {
     /* a metro's own files (2026-10-11: hail-storms-dfw.json, wind-storms-dfw.json ...) only where the edition shows that metro */
     { const mg = f.match(/-([a-z0-9]+)\.json$/); if (mg && metroGroupsHidden.has(mg[1])) continue; }
     let buf = fs.readFileSync(p);
+    /* solarexit: a town's door file keeps only its solar-permit doors (SX.townPack); its counts go into the index below */
+    if (E.solarOnly && solarIds[f.replace(/\.json$/, '')]) {
+      const tp = SX.townPack(buf, solarIds[f.replace(/\.json$/, '')]);
+      if (!tp) continue;
+      sxTown[f.replace(/\.json$/, '')] = tp; buf = tp.buf;
+    }
+    /* and its per-door side files keep only those doors (roof, solar, photo ... -<town>.json): a tenth of the size */
+    { const sm = E.solarOnly && f.match(/^([a-z]+)-(.+)\.json$/);
+      if (sm && solarIds[sm[2]]) { const j = JSON.parse(buf.toString('utf8')); if (j && j.doors && typeof j.doors === 'object' && !Array.isArray(j.doors)) { const keepIds = solarIds[sm[2]], o = {}; for (const id of Object.keys(j.doors)) if (keepIds.has(id)) o[id] = j.doors[id]; j.doors = o; buf = Buffer.from(JSON.stringify(j)); } } }
     if (f === 'index.json') {
       const idx = JSON.parse(buf.toString('utf8'));
       idx.regions = idx.regions.filter((r) => !notHere.has(r.key));
@@ -557,6 +613,10 @@ async function build(key) {
          counties takes the first */
       const TC = JSON.parse(fs.readFileSync(path.join(REPO, 'traverse', 'data-pipeline', 'door-territory', 'assessor', 'town-county.json'), 'utf8'));
       for (const reg of idx.regions) if (!reg.county && Array.isArray(TC[reg.key]) && TC[reg.key][0]) reg.county = String(TC[reg.key][0]).toLowerCase().replace(/[^a-z]/g, '');
+      if (E.solarOnly) for (const reg of idx.regions) {   /* the counts are the solar doors' (the town files are packed before or after this one: count here) */
+        const tp = sxTown[reg.key] || SX.townPack(fs.readFileSync(path.join(DATA, reg.key + '.json')), solarIds[reg.key]);
+        if (tp) { reg.doors = tp.doors; reg.areas = tp.areas; reg.occ = tp.occ; }
+      }
       const missing = idx.regions.filter((reg) => !reg.county).map((reg) => reg.key);
       if (missing.length) throw new Error('towns with no county: ' + missing.join(' '));
       buf = Buffer.from(JSON.stringify(idx));
@@ -605,7 +665,7 @@ async function build(key) {
   /* features.costs (Your costs, 2026-10-29, Matthew: "testable by Matthew before clients see it") is deliberately NOT set here yet: the
      screen and the staff-only margin line show only to Traverse's own sign-in (super) until it is. Add costs: true here (or to one
      edition's features above) when it is ready for clients. */
-  if (!E.client) { co.name = E.name; co.short = E.name; }   /* the edition's own name, TraverseRoofing and so on, not the example company's (Matthew 2026-10-08); a client install keeps its own */   /* crew codes see the whole card; the Company screen (2026-10-08) */
+  if (!E.client && !E.keepName) { co.name = E.name; co.short = E.name; }   /* the edition's own name, TraverseRoofing and so on, not the example company's (Matthew 2026-10-08); a client install keeps its own */   /* crew codes see the whole card; the Company screen (2026-10-08) */
   co.appUrl = (E.host || 'https://traverseplatforms.com') + '/' + E.folder + '/';   /* 2026-10-09: the apps moved from sixfoldcolorado.com to Traverse's own hosting */   /* a client install may live elsewhere (clients.cjs) */
   write(path.join(E.data, 'rounds', 'company.json'), JSON.stringify(co, null, 2) + '\n');
 
@@ -771,7 +831,7 @@ async function buildPractice() {
   if (only && !EDITIONS[only]) throw new Error('no edition "' + only + '" (roofing, yards, solar, pest, security, practice, or c-<client> from editions/clients/)');
   fs.rmSync(path.join(OUT, 'upload', '1-extract-in-HOME-beside-public_html--traverse-data.zip'), { force: true });   // the single-edition packs of the first build
   fs.rmSync(path.join(OUT, 'upload', '4-extract-in-public_html--app-tr-cb2e8587.zip'), { force: true });
-  for (const k of only ? [only] : Object.keys(EDITIONS)) { await build(k); if (!EDITIONS[k].client) clientTemplate(k); }   /* + the client templates (2026-10-29) */
+  for (const k of only ? [only] : Object.keys(EDITIONS)) { await build(k); if (!EDITIONS[k].client && !EDITIONS[k].noTemplate) clientTemplate(k); }   /* + the client templates (2026-10-29) */
   if (!only) await buildPractice();   /* the practice copy keeps step with every full build (2026-11-02) */
   tools();
 })().catch((e) => { console.error(e); process.exit(1); });

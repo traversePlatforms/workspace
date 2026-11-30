@@ -235,6 +235,7 @@ traverse/data-pipeline/door-territory/noaa-token.txt
 
 # permit pulls (2026-10-07): refetchable; douglas-permits.json holds street addresses
 traverse/data-pipeline/door-territory/permits/*-permits.json
+traverse/data-pipeline/door-territory/permits/installers-*.json
 
 # FEMA tract cache (2026-10-07), refetchable
 traverse/data-pipeline/door-territory/nri/nri-cache*.json
