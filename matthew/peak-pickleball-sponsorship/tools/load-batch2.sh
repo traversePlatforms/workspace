@@ -18,7 +18,7 @@ P="$(cd "$(dirname "$0")/.." && pwd)"; B="$P/batches/batch-2-2026-12/batch-2.jso
 SG_DEF="bash /c/Users/SURGEI~1/.ssh/sg.sh trav"; [ -f /c/Users/SURGEI~1/.ssh/sg.sh ] || SG_DEF="bash $HOME/jarvis/bin/sg.sh trav"; SG="${JARVIS_SG:-$SG_DEF}"
 SITE='$HOME/www/traverseplatforms.com'; DESK="$SITE/public_html/peak-desk-28d38d/api/desk.php"
 [ -f "$B" ] || { echo "no batch file at $B"; exit 1; }
-if ! $SG "grep -q \"batch2: 'Batch 2 (Dec)'\" $SITE/public_html/peak-desk-28d38d/index.html" < /dev/null; then
+if ! $SG "grep -qE \"batch2: ?['\\\"]Batch 2 \\(Dec\\)\" $SITE/public_html/peak-desk-28d38d/index.html" < /dev/null; then
   echo "REFUSED: the live desk page does not know the Batch 2 list yet. Apply batches/batch-2-2026-12/ui-list-chip.patch, test, commit, deploy-desk.sh first."
   [ -z "$GO" ] && echo "(dry run continues so the counts can be read)" || exit 1
 fi
