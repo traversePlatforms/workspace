@@ -480,6 +480,27 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   main[data-section="leads"] .controls .search{flex:1 1 100%}
   .nxtouch{display:grid;grid-template-columns:1fr 1fr}.nxtouch .chiplab{grid-column:1/-1}.nxtouch button{justify-content:flex-start}
 }
+/* 30 Nov 2026 look changes (Matthew: "do all three look changes"; the proposal and its pictures: reviews/2026-11-29-desk-look/) */
+/* P3: the next one to reach is the one thing on Today that should stand out: tinted in the list's colour, an outline, a bigger name (phone and computer) */
+.nextc{background:linear-gradient(135deg,color-mix(in srgb,var(--acc) 24%,var(--card)) 0%,var(--card) 70%);border:2px solid var(--acc);box-shadow:0 10px 28px color-mix(in srgb,var(--acc) 22%,transparent)}
+.nextc .nxname{font-size:28px}.nextc .nxk{color:var(--accInk);font-size:12.5px}
+/* P1: Sign out is a line in More on a phone; a computer keeps it in the bar */
+@media (min-width:641px){.moremenu .msignout{display:none}}
+.btn.addbtn{gap:0}.addbtn .addt{white-space:pre}
+@media (max-width:640px){
+  /* P1: the bar in one row: the mark, Sponsors / Expo leads, your initials. The sun or moon is Look in More; Sign out is a line in More */
+  .bar{flex-wrap:nowrap;padding:8px 12px;gap:8px}
+  .bar:has(.world:not([hidden])) #brandName{display:none}
+  .world{order:0;width:auto;flex:1;min-width:0}.world button{padding:6px 4px;font-size:13px;min-width:0}
+  .who .lookbtn,.who #signout{display:none}
+  /* P2: Leads opens on the list: search, List / Board and Filters on one line; the list and stage chips and Stages at a glance are in Filters; + by the title */
+  .shtop .addbtn{width:44px;height:44px;padding:0;display:inline-grid;place-items:center;align-self:center}.addbtn .addt{display:none}.addbtn .addp{font-size:24px;line-height:1}
+  .controls.lctl{flex-wrap:nowrap}main[data-section="leads"] .controls.lctl .search{flex:1 1 auto;min-width:0}
+  .lctl .viewseg,.lctl .fbtn{flex:none}.lctl .viewseg .vt{display:none}.lctl .viewseg button{min-width:44px;padding:0 12px;justify-content:center}.lctl .viewseg button svg.i{width:18px;height:18px}
+  main[data-section="leads"] .fpanel .chips.subchips,.fpanel .chips{flex-wrap:wrap;overflow:visible;margin-right:0;padding-right:0}
+  .fpanel .ftop .chips{margin-bottom:10px}.fpanel>.blk{margin:4px 0 12px}
+  .nextc .nxname{font-size:24px}
+}
 </style>
 </head>
 <body>
@@ -496,7 +517,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-30.1';
+  var BUILD = '2026-11-30.2';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -540,7 +561,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', deal: '<path d="M3 12l4-4 4 3 3-3 7 7"/><path d="M14 8h4v4"/>', star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
     user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/>', note: '<path d="M5 4h14v12l-4 4H5z"/><path d="M15 20v-4h4"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>', moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
-    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', out: '<path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4M19 12H9"/>',
     stop: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>', copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/>'
   };
   var MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 19.5L9 6.5l3.6 6.2 2.4-3.7 7.5 10.5h-4.2l-3.3-4.7-1.3 2 1.6 2.7h-4L9 13.6l-3.4 5.9z"/></svg>';
@@ -654,6 +675,8 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   /* light or dark in one tap, kept on this device (dark is the default) */
   var isLight = function () { return document.documentElement.getAttribute('data-theme') === 'light'; };
   function paintLook() { var b = $('lookbtn'); b.textContent = ''; b.appendChild(ic(isLight() ? 'moon' : 'sun')); b.title = isLight() ? 'Dark mode' : 'Light mode'; b.setAttribute('aria-label', b.title); }
+  /* 30 Nov (P2): Leads' chips sit in Filters on a narrow phone; a turn of the phone past 640px redraws Leads (never with a card or a form open) */
+  try { window.matchMedia('(max-width: 640px)').addEventListener('change', function () { if (S.data && S.tab === 'leads' && !S.sel && !document.querySelector('.addcard')) draw(); }); } catch (e) {}
   $('lookbtn').addEventListener('click', function () { try { localStorage.setItem('peakdesk.theme', isLight() ? 'dark' : 'light'); } catch (e) {} if (window.__lookApply) window.__lookApply(); paintLook(); if (S.data && S.tab === 'more' && subOf('more') === 'look') draw(); });
   window.__lookChanged = function () { paintLook(); };
   paintLook();
@@ -833,19 +856,14 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   }
   /* "What's new" (2026-11-25, Matthew: a note to the team inside the desk). One note at a time: each person sees it on every tab until they tap
      Got it, which is kept on that device (localStorage peakdesk.noteSeen = the note's id). A new note = a new id and new lines here. */
-  var NOTE = { id: 'redesign-2026-11-25', title: 'The desk got a tidy-up' };
+  var NOTE = { id: 'look-2026-11-30', title: 'A cleaner phone screen' };   /* 30 Nov (Matthew: "tell the team in the desk itself"); was redesign-2026-11-25 */
   function noteLines() {
-    var X = isX();
-    if (research()) return ['Pipeline and ' + (X ? 'Organisations' : 'Companies') + ' are now one tab: Leads. Search, then use the stage buttons and the List / Board switch.', 'Long explanations sit behind the small (i) buttons. Nothing was removed, only moved.'];
-    return [
-      'Five tabs now: Today, Inbox, Leads, Tours, More. Nothing was removed, only moved.',
-      'Today starts with the next person to reach, with Call, Text and Email buttons. The rest folds into tiles: tap one to open or close it.',
-      'Pipeline and ' + (X ? 'Organisations' : 'Companies') + ' are now one tab: Leads. Search, then use the stage buttons and the List / Board switch.',
-      X ? 'Quotes and bookings are in Leads: tap the Quote sent or Booked stage.' : 'Proposals and Signed are in Leads: tap the Proposal sent or Signed stage.',
-      'Tours is a week calendar like the Sixfold schedule. Tap a day to open or close it. Tours with no time yet are under No date yet.',
-      'On a ' + (X ? 'lead' : 'company') + '\u2019s card, Call, Text and Email stay at the top, and the sections fold.',
-      'Long explanations sit behind the small (i) buttons.'
-    ];
+    var X = isX(), what = X ? 'an expo lead' : 'a company', hasToday = TABS[S.world].some(function (t) { return t[0] === 'today'; });
+    var L = ['On a phone, the sun or moon (Look) and Sign out are in More.', 'On a phone, Leads opens on the list. The list and stage buttons are under Filters.'];
+    if (!research()) L.push('On a phone, the + by the title adds ' + what + '. On a computer it still says Add ' + what + '.');
+    if (hasToday && !research()) L.push('Today\u2019s Next to reach card stands out more.');
+    L.push('Nothing was removed, only moved.');
+    return L;
   }
   function whatsNew() {
     var seen = ''; try { seen = localStorage.getItem('peakdesk.noteSeen') || ''; } catch (e) {}
@@ -870,20 +888,13 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     if (research()) desc = S.tab === 'more' ? 'The look of the desk on this device.' : 'Open a ' + (isX() ? 'lead' : 'company') + ', look up its website, phone and general email from public sources, and note where each came from. This account never emails, texts or calls anyone.';
     if (outreach()) desc = S.tab === 'more' ? 'Your scripts and emails (drafts until Matthew approves them), and the look of the desk on this device.' : 'Open a ' + (isX() ? 'lead' : 'company') + ' to look it up, or to reach out for Matthew: log a call or voicemail, send an approved email, hand a warm reply to Matthew. Everything you do here counts as his.'; if (S.tab === 'more' && isAdmin()) desc = desc.replace(/ and the look\.$/, ', the look, and the settings (message templates, the end-of-day email).');
     var sd = el('p', 'sdesc', desc); infoBtn(top, sd);
-    if (S.tab === 'leads' && !research()) { var add = el('button', 'btn ghost small', isX() ? '+ Add an expo lead' : '+ Add a company'); add.type = 'button'; add.addEventListener('click', isX() ? expoAddForm : addForm); top.appendChild(add); }
+    if (S.tab === 'leads' && !research()) { var aw = isX() ? 'Add an expo lead' : 'Add a company', add = el('button', 'btn ghost small addbtn'); add.type = 'button'; add.setAttribute('aria-label', aw); add.title = aw; add.setAttribute('data-act', 'add');
+      add.appendChild(el('span', 'addp', '+')); add.appendChild(el('span', 'addt', ' ' + aw)); add.addEventListener('click', isX() ? expoAddForm : addForm); top.appendChild(add); }   /* 30 Nov (P2): a + by the title on a phone, the words on a computer */
     h.appendChild(top); h.appendChild(sd);
     var L = subList(S.tab);
     if (L && S.tab !== 'more') {
-      var sc = el('div', 'chips subchips'), cur = subOf(S.tab);
-      if (S.tab === 'leads') sc.insertBefore(el('span', 'chiplab', 'List'), null);
-      L.forEach(function (s) {
-        var n = subCount(S.tab, s[0]); if (n === 0 && cur !== s[0] && s[0] === 'removed') return;
-        var b = el('button', s[0] === 'mine' ? 'minechip' : null, s[1]); b.type = 'button'; b.setAttribute('data-sub', s[0]); if (n != null) b.appendChild(el('b', null, String(n)));
-        b.setAttribute('aria-pressed', String(cur === s[0]));
-        b.addEventListener('click', function () { S.sub[S.world + S.tab] = s[0]; S.sel = null; remember(); draw(); });
-        sc.appendChild(b);
-      });
-      h.appendChild(sc);
+      var cur = subOf(S.tab);
+      if (!leadsChipsInFilters()) h.appendChild(subChips(S.tab));   /* 30 Nov (P2): on a phone Leads' list chips sit inside Filters (drawLeads puts them there) */
       if (S.tab === 'inbox' && cur === 'mine') {   /* Mine's own lists (the old My leads) */
         var mc = el('div', 'chips subchips mychips'); mc.appendChild(el('span', 'chiplab', 'Mine'));
         MYSUBS.forEach(function (s) { var b = el('button', null, s[1]); b.type = 'button'; b.setAttribute('data-my', s[0]); var n = S.data.myleads && S.data.myleads[s[0]] != null ? +S.data.myleads[s[0]] : null; if (n != null) b.appendChild(el('b', null, String(n)));
@@ -893,6 +904,22 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     }
     main.appendChild(h);
   }
+  function subChips(t) {
+    var L = subList(t) || [], sc = el('div', 'chips subchips'), cur = subOf(t);
+    if (t === 'leads') sc.insertBefore(el('span', 'chiplab', 'List'), null);
+    L.forEach(function (s) {
+      var n = subCount(t, s[0]); if (n === 0 && cur !== s[0] && s[0] === 'removed') return;
+      var b = el('button', s[0] === 'mine' ? 'minechip' : null, s[1]); b.type = 'button'; b.setAttribute('data-sub', s[0]); if (n != null) b.appendChild(el('b', null, String(n)));
+      b.setAttribute('aria-pressed', String(cur === s[0]));
+      b.addEventListener('click', function () { S.sub[S.world + t] = s[0]; S.sel = null; remember(); draw(); });
+      sc.appendChild(b);
+    });
+    return sc;
+  }
+  /* 30 Nov (P2, Matthew: "do all three look changes"): on a phone Leads opens on the list; the list chips, the stage chips and Stages at a
+     glance live inside Filters. Removed keeps its chips in view (it has no Filters). A computer is unchanged. */
+  var narrow = function () { return window.matchMedia('(max-width: 640px)').matches; };
+  var leadsChipsInFilters = function () { return S.tab === 'leads' && narrow() && subOf('leads') !== 'removed'; };
   function subCount(t, k) {
     if (t === 'inbox') return k === 'mine' ? (myOn() && S.data.myleads.open != null ? +S.data.myleads.open : null) : inboxOn() && S.data.inbox[k] != null ? +S.data.inbox[k] : null;
     var R = recs();
@@ -1217,16 +1244,19 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
         : sub === 'peak' ? [['peak', 'Active first'], ['end', 'Contract ends soonest'], ['name', 'Name A to Z']]
         : [['reach', 'Best contact first'], ['score', 'Score'], ['next', 'Next step soonest'], ['last', 'Contacted longest ago'], ['name', 'Name A to Z']].concat(sub === 'local' || sub === 'all' ? [['miles', 'Nearest first']] : []);
       var sortOf = function () { var v = S.sort[key]; return SORT.some(function (o) { return o[0] === v; }) ? v : SORT[0][0]; };
-      var c = el('div', 'controls'); searchBox(c, key, X ? 'Search expo leads, events, venues, people' : 'Search companies, people', function () { paint(); });
+      var c = el('div', 'controls lctl'); searchBox(c, key, X ? 'Search expo leads, events, venues, people' : 'Search companies, people', function () { paint(); });
       var vw = el('div', 'seg viewseg'); vw.setAttribute('role', 'group'); vw.setAttribute('aria-label', 'List or board');
-      [['list', 'List', 'list'], ['board', 'Board', 'board']].forEach(function (o) { var b = el('button'); b.type = 'button'; b.appendChild(ic(o[2])); b.appendChild(document.createTextNode(o[1])); b.setAttribute('data-view', o[0]); b.setAttribute('aria-pressed', String(view === o[0]));
+      [['list', 'List', 'list'], ['board', 'Board', 'board']].forEach(function (o) { var b = el('button'); b.type = 'button'; b.appendChild(ic(o[2])); b.appendChild(el('span', 'vt', o[1])); b.setAttribute('aria-label', o[1]); b.title = o[1]; b.setAttribute('data-view', o[0]); b.setAttribute('aria-pressed', String(view === o[0]));
         b.addEventListener('click', function () { try { localStorage.setItem('peakdesk.leadsview', o[0]); } catch (e) {} draw(); }); vw.appendChild(b); });
       c.appendChild(vw);
-      var nf = (S.owner !== 'all' ? 1 : 0) + (S.lc[key] ? 1 : 0) + (X && S.xcat !== 'all' ? 1 : 0) + (X && S.xpri !== 'all' ? 1 : 0) + (S.sort[key] && S.sort[key] !== SORT[0][0] ? 1 : 0);
+      var inF = leadsChipsInFilters(), LS = subList('leads') || [];   /* 30 Nov (P2): on a phone the list and stage chips count as filters too */
+      var nf = (S.owner !== 'all' ? 1 : 0) + (S.lc[key] ? 1 : 0) + (X && S.xcat !== 'all' ? 1 : 0) + (X && S.xpri !== 'all' ? 1 : 0) + (S.sort[key] && S.sort[key] !== SORT[0][0] ? 1 : 0)
+        + (inF && LS.length && sub !== LS[0][0] ? 1 : 0) + (inF && view !== 'board' && st !== 'all' ? 1 : 0);
       var fbn = el('button', 'btn ghost small fbtn'); fbn.type = 'button'; fbn.setAttribute('data-act', 'filters'); fbn.appendChild(document.createTextNode('Filters')); if (nf) fbn.appendChild(el('b', 'fcount', String(nf)));
       c.appendChild(fbn); left.appendChild(c);
       var fp = el('div', 'fpanel'); fp.hidden = !S.fopen; fbn.setAttribute('aria-expanded', String(!!S.fopen));
       fbn.addEventListener('click', function () { S.fopen = !S.fopen; fp.hidden = !S.fopen; fbn.setAttribute('aria-expanded', String(S.fopen)); });
+      var ftop = el('div', 'ftop'); if (inF) { fp.appendChild(ftop); if (LS.length) ftop.appendChild(subChips('leads')); }
       ownerBar(fp);
       var fr = el('div', 'controls');
       var lab = el('label', 'sortby'); lab.appendChild(el('span', null, 'Sort')); var sel = el('select'); sel.setAttribute('aria-label', 'Sort'); sel.className = 'sortsel';
@@ -1260,9 +1290,9 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       var pass = function (o) { return lcOk(o, f) && (!X || S.xpri === 'all' || String(o.pri) === S.xpri) && (!q() || hay(o).indexOf(q()) >= 0); };
       var box = el('div'); left.appendChild(box);
       if (view === 'board') { var paint = function () { box.textContent = ''; drawBoard(box, inCat.filter(pass)); }; paint(); return; }
-      chipRow(left, 'Stage', 'xstagechips', [['all', 'All']].concat(W().stages), st, function (o) { return o.stage; }, function (v) { S.st[key] = v; });
+      chipRow(inF ? ftop : left, 'Stage', 'xstagechips', [['all', 'All']].concat(W().stages), st, function (o) { return o.stage; }, function (v) { S.st[key] = v; });
       left.appendChild(box);
-      if (st === 'all') { var ft = tile(left, { key: 'funnel', fk: 'leads', hue: 'slate', icon: 'board', title: 'Stages at a glance', note: 'how many at each stage, and what the deals are worth' }); funnel(ft._body, inCat, key); left.appendChild(box); }
+      if (st === 'all') { var ft = tile(inF ? fp : left, { key: 'funnel', fk: 'leads', hue: 'slate', icon: 'board', title: 'Stages at a glance', note: 'how many at each stage, and what the deals are worth' }); funnel(ft._body, inCat, key); left.appendChild(box); }
       /* what Tours & deals showed for a stage (2026-11-25: reached from its stage chip) */
       if (!X && st === 'proposal') { var pt = tile(left, { key: 'props', fk: 'leads', hue: 'pink', icon: 'doc', title: 'Every proposal made', n: (W().proposals || []).length, note: 'open one to save it as a PDF', open: true }); drawProps(pt._body); left.appendChild(box); }
       if (!X && st === 'signed') { box.remove(); drawSigned(left); return; }
@@ -2976,10 +3006,14 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     var L = subList('more') || [], menuOnly = isPhone() && S.moreMenu, m = el('div', 'subchips moremenu' + (isPhone() && !menuOnly ? ' shut' : ''));
     L.forEach(function (x) {
       var b = el('button', 'mitem'); b.type = 'button'; b.setAttribute('data-sub', x[0]); b.setAttribute('aria-pressed', String(!menuOnly && sub === x[0]));
-      b.appendChild(icBox(MOREICON[x[0]] || 'more', 'ico mic')); var t = el('span', 'mt'); t.appendChild(el('b', null, x[1])); t.appendChild(el('small', null, MOREHINT[x[0]] || '')); b.appendChild(t); b.appendChild(el('span', 'mgo', '›'));
+      b.appendChild(icBox(x[0] === 'look' ? (isLight() ? 'moon' : 'sun') : MOREICON[x[0]] || 'more', 'ico mic')); var t = el('span', 'mt'); t.appendChild(el('b', null, x[1])); t.appendChild(el('small', null, MOREHINT[x[0]] || '')); b.appendChild(t); b.appendChild(el('span', 'mgo', '›'));
       b.addEventListener('click', function () { S.sub[S.world + 'more'] = x[0]; S.moreMenu = false; remember(); draw(); window.scrollTo(0, 0); });
       m.appendChild(b);
     });
+    /* 30 Nov (P1): on a phone the bar is one row, so Sign out is a line here (the sun or moon is Look, above); on a computer it stays in the bar */
+    var so = el('button', 'mitem msignout'); so.type = 'button'; so.setAttribute('data-act', 'signout'); so.appendChild(icBox('out', 'ico mic'));
+    var sot = el('span', 'mt'); sot.appendChild(el('b', null, 'Sign out')); sot.appendChild(el('small', null, 'Signed in as ' + me())); so.appendChild(sot);
+    so.addEventListener('click', function () { $('signout').click(); }); m.appendChild(so);
     main.appendChild(m);
     if (menuOnly) return;
     if (isPhone()) { var bk = el('button', 'lnk moreback', '‹ More'); bk.type = 'button'; bk.setAttribute('data-act', 'moreback'); bk.addEventListener('click', function () { S.moreMenu = true; draw(); window.scrollTo(0, 0); }); main.appendChild(bk); }
@@ -2990,7 +3024,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   function drawLook() {
     var c = el('div', 'card'); c.appendChild(el('h3', null, 'Look'));
     var seg = el('div', 'seg'); c.appendChild(seg);
-    var p = el('p', null, 'Dark is the desk’s own look. Light suits a bright room or a printout. Your choice is kept on this device for the Peak desk only; the sun or moon button at the top switches it too.'); p.style.cssText = 'color:var(--soft);font-size:13px'; c.appendChild(p);
+    var p = el('p', null, 'Dark is the desk’s own look. Light suits a bright room or a printout. Your choice is kept on this device for the Peak desk only; on a computer the sun or moon button at the top switches it too.'); p.style.cssText = 'color:var(--soft);font-size:13px'; c.appendChild(p);
     var cur = function () { try { var t = localStorage.getItem('peakdesk.theme'); return t === 'light' || t === 'auto' ? t : 'dark'; } catch (e) { return 'dark'; } };
     var paint = function () { [].forEach.call(seg.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-look') === cur())); }); };
     [['dark', 'Dark (the default)'], ['light', 'Light'], ['auto', 'Match this device']].forEach(function (o) {

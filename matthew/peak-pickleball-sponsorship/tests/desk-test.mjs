@@ -1847,13 +1847,20 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&/Leads/.test(n.textContent)&&n.querySelectorAll('li').length>=5&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new: the note shows on Today with its lines and Got it');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&/Leads/.test(n.textContent)&&n.querySelectorAll('li').length===5&&n.getAttribute('data-note')==='look-2026-11-30'&&/A cleaner phone screen/.test(n.textContent)&&/Sign out are in More/.test(n.textContent)&&/under Filters/.test(n.textContent)&&/[+] by the title adds a company/.test(n.textContent)&&/Next to reach/.test(n.textContent)&&/Nothing was removed, only moved/.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov look changes): the note shows on Today with its 5 lines for a seller, and Got it');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='redesign-2026-11-25'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='look-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
+  /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
+  ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
+  { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.1'").split('"' + CUR + '"').join('"2026-11-30.1"');
+    ok(CUR === '2026-11-30.2' && old !== pg, 'the build stamp is 2026-11-30.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+  await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
+  ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.1) shows "The desk was updated. Reload"');
+  await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
   await js(`document.querySelector('.tabs [data-tab="today"]').click()`); await sleep(400); await waitFor(`!!document.querySelector('.kpis')`, 'Today again');
 
   const bgS = `(function(){var c=getComputedStyle(document.body).backgroundColor.match(/\\d+/g).map(Number);return c[0]+c[1]+c[2]})()`;
@@ -2206,6 +2213,66 @@ try {
   const wide = [];
   for (const w of ['sponsor', 'expo']) { await world(w); for (const tb of ['today', 'inbox', 'leads', 'tours', 'more']) { await tab(tb); if (!(await js(fits))) wide.push(w + '/' + tb); await shot(`phone-${w}-${tb}.png`); } }
   ok(!wide.length, 'on a phone nothing scrolls sideways' + (wide.length ? ': ' + wide.join(', ') : ''));
+  /* the 30 Nov look changes (Matthew: "do all three look changes"; reviews/2026-11-29-desk-look/). P1: on a phone the bar is one row and the
+     sun or moon and Sign out are in More; P2: phone Leads opens on the list, the list and stage chips and Stages at a glance inside Filters, + by
+     the title; P3: a louder Next to reach. Nothing lost: every control still reachable, still working, and a computer's Leads unchanged. */
+  {
+    await world('sponsor'); await tab('today'); await sleep(300); const D0 = await b('data');
+    const bar = await js(`(()=>{const v=(e)=>!!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none';const t=(s)=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().top+e.getBoundingClientRect().height/2):-99};const m=[t('#brandMk'),t('#world'),t('#whoAv')];return {h:Math.round(document.getElementById('bar').getBoundingClientRect().height),row:Math.max(...m)-Math.min(...m)<=6,look:v(document.getElementById('lookbtn')),so:v(document.getElementById('signout')),name:v(document.getElementById('brandName'))}})()`);
+    ok(bar.h <= 80 && bar.row && !bar.look && !bar.so && !bar.name, 'P1 phone: the bar is one row (the mark, Sponsors / Expo leads, the initials); the sun or moon and Sign out are not in it' + (bar.h <= 80 && bar.row && !bar.look && !bar.so && !bar.name ? '' : ' ' + JSON.stringify(bar)));
+    const nx = await js(`(()=>{const c=document.querySelector('.nextc');if(!c)return null;const s=getComputedStyle(c);return {bw:s.borderTopWidth,bc:s.borderTopColor===s.borderLeftColor,fs:getComputedStyle(c.querySelector('.nxname')).fontSize,bg:s.backgroundImage}})()`);
+    ok(nx && nx.bw === '2px' && nx.bc && nx.fs === '24px' && /gradient/.test(nx.bg), 'P3 phone: Next to reach is tinted, outlined all round, its name bigger (24px)' + (nx && nx.bw === '2px' && nx.fs === '24px' ? '' : ' ' + JSON.stringify(nx)));
+    /* More: Look (the sun or moon) and a Sign out line, both finger-sized */
+    await tab('more'); await sleep(300);
+    const mm = await js(`(()=>{const h=(s)=>{const e=document.querySelector(s);return e&&e.offsetParent?Math.round(e.getBoundingClientRect().height):0};return {look:h('.moremenu .mitem[data-sub="look"]'),so:h('.moremenu .msignout'),txt:(document.querySelector('.moremenu .msignout')||{}).textContent||''}})()`);
+    ok(mm.look >= 44 && mm.so >= 44 && /Sign out/.test(mm.txt) && /Test Seller/.test(mm.txt), 'P1 phone: More has Look and a Sign out line, both at least 44px' + (mm.look >= 44 && mm.so >= 44 ? '' : ' ' + JSON.stringify(mm)));
+    const th0 = await js(`document.documentElement.dataset.theme||'dark'`);
+    await click('.moremenu .mitem[data-sub="look"]', 300); await click(`main [data-look="${th0 === 'light' ? 'dark' : 'light'}"]`, 300);
+    const th1 = await js(`document.documentElement.dataset.theme||'dark'`);
+    await click(`main [data-look="${th0 === 'light' ? 'light' : 'dark'}"]`, 300);
+    ok(th1 !== th0 && (await js(`document.documentElement.dataset.theme||'dark'`)) === th0, 'P1 phone: More › Look switches dark and light (' + th0 + ' → ' + th1 + ' → back)');
+    /* Leads: search, List / Board and Filters on one line; the list chips, stage chips and Stages at a glance in Filters; + by the title */
+    await js(`localStorage.setItem('peakdesk.leadsview','list')`); await leadsAll(); await sleep(300);
+    const lp = await js(`(()=>{const c=document.querySelector('.controls.lctl');if(!c)return null;const mid=(e)=>{const r=e.getBoundingClientRect();return Math.round(r.top+r.height/2)};const s=c.querySelector('.search'),v=c.querySelector('.viewseg'),f=c.querySelector('.fbtn'),fp=document.querySelector('.fpanel');const a=document.querySelector('.shtop .addbtn'),ar=a?a.getBoundingClientRect():{};
+      const vb=[...v.querySelectorAll('button')];return {line:Math.max(mid(s),mid(v),mid(f))-Math.min(mid(s),mid(v),mid(f))<=4,icons:vb.every(b=>getComputedStyle(b.querySelector('.vt')).display==='none'&&!!b.querySelector('svg')&&b.getAttribute('aria-label')&&b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44),fh:Math.round(f.getBoundingClientRect().height),
+      head:!document.querySelector('.shead .subchips'),inF:!!fp.querySelector('.subchips [data-sub="local"]')&&!!fp.querySelector('.xstagechips [data-x="all"]')&&!!fp.querySelector('[data-blk="funnel"]'),shut:fp.hidden,add:!!a&&ar.width>=44&&ar.height>=44&&getComputedStyle(a.querySelector('.addt')).display==='none'&&a.getAttribute('aria-label')==='Add a company',row:Math.round(document.querySelector('.list .row').getBoundingClientRect().top),fits:${fits}}})()`);
+    ok(lp && lp.line && lp.icons && lp.fh >= 44 && lp.head && lp.inF && lp.add && lp.fits, 'P2 phone Leads: search, List / Board (icons, 44px) and Filters on one line; the list chips, stage chips and Stages at a glance are inside Filters; + (44px) by the title' + (lp && lp.line && lp.icons && lp.head && lp.inF && lp.add ? '' : ' ' + JSON.stringify(lp)));
+    if (lp && !lp.shut) await click('.fbtn', 200);
+    ok(lp && (await js(`document.querySelector('.fpanel').hidden`)) && (await js(`Math.round(document.querySelector('.list .row').getBoundingClientRect().top)`)) < 300, 'P2 phone Leads opens on the list: Filters shut, the first company near the top (' + (lp && lp.row) + 'px)');
+    /* the filters still filter from inside Filters, and the Filters button counts them */
+    await click('.fbtn', 300); await click('.fpanel .subchips [data-sub="local"]', 500);
+    const wantL = D0.sponsor.recs.filter((r) => secOf(r) === 'local').length;
+    ok((await rowIds()).length === wantL && !(await js(`document.querySelector('.fpanel').hidden`)) && (await js(`(document.querySelector('.fbtn .fcount')||{}).textContent`)) === '1', `P2 phone: Local businesses picked inside Filters shows its ${wantL} and the Filters button counts 1`);
+    const stX = await js(`(()=>{const b=[...document.querySelectorAll('.fpanel .xstagechips [data-x]')].find(b=>b.dataset.x!=='all');return b?b.dataset.x:''})()`);
+    await click(`.fpanel .xstagechips [data-x="${stX}"]`, 500);
+    const ids = await rowIds(), stOk = ids.length > 0 && ids.every((i) => (D0.sponsor.recs.find((r) => r.id === i) || {}).stage === stX && secOf(D0.sponsor.recs.find((r) => r.id === i)) === 'local');
+    ok(stOk && (await js(`(document.querySelector('.fbtn .fcount')||{}).textContent`)) === '2', 'P2 phone: a stage chip inside Filters filters too (' + stX + ', ' + ids.length + ' rows), Filters counts 2');
+    await click('.fpanel .xstagechips [data-x="all"]', 300); await click('.fpanel [data-blk="funnel"] .bh', 300);
+    ok(await js(`!document.querySelector('.fpanel [data-blk="funnel"]').classList.contains('shut')&&document.querySelectorAll('.fpanel .funnel .fr').length>=5`), 'P2 phone: Stages at a glance opens inside Filters');
+    await click('.fpanel [data-blk="funnel"] .bh', 200); await click('.fpanel .subchips [data-sub="all"]', 400); await click('.fbtn', 200);
+    const allN = await js(`(()=>{const b=document.querySelector('.fpanel .subchips [data-sub="all"] b');return b?+b.textContent:-1})()`);
+    const rowsN = (await rowIds()).length, fc = await js(`(document.querySelector('.fbtn .fcount')||{}).textContent||''`), qv = await js(`document.querySelector('.controls .search').value`);
+    ok(allN > 0 && rowsN === allN && !fc, 'P2 phone: back to All (' + allN + '), nothing counted' + (allN > 0 && rowsN === allN && !fc ? '' : ' ' + JSON.stringify({ rowsN, fc, qv })));
+    /* + adds, on a phone */
+    const PHCO = 'Phone Plus Co ' + Math.random().toString(36).slice(2, 7);
+    await click('.shtop .addbtn', 300);
+    ok(await js(`!!document.querySelector('.addcard')`), 'P2 phone: + opens Add a company');
+    await js(`(()=>{const i=document.querySelectorAll('.addcard input');i[0].value='${PHCO}';i[1].value='Test';[...document.querySelectorAll('.addcard button')].find(b=>b.textContent==='Add').click();return 1})()`); await sleep(1000);
+    ok(await jsUntil(`new RegExp('${PHCO}').test((document.querySelector('.detail h2')||{}).textContent||'')`) && (await b('data')).sponsor.recs.some((r) => r.name === PHCO), 'P2 phone: + adds the company (it opens, and it is on the desk)');
+    await click('.detail .close', 300);
+    /* Sign out from More signs out; sign back in */
+    await tab('more'); await click('.moremenu .msignout', 300);
+    ok(await jsUntil(`!!document.querySelector('.signin input')`), 'P1 phone: Sign out in More signs out');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, 'signed back in');
+    /* a computer: unchanged Leads, the sun or moon and Sign out in the bar, no Sign out line in More, P3 at 28px */
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    await world('sponsor'); await tab('leads'); await sleep(300);
+    const dk = await js(`(()=>{const v=(e)=>!!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none';const a=document.querySelector('.shtop .addbtn');return {look:v(document.getElementById('lookbtn')),so:v(document.getElementById('signout')),name:v(document.getElementById('brandName')),head:!!document.querySelector('.shead .subchips [data-sub="local"]'),fpChips:!!document.querySelector('.fpanel .subchips,.fpanel .xstagechips'),words:!!a&&a.textContent==='+ Add a company'&&getComputedStyle(a.querySelector('.addt')).display!=='none',vt:[...document.querySelectorAll('.viewseg .vt')].every(s=>getComputedStyle(s).display!=='none'),bar:Math.round(document.getElementById('bar').getBoundingClientRect().height)}})()`);
+    ok(dk.look && dk.so && dk.name && dk.head && !dk.fpChips && dk.words && dk.vt && dk.bar === 64, 'a computer (1440): the bar as before (sun or moon, Sign out, the name), the list chips under the title, "+ Add a company" in words, List / Board with words' + (dk.look && dk.so && dk.head && dk.words ? '' : ' ' + JSON.stringify(dk)));
+    await tab('more'); ok(await js(`!document.querySelector('.moremenu .msignout').offsetParent`), 'a computer: no Sign out line in More (it is in the bar)');
+    await tab('today'); ok(await js(`getComputedStyle(document.querySelector('.nextc .nxname')).fontSize==='28px'&&getComputedStyle(document.querySelector('.nextc')).borderTopWidth==='2px'`), 'P3 computer: Next to reach outlined, its name 28px');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
+  }
   await world('sponsor'); await leadsAll(); await click('.funnel .fr[data-st="new"]'); await click('.list .row');
   const ph = await js(`(()=>{const d=document.querySelector('.detail');const small=[...d.querySelectorAll('.qb button,.seg button,.btn')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<40).map(b=>b.textContent);return {fixed:getComputedStyle(d).position==='fixed',wide:d.scrollWidth-d.clientWidth,small}})()`);
   ok(ph.fixed && ph.wide <= 1 && !ph.small.length, 'on a phone a card opens full screen, fits, buttons finger-sized' + (ph.fixed && ph.wide <= 1 && !ph.small.length ? '' : ': ' + JSON.stringify(ph)));

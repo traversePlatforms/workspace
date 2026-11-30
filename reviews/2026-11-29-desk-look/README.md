@@ -12,3 +12,5 @@ The "after" pictures also show the small fixes that did go live (the chat button
 At 1440 only P3 changes anything; the 1440 Leads pictures are there to show that.
 
 Say which to build (all, some, or none). Each is a CSS change plus, for P1 and P2, moving two buttons and three rows into existing places; nothing is taken away.
+
+**Built and live 30 Nov 2026** (Matthew: "do all three look changes"): P1, P2 and P3 as real markup and CSS in the desk, with a What's new note to the team ("A cleaner phone screen") and the build stamp 2026-11-30.2 so open pages show Reload. The after pictures, from a throwaway copy of the test data: `built/`.
