@@ -40,7 +40,12 @@ try {
   ok(Array.isArray(names) && names.length === WANT.length, 'the hub lists ' + WANT.length + ' tabs (got ' + (names || []).length + ')');
   WANT.forEach((n, i) => ok((names || [])[i] === n + ' (Alt+' + (i + 1) + ')', 'tab ' + (i + 1) + ' is ' + n + ' with Alt+' + (i + 1)));
   ok(errs.length === 0, 'no script errors: ' + errs.join(' | '));
-  ok(await ev('(()=>{const a=document.getElementById("writeoffs");return !!a && a.href==="https://claude.ai/artifact/HkpfBRs3xfzaHUcYkymiw2" && a.target==="_blank" && /noopener/.test(a.rel)})()'), 'Write-offs opens the claude.ai Spend Ledger in a new tab (30 Nov)');
+  ok(await ev('(()=>{const a=document.getElementById("writeoffs");return !!a && a.tagName==="BUTTON" && !a.getAttribute("href") && /Write-offs/.test(a.textContent)})()'), 'Write-offs is a button that opens it inside the J.A.R.V.I.S. tab (30 Nov)');
+  if (!live) {
+    await ev('document.getElementById("writeoffs").click()'); await sleep(700);
+    const w = await ev('(()=>{const f=[...document.querySelectorAll("#frames iframe")].filter(x=>!x.hidden);return {n:f.length,src:f[0]&&f[0].getAttribute("src"),sel:document.querySelector(".tab[aria-selected=true]").title}})()');
+    ok(w && w.n === 1 && /^\/a-e018bb82\/jarvis\/(\?writeoffs=1)?$/.test(w.src) && /^J\.A\.R\.V\.I\.S\./.test(w.sel), 'Write-offs shows the J.A.R.V.I.S. tab, which opens it (' + JSON.stringify(w) + ')');
+  }
   if (!live) {
     for (let i = 0; i < WANT.length; i++) {
       await ev('document.querySelectorAll(".tab")[' + i + '].click()'); await sleep(700);

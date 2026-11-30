@@ -101,9 +101,10 @@ To ADD a decision for him (any session, when something truly needs his yes or no
 
 ### Reminders and money
 Reminders live on the server (his page's Reminders panel; the Assistant's add_reminder tool); they push to his phone on the day. Sessions
-cannot add them directly: suggest the date and wording. After any Spend Ledger change, refresh the Money panel: read the ledger's
-`expenses` collection (db_list) and pipe the documents to `node assistant/jarvis/tools/jarvis-money.mjs ledger`, then
-`bash assistant/jarvis/tools/jarvis-status.sh push`. Never his pay (personal/pay is private).
+cannot add them directly: suggest the date and wording. The Spend Ledger lives in J.A.R.V.I.S. › Write-offs since 30 Nov (server store
+assistant-private/data/finance/writeoffs/; the claude.ai artifact is a read-only record): to add or change an entry over ssh use
+`php assistant-private/jvwo.php set expenses <id|-> < data.json` (or `report`, `export`, `del`); the Money panel works its totals out from it,
+so no push is needed. Never his pay (personal/pay is private).
 
 ## Learn from it
 At the end of every ticket that taught something reusable, add one dated entry to traverse/ops/jarvis-learned.md (what was asked, where

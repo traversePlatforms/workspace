@@ -1,0 +1,20 @@
+{"expenses":[
+{"id":"e-test-domain","data":{"item":"Test domain","vendor":"Registrar","entity":"traverse","kind":"yearly","amount":12,"date":"2026-03-05","next":"2027-03-05","paidBy":"Matthew","reimb":"none","status":"active","category":"hosting","bizPct":100,"createdAt":"2026-03-05T10:00:00Z"}},
+{"id":"e-test-hosting","data":{"item":"Test hosting","vendor":"Host","entity":"traverse","kind":"yearly","amount":300,"date":"","next":"2027-04-01","paidBy":"Me (personal card)","reimb":"none","status":"active","category":"hosting","bizPct":100,"receipt":"Gmail order","tax":{"2026":{"n":1,"total":50}},"createdAt":"2026-04-01T10:00:00Z"}},
+{"id":"e-test-phone","data":{"item":"Test phone line","vendor":"Carrier","entity":"traverse","kind":"monthly","amount":40,"date":"2026-01-10","next":"","paidBy":"Matthew","reimb":"none","status":"active","category":"office","bizPct":50,"createdAt":"2026-01-10T10:00:00Z"}},
+{"id":"e-test-seat","data":{"item":"Company seat","vendor":"Mail","entity":"a365","kind":"monthly","amount":8,"date":"2026-05-02","next":"2026-12-02","paidBy":"Sixfold card","reimb":"none","status":"active","category":"software","bizPct":100,"createdAt":"2026-05-02T10:00:00Z"}},
+{"id":"e-test-laptop","data":{"item":"Test laptop","vendor":"Store","entity":"traverse","kind":"once","amount":1500,"date":"2026-06-01","next":"","paidBy":"Matthew","reimb":"none","status":"active","category":"equipment","bizPct":100,"reimbBy":"Surge","reimbNote":"weekly on the paystub","tax":{"2026":{"reimb":300}},"createdAt":"2026-06-01T10:00:00Z"}},
+{"id":"e-test-planned","data":{"item":"Planned server","entity":"traverse","kind":"monthly","amount":20,"date":"","next":"","paidBy":"","reimb":"none","status":"planned","category":"hosting","bizPct":100,"createdAt":"2026-11-01T10:00:00Z"}},
+{"id":"e-test-old","data":{"item":"Old tool","entity":"surge","kind":"monthly","amount":15,"date":"","next":"","paidBy":"Matthew","reimb":"none","status":"cancelled","category":"software","bizPct":100,"createdAt":"2026-02-01T10:00:00Z"}},
+{"id":"e-test-owed","data":{"item":"Paid for a company","entity":"sixfold","kind":"once","amount":60,"date":"2026-09-01","next":"","paidBy":"Matthew","reimb":"owed","status":"active","category":"supplies","bizPct":100,"createdAt":"2026-09-01T10:00:00Z"}},
+{"id":"e-test-zero","data":{"item":"Not charged yet","entity":"traverse","kind":"once","amount":0,"date":"","next":"","paidBy":"Matthew","reimb":"none","status":"active","category":"supplies","bizPct":100,"whoPaidCheck":true,"createdAt":"2026-11-20T10:00:00Z"}}
+],
+"mileage":[
+{"id":"t-test-1","data":{"date":"2026-03-10","where":"Office to a client and back","miles":20,"work":"traverse","roundTrip":true,"createdAt":"2026-03-10T10:00:00Z"}},
+{"id":"t-test-2","data":{"date":"2026-08-15","where":"Office to an expo","miles":33.3,"work":"peak","roundTrip":false,"createdAt":"2026-08-15T10:00:00Z"}},
+{"id":"t-test-3","data":{"date":"2025-12-01","where":"Last year's trip","miles":10,"work":"surge","roundTrip":false,"createdAt":"2025-12-01T10:00:00Z"}}
+],
+"taxyear":[
+{"id":"2026","data":{"income":{"w2":{"employer":"Test employer","wages":5000,"fedWh":300,"coWh":150,"ss":310,"med":72.5,"pfml":22.5},"payers":[{"name":"Client A","paid":8000,"expected":10000,"left":4,"note":"made up"}],"other":0,"otherNote":"","fedEst":0,"coEst":0,"priorFed":null,"priorAgi":null,"priorCo":null,"next":{"income":20000,"exp":null,"fedWh":0,"coWh":0,"note":"made up"}},"odoStart":10000,"odoEnd":22000,"truckReimb":500,"truckBy":"Surge","truckNote":"made up"}}
+],
+"receipts":[{"id":"r-test-1","data":{"name":"domain.png","link":{"type":"expense","id":"e-test-domain"},"year":2026,"uploadedAt":"2026-03-05T11:00:00Z"},"file":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="}]}

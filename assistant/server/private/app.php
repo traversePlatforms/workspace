@@ -5,7 +5,7 @@ declare(strict_types=1);
 
 $vendor = __DIR__ . '/vendor/autoload.php';
 if (is_file($vendor)) require $vendor;
-foreach (['store', 'auth', 'google', 'mail', 'claude', 'sorter', 'chat', 'groceries', 'kroger', 'jarvis', 'desk', 'voice', 'tts', 'meet', 'brief', 'money', 'paystub'] as $f) require __DIR__ . '/lib/' . $f . '.php';
+foreach (['store', 'auth', 'google', 'mail', 'claude', 'sorter', 'chat', 'groceries', 'kroger', 'jarvis', 'desk', 'voice', 'tts', 'meet', 'brief', 'money', 'paystub', 'writeoffs'] as $f) require __DIR__ . '/lib/' . $f . '.php';
 
 header('Cache-Control: no-store');
 header('X-Content-Type-Options: nosniff');
@@ -113,6 +113,9 @@ if ($action === 'jvmoneysync') { if (!$isPost) out(['ok' => false], 405); sessio
 if ($action === 'jvmoneyset') { if (!$isPost) out(['ok' => false], 405); out(mnSet($body)); }
 if ($action === 'jvstub') { if (!$isPost) out(['ok' => false], 405); session_write_close(); @set_time_limit(150); $pdf = base64_decode((string) ($body['data'] ?? ''), true);
     out($pdf === false ? ['ok' => false, 'error' => 'That file did not come through.'] : stAdd($pdf, (string) ($body['name'] ?? 'pay stub.pdf'), 'page')); }
+/* 30 Nov: Write-offs inside J.A.R.V.I.S. (lib/writeoffs.php): the deductions, the mileage log, the tax year, the receipts and their files.
+   Signed in only (the check above); the files are outside public_html and come only through jvwofile. Nothing here sends or moves money. */
+if (in_array($action, ['jvwo', 'jvwojs', 'jvwofile', 'jvwoset', 'jvwodel', 'jvwolink', 'jvwoup'], true)) woHttp($action, $body, $isPost);
 if ($action === 'jvteamhide') { if (!$isPost) out(['ok' => false], 405); out(jvTeamHide((string) ($body['key'] ?? ''), (int) ($body['updated'] ?? 0))); }
 if ($action === 'jvbuildhide') { if (!$isPost) out(['ok' => false], 405); out(jvHide((string) ($body['id'] ?? ''), (int) ($body['at'] ?? 0))); }
 /* 19 Nov (P-8): reminders (add, done, undo, snooze, delete) and Matthew's tap on one "Waiting on you" item; lib/jarvis.php */

@@ -31,7 +31,7 @@
   .tool{border:0;background:transparent;color:var(--soft);padding:0 10px;cursor:pointer;display:flex;align-items:center;border-radius:8px;margin:5px 0}
   .tool:hover{color:#fff;background:rgba(255,255,255,.08)}
   .tool svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-  .tool.wo{gap:6px;font-weight:650;text-decoration:none;white-space:nowrap}   /* 30 Nov: the Write-offs link (a new tab, not a frame) */
+  .tool.wo{gap:6px;font-weight:650;text-decoration:none;white-space:nowrap}   /* 30 Nov: the Write-offs button (opens it inside the J.A.R.V.I.S. tab) */
   @media (max-width:560px){.tool.wo span{display:none}}
   .frames{flex:1;position:relative;min-height:0}
   .frames iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--bg)}
@@ -100,11 +100,17 @@
     tabs[a.id] = t; bar.appendChild(t);
   });
   bar.appendChild(Object.assign(document.createElement('div'), { className: 'sp' }));
-  /* Write-offs (2026-11-30, Matthew: "add these work deductions as an app attached to Jarvis so I can view it from Jarvis and add and make changes"):
-     the Spend Ledger is a claude.ai page that needs his claude.ai sign-in, so it cannot sit in a frame here: this opens it in a new tab. */
-  var wo = document.createElement('a'); wo.className = 'tool wo'; wo.id = 'writeoffs'; wo.href = 'https://claude.ai/artifact/HkpfBRs3xfzaHUcYkymiw2'; wo.target = '_blank'; wo.rel = 'noopener';
-  wo.title = 'Write-offs: deductions, receipts and mileage (opens Claude in a new tab)'; wo.setAttribute('aria-label', wo.title);
+  /* Write-offs (2026-11-30, Matthew: "add these work deductions as an app attached to Jarvis so I can view it from Jarvis and add and make changes";
+     then "can u make the write offs open up in jarvis instead of externally"): it is a sheet inside J.A.R.V.I.S. now, so this shows the J.A.R.V.I.S.
+     tab and opens it there (a fresh tab loads ?writeoffs=1; an open one is told by a same-site message). */
+  var wo = document.createElement('button'); wo.type = 'button'; wo.className = 'tool wo'; wo.id = 'writeoffs';
+  wo.title = 'Write-offs: deductions, receipts, mileage and the tax year (in J.A.R.V.I.S.)'; wo.setAttribute('aria-label', wo.title);
   wo.innerHTML = svg('<path d="M6 3h12v18l-3-2-3 2-3-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/>') + '<span>Write-offs</span>';
+  wo.addEventListener('click', function () {
+    var a = APPS.filter(function (x) { return x.id === 'jarvis'; })[0]; if (!a) return;
+    if (!iframes.jarvis) { var u = a.url; a.url = u + '?writeoffs=1'; show('jarvis'); a.url = u; return; }
+    show('jarvis'); try { iframes.jarvis.contentWindow.postMessage({ jv: 'writeoffs' }, location.origin); } catch (e) {}
+  });
   bar.appendChild(wo);
   var rl = document.createElement('button'); rl.className = 'tool'; rl.type = 'button'; rl.title = 'Reload this tab'; rl.setAttribute('aria-label', 'Reload this tab');
   rl.innerHTML = svg('<path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/>');

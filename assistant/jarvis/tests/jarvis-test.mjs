@@ -659,7 +659,7 @@ try {
   /* ---- 6. Money */
   { const mt = await ev('document.getElementById("p-money").innerText');
     ok(/\$212\.66/.test(mt) && /Surge \$104\.84/.test(mt) && /\$1,900/.test(mt) && /Spend Ledger/.test(mt), 'Money: the Spend Ledger totals, by company');
-    ok(await ev('(()=>{const a=document.querySelector("#p-money #writeoffs");return !!a && a.href==="https://claude.ai/artifact/HkpfBRs3xfzaHUcYkymiw2" && a.target==="_blank" && /noopener/.test(a.rel) && /Write-offs/.test(a.textContent)})()'), 'Money: Write-offs opens the claude.ai tracker in a new tab (30 Nov)');
+    ok(await ev('(()=>{const a=document.querySelector("#p-money #writeoffs");return !!a && a.tagName==="BUTTON" && !a.getAttribute("href") && /Write-offs/.test(a.textContent)})()'), 'Money: Write-offs is a button that opens it inside J.A.R.V.I.S. (30 Nov; the sheet itself: tests/writeoffs-test.mjs)');
     ok(/\$399/.test(mt) && /3 payments/.test(mt) && /\$120\.50 · \$40/.test(mt) && /Read only/.test(mt), 'Money: Traverse Stripe, read only: this month, available and pending');
     ok(new Date('2026-12-10T08:00:00-07:00') < new Date() || (/Adobe Express trial/.test(mt) && /trial ends/i.test(mt) && /reMarkable subscription/.test(mt)), 'Money: renewals and trial ends from the reminders');
     const js = await ev('fetch("../api.php?action=jvstatus").then(r=>r.text())');

@@ -96,6 +96,8 @@ function jvMoney(array $j): array {
     $m = is_array($j['money'] ?? null) ? $j['money'] : [];
     $num = fn($v) => is_numeric($v) ? round((float) $v, 2) : null;
     $l = is_array($m['ledger'] ?? null) ? $m['ledger'] : null; $s = is_array($m['stripe'] ?? null) ? $m['stripe'] : null;
+    /* 30 Nov: the ledger lives here now (lib/writeoffs.php), so its totals are worked out on the server; the laptop's push is the fallback */
+    if (function_exists('woLedgerSummary') && ($w = woLedgerSummary())) $l = $w;
     $by = [];
     if ($l) foreach (['surge', 'sixfold', 'a365', 'traverse', 'unsorted'] as $k) if (isset($l['byEntity'][$k]) && is_numeric($l['byEntity'][$k])) $by[$k] = $num($l['byEntity'][$k]);
     return ['ledger' => $l ? ['perMonth' => $num($l['perMonth'] ?? null), 'monthly' => $num($l['monthly'] ?? null), 'yearly' => $num($l['yearly'] ?? null), 'once' => $num($l['once'] ?? null),
