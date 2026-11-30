@@ -1187,7 +1187,10 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     /* 21 Nov (Matthew: "I thought that when it was building something it was going to have a progress bar ... around the globe"): the ring follows the
        running build, by its % or else by step x of y; a build at 0% still shows a sliver so it reads as started */
     var bp = function (x) { if (x.pct != null && isFinite(+x.pct)) return +x.pct / 100; if (+x.steps > 0) return Math.min(1, (+x.step || 0) / +x.steps); return null; };
-    var pr = run.filter(function (x) { return bp(x) != null; })[0]; G.setProgress(pr ? Math.max(0.03, bp(pr)) : null);
+    /* 30 Nov (Matthew: "jarvis isnt showing a loading bar"): a stale build left "running" at 100% days ago held the ring full; follow the most
+       recently updated build that is still moving (under 100%) */
+    var pr = run.filter(function (x) { var p = bp(x); return p != null && p < 1; }).sort(function (a, b) { return (+b.at || 0) - (+a.at || 0); })[0];
+    G.setProgress(pr ? Math.max(0.03, bp(pr)) : null);
     if (fin) G.setMood('done');
   }
   /* the level while listening, on a laptop only, and only when the browser already lets this page use the mic (never a new prompt). A phone

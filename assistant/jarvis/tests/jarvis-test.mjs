@@ -331,9 +331,9 @@ try {
   { const gi = await ev('(()=>{const g=window.__jvGlobe&&window.__jvGlobe();return g?g.info():null})()') || { counts: {} };
     const pd = await ev('parseInt(document.querySelector("#p-waiting .pc").textContent)||0'), rd = await ev('(()=>{const m=/(\\d+) due/.exec((document.querySelector("#p-remind .pc")||{}).textContent||"");return m?+m[1]:0})()');
     ok(gi.counts.reply === 4 && gi.counts.decide === pd && pd > 0 && gi.counts.remind === rd && gi.counts.build === 2, 'globe counts: Reply = emails needing a reply (4), Decide = waiting (' + pd + '), Due = reminders due (' + rd + '), Build = running builds (2) (' + JSON.stringify(gi.counts) + ')');
-    ok(gi.mood === 'attention' && Math.abs(gi.progress - 0.68) < 1e-6 && Object.keys(gi.urgent).length === 0, 'globe: amber while decisions wait; the ring shows the running build at 68% (' + gi.mood + ', ' + gi.progress + ')');
+    ok(gi.mood === 'attention' && Math.abs(gi.progress - 0.42) < 1e-6 && Object.keys(gi.urgent).length === 0, 'globe: amber while decisions wait; the ring shows the most recently updated running build (42%, 30 Nov) (' + gi.mood + ', ' + gi.progress + ')');
     ok(await until('(()=>{const t=[...document.querySelectorAll(".desk .jvg-mk")].filter(m=>m.style.display!=="none").map(m=>m.textContent);return t.includes("Reply4") && t.includes("Build2") && t.some(x=>/^Decide\\d/.test(x))})()', 4000), 'globe: the satellites show their words and counts (Reply 4, Decide, Build 2)');
-    ok(await until('/Build 68%/.test(document.querySelector(".jvg-lb").textContent)', 3000), 'globe: the label carries the build progress'); }
+    ok(await until('/Build 42%/.test(document.querySelector(".jvg-lb").textContent)', 3000), 'globe: the label carries the build progress'); }
   ok(/Laptop awake/i.test(await ev('document.querySelector(".top").innerText')), 'top bar: laptop awake (from the heartbeat)');
   ok(!/API \$/.test(await ev('document.querySelector(".top").innerText')), 'top bar: no API spend (21 Nov: a push near the budget instead)');
   ok(await ev('[...document.querySelectorAll(".chip")].length>=5'), 'suggestion chips');
