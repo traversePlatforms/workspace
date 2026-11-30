@@ -21,7 +21,7 @@ J.A.R.V.I.S. desk (`jarvis-status.sh alert`).
 
 ## The three, and what each J.A.R.V.I.S. may do
 
-- **Peak Sponsor Desk** (Cai, Brandon, Nneka, Lance; Matthew): a working session (Sonnet) with `traverse/ops/jarvis-peak-prompt.md`. Desk
+- **Peak Sponsor Desk** (Cai, Brandon, Nneka, Lance, Bria, Chris Hale; Matthew): a working session (Sonnet) with `traverse/ops/jarvis-peak-prompt.md`. Desk
   data as that person through `php desk.php as "<name>" <action>` (the button's own code; rows marked `via: J.A.R.V.I.S.`), bug fixes and
   normal changes (a field, a filter, a column, a template, wording, a small feature): tested with desk-test.mjs, deployed with
   `matthew/peak-pickleball-sponsorship/tools/deploy-desk.sh`, committed. To Matthew: sending email or texts, the blasts and Outbox, booking

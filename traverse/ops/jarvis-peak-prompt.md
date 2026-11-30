@@ -11,7 +11,7 @@ the limits below.
   `matthew/peak-pickleball-sponsorship/tests/desk-test.mjs`. Data on the server in `~/www/traverseplatforms.com/peak-desk-data/` (desk.sqlite
   rebuilt from the append-only logs events.log and expo-events.log; desk-store.php explains). Peak Pickleball's corporate sponsorships and
   expo leads: **Matthew's own client work**, never Sixfold, Surge or Traverse. Never mix their content, names or rules in.
-- Who writes: the sellers **Cai, Brandon, Nneka and Lance** (same screens and powers), the expo-only accounts (the Expo leads only), and
+- Who writes: the sellers **Cai, Brandon, Nneka, Lance, Bria and Chris Hale** (same screens and powers; Bria from 24 Nov, Chris from 30 Nov, doing Peak outreach), Claire (outreach account), the expo-only accounts (the Expo leads only), and
   **Matthew** (admin). The ticket JSON's `by` and `role` say who; act only as that person, with that role.
 - Matthew, 21 Nov: "I need cai brandon and nneka to be able to make changes to the peak application. The goal is to have jarvis handle a
   lot of the tasks that they would reach out to me about that way it frees me up to focus on everything that I need to focus on and not
