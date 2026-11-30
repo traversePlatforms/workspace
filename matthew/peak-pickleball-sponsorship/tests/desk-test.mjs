@@ -13,7 +13,8 @@
    Profit & loss, Packages, What Peak offers and What we could offer are the admin's, and a seller's data has none of their figures. */
 import { spawn, execFileSync, execFile } from 'node:child_process';
 import crypto from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync, cpSync, mkdirSync, copyFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync, cpSync, mkdirSync, copyFileSync, statSync } from 'node:fs';
+import { crc32 as zlibCrc, deflateSync as zlibDeflate } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import http from 'node:http';
 import { join, dirname } from 'node:path';
@@ -55,6 +56,39 @@ const gmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
   j(404, { error: { code: 'NotFound' } }); }); });
 await new Promise((r) => gmock.listen(0, '127.0.0.1', r));
 Object.assign(env, { DESK_PEAK_MAIL_LIB: join(ROOT, 'mail/public/lib.php'), PEAK_MAIL_DATA: MAILD, PEAK_MAIL_MOCK: 'http://127.0.0.1:' + gmock.address().port });
+/* QuickBooks Online (2026-11-30, the sponsor deals' payments): a stand-in for Intuit (sign-in, tokens, the accounting API) on 127.0.0.1, so
+   no run reaches Intuit. QB records what it was given; QB.payments off = an account without QuickBooks Payments (no pay link). */
+const QB = { n: 0, tok: {}, refresh: 0, revoked: 0, deny: 0, payments: true, customers: [], invoices: {}, recurring: [], sent: [], calls: [],
+  items: [{ Id: '1', Name: 'Services', Type: 'Service', Active: true }, { Id: '7', Name: 'Monthly Court Sponsorship', Type: 'Service', Active: true }, { Id: '9', Name: 'Hours', Type: 'Inventory', Active: true }] };
+const qmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) => (bd += d)); req.on('end', () => {
+  const u = new URL(req.url, 'http://x'), j = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); }; QB.calls.push(req.method + ' ' + u.pathname);
+  if (u.pathname === '/connect/oauth2') { QB.auth = Object.fromEntries(u.searchParams); res.writeHead(200, { 'Content-Type': 'text/html' }); return res.end('<p>Intuit sign-in (stand-in)</p>'); }
+  if (u.pathname === '/oauth2/v1/tokens/bearer') {
+    if (req.headers.authorization !== 'Basic ' + Buffer.from('mock-client-id:mock-client-secret').toString('base64')) return j(401, { error: 'invalid_client' });
+    const f = new URLSearchParams(bd), mk = () => { const n = ++QB.n; QB.tok['QA-' + n] = 1; return { access_token: 'QA-' + n, refresh_token: 'QR-' + n, expires_in: 3600, x_refresh_token_expires_in: 8726400, token_type: 'bearer' }; };
+    if (f.get('grant_type') === 'authorization_code') return f.get('code') === 'CODE-OK' ? j(200, mk()) : j(400, { error: 'invalid_grant' });
+    if (f.get('grant_type') === 'refresh_token') { QB.refresh++; return /^QR-\d+$/.test(f.get('refresh_token') || '') ? j(200, mk()) : j(400, { error: 'invalid_grant' }); }
+    return j(400, { error: 'unsupported_grant_type' });
+  }
+  if (u.pathname === '/v2/oauth2/tokens/revoke') { QB.revoked++; return j(200, {}); }
+  const m = u.pathname.match(/^\/v3\/company\/(\d+)(\/.*)$/); if (!m) return j(404, {});
+  const at = (req.headers.authorization || '').replace('Bearer ', '');
+  if (!QB.tok[at] || QB.deny > 0) { if (QB.deny > 0) { QB.deny--; delete QB.tok[at]; } return j(401, { Fault: { Error: [{ Message: 'AuthenticationFailed', code: '3200' }], type: 'AUTHENTICATION' } }); }
+  const p = m[2], body = bd ? JSON.parse(bd) : null;
+  if (p.startsWith('/companyinfo/')) return j(200, { CompanyInfo: { CompanyName: 'Sandbox Company_US_1' } });
+  if (p === '/query') { const q = u.searchParams.get('query') || ''; if (/from Item/i.test(q)) return j(200, { QueryResponse: { Item: QB.items } });
+    const cm = q.match(/DisplayName = '((?:[^'\\]|\\.)*)'/); if (/from Customer/i.test(q)) { const nm = cm ? cm[1].replace(/\\(.)/g, '$1') : ''; const c = QB.customers.filter((x) => x.DisplayName === nm); return j(200, { QueryResponse: c.length ? { Customer: c } : {} }); } return j(400, { Fault: { Error: [{ Message: 'bad query' }] } }); }
+  if (p === '/customer' && req.method === 'POST') { const c = { Id: String(100 + QB.customers.length), ...body }; QB.customers.push(c); return j(200, { Customer: c }); }
+  if (p === '/invoice' && req.method === 'POST') { const id = String(500 + Object.keys(QB.invoices).length), tot = body.Line.reduce((n, l) => n + l.Amount, 0);
+    const inv = { Id: id, DocNumber: '10' + id, TotalAmt: tot, Balance: tot, ...body, AllowOnlineACHPayment: QB.payments && body.AllowOnlineACHPayment, AllowOnlineCreditCardPayment: QB.payments && body.AllowOnlineCreditCardPayment }; QB.invoices[id] = inv; return j(200, { Invoice: inv }); }
+  const im = p.match(/^\/invoice\/(\d+)(\/send)?$/);
+  if (im) { const inv = QB.invoices[im[1]]; if (!inv) return j(400, { Fault: { Error: [{ Message: 'Object Not Found' }] } });
+    if (im[2]) { QB.sent.push({ id: im[1], to: u.searchParams.get('sendTo') }); return j(200, { Invoice: inv }); }
+    return j(200, { Invoice: { ...inv, ...(u.searchParams.get('include') === 'invoiceLink' && QB.payments ? { InvoiceLink: 'https://connect.intuit.com/portal/app/CommerceNetwork/view/scs-v1-mock' + inv.Id + 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?locale=EN_US' } : {}) } }); }
+  if (p === '/recurringtransaction' && req.method === 'POST') { QB.recurring.push(body); return j(200, { RecurringTransaction: { Invoice: { Id: 'R' + QB.recurring.length, ...body.Invoice } } }); }
+  j(404, { Fault: { Error: [{ Message: 'not in the stand-in: ' + p }] } }); }); });
+await new Promise((r) => qmock.listen(0, '127.0.0.1', r));
+env.DESK_QBO_MOCK = 'http://127.0.0.1:' + qmock.address().port;
 const msConnect = (status = 'ok') => execFileSync('php', ['-r', 'require getenv("LIB"); pmW("ms.json", ["email" => "matthewsharpe@peakpickleball.us", "name" => "Matthew Sharpe", "status" => getenv("ST"), "tok" => pmSeal(["r" => "RT-1", "a" => "AT-1", "x" => time() + 3600]), "at" => time(), "refreshed" => time()]); echo "ok";'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB, ST: status } });
 msConnect();
 /* one MIME email into its parts (nested multiparts walked; base64 bodies decoded) */
@@ -65,7 +99,7 @@ const mimeParts = (raw) => { const out = []; const walk = (txt) => { const i = t
   const p = (t) => out.find((x) => x.type === t) || { body: '', ct: '', head: '' };
   return { to: h('To'), subject: dec(h('Subject')), top: h('Content-Type'), parts: out, text: p('text/plain').body, html: p('text/html').body, cal: p('text/calendar'), att: p('application/ics') }; };
 const icsGet = (ics, k) => ((ics.replace(/\r\n /g, '').replace(/BEGIN:VTIMEZONE[\s\S]*?END:VTIMEZONE/, '').match(new RegExp('^' + k + '[:;](.*)$', 'm')) || [])[1] || '');
-process.on('exit', () => { try { gmock.close(); } catch {} for (const d of cdpDirs.concat([LD, MAILD])) try { rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 }); } catch {} });
+process.on('exit', () => { try { gmock.close(); qmock.close(); } catch {} for (const d of cdpDirs.concat([LD, MAILD])) try { rmSync(d, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 }); } catch {} });
 const code = (f) => readFileSync(join(ROOT, 'desk-data-local', f), 'utf8').match(/(\d{6})/)[1];
 const ADMIN = code('test-admin-code.txt'), SELLER = code('test-seller-code.txt');
 const php = (args) => execFileSync('php', [join(WEB, 'api/desk.php'), ...args], { encoding: 'utf8', env });
@@ -87,6 +121,7 @@ env.DESK_PUSH_ALLOW_HTTP = '1';   /* the Inbox alerts (2026-11-20): the test pus
 const FAKEWEB = join(LD, 'fakeweb.json'); writeFileSync(FAKEWEB, JSON.stringify({ pass: ['abcfamilychiropractic.com'], pages: {}, json: { 'https://data.colorado.gov/': [], 'https://geocoding.geo.census.gov/': { result: { addressMatches: [] } } } }));
 env.DESK_FAKE_WEB = FAKEWEB; env.DESK_LOOKUP_NOKICK = '1';
 function client(extra = {}) { let ck = ''; const f = async (action, body, hdr = true) => { const r = await fetch(`${API}?action=${action}`, { method: body ? 'POST' : 'GET', headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(body && hdr ? { 'X-Desk': '1' } : {}), ...(ck ? { Cookie: ck } : {}), ...extra }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) ck = sc.split(';')[0]; const j = await r.json().catch(() => ({})); j._status = r.status; return j; }; f.cookie = () => ck; return f; }
+const lastOf = (d) => d.versions[d.versions.length - 1];   /* a deal's newest version (2026-11-30) */
 const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
 const today = () => iso(new Date());
 const later = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
@@ -1084,7 +1119,7 @@ try {
         /* 30 Nov: /sub/slow answers after 3 seconds (a slow phone's push service); /sub/flaky fails its first push (500), then works */
         const code = /gone/.test(req.url) ? 410 : (/flaky/.test(req.url) && PUSHES.filter((p) => p.path === req.url).length === 1 ? 500 : 201);
         if (/slow/.test(req.url)) setTimeout(() => { res.writeHead(code); res.end(); }, 3000); else { res.writeHead(code); res.end(); } }); });
-      await new Promise((r) => psrv.listen(0, '127.0.0.1', r)); const PP = 'http://127.0.0.1:' + psrv.address().port;
+      await new Promise((r) => psrv.listen(0, '127.0.0.1', r)); const PP = 'http://127.0.0.1:' + psrv.address().port; globalThis.__PUSHES = PUSHES;
       const dev = (name) => { const e = crypto.createECDH('prime256v1'); e.generateKeys(); const auth = crypto.randomBytes(16); return { e, auth, sub: { endpoint: PP + '/sub/' + name, keys: { p256dh: e.getPublicKey().toString('base64url'), auth: auth.toString('base64url') } } }; };
       const open = (p, d) => { const body = p.body, salt = body.subarray(0, 16), idl = body[20], asPub = body.subarray(21, 21 + idl), ct = body.subarray(21 + idl);
         const hk = (s, k, info, n) => Buffer.from(crypto.hkdfSync('sha256', k, s, info, n));
@@ -1864,6 +1899,159 @@ try {
     php(['rebuild']); ok((await b('data')).sponsor.recs.find((r) => r.id === PF.id).phone === '(719) 538-4000', 'and it survives a rebuild from the log');
   }
 
+  /* ---- sponsor deals (2026-11-30, Matthew: "Go ahead and build out 1-2-3-4. Have 5 be an internal thing within my app"): build, approve,
+     sign, the signed copy, take payment through a stand-in for QuickBooks, and Matthew's own book ---- */
+  console.log('Sponsor deals: build, sign, pay (2026-11-30)');
+  const deal = {};
+  {
+    const asD = (who, act, body = {}) => new Promise((r) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', who, act], { env, maxBuffer: 64 * 1024 * 1024 }, (e, so) => { let j = null; try { j = JSON.parse(so); } catch {} r({ code: e ? e.code : 0, out: so, j }); }); p.stdin.end(JSON.stringify(body)); });
+    const mmD = globalThis.__ML ? globalThis.__ML.mm : null, MMC = mmD ? globalThis.__ML.MM : addAccount('Matthew Sharpe', 'admin'), mm = mmD || client(); if (!mmD) await mm('signin', { code: MMC });
+    deal.MM = MMC;
+    /* a PNG signature, made here (white, a black stroke) */
+    const png = (w, h) => { const crc = (b) => { const c = Buffer.alloc(4); c.writeUInt32BE(zlibCrc(b) >>> 0); return c; }, chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); return Buffer.concat([l, td, crc(td)]); };
+      const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 0; const rows = []; for (let y = 0; y < h; y++) { const r = Buffer.alloc(w + 1, 255); r[0] = 0; if (Math.abs(y - h / 2) < 2) for (let x = 10; x < w - 10; x++) r[x + 1] = 0; rows.push(r); }
+      return 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlibDeflate(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]).toString('base64'); };
+    const SIG = png(600, 180);
+    const DRS = addAccount('Deal Research', 'research'), drs = client(); await drs('signin', { code: DRS });
+    const DEX = addAccount('Deal Expo', 'expo'), dex = client(); await dex('signin', { code: DEX });
+    let DA = await a('data'), DB = await b('data');
+    const C0 = DA.dealConf, PKS = DA.sponsor.packages, court = PKS.find((p) => /Court/.test(p.name)) || PKS[0];
+    ok(C0 && C0.floorPct === 10 && C0.depositFrom === 50000 && C0.catalog.length === 30 && C0.placeholder && /PLACEHOLDER/.test(C0.terms) && C0.qbo.on === false && C0.qbo.keys === false, 'deal settings start as built: floor 10%, deposit from $50,000, 30 add-ons (starter pack, 3 tiers, the 26), the terms a marked placeholder, QuickBooks off and no keys');
+    ok(C0.catalog.find((c) => c.k === 'starter').monthly === 50 && C0.catalog.find((c) => c.k === 'starter').setup === 150 && C0.catalog.find((c) => c.k === 'tier-100').floor === 75 && C0.catalog.find((c) => c.k === 'tier-250').floor === 200 && C0.catalog.find((c) => c.k === 'seo').monthly === null, 'the catalog: starter $50/mo + $150 set-up, $100 tier floor $75, $250 tier floor $200, the 26 items with no price yet');
+    ok(DB.dealConf && !('termsBy' in DB.dealConf) && !('keys' in DB.dealConf.qbo) && Array.isArray(DB.sponsor.deals), 'a seller gets the catalog and the terms (to build and show) but not the admin parts');
+    const DR = await drs('data'), DX = await dex('data');
+    ok(!DR.dealConf && !DR.sponsor.deals && !DX.dealConf && !(DX.sponsor), 'the research and expo accounts get no deals and no deal settings');
+    const FREE = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), K1 = FREE[0], K2 = FREE[1], K3 = FREE[2];   /* companies nothing has touched yet */
+    const body1 = { id: K1.id, pk: [{ k: court.k, qty: 1, price: court.price }], ad: [{ k: 'starter', qty: 1 }], cu: [{ name: 'Banner printing', amount: 300, per: 'once' }], months: 12, plan: 'monthly', start: '2026-12-01', to: 'Pat Lee, Owner', note: 'TEAM-ONLY-NOTE' };
+    for (const [cl, nm] of [[drs, 'research'], [dex, 'expo'], [cc, 'Claude Check']]) { const r = await cl('dealsave', body1); ok(r._status === 403, 'dealsave refused for ' + nm + ' (' + r._status + ')'); }
+    let r = await b('dealsave', body1); deal.did1 = r.did;
+    DB = await b('data'); let D1 = DB.sponsor.deals.find((d) => d.did === r.did), V1 = D1 && D1.versions[0];
+    const want1 = court.price * 100 + 50 * 12 * 100 + 15000 + 30000;
+    ok(r.ok && /^d[0-9a-f]{10}$/.test(r.did) && r.v === 1 && !r.wait && D1.status === 'draft' && V1.totals.total === want1 && V1.totals.once === 45000 && V1.totals.perYear === court.price * 100 + 60000, `a seller builds a deal: ${court.name} at list, the starter pack, a $300 one-off; total ${V1 && V1.totals.total / 100} = list + $600 + $150 set-up + $300`);
+    ok(V1.schedule.length === 12 && V1.schedule[0].amount === V1.totals.period + 45000 && V1.schedule[1].date === '2027-01-01' && V1.schedule.slice(1).every((p) => p.date.endsWith('-01')) && V1.schedule.reduce((n, p) => n + p.amount, 0) === want1, 'monthly: the first month plus the one-time fees at signing, then 11 payments on the 1st from Jan 1; the payments add up to the total');
+    ok(DB.sponsor.proposals.some((p) => p.did === r.did && p.v === 1 && p.total === Math.round(want1 / 100)) && DB.sponsor.recs.find((x) => x.id === K1.id).stage === 'proposal', 'saving made a proposal row (the Proposals list and counts) and moved the company to Proposal sent');
+    r = await b('dealsave', { ...body1, did: deal.did1, months: 24, plan: 'quarterly' }); DB = await b('data'); D1 = DB.sponsor.deals.find((d) => d.did === deal.did1);
+    const V2 = D1.versions[1]; ok(r.v === 2 && D1.versions.length === 2 && V2.months === 24 && V2.schedule.length === 8 && V2.schedule[1].date === '2027-03-01' && V2.schedule[2].date === '2027-06-01', 'a second save is version 2 (24 months, quarterly: 8 payments, the 1st of every third month)');
+    r = await b('dealsave', { ...body1, did: deal.did1, plan: 'full' }); DB = await b('data'); D1 = DB.sponsor.deals.find((d) => d.did === deal.did1);
+    ok(r.v === 3 && lastOf(D1).schedule.length === 1 && lastOf(D1).totals.first === want1, 'pay in full: one payment, all of it at signing');
+    /* the floor */
+    const DP = []; const dps = http.createServer((req, res) => { req.on('data', () => {}); req.on('end', () => { DP.push(req.url); res.writeHead(201); res.end(); }); }); await new Promise((r) => dps.listen(0, '127.0.0.1', r));
+    { const e = crypto.createECDH('prime256v1'); e.generateKeys(); ok((await mm('pushsub', { subscription: { endpoint: 'http://127.0.0.1:' + dps.address().port + '/sub/mmdeal', keys: { p256dh: e.getPublicKey().toString('base64url'), auth: crypto.randomBytes(16).toString('base64url') } }, device: 'Deal test' })).ok && (await mm('alertset', { quiet: false })).ok, 'Matthew has alerts on (a listener for this test)'); }
+    r = await b('dealsave', { ...body1, did: deal.did1, pk: [{ k: court.k, qty: 1, price: Math.floor(court.price * 0.85) }], ad: [{ k: 'tier-100', price: 70 }] }); DB = await b('data'); D1 = DB.sponsor.deals.find((d) => d.did === deal.did1);
+    ok(r.v === 4 && r.wait && D1.status === 'wait' && lastOf(D1).below.length === 2 && lastOf(D1).lines.filter((l) => l.below).length === 2, 'under the floor (15% off the court, $70 on the $100 tier with its own $75 floor): it waits for an admin’s OK');
+    ok(await (async () => { for (let i = 0; i < 20; i++) { if (DP.includes('/sub/mmdeal')) return true; await sleep(150); } return false; })(), 'Matthew gets a push alert for it'); dps.close();
+    r = await b('dealsign', { did: deal.did1, v: 4, name: 'Pat Lee', title: 'Owner', email: 'pat@example.com', agree: true, sig: SIG });
+    ok(r._status === 409 && /placeholder/.test(r.error), 'signing is refused while the agreement terms are the placeholder');
+    ok((await b('dealset', { terms: 'Real terms' }))._status === 403 && (await b('dealset', { floorPct: 50 }))._status === 403 && (await b('dealset', { catalog: [] }))._status === 403 && (await cc('dealset', { floorPct: 1 }))._status === 403, 'only an admin changes the floor, the catalog or the terms (not a seller, not Claude Check)');
+    const TERMS = 'Peak Pickleball sponsorship terms (test).\n1. Sponsor pays as scheduled.\n2. Peak shows the sponsor as agreed.';
+    ok((await a('dealset', { terms: TERMS })).ok && !(await b('data')).dealConf.placeholder, 'an admin puts the terms in');
+    r = await b('dealsign', { did: deal.did1, v: 4, name: 'Pat Lee', title: 'Owner', email: 'pat@example.com', agree: true, sig: SIG });
+    ok(r._status === 409 && /OK/.test(r.error), 'signing is refused while the price waits for an admin’s OK');
+    ok((await b('dealapprove', { did: deal.did1, v: 4, ok: true }))._status === 403, 'a seller cannot approve a price');
+    ok((await mm('dealapprove', { did: deal.did1, v: 3, ok: true }))._status === 409, 'approving an older version is refused');
+    ok((await mm('dealapprove', { did: deal.did1, v: 4, ok: true })).ok && (await b('data')).sponsor.deals.find((d) => d.did === deal.did1).status === 'approved', 'Matthew approves it');
+    r = await a('dealsave', { ...body1, id: K3.id, pk: [{ k: court.k, qty: 1, price: 1 }] }); ok(r.ok && !r.wait, 'an admin’s own deal under the floor needs no second OK'); deal.did3 = r.did;
+    /* signing */
+    const sg = (x) => b('dealsign', { did: deal.did1, v: 4, name: 'Pat Lee', title: 'Owner', email: 'pat@example.com', agree: true, sig: SIG, ...x });
+    ok((await sg({ sig: 'data:image/png;base64,AAAA' }))._status === 400 && (await sg({ agree: false }))._status === 400 && (await sg({ email: 'nope' }))._status === 400 && (await sg({ title: '' }))._status === 400 && (await sg({ v: 3 }))._status === 409 && (await sg({ th: 'abcdef0123456789' }))._status === 409, 'signing needs a real signature PNG, the tick, a good email, a title, the newest version and the terms as shown');
+    ok((await cc('dealsign', { did: deal.did1, v: 4, name: 'x', title: 'x', email: 'x@x.co', agree: true, sig: SIG }))._status === 403, 'Claude Check cannot sign');
+    r = await sg({}); DB = await b('data'); D1 = DB.sponsor.deals.find((d) => d.did === deal.did1); const R1 = DB.sponsor.recs.find((x) => x.id === K1.id);
+    ok(r.ok && D1.status === 'signed' && D1.signed.name === 'Pat Lee' && D1.signed.title === 'Owner' && D1.signed.email === 'pat@example.com' && D1.signed.peakBy === 'Test Seller' && D1.signed.v === 4 && D1.signed.hasSig && !D1.signed.sig && D1.signed.terms === TERMS && D1.signed.at > 0, 'signed: name, title, email, time, version 4, Peak’s signer (Test Seller), the terms as signed; the file name stays on the server');
+    ok(D1.signed.ip === '127.0.0.1' && /^(Computer|Windows computer|Mac or iPad|iPad|iPhone|Android (phone|tablet)|Chromebook), /.test(D1.signed.device) && !('ua' in D1.signed) && /"ua":"node/.test(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')), 'the signature carries the IP address and the device (kind and browser), as the privacy policy says; the full browser description stays on the server');
+    ok(R1.stage === 'signed' && R1.signed && R1.signed.did === deal.did1 && R1.signed.months === 12 && R1.owner === 'Test Seller', 'the card moved to Signed with what they bought, and the seller owns it');
+    const DD = join(LD, 'deals'), mode = (f) => (statSync(f).mode & 0o777).toString(8);
+    ok(mode(DD) === '700' && mode(join(DD, 'sig-' + deal.did1 + '.png')) === '600' && mode(join(DD, 'copy-' + deal.did1 + '.html')) === '600' && mode(join(DD, 'deals.json')) === '600', 'the deals folder is 0700; the signature PNG, the signed copy and the deals 0600');
+    ok(readFileSync(join(DD, 'sig-' + deal.did1 + '.png')).equals(Buffer.from(SIG.split(',')[1], 'base64')), 'the signature is kept as the PNG that was drawn');
+    ok((await b('dealsave', { ...body1, did: deal.did1 }))._status === 409 && (await b('dealsign', { did: deal.did1, v: 4, name: 'X', title: 'Y', email: 'x@y.co', agree: true, sig: SIG }))._status === 409, 'a signed deal is not changed or signed again');
+    const sr = await fetch(API + '?action=dealsig&did=' + deal.did1, { headers: { Cookie: b.cookie() } }), sb = Buffer.from(await sr.arrayBuffer());
+    ok(sr.status === 200 && sr.headers.get('content-type') === 'image/png' && sb.subarray(1, 4).toString() === 'PNG', 'a seller sees the signature (signed in)');
+    ok((await fetch(API + '?action=dealsig&did=' + deal.did1)).status === 401 && (await fetch(API + '?action=dealsig&did=' + deal.did1, { headers: { Cookie: drs.cookie() } })).status === 403, 'nobody signed out, and not the research account');
+    const cp = await b('dealcopyhtml&did=' + deal.did1); const cu = new URL(cp.url.replace('https://traverseplatforms.com/peak-desk-28d38d/', ORIGIN + '/'));
+    const cpage = await (await fetch(cu)).text();
+    ok(cp.ok && /Pat Lee/.test(cpage) && cpage.includes(K1.name.replace(/&/g, '&amp;')) && /data:image\/png;base64/.test(cpage) && /Sponsor pays as scheduled/.test(cpage) && !/TEAM-ONLY-NOTE/.test(cpage) && !/floor/i.test(cpage), 'the sponsor’s copy link opens the signed agreement without a sign-in: lines, terms, signature; no team note, no floor');
+    ok(/Signed on: [^<]+, IP address 127\.0\.0\.1/.test(cpage), 'the signed copy says the device and IP address it was signed from');
+    cu.searchParams.set('token', '0'.repeat(32)); ok((await fetch(cu)).status === 404, 'a wrong token on the copy link is Not found');
+    const g0 = GM.sent.length; r = await b('dealmail', { did: deal.did1 });
+    ok(r.ok && GM.sent.length === g0 + 1 && /pat@example\.com/.test(mimeParts(GM.sent[GM.sent.length - 1]).to) && mimeParts(GM.sent[GM.sent.length - 1]).text.includes('action=dealcopy&d=' + deal.did1), 'Email them the copy: one desk email to the signer from Peak Partnerships, with the copy’s link (only on that tap)');
+    ok(GM.sent.length === g0 + 1, 'nothing else emailed: signing sent nothing by itself');
+    /* QuickBooks: no keys, then the connect link, Intuit's sign-in (the stand-in), the callback */
+    r = await b('dealpay', { did: deal.did1 }); ok(!r.ok && /not connected/i.test(r.error), 'Take payment before QuickBooks is connected says so');
+    ok((await a('qboconnect', {}))._status === 409, 'no connect link without the app keys');
+    mkdirSync(DD, { recursive: true }); writeFileSync(join(DD, 'qbo-app.json'), JSON.stringify({ client_id: 'mock-client-id', client_secret: 'mock-client-secret', env: 'sandbox', redirect_uri: ORIGIN + '/api/qbo-callback.php' }), { mode: 0o600 });
+    ok((await b('qboconnect', {}))._status === 403 && (await cc('qboconnect', {}))._status === 403, 'the connect link is an admin’s (not a seller, not Claude Check)');
+    r = await a('qboconnect', {}); ok(r.ok && /\/api\/qbo-callback\.php\?start=[0-9a-f]{32}$/.test(r.link) && r.days === 7, 'an admin makes a connect link (7 days), to open or to send to Nathan');
+    const st1 = await fetch(r.link.replace('https://traverseplatforms.com/peak-desk-28d38d/', ORIGIN + '/'), { redirect: 'manual' }), loc = new URL(st1.headers.get('location') || 'http://x/');
+    ok(st1.status === 302 && loc.pathname === '/connect/oauth2' && loc.searchParams.get('scope') === 'com.intuit.quickbooks.accounting' && loc.searchParams.get('redirect_uri') === ORIGIN + '/api/qbo-callback.php' && /^[0-9a-f]{32}$/.test(loc.searchParams.get('state')), 'the link goes on to Intuit’s sign-in (accounting scope, the registered redirect, a fresh state)');
+    const cb = (q) => fetch(ORIGIN + '/api/qbo-callback.php?' + new URLSearchParams(q)).then(async (x) => ({ s: x.status, t: await x.text() }));
+    let c1 = await cb({ code: 'CODE-OK', state: 'f'.repeat(32), realmId: '4620816365' }); ok(c1.s === 400 && /not one the desk started/.test(c1.t), 'a callback with a state the desk did not make is refused');
+    c1 = await cb({ code: 'CODE-OK', state: loc.searchParams.get('state'), realmId: '4620816365' }); ok(c1.s === 200 && /QuickBooks connected/.test(c1.t) && /Sandbox Company_US_1/.test(c1.t), 'Intuit comes back: connected to the test company');
+    c1 = await cb({ code: 'CODE-OK', state: loc.searchParams.get('state'), realmId: '4620816365' }); ok(c1.s === 400, 'the same sign-in cannot be used twice');
+    const qj = readFileSync(join(DD, 'qbo.json'), 'utf8'); ok(mode(join(DD, 'qbo.json')) === '600' && !/QA-\d|QR-\d|mock-client-secret/.test(qj) && /"tok":"q1\./.test(qj), 'the tokens are kept sealed (0600, no token or secret readable)');
+    DB = await b('data'); ok(DB.dealConf.qbo.on && DB.dealConf.qbo.company === 'Sandbox Company_US_1' && DB.dealConf.qbo.env === 'sandbox', 'the sellers see QuickBooks connected (the test company)');
+    /* pay on the spot */
+    r = await b('qboitems'); ok(r.ok && r.items.length === 2 && r.pick === '7', 'the QuickBooks products for the invoice (services only), Monthly Court Sponsorship picked first');
+    ok((await cc('dealpay', { did: deal.did1 }))._status === 403, 'Claude Check cannot take payment');
+    r = await b('dealpay', { did: deal.did1, item: '7' }); const inv = QB.invoices[r.pay && r.pay.inv], VS = lastOf(DB.sponsor.deals.find((d) => d.did === deal.did1));
+    ok(r.ok && r.pay.payOk && /^https:\/\/connect\.intuit\.com\//.test(r.pay.link) && inv && inv.Line[0].Amount === VS.totals.first / 100 && inv.Line[0].SalesItemLineDetail.ItemRef.value === '7' && inv.AllowOnlineACHPayment && inv.BillEmail.Address === 'pat@example.com' && QB.customers.length === 1 && QB.customers[0].DisplayName === K1.name, 'Take payment: the customer added, the invoice for the first payment (ACH and card on), and its online pay link');
+    ok(Object.keys(QB.customers[0]).filter((k) => k !== 'Id').sort().join() === 'CompanyName,DisplayName,PrimaryEmailAddr' && Object.keys(inv).filter((k) => !['Id', 'DocNumber', 'TotalAmt', 'Balance'].includes(k)).sort().join() === 'AllowOnlineACHPayment,AllowOnlineCreditCardPayment,BillEmail,CustomerRef,DueDate,Line,PrivateNote,TxnDate' && /^Peak desk deal d[0-9a-f]{10} v\d+$/.test(inv.PrivateNote) && !/Pat Lee|Test Seller/.test(JSON.stringify(inv)), 'to QuickBooks only: the business name and email, the invoice lines and dates, a deal reference (no names of people, no card or bank details)');
+    ok(QB.recurring.length === 1 && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.DayOfMonth === 1 && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.MaxOccurrences === 11 && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.StartDate === '2027-01-01' && r.pay.rest.ok && r.pay.rest.n === 11, 'the other 11 months: a recurring invoice in QuickBooks on the 1st, from Jan 1');
+    ok(QB.sent.length === 0 && GM.sent.length === g0 + 1, 'nothing was emailed by Take payment');
+    const again = await b('dealpay', { did: deal.did1, item: '7' }); ok(again.ok && again.pay.inv === r.pay.inv && Object.keys(QB.invoices).length === 1, 'a second tap shows the same invoice (no double invoice)');
+    ok((await b('dealpaycheck', { did: deal.did1 })).paid === false, 'not paid yet');
+    QB.invoices[r.pay.inv].Balance = 0; QB.deny = 1;
+    const pc = await b('dealpaycheck', { did: deal.did1 }); DB = await b('data'); D1 = DB.sponsor.deals.find((d) => d.did === deal.did1);
+    ok(pc.paid === true && D1.status === 'paid' && D1.pays.length === 1 && D1.pays[0].how === 'qbo' && QB.refresh >= 1, 'paid in QuickBooks: the deal is Paid (and an expired token was refreshed on the way)');
+    r = await b('dealpaymail', { did: deal.did1, via: 'qbo' }); ok(r.ok && QB.sent.length === 1 && QB.sent[0].to === 'pat@example.com', 'Email it from QuickBooks: QuickBooks’ own invoice email, on the tap');
+    const g1 = GM.sent.length; r = await b('dealpaymail', { did: deal.did1, via: 'desk', to: 'ap@example.com' }); ok(r.ok && GM.sent.length === g1 + 1 && mimeParts(GM.sent[GM.sent.length - 1]).text.includes('connect.intuit.com'), 'or a desk email from Peak Partnerships with the pay link (on the tap)');
+    ok(!/c=dm[0-9a-f]+-/.test(mimeParts(GM.sent[GM.sent.length - 1]).html.match(/href="([^"]*intuit[^"]*)"/) ? mimeParts(GM.sent[GM.sent.length - 1]).html.match(/href="([^"]*intuit[^"]*)"/)[1] : 'c=dm0-'), 'the pay link is never wrapped by the click counter');
+    /* payments off in Peak's account: said plainly */
+    QB.payments = false;
+    r = await b('dealsave', { id: K2.id, pk: [{ k: court.k, qty: 1 }], months: 6, plan: 'full' }); deal.did2 = r.did;
+    php(['emailed', 'sponsor', K2.id, 'owner@example.com', 'Hosting your next event at Peak Pickleball']);
+    ok((await b('dealsign', { did: deal.did2, v: 1, name: 'Sam Roe', title: 'GM', email: 'sam@example.com', agree: true, sig: SIG })).ok, 'a second deal signed (a company Matthew’s automatic email reached)');
+    r = await b('dealpay', { did: deal.did2 }); ok(r.ok && r.pay.payOk === false && r.pay.link === '' && /QuickBooks Payments is not turned on/.test(r.pay.why) && (await a('data')).dealConf.qbo.payOk === false, 'no QuickBooks Payments: the invoice is made, and the desk says plainly that the online pay link needs Payments turned on');
+    QB.payments = true;
+    ok((await b('dealpaid', { did: deal.did2, amount: '100', how: 'check' })).ok && (await b('data')).sponsor.deals.find((d) => d.did === deal.did2).status === 'signed', 'a check for less than the first payment is noted; not Paid yet');
+    /* J.A.R.V.I.S. never does money or QuickBooks */
+    for (const act of ['dealsave', 'dealsign', 'dealapprove', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealmail', 'dealset', 'qboconnect', 'qbodisconnect', 'qboitems', 'mybook', 'mytick']) {
+      const z = await asD('Test Admin', act, { did: deal.did1 }); ok(z.code === 3 && /^REFUSED: /.test(z.out), 'as: ' + act + ' is refused');
+    }
+    const za = await asD('Matthew Sharpe', 'data'); ok(za.code === 0 && za.j && !('mybook' in za.j), 'as: Matthew’s data read through J.A.R.V.I.S. has no commission');
+    /* 5. Matthew's book: his login only */
+    const MB = await mm('data');
+    ok(MB.mybook && MB.mybook.rates.new === 10 && MB.mybook.rates.renewal === 5, 'Matthew’s own data carries his book (10% new, 5% renewal)');
+    const hasBook = (j) => /mybook|"rates"|onSigned|onPaid/.test(JSON.stringify(j));
+    ok(!hasBook(await a('data')) && !hasBook(await b('data')) && !hasBook(await cc('data')) && !hasBook(DR), 'nobody else’s data has it: not another admin, not a seller, not Claude Check, not research');
+    ok((await a('mybook'))._status === 404 && (await b('mybook'))._status === 404 && (await cc('mybook'))._status === 404 && (await b('mytick', { did: deal.did1, in: true }))._status === 404, 'the commission actions do not exist for anyone else (404)');
+    let BK = MB.mybook, b1 = BK.deals.find((x) => x.did === deal.did1), b2 = BK.deals.find((x) => x.did === deal.did2);
+    ok(b1 && !b1.in && b2 && b2.in && b2.why.includes('your automatic email') && b2.rate === 10 && b2.onSigned === Math.round(b2.value / 10), 'counted by the rules: the company his automatic email reached is his (10%); the seller’s own is not');
+    r = await mm('mytick', { did: deal.did1, in: true }); b1 = r.mybook.deals.find((x) => x.did === deal.did1);
+    ok(r.ok && b1.in && b1.ticked && b1.onPaid === Math.round(b1.paid * 0.1) && r.mybook.totals.cp === b1.onPaid + r.mybook.deals.find((x) => x.did === deal.did2).onPaid && r.mybook.totals.mcs === r.mybook.totals.cs, 'he ticks the seller’s deal in: 10% of what was paid on it; this month and to date add up');
+    r = await mm('mytick', { did: deal.did2, in: false }); ok(!r.mybook.deals.find((x) => x.did === deal.did2).in, 'and ticks one out');
+    r = await mm('mytick', { did: deal.did2, in: null }); ok(r.mybook.deals.find((x) => x.did === deal.did2).in, 'auto puts it back to the rules');
+    /* a renewal (a second signed deal with the same company) is 5% */
+    r = await b('dealsave', { id: K1.id, pk: [{ k: court.k, qty: 1 }], months: 12, plan: 'monthly' }); deal.did4 = r.did;
+    await b('dealsign', { did: deal.did4, v: 1, name: 'Pat Lee', title: 'Owner', email: 'pat@example.com', agree: true, sig: SIG });
+    BK = (await mm('mybook')).mybook; ok(BK.deals.find((x) => x.did === deal.did4).renewal && BK.deals.find((x) => x.did === deal.did4).rate === 5, 'a company’s second signed deal counts as a renewal (5%)');
+    ok(!readFileSync(join(DD, 'deals.json'), 'utf8').includes('rate') && !existsSync(join(DD, 'rates.json')), 'no rate is stored for anyone (his live in the code, for his login only)');
+    /* admin settings */
+    r = await a('dealset', { floorPct: 20, depositFrom: 20000, depositPct: 30, catalog: [{ k: 'starter', name: 'Starter pack', cat: 'Packs', monthly: 45, setup: 150, floor: 40 }, { name: 'New thing', cat: 'Other', monthly: 99 }] });
+    DA = await a('data'); ok(r.ok && DA.dealConf.floorPct === 20 && DA.dealConf.depositFrom === 20000 && DA.dealConf.catalog.length === 2 && DA.dealConf.catalog[1].k.length > 0, 'an admin changes the floor, the deposit and the catalog');
+    ok((await a('dealset', { catalog: [{ name: 'Bad', monthly: 10, floor: 20 }] }))._status === 400, 'a floor above the price is refused');
+    r = await b('dealsave', { id: K3.id, pk: [{ k: court.k, qty: 2 }], months: 12, plan: 'monthly' }); const VD = (await b('data')).sponsor.deals.find((d) => d.did === r.did).versions[0];
+    ok(VD.depositOk && VD.deposit && VD.totals.first === Math.round(VD.totals.total * 0.3), 'a deal of the deposit size starts with a 30% deposit as its first payment');
+    r = await b('dealsave', { id: K3.id, pk: [{ k: court.k, qty: 2 }], months: 12, plan: 'monthly', deposit: false }); const VE = (await b('data')).sponsor.deals.find((d) => d.did === r.did).versions[0];
+    ok(!VE.deposit && VE.totals.first === VE.totals.period, 'untick the deposit: the first month');
+    await a('dealset', { floorPct: 10, depositFrom: 50000, depositPct: 25, catalog: C0.catalog });
+    ok((await b('dealdel', { did: deal.did1 }))._status === 409 && (await b('dealdel', { did: r.did })).ok && (await b('data')).sponsor.deals.find((d) => d.did === r.did).status === 'off', 'a signed deal cannot be removed; a draft can');
+    ok((await a('qbodisconnect', {})).ok && QB.revoked === 1 && !(await b('data')).dealConf.qbo.on, 'Disconnect revokes the token at Intuit and switches Take payment off');
+    ok(!existsSync(join(DD, 'qbo.json')) && !existsSync(join(DD, 'qbo-starts.json')), 'and deletes the stored connection keys (the file is gone)');
+    /* connected again for the screens */
+    r = await a('qboconnect', {}); const st2 = await fetch(r.link.replace('https://traverseplatforms.com/peak-desk-28d38d/', ORIGIN + '/'), { redirect: 'manual' }); await cb({ code: 'CODE-OK', state: new URL(st2.headers.get('location')).searchParams.get('state'), realmId: '4620816365' });
+    ok((await b('data')).dealConf.qbo.on, 'connected again for the screens');
+    /* the test's signed companies off the desk again, so the P&L and Signed checks below count only their own */
+    ok((await a('del', { id: K1.id })).ok && (await a('del', { id: K2.id })).ok && (await a('del', { id: K3.id })).ok, 'the test’s signed companies removed again (the checks after count their own)');
+  }
   /* ---- the screens ---- */
   console.log('The screens');
   const CPORT = 9300 + Math.floor(Math.random() * 300);
@@ -1899,19 +2087,19 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&/Leads/.test(n.textContent)&&n.querySelectorAll('li').length===5&&n.getAttribute('data-note')==='look-2026-11-30'&&/A cleaner phone screen/.test(n.textContent)&&/Sign out are in More/.test(n.textContent)&&/under Filters/.test(n.textContent)&&/[+] by the title adds a company/.test(n.textContent)&&/Next to reach/.test(n.textContent)&&/Nothing was removed, only moved/.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov look changes): the note shows on Today with its 5 lines for a seller, and Got it');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===6&&n.getAttribute('data-note')==='deals-2026-11-30'&&/Build a deal, sign on the tablet/.test(n.textContent)&&/tap Build a deal/.test(n.textContent)&&/in full, monthly or quarterly/.test(n.textContent)&&/Show the sponsor/.test(n.textContent)&&/more than 10% under the list needs Matthew/.test(n.textContent)&&/Email them the copy/.test(n.textContent)&&/Take payment shows a QR code/.test(n.textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov deals): "Build a deal, sign on the tablet", 6 lines for a seller (Take payment too, QuickBooks being connected), nothing about commission, and Got it');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='look-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='deals-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
-  { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.2'").split('"' + CUR + '"').join('"2026-11-30.2"');
-    ok(CUR === '2026-11-30.3' && old !== pg, 'the build stamp is 2026-11-30.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+  { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
+    ok(CUR === '2026-11-30.4' && old !== pg, 'the build stamp is 2026-11-30.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
-  ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.2) shows "The desk was updated. Reload"');
+  ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
   await js(`document.querySelector('.tabs [data-tab="today"]').click()`); await sleep(400); await waitFor(`!!document.querySelector('.kpis')`, 'Today again');
 
@@ -2043,7 +2231,7 @@ try {
   ok(/Test Sponsor Co/.test(await text()) && /\$24,500 a year/.test(await text()), 'Tours & deals \u203a Signed: the signed sponsors and what they are worth');
   await goHash('#sponsor/deals/props'); ok(/\$24,500/.test(await text()) && await js(`location.hash==='#sponsor/leads/all/proposal'`), 'Proposals (the old #sponsor/deals/props opens Leads at Proposal sent)');
   await clickText('main .card button', '/Open · save as PDF/', 500);
-  ok(await jsUntil(`!!document.querySelector('.paper')&&/sponsorship proposal/.test(document.querySelector('.paper').textContent)`), 'a proposal opens as a page to save as PDF');
+  ok(await jsUntil(`!!document.querySelector('.paper')&&/sponsorship( proposal)?/.test(document.querySelector('.paper').textContent)`), 'a proposal opens as a page to save as PDF (a deal’s proposal opens the deal)');
   writeFileSync(join(ROOT, 'tests', 'desk-proposal.pdf'), Buffer.from((await send('Page.printToPDF', { printBackground: true })).data, 'base64'));
   await clickText('.printbar button', '/Back/', 300);
   /* more (2026-11-20): a seller sees My email & booking link, My calendar and Look only; the report and the money pages are the admin's */
@@ -2064,7 +2252,7 @@ try {
   ok(await jsUntil(`(()=>{const w=document.querySelector('[data-blk="week"]');return !!w&&!w.classList.contains('shut')})()`), 'Today: This month by person starts open on a computer');
   ok(await jsUntil(`(()=>{const m=document.querySelector('[data-blk="mail"]');return !!m&&[...m.querySelectorAll('tr td:first-child')].map(t=>t.textContent).join(',')==='Peak email lists,Desk emails,Tour confirmations'})()`), 'Today: the admin sees the emails for the same period (sent, opened, clicked, replied, booked)');
   await js(`(()=>{const b=document.querySelector('[data-blk="mail"]');b._setOpen&&b._setOpen(true);scrollTo(0,b.getBoundingClientRect().top+scrollY-120)})()`); await sleep(150); await shot('desk-emails-block.png');
-  await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,look,settings', 'More (the admin): unchanged, all nine');
+  await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,dealset,look,settings', 'More (the admin): the nine, plus Deals (30 Nov)');
   await sub('report');
   ok(/Who is on the desk/.test(await text()), 'More \u203a Report with who has done what');
   await clickText('main .btn', '/Open the report/', 400);
@@ -2639,6 +2827,104 @@ try {
     ok(await jsUntil(`[...document.querySelectorAll('tr[data-helper]')].some(t=>/Test Claire \\(for Matthew\\)/.test(t.textContent))`), 'Today, by person: Test Claire has her own row, marked for Matthew');
     ok(await jsUntil(`(()=>{const R=[...document.querySelectorAll('tr[data-helper]')].map(t=>t.textContent);return R.some(t=>/Bria Test \\(for Matthew\\)/.test(t))&&R.some(t=>/Test Claire \\(for Matthew\\)/.test(t))})()`), 'Today, by person: two outreach rows, Bria Test and Test Claire, each marked for Matthew');
     if (!(await js(`!!document.querySelector('tr[data-helper]')`))) { await shot('outreach-today-debug.png'); console.log('    today: ' + (await js(`[...document.querySelectorAll('.tb tr')].map(t=>t.textContent).join(' | ').slice(0,600)`))); }
+  }
+  /* ---- sponsor deals on the screen (2026-11-30): build on the tablet, show the sponsor, sign with a finger, take payment as a QR ---- */
+  {
+    console.log('Sponsor deals on the screen');
+    const signAs = async (code, label) => { await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
+      await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(400); };
+    const RS = join(ROOT, '..', '..', 'reviews', '2026-11-30-sponsor-deals'); mkdirSync(RS, { recursive: true });
+    const shotR = async (n) => writeFileSync(join(RS, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const theme = async (m) => { await js(`(()=>{localStorage.setItem('peakdesk.theme','${m}');window.__lookApply&&window.__lookApply();return 1})()`); await sleep(200); };
+    const openDeals = async (id) => { await goHash('#card/sponsor/' + id); await waitFor(`!!document.querySelector('.detail .dealsec')`, 'the card’s deals'); await js(`(()=>{const s=document.querySelector('.detail .dealsec');const b=s.querySelector('.secb');if(b&&b.hidden)s.querySelector('h3').click();return 1})()`); await sleep(200); };
+    const pickIn = (sel, v) => js(`(()=>{const s=document.querySelector(${JSON.stringify(sel)});s.value=${JSON.stringify(v)};s.dispatchEvent(new Event('change'));return 1})()`);
+    const typeIn = (sel, v, i = 0) => js(`(()=>{const s=document.querySelectorAll(${JSON.stringify(sel)})[${i}];s.value=${JSON.stringify(v)};s.dispatchEvent(new Event('input'));return 1})()`);
+    const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0], FREEU = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), U1 = FREEU[5], U2 = FREEU[6], U3 = FREEU[7];
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+    await signAs(SELLER, 'the seller'); await theme('dark');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='deals-2026-11-30'&&/Build a deal, sign on the tablet/.test(n.textContent)&&/Take payment/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent.replace(/more than 10% under/,''))})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='deals-2026-11-30'`), 'What’s new for the sellers: Build a deal, sign on the tablet (and Take payment once QuickBooks is on); nothing about commission');
+    await openDeals(U1.id);
+    ok(await js(`!!document.querySelector('.detail [data-act="dealnew"]')&&/No deal yet/.test(document.querySelector('.detail .dealsec').textContent)`), 'a card has Deals with Build a deal');
+    await click('.detail [data-act="dealnew"]', 400);
+    ok(await js(`!!document.querySelector('.sheet.dealb')&&document.querySelectorAll('.sheet.dealb select[data-pick="pk"] option').length===${PK.length + 1}`), 'Build a deal opens the builder with Tyler’s packages to pick');
+    await pickIn('.sheet.dealb select[data-pick="pk"]', CT.k); await sleep(150);
+    await pickIn('.sheet.dealb select[data-pick="ad"]', 'tier-100'); await sleep(150);
+    await typeIn('.sheet.dealb .dline[data-kind="ad"] .dprice', '70'); await sleep(150);
+    ok(await js(`(()=>{const b=document.querySelector('.sheet.dealb');return b.querySelectorAll('.dline.below').length===1&&!!b.querySelector('.dneed')&&/needs Matthew/.test(b.querySelector('.dneed').textContent)})()`), 'a price under the floor is marked on its line, with "needs Matthew’s OK" in the totals');
+    await typeIn('.sheet.dealb .dline[data-kind="ad"] .dprice', '100'); await click('.sheet.dealb [data-term="24"]', 150); await click('.sheet.dealb [data-plan="quarterly"]', 150);
+    await click('.sheet.dealb [data-act="addline"]', 150); await typeIn('.sheet.dealb .dcuname', 'Banner printing'); await typeIn('.sheet.dealb .dline[data-kind="cu"] .dprice', '250');
+    await js(`(()=>{const t=document.querySelector('.sheet.dealb textarea');t.value='UI-TEAM-NOTE';t.dispatchEvent(new Event('input'));return 1})()`);
+    const want = CT.price * 2 + 100 * 24 + 250;
+    ok(await jsUntil(`(()=>{const t=document.querySelector('.sheet.dealb .dtotals');return t&&!document.querySelector('.sheet.dealb .dline.below')&&t.querySelector('.dtc.big b').textContent==='${'$' + want.toLocaleString('en-US')}'&&/Total, 24 months/.test(t.textContent)&&/8 quarterly payments|7 quarterly payments/.test(t.textContent)})()`), 'live totals: 24 months, quarterly, ' + want + ' total');
+    await shotR('builder-desktop-dark.png');
+    await click('.sheet.dealb [data-act="dealsave"]', 900);
+    ok(await jsUntil(`!document.querySelector('.sheet.dealb')&&!!document.querySelector('.detail .dealblk[data-status="draft"]')`), 'saved: the deal is on the card, not signed yet');
+    await shotR('card-deal-desktop-dark.png');
+    /* show the sponsor and sign with a finger */
+    await click('.detail .dealblk [data-act="dealshow"]', 500);
+    ok(await js(`(()=>{const o=document.querySelector('.dover.dshow');if(!o)return false;const t=o.textContent;return /Agreement terms/.test(t)&&/Sponsor pays as scheduled/.test(t)&&!/UI-TEAM-NOTE/.test(t)&&!/floor|List \\$|lowest without/i.test(t)&&document.querySelector('.dsignbtn').disabled})()`), 'the sponsor’s screen: the deal and Peak’s terms, no team note, no list prices or floors; Sign stays off until they sign');
+    await typeIn('.dover .dsign input', 'Jordan Fox', 0); await typeIn('.dover .dsign input', 'Marketing Director', 1); await typeIn('.dover .dsign input', 'jordan@example.com', 2);
+    await js(`document.querySelector('.dcanvas').scrollIntoView({block:'center'})`); await sleep(200);
+    const box = await js(`(()=>{const r=document.querySelector('.dcanvas').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()`);
+    const mo = (t, x, y) => send('Input.dispatchMouseEvent', { type: t, x, y, button: 'left', buttons: t === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'mouse' });
+    await mo('mousePressed', box[0] + 40, box[1] + 120); for (let i = 1; i <= 12; i++) await mo('mouseMoved', box[0] + 40 + i * 25, box[1] + 120 - Math.sin(i / 2) * 50); await mo('mouseReleased', box[0] + 340, box[1] + 100);
+    await js(`(()=>{const c=document.querySelector('.dagree input');c.click();return 1})()`); await sleep(150);
+    const inked = await js(`(()=>{const c=document.querySelector('.dcanvas'),g=c.getContext('2d'),d=g.getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]<100)n++;return n})()`);
+    ok(inked > 200 && await js(`!document.querySelector('.dsignbtn').disabled`), 'a signature drawn in the box (' + inked + ' dark pixels); Sign turns on with the name, title, email and the tick');
+    await shotR('sponsor-screen-desktop.png');
+    await click('.dsignbtn', 300);
+    ok(await jsUntil(`!!document.querySelector('.ddone[data-signed]')&&/Signed\\. Thank you!/.test(document.querySelector('.ddone').textContent)`, 8000), 'Sign: "Signed. Thank you!", with Take payment, Email them a copy, Back to the desk');
+    const DS = (await b('data')).sponsor; const UD = DS.deals.find((d) => d.id === U1.id && d.signed);
+    ok(UD && UD.signed.name === 'Jordan Fox' && UD.signed.peakBy === 'Test Seller' && DS.recs.find((x) => x.id === U1.id).stage === 'signed' && statSync(join(LD, 'deals', 'sig-' + UD.did + '.png')).size > 500, 'on the server: signed by Jordan Fox with Test Seller for Peak, the card at Signed, the finger signature kept');
+    await shotR('signed-done-desktop.png');
+    /* take payment: the QR */
+    await click('.ddone [data-act="donepay"]', 600);
+    await waitFor(`!!document.querySelector('.dover.dpay select option')`, 'the QuickBooks products');
+    await click('.dover.dpay [data-act="payinvoice"]', 300);
+    ok(await jsUntil(`(()=>{const c=document.querySelector('.dover.dpay canvas.qr');return !!c&&c.width>=200&&/connect\\.intuit\\.com/.test(document.querySelector('.dover.dpay .dlink').textContent)&&/Waiting for the payment/.test(document.querySelector('.dover.dpay').textContent)})()`, 8000), 'Take payment: the invoice is made and its pay link shows as a big QR, with the link and "Waiting for the payment"');
+    if (process.env.QR_DEPS) { const { createRequire } = await import('node:module'); const jsQR = createRequire(join(process.env.QR_DEPS, 'x.js'))('jsqr');
+      const px = await js(`(()=>{const c=document.querySelector('.dover.dpay canvas.qr');return {w:c.width,h:c.height,d:Array.from(c.getContext('2d').getImageData(0,0,c.width,c.height).data)}})()`);
+      const dq = jsQR(Uint8ClampedArray.from(px.d), px.w, px.h), link = await js(`document.querySelector('.dover.dpay .dlink').textContent`); ok(dq && dq.data === link, 'the QR reads back as the pay link (jsQR)'); }
+    await shotR('pay-qr-desktop.png');
+    const UI = (await b('data')).sponsor.deals.find((d) => d.did === UD.did).pay; QB.invoices[UI.inv].Balance = 0;
+    ok(await jsUntil(`!!document.querySelector('.dover.dpay .dpaidbig')`, 12000), 'paid in QuickBooks: the screen turns to Paid by itself (the desk asks every few seconds)');
+    await shotR('pay-paid-desktop.png');
+    await click('.dover.dpay [data-act="payback"]', 500);
+    ok(await jsUntil(`!!document.querySelector('.detail .dealblk[data-status="paid"]')`), 'back on the card: the deal says Paid');
+    /* the signed copy */
+    await click('.detail .dealblk [data-act="dealcopy"]', 600);
+    ok(await jsUntil(`(()=>{const p=document.querySelector('main .paper.dpaper');return !!p&&/Jordan Fox, Marketing Director/.test(p.textContent)&&!!p.querySelector('.dsigbox img')&&p.querySelector('.dsigbox img').naturalWidth>100})()`), 'Signed copy: the agreement with the signature image, ready to save as a PDF');
+    await shotR('signed-copy.png');
+    await js(`document.querySelector('.printbar button').click()`); await sleep(300);
+    /* a phone: the builder fits, every control 44px, light and dark */
+    for (const [mode, nm] of [['light', 'light'], ['dark', 'dark']]) {
+      await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await theme(mode);
+      await openDeals(U2.id); await js(`(()=>{const b=document.querySelector('.detail [data-act="dealnew"]');b.scrollIntoView();return 1})()`); await shotR(`card-deals-phone-${nm}.png`);
+      await click('.detail [data-act="dealnew"]', 400); await pickIn('.sheet.dealb select[data-pick="pk"]', CT.k); await pickIn('.sheet.dealb select[data-pick="ad"]', 'starter'); await sleep(200);
+      const small = await js(`[...document.querySelectorAll('.sheet.dealb button,.sheet.dealb select,.sheet.dealb input:not([type=checkbox])')].filter(e=>e.offsetParent&&!e.classList.contains('lnk')&&!e.classList.contains('close')&&e.getBoundingClientRect().height<43.5).map(e=>e.textContent||e.className)`);
+      ok(!small.length && await js(fits), `phone (${nm}): the builder fits the screen and every button and box is 44px or more` + (small.length ? ': ' + JSON.stringify(small.slice(0, 5)) : ''));
+      await shotR(`builder-phone-${nm}.png`); await js(`document.querySelector('.sheet.dealb .dtotals').scrollIntoView();window.scrollBy(0,0)`); await js(`document.querySelector('.sheet-bg').scrollTop=99999`); await sleep(150); await shotR(`builder-phone-${nm}-totals.png`);
+      if (mode === 'light') { await click('.sheet.dealb [data-act="dealsave"]', 900); await click('.detail .dealblk [data-act="dealshow"]', 500); await shotR('sponsor-screen-phone.png'); ok(await js(fits.replace(/document\.documentElement/g, 'document.querySelector(".dover")')), 'phone: the sponsor’s screen fits'); await click('.dover [data-act="showback"]', 300); }
+      else await click('.sheet.dealb .close', 200);
+    }
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await theme('dark');
+    /* sellers' More: no Deals settings, no commission */
+    await goHash('#sponsor/more');
+    ok(await js(`!document.querySelector('[data-sub="dealset"]')&&!document.querySelector('[data-sub="mybook"]')`), 'a seller’s More has no Deals settings and no commission');
+    /* an admin: the waiting deal on Today, the settings */
+    await b('dealsave', { id: U3.id, pk: [{ k: CT.k, qty: 1, price: Math.floor(CT.price * 0.7) }], months: 12, plan: 'monthly' });
+    await signAs(ADMIN, 'the admin'); await goHash('#sponsor/today');
+    ok(await jsUntil(`!!document.querySelector('.dwaits [data-act="dealok"]')&&/Waiting for your OK/.test(document.querySelector('.dwaits').textContent)`), 'an admin’s Today: deals waiting for an OK on the price, with Approve and Decline');
+    await shotR('approvals-today.png');
+    await goHash('#sponsor/more/dealset');
+    ok(await jsUntil(`document.querySelectorAll('.dcat .dcrow').length===31&&/Connected to Sandbox Company_US_1/.test(document.querySelector('[data-set="qbo"]').textContent)&&!!document.querySelector('.dtermsin')`), 'an admin’s More, Deals: floor and deposit, the terms, the 30-item catalog, QuickBooks connected (the test company)');
+    ok(await js(`!document.querySelector('[data-sub="mybook"]')`), 'another admin has no commission page');
+    await shotR('settings-deals.png');
+    /* Matthew: his own book */
+    await signAs(deal.MM, 'Matthew'); await goHash('#sponsor/more/mybook');
+    ok(await jsUntil(`!!document.querySelector('.mybook table')&&document.querySelectorAll('.mybook tr[data-did]').length>=3&&/Only you see this page/.test(document.querySelector('main').textContent)`), 'Matthew’s More, My commission: his signed deals, what counts, this month and to date');
+    await shotR('my-commission.png');
+    await signAs(SELLER, 'the seller again');
   }
   /* before/after screenshots of the redesign (2026-11-25): DESK_SHOTS=before|after, as Matthew (his page has every tab) */
   if (process.env.DESK_SHOTS && globalThis.__ML) {

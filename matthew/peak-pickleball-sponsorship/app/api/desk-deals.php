@@ -1,0 +1,399 @@
+<?php
+/* Sponsor deals (2026-11-30, Matthew: "Go ahead and build out 1-2-3-4. Have 5 be an internal thing within my app, i cant say what percentages
+   everyone else is getting"; Brandon wants to close on the tour: build the deal, sign on the tablet, pay on the spot).
+
+   1. The deal builder: Tyler's packages (sponsor.packages) with a quantity, a term (6, 12, 24 months or any 1 to 60), a price per line, add-ons
+      from the catalog (admin-edited; seeded from tools/build-add-ons.py as deal-addons.php) and custom lines. Every save is a new version of
+      the deal on the card (and a proposal row in the log, so the Proposals list, the stage and the counts work as before). A price under the
+      floor (an admin setting, 10% off the list price unless an add-on has its own) waits for an admin's OK before it can be signed; Matthew
+      gets a push alert. An admin's own deal needs no second OK.
+   2. The payment plan: pay in full, monthly or quarterly; the first payment at signing (the first period plus any set-up fees, or a deposit on
+      a deal of depositFrom or more); the rest on the 1st of each month or quarter (Nathan's process: monthly invoices on the 1st).
+   3. Show and sign: the page shows the sponsor a clean summary (no floors, no notes) with Peak's agreement terms (admin-edited; signing is
+      refused while the placeholder is there). The signature is a PNG kept here (0600) with the signer's name, title, email, the time, the
+      version and who from Peak was signed in. The card moves to Signed. The signed copy is kept as a file; Send emails it to the signer
+      from Peak Partnerships (a desk email), only on that tap.
+   4. Pay: desk-qbo.php (QuickBooks Online).
+   5. Matthew's commission: dlMyBook(), for his own login only (dataOut never adds it for anyone else or through J.A.R.V.I.S.).
+
+   Everything is in DATA_DIR/deals/ (0700): deals.json (the deals), settings.json (floor, deposit, catalog, terms), sig-<deal>.png,
+   copy-<deal>.html, key (signs the sponsor's copy link), mybook.json (Matthew's in/out ticks), and QuickBooks' files (desk-qbo.php). */
+declare(strict_types=1);
+if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+
+const DL_PLACEHOLDER = '[PLACEHOLDER: Peak Pickleball’s sponsorship agreement terms go here. Brandon and Tyler supply the wording. The desk will not take a signature until this text is replaced.]';
+const DL_PLANS = ['full' => 'Pay in full', 'monthly' => 'Monthly', 'quarterly' => 'Quarterly'];
+const DL_MY_NEW = 10; const DL_MY_REC = 5;   /* Matthew's own rates (26 Nov, in writing): only ever read inside dlMyBook, for his login */
+
+function dlDir(): string { $d = DATA_DIR . '/deals'; if (!is_dir($d)) { @mkdir($d, 0700, true); @chmod($d, 0700); } return $d; }
+function dlJ(string $f, $def) { $s = @file_get_contents(dlDir() . '/' . $f); if ($s === false) return $def; $j = json_decode($s, true); return is_array($j) ? $j : $def; }
+function dlW(string $f, $v): bool {
+    $t = dlDir() . '/' . $f . '.tmp' . bin2hex(random_bytes(3));
+    if (file_put_contents($t, json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) === false) return false;
+    @chmod($t, 0600); return rename($t, dlDir() . '/' . $f);
+}
+function dlLock(callable $fn) {
+    $fh = fopen(dlDir() . '/deals.lock', 'c'); if (!$fh) throw new RuntimeException('No deals lock.');
+    flock($fh, LOCK_EX); try { return $fn(); } finally { flock($fh, LOCK_UN); fclose($fh); }
+}
+function dlKey(): string {
+    $f = dlDir() . '/key'; $h = trim((string) @file_get_contents($f));
+    if (!preg_match('/^[0-9a-f]{64}$/D', $h)) { if (is_file($f)) throw new RuntimeException('deals key damaged'); $h = bin2hex(random_bytes(32)); file_put_contents($f, $h, LOCK_EX); @chmod($f, 0600); }
+    return (string) hex2bin($h);
+}
+function dlLog(array $row): void { @file_put_contents(dlDir() . '/deals.log', jline($row + ['at' => time()]), FILE_APPEND | LOCK_EX); @chmod(dlDir() . '/deals.log', 0600); }
+
+/* ---- the settings (admins): floor, deposit, catalog, terms ---- */
+function dlCatalogSeed(): array { $a = @include __DIR__ . '/deal-addons.php'; return is_array($a) ? $a : []; }
+function dlConf(): array {
+    $s = dlJ('settings.json', []);
+    $terms = (string) ($s['terms'] ?? ''); if (trim($terms) === '') $terms = DL_PLACEHOLDER;
+    return ['floorPct' => (int) ($s['floorPct'] ?? 10), 'depositFrom' => (int) ($s['depositFrom'] ?? 50000), 'depositPct' => (int) ($s['depositPct'] ?? 25),
+        'catalog' => is_array($s['catalog'] ?? null) ? $s['catalog'] : dlCatalogSeed(), 'terms' => $terms, 'placeholder' => dlIsPlaceholder($terms),
+        'termsBy' => (string) ($s['termsBy'] ?? ''), 'termsAt' => (int) ($s['termsAt'] ?? 0), 'qboItem' => (string) ($s['qboItem'] ?? '')];
+}
+function dlIsPlaceholder(string $t): bool { return trim($t) === '' || stripos($t, '[PLACEHOLDER') !== false; }
+function dlMoney($v): ?float { if ($v === null || $v === '') return null; $x = (float) preg_replace('/[^\d.]/', '', (string) $v); return max(0.0, min(10000000.0, round($x, 2))); }
+function dlSetSave(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $s = dlJ('settings.json', []); $now = time();
+        if (array_key_exists('floorPct', $b)) { $f = (int) $b['floorPct']; if ($f < 0 || $f > 90) return ['error' => 'The floor is a discount from 0% to 90%.']; $s['floorPct'] = $f; }
+        if (array_key_exists('depositFrom', $b)) $s['depositFrom'] = (int) (dlMoney($b['depositFrom']) ?? 0);
+        if (array_key_exists('depositPct', $b)) { $p = (int) $b['depositPct']; if ($p < 0 || $p > 100) return ['error' => 'The deposit is 0% to 100% of the deal.']; $s['depositPct'] = $p; }
+        if (array_key_exists('qboItem', $b)) $s['qboItem'] = clean($b['qboItem'], 100);
+        if (is_array($b['catalog'] ?? null)) {
+            $c = []; $seen = [];
+            foreach (array_slice($b['catalog'], 0, 120) as $x) {
+                if (!is_array($x)) continue; $nm = clean($x['name'] ?? '', 90); if ($nm === '') continue;
+                $k = preg_match('/^[a-z0-9-]{1,24}$/', (string) ($x['k'] ?? '')) ? (string) $x['k'] : 'a' . substr(sha1($nm . microtime()), 0, 7);
+                if (isset($seen[$k])) $k .= '-' . count($seen); $seen[$k] = 1;
+                $m = dlMoney($x['monthly'] ?? null); $fl = dlMoney($x['floor'] ?? null);
+                if ($m !== null && $fl !== null && $fl > $m) return ['error' => '“' . $nm . '”: the floor is above the price.'];
+                $c[] = ['k' => $k, 'name' => $nm, 'cat' => clean($x['cat'] ?? '', 40), 'text' => clean($x['text'] ?? '', 240), 'monthly' => $m, 'setup' => dlMoney($x['setup'] ?? 0) ?? 0.0, 'floor' => $fl, 'on' => !array_key_exists('on', $x) || !empty($x['on'])];
+            }
+            $s['catalog'] = $c;
+        }
+        if (array_key_exists('terms', $b)) {
+            $t = trim(str_replace("\r", '', (string) $b['terms'])); if (mb_strlen($t) > 30000) return ['error' => 'Keep the terms under 30,000 characters.'];
+            if ($t !== (string) ($s['terms'] ?? '')) { $s['terms'] = $t; $s['termsBy'] = $me; $s['termsAt'] = $now; }
+        }
+        $s['by'] = $me; $s['at'] = $now;
+        if (!dlW('settings.json', $s)) return ['error' => 'The settings could not be saved.'];
+        dlLog(['t' => 'settings', 'by' => $me, 'keys' => array_values(array_intersect(array_keys($b), ['floorPct', 'depositFrom', 'depositPct', 'catalog', 'terms', 'qboItem']))]);
+        return ['ok' => true];
+    });
+}
+
+/* ---- the sums (the page does the same in dealCalc(), so the totals are live; the server's are the ones kept) ----
+   in: pk [{k, qty, price}] (Tyler's packages, price a year), ad [{k, qty, price (a month), waive}] (the catalog), cu [{name, amount, per:
+   once|month|year}], months, plan, first (dollars, optional), start (a day). Money is kept in cents. */
+function dlCalc(array $in, array $conf, array $packages): array {
+    $M = (int) ($in['months'] ?? 12); if ($M < 1 || $M > 60) return ['error' => 'The term is 1 to 60 months.'];
+    $plan = (string) ($in['plan'] ?? 'monthly'); if (!isset(DL_PLANS[$plan])) $plan = 'monthly';
+    $start = (string) ($in['start'] ?? ''); if (!okDay($start)) $start = date('Y-m-d');
+    $fp = max(0, min(90, (int) $conf['floorPct']));
+    $PK = []; foreach ($packages as $p) $PK[(string) ($p['k'] ?? substr(sha1((string) $p['name']), 0, 6))] = $p;
+    $CT = []; foreach ($conf['catalog'] as $c) $CT[(string) $c['k']] = $c;
+    $lines = []; $below = [];
+    foreach (array_slice((array) ($in['pk'] ?? []), 0, 30) as $x) {
+        if (!is_array($x)) continue; $p = $PK[(string) ($x['k'] ?? '')] ?? null; if (!$p) return ['error' => 'A package in this deal is no longer on the list. Take it out and add it again.'];
+        $q = max(1, min(50, (int) ($x['qty'] ?? 1))); $list = (float) $p['price']; $pr = dlMoney($x['price'] ?? null) ?? $list;
+        $floor = round($list * (100 - $fp) / 100, 2); $lo = $pr + 0.001 < $floor;
+        $lines[] = ['kind' => 'pk', 'k' => (string) $x['k'], 'name' => (string) $p['name'], 'qty' => $q, 'list' => $list, 'price' => $pr, 'per' => 'year', 'floor' => $floor, 'below' => $lo,
+            'value' => (int) round($pr * 100 * $q * $M / 12), 'once' => 0];
+        if ($lo) $below[] = (string) $p['name'];
+    }
+    foreach (array_slice((array) ($in['ad'] ?? []), 0, 40) as $x) {
+        if (!is_array($x)) continue; $c = $CT[(string) ($x['k'] ?? '')] ?? null; if (!$c) return ['error' => 'An add-on in this deal is no longer in the catalog. Take it out and add it again.'];
+        $q = max(1, min(50, (int) ($x['qty'] ?? 1))); $list = $c['monthly'] === null ? null : (float) $c['monthly'];
+        $pr = dlMoney($x['price'] ?? null); if ($pr === null) { if ($list === null) return ['error' => '“' . $c['name'] . '” has no catalog price: type the monthly price.']; $pr = $list; }
+        $floor = $c['floor'] !== null ? (float) $c['floor'] : ($list !== null ? round($list * (100 - $fp) / 100, 2) : null);
+        $lo = $floor !== null && $pr + 0.001 < $floor; $waive = !empty($x['waive']); $setup = (float) ($c['setup'] ?? 0);
+        $once = $waive ? 0 : (int) round($setup * 100 * $q);
+        $lines[] = ['kind' => 'ad', 'k' => (string) $x['k'], 'name' => (string) $c['name'], 'qty' => $q, 'list' => $list, 'price' => $pr, 'per' => 'month', 'floor' => $floor, 'below' => $lo,
+            'setup' => $setup, 'waive' => $waive, 'value' => (int) round($pr * 100 * $q * $M) + $once, 'once' => $once];
+        if ($lo) $below[] = (string) $c['name'];
+    }
+    foreach (array_slice((array) ($in['cu'] ?? []), 0, 20) as $x) {
+        if (!is_array($x)) continue; $nm = clean($x['name'] ?? '', 100); $a = dlMoney($x['amount'] ?? null); if ($nm === '' && $a === null) continue;
+        if ($nm === '') return ['error' => 'Give the custom line a name.']; if ($a === null) return ['error' => 'Give “' . $nm . '” an amount.'];
+        $per = in_array($x['per'] ?? '', ['once', 'month', 'year'], true) ? (string) $x['per'] : 'once';
+        $v = $per === 'once' ? (int) round($a * 100) : ($per === 'month' ? (int) round($a * 100 * $M) : (int) round($a * 100 * $M / 12));
+        $lines[] = ['kind' => 'cu', 'k' => '', 'name' => $nm, 'qty' => 1, 'list' => null, 'price' => $a, 'per' => $per, 'floor' => null, 'below' => false, 'value' => $v, 'once' => $per === 'once' ? $v : 0];
+    }
+    if (!$lines) return ['error' => 'Add at least one package, add-on or line.'];
+    $total = array_sum(array_column($lines, 'value')); $once = array_sum(array_column($lines, 'once')); $rec = $total - $once;
+    if ($total <= 0) return ['error' => 'The deal comes to $0. Add a price.'];
+    $N = $plan === 'full' ? 1 : ($plan === 'quarterly' ? (int) ceil($M / 3) : $M); $step = $plan === 'quarterly' ? 3 : 1;
+    $period = (int) round($rec / $N);
+    $dfirst = $plan === 'full' ? $total : min($total, $period + $once);
+    $big = $conf['depositFrom'] > 0 && $conf['depositPct'] > 0 && $total >= $conf['depositFrom'] * 100;
+    $depAmt = $big ? (int) round($total * $conf['depositPct'] / 100) : 0;
+    $useDep = array_key_exists('deposit', $in) ? !empty($in['deposit']) && $big : $big;
+    if ($useDep && $plan !== 'full') $dfirst = max($dfirst, min($total, $depAmt)); elseif ($useDep) $dfirst = min($total, $depAmt);
+    $fIn = dlMoney($in['first'] ?? null); $first = $fIn === null ? $dfirst : max(1, min($total, (int) round($fIn * 100)));
+    $rest = $total - $first; $F = $N - 1; if ($F < 1 && $rest > 0) $F = 1; if ($rest <= 0) $F = 0;
+    $sched = [['n' => 1, 'date' => '', 'label' => 'At signing', 'amount' => $first]];
+    if ($F > 0) {
+        $each = intdiv($rest, $F); $d0 = new DateTime(substr($start, 0, 7) . '-01');
+        for ($i = 1; $i <= $F; $i++) { $d = (clone $d0)->modify('+' . ($i * $step) . ' months'); $sched[] = ['n' => $i + 1, 'date' => $d->format('Y-m-d'), 'label' => '', 'amount' => $i === $F ? $rest - $each * ($F - 1) : $each]; }
+    }
+    return ['lines' => $lines, 'months' => $M, 'plan' => $plan, 'start' => $start, 'below' => array_values(array_unique($below)),
+        'totals' => ['total' => $total, 'once' => $once, 'rec' => $rec, 'perMonth' => (int) round($rec / $M), 'perYear' => (int) round($rec * 12 / $M), 'first' => $first, 'period' => $period, 'n' => count($sched)],
+        'deposit' => $useDep, 'depositOk' => $big, 'depositAmt' => $depAmt, 'schedule' => $sched];
+}
+
+/* ---- the deals ---- */
+function dlAll(): array { return dlJ('deals.json', ['deals' => []])['deals'] ?? []; }
+function dlLast(array $D): array { return $D['versions'][count($D['versions']) - 1]; }
+function dlStatus(array $D): string {
+    if (!empty($D['off'])) return 'off';
+    if (!empty($D['pay']['paid'])) return 'paid'; if (!empty($D['signed'])) return 'signed';
+    $a = dlLast($D)['appr'] ?? null; return $a ? ($a['state'] === 'ok' ? 'approved' : ($a['state'] === 'no' ? 'declined' : 'wait')) : 'draft';
+}
+/** what the page gets (sellers and admins): the deals, without the signature file's name or the copy's token */
+function dlOut(): array {
+    $o = [];
+    foreach (dlAll() as $D) {
+        $x = $D; $x['status'] = dlStatus($D);
+        if (!empty($x['signed'])) { unset($x['signed']['sig'], $x['signed']['ua']); $x['signed']['hasSig'] = !empty($D['signed']['sig']) && is_file(dlDir() . '/' . $D['signed']['sig']); }
+        if (!empty($x['pay'])) unset($x['pay']['cust']);
+        $o[] = $x;
+    }
+    usort($o, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0));
+    return $o;
+}
+function dlConfOut(bool $admin): array {
+    $c = dlConf(); $o = ['floorPct' => $c['floorPct'], 'depositFrom' => $c['depositFrom'], 'depositPct' => $c['depositPct'], 'catalog' => array_values(array_filter($c['catalog'], fn($x) => $admin || !empty($x['on']))),
+        'terms' => $c['terms'], 'placeholder' => $c['placeholder'], 'plans' => DL_PLANS, 'qbo' => qbOut($admin)];
+    if ($admin) { $o['termsBy'] = $c['termsBy']; $o['termsAt'] = $c['termsAt']; $o['qboItem'] = $c['qboItem']; }
+    return $o;
+}
+/** the old proposal row's lines (name, price, qty, per), for the Proposals list, the Report and the signed record */
+function dlLegacyLines(array $ver): array {
+    $o = [];
+    foreach ($ver['lines'] as $l) {
+        if ($l['kind'] === 'cu' && $l['per'] === 'once') { $o[] = ['name' => $l['name'], 'price' => (int) round($l['price']), 'qty' => 1, 'per' => 'once']; continue; }
+        $o[] = ['name' => $l['name'], 'price' => (int) round($l['price']), 'qty' => (int) $l['qty'], 'per' => $l['per']];
+    }
+    return $o;
+}
+
+function dlSave(array $b, string $me, string $role): array {
+    $id = (string) ($b['id'] ?? ''); $R = recs('sponsor')[$id] ?? null; if (!$R || !empty($R['off'])) return ['error' => 'No such company.', 'code' => 404];
+    $c = dlCalc($b, dlConf(), settingOf('sponsor', 'packages', [])); if (isset($c['error'])) return $c;
+    $res = dlLock(function () use ($b, $me, $role, $R, $id, $c) {
+        $all = dlJ('deals.json', ['deals' => []]); $now = time(); $did = (string) ($b['did'] ?? '');
+        if ($did !== '') { $D = $all['deals'][$did] ?? null; if (!$D || $D['id'] !== $id) return ['error' => 'No such deal.', 'code' => 404]; if (!empty($D['signed'])) return ['error' => 'That deal is signed. Start a new deal to change it.', 'code' => 409]; }
+        else { $did = 'd' . bin2hex(random_bytes(5)); $D = ['did' => $did, 'id' => $id, 'company' => (string) $R['name'], 'by' => $me, 'at' => $now, 'versions' => []]; }
+        $v = count($D['versions']) + 1;
+        $appr = null; if ($c['below']) $appr = $role === 'admin' && !defined('DESK_VIA') ? ['state' => 'ok', 'by' => $me, 'at' => $now, 'why' => 'Made by an admin'] : ['state' => 'wait', 'at' => $now];
+        $ver = ['v' => $v, 'by' => $me, 'at' => $now, 'to' => clean($b['to'] ?? '', 120), 'note' => clean($b['note'] ?? '', 1200), 'pid' => bin2hex(random_bytes(5)), 'appr' => $appr] + $c;
+        $D['versions'][] = $ver; $D['at'] = $now; $D['company'] = (string) $R['name']; $all['deals'][$did] = $D;
+        if (!dlW('deals.json', $all)) return ['error' => 'The deal could not be saved.', 'code' => 500];
+        dlLog(['t' => 'save', 'did' => $did, 'v' => $v, 'id' => $id, 'by' => $me, 'total' => $c['totals']['total'], 'below' => $c['below']]);
+        return ['ok' => true, 'did' => $did, 'v' => $v, 'pid' => $ver['pid'], 'wait' => $appr && $appr['state'] === 'wait', 'ver' => $ver];
+    });
+    if (empty($res['ok'])) return $res;
+    $ver = $res['ver']; unset($res['ver']);
+    /* the proposal row (the Proposals list, Proposal sent, the counts) */
+    withLock(function () use ($id, $ver, $res, $me, $R) {
+        $now = time(); $rows = [['t' => 'proposal', 'pid' => $ver['pid'], 'id' => $id, 'lead' => $id, 'company' => $R['name'], 'to' => $ver['to'], 'lines' => dlLegacyLines($ver),
+            'total' => (int) round($ver['totals']['total'] / 100), 'note' => '', 'did' => $res['did'], 'v' => $ver['v'], 'months' => $ver['months'], 'by' => $me, 'at' => $now]];
+        $to = forwardTo('sponsor', (string) recs('sponsor')[$id]['stage'], 'proposal'); if ($to !== '') $rows[] = rowStage('sponsor', $id, $to, $me, $now);
+        commit('sponsor', $rows);
+    });
+    if ($res['wait']) { try { alPush(IN_OWNER, 'Needs your OK: ' . $R['name'] . ' deal (v' . $ver['v'] . ', ' . dlUsd($ver['totals']['total']) . ') is below the floor on ' . implode(', ', $ver['below']) . '. From ' . $me . '.', './#card/sponsor/' . $id, 'peakdesk-deal-' . $res['did']); } catch (Throwable $e) { error_log('peak desk deal alert: ' . $e->getMessage()); } }
+    return $res;
+}
+function dlUsd(int $c): string { return '$' . number_format($c / 100, $c % 100 ? 2 : 0); }
+function dlApprove(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D) return ['error' => 'No such deal.', 'code' => 404];
+        $i = count($D['versions']) - 1; if ((int) ($b['v'] ?? 0) !== $D['versions'][$i]['v']) return ['error' => 'There is a newer version of this deal. Look at that one.', 'code' => 409];
+        if (empty($D['versions'][$i]['appr'])) return ['error' => 'This version needs no OK.', 'code' => 409];
+        if (!empty($D['signed'])) return ['error' => 'That deal is already signed.', 'code' => 409];
+        $okd = !empty($b['ok']); $D['versions'][$i]['appr'] = ['state' => $okd ? 'ok' : 'no', 'by' => $me, 'at' => time(), 'why' => clean($b['why'] ?? '', 300)];
+        $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['error' => 'Not saved.', 'code' => 500];
+        dlLog(['t' => $okd ? 'approve' : 'decline', 'did' => $did, 'v' => $D['versions'][$i]['v'], 'by' => $me]);
+        return ['ok' => true];
+    });
+}
+function dlRemove(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D) return ['error' => 'No such deal.', 'code' => 404];
+        if (!empty($D['signed'])) return ['error' => 'A signed deal stays.', 'code' => 409];
+        $D['off'] = empty($b['back']) ? ['by' => $me, 'at' => time()] : null; if (!$D['off']) unset($D['off']);
+        $all['deals'][$did] = $D; dlW('deals.json', $all); dlLog(['t' => empty($b['back']) ? 'remove' : 'back', 'did' => $did, 'by' => $me]); return ['ok' => true];
+    });
+}
+
+/* ---- signing ---- */
+function dlSign(array $b, string $me): array {
+    $conf = dlConf(); if ($conf['placeholder']) return ['error' => 'The agreement terms are still the placeholder. An admin puts Peak’s wording in More, Settings, Deals before anyone signs.', 'code' => 409];
+    $name = clean($b['name'] ?? '', 100); $title = clean($b['title'] ?? '', 100); $email = strtolower(clean($b['email'] ?? '', 160));
+    if ($name === '') return ['error' => 'Type the signer’s name.']; if ($title === '') return ['error' => 'Type the signer’s title.'];
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => 'Type the signer’s email.'];
+    if (empty($b['agree'])) return ['error' => 'Tick that they agree to the terms.'];
+    $sig = (string) ($b['sig'] ?? ''); if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $sig, $m)) return ['error' => 'Sign in the box first.'];
+    $png = (string) base64_decode($m[1], true);
+    if (strlen($png) < 200 || strlen($png) > 600000 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n" || substr($png, 12, 4) !== 'IHDR') return ['error' => 'That signature did not come through. Clear it and sign again.'];
+    $wd = unpack('N', substr($png, 16, 4))[1]; $ht = unpack('N', substr($png, 20, 4))[1]; if ($wd < 100 || $ht < 40 || $wd > 4000 || $ht > 3000) return ['error' => 'That signature did not come through. Clear it and sign again.'];
+    $res = dlLock(function () use ($b, $me, $name, $title, $email, $png, $conf) {
+        $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such deal.', 'code' => 404];
+        if (!empty($D['signed'])) return ['error' => 'This deal is already signed.', 'code' => 409];
+        $ver = dlLast($D); if ((int) ($b['v'] ?? 0) !== $ver['v']) return ['error' => 'The deal changed since this was opened (now version ' . $ver['v'] . '). Show them the new one.', 'code' => 409];
+        if (!empty($ver['appr']) && $ver['appr']['state'] !== 'ok') return ['error' => $ver['appr']['state'] === 'no' ? 'An admin declined this price. Change the deal first.' : 'This deal needs an admin’s OK (a price under the floor) before it can be signed.', 'code' => 409];
+        if (!empty($b['th']) && (string) $b['th'] !== substr(hash('sha256', $conf['terms']), 0, 16)) return ['error' => 'The agreement terms changed while this was open. Show them the new terms.', 'code' => 409];
+        $f = 'sig-' . $did . '.png'; $t = dlDir() . '/' . $f . '.tmp'; if (file_put_contents($t, $png) === false) return ['error' => 'The signature could not be saved.', 'code' => 500];
+        @chmod($t, 0600); rename($t, dlDir() . '/' . $f);
+        $now = time();
+        $D['signed'] = ['v' => $ver['v'], 'name' => $name, 'title' => $title, 'email' => $email, 'at' => $now, 'peakBy' => $me, 'terms' => $conf['terms'], 'th' => substr(hash('sha256', $conf['terms']), 0, 16),
+            'sig' => $f, 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice()];   /* Traverse's privacy policy, "Signing an agreement online": the name as signed, the time, the IP address and the device (browser and kind) */
+        $D['at'] = $now; $all['deals'][$did] = $D;
+        if (!dlW('deals.json', $all)) return ['error' => 'Not saved.', 'code' => 500];
+        @file_put_contents(dlDir() . '/copy-' . $did . '.html', dlCopyHtml($D, true)); @chmod(dlDir() . '/copy-' . $did . '.html', 0600);
+        dlLog(['t' => 'sign', 'did' => $did, 'v' => $ver['v'], 'by' => $me, 'signer' => $name, 'email' => $email]);
+        return ['ok' => true, 'D' => $D];
+    });
+    if (empty($res['ok'])) return $res;
+    $D = $res['D']; $ver = dlLast($D); $id = (string) $D['id'];
+    withLock(function () use ($D, $ver, $id, $me, $name, $title) {
+        $R = recs('sponsor')[$id] ?? null; if (!$R) return; $now = time();
+        $sg = ['lines' => dlLegacyLines($ver), 'total' => (int) round($ver['totals']['perYear'] / 100), 'start' => $ver['start'], 'months' => $ver['months'], 'who' => $name . ', ' . $title,
+            'note' => 'Signed on the desk (deal version ' . $ver['v'] . ', ' . DL_PLANS[$ver['plan']] . ').', 'did' => $D['did']];
+        $rows = [['t' => 'signed', 'id' => $id, 'signed' => $sg, 'by' => $me, 'at' => $now]];
+        if ($R['stage'] !== 'signed') $rows[] = rowStage('sponsor', $id, 'signed', $me, $now);
+        if (in_array($me, owners('sponsor'), true) && ownerOpen((string) $R['owner'])) $rows[] = rowOwner('sponsor', $id, $me, $me, $now);
+        commit('sponsor', $rows);
+    });
+    return ['ok' => true, 'did' => $D['did']];
+}
+/** the kind of device and its browser, from the browser's own description (as the field app's rounds.php; an iPad on Safari says Mac) */
+function dlDevice(): string {
+    $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
+    $k = stripos($ua, 'iPad') !== false ? 'iPad' : (stripos($ua, 'iPhone') !== false ? 'iPhone' : (stripos($ua, 'Android') !== false ? (stripos($ua, 'Mobile') !== false ? 'Android phone' : 'Android tablet')
+        : (stripos($ua, 'CrOS') !== false ? 'Chromebook' : (stripos($ua, 'Macintosh') !== false ? 'Mac or iPad' : (stripos($ua, 'Windows') !== false ? 'Windows computer' : 'Computer')))));
+    $b = 'a browser'; foreach (['Edg/' => 'Edge', 'OPR/' => 'Opera', 'Firefox/' => 'Firefox', 'CriOS' => 'Chrome', 'Chrome/' => 'Chrome', 'Safari/' => 'Safari'] as $n => $v) if (strpos($ua, $n) !== false) { $b = $v; break; }
+    return $k . ', ' . $b;
+}
+function dlSigPng(string $did): void {
+    $D = dlAll()[$did] ?? null; $f = $D && !empty($D['signed']['sig']) ? dlDir() . '/' . $D['signed']['sig'] : '';
+    if ($f === '' || !is_file($f)) fail('No signature.', 404);
+    header('Content-Type: image/png'); header('Cache-Control: private, no-store'); header('Content-Length: ' . filesize($f)); readfile($f); exit;
+}
+/** the sponsor's copy link: signed with the deals key; works without a desk sign-in, only for that deal */
+function dlCopyTok(array $D): string { return substr(hash_hmac('sha256', 'copy|' . $D['did'] . '|' . (int) ($D['signed']['at'] ?? 0), dlKey()), 0, 32); }
+function dlCopyUrl(array $D): string { return DESK_URL . 'api/desk.php?action=dealcopy&d=' . $D['did'] . '&token=' . dlCopyTok($D); }
+function dlCopyServe(string $did, string $tok): void {
+    $D = dlAll()[$did] ?? null; header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: private, no-store'); header('X-Robots-Tag: noindex');
+    if (!$D || empty($D['signed']) || !hash_equals(dlCopyTok($D), $tok)) { http_response_code(404); echo '<!DOCTYPE html><meta charset="utf-8"><title>Not found</title><p>Not found.</p>'; exit; }
+    $f = dlDir() . '/copy-' . $did . '.html'; echo is_file($f) ? (string) file_get_contents($f) : dlCopyHtml($D, true); exit;
+}
+/** the signed agreement as one page (kept as copy-<deal>.html at signing; what the sponsor's link shows; prints to PDF) */
+function dlCopyHtml(array $D, bool $withSig): string {
+    $h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8'); $v = null; foreach ($D['versions'] as $x) if ($x['v'] === $D['signed']['v']) $v = $x; $v = $v ?? dlLast($D);
+    $S = $D['signed']; $img = '';
+    if ($withSig && !empty($S['sig']) && is_file(dlDir() . '/' . $S['sig'])) $img = '<img alt="Signature" src="data:image/png;base64,' . base64_encode((string) file_get_contents(dlDir() . '/' . $S['sig'])) . '" style="max-width:340px;max-height:130px;display:block">';
+    $rows = ''; foreach ($v['lines'] as $l) $rows .= '<tr><td>' . $h(($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name']) . '</td><td class="n">' . $h(dlPerText($l)) . '</td><td class="n">' . dlUsd((int) $l['value']) . '</td></tr>';
+    $sc = ''; foreach ($v['schedule'] as $p) $sc .= '<tr><td>' . ($p['date'] === '' ? 'At signing' : $h(date('M j, Y', strtotime($p['date'])))) . '</td><td class="n">' . dlUsd((int) $p['amount']) . '</td></tr>';
+    $when = date('F j, Y \a\t g:i a', (int) $S['at']) . ' (Colorado time)';
+    return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $h($D['company']) . ': Peak Pickleball sponsorship agreement</title>'
+        . '<style>body{font:15px/1.5 Arial,Helvetica,sans-serif;color:#111;max-width:760px;margin:24px auto;padding:0 18px}h1{font-size:24px;margin:4px 0}h2{font-size:16px;margin:22px 0 6px;border-bottom:2px solid #1e7a3c;padding-bottom:3px}'
+        . '.k{color:#1e7a3c;font-weight:700;letter-spacing:.06em;text-transform:uppercase;font-size:12px}table{width:100%;border-collapse:collapse}td,th{padding:6px 4px;border-bottom:1px solid #ddd;text-align:left}.n{text-align:right;white-space:nowrap}'
+        . '.tot td{font-weight:700;border-top:2px solid #111}.terms{white-space:pre-wrap;font-size:13px;border:1px solid #ccc;padding:10px;border-radius:6px}.sig{border:1px solid #ccc;border-radius:6px;padding:10px;margin-top:8px}small{color:#555}@media print{body{margin:0}}</style></head><body>'
+        . '<div class="k">Peak Pickleball · sponsorship agreement</div><h1>' . $h($D['company']) . '</h1>'
+        . '<p><small>Deal version ' . (int) $v['v'] . ' · term ' . (int) $v['months'] . ' months from ' . $h(date('M j, Y', strtotime($v['start']))) . ' · ' . $h(DL_PLANS[$v['plan']]) . '</small></p>'
+        . '<h2>What is included</h2><table><tr><th>What</th><th class="n">Price</th><th class="n">Over the term</th></tr>' . $rows
+        . '<tr class="tot"><td>Total</td><td></td><td class="n">' . dlUsd((int) $v['totals']['total']) . '</td></tr></table>'
+        . '<p>' . dlUsd((int) $v['totals']['perYear']) . ' a year · ' . dlUsd((int) $v['totals']['perMonth']) . ' a month' . ($v['totals']['once'] ? ' · ' . dlUsd((int) $v['totals']['once']) . ' one-time' : '') . '</p>'
+        . '<h2>Payments</h2><table>' . $sc . '</table><h2>Terms</h2><div class="terms">' . $h($S['terms']) . '</div>'
+        . '<h2>Signed</h2><div class="sig">' . $img . '<div><b>' . $h($S['name']) . '</b>, ' . $h($S['title']) . ' · ' . $h($S['email']) . '</div><div><small>Signed ' . $h($when) . ' for ' . $h($D['company'])
+        . '. Peak Pickleball: ' . $h($S['peakBy']) . '.' . (!empty($S['device']) ? ' Signed on: ' . $h($S['device']) . ', IP address ' . $h($S['ip'] ?? '') . '.' : '') . ' Reference ' . $h($D['did']) . '-v' . (int) $v['v'] . '.</small></div></div></body></html>';
+}
+function dlPerText(array $l): string { $p = '$' . number_format((float) $l['price'], fmod((float) $l['price'], 1.0) ? 2 : 0); return $l['per'] === 'once' ? $p . ' once' : $p . ' a ' . $l['per'] . (!empty($l['setup']) && empty($l['waive']) ? ' + $' . number_format((float) $l['setup']) . ' set-up' : ''); }
+/** Send the signed copy (only on the tap): a desk email from Peak Partnerships to the signer, with the copy's link */
+function dlMail(array $b, string $me): array {
+    $D = dlAll()[(string) ($b['did'] ?? '')] ?? null; if (!$D || empty($D['signed'])) return ['error' => 'No signed deal.', 'code' => 404];
+    $R = recs('sponsor')[$D['id']] ?? null; if (!$R) return ['error' => 'No such company.', 'code' => 404];
+    $v = dlLast($D); $S = $D['signed']; $to = strtolower(clean($b['to'] ?? $S['email'], 160));
+    $text = 'Hi ' . explode(' ', $S['name'])[0] . ",\n\nThank you for sponsoring Peak Pickleball. Here is your signed agreement for your records:\n" . dlCopyUrl($D)
+        . "\n\nTotal: " . dlUsd((int) $v['totals']['total']) . ' over ' . $v['months'] . " months.\nSigned " . date('M j, Y g:i a', (int) $S['at']) . ' by ' . $S['name'] . ".\n\nThanks,";
+    $x = dmSend('sponsor', $R, ['to' => $to, 'name' => $S['name'], 'subject' => 'Your Peak Pickleball sponsorship agreement', 'text' => $text], $me);
+    if (empty($x['ok'])) return ['error' => (string) ($x['error'] ?? 'It did not send.')];
+    dlLock(function () use ($D, $me, $to, $x) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$D['did']]['mailed'][] = ['to' => $to, 'by' => $me, 'at' => time(), 'state' => (string) ($x['state'] ?? '')]; dlW('deals.json', $all); });
+    return ['ok' => true] + $x;
+}
+
+/* ---- payments outside QuickBooks (a check or a bank transfer, as prepaid sponsors pay): typed in by a seller or admin ---- */
+function dlPaid(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D || empty($D['signed'])) return ['error' => 'No signed deal.', 'code' => 404];
+        $a = dlMoney($b['amount'] ?? null); if (!$a) return ['error' => 'Type the amount paid.'];
+        $how = in_array($b['how'] ?? '', ['check', 'transfer', 'cash', 'other'], true) ? (string) $b['how'] : 'check';
+        $D['pays'][] = ['amount' => (int) round($a * 100), 'how' => $how, 'by' => $me, 'at' => time(), 'note' => clean($b['note'] ?? '', 160)];
+        dlPaidMark($D); $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['error' => 'Not saved.', 'code' => 500];
+        dlLog(['t' => 'paid', 'did' => $did, 'by' => $me, 'amount' => (int) round($a * 100), 'how' => $how]); return ['ok' => true];
+    });
+}
+/** the first payment is in once what was paid reaches it */
+function dlPaidMark(array &$D): void { $v = dlLast($D); $sum = array_sum(array_column($D['pays'] ?? [], 'amount')); $D['pay'] = ($D['pay'] ?? []) + []; if ($sum >= (int) $v['totals']['first'] && empty($D['pay']['paid'])) { $D['pay']['paid'] = time(); } }
+
+/* ---- 5. Matthew's book (his login only; never through J.A.R.V.I.S.; nobody else's rate exists anywhere) ----
+   A signed deal is his when the company came through his automatic emails ("Peak email"), Claire's or Bria's outreach for him, or he owns it;
+   his tick in or out (mybook.json) wins. 10% of a new deal's value, 5% of a renewal's (a company that had signed before, here or on Peak's own
+   tracker): on what was signed and on what has been paid. */
+function dlMyBook(): array {
+    $tick = dlJ('mybook.json', []); $R = recs('sponsor'); $ms = monthStart(); $out = []; $T = ['signed' => 0, 'paid' => 0, 'cs' => 0, 'cp' => 0, 'mSigned' => 0, 'mPaid' => 0, 'mcs' => 0, 'mcp' => 0];
+    $helpers = otHelpers(); $first = [];
+    $all = dlAll(); uasort($all, fn($a, $b) => ($a['signed']['at'] ?? PHP_INT_MAX) <=> ($b['signed']['at'] ?? PHP_INT_MAX));
+    foreach ($all as $D) {
+        if (empty($D['signed'])) continue; $r = $R[$D['id']] ?? []; $why = [];
+        if (strcasecmp((string) ($r['owner'] ?? ''), IN_OWNER) === 0) $why[] = 'you own it';
+        $auto = false; $cl = false; foreach ($r['touches'] ?? [] as $t) { if (($t['by'] ?? '') === PE_BY) $auto = true; if (!empty($t['for']) || in_array((string) ($t['by'] ?? ''), $helpers, true)) $cl = true; }
+        if ($auto) $why[] = 'your automatic email'; if ($cl) $why[] = 'outreach for you';
+        $auto = (bool) $why; $in = array_key_exists($D['did'], $tick) ? (bool) $tick[$D['did']] : $auto;
+        $renew = isset($first[$D['id']]) || !empty($r['peak']); $first[$D['id']] = 1; $rate = $renew ? DL_MY_REC : DL_MY_NEW;
+        $v = null; foreach ($D['versions'] as $x) if ($x['v'] === $D['signed']['v']) $v = $x; $v = $v ?? dlLast($D);
+        $sv = (int) $v['totals']['total']; $pays = $D['pays'] ?? []; $paid = array_sum(array_column($pays, 'amount')); $mpaid = array_sum(array_column(array_filter($pays, fn($p) => $p['at'] >= $ms), 'amount'));
+        $row = ['did' => $D['did'], 'id' => $D['id'], 'company' => $D['company'], 'signedAt' => (int) $D['signed']['at'], 'value' => $sv, 'paid' => $paid, 'renewal' => $renew, 'rate' => $rate, 'in' => $in, 'auto' => $auto,
+            'why' => $why, 'ticked' => array_key_exists($D['did'], $tick), 'onSigned' => (int) round($sv * $rate / 100), 'onPaid' => (int) round($paid * $rate / 100)];
+        $out[] = $row; if (!$in) continue;
+        $T['signed'] += $sv; $T['paid'] += $paid; $T['cs'] += $row['onSigned']; $T['cp'] += $row['onPaid'];
+        if ($row['signedAt'] >= $ms) { $T['mSigned'] += $sv; $T['mcs'] += $row['onSigned']; }
+        $T['mPaid'] += $mpaid; $T['mcp'] += (int) round($mpaid * $rate / 100);
+    }
+    usort($out, fn($a, $b) => $b['signedAt'] <=> $a['signedAt']);
+    return ['rates' => ['new' => DL_MY_NEW, 'renewal' => DL_MY_REC], 'deals' => $out, 'totals' => $T, 'monthFrom' => date('Y-m-d', $ms)];
+}
+function dlMyTick(array $b): array {
+    $did = (string) ($b['did'] ?? ''); if (!isset(dlAll()[$did])) return ['error' => 'No such deal.', 'code' => 404];
+    return dlLock(function () use ($did, $b) { $t = dlJ('mybook.json', []); if (($b['in'] ?? null) === null) unset($t[$did]); else $t[$did] = !empty($b['in']); dlW('mybook.json', $t); return ['ok' => true]; });
+}
+
+/* ---- the actions (desk.php handleIn sends every deal action here, after the role checks there) ---- */
+const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel'];
+const DL_ADMIN = ['dealset', 'dealapprove', 'qboconnect', 'qbodisconnect'];
+function dlAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
+    if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Deals are for the sellers and admins.', 403);
+    if ($action === 'dealsig') { dlSigPng((string) ($_GET['did'] ?? $body['did'] ?? '')); }
+    if ($action === 'dealcopyhtml') { $D = dlAll()[(string) ($_GET['did'] ?? '')] ?? null; if (!$D || empty($D['signed'])) fail('No signed deal.', 404); return ['ok' => true, 'html' => dlCopyHtml($D, true), 'url' => dlCopyUrl($D)]; }
+    if ($action === 'qboitems') { $x = qbItems(); if (isset($x['error'])) fail($x['error'], 409); return ['ok' => true] + $x; }
+    if ($action === 'mybook' || $action === 'mytick') {
+        if (!inIsOwner($ME) || defined('DESK_VIA')) fail('Unknown action.', 404);   /* it does not exist for anyone else */
+        if ($action === 'mybook') return ['ok' => true, 'mybook' => dlMyBook()];
+        if (!$isPost) fail('POST required', 405); $x = dlMyTick($body); if (isset($x['error'])) fail($x['error'], (int) ($x['code'] ?? 400)); return $x + ['mybook' => dlMyBook()];
+    }
+    if ($ME === 'Claude Check') fail('This account only looks, so nothing is saved.', 403);
+    if (!$isPost) fail('POST required', 405);
+    if (in_array($action, DL_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
+    if (in_array($action, ['qboconnect', 'qbodisconnect'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
+    $x = match ($action) {
+        'dealsave' => dlSave($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
+        'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME),
+        'dealpay' => qbTakePay($body, $ME), 'dealpaycheck' => qbCheckPaid((string) ($body['did'] ?? ''), $ME), 'dealpaymail' => qbPayMail($body, $ME),
+        'qboconnect' => qbStart($ME), 'qbodisconnect' => qbDisconnect($ME),
+        default => ['error' => 'Unknown action.', 'code' => 404] };
+    if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));
+    unset($x['code']); return $x;
+}

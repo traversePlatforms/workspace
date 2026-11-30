@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-11-30.3';   /* 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-11-30.4';   /* 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
@@ -82,6 +82,8 @@ require __DIR__ . '/tour-mail.php';   /* tour confirmation emails (2026-11-19) *
 require __DIR__ . '/book-lib.php';    /* booking links on one shared schedule (2026-11-19) */
 require __DIR__ . '/desk-email.php';  /* Write an email on a card (2026-11-19) */
 require __DIR__ . '/desk-outreach.php';  /* the outreach accounts (Claire, Bria) reach out for Matthew (2026-11-24) */
+require __DIR__ . '/desk-deals.php';     /* sponsor deals: build, sign, pay (2026-11-30) */
+require __DIR__ . '/desk-qbo.php';       /* QuickBooks Online for the deals' payments (2026-11-30) */
 
 function codeHash(string $c): string { return hash('sha256', 'peakdesk|' . $c); }
 function keyHash(string $c): string { return hash('sha256', 'peakdesk-service|' . $c); }
@@ -211,6 +213,7 @@ if (PHP_SAPI === 'cli') {
             'emailed' => 'the email sender\'s records', 'emailreply' => 'the email sender\'s records', 'emailbounce' => 'the email sender\'s records',
             'packages' => 'prices and packages', 'proposal' => 'prices in a proposal', 'signed' => 'a signed deal\'s money', 'sponsor' => 'a signed deal\'s money', 'pl' => 'profit and loss',
             'pushsub' => 'a person\'s devices', 'pushunsub' => 'a person\'s devices', 'alertset' => 'a person\'s alerts', 'alerttest' => 'a person\'s alerts', 'callink' => 'a person\'s calendar link', 'pushkey' => 'the alert key',
+            'dealsave' => 'prices in a deal', 'dealapprove' => 'approving a price', 'dealsign' => 'signing a deal', 'dealmail' => 'sending an email', 'dealdel' => 'deals', 'dealset' => 'the deal settings', 'dealpaid' => 'payments', 'dealpay' => 'payments and QuickBooks', 'dealpaycheck' => 'payments and QuickBooks', 'dealpaymail' => 'payments and QuickBooks', 'qboconnect' => 'QuickBooks', 'qbodisconnect' => 'QuickBooks', 'qboitems' => 'QuickBooks', 'dealsig' => 'a signature', 'dealcopyhtml' => 'a signed agreement', 'mybook' => 'that', 'mytick' => 'that',
             'signin' => 'signing in', 'signout' => 'signing out', 'jvsend' => 'the chat', 'jvclose' => 'the chat', 'jvlist' => 'the chat', 'jvfile' => 'the chat', 'calfeed' => 'the calendar feed', 'inboxfile' => 'downloads'];
         if (isset($NO[$act])) $refuse($NO[$act] . ' stays with Matthew');
         $body = json_decode((string) stream_get_contents(STDIN), true); $body = is_array($body) ? $body : [];
@@ -249,6 +252,8 @@ function handle(string $action, bool $isPost, array $body): array {
     }
     /* a person's calendar (2026-11-18, Sixfold's walk feed): Google and Apple fetch it themselves, so the link carries the person and a token */
     if ($action === 'calfeed') calFeed((string) ($_GET['p'] ?? ''), (string) ($_GET['t'] ?? ''));
+    /* the sponsor's copy of a signed agreement (2026-11-30): the link in the email a seller sends on a tap carries its own signed token */
+    if ($action === 'dealcopy') dlCopyServe((string) ($_GET['d'] ?? ''), (string) ($_GET['token'] ?? ''));
     if ($isPost && ($_SERVER['HTTP_X_DESK'] ?? '') !== '1') fail('Bad request.', 400);   /* a plain form post from another site cannot set this header */
 
     /* ---- sign-in ---- */
@@ -312,6 +317,9 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* J.A.R.V.I.S. (2026-11-21, Matthew: "I need cai brandon and nneka to be able to make changes to the peak application"): the chat. Your
        own conversations; an admin sees everyone's. Every account with a desk sign-in may use it (Claude Check only looks). */
     if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) return jvAction($action, $isPost, $body, $ME, $ROLE);
+    /* sponsor deals (2026-11-30): sellers and admins build, sign and take payment; admins set the floor, catalog, terms and QuickBooks; Matthew's
+       own book (mybook) answers to his login only (desk-deals.php dlAction holds the rules) */
+    if (in_array($action, array_merge(DL_SELLER, DL_ADMIN, ['dealsig', 'dealcopyhtml', 'qboitems', 'mybook', 'mytick']), true)) return dlAction($action, $isPost, $body, $ME, $ROLE);
 
     /* which list an action works on; the old desk's action names still work (a page left open from before) */
     $ALIAS = ['status' => ['stage', 'sponsor'], 'lead' => ['add', 'sponsor'], 'leaddel' => ['del', 'sponsor'], 'leadback' => ['back', 'sponsor'],
@@ -592,6 +600,9 @@ function dataOut(string $ME, string $ROLE): array {
     if ($ROLE === 'research' || $ROLE === 'outreach') { $S = researchView($S); $X = researchView($X); $S['proposals'] = []; $S['packages'] = []; $S['hunterLeft'] = null; }
     if ($ROLE === 'outreach') { $S = otView('sponsor', $S, $ME); $X = otView('expo', $X, $ME); $base['outreach'] = otOut($ME); }
     if (inIsOwner($ME)) $base['otpl'] = otList(true);   /* the outreach scripts and Matthew's approve switch: his login only */
+    /* sponsor deals (2026-11-30): sellers and admins; Matthew's own book only on his own login, never through J.A.R.V.I.S. */
+    if (in_array($ROLE, ['admin', 'seller'], true)) { $S['deals'] = dlOut(); $base['dealConf'] = dlConfOut($ROLE === 'admin'); }
+    if (inIsOwner($ME) && !defined('DESK_VIA')) $base['mybook'] = dlMyBook();
     return $base + ['sponsor' => $S, 'expo' => $X];
 }
 /* 30 Nov (review item 9): a save used to reload everything (about 650 KB: every card with its research, and the fixed lists). Now each card

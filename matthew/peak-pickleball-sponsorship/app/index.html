@@ -374,6 +374,45 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   .rnrow{grid-template-columns:1fr 90px 80px 30px}
   .xvenues{font-size:13px}.xvenues td:first-child{min-width:110px}
 }
+/* sponsor deals (2026-11-30): the builder, the deals on a card, the sponsor's screen, the pay QR, the settings, Matthew's book */
+.sheet.dealb{max-width:760px}.sheet.dealb input:not([type=checkbox]),.sheet.dealb select{min-height:44px}
+.dbh{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin-top:8px;border-top:1px solid var(--line);padding-top:10px}.dbh b{font-size:15px}.dbh small{color:var(--soft);font-size:12.5px}
+.dlines{display:grid;gap:8px}.dempty{color:var(--soft);font-size:13px}
+.dline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg)}
+.dline.below{border-color:var(--warn);box-shadow:inset 4px 0 0 var(--warn)}.dln b{display:block;font-size:14px}.dli{color:var(--soft);font-size:12px}.dline.below .dli{color:var(--warn);font-weight:650}
+.dlr{display:flex;gap:6px;align-items:center}.form .dline .dprice{width:110px}.form .dline select{width:auto}
+.dqty{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden;flex:none}.dqty button{min-width:44px;min-height:44px;border:0;background:var(--chip);color:var(--ink);font-size:18px;font-weight:700}.dqty span{min-width:28px;text-align:center;font-weight:700}
+.dx{min-width:44px;min-height:44px;flex:none}.dadd{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}.dadd select,.form .dfirst,.form .dmonths,.dstart input{min-height:44px}
+.dcheck{display:flex;gap:10px;align-items:center;font-size:14px;min-height:44px;cursor:pointer}.form .dcheck input,.dcheck input{width:22px;height:22px;flex:none;margin:0}.dwaive{grid-column:1/-1}
+.form .dmonths{max-width:140px}.dstart{display:flex;align-items:center;gap:8px}.dstart input{width:auto}
+.dtotals{position:sticky;bottom:-18px;background:var(--card);border-top:2px solid var(--acc);margin:14px -18px -18px;padding:12px 18px 16px;display:grid;gap:8px;z-index:2;border-radius:0 0 14px 14px}
+.dtg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.dtc{background:var(--chip);border-radius:10px;padding:8px 10px;min-width:0}.dtc span{display:block;font-size:11.5px;color:var(--soft);font-weight:650}.dtc b{font:800 18px/1.2 var(--disp);overflow-wrap:anywhere}.dtc.big b{color:var(--accInk)}
+.dsched{font-size:13px;color:var(--soft)}
+@media (max-width:640px){.dtg{grid-template-columns:1fr 1fr}.dline{grid-template-columns:1fr}.form .dline .dprice{width:100px}.dtotals{position:static;margin-top:18px}}
+.dealblk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;background:var(--bg)}
+.dealblk[data-status=wait],.dealblk[data-status=declined]{border-color:var(--warn)}.dealblk[data-status=signed],.dealblk[data-status=paid]{border-color:color-mix(in srgb,#2bc764 55%,var(--line))}
+.dbhd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.dealblk small{color:var(--soft)}.dacts{margin-top:6px}
+.dacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.dsigned,.dpaid{font-size:13.5px}.dealsec>.btn{margin-top:6px}
+.dover{position:fixed;inset:0;z-index:2147483000;background:#e9ecef;overflow:auto;padding:12px 12px 40px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+:root:not([data-theme="light"]) .dover{background:#0f0f0e}
+.dobar{max-width:820px;margin:0 auto 10px;display:flex;gap:8px}
+.paper.dpaper{max-width:820px}.dpaper .dbrand{display:flex;align-items:center;gap:8px;color:#0f6c83;font:700 9pt Arial,Helvetica,sans-serif;letter-spacing:.1em;text-transform:uppercase;margin-bottom:6px}.dmk svg{width:26px;height:26px;fill:#0f6c83;display:block}
+.dkpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin:12px 0}.dkpis div{background:#eef3f5;border-radius:8px;padding:8px 10px}.dkpis span{display:block;font-size:9pt;color:#444}.dkpis b{font-size:15pt;color:#111}
+.dterms{white-space:pre-wrap;font-size:10pt;border:1px solid #bbb;border-radius:6px;padding:10px;max-height:40vh;overflow:auto;background:#fafafa;color:#111}
+.dsign .form input{background:#fff;color:#111;border:1px solid #999;min-height:48px;font-size:16px}.dsign .lab{color:#444;margin-top:4px}.dsign .dcheck{color:#111}
+.dpad{position:relative;border:2px dashed #8a9aa0;border-radius:10px;background:#fff;touch-action:none}.dpad canvas{display:block;touch-action:none;border-radius:8px;cursor:crosshair}.dpad .btn{position:absolute;right:8px;top:8px}
+.dsignbtn{font-size:18px;min-height:56px;width:100%}.dsign .warnline,.dpaybox .warnline{color:#a3420c;font-weight:650}
+.dbig{font:800 30pt/1.2 Arial,Helvetica,sans-serif;color:#1e7a3c;margin:10px 0}.ddone .seg button{min-height:48px}
+.dpaybox{text-align:center}.dpaybox p{color:#222}.dqr{display:flex;justify-content:center;margin:14px 0}.dqr canvas{max-width:100%;height:auto;image-rendering:pixelated;border:1px solid #ddd}
+.dinv{display:block;margin-top:6px;color:#555}.dlink{word-break:break-all;font-size:10pt;color:#0f6c83}.dwait{margin:12px 0;font-weight:700;color:#0f6c83}.dpaidbig{font:800 52pt/1.1 Arial,Helvetica,sans-serif;color:#1e7a3c;margin:10px 0}
+.dpaybox .seg{justify-content:center}.dpaybox .seg button{min-height:48px}.dpaybox select{min-height:48px;width:100%;margin:6px 0 12px;background:#fff;color:#111;border:1px solid #999;border-radius:9px;padding:8px;font-size:16px}.dpaybox .lab{color:#444;text-align:left}
+.dsigbox img{max-width:340px;max-height:130px;display:block;border-bottom:1px solid #999;margin-bottom:6px;background:#fff}
+.dwaits{border-color:var(--warn);margin-bottom:12px}.dwaits h3{color:var(--warn)}.dwaits .nrow{flex-wrap:wrap}
+.dcrow{display:grid;grid-template-columns:30px minmax(130px,2fr) minmax(80px,1fr) 78px 78px 78px 44px;gap:6px;align-items:center;margin:4px 0}.dcrow input{width:100%;padding:7px;border-radius:8px;background:var(--bg);border:1px solid var(--line);color:var(--ink);min-height:40px}.dcrow input[type=checkbox]{width:20px;height:20px;min-height:0}.dchead{font-size:11.5px;color:var(--soft);font-weight:650}
+@media (max-width:640px){.dcrow{grid-template-columns:28px minmax(0,1fr) 64px 64px 44px}.dcrow>:nth-child(3),.dcrow>:nth-child(5){display:none}}
+.dtermsin{width:100%;font:13px/1.45 var(--sans);padding:10px;border-radius:9px;background:var(--bg);color:var(--ink);border:1px solid var(--line);margin:6px 0}
+.mybook tr.dout td{opacity:.6}.mybook td small{display:block;color:var(--soft);font-size:11.5px}
+@media print{.dover .dobar{display:none}.dover{position:static;padding:0;background:#fff}}
 @media print{@page{size:letter;margin:.5in} html,body{background:#fff!important;color:#111} .bar,.printbar,.toast,.ubar,.tabs{display:none!important} main{padding:0;max-width:none} .paper{box-shadow:none;padding:0;max-width:none}}
 /* finger-sized targets on touch screens (device QA D2/D3, 2026-10-27): at least 40 px tall; desktop density unchanged */
 @media (pointer:coarse),(max-width:640px){.chips button,.world button,.seg button,.btn,.btn.small,.qb button{min-height:44px}.fu button{min-height:40px}.who .lnk,#signout{min-height:44px;padding:0 6px}.tabs button{min-height:48px}
@@ -517,7 +556,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-30.3';
+  var BUILD = '2026-11-30.4';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -767,7 +806,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   var INSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['other', 'Other'], ['mine', 'Mine']];
   var SUBS = {
     sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['added', 'Added'], ['removed', 'Removed']],
-      more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] },
+      more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['dealset', 'Deals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
     expo: { inbox: INSUBS, leads: [['all', 'All'], ['removed', 'Removed']],
       more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] }
   };
@@ -787,7 +826,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   /* admins only (2026-11-20, Matthew): Settings, and in More the Report, Profit & loss, Packages, What Peak offers and What we could offer.
      A seller keeps My email & booking link, My calendar and Look (and on the Expo leads, Questions and venues). The server does not send a
      seller the figures behind them either. */
-  var ADMIN_SUBS = { settings: 1, report: 1, pl: 1, pk: 1, offer: 1, better: 1 };
+  var ADMIN_SUBS = { settings: 1, report: 1, pl: 1, pk: 1, offer: 1, better: 1, dealset: 1 };
   var isAdmin = function () { return !!(S.data && S.data.me.role === 'admin'); };
   var DESC_SELLER = { sponsor: 'Your email and booking link, your alerts (a notice on your phone or computer when an email comes in), your calendar link and the look.', expo: 'The questions for Peak and the competing venues, your email and booking link, your alerts, your calendar link and the look.' };
   /* the research account (2026-11-21, Claire): Companies (or Organisations) and Look only; on a card, what she found and where (the server
@@ -801,6 +840,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     if (L && t === 'inbox' && !myOn()) L = L.filter(function (x) { return x[0] !== 'mine'; });   /* Mine (the old My leads): Matthew's own login only */
     if (L && research()) return L.filter(function (x) { return t === 'more' ? x[0] === 'look' || (x[0] === 'scripts' && outreach()) : x[0] !== 'removed'; });
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'scripts' || !!(S.data && S.data.otpl); });   /* Outreach scripts: Matthew's login only */
+    if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'mybook' || !!(S.data && S.data.mybook); });   /* 30 Nov: his commission, his login only (the server sends it to nobody else) */
     return L && S.data && !isAdmin() ? L.filter(function (x) { return !(t === 'more' ? ADMIN_SUBS[x[0]] : x[0] === 'settings'); }) : L;
   };
   var subOf = function (t) { var L = subList(t); return L ? (S.sub[S.world + t] && L.some(function (x) { return x[0] === S.sub[S.world + t]; }) ? S.sub[S.world + t] : L[0][0]) : ''; };
@@ -863,7 +903,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   function draw() {
     main.textContent = ''; document.documentElement.classList.remove('lock');
     if (S.print && S.print.kind === 'report' && !isAdmin()) S.print = null;   /* the report: admins only (2026-11-20) */
-    if (S.print) return S.print.kind === 'proposal' ? printProposal(S.print.pid) : printReport();
+    if (S.print) return S.print.kind === 'proposal' ? printProposal(S.print.pid) : S.print.kind === 'deal' || S.print.kind === 'dealcopy' ? printDeal(S.print.did, S.print.kind === 'dealcopy') : printReport();
     if (!TABS[S.world].some(function (x) { return x[0] === S.tab; }) || (S.tab === 'inbox' && !inboxOn())) S.tab = 'today';
     if (research() && !RESEARCH_TABS[S.tab]) S.tab = 'leads';
     main.setAttribute('data-world', S.world); main.setAttribute('data-section', S.tab);
@@ -874,18 +914,20 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   }
   /* "What's new" (2026-11-25, Matthew: a note to the team inside the desk). One note at a time: each person sees it on every tab until they tap
      Got it, which is kept on that device (localStorage peakdesk.noteSeen = the note's id). A new note = a new id and new lines here. */
-  var NOTE = { id: 'look-2026-11-30', title: 'A cleaner phone screen' };   /* 30 Nov (Matthew: "tell the team in the desk itself"); was redesign-2026-11-25 */
+  var NOTE = { id: 'deals-2026-11-30', title: 'Build a deal, sign on the tablet' };   /* 30 Nov: sponsor deals; was look-2026-11-30 (A cleaner phone screen) */
   function noteLines() {
-    var X = isX(), what = X ? 'an expo lead' : 'a company', hasToday = TABS[S.world].some(function (t) { return t[0] === 'today'; });
-    var L = ['On a phone, the sun or moon (Look) and Sign out are in More.', 'On a phone, Leads opens on the list. The list and stage buttons are under Filters.'];
-    if (!research()) L.push('On a phone, the + by the title adds ' + what + '. On a computer it still says Add ' + what + '.');
-    if (hasToday && !research()) L.push('Today\u2019s Next to reach card stands out more.');
-    L.push('Nothing was removed, only moved.');
+    var C = DC(); if (!C || research() || expoOnly()) return [];   /* deals are the sellers' and admins'; nothing new for the other accounts */
+    var L = ['Open a company and tap Build a deal: Tyler’s packages, the term, add-ons and your price on each line. The totals add up as you go.',
+      'Pick how they pay: in full, monthly or quarterly, with the first payment at signing.',
+      'Show the sponsor puts a clean page on the screen for them, with nothing internal on it. They sign with a finger and the card moves to Signed.',
+      'A price more than ' + C.floorPct + '% under the list needs Matthew’s OK before it can be signed. The desk tells him.',
+      'Signed copy keeps the agreement on the card. Email them the copy sends it from Peak Partnerships, only when you tap it.'];
+    if (C.qbo && C.qbo.on) L.push('Take payment shows a QR code they scan to pay the first invoice, by bank transfer or card.');
     return L;
   }
   function whatsNew() {
     var seen = ''; try { seen = localStorage.getItem('peakdesk.noteSeen') || ''; } catch (e) {}
-    if (seen === NOTE.id || !S.data) return;
+    if (seen === NOTE.id || !S.data || !noteLines().length) return;
     var b = el('section', 'wnew'); b.setAttribute('data-note', NOTE.id); b.setAttribute('role', 'status');
     var h = el('div', 'wnh'); h.appendChild(icBox('star', 'ico h-' + (isX() ? 'orange' : 'cyan'))); h.appendChild(el('b', null, 'What\u2019s new: ' + NOTE.title)); b.appendChild(h);
     var ul = el('ul'); noteLines().forEach(function (t) { ul.appendChild(el('li', null, t)); }); b.appendChild(ul);
@@ -1109,6 +1151,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   function drawToday() {
     splitView(function (left) {
       ownerBar(left);
+      dealWaits(left);   /* 30 Nov: deals waiting for an admin's OK on the price */
       var R = recs().filter(ownerOk), due = R.filter(isDue).sort(function (a, b) { return a.next.date.localeCompare(b.next.date) || best(a, b); });
       var late = due.filter(function (r) { return r.next.date < today(); }).length;
       var fresh = R.filter(function (r) { return r.stage === 'new' && r.list !== 'renew'; }).sort(best);   /* prospects: Peak's current sponsors are renewals, not cold calls */
@@ -1408,6 +1451,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     d.appendChild(fsec(activitySec(r), 'activity', false, (r.touches || []).length + (r.notes || []).length || null));
     d.appendChild(fsec(followSec(r), 'follow', false));
     d.appendChild(fsec(dealSec(r), 'deal', false));
+    if (!X && DC()) { var nD = dealsOf(r.id).length; d.appendChild(fsec(dealsSec(r), 'deals', nD > 0, nD || null)); }   /* 30 Nov: sponsor deals */
     d.appendChild(fsec(stageSec(r), 'stage', false));
     if (!X && r.stage === 'signed') d.appendChild(fsec(signedSec(r), 'signed', true));
     if (!X && r.peak) d.appendChild(fsec(peakSec(r), 'peak', false));
@@ -2024,13 +2068,13 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   function dealSec(r) {
     var X = isX(), s = el('div', 'sec'); s.appendChild(el('h3', null, X ? 'Tour of Peak' : 'Tour and proposal')); var ac = el('div', 'seg');
     var bt = el('button', null, 'Book a tour'); bt.type = 'button'; ac.appendChild(bt);
-    if (!X) { var bp = el('button', null, 'Make a proposal'); bp.type = 'button'; ac.appendChild(bp); bp.addEventListener('click', function () { proposalForm(r, s); }); }
+    if (!X) { var bp = el('button', null, DC() ? 'Build a deal' : 'Make a proposal'); bp.type = 'button'; bp.setAttribute('data-act', 'dealbuild'); ac.appendChild(bp); bp.addEventListener('click', function () { if (DC()) dealBuilder(r); else proposalForm(r, s); }); }   /* 30 Nov: the deal builder (sellers and admins) */
     s.appendChild(ac);
     var tf = tourForm(r, s, 'Book the tour'); tf.hidden = true; tf.classList.add('tourf');
     var tNo = el('button', 'lnk', 'Mark it ' + STN(TOURST()) + ', no date yet'); tNo.type = 'button'; tNo.addEventListener('click', function () { save('stage', { id: r.id, stage: TOURST() }, 'Marked ' + STN(TOURST())); }); tf.appendChild(tNo);
     bt.addEventListener('click', function () { tf.hidden = !tf.hidden; });
     W().tours.filter(function (t) { return t.lead === r.id; }).forEach(function (t) { var n = s.appendChild(el('div', 'note', 'Tour ' + fmtDay(t.date) + ', ' + fmtTime(t.time) + (t.who ? ' · ' + t.who : '') + (t.out ? ' · ' + (t.out === 'toured' ? 'they came' : 'did not show') : t.date < today() ? ' · how did it go? (Tours)' : ''))); if (t.date >= today()) { var tl = tmLine(t, r); if (tl) n.appendChild(tl); } });
-    if (!X) (W().proposals || []).filter(function (p) { return p.lead === r.id; }).forEach(function (p) { var b = el('button', 'lnk', 'Proposal ' + money(p.total) + ', ' + ago(p.at) + ' ›'); b.type = 'button'; b.addEventListener('click', function () { S.print = { kind: 'proposal', pid: p.pid }; draw(); window.scrollTo(0, 0); }); s.appendChild(el('div')).appendChild(b); });
+    if (!X) (W().proposals || []).filter(function (p) { return p.lead === r.id && !p.did; }).forEach(function (p) { var b = el('button', 'lnk', 'Proposal ' + money(p.total) + ', ' + ago(p.at) + ' ›'); b.type = 'button'; b.addEventListener('click', function () { S.print = { kind: 'proposal', pid: p.pid }; draw(); window.scrollTo(0, 0); }); s.appendChild(el('div')).appendChild(b); });
     return s;
   }
   /* one of their emails on the Activity (2026-11-19): who, when, the subject, their own words (the quoted history is cut off), attachments by
@@ -2506,7 +2550,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       var r = rec(p.lead) || {}, c = el('div', 'card'); c.appendChild(el('h3', null, p.company + ' · ' + money(p.total)));
       c.appendChild(el('small', null, p.lines.map(function (x) { return (x.qty > 1 ? x.qty + ' × ' : '') + x.name; }).join(', ') + ' · ' + ago(p.at) + ' by ' + p.by + (r.stage ? ' · now ' + STN(r.stage) : '')));
       var row = el('div', 'seg'); row.style.marginTop = '8px';
-      var b = el('button', null, 'Open · save as PDF'); b.type = 'button'; b.addEventListener('click', function () { S.print = { kind: 'proposal', pid: p.pid }; draw(); window.scrollTo(0, 0); }); row.appendChild(b);
+      var b = el('button', null, 'Open · save as PDF'); b.type = 'button'; b.addEventListener('click', function () { S.print = p.did && dealBy(p.did) ? { kind: 'deal', did: p.did } : { kind: 'proposal', pid: p.pid }; draw(); window.scrollTo(0, 0); }); row.appendChild(b);
       if (r.id) { var o = el('button', null, 'Open the card'); o.type = 'button'; o.addEventListener('click', function () { openRec(r); }); row.appendChild(o); }
       c.appendChild(row); into.appendChild(c);
     });
@@ -3025,8 +3069,8 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   /* More (2026-11-25): the same contents, as a menu list. On a computer the menu sits on the left beside what is open; on a phone the
      More tab opens the menu, and ‹ More goes back to it */
   var MOREHINT = { report: 'The numbers, to save as a PDF', pl: 'What the sponsors bring in and cost', pk: 'The packages and their prices', offer: 'Peak’s sponsor spots today', better: 'Ideas, with outside prices',
-    mine: 'Your signature, booking link and alerts', cal: 'Your tours and follow-ups in your own calendar', scripts: 'What to say on calls, and the emails', look: 'Dark or light', settings: 'Templates, emails, booking times', ref: 'Questions for Peak, competing venues' };
-  var MOREICON = { report: 'chart', pl: 'deal', pk: 'doc', offer: 'star', better: 'target', mine: 'mail', cal: 'cal', scripts: 'note', look: 'sun', settings: 'pen', ref: 'flag' };
+    mine: 'Your signature, booking link and alerts', cal: 'Your tours and follow-ups in your own calendar', scripts: 'What to say on calls, and the emails', dealset: 'Floor, add-ons, agreement terms, QuickBooks', mybook: 'Only you see this', look: 'Dark or light', settings: 'Templates, emails, booking times', ref: 'Questions for Peak, competing venues' };
+  var MOREICON = { report: 'chart', pl: 'deal', pk: 'doc', offer: 'star', better: 'target', mine: 'mail', cal: 'cal', scripts: 'note', dealset: 'deal', mybook: 'chart', look: 'sun', settings: 'pen', ref: 'flag' };
   function drawMore(sub) {
     var L = subList('more') || [], menuOnly = isPhone() && S.moreMenu, m = el('div', 'subchips moremenu' + (isPhone() && !menuOnly ? ' shut' : ''));
     L.forEach(function (x) {
@@ -3043,7 +3087,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     if (menuOnly) return;
     if (isPhone()) { var bk = el('button', 'lnk moreback', '‹ More'); bk.type = 'button'; bk.setAttribute('data-act', 'moreback'); bk.addEventListener('click', function () { S.moreMenu = true; draw(); window.scrollTo(0, 0); }); main.appendChild(bk); }
     if (ADMIN_SUBS[sub] && !isAdmin()) return;   /* never drawn for a seller (subOf already keeps them off it) */
-    ({ report: drawReport, pl: drawPl, pk: drawPk, offer: function () { drawInfo('What Peak offers sponsors now', S.data.sponsor.offer); }, better: function () { drawInfo('What we could offer or do better', S.data.sponsor.better); }, look: drawLook, ref: drawExpoRef, cal: drawCal, mine: drawMine, scripts: drawScripts, settings: drawSettings })[sub]();
+    ({ report: drawReport, pl: drawPl, pk: drawPk, offer: function () { drawInfo('What Peak offers sponsors now', S.data.sponsor.offer); }, better: function () { drawInfo('What we could offer or do better', S.data.sponsor.better); }, look: drawLook, ref: drawExpoRef, cal: drawCal, mine: drawMine, scripts: drawScripts, settings: drawSettings, dealset: drawDealSet, mybook: drawMyBook })[sub]();
   }
   /* the look (2026-11-18): Dark is the default; Light is the Clubhouse look; or match this device. Kept on this device only. */
   function drawLook() {
@@ -3284,6 +3328,418 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     d.appendChild(el('p', null, 'Reply to confirm, or call to talk it through. The sponsorship starts once the agreement is signed.'));
     d.appendChild(el('p', 'soft', 'Prepared by ' + p.by + '. Prices are Peak Pickleball’s published rates unless shown otherwise. Draft until signed.'));
     main.appendChild(d);
+  }
+  /* a QR code (2026-11-30, the pay link on the tablet): byte mode, error correction M, versions 1 to 40, the mask with the lowest penalty.
+     After Project Nayuki's QR Code generator (MIT); qrMatrix(text) gives rows of true (dark) / false. */
+  var qrMatrix = (function () {
+    var ECC = [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28];
+    var NB = [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49];
+    var raw = function (v) { var r = (16 * v + 128) * v + 64; if (v >= 2) { var n = Math.floor(v / 7) + 2; r -= (25 * n - 10) * n - 55; if (v >= 7) r -= 36; } return r; };
+    var dataCw = function (v) { return Math.floor(raw(v) / 8) - ECC[v] * NB[v]; };
+    var mul = function (x, y) { var z = 0; for (var i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; } return z; };
+    var divisor = function (d) { var r = []; for (var i = 0; i < d - 1; i++) r.push(0); r.push(1); var root = 1; for (i = 0; i < d; i++) { for (var j = 0; j < r.length; j++) { r[j] = mul(r[j], root); if (j + 1 < r.length) r[j] ^= r[j + 1]; } root = mul(root, 2); } return r; };
+    var rem = function (data, dv) { var r = dv.map(function () { return 0; }); data.forEach(function (b) { var f = b ^ r.shift(); r.push(0); dv.forEach(function (c, i) { r[i] ^= mul(c, f); }); }); return r; };
+    return function (text) {
+      var bytes = []; var u = unescape(encodeURIComponent(text)); for (var i = 0; i < u.length; i++) bytes.push(u.charCodeAt(i));
+      var v = 1; for (; v <= 40; v++) { var cc = v <= 9 ? 8 : 16; if (4 + cc + bytes.length * 8 <= dataCw(v) * 8) break; } if (v > 40) return null;
+      var bits = [], put = function (val, n) { for (var k = n - 1; k >= 0; k--) bits.push((val >>> k) & 1); };
+      put(4, 4); put(bytes.length, v <= 9 ? 8 : 16); bytes.forEach(function (b) { put(b, 8); });
+      var cap = dataCw(v) * 8; put(0, Math.min(4, cap - bits.length)); put(0, (8 - bits.length % 8) % 8);
+      for (var pad = 0xEC; bits.length < cap; pad ^= 0xEC ^ 0x11) put(pad, 8);
+      var data = []; for (i = 0; i < bits.length; i += 8) { var b = 0; for (var k = 0; k < 8; k++) b = (b << 1) | bits[i + k]; data.push(b); }
+      /* error correction, blocks interleaved */
+      var nb = NB[v], el2 = ECC[v], rc = Math.floor(raw(v) / 8), nShort = nb - rc % nb, sLen = Math.floor(rc / nb), dv = divisor(el2), blocks = [], at = 0;
+      for (i = 0; i < nb; i++) { var dat = data.slice(at, at + sLen - el2 + (i < nShort ? 0 : 1)); at += dat.length; var ec = rem(dat, dv); if (i < nShort) dat.push(0); blocks.push(dat.concat(ec)); }
+      var all = []; for (i = 0; i < blocks[0].length; i++) for (var j = 0; j < blocks.length; j++) if (i !== sLen - el2 || j >= nShort) all.push(blocks[j][i]);
+      /* the grid */
+      var size = v * 4 + 17, M = [], F = []; for (i = 0; i < size; i++) { M.push(new Array(size).fill(false)); F.push(new Array(size).fill(false)); }
+      var fn = function (x, y, d) { M[y][x] = d; F[y][x] = true; };
+      for (i = 0; i < size; i++) { fn(6, i, i % 2 === 0); fn(i, 6, i % 2 === 0); }
+      [[3, 3], [size - 4, 3], [3, size - 4]].forEach(function (p) { for (var dy = -4; dy <= 4; dy++) for (var dx = -4; dx <= 4; dx++) { var x = p[0] + dx, y = p[1] + dy, d = Math.max(Math.abs(dx), Math.abs(dy)); if (x >= 0 && x < size && y >= 0 && y < size) fn(x, y, d !== 2 && d !== 4); } });
+      if (v > 1) {
+        var na = Math.floor(v / 7) + 2, step = v === 32 ? 26 : Math.ceil((v * 4 + 4) / (na * 2 - 2)) * 2, pos = [6]; for (var p2 = size - 7; pos.length < na; p2 -= step) pos.splice(1, 0, p2);
+        pos.forEach(function (a, ai) { pos.forEach(function (c, ci) { if ((ai === 0 && ci === 0) || (ai === 0 && ci === na - 1) || (ai === na - 1 && ci === 0)) return; for (var dy = -2; dy <= 2; dy++) for (var dx = -2; dx <= 2; dx++) fn(a + dx, c + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1); }); });
+      }
+      var fmt = function (mask) {
+        var d = (0 << 3) | mask, r = d; for (var q = 0; q < 10; q++) r = (r << 1) ^ ((r >>> 9) * 0x537); var bb = ((d << 10) | r) ^ 0x5412, g = function (n) { return ((bb >>> n) & 1) !== 0; };
+        for (var q2 = 0; q2 <= 5; q2++) fn(8, q2, g(q2)); fn(8, 7, g(6)); fn(8, 8, g(7)); fn(7, 8, g(8)); for (q2 = 9; q2 < 15; q2++) fn(14 - q2, 8, g(q2));
+        for (q2 = 0; q2 < 8; q2++) fn(size - 1 - q2, 8, g(q2)); for (q2 = 8; q2 < 15; q2++) fn(8, size - 15 + q2, g(q2)); fn(8, size - 8, true);
+      };
+      fmt(0);
+      if (v >= 7) { var r7 = v; for (i = 0; i < 12; i++) r7 = (r7 << 1) ^ ((r7 >>> 11) * 0x1F25); var vb = (v << 12) | r7; for (i = 0; i < 18; i++) { var bt = ((vb >>> i) & 1) !== 0, a1 = size - 11 + i % 3, b1 = Math.floor(i / 3); fn(a1, b1, bt); fn(b1, a1, bt); } }
+      var n = 0; for (var right = size - 1; right >= 1; right -= 2) { if (right === 6) right = 5; for (var vert = 0; vert < size; vert++) for (j = 0; j < 2; j++) { var x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert; if (!F[y][x] && n < all.length * 8) { M[y][x] = ((all[n >>> 3] >>> (7 - (n & 7))) & 1) !== 0; n++; } } }
+      var inv = function (m, x, y) { switch (m) { case 0: return (x + y) % 2 === 0; case 1: return y % 2 === 0; case 2: return x % 3 === 0; case 3: return (x + y) % 3 === 0; case 4: return (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0; case 5: return x * y % 2 + x * y % 3 === 0; case 6: return (x * y % 2 + x * y % 3) % 2 === 0; default: return ((x + y) % 2 + x * y % 3) % 2 === 0; } };
+      var apply = function (m) { for (var y = 0; y < size; y++) for (var x = 0; x < size; x++) if (!F[y][x] && inv(m, x, y)) M[y][x] = !M[y][x]; };
+      var penalty = function () {
+        var s = 0, dark = 0, line = function (get) { var t = 0, run = 1, str = ''; for (var i = 0; i < size; i++) { str += get(i) ? '1' : '0'; if (i && get(i) === get(i - 1)) { run++; if (run === 5) t += 3; else if (run > 5) t++; } else run = 1; } var re = /(?=(10111010000|00001011101))/g; while (re.exec(str)) { t += 40; re.lastIndex++; } return t; };
+        for (var y = 0; y < size; y++) { s += line(function (i) { return M[y][i]; }); s += line(function (i) { return M[i][y]; }); }
+        for (y = 0; y < size - 1; y++) for (var x = 0; x < size - 1; x++) { var c = M[y][x]; if (c === M[y][x + 1] && c === M[y + 1][x] && c === M[y + 1][x + 1]) s += 3; }
+        for (y = 0; y < size; y++) for (x = 0; x < size; x++) if (M[y][x]) dark++;
+        var tot = size * size; s += (Math.ceil(Math.abs(dark * 20 - tot * 10) / tot) - 1) * 10; return s;
+      };
+      var best = 0, bestP = Infinity; for (var m = 0; m < 8; m++) { apply(m); fmt(m); var pn = penalty(); if (pn < bestP) { bestP = pn; best = m; } apply(m); }
+      apply(best); fmt(best); return M;
+    };
+  })();
+  /* the QR on a canvas: white, with a 4-module quiet zone */
+  function qrCanvas(text, px) {
+    var M = qrMatrix(text); if (!M) return null; var n = M.length + 8, sc = Math.max(2, Math.floor(px / n)), c = document.createElement('canvas'); c.width = c.height = n * sc; c.className = 'qr';
+    var g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.fillStyle = '#000';
+    M.forEach(function (row, y) { row.forEach(function (d, x) { if (d) g.fillRect((x + 4) * sc, (y + 4) * sc, sc, sc); }); });
+    c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'QR code for the pay link'); return c;
+  }
+  /* ---- sponsor deals (2026-11-30, Matthew: "Go ahead and build out 1-2-3-4"; Brandon closes on the tour): Build a deal on a card (Tyler's
+     packages, a term, a price per line, add-ons, custom lines, the payment plan, live totals; every save a new version), Show the sponsor (a
+     clean full-screen summary with Peak's terms and a signature box), the signed copy, and Take payment (QuickBooks' pay link as a QR). The
+     server does every sum again and checks every rule (api/desk-deals.php, api/desk-qbo.php). ---- */
+  var DC = function () { return (S.data && S.data.dealConf) || null; };
+  var dealsAll = function () { return (S.data && S.data.sponsor && S.data.sponsor.deals) || []; };
+  var dealsOf = function (id) { return dealsAll().filter(function (d) { return d.id === id && !d.off; }); };
+  var dealBy = function (did) { return dealsAll().filter(function (d) { return d.did === did; })[0]; };
+  var lastV = function (d) { return d.versions[d.versions.length - 1]; };
+  var verOf = function (d, v) { return d.versions.filter(function (x) { return x.v === v; })[0] || lastV(d); };
+  var cents = function (c) { var v = Math.round(c || 0) / 100; return '$' + v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+  var dollars = function (n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+  var DSTAT = { draft: ['Not signed yet', ''], wait: ['Needs approval', 'careful'], approved: ['Price approved', 'good'], declined: ['Price declined', 'careful'], signed: ['Signed', 'good'], paid: ['Paid', 'good'] };
+  var PLANS = { full: 'Pay in full', monthly: 'Monthly', quarterly: 'Quarterly' };
+  var num = function (v) { if (v === '' || v == null) return null; var x = parseFloat(String(v).replace(/[^\d.]/g, '')); return isNaN(x) ? null : Math.max(0, Math.min(10000000, Math.round(x * 100) / 100)); };
+  var perText = function (l) { return l.per === 'once' ? dollars(l.price) + ' once' : dollars(l.price) + ' a ' + l.per + (l.setup && !l.waive ? ' + ' + dollars(l.setup) + ' set-up' : ''); };
+  /* the same sums as the server's dlCalc (cents; the server's are the ones kept) */
+  function dealCalc(inp) {
+    var C = DC(), M = +inp.months || 0; if (M < 1 || M > 60) return { error: 'The term is 1 to 60 months.' };
+    var plan = PLANS[inp.plan] ? inp.plan : 'monthly', fp = Math.max(0, Math.min(90, +C.floorPct || 0)), lines = [], below = [];
+    var PK = {}; (S.data.sponsor.packages || []).forEach(function (p) { PK[p.k] = p; }); var CT = {}; C.catalog.forEach(function (c) { CT[c.k] = c; });
+    (inp.pk || []).forEach(function (x) { var p = PK[x.k]; if (!p) return; var q = Math.max(1, Math.min(50, +x.qty || 1)), list = +p.price, pr = num(x.price); if (pr == null) pr = list; var fl = Math.round(list * (100 - fp)) / 100, lo = pr + 0.001 < fl;
+      lines.push({ kind: 'pk', k: x.k, name: p.name, qty: q, list: list, price: pr, per: 'year', floor: fl, below: lo, value: Math.round(pr * 100 * q * M / 12), once: 0 }); if (lo) below.push(p.name); });
+    (inp.ad || []).forEach(function (x) { var c = CT[x.k]; if (!c) return; var q = Math.max(1, Math.min(50, +x.qty || 1)), list = c.monthly == null ? null : +c.monthly, pr = num(x.price); if (pr == null) pr = list; if (pr == null) pr = 0;
+      var fl = c.floor != null ? +c.floor : list != null ? Math.round(list * (100 - fp)) / 100 : null, lo = fl != null && pr + 0.001 < fl, once = x.waive ? 0 : Math.round((+c.setup || 0) * 100 * q);
+      lines.push({ kind: 'ad', k: x.k, name: c.name, qty: q, list: list, price: pr, per: 'month', floor: fl, below: lo, setup: +c.setup || 0, waive: !!x.waive, value: Math.round(pr * 100 * q * M) + once, once: once, noPrice: list == null && num(x.price) == null }); if (lo) below.push(c.name); });
+    (inp.cu || []).forEach(function (x) { var a = num(x.amount); if (!String(x.name || '').trim() || a == null) return; var per = x.per === 'month' || x.per === 'year' ? x.per : 'once', v = per === 'once' ? Math.round(a * 100) : per === 'month' ? Math.round(a * 100 * M) : Math.round(a * 100 * M / 12);
+      lines.push({ kind: 'cu', k: '', name: String(x.name).trim(), qty: 1, list: null, price: a, per: per, floor: null, below: false, value: v, once: per === 'once' ? v : 0 }); });
+    var total = 0, once = 0; lines.forEach(function (l) { total += l.value; once += l.once; }); var rec = total - once;
+    var N = plan === 'full' ? 1 : plan === 'quarterly' ? Math.ceil(M / 3) : M, step = plan === 'quarterly' ? 3 : 1, period = Math.round(rec / N);
+    var dfirst = plan === 'full' ? total : Math.min(total, period + once), big = C.depositFrom > 0 && C.depositPct > 0 && total >= C.depositFrom * 100, depAmt = big ? Math.round(total * C.depositPct / 100) : 0;
+    var useDep = inp.deposit == null ? big : !!inp.deposit && big;
+    if (useDep && plan !== 'full') dfirst = Math.max(dfirst, Math.min(total, depAmt)); else if (useDep) dfirst = Math.min(total, depAmt);
+    var fIn = num(inp.first), first = fIn == null ? dfirst : Math.max(1, Math.min(total, Math.round(fIn * 100))), rest = total - first, F = N - 1; if (F < 1 && rest > 0) F = 1; if (rest <= 0) F = 0;
+    var sched = [{ n: 1, date: '', amount: first }], st = /^\d{4}-\d{2}-\d{2}$/.test(inp.start || '') ? inp.start : today(), each = F ? Math.floor(rest / F) : 0;
+    for (var i = 1; i <= F; i++) { var d = new Date(+st.slice(0, 4), +st.slice(5, 7) - 1 + i * step, 1); sched.push({ n: i + 1, date: iso(d), amount: i === F ? rest - each * (F - 1) : each }); }
+    return { lines: lines, months: M, plan: plan, start: st, below: below, totals: { total: total, once: once, rec: rec, perMonth: Math.round(rec / M), perYear: Math.round(rec * 12 / M), first: first, period: period, n: sched.length }, deposit: useDep, depositOk: big, depositAmt: depAmt, dfirst: dfirst, schedule: sched };
+  }
+  var schedLine = function (c) {
+    var s = c.schedule, t = c.totals; if (s.length === 1) return 'One payment of ' + cents(s[0].amount) + ' at signing.';
+    var rest = s.slice(1), even = rest.every(function (p) { return Math.abs(p.amount - rest[0].amount) <= 1; });
+    return cents(s[0].amount) + ' at signing' + (c.deposit ? ' (deposit)' : '') + ', then ' + (rest.length === 1 ? cents(rest[0].amount) + ' on ' + fmtYear(rest[0].date) : plural(rest.length, c.plan === 'quarterly' ? 'quarterly payment' : 'monthly payment') + ' of ' + (even ? '' : 'about ') + cents(rest[0].amount) + ' on the 1st, from ' + fmtYear(rest[0].date)) + '. Total ' + cents(t.total) + '.';
+  };
+  /* 1. the deal builder: a full sheet; d = the deal to change (a new version), or none for a new deal */
+  function dealBuilder(r, d) {
+    var C = DC(); if (!C) return toast('Deals are for the sellers and admins.');
+    var v0 = d ? lastV(d) : null, P = S.data.sponsor.packages || [];
+    var st = v0 ? { pk: v0.lines.filter(function (l) { return l.kind === 'pk'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price }; }), ad: v0.lines.filter(function (l) { return l.kind === 'ad'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price, waive: !!l.waive }; }),
+      cu: v0.lines.filter(function (l) { return l.kind === 'cu'; }).map(function (l) { return { name: l.name, amount: l.price, per: l.per }; }), months: v0.months, plan: v0.plan, start: v0.start, first: null, deposit: v0.deposit, to: v0.to || '', note: v0.note || '' }
+      : { pk: [], ad: [], cu: [], months: 12, plan: 'monthly', start: today(), first: null, deposit: null, to: '', note: '' };
+    if (!v0) { var pick = (r.people || []).filter(function (x) { return x.best; })[0]; if (pick && pick.name && pick.name !== 'general inbox') st.to = pick.name + (pick.role ? ', ' + pick.role : ''); }
+    var sh = sheet((d ? 'Change the deal: ' : 'Build a deal: ') + r.name); sh.box.classList.add('dealb'); sh.box.setAttribute('data-deal', d ? d.did : 'new');
+    var f = el('div', 'form'); sh.box.appendChild(f);
+    var sec = function (t, hint) { var h = el('div', 'dbh'); h.appendChild(el('b', null, t)); if (hint) h.appendChild(el('small', null, hint)); f.appendChild(h); var b = el('div', 'dbsec'); f.appendChild(b); return b; };
+    var mkSel = function (opts, ph) { var s = el('select'); var o0 = el('option', null, ph); o0.value = ''; s.appendChild(o0); opts.forEach(function (o) { if (o.group) { var g = document.createElement('optgroup'); g.label = o.group; o.items.forEach(function (x) { var oo = el('option', null, x[1]); oo.value = x[0]; g.appendChild(oo); }); s.appendChild(g); } else { var oo = el('option', null, o[1]); oo.value = o[0]; s.appendChild(oo); } }); return s; };
+    var priceIn = function (v, ph, fn) { var i = el('input'); i.inputMode = 'decimal'; i.placeholder = ph; i.value = v == null ? '' : v; i.className = 'dprice'; i.addEventListener('input', function () { fn(i.value); calc(); }); return i; };
+    var qtyIn = function (o) { var w = el('div', 'dqty'), m = el('button', null, '−'), q = el('span', null, String(o.qty)), p = el('button', null, '+'); m.type = p.type = 'button'; m.setAttribute('aria-label', 'One fewer'); p.setAttribute('aria-label', 'One more');
+      m.addEventListener('click', function () { o.qty = Math.max(1, (+o.qty || 1) - 1); q.textContent = o.qty; calc(); }); p.addEventListener('click', function () { o.qty = Math.min(50, (+o.qty || 1) + 1); q.textContent = o.qty; calc(); }); w.appendChild(m); w.appendChild(q); w.appendChild(p); return w; };
+    var rmBtn = function (arr, o) { var x = el('button', 'btn ghost small dx', '×'); x.type = 'button'; x.setAttribute('aria-label', 'Take it out'); x.addEventListener('click', function () { arr.splice(arr.indexOf(o), 1); paint(); }); return x; };
+    /* packages */
+    var pkBox = sec('Packages', 'Tyler’s list, prices a year. Change a price on its line.'), pkRows = el('div', 'dlines'), pkAdd = el('div', 'dadd');
+    var pkSel = mkSel(P.map(function (p) { return [p.k, p.name + ' · ' + money(p.price) + ' a year']; }), 'Pick a package…'); pkSel.setAttribute('aria-label', 'Add a package'); pkSel.setAttribute('data-pick', 'pk');
+    var pkB = el('button', 'btn small', 'Add'); pkB.type = 'button'; pkB.addEventListener('click', function () { if (!pkSel.value) return; var p = P.filter(function (x) { return x.k === pkSel.value; })[0]; st.pk.push({ k: p.k, qty: 1, price: p.price }); pkSel.value = ''; paint(); });
+    pkSel.addEventListener('change', function () { pkB.click(); });
+    pkAdd.appendChild(pkSel); pkAdd.appendChild(pkB); pkBox.appendChild(pkRows); pkBox.appendChild(pkAdd);
+    /* term */
+    var tBox = sec('Term'), tseg = el('div', 'seg'), tCu = el('input'); tCu.type = 'number'; tCu.min = 1; tCu.max = 60; tCu.className = 'dmonths'; tCu.setAttribute('aria-label', 'Months'); tCu.placeholder = 'months';
+    [[6, '6 months'], [12, '12 months'], [24, '24 months'], [0, 'Custom']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-term', o[0]); b.addEventListener('click', function () { if (o[0]) { st.months = o[0]; tCu.hidden = true; } else { tCu.hidden = false; tCu.value = st.months; tCu.focus(); } tpaint(); calc(); }); tseg.appendChild(b); });
+    var custom = [6, 12, 24].indexOf(+st.months) < 0; tCu.hidden = !custom; tCu.value = st.months; tCu.addEventListener('input', function () { st.months = Math.max(0, Math.min(60, parseInt(tCu.value, 10) || 0)); calc(); });
+    var tpaint = function () { var cu = !tCu.hidden; [].forEach.call(tseg.children, function (b) { var k = +b.getAttribute('data-term'); b.setAttribute('aria-pressed', String(cu ? k === 0 : k === +st.months)); }); };
+    var stl = el('label', 'lab dstart', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; sti.addEventListener('change', function () { st.start = sti.value; calc(); }); stl.appendChild(sti);
+    tBox.appendChild(tseg); tBox.appendChild(tCu); tBox.appendChild(stl); tpaint();
+    /* add-ons */
+    var cats = {}; C.catalog.filter(function (c) { return c.on !== false; }).forEach(function (c) { (cats[c.cat || 'Other'] = cats[c.cat || 'Other'] || []).push([c.k, c.name + (c.monthly != null ? ' · ' + dollars(c.monthly) + '/mo' + (c.setup ? ' + ' + dollars(c.setup) + ' set-up' : '') : ' · price to agree')]); });
+    var adBox = sec('Add-ons', 'From the catalog, a month each.'), adRows = el('div', 'dlines'), adAdd = el('div', 'dadd');
+    var adSel = mkSel(Object.keys(cats).map(function (k) { return { group: k, items: cats[k] }; }), 'Pick an add-on…'); adSel.setAttribute('aria-label', 'Add an add-on'); adSel.setAttribute('data-pick', 'ad');
+    var adB = el('button', 'btn small', 'Add'); adB.type = 'button'; adB.addEventListener('click', function () { if (!adSel.value) return; var c = C.catalog.filter(function (x) { return x.k === adSel.value; })[0]; st.ad.push({ k: c.k, qty: 1, price: c.monthly, waive: false }); adSel.value = ''; paint(); });
+    adSel.addEventListener('change', function () { adB.click(); });
+    adAdd.appendChild(adSel); adAdd.appendChild(adB); adBox.appendChild(adRows); adBox.appendChild(adAdd);
+    /* custom lines */
+    var cuBox = sec('Other lines', 'Anything else agreed: a one-off, a month or a year.'), cuRows = el('div', 'dlines'), cuB = el('button', 'lnk', '+ Add a line'); cuB.type = 'button'; cuB.setAttribute('data-act', 'addline');
+    cuB.addEventListener('click', function () { st.cu.push({ name: '', amount: '', per: 'once' }); paint(); var ins = cuRows.querySelectorAll('input.dcuname'); if (ins.length) ins[ins.length - 1].focus(); });
+    cuBox.appendChild(cuRows); cuBox.appendChild(cuB);
+    /* the plan */
+    var plBox = sec('How they pay'), pseg = el('div', 'seg');
+    Object.keys(PLANS).forEach(function (k) { var b = el('button', null, PLANS[k]); b.type = 'button'; b.setAttribute('data-plan', k); b.addEventListener('click', function () { st.plan = k; st.first = null; fIn.value = ''; ppaint(); calc(); }); pseg.appendChild(b); });
+    var ppaint = function () { [].forEach.call(pseg.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-plan') === st.plan)); }); };
+    var depL = el('label', 'dcheck'), depC = el('input'); depC.type = 'checkbox'; depL.appendChild(depC); var depT = el('span'); depL.appendChild(depT); depC.addEventListener('change', function () { st.deposit = depC.checked; st.first = null; fIn.value = ''; calc(); });
+    var fl = el('label', 'lab', 'First payment at signing'), fIn = el('input'); fIn.inputMode = 'decimal'; fIn.className = 'dfirst'; fIn.addEventListener('input', function () { st.first = fIn.value.trim() === '' ? null : fIn.value; calc(); });
+    plBox.appendChild(pseg); plBox.appendChild(depL); plBox.appendChild(fl); plBox.appendChild(fIn); ppaint();
+    /* who it is for, and a note for the team (never shown to the sponsor) */
+    var oBox = sec('Prepared for'), toI = el('input'); toI.placeholder = 'Name, role'; toI.value = st.to; toI.addEventListener('input', function () { st.to = toI.value; }); oBox.appendChild(toI);
+    var ntI = el('textarea'); ntI.rows = 2; ntI.placeholder = 'Note for the team (the sponsor never sees it)'; ntI.value = st.note; ntI.addEventListener('input', function () { st.note = ntI.value; }); oBox.appendChild(ntI);
+    /* live totals, kept in view at the bottom */
+    var tot = el('div', 'dtotals'); tot.setAttribute('aria-live', 'polite'); sh.box.appendChild(tot);
+    var go = el('button', 'btn', d ? 'Save as version ' + (v0.v + 1) : 'Save the deal'); go.type = 'button'; go.setAttribute('data-act', 'dealsave');
+    var lineRow = function (into, o, arr, kind) {
+      var row = el('div', 'dline'); row.setAttribute('data-kind', kind);
+      if (kind === 'cu') {
+        var n = el('input'); n.placeholder = 'What'; n.className = 'dcuname'; n.value = o.name; n.addEventListener('input', function () { o.name = n.value; calc(); });
+        var a = priceIn(o.amount, '$', function (v) { o.amount = v; }); var ps = el('select'); [['once', 'once'], ['month', 'a month'], ['year', 'a year']].forEach(function (x) { var op = el('option', null, x[1]); op.value = x[0]; if (o.per === x[0]) op.selected = true; ps.appendChild(op); });
+        ps.setAttribute('aria-label', 'How often'); ps.addEventListener('change', function () { o.per = ps.value; calc(); });
+        row.appendChild(n); var w = el('div', 'dlr'); w.appendChild(a); w.appendChild(ps); w.appendChild(rmBtn(arr, o)); row.appendChild(w); into.appendChild(row); return;
+      }
+      var src = kind === 'pk' ? P.filter(function (p) { return p.k === o.k; })[0] : C.catalog.filter(function (c) { return c.k === o.k; })[0]; if (!src) return;
+      var nm = el('div', 'dln'); nm.appendChild(el('b', null, src.name)); var info = el('small', 'dli'); nm.appendChild(info); row.appendChild(nm);
+      var w2 = el('div', 'dlr'); w2.appendChild(qtyIn(o)); var pi = priceIn(o.price, kind === 'pk' ? '$ a year' : '$ a month', function (v) { o.price = v; }); pi.setAttribute('aria-label', 'Price for ' + src.name); w2.appendChild(pi); w2.appendChild(rmBtn(arr, o)); row.appendChild(w2);
+      if (kind === 'ad' && src.setup) { var wl = el('label', 'dcheck dwaive'), wc = el('input'); wc.type = 'checkbox'; wc.checked = !!o.waive; wc.addEventListener('change', function () { o.waive = wc.checked; calc(); }); wl.appendChild(wc); wl.appendChild(el('span', null, 'Waive the ' + dollars(src.setup) + ' set-up')); row.appendChild(wl); }
+      row._info = info; row._o = o; row._kind = kind; into.appendChild(row);
+    };
+    function paint() {
+      pkRows.textContent = ''; adRows.textContent = ''; cuRows.textContent = '';
+      st.pk.forEach(function (o) { lineRow(pkRows, o, st.pk, 'pk'); }); st.ad.forEach(function (o) { lineRow(adRows, o, st.ad, 'ad'); }); st.cu.forEach(function (o) { lineRow(cuRows, o, st.cu, 'cu'); });
+      if (!st.pk.length) pkRows.appendChild(el('div', 'dempty', 'No package yet.')); calc();
+    }
+    var cur = null;
+    function calc() {
+      var c = dealCalc(st); cur = c; tot.textContent = '';
+      if (c.error) { tot.appendChild(el('div', 'warnline', c.error)); go.disabled = true; return; }
+      /* each line: its list price, the floor, and whether it is under it */
+      [].forEach.call(sh.box.querySelectorAll('.dline'), function (row) {
+        if (!row._o) return; var l = c.lines.filter(function (x) { return x.kind === row._kind; })[(row._kind === 'pk' ? st.pk : st.ad).indexOf(row._o)];
+        if (!l) return; row.classList.toggle('below', l.below);
+        row._info.textContent = (l.list != null ? 'List ' + dollars(l.list) + (l.per === 'year' ? ' a year' : ' a month') + (l.floor != null ? ' · lowest without OK ' + dollars(l.floor) : '') : 'No catalog price: type it') + ' · ' + cents(l.value) + ' over ' + c.months + ' months' + (l.below ? ' · BELOW THE FLOOR' : '');
+      });
+      depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a deposit (' + C.depositPct + '% = ' + cents(c.depositAmt) + '): deals of ' + money(C.depositFrom) + ' or more';
+      fIn.placeholder = cents(c.dfirst).replace('$', '') + (c.deposit ? ' (the deposit)' : c.plan === 'full' ? ' (all of it)' : ' (the first ' + (c.plan === 'quarterly' ? 'quarter' : 'month') + (c.totals.once ? ' + set-up' : '') + ')');
+      var g = el('div', 'dtg'), cell = function (k, v, cls) { var x = el('div', 'dtc' + (cls ? ' ' + cls : '')); x.appendChild(el('span', null, k)); x.appendChild(el('b', null, v)); g.appendChild(x); };
+      cell('Total, ' + c.months + ' months', cents(c.totals.total), 'big'); cell('A year', cents(c.totals.perYear)); cell('A month', cents(c.totals.perMonth)); cell('First payment', cents(c.totals.first));
+      tot.appendChild(g); var sl = el('div', 'dsched', schedLine(c) + (c.totals.once ? ' Includes ' + cents(c.totals.once) + ' one-time.' : '')); tot.appendChild(sl);
+      if (c.below.length) { var wb = el('div', 'warnline dneed'); wb.setAttribute('data-need', '1'); wb.textContent = isAdmin() ? 'Below the floor on ' + c.below.join(', ') + '. You are an admin, so saving approves it.' : 'Below the floor on ' + c.below.join(', ') + ': it needs Matthew’s OK before it can be signed. Saving sends him an alert.'; tot.appendChild(wb); }
+      var noP = c.lines.filter(function (l) { return l.noPrice; }); go.disabled = !!noP.length; if (noP.length) tot.appendChild(el('div', 'warnline', 'Type a monthly price for ' + noP.map(function (l) { return l.name; }).join(', ') + '.'));
+      tot.appendChild(go);
+    }
+    go.addEventListener('click', function () {
+      if (!cur || cur.error) return; go.disabled = true;
+      var body = { id: r.id, did: d ? d.did : '', pk: st.pk, ad: st.ad, cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, to: st.to, note: st.note };
+      save('dealsave', body, d ? 'Saved as version ' + (v0.v + 1) : 'Deal saved').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); if (j.wait) toast('Saved. It waits for Matthew’s OK on the price before it can be signed.'); } });
+    });
+    paint();
+  }
+  /* the deals on a card */
+  function dealsSec(r) {
+    var s = el('div', 'sec dealsec'); s.appendChild(el('h3', null, 'Deals')); var L = dealsOf(r.id);
+    var nb = el('button', 'btn small', L.some(function (d) { return !d.signed; }) ? 'Build another deal' : 'Build a deal'); nb.type = 'button'; nb.setAttribute('data-act', 'dealnew'); nb.addEventListener('click', function () { dealBuilder(r); });
+    if (!L.length) { s.appendChild(el('div', 'note', 'No deal yet. Build one on the tour: packages, term, add-ons, how they pay. Then show it to them and they sign here.')); s.appendChild(nb); return s; }
+    L.forEach(function (d) { s.appendChild(dealBlock(r, d)); });
+    s.appendChild(nb); return s;
+  }
+  function dealBlock(r, d) {
+    var v = d.signed ? verOf(d, d.signed.v) : lastV(d), b = el('div', 'dealblk'); b.setAttribute('data-did', d.did); b.setAttribute('data-status', d.status);
+    var h = el('div', 'dbhd'); h.appendChild(el('b', null, cents(v.totals.total) + ' · ' + v.months + ' months · ' + PLANS[v.plan])); var t = DSTAT[d.status] || ['', '']; h.appendChild(el('span', 'tag ' + t[1], t[0])); b.appendChild(h);
+    b.appendChild(el('small', null, v.lines.map(function (l) { return (l.qty > 1 ? l.qty + ' × ' : '') + l.name; }).join(', ')));
+    b.appendChild(el('small', null, 'Version ' + v.v + ' by ' + first(v.by) + ', ' + ago(v.at) + (d.versions.length > 1 && !d.signed ? ' · ' + plural(d.versions.length - 1, 'earlier version') : '') + ' · first payment ' + cents(v.totals.first)));
+    if (v.note) b.appendChild(el('div', 'note', v.note));
+    var ap = v.appr; if (ap && ap.state === 'wait' && !d.signed) b.appendChild(el('div', 'warnline', 'Below the floor on ' + v.below.join(', ') + '. Waiting for Matthew’s OK before it can be signed.'));
+    if (ap && ap.state === 'no' && !d.signed) b.appendChild(el('div', 'warnline', 'Matthew declined this price' + (ap.why ? ': ' + ap.why : '') + '. Change the deal.'));
+    if (d.signed) b.appendChild(el('div', 'dsigned', 'Signed by ' + d.signed.name + ', ' + d.signed.title + ' (' + d.signed.email + '), ' + when(d.signed.at) + '. Peak: ' + d.signed.peakBy + '.'));
+    if (d.pay && d.pay.inv) b.appendChild(el('div', 'dpaid', d.pay.paid ? 'First payment in (' + cents(d.pay.amount) + '), ' + when(d.pay.paid) + '.' : 'QuickBooks invoice ' + (d.pay.doc || d.pay.inv) + ' for ' + cents(d.pay.amount) + ': waiting for payment.'));
+    else if (d.pay && d.pay.paid) b.appendChild(el('div', 'dpaid', 'First payment in, ' + when(d.pay.paid) + '.'));
+    var row = el('div', 'seg dacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
+    if (!d.signed) {
+      B('Show the sponsor', 'dealshow', function () { dealShow(d); }, 'dprimary');
+      B('Change it', 'dealedit', function () { dealBuilder(r, d); });
+      B('Print / PDF', 'dealprint', function () { S.print = { kind: 'deal', did: d.did }; draw(); window.scrollTo(0, 0); });
+      if (ap && ap.state === 'wait' && isAdmin()) { B('Approve the price', 'dealok', function () { dealApprove(d, true); }, 'dprimary'); B('Decline', 'dealno', function () { dealApprove(d, false); }); }
+      B('Remove', 'dealdel', function () { if (confirm('Remove this deal from the card? It stays in the desk’s records.')) save('dealdel', { did: d.did }, 'Deal removed'); });
+    } else {
+      B('Signed copy', 'dealcopy', function () { S.print = { kind: 'dealcopy', did: d.did }; draw(); window.scrollTo(0, 0); });
+      B('Email them the copy', 'dealmail', function () { dealMail(d); });
+      if (!(d.pay && d.pay.paid)) B(d.pay && d.pay.inv ? 'Show the pay code' : 'Take payment', 'dealpay', function () { dealPay(d); }, 'dprimary');
+      if (!(d.pay && d.pay.paid)) B('Paid by check or transfer', 'dealpaid', function () { dealPaidForm(d); });
+    }
+    b.appendChild(row); return b;
+  }
+  function dealApprove(d, okd) {
+    var why = okd ? '' : prompt('Why not? (the seller sees this)') || ''; if (!okd && why === '' && !confirm('Decline without a reason?')) return;
+    save('dealapprove', { did: d.did, v: lastV(d).v, ok: okd, why: why }, okd ? 'Approved: it can be signed' : 'Declined');
+  }
+  function dealMail(d) {
+    var to = prompt('Email the signed copy from ' + FROML() + ' to:', d.signed.email); if (!to) return;
+    save('dealmail', { did: d.did, to: to.trim() }).then(function (j) { if (j && j.ok) toast(j.state === 'sent' ? 'Sent to ' + to.trim() : 'Saved, but it did not send: ' + (j.why || 'try again')); });
+  }
+  function dealPaidForm(d) {
+    var sh = sheet('Paid outside QuickBooks: ' + d.company), f = el('div', 'form'); sh.box.appendChild(f);
+    f.appendChild(el('p', 'soft', 'A check or a bank transfer (prepaid sponsors pay this way). Type what came in.'));
+    var a = el('input'); a.inputMode = 'decimal'; a.placeholder = 'Amount, e.g. ' + cents(lastV(d).totals.first).replace('$', ''); f.appendChild(a);
+    var h = el('select'); [['check', 'Check'], ['transfer', 'Bank transfer'], ['cash', 'Cash'], ['other', 'Other']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; h.appendChild(o); }); f.appendChild(h);
+    var n = el('input'); n.placeholder = 'Note (check number, date received)'; f.appendChild(n);
+    var go = el('button', 'btn', 'Save'); go.type = 'button'; f.appendChild(go);
+    go.addEventListener('click', function () { save('dealpaid', { did: d.did, amount: a.value, how: h.value, note: n.value }, 'Payment saved').then(function (j) { if (j && j.ok) sh.close(); }); });
+  }
+  /* the sponsor's screen: covers the desk (nothing internal on it), with the signature box */
+  var overlay = function (cls) { var o = el('div', 'dover ' + (cls || '')); o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); document.body.appendChild(o); document.documentElement.classList.add('lock'); o._close = function () { o.remove(); document.documentElement.classList.remove('lock'); }; return o; };
+  function dealPaper(d, v, into) {
+    var r = rec(d.id) || { name: d.company }, p = el('div', 'paper dpaper');
+    var hd = el('div', 'dbrand'); var mk = el('span', 'dmk'); mk.innerHTML = MARK; hd.appendChild(mk); hd.appendChild(el('span', null, 'Peak Pickleball · sponsorship')); p.appendChild(hd);
+    p.appendChild(el('h1', null, r.name)); p.appendChild(el('div', 'soft', (v.to ? 'Prepared for ' + v.to + ' · ' : '') + v.months + ' months from ' + fmtYear(v.start) + ' · ' + PLANS[v.plan]));
+    var t = el('table'), hr = el('tr'); [['What'], ['Price', 1], ['Over the term', 1]].forEach(function (x) { hr.appendChild(el('th', x[1] ? 'n' : null, x[0])); }); t.appendChild(hr);
+    v.lines.forEach(function (l) { var tr = el('tr'); tr.appendChild(el('td', null, (l.qty > 1 ? l.qty + ' × ' : '') + l.name)); tr.appendChild(el('td', 'n', perText(l))); tr.appendChild(el('td', 'n', cents(l.value))); t.appendChild(tr); });
+    var tt = el('tr', 'tot'); tt.appendChild(el('td', null, 'Total')); tt.appendChild(el('td')); tt.appendChild(el('td', 'n', cents(v.totals.total))); t.appendChild(tt); var tw = el('div', 'tw'); tw.appendChild(t); p.appendChild(tw);
+    var k = el('div', 'dkpis'); [['A year', cents(v.totals.perYear)], ['A month', cents(v.totals.perMonth)], ['First payment', cents(v.totals.first)]].concat(v.totals.once ? [['One-time', cents(v.totals.once)]] : []).forEach(function (x) { var c = el('div'); c.appendChild(el('span', null, x[0])); c.appendChild(el('b', null, x[1])); k.appendChild(c); }); p.appendChild(k);
+    p.appendChild(el('h2', null, 'Payments')); var ps = el('table'); v.schedule.forEach(function (s, i) { if (i > 3 && i < v.schedule.length - 1) { if (i === 4) { var m = el('tr'); m.appendChild(el('td', null, '… ' + plural(v.schedule.length - 5, 'more payment') + ' on the 1st')); m.appendChild(el('td')); ps.appendChild(m); } return; } var tr = el('tr'); tr.appendChild(el('td', null, s.date ? fmtYear(s.date) : 'At signing' + (v.deposit ? ' (deposit)' : ''))); tr.appendChild(el('td', 'n', cents(s.amount))); ps.appendChild(tr); }); p.appendChild(ps);
+    p.appendChild(el('p', 'soft', schedLine(v) + ' Pay by bank transfer (ACH) or card through QuickBooks.'));
+    into.appendChild(p); return p;
+  }
+  function dealShow(d) {
+    var v = lastV(d), C = DC(), o = overlay('dshow'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'showback'); bk.addEventListener('click', function () { o._close(); }); top.appendChild(bk); o.appendChild(top);
+    var p = dealPaper(d, v, o);
+    p.appendChild(el('h2', null, 'Agreement terms')); var tm = el('div', 'dterms'); tm.textContent = C.terms; p.appendChild(tm);
+    var sg = el('div', 'dsign'); p.appendChild(sg); sg.appendChild(el('h2', null, 'Sign'));
+    var block = C.placeholder ? 'Signing opens once Peak’s agreement terms are in the desk (an admin adds them in More, Deals).' : v.appr && v.appr.state === 'wait' ? 'This deal is waiting for Matthew’s OK on the price. It can be signed once he approves it.' : v.appr && v.appr.state === 'no' ? 'This price was declined. Change the deal first.' : '';
+    var pick = ((rec(d.id) || {}).people || []).filter(function (x) { return x.best && x.name !== 'general inbox'; })[0] || {};
+    var f = el('div', 'form'), two = el('div', 'two'), nI = el('input'), tI = el('input'), eI = el('input'); nI.placeholder = 'Full name'; tI.placeholder = 'Title'; eI.placeholder = 'Email'; eI.type = 'email'; nI.autocomplete = 'off';
+    nI.setAttribute('aria-label', 'Signer’s full name'); tI.setAttribute('aria-label', 'Signer’s title'); eI.setAttribute('aria-label', 'Signer’s email'); nI.value = pick.name || ''; tI.value = pick.role || ''; eI.value = pick.email || '';
+    two.appendChild(nI); two.appendChild(tI); f.appendChild(two); f.appendChild(eI);
+    f.appendChild(el('label', 'lab', 'Sign with a finger or the mouse'));
+    var pad = el('div', 'dpad'), cv = document.createElement('canvas'); cv.className = 'dcanvas'; cv.setAttribute('aria-label', 'Signature box'); pad.appendChild(cv); var clr = el('button', 'btn ghost small', 'Clear'); clr.type = 'button'; clr.setAttribute('data-act', 'sigclear'); pad.appendChild(clr); f.appendChild(pad);
+    var ag = el('label', 'dcheck dagree'), agc = el('input'); agc.type = 'checkbox'; ag.appendChild(agc); ag.appendChild(el('span', null, 'I agree to the terms above for ' + d.company + ', for ' + cents(v.totals.total) + ' over ' + v.months + ' months.')); f.appendChild(ag);
+    var go = el('button', 'btn dsignbtn', 'Sign'); go.type = 'button'; go.setAttribute('data-act', 'dealsign'); f.appendChild(go);
+    var msg = el('div', 'warnline'); msg.hidden = !block; msg.textContent = block; f.appendChild(msg); sg.appendChild(f);
+    var g = cv.getContext('2d'), strokes = 0, drawing = false, last = null, ratio = Math.min(2, window.devicePixelRatio || 1);
+    var size = function () { var w = Math.min(pad.clientWidth || 600, 900); cv.width = w * ratio; cv.height = 180 * ratio; cv.style.width = w + 'px'; cv.style.height = '180px'; g.setTransform(ratio, 0, 0, ratio, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, w, 180); g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#111'; strokes = 0; paint(); };
+    var pos = function (e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+    cv.addEventListener('pointerdown', function (e) { if (block) return; e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pos(e); g.beginPath(); g.arc(last[0], last[1], 1.2, 0, 7); g.fillStyle = '#111'; g.fill(); });
+    cv.addEventListener('pointermove', function (e) { if (!drawing) return; e.preventDefault(); var p2 = pos(e); g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p2[0], p2[1]); g.stroke(); last = p2; });
+    var up = function () { if (drawing) { drawing = false; strokes++; paint(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    clr.addEventListener('click', size);
+    function paint() { go.disabled = !!block || !strokes || !agc.checked || !nI.value.trim() || !tI.value.trim() || !/\S+@\S+\.\S+/.test(eI.value); }
+    [nI, tI, eI].forEach(function (i) { i.addEventListener('input', paint); }); agc.addEventListener('change', paint);
+    go.addEventListener('click', function () {
+      go.disabled = true; go.textContent = 'Signing…';
+      api('dealsign', { did: d.did, v: v.v, name: nI.value, title: tI.value, email: eI.value, agree: agc.checked, sig: cv.toDataURL('image/png') }).then(function (j) {
+        go.textContent = 'Sign';
+        if (!j.ok) { msg.hidden = false; msg.textContent = j.error || 'Not signed. Try again.'; paint(); return; }
+        load(function () { draw(); var d2 = dealBy(d.did); o.textContent = ''; var done = el('div', 'paper dpaper ddone'); done.setAttribute('data-signed', '1'); done.appendChild(el('div', 'dbig', 'Signed. Thank you!'));
+          done.appendChild(el('p', null, d.company + ' · ' + cents(v.totals.total) + ' over ' + v.months + ' months. Signed by ' + nI.value + ', ' + when(Date.now() / 1000) + '.'));
+          var row = el('div', 'seg'); var B = function (t, a, fn, c) { var x = el('button', c || null, t); x.type = 'button'; x.setAttribute('data-act', a); x.addEventListener('click', fn); row.appendChild(x); };
+          B('Take payment now', 'donepay', function () { o._close(); dealPay(d2); }, 'btn'); B('Email them a copy', 'donemail', function () { dealMail(d2); }); B('Back to the desk', 'doneback', function () { o._close(); });
+          done.appendChild(row); o.appendChild(done); }, true);
+      }).catch(function () { go.textContent = 'Sign'; msg.hidden = false; msg.textContent = 'No connection. Not signed.'; paint(); });
+    });
+    setTimeout(size, 30); window.addEventListener('resize', function rs() { if (!o.isConnected) return window.removeEventListener('resize', rs); if (!strokes) size(); });
+    o.scrollTop = 0;
+  }
+  /* the internal printable (a deal not signed yet) and the signed copy */
+  function printDeal(did, signed) {
+    var d = dealBy(did); if (!d) { S.print = null; return draw(); }
+    printBar(); var v = signed && d.signed ? verOf(d, d.signed.v) : lastV(d), p = dealPaper(d, v, main);
+    if (!signed || !d.signed) { p.appendChild(el('h2', null, 'Agreement terms')); var tm = el('div', 'dterms'); tm.textContent = DC().placeholder ? 'Peak’s agreement terms are added before signing.' : DC().terms; p.appendChild(tm); p.appendChild(el('p', 'soft', 'Draft until signed. Version ' + v.v + '.')); return; }
+    var S2 = d.signed; p.appendChild(el('h2', null, 'Agreement terms')); var tm2 = el('div', 'dterms'); tm2.textContent = S2.terms; p.appendChild(tm2);
+    p.appendChild(el('h2', null, 'Signed')); var sb = el('div', 'dsigbox'); if (S2.hasSig) { var im = el('img'); im.alt = 'Signature of ' + S2.name; im.src = API + '?action=dealsig&did=' + encodeURIComponent(d.did); sb.appendChild(im); }
+    sb.appendChild(el('div', null, S2.name + ', ' + S2.title + ' · ' + S2.email)); sb.appendChild(el('small', null, 'Signed ' + when(S2.at) + ' for ' + d.company + '. Peak Pickleball: ' + S2.peakBy + '.' + (S2.device ? ' Signed on: ' + S2.device + ', IP address ' + (S2.ip || '') + '.' : '') + ' Reference ' + d.did + '-v' + v.v + '.')); p.appendChild(sb);
+  }
+  /* 4. take payment: QuickBooks' invoice for the first payment, its pay link as a big QR; the desk asks every few seconds whether it is paid */
+  function dealPay(d) {
+    var C = DC(), q = C.qbo || {}, o = overlay('dpay'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'payback'); top.appendChild(bk); o.appendChild(top);
+    var p = el('div', 'paper dpaper dpaybox'); o.appendChild(p); var timer = null; bk.addEventListener('click', function () { clearInterval(timer); o._close(); draw(); });
+    var v = verOf(d, d.signed.v); p.appendChild(el('div', 'dbrand', 'Peak Pickleball · first payment')); p.appendChild(el('h1', null, d.company)); p.appendChild(el('div', 'dbig', cents(v.totals.first)));
+    var body = el('div'); p.appendChild(body);
+    if (!q.on) { body.appendChild(el('p', 'warnline', 'QuickBooks is not connected yet, so the desk can’t make the invoice. ' + (isAdmin() ? 'Connect it in More, Deals.' : 'Matthew connects it.') + ' Until then: Paid by check or transfer on the card, or send the invoice from QuickBooks.')); return; }
+    var show = function (pay) {
+      body.textContent = '';
+      if (pay.paid) { body.appendChild(el('div', 'dpaidbig', 'Paid')); body.appendChild(el('p', null, 'Thank you! The deal is marked Paid.')); clearInterval(timer); return; }
+      if (pay.payOk && pay.link) {
+        var qc = qrCanvas(pay.link, Math.min(420, (window.innerWidth || 400) - 80)); if (qc) { var qw = el('div', 'dqr'); qw.appendChild(qc); body.appendChild(qw); }
+        body.appendChild(el('p', null, 'Scan with your phone’s camera to pay by bank transfer (ACH) or card. You can turn on autopay for the monthly invoices on that page.'));
+        var a = el('a', 'dlink', pay.link); a.href = pay.link; a.target = '_blank'; a.rel = 'noopener'; body.appendChild(a);
+      } else body.appendChild(el('p', 'warnline', pay.why || 'QuickBooks gave no pay link.'));
+      body.appendChild(el('small', 'dinv', 'QuickBooks invoice ' + (pay.doc || pay.inv) + (pay.env === 'sandbox' ? ' (TEST company)' : '') + '.'));
+      if (pay.rest) body.appendChild(el('p', pay.rest.ok ? 'soft' : 'warnline', pay.rest.ok ? (pay.rest.kind === 'recurring' ? 'The rest: ' + plural(pay.rest.n, 'invoice') + ' of ' + cents(pay.rest.each) + ' on the 1st, from ' + fmtYear(pay.rest.from) + ', set up in QuickBooks.' : 'The balance is a second invoice, due ' + fmtYear(pay.rest.due) + '.') : 'The rest was not set up: ' + pay.rest.why));
+      var st = el('div', 'dwait', 'Waiting for the payment…'); st.setAttribute('aria-live', 'polite'); body.appendChild(st);
+      var row = el('div', 'seg'), B = function (t, a, fn) { var x = el('button', null, t); x.type = 'button'; x.setAttribute('data-act', a); x.addEventListener('click', fn); row.appendChild(x); return x; };
+      B('Check now', 'paycheck', function () { check(true); });
+      if (pay.link) B('Email the pay link', 'paymaildesk', function () { var to = prompt('Send the pay link to:', d.signed.email); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'desk' }).then(function (j) { toast(j.ok ? (j.state === 'sent' ? 'Sent to ' + to.trim() : 'It did not send: ' + (j.why || 'try again')) : j.error || 'Not sent.'); }); });
+      B('Email it from QuickBooks', 'paymailqbo', function () { var to = prompt('QuickBooks emails the invoice to:', d.signed.email); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'qbo' }).then(function (j) { toast(j.ok ? 'QuickBooks sent it to ' + to.trim() : j.error || 'Not sent.'); }); });
+      body.appendChild(row);
+      var n = 0; var check = function (loud) { api('dealpaycheck', { did: d.did }).then(function (j) { if (j.ok && j.paid) { load(function () { draw(); }, true); show({ paid: true }); } else if (loud) toast(j.ok ? 'Not paid yet.' : j.error || 'Could not check.'); }); };
+      clearInterval(timer); timer = setInterval(function () { if (!o.isConnected || ++n > 150) return clearInterval(timer); check(false); }, 6000);
+    };
+    if (d.pay && d.pay.inv) return show(d.pay);
+    body.appendChild(el('p', null, 'Make the QuickBooks invoice for ' + cents(v.totals.first) + ' to ' + d.signed.email + '. Nothing is emailed unless you tap Email.'));
+    var sel = el('select'); sel.setAttribute('aria-label', 'QuickBooks product'); var lab = el('label', 'lab', 'QuickBooks product'); body.appendChild(lab); body.appendChild(sel);
+    var go = el('button', 'btn dsignbtn', 'Make the invoice'); go.type = 'button'; go.setAttribute('data-act', 'payinvoice'); go.disabled = true; body.appendChild(go);
+    api('qboitems').then(function (j) { if (!j.ok) { body.appendChild(el('p', 'warnline', j.error || 'QuickBooks did not answer.')); return; } (j.items || []).forEach(function (it) { var op = el('option', null, it.name); op.value = it.id; if (it.id === j.pick) op.selected = true; sel.appendChild(op); }); go.disabled = !sel.value; if (!sel.value) body.appendChild(el('p', 'warnline', 'QuickBooks has no product to put on the invoice.')); });
+    go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Making the invoice…'; api('dealpay', { did: d.did, item: sel.value }).then(function (j) { if (!j.ok) { go.disabled = false; go.textContent = 'Make the invoice'; toast(j.error || 'No invoice.'); return; } load(function () { draw(); }, true); show(j.pay); }); });
+  }
+  /* waiting for an admin's OK (Today, for admins) */
+  function dealWaits(into) {
+    var L = dealsAll().filter(function (d) { return d.status === 'wait'; }); if (!L.length || !isAdmin() || isX()) return;
+    var c = el('div', 'card dwaits'); c.setAttribute('data-waits', String(L.length)); c.appendChild(el('h3', null, 'Waiting for your OK: ' + plural(L.length, 'deal') + ' below the floor'));
+    L.forEach(function (d) { var v = lastV(d), r = rec(d.id), row = el('div', 'nrow'); var nm = el('div', 'nm'); nm.appendChild(el('b', null, d.company + ' · ' + cents(v.totals.total)));
+      nm.appendChild(el('small', null, 'Version ' + v.v + ' by ' + v.by + ' · below on ' + v.below.join(', ') + ' · ' + v.lines.filter(function (l) { return l.below; }).map(function (l) { return dollars(l.price) + ' (list ' + dollars(l.list) + ', floor ' + dollars(l.floor) + ')'; }).join('; '))); row.appendChild(nm);
+      var a = el('div', 'seg'), ok = el('button', 'btn small', 'Approve'), no = el('button', null, 'Decline'), op = el('button', null, 'Open the card'); ok.type = no.type = op.type = 'button'; ok.setAttribute('data-act', 'dealok'); no.setAttribute('data-act', 'dealno');
+      ok.addEventListener('click', function () { dealApprove(d, true); }); no.addEventListener('click', function () { dealApprove(d, false); }); op.addEventListener('click', function () { if (r) openRec(r); });
+      a.appendChild(ok); a.appendChild(no); a.appendChild(op); row.appendChild(a); c.appendChild(row); });
+    into.appendChild(c);
+  }
+  /* More, Deals (admins): the floor, the deposit, the add-on catalog, the agreement terms, QuickBooks */
+  function drawDealSet() {
+    var C = DC(); if (!C || !isAdmin()) return main.appendChild(el('div', 'empty', 'Only an admin sees the deal settings.'));
+    var g = el('div', 'setgrid'); main.appendChild(g);
+    var c1 = el('div', 'card info'); c1.setAttribute('data-set', 'dealrules'); g.appendChild(c1); c1.appendChild(el('h3', null, 'Floor and deposit'));
+    c1.appendChild(el('p', 'soft', 'A price more than the floor below the list price needs an admin’s OK before the deal can be signed (Matthew gets an alert). An add-on with its own floor in the catalog uses that instead. A deal of the deposit size or more starts with a deposit as its first payment (the seller can untick it).'));
+    var f = el('div', 'form'), two = el('div', 'two'), lab = function (t, i) { var w = el('label', 'lab', t); w.appendChild(i); return w; };
+    var fpI = el('input'); fpI.type = 'number'; fpI.min = 0; fpI.max = 90; fpI.value = C.floorPct; fpI.setAttribute('data-set', 'floor'); var dfI = el('input'); dfI.inputMode = 'numeric'; dfI.value = C.depositFrom; dfI.setAttribute('data-set', 'depfrom'); var dpI = el('input'); dpI.type = 'number'; dpI.min = 0; dpI.max = 100; dpI.value = C.depositPct; dpI.setAttribute('data-set', 'deppct');
+    two.appendChild(lab('Floor: most off the list price without OK (%)', fpI)); two.appendChild(lab('Deposit from a deal of ($)', dfI)); f.appendChild(two); f.appendChild(lab('Deposit (% of the deal)', dpI));
+    var s1 = el('button', 'btn small', 'Save'); s1.type = 'button'; s1.setAttribute('data-act', 'dealsetrules'); s1.addEventListener('click', function () { save('dealset', { floorPct: +fpI.value, depositFrom: dfI.value, depositPct: +dpI.value }, 'Saved'); }); f.appendChild(s1); c1.appendChild(f);
+    /* the terms */
+    var c2 = el('div', 'card info'); c2.setAttribute('data-set', 'dealterms'); g.appendChild(c2); c2.appendChild(el('h3', null, 'Agreement terms'));
+    c2.appendChild(el('p', C.placeholder ? 'warnline' : 'soft', C.placeholder ? 'Still the placeholder: nobody can sign until Peak’s wording (from Brandon and Tyler) replaces it.' : 'What every sponsor agrees to when they sign. A signed deal keeps the words it was signed with.' + (C.termsBy ? ' Last changed by ' + C.termsBy + ', ' + ago(C.termsAt) + '.' : '')));
+    var ta = el('textarea'); ta.rows = 12; ta.value = C.terms; ta.className = 'dtermsin'; c2.appendChild(ta);
+    var s2 = el('button', 'btn small', 'Save the terms'); s2.type = 'button'; s2.setAttribute('data-act', 'dealsetterms'); s2.addEventListener('click', function () { save('dealset', { terms: ta.value }, 'Terms saved'); }); c2.appendChild(s2);
+    /* the catalog */
+    var c3 = el('div', 'card info dcat'); c3.setAttribute('data-set', 'dealcat'); g.appendChild(c3); c3.appendChild(el('h3', null, 'Add-on catalog'));
+    c3.appendChild(el('p', 'soft', 'What a deal can add, a month each. Blank price = typed on each deal. Floor = lowest monthly price without OK (blank uses the floor % above). Untick to hide one from the deal builder.'));
+    var rows = C.catalog.map(function (x) { return JSON.parse(JSON.stringify(x)); }), box = el('div'); c3.appendChild(box);
+    var hd = el('div', 'dcrow dchead'); ['On', 'Add-on', 'Group', '$/month', 'Set-up $', 'Floor $', ''].forEach(function (t) { hd.appendChild(el('div', null, t)); }); box.appendChild(hd);
+    var row = function (x) { var r2 = el('div', 'dcrow'), on = el('input'); on.type = 'checkbox'; on.checked = x.on !== false; on.setAttribute('aria-label', 'Offer ' + x.name); on.addEventListener('change', function () { x.on = on.checked; });
+      var inp = function (k, ph, w) { var i = el('input'); i.value = x[k] == null ? '' : x[k]; i.placeholder = ph; if (w) i.inputMode = 'decimal'; i.addEventListener('input', function () { x[k] = w ? (i.value.trim() === '' ? null : i.value) : i.value; }); i.setAttribute('aria-label', ph); return i; };
+      var rm = el('button', 'btn ghost small', '×'); rm.type = 'button'; rm.setAttribute('aria-label', 'Remove'); rm.addEventListener('click', function () { rows.splice(rows.indexOf(x), 1); r2.remove(); });
+      [on, inp('name', 'Name'), inp('cat', 'Group'), inp('monthly', '$/month', 1), inp('setup', 'Set-up', 1), inp('floor', 'Floor', 1), rm].forEach(function (e) { r2.appendChild(e); }); box.appendChild(r2); };
+    rows.forEach(row);
+    var ad = el('button', 'lnk', '+ Add an add-on'); ad.type = 'button'; ad.addEventListener('click', function () { var x = { k: '', name: '', cat: 'Packs', monthly: null, setup: 0, floor: null, on: true, text: '' }; rows.push(x); row(x); }); c3.appendChild(ad);
+    var s3 = el('button', 'btn small', 'Save the catalog'); s3.type = 'button'; s3.setAttribute('data-act', 'dealsetcat'); s3.style.cssText = 'display:block;margin-top:10px'; s3.addEventListener('click', function () { save('dealset', { catalog: rows }, 'Catalog saved'); }); c3.appendChild(s3);
+    /* QuickBooks */
+    var q = C.qbo || {}, c4 = el('div', 'card info'); c4.setAttribute('data-set', 'qbo'); g.appendChild(c4); c4.appendChild(el('h3', null, 'QuickBooks'));
+    c4.appendChild(el('p', 'soft', q.on ? 'Connected to ' + (q.company || 'a QuickBooks company') + (q.env === 'sandbox' ? ' (the TEST company)' : '') + (q.by ? ', by ' + q.by + (q.at ? ' on ' + ago(q.at) : '') : '') + '. Take payment makes invoices there and reads whether they are paid.' + (q.payOk === false ? ' The last invoice had no online pay link: QuickBooks Payments looks off.' : '')
+      : !q.keys ? 'Not connected. The app keys from Intuit are not on the server yet.' : 'Not connected. Make a connect link: open it yourself, or send it to Nathan (Peak’s QuickBooks admin) to approve. It works for 7 days.' + (q.pending ? ' ' + plural(q.pending, 'link') + ' waiting.' : '')));
+    var qs = el('div', 'seg');
+    if (q.keys) { var mk = el('button', 'btn small', q.on ? 'Connect again (new link)' : 'Make a connect link'); mk.type = 'button'; mk.setAttribute('data-act', 'qbolink'); qs.appendChild(mk);
+      mk.addEventListener('click', function () { api('qboconnect', {}).then(function (j) { if (!j.ok) return toast(j.error || 'No link.'); var out = el('div', 'form'); out.style.marginTop = '8px'; var li = el('input'); li.readOnly = true; li.value = j.link; li.setAttribute('data-qbolink', '1'); out.appendChild(li); var rr = el('div', 'seg'), op = el('a', 'btn small', 'Open it now'); op.href = j.link; op.target = '_blank'; op.rel = 'noopener'; var cp = el('button', null, 'Copy the link for Nathan'); cp.type = 'button'; cp.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(j.link) : Promise.reject()).then(function () { toast('Copied'); }, function () { li.select(); }); }); rr.appendChild(op); rr.appendChild(cp); out.appendChild(rr); out.appendChild(el('small', null, 'Works for ' + j.days + ' days, once.')); c4.appendChild(out); }); }); }
+    if (q.on) { var dc = el('button', null, 'Disconnect'); dc.type = 'button'; dc.setAttribute('data-act', 'qbooff'); dc.addEventListener('click', function () { if (confirm('Disconnect QuickBooks? Take payment stops until it is connected again.')) save('qbodisconnect', {}, 'Disconnected'); }); qs.appendChild(dc); }
+    c4.appendChild(qs);
+    var il = el('label', 'lab', 'QuickBooks product for sponsor invoices (picked first on Take payment)'), ii = el('input'); ii.value = C.qboItem || ''; ii.placeholder = 'e.g. Monthly Court Sponsorship'; il.appendChild(ii); c4.appendChild(il);
+    var s4 = el('button', 'btn small', 'Save'); s4.type = 'button'; s4.addEventListener('click', function () { save('dealset', { qboItem: ii.value }, 'Saved'); }); c4.appendChild(s4);
+  }
+  /* 5. Matthew's own book: his login only (the server sends it to nobody else) */
+  function drawMyBook() {
+    var B = S.data.mybook; if (!B) return; var T = B.totals;
+    main.appendChild(el('p', 'soft', 'Only you see this page. A signed deal counts when the company came through your automatic emails, outreach for you, or you own it; tick it in or out by hand. ' + B.rates.new + '% of a new deal, ' + B.rates.renewal + '% of a renewal (a company that had signed before). On what was signed and on what has been paid.'));
+    var k = el('div', 'kpis'); [[cents(T.mcp), 'earned this month (paid)', 'green'], [cents(T.mcs), 'this month on signed deals', 'cyan'], [cents(T.cp), 'earned to date (paid)', 'green'], [cents(T.cs), 'to date on signed deals', 'cyan']].forEach(function (x) { var c = el('div', 'kpi h-' + x[2]); c.appendChild(el('b', null, x[0])); c.appendChild(el('span', null, x[1])); k.appendChild(c); }); main.appendChild(k);
+    var c = el('div', 'card info mybook'); main.appendChild(c); c.appendChild(el('h3', null, 'Signed deals'));
+    if (!B.deals.length) { c.appendChild(el('div', 'empty', 'No signed deals yet.')); return; }
+    var t = el('table', 'tb'), h = el('tr'); ['Company', 'Signed', 'Value', 'Paid', 'Rate', 'On signed', 'On paid', 'Counts'].forEach(function (x, i) { h.appendChild(el('th', i > 1 && i < 7 ? 'n' : null, x)); }); t.appendChild(h);
+    B.deals.forEach(function (x) { var tr = el('tr'); tr.setAttribute('data-did', x.did); if (!x.in) tr.className = 'dout';
+      [x.company, ago(x.signedAt), cents(x.value), cents(x.paid), x.rate + '%' + (x.renewal ? ' renewal' : ''), cents(x.onSigned), cents(x.onPaid)].forEach(function (v, i) { tr.appendChild(el('td', i > 1 ? 'n' : null, v)); });
+      var td = el('td'), b = el('button', 'btn small' + (x.in ? '' : ' ghost'), x.in ? 'Counted' : 'Not counted'); b.type = 'button'; b.setAttribute('data-act', 'mytick'); b.title = (x.why.length ? 'Yours by: ' + x.why.join(', ') : 'Not yours by the rules') + (x.ticked ? ' (ticked by hand)' : '');
+      b.addEventListener('click', function () { api('mytick', { did: x.did, in: !x.in }).then(function (j) { if (j.ok) { S.data.mybook = j.mybook; draw(); } else toast(j.error || 'Not saved.'); }); }); td.appendChild(b);
+      if (x.ticked) { var au = el('button', 'lnk', 'auto'); au.type = 'button'; au.title = 'Back to the rules'; au.addEventListener('click', function () { api('mytick', { did: x.did, in: null }).then(function (j) { if (j.ok) { S.data.mybook = j.mybook; draw(); } }); }); td.appendChild(au); }
+      td.appendChild(el('small', null, x.why.length ? ' ' + x.why.join(', ') : '')); tr.appendChild(td); t.appendChild(tr); });
+    var tw = el('div', 'tw'); tw.appendChild(t); c.appendChild(tw);
   }
   /* profit and loss (2026-10-24): every cost typed in, nothing guessed */
   function drawPl() {

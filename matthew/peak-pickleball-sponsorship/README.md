@@ -52,3 +52,26 @@ run the free look-up of a company's own website (`scan`, never Hunter). `RESEARC
 answers 403, from the page and through `php desk.php as` (J.A.R.V.I.S.). Her data has no Inbox, tours, proposals, packages, templates, desk
 emails or the words of emails received, and she never owns a company. On the page: Companies and More (Look) only, phones and emails as
 text (no call, text or email links), no Remove, no Don't contact, no chat. Her how-to: `matthew/claire/`.
+
+## Sponsor deals: build, sign, pay (built 2026-11-30)
+
+Matthew, 30 Nov: "Go ahead and build out 1-2-3-4. Have 5 be an internal thing within my app". Brandon closes on the tour.
+
+- **Build a deal** (a card's Deals section, sellers and admins): Tyler's packages with a quantity, a term (6, 12, 24 months or custom), a price
+  per line, add-ons from the catalog, other lines; pay in full, monthly or quarterly, the first payment at signing (a deposit on deals of
+  $50,000+); live totals. Each save is a version, plus a proposal row (Proposals list, Proposal sent, counts). A price more than the floor
+  (10%, or an add-on's own floor) under the list waits for an admin's OK; Matthew gets a push. Code: `app/api/desk-deals.php`, page
+  `dealBuilder()`, `dealCalc()` (the same sums as `dlCalc()`).
+- **Show the sponsor / sign**: a full-screen page with nothing internal, Peak's agreement terms (More, Deals; signing is refused while the
+  placeholder is there), a finger signature. Kept in `peak-desk-data/deals/` (0700): `deals.json`, `sig-<deal>.png` and `copy-<deal>.html`
+  (0600). The card moves to Signed. Signed copy prints to PDF; Email them the copy is a desk email from Peak Partnerships, only on the tap,
+  with a signed link (`action=dealcopy&d=&token=`).
+- **Take payment** (QuickBooks Online, `app/api/desk-qbo.php`): customer found or added, an invoice for the first payment (ACH and card),
+  its pay link as a QR on the tablet, the rest as a recurring invoice on the 1st (or a balance invoice); the page asks every 6 s whether it
+  is paid. No pay link = QuickBooks Payments off, said plainly. Keys: `tools/qbo-keys.sh` copies `~/.ssh/intuit-qbo.json` to
+  `peak-desk-data/deals/qbo-app.json` (0600, never printed). Connect: More, Deals, Make a connect link (admin; 7 days, once), opened by an
+  admin or sent to Nathan; Intuit returns to `api/qbo-callback.php` (the registered redirect URI). Tokens sealed in `deals/qbo.json`.
+- **Matthew's commission**: More, My commission, his login only (`dlMyBook()`; `mybook`/`mytick` answer 404 to anyone else and are refused
+  through J.A.R.V.I.S.). His rates live only in the code (10% new, 5% renewal); nobody else's exist.
+- `php desk.php as` refuses every deal, payment and QuickBooks action. Tests: the "Sponsor deals" sections of `tests/desk-test.mjs`, with a
+  stand-in for Intuit (`DESK_QBO_MOCK`). The add-on catalog seed is generated: `tools/build-add-ons.py` writes `app/api/deal-addons.php`.

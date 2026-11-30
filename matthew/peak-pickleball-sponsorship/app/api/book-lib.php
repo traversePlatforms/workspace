@@ -180,7 +180,7 @@ function bkPixelUrl(string $ref): string { return bkBase() . '?px=' . $ref . '-'
     unsubscribe addresses are never wrapped (bkNoTrack). */
 function bkClickUrl(string $ref, string $url): string { return bkBase() . '?c=' . $ref . '-' . bkSig('c|' . $ref . '|' . $url, 12) . '&u=' . rawurlencode($url); }
 /** addresses that are never sent through the click counter: sign-in, magic and setup links, payments, unsubscribe / opt-out */
-function bkNoTrack(string $url): bool { return (bool) preg_match('~unsub|opt-?out|log-?in|sign-?in|signup|password|reset|token|magic|verify|/pay\b|pay\.|checkout|invoice|billing|stripe\.|square\.link|squareup\.|paypal\.|venmo\.|cash\.app~i', $url); }
+function bkNoTrack(string $url): bool { return (bool) preg_match('~unsub|opt-?out|log-?in|sign-?in|signup|password|reset|token|magic|verify|/pay\b|pay\.|checkout|invoice|billing|stripe\.|square\.link|squareup\.|paypal\.|venmo\.|cash\.app|intuit\.com~i', $url); }
 /** the link for one person on the Peak email sender's lists ({book}): who and which company, signed */
 function bkOutreachUrl(array $p): string {
     $x = []; foreach (['w', 'org', 'to', 'n', 'c', 'l', 'r'] as $k) $x[$k] = mb_substr((string) ($p[$k] ?? ''), 0, 120);
