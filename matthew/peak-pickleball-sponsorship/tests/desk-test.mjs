@@ -2087,17 +2087,17 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===6&&n.getAttribute('data-note')==='proposals-2026-11-30'&&/Make a proposal, sign on the tablet/.test(n.textContent)&&/tap Make a proposal, near the top of the card/.test(n.textContent)&&!/deal/i.test(n.textContent)&&/Up front, Monthly or Quarterly/.test(n.textContent)&&/three short steps/i.test(n.textContent)&&/Show the sponsor/.test(n.textContent)&&/more than 10% under the list needs Matthew/.test(n.textContent)&&/Email them the copy/.test(n.textContent)&&/Take payment shows a QR code/.test(n.textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov proposals): "Make a proposal, sign on the tablet", 6 lines for a seller (Take payment too, QuickBooks being connected), nothing about commission, and Got it');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===1&&n.getAttribute('data-note')==='proposal-top-2026-11-30'&&/Proposals start at the top/.test(n.textContent)&&n.querySelector('li').textContent==='Tap Make a proposal at the top to start one.'&&!/deal|commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov late, the button up top): a new note id, one line for a seller on a computer ("Tap Make a proposal at the top to start one."), and Got it');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='proposals-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='proposal-top-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-11-30.6' && old !== pg, 'the build stamp is 2026-11-30.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-11-30.7' && old !== pg, 'the build stamp is 2026-11-30.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -2295,14 +2295,10 @@ try {
   await js(`(()=>{const q=document.querySelector('.controls .search');q.value=${JSON.stringify(K.name.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200); await click('.list .row');
   ok(await jsUntil(`/<img src=x/.test(document.querySelector('.detail').textContent)&&!document.querySelector('.detail img')&&[...document.querySelectorAll('.detail .ct a')].some(a=>a.href==='mailto:pat@example.com')&&/From: Added on the desk by Test Seller/.test(document.querySelector('.detail').textContent)`), 'a card: a note with HTML shows as text; an added contact is tap-to-email and says who added it');
   ok(await jsUntil(`/Looked up/.test(document.querySelector('.detail').textContent)&&!!document.querySelector('.detail .toursec')&&!!document.querySelector('.detail .propsec')`), 'the card keeps Looked up, Tour and Proposal');
-  /* 30 Nov late (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour") */
-  ok(await js(`(()=>{const d=document.querySelector('.detail'),p=d.querySelector('.propsec'),t=d.querySelector('.toursec'),after=(a,b)=>!!(a.compareDocumentPosition(b)&4);
-    return /^Proposal/.test(p.querySelector('h3').textContent)&&/^Tour/.test(t.querySelector('h3').textContent)&&!/proposal|deal/i.test(t.textContent)&&!t.querySelector('[data-act^="deal"]')
-      &&p.getAttribute('data-fold')==='card.prop'&&!p.classList.contains('shut')&&after(d.querySelector('.strip'),p)&&after(p,d.querySelector('.touchp'))&&after(p,d.querySelector('[data-fold="card.contacts"]'))&&after(p,t)
-      &&d.querySelectorAll('.dealsec').length===1&&!/\\bdeals?\\b/i.test(p.textContent)})()`), 'a sponsor card: Proposal on its own, right under the stage and owner and above touches, contacts and Tour, open to start; Tour has nothing about proposals; one place, and it never says deal');
-  await click('.detail .propsec h3', 200); await click('.detail .close'); await click('.list .row');
-  ok(await jsUntil(`!!document.querySelector('.detail .propsec.shut')&&JSON.parse(localStorage.getItem('peakdesk.fold')||'{}')['card.prop']===0`), 'Proposal remembers being folded (closed and opened the card again; kept on this device)');
-  await click('.detail .propsec h3', 200); ok(await js(`!document.querySelector('.detail .propsec').classList.contains('shut')&&JSON.parse(localStorage.getItem('peakdesk.fold'))['card.prop']===1`), 'and opens again on a tap');
+  /* 30 Nov late (Matthew: "I just want a proposal button up top ... It doesnt need to be inside of everything"): on a card, one small line */
+  ok(await js(`(()=>{const d=document.querySelector('.detail'),p=d.querySelector('.propsec'),t=d.querySelector('.toursec'),after=(a,b)=>!!(a.compareDocumentPosition(b)&4),bt=p&&p.querySelector('[data-act="dealnew"]'),R=bt&&bt.getBoundingClientRect();
+    return !!p&&p.classList.contains('propline')&&!p.querySelector('h3')&&!p.querySelector('.secb')&&!p.hasAttribute('data-fold')&&p.querySelectorAll('button').length===1&&bt.textContent==='+ Make a proposal'&&!bt.classList.contains('dmake')&&R.height<=48&&R.width<260&&p.getBoundingClientRect().height<60
+      &&/^Tour/.test(t.querySelector('h3').textContent)&&!/proposal|deal/i.test(t.textContent)&&after(d.querySelector('.strip'),p)&&d.querySelectorAll('.dealsec').length===1&&!/\\bdeals?\\b/i.test(p.textContent)})()`), 'a sponsor card with no proposal: one small + Make a proposal button (no section, no fold, under 60px tall); Tour has nothing about proposals; it never says deal');
   await click('.detail .close');
   if (precs.length) {
     await sub('peak');
@@ -2845,15 +2841,15 @@ try {
     const shotR = async (n) => writeFileSync(join(RS, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
     const RSS = join(RS, 'simple'); mkdirSync(RSS, { recursive: true }); const shotS = async (n) => writeFileSync(join(RSS, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
     const theme = async (m) => { await js(`(()=>{localStorage.setItem('peakdesk.theme','${m}');window.__lookApply&&window.__lookApply();return 1})()`); await sleep(200); };
-    const openDeals = async (id) => { await goHash('#card/sponsor/' + id); await waitFor(`!!document.querySelector('.detail .dealsec')`, 'the card’s deals'); await js(`(()=>{const s=document.querySelector('.detail .dealsec');const b=s.querySelector('.secb');if(b&&b.hidden)s.querySelector('h3').click();return 1})()`); await sleep(200); };
+    const openDeals = async (id) => { await goHash('#card/sponsor/' + id); await waitFor(`!!document.querySelector('.detail .dealsec')`, 'the card’s deals'); await js(`(()=>{[...document.querySelectorAll('.detail .dline .dlt[aria-expanded="false"]')].forEach(b=>b.click());return 1})()`); await sleep(200); };   /* 30 Nov late: each proposal is a short line; open them all */
     const pickIn = (sel, v) => js(`(()=>{const s=document.querySelector(${JSON.stringify(sel)});s.value=${JSON.stringify(v)};s.dispatchEvent(new Event('change'));return 1})()`);
     const typeIn = (sel, v, i = 0) => js(`(()=>{const s=document.querySelectorAll(${JSON.stringify(sel)})[${i}];s.value=${JSON.stringify(v)};s.dispatchEvent(new Event('input'));return 1})()`);
     const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0], FREEU = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), U1 = FREEU[5], U2 = FREEU[6], U3 = FREEU[7];
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await signAs(SELLER, 'the seller'); await theme('dark');
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='deals-2026-11-30'&&/Build a deal, sign on the tablet/.test(n.textContent)&&/Take payment/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent.replace(/more than 10% under/,''))})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='proposals-2026-11-30'`), 'What’s new for the sellers: Build a deal, sign on the tablet (and Take payment once QuickBooks is on); nothing about commission');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='proposal-top-2026-11-30'&&/Tap Make a proposal at the top to start one\./.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='proposal-top-2026-11-30'`), 'What’s new for the sellers: Tap Make a proposal at the top to start one; nothing about commission');
     await openDeals(U1.id);
-    ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='Make a proposal'&&b.classList.contains('dmake')&&b.getBoundingClientRect().width>p.querySelector('.secb').getBoundingClientRect().width-4&&b.getBoundingClientRect().height>=50&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: Proposal is one big Make a proposal button');
+    ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='+ Make a proposal'&&b.getBoundingClientRect().height<=48&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: one small + Make a proposal');
     await click('.detail [data-act="dealnew"]', 400);
     ok(await js(`/^Make a proposal: /.test(document.querySelector('.sheet.dealb h2').textContent)`), 'the builder says Make a proposal: <company>');
     /* 30 Nov evening (Matthew: "lets simplify how building a deal functions for brandon"): three short steps, tiles to tap, the rest one tap away */
@@ -2965,23 +2961,109 @@ try {
       await shotS(`computer-1440-${mode}-all-steps.png`);
       await click('.sheet.dealb .close', 200);
     }
-    /* 30 Nov late: the standalone Proposal section with none and with two (throwaway companies in this run's copy), phone 390 and computer 1440 */
+    /* 30 Nov late (Matthew: "I just want a proposal button up top so he can just go right there. It doesnt need to be inside of everything"):
+       Make a proposal in the bar (Sponsors side, sellers and admins), Who is it for? then the builder, the Proposals page, a small line on a card.
+       Throwaway companies in this run's copy; pictures into reviews/2026-11-30-sponsor-deals/top-button/ */
     {
-      const RSA = join(RS, 'standalone'); mkdirSync(RSA, { recursive: true }); const shotA = async (n) => writeFileSync(join(RSA, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
-      const U4 = FREEU[0], U5 = FREEU[1];
+      const RST = join(RS, 'top-button'); mkdirSync(RST, { recursive: true }); const shotT = async (n) => writeFileSync(join(RST, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+      const U4 = FREEU[0], U6 = FREEU[2], U7 = FREEU[3];
       ok((await b('dealsave', { id: U4.id, pk: [{ k: CT.k, qty: 1 }], months: 12, plan: 'monthly' })).ok && (await b('dealsave', { id: U4.id, pk: [{ k: CT.k, qty: 2 }], months: 24, plan: 'quarterly' })).ok, 'two proposals saved on one company');
-      await theme('dark');
-      for (const [w, h, sc, mob, nm] of [[390, 844, 2, true, 'phone-390'], [1440, 900, 1, false, 'computer-1440']]) {
+      ok((await b('owner', { world: 'sponsor', id: U6.id, owner: (await b('data')).me.name })).ok, 'a company the seller owns');
+      const c3 = client(); await c3('signin', { code: SELLER2 });
+      ok((await c3('owner', { world: 'sponsor', id: U7.id, owner: 'Second Seller' })).ok && (await c3('dealsave', { id: U7.id, pk: [{ k: CT.k, qty: 1 }], months: 12, plan: 'monthly' })).ok, 'another seller’s company with their own proposal');
+      const U7D = (await a('data')).sponsor.deals.find((d) => d.id === U7.id).did;
+      /* who should see what on the Proposals page: a seller their own companies, open ones and the ones they made; an admin all */
+      const expectRows = (D) => { const nm = D.me.name, adm = D.me.role === 'admin', R = {}; D.sponsor.recs.forEach((r) => (R[r.id] = r)); const open = (o) => !o || o === 'Peak email';
+        const okR = (r, by) => adm || by || (r && (r.owner === nm || open(r.owner)));
+        return D.sponsor.deals.filter((d) => !d.off && okR(R[d.id], d.versions.some((v) => v.by === nm))).length + (D.sponsor.proposals || []).filter((p) => !p.did && okR(R[p.lead], p.by === nm)).length; };
+      const barBtn = `(()=>{const p=document.getElementById('propbtn'),r=p.getBoundingClientRect(),bar=document.getElementById('bar').getBoundingClientRect(),vis=(e)=>!!e&&getComputedStyle(e).display!=='none'&&!!e.offsetParent;
+        return {shown:vis(p),words:[...p.children].filter(vis).map(e=>e.textContent).join(''),list:vis(document.getElementById('proplist')),inBar:r.top>=bar.top&&r.bottom<=bar.bottom&&r.right<=innerWidth,top:Math.round(r.top),barH:Math.round(bar.height),
+          avRow:(()=>{const v=document.querySelector('#whoAv .av');if(!v)return true;const q=v.getBoundingClientRect();return Math.abs((q.top+q.bottom)/2-(r.top+r.bottom)/2)<6})(),
+          world:[...document.querySelectorAll('#world button')].every(x=>x.scrollWidth<=x.clientWidth+1),tabs:document.querySelectorAll('#tabs button').length}})()`;
+      const toExpo = async () => { await click('#world [data-world="expo"]', 500); }, toSponsor = async () => { await click('#world [data-world="sponsor"]', 500); };
+      const PROPS = async () => { await goHash('#sponsor/proposals'); await waitFor(`document.querySelector('main').getAttribute('data-section')==='proposals'`, 'the Proposals page'); };
+      for (const [w, h, sc, mob, dev] of [[1440, 900, 1, false, 'computer'], [390, 844, 2, true, 'phone']]) {
+        await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: sc, mobile: mob }); await theme('dark');
+        for (const [code, who] of [[SELLER, 'seller'], [ADMIN, 'admin']]) {
+          await signAs(code, `the ${who} (${dev})`); await goHash('#sponsor/today');
+          const B = await js(barBtn); console.log('    (bar ' + dev + ' ' + who + ': ' + JSON.stringify(B) + ')');
+          ok(B.shown && B.inBar && B.avRow && B.world && (dev === 'phone' ? B.words === '+Proposal' && !B.list : B.words === '+Make a proposal' && B.list && B.top < 40),
+            `${dev}, ${who}: the button up top (${dev === 'phone' ? '“+ Proposal” in the one-row bar beside the initials, bar ' + B.barH + 'px' : '“Make a proposal” and a Proposals link in the top bar'})`);
+          if (dev === 'phone') ok(B.tabs >= 4 && B.world, `${dev}, ${who}: the bottom tabs unchanged (${B.tabs}) and Sponsors / Expo leads still fit`);
+          await toExpo(); const BX = await js(barBtn); ok(!BX.shown && !BX.list, `${dev}, ${who}: no proposal button on the Expo side`); await toSponsor();
+          ok(B.barH === BX.barH, `${dev}, ${who}: the bar is the same height with the button as without it (${B.barH}px, one row)`);
+          ok((await js(barBtn)).shown, `${dev}, ${who}: back on Sponsors, the button is back`);
+          /* the Proposals page */
+          await PROPS(); const D = await (who === 'admin' ? a : b)('data'), want = expectRows(D);
+          ok(await jsUntil(`(()=>{const P=[...document.querySelectorAll('.plist .prow')];return P.length===${want}&&P.every(p=>p.querySelector('.tag')&&/\\$[\\d,]+/.test(p.querySelector('.pamt').textContent))})()`), `${dev}, ${who}: the Proposals page lists ${want} (company, total, status, date)`);
+          ok(await js(`!!document.querySelector('.plist .prow[data-did="${U7D}"]')`) === (who === 'admin'), `${dev}, ${who}: another seller’s proposal on their own company ${who === 'admin' ? 'is listed for an admin' : 'is not listed for a seller'}`);
+        }
+      }
+      /* the rest on a computer, as the seller */
+      await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await signAs(SELLER, 'the seller'); await goHash('#sponsor/today');
+      await click('#propbtn', 400);
+      ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.dwho');return !!s&&s.querySelector('h3').textContent==='Who is it for?'&&!!s.querySelector('.dwq')&&!!s.querySelector('[data-act="propco"]')&&s.querySelectorAll('.dwco').length>0&&!document.querySelector('.sheet.dealb')})()`), 'Make a proposal opens the first step, Who is it for? (search, the companies, New company)');
+      ok(await js(`(()=>{const L=[...document.querySelectorAll('.dwco')];return L.length===8&&L.every(b=>/Yours|Picked lately/.test(b.querySelector('small').textContent))})()`), 'with no search, eight companies, the ones you own (and picked lately) first');
+      const q6 = U6.name.slice(0, Math.min(8, U6.name.length));
+      await js(`(()=>{const q=document.querySelector('.dwq');q.value=${JSON.stringify(q6)};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
+      ok(await js(`(()=>{const L=[...document.querySelectorAll('.dwco')];return L.length>0&&L.some(b=>b.getAttribute('data-id')===${JSON.stringify(U6.id)})&&L.every(b=>b.querySelector('b').textContent.toLowerCase().replace(/[^a-z0-9]+/g,' ').includes(${JSON.stringify(q6.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim())}))})()`), `the search finds the company by name (“${q6}”)`);
+      await js(`document.querySelector('.dwco[data-id=${JSON.stringify(U6.id)}]').click()`); await sleep(500);
+      ok(await jsUntil(`!document.querySelector('.sheet.dwho')&&!!document.querySelector('.sheet.dealb')&&document.querySelector('.sheet.dealb h2').textContent==='Make a proposal: '+${JSON.stringify(U6.name)}&&!!document.querySelector('.sheet.dealb .dtile[data-kind="pk"]')`), 'picking it goes straight on to the three steps (the same builder: Make a proposal: <company>)');
+      await click('.sheet.dealb .close', 200); await click('#propbtn', 400);
+      ok(await js(`document.querySelector('.dwco').getAttribute('data-id')===${JSON.stringify(U6.id)}&&/Picked lately/.test(document.querySelector('.dwco').textContent)`), 'next time it is first, marked Picked lately');
+      await js(`(()=>{const q=document.querySelector('.dwq');q.value='zzqq no such company';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(150);
+      ok(await js(`!document.querySelector('.dwco')&&/No company by that name/.test(document.querySelector('.dwlist').textContent)`), 'a search with no match says so and points at New company');
+      const NEWN = 'Proptop Ridge Bikes ' + Date.now().toString(36);
+      await click('.sheet.dwho [data-act="propco"]', 200);
+      await js(`(()=>{const f=document.querySelector('.dwnewf'),i=f.querySelectorAll('input');i[0].value=${JSON.stringify(NEWN)};i[0].dispatchEvent(new Event('input'));i[1].value='Jo Tester';i[2].value='jo@proptop.example';return 1})()`); await sleep(200);
+      await click('.sheet.dwho [data-act="propcoadd"]', 1200);
+      ok(await jsUntil(`!!document.querySelector('.sheet.dealb')&&document.querySelector('.sheet.dealb h2').textContent==='Make a proposal: '+${JSON.stringify(NEWN)}`, 8000), 'New company: added, then straight on to the builder for it');
+      { const D = await b('data'), N = D.sponsor.recs.find((r) => r.name === NEWN);
+        ok(!!N && N.owner === D.me.name && N.list === 'added' && (N.people || []).some((p) => p.name === 'Jo Tester' && p.email === 'jo@proptop.example'), 'on the server: the new company (through the usual add: Added, owned by the seller) with Jo Tester and her email on it');
+        await click(`.sheet.dealb .dtile[data-kind="pk"][data-k="${CT.k}"]`, 200); await click('.sheet.dealb [data-act="dnext"]', 150); await click('.sheet.dealb [data-act="dnext"]', 150); await click('.sheet.dealb [data-act="dealsave"]', 1200);
+        ok((await b('data')).sponsor.deals.some((d) => d.id === N.id && !d.off), 'and the proposal saves on it');
+        await click('#proplist', 600);
+        ok(await jsUntil(`document.querySelector('main').getAttribute('data-section')==='proposals'&&location.hash==='#sponsor/proposals'&&document.getElementById('proplist').getAttribute('aria-current')==='page'&&document.querySelector('.plist .prow b').textContent===${JSON.stringify(NEWN)}`), 'the Proposals link: the page, newest first (the one just made on top)');
+        ok(await js(`(()=>{const P=[...document.querySelectorAll('.plist .prow')];const t=(k)=>P.filter(p=>p.dataset.pst===k).map(p=>p.querySelector('.tag').textContent);
+          return t('wait').every(x=>x==='Needs Matthew’s OK')&&t('ready').every(x=>x==='Ready to sign')&&t('signed').every(x=>x==='Signed')&&t('paid').every(x=>x==='Paid')&&t('ready').length>0&&t('paid').length>0})()`), 'statuses in words: Needs Matthew’s OK, Ready to sign, Signed, Paid');
+        await click('.plist .prow .prowb', 400);
+        ok(await jsUntil(`(()=>{const p=document.querySelector('.plist .prow');return !!p.querySelector('.dealblk [data-act="dealshow"]')&&!!p.querySelector('[data-act="propcard"]')})()`), 'a tap opens it on the page (Show the sponsor, Change it ...) with Open the company');
+        await click('.plist .prow [data-act="propcard"]', 600);
+        ok(await jsUntil(`!!document.querySelector('.detail')&&document.querySelector('.detail h2').textContent===${JSON.stringify(NEWN)}&&!document.getElementById('proplist').hasAttribute('aria-current')`), 'Open the company goes to its card');
+      }
+      /* the card: one small line */
+      await goHash('#card/sponsor/' + U4.id); await waitFor(`!!document.querySelector('.detail .propsec')`, 'the card with two');
+      ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),n=p.querySelector('[data-act="dealnew"]');return /^Proposals: 2·Make another/.test(p.querySelector('.plhd').textContent.replace(/\\s+/g,''))||(/Proposals: 2/.test(p.textContent)&&n.textContent==='Make another')})()`)
+        && await js(`(()=>{const p=document.querySelector('.detail .propsec');return p.querySelectorAll('.dline').length===2&&!p.querySelector('.dealblk')&&!p.querySelector('h3')&&p.getBoundingClientRect().height<140&&p.querySelectorAll('.dline .tag').length===2})()`), 'a card: “Proposals: 2 · Make another” and two short lines (total, status), no big block');
+      await click('.detail .propsec .dlt', 300);
+      ok(await js(`document.querySelectorAll('.detail .propsec .dealblk').length===1&&document.querySelector('.detail .propsec .dlt').getAttribute('aria-expanded')==='true'`), 'a tap on a line opens that proposal on the card');
+      await click('.detail .propsec .dlt', 300);
+      /* not for research, outreach or the expo-only account */
+      for (const [role, nm] of [['research', 'Prop Research'], ['outreach', 'Prop Outreach']]) {
+        const cd = addAccount(nm, role); for (const [w, sc, mob] of [[1440, 1, false], [390, 2, true]]) {
+          await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: sc, mobile: mob }); await signAs(cd, nm);
+          ok(!(await js(barBtn)).shown && !(await js(barBtn)).list, `${role} (${w}px): no proposal button`);
+        }
+        await goHash('#sponsor/proposals'); ok(await js(`document.querySelector('main').getAttribute('data-section')!=='proposals'&&!document.querySelector('.plist')`), `${role}: the Proposals address does not open the page`);
+      }
+      for (const [w, sc, mob] of [[1440, 1, false], [390, 2, true]]) {
+        await send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: sc, mobile: mob }); await signAs(EXPO, 'the expo account');
+        ok(!(await js(barBtn)).shown, `the expo-only account (${w}px): no proposal button`);
+      }
+      /* the pictures: phone 390 and computer 1440, light and dark */
+      await signAs(SELLER, 'the seller (pictures)');
+      for (const [w, h, sc, mob, dev] of [[390, 844, 2, true, 'phone-390'], [1440, 900, 1, false, 'computer-1440']]) {
         await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: sc, mobile: mob });
-        await goHash('#card/sponsor/' + U5.id); await waitFor(`!!document.querySelector('.detail .propsec')`, 'the card'); await js('window.scrollTo(0,0)'); await sleep(200);
-        ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p.querySelector('.dmake');return !p.classList.contains('shut')&&!!b&&b.textContent==='Make a proposal'})()`), `${nm}: no proposal yet, one big Make a proposal`);
-        await js(`document.querySelector('.detail h2').scrollIntoView({block:'start'})`); await sleep(200);
-        console.log(`  (${nm}: Make a proposal ends ${Math.round(await js(`document.querySelector('.detail .propsec .dmake').getBoundingClientRect().bottom`))}px down a ${h}px screen, card at its top)`); await shotA(`${nm}-no-proposal.png`);
-        await goHash('#card/sponsor/' + U4.id); await waitFor(`!!document.querySelector('.detail .propsec .dealblk')`, 'the card with two');
-        ok(await js(`(()=>{const p=document.querySelector('.detail .propsec');const n=p.querySelector('[data-act="dealnew"]');return p.querySelectorAll('.dealblk').length===2&&!!n&&n.textContent==='Make another proposal'&&!p.querySelector('.dmake')&&/^Proposal2/.test(p.querySelector('h3').textContent)&&p.querySelectorAll('[data-act="dealshow"]').length===2})()`), `${nm}: two proposals listed (status, Show the sponsor) and Make another proposal`);
-        await js(`(()=>{const p=document.querySelector('.detail .propsec');p.style.scrollMarginTop='150px';p.scrollIntoView({block:'start'});p.style.scrollMarginTop='';return 1})()`); await sleep(200); await shotA(`${nm}-two-proposals.png`);
+        for (const mode of ['light', 'dark']) {
+          await theme(mode); await goHash('#sponsor/today'); await js('window.scrollTo(0,0)'); await sleep(200); await shotT(`${dev}-${mode}-header.png`);
+          await click('#propbtn', 500); await shotT(`${dev}-${mode}-who-is-it-for.png`); await click('.sheet.dwho .close', 200);
+          await PROPS(); await js('window.scrollTo(0,0)'); await sleep(200); await shotT(`${dev}-${mode}-proposals-list.png`);
+          await goHash('#card/sponsor/' + U4.id); await waitFor(`!!document.querySelector('.detail .propsec')`, 'the card');
+          await js(`(()=>{const p=document.querySelector('.detail .propsec');p.style.scrollMarginTop='${mob ? 260 : 200}px';p.scrollIntoView({block:'start'});p.style.scrollMarginTop='';return 1})()`); await sleep(200); await shotT(`${dev}-${mode}-card-small-line.png`);
+        }
       }
     }
+    await signAs(SELLER, 'the seller again'); await theme('dark');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await theme('dark');
     /* sellers' More: no Deals settings, no commission */
     await goHash('#sponsor/more');

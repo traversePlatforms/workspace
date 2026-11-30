@@ -581,6 +581,29 @@ body:has(.sheet.dealb) .jvfab{display:none}
   .fpanel .ftop .chips{margin-bottom:10px}.fpanel>.blk{margin:4px 0 12px}
   .nextc .nxname{font-size:24px}
 }
+/* 30 Nov late (Matthew: "I just want a proposal button up top so he can just go right there"): Make a proposal in the bar on the Sponsors side
+   (sellers and admins); a computer has the words and a Proposals link beside it, a phone a compact "+ Proposal" by the initials */
+.propbtn{padding:8px 14px;font-size:14px;border-radius:10px;gap:5px;white-space:nowrap;min-height:38px}.propbtn[hidden],.proplist[hidden]{display:none}
+.propbtn .pbp{font-size:17px;line-height:1;font-weight:700}.propbtn .pbm{display:none}
+@media (min-width:641px) and (max-width:1599px){.bar:has(#propbtn:not([hidden])) .brand small,.bar:has(#propbtn:not([hidden])) #whoName{display:none}}   /* room for the button: the brand's second line and the name go (the initials stay, the name on hover) */
+.bar .proplist{font-weight:600;white-space:nowrap}.bar .proplist[aria-current="page"]{opacity:1;text-decoration:underline;text-underline-offset:5px}
+@media (max-width:640px){.who{gap:8px}.propbtn{padding:0 11px;min-height:40px;height:40px;font-size:14px;gap:3px}.propbtn .pbw,.bar .proplist{display:none}.propbtn .pbm{display:inline}}
+/* Who is it for? (the first step of a proposal from the top), the Proposals page, and the small Proposals line on a card */
+.dwho .dwstep{font:700 12px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:2px 0 4px}.dwho h3{margin:0 0 10px;font-size:20px}
+.dwho .dwq{width:100%;font-size:16px}.dwlist{display:grid;gap:6px;margin:10px 0}.dwlab{font-size:12.5px;color:var(--soft);margin:6px 0 0}
+.dwco{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;width:100%;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:12px;padding:11px 13px;min-height:52px;font:inherit}
+.dwco b{font-size:15.5px}.dwco small{color:var(--soft);font-size:12.5px;display:block;margin-top:2px}.dwco .mgo{flex:none}
+.dwco:hover,.dwco:focus-visible{border-color:var(--acc)}.dwnone{color:var(--soft);font-size:14px;padding:6px 2px}
+.dwfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-top:6px}.dwnewf{margin-top:10px}.dwnewf[hidden]{display:none}
+.plist{display:grid;gap:8px}.prow{border:1px solid var(--line);border-radius:12px;background:var(--card)}.prow[data-pst="wait"],.prow[data-pst="declined"]{border-color:var(--warn)}
+.prowb{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;width:100%;text-align:left;background:none;border:0;color:var(--ink);padding:12px 14px;font:inherit;align-items:center}
+.prowb b{font-size:15.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.prowb .pamt{font-weight:700;font-size:15.5px;text-align:right}.prowb small{color:var(--soft);font-size:12.5px}.prowb .tag{justify-self:end}
+.prow .dealblk{margin:0 10px 10px}.prow .popen{margin:0 14px 12px;display:inline-block}
+.propline{display:grid;gap:4px;margin:10px 0 4px;font-size:14px}.propline .plhd{display:flex;align-items:center;gap:6px;flex-wrap:wrap;color:var(--soft)}.propline .plhd b{color:var(--ink);font-weight:600}
+.propline .plmake{font-size:14px}.propline .btn.plmake{padding:6px 12px;min-height:34px}
+.dline{display:grid}.dlt{display:flex;gap:8px;align-items:center;background:none;border:0;padding:4px 0;color:var(--ink);font:inherit;font-size:14px;text-align:left;min-height:36px}
+.dlt .tag{font-size:12px}.dlt .dchev{color:var(--soft);margin-left:auto;font-size:18px}.dline .dealblk{margin:2px 0 6px}
+@media (pointer:coarse),(max-width:640px){.dlt{min-height:44px}.propline .btn.plmake{min-height:44px}}
 </style>
 </head>
 <body>
@@ -589,7 +612,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   <div class="brand"><span class="mk" id="brandMk"></span><span><span id="brandName">Peak Sponsor Desk</span><small id="brandSub">Peak Pickleball · sponsors and expo leads</small></span></div>
   <div class="world" id="world" role="group" aria-label="Which list"></div>
   <nav class="tabs" id="tabs"></nav>
-  <div class="who"><button class="lookbtn" id="lookbtn" type="button"></button><span id="whoAv"></span><span id="whoName"></span><button class="lnk" id="signout" type="button">Sign out</button></div>
+  <div class="who"><button class="btn propbtn" id="propbtn" type="button" data-act="proptop" aria-label="Make a proposal" hidden><span class="pbp">+</span><span class="pbw">Make a proposal</span><span class="pbm">Proposal</span></button><button class="lnk proplist" id="proplist" type="button" data-act="proplist" hidden>Proposals</button><button class="lookbtn" id="lookbtn" type="button"></button><span id="whoAv"></span><span id="whoName"></span><button class="lnk" id="signout" type="button">Sign out</button></div>
 </div>
 <main id="main"><div class="empty" role="status">Loading the desk…</div></main>
 <div class="toast" id="toast" hidden></div>
@@ -597,7 +620,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-30.6';
+  var BUILD = '2026-11-30.7';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -768,6 +791,8 @@ body:has(.sheet.dealb) .jvfab{display:none}
     b.addEventListener('submit', function (ev) { ev.preventDefault(); go.disabled = true; api('signin', { code: i.value }).then(function (j) { go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That did not work.'; return; } load(); }).catch(function () { go.disabled = false; er.textContent = 'No connection.'; }); });
     main.appendChild(b); setTimeout(function () { i.focus(); }, 30);
   }
+  $('propbtn').addEventListener('click', function () { propStart(); });   /* 30 Nov late: Make a proposal from the top */
+  $('proplist').addEventListener('click', function () { goProps(); });
   $('signout').addEventListener('click', function () { seedDrop(); api('signout', {}).then(function () { S.data = null; if (window.JVChat) JVChat.unmount(); signin(); }); });
   $('brandMk').innerHTML = MARK;   /* fixed markup */
   /* light or dark in one tap, kept on this device (dark is the default) */
@@ -903,22 +928,25 @@ body:has(.sheet.dealb) .jvfab{display:none}
       var b = el('button'); b.appendChild(el('i')); b.appendChild(document.createTextNode(x[1])); b.type = 'button'; b.setAttribute('data-world', x[0]); b.setAttribute('aria-pressed', String(S.world === x[0]));
       var due = S.data[x[0]].recs.filter(function (r) { return r.next && r.next.date && r.next.date <= today() && (x[0] === 'expo' ? ['booked', 'lost'] : ['signed', 'lost']).indexOf(r.stage) < 0; }).length;
       if (due && S.world !== x[0]) b.title = due + ' follow-ups due';
-      b.addEventListener('click', function () { if (S.world !== x[0]) { S.world = x[0]; S.sel = null; S.print = null; remember(); bar(); draw(); window.scrollTo(0, 0); } });
+      b.addEventListener('click', function () { if (S.world !== x[0]) { S.world = x[0]; S.sel = null; S.print = null; S.plist = false; remember(); bar(); draw(); window.scrollTo(0, 0); } });
       wb.appendChild(b);
     });
+    var po = propOk(); $('propbtn').hidden = $('proplist').hidden = !po;   /* the Sponsors side, sellers and admins only */
+    if (po && S.plist) $('proplist').setAttribute('aria-current', 'page'); else $('proplist').removeAttribute('aria-current');
     var t = $('tabs'); t.textContent = '';
     TABS[S.world].forEach(function (x) {
       if (x[0] === 'inbox' && !inboxOn()) return;   /* sellers and admins only (2026-11-20) */
       if (research() && !RESEARCH_TABS[x[0]]) return;
       var b = el('button'); b.type = 'button'; b.setAttribute('data-tab', x[0]); b.appendChild(ic({ inbox: 'mail', today: 'home', leads: 'list', tours: 'cal', more: 'more' }[x[0]])); b.appendChild(el('span', 'tl', x[1]));
       var n = tabCount(x[0]); if (n) b.appendChild(el('b', 'tn' + (n[1] ? ' hot' : ''), String(n[0])));
-      if (S.tab === x[0]) b.setAttribute('aria-current', 'page');
+      if (S.tab === x[0] && !S.plist) b.setAttribute('aria-current', 'page');
       b.addEventListener('click', function () { if (x[0] === 'more') S.moreMenu = true; go(x[0]); }); t.appendChild(b);
     });
   }
-  function go(t, sub) { S.tab = t; if (sub) S.sub[S.world + t] = sub; S.print = null; S.sel = null; remember(); bar(); draw(); window.scrollTo(0, 0); }
+  function go(t, sub) { S.plist = false; S.tab = t; if (sub) S.sub[S.world + t] = sub; S.print = null; S.sel = null; remember(); bar(); draw(); window.scrollTo(0, 0); }
   function remember() {
     var h = '#' + S.world + '/' + S.tab, sb = subOf(S.tab);
+    if (S.plist) { try { history.replaceState(null, '', '#sponsor/proposals'); } catch (e) {} return; }   /* the Proposals page (30 Nov late) */
     if (sb) h += '/' + sb;
     if (S.tab === 'inbox' && sb === 'mine') h += '/' + mySub();
     if (S.tab === 'leads' && sb !== 'removed' && leadsSt(sb) !== 'all') h += '/' + leadsSt(sb);
@@ -933,6 +961,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     return [w, t, a || '', b || ''];
   }
   function place(w, t, a, b) {   /* set the place from an address (legacy ones first turned into new ones) */
+    if (w === 'sponsor' && t === 'proposals') { S.world = 'sponsor'; S.plist = true; return; }
     var L = legacy(w, t, a, b); S.world = L[0];
     if (!TABS[S.world].some(function (x) { return x[0] === L[1]; })) return;
     S.tab = L[1];
@@ -945,6 +974,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     main.textContent = ''; document.documentElement.classList.remove('lock');
     if (S.print && S.print.kind === 'report' && !isAdmin()) S.print = null;   /* the report: admins only (2026-11-20) */
     if (S.print) return S.print.kind === 'proposal' ? printProposal(S.print.pid) : S.print.kind === 'deal' || S.print.kind === 'dealcopy' ? printDeal(S.print.did, S.print.kind === 'dealcopy') : printReport();
+    if (S.plist && !S.sel) { if (propOk()) return drawProps2(); S.plist = false; remember(); }   /* the Proposals page (30 Nov late) */
     if (!TABS[S.world].some(function (x) { return x[0] === S.tab; }) || (S.tab === 'inbox' && !inboxOn())) S.tab = 'today';
     if (research() && !RESEARCH_TABS[S.tab]) S.tab = 'leads';
     main.setAttribute('data-world', S.world); main.setAttribute('data-section', S.tab);
@@ -955,16 +985,10 @@ body:has(.sheet.dealb) .jvfab{display:none}
   }
   /* "What's new" (2026-11-25, Matthew: a note to the team inside the desk). One note at a time: each person sees it on every tab until they tap
      Got it, which is kept on that device (localStorage peakdesk.noteSeen = the note's id). A new note = a new id and new lines here. */
-  var NOTE = { id: 'proposals-2026-11-30', title: 'Make a proposal, sign on the tablet' };   /* 30 Nov late: the Proposal section; was deals-2026-11-30 (Build a deal), look-2026-11-30 before */
+  var NOTE = { id: 'proposal-top-2026-11-30', title: 'Proposals start at the top' };   /* 30 Nov late: the Proposal button up top; was proposals-2026-11-30 (Make a proposal, sign on the tablet), deals-2026-11-30 and look-2026-11-30 before */
   function noteLines() {
-    var C = DC(); if (!C || research() || expoOnly()) return [];   /* deals are the sellers' and admins'; nothing new for the other accounts */
-    var L = ['Open a company and tap Make a proposal, near the top of the card. Three short steps: tap what they are buying, any extras, then how they pay.',
-      'Pick the length and Up front, Monthly or Quarterly. One line shows the total and what they pay today. Show the sponsor saves it and puts it on the screen.',
-      'Show the sponsor puts a clean page on the screen for them, with nothing internal on it. They sign with a finger and the card moves to Signed.',
-      'A price more than ' + C.floorPct + '% under the list needs Matthew’s OK before it can be signed. The desk tells him.',
-      'Signed copy keeps the agreement on the card. Email them the copy sends it from Peak Partnerships, only when you tap it.'];
-    if (C.qbo && C.qbo.on) L.push('Take payment shows a QR code they scan to pay the first invoice, by bank transfer or card.');
-    return L;
+    var C = DC(); if (!C || research() || expoOnly()) return [];   /* proposals are the sellers' and admins'; nothing new for the other accounts */
+    return [narrow() ? 'Tap + Proposal at the top to start one.' : 'Tap Make a proposal at the top to start one.'];   /* the button's own words: "+ Proposal" on a phone */
   }
   function whatsNew() {
     var seen = ''; try { seen = localStorage.getItem('peakdesk.noteSeen') || ''; } catch (e) {}
@@ -1486,7 +1510,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     }
     /* 30 Nov (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"): Proposal sits high on a
        sponsor card, right under the stage and owner, open to start (remembered on this device like the other sections) */
-    if (!X) { var nP = propCount(r); d.appendChild(fsec(propSec(r), 'prop', true, nP || null)); }
+    if (!X) d.appendChild(propSec(r));   /* 30 Nov late: one small line (Proposals: 2 · Make another); proposals start at the top now */
     d.appendChild(touchPanel(r));
     /* 2026-11-25: the sections fold (each remembered on this device); How to reach them is open to start, the rest closed */
     d.appendChild(fsec(contactsSec(r), 'contacts', true, (r.people || []).length || null));
@@ -3613,7 +3637,9 @@ body:has(.sheet.dealb) .jvfab{display:none}
       if (!cur || cur.error) return; later.disabled = show.disabled = true;
       var body = { id: r.id, did: d ? d.did : '', pk: st.pk.map(function (o) { return { k: o.k, qty: o.qty, price: o.price }; }), ad: st.ad.map(function (o) { return { k: o.k, qty: o.qty, price: o.price, waive: !!o.waive }; }),
         cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }).map(function (x) { return { name: x.name, amount: x.amount, per: x.per }; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, to: st.to, note: st.note };
+      S.dOpen = S.dOpen || {}; if (d) S.dOpen[d.did] = 1; else S.dOpenNew = r.id;   /* the one saved opens on the card (30 Nov late) */
       save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
+        S.dOpenNew = null; if (j && j.did) S.dOpen[j.did] = 1;
         if (!(j && j.ok)) { calc(); return; } sh.close();
         if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price before it can be signed.');
         if (andShow) { var dd = dealBy(j.did || (d && d.did)); if (dd) dealShow(dd); }
@@ -3622,18 +3648,125 @@ body:has(.sheet.dealb) .jvfab{display:none}
     later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); });
     paintCu(); goStep(1); calc();
   }
-  /* the Proposal section on a sponsor card (30 Nov, standalone; was Deals plus a button under Tour and proposal). None yet: one big Make a
-     proposal. Then each one (versions, status, open, show the sponsor, take payment) and Make another proposal. Proposals made before the
-     builder (no did) stay listed. Code and data still say deals. */
+  /* Proposals on a sponsor card (30 Nov late, Matthew: "I just want a proposal button up top so he can just go right there. It doesnt need to
+     be inside of everything"): one small line, "Proposals: 2 · Make another" (none yet: a small Make a proposal), then each proposal as one
+     short line that opens to its block (versions, status, show the sponsor, take payment). The one just saved opens by itself. Proposals made
+     before the builder (no did) stay listed. Code and data still say deals. */
   var oldProps = function (r) { return (W().proposals || []).filter(function (p) { return p.lead === r.id && !p.did; }); };
-  var propCount = function (r) { return (DC() ? dealsOf(r.id).length : 0) + oldProps(r).length; };
+  var propOk = function () { return !!DC() && !isX() && !research() && !expoOnly(); };
+  /* status in words, for the Proposals page and the lines on a card */
+  var PST = { wait: ['Needs Matthew’s OK', 'careful'], draft: ['Ready to sign', ''], approved: ['Ready to sign', ''], declined: ['Price declined', 'careful'], signed: ['Signed', 'good'], paid: ['Paid', 'good'] };
+  var pstKey = function (d) { return d.status === 'draft' || d.status === 'approved' ? 'ready' : d.status; };
+  var dealV = function (d) { return d.signed ? verOf(d, d.signed.v) : lastV(d); };
   function propSec(r) {
-    var s = el('div', 'sec dealsec propsec'); s.appendChild(el('h3', null, 'Proposal')); var L = DC() ? dealsOf(r.id) : [], O = oldProps(r), any = L.length + O.length > 0;
-    var nb = el('button', any ? 'btn small' : 'btn dmake', any ? 'Make another proposal' : 'Make a proposal'); nb.type = 'button'; nb.setAttribute('data-act', 'dealnew');
-    nb.addEventListener('click', function () { if (DC()) dealBuilder(r); else proposalForm(r, s); });
-    L.forEach(function (d) { s.appendChild(dealBlock(r, d)); });
+    var s = el('div', 'propline dealsec propsec'), L = DC() ? dealsOf(r.id) : [], O = oldProps(r), n = L.length + O.length;
+    var hd = el('div', 'plhd'); s.appendChild(hd);
+    var nb = el('button', n ? 'lnk plmake' : 'btn ghost small plmake', n ? 'Make another' : '+ Make a proposal'); nb.type = 'button'; nb.setAttribute('data-act', 'dealnew');
+    nb.addEventListener('click', function () { if (DC()) { propRecent(r.id); dealBuilder(r); } else proposalForm(r, s); });
+    if (n) { hd.appendChild(el('b', null, 'Proposals: ' + n)); hd.appendChild(el('span', null, '·')); }
+    hd.appendChild(nb);
+    L.forEach(function (d) { s.appendChild(dealLine(r, d)); });
     O.forEach(function (p) { var b = el('button', 'lnk', 'Proposal ' + money(p.total) + ', ' + ago(p.at) + ' ›'); b.type = 'button'; b.addEventListener('click', function () { S.print = { kind: 'proposal', pid: p.pid }; draw(); window.scrollTo(0, 0); }); s.appendChild(el('div')).appendChild(b); });
-    s.appendChild(nb); return s;
+    return s;
+  }
+  /* one proposal as a short line; a tap opens its block (kept open on this page until tapped again) */
+  function dealLine(r, d) {
+    S.dOpen = S.dOpen || {}; if (S.dOpenNew === r.id && dealsOf(r.id).every(function (x) { return (x.at || 0) <= (d.at || 0); })) S.dOpen[d.did] = 1;
+    var w = el('div', 'dline'), v = dealV(d), t = PST[d.status] || ['', ''], on = !!S.dOpen[d.did]; w.setAttribute('data-did', d.did); w.setAttribute('data-pst', pstKey(d));
+    var b = el('button', 'dlt'); b.type = 'button'; b.setAttribute('aria-expanded', String(on)); b.appendChild(el('span', null, cents(v.totals.total) + ' · ' + v.months + ' months'));
+    b.appendChild(el('span', 'tag ' + t[1], t[0])); b.appendChild(el('span', 'dchev', on ? '▾' : '›')); w.appendChild(b);
+    if (on) w.appendChild(dealBlock(r, d));
+    b.addEventListener('click', function () { if (S.dOpen[d.did]) delete S.dOpen[d.did]; else S.dOpen[d.did] = 1; w.replaceWith(dealLine(r, d)); });
+    return w;
+  }
+  /* the companies picked for a proposal lately, on this device (Who is it for? lists them first) */
+  var propRecentIds = function () { try { var a = JSON.parse(localStorage.getItem('peakdesk.propRecent') || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } };
+  var propRecent = function (id) { var a = propRecentIds().filter(function (x) { return x !== id; }); a.unshift(id); try { localStorage.setItem('peakdesk.propRecent', JSON.stringify(a.slice(0, 6))); } catch (e) {} };
+  /* Make a proposal from the top (30 Nov late): the first step, Who is it for?, then the three steps of dealBuilder. Search the sponsor
+     companies (picked lately and your own first, then the most recently worked), or New company: added through the usual add (with its
+     duplicate check), the contact saved on it if one was typed, then on to the builder. */
+  function propStart() {
+    if (!propOk()) return toast('Proposals are for the sellers and admins.');
+    var sh = sheet('Make a proposal'), B = sh.box; B.classList.add('dwho');
+    B.appendChild(el('div', 'dwstep', 'First'));
+    var h = el('h3', null, 'Who is it for?'); B.appendChild(h);
+    var q = el('input', 'dwq'); q.type = 'search'; q.placeholder = 'Search the companies'; q.setAttribute('aria-label', 'Search the sponsor companies'); q.autocomplete = 'off'; B.appendChild(q);
+    var lab = el('div', 'dwlab'); B.appendChild(lab); var list = el('div', 'dwlist'); B.appendChild(list);
+    var foot = el('div', 'dwfoot'); B.appendChild(foot);
+    var nb = el('button', 'btn ghost small', '+ New company'); nb.type = 'button'; nb.setAttribute('data-act', 'propco'); foot.appendChild(nb);
+    var al = el('button', 'lnk', 'All proposals ›'); al.type = 'button'; al.setAttribute('data-act', 'propall'); foot.appendChild(al);
+    al.addEventListener('click', function () { sh.close(); goProps(); });
+    /* New company: name, and a contact if they have one */
+    var nf = el('div', 'form dwnewf'); nf.hidden = true; B.appendChild(nf);
+    var nN = el('input'); nN.placeholder = 'Company name'; nN.setAttribute('aria-label', 'Company name');
+    var cN = el('input'); cN.placeholder = 'Contact name (optional)'; cN.setAttribute('aria-label', 'Contact name');
+    var cE = el('input'); cE.type = 'email'; cE.placeholder = 'Contact email (optional)'; cE.setAttribute('aria-label', 'Contact email');
+    var dup = el('div', 'dupbox'); dup.hidden = true;
+    var go2 = el('button', 'btn small', 'Add and continue'); go2.type = 'button'; go2.setAttribute('data-act', 'propcoadd');
+    [nN, cN, cE, dup, go2].forEach(function (x) { nf.appendChild(x); });
+    var pick = function (r) { propRecent(r.id); sh.close(); dealBuilder(r); };
+    nb.addEventListener('click', function () { nf.hidden = !nf.hidden; if (!nf.hidden) { if (!nN.value) nN.value = q.value.trim(); nN.focus(); nf.scrollIntoView({ block: 'nearest' }); } });
+    var body = function () { return { name: nN.value, kind: '', why: '', phone: '', site: '' }; };
+    var after = function (j) {
+      go2.disabled = false; if (!j || !j.ok) return; var id = j.id, cn = cN.value.trim(), ce = cE.value.trim();
+      var next = function () { var r = rec(id); if (r) pick(r); else sh.close(); };
+      if (!j.merged && (cn || ce)) save('contact', { id: id, name: cn, email: ce, keep: 1 }, '').then(next); else next();
+    };
+    go2.addEventListener('click', function () { if (!nN.value.trim()) { nN.focus(); return toast('Type the company name.'); } go2.disabled = true; addCompany(body(), null, dup, after); });
+    nN.addEventListener('input', function () { liveDupes(dup, body(), after); });
+    /* the list */
+    var lastAt = function (r) { return (r.last && r.last.when) || 0; };
+    var paint = function () {
+      list.textContent = ''; var t = normName(q.value), R = propRecentIds(), all = recs();
+      var rank = function (r) { var i = R.indexOf(r.id); return i >= 0 ? i : r.owner === me() ? 10 : 20; };
+      var L = t ? all.filter(function (r) { return normName(r.name).indexOf(t) >= 0; }) : all.filter(function (r) { return R.indexOf(r.id) >= 0 || r.owner === me(); });
+      L.sort(function (a, b) { var s1 = t ? (normName(a.name).indexOf(t) === 0 ? 0 : 1) - (normName(b.name).indexOf(t) === 0 ? 0 : 1) : 0; return rank(a) - rank(b) || s1 || lastAt(b) - lastAt(a) || a.name.localeCompare(b.name); });
+      if (!t && L.length < 8) L = L.concat(all.filter(function (r) { return L.indexOf(r) < 0; }).sort(function (a, b) { return lastAt(b) - lastAt(a); }).slice(0, 8 - L.length));
+      L = L.slice(0, t ? 30 : 8);
+      lab.textContent = t ? '' : 'Picked lately and yours first';
+      if (!L.length) { list.appendChild(el('div', 'dwnone', 'No company by that name. Tap New company to add it.')); return; }
+      L.forEach(function (r) {
+        var b = el('button', 'dwco'); b.type = 'button'; b.setAttribute('data-id', r.id); var tx = el('span'); tx.appendChild(el('b', null, r.name));
+        var n = dealsOf(r.id).length, bits = [R.indexOf(r.id) >= 0 ? 'Picked lately' : '', r.owner === me() ? 'Yours' : ownOpen(r.owner) ? 'Open' : first(r.owner), STN(r.stage), n ? plural(n, 'proposal') : ''];
+        tx.appendChild(el('small', null, bits.filter(Boolean).join(' · '))); b.appendChild(tx); b.appendChild(el('span', 'mgo', '›'));
+        b.addEventListener('click', function () { pick(r); }); list.appendChild(b);
+      });
+    };
+    q.addEventListener('input', paint); paint(); setTimeout(function () { try { q.focus({ preventScroll: true }); } catch (e) {} }, 30);
+  }
+  /* the Proposals page (30 Nov late), from the top: every proposal, newest first, with its company, total, status and date. A seller sees
+     the ones on their own companies, on open ones, and the ones they made; an admin sees all. A tap opens it here (the same block as on the
+     card); Open the company goes to the card. */
+  function goProps() { S.plist = true; S.sel = null; S.print = null; S.world = 'sponsor'; remember(); bar(); draw(); window.scrollTo(0, 0); }
+  function propRows() {
+    var me0 = me(), adm = isAdmin(), o = [];
+    var mineOk = function (r, by) { return adm || by || (r && (r.owner === me0 || ownOpen(r.owner))); };
+    dealsAll().forEach(function (d) { if (d.off) return; var r = rec(d.id), v = dealV(d); if (!mineOk(r, d.versions.some(function (x) { return x.by === me0; }))) return; o.push({ d: d, r: r, at: d.at || v.at || 0, total: cents(v.totals.total), company: r ? r.name : d.company }); });
+    (W().proposals || []).forEach(function (p) { if (p.did) return; var r = rec(p.lead); if (!mineOk(r, p.by === me0)) return; o.push({ p: p, r: r, at: p.at || 0, total: money(p.total), company: r ? r.name : p.company || 'A company' }); });
+    return o.sort(function (a, b) { return b.at - a.at; });
+  }
+  function drawProps2() {
+    main.setAttribute('data-world', 'sponsor'); main.setAttribute('data-section', 'proposals');
+    var h = el('div', 'shead'), top = el('div', 'shtop'), h1 = el('h1'); h1.appendChild(document.createTextNode('Sponsors · ')); h1.appendChild(el('span', null, 'Proposals')); top.appendChild(h1);
+    var sd = el('p', 'sdesc', isAdmin() ? 'Every proposal on the desk, newest first. Tap one to open it.' : 'Proposals on your companies and open ones, newest first. Tap one to open it.'); infoBtn(top, sd);
+    var mk = el('button', 'btn small', '+ Make a proposal'); mk.type = 'button'; mk.setAttribute('data-act', 'propnew'); mk.addEventListener('click', propStart); top.appendChild(mk);
+    h.appendChild(top); h.appendChild(sd); main.appendChild(h);
+    whatsNew();
+    var L = propRows(), box = el('div', 'plist'); box.setAttribute('data-n', String(L.length)); main.appendChild(box);
+    if (!L.length) { box.appendChild(el('div', 'empty', 'No proposals yet. Tap Make a proposal at the top to start one.')); return; }
+    S.pOpen = S.pOpen || {};   /* what is open on this page (its own, apart from the card's) */
+    L.forEach(function (x) {
+      var w = el('div', 'prow'), b = el('button', 'prowb'); b.type = 'button'; w.appendChild(b);
+      var st = x.d ? PST[x.d.status] || ['', ''] : ['Older proposal', ''], key = x.d ? pstKey(x.d) : 'old';
+      w.setAttribute('data-pst', key); if (x.d) w.setAttribute('data-did', x.d.did); else w.setAttribute('data-pid', x.p.pid);
+      b.appendChild(el('b', null, x.company)); b.appendChild(el('span', 'pamt', x.total));
+      b.appendChild(el('small', null, ago(x.at) + (x.d ? ' · ' + first(dealV(x.d).by) : ''))); b.appendChild(el('span', 'tag ' + st[1], st[0]));
+      if (x.p) { b.addEventListener('click', function () { S.print = { kind: 'proposal', pid: x.p.pid }; draw(); window.scrollTo(0, 0); }); box.appendChild(w); return; }
+      var on = !!S.pOpen[x.d.did] && !!x.r; b.setAttribute('aria-expanded', String(on));
+      if (on) { w.appendChild(dealBlock(x.r, x.d)); var oc = el('button', 'lnk popen', 'Open ' + x.r.name + ' ›'); oc.type = 'button'; oc.setAttribute('data-act', 'propcard'); oc.addEventListener('click', function () { S.plist = false; openRec(x.r); }); w.appendChild(oc); }
+      b.addEventListener('click', function () { if (!x.r) return toast('That company is off the desk.'); if (S.pOpen[x.d.did]) delete S.pOpen[x.d.did]; else S.pOpen[x.d.did] = 1; draw(); });
+      box.appendChild(w);
+    });
   }
   function dealBlock(r, d) {
     var v = d.signed ? verOf(d, d.signed.v) : lastV(d), b = el('div', 'dealblk'); b.setAttribute('data-did', d.did); b.setAttribute('data-status', d.status);

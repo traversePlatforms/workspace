@@ -70,6 +70,13 @@ Matthew, 30 Nov: "Go ahead and build out 1-2-3-4. Have 5 be an internal thing wi
   is under it ("Below $10,800 needs Matthew's OK"). A bar at the bottom: total, Back/Next; Show the sponsor saves and opens the sponsor's
   screen (Send to Matthew when the price needs his OK), Save for later only saves. A phone or tablet shows one step at a time; 1200px and
   up shows all three. Same saved data as before.
+- **Proposals start at the top** (30 Nov late, Matthew: "I just want a proposal button up top so he can just go right there"): on the
+  Sponsors side, sellers and admins only, the bar has Make a proposal and a Proposals link (a computer) or a compact "+ Proposal" by the
+  initials (a phone). It opens Who is it for? (search the companies; picked lately and your own first; New company = the usual add, then
+  the contact if typed) and then `dealBuilder()`. The Proposals page (`#sponsor/proposals`): every proposal, newest first, with company,
+  total, status (Needs Matthew's OK, Ready to sign, Price declined, Signed, Paid) and date; a seller sees their own companies, open ones
+  and the ones they made, an admin all (page-side filter of the data the server already sends). A card keeps one small line,
+  "Proposals: 2 · Make another", each proposal a short line that opens to its block.
 - **Show the sponsor / sign**: a full-screen page with nothing internal, Peak's agreement terms (More, Deals; signing is refused while the
   placeholder is there), a finger signature. Kept in `peak-desk-data/deals/` (0700): `deals.json`, `sig-<deal>.png` and `copy-<deal>.html`
   (0600). The card moves to Signed. Signed copy prints to PDF; Email them the copy is a desk email from Peak Partnerships, only on the tap,
