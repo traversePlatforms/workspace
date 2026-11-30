@@ -17,7 +17,12 @@ function jvStatus(): array {
     $o = is_array($j['overnight'] ?? null) ? $j['overnight'] : null;
     $over = $o ? ['at' => (int) ($o['at'] ?? 0), 'ok' => max(0, (int) ($o['ok'] ?? 0)), 'problems' => array_values(array_map(fn($p) => jvClean($p, 220), array_slice(array_filter((array) ($o['problems'] ?? []), 'is_string'), 0, 12)))] : null;
     $builds = []; $hid = jvHidden();
-    foreach (array_slice(array_filter((array) ($j['builds'] ?? []), 'is_array'), 0, 20) as $b) {
+    /* 30 Nov (Matthew: "Jarvis still isnt showing me a build %"): the first 20 of the list were taken BEFORE the old finished ones were dropped,
+       so with 26 on the list the two running builds at the end never reached the page. Now: running ones always, then the newest others, 20 at most. */
+    $bl = array_values(array_filter((array) ($j['builds'] ?? []), 'is_array'));
+    usort($bl, fn($x, $y) => ((($y['state'] ?? '') === 'running') <=> (($x['state'] ?? '') === 'running')) ?: ((int) ($y['at'] ?? 0) <=> (int) ($x['at'] ?? 0)));
+    $bl = array_values(array_filter($bl, fn($b) => ($b['state'] ?? '') === 'running' || (int) ($b['at'] ?? 0) >= $now - 86400));
+    foreach (array_slice($bl, 0, 20) as $b) {
         $st = in_array($b['state'] ?? '', ['running', 'done', 'failed', 'stopped'], true) ? $b['state'] : 'running';
         $at = (int) ($b['at'] ?? 0);
         if (($hid[(string) ($b['id'] ?? '')] ?? -1) === $at) continue;   /* checked off by Matthew (18 Nov); any later word from it has a new time and shows again */
