@@ -133,7 +133,7 @@ export const gigs = [
       "Best for trades, home services, local shops and nonprofits. Not for online stores or booking systems.",
     ],
     packages: [
-      { name: 'One page', desc: 'A one-page site built for phones, with a contact form and basic Google setup.', price: 150, days: 2, revisions: 2, items: ['1 page', 'Contact form', 'Phone-first design', 'Basic Google setup'] },
+      { name: 'Up to 3 pages', desc: 'Home, services and contact pages, wording written, a contact form, your domain connected and basic Google setup.', price: 150, days: 3, revisions: 2, items: ['Up to 3 pages', 'Wording written', 'Contact form', 'Domain connected', 'Basic Google setup'] },
       { name: 'Up to 5 pages', desc: 'Up to 5 pages, wording written, a contact or quote form, put live on your hosting.', price: 350, days: 4, revisions: 2, items: ['Up to 5 pages', 'Contact or quote form', 'Wording written', 'Put live on your hosting'] },
       { name: 'Up to 7 pages, Google ready', desc: 'Up to 7 pages and forms, linked to your Google Business Profile, plus a review QR code.', price: 600, days: 5, revisions: 3, items: ['Up to 7 pages', 'Forms', 'Linked to your Google Business Profile', 'Review link and QR code', 'Put live on your hosting'] },
     ],
@@ -197,7 +197,7 @@ export const gigs = [
       'Your domain and hosting, if you have them already.',
     ],
     faq: [
-      ["What's the difference from your website gig?", 'This is one page built from a ready-made template. The website gig is designed around your brand and can have up to 7 pages.'],
+      ["What's the difference from your website gig?", 'This is one page for one offer or campaign, built from a ready-made template with the words you send. The website gig is your main site: up to 3 pages from $150, words written for you, your domain connected and basic Google setup.'],
       ['Do I need hosting first?', 'No. Order first; I can help you pick a host before the page goes live.'],
       ['Can I edit it later?', 'Yes. You get the files, and I can show you how to change text and photos.'],
       ['Do you use AI?', 'I use AI tools to draft and build faster. The template choice, wording and testing are mine.'],

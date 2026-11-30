@@ -155,9 +155,9 @@ You send them yourself; I never need your customer list.
 
 | | Basic | Standard | Premium |
 |---|---|---|---|
-| Name | One page | Up to 5 pages | Up to 7 pages, Google ready |
-| Description | A one-page site built for phones, with a contact form and basic Google setup. (77/100) | Up to 5 pages, wording written, a contact or quote form, put live on your hosting. (82/100) | Up to 7 pages and forms, linked to your Google Business Profile, plus a review QR code. (87/100) |
-| Delivery | 2 days | 4 days | 5 days |
+| Name | Up to 3 pages | Up to 5 pages | Up to 7 pages, Google ready |
+| Description | Home, services and contact pages, wording written, a contact form, your domain connected and basic Google setup. (112/100) | Up to 5 pages, wording written, a contact or quote form, put live on your hosting. (82/100) | Up to 7 pages and forms, linked to your Google Business Profile, plus a review QR code. (87/100) |
+| Delivery | 3 days | 4 days | 5 days |
 | Revisions | 2 | 2 | 3 |
 | Price | $150 | $350 | $600 |
 
@@ -248,7 +248,7 @@ You keep all the files. I can put it live on your hosting or help you choose one
 Need more than one page? See my small business website gig.
 ```
 
-- **What's the difference from your website gig?** This is one page built from a ready-made template. The website gig is designed around your brand and can have up to 7 pages.
+- **What's the difference from your website gig?** This is one page for one offer or campaign, built from a ready-made template with the words you send. The website gig is your main site: up to 3 pages from $150, words written for you, your domain connected and basic Google setup.
 - **Do I need hosting first?** No. Order first; I can help you pick a host before the page goes live.
 - **Can I edit it later?** Yes. You get the files, and I can show you how to change text and photos.
 - **Do you use AI?** I use AI tools to draft and build faster. The template choice, wording and testing are mine.
