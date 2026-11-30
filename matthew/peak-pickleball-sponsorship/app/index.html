@@ -433,7 +433,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dealblk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;background:var(--bg)}
 .dealblk[data-status=wait],.dealblk[data-status=declined]{border-color:var(--warn)}.dealblk[data-status=signed],.dealblk[data-status=paid]{border-color:color-mix(in srgb,#2bc764 55%,var(--line))}
 .dbhd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.dealblk small{color:var(--soft)}.dacts{margin-top:6px}
-.dacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.dsigned,.dpaid{font-size:13.5px}.dealsec>.btn{margin-top:6px}
+.dacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.dsigned,.dpaid{font-size:13.5px}.dealsec>.btn,.dealsec>.secb>.btn{margin-top:6px}.dealsec .btn.dmake{display:flex;width:100%;min-height:52px;font-size:17px;margin-top:2px}
 .dover{position:fixed;inset:0;z-index:2147483000;background:#e9ecef;overflow:auto;padding:12px 12px 40px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 :root:not([data-theme="light"]) .dover{background:#0f0f0e}
 .dobar{max-width:820px;margin:0 auto 10px;display:flex;gap:8px}
@@ -597,7 +597,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-30.5';
+  var BUILD = '2026-11-30.6';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -847,7 +847,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   var INSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['other', 'Other'], ['mine', 'Mine']];
   var SUBS = {
     sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['added', 'Added'], ['removed', 'Removed']],
-      more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['dealset', 'Deals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
+      more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['dealset', 'Proposals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
     expo: { inbox: INSUBS, leads: [['all', 'All'], ['removed', 'Removed']],
       more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] }
   };
@@ -955,10 +955,10 @@ body:has(.sheet.dealb) .jvfab{display:none}
   }
   /* "What's new" (2026-11-25, Matthew: a note to the team inside the desk). One note at a time: each person sees it on every tab until they tap
      Got it, which is kept on that device (localStorage peakdesk.noteSeen = the note's id). A new note = a new id and new lines here. */
-  var NOTE = { id: 'deals-2026-11-30', title: 'Build a deal, sign on the tablet' };   /* 30 Nov: sponsor deals; was look-2026-11-30 (A cleaner phone screen) */
+  var NOTE = { id: 'proposals-2026-11-30', title: 'Make a proposal, sign on the tablet' };   /* 30 Nov late: the Proposal section; was deals-2026-11-30 (Build a deal), look-2026-11-30 before */
   function noteLines() {
     var C = DC(); if (!C || research() || expoOnly()) return [];   /* deals are the sellers' and admins'; nothing new for the other accounts */
-    var L = ['Open a company and tap Build a deal. Three short steps: tap what they are buying, any extras, then how they pay.',
+    var L = ['Open a company and tap Make a proposal, near the top of the card. Three short steps: tap what they are buying, any extras, then how they pay.',
       'Pick the length and Up front, Monthly or Quarterly. One line shows the total and what they pay today. Show the sponsor saves it and puts it on the screen.',
       'Show the sponsor puts a clean page on the screen for them, with nothing internal on it. They sign with a finger and the card moves to Signed.',
       'A price more than ' + C.floorPct + '% under the list needs Matthew’s OK before it can be signed. The desk tells him.',
@@ -1395,7 +1395,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
       if (view === 'board') { var paint = function () { box.textContent = ''; drawBoard(box, inCat.filter(pass)); }; paint(); return; }
       chipRow(inF ? ftop : left, 'Stage', 'xstagechips', [['all', 'All']].concat(W().stages), st, function (o) { return o.stage; }, function (v) { S.st[key] = v; });
       left.appendChild(box);
-      if (st === 'all') { var ft = tile(inF ? fp : left, { key: 'funnel', fk: 'leads', hue: 'slate', icon: 'board', title: 'Stages at a glance', note: 'how many at each stage, and what the deals are worth' }); funnel(ft._body, inCat, key); left.appendChild(box); }
+      if (st === 'all') { var ft = tile(inF ? fp : left, { key: 'funnel', fk: 'leads', hue: 'slate', icon: 'board', title: 'Stages at a glance', note: 'how many at each stage, and what they are worth' }); funnel(ft._body, inCat, key); left.appendChild(box); }
       /* what Tours & deals showed for a stage (2026-11-25: reached from its stage chip) */
       if (!X && st === 'proposal') { var pt = tile(left, { key: 'props', fk: 'leads', hue: 'pink', icon: 'doc', title: 'Every proposal made', n: (W().proposals || []).length, note: 'open one to save it as a PDF', open: true }); drawProps(pt._body); left.appendChild(box); }
       if (!X && st === 'signed') { box.remove(); drawSigned(left); return; }
@@ -1484,6 +1484,9 @@ body:has(.sheet.dealb) .jvfab{display:none}
       d.appendChild(fsec(activitySec(r), 'activity', false, (r.touches || []).length + (r.notes || []).length || null));
       return d;
     }
+    /* 30 Nov (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"): Proposal sits high on a
+       sponsor card, right under the stage and owner, open to start (remembered on this device like the other sections) */
+    if (!X) { var nP = propCount(r); d.appendChild(fsec(propSec(r), 'prop', true, nP || null)); }
     d.appendChild(touchPanel(r));
     /* 2026-11-25: the sections fold (each remembered on this device); How to reach them is open to start, the rest closed */
     d.appendChild(fsec(contactsSec(r), 'contacts', true, (r.people || []).length || null));
@@ -1491,8 +1494,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     d.appendChild(fsec(dmSec(r), 'dm', false));   /* Write an email (2026-11-19) */
     d.appendChild(fsec(activitySec(r), 'activity', false, (r.touches || []).length + (r.notes || []).length || null));
     d.appendChild(fsec(followSec(r), 'follow', false));
-    d.appendChild(fsec(dealSec(r), 'deal', false));
-    if (!X && DC()) { var nD = dealsOf(r.id).length; d.appendChild(fsec(dealsSec(r), 'deals', nD > 0, nD || null)); }   /* 30 Nov: sponsor deals */
+    d.appendChild(fsec(tourSec(r), 'deal', false));   /* the fold key stays 'deal' so each device keeps how it left Tour */
     d.appendChild(fsec(stageSec(r), 'stage', false));
     if (!X && r.stage === 'signed') d.appendChild(fsec(signedSec(r), 'signed', true));
     if (!X && r.peak) d.appendChild(fsec(peakSec(r), 'peak', false));
@@ -1922,7 +1924,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
       box.textContent = ''; box.hidden = false;
       var tour = nextTourOf(r), noTour = needsTour(t) && !tour;
       var two = el('div'); two.appendChild(el('label', 'lab', 'Send to')); two.appendChild(who); box.appendChild(two);
-      if (noTour) box.appendChild(el('div', 'warnline', 'This one needs the tour time: book a tour first (Tour and proposal, below).'));
+      if (noTour) box.appendChild(el('div', 'warnline', 'This one needs the tour time: book a tour first (Tour, below).'));
       if (ownedByOther(r)) box.appendChild(el('div', 'fuhint', r.owner + ' owns ' + r.name + '. What you send is logged under your name.'));
       var o = function () { return opts[+who.value] || opts[0]; };
       var ctx = function () { var x = o(); return { first: x.name ? first(x.name) : 'there', company: r.name, tour: tour ? fmtDay(tour.date) + ' at ' + fmtTime(tour.time) : '', me: first(me()) }; };
@@ -2105,17 +2107,15 @@ body:has(.sheet.dealb) .jvfab{display:none}
     if (r.next) { var cl = el('button', 'lnk', 'Clear'); cl.type = 'button'; cl.addEventListener('click', function () { save('next', { id: r.id, date: '', what: '' }, 'Follow-up cleared'); }); row.appendChild(cl); }
     f.appendChild(row); s.appendChild(f); return s;
   }
-  /* tours (both lists) and proposals (sponsors) */
-  function dealSec(r) {
-    var X = isX(), s = el('div', 'sec'); s.appendChild(el('h3', null, X ? 'Tour of Peak' : 'Tour and proposal')); var ac = el('div', 'seg');
+  /* tours (both lists); proposals have their own section since 30 Nov (propSec) */
+  function tourSec(r) {
+    var X = isX(), s = el('div', 'sec toursec'); s.appendChild(el('h3', null, X ? 'Tour of Peak' : 'Tour')); var ac = el('div', 'seg');
     var bt = el('button', null, 'Book a tour'); bt.type = 'button'; ac.appendChild(bt);
-    if (!X) { var bp = el('button', null, DC() ? 'Build a deal' : 'Make a proposal'); bp.type = 'button'; bp.setAttribute('data-act', 'dealbuild'); ac.appendChild(bp); bp.addEventListener('click', function () { if (DC()) dealBuilder(r); else proposalForm(r, s); }); }   /* 30 Nov: the deal builder (sellers and admins) */
     s.appendChild(ac);
     var tf = tourForm(r, s, 'Book the tour'); tf.hidden = true; tf.classList.add('tourf');
     var tNo = el('button', 'lnk', 'Mark it ' + STN(TOURST()) + ', no date yet'); tNo.type = 'button'; tNo.addEventListener('click', function () { save('stage', { id: r.id, stage: TOURST() }, 'Marked ' + STN(TOURST())); }); tf.appendChild(tNo);
     bt.addEventListener('click', function () { tf.hidden = !tf.hidden; });
     W().tours.filter(function (t) { return t.lead === r.id; }).forEach(function (t) { var n = s.appendChild(el('div', 'note', 'Tour ' + fmtDay(t.date) + ', ' + fmtTime(t.time) + (t.who ? ' · ' + t.who : '') + (t.out ? ' · ' + (t.out === 'toured' ? 'they came' : 'did not show') : t.date < today() ? ' · how did it go? (Tours)' : ''))); if (t.date >= today()) { var tl = tmLine(t, r); if (tl) n.appendChild(tl); } });
-    if (!X) (W().proposals || []).filter(function (p) { return p.lead === r.id && !p.did; }).forEach(function (p) { var b = el('button', 'lnk', 'Proposal ' + money(p.total) + ', ' + ago(p.at) + ' ›'); b.type = 'button'; b.addEventListener('click', function () { S.print = { kind: 'proposal', pid: p.pid }; draw(); window.scrollTo(0, 0); }); s.appendChild(el('div')).appendChild(b); });
     return s;
   }
   /* one of their emails on the Activity (2026-11-19): who, when, the subject, their own words (the quoted history is cut off), attachments by
@@ -3480,13 +3480,13 @@ body:has(.sheet.dealb) .jvfab{display:none}
      Next; on a computer (1200px and up) the three steps sit side by side. Show the sponsor saves (a new version, as before) and opens the
      sponsor's screen. What is saved is the same as before; d = the deal to change (a new version), or none for a new deal. */
   function dealBuilder(r, d) {
-    var C = DC(); if (!C) return toast('Deals are for the sellers and admins.');
+    var C = DC(); if (!C) return toast('Proposals are for the sellers and admins.');
     var v0 = d ? lastV(d) : null, P = S.data.sponsor.packages || [];
     var st = v0 ? { pk: v0.lines.filter(function (l) { return l.kind === 'pk'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price }; }), ad: v0.lines.filter(function (l) { return l.kind === 'ad'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price, waive: !!l.waive }; }),
       cu: v0.lines.filter(function (l) { return l.kind === 'cu'; }).map(function (l) { return { name: l.name, amount: l.price, per: l.per }; }), months: v0.months, plan: v0.plan, start: v0.start, first: null, deposit: v0.deposit, to: v0.to || '', note: v0.note || '' }
       : { pk: [], ad: [], cu: [], months: 12, plan: 'monthly', start: today(), first: null, deposit: null, to: '', note: '' };
     if (!v0) { var pick = (r.people || []).filter(function (x) { return x.best; })[0]; if (pick && pick.name && pick.name !== 'general inbox') st.to = pick.name + (pick.role ? ', ' + pick.role : ''); }
-    var sh = sheet((d ? 'Change the deal: ' : 'Build a deal: ') + r.name); sh.box.classList.add('dealb'); sh.box.setAttribute('data-deal', d ? d.did : 'new');
+    var sh = sheet((d ? 'Change the proposal: ' : 'Make a proposal: ') + r.name); sh.box.classList.add('dealb'); sh.box.setAttribute('data-deal', d ? d.did : 'new');
     var PKBY = {}; P.forEach(function (p) { PKBY[p.k] = p; }); var CTBY = {}; C.catalog.forEach(function (c) { CTBY[c.k] = c; });
     var arrOf = function (kind) { return kind === 'pk' ? st.pk : st.ad; };
     var listOf = function (kind, s) { return kind === 'pk' ? +s.price : s.monthly == null ? null : +s.monthly; };
@@ -3599,7 +3599,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
       sf.count.textContent = st.cu.filter(function (x) { return String(x.name).trim(); }).length ? st.cu.filter(function (x) { return String(x.name).trim(); }).length + ' added' : '';
       tpaint(); ppaint();
       var noP = has ? c.lines.filter(function (l) { return l.noPrice; }) : [], below = has ? c.below : [];
-      var why = c.error || (!has ? 'Pick what they are buying first.' : noP.length ? 'Type a monthly price for ' + noP.map(function (l) { return l.name; }).join(', ') + '.' : c.totals.total <= 0 ? 'The deal comes to $0. Add a price.' : '');
+      var why = c.error || (!has ? 'Pick what they are buying first.' : noP.length ? 'Type a monthly price for ' + noP.map(function (l) { return l.name; }).join(', ') + '.' : c.totals.total <= 0 ? 'The proposal comes to $0. Add a price.' : '');
       sum.classList.toggle('none', !!why); sum.setAttribute('data-total', has ? String(c.totals.total) : '');
       if (has && !why) { sumB.textContent = cents(c.totals.total) + ' total · ' + cents(c.totals.first) + ' today'; sumP.textContent = restLine(c); btB.textContent = cents(c.totals.total) + ' total · ' + cents(c.totals.first) + ' today'; }
       else { sumB.textContent = why; sumP.textContent = ''; btB.textContent = has ? cents(c.totals.total) + ' total' : 'Nothing picked yet'; }
@@ -3613,7 +3613,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
       if (!cur || cur.error) return; later.disabled = show.disabled = true;
       var body = { id: r.id, did: d ? d.did : '', pk: st.pk.map(function (o) { return { k: o.k, qty: o.qty, price: o.price }; }), ad: st.ad.map(function (o) { return { k: o.k, qty: o.qty, price: o.price, waive: !!o.waive }; }),
         cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }).map(function (x) { return { name: x.name, amount: x.amount, per: x.per }; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, to: st.to, note: st.note };
-      save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Deal saved').then(function (j) {
+      save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
         if (!(j && j.ok)) { calc(); return; } sh.close();
         if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price before it can be signed.');
         if (andShow) { var dd = dealBy(j.did || (d && d.did)); if (dd) dealShow(dd); }
@@ -3622,12 +3622,17 @@ body:has(.sheet.dealb) .jvfab{display:none}
     later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); });
     paintCu(); goStep(1); calc();
   }
-  /* the deals on a card */
-  function dealsSec(r) {
-    var s = el('div', 'sec dealsec'); s.appendChild(el('h3', null, 'Deals')); var L = dealsOf(r.id);
-    var nb = el('button', 'btn small', L.some(function (d) { return !d.signed; }) ? 'Build another deal' : 'Build a deal'); nb.type = 'button'; nb.setAttribute('data-act', 'dealnew'); nb.addEventListener('click', function () { dealBuilder(r); });
-    if (!L.length) { s.appendChild(el('div', 'note', 'No deal yet. Build one on the tour: packages, term, add-ons, how they pay. Then show it to them and they sign here.')); s.appendChild(nb); return s; }
+  /* the Proposal section on a sponsor card (30 Nov, standalone; was Deals plus a button under Tour and proposal). None yet: one big Make a
+     proposal. Then each one (versions, status, open, show the sponsor, take payment) and Make another proposal. Proposals made before the
+     builder (no did) stay listed. Code and data still say deals. */
+  var oldProps = function (r) { return (W().proposals || []).filter(function (p) { return p.lead === r.id && !p.did; }); };
+  var propCount = function (r) { return (DC() ? dealsOf(r.id).length : 0) + oldProps(r).length; };
+  function propSec(r) {
+    var s = el('div', 'sec dealsec propsec'); s.appendChild(el('h3', null, 'Proposal')); var L = DC() ? dealsOf(r.id) : [], O = oldProps(r), any = L.length + O.length > 0;
+    var nb = el('button', any ? 'btn small' : 'btn dmake', any ? 'Make another proposal' : 'Make a proposal'); nb.type = 'button'; nb.setAttribute('data-act', 'dealnew');
+    nb.addEventListener('click', function () { if (DC()) dealBuilder(r); else proposalForm(r, s); });
     L.forEach(function (d) { s.appendChild(dealBlock(r, d)); });
+    O.forEach(function (p) { var b = el('button', 'lnk', 'Proposal ' + money(p.total) + ', ' + ago(p.at) + ' ›'); b.type = 'button'; b.addEventListener('click', function () { S.print = { kind: 'proposal', pid: p.pid }; draw(); window.scrollTo(0, 0); }); s.appendChild(el('div')).appendChild(b); });
     s.appendChild(nb); return s;
   }
   function dealBlock(r, d) {
@@ -3637,7 +3642,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     b.appendChild(el('small', null, 'Version ' + v.v + ' by ' + first(v.by) + ', ' + ago(v.at) + (d.versions.length > 1 && !d.signed ? ' · ' + plural(d.versions.length - 1, 'earlier version') : '') + ' · first payment ' + cents(v.totals.first)));
     if (v.note) b.appendChild(el('div', 'note', v.note));
     var ap = v.appr; if (ap && ap.state === 'wait' && !d.signed) b.appendChild(el('div', 'warnline', 'Below the floor on ' + v.below.join(', ') + '. Waiting for Matthew’s OK before it can be signed.'));
-    if (ap && ap.state === 'no' && !d.signed) b.appendChild(el('div', 'warnline', 'Matthew declined this price' + (ap.why ? ': ' + ap.why : '') + '. Change the deal.'));
+    if (ap && ap.state === 'no' && !d.signed) b.appendChild(el('div', 'warnline', 'Matthew declined this price' + (ap.why ? ': ' + ap.why : '') + '. Change the proposal.'));
     if (d.signed) b.appendChild(el('div', 'dsigned', 'Signed by ' + d.signed.name + ', ' + d.signed.title + ' (' + d.signed.email + '), ' + when(d.signed.at) + '. Peak: ' + d.signed.peakBy + '.'));
     if (d.pay && d.pay.inv) b.appendChild(el('div', 'dpaid', d.pay.paid ? 'First payment in (' + cents(d.pay.amount) + '), ' + when(d.pay.paid) + '.' : 'QuickBooks invoice ' + (d.pay.doc || d.pay.inv) + ' for ' + cents(d.pay.amount) + ': waiting for payment.'));
     else if (d.pay && d.pay.paid) b.appendChild(el('div', 'dpaid', 'First payment in, ' + when(d.pay.paid) + '.'));
@@ -3647,7 +3652,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
       B('Change it', 'dealedit', function () { dealBuilder(r, d); });
       B('Print / PDF', 'dealprint', function () { S.print = { kind: 'deal', did: d.did }; draw(); window.scrollTo(0, 0); });
       if (ap && ap.state === 'wait' && isAdmin()) { B('Approve the price', 'dealok', function () { dealApprove(d, true); }, 'dprimary'); B('Decline', 'dealno', function () { dealApprove(d, false); }); }
-      B('Remove', 'dealdel', function () { if (confirm('Remove this deal from the card? It stays in the desk’s records.')) save('dealdel', { did: d.did }, 'Deal removed'); });
+      B('Remove', 'dealdel', function () { if (confirm('Remove this proposal from the card? It stays in the desk’s records.')) save('dealdel', { did: d.did }, 'Proposal removed'); });
     } else {
       B('Signed copy', 'dealcopy', function () { S.print = { kind: 'dealcopy', did: d.did }; draw(); window.scrollTo(0, 0); });
       B('Email them the copy', 'dealmail', function () { dealMail(d); });
@@ -3692,7 +3697,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     var p = dealPaper(d, v, o);
     p.appendChild(el('h2', null, 'Agreement terms')); var tm = el('div', 'dterms'); tm.textContent = C.terms; p.appendChild(tm);
     var sg = el('div', 'dsign'); p.appendChild(sg); sg.appendChild(el('h2', null, 'Sign'));
-    var block = C.placeholder ? 'Signing opens once Peak’s agreement terms are in the desk (an admin adds them in More, Deals).' : v.appr && v.appr.state === 'wait' ? 'This deal is waiting for Matthew’s OK on the price. It can be signed once he approves it.' : v.appr && v.appr.state === 'no' ? 'This price was declined. Change the deal first.' : '';
+    var block = C.placeholder ? 'Signing opens once Peak’s agreement terms are in the desk (an admin adds them in More, Proposals).' : v.appr && v.appr.state === 'wait' ? 'This proposal is waiting for Matthew’s OK on the price. It can be signed once he approves it.' : v.appr && v.appr.state === 'no' ? 'This price was declined. Change the proposal first.' : '';
     var pick = ((rec(d.id) || {}).people || []).filter(function (x) { return x.best && x.name !== 'general inbox'; })[0] || {};
     var f = el('div', 'form'), two = el('div', 'two'), nI = el('input'), tI = el('input'), eI = el('input'); nI.placeholder = 'Full name'; tI.placeholder = 'Title'; eI.placeholder = 'Email'; eI.type = 'email'; nI.autocomplete = 'off';
     nI.setAttribute('aria-label', 'Signer’s full name'); tI.setAttribute('aria-label', 'Signer’s title'); eI.setAttribute('aria-label', 'Signer’s email'); nI.value = pick.name || ''; tI.value = pick.role || ''; eI.value = pick.email || '';
@@ -3741,10 +3746,10 @@ body:has(.sheet.dealb) .jvfab{display:none}
     var p = el('div', 'paper dpaper dpaybox'); o.appendChild(p); var timer = null; bk.addEventListener('click', function () { clearInterval(timer); o._close(); draw(); });
     var v = verOf(d, d.signed.v); p.appendChild(el('div', 'dbrand', 'Peak Pickleball · first payment')); p.appendChild(el('h1', null, d.company)); p.appendChild(el('div', 'dbig', cents(v.totals.first)));
     var body = el('div'); p.appendChild(body);
-    if (!q.on) { body.appendChild(el('p', 'warnline', 'QuickBooks is not connected yet, so the desk can’t make the invoice. ' + (isAdmin() ? 'Connect it in More, Deals.' : 'Matthew connects it.') + ' Until then: Paid by check or transfer on the card, or send the invoice from QuickBooks.')); return; }
+    if (!q.on) { body.appendChild(el('p', 'warnline', 'QuickBooks is not connected yet, so the desk can’t make the invoice. ' + (isAdmin() ? 'Connect it in More, Proposals.' : 'Matthew connects it.') + ' Until then: Paid by check or transfer on the card, or send the invoice from QuickBooks.')); return; }
     var show = function (pay) {
       body.textContent = '';
-      if (pay.paid) { body.appendChild(el('div', 'dpaidbig', 'Paid')); body.appendChild(el('p', null, 'Thank you! The deal is marked Paid.')); clearInterval(timer); return; }
+      if (pay.paid) { body.appendChild(el('div', 'dpaidbig', 'Paid')); body.appendChild(el('p', null, 'Thank you! It is marked Paid.')); clearInterval(timer); return; }
       if (pay.payOk && pay.link) {
         var qc = qrCanvas(pay.link, Math.min(420, (window.innerWidth || 400) - 80)); if (qc) { var qw = el('div', 'dqr'); qw.appendChild(qc); body.appendChild(qw); }
         body.appendChild(el('p', null, 'Scan with your phone’s camera to pay by bank transfer (ACH) or card. You can turn on autopay for the monthly invoices on that page.'));
@@ -3771,7 +3776,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   /* waiting for an admin's OK (Today, for admins) */
   function dealWaits(into) {
     var L = dealsAll().filter(function (d) { return d.status === 'wait'; }); if (!L.length || !isAdmin() || isX()) return;
-    var c = el('div', 'card dwaits'); c.setAttribute('data-waits', String(L.length)); c.appendChild(el('h3', null, 'Waiting for your OK: ' + plural(L.length, 'deal') + ' below the floor'));
+    var c = el('div', 'card dwaits'); c.setAttribute('data-waits', String(L.length)); c.appendChild(el('h3', null, 'Waiting for your OK: ' + plural(L.length, 'proposal') + ' below the floor'));
     L.forEach(function (d) { var v = lastV(d), r = rec(d.id), row = el('div', 'nrow'); var nm = el('div', 'nm'); nm.appendChild(el('b', null, d.company + ' · ' + cents(v.totals.total)));
       nm.appendChild(el('small', null, 'Version ' + v.v + ' by ' + v.by + ' · below on ' + v.below.join(', ') + ' · ' + v.lines.filter(function (l) { return l.below; }).map(function (l) { return dollars(l.price) + ' (list ' + dollars(l.list) + ', floor ' + dollars(l.floor) + ')'; }).join('; '))); row.appendChild(nm);
       var a = el('div', 'seg'), ok = el('button', 'btn small', 'Approve'), no = el('button', null, 'Decline'), op = el('button', null, 'Open the card'); ok.type = no.type = op.type = 'button'; ok.setAttribute('data-act', 'dealok'); no.setAttribute('data-act', 'dealno');
@@ -3781,7 +3786,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   }
   /* More, Deals (admins): the floor, the deposit, the add-on catalog, the agreement terms, QuickBooks */
   function drawDealSet() {
-    var C = DC(); if (!C || !isAdmin()) return main.appendChild(el('div', 'empty', 'Only an admin sees the deal settings.'));
+    var C = DC(); if (!C || !isAdmin()) return main.appendChild(el('div', 'empty', 'Only an admin sees the proposal settings.'));
     var g = el('div', 'setgrid'); main.appendChild(g);
     var c1 = el('div', 'card info'); c1.setAttribute('data-set', 'dealrules'); g.appendChild(c1); c1.appendChild(el('h3', null, 'Floor and deposit'));
     c1.appendChild(el('p', 'soft', 'A price more than the floor below the list price needs an admin’s OK before the deal can be signed (Matthew gets an alert). An add-on with its own floor in the catalog uses that instead. A deal of the deposit size or more starts with a deposit as its first payment (the seller can untick it).'));

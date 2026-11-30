@@ -62,7 +62,7 @@ function qbSaveTok(array $s, array $j): array {
 }
 /** a working access token, refreshed when old (under qbo.lock, so two pages never spend the same refresh token) */
 function qbAccess(bool $force = false): array {
-    $s = qbState(); $t = !empty($s['tok']) ? qbOpen((string) $s['tok']) : null; if (!$t || empty($s['realm'])) return ['error' => 'QuickBooks is not connected yet. An admin connects it in More, Settings, Deals.'];
+    $s = qbState(); $t = !empty($s['tok']) ? qbOpen((string) $s['tok']) : null; if (!$t || empty($s['realm'])) return ['error' => 'QuickBooks is not connected yet. An admin connects it in More, Proposals.'];
     if (!$force && $t['ax'] > time()) return ['a' => $t['a'], 'realm' => (string) $s['realm'], 'env' => (string) ($s['env'] ?? 'sandbox')];
     $fh = fopen(dlDir() . '/qbo.lock', 'c'); flock($fh, LOCK_EX);
     try {
@@ -71,7 +71,7 @@ function qbAccess(bool $force = false): array {
         if (!$t) return ['error' => 'QuickBooks is not connected yet.'];
         [$st, $j] = qbTokenCall(['grant_type' => 'refresh_token', 'refresh_token' => $t['r']]);
         if ($st !== 200 || empty($j['access_token'])) {
-            if ($st === 400 || $st === 401) { $s['lost'] = time(); dlW('qbo.json', $s); dlLog(['t' => 'qbo-refresh-refused', 'status' => $st]); return ['error' => 'QuickBooks refused the connection (it may have been disconnected in QuickBooks). An admin connects it again in More, Settings, Deals.']; }
+            if ($st === 400 || $st === 401) { $s['lost'] = time(); dlW('qbo.json', $s); dlLog(['t' => 'qbo-refresh-refused', 'status' => $st]); return ['error' => 'QuickBooks refused the connection (it may have been disconnected in QuickBooks). An admin connects it again in More, Proposals.']; }
             return ['error' => 'QuickBooks did not answer just now. Try again in a minute.'];
         }
         $s = qbSaveTok($s, $j); return ['a' => (string) $j['access_token'], 'realm' => (string) $s['realm'], 'env' => (string) ($s['env'] ?? 'sandbox')];

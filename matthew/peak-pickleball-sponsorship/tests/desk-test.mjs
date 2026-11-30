@@ -2087,17 +2087,17 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===6&&n.getAttribute('data-note')==='deals-2026-11-30'&&/Build a deal, sign on the tablet/.test(n.textContent)&&/tap Build a deal/.test(n.textContent)&&/Up front, Monthly or Quarterly/.test(n.textContent)&&/three short steps/i.test(n.textContent)&&/Show the sponsor/.test(n.textContent)&&/more than 10% under the list needs Matthew/.test(n.textContent)&&/Email them the copy/.test(n.textContent)&&/Take payment shows a QR code/.test(n.textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov deals): "Build a deal, sign on the tablet", 6 lines for a seller (Take payment too, QuickBooks being connected), nothing about commission, and Got it');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===6&&n.getAttribute('data-note')==='proposals-2026-11-30'&&/Make a proposal, sign on the tablet/.test(n.textContent)&&/tap Make a proposal, near the top of the card/.test(n.textContent)&&!/deal/i.test(n.textContent)&&/Up front, Monthly or Quarterly/.test(n.textContent)&&/three short steps/i.test(n.textContent)&&/Show the sponsor/.test(n.textContent)&&/more than 10% under the list needs Matthew/.test(n.textContent)&&/Email them the copy/.test(n.textContent)&&/Take payment shows a QR code/.test(n.textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov proposals): "Make a proposal, sign on the tablet", 6 lines for a seller (Take payment too, QuickBooks being connected), nothing about commission, and Got it');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='deals-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='proposals-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-11-30.5' && old !== pg, 'the build stamp is 2026-11-30.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-11-30.6' && old !== pg, 'the build stamp is 2026-11-30.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -2294,7 +2294,15 @@ try {
   await sub('new'); ok(await jsUntil(`document.querySelector('.xstagechips [data-x="called"]').getAttribute('aria-pressed')==='true'`), 'and New leads keeps its own when you come back'); await click('.xstagechips [data-x="all"]');
   await js(`(()=>{const q=document.querySelector('.controls .search');q.value=${JSON.stringify(K.name.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200); await click('.list .row');
   ok(await jsUntil(`/<img src=x/.test(document.querySelector('.detail').textContent)&&!document.querySelector('.detail img')&&[...document.querySelectorAll('.detail .ct a')].some(a=>a.href==='mailto:pat@example.com')&&/From: Added on the desk by Test Seller/.test(document.querySelector('.detail').textContent)`), 'a card: a note with HTML shows as text; an added contact is tap-to-email and says who added it');
-  ok(await jsUntil(`/Looked up/.test(document.querySelector('.detail').textContent)&&/Tour and proposal/.test(document.querySelector('.detail').textContent)`), 'the card keeps Looked up and Tour and proposal');
+  ok(await jsUntil(`/Looked up/.test(document.querySelector('.detail').textContent)&&!!document.querySelector('.detail .toursec')&&!!document.querySelector('.detail .propsec')`), 'the card keeps Looked up, Tour and Proposal');
+  /* 30 Nov late (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour") */
+  ok(await js(`(()=>{const d=document.querySelector('.detail'),p=d.querySelector('.propsec'),t=d.querySelector('.toursec'),after=(a,b)=>!!(a.compareDocumentPosition(b)&4);
+    return /^Proposal/.test(p.querySelector('h3').textContent)&&/^Tour/.test(t.querySelector('h3').textContent)&&!/proposal|deal/i.test(t.textContent)&&!t.querySelector('[data-act^="deal"]')
+      &&p.getAttribute('data-fold')==='card.prop'&&!p.classList.contains('shut')&&after(d.querySelector('.strip'),p)&&after(p,d.querySelector('.touchp'))&&after(p,d.querySelector('[data-fold="card.contacts"]'))&&after(p,t)
+      &&d.querySelectorAll('.dealsec').length===1&&!/\\bdeals?\\b/i.test(p.textContent)})()`), 'a sponsor card: Proposal on its own, right under the stage and owner and above touches, contacts and Tour, open to start; Tour has nothing about proposals; one place, and it never says deal');
+  await click('.detail .propsec h3', 200); await click('.detail .close'); await click('.list .row');
+  ok(await jsUntil(`!!document.querySelector('.detail .propsec.shut')&&JSON.parse(localStorage.getItem('peakdesk.fold')||'{}')['card.prop']===0`), 'Proposal remembers being folded (closed and opened the card again; kept on this device)');
+  await click('.detail .propsec h3', 200); ok(await js(`!document.querySelector('.detail .propsec').classList.contains('shut')&&JSON.parse(localStorage.getItem('peakdesk.fold'))['card.prop']===1`), 'and opens again on a tap');
   await click('.detail .close');
   if (precs.length) {
     await sub('peak');
@@ -2843,10 +2851,11 @@ try {
     const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0], FREEU = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), U1 = FREEU[5], U2 = FREEU[6], U3 = FREEU[7];
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await signAs(SELLER, 'the seller'); await theme('dark');
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='deals-2026-11-30'&&/Build a deal, sign on the tablet/.test(n.textContent)&&/Take payment/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent.replace(/more than 10% under/,''))})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='deals-2026-11-30'`), 'What’s new for the sellers: Build a deal, sign on the tablet (and Take payment once QuickBooks is on); nothing about commission');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='deals-2026-11-30'&&/Build a deal, sign on the tablet/.test(n.textContent)&&/Take payment/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent.replace(/more than 10% under/,''))})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='proposals-2026-11-30'`), 'What’s new for the sellers: Build a deal, sign on the tablet (and Take payment once QuickBooks is on); nothing about commission');
     await openDeals(U1.id);
-    ok(await js(`!!document.querySelector('.detail [data-act="dealnew"]')&&/No deal yet/.test(document.querySelector('.detail .dealsec').textContent)`), 'a card has Deals with Build a deal');
+    ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='Make a proposal'&&b.classList.contains('dmake')&&b.getBoundingClientRect().width>p.querySelector('.secb').getBoundingClientRect().width-4&&b.getBoundingClientRect().height>=50&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: Proposal is one big Make a proposal button');
     await click('.detail [data-act="dealnew"]', 400);
+    ok(await js(`/^Make a proposal: /.test(document.querySelector('.sheet.dealb h2').textContent)`), 'the builder says Make a proposal: <company>');
     /* 30 Nov evening (Matthew: "lets simplify how building a deal functions for brandon"): three short steps, tiles to tap, the rest one tap away */
     const SB = '.sheet.dealb', vis = (s) => `(()=>{const e=document.querySelector(${JSON.stringify(s)});return !!e&&!!e.offsetParent})()`;
     const needs = `[...document.querySelectorAll('.sheet.dealb .dneed')].filter(e=>!e.hidden&&e.offsetParent).map(e=>e.textContent)`;
@@ -2942,7 +2951,7 @@ try {
         const V = (await b('data')).sponsor.deals.find((x) => x.id === U2.id).versions[0], lp = V.lines.find((l) => l.kind === 'pk'), la = V.lines.find((l) => l.kind === 'ad');
         ok(V.months === 18 && V.start === '2027-01-15' && lp.qty === 2 && la.k === 'starter' && la.price === 60 && la.waive === true, 'on the server: two court sponsors, the starter pack at $60 with the set-up waived, 18 months from 15 Jan');
         await click('.detail .dealblk [data-act="dealedit"]', 400);
-        ok(await js(`(()=>{const b=document.querySelector('${SB}');return /Change the deal/.test(b.textContent)&&b.querySelector('.dtile[data-k="${CT.k}"]').getAttribute('aria-pressed')==='true'&&b.querySelector('.dtx[data-k="${CT.k}"] .dqty span').textContent==='2'&&b.querySelector('.dtx[data-k="starter"] .dprice').value==='60'&&b.querySelector('.dwaive input').checked&&b.querySelector('[data-term="0"]').getAttribute('aria-pressed')==='true'&&b.querySelector('.dmonths').value==='18'&&b.querySelector('.dstartb input').value==='2027-01-15'})()`), 'Change it: the builder opens with that version’s choices filled in (two, $60, waived, 18 months, the start date)');
+        ok(await js(`(()=>{const b=document.querySelector('${SB}');return /Change the proposal/.test(b.textContent)&&b.querySelector('.dtile[data-k="${CT.k}"]').getAttribute('aria-pressed')==='true'&&b.querySelector('.dtx[data-k="${CT.k}"] .dqty span').textContent==='2'&&b.querySelector('.dtx[data-k="starter"] .dprice').value==='60'&&b.querySelector('.dwaive input').checked&&b.querySelector('[data-term="0"]').getAttribute('aria-pressed')==='true'&&b.querySelector('.dmonths').value==='18'&&b.querySelector('.dstartb input').value==='2027-01-15'})()`), 'Change it: the builder opens with that version’s choices filled in (two, $60, waived, 18 months, the start date)');
         await click(`${SB} [data-act="dnext"]`, 150); await click(`${SB} [data-act="dnext"]`, 150); await click(`${SB} [data-act="dealsave"]`, 900);
         ok((await b('data')).sponsor.deals.find((x) => x.id === U2.id).versions.length === 2, 'Save for later on a changed deal: version 2');
       } else await click('.sheet.dealb .close', 200);
@@ -2956,6 +2965,23 @@ try {
       await shotS(`computer-1440-${mode}-all-steps.png`);
       await click('.sheet.dealb .close', 200);
     }
+    /* 30 Nov late: the standalone Proposal section with none and with two (throwaway companies in this run's copy), phone 390 and computer 1440 */
+    {
+      const RSA = join(RS, 'standalone'); mkdirSync(RSA, { recursive: true }); const shotA = async (n) => writeFileSync(join(RSA, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+      const U4 = FREEU[0], U5 = FREEU[1];
+      ok((await b('dealsave', { id: U4.id, pk: [{ k: CT.k, qty: 1 }], months: 12, plan: 'monthly' })).ok && (await b('dealsave', { id: U4.id, pk: [{ k: CT.k, qty: 2 }], months: 24, plan: 'quarterly' })).ok, 'two proposals saved on one company');
+      await theme('dark');
+      for (const [w, h, sc, mob, nm] of [[390, 844, 2, true, 'phone-390'], [1440, 900, 1, false, 'computer-1440']]) {
+        await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: sc, mobile: mob });
+        await goHash('#card/sponsor/' + U5.id); await waitFor(`!!document.querySelector('.detail .propsec')`, 'the card'); await js('window.scrollTo(0,0)'); await sleep(200);
+        ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p.querySelector('.dmake');return !p.classList.contains('shut')&&!!b&&b.textContent==='Make a proposal'})()`), `${nm}: no proposal yet, one big Make a proposal`);
+        await js(`document.querySelector('.detail h2').scrollIntoView({block:'start'})`); await sleep(200);
+        console.log(`  (${nm}: Make a proposal ends ${Math.round(await js(`document.querySelector('.detail .propsec .dmake').getBoundingClientRect().bottom`))}px down a ${h}px screen, card at its top)`); await shotA(`${nm}-no-proposal.png`);
+        await goHash('#card/sponsor/' + U4.id); await waitFor(`!!document.querySelector('.detail .propsec .dealblk')`, 'the card with two');
+        ok(await js(`(()=>{const p=document.querySelector('.detail .propsec');const n=p.querySelector('[data-act="dealnew"]');return p.querySelectorAll('.dealblk').length===2&&!!n&&n.textContent==='Make another proposal'&&!p.querySelector('.dmake')&&/^Proposal2/.test(p.querySelector('h3').textContent)&&p.querySelectorAll('[data-act="dealshow"]').length===2})()`), `${nm}: two proposals listed (status, Show the sponsor) and Make another proposal`);
+        await js(`(()=>{const p=document.querySelector('.detail .propsec');p.style.scrollMarginTop='150px';p.scrollIntoView({block:'start'});p.style.scrollMarginTop='';return 1})()`); await sleep(200); await shotA(`${nm}-two-proposals.png`);
+      }
+    }
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await theme('dark');
     /* sellers' More: no Deals settings, no commission */
     await goHash('#sponsor/more');
@@ -2963,7 +2989,7 @@ try {
     /* an admin: the waiting deal on Today, the settings */
     await b('dealsave', { id: U3.id, pk: [{ k: CT.k, qty: 1, price: Math.floor(CT.price * 0.7) }], months: 12, plan: 'monthly' });
     await signAs(ADMIN, 'the admin'); await goHash('#sponsor/today');
-    ok(await jsUntil(`!!document.querySelector('.dwaits [data-act="dealok"]')&&/Waiting for your OK/.test(document.querySelector('.dwaits').textContent)`), 'an admin’s Today: deals waiting for an OK on the price, with Approve and Decline');
+    ok(await jsUntil(`!!document.querySelector('.dwaits [data-act="dealok"]')&&/Waiting for your OK: \\d+ proposals? below the floor/.test(document.querySelector('.dwaits').textContent)`), 'an admin’s Today: deals waiting for an OK on the price, with Approve and Decline');
     await shotR('approvals-today.png');
     await goHash('#sponsor/more/dealset');
     ok(await jsUntil(`document.querySelectorAll('.dcat .dcrow').length===31&&/Connected to Sandbox Company_US_1/.test(document.querySelector('[data-set="qbo"]').textContent)&&!!document.querySelector('.dtermsin')`), 'an admin’s More, Deals: floor and deposit, the terms, the 30-item catalog, QuickBooks connected (the test company)');
