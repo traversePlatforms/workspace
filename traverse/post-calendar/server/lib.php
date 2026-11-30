@@ -550,7 +550,9 @@ function pcCardRecipe($raw): ?array {
     $base = preg_match('/^#[0-9a-fA-F]{6}$/', (string) ($r['base'] ?? '')) ? (string) $r['base'] : '#000000';
     $tint = array_map(fn($v) => max(0, min(255, (int) $v)), array_slice(array_values((array) ($r['tint'] ?? [0, 0, 0])), 0, 3)); if (count($tint) !== 3) $tint = [0, 0, 0];
     $dim = max(0.0, min(0.9, (float) ($r['dim'] ?? 0.5)));
-    return ['v' => 1, 'tpl' => $tpl, 'title' => pcClean($r['title'] ?? '', 200), 'src' => pcClean($r['src'] ?? '', 200), 'w' => $w, 'h' => $h, 'box' => $b, 'base' => $base, 'tint' => $tint, 'dim' => round($dim, 3)];
+    /* 30 Nov: the words on the card (what --rebuild drew it with), so a second change to the words starts from these, not the month's script */
+    $words = null; if (is_array($r['words'] ?? null)) { $j = json_encode($r['words'], JSON_UNESCAPED_UNICODE); if ($j !== false && strlen($j) <= 4000) $words = json_decode($j, true); }
+    return ['v' => 1, 'tpl' => $tpl, 'title' => pcClean($r['title'] ?? '', 200), 'src' => pcClean($r['src'] ?? '', 200), 'w' => $w, 'h' => $h, 'box' => $b, 'base' => $base, 'tint' => $tint, 'dim' => round($dim, 3)] + ($words ? ['words' => $words] : []);
 }
 /** a photo's location and other metadata dropped on the server too, when PHP has GD (the page already sends a fresh JPEG without them) */
 function pcStripMeta(string $path): void {
@@ -587,11 +589,11 @@ function pcRequestsOpen(array $S, string $client = ''): array {
     foreach ($S['posts'] as $p) {
         if ($p['status'] === 'removed' || ($client !== '' && $p['client'] !== $client)) continue;
         $r = pcOpenRequest($p); if (!$r) continue;
-        $card = is_array($p['card'] ?? null) ? ['tpl' => $p['card']['tpl'], 'title' => $p['card']['title'] ?? '', 'hasPhoto' => !empty($p['card']['bg']), 'box' => $p['card']['box']] : null;   /* + a card recipe and the request's photos (2026-11-19) */
+        $card = is_array($p['card'] ?? null) ? ['tpl' => $p['card']['tpl'], 'title' => $p['card']['title'] ?? '', 'hasPhoto' => !empty($p['card']['bg']), 'box' => $p['card']['box'], 'src' => $p['card']['src'] ?? '', 'words' => $p['card']['words'] ?? null] : null;   /* + a card recipe and the request's photos (2026-11-19); + where it was built and its words (30 Nov) */
         $photos = array_map(fn($x) => ['file' => $x['file'], 'w' => $x['w'] ?? null, 'h' => $x['h'] ?? null, 'path' => 'api/cal.php?action=reqphoto&post=' . rawurlencode((string) $p['id']) . '&f=' . rawurlencode((string) $x['file'])], (array) ($r['photos'] ?? []));
         $out[] = ['post' => $p['id'], 'client' => $p['client'], 'clientName' => $S['clients'][$p['client']]['name'] ?? $p['client'], 'request' => $r['id'], 'text' => $r['text'], 'photos' => $photos, 'card' => $card, 'by' => $r['by'], 'at' => $r['at'],
                   'when' => $p['at'] ? pcWall((int) $p['at']) : null, 'type' => $p['type'], 'targets' => $p['targets'], 'fb' => $p['fb'], 'ig' => $p['ig'], 'li' => $p['li'] ?? '', 'li_comment' => $p['li_comment'] ?? '', 'album' => $p['album'],
-                  'images' => array_map(fn($i) => ['url' => $i['url'] ?? '', 'caption' => $i['caption'] ?? '', 'w' => $i['w'] ?? null, 'h' => $i['h'] ?? null], (array) $p['images']), 'note' => $p['note'], 'src' => $p['src']];
+                  'images' => array_map(fn($i) => ['url' => $i['url'] ?? '', 'caption' => $i['caption'] ?? '', 'w' => $i['w'] ?? null, 'h' => $i['h'] ?? null], (array) $p['images']), 'note' => $p['note'], 'src' => $p['src'], 'notice' => $p['notice'] ?? null];
     }
     return $out;
 }

@@ -11,6 +11,14 @@
  *   node traverse/post-calendar/tools/pc.mjs card <post-id> <name.card.json> [--keep-orig]   (give a loaded card its recipe: picture, words, approval unchanged)
  *   node traverse/post-calendar/tools/pc.mjs photos <post-id> [--out dir]   (the open change request's photos, saved as request-photo-N.jpg)
  *   node traverse/post-calendar/tools/pc.mjs look <post-id> --card-bg photo.jpg [--zoom --x --y --dim] --card-out look.jpg   (draw only; nothing sent)
+ *   30 Nov 2026 (Jen's "!" on the Thanksgiving card waited past Thanksgiving because card words could not be changed from here):
+ *   node traverse/post-calendar/tools/pc.mjs card-words <post-id>                    (the words on a designed card, as JSON: what can change)
+ *   node traverse/post-calendar/tools/pc.mjs look <post-id> --card-words words.json --card-out look.png   (the card drawn again with new words; nothing sent)
+ *   node traverse/post-calendar/tools/pc.mjs answer <post-id> --card-words words.json [--fb ..] [--ig ..] [--note ..]   (the card rebuilt by its month's
+ *       build script with the new words: same design; refused when the words don't fit, or the card on the calendar is not what the script draws)
+ *   node traverse/post-calendar/tools/pc.mjs notice <post-id> --text "Waiting on Matthew: ..." [--waiting]   (a line the approver sees on the post; --text "" takes it off;
+ *       --waiting: it goes by itself when the change request is answered or closed)
+ *   node traverse/post-calendar/tools/pc.mjs due [client] [--hours 24]           (posts due within the hours that are not approved: still a draft or waiting on changes; JSON)
  *
  * A manifest is a JSON array; each item:
  *   { "brand": "sixfold" | "surge" | <client id>, "type": "single" | "photoset" (default single),
@@ -21,9 +29,10 @@
  *     "card": "<name>.card.json" (a designed card's recipe, so Change photo works on the calendar; 19 Nov) }
  * Relative image paths are read from the manifest's folder. An item already loaded (same key, or same client, time, pictures and caption)
  * is skipped, so a manifest can be imported again after it grows. Env for tests: PC_BASE (the api address), PC_CODE_FILE. */
-import { readFileSync, existsSync, appendFileSync, mkdirSync, writeFileSync } from 'node:fs';
+import { readFileSync, existsSync, appendFileSync, mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 import { join, resolve, dirname, basename, isAbsolute } from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -124,6 +133,16 @@ async function answer(id) {
     body.images = n.map((k) => ({ file: p.images[k - 1].file })); any = true;
   }
   const imgs = (arg('--image') || '').split(',').filter(Boolean);
+  if (arg('--card-words')) {   /* 30 Nov: the card drawn again by its build script with new words */
+    if (imgs.length || arg('--keep') || arg('--card-bg') || process.argv.includes('--card-orig')) throw new Error('--card-words goes without --image, --keep, --card-bg and --card-orig.');
+    const r = await rebuildCard(id, arg('--card-words'));
+    try {
+      const fd = new FormData(); fd.append('id', id); fd.append('recipe', JSON.stringify(r.recipe)); if (!any) fd.append('answer', 'true');
+      fd.append('overlay', new Blob([r.layer], { type: 'image/png' }), 'card-layer.png'); fd.append('card', new Blob([r.card], { type: 'image/png' }), 'card.png');
+      if (r.file) fd.append('file', new Blob([r.file], { type: 'image/jpeg' }), 'card.jpg');
+      await call('cardwords', fd);
+    } finally { rmSync(r.out, { recursive: true, force: true }); }
+  }
   /* 19 Nov: a designed card with a new photo behind its words (--card-bg photo.jpg, or "keep" to move the one it has), or its original back */
   if (arg('--card-bg') && (imgs.length || arg('--keep'))) throw new Error('--card-bg goes without --image and --keep.');
   if (process.argv.includes('--card-orig')) {
@@ -141,7 +160,7 @@ async function answer(id) {
     for (let i = 0; i < imgs.length; i++) await upload(id, imgs[i], { replace: rep !== undefined ? Number(rep) + i : undefined, answer: !any && i === imgs.length - 1 ? 'true' : undefined });
   }
   if (any) await call('edit', body);
-  if (!any && !imgs.length && !arg('--card-bg') && !process.argv.includes('--card-orig')) throw new Error('Give --image, --card-bg, --card-orig, --fb, --ig, --li, --li-comment or --album.');
+  if (!any && !imgs.length && !arg('--card-bg') && !arg('--card-words') && !process.argv.includes('--card-orig')) throw new Error('Give --image, --card-bg, --card-words, --card-orig, --fb, --ig, --li, --li-comment or --album.');
   console.log('answered: ' + id + ' is back to draft for the approver to look at');
 }
 /* ---- designed cards (2026-11-19): a card's recipe, and drawing a card with a new photo here the same way the page draws it ----
@@ -204,6 +223,67 @@ async function drawCardFor(id) {
   if (arg('--card-out')) writeFileSync(arg('--card-out'), jpg);
   return { jpg, photo, pos, keepBg };
 }
+/* ---- a designed card's words (2026-11-30). The recipe's src names the build script and the card ("sixfold/content/november-2026/
+ * build-november.mjs 2026-11-26-thanksgiving"); the script's --rebuild mode (sixfold/content/card-rebuild.mjs) draws it again with new words.
+ * Safe only when: the post's picture is still that card (or the card with a photo behind it), the script still draws the card the calendar
+ * has (checked: the script's drawing with the card's current words against the calendar's copy), and the new words fit the design. */
+const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+function builderOf(card) {
+  const m = /^(sixfold\/content\/[a-z0-9-]+(?:\/[a-z0-9-]+)?\/build-[a-z0-9-]+\.mjs) ([a-z0-9-]+)$/.exec(String(card.src || ''));
+  if (!m) throw new Error('this card\'s recipe does not name a build script that can draw it again');
+  const file = join(REPO, m[1]);
+  if (!existsSync(file) || !readFileSync(file, 'utf8').includes('rebuildMain')) throw new Error('the build script ' + m[1] + ' cannot draw a card again with new words');
+  return { file, name: m[2] };
+}
+const runBuilder = (b, args) => spawnSync(process.execPath, [b.file, '--rebuild', b.name, ...args], { encoding: 'utf8', timeout: 300000 });
+async function cardWordsShow(id) {
+  const p = await postById(id); if (!p.card) throw new Error(id + ' is not a designed card.');
+  const r = runBuilder(builderOf(p.card), ['--show']); if (r.status !== 0) throw new Error('cannot read the card\'s words: ' + (r.stderr || '').trim().slice(-300));
+  const j = JSON.parse(r.stdout); if (p.card.words) j.words = p.card.words;   /* changed before: these are the words on it now */
+  return { post: id, ...j, note: 'Change the values you need and keep the keys; rows keep their number. Plain text; html fields may hold <b>...</b>. Then: pc.mjs answer ' + id + ' --card-words <file>' };
+}
+/** how different two pictures look (mean of |a-b| over RGB at half size, and the share of pixels off by more than 40) */
+async function picDiff(a, b) {
+  const S = sharp(), r = async (x) => S(x).removeAlpha().resize(540, 675, { fit: 'fill' }).raw().toBuffer();
+  const A = await r(a), B = await r(b); let sum = 0, big = 0; for (let i = 0; i < A.length; i++) { const d = Math.abs(A[i] - B[i]); sum += d; if (d > 40) big++; }
+  return { mean: sum / A.length, big: big / A.length };
+}
+export async function rebuildCard(id, wordsFile) {
+  const p = await postById(id); const c = p.card;
+  if (!c || !c.overlay || !c.orig) throw new Error(id + ' is not a designed card with a recipe.');
+  if (!['draft', 'approved', 'changes'].includes(p.status)) throw new Error('the post is ' + p.status + ', so it cannot change.');
+  const im = p.images[0] || {}; const same = (x, y) => !!x && !!y && (x.md5 && y.md5 ? x.md5 === y.md5 : x.file === y.file);
+  const withBg = !!c.bg;
+  if (!(same(im, c.orig) || (withBg && c.made && im.md5 === c.made))) throw new Error('the post\'s picture is not its card any more (it was replaced), so the card\'s words are not changed automatically.');
+  const b = builderOf(c); const out = mkdtempSync(join(tmpdir(), 'pc-card-'));
+  try {
+    const args = ['--out', out, '--words', resolve(wordsFile)];
+    if (c.words) { writeFileSync(join(out, 'now.json'), JSON.stringify(c.words)); args.push('--from', join(out, 'now.json')); }
+    const r = runBuilder(b, args);
+    const res = existsSync(join(out, 'result.json')) ? JSON.parse(readFileSync(join(out, 'result.json'), 'utf8')) : { ok: false, why: (r.stderr || r.error || 'the build script failed').toString().trim().slice(-300) };
+    if (!res.ok) throw new Error('the card was not drawn again: ' + res.why);
+    const d = await picDiff(readFileSync(join(out, 'before.png')), await media(c.orig.url));
+    if (d.mean > 3 || d.big > 0.015) throw new Error(`the card on the calendar is not the card its build script draws now (difference ${d.mean.toFixed(1)}/255, ${(d.big * 100).toFixed(1)}% of pixels), so it is not rebuilt automatically.`);
+    const rc = JSON.parse(readFileSync(join(out, 'card.json'), 'utf8')); delete rc.overlay; delete rc.card;
+    if (rc.tpl !== c.tpl || rc.src !== c.src) throw new Error('the build script draws a different design for this card.');
+    const card = readFileSync(join(out, 'card.png')), layer = readFileSync(join(out, 'layer.png'));
+    const pos = c.pos || { x: 0.5, y: 0.5, zoom: 1, dim: c.dim ?? 0.5 };
+    const file = withBg ? await composeCard(c, layer, await media(c.bg.url), pos) : null;   /* her photo stays behind the new words */
+    return { recipe: rc, card, layer, file, out, words: rc.words };
+  } catch (e) { rmSync(out, { recursive: true, force: true }); throw e; }
+}
+async function lookWords(id) {
+  const r = await rebuildCard(id, arg('--card-words'));
+  try { const o = arg('--card-out'); const buf = r.file || r.card; writeFileSync(o, /\.jpe?g$/i.test(o) ? await sharp()(buf).jpeg({ quality: 92 }).toBuffer() : await sharp()(buf).png().toBuffer()); }
+  finally { rmSync(r.out, { recursive: true, force: true }); }
+}
+/** posts due within `hours` that nobody has approved yet: still a draft, or waiting on a change request (the deadline guard, 30 Nov) */
+async function due(client, hours) {
+  const d = await call('data', null, '&client=' + encodeURIComponent(client)); const now = Date.now() / 1000;
+  const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+  return d.posts.filter((p) => p.at && p.at > now && p.at - now <= hours * 3600 && (p.status === 'draft' || p.status === 'changes'))
+    .map((p) => ({ post: p.id, client, at: p.at, when: fmt.format(new Date(p.at * 1000)), status: p.openRequest ? 'changes' : p.status, request: p.openRequest ? p.openRequest.text : null, notice: p.notice ? p.notice.text : null, line: (p.fb || p.ig || '').split('\n')[0].slice(0, 80) }));
+}
 async function photos(id) {
   const out = resolve(arg('--out') || '.'); mkdirSync(out, { recursive: true });
   const r = (await call('requests', null, '&client=' + encodeURIComponent(arg('--client') || 'sixfold'))).requests.find((q) => q.post === id);
@@ -230,11 +310,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   else if (cmd === 'card' && a1 && process.argv[4]) { const j = await setCard(a1, process.argv[4], process.argv.includes('--keep-orig')); console.log('card recipe set on ' + a1 + ' (' + j.post.card.tpl + '); its picture, words and approval are unchanged'); }
   else if (cmd === 'photos' && a1) await photos(a1);
   else if (cmd === 'look' && a1 && arg('--card-bg') && arg('--card-out')) { await drawCardFor(a1); console.log('drawn (nothing sent): ' + arg('--card-out')); }
+  else if (cmd === 'look' && a1 && arg('--card-words') && arg('--card-out')) { await lookWords(a1); console.log('drawn with the new words (nothing sent): ' + arg('--card-out')); }
+  else if (cmd === 'card-words' && a1) console.log(JSON.stringify(await cardWordsShow(a1), null, 2));
+  else if (cmd === 'notice' && a1 && arg('--text') !== undefined) { await call('notice', { id: a1, text: arg('--text'), kind: process.argv.includes('--waiting') ? 'waiting' : 'info' }); console.log(arg('--text') ? 'notice set on ' + a1 : 'notice taken off ' + a1); }
+  else if (cmd === 'due') console.log(JSON.stringify(await due(a1 && !a1.startsWith('--') ? a1 : 'sixfold', Number(arg('--hours') || 24)), null, 2));
   else if (cmd === 'list') {   /* one client's posts: id, time (Mountain), status, what still blocks Approve */
     const d = await call('data', null, '&client=' + encodeURIComponent(a1 || 'sixfold'));
     const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
     for (const p of d.posts) console.log([p.id, p.at ? fmt.format(new Date(p.at * 1000)) : 'unscheduled', p.openRequest ? 'changes' : p.status, p.type, p.targets.join('+'), p.problems.join(' ') || 'ready'].join(' | '));
   }
-  else { console.log('usage: pc.mjs import <manifest.json> [--dry-run] | requests [client] | answer <post-id> [--image f] [--replace N] [--keep 1,3,2] [--card-bg photo|keep [--zoom Z --x X --y Y --dim D --card-out f]] [--card-orig] [--fb f] [--ig f] [--note text] | note <post-id> --note text | card <post-id> <recipe.card.json> [--keep-orig] | photos <post-id> [--out dir] | look <post-id> --card-bg f --card-out f'); process.exitCode = 1; }
+  else { console.log('usage: pc.mjs import <manifest.json> [--dry-run] | requests [client] | answer <post-id> [--image f] [--replace N] [--keep 1,3,2] [--card-bg photo|keep [--zoom Z --x X --y Y --dim D --card-out f]] [--card-orig] [--fb f] [--ig f] [--note text] | note <post-id> --note text | card <post-id> <recipe.card.json> [--keep-orig] | photos <post-id> [--out dir] | look <post-id> --card-bg f --card-out f | look <post-id> --card-words w.json --card-out f | card-words <post-id> | notice <post-id> --text "..." [--waiting] | due [client] [--hours 24]'); process.exitCode = 1; }
 } catch (e) { console.error(String(e.message || e)); process.exitCode = 1; }
 finally { if (cookie) try { await call('signout', {}); } catch {} }   /* 29 Nov: each run signed in and left its session on the server for a year (about 144 a day from the request watcher) */

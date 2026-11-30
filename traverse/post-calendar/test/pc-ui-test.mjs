@@ -326,6 +326,15 @@ await shot('13-client-post');
   sp = (await call('data&client=sixfold')).posts.find((p) => p.id === s3.id);
   ok(sp.status === 'changes' && sp.openRequest.photos.length === 1 && sp.openRequest.photos[0].w === 1600, 'the server has the request and its photo (made a JPEG at full size, under 2160 px)');
   await shot('16-request-photo');
+  /* 30 Nov: the notice line the request helper puts on a post it can't change ("Waiting on Matthew: ..."), on its card and at the top of the post */
+  const nt = await call('notice', { id: s3.id, text: 'Waiting on Matthew: the new words need him.', kind: 'waiting' }); ok(nt.ok, 'the editor puts a Waiting on Matthew line on the post');
+  await send('Page.reload'); await sleep(1800);
+  ok(await js(`(function(){var c=document.querySelector('.card[data-p="${s3.id}"]');return !!c && c.querySelector('.ntc').textContent==='Waiting on Matthew: the new words need him.' && /Waiting on Matthew/.test(c.querySelector('.tags').textContent)})()`), 'the calendar card shows the line and a Waiting on Matthew tag');
+  if (await js(`document.getElementById('sheet').hidden`)) { await click(`document.querySelector('.card[data-p="${s3.id}"]')`); await sleep(900); }
+  ok(await js(`!!document.getElementById('notice') && document.getElementById('notice').textContent.indexOf('Waiting on Matthew: the new words need him.')===0`), 'the post opens with the line at the top');
+  await shot('17-notice');
+  await call('notice', { id: s3.id, text: '' }); await send('Page.reload'); await sleep(1800);
+  ok(await js(`!document.getElementById('notice') && !document.querySelector('.card[data-p="${s3.id}"] .ntc')`), 'taken off: gone from the post and the card');
 }
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); chrome.kill(); php.kill(); lisrv.close();

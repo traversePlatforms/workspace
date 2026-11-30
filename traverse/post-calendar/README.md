@@ -115,6 +115,35 @@ build it so this is something she can do? it might not be the last time she want
   f --card-out f` draws without sending; `pc.mjs answer <post> --card-bg f [--zoom --x --y --dim]` or `--card-orig` answers with the card.
   The request watcher's prompt says how.
 
+## Card words, the notice line, never silent, the deadline guard (30 Nov 2026)
+
+What went wrong: on Tue 24 Nov Jen asked for "!" at the end of the Thanksgiving card's headline (p9271affb2e). The request helper could
+only change captions, so it logged "cannot" to needs-person.txt, which nobody was alerted to, and its note sat in the post's Note box where
+Jen didn't see it. The post stayed in "changes" and missed Thanksgiving (Matthew, 30 Nov: fix, test, deploy).
+
+- **Card words:** a designed card's recipe names the script that drew it (`src`); each month's build script has a `--rebuild` mode
+  (`sixfold/content/card-rebuild.mjs`: same template, fonts, badge, colours and photo; only the words change). `pc.mjs card-words <post>`
+  prints the words, `pc.mjs look <post> --card-words w.json --card-out f.png` draws without sending, `pc.mjs answer <post> --card-words
+  w.json` sends it (action `cardwords`, editor or Matthew only): the new card becomes the picture and its new original, the words are kept
+  on the recipe (`card.words`, so the next change starts from them), a photo Jen put behind the words stays, the request is answered and
+  the post goes back to draft for her to approve. Refused (then step 2) when: the words don't fit (measured in Chrome against the card as
+  it is now: a line outside its box, the kicker wrapping, a long word, overlaps), a key the card lacks or markup, the post's picture is no
+  longer the card, or the script no longer draws the card the calendar has (mean difference over 3/255). Scripts:
+  november-2026/build-november.mjs, december-2026/build-december.mjs, 365-social-2026-10/job-photo-posts/build-posts.mjs (gitignored).
+  They run on the cloud computer (Chrome /usr/bin/google-chrome; the brand pack unzipped to
+  sixfold/brand/combined-365-2026-10/brand-pack/365-Sixfold-Brand-Pack/, kept out of git by .git/info/exclude).
+- **The notice line:** `notice` (editor or Matthew; `pc.mjs notice <post> --text "..." [--waiting]`, `--text ""` takes it off): a line
+  shown on the post's card in the calendar (with a "Waiting on Matthew" or "Note" tag) and at the top of the post. A `waiting` notice goes
+  by itself when the change request is answered or closed. Not part of the fingerprint.
+- **Never silent (request-watch.sh):** a "cannot" from the session, or a request still open after 3 tries, now sends Matthew a
+  J.A.R.V.I.S. "needs you" alert at once (`jarvis-status.sh needs`: post, what Jen asked, why) and puts "Waiting on Matthew: <reason>"
+  on the post. The session writes `cannot: <why>` and a `jen: <plain reason>` line; it no longer uses `pc.mjs note` (that replaced the
+  post's own note). needs-person.txt is still written.
+- **Deadline guard:** every watcher run (every 10 min), `pc.mjs due sixfold --hours 24` lists Sixfold posts due within 24 hours that are
+  still a draft or waiting on changes; each alerts Matthew once (`deadline-alerted.txt`: post + time, so a post moved to a new time can
+  alert again).
+- **p9271affb2e** (Thanksgiving) was left in "changes", not posted and not deleted; it carries a notice that it missed its date.
+
 ## Loading drafts (manifests)
 
 `node traverse/post-calendar/tools/pc.mjs import <manifest.json>` (add `--dry-run` first to see what would load). Each item: `brand`
@@ -129,9 +158,9 @@ blocks its approval; `pc.mjs requests` (or `php runner.php requests` on the serv
 - `bash traverse/post-calendar/tools/deploy.sh` (backup to `~/upload-backups/before-postcal-<stamp>.tgz`, rename-into-place, md5 of every
   file); `--check` compares with live and sends nothing. `tools/token.sh compare|push` handles the token without printing it.
 - `node traverse/post-calendar/test/pc-test.mjs`: API and runner against a local stand-in for graph.facebook.com (nothing reaches Meta):
-  336 checks on 19 Nov (294 on 18 Nov), LinkedIn against a local stand-in for linkedin.com included (the client sign-in and phone-video sections need ffmpeg +
+  440 checks on 30 Nov (336 on 19 Nov), LinkedIn against a local stand-in for linkedin.com included (the client sign-in and phone-video sections need ffmpeg +
   ffprobe on PATH, else the video part is skipped).
-  `node traverse/post-calendar/test/pc-ui-test.mjs [shots-folder]`: the page in headless Chrome at phone size, 87 checks on 19 Nov (Change photo and request photos included; 68 on 18 Nov).
+  `node traverse/post-calendar/test/pc-ui-test.mjs [shots-folder]`: the page in headless Chrome at phone size, 98 checks on 30 Nov (87 on 19 Nov) (Change photo and request photos included; 68 on 18 Nov).
 - The old runner (`sixfold-tools/social-queue.php`, queue `sixfold-private/social-queue.json`) is folded in with `php runner.php
   migrate-queue <file>`: approvals kept; the new runner leaves migrated posts alone until the old queue file is retired.
 

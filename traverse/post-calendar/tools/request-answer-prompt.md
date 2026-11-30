@@ -15,9 +15,13 @@ Work from the repository root. The only command that touches the calendar is `no
 - **Remove or reorder pictures:** `... answer <post> --keep 1,3,2 --note "..."` (1-based, as the post shows them now). Don't combine `--keep` with `--image`.
 - **Replace a picture:** prepare it, then `... answer <post> --image $WORK/new.jpg --replace <0-based index> --note "..."` (single post: `--replace 0`).
 - **Add a picture to a photo set:** `... answer <post> --image $WORK/new.jpg`. A set holds at most 10.
-- **Can't do it:** `node traverse/post-calendar/tools/pc.mjs note <post> --note "Could not change this yet: <plain reason>. Matthew will look at it."`, then write `cannot: <reason>` to `$RESULT`. The request stays open for a person.
+- **Can't do it:** write two lines to `$RESULT` and change nothing on the post:
+  `cannot: <why, for Matthew: what she asked and what stopped you>`
+  `jen: <a short plain reason for Jen, e.g. "the photo she asked for is not in the shared drive">`
+  The watcher then alerts Matthew at once and puts "Waiting on Matthew: <your jen line>" on the post for Jen (30 Nov 2026: a "cannot" on
+  24 Nov reached nobody and the Thanksgiving post missed its day). Don't use `pc.mjs note` for this: it replaces the post's own note.
 
-**Make every change she asked for in ONE `answer` command:** answering closes her request, so prepare all files first (captions, pictures), then answer once. You can combine `--fb`, `--ig`, `--keep` and `--note` in the same command. `--image` can go with `--fb`/`--ig`/`--note`, but not with `--keep`. If you can only do part of it, do not answer: use `note` and `cannot` as below.
+**Make every change she asked for in ONE `answer` command:** answering closes her request, so prepare all files first (captions, pictures), then answer once. You can combine `--fb`, `--ig`, `--keep` and `--note` in the same command. `--image` can go with `--fb`/`--ig`/`--note`, but not with `--keep`. If you can only do part of it, do not answer: write `cannot` (and a `jen:` line) as below.
 
 When the change is made, write `done: <one line>` to `$RESULT`. Always write `$RESULT` before you finish.
 
@@ -49,7 +53,24 @@ When the change is made, write `done: <one line>` to `$RESULT`. Always write `$R
   - Don't combine `--card-bg` or `--card-orig` with `--image` or `--keep`.
 - A photo she attached to a post that is **not** a designed card (`card` is null) replaces the picture the usual way: prepare it as under
   Pictures, then `--image ... --replace 0`.
-- The words on a card can't be changed from here. If she asks for different words on the card itself, use `note` and `cannot` (Matthew rebuilds the card).
+
+## Words on a designed card (30 Nov 2026)
+When `card` in REQUEST_JSON is not null and she wants different words **on the picture** (the headline, the small line, the kicker pill,
+a row, the footer line; "the bold sentence" is usually the headline), the card can be drawn again by the script that made it, with the same
+design, fonts, colours, badge and phone number. Only the words change, and only those she asked about.
+1. `node traverse/post-calendar/tools/pc.mjs card-words <post>` prints the card's words as JSON (`words`). Copy `words`, change only what
+   she asked (keep every key and the number of rows; plain text; fields listed in `html` may keep `<b>...</b>`), and Write it to
+   `$WORK/words.json`.
+2. Look first, nothing is sent: `node traverse/post-calendar/tools/pc.mjs look <post> --card-words $WORK/words.json --card-out $WORK/look.png`,
+   then Read `$WORK/look.png`. Check the change is there, nothing else moved oddly, and every word is easy to read.
+3. Answer: `node traverse/post-calendar/tools/pc.mjs answer <post> --card-words $WORK/words.json --note "<one line>"` (add `--fb`/`--ig`
+   in the same command if she also asked for caption changes; if the captions repeat the same sentence, ask yourself whether she meant
+   both, and change both only when the request says so).
+- If `look` or `answer` refuses (the words don't fit the card, the card on the calendar is not what the script draws, the post's picture
+  is no longer the card, the card has no build script), don't try another way: write `cannot:` with the tool's reason, and a `jen:` line
+  such as "the new words don't fit on the card; Matthew will fit them by hand".
+- Don't combine `--card-words` with `--card-bg`, `--card-orig`, `--image` or `--keep`. If her photo is behind the card's words now, it stays
+  there; the new words are drawn over it.
 
 ## Words
 - Plain, friendly, short sentences. No emoji bullets, no stacked questions.

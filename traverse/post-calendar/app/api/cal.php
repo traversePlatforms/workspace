@@ -144,9 +144,12 @@ function afterChange(array &$p, string $before, string $ME, $answer): void {
         $all = $answer === true || $answer === 'true' || $answer === '1';
         foreach ($p['requests'] as &$r) if (empty($r['answered']) && ($all || $r['id'] === $answer)) $r['answered'] = ['by' => $ME, 'at' => pcNow(), 'how' => 'changed'];
         unset($r);
-        if (!pcOpenRequest($p)) { $p['status'] = 'draft'; pcLog($p, $ME, 'Change request answered: back to draft for approval'); }
+        if (!pcOpenRequest($p)) { $p['status'] = 'draft'; pcLog($p, $ME, 'Change request answered: back to draft for approval'); pcNoticeDone($p); }
     }
 }
+/** 30 Nov: a "Waiting on Matthew" line is about the open request: it goes when the request is answered or closed */
+function pcNoticeDone(array &$p): void { if (($p['notice']['kind'] ?? '') === 'waiting') $p['notice'] = null; }
+function needEditorOrMatthew(string $what): void { global $SCOPE, $ROLE; if ($SCOPE !== null || !in_array($ROLE, ['admin', 'editor'], true)) fail('Only the editor or Matthew ' . $what . '.', 403); }
 function editable(array $p): void {
     if (in_array($p['status'], ['publishing', 'published'], true)) fail('This post has gone (or is going) out, so it cannot change. Facebook and Instagram posts cannot be edited from here.', 409);
     if ($p['status'] === 'failed') fail('Move it back to draft first.', 409);
@@ -260,6 +263,57 @@ switch ($action) {
         });
         out(['ok' => true, 'post' => $p]);
     }
+    case 'cardwords': {   /* 30 Nov 2026 (Jen's "!" on the Thanksgiving card sat unanswered past Thanksgiving): a designed card drawn again with new
+        words by its month's build script (pc.mjs answer --card-words, editor or Matthew only). Multipart: id, recipe (JSON with the new words),
+        overlay (PNG: the new words layer), card (PNG: the new card, its new original), file (only when the card has a photo behind it now: the
+        new words drawn over that same photo), [answer]. A picture change like any other: the approval drops, an answer sends it back to draft. */
+        needEditorOrMatthew('changes the words on a card');
+        $rec = pcCardRecipe($body['recipe'] ?? ''); if (!$rec || empty($rec['words'])) fail('That card recipe does not look right.');
+        $S0 = pcState(); $p0 = needPost($S0, $id); editable($p0); $c0 = $p0['card'] ?? null;
+        if (!is_array($c0) || $p0['type'] !== 'single') fail('This post has no designed card.', 409);
+        if ($rec['tpl'] !== $c0['tpl'] || $rec['w'] !== (int) $c0['w'] || $rec['h'] !== (int) $c0['h'] || $rec['src'] !== (string) ($c0['src'] ?? '')) fail('That is not this card\'s design.', 409);
+        $withBg = !empty($c0['bg']);
+        foreach (['overlay' => 'The card\'s text layer', 'card' => 'The new card'] + ($withBg ? ['file' => 'The card with its photo'] : []) as $k => $what) {
+            $f = $_FILES[$k] ?? null; if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) fail($what . ' did not arrive.');
+            $info = @getimagesize((string) $f['tmp_name']); $t = (int) ($info[2] ?? 0);
+            if (!($k === 'file' ? in_array($t, [IMAGETYPE_JPEG, IMAGETYPE_PNG], true) : $t === IMAGETYPE_PNG) || (int) ($info[0] ?? 0) !== $rec['w'] || (int) ($info[1] ?? 0) !== $rec['h']) fail($what . ' must be a ' . ($k === 'file' ? 'picture' : 'PNG') . ' the size of the card.');
+        }
+        $ov = pcStoreImage((string) $_FILES['overlay']['tmp_name'], 'card-layer.png'); if (isset($ov['error'])) fail($ov['error']);
+        $cd = pcStoreImage((string) $_FILES['card']['tmp_name'], 'card.png'); if (isset($cd['error'])) fail($cd['error']);
+        $mk = $withBg ? pcStoreImage((string) $_FILES['file']['tmp_name'], 'card.jpg') : null; if ($mk && isset($mk['error'])) fail($mk['error']);
+        $p = pcMutate(function (array &$S) use ($id, $body, $ME, $rec, $ov, $cd, $mk) {
+            $p = needPost($S, $id); editable($p); $old = $p['card'] ?? null;
+            if (!is_array($old) || $p['type'] !== 'single' || !empty($old['bg']) !== (bool) $mk) fail('The card changed while it was being drawn. Try again.', 409);
+            $before = pcFingerprint($p); $oldIm = $p['images'][0] ?? null;
+            $rec['overlay'] = ['file' => $ov['file'], 'url' => $ov['url'], 'md5' => $ov['md5']]; $rec['orig'] = $cd;
+            $rec['bg'] = $mk ? $old['bg'] : null; $rec['pos'] = $mk ? ($old['pos'] ?? null) : null; $rec['made'] = $mk ? $mk['md5'] : null; $rec['set'] = ['by' => $ME, 'at' => pcNow()];
+            $p['card'] = $rec; $p['images'] = [$mk ?: $cd];
+            pcLog($p, $ME, 'Card words changed (' . mb_substr((string) $rec['title'], 0, 120) . ')');
+            afterChange($p, $before, $ME, $body['answer'] ?? null);
+            $S['posts'][$id] = $p;
+            if ($oldIm) pcDropUnused($S, $p, $oldIm);
+            foreach (['overlay', 'orig'] as $k) if (!empty($old[$k]['file'])) pcDropMediaIfUnused($S, (string) $old[$k]['file']);
+            return pcPostView($S, $p);
+        });
+        out(['ok' => true, 'post' => $p]);
+    }
+    case 'notice': {   /* 30 Nov 2026: a line the approver sees on the post (its card in the calendar and the top of the post), e.g. "Waiting on
+        Matthew: ...", put there by the request helper when it can't make a change, or a plain note such as "This missed its date". Editor or
+        Matthew only; text "" takes it off. kind "waiting" goes by itself when the change request is answered or closed. Not part of the
+        fingerprint: it changes nothing that goes out. */
+        needEditorOrMatthew('puts a notice on a post');
+        $text = pcText($body['text'] ?? '', 300); $kind = ($body['kind'] ?? '') === 'waiting' ? 'waiting' : 'info';
+        $p = pcMutate(function (array &$S) use ($id, $text, $kind, $ME) {
+            $p = needPost($S, $id);
+            if ($text === '') { if (!empty($p['notice'])) { $p['notice'] = null; pcLog($p, $ME, 'Notice taken off'); } }
+            else {
+                if ($kind === 'waiting' && !pcOpenRequest($p)) fail('There is no open change request to wait on.', 409);
+                $p['notice'] = ['text' => $text, 'kind' => $kind, 'by' => $ME, 'at' => pcNow()]; pcLog($p, $ME, 'Notice: ' . mb_substr($text, 0, 140));
+            }
+            $S['posts'][$id] = $p; return pcPostView($S, $p);
+        });
+        out(['ok' => true, 'post' => $p]);
+    }
     case 'approve': {   /* one post, one tap, an approver only (Matthew, or a client's own approver for its own posts) */
         needApprover();
         $p = pcMutate(function (array &$S) use ($id, $ME) {
@@ -311,7 +365,7 @@ switch ($action) {
         $p = pcMutate(function (array &$S) use ($id, $ME) {
             $p = needPost($S, $id); if ($p['status'] !== 'changes') fail('No open change request.', 409);
             foreach ($p['requests'] as &$r) if (empty($r['answered'])) $r['answered'] = ['by' => $ME, 'at' => pcNow(), 'how' => 'closed'];
-            unset($r); $p['status'] = 'draft'; pcLog($p, $ME, 'Change request closed'); $S['posts'][$id] = $p; return pcPostView($S, $p);
+            unset($r); $p['status'] = 'draft'; pcNoticeDone($p); pcLog($p, $ME, 'Change request closed'); $S['posts'][$id] = $p; return pcPostView($S, $p);
         });
         out(['ok' => true, 'post' => $p]);
     }

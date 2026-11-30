@@ -14,12 +14,15 @@
      rendered by the same Chrome with its ground, glow, rings and photo left out (see-through), a light scrim at the top and bottom and
      stronger shadows under the words; and a recipe, posts/<name>.card.json (where a photo goes, the ground colour, the tint that keeps the
      words readable). The calendar page draws a person's photo, the tint, then this layer, so the words are exactly the card's.
-     node build-november.mjs [--only 2026-11-10] [--layers  (only the layers and recipes)] */
+   - 30 Nov 2026 (Jen's "!" on the Thanksgiving card): --rebuild <date-slug> draws ONE card again with new words (../card-rebuild.mjs):
+     the same layout, fonts, badge and photo; used by the post calendar's request helper (pc.mjs answer --card-words).
+     node build-november.mjs [--only 2026-11-10] [--layers  (only the layers and recipes)] [--rebuild <date-slug> --show | --words w.json --out dir] */
 import { existsSync, mkdirSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { CHROME as CHROME_ANY, rebuildMain, fromHtml, toHtml } from '../card-rebuild.mjs';   /* 30 Nov: --rebuild (new words on one card) */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..', '..');
@@ -28,7 +31,7 @@ const pick = (rel) => (existsSync(join(REPO, rel)) ? join(REPO, rel) : join(MAIN
 const PACK = pick('sixfold/brand/combined-365-2026-10/brand-pack/365-Sixfold-Brand-Pack');
 const PHOTOS = pick('sixfold/brand/job-photos');
 const sharp = createRequire(join(pick('node_modules'), 'x.js'))('sharp');
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const CHROME = CHROME_ANY;   /* 30 Nov: the laptop's Chrome, or the cloud computer's (/usr/bin/google-chrome) */
 const FONTS = pathToFileURL(join(PACK, 'Fonts')).href;
 const BADGE = pathToFileURL(join(PACK, 'Full colour', '365-Badge-A-Green.svg')).href;
 const PHONE = '(720) 830-4553';
@@ -268,6 +271,20 @@ function writeLayer(p) {   /* the see-through layer and the recipe for Change ph
   const html = join(TMP, `${p.date}.layer.html`); writeFileSync(html, p.card ? cardPage(p, null, true) : page(p, true)); shot(html, layerFile(p), 1080, 1350, true);
   const t = p.card ? { tpl: 'sixfold-card', box: [0, 0, 1080, 1350], dim: 0.5 } : { tpl: 'sixfold-photo', box: [0, 0, 1080, 900], dim: 0 };
   writeFileSync(recipeFile(p), JSON.stringify({ ...t, title: `${p.kicker}: ${p.head}`, src: `sixfold/content/november-2026/build-november.mjs ${p.date}-${p.slug}`, w: 1080, h: 1350, base: '#2F5D2C', tint: [20, 40, 19], overlay: basename(layerFile(p)), card: basename(postFile(p)) }, null, 2) + '\n');
+}
+if (process.argv.includes('--rebuild')) {   /* 30 Nov: one card with new words, written to --out; nothing else is touched */
+  const cardWords = (p) => p.card ? { kicker: p.kicker, head: p.head, ...(p.card.sub ? { sub: fromHtml(p.card.sub) } : {}), ...(p.card.rows ? { rows: p.card.rows.map((r) => [...r]) } : {}), ...(p.card.note ? { note: [...p.card.note] } : {}), foot: p.card.src }
+    : { kicker: p.kicker, head: p.head, sub: p.sub };
+  await rebuildMain({
+    find: (name) => POSTS.find((p) => `${p.date}-${p.slug}` === name), words: cardWords, html: ['sub'],
+    apply: (p, w) => p.card ? { ...p, kicker: w.kicker, head: w.head, card: { ...p.card, ...(w.sub ? { sub: toHtml(w.sub) } : {}), ...(w.rows ? { rows: w.rows } : {}), ...(w.note ? { note: w.note } : {}), src: w.foot } } : { ...p, kicker: w.kicker, head: w.head, sub: w.sub },
+    prepare: async (p) => { if (p.card) p._band = await bandFile(p); },
+    page: (p) => (p.card ? cardPage(p, p._band) : page(p)), layerPage: (p) => (p.card ? cardPage(p, null, true) : page(p, true)),
+    recipe: (p) => ({ ...(p.card ? { tpl: 'sixfold-card', box: [0, 0, 1080, 1350], dim: 0.5 } : { tpl: 'sixfold-photo', box: [0, 0, 1080, 900], dim: 0 }), title: `${p.kicker}: ${p.head}`, src: `sixfold/content/november-2026/build-november.mjs ${p.date}-${p.slug}`, w: 1080, h: 1350, base: '#2F5D2C', tint: [20, 40, 19] }),
+    fitFor: (p) => p.card
+      ? { inside: [['.main', '.main > *'], ['body', '.foot'], ['body', '.top']], apart: [['.kicker', '.badge'], ['.foot .q', '.foot .c'], ['.top', '.main > *']], text: ['h1', '.sub', '.row .k', '.row .d', '.note .k', '.note .d', '.foot .q', '.kicker'], oneLine: ['.kicker'] }
+      : { inside: [['.panel', '.panel > *']], text: ['h1', '.sub', '.kicker'], oneLine: ['.kicker'] },
+  });
 }
 if (process.argv.includes('--layers')) {
   for (const p of POSTS) { if (only && p.date !== only) continue; writeLayer(p); console.log(`layer ${p.date}: ${layerFile(p)}`); }

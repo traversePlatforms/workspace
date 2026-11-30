@@ -16,12 +16,14 @@
    19 Nov 2026 (Change photo on the posting calendar): each card also gets posts/<name>.layer.png (the same card rendered by the same
    Chrome with its ground, glow and rings left out, see-through, with a light scrim and stronger shadows under the words) and a recipe,
    posts/<name>.card.json; see ../november-2026/build-november.mjs. The calendar draws a person's photo under that layer.
-     node build-december.mjs [--layers  (only the layers and recipes)] */
+   30 Nov 2026: --rebuild <date-slug> draws ONE card again with new words (../card-rebuild.mjs), for the post calendar's request helper.
+     node build-december.mjs [--layers  (only the layers and recipes)] [--rebuild <date-slug> --show | --words w.json --out dir] */
 import { existsSync, mkdirSync, writeFileSync, readdirSync, statSync } from 'node:fs';
 import { join, dirname, basename } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
+import { CHROME as CHROME_ANY, rebuildMain, fromHtml, toHtml } from '../card-rebuild.mjs';   /* 30 Nov: --rebuild (new words on one card) */
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO = join(HERE, '..', '..', '..');
@@ -29,7 +31,7 @@ const PACK = join(REPO, 'sixfold/brand/combined-365-2026-10/brand-pack/365-Sixfo
 const JOBS = 'I:/Shared drives/Sixfold/08 Photos and content/Job photos';
 const OCT_POSTS = join(REPO, 'sixfold/content/365-social-2026-10/job-photo-posts');   /* the 4 moved drafts' pictures, for the contact sheet */
 const sharp = createRequire(join(REPO, 'node_modules', 'x.js'))('sharp');
-const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
+const CHROME = CHROME_ANY;   /* 30 Nov: the laptop's Chrome, or the cloud computer's */
 const FONTS = pathToFileURL(join(PACK, 'Fonts')).href;
 const BADGE = pathToFileURL(join(PACK, 'Full colour', '365-Badge-A-Green.svg')).href;
 const PHONE = '(720) 830-4553';
@@ -155,6 +157,16 @@ const layerFile = (p) => join(OUT, `${p.date}-${p.slug}.layer.png`), recipeFile 
 function writeLayer(p) {   /* the see-through layer and the recipe for Change photo (19 Nov) */
   const html = join(TMP, `${p.date}.layer.html`); writeFileSync(html, cardPage(p, true)); shot(html, layerFile(p), 1080, 1350, true);
   writeFileSync(recipeFile(p), JSON.stringify({ tpl: 'sixfold-card', box: [0, 0, 1080, 1350], dim: 0.5, title: `${p.kicker}: ${p.head}`, src: `sixfold/content/december-2026/build-december.mjs ${p.date}-${p.slug}`, w: 1080, h: 1350, base: '#2F5D2C', tint: [20, 40, 19], overlay: basename(layerFile(p)), card: basename(postFile(p)) }, null, 2) + '\n');
+}
+if (process.argv.includes('--rebuild')) {   /* 30 Nov: one card with new words, written to --out; nothing else is touched */
+  await rebuildMain({
+    find: (name) => POSTS.find((p) => `${p.date}-${p.slug}` === name), html: ['sub'],
+    words: (p) => ({ kicker: p.kicker, head: p.head, sub: fromHtml(p.sub), foot: p.src }),
+    apply: (p, w) => ({ ...p, kicker: w.kicker, head: w.head, sub: toHtml(w.sub), src: w.foot }),
+    page: (p) => cardPage(p), layerPage: (p) => cardPage(p, true),
+    recipe: (p) => ({ tpl: 'sixfold-card', box: [0, 0, 1080, 1350], dim: 0.5, title: `${p.kicker}: ${p.head}`, src: `sixfold/content/december-2026/build-december.mjs ${p.date}-${p.slug}`, w: 1080, h: 1350, base: '#2F5D2C', tint: [20, 40, 19] }),
+    fit: { inside: [['.main', '.main > *'], ['body', '.foot'], ['body', '.top']], apart: [['.kicker', '.badge'], ['.foot .q', '.foot .c'], ['.top', '.main > *']], text: ['h1', '.sub', '.foot .q', '.kicker'], oneLine: ['.kicker'] },
+  });
 }
 if (process.argv.includes('--layers')) { for (const p of POSTS) { writeLayer(p); console.log(`layer ${p.date}: ${layerFile(p)}`); } process.exit(0); }
 for (const p of POSTS) {

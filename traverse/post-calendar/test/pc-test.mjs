@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve, dirname, basename } from 'node:path';
 import { deflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { createRequire } from 'node:module';
 if (!process.env.TZ) process.env.TZ = 'America/Denver';   /* 23 Nov: the cloud computer runs in UTC; the apps and these checks work in Colorado time */
 
 const HERE = dirname(fileURLToPath(import.meta.url)); const ROOT = resolve(HERE, '..');
@@ -891,6 +892,136 @@ console.log('designed cards: Change photo, and photos on a change request (2026-
   ok(/1 loaded/.test(t1.out) && ic && ic.card && ic.card.tpl === 'sixfold-card' && ic.status === 'draft', 'import: a manifest item with a recipe loads with Change photo set up');
   /* nothing approved itself */
   ok(!Object.values(state().posts).some((p) => [CP, PNC, PNO, ic && ic.id].includes(p.id) && p.status === 'approved'), 'none of these posts is approved by the tools');
+}
+
+/* 30 Nov 2026: Jen's "!" on the Thanksgiving card (24 Nov) was logged "cannot" and reached nobody, so the post missed Thanksgiving.
+   1. card words rebuilt by the card's own build script (pc.mjs card-words / look / answer --card-words, the cardwords action);
+   2. never silent: the notice line on the post, and request-watch.sh alerting Matthew and telling Jen when it can't answer;
+   3. the deadline guard (pc.mjs due, one alert per post). */
+console.log('card words, notices, the watcher never silent, the deadline guard (2026-11-30)');
+{
+  const REPO = resolve(ROOT, '..', '..'); const NOV = join(REPO, 'sixfold', 'content', 'november-2026', 'posts');
+  const JN = (await runPhp(['addaccount', 'Jen Words', 'client', '--clients', 'sixfold', '--code-only'])).out.trim();
+  const J = client(); await J.call('signin', { code: JN });
+  const pv = async (id) => (await A.call('data', null, '&client=sixfold')).posts.find((p) => p.id === id);
+  /* the notice line */
+  const PN = await mk('sixfold', { fb: 'notice words', ig: 'notice words', targets: ['fb', 'ig'], date: '2028-03-07', time: '15:00' });
+  let j = await J.call('notice', { id: PN, text: 'x' }); ok(j._status === 403, 'a client sign-in cannot put a notice on a post');
+  j = await E.call('notice', { id: PN, text: 'Waiting on Matthew: x', kind: 'waiting' }); ok(j._status === 409, 'a waiting notice needs an open change request');
+  const fpN = (await pv(PN)).fingerprint; await A.call('approve', { id: PN, fingerprint: fpN });
+  j = await E.call('notice', { id: PN, text: 'Heads up: test note' }); let sp = state().posts[PN];
+  ok(j.ok && sp.notice.text === 'Heads up: test note' && sp.notice.kind === 'info' && sp.status === 'approved' && j.post.fingerprint === fpN, 'an info notice: shown on the post, the approval and fingerprint untouched');
+  ok((await J.call('data', null, '&client=sixfold')).posts.find((p) => p.id === PN).notice.text === 'Heads up: test note', 'Jen sees the notice in her page data');
+  await J.call('request', { id: PN, text: 'Change the first word' });
+  j = await E.call('notice', { id: PN, text: 'Waiting on Matthew: the test reason', kind: 'waiting' }); ok(j.ok && state().posts[PN].notice.kind === 'waiting', 'a waiting notice on a post with an open request');
+  j = await J.call('withdraw', { id: PN }); ok(j.ok && !state().posts[PN].notice, 'closing the request takes the Waiting on Matthew line off');
+  await J.call('request', { id: PN, text: 'again' }); await E.call('notice', { id: PN, text: 'Waiting on Matthew: again', kind: 'waiting' });
+  writeFileSync(join(T, 'n-fb.txt'), 'notice words, changed');
+  t1 = await tool(['answer', PN, '--fb', join(T, 'n-fb.txt')]); sp = state().posts[PN];
+  ok(t1.code === 0 && !sp.notice && sp.status === 'draft', 'answering the request takes the Waiting on Matthew line off too');
+  t1 = await tool(['notice', PN, '--text', 'This missed its date.']); ok(t1.code === 0 && state().posts[PN].notice.text === 'This missed its date.', 'pc.mjs notice sets a plain note');
+  t1 = await tool(['notice', PN, '--text', '']); ok(t1.code === 0 && !state().posts[PN].notice && state().posts[PN].log.some((l) => l.what === 'Notice taken off'), 'pc.mjs notice --text "" takes it off (logged)');
+
+  /* the cardwords action, by hand */
+  const TG = join(NOV, '2026-11-26-thanksgiving.png'), TGR = join(NOV, '2026-11-26-thanksgiving.card.json');
+  const tgRec = JSON.parse(readFileSync(TGR, 'utf8')); const recOf = (extra = {}) => JSON.stringify({ ...tgRec, overlay: undefined, card: undefined, words: { kicker: 'Happy Thanksgiving', head: 'Thank you!', sub: 'x', foot: 'y' }, ...extra });
+  writeFileSync(join(MD, 'tg.png'), readFileSync(TG));
+  const mkTg = async (date) => { const id = (await E.call('create', { client: 'sixfold', fb: 'Happy Thanksgiving (test)', ig: 'Happy Thanksgiving (test)', targets: ['fb', 'ig'], date, time: '15:00' })).id;
+    const fd = new FormData(); fd.append('id', id); fd.append('file', new Blob([readFileSync(TG)], { type: 'image/png' }), 'tg.png'); await E.call('upload', fd); t1 = await tool(['card', id, TGR]); return id; };
+  const TP = await mkTg('2028-03-09'); ok(state().posts[TP].card && state().posts[TP].card.src === tgRec.src, '(a test post carrying the real Thanksgiving card and its recipe)');
+  const cw = (who, id, rec, files) => { const fd = new FormData(); fd.append('id', id); fd.append('recipe', rec); for (const [k, b] of Object.entries(files)) fd.append(k, new Blob([b], { type: 'image/png' }), k + '.png'); return who.call('cardwords', fd); };
+  const L = png(1080, 1350), C2 = png(1080, 1350);
+  ok((await cw(J, TP, recOf(), { overlay: L, card: C2 }))._status === 403, 'cardwords: a client sign-in cannot');
+  ok((await cw(E, TP, recOf({ words: undefined }), { overlay: L, card: C2 }))._status === 400, 'cardwords: a recipe without words is refused');
+  ok((await cw(E, TP, recOf({ src: 'sixfold/content/december-2026/build-december.mjs 2026-12-24-christmas' }), { overlay: L, card: C2 }))._status === 409, 'cardwords: another card\'s design is refused');
+  ok((await cw(E, TP, recOf(), { overlay: L, card: png(800, 1000) }))._status === 400, 'cardwords: a card that is not the card\'s size is refused');
+  ok(state().posts[TP].images[0].md5 === state().posts[TP].card.orig.md5, '(nothing changed by the refusals)');
+
+  /* pc.mjs: the real build script draws it again */
+  let cwd = await tool(['card-words', TP]); let shown = null; try { shown = JSON.parse(cwd.out); } catch {}
+  ok(cwd.code === 0 && shown && shown.words.head === 'Thank you for trusting us with your lawn.' && shown.words.kicker === 'Happy Thanksgiving', 'pc.mjs card-words prints the card\'s words' + (cwd.code ? ': ' + cwd.out.slice(-300) : ''));
+  await J.call('request', { id: TP, text: 'End the bold sentence with ! instead of a period' });
+  writeFileSync(join(T, 'w1.json'), JSON.stringify({ ...shown.words, head: 'Thank you for trusting us with your lawn!' }));
+  const before = JSON.stringify(state().posts[TP]);
+  t1 = await tool(['look', TP, '--card-words', join(T, 'w1.json'), '--card-out', join(T, 'tg-look.png')]);
+  ok(t1.code === 0 && existsSync(join(T, 'tg-look.png')) && JSON.stringify(state().posts[TP]) === before, 'pc.mjs look --card-words draws the new card and sends nothing' + (t1.code ? ': ' + t1.out.slice(-300) : ''));
+  const orig0 = state().posts[TP].card.orig.file, lay0 = state().posts[TP].card.overlay.file;
+  t1 = await tool(['answer', TP, '--card-words', join(T, 'w1.json'), '--note', 'Headline ends with ! now']); sp = state().posts[TP];
+  ok(t1.code === 0 && sp.status === 'draft' && !sp.requests.some((r) => !r.answered) && sp.note === 'Headline ends with ! now', 'pc.mjs answer --card-words: the request answered, back to draft for Jen' + (t1.code ? ': ' + t1.out.slice(-300) : ''));
+  ok(sp.card.words && sp.card.words.head === 'Thank you for trusting us with your lawn!' && sp.card.title === 'Happy Thanksgiving: Thank you for trusting us with your lawn!', 'the new words are kept with the card');
+  ok(sp.images[0].file === sp.card.orig.file && sp.images[0].file !== orig0 && sp.images[0].w === 1080 && sp.images[0].h === 1350 && /\.png$/.test(sp.images[0].file), 'the picture is the new card (PNG, 1080 x 1350), and it is the new original');
+  ok(sp.card.overlay.file !== lay0 && !existsSync(join(SITE, 'public_html', PUB, 'media', orig0)) && !existsSync(join(SITE, 'public_html', PUB, 'media', lay0)), 'the old card and its old words layer are gone from the server');
+  ok(sp.log.some((l) => l.by === 'Claude drafts' && /^Card words changed/.test(l.what)) && sp.status !== 'approved' && !sp.approval, 'logged; nothing approved');
+  { const S = createRequire(join(REPO, 'node_modules', 'x.js'))('sharp');
+    const raw = async (b) => S(b).removeAlpha().resize(270, 338, { fit: 'fill' }).raw().toBuffer();
+    const a = await raw(readFileSync(TG)), b = await raw(readFileSync(join(SITE, 'public_html', PUB, 'media', sp.images[0].file))); let d = 0; for (let i = 0; i < a.length; i++) d += Math.abs(a[i] - b[i]);
+    ok(d / a.length > 0.05 && d / a.length < 4, 'the new card looks like the old one apart from the words (mean difference ' + (d / a.length).toFixed(2) + ')'); }
+  /* a second change starts from the words on the card now (the "!" stays) */
+  await J.call('request', { id: TP, text: 'Say Enjoy your day' });
+  writeFileSync(join(T, 'w2.json'), JSON.stringify({ ...sp.card.words, sub: 'From all of us at 365 Aeration & Seeding. Enjoy your day.' }));
+  t1 = await tool(['answer', TP, '--card-words', join(T, 'w2.json')]); sp = state().posts[TP];
+  ok(t1.code === 0 && sp.card.words.head.endsWith('!') && sp.card.words.sub.endsWith('Enjoy your day.') && sp.status === 'draft', 'a second change: drawn from the words the card has now' + (t1.code ? ': ' + t1.out.slice(-300) : ''));
+  cwd = await tool(['card-words', TP]); ok(JSON.parse(cwd.out).words.head.endsWith('!'), 'card-words shows the words on the card now, not the month\'s script');
+  /* refusals: words that don't fit, a key not on the card, a picture that is not the card any more, a card the script no longer draws */
+  await J.call('request', { id: TP, text: 'longer' }); const keep1 = JSON.stringify(state().posts[TP]);
+  writeFileSync(join(T, 'w3.json'), JSON.stringify({ ...sp.card.words, head: 'Thankyouforentrustinguswithyourlawnalwaysandforever' }));
+  t1 = await tool(['answer', TP, '--card-words', join(T, 'w3.json')]); ok(t1.code !== 0 && /do not fit the card/.test(t1.out) && JSON.stringify(state().posts[TP]) === keep1, 'words that do not fit the card: refused, nothing changed');
+  writeFileSync(join(T, 'w4.json'), JSON.stringify({ head: 'x', price: '$99' }));
+  t1 = await tool(['answer', TP, '--card-words', join(T, 'w4.json')]); ok(t1.code !== 0 && /not on this card/.test(t1.out) && JSON.stringify(state().posts[TP]) === keep1, 'a word the card does not have: refused');
+  writeFileSync(join(T, 'w5.json'), JSON.stringify({ head: '<script>x</script>' }));
+  t1 = await tool(['answer', TP, '--card-words', join(T, 'w5.json')]); ok(t1.code !== 0 && JSON.stringify(state().posts[TP]) === keep1, 'markup in the words: refused');
+  await J.up(TP, png(1080, 1350), { replace: 0 });
+  t1 = await tool(['answer', TP, '--card-words', join(T, 'w1.json')]); ok(t1.code !== 0 && /not its card any more/.test(t1.out), 'the picture was replaced by hand: refused');
+  const TQ = (await E.call('create', { client: 'sixfold', fb: 'q', ig: 'q', targets: ['fb', 'ig'], date: '2028-03-11', time: '15:00' })).id; await E.up(TQ, IMG);
+  { const fd = new FormData(); fd.append('id', TQ); fd.append('recipe', JSON.stringify({ ...tgRec, overlay: undefined, card: undefined })); fd.append('overlay', new Blob([png(1080, 1350)], { type: 'image/png' }), 'l.png'); await E.call('cardset', fd); }
+  t1 = await tool(['answer', TQ, '--card-words', join(T, 'w1.json')]); ok(t1.code !== 0 && /not the card its build script draws now/.test(t1.out), 'a card the build script no longer draws the same: refused (not rebuilt automatically)');
+  /* her photo behind the words stays */
+  const TB = await mkTg('2028-03-14');
+  { const fd = new FormData(); fd.append('id', TB); fd.append('replace', '0'); fd.append('cardpos', JSON.stringify({ x: 0.4, y: 0.5, zoom: 1.2, dim: 0.5 })); fd.append('file', new Blob([png(1080, 1350)], { type: 'image/png' }), 'c.png'); fd.append('cardbg', new Blob([png(1600, 1200)], { type: 'image/png' }), 'p.png'); await J.call('upload', fd); }
+  const bg0 = state().posts[TB].card.bg.file; await J.call('request', { id: TB, text: 'End with !' });
+  t1 = await tool(['answer', TB, '--card-words', join(T, 'w1.json')]); sp = state().posts[TB];
+  ok(t1.code === 0 && sp.card.bg && sp.card.bg.file === bg0 && sp.card.pos.zoom === 1.2 && /\.jpg$/.test(sp.images[0].file) && sp.card.made === sp.images[0].md5 && sp.card.orig.file !== sp.images[0].file && sp.status === 'draft', 'a card with her photo: the new words drawn over the same photo, the new card kept as the original' + (t1.code ? ': ' + t1.out.slice(-300) : ''));
+
+  /* the deadline guard: pc.mjs due */
+  const dz = (sec) => { const d = new Date(Date.now() + sec * 1000); const f = (o) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', ...o }).format(d); return { date: f({ year: 'numeric', month: '2-digit', day: '2-digit' }), time: new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Denver', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) }; };
+  const PDu = await mk('sixfold', { fb: 'due soon draft', ig: 'due soon', targets: ['fb', 'ig'], ...dz(3 * 3600) });
+  const PDc = await mk('sixfold', { fb: 'due soon changes', ig: 'due soon', targets: ['fb', 'ig'], ...dz(5 * 3600) }); await J.call('request', { id: PDc, text: 'Fix the date' });
+  const PDa = await mk('sixfold', { fb: 'due soon approved', ig: 'due soon', targets: ['fb', 'ig'], ...dz(4 * 3600) }); await A.call('approve', { id: PDa });
+  const PDl = await mk('sixfold', { fb: 'due later', ig: 'due later', targets: ['fb', 'ig'], ...dz(30 * 3600) });
+  t1 = await tool(['due', 'sixfold', '--hours', '24']); let dl = []; try { dl = JSON.parse(t1.out); } catch {}
+  const ids = dl.map((x) => x.post);
+  ok(ids.includes(PDu) && ids.includes(PDc) && !ids.includes(PDa) && !ids.includes(PDl), 'pc.mjs due: the draft and the post waiting on changes inside 24 hours; not the approved one, not the one 30 hours away');
+  ok(dl.find((x) => x.post === PDc).status === 'changes' && dl.find((x) => x.post === PDc).request === 'Fix the date', 'it says which are waiting on a change request, and what was asked');
+
+  /* the watcher: never silent, and the guard once per post */
+  for (const r of (await A.call('requests', null, '&client=sixfold')).requests) if (r.post !== PDc) await A.call('withdraw', { id: r.post });
+  await A.call('withdraw', { id: PDc });
+  const PW = await mk('sixfold', { fb: 'watch me', ig: 'watch me', targets: ['fb', 'ig'], date: '2028-03-16', time: '15:00' });
+  await J.call('request', { id: PW, text: 'Put a dancing turkey on it' });
+  const WD = join(T, 'postreq'); const ALERTS = join(T, 'alerts.txt');
+  writeFileSync(join(T, 'alert.sh'), '#!/bin/bash\nprintf "%s\\n" "$1" >> ' + JSON.stringify(ALERTS) + '\n'); spawnSync('chmod', ['+x', join(T, 'alert.sh')]);
+  writeFileSync(join(T, 'claude-cannot.sh'), '#!/bin/bash\nRES=$(printf "%s" "$2" | sed -n "s/^RESULT = //p" | head -1)\nprintf "cannot: no turkey artwork exists for this card\\njen: there is no turkey picture to use yet\\n" > "$RES"\n');
+  writeFileSync(join(T, 'claude-silent.sh'), '#!/bin/bash\nexit 0\n'); spawnSync('chmod', ['+x', join(T, 'claude-cannot.sh'), join(T, 'claude-silent.sh')]);
+  const watch = (claude) => new Promise((res) => execFile('bash', [join(ROOT, 'tools', 'request-watch.sh')], { env: { ...process.env, PC_BASE: ORIGIN + '/' + PUB + '/api/cal.php', PC_CODE_FILE: join(T, 'editor-code.txt'), PC_LOADED: join(T, 'loaded.jsonl'), POSTREQ_DIR: WD, POSTREQ_CLAUDE: join(T, claude), POSTREQ_ALERT: join(T, 'alert.sh'), POSTREQ_GUARD_CLIENTS: 'sixfold' }, timeout: 120000 }, (e, so, se) => res({ code: e ? e.code : 0, out: so + se })));
+  const alerts = () => (existsSync(ALERTS) ? readFileSync(ALERTS, 'utf8').split('\n').filter(Boolean) : []);
+  let w = await watch('claude-cannot.sh'); sp = state().posts[PW];
+  const aw = alerts().filter((l) => l.includes(PW));
+  ok(w.code === 0 && aw.length === 1 && /NOT made/.test(aw[0]) && aw[0].includes('Put a dancing turkey on it') && aw[0].includes('no turkey artwork exists'), 'a "cannot": Matthew is alerted at once, with the post, what she asked and why' + (w.code ? ': ' + w.out : ''));
+  ok(sp.notice && sp.notice.kind === 'waiting' && sp.notice.text === 'Waiting on Matthew: there is no turkey picture to use yet' && sp.status === 'changes', 'and the post shows Jen "Waiting on Matthew: <why>"');
+  ok(/request .*: no turkey artwork/.test(readFileSync(join(WD, 'needs-person.txt'), 'utf8')), 'needs-person.txt is still written');
+  const gd = alerts().filter((l) => l.includes(PDu)); ok(gd.length === 1 && /due within 24 hours/.test(gd[0]) && /still a draft/.test(gd[0]), 'the deadline guard: the draft due within 24 hours alerts Matthew');
+  ok(!alerts().some((l) => l.includes(PDa) || l.includes(PDl)), 'no alert for the approved post or the one 30 hours away');
+  w = await watch('claude-cannot.sh');
+  ok(alerts().filter((l) => l.includes(PW)).length === 1 && alerts().filter((l) => l.includes(PDu)).length === 1, 'the next run: no second alert for the same request or the same post');
+  /* still open after 3 tries: the same alert and notice */
+  const PX = await mk('sixfold', { fb: 'try me', ig: 'try me', targets: ['fb', 'ig'], date: '2028-03-18', time: '15:00' }); await J.call('request', { id: PX, text: 'Something odd' });
+  for (let i = 0; i < 4; i++) w = await watch('claude-silent.sh');
+  sp = state().posts[PX]; const ax = alerts().filter((l) => l.includes(PX));
+  ok(ax.length === 1 && /3 tries/.test(ax[0]) && sp.notice && /^Waiting on Matthew: /.test(sp.notice.text), 'still open after 3 tries: Matthew alerted, Jen told on the post');
+  /* a post moved to a new time inside the window alerts again; nothing was approved by any of this */
+  await A.call('edit', { id: PDu, ...dz(2 * 3600) }); w = await watch('claude-silent.sh');
+  ok(alerts().filter((l) => l.includes(PDu)).length === 2, 'moved to a new time: one more alert');
+  ok(![PN, TP, TB, TQ, PW, PX, PDu, PDc].some((id) => state().posts[id].status === 'approved'), 'none of these posts was approved by the helper or the tools');
 }
 
 /* 21 Nov: roll forward (Matthew: "dont get rid of post that havent been posted yet, instead keep moving the schedule further and further") */

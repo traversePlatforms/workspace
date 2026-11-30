@@ -63,6 +63,7 @@ h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--soft
 .box h3{margin:0 0 8px;font-size:15px}
 .req{background:var(--note);color:var(--noteink);border-radius:12px;padding:12px;margin:0 0 12px}
 .req p{margin:4px 0;white-space:pre-wrap}.req small{opacity:.8}
+.card .ntc{font-weight:700;color:var(--warn)}
 .bad{background:var(--warnbg);color:var(--warn);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
 .bad ul{margin:4px 0 0;padding-left:18px}
 .good{background:var(--okbg);color:var(--ok);border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
@@ -277,9 +278,11 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
       : '<div class="thumb"' + (im ? ' style="background-image:url(\'' + esc(im.url) + '\')"' : '') + '>' + (im ? '' : 'No picture') + (p.images.length > 1 ? '<b>' + p.images.length + '</b>' : '') + '</div>';
     var line = (p.fb || p.ig || '').split('\n')[0] || '(no caption yet)';
     var tags = '<span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span>' + (p.type === 'photoset' ? '<span class="pill">Photo set</span>' : '') + p.targets.map(function (t) { return '<span class="pill">' + ({ fb: 'FB', ig: 'IG', li: 'LinkedIn' }[t] || t) + '</span>'; }).join('')
-      + (/needs matthew/i.test(p.note || '') && st === 'draft' ? '<span class="pill s-publishing">Needs review</span>' : '');
+      + (/needs matthew/i.test(p.note || '') && st === 'draft' ? '<span class="pill s-publishing">Needs review</span>' : '')
+      + (p.notice && p.notice.text ? '<span class="pill s-publishing">' + (p.notice.kind === 'waiting' ? 'Waiting on Matthew' : 'Note') + '</span>' : '');   /* 30 Nov: the notice line */
     var by = p.approval && p.approval.by && ['approved', 'publishing', 'published', 'failed'].indexOf(st) >= 0 ? '<div class="line">Approved by ' + esc(p.approval.by) + '</div>' : '';   /* who approved (2026-11-16: two approvers now) */
-    return '<button class="card" data-p="' + esc(p.id) + '">' + th + '<div><div class="when">' + esc(when(p.at)) + '</div><div class="tags">' + tags + '</div><div class="line">' + esc(line) + '</div>' + by + '</div></button>';
+    var nt = p.notice && p.notice.text ? '<div class="line ntc">' + esc(p.notice.text) + '</div>' : '';
+    return '<button class="card" data-p="' + esc(p.id) + '">' + th + '<div><div class="when">' + esc(when(p.at)) + '</div><div class="tags">' + tags + '</div>' + nt + '<div class="line">' + esc(line) + '</div>' + by + '</div></button>';
   }
   function renderClient(c) {
     var where = (c.page_id ? 'Facebook: ' + esc(c.page_name || c.page_id) : 'No Facebook Page assigned') + (held(c, 'fb') ? ' (on hold)' : '') + ' &middot; ' + (c.ig_id ? 'Instagram: @' + esc(c.ig_user) : 'No Instagram assigned') + (c.ig_id && held(c, 'ig') ? ' (on hold)' : '')
@@ -347,6 +350,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     var h = '<div class="sheethead"><button class="btn small ghost" id="back" aria-label="Back">&#8592; Back</button><b>' + esc(c.name) + ' &middot; ' + (p.type === 'photoset' ? 'Photo set' : 'Post') + '</b><span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span></div><div class="sheetbody">';
     if (c.rules) h += '<details class="rules" style="margin:0 0 12px"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>';
     if (/needs matthew/i.test(P.note || '') && P.status === 'draft') h += '<div class="req"><b>Needs your review.</b><p>' + esc(P.note) + '</p></div>';
+    if (P.notice && P.notice.text) h += '<div class="req" id="notice"><p>' + esc(P.notice.text) + '</p><small>' + esc(when(P.notice.at)) + '</small></div>';   /* 30 Nov: e.g. "Waiting on Matthew: ..." */
     var orq = P.openRequest;
     if (orq) h += '<div class="req"><b>Change requested</b><p>' + esc(orq.text) + '</p>' + rqThumbs(orq) + '<small>' + esc(orq.by) + ', ' + esc(when(orq.at)) + '</small>' + (admin ? '<div class="acts"><button class="btn small ghost" id="withdraw">Close the request (no new version needed)</button></div>' : '') + '</div>';
     /* status and the one action */
