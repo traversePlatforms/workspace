@@ -302,7 +302,7 @@ function bkBook(array $ctx, array $in): array {
             'note' => 'Booked from ' . ($host !== '' ? $host . '’s booking link' : 'the Peak booking link') . ($note !== '' ? '. They wrote: ' . $note : ''),
             'email' => $email, 'mins' => (int) $c['mins'], 'mail' => $mail, 'by' => $by, 'at' => $now, 'auto' => 1, 'src' => 'link', 'host' => $host, 'ref' => $ref, 'from' => $ctx['src']];
         $to = forwardTo($w, $stage, $C['tourSt']); if ($to !== '') $rows[] = rowStage($w, $id, $to, $by, $now);
-        if ($host !== '' && $owner === '' && in_array($host, owners($w), true)) $rows[] = rowOwner($w, $id, $host, $host, $now);
+        if ($host !== '' && ownerOpen($owner) && in_array($host, owners($w), true)) $rows[] = rowOwner($w, $id, $host, $host, $now);
         commit($w, $rows);
         return ['ok' => true, 'dup' => false, 'tid' => $tid, 'w' => $w, 'id' => $id, 'new' => $isNew, 'date' => $sm[1], 'time' => $sm[2], 'mins' => (int) $c['mins'], 'mail' => $mail];
     });

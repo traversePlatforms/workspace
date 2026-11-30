@@ -108,6 +108,15 @@ function lockPause(callable $fn) {
     try { return $fn(); } finally { flock($fh, LOCK_EX); $held = $fh; }
 }
 
+/* 30 Nov 2026 (Matthew: "on the peak desk when someone is emailed automatic it needs to be flagged as me emailing them"): the Peak email
+   sender still writes as "Peak email" (its skip rules, the blast alerts and STOP depend on it); what people read says Matthew's automatic
+   email. And ("if someone reaches back out to them after an automatic email from me ... switch it over to him"): a card owned by "Peak email"
+   is as open as one owned by nobody, so a seller's own call, text, email or tour, or Take it, makes it theirs. */
+const PE_BY = 'Peak email';
+const PE_SHOW = 'Matthew Sharpe (automatic email)';
+function ownerOpen(string $o): bool { return $o === '' || $o === PE_BY; }
+function deskWho(string $n): string { return $n === PE_BY ? PE_SHOW : $n; }
+
 /* who can own a company: the sellers and admins (and, for expo leads, the expo-only accounts); never the read-only check account */
 function owners(string $w): array {
     $o = [];
@@ -631,7 +640,7 @@ function touchRows(string $w, array $R, string $k, array $touch, string $by, boo
     if ($fu !== '') $touch['fu'] = $fu;
     $rows[] = rowTouch($w, $id, $k, $touch, $by, $now);
     if ($st !== '') $rows[] = rowStage($w, $id, $st, $by, $now, ['tk' => $k]);
-    if ($canOwn && (string) $R['owner'] === '') $rows[] = rowOwner($w, $id, $by, $by, $now);
+    if ($canOwn && ownerOpen((string) $R['owner'])) $rows[] = rowOwner($w, $id, $by, $by, $now);
     if ($fu !== '') $rows[] = rowNext($w, $id, ['date' => $fu, 'what' => $fuWhat !== '' ? $fuWhat : 'Follow up'], $by, $now);
     elseif (!empty($R['next']['date']) && $R['next']['date'] <= date('Y-m-d')) $rows[] = rowNext($w, $id, null, $by, $now);
     return $rows;
@@ -689,16 +698,21 @@ function deskReplied(string $w, string $id, string $from, string $note = '', str
         $rows = [rowTouch($w, $id, $k, $touch, $by, $now)];
         /* one of Matthew's My leads (2026-11-24): no follow-up for the others to see, and only he is alerted */
         $priv = $mail && !$stop && function_exists('inMailPrivate') && inMailPrivate($mail);
+        /* 30 Nov (Matthew: "any responses to automated emails come to me ... I am making percentages on those sales"): a reply to his email
+           (a My-leads one, or one to his automatic email logged with no email kept) makes the company his, when nobody (or "Peak email") had
+           it. A seller who already took it keeps it; he is told (deskAlertReply). Never on a STOP. */
+        $blast = !$mail && $by === PE_BY;
+        if (($priv || $blast) && !$stop && ownerOpen((string) $R['owner']) && defined('IN_OWNER') && in_array(IN_OWNER, owners($w), true)) $rows[] = rowOwner($w, $id, IN_OWNER, $by, $now);
         $nd = (string) ($R['next']['date'] ?? ''); $open = in_array((string) $R['owner'], ['', $by], true);
         $r = stageRank($w, (string) $R['stage']); $reaching = $r >= 0 && $r < $C['reach'];
         if ($stop && $open && $reaching) {
             $back = date('Y-m-d', strtotime('+' . STOP_BACK_DAYS . ' days', $now)); $why = 'Asked not to be emailed again';
             $rows[] = rowStage($w, $id, 'notnow', $by, $now, ['back' => $back, 'why' => $why, 'tk' => $k]);
             $rows[] = rowNext($w, $id, ['date' => $back, 'what' => 'Come back to them: ' . $why . ' (no more emails)'], $by, $now);
-        } elseif (!$priv && !in_array($R['stage'], $C['done'], true) && ($nd === '' || $nd > date('Y-m-d')) && (!$stop || !$open))
+        } elseif (!$priv && (!$blast || $stop) && !in_array($R['stage'], $C['done'], true) && ($nd === '' || $nd > date('Y-m-d')) && (!$stop || !$open))
             $rows[] = rowNext($w, $id, ['date' => date('Y-m-d'), 'what' => $stop ? 'They asked not to be emailed again: no more emails' : 'They replied to the email: answer them'], $by, $now);
         commit($w, $rows);
-        if ($alert && !$stop && function_exists('deskAlertReply')) deskAlertReply($w, $R, $ref !== '' ? $ref : $k, $priv ? inIid((string) ($mail['imid'] ?? ''), (string) ($mail['mid'] ?? '')) : '');
+        if ($alert && !$stop && function_exists('deskAlertReply')) deskAlertReply($w, $R, $ref !== '' ? $ref : $k, $priv ? inIid((string) ($mail['imid'] ?? ''), (string) ($mail['mid'] ?? '')) : '', $blast);
         return ['ok' => true, 'k' => $k, 'stage' => recs($w)[$id]['stage']];
     });
 }

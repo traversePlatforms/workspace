@@ -160,7 +160,7 @@ function otClaimed(): array {
 }
 /** '' when this outreach account ($me) may contact this card, else what it is told (never who) */
 function otLockWhy(string $w, array $R, string $me, ?array $claimed = null): string {
-    $own = (string) ($R['owner'] ?? ''); if ($own !== '' && !inIsOwner($own)) return OT_TEAM;
+    $own = (string) ($R['owner'] ?? ''); if (!ownerOpen($own) && !inIsOwner($own)) return OT_TEAM;
     /* another outreach account reached them first (a touch, an email, a warm reply): theirs, even though the card is Matthew's */
     $H = array_values(array_filter(otHelpers(), fn($n) => strcasecmp($n, $me) !== 0));
     if ($H) { $other = fn($by) => in_array(strtolower((string) $by), array_map('strtolower', $H), true);
@@ -216,7 +216,7 @@ function otAct(string $action, bool $isPost, array $body, string $ME): array {
                 sync($w, true); $R = recs($w)[$id]; $lock($R); $now = time(); $k = newKey();
                 $touch = ['m' => $m, 'out' => $o, 'note' => $note, 'when' => $now, 'for' => IN_OWNER] + ($tpl !== '' ? ['tpl' => $tpl] : []);
                 $rows = touchRows($w, $R, $k, $touch, $ME, false, $fu, $fuWhat, $now);
-                if ((string) $R['owner'] === '' && $mattOwns) $rows[] = rowOwner($w, $id, IN_OWNER, $ME, $now);
+                if (ownerOpen((string) $R['owner']) && $mattOwns) $rows[] = rowOwner($w, $id, IN_OWNER, $ME, $now);
                 commit($w, $rows); $R = recs($w)[$id];
                 return ['ok' => true, 'k' => $k, 'stage' => $R['stage'], 'owner' => $R['owner'], 'tries' => missCount($R)];
             });
@@ -252,13 +252,13 @@ function otAct(string $action, bool $isPost, array $body, string $ME): array {
                 if (otSentToday($ME) >= otCap()) fail('That is ' . otCap() . ' emails today, the most in a day. The rest wait for tomorrow.', 429);
                 if (inLockFor($to, $ME)) fail(OT_TEAM, 409);
                 /* Matthew's Peak email list reached them lately: the card already tells the sellers not to email again unless they reply */
-                foreach (inSends() ?? [] as $y) if ($y['k'] === 'sent' && $y['to'] === $to && $y['at'] > inNow() - 14 * 86400) fail('Matthew emailed them from the Peak email list on ' . date('M j', $y['at']) . '. Call instead, or wait for their reply.', 409);
+                foreach (inSends() ?? [] as $y) if ($y['k'] === 'sent' && $y['to'] === $to && $y['at'] > inNow() - 14 * 86400) fail('Matthew already emailed them (his automatic email, ' . date('M j', $y['at']) . '). Don’t email them again unless they reply: call instead, or wait for their reply.', 409);
                 $x = dmSend($w, $R, ['to' => $to, 'name' => (string) ($p['name'] ?? ''), 'subject' => $subject, 'text' => $text, 'tpl' => 'o-' . $t['k'], 'fu' => $fu, 'fuWhat' => clean($body['fuWhat'] ?? '', 160)], $ME, ['for' => IN_OWNER, 'otpl' => $t['k'], 'oh' => otHash($t)]);
                 if (empty($x['ok'])) fail((string) $x['error']);
                 $sent = in_array($x['state'] ?? '', ['sent', 'dup'], true);
                 logAdd(['t' => 'osend', 'ref' => (string) $x['ref'], 'for' => IN_OWNER, 'w' => $w, 'id' => $id, 'to' => $to, 'tpl' => $t['k'], 'h' => otHash($t), 'ok' => $sent, 'state' => (string) ($x['state'] ?? ''), 'by' => $ME, 'at' => inNow()], OT_LOG);
             } finally { flock($lk, LOCK_UN); fclose($lk); }
-            if ($sent && $mattOwns) withLock(function () use ($w, $id, $ME) { sync($w, true); $R = recs($w)[$id]; if ((string) $R['owner'] === '') commit($w, [rowOwner($w, $id, IN_OWNER, $ME, time())]); });
+            if ($sent && $mattOwns) withLock(function () use ($w, $id, $ME) { sync($w, true); $R = recs($w)[$id]; if (ownerOpen((string) $R['owner'])) commit($w, [rowOwner($w, $id, IN_OWNER, $ME, time())]); });
             return $x + ['sentToday' => otSentToday($ME), 'cap' => otCap()];
         }
         case 'owarm': {
@@ -268,7 +268,7 @@ function otAct(string $action, bool $isPost, array $body, string $ME): array {
                 sync($w, true); $R = recs($w)[$id]; $now = time(); $T = W($w)['T'];
                 $rows = [['t' => $T['note'], 'id' => $id, 'note' => 'Warm reply, for Matthew: ' . $n, 'by' => $ME, 'at' => $now],
                     rowNext($w, $id, ['date' => date('Y-m-d'), 'what' => 'Warm reply (' . first_name($ME) . '): get back to them'], $ME, $now)];
-                if ((string) $R['owner'] === '' && $mattOwns) $rows[] = rowOwner($w, $id, IN_OWNER, $ME, $now);
+                if (ownerOpen((string) $R['owner']) && $mattOwns) $rows[] = rowOwner($w, $id, IN_OWNER, $ME, $now);
                 commit($w, $rows); return $R;
             });
             $txt = 'Warm reply on the Peak desk, from ' . $ME . ' (for you): ' . $res['name'] . ($w === 'expo' ? ' (expo lead)' : ' (sponsor)') . ".\n\n" . $n . "\n\nOpen the card: " . DESK_URL . '#card/' . $w . '/' . $id;

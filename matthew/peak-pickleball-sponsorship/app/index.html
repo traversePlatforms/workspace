@@ -517,7 +517,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-30.2';
+  var BUILD = '2026-11-30.3';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -542,7 +542,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   var relDay = function (ts) { var n = daysSince(ts); var d = new Date(ts * 1000), t = new Date(); if (iso(d) === iso(t)) return 'today'; if (n <= 1) return 'yesterday'; if (n < 7) return n + ' days ago'; return ago(ts); };
   var money = function (n) { return '$' + Number(n || 0).toLocaleString('en-US'); };
   var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
-  var first = function (n) { return String(n || '').split(' ')[0]; };
+  var first = function (n) { return n === PE ? peFirst() : String(n || '').split(' ')[0]; };
   var perYear = function (per) { per = String(per || '').toLowerCase(); return /month/.test(per) ? 12 : /week/.test(per) ? 52 : 1; };
   var yearlyOf = function (lines) { return (lines || []).reduce(function (n, x) { return n + x.price * x.qty * perYear(x.per); }, 0); };
   var addMonths = function (s, m) { var p = s.split('-'), d = new Date(+p[0], +p[1] - 1 + m, +p[2]); return iso(d); };
@@ -573,7 +573,8 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   var AVC = ['#1d4ed8', '#9333ea', '#0f766e', '#c2410c', '#be185d', '#4d7c0f', '#3f3e38', '#0369a1'];
   var initials = function (n) { var p = String(n || '').trim().split(/\s+/); return ((p[0] || '?')[0] + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase(); };
   var avColor = function (n) { var L = (S.data && S.data.sponsor ? S.data.sponsor.owners : S.data ? S.data.expo.owners : []) || [], i = L.indexOf(n); if (i < 0) { i = 0; for (var k = 0; k < n.length; k++) i = (i * 31 + n.charCodeAt(k)) >>> 0; } return AVC[i % AVC.length]; };
-  var avatar = function (n, cls) { var a = el('span', 'av' + (cls ? ' ' + cls : '') + (n ? '' : ' none'), n ? initials(n) : '?'); if (n) a.style.background = avColor(n); a.title = n ? n + (n === me() ? ' (you)' : '') : 'Open: nobody yet'; return a; };
+  var avatar = function (n, cls) { if (n === PE) { var p = el('span', 'av' + (cls ? ' ' + cls : '') + ' none', '?'); p.title = 'Open: nobody has taken it on (' + peWhat() + ' reached them)'; return p; }   /* 30 Nov: an automatic email never owns a card */
+    var a = el('span', 'av' + (cls ? ' ' + cls : '') + (n ? '' : ' none'), n ? initials(n) : '?'); if (n) a.style.background = avColor(n); a.title = n ? n + (n === me() ? ' (you)' : '') : 'Open: nobody yet'; return a; };
   /* the duplicate check, the same rules as the server (Sixfold's lead doubles) */
   var normName = function (n) { return String(n || '').toLowerCase().replace(/[&+]/g, ' and ').replace(/[^a-z0-9]+/g, ' ').replace(/\b(the|inc|incorporated|llc|l l c|ltd|limited|co|corp|corporation|company|pllc|pc|lp|llp)\b/g, ' ').replace(/\s+/g, ' ').trim(); };
   var SHARED = ['facebook.com', 'm.facebook.com', 'instagram.com', 'linkedin.com', 'linktr.ee', 'google.com', 'sites.google.com', 'business.site', 'yelp.com', 'x.com', 'twitter.com', 'youtube.com', 'tiktok.com', 'wixsite.com', 'squarespace.com', 'godaddysites.com', 'business.google.com'];
@@ -613,20 +614,37 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   var touchLine = function (r, into) { var t = r.last; if (!t) { into.appendChild(document.createTextNode('Not contacted yet')); return into; }
     var tt = touchTone(t), c = el('span', 'tch h-' + tt[0]); c.appendChild(icBox(tt[1], 'ti')); c.appendChild(document.createTextNode(touchName(t))); into.appendChild(c);
     into.appendChild(document.createTextNode(' · ' + relDay(t.when) + ' · ' + who(t.by))); return into; };
-  var ownerOk = function (r) { var f = S.owner; return f === 'all' || (f === 'mine' ? r.owner === me() : f === 'open' ? !r.owner : r.owner === f); };
-  var ownerTag = function (r) { return el('span', 'own' + (!r.owner ? ' open' : r.owner === me() ? ' me' : ''), !r.owner ? 'Open' : r.owner === me() ? 'Mine' : first(r.owner)); };
+  /* 30 Nov (Matthew: "if someone reaches back out to them after an automatic email from me ... switch it over to him"): a card owned by
+     "Peak email" (the sender) is open: in Open, Take it shows, and a seller's own call, text, email or tour makes it theirs. Mine is only
+     what is really yours (Matthew's Mine leaves them out: they are not his by hand). One person… lists them as "Matthew Sharpe (automatic
+     email)" when there are any. */
+  var ownOpen = function (o) { return !o || o === PE; };
+  var ownerIs = function (r, f) { return f === 'all' || (f === 'mine' ? r.owner === me() : f === 'open' ? ownOpen(r.owner) : r.owner === f); };
+  var ownerOk = function (r) { return ownerIs(r, S.owner); };
+  var ownerTag = function (r) { return el('span', 'own' + (ownOpen(r.owner) ? ' open' : r.owner === me() ? ' me' : ''), r.owner === PE ? 'Open · ' + (me() === PE_OWNER ? 'you emailed' : 'Matthew emailed') : !r.owner ? 'Open' : r.owner === me() ? 'Mine' : first(r.owner)); };
+  var ownLabel = function (r) { return r.owner === PE ? 'Open (' + peWhat() + ' reached them)' : r.owner ? who(r.owner) : 'Open'; };
+  /* someone else really owns it (not me, not nobody, not the automatic email) */
+  var ownedByOther = function (r) { return !ownOpen(r.owner) && r.owner !== me(); };
   /* how a touch reads on a card */
   var TN = { 'call/noanswer': 'Called, no answer', 'call/talked': 'Talked on the phone', 'call/wrong': 'Wrong number', 'voicemail/left': 'Left a voicemail', 'email/sent': 'Emailed', 'email/replied': 'They replied by email',
     'email/bounced': 'Email bounced', 'email/auto': 'Auto-reply (out of office)', 'text/sent': 'Texted', 'text/replied': 'They replied by text', 'inperson/met': 'Met in person', 'inperson/toured': 'Toured Peak', 'inperson/noshow': 'Missed the tour',
     'linkedin/sent': 'Messaged on LinkedIn', 'linkedin/replied': 'Replied on LinkedIn', 'other/contacted': 'Contacted (how not recorded, old desk)' };
-  var touchName = function (t) { return (TN[t.m + '/' + t.out] || ((S.data.methods[t.m] || t.m) + ', ' + (S.data.outs[t.out] || t.out))) + (t.auto && !t.mail ? ' (automatic)' : ''); };
+  var touchName = function (t) { return (TN[t.m + '/' + t.out] || ((S.data.methods[t.m] || t.m) + ', ' + (S.data.outs[t.out] || t.out))) + (t.auto && !t.mail && t.by !== PE ? ' (automatic)' : ''); };
+  /* the last touch in a short line with no "who" beside it: an automatic email says it was Matthew's (30 Nov) */
+  var lastShort = function (t) { return touchName(t) + (t.by === PE ? ' by ' + peFirst() : '') + ' ' + relDay(t.when); };
   /* who Peak's emails go out as (2026-11-19: Peak Partnerships, set in Outbox) */
   var FROMN = function () { var f = (S.data && S.data.sendFrom) || {}; return f.name || 'Peak Partnerships'; };
   var FROML = function () { var f = (S.data && S.data.sendFrom) || {}; return FROMN() + ' (' + (f.email || 'partnerships@peakpickleball.us') + ')'; };
   /* 23 Nov 2026 (Matthew: "the numbers on the peak desk that reflect my emails aren't updating ... I need to make sure people aren't emailing
      people that I have emailed already"): the Peak email lists are Matthew's, so what the sender logs as "Peak email" counts and reads as his */
   var PE = 'Peak email', PE_OWNER = 'Matthew Sharpe';
-  var peName = function () { return me() === PE_OWNER ? 'Your Peak email' : 'Matthew’s Peak email'; };
+  /* 30 Nov 2026 (Matthew: "on the peak desk when someone is emailed automatic it needs to be flagged as me emailing them"): the sender still
+     writes "Peak email" (its skip rules, the blast alerts and STOP depend on it); everything a person reads says Matthew emailed them,
+     old records too (mapped here, never in the data) */
+  var peName = function () { return me() === PE_OWNER ? 'You (automatic email)' : 'Matthew Sharpe (automatic email)'; };
+  var peFirst = function () { return me() === PE_OWNER ? 'you (automatic email)' : 'Matthew (automatic email)'; };
+  var peWhat = function () { return me() === PE_OWNER ? 'your automatic email' : 'Matthew’s automatic email'; };
+  var whoFull = function (n) { return n === PE ? peName() : n; };   /* a name shown in full */
   var peFold = function (T) { var o = {}; Object.keys(T || {}).forEach(function (n) { o[n] = Object.assign({}, T[n]); });
     if (o[PE]) { var a = o[PE_OWNER] || (o[PE_OWNER] = {}); Object.keys(o[PE]).forEach(function (k) { if (typeof o[PE][k] === 'number') a[k] = (a[k] || 0) + o[PE][k]; }); delete o[PE]; }
     return o; };
@@ -722,7 +740,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       $('whoAv').textContent = ''; $('whoAv').appendChild(avatar(j.me.name, 'lg'));
       if (expoOnly()) S.world = 'expo';
       $('brandSub').textContent = expoOnly() ? 'Peak Pickleball · expo leads' : 'Peak Pickleball · sponsors and expo leads';
-      if (S.owner !== 'all' && S.owner !== 'mine' && S.owner !== 'open' && W().owners.indexOf(S.owner) < 0) S.owner = 'all';
+      if (S.owner !== 'all' && S.owner !== 'mine' && S.owner !== 'open' && S.owner !== PE && W().owners.indexOf(S.owner) < 0) S.owner = 'all';
       bar(); if (!then) remember(); (then || draw)();
       jvMount();
     }).catch(function () { if (slim && S.data) { toast('Saved. The screen could not refresh: no connection.', 'Try again', function () { load(then, true); }); return; } loadFail('No connection. Try again when you have signal.'); });
@@ -929,13 +947,14 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   /* whose companies: everyone's, mine, the open ones (nobody's yet), or one person's; kept on this device */
   function ownerBar(into, redraw) {
     var b = el('div', 'ownbar'), ch = el('div', 'chips'); b.appendChild(el('span', 'chiplab', 'Whose'));
-    var R = recs(), cnt = function (f) { return R.filter(function (r) { return f === 'all' || (f === 'mine' ? r.owner === me() : f === 'open' ? !r.owner : r.owner === f); }).length; };
+    var R = recs(), cnt = function (f) { return R.filter(function (r) { return ownerIs(r, f); }).length; };
     var opts = [['all', 'Everyone'], ['open', 'Open']]; if (W().owners.indexOf(me()) >= 0) opts.splice(1, 0, ['mine', 'Mine']);
     opts.forEach(function (o) { var x = el('button', null, o[1]); x.type = 'button'; x.setAttribute('data-owner', o[0]); x.appendChild(el('b', null, String(cnt(o[0])))); x.setAttribute('aria-pressed', String(S.owner === o[0])); x.addEventListener('click', function () { setOwner(o[0], redraw); }); ch.appendChild(x); });
     b.appendChild(ch);
     var sel = el('select'); sel.setAttribute('aria-label', 'One person'); sel.className = 'ownsel';
     var o0 = el('option', null, 'One person…'); o0.value = ''; sel.appendChild(o0);
-    W().owners.forEach(function (n) { var o = el('option', null, n + ' (' + cnt(n) + ')'); o.value = n; sel.appendChild(o); });
+    W().owners.forEach(function (n) { var o = el('option', null, n + ' (' + cnt(n) + ')'); o.value = n; sel.appendChild(o);
+      if (n === PE_OWNER && cnt(PE)) { var q = el('option', null, PE_OWNER + ' (automatic email, open) (' + cnt(PE) + ')'); q.value = PE; sel.appendChild(q); } });
     sel.value = ['all', 'mine', 'open'].indexOf(S.owner) < 0 ? S.owner : '';
     sel.addEventListener('change', function () { setOwner(sel.value || 'all', redraw); }); b.appendChild(sel);
     into.appendChild(b);
@@ -1034,7 +1053,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       b.appendChild(el('span', 'rk', String(i + 1)));
       var nm = el('div'); nm.style.minWidth = '0'; nm.appendChild(el('b', null, r.name)); b.appendChild(nm);
       b.appendChild(el('span', 'pw', x.why[1] + (r.tries ? ' · try ' + Math.min(r.tries + 1, S.data.tries.max) + ' of ' + S.data.tries.max : '')));
-      var sm = el('small'); sm.appendChild(document.createTextNode((r.next && r.next.what && x.why[0] !== 'slate' ? r.next.what + ' · ' : '') + (r.last ? touchName(r.last) + ' ' + relDay(r.last.when) : 'Not contacted yet') + ' · ' + (r.owner ? who(r.owner) : 'Open'))); b.appendChild(sm);
+      var sm = el('small'); sm.appendChild(document.createTextNode((r.next && r.next.what && x.why[0] !== 'slate' ? r.next.what + ' · ' : '') + (r.last ? lastShort(r.last) : 'Not contacted yet') + ' · ' + ownLabel(r))); b.appendChild(sm);
       /* open THIS company's card: the id is read from the button that was pressed (Sixfold's 16 Nov bug opened the wrong one) */
       b.addEventListener('click', function () { var id = b.getAttribute('data-id'); if (!rec(id)) return; if (!S.sel) S.listY = window.scrollY; S.sel = id; draw(); });
       pl.appendChild(b);
@@ -1075,7 +1094,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     var x = P[0], r = x.r, c = el('div', 'nextc h-' + x.why[0]); c.setAttribute('data-blk', 'next'); c.setAttribute('data-id', r.id);
     var top = el('div', 'nxtop'); top.appendChild(el('span', 'nxk', 'Next to reach')); top.appendChild(el('span', 'nxw', x.why[1] + (r.tries ? ' · try ' + Math.min(r.tries + 1, S.data.tries.max) + ' of ' + S.data.tries.max : ''))); c.appendChild(top);
     var nb = el('button', 'nxname', r.name); nb.type = 'button'; nb.setAttribute('data-act', 'nextopen'); nb.addEventListener('click', function () { if (!S.sel) S.listY = window.scrollY; S.sel = r.id; draw(); }); c.appendChild(nb);
-    c.appendChild(el('div', 'nxsub', [r.next && r.next.what && x.cat !== 'new' ? r.next.what : '', r.last ? touchName(r.last) + ' ' + relDay(r.last.when) : 'Not contacted yet', r.owner ? who(r.owner) : 'Open'].filter(Boolean).join(' · ')));
+    c.appendChild(el('div', 'nxsub', [r.next && r.next.what && x.cat !== 'new' ? r.next.what : '', r.last ? lastShort(r.last) : 'Not contacted yet', ownLabel(r)].filter(Boolean).join(' · ')));
     var qb = quickBar(r, null); if (qb) c.appendChild(qb);
     if (!readOnly() && !research()) {
       var ahead = r.next && r.next.date && r.next.date > today(), live = DONE().indexOf(r.stage) < 0;
@@ -1342,7 +1361,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     if (!R.length) { S.sub[S.world + 'leads'] = 'all'; remember(); return draw(); }
     R.forEach(function (x) {
       var r = el('div', 'row'); r.style.cursor = 'default'; r.setAttribute('data-id', x.id); r.appendChild(el('div', 'sc', '–'));
-      var nm = el('div', 'nm'); nm.appendChild(el('b', null, x.name)); nm.appendChild(el('small', null, [isX() ? x.cat : LISTNAME[x.list], STN(x.stage), 'removed by ' + x.by + ', ' + ago(x.at)].filter(Boolean).join(' · '))); r.appendChild(nm);
+      var nm = el('div', 'nm'); nm.appendChild(el('b', null, x.name)); nm.appendChild(el('small', null, [isX() ? x.cat : LISTNAME[x.list], STN(x.stage), 'removed by ' + whoFull(x.by) + ', ' + ago(x.at)].filter(Boolean).join(' · '))); r.appendChild(nm);
       var bb = el('button', 'btn small ghost', 'Bring back'); bb.type = 'button'; bb.addEventListener('click', function () { save('back', { id: x.id }, 'Back on the desk: ' + x.name); }); r.appendChild(bb);
       list.appendChild(r);
     });
@@ -1370,7 +1389,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     d.appendChild(strip(r));
     var peT = (r.touches || []).filter(function (t) { return t.by === PE && t.m === 'email' && t.out === 'sent'; }).sort(function (a, b) { return b.when - a.when; })[0];
     if (peT) { var pn = el('div', 'fuhint penote'); pn.setAttribute('data-pe', '1'); var sm = String(peT.note || '').match(/"([^"]+)"/);
-      pn.textContent = (me() === PE_OWNER ? 'You emailed them' : 'Matthew emailed them') + ' from the Peak email list on ' + when(peT.when) + (sm ? ', “' + sm[1] + '”' : '') + (peT.to ? ', to ' + peT.to : '') + '. Don’t email them again unless they reply; if you call, you can mention it.';
+      pn.textContent = (me() === PE_OWNER ? 'You already emailed them' : 'Matthew already emailed them') + ' (automatic email) on ' + when(peT.when) + (sm ? ', “' + sm[1] + '”' : '') + (peT.to ? ', to ' + peT.to : '') + '. Don’t email them again unless they reply; if you call, you can mention it.' + (ownOpen(r.owner) && me() !== PE_OWNER && W().owners.indexOf(me()) >= 0 ? ' Nobody has taken it on: your call, text or tour makes it yours.' : '');
       d.appendChild(pn); }   /* 23 Nov */
     if (X) d.appendChild(eventsSec(r));
     if (research()) {   /* the research account (2026-11-21): who to reach, the look-up, what she found and where; nothing that reaches anyone */
@@ -1486,12 +1505,18 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     if (r.stageAt) a.appendChild(el('small', null, 'since ' + ago(r.stageAt))).style.color = 'var(--soft)';
     var o = row('Owner'), sel = el('select'); sel.setAttribute('aria-label', 'Owner'); sel.className = 'ownerpick'; o.appendChild(avatar(r.owner));
     var o0 = el('option', null, 'Open (nobody yet)'); o0.value = ''; sel.appendChild(o0);
+    if (r.owner === PE) { o0.textContent = 'Open (' + peWhat() + ' reached them)'; o0.value = PE; }   /* 30 Nov: open, not Matthew's */
     W().owners.forEach(function (n) { var x = el('option', null, n === me() ? n + ' (me)' : n); x.value = n; sel.appendChild(x); });
-    sel.value = r.owner || ''; sel.addEventListener('change', function () { save('owner', { id: r.id, owner: sel.value }, sel.value ? 'Owner: ' + sel.value : 'Open again'); }); o.appendChild(sel);
+    sel.value = r.owner || '';
+    /* 30 Nov (Orangetheory: a seller took it, and 4 seconds later the owner list gave it to the next name down, Matthew Sharpe): a seller
+       handing a company to someone else confirms it first, so a slip of the list never moves it */
+    sel.addEventListener('change', function () { var v = sel.value === PE ? '' : sel.value;
+      if (!isAdmin() && v && v !== me() && !confirm('Give ' + r.name + ' to ' + v + '?\n\nIt becomes theirs and leaves your list. Cancel keeps it as it is.')) { sel.value = r.owner || ''; return; }
+      save('owner', { id: r.id, owner: v }, v ? 'Owner: ' + v : 'Open again'); }); o.appendChild(sel);
     if (research()) sel.disabled = true;
-    if (!r.owner && W().owners.indexOf(me()) >= 0) { var tk = el('button', 'btn small', 'Take it'); tk.type = 'button'; tk.addEventListener('click', function () { save('owner', { id: r.id, owner: me() }, 'It is yours: ' + r.name); }); o.appendChild(tk); }
+    if (ownOpen(r.owner) && W().owners.indexOf(me()) >= 0) { var tk = el('button', 'btn small', 'Take it'); tk.type = 'button'; tk.addEventListener('click', function () { save('owner', { id: r.id, owner: me() }, 'It is yours: ' + r.name); }); o.appendChild(tk); }
     var l = row('Last contact');
-    if (r.last) { var tt = touchTone(r.last), lc = el('span', 'tch h-' + tt[0]); lc.appendChild(icBox(tt[1], 'ti')); lc.appendChild(document.createTextNode(touchName(r.last))); l.appendChild(lc); l.appendChild(el('span', null, when(r.last.when) + ' · ' + r.last.by)); }
+    if (r.last) { var tt = touchTone(r.last), lc = el('span', 'tch h-' + tt[0]); lc.appendChild(icBox(tt[1], 'ti')); lc.appendChild(document.createTextNode(touchName(r.last))); l.appendChild(lc); l.appendChild(el('span', null, when(r.last.when) + ' · ' + whoFull(r.last.by))); }
     else l.appendChild(el('span', null, 'Not contacted yet'));
     if (r.tries && DONE().indexOf(r.stage) < 0) l.appendChild(el('span', 'trytag', r.tries >= S.data.tries.max ? S.data.tries.max + ' of ' + S.data.tries.max + ' tries: no answer' : 'Try ' + (r.tries + 1) + ' of ' + S.data.tries.max));
     var n = row('Next'), late = r.next && r.next.date && r.next.date < today() && DONE().indexOf(r.stage) < 0;
@@ -1537,7 +1562,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     return s;
   }
   function logTouch(r, t, btn) {
-    if (r.owner && r.owner !== me() && !confirm(r.owner + ' owns ' + r.name + '. Log this anyway?\n\n(It stays theirs; change the owner on the card if you are taking it over.)')) return;
+    if (ownedByOther(r) && !confirm(r.owner + ' owns ' + r.name + '. Log this anyway?\n\n(It stays theirs; change the owner on the card if you are taking it over.)')) return;
     if (btn) btn.disabled = true;
     var k = S.data.methods; var body = { id: r.id, m: t.m, out: t.out, note: t.note || '', fu: t.fu || '', fuWhat: t.fuWhat || '' }; if (t.when) body.when = t.when; if (t.tpl) body.tpl = t.tpl;
     var label = TN[t.m + '/' + t.out] || (k[t.m] + ', ' + S.data.outs[t.out]);
@@ -1813,7 +1838,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       var tour = nextTourOf(r), noTour = needsTour(t) && !tour;
       var two = el('div'); two.appendChild(el('label', 'lab', 'Send to')); two.appendChild(who); box.appendChild(two);
       if (noTour) box.appendChild(el('div', 'warnline', 'This one needs the tour time: book a tour first (Tour and proposal, below).'));
-      if (r.owner && r.owner !== me()) box.appendChild(el('div', 'fuhint', r.owner + ' owns ' + r.name + '. What you send is logged under your name.'));
+      if (ownedByOther(r)) box.appendChild(el('div', 'fuhint', r.owner + ' owns ' + r.name + '. What you send is logged under your name.'));
       var o = function () { return opts[+who.value] || opts[0]; };
       var ctx = function () { var x = o(); return { first: x.name ? first(x.name) : 'there', company: r.name, tour: tour ? fmtDay(tour.date) + ' at ' + fmtTime(tour.time) : '', me: first(me()) }; };
       var tx = null, sj = null, bd = null;
@@ -1941,7 +1966,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       box.appendChild(el('div', 'fuhint', B.on ? '{book} turns into your own booking link when it sends: they pick a time on the ' + (isX() ? 'expo tour hours (' + B.xhours : 'sponsor tour hours (' + B.hours) + ') and it lands on this card with you as host.' : 'Booking links turn on once Matthew says go.'));
       var mine = C.mine || {};
       box.appendChild(el('div', 'fuhint', 'Signed: ' + String(mine.sig || me()).split('\n').join(' · ') + (mine.replyto ? ' · replies go to ' + mine.replyto : ' · replies come to ' + FROMN() + ' and show on this card') + '. Change it in More, My email & booking link.'));
-      if (r.owner && r.owner !== me()) box.appendChild(el('div', 'fuhint', r.owner + ' owns ' + r.name + '. What you send is logged under your name.'));
+      if (ownedByOther(r)) box.appendChild(el('div', 'fuhint', r.owner + ' owns ' + r.name + '. What you send is logged under your name.'));
       var acts = el('div', 'acts'), pv = el('button', 'btn small ghost', 'Preview'), sd = el('button', 'btn small', 'Send'), cp = el('button', 'btn small ghost'), mt = el('a', 'btn small ghost');
       pv.type = sd.type = cp.type = 'button'; pv.setAttribute('data-act', 'dmpreview'); sd.setAttribute('data-act', 'dmsend'); cp.setAttribute('data-act', 'dmcopy'); mt.setAttribute('data-act', 'dmmailto');
       cp.appendChild(ic('copy')); cp.appendChild(document.createTextNode('Copy')); mt.appendChild(ic('mail')); mt.appendChild(document.createTextNode('Open in my mail app')); mt.href = '#';
@@ -1965,7 +1990,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
       sd.addEventListener('click', function () {
         var w = who(); if (!w.email) { toast('Pick who it goes to, or type their email.'); return; }
         if (!sj.value.trim() || !bd.value.trim()) { toast('Write the subject and the message first.'); return; }
-        if (r.owner && r.owner !== me() && !confirm(r.owner + ' owns ' + r.name + '. Send anyway? It stays theirs.')) return;
+        if (ownedByOther(r) && !confirm(r.owner + ' owns ' + r.name + '. Send anyway? It stays theirs.')) return;
         if (!confirm((RE ? 'Send this reply to ' : 'Send this email to ') + (w.name ? w.name + ' (' + w.email + ')' : w.email) + ' now? It goes as ' + FROML() + ', signed by you' + (RE ? ', in the same thread as their email.' : '.'))) return;
         var tpn = document.querySelector('.detail .touchp'), fu = tpn && tpn._fuDay ? tpn._fuDay('tpl') : '';
         var dmGo = function (take) { sd.disabled = true; return save('dmsend', Object.assign(body(), { fu: fu, take: !!take })).then(function (j) {
@@ -2056,18 +2081,18 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
           if (dmx.clicks) dd.appendChild(el('small', null, ' · links clicked ' + (dmx.clicks === 1 ? 'once' : dmx.clicks + ' times')));   /* 2026-11-24 */
           body.appendChild(dd); body.appendChild(pr);
         }
-        var sm = el('small', null, x.t.by + (x.t.for && x.t.for !== x.t.by ? ' for ' + first(x.t.for) : '') + ', ' + when(x.t.when) + (x.t.fu ? ' · follow-up set for ' + fmtDay(x.t.fu) : '') + ' · ');
-        var u = el('button', 'lnk', 'Remove'); u.type = 'button'; u.style.fontSize = '12px'; u.addEventListener('click', function () { if (confirm('Remove this ' + touchName(x.t).toLowerCase() + ' from the card? The record keeps it.')) save('touchdel', { id: r.id, k: x.t.k }, 'Removed'); }); if (!research() || (outreach() && x.t.by === me())) sm.appendChild(u); body.appendChild(sm);
+        var sm = el('small', null, whoFull(x.t.by) + (x.t.for && x.t.for !== x.t.by ? ' for ' + first(x.t.for) : '') + ', ' + when(x.t.when) + (x.t.fu ? ' · follow-up set for ' + fmtDay(x.t.fu) : '') + ' · ');
+        var u = el('button', 'lnk', 'Remove'); u.type = 'button'; u.style.fontSize = '12px'; u.addEventListener('click', function () { if (confirm('Remove this ' + touchName(x.t).toLowerCase() + ' from the card? The record keeps it.')) save('touchdel', { id: r.id, k: x.t.k }, 'Removed'); }); if (!x.t.priv && (!research() || (outreach() && x.t.by === me()))) sm.appendChild(u); body.appendChild(sm);   /* 30 Nov: a reply to Matthew's email shows as a plain line, with no Remove */
       } else if (x.k === 'n') {
         body.appendChild(el('div', null, x.n.note));
-        var sm2 = el('small', null, 'Note · ' + x.n.by + ', ' + when(x.n.at) + ' · '), rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.style.fontSize = '12px'; rm.addEventListener('click', function () { if (confirm('Remove this note?')) save('notedel', { id: r.id, nk: x.n.k }, 'Note removed'); }); if (!research()) sm2.appendChild(rm); body.appendChild(sm2);
+        var sm2 = el('small', null, 'Note · ' + whoFull(x.n.by) + ', ' + when(x.n.at) + ' · '), rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.style.fontSize = '12px'; rm.addEventListener('click', function () { if (confirm('Remove this note?')) save('notedel', { id: r.id, nk: x.n.k }, 'Note removed'); }); if (!research()) sm2.appendChild(rm); body.appendChild(sm2);
       } else if (x.k === 'c') {
         body.appendChild(el('b', null, (x.c.do === 'del' ? 'Contact removed: ' : 'Contact edited: ') + x.c.name));
         if (x.c.do === 'del' && x.c.role) body.appendChild(el('div', null, x.c.role));
         (x.c.chg || []).forEach(function (g) { body.appendChild(el('div', 'chg', (FLD[g[0]] || g[0]) + ': ' + (g[1] || '(blank)') + ' → ' + (g[2] || '(cleared)'))); });
-        body.appendChild(el('small', null, x.c.by + ', ' + when(x.c.at)));
+        body.appendChild(el('small', null, whoFull(x.c.by) + ', ' + when(x.c.at)));
       } else {
-        body.appendChild(el('span', null, (x.h.undo ? 'Back to ' : 'Moved to ') + STN(x.h.to) + (x.h.why ? ': ' + x.h.why : ''))); body.appendChild(el('small', null, x.h.by + ', ' + when(x.h.at)));
+        body.appendChild(el('span', null, (x.h.undo ? 'Back to ' : 'Moved to ') + STN(x.h.to) + (x.h.why ? ': ' + x.h.why : ''))); body.appendChild(el('small', null, whoFull(x.h.by) + ', ' + when(x.h.at)));
       }
       tl.appendChild(it);
     });
@@ -2344,7 +2369,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     var nt = tile(main, { key: 'need', fk: 'tours', hue: 'slate', icon: 'clock', title: 'No date yet', n: need.length, note: STN(TOURST()) + ', no time picked', empty: 'Every tour booked has a time.', rows: [] });
     need.forEach(function (r) {
       var c = el('div', 'nrow'); c.setAttribute('data-id', r.id); var nm = el('div', 'nm'); nm.appendChild(el('b', null, r.name));
-      nm.appendChild(el('small', null, [isX() ? r.cat : r.kind, r.owner ? 'owner ' + r.owner : 'open', r.next && r.next.what ? 'Next: ' + (r.next.date ? fmtDay(r.next.date) + ', ' : '') + r.next.what : ''].filter(Boolean).join(' · '))); c.appendChild(nm);
+      nm.appendChild(el('small', null, [isX() ? r.cat : r.kind, r.owner && r.owner !== PE ? 'owner ' + r.owner : 'open', r.next && r.next.what ? 'Next: ' + (r.next.date ? fmtDay(r.next.date) + ', ' : '') + r.next.what : ''].filter(Boolean).join(' · '))); c.appendChild(nm);
       var acts = el('div', 'seg'), pk = el('button', 'btn small', 'Pick a time'), op = el('button', null, 'Open the card'); pk.type = op.type = 'button'; pk.setAttribute('data-act', 'picktime');
       pk.addEventListener('click', function () { var sh = sheet('Book a tour: ' + r.name); tourForm(r, sh.box, 'Book it', function () { sh.close(); }); });
       op.addEventListener('click', function () { openRec(r); }); acts.appendChild(pk); acts.appendChild(op); c.appendChild(acts);
@@ -2443,7 +2468,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   function tourCard(t, mode) {
     var r = rec(t.lead) || { name: 'A removed company', stage: '' }, c = el('div', 'card');
     c.appendChild(el('h3', null, fmtDay(t.date) + ', ' + fmtTime(t.time) + ' · ' + r.name));
-    c.appendChild(el('small', null, [t.who ? 'Coming: ' + t.who : '', t.email || '', t.mins ? t.mins + ' min' : '', t.note, 'booked by ' + t.by].filter(Boolean).join(' · ')));
+    c.appendChild(el('small', null, [t.who ? 'Coming: ' + t.who : '', t.email || '', t.mins ? t.mins + ' min' : '', t.note, 'booked by ' + whoFull(t.by)].filter(Boolean).join(' · ')));
     if (t.src === 'link') { var lt = el('span', 'tag good', 'Booked from ' + (t.host ? t.host + '’s link' : 'the general link' + (mode === 'up' ? ', no host yet' : ''))); lt.setAttribute('data-src', 'link'); c.appendChild(lt); }
     if (mode === 'up') { var tl = tmLine(t, r); if (tl) c.appendChild(tl); }
     if (mode === 'done') { var pl = el('span', 'pill o-' + t.out, t.out === 'toured' ? 'Toured' : 'Did not show'); pl.style.marginLeft = '8px'; c.appendChild(pl); }
@@ -2787,10 +2812,10 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
      went, their words and files, Reply (the Inbox's), his Outcome line (dated, never changed), Send to the Inbox (one person or anyone, with
      a note) and, once sent, Bring back. ---- */
   var myOn = function () { return !!(S.data && S.data.myleads); };
-  var VIAK = { sent: 'the Peak email', deskmail: 'a desk email', tourmail: 'a tour confirmation' };
+  var VIAK = { sent: 'Matthew’s automatic email', deskmail: 'a desk email', tourmail: 'a tour confirmation' };
   var viaText = function (v) {
     if (!v || v.k === 'none') return 'Not an answer to anything Peak Partnerships sent them.';
-    var what = v.k === 'sent' ? 'your Peak email' + (v.l ? ' (' + (v.l === 'expo' ? 'expo list' : 'sponsor list') + ')' : '') : (v.k === 'deskmail' ? (v.by === me() ? 'your desk email' : v.for && v.for === me() ? 'the desk email ' + v.by + ' sent for you' : 'a desk email from ' + v.by) : (v.by === me() ? 'your tour confirmation' : 'a tour confirmation from ' + v.by));
+    var what = v.k === 'sent' ? 'your automatic email' + (v.l ? ' (' + (v.l === 'expo' ? 'expo list' : 'sponsor list') + ')' : '') : (v.k === 'deskmail' ? (v.by === me() ? 'your desk email' : v.for && v.for === me() ? 'the desk email ' + v.by + ' sent for you' : 'a desk email from ' + v.by) : (v.by === me() ? 'your tour confirmation' : 'a tour confirmation from ' + v.by));
     return 'Answers ' + what + (v.subject ? ' “' + v.subject + '”' : '') + ', sent ' + when(v.at) + (v.how === 'card' && v.to ? ' to ' + v.to + ' (the same company)' : '') + '.';
   };
   var ocText = function (o) { return o.st + (o.amount != null ? ', $' + Number(o.amount).toLocaleString('en-US') : '') + (o.note ? ': ' + o.note : '') + ' (' + when(o.at) + ')'; };
@@ -2945,7 +2970,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
   function alertsCard(g) {
     var A = (S.data && S.data.alerts) || { devices: [] }, c = el('div', 'card info'); c.setAttribute('data-set', 'alerts'); g.appendChild(c);
     c.appendChild(el('h3', null, 'Alerts'));
-    c.appendChild(el('p', 'soft', 'A notice on your phone or computer when an email comes in, so nobody has to keep looking. Replies on the companies you own come to you. Replies to the Peak email and new emails in the Inbox come to everyone with New Inbox mail on. STOP replies, bounces and out-of-office replies send no alert. Each device is turned on by itself.'));
+    c.appendChild(el('p', 'soft', 'A notice on your phone or computer when an email comes in, so nobody has to keep looking. Replies on the companies you own come to you. Replies to Matthew’s automatic emails and new emails in the Inbox come to everyone with New Inbox mail on. STOP replies, bounces and out-of-office replies send no alert. Each device is turned on by itself.'));
     var st = el('div', 'tmline'); c.appendChild(st);
     var row = el('div', 'seg'), on = el('button', null, 'Turn on alerts on this device'); on.type = 'button'; on.setAttribute('data-act', 'pushon'); row.appendChild(on);
     var tst = el('button', null, 'Send me a test alert'); tst.type = 'button'; tst.setAttribute('data-act', 'pushtest'); row.appendChild(tst); c.appendChild(row);
@@ -2954,7 +2979,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     (A.devices || []).forEach(function (d) { var x = el('div', 'tmline', d.device + ' · on since ' + ago(d.at) + (d.ok ? ' · last alert ' + ago(d.ok) : '')); var rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.addEventListener('click', function () { api('pushunsub', { id: d.id }).then(function () { load(function () { draw(); }, true); }); }); x.appendChild(rm); devs.appendChild(x); });
     var f = el('div', 'form'); c.appendChild(f);
     var box = function (k, label, val) { var lb = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!val; cb.setAttribute('data-al', k); lb.appendChild(cb); lb.appendChild(document.createTextNode(' ' + label)); lb.style.cssText = 'display:block;margin:6px 0;font-size:13.5px'; f.appendChild(lb); return cb; };
-    var cMine = box('mine', 'Replies on my companies', A.mine), cIn = box('inbox', 'New Inbox mail (replies to the Peak email, and new emails to partnerships@)', A.inbox);
+    var cMine = box('mine', 'Replies on my companies', A.mine), cIn = box('inbox', 'New Inbox mail (replies to Matthew’s automatic emails, and new emails to partnerships@)', A.inbox);
     var cMail = box('email', 'Also email me a short heads-up' + (A.addr ? ' at ' + A.addr : ' (set your own email under “Replies to my emails go to” first)') + ': only “Acme Corp replied, open the desk”, never the email itself; at most one every 10 minutes', A.email);
     if (!A.addr && !A.email) cMail.disabled = true;
     var cQ = box('quiet', 'Quiet hours, 9 pm to 7 am Mountain (held and sent at 7)', A.quiet);
@@ -3146,7 +3171,7 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     /* the end-of-day email: OFF until it is turned on here */
     var E = S.data.eod || { on: false, to: [] }, c = el('div', 'card info'); c.setAttribute('data-set', 'eod'); g.appendChild(c);
     c.appendChild(el('h3', null, 'End-of-day email'));
-    c.appendChild(el('p', 'soft', 'Like Sixfold’s report: who did what today (calls, emails, texts, tours, proposals, signed, for both lists), the follow-ups due on the next working day, and the replies and bookings the Peak email sender brought in. It goes at 6 pm Colorado time, Monday to Friday, from the server’s own mailbox. Nothing goes out while it is Off.'));
+    c.appendChild(el('p', 'soft', 'Like Sixfold’s report: who did what today (calls, emails, texts, tours, proposals, signed, for both lists), the follow-ups due on the next working day, and the replies and bookings Matthew’s automatic emails brought in. It goes at 6 pm Colorado time, Monday to Friday, from the server’s own mailbox. Nothing goes out while it is Off.'));
     var st = { on: !!E.on }, seg = el('div', 'seg'); [['off', 'Off'], ['on', 'On']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-eod', o[0]); b.addEventListener('click', function () { st.on = o[0] === 'on'; paint(); }); seg.appendChild(b); });
     var paint = function () { [].forEach.call(seg.children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-eod') === 'on') === st.on)); }); };
     c.appendChild(seg); paint();
@@ -3237,10 +3262,10 @@ pre.eodpre{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line
     var MN2 = mailNums(); if (MN2) { d.appendChild(el('h2', null, P2.label + ': emails sent and what happened to them')); var tw3 = el('div', 'tw'); tw3.appendChild(mailTable(MN2)); d.appendChild(tw3); d.appendChild(el('p', 'soft', 'Opens are rough (Apple Mail high, Outlook low); clicks are the reliable number. Desk emails: clicked includes the booking link.')); }
     var sec = function (title, rows, cols) { d.appendChild(el('h2', null, title)); if (!rows.length) { d.appendChild(el('p', 'soft', 'None.')); return; } var tb = el('table'), hh = el('tr'); cols.forEach(function (c) { hh.appendChild(el('th', c[1] ? 'n' : null, c[0])); }); tb.appendChild(hh); rows.forEach(function (r) { var tr = el('tr'); r.forEach(function (v, i) { tr.appendChild(el('td', cols[i][1] ? 'n' : null, v)); }); tb.appendChild(tr); }); d.appendChild(tb); };
     sec('Tours coming up', upTours().map(function (x) { return [fmtDay(x.date) + ', ' + fmtTime(x.time), (rec(x.lead) || {}).name || '', x.who || '']; }), [['When'], [X ? 'Organisation' : 'Company'], ['Who']]);
-    sec(X ? 'Quotes out' : 'Proposals out', R.filter(function (r) { return r.stage === WAIT(); }).map(function (r) { return [r.name, relDay(r.stageAt), r.owner || 'Open', money(valueOf(r))]; }), [[X ? 'Organisation' : 'Company'], ['Sent'], ['Owner'], ['Value', 1]]);
+    sec(X ? 'Quotes out' : 'Proposals out', R.filter(function (r) { return r.stage === WAIT(); }).map(function (r) { return [r.name, relDay(r.stageAt), ownOpen(r.owner) ? 'Open' : r.owner, money(valueOf(r))]; }), [[X ? 'Organisation' : 'Company'], ['Sent'], ['Owner'], ['Value', 1]]);
     if (X) sec('Booked', R.filter(function (r) { return r.stage === 'booked'; }).map(function (r) { return [r.name, r.booked && r.booked.date ? fmtDay(r.booked.date) : '', money(valueOf(r))]; }), [['Organisation'], ['Event'], ['Rental', 1]]);
     else sec('Signed', R.filter(function (r) { return r.stage === 'signed'; }).map(function (r) { return [r.name, r.signed ? fmtYear(addMonths(r.signed.start, r.signed.months)) : '', money(valueOf(r))]; }), [['Company'], ['Renews'], ['A year', 1]]);
-    sec('Follow-ups due and coming', R.filter(function (r) { return r.next && r.next.date && DONE().indexOf(r.stage) < 0; }).sort(function (a, b) { return a.next.date.localeCompare(b.next.date); }).slice(0, 30).map(function (r) { return [(r.next.date < today() ? 'Late: ' : '') + fmtDay(r.next.date), r.name, r.next.what || '', STN(r.stage), r.owner || 'Open']; }), [['Due'], [X ? 'Organisation' : 'Company'], ['What'], ['Stage'], ['Owner']]);
+    sec('Follow-ups due and coming', R.filter(function (r) { return r.next && r.next.date && DONE().indexOf(r.stage) < 0; }).sort(function (a, b) { return a.next.date.localeCompare(b.next.date); }).slice(0, 30).map(function (r) { return [(r.next.date < today() ? 'Late: ' : '') + fmtDay(r.next.date), r.name, r.next.what || '', STN(r.stage), ownOpen(r.owner) ? 'Open' : r.owner]; }), [['Due'], [X ? 'Organisation' : 'Company'], ['What'], ['Stage'], ['Owner']]);
     sec('Best not contacted yet', R.filter(function (r) { return r.stage === 'new' && (X || r.list === 'new'); }).sort(best).slice(0, 12).map(function (r) { return [r.name, (X ? r.cat : r.kind) || '', X ? 'Priority ' + r.pri : String(r.score)]; }), [[X ? 'Organisation' : 'Company'], [X ? 'Category' : 'Kind'], [X ? 'Priority' : 'Score', 1]]);
     main.appendChild(d);
   }

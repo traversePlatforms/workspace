@@ -175,14 +175,16 @@ function inLanes(array $all): array {
         $lane = 'inbox'; $why = ''; $held = '';
         if (!$via) $why = 'unknown';
         elseif (($via['own'] ?? '') === 'me') {
-            /* already being handled by someone else before any Send to the Inbox: it stays in the Inbox */
+            /* 30 Nov (Matthew: "Make sure any responses to automated emails come to me and can only be viewed and responded to by me. I am
+               making percentages on those sales brought in."): the old exception (someone else had already claimed, replied to or marked one
+               of its emails answered before My leads began, so it stayed in the Inbox) is gone; those are his too. $held is still worked out
+               for the record (laneHeld) but no longer moves it. Only his own Send to the Inbox puts one in front of the others. */
             foreach ($L as $R) {
                 if (!empty($R['claim']) && !inIsOwner((string) $R['claim']['by']) && (int) $R['claim']['at'] < $rel0) $held = (string) $R['claim']['by'];
                 foreach ($R['replies'] ?? [] as $x) if (!empty($x['ok']) && !inIsOwner((string) $x['by']) && (int) $x['at'] < $rel0) $held = (string) $x['by'];
                 if (!empty($R['answered']) && !inIsOwner((string) $R['answered']['by']) && (int) $R['answered']['at'] < $rel0) $held = (string) $R['answered']['by'];
             }
-            if ($held !== '') $why = 'held';
-            else { $last = $ev ? $ev[count($ev) - 1] : null; if ($last && $last['t'] === 'toin') $why = 'sent'; else $lane = 'me'; }
+            $last = $ev ? $ev[count($ev) - 1] : null; if ($last && $last['t'] === 'toin') $why = 'sent'; else $lane = 'me';
         }
         $rel = null; if ($why === 'sent') $rel = $ev[count($ev) - 1];
         foreach ($L as $R) $o[(string) $R['iid']] = ['lane' => $lane, 'why' => $why, 'held' => $held, 'rel' => $rel, 'ev' => $ev, 'via' => $via, 'first' => (string) $F['iid'], 'thread' => array_map(fn($y) => (string) $y['iid'], $L)];
@@ -210,17 +212,33 @@ function inPrivHit(?array $mail, array $P): bool {
     if (!is_array($mail)) return false;
     return ((string) ($mail['mid'] ?? '') !== '' && isset($P['m'][(string) $mail['mid']])) || ((string) ($mail['imid'] ?? '') !== '' && isset($P['i'][strtolower((string) $mail['imid'])]));
 }
-/** a card without Matthew's My-leads emails: their touches, his desk emails answering them and those emails' touches */
+/** a card without Matthew's My-leads emails: their touches, his desk emails answering them and those emails' touches.
+    30 Nov: their reply is not simply gone: the others see a line with no words ("Replied to Matthew's email. Matthew is handling it"), so
+    nobody reaches out over it. The line has its own key (a Remove on it finds nothing) and no ref. A reply logged with no email kept (the
+    sender's older "the reply is in Matthew's Peak Outlook" and unsubscribe-link touches, by "Peak email") is a reply to his email too. */
+function inStub(array $t): array {
+    $stop = !empty($t['mail']['stop']) || stripos((string) ($t['note'] ?? ''), 'asked not to be emailed again') !== false || stripos((string) ($t['note'] ?? ''), 'unsubscribe') !== false;
+    return ['k' => 'p' . substr(sha1((string) ($t['k'] ?? '') . '|priv'), 0, 9), 'm' => 'email', 'out' => 'replied', 'when' => (int) ($t['when'] ?? 0), 'by' => (string) ($t['by'] ?? ''), 'auto' => 1, 'priv' => 1,
+        'note' => $stop ? 'Asked not to be emailed again, in answer to Matthew’s email. No more emails.' : 'Replied to Matthew’s email. Matthew is handling it: please don’t reach out to them about it.'];
+}
 function inCardHide(array $R, array $P): array {
-    if (!$P['m'] && !$P['i'] && !$P['r']) return $R;
     $refs = [];
     foreach ($R['dmails'] ?? [] as $ref => $d) if (inPrivHit(is_array($d['re'] ?? null) ? $d['re'] : null, $P)) { $refs[(string) $ref] = 1; unset($R['dmails'][$ref]); }
-    $n0 = count($R['touches'] ?? []);
-    if (isset($R['touches'])) $R['touches'] = array_filter($R['touches'], fn($t) => !inPrivHit(is_array($t['mail'] ?? null) ? $t['mail'] : null, $P) && !isset($P['r'][(string) ($t['ref'] ?? '')]) && !isset($refs[(string) ($t['ref'] ?? '')]));
+    $hid = 0;
+    if (isset($R['touches'])) {
+        $o = [];
+        foreach ($R['touches'] as $t) {
+            $mail = is_array($t['mail'] ?? null) ? $t['mail'] : null; $ref = (string) ($t['ref'] ?? '');
+            if (isset($refs[$ref])) { $hid++; continue; }   /* his own desk reply to one of them */
+            if (inPrivHit($mail, $P) || ($ref !== '' && isset($P['r'][$ref])) || (!$mail && ($t['m'] ?? '') === 'email' && ($t['out'] ?? '') === 'replied' && (string) ($t['by'] ?? '') === PE_BY)) { $hid++; $o[] = inStub($t); continue; }
+            $o[] = $t;
+        }
+        $R['touches'] = $o;
+    }
     /* the sender's "They replied to the email: answer them" follow-up (set before My leads began) goes with the reply it was for, unless a
        reply the others can see is left on the card */
-    if (count($R['touches'] ?? []) < $n0 && (string) ($R['next']['by'] ?? '') === 'Peak email' && str_starts_with((string) ($R['next']['what'] ?? ''), 'They replied to the email')) {
-        $vis = false; foreach ($R['touches'] as $t) if (($t['out'] ?? '') === 'replied') $vis = true;
+    if ($hid && (string) ($R['next']['by'] ?? '') === 'Peak email' && str_starts_with((string) ($R['next']['what'] ?? ''), 'They replied to the email')) {
+        $vis = false; foreach ($R['touches'] as $t) if (($t['out'] ?? '') === 'replied' && empty($t['priv'])) $vis = true;
         if (!$vis) $R['next'] = null;
     }
     return $R;
@@ -765,11 +783,15 @@ function alEdit(callable $fn) {
     finally { flock($lk, LOCK_UN); fclose($lk); }
 }
 /** a reply was put on a card (deskReplied): alert its owner, or the Inbox watchers when it answers a blast. Never for STOP. */
-function deskAlertReply(string $w, array $R, string $ref, string $mine = ''): void {
+function deskAlertReply(string $w, array $R, string $ref, string $mine = '', bool $blast = false): void {
     try {
         $id = (string) ($R['id'] ?? ''); $name = trim((string) ($R['name'] ?? '')) ?: 'A company';
+        /* 30 Nov: a seller owns the card (they took it after the automatic email, before this reply): Matthew alone is told, and that they own it */
+        $own = (string) ($R['owner'] ?? ''); $sel = !ownerOpen($own) && !inIsOwner($own) ? ' · ' . $own . ' owns the card' : '';
         /* one of Matthew's My leads (2026-11-24): he alone is told, and it opens there */
-        if ($mine !== '') { alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied (My leads)', './#myleads/' . $mine, inOwnerWho()); return; }
+        if ($mine !== '') { alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied (My leads)' . $sel, './#myleads/' . $mine, inOwnerWho()); return; }
+        /* 30 Nov: a reply to his automatic email with no email kept (his Outlook): his alone too (it used to go to everyone) */
+        if ($blast) { alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied to your automatic email' . $sel, './#card/' . $w . '/' . $id, inOwnerWho()); return; }
         alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied', './#card/' . $w . '/' . $id, alRecipients('reply', (string) ($R['owner'] ?? '')));
     } catch (Throwable $e) { error_log('peak desk alert: ' . $e->getMessage()); }
 }

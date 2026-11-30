@@ -314,7 +314,8 @@ try {
   ok((await sv('emailed', { world: 'sponsor', id: 'zzzzzzzzzz', to: 'a@example.com' }))._status === 404 && (await sv('emailed', { world: 'sponsor', id: EM.id, to: 'not-an-email' }))._status === 400, 'a wrong company or address is refused');
   ok((await sv('emailreply', { world: 'sponsor', id: EM.id, from: 'Pat', note: 'Interested, call me', ref: 'r-1' })).ok, 'emailreply logs the reply');
   D = await b('data'); em = find('sponsor', EM.id);
-  ok(em.last.out === 'replied' && em.next.date === today() && /replied/.test(em.next.what), 'a reply: a touch (replied) and a follow-up today, so it shows on Today');
+  ok(em.last.out === 'replied' && em.last.priv === 1 && !/Interested, call me/.test(JSON.stringify(em)) && /Matthew is handling it/.test(em.last.note) && !em.next && em.owner === 'Matthew Sharpe', '30 Nov: a reply to the automatic email is Matthew’s: a seller sees only “Replied to Matthew’s email. Matthew is handling it”, no words and no follow-up to answer them; the company becomes Matthew’s' + (em.owner === 'Matthew Sharpe' ? '' : JSON.stringify({ last: em.last, next: em.next, owner: em.owner })));
+  { const emA = (await a('data')).sponsor.recs.find((r) => r.id === EM.id); ok(emA.last.priv === 1 && !/Interested, call me/.test(JSON.stringify(emA)), 'nor another admin (only Matthew’s own login sees their words)'); }
   ok((await sv('touch', { world: 'sponsor', id: EM.id, m: 'call', out: 'talked' }))._status === 401, 'the key only opens the two email actions');
   const cli = JSON.parse(php(['emailed', 'sponsor', NEW[22].id, 'x@example.com', 'Hello']));
   ok(cli.ok && cli.stage === 'emailed', 'the same from the command line (php desk.php emailed sponsor <id> <to> [subject])');
@@ -344,6 +345,38 @@ try {
   ok(lines('events.log').every((l) => { try { JSON.parse(l); return true; } catch { return false; } }), 'every log line is whole JSON');
 
   /* ---- 2026-11-18: the Sixfold tools ---- */
+  console.log('Matthew’s automatic emails (30 Nov: shown as Matthew emailing them; a seller who reaches out after one takes the company)');
+  {
+    const L5 = seed.leads.filter((l) => l.list === 'local'), AE = L5[140], AP = L5[141], AT = L5[142], AR = L5[143], AO = L5[144];
+    globalThis.__AEUI = L5[145];
+    const st = (code, extra) => execFileSync('php', ['-r', 'require getenv("STORE"); ' + code], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ...extra } });
+    const peOwn = (id) => st('commit("sponsor", [rowOwner("sponsor", getenv("ID"), "Peak email", "Peak email", time())]); echo "ok";', { ID: id });
+    for (const [l, i] of [[AE, 1], [AP, 2], [AT, 3], [AR, 4], [AO, 5], [globalThis.__AEUI, 6]]) await sv('emailed', { world: 'sponsor', id: l.id, to: 'owner' + i + '@autotest.com', subject: 'Partnering with Peak Pickleball', ref: 'pm-ae' + i });
+    [AP, AT, AR, globalThis.__AEUI].forEach((l) => peOwn(l.id));
+    await c2('owner', { world: 'sponsor', id: AO.id, owner: 'Second Seller' });
+    D = await b('data');
+    ok(find('sponsor', AE.id).owner === '' && find('sponsor', AP.id).owner === 'Peak email' && find('sponsor', AP.id).last.by === 'Peak email', 'the stored data is unchanged: the sender still writes "Peak email" (old records too; the page maps it)');
+    let r = await b('touch', { world: 'sponsor', id: AE.id, m: 'email', out: 'sent' });
+    ok(r.ok && r.owner === 'Test Seller', 'a seller emails a company nobody owns after the automatic email (no reply): it becomes theirs');
+    r = await b('touch', { world: 'sponsor', id: AP.id, m: 'email', out: 'sent' });
+    ok(r.ok && r.owner === 'Test Seller', 'a company "owned" by Peak email (old record) counts as open: the seller’s email makes it theirs');
+    r = await b('owner', { world: 'sponsor', id: AT.id, owner: 'Test Seller' });
+    ok(r.ok && (await b('data')).sponsor.recs.find((x) => x.id === AT.id).owner === 'Test Seller', 'Take it works on a Peak email company');
+    r = await b('tour', { world: 'sponsor', id: AR.id, date: later(4), time: '10:00', who: 'Jo' });
+    ok(r.ok && (await b('data')).sponsor.recs.find((x) => x.id === AR.id).owner === 'Test Seller', 'a seller booking a tour on a Peak email company takes it too');
+    r = await b('touch', { world: 'sponsor', id: AO.id, m: 'email', out: 'sent' });
+    ok(r.ok && r.owner === 'Second Seller', 'a company another seller owns stays theirs when someone else reaches out after the automatic email');
+    r = await a('owner', { world: 'sponsor', id: AE.id, owner: 'Test Admin' }); r = await b('touch', { world: 'sponsor', id: AE.id, m: 'email', out: 'sent' });
+    ok(r.ok && r.owner === 'Test Admin', 'and one given to someone by hand stays theirs');
+    await a('owner', { world: 'sponsor', id: AE.id, owner: 'Test Seller' });
+    ok((await sv('emailed', { world: 'sponsor', id: AE.id, to: 'owner1@autotest.com', ref: 'pm-ae1b' })).ok && (await b('data')).sponsor.recs.find((x) => x.id === AE.id).owner === 'Test Seller', 'a later automatic email never takes a company back from the seller');
+    /* the emails' numbers are Matthew's (30 Nov): an admin's data has them, a seller's has none, also in the slim answer after a save */
+    const DA = await a('data'), DS = await b('data'), DE = await ex('data');
+    const have = {}; for (const w of ['sponsor', 'expo']) { have[w] = {}; DS[w].recs.forEach((q) => { have[w][q.id] = q._h; }); }
+    const SL = await b('data', { have, seedv: DS.seedv });
+    ok(DA.sponsor.mail && DA.expo.mail && DA.sponsor.mail.month && !('mail' in DS.sponsor) && !('mail' in DS.expo) && !('mail' in SL.sponsor) && !('mail' in SL.expo) && !('mail' in DE.expo), 'the email numbers go to an admin’s page only: a seller’s data (full or slim) and the expo account’s have no "mail"');
+  }
+
   console.log('Message templates (Sixfold’s)');
   D = await b('data');
   const ST6 = D.sponsor.templates, XT6 = D.expo.templates;
@@ -592,9 +625,11 @@ try {
   const bk = JSON.parse(execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); echo json_encode(deskBooked("sponsor", getenv("ID"), getenv("DAY"), "10:00", "Jordan", "", "Peak email", "book-1"));'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ID: NEW[23].id, DAY: later(3) } }));
   await b('owner', { world: 'sponsor', id: LOC[11].id, owner: 'Test Seller' }); await b('next', { world: 'sponsor', id: LOC[11].id, date: D.nextBiz, what: 'call about spring' });
   ok(/not sent: it is off/.test(eod([])) && !existsSync(MAILF), 'off by default: the hourly run sends nothing');
+  execFileSync('php', ['-r', 'require getenv("STORE"); commit("sponsor", [rowNext("sponsor", getenv("ID"), ["date" => getenv("DAY"), "what" => "answer the blast"], "Peak email", time())]);'], { env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ID: globalThis.__AEUI.id, DAY: D.nextBiz } });
   const dry = eod(['--dry-run']);
+  ok(new RegExp('  Matthew Sharpe \\(automatic email\\): [^\\n]*' + globalThis.__AEUI.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(dry) && !/Peak email/.test(dry) && /Nothing from Matthew’s automatic emails today|Emails sent: /.test(dry), '30 Nov: the end-of-day email says Matthew where it said Peak email (a follow-up on a Peak email company is under "Matthew Sharpe (automatic email)")');
   ok(/WHO DID WHAT TODAY/.test(dry) && /Test Seller: \d+ calls? \(\d+ voicemails?\), \d+ emails?/.test(dry) && /FOLLOW-UPS DUE/.test(dry) && new RegExp(LOC[11].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\(call about spring\\)').test(dry), 'what it says: who did what today, the follow-ups due next working day');
-  ok(/FROM THE PEAK EMAIL SENDER TODAY/.test(dry) && /Replies: [1-9]/.test(dry) && /Times booked: 1/.test(dry) && /Bounced: [1-9]/.test(dry) && bk.ok, 'and the replies, bookings and bounces from the email sender');
+  ok(/MATTHEW’S AUTOMATIC EMAILS TODAY/.test(dry) && /Replies: \d/.test(dry) && !/Interested, call me/.test(dry) && /Times booked: 1/.test(dry) && /Bounced: [1-9]/.test(dry) && bk.ok, 'and the replies, bookings and bounces from the email sender');
   ok((await b('settings', { on: true, to: ['x@example.com'] }))._status === 403 && (await a('settings', { on: true, to: [] })).error === 'Add at least one email before turning it on.' && (await a('settings', { on: false, to: ['not an email'] })).error === '“not an email” does not look like an email.', 'only an admin turns it on, with real emails');
   ok((await a('eodpreview'))?.text && (await b('eodpreview'))._status === 403 && (await cc('eodpreview')).ok && (await cc('settings', { on: false, to: [] }))._status === 403, 'the preview: admins (Claude Check may look, never save)');
   ok((await a('settings', { on: true, to: ['team@example.com', 'brandon@example.com'] })).ok && (await a('data')).eod.on && !(await b('data')).eod, 'the admin turns it on for two people; sellers never see the setting');
@@ -887,9 +922,10 @@ try {
     cl = await fetch(evl[0].replace('rental', 'evil'), { redirect: 'manual' });
     ok(cl.status === 302 && cl.headers.get('location') === 'https://peakpickleball.us/' && lines('book-events.log').filter((l) => JSON.parse(l).t === 'click').length === 1, 'an altered link goes to Peak’s own site (no open redirect) and is not logged');
     writeFileSync(join(LD, 'book-events.log'), JSON.stringify({ t: 'click', ref: dref, l: 'aaaaaaaa', bot: 0, at: Math.floor(Date.now() / 1000) }) + '\n', { flag: 'a' });
-    D = await b('data'); const dmc = find('expo', XE.id).dmails.find((x) => x.ref === dref);
-    ok(dmc && dmc.clicks === 1 && D.expo.mail && D.expo.mail.month.desk.sent >= 2 && D.expo.mail.month.desk.clicked >= 1 && D.expo.mail.week.desk.sent >= 1, 'a person’s click counts on the card and in the desk’s email numbers (week and month) ' + JSON.stringify(D.expo.mail.month.desk));
-    ok(D.expo.mail.month.tour && D.sponsor.mail.month.out && typeof D.sponsor.mail.month.out.opened === 'number' && typeof D.sponsor.mail.week.out.clicked === 'number', 'the Peak email lists and tour confirmations have numbers for both periods too');
+    D = await b('data'); const DMA = await a('data');   /* the email numbers: an admin's page only (30 Nov) */
+    const dmc = find('expo', XE.id).dmails.find((x) => x.ref === dref);
+    ok(dmc && dmc.clicks === 1 && DMA.expo.mail && DMA.expo.mail.month.desk.sent >= 2 && DMA.expo.mail.month.desk.clicked >= 1 && DMA.expo.mail.week.desk.sent >= 1, 'a person’s click counts on the card and in the desk’s email numbers (week and month) ' + JSON.stringify(DMA.expo.mail.month.desk));
+    ok(DMA.expo.mail.month.tour && DMA.sponsor.mail.month.out && typeof DMA.sponsor.mail.month.out.opened === 'number' && typeof DMA.sponsor.mail.week.out.clicked === 'number', 'the Peak email lists and tour confirmations have numbers for both periods too');
     /* 2026-11-20: a tour confirmation gets the same open image while that setting is on; the tour shows "opened"; Outbox counts it from book-events.log */
     r = await c2('tour', { world: 'expo', id: XE.id, date: later(9), time: '11:30', who: 'Lee Expo', email: 'lee@example.com', mail: true });
     m = mimeParts(GM.sent[GM.sent.length - 1]); const tpx = ((m.html.match(/<img src="([^"]+)"/) || [])[1] || '').replace(/&amp;/g, '&');
@@ -1076,13 +1112,17 @@ try {
       ok((await b('myset', { sig: 'Test Seller\nPeak Pickleball\n(719) 555-0100', replyto: 'seller@example.com' })).ok && (await b('data')).alerts.email === true, 'saving the signature keeps the alert settings');
       ok((await cc('alertset', { inbox: false }))._status === 403 && (await cc('alerttest', {}))._status === 403, 'Claude Check changes no alert setting');
       /* who gets what */
-      const dReply = (id, ref, extra = '') => inject('echo json_encode(deskReplied("sponsor", getenv("CID"), "Jo", "x", "Peak email", getenv("REF"), ' + (extra || 'false') + ', []));', { CID: id, REF: ref });
+      /* 30 Nov: these replies carry their email (in the Inbox, answering nobody's email in particular), so the team's routing applies; a reply to
+         Matthew's automatic email is his alone (below, and My leads) */
+      const dReply = (id, ref, extra = '') => inject('echo json_encode(deskReplied("sponsor", getenv("CID"), "Jo", "x", "Peak email", getenv("REF"), ' + (extra || 'false') + ', ["mid" => "AAMk-" . getenv("REF"), "from" => "jo@x.com", "text" => "x"]));', { CID: id, REF: ref });
       dReply(EO.id, 'reply:al-owned');
       let Q = queue(); ok(Q.length === 1 && Q[0].who === 'Test Seller' && Q[0].text === EO.name + ' replied' && Q[0].url === './#card/sponsor/' + EO.id, 'a reply on a card Test Seller owns: only Test Seller is alerted, and the tap opens that card');
       dReply(EB.id, 'reply:al-blast');
       Q = queue(); const qb = Q.filter((x) => x.k === 'rp:reply:al-blast').map((x) => x.who).sort();
       const ADM = (await a('data')).me.name;
-      ok(qb.join('|') === [ADM, 'Second Seller', 'Test Seller'].sort().join('|'), 'a reply to a blast (nobody owns the card): everyone with New Inbox mail on (' + qb.join(', ') + ')');
+      ok(qb.join('|') === [ADM, 'Second Seller', 'Test Seller'].sort().join('|'), 'a reply in the Inbox on a card nobody owns (not to Matthew’s email): everyone with New Inbox mail on (' + qb.join(', ') + ')');
+      inject('echo json_encode(deskReplied("sponsor", getenv("CID"), "Jo", "x", "Peak email", "reply:al-pe", false, []));', { CID: EB.id });
+      ok(!queue().some((x) => x.k === 'rp:reply:al-pe' && x.who !== 'Matthew Sharpe'), '30 Nov: a reply to Matthew’s automatic email alerts nobody but Matthew (it used to go to everyone)'); Q = queue();
       dReply(EB.id, 'reply:al-blast'); ok(queue().length === Q.length, 'the same reply again: no second alert');
       dReply(EB.id, 'reply:al-stop', 'true');
       inject('echo json_encode(deskBounced("sponsor", getenv("CID"), "gone@x.com", "", "Peak email", "bounce:al"));', { CID: EB.id });
@@ -1129,7 +1169,7 @@ try {
         const N4 = inIn({ from: 'pat@slowtest.com', subject: 'Slow', mid: 'AAMkInbox10', mb: MB, imid: '<in10@slowtest.com>' });
         const t8 = seven + 3600, injectA = (code, extra) => new Promise((res) => execFile('php', ['-r', 'require getenv("STORE"); ' + code], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ...extra } }, () => res()));
         const run1 = flush(t8); await new Promise((r) => setTimeout(r, 700));
-        const ts = Date.now(); await injectA('echo json_encode(deskReplied("sponsor", getenv("CID"), "Jo", "x", "Peak email", "reply:al-during", false, []));', { CID: EO.id }); const took = Date.now() - ts;
+        const ts = Date.now(); await injectA('echo json_encode(deskReplied("sponsor", getenv("CID"), "Jo", "x", "Peak email", "reply:al-during", false, ["mid" => "AAMk-al-during", "from" => "jo@x.com", "text" => "x"]));', { CID: EO.id }); const took = Date.now() - ts;
         const F4 = await run1;
         ok(took < 2000 && cnt('slow') === s0 + 1, 'a reply saved while a push waits on a slow phone (3 s) is not held up (' + took + ' ms)');
         ok(queue().some((x) => x.k === 'rp:reply:al-during' && !x.push), 'and its alert, queued during the delivery, waits for the next run (not marked as sent)');
@@ -1315,9 +1355,9 @@ try {
         const ids = (L) => L.items.map((x) => x.iid);
         let BI = await b('inbox'), MY = await mm('myleads');
         ok(lines('inbox.log').map((l) => JSON.parse(l)).filter((r) => r.t === 'via' && r.iid === HELD).length === 1 && lines('inbox.log').map((l) => JSON.parse(l)).find((r) => r.t === 'via' && r.iid === HELD).via.own === 'me', 'the desk works out the older one’s via once and keeps it (a via row)');
-        ok(MY.ok && [DANA, MO, PER].every((i) => ids(MY).includes(i)) && MY.counts.open === 3 && ![SAM, NOPE, LATE, HELD].some((i) => ids(MY).includes(i)), 'My leads: the replies to his blast (Dana), to his own desk email (Mo) and to the blast to their company’s general address (the card) are his');
-        ok(![DANA, MO, PER].some((i) => ids(BI).includes(i)) && [SAM, NOPE, LATE, HELD].every((i) => ids(BI).includes(i)), 'the Inbox: a reply to Test Seller’s desk email, one whose send failed, one that came before the blast, and the one Test Seller already had claimed');
-        const MI = await mm('inbox'); ok(![DANA, MO, PER].some((i) => ids(MI).includes(i)) && ids(MI).includes(HELD), 'Matthew’s own Inbox shows the same (his leads are under My leads)');
+        ok(MY.ok && [DANA, MO, PER, HELD].every((i) => ids(MY).includes(i)) && MY.counts.open === 4 && ![SAM, NOPE, LATE].some((i) => ids(MY).includes(i)), 'My leads: the replies to his blast (Dana), to his own desk email (Mo), to the blast to their company’s general address (the card), and (30 Nov) the one Test Seller had claimed before My leads began are his');
+        ok(![DANA, MO, PER, HELD].some((i) => ids(BI).includes(i)) && [SAM, NOPE, LATE].every((i) => ids(BI).includes(i)), 'the Inbox: a reply to Test Seller’s desk email, one whose send failed, one that came before the blast (not the one Test Seller had claimed: since 30 Nov a reply to his blast is his whoever touched it before)');
+        const MI = await mm('inbox'); ok(![DANA, MO, PER, HELD].some((i) => ids(MI).includes(i)), 'Matthew’s own Inbox shows the same (his leads are under My leads)');
         const iD = MY.items.find((x) => x.iid === DANA), iP = MY.items.find((x) => x.iid === PER), iM = MY.items.find((x) => x.iid === MO);
         ok(iD.via.k === 'sent' && iD.via.subject === 'Hosting your next event at Peak Pickleball' && iD.via.at === t0 - 5000 && iD.via.how === 'address' && iP.via.how === 'card' && iP.via.to === 'info@cardml.com' && iM.via.k === 'deskmail' && iM.via.by === 'Matthew Sharpe', 'each says which send it answered and when it went (by address, or the card’s)');
         ok(iD.card && iD.card.id === CD.id && iD.files.length === 1 && iD.preview.includes('ZZDANA') && !/AAMk|MLATT|<ml\d/.test(JSON.stringify(MY)), 'with the company, the attachment and their words; never where it is in the mailbox');
@@ -1327,10 +1367,10 @@ try {
         const D404 = await Promise.all([b('inboxone&iid=' + DANA), cc('inboxone&iid=' + DANA), a('inboxone&iid=' + DANA), b('inboxclaim', { iid: DANA, on: true }), b('inboxreply', { iid: DANA, subject: 'x', text: 'y' }), b('inboxdone', { iid: DANA, on: true }), b('inboxattach', { iid: DANA, w: 'sponsor', id: EA.id }), b('inboxanswered', { iid: DANA, on: true })]);
         ok(D404.every((x) => x._status === 404 && x.error === 'No such email.') && (await fetch(`${API}?action=inboxfile&iid=${DANA}&n=0`, { headers: { Cookie: b.cookie() } })).status === 404, 'to anyone else a My-leads email does not exist: open, claim, reply, done, attach, mark answered, download (404)');
         let DB0 = await b('data'), DM0 = await mm('data');
-        ok(!('myleads' in DB0) && !('myleads' in (await a('data'))) && !('myleads' in (await cc('data'))) && DM0.myleads.open === 3 && DB0.inbox.open === BI.counts.open && !JSON.stringify(DB0.inbox).includes(DANA), 'the data: My leads counts for Matthew only; the Inbox counts leave his out');
+        ok(!('myleads' in DB0) && !('myleads' in (await a('data'))) && !('myleads' in (await cc('data'))) && DM0.myleads.open === 4 && DB0.inbox.open === BI.counts.open && !JSON.stringify(DB0.inbox).includes(DANA), 'the data: My leads counts for Matthew only; the Inbox counts leave his out');
         /* on the card (as the sender puts a reply there): for his eyes only, no follow-up for the others, the alert to him alone */
         const DMAIL = { from: 'dana@mltest.com', name: 'Dana Test', subject: 'Re: Hosting your next event at Peak Pickleball', at: t0 - 4000, text: 'Yes please, ZZDANA words', mid: 'AAMkML1', mb: MB, imid: '<ml1@mltest.com>' };
-        const nextB = (await b('data')).sponsor.recs.find((r) => r.id === CD.id).next;
+        const nextB = (await b('data')).sponsor.recs.find((r) => r.id === CD.id).next, ownB = (await b('data')).sponsor.recs.find((r) => r.id === CD.id).owner;
         const rpD = JSON.parse(injL('echo json_encode(deskReplied("sponsor", getenv("ID"), "Dana Test", "“Re: Hosting” ZZDANA", "Peak email", "reply:ml1", false, json_decode(getenv("MAIL"), true)));', { ID: CD.id, MAIL: JSON.stringify(DMAIL) }));
         const q1 = queue().filter((x) => x.k === 'rp:reply:ml1');
         ok(rpD.ok && q1.length === 1 && q1[0].who === 'Matthew Sharpe' && /My leads/.test(q1[0].text) && q1[0].url === './#myleads/' + DANA, 'the reply on the card alerts Matthew alone, and opens in My leads');
@@ -1338,6 +1378,16 @@ try {
         let cB = cardOf(await b('data'), CD.id), cM = cardOf(await mm('data'), CD.id);
         ok(!JSON.stringify(cB).includes('ZZDANA') && JSON.stringify(cM).includes('ZZDANA') && JSON.stringify(cB.next) === JSON.stringify(nextB), 'the card: Matthew sees her words; a seller sees no trace of them, and no “answer them” follow-up was set');
         ok(!JSON.stringify(cardOf(await cc('data'), CD.id)).includes('ZZDANA') && !JSON.stringify(cardOf(await a('data'), CD.id)).includes('ZZDANA'), 'nor Claude Check, nor another admin');
+        /* 30 Nov (Matthew: "Make sure any responses to automated emails come to me and can only be viewed and responded to by me") */
+        ok((ownB === '' || ownB === 'Peak email') && cardOf(await mm('data'), CD.id).owner === 'Matthew Sharpe', 'her reply makes the company Matthew’s (it was open): a real owner row');
+        ok(cB.touches.some((t) => t.priv === 1 && /^Replied to Matthew’s email\. Matthew is handling it/.test(t.note) && !t.mail && !t.ref) && !cB.touches.some((t) => t.mail && /ZZDANA/.test(JSON.stringify(t))), 'a seller sees a plain line in its place: “Replied to Matthew’s email. Matthew is handling it” (no words, subject or files)');
+        { const k = cB.touches.find((t) => t.priv).k, td = await b('touchdel', { world: 'sponsor', id: CD.id, k }); ok(td._status === 404 && cardOf(await mm('data'), CD.id).touches.some((t) => t.mail && /ZZDANA/.test(t.mail.text)), 'Remove on that line finds nothing: the reply stays on the card'); }
+        { const tc = await b('touch', { world: 'sponsor', id: CD.id, m: 'email', out: 'sent' }); ok(tc.ok && tc.owner === 'Matthew Sharpe', 'once they replied, a seller’s touch no longer takes the company: it stays Matthew’s'); }
+        /* a seller took the company after the automatic email, before the reply: it stays theirs, the reply is still his alone, he is told */
+        await b('owner', { world: 'sponsor', id: CP.id, owner: 'Test Seller' });
+        injL('echo json_encode(deskReplied("sponsor", getenv("ID"), "Per Son", "“RE: Peak sponsors”", "Peak email", "reply:ml5", false, ["mid" => "AAMkML5", "mb" => getenv("MB"), "imid" => "<ml5@mltest.com>", "from" => "person@cardml.com", "subject" => "RE: Peak sponsors", "text" => "ZZPER we are in"]));', { ID: CP.id, MB });
+        { const q5 = queue().filter((x) => x.k === 'rp:reply:ml5'), cS = cardOf(await b('data'), CP.id);
+          ok(cS.owner === 'Test Seller' && !JSON.stringify(cS).includes('ZZPER') && cS.touches.some((t) => t.priv) && q5.length === 1 && q5[0].who === 'Matthew Sharpe' && /Test Seller owns the card/.test(q5[0].text), 'a seller who took it first keeps it; the reply is still Matthew’s alone and only he is alerted, told that Test Seller owns it (“' + (q5[0] || {}).text + '”)'); }
         inject('commit("sponsor", [rowNext("sponsor", getenv("ID"), ["date" => date("Y-m-d"), "what" => "They replied to the email: answer them"], "Peak email", time())]); echo "ok";', { ID: CD.id });   /* as the sender set it before My leads began */
         ok(cardOf(await b('data'), CD.id).next === null && /They replied/.test(cardOf(await mm('data'), CD.id).next.what), 'the sender’s older “They replied: answer them” follow-up goes with the hidden reply (Matthew still sees it)');
         const eod = php(['eod', '--dry-run']); ok(!eod.includes('ZZDANA') && !eod.includes('Dana Test'), 'nor the end-of-day email');
@@ -1601,7 +1651,7 @@ try {
     ok((await cl('osend', { world: 'sponsor', id: F3.id, tpl: 'spmail', to: P3.email }))._status === 400 && GM.sent.length === n0 + 1, 'a Don’t contact person gets no email (not offered, and refused)');
     /* someone Matthew's Peak email list reached in the last two weeks: call instead */
     execFileSync('php', ['-r', 'require getenv("LIB"); pmLog(json_decode(getenv("R"), true)); echo "ok";'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB, R: JSON.stringify({ t: 'sent', l: 'sponsors', to: mailOf(F5), from: 'partnerships@peakpickleball.us', subject: 'Partnering with Peak Pickleball', by: 'Matthew Sharpe', sid: 'pm-cl1', at: Math.floor(Date.now() / 1000) - 86400 }) } });
-    r = await cl('osend', { world: 'sponsor', id: F5.id, tpl: 'spmail', to: mailOf(F5) }); ok(r._status === 409 && /Peak email list/.test(r.error), 'someone the Peak email list reached in the last two weeks gets no email from her (call instead)');
+    r = await cl('osend', { world: 'sponsor', id: F5.id, tpl: 'spmail', to: mailOf(F5) }); ok(r._status === 409 && /Matthew already emailed them \(his automatic email, /.test(r.error) && /Don’t email them again unless they reply/.test(r.error) && !/Peak email/.test(r.error), 'someone Matthew’s automatic email reached in the last two weeks gets no email from her (“Matthew already emailed them … call instead”)');
     /* the daily cap */
     r = await cl('osend', { world: 'sponsor', id: F4.id, tpl: 'spmail', to: mailOf(F4) }); ok(r.ok && r.sentToday === 2, 'the second email today goes');
     r = await cl('osend', { world: 'sponsor', id: F5.id, tpl: 'spmail', to: mailOf(F5) }); ok(r._status === 429 && /most in a day/.test(r.error) && GM.sent.length === n0 + 2, 'the cap: the third is refused (25 a day live)');
@@ -1621,6 +1671,8 @@ try {
     const ML = await mt('myleads'), ML1 = (ML.items || []).find((x) => x.iid === RIID);
     ok(ML1 && ML1.via && ML1.via.for === 'Matthew Sharpe' && ML1.via.by === 'Test Claire', 'Matthew’s My leads has it, saying Test Claire sent the email it answers, for him');
     ok(!(await b('inbox')).items.some((x) => x.iid === RIID) && (await b('inboxone&iid=' + RIID))._status === 404 && (await a('inboxone&iid=' + RIID))._status === 404 && (await cl('inboxone&iid=' + RIID))._status === 403 && (await cl('myleads'))._status === 403, 'hidden from the team (not in the Inbox, 404 by id, to another admin too) and from her (403)');
+    { const cB1 = (await b('data')).sponsor.recs.find((r) => r.id === F1.id), cC1 = (await cl('data')).sponsor.recs.find((r) => r.id === F1.id), cM1 = (await mt('data')).sponsor.recs.find((r) => r.id === F1.id);
+      ok(!JSON.stringify(cB1).includes('ZZCLAIREREPLY') && cB1.touches.some((t) => t.priv) && !JSON.stringify(cC1 || {}).includes('ZZCLAIREREPLY') && JSON.stringify(cM1).includes('ZZCLAIREREPLY') && cM1.owner === 'Matthew Sharpe', '30 Nov ("yes claires replies come to me too"): on the card a seller sees only “Replied to Matthew’s email”, Claire nothing of it, Matthew the words; the company is his'); }
     {   /* 29 Nov review: the check reads the id the save will act on (a visible id in the address used to get a hidden one in the body past it) */
       const vis = ((await b('inbox')).items[0] || {}).iid, sneak = await b('inboxclaim&iid=' + vis, { iid: RIID, on: true });
       ok(vis && sneak._status === 404 && !lines('inbox.log').some((l) => { const x = JSON.parse(l); return x.t === 'claim' && x.iid === RIID && x.by === 'Test Seller'; }), 'a hidden email cannot be claimed by naming a visible one in the address');
@@ -1856,10 +1908,10 @@ try {
   ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='look-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
-  { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.1'").split('"' + CUR + '"').join('"2026-11-30.1"');
-    ok(CUR === '2026-11-30.2' && old !== pg, 'the build stamp is 2026-11-30.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+  { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.2'").split('"' + CUR + '"').join('"2026-11-30.2"');
+    ok(CUR === '2026-11-30.3' && old !== pg, 'the build stamp is 2026-11-30.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
-  ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.1) shows "The desk was updated. Reload"');
+  ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.2) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
   await js(`document.querySelector('.tabs [data-tab="today"]').click()`); await sleep(400); await waitFor(`!!document.querySelector('.kpis')`, 'Today again');
 
@@ -1933,7 +1985,7 @@ try {
   await click('.funnel .fr[data-st="emailed"]');
   const emailedIds = D.sponsor.recs.filter((r) => r.stage === 'emailed').map((r) => r.id);
   ok((await rowIds()).length === emailedIds.length && (await rowIds()).every((i) => emailedIds.includes(i)), `the Emailed stage lists its ${emailedIds.length}`);
-  ok(await jsUntil(`[...document.querySelectorAll('.list .row .lc')].every(e=>/email/i.test(e.textContent))`), 'each row says how it was last contacted (an email, or their reply)');
+  ok(await jsUntil(`[...document.querySelectorAll('.list .row .lc')].every(e=>/email/i.test(e.textContent))`), 'each row says how it was last contacted (an email, or their reply)' + (await js(`[...document.querySelectorAll('.list .row')].filter(r=>!/email/i.test(r.querySelector('.lc').textContent)).map(r=>r.textContent.slice(0,160)).join(' | ')`)));
   await stage('new');
   /* a card: log a call */
   const fresh = await js(`document.querySelector('.list .row').getAttribute('data-id')`);
@@ -2087,7 +2139,7 @@ try {
   await click('.sheet.rmask [data-rm="go"]', 900);
   ok(!/Sheet Sponsor LLC/.test(await text()), 'Remove (after its confirm) takes it off Signed');
   await tab('leads'); await sub('removed');
-  ok(/Sheet Sponsor LLC/.test(await text()), 'Leads › Removed lists it');
+  ok(/Sheet Sponsor LLC/.test(await text()), 'Leads › Removed lists it' + (/Sheet Sponsor LLC/.test(await text()) ? '' : ' GOT ' + (await text()).slice(300, 1200) + ' HASH ' + (await js('location.hash'))));
   await js(`(()=>{const r=[...document.querySelectorAll('main .row')].find(r=>/Sheet Sponsor LLC/.test(r.textContent));r.querySelector('button').click();return 1})()`); await sleep(900);
   ok((await b('data')).sponsor.recs.some((r) => r.name === 'Sheet Sponsor LLC'), 'Bring back puts it on the desk again');
   const NEWCO = 'Rebuild Check ' + Math.random().toString(36).slice(2, 8);
@@ -2099,6 +2151,25 @@ try {
 
   console.log('The Sixfold tools on the screen');
   const openCo = async (id, name) => { await leadsAll(); await js(`(()=>{const q=document.querySelector('.controls .search');q.value=${JSON.stringify(name.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(250); await click(`.list .row[data-id="${id}"]`, 500); return js(`document.querySelector('.detail')&&document.querySelector('.detail').dataset.id===${JSON.stringify(id)}`); };
+  /* 30 Nov (Matthew: "when someone is emailed automatic it needs to be flagged as me emailing them"; "if someone reaches back out to them
+     after an automatic email from me ... switch it over to him"): what a seller sees on a company only the automatic email has reached */
+  {
+    const AU = globalThis.__AEUI;
+    await leadsAll(); await js(`(()=>{const q=document.querySelector('.controls .search');q.value=${JSON.stringify(AU.name.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(300);
+    const rw = await js(`(()=>{const r=document.querySelector('.list .row[data-id=${JSON.stringify(AU.id)}]');return r?{lc:(r.querySelector('.lc')||{}).textContent||'',av:(r.querySelector('.av')||{}).title||'',t:r.textContent}:null})()`);
+    ok(rw && /Emailed · [^·]+ · Matthew Sharpe \(automatic email\)/.test(rw.lc) && /^Open: nobody has taken it on \(Matthew’s automatic email reached them\)$/.test(rw.av) && !/Peak email/.test(rw.t), 'the list: "Emailed · … · Matthew Sharpe (automatic email)", and the owner circle says Open (not Matthew’s)' + (rw && /Matthew Sharpe \(automatic email\)/.test(rw.lc) ? '' : ' ' + JSON.stringify(rw)));
+    ok(await openCo(AU.id, AU.name), 'the card opens');
+    const c = await js(`(()=>{const d=document.querySelector('.detail');return {pe:(d.querySelector('.penote')||{}).textContent||'',take:[...d.querySelectorAll('button')].some(b=>b.textContent==='Take it'),sel:(d.querySelector('.ownerpick option:checked')||{}).textContent||'',act:[...d.querySelectorAll('.tl .tli small')].map(s=>s.textContent).join('|'),peak:/Peak email/.test(d.textContent)}})()`);
+    ok(/^Matthew already emailed them \(automatic email\) on /.test(c.pe) && /Don’t email them again unless they reply/.test(c.pe) && /Nobody has taken it on: your call, text or tour makes it yours/.test(c.pe), 'the card: "Matthew already emailed them (automatic email) on … Don’t email them again unless they reply", and that a call makes it theirs');
+    ok(c.take && c.sel === 'Open (Matthew’s automatic email reached them)', 'its owner reads "Open (Matthew’s automatic email reached them)" with Take it');
+    ok(/Matthew Sharpe \(automatic email\)/.test(c.act) && !c.peak, 'Activity says "Matthew Sharpe (automatic email)"; "Peak email" shows nowhere on the card' + (c.peak ? ' (it does)' : ''));
+    /* the Orangetheory slip (30 Nov): a seller giving a company to someone else is asked first; Cancel leaves it */
+    await js(`(()=>{window.__cf=window.confirm;window.__asked='';window.confirm=(m)=>{window.__asked=m;return false};const s=document.querySelector('.detail .ownerpick');s.value='Second Seller';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(700);
+    ok(/^Give .+ to Second Seller\?/.test(await js(`window.__asked`)) && (await b('data')).sponsor.recs.find((r) => r.id === AU.id).owner === 'Peak email' && (await js(`document.querySelector('.detail .ownerpick').value`)) === 'Peak email', 'a seller picking someone else in Owner is asked "Give … to Second Seller?"; Cancel changes nothing');
+    await js(`window.confirm=window.__cf`); await clickText('.detail button', '/^Take it$/', 900);
+    ok((await b('data')).sponsor.recs.find((r) => r.id === AU.id).owner === 'Test Seller' && await jsUntil(`!document.querySelector('.detail .penote')||!/Nobody has taken it on/.test(document.querySelector('.detail .penote').textContent)`), 'Take it makes it the seller’s (and the card stops saying nobody has it)');
+    await click('.detail .close'); await leadsAll();
+  }
   D = await b('data'); const usR = find('sponsor', USA.id), usOk = usR.people.find((p) => !p.dnc && p.email && p.phone);
   ok(await openCo(USA.id, USA.name), 'a card opens from the list');
   ok(await js(`(()=>{const c=document.querySelector('.detail .ct.dnc[data-key=${JSON.stringify(JSON.stringify(dk)).slice(1, -1)}]');return !!c&&/Do not contact/.test(c.textContent)&&/Asked not to be contacted/.test(c.textContent)&&!c.querySelector('a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"]')&&!!c.querySelector('[data-dnc="off"]')})()`), 'Don’t contact: the person shows the tag and the reason, with no call, text or email links');
@@ -2412,7 +2483,7 @@ try {
       ok(await jsUntil(`[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()==='today,inbox,leads,tours,more'&&!!document.querySelector('.shead .subchips [data-sub="mine"]')`), 'Matthew’s page: Mine (the old My leads) is a chip in the Inbox');
       await sub('mine'); await waitFor(`!!document.querySelector('.myleads .inrow')`, 'My leads');
       ok(await js(`(()=>{const c=document.querySelector('.shead .mychips');return [...c.querySelectorAll('button')].map(b=>b.getAttribute('data-my')).join()==='open,wait,done,sent'&&/nobody else on the desk sees them/.test(document.querySelector('.shead .sdesc').textContent)})()`), 'its lists: To answer, Waiting on them, Done, Sent to the Inbox');
-      ok(await jsUntil(`[...document.querySelectorAll('.myleads .inrow')].some(r=>/Dana Test/.test(r.textContent)&&/Answers your Peak email/.test(r.textContent)&&/Outcome: Tour booked, \\$2,400/.test(r.textContent))`), 'each row: who, which of his emails it answered, the newest Outcome');
+      ok(await jsUntil(`[...document.querySelectorAll('.myleads .inrow')].some(r=>/Dana Test/.test(r.textContent)&&/Answers your automatic email/.test(r.textContent)&&/Outcome: Tour booked, \\$2,400/.test(r.textContent))`), 'each row: who, which of his emails it answered, the newest Outcome');
       await js(`[...document.querySelectorAll('.myleads .inrow')].find(r=>/Dana Test/.test(r.textContent)).querySelector('.inhd').click()`); await waitFor(`!!document.querySelector('.myleads [data-act="myoutcome"]')`, 'a lead opened');
       ok(await js(`['inreply','indone','mytoin','myoutcome'].every(a=>!!document.querySelector('.myleads [data-act="'+a+'"]'))&&/Sent to Cai Test/.test(document.querySelector('.myleads .inbody:not([hidden])').textContent)&&/Brought back to Mine/.test(document.querySelector('.myleads .inbody:not([hidden])').textContent)`), 'opened: Reply, Done, Send to the Inbox, Outcome, and his record of the Send and the Bring back');
       await click('.myleads [data-act="mytoin"]', 200);

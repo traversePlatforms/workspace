@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-11-30.2';   /* 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-11-30.3';   /* 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
@@ -580,9 +580,11 @@ function dataOut(string $ME, string $ROLE): array {
     /* who Peak's emails go out as (2026-11-19): set in Outbox, shown here read only */
     $mb = tmMailbox(); $base['sendFrom'] = ['email' => $mb['email'] ?: TM_ORGANIZER, 'name' => $mb['name'] ?: TM_FROM_NAME, 'shared' => (bool) ($mb['shared'] ?? false), 'warn' => (string) ($mb['warn'] ?? ''), 'ready' => (bool) $mb['ok']];
     $X = worldOut('expo', $P); $xs = jread('expo-seed.json', []);
+    /* 30 Nov (Matthew: the email stats are only for him): the emails' numbers go to an admin's page only; a seller's answer has no 'mail' */
+    if ($ROLE !== 'admin') unset($X['mail']);
     $X += ['questions' => $xs['questions'] ?? [], 'venues' => $xs['venues'] ?? [], 'venueNote' => $xs['venueNote'] ?? '', 'built' => $xs['built'] ?? '', 'from' => $xs['from'] ?? ''];
     if ($ROLE === 'expo') return $base + ['expo' => $X];   /* the expo account: the Expo leads and nothing of the sponsors' */
-    $S = worldOut('sponsor', $P); $sd = jread('seed.json', []);
+    $S = worldOut('sponsor', $P); $sd = jread('seed.json', []); if ($ROLE !== 'admin') unset($S['mail']);
     /* the packages go to everyone: a seller's Make a proposal and Mark signed pick from them. Profit & loss, What Peak offers and What we could
        offer are admins only (2026-11-20, Matthew): a seller's page never gets them. The Report is worked out on the page from the cards. */
     $S += ['proposals' => propsOf('sponsor'), 'packages' => settingOf('sponsor', 'packages', []), 'hunterLeft' => hunterLeft()];
@@ -911,7 +913,7 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             $rows = [['t' => $T['tour'], 'tid' => $tid, 'id' => $id, 'lead' => $id, 'date' => $d, 'time' => $tm, 'who' => clean($body['who'] ?? '', 120), 'note' => clean($body['note'] ?? '', 400),
                 'email' => $em, 'mins' => tmMins($body['mins'] ?? 30), 'mail' => $em !== '' && !empty($body['mail']) && tmConf()['on'], 'by' => $ME, 'at' => $now]];
             $to = forwardTo($w, (string) $R['stage'], $C['tourSt']); if ($to !== '') $rows[] = rowStage($w, $id, $to, $ME, $now);
-            if ($canOwn && (string) $R['owner'] === '') $rows[] = rowOwner($w, $id, $ME, $ME, $now);
+            if ($canOwn && ownerOpen((string) $R['owner'])) $rows[] = rowOwner($w, $id, $ME, $ME, $now);
             commit($w, $rows); return ['ok' => true, 'tid' => $tid];
         }
         case 'tourdel': { $tid = (string) ($body['tid'] ?? ''); needTour($w, $tid); commit($w, [['t' => $T['tourdel'], 'tid' => $tid, 'by' => $ME, 'at' => $now]]); return ['ok' => true]; }
@@ -980,7 +982,7 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             }
             $rows[] = ['t' => 'signed', 'id' => $id, 'signed' => $sg, 'by' => $ME, 'at' => $now];
             if ($R['stage'] !== 'signed') $rows[] = rowStage($w, $id, 'signed', $ME, $now);
-            if ($canOwn && (string) $R['owner'] === '') $rows[] = rowOwner($w, $id, $ME, $ME, $now);
+            if ($canOwn && ownerOpen((string) $R['owner'])) $rows[] = rowOwner($w, $id, $ME, $ME, $now);
             commit($w, $rows); return ['ok' => true, 'id' => $id];
         }
         case 'todo': {
@@ -1064,25 +1066,25 @@ function eodText(int $now): array {
             $d = (string) ($R['next']['date'] ?? ''); if ($d === '' || in_array($R['stage'], W($w)['done'], true)) continue;
             if ($d < $day) $late[$w]++;
             if ($d !== $tom) continue;
-            $n++; $by[(string) $R['owner'] ?: 'Open (nobody yet)'][] = (string) $R['name'] . ((string) ($R['next']['what'] ?? '') !== '' ? ' (' . $R['next']['what'] . ')' : '');
+            $n++; $by[deskWho((string) $R['owner']) ?: 'Open (nobody yet)'][] = (string) $R['name'] . ((string) ($R['next']['what'] ?? '') !== '' ? ' (' . $R['next']['what'] . ')' : '');
         }
         ksort($by); $L[] = $wn . ($n ? ' (' . $n . ')' : '');
         if (!$by) $L[] = '  None.'; else foreach ($by as $who => $cs) $L[] = '  ' . $who . ': ' . implode('; ', $cs);
     }
     if ($late['sponsor'] || $late['expo']) $L[] = 'Still late from before today: ' . ($late['sponsor'] + $late['expo']) . ' (sponsors ' . $late['sponsor'] . ', expo leads ' . $late['expo'] . ').';
     $L[] = '';
-    $L[] = 'FROM THE PEAK EMAIL SENDER TODAY';
+    $L[] = 'MATTHEW’S AUTOMATIC EMAILS TODAY';   /* 30 Nov: the sender's work reads as Matthew's (it was FROM THE PEAK EMAIL SENDER TODAY) */
     $sent = ['sponsor' => 0, 'expo' => 0]; $rep = []; $bounce = 0; $book = []; $P = inPrivate();   /* never Matthew's My leads (2026-11-24) */
     foreach ($WN as $w => $wn) {
         $X = recs($w);
         foreach ($X as $R) foreach (inCardHide($R, $P)['touches'] ?? [] as $t) {
-            if (($t['by'] ?? '') !== 'Peak email' || (int) $t['when'] < $from) continue;
+            if (($t['by'] ?? '') !== 'Peak email' || (int) $t['when'] < $from || !empty($t['priv'])) continue;   /* 30 Nov: a reply to Matthew's email is his (not in the team's email) */
             if ($t['out'] === 'sent') $sent[$w]++; elseif ($t['out'] === 'replied') $rep[] = '  ' . $R['name'] . ($w === 'expo' ? ' (expo)' : '') . ': ' . $t['note']; elseif ($t['out'] === 'bounced') $bounce++;
         }
         foreach (toursOf($w) as $t) if (!empty($t['auto']) && (int) ($t['at'] ?? 0) >= $from)
             $book[] = '  ' . (string) (($X[(string) ($t['lead'] ?? '')]['name'] ?? '') ?: 'A company') . ($w === 'expo' ? ' (expo)' : '') . ': ' . date('D j M', (int) strtotime((string) $t['date'])) . ', ' . date('g:i a', (int) strtotime((string) $t['date'] . ' ' . (string) $t['time'])) . ((string) ($t['who'] ?? '') !== '' ? ' · ' . $t['who'] : '');
     }
-    if (!$sent['sponsor'] && !$sent['expo'] && !$rep && !$book && !$bounce) $L[] = '  Nothing from the sender today.';
+    if (!$sent['sponsor'] && !$sent['expo'] && !$rep && !$book && !$bounce) $L[] = '  Nothing from Matthew’s automatic emails today.';
     else {
         $L[] = '  Emails sent: ' . ($sent['sponsor'] + $sent['expo']) . ' (sponsors ' . $sent['sponsor'] . ', expo leads ' . $sent['expo'] . ')';
         $L[] = '  Replies: ' . count($rep); array_push($L, ...$rep);
