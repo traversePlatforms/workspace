@@ -1,4 +1,4 @@
-# Peak sponsor emails: follow-up and new first email (DRAFT, 26 Nov 2026)
+# Peak sponsor emails: follow-up and new first email (APPROVED by Matthew 30 Nov 2026; drafted 26 Nov)
 
 Matthew, 25 Nov: "do what you think is best and let me know what the plan is". **Nothing is loaded or sent.** Each send needs his OK and his Start in Outbox.
 
@@ -13,7 +13,7 @@ The 8 who opened get a call on Mon 30 Nov instead; each has a desk follow-up. Th
 
 > Hi {first},
 >
-> Following up on my note last week. A quick look at the exposure a sponsor gets at Peak: more than 67,000 player sign-ups in the last year, and close to 60,000 views a month on our Facebook and Instagram.
+> Following up on my note last week. A quick look at the exposure a sponsor gets at Peak: more than 67,000 player sign-ups in the last year, close to 60,000 views a month on our Facebook and Instagram, and a 4.9-star rating from nearly 600 Google reviews.
 >
 > Would you be open to a 20-minute walk-through of the building? Just reply with a day that works, or take a look at the space first: https://www.peakpickleball.us/
 >
@@ -28,7 +28,7 @@ The 172 held sponsor contacts are the 2nd and 3rd people at the same 43 companie
 >
 > I'm with Peak Pickleball, the indoor pickleball center at Chapel Hills Mall in Colorado Springs, with 24 courts on two levels.
 >
-> Peak had more than 67,000 player sign-ups in the last year, our Facebook and Instagram get close to 60,000 views a month, and we host the Golden Ring Championship.
+> Peak had more than 67,000 player sign-ups in the last year, our Facebook and Instagram get close to 60,000 views a month, players rate us 4.9 stars across nearly 600 Google reviews, and we host the Golden Ring Championship.
 >
 > We're adding a few local sponsors and I think {company} could be a great fit. Would you be open to a 20-minute walk-through? Reply with a day that works, or take a look at the space first: https://www.peakpickleball.us/
 >
@@ -54,6 +54,8 @@ Reply in her thread, from Peak Partnerships.
 - "We're the largest indoor pickleball facility in Colorado Springs": from the first email. No source is logged for it; put it back once Peak's own material confirms it.
 - Prices from Tyler's list: never in a cold email.
 
+**30 Nov (Matthew):** all four approved. #1 loaded for Tue 1 Dec. #3 sent to Stephanie 30 Nov ~11:40 am MT (her thread, Peak Partnerships). Google reviews added (Matthew: "worth mentioning ... your call").
+
 ## Fact-check log
 | Claim | Source | Status |
 |---|---|---|
@@ -63,4 +65,5 @@ Reply in her thread, from Peak Partnerships.
 | 24 courts on two levels, Chapel Hills Mall | The approved 23 Nov sponsor and expo templates; Peak's site | Verified (already approved copy) |
 | Stephanie tour times | Matthew's expo tour availability (memory, 24 Nov); the times offered to her on 24 Nov | Verified |
 | Anne's reason | Her reply in the desk inbox, 24 Nov 9:39 am | Verified, quoted closely |
+| 4.9 stars, nearly 600 Google reviews | Google Business Profile API (gbp-week.php, Traverse login), 30 Nov 2026: 591 reviews, average 4.9 | Verified |
 | Blast numbers | Peak sender pmStats, 25 Nov 7 pm MT | Verified |
