@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-12-01.2';   /* 1 Dec late: the close order (pay, then the welcome package and a receipt, then Send to sign; Brandon) and the contact and owner on Add a company. Before: 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-12-01.3';   /* 1 Dec night: interview confirmation emails in Hiring, and candidates' answers kept out of the shared Inbox (Cai: "can we set up an automatic email confirmation like we have with the sponsors"; desk-hiring.php). Before: 1 Dec late: the close order (pay, then the welcome package and a receipt, then Send to sign; Brandon) and the contact and owner on Add a company. Before: 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
@@ -85,7 +85,7 @@ require __DIR__ . '/desk-outreach.php';  /* the outreach accounts (Claire, Bria)
 require __DIR__ . '/desk-deals.php';     /* sponsor deals: build, sign, pay (2026-11-30) */
 require __DIR__ . '/desk-qbo.php';       /* QuickBooks Online for the deals' payments (2026-11-30) */
 require __DIR__ . '/desk-contracts.php'; /* contracts: send to sign, sign online, the welcome package (2026-11-30) */
-require __DIR__ . '/desk-hiring.php';    /* Hiring: candidates and their interviews on the tours calendar (2026-12-01) */
+require_once __DIR__ . '/desk-hiring.php';    /* Hiring: candidates and their interviews on the tours calendar (2026-12-01) */
 
 function codeHash(string $c): string { return hash('sha256', 'peakdesk|' . $c); }
 function keyHash(string $c): string { return hash('sha256', 'peakdesk-service|' . $c); }
@@ -633,7 +633,7 @@ function dataOut(string $ME, string $ROLE): array {
     if (in_array($ROLE, ['admin', 'seller'], true)) { $S['deals'] = dlOut(); $base['dealConf'] = dlConfOut($ROLE === 'admin'); $S['contracts'] = ctOut(); $base['ctConf'] = ctConfOut($ROLE === 'admin'); }
     if (inIsOwner($ME) && !defined('DESK_VIA')) $base['mybook'] = dlMyBook();
     /* Hiring (2026-12-01): the candidates and interviews, only for the people hrPeople() names (Matthew, Brandon, Cai); nobody else gets any of it */
-    if (hrMay($ME, $ROLE)) $base['hiring'] = hrOut();
+    if (hrMay($ME, $ROLE)) $base['hiring'] = hrOut($ME);
     return $base + ['sponsor' => $S, 'expo' => $X];
 }
 /* 30 Nov (review item 9): a save used to reload everything (about 650 KB: every card with its research, and the fixed lists). Now each card

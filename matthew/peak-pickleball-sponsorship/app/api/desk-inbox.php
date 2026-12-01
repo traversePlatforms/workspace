@@ -84,6 +84,9 @@ function inIid(string $imid, string $mid): string { return substr(sha1('in|' . (
 function deskInboxIn(array $m): string {
     $mid = clean($m['mid'] ?? '', 400); $imid = clean($m['imid'] ?? '', 300);
     if ($mid === '' && $imid === '') return '';
+    /* Hiring (2026-12-01): a candidate's reply or calendar answer to an interview invite is kept in Hiring (desk-hiring.php hrMailIn), for
+       the Hiring people only, and never written here, so no Inbox list, card, count, alert or report of anyone else can show it */
+    if (function_exists('hrMailIn') && hrMailIn($m)) return '';
     $iid = inIid($imid, $mid);
     $text = (string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', str_replace("\r", '', (string) ($m['text'] ?? '')));
     $att = [];
@@ -993,3 +996,6 @@ function alTest(string $me): array {
     $n = alPush($me, 'Test alert: alerts are on for this device', './#inbox', 'peakdesk-test');
     return ['ok' => true, 'sent' => $n, 'devices' => count(alDevices($me))];
 }
+/* Hiring (2026-12-01): loaded wherever the desk's records are (the Peak email sender, the booking page), so deskInboxIn can keep a candidate's
+   answers out of the shared Inbox, and the booking page's schedule sees the interviews (bkBusy) */
+require_once __DIR__ . '/desk-hiring.php';

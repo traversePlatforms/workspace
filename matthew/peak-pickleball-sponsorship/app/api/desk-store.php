@@ -683,10 +683,16 @@ function deskMailIn(array $m): array {
         'auto' => !empty($m['auto']) ? 1 : 0, 'stop' => !empty($m['stop']) ? 1 : 0];
     return array_filter($o, fn($v) => $v !== '' && $v !== [] && $v !== 0);
 }
+/** an email about a hiring interview (from a candidate, or its subject or invite says so): never put on a card (2026-12-01, desk-hiring.php) */
+function deskHiringMail(array $mail): bool {
+    if (!$mail || !function_exists('hrMailMatch')) return false;
+    try { return hrMailMatch((string) ($mail['from'] ?? ''), (string) ($mail['subject'] ?? ''), (string) ($mail['text'] ?? '')) !== null; } catch (Throwable $e) { return false; }
+}
 /* $alert (2026-11-20): a reply alerts the card's owner, or the Inbox watchers when it answers a blast (desk-inbox.php); never a STOP, and not
    an email a seller put on the card from the Inbox themselves */
 function deskReplied(string $w, string $id, string $from, string $note = '', string $by = 'Peak email', string $ref = '', bool $stop = false, array $mail = [], bool $alert = true): array {
     W($w); $from = clean($from, 160); $note = clean($note, 600); $by = clean($by, 60) ?: 'Peak email'; $ref = clean($ref, 200); $mail = $mail ? deskMailIn($mail) : [];
+    if (deskHiringMail($mail)) return ['ok' => true, 'dup' => true, 'hiring' => true, 'stage' => ''];   /* 2026-12-01: a candidate's answer stays in Hiring */
     return withLock(function () use ($w, $id, $from, $note, $by, $ref, $stop, $mail, $alert) {
         sync($w, true); $R = recs($w)[$id] ?? null;
         if (!$R) return ['ok' => false, 'error' => 'No such lead.', 'code' => 404];
@@ -720,6 +726,7 @@ function deskReplied(string $w, string $id, string $from, string $note = '', str
    reply: no follow-up, no stage, nothing counted. $ref makes a repeat harmless. */
 function deskAutoReplied(string $w, string $id, string $from, array $mail, string $by = 'Peak email', string $ref = ''): array {
     W($w); $from = clean($from, 160); $by = clean($by, 60) ?: 'Peak email'; $ref = clean($ref, 200); $mail = deskMailIn($mail + ['auto' => 1]);
+    if (deskHiringMail($mail)) return ['ok' => true, 'dup' => true, 'hiring' => true, 'stage' => ''];
     return withLock(function () use ($w, $id, $from, $mail, $by, $ref) {
         sync($w, true); $R = recs($w)[$id] ?? null;
         if (!$R) return ['ok' => false, 'error' => 'No such lead.', 'code' => 404];

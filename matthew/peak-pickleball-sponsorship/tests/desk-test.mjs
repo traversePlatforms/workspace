@@ -2344,7 +2344,7 @@ try {
     ok(r.ok && c.st === 'booked' && iv && iv.mins === 30 && iv.who === 'Test Seller' && iv.place === 'phone' && iv.date === TUE, 'Book an interview: 30 minutes unless picked, the interviewer, by phone; the candidate is Interview booked');
     ok((await a('ivbook', { id: J, date: TUE, time: '10:15', who: 'Test Seller' }))._status === 409, 'the same interviewer twice at once is refused');
     /* busy on the shared booking schedule */
-    const slots = JSON.parse(execFileSync('php', ['-r', 'define("DESK",1); require getenv("W")."/desk-store.php"; require getenv("W")."/book-lib.php"; require getenv("W")."/desk-hiring.php"; echo json_encode(bkSlots(2000, null, "sponsor"));'], { encoding: 'utf8', env: { ...env, W: join(WEB, 'api') } }));
+    const slots = JSON.parse(execFileSync('php', ['-r', 'define("DESK",1); require getenv("W")."/desk-store.php"; require getenv("W")."/book-lib.php"; require_once getenv("W")."/desk-hiring.php"; echo json_encode(bkSlots(2000, null, "sponsor"));'], { encoding: 'utf8', env: { ...env, W: join(WEB, 'api') } }));
     const has = (t) => slots.some((s) => s[0] === TUE && s[1] === t);
     ok(!has('10:00') && has('11:00'), 'the interview takes its time on the booking schedule (10:00 gone, 11:00 still open), so a booking link can’t land on it');
     /* the calendar feed: the interviewer's has it (name, role; no phone or email); another seller's does not */
@@ -2375,6 +2375,91 @@ try {
     ok((await b('hiredel', { id: jvId, on: true })).ok, 'the person on the desk removes it');
     /* nothing is sent: no email to anyone */
     ok(!GM.sent.some((m) => /hiretest\.example|Quillfeather/i.test(m)), 'nothing was emailed to a candidate');
+    /* ---- Interview confirmations (2026-12-01 night, Cai: "can we set up an automatic email confirmation like we have with the sponsors"):
+       the email and its invite, the update and the cancellation, never twice, not through J.A.R.V.I.S.; the candidate's replies and calendar
+       answers kept in Hiring and out of the shared Inbox, the cards and every other seller's data. Mail goes to the stand-in for Microsoft. */
+    console.log('Interview confirmations');
+    const hset = (o) => { const f = join(LD, 'desk-settings.json'), j = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; j.hiring = { ...(j.hiring || {}), ...o }; for (const k of Object.keys(j.hiring)) if (j.hiring[k] === undefined) delete j.hiring[k]; writeFileSync(f, JSON.stringify(j)); };
+    const THU = dayAhead(4, 3), RE = 'riley.hire@hiretest2.example';
+    const lastMail = () => mimeParts(GM.sent[GM.sent.length - 1]);
+    const ivOf = async (iid) => (await b('data')).hiring.ivs.find((x) => x.iid === iid);
+    const psf = join(LD, 'people-settings.json'), ps0 = existsSync(psf) ? readFileSync(psf, 'utf8') : null; const ps = ps0 ? JSON.parse(ps0) : {};
+    for (const k of ['test seller', 'brandon long']) if (ps[k]) ps[k] = { ...ps[k], replyto: '' }; writeFileSync(psf, JSON.stringify(ps));   /* no reply address to start with */
+    r = await b('hireadd', { name: 'Riley Quorn', phone: '719-555-0177', email: RE, src: 'Indeed' }); const RQ = r.id;
+    const n0m = GM.sent.length;
+    r = await b('ivbook', { id: RQ, date: THU, time: '13:00', who: 'Test Seller', place: 'peak', mail: true });
+    const RIV = r.iid; let m = lastMail(), ics = m.cal.body;
+    ok(r.ok && r.mail && r.mail.state === 'sent' && r.mail.to === RE && GM.sent.length === n0m + 1 && /riley\.hire@hiretest2\.example/.test(m.to), 'Book interview with Email them a confirmation ticked: one email to the candidate');
+    ok(/^Interview at Peak Pickleball, \w+day, \w+ \d+(, \d{4})? at 1:00 pm$/.test(m.subject) && /^Hi Riley,\r?\n\r?\nThis confirms your interview with Peak Pickleball\./.test(m.text) && /Role: Appointment setter/.test(m.text) && /When: \w+day, \w+ \d+(, \d{4})?, 1:00 pm Mountain time \(30 minutes\)/.test(m.text)
+      && /With: Test Seller/.test(m.text) && /Where: Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920/.test(m.text) && /Entrance: from the parking lot off Jamboree Drive/.test(m.text) && /Thanks,\r?\nPeak Pickleball\s*$/.test(m.text), 'the wording: a hiring interview, the role, day and time (Mountain, 30 minutes), who, the address and entrance, signed Peak Pickleball');
+    ok(!/sponsor|visit|tour|\$|price|Matthew|Sharpe/i.test(m.subject + m.text) && !/^Reply-To:/mi.test(GM.sent[GM.sent.length - 1].split('\r\n\r\n')[0]), 'no sponsor or tour words, no price, no Matthew; no Reply-To when the booker and Brandon have none');
+    ok(/text\/calendar; charset=UTF-8; method=REQUEST/.test(m.cal.ct) && icsGet(ics, 'UID') === 'peak-interview-' + RIV + '@peakpickleball.us' && icsGet(ics, 'SEQUENCE') === '0' && /mailto:partnerships@peakpickleball\.us/.test(icsGet(ics, 'ORGANIZER')) && /mailto:riley\.hire@hiretest2\.example/.test(icsGet(ics, 'ATTENDEE')) && /T130000$/.test(icsGet(ics, 'DTSTART')) && /T133000$/.test(icsGet(ics, 'DTEND')) && !!m.att.body, 'the invite: REQUEST, one UID per interview, SEQUENCE 0, from Peak Partnerships, 1:00 to 1:30 pm, attached as invite.ics too');
+    iv = await ivOf(RIV);
+    ok(iv.ims.s === 'sent' && /^Confirmation sent to riley/.test(iv.ims.text) && iv.sent === true && lines('hiring/hiring.log').some((l) => /"t":"ivmail".*"ok":true/.test(l)), 'the candidate shows Confirmation sent (an ivmail row in the hiring log)');
+    ok((await b('ivmail', { iid: RIV })).mail.state === 'dup' && GM.sent.length === n0m + 1, 'Send it again: the same version never goes twice');
+    ok((await b('ivmove', { iid: RIV, note: 'Bring ID' })).mail.state === 'none' && GM.sent.length === n0m + 1 && (await ivOf(RIV)).ims.s === 'sent', 'a change only the desk sees (the note): no email');
+    /* the booker's own reply address: Reply-To */
+    ps['test seller'] = { ...(ps['test seller'] || {}), name: 'Test Seller', replyto: 'seller.own@peaktest.example' }; writeFileSync(psf, JSON.stringify(ps));
+    r = await b('ivmove', { iid: RIV, time: '15:00' }); m = lastMail(); ics = m.cal.body;
+    ok(r.mail.state === 'sent' && GM.sent.length === n0m + 2 && /^Updated: Interview at Peak Pickleball, .* at 3:00 pm$/.test(m.subject) && /has changed\. The new details are below, and the calendar invite is updated\./.test(m.text) && icsGet(ics, 'UID') === 'peak-interview-' + RIV + '@peakpickleball.us' && icsGet(ics, 'SEQUENCE') === '1', 'Move it: the update goes by itself (an invite had gone), Updated:, the same UID, SEQUENCE 1');
+    ok(/^Reply-To: "Test Seller" <seller\.own@peaktest\.example>$/mi.test(GM.sent[GM.sent.length - 1].split('\r\n\r\n')[0]), 'Reply-To: the booker’s own reply address');
+    /* nobody else, and not J.A.R.V.I.S. */
+    ok((await c2('ivmail', { iid: RIV }))._status === 403 && (await c2('ivpreview', { id: RQ, date: THU, time: '15:00' }))._status === 403, 'another seller: Send and Preview refused');
+    let jvm = await asH('Test Seller', 'ivmail', { iid: RIV }); ok(jvm.code !== 0 && GM.sent.length === n0m + 2, 'J.A.R.V.I.S. can’t send it');
+    jvm = await asH('Test Seller', 'ivmove', { iid: RIV, time: '15:15', mail: true }); ok(jvm.j && jvm.j.ok && jvm.j.mail.state === 'none' && GM.sent.length === n0m + 2 && (await ivOf(RIV)).ims.s === 'stale', 'J.A.R.V.I.S. moves it but nothing is emailed (it shows as not sent, for a person to send)');
+    ok((await b('ivmail', { iid: RIV })).mail.state === 'sent' && GM.sent.length === n0m + 3 && icsGet(lastMail().cal.body, 'SEQUENCE') === '2' && (await ivOf(RIV)).ims.s === 'sent', 'a person sends the new details: SEQUENCE 2');
+    /* the preview: nothing is sent */
+    let pv = await b('ivpreview', { id: RQ, date: THU, time: '16:00', who: 'Test Seller', place: 'phone' });
+    ok(pv.ok && /Where: by phone\. Test will call you at 719-555-0177\./.test(pv.text) && pv.to === RE && pv.replyTo === 'seller.own@peaktest.example' && GM.sent.length === n0m + 3, 'Preview the email: the words (by phone: who calls, the number they gave), nothing sent');
+    pv = await b('ivpreview', { id: RQ, date: THU, time: '16:00', who: 'Test Seller', place: 'video', link: 'https://meet.example.com/abc-defg' });
+    ok(/Where: by video call\. Join here: https:\/\/meet\.example\.com\/abc-defg/.test(pv.text) && (await b('ivpreview', { id: RQ, date: THU, time: '16:00', who: 'Test Seller', place: 'video', link: 'not a link' }))._status === 400, 'by video: the link in the email; a link that is not one is refused');
+    /* their answers: kept in Hiring, never on the shared Inbox */
+    const inbH = (o) => execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); echo deskInboxIn(json_decode(getenv("M"), true));'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), M: JSON.stringify(o) } }).trim();
+    const now1 = Math.floor(Date.now() / 1000), MBX = 'partnerships@peakpickleball.us', inb0 = lines('inbox.log').length;
+    const k1 = inbH({ from: RE, name: 'Riley Quorn', subject: 'Accepted: Updated: Interview at Peak Pickleball, Thursday at 3:15 pm', at: now1, text: '', mid: 'AAMkHR1', mb: MBX, imid: '<hr1@hiretest2.example>', cat: 'other', why: 'calendar answer' });
+    const k2 = inbH({ from: RE, name: 'Riley Quorn', subject: 'RE: Updated: Interview at Peak Pickleball', at: now1 + 1, text: 'ZZHIREREPLY See you then. Is parking free?', mid: 'AAMkHR2', mb: MBX, imid: '<hr2@hiretest2.example>', cat: 'mail' });
+    const k3 = inbH({ from: RE, name: 'Riley Quorn', subject: 'Quick question', at: now1 + 2, text: 'ZZHIREPLAIN do I bring a resume?', mid: 'AAMkHR3', mb: MBX, imid: '<hr3@hiretest2.example>', cat: 'mail' });
+    const k4 = inbH({ from: 'postmaster@bounce.example', name: 'Mail Delivery System', subject: 'Undeliverable: Interview at Peak Pickleball, Thursday', at: now1 + 3, text: 'Delivery to ' + RE + ' failed. ZZHIREBOUNCE', mid: 'AAMkHR4', mb: MBX, imid: '<hr4@bounce.example>', cat: 'other', why: 'bounce' });
+    const k5 = inbH({ from: 'stranger@elsewhere.example', name: 'Someone', subject: 'Re: Interview at Peak Pickleball, Monday', at: now1 + 4, text: 'ZZHIREUNMATCHED forwarded from my other address', mid: 'AAMkHR5', mb: MBX, imid: '<hr5@elsewhere.example>', cat: 'mail' });
+    const k6 = inbH({ from: 'sponsor.person@ordinary.example', name: 'Ordinary Person', subject: 'Sponsorship question', at: now1 + 5, text: 'ZZORDINARY what does a court banner cost?', mid: 'AAMkHR6', mb: MBX, imid: '<hr6@ordinary.example>', cat: 'mail' });
+    ok(k1 === '' && k2 === '' && k3 === '' && k4 === '' && k5 === '' && /^[0-9a-f]{12}$/.test(k6) && lines('inbox.log').length === inb0 + 1 && !lines('inbox.log').some((l) => /hiretest2|ZZHIRE|Interview at Peak/i.test(l)), 'the Inbox door keeps every interview email (their reply, a plain email from them, a calendar answer, a bounce, one from another address) out of inbox.log; an ordinary email still goes in');
+    ok(inbH({ from: RE, subject: 'RE: Updated: Interview at Peak Pickleball', at: now1 + 1, text: 'again', mid: 'AAMkHR2', mb: MBX, imid: '<hr2@hiretest2.example>', cat: 'mail' }) === '' && lines('hiring/hiring.log').filter((l) => /"t":"hmail"/.test(l)).length === 5, 'the same email read twice is kept once');
+    DB = await b('data'); c = DB.hiring.cands.find((x) => x.id === RQ); iv = DB.hiring.ivs.find((x) => x.iid === RIV);
+    ok(iv.ims.rsvp === 'accepted' && (c.mails || []).length === 4 && c.mails.some((x) => /ZZHIREREPLY/.test(x.text)) && c.mails.some((x) => x.kind === 'bounce') && DB.hiring.other.length === 1 && /ZZHIREUNMATCHED/.test(DB.hiring.other[0].text), 'a Hiring person sees them on the candidate (Accepted the invite, the reply, the plain email, the bounce) and the unmatched one at the top of Hiring');
+    /* the card door too (a candidate who is also someone's contact): nothing goes on a card */
+    const CARD = LOC[60];
+    const rep = JSON.parse(execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); echo json_encode(deskReplied("sponsor", getenv("ID"), getenv("E"), "x", "Peak email", "reply:hrtest1", false, ["from" => getenv("E"), "subject" => "RE: Interview at Peak Pickleball", "text" => "ZZHIRECARD hello", "mid" => "AAMkHR7"]));'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ID: CARD.id, E: RE } }));
+    ok(rep.ok && rep.hiring && !lines('events.log').some((l) => /ZZHIRECARD|hiretest2/.test(l)), 'deskReplied refuses it: no card gets a candidate’s answer');
+    /* nobody else gets any of it, from any part of the desk */
+    const others = [['Chris Hire', 'seller'], ['Bria Hire', 'seller'], ['Nneka Hire', 'seller']].map(([n, rl]) => { const cl = client(); cl.n = n; cl.code = addAccount(n, rl); return cl; });
+    let leak = [];
+    for (const cl of [...others, c2]) {
+      if (cl.code) await cl('signin', { code: cl.code });
+      const got = [await cl('data')]; for (const f of ['open', 'wait', 'done', 'other', 'all', 'removed']) got.push(await cl('inbox', { f }), await cl(`inbox&f=${f}`));
+      got.push(await cl('inboxone', { iid: 'x' })); const txt = JSON.stringify(got);
+      if (/hiretest2|ZZHIRE|Riley Quorn|Interview at Peak Pickleball|peak-interview/i.test(txt) || 'hiring' in got[0]) leak.push(cl.n || 'Second Seller');
+    }
+    ok(!leak.length, 'Chris, Bria, Nneka and the second seller: nothing of it in their data or any Inbox list' + (leak.length ? ' (leaked to ' + leak.join(', ') + ')' : ''));
+    const jo = await asH('Chris Hire', 'data'); ok(jo.j && !('hiring' in jo.j) && !/hiretest2|ZZHIRE/.test(jo.out), 'J.A.R.V.I.S. for Chris: nothing of it either');
+    ok(!/hiretest2|ZZHIRE/.test((existsSync(join(LD, 'alerts.json')) ? readFileSync(join(LD, 'alerts.json'), 'utf8') : '') + (existsSync(join(LD, 'inbox.log')) ? readFileSync(join(LD, 'inbox.log'), 'utf8') : '')), 'no alert and no Inbox row carries the candidate’s address or words');
+    /* Declined after a move clears; cancelling sends the cancellation (once) */
+    inbH({ from: RE, subject: 'Declined: Updated: Interview at Peak Pickleball', at: now1 + 9, text: '', mid: 'AAMkHR8', mb: MBX, imid: '<hr8@hiretest2.example>', cat: 'other', why: 'calendar answer' });
+    ok((await ivOf(RIV)).ims.rsvp === 'declined', 'Declined marks the interview declined');
+    r = await b('ivoff', { iid: RIV }); m = lastMail();
+    ok(r.mail.state === 'sent' && GM.sent.length === n0m + 4 && /^Cancelled: Interview at Peak Pickleball/.test(m.subject) && /is cancelled, and the calendar invite is withdrawn/.test(m.text) && /method=CANCEL/.test(m.cal.ct) && icsGet(m.cal.body, 'STATUS') === 'CANCELLED' && icsGet(m.cal.body, 'UID') === 'peak-interview-' + RIV + '@peakpickleball.us' && icsGet(m.cal.body, 'SEQUENCE') === '2', 'Cancel it: the cancellation (CANCEL, the same UID and sequence)');
+    ok((await b('ivmail', { iid: RIV })).mail.state === 'dup' && GM.sent.length === n0m + 4 && (await ivOf(RIV)).ims.s === 'sent' && /^Cancellation sent/.test((await ivOf(RIV)).ims.text), 'and never twice');
+    /* removing the candidate cancels the invite that went; one never sent stays quiet */
+    r = await b('ivbook', { id: RQ, date: THU, time: '17:00', who: 'Test Seller', mail: true }); const RIV2 = r.iid; ok(r.mail.state === 'sent' && GM.sent.length === n0m + 5, 'a second interview, confirmed');
+    r = await b('hiredel', { id: RQ, on: true }); ok(r.ok && r.mail.state === 'sent' && GM.sent.length === n0m + 6 && /^Cancelled:/.test(lastMail().subject) && icsGet(lastMail().cal.body, 'UID') === 'peak-interview-' + RIV2 + '@peakpickleball.us', 'Remove the candidate: their invite is cancelled by email');
+    r = await b('hireadd', { name: 'Quiet Booking', email: 'quiet@hiretest3.example' }); const QB2 = r.id;
+    r = await b('ivbook', { id: QB2, date: THU, time: '18:00', who: 'Test Seller' }); ok(r.mail.state === 'none' && GM.sent.length === n0m + 6, 'not ticked: nothing sent');
+    ok((await b('ivoff', { iid: r.iid })).mail.state === 'none' && GM.sent.length === n0m + 6, 'and cancelling one whose invite never went sends nothing');
+    r = await b('hireadd', { name: 'No Email Person', phone: '719-555-0199' });
+    r = await b('ivbook', { id: r.id, date: THU, time: '18:30', who: 'Test Seller', mail: true }); ok(r.mail.state === 'blocked' && GM.sent.length === n0m + 6 && /No email for them|not sent: no email/i.test((await ivOf(r.iid)).ims.text), 'no email for them: nothing sent, and it says so');
+    hset({ mail: false }); r = await b('hireadd', { name: 'Switched Off', email: 'off@hiretest3.example' });
+    r = await b('ivbook', { id: r.id, date: THU, time: '19:00', who: 'Test Seller', mail: true }); ok(r.mail.state === 'off' && GM.sent.length === n0m + 6 && (await b('data')).hiring.mail.on === false, 'hiring.mail off on the server: nothing sends'); hset({ mail: undefined });
+    ok(!GM.sent.slice(n0m).some((x) => /sms|text message/i.test(x)) && GM.sent.slice(n0m).every((x) => /hiretest2\.example/.test(mimeParts(x).to)), 'every email went to the candidate only (6 in all)');
+    if (ps0 === null) rmSync(psf, { force: true }); else writeFileSync(psf, ps0);
     globalThis.__HR = { J, TUE };
   }
   /* ---- the screens ---- */
@@ -2412,17 +2497,17 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===3&&n.getAttribute('data-note')==='close-order-2026-12-01'&&/What.s new: How a sale closes/.test(n.textContent)&&n.querySelector('li').textContent==='A proposal now closes in three steps, in this order: 1. Take payment when they say yes. 2. Send the welcome package and the receipt. 3. Send to sign.'&&/contact.s name, phone and email, and the business owner.s name/.test(n.querySelectorAll('li')[1].textContent)&&/Also new: Hiring/.test(n.querySelectorAll('li')[2].textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (1 Dec late, the close order): a new note id; the three steps in order, the contact and owner on Add a company, and Hiring for a Hiring person; nothing about commission');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===3&&n.getAttribute('data-note')==='interview-mail-2026-12-01'&&/What.s new: How a sale closes/.test(n.textContent)&&n.querySelector('li').textContent==='A proposal now closes in three steps, in this order: 1. Take payment when they say yes. 2. Send the welcome package and the receipt. 3. Send to sign.'&&/contact.s name, phone and email, and the business owner.s name/.test(n.querySelectorAll('li')[1].textContent)&&/Also new: Hiring/.test(n.querySelectorAll('li')[2].textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (1 Dec late, the close order): a new note id; the three steps in order, the contact and owner on Add a company, and Hiring for a Hiring person; nothing about commission');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='close-order-2026-12-01'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='interview-mail-2026-12-01'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-01.2' && old !== pg, 'the build stamp is 2026-12-01.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-01.3' && old !== pg, 'the build stamp is 2026-12-01.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -3172,7 +3257,7 @@ try {
     const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0], FREEU = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), U1 = FREEU[5], U2 = FREEU[6], U3 = FREEU[7];
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await signAs(SELLER, 'the seller'); await theme('dark');
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='close-order-2026-12-01'&&/Take payment/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='close-order-2026-12-01'`), 'What’s new: the close order; nothing about commission');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='interview-mail-2026-12-01'&&/Take payment/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='interview-mail-2026-12-01'`), 'What’s new: the close order; nothing about commission');
     await openDeals(U1.id);
     ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='+ Make a proposal'&&b.getBoundingClientRect().height<=48&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: one small + Make a proposal');
     await click('.detail [data-act="dealnew"]', 400);
@@ -3570,7 +3655,7 @@ try {
     await click(`.tday[data-day="${TMR}"] .trow.iv .trh`, 800);
     ok(await jsUntil(`location.hash==='#sponsor/more/hiring'&&!!document.querySelector('.hrow.open[data-hid="${TB}"]')`), 'tapping it opens the candidate in Hiring');
     /* What's new */
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='close-order-2026-12-01')||(!!n&&n.getAttribute('data-note')==='close-order-2026-12-01'&&/Also new: Hiring/.test(n.textContent))})()`), 'What’s new: the Hiring note');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='interview-mail-2026-12-01')||(!!n&&n.getAttribute('data-note')==='interview-mail-2026-12-01'&&/Also new: Hiring/.test(n.textContent))})()`), 'What’s new: the Hiring note');
     ok(await js(fits), 'Hiring fits a computer');
     /* a phone */
     for (const mode of ['dark', 'light']) {
@@ -3582,8 +3667,48 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await theme('light');
     await goHash('#sponsor/more/hiring'); await js('window.scrollTo(0,0)'); await sleep(200); await shotH('computer-light-hiring.png'); await theme('dark');
     await goHash('#sponsor/more/hiring'); await js('window.scrollTo(0,0)'); await sleep(200); await shotH('computer-dark-hiring.png');
+    /* interview confirmations on the screen (1 Dec night): Book interview with Email them a confirmation ticked, the Preview, the sent line on
+       the candidate, their answers on it. Light, a computer (1440) and a phone (390). Pictures into reviews/2026-12-01-interview-mail/ */
+    {
+      const RM = join(ROOT, '..', '..', 'reviews', '2026-12-01-interview-mail'); mkdirSync(RM, { recursive: true });
+      const shotM = async (n) => writeFileSync(join(RM, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+      const iso2 = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+      const DAY2 = (() => { const d = new Date(); d.setDate(d.getDate() + 2); return iso2(d); })();
+      const n0s = GM.sent.length;
+      for (const [vw, tag] of [[1440, 'computer-1440'], [390, 'phone-390']]) {
+        const nm = vw === 1440 ? 'Morgan Lee' : 'Jordan Pike', em = vw === 1440 ? 'morgan.lee@hiretest4.example' : 'jordan.pike@hiretest4.example';
+        const CID = (await b('hireadd', { name: nm, phone: '(719) 555-0166', email: em, src: 'Indeed' })).id;
+        await send('Emulation.setDeviceMetricsOverride', vw === 1440 ? { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false } : { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+        await theme('light'); await js(`localStorage.setItem('peakdesk.noteSeen','interview-mail-2026-12-01')`);
+        await goHash('#sponsor/more/hiring'); await click('.hrchips [data-hf="all"]', 300);
+        await click(`.hrow[data-hid="${CID}"] .hrh`, 300); await click(`.hrow[data-hid="${CID}"] [data-act="ivbook"]`, 400);
+        ok(await js(`(()=>{const s=document.querySelector('.sheet.ivform'),cb=s&&s.querySelector('[data-iv="mail"]');return !!cb&&cb.checked&&!cb.disabled&&/Email them a confirmation to ${em.replace('.', '\\.')}/.test(s.querySelector('.tmtick').textContent)&&s.querySelector('[data-iv="link"]').hidden})()`), `${tag}: Book interview has Email them a confirmation, ticked (they have an email); the video link only for video`);
+        await setV('.sheet.ivform [data-iv="date"]', DAY2); await setV('.sheet.ivform [data-iv="time"]', vw === 1440 ? '10:30' : '11:30'); await js(`(()=>{const s=document.querySelector('.sheet.ivform [data-iv="who"]');s.value='Test Seller';return 1})()`);
+        if (vw === 390) { await setV('.sheet.ivform [data-iv="place"]', 'video', 'change'); ok(await js(`!document.querySelector('.sheet.ivform [data-iv="link"]').hidden`), 'by video: the link box shows'); await setV('.sheet.ivform [data-iv="link"]', 'https://meet.example.com/peak-interview'); }
+        await shotM(`${tag}-book-interview-checkbox.png`);
+        await click('.sheet.ivform [data-iv="preview"]', 900);
+        ok(await jsUntil(`(()=>{const p=document.querySelector('.sheet.ivform pre');return !!p&&!p.hidden&&/Subject: Interview at Peak Pickleball/.test(p.textContent)&&/Thanks,\\nPeak Pickleball/.test(p.textContent)})()`), `${tag}: Preview the email shows the words (nothing sent)`);
+        ok(GM.sent.length === n0s + (vw === 1440 ? 0 : 1), `${tag}: the preview sent nothing`);
+        await js(`(()=>{const p=document.querySelector('.sheet.ivform pre');p.scrollIntoView({block:'start'});return 1})()`); await sleep(200); await shotM(`${tag}-email-preview.png`);
+        await click('.sheet.ivform [data-act="ivgo"]', 1500);
+        ok(GM.sent.length === n0s + (vw === 1440 ? 1 : 2) && new RegExp(em.replace('.', '\\.')).test(mimeParts(GM.sent[GM.sent.length - 1]).to), `${tag}: Book the interview: the confirmation goes to ${em}`);
+        ok(await jsUntil(`(()=>{const r=document.querySelector('.hrow[data-hid="${CID}"]'),l=r&&r.querySelector('.ivline [data-ims="sent"]');return !!l&&/Confirmation sent to ${em.replace('.', '\\.')}/.test(l.textContent)})()`), `${tag}: the candidate shows Confirmation sent`);
+        /* their answers, as the Peak email sender reads them */
+        const IVM = (await b('data')).hiring.ivs.find((x) => x.id === CID).iid;
+        execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); foreach (json_decode(getenv("M"), true) as $m) deskInboxIn($m);'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), M: JSON.stringify([
+          { from: em, name: nm, subject: 'Accepted: Interview at Peak Pickleball', at: Math.floor(Date.now() / 1000) - 60, text: '', mid: 'AAMkS' + vw + 'a', mb: 'partnerships@peakpickleball.us', imid: `<s${vw}a@hiretest4.example>`, cat: 'other', why: 'calendar answer' },
+          { from: em, name: nm, subject: 'RE: Interview at Peak Pickleball', at: Math.floor(Date.now() / 1000) - 30, text: 'Thanks, see you then. Should I bring anything?', mid: 'AAMkS' + vw + 'b', mb: 'partnerships@peakpickleball.us', imid: `<s${vw}b@hiretest4.example>`, cat: 'mail' }]) } });
+        await goHash('#sponsor/more/hiring'); await click('.hrchips [data-hf="all"]', 300); await click(`.hrow[data-hid="${CID}"] .hrh`, 300);
+        ok(await jsUntil(`(()=>{const r=document.querySelector('.hrow[data-hid="${CID}"]');return !!r&&!!r.querySelector('.ivline [data-rsvp="accepted"]')&&r.querySelectorAll('.hrmail').length===2&&/Only the Hiring people see them/.test(r.textContent)})()`), `${tag}: the candidate shows Accepted the invite and their emails`);
+        await js(`(()=>{const r=document.querySelector('.hrow[data-hid="${CID}"] .ivline');r.scrollIntoView({block:'start'});const d=document.querySelector('.hrow[data-hid="${CID}"] .hrmail[data-hm="mail"]');if(d)d.open=true;return 1})()`); await sleep(250);
+        ok(await js(fits), `${tag}: fits`); await shotM(`${tag}-candidate-sent-and-replies.png`);
+      }
+      await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await theme('dark');
+    }
     /* another seller: no Hiring in More, the address does not open it, no interviews on Tours */
     await signAs(SELLER2, 'the second seller (hiring)');
+    await js(`localStorage.removeItem('peakdesk.noteSeen')`); await goHash('#sponsor/today');
+    ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='close-order-2026-12-01'&&!/Hiring|interview/i.test(n.textContent)})()`), 'What’s new for someone outside Hiring: the note they had (its id unchanged), nothing about Hiring or interview emails');
     await goHash('#sponsor/more'); ok(await jsUntil(`!!document.querySelector('.moremenu')&&!document.querySelector('[data-sub="hiring"]')`), 'another seller: no Hiring in More');
     await goHash('#sponsor/more/hiring'); ok(await js(`!document.querySelector('.hrtop')&&!/Taylor Brooks/.test(document.body.textContent)`), 'another seller: the Hiring address shows none of it');
     await goHash('#sponsor/tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${TMR}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(600);
