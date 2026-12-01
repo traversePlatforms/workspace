@@ -47,10 +47,16 @@ function qbOut(bool $admin): array {
 function qbHttp(string $method, string $url, array $headers, ?string $body = null): array {
     $ch = curl_init($url);
     curl_setopt_array($ch, [CURLOPT_CUSTOMREQUEST => $method, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 25, CURLOPT_CONNECTTIMEOUT => 8, CURLOPT_HTTPHEADER => $headers, CURLOPT_FOLLOWLOCATION => false]);
+    /* 1 Dec 2026 (Intuit production questionnaire): keep Intuit's intuit_tid from every answer, so an error can be traced with Intuit support */
+    $GLOBALS['qbTid'] = ''; curl_setopt($ch, CURLOPT_HEADERFUNCTION, function ($c, $h) { if (stripos($h, 'intuit_tid:') === 0) $GLOBALS['qbTid'] = mb_substr(trim(substr($h, 11)), 0, 80); return strlen($h); });
     if ($body !== null) curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
     $raw = curl_exec($ch); $st = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE); $err = curl_error($ch); curl_close($ch);
     if ($raw === false) return [0, null, $err];
     return [$st, json_decode((string) $raw, true), (string) $raw];
+}
+/** every QuickBooks error goes to deals.log with Intuit's intuit_tid (no tokens, no customer data: the status, the path, Intuit's own message and code) */
+function qbErrLog(string $where, int $st, string $msg, string $code = ''): void {
+    dlLog(['t' => 'qbo-error', 'where' => mb_substr(preg_replace('#/company/\d+#', '/company/…', $where), 0, 80), 'status' => $st, 'code' => mb_substr($code, 0, 20), 'msg' => mb_substr($msg, 0, 200), 'tid' => (string) ($GLOBALS['qbTid'] ?? '')]);
 }
 function qbTokenCall(array $form): array {
     $a = qbApp(); if (!$a) return [0, null, 'no app keys'];
@@ -71,6 +77,7 @@ function qbAccess(bool $force = false): array {
         if (!$t) return ['error' => 'QuickBooks is not connected yet.'];
         [$st, $j] = qbTokenCall(['grant_type' => 'refresh_token', 'refresh_token' => $t['r']]);
         if ($st !== 200 || empty($j['access_token'])) {
+            qbErrLog('token refresh', $st, (string) ($j['error'] ?? ''), '');
             if ($st === 400 || $st === 401) { $s['lost'] = time(); dlW('qbo.json', $s); dlLog(['t' => 'qbo-refresh-refused', 'status' => $st]); return ['error' => 'QuickBooks refused the connection (it may have been disconnected in QuickBooks). An admin connects it again in More, Proposals.']; }
             return ['error' => 'QuickBooks did not answer just now. Try again in a minute.'];
         }
@@ -84,8 +91,8 @@ function qbApi(string $method, string $path, ?array $body = null, array $q = [])
         $url = qbUrl('api', $A['env']) . '/v3/company/' . rawurlencode($A['realm']) . $path . '?' . http_build_query($q + ['minorversion' => QB_MINOR]);
         [$st, $j, $raw] = qbHttp($method, $url, ['Authorization: Bearer ' . $A['a'], 'Accept: application/json', 'Content-Type: application/json'], $body === null ? null : (string) json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
         if ($st === 401 && $try === 0) { $A = qbAccess(true); if (isset($A['error'])) return $A; continue; }
-        if ($st === 0) return ['error' => 'QuickBooks did not answer just now. Try again in a minute.'];
-        if ($st >= 400) { $f = $j['Fault']['Error'][0] ?? []; return ['error' => 'QuickBooks said: ' . mb_substr(trim((string) ($f['Message'] ?? 'error') . '. ' . (string) ($f['Detail'] ?? '')), 0, 300), 's' => $st, 'qcode' => (string) ($f['code'] ?? '')]; }
+        if ($st === 0) { qbErrLog($method . ' ' . $path, 0, 'no answer'); return ['error' => 'QuickBooks did not answer just now. Try again in a minute.']; }
+        if ($st >= 400) { $f = $j['Fault']['Error'][0] ?? []; qbErrLog($method . ' ' . $path, $st, trim((string) ($f['Message'] ?? 'error') . '. ' . (string) ($f['Detail'] ?? '')), (string) ($f['code'] ?? '')); return ['error' => 'QuickBooks said: ' . mb_substr(trim((string) ($f['Message'] ?? 'error') . '. ' . (string) ($f['Detail'] ?? '')), 0, 300), 's' => $st, 'qcode' => (string) ($f['code'] ?? '')]; }
         return ['s' => $st, 'j' => is_array($j) ? $j : []];
     }
     return ['error' => 'QuickBooks refused the sign-in.'];
@@ -117,6 +124,7 @@ function qbFinish(string $code, string $state, string $realm, string $err): arra
     if ($err !== '') { dlLog(['t' => 'qbo-declined', 'err' => mb_substr($err, 0, 60)]); return ['error' => 'QuickBooks was not connected (' . $err . ').']; }
     if ($code === '' || !preg_match('/^\d{1,30}$/', $realm)) return ['error' => 'Intuit did not send the company back. Try the link again.'];
     $a = qbApp(); [$st, $j] = qbTokenCall(['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $a['redirect']]);
+    if ($st !== 200 || empty($j['access_token']) || empty($j['refresh_token'])) { qbErrLog('token exchange', $st, (string) ($j['error'] ?? '')); }
     if ($st !== 200 || empty($j['access_token']) || empty($j['refresh_token'])) return ['error' => 'Intuit did not give the desk its keys (' . $st . '). Try the link again.'];
     $s = ['realm' => $realm, 'env' => $a['env'], 'by' => $who, 'at' => time()]; qbSaveTok($s, $j);
     $c = qbApi('GET', '/companyinfo/' . rawurlencode($realm)); $name = (string) ($c['j']['CompanyInfo']['CompanyName'] ?? '');
