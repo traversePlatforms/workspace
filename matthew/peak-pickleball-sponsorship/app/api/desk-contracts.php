@@ -57,7 +57,7 @@ const CT_PLACEHOLDER = "[PLACEHOLDER: Peak Pickleball’s sponsorship agreement 
     . "Sponsor contact: {sponsor.signer_name}, {sponsor.signer_title}, {sponsor.email}, {sponsor.phone}. Invoices go to {sponsor.billing_email}.\n\n"
     . "1. What the Sponsor buys\nPackages: {packages}\nAdd-ons: {addons}\n\n{lines_table}\n\n"
     . "2. Term\n{term}, starting {start_date}.\n\n"
-    . "3. Payment\nTotal: {total}. First payment at signing: {first_payment}.\n{schedule}\n\n"
+    . "3. Payment\nTotal: {total}. First payment: {first_payment}.\n{schedule}\n\n"
     . "4. Signatures\nFor Peak: {peak.signer}\nFor the Sponsor: {sponsor.signer_name}, {sponsor.signer_title}";
 
 /* ---- the file ---- */
@@ -207,7 +207,7 @@ function ctVals(array $D, array $ver, array $f, array $conf, int $when): array {
     $v['term'] = (int) $ver['months'] . ' months'; $v['start_date'] = ctDay((string) $ver['start']); $v['total'] = ctMoney((int) $ver['totals']['total']);
     $v['first_payment'] = ctMoney((int) $ver['totals']['first']);
     $s = [DL_PLANS[$ver['plan']] . ', ' . count($ver['schedule']) . ' payment' . (count($ver['schedule']) === 1 ? '' : 's') . ':'];
-    foreach ($ver['schedule'] as $p) $s[] = '- ' . ($p['date'] === '' ? 'At signing' . (!empty($ver['deposit']) ? ' (deposit)' : '') : ctDay((string) $p['date'])) . ': ' . ctMoney((int) $p['amount']);
+    foreach ($ver['schedule'] as $p) $s[] = '- ' . ($p['date'] === '' ? 'First payment' . (!empty($ver['deposit']) ? ' (deposit)' : '') : ctDay((string) $p['date'])) . ': ' . ctMoney((int) $p['amount']);
     $v['schedule'] = implode("\n", $s);
     $v['peak.legal_name'] = $conf['peakLegal'] !== '' ? $conf['peakLegal'] : $blank;
     $v['peak.signer'] = ($conf['countersign'] && $conf['csName'] !== '' ? $conf['csName'] : ($conf['peakSigner'] !== '' ? $conf['peakSigner'] : $blank)) . ', ' . ($conf['peakTitle'] !== '' ? $conf['peakTitle'] : '[title]');

@@ -650,7 +650,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-01.3';
+  var BUILD = '2026-12-01.4';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -3776,9 +3776,9 @@ body:has(.sheet.dealb) .jvfab{display:none}
     return { lines: lines, months: M, plan: plan, start: st, below: below, totals: { total: total, once: once, rec: rec, perMonth: Math.round(rec / M), perYear: Math.round(rec * 12 / M), first: first, period: period, n: sched.length }, deposit: useDep, depositOk: big, depositAmt: depAmt, dfirst: dfirst, schedule: sched };
   }
   var schedLine = function (c) {
-    var s = c.schedule, t = c.totals; if (s.length === 1) return 'One payment of ' + cents(s[0].amount) + ' at signing.';
+    var s = c.schedule, t = c.totals; if (s.length === 1) return 'One payment of ' + cents(s[0].amount) + '.';
     var rest = s.slice(1), even = rest.every(function (p) { return Math.abs(p.amount - rest[0].amount) <= 1; });
-    return cents(s[0].amount) + ' at signing' + (c.deposit ? ' (deposit)' : '') + ', then ' + (rest.length === 1 ? cents(rest[0].amount) + ' on ' + fmtYear(rest[0].date) : plural(rest.length, c.plan === 'quarterly' ? 'quarterly payment' : 'monthly payment') + ' of ' + (even ? '' : 'about ') + cents(rest[0].amount) + ' on the 1st, from ' + fmtYear(rest[0].date)) + '. Total ' + cents(t.total) + '.';
+    return cents(s[0].amount) + ' first payment' + (c.deposit ? ' (deposit)' : '') + ', then ' + (rest.length === 1 ? cents(rest[0].amount) + ' on ' + fmtYear(rest[0].date) : plural(rest.length, c.plan === 'quarterly' ? 'quarterly payment' : 'monthly payment') + ' of ' + (even ? '' : 'about ') + cents(rest[0].amount) + ' on the 1st, from ' + fmtYear(rest[0].date)) + '. Total ' + cents(t.total) + '.';
   };
   /* 1. the deal builder (30 Nov; simplified the same evening, Matthew: "lets simplify how building a deal functions for brandon it looks over
      complicated"). Brandon builds it mid-tour on a tablet or phone, in front of the sponsor, in three short steps: What are they buying?
@@ -3878,7 +3878,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     stL.hidden = later0; stB.hidden = !later0; stL.addEventListener('click', function () { stL.hidden = true; stB.hidden = false; sti.focus(); }); sti.addEventListener('change', function () { st.start = sti.value || today(); calc(); });
     s3.appendChild(stL); s3.appendChild(stB);
     var of = fold(s3, 'More options', 'dopts', st.first != null || !!st.note);
-    var fl = el('label', 'lab', 'First payment at signing'), fIn = el('input'); fIn.inputMode = 'decimal'; fIn.className = 'dfirst'; fIn.value = st.first == null ? '' : st.first; fIn.addEventListener('input', function () { st.first = fIn.value.trim() === '' ? null : fIn.value; calc(); });
+    var fl = el('label', 'lab', 'First payment'), fIn = el('input'); fIn.inputMode = 'decimal'; fIn.className = 'dfirst'; fIn.value = st.first == null ? '' : st.first; fIn.addEventListener('input', function () { st.first = fIn.value.trim() === '' ? null : fIn.value; calc(); });
     of.box.appendChild(fl); of.box.appendChild(fIn);
     var toI = el('input'); toI.placeholder = 'Name, role'; toI.value = st.to; toI.setAttribute('aria-label', 'Prepared for'); toI.addEventListener('input', function () { st.to = toI.value; }); of.box.appendChild(el('label', 'lab', 'Prepared for')); of.box.appendChild(toI);
     var ntI = el('textarea'); ntI.rows = 2; ntI.placeholder = 'Note for the team (the sponsor never sees it)'; ntI.value = st.note; ntI.addEventListener('input', function () { st.note = ntI.value; }); of.box.appendChild(ntI);
@@ -4276,7 +4276,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     v.lines.forEach(function (l) { var tr = el('tr'); tr.appendChild(el('td', null, (l.qty > 1 ? l.qty + ' × ' : '') + l.name)); tr.appendChild(el('td', 'n', perText(l))); tr.appendChild(el('td', 'n', cents(l.value))); t.appendChild(tr); });
     var tt = el('tr', 'tot'); tt.appendChild(el('td', null, 'Total')); tt.appendChild(el('td')); tt.appendChild(el('td', 'n', cents(v.totals.total))); t.appendChild(tt); var tw = el('div', 'tw'); tw.appendChild(t); p.appendChild(tw);
     var k = el('div', 'dkpis'); [['A year', cents(v.totals.perYear)], ['A month', cents(v.totals.perMonth)], ['First payment', cents(v.totals.first)]].concat(v.totals.once ? [['One-time', cents(v.totals.once)]] : []).forEach(function (x) { var c = el('div'); c.appendChild(el('span', null, x[0])); c.appendChild(el('b', null, x[1])); k.appendChild(c); }); p.appendChild(k);
-    p.appendChild(el('h2', null, 'Payments')); var ps = el('table'); v.schedule.forEach(function (s, i) { if (i > 3 && i < v.schedule.length - 1) { if (i === 4) { var m = el('tr'); m.appendChild(el('td', null, '… ' + plural(v.schedule.length - 5, 'more payment') + ' on the 1st')); m.appendChild(el('td')); ps.appendChild(m); } return; } var tr = el('tr'); tr.appendChild(el('td', null, s.date ? fmtYear(s.date) : 'At signing' + (v.deposit ? ' (deposit)' : ''))); tr.appendChild(el('td', 'n', cents(s.amount))); ps.appendChild(tr); }); p.appendChild(ps);
+    p.appendChild(el('h2', null, 'Payments')); var ps = el('table'); v.schedule.forEach(function (s, i) { if (i > 3 && i < v.schedule.length - 1) { if (i === 4) { var m = el('tr'); m.appendChild(el('td', null, '… ' + plural(v.schedule.length - 5, 'more payment') + ' on the 1st')); m.appendChild(el('td')); ps.appendChild(m); } return; } var tr = el('tr'); tr.appendChild(el('td', null, s.date ? fmtYear(s.date) : 'First payment' + (v.deposit ? ' (deposit)' : ''))); tr.appendChild(el('td', 'n', cents(s.amount))); ps.appendChild(tr); }); p.appendChild(ps);
     p.appendChild(el('p', 'soft', schedLine(v) + ' Pay by bank transfer (ACH) or card through QuickBooks.'));
     into.appendChild(p); return p;
   }

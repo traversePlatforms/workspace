@@ -139,7 +139,7 @@ function dlCalc(array $in, array $conf, array $packages): array {
     if ($useDep && $plan !== 'full') $dfirst = max($dfirst, min($total, $depAmt)); elseif ($useDep) $dfirst = min($total, $depAmt);
     $fIn = dlMoney($in['first'] ?? null); $first = $fIn === null ? $dfirst : max(1, min($total, (int) round($fIn * 100)));
     $rest = $total - $first; $F = $N - 1; if ($F < 1 && $rest > 0) $F = 1; if ($rest <= 0) $F = 0;
-    $sched = [['n' => 1, 'date' => '', 'label' => 'At signing', 'amount' => $first]];
+    $sched = [['n' => 1, 'date' => '', 'label' => 'First payment', 'amount' => $first]];
     if ($F > 0) {
         $each = intdiv($rest, $F); $d0 = new DateTime(substr($start, 0, 7) . '-01');
         for ($i = 1; $i <= $F; $i++) { $d = (clone $d0)->modify('+' . ($i * $step) . ' months'); $sched[] = ['n' => $i + 1, 'date' => $d->format('Y-m-d'), 'label' => '', 'amount' => $i === $F ? $rest - $each * ($F - 1) : $each]; }
@@ -309,7 +309,7 @@ function dlCopyHtml(array $D, bool $withSig): string {
     $S = $D['signed']; $img = '';
     if ($withSig && !empty($S['sig']) && is_file(dlDir() . '/' . $S['sig'])) $img = '<img alt="Signature" src="data:image/png;base64,' . base64_encode((string) file_get_contents(dlDir() . '/' . $S['sig'])) . '" style="max-width:340px;max-height:130px;display:block">';
     $rows = ''; foreach ($v['lines'] as $l) $rows .= '<tr><td>' . $h(($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name']) . '</td><td class="n">' . $h(dlPerText($l)) . '</td><td class="n">' . dlUsd((int) $l['value']) . '</td></tr>';
-    $sc = ''; foreach ($v['schedule'] as $p) $sc .= '<tr><td>' . ($p['date'] === '' ? 'At signing' : $h(date('M j, Y', strtotime($p['date'])))) . '</td><td class="n">' . dlUsd((int) $p['amount']) . '</td></tr>';
+    $sc = ''; foreach ($v['schedule'] as $p) $sc .= '<tr><td>' . ($p['date'] === '' ? 'First payment' : $h(date('M j, Y', strtotime($p['date'])))) . '</td><td class="n">' . dlUsd((int) $p['amount']) . '</td></tr>';
     $when = date('F j, Y \a\t g:i a', (int) $S['at']) . ' (Colorado time)';
     return '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' . $h($D['company']) . ': Peak Pickleball sponsorship agreement</title>'
         . '<style>body{font:15px/1.5 Arial,Helvetica,sans-serif;color:#111;max-width:760px;margin:24px auto;padding:0 18px}h1{font-size:24px;margin:4px 0}h2{font-size:16px;margin:22px 0 6px;border-bottom:2px solid #1e7a3c;padding-bottom:3px}'

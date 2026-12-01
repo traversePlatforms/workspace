@@ -2091,7 +2091,7 @@ try {
     /* the placeholder merges every field and refuses to send */
     let P = await b('ctprep', { did: did1 });
     ok(P.ok && P.fields.legal_name === C1.name && P.fields.signer_name === 'Dana Fox' && P.fields.signer_title === 'Owner' && /^dana\./.test(P.fields.email) && P.need.includes('address') && P.need.includes('billing_email'), 'Send to sign fills the company’s details from the card (name, the contact and their email); the missing ones are listed');
-    ok(P.block === 'Waiting on Peak’s contract from Tyler.' && P.placeholder && !/\{[a-z_.]+\}/.test(P.text) && P.text.includes(court.name) && P.text.includes('Starter pack') && P.text.includes('Brandon Long, [title]') && /At signing: \$/.test(P.text), 'the placeholder merges every field (no {field} left; packages, add-ons, the schedule, Brandon Long, [title])');
+    ok(P.block === 'Waiting on Peak’s contract from Tyler.' && P.placeholder && !/\{[a-z_.]+\}/.test(P.text) && P.text.includes(court.name) && P.text.includes('Starter pack') && P.text.includes('Brandon Long, [title]') && /First payment: \$/.test(P.text), 'the placeholder merges every field (no {field} left; packages, add-ons, the schedule, Brandon Long, [title])');
     let g0 = GM.sent.length, r = await b('ctsend', { did: did1, v: 1, fields: P.fields });
     ok(r._status === 409 && r.error === 'Waiting on Peak’s contract from Tyler.' && GM.sent.length === g0, 'Send is refused while the agreement is the placeholder: “Waiting on Peak’s contract from Tyler.”, and nothing is emailed');
     /* the template: upload, fields, versions */
@@ -2507,7 +2507,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-01.3' && old !== pg, 'the build stamp is 2026-12-01.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-01.4' && old !== pg, 'the build stamp is 2026-12-01.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
