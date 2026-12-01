@@ -113,12 +113,17 @@ function bkConfIn(array $in, array $cur): array {
 }
 
 /* ---- the open slots ---- */
-/** every tour on the desk (both lists, not cancelled) as [start, end] */
+/** every tour on the desk (both lists, not cancelled) and every interview not cancelled (Hiring, 2026-12-01) as [start, end] */
 function bkBusy(): array {
     $o = [];
     foreach (['sponsor', 'expo'] as $w) foreach (toursOf($w) as $t) {
         if (!okDay((string) ($t['date'] ?? '')) || !okTime((string) ($t['time'] ?? ''))) continue;
         $s = (int) strtotime($t['date'] . ' ' . $t['time']); $m = (int) ($t['mins'] ?? 0); $o[] = [$s, $s + ($m > 0 ? $m : 30) * 60];
+    }
+    /* Hiring (2026-12-01): an interview takes its time like a tour, so a booking link never lands on Brandon's (or anyone's) interview */
+    if (function_exists('hrInterviews')) foreach (hrInterviews() as $i) {
+        if (!okDay($i['date']) || !okTime($i['time'])) continue;
+        $s = (int) strtotime($i['date'] . ' ' . $i['time']); $o[] = [$s, $s + max(15, (int) $i['mins']) * 60];
     }
     return $o;
 }

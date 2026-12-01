@@ -537,6 +537,22 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .tbadges{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.tbadges .tag,.tbadges .pill{margin:0}
 .trow.m-done .ttime,.trow.m-ask .ttime{color:var(--soft)}
 .tbody2{padding:0 12px 12px}.tbody2 .card{margin:0}
+/* Hiring (1 Dec): interviews on the calendar in violet; the candidates list */
+.trow.iv{box-shadow:inset 3px 0 0 var(--c)}.trow.iv .ttime{color:var(--k)}.tag.ivtag{background:var(--t);color:var(--k);border-color:transparent}.hrow .tag.ivtag,.ivline .tag.ivtag{--t:#332949;--k:#b090f9}
+:root[data-theme="light"] .hrow .tag.ivtag{--t:#efe8fe;--k:#6c48c0}
+.hrth{display:flex;align-items:center;gap:10px;justify-content:space-between;flex-wrap:wrap}.hrth h3{margin:0}.hrtop .soft{font-size:13.5px}
+.hrup{display:grid;gap:4px;margin-top:8px;padding-top:10px;border-top:1px solid var(--line)}.hrup>b{font-size:13.5px}.hrupl{text-align:left;font-size:13.5px}.hrup small{color:var(--soft)}
+.hrchips{margin:0 0 8px}.hrchips button.hot b{color:var(--warn)}.hrsort{margin:0 0 12px;align-items:center}.hrsort .chiplab{font-size:12.5px;color:var(--soft);margin-right:2px}
+.hrlist{display:grid;gap:8px}.hrow{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}.hrow.open{border-color:var(--acc)}.hrow.off{opacity:.8}
+.hrh{display:flex;gap:10px;width:100%;text-align:left;border:0;background:none;color:var(--ink);padding:12px 14px;align-items:center;min-height:44px}.hrh .tmid{flex:1}.hrh:hover{background:var(--accent2)}
+.hrh .chev{transform:rotate(-45deg);margin-top:0}.hrow.open .hrh .chev{transform:rotate(45deg);margin-top:-4px}.hrb{padding:0 14px 14px}.hrd{display:grid;gap:8px}
+.hrinfo{display:grid;gap:3px;font-size:14px}.hrinfo .k{color:var(--soft);display:inline-block;min-width:92px}.hrinfo a{color:var(--accInk)}
+.hrnotes{white-space:pre-wrap;font-size:13.5px;background:var(--chip);border-radius:9px;padding:8px 10px}
+.hrst button i{width:7px;height:7px;border-radius:50%;background:var(--c)}.hrst button[aria-pressed="true"]{background:var(--d);border-color:var(--d);color:#fff}.hrst button[aria-pressed="true"] i{background:#fff}
+.hrfu{display:grid;gap:6px}.hrfurow{display:flex;gap:8px;align-items:center}.hrfurow input{padding:8px 10px;border-radius:9px;background:var(--bg);max-width:200px}
+.hrivh{display:flex;align-items:center;gap:10px;justify-content:space-between;margin-top:4px}
+.ivline{display:grid;gap:4px;border-left:3px solid var(--c);padding:6px 10px;background:var(--chip);border-radius:0 9px 9px 0}.ivline small{color:var(--soft)}.ivline input{width:100%;padding:8px 10px;border-radius:9px;background:var(--bg)}.ivline.off{opacity:.7}.ivline .tag,.ivline .pill{justify-self:start;margin:0}
+.hrhist{font-size:13px;color:var(--soft)}.hrhist summary{cursor:pointer}.hrft{margin-top:4px}.hrd>small.soft{font-size:12.5px}
 .tmore{font-size:13.5px;color:var(--soft)}
 .nrow{display:flex;gap:8px 14px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:11px 16px;border-top:1px solid var(--line)}.nrow:first-child{border-top:0}.nrow .nm b{white-space:normal}
 .blk .tbody>.card{margin:10px 12px}
@@ -627,7 +643,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-11-30.8';
+  var BUILD = '2026-12-01.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -879,9 +895,9 @@ body:has(.sheet.dealb) .jvfab{display:none}
   var INSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['other', 'Other'], ['mine', 'Mine']];
   var SUBS = {
     sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['added', 'Added'], ['removed', 'Removed']],
-      more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['dealset', 'Proposals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
+      more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['dealset', 'Proposals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
     expo: { inbox: INSUBS, leads: [['all', 'All'], ['removed', 'Removed']],
-      more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] }
+      more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] }
   };
   var INDESC = 'Every email that comes to partnerships@peakpickleball.us, newest first, within about 5 minutes. Open one to read it. Reply answers from Peak Partnerships with your signature, in the same thread. Attach to a company puts it on a card. Claim locks it to you: only you can answer it (here or from a card) until you or Matthew release it. Replying claims it too. When they write again in the same thread, their new email stays with whoever had the old one. To answer: nobody here has replied yet, or they wrote again. Answered it in Outlook, on the phone or by a call? Press Mark as answered: it moves to Waiting on them as if you had replied here (Undo puts it back). Waiting on them: we replied, so it moves there by itself; when they write back, their new email is under To answer; after 14 days with no answer it counts as Done. Back to To answer if you still owe them something. Done: pressed Done, or closed after 14 days. Other: notices, bounces and out-of-office replies; Remove takes one off the list. Alerts: More, My email & booking link.';
   var DESC = {
@@ -913,7 +929,8 @@ body:has(.sheet.dealb) .jvfab{display:none}
     if (L && t === 'inbox' && !myOn()) L = L.filter(function (x) { return x[0] !== 'mine'; });   /* Mine (the old My leads): Matthew's own login only */
     if (L && research()) return L.filter(function (x) { return t === 'more' ? x[0] === 'look' || (x[0] === 'scripts' && outreach()) : x[0] !== 'removed'; });
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'scripts' || !!(S.data && S.data.otpl); });   /* Outreach scripts: Matthew's login only */
-    if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'mybook' || !!(S.data && S.data.mybook); });   /* 30 Nov: his commission, his login only (the server sends it to nobody else) */
+    if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'mybook' || !!(S.data && S.data.mybook); });
+    if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'hiring' || hrOk(); });   /* 1 Dec: Hiring, only for the people the server sends it to (Matthew, Brandon, Cai) */   /* 30 Nov: his commission, his login only (the server sends it to nobody else) */
     return L && S.data && !isAdmin() ? L.filter(function (x) { return !(t === 'more' ? ADMIN_SUBS[x[0]] : x[0] === 'settings'); }) : L;
   };
   var subOf = function (t) { var L = subList(t); return L ? (S.sub[S.world + t] && L.some(function (x) { return x[0] === S.sub[S.world + t]; }) ? S.sub[S.world + t] : L[0][0]) : ''; };
@@ -992,10 +1009,10 @@ body:has(.sheet.dealb) .jvfab{display:none}
   }
   /* "What's new" (2026-11-25, Matthew: a note to the team inside the desk). One note at a time: each person sees it on every tab until they tap
      Got it, which is kept on that device (localStorage peakdesk.noteSeen = the note's id). A new note = a new id and new lines here. */
-  var NOTE = { id: 'proposal-top-2026-11-30', title: 'Proposals start at the top' };   /* 30 Nov late: the Proposal button up top; was proposals-2026-11-30 (Make a proposal, sign on the tablet), deals-2026-11-30 and look-2026-11-30 before */
+  var NOTE = { id: 'hiring-2026-12-01', title: 'Hiring' };   /* 1 Dec: Hiring (Cai's ask), for the people who see it; was proposal-top-2026-11-30 (30 Nov late: the Proposal button up top), and before it proposals-2026-11-30 (Make a proposal, sign on the tablet), deals-2026-11-30 and look-2026-11-30 before */
   function noteLines() {
-    var C = DC(); if (!C || research() || expoOnly()) return [];   /* proposals are the sellers' and admins'; nothing new for the other accounts */
-    return [narrow() ? 'Tap + Proposal at the top to start one.' : 'Tap Make a proposal at the top to start one.'];   /* the button's own words: "+ Proposal" on a phone */
+    if (!hrOk()) return [];   /* Hiring is only for the people the server sends it to; nothing new for anyone else */
+    return ['New: Hiring. Keep interview candidates in the desk and book their interviews on the same calendar as tours.', 'Find it in More, Hiring.'];
   }
   function whatsNew() {
     var seen = ''; try { seen = localStorage.getItem('peakdesk.noteSeen') || ''; } catch (e) {}
@@ -2461,12 +2478,13 @@ body:has(.sheet.dealb) .jvfab{display:none}
     lab.appendChild(di); jr.appendChild(lab); box.appendChild(jr);
     var days = el('div', 'tdays'); box.appendChild(days);
     for (var i = 0; i < 7; i++) {
-      var d = plusD(wk, i), L = T.filter(function (t) { return t.date === d; }), db = el('div', 'tday' + (d === now ? ' now' : '') + (d < now ? ' past' : '') + (L.length ? '' : ' free')); db.setAttribute('data-day', d);
-      var dh = el('div', 'tdh'); dh.appendChild(el('b', null, dayLong(d))); if (d === now) dh.appendChild(el('span', 'tag good', 'Today')); dh.appendChild(el('span', 'tdn', L.length ? plural(L.length, 'tour') : 'No tours')); db.appendChild(dh);
+      var d = plusD(wk, i), L = T.filter(function (t) { return t.date === d; }), IV = hrOk() ? HR().ivs.filter(function (x) { return !x.off && x.date === d; }) : [], db = el('div', 'tday' + (d === now ? ' now' : '') + (d < now ? ' past' : '') + (L.length || IV.length ? '' : ' free')); db.setAttribute('data-day', d);
+      var dh = el('div', 'tdh'); dh.appendChild(el('b', null, dayLong(d))); if (d === now) dh.appendChild(el('span', 'tag good', 'Today')); dh.appendChild(el('span', 'tdn', [L.length ? plural(L.length, 'tour') : IV.length ? '' : 'No tours', IV.length ? plural(IV.length, 'interview') : ''].filter(Boolean).join(' · '))); db.appendChild(dh);
       /* 25 Nov (Matthew: the day buttons did nothing, and an open day would not close): each day opens and closes; a day with tours starts open */
       var dbody = el('div', 'tdb'); db.appendChild(dbody);
-      L.forEach(function (t) { dbody.appendChild(tourRow(t)); });
-      if (!L.length) dbody.appendChild(el('div', 'tdempty', d < now ? 'No tours that day.' : 'Nothing booked yet. Open a card and use Book a tour, or send your booking link.'));
+      /* 1 Dec: interviews (Hiring) on the same calendar, in time order with the tours, marked Interview */
+      L.map(function (t) { return [t.time, tourRow, t]; }).concat(IV.map(function (x) { return [x.time, ivRow, x]; })).sort(function (a, b) { return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0; }).forEach(function (x) { dbody.appendChild(x[1](x[2])); });
+      if (!L.length && !IV.length) dbody.appendChild(el('div', 'tdempty', d < now ? 'No tours that day.' : 'Nothing booked yet. Open a card and use Book a tour, or send your booking link.'));
       (function (db, dh, dbody, d, has) {
         var chev = el('span', 'chev'); chev.setAttribute('aria-hidden', 'true'); dh.appendChild(chev);
         dh.setAttribute('role', 'button'); dh.tabIndex = 0; S.tdayOpen = S.tdayOpen || {};
@@ -2474,7 +2492,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
         set(S.tdayOpen[d] != null ? S.tdayOpen[d] : has);
         dh.addEventListener('click', function () { set(dbody.hidden); });
         dh.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(dbody.hidden); } });
-      })(db, dh, dbody, d, !!L.length);
+      })(db, dh, dbody, d, !!(L.length || IV.length));
       days.appendChild(db);
     }
     var later = up.filter(function (t) { return t.date > end; }), before = up.filter(function (t) { return t.date < wk; });
@@ -3141,8 +3159,8 @@ body:has(.sheet.dealb) .jvfab{display:none}
   /* More (2026-11-25): the same contents, as a menu list. On a computer the menu sits on the left beside what is open; on a phone the
      More tab opens the menu, and ‹ More goes back to it */
   var MOREHINT = { report: 'The numbers, to save as a PDF', pl: 'What the sponsors bring in and cost', pk: 'The packages and their prices', offer: 'Peak’s sponsor spots today', better: 'Ideas, with outside prices',
-    mine: 'Your signature, booking link and alerts', cal: 'Your tours and follow-ups in your own calendar', scripts: 'What to say on calls, and the emails', dealset: 'Floor, add-ons, agreement terms, QuickBooks', mybook: 'Only you see this', look: 'Dark or light', settings: 'Templates, emails, booking times', ref: 'Questions for Peak, competing venues' };
-  var MOREICON = { report: 'chart', pl: 'deal', pk: 'doc', offer: 'star', better: 'target', mine: 'mail', cal: 'cal', scripts: 'note', dealset: 'deal', mybook: 'chart', look: 'sun', settings: 'pen', ref: 'flag' };
+    mine: 'Your signature, booking link and alerts', cal: 'Your tours and follow-ups in your own calendar', scripts: 'What to say on calls, and the emails', dealset: 'Floor, add-ons, agreement terms, QuickBooks', mybook: 'Only you see this', hiring: 'Candidates and their interviews', look: 'Dark or light', settings: 'Templates, emails, booking times', ref: 'Questions for Peak, competing venues' };
+  var MOREICON = { report: 'chart', pl: 'deal', pk: 'doc', offer: 'star', better: 'target', mine: 'mail', cal: 'cal', scripts: 'note', dealset: 'deal', mybook: 'chart', hiring: 'user', look: 'sun', settings: 'pen', ref: 'flag' };
   function drawMore(sub) {
     var L = subList('more') || [], menuOnly = isPhone() && S.moreMenu, m = el('div', 'subchips moremenu' + (isPhone() && !menuOnly ? ' shut' : ''));
     L.forEach(function (x) {
@@ -3159,7 +3177,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     if (menuOnly) return;
     if (isPhone()) { var bk = el('button', 'lnk moreback', '‹ More'); bk.type = 'button'; bk.setAttribute('data-act', 'moreback'); bk.addEventListener('click', function () { S.moreMenu = true; draw(); window.scrollTo(0, 0); }); main.appendChild(bk); }
     if (ADMIN_SUBS[sub] && !isAdmin()) return;   /* never drawn for a seller (subOf already keeps them off it) */
-    ({ report: drawReport, pl: drawPl, pk: drawPk, offer: function () { drawInfo('What Peak offers sponsors now', S.data.sponsor.offer); }, better: function () { drawInfo('What we could offer or do better', S.data.sponsor.better); }, look: drawLook, ref: drawExpoRef, cal: drawCal, mine: drawMine, scripts: drawScripts, settings: drawSettings, dealset: drawDealSet, mybook: drawMyBook })[sub]();
+    ({ report: drawReport, pl: drawPl, pk: drawPk, offer: function () { drawInfo('What Peak offers sponsors now', S.data.sponsor.offer); }, better: function () { drawInfo('What we could offer or do better', S.data.sponsor.better); }, look: drawLook, ref: drawExpoRef, cal: drawCal, mine: drawMine, scripts: drawScripts, settings: drawSettings, dealset: drawDealSet, mybook: drawMyBook, hiring: drawHiring })[sub]();
   }
   /* the look (2026-11-18): Dark is the default; Light is the Clubhouse look; or match this device. Kept on this device only. */
   function drawLook() {
@@ -3175,10 +3193,198 @@ body:has(.sheet.dealb) .jvfab{display:none}
     });
     paint(); main.appendChild(c);
   }
+  /* ---- Hiring (2026-12-01, Cai: "Can we make the calendar in the app so that I can input those in there as well so we aren't using multiple
+     calendars? Or can we create a separate section for me to input candidates to follow up with and schedule them?"). More, Hiring: the
+     candidates (every seller and admin sees them all), Follow up now first; a candidate opens to their details, status, follow-up, notes and
+     interviews. Book an interview puts it on the Tours calendar (marked Interview) and takes that time on the shared booking schedule.
+     Nothing here emails or texts a candidate. desk-hiring.php holds the rules. */
+  var HR = function () { return (S.data && S.data.hiring) || null; };
+  var hrOk = function () { return !!HR() && !research() && !expoOnly(); };
+  var HRHUE = { 'new': 'slate', contacted: 'blue', booked: 'amber', interviewed: 'violet', hired: 'green', nofit: 'red' };
+  var HRSRC = ['Indeed', 'Referral', 'Walk-in', 'Facebook', 'Website', 'Job fair'];
+  var hrPill = function (st) { var p = el('span', 'pill h-' + (HRHUE[st] || 'slate')); p.setAttribute('data-hst', st); p.appendChild(el('i')); p.appendChild(document.createTextNode(HR().st[st] || st)); return p; };
+  var hrLive = function (c) { return !c.off && c.st !== 'hired' && c.st !== 'nofit'; };
+  var hrDue = function (c) { return hrLive(c) && !!c.next && c.next <= today(); };
+  var hrIvs = function (id) { return HR().ivs.filter(function (i) { return i.id === id && !i.off; }); };
+  var hrCand = function (id) { return HR().cands.filter(function (c) { return c.id === id; })[0]; };
+  var hrAsk = function (i) { return !i.off && !i.out && i.date <= today(); };   /* a past (or today's) interview with no answer yet */
+  var placeOf = function (p) { return (HR().places || {})[p] || p; };
+  var minsTxt = function (m) { return m < 60 ? m + ' min' : m === 60 ? '1 hour' : Math.floor(m / 60) + ' h ' + (m % 60 ? (m % 60) + ' min' : ''); };
+  var HRF = [['due', 'Follow up now'], ['open', 'Open'], ['new', 'New'], ['contacted', 'Contacted'], ['booked', 'Interview booked'], ['interviewed', 'Interviewed'], ['hired', 'Hired'], ['nofit', 'Not a fit'], ['all', 'All'], ['removed', 'Removed']];
+  var hrIn = function (f, c) { return f === 'removed' ? !!c.off : c.off ? false : f === 'all' ? true : f === 'open' ? hrLive(c) : f === 'due' ? hrDue(c) || HR().ivs.some(function (i) { return i.id === c.id && hrAsk(i); }) : c.st === f; };
+  function openCand(id) { var c = hrCand(id); S.hrOpen = id; if (c && !hrIn(S.hrF || 'open', c)) S.hrF = c.off ? 'removed' : 'all'; S.moreMenu = false; go('more', 'hiring'); setTimeout(function () { var r = main.querySelector('.hrow[data-hid="' + id + '"]'); if (r) r.scrollIntoView({ block: 'center' }); }, 60); }
+  function drawHiring() {
+    var H = HR(); if (!hrOk()) return main.appendChild(el('div', 'empty', 'Hiring is for the sellers and admins.'));
+    var C = H.cands, f0 = C.filter(function (c) { return hrIn('due', c); }).length;
+    var f = S.hrF && HRF.some(function (x) { return x[0] === S.hrF; }) ? S.hrF : f0 ? 'due' : 'open'; S.hrF = f;
+    var top = el('div', 'card hrtop'); top.setAttribute('data-set', 'hiring');
+    var th = el('div', 'hrth'); th.appendChild(el('h3', null, 'Hiring'));
+    var add = el('button', 'btn small', '+ Add a candidate'); add.type = 'button'; add.setAttribute('data-act', 'hireadd'); add.addEventListener('click', function () { hrForm(null); }); th.appendChild(add); top.appendChild(th);
+    top.appendChild(el('p', 'soft', 'People applying to work with Peak (appointment setter unless it says otherwise). Everyone on the desk sees them. Book an interview and it goes on the Tours calendar, marked Interview, and booking links can’t take that time. Nothing here emails or texts a candidate.'));
+    /* interviews coming up */
+    var up = H.ivs.filter(function (i) { return !i.off && !i.out && i.date >= today(); });
+    if (up.length) {
+      var ub = el('div', 'hrup'); ub.appendChild(el('b', null, 'Interviews coming up'));
+      up.slice(0, 6).forEach(function (i) { var c = hrCand(i.id) || { name: 'A candidate' }, r = el('button', 'lnk hrupl'); r.type = 'button'; r.setAttribute('data-iv', i.iid);
+        r.textContent = fmtDay(i.date) + ', ' + fmtTime(i.time) + ' · ' + c.name + ' · with ' + (i.who === me() ? 'you' : first(i.who)) + ' · ' + placeOf(i.place); r.addEventListener('click', function () { S.hrOpen = i.id; draw(); var x = main.querySelector('.hrow[data-hid="' + i.id + '"]'); if (x) x.scrollIntoView({ block: 'center' }); }); ub.appendChild(r); });
+      if (up.length > 6) ub.appendChild(el('small', null, plural(up.length - 6, 'more interview') + ' later: see Tours.'));
+      top.appendChild(ub);
+    }
+    main.appendChild(top);
+    /* the filters and the order */
+    var fc = el('div', 'chips subchips hrchips');
+    HRF.forEach(function (x) { var n = C.filter(function (c) { return hrIn(x[0], c); }).length; if (!n && x[0] === 'removed' && f !== 'removed') return;
+      var b = el('button', x[0] === 'due' && n ? 'hot' : null, x[1]); b.type = 'button'; b.setAttribute('data-hf', x[0]); b.setAttribute('aria-pressed', String(f === x[0])); b.appendChild(el('b', null, String(n)));
+      b.addEventListener('click', function () { S.hrF = x[0]; draw(); }); fc.appendChild(b); });
+    main.appendChild(fc);
+    var srt = S.hrSort || 'next', so = el('div', 'seg hrsort'); so.appendChild(el('span', 'chiplab', 'Order'));
+    [['next', 'Follow-up date'], ['new', 'Newest'], ['name', 'Name']].forEach(function (x) { var b = el('button', null, x[1]); b.type = 'button'; b.setAttribute('data-hsort', x[0]); b.setAttribute('aria-pressed', String(srt === x[0])); b.addEventListener('click', function () { S.hrSort = x[0]; draw(); }); so.appendChild(b); });
+    main.appendChild(so);
+    var L = C.filter(function (c) { return hrIn(f, c); }).sort(function (a, b) {
+      if (srt === 'name') return String(a.name).localeCompare(String(b.name));
+      if (srt === 'new') return b.at - a.at;
+      return (a.next || '9999') < (b.next || '9999') ? -1 : (a.next || '9999') > (b.next || '9999') ? 1 : b.at - a.at;
+    });
+    var box = el('div', 'hrlist'); main.appendChild(box);
+    if (!L.length) { box.appendChild(el('div', 'empty', !C.length ? 'No candidates yet. Tap Add a candidate to put the first one in.' : f === 'due' ? 'Nobody to follow up with today.' : 'Nobody here.')); return; }
+    L.forEach(function (c) { box.appendChild(hrRow(c)); });
+  }
+  function hrRow(c) {
+    var w = el('div', 'hrow' + (S.hrOpen === c.id ? ' open' : '') + (c.off ? ' off' : '')); w.setAttribute('data-hid', c.id);
+    var b = el('button', 'hrh'); b.type = 'button'; b.setAttribute('aria-expanded', String(S.hrOpen === c.id));
+    var mid = el('span', 'tmid'); mid.appendChild(el('b', null, c.name));
+    mid.appendChild(el('small', null, [c.role || HR().role, c.src ? 'from ' + c.src : '', 'added ' + ago(c.at) + ' by ' + first(c.by)].filter(Boolean).join(' · ')));
+    var bd = el('span', 'tbadges'); bd.appendChild(hrPill(c.st));
+    if (c.off) bd.appendChild(el('span', 'tag', 'Removed'));
+    else if (c.next && hrLive(c)) bd.appendChild(el('span', 'tag' + (c.next < today() ? ' careful' : c.next === today() ? ' careful' : ''), c.next < today() ? 'Follow up: late, ' + fmtDay(c.next) : c.next === today() ? 'Follow up today' : 'Follow up ' + fmtDay(c.next)));
+    var nx = hrIvs(c.id).filter(function (i) { return !i.out && i.date >= today(); })[0]; if (nx) { var it = el('span', 'tag ivtag', 'Interview ' + fmtDay(nx.date) + ', ' + fmtTime(nx.time)); bd.appendChild(it); }
+    if (hrIvs(c.id).some(hrAsk)) bd.appendChild(el('span', 'tag careful', 'How did the interview go?'));
+    mid.appendChild(bd); b.appendChild(mid); b.appendChild(el('span', 'chev')); w.appendChild(b);
+    var body = el('div', 'hrb'); body.hidden = S.hrOpen !== c.id; w.appendChild(body);
+    var fill = function () { body.textContent = ''; hrDetail(c, body); };
+    if (!body.hidden) fill();
+    b.addEventListener('click', function () { var o = body.hidden; if (o) fill(); body.hidden = !o; S.hrOpen = o ? c.id : null; w.classList.toggle('open', o); b.setAttribute('aria-expanded', String(o)); });
+    return w;
+  }
+  function hrDetail(c, into) {
+    var d = el('div', 'hrd');
+    var info = el('div', 'hrinfo');
+    var line = function (k, v, href) { if (!v) return; var r = el('div'); r.appendChild(el('span', 'k', k)); if (href) { var a = el('a', null, v); a.href = href; r.appendChild(a); } else r.appendChild(el('span', null, v)); info.appendChild(r); };
+    line('Phone', c.phone, c.phone ? 'tel:' + String(c.phone).replace(/[^\d+]/g, '') : ''); line('Email', c.email); line('Applied for', c.role || HR().role); line('Source', c.src);
+    line('Follow up', c.next ? fmtDay(c.next) : ''); if (!c.phone && !c.email) info.appendChild(el('small', 'soft', 'No phone or email yet: Edit to add them.'));
+    d.appendChild(info);
+    if (c.notes) { var n = el('div', 'hrnotes'); n.textContent = c.notes; d.appendChild(n); }
+    if (c.off) {
+      d.appendChild(el('p', 'soft', 'Removed by ' + whoFull(c.off.by) + ', ' + ago(c.off.at) + '. Nothing was deleted.'));
+      var bk = el('button', 'btn small', 'Bring back'); bk.type = 'button'; bk.setAttribute('data-act', 'hireback'); bk.addEventListener('click', function () { save('hiredel', { id: c.id, on: false }, c.name + ' is back'); }); d.appendChild(bk);
+      into.appendChild(d); return;
+    }
+    /* status */
+    d.appendChild(el('label', 'lab', 'Status'));
+    var sg = el('div', 'seg hrst');
+    Object.keys(HR().st).forEach(function (k) { var b = el('button', 'h-' + HRHUE[k], HR().st[k]); b.type = 'button'; b.setAttribute('data-hst', k); b.setAttribute('aria-pressed', String(c.st === k)); b.insertBefore(el('i'), b.firstChild);
+      b.addEventListener('click', function () { if (c.st !== k) save('hirest', { id: c.id, st: k }, c.name + ': ' + HR().st[k]); }); sg.appendChild(b); });
+    d.appendChild(sg);
+    /* the next follow-up */
+    var fr = el('div', 'hrfu'), fl = el('label', 'lab', 'Next follow-up'), fd = el('input'); fd.type = 'date'; fd.value = c.next || ''; fd.setAttribute('aria-label', 'Next follow-up'); fd.setAttribute('data-hf', 'next');
+    var fs = el('button', 'btn small ghost', 'Set'); fs.type = 'button'; fs.setAttribute('data-act', 'hirenext'); fs.addEventListener('click', function () { save('hireedit', { id: c.id, next: fd.value }, fd.value ? 'Follow up ' + fmtDay(fd.value) : 'No follow-up date'); });
+    var qk = el('span', 'seg'); [['Tomorrow', 1], ['In 3 days', 3], ['Next week', 7]].forEach(function (x) { var b = el('button', null, x[0]); b.type = 'button'; b.addEventListener('click', function () { var v = x[1] === 1 ? addBiz(1) : addDays(x[1]); fd.value = v; save('hireedit', { id: c.id, next: v }, 'Follow up ' + fmtDay(v)); }); qk.appendChild(b); });
+    if (c.next) { var cl = el('button', null, 'Clear'); cl.type = 'button'; cl.addEventListener('click', function () { save('hireedit', { id: c.id, next: '' }, 'No follow-up date'); }); qk.appendChild(cl); }
+    fr.appendChild(fl); var fw = el('div', 'hrfurow'); fw.appendChild(fd); fw.appendChild(fs); fr.appendChild(fw); fr.appendChild(qk); d.appendChild(fr);
+    /* interviews */
+    var ivh = el('div', 'hrivh'); ivh.appendChild(el('label', 'lab', 'Interviews'));
+    var bi = el('button', 'btn small', 'Book an interview'); bi.type = 'button'; bi.setAttribute('data-act', 'ivbook'); bi.addEventListener('click', function () { ivForm(c, null); }); ivh.appendChild(bi); d.appendChild(ivh);
+    var IV = HR().ivs.filter(function (i) { return i.id === c.id; });
+    if (!IV.length) d.appendChild(el('small', 'soft', 'None booked yet.'));
+    IV.forEach(function (i) { d.appendChild(ivLine(i, c)); });
+    /* the record: who changed the status, when */
+    if ((c.hist || []).length > 1) { var hs = el('details', 'hrhist'); hs.appendChild(el('summary', null, 'Status history'));
+      c.hist.slice().reverse().forEach(function (h) { hs.appendChild(el('div', null, (HR().st[h.st] || h.st) + ' · ' + first(h.by) + ', ' + when(h.at) + (h.note ? ' · ' + h.note : ''))); }); d.appendChild(hs); }
+    /* edit, remove */
+    var ft = el('div', 'seg hrft');
+    var ed = el('button', null, 'Edit'); ed.type = 'button'; ed.setAttribute('data-act', 'hireedit'); ed.addEventListener('click', function () { hrForm(c); }); ft.appendChild(ed);
+    var rm = el('button', null, 'Remove'); rm.type = 'button'; rm.setAttribute('data-act', 'hiredel');
+    rm.addEventListener('click', function () { if (confirm('Remove ' + c.name + ' from Hiring?\n\nThey move to Removed (nothing is deleted)' + (hrIvs(c.id).some(function (i) { return !i.out && i.date >= today(); }) ? ', and their interviews still to come are cancelled' : '') + '. Bring them back from Removed any time.')) { S.hrOpen = null; save('hiredel', { id: c.id, on: true }, c.name + ' removed'); } });
+    ft.appendChild(rm); d.appendChild(ft);
+    d.appendChild(el('small', 'soft', 'Added by ' + whoFull(c.by) + ', ' + when(c.at) + (c.via ? ' (through ' + c.via + ')' : '') + (c.ed ? ' · edited by ' + first(c.ed.by) + ', ' + ago(c.ed.at) : '')));
+    into.appendChild(d);
+  }
+  /* one interview on a candidate: when, who, where; Move or Cancel while it is to come; How did it go? once its day comes */
+  function ivLine(i, c) {
+    var r = el('div', 'ivline h-violet' + (i.off ? ' off' : '')); r.setAttribute('data-iv', i.iid);
+    r.appendChild(el('b', null, fmtDay(i.date) + ', ' + fmtTime(i.time) + ' · ' + minsTxt(i.mins)));
+    r.appendChild(el('small', null, ['with ' + whoFull(i.who), placeOf(i.place), i.note, 'booked by ' + first(i.by)].filter(Boolean).join(' · ')));
+    if (i.off) { r.appendChild(el('span', 'tag', 'Cancelled')); return r; }
+    if (i.out) { r.appendChild(el('span', 'pill o-' + (i.out === 'done' ? 'toured' : 'noshow'), i.out === 'done' ? 'Interviewed' : 'Did not show')); if (i.outNote) r.appendChild(el('div', 'hrnotes', i.outNote)); return r; }
+    var row = el('div', 'seg');
+    if (hrAsk(i)) {
+      var nt = el('input'); nt.placeholder = 'How it went (optional, only on the desk)'; nt.setAttribute('data-iv', 'outnote'); r.appendChild(nt);
+      var a = el('button', null, 'Interviewed'); a.type = 'button'; a.setAttribute('data-ivout', 'done'); a.addEventListener('click', function () { save('ivout', { iid: i.iid, out: 'done', note: nt.value }, 'Marked interviewed'); }); row.appendChild(a);
+      var n = el('button', null, 'Did not show'); n.type = 'button'; n.setAttribute('data-ivout', 'noshow'); n.addEventListener('click', function () { save('ivout', { iid: i.iid, out: 'noshow', note: nt.value }, 'Marked did not show'); }); row.appendChild(n);
+    }
+    if (i.date >= today()) { var mv = el('button', null, 'Move'); mv.type = 'button'; mv.setAttribute('data-act', 'ivmove'); mv.addEventListener('click', function () { ivForm(c, i); }); row.appendChild(mv); }
+    var cx = el('button', null, 'Cancel it'); cx.type = 'button'; cx.setAttribute('data-act', 'ivoff'); cx.addEventListener('click', function () { if (confirm('Cancel ' + c.name + '’s interview on ' + fmtDay(i.date) + ' at ' + fmtTime(i.time) + '? Nobody is told: let them know yourself.')) save('ivoff', { iid: i.iid }, 'Interview cancelled'); }); row.appendChild(cx);
+    r.appendChild(row); return r;
+  }
+  /* add or change a candidate */
+  function hrForm(c) {
+    var isNew = !c; c = c || {};
+    var sh = sheet(isNew ? 'Add a candidate' : 'Edit: ' + c.name); sh.box.classList.add('hrform'); var f = el('div', 'form');
+    var inp = function (lab, val, type, attr) { var i = el('input'); i.placeholder = lab; i.setAttribute('aria-label', lab); if (type) i.type = type; i.value = val || ''; i.setAttribute('data-hf', attr); f.appendChild(i); return i; };
+    var nm = inp('Name', c.name, '', 'name'), tw = el('div', 'two'); f.appendChild(tw);
+    var ph = inp('Phone', c.phone, 'tel', 'phone'), em = inp('Email', c.email, 'email', 'email'); tw.appendChild(ph); tw.appendChild(em);
+    f.appendChild(el('label', 'lab', 'Applied for'));
+    var rl = inp('Role', c.role || HR().role, '', 'role');
+    f.appendChild(el('label', 'lab', 'Where they came from'));
+    var sr = inp('Source (Indeed, a referral, …)', c.src, '', 'src'), dl = el('datalist'); dl.id = 'hrsrcs'; HRSRC.forEach(function (x) { var o = el('option'); o.value = x; dl.appendChild(o); }); f.appendChild(dl); sr.setAttribute('list', 'hrsrcs');
+    f.appendChild(el('label', 'lab', 'Next follow-up'));
+    var nx = inp('Next follow-up', isNew ? today() : c.next, 'date', 'next');
+    var no = el('textarea'); no.rows = 3; no.placeholder = 'Notes (only on the desk)'; no.setAttribute('aria-label', 'Notes'); no.setAttribute('data-hf', 'notes'); no.value = c.notes || ''; f.appendChild(no);
+    var go = el('button', 'btn small', isNew ? 'Add the candidate' : 'Save'); go.type = 'button'; go.setAttribute('data-act', 'hiresave');
+    go.addEventListener('click', function () {
+      if (!nm.value.trim()) { toast('Give the candidate’s name.'); return; }
+      var body = { name: nm.value, phone: ph.value, email: em.value, role: rl.value, src: sr.value, next: nx.value, notes: no.value }; if (!isNew) body.id = c.id;
+      go.disabled = true; save(isNew ? 'hireadd' : 'hireedit', body, isNew ? 'Added ' + nm.value.trim() : 'Saved').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); if (isNew && j.id) openCand(j.id); } });
+    });
+    f.appendChild(go); sh.box.appendChild(f); nm.focus();
+  }
+  /* book (or move) an interview */
+  function ivForm(c, iv) {
+    var H = HR(), sh = sheet((iv ? 'Move the interview: ' : 'Book an interview: ') + c.name); sh.box.classList.add('ivform'); var f = el('div', 'form');
+    var tw = el('div', 'two'), d = el('input'), h = el('input'); d.type = 'date'; d.min = today(); h.type = 'time'; h.step = 900; d.setAttribute('aria-label', 'Interview day'); h.setAttribute('aria-label', 'Interview time'); d.setAttribute('data-iv', 'date'); h.setAttribute('data-iv', 'time');
+    d.value = iv ? iv.date : ''; h.value = iv ? iv.time : ''; tw.appendChild(d); tw.appendChild(h); f.appendChild(tw);
+    var sel = function (lab, opts, val, k) { f.appendChild(el('label', 'lab', lab)); var s = el('select'); s.setAttribute('aria-label', lab); s.setAttribute('data-iv', k); opts.forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; s.appendChild(x); }); s.value = String(val); f.appendChild(s); return s; };
+    var ln = sel('How long', H.mins.map(function (m) { return [String(m), minsTxt(m) + (m === 30 ? ' (usual)' : '')]; }), iv ? iv.mins : 30, 'mins');
+    var wl = H.whoList.slice(); if (iv && wl.indexOf(iv.who) < 0) wl.push(iv.who);
+    var wh = sel('Who interviews them', wl.map(function (n) { return [n, n + (n === me() ? ' (you)' : '')]; }), iv ? iv.who : H.who || me(), 'who');
+    var pl = sel('Where', Object.keys(H.places).map(function (k) { return [k, H.places[k]]; }), iv ? iv.place : 'peak', 'place');
+    var nt = el('input'); nt.placeholder = 'Note (optional, only on the desk)'; nt.setAttribute('data-iv', 'note'); nt.value = iv ? iv.note || '' : ''; f.appendChild(nt);
+    f.appendChild(el('small', 'soft', 'It goes on the Tours calendar, marked Interview, and booking links can’t take that time. Nothing is sent to ' + first(c.name) + ': tell them yourself.'));
+    var go = el('button', 'btn small', iv ? 'Move it' : 'Book the interview'); go.type = 'button'; go.setAttribute('data-act', 'ivgo');
+    go.addEventListener('click', function () {
+      if (!d.value || !h.value) { toast('Pick the day and the time.'); return; }
+      var body = { date: d.value, time: h.value, mins: +ln.value, who: wh.value, place: pl.value, note: nt.value }; if (iv) body.iid = iv.iid; else body.id = c.id;
+      go.disabled = true; save(iv ? 'ivmove' : 'ivbook', body, iv ? 'Interview moved' : 'Interview booked').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); if (j.warn) setTimeout(function () { toast(j.warn); }, 2700); } });
+    });
+    f.appendChild(go); sh.box.appendChild(f);
+  }
+  /* one interview on the Tours calendar: marked Interview (violet); a tap opens the candidate in Hiring */
+  function ivRow(i) {
+    var c = hrCand(i.id) || { name: 'A candidate' }, w = el('div', 'trow iv h-violet' + (i.date < today() ? ' m-done' : '')); w.setAttribute('data-iv', i.iid);
+    var b = el('button', 'trh'); b.type = 'button'; b.setAttribute('aria-label', 'Interview with ' + c.name + ': open in Hiring');
+    b.appendChild(el('span', 'ttime', fmtTime(i.time)));
+    var mid = el('span', 'tmid'); mid.appendChild(el('b', null, 'Interview: ' + c.name));
+    mid.appendChild(el('small', null, [c.role || HR().role, 'Interviewer: ' + (i.who === me() ? 'you' : first(i.who)), placeOf(i.place), minsTxt(i.mins)].join(' · ')));
+    var bd = el('span', 'tbadges'); bd.appendChild(el('span', 'tag ivtag', 'Interview'));
+    if (i.out) bd.appendChild(el('span', 'pill o-' + (i.out === 'done' ? 'toured' : 'noshow'), i.out === 'done' ? 'Interviewed' : 'Did not show')); else if (hrAsk(i)) bd.appendChild(el('span', 'tag careful', 'How did it go?'));
+    mid.appendChild(bd); b.appendChild(mid); w.appendChild(b);
+    b.addEventListener('click', function () { openCand(i.id); });
+    return w;
+  }
   /* my calendar (2026-11-18, Sixfold's walk feed): a private link to subscribe to; tours and follow-ups of the companies I own */
   function drawCal() {
     var c = el('div', 'card info'); c.appendChild(el('h3', null, 'My calendar'));
-    c.appendChild(el('p', 'soft', 'A private link to your Peak tours and follow-ups (the companies you own, and the tours you booked), for Google Calendar or the iPhone’s Calendar. It updates by itself, about every hour. Keep it to yourself: anyone with the link sees those company names. No phone numbers or emails go in it.'));
+    c.appendChild(el('p', 'soft', 'A private link to your Peak tours and follow-ups (the companies you own, and the tours you booked)' + (hrOk() ? ', and the interviews you give or booked' : '') + ', for Google Calendar or the iPhone’s Calendar. It updates by itself, about every hour. Keep it to yourself: anyone with the link sees those company names. No phone numbers or emails go in it.'));
     var out = el('div', 'form'); c.appendChild(out);
     var show = function (j) {
       out.textContent = '';

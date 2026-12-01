@@ -2224,6 +2224,76 @@ try {
     globalThis.__CT = { C3, did3 };
     for (const C of [C1, C2, C4]) await a('del', { id: C.id });
   }
+  /* ---- Hiring (2026-12-01, Cai: "so we aren't using multiple calendars"; Matthew: only Matthew Sharpe, Brandon Long and Cai Silva see it) ----
+     Candidates and interviews; interviews on the Tours calendar and busy on the booking schedule; nobody else gets any of it from the server;
+     J.A.R.V.I.S. only for those people, never Remove. The test sets the people to the test seller and admin (desk-settings.json hiring.people). */
+  {
+    console.log('Hiring');
+    const setPeople = (L) => { const f = join(LD, 'desk-settings.json'), j = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : {}; if (L) j.hiring = { people: L }; else delete j.hiring; writeFileSync(f, JSON.stringify(j)); };
+    const asH = (who, act, body = {}) => new Promise((r) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', who, act], { env, maxBuffer: 64 * 1024 * 1024 }, (e, so) => { let j = null; try { j = JSON.parse(so); } catch {} r({ code: e ? e.code : 0, out: so, j }); }); p.stdin.end(JSON.stringify(body)); });
+    const HACTS = ['hireadd', 'hireedit', 'hirest', 'hiredel', 'ivbook', 'ivmove', 'ivoff', 'ivout'];
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const dayAhead = (dow, min) => { const d = new Date(); d.setDate(d.getDate() + min); while (d.getDay() !== dow) d.setDate(d.getDate() + 1); return iso(d); };   /* a Tuesday at least 3 days out: inside the sponsor booking hours */
+    const TODAY = iso(new Date()), TUE = dayAhead(2, 3);
+    setPeople(null);
+    let DA = await a('data'), DB = await b('data'), D2 = await c2('data');
+    ok(!('hiring' in DA) && !('hiring' in DB) && !('hiring' in D2), 'the default people (Matthew Sharpe, Brandon Long, Cai Silva): the test admin and sellers get no Hiring data');
+    let refused = 0; for (const x of HACTS) if ((await b(x, { id: 'h0000000000', iid: '0000000000', name: 'X' }))._status === 403) refused++;
+    ok(refused === HACTS.length, `and every Hiring action is refused for them (403 on ${refused} of ${HACTS.length})`);
+    if (json('accounts.json').codes && Object.values(json('accounts.json').codes).some((x) => x.name === 'Matthew Sharpe')) { const m = await asH('Matthew Sharpe', 'data'); ok(m.code === 0 && !!m.j.hiring && Array.isArray(m.j.hiring.cands), 'Matthew Sharpe (on the default list) gets Hiring'); }
+    setPeople(['Test Seller', 'Test Admin']);
+    DB = await b('data'); D2 = await c2('data');
+    ok(!!DB.hiring && Array.isArray(DB.hiring.cands) && !('hiring' in D2), 'with the people set to the test seller and admin: the seller gets Hiring, the second seller does not');
+    ok(JSON.stringify(DB.hiring.whoList) === JSON.stringify(['Test Admin', 'Test Seller']) && DB.hiring.role === 'Appointment setter' && DB.hiring.mins.includes(30), 'who can interview: only the Hiring people who are sellers or admins; Appointment setter is the default role');
+    ok((await b('hireadd', { name: '' }))._status === 400 && (await b('hireadd', { name: 'Bad Phone', phone: '12' }))._status === 400 && (await b('hireadd', { name: 'Bad Mail', email: 'nope' }))._status === 400, 'a name is needed; a wrong phone or email is refused');
+    let r = await b('hireadd', { name: 'Jamie Quillfeather', phone: '719-555-0101', email: 'Jamie.Q@HireTest.example', src: 'Indeed', next: TODAY, notes: 'Two years of call-centre work' });
+    const J = r.id; DB = await b('data'); let c = DB.hiring.cands.find((x) => x.id === J);
+    ok(r.ok && /^h[0-9a-f]{10}$/.test(J) && c && c.st === 'new' && c.role === 'Appointment setter' && c.email === 'jamie.q@hiretest.example' && c.src === 'Indeed' && c.next === TODAY && c.by === 'Test Seller', 'Add a candidate: New, Appointment setter, the source, a follow-up today, who added them');
+    ok((await b('hirest', { id: J, st: 'contacted' })).ok && (await b('hireedit', { id: J, role: 'Front desk', next: '' })).ok, 'change the status; edit the role and clear the follow-up');
+    ok((await b('hirest', { id: J, st: 'boss' }))._status === 400, 'a status that is not one of the six is refused');
+    /* the second seller: nothing, anywhere */
+    D2 = await c2('data'); refused = 0; for (const x of HACTS) if ((await c2(x, { id: J, iid: '0000000000', name: 'X', st: 'hired', date: TUE, time: '10:00' }))._status === 403) refused++;
+    ok(!JSON.stringify(D2).includes('Quillfeather') && !JSON.stringify(D2).includes('hiretest.example') && refused === HACTS.length, `another seller: no candidate in their data, and all ${HACTS.length} Hiring actions refused`);
+    /* an interview */
+    ok((await b('ivbook', { id: J, date: '2020-01-07', time: '10:00' }))._status === 400 && (await b('ivbook', { id: J, date: TUE, time: '10:00', who: 'Second Seller' }))._status === 400 && (await b('ivbook', { id: J, date: TUE, time: '10:00', place: 'moon' }))._status === 400, 'a past day, an interviewer who is not a Hiring person, a place that is not Peak, phone or video: refused');
+    r = await b('ivbook', { id: J, date: TUE, time: '10:00', who: 'Test Seller', place: 'phone', note: 'Ask about weekends' });
+    const IV1 = r.iid; DB = await b('data'); c = DB.hiring.cands.find((x) => x.id === J); let iv = DB.hiring.ivs.find((x) => x.iid === IV1);
+    ok(r.ok && c.st === 'booked' && iv && iv.mins === 30 && iv.who === 'Test Seller' && iv.place === 'phone' && iv.date === TUE, 'Book an interview: 30 minutes unless picked, the interviewer, by phone; the candidate is Interview booked');
+    ok((await a('ivbook', { id: J, date: TUE, time: '10:15', who: 'Test Seller' }))._status === 409, 'the same interviewer twice at once is refused');
+    /* busy on the shared booking schedule */
+    const slots = JSON.parse(execFileSync('php', ['-r', 'define("DESK",1); require getenv("W")."/desk-store.php"; require getenv("W")."/book-lib.php"; require getenv("W")."/desk-hiring.php"; echo json_encode(bkSlots(2000, null, "sponsor"));'], { encoding: 'utf8', env: { ...env, W: join(WEB, 'api') } }));
+    const has = (t) => slots.some((s) => s[0] === TUE && s[1] === t);
+    ok(!has('10:00') && has('11:00'), 'the interview takes its time on the booking schedule (10:00 gone, 11:00 still open), so a booking link can’t land on it');
+    /* the calendar feed: the interviewer's has it (name, role; no phone or email); another seller's does not */
+    const feedOf = async (cl) => { const k = await cl('callink', {}); const x = await fetch(`${API}?action=calfeed&p=${k.p}&t=${k.t}`); return x.text(); };
+    const fB = await feedOf(b), f2 = await feedOf(c2);
+    ok(/SUMMARY:Interview: Jamie Quillfeather \(Front desk\)/.test(fB) && !/555-0101|hiretest/.test(fB) && !/Quillfeather/.test(f2), 'the calendar feed: the interviewer’s has the interview (name and role, no phone or email); another seller’s has nothing of it');
+    /* move, outcome, cancel */
+    ok((await b('ivmove', { iid: IV1, time: '11:00', mins: 45 })).ok && (await b('data')).hiring.ivs.find((x) => x.iid === IV1).time === '11:00', 'Move the interview');
+    r = await b('hireadd', { name: 'Sam Ortiz', src: 'Referral' }); const S2 = r.id;
+    r = await b('ivbook', { id: S2, date: TODAY, time: '23:00', who: 'Test Admin', place: 'peak' }); const IV2 = r.iid;
+    ok((await b('ivout', { iid: IV2, out: 'done', note: 'Good on the phone' })).ok && (await b('data')).hiring.cands.find((x) => x.id === S2).st === 'interviewed', 'Interviewed (with a note): the candidate is Interviewed');
+    r = await b('ivbook', { id: S2, date: TODAY, time: '23:30', who: 'Test Admin' }); ok((await b('ivout', { iid: r.iid, out: 'noshow' })).ok && (await b('data')).hiring.cands.find((x) => x.id === S2).st === 'contacted', 'Did not show: back to Contacted');
+    r = await b('ivbook', { id: S2, date: TUE, time: '14:00', who: 'Test Admin' }); const IV3 = r.iid;
+    ok((await b('ivoff', { iid: IV3 })).ok && (await b('data')).hiring.cands.find((x) => x.id === S2).st === 'contacted' && (await b('data')).hiring.ivs.find((x) => x.iid === IV3).off, 'Cancel an interview: kept as cancelled, the candidate back to Contacted');
+    /* remove = hidden, never deleted; their interviews to come are cancelled */
+    const n0 = lines('hiring/hiring.log').length;
+    ok((await b('hiredel', { id: S2, on: true })).ok && !!(await b('data')).hiring.cands.find((x) => x.id === S2).off, 'Remove: the candidate is marked removed (still in the data, under Removed)');
+    ok((await b('hiredel', { id: S2, on: false })).ok && !(await b('data')).hiring.cands.find((x) => x.id === S2).off && lines('hiring/hiring.log').length === n0 + 2, 'Bring back; the log only grows');
+    ok((statSync(join(LD, 'hiring', 'hiring.log')).mode & 0o777) === 0o600 && (statSync(join(LD, 'hiring')).mode & 0o777) === 0o700, 'the hiring log is 0600 in a 0700 folder');
+    /* J.A.R.V.I.S.: as a Hiring person it reads and adds (marked), never removes; for anyone else nothing */
+    let jv = await asH('Test Seller', 'hireadd', { name: 'Via Jarvis', src: 'Indeed' });
+    ok(jv.code === 0 && jv.j.ok && (await b('data')).hiring.cands.find((x) => x.id === jv.j.id).via === 'J.A.R.V.I.S.', 'J.A.R.V.I.S. for a Hiring person adds a candidate (marked as through J.A.R.V.I.S.)');
+    const jvId = jv.j.id; jv = await asH('Test Seller', 'hiredel', { id: jvId, on: true });
+    ok(jv.code === 3 && /REFUSED/.test(jv.out) && !(await b('data')).hiring.cands.find((x) => x.id === jvId).off, 'J.A.R.V.I.S. never removes a candidate');
+    ok((await asH('Test Seller', 'data')).j.hiring.cands.length >= 3, 'J.A.R.V.I.S. for a Hiring person reads the candidates');
+    jv = await asH('Second Seller', 'hireadd', { name: 'Nope' }); const jd = await asH('Second Seller', 'data');
+    ok(jv.code !== 0 && !jv.j.ok && !('hiring' in jd.j) && !JSON.stringify(jd.j).includes('Quillfeather'), 'J.A.R.V.I.S. for another seller: no Hiring data, adding refused');
+    ok((await b('hiredel', { id: jvId, on: true })).ok, 'the person on the desk removes it');
+    /* nothing is sent: no email to anyone */
+    ok(!GM.sent.some((m) => /hiretest\.example|Quillfeather/i.test(m)), 'nothing was emailed to a candidate');
+    globalThis.__HR = { J, TUE };
+  }
   /* ---- the screens ---- */
   console.log('The screens');
   const CPORT = 9300 + Math.floor(Math.random() * 300);
@@ -2259,17 +2329,17 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===1&&n.getAttribute('data-note')==='proposal-top-2026-11-30'&&/Proposals start at the top/.test(n.textContent)&&n.querySelector('li').textContent==='Tap Make a proposal at the top to start one.'&&!/deal|commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (30 Nov late, the button up top): a new note id, one line for a seller on a computer ("Tap Make a proposal at the top to start one."), and Got it');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===2&&n.getAttribute('data-note')==='hiring-2026-12-01'&&/What.s new: Hiring/.test(n.textContent)&&n.querySelector('li').textContent==='New: Hiring. Keep interview candidates in the desk and book their interviews on the same calendar as tours.'&&!/deal|commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (1 Dec, Hiring): a new note id, two lines for a Hiring person ("New: Hiring. …", "Find it in More, Hiring."), and Got it');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='proposal-top-2026-11-30'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='hiring-2026-12-01'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-11-30.8' && old !== pg, 'the build stamp is 2026-11-30.8 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-01.1' && old !== pg, 'the build stamp is 2026-12-01.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -2411,7 +2481,7 @@ try {
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${cd}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, what); };
   const chipsNow = () => js(`[...document.querySelectorAll('.subchips [data-sub]')].map(b=>b.dataset.sub).join()`);
   await tab('more');
-  ok((await chipsNow()) === 'mine,cal,look' && await js(`document.querySelector('.sdesc').textContent==='Your email and booking link, your alerts (a notice on your phone or computer when an email comes in), your calendar link and the look.'`), 'More (a seller): only My email & booking link, My calendar and Look, and the description says so (with the alerts)');
+  ok((await chipsNow()) === 'mine,cal,hiring,look' && await js(`document.querySelector('.sdesc').textContent==='Your email and booking link, your alerts (a notice on your phone or computer when an email comes in), your calendar link and the look.'`), 'More (a seller who is a Hiring person): only My email & booking link, My calendar, Hiring and Look, and the description says so (with the alerts)');
   let byUrl = 0;
   for (const s of ['report', 'pl', 'pk', 'offer', 'better']) {
     await send('Page.navigate', { url: ORIGIN + '/?u=' + s + '#sponsor/more/' + s }); await waitFor(`!!document.querySelector('.shead')`, 'opened by address');
@@ -2424,7 +2494,7 @@ try {
   ok(await jsUntil(`(()=>{const w=document.querySelector('[data-blk="week"]');return !!w&&!w.classList.contains('shut')})()`), 'Today: This month by person starts open on a computer');
   ok(await jsUntil(`(()=>{const m=document.querySelector('[data-blk="mail"]');return !!m&&[...m.querySelectorAll('tr td:first-child')].map(t=>t.textContent).join(',')==='Peak email lists,Desk emails,Tour confirmations'})()`), 'Today: the admin sees the emails for the same period (sent, opened, clicked, replied, booked)');
   await js(`(()=>{const b=document.querySelector('[data-blk="mail"]');b._setOpen&&b._setOpen(true);scrollTo(0,b.getBoundingClientRect().top+scrollY-120)})()`); await sleep(150); await shot('desk-emails-block.png');
-  await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,dealset,look,settings', 'More (the admin): the nine, plus Deals (30 Nov)');
+  await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,hiring,dealset,look,settings', 'More (the admin): the nine, plus Deals (30 Nov) and Hiring (1 Dec)');
   await sub('report');
   ok(/Who is on the desk/.test(await text()), 'More \u203a Report with who has done what');
   await clickText('main .btn', '/Open the report/', 400);
@@ -2455,7 +2525,7 @@ try {
   await tab('leads'); ok(await jsUntil(`!!document.querySelector('.xprichips')&&!!document.querySelector('select.xcat')`), 'Organisations keeps priority and category filters (under Filters)');
   await goHash('#expo/deals/quotes'); ok(/Quotes waiting on an answer/.test(await text()) && /Booked/.test(await text()) && new RegExp(XA.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text()), 'Tours & quotes \u203a Quotes and bookings');
   await tab('more'); await sub('ref'); ok(await jsUntil(`document.querySelectorAll('main .xq li').length===10`), 'Questions and venues kept');
-  ok((await chipsNow()) === 'ref,mine,cal,look' && await js(`/^The questions for Peak and the competing venues, your email and booking link/.test(document.querySelector('.sdesc').textContent)`), 'More on the Expo leads (a seller): Questions and venues, My email & booking link, My calendar, Look; no Report');
+  ok((await chipsNow()) === 'ref,mine,cal,hiring,look' && await js(`/^The questions for Peak and the competing venues, your email and booking link/.test(document.querySelector('.sdesc').textContent)`), 'More on the Expo leads (a seller): Questions and venues, My email & booking link, My calendar, Look; no Report');
   /* kept from the earlier desk: the lists, Peak's tracker, the reading pages, P&L, add / remove / bring back, the expo details */
   console.log('What the desk already did');
   await world('sponsor'); await leadsAll(); await sub('new');
@@ -3019,7 +3089,7 @@ try {
     const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0], FREEU = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), U1 = FREEU[5], U2 = FREEU[6], U3 = FREEU[7];
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await signAs(SELLER, 'the seller'); await theme('dark');
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='proposal-top-2026-11-30'&&/Tap Make a proposal at the top to start one\./.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='proposal-top-2026-11-30'`), 'What’s new for the sellers: Tap Make a proposal at the top to start one; nothing about commission');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='hiring-2026-12-01'&&/New: Hiring/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='hiring-2026-12-01'`), 'What’s new for a Hiring person: New: Hiring; nothing about commission');
     await openDeals(U1.id);
     ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='+ Make a proposal'&&b.getBoundingClientRect().height<=48&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: one small + Make a proposal');
     await click('.detail [data-act="dealnew"]', 400);
@@ -3314,6 +3384,67 @@ try {
     await js(`document.querySelector('[data-set="cttpl"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-agreement.png');
     await js(`document.querySelector('[data-set="ctafter"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-after-signing.png');
     await a('del', { id: C3.id }); await a('dmset', { on: false }); await signAs(SELLER, 'the seller again');
+  }
+  /* ---- Hiring on the screen (2026-12-01): More, Hiring; add a candidate; book an interview; it on the Tours week marked Interview; another
+     seller sees none of it. Pictures into reviews/2026-12-01-hiring/ ---- */
+  if (globalThis.__HR) {
+    console.log('Hiring on the screen');
+    const RH = join(ROOT, '..', '..', 'reviews', '2026-12-01-hiring'); mkdirSync(RH, { recursive: true });
+    const shotH = async (n) => writeFileSync(join(RH, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const signAs = async (code, label) => { await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
+      await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(400); };
+    const theme = async (m) => { await js(`(()=>{localStorage.setItem('peakdesk.theme','${m}');window.__lookApply&&window.__lookApply();return 1})()`); await sleep(200); };
+    const setV = (sel, v, ev = 'input') => js(`(()=>{const s=document.querySelector(${JSON.stringify(sel)});s.value=${JSON.stringify(v)};s.dispatchEvent(new Event('${ev}'));return 1})()`);
+    const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    const TMR = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return iso(d); })();
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await goHash('#sponsor/today'); await signAs(SELLER, 'the seller (hiring)'); await theme('dark');
+    await goHash('#sponsor/more');
+    ok(await jsUntil(`!!document.querySelector('.moremenu [data-sub="hiring"]')&&/Candidates and their interviews/.test(document.querySelector('.moremenu [data-sub="hiring"]').textContent)`), 'a Hiring person: More has Hiring');
+    await goHash('#sponsor/more/hiring');
+    ok(await jsUntil(`!!document.querySelector('.hrtop [data-act="hireadd"]')&&document.querySelectorAll('.hrlist .hrow').length>=1&&!!document.querySelector('.hrchips [data-hf="due"]')&&/Interviews coming up/.test(document.querySelector('.hrtop').textContent)`), 'More, Hiring: Add a candidate, the filters (Follow up now first), the list, interviews coming up');
+    /* add one through the form */
+    await click('.hrtop [data-act="hireadd"]', 300);
+    ok(await js(`(()=>{const s=document.querySelector('.sheet.hrform');return !!s&&s.querySelector('[data-hf="role"]').value==='Appointment setter'&&!!s.querySelector('[data-hf="next"]').value})()`), 'Add a candidate: the form starts on Appointment setter and a follow-up today');
+    await setV('.sheet.hrform [data-hf="name"]', 'Taylor Brooks'); await setV('.sheet.hrform [data-hf="phone"]', '(719) 555-0144'); await setV('.sheet.hrform [data-hf="src"]', 'Indeed'); await setV('.sheet.hrform [data-hf="notes"]', 'Free mornings. Has done door-to-door.');
+    await shotH('computer-add-a-candidate.png');
+    await click('.sheet.hrform [data-act="hiresave"]', 1200);
+    ok(await jsUntil(`(()=>{const r=[...document.querySelectorAll('.hrow.open')].find(x=>/Taylor Brooks/.test(x.textContent));return !!r&&!!r.querySelector('[data-act="ivbook"]')&&r.querySelector('.hrst [aria-pressed="true"]').getAttribute('data-hst')==='new'})()`), 'saved: Taylor Brooks is in the list, open, New, with Book an interview');
+    const TB = (await b('data')).hiring.cands.find((x) => x.name === 'Taylor Brooks').id;
+    await shotH('computer-candidate-open.png');
+    /* book the interview from the candidate */
+    await click(`.hrow[data-hid="${TB}"] [data-act="ivbook"]`, 300);
+    ok(await js(`(()=>{const s=document.querySelector('.sheet.ivform');return !!s&&s.querySelector('[data-iv="mins"]').value==='30'&&s.querySelector('[data-iv="place"]').value==='peak'&&[...s.querySelector('[data-iv="who"]').options].map(o=>o.value).join()==='Test Admin,Test Seller'})()`), 'Book an interview: 30 minutes, at Peak, the interviewer picked from the Hiring people');
+    await setV('.sheet.ivform [data-iv="date"]', TMR); await setV('.sheet.ivform [data-iv="time"]', '09:15'); await js(`(()=>{const s=document.querySelector('.sheet.ivform [data-iv="who"]');s.value='Test Seller';return 1})()`);
+    await shotH('computer-book-an-interview.png');
+    await click('.sheet.ivform [data-act="ivgo"]', 1200);
+    ok(await jsUntil(`(()=>{const r=document.querySelector('.hrow[data-hid="${TB}"]');return !!r&&r.querySelector('.hrst [aria-pressed="true"]').getAttribute('data-hst')==='booked'&&!!r.querySelector('.ivline [data-act="ivmove"]')})()`), 'booked: Interview booked, the interview on the candidate with Move and Cancel it');
+    /* the Tours week */
+    await goHash('#sponsor/tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${TMR}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(600);
+    ok(await jsUntil(`(()=>{const d=document.querySelector('.tday[data-day="${TMR}"]'),r=d&&[...d.querySelectorAll('.trow.iv')].find(x=>/Interview: Taylor Brooks/.test(x.textContent));return !!r&&/Interview/.test(r.querySelector('.ivtag').textContent)&&/interview/.test(d.querySelector('.tdn').textContent)&&getComputedStyle(r).boxShadow!=='none'})()`), 'Tours: the interview on its day, marked Interview (violet), counted in the day');
+    await js(`document.querySelector('.tday[data-day="${TMR}"]').scrollIntoView({block:'center'})`); await sleep(200); await shotH('computer-tours-week-with-interview.png');
+    await click(`.tday[data-day="${TMR}"] .trow.iv .trh`, 800);
+    ok(await jsUntil(`location.hash==='#sponsor/more/hiring'&&!!document.querySelector('.hrow.open[data-hid="${TB}"]')`), 'tapping it opens the candidate in Hiring');
+    /* What's new */
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='hiring-2026-12-01')||(!!n&&n.getAttribute('data-note')==='hiring-2026-12-01'&&/New: Hiring/.test(n.textContent))})()`), 'What’s new: the Hiring note');
+    ok(await js(fits), 'Hiring fits a computer');
+    /* a phone */
+    for (const mode of ['dark', 'light']) {
+      await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await theme(mode);
+      await goHash('#sponsor/more/hiring'); await js('window.scrollTo(0,0)'); await sleep(300);
+      ok(await js(fits), `phone (${mode}): Hiring fits 390 px`); await shotH(`phone-${mode}-hiring-list.png`);
+      await js(`document.querySelector('.hrow[data-hid="${TB}"]').scrollIntoView({block:'start'})`); await sleep(200); await shotH(`phone-${mode}-candidate-open.png`);
+    }
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await theme('light');
+    await goHash('#sponsor/more/hiring'); await js('window.scrollTo(0,0)'); await sleep(200); await shotH('computer-light-hiring.png'); await theme('dark');
+    await goHash('#sponsor/more/hiring'); await js('window.scrollTo(0,0)'); await sleep(200); await shotH('computer-dark-hiring.png');
+    /* another seller: no Hiring in More, the address does not open it, no interviews on Tours */
+    await signAs(SELLER2, 'the second seller (hiring)');
+    await goHash('#sponsor/more'); ok(await jsUntil(`!!document.querySelector('.moremenu')&&!document.querySelector('[data-sub="hiring"]')`), 'another seller: no Hiring in More');
+    await goHash('#sponsor/more/hiring'); ok(await js(`!document.querySelector('.hrtop')&&!/Taylor Brooks/.test(document.body.textContent)`), 'another seller: the Hiring address shows none of it');
+    await goHash('#sponsor/tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${TMR}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(600);
+    ok(await js(`!document.querySelector('.trow.iv')&&!/Taylor/.test(document.body.textContent)`), 'another seller: no interviews on their Tours week (the time is still busy for booking links)');
+    await signAs(SELLER, 'the seller again');
   }
   /* before/after screenshots of the redesign (2026-11-25): DESK_SHOTS=before|after, as Matthew (his page has every tab) */
   if (process.env.DESK_SHOTS && globalThis.__ML) {

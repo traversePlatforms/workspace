@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-11-30.8';   /* 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-12-01.1';   /* 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
@@ -85,6 +85,7 @@ require __DIR__ . '/desk-outreach.php';  /* the outreach accounts (Claire, Bria)
 require __DIR__ . '/desk-deals.php';     /* sponsor deals: build, sign, pay (2026-11-30) */
 require __DIR__ . '/desk-qbo.php';       /* QuickBooks Online for the deals' payments (2026-11-30) */
 require __DIR__ . '/desk-contracts.php'; /* contracts: send to sign, sign online, the welcome package (2026-11-30) */
+require __DIR__ . '/desk-hiring.php';    /* Hiring: candidates and their interviews on the tours calendar (2026-12-01) */
 
 function codeHash(string $c): string { return hash('sha256', 'peakdesk|' . $c); }
 function keyHash(string $c): string { return hash('sha256', 'peakdesk-service|' . $c); }
@@ -215,7 +216,7 @@ if (PHP_SAPI === 'cli') {
             'packages' => 'prices and packages', 'proposal' => 'prices in a proposal', 'signed' => 'a signed deal\'s money', 'sponsor' => 'a signed deal\'s money', 'pl' => 'profit and loss',
             'pushsub' => 'a person\'s devices', 'pushunsub' => 'a person\'s devices', 'alertset' => 'a person\'s alerts', 'alerttest' => 'a person\'s alerts', 'callink' => 'a person\'s calendar link', 'pushkey' => 'the alert key',
             'dealsave' => 'prices in a deal', 'dealapprove' => 'approving a price', 'dealsign' => 'signing a deal', 'dealmail' => 'sending an email', 'dealdel' => 'deals', 'dealset' => 'the deal settings', 'dealpaid' => 'payments', 'dealpay' => 'payments and QuickBooks', 'dealpaycheck' => 'payments and QuickBooks', 'dealpaymail' => 'payments and QuickBooks', 'qboconnect' => 'QuickBooks', 'qbodisconnect' => 'QuickBooks', 'qboitems' => 'QuickBooks', 'dealsig' => 'a signature', 'dealcopyhtml' => 'a signed agreement', 'mybook' => 'that', 'mytick' => 'that',
-            'ctsend' => 'sending a contract', 'ctvoid' => 'contracts', 'ctpost' => 'sending the signed copy or the welcome package', 'ctset' => 'the contract settings', 'cttplsave' => 'the sponsorship agreement', 'cttplread' => 'the sponsorship agreement', 'ctfile' => 'a signed agreement',
+            'hiredel' => 'removing a candidate', 'ctsend' => 'sending a contract', 'ctvoid' => 'contracts', 'ctpost' => 'sending the signed copy or the welcome package', 'ctset' => 'the contract settings', 'cttplsave' => 'the sponsorship agreement', 'cttplread' => 'the sponsorship agreement', 'ctfile' => 'a signed agreement',
             'signin' => 'signing in', 'signout' => 'signing out', 'jvsend' => 'the chat', 'jvclose' => 'the chat', 'jvlist' => 'the chat', 'jvfile' => 'the chat', 'calfeed' => 'the calendar feed', 'inboxfile' => 'downloads'];
         if (isset($NO[$act])) $refuse($NO[$act] . ' stays with Matthew');
         $body = json_decode((string) stream_get_contents(STDIN), true); $body = is_array($body) ? $body : [];
@@ -325,6 +326,8 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* contracts (2026-11-30, desk-contracts.php): Send to sign, void, the signed copy and the welcome package (sellers and admins); the agreement
        template and the after-signing settings (admins) */
     if (in_array($action, array_merge(CT_SELLER, CT_ADMIN, ['ctfile']), true)) return ctAction($action, $isPost, $body, $ME, $ROLE);
+    /* Hiring (2026-12-01, Cai; desk-hiring.php): candidates and interviews, only the people hrPeople() names; J.A.R.V.I.S. as one of them, never Remove */
+    if (in_array($action, HR_ACTIONS, true)) return hrAction($action, $isPost, $body, $ME, $ROLE);
 
     /* which list an action works on; the old desk's action names still work (a page left open from before) */
     $ALIAS = ['status' => ['stage', 'sponsor'], 'lead' => ['add', 'sponsor'], 'leaddel' => ['del', 'sponsor'], 'leadback' => ['back', 'sponsor'],
@@ -608,6 +611,8 @@ function dataOut(string $ME, string $ROLE): array {
     /* sponsor deals (2026-11-30): sellers and admins; Matthew's own book only on his own login, never through J.A.R.V.I.S. */
     if (in_array($ROLE, ['admin', 'seller'], true)) { $S['deals'] = dlOut(); $base['dealConf'] = dlConfOut($ROLE === 'admin'); $S['contracts'] = ctOut(); $base['ctConf'] = ctConfOut($ROLE === 'admin'); }
     if (inIsOwner($ME) && !defined('DESK_VIA')) $base['mybook'] = dlMyBook();
+    /* Hiring (2026-12-01): the candidates and interviews, only for the people hrPeople() names (Matthew, Brandon, Cai); nobody else gets any of it */
+    if (hrMay($ME, $ROLE)) $base['hiring'] = hrOut();
     return $base + ['sponsor' => $S, 'expo' => $X];
 }
 /* 30 Nov (review item 9): a save used to reload everything (about 650 KB: every card with its research, and the fixed lists). Now each card
@@ -1183,6 +1188,15 @@ function calFeed(string $pid, string $tok): void {
                 'sum' => 'Follow up' . $tag . ': ' . $R['name'] . ($what !== '' && $what !== 'Follow up' ? ' (' . $what . ')' : ''), 'desc' => 'Stage: ' . (W($w)['stages'][$R['stage']] ?? $R['stage']) . '. The rest is on the desk: ' . DESK_URL]);
         }
     }
+    /* Hiring (2026-12-01): the interviews they give or booked; the candidate's name and the role, never a phone number or an email */
+    if (hrMay($name, (string) $role)) { $HC = hrState()['c']; foreach (hrInterviews() as $i) {
+        $d = $i['date']; if ($d < $from || $d > $to || ($i['who'] !== $name && $i['by'] !== $name) || !okDay($d) || !okTime($i['time'])) continue;
+        $c = $HC[$i['id']] ?? []; if (!$c || !empty($c['off'])) continue;
+        $st = new DateTime($d . ' ' . $i['time'], new DateTimeZone('America/Denver')); $st->setTimezone(new DateTimeZone('UTC'));
+        $ev(['uid' => 'interview-' . preg_replace('/[^a-z0-9]/', '', $i['iid']), 'when' => ['DTSTART:' . $st->format('Ymd\THis\Z'), 'DURATION:PT' . (int) $i['mins'] . 'M'], 'sum' => 'Interview: ' . ($c['name'] ?? 'a candidate') . ' (' . ($c['role'] ?? HR_ROLE) . ')',
+            'loc' => $i['place'] === 'peak' ? BK_ADDRESS : HR_PLACES[$i['place']] ?? '',
+            'desc' => implode("\n", array_filter(['Interviewer: ' . $i['who'] . '.', (string) $i['note'], 'Booked by ' . $i['by'] . '.', $i['out'] === 'done' ? 'Interviewed.' : ($i['out'] === 'noshow' ? 'They did not show.' : ''), 'The rest is on the desk (More, Hiring): ' . DESK_URL]))]);
+    } }
     $L[] = 'END:VCALENDAR';
     header('Content-Type: text/calendar; charset=utf-8'); header('Cache-Control: no-cache, private'); header('Content-Disposition: inline; filename="peak-desk.ics"');
     echo implode("\r\n", array_map('icsFold', $L)) . "\r\n";

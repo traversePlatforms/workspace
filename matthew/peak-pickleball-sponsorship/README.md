@@ -122,3 +122,22 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
 - `php desk.php as` refuses ctsend, ctvoid, ctpost, ctset, cttplsave, cttplread, ctfile. Nothing here reads or writes the commission.
 - Files: `peak-desk-data/deals/contracts.json`, `csig-*.png`, `cpsig-*.png`, `clogo-*`, `contract-*.pdf` (0600). Tests: the "Contracts"
   sections of `tests/desk-test.mjs` (`DESK_SIGN_BASE` points the links at the test server). Screens: `reviews/2026-11-30-sponsor-deals/contracts/`.
+
+## Hiring: candidates and their interviews (built 2026-12-01)
+
+Cai (1 Dec): "I'm going to start scheduling interviews for Brandon for an appointment setter. Can we make the calendar in the app so that I
+can input those in there as well so we aren't using multiple calendars? Or can we create a separate section for me to input candidates to
+follow up with and schedule them?" Code: `app/api/desk-hiring.php`; the page's More, Hiring (`#sponsor/more/hiring`).
+
+- **Who sees it: only Matthew Sharpe, Brandon Long and Cai Silva** (Matthew, 1 Dec). One setting: `HR_PEOPLE` in desk-hiring.php, or
+  `"hiring": {"people": ["Name", ...]}` in `peak-desk-data/desk-settings.json` to change it on the server without a deploy. Everyone else
+  gets no Hiring data from the server and a 403 on every Hiring action; their Tours week shows no interviews. J.A.R.V.I.S. follows the
+  same rule as the person it acts for, and never removes a candidate.
+- Candidates: name, phone, email, role (Appointment setter unless typed), source, status (New, Contacted, Interview booked, Interviewed,
+  Hired, Not a fit), next follow-up, notes. Follow up now (due or late, or an interview with no answer yet) is the first filter. Remove
+  hides one under Removed (Bring back); nothing is deleted.
+- Interviews: day, time, length (30 min), interviewer (a Hiring person; Brandon Long by default), at Peak / phone / video. On the Tours
+  week in violet, marked Interview; a tap opens the candidate. Each one is busy time on the shared booking schedule (`bkBusy`), so no
+  booking link lands on it; the interviewer's calendar feed has it (name and role only). Outcome: Interviewed or Did not show, with a note.
+- Nothing emails, texts or looks up a candidate. Record: `peak-desk-data/hiring/hiring.log` (append-only, 0600), written under the desk lock.
+- Tests: the "Hiring" and "Hiring on the screen" sections of `tests/desk-test.mjs`. Screens: `reviews/2026-12-01-hiring/`.
