@@ -817,6 +817,13 @@ function mnIncome(array $rows): array {
         $perWeek = ($exp ?? $gross) * 7 / $p;
         if ($s['active']) $week += $perWeek; else $soon += $perWeek;
         $next = $last ? mnNoon(mnDate((int) round($last['when'] + $p * 86400))) : null;
+        /* 1 Dec: a payday that came early (Wed 25 Nov, Thanksgiving week) must not move the next one: weekly and 2-weekly pay lands on its
+           usual weekday (the most common of the last 6, needs 3), so the next date is nudged to that weekday, at most 3 days either way */
+        if ($next !== null && $p <= 14 && count($mine) >= 3) {
+            $dows = array_count_values(array_map(fn($r) => (int) mnDate($r['when'], 'N'), array_slice($mine, 0, 6))); arsort($dows);
+            $usual = (int) array_key_first($dows); $shift = $usual - (int) mnDate($next, 'N'); if ($shift > 3) $shift -= 7; if ($shift < -3) $shift += 7;
+            if ($shift !== 0 && $dows[$usual] >= 3) $next = mnNoon(mnDate($next + $shift * 86400));
+        }
         if ($next !== null && $s['active']) $nexts[] = $next;
         $x = ['id' => $s['id'], 'name' => $s['name'], 'every' => $s['every'], 'active' => $s['active'], 'withheld' => $s['withheld'], 'expected' => $exp, 'gross' => $gross,
             'last' => $last ? ['amount' => $last['amount'], 'when' => $last['when']] : null, 'next' => $next, 'count' => count($mine), 'short' => null, 'missing' => false];
