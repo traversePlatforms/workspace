@@ -453,6 +453,12 @@ body:has(.sheet.dealb) .jvfab{display:none}
 @media (max-width:640px){.dcrow{grid-template-columns:28px minmax(0,1fr) 64px 64px 44px}.dcrow>:nth-child(3),.dcrow>:nth-child(5){display:none}}
 .dtermsin{width:100%;font:13px/1.45 var(--sans);padding:10px;border-radius:9px;background:var(--bg);color:var(--ink);border:1px solid var(--line);margin:6px 0}
 /* contracts (30 Nov night): Send to sign, the link's state, after signing, the agreement in More, Proposals */
+.csteps{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px;counter-reset:none}.cstep{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:grid;gap:4px;background:var(--card,var(--bg))}
+.cstep[data-state="next"]{border-color:var(--btnBg);box-shadow:inset 3px 0 0 var(--btnBg)}.cstep[data-state="wait"]{opacity:.78}.cstep[data-state="done"]{border-color:color-mix(in srgb,#2bc764 55%,var(--line))}
+.csh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.csh b{flex:1;min-width:140px}.csn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--soft);font:700 13px/1 inherit;flex:none}
+.cstep[data-state="next"] .csn{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.cstep[data-state="done"] .csn{background:#1e7a3c;border-color:#1e7a3c;color:#fff}.tag.cnext{background:var(--btnBg);color:var(--btnInk)}
+.cstep>small{color:var(--soft);font-size:13px;overflow-wrap:anywhere}.csacts{margin-top:2px}.csacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.cstep .ctline{margin-top:4px}
+.addcard .addhint{display:block;color:var(--soft);font-size:12.5px;margin-top:-2px}.dpaidf label.lab{display:grid;gap:4px}.dpostsh label.lab{display:grid;gap:4px;margin-top:6px}
 .ctline{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}.ctline>small{display:block;color:var(--soft);font-size:13px;overflow-wrap:anywhere}.ctline[data-ct="signed"]>small{color:var(--ink)}
 .ctacts{margin-top:6px}.ctacts a{display:inline-flex;align-items:center}.ctpost{display:grid;gap:6px;margin-top:8px}.ctprow{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;font-size:13.5px}.ctprow span{flex:1;min-width:180px}
 .ctdoc,.ctmail pre,.ctwprev{white-space:pre-wrap;font:13px/1.5 var(--sans);border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:var(--bg);color:var(--ink);max-height:42vh;overflow:auto;margin:6px 0;overflow-wrap:anywhere}
@@ -643,7 +649,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-01.1';
+  var BUILD = '2026-12-01.2';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1009,10 +1015,13 @@ body:has(.sheet.dealb) .jvfab{display:none}
   }
   /* "What's new" (2026-11-25, Matthew: a note to the team inside the desk). One note at a time: each person sees it on every tab until they tap
      Got it, which is kept on that device (localStorage peakdesk.noteSeen = the note's id). A new note = a new id and new lines here. */
-  var NOTE = { id: 'hiring-2026-12-01', title: 'Hiring' };   /* 1 Dec: Hiring (Cai's ask), for the people who see it; was proposal-top-2026-11-30 (30 Nov late: the Proposal button up top), and before it proposals-2026-11-30 (Make a proposal, sign on the tablet), deals-2026-11-30 and look-2026-11-30 before */
+  var NOTE = { id: 'close-order-2026-12-01', title: 'How a sale closes' };   /* 1 Dec late: the close order (Brandon) and the contact and owner on Add a company, for the sellers and admins (Hiring's line kept for the people who see it); was hiring-2026-12-01 (1 Dec: Hiring, Cai's ask), and before it proposal-top-2026-11-30 (30 Nov late: the Proposal button up top), and before it proposals-2026-11-30 (Make a proposal, sign on the tablet), deals-2026-11-30 and look-2026-11-30 before */
   function noteLines() {
-    if (!hrOk()) return [];   /* Hiring is only for the people the server sends it to; nothing new for anyone else */
-    return ['New: Hiring. Keep interview candidates in the desk and book their interviews on the same calendar as tours.', 'Find it in More, Hiring.'];
+    var o = [];
+    if (S.data && S.data.dealConf && !research()) o.push('A proposal now closes in three steps, in this order: 1. Take payment when they say yes. 2. Send the welcome package and the receipt. 3. Send to sign.',
+      'Add a company now has room for the contact’s name, phone and email, and the business owner’s name.');
+    if (hrOk()) o.push('Also new: Hiring, in More. Keep interview candidates in the desk and book their interviews on the tours calendar.');   /* Hiring is only for the people the server sends it to */
+    return o;
   }
   function whatsNew() {
     var seen = ''; try { seen = localStorage.getItem('peakdesk.noteSeen') || ''; } catch (e) {}
@@ -2352,12 +2361,18 @@ body:has(.sheet.dealb) .jvfab{display:none}
     var old = main.querySelector('.addcard'); if (old) { old.remove(); return; }
     var c = el('div', 'card addcard'); c.appendChild(el('h3', null, 'Add a company')); var f = el('div', 'form');
     var n = el('input'); n.placeholder = 'Company name'; var k = el('input'); k.placeholder = 'Kind (e.g. Car dealer)'; var w = el('input'); w.placeholder = 'Why they fit'; var p = el('input'); p.placeholder = 'Phone'; var s = el('input'); s.placeholder = 'Website (the desk looks them up from it)';
-    var b = el('button', 'btn small', 'Add'); b.type = 'button'; [n, k, w, p, s, b].forEach(function (x) { f.appendChild(x); }); c.appendChild(f);
+    /* 1 Dec (Brandon: "need to add a section to put more specific info into app for leads we submit. Contact name. Owner."): the person to
+       talk to and the business's owner, both optional; they go on the card as people (the owner marked Owner), so proposals and emails find them */
+    var lc = el('label', 'lab', 'Who to talk to (optional)'), cn = el('input'), cp = el('input'), ce = el('input'); cn.placeholder = 'Contact name'; cp.placeholder = 'Contact’s phone'; ce.placeholder = 'Contact’s email'; ce.type = 'email';
+    cn.setAttribute('data-f', 'cname'); cp.setAttribute('data-f', 'cphone'); ce.setAttribute('data-f', 'cemail'); cn.setAttribute('aria-label', 'Contact name'); cp.setAttribute('aria-label', 'Contact’s phone'); ce.setAttribute('aria-label', 'Contact’s email');
+    var lo = el('label', 'lab', 'The business’s owner (optional)'), on = el('input'); on.placeholder = 'Business owner’s name'; on.setAttribute('data-f', 'oname'); on.setAttribute('aria-label', 'Business owner’s name');
+    var oh = el('small', 'soft addhint', 'The person who owns the business. Not the desk owner: who works this lead is set on its card.');
+    var b = el('button', 'btn small', 'Add'); b.type = 'button'; [n, k, w, p, s, lc, cn, cp, ce, lo, on, oh, b].forEach(function (x) { f.appendChild(x); }); c.appendChild(f);
     f.appendChild(el('small', null, 'It is yours once added; change the owner on its card.')).style.color = 'var(--soft)';
     var dup = el('div', 'dupbox'); dup.hidden = true; f.insertBefore(dup, b);
-    var body = function () { return { name: n.value, kind: k.value, why: w.value, phone: p.value, site: s.value }; };
+    var body = function () { return { name: n.value, kind: k.value, why: w.value, phone: p.value, site: s.value, cname: cn.value, cphone: cp.value, cemail: ce.value, oname: on.value }; };
     var after = function (j) { b.disabled = false; if (!j || !j.ok) return; if (j.merged) { var o = rec(j.id); if (o) openRec(o); return; } S.tab = 'leads'; S.sub.sponsorleads = 'added'; S.st.sponsorleadsadded = 'all'; S.sel = j.id; remember(); bar(); draw(); if (s.value.trim() && rec(j.id)) lookUp(rec(j.id)); };
-    [n, p, s].forEach(function (i) { i.addEventListener('input', function () { liveDupes(dup, body(), after); }); });
+    [n, p, s, ce].forEach(function (i) { i.addEventListener('input', function () { liveDupes(dup, body(), after); }); });
     b.addEventListener('click', function () { b.disabled = true; addCompany(body(), null, dup, after); });
     var hd = main.querySelector('.shead'); main.insertBefore(c, hd ? hd.nextSibling : main.firstChild); n.focus();
   }
@@ -2383,7 +2398,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   var recPhones = function (r) { var o = []; [r.phone].concat((r.people || []).map(function (p) { return p.phone; })).forEach(function (x) { var d = d10(x); if (d && o.indexOf(d) < 0) o.push(d); }); return o; };
   var recMails = function (r) { return (r.people || []).map(function (p) { return (p.email || '').toLowerCase(); }).filter(Boolean); };
   function companyDupes(b) {
-    var nn = normName(b.name), ph = d10(b.phone), hs = normSite(b.site), em = String(b.email || '').toLowerCase().trim(), o = [];
+    var nn = normName(b.name), ph = d10(b.phone), hs = normSite(b.site), em = String(b.email || b.cemail || '').toLowerCase().trim(), o = [];
     recs().forEach(function (r) {
       var why = []; if (nn && normName(r.name) === nn) why.push('the same name'); if (ph && recPhones(r).indexOf(ph) >= 0) why.push('the same phone');
       if (em && recMails(r).indexOf(em) >= 0) why.push('the same email'); if (hs && normSite(r.site) === hs) why.push('the same website');
@@ -3678,7 +3693,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   var verOf = function (d, v) { return d.versions.filter(function (x) { return x.v === v; })[0] || lastV(d); };
   var cents = function (c) { var v = Math.round(c || 0) / 100; return '$' + v.toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
   var dollars = function (n) { return '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
-  var DSTAT = { draft: ['Not signed yet', ''], wait: ['Needs approval', 'careful'], approved: ['Price approved', 'good'], declined: ['Price declined', 'careful'], signed: ['Signed', 'good'], paid: ['Paid', 'good'] };
+  var DSTAT = { draft: ['Not paid yet', ''], wait: ['Needs approval', 'careful'], approved: ['Price approved', 'good'], declined: ['Price declined', 'careful'], signed: ['Signed', 'good'], paid: ['Paid', 'good'] };
   var PLANS = { full: 'Pay in full', monthly: 'Monthly', quarterly: 'Quarterly' };
   var num = function (v) { if (v === '' || v == null) return null; var x = parseFloat(String(v).replace(/[^\d.]/g, '')); return isNaN(x) ? null : Math.max(0, Math.min(10000000, Math.round(x * 100) / 100)); };
   var perText = function (l) { return l.per === 'once' ? dollars(l.price) + ' once' : dollars(l.price) + ' a ' + l.per + (l.setup && !l.waive ? ' + ' + dollars(l.setup) + ' set-up' : ''); };
@@ -3722,7 +3737,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     var st = v0 ? { pk: v0.lines.filter(function (l) { return l.kind === 'pk'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price }; }), ad: v0.lines.filter(function (l) { return l.kind === 'ad'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price, waive: !!l.waive }; }),
       cu: v0.lines.filter(function (l) { return l.kind === 'cu'; }).map(function (l) { return { name: l.name, amount: l.price, per: l.per }; }), months: v0.months, plan: v0.plan, start: v0.start, first: null, deposit: v0.deposit, to: v0.to || '', note: v0.note || '' }
       : { pk: [], ad: [], cu: [], months: 12, plan: 'monthly', start: today(), first: null, deposit: null, to: '', note: '' };
-    if (!v0) { var pick = (r.people || []).filter(function (x) { return x.best; })[0]; if (pick && pick.name && pick.name !== 'general inbox') st.to = pick.name + (pick.role ? ', ' + pick.role : ''); }
+    if (!v0) { var P0 = (r.people || []).filter(function (x) { return x.name && x.name !== 'general inbox' && !x.dnc; }), pick = P0.filter(function (x) { return x.best; })[0] || P0.filter(function (x) { return !/^owner$/i.test(x.role || ''); })[0] || P0[0]; if (pick && pick.name && pick.name !== 'general inbox') st.to = pick.name + (pick.role ? ', ' + pick.role : ''); }
     var sh = sheet((d ? 'Change the proposal: ' : 'Make a proposal: ') + r.name); sh.box.classList.add('dealb'); sh.box.setAttribute('data-deal', d ? d.did : 'new');
     var PKBY = {}; P.forEach(function (p) { PKBY[p.k] = p; }); var CTBY = {}; C.catalog.forEach(function (c) { CTBY[c.k] = c; });
     var arrOf = function (kind) { return kind === 'pk' ? st.pk : st.ad; };
@@ -3800,7 +3815,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     var ppaint = function () { [].forEach.call(pseg.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-plan') === st.plan)); }); };
     var sum = el('div', 'dsum'), sumB = el('b'), sumP = el('p'), sumN = el('div', 'dneed'); sum.setAttribute('aria-live', 'polite'); sum.appendChild(sumB); sum.appendChild(sumP); sum.appendChild(sumN); s3.appendChild(sum);
     /* contracts (30 Nov night): the proposal saved, then Send to sign (the filled contract by email, with a preview first) */
-    var sendB = el('button', 'btn ghost small dsendsign', 'Send it to sign by email ›'); sendB.type = 'button'; sendB.setAttribute('data-act', 'dealsend'); if (CC()) s3.appendChild(sendB);
+    var sendB = el('button', 'btn ghost small dsendsign', 'Save and take payment ›'); sendB.type = 'button'; sendB.setAttribute('data-act', 'dealsavepay'); s3.appendChild(sendB);   /* 1 Dec: the close order, payment first (was Send it to sign by email) */
     var depL = el('label', 'dtog'), depC = el('input'), depT = el('span'); depC.type = 'checkbox'; depC.setAttribute('data-act', 'deposit'); depL.appendChild(depC); depL.appendChild(depT); s3.appendChild(depL);
     depC.addEventListener('change', function () { st.deposit = depC.checked; st.first = null; fIn.value = ''; calc(); });
     var later0 = st.start && st.start !== today(), stL = button('Start later?', 'lnk', 'startlater'), stB = el('label', 'lab dstartb', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; stB.appendChild(sti);
@@ -3856,11 +3871,11 @@ body:has(.sheet.dealb) .jvfab{display:none}
       save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
         S.dOpenNew = null; if (j && j.did) S.dOpen[j.did] = 1;
         if (!(j && j.ok)) { calc(); return; } sh.close();
-        if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price before it can be signed.');
-        var dd = dealBy(j.did || (d && d.did)); if (andShow === 'send') { if (dd) ctSendSheet(r, dd); } else if (andShow && dd) dealShow(dd);
+        if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price before payment is taken.');
+        var dd = dealBy(j.did || (d && d.did)); if (andShow === 'pay') { if (dd) { if ((DC().qbo || {}).on) dealPay(dd); else dealPaidForm(dd); } } else if (andShow && dd) dealShow(dd);
       });
     };
-    later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); }); sendB.addEventListener('click', function () { doSave('send'); });
+    later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); }); sendB.addEventListener('click', function () { doSave('pay'); });
     paintCu(); goStep(1); calc();
   }
   /* Proposals on a sponsor card (30 Nov late, Matthew: "I just want a proposal button up top so he can just go right there. It doesnt need to
@@ -3870,7 +3885,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   var oldProps = function (r) { return (W().proposals || []).filter(function (p) { return p.lead === r.id && !p.did; }); };
   var propOk = function () { return !!DC() && !isX() && !research() && !expoOnly(); };
   /* status in words, for the Proposals page and the lines on a card */
-  var PST = { wait: ['Needs Matthew’s OK', 'careful'], draft: ['Ready to sign', ''], approved: ['Ready to sign', ''], declined: ['Price declined', 'careful'], signed: ['Signed', 'good'], paid: ['Paid', 'good'] };
+  var PST = { wait: ['Needs Matthew’s OK', 'careful'], draft: ['Ready for payment', ''], approved: ['Ready for payment', ''], declined: ['Price declined', 'careful'], signed: ['Signed', 'good'], paid: ['Paid', 'good'] };
   var pstKey = function (d) { return d.status === 'draft' || d.status === 'approved' ? 'ready' : d.status; };
   var dealV = function (d) { return d.signed ? verOf(d, d.signed.v) : lastV(d); };
   function propSec(r) {
@@ -3989,27 +4004,102 @@ body:has(.sheet.dealb) .jvfab{display:none}
     b.appendChild(el('small', null, v.lines.map(function (l) { return (l.qty > 1 ? l.qty + ' × ' : '') + l.name; }).join(', ')));
     b.appendChild(el('small', null, 'Version ' + v.v + ' by ' + first(v.by) + ', ' + ago(v.at) + (d.versions.length > 1 && !d.signed ? ' · ' + plural(d.versions.length - 1, 'earlier version') : '') + ' · first payment ' + cents(v.totals.first)));
     if (v.note) b.appendChild(el('div', 'note', v.note));
-    var ap = v.appr; if (ap && ap.state === 'wait' && !d.signed) b.appendChild(el('div', 'warnline', 'Below the floor on ' + v.below.join(', ') + '. Waiting for Matthew’s OK before it can be signed.'));
+    var ap = v.appr; if (ap && ap.state === 'wait' && !d.signed) b.appendChild(el('div', 'warnline', 'Below the floor on ' + v.below.join(', ') + '. Waiting for Matthew’s OK before payment is taken.'));
     if (ap && ap.state === 'no' && !d.signed) b.appendChild(el('div', 'warnline', 'Matthew declined this price' + (ap.why ? ': ' + ap.why : '') + '. Change the proposal.'));
     if (d.signed) b.appendChild(el('div', 'dsigned', (d.signed.online ? 'Signed online by ' : 'Signed by ') + d.signed.name + ', ' + d.signed.title + ' (' + d.signed.email + '), ' + when(d.signed.at) + '. Peak: ' + d.signed.peakBy + '.'));
-    if (CC()) ctLines(d, b);
-    if (d.pay && d.pay.inv) b.appendChild(el('div', 'dpaid', d.pay.paid ? 'First payment in (' + cents(d.pay.amount) + '), ' + when(d.pay.paid) + '.' : 'QuickBooks invoice ' + (d.pay.doc || d.pay.inv) + ' for ' + cents(d.pay.amount) + ': waiting for payment.'));
-    else if (d.pay && d.pay.paid) b.appendChild(el('div', 'dpaid', 'First payment in, ' + when(d.pay.paid) + '.'));
+    /* the close order (1 Dec, Brandon: "Take payment right when you get the verbal yes, then send welcome packet and receipt, then send
+       contract once it's done"): three steps on the proposal, each done, next, or waiting on the one before */
+    closeSteps(r, d, v, b);
     var row = el('div', 'seg dacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
+    var fixed = !!(d.pays && d.pays.length) || !!(d.pay && (d.pay.inv || d.pay.paid));
     if (!d.signed) {
-      B('Show the sponsor', 'dealshow', function () { dealShow(d); }, 'dprimary');
-      if (CC() && !(ap && ap.state !== 'ok')) B(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); });
-      B('Change it', 'dealedit', function () { dealBuilder(r, d); });
+      B('Show the sponsor', 'dealshow', function () { dealShow(d); });
+      if (!fixed) B('Change it', 'dealedit', function () { dealBuilder(r, d); });
       B('Print / PDF', 'dealprint', function () { S.print = { kind: 'deal', did: d.did }; draw(); window.scrollTo(0, 0); });
       if (ap && ap.state === 'wait' && isAdmin()) { B('Approve the price', 'dealok', function () { dealApprove(d, true); }, 'dprimary'); B('Decline', 'dealno', function () { dealApprove(d, false); }); }
-      B('Remove', 'dealdel', function () { if (confirm('Remove this proposal from the card? It stays in the desk’s records.')) save('dealdel', { did: d.did }, 'Proposal removed'); });
+      if (!fixed) B('Remove', 'dealdel', function () { if (confirm('Remove this proposal from the card? It stays in the desk’s records.')) save('dealdel', { did: d.did }, 'Proposal removed'); });
     } else {
       B('Signed copy', 'dealcopy', function () { S.print = { kind: 'dealcopy', did: d.did }; draw(); window.scrollTo(0, 0); });
       B('Email them the copy', 'dealmail', function () { dealMail(d); });
-      if (!(d.pay && d.pay.paid)) B(d.pay && d.pay.inv ? 'Show the pay code' : 'Take payment', 'dealpay', function () { dealPay(d); }, 'dprimary');
-      if (!(d.pay && d.pay.paid)) B('Paid by check or transfer', 'dealpaid', function () { dealPaidForm(d); });
     }
     b.appendChild(row); return b;
+  }
+  /* ---- the close order (1 Dec 2026, Brandon: "Take payment right when you get the verbal yes, then send welcome packet and receipt, then
+     send contract once it's done. This is how a close needs to happen."). 1 Take payment (QuickBooks' invoice and pay link when it is
+     connected; else the payment recorded by hand: how, amount, day). 2 Once paid: the welcome package and a receipt, each by hand with a
+     preview (desk-contracts.php ctDealPost). 3 Send to sign, after them (still blocked until Peak's contract from Tyler is in). ---- */
+  var HOW = { qbinv: 'QuickBooks invoice', check: 'check', card: 'card at the front desk', transfer: 'bank transfer', cash: 'cash', other: 'other', qbo: 'QuickBooks online payment' };
+  var dealPaid = function (d) { return !!(d.pay && d.pay.paid); };
+  var dealPostOf = function (d, what) { var p = (d.post || {})[what]; if (p || what !== 'welcome') return p || null; var c = ctOfDeal(d.did).filter(function (x) { return x.post && x.post.welcome && x.post.welcome.state === 'sent'; })[0]; return c ? c.post.welcome : null; };
+  var payEmail = function (d) { if (d.signed) return d.signed.email; if (d.pay && d.pay.email) return d.pay.email; var r = rec(d.id) || {}, P = (r.people || []).filter(function (x) { return x.email && !x.dnc && x.name !== 'general inbox'; }); var b = P.filter(function (x) { return x.best; })[0] || P[0]; return b ? b.email : ''; };
+  function closeSteps(r, d, v, into) {
+    var ap = v.appr, held = !d.signed && ap && ap.state !== 'ok', paid = dealPaid(d), q = (DC().qbo || {}), K = CC();
+    var ol = el('ol', 'csteps'); ol.setAttribute('aria-label', 'Closing the sale'); into.appendChild(ol);
+    var step = function (n, title, state, line) {
+      var li = el('li', 'cstep'); li.setAttribute('data-step', String(n)); li.setAttribute('data-state', state);
+      var hd = el('div', 'csh'); hd.appendChild(el('span', 'csn', state === 'done' ? '✓' : String(n))); hd.appendChild(el('b', null, title));
+      hd.appendChild(el('span', 'tag ' + (state === 'done' ? 'good' : state === 'next' ? 'cnext' : ''), state === 'done' ? 'Done' : state === 'next' ? 'Next' : 'Later')); li.appendChild(hd);
+      if (line) li.appendChild(el('small', null, line)); ol.appendChild(li); return li;
+    };
+    var acts = function (li) { var row = el('div', 'seg csacts'); li.appendChild(row); return function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; }; };
+    /* 1. Take payment */
+    var pays = d.pays || [], sum = pays.reduce(function (n, p) { return n + p.amount; }, 0);
+    var l1 = paid ? pays.map(function (p) { return cents(p.amount) + ' on ' + (p.day ? fmtYear(p.day) : when(p.at)) + ', by ' + (HOW[p.how] || p.how); }).join(' · ') + '.'
+      : held ? (ap.state === 'wait' ? 'Waiting for Matthew’s OK on the price first.' : 'Matthew declined this price. Change the proposal first.')
+      : d.pay && d.pay.inv ? 'QuickBooks invoice ' + (d.pay.doc || d.pay.inv) + ' for ' + cents(d.pay.amount) + ': waiting for payment.' + (sum ? ' Recorded so far: ' + cents(sum) + '.' : '')
+      : 'Take the first payment (' + cents(v.totals.first) + ') when they say yes.' + (sum ? ' Recorded so far: ' + cents(sum) + '.' : '') + (q.on ? '' : ' QuickBooks isn’t connected yet, so record how they paid.');
+    var s1 = step(1, 'Take payment', paid ? 'done' : held ? 'wait' : 'next', l1);
+    if (!paid && !held) {
+      var A1 = acts(s1);
+      if (q.on) { A1(d.pay && d.pay.inv ? 'Show the pay code' : 'Take payment', 'dealpay', function () { dealPay(d); }, 'dprimary'); A1('Paid another way', 'dealpaid', function () { dealPaidForm(d); }); }
+      else A1('Record the payment', 'dealpaid', function () { dealPaidForm(d); }, 'dprimary');
+    }
+    /* 2. The welcome package and a receipt */
+    var s2 = step(2, 'Welcome package and receipt', !paid ? 'wait' : (dealPostOf(d, 'welcome') || {}).state === 'sent' && (dealPostOf(d, 'receipt') || {}).state === 'sent' ? 'done' : 'next', paid ? '' : 'After the payment.');
+    if (paid) {
+      var ps = el('div', 'ctpost'); s2.appendChild(ps);
+      [['receipt', 'The receipt'], ['welcome', 'The welcome package']].forEach(function (x) {
+        var p = dealPostOf(d, x[0]), r2 = el('div', 'ctprow'); r2.setAttribute('data-post', x[0]); r2.setAttribute('data-state', p ? p.state : 'none');
+        r2.appendChild(el('span', null, x[1] + ': ' + (p ? (p.state === 'sent' ? 'sent ' + when(p.at) + (p.by === 'Peak email' ? ' (automatic)' : ' by ' + first(p.by)) : 'not sent: ' + (p.why || p.state)) : 'not sent yet')));
+        var b2 = el('button', 'btn small' + (p && p.state === 'sent' ? ' ghost' : ''), p && p.state === 'sent' ? 'See it' : 'Preview and send'); b2.type = 'button'; b2.setAttribute('data-act', 'dpost-' + x[0]); b2.addEventListener('click', function () { dealPostSheet(d, x[0]); }); r2.appendChild(b2); ps.appendChild(r2);
+      });
+    }
+    /* 3. Send to sign */
+    var c0 = ctOfDeal(d.did)[0], block = K && K.block;
+    var l3 = d.signed ? '' : !paid ? 'After the payment, the welcome package and the receipt.' : block ? block : '';
+    var s3 = step(3, 'Send to sign', d.signed ? 'done' : paid && (dealPostOf(d, 'welcome') || {}).state === 'sent' && (dealPostOf(d, 'receipt') || {}).state === 'sent' ? 'next' : 'wait', l3);
+    if (K && c0) ctLines(d, s3);
+    if (!d.signed && paid && K && !held) { var A3 = acts(s3), sb = A3(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); }); if (block) { sb.disabled = true; sb.title = block; } }
+  }
+  /* the receipt or the welcome package from the paid proposal: who it goes to (the card's people), the preview, then Send (one tap, once) */
+  function dealPostSheet(d, what) {
+    var sh = sheet((what === 'welcome' ? 'Welcome package: ' : 'Receipt: ') + d.company), B = sh.box; B.classList.add('ctpostsh', 'dpostsh'); B.setAttribute('data-what', what);
+    var body = el('div'); B.appendChild(body); var wait = el('p', 'soft', 'Writing it…'); body.appendChild(wait);
+    var paint = function (j, to) {
+      body.textContent = ''; if (!j.ok) { body.appendChild(el('div', 'warnline', j.error || 'No preview.')); return; }
+      var done = j.done && j.done.state === 'sent';
+      if (done) body.appendChild(el('p', 'soft', 'Sent ' + when(j.done.at) + (j.done.by === 'Peak email' ? ' automatically.' : ' by ' + j.done.by + '.')));
+      if (!done) {
+        var lab = el('label', 'lab', 'Send it to'), sel = el('select'); sel.setAttribute('data-f', 'to'); sel.setAttribute('aria-label', 'Send it to');
+        (j.people || []).forEach(function (p) { var o = el('option', null, (p.name && p.name !== 'general inbox' ? p.name + (p.role ? ' (' + p.role + ')' : '') + ' · ' : '') + p.email); o.value = p.email; if (p.email === j.to) o.selected = true; sel.appendChild(o); });
+        var oo = el('option', null, 'Someone else…'); oo.value = ''; sel.appendChild(oo); if (!j.to || !(j.people || []).some(function (p) { return p.email === j.to; })) oo.selected = true;
+        var ti = el('input'); ti.type = 'email'; ti.placeholder = 'Their email'; ti.setAttribute('data-f', 'toother'); ti.hidden = sel.value !== ''; if (sel.value === '' && j.to) ti.value = j.to;
+        lab.appendChild(sel); body.appendChild(lab); body.appendChild(ti);
+        var redo = function () { var t = sel.value || ti.value.trim(); api('ctdealpost', { did: d.did, what: what, preview: true, to: t }).then(function (x) { paint(x, t); }); };
+        sel.addEventListener('change', function () { ti.hidden = sel.value !== ''; if (sel.value) redo(); else ti.focus(); }); ti.addEventListener('change', redo);
+      }
+      if (j.hole) body.appendChild(el('div', 'warnline cthole', 'It still has ' + j.hole + ' in it. Matthew fills that in (More, Proposals, After signing) before it can go.'));
+      if (j.can && !done) body.appendChild(el('div', 'warnline', j.to ? 'Not to ' + j.to + ': ' + j.can + '.' : 'Pick or type their email.'));
+      if (!j.deskmail && !done) body.appendChild(el('div', 'warnline', 'Desk emails are off, so it can’t be emailed yet. Matthew turns them on.'));
+      var em = el('div', 'ctmail'); em.appendChild(el('div', null, 'From: ' + FROML())); em.appendChild(el('div', null, 'To: ' + (j.to || '(pick who it goes to)')));
+      em.appendChild(el('div', null, 'Subject: ' + j.subject)); var et = el('pre'); et.textContent = j.text; em.appendChild(et); body.appendChild(em);
+      if (what === 'welcome' && !j.auto) body.appendChild(el('p', 'soft', 'Automatic sending is off until Matthew approves the wording, so this goes only when you tap Send.'));
+      if (what === 'receipt') body.appendChild(el('p', 'soft', 'Nothing is sent until you tap Send.'));
+      if (done) return;
+      var go = el('button', 'btn dsignbtn', 'Send to ' + (j.to || '…')); go.type = 'button'; go.setAttribute('data-act', 'dpostgo'); go.disabled = !!(j.hole || j.can || !j.deskmail); body.appendChild(go);
+      go.addEventListener('click', function () { if (go.disabled) return; go.disabled = true; go.textContent = 'Sending…'; api('ctdealpost', { did: d.did, what: what, to: j.to }).then(function (x) { if (!x.ok) { go.disabled = false; go.textContent = 'Send to ' + j.to; return toast(x.error || 'Not sent.'); } sh.close(); toast(x.dup ? 'It went already' : x.state === 'sent' ? 'Sent to ' + x.to : 'It did not send: ' + (x.why || 'try again')); load(function () { draw(); }, true); }).catch(function () { go.disabled = false; go.textContent = 'Send to ' + j.to; toast('No connection. Not sent.'); }); });
+    };
+    api('ctdealpost', { did: d.did, what: what, preview: true }).then(function (j) { paint(j); }).catch(function () { wait.textContent = 'No connection.'; });
   }
   /* ---- contracts (30 Nov night, desk-contracts.php; Matthew: "when brandon selects packages and addons that it will automatically develop a
      form that can be sent that has all that information but all the company information of the company that is signing"): Send to sign (the
@@ -4037,7 +4127,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     /* after signing: the signed copy and the welcome package */
     var ps = el('div', 'ctpost'); w.appendChild(ps);
     [['copy', 'The signed copy (PDF link' + (S.data.dealConf && S.data.dealConf.qbo && S.data.dealConf.qbo.on ? ' and the pay link' : '') + ')'], ['welcome', 'The welcome package']].forEach(function (x) {
-      var p = (c.post || {})[x[0]], r2 = el('div', 'ctprow'); r2.setAttribute('data-post', x[0]); r2.setAttribute('data-state', p ? p.state : 'none');
+      var p = (c.post || {})[x[0]] || (x[0] === 'welcome' && d.post && d.post.welcome && d.post.welcome.state === 'sent' ? d.post.welcome : null), r2 = el('div', 'ctprow'); r2.setAttribute('data-post', x[0]); r2.setAttribute('data-state', p ? p.state : 'none');
       r2.appendChild(el('span', null, x[1] + ': ' + (p ? (p.state === 'sent' ? 'sent ' + when(p.at) + (p.by === 'Peak email' ? ' (automatic)' : ' by ' + first(p.by)) : 'not sent: ' + (p.why || p.state)) : CC().auto ? 'not sent' : 'not sent (automatic sending is off)')));
       var b2 = el('button', 'btn small' + (p && p.state === 'sent' ? ' ghost' : ''), p && p.state === 'sent' ? 'See it' : 'Preview and send'); b2.type = 'button'; b2.setAttribute('data-act', 'ctpost-' + x[0]); b2.addEventListener('click', function () { ctPostSheet(c, x[0]); }); r2.appendChild(b2); ps.appendChild(r2);
     });
@@ -4107,13 +4197,18 @@ body:has(.sheet.dealb) .jvfab{display:none}
     save('dealmail', { did: d.did, to: to.trim() }).then(function (j) { if (j && j.ok) toast(j.state === 'sent' ? 'Sent to ' + to.trim() : 'Saved, but it did not send: ' + (j.why || 'try again')); });
   }
   function dealPaidForm(d) {
-    var sh = sheet('Paid outside QuickBooks: ' + d.company), f = el('div', 'form'); sh.box.appendChild(f);
-    f.appendChild(el('p', 'soft', 'A check or a bank transfer (prepaid sponsors pay this way). Type what came in.'));
-    var a = el('input'); a.inputMode = 'decimal'; a.placeholder = 'Amount, e.g. ' + cents(lastV(d).totals.first).replace('$', ''); f.appendChild(a);
-    var h = el('select'); [['check', 'Check'], ['transfer', 'Bank transfer'], ['cash', 'Cash'], ['other', 'Other']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; h.appendChild(o); }); f.appendChild(h);
-    var n = el('input'); n.placeholder = 'Note (check number, date received)'; f.appendChild(n);
-    var go = el('button', 'btn', 'Save'); go.type = 'button'; f.appendChild(go);
-    go.addEventListener('click', function () { save('dealpaid', { did: d.did, amount: a.value, how: h.value, note: n.value }, 'Payment saved').then(function (j) { if (j && j.ok) sh.close(); }); });
+    var v = d.signed ? verOf(d, d.signed.v) : lastV(d), sum = (d.pays || []).reduce(function (n, p) { return n + p.amount; }, 0), left = Math.max(0, v.totals.first - sum);
+    var sh = sheet('Record the payment: ' + d.company), f = el('div', 'form dpaidf'); sh.box.appendChild(f);
+    f.appendChild(el('p', 'soft', 'How they paid, how much and when. The first payment is ' + cents(v.totals.first) + (sum ? '; ' + cents(sum) + ' is recorded so far' : '') + '.'));
+    var h = el('select'); h.setAttribute('data-f', 'how'); h.setAttribute('aria-label', 'How they paid'); [['qbinv', 'QuickBooks invoice'], ['check', 'Check'], ['card', 'Card at the front desk'], ['transfer', 'Bank transfer'], ['cash', 'Cash'], ['other', 'Other']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; h.appendChild(o); }); h.value = 'check';
+    var lh = el('label', 'lab', 'How they paid'); lh.appendChild(h); f.appendChild(lh);
+    var a = el('input'); a.inputMode = 'decimal'; a.setAttribute('data-f', 'amount'); a.value = left ? (left / 100).toFixed(left % 100 ? 2 : 0) : ''; a.placeholder = 'e.g. ' + cents(v.totals.first).replace('$', '');
+    var la = el('label', 'lab', 'Amount ($)'); la.appendChild(a); f.appendChild(la);
+    var dy = el('input'); dy.type = 'date'; dy.setAttribute('data-f', 'day'); dy.value = today(); dy.max = today();
+    var ld = el('label', 'lab', 'The day it was paid'); ld.appendChild(dy); f.appendChild(ld);
+    var n = el('input'); n.placeholder = 'Note (check number, last 4 of the card), optional'; n.setAttribute('data-f', 'note'); f.appendChild(n);
+    var go = el('button', 'btn', 'Save the payment'); go.type = 'button'; go.setAttribute('data-act', 'dpaidgo'); f.appendChild(go);
+    go.addEventListener('click', function () { go.disabled = true; save('dealpaid', { did: d.did, amount: a.value, how: h.value, day: dy.value, note: n.value }, 'Payment saved').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); if (j.paid) toast('Paid. Next: the welcome package and the receipt.'); } }); });
   }
   /* the sponsor's screen: covers the desk (nothing internal on it), with the signature box */
   var overlay = function (cls) { var o = el('div', 'dover ' + (cls || '')); o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); document.body.appendChild(o); document.documentElement.classList.add('lock'); o._close = function () { o.remove(); document.documentElement.classList.remove('lock'); }; return o; };
@@ -4135,7 +4230,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     p.appendChild(el('h2', null, 'Agreement terms')); var tm = el('div', 'dterms'); tm.textContent = C.terms; p.appendChild(tm);
     var sg = el('div', 'dsign'); p.appendChild(sg); sg.appendChild(el('h2', null, 'Sign'));
     var block = C.placeholder ? 'Signing opens once Peak’s agreement terms are in the desk (an admin adds them in More, Proposals).' : v.appr && v.appr.state === 'wait' ? 'This proposal is waiting for Matthew’s OK on the price. It can be signed once he approves it.' : v.appr && v.appr.state === 'no' ? 'This price was declined. Change the proposal first.' : '';
-    var pick = ((rec(d.id) || {}).people || []).filter(function (x) { return x.best && x.name !== 'general inbox'; })[0] || {};
+    var P1 = ((rec(d.id) || {}).people || []).filter(function (x) { return x.name && x.name !== 'general inbox' && !x.dnc; }), pick = P1.filter(function (x) { return x.best; })[0] || P1.filter(function (x) { return x.email; })[0] || {};
     var f = el('div', 'form'), two = el('div', 'two'), nI = el('input'), tI = el('input'), eI = el('input'); nI.placeholder = 'Full name'; tI.placeholder = 'Title'; eI.placeholder = 'Email'; eI.type = 'email'; nI.autocomplete = 'off';
     nI.setAttribute('aria-label', 'Signer’s full name'); tI.setAttribute('aria-label', 'Signer’s title'); eI.setAttribute('aria-label', 'Signer’s email'); nI.value = pick.name || ''; tI.value = pick.role || ''; eI.value = pick.email || '';
     two.appendChild(nI); two.appendChild(tI); f.appendChild(two); f.appendChild(eI);
@@ -4161,7 +4256,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
         load(function () { draw(); var d2 = dealBy(d.did); o.textContent = ''; var done = el('div', 'paper dpaper ddone'); done.setAttribute('data-signed', '1'); done.appendChild(el('div', 'dbig', 'Signed. Thank you!'));
           done.appendChild(el('p', null, d.company + ' · ' + cents(v.totals.total) + ' over ' + v.months + ' months. Signed by ' + nI.value + ', ' + when(Date.now() / 1000) + '.'));
           var row = el('div', 'seg'); var B = function (t, a, fn, c) { var x = el('button', c || null, t); x.type = 'button'; x.setAttribute('data-act', a); x.addEventListener('click', fn); row.appendChild(x); };
-          B('Take payment now', 'donepay', function () { o._close(); dealPay(d2); }, 'btn'); B('Email them a copy', 'donemail', function () { dealMail(d2); }); B('Back to the desk', 'doneback', function () { o._close(); });
+          if (!dealPaid(d2)) B('Take payment now', 'donepay', function () { o._close(); dealPay(d2); }, 'btn'); B('Email them a copy', 'donemail', function () { dealMail(d2); }); B('Back to the desk', 'doneback', function () { o._close(); });
           done.appendChild(row); o.appendChild(done); }, true);
       }).catch(function () { go.textContent = 'Sign'; msg.hidden = false; msg.textContent = 'No connection. Not signed.'; paint(); });
     });
@@ -4181,9 +4276,9 @@ body:has(.sheet.dealb) .jvfab{display:none}
   function dealPay(d) {
     var C = DC(), q = C.qbo || {}, o = overlay('dpay'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'payback'); top.appendChild(bk); o.appendChild(top);
     var p = el('div', 'paper dpaper dpaybox'); o.appendChild(p); var timer = null; bk.addEventListener('click', function () { clearInterval(timer); o._close(); draw(); });
-    var v = verOf(d, d.signed.v); p.appendChild(el('div', 'dbrand', 'Peak Pickleball · first payment')); p.appendChild(el('h1', null, d.company)); p.appendChild(el('div', 'dbig', cents(v.totals.first)));
+    var v = d.signed ? verOf(d, d.signed.v) : lastV(d); p.appendChild(el('div', 'dbrand', 'Peak Pickleball · first payment')); p.appendChild(el('h1', null, d.company)); p.appendChild(el('div', 'dbig', cents(v.totals.first)));
     var body = el('div'); p.appendChild(body);
-    if (!q.on) { body.appendChild(el('p', 'warnline', 'QuickBooks is not connected yet, so the desk can’t make the invoice. ' + (isAdmin() ? 'Connect it in More, Proposals.' : 'Matthew connects it.') + ' Until then: Paid by check or transfer on the card, or send the invoice from QuickBooks.')); return; }
+    if (!q.on) { body.appendChild(el('p', 'warnline', 'QuickBooks is not connected yet, so the desk can’t make the invoice. ' + (isAdmin() ? 'Connect it in More, Proposals.' : 'Matthew connects it.') + ' Until then: Record the payment on the proposal (a check, a card at the front desk, or an invoice sent from QuickBooks).')); return; }
     var show = function (pay) {
       body.textContent = '';
       if (pay.paid) { body.appendChild(el('div', 'dpaidbig', 'Paid')); body.appendChild(el('p', null, 'Thank you! It is marked Paid.')); clearInterval(timer); return; }
@@ -4197,18 +4292,19 @@ body:has(.sheet.dealb) .jvfab{display:none}
       var st = el('div', 'dwait', 'Waiting for the payment…'); st.setAttribute('aria-live', 'polite'); body.appendChild(st);
       var row = el('div', 'seg'), B = function (t, a, fn) { var x = el('button', null, t); x.type = 'button'; x.setAttribute('data-act', a); x.addEventListener('click', fn); row.appendChild(x); return x; };
       B('Check now', 'paycheck', function () { check(true); });
-      if (pay.link) B('Email the pay link', 'paymaildesk', function () { var to = prompt('Send the pay link to:', d.signed.email); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'desk' }).then(function (j) { toast(j.ok ? (j.state === 'sent' ? 'Sent to ' + to.trim() : 'It did not send: ' + (j.why || 'try again')) : j.error || 'Not sent.'); }); });
-      B('Email it from QuickBooks', 'paymailqbo', function () { var to = prompt('QuickBooks emails the invoice to:', d.signed.email); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'qbo' }).then(function (j) { toast(j.ok ? 'QuickBooks sent it to ' + to.trim() : j.error || 'Not sent.'); }); });
+      if (pay.link) B('Email the pay link', 'paymaildesk', function () { var to = prompt('Send the pay link to:', payEmail(d)); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'desk' }).then(function (j) { toast(j.ok ? (j.state === 'sent' ? 'Sent to ' + to.trim() : 'It did not send: ' + (j.why || 'try again')) : j.error || 'Not sent.'); }); });
+      B('Email it from QuickBooks', 'paymailqbo', function () { var to = prompt('QuickBooks emails the invoice to:', payEmail(d)); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'qbo' }).then(function (j) { toast(j.ok ? 'QuickBooks sent it to ' + to.trim() : j.error || 'Not sent.'); }); });
       body.appendChild(row);
       var n = 0; var check = function (loud) { api('dealpaycheck', { did: d.did }).then(function (j) { if (j.ok && j.paid) { load(function () { draw(); }, true); show({ paid: true }); } else if (loud) toast(j.ok ? 'Not paid yet.' : j.error || 'Could not check.'); }); };
       clearInterval(timer); timer = setInterval(function () { if (!o.isConnected || ++n > 150) return clearInterval(timer); check(false); }, 6000);
     };
     if (d.pay && d.pay.inv) return show(d.pay);
-    body.appendChild(el('p', null, 'Make the QuickBooks invoice for ' + cents(v.totals.first) + ' to ' + d.signed.email + '. Nothing is emailed unless you tap Email.'));
+    body.appendChild(el('p', null, 'Make the QuickBooks invoice for ' + cents(v.totals.first) + '. Nothing is emailed unless you tap Email.'));
+    var emI = el('input'); emI.type = 'email'; emI.value = payEmail(d); emI.placeholder = 'Their email for the invoice'; emI.setAttribute('aria-label', 'Their email for the invoice'); var eml = el('label', 'lab', 'Their email for the invoice'); eml.appendChild(emI); body.appendChild(eml);
     var sel = el('select'); sel.setAttribute('aria-label', 'QuickBooks product'); var lab = el('label', 'lab', 'QuickBooks product'); body.appendChild(lab); body.appendChild(sel);
     var go = el('button', 'btn dsignbtn', 'Make the invoice'); go.type = 'button'; go.setAttribute('data-act', 'payinvoice'); go.disabled = true; body.appendChild(go);
     api('qboitems').then(function (j) { if (!j.ok) { body.appendChild(el('p', 'warnline', j.error || 'QuickBooks did not answer.')); return; } (j.items || []).forEach(function (it) { var op = el('option', null, it.name); op.value = it.id; if (it.id === j.pick) op.selected = true; sel.appendChild(op); }); go.disabled = !sel.value; if (!sel.value) body.appendChild(el('p', 'warnline', 'QuickBooks has no product to put on the invoice.')); });
-    go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Making the invoice…'; api('dealpay', { did: d.did, item: sel.value }).then(function (j) { if (!j.ok) { go.disabled = false; go.textContent = 'Make the invoice'; toast(j.error || 'No invoice.'); return; } load(function () { draw(); }, true); show(j.pay); }); });
+    go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Making the invoice…'; api('dealpay', { did: d.did, item: sel.value, email: emI.value.trim() }).then(function (j) { if (!j.ok) { go.disabled = false; go.textContent = 'Make the invoice'; toast(j.error || 'No invoice.'); return; } load(function () { draw(); }, true); show(j.pay); }); });
   }
   /* waiting for an admin's OK (Today, for admins) */
   function dealWaits(into) {

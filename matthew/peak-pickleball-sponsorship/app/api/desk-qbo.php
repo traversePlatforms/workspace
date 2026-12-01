@@ -1,6 +1,6 @@
 <?php
 /* QuickBooks Online for the sponsor deals (2026-11-30, Matthew: build 4 "Pay on the spot via QuickBooks Online (sandbox first)").
-   After a deal is signed, Take payment finds or adds the sponsor as a QuickBooks customer, makes the invoice for the first payment (ACH and card
+   On a saved proposal (since 1 Dec 2026 before any signature: Brandon's close order), Take payment finds or adds the sponsor as a QuickBooks customer, makes the invoice for the first payment (ACH and card
    allowed), reads its online pay link (shown on the tablet as a QR) and, for a monthly or quarterly plan, sets up the rest as a recurring
    invoice on the 1st (Nathan's process; autopay by ACH is switched on by the sponsor on the pay page, QuickBooks has no API for it). The page
    asks the desk every few seconds whether the invoice is paid (qbCheckPaid: QuickBooks' balance is 0) and the deal is marked Paid.
@@ -158,12 +158,15 @@ function qbCustomer(string $name, string $email): array {
 }
 function qbPaymentsOff(): string { return 'QuickBooks made the invoice but gave no online pay link. That usually means QuickBooks Payments is not turned on in Peak’s QuickBooks (Settings, Account and settings, Payments), so sponsors can’t pay online yet. Nathan or Peak’s QuickBooks admin turns it on; until then send the invoice from QuickBooks or take a check.'; }
 function qbTakePay(array $b, string $me): array {
-    $did = (string) ($b['did'] ?? ''); $D = dlAll()[$did] ?? null; if (!$D || empty($D['signed'])) return ['error' => 'Sign the deal first.', 'code' => 409];
-    if (!empty($D['pay']['inv']) && empty($b['again'])) return ['ok' => true, 'pay' => $D['pay']];
+    $did = (string) ($b['did'] ?? ''); $D = dlAll()[$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+    $pb = dlPayBlock($D); if ($pb !== '') return ['error' => $pb, 'code' => 409];
+    if (!empty($D['pay']['inv']) && empty($b['again'])) { $p = $D['pay']; unset($p['cust']); return ['ok' => true, 'pay' => $p]; }
     if (!empty($D['pay']['paid'])) return ['error' => 'The first payment is already in.', 'code' => 409];
     $item = (string) ($b['item'] ?? ''); if ($item === '') { $I = qbItems(); if (isset($I['error'])) return $I; $item = $I['pick']; }
     if (!preg_match('/^\d{1,20}$/', $item)) return ['error' => 'Pick the QuickBooks product for the invoice.'];
-    $v = dlLast($D); $S = $D['signed']; $email = filter_var((string) ($S['billing'] ?? ''), FILTER_VALIDATE_EMAIL) ? (string) $S['billing'] : $S['email'];   /* a contract signed online gives a billing email (2026-11-30) */
+    /* the email for the invoice: one typed on the tap, else the signer's (a contract signed online gives a billing email, 2026-11-30), else the card's best contact (1 Dec: before signing) */
+    $v = dlLast($D); $who = dlEmailOf($D); $typed = strtolower(clean($b['email'] ?? '', 160)); $email = filter_var($typed, FILTER_VALIDATE_EMAIL) ? $typed : $who['email'];
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => 'Type the email the invoice goes to.'];
     $c = qbCustomer((string) $D['company'], $email); if (isset($c['error'])) return $c;
     if ($c['id'] === '') return ['error' => 'QuickBooks did not add the customer.'];
     $line = fn(int $cents, string $desc) => ['Amount' => round($cents / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr($desc, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($cents / 100, 2)]];
@@ -175,7 +178,7 @@ function qbTakePay(array $b, string $me): array {
     $I = $x['j']['Invoice'] ?? []; $iid = (string) ($I['Id'] ?? ''); if ($iid === '') return ['error' => 'QuickBooks did not make the invoice.'];
     $g = qbApi('GET', '/invoice/' . rawurlencode($iid), null, ['include' => 'invoiceLink']); $link = (string) ($g['j']['Invoice']['InvoiceLink'] ?? '');
     $online = !empty($g['j']['Invoice']['AllowOnlineACHPayment']) || !empty($g['j']['Invoice']['AllowOnlineCreditCardPayment']);
-    $pay = ['inv' => $iid, 'doc' => (string) ($I['DocNumber'] ?? ''), 'amount' => $first, 'link' => preg_match('#^https://#', $link) ? $link : '', 'cust' => $c['id'], 'item' => $item, 'by' => $me, 'at' => time(), 'env' => (string) (qbState()['env'] ?? '')];
+    $pay = ['inv' => $iid, 'doc' => (string) ($I['DocNumber'] ?? ''), 'amount' => $first, 'email' => $email, 'name' => $email === $who['email'] ? $who['name'] : '', 'link' => preg_match('#^https://#', $link) ? $link : '', 'cust' => $c['id'], 'item' => $item, 'by' => $me, 'at' => time(), 'env' => (string) (qbState()['env'] ?? '')];
     $pay['payOk'] = $pay['link'] !== '' && $online; if (!$pay['payOk']) $pay['why'] = qbPaymentsOff();
     /* the rest: a recurring invoice on the 1st (monthly or quarterly), or the balance as one invoice (in full, after a deposit) */
     $rest = array_slice($v['schedule'], 1);
@@ -213,15 +216,15 @@ function qbCheckPaid(string $did, string $me): array {
 }
 function qbPayMail(array $b, string $me): array {
     $did = (string) ($b['did'] ?? ''); $D = dlAll()[$did] ?? null; if (!$D || empty($D['pay']['inv'])) return ['error' => 'Take payment first.', 'code' => 409];
-    $to = strtolower(clean($b['to'] ?? $D['signed']['email'], 160)); if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['error' => 'That email does not look right.'];
+    $who = dlEmailOf($D); $to = strtolower(clean($b['to'] ?? $who['email'], 160)); if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['error' => 'That email does not look right.'];
     if (($b['via'] ?? '') === 'qbo') {
         $x = qbApi('POST', '/invoice/' . rawurlencode((string) $D['pay']['inv']) . '/send', null, ['sendTo' => $to]); if (isset($x['error'])) return $x;
         dlLog(['t' => 'invoice-mailed', 'did' => $did, 'by' => $me, 'via' => 'qbo']); return ['ok' => true, 'via' => 'qbo', 'to' => $to];
     }
     if (empty($D['pay']['link'])) return ['error' => 'There is no pay link to send (QuickBooks Payments is off). Use QuickBooks’ own email instead.', 'code' => 409];
     $R = recs('sponsor')[$D['id']] ?? null; if (!$R) return ['error' => 'No such company.', 'code' => 404];
-    $text = 'Hi ' . explode(' ', $D['signed']['name'])[0] . ",\n\nHere is the link to pay your first Peak Pickleball sponsorship invoice (" . dlUsd((int) $D['pay']['amount']) . "), by bank transfer (ACH) or card:\n" . $D['pay']['link'] . "\n\nThanks,";
-    $x = dmSend('sponsor', $R, ['to' => $to, 'name' => $D['signed']['name'], 'subject' => 'Your Peak Pickleball sponsorship invoice', 'text' => $text], $me);
+    $text = 'Hi ' . tmFirst($to === $who['email'] ? $who['name'] : '', '') . ",\n\nHere is the link to pay your first Peak Pickleball sponsorship invoice (" . dlUsd((int) $D['pay']['amount']) . "), by bank transfer (ACH) or card:\n" . $D['pay']['link'] . "\n\nThanks,";
+    $x = dmSend('sponsor', $R, ['to' => $to, 'name' => $to === $who['email'] ? $who['name'] : '', 'subject' => 'Your Peak Pickleball sponsorship invoice', 'text' => $text], $me);
     if (empty($x['ok'])) return ['error' => (string) ($x['error'] ?? 'It did not send.')];
     dlLog(['t' => 'invoice-mailed', 'did' => $did, 'by' => $me, 'via' => 'desk']); return ['ok' => true, 'via' => 'desk', 'to' => $to] + $x;
 }

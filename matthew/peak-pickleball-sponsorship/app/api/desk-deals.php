@@ -15,6 +15,12 @@
       from Peak Partnerships (a desk email), only on that tap.
    4. Pay: desk-qbo.php (QuickBooks Online).
    5. Matthew's commission: dlMyBook(), for his own login only (dataOut never adds it for anyone else or through J.A.R.V.I.S.).
+   The close order (1 Dec 2026, Brandon: "Take payment right when you get the verbal yes, then send welcome packet and receipt, then send
+   contract once it's done"): payment no longer waits for a signature. Take payment (QuickBooks) and Paid outside QuickBooks work on a saved
+   proposal (once any price under the floor has its OK); the email goes to the card's best contact (or one typed) until someone signs. Once a
+   payment is recorded or an invoice made, that proposal can't be changed or removed (a new proposal is made instead). The receipt and the
+   welcome package go from the paid proposal (desk-contracts.php ctDealPost); Send to sign is offered after them on the page. The commission
+   (dlMyBook) is unchanged: it counts signed deals, as before.
 
    Everything is in DATA_DIR/deals/ (0700): deals.json (the deals), settings.json (floor, deposit, catalog, terms), sig-<deal>.png,
    copy-<deal>.html, key (signs the sponsor's copy link), mybook.json (Matthew's in/out ticks), and QuickBooks' files (desk-qbo.php). */
@@ -184,7 +190,8 @@ function dlSave(array $b, string $me, string $role): array {
     $c = dlCalc($b, dlConf(), settingOf('sponsor', 'packages', [])); if (isset($c['error'])) return $c;
     $res = dlLock(function () use ($b, $me, $role, $R, $id, $c) {
         $all = dlJ('deals.json', ['deals' => []]); $now = time(); $did = (string) ($b['did'] ?? '');
-        if ($did !== '') { $D = $all['deals'][$did] ?? null; if (!$D || $D['id'] !== $id) return ['error' => 'No such proposal.', 'code' => 404]; if (!empty($D['signed'])) return ['error' => 'That proposal is signed. Make a new proposal to change it.', 'code' => 409]; }
+        if ($did !== '') { $D = $all['deals'][$did] ?? null; if (!$D || $D['id'] !== $id) return ['error' => 'No such proposal.', 'code' => 404]; if (!empty($D['signed'])) return ['error' => 'That proposal is signed. Make a new proposal to change it.', 'code' => 409];
+            if (dlMoneyIn($D)) return ['error' => 'That proposal has a payment (or an invoice) on it. Make a new proposal to change it.', 'code' => 409]; }
         else { $did = 'd' . bin2hex(random_bytes(5)); $D = ['did' => $did, 'id' => $id, 'company' => (string) $R['name'], 'by' => $me, 'at' => $now, 'versions' => []]; }
         $v = count($D['versions']) + 1;
         if ($v > 1 && function_exists('ctOnNewVersion')) ctOnNewVersion($did, $me);   /* a contract link out for the old version is voided (2026-11-30, desk-contracts.php) */
@@ -224,6 +231,7 @@ function dlRemove(array $b, string $me): array {
     return dlLock(function () use ($b, $me) {
         $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D) return ['error' => 'No such proposal.', 'code' => 404];
         if (!empty($D['signed'])) return ['error' => 'A signed proposal stays.', 'code' => 409];
+        if (dlMoneyIn($D) && empty($b['back'])) return ['error' => 'A proposal with a payment on it stays.', 'code' => 409];
         $D['off'] = empty($b['back']) ? ['by' => $me, 'at' => time()] : null; if (!$D['off']) unset($D['off']);
         $all['deals'][$did] = $D; dlW('deals.json', $all); dlLog(['t' => empty($b['back']) ? 'remove' : 'back', 'did' => $did, 'by' => $me]); return ['ok' => true];
     });
@@ -330,15 +338,39 @@ function dlMail(array $b, string $me): array {
     return ['ok' => true] + $x;
 }
 
-/* ---- payments outside QuickBooks (a check or a bank transfer, as prepaid sponsors pay): typed in by a seller or admin ---- */
+/* ---- payments outside QuickBooks (a QuickBooks invoice paid by hand, a check, a card at the front desk, a bank transfer): typed in by a
+   seller or admin, with the day it came in. Since 1 Dec 2026 a proposal doesn't need signing first (the close order). ---- */
+const DL_HOW = ['qbinv' => 'QuickBooks invoice', 'check' => 'check', 'card' => 'card at the front desk', 'transfer' => 'bank transfer', 'cash' => 'cash', 'other' => 'other', 'qbo' => 'QuickBooks online payment'];
+/** a payment recorded or an invoice made: the proposal is fixed from then on */
+function dlMoneyIn(array $D): bool { return !empty($D['pays']) || !empty($D['pay']['inv']) || !empty($D['pay']['paid']); }
+/** '' when money can be taken on this proposal, else why not */
+function dlPayBlock(array $D): string {
+    if (!empty($D['off'])) return 'That proposal was removed.';
+    if (!empty($D['signed'])) return '';
+    $a = dlLast($D)['appr'] ?? null;
+    if ($a && $a['state'] === 'wait') return 'This proposal needs Matthew’s OK on the price before payment is taken.';
+    if ($a && $a['state'] === 'no') return 'Matthew declined this price. Change the proposal first.';
+    return '';
+}
+/** who the money emails go to: the signer once signed (the billing email first), else the email the invoice went to, else the card's best contact with an email */
+function dlEmailOf(array $D): array {
+    if (!empty($D['signed'])) { $S = $D['signed']; return ['email' => strtolower(filter_var((string) ($S['billing'] ?? ''), FILTER_VALIDATE_EMAIL) ? (string) $S['billing'] : (string) $S['email']), 'name' => (string) $S['name']]; }
+    if (!empty($D['pay']['email'])) return ['email' => (string) $D['pay']['email'], 'name' => (string) ($D['pay']['name'] ?? '')];
+    $R = recs('sponsor')[$D['id']] ?? null; $p = null;
+    foreach ($R && function_exists('people') ? people('sponsor', $R) : [] as $x) if (!empty($x['email']) && empty($x['dnc']) && ($x['name'] ?? '') !== 'general inbox') { if (!$p || !empty($x['best'])) $p = $x; if (!empty($x['best'])) break; }
+    return ['email' => strtolower((string) ($p['email'] ?? '')), 'name' => (string) ($p['name'] ?? '')];
+}
 function dlPaid(array $b, string $me): array {
     return dlLock(function () use ($b, $me) {
-        $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D || empty($D['signed'])) return ['error' => 'No signed proposal.', 'code' => 404];
+        $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+        $why = dlPayBlock($D); if ($why !== '') return ['error' => $why, 'code' => 409];
         $a = dlMoney($b['amount'] ?? null); if (!$a) return ['error' => 'Type the amount paid.'];
-        $how = in_array($b['how'] ?? '', ['check', 'transfer', 'cash', 'other'], true) ? (string) $b['how'] : 'check';
-        $D['pays'][] = ['amount' => (int) round($a * 100), 'how' => $how, 'by' => $me, 'at' => time(), 'note' => clean($b['note'] ?? '', 160)];
+        $how = isset(DL_HOW[$b['how'] ?? '']) && ($b['how'] ?? '') !== 'qbo' ? (string) $b['how'] : 'check';
+        $day = (string) ($b['day'] ?? ''); if ($day === '') $day = date('Y-m-d');
+        if (!okDay($day) || $day > date('Y-m-d') || $day < date('Y-m-d', time() - 400 * 86400)) return ['error' => 'Pick the day it was paid (today or before).'];
+        $D['pays'][] = ['amount' => (int) round($a * 100), 'how' => $how, 'day' => $day, 'by' => $me, 'at' => time(), 'note' => clean($b['note'] ?? '', 160), 'v' => (int) dlLast($D)['v']];
         dlPaidMark($D); $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['error' => 'Not saved.', 'code' => 500];
-        dlLog(['t' => 'paid', 'did' => $did, 'by' => $me, 'amount' => (int) round($a * 100), 'how' => $how]); return ['ok' => true];
+        dlLog(['t' => 'paid', 'did' => $did, 'by' => $me, 'amount' => (int) round($a * 100), 'how' => $how, 'day' => $day, 'signed' => !empty($D['signed'])]); return ['ok' => true, 'paid' => !empty($D['pay']['paid'])];
     });
 }
 /** the first payment is in once what was paid reaches it */

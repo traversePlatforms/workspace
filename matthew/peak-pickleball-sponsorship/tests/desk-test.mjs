@@ -2224,6 +2224,89 @@ try {
     globalThis.__CT = { C3, did3 };
     for (const C of [C1, C2, C4]) await a('del', { id: C.id });
   }
+  /* ---- the close order (2026-12-01, Brandon: "Take payment right when you get the verbal yes, then send welcome packet and receipt, then
+     send contract once it's done. This is how a close needs to happen.") and the contact and owner on Add a company ("Contact name. Owner.") ---- */
+  console.log('The close order: pay, welcome and receipt, then sign (2026-12-01)');
+  {
+    const asO = (who, act, body = {}) => new Promise((r) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', who, act], { env, maxBuffer: 64 * 1024 * 1024 }, (e, so) => r({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify(body)); });
+    const mm = client(); await mm('signin', { code: deal.MM });
+    const drs = client(); await drs('signin', { code: addAccount('Close Research', 'research') });
+    const usdC = (c) => '$' + (c % 100 ? (c / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : (c / 100).toLocaleString('en-US'));
+    await a('dmset', { on: true });
+    /* Add a company: the contact (name, phone, email) and the business owner, stored as people on the card */
+    let r = await b('add', { world: 'sponsor', name: 'Close Order Bakery', kind: 'Bakery', cname: 'Riley Stone', cphone: '719-555-0181', cemail: 'riley@closeorder.example', oname: 'Morgan Stone' });
+    let DB = await b('data'), R1 = DB.sponsor.recs.find((x) => x.id === r.id);
+    const pRiley = R1 && R1.people.find((p) => p.name === 'Riley Stone'), pMorgan = R1 && R1.people.find((p) => p.name === 'Morgan Stone');
+    ok(r.ok && pRiley && pRiley.email === 'riley@closeorder.example' && pRiley.phone === '719-555-0181' && pRiley.role === '' && pMorgan && pMorgan.role === 'Owner' && !pMorgan.email && R1.owner === 'Test Seller', 'Add a company with a contact and the business owner: both are people on the card (the owner marked Owner); the desk owner is still the seller who added it');
+    ok(pRiley.key && pMorgan.key && pRiley.ed && pMorgan.ed, 'they are ordinary people on the card (Edit and Remove work on them as on any contact)');
+    r = await b('add', { world: 'sponsor', name: 'Close Order Garage', cname: 'Alex Kim', oname: 'alex kim' }); R1 = (await b('data')).sponsor.recs.find((x) => x.id === r.id);
+    ok(r.ok && R1.people.length === 1 && R1.people[0].name === 'Alex Kim' && R1.people[0].role === 'Owner', 'the same person typed as contact and owner is one contact, marked Owner');
+    const garage = r.id;
+    ok((await b('add', { world: 'sponsor', name: 'Close Order Typo', cemail: 'not-an-email' }))._status === 400 && !(await b('data')).sponsor.recs.some((x) => x.name === 'Close Order Typo'), 'a contact email that does not look right is refused, and nothing is added');
+    r = await b('add', { world: 'sponsor', name: 'Close Order Plain' }); ok(r.ok && !(await b('data')).sponsor.recs.find((x) => x.id === r.id).people.some((p) => p.role === 'Owner'), 'both stay optional: a company with only a name adds as before');
+    const plain = r.id;
+    r = await b('add', { world: 'sponsor', name: 'Close Order Garage Again', merge: garage, oname: 'Pat Kim', cname: 'Alex Kim' }); R1 = (await b('data')).sponsor.recs.find((x) => x.id === garage);
+    ok(r.ok && r.merged && R1.people.filter((p) => p.name === 'Alex Kim').length === 1 && R1.people.some((p) => p.name === 'Pat Kim' && p.role === 'Owner'), 'Merge (the duplicate check): a new owner goes onto the company already there; someone already on the card is not added twice');
+    const bakery = (await b('data')).sponsor.recs.find((x) => x.name === 'Close Order Bakery');
+    const PKS = (await b('data')).sponsor.packages, court = PKS.find((p) => /Court/.test(p.name)) || PKS[0];
+    /* the proposal: Prepared for and Send to sign find the contact */
+    r = await b('dealsave', { id: bakery.id, pk: [{ k: court.k, qty: 1, price: court.price }], ad: [{ k: 'starter', qty: 1 }], months: 12, plan: 'monthly', start: '2027-01-01' }); const didP = r.did;
+    let P = await b('ctprep', { did: didP }); ok(P.ok && P.fields.signer_name === 'Riley Stone' && P.fields.email === 'riley@closeorder.example', 'Send to sign’s details come from the new contact (name and email)');
+    let D = (await b('data')).sponsor.deals.find((d) => d.did === didP), V = lastOf(D);
+    /* 2 before 1: nothing goes before the payment */
+    ok(D.status === 'draft' && (await b('ctdealpost', { did: didP, what: 'receipt', preview: true }))._status === 409 && (await b('ctdealpost', { did: didP, what: 'welcome', preview: true }))._status === 409, 'before the payment there is no receipt and no welcome package from the proposal');
+    /* 1. payment without a signature (QuickBooks connected: the invoice goes to the card's contact) */
+    const nInv = Object.keys(QB.invoices).length, g0 = GM.sent.length, qs0 = QB.sent.length;
+    r = await b('dealpay', { did: didP, item: '7' }); const invP = QB.invoices[r.pay && r.pay.inv];
+    ok(r.ok && invP && invP.BillEmail.Address === 'riley@closeorder.example' && invP.Line[0].Amount === V.totals.first / 100 && Object.keys(QB.invoices).length > nInv && GM.sent.length === g0 && QB.sent.length === qs0, 'Take payment on a proposal nobody has signed: the QuickBooks invoice for the first payment, to the card’s contact; nothing emailed');
+    ok((await b('dealsave', { id: bakery.id, did: didP, pk: [{ k: court.k, qty: 2 }], months: 12, plan: 'monthly' }))._status === 409 && (await b('dealdel', { did: didP }))._status === 409, 'once there is an invoice the proposal can’t be changed or removed (a new proposal is made instead)');
+    ok((await b('dealpaymail', { did: didP, via: 'desk' })).ok && /riley@closeorder\.example/.test(mimeParts(GM.sent[GM.sent.length - 1]).to) && /^Hi Riley,/.test(mimeParts(GM.sent[GM.sent.length - 1]).text), 'Email the pay link goes to the card’s contact, by first name');
+    QB.invoices[r.pay.inv].Balance = 0; ok((await b('dealpaycheck', { did: didP })).paid === true, 'paid in QuickBooks');
+    D = (await b('data')).sponsor.deals.find((d) => d.did === didP);
+    ok(D.status === 'paid' && !D.signed && D.pays.length === 1 && D.pays[0].how === 'qbo', 'the proposal is Paid, and still not signed');
+    /* paid outside QuickBooks: how, amount, the day */
+    r = await b('dealsave', { id: plain, pk: [{ k: court.k, qty: 1 }], months: 6, plan: 'full' }); const didQ = r.did; const VQ = lastOf((await b('data')).sponsor.deals.find((d) => d.did === didQ));
+    ok((await b('dealpaid', { did: didQ, amount: '100', how: 'card', day: '2099-01-01' }))._status === 400, 'a payment day in the future is refused');
+    ok((await cc('dealpaid', { did: didQ, amount: '100', how: 'card' }))._status === 403 && (await drs('dealpaid', { did: didQ, amount: '100', how: 'card' }))._status === 403, 'Claude Check and the research account can’t record a payment');
+    r = await b('dealpaid', { did: didQ, amount: '100', how: 'card', day: '2026-11-30', note: 'last 4: 4242' }); D = (await b('data')).sponsor.deals.find((d) => d.did === didQ);
+    ok(r.ok && !r.paid && D.status === 'draft' && D.pays[0].how === 'card' && D.pays[0].day === '2026-11-30' && D.pays[0].v === 1, 'card at the front desk, part of it: recorded with its day; not Paid yet');
+    r = await b('dealpaid', { did: didQ, amount: String(VQ.totals.first / 100 - 100), how: 'qbinv' }); D = (await b('data')).sponsor.deals.find((d) => d.did === didQ);
+    ok(r.ok && r.paid && D.status === 'paid' && D.pays[1].how === 'qbinv' && /^\d{4}-\d\d-\d\d$/.test(D.pays[1].day) && (await b('dealsave', { id: plain, did: didQ, pk: [{ k: court.k, qty: 2 }], months: 6, plan: 'full' }))._status === 409, 'the rest by QuickBooks invoice: Paid (the day defaults to today); the proposal is fixed now');
+    /* a price under the floor: no payment until Matthew's OK */
+    r = await b('dealsave', { id: garage, pk: [{ k: court.k, qty: 1, price: Math.floor(court.price * 0.5) }], months: 12, plan: 'monthly' }); const didW = r.did;
+    ok(r.wait && (await b('dealpaid', { did: didW, amount: '50', how: 'check' }))._status === 409 && (await b('dealpay', { did: didW, item: '7' }))._status === 409, 'a price waiting for Matthew’s OK takes no payment (recorded or QuickBooks)');
+    /* 2. the receipt */
+    let W = await b('ctdealpost', { did: didQ, what: 'receipt', preview: true });
+    ok(W.ok && W.subject === 'Your Peak Pickleball receipt' && W.to === '' && /pick or type/.test(W.can), 'the receipt for a company with no email on the card: it asks who it goes to');
+    W = await b('ctdealpost', { did: didP, what: 'receipt', preview: true });
+    const T = W.text;
+    ok(W.ok && W.to === 'riley@closeorder.example' && /^Hi Riley,/.test(T) && T.includes('Company: Close Order Bakery') && T.includes(court.name) && /Add-on: Starter pack/.test(T) && T.includes('- ' + usdC(V.totals.first) + ' on ') && /by QuickBooks online payment/.test(T) && /Reference: d[0-9a-f]{10}-v1/.test(T) && !W.hole && W.people.some((p) => p.email === 'riley@closeorder.example'), 'the receipt’s preview: to the contact, the company, the package and add-on, the amount, the day, how it was paid, a reference');
+    ok(!/agreement|contract|legal|binding|warrant|guarantee|terms/i.test(T), 'the receipt claims nothing legal (no agreement, contract or terms wording)');
+    const WQ = await b('ctdealpost', { did: didQ, what: 'receipt', preview: true, to: 'owner@closeorder.example' });
+    ok(/by card at the front desk/.test(WQ.text) && /on November 30, 2026, by card/.test(WQ.text) && /by QuickBooks invoice/.test(WQ.text) && /Total paid: /.test(WQ.text) && WQ.to === 'owner@closeorder.example', 'two payments on the receipt, each with its day and how, and the total; to an address typed in');
+    for (const [cl, nm] of [[cc, 'Claude Check'], [drs, 'research']]) ok((await cl('ctdealpost', { did: didP, what: 'receipt' }))._status === 403, 'sending the receipt is refused for ' + nm);
+    ok((await cc('ctdealpost', { did: didP, what: 'receipt', preview: true })).ok, 'Claude Check may look at the preview');
+    for (const act of ['ctdealpost', 'dealpaid', 'dealpay']) { const z = await asO('Test Seller', act, { did: didP, what: 'receipt' }); ok(z.code === 3 && /^REFUSED: /.test(z.out), 'as (J.A.R.V.I.S.): ' + act + ' is refused'); }
+    let g1 = GM.sent.length; r = await b('ctdealpost', { did: didP, what: 'receipt' }); const MR = mimeParts(GM.sent[GM.sent.length - 1] || '');
+    ok(r.ok && r.state === 'sent' && GM.sent.length === g1 + 1 && MR.subject === 'Your Peak Pickleball receipt' && /riley@closeorder\.example/.test(MR.to) && /Test Seller/.test(MR.text), 'Send the receipt (the tap): one email to the contact, signed by the seller');
+    r = await b('ctdealpost', { did: didP, what: 'receipt' }); ok(r.dup && GM.sent.length === g1 + 1, 'a second tap sends nothing (once)');
+    D = (await b('data')).sponsor.deals.find((d) => d.did === didP); ok(D.post.receipt.state === 'sent' && D.post.receipt.by === 'Test Seller', 'the proposal shows the receipt as sent, by whom');
+    /* 2. the welcome package from the proposal: its rule stays (by hand, a [placeholder] stops it, the automatic switch off) */
+    W = await b('ctdealpost', { did: didP, what: 'welcome', preview: true });
+    ok(W.ok && /^Welcome to Peak Pickleball, Close Order Bakery$/.test(W.subject) && /^Hi Riley,/.test(W.text) && /Please reply to this email with your logo/.test(W.text) && /It is paid\. Thank you!/.test(W.text) && /\[Who at Peak handles the artwork/.test(W.hole) && W.auto === false && (await b('data')).ctConf.auto === false, 'the welcome package’s preview from the paid proposal: their first name, “It is paid”, the [placeholder] it still has; automatic sending still off');
+    g1 = GM.sent.length; r = await b('ctdealpost', { did: didP, what: 'welcome' }); ok(r._status === 409 && /still has \[/.test(r.error) && GM.sent.length === g1, 'the welcome package will not go while it has a [placeholder] in it');
+    const WW = { subject: 'Welcome to Peak, {company}', body: 'Hi {first},\n\nThank you. You have:\n{bought}\n{logo_line}\n{invoice_line}\n{perks_line}\nThanks,', perks: 'Your member deal code comes next week.' };
+    await a('ctset', { welcome: WW }); ok((await b('data')).ctConf.auto === false, 'wording approved; the automatic switch stays off');
+    r = await b('ctdealpost', { did: didP, what: 'welcome' }); ok(r.ok && r.state === 'sent' && GM.sent.length === g1 + 1 && mimeParts(GM.sent[GM.sent.length - 1]).subject === 'Welcome to Peak, Close Order Bakery', 'Send the welcome package (the tap): one email');
+    ok((await b('ctdealpost', { did: didP, what: 'welcome' })).dup && GM.sent.length === g1 + 1, 'and once only');
+    await a('ctset', { welcome: (await a('data')).ctConf.wdefaults });
+    /* 3. Send to sign comes after: it still works on a paid proposal, and the signed copy says it is paid */
+    P = await b('ctprep', { did: didP }); ok(P.ok && P.block === '' && P.fields.email === 'riley@closeorder.example', 'Send to sign is open on the paid proposal (blocked only by the agreement rules, as before)');
+    /* Matthew's commission: unchanged (it counts signed deals) */
+    const BK = (await mm('mybook')).mybook; ok(!BK.deals.some((x) => x.did === didP || x.did === didQ), 'Matthew’s book is unchanged: a paid proposal not signed yet is not in it');
+    globalThis.__CO = { bakery: bakery.id, didP };
+    for (const id of [garage, plain]) await a('del', { id });   /* desk emails stay on, as the contracts left them (the screens after use them) */
+  }
   /* ---- Hiring (2026-12-01, Cai: "so we aren't using multiple calendars"; Matthew: only Matthew Sharpe, Brandon Long and Cai Silva see it) ----
      Candidates and interviews; interviews on the Tours calendar and busy on the booking schedule; nobody else gets any of it from the server;
      J.A.R.V.I.S. only for those people, never Remove. The test sets the people to the test seller and admin (desk-settings.json hiring.people). */
@@ -2329,17 +2412,17 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===2&&n.getAttribute('data-note')==='hiring-2026-12-01'&&/What.s new: Hiring/.test(n.textContent)&&n.querySelector('li').textContent==='New: Hiring. Keep interview candidates in the desk and book their interviews on the same calendar as tours.'&&!/deal|commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (1 Dec, Hiring): a new note id, two lines for a Hiring person ("New: Hiring. …", "Find it in More, Hiring."), and Got it');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===3&&n.getAttribute('data-note')==='close-order-2026-12-01'&&/What.s new: How a sale closes/.test(n.textContent)&&n.querySelector('li').textContent==='A proposal now closes in three steps, in this order: 1. Take payment when they say yes. 2. Send the welcome package and the receipt. 3. Send to sign.'&&/contact.s name, phone and email, and the business owner.s name/.test(n.querySelectorAll('li')[1].textContent)&&/Also new: Hiring/.test(n.querySelectorAll('li')[2].textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (1 Dec late, the close order): a new note id; the three steps in order, the contact and owner on Add a company, and Hiring for a Hiring person; nothing about commission');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='hiring-2026-12-01'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='close-order-2026-12-01'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-01.1' && old !== pg, 'the build stamp is 2026-12-01.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-01.2' && old !== pg, 'the build stamp is 2026-12-01.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -3089,7 +3172,7 @@ try {
     const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0], FREEU = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), U1 = FREEU[5], U2 = FREEU[6], U3 = FREEU[7];
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await signAs(SELLER, 'the seller'); await theme('dark');
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='hiring-2026-12-01'&&/New: Hiring/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='hiring-2026-12-01'`), 'What’s new for a Hiring person: New: Hiring; nothing about commission');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='close-order-2026-12-01'&&/Take payment/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='close-order-2026-12-01'`), 'What’s new: the close order; nothing about commission');
     await openDeals(U1.id);
     ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='+ Make a proposal'&&b.getBoundingClientRect().height<=48&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: one small + Make a proposal');
     await click('.detail [data-act="dealnew"]', 400);
@@ -3267,7 +3350,7 @@ try {
         await click('#proplist', 600);
         ok(await jsUntil(`document.querySelector('main').getAttribute('data-section')==='proposals'&&location.hash==='#sponsor/proposals'&&document.getElementById('proplist').getAttribute('aria-current')==='page'&&document.querySelector('.plist .prow b').textContent===${JSON.stringify(NEWN)}`), 'the Proposals link: the page, newest first (the one just made on top)');
         ok(await js(`(()=>{const P=[...document.querySelectorAll('.plist .prow')];const t=(k)=>P.filter(p=>p.dataset.pst===k).map(p=>p.querySelector('.tag').textContent);
-          return t('wait').every(x=>x==='Needs Matthew’s OK')&&t('ready').every(x=>x==='Ready to sign')&&t('signed').every(x=>x==='Signed')&&t('paid').every(x=>x==='Paid')&&t('ready').length>0&&t('paid').length>0})()`), 'statuses in words: Needs Matthew’s OK, Ready to sign, Signed, Paid');
+          return t('wait').every(x=>x==='Needs Matthew’s OK')&&t('ready').every(x=>x==='Ready for payment')&&t('signed').every(x=>x==='Signed')&&t('paid').every(x=>x==='Paid')&&t('ready').length>0&&t('paid').length>0})()`), 'statuses in words: Needs Matthew’s OK, Ready to sign, Signed, Paid');
         await click('.plist .prow .prowb', 400);
         ok(await jsUntil(`(()=>{const p=document.querySelector('.plist .prow');return !!p.querySelector('.dealblk [data-act="dealshow"]')&&!!p.querySelector('[data-act="propcard"]')})()`), 'a tap opens it on the page (Show the sponsor, Change it ...) with Open the company');
         await click('.plist .prow [data-act="propcard"]', 600);
@@ -3330,6 +3413,7 @@ try {
   if (globalThis.__CT) {
     console.log('Contracts on the screen');
     const { C3, did3 } = globalThis.__CT; await a('dmset', { on: true });
+    { const D3 = (await b('data')).sponsor.deals.find((d) => d.did === did3); ok((await b('dealpaid', { did: did3, amount: String(lastOf(D3).totals.first / 100), how: 'check' })).ok, 'the close order (1 Dec): the proposal is paid first (a check), then Send to sign is offered'); }
     const signAs = async (code, label) => { await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
       await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(400); };
     const RC = join(ROOT, '..', '..', 'reviews', '2026-11-30-sponsor-deals', 'contracts'); mkdirSync(RC, { recursive: true });
@@ -3385,6 +3469,66 @@ try {
     await js(`document.querySelector('[data-set="ctafter"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-after-signing.png');
     await a('del', { id: C3.id }); await a('dmset', { on: false }); await signAs(SELLER, 'the seller again');
   }
+  /* ---- the close order on the screen (2026-12-01): Add a company with the contact and the business owner; a proposal's three steps (Take
+     payment, the welcome package and the receipt, Send to sign) as they go done and next; Record the payment; the receipt's preview and Send.
+     Pictures (phone 390 and computer 1440, light) into reviews/2026-12-01-close-order/ ---- */
+  {
+    console.log('The close order on the screen');
+    const RO = join(ROOT, '..', '..', 'reviews', '2026-12-01-close-order'); mkdirSync(RO, { recursive: true });
+    const shotO = async (n) => writeFileSync(join(RO, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const theme = async (m) => { await js(`(()=>{localStorage.setItem('peakdesk.theme','${m}');window.__lookApply&&window.__lookApply();return 1})()`); await sleep(200); };
+    const setV = (sel, v, ev = 'input') => js(`(()=>{const s=document.querySelector(${JSON.stringify(sel)});s.value=${JSON.stringify(v)};s.dispatchEvent(new Event('${ev}'));return 1})()`);
+    const PC = '(390 phone)', comp = async () => send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }), phone = async () => send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await a('dmset', { on: true }); await a('qbodisconnect', {});   /* as it is today: QuickBooks waits on Intuit, so the payment is recorded by hand */
+    await comp(); await goHash('#sponsor/leads'); await theme('light');
+    /* Add a company: the new fields */
+    await click('.shead [data-act="add"]', 300);
+    ok(await jsUntil(`(()=>{const c=document.querySelector('.addcard');return !!c&&['cname','cphone','cemail','oname'].every(k=>!!c.querySelector('[data-f="'+k+'"]'))&&/Who to talk to \\(optional\\)/.test(c.textContent)&&/The business.s owner \\(optional\\)/.test(c.textContent)&&/Not the desk owner/.test(c.textContent)})()`), 'Add a company: Contact name, phone and email, and the business owner’s name (labelled so nobody takes it for the desk owner), all optional');
+    await setV('.addcard input[placeholder="Company name"]', 'Summit Smiles Dental'); await setV('.addcard input[placeholder="Kind (e.g. Car dealer)"]', 'Dentist');
+    await setV('.addcard [data-f="cname"]', 'Jamie Ortiz'); await setV('.addcard [data-f="cphone"]', '(719) 555-0192'); await setV('.addcard [data-f="cemail"]', 'jamie@summitsmiles.example'); await setV('.addcard [data-f="oname"]', 'Dr. Lee Park');
+    await shotO('computer-1440-light-add-a-company.png');
+    await phone(); await sleep(300); await js(`document.querySelector('.addcard').scrollIntoView({block:'start'})`); await sleep(200);
+    ok(await js(fits) && await js(`[...document.querySelectorAll('.addcard input')].every(i=>i.getBoundingClientRect().height>=40)`), PC + ' Add a company fits 390 px, the fields finger-sized');
+    await shotO('phone-390-light-add-a-company.png'); await comp(); await sleep(300);
+    await clickText('.addcard button', /^Add$/, 1500);
+    const SS = (await b('data')).sponsor.recs.find((x) => x.name === 'Summit Smiles Dental');
+    ok(SS && SS.people.some((p) => p.name === 'Jamie Ortiz' && p.email === 'jamie@summitsmiles.example' && p.phone === '(719) 555-0192') && SS.people.some((p) => p.name === 'Dr. Lee Park' && p.role === 'Owner') && SS.owner === 'Test Seller', 'added from the screen: Jamie Ortiz (phone, email) and Dr. Lee Park marked Owner are people on the card; the seller owns the lead');
+    await goHash('#card/sponsor/' + SS.id);
+    ok(await jsUntil(`(()=>{const d=document.querySelector('.detail');return !!d&&/Jamie Ortiz/.test(d.textContent)&&/Dr\\. Lee Park/.test(d.textContent)&&/Owner/.test(d.textContent)})()`), 'the card shows both people (with Edit, as any contact)');
+    /* a proposal: the three steps */
+    const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0];
+    const didS = (await b('dealsave', { id: SS.id, pk: [{ k: CT.k, qty: 1, price: CT.price }], ad: [{ k: 'starter', qty: 1 }], months: 12, plan: 'monthly', start: '2027-01-01', to: 'Jamie Ortiz' })).did;
+    const SEL = `.detail .dealblk[data-did="${didS}"]`, stp = (n) => `${SEL} .cstep[data-step="${n}"]`;
+    const openP = async () => { await goHash('#card/sponsor/' + SS.id); await waitFor(`!!document.querySelector('.detail .propsec')`, 'the card'); await js(`(()=>{[...document.querySelectorAll('.detail .dline .dlt[aria-expanded="false"]')].forEach(b=>b.click());return 1})()`); await sleep(400); };
+    const stState = `[1,2,3].map(n=>document.querySelector('${SEL} .cstep[data-step="'+n+'"]').dataset.state).join()`;
+    await openP();
+    ok(await jsUntil(`${stState}==='next,wait,wait'`) && await js(`(()=>{const s=document.querySelectorAll('${SEL} .cstep');return /^1Take paymentNext/.test(s[0].querySelector('.csh').textContent)&&!!s[0].querySelector('[data-act="dealpaid"]')&&/Record the payment/.test(s[0].querySelector('[data-act="dealpaid"]').textContent)&&/isn.t connected yet/.test(s[0].textContent)&&/After the payment/.test(s[1].textContent)&&!s[1].querySelector('button')&&!s[2].querySelector('[data-act="ctsend"]')&&!document.querySelector('${SEL} .dacts [data-act="ctsend"]')})()`), 'a saved proposal: 1 Take payment is next (Record the payment, QuickBooks not connected yet); 2 and 3 wait; no Send to sign yet');
+    await js(`document.querySelector('${SEL} .csteps').scrollIntoView({block:'center'})`); await sleep(200); await shotO('computer-1440-light-steps-1-take-payment.png');
+    await phone(); await sleep(300); await js(`document.querySelector('${SEL} .csteps').scrollIntoView({block:'center'})`); await sleep(200);
+    ok(await js(fits), PC + ' the three steps fit'); await shotO('phone-390-light-steps-1-take-payment.png');
+    /* Record the payment */
+    await click(`${stp(1)} [data-act="dealpaid"]`, 300);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet .dpaidf');return !!s&&[...s.querySelectorAll('[data-f="how"] option')].map(o=>o.textContent).join('|')==='QuickBooks invoice|Check|Card at the front desk|Bank transfer|Cash|Other'&&!!s.querySelector('[data-f="amount"]').value&&s.querySelector('[data-f="day"]').type==='date'&&!!s.querySelector('[data-f="day"]').value})()`), 'Record the payment: how (QuickBooks invoice, check, card at the front desk ...), the amount (the first payment filled in), the day (today)');
+    await setV('.sheet .dpaidf [data-f="how"]', 'card', 'change'); await setV('.sheet .dpaidf [data-f="note"]', 'Visa, last 4: 4242');
+    await shotO('phone-390-light-record-the-payment.png'); await comp(); await sleep(300); await shotO('computer-1440-light-record-the-payment.png');
+    await click('.sheet .dpaidf [data-act="dpaidgo"]', 1200);
+    ok(await jsUntil(`${stState}==='done,next,wait'`, 8000) && await js(`(()=>{const s=document.querySelectorAll('${SEL} .cstep');return /by card at the front desk/.test(s[0].textContent)&&s[1].querySelectorAll('.ctprow[data-state="none"]').length===2&&!!s[1].querySelector('[data-act="dpost-receipt"]')&&!!s[1].querySelector('[data-act="dpost-welcome"]')&&!!s[2].querySelector('[data-act="ctsend"]')&&!document.querySelector('${SEL} [data-act="dealedit"]')&&!document.querySelector('${SEL} [data-act="dealdel"]')&&document.querySelector('${SEL}').dataset.status==='paid'})()`), 'paid: 1 done (by card at the front desk), 2 next (the receipt and the welcome package, each Preview and send), 3 Send to sign offered; Change it and Remove gone');
+    await js(`document.querySelector('${SEL} .csteps').scrollIntoView({block:'center'})`); await sleep(200); await shotO('computer-1440-light-steps-2-welcome-and-receipt.png');
+    await phone(); await sleep(300); await js(`document.querySelector('${SEL} .csteps').scrollIntoView({block:'center'})`); await sleep(200); await shotO('phone-390-light-steps-2-welcome-and-receipt.png'); await comp(); await sleep(300);
+    /* the receipt: preview, then one tap */
+    await click(`${stp(2)} [data-act="dpost-receipt"]`, 300);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.dpostsh[data-what="receipt"]');return !!s&&s.querySelector('[data-f="to"]').value==='jamie@summitsmiles.example'&&/Your Peak Pickleball receipt/.test(s.textContent)&&/Hi Jamie,/.test(s.textContent)&&/by card at the front desk/.test(s.textContent)&&!s.querySelector('[data-act="dpostgo"]').disabled})()`, 8000), 'the receipt’s preview: to Jamie (picked from the card), what was paid, when and how; Send ready');
+    await shotO('computer-1440-light-receipt-preview.png');
+    await phone(); await sleep(300); await shotO('phone-390-light-receipt-preview.png'); await comp(); await sleep(300);
+    const g0 = GM.sent.length; await js(`document.querySelector('.sheet.dpostsh [data-act="dpostgo"]').click();document.querySelector('.sheet.dpostsh [data-act="dpostgo"]').click()`); await sleep(1500);
+    ok(GM.sent.length === g0 + 1 && await jsUntil(`!document.querySelector('.sheet.dpostsh')&&document.querySelector('${SEL} .cstep[data-step="2"] .ctprow[data-post="receipt"]').dataset.state==='sent'`), 'one tap (a double tap too) sends exactly one receipt; the step shows it sent');
+    await click(`${stp(2)} [data-act="dpost-welcome"]`, 300);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.dpostsh[data-what="welcome"]');return !!s&&/Welcome to Peak Pickleball/.test(s.textContent)&&!!s.querySelector('.cthole')&&s.querySelector('[data-act="dpostgo"]').disabled&&/Automatic sending is off/.test(s.textContent)})()`, 8000), 'the welcome package’s preview: Send greyed while it has [placeholders] (Matthew fills them in); automatic sending off');
+    await shotO('computer-1440-light-welcome-preview.png'); await click('.sheet-bg .close', 200);
+    await js(`document.querySelector('${SEL} .csteps').scrollIntoView({block:'center'})`); await sleep(200); await shotO('computer-1440-light-steps-receipt-sent.png');
+    await phone(); await sleep(300); await js(`document.querySelector('${SEL} .csteps').scrollIntoView({block:'center'})`); await sleep(200); await shotO('phone-390-light-steps-receipt-sent.png');
+    await comp(); await theme('dark'); await a('del', { id: SS.id }); await a('dmset', { on: false });
+  }
   /* ---- Hiring on the screen (2026-12-01): More, Hiring; add a candidate; book an interview; it on the Tours week marked Interview; another
      seller sees none of it. Pictures into reviews/2026-12-01-hiring/ ---- */
   if (globalThis.__HR) {
@@ -3426,7 +3570,7 @@ try {
     await click(`.tday[data-day="${TMR}"] .trow.iv .trh`, 800);
     ok(await jsUntil(`location.hash==='#sponsor/more/hiring'&&!!document.querySelector('.hrow.open[data-hid="${TB}"]')`), 'tapping it opens the candidate in Hiring');
     /* What's new */
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='hiring-2026-12-01')||(!!n&&n.getAttribute('data-note')==='hiring-2026-12-01'&&/New: Hiring/.test(n.textContent))})()`), 'What’s new: the Hiring note');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='close-order-2026-12-01')||(!!n&&n.getAttribute('data-note')==='close-order-2026-12-01'&&/Also new: Hiring/.test(n.textContent))})()`), 'What’s new: the Hiring note');
     ok(await js(fits), 'Hiring fits a computer');
     /* a phone */
     for (const mode of ['dark', 'light']) {

@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-12-01.1';   /* 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-12-01.2';   /* 1 Dec late: the close order (pay, then the welcome package and a receipt, then Send to sign; Brandon) and the contact and owner on Add a company. Before: 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
@@ -216,7 +216,7 @@ if (PHP_SAPI === 'cli') {
             'packages' => 'prices and packages', 'proposal' => 'prices in a proposal', 'signed' => 'a signed deal\'s money', 'sponsor' => 'a signed deal\'s money', 'pl' => 'profit and loss',
             'pushsub' => 'a person\'s devices', 'pushunsub' => 'a person\'s devices', 'alertset' => 'a person\'s alerts', 'alerttest' => 'a person\'s alerts', 'callink' => 'a person\'s calendar link', 'pushkey' => 'the alert key',
             'dealsave' => 'prices in a deal', 'dealapprove' => 'approving a price', 'dealsign' => 'signing a deal', 'dealmail' => 'sending an email', 'dealdel' => 'deals', 'dealset' => 'the deal settings', 'dealpaid' => 'payments', 'dealpay' => 'payments and QuickBooks', 'dealpaycheck' => 'payments and QuickBooks', 'dealpaymail' => 'payments and QuickBooks', 'qboconnect' => 'QuickBooks', 'qbodisconnect' => 'QuickBooks', 'qboitems' => 'QuickBooks', 'dealsig' => 'a signature', 'dealcopyhtml' => 'a signed agreement', 'mybook' => 'that', 'mytick' => 'that',
-            'hiredel' => 'removing a candidate', 'ctsend' => 'sending a contract', 'ctvoid' => 'contracts', 'ctpost' => 'sending the signed copy or the welcome package', 'ctset' => 'the contract settings', 'cttplsave' => 'the sponsorship agreement', 'cttplread' => 'the sponsorship agreement', 'ctfile' => 'a signed agreement',
+            'hiredel' => 'removing a candidate', 'ctsend' => 'sending a contract', 'ctvoid' => 'contracts', 'ctpost' => 'sending the signed copy or the welcome package', 'ctdealpost' => 'sending the receipt or the welcome package', 'ctset' => 'the contract settings', 'cttplsave' => 'the sponsorship agreement', 'cttplread' => 'the sponsorship agreement', 'ctfile' => 'a signed agreement',
             'signin' => 'signing in', 'signout' => 'signing out', 'jvsend' => 'the chat', 'jvclose' => 'the chat', 'jvlist' => 'the chat', 'jvfile' => 'the chat', 'calfeed' => 'the calendar feed', 'inboxfile' => 'downloads'];
         if (isset($NO[$act])) $refuse($NO[$act] . ' stays with Matthew');
         $body = json_decode((string) stream_get_contents(STDIN), true); $body = is_array($body) ? $body : [];
@@ -518,6 +518,27 @@ function jvAction(string $action, bool $isPost, array $body, string $ME, string 
 }
 
 /* ---- what the page gets ---- */
+/** the people typed on Add a company (1 Dec 2026, Brandon: "need to add a section to put more specific info into app for leads we submit.
+    Contact name. Owner."): the contact (name, phone, email) and the business's owner (pos "Owner"; not the desk owner, the seller). The same
+    person typed in both is one contact marked Owner. Stored as people on the card, so proposals, "Prepared for" and the email pickers find them. */
+function addPeople(array $b): array {
+    $c = ['name' => clean($b['cname'] ?? '', 80), 'email' => okMail((string) ($b['cemail'] ?? '')), 'phone' => clean($b['cphone'] ?? '', 40), 'pos' => clean($b['cpos'] ?? '', 80)];
+    $on = clean($b['oname'] ?? '', 80); $o = [];
+    if ($on !== '' && strcasecmp($on, $c['name']) === 0) { $c['pos'] = $c['pos'] === '' ? 'Owner' : $c['pos'] . ', Owner'; $on = ''; }
+    if ($c['name'] !== '' || $c['email'] !== '' || $c['phone'] !== '') $o[] = $c;
+    if ($on !== '') $o[] = ['name' => $on, 'email' => '', 'phone' => '', 'pos' => 'Owner'];
+    return $o;
+}
+/** someone with this email, phone or name is on the card already */
+function personOnCard(array $R, array $c): bool {
+    foreach (array_merge($R['contacts'] ?? [], $R['added'] ?? []) as $q) {
+        if (!empty($q['of'])) continue;
+        if ($c['email'] !== '' && strcasecmp((string) ($q['email'] ?? ''), $c['email']) === 0) return true;
+        if ($c['phone'] !== '' && digits10((string) ($q['phone'] ?? '')) !== '' && digits10((string) ($q['phone'] ?? '')) === digits10($c['phone'])) return true;
+        if ($c['name'] !== '' && strcasecmp(trim((string) ($q['name'] ?? '')), $c['name']) === 0) return true;
+    }
+    return false;
+}
 function people(string $w, array $R): array {
     $o = []; $dnc = $R['dnc'] ?? [];
     /* each person carries its key (Don't contact and "add the new details to" name it); one marked Don't contact shows no email or phone */
@@ -871,9 +892,10 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             /* Merge (the duplicate check): what was typed goes onto the company already on the desk, nothing new is made */
             if (!empty($body['merge'])) {
                 $mid = (string) $body['merge']; $R = needRec($X, $w, $mid); $rows = [];
-                $ph = clean($body['phone'] ?? '', 40); $em = okMail((string) ($body['email'] ?? '')); $cn = clean($body['cname'] ?? '', 80);
+                $ph = clean($body['phone'] ?? '', 40); $em = okMail((string) ($body['email'] ?? '')); $cn = $w === 'sponsor' ? '' : clean($body['cname'] ?? '', 80);   /* a sponsor's contact and owner: addPeople below */
                 if (($ph !== '' && !in_array(digits10($ph), recPhones($R), true)) || ($em !== '' && !in_array(strtolower($em), recEmails($R), true)) || ($cn !== '' && $em === '' && $ph === ''))
                     $rows[] = ['t' => $T['contact'], 'id' => $mid, 'contact' => ['name' => $cn, 'email' => $em, 'phone' => $ph] + ($w === 'expo' ? ['role' => clean($body['crole'] ?? '', 80), 'notes' => ''] : ['pos' => $cn === '' ? 'Phone given when added again' : '']), 'by' => $ME, 'at' => $now];
+                if ($w === 'sponsor') foreach (addPeople($body) as $c) if (!personOnCard($R, $c)) $rows[] = ['t' => $T['contact'], 'id' => $mid, 'contact' => $c, 'by' => $ME, 'at' => $now];
                 $site = okSite((string) ($body['site'] ?? '')); if ($site !== '' && (string) ($R['site'] ?? '') === '') $rows[] = ['t' => 'site', 'id' => $mid, 'site' => $site, 'by' => $ME, 'at' => $now];
                 $said = array_filter([clean($body['why'] ?? '', 300), clean($body['kind'] ?? $body['cat'] ?? '', 60), clean($body['events'] ?? '', 200)]);
                 $rows[] = ['t' => $T['note'], 'id' => $mid, 'note' => 'Added again as “' . clean($body['name'] ?? '', 100) . '” and merged into this one' . ($said ? ': ' . implode(' · ', $said) : '.'), 'by' => $ME, 'at' => $now];
@@ -887,8 +909,9 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             };
             if ($w === 'sponsor') {
                 $sameName(clean($body['name'] ?? '', 100));
-                if ($d = $dupe(clean($body['name'] ?? '', 100), clean($body['phone'] ?? '', 40), (string) ($body['site'] ?? ''), '')) return $d;
+                if ($d = $dupe(clean($body['name'] ?? '', 100), clean($body['phone'] ?? '', 40), (string) ($body['site'] ?? ''), okMail((string) ($body['cemail'] ?? '')))) return $d;
                 $lead = $newLead(); $rows = [['t' => 'lead', 'id' => $lead['id'], 'lead' => $lead, 'by' => $ME, 'at' => $now]];
+                foreach (addPeople($body) as $c) $rows[] = ['t' => 'contact', 'id' => $lead['id'], 'contact' => $c, 'by' => $ME, 'at' => $now];   /* the contact and the business owner (1 Dec) */
                 if ($canOwn) $rows[] = rowOwner($w, $lead['id'], $ME, $ME, $now);
                 commit($w, $rows); lkQueue($w, $lead['id']);   /* looked up within about 5 minutes (2026-11-24), never in this request */
                 return ['ok' => true, 'id' => $lead['id']];

@@ -26,6 +26,12 @@
       welcome package automatically" (admins), wording Matthew approves first (mail/welcome-package-DRAFT.md). Until then the seller sends
       each by hand from the signed proposal, with a preview. Automatic ones go by "Peak email", so their replies are Matthew's (desk-inbox.php
       inViaOf); the seller's own go to the card. A [bracketed placeholder] in an email stops it.
+   5. The close order (1 Dec 2026, Brandon: "Take payment right when you get the verbal yes, then send welcome packet and receipt, then send
+      contract once it's done. This is how a close needs to happen."): once a proposal's first payment is in (desk-deals.php: no signature
+      needed first), the welcome package and a receipt go from the proposal itself (ctDealPost), each by hand with a preview, once, to the
+      card's best contact or one picked. The receipt says what was paid, when and how; no legal wording. The welcome package keeps its rule
+      (the automatic switch stays Matthew's; a [placeholder] stops it); sent here, a later contract counts it as sent and never sends it
+      again. Send to sign comes third on the page, still blocked by the placeholder rule.
    J.A.R.V.I.S. (desk.php as) is refused every send, the settings and the template. Nothing here touches Matthew's commission.
    Files in DATA_DIR/deals/ (0700): contracts.json (templates, settings, contracts), csig-<cid>.png, clogo-<cid>.<ext>, contract-<cid>.pdf (0600). */
 declare(strict_types=1);
@@ -458,12 +464,16 @@ function ctCountersign(string $cid, array $in, string $sig): array {
 /* ---- after signing: the signed copy and the welcome package (by hand, or automatic once that switch is on) ---- */
 function ctWelcomeVals(array $c, array $D, array $conf): array {
     $v = dlLast($D); foreach ($D['versions'] as $x) if ($x['v'] === $c['v']) $v = $x; $s = $c['signed'];
+    return ctWVals($D, $v, ctFirst($s['typed']), $s['fields']['legal_name'] ?: $c['company'], !empty($s['logo']), $conf);
+}
+/** the welcome fields for one proposal version: who it greets, the company, whether their logo came in */
+function ctWVals(array $D, array $v, string $first, string $company, bool $logo, array $conf): array {
     $bought = implode("\n", array_map(fn($l) => '- ' . ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
     $perks = false; foreach ($v['lines'] as $l) if ($l['kind'] === 'ad' && in_array((string) $l['k'], ['starter', 'tier-100', 'tier-250', 'deal'], true)) $perks = true;
     $paid = !empty($D['pay']['link']) && !empty($D['pay']['payOk']);
-    return ['first' => ctFirst($s['typed']), 'company' => $s['fields']['legal_name'] ?: $c['company'], 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
+    return ['first' => $first, 'company' => $company, 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
         'total' => ctMoney((int) $v['totals']['total']), 'first_payment' => ctMoney((int) $v['totals']['first']),
-        'logo_line' => !empty($s['logo']) ? 'Thank you for sending your logo with the agreement; we have it.' : 'Please reply to this email with your logo (a PNG, SVG or PDF works best).',
+        'logo_line' => $logo ? 'Thank you for sending your logo with the agreement; we have it.' : 'Please reply to this email with your logo (a PNG, SVG or PDF works best).',
         'invoice_line' => !empty($D['pay']['paid']) ? 'It is paid. Thank you!' : ($paid ? 'The link to pay it online is in the email with your signed agreement.' : 'We’ll send your first invoice.'),
         'perks_line' => $perks && trim($conf['welcome']['perks']) !== '' ? $conf['welcome']['perks'] . "\n" : ''];
 }
@@ -486,11 +496,13 @@ function ctPost(array $b, string $by): array {
     if ($c['state'] !== 'signed') return ['error' => $c['state'] === 'countersign' ? 'Peak has not countersigned yet.' : 'It is not signed yet.', 'code' => 409];
     $D = dlAll()[$c['did']] ?? null; $R = recs('sponsor')[$c['id']] ?? null; if (!$D || !$R) return ['error' => 'No such proposal.', 'code' => 404];
     $conf = ctConf($A); $done = $c['post'][$what] ?? null;
+    if ($what === 'welcome' && !$done && (($D['post']['welcome']['state'] ?? '') === 'sent')) $done = $D['post']['welcome'] + ['from' => 'proposal'];   /* sent with the payment (1 Dec): never twice */
     if (!$prev && is_array($done) && ($done['state'] ?? '') === 'sent') return ['ok' => true, 'dup' => true, 'state' => 'dup', 'at' => (int) $done['at']];
     $auto = $by === PE_BY; $mine = $auto ? ['sig' => CT_PEAK_SIG, 'replyto' => ''] : dmMine($by);
     $cc = []; if ($what === 'copy') { $sm = dmMine((string) $c['by'])['replyto']; foreach ([$sm, $conf['ccMatthew']] as $a) if ($a !== '' && filter_var($a, FILTER_VALIDATE_EMAIL) && strcasecmp($a, (string) $c['to']) !== 0) $cc[strtolower($a)] = ['address' => strtolower($a), 'name' => '']; }
     $qOn = !empty(qbOut(false)['on']); $pay = null;
-    if ($what === 'copy' && $qOn) {
+    if ($what === 'copy' && !empty($D['pay']['paid'])) $pay = $D['pay'];   /* paid before signing (1 Dec): the copy says it is paid, with or without QuickBooks */
+    elseif ($what === 'copy' && $qOn) {
         if ($prev) $pay = !empty($D['pay']['inv']) ? $D['pay'] : [];
         else { $x = qbTakePay(['did' => $c['did']], $auto ? 'automatic' : $by); $pay = isset($x['error']) ? null : (array) ($x['pay'] ?? null); if (isset($x['error'])) dlLog(['t' => 'ct-pay', 'cid' => $cid, 'why' => (string) $x['error']]); }
     }
@@ -508,6 +520,59 @@ function ctPost(array $b, string $by): array {
     if (empty($x['ok'])) return ['error' => (string) ($x['error'] ?? 'It did not send.'), 'code' => 409];
     return ['ok' => true, 'state' => $row['state'], 'why' => $row['why'], 'to' => $to, 'cc' => array_keys($cc)];
 }
+/* ---- the close order (1 Dec 2026): the receipt and the welcome package from a paid proposal, before any contract ---- */
+/** the payments on a proposal as the receipt lists them: amount, the day, how */
+function ctPaysOf(array $D): array {
+    $o = []; foreach ((array) ($D['pays'] ?? []) as $p) $o[] = ['amount' => (int) $p['amount'], 'day' => okDay((string) ($p['day'] ?? '')) ? (string) $p['day'] : date('Y-m-d', (int) $p['at']), 'how' => DL_HOW[(string) ($p['how'] ?? '')] ?? 'other'];
+    return $o;
+}
+/** the receipt: the company, what they have (packages and add-ons), each payment (amount, day, how), a reference. Plain words, nothing legal. */
+function ctReceiptWords(array $D, array $v, string $first): array {
+    $nm = fn(array $l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'];
+    $pk = array_map($nm, array_values(array_filter($v['lines'], fn($l) => $l['kind'] === 'pk'))); $ad = array_map($nm, array_values(array_filter($v['lines'], fn($l) => $l['kind'] !== 'pk')));
+    $P = ctPaysOf($D); $sum = array_sum(array_column($P, 'amount'));
+    $t = 'Hi ' . $first . ",\n\nThank you for your payment to Peak Pickleball. Here is your receipt.\n\nCompany: " . $D['company'] . "\n";
+    $t .= 'Package' . (count($pk) === 1 ? '' : 's') . ': ' . ($pk ? implode(', ', $pk) : 'none') . "\n";
+    if ($ad) $t .= 'Add-on' . (count($ad) === 1 ? '' : 's') . ': ' . implode(', ', $ad) . "\n";
+    $t .= "\nPaid:\n"; foreach ($P as $p) $t .= '- ' . ctMoney($p['amount']) . ' on ' . ctDay($p['day']) . ', by ' . $p['how'] . "\n";
+    if (count($P) > 1) $t .= 'Total paid: ' . ctMoney($sum) . "\n";
+    $t .= "\nYour sponsorship: " . ctMoney((int) $v['totals']['total']) . ' over ' . (int) $v['months'] . ' months, from ' . ctDay((string) $v['start']) . ".\nReference: " . $D['did'] . '-v' . (int) $v['v'] . "\n\nThanks,";
+    return ['subject' => 'Your Peak Pickleball receipt', 'text' => $t];
+}
+/** preview or send the receipt or the welcome package from a paid proposal ($b: did, what receipt|welcome, to (optional), preview). One tap, once. */
+function ctDealPost(array $b, string $by): array {
+    $did = (string) ($b['did'] ?? ''); $what = ($b['what'] ?? '') === 'welcome' ? 'welcome' : 'receipt'; $prev = !empty($b['preview']);
+    $D = dlAll()[$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+    $R = recs('sponsor')[$D['id']] ?? null; if (!$R || !empty($R['off'])) return ['error' => 'That company is off the desk.', 'code' => 404];
+    if (empty($D['pay']['paid'])) return ['error' => 'Take payment first: the receipt and the welcome package go once the first payment is in.', 'code' => 409];
+    $A = ctAll(); $conf = ctConf($A); $done = $D['post'][$what] ?? null;
+    if ($what === 'welcome' && !(is_array($done) && ($done['state'] ?? '') === 'sent')) foreach ($A['c'] as $c) if ($c['did'] === $did && (($c['post']['welcome']['state'] ?? '') === 'sent')) $done = $c['post']['welcome'];   /* a contract's welcome went already */
+    if (!$prev && is_array($done) && ($done['state'] ?? '') === 'sent') return ['ok' => true, 'dup' => true, 'state' => 'dup', 'at' => (int) $done['at']];
+    $who = dlEmailOf($D); $to = strtolower(clean($b['to'] ?? '', 160)); if ($to === '') $to = $who['email'];
+    $P = function_exists('people') ? people('sponsor', $R) : []; $name = $to !== '' && $to === $who['email'] ? $who['name'] : '';
+    $pick = []; foreach ($P as $p) { if (empty($p['email']) || !empty($p['dnc'])) continue; $e = strtolower((string) $p['email']); if ($e === $to && $name === '') $name = (string) $p['name']; $pick[$e] = ['email' => $e, 'name' => (string) $p['name'], 'role' => (string) $p['role']]; }
+    if ($who['email'] !== '' && !isset($pick[$who['email']])) $pick = [$who['email'] => ['email' => $who['email'], 'name' => $who['name'], 'role' => !empty($D['signed']) ? 'Signed' : '']] + $pick;
+    if ($name === 'general inbox') $name = '';
+    $v = dlLast($D); if (!empty($D['signed'])) foreach ($D['versions'] as $x) if ($x['v'] === (int) $D['signed']['v']) $v = $x;
+    $first = ctFirst($name);
+    if ($what === 'welcome') { $W = ctWVals($D, $v, $first, (string) $D['company'], false, $conf); $m = ['subject' => trim(ctFill($conf['welcome']['subject'], $W)), 'text' => trim((string) preg_replace("/\n{3,}/", "\n\n", ctFill($conf['welcome']['body'], $W)))]; }
+    else $m = ctReceiptWords($D, $v, $first);
+    $mine = dmMine($by);
+    $hole = preg_match('/\[[^\]\n]{3,}\]/', $m['subject'] . "\n" . $m['text'], $hm) ? $hm[0] : '';
+    $ok = filter_var($to, FILTER_VALIDATE_EMAIL);
+    $out = ['ok' => true, 'what' => $what, 'to' => $to, 'cc' => [], 'subject' => $m['subject'], 'text' => rtrim($m['text']) . "\n" . $mine['sig'], 'from' => dmOut(false, $by)['from'], 'auto' => $conf['auto'],
+        'hole' => $hole, 'can' => $ok ? dmMayGet($R, $to) : ($to === '' ? 'pick or type their email' : 'that email does not look right'), 'done' => $done, 'people' => array_values($pick), 'deskmail' => dmConf()['on']];
+    if ($prev) return $out;
+    if ($hole !== '') return ['error' => 'Not sent: the ' . ($what === 'welcome' ? 'welcome email' : 'receipt') . ' still has ' . $hole . ' in it. Matthew fills that in (More, Proposals) before it goes.', 'code' => 409];
+    if (!$ok) return ['error' => 'Pick or type their email.'];
+    $x = dmSend('sponsor', $R, ['to' => $to, 'name' => $name, 'subject' => $m['subject'], 'text' => $m['text']], $by, ['tx' => 1, 'sig' => $mine['sig'], 'replyto' => $mine['replyto']]);
+    $row = ['state' => !empty($x['ok']) ? (string) ($x['state'] ?? 'failed') : 'failed', 'why' => (string) ($x['why'] ?? $x['error'] ?? ''), 'ref' => (string) ($x['ref'] ?? ''), 'to' => $to, 'by' => $by, 'at' => ctNow()];
+    if ($row['state'] === 'dup') $row['state'] = 'sent';
+    dlLock(function () use ($did, $what, $row) { $all = dlJ('deals.json', ['deals' => []]); if (isset($all['deals'][$did])) { $all['deals'][$did]['post'][$what] = $row; dlW('deals.json', $all); } });
+    dlLog(['t' => 'deal-post', 'did' => $did, 'what' => $what, 'by' => $by, 'state' => $row['state']]);
+    if (empty($x['ok'])) return ['error' => (string) ($x['error'] ?? 'It did not send.'), 'code' => 409];
+    return ['ok' => true, 'state' => $row['state'], 'why' => $row['why'], 'to' => $to];
+}
 /** the signed PDF or the logo, for a signed-in seller or admin */
 function ctFileOut(string $cid, string $k): void {
     $c = ctAll()['c'][$cid] ?? null; $f = $c ? ($k === 'logo' ? (string) ($c['signed']['logo'] ?? '') : (string) ($c['pdf'] ?? '')) : '';
@@ -521,18 +586,18 @@ function ctStream(string $path, string $base): void {
 }
 
 /* ---- the actions (desk.php handleIn sends ct* here; the role checks are here) ---- */
-const CT_SELLER = ['ctprep', 'ctsend', 'ctvoid', 'ctpost'];
+const CT_SELLER = ['ctprep', 'ctsend', 'ctvoid', 'ctpost', 'ctdealpost'];
 const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread'];
 function ctAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Contracts are for the sellers and admins.', 403);
     if ($action === 'ctfile') { ctFileOut((string) ($_GET['cid'] ?? ''), (string) ($_GET['k'] ?? 'pdf')); }
     if (!$isPost) fail('POST required', 405);
     if (in_array($action, CT_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
-    $look = $action === 'ctprep' || ($action === 'ctpost' && !empty($body['preview']));
+    $look = $action === 'ctprep' || (in_array($action, ['ctpost', 'ctdealpost'], true) && !empty($body['preview']));
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
     if (defined('DESK_VIA') && !$look) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
     $x = match ($action) {
-        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctpost' => ctPost($body, $ME),
+        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
         'ctset' => ctSetSave($body, $ME), 'cttplsave' => ctTplSave($body, $ME), 'cttplread' => ctTplRead($body),
         default => ['error' => 'Unknown action.', 'code' => 404] };
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));
