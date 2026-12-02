@@ -1,4 +1,4 @@
-/* Claire's first 25 lawns to measure by hand (2026-11-21). Read-only over the local door files (traverse/app/data/rounds).
+/* Claire's lawns to measure by hand: first batch 2026-11-21, second batch 2026-12-02 (node pick-claire-lots.cjs <rounds dir> <out> [seed] [done-file]). Read-only over the local door files (traverse/app/data/rounds).
    Kinds that teach the yard model most: shaded suburban lots (Fair), wooded acreage, newer streets (built after the photo), and other
    Fair lots under trees. Colorado, within 45 miles of Englewood. Skips lots already hand-measured. Prints JSON (no owner names). */
 const fs = require('fs'), path = require('path');
@@ -8,9 +8,10 @@ const mi = (a, b, c, d) => { const r = Math.PI / 180, x = Math.sin((c - a) * r /
 const DONE = new Set(['3855 S VALENTIA CT', '11663 N SETTLERS DR', '11663 SETTLERS DR', '2787 RUSSET SKY CT', '1648 MARSH HAWK CIR', '7378 UPTON CT', '6595 ZINNIA ST', '3247 OAK LEAF PL', '7006 E 131ST WAY', '7614 E 121ST PL',
   '579 E 76TH AVE', '3852 PRIMROSE LN', '6049 W ROXBURY PL', '6916 S ELATI ST', '600 HIDDENBROOK CT', '9267 CANYON WREN CT', '852 HUGHES LN', '9416 DESERT WILLOW TRL', '2195 E NICHOLS DR', '9353 PIKE WAY',
   '567 E 77TH PL', '651 POTOMAC ST', '9819 MEADE CIR', '449 S STUART ST', '9635 NEWCASTLE DR', '3184 S NEPAL WAY', '1730 S ROONEY RD', '9554 PENSTEMON CT', '17890 SIERRA WAY', '6431 S CEDAR ST', '375 LEFTHAND CANYON DR', '12405 W 19TH PL', '2644 S HOYT ST']);
+if (process.argv[5]) for (const a of fs.readFileSync(process.argv[5], 'utf8').split('\n')) if (a.trim()) DONE.add(a.trim().toUpperCase());
 const idx = JSON.parse(fs.readFileSync(path.join(R, 'index.json'), 'utf8'));
 const towns = idx.regions.filter((r) => r.c && !r.metro && !/-lookup$/.test(r.key) && mi(EN[0], EN[1], r.c[0], r.c[1]) <= 50);
-let seed = 20261121; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
+let seed = +(process.argv[4] || 20261121); const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
 const C = { shade: [], wood: [], newer: [], fair: [] };
 for (const t of towns) {
   const f = path.join(R, t.key + '.json'); if (!fs.existsSync(f)) continue;
