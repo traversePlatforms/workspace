@@ -113,8 +113,8 @@ function oaLibrary(): array { $j = oaJsonFile(__DIR__ . '/library.json'); return
 /* ---- an automation as stored: fill anything missing so old files keep working */
 function oaAutoDefaults(array $a): array {
     $a += ['name' => '', 'desc' => '', 'template' => '', 'kind' => 'opted-in', 'purpose' => 'promotional', 'state' => 'Draft', 'paused' => false, 'trigger' => ['type' => 'account_created'], 'audience' => [], 'exit' => [], 'once' => 'anchor',
-        'dailyMax' => 0, 'compareKey' => '', 'steps' => [], 'hist' => [], 'thread' => [], 'approved' => null, 'sentForApproval' => null, 'created' => 0, 'updated' => 0];
-    $a['audience'] = (array) $a['audience'] + ['plans' => 'any', 'excludeTags' => ['staff', 'test'], 'consent' => true];
+        'dailyMax' => 0, 'compareKey' => '', 'notes' => '', 'steps' => [], 'hist' => [], 'thread' => [], 'approved' => null, 'sentForApproval' => null, 'created' => 0, 'updated' => 0];
+    $a['audience'] = (array) $a['audience'] + ['plans' => 'any', 'excludeTags' => ['staff', 'test'], 'consent' => true, 'planHas' => '', 'planNot' => '', 'hasPlan' => false];
     if (!in_array($a['kind'], OA_KINDS, true)) $a['kind'] = 'opted-in';
     if (!in_array($a['purpose'], OA_PURPOSES, true)) $a['purpose'] = 'promotional';
     foreach ($a['steps'] as $i => $s) $a['steps'][$i] = (array) $s + ['id' => 's' . ($i + 1), 'label' => 'Email ' . ($i + 1), 'when' => ['rel' => 'after', 'days' => 1, 'hour' => 9], 'service' => false, 'design' => 'light', 'versions' => []];
@@ -224,9 +224,13 @@ function oaSupWhy(array $S, array $p): ?string {
 function oaAnchors(array $W, array $a, array $p): array {
     $t = (array) $a['trigger']; $o = [];
     switch ((string) ($t['type'] ?? '')) {
-        case 'plan_start':   /* plan: only plans whose name matches (a pattern, e.g. one welcome per plan); changes: a change between paid plans counts too */
+        case 'plan_start':   /* plan: only plans whose name matches (a pattern, e.g. one welcome per plan); changes: a change between paid plans counts too;
+                                unpaid: a free plan counts too (Peak's Drop In, 2 Dec 2026); newAccount: only when the account was opened the same day the plan started */
             $pl = (array) ($p['plan'] ?? []);
-            if (!empty($pl['paid']) && ($x = oaTs($W, $pl['start'] ?? null)) && (empty($p['prev_paid']) || !empty($t['changes'])) && oaPlanMatch($t, (string) ($pl['name'] ?? ''))) $o[] = ['at' => $x, 'ctx' => ['plan_name' => (string) ($pl['name'] ?? '')]];
+            if ((!empty($pl['paid']) || !empty($t['unpaid'])) && ($x = oaTs($W, $pl['start'] ?? null)) && (empty($p['prev_paid']) || !empty($t['changes'])) && oaPlanMatch($t, (string) ($pl['name'] ?? ''))) {
+                if (!empty($t['newAccount']) && (!($cr = oaTs($W, $p['created'] ?? null)) || oaDay($W, $cr) !== oaDay($W, $x))) break;
+                $o[] = ['at' => $x, 'ctx' => ['plan_name' => (string) ($pl['name'] ?? '')]];
+            }
             break;
         case 'payment_failed':   /* a paid plan Suspended because a payment didn't go through: steps count from the missed payment date */
             if (($x = oaPayFailed($W, $p)) !== null) $o[] = ['at' => $x, 'ctx' => ['plan_name' => (string) (((array) ($p['plan'] ?? []))['name'] ?? '')]]; break;
@@ -235,11 +239,14 @@ function oaAnchors(array $W, array $a, array $p): array {
         case 'account_created':
             if ($x = oaTs($W, $p['created'] ?? null)) $o[] = ['at' => $x, 'ctx' => []]; break;
         case 'class_booked': case 'class_attended':
-            $cat = strtolower((string) ($t['category'] ?? ''));
+            /* category: words in the class category; name: a pattern on the class's own name (e.g. PPU "101"); fromCheckin: an attended class counts
+               from the moment they checked in (Patch: "2 hours after check-in"), else from the class's end */
+            $cat = strtolower((string) ($t['category'] ?? '')); $nm = trim((string) ($t['name'] ?? ''));
             foreach ((array) ($p['bookings'] ?? []) as $b) {
                 if ($cat !== '' && !str_contains(strtolower((string) ($b['cat'] ?? '')), $cat)) continue;
+                if ($nm !== '' && !@preg_match('/' . str_replace('/', '\/', $nm) . '/i', (string) ($b['name'] ?? ''))) continue;
                 if ($t['type'] === 'class_attended' && ($b['attended'] ?? null) !== true) continue;
-                $x = oaTs($W, $t['type'] === 'class_booked' ? ($b['start'] ?? null) : ($b['end'] ?? null)); if (!$x) continue;
+                $x = oaTs($W, $t['type'] === 'class_booked' ? ($b['start'] ?? null) : ((!empty($t['fromCheckin']) && !empty($b['checkin'])) ? $b['checkin'] : ($b['end'] ?? null))); if (!$x) continue;
                 $st = oaTs($W, $b['start'] ?? null);
                 $o[] = ['at' => $x, 'ctx' => ['class_time' => $st ? (new DateTimeImmutable('@' . $st))->setTimezone(oaTz($W))->format('g:i a') : '']];
             }
@@ -281,8 +288,17 @@ function oaPayFailed(array $W, array $p): ?int {
 /** when a step falls due for an anchor (before quiet hours) */
 function oaDue(array $W, array $step, int $anchor): int {
     $w = (array) $step['when']; $day = oaDay($W, $anchor); $d = (int) ($w['days'] ?? 0); $h = (int) ($w['hour'] ?? 9);
-    if ($h < 0) return $anchor + $d * OB_DAY;   /* "right away" (hour -1): the moment it happens, plus any days */
+    if ($h < 0) return $anchor + $d * OB_DAY + (int) round(max(0, min(72, (float) ($w['hours'] ?? 0))) * 3600);   /* "right away" (hour -1): the moment it happens, plus any days and hours (Patch's "wait 2 hours") */
     return oaAt($W, oaAddDays($day, ($w['rel'] ?? 'after') === 'before' ? -$d : $d), $h);
+}
+/** an audience's plan-name filter: hasPlan (any plan at all), planHas / planNot (patterns on the name, any case). Why they're out, or null. */
+function oaAudPlanWhy(array $au, string $name): ?string {
+    $m = fn(string $re) => (bool) @preg_match('/' . str_replace('/', '\/', $re) . '/i', $name);
+    $in = trim((string) ($au['planHas'] ?? '')); $out = trim((string) ($au['planNot'] ?? ''));
+    if (!empty($au['hasPlan']) && $name === '') return 'no plan on file';
+    if ($in !== '' && !$m($in)) return 'plan not in this branch' . ($name === '' ? ' (none)' : ' (' . $name . ')');
+    if ($out !== '' && $name !== '' && $m($out)) return 'plan not in this branch (' . $name . ')';
+    return null;
 }
 /** a plan_start trigger's plan filter: "plan" and "planNot" are words or patterns matched against the plan's name, any case */
 function oaPlanMatch(array $t, string $name): bool {
@@ -332,7 +348,10 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
         foreach (oaCands($W, $a, $people, $ver)[$day] ?? [] as $c) $cand[] = $c + ['a' => $a, 'st' => $a['steps'][$c['si']], 'p' => $people[$c['pi']], 'exc' => $exc];
     }
     usort($cand, fn($x, $y) => [$x['due'], (string) $x['a']['id'], (string) $x['p']['id']] <=> [$y['due'], (string) $y['a']['id'], (string) $y['p']['id']]);
+    $seen = [];
     foreach ($cand as $c) {
+        /* the same step for the same person and the same moment once only (a class can reach us twice from two polls) */
+        $dk = $c['a']['id'] . '|' . $c['si'] . '|' . $c['p']['id'] . '|' . $c['anchor']; if (isset($seen[$dk])) continue; $seen[$dk] = 1;
         $a = $c['a']; $p = $c['p']; $st = $c['st']; $pid = (string) $p['id']; $svc = !empty($st['service']) || $a['purpose'] === 'service'; $why = null;
         $plan = (array) ($p['plan'] ?? []); $paid = !empty($plan['paid']); $planStart = oaTs($W, $plan['start'] ?? null) ?? 0;
         if (trim((string) ($p['email'] ?? '')) === '' || !filter_var(trim((string) $p['email']), FILTER_VALIDATE_EMAIL)) $why = 'no email address';
@@ -343,6 +362,8 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
         elseif (array_intersect($c['exc'], array_map('strtolower', (array) ($p['tags'] ?? [])))) $why = implode(', ', array_intersect(array_map('strtolower', (array) ($p['tags'] ?? [])), $c['exc'])) . ' account';
         elseif ($a['audience']['plans'] === 'free' && $paid && $a['trigger']['type'] !== 'plan_start') $why = 'on a paid plan';
         elseif ($a['audience']['plans'] === 'paid' && !$paid) $why = 'not on a paid plan';
+        /* the plan's NAME (2 Dec 2026: Patch's birthday branches split on CourtReserve's membership name, paid or not) */
+        elseif (($pw = oaAudPlanWhy($a['audience'], trim((string) ($plan['name'] ?? '')))) !== null) $why = $pw;
         /* a member whose payment didn't go through gets that email, not the win-back (2 Dec 2026) */
         elseif ($a['trigger']['type'] === 'dues_lapsed' && oaPayFailed($W, $p) !== null) $why = 'payment didn\'t go through (gets that email instead)';
         if ($why === null && isset($c['ctx']['_no'][(string) $a['compareKey']])) $why = $c['ctx']['_no'][(string) $a['compareKey']];
@@ -559,7 +580,7 @@ function oaBlastBlockers(array $W, array $b): array {
 function oaFromTemplate(array $t, string $by, array $over = []): array {
     $now = obNow(); $a = array_replace(['id' => '', 'name' => $t['name'], 'desc' => $t['desc'] ?? '', 'template' => $t['key'] ?? '', 'kind' => $t['kind'] ?? 'opted-in', 'purpose' => $t['purpose'] ?? 'promotional', 'state' => 'Draft', 'paused' => false,
         'trigger' => $t['trigger'], 'audience' => $t['audience'] ?? [], 'exit' => $t['exit'] ?? [], 'once' => $t['once'] ?? 'anchor', 'dailyMax' => 0, 'compareKey' => $t['compareKey'] ?? '',
-        'created' => $now, 'updated' => $now], array_diff_key($over, ['steps' => 1, 'stepWords' => 1]));
+        'notes' => (string) ($t['notes'] ?? ''), 'created' => $now, 'updated' => $now], array_diff_key($over, ['steps' => 1, 'stepWords' => 1]));
     $steps = [];
     foreach ((array) ($over['steps'] ?? $t['steps']) as $i => $s) {
         $w = (array) (($over['stepWords'] ?? [])[$i] ?? []); $s = array_replace($s, array_intersect_key($w, array_flip(['label', 'when', 'service'])));

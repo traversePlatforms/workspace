@@ -32,7 +32,7 @@ export const PEAK_RULES = {
   notPaid: /drop in|\bfree\b|non-member|wellhub/i,   // FREE Unlimited and FREE Platinum (comped) are not paying members (1 Dec)
   staff: /employee/i,
   sponsor: /sponsor|medallion|corporate/i,
-  classCategory: /learn to play/i,
+  classCategory: /learn to play|pickleball university/i,   // the free Intro class and, since 2 Dec 2026, PPU 101/102 (Patch's class journey)
 };
 // a paid plan TYPE (whatever its status): a Suspended one is still a paid plan whose payment did not go through (2 Dec 2026)
 export const paidType = (type, rules = PEAK_RULES) => rules.paid.test(type) && !rules.notPaid.test(type) && !rules.staff.test(type) && !rules.sponsor.test(type);
@@ -59,13 +59,14 @@ export function mapToFacts({ members = [], checkins = [], regs = [], prevPaid = 
   for (const r of checkins) {
     const id = r.OrganizationMemberId; if (!id || r.CheckInStatusName !== 'Checked-In') continue;
     (ci.get(id) || ci.set(id, []).get(id)).push(r.CheckinDateTime);
-    ciAt.set(id + '|' + r.ReservationStartDateTime, true);
+    ciAt.set(id + '|' + r.ReservationStartDateTime, r.CheckinDateTime || true);
   }
   const bk = new Map();
   for (const r of regs) {
     const id = r.OrganizationMemberId; if (!id || r.IsGuest === true || r.CancelledOnUtc || !rules.classCategory.test(r.EventCategoryName || '')) continue;
     const ended = Date.parse(r.EndTime) < now.getTime();
-    (bk.get(id) || bk.set(id, []).get(id)).push({ cat: r.EventCategoryName, start: r.StartTime, end: r.EndTime, attended: ciAt.has(id + '|' + r.StartTime) ? true : ended ? false : null });
+    const cit = ciAt.get(id + '|' + r.StartTime);   // the check-in time too (Patch sent its class follow-ups 2 hours after check-in)
+    (bk.get(id) || bk.set(id, []).get(id)).push({ cat: r.EventCategoryName, name: String(r.EventName || '').trim(), start: r.StartTime, end: r.EndTime, attended: cit ? true : ended ? false : null, checkin: typeof cit === 'string' ? cit : null });
   }
   const people = members.map((m) => {
     const id = m.OrganizationMemberId, type = String(m.MembershipTypeName || '');
@@ -129,7 +130,7 @@ const main = async () => {
     const tx = await cr('/api/v1/transactions/list', { transactionStartDate: today, transactionEndDate: today });
     out.push(['transactions today', tx.status, tx.ok ? rows(tx.data).length : '-']);
     const er = await cr('/api/v1/eventregistrationreport/listactive', { eventDateFrom: today, eventDateTo: addDays(today, 2) });
-    const err = rows(er.data); out.push(['event sign-ups today + 2 days', er.status, er.ok ? err.length : '-']); out.push(['  of them Learn to Play', '', er.ok ? err.filter((r) => PEAK_RULES.classCategory.test(r.EventCategoryName || '')).length : '-']);
+    const err = rows(er.data); out.push(['event sign-ups today + 2 days', er.status, er.ok ? err.length : '-']); out.push(['  of them Learn to Play or PPU', '', er.ok ? err.filter((r) => PEAK_RULES.classCategory.test(r.EventCategoryName || '')).length : '-']);
     console.log('CourtReserve read-only check, ' + today + ' (GET only, counts only, nothing kept):');
     for (const [k, s, n] of out) console.log('  ' + k.padEnd(46) + String(s).padEnd(5) + n);
     process.exit(out.every((x) => x[1] === '' || x[1] === 200) ? 0 : 1);

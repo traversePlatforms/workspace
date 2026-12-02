@@ -471,3 +471,4 @@ table.t th.num,table.t td.num{text-align:right}
 .mockbar{height:auto;min-height:30px}
 .wsel{max-width:260px;text-overflow:ellipsis}
 @media (max-width:520px){.ws small{display:none}.wsel{max-width:38vw}.who span{display:none}header{gap:8px;padding:0 12px}}
+.facts dd.notes{white-space:pre-line}

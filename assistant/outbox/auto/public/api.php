@@ -124,6 +124,10 @@ if ($action === 'rules') {
     $trig = ['type' => $t['type']]; if (in_array($t['type'], ['class_booked', 'class_attended'], true)) $trig['category'] = mb_substr(trim((string) ($t['category'] ?? '')), 0, 60); if ($t['type'] === 'checkin') $trig['nth'] = max(1, min(100, (int) ($t['nth'] ?? 1))); if ($t['type'] === 'monthly') $trig['day'] = max(1, min(28, (int) ($t['day'] ?? 1)));
     if ($t['type'] === 'plan_start') { foreach (['plan', 'planNot'] as $k) { $x = mb_substr(trim((string) ($t[$k] ?? '')), 0, 80); if ($x !== '' && @preg_match('/' . str_replace('/', '\/', $x) . '/i', '') === false) fail('That plan pattern is not readable: ' . $x); if ($x !== '') $trig[$k] = $x; } if (!empty($t['changes'])) $trig['changes'] = true; }
     if ($t['type'] === 'birthday' && !empty($t['spread'])) $trig['spread'] = true;
+    $pat = function ($v, string $what) { $x = mb_substr(trim((string) $v), 0, 120); if ($x !== '' && @preg_match('/' . str_replace('/', '\/', $x) . '/i', '') === false) fail('That ' . $what . ' pattern is not readable: ' . $x); return $x; };
+    if (in_array($t['type'], ['class_booked', 'class_attended'], true) && ($x = $pat($t['name'] ?? '', 'class name')) !== '') $trig['name'] = $x;
+    if ($t['type'] === 'class_attended' && !empty($t['fromCheckin'])) $trig['fromCheckin'] = true;
+    if ($t['type'] === 'plan_start') { if (!empty($t['unpaid'])) $trig['unpaid'] = true; if (!empty($t['newAccount'])) $trig['newAccount'] = true; }
     $au = (array) ($r['audience'] ?? $a['audience']); $plans = in_array($au['plans'] ?? '', ['any', 'free', 'paid'], true) ? $au['plans'] : 'any';
     $tags = array_values(array_filter(array_map(fn($x) => strtolower(trim((string) $x)), array_slice((array) ($au['excludeTags'] ?? []), 0, 10))));
     $once = (string) ($r['once'] ?? $a['once']); if (!preg_match('/^(anchor|ever|year|days:\d{1,3})$/', $once)) fail('Once per what?');
@@ -133,10 +137,11 @@ if ($action === 'rules') {
     $steps = $a['steps'];
     foreach ((array) ($r['steps'] ?? []) as $k => $x) if (isset($steps[$k])) {
         $steps[$k]['when'] = ['rel' => ($x['when']['rel'] ?? '') === 'before' ? 'before' : 'after', 'days' => max(0, min(365, (int) ($x['when']['days'] ?? 0))), 'hour' => max(-1, min(23, (int) ($x['when']['hour'] ?? 9)))];
+        if ($steps[$k]['when']['hour'] < 0 && ($hh = max(0, min(72, (int) ($x['when']['hours'] ?? 0)))) > 0) $steps[$k]['when']['hours'] = $hh;
         $steps[$k]['service'] = !empty($x['service']); if (isset($x['label']) && trim((string) $x['label']) !== '') $steps[$k]['label'] = mb_substr(trim((string) $x['label']), 0, 60);
     }
     $new = array_replace($a, ['name' => mb_substr(trim((string) ($r['name'] ?? $a['name'])), 0, 80) ?: $a['name'], 'desc' => mb_substr(trim((string) ($r['desc'] ?? $a['desc'])), 0, 120), 'kind' => $kind, 'purpose' => $purpose, 'trigger' => $trig,
-        'audience' => ['plans' => $plans, 'excludeTags' => $tags, 'consent' => !empty($au['consent'])], 'exit' => array_values(array_intersect((array) ($r['exit'] ?? $a['exit']), array_keys(OA_EXITS))), 'once' => $once,
+        'audience' => ['plans' => $plans, 'excludeTags' => $tags, 'consent' => !empty($au['consent']), 'planHas' => $pat($au['planHas'] ?? '', 'plan name'), 'planNot' => $pat($au['planNot'] ?? '', 'plan name'), 'hasPlan' => !empty($au['hasPlan'])], 'exit' => array_values(array_intersect((array) ($r['exit'] ?? $a['exit']), array_keys(OA_EXITS))), 'once' => $once,
         'dailyMax' => max(0, min(100000, (int) ($r['dailyMax'] ?? $a['dailyMax']))), 'steps' => $steps]);
     if (!empty($B['dry'])) out(['ok' => true, 'week' => oaWeek($W, $new)]);   /* "would match N people this week", before saving */
     $A[$i] = $new; $reopen($A[$i], 'changed the rules'); $save(); oaLog($wid, ['by' => $by, 'what' => 'rules saved', 'a' => $a['id']]);

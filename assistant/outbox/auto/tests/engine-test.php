@@ -272,4 +272,33 @@ t(oaSupWhy(oaSup('imp'), ['id' => 'x', 'email' => 'ONE@example.com']) !== null, 
 
 $mg = oaMergePeople([$p('reg', ['checkins_before' => 4, 'seen' => obNow()])], [$p('reg', ['checkins_before' => 0, 'seen' => obNow()])]);
 t((int) $mg[0]['checkins_before'] === 4, 'a source that does not count earlier visits (the roster) never makes a regular look like a first-timer');
+
+/* 2 Dec 2026 (Patch's export): the birthday split on the plan NAME exactly as Patch's filters; "2 hours after"; class names and check-in times; a free plan start for a new account */
+$NM = '^(non-member|non-member corporate|partner non-member|non-member family)$';
+$bdP = array_replace($bd, ['id' => 'bdp', 'audience' => ['plans' => 'any', 'excludeTags' => ['staff', 'test'], 'consent' => true, 'hasPlan' => true, 'planNot' => $NM]]);
+$bdQ = array_replace($bd, ['id' => 'bdq', 'audience' => ['plans' => 'any', 'excludeTags' => ['staff', 'test'], 'consent' => true, 'planHas' => 'non-member']]);
+$pl = fn(string $n, bool $paid = false) => ['name' => $n, 'paid' => $paid, 'start' => '2026-01-01T10:00:00'];
+$fbp = ['people' => [$p('play', ['birth_month' => 11, 'plan' => $pl('Peak Play', true)]), $p('drop', ['birth_month' => 11, 'plan' => $pl('Peak Drop In')]), $p('corp', ['birth_month' => 11, 'plan' => $pl('Non-Member Corporate')]),
+    $p('fam', ['birth_month' => 11, 'plan' => $pl('Non-member Family')]), $p('noplan', ['birth_month' => 11])]];
+$got = []; $whyN = []; for ($d = 1; $d <= 28; $d++) foreach (oaEval($W, [$bdP, $bdQ], $fbp, sprintf('2026-11-%02d', $d), []) as $z) { if ($z['ok']) $got[] = $z['a'] . ':' . $z['p']; else $whyN[$z['a'] . ':' . $z['p']] = $z['why']; }
+sort($got); t($got === ['bdp:drop', 'bdp:play', 'bdq:corp', 'bdq:fam'], 'birthday split as Patch\'s filters: any plan but the Non-Member ones gets the gear email (Drop In too), a "Non-Member" plan the Open Play one, no plan neither (' . implode(',', $got) . ')');
+t(($whyN['bdp:noplan'] ?? '') === 'no plan on file' && str_starts_with($whyN['bdp:corp'] ?? '', 'plan not in this branch'), 'and each left-out row says why');
+$two = ['rel' => 'after', 'days' => 0, 'hour' => -1, 'hours' => 2];
+t(oaDue($W, ['when' => $two], oaTs($W, '2026-11-17T09:00:00')) === oaTs($W, '2026-11-17T11:00:00'), '"2 hours after": the moment it happens plus 2 hours');
+t(oaQuiet($W, oaDue($W, ['when' => $two], oaTs($W, '2026-11-17T19:30:00'))) === oaTs($W, '2026-11-18T07:00:00'), 'and when that lands in quiet hours, it waits for the next allowed time (7 am)');
+$cls2 = array_replace($A[3], ['id' => 'p101', 'trigger' => ['type' => 'class_attended', 'category' => 'University', 'name' => '\\b101\\b', 'fromCheckin' => true], 'once' => 'anchor', 'audience' => ['plans' => 'any', 'excludeTags' => [], 'consent' => true]]);
+$cls2['steps'] = [array_replace($cls2['steps'][0], ['when' => $two])];
+$pk = $p('kim', ['bookings' => [['cat' => 'Peak Pickleball University / Classes', 'name' => 'Peak Pickleball University • 101 (Dinking)', 'start' => '2026-11-17T10:00:00', 'end' => '2026-11-17T11:00:00', 'attended' => true, 'checkin' => '2026-11-17T09:50:00'],
+    ['cat' => 'Peak Pickleball University / Classes', 'name' => 'Peak Pickleball University • 102 (Serves)', 'start' => '2026-11-17T12:00:00', 'end' => '2026-11-17T13:00:00', 'attended' => true, 'checkin' => '2026-11-17T11:55:00']]]);
+$an = oaAnchors($W, oaAutoDefaults($cls2), $pk); t(count($an) === 1 && $an[0]['at'] === oaTs($W, '2026-11-17T09:50:00'), 'a class trigger: only the class whose name matches (101, not 102), counted from the check-in');
+$cls3 = $cls2; unset($cls3['trigger']['fromCheckin']); $an = oaAnchors($W, oaAutoDefaults($cls3), $pk); t($an && $an[0]['at'] === oaTs($W, '2026-11-17T11:00:00'), 'without "from the check-in", from the end of the class as before');
+$di = array_replace($A[3], ['id' => 'di', 'trigger' => ['type' => 'plan_start', 'plan' => 'drop in', 'unpaid' => true, 'newAccount' => true]]);
+t(count(oaAnchors($W, oaAutoDefaults($di), $p('new', ['created' => '2026-11-17T09:29:00', 'plan' => ['name' => 'Peak Drop In', 'paid' => false, 'start' => '2026-11-17T09:30:00']]))) === 1
+  && count(oaAnchors($W, oaAutoDefaults($di), $p('old', ['created' => '2026-01-01T09:29:00', 'plan' => ['name' => 'Peak Drop In', 'paid' => false, 'start' => '2026-11-17T09:30:00']]))) === 0
+  && count(oaAnchors($W, oaAutoDefaults(array_replace($di, ['trigger' => ['type' => 'plan_start', 'plan' => 'drop in']])), $p('new2', ['created' => '2026-11-17T09:29:00', 'plan' => ['name' => 'Peak Drop In', 'paid' => false, 'start' => '2026-11-17T09:30:00']]))) === 0, 'a free plan start counts only when asked (unpaid), and "new account" only when the account opened that day');
+$dup = ['people' => [$p('dup', ['bookings' => [['cat' => 'Learn to Play', 'start' => '2026-11-18T18:00:00', 'end' => '2026-11-18T19:00:00', 'attended' => null], ['cat' => 'Learn to Play', 'name' => 'Intro', 'start' => '2026-11-18T18:00:00', 'end' => '2026-11-18T19:00:00', 'attended' => null]]])]];
+$rem = array_replace($A[3], ['id' => 'rem', 'trigger' => ['type' => 'class_booked', 'category' => 'Learn to Play'], 'once' => 'anchor', 'audience' => ['plans' => 'any', 'excludeTags' => [], 'consent' => true]]); $rem['steps'] = [array_replace($rem['steps'][0], ['when' => ['rel' => 'before', 'days' => 1, 'hour' => 17]])];
+t(count(array_filter(oaEval($W, [$rem], $dup, '2026-11-17', []), fn($z) => $z['ok'])) === 1, 'the same class held twice is reminded once');
+$mb = oaMergePeople([$p('m', ['seen' => obNow(), 'bookings' => [['cat' => 'C', 'start' => 'S', 'end' => 'E', 'attended' => null]]])], [$p('m', ['seen' => obNow(), 'bookings' => [['cat' => 'C', 'name' => 'PPU 101', 'start' => 'S', 'end' => 'E', 'attended' => true, 'checkin' => 'K']]])]);
+t(count($mb[0]['bookings']) === 1 && $mb[0]['bookings'][0]['attended'] === true && $mb[0]['bookings'][0]['checkin'] === 'K' && $mb[0]['bookings'][0]['name'] === 'PPU 101', 'the merge keeps one booking per class, filled in by the later poll');
 echo "engine: $P passed, $F failed\n"; exit($F ? 1 : 0);

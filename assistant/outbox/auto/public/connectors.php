@@ -32,7 +32,7 @@ function oaFactsClean(array $raw, string $source): array {
             'tags' => array_values(array_map(fn($x) => strtolower($s($x, 24)), array_slice((array) ($p['tags'] ?? []), 0, 8))), 'plan' => $pl, 'prev_paid' => !empty($p['prev_paid']),
             'plan_ended' => $t($p['plan_ended'] ?? null), 'created' => $t($p['created'] ?? null),
             'checkins' => array_values(array_map($t, array_slice((array) ($p['checkins'] ?? []), -60))), 'checkins_before' => max(0, (int) ($p['checkins_before'] ?? 0)),
-            'bookings' => array_values(array_map(fn($b) => ['cat' => $s($b['cat'] ?? '', 60), 'start' => $t($b['start'] ?? null), 'end' => $t($b['end'] ?? null), 'attended' => isset($b['attended']) ? (bool) $b['attended'] : null], array_slice(array_filter((array) ($p['bookings'] ?? []), 'is_array'), -20))),
+            'bookings' => array_values(array_map(fn($b) => ['cat' => $s($b['cat'] ?? '', 60), 'name' => $s($b['name'] ?? '', 100), 'start' => $t($b['start'] ?? null), 'end' => $t($b['end'] ?? null), 'attended' => isset($b['attended']) ? (bool) $b['attended'] : null, 'checkin' => $t($b['checkin'] ?? null)], array_slice(array_filter((array) ($p['bookings'] ?? []), 'is_array'), -20))),
             'jobs' => array_values(array_map(fn($j) => ['done' => $t($j['done'] ?? null), 'kind' => $s($j['kind'] ?? '', 40), 'owed' => !empty($j['owed']),
                 'no' => array_values(array_map(fn($n) => ['k' => $s($n['k'] ?? '', 40), 'why' => $s($n['why'] ?? '', 120)], array_slice(array_filter((array) ($j['no'] ?? []), 'is_array'), 0, 8)))], array_slice(array_filter((array) ($p['jobs'] ?? []), 'is_array'), -20))),
             'birth_month' => ($m = (int) ($p['birth_month'] ?? 0)) >= 1 && $m <= 12 ? $m : null,
@@ -80,7 +80,10 @@ function oaMergePeople(array $old, array $new): array {
         if (!$skeleton) foreach ($p as $k => $v) if (!in_array($k, ['checkins', 'bookings', 'jobs', 'checkins_before'], true) && $v !== '' && $v !== null && $v !== []) $o[$k] = $v;
         /* never lowered: a source that does not count earlier visits (the daily roster sends 0) must not make a regular look like a first-timer */
         $o['checkins_before'] = max((int) ($o['checkins_before'] ?? 0), (int) ($p['checkins_before'] ?? 0));
-        foreach (['checkins', 'bookings', 'jobs'] as $k) { $all = array_merge((array) ($o[$k] ?? []), (array) ($p[$k] ?? [])); $u = []; foreach ($all as $x) $u[json_encode($x)] = $x; $o[$k] = array_slice(array_values($u), -60); }
+        foreach (['checkins', 'jobs'] as $k) { $all = array_merge((array) ($o[$k] ?? []), (array) ($p[$k] ?? [])); $u = []; foreach ($all as $x) $u[json_encode($x)] = $x; $o[$k] = array_slice(array_values($u), -60); }
+        /* a class booking is one class (category + start): a later poll fills in what it now knows (attended, the check-in time, the name), never blanks it */
+        $u = []; foreach (array_merge((array) ($o['bookings'] ?? []), (array) ($p['bookings'] ?? [])) as $x) { $bk = ($x['cat'] ?? '') . '|' . ($x['start'] ?? ''); $u[$bk] = isset($u[$bk]) ? array_replace($u[$bk], array_filter((array) $x, fn($v) => $v !== null && $v !== '')) : (array) $x; }
+        $o['bookings'] = array_slice(array_values($u), -60);
         $o['seen'] = obNow(); $by[$id] = $o;
     }
     return array_values(array_filter($by, fn($p) => (int) ($p['seen'] ?? 0) >= obNow() - 45 * OB_DAY));
