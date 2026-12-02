@@ -2684,6 +2684,45 @@ try {
     await a('bookset', { on: wasOn }); msConnect();   /* as it was before this part (the calendar stays off) */
     globalThis.__CAL = { pq, sat, SC };
   } catch (e) { failN++; console.log('  FAIL Scott’s calendar threw: ' + e.stack); }
+  /* ---- Local advertisers (2026-12-02, Brandon via Matthew: reach the businesses already marketing locally). Claire's research and outreach
+     accounts add a company with where we saw it; onto the card already there when there is one; Hot and Warm until someone reaches them. ---- */
+  console.log('Local advertisers');
+  try {
+    const RS = addAccount('Ad Research', 'research'), rs = client(); await rs('signin', { code: RS });
+    const OS = addAccount('Ad Outreach', 'outreach'), os = client(); await os('signin', { code: OS });
+    const DAY = (n) => later(-n), base = { type: 'meta', link: 'https://www.facebook.com/ads/library/?id=123', date: DAY(2) };
+    let r = await rs('adseen', { name: 'Briargate Smiles Dental', kind: 'Dentist', site: 'briargatesmiles.example', phone: '719-555-8461', email: 'info@briargatesmiles.example', ...base });
+    let D = await a('data'), A = D.sponsor.recs.find((x) => x.id === r.id);
+    ok(r.ok && r.new && A && A.list === 'ads' && A.name === 'Briargate Smiles Dental' && A.owner === '' && A.site === 'https://briargatesmiles.example' && A.seen.length === 1 && A.seen[0].type === 'meta' && A.seen[0].by === 'Ad Research' && A.stage === 'new', 'Claire’s research account adds a local advertiser: a new card on Local advertisers, nobody owns it, where we saw it on the card');
+    ok((A.people || []).some((p) => p.email === 'info@briargatesmiles.example'), 'the general email is on the card (business contacts only: no name)');
+    r = await rs('adseen', { name: 'Briargate Smiles Dental', ...base }); ok(r.ok && r.dup && !r.new, 'the same sighting again is kept once');
+    r = await os('adseen', { name: 'BRIARGATE SMILES DENTAL, LLC', type: 'gazette', note: 'Gazette, Nov 30, page 4', date: DAY(20) });
+    D = await a('data'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
+    ok(r.ok && r.merged && !r.new && r.id === A.id && A.seen.length === 2 && D.sponsor.recs.filter((x) => /Briargate Smiles/i.test(x.name)).length === 1, 'the outreach account adds the same company by another name: the source goes onto that card, no new card');
+    /* an existing desk company (seen by its phone): the source on its card */
+    const EX = LOC[146];
+    r = await rs('adseen', { name: EX.name + ' Inc', type: 'sponsor', link: 'https://www.example.org/sponsors', date: DAY(40) });
+    D = await a('data'); const EXR = D.sponsor.recs.find((x) => x.id === EX.id);
+    ok(r.ok && r.id === EX.id && EXR.list !== 'ads' && EXR.seen.length === 1 && EXR.seen[0].type === 'sponsor', 'a company already on the desk (another list): the sighting goes onto its card');
+    r = await b('adseen', { id: EX.id, type: 'radio', note: 'KRDO, morning show', date: DAY(1) }); ok(r.ok && (await b('data')).sponsor.recs.find((x) => x.id === EX.id).seen.length === 2, 'a seller adds where else on the card');
+    /* refusals */
+    ok(/Pick where you saw them/.test((await rs('adseen', { name: 'X Co', type: 'tv', date: DAY(1), note: 'x' })).error) && /link where you saw it, or a short note/.test((await rs('adseen', { name: 'X Co', type: 'meta', date: DAY(1) })).error)
+      && /the day you saw it/.test((await rs('adseen', { name: 'X Co', type: 'meta', note: 'x', date: later(2) })).error) && /http/.test((await rs('adseen', { name: 'X Co', type: 'meta', link: 'javascript:alert(1)', date: DAY(1) })).error)
+      && /company name/.test((await rs('adseen', { type: 'meta', note: 'x', date: DAY(1) })).error), 'refused: an unknown type, no link or note, a day ahead, a link that is not a web address, no name');
+    ok((await cc('adseen', { name: 'Check Co', ...base }))._status === 403 && (await rs('add', { world: 'sponsor', name: 'Not Allowed Co' }))._status === 403, 'Claude Check adds nothing; the research account still can’t use Add a company');
+    /* Warm and Hot */
+    const warm = await rs('adseen', { name: 'Pikes Peak Paws Grooming', type: 'mailer', note: 'Postcard, Briargate', date: DAY(30) });
+    const hotS = await rs('adseen', { name: 'Garden of the Gods Credit Union', type: 'sponsor', link: 'https://www.example.org/5k-sponsors', date: DAY(60) });
+    const hotN = await rs('adseen', { name: 'Fresh Coat Painters Springs', type: 'nextdoor', note: 'Nextdoor ad, Northgate', date: DAY(3) });
+    ok(warm.new && hotS.new && hotN.new, 'three more (for Hot and Warm below)');
+    /* the source: auto hook (no collector yet): the same path, marked auto */
+    const auto = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'adseen-auto'], { encoding: 'utf8', env, input: JSON.stringify([{ name: 'Auto Radio Advertiser Co', type: 'radio', note: 'KKFM ad list', date: DAY(5) }, { name: 'Briargate Smiles Dental', type: 'billboard', note: 'I-25 at Briargate', date: DAY(8) }, { name: 'Bad', type: 'tv', date: DAY(1) }]) }));
+    D = await a('data'); const AR = D.sponsor.recs.find((x) => x.name === 'Auto Radio Advertiser Co'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
+    ok(auto.ok && auto.rows[0].new && auto.rows[1].merged && auto.rows[2].ok === false && AR && AR.seen[0].auto === 1 && AR.seen[0].by === 'Local advertisers (auto)' && A.seen.length === 3, 'php desk.php adseen-auto: the hook for collectors later (same rules, onto existing cards, marked auto)');
+    const dry = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'adseen-auto', '--dry-run'], { encoding: 'utf8', env, input: JSON.stringify([{ name: 'Dry Run Only Co', type: 'radio', note: 'x', date: DAY(1) }]) }));
+    ok(dry.dry && dry.rows[0].new && !(await a('data')).sponsor.recs.some((x) => x.name === 'Dry Run Only Co'), '--dry-run adds nothing');
+    globalThis.__ADS = { warm: warm.id, hotS: hotS.id, hotN: hotN.id, brig: A.id, RS };
+  } catch (e) { failN++; console.log('  FAIL Local advertisers threw: ' + e.stack); }
   /* ---- the screens ---- */
   console.log('The screens');
   const CPORT = 9300 + Math.floor(Math.random() * 300);
@@ -2729,7 +2768,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-02.3' && old !== pg, 'the build stamp is 2026-12-02.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-02.4' && old !== pg, 'the build stamp is 2026-12-02.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -2846,7 +2885,7 @@ try {
   await click('.detail .close');
   /* board */
   await click('.controls [data-view="board"]');
-  ok(await jsUntil(`[...document.querySelectorAll('.bhead b')].map(b=>b.textContent).join('|')==='Called|Left voicemail|Emailed|Texted|Meeting / tour booked|Proposal sent|Signed|Not now'`), 'Board: a column per stage past To contact');
+  ok(await jsUntil(`[...document.querySelectorAll('.bhead b')].map(b=>b.textContent).join('|').replace(/^Hot\\|Warm\\|/,'')==='Called|Left voicemail|Emailed|Texted|Meeting / tour booked|Proposal sent|Signed|Not now'`), 'Board: a column per stage past To contact (after Hot and Warm, when there are local advertisers nobody has reached: 2 Dec)' + ' ' + await js(`[...document.querySelectorAll('.bhead b')].map(b=>b.textContent).join('|')`));
   await shot('desk-board.png');
   await click('.controls [data-view="list"]'); await stage('all');
   /* Companies (now the list chips on Leads) */
@@ -4013,7 +4052,7 @@ try {
     await goHash('#sponsor/inbox/removed'); ok(await jsUntil(`[...document.querySelectorAll('.inrow .tag[data-ndr]')].length>=2`), 'Removed: the bounces the check filed, each saying which address bounced');
     /* 4: the board's columns */
     await js(`localStorage.setItem('peakdesk.leadsview','board')`); await goHash('#sponsor/leads/all'); await sleep(600);
-    ok(await jsUntil(`document.querySelectorAll('.board2 .bcol').length===8&&[...document.querySelectorAll('.board2 .bcol')].every(c=>c.classList.contains('shut'))`), 'Board: a column a stage, each closed to start');
+    ok(await jsUntil(`document.querySelectorAll('.board2 .bcol:not(.bheat)').length===8&&[...document.querySelectorAll('.board2 .bcol')].every(c=>c.classList.contains('shut'))`), 'Board: a column a stage (after Hot and Warm when there are any), each closed to start');
     const big = await js(`(()=>{const c=[...document.querySelectorAll('.board2 .bcol')].sort((a,b)=>parseInt(b.querySelector('.bhn').textContent)-parseInt(a.querySelector('.bhn').textContent))[0];return c.getAttribute('data-st')})()`);
     await click(`.board2 .bcol[data-st="${big}"] .bhead`, 500);
     ok(await jsUntil(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="${big}"]'),n=parseInt(c.querySelector('.bhn').textContent);return !c.classList.contains('shut')&&c.querySelectorAll('.bcard').length===Math.min(10,n)&&(n<=10||!!c.querySelector('[data-act="bmore"]'))&&!!c.querySelector('.bq')&&!!c.querySelector('.bf1')})()`), 'a column opened: at most 10, what needs doing first, Show more, its own search and filters');
@@ -4089,6 +4128,47 @@ try {
     await send('Page.navigate', { url: ORIGIN + '/#sponsor/today' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the desk'); await sleep(400);
     await a('bookset', { on: wasOn, cal: { on: false, name: 'Scott Wilson', email: SC } }); msConnect();
   } catch (e) { failN++; console.log('  FAIL Scott’s calendar on the screen threw: ' + e.stack); }
+  /* ---- Local advertisers on the screen (2026-12-02): Hot and Warm on the Leads board, Where we saw them on a card, Claire's + Local
+     advertiser. Pictures into reviews/2026-12-02-local-advertisers/ ---- */
+  try {
+    console.log('Local advertisers on the screen');
+    const RA = join(ROOT, '..', '..', 'reviews', '2026-12-02-local-advertisers'); mkdirSync(RA, { recursive: true });
+    const shotA = async (n) => writeFileSync(join(RA, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const signA = async (code, label) => { await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out (' + label + ')');
+      await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(500); };
+    const themeA = async (m) => { await js(`(()=>{localStorage.setItem('peakdesk.theme','${m}');window.__lookApply&&window.__lookApply();return 1})()`); await sleep(200); };
+    const AD = globalThis.__ADS || {};
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await signA(SELLER, 'the seller (local advertisers)'); await themeA('dark');
+    await js(`localStorage.setItem('peakdesk.leadsview','board')`); await goHash('#sponsor/leads/all'); await sleep(600);
+    const colIds = (k) => js(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="${k}"]');if(!c)return null;if(c.classList.contains('shut'))c.querySelector('.bhead').click();return [...c.querySelectorAll('.bcard')].map(x=>x.getAttribute('data-id'))})()`);
+    let hot = await colIds('hot'), warm = await colIds('warm');
+    ok(Array.isArray(hot) && Array.isArray(warm) && hot.includes(AD.hotS) && hot.includes(AD.hotN) && hot.includes(AD.brig) && warm.includes(AD.warm) && !hot.includes(AD.warm), 'the Leads board: Hot (sponsors something, seen in 2+ places, or in the last 7 days) and Warm (one place) come first');
+    ok(await js(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="hot"] .bcard[data-id="${AD.hotS}"]');return !!c&&/Seen: Sponsors something local \\(/.test(c.textContent)})()`) && await js(`document.querySelectorAll('.board2 .bcol').length>0&&document.querySelectorAll('.board2 .bcol')[0].getAttribute('data-st')==='hot'&&document.querySelectorAll('.board2 .bcol')[1].getAttribute('data-st')==='warm'`), 'each card shows "Seen: <where> (<day>)" lines');
+    await js(`window.scrollTo(0,0)`); await shotA('computer-1440-dark-board-hot-warm.png');
+    await themeA('light'); await shotA('computer-1440-light-board-hot-warm.png'); await themeA('dark');
+    /* a card: Where we saw them */
+    await js(`(()=>{const c=document.querySelector('.board2 .bcard[data-id="${AD.brig}"]');if(c)c.click();return 1})()`); await sleep(700);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.detail .seensec');return !!s&&s.querySelectorAll('.seenrow').length===3&&/Hot/.test(s.querySelector('h3').textContent)&&/Seen: The Gazette/.test(s.textContent)&&/· auto/.test(s.textContent)})()`), 'the card: Where we saw them (three lines, Hot, the auto one marked)');
+    await js(`document.querySelector('.detail .seensec').scrollIntoView({block:'center'})`); await sleep(200); await shotA('computer-1440-dark-card-where-we-saw-them.png');
+    /* reached: it moves to the usual columns */
+    ok((await b('touch', { world: 'sponsor', id: AD.warm, m: 'call', out: 'noanswer' })).ok, 'a seller calls the Warm one');
+    await goHash('#sponsor/leads/all'); await sleep(600); warm = await colIds('warm'); const called = await colIds('called');
+    ok(!(warm || []).includes(AD.warm) && (called || []).includes(AD.warm), 'once reached it leaves Warm for Called');
+    /* Claire: + Local advertiser */
+    await signA(AD.RS, 'Claire (research)'); await goHash('#sponsor/leads/ads'); await sleep(600);
+    ok(await jsUntil(`!!document.querySelector('[data-act="adform"]')&&!document.querySelector('[data-act="add"]')`), 'Claire’s account: + Local advertiser on Leads (and still no Add a company)');
+    await js(`document.querySelector('[data-act="adform"]').click()`); await sleep(400);
+    await js(`(()=>{const c=document.querySelector('.adcard');const set=(s,v)=>{const i=c.querySelector(s);i.value=v;i.dispatchEvent(new Event('input'));};set('.adname','Northgate Auto Spa');set('.adkind','Car wash');set('.adsite','northgateautospa.example');set('.adphone','719-555-0177');set('.adnote','Indy, Nov 26 issue, half page');const t=c.querySelector('.adtype');t.value='indy';return 1})()`);
+    await sleep(200); await shotA('computer-1440-dark-claire-add-local-advertiser.png');
+    await js(`document.querySelector('[data-act="adsave"]').click()`); await sleep(1500);
+    const NA = (await a('data')).sponsor.recs.find((x) => x.name === 'Northgate Auto Spa');
+    ok(!!NA && NA.list === 'ads' && NA.seen[0].type === 'indy' && NA.seen[0].by === 'Ad Research', 'her form adds it to Local advertisers with where she saw it');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
+    await goHash('#sponsor/leads/ads'); await sleep(600); await js(`window.scrollTo(0,0)`); await shotA('phone-390-dark-claire-local-advertisers.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+    await js(`localStorage.removeItem('peakdesk.leadsview')`);
+  } catch (e) { failN++; console.log('  FAIL Local advertisers on the screen threw: ' + e.stack); }
   /* before/after screenshots of the redesign (2026-11-25): DESK_SHOTS=before|after, as Matthew (his page has every tab) */
   if (process.env.DESK_SHOTS && globalThis.__ML) {
     const SM = process.env.DESK_SHOTS, MMc = globalThis.__ML.MM;

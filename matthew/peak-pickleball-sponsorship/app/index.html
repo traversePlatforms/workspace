@@ -449,6 +449,10 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dpaybox .seg{justify-content:center}.dpaybox .seg button{min-height:48px}.dpaybox select{min-height:48px;width:100%;margin:6px 0 12px;background:#fff;color:#111;border:1px solid #999;border-radius:9px;padding:8px;font-size:16px}.dpaybox .lab{color:#444;text-align:left}
 .dsigbox img{max-width:340px;max-height:130px;display:block;border-bottom:1px solid #999;margin-bottom:6px;background:#fff}
 .dwaits{border-color:var(--warn);margin-bottom:12px}.dwaits h3{color:var(--warn)}.dwaits .nrow{flex-wrap:wrap}
+.seensec .seenrow{font-size:13.5px;margin:4px 0;line-height:1.45}.seensec .seenrow small{color:var(--soft)}.seensec .seenform{margin-top:8px}.seensec .seenform .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tag.heat{margin-left:8px;font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:700}.tag.heat.hot{background:rgba(239,68,68,.18);color:#f87171}.tag.heat.warm{background:rgba(245,158,11,.18);color:#f59e0b}
+html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.light .tag.heat.warm,[data-theme="light"] .tag.heat.warm{color:#92400e}
+.bcard .bseen{display:block;font-size:11.5px;color:var(--soft);margin-top:2px}.adcard .form>input{margin-bottom:6px}.adcard .seenform .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .calwarn{border-color:var(--warn);margin-bottom:12px}.calwarn h3{color:var(--warn)}.calwarn p{margin:4px 0 0}.bkcal{margin:6px 0 4px;padding:10px 12px;border:1px solid var(--line,#ccc);border-radius:10px}.bkcal .tmline{margin-top:8px}
 .dcrow{display:grid;grid-template-columns:30px minmax(130px,2fr) minmax(80px,1fr) 78px 78px 78px 44px;gap:6px;align-items:center;margin:4px 0}.dcrow input{width:100%;padding:7px;border-radius:8px;background:var(--bg);border:1px solid var(--line);color:var(--ink);min-height:40px}.dcrow input[type=checkbox]{width:20px;height:20px;min-height:0}.dchead{font-size:11.5px;color:var(--soft);font-weight:650}
 @media (max-width:640px){.dcrow{grid-template-columns:28px minmax(0,1fr) 64px 64px 44px}.dcrow>:nth-child(3),.dcrow>:nth-child(5){display:none}}
@@ -730,7 +734,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-02.3';
+  var BUILD = '2026-12-02.4';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -877,7 +881,21 @@ body:has(.sheet.dealb) .jvfab{display:none}
   var hasMail = function (r) { return (r.people || []).some(function (c) { return c.email; }) || found(r, 'emails').length > 0; };
   var hasPhone = function (r) { return !!r.phone || (r.people || []).some(function (c) { return c.phone; }) || found(r, 'phones').length > 0; };
   var milesOf = function (r) { return r.miles != null ? r.miles : (r.scan && r.scan.miles != null ? r.scan.miles : null); };
-  var LISTNAME = { 'new': 'New lead', renew: 'Peak sponsor', local: 'Local business', added: 'Added on the desk', batch2: 'Batch 2 (Dec)' };
+  var LISTNAME = { 'new': 'New lead', renew: 'Peak sponsor', local: 'Local business', added: 'Added on the desk', batch2: 'Batch 2 (Dec)', ads: 'Local advertisers' };
+  /* Local advertisers (2026-12-02, Brandon via Matthew: reach the businesses already marketing locally). Where we saw them: the types (the
+     server's AD_SRC), Hot or Warm while nobody has reached them yet. Hot: sponsors something local, or seen in 2+ kinds of places, or seen in
+     the last 7 days. Warm: one place. Once anyone logs a touch the card moves on to the usual columns. */
+  var AD_SRC = [['sponsor', 'Sponsors something local'], ['meta', 'Meta ad (Facebook or Instagram)'], ['google', 'Google ad'], ['gazette', 'The Gazette'], ['indy', 'The Indy'], ['mag', 'Senior News or a neighbourhood magazine'], ['mailer', 'A mailer'], ['nextdoor', 'Nextdoor'], ['radio', 'Radio'], ['billboard', 'A billboard'], ['chamber', 'Chamber directory']];
+  var adName = function (t) { var x = AD_SRC.filter(function (a) { return a[0] === t; })[0]; return x ? x[1] : t; };
+  var adDay = function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' }) : d; };
+  var adLine = function (x) { return 'Seen: ' + adName(x.type) + ' (' + adDay(x.date) + ')' + (x.auto ? ' · auto' : ''); };
+  var adHeat = function (r) {
+    var L = r.seen || []; if (!L.length || r.stage !== 'new') return '';
+    var types = {}, week = new Date(Date.now() - 7 * 86400000), wk = week.getFullYear() + '-' + String(week.getMonth() + 1).padStart(2, '0') + '-' + String(week.getDate()).padStart(2, '0');
+    L.forEach(function (x) { types[x.type] = 1; });
+    return types.sponsor || Object.keys(types).length >= 2 || L.some(function (x) { return x.date >= wk; }) ? 'hot' : 'warm';
+  };
+  var adWhy = function (r) { var L = r.seen || [], t = {}; L.forEach(function (x) { t[x.type] = 1; }); return t.sponsor ? 'sponsors something local' : Object.keys(t).length >= 2 ? 'seen in ' + Object.keys(t).length + ' places' : 'seen in the last 7 days'; };
   var secOf = function (r) { return r.list === 'renew' ? 'peak' : r.list || 'local'; };
   /* who a call reaches first (2026-10-21): direct to a good person, a small organisation's main line, a front desk, then email only */
   var grp = function (r) { return r.callTier === 1 ? 6 : r.callTier === 2 ? 5 : r.callTier === 3 ? 4 : (r.callTier ? 0 : hasPhone(r) && hasMail(r) ? 3 : hasPhone(r) ? 2 : 0) + (hasMail(r) ? 1 : 0); };
@@ -990,7 +1008,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   var MYDESC = 'Mine: replies to your own emails (the Peak email blasts and the desk emails you sent yourself), for you alone: nobody else on the desk sees them, here, in the Inbox or on a card. Each one says which email it answered and when that went. Reply goes from Peak Partnerships in the same thread. Outcome is your dated record of how it stands. Send to the Inbox hands one to the team (one person, or anyone), with a note; later emails in that thread go there too, and Bring back returns it while nobody has replied to it.';
   var INSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['other', 'Other'], ['removed', 'Removed'], ['mine', 'Mine']];
   var SUBS = {
-    sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['added', 'Added'], ['removed', 'Removed']],
+    sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['ads', 'Local advertisers'], ['added', 'Added'], ['removed', 'Removed']],
       more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['dealset', 'Proposals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
     expo: { inbox: INSUBS, leads: [['all', 'All'], ['removed', 'Removed']],
       more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] }
@@ -1149,6 +1167,8 @@ body:has(.sheet.dealb) .jvfab{display:none}
     var sd = el('p', 'sdesc', desc); infoBtn(top, sd);
     if (S.tab === 'leads' && !research()) { var aw = isX() ? 'Add an expo lead' : 'Add a company', add = el('button', 'btn ghost small addbtn'); add.type = 'button'; add.setAttribute('aria-label', aw); add.title = aw; add.setAttribute('data-act', 'add');
       add.appendChild(el('span', 'addp', '+')); add.appendChild(el('span', 'addt', ' ' + aw)); add.addEventListener('click', isX() ? expoAddForm : addForm); top.appendChild(add); }   /* 30 Nov (P2): a + by the title on a phone, the words on a computer */
+    if (S.tab === 'leads' && !isX() && !readOnly() && !expoOnly()) { var ad = el('button', 'btn ghost small addbtn adbtn'); ad.type = 'button'; ad.setAttribute('data-act', 'adform'); ad.setAttribute('aria-label', 'Add a local advertiser'); ad.title = 'Add a local advertiser (where we saw them advertising)';
+      ad.appendChild(el('span', 'addp', '+')); ad.appendChild(el('span', 'addt', ' Local advertiser')); ad.addEventListener('click', adForm); top.appendChild(ad); }   /* Local advertisers (2 Dec): Claire's research and outreach accounts too */
     h.appendChild(top); h.appendChild(sd);
     var L = subList(S.tab);
     if (L && S.tab !== 'more' && S.tab !== 'me') {
@@ -1489,12 +1509,16 @@ body:has(.sheet.dealb) .jvfab{display:none}
   };
   function drawBoard(into, R) {
     var b = el('div', 'board board2'); S.bcol = S.bcol || {};
-    W().path.slice(1).concat(['notnow']).forEach(function (k) {
-      var all = R.filter(function (r) { return r.stage === k; }).sort(needsFirst);
+    var heatCols = !isX() && R.some(function (r) { return adHeat(r); }) ? ['hot', 'warm'] : [];
+    var heatSort = function (a, c) { var la = (a.seen || []).length, lc = (c.seen || []).length; var da = (a.seen || []).reduce(function (m, x) { return x.date > m ? x.date : m; }, ''), dc = (c.seen || []).reduce(function (m, x) { return x.date > m ? x.date : m; }, ''); return lc - la || dc.localeCompare(da) || a.name.localeCompare(c.name); };
+    heatCols.concat(W().path.slice(1), ['notnow']).forEach(function (k) {
+      var hk = k === 'hot' || k === 'warm';
+      var all = hk ? R.filter(function (r) { return adHeat(r) === k; }).sort(heatSort) : R.filter(function (r) { return r.stage === k; }).sort(needsFirst);
       var val = all.reduce(function (n, r) { return n + valueOf(r); }, 0), due = all.filter(isDue).length, late = all.filter(isLate).length;
       var key = S.world + '.' + k, F = S.bcol[key] || (S.bcol[key] = { q: '', f: '', k: '', n: BCOL_N });
-      var col = el('div', 'bcol h-' + (HUEOF[k] || 'slate')); col.setAttribute('data-st', k);
-      var h = el('div', 'bhead'); h.appendChild(el('b', null, STN(k))); var hn = el('span', 'bhn', String(all.length)); h.appendChild(hn);
+      var col = el('div', 'bcol h-' + (k === 'hot' ? 'red' : k === 'warm' ? 'amber' : HUEOF[k] || 'slate') + (hk ? ' bheat' : '')); col.setAttribute('data-st', k);
+      var h = el('div', 'bhead'); h.appendChild(el('b', null, k === 'hot' ? 'Hot' : k === 'warm' ? 'Warm' : STN(k))); var hn = el('span', 'bhn', String(all.length)); h.appendChild(hn);
+      if (hk) h.title = k === 'hot' ? 'Local advertisers nobody has reached yet: sponsors something local, seen in 2+ places, or seen in the last 7 days' : 'Local advertisers nobody has reached yet, seen in one place';
       if (val) h.appendChild(el('span', 'bval', money(val)));
       if (due) { var hd = el('span', 'bdue' + (late ? ' late' : ''), due + ' due'); hd.title = (late ? late + ' late, ' : '') + due + ' follow-ups due'; h.appendChild(hd); }
       col.appendChild(h);
@@ -1518,6 +1542,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
             var c = el('div', 'bcard bc2' + (S.sel === r.id ? ' on' : '') + (isLate(r) ? ' late' : isDue(r) ? ' due' : '')); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('data-id', r.id);
             var l1 = el('div', 'bl1'); l1.appendChild(el('b', null, r.name)); l1.appendChild(avatar(r.owner)); c.appendChild(l1);
             var de = dueEl(r), l2 = el('div', 'bl2'); if (de) l2.appendChild(de); l2.appendChild(el('small', 'lc', r.last ? lastShort(r.last) : 'Not contacted yet')); c.appendChild(l2);
+            if (hk) (r.seen || []).slice().sort(function (a, c2) { return c2.date.localeCompare(a.date); }).slice(0, 3).forEach(function (x) { c.appendChild(el('small', 'bseen', adLine(x))); });
             var open = function () { if (!S.sel) S.listY = window.scrollY; S.sel = r.id; draw(); };
             c.addEventListener('click', open); c.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target === c) open(); });
             lst.appendChild(c);
@@ -1536,7 +1561,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     });
     into.appendChild(b);
     var n0 = R.filter(function (r) { return r.stage === 'new'; }).length, nl = R.filter(function (r) { return r.stage === 'lost'; }).length;
-    var p = el('p', 'bnote', n0 + ' still to contact' + (nl ? ' · ' + nl + ' lost' : '') + '. Tap a column to open it (it stays open for you); each shows ' + BCOL_N + ' at a time, what needs doing first. Open a card to log a touch or move it.'); into.appendChild(p);
+    var p = el('p', 'bnote', n0 + ' still to contact' + (nl ? ' · ' + nl + ' lost' : '') + (heatCols.length ? '. Hot and Warm: local advertisers nobody has reached yet (Hot: sponsors something local, seen in 2+ places, or in the last 7 days); a touch moves them on' : '') + '. Tap a column to open it (it stays open for you); each shows ' + BCOL_N + ' at a time, what needs doing first. Open a card to log a touch or move it.'); into.appendChild(p);
   }
   /* ---- Leads (2026-11-25): the old Pipeline and Companies (Organisations) in one place. One search, the list chips (under the title),
      stage chips, List or Board; Filters (whose, sort, last contacted, and on the Expo leads category and priority) behind one button.
@@ -1680,6 +1705,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
       pn.textContent = (me() === PE_OWNER ? 'You already emailed them' : 'Matthew already emailed them') + ' (automatic email) on ' + when(peT.when) + (sm ? ', “' + sm[1] + '”' : '') + (peT.to ? ', to ' + peT.to : '') + '. Don’t email them again unless they reply; if you call, you can mention it.' + (ownOpen(r.owner) && me() !== PE_OWNER && W().owners.indexOf(me()) >= 0 ? ' Nobody has taken it on: your call, text or tour makes it yours.' : '');
       d.appendChild(pn); }   /* 23 Nov */
     if (X) d.appendChild(eventsSec(r));
+    if (!X && ((r.seen || []).length || r.list === 'ads')) d.appendChild(seenSec(r));   /* Local advertisers (2 Dec) */
     if (research()) {   /* the research account (2026-11-21): who to reach, the look-up, what she found and where; nothing that reaches anyone */
       d.appendChild(contactsSec(r));
       if (outreach()) { d.appendChild(outreachSec(r)); if (!r.olock) d.appendChild(fsec(followSec(r), 'follow', false)); }
@@ -2502,6 +2528,55 @@ body:has(.sheet.dealb) .jvfab{display:none}
       else { var s = j.scan; toast(!s.site ? 'Checked the phone’s source page' : !s.ok ? 'Their website could not be read: ' + s.err : 'Found ' + plural(s.phones.length, 'phone') + ', ' + plural(s.emails.length, 'email') + (s.addr ? ' and the address' : '')); }
       load(null, true);
     }).catch(function () { toast('No connection.'); if (btn) btn.disabled = false; });
+  }
+
+  /* ---- Local advertisers (2026-12-02): where we saw them, on the card, and the form that adds one ---- */
+  function seenSec(r) {
+    var s = el('div', 'card seensec'); s.setAttribute('data-seen', String((r.seen || []).length)); var ht = adHeat(r);
+    var h = el('h3', null, 'Where we saw them'); if (ht) { var hb = el('span', 'tag heat ' + ht, ht === 'hot' ? 'Hot' : 'Warm'); hb.title = ht === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; h.appendChild(hb); } s.appendChild(h);
+    (r.seen || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).forEach(function (x) {
+      var row = el('div', 'seenrow'); row.appendChild(el('b', null, adLine(x)));
+      if (x.link) { var a = el('a', null, x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)); a.href = x.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; row.appendChild(document.createTextNode(' · ')); row.appendChild(a); }
+      if (x.note) row.appendChild(document.createTextNode(' · ' + x.note));
+      row.appendChild(el('small', null, ' · ' + whoFull(x.by) + ', ' + ago(x.at))); s.appendChild(row);
+    });
+    if (!(r.seen || []).length) s.appendChild(el('div', 'fuhint', 'No sighting written down yet.'));
+    if (!readOnly()) { var more = el('button', 'lnk', '+ Where else we saw them'); more.type = 'button'; more.setAttribute('data-act', 'seenadd'); more.addEventListener('click', function () { more.remove(); s.appendChild(seenFields(function (v) { return save('adseen', Object.assign({ id: r.id }, v), 'Added where we saw them'); })); }); s.appendChild(more); }
+    return s;
+  }
+  /* the three "Where we saw them" fields (type, link or note, the day) and an Add button; go(values) returns the save's promise */
+  function seenFields(go, withBtn) {
+    var f = el('div', 'form seenform'), ty = el('select'), lk = el('input'), nt = el('input'), dt = el('input');
+    ty.className = 'adtype'; ty.setAttribute('aria-label', 'Where we saw them'); var o0 = el('option', null, 'Where we saw them…'); o0.value = ''; ty.appendChild(o0);
+    AD_SRC.forEach(function (a) { var o = el('option', null, a[1]); o.value = a[0]; ty.appendChild(o); });
+    lk.className = 'adlink'; lk.type = 'url'; lk.placeholder = 'The link (the ad, the sponsor page, the e-edition page)'; lk.setAttribute('aria-label', 'Link');
+    nt.className = 'adnote'; nt.maxLength = 300; nt.placeholder = 'Or a note (like "Gazette, Nov 30, page 4", "KRDO radio, morning")'; nt.setAttribute('aria-label', 'Note');
+    dt.className = 'addate'; dt.type = 'date'; dt.value = today(); dt.max = today(); dt.setAttribute('aria-label', 'The day we saw it');
+    var two = el('div', 'two'); var lab = function (t, e) { var d = el('div'); d.appendChild(el('label', 'lab', t)); d.appendChild(e); return d; };
+    f.appendChild(lab('Where we saw them', ty)); two.appendChild(lab('Link', lk)); two.appendChild(lab('The day we saw it', dt)); f.appendChild(two); f.appendChild(lab('Or a note', nt));
+    f._vals = function () { return { type: ty.value, link: lk.value.trim(), note: nt.value.trim(), date: dt.value }; };
+    if (withBtn !== false) { var b = el('button', 'btn small', 'Add'); b.type = 'button'; b.setAttribute('data-act', 'seensave'); b.addEventListener('click', function () { b.disabled = true; var p = go(f._vals()); if (p && p.then) p.then(function () { b.disabled = false; }); else b.disabled = false; }); f.appendChild(b); }
+    return f;
+  }
+  function adForm() {
+    var old = main.querySelector('.addcard'); if (old) { old.remove(); return; }
+    var c = el('div', 'card addcard adcard'); c.appendChild(el('h3', null, 'Add a local advertiser'));
+    c.appendChild(el('p', 'soft', 'A business you saw advertising or sponsoring around Colorado Springs. Business details only: the company’s own website, main phone and general email, never a person’s. If it is already on the desk, where you saw it goes onto that card.'));
+    var f = el('div', 'form'); c.appendChild(f);
+    var n = el('input'), k = el('input'), s2 = el('input'), p = el('input'), e = el('input'); n.placeholder = 'Company name'; k.placeholder = 'Kind (e.g. Dentist, Car dealer)'; s2.placeholder = 'Website'; p.placeholder = 'Main phone'; e.placeholder = 'General email (info@, hello@)'; e.type = 'email';
+    n.className = 'adname'; s2.className = 'adsite'; p.className = 'adphone'; e.className = 'ademail'; k.className = 'adkind';
+    [n, k, s2, p, e].forEach(function (x) { x.setAttribute('aria-label', x.placeholder); f.appendChild(x); });
+    var sf = seenFields(null, false); f.appendChild(sf);
+    var b = el('button', 'btn small', 'Add'); b.type = 'button'; b.setAttribute('data-act', 'adsave'); f.appendChild(b);
+    b.addEventListener('click', function () {
+      b.disabled = true;
+      api('adseen', Object.assign({ name: n.value, kind: k.value, site: s2.value, phone: p.value, email: e.value }, sf._vals())).then(function (j) {
+        b.disabled = false; if (!j.ok) { toast(j.error || 'It was not added.'); return; }
+        toast(j.dup ? 'Already written down on ' + j.name : j.new ? 'Added to Local advertisers' : 'Already on the desk: added where you saw them to ' + j.name);
+        c.remove(); S.tab = 'leads'; S.sub.sponsorleads = j.new ? 'ads' : 'all'; S.sel = j.id; remember(); load(function () { draw(); }, true);
+      }).catch(function () { b.disabled = false; toast('No connection.'); });
+    });
+    var hd = main.querySelector('.shead'); main.insertBefore(c, hd ? hd.nextSibling : main.firstChild); n.focus();
   }
 
   /* ---- adding ---- */

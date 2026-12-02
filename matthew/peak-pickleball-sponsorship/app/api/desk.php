@@ -66,13 +66,13 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-12-02.3';   /* 2 Dec night: Scott's calendar drives every booking link (Graph getSchedule free/busy, staffed hours, 15-minute gaps; Scott on the invite and his own invite; falls back to the weekly hours and tells Matthew), book-lib.php. Before: 2 Dec late: the facelift (Matthew): everything closed to start and kept per account (folds), the Inbox as conversations (our own team's email is our answer; Done shows 30 days; the bounce check), the Leads board's columns, Tours as a calendar, More for Matthew only and Your profile. Before: 2 Dec: a tour shows their calendar's answer to the invite (Confirmed, Declined, Maybe, Waiting for a reply), from the Accepted / Declined / Tentative emails on the Inbox (Matthew; tour-mail.php trRsvpSync). Before: 1 Dec night: 1 Dec night: interview confirmation emails in Hiring, and candidates' answers kept out of the shared Inbox (Cai: "can we set up an automatic email confirmation like we have with the sponsors"; desk-hiring.php). Before: 1 Dec late: the close order (pay, then the welcome package and a receipt, then Send to sign; Brandon) and the contact and owner on Add a company. Before: 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-12-02.4';   /* 2 Dec night: Local advertisers (Brandon via Matthew): Claire's accounts add a company with where we saw it (adseen, onto the card already there), Hot and Warm columns first on the Leads board until someone reaches them, php desk.php adseen-auto for collectors later. Before: 2 Dec night: Scott's calendar drives every booking link (Graph getSchedule free/busy, staffed hours, 15-minute gaps; Scott on the invite and his own invite; falls back to the weekly hours and tells Matthew), book-lib.php. Before: 2 Dec late: the facelift (Matthew): everything closed to start and kept per account (folds), the Inbox as conversations (our own team's email is our answer; Done shows 30 days; the bounce check), the Leads board's columns, Tours as a calendar, More for Matthew only and Your profile. Before: 2 Dec: a tour shows their calendar's answer to the invite (Confirmed, Declined, Maybe, Waiting for a reply), from the Accepted / Declined / Tentative emails on the Inbox (Matthew; tour-mail.php trRsvpSync). Before: 1 Dec night: 1 Dec night: interview confirmation emails in Hiring, and candidates' answers kept out of the shared Inbox (Cai: "can we set up an automatic email confirmation like we have with the sponsors"; desk-hiring.php). Before: 1 Dec late: the close order (pay, then the welcome package and a receipt, then Send to sign; Brandon) and the contact and owner on Add a company. Before: 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
 /* the fixed parts of the data, fingerprinted as one (dataSlim, 30 Nov) */
 const SEED_KEYS = ['stages', 'path', 'reach', 'starters', 'questions', 'venues', 'venueNote', 'built', 'from', 'offer', 'better'];
-const RESEARCH_OK = ['data', 'note', 'site', 'scan', 'contact', 'contactedit', 'jvlist'];
+const RESEARCH_OK = ['data', 'note', 'site', 'scan', 'contact', 'contactedit', 'jvlist', 'adseen'];   /* adseen: a local advertiser and where we saw them (2 Dec) */
 $LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 require __DIR__ . '/desk-store.php';
 if (!is_dir(DATA_DIR)) { if ($LOCAL) @mkdir(DATA_DIR, 0770, true); else { http_response_code(500); exit('{"ok":false,"error":"No data folder."}'); } }
@@ -191,6 +191,20 @@ if (PHP_SAPI === 'cli') {
     /* the calendar answers already on the Inbox onto their tours (2026-12-02): the same pass the desk makes on load; safe to run again */
     if ($cmd === 'tourrsvp') { $json(['written' => trRsvpSync(true)]); exit(0); }
     /* Scott's calendar (2026-12-02): whether the booking links can read it now (state, why, how many busy blocks; never what they are) */
+    /* Local advertisers (2026-12-02): the hook for collectors that are not built yet (radio, newspaper, sponsor pages: waiting for Matthew).
+       Reads a JSON list of sightings on stdin, [{"name", "site", "phone", "email", "kind", "type", "link", "note", "date"}, ...], and puts each
+       on the desk exactly as Claire's form does (adSeen: onto the company already there, else a new card on Local advertisers), marked
+       auto: 1, by "Local advertisers (auto)". --dry-run says what it would do. Business details only, never a person. */
+    if ($cmd === 'adseen-auto') {
+        $rows = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($rows)) { fwrite(STDERR, "a JSON list on stdin\n"); exit(2); }
+        $dry = in_array('--dry-run', $argv, true); $out = [];
+        foreach (array_slice($rows, 0, 500) as $i => $x) {
+            if (!is_array($x)) { $out[] = ['i' => $i, 'ok' => false, 'error' => 'not an object']; continue; }
+            $x['auto'] = 1; $x['dry'] = $dry;
+            try { $out[] = ['i' => $i] + withLock(fn() => adSeen($x, AD_AUTO_BY, false)); } catch (Throwable $e) { $out[] = ['i' => $i, 'ok' => false, 'error' => $e->getMessage()]; }
+        }
+        $json(['ok' => true, 'dry' => $dry, 'rows' => $out]); exit(0);
+    }
     if ($cmd === 'calcheck') { $x = bkCalState(); $json(['on' => $x['on'], 'host' => $x['name'], 'state' => $x['state'], 'why' => $x['why'], 'busyBlocks' => count($x['busy'])]); exit(0); }
     if ($cmd === 'inboxcount') { $json(inCounts() + ['myleads' => inMyCounts()]); exit(0); }
     /* the bounce check (2026-12-02, desk-inbox.php inSweep): every undeliverable notice not checked yet, now (the Inbox runs it when read) */
@@ -373,7 +387,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
         'xlead' => ['add', 'expo'], 'xdel' => ['del', 'expo'], 'xback' => ['back', 'expo']];
     $BOTH = ['touch', 'touchdel', 'stage', 'owner', 'next', 'note', 'notedel', 'contact', 'add', 'del', 'back', 'tour', 'tourdel', 'tourmove', 'tourout', 'emailed', 'emailreply', 'emailbounce',
         'dnc', 'templates', 'contactedit', 'contactdel', 'tourmail'];
-    $SPONSOR = ['site', 'scan', 'proposal', 'signed', 'sponsor', 'todo', 'tododone', 'tododel', 'packages', 'pl'];
+    $SPONSOR = ['site', 'scan', 'proposal', 'signed', 'sponsor', 'todo', 'tododone', 'tododel', 'packages', 'pl', 'adseen'];
     $legacy = isset($ALIAS[$action]);
     if ($legacy) { [$op, $w] = $ALIAS[$action]; if ($action === 'status') $body['stage'] = $body['status'] ?? ''; }
     else { $op = $action; $w = ($body['world'] ?? '') === 'expo' ? 'expo' : 'sponsor'; }
@@ -752,6 +766,45 @@ function lines($in): array {   /* package lines for a proposal or a signed deal 
 }
 function money0($v): ?int { return ($v === null || $v === '') ? null : max(0, min(10000000, (int) round((float) preg_replace('/[^\d.]/', '', (string) $v)))); }
 
+/* ---- Local advertisers (2026-12-02) ----
+   A company seen marketing locally, with where we saw it: one of AD_SRC, a link or a note, and the day. Onto the company already on the desk
+   (the same name, phone, website or email: dupesOf) when there is one, else a new card on the Local advertisers list (list "ads", nobody owns
+   it, looked up like any added company). The same sighting twice is kept once. Hot and Warm on the Leads board come from these lines.
+   $body: id (a card to add it to), or name (+ site, phone, email, kind) for one that may be new; type, link, note, date. Inside the lock. */
+function adFail(string $m, int $code, bool $http): array { if ($http) fail($m, $code); return ['ok' => false, 'error' => $m]; }
+function adSeen(array $body, string $ME, bool $http = true): array {
+    sync('sponsor', true); $X = recs('sponsor'); $now = time();
+    $type = (string) ($body['type'] ?? ''); if (!isset(AD_SRC[$type])) return adFail('Pick where you saw them.', 400, $http);
+    $link = clean($body['link'] ?? '', 400); $note = clean($body['note'] ?? '', 300); $date = (string) ($body['date'] ?? '');
+    if ($link !== '' && !preg_match('#^https?://[^\s<>"]+$#i', $link)) return adFail('The link should start with http:// or https://.', 400, $http);
+    if ($link === '' && $note === '') return adFail('Give the link where you saw it, or a short note (like "Gazette, Nov 30, page 4").', 400, $http);
+    if (!okDay($date) || $date > date('Y-m-d') || $date < date('Y-m-d', strtotime('-400 days'))) return adFail('Give the day you saw it (today or earlier, within the last year).', 400, $http);
+    $seen = ['type' => $type, 'link' => $link, 'note' => $note, 'date' => $date] + (!empty($body['auto']) ? ['auto' => 1] : []);
+    $id = (string) ($body['id'] ?? ''); $made = false; $rows = [];
+    if ($id !== '') { $R = $X[$id] ?? null; if (!$R || !empty($R['off'])) return adFail('No such company on the desk.', 404, $http); }
+    else {
+        $name = clean($body['name'] ?? '', 100); if ($name === '') return adFail('Give the company name.', 400, $http);
+        $phone = clean($body['phone'] ?? '', 40); $site = (string) ($body['site'] ?? ''); $em = clean($body['email'] ?? '', 120);
+        if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) return adFail('That email does not look right.', 400, $http);
+        $d = dupesOf($X, $name, $phone, $site, $em); $live = array_values(array_filter($d, fn($x) => !$x['removed']));
+        if ($live) $id = $live[0]['id'];
+        elseif ($d) return adFail('“' . $d[0]['name'] . '” was taken off the desk earlier. Nothing was added: ask Matthew if it should come back.', 409, $http);
+        else {
+            $site = okSite($site); if ($site !== '' && !preg_match('#^https?://#i', $site)) $site = 'https://' . $site;
+            $id = substr(sha1('ads|' . $name . '|' . microtime()), 0, 10); $made = true;
+            $rows[] = ['t' => 'lead', 'id' => $id, 'lead' => ['id' => $id, 'list' => 'ads', 'name' => $name, 'kind' => clean($body['kind'] ?? '', 60), 'score' => null, 'why' => '', 'route' => '', 'phone' => $phone, 'site' => $site, 'by' => $ME], 'by' => $ME, 'at' => $now];
+            if ($em !== '') $rows[] = ['t' => 'contact', 'id' => $id, 'contact' => ['name' => '', 'email' => $em, 'phone' => '', 'pos' => 'General email'], 'by' => $ME, 'at' => $now];
+        }
+    }
+    $R = $X[$id] ?? null; $k = adSeenKey($seen);
+    if ($R) foreach ($R['seen'] ?? [] as $y) if (adSeenKey($y) === $k) return ['ok' => true, 'id' => $id, 'new' => false, 'merged' => true, 'dup' => true, 'name' => (string) $R['name']];
+    $rows[] = ['t' => 'seen', 'id' => $id, 'seen' => $seen, 'by' => $ME, 'at' => $now];
+    if (!empty($body['dry'])) return ['ok' => true, 'id' => $made ? '' : $id, 'new' => $made, 'merged' => !$made, 'dup' => false, 'dry' => true, 'name' => $R ? (string) $R['name'] : clean($body['name'] ?? '', 100)];
+    commit('sponsor', $rows);
+    if ($made && function_exists('lkQueue')) lkQueue('sponsor', $id);   /* looked up like any added company (within about 5 minutes) */
+    return ['ok' => true, 'id' => $id, 'new' => $made, 'merged' => !$made && ($body['id'] ?? '') === '', 'dup' => false, 'name' => $R ? (string) $R['name'] : clean($body['name'] ?? '', 100)];
+}
+
 function act(string $op, string $w, array $body, string $ME, bool $legacy): array {
     sync($w, true);
     $X = recs($w); $C = W($w); $T = $C['T']; $now = time(); $id = (string) ($body['id'] ?? $body['lead'] ?? '');
@@ -766,6 +819,7 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
         $site = okSite((string) ($body['site'] ?? '')); $n = clean($body['name'] ?? '', 100);
         return ['id' => substr(sha1('added|' . $n . '|' . microtime()), 0, 10), 'list' => 'added', 'name' => $n, 'kind' => clean($body['kind'] ?? '', 60), 'score' => null, 'why' => clean($body['why'] ?? '', 400), 'route' => '', 'phone' => clean($body['phone'] ?? '', 40), 'site' => $site, 'by' => $ME];
     };
+    if ($op === 'adseen') return adSeen($body, $ME);
     switch ($op) {
         /* one touch: how they were reached and how it went (2026-11-17) */
         case 'touch': {

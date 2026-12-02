@@ -306,6 +306,14 @@ function apply(array &$M, string $w, array $r): void {
             $dirty($id); return;
         }
         case 'site': if (!$has) return; $M['recs'][$id]['site'] = (string) ($r['site'] ?? ''); $dirty($id); return;
+        /* Local advertisers (2026-12-02): where we saw a company advertising or sponsoring locally ("Where we saw them"); one line per sighting,
+           the same type, day and link or note only once */
+        case 'seen': {
+            if (!$has || !is_array($r['seen'] ?? null)) return; $x = $r['seen']; $k = adSeenKey($x);
+            foreach ($M['recs'][$id]['seen'] ?? [] as $y) if (adSeenKey($y) === $k) return;
+            $M['recs'][$id]['seen'][] = ['type' => (string) ($x['type'] ?? ''), 'link' => (string) ($x['link'] ?? ''), 'note' => (string) ($x['note'] ?? ''), 'date' => (string) ($x['date'] ?? ''), 'by' => $by, 'at' => $at] + (!empty($x['auto']) ? ['auto' => 1] : []);
+            $dirty($id); return;
+        }
         case 'signed': if (!$has || !is_array($r['signed'] ?? null)) return; $M['recs'][$id]['signed'] = $r['signed'] + ['by' => $by, 'at' => $at]; $dirty($id); return;
         case 'todo': if (!$has) return; $M['recs'][$id]['todos'][] = ['k' => (string) $r['k'], 'text' => (string) $r['text'], 'done' => false, 'by' => $by, 'at' => $at]; $dirty($id); return;
         case 'tododone': if (!$has) return; foreach ($M['recs'][$id]['todos'] as &$x) { if ($x['k'] === ($r['k'] ?? '')) $x['done'] = (bool) ($r['done'] ?? false); } unset($x); $dirty($id); return;
@@ -576,6 +584,12 @@ function normSite(string $s): string {
 /* every email and phone a company has (its own line, its contacts, Don't-contact ones included) */
 function recEmails(array $R): array { $o = []; foreach (array_merge($R['contacts'] ?? [], $R['added'] ?? []) as $c) { $e = strtolower(trim((string) (($c['email'] ?? '') !== '' ? $c['email'] : ($c['dncEmail'] ?? '')))); if ($e !== '') $o[$e] = 1; } return array_keys($o); }
 function recPhones(array $R): array { $o = []; $p = digits10((string) ($R['phone'] ?? '')); if ($p !== '') $o[$p] = 1; foreach (array_merge($R['contacts'] ?? [], $R['added'] ?? []) as $c) { $p = digits10((string) (($c['phone'] ?? '') !== '' ? $c['phone'] : ($c['dncPhone'] ?? ''))); if ($p !== '') $o[$p] = 1; } return array_map('strval', array_keys($o)); }   /* numeric keys come back as ints */
+/* Local advertisers (2026-12-02, Brandon via Matthew: reach the businesses already marketing locally). Where we saw them, by type. "auto" is
+   not a type: a sighting a collector adds (php desk.php adseen-auto) carries its own type and auto: 1. */
+const AD_SRC = ['sponsor' => 'Sponsors something local', 'meta' => 'Meta ad (Facebook or Instagram)', 'google' => 'Google ad', 'gazette' => 'The Gazette',
+    'indy' => 'The Indy', 'mag' => 'Senior News or a neighbourhood magazine', 'mailer' => 'A mailer', 'nextdoor' => 'Nextdoor', 'radio' => 'Radio', 'billboard' => 'A billboard', 'chamber' => 'Chamber directory'];
+const AD_AUTO_BY = 'Local advertisers (auto)';   /* who a collector's sighting is by (php desk.php adseen-auto) */
+function adSeenKey(array $x): string { return strtolower((string) ($x['type'] ?? '') . '|' . (string) ($x['date'] ?? '') . '|' . trim((string) ($x['link'] ?? '')) . '|' . trim((string) ($x['note'] ?? ''))); }
 /* the companies a new one may already be: [[id, name, why, removed] ...] */
 function dupesOf(array $X, string $name, string $phone, string $site, string $email, string $skip = ''): array {
     $nn = normName($name); $ph = digits10($phone); $hs = normSite($site); $em = strtolower(trim($email)); $o = [];
