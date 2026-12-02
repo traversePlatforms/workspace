@@ -21,7 +21,7 @@ Matthew, 2 Dec 2026: Peak's rebuild in Outbox Automations "should really just be
 | 02 | PPU PIPELINE | Free class: reminder; Free class: Unlock your Starter (**Shadow**); PPU PIPELINE: blocks not connected in Patch (the four PPU 101/102 emails; the 101/102 selections and follow-up triggers that lead nowhere) (Off) |
 | 03 | Google Review | Thank you for visiting: Google review (**Shadow**); Google review text, not connected in Patch (Off) |
 | 04 | Membership Create | Seven welcomes: Drop In ("You're in!"), Starter, Play, Unlimited, Platinum, Senior Play, Senior Unlimited (**Shadow**) |
-| 05 | Non-Member Pushing Convert to Member | From Matthew's Patch screens (2 Dec): monthly at 10:10 am (10 am here; the day of the month is not on the screens, day 1 here), plan exactly "Non-Member", then a text and an email at the same time: "Join Peak and Save on Pickleball Court Time". The text's ending is still to copy from Patch ([REST OF TEXT TO COPY FROM PATCH]). Patch's 2025 copy; Peak to confirm. 47,341 sent, 0 clicks, stopped 26 Jun 2025 (Off) |
+| 05 | Non-Member Pushing Convert to Member | From Matthew's Patch screens (2 Dec): monthly at 10:10 am (10 am here; the day of the month is not on the screens, day 1 here), plan exactly "Non-Member", then a text and an email at the same time: "Join Peak and Save on Pickleball Court Time". The text (full, from Matthew, 2 Dec): "{first_name}, the more you play with us, the farther your money goes! Sign up for one of our memberships to save on court time and join our amazing community." Patch's 2025 copy; Peak to confirm. 47,341 sent, 0 clicks, stopped 26 Jun 2025 (Off) |
 | 06 | Target New Non-Members (Conversion) | A new account with no paid plan: emails on day 1 and day 8; leaves on a paid plan (Off) |
 | 07 | Non-Member Reengagement | Plan exactly "Non-Member", 35/60/90 days after the last visit: an email at 10 am, then a text 4 days later; 10/15/20% off (Off) |
 | 08 | PEAK QR Code Automation | Inbound text "PEAK": a reply text with the sign-up link. Cannot start (no text number or sender) (Off) |
@@ -186,7 +186,7 @@ Counts only, from the server on 2 Dec after the rebuild, a fresh roster (16,362 
 - ~~Cammie's email designs~~: not needed. Cammie already has all her designs saved (2 Dec).
 - ~~The birthday Open Play words and the full branch filters; the four missing welcomes, the Senior subjects and the "You're in!" body; each automation's exact settings~~: all in the 2 Dec export (see "Matched to Patch's real flows").
 - ~~The Facebook group link~~: in the export (the Starter Community group). ~~The free-class booking page~~: not needed (the reminder goes after they book).
-- ~~Automation 05 in full~~: from Matthew's screens, 2 Dec. Still to copy: the end of its text, and the day of the month it ran.
+- ~~Automation 05 in full~~: from Matthew's screens, 2 Dec. Still to copy: the day of the month it ran.
 - The links Patch kept only as tracking addresses: Hotel Polaris, and Patch's smartlinks (JOIN NOW, the review text link, the QR sign-up).
 - Patch's contract: price, notice period and end date (from Tyler; the export shows BUNDLE-PATCH-FULL with a minimum of about $395 a month, unconfirmed).
 - The From name and address behind Patch's email aliases (690136, 671745, 726121) and where replies went.

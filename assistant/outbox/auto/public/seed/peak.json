@@ -118,7 +118,7 @@
     "no": "05",
     "name": "Non-Member Pushing Convert to Member",
     "patch": "Off in Patch. Recurring (monthly, 10:10 am), texts + email; stopped 26 Jun 2025; 47,341 sent, 0 clicks",
-    "here": "Off (Draft), as in Patch (from Matthew's Patch screens; the text's ending still to copy)"
+    "here": "Off (Draft), as in Patch (from Matthew's Patch screens)"
    },
    {
     "no": "06",
@@ -1571,7 +1571,7 @@
     "exit": [],
     "once": "anchor",
     "compareKey": "",
-    "notes": "From Matthew's Patch screens (2 Dec 2026; the export of 05 had stopped partway). Patch: a schedule, MONTHLY at 10:10 am; select contacts whose CR Membership equals \"Non-Member\" (exact); then two paths at the same time: a text and an email. Patch's From: Peak Pickleball <notifications@peakmail.peakpickleball.us>. Patch's list: recurring, texts + email, 47,341 sent (44,327 delivered) to 7,617 contacts, 0 clicks; stopped 26 Jun 2025. Here: the same day each month for everyone on the plan named exactly \"Non-Member\" (Peak's 2025 name; almost nobody has it now, non-members are on Peak Drop In: change Rules \"Their plan name has\" to reach them), at 10 am (Outbox's times are whole hours; Patch's was 10:10). Which day of the month Patch used is not on the screens: day 1 here. The email's teal subheading and closing line are plain text here (Cammie's redesign sets the style). The text's ending is still to copy from Patch. Patch's 2025 copy; Peak to confirm. Its text waits for texting to be set up (no text sender), never sends, and is counted apart.",
+    "notes": "From Matthew's Patch screens (2 Dec 2026; the export of 05 had stopped partway). Patch: a schedule, MONTHLY at 10:10 am; select contacts whose CR Membership equals \"Non-Member\" (exact); then two paths at the same time: a text and an email. Patch's From: Peak Pickleball <notifications@peakmail.peakpickleball.us>. Patch's list: recurring, texts + email, 47,341 sent (44,327 delivered) to 7,617 contacts, 0 clicks; stopped 26 Jun 2025. Here: the same day each month for everyone on the plan named exactly \"Non-Member\" (Peak's 2025 name; almost nobody has it now, non-members are on Peak Drop In: change Rules \"Their plan name has\" to reach them), at 10 am (Outbox's times are whole hours; Patch's was 10:10). Which day of the month Patch used is not on the screens: day 1 here. The email's teal subheading and closing line are plain text here (Cammie's redesign sets the style). Patch's 2025 copy; Peak to confirm. Its text waits for texting to be set up (no text sender), never sends, and is counted apart.",
     "origin": {
      "src": "patch",
      "no": "05",
@@ -1597,7 +1597,7 @@
        },
        {
         "t": "text",
-        "v": "{first_name}, the more you play with us, the farther your money goes! Sign up for one of our memberships to… [REST OF TEXT TO COPY FROM PATCH]"
+        "v": "{first_name}, the more you play with us, the farther your money goes!\n\nSign up for one of our memberships to save on court time and join our amazing community."
        }
       ]
      },
