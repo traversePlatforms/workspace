@@ -1,0 +1,11 @@
+[Unit]
+Description=Outbox automations: Peak daily roster from CourtReserve (read only) into Outbox, for birthdays, win-back and newsletter audiences. Nothing sends. (Patch rebuild, 1 Dec 2026)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/yard/main/assistant/outbox/auto/connectors
+Environment=PATH=/home/yard/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=TZ=America/Denver
+ExecStart=/bin/bash /home/yard/main/assistant/outbox/auto/connectors/roster.sh
+TimeoutStartSec=90min
+Nice=10

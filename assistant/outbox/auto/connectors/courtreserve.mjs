@@ -6,8 +6,8 @@
 // piped into the server:  node courtreserve.mjs --facts --i-mean-it | bash ~/jarvis/bin/sg.sh trav 'php .../auto/cli.php ingest <ws> courtreserve'
 //
 //   node courtreserve.mjs --check        one read-only call per source, COUNTS ONLY, nothing kept (the 29 Nov connection check)
-//   node courtreserve.mjs --facts ...    builds facts (needs --i-mean-it: Peak is not switching from Patch yet, so this is NOT scheduled and
-//                                        no Peak member's email or name is kept anywhere)
+//   node courtreserve.mjs --facts ...    builds facts (needs --i-mean-it): the 10-minute poll (people with something recent)
+//   node courtreserve.mjs --roster ...   everyone opted in to marketing email, once a day (needs --i-mean-it); streamed to the server only
 // mapToFacts() is a pure function, tested with made-up rows in ../tests/auto-test.mjs.
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -15,10 +15,12 @@ import { dirname, join } from 'node:path';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const PULL_LIB = join(HERE, '..', '..', '..', '..', 'matthew', 'clients', 'peak-pickleball', 'tools', 'pull-lib.mjs');
 
-// which Patch automation blocks are which Outbox comparison key (Peak's Patch account, from the 23 Nov audit)
+// which Patch automation blocks are which Outbox comparison key (Peak's Patch account, from the 23 Nov audit). The six plan welcomes have a key
+// each since 1 Dec (one Outbox automation per plan, as Patch had): Starter, Play, Unlimited and Platinum by their subjects (block-names.json);
+// Senior Play and Senior Unlimited by who got them (the plan of the members each block went to, counted on 1 Dec).
 export const PATCH_KEYS = {
-  '68c055d70c4f10f544e609af|68c9a4f5e796acb069c77049': 'welcome', '68c055d70c4f10f544e609af|68c9a37f0463b5783d0ce62f': 'welcome', '68c055d70c4f10f544e609af|68c9af7b81346294f9661f59': 'welcome',
-  '68c055d70c4f10f544e609af|68c9b0c02d5b15378419b089': 'welcome', '68c055d70c4f10f544e609af|68c9b1b7e796acb069c7f3ff': 'welcome', '68c055d70c4f10f544e609af|68c9b2d72d5b15378419c429': 'welcome',
+  '68c055d70c4f10f544e609af|68c9a4f5e796acb069c77049': 'welcome-starter', '68c055d70c4f10f544e609af|68c9a37f0463b5783d0ce62f': 'welcome-play', '68c055d70c4f10f544e609af|68c9af7b81346294f9661f59': 'welcome-unlimited',
+  '68c055d70c4f10f544e609af|68c9b0c02d5b15378419b089': 'welcome-platinum', '68c055d70c4f10f544e609af|68c9b1b7e796acb069c7f3ff': 'welcome-senior-play', '68c055d70c4f10f544e609af|68c9b2d72d5b15378419c429': 'welcome-senior-unlimited',
   '68c055d70c4f10f544e609af|68c0574c9c997f12b4240edb': 'new-account',
   '68cdaf7f7c0eb2feb9e2352e|68d1f4ea61261e48594ed136': 'class', '68cdaf7f7c0eb2feb9e2352e|68d1fc3cf0ce36c3c563b4b4': 'class-followup',
   '67b8ce434ba7903ffa47803a|67b8ce434ba7903ffa47804b': 'review', '67b8ce49eabe5bd40a375f5d|67b8ce49eabe5bd40a375f69': 'birthday',
@@ -26,7 +28,7 @@ export const PATCH_KEYS = {
 // paid plans, staff and sponsors, by CourtReserve membership type name (Peak's names, 23 Nov)
 export const PEAK_RULES = {
   paid: /starter|play|unlimited|platinum|senior|flex|student|annual/i,
-  notPaid: /drop in|free unlimited|non-member|wellhub/i,
+  notPaid: /drop in|\bfree\b|non-member|wellhub/i,   // FREE Unlimited and FREE Platinum (comped) are not paying members (1 Dec)
   staff: /employee/i,
   sponsor: /sponsor|medallion|corporate/i,
   classCategory: /learn to play/i,
@@ -73,6 +75,26 @@ export function mapToFacts({ members = [], checkins = [], regs = [], prevPaid = 
     if (why && !seen.has(mid)) { seen.add(mid); suppress.push({ p: 'cr-' + mid, why }); }
   }
   return { day, people, compare, suppress };
+}
+
+/**
+ * The daily ROSTER (1 Dec 2026, the Patch rebuild): the birthday, the lapsed-member win-back and the newsletter composer need everyone, not
+ * only people with something recent. Only members with an email who are opted in to marketing email and not unsubscribed go in (first name,
+ * email, consent, plan, account date, birth MONTH, and two dates from the nightly pull: the last check-in and the last membership dues
+ * payment). Everyone CourtReserve marks as unsubscribed from marketing email goes on the suppression list by id. Nothing here calls the network.
+ *   members: member/get rows;  lastVisit / lastDues: Map member id -> ISO time (from the nightly pull's store, ids and times only)
+ */
+export function mapRoster({ members = [], lastVisit = new Map(), lastDues = new Map(), rules = PEAK_RULES, day = '' }) {
+  const base = mapToFacts({ members, rules, day });
+  const people = [], suppress = [];
+  members.forEach((m, i) => {
+    const id = m.OrganizationMemberId; if (!id) return;
+    if (m.UnsubscribeFromMarketingEmails) { suppress.push({ p: 'cr-' + id, why: 'unsubscribed in CourtReserve' }); return; }
+    const p = base.people[i]; if (!p.email || !p.email_ok) return;
+    const { checkins, bookings, checkins_before, ...keep } = p;
+    people.push({ ...keep, last_visit: lastVisit.get(id) || null, last_dues: lastDues.get(id) || null });
+  });
+  return { day, roster: true, people, compare: [], suppress };
 }
 
 // ---------------------------------------------------------------- the command line
@@ -139,6 +161,20 @@ const main = async () => {
     console.error('facts: ' + f.people.length + ' people, ' + f.compare.length + ' Patch sends, ' + f.suppress.length + ' Patch no\'s; ' + looked + ' look-ups');
     return;
   }
-  console.error('usage: node courtreserve.mjs --check | --facts --i-mean-it [--since=YYYY-MM-DDTHH:MM:SS]'); process.exit(2);
+  if (args.includes('--roster')) {
+    // everyone opted in to marketing email, once a day (poll.sh runs it after the nightly pull): ~165 GET calls at the pull's pacing (~3 min).
+    // Streams to stdout for the server's ingest; nothing with a name or an address is written on this machine.
+    if (!args.includes('--i-mean-it')) { console.error('refused: add --i-mean-it (the Patch rebuild, Matthew 1 Dec 2026: Peak is cancelling Patch).'); process.exit(3); }
+    const { readStore } = await import(PULL_LIB);
+    const members = []; for (let p = 1, n = 1; p <= n && p <= 400; p++) { const r = await cr('/api/v1/member/get', { pageSize: 100, pageNumber: p, includeMarketingConsent: true }); if (!r.ok) { console.error('member/get', r.status); process.exit(1); } n = r.data?.TotalPages || 1; members.push(...rows(r.data)); }
+    const lastVisit = new Map(), lastDues = new Map(), up = (M, id, t) => { if (id && t && (!M.has(id) || String(t) > M.get(id))) M.set(id, String(t)); };
+    for (const r of readStore('courtreserve/checkins')) if (r.CheckInStatusName === 'Checked-In') up(lastVisit, r.OrganizationMemberId, r.CheckinDateTime);
+    for (const r of readStore('courtreserve/transactions')) if (r.TransactionType === 'Payment' && r.Category === 'Membership Dues' && +r.Total !== 0   /* payments are negative totals */) up(lastDues, r.OrganizationMemberId, r.TransactionDate);
+    const f = mapRoster({ members, lastVisit, lastDues, day: today });
+    process.stdout.write(JSON.stringify(f));
+    console.error('roster: ' + members.length + ' members read, ' + f.people.length + ' opted in with an email, ' + f.suppress.length + ' unsubscribed');
+    return;
+  }
+  console.error('usage: node courtreserve.mjs --check | --facts --i-mean-it [--since=YYYY-MM-DDTHH:MM:SS] | --roster --i-mean-it'); process.exit(2);
 };
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

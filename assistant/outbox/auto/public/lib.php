@@ -142,12 +142,43 @@ function oaMask(string $e): string { $e = trim($e); $p = strpos($e, '@'); if ($p
 function oaEmailHash(string $e): string { return hash('sha256', strtolower(trim($e))); }
 
 /* ================================================================ suppression: any "no" wins */
-function oaSup(string $ws): array { $s = oaJ('ws/' . $ws . '/suppress.json', []); return ['ids' => (array) ($s['ids'] ?? []), 'emails' => (array) ($s['emails'] ?? [])]; }
+/** ids (member ids), emails (sha256 of the address) and phones (sha256 of the number's digits, for a text sender later: texts are not built) */
+function oaSup(string $ws): array { $s = oaJ('ws/' . $ws . '/suppress.json', []); return ['ids' => (array) ($s['ids'] ?? []), 'emails' => (array) ($s['emails'] ?? []), 'phones' => (array) ($s['phones'] ?? [])]; }
 /** false when the list is there but cannot be read (or is not what was saved): the sender then refuses, and nothing is written over it */
 function oaSupOk(string $ws): bool {
     $f = oaData() . '/ws/' . $ws . '/suppress.json'; if (!file_exists($f)) return true;   /* nobody on it yet */
     $s = @file_get_contents($f); if ($s === false) return false; $j = json_decode($s, true);
-    return is_array($j) && is_array($j['ids'] ?? []) && is_array($j['emails'] ?? []);
+    return is_array($j) && is_array($j['ids'] ?? []) && is_array($j['emails'] ?? []) && is_array($j['phones'] ?? []);
+}
+/** a US phone number as its 10 digits (a leading 1 dropped), or '' */
+function oaPhoneNorm(string $p): string { $d = preg_replace('/\D+/', '', $p) ?? ''; if (strlen($d) === 11 && $d[0] === '1') $d = substr($d, 1); return strlen($d) === 10 ? $d : ''; }
+function oaPhoneHash(string $p): string { return hash('sha256', 'tel:' . oaPhoneNorm($p)); }
+/**
+ * The old system's do-not-contact list (1 Dec 2026: Patch Retention's export, before Peak cancels Patch). $csv is the file's text, read from a
+ * pipe and never written anywhere: a header row with email (or phone), reason, first_seen, last_seen. Each address or number is kept only as
+ * a fingerprint, with the reason, the date the old system last saw it, where it came from and when it was imported. Nobody is ever taken off.
+ * Returns counts: read, added, already there, unreadable.
+ */
+function oaSupImport(string $ws, string $kind, string $csv, string $src): array {
+    $rows = array_map('str_getcsv', preg_split('/\r\n|\n|\r/', trim($csv)) ?: []); $h = array_map(fn($x) => strtolower(trim((string) $x)), (array) array_shift($rows));
+    $col = fn(string $k) => array_search($k, $h, true); $kc = $col($kind === 'sms' ? 'phone' : 'email'); $rc = $col('reason'); $dc = $col('last_seen');
+    $out = ['read' => 0, 'added' => 0, 'already' => 0, 'bad' => 0];
+    if ($kc === false) { $out['bad'] = count($rows); return $out; }
+    $out['added'] = oaSupEdit($ws, function (array &$s) use ($rows, $kind, $kc, $rc, $dc, $src, &$out): int {
+        $n = 0; $now = obNow(); $map = $kind === 'sms' ? 'phones' : 'emails';
+        foreach ($rows as $r) {
+            if ($r === [null] || $r === ['']) continue; $out['read']++; $v = trim((string) ($r[$kc] ?? ''));
+            if ($kind === 'sms') { if (oaPhoneNorm($v) === '') { $out['bad']++; continue; } $k = oaPhoneHash($v); }
+            else { if (!filter_var($v, FILTER_VALIDATE_EMAIL)) { $out['bad']++; continue; } $k = oaEmailHash($v); }
+            if (isset($s[$map][$k])) { $out['already']++; continue; }
+            $why = mb_substr(trim((string) ($rc !== false ? ($r[$rc] ?? '') : '')), 0, 60) ?: 'on the old system\'s list';
+            $d = (string) ($dc !== false ? ($r[$dc] ?? '') : ''); $s[$map][$k] = ['why' => $why . ' (' . $src . ')', 'src' => $src, 'at' => $now, 'seen' => preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? $d : ''];
+            $n++;
+        }
+        return $n;
+    });
+    oaLog($ws, ['by' => $src, 'what' => 'do-not-contact import (' . $kind . '): ' . $out['read'] . ' read, ' . $out['added'] . ' added, ' . $out['already'] . ' already there, ' . $out['bad'] . ' unreadable']);
+    return $out;
 }
 function oaSupSave(string $ws, array $s): bool { return oaW('ws/' . $ws . '/suppress.json', $s); }
 /** add people to the suppression list: ids from a connector, or addresses (kept as sha256 only). Returns how many were new. */
@@ -166,7 +197,7 @@ function oaSupEdit(string $ws, callable $fn): int {
     $lk = @fopen($d . '/suppress.lock', 'c'); if ($lk) flock($lk, LOCK_EX);
     try {
         if (!oaSupOk($ws)) { oaLog($ws, ['by' => 'Outbox', 'what' => 'the suppression list could not be read: nothing was added and nothing written over it']); return 0; }
-        $s = oaSup($ws); $n = (int) $fn($s); if ($n) oaSupSave($ws, $s); return $n;
+        $s = oaSup($ws); $n = (int) $fn($s); if ($n) { if (!$s['phones']) unset($s['phones']); oaSupSave($ws, $s); } return $n;
     }
     finally { if ($lk) { flock($lk, LOCK_UN); fclose($lk); } }
 }
@@ -187,8 +218,12 @@ function oaSupWhy(array $S, array $p): ?string {
 function oaAnchors(array $W, array $a, array $p): array {
     $t = (array) $a['trigger']; $o = [];
     switch ((string) ($t['type'] ?? '')) {
-        case 'plan_start':
-            $pl = (array) ($p['plan'] ?? []); if (!empty($pl['paid']) && ($x = oaTs($W, $pl['start'] ?? null)) && empty($p['prev_paid'])) $o[] = ['at' => $x, 'ctx' => ['plan_name' => (string) ($pl['name'] ?? '')]]; break;
+        case 'plan_start':   /* plan: only plans whose name matches (a pattern, e.g. one welcome per plan); changes: a change between paid plans counts too */
+            $pl = (array) ($p['plan'] ?? []);
+            if (!empty($pl['paid']) && ($x = oaTs($W, $pl['start'] ?? null)) && (empty($p['prev_paid']) || !empty($t['changes'])) && oaPlanMatch($t, (string) ($pl['name'] ?? ''))) $o[] = ['at' => $x, 'ctx' => ['plan_name' => (string) ($pl['name'] ?? '')]];
+            break;
+        case 'dues_lapsed':  /* the last membership dues payment, for someone no longer on a paid plan: steps count from that payment */
+            if (empty(((array) ($p['plan'] ?? []))['paid'] ?? null) && ($x = oaTs($W, $p['last_dues'] ?? null))) $o[] = ['at' => $x, 'ctx' => []]; break;
         case 'account_created':
             if ($x = oaTs($W, $p['created'] ?? null)) $o[] = ['at' => $x, 'ctx' => []]; break;
         case 'class_booked': case 'class_attended':
@@ -207,7 +242,10 @@ function oaAnchors(array $W, array $a, array $p): array {
             if ($i >= 0 && $i < count($C)) $o[] = ['at' => $C[$i], 'ctx' => []]; break;
         case 'birthday':
             $m = (int) ($p['birth_month'] ?? 0); if ($m < 1 || $m > 12) break;
-            $y = (int) oaDay($W); foreach ([$y - 1, $y, $y + 1] as $yy) $o[] = ['at' => oaAt($W, sprintf('%04d-%02d-01', $yy, $m), 0), 'ctx' => []]; break;
+            /* spread: each person gets a day of their birth month from their id (days 1 to 28), so a club's birthdays go a few a day, the way
+               Patch's did, without keeping anyone's birth day; otherwise everyone on the 1st */
+            $dd = !empty($t['spread']) ? 1 + (crc32('bday|' . (string) $p['id']) % 28) : 1;
+            $y = (int) oaDay($W); foreach ([$y - 1, $y, $y + 1] as $yy) $o[] = ['at' => oaAt($W, sprintf('%04d-%02d-%02d', $yy, $m, $dd), 0), 'ctx' => []]; break;
         case 'job_done':   /* a job finished (a lawn service, an install): one anchor per job */
             foreach ((array) ($p['jobs'] ?? []) as $j) if ($x = oaTs($W, $j['done'] ?? null)) { $no = []; foreach ((array) ($j['no'] ?? []) as $n) $no[(string) ($n['k'] ?? '')] = (string) ($n['why'] ?? 'not sent for this job'); $o[] = ['at' => $x, 'ctx' => ['_no' => $no]]; }
             break;
@@ -227,10 +265,35 @@ function oaDue(array $W, array $step, int $anchor): int {
     if ($h < 0) return $anchor + $d * OB_DAY;   /* "right away" (hour -1): the moment it happens, plus any days */
     return oaAt($W, oaAddDays($day, ($w['rel'] ?? 'after') === 'before' ? -$d : $d), $h);
 }
+/** a plan_start trigger's plan filter: "plan" and "planNot" are words or patterns matched against the plan's name, any case */
+function oaPlanMatch(array $t, string $name): bool {
+    $m = fn(string $re) => $re === '' ? null : (bool) @preg_match('/' . str_replace('/', '\/', $re) . '/i', $name);
+    $in = trim((string) ($t['plan'] ?? '')); $out = trim((string) ($t['planNot'] ?? ''));
+    if ($in !== '' && !$m($in)) return false; if ($out !== '' && $m($out)) return false; return true;
+}
 const OA_TRIGGERS = [
-    'plan_start' => 'A paid plan starts (not a change between paid plans)', 'account_created' => 'A new account is created', 'class_booked' => 'Books a class',
+    'plan_start' => 'A paid plan starts', 'account_created' => 'A new account is created', 'class_booked' => 'Books a class',
     'class_attended' => 'Attends a class (checked in)', 'checkin' => 'Checks in', 'birthday' => 'Birthday month', 'plan_ended' => 'A paid plan ends',
-    'job_done' => 'A job is finished', 'monthly' => 'The same day each month (customers)'];
+    'dues_lapsed' => 'Days since the last dues payment (no paid plan now)', 'job_done' => 'A job is finished', 'monthly' => 'The same day each month (customers)'];
+
+/** every step of one automation that falls due, for everyone, grouped by day. Kept for the request when the facts carry a version (_v), so a
+ *  week's run over a whole club's roster works each person's anchors out once, not once per day. */
+function oaCands(array $W, array $a, array $people, ?string $ver): array {
+    static $memo = [];
+    $key = $ver === null ? null : $ver . '|' . $W['id'] . '|' . md5(json_encode([$a['trigger'], array_map(fn($s) => $s['when'], $a['steps']), $W['tz'], $W['rules']['quietFrom'], $W['rules']['quietTo']]));
+    if ($key !== null && isset($memo[$key])) return $memo[$key];
+    $by = [];
+    foreach ($people as $pi => $p) {
+        $A = oaAnchors($W, $a, $p); if (!$A) continue;
+        foreach ($A as $an) foreach ($a['steps'] as $si => $st) {
+            $due = oaQuiet($W, oaDue($W, $st, $an['at']));
+            $newer = 0; foreach ($A as $x) if ($x['at'] > $an['at'] && $x['at'] <= $due) $newer = $x['at'];
+            $by[oaDay($W, $due)][] = ['pi' => $pi, 'si' => $si, 'anchor' => $an['at'], 'ctx' => $an['ctx'], 'due' => $due, 'newer' => $newer];
+        }
+    }
+    if ($key !== null) { if (count($memo) > 64) $memo = []; $memo[$key] = $by; }
+    return $by;
+}
 const OA_EXITS = ['paid_plan' => 'They start a paid plan', 'booked_class' => 'They book a class'];
 /** ledger rows: {a, s, p, anchor, day} */
 function oaLedger(string $ws): array { return (array) oaJ('ws/' . $ws . '/ledger.json', ['rows' => []])['rows']; }
@@ -244,18 +307,10 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
     $prevDays = array_values(array_filter($ledger, fn($l) => (string) $l['day'] < $day));
     $byP = []; foreach ($prevDays as $l) $byP[(string) $l['p']][] = $l;
     $todayCount = []; $autoCount = [];
-    $cand = [];
+    $cand = []; $ver = isset($facts['_v']) ? (string) $facts['_v'] : null;
     foreach ($autos as $a) {
         $a = oaAutoDefaults($a); $exc = array_map('strtolower', (array) $a['audience']['excludeTags']);
-        foreach ($people as $p) {
-            $A = oaAnchors($W, $a, $p); if (!$A) continue;
-            foreach ($A as $an) foreach ($a['steps'] as $si => $st) {
-                $due = oaQuiet($W, oaDue($W, $st, $an['at']));
-                if (oaDay($W, $due) !== $day) continue;
-                $newer = 0; foreach ($A as $x) if ($x['at'] > $an['at'] && $x['at'] <= $due) $newer = $x['at'];
-                $cand[] = ['a' => $a, 'si' => $si, 'st' => $st, 'p' => $p, 'anchor' => $an['at'], 'ctx' => $an['ctx'], 'due' => $due, 'newer' => $newer, 'exc' => $exc];
-            }
-        }
+        foreach (oaCands($W, $a, $people, $ver)[$day] ?? [] as $c) $cand[] = $c + ['a' => $a, 'st' => $a['steps'][$c['si']], 'p' => $people[$c['pi']], 'exc' => $exc];
     }
     usort($cand, fn($x, $y) => [$x['due'], (string) $x['a']['id'], (string) $x['p']['id']] <=> [$y['due'], (string) $y['a']['id'], (string) $y['p']['id']]);
     foreach ($cand as $c) {
@@ -298,7 +353,10 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
 function oaRunnable(array $A): array { return array_values(array_filter(array_map('oaAutoDefaults', $A), fn($a) => $a['state'] !== 'Draft' && empty($a['paused']))); }
 function oaFacts(string $ws): array {
     static $fresh = []; if (!isset($fresh[$ws])) { $fresh[$ws] = 1; $W = oaWs($ws); if ($W && ($W['connector']['type'] ?? '') === 'demo') oaDemoRefresh($W); }
-    return (array) oaJ('ws/' . $ws . '/people.json', ['people' => [], 'compare' => [], 'at' => 0, 'source' => '']); }
+    $f = oaData() . '/ws/' . $ws . '/people.json'; clearstatcache(true, $f);
+    $F = (array) oaJ('ws/' . $ws . '/people.json', ['people' => [], 'compare' => [], 'at' => 0, 'source' => '']);
+    $F['people'] = array_values((array) ($F['people'] ?? [])); $F['_v'] = $ws . ':' . (int) @filemtime($f) . ':' . (int) @filesize($f) . ':' . (int) ($F['at'] ?? 0);
+    return $F; }
 
 /** the shadow run for one day: recompute that day from scratch, keep earlier days as they were. Only for a workspace that is ON. */
 function oaShadowDay(array $W, string $day): array {
@@ -347,6 +405,44 @@ function oaWeek(array $W, array $a, ?array $facts = null): array {
     }
     arsort($out); return ['people' => count($people), 'sends' => $sends, 'out' => $out, 'from' => $d0, 'to' => oaAddDays($d0, 6)];
 }
+/** oaWeek for every automation at once (the list page): one 7-day run of everything that runs, and a run of its own only for a Draft or a
+ *  paused one (which the shared run leaves out). Same numbers as oaWeek, a fraction of the work on a club-sized roster. */
+function oaWeekAll(array $W, array $A, ?array $facts = null): array {
+    $ws = (string) $W['id']; $F = $facts ?? oaFacts($ws); $L = oaLedger($ws); $d0 = oaDay($W); $run = oaRunnable($A); $R = [];
+    foreach ($run as $a) $R[$a['id']] = ['people' => [], 'sends' => 0, 'out' => []];
+    for ($i = 0; $i < 7; $i++) {
+        $day = oaAddDays($d0, $i); $L = array_values(array_filter($L, fn($l) => (string) $l['day'] !== $day));
+        foreach (oaEval($W, $run, $F, $day, $L) as $r) {
+            if ($r['ok']) { $L[] = ['a' => $r['a'], 's' => $r['s'], 'p' => $r['p'], 'anchor' => $r['anchor'], 'day' => $day, 'svc' => $r['svc']]; $R[$r['a']]['people'][$r['p']] = 1; $R[$r['a']]['sends']++; }
+            else $R[$r['a']]['out'][$r['why']] = ($R[$r['a']]['out'][$r['why']] ?? 0) + 1;
+        }
+    }
+    $o = [];
+    foreach ($A as $a) {
+        $id = (string) $a['id'];
+        if (!isset($R[$id])) { $o[$id] = oaWeek($W, $a, $F); continue; }
+        $x = $R[$id]; arsort($x['out']); $o[$id] = ['people' => count($x['people']), 'sends' => $x['sends'], 'out' => $x['out'], 'from' => $d0, 'to' => oaAddDays($d0, 6)];
+    }
+    return $o;
+}
+/** per automation, per day: how many each shadow day would have sent and left out, and what the old system sent (the status page) */
+function oaDaily(array $W, int $days = 14): array {
+    $ws = (string) $W['id']; $today = oaDay($W); $out = [];
+    for ($i = $days - 1; $i >= 0; $i--) {
+        $day = oaAddDays($today, -$i); $s = oaJ('ws/' . $ws . '/shadow/' . $day . '.json', null); if (!is_array($s)) { $out[] = ['day' => $day, 'none' => true]; continue; }
+        $per = []; foreach ((array) $s['rows'] as $r) { $k = (string) $r['a']; $per[$k] ??= ['would' => 0, 'out' => 0]; $per[$k][$r['ok'] ? 'would' : 'out']++; }
+        foreach ((array) ($s['compare'] ?? []) as $k => $c) { $per[$k] ??= ['would' => 0, 'out' => 0]; $per[$k]['theirs'] = $c['theirsCount'] ?? ((int) ($c['both'] ?? 0) + (int) ($c['onlyTheirs'] ?? 0)); }
+        /* worked out after the day was over (a backfill, on the facts held then): said so on the page */
+        $late = (int) ($s['at'] ?? 0) > oaAt($W, oaAddDays($day, 1), 6);
+        $out[] = ['day' => $day, 'at' => (int) ($s['at'] ?? 0), 'late' => $late, 'per' => $per];
+    }
+    return $out;
+}
+/** recompute the last $n days' shadow, oldest first, on the facts held now (after automations are added or rebuilt). Nothing sends. */
+function oaBackfill(array $W, int $n): array {
+    $o = []; $today = oaDay($W); for ($i = max(1, min(60, $n)) - 1; $i >= 0; $i--) { $d = oaAddDays($today, -$i); $r = oaShadowDay($W, $d); $o[$d] = count(array_filter($r['rows'], fn($x) => $x['ok'])); }
+    return $o;
+}
 /** run the shadow for today (and yesterday if it was never run) for every workspace that is on. Nothing sends. */
 function oaTick(?string $only = null): array {
     $done = [];
@@ -381,6 +477,61 @@ function oaBlockers(array $W, array $a): array {
     return $o;
 }
 
+/* ================================================================ newsletters and one-off emails (blasts), 1 Dec 2026
+ * Peak's only regular send in Patch was the bi-weekly newsletter, so the composer comes before the plan's phase 3. A blast is one email in the
+ * workspace's brand layout to an audience picked from the connector's facts. Draft -> Awaiting approval -> Approved. It CANNOT SEND in this
+ * build: Approved stays Approved, and the page says so. Any change to the words or the audience goes back to Draft. Every version is kept.
+ * ws/<id>/blasts.json */
+const OA_BLAST_STATES = ['Draft', 'Awaiting approval', 'Approved'];
+const OA_AUD_WHO = ['consent' => 'Everyone opted in to marketing email', 'paid' => 'Active paying members', 'free' => 'No paid plan', 'plan' => 'A plan whose name has…'];
+const OA_AUD_VISIT = ['any' => 'Any time (or never)', 'within' => 'Came in within the last N days', 'notsince' => 'Has not come in for N days (but has before)', 'never' => 'Never checked in (that we know of)'];
+function oaBlasts(string $ws): array { return (array) oaJ('ws/' . $ws . '/blasts.json', ['blasts' => []])['blasts']; }
+function oaBlastsSave(string $ws, array $B): bool { return oaW('ws/' . $ws . '/blasts.json', ['blasts' => array_values($B)]); }
+function oaBlastFind(array $B, string $id): ?int { foreach ($B as $i => $b) if (($b['id'] ?? '') === $id) return $i; return null; }
+function oaAudClean(array $x): array {
+    $who = isset(OA_AUD_WHO[$x['who'] ?? '']) ? (string) $x['who'] : 'consent'; $vis = isset(OA_AUD_VISIT[$x['visit'] ?? '']) ? (string) $x['visit'] : 'any';
+    return ['who' => $who, 'plan' => mb_substr(trim((string) ($x['plan'] ?? '')), 0, 60), 'visit' => $vis, 'days' => max(1, min(3650, (int) ($x['days'] ?? 30))),
+        'excludeTags' => array_values(array_filter(array_map(fn($t) => strtolower(trim((string) $t)), array_slice((array) ($x['excludeTags'] ?? ['staff', 'test']), 0, 10))))];
+}
+function oaAudText(array $a): string {
+    $w = $a['who'] === 'plan' ? 'People on a plan whose name has "' . $a['plan'] . '"' : OA_AUD_WHO[$a['who']];
+    $v = match ($a['visit']) { 'within' => ', who came in within the last ' . $a['days'] . ' days', 'notsince' => ', who have not come in for ' . $a['days'] . ' days', 'never' => ', who never checked in', default => '' };
+    return $w . $v . '. Only people opted in to marketing email; never anyone unsubscribed or on the do-not-contact list' . ($a['excludeTags'] ? '; not ' . implode(', ', $a['excludeTags']) : '') . '.';
+}
+/** a person's last visit: the roster's last check-in or a newer one the poll has seen */
+function oaLastVisit(array $W, array $p): ?int { $t = oaTs($W, $p['last_visit'] ?? null); foreach ((array) ($p['checkins'] ?? []) as $c) { $x = oaTs($W, $c); if ($x && (!$t || $x > $t)) $t = $x; } return $t ?: null; }
+/**
+ * Who a blast would reach: the segment, then everyone it must leave out, each with the reason. One email per address (family accounts
+ * share one). Returns count (would get it), matched (in the segment), out (reason => n) and ids (only when $ids is true; never sent to the page).
+ */
+function oaBlastAudience(array $W, array $aud, ?array $F = null, bool $ids = false): array {
+    $a = oaAudClean($aud); $F ??= oaFacts((string) $W['id']); $S = oaSup((string) $W['id']); $now = obNow(); $cut = $now - $a['days'] * OB_DAY;
+    $m = 0; $out = []; $seen = []; $list = [];
+    $no = function (string $w) use (&$out) { $out[$w] = ($out[$w] ?? 0) + 1; };
+    foreach ((array) ($F['people'] ?? []) as $p) {
+        $pl = (array) ($p['plan'] ?? []); $paid = !empty($pl['paid']);
+        $in = match ($a['who']) { 'paid' => $paid, 'free' => !$paid, 'plan' => $a['plan'] !== '' && stripos((string) ($pl['name'] ?? ''), $a['plan']) !== false, default => true };
+        if ($in && $a['visit'] !== 'any') { $lv = oaLastVisit($W, $p); $in = match ($a['visit']) { 'within' => $lv !== null && $lv >= $cut, 'notsince' => $lv !== null && $lv < $cut, 'never' => $lv === null, default => true }; }
+        if (!$in) continue; $m++;
+        $e = strtolower(trim((string) ($p['email'] ?? '')));
+        if ($e === '' || !filter_var($e, FILTER_VALIDATE_EMAIL)) { $no('no email address'); continue; }
+        if (!empty($p['unsubscribed'])) { $no('unsubscribed (' . ($W['connector']['type'] ?? 'source') . ')'); continue; }
+        if (($sw = oaSupWhy($S, $p)) !== null) { $no('on the do-not-contact list'); continue; }
+        if (empty($p['email_ok'])) { $no('not opted in to marketing email'); continue; }
+        if (array_intersect($a['excludeTags'], array_map('strtolower', (array) ($p['tags'] ?? [])))) { $no('staff, test or other left-out account'); continue; }
+        $h = oaEmailHash($e); if (isset($seen[$h])) { $no('same address as another account (one email each)'); continue; } $seen[$h] = 1;
+        if ($ids) $list[] = (string) $p['id'];
+    }
+    arsort($out); $r = ['count' => count($seen), 'matched' => $m, 'out' => $out, 'text' => oaAudText($a), 'at' => $now, 'factsAt' => (int) ($F['at'] ?? 0)];
+    if ($ids) $r['ids'] = $list; return $r;
+}
+/** what still blocks a blast's approval (the same checks as an automation's email) */
+function oaBlastBlockers(array $W, array $b): array {
+    $v = oaStepCur($b); $fake = ['trigger' => [], 'steps' => [['label' => 'The email', 'versions' => [$v]]]]; $o = oaBlockers($W, $fake);
+    if (trim((string) ($b['name'] ?? '')) === '') $o[] = 'The newsletter has no name.';
+    return $o;
+}
+
 /* ================================================================ templates and seeds */
 /** a new automation from a library template (or a seed's own definition), every step at version 1 */
 function oaFromTemplate(array $t, string $by, array $over = []): array {
@@ -407,7 +558,7 @@ function oaSeed(string $name, bool $force = false): string {
     foreach ((array) ($seed['assets'] ?? []) as $f) { $src = __DIR__ . '/seed/assets/' . basename((string) $f); if (is_file($src)) { copy($src, oaData() . '/ws/' . $id . '/assets/' . basename((string) $f)); @chmod(oaData() . '/ws/' . $id . '/assets/' . basename((string) $f), 0600); } }
     $lib = []; foreach (oaLibrary() as $t) $lib[$t['key']] = $t; $A = [];
     foreach ((array) $seed['automations'] as $x) {
-        $t = $lib[$x['template']] ?? null; if (!$t) continue;
+        $t = is_array($x['template'] ?? null) ? $x['template'] + ['key' => ''] : ($lib[$x['template'] ?? ''] ?? null); if (!$t) continue;   /* a library key, or the whole definition inline */
         $a = oaFromTemplate($t, 'Outbox (set-up)', (array) ($x['over'] ?? [])); $a['id'] = oaNewId($A, (string) ($x['id'] ?? $a['name']));
         if (!empty($x['state']) && in_array($x['state'], OA_STATES, true)) { $a['state'] = $x['state']; $a['hist'][] = ['at' => obNow(), 'by' => 'Outbox (set-up)', 'what' => 'set to ' . $x['state'] . ' for the demo']; }
         if ($a['state'] === 'Approved') $a['approved'] = ['at' => obNow(), 'by' => 'Demo Approver', 'versions' => array_map(fn($s) => oaStepCur($s), $a['steps'])];
@@ -416,4 +567,33 @@ function oaSeed(string $name, bool $force = false): string {
     }
     oaAutosSave($id, $A); oaLog($id, ['by' => 'Outbox (set-up)', 'what' => 'workspace set up from seed ' . $name . ' (' . count($A) . ' automations)']);
     return 'workspace ' . $id . ' set up: ' . count($A) . ' automations';
+}
+/**
+ * Bring a workspace that is already set up in line with its seed's automations (1 Dec 2026: Peak's Patch rebuild). Each automation in the seed
+ * is added, or replaces the one with the same id if that is still Draft or Shadow (its old copy is kept in removed/); anything Awaiting
+ * approval or Approved is left alone. Automations in the workspace that the seed no longer has are taken out the same way (a copy kept).
+ * New and rebuilt automations start in Shadow when the workspace is on. The workspace's checklist and note come from the seed too.
+ * Never touches the brand kit, the address, the sending settings, people, suppression or users. Nothing sends.
+ */
+function oaRebuild(string $ws, string $name, string $by = 'Outbox (rebuild)'): array {
+    $seed = oaJsonFile(__DIR__ . '/seed/' . basename($name) . '.json'); $W = oaWs($ws); if (!is_array($seed) || !$W) return ['error' => 'no such seed or workspace'];
+    $lib = []; foreach (oaLibrary() as $t) $lib[$t['key']] = $t;
+    $A = array_map('oaAutoDefaults', oaAutos($ws)); $now = obNow(); $res = ['added' => [], 'rebuilt' => [], 'kept' => [], 'removed' => []]; $want = [];
+    $keep = function (array $a, string $why) use ($ws, $now) { oaW('ws/' . $ws . '/removed/' . $a['id'] . '-' . $now . '.json', $a + ['removedWhy' => $why]); };
+    foreach ((array) $seed['automations'] as $x) {
+        $t = is_array($x['template'] ?? null) ? $x['template'] + ['key' => ''] : ($lib[$x['template'] ?? ''] ?? null); if (!$t) continue;
+        $a = oaFromTemplate($t, $by, (array) ($x['over'] ?? [])); $a['id'] = (string) ($x['id'] ?? oaNewId($A, $a['name'])); $want[$a['id']] = 1;
+        $a['state'] = !empty($W['on']) ? 'Shadow' : 'Draft';
+        $i = oaAutoFind($A, $a['id']);
+        if ($i === null) { $a['hist'][] = ['at' => $now, 'by' => $by, 'what' => 'added (' . $name . ')' . ($a['state'] === 'Shadow' ? '; the shadow run is on (sends nothing)' : '')]; $A[] = $a; $res['added'][] = $a['id']; continue; }
+        if (!in_array($A[$i]['state'], ['Draft', 'Shadow'], true)) { $res['kept'][] = $a['id'] . ' (' . $A[$i]['state'] . ')'; continue; }
+        $keep($A[$i], 'replaced by ' . $name); $a['created'] = $A[$i]['created']; $a['thread'] = $A[$i]['thread'];
+        $a['hist'] = array_merge($A[$i]['hist'], [['at' => $now, 'by' => $by, 'what' => 'rebuilt from ' . $name . ' (the old copy is kept)']]); $A[$i] = $a; $res['rebuilt'][] = $a['id'];
+    }
+    foreach ($A as $i => $a) if (!isset($want[$a['id']]) && in_array($a['state'], ['Draft', 'Shadow'], true)) { $keep($a, 'not in ' . $name); unset($A[$i]); $res['removed'][] = $a['id']; }
+    oaAutosSave($ws, array_values($A));
+    foreach (['checklist', 'note'] as $k) if (isset($seed['workspace'][$k])) $W[$k] = $seed['workspace'][$k];
+    oaWsSave($W);
+    oaLog($ws, ['by' => $by, 'what' => 'automations brought in line with ' . $name . ': ' . count($res['added']) . ' added, ' . count($res['rebuilt']) . ' rebuilt, ' . count($res['removed']) . ' taken out (copies kept), ' . count($res['kept']) . ' left alone']);
+    return $res;
 }

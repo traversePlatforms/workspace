@@ -1,7 +1,8 @@
 /* Outbox automations (29 Nov 2026): the screens of the approved mock (v2, 24 Nov), wired to api.php. Matthew's own retention product:
    one workspace per client, each with its own brand kit, automations, rules, suppression list and people. NOTHING SENDS: automations run in
    shadow (who they would email), Live is not reachable, and the sending switch is Matthew's alone and refuses until a sender is ready.
-   Routes: #/automations[/<id>[/flow|/rules|/stats]], #/edit/<id>/<step>, #/approvals, #/results[/<day>], #/settings */
+   Routes: #/automations[/<id>[/flow|/rules|/stats]], #/edit/<id>/<step>, #/approvals, #/results[/<day>], #/settings,
+   #/blasts[/<id>], #/bedit/<id> (newsletters, 1 Dec 2026: approved stays approved, nothing sends), #/status (the shadow, day by day) */
 'use strict';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
@@ -65,7 +66,7 @@ const sCls = s => 'st st-' + ({Draft: 'draft', Shadow: 'shadow', 'Awaiting appro
 const pill = s => '<span class="' + sCls(s) + '">' + esc(s) + '</span>';
 const statusOf = a => a.paused && a.state !== 'Draft' ? 'Paused' : a.state;
 const kindPill = a => '<span class="pillk' + (a.kind === 'cold' ? ' cold' : '') + '">' + (a.kind === 'cold' ? 'Cold outreach' : 'Opted-in') + '</span>';
-function badge() { const n = V.automations.filter(a => a.state === 'Awaiting approval').length; $('#nbA').textContent = n || '' }
+function badge() { const n = V.automations.filter(a => a.state === 'Awaiting approval').length + (V.blasts || []).filter(b => b.state === 'Awaiting approval').length; $('#nbA').textContent = n || '' }
 
 /* ---------- routing */
 let drId = null, drTab = 'messages';
@@ -74,13 +75,16 @@ function route() {
   $('#nav').classList.remove('hide'); $('#wsel').closest('.ws').classList.remove('hide');
   const h = (location.hash || '#/automations').slice(2).split('/'), r = h[0] || 'automations';
   $$('#nav a').forEach(a => a.removeAttribute('aria-current'));
-  const c = $('#nav a[data-r="' + (r === 'edit' ? 'automations' : r) + '"]'); if (c) c.setAttribute('aria-current', 'page');
+  const c = $('#nav a[data-r="' + (r === 'edit' ? 'automations' : r === 'bedit' ? 'blasts' : r) + '"]'); if (c) c.setAttribute('aria-current', 'page');
   badge();
   if (r === 'edit') return drawEditor(h[1], +h[2] || 0);
+  if (r === 'bedit') return drawEditor(h[1], 0, true);
   drClose(true); window.scrollTo(0, 0);
   if (r === 'approvals') return drawApprovals();
   if (r === 'results') return drawResults(h[1]);
   if (r === 'settings') return drawSettings();
+  if (r === 'blasts') return h[1] ? drawBlast(h[1]) : drawBlasts();
+  if (r === 'status') return drawStatus();
   drawList(); if (h[1]) drOpen(h[1], h[2]);
 }
 window.addEventListener('hashchange', route);
@@ -136,7 +140,9 @@ $('#drbg').onclick = () => drClose(); document.addEventListener('keydown', e => 
 const whenText = w => w.hour < 0 ? (w.days ? w.days + ' day' + (w.days > 1 ? 's' : '') + ' after, at the same time' : 'Right away') : w.rel === 'before' ? (w.days === 1 ? 'The day before' : w.days + ' days before') + ', ' + fmtH(w.hour) : w.days === 0 ? 'The same day, ' + fmtH(w.hour) : w.days === 1 ? 'Next morning, ' + fmtH(w.hour) : 'Day ' + w.days + ', ' + fmtH(w.hour);
 const onceText = o => o === 'ever' ? 'Once per person, ever' : o === 'year' ? 'Once a year per person' : /^days:/.test(o) ? 'At most once every ' + o.slice(5) + ' days' : 'Once per trigger';
 function howRows(a) {
-  const t = a.trigger, T = V.triggers[t.type] + (t.category ? ' (' + t.category + ')' : '') + (t.type === 'checkin' ? ': check-in number ' + t.nth : '') + (t.type === 'monthly' ? ': day ' + (t.day || 1) : '');
+  const t = a.trigger, T = V.triggers[t.type] + (t.category ? ' (' + t.category + ')' : '') + (t.type === 'checkin' ? ': check-in number ' + t.nth : '') + (t.type === 'monthly' ? ': day ' + (t.day || 1) : '')
+    + (t.type === 'plan_start' ? (t.plan ? ': plans matching "' + t.plan + '"' : '') + (t.planNot ? ', not "' + t.planNot + '"' : '') + (t.changes ? ' (a change between paid plans counts too)' : ' (not a change between paid plans)') : '')
+    + (t.type === 'birthday' ? (t.spread ? ': spread over the month, a few people a day' : ': everyone on the 1st') : '');
   const au = a.audience, who = (au.plans === 'paid' ? 'People on a paid plan' : au.plans === 'free' ? 'People with no paid plan' : 'Everyone') + (a.kind === 'cold' ? ', cold outreach (no opt-in needed; unsubscribes still win)' : au.consent ? ', opted in to marketing email' : '') + (au.excludeTags.length ? '. Not: ' + au.excludeTags.join(', ') : '') + '. Never anyone unsubscribed or on the suppression list.';
   return [['WHEN', T + '.'], ['WHO', who], ['THEN', a.steps.map(s => s.label + ' (' + whenText(s.when) + ')').join(', then ') + '. ' + onceText(a.once) + '.'], ['EXIT', a.exit.length ? a.exit.map(x => V.exits[x]).join(', or ') + '.' : 'After the last email.']];
 }
@@ -190,6 +196,10 @@ function rulesForm(a) {
     + '<label for="r-cat">Class category</label><input id="r-cat" value="' + esc(t.category || '') + '" placeholder="Words in the category name"' + ed + '>'
     + '<label for="r-nth">Check-in number</label><input id="r-nth" type="number" min="1" max="100" value="' + esc(t.nth || 1) + '"' + ed + '>'
     + '<label for="r-day">Day of the month</label><input id="r-day" type="number" min="1" max="28" value="' + esc(t.day || 1) + '"' + ed + '>'
+    + '<label for="r-plan">Plan name has</label><input id="r-plan" value="' + esc(t.plan || '') + '" placeholder="Paid plans only: words or a pattern (empty = any)"' + ed + '>'
+    + '<label for="r-plannot">But not</label><input id="r-plannot" value="' + esc(t.planNot || '') + '" placeholder="e.g. senior"' + ed + '>'
+    + '<label>Plan changes</label><label class="inl"><input type="checkbox" id="r-changes"' + (t.changes ? ' checked' : '') + ed + ' style="width:auto;height:auto"> A change between paid plans counts as a start too</label>'
+    + '<label>Birthdays</label><label class="inl"><input type="checkbox" id="r-spread"' + (t.spread ? ' checked' : '') + ed + ' style="width:auto;height:auto"> Spread over the birth month (a few a day), not all on the 1st</label>'
     + '<label for="r-plans">Who</label><select id="r-plans"' + ed + '>' + opt(au.plans, [['any', 'Everyone'], ['free', 'No paid plan'], ['paid', 'On a paid plan']]) + '</select>'
     + '<label for="r-tags">Leave out tags</label><input id="r-tags" value="' + esc(au.excludeTags.join(', ')) + '"' + ed + '>'
     + '<label>Consent</label><label class="inl"><input type="checkbox" id="r-consent"' + (au.consent ? ' checked' : '') + ed + ' style="width:auto;height:auto"> Only people opted in to marketing email</label>'
@@ -205,7 +215,7 @@ function rulesForm(a) {
 }
 function readRules(a) {
   const v = id => $(id).value, once = v('#r-once') === 'days' ? 'days:' + Math.max(1, +v('#r-days') || 90) : v('#r-once');
-  return {name: v('#r-name'), kind: v('#r-kind'), trigger: {type: v('#r-trig'), category: v('#r-cat'), nth: +v('#r-nth') || 1, day: +v('#r-day') || 1}, audience: {plans: v('#r-plans'), excludeTags: v('#r-tags').split(',').map(x => x.trim()).filter(Boolean), consent: $('#r-consent').checked},
+  return {name: v('#r-name'), kind: v('#r-kind'), trigger: {type: v('#r-trig'), category: v('#r-cat'), nth: +v('#r-nth') || 1, day: +v('#r-day') || 1, plan: v('#r-plan'), planNot: v('#r-plannot'), changes: $('#r-changes').checked, spread: $('#r-spread').checked}, audience: {plans: v('#r-plans'), excludeTags: v('#r-tags').split(',').map(x => x.trim()).filter(Boolean), consent: $('#r-consent').checked},
     exit: $$('[data-exit]').filter(x => x.checked).map(x => x.dataset.exit), once, dailyMax: +v('#r-max') || 0,
     steps: a.steps.map((s, i) => ({when: {rel: $('[data-rel="' + i + '"]').value, days: +$('[data-days="' + i + '"]').value || 0, hour: +$('[data-hour="' + i + '"]').value}, service: $('[data-svc="' + i + '"]').checked}))};
 }
@@ -235,15 +245,19 @@ function checks(s) {
   return {C, promo: imgs >= 2 || links >= 3};
 }
 function lines(v) { const L = ['Subject: ' + v.subject, 'Preview text: ' + (v.pre || '')]; v.blocks.forEach(b => { if (b.t === 'text') paras(b.v).forEach(p => L.push((b.h ? 'Heading: ' : 'Text: ') + p.replace(/\n/g, ' '))); else if (b.t === 'button') L.push('Button: ' + b.label + ' (' + b.link + ')'); else if (b.t === 'image') L.push('Image: ' + (b.alt || b.src)); else L.push(b.t) }); return L }
-function drawEditor(aid, si) {
-  const a = byId(aid), st = a && a.steps[si];
-  if (!st) { $('#view').innerHTML = '<p>That email is not here. <a href="#/automations">Back to Automations</a></p>'; return }
+/* a newsletter opens in the same editor, as a one-email "automation" (isB): its own API actions, its own approval steps */
+const blastById = id => (V.blasts || []).find(b => b.id === id);
+const blastAsAuto = id => { const b = blastById(id); return b && {id: b.id, name: b.name, state: b.state, paused: false, blast: true, b, approved: b.approved, steps: [{label: 'The email', when: null, service: false, versions: b.versions}]} };
+function drawEditor(aid, si, isB) {
+  const a = isB ? blastAsAuto(aid) : byId(aid), st = a && a.steps[si];
+  if (!st) { $('#view').innerHTML = '<p>That email is not here. <a href="' + (isB ? '#/blasts' : '#/automations') + '">Back</a></p>'; return }
+  const key = isB ? {b: a.id} : {a: a.id, s: si};
   drClose(true); lastField = null; who = who && SAMPLES().some(x => x.id === who.id) ? who : SAMPLES()[0];
   const v = cur(st); E = {a, si, st, s: {subject: v.subject, pre: v.pre, blocks: JSON.parse(JSON.stringify(v.blocks))}, dirty: false};
   const ro = can('edit') ? '' : ' disabled', s = E.s;
   const chips = '<div class="chips" aria-label="Insert a merge field">' + Object.keys(V.merge).map(k => '<button type="button" class="chip" data-mf="' + k + '"' + ro + '>{' + k + '}</button>').join('') + '</div>';
-  let h = '<p class="crumb"><a href="#/automations">Automations</a> › <a href="#/automations/' + esc(a.id) + '">' + esc(a.name) + '</a> › ' + esc(st.label) + '</p>'
-    + '<div class="edtop"><h1>' + esc(st.label) + '</h1>' + pill(statusOf(a)) + '<span class="soft tiny">' + esc(whenText(st.when)) + (st.service ? ' · service email' : '') + ' · version ' + v.v + '</span>'
+  let h = '<p class="crumb">' + (isB ? '<a href="#/blasts">Newsletters</a> › <a href="#/blasts/' + esc(a.id) + '">' + esc(a.name) + '</a>' : '<a href="#/automations">Automations</a> › <a href="#/automations/' + esc(a.id) + '">' + esc(a.name) + '</a>') + ' › ' + esc(st.label) + '</p>'
+    + '<div class="edtop"><h1>' + esc(isB ? a.name : st.label) + '</h1>' + pill(statusOf(a)) + '<span class="soft tiny">' + (isB ? nf(a.b.reach.count) + ' would get it' : esc(whenText(st.when))) + (st.service ? ' · service email' : '') + ' · version ' + v.v + '</span>'
     + '<div class="r"><label class="pa">Preview as <select id="pas">' + SAMPLES().map(p => '<option value="' + esc(p.id) + '"' + (p.id === who.id ? ' selected' : '') + '>' + esc(p.label || p.first_name) + '</option>').join('') + '</select></label>'
     + '<button class="btn" disabled title="Nothing sends in this build">Test send</button>' + (can('edit') ? '<button class="btn pri" id="save">Save</button>' : '') + '</div></div>'
     + '<div class="ed"><div class="c c1"><section class="panel"><div class="hd"><h2>Inbox line</h2></div><div class="bd">'
@@ -266,7 +280,7 @@ function drawEditor(aid, si) {
     clearTimeout(tmr); tmr = setTimeout(async () => {
       const my = ++seq;
       try {
-        const r = await post('preview', {a: a.id, s: si, subject: s.subject, pre: s.pre, blocks: s.blocks, sample: who.id}); if (my !== seq) return;
+        const r = await post(isB ? 'bpreview' : 'preview', Object.assign({subject: s.subject, pre: s.pre, blocks: s.blocks, sample: who.id}, key)); if (my !== seq) return;
         const box = $('#pv'); if (!box) return; box.className = 'inbox' + (view === 'phone' ? ' phone' : '');
         const top = '<div class="ih"><div class="tp"><span><b>' + esc(/not-set@invalid/.test(r.headers.From) ? r.headers.From.replace(/<not-set@invalid>/, '(no sending address yet)') : r.headers.From) + '</b></span><span class="tabi' + (K.promo ? ' pr">Likely: Promotions' : '">Likely: Primary inbox') + '</span></div><span class="su">' + esc(r.subject) + '</span>' + (r.pre ? '<span class="pre">' + esc(r.pre) + '</span>' : '') + '<div class="tiny soft">To: ' + esc(r.headers.To) + ' (made up)</div></div>';
         if (pvKind === 'html') { box.innerHTML = top + '<iframe class="pvf" title="Email preview" sandbox="allow-same-origin"></iframe>'; const f = box.querySelector('iframe'); f.srcdoc = r.html; f.onload = () => { try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 10) + 'px' } catch (e) {} } }
@@ -298,12 +312,12 @@ function drawEditor(aid, si) {
     });
   };
   const appr = () => {
-    const i = ST.indexOf(a.state), K = checks(s);
-    const step = '<div class="flowp" aria-label="Approval steps">' + ST.map((x, j) => (j ? '<b class="' + (j <= i ? 'done' : '') + '"></b>' : '') + '<span class="' + (j < i ? 'done' : j === i ? 'cur' : '') + '"' + (x === 'Live' ? ' title="Needs a sender: not in this build"' : '') + '><i>' + (j < i ? '✓' : j + 1) + '</i>' + x + '</span>').join('') + '</div>';
+    const SS = isB ? STB : ST, i = SS.indexOf(a.state), K = checks(s);
+    const step = '<div class="flowp" aria-label="Approval steps">' + SS.map((x, j) => (j ? '<b class="' + (j <= i ? 'done' : '') + '"></b>' : '') + '<span class="' + (j < i ? 'done' : j === i ? 'cur' : '') + '"' + (x === 'Live' || x === 'Sent' ? ' title="Needs a sender: not in this build"' : '') + '><i>' + (j < i ? '✓' : j + 1) + '</i>' + x + '</span>').join('') + '</div>';
     const ap = a.approved ? 'Last approved by ' + esc(a.approved.by) + ', ' + esc(when(a.approved.at)) + '.' : 'Not approved yet.';
-    $('#appr').innerHTML = '<div class="hd"><h2>Approval</h2><span class="r"><a class="tiny" href="#/approvals">History and comments</a></span></div><div class="bd">' + step + '<p class="soft tiny" style="margin-bottom:12px">' + ap + ' Live needs a sender, and this build has none.</p><div class="btnrow">' + stateButtons(a) + '</div>'
+    $('#appr').innerHTML = '<div class="hd"><h2>Approval</h2><span class="r"><a class="tiny" href="' + (isB ? '#/blasts/' + esc(a.id) : '#/approvals') + '">History and comments</a></span></div><div class="bd">' + step + '<p class="soft tiny" style="margin-bottom:12px">' + ap + (isB ? ' Sending is off in this build: an approved newsletter stays approved and nothing goes out.' : ' Live needs a sender, and this build has none.') + '</p><div class="btnrow">' + (isB ? bButtons(a.b) : stateButtons(a)) + '</div>'
       + (K.C.some(c => c.block && !c.ok) ? '<p class="blockmsg">Approval stays blocked until every [bracket] is filled and the workspace has a postal address.</p>' : '') + '<p class="mailnote">' + I.lock + '<span>The approver gets no email in this build: Approvals shows what waits.</span></p></div>';
-    wireState(a, () => drawEditor(a.id, si));
+    if (isB) wireB(a.b, () => drawEditor(a.id, si, true)); else wireState(a, () => drawEditor(a.id, si));
   };
   drawBlocks(); pv();
   $$('[data-f]').forEach(el => el.oninput = () => { s[el.dataset.f] = el.value; changed() });
@@ -314,8 +328,8 @@ function drawEditor(aid, si) {
   $('#pas').onchange = e => { who = SAMPLES().find(p => p.id === e.target.value); pv() };
   $$('[data-k]').forEach(b => b.onclick = () => { pvKind = b.dataset.k; $$('[data-k]').forEach(x => x.setAttribute('aria-pressed', x === b)); pv() });
   $$('[data-v]').forEach(b => b.onclick = () => { view = b.dataset.v; $$('[data-v]').forEach(x => x.setAttribute('aria-pressed', x === b)); pv() });
-  if ($('#save')) $('#save').onclick = async () => { try { const r = await post('save', {a: a.id, s: si, subject: s.subject, pre: s.pre, blocks: s.blocks}); if (r.same) { toast('No changes to save.'); return } await load(true); toast('Saved as version ' + r.v + '.' + (r.state === 'Shadow' && a.state !== 'Shadow' && a.state !== 'Draft' ? ' It needs approving again.' : '')); drawEditor(a.id, si) } catch (e) { fail(e) } };
-  $$('[data-restore]').forEach(b => b.onclick = async () => { try { const r = await post('restore', {a: a.id, s: si, v: +b.dataset.restore}); await load(true); toast('Put back as version ' + r.v + '.'); drawEditor(a.id, si) } catch (e) { fail(e) } });
+  if ($('#save')) $('#save').onclick = async () => { try { const r = await post(isB ? 'bsave' : 'save', Object.assign({subject: s.subject, pre: s.pre, blocks: s.blocks}, key)); if (r.same) { toast('No changes to save.'); return } await load(true); toast('Saved as version ' + r.v + '.' + (r.state !== a.state && a.state !== 'Draft' && (r.state === 'Shadow' || isB) ? ' It needs approving again.' : '')); drawEditor(a.id, si, isB) } catch (e) { fail(e) } };
+  $$('[data-restore]').forEach(b => b.onclick = async () => { try { const r = await post(isB ? 'brestore' : 'restore', Object.assign({v: +b.dataset.restore}, key)); await load(true); toast('Put back as version ' + r.v + '.'); drawEditor(a.id, si, isB) } catch (e) { fail(e) } });
 }
 function brandKit(inSettings) {
   const B = V.ws.brand, C = B.colors;
@@ -346,7 +360,8 @@ function drawApprovals() {
     + '<div class="af">' + (a.blockers.length ? '<p class="blockmsg" style="flex-basis:100%;margin:0">Approve is blocked: ' + esc(a.blockers.join(' ')) + '</p>' : '')
     + (can('approve') ? '<button class="btn" data-chg="' + esc(a.id) + '">Ask for changes</button><button class="btn pri" data-ok="' + esc(a.id) + '"' + (a.blockers.length ? ' disabled' : '') + '>Approve</button>' : '<span class="soft tiny">Only the workspace\'s approver can approve.</span>') + '</div></article>';
   let h = '<div class="ph"><h1>Approvals</h1><span class="soft">' + W.length + ' waiting</span></div><p class="intro">Each automation goes Draft → Shadow → Awaiting approval → Approved → Live. ' + (V.ws.ownerMayApprove ? 'In this workspace the owner may approve.' : 'In this workspace only the approver approves.') + ' Any later change to the words or rules comes back here. Live needs a sender, and this build has none.</p>'
-    + '<section><div class="aq">' + (W.length ? W.map(item).join('') : '<p class="soft">Nothing is waiting.</p>') + '</div></section>'
+    + '<section><div class="aq">' + (W.length ? W.map(item).join('') : '<p class="soft">No automation is waiting.</p>') + '</div></section>'
+    + ((V.blasts || []).some(b => b.state === 'Awaiting approval') ? '<section class="sec"><h2>Newsletters waiting</h2>' + V.blasts.filter(b => b.state === 'Awaiting approval').map(b => '<article class="aitem"><div class="ah"><div><h3>' + esc(b.name) + ' ' + pill(b.state) + '</h3><p class="meta">' + esc(cur(b).subject) + ' · ' + nf(b.reach.count) + ' would get it</p></div><a class="btn" href="#/blasts/' + esc(b.id) + '">Open</a></div></article>').join('') + '</section>' : '')
     + '<section class="sec"><h2>Approved</h2>' + (R.length ? R.map(a => '<article class="aitem"><div class="ah"><div><h3>' + esc(a.name) + ' ' + pill(a.state) + '</h3><p class="meta">Approved by <b>' + esc(a.approved.by) + '</b>, ' + esc(when(a.approved.at)) + '. Waiting for a sender.</p></div><a class="btn" href="#/automations/' + esc(a.id) + '">Open</a></div></article>').join('') : '<p class="soft">None.</p>') + '</section>';
   $('#view').innerHTML = h;
   const st = async (id, to, note) => { try { await post('state-to', {a: id, to, note}); await load(true); drawApprovals(); toast(to === 'Approved' ? 'Approved.' : 'Sent back with your comment.') } catch (e) { fail(e) } };
@@ -378,6 +393,93 @@ async function drawResults(day) {
   b += '<section class="panel" style="margin-top:16px"><div class="hd"><h2>Each person</h2><span class="r soft tiny">First name and a masked address only</span></div><div class="bd"><div class="tw"><table class="t rtab"><tr><th>Due</th><th>Automation</th><th>Email</th><th>Person</th><th>Result</th></tr>'
     + rows.map(x => '<tr><td>' + esc(when(x.due)) + '</td><td>' + esc((byId(x.a) || {name: x.a}).name) + '</td><td>' + esc(x.step) + '</td><td>' + esc(x.first || '(no first name)') + ' <span class="soft">' + esc(x.email) + '</span></td>' + (x.ok ? '<td class="ok">Would send</td>' : '<td class="why">' + esc(x.why) + '</td>') + '</tr>').join('') + '</table></div></div></section>';
   $('#rbody').innerHTML = b;
+}
+
+/* ---------- 5b. Newsletters (1 Dec 2026): one-off emails in the brand layout, to an audience from the connector's facts. NOTHING SENDS. */
+const STB = ['Draft', 'Awaiting approval', 'Approved', 'Sent'];
+function bButtons(b) {
+  const x = (to, lab, pri, need) => can(need) ? '<button class="btn' + (pri ? ' pri' : '') + '" data-bto="' + to + '">' + lab + '</button>' : '';
+  return ({Draft: x('Awaiting approval', 'Send for approval', 1, 'edit'),
+    'Awaiting approval': x('Approved', 'Approve', 1, 'approve') + (can('edit') ? x('Draft', 'Back to Draft', 0, 'edit') : x('Draft', 'Ask for changes', 0, 'approve')),
+    Approved: '<button class="btn pri" id="bsend" title="Sending is off in this build">Send</button>' + x('Draft', 'Back to Draft', 0, 'edit')}[b.state] || '');
+}
+function wireB(b, redraw) {
+  $$('[data-bto]').forEach(x => x.onclick = async () => {
+    const t = $('#bcm'), note = t ? t.value.trim() : '';
+    if (x.dataset.bto === 'Draft' && b.state === 'Awaiting approval' && !can('edit') && !note) { if (t) t.focus(); toast('Say what to change in a comment first.'); return }
+    try { await post('bstate', {b: b.id, to: x.dataset.bto, note}); await load(true); toast({Draft: 'Back to Draft.', 'Awaiting approval': 'Sent for approval. (No email goes to the approver in this build.)', Approved: 'Approved. It cannot send in this build: it stays approved.'}[x.dataset.bto]); redraw() } catch (e) { fail(e) }
+  });
+  const sb = $('#bsend'); if (sb) sb.onclick = async () => { try { await post('bsend', {b: b.id}) } catch (e) { if (e.message !== 'signin') { const m = $('#bsendmsg'); if (m) { m.textContent = e.message; m.classList.remove('hide') } toast(e.message); await load(true); } } };
+}
+const reachHTML = r => '<div class="nums" style="margin:6px 0 10px"><div><span>Would get it</span><b>' + nf(r.count) + '</b><small>after everyone left out</small></div><div><span>In the audience</span><b>' + nf(r.matched) + '</b><small>before the checks</small></div></div>'
+  + (Object.keys(r.out).length ? '<ul class="hist">' + Object.entries(r.out).map(([k, n]) => '<li><span><b>' + nf(n) + '</b> left out: ' + esc(k) + '</span></li>').join('') + '</ul>' : '') + '<p class="hint">' + esc(r.text) + '</p>';
+function drawBlasts() {
+  const B = V.blasts || [];
+  let h = '<div class="ph"><h1>Newsletters</h1><span class="soft">' + B.length + '</span><div class="r">' + (can('edit') ? '<button class="btn pri" id="bnew">New newsletter</button>' : '') + '</div></div>'
+    + '<p class="intro">One-off emails and newsletters in ' + esc(V.ws.name) + '\'s brand layout. Pick who gets it from ' + esc((V.connector || {}).name || V.ws.connector.type) + '\'s facts, check the count, preview it, then send it for approval.</p>'
+    + '<p class="wk"><b>Nothing sends in this build.</b> An approved newsletter stays approved; it goes out only once sending exists and Matthew switches it on.</p>';
+  h += '<div class="tw lst"><table class="lt"><thead><tr><th class="nm">Name</th><th>Status</th><th>Audience</th><th class="num">Would get it</th><th>Updated</th><th class="act"><span class="sr">Open</span></th></tr></thead><tbody>'
+    + (B.map(b => '<tr><td class="nm"><button data-bopen="' + esc(b.id) + '">' + esc(b.name) + '</button><small>' + esc(cur(b).subject) + '</small></td><td>' + pill(b.state) + '</td><td><small>' + esc(b.reach.text) + '</small></td><td class="num">' + nf(b.reach.count) + '</td><td>' + esc(when(b.updated)) + '</td>'
+      + '<td class="act"><button class="eye" data-bopen="' + esc(b.id) + '" aria-label="Open ' + esc(b.name) + '">' + I.eye + '</button></td></tr>').join('') || '<tr><td colspan="6" class="empty">No newsletters yet.</td></tr>') + '</tbody></table></div>';
+  $('#view').innerHTML = h;
+  $$('[data-bopen]').forEach(x => x.onclick = () => { location.hash = '#/blasts/' + x.dataset.bopen });
+  if ($('#bnew')) $('#bnew').onclick = async () => { try { const r = await post('bnew', {}); await load(true); location.hash = '#/blasts/' + r.id; toast('Started as a Draft.') } catch (e) { fail(e) } };
+}
+function drawBlast(id) {
+  const b = blastById(id); if (!b) { $('#view').innerHTML = '<p>That newsletter is not here. <a href="#/blasts">Back to Newsletters</a></p>'; return }
+  const ed = can('edit') ? '' : ' disabled', au = b.audience, v = cur(b), i = STB.indexOf(b.state);
+  const opt = (val, o) => Object.entries(o).map(([k, l]) => '<option value="' + esc(k) + '"' + (k === val ? ' selected' : '') + '>' + esc(l) + '</option>').join('');
+  const step = '<div class="flowp" aria-label="Approval steps">' + STB.map((x, j) => (j ? '<b class="' + (j <= i ? 'done' : '') + '"></b>' : '') + '<span class="' + (j < i ? 'done' : j === i ? 'cur' : '') + '"' + (x === 'Sent' ? ' title="Sending is off in this build"' : '') + '><i>' + (j < i ? '✓' : j + 1) + '</i>' + x + '</span>').join('') + '</div>';
+  let h = '<p class="crumb"><a href="#/blasts">Newsletters</a> › ' + esc(b.name) + '</p><div class="ph"><h1>' + esc(b.name) + '</h1>' + pill(b.state) + '<div class="r">' + (can('edit') ? '<button class="btn" id="bcopy">Copy</button>' + (b.state === 'Draft' ? '<button class="btn" id="brm">Remove</button>' : '') : '') + '</div></div>'
+    + '<div class="sets"><section class="panel"><div class="hd"><h2>Who gets it</h2></div><div class="bd"><div class="rulesf">'
+    + '<label for="b-name">Name</label><input id="b-name" value="' + esc(b.name) + '"' + ed + '>'
+    + '<label for="b-who">Who</label><select id="b-who"' + ed + '>' + opt(au.who, V.audWho) + '</select>'
+    + '<label for="b-plan">Plan name has</label><input id="b-plan" value="' + esc(au.plan) + '" placeholder="e.g. Drop In, Starter, Unlimited"' + ed + '>'
+    + '<label for="b-vis">Last visit</label><div class="inl"><select id="b-vis"' + ed + '>' + opt(au.visit, V.audVisit) + '</select><input id="b-days" type="number" min="1" max="3650" value="' + esc(au.days) + '"' + ed + ' style="width:90px"> days</div>'
+    + '<label for="b-tags">Leave out tags</label><input id="b-tags" value="' + esc(au.excludeTags.join(', ')) + '"' + ed + '></div>'
+    + '<div id="breach">' + reachHTML(b.reach) + '</div>'
+    + (can('edit') ? '<div class="btnrow"><button class="btn" id="bchk">Check the count</button><button class="btn pri" id="baud">Save</button></div>' + (b.state !== 'Draft' ? '<p class="hint">Changing who gets it sends it back to Draft: it needs approving again.</p>' : '') : '')
+    + '<p class="hint">Counts are on the facts held now (' + esc(when(V.facts.at)) + (V.facts.rosterAt ? '; full list ' + esc(when(V.facts.rosterAt)) : '; the full list has not come in yet, so only people with something recent are counted') + ').</p></div></section>'
+    + '<section class="panel"><div class="hd"><h2>The email</h2><span class="r soft tiny">version ' + v.v + '</span></div><div class="bd"><dl class="kvs"><dt>Subject</dt><dd>' + esc(v.subject) + '</dd><dt>Preview text</dt><dd>' + esc(v.pre || '–') + '</dd><dt>Layout</dt><dd>' + esc(V.ws.name) + '\'s brand kit, with the postal address and an unsubscribe link in the footer</dd></dl>'
+    + '<div class="btnrow" style="margin-top:10px"><a class="btn pri" href="#/bedit/' + esc(b.id) + '">' + (can('edit') ? 'Edit and preview' : 'Preview') + '</a></div></div></section>'
+    + '<section class="panel"><div class="hd"><h2>Approval</h2></div><div class="bd">' + step
+    + '<p class="soft tiny" style="margin-bottom:10px">' + (b.approved ? 'Approved by ' + esc(b.approved.by) + ', ' + esc(when(b.approved.at)) + ' (version ' + b.approved.v + ', ' + nf(b.approved.count) + ' would have got it then).' : 'Not approved yet.') + ' ' + (V.ws.ownerMayApprove ? 'Here the owner may approve.' : 'Here only the client\'s approver approves.') + '</p>'
+    + (b.blockers.length && b.state !== 'Approved' ? '<p class="blockmsg">Before approval: ' + esc(b.blockers.join(' ')) + '</p>' : '')
+    + '<div class="btnrow">' + bButtons(b) + '</div>'
+    + '<p class="wk" style="margin-top:10px">' + (b.state === 'Approved' ? '<b>Approved, and it stays approved.</b> ' : '') + 'Sending is switched off in this build, for every workspace: pressing Send sends nothing.</p><p class="blockmsg hide" id="bsendmsg"></p></div></section>'
+    + '<section class="panel"><div class="hd"><h2>History</h2></div><div class="bd"><ul class="hist">' + [...b.hist].reverse().slice(0, 30).map(x => '<li class="' + (x.ap ? 'ap' : '') + '"><span><b>' + esc(x.by) + '</b> ' + esc(x.what) + ' · ' + esc(when(x.at)) + '</span></li>').join('') + '</ul>'
+    + '<h4 style="margin-top:12px">Comments</h4><div class="thread">' + (b.thread.length ? b.thread.map(c => '<div class="cm"><span class="av">' + esc(c.by.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span><div><div class="w"><b>' + esc(c.by) + '</b>' + esc(when(c.at)) + '</div><p>' + esc(c.text) + '</p></div></div>').join('') : '<p class="soft tiny">No comments yet.</p>') + '</div>'
+    + '<div class="reply"><textarea id="bcm" rows="2" placeholder="Add a comment, or say what to change" aria-label="Comment"></textarea><div><button class="btn sm" id="bpost">Comment</button></div></div></div></section></div>';
+  $('#view').innerHTML = h;
+  const aud = () => ({who: $('#b-who').value, plan: $('#b-plan').value, visit: $('#b-vis').value, days: +$('#b-days').value || 30, excludeTags: $('#b-tags').value.split(',').map(x => x.trim()).filter(Boolean)});
+  if ($('#bchk')) $('#bchk').onclick = async () => { try { const r = await post('baud', {b: b.id, audience: aud(), dry: 1}); $('#breach').innerHTML = reachHTML(r.reach) + '<p class="soft tiny">(not saved)</p>' } catch (e) { fail(e) } };
+  if ($('#baud')) $('#baud').onclick = async () => { try { const r = await post('baud', {b: b.id, audience: aud(), name: $('#b-name').value}); await load(true); drawBlast(b.id); toast(r.same ? 'No changes.' : 'Saved: ' + r.reach.count + ' would get it.' + (r.state === 'Draft' && b.state !== 'Draft' ? ' It needs approving again.' : '')) } catch (e) { fail(e) } };
+  if ($('#bcopy')) $('#bcopy').onclick = async () => { try { const r = await post('bcopy', {b: b.id}); await load(true); location.hash = '#/blasts/' + r.id; toast('Copied as a new Draft.') } catch (e) { fail(e) } };
+  if ($('#brm')) $('#brm').onclick = async () => { try { await post('bremove', {b: b.id}); await load(true); location.hash = '#/blasts'; toast('Removed (a copy is kept).') } catch (e) { fail(e) } };
+  $('#bpost').onclick = async () => { const t = $('#bcm'); if (!t.value.trim()) { t.focus(); return } try { await post('bcomment', {b: b.id, text: t.value.trim()}); await load(true); drawBlast(b.id) } catch (e) { fail(e) } };
+  wireB(b, () => drawBlast(b.id));
+}
+
+/* ---------- 5c. Status: what the shadow would have sent, day by day (1 Dec 2026, to show the client it works before anything is switched on) */
+async function drawStatus() {
+  $('#view').innerHTML = '<div class="ph"><h1>Status</h1><span class="soft">' + esc(V.ws.name) + '</span></div><p class="soft">Loading…</p>';
+  let r; try { r = await api('daily', null, {w: WS, n: 14}) } catch (e) { fail(e); return }
+  const A = V.automations, D = r.days, run = A.filter(a => a.state !== 'Draft' && !a.paused);
+  const tot = (a, from) => D.slice(from).reduce((t, d) => t + ((((d.per || {})[a.id]) || {}).would || 0), 0);
+  const sumAll = from => A.reduce((t, a) => t + tot(a, from), 0), supT = o => Object.values(o).reduce((t, n) => t + n, 0);
+  let h = '<div class="ph"><h1>Status</h1><span class="soft">' + esc(V.ws.name) + ': the shadow, day by day</span></div>'
+    + '<p class="intro">What each automation would have sent each day if sending were on. <b>Nothing has been sent.</b> ' + (V.ws.note ? esc(V.ws.note) : '') + '</p>'
+    + '<div class="nums desk"><div><span>Running in shadow</span><b>' + nf(run.length) + '</b><small>of ' + nf(A.length) + ' automations</small></div><div><span>Would send today</span><b>' + nf(A.reduce((t, a) => t + a.today.would, 0)) + '</b></div>'
+    + '<div><span>Would have sent, 7 days</span><b>' + nf(sumAll(-7)) + '</b></div><div><span>People held</span><b>' + nf(r.facts.people) + '</b><small>' + nf(r.facts.consent) + ' opted in to email</small></div>'
+    + '<div><span>Never emailed</span><b>' + nf(supT(r.sup.ids) + supT(r.sup.emails)) + '</b><small>' + (supT(r.sup.phones) ? nf(supT(r.sup.phones)) + ' numbers never texted' : 'do-not-contact list') + '</small></div><div><span>Sent</span><b>' + nf(0) + '</b><small>sending is off</small></div></div>';
+  h += '<section class="panel"><div class="hd"><h2>Would have sent, per day</h2><span class="r soft tiny">Last 14 days, Colorado time</span></div><div class="bd"><div class="tw"><table class="t stat"><tr><th>Automation</th>' + D.map(d => '<th class="num" title="' + esc(d.day) + '">' + esc(d.day.slice(5)) + (d.late ? '*' : '') + '</th>').join('') + '<th class="num">14 days</th></tr>'
+    + A.map(a => '<tr><td><a href="#/automations/' + esc(a.id) + '">' + esc(a.name) + '</a> ' + pill(statusOf(a)) + '</td>' + D.map(d => { const x = (d.per || {})[a.id]; return d.none ? '<td class="num soft">–</td>' : '<td class="num" title="' + (x ? esc(x.out + ' left out' + (x.theirs != null ? '; the old system sent ' + x.theirs : '')) : '') + '">' + nf(x ? x.would : 0) + (x && x.theirs ? '<small class="soft"> / ' + nf(x.theirs) + '</small>' : '') + '</td>' }).join('') + '<td class="num"><b>' + nf(tot(a, 0)) + '</b></td></tr>').join('')
+    + '<tr><td><b>All</b></td>' + D.map(d => '<td class="num"><b>' + (d.none ? '–' : nf(A.reduce((t, a) => t + (((d.per || {})[a.id] || {}).would || 0), 0))) + '</b></td>').join('') + '<td class="num"><b>' + nf(sumAll(0)) + '</b></td></tr></table></div>'
+    + '<p class="hint">Each number is how many people the automation would have emailed that day; hover for how many were left out' + (V.facts.compare ? ' and what the old system sent (shown after a slash when it sent any)' : '') + '. – = no shadow run that day. * = worked out afterwards, on the facts held then.</p></div></section>';
+  const supList = (t, o) => Object.keys(o).length ? '<h4>' + t + '</h4><ul class="hist">' + Object.entries(o).map(([k, n]) => '<li><span><b>' + nf(n) + '</b> ' + esc(k) + '</span></li>').join('') + '</ul>' : '';
+  h += '<div class="sets" style="margin-top:16px"><section class="panel"><div class="hd"><h2>Never emailed (do-not-contact)</h2></div><div class="bd">' + supList('By account', r.sup.ids) + supList('By address (kept as a fingerprint)', r.sup.emails) + supList('Phone numbers (for texts later; kept as a fingerprint)', r.sup.phones) + '<p class="hint">Any "no" wins, from any source, and nobody is ever taken off.</p></div></section>'
+    + (r.checklist.length ? '<section class="panel"><div class="hd"><h2>Still needed</h2></div><div class="bd">' + r.checklist.map(g => '<h4>' + esc(g.group) + '</h4><ul class="gate">' + g.items.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>').join('') + '</div></section>' : '') + '</div>';
+  $('#view').innerHTML = h;
 }
 
 /* ---------- 6. Settings */
@@ -417,7 +519,7 @@ function drawSettings() {
     + '<div class="btnrow" style="margin-top:10px">' + (own ? '<button class="btn" id="x-save">Save sending settings</button>' : '') + (S.canSwitch ? '<button class="btn" id="x-on"' + (!S.on && S.missing.length ? ' disabled title="Not ready: see the list"' : '') + '>' + (S.on ? 'Switch sending off' : 'Switch sending on') + '</button>' : '') + (S.onBy ? '<span class="soft tiny">Last switched by ' + esc(S.onBy) + ', ' + esc(when(S.onAt)) + '</span>' : '') + '</div></div></section>'
     + '<section class="panel"><div class="hd"><h2>Where the people come from</h2></div><div class="bd"><dl class="kvs"><dt>Connector</dt><dd>' + esc((V.connector || {}).name || W.connector.type) + '</dd><dt>Runs</dt><dd>' + esc(W.connector.schedule) + ' · ' + esc((V.connector || {}).where || '') + '</dd><dt>People held</dt><dd>' + nf(V.facts.people) + (V.facts.at ? ', ' + esc(when(V.facts.at)) : '') + '</dd><dt>Never</dt><dd>Changes anything in the client\'s system</dd></dl>'
     + (W.note ? '<p class="wk">' + esc(W.note) + '</p>' : '') + (W.connector.note ? '<p class="hint">' + esc(W.connector.note) + '</p>' : '') + (W.connector.type === 'csv' && can('edit') ? '<textarea id="csv" rows="4" placeholder="email,first_name,consent,plan,paid,plan_start,created,birth_month,tags"></textarea><button class="btn sm" id="csvb">Upload the list</button>' : '') + '</div></section>'
-    + '<section class="panel"><div class="hd"><h2>Never emailed</h2></div><div class="bd"><p class="soft" style="font-size:13px;margin-bottom:8px">Any "no" wins: unsubscribed in the client\'s system, through an email\'s link, bounced or complained elsewhere.</p><dl class="kvs"><dt>By account</dt><dd><b>' + nf(V.suppressed.ids) + '</b></dd><dt>By address</dt><dd><b>' + nf(V.suppressed.emails) + '</b> (kept as a fingerprint, not the address)</dd></dl>'
+    + '<section class="panel"><div class="hd"><h2>Never emailed</h2></div><div class="bd"><p class="soft" style="font-size:13px;margin-bottom:8px">Any "no" wins: unsubscribed in the client\'s system, through an email\'s link, bounced or complained elsewhere.</p><dl class="kvs"><dt>By account</dt><dd><b>' + nf(V.suppressed.ids) + '</b></dd><dt>By address</dt><dd><b>' + nf(V.suppressed.emails) + '</b> (kept as a fingerprint, not the address)</dd>' + (V.suppressed.phones ? '<dt>Phone numbers</dt><dd><b>' + nf(V.suppressed.phones) + '</b> never texted (for a text sender later; fingerprints)</dd>' : '') + '</dl>'
     + (can('edit') ? '<textarea id="sup" rows="3" placeholder="Paste addresses to add, any separator" style="margin-top:8px"></textarea><div class="btnrow" style="margin-top:6px"><input id="supw" placeholder="Why (e.g. unsubscribed in the old system)"><button class="btn sm" id="supb">Add</button></div>' : '') + '</div></section>'
     + '<section class="panel"><div class="hd"><h2>People and roles</h2></div><div class="bd"><dl class="kvs"><dt>Matthew Sharpe</dt><dd>Owner of every workspace; the only one who can switch sending on</dd>'
     + V.users.map(u => '<dt>' + esc(u.name) + '</dt><dd>' + esc(u.role) + '</dd>').join('') + '</dl><p class="hint">Roles: owner (everything here), editor (words and rules), approver (approves and pauses), viewer (reads). People are added on the server, and their codes are never shown here.</p></div></section>'

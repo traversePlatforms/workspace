@@ -190,4 +190,54 @@ file_put_contents($sf, $keep); t(oaSupOk('club') && oaSupOk('nobody-yet'), 'a go
 for ($i = 0; $i < 12; $i++) $procs[] = proc_open([PHP_BINARY, '-r', 'require $argv[1]; time_sleep_until((float) $argv[3]); oaSupAdd("race", ["m" . $argv[2]], ["r" . $argv[2] . "@example.com"], "test", "race");', '--', $argv[1], (string) $i, $go], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp, null, getenv() + ['OA_DATA' => oaData()]);
 foreach ($procs as $pr) proc_close($pr);
 $rs = oaSup('race'); t(count($rs['ids']) === 12 && count($rs['emails']) === 12, 'twelve suppression saves at once: all twelve are kept (' . count($rs['ids']) . ' ids, ' . count($rs['emails']) . ' addresses)');
+/* ---- 1 Dec 2026, the Patch rebuild: per-plan welcomes, the birthday spread, the lapsed-member win-back, the do-not-contact import,
+   the request memo and oaWeekAll. Made-up people only. */
+$pw = fn(string $id, string $plan, array $x = []) => $p($id, $x + ['plan' => ['name' => $plan, 'paid' => true, 'start' => $y . 'T15:00:00']]);
+$fp = ['people' => [$pw('st1', 'Peak Starter'), $pw('pl1', 'Peak Play Family'), $pw('sp1', 'Peak Senior Play'), $pw('un1', 'Unlimited Annual'), $pw('su1', 'Peak Senior Unlimited'),
+    $pw('up1', 'Peak Unlimited', ['prev_paid' => true])]];
+$wl = fn(string $id, string $re, string $not = '', bool $ch = true) => array_replace($mk('new-member-welcome', $id, ['trigger' => ['type' => 'plan_start', 'plan' => $re, 'planNot' => $not, 'changes' => $ch]]), ['steps' => [array_slice($mk('new-member-welcome', 'x')['steps'], 0, 1)[0]]]);
+$WA = [$wl('w-play', '\bplay\b', 'senior'), $wl('w-unl', 'unlimited', 'senior|free'), $wl('w-sp', 'senior play'), $wl('w-unl-new', 'unlimited', 'senior|free', false)];
+$x = oaEval($W, $WA, $fp, $today, []); $who = fn(string $a) => array_values(array_map(fn($z) => $z['p'], array_filter($x, fn($z) => $z['a'] === $a)));
+t($who('w-play') === ['pl1'], 'one welcome per plan: Play (and Play Family), never Senior Play');
+t($who('w-sp') === ['sp1'], 'Senior Play gets its own welcome');
+t(count(array_intersect($who('w-unl'), ['un1', 'up1'])) === 2 && !in_array('su1', $who('w-unl'), true), 'Unlimited and Unlimited Annual, not Senior Unlimited; with "changes", an upgrade counts too');
+t($who('w-unl-new') === ['un1'], 'without "changes", a change between paid plans is still not a start');
+t(oaPlanMatch(['plan' => 'platinum', 'planNot' => 'free'], 'FREE Platinum Membership') === false && oaPlanMatch(['plan' => 'platinum', 'planNot' => 'free'], 'Platinum Annual'), 'a plan pattern and its "but not"');
+
+$bd = array_replace($mk('birthday', 'bd2', ['trigger' => ['type' => 'birthday', 'spread' => true], 'once' => 'year']), []);
+$fb = ['people' => array_map(fn($i) => $p('b' . $i, ['birth_month' => 11]), range(1, 60))];
+$days = []; for ($d = 1; $d <= 30; $d++) { $dd = sprintf('2026-11-%02d', $d); foreach (oaEval($W, [$bd], $fb, $dd, []) as $z) $days[$z['p']][] = $dd; }
+t(count($days) === 60 && !array_filter($days, fn($v) => count($v) !== 1), 'birthday spread: everyone gets exactly one day in their birth month');
+t(count(array_unique(array_merge(...array_values($days)))) >= 15 && !array_filter($days, fn($v) => (int) substr($v[0], 8) > 28), 'spread over the month (days 1 to 28), not all on the 1st');
+$d1 = $days['b7'][0]; t(array_column(oaEval($W, [$bd], $fb, $d1, []), 'p') === array_column(oaEval($W, [$bd], $fb, $d1, []), 'p'), 'the same person always gets the same day');
+
+$wb = array_replace($mk('win-back', 'wb', ['trigger' => ['type' => 'dues_lapsed'], 'exit' => ['paid_plan'], 'once' => 'anchor']), []);
+$wb['steps'] = array_map(fn($n, $i) => ['id' => 's' . $i, 'label' => 'Day ' . $n, 'when' => ['rel' => 'after', 'days' => $n, 'hour' => 10], 'service' => false, 'design' => 'light', 'versions' => [['v' => 1, 'subject' => 'x', 'pre' => '', 'blocks' => []]]], [36, 46, 60], [1, 2, 3]);
+$fw = ['people' => [$p('lap36', ['last_dues' => oaAddDays($today, -36) . 'T12:00:00', 'plan' => ['name' => 'Peak Drop In', 'paid' => false, 'start' => null]]),
+    $p('lap46', ['last_dues' => oaAddDays($today, -46) . 'T12:00:00']), $p('lap60', ['last_dues' => oaAddDays($today, -60) . 'T12:00:00']), $p('lap50', ['last_dues' => oaAddDays($today, -50) . 'T12:00:00']),
+    $p('paidnow', ['last_dues' => oaAddDays($today, -36) . 'T12:00:00', 'plan' => ['name' => 'Peak Play', 'paid' => true, 'start' => '2025-01-01T00:00:00']])]];
+$x = oaEval($W, [$wb], $fw, $today, []); $st = []; foreach ($x as $z) $st[$z['p']] = $z['step'];
+t(($st['lap36'] ?? '') === 'Day 36' && ($st['lap46'] ?? '') === 'Day 46' && ($st['lap60'] ?? '') === 'Day 60' && !isset($st['lap50']) && !isset($st['paidnow']), 'win-back: 36, 46 and 60 days after the last dues payment, never someone on a paid plan now');
+t((bool) array_filter($x, fn($z) => $z['p'] === 'lap36' && $z['ok'] && date('H:i', $z['due']) === '10:00'), 'win-back at 10 am');
+
+/* the memo: with a facts version the results are the same, and oaWeekAll gives each automation the same numbers as oaWeek */
+$fv = $facts + ['_v' => 'test-1']; t(oaEval($W, $A, $fv, $today, []) === oaEval($W, $A, $facts, $today, []), 'the per-request memo changes no result');
+oaAutosSave('club', $A); $wa = oaWeekAll($W, $A, $fv); $same = true; foreach ($A as $a) { $one = oaWeek($W, $a, $facts); if ($one['people'] !== $wa[$a['id']]['people'] || $one['sends'] !== $wa[$a['id']]['sends']) $same = false; }
+t($same, 'oaWeekAll: the same "would match this week" as oaWeek, for every automation');
+
+/* the do-not-contact import (a made-up CSV, read from memory) */
+$csv = "email,reason,first_seen,last_seen,patch_contact_id\nOne@Example.com,unsubscribed,2025-03-01,2025-03-02,c1\ntwo@example.com,bounced; dropped,2026-01-05,2026-02-01,c2\nnot-an-address,unsubscribed,2025-01-01,2025-01-01,c3\n";
+$r1 = oaSupImport('imp', 'email', $csv, 'Patch export'); $r2 = oaSupImport('imp', 'email', $csv, 'Patch export');
+$si = oaSup('imp'); $e1 = $si['emails'][oaEmailHash('one@example.com')] ?? null;
+t($r1 === ['read' => 3, 'added' => 2, 'already' => 0, 'bad' => 1] && $r2['added'] === 0 && $r2['already'] === 2, 'email import: counts, one unreadable, and a second run adds nobody');
+t($e1 && str_starts_with($e1['why'], 'unsubscribed') && $e1['seen'] === '2025-03-02' && $e1['src'] === 'Patch export', 'each with its reason, the date the old system last saw it, and where it came from');
+$sms = "phone,reason,first_seen,last_seen,patch_contact_id\n+1 (719) 555-0100,replied STOP,2025-03-01,2025-03-01,c4\n7195550101,unsubscribed,2025-04-01,2025-04-02,c5\n12345,unsubscribed,2025-01-01,2025-01-01,c6\n";
+$r3 = oaSupImport('imp', 'sms', $sms, 'Patch export'); $si = oaSup('imp');
+t($r3['added'] === 2 && $r3['bad'] === 1 && isset($si['phones'][oaPhoneHash('7195550100')]) && oaPhoneHash('+17195550100') === oaPhoneHash('(719) 555-0100'), 'text import: numbers kept by their 10 digits, however written');
+$raw = (string) file_get_contents(oaData() . '/ws/imp/suppress.json');
+t(!str_contains(strtolower($raw), 'one@example.com') && !str_contains($raw, '555-0100') && !str_contains($raw, '7195550100'), 'only fingerprints are kept: no address, no number');
+t(oaSupWhy(oaSup('imp'), ['id' => 'x', 'email' => 'ONE@example.com']) !== null, 'an imported address is never emailed (any case)');
+
+$mg = oaMergePeople([$p('reg', ['checkins_before' => 4, 'seen' => obNow()])], [$p('reg', ['checkins_before' => 0, 'seen' => obNow()])]);
+t((int) $mg[0]['checkins_before'] === 4, 'a source that does not count earlier visits (the roster) never makes a regular look like a first-timer');
 echo "engine: $P passed, $F failed\n"; exit($F ? 1 : 0);

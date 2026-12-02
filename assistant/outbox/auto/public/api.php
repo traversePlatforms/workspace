@@ -64,18 +64,19 @@ $assets = fn() => array_values(array_map('basename', array_filter(glob(oaData() 
 if ($action === 'state') {
     $F = oaFacts($wid); $S = oaSup($wid); $today = oaDay($W); $sh = !empty($W['on']) ? oaShadowRead($W, $today) : null;
     $L = []; foreach (oaLedger($wid) as $l) if ((string) $l['day'] >= oaAddDays($today, -29)) { $L[$l['a']] = ($L[$l['a']] ?? 0) + 1; }
-    $autos = [];
+    $autos = []; $WK = oaWeekAll($W, $A, $F);
     foreach ($A as $a) {
         $t = ['would' => 0, 'out' => 0]; foreach ((array) ($sh['rows'] ?? []) as $r) if ($r['a'] === $a['id']) $t[$r['ok'] ? 'would' : 'out']++;
-        $autos[] = $a + ['week' => oaWeek($W, $a, $F), 'today' => $t, 'd30' => $L[$a['id']] ?? 0, 'blockers' => oaBlockers($W, $a), 'adapter' => oaAdapterFor($W, $a), 'sendBlockers' => oaSendBlockers($W, $a)];
+        $autos[] = $a + ['week' => $WK[$a['id']], 'today' => $t, 'd30' => $L[$a['id']] ?? 0, 'blockers' => oaBlockers($W, $a), 'adapter' => oaAdapterFor($W, $a), 'sendBlockers' => oaSendBlockers($W, $a)];
     }
+    $blasts = array_map(fn($b) => $b + ['reach' => oaBlastAudience($W, (array) $b['audience'], $F), 'blockers' => oaBlastBlockers($W, $b)], oaBlasts($wid));
     $days = array_map(fn($f) => basename($f, '.json'), glob(oaData() . '/ws/' . $wid . '/shadow/*.json') ?: []); rsort($days);
     out(['ok' => true, 'me' => ['name' => $U['name'], 'super' => !empty($U['super']), 'role' => oaRole($U, $wid), 'can' => array_combine($c = ['edit', 'approve', 'pause', 'settings', 'sendswitch'], array_map(fn($x) => oaCan($U, $W, $x), $c))],
         'workspaces' => array_map(fn($id) => ['id' => $id, 'name' => oaWs($id)['name'], 'on' => !empty(oaWs($id)['on'])], $mine),
         'ws' => oaWsPublic($W), 'connector' => OA_CONNECTORS[$W['connector']['type']] ?? null, 'connectors' => OA_CONNECTORS, 'automations' => $autos, 'today' => $today, 'now' => $now,
         'library' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'desc' => $t['desc']], oaLibrary()), 'triggers' => OA_TRIGGERS, 'exits' => OA_EXITS, 'merge' => OA_MERGE, 'states' => OA_STATES,
-        'facts' => ['people' => count((array) ($F['people'] ?? [])), 'at' => (int) ($F['at'] ?? 0), 'source' => (string) ($F['source'] ?? ''), 'compare' => count((array) ($F['compare'] ?? [])), 'counts' => count((array) ($F['counts'] ?? []))],
-        'suppressed' => ['ids' => count($S['ids']), 'emails' => count($S['emails'])], 'sending' => oaSendView($W, $U), 'assets' => $assets(), 'days' => array_slice($days, 0, 30),
+        'facts' => ['people' => count((array) ($F['people'] ?? [])), 'at' => (int) ($F['at'] ?? 0), 'source' => (string) ($F['source'] ?? ''), 'compare' => count((array) ($F['compare'] ?? [])), 'counts' => count((array) ($F['counts'] ?? [])), 'rosterAt' => (int) ($F['rosterAt'] ?? 0)],
+        'suppressed' => ['ids' => count($S['ids']), 'emails' => count($S['emails']), 'phones' => count($S['phones'])], 'blasts' => $blasts, 'audWho' => OA_AUD_WHO, 'audVisit' => OA_AUD_VISIT, 'sending' => oaSendView($W, $U), 'assets' => $assets(), 'days' => array_slice($days, 0, 30),
         'users' => array_values(array_map(fn($u) => ['name' => $u['name'], 'role' => $u['roles'][$wid]], array_filter((array) oaJ('users.json', ['users' => []])['users'], fn($u) => isset($u['roles'][$wid]))))]);
 }
 if ($action === 'shadow') {
@@ -83,6 +84,13 @@ if ($action === 'shadow') {
     $s = oaShadowRead($W, $day); if (!$s) out(['ok' => true, 'day' => $day, 'none' => true, 'on' => !empty($W['on'])]);
     $rows = array_map(fn($r) => array_intersect_key($r, array_flip(['a', 's', 'step', 'first', 'email', 'due', 'ok', 'why', 'svc'])), (array) $s['rows']);
     out(['ok' => true, 'day' => $day, 'at' => (int) $s['at'], 'factsAt' => (int) $s['factsAt'], 'source' => (string) $s['source'], 'rows' => $rows, 'compare' => $s['compare'], 'on' => !empty($W['on'])]);
+}
+/* the status page (1 Dec 2026): per automation, per day, how many would have gone out; the do-not-contact list by reason; what is still needed */
+if ($action === 'daily') {
+    $S = oaSup($wid); $why = function (array $m) { $c = []; foreach ($m as $x) { $k = preg_replace('/ \(.*$/', '', (string) ($x['why'] ?? '')); $c[$k] = ($c[$k] ?? 0) + 1; } arsort($c); return $c; };
+    $F = oaFacts($wid);
+    out(['ok' => true, 'days' => oaDaily($W, max(1, min(30, (int) ($_GET['n'] ?? 14)))), 'sup' => ['ids' => $why($S['ids']), 'emails' => $why($S['emails']), 'phones' => $why($S['phones'])],
+        'checklist' => (array) ($W['checklist'] ?? []), 'facts' => ['people' => count($F['people']), 'consent' => count(array_filter($F['people'], fn($p) => !empty($p['email_ok']) && trim((string) ($p['email'] ?? '')) !== '')), 'at' => (int) ($F['at'] ?? 0), 'rosterAt' => (int) ($F['rosterAt'] ?? 0)]]);
 }
 if ($action === 'log') { $L = array_slice(@file(oaData() . '/ws/' . $wid . '/log.jsonl', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [], -60); out(['ok' => true, 'log' => array_reverse(array_map(fn($l) => json_decode($l, true), $L))]); }
 if (!$isPost) fail('Unknown action.', 404);
@@ -114,6 +122,8 @@ if ($action === 'rules') {
     $need('edit'); $i = $autoIdx(); $a = $A[$i]; $r = (array) ($B['rules'] ?? []);
     $t = (array) ($r['trigger'] ?? $a['trigger']); if (!isset(OA_TRIGGERS[$t['type'] ?? ''])) fail('Which trigger?');
     $trig = ['type' => $t['type']]; if (in_array($t['type'], ['class_booked', 'class_attended'], true)) $trig['category'] = mb_substr(trim((string) ($t['category'] ?? '')), 0, 60); if ($t['type'] === 'checkin') $trig['nth'] = max(1, min(100, (int) ($t['nth'] ?? 1))); if ($t['type'] === 'monthly') $trig['day'] = max(1, min(28, (int) ($t['day'] ?? 1)));
+    if ($t['type'] === 'plan_start') { foreach (['plan', 'planNot'] as $k) { $x = mb_substr(trim((string) ($t[$k] ?? '')), 0, 80); if ($x !== '' && @preg_match('/' . str_replace('/', '\/', $x) . '/i', '') === false) fail('That plan pattern is not readable: ' . $x); if ($x !== '') $trig[$k] = $x; } if (!empty($t['changes'])) $trig['changes'] = true; }
+    if ($t['type'] === 'birthday' && !empty($t['spread'])) $trig['spread'] = true;
     $au = (array) ($r['audience'] ?? $a['audience']); $plans = in_array($au['plans'] ?? '', ['any', 'free', 'paid'], true) ? $au['plans'] : 'any';
     $tags = array_values(array_filter(array_map(fn($x) => strtolower(trim((string) $x)), array_slice((array) ($au['excludeTags'] ?? []), 0, 10))));
     $once = (string) ($r['once'] ?? $a['once']); if (!preg_match('/^(anchor|ever|year|days:\d{1,3})$/', $once)) fail('Once per what?');
@@ -199,6 +209,71 @@ if ($action === 'suppress') {
 if ($action === 'csv') {
     $need('edit'); if ($W['connector']['type'] !== 'csv') fail('This workspace takes its people from ' . $W['connector']['type'] . ', not a list.');
     $r = oaIngest($W, oaCsvFacts(mb_substr((string) ($B['csv'] ?? ''), 0, 5000000)), 'csv'); out(['ok' => true] + $r);
+}
+/* ---- newsletters and one-off emails (blasts). NOTHING SENDS: "Send" is refused, and an approved blast stays approved. */
+$BL = oaBlasts($wid);
+$bIdx = function () use (&$BL, $B): int { $i = oaBlastFind($BL, (string) ($B['b'] ?? '')); if ($i === null) fail('No such newsletter.', 404); return $i; };
+$bsave = function () use (&$BL, $wid) { if (!oaBlastsSave($wid, $BL)) fail('Could not save.', 500); };
+$bhist = function (array &$b, string $what, bool $ap = false) use ($by, $now) { $b['hist'][] = ['at' => $now, 'by' => $by, 'what' => $what, 'ap' => $ap]; $b['updated'] = $now; };
+$breopen = function (array &$b, string $what) use ($bhist) { if ($b['state'] !== 'Draft') { $b['state'] = 'Draft'; $b['sentForApproval'] = null; $bhist($b, $what . ': back to Draft, it needs approving again'); } else $bhist($b, $what); };
+if ($action === 'bnew' || $action === 'bcopy') {
+    $need('edit'); $base = null; if ($action === 'bcopy') { $base = $BL[$bIdx()]; }
+    $name = mb_substr(trim((string) ($B['name'] ?? '')), 0, 80) ?: ($base ? $base['name'] . ' (copy)' : 'Newsletter ' . oaDay($W));
+    $ids = array_map(fn($b) => $b['id'], $BL); $id = 'n' . substr(bin2hex(random_bytes(4)), 0, 7); while (in_array($id, $ids, true)) $id = 'n' . substr(bin2hex(random_bytes(4)), 0, 7);
+    $v0 = $base ? oaStepCur($base) : ['subject' => '[Subject]', 'pre' => '', 'blocks' => [['t' => 'text', 'h' => true, 'v' => '[HEADLINE]'], ['t' => 'text', 'v' => "Hi {first_name},\n\n[What's happening]"], ['t' => 'button', 'label' => '[Button]', 'link' => '[link]']]];
+    $b = ['id' => $id, 'name' => $name, 'state' => 'Draft', 'audience' => oaAudClean((array) ($base['audience'] ?? ['who' => 'consent'])), 'versions' => [['v' => 1, 'at' => $now, 'by' => $by, 'subject' => $v0['subject'], 'pre' => $v0['pre'], 'blocks' => $v0['blocks'], 'note' => $base ? 'copied from "' . $base['name'] . '"' : 'new']],
+        'hist' => [], 'thread' => [], 'approved' => null, 'sentForApproval' => null, 'sends' => [], 'created' => $now, 'updated' => $now];
+    $bhist($b, $base ? 'copied it from "' . $base['name'] . '"' : 'started it'); $BL[] = $b; $bsave(); oaLog($wid, ['by' => $by, 'what' => 'newsletter started: ' . $name]); out(['ok' => true, 'id' => $id]);
+}
+if ($action === 'bpreview') {
+    $i = $bIdx(); $b = $BL[$i]; $v = ['v' => (int) oaStepCur($b)['v'], 'subject' => mb_substr((string) ($B['subject'] ?? ''), 0, 300), 'pre' => mb_substr((string) ($B['pre'] ?? ''), 0, 300), 'blocks' => $cleanBlocks($B['blocks'] ?? [])];
+    $samples = (array) $W['samples']; $p = null; foreach ($samples as $x) if (($x['id'] ?? '') === ($B['sample'] ?? '')) $p = $x; $p ??= $samples[0] ?? ['id' => 'sample', 'first_name' => 'Alex', 'email' => 'alex.sample@example.com'];
+    $m = oaMessage($W, ['id' => 'blast-' . $b['id']], ['id' => 'v'], $v, $p, [], 'a.php?w=' . rawurlencode($wid) . '&f=');
+    out(['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'headers' => $m['headers'], 'bytes' => strlen(oaMime($m))]);
+}
+if ($action === 'bsave') {
+    $need('edit'); $i = $bIdx(); $cur = oaStepCur($BL[$i]);
+    $v = ['v' => (int) $cur['v'] + 1, 'at' => $now, 'by' => $by, 'subject' => mb_substr(trim((string) ($B['subject'] ?? '')), 0, 300), 'pre' => mb_substr(trim((string) ($B['pre'] ?? '')), 0, 300), 'blocks' => $cleanBlocks($B['blocks'] ?? []), 'note' => mb_substr(trim((string) ($B['note'] ?? '')), 0, 200)];
+    if ($v['subject'] === $cur['subject'] && $v['pre'] === $cur['pre'] && $v['blocks'] === $cur['blocks']) out(['ok' => true, 'same' => true]);
+    $BL[$i]['versions'][] = $v; $breopen($BL[$i], 'changed the words (version ' . $v['v'] . ')'); $bsave(); out(['ok' => true, 'v' => $v['v'], 'state' => $BL[$i]['state']]);
+}
+if ($action === 'brestore') {
+    $need('edit'); $i = $bIdx(); $old = null; foreach ($BL[$i]['versions'] as $x) if ((int) $x['v'] === (int) ($B['v'] ?? 0)) $old = $x; if (!$old) fail('No such version.');
+    $n = (int) oaStepCur($BL[$i])['v'] + 1; $BL[$i]['versions'][] = ['v' => $n, 'at' => $now, 'by' => $by, 'subject' => $old['subject'], 'pre' => $old['pre'], 'blocks' => $old['blocks'], 'note' => 'put back version ' . $old['v']];
+    $breopen($BL[$i], 'put back version ' . $old['v']); $bsave(); out(['ok' => true, 'v' => $n]);
+}
+if ($action === 'baud') {
+    $need('edit'); $i = $bIdx(); $aud = oaAudClean((array) ($B['audience'] ?? []));
+    if ($aud['who'] === 'plan' && $aud['plan'] === '') fail('Which plan? Type a word from the plan\'s name.');
+    $r = oaBlastAudience($W, $aud); if (!empty($B['dry'])) out(['ok' => true, 'reach' => $r]);
+    $name = mb_substr(trim((string) ($B['name'] ?? $BL[$i]['name'])), 0, 80) ?: $BL[$i]['name'];
+    if ($aud === oaAudClean((array) $BL[$i]['audience']) && $name === $BL[$i]['name']) out(['ok' => true, 'same' => true, 'reach' => $r]);
+    $what = $aud !== oaAudClean((array) $BL[$i]['audience']) ? 'changed the audience (' . $r['count'] . ' would get it now)' : 'renamed it';
+    $BL[$i]['audience'] = $aud; $BL[$i]['name'] = $name; if ($what === 'renamed it') $bhist($BL[$i], $what); else $breopen($BL[$i], $what); $bsave(); out(['ok' => true, 'reach' => $r, 'state' => $BL[$i]['state']]);
+}
+if ($action === 'bstate') {
+    $i = $bIdx(); $b = &$BL[$i]; $to = (string) ($B['to'] ?? ''); $from = $b['state']; $note = trim((string) ($B['note'] ?? ''));
+    $ok = [['Draft', 'Awaiting approval', 'edit'], ['Awaiting approval', 'Approved', 'approve'], ['Awaiting approval', 'Draft', 'edit'], ['Awaiting approval', 'Draft', 'approve'], ['Approved', 'Draft', 'edit']];
+    $rule = null; foreach ($ok as $x) if ($x[0] === $from && $x[1] === $to && oaCan($U, $W, $x[2])) $rule = $x;
+    if (!$rule) { foreach ($ok as $x) if ($x[0] === $from && $x[1] === $to) fail('Your role in this workspace cannot do that.', 403); fail('It cannot go from ' . $from . ' to ' . $to . '.', 409); }
+    if (in_array($to, ['Awaiting approval', 'Approved'], true)) { $bl = oaBlastBlockers($W, $b); if ($bl) fail('Not yet: ' . $bl[0], 409, ['blockers' => $bl]); }
+    if ($from === 'Awaiting approval' && $to === 'Draft' && $rule[2] === 'approve' && !oaCan($U, $W, 'edit') && $note === '') fail('Say what to change in a comment.');
+    $r = oaBlastAudience($W, (array) $b['audience']); $b['state'] = $to;
+    if ($to === 'Awaiting approval') { $b['sentForApproval'] = ['at' => $now, 'by' => $by, 'count' => $r['count']]; $bhist($b, 'sent it for approval (' . $r['count'] . ' would get it)'); }
+    elseif ($to === 'Approved') { $b['approved'] = ['at' => $now, 'by' => $by, 'v' => (int) oaStepCur($b)['v'], 'count' => $r['count'], 'audience' => $r['text']]; $bhist($b, 'approved it (version ' . (int) oaStepCur($b)['v'] . ', ' . $r['count'] . ' would get it). It cannot send in this build.', true); }
+    else $bhist($b, $from === 'Awaiting approval' ? 'sent it back to Draft' : 'moved it back to Draft');
+    if ($note !== '') $b['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($note, 0, 2000)];
+    unset($b); $bsave(); oaLog($wid, ['by' => $by, 'what' => "newsletter $from -> $to", 'b' => $BL[$i]['id']]); out(['ok' => true, 'state' => $to]);
+}
+if ($action === 'bsend') {
+    $i = $bIdx(); $BL[$i]['sends'][] = ['at' => $now, 'by' => $by, 'result' => 'refused: sending is off in this build'];
+    $bhist($BL[$i], 'pressed Send: refused, sending is off in this build (nothing was sent)'); $bsave(); oaLog($wid, ['by' => $by, 'what' => 'newsletter send refused (sending is off)', 'b' => $BL[$i]['id']]);
+    fail('Nothing was sent. Sending is switched off in this build, for every workspace. ' . ($BL[$i]['state'] === 'Approved' ? 'This newsletter stays approved.' : 'It also needs approving first.'), 409);
+}
+if ($action === 'bcomment') { $i = $bIdx(); $t = trim((string) ($B['text'] ?? '')); if ($t === '') fail('Write something first.'); $BL[$i]['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($t, 0, 2000)]; $bsave(); out(['ok' => true]); }
+if ($action === 'bremove') {
+    $need('edit'); $i = $bIdx(); if ($BL[$i]['state'] !== 'Draft') fail('Only a Draft can be removed. Move it back to Draft first.', 409);
+    $old = $BL[$i]; array_splice($BL, $i, 1); $bsave(); oaW('ws/' . $wid . '/removed/blast-' . $old['id'] . '-' . $now . '.json', $old); oaLog($wid, ['by' => $by, 'what' => 'newsletter removed (kept a copy): ' . $old['name']]); out(['ok' => true]);
 }
 if ($action === 'tick') { $need('settings'); if (empty($W['on'])) fail('The workspace is off.', 409); $r = oaTick($wid); out(['ok' => true, 'would' => $r[$wid] ?? 0]); }
 fail('Unknown action.', 404);

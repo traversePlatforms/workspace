@@ -39,6 +39,8 @@ else
   fi
 fi
 
+# ---- (1 Dec 2026) Peak's daily roster runs from its own unit, outbox-auto-roster (roster.sh), not here: it takes longer than this poll's limit.
+
 # ---- 2. the server's own connectors (Sixfold app, Traverse) + the shadow for every workspace that is on
 if out=$($SG "$CLI poll && echo --- && $CLI pollstatus" 2>&1); then
   echo "$(date -Is) server: $(echo "$out" | sed -n '1,/^---$/p' | grep -v '^---$' | tr '\n' ';')" >> "$LOG"

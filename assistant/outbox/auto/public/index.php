@@ -26,7 +26,9 @@ $v = substr(md5((string) @filemtime(__DIR__ . '/app.js') . (string) @filemtime(_
 <div class="navw"><nav class="tabs" id="nav" aria-label="Sections">
   <a href="#/automations" data-r="automations">Automations</a>
   <a href="#/approvals" data-r="approvals">Approvals <span class="nb" id="nbA"></span></a>
+  <a href="#/blasts" data-r="blasts">Newsletters</a>
   <a href="#/results" data-r="results">Results</a>
+  <a href="#/status" data-r="status">Status</a>
   <a href="#/settings" data-r="settings">Settings</a>
 </nav></div>
 <main id="view"><p class="soft">Loading…</p></main>

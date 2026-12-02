@@ -33,7 +33,9 @@ function oaFactsClean(array $raw, string $source): array {
             'bookings' => array_values(array_map(fn($b) => ['cat' => $s($b['cat'] ?? '', 60), 'start' => $t($b['start'] ?? null), 'end' => $t($b['end'] ?? null), 'attended' => isset($b['attended']) ? (bool) $b['attended'] : null], array_slice(array_filter((array) ($p['bookings'] ?? []), 'is_array'), -20))),
             'jobs' => array_values(array_map(fn($j) => ['done' => $t($j['done'] ?? null), 'kind' => $s($j['kind'] ?? '', 40), 'owed' => !empty($j['owed']),
                 'no' => array_values(array_map(fn($n) => ['k' => $s($n['k'] ?? '', 40), 'why' => $s($n['why'] ?? '', 120)], array_slice(array_filter((array) ($j['no'] ?? []), 'is_array'), 0, 8)))], array_slice(array_filter((array) ($p['jobs'] ?? []), 'is_array'), -20))),
-            'birth_month' => ($m = (int) ($p['birth_month'] ?? 0)) >= 1 && $m <= 12 ? $m : null];
+            'birth_month' => ($m = (int) ($p['birth_month'] ?? 0)) >= 1 && $m <= 12 ? $m : null,
+            /* 1 Dec 2026 (the Patch rebuild): the last check-in and the last membership dues payment that the source knows of (dates only) */
+            'last_visit' => $t($p['last_visit'] ?? null), 'last_dues' => $t($p['last_dues'] ?? null)];
     }
     $C = []; foreach ((array) ($raw['compare'] ?? []) as $c) if (is_array($c) && $s($c['p'] ?? '') !== '' && $s($c['key'] ?? '') !== '') $C[] = ['p' => $s($c['p'], 40), 'key' => $s($c['key'], 40), 'at' => $t($c['at'] ?? null)];
     $X = []; foreach ((array) ($raw['suppress'] ?? []) as $x) if (is_array($x) && $s($x['p'] ?? '') !== '') $X[] = ['p' => $s($x['p'], 40), 'why' => $s($x['why'] ?? 'unsubscribed', 60)];
@@ -44,15 +46,25 @@ function oaFactsClean(array $raw, string $source): array {
 /** keep a connector's facts for a workspace. Anyone the source says has unsubscribed, bounced or complained goes on the suppression list
  *  first (and stays there: a later "yes" in the source never takes them off). */
 function oaIngest(array $W, array $raw, string $source, bool $merge = false): array {
-    $F = oaFactsClean($raw, $source); $ws = (string) $W['id'];
-    if ($merge) $F['people'] = oaMergePeople((array) (oaJ('ws/' . $ws . '/people.json', [])['people'] ?? []), $F['people']);
+    $F = oaFactsClean($raw, $source); $ws = (string) $W['id']; $roster = !empty($raw['roster']);
+    if ($roster) {
+        /* the daily ROSTER (1 Dec 2026): everyone the source has with an email who is opted in to marketing email, for the birthday, the
+           win-back and newsletters. Anyone the last roster had and this one has not (they opted out, or lost their email) loses their
+           marketing consent here at once; the poll's own people are kept as they are. Comparison sends and counts stay as the poll left them. */
+        $old = (array) oaJ('ws/' . $ws . '/people.json', []); $in = []; foreach ($F['people'] as $i => $p) { $F['people'][$i]['roster'] = true; $in[$p['id']] = 1; }
+        $prev = (array) ($old['people'] ?? []); $dropped = 0;
+        foreach ($prev as $i => $p) if (!empty($p['roster']) && !isset($in[(string) $p['id']])) { $prev[$i]['roster'] = false; $prev[$i]['email_ok'] = false; $dropped++; }
+        $F['people'] = oaMergePeople($prev, $F['people']); $F['compare'] = (array) ($old['compare'] ?? []); $F['counts'] = (array) ($old['counts'] ?? []); $F['rosterAt'] = obNow();
+        $F['at'] = (int) ($old['at'] ?? obNow()) ?: obNow(); $F['source'] = (string) ($old['source'] ?? $source) ?: $source;
+    }
+    elseif ($merge) { $old = (array) oaJ('ws/' . $ws . '/people.json', []); $F['people'] = oaMergePeople((array) ($old['people'] ?? []), $F['people']); if (isset($old['rosterAt'])) $F['rosterAt'] = $old['rosterAt']; }
     $ids = []; foreach ($F['people'] as $p) if ($p['unsubscribed']) $ids[] = $p['id'];
     $n = oaSupAdd($ws, $ids, [], 'unsubscribed in ' . $source, $source);
     $byWhy = []; foreach ($F['suppress'] as $x) $byWhy[$x['why']][] = $x['p'];
     foreach ($byWhy as $why => $list) $n += oaSupAdd($ws, $list, [], $why, $source);
     unset($F['suppress']); oaW('ws/' . $ws . '/people.json', $F);
     oaLog($ws, ['by' => $source, 'what' => 'facts in: ' . count($F['people']) . ' people, ' . count($F['compare']) . ' comparison sends, ' . $n . ' new on the suppression list']);
-    return ['people' => count($F['people']), 'compare' => count($F['compare']), 'suppressedNew' => $n];
+    return ['people' => count($F['people']), 'compare' => count($F['compare']), 'suppressedNew' => $n] + ($roster ? ['roster' => count($in), 'lostConsent' => $dropped] : []);
 }
 
 /** an incremental connector (CourtReserve polls only what changed): this poll's people over the ones already held. A field the poll left
@@ -63,8 +75,9 @@ function oaMergePeople(array $old, array $new): array {
     foreach ($new as $p) {
         $id = (string) $p['id']; $o = $by[$id] ?? null; if (!$o) { $by[$id] = $p; continue; }
         $skeleton = trim((string) ($p['email'] ?? '')) === '';   /* sent again without a fresh look-up: only its new activity counts */
-        if (!$skeleton) foreach ($p as $k => $v) if (!in_array($k, ['checkins', 'bookings', 'jobs'], true) && $v !== '' && $v !== null && $v !== []) $o[$k] = $v;
-        if ($skeleton) $o['checkins_before'] = max((int) ($o['checkins_before'] ?? 0), (int) ($p['checkins_before'] ?? 0));
+        if (!$skeleton) foreach ($p as $k => $v) if (!in_array($k, ['checkins', 'bookings', 'jobs', 'checkins_before'], true) && $v !== '' && $v !== null && $v !== []) $o[$k] = $v;
+        /* never lowered: a source that does not count earlier visits (the daily roster sends 0) must not make a regular look like a first-timer */
+        $o['checkins_before'] = max((int) ($o['checkins_before'] ?? 0), (int) ($p['checkins_before'] ?? 0));
         foreach (['checkins', 'bookings', 'jobs'] as $k) { $all = array_merge((array) ($o[$k] ?? []), (array) ($p[$k] ?? [])); $u = []; foreach ($all as $x) $u[json_encode($x)] = $x; $o[$k] = array_slice(array_values($u), -60); }
         $o['seen'] = obNow(); $by[$id] = $o;
     }

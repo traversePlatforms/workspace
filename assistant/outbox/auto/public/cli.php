@@ -11,7 +11,13 @@ declare(strict_types=1);
      php cli.php pollstatus                   one line per polled workspace (for the cloud computer's alerts)
      php cli.php adduser <id> <name> < code   a person who can sign in (code read from a pipe, kept hashed, never printed)
      php cli.php role <id> <workspace> <owner|editor|approver|viewer|none>
-     php cli.php check                        what is set up (never a code or a key) */
+     php cli.php check                        what is set up (never a code or a key)
+     php cli.php supimport <ws> <email|sms> <source label> < list.csv
+                                              the old system's do-not-contact list, read from a pipe (never written to disk here);
+                                              kept as fingerprints with the reason and date. Prints counts only.
+     php cli.php rebuild <ws> <seed>          bring a set-up workspace's automations in line with seed/<seed>.json (copies of what it replaces kept)
+     php cli.php backfill <ws> <days>         recompute the last N days of the shadow on the facts held now (nothing sends)
+     php cli.php daily <ws> [days]            per automation, per day: would send / left out (counts only) */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/lib.php';
 $a = $argv; $cmd = $a[1] ?? '';
@@ -50,6 +56,25 @@ if ($cmd === 'connect') {
     oaAutosSave($W['id'], $A); oaLog($W['id'], ['by' => 'command line', 'what' => "connected to $type ($sched); workspace on for the SHADOW run; $n automations to Shadow; sending off"]);
     echo "{$W['id']}: connector $type ($sched), shadow on, $n automations to Shadow, sending off\n"; exit(0);
 }
+if ($cmd === 'supimport') {
+    $W = oaWs((string) ($a[2] ?? '')); $kind = (string) ($a[3] ?? ''); $src = trim((string) ($a[4] ?? ''));
+    if (!$W || !in_array($kind, ['email', 'sms'], true) || $src === '') { fwrite(STDERR, "usage: supimport <workspace> <email|sms> <source label> < list.csv\n"); exit(2); }
+    $r = oaSupImport($W['id'], $kind, (string) stream_get_contents(STDIN), mb_substr($src, 0, 60));
+    echo "$kind: {$r['read']} read, {$r['added']} added, {$r['already']} already on the list, {$r['bad']} unreadable\n"; exit($r['read'] > 0 || $r['bad'] === 0 ? 0 : 1);
+}
+if ($cmd === 'rebuild') {
+    $r = oaRebuild((string) ($a[2] ?? ''), (string) ($a[3] ?? '')); if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(2); }
+    foreach ($r as $k => $v) echo $k, ': ', $v ? implode(', ', $v) : '-', "\n"; exit(0);
+}
+if ($cmd === 'backfill') {
+    $W = oaWs((string) ($a[2] ?? '')); if (!$W || empty($W['on'])) { fwrite(STDERR, "no such workspace, or it is off\n"); exit(2); }
+    foreach (oaBackfill($W, (int) ($a[3] ?? 7)) as $d => $n) echo "$d: $n would send (shadow, nothing sent)\n"; exit(0);
+}
+if ($cmd === 'daily') {
+    $W = oaWs((string) ($a[2] ?? '')); if (!$W) { fwrite(STDERR, "no such workspace\n"); exit(2); }
+    foreach (oaDaily($W, max(1, min(60, (int) ($a[3] ?? 14)))) as $d) { echo $d['day'], !empty($d['none']) ? ' (no run)' : (!empty($d['late']) ? ' (worked out afterwards)' : ''), "\n"; foreach ((array) ($d['per'] ?? []) as $k => $x) echo '  ', str_pad($k, 26), ' would ', $x['would'], ', left out ', $x['out'], isset($x['theirs']) ? ', old system sent ' . $x['theirs'] : '', "\n"; }
+    exit(0);
+}
 if ($cmd === 'adduser') {
     $id = (string) ($a[2] ?? ''); $name = trim((string) ($a[3] ?? ''));
     if (!oaSafeId($id) || $id === 'matthew' || $name === '') { fwrite(STDERR, "usage: adduser <id> <name> < code\n"); exit(2); }
@@ -70,9 +95,9 @@ if ($cmd === 'check') {
     echo 'data folder: ', oaData(), ' (', substr(sprintf('%o', fileperms(oaData())), -4), ")\n";
     foreach (oaWsIds() as $id) { $W = oaWs($id); $F = oaFacts($id); $S = oaSup($id);
         echo "workspace $id: ", $W['on'] ? 'ON' : 'off', ', connector ', $W['connector']['type'], ' (', $W['connector']['schedule'], '), ', count(oaAutos($id)), ' automations, ', count((array) $F['people']), ' people kept, ',
-            count($S['ids']) + count($S['emails']), ' suppressed, sender ', $W['sending']['adapter'], ', sending ', $W['sending']['on'] ? 'ON' : 'off', "\n"; }
+            count($S['ids']) + count($S['emails']), ' suppressed', $S['phones'] ? ' (+' . count($S['phones']) . ' phone numbers)' : '', ', ', count(oaBlasts($id)), ' newsletters, sender ', $W['sending']['adapter'], ', sending ', $W['sending']['on'] ? 'ON' : 'off', "\n"; }
     $U = oaJ('users.json', ['users' => []]); echo 'users besides Matthew: ', count((array) $U['users']), "\n";
     echo 'live sending in this build: ', OA_SENDING_IN_BUILD ? 'YES' : 'no', "\n", 'AWS key file present: ', oaSesKey() ? 'yes' : 'no', "\n";
     exit(0);
 }
-fwrite(STDERR, "usage: php cli.php init | seed | tick | ingest | adduser | role | check\n"); exit(1);
+fwrite(STDERR, "usage: php cli.php init | seed | tick | ingest | poll | connect | pollstatus | supimport | rebuild | backfill | daily | adduser | role | check\n"); exit(1);
