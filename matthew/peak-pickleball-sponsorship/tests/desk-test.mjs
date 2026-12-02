@@ -2462,6 +2462,77 @@ try {
     if (ps0 === null) rmSync(psf, { force: true }); else writeFileSync(psf, ps0);
     globalThis.__HR = { J, TUE };
   }
+  /* ---- tour invite answers (2026-12-02, Matthew: when a sponsor or expo visitor accepts or declines a tour's calendar invite, the desk
+     should show it). Their calendar's Accepted / Declined / Tentative email comes to the Inbox as the sender puts it there (deskInboxIn, under
+     Other); the desk reads it onto the tour on load. Nothing is emailed by any of it (the stand-in for Microsoft counts). ---- */
+  console.log('Tour invite answers');
+  {
+    const RA = LOC[140], RB2 = LOC[141], RX = xseed.orgs[41], MBX = 'partnerships@peakpickleball.us';
+    const inT = (o) => execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); echo deskInboxIn(json_decode(getenv("M"), true));'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), M: JSON.stringify(o) } }).trim();
+    const longOf = (d) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+    const gOf = (d) => { const x = new Date(d + 'T12:00:00'); return x.toLocaleDateString('en-US', { weekday: 'short' }) + ' ' + x.toLocaleDateString('en-US', { month: 'short' }) + ' ' + x.getDate() + ', ' + x.getFullYear(); };
+    const shortOf = (d, tm) => new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).replace(',', '') + ', ' + tm;
+    const tourOf = (w, tid) => D[w].tours.find((x) => x.tid === tid);
+    const dA = later(8), dX = later(9), dA2 = later(10);
+    ok((await a('data')).tourmail.on === true, 'tour confirmation emails are on here (as above), so the invites go to the stand-in');
+    let r = await b('tour', { world: 'sponsor', id: RA.id, date: dA, time: '13:00', who: 'Sam Answer', email: 'Sam.Answer@rsvptest.example', mail: true });
+    const tidA = r.tid; ok(r.mail.state === 'sent', 'a sponsor tour booked with the invite');
+    r = await b('tour', { world: 'expo', id: RX.id, date: dX, time: '10:00', who: 'Show Manager', email: 'shows@rsvptest.example', mail: true, mins: 60 }); const tidX = r.tid; ok(r.mail.state === 'sent', 'an expo tour booked with the invite');
+    r = await b('tour', { world: 'sponsor', id: RB2.id, date: dA, time: '15:00', who: 'No Invite', email: 'noinvite@rsvptest.example', mail: false }); const tidN = r.tid;
+    D = await b('data');
+    ok(tourOf('sponsor', tidA).rsv.s === 'wait' && tourOf('sponsor', tidA).rsv.label === 'Waiting for a reply' && tourOf('expo', tidX).rsv.s === 'wait' && tourOf('sponsor', tidN).rsv.s === '', 'an invite out: "Waiting for a reply"; no invite sent: nothing about an answer');
+    const n0 = GM.calls, ev0 = lines('events.log').length, now = Math.floor(Date.now() / 1000), rsvRows = (f) => lines(f).filter((l) => /"t":"x?tourrsvp"/.test(l)).length;
+    /* Outlook's answer (our subject after "Accepted: "), on the card the sender matched it to; Google's (its own "@ Sat Dec 12, 2026 10am" line), no card */
+    const IA = inT({ from: 'sam.answer@rsvptest.example', name: 'Sam Answer', subject: 'Accepted: Confirmed: your visit to Peak Pickleball, ' + longOf(dA) + ' at 1:00 pm', at: now - 50, text: '', mid: 'AAMkRV1', mb: MBX, imid: '<rv1@rsvptest.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: RA.id });
+    const IX = inT({ from: 'shows@rsvptest.example', name: 'Show Manager', subject: 'Declined: Confirmed: your visit to Peak Pickleball, ' + longOf(dX).slice(0, 12) + '... @ ' + gOf(dX) + ' 10am - 11am (MST) (Peak Partnerships)', at: now - 40, text: 'Confirmed: your visit to Peak Pickleball\n\nShow Manager has declined this invitation.', mid: 'AAMkRV2', mb: MBX, imid: '<rv2@rsvptest.example>', cat: 'other', why: 'calendar answer' });
+    /* not theirs: a day the tour is not on, a stranger, a plain reply */
+    const IS = inT({ from: 'sam.answer@rsvptest.example', name: 'Sam Answer', subject: 'Accepted: Confirmed: your visit to Peak Pickleball, ' + longOf(later(12)) + ' at 1:00 pm', at: now - 45, text: '', mid: 'AAMkRV3', mb: MBX, imid: '<rv3@rsvptest.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: RA.id });
+    inT({ from: 'stranger@rsvptest2.example', name: 'Stranger', subject: 'Accepted: Confirmed: your visit to Peak Pickleball, ' + longOf(dA) + ' at 1:00 pm', at: now - 44, text: '', mid: 'AAMkRV4', mb: MBX, imid: '<rv4@rsvptest2.example>', cat: 'other', why: 'calendar answer' });
+    ok(/^[0-9a-f]{12}$/.test(IA) && /^[0-9a-f]{12}$/.test(IX) && /^[0-9a-f]{12}$/.test(IS) && lines('events.log').length === ev0, 'the answers land on the Inbox as before (nothing on the desk yet)');
+    D = await b('data');
+    let tA = tourOf('sponsor', tidA), tX = tourOf('expo', tidX), RAc = find('sponsor', RA.id), RXc = find('expo', RX.id);
+    ok(tA.rsv.s === 'yes' && tA.rsv.label === 'Confirmed' && /^Confirmed: Sam Answer accepted the calendar invite, /.test(tA.rsv.text) && tA.rsvp.from === 'sam.answer@rsvptest.example', 'Outlook’s Accepted: the sponsor tour shows Confirmed (who and when)');
+    ok(tX && tX.rsv.s === 'no' && tX.rsv.label === 'Declined' && /said no to this time/.test(tX.rsv.text) && !tX.off, 'Google’s Declined, matched by the address and the day: the expo tour shows Declined and stays on the calendar');
+    const tchA = RAc.touches.filter((x) => (x.ref || '').startsWith('rsvp:')), tchX = RXc.touches.filter((x) => (x.ref || '').startsWith('rsvp:'));
+    ok(tchA.length === 1 && tchA[0].note === 'Accepted the tour invite for ' + shortOf(dA, '1:00 pm') + ' (Sam Answer, sam.answer@rsvptest.example)' && tchA[0].by === 'Their calendar' && tchA[0].m === 'email' && tchA[0].out === 'replied' && tchA[0].tc && tchX.length === 1 && /^Declined the tour invite for /.test(tchX[0].note), 'an automatic touch on each card: "Accepted the tour invite for ' + shortOf(dA, '1:00 pm') + '" by "Their calendar"');
+    ok(!D.sponsor.week['Their calendar'] && !D.sponsor.team['Their calendar'] && RAc.stage === 'meeting', 'not counted as anyone’s work; the stage does not move');
+    ok(rsvRows('events.log') === 1 && rsvRows('expo-events.log') === 1, 'the other day’s answer and the stranger’s mark nothing (one answer row per world)');
+    D = await b('data'); await c2('data'); ok(rsvRows('events.log') === 1 && rsvRows('expo-events.log') === 1 && JSON.parse(php(['tourrsvp'])).written === 0, 'loading again, from another person, or php desk.php tourrsvp: nothing written twice');
+    /* the Inbox keeps them, under Other, and says the ones that marked a tour were handled */
+    const IB = await b('inbox&f=other'), iA = IB.items.find((x) => x.iid === IA), iX = IB.items.find((x) => x.iid === IX), iS = IB.items.find((x) => x.iid === IS);
+    ok(iA && iA.box === 'other' && iA.tourAns && iA.tourAns.r === 'accepted' && iA.tourAns.d === dA && iA.tourAns.tm === '13:00' && iX.tourAns.r === 'declined' && iX.tourAns.w === 'expo' && iS && !iS.tourAns && !(await b('inbox')).items.some((x) => [IA, IX].includes(x.iid)), 'the Inbox keeps the emails under Other (never To answer); the two that marked a tour say so, the other-day one does not');
+    /* a newer answer replaces an older one; an older one read later does not */
+    inT({ from: 'sam.answer@rsvptest.example', name: 'Sam Answer', subject: 'Tentative: Confirmed: your visit to Peak Pickleball, ' + longOf(dA) + ' at 1:00 pm', at: now - 20, text: '', mid: 'AAMkRV5', mb: MBX, imid: '<rv5@rsvptest.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: RA.id });
+    D = await b('data'); ok(tourOf('sponsor', tidA).rsv.s === 'maybe' && tourOf('sponsor', tidA).rsv.label === 'Maybe', 'their newer Tentative: Maybe');
+    inT({ from: 'sam.answer@rsvptest.example', name: 'Sam Answer', subject: 'Declined: Confirmed: your visit to Peak Pickleball, ' + longOf(dA) + ' at 1:00 pm', at: now - 30, text: '', mid: 'AAMkRV6', mb: MBX, imid: '<rv6@rsvptest.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: RA.id });
+    D = await b('data'); ok(tourOf('sponsor', tidA).rsv.s === 'maybe' && find('sponsor', RA.id).touches.filter((x) => (x.ref || '').startsWith('rsvp:')).length === 3, 'an older answer read later is on the Activity but does not replace the newer one');
+    /* moved: the answer is cleared until they answer the new invite; an answer naming the old day counts for nothing */
+    r = await b('tourmove', { world: 'sponsor', tid: tidA, date: dA2, time: '13:30', mail: true });
+    D = await b('data'); ok(r.mail.state === 'sent' && tourOf('sponsor', tidA).rsv.s === 'wait' && !tourOf('sponsor', tidA).rsvp, 'moved (a new invite went): "Waiting for a reply" again');
+    inT({ from: 'sam.answer@rsvptest.example', name: 'Sam Answer', subject: 'Accepted: Confirmed: your visit to Peak Pickleball, ' + longOf(dA) + ' at 1:00 pm', at: now - 5, text: '', mid: 'AAMkRV7', mb: MBX, imid: '<rv7@rsvptest.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: RA.id });
+    D = await b('data'); ok(tourOf('sponsor', tidA).rsv.s === 'wait', 'a late answer to the old time does not count for the new one');
+    const IU = inT({ from: 'sam.answer@rsvptest.example', name: 'Sam Answer', subject: 'Accepted: Updated: your visit to Peak Pickleball, ' + longOf(dA2) + ' at 1:30 pm', at: now, text: '', mid: 'AAMkRV8', mb: MBX, imid: '<rv8@rsvptest.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: RA.id });
+    ok(JSON.parse(php(['tourrsvp'])).written === 1, 'php desk.php tourrsvp (the one-time pass over answers already on the Inbox) writes the new one');
+    D = await b('data'); tA = tourOf('sponsor', tidA);
+    ok(tA.rsv.s === 'yes' && tA.rsvpk[IU].d === dA2 && find('sponsor', RA.id).touches.some((x) => x.ref === 'rsvp:' + IU && x.note.startsWith('Accepted the tour invite for ' + shortOf(dA2, '1:30 pm'))), 'their answer to the updated invite: Confirmed again');
+    /* a dateless answer: the tour whose current invite went out before it */
+    inT({ from: 'shows@rsvptest.example', name: 'Show Manager', subject: 'Accepted: Your visit', at: now + 1, text: '', mid: 'AAMkRV9', mb: MBX, imid: '<rv9@rsvptest.example>', cat: 'other', why: 'calendar answer' });
+    D = await b('data'); ok(tourOf('expo', tidX).rsv.s === 'yes', 'an answer naming no day (custom wording): the tour whose invite is out, Confirmed');
+    /* for the screens: on the same day as Sam's, one declined and one still waiting */
+    const RD = LOC[142], RW = LOC[143];
+    const tidD = (await b('tour', { world: 'sponsor', id: RD.id, date: dA2, time: '10:00', who: 'Dana Decline', email: 'dana@rsvptest.example', mail: true })).tid;
+    const tidW = (await b('tour', { world: 'sponsor', id: RW.id, date: dA2, time: '15:30', who: 'Wes Waiting', email: 'wes@rsvptest.example', mail: true })).tid;
+    const ID = inT({ from: 'dana@rsvptest.example', name: 'Dana Decline', subject: 'Declined: Confirmed: your visit to Peak Pickleball, ' + longOf(dA2) + ' at 10:00 am', at: now + 2, text: '', mid: 'AAMkRV10', mb: MBX, imid: '<rv10@rsvptest.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: RD.id });
+    D = await b('data'); ok(tourOf('sponsor', tidD).rsv.s === 'no' && tourOf('sponsor', tidW).rsv.s === 'wait', 'Dana declined; Wes has not answered yet');
+    /* the log is the record */
+    php(['rebuild']); D = await b('data');
+    ok(tourOf('sponsor', tidA).rsv.s === 'yes' && tourOf('expo', tidX).rsv.s === 'yes' && Object.keys(tourOf('sponsor', tidA).rsvpk).length === 4, 'php desk.php rebuild: the same answers');
+    /* sellers see it; Hiring's answers are not tours */
+    const CD = await cc('data'); ok(CD.sponsor.tours.find((x) => x.tid === tidA).rsv.s === 'yes', 'every desk user who sees the tour sees its answer (Claude Check too)');
+    ok(!lines('events.log').concat(lines('expo-events.log')).some((l) => /"t":"x?tourrsvp"/.test(l) && /hiretest|Interview at Peak/i.test(l)), 'no interview answer ever marks a tour');
+    ok(GM.calls === n0 + 3, 'nothing was emailed by any of it (the emails: the moved tour’s updated invite and the two new tours’ invites)');
+    globalThis.__RSV = { tidA, tidX, tidD, tidW, RA: RA.id, RD: RD.id, RX: RX.id, dA2, dX, IA, IX, ID };
+  }
   /* ---- the screens ---- */
   console.log('The screens');
   const CPORT = 9300 + Math.floor(Math.random() * 300);
@@ -2497,17 +2568,17 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new/.test(n.textContent)&&n.querySelectorAll('li').length===3&&n.getAttribute('data-note')==='interview-mail-2026-12-01'&&/What.s new: How a sale closes/.test(n.textContent)&&n.querySelector('li').textContent==='A proposal now closes in three steps, in this order: 1. Take payment when they say yes. 2. Send the welcome package and the receipt. 3. Send to sign.'&&/contact.s name, phone and email, and the business owner.s name/.test(n.querySelectorAll('li')[1].textContent)&&/Also new: Hiring/.test(n.querySelectorAll('li')[2].textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (1 Dec late, the close order): a new note id; the three steps in order, the contact and owner on Add a company, and Hiring for a Hiring person; nothing about commission');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new: Tour invite answers/.test(n.textContent)&&n.querySelectorAll('li').length===1&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&/Confirmed, Declined or Maybe/.test(n.querySelector('li').textContent)&&/Waiting for a reply/.test(n.textContent)&&!/commission|percent|Hiring|interview/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (2 Dec, tour invite answers): a new note id; one line (Confirmed, Declined or Maybe, Waiting for a reply); nothing about Hiring or commission');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='interview-mail-2026-12-01'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='tour-answers-2026-12-02'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-01.4' && old !== pg, 'the build stamp is 2026-12-01.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-02.1' && old !== pg, 'the build stamp is 2026-12-02.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -2983,6 +3054,33 @@ try {
     await js(`document.querySelector('${f}').scrollIntoView({block:'center'})`); await sleep(250); await shot('tour-mail-form-off.png');
     await click('.detail .close', 300);
   }
+  console.log('Tour invite answers on the screen');
+  {
+    const RV = globalThis.__RSV, RR = join(ROOT, '..', '..', 'reviews', '2026-12-02-tour-rsvp'); mkdirSync(RR, { recursive: true });
+    const shotV = async (n) => writeFileSync(join(RR, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const weekOf = async (d) => { await tab('tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${d}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(600); };
+    await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload'); await world('sponsor'); await weekOf(RV.dA2);
+    ok(await jsUntil(`(()=>{const a=document.querySelector('.trow[data-tid="${RV.tidA}"]'),d=document.querySelector('.trow[data-tid="${RV.tidD}"]'),w=document.querySelector('.trow[data-tid="${RV.tidW}"]');return !!a&&!!d&&!!w&&a.querySelector('.tag[data-rsvp="yes"]').textContent==='Confirmed'&&d.querySelector('.tag[data-rsvp="no"]').textContent==='Declined'&&d.classList.contains('rsv-no')&&w.querySelector('.tag[data-rsvp="wait"]').textContent==='Waiting for a reply'&&!/Confirmation sent/.test(a.textContent+w.textContent)})()`), 'Tours week: Confirmed, Declined (still on the calendar, crossed out) and Waiting for a reply, in place of "Confirmation sent"');
+    await js(`(()=>{const d=document.querySelector('.trow[data-tid="${RV.tidA}"]');d.closest('.tday,.tdb,section,div').scrollIntoView({block:'start'});return 1})()`); await sleep(250); await shotV('tours-day-computer-dark.png');
+    await click(`.trow[data-tid="${RV.tidD}"] .trh`, 500);
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.trow[data-tid="${RV.tidD}"] .tmline[data-rsvp="no"]');return !!l&&/Declined: Dana Decline said no to this time in their calendar/.test(l.textContent)&&/find another time/.test(l.textContent)})()`), 'the declined tour, opened: who said no, when, and to find another time');
+    await shotV('tours-declined-open-computer-dark.png');
+    await js(`document.documentElement.dataset.theme='light'`); await sleep(200); await shotV('tours-declined-open-computer-light.png'); await js(`document.documentElement.dataset.theme='dark'`);
+    ok(await openCo(RV.RA, find('sponsor', RV.RA).name), 'Sam’s card opens');
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .tmline[data-rsvp="yes"]');return !!l&&/Confirmed: Sam Answer accepted the calendar invite/.test(l.textContent)&&[...document.querySelectorAll('.detail *')].some(x=>x.children.length===0&&/Accepted the tour invite for /.test(x.textContent))})()`), 'the card: its tour line says Confirmed, and the Activity has "Accepted the tour invite for ..."');
+    await js(`document.querySelector('.detail .tmline[data-rsvp="yes"]').scrollIntoView({block:'center'})`); await sleep(250); await shotV('card-tour-line-computer-dark.png');
+    await click('.detail .close', 300);
+    await world('expo'); await weekOf(RV.dX);
+    ok(await jsUntil(`(()=>{const r=document.querySelector('.trow[data-tid="${RV.tidX}"]');return !!r&&r.querySelector('.tag[data-rsvp="yes"]').textContent==='Confirmed'})()`), 'expo leads: the same on their Tours');
+    await world('sponsor');
+    await tab('inbox'); await sub('other'); await sleep(600);
+    ok(await jsUntil(`(()=>{const a=document.querySelector('.inrow[data-iid="${RV.IA}"]'),d=document.querySelector('.inrow[data-iid="${RV.ID}"]');return !!a&&!!d&&/Handled by itself: marked the tour on .* Confirmed/.test(a.querySelector('[data-tourans]').textContent)&&d.querySelector('[data-tourans="declined"]')&&!a.classList.contains('unread')})()`), 'the Inbox keeps the answers under Other, each marked handled by itself (not shown as unread)');
+    await shotV('inbox-other-computer-dark.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
+    await weekOf(RV.dA2); await js(`(()=>{const d=document.querySelector('.trow[data-tid="${RV.tidA}"]');d.scrollIntoView({block:'center'});return 1})()`); await sleep(250); await shotV('tours-day-phone-dark.png');
+    await js(`document.documentElement.dataset.theme='light'`); await sleep(200); await shotV('tours-day-phone-light.png'); await js(`document.documentElement.dataset.theme='dark'`);
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+  }
   console.log('Desk emails and booking links on the screen');
   {
     const ES = LOC[124]; await world('sponsor');
@@ -3257,7 +3355,7 @@ try {
     const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0], FREEU = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), U1 = FREEU[5], U2 = FREEU[6], U3 = FREEU[7];
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await signAs(SELLER, 'the seller'); await theme('dark');
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='interview-mail-2026-12-01'&&/Take payment/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='interview-mail-2026-12-01'`), 'What’s new: the close order; nothing about commission');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&/Confirmed, Declined or Maybe/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='tour-answers-2026-12-02'`), 'What’s new: the tour invite answers; nothing about commission');
     await openDeals(U1.id);
     ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='+ Make a proposal'&&b.getBoundingClientRect().height<=48&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: one small + Make a proposal');
     await click('.detail [data-act="dealnew"]', 400);
@@ -3655,7 +3753,7 @@ try {
     await click(`.tday[data-day="${TMR}"] .trow.iv .trh`, 800);
     ok(await jsUntil(`location.hash==='#sponsor/more/hiring'&&!!document.querySelector('.hrow.open[data-hid="${TB}"]')`), 'tapping it opens the candidate in Hiring');
     /* What's new */
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='interview-mail-2026-12-01')||(!!n&&n.getAttribute('data-note')==='interview-mail-2026-12-01'&&/Also new: Hiring/.test(n.textContent))})()`), 'What’s new: the Hiring note');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='tour-answers-2026-12-02')||(!!n&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&!/Hiring|interview/i.test(n.textContent))})()`), 'What’s new for a Hiring person: the same tour note as everyone (nothing about Hiring in it)');
     ok(await js(fits), 'Hiring fits a computer');
     /* a phone */
     for (const mode of ['dark', 'light']) {
@@ -3679,7 +3777,7 @@ try {
         const nm = vw === 1440 ? 'Morgan Lee' : 'Jordan Pike', em = vw === 1440 ? 'morgan.lee@hiretest4.example' : 'jordan.pike@hiretest4.example';
         const CID = (await b('hireadd', { name: nm, phone: '(719) 555-0166', email: em, src: 'Indeed' })).id;
         await send('Emulation.setDeviceMetricsOverride', vw === 1440 ? { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false } : { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
-        await theme('light'); await js(`localStorage.setItem('peakdesk.noteSeen','interview-mail-2026-12-01')`);
+        await theme('light'); await js(`localStorage.setItem('peakdesk.noteSeen','tour-answers-2026-12-02')`);
         await goHash('#sponsor/more/hiring'); await click('.hrchips [data-hf="all"]', 300);
         await click(`.hrow[data-hid="${CID}"] .hrh`, 300); await click(`.hrow[data-hid="${CID}"] [data-act="ivbook"]`, 400);
         ok(await js(`(()=>{const s=document.querySelector('.sheet.ivform'),cb=s&&s.querySelector('[data-iv="mail"]');return !!cb&&cb.checked&&!cb.disabled&&/Email them a confirmation to ${em.replace('.', '\\.')}/.test(s.querySelector('.tmtick').textContent)&&s.querySelector('[data-iv="link"]').hidden})()`), `${tag}: Book interview has Email them a confirmation, ticked (they have an email); the video link only for video`);
@@ -3708,7 +3806,7 @@ try {
     /* another seller: no Hiring in More, the address does not open it, no interviews on Tours */
     await signAs(SELLER2, 'the second seller (hiring)');
     await js(`localStorage.removeItem('peakdesk.noteSeen')`); await goHash('#sponsor/today');
-    ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='close-order-2026-12-01'&&!/Hiring|interview/i.test(n.textContent)})()`), 'What’s new for someone outside Hiring: the note they had (its id unchanged), nothing about Hiring or interview emails');
+    ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&!/Hiring|interview/i.test(n.textContent)})()`), 'What’s new for someone outside Hiring: the same note, nothing about Hiring or interview emails');
     await goHash('#sponsor/more'); ok(await jsUntil(`!!document.querySelector('.moremenu')&&!document.querySelector('[data-sub="hiring"]')`), 'another seller: no Hiring in More');
     await goHash('#sponsor/more/hiring'); ok(await js(`!document.querySelector('.hrtop')&&!/Taylor Brooks/.test(document.body.textContent)`), 'another seller: the Hiring address shows none of it');
     await goHash('#sponsor/tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${TMR}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(600);

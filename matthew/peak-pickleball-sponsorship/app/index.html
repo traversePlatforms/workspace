@@ -542,6 +542,8 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .tmid{display:grid;gap:2px;min-width:0}.tmid b{font:700 14.5px var(--disp)}.tmid small{color:var(--soft);font-size:12.5px}
 .tbadges{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.tbadges .tag,.tbadges .pill{margin:0}
 .trow.m-done .ttime,.trow.m-ask .ttime{color:var(--soft)}
+/* their calendar's answer to the tour invite (2026-12-02): Confirmed, Declined (kept on the calendar, marked), Maybe, Waiting for a reply */
+.tag.rsv-no{background:transparent;color:var(--warn);border-color:var(--warn)}.trow.rsv-no .ttime,.trow.rsv-no .tmid b{text-decoration:line-through;text-decoration-color:var(--warn)}.tmline.rsv-no{color:var(--warn);font-weight:650}.tmline.rsv-yes{color:var(--ok);font-weight:650}
 .tbody2{padding:0 12px 12px}.tbody2 .card{margin:0}
 /* Hiring (1 Dec): interviews on the calendar in violet; the candidates list */
 .trow.iv{box-shadow:inset 3px 0 0 var(--c)}.trow.iv .ttime{color:var(--k)}.tag.ivtag{background:var(--t);color:var(--k);border-color:transparent}.hrow .tag.ivtag,.ivline .tag.ivtag{--t:#332949;--k:#b090f9}
@@ -650,7 +652,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-01.4';
+  var BUILD = '2026-12-02.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1016,14 +1018,10 @@ body:has(.sheet.dealb) .jvfab{display:none}
   }
   /* "What's new" (2026-11-25, Matthew: a note to the team inside the desk). One note at a time: each person sees it on every tab until they tap
      Got it, which is kept on that device (localStorage peakdesk.noteSeen = the note's id). A new note = a new id and new lines here. */
-  var NOTE = { id: 'close-order-2026-12-01', title: 'How a sale closes' };
-  var noteNow = function () { return hrOk() ? { id: 'interview-mail-2026-12-01', title: 'How a sale closes, and interview emails' } : NOTE; };   /* 1 Dec night: the Hiring people get a new id (the interview emails); everyone else keeps the note they may have closed */   /* 1 Dec late: the close order (Brandon) and the contact and owner on Add a company, for the sellers and admins (Hiring's line kept for the people who see it); was hiring-2026-12-01 (1 Dec: Hiring, Cai's ask), and before it proposal-top-2026-11-30 (30 Nov late: the Proposal button up top), and before it proposals-2026-11-30 (Make a proposal, sign on the tablet), deals-2026-11-30 and look-2026-11-30 before */
-  function noteLines() {
-    var o = [];
-    if (S.data && S.data.dealConf && !research()) o.push('A proposal now closes in three steps, in this order: 1. Take payment when they say yes. 2. Send the welcome package and the receipt. 3. Send to sign.',
-      'Add a company now has room for the contact’s name, phone and email, and the business owner’s name.');
-    if (hrOk()) o.push('Also new: Hiring, in More. Book an interview with Email them a confirmation ticked and the candidate gets the time, the place and a calendar invite. Their replies stay in Hiring, only for the Hiring people.');   /* Hiring is only for the people the server sends it to */
-    return o;
+  var NOTE = { id: 'tour-answers-2026-12-02', title: 'Tour invite answers' };
+  var noteNow = function () { return NOTE; };   /* 2 Dec: tour invite answers, for everyone (was close-order-2026-12-01, and interview-mail-2026-12-01 for the Hiring people) */   /* 1 Dec night: the Hiring people get a new id (the interview emails); everyone else keeps the note they may have closed */   /* 1 Dec late: the close order (Brandon) and the contact and owner on Add a company, for the sellers and admins (Hiring's line kept for the people who see it); was hiring-2026-12-01 (1 Dec: Hiring, Cai's ask), and before it proposal-top-2026-11-30 (30 Nov late: the Proposal button up top), and before it proposals-2026-11-30 (Make a proposal, sign on the tablet), deals-2026-11-30 and look-2026-11-30 before */
+  function noteLines() {   /* 2 Dec: one line, the tour invite answers (the close order and Hiring lines were the 1 Dec note) */
+    return research() ? [] : ['When someone answers a tour’s calendar invite, the tour now shows it by itself: Confirmed, Declined or Maybe (or Waiting for a reply until they answer). It shows on the Tours calendar and on the card. A declined tour stays on the calendar, crossed out: reach out to find another time. Moving a tour sends a new invite, and it shows Waiting for a reply again until they answer that one.'];
   }
   function whatsNew() {
     var seen = ''; try { seen = localStorage.getItem('peakdesk.noteSeen') || ''; } catch (e) {}
@@ -2174,7 +2172,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     var tf = tourForm(r, s, 'Book the tour'); tf.hidden = true; tf.classList.add('tourf');
     var tNo = el('button', 'lnk', 'Mark it ' + STN(TOURST()) + ', no date yet'); tNo.type = 'button'; tNo.addEventListener('click', function () { save('stage', { id: r.id, stage: TOURST() }, 'Marked ' + STN(TOURST())); }); tf.appendChild(tNo);
     bt.addEventListener('click', function () { tf.hidden = !tf.hidden; });
-    W().tours.filter(function (t) { return t.lead === r.id; }).forEach(function (t) { var n = s.appendChild(el('div', 'note', 'Tour ' + fmtDay(t.date) + ', ' + fmtTime(t.time) + (t.who ? ' · ' + t.who : '') + (t.out ? ' · ' + (t.out === 'toured' ? 'they came' : 'did not show') : t.date < today() ? ' · how did it go? (Tours)' : ''))); if (t.date >= today()) { var tl = tmLine(t, r); if (tl) n.appendChild(tl); } });
+    W().tours.filter(function (t) { return t.lead === r.id; }).forEach(function (t) { var n = s.appendChild(el('div', 'note', 'Tour ' + fmtDay(t.date) + ', ' + fmtTime(t.time) + (t.who ? ' · ' + t.who : '') + (t.out ? ' · ' + (t.out === 'toured' ? 'they came' : 'did not show') : t.date < today() ? ' · how did it go? (Tours)' : ''))); if (t.date >= today()) { var tl = tmLine(t, r); if (tl) n.appendChild(tl); var rl = rsvLine(t); if (rl) n.appendChild(rl); } });
     return s;
   }
   /* one of their emails on the Activity (2026-11-19): who, when, the subject, their own words (the quoted history is cut off), attachments by
@@ -2541,7 +2539,8 @@ body:has(.sheet.dealb) .jvfab{display:none}
     mid.appendChild(el('small', null, [t.who ? 'Coming: ' + t.who : 'Who is coming: not given', t.host ? 'Meets them: ' + (t.host === me() ? 'you' : first(t.host)) : t.src === 'link' ? 'no host yet' : 'Booked by ' + (t.by === me() ? 'you' : first(t.by)), t.mins ? t.mins + ' min' : ''].filter(Boolean).join(' · ')));
     var bd = el('span', 'tbadges');
     if (t.src === 'link') bd.appendChild(el('span', 'tag good', 'From ' + (t.host ? (t.host === me() ? 'your' : first(t.host) + '’s') + ' link' : 'the general link')));
-    var st = t.tms || {}; if (mode === 'up' && st.text) bd.appendChild(el('span', 'tag' + (st.s === 'failed' || st.s === 'stale' ? ' careful' : st.s === 'sent' ? ' good' : ''), st.s === 'sent' ? 'Confirmation sent' : st.s === 'failed' ? 'Email not sent' : st.s === 'stale' ? 'New time not sent' : st.s === 'none' ? 'No confirmation' : st.text.slice(0, 40)));
+    var rv = t.rsv || {}; if (mode === 'up' && rv.s) { var rt = bd.appendChild(el('span', 'tag ' + RSVC[rv.s], rv.label)); rt.setAttribute('data-rsvp', rv.s); w.classList.add('rsv-' + rv.s); }   /* 2 Dec: their calendar's answer */
+    var st = t.tms || {}; if (mode === 'up' && st.text && !(rv.s && st.s === 'sent')) bd.appendChild(el('span', 'tag' + (st.s === 'failed' || st.s === 'stale' ? ' careful' : st.s === 'sent' ? ' good' : ''), st.s === 'sent' ? 'Confirmation sent' : st.s === 'failed' ? 'Email not sent' : st.s === 'stale' ? 'New time not sent' : st.s === 'none' ? 'No confirmation' : st.text.slice(0, 40)));
     if (mode === 'ask') bd.appendChild(el('span', 'tag careful', 'How did it go?'));
     if (mode === 'done') bd.appendChild(el('span', 'pill o-' + t.out, t.out === 'toured' ? 'Toured' : 'Did not show'));
     mid.appendChild(bd); b.appendChild(mid); w.appendChild(b);
@@ -2587,6 +2586,12 @@ body:has(.sheet.dealb) .jvfab{display:none}
     paint();
     return { node: box, want: function () { return !cb.disabled && cb.checked; }, paint: paint };
   }
+  /* their calendar's answer to the invite (2026-12-02): the Accepted / Declined / Tentative email on the Inbox marks the tour by itself */
+  var RSVC = { yes: 'good', no: 'rsv-no', maybe: 'careful', wait: '' };
+  function rsvLine(t) {
+    var rv = t.rsv || {}; if (!rv.s || t.off) return null;
+    var line = el('div', 'tmline rsv-' + rv.s); line.setAttribute('data-rsvp', rv.s); line.appendChild(el('span', null, rv.text)); return line;
+  }
   /* where a tour's email stands, with Retry / Send now when it can go */
   function tmLine(t, r) {
     var st = t.tms || { s: 'none', text: '' }, c = TMC(); if (!st.text) return null;
@@ -2621,7 +2626,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     c.appendChild(el('h3', null, fmtDay(t.date) + ', ' + fmtTime(t.time) + ' · ' + r.name));
     c.appendChild(el('small', null, [t.who ? 'Coming: ' + t.who : '', t.email || '', t.mins ? t.mins + ' min' : '', t.note, 'booked by ' + whoFull(t.by)].filter(Boolean).join(' · ')));
     if (t.src === 'link') { var lt = el('span', 'tag good', 'Booked from ' + (t.host ? t.host + '’s link' : 'the general link' + (mode === 'up' ? ', no host yet' : ''))); lt.setAttribute('data-src', 'link'); c.appendChild(lt); }
-    if (mode === 'up') { var tl = tmLine(t, r); if (tl) c.appendChild(tl); }
+    if (mode === 'up') { var tl = tmLine(t, r); if (tl) c.appendChild(tl); var rl = rsvLine(t); if (rl) c.appendChild(rl); }
     if (mode === 'done') { var pl = el('span', 'pill o-' + t.out, t.out === 'toured' ? 'Toured' : 'Did not show'); pl.style.marginLeft = '8px'; c.appendChild(pl); }
     var row = el('div', 'seg'); row.style.marginTop = '8px';
     var b = function (txt, fn) { var x = el('button', null, txt); x.type = 'button'; x.addEventListener('click', fn); row.appendChild(x); return x; };
@@ -2790,7 +2795,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
   }
   function inChips() { var n = S.data.inbox || {}; [].forEach.call(document.querySelectorAll('.shead .subchips button'), function (b) { var k = b.getAttribute('data-sub'), t = b.querySelector('b'); if (t && n[k] != null) t.textContent = String(n[k]); }); }
   function inRow(it) {
-    var d = el('div', 'inrow' + (it.read ? '' : ' unread') + (it.cat === 'other' ? ' other' : '')); d.setAttribute('data-iid', it.iid);
+    var d = el('div', 'inrow' + (it.read || it.tourAns ? '' : ' unread') + (it.cat === 'other' ? ' other' : '')); d.setAttribute('data-iid', it.iid);
     var hd = el('button', 'inhd'); hd.type = 'button';
     var l1 = el('div', 'inl1'); l1.appendChild(el('b', 'infrom', it.name || it.from || 'Unknown sender')); if (it.name && it.from) l1.appendChild(el('span', 'inaddr', it.from)); l1.appendChild(el('span', 'inat', when(it.at)));
     hd.appendChild(l1); hd.appendChild(el('div', 'insub', it.subject || '(no subject)')); if (it.preview) hd.appendChild(el('div', 'inpre', it.preview));
@@ -2802,6 +2807,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     if (it.answered) tg.appendChild(el('span', 'tag', 'Answered outside the desk by ' + first(it.answered.by) + ', ' + when(it.answered.at)));   /* Mark as answered (24 Nov) */
     if (it.files && it.files.length) tg.appendChild(el('span', 'tag', plural(it.files.length, 'attachment')));
     if (it.cat === 'other') tg.appendChild(el('span', 'tag', it.why || 'Other'));
+    if (it.tourAns) { var ta = it.tourAns, tw = { accepted: 'Confirmed', declined: 'Declined', tentative: 'Maybe' }[ta.r] || 'answered'; var tat = tg.appendChild(el('span', 'tag ' + (ta.r === 'accepted' ? 'good' : ta.r === 'declined' ? 'rsv-no' : 'careful'), 'Handled by itself: marked the tour' + (ta.d ? ' on ' + fmtDay(ta.d) + (ta.tm ? ', ' + fmtTime(ta.tm) : '') : '') + ' ' + tw)); tat.setAttribute('data-tourans', ta.r); }   /* 2 Dec: a calendar answer marks its tour */
     if (it.box === 'wait') tg.appendChild(el('span', 'tag wait', 'Waiting on them · closes ' + new Date((it.boxAt + 14 * 86400) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' if no reply'));
     if (it.how === 'auto') tg.appendChild(el('span', 'tag', 'Closed: no reply in 14 days'));
     if (it.how === 'newer') tg.appendChild(el('span', 'tag', 'They wrote again ' + when(it.boxAt) + ': see their newer email'));

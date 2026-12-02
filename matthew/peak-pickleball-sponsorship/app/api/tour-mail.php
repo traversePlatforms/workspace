@@ -314,3 +314,116 @@ function tmFailed(string $w): array {
     }
     return $o;
 }
+
+/* ---- their calendar's answer (2026-12-02, Matthew: when a sponsor or expo visitor accepts or declines a tour's calendar invite, the desk
+   should show it) ----
+   The invite asks for an answer (ATTENDEE ... PARTSTAT=NEEDS-ACTION;RSVP=TRUE), and their calendar sends one back to Peak Partnerships:
+   "Accepted: Confirmed: your visit to Peak Pickleball, ..." (or Declined: / Tentative:). The Peak email sender puts it on the shared Inbox
+   under Other ("calendar answer"); Hiring's own (an interview's) never get there (desk-hiring.php hrMailIn takes them first).
+   trRsvpSync() reads those answers from inbox.log when the desk is loaded (dataOut) and whenever inbox.log has grown, and `php desk.php
+   tourrsvp` does the same by hand (the one-time pass over the answers already there, 2 Dec). Matched the way Hiring matches an interview's:
+     - the tour's invite UID (peak-tour-<tid>@...) when their calendar quotes it;
+     - else the tours whose invite went out (tmSent) to that address, or on the card the sender matched it to, not cancelled;
+     - narrowed by the day (and time) the answer names, in its subject ("... Thursday, December 3 at 10:00 am", Google's "@ Thu Dec 3, 2026
+       10am - 10:30am (MST)") or else its words. An answer naming a day the tour is no longer on was for an earlier version (it was moved):
+       nothing is marked. One naming no day counts for the tour whose current invite went out before the answer came.
+   Each answer is one tourrsvp row (desk-store.php: on the tour, for its current version; a newer answer replaces an older one; a move clears
+   it) and one automatic touch on the card ("Accepted the tour invite for Thu Dec 3, 10:00 am"), by "Their calendar", not counted as anyone's
+   work. Once per Inbox email (the tour's rsvpk), so a second pass writes nothing. The Inbox keeps the email and says it was handled. */
+const TR_BY = 'Their calendar';
+/** accepted | declined | tentative, from a calendar answer's subject; '' when it is not one */
+function trRsvpOf(string $subject): string {
+    if (!preg_match('/^\s*(accepted|declined|tentative(?:ly accepted)?)\s*:/i', $subject, $m)) return '';
+    return stripos($m[1], 'tent') === 0 ? 'tentative' : strtolower($m[1]);
+}
+/** the first day (and the time after it) a calendar answer names: ['md' => 'MM-DD', 'y' => '' | 'YYYY', 'hm' => '' | 'HH:MM'], or null */
+function trWhen(string $s): ?array {
+    $mo = ['jan' => 1, 'feb' => 2, 'mar' => 3, 'apr' => 4, 'may' => 5, 'jun' => 6, 'jul' => 7, 'aug' => 8, 'sep' => 9, 'oct' => 10, 'nov' => 11, 'dec' => 12];
+    if (!preg_match('/\b(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?\b(?:,?\s+(\d{4})\b)?/i', $s, $m, PREG_OFFSET_CAPTURE)) return null;
+    $d = (int) $m[2][0]; if ($d < 1 || $d > 31) return null;
+    $o = ['md' => sprintf('%02d-%02d', $mo[strtolower($m[1][0])], $d), 'y' => (string) ($m[3][0] ?? ''), 'hm' => ''];
+    $rest = substr($s, $m[0][1] + strlen($m[0][0]), 60);
+    if (preg_match('/\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?\s?m\b/i', $rest, $t)) {
+        $h = (int) $t[1] % 12 + (strtolower($t[3]) === 'p' ? 12 : 0); $o['hm'] = sprintf('%02d:%02d', $h, (int) ($t[2] ?? 0));
+    }
+    return $o;
+}
+/** the tour a calendar answer (an Inbox email row) is for: ['w', 'tid', 'seq'] or null */
+function trMatch(array $R): ?array {
+    $from = strtolower(trim((string) ($R['from'] ?? ''))); $at = (int) ($R['at'] ?? 0); $subject = (string) ($R['subject'] ?? ''); $text = (string) ($R['text'] ?? '');
+    $uid = preg_match('/peak-tour-([a-z0-9]+)@/i', $subject . ' ' . $text, $u) ? strtolower($u[1]) : '';
+    $cw = (string) ($R['w'] ?? ''); $cid = (string) ($R['id'] ?? '');
+    $C = [];
+    foreach (['sponsor', 'expo'] as $w) foreach (tmToursAll($w) as $t) {
+        if (!empty($t['off']) || !isset($t['tmSent'])) continue;
+        if ($uid !== '') { if (strtolower(preg_replace('/[^a-z0-9]/i', '', (string) $t['tid'])) === $uid) $C[] = $t + ['_w' => $w]; continue; }
+        $mine = ($from !== '' && strtolower(trim((string) ($t['email'] ?? ''))) === $from) || ($cid !== '' && $cw === $w && (string) ($t['lead'] ?? '') === $cid);
+        if ($mine && $at >= (int) ($t['at'] ?? 0) - 300) $C[] = $t + ['_w' => $w];
+    }
+    if (!$C) return null;
+    $p = trWhen($subject) ?? trWhen($text);
+    if ($p) $C = array_values(array_filter($C, fn($t) => substr((string) $t['date'], 5) === $p['md'] && ($p['y'] === '' || substr((string) $t['date'], 0, 4) === $p['y']) && ($p['hm'] === '' || (string) $t['time'] === $p['hm'])));
+    else $C = array_values(array_filter($C, fn($t) => (int) $t['tmSent'] === (int) ($t['seq'] ?? 0) && $at >= (int) ($t['tm']['at'] ?? 0)));
+    if (!$C) return null;
+    usort($C, fn($a, $b) => [(int) ((int) $b['tmSent'] === (int) ($b['seq'] ?? 0)), (int) ($b['tm']['at'] ?? 0)] <=> [(int) ((int) $a['tmSent'] === (int) ($a['seq'] ?? 0)), (int) ($a['tm']['at'] ?? 0)]);
+    return ['w' => (string) $C[0]['_w'], 'tid' => (string) $C[0]['tid'], 'seq' => (int) ($C[0]['seq'] ?? 0)];
+}
+/** the words for an answer: "Accepted the tour invite for Thu Dec 3, 10:00 am" */
+function trWords(string $r, array $t): string {
+    $when = date('D M j', (int) strtotime((string) $t['date'])) . ', ' . date('g:i a', (int) strtotime($t['date'] . ' ' . $t['time']));
+    return ['accepted' => 'Accepted the tour invite for ', 'declined' => 'Declined the tour invite for ', 'tentative' => 'Answered Maybe to the tour invite for '][$r] . $when;
+}
+/** the Inbox emails already written to a tour (iid => 1) */
+function trDone(): array { $o = []; foreach (['sponsor', 'expo'] as $w) foreach (tmToursAll($w) as $t) foreach (array_keys((array) ($t['rsvpk'] ?? [])) as $k) $o[(string) $k] = 1; return $o; }
+/** one calendar answer onto its tour (inside the desk's lock): true when written */
+function trRsvpOne(array $R): bool {
+    $r = trRsvpOf((string) ($R['subject'] ?? '')); $iid = (string) ($R['iid'] ?? ''); if ($r === '' || $iid === '') return false;
+    $hit = trMatch($R); if (!$hit) return false;
+    $w = $hit['w']; $t = tmTourAny($w, $hit['tid']); if (!$t) return false;
+    $lead = (string) ($t['lead'] ?? ''); $C = recs($w)[$lead] ?? null; if (!$C) return false;
+    $from = strtolower(clean($R['from'] ?? '', 160)); $name = clean($R['name'] ?? '', 80); $when = (int) ($R['at'] ?? 0) ?: time(); $now = time();
+    $note = trWords($r, $t) . ' (' . ($name !== '' && strcasecmp($name, $from) !== 0 ? $name . ', ' . $from : $from) . ')';
+    $rows = [['t' => W($w)['T']['tourrsvp'], 'tid' => (string) $t['tid'], 'id' => $lead, 'seq' => $hit['seq'], 'r' => $r, 'from' => $from, 'name' => $name, 'iid' => $iid, 'when' => $when, 'by' => TR_BY, 'at' => $now]];
+    $seen = false; foreach ($C['touches'] ?? [] as $x) if (($x['ref'] ?? '') === 'rsvp:' . $iid) $seen = true;
+    if (!$seen) $rows[] = rowTouch($w, $lead, newKey(), ['m' => 'email', 'out' => 'replied', 'note' => $note, 'when' => $when, 'auto' => 1, 'tc' => 1, 'ref' => 'rsvp:' . $iid, 'tid' => (string) $t['tid']], TR_BY, $now);
+    commit($w, $rows);
+    return true;
+}
+/** read the calendar answers on the Inbox onto their tours: only when inbox.log has changed since the last pass ($force: every time).
+    Returns how many were written. Never throws. Not through `desk.php as` (J.A.R.V.I.S.): the next person's load does it. */
+function trRsvpSync(bool $force = false): int {
+    if (defined('DESK_VIA') || !function_exists('inAllRaw')) return 0;
+    try {
+        $f = DATA_DIR . '/' . IN_LOG; clearstatcache(true, $f); $sz = is_file($f) ? (string) filesize($f) . ':' . filemtime($f) : '0';
+        if (!$force && metaGet('trsvp:sz') === $sz) return 0;
+        return (int) withLock(function () use ($sz) {
+            $done = trDone(); $n = 0;
+            $A = inAllRaw(); usort($A, fn($a, $b) => (int) $a['at'] <=> (int) $b['at']);   /* oldest first: the newest answer is the one that stands */
+            foreach ($A as $R) {
+                if (isset($done[(string) $R['iid']]) || trRsvpOf((string) ($R['subject'] ?? '')) === '') continue;
+                if (trRsvpOne($R)) { $n++; $done[(string) $R['iid']] = 1; }
+            }
+            metaSet('trsvp:sz', $sz);
+            return $n;
+        });
+    } catch (Throwable $e) { error_log('peak desk tour answers: ' . $e->getMessage() . ' @' . $e->getLine()); return 0; }
+}
+/** where a tour's answer stands, for the page: s = yes | no | maybe | wait | '' (no invite out for this version), label, text */
+function trRsvpState(array $t): array {
+    if (!empty($t['off'])) return ['s' => ''];
+    $x = $t['rsvp'] ?? null; $day = fn(int $at) => date('M j, g:i a', $at);
+    if (is_array($x) && ($x['r'] ?? '') !== '') {
+        $who = (string) ($x['who'] ?? '') ?: 'They';
+        if ($x['r'] === 'accepted') return ['s' => 'yes', 'label' => 'Confirmed', 'text' => 'Confirmed: ' . $who . ' accepted the calendar invite, ' . $day((int) $x['when'])];
+        if ($x['r'] === 'declined') return ['s' => 'no', 'label' => 'Declined', 'text' => 'Declined: ' . $who . ' said no to this time in their calendar, ' . $day((int) $x['when']) . '. Reach out to find another time'];
+        return ['s' => 'maybe', 'label' => 'Maybe', 'text' => 'Maybe: ' . $who . ' answered Tentative in their calendar, ' . $day((int) $x['when'])];
+    }
+    if (isset($t['tmSent']) && (int) $t['tmSent'] === (int) ($t['seq'] ?? 0)) return ['s' => 'wait', 'label' => 'Waiting for a reply', 'text' => 'Waiting for a reply to the calendar invite'];
+    return ['s' => ''];
+}
+/** the Inbox's note on a calendar answer that marked a tour: iid => ['r', 'w', 'd', 'tm'] (one read per request) */
+function trInboxAns(string $iid): ?array {
+    static $M = null;
+    if ($M === null) { $M = []; foreach (['sponsor', 'expo'] as $w) foreach (tmToursAll($w) as $t) foreach ((array) ($t['rsvpk'] ?? []) as $k => $x) $M[(string) $k] = ['r' => (string) $x['r'], 'w' => $w, 'd' => (string) $x['d'], 'tm' => (string) $x['tm']]; }
+    return $M[$iid] ?? null;
+}

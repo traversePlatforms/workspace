@@ -475,6 +475,8 @@ function inOut(array $R, array $names, bool $full, ?array $st = null, bool $owne
     $o['claim'] = array_key_exists('claim', $st) ? $st['claim'] : ($R['claim'] ?? null); if (!empty($st['cfrom'])) $o['claimFrom'] = $st['cfrom'];   /* carried over from their earlier email */
     $o['answered'] = !empty($R['answered']) ? ['by' => (string) $R['answered']['by'], 'at' => (int) $R['answered']['at']] : null;
     $o['back'] = $R['back'] ?? null; $o['hide'] = isset($R['hide']) ? ['by' => $R['hide']['by'], 'at' => $R['hide']['at'], 'bounce' => $R['hide']['bounce'] ?? []] : null;
+    /* a calendar answer that marked its tour (2026-12-02, tour-mail.php): handled by itself, the Inbox says so */
+    if (($R['cat'] ?? '') === 'other' && function_exists('trInboxAns') && ($ta = trInboxAns((string) $R['iid']))) $o['tourAns'] = $ta;
     $t = (string) $R['text'];
     if ($full) $o['text'] = $t; else $o['preview'] = mb_strlen($t) > 220 ? rtrim(mb_substr($t, 0, 220)) . '…' : $t;
     /* sent from My leads (2026-11-24): who to, when, with his note; everyone sees it on the Inbox */

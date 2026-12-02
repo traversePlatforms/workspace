@@ -45,7 +45,7 @@ function W(string $w): array {
         'sponsor' => ['log' => 'events.log', 'stages' => SP_STAGES, 'legacy' => SP_LEGACY, 'field' => 'status',
             'T' => ['stage' => 'status', 'note' => 'note', 'notedel' => 'notedel', 'next' => 'next', 'contact' => 'contact', 'add' => 'lead', 'del' => 'leaddel', 'back' => 'leadback',
                 'touch' => 'touch', 'touchdel' => 'touchdel', 'owner' => 'owner', 'tour' => 'tour', 'tourdel' => 'tourdel', 'tourout' => 'tourout', 'tourmove' => 'tourmove',
-                'dnc' => 'dnc', 'templates' => 'templates', 'contactedit' => 'contactedit', 'contactdel' => 'contactdel', 'tourmail' => 'tourmail', 'dmail' => 'dmail', 'dmailres' => 'dmailres'],
+                'dnc' => 'dnc', 'templates' => 'templates', 'contactedit' => 'contactedit', 'contactdel' => 'contactdel', 'tourmail' => 'tourmail', 'dmail' => 'dmail', 'dmailres' => 'dmailres', 'tourrsvp' => 'tourrsvp'],
             /* the order a deal moves in; Not now and Lost sit outside it */
             'path' => ['new', 'called', 'voicemail', 'emailed', 'texted', 'meeting', 'proposal', 'signed'], 'reach' => 5,
             'byMethod' => ['call' => 'called', 'voicemail' => 'voicemail', 'email' => 'emailed', 'text' => 'texted', 'inperson' => 'called', 'linkedin' => 'emailed', 'other' => 'called'],
@@ -53,7 +53,7 @@ function W(string $w): array {
         'expo' => ['log' => 'expo-events.log', 'stages' => XP_STAGES, 'legacy' => XP_LEGACY, 'field' => 'stage',
             'T' => ['stage' => 'xstage', 'note' => 'xnote', 'notedel' => 'xnotedel', 'next' => 'xnext', 'contact' => 'xcontact', 'add' => 'xlead', 'del' => 'xdel', 'back' => 'xback',
                 'touch' => 'xtouch', 'touchdel' => 'xtouchdel', 'owner' => 'xowner', 'tour' => 'xtour', 'tourdel' => 'xtourdel', 'tourout' => 'xtourout', 'tourmove' => 'xtourmove',
-                'dnc' => 'xdnc', 'templates' => 'xtemplates', 'contactedit' => 'xcontactedit', 'contactdel' => 'xcontactdel', 'tourmail' => 'xtourmail', 'dmail' => 'xdmail', 'dmailres' => 'xdmailres'],
+                'dnc' => 'xdnc', 'templates' => 'xtemplates', 'contactedit' => 'xcontactedit', 'contactdel' => 'xcontactdel', 'tourmail' => 'xtourmail', 'dmail' => 'xdmail', 'dmailres' => 'xdmailres', 'tourrsvp' => 'xtourrsvp'],
             'path' => ['new', 'contacted', 'tour', 'quote', 'booked'], 'reach' => 2,
             'byMethod' => array_fill_keys(array_keys(METHODS), 'contacted'),
             'tourSt' => 'tour', 'propSt' => 'quote', 'winSt' => 'booked', 'done' => ['booked', 'lost']],
@@ -256,9 +256,9 @@ function apply(array &$M, string $w, array $r): void {
             $act('tour', (string) ($r['lead'] ?? $id), $at); return;
         }
         /* a move or a cancel is a new version of the tour (seq): its calendar invite goes again with a higher SEQUENCE (2026-11-19) */
-        case 'tourdel': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['off'] = true; $M['tours'][$tid]['seq'] = (int) ($M['tours'][$tid]['seq'] ?? 0) + 1; $M['tdirty'][$tid] = 1; } return;
+        case 'tourdel': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['off'] = true; $M['tours'][$tid]['seq'] = (int) ($M['tours'][$tid]['seq'] ?? 0) + 1; unset($M['tours'][$tid]['rsvp']); $M['tdirty'][$tid] = 1; } return;
         case 'tourout': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['out'] = (string) ($r['out'] ?? ''); $M['tdirty'][$tid] = 1; } return;
-        case 'tourmove': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['date'] = (string) $r['date']; $M['tours'][$tid]['time'] = (string) $r['time']; $M['tours'][$tid]['out'] = ''; $M['tours'][$tid]['seq'] = (int) ($M['tours'][$tid]['seq'] ?? 0) + 1; $M['tdirty'][$tid] = 1; } return;
+        case 'tourmove': $tid = (string) ($r['tid'] ?? ''); if (isset($M['tours'][$tid])) { $M['tours'][$tid]['date'] = (string) $r['date']; $M['tours'][$tid]['time'] = (string) $r['time']; $M['tours'][$tid]['out'] = ''; $M['tours'][$tid]['seq'] = (int) ($M['tours'][$tid]['seq'] ?? 0) + 1; unset($M['tours'][$tid]['rsvp']); $M['tdirty'][$tid] = 1; } return;   /* a new time: their answer was for the old one (2026-12-02) */
         /* a tour confirmation email tried (tour-mail.php): the last result stays on the tour; tmSent = the last version whose invite went out */
         case 'tourmail': {
             $tid = (string) ($r['tid'] ?? ''); if (!isset($M['tours'][$tid])) return;
@@ -266,6 +266,16 @@ function apply(array &$M, string $w, array $r): void {
                 'why' => (string) ($r['why'] ?? ''), 'kind' => (string) ($r['kind'] ?? ''), 'by' => $by, 'at' => $at];
             if (!empty($r['ok']) && ($r['method'] ?? '') === 'REQUEST') $M['tours'][$tid]['tmSent'] = (int) ($r['seq'] ?? 0);
             $M['tdirty'][$tid] = 1; return;
+        }
+        /* their calendar's answer to the tour's invite (2026-12-02, tour-mail.php trRsvpSync): Accepted, Declined or Tentative. It counts only
+           for the version of the invite it answered (seq); a newer answer replaces an older one, and a move or a cancel clears it. rsvpk keeps
+           every answer by the Inbox email it came in (iid), so the same email is never written twice and the Inbox can say it was handled. */
+        case 'tourrsvp': {
+            $tid = (string) ($r['tid'] ?? ''); if (!isset($M['tours'][$tid])) return; $T = &$M['tours'][$tid];
+            $x = ['r' => (string) ($r['r'] ?? ''), 'who' => (string) ($r['name'] ?? '') !== '' ? (string) $r['name'] : (string) ($r['from'] ?? ''), 'from' => (string) ($r['from'] ?? ''), 'when' => (int) ($r['when'] ?? $at), 'at' => $at];
+            if ((string) ($r['iid'] ?? '') !== '') $T['rsvpk'][(string) $r['iid']] = ['r' => $x['r'], 'd' => (string) ($T['date'] ?? ''), 'tm' => (string) ($T['time'] ?? ''), 'seq' => (int) ($r['seq'] ?? 0)];
+            if ((int) ($r['seq'] ?? -1) === (int) ($T['seq'] ?? 0) && empty($T['off']) && $x['when'] >= (int) ($T['rsvp']['when'] ?? 0)) $T['rsvp'] = $x;
+            unset($T); $M['tdirty'][$tid] = 1; return;
         }
         /* a desk email (2026-11-19, desk-email.php): the words as written (dmail), then each try's result (dmailres). The touch "Emailed"
            is written only once it went. */
