@@ -1122,7 +1122,7 @@ Matthew's own work for Peak (matthew/clients/peak-pickleball/, matthew/peak-pick
 - [ ] **PK-16 — Approve the sponsor follow-up emails by Tue 1 Dec (Matthew).** mail/drafts-2026-11-26-sponsor-followup.md. Nothing sent until his go.
 - [ ] **PK-17 — Mon 30 Nov: website platform decision (Matthew) + Nneka's RYVL meeting.** Briefing: matthew/clients/peak-pickleball/reports/RYVL-Pickleball-briefing-for-Nneka.pdf.
 - [ ] **PK-18 — Brandon's tour recording (J.A.R.V.I.S. recorder, consent tap) + pass Brandon Anne's feedback (nonprofit; old price above the Antlers) and the old prices (Matthew).**
-- [ ] **PK-19 — Expo follow-ups (28 Nov check: everyone who asked got a reply).** Dana Cain back in touch next week (Traci cc'd); Stephanie (Front Range Makers Market) nudge Tue 1 Dec; Anne closed (No).
+- [ ] **PK-19 — Expo follow-ups (28 Nov check: everyone who asked got a reply).** Dana Cain back in touch next week (Traci cc'd); Stephanie (Front Range Makers Market) nudge Tue 1 Dec; Anne closed (No). **2 Dec: Stephanie (Front Range Makers Market) tour BOOKED Fri 8 Jan 2027 11:30 am (reply + calendar invite sent on Matthew's go). Dana Cain: staying with Norris Penrose (space too small); Nneka following up.**
 - [ ] **PK-20 — Thu 3 Dec: QuickBooks Primary Admin handover, then Nathan approves the desk connection.** Needs PK-15 first.
 - [ ] **PK-21 — Golden Ring ad: Monday read, Mon 30 Nov (Claude).** No updates to Tyler until Matthew says.
 - [ ] **X-19 — AWS setup for email sending, Mon 30 Nov 6 pm (Matthew + Claude):** upgrade to Paid, root MFA first, rename "Hello World" to Traverse Platforms, SES domain on traverseplatforms.com, production-access request, SES-send-only key to ~/.ssh/aws-ses.json.
