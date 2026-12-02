@@ -168,11 +168,13 @@ function inAllRaw(): array {
 /** where each email is: iid => [lane me|inbox, why '' | sent | held | unknown, held (who), rel (the newest Send to the Inbox), ev (every toin and
     mback row of the thread, oldest first), via (what the thread's first email answers), first (its iid)] */
 function inLanes(array $all): array {
-    $o = []; $T = [];
-    foreach ($all as $R) { $k = inThread($R); if ($k === '') $o[(string) $R['iid']] = ['lane' => 'inbox', 'why' => '', 'ev' => [], 'via' => $R['via'] ?? null]; else $T[$k][] = $R; }
+    $o = []; $T = []; $KM = inKeys($all);
+    foreach ($all as $R) { $k = $KM[(string) $R['iid']] ?? ''; if ($k === '') $o[(string) $R['iid']] = ['lane' => 'inbox', 'why' => '', 'ev' => [], 'via' => $R['via'] ?? null]; else $T[$k][] = $R; }
     foreach ($T as $L) {
         usort($L, fn($a, $b) => [(int) $a['at'], (string) $a['iid']] <=> [(int) $b['at'], (string) $b['iid']]);
-        $F = $L[0]; $via = $F['via'] ?? null; $ev = [];
+        /* 2 Dec: the thread's first email from them (a reply from Peak's own team is never what decides whose the thread is) */
+        $F = $L[0]; foreach ($L as $Y) if (!inStaff($Y)) { $F = $Y; break; }
+        $via = $F['via'] ?? null; $ev = [];
         foreach ($L as $R) { foreach ($R['toin'] ?? [] as $x) $ev[] = ['t' => 'toin', 'iid' => (string) $R['iid']] + $x; foreach ($R['mback'] ?? [] as $x) $ev[] = ['t' => 'mback', 'iid' => (string) $R['iid']] + $x; }
         usort($ev, fn($a, $b) => (int) ($a['ms'] ?? 0) <=> (int) ($b['ms'] ?? 0));
         $rel0 = PHP_INT_MAX; foreach ($ev as $e) if ($e['t'] === 'toin') { $rel0 = (int) $e['at']; break; }
@@ -331,7 +333,9 @@ function inApply(?array $R, array $r): ?array {
             elseif (!empty($R['answered'])) { $R['back'] = $R['back'] ?? ($R['answered']['back'] ?? null); $R['answered'] = null; }
             break;
         case 'hide': $R['hide'] = !empty($r['on']) ? ['by' => $by, 'at' => $at, 'bounce' => (array) ($r['bounce'] ?? [])] : null; break;   /* Remove, from Other */
-        case 'rcpt': if (empty($R['rcpt'])) $R['rcpt'] = ['to' => (array) ($r['to'] ?? []), 'cc' => (array) ($r['cc'] ?? [])]; break;   /* Reply all (2026-11-26) */
+        case 'rcpt': if (empty($R['rcpt'])) $R['rcpt'] = ['to' => (array) ($r['to'] ?? []), 'cc' => (array) ($r['cc'] ?? [])] + (!empty($r['miss']) ? ['miss' => 1] : []); break;   /* Reply all (2026-11-26); miss: Microsoft had no copy (2 Dec) */
+        /* the bounce check (2026-12-02, inSweep): checked once; an undeliverable notice is Other whatever the sender called it */
+        case 'ndr': $R['ndr'] = ['to' => array_values(array_map('strval', (array) ($r['to'] ?? []))), 'at' => $at]; if (($R['cat'] ?? '') !== 'other') { $R['cat'] = 'other'; $R['why'] = 'bounce'; } break;
         case 'rmail': $x = $r; unset($x['t'], $x['iid']); $R['rmails'][(string) $r['ref']] = $x; break;
         /* My leads (2026-11-24) */
         case 'via': if (empty($R['via']) && is_array($r['via'] ?? null)) $R['via'] = $r['via']; break;
@@ -408,8 +412,8 @@ function inReplyAt(array $R): int { $t = (int) ($R['answered']['at'] ?? 0); fore
 /** who holds the claim on each email (2026-11-24): its own claim row, else the one carried over from the email before it in the same thread
     (oldest first, so it carries along a chain). iid => [claim or null, the iid it came from or ''] */
 function inClaims(array $all): array {
-    $o = []; $T = [];
-    foreach ($all as $R) { $k = inThread($R); if ($k === '') $o[(string) $R['iid']] = [$R['claim'] ?? null, '']; else $T[$k][] = $R; }
+    $o = []; $T = []; $KM = inKeys($all);
+    foreach ($all as $R) { $k = $KM[(string) $R['iid']] ?? ''; if ($k === '') $o[(string) $R['iid']] = [$R['claim'] ?? null, '']; else $T[$k][] = $R; }
     foreach ($T as $L) {
         usort($L, fn($a, $b) => [(int) $a['at'], (string) $a['iid']] <=> [(int) $b['at'], (string) $b['iid']]);
         $prev = [null, '']; $pid = '';
@@ -434,34 +438,153 @@ function inStates(array $all, ?int $now = null): array {
     return $S;
 }
 function inStates1(array $all, ?int $now = null): array {
-    $now ??= inNow(); $newest = []; $S = [];
-    foreach ($all as $R) { $k = inThread($R); if ($k !== '' && (!isset($newest[$k]) || (int) $R['at'] > (int) $newest[$k]['at'])) $newest[$k] = $R; }
+    $now ??= inNow(); $newest = []; $S = []; $K = inKeys($all); $staff = [];
+    foreach ($all as $R) {
+        $k = $K[(string) $R['iid']] ?? ''; if ($k === '') continue;
+        if (inStaff($R)) { $staff[$k][] = $R; continue; }   /* 2 Dec: our own team's email is our answer, never their newer email */
+        if (!isset($newest[$k]) || (int) $R['at'] > (int) $newest[$k]['at']) $newest[$k] = $R;
+    }
     foreach ($all as $R) {
         $iid = (string) $R['iid'];
         if (($R['cat'] ?? '') === 'other') { $S[$iid] = ['b' => !empty($R['hide']) ? 'removed' : 'other', 'how' => '', 'at' => (int) ($R['hide']['at'] ?? 0)]; continue; }
+        /* 2 Dec (Matthew: "One says To answer but it's a response Nneka already put out to Dana"): an email from Peak's own team (any
+           @peakpickleball.us address, Peak Partnerships itself, a desk person's own reply address), say Nneka's Reply all, is our answer in
+           the conversation it belongs to (inKeys): never a row of its own to answer. One that belongs to no conversation here sits under
+           Other ("From Peak's own team"), where Remove takes it off. */
+        if (inStaff($R)) { $k = $K[$iid] ?? ''; $S[$iid] = $k !== '' ? ['b' => 'ours', 'how' => '', 'at' => (int) $R['at']] : ['b' => !empty($R['hide']) ? 'removed' : 'other', 'how' => 'staff', 'at' => (int) ($R['hide']['at'] ?? 0)]; continue; }
         if (!empty($R['done'])) { $S[$iid] = ['b' => 'done', 'how' => 'done', 'at' => (int) $R['done']['at']]; continue; }
-        $k = inThread($R); $N = $k !== '' ? $newest[$k] : null; $newerAt = $N && (string) $N['iid'] !== $iid && (int) $N['at'] > (int) $R['at'] ? (int) $N['at'] : 0;
+        $k = $K[$iid] ?? ''; $N = $k !== '' ? $newest[$k] : null; $newerAt = $N && (string) $N['iid'] !== $iid && (int) $N['at'] > (int) $R['at'] ? (int) $N['at'] : 0;
         $rep = inReplyAt($R); $back = (int) ($R['back']['at'] ?? 0);
-        if ($back > 0 && $back >= $newerAt) $S[$iid] = ['b' => 'open', 'how' => 'back', 'at' => $back];
+        /* the newest email from our own team after theirs (2 Dec): it counts as a reply that went, credited to whoever wrote it */
+        $sr = null; foreach ($staff[$k] ?? [] as $Y) if ((int) $Y['at'] >= (int) $R['at'] && (!$sr || (int) $Y['at'] > (int) $sr['at'])) $sr = $Y;
+        $srAt = $sr ? (int) $sr['at'] : 0; if ($srAt > $rep) $rep = $srAt;
+        if ($back > 0 && $back >= $newerAt && $back >= $srAt) $S[$iid] = ['b' => 'open', 'how' => 'back', 'at' => $back];
         elseif ($newerAt) $S[$iid] = ['b' => 'done', 'how' => 'newer', 'at' => $newerAt, 'newer' => (string) $N['iid']];
         elseif ($rep) $S[$iid] = $now - $rep >= IN_WAIT_DAYS * 86400 ? ['b' => 'done', 'how' => 'auto', 'at' => $rep + IN_WAIT_DAYS * 86400] : ['b' => 'wait', 'how' => '', 'at' => $rep];
         else $S[$iid] = ['b' => 'open', 'how' => '', 'at' => (int) $R['at']];
+        if ($sr) $S[$iid]['staff'] = ['by' => inStaffWho($sr), 'at' => $srAt, 'iid' => (string) $sr['iid']];
     }
     return $S;
 }
-/** the Inbox's counts: never a My-leads email */
-function inTally(array $S): array { $n = ['open' => 0, 'wait' => 0, 'done' => 0, 'other' => 0, 'removed' => 0]; foreach ($S as $x) if (($x['lane'] ?? 'inbox') !== 'me') $n[$x['b']]++; return $n; }
-function inCounts(): array { return inTally(inStates(inAll())); }
+/* ---- Peak's own team in the Inbox (2026-12-02) ---- */
+/** from Peak's own side: any @peakpickleball.us address, Peak Partnerships, the sending mailbox, or a desk person's own reply address */
+function inStaff(array $R): bool { static $c = []; $e = strtolower(trim((string) ($R['from'] ?? ''))); if ($e === '' || ($R['cat'] ?? '') !== 'mail') return false; return $c[$e] ??= inOurs($e); }
+/** who on the desk wrote it: the desk person with that first name, else the name on the email, else the address */
+function inStaffWho(array $R): string {
+    $nm = trim((string) ($R['name'] ?? '')); $f = strtolower((string) (strtok($nm !== '' ? $nm : (string) strtok((string) $R['from'], '@'), ' .') ?: ''));
+    foreach (array_keys(alPeople()) as $n) if ($f !== '' && strtolower((string) strtok($n, ' ')) === $f) return $n;
+    return $nm !== '' ? $nm : (string) $R['from'];
+}
+/** iid => the conversation each email is in ('' = none): theirs by sender and subject (inThread); one from our own team joins the
+    conversation it answers: the same subject without "RE:", with one of its To or Cc as the sender (rcpt, looked up once by inSweep), else
+    the only sender with that subject; the newest of theirs before ours, else the first after. Worked out when read; nothing is stored. */
+function inKeys(array $all): array {
+    static $memo = []; $sig = ''; foreach ($all as $R) $sig .= $R['iid'] . (is_array($R['rcpt'] ?? null) ? 'r' : '') . ($R['cat'] ?? '') . ','; $sig = md5($sig);
+    if (isset($memo[$sig])) return $memo[$sig];
+    $o = []; $ext = [];
+    foreach ($all as $R) { if (inStaff($R)) continue; $k = inThread($R); $o[(string) $R['iid']] = $k; if ($k !== '') $ext[inSubj((string) $R['subject'])][] = $R; }
+    foreach ($all as $R) {
+        if (!inStaff($R)) continue;
+        $sj = inSubj((string) $R['subject']); $C = $sj !== '' ? ($ext[$sj] ?? []) : [];
+        $rc = []; if (is_array($R['rcpt'] ?? null)) foreach (array_merge((array) ($R['rcpt']['to'] ?? []), (array) ($R['rcpt']['cc'] ?? [])) as $x) $rc[] = strtolower((string) ($x['address'] ?? ''));
+        if ($rc) $C = array_values(array_filter($C, fn($x) => in_array(strtolower((string) $x['from']), $rc, true)));
+        elseif (count(array_unique(array_map(fn($x) => strtolower((string) $x['from']), $C))) > 1) $C = [];   /* a shared subject (a blast's "RE:") and no To or Cc to tell them apart: none */
+        $best = null; foreach ($C as $x) if ((int) $x['at'] <= (int) $R['at'] && (!$best || (int) $x['at'] > (int) $best['at'])) $best = $x;
+        if (!$best) foreach ($C as $x) if (!$best || (int) $x['at'] < (int) $best['at']) $best = $x;
+        $o[(string) $R['iid']] = $best ? inThread($best) : '';
+    }
+    if (count($memo) > 8) $memo = [];
+    return $memo[$sig] = $o;
+}
+/** an undeliverable notice (2026-12-02): the sender's own rule (pmIsNdr: postmaster, mailer-daemon, Microsoft Exchange, "Undeliverable",
+    "Delivery Status Notification (Failure)" ...), never a delay warning; or a system notice whose words carry a 5.x.x code and a failure */
+function inIsNdr(array $R): bool {
+    if (($R['why'] ?? '') === 'bounce') return true;
+    $from = strtolower((string) ($R['from'] ?? '')); $sub = (string) ($R['subject'] ?? ''); $txt = (string) ($R['text'] ?? '');
+    if (preg_match('/\b(delay|delayed|will retry|warning)\b/i', $sub)) return false;
+    if (preg_match('/^(postmaster|mailer-daemon|microsoftexchange[0-9a-f]*|mail-daemon)@/i', $from)) return true;
+    if (preg_match('/^\s*(undeliverable|undelivered|delivery (has )?failed|delivery failure|delivery status notification \(failure\)|mail delivery (failed|subsystem)|returned mail|failure notice|message not delivered)/i', $sub)) return true;
+    return (bool) (preg_match('/\b5\.\d{1,3}\.\d{1,3}\b/', $txt) && preg_match('/(could ?n.?t be delivered|wasn.?t delivered|was not delivered|delivery (has )?failed|undeliverable|address (rejected|not found)|recipient (address )?rejected|does ?n.?t exist|user unknown|mailbox (unavailable|not found))/i', $txt)
+        && (($R['cat'] ?? '') === 'other' || preg_match('/^(no-?reply|postmaster|mailer|bounces?)[@.+-]/i', $from)));
+}
+/** the bounce check (2026-12-02, Matthew: "Build out something that checks for undeliverables and removes them"), run when the Inbox is
+    read (and `php desk.php inbox-bounces`): each undeliverable notice not checked yet. The addresses it names that Peak Partnerships emailed
+    or that are on a card: on the card an "Email bounced" touch (once; the contact shows Bounced), on the Peak email sender's do-not-email list
+    (a bounce row, as its own read writes: never emailed again), and the notice goes to Removed by itself ("The bounce check"). One that names
+    none of ours stays under Other for a person to look at. An ndr row marks it checked: the run never does one twice. Then (our own team's
+    emails) the To and Cc of up to 6 not looked up yet, so inKeys can tell which conversation each answers. Returns the counts. */
+const IN_NDR_BY = 'The bounce check';
+function inSweep(bool $force = false): array {
+    static $ran = false; $n = ['checked' => 0, 'caught' => 0, 'addresses' => 0, 'cards' => 0, 'suppressed' => 0, 'rcpt' => 0];
+    if ($ran && !$force) return $n; $ran = true;
+    $all = inAll(); $todo = array_values(array_filter($all, fn($R) => empty($R['ndr']) && inIsNdr($R)));
+    if ($todo) {
+        $sent = []; foreach ((array) inSends() as $x) $sent[$x['to']] = 1;
+        $card = []; foreach (['sponsor', 'expo'] as $w) foreach (recs($w) as $C) if (empty($C['off'])) {
+            foreach (recEmails($C) as $e) $card[strtolower($e)] = 1;
+            foreach ($C['touches'] ?? [] as $t) if (($t['out'] ?? '') === 'bounced' && (string) ($t['to'] ?? '') !== '') $card[strtolower((string) $t['to'])] = 1;   /* a bounce the card already has */
+        }
+        foreach ($todo as $R) {
+            $iid = (string) $R['iid']; $n['checked']++;
+            $hit = array_values(array_filter(inBounceAddrs($R), fn($e) => isset($sent[$e]) || isset($card[$e])));
+            $b = $hit ? inBounceCheck($R, IN_NDR_BY, $iid, $hit) : [];
+            $sup = 0; foreach ($hit as $e) if (inSuppress($e, (int) $R['at'], $iid)) $sup++;
+            withLock(function () use ($iid, $hit, $b, $R) {
+                inRow(['t' => 'ndr', 'iid' => $iid, 'to' => $hit, 'by' => IN_NDR_BY]);
+                if ($hit && empty($R['hide'])) inRow(['t' => 'hide', 'iid' => $iid, 'on' => true, 'by' => IN_NDR_BY, 'bounce' => $b]);
+            });
+            if ($hit) { $n['caught']++; $n['addresses'] += count($hit); $n['suppressed'] += $sup; foreach ($b as $x) if ($x['how'] === 'put on the card') $n['cards']++; }
+        }
+    }
+    $k = 0;
+    foreach ($all as $R) if ($k < 6 && inStaff($R) && !is_array($R['rcpt'] ?? null)) { $k++; $n['rcpt']++; if (!inRcpt($R, true)) inRow(['t' => 'rcpt', 'iid' => (string) $R['iid'], 'to' => [], 'cc' => [], 'miss' => 1, 'by' => 'Microsoft']); }
+    return $n;
+}
+/** an address on the Peak email sender's do-not-email list as bounced (its own bounce row), unless it is there already; true when added */
+function inSuppress(string $e, int $at, string $iid): bool {
+    try {
+        if (!function_exists('tmLoad') || tmLoad() !== '' || !function_exists('pmLog') || !function_exists('pmSuppressedWhy')) return false;
+        if (pmSuppressedWhy($e) !== '') return false;
+        return pmLog(['t' => 'bounce', 'to' => $e, 'l' => '', 'at' => $at ?: time(), 'by' => 'Peak desk Inbox', 'ref' => 'inbox:' . $iid]);
+    } catch (Throwable $x) { error_log('peak desk bounce: ' . $x->getMessage()); return false; }
+}
+/** the Inbox's counts: never a My-leads email, nor our own team's answers; Done is the last IN_DONE_DAYS days (doneOld: the rest);
+    newer: their older emails in a conversation, inside it, not rows of their own (2 Dec) */
+const IN_DONE_DAYS = 30;
+function inTally(array $S, ?int $now = null): array {
+    $now ??= inNow(); $n = ['open' => 0, 'wait' => 0, 'done' => 0, 'other' => 0, 'removed' => 0, 'doneOld' => 0];
+    foreach ($S as $x) {
+        if (($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours' || ($x['b'] === 'done' && ($x['how'] ?? '') === 'newer')) continue;
+        if ($x['b'] === 'done' && (int) $x['at'] < $now - IN_DONE_DAYS * 86400) $n['doneOld']++; else $n[$x['b']]++;
+    }
+    return $n;
+}
+function inCounts(): array { try { inSweep(); } catch (Throwable $e) { error_log('peak desk sweep: ' . $e->getMessage()); } return inTally(inStates(inAll())); }
 /** My leads' lists: To answer, Waiting on them, Done, and Sent to the Inbox (read only, with Bring back) */
-function inMyBox(array $x): string { return ($x['lane'] ?? '') === 'me' ? (in_array($x['b'], ['open', 'wait', 'done'], true) ? $x['b'] : '') : (($x['lw'] ?? '') === 'sent' ? 'sent' : ''); }
+function inMyBox(array $x): string { return ($x['b'] ?? '') === 'ours' ? '' : (($x['lane'] ?? '') === 'me' ? (in_array($x['b'], ['open', 'wait', 'done'], true) ? $x['b'] : '') : (($x['lw'] ?? '') === 'sent' ? 'sent' : '')); }
 function inMyTally(array $S): array { $n = ['open' => 0, 'wait' => 0, 'done' => 0, 'sent' => 0]; foreach ($S as $x) { $b = inMyBox($x); if ($b !== '') $n[$b]++; } return $n; }
 function inMyCounts(): array { return inMyTally(inStates(inAll())); }
-/** company names for the cards emails are on */
+/** company names (and owners, 2 Dec) for the cards emails are on */
 function inNames(array $items): array {
     $want = []; foreach ($items as $R) if (!empty($R['card']['id'])) $want[$R['card']['w']][(string) $R['card']['id']] = 1;
     $o = [];
-    foreach ($want as $w => $ids) { sync($w); $q = db()->prepare('SELECT id, name, off FROM company WHERE world = ? AND id = ?'); foreach (array_keys($ids) as $id) { $q->execute([$w, (string) $id]); $x = $q->fetch(); if ($x) $o[$w . ':' . $id] = [(string) $x['name'], (int) $x['off']]; } }
+    foreach ($want as $w => $ids) { sync($w); $q = db()->prepare('SELECT id, name, off, owner FROM company WHERE world = ? AND id = ?'); foreach (array_keys($ids) as $id) { $q->execute([$w, (string) $id]); $x = $q->fetch(); if ($x) $o[$w . ':' . $id] = [(string) $x['name'], (int) $x['off'], (string) $x['owner']]; } }
     return $o;
+}
+/** the conversation an email is in (2 Dec): every email in it, theirs and our own team's, and every answer from the desk, oldest first.
+    $full: with each email's words (opening one); else a short line of each */
+function inConv(array $R, array $all, array $K, bool $full): array {
+    $k = $K[(string) $R['iid']] ?? ''; $L = $k === '' ? [$R] : array_values(array_filter($all, fn($Y) => ($K[(string) $Y['iid']] ?? '') === $k));
+    $o = [];
+    foreach ($L as $Y) {
+        $t = (string) ($Y['text'] ?? ''); $ours = inStaff($Y);
+        $o[] = ['iid' => (string) $Y['iid'], 'at' => (int) $Y['at'], 'who' => $ours ? inStaffWho($Y) : ((string) ($Y['name'] ?? '') !== '' ? (string) $Y['name'] : (string) $Y['from']), 'from' => (string) $Y['from'], 'ours' => $ours, 'how' => $ours ? 'email' : '',
+            'subject' => (string) $Y['subject']] + ($full ? ['text' => $t] : ['snip' => mb_strlen($t) > 160 ? rtrim(mb_substr($t, 0, 160)) . '…' : $t]);
+        foreach ($Y['replies'] ?? [] as $x) if (!empty($x['ok'])) { $rm = $Y['rmails'][(string) $x['ref']] ?? null; $o[] = ['iid' => '', 'at' => (int) $x['at'], 'who' => (string) $x['by'], 'ours' => true, 'how' => 'desk', 'subject' => ''] + ($full && $rm ? ['text' => (string) ($rm['text'] ?? '')] : []); }
+        if (!empty($Y['answered'])) $o[] = ['iid' => '', 'at' => (int) $Y['answered']['at'], 'who' => (string) $Y['answered']['by'], 'ours' => true, 'how' => 'marked', 'subject' => ''];
+    }
+    usort($o, fn($a, $b) => $a['at'] <=> $b['at']);
+    return array_slice($o, -30);
 }
 /** an email as the page gets it: never where it is in the mailbox (mid, mb, imid), never an attachment's id */
 function inOut(array $R, array $names, bool $full, ?array $st = null, bool $owner = false, ?array $all = null): array {
@@ -469,11 +592,14 @@ function inOut(array $R, array $names, bool $full, ?array $st = null, bool $owne
         'files' => array_map(fn($a, $i) => ['n' => $a['n'], 'i' => $i, 'dl' => inFileOk($a), 'size' => (int) $a['size']], $R['att'] ?? [], array_keys($R['att'] ?? [])),
         'claim' => null, 'done' => $R['done'] ?? null, 'read' => !empty($R['read']), 'stop' => !empty($R['stop']), 'auto' => !empty($R['auto']),
         'replies' => array_map(fn($x) => ['by' => $x['by'], 'at' => $x['at'], 'ok' => $x['ok'], 'why' => $x['why']] + (isset($x['cc']) ? ['cc' => $x['cc']] : []), $R['replies'] ?? []), 'card' => null, 'rp' => (string) ($R['mid'] ?? '') !== '' || (string) ($R['imid'] ?? '') !== ''];
-    if (!empty($R['card']['id'])) { $k = $R['card']['w'] . ':' . $R['card']['id']; $o['card'] = ['w' => (string) $R['card']['w'], 'id' => (string) $R['card']['id'], 'name' => (string) ($names[$k][0] ?? ''), 'off' => !empty($names[$k][1]), 'by' => (string) ($R['card']['by'] ?? '')]; }
+    if (!empty($R['card']['id'])) { $k = $R['card']['w'] . ':' . $R['card']['id']; $o['card'] = ['w' => (string) $R['card']['w'], 'id' => (string) $R['card']['id'], 'name' => (string) ($names[$k][0] ?? ''), 'off' => !empty($names[$k][1]), 'by' => (string) ($R['card']['by'] ?? ''), 'owner' => (string) ($names[$k][2] ?? '')]; }
     $st ??= inStates(inAll())[(string) $R['iid']] ?? ['b' => 'open', 'how' => '', 'at' => 0];
     $o['box'] = $st['b']; $o['how'] = $st['how']; $o['boxAt'] = (int) $st['at']; if (!empty($st['newer'])) $o['newer'] = $st['newer'];
     $o['claim'] = array_key_exists('claim', $st) ? $st['claim'] : ($R['claim'] ?? null); if (!empty($st['cfrom'])) $o['claimFrom'] = $st['cfrom'];   /* carried over from their earlier email */
     $o['answered'] = !empty($R['answered']) ? ['by' => (string) $R['answered']['by'], 'at' => (int) $R['answered']['at']] : null;
+    if (!empty($st['staff'])) $o['staff'] = $st['staff'];   /* 2 Dec: our own team answered it by email (Nneka's Reply all) */
+    if (inStaff($R)) { $o['ours'] = inStaffWho($R); if (($st['how'] ?? '') === 'staff') { $o['cat'] = 'other'; $o['why'] = 'From Peak’s own team'; } }
+    if (!empty($R['ndr'])) $o['ndr'] = ['to' => array_values((array) ($R['ndr']['to'] ?? [])), 'at' => (int) ($R['ndr']['at'] ?? 0)];   /* the bounce check (2 Dec) */
     $o['back'] = $R['back'] ?? null; $o['hide'] = isset($R['hide']) ? ['by' => $R['hide']['by'], 'at' => $R['hide']['at'], 'bounce' => $R['hide']['bounce'] ?? []] : null;
     /* a calendar answer that marked its tour (2026-12-02, tour-mail.php): handled by itself, the Inbox says so */
     if (($R['cat'] ?? '') === 'other' && function_exists('trInboxAns') && ($ta = trInboxAns((string) $R['iid']))) $o['tourAns'] = $ta;
@@ -492,13 +618,26 @@ function inOut(array $R, array $names, bool $full, ?array $st = null, bool $owne
     }
     return $o;
 }
-/** the list for the page: f = open | wait | done | other | removed | all; newest first, at most 300; each with its list (box) and why */
-function inList(string $f, string $me): array {
-    $all = inAll(); $S = inStates($all); $n = inTally($S);
+/** the list for the page: f = open | wait | done | other | removed | all; newest first, at most 300; each with its list (box) and why.
+    2 Dec: each carries its conversation (conv: every email in it and every answer, short) and head (the newest of theirs: the row the page
+    shows; their older emails are inside it). Done is the last IN_DONE_DAYS days unless old (Show older); nothing is ever deleted. Our own
+    team's emails are inside their conversations, never rows of their own. */
+function inList(string $f, string $me, bool $old = false): array {
+    try { inSweep(); } catch (Throwable $e) { error_log('peak desk sweep: ' . $e->getMessage()); }
+    $all = inAll(); $S = inStates($all); $n = inTally($S); $K = inKeys($all); $cut = inNow() - IN_DONE_DAYS * 86400;
     $f = in_array($f, ['open', 'wait', 'done', 'other', 'removed', 'all'], true) ? $f : 'open';
-    $items = array_slice(array_values(array_filter($all, fn($R) => ($S[$R['iid']]['lane'] ?? 'inbox') !== 'me' && ($f === 'all' ? $S[$R['iid']]['b'] !== 'removed' : $S[$R['iid']]['b'] === $f))), 0, 300);
+    $items = array_slice(array_values(array_filter($all, function ($R) use ($S, $f, $old, $cut) {
+        $x = $S[$R['iid']]; if (($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours') return false;
+        if ($f === 'all') return $x['b'] !== 'removed';
+        return $x['b'] === $f && ($f !== 'done' || $old || (int) $x['at'] >= $cut);
+    })), 0, 300);
     $names = inNames($items);
-    return ['ok' => true, 'f' => $f, 'counts' => $n, 'wait' => IN_WAIT_DAYS, 'items' => array_map(fn($R) => inOut($R, $names, false, $S[$R['iid']], inIsOwner($me)), $items), 'mailbox' => defined('TM_ORGANIZER') ? TM_ORGANIZER : 'partnerships@peakpickleball.us'];
+    $out = array_map(function ($R) use ($names, $S, $me, $all, $K) {
+        $o = inOut($R, $names, false, $S[$R['iid']], inIsOwner($me));
+        $o['head'] = ($S[$R['iid']]['how'] ?? '') !== 'newer'; $o['conv'] = ($K[(string) $R['iid']] ?? '') !== '' ? inConv($R, $all, $K, false) : [];
+        return $o;
+    }, $items);
+    return ['ok' => true, 'f' => $f, 'counts' => $n, 'wait' => IN_WAIT_DAYS, 'doneDays' => IN_DONE_DAYS, 'old' => $old, 'items' => $out, 'mailbox' => defined('TM_ORGANIZER') ? TM_ORGANIZER : 'partnerships@peakpickleball.us'];
 }
 /** My leads (Matthew only): f = open | wait | done | sent; each with what it answered, his Outcome lines and every Send to the Inbox */
 function inMyList(string $f, string $me): array {
@@ -517,7 +656,8 @@ function inOpen(string $iid, string $me, bool $act): array {
         try { $b = inBox($R); if ($b !== '') { [$s] = pmGraph('PATCH', $b . '/messages/' . rawurlencode((string) $R['mid']), ['isRead' => true]); if ($s === 200) inRow(['t' => 'read', 'iid' => $iid, 'by' => $me]); } }
         catch (Throwable $e) { error_log('peak desk inbox read: ' . $e->getMessage()); }
     }
-    $o = inOut($R, inNames([$R]), true, inStates(inAll())[$iid] ?? null, inIsOwner($me));
+    $all = inAll(); $K = inKeys($all); $o = inOut($R, inNames([$R]), true, inStates($all)[$iid] ?? null, inIsOwner($me));
+    $o['conv'] = ($K[$iid] ?? '') !== '' ? inConv($R, $all, $K, true) : [];   /* 2 Dec: the whole conversation, theirs and ours */
     if (($R['cat'] ?? '') === 'mail' && $o['rp']) $o['others'] = inOthers($R, $act);   /* Reply all (2026-11-26): who else it went to */
     return ['ok' => true, 'item' => $o];
 }
@@ -651,9 +791,9 @@ function inBounceAddrs(array $R): array {
     Peak email sender puts it there)? If a card has the address and not the bounce, it is put on (deskBounced, once); if no card has the
     address, nothing is lost: the notice stays in inbox.log, the hide row says so, and Removed lists it. [[to, w, id, name, how]] with how
     'on card' | 'put on the card' | 'no card' */
-function inBounceCheck(array $R, string $me, string $iid): array {
+function inBounceCheck(array $R, string $me, string $iid, ?array $addrs = null): array {
     $o = [];
-    foreach (inBounceAddrs($R) as $e) {
+    foreach ($addrs ?? inBounceAddrs($R) as $e) {
         $hit = null;
         foreach (['sponsor', 'expo'] as $w) { foreach (recs($w) as $C) {
             if (!empty($C['off'])) continue;
@@ -662,7 +802,7 @@ function inBounceCheck(array $R, string $me, string $iid): array {
         } }
         if (!$hit) { $o[] = ['to' => $e, 'w' => '', 'id' => '', 'name' => '', 'how' => 'no card']; continue; }
         [$w, $C, $bounced] = $hit;
-        if (!$bounced) { $x = deskBounced($w, (string) $C['id'], $e, 'the notice in the Inbox, removed by ' . $me, 'Peak email', 'inbox-bounce:' . $iid . ':' . substr(sha1($e), 0, 8)); if (empty($x['ok'])) { $o[] = ['to' => $e, 'w' => '', 'id' => '', 'name' => '', 'how' => 'no card']; continue; } }
+        if (!$bounced) { $x = deskBounced($w, (string) $C['id'], $e, $me === IN_NDR_BY ? 'found in the Inbox by the bounce check' : 'the notice in the Inbox, removed by ' . $me, 'Peak email', 'inbox-bounce:' . $iid . ':' . substr(sha1($e), 0, 8)); if (empty($x['ok'])) { $o[] = ['to' => $e, 'w' => '', 'id' => '', 'name' => '', 'how' => 'no card']; continue; } }
         $o[] = ['to' => $e, 'w' => $w, 'id' => (string) $C['id'], 'name' => (string) $C['name'], 'how' => $bounced ? 'on card' : 'put on the card'];
     }
     return $o;
@@ -670,7 +810,7 @@ function inBounceCheck(array $R, string $me, string $iid): array {
 /** Remove (2026-11-23): take a notice, bounce or auto-reply off Other (a hide row; on: false puts it back). Never deleted from the log. */
 function inHide(string $iid, bool $on, string $me): array {
     $R = inGet($iid); if (!$R) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
-    if (($R['cat'] ?? '') !== 'other') return ['ok' => false, 'error' => 'Only the ones under Other can be removed.', 'code' => 400];
+    if (($R['cat'] ?? '') !== 'other' && (inStates(inAll())[$iid]['how'] ?? '') !== 'staff') return ['ok' => false, 'error' => 'Only the ones under Other can be removed.', 'code' => 400];
     if ((bool) ($R['hide'] ?? null) === $on) return ['ok' => true, 'same' => true, 'bounce' => $R['hide']['bounce'] ?? []];
     $b = $on && ($R['why'] ?? '') === 'bounce' ? inBounceCheck($R, $me, $iid) : [];
     withLock(fn() => inRow(['t' => 'hide', 'iid' => $iid, 'on' => $on, 'by' => $me] + ($b ? ['bounce' => $b] : [])));

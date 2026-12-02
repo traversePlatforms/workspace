@@ -66,7 +66,7 @@
  * action answers 404 to anyone else for one of his emails, and no card shows them its words; desk-inbox.php explains. */
 declare(strict_types=1);
 define('DESK', 1);
-const BUILD = '2026-12-02.1';   /* 2 Dec: a tour shows their calendar's answer to the invite (Confirmed, Declined, Maybe, Waiting for a reply), from the Accepted / Declined / Tentative emails on the Inbox (Matthew; tour-mail.php trRsvpSync). Before: 1 Dec night: 1 Dec night: interview confirmation emails in Hiring, and candidates' answers kept out of the shared Inbox (Cai: "can we set up an automatic email confirmation like we have with the sponsors"; desk-hiring.php). Before: 1 Dec late: the close order (pay, then the welcome package and a receipt, then Send to sign; Brandon) and the contact and owner on Add a company. Before: 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
+const BUILD = '2026-12-02.2';   /* 2 Dec late: the facelift (Matthew): everything closed to start and kept per account (folds), the Inbox as conversations (our own team's email is our answer; Done shows 30 days; the bounce check), the Leads board's columns, Tours as a calendar, More for Matthew only and Your profile. Before: 2 Dec: a tour shows their calendar's answer to the invite (Confirmed, Declined, Maybe, Waiting for a reply), from the Accepted / Declined / Tentative emails on the Inbox (Matthew; tour-mail.php trRsvpSync). Before: 1 Dec night: 1 Dec night: interview confirmation emails in Hiring, and candidates' answers kept out of the shared Inbox (Cai: "can we set up an automatic email confirmation like we have with the sponsors"; desk-hiring.php). Before: 1 Dec late: the close order (pay, then the welcome package and a receipt, then Send to sign; Brandon) and the contact and owner on Add a company. Before: 1 Dec: Hiring (candidates and their interviews on the tours calendar, desk-hiring.php; Cai: "so we aren't using multiple calendars"). Before: 30 Nov night: contracts (Send to sign from a proposal, the public signing page, the signed PDF, the welcome package OFF until Matthew approves it), desk-contracts.php. Before: 30 Nov late: 30 Nov late: a Make a proposal button up top (Who is it for?, then the builder), a Proposals page, and a small Proposals line on a card (Matthew: "I just want a proposal button up top so he can just go right there"). Before: 30 Nov: Proposal is its own section high on a sponsor card, and the sellers see "proposal" where they saw "deal" (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"). Before: 30 Nov: the deal builder in three short steps (Matthew: "lets simplify how building a deal functions for brandon"). Before: 30 Nov: sponsor deals (build a deal, sign on the tablet, take payment through QuickBooks), desk-deals.php. Before: 30 Nov: automatic emails read as Matthew's, a card owned by "Peak email" is open to take, the email numbers to admins only. Before: 30 Nov: the look changes (one-row phone bar, Leads opens on the list, a louder Next to reach). Before: 30 Nov: slim reload after a save (dataSlim), 44px buttons on touch screens, the chat button above the phone's tab bar */
 const DESK_URL = 'https://traverseplatforms.com/peak-desk-28d38d/';
 const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
@@ -93,6 +93,31 @@ function keyHash(string $c): string { return hash('sha256', 'peakdesk-service|' 
 function sesDays(string $name): int { return strcasecmp($name, 'Matthew Sharpe') === 0 ? 365 : 60; }
 function sesCookie(string $tok, string $name, int $now): void {
     setcookie('peakdesk', $tok, ['expires' => $now + sesDays($name) * 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+}
+/* More (2026-12-02, Matthew: "No one should be able to see the More section other than me"): Matthew's own login (an admin), and nobody
+   else, admins included. The test server may name others (DESK_MORE_OWNERS, a comma list, only on the command line or the test server). */
+function moreOk(string $me, string $role): bool {
+    if ($role !== 'admin') return false;
+    if (strcasecmp(trim($me), 'Matthew Sharpe') === 0) return true;
+    $t = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('DESK_MORE_OWNERS') : '';
+    return $t !== '' && in_array(strtolower(trim($me)), array_map(fn($x) => strtolower(trim($x)), explode(',', $t)), true);
+}
+/* what is open on the page (2026-12-02, Matthew: "Make everything closed by default ... Save what's open to each account and keep it open
+   between sessions"): each person's open and closed tiles, sections and columns, kept on the server (people-settings.json, folds), so it
+   follows them from device to device. Nothing saved = closed. */
+const FOLD_MAX = 600;
+function foldsOf(string $name): array { $f = jread('people-settings.json', [])[strtolower(trim($name))]['folds'] ?? []; return is_array($f) ? $f : []; }
+function foldsSave(string $name, array $set): array {
+    $lk = fopen(DATA_DIR . '/people-settings.lock', 'c'); flock($lk, LOCK_EX);
+    try {
+        $all = jread('people-settings.json', []); $k = strtolower(trim($name));
+        $cur = is_array($all[$k]['folds'] ?? null) ? $all[$k]['folds'] : [];
+        foreach ($set as $key => $v) { $key = (string) $key; if (!preg_match('/^[A-Za-z0-9._:|-]{1,90}$/', $key)) continue; unset($cur[$key]); $cur[$key] = $v ? 1 : 0; }
+        if (count($cur) > FOLD_MAX) $cur = array_slice($cur, -FOLD_MAX, null, true);   /* the oldest go first */
+        $all[$k] = (is_array($all[$k] ?? null) ? $all[$k] : ['name' => $name]) + ['name' => $name]; $all[$k]['folds'] = $cur;
+        if (!jwrite('people-settings.json', $all)) return ['error' => 'It could not be saved.'];
+        return $cur;
+    } finally { flock($lk, LOCK_UN); fclose($lk); }
 }
 /* ---- the command line ---- */
 if (PHP_SAPI === 'cli') {
@@ -166,6 +191,8 @@ if (PHP_SAPI === 'cli') {
     /* the calendar answers already on the Inbox onto their tours (2026-12-02): the same pass the desk makes on load; safe to run again */
     if ($cmd === 'tourrsvp') { $json(['written' => trRsvpSync(true)]); exit(0); }
     if ($cmd === 'inboxcount') { $json(inCounts() + ['myleads' => inMyCounts()]); exit(0); }
+    /* the bounce check (2026-12-02, desk-inbox.php inSweep): every undeliverable notice not checked yet, now (the Inbox runs it when read) */
+    if ($cmd === 'inbox-bounces') { $json(['ok' => true] + inSweep(true)); exit(0); }
     if ($cmd === 'rebuild') { foreach (['sponsor', 'expo'] as $w) echo "$w: rebuilt from the lists and " . rebuild($w) . " log rows\n"; exit(0); }
     /* the counts a migration or deploy is checked against */
     if ($cmd === 'check') {
@@ -297,6 +324,13 @@ function handle(string $action, bool $isPost, array $body): array {
 }
 /* everything after the sign-in: the page's calls, and (2026-11-21) J.A.R.V.I.S. doing a person's desk work from the server (php desk.php as) */
 function handleIn(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
+    /* what is open on the page (2026-12-02): every account keeps its own; the read-only Claude Check keeps nothing */
+    if ($action === 'folds') {
+        if (!$isPost) fail('POST required', 405);
+        if ($ME === 'Claude Check' || defined('DESK_VIA')) return ['ok' => true, 'saved' => false];
+        $x = foldsSave($ME, is_array($body['set'] ?? null) ? array_slice($body['set'], 0, 60, true) : []); if (isset($x['error'])) fail($x['error'], 500);
+        return ['ok' => true, 'saved' => true, 'n' => count($x)];
+    }
     /* the research account (2026-11-21, Claire): she sees the sponsor and expo cards, adds or corrects a website (site), a phone or a general
        email (contact, contactedit), adds notes ("Looked up: ..." is a note) and runs the free look-up of a company's own website (scan, never
        Hunter). Nothing else, from the page or through J.A.R.V.I.S. (php desk.php as comes through here with her role): no touches, stages,
@@ -361,7 +395,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
         if (empty($x['ok'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));
         unset($x['code']); return $x;
     }
-    if ($action === 'inbox') return inList((string) ($_GET['f'] ?? 'open'), $ME);
+    if ($action === 'inbox') return inList((string) ($_GET['f'] ?? 'open'), $ME, !empty($_GET['old']));
     if ($action === 'inboxone') { $x = inOpen((string) ($_GET['iid'] ?? ''), $ME, $ME !== 'Claude Check'); if (empty($x['ok'])) fail($x['error'], (int) $x['code']); return $x; }
     if ($action === 'inboxfile') { inFile((string) ($_GET['iid'] ?? ''), (int) ($_GET['n'] ?? -1)); }
     /* alerts: the desk's public Web Push key (made the first time someone turns alerts on) */
@@ -370,7 +404,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* a tour confirmation as it would go (2026-11-19): read only, nothing is sent. sample: the Settings preview, with the words being edited */
     if ($action === 'tourpreview') {
         if (!empty($body['sample'])) {
-            if ($ROLE !== 'admin') fail('Only an admin sees this.', 403);
+            if (!moreOk($ME, $ROLE)) fail('Only an admin sees this.', 403);
             [$R, $t] = tmSample($ME, strtolower(clean($body['email'] ?? '', 160)));
         } else {
             $R = recs($w)[(string) ($body['id'] ?? '')] ?? null; if (!$R || !empty($R['off'])) fail('No such lead.', 404);
@@ -379,7 +413,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
             $t = ['date' => $d, 'time' => $tm, 'mins' => tmMins($body['mins'] ?? 30), 'who' => clean($body['who'] ?? '', 120), 'email' => strtolower(clean($body['email'] ?? '', 160)), 'by' => $ME];
         }
         $words = null;
-        if ($ROLE === 'admin' && is_array($body['words'] ?? null)) { $words = tmWordsIn($body['words']); $e = tmCheckWords($words); if ($e !== '') fail($e); }
+        if (moreOk($ME, $ROLE) && is_array($body['words'] ?? null)) { $words = tmWordsIn($body['words']); $e = tmCheckWords($words); if ($e !== '') fail($e); }
         return tmPreview($w, $R, $t, $ME, $words);
     }
     /* a desk email as it would go (2026-11-19): read only, nothing is sent */
@@ -387,12 +421,12 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
         $R = recs($w)[(string) ($body['id'] ?? '')] ?? null; if (!$R || !empty($R['off'])) fail('No such lead.', 404);
         $x = dmPreview($w, $R, $body, $ME); if (empty($x['ok'])) fail($x['error']); return $x;
     }
-    if ($action === 'eodpreview') { if ($ROLE !== 'admin') fail('Only an admin sees this.', 403); $m = eodText(time()); return ['ok' => true, 'subject' => $m['subject'], 'text' => $m['text'], 'due' => eodDue(time()), 'conf' => eodConf()]; }
+    if ($action === 'eodpreview') { if (!moreOk($ME, $ROLE)) fail('Only an admin sees this.', 403); $m = eodText(time()); return ['ok' => true, 'subject' => $m['subject'], 'text' => $m['text'], 'due' => eodDue(time()), 'conf' => eodConf()]; }
     if ($ME === 'Claude Check') fail('This account only looks, so nothing is saved.', 403);   /* read-only check account (2026-10-26): everything below saves */
     if (!$isPost) fail('POST required', 405);
     /* desk-wide settings (2026-11-18): the end-of-day email, admins only */
     if ($action === 'settings') {
-        if ($ROLE !== 'admin') fail('Only an admin changes the settings.', 403);
+        if (!moreOk($ME, $ROLE)) fail('Only an admin changes the settings.', 403);
         $to = []; foreach ((array) ($body['to'] ?? []) as $e) { $e = strtolower(clean($e, 160)); if ($e === '') continue; if (!filter_var($e, FILTER_VALIDATE_EMAIL)) fail('“' . $e . '” does not look like an email.'); $to[$e] = 1; }
         if (count($to) > 12) fail('Twelve people at most.');
         $on = !empty($body['on']); if ($on && !$to) fail('Add at least one email before turning it on.');
@@ -406,9 +440,9 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     if ($action === 'myset') { $x = dmMineSave($ME, $body); if (isset($x['error'])) fail($x['error']); return ['ok' => true, 'mine' => $x]; }
     if ($action === 'booklink') { $L = bkLink($ME, !empty($body['new'])); if (!$L) fail('Only someone who can own companies on the desk has a booking link.', 403); return ['ok' => true] + $L; }
     /* the desk-wide switches and the shared schedule (admins) */
-    if ($action === 'bookgeneric') { if ($ROLE !== 'admin') fail('Only an admin sees this.', 403); $L = bkGeneric(!empty($body['new'])); if (!$L) fail('The link could not be made.', 500); return ['ok' => true] + $L; }
+    if ($action === 'bookgeneric') { if (!moreOk($ME, $ROLE)) fail('Only an admin sees this.', 403); $L = bkGeneric(!empty($body['new'])); if (!$L) fail('The link could not be made.', 500); return ['ok' => true] + $L; }
     if ($action === 'dmset' || $action === 'bookset') {
-        if ($ROLE !== 'admin') fail('Only an admin changes the settings.', 403);
+        if (!moreOk($ME, $ROLE)) fail('Only an admin changes the settings.', 403);
         $key = $action === 'dmset' ? 'deskmail' : 'book'; $s = jread('desk-settings.json', []); $cur = is_array($s[$key] ?? null) ? $s[$key] : []; $now = time();
         if ($action === 'bookset') { $c = bkConfIn($body, bkConf()); if (isset($c['error'])) fail($c['error']); foreach (['week', 'xweek', 'mins', 'notice', 'ahead', 'blocked', 'meet'] as $k) $cur[$k] = $c[$k]; }
         if ($action === 'dmset' && array_key_exists('pixel', $body)) $cur['pixel'] = !empty($body['pixel']);
@@ -459,7 +493,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($op, ['emailed', 'emailreply', 'emailbounce'], true)) return service($op, $body + ['world' => $w], $ME);
     /* tour confirmation emails (2026-11-19): the switch and the wording (admins), a test to an address an admin types, and Retry / Send now */
     if ($action === 'tourmailset') {
-        if ($ROLE !== 'admin') fail('Only an admin changes the settings.', 403);
+        if (!moreOk($ME, $ROLE)) fail('Only an admin changes the settings.', 403);
         $s = jread('desk-settings.json', []); $cur = is_array($s['tourmail'] ?? null) ? $s['tourmail'] : []; $now = time();
         if (!empty($body['reset'])) { unset($cur['words']); $cur['wby'] = $ME; $cur['wat'] = $now; }
         elseif (is_array($body['words'] ?? null)) {
@@ -476,7 +510,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
         return ['ok' => true, 'tourmail' => tmOut(true)];
     }
     if ($action === 'tourmailtest') {
-        if ($ROLE !== 'admin') fail('Only an admin sends a test.', 403);
+        if (!moreOk($ME, $ROLE)) fail('Only an admin sends a test.', 403);
         $to = strtolower(clean($body['email'] ?? '', 160)); if (!filter_var($to, FILTER_VALIDATE_EMAIL)) fail('Type the address to send the test to.');
         $words = is_array($body['words'] ?? null) ? tmWordsIn($body['words']) : null; if ($words !== null && ($e = tmCheckWords($words)) !== '') fail($e);
         $x = tmTest($w, $ME, $to, $words); if (empty($x['ok'])) fail('The test did not send: ' . ($x['why'] ?? 'no answer') . '.');
@@ -494,9 +528,9 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
         if (!empty($res['ok'])) $res['mail'] = tmAfter($op, $w, $op === 'tour' ? (string) $res['tid'] : (string) ($body['tid'] ?? ''), array_key_exists('mail', $body) ? !empty($body['mail']) : null, $ME);
         return $res;
     }
-    if ($op === 'templates' && $ROLE !== 'admin' && !defined('DESK_VIA')) fail('Only an admin changes the templates.', 403);   /* J.A.R.V.I.S. may change one for a seller who asks (2026-11-21) */
+    if ($op === 'templates' && !moreOk($ME, $ROLE) && !defined('DESK_VIA')) fail('Only Matthew changes the templates (More, Settings).', 403);   /* J.A.R.V.I.S. may change one for a seller who asks (2026-11-21) */
     /* Packages and Profit & loss are admins only (2026-11-20, Matthew: More shows sellers only My email & booking link, My calendar, Look) */
-    if (in_array($op, ['packages', 'pl'], true) && $ROLE !== 'admin') fail('Only an admin changes ' . ($op === 'pl' ? 'profit and loss' : 'the packages') . '.', 403);
+    if (in_array($op, ['packages', 'pl'], true) && !moreOk($ME, $ROLE)) fail('Only an admin changes ' . ($op === 'pl' ? 'profit and loss' : 'the packages') . '.', 403);
     return withLock(fn() => act($op, $w, $body, $ME, $legacy));
 }
 
@@ -579,6 +613,9 @@ function people(string $w, array $R): array {
     unset($p);
     foreach (($R['scan']['hunter']['people'] ?? []) as $c) $o[] = $mk($c, ['name' => (string) ($c['name'] ?? ''), 'role' => (string) ($c['pos'] ?? ''), 'email' => (string) ($c['email'] ?? ''), 'phone' => (string) ($c['phone'] ?? ''),
         'best' => false, 'src' => 'Hunter, ' . date('M j', (int) ($R['scan']['hunter']['at'] ?? time())), 'conf' => (int) ($c['conf'] ?? 0) . '%']);
+    /* a bounced address (2026-12-02, the bounce check): the person shows Bounced (when), from the card's own "Email bounced" touches */
+    $bn = []; foreach ($R['touches'] ?? [] as $t) if (($t['out'] ?? '') === 'bounced' && (string) ($t['to'] ?? '') !== '') $bn[strtolower((string) $t['to'])] = max((int) ($t['when'] ?? 0), $bn[strtolower((string) $t['to'])] ?? 0);
+    if ($bn) foreach ($o as &$p) { $e = strtolower(trim((string) ($p['email'] ?? ''))); if ($e !== '' && isset($bn[$e])) $p['bounced'] = $bn[$e]; } unset($p);
     return $o;
 }
 function shape(string $w, array $R, ?array $P = null): array {
@@ -607,11 +644,12 @@ function worldOut(string $w, ?array $P = null): array {
 }
 function dataOut(string $ME, string $ROLE): array {
     trRsvpSync();   /* their calendars' answers to the tour invites, from the Inbox onto the tours (2026-12-02, tour-mail.php) */
-    $base = ['ok' => true, 'build' => BUILD, 'me' => ['name' => $ME, 'role' => $ROLE], 'methods' => METHODS, 'outs' => OUTS, 'mouts' => MOUTS, 'today' => date('Y-m-d'),
+    $MORE = moreOk($ME, $ROLE);
+    $base = ['ok' => true, 'build' => BUILD, 'me' => ['name' => $ME, 'role' => $ROLE, 'more' => $MORE, 'folds' => (object) foldsOf($ME)], 'methods' => METHODS, 'outs' => OUTS, 'mouts' => MOUTS, 'today' => date('Y-m-d'),
         'nextBiz' => nextBizDay(), 'tries' => ['max' => TRIES_MAX, 'back' => TRIES_BACK_DAYS]];
-    if ($ROLE === 'admin') $base['eod'] = eodConf();
-    $base['tourmail'] = tmOut($ROLE === 'admin');
-    $base['deskmail'] = dmOut($ROLE === 'admin', $ME); $base['book'] = bkOut($ROLE === 'admin', $ME);
+    if ($MORE) $base['eod'] = eodConf();   /* 2 Dec: More's settings, Matthew's login only */
+    $base['tourmail'] = tmOut($MORE);
+    $base['deskmail'] = dmOut($MORE, $ME); $base['book'] = bkOut($MORE, $ME);
     /* the Inbox's counts for the tab, and my alerts (2026-11-20) */
     if (in_array($ROLE, ['admin', 'seller'], true)) $base['inbox'] = inCounts();
     /* My leads (2026-11-24): Matthew's own login only; everyone else's cards never show his My-leads emails */
@@ -628,7 +666,7 @@ function dataOut(string $ME, string $ROLE): array {
     /* the packages go to everyone: a seller's Make a proposal and Mark signed pick from them. Profit & loss, What Peak offers and What we could
        offer are admins only (2026-11-20, Matthew): a seller's page never gets them. The Report is worked out on the page from the cards. */
     $S += ['proposals' => propsOf('sponsor'), 'packages' => settingOf('sponsor', 'packages', []), 'hunterLeft' => hunterLeft()];
-    if ($ROLE === 'admin') $S += ['pl' => settingOf('sponsor', 'pl', null), 'offer' => $sd['offer'] ?? [], 'better' => $sd['better'] ?? []];
+    if ($MORE) $S += ['pl' => settingOf('sponsor', 'pl', null), 'offer' => $sd['offer'] ?? [], 'better' => $sd['better'] ?? []];   /* More only (2 Dec) */
     if ($ROLE === 'research' || $ROLE === 'outreach') { $S = researchView($S); $X = researchView($X); $S['proposals'] = []; $S['packages'] = []; $S['hunterLeft'] = null; }
     if ($ROLE === 'outreach') { $S = otView('sponsor', $S, $ME); $X = otView('expo', $X, $ME); $base['outreach'] = otOut($ME); }
     if (inIsOwner($ME)) $base['otpl'] = otList(true);   /* the outreach scripts and Matthew's approve switch: his login only */

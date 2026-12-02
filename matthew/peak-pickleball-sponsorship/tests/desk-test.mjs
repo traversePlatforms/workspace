@@ -31,7 +31,7 @@ const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(
 copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f)); cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
-const env = { ...process.env, DESK_DATA: LD };
+const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin' };   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
 /* tour confirmations (2026-11-19): the Peak email sender's code from the repo, a throwaway mail-data folder "connected" to a stand-in for
    Microsoft that only records what it is given */
 const MAILD = mkdtempSync(join(tmpdir(), 'pmtour-')).replace(/\\/g, '/');
@@ -169,6 +169,21 @@ try {
   ok((await a('signin', { code: ADMIN })).role === 'admin', 'the admin signs in');
   ok((await b('signin', { code: SELLER })).role === 'seller', 'the seller signs in');
   const SELLER2 = addAccount('Second Seller', 'seller'), c2 = client(); await c2('signin', { code: SELLER2 });
+  /* what is open on the page, kept per account on the server (2026-12-02, Matthew: "Save what's open to each account and keep it open
+     between sessions. But by default everything should be closed") */
+  { const D0 = await b('data'); ok(D0.me.folds && Object.keys(D0.me.folds).length === 0, 'nothing saved: everything closed (no folds)');
+    const fs = await b('folds', { set: { 'tile.sponsor.due': 1, 'board.sponsor.called': 1, 'bad key!': 1 } });
+    const F1 = (await b('data')).me.folds, F2 = (await c2('data')).me.folds;
+    ok(fs.ok && fs.saved && F1['tile.sponsor.due'] === 1 && F1['board.sponsor.called'] === 1 && !('bad key!' in F1) && !('tile.sponsor.due' in F2), 'what a person opens is saved for their account only (a bad key is ignored)');
+    ok((await b('folds', { set: { 'tile.sponsor.due': 0 } })).ok && (await b('data')).me.folds['tile.sponsor.due'] === 0, 'and closing it again is kept too');
+  }
+  /* More is Matthew's alone (2026-12-02): another admin gets no More (no settings, no P&L, no offer), and the server refuses its saves */
+  { const OA = addAccount('Other Admin', 'admin'), oa = client(); await oa('signin', { code: OA }); const OD = await oa('data'), AD = await a('data'), SD = await b('data');
+    ok(AD.me.more === true && OD.me.more === false && SD.me.more === false, 'me.more: the More owner only (Matthew; on the test server the test admin stands in), not another admin, not a seller');
+    ok(!('eod' in OD) && !('pl' in OD.sponsor) && !('offer' in OD.sponsor) && !('week' in OD.book) && 'pl' in AD.sponsor && 'eod' in AD, 'another admin’s data has none of More’s settings or figures');
+    ok((await oa('settings', { on: false, to: [] }))._status === 403 && (await oa('bookset', { on: false }))._status === 403 && (await oa('tourmailset', { on: false }))._status === 403 && (await oa('eodpreview'))._status === 403 && (await oa('templates', { world: 'sponsor', reset: 1 }))._status === 403, 'and the server refuses More’s saves and previews from them');
+    const AJ = JSON.parse(readFileSync(join(LD, 'accounts.json'), 'utf8')); for (const k of Object.keys(AJ.codes)) if (AJ.codes[k].name === 'Other Admin') delete AJ.codes[k]; writeFileSync(join(LD, 'accounts.json'), JSON.stringify(AJ));   /* gone again, so the owner lists below are as before */
+  }
   let D = await b('data'); const SP = () => D.sponsor, XP = () => D.expo, find = (w, id) => D[w].recs.find((r) => r.id === id);
   ok(D.ok && D.sponsor.recs.length === chk.sponsor.companies && D.expo.recs.length === chk.expo.companies && D.build, `the data: ${D.sponsor.recs.length} sponsor companies, ${D.expo.recs.length} expo leads, build ${D.build}`);
   ok(D.sponsor.stages.map((s) => s[1]).join('|') === 'To contact|Called|Left voicemail|Emailed|Texted|Meeting / tour booked|Proposal sent|Signed|Not now|Lost', 'sponsor stages: To contact \u2192 Called \u2192 Left voicemail \u2192 Emailed \u2192 Texted \u2192 Meeting / tour booked \u2192 Proposal sent \u2192 Signed; Not now; Lost');
@@ -666,7 +681,7 @@ try {
   ok(/WHO DID WHAT TODAY/.test(dry) && /Test Seller: \d+ calls? \(\d+ voicemails?\), \d+ emails?/.test(dry) && /FOLLOW-UPS DUE/.test(dry) && new RegExp(LOC[11].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\(call about spring\\)').test(dry), 'what it says: who did what today, the follow-ups due next working day');
   ok(/MATTHEW’S AUTOMATIC EMAILS TODAY/.test(dry) && /Replies: \d/.test(dry) && !/Interested, call me/.test(dry) && /Times booked: 1/.test(dry) && /Bounced: [1-9]/.test(dry) && bk.ok, 'and the replies, bookings and bounces from the email sender');
   ok((await b('settings', { on: true, to: ['x@example.com'] }))._status === 403 && (await a('settings', { on: true, to: [] })).error === 'Add at least one email before turning it on.' && (await a('settings', { on: false, to: ['not an email'] })).error === '“not an email” does not look like an email.', 'only an admin turns it on, with real emails');
-  ok((await a('eodpreview'))?.text && (await b('eodpreview'))._status === 403 && (await cc('eodpreview')).ok && (await cc('settings', { on: false, to: [] }))._status === 403, 'the preview: admins (Claude Check may look, never save)');
+  ok((await a('eodpreview'))?.text && (await b('eodpreview'))._status === 403 && (await cc('eodpreview'))._status === 403 && (await cc('settings', { on: false, to: [] }))._status === 403, 'the preview: More’s owner only (2 Dec: not Claude Check either; it never saves)');
   ok((await a('settings', { on: true, to: ['team@example.com', 'brandon@example.com'] })).ok && (await a('data')).eod.on && !(await b('data')).eod, 'the admin turns it on for two people; sellers never see the setting');
   const wd = (h, dow) => { const x = new Date(); x.setHours(h, 5, 0, 0); while (x.getDay() !== dow) x.setDate(x.getDate() + 1); return Math.floor(x.getTime() / 1000); };
   ok(/not sent: it goes at 6 pm/.test(eod([], wd(17, 3))) && /not sent: it is the weekend/.test(eod([], wd(18, 6))) && !existsSync(MAILF), 'Wednesday 5 pm: not yet; Saturday 6 pm: never');
@@ -1252,21 +1267,55 @@ try {
       /* Remove, under Other */
       const KG = LOC[128]; ok((await b('contact', { world: 'sponsor', id: KG.id, name: 'Gil Bounce', role: '', email: 'gil@bouncetest.com' })).ok, 'a card with gil@bouncetest.com');
       const BX = (to, n) => inIn({ from: 'postmaster@outlook.com', name: 'Microsoft Outlook', subject: 'Undeliverable: Hello', at: now - 20 + n, text: 'Your message to ' + to + ' couldn\'t be delivered. partnerships@peakpickleball.us', mid: 'AAMkBounce' + n, imid: '<bx' + n + '@outlook.com>', cat: 'other', why: 'bounce' });
+      /* 2 Dec (Matthew: "Build out something that checks for undeliverables and removes them"): the bounce check runs when the Inbox is
+         read. An undeliverable notice naming an address of ours (one Peak Partnerships emailed, or on a card) goes to Removed by itself, the
+         card gets its "Email bounced" (once) and the contact shows Bounced, and the Peak email sender's do-not-email list gets it; one that
+         names none of ours stays under Other for a person. */
+      D = await b('data'); const eb0 = find('sponsor', EB.id).touches.filter((t) => t.out === 'bounced').length;
       const B1 = BX('gone@x.com', 1), B2 = BX('gil@bouncetest.com', 2), B3 = BX('nobody@nowhere-test.com', 3);
-      let O0 = await lst('other'); const o0 = O0.counts.other;
-      ok([B1, B2, B3].every((i) => O0.items.some((x) => x.iid === i)), 'three bounces under Other');
-      const eb0 = (await b('data')).sponsor.recs.find((r) => r.id === EB.id).touches.filter((t) => t.out === 'bounced').length;
-      let h1 = await b('inboxhide', { iid: B1, on: true }); D = await b('data');
-      ok(h1.ok && h1.bounce.length === 1 && h1.bounce[0].how === 'on card' && h1.bounce[0].id === EB.id && find('sponsor', EB.id).touches.filter((t) => t.out === 'bounced').length === eb0 && !(await has('other', B1)) && (await lst('other')).counts.other === o0 - 1, 'Remove a bounce already on its card (gone@x.com): off Other, nothing added to the card');
-      let h2 = await b('inboxhide', { iid: B2, on: true }); D = await b('data');
-      const gb = find('sponsor', KG.id).touches.filter((t) => t.out === 'bounced');
-      ok(h2.ok && h2.bounce[0].how === 'put on the card' && h2.bounce[0].id === KG.id && gb.length === 1 && gb[0].to === 'gil@bouncetest.com' && /removed by Test Seller/.test(gb[0].note), 'Remove a bounce whose address is on a card without it: the bounce goes on that card first (as the sender records one)');
-      await b('inboxhide', { iid: B2, on: false }); await b('inboxhide', { iid: B2, on: true }); D = await b('data');
-      ok(find('sponsor', KG.id).touches.filter((t) => t.out === 'bounced').length === 1, 'removed again: still one bounce on the card');
+      let O0 = await lst('other'), RM0 = await lst('removed'); D = await b('data');
+      const r1 = RM0.items.find((x) => x.iid === B1), r2 = RM0.items.find((x) => x.iid === B2);
+      ok(r1 && r2 && r1.hide.by === 'The bounce check' && r1.ndr.to.join() === 'gone@x.com' && r2.ndr.to.join() === 'gil@bouncetest.com' && O0.items.some((x) => x.iid === B3 && x.ndr && x.ndr.to.length === 0) && !O0.items.some((x) => [B1, B2].includes(x.iid)), 'the bounce check: the two naming an address of ours go to Removed by themselves; the one naming none stays under Other');
+      ok(find('sponsor', EB.id).touches.filter((t) => t.out === 'bounced').length === eb0 && r1.hide.bounce[0].how === 'on card', 'a bounce already on its card: not put on twice');
+      const gb = find('sponsor', KG.id).touches.filter((t) => t.out === 'bounced'), gp = find('sponsor', KG.id).people.find((p) => p.email === 'gil@bouncetest.com');
+      ok(r2.hide.bounce[0].how === 'put on the card' && gb.length === 1 && gb[0].to === 'gil@bouncetest.com' && /bounce check/.test(gb[0].note) && gp && gp.bounced > 0, 'one whose address is on a card without it: “Email bounced” goes on the card, and the contact shows Bounced');
+      const sup = readFileSync(join(MAILD, 'events.log'), 'utf8').split('\n').filter((l) => l.includes('"t":"bounce"') && l.includes('gil@bouncetest.com'));
+      ok(sup.length === 1, 'and it is on the Peak email sender’s do-not-email list (its own bounce row), so nobody emails it again');
+      const sw = JSON.parse(php(['inbox-bounces'])); ok(sw.ok && sw.checked === 0 && lines('inbox.log').filter((l) => l.includes('"t":"ndr"') && [B1, B2, B3].some((x) => l.includes(x))).length === 3, 'checked once: run again (php desk.php inbox-bounces) it finds nothing new');
+      /* a notice the sender filed as mail (Gmail's "Delivery Status Notification (Failure)"): the check still knows it and moves it out of To answer */
+      const B4 = inIn({ from: 'mailer-daemon@googlemail.com', name: 'Mail Delivery Subsystem', subject: 'Delivery Status Notification (Failure)', at: now - 15, text: 'Address not found. Your message wasn’t delivered to gil@bouncetest.com because the address couldn’t be found. 550 5.1.1 The email account does not exist.', mid: 'AAMkBounce4', mb: MB, imid: '<bx4@googlemail.com>' });
+      const b4o = await has('open', B4); D = await b('data');
+      ok(!b4o && (await lst('removed')).items.some((x) => x.iid === B4 && x.cat === 'other' && x.why === 'bounce') && find('sponsor', KG.id).touches.filter((t) => t.out === 'bounced').length === 1, 'an undeliverable filed as an ordinary email is caught too: out of To answer, into Removed (the card keeps one bounce)');
+      ok((await b('inboxhide', { iid: B2, on: false })).ok && await has('other', B2) && (await b('inboxhide', { iid: B2, on: true })).ok && (D = await b('data')) && find('sponsor', KG.id).touches.filter((t) => t.out === 'bounced').length === 1, 'Put back and Remove again: still one bounce on the card');
       let h3 = await b('inboxhide', { iid: B3, on: true }); const RM = await lst('removed');
-      ok(h3.ok && h3.bounce[0].how === 'no card' && RM.items.some((x) => x.iid === B3 && x.hide.by === 'Test Seller' && x.hide.bounce[0].how === 'no card') && lines('inbox.log').some((l) => l.includes('"t":"in"') && l.includes(B3)), 'a bounce on no card: kept (the email stays in the log; Removed lists it, saying it is on no card)');
+      ok(h3.ok && h3.bounce[0].how === 'no card' && RM.items.some((x) => x.iid === B3 && x.hide.by === 'Test Seller' && x.hide.bounce[0].how === 'no card') && lines('inbox.log').some((l) => l.includes('"t":"in"') && l.includes(B3)), 'a bounce on no card, removed by a person: kept (the email stays in the log; Removed lists it, saying it is on no card)');
       ok((await b('inboxhide', { iid: B3, on: false })).ok && await has('other', B3) && !(await has('removed', B3)), 'Undo: back under Other');
       ok((await b('inboxhide', { iid: FB, on: true }))._status === 400 && (await cc('inboxhide', { iid: B3, on: true }))._status === 403, 'only an Other one can be removed; Claude Check removes nothing');
+      /* ---- our own team's email is our answer; conversations; Done shows 30 days (2026-12-02, Matthew: "One says To answer but it's a
+         response Nneka already put out to Dana") ---- */
+      console.log('The Inbox: conversations, our own team’s answers, Done’s 30 days');
+      const DC1 = inIn({ from: 'dana@caintest.com', name: 'Dana Cain', subject: 'Sponsorship at Peak', at: now - 58, text: 'We would love to talk about a court banner.', mid: 'AAMkDana1', mb: MB, imid: '<dana1@caintest.com>' });
+      ok(await has('open', DC1), 'Dana writes in: To answer');
+      GM.rcpt = Object.assign(GM.rcpt || {}, { AAMkStaff1: { toRecipients: [{ emailAddress: { address: 'dana@caintest.com', name: 'Dana Cain' } }], ccRecipients: [{ emailAddress: { address: 'partnerships@peakpickleball.us', name: 'Peak Partnerships' } }] } });
+      const o1 = (await lst('open')).counts.open;
+      const NK = inIn({ from: 'nneka@peakpickleball.us', name: 'Nneka Okafor', subject: 'RE: Sponsorship at Peak', at: now - 55, text: 'Hi Dana, thanks! Can you do Thursday at 2?', mid: 'AAMkStaff1', mb: MB, imid: '<staff1@peakpickleball.us>' });
+      let WD = await lst('wait'), wd = WD.items.find((x) => x.iid === DC1), AL = await lst('all');
+      ok(wd && wd.box === 'wait' && wd.staff && wd.staff.by === 'Nneka Okafor' && !(await has('open', DC1)) && !AL.items.some((x) => x.iid === NK) && WD.counts.open === o1 - 1, 'Nneka’s Reply all from her Peak address counts as our answer: Dana’s moves to Waiting on them, credited to Nneka; Nneka’s is never a row of its own (never To answer)');
+      ok(wd.conv.length === 2 && wd.conv[0].iid === DC1 && !wd.conv[0].ours && wd.conv[1].iid === NK && wd.conv[1].ours && wd.conv[1].who === 'Nneka Okafor' && wd.head === true, 'one row per conversation: both emails inside it, oldest first, ours marked');
+      ok(lines('inbox.log').some((l) => l.includes('"t":"rcpt"') && l.includes(NK)), 'who Nneka’s email went to was looked up once (so it joins the right conversation)');
+      const oneD = await b('inboxone&iid=' + DC1); ok(oneD.ok && oneD.item.conv.length === 2 && /Thursday at 2/.test(oneD.item.conv[1].text), 'opened: the whole conversation with every email’s words');
+      const DC2 = inIn({ from: 'dana@caintest.com', name: 'Dana Cain', subject: 'RE: Sponsorship at Peak', at: now - 50, text: 'Thursday works.', mid: 'AAMkDana2', mb: MB, imid: '<dana2@caintest.com>' });
+      globalThis.__FL = { DC1, DC2, NK };
+      const OP = await lst('open'), od = OP.items.find((x) => x.iid === DC2), DN2 = await lst('done'), old1 = DN2.items.find((x) => x.iid === DC1);
+      ok(od && od.conv.length === 3 && old1 && old1.head === false && DN2.counts.done === DN2.items.filter((x) => x.head !== false).length, 'Dana writes back: To answer again, one row (the newest), the older email inside it (not a Done row of its own, nor counted)');
+      const BR = inIn({ from: 'brandon@peakpickleball.us', name: 'Brandon Long', subject: 'Banner order for the front desk', at: now - 48, text: 'FYI ordering banners', mid: 'AAMkStaff2', mb: MB, imid: '<staff2@peakpickleball.us>' });
+      const ob = (await lst('other')).items.find((x) => x.iid === BR);
+      ok(ob && ob.why === 'From Peak’s own team' && !(await has('open', BR)) && (await b('inboxhide', { iid: BR, on: true })).ok && await has('removed', BR), 'one from Peak’s own team that answers nobody here: under Other (never To answer), and Remove takes it off');
+      /* Done keeps the last 30 days; older ones are kept and shown with old=1 (Show older) */
+      const d60 = JSON.parse(inject('$L = inList("done", "Test Seller"); $O = inList("done", "Test Seller", true); echo json_encode(["n" => count($L["items"]), "c" => $L["counts"], "o" => count($O["items"]), "d" => $L["doneDays"]]);', { DESK_NOW: String(now + 60 * 86400) }));
+      const d0 = await lst('done');
+      ok(d60.d === 30 && d60.c.doneOld > 0 && d60.o > d60.n, 'Done: 60 days on, the ones done more than 30 days before are left off the list (counted as older), and Show older lists them');
+      ok(d0.doneDays === 30 && d0.counts.doneOld === 0, 'today nothing is older than 30 days');
       /* ---- a claim carries over to their newer email (2026-11-24) ---- */
       console.log('The Inbox: a claim carries over; Mark as answered');
       const thr = (n, subj, at) => inIn({ from: 'lee@carry.com', name: 'Lee Carry', subject: subj, at, text: 'Email ' + n, mid: 'AAMkCarry' + n, mb: MB, imid: '<carry' + n + '@carry.com>' });
@@ -1348,7 +1397,7 @@ try {
       }
       /* the counts on each tab */
       const CT = await lst('open'), SUMS = {};
-      for (const f of ['open', 'wait', 'done', 'other', 'removed']) SUMS[f] = (await lst(f)).items.length;
+      for (const f of ['open', 'wait', 'done', 'other', 'removed']) SUMS[f] = (await lst(f)).items.filter((x) => x.head !== false).length;   /* 2 Dec: one row per conversation */
       ok(['open', 'wait', 'done', 'other', 'removed'].every((f) => CT.counts[f] === SUMS[f]) && (await b('data')).inbox.wait === SUMS.wait && JSON.parse(php(['inboxcount'])).wait === SUMS.wait, 'each tab’s count is the length of its list (' + JSON.stringify(SUMS) + '), in the data and in inboxcount');
       /* ---- My leads (2026-11-24, Matthew: "build the my leads section and just make sure responses that are from my emails come there and
          everything else thats related to cai nneka brandon lance go to the inbox ... build in an option for me to send an email to the inbox
@@ -2547,7 +2596,7 @@ try {
   const shot = async (n) => writeFileSync(join(ROOT, 'tests', n), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64'));
   const click = async (sel, wait = 400) => { const r = await js(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return false;e.click();return true})()`); await sleep(wait); return r; };
   const clickText = async (sel, re, wait = 500) => { const r = await js(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(sel)})].find(b=>${re}.test(b.textContent));if(!e)return false;e.click();return true})()`); await sleep(wait); return r; };
-  const tab = (t) => click(`.tabs [data-tab="${t}"]`); const sub = (s) => click(`.subchips [data-sub="${s}"]`);
+  const tab = (t) => click(t === 'more' ? '.tabs [data-tab="more"], #whobtn' : `.tabs [data-tab="${t}"]`);   /* 2 Dec: a seller's own things (the old More) open from their name: Your profile */ const sub = (s) => click(`.subchips [data-sub="${s}"]`);
   const world = (w) => click(`.world [data-world="${w}"]`);
   /* 2026-11-25 redesign: five tabs (Today, Inbox, Leads, Tours, More); a stage on Leads, an old or new address, a tour opened on the week */
   const stage = (x) => click(`.xstagechips [data-x="${x}"]`);
@@ -2568,17 +2617,17 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${SELLER}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.kpis')`, 'Today');
   /* 25 Nov: the "What's new" note: on the screen until Got it, then gone on every tab and after a reload (kept on this device) */
-  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new: Tour invite answers/.test(n.textContent)&&n.querySelectorAll('li').length===1&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&/Confirmed, Declined or Maybe/.test(n.querySelector('li').textContent)&&/Waiting for a reply/.test(n.textContent)&&!/commission|percent|Hiring|interview/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (2 Dec, tour invite answers): a new note id; one line (Confirmed, Declined or Maybe, Waiting for a reply); nothing about Hiring or commission');
+  ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&/What.s new: A tidier desk/.test(n.textContent)&&n.getAttribute('data-note')==='facelift-2026-12-02'&&n.querySelectorAll('li').length===5&&/Everything starts closed/.test(n.textContent)&&/Your profile/.test(n.textContent)&&/Bounced/.test(n.textContent)&&!/commission|percent/i.test(n.textContent)&&!!n.querySelector('[data-act="note-seen"]')})()`), 'What\u2019s new (2 Dec late, the facelift): a new note id; closed by default, the Inbox, the board, Tours, Your profile (and Hiring there for the Hiring people)');
   await shot('desk-whatsnew.png');
   await js(`document.querySelector('.tabs [data-tab="leads"]').click()`); await sleep(400);
   ok(await jsUntil(`!!document.querySelector('.wnew')`), 'What\u2019s new: still there on another tab until Got it');
   await js(`document.querySelector('.wnew [data-act="note-seen"]').click()`); await sleep(200);
   await send('Page.reload', {}); await sleep(1500); await waitFor(`!!document.querySelector('.shead')`, 'reload after Got it');
-  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='tour-answers-2026-12-02'`), 'What\u2019s new: Got it hides it for good on this device');
+  ok(await js(`!document.querySelector('.wnew')&&localStorage.getItem('peakdesk.noteSeen')==='facelift-2026-12-02'`), 'What\u2019s new: Got it hides it for good on this device');
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-02.1' && old !== pg, 'the build stamp is 2026-12-02.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-02.2' && old !== pg, 'the build stamp is 2026-12-02.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -2587,7 +2636,7 @@ try {
   const bgS = `(function(){var c=getComputedStyle(document.body).backgroundColor.match(/\\d+/g).map(Number);return c[0]+c[1]+c[2]})()`;
   ok(await jsUntil(`document.documentElement.dataset.theme==='dark'&&!localStorage.getItem('peakdesk.theme')`) && (await js(bgS)) < 120, 'the facelift: dark is the default (nothing chosen on this device, the device itself set to light)');
   ok(await js(`(async()=>{await document.fonts.ready;return getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()==='#17a9cd'&&document.fonts.check('800 20px "Golos Text"')})()`), 'Sponsors glow Peak cyan; the Golos Text and Inter fonts load from the desk itself');
-  ok(await jsUntil(`[...document.querySelectorAll('.world button')].map(b=>b.textContent).join(',')==='Sponsors,Expo leads'&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Today,Inbox,Leads,Tours,More'`), 'the bar: Sponsors | Expo leads, then Today, Inbox, Leads, Tours, More (the 2026-11-25 redesign)');
+  ok(await jsUntil(`[...document.querySelectorAll('.world button')].map(b=>b.textContent).join(',')==='Sponsors,Expo leads'&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Today,Inbox,Leads,Tours'&&!!document.getElementById('whobtn')`), 'the bar: Sponsors | Expo leads, then Today, Inbox, Leads, Tours (the 2026-11-25 redesign; 2 Dec: More is Matthew’s, a seller’s own things are under their name)');
   ok(await jsUntil(`document.querySelector('main').dataset.section==='today'&&location.hash==='#sponsor/today'`), 'it opens on Today (#sponsor/today)');
   D = await b('data'); const dueN = D.sponsor.recs.filter((r) => r.next && r.next.date && r.next.date <= today() && !['signed', 'lost'].includes(r.stage)).length;
   ok(await jsUntil(`+document.querySelector('.kpi[data-k="due"] b').textContent`) === dueN && dueN >= 1 && await js(`document.querySelectorAll('[data-blk="due"] .row').length`) === dueN, `Today: follow-ups due (${dueN}), each listed`);
@@ -2720,17 +2769,18 @@ try {
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${cd}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, what); };
   const chipsNow = () => js(`[...document.querySelectorAll('.subchips [data-sub]')].map(b=>b.dataset.sub).join()`);
   await tab('more');
-  ok((await chipsNow()) === 'mine,cal,hiring,look' && await js(`document.querySelector('.sdesc').textContent==='Your email and booking link, your alerts (a notice on your phone or computer when an email comes in), your calendar link and the look.'`), 'More (a seller who is a Hiring person): only My email & booking link, My calendar, Hiring and Look, and the description says so (with the alerts)');
+  ok((await chipsNow()) === 'cal,mine,look,hiring' && await js(`!document.querySelector('.tabs [data-tab="more"]')&&/^Your own things: your calendar link, your booking link with your email signature and alerts, and the look of the desk, and Hiring/.test(document.querySelector('.sdesc').textContent)`), 'a seller who is a Hiring person: no More (2 Dec); Your profile has My calendar, My booking link & email, Look and Hiring, and the description says so (with the alerts)');
   let byUrl = 0;
   for (const s of ['report', 'pl', 'pk', 'offer', 'better']) {
     await send('Page.navigate', { url: ORIGIN + '/?u=' + s + '#sponsor/more/' + s }); await waitFor(`!!document.querySelector('.shead')`, 'opened by address');
-    if (await js(`document.querySelector('.subchips [data-sub="mine"]').getAttribute('aria-pressed')==='true'&&!document.querySelector('.subchips [data-sub="${s}"]')&&!/Who is on the desk|Open the report|Save packages|What Peak offers sponsors now|What we could offer or do better|No cost entered/.test(document.querySelector('main').textContent)`)) byUrl++;
+    if (await js(`location.hash.indexOf('#sponsor/me')===0&&!document.querySelector('.subchips [data-sub="${s}"]')&&!/Who is on the desk|Open the report|Save packages|What Peak offers sponsors now|What we could offer or do better|No cost entered/.test(document.querySelector('main').textContent)`)) byUrl++;
   }
-  ok(byUrl === 5, 'a seller opening #sponsor/more/report, /pl, /pk, /offer or /better by address gets My email & booking link and nothing of them (' + byUrl + ' of 5)');
+  ok(byUrl === 5, 'a seller opening #sponsor/more/report, /pl, /pk, /offer or /better by address gets Your profile and nothing of them (' + byUrl + ' of 5)');
   await signAs(ADMIN, 'the admin, for the report'); await world('sponsor');
   /* 25 Nov: the admin's Today keeps the emails tile; This month by person starts open on a computer */
   await tab('today');
-  ok(await jsUntil(`(()=>{const w=document.querySelector('[data-blk="week"]');return !!w&&!w.classList.contains('shut')})()`), 'Today: This month by person starts open on a computer');
+  ok(await jsUntil(`(()=>{const w=document.querySelector('[data-blk="week"]');return !!w&&w.classList.contains('shut')})()`), 'Today: This month by person starts closed like every tile (2 Dec), and opens on a tap');
+  await js(`(()=>{const w=document.querySelector('[data-blk="week"]');w._setOpen(true);return 1})()`); await sleep(100);
   ok(await jsUntil(`(()=>{const m=document.querySelector('[data-blk="mail"]');return !!m&&[...m.querySelectorAll('tr td:first-child')].map(t=>t.textContent).join(',')==='Peak email lists,Desk emails,Tour confirmations'})()`), 'Today: the admin sees the emails for the same period (sent, opened, clicked, replied, booked)');
   await js(`(()=>{const b=document.querySelector('[data-blk="mail"]');b._setOpen&&b._setOpen(true);scrollTo(0,b.getBoundingClientRect().top+scrollY-120)})()`); await sleep(150); await shot('desk-emails-block.png');
   await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,hiring,dealset,look,settings', 'More (the admin): the nine, plus Deals (30 Nov) and Hiring (1 Dec)');
@@ -2750,7 +2800,7 @@ try {
   ok((await js(bgSum)) < 120, 'Look: Dark again'); await js(`localStorage.removeItem('peakdesk.theme')`);
   /* expo */
   await world('expo'); await tab('today');
-  ok(await jsUntil(`location.hash==='#expo/today'&&/Expo leads/.test(document.querySelector('.shead h1').textContent)&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Today,Inbox,Leads,Tours,More'`), 'Expo leads: the same tabs (Today, Inbox, Leads, Tours, More)');
+  ok(await jsUntil(`location.hash==='#expo/today'&&/Expo leads/.test(document.querySelector('.shead h1').textContent)&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Today,Inbox,Leads,Tours'`), 'Expo leads: the same tabs (Today, Inbox, Leads, Tours)');
   ok(/Quotes waiting/.test(await text()), 'expo Today: quotes waiting on an answer');
   await tab('leads');
   ok(await jsUntil(`document.querySelectorAll('.funnel .fr').length===7`), 'expo Leads: its 7 stages');
@@ -2764,7 +2814,7 @@ try {
   await tab('leads'); ok(await jsUntil(`!!document.querySelector('.xprichips')&&!!document.querySelector('select.xcat')`), 'Organisations keeps priority and category filters (under Filters)');
   await goHash('#expo/deals/quotes'); ok(/Quotes waiting on an answer/.test(await text()) && /Booked/.test(await text()) && new RegExp(XA.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text()), 'Tours & quotes \u203a Quotes and bookings');
   await tab('more'); await sub('ref'); ok(await jsUntil(`document.querySelectorAll('main .xq li').length===10`), 'Questions and venues kept');
-  ok((await chipsNow()) === 'ref,mine,cal,hiring,look' && await js(`/^The questions for Peak and the competing venues, your email and booking link/.test(document.querySelector('.sdesc').textContent)`), 'More on the Expo leads (a seller): Questions and venues, My email & booking link, My calendar, Look; no Report');
+  ok((await chipsNow()) === 'cal,mine,look,ref,hiring' && await js(`/^Your own things/.test(document.querySelector('.sdesc').textContent)`), 'Your profile on the Expo leads (a seller): My calendar, My booking link & email, Look, Questions and venues, Hiring; no Report');
   /* kept from the earlier desk: the lists, Peak's tracker, the reading pages, P&L, add / remove / bring back, the expo details */
   console.log('What the desk already did');
   await world('sponsor'); await leadsAll(); await sub('new');
@@ -2797,12 +2847,10 @@ try {
   await sub('pk'); ok((await js(`document.querySelectorAll('main .pkrow').length`)) === 2, 'More › Packages lists the packages');
   await signAs(SELLER, 'the seller again'); await world('sponsor');
   { const T0 = (await b('data')).sponsor.tours.filter((t) => t.date >= today()).sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time))[0]; await tourOpen(T0); }
-  ok(await jsUntil(`[...document.querySelectorAll('main button')].some(b=>b.textContent==='Add to my calendar')&&/Coming up/.test(document.querySelector('main').textContent)&&!!document.querySelector('.schednav')&&document.querySelectorAll('.tday').length===7`), 'Tours: the week, each day, a tour opened with Add to my calendar'); await shot('desk-tours.png');
-  /* 25 Nov (Matthew: the day buttons did nothing, an open day would not close): every day opens and closes; a day with tours starts open, an empty one closed */
-  ok(await js(`(()=>{const D=[...document.querySelectorAll('.tday')],full=D.find(d=>d.querySelector('.trow,.tour,[data-tour]')||!d.classList.contains('free')),empty=D.find(d=>d.classList.contains('free'));if(!full||!empty)return false;
-    const fb=full.querySelector('.tdb'),eb=empty.querySelector('.tdb');if(fb.hidden||!eb.hidden)return false;
-    full.querySelector('.tdh').click();const c1=fb.hidden;full.querySelector('.tdh').click();const c2=!fb.hidden;empty.querySelector('.tdh').click();const c3=!eb.hidden&&/Nothing booked yet|No tours that day/.test(eb.textContent);empty.querySelector('.tdh').click();
-    return c1&&c2&&c3&&eb.hidden&&!/\bOpen\b/.test(empty.querySelector('.tdh').textContent)})()`), 'Tours: each day opens and closes on a tap (tours open, empty days closed and saying so)');
+  ok(await jsUntil(`[...document.querySelectorAll('.tsheet button')].some(b=>b.textContent==='Add to my calendar')&&/Coming up/.test(document.querySelector('main').textContent)&&!!document.querySelector('.schednav')&&document.querySelectorAll('.tday').length===7`), 'Tours: the week, each day, a tour opened with Add to my calendar'); await shot('desk-tours.png');
+  await click('.sheet-bg .close', 200);
+  /* 2 Dec (the facelift): the days are a calendar's columns now (Sixfold's scheduler); an empty one says free in its head, and a tap on an empty future time books a tour there */
+  ok(await js(`(()=>{const D=[...document.querySelectorAll('.tgcol.tday')],H=[...document.querySelectorAll('.tgday')];return D.length===7&&H.length===7&&D.some(d=>d.querySelector('.trow'))&&D.every(d=>d.querySelector('.trow')||!d.querySelector('.tev'))})()`), 'Tours: a column a day with its tours on it');
   await goHash('#sponsor/leads/all/signed'); await clickText('main button', '/\\+ Add a sponsor/', 300);
   await js(`(()=>{const i=document.querySelector('.sheet input');i.value=${JSON.stringify(K.name.toLowerCase())};i.dispatchEvent(new Event('input'));return 1})()`); await sleep(100);
   ok(await jsUntil(`/already on the desk/.test(document.querySelector('.sheet').textContent)`), '+ Add a sponsor: a company already on the desk is offered instead');
@@ -3045,7 +3093,7 @@ try {
     ok(GM.calls === n0 + 1 && await js(`/Tour booked\\. Email sent to casey@example.com/.test(document.getElementById('toast').textContent)`), 'Book the tour: booked, and the toast says the email went');
     ok(await jsUntil(`[...document.querySelectorAll('.detail .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'the card shows it went');
     { const T1 = (await b('data')).sponsor.tours.filter((t) => t.lead === TS.id && t.date >= today())[0]; await tourOpen(T1); }
-    ok(await jsUntil(`[...document.querySelectorAll('main .card .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'and so does the tour on Tours');
+    ok(await jsUntil(`[...document.querySelectorAll('.tsheet .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'and so does the tour on Tours'); await click('.sheet-bg .close', 200);
     ok((await a('tourmailset', { on: false })).tourmail.on === false, 'switched off again');
     await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload');
     ok(await openCo(TS.id, find('sponsor', TS.id).name), 'the card again');
@@ -3063,9 +3111,10 @@ try {
     ok(await jsUntil(`(()=>{const a=document.querySelector('.trow[data-tid="${RV.tidA}"]'),d=document.querySelector('.trow[data-tid="${RV.tidD}"]'),w=document.querySelector('.trow[data-tid="${RV.tidW}"]');return !!a&&!!d&&!!w&&a.querySelector('.tag[data-rsvp="yes"]').textContent==='Confirmed'&&d.querySelector('.tag[data-rsvp="no"]').textContent==='Declined'&&d.classList.contains('rsv-no')&&w.querySelector('.tag[data-rsvp="wait"]').textContent==='Waiting for a reply'&&!/Confirmation sent/.test(a.textContent+w.textContent)})()`), 'Tours week: Confirmed, Declined (still on the calendar, crossed out) and Waiting for a reply, in place of "Confirmation sent"');
     await js(`(()=>{const d=document.querySelector('.trow[data-tid="${RV.tidA}"]');d.closest('.tday,.tdb,section,div').scrollIntoView({block:'start'});return 1})()`); await sleep(250); await shotV('tours-day-computer-dark.png');
     await click(`.trow[data-tid="${RV.tidD}"] .trh`, 500);
-    ok(await jsUntil(`(()=>{const l=document.querySelector('.trow[data-tid="${RV.tidD}"] .tmline[data-rsvp="no"]');return !!l&&/Declined: Dana Decline said no to this time in their calendar/.test(l.textContent)&&/find another time/.test(l.textContent)})()`), 'the declined tour, opened: who said no, when, and to find another time');
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.tsheet[data-tid="${RV.tidD}"] .tmline[data-rsvp="no"]');return !!l&&/Declined: Dana Decline said no to this time in their calendar/.test(l.textContent)&&/find another time/.test(l.textContent)})()`), 'the declined tour, opened: who said no, when, and to find another time');
     await shotV('tours-declined-open-computer-dark.png');
     await js(`document.documentElement.dataset.theme='light'`); await sleep(200); await shotV('tours-declined-open-computer-light.png'); await js(`document.documentElement.dataset.theme='dark'`);
+    await click('.sheet-bg .close', 200);
     ok(await openCo(RV.RA, find('sponsor', RV.RA).name), 'Sam’s card opens');
     ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .tmline[data-rsvp="yes"]');return !!l&&/Confirmed: Sam Answer accepted the calendar invite/.test(l.textContent)&&[...document.querySelectorAll('.detail *')].some(x=>x.children.length===0&&/Accepted the tour invite for /.test(x.textContent))})()`), 'the card: its tour line says Confirmed, and the Activity has "Accepted the tour invite for ..."');
     await js(`document.querySelector('.detail .tmline[data-rsvp="yes"]').scrollIntoView({block:'center'})`); await sleep(250); await shotV('card-tour-line-computer-dark.png');
@@ -3136,8 +3185,8 @@ try {
     await sub('other'); await waitFor(`document.querySelectorAll('.inrow.other').length>=3`, 'Other');
     ok(await jsUntil(`[...document.querySelectorAll('.inrow')].every(r=>r.classList.contains('other'))`), 'Other: the notices, the auto-replies and CourtReserve');
     /* the four lists (2026-11-23) */
-    ok(await js(`(()=>{const c=document.querySelector('.shead .subchips');const L=[...c.querySelectorAll('button')].map(b=>b.getAttribute('data-sub'));return L.join()==='open,wait,done,other'&&/Waiting on them/.test(c.textContent)&&[...c.querySelectorAll('button')].every(b=>b.querySelector('b')&&/^\\d+$/.test(b.querySelector('b').textContent))})()`), 'four tabs, To answer | Waiting on them | Done | Other, each with its count');
-    ok(await js(`/Waiting on them: we replied/.test(document.querySelector('.shead .sdesc').textContent)&&/14 days/.test(document.querySelector('.shead .sdesc').textContent)`), 'the help says what the four lists are');
+    ok(await js(`(()=>{const c=document.querySelector('.shead .subchips');const L=[...c.querySelectorAll('button')].map(b=>b.getAttribute('data-sub'));return L.join()==='open,wait,done,other,removed'&&/Waiting on them/.test(c.textContent)&&[...c.querySelectorAll('button')].every(b=>b.querySelector('b')&&/^\\d+$/.test(b.querySelector('b').textContent))})()`), 'the lanes, To answer | Waiting on them | Done | Other | Removed (2 Dec), each with its count');
+    ok(await js(`/Waiting on them: we answered/.test(document.querySelector('.shead .sdesc').textContent)&&/one row per conversation/.test(document.querySelector('.shead .sdesc').textContent)&&/14 days/.test(document.querySelector('.shead .sdesc').textContent)`), 'the help says what the four lists are');
     await js(`[...document.querySelectorAll('.inrow.other .inhd')].find(h=>/bounce/.test(h.textContent)).click()`); await waitFor(`!!document.querySelector('.inrow [data-act="inhide"]')`, 'an Other one opened');
     ok(await js(`!document.querySelector('.inrow [data-act="indone"]')&&document.querySelector('.inrow [data-act="inhide"]').textContent==='Remove'`), 'Other: Remove, and no Done');
     await shot('desk-inbox-other.png');
@@ -3146,9 +3195,9 @@ try {
     ok(await jsUntil(`!document.getElementById('toast').hidden&&/^Removed/.test(document.getElementById('toast').textContent)&&/Undo/.test(document.getElementById('toast').textContent)&&document.querySelectorAll('.inrow.other').length===${nOther}-1`), 'Remove: off the list, with Undo');
     await js(`document.querySelector('#toast button').click()`);
     ok(await jsUntil(`document.querySelectorAll('.inrow.other').length===${nOther}`), 'Undo puts it back');
-    ok(await jsUntil(`!!document.querySelector('[data-act="inremoved"]')`), 'Removed (n): show them, under Other');
+    ok(await jsUntil(`!!document.querySelector('.shead .subchips [data-sub="removed"] b')`), 'Removed is a lane of its own, with its count (2 Dec)');
     await sub('wait'); await waitFor(`!!document.querySelector('.inrow')`, 'Waiting on them');
-    ok(await jsUntil(`[...document.querySelectorAll('.inrow')].every(r=>/Waiting on them · closes/.test(r.textContent))&&[...document.querySelectorAll('.inrow')].some(r=>/is answering this|You are answering this/.test(r.textContent))`), 'Waiting on them: each says so, and the claims show');
+    ok(await jsUntil(`[...document.querySelectorAll('.inrow')].every(r=>/Waiting on them/.test(r.textContent)&&/if no answer/.test(r.textContent))&&[...document.querySelectorAll('.inrow')].some(r=>/is answering this|You are answering this/.test(r.textContent))`), 'Waiting on them: each says so, and the claims show');
     await js(`document.querySelector('.inrow .inhd').click()`); await waitFor(`!!document.querySelector('.inrow [data-act="inback"]')`, 'a Waiting one opened');
     ok(await js(`document.querySelector('.inrow [data-act="inback"]').textContent==='Back to To answer'&&!!document.querySelector('.inrow [data-act="indone"]')`), 'Waiting: Back to To answer, and Done');
     await shot('desk-inbox-wait.png');
@@ -3205,7 +3254,7 @@ try {
     ok(await js(`(()=>{const b=document.querySelector('[data-blk="linkbooked"]');return !!b&&/Booked from your booking link/.test(b.textContent)&&/Brand New Co/.test(b.textContent)})()`), 'Today: "Booked from your booking link", for the host');
     await js(`document.querySelector('[data-blk="linkbooked"]').scrollIntoView({block:'center'})`); await sleep(200); await shot('desk-booked-today.png');
     { const DD = await b('data'), T2 = DD.sponsor.tours.find((t) => t.src === 'link' && t.date >= today() && /Brand New Co/.test((DD.sponsor.recs.find((r) => r.id === t.lead) || {}).name || '')); await tourOpen(T2); }
-    ok(await jsUntil(`[...document.querySelectorAll('main .card')].some(c=>/Brand New Co/.test(c.textContent)&&/Booked from Test Seller’s link/.test(c.textContent))`), 'Tours: the tour says it was booked from the seller’s link');
+    ok(await jsUntil(`[...document.querySelectorAll('.tsheet .card')].some(c=>/Brand New Co/.test(c.textContent)&&/Booked from Test Seller’s link/.test(c.textContent))`), 'Tours: the tour says it was booked from the seller’s link'); await click('.sheet-bg .close', 200);
     await tab('more'); await sub('mine'); await click('[data-act="booklink"]', 800);
     ok(await jsUntil(`/Your emails go out as Peak Partnerships \\(partnerships@peakpickleball.us\\)/.test(document.querySelector('[data-set="mysig"]').textContent)&&/replies come to Peak Partnerships \\(partnerships@peakpickleball.us\\)/.test(document.querySelector('[data-set="mysig"]').textContent)`), 'My email: who it goes out as (read only) and where replies come');
     ok(await js(`/book\\.php\\?p=[0-9a-f]{12}-[0-9a-f]{16}$/.test(document.querySelector('.bookurl').value)&&document.querySelector('.mysig').value.endsWith('(719) 555-0100')&&document.querySelector('.myreply').value==='seller@example.com'&&/Mon, Wed, Fri 2:30-4:00 pm/.test(document.querySelector('main').textContent)&&/Mon, Tue 1:00-4:00 pm/.test(document.querySelector('main').textContent)`), 'More › My email & booking link: the link, the shared hours, my signature and reply address');
@@ -3299,7 +3348,7 @@ try {
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${globalThis.__RES}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.shead')`, 'the research account\u2019s page'); await sleep(400);
   const rv = await js(`({tabs:[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join(),add:[...document.querySelectorAll('.shead button')].some(b=>/Add a/.test(b.textContent)),world:!document.getElementById('world').hidden})`);
-  ok(rv.tabs === 'leads,more' && !rv.add && rv.world, 'research in the browser: Leads and More only, both lists, no Add a company' + (rv.tabs === 'leads,more' && !rv.add ? '' : ' ' + JSON.stringify(rv)));
+  ok(rv.tabs === 'leads' && !rv.add && rv.world, 'research in the browser: Leads only (the look is in Your profile, 2 Dec), both lists, no Add a company' + (rv.tabs === 'leads' && !rv.add ? '' : ' ' + JSON.stringify(rv)));
   await js(`(()=>{const r=[...document.querySelectorAll('.row[data-id]')].find(x=>x.dataset.id===${JSON.stringify(K.id)})||document.querySelector('.row[data-id]');r.click();return 1})()`); await sleep(700);
   const rc = await js(`(()=>{const d=document.querySelector('.detail');return {touch:!!d.querySelector('.touchp'),stage:!!d.querySelector('.stagesec'),dm:!!d.querySelector('.dmsec'),looked:!!d.querySelector('[data-act="looked"]'),tel:d.querySelectorAll('a[href^="tel:"],a[href^="sms:"],a[href^="mailto:"]').length,rm:[...d.querySelectorAll('button')].some(b=>/^Remove/.test(b.textContent.trim())),dnc:!!d.querySelector('[data-dnc]'),edit:!!d.querySelector('[data-act="cedit"]'),owner:d.querySelector('.ownerpick').disabled,hunter:/Find people \\(Hunter/.test(d.textContent)}})()`);
   ok(rc && !rc.touch && !rc.stage && !rc.dm && rc.looked && rc.tel === 0 && !rc.rm && !rc.dnc && rc.edit && rc.owner && !rc.hunter, 'research card: no touch, stage, email, Remove or Don\u2019t contact; phones and emails as text only; Edit and Mark looked up there; the owner can\u2019t be changed ' + JSON.stringify(rc));
@@ -3318,7 +3367,7 @@ try {
     await waitFor(`!!document.querySelector('.shead')`, 'the outreach account’s page'); await sleep(400);
     await js(`location.hash='#sponsor/list'`); await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload'); await sleep(300);
     const ov = await js(`({tabs:[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join(),who:document.getElementById('whoName').textContent})`);
-    ok(ov.tabs === 'leads,more' && /for Matthew/.test(ov.who), 'outreach in the browser: Leads and More only, "(for Matthew)" by her name ' + JSON.stringify(ov));
+    ok(ov.tabs === 'leads' && /for Matthew/.test(ov.who), 'outreach in the browser: Leads only (scripts and look in Your profile, 2 Dec), "(for Matthew)" by her name ' + JSON.stringify(ov));
     await openCard(X.free, X.freeName);
     const oc = await js(`(()=>{const d=document.querySelector('.detail');if(!d)return null;const s=d.querySelector('.outreachsec');return {sec:!!s,touch:s?s.querySelectorAll('.otouch [data-m]').length:0,draft:s?[...s.querySelectorAll('.obadge')].every(b=>/Draft: waiting for Matthew/.test(b.textContent)):false,send:s?s.querySelector('[data-act="osend"]').disabled:null,why:s?s.querySelector('.osendwhy').textContent:'',warm:!!(s&&s.querySelector('[data-act="owarm"]')),stage:!!d.querySelector('.stagesec'),dm:!!d.querySelector('.dmsec'),tel:d.querySelectorAll('a[href^="tel:"],a[href^="mailto:"]').length,forM:/Test Claire for Matthew/.test(d.textContent)}})()`);
     ok(oc && oc.sec && oc.touch === 6 && oc.draft && oc.send === true && /Draft: waiting for Matthew’s OK/.test(oc.why) && oc.warm && !oc.stage && !oc.dm && oc.tel === 0 && oc.forM, 'outreach card: Reach out for Matthew (six touch buttons, scripts and the email marked Draft, Send greyed out with why, Warm reply); no stage or free-text email; her touches show "for Matthew" ' + JSON.stringify(oc));
@@ -3355,7 +3404,7 @@ try {
     const PK = (await b('data')).sponsor.packages, CT = PK.find((p) => /Court/.test(p.name)) || PK[0], FREEU = (await b('data')).sponsor.recs.filter((x) => LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner), U1 = FREEU[5], U2 = FREEU[6], U3 = FREEU[7];
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await signAs(SELLER, 'the seller'); await theme('dark');
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&/Confirmed, Declined or Maybe/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='tour-answers-2026-12-02'`), 'What’s new: the tour invite answers; nothing about commission');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&/Confirmed, Declined or Maybe/.test(n.textContent)&&!/commission|10%|5%/i.test(n.textContent)})()`) || await js(`localStorage.getItem('peakdesk.noteSeen')==='facelift-2026-12-02'`), 'What’s new: the tour invite answers; nothing about commission');
     await openDeals(U1.id);
     ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='+ Make a proposal'&&b.getBoundingClientRect().height<=48&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: one small + Make a proposal');
     await click('.detail [data-act="dealnew"]', 400);
@@ -3748,12 +3797,12 @@ try {
     ok(await jsUntil(`(()=>{const r=document.querySelector('.hrow[data-hid="${TB}"]');return !!r&&r.querySelector('.hrst [aria-pressed="true"]').getAttribute('data-hst')==='booked'&&!!r.querySelector('.ivline [data-act="ivmove"]')})()`), 'booked: Interview booked, the interview on the candidate with Move and Cancel it');
     /* the Tours week */
     await goHash('#sponsor/tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${TMR}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(600);
-    ok(await jsUntil(`(()=>{const d=document.querySelector('.tday[data-day="${TMR}"]'),r=d&&[...d.querySelectorAll('.trow.iv')].find(x=>/Interview: Taylor Brooks/.test(x.textContent));return !!r&&/Interview/.test(r.querySelector('.ivtag').textContent)&&/interview/.test(d.querySelector('.tdn').textContent)&&getComputedStyle(r).boxShadow!=='none'})()`), 'Tours: the interview on its day, marked Interview (violet), counted in the day');
+    ok(await jsUntil(`(()=>{const d=document.querySelector('.tday[data-day="${TMR}"]'),r=d&&[...d.querySelectorAll('.trow.iv')].find(x=>/Interview: Taylor Brooks/.test(x.textContent));return !!r&&/Interview/.test(r.querySelector('.ivtag').textContent)&&/interview/.test((document.querySelector('.tgday[data-dayh="${TMR}"] .tgdc')||d.querySelector('.tdn')).textContent)&&getComputedStyle(r).borderLeftColor!=='rgba(0, 0, 0, 0)'})()`), 'Tours: the interview on its day, marked Interview (violet), counted in the day');
     await js(`document.querySelector('.tday[data-day="${TMR}"]').scrollIntoView({block:'center'})`); await sleep(200); await shotH('computer-tours-week-with-interview.png');
     await click(`.tday[data-day="${TMR}"] .trow.iv .trh`, 800);
-    ok(await jsUntil(`location.hash==='#sponsor/more/hiring'&&!!document.querySelector('.hrow.open[data-hid="${TB}"]')`), 'tapping it opens the candidate in Hiring');
+    ok(await jsUntil(`location.hash==='#sponsor/me/hiring'&&!!document.querySelector('.hrow.open[data-hid="${TB}"]')`), 'tapping it opens the candidate in Hiring (Your profile, 2 Dec)');
     /* What's new */
-    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='tour-answers-2026-12-02')||(!!n&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&!/Hiring|interview/i.test(n.textContent))})()`), 'What’s new for a Hiring person: the same tour note as everyone (nothing about Hiring in it)');
+    ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='facelift-2026-12-02')||(!!n&&n.getAttribute('data-note')==='facelift-2026-12-02'&&/Hiring is there too/.test(n.textContent))})()`), 'What’s new for a Hiring person: the facelift note, saying Hiring is in Your profile too');
     ok(await js(fits), 'Hiring fits a computer');
     /* a phone */
     for (const mode of ['dark', 'light']) {
@@ -3806,13 +3855,100 @@ try {
     /* another seller: no Hiring in More, the address does not open it, no interviews on Tours */
     await signAs(SELLER2, 'the second seller (hiring)');
     await js(`localStorage.removeItem('peakdesk.noteSeen')`); await goHash('#sponsor/today');
-    ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='tour-answers-2026-12-02'&&!/Hiring|interview/i.test(n.textContent)})()`), 'What’s new for someone outside Hiring: the same note, nothing about Hiring or interview emails');
+    ok(await jsUntil(`(()=>{const n=document.querySelector('.wnew');return !!n&&n.getAttribute('data-note')==='facelift-2026-12-02'&&!/Hiring|interview/i.test(n.textContent)})()`), 'What’s new for someone outside Hiring: the same note, nothing about Hiring or interview emails');
     await goHash('#sponsor/more'); ok(await jsUntil(`!!document.querySelector('.moremenu')&&!document.querySelector('[data-sub="hiring"]')`), 'another seller: no Hiring in More');
     await goHash('#sponsor/more/hiring'); ok(await js(`!document.querySelector('.hrtop')&&!/Taylor Brooks/.test(document.body.textContent)`), 'another seller: the Hiring address shows none of it');
     await goHash('#sponsor/tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${TMR}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(600);
     ok(await js(`!document.querySelector('.trow.iv')&&!/Taylor/.test(document.body.textContent)`), 'another seller: no interviews on their Tours week (the time is still busy for booking links)');
     await signAs(SELLER, 'the seller again');
   }
+  /* ---- the facelift on the screen (2026-12-02, Matthew): everything closed to start and kept per account; Your profile and More for
+     Matthew only; the Inbox as conversations; the Leads board's columns; Tours as a calendar. Pictures into reviews/2026-12-02-desk-facelift/
+     (computer 1440 and phone 390, light and dark) ---- */
+  try {
+    console.log('The facelift on the screen (2 Dec)');
+    const RF = join(ROOT, '..', '..', 'reviews', '2026-12-02-desk-facelift'); mkdirSync(RF, { recursive: true });
+    const shotF = async (n) => writeFileSync(join(RF, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const signF = async (code, label) => { await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
+      await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(500); };
+    const themeF = async (m) => { await js(`(()=>{localStorage.setItem('peakdesk.theme','${m}');window.__lookApply&&window.__lookApply();return 1})()`); await sleep(200); };
+    const compF = async () => { await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300); };
+    const phoneF = async () => { await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300); };
+    const reloadF = async (label) => { await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(700); };
+    const FS = addAccount('Fresh Seller', 'seller'), fsc = client(); await fsc('signin', { code: FS });
+    await compF(); await goHash('#sponsor/today'); await signF(FS, 'a new seller (facelift)'); await themeF('dark'); await goHash('#sponsor/today'); await sleep(600);
+    /* 1: closed to start, kept per account */
+    ok(await jsUntil(`document.querySelectorAll('main .fold').length>=4&&[...document.querySelectorAll('main .fold')].every(f=>f.classList.contains('shut'))`), 'a new account: every tile on Today starts closed');
+    ok(await js(`!!document.querySelector('.wnew')&&/A tidier desk/.test(document.querySelector('.wnew').textContent)&&/Your profile/.test(document.querySelector('.wnew').textContent)`), 'What’s new: the facelift note for the sellers');
+    await shotF('computer-1440-dark-whats-new.png');
+    await click('[data-act="note-seen"]', 200);
+    await click('[data-blk="fresh"] > .bh', 300); await sleep(1400);
+    ok((await fsc('data')).me.folds['tile.sponsor.fresh'] === 1, 'opening a tile saves it for the account, on the server');
+    await js(`(()=>{const t=localStorage.getItem('peakdesk.theme'),n=localStorage.getItem('peakdesk.noteSeen');localStorage.clear();localStorage.setItem('peakdesk.theme',t);localStorage.setItem('peakdesk.noteSeen',n);return 1})()`); await reloadF('reload (folds)');
+    ok(await jsUntil(`!!document.querySelector('[data-blk="fresh"]')&&!document.querySelector('[data-blk="fresh"]').classList.contains('shut')&&document.querySelector('[data-blk="due"]').classList.contains('shut')`), 'after a reload, with this device’s storage cleared, it is still open (and the rest still closed): kept for the person, not the device');
+    await shotF('computer-1440-dark-today-one-open.png');
+    /* 6: More is Matthew's; Your profile for everyone */
+    ok(await js(`!document.querySelector('.tabs [data-tab="more"]')&&!!document.getElementById('whobtn')`), 'a seller: no More tab; their name and picture open Your profile');
+    await click('#whobtn', 600);
+    ok(await jsUntil(`location.hash.indexOf('#sponsor/me')===0&&[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look'`), 'Your profile: My calendar, My booking link & email, Look');
+    await click('.moremenu [data-sub="cal"]', 400); ok(await jsUntil(`!!document.querySelector('[data-act="callink"]')`), 'My calendar is there');
+    await click('.moremenu [data-sub="mine"]', 400); ok(await jsUntil(`!!document.querySelector('[data-act="booklink"]')&&!!document.querySelector('.mysig')`), 'My booking link and my email signature (and alerts) are there');
+    await click('.moremenu [data-sub="look"]', 400); ok(await jsUntil(`!!document.querySelector('[data-look="light"]')`), 'Look is there');
+    await goHash('#sponsor/more/report'); await sleep(400);
+    ok(await jsUntil(`location.hash.indexOf('#sponsor/me')===0&&!document.querySelector('.tabs [data-tab="more"]')`), 'an old More address takes a seller to Your profile, never More');
+    await signF(SELLER, 'the seller (profile)'); await goHash('#sponsor/me'); await sleep(400);
+    ok(await jsUntil(`[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look,hiring'`), 'a Hiring person (Brandon, Cai): Hiring is in Your profile');
+    await goHash('#sponsor/more/hiring'); ok(await jsUntil(`location.hash==='#sponsor/me/hiring'&&!!document.querySelector('.hrtop')`), 'and Hiring’s old address (the alerts) opens it there');
+    /* 2: the Inbox as conversations */
+    const FL = globalThis.__FL || {};
+    await goHash('#sponsor/inbox/open'); await sleep(700);
+    ok(await jsUntil(`(()=>{const r=document.querySelector('.inrow[data-iid="${FL.DC2}"]');return !!r&&r.querySelector('.incount').textContent==='3'&&!!r.querySelector('.inqa [data-qa="inreply"]')&&!document.querySelector('.inrow[data-iid="${FL.DC1}"]')&&!document.querySelector('.inrow[data-iid="${FL.NK}"]')})()`), 'Inbox: one row for Dana’s conversation (3 emails), Reply in reach; her older email and Nneka’s answer are inside it, not rows');
+    ok(await js(`['open','wait','done','other','removed'].every(k=>!!document.querySelector('.shead .subchips [data-sub="'+k+'"] b'))`), 'the lanes with counts: To answer, Waiting on them, Done, Other, Removed');
+    await click(`.inrow[data-iid="${FL.DC2}"] .inhd`, 1000);
+    const opd = await jsUntil(`(()=>{const r=document.querySelector('.inrow[data-iid="${FL.DC2}"]');return !!r&&r.querySelectorAll('.cmsg').length===2&&!!r.querySelector('.cmsg.ours')&&/Nneka/.test(r.querySelector('.cmsg.ours').textContent)&&!!r.querySelector('[data-act="inreply"]')})()`);
+    ok(opd, 'opened: the whole conversation, Nneka’s answer on our side, and the actions' + (opd ? '' : ' ' + await js(`(()=>{const r=document.querySelector('.inrow[data-iid="${FL.DC2}"]');return r?r.querySelector('.inbody').hidden+' '+r.querySelectorAll('.cmsg').length+' '+r.querySelector('.inbody').textContent.slice(0,300):'no row'})()`)));
+    await goHash('#sponsor/inbox/done'); ok(await jsUntil(`!!document.querySelector('.indonefoot')&&/last 30 days/.test(document.querySelector('.indonefoot').textContent)`), 'Done says it shows the last 30 days and keeps the rest');
+    await goHash('#sponsor/inbox/removed'); ok(await jsUntil(`[...document.querySelectorAll('.inrow .tag[data-ndr]')].length>=2`), 'Removed: the bounces the check filed, each saying which address bounced');
+    /* 4: the board's columns */
+    await js(`localStorage.setItem('peakdesk.leadsview','board')`); await goHash('#sponsor/leads/all'); await sleep(600);
+    ok(await jsUntil(`document.querySelectorAll('.board2 .bcol').length===8&&[...document.querySelectorAll('.board2 .bcol')].every(c=>c.classList.contains('shut'))`), 'Board: a column a stage, each closed to start');
+    const big = await js(`(()=>{const c=[...document.querySelectorAll('.board2 .bcol')].sort((a,b)=>parseInt(b.querySelector('.bhn').textContent)-parseInt(a.querySelector('.bhn').textContent))[0];return c.getAttribute('data-st')})()`);
+    await click(`.board2 .bcol[data-st="${big}"] .bhead`, 500);
+    ok(await jsUntil(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="${big}"]'),n=parseInt(c.querySelector('.bhn').textContent);return !c.classList.contains('shut')&&c.querySelectorAll('.bcard').length===Math.min(10,n)&&(n<=10||!!c.querySelector('[data-act="bmore"]'))&&!!c.querySelector('.bq')&&!!c.querySelector('.bf1')})()`), 'a column opened: at most 10, what needs doing first, Show more, its own search and filters');
+    const nm1 = await js(`document.querySelector('.board2 .bcol[data-st="${big}"] .bcard b').textContent`);
+    await js(`(()=>{const q=document.querySelector('.board2 .bcol[data-st="${big}"] .bq');q.value=document.querySelector('.board2 .bcol[data-st="${big}"] .bcard b').textContent;q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
+    ok(await js(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="${big}"]');return [...c.querySelectorAll('.bcard b')].every(b=>b.textContent===${JSON.stringify(nm1)})&&c.querySelectorAll('.bcard').length>=1})()`), 'the column’s search finds just that company');
+    await js(`(()=>{const q=document.querySelector('.board2 .bcol[data-st="${big}"] .bq');q.value='';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
+    await sleep(1200); ok(((await b('data')).me.folds['board.sponsor.' + big]) === 1, 'the column stays open for this person (saved on the server)');
+    /* 5: Tours as a calendar */
+    await goHash('#sponsor/tours'); await sleep(700);
+    ok(await jsUntil(`!!document.querySelector('.tgrid')&&document.querySelectorAll('.tgcol[data-day]').length===7&&!!document.querySelector('.tgday.today')&&!!document.querySelector('.tnow')`), 'Tours: the week on a time grid (Sixfold’s schedule), today marked with a line at now');
+    const tid = await js(`(()=>{const t=[...document.querySelectorAll('.tgcol .trow.tev')].find(x=>x.closest('.tgcol').getAttribute('data-day')>=new Date().toISOString().slice(0,10));return t?t.getAttribute('data-tid'):''})()`);
+    if (tid) { await click(`.tgcol .trow[data-tid="${tid}"] .trh`, 500); ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.tsheet');return !!s&&[...s.querySelectorAll('button')].some(b=>b.textContent==='Add to my calendar')&&[...s.querySelectorAll('button')].some(b=>b.textContent==='Move')&&!!s.querySelector('.tonetag')})()`), 'a tour on the calendar opens with everything it had: Move, Cancel, Add to my calendar, where their answer stands'); await shotF('computer-1440-dark-tour-open.png'); await click('.sheet-bg .close', 200); }
+    else ok(true, 'no tour this week to open (skipped)');
+    await click('[data-act="tquick"]', 400);
+    ok(await jsUntil(`!!document.querySelector('.sheet.tquicksheet .tqq')`), '+ Book a tour: pick the company, then the usual form');
+    await js(`(()=>{const b=document.querySelector('.sheet.tquicksheet [data-pick]');if(b)b.click();return 1})()`); await sleep(300);
+    ok(await js(`(()=>{const s=document.querySelector('.sheet.tquicksheet');return !!s.querySelector('input[type="date"]')&&!!s.querySelector('input[type="date"]').value})()`), 'and the day is filled in');
+    await click('.sheet-bg .close', 200);
+    await phoneF(); await goHash('#sponsor/tours'); await sleep(600);
+    ok(await jsUntil(`document.querySelectorAll('.tstrip .tsd').length===7&&!!document.querySelector('.tstrip .tsd.sel')&&!!document.querySelector('.tagenda.tday[data-day]')`), 'on a phone: the seven days in a strip (Sixfold’s), and the day picked');
+    /* the pictures: computer 1440 and phone 390, light and dark */
+    const SCR = [['today', '#sponsor/today'], ['inbox-open', '#sponsor/inbox/open', `.inrow[data-iid="${FL.DC2}"] .inhd`], ['inbox-waiting', '#sponsor/inbox/wait'], ['inbox-removed', '#sponsor/inbox/removed'], ['leads-board', '#sponsor/leads/all', `.board2 .bcol[data-st="${big}"].shut .bhead`], ['tours', '#sponsor/tours'], ['profile', '#sponsor/me/mine']];
+    for (const [dev, fn] of [['computer-1440', compF], ['phone-390', phoneF]]) {
+      await fn();
+      for (const mode of ['light', 'dark']) {
+        await themeF(mode);
+        for (const [nm, hash, clk] of SCR) {
+          await goHash(hash); await sleep(800);
+          if (clk) { await js(`(()=>{const e=document.querySelector(${JSON.stringify(clk)});if(e)e.click();return 1})()`); await sleep(900); }
+          if (nm === 'tours' && dev === 'computer-1440') await js(`(()=>{const g=document.querySelector('.schedv');if(g)window.scrollTo(0,g.getBoundingClientRect().top+scrollY-76);return 1})()`); else await js(`window.scrollTo(0,0)`);
+          await sleep(200); await shotF(`${dev}-${mode}-${nm}.png`);
+        }
+      }
+    }
+    await compF(); await themeF('dark');
+  } catch (e) { failN++; console.log('  FAIL facelift threw: ' + e.stack); }
   /* before/after screenshots of the redesign (2026-11-25): DESK_SHOTS=before|after, as Matthew (his page has every tab) */
   if (process.env.DESK_SHOTS && globalThis.__ML) {
     const SM = process.env.DESK_SHOTS, MMc = globalThis.__ML.MM;

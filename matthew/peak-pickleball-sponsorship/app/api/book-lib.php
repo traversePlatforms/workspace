@@ -250,7 +250,8 @@ function bkStats(): array {
 function bkOut(bool $admin, string $me): array {
     $c = bkConf(); $s = bkStats()['host'][$me] ?? [];
     $o = ['on' => $c['on'], 'hours' => bkHoursText($c['week']), 'xhours' => bkHoursText($c['xweek']), 'xopen' => count(bkSlots(1000, $c, 'expo')), 'mins' => $c['mins'], 'notice' => $c['notice'], 'ahead' => $c['ahead'], 'blocked' => $c['blocked'], 'meet' => $c['meet'], 'open' => count(bkSlots(1000, $c)),
-        'views' => (int) ($s['views'] ?? 0), 'booked' => (int) ($s['booked'] ?? 0), 'canHost' => in_array($me, bkHosts(), true)];
+        'views' => (int) ($s['views'] ?? 0), 'booked' => (int) ($s['booked'] ?? 0), 'canHost' => in_array($me, bkHosts(), true),
+        'grid' => ['sponsor' => (object) $c['week'], 'expo' => (object) $c['xweek']]];   /* the bookable hours per weekday (1 Mon .. 7 Sun), shaded on the Tours week (2 Dec) */
     if ($admin) $o += ['week' => bkWeekText($c['week']), 'xweek' => bkWeekText($c['xweek']), 'by' => $c['by'], 'at' => $c['at'], 'lens' => BK_MINS, 'defaults' => ['week' => bkWeekText(bkDefaults()['week']), 'xweek' => bkWeekText(bkDefaults()['xweek']), 'mins' => 30, 'notice' => 24, 'ahead' => 14]];
     return $o;
 }
