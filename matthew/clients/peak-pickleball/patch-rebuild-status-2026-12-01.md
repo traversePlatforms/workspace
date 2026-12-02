@@ -1,8 +1,61 @@
-# Peak Pickleball: Patch rebuild in Outbox, status (1 Dec 2026; matched to Patch's export 2 Dec 2026)
+# Peak Pickleball: Patch rebuild in Outbox, status (1 Dec 2026; matched to Patch's export and made a full replica 2 Dec 2026)
 
 **SHADOW ONLY. NOTHING SENDS.** Outbox works out who each email would go to, every day, and sends nothing. Sending is switched off in the code and for the Peak workspace, there is no Amazon SES account or key, and nobody (not Cammie, not Tyler, not a member) has been emailed or texted.
 
 Matthew, 1 Dec 2026: "They want us to recreate it ... pull what we need and cancel it for them. And then start working on the rebuild." Tyler (Peak's GM) is cancelling Patch Retention. Patch sends nothing at the moment: Cammie switched every automation off on 23 Nov to redesign them. **Matthew started the Patch cancellation on 2 Dec 2026.** Cammie already has all her email designs saved, so no design pull from Patch is needed.
+
+## The replica rule (Matthew, 2 Dec 2026)
+
+Matthew, 2 Dec 2026: Peak's rebuild in Outbox Automations "should really just be a replica of Patch Retention and their flow chart and processes, and we can make whatever changes we need along the way, and add or remove email automations as well." The birthday stays exactly as Patch had it (as built). Scott (Peak's owner) approved texting, so Patch's texts are in the replica, but **no text sender exists**: every text step waits for texting to be set up and can never send.
+
+**How it works now.** Peak's list shows Patch's 16 automations first, in Patch's order and with Patch's names (a header for each, with what Patch's list showed), the parts we built under each, then **"Added by us (not in Patch)"**. "One list" in the bar turns the headers off. Each automation's drawer says where it came from. Patch's names, triggers, waits, splits, exits and words come from the 2 Dec export. Blocks Patch never connected are kept and shown as "not connected in Patch": they never run. Merge tokens are mapped. Patch's smartlinks are placeholders such as "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]". Every offer says "Patch's offer; Peak to confirm before use". Text steps are marked "waits for texting to be set up", never send, and the shadow counts them apart from the emails.
+
+**Off/Draft vs Shadow.** Patch has all 16 off (status DRAFT, Cammie switched them off on 23 Nov).
+- **Shadow:** the four Peak was really sending until Nov 2026 (01, 02, 03 and 04). They work out who each email would go to every day and send nothing.
+- **Off (Draft):** everything else from Patch. Patch's Off ones stay Off here.
+- **Our additions** stay as they were (Shadow).
+
+| Patch | Name in Patch | In Outbox (state) |
+|---|---|---|
+| 01 | Birthday Email | Birthday (members): 50% off Peak gear; Birthday (non-members): Open Play + a friend (**Shadow**, unchanged); Birthday texts, not connected in Patch (Off) |
+| 02 | PPU PIPELINE | Free class: reminder; Free class: Unlock your Starter (**Shadow**); PPU PIPELINE: blocks not connected in Patch (the four PPU 101/102 emails; the 101/102 selections and follow-up triggers that lead nowhere) (Off) |
+| 03 | Google Review | Thank you for visiting: Google review (**Shadow**); Google review text, not connected in Patch (Off) |
+| 04 | Membership Create | Seven welcomes: Drop In ("You're in!"), Starter, Play, Unlimited, Platinum, Senior Play, Senior Unlimited (**Shadow**) |
+| 05 | Non-Member Pushing Convert to Member | Placeholder: **not exported, open it in Patch before it closes**. The list showed: recurring, texts + email, 47,341 sent, 0 clicks, stopped 26 Jun 2025 (Off) |
+| 06 | Target New Non-Members (Conversion) | A new account with no paid plan: emails on day 1 and day 8; leaves on a paid plan (Off) |
+| 07 | Non-Member Reengagement | Plan exactly "Non-Member", 35/60/90 days after the last visit: an email at 10 am, then a text 4 days later; 10/15/20% off (Off) |
+| 08 | PEAK QR Code Automation | Inbound text "PEAK": a reply text with the sign-up link. Cannot start (no text number or sender) (Off) |
+| 09 | test | A text 45 minutes after an Intro check-in (Off) |
+| 10 | Non-Member At-Risk/Lost Winback Campaign | Plan has "Non-Member": At-Risk at 120 days and Lost at 365 days since the last visit; a text and an email each time; 15% then 20% off (Off) |
+| 11 | New Paid Membership Welcome | The 2025 welcome on the old plan names, at once and 7 days later; Patch's duplicate copy not connected. **Superseded by 04: built, left Off** |
+| 12 | Expired Membership Winback | A paid plan ends: a text and an email 7, 17 and 31 days later; free court on renewal; leaves on a paid plan (Off) |
+| 13 | Member Recapture (check-in) | Plan not "Non-Member": 30 days (Patch's "56 Days" branch really filtered -30D) and 65 days after the last check-in; a text and an email; 15% then 20% off (Off) |
+| 14 | Intro Automation | Texts 20 minutes and 25 days after an Intro check-in (placeholder copy) (Off) |
+| 15 | 101 People Automation (copy) | The same after a PPU 101 check-in (Off) |
+| 16 | Instructor Reminders | Empty, as in Patch (Off) |
+| Added by us | (not in Patch) | Flex and Student welcomes; "Your payment didn't go through"; the four wired PPU 101/102 emails; the lapsed-member win-back (36/46/60 days after the last dues) (**Shadow**) |
+
+**Where ours differs from Patch, and why** (each automation's Notes say the same):
+- **"Last order" (07):** Outbox has no orders, so it counts from the last CourtReserve check-in. A new check-in restarts the count, which matches Patch's "an order takes them out".
+- **RFM segments (10):** Patch scored recency, frequency and money spent. Outbox has none of that, so it uses days since the last check-in.
+  - At-Risk = 120 days. This is our choice: Patch's At-Risk cut-off is not in the export, and 07 already covers 35, 60 and 90 days.
+  - Lost = 365 days, Patch's own setting.
+  - Ours does not look at how often people came or what they spent. It also does not need them to have been Loyal, New or Promising first.
+- **Patch's plan-name filters are kept exactly.** Peak renamed its plans in Jul 2025, so those filters behave as they did in Patch:
+  - 07's "Non-Member" reaches almost nobody now (non-members are on Peak Drop In).
+  - 13's "not Non-Member" takes in Drop In and people with no plan.
+  - Each one is a single Rules setting to change.
+- **Intro and 101 texts (14, 15):** Patch also started on a booking (next event type). Ours starts on the check-in only.
+- **12 overlaps our own win-back.** When anything is switched on, run one or the other.
+
+**Numbers after the replica (2 Dec 2026, server, counts only).** The rebuild added 15 and rebuilt 20, all from the seed. A fresh 14-day backfill on today's facts ("worked out afterwards") gives these figures. **Sent: 0. Texts sent: 0.**
+- **The shadow is unchanged by the replica:** 16 to 78 emails a day, 552 over 19 Nov to 2 Dec, 41 on 2 Dec. No automation in Shadow has a text step, so the shadow holds 0 texts.
+- **What the Off ones would match this week** (on the facts held now; Off, so never in the shadow):
+  - 06: 69 people.
+  - 10: 1 person (2 emails, 2 texts).
+  - 13: 408 people (454 emails, 454 texts). This is because Drop In counts as "not Non-Member", as in Patch.
+  - 07: 0 (Drop In is not "Non-Member").
+  - 05, 08, 09, 11, 12, 14, 15, 16 and the not-connected blocks: 0.
 
 ## Matthew's decisions (2 Dec 2026)
 
@@ -42,7 +95,7 @@ Kept as Patch had them and flagged as unconfirmed (CourtReserve's text is silent
 
 ### Old Patch flows not rebuilt (need Peak's OK on offers)
 
-All off; the 2025 ones use the old plan names and an SMS line that no longer exists.
+**Superseded later on 2 Dec 2026: every one below is now built, Off (Draft), as the replica (see "The replica rule" above).** Kept as the record of what the export showed. All off; the 2025 ones use the old plan names and an SMS line that no longer exists.
 
 - **05 Non-Member Pushing Convert to Member:** recurring, SMS and email, off since 26 Jun 2025 (47,341 sent). Trigger and offer unknown: its export stopped partway (open it in Patch's app).
 - **06 Target New Non-Members (Conversion):** a new contact with no membership billing date: email "Pickleball is calling! Will you answer?" a day later, then "Sign-up to enjoy Peak Pickleball's membership perks." 7 days after; no discount (a Visitor vs Member perks table and a JOIN NOW link); leaves when they get a billing date.
@@ -149,4 +202,5 @@ All five were decided on 2 Dec 2026 (see "Matthew's decisions" above). Still to 
 - Verified (2 Dec): the Flex and Student plan text and prices, and every plan's "suspend 10 days past due", from CourtReserve's membership-type list in the 2 Dec nightly pull. The failed-payment rule was checked against the 2 Dec member snapshot and the transactions store (counts only): 140 suspended accounts, 22 of them on paid plans (Starter 13, Play 6, Senior Play 2, Unlimited 1; the other 118 are Drop In, FREE or corporate and are never sent the payment email); 24 unpaid dues charges since October, 22 of them on active plans waiting for their charge (CourtReserve bills a day before the due date), so an unpaid charge alone is not treated as a failed payment.
 - ~~Unresolved: the trigger timings are inferred from Patch's sends~~ (2 Dec, later): the triggers, waits, filters and words are now read from Patch's own automation settings (the 2 Dec read-only export), not inferred.
 - Verified (2 Dec, later): every price in the welcomes against CourtReserve's membership-type list in the 2 Dec nightly pull (the conflicts are in the table above); the Drop In "You're in!" trigger against the 2 Dec member snapshot (counts only: 251 of 252 Drop In accounts opened since 1 Nov have the plan start on the account's first day); the birthday split against the same snapshot (counts only: 13,981 active Drop In accounts, 18 Non-Member Corporate, 2 Non-member Family, 1,214 with no plan); the PPU class names against the event-registration store ("Peak Pickleball University • 101 (Dinking/Dropping/Resetting)", "• 102 (Serves & Returns)", category "Peak Pickleball University / Classes"). The shadow's 19 Nov birthday count (27) against Patch's own sends that day (26).
+- Verified (2 Dec, the replica): every Patch name, trigger, wait, split, exit and word of 05 to 16 is from the export's FLOW-DIGEST (Peak's own copy only, no member data); 05's figures are from Patch's list (the export of 05 itself stopped partway). Not verified, flagged in the Notes: every offer (10/15/20% off, the free court on renewal: "Patch's offer; Peak to confirm before use"); the 2025 Visitor vs Member perks tables; what each Patch smartlink pointed to; 10's At-Risk cut-off (ours, 120 days).
 - Unresolved: Patch's "next_event_type = Intro to Pickleball" is not a CourtReserve category name; ours uses the "Learn to Play Pickleball" category, which holds Peak's free Intro classes. The billing minimum's unit (cents) is a reading of a number, not a statement from Patch. Whether "$12 per hour court fee" for Drop In is per person.

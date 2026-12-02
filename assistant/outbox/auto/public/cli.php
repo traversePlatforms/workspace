@@ -72,7 +72,7 @@ if ($cmd === 'backfill') {
 }
 if ($cmd === 'daily') {
     $W = oaWs((string) ($a[2] ?? '')); if (!$W) { fwrite(STDERR, "no such workspace\n"); exit(2); }
-    foreach (oaDaily($W, max(1, min(60, (int) ($a[3] ?? 14)))) as $d) { echo $d['day'], !empty($d['none']) ? ' (no run)' : (!empty($d['late']) ? ' (worked out afterwards)' : ''), "\n"; foreach ((array) ($d['per'] ?? []) as $k => $x) echo '  ', str_pad($k, 26), ' would ', $x['would'], ', left out ', $x['out'], isset($x['theirs']) ? ', old system sent ' . $x['theirs'] : '', "\n"; }
+    foreach (oaDaily($W, max(1, min(60, (int) ($a[3] ?? 14)))) as $d) { echo $d['day'], !empty($d['none']) ? ' (no run)' : (!empty($d['late']) ? ' (worked out afterwards)' : ''), "\n"; foreach ((array) ($d['per'] ?? []) as $k => $x) echo '  ', str_pad($k, 26), ' would ', $x['would'], !empty($x['texts']) ? ', texts ' . $x['texts'] . ' (wait for texting)' : '', ', left out ', $x['out'], isset($x['theirs']) ? ', old system sent ' . $x['theirs'] : '', "\n"; }
     exit(0);
 }
 if ($cmd === 'adduser') {

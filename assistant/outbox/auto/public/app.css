@@ -472,3 +472,11 @@ table.t th.num,table.t td.num{text-align:right}
 .wsel{max-width:260px;text-overflow:ellipsis}
 @media (max-width:520px){.ws small{display:none}.wsel{max-width:38vw}.who span{display:none}header{gap:8px;padding:0 12px}}
 .facts dd.notes{white-space:pre-line}
+/* 2 Dec 2026: Peak's Patch replica: Patch's list headers, text steps, blocks not connected in Patch */
+table.lt .grp .gsub,table.t .grp .gsub{font-weight:400;color:var(--soft);margin-left:6px}
+table.t tr.grp td{padding:14px 8px 4px;font-size:12px;font-weight:600;border-bottom:1px solid var(--line)}
+.pcards li.pgrp{list-style:none;margin:14px 2px 6px;font-size:12.5px}
+.pcards li.pgrp small{display:block;color:var(--soft);font-weight:400}
+.pillk.unw{background:transparent;border:1px dashed var(--line);color:var(--soft)}
+.msg.unw,.msg.sms{border-style:dashed}
+.msg .smsb{white-space:pre-line;font-size:13px;color:var(--soft)}

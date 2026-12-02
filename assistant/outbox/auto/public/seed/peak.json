@@ -1,5 +1,5 @@
 {
- "note": "Peak Pickleball. 1 Dec 2026: Peak (Tyler) is cancelling Patch Retention and Matthew rebuilds its emails here (Matthew: \"They want us to recreate it ... pull what we need and cancel it for them. And then start working on the rebuild\"). Brand kit from Cammie's Peak Pickleball Branding Package; logo = the brand kit's Logo Fit Black, resized only. Every automation starts in SHADOW (nothing sends) with Patch's own words as DRAFT placeholders: approval stays blocked until Cammie's redesign replaces them. Not rebuilt (they mainly caused opt-outs): the 2025 monthly Drop In nudge and the birthday texts. Texts: later (no text sender exists). Live workspaces take this with `php cli.php rebuild peak peak`. 2 Dec 2026, Matthew's decisions: birthdays stay spread over the birth month, in two branches as Patch's Birthday Email had (members on a paid plan: 50% off gear; no paid plan: 50% off Open Play for you + a friend); plan welcomes go on new plans and plan changes; new welcomes for Flex and Student; a new \"Your payment didn't go through\" email for a paid plan suspended for a failed payment (those members are left out of the win-back); service emails (the free-class reminder, the plan welcomes, the payment email) go to everyone involved, promotional ones need marketing consent. 2 Dec 2026 (later), matched to Patch's real flows from the read-only export: Patch's own words in every email it sent, its timings (2 hours after a plan starts, a check-in to Intro, or a 3rd check-in; the class reminder at 5 pm the day before), the birthday split exactly as Patch's filters, and the PPU 101/102 journey Patch wrote but never wired, added as new Shadow drafts. Prices are CourtReserve's where its plan text disagrees with Patch (each automation's notes say which).",
+ "note": "Peak Pickleball. 1 Dec 2026: Peak (Tyler) is cancelling Patch Retention and Matthew rebuilds its emails here (Matthew: \"They want us to recreate it ... pull what we need and cancel it for them. And then start working on the rebuild\"). Brand kit from Cammie's Peak Pickleball Branding Package; logo = the brand kit's Logo Fit Black, resized only. Every automation starts in SHADOW (nothing sends) with Patch's own words as DRAFT placeholders: approval stays blocked until Cammie's redesign replaces them. Not rebuilt (it mainly caused opt-outs): the 2025 monthly Drop In nudge. Live workspaces take this with `php cli.php rebuild peak peak`. 2 Dec 2026, Matthew's decisions: birthdays stay spread over the birth month, in two branches as Patch's Birthday Email had (members on a paid plan: 50% off gear; no paid plan: 50% off Open Play for you + a friend); plan welcomes go on new plans and plan changes; new welcomes for Flex and Student; a new \"Your payment didn't go through\" email for a paid plan suspended for a failed payment (those members are left out of the win-back); service emails (the free-class reminder, the plan welcomes, the payment email) go to everyone involved, promotional ones need marketing consent. 2 Dec 2026 (later), matched to Patch's real flows from the read-only export: Patch's own words in every email it sent, its timings (2 hours after a plan starts, a check-in to Intro, or a 3rd check-in; the class reminder at 5 pm the day before), the birthday split exactly as Patch's filters, and the PPU 101/102 journey Patch wrote but never wired, added as new Shadow drafts. Prices are CourtReserve's where its plan text disagrees with Patch (each automation's notes say which). 2 Dec 2026 (replica): Matthew wants Patch's whole list mirrored one-to-one; Patch's 05-16 added Off (Draft), with Patch's texts as text steps that wait for texting; unconnected Patch blocks kept, not connected; our additions labelled \"Added by us (not in Patch)\".",
  "workspace": {
   "id": "peak",
   "name": "Peak Pickleball",
@@ -64,7 +64,7 @@
     "plan_name": "Peak Play"
    }
   ],
-  "note": "Peak is cancelling Patch Retention (Tyler, 1 Dec 2026), and Outbox rebuilds its emails. Everything here runs in SHADOW: it works out who each email would go to, and sends nothing. Words marked DRAFT are Patch's, kept until Cammie's redesign replaces them.",
+  "note": "Peak is cancelling Patch Retention (Tyler, 1 Dec 2026), and Outbox rebuilds it as a replica of Patch's own list (Matthew, 2 Dec 2026: \"should really just be a replica of Patch Retention and their flow chart and processes, and we can make whatever changes we need along the way\"). Patch's 16 come first, in Patch's order and names; then what we added. The four Peak was sending until Nov 2026 run in SHADOW (works out who each email would go to, sends nothing); the rest are Off (Draft), as in Patch. Texts wait for texting to be set up and never send. Words marked DRAFT are Patch's, kept until Cammie's redesign replaces them.",
   "checklist": [
    {
     "group": "Before anything sends",
@@ -87,6 +87,104 @@
      "Peak to confirm the prices where Patch's emails and CourtReserve's plan text disagree (each welcome's notes list them).",
      "A last export of unsubscribes, bounces and complaints on the day Patch is switched off (the 1 Dec export is already loaded)."
     ]
+   }
+  ],
+  "patchList": [
+   {
+    "no": "01",
+    "name": "Birthday Email",
+    "patch": "Off in Patch. Recurring, texts + email; last ran 19 Nov 2026; 18,038 sent",
+    "here": "Shadow (Peak was sending it until Nov 2026)"
+   },
+   {
+    "no": "02",
+    "name": "PPU PIPELINE",
+    "patch": "Off in Patch. Recurring, email; last ran 2 Nov 2026; 1,342 sent",
+    "here": "Shadow (Peak was sending it until Nov 2026)"
+   },
+   {
+    "no": "03",
+    "name": "Google Review",
+    "patch": "Off in Patch. Triggered, texts + email; last ran 2 Nov 2026; 4,326 sent",
+    "here": "Shadow (Peak was sending it until Nov 2026)"
+   },
+   {
+    "no": "04",
+    "name": "Membership Create",
+    "patch": "Off in Patch. Triggered, email; last ran 2 Nov 2026; 2,357 sent",
+    "here": "Shadow (Peak was sending it until Nov 2026)"
+   },
+   {
+    "no": "05",
+    "name": "Non-Member Pushing Convert to Member",
+    "patch": "Off in Patch. Recurring, texts + email; stopped 26 Jun 2025; 47,341 sent, 0 clicks. Not exported",
+    "here": "Placeholder: open it in Patch before it closes"
+   },
+   {
+    "no": "06",
+    "name": "Target New Non-Members (Conversion)",
+    "patch": "Off in Patch. Triggered, email; last ran 25 Jul 2025; 6,506 sent",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "07",
+    "name": "Non-Member Reengagement",
+    "patch": "Off in Patch. Recurring, texts + email; last ran 25 Jul 2025; 16,710 sent",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "08",
+    "name": "PEAK QR Code Automation",
+    "patch": "Off in Patch. Triggered, texts; tested once 16 Sep 2026",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "09",
+    "name": "test",
+    "patch": "Off in Patch. Triggered, texts; never ran",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "10",
+    "name": "Non-Member At-Risk/Lost Winback Campaign",
+    "patch": "Off in Patch. Triggered, texts + email; last ran 25 Jul 2025; 6,837 sent",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "11",
+    "name": "New Paid Membership Welcome",
+    "patch": "Off in Patch. Triggered, email; last ran 24 Jul 2025; 274 sent. Superseded by 04",
+    "here": "Off (Draft): superseded by 04"
+   },
+   {
+    "no": "12",
+    "name": "Expired Membership Winback",
+    "patch": "Off in Patch. Triggered, texts + email; last ran 25 Jul 2025; 2,653 sent",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "13",
+    "name": "Member Recapture (check-in)",
+    "patch": "Off in Patch. Recurring, texts + email; never sent",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "14",
+    "name": "Intro Automation",
+    "patch": "Off in Patch. Triggered, texts; never ran (placeholder copy)",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "15",
+    "name": "101 People Automation (copy)",
+    "patch": "Off in Patch. Triggered, texts; never ran (placeholder copy)",
+    "here": "Off (Draft), as in Patch"
+   },
+   {
+    "no": "16",
+    "name": "Instructor Reminders",
+    "patch": "Off in Patch. Empty (a name only)",
+    "here": "Off (Draft), as in Patch"
    }
   ]
  },
@@ -160,7 +258,12 @@
       ]
      }
     ],
-    "notes": "Patch (export 2 Dec 2026), Birthday Email, daily at 11:00: \"Member Birthday\" = birthday today AND membership is not Non-Member, Non-Member Corporate, Partner Non-Member or Non-member Family AND not empty. Split here exactly that way, on the CourtReserve plan name. Note: by that filter Peak Drop In counts as a member (Peak's plans were renamed in Jul 2025 and Patch's filter was not), so Drop In accounts get this gear email, as they did in Patch. Kept: Matthew's spread over the birth month (Patch sent on the birthday itself); staff and test accounts left out."
+    "notes": "Patch (export 2 Dec 2026), Birthday Email, daily at 11:00: \"Member Birthday\" = birthday today AND membership is not Non-Member, Non-Member Corporate, Partner Non-Member or Non-member Family AND not empty. Split here exactly that way, on the CourtReserve plan name. Note: by that filter Peak Drop In counts as a member (Peak's plans were renamed in Jul 2025 and Patch's filter was not), so Drop In accounts get this gear email, as they did in Patch. Kept: Matthew's spread over the birth month (Patch sent on the birthday itself); staff and test accounts left out.",
+    "origin": {
+     "src": "patch",
+     "no": "01",
+     "part": "Member Birthday branch"
+    }
    }
   },
   {
@@ -227,7 +330,513 @@
       ]
      }
     ],
-    "notes": "Patch (export 2 Dec 2026), Birthday Email, daily at 11:00: \"Non-Member Birthday\" = birthday today AND membership contains \"Non-Member\". Split here exactly that way, on the CourtReserve plan name (today: Non-Member Corporate and Non-member Family). Kept: Matthew's spread over the birth month (Patch sent on the birthday itself)."
+    "notes": "Patch (export 2 Dec 2026), Birthday Email, daily at 11:00: \"Non-Member Birthday\" = birthday today AND membership contains \"Non-Member\". Split here exactly that way, on the CourtReserve plan name (today: Non-Member Corporate and Non-member Family). Kept: Matthew's spread over the birth month (Patch sent on the birthday itself).",
+    "origin": {
+     "src": "patch",
+     "no": "01",
+     "part": "Non-Member Birthday branch"
+    }
+   }
+  },
+  {
+   "id": "patch-01-not-connected",
+   "state": "Draft",
+   "template": {
+    "name": "Birthday texts (not connected in Patch)",
+    "desc": "Two birthday texts with no path to a trigger in Patch's Birthday Email",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "none"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch's Birthday Email (01) holds two text blocks with no path: nothing triggers them (they last sent in Jul 2025, when they were still wired). Kept here as Patch has them, not connected. Patch's offer; Peak to confirm before use. (you and 3 friends 50% off the next court rental). Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "01",
+     "part": "Not connected in Patch"
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Birthday text (not connected in Patch; sent 623 until Jul 2025)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "{first_name}, you have a birthday coming up!\n\nTo help you celebrate, we would like to give you and your 3 best Pickle-friends 50% off your next court rental!"
+       }
+      ],
+      "unwired": true
+     },
+     {
+      "id": "s2",
+      "label": "Birthday text (not connected in Patch; sent 2,480 until Jul 2025)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "{first_name}, you have a birthday coming up!\n\nTo help you celebrate, we would like to give you and your 3 best Pickle-friends 50% off your next court rental!"
+       }
+      ],
+      "unwired": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "free-class-reminder",
+   "template": {
+    "name": "Free class: reminder",
+    "desc": "Booked the free Intro (Learn to Play) class: 5 pm the day before (as Patch)",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "class_booked",
+     "category": "Learn to Play"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "class",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Reminder",
+      "when": {
+       "rel": "before",
+       "days": 1,
+       "hour": 17
+      },
+      "service": true,
+      "subject": "Your Free Intro to Pickleball Class is tomorrow!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Your Free Pickleball Class is just around the corner"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nThis is a quick reminder that you’re signed up for our Free Intro to Pickleball Class. When: tomorrow at {class_time}. We’re excited to get you started!\n\nWhat to Expect\n• A fun, beginner-friendly introduction to pickleball\n• Basic rules, scoring, and court positioning\n• Hands-on coaching to help you hit your first shots with confidence\n• A chance to meet other new players just like you\n\nWhere to Go\nWhen you arrive, please scan your phone at the front counter using the CourtReserve app to check in. After check-in, our staff will direct you to the correct court.\n\nWhat to Bring\n• Comfortable athletic clothing\n• Court shoes or sneakers\n• A paddle if you have one (loaner paddles are available)\n• A water bottle\n\nQuick Tip\nPlease download the CourtReserve app ahead of time and make sure your profile is set up — this makes check-in quick and easy.\n\nWe can’t wait to welcome you to pickleball. See you tomorrow!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ]
+     }
+    ],
+    "notes": "Patch (export 2 Dec 2026): daily at 5 pm, to contacts whose next event is tomorrow and of type \"Intro to Pickleball\". Ours: anyone booked on a CourtReserve \"Learn to Play\" class tomorrow (that category holds Peak's free Intro classes). Patch's \"When: {next_event_date}\" is \"tomorrow at {class_time}\" here.",
+    "origin": {
+     "src": "patch",
+     "no": "02",
+     "part": "Daily 5 PM reminders: Intro"
+    }
+   }
+  },
+  {
+   "id": "free-class-follow-up",
+   "template": {
+    "name": "Free class: Unlock your Starter",
+    "desc": "Checked in to the free Intro (Learn to Play) class: 2 hours later (as Patch; stops if they join)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "class_attended",
+     "category": "Learn to Play",
+     "fromCheckin": true
+    },
+    "audience": {
+     "plans": "free",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [
+     "paid_plan"
+    ],
+    "once": "anchor",
+    "compareKey": "class-followup",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Unlock Starter",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "hours": 2
+      },
+      "service": false,
+      "subject": "Congrats on completing Intro! Unlock your Starter Membership 🎉",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). One change: $7 an hour (CourtReserve's Starter plan text); Patch said $6. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Welcome to the game: your Peak Starter offer is waiting"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nCongratulations on completing your Intro to Pickleball Class — you’ve taken your first big step into the game! Now it’s time to build on those skills and keep the fun going.\n\nExclusive Offer: Peak Starter Membership\nThe Peak Starter Membership is available only to players who complete our Intro class. It includes:\n• 2 free punches for Peak Pickleball University 101 & 102\n• Play for just $7/hour on the courts\n• Priority booking up to 7 days in advance\n• Option to add family members through our Family Plan\n• Military discount available\n\n👉 To claim your Starter Membership, stop by the front counter or call us within 48 hours. Just give us your name and let us know you completed Intro — we’ll get you set up!\n\nStay Connected\nJoin our Peak Pickleball Starter Community on Facebook to connect with other new players, find open plays, and stay up to date on events:"
+       },
+       {
+        "t": "button",
+        "label": "👉 Join Here",
+        "link": "https://www.facebook.com/groups/824012599966242"
+       },
+       {
+        "t": "text",
+        "v": "Try Guided Open Play\nWant more practice with a little extra support? Guided Open Play is a special session designed for newer players to gain confidence, play matches, and keep learning with gentle guidance along the way. It’s the perfect bridge from classes to regular open play.\n\nWe’re excited to see you keep building your pickleball journey — this is just the beginning!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ]
+     }
+    ],
+    "notes": "Patch (export 2 Dec 2026): when a contact's last check-in type became \"Intro to Pickleball\", wait 2 hours, then this email. Price: Patch said \"$6/hour\"; CourtReserve's Peak Starter plan text (2 Dec 2026 pull) says $7 per hour, so the email says $7; confirm with Peak. Ours also leaves out anyone already on a paid plan and stops if they join in the 2 hours (Patch had no such filter).",
+    "origin": {
+     "src": "patch",
+     "no": "02",
+     "part": "Intro Follow Up"
+    }
+   }
+  },
+  {
+   "id": "patch-02-not-connected",
+   "state": "Draft",
+   "template": {
+    "name": "PPU PIPELINE: blocks not connected in Patch",
+    "desc": "Four PPU 101/102 emails Patch wrote but never connected, and the 101/102 branches that lead nowhere",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "none"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "As Patch has them in PPU PIPELINE (02): the daily 5 pm run also selects \"PPU 101 contacts\" (next event type and last check-in type have \"Peak Pickleball University\") and \"PPU 102 contacts\" (next event name has 102, tomorrow), but no email is attached to either; the \"101 Follow Up\" and \"102 Follow Up\" triggers wait 12 hours and then stop. These four finished emails sit unconnected. Our own wired copies are under \"Added by us\" (PPU 101/102 reminder and what's next), marked new: never sent by Patch.",
+    "origin": {
+     "src": "patch",
+     "no": "02",
+     "part": "Not connected in Patch"
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Reminder: PPU 101 (not connected in Patch)",
+      "when": {
+       "rel": "before",
+       "days": 1,
+       "hour": 17
+      },
+      "service": true,
+      "subject": "Reminder: Your PPU 101 Class is tomorrow!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Get ready: Dinking, Dropping & Resetting starts tomorrow"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nThis is a reminder that you’re registered for PPU 101: Dinking, Dropping & Resetting. When: tomorrow at {class_time}.\n\nWhat to Expect\n• Learn the dink — soft, strategic shots to control the kitchen\n• Master the drop shot to neutralize your opponents and move forward\n• Practice resets to slow down rallies and regain control\n\nWhere to Go\nPlease scan your phone at the front counter using the CourtReserve app to check in. Once you’ve checked in, our staff can direct you to the correct court.\n\nWhat to Bring\n• Athletic clothing and court shoes\n• Paddle (loaners available if needed)\n• Water bottle\n\nNext Step\nAfter 101, the natural next step is PPU 102 — keep an eye out for those classes!"
+       },
+       {
+        "t": "button",
+        "label": "View Upcoming 102 Classes Here",
+        "link": "https://app.courtreserve.com/Online/Events/List/11811/PH9MXCRBS811811"
+       },
+       {
+        "t": "text",
+        "v": "We’re excited to see you on the court tomorrow!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ],
+      "unwired": true
+     },
+     {
+      "id": "s2",
+      "label": "Great work in 101 (not connected in Patch)",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "hours": 2
+      },
+      "service": false,
+      "subject": "Great work in 101 — here’s what’s next!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Keep building: From PPU 101 to 102 and beyond"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nGreat job completing PPU 101: Dinking, Dropping & Resetting! You’re building a strong foundation, and now it’s time to keep going.\n\nNext Step: PPU 102\nTake the next class in the series to sharpen your skills and keep improving."
+       },
+       {
+        "t": "button",
+        "label": "👉 View All Upcoming 102 Classes",
+        "link": "https://app.courtreserve.com/Online/Events/List/11811/PH9MXCRBS811811"
+       },
+       {
+        "t": "text",
+        "v": "Guided Open Play\nOne of the best ways to grow after 101 is through Guided Open Play. These sessions are designed for newer players — you’ll play real games, get coaching, and learn in a supportive environment."
+       },
+       {
+        "t": "button",
+        "label": "👉 View All Guided Open Play Sessions",
+        "link": "https://app.courtreserve.com/Online/Events/List/11811/HPD4A9BCX711811"
+       },
+       {
+        "t": "text",
+        "v": "Stay Connected\nJoin our Peak Pickleball Starter Community on Facebook. Instructors and leaders post there regularly about Guided Open Plays and beginner-friendly events — it’s the easiest way to stay plugged in."
+       },
+       {
+        "t": "button",
+        "label": "Peak Pickleball Starter Community on Facebook",
+        "link": "https://www.facebook.com/groups/824012599966242"
+       },
+       {
+        "t": "text",
+        "v": "Other Classes to Explore\nReady for more focused training? Check out these upcoming options:\n🎯 Focused Drilling with the Pros – Nick & Alli\n⚡ Bootcamp with Alli Hazrati\n🎨 The Art Series — Drive, Reset, Dink & Drop"
+       },
+       {
+        "t": "button",
+        "label": "👉 Check out all of our available classes here!",
+        "link": "https://app.courtreserve.com/Online/Events/List/11811/WF1ZXMT7OM11811"
+       },
+       {
+        "t": "text",
+        "v": "Keep the momentum going — the more you play, the faster you’ll improve. We’ll see you back on the courts soon!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ],
+      "unwired": true
+     },
+     {
+      "id": "s3",
+      "label": "Reminder: PPU 102 (not connected in Patch)",
+      "when": {
+       "rel": "before",
+       "days": 1,
+       "hour": 17
+      },
+      "service": true,
+      "subject": "Reminder: Your PPU 102 Class is tomorrow!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Get ready: Advanced Drops & Drives at PPU 102"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nThis is a reminder that you’re registered for PPU 102. When: tomorrow at {class_time}\n\nWhat to Expect\n• Build on the foundation from 101\n• Sharpen your drops, drives, and transition game\n• Learn how to apply resets and dinks in faster rallies\n• Gain confidence moving from drills into live point play\n\nWhere to Go\nPlease scan your phone at the front counter using the CourtReserve app to check in. Once you’ve checked in, our staff can direct you to the correct court.\n\nWhat to Bring\n• Athletic clothing and court shoes\n• Paddle (loaners available if needed)\n• Water bottle\n\nNext Step\nAfter 102, the next big step is Guided Open Play, where you’ll take what you’ve learned and put it into live games with coaching support.\n\nWe’re excited to see you on the court tomorrow!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ],
+      "unwired": true
+     },
+     {
+      "id": "s4",
+      "label": "Great work in 102 (not connected in Patch)",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "hours": 2
+      },
+      "service": false,
+      "subject": "Great work in 102 — now it’s time to play!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Keep building: From PPU 101 to 102 and beyond"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nCongrats on completing PPU 102: Serve, Return & Game Play! You’ve built the foundation — now it’s time to take those skills into live matches.\n\nNext Step: Guided Open Play\nGuided Open Play is designed for players like you who’ve completed Intro, 101, and 102. You’ll:\n• Play real games with other developing players\n• Get feedback and coaching from our instructors\n• Build confidence transitioning into open play"
+       },
+       {
+        "t": "button",
+        "label": "👉 View All Guided Open Play Sessions",
+        "link": "https://app.courtreserve.com/Online/Events/List/11811/HPD4A9BCX711811"
+       },
+       {
+        "t": "text",
+        "v": "Stay Connected\nJoin our Peak Pickleball Starter Community on Facebook. Instructors and leaders post there regularly about Guided Open Plays and other beginner-friendly events."
+       },
+       {
+        "t": "button",
+        "label": "Peak Pickleball Starter Community on Facebook",
+        "link": "https://www.facebook.com/groups/824012599966242"
+       },
+       {
+        "t": "text",
+        "v": "Other Classes to Explore\nLooking for more growth opportunities? Try:\n🎯 Focused Drilling with the Pros – Nick & Alli\n⚡ Bootcamp with Alli Hazrati\n🎨 The Art Series — Drive, Reset, Dink & Drop"
+       },
+       {
+        "t": "button",
+        "label": "👉 Check out all of our available classes here!",
+        "link": "https://app.courtreserve.com/Online/Events/List/11811/WF1ZXMT7OM11811"
+       },
+       {
+        "t": "text",
+        "v": "Your journey doesn’t stop here — the more you play, the faster you’ll improve. See you back on the courts soon!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ],
+      "unwired": true
+     }
+    ]
    }
   },
   {
@@ -291,7 +900,161 @@
       ]
      }
     ],
-    "notes": "Patch (export 2 Dec 2026): triggered on a contact's 3rd check-in, once per contact; waited 2 hours; then this email. The review link is Peak's Google Maps review page (the same place as in the export, whose copy of the URL was partly redacted)."
+    "notes": "Patch (export 2 Dec 2026): triggered on a contact's 3rd check-in, once per contact; waited 2 hours; then this email. The review link is Peak's Google Maps review page (the same place as in the export, whose copy of the URL was partly redacted).",
+    "origin": {
+     "src": "patch",
+     "no": "03",
+     "part": ""
+    }
+   }
+  },
+  {
+   "id": "patch-03-not-connected",
+   "state": "Draft",
+   "template": {
+    "name": "Google review text (not connected in Patch)",
+    "desc": "A review-ask text with no path to the trigger in Patch's Google Review",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "none"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch's Google Review (03) holds a text review ask with no path (it sent 1,685 texts until Jul 2025, when it was still wired). Its link was a Patch smartlink to Peak's Google review page. Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "03",
+     "part": "Not connected in Patch"
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Review text (not connected in Patch; sent 1,685 until Jul 2025)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "hours": 2
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "{first_name}, thanks for playing on our courts today.\n\nWe'd love to hear how few unforced-errors you made!\nClick the link to give us a 5.0 Google review: [LINK: Peak's Google review page (a Patch smartlink)]"
+       }
+      ],
+      "unwired": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "new-free-account",
+   "template": {
+    "name": "Drop In welcome: You're in!",
+    "desc": "A new account on Peak Drop In: 2 hours after it starts (as Patch's Drop In welcome)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "plan_start",
+     "plan": "drop in",
+     "unpaid": true,
+     "newAccount": true
+    },
+    "audience": {
+     "plans": "free",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "ever",
+    "compareKey": "new-account",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Welcome",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "hours": 2
+      },
+      "service": false,
+      "subject": "You’re in! Drop in & play pickleball whenever it works for you",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). One change: $12 an hour (CourtReserve's Drop In plan text); Patch said $10 per person per hour. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Welcome to Peak Drop-In — Let’s get you on court!"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nWelcome to your Peak Drop-In Membership! Here’s what you need to know to get started:\n\n1. Download the CourtReserve app\nThe easiest way to book courts and manage your reservations. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Pricing\nDrop in for just $12 per person per hour. Balls are on every court, and we’ve got free loaner paddles if you need one."
+       },
+       {
+        "t": "button",
+        "label": "👉 Check out our other membership options here!",
+        "link": "https://peakpickleball.us"
+       },
+       {
+        "t": "text",
+        "v": "3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n👉 No check-in = no court access.\n\n4. Reservation etiquette\n• Cancel at least 4 hours in advance to avoid fees.\n• Reservations must accurately list all players — missing players will still be charged.\n• You may play with more than 4, but everyone must be registered and will be charged.\n\n5. Community connection\nJoin the Peak Pickleball Starter Community on Facebook for open play updates, guided sessions, and events."
+       },
+       {
+        "t": "button",
+        "label": "Peak Pickleball Starter Community on Facebook",
+        "link": "https://www.facebook.com/groups/824012599966242"
+       },
+       {
+        "t": "text",
+        "v": "We’re so glad you’re here — see you on the courts!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ]
+     }
+    ],
+    "notes": "Patch (export 2 Dec 2026): \"You're in!\" is the Peak Drop In membership welcome in Membership Create: on a new contact whose membership is Peak Drop In and started today, wait 2 hours, send. Ours: a Peak Drop In plan that started the same day the CourtReserve account was opened (CourtReserve gives both dates; 251 of the 252 Drop In accounts opened since 1 Nov 2026 have them on the same day). Price conflict: Patch said \"$10 per person per hour\"; CourtReserve's Peak Drop In plan text (2 Dec 2026 pull) says \"$12 per hour court fee\" (it does not say per person). The email says $12 per person per hour. Confirm with Peak before anything sends. Promotional (needs marketing consent): Matthew's decision 5.",
+    "origin": {
+     "src": "patch",
+     "no": "04",
+     "part": "Peak Drop In"
+    }
    }
   },
   {
@@ -388,7 +1151,12 @@
       ]
      }
     ],
-    "notes": "Price conflict: Patch said \"Play for only $6 per hour\"; CourtReserve's Peak Starter plan text (2 Dec 2026 pull) says $7 per hour. The email says $7. Confirm with Peak before anything sends. Patch's \"$399/year\" is not in CourtReserve's text (no annual price set): kept as Patch had it, unconfirmed."
+    "notes": "Price conflict: Patch said \"Play for only $6 per hour\"; CourtReserve's Peak Starter plan text (2 Dec 2026 pull) says $7 per hour. The email says $7. Confirm with Peak before anything sends. Patch's \"$399/year\" is not in CourtReserve's text (no annual price set): kept as Patch had it, unconfirmed.",
+    "origin": {
+     "src": "patch",
+     "no": "04",
+     "part": "Peak Starter"
+    }
    }
   },
   {
@@ -467,7 +1235,12 @@
       ]
      }
     ],
-    "notes": "Price conflicts: Patch said \"$6 per hour\" and \"cancel anytime with 30 days’ notice\"; CourtReserve's Peak Play plan text (2 Dec 2026 pull) says $7 per hour and \"must cancel 15 days in advance\". The email says $7 and 15 days. Confirm with Peak before anything sends. Patch's Play welcome points to the Starter Community Facebook group; kept as Patch had it (the 23 Nov audit had questioned it). Plan match: as the 1 Dec build (the Annual plan too), but no longer the under-18 Family plan (Patch matched the plan name exactly, so it never sent this to a Family plan)."
+    "notes": "Price conflicts: Patch said \"$6 per hour\" and \"cancel anytime with 30 days’ notice\"; CourtReserve's Peak Play plan text (2 Dec 2026 pull) says $7 per hour and \"must cancel 15 days in advance\". The email says $7 and 15 days. Confirm with Peak before anything sends. Patch's Play welcome points to the Starter Community Facebook group; kept as Patch had it (the 23 Nov audit had questioned it). Plan match: as the 1 Dec build (the Annual plan too), but no longer the under-18 Family plan (Patch matched the plan name exactly, so it never sent this to a Family plan).",
+    "origin": {
+     "src": "patch",
+     "no": "04",
+     "part": "Peak Play"
+    }
    }
   },
   {
@@ -537,147 +1310,12 @@
       ]
      }
     ],
-    "notes": "Price conflict: Patch said \"Just $149/month\"; CourtReserve's Peak Unlimited plan text (2 Dec 2026 pull) says $159 per month. The email says $159. Confirm with Peak before anything sends. CourtReserve also says \"must cancel with 15 days written notice\"; Patch's email gave no notice period, so none is added. Plan match: as the 1 Dec build (the Annual plan too), but no longer the under-18 Family plan (Patch matched the plan name exactly, so it never sent this to a Family plan)."
-   }
-  },
-  {
-   "id": "welcome-senior-play",
-   "template": {
-    "name": "Welcome: Peak Senior Play",
-    "desc": "Peak Senior Play starts: 2 hours later (as Patch)",
-    "kind": "opted-in",
-    "purpose": "service",
-    "trigger": {
-     "type": "plan_start",
-     "plan": "senior play",
-     "planNot": "",
-     "changes": true
-    },
-    "audience": {
-     "plans": "paid",
-     "excludeTags": [
-      "staff",
-      "test",
-      "sponsor"
-     ],
-     "consent": true
-    },
-    "exit": [],
-    "once": "anchor",
-    "compareKey": "welcome-senior-play",
-    "steps": [
-     {
-      "id": "s1",
-      "label": "Welcome",
-      "when": {
-       "rel": "after",
-       "days": 0,
-       "hour": -1,
-       "hours": 2
-      },
-      "service": true,
-      "subject": "Welcome to Peak Senior Play — mornings just got better",
-      "pre": "",
-      "blocks": [
-       {
-        "t": "text",
-        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). One change: $6 an hour in Senior Open Play (CourtReserve's Senior Play plan text); Patch said $4. The $10/hour line is Patch's and unconfirmed. Cammie's redesign replaces it.]"
-       },
-       {
-        "t": "text",
-        "h": true,
-        "v": "Stay active, stay connected — your Senior Play membership is live"
-       },
-       {
-        "t": "text",
-        "v": "Hi {first_name},\n\nWelcome to Peak Senior Play — a simple, affordable way for players 55+ to stay active, connect, and enjoy the game together.\n\n1. Download the CourtReserve app\nBook courts, check in with your QR code, and manage everything right from your phone. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Senior Play Benefits\n• Just $29/month\n• Special $6/hour rate during Senior Open Play (8:00 AM – 12:00 PM)\n• Individual court reservations & regular open play sessions: $10/hour\n• Save more with an annual subscription (5% off)\n(Annual plans are non-refundable if canceled)\n\n3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n👉 No check-in = no court access. (Have any issues? Chat with our front desk Player Assistants, they are happy to help.)\n\n4. Reservation etiquette\n• Cancel at least 4 hours in advance to avoid fees\n• Reservations must list all players — missing players will still be charged\n• You may play with more than 4, but everyone must be registered and will be charged\n\nWe’re so glad you’ve joined — mornings at Peak are better with you on the courts!"
-       },
-       {
-        "t": "divider"
-       },
-       {
-        "t": "text",
-        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
-       },
-       {
-        "t": "button",
-        "label": "Check out our Peak deals at Hotel Polaris Here!",
-        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
-       }
-      ]
-     }
-    ],
-    "notes": "Price conflict: Patch said \"Special $4/hour rate during Senior Open Play (8:00 AM – 12:00 PM)\"; CourtReserve's Peak Senior Play plan text (2 Dec 2026 pull) says $6/hour during Senior Open Play (8:00 AM – 12:00 PM only). The email says $6. Confirm with Peak before anything sends. Also to confirm: Patch said \"Individual court reservations & regular open play sessions: $10/hour\"; Senior Play's own text gives no rate for those, and CourtReserve's Drop In plan text says $12 per hour; kept at Patch's $10, unconfirmed."
-   }
-  },
-  {
-   "id": "welcome-senior-unlimited",
-   "template": {
-    "name": "Welcome: Peak Senior Unlimited",
-    "desc": "Peak Senior Unlimited starts: 2 hours later (as Patch)",
-    "kind": "opted-in",
-    "purpose": "service",
-    "trigger": {
-     "type": "plan_start",
-     "plan": "senior unlimited",
-     "planNot": "",
-     "changes": true
-    },
-    "audience": {
-     "plans": "paid",
-     "excludeTags": [
-      "staff",
-      "test",
-      "sponsor"
-     ],
-     "consent": true
-    },
-    "exit": [],
-    "once": "anchor",
-    "compareKey": "welcome-senior-unlimited",
-    "steps": [
-     {
-      "id": "s1",
-      "label": "Welcome",
-      "when": {
-       "rel": "after",
-       "days": 0,
-       "hour": -1,
-       "hours": 2
-      },
-      "service": true,
-      "subject": "Peak Senior Unlimited unlocked: your court time is wide open",
-      "pre": "",
-      "blocks": [
-       {
-        "t": "text",
-        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Three changes, from CourtReserve's plan text: $129 a month (Patch said $119), unlimited play 8:00 AM – 2:00 PM (Patch said to 12:00 PM), and the Drop-In rate of $12 an hour (Patch said $10). Cammie's redesign replaces it.]"
-       },
-       {
-        "t": "text",
-        "h": true,
-        "v": "Unlimited morning pickleball for players 55+ 🎾"
-       },
-       {
-        "t": "text",
-        "v": "Hi {first_name},\n\nWelcome to Peak Senior Unlimited — designed for players 55+ who want all the pickleball they can handle in the mornings.\n\n1. Download the CourtReserve app\nBook courts, check in with your QR code, and manage everything right from your phone. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Senior Unlimited Benefits\n• Unlimited Senior Open Play from 8:00 AM – 2:00 PM\n• Just $129/month — billed month-to-month\n• Individual court reservations & regular open play sessions available at the Drop-In rate of $12/hour\n• Save with an annual subscription (5% off)\n(Annual plans are non-refundable if canceled)\n\n3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n👉 No check-in = no court access. (Have any issues? Chat with our front desk Player Assistants, they are happy to help.)\n\n4. Reservation etiquette\n• Cancel at least 4 hours in advance to avoid fees\n• Reservations must list all players — missing players will still be charged\n• You may play with more than 4, but everyone must be registered and will be charged\n\nWe’re thrilled you’ve joined — mornings at Peak are now yours to enjoy, with no limits!"
-       },
-       {
-        "t": "divider"
-       },
-       {
-        "t": "text",
-        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
-       },
-       {
-        "t": "button",
-        "label": "Check out our Peak deals at Hotel Polaris Here!",
-        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
-       }
-      ]
-     }
-    ],
-    "notes": "Price conflicts: Patch said \"Just $119/month\", \"Unlimited Senior Open Play from 8:00 AM – 12:00 PM\" and \"the Drop-In rate of $10/hour\"; CourtReserve (2 Dec 2026 pull) says $129/month and Unlimited Play 8:00 AM – 2:00 PM only (Senior Unlimited plan text) and $12 per hour (Drop In plan text). The email says $129, 8:00 AM – 2:00 PM and $12. Confirm with Peak before anything sends. CourtReserve also says \"cancel with 30 days' notice\"; Patch's email gave no notice period, so none is added."
+    "notes": "Price conflict: Patch said \"Just $149/month\"; CourtReserve's Peak Unlimited plan text (2 Dec 2026 pull) says $159 per month. The email says $159. Confirm with Peak before anything sends. CourtReserve also says \"must cancel with 15 days written notice\"; Patch's email gave no notice period, so none is added. Plan match: as the 1 Dec build (the Annual plan too), but no longer the under-18 Family plan (Patch matched the plan name exactly, so it never sent this to a Family plan).",
+    "origin": {
+     "src": "patch",
+     "no": "04",
+     "part": "Peak Unlimited"
+    }
    }
   },
   {
@@ -747,7 +1385,2197 @@
       ]
      }
     ],
-    "notes": "No price conflict: $199/month, 2 guest passes a month, 14 days' booking and the tournament line all match CourtReserve's Peak Platinum plan text (2 Dec 2026 pull). Patch's \"cancel anytime with 30 days’ notice\" is not in CourtReserve's text: kept as Patch had it, unconfirmed. Plan match: as the 1 Dec build (the Annual and Founders plan too), but no longer the under-18 Family plan (Patch matched the plan name exactly, so it never sent this to a Family plan)."
+    "notes": "No price conflict: $199/month, 2 guest passes a month, 14 days' booking and the tournament line all match CourtReserve's Peak Platinum plan text (2 Dec 2026 pull). Patch's \"cancel anytime with 30 days’ notice\" is not in CourtReserve's text: kept as Patch had it, unconfirmed. Plan match: as the 1 Dec build (the Annual and Founders plan too), but no longer the under-18 Family plan (Patch matched the plan name exactly, so it never sent this to a Family plan).",
+    "origin": {
+     "src": "patch",
+     "no": "04",
+     "part": "Peak Platinum"
+    }
+   }
+  },
+  {
+   "id": "welcome-senior-play",
+   "template": {
+    "name": "Welcome: Peak Senior Play",
+    "desc": "Peak Senior Play starts: 2 hours later (as Patch)",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "plan_start",
+     "plan": "senior play",
+     "planNot": "",
+     "changes": true
+    },
+    "audience": {
+     "plans": "paid",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "welcome-senior-play",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Welcome",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "hours": 2
+      },
+      "service": true,
+      "subject": "Welcome to Peak Senior Play — mornings just got better",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). One change: $6 an hour in Senior Open Play (CourtReserve's Senior Play plan text); Patch said $4. The $10/hour line is Patch's and unconfirmed. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Stay active, stay connected — your Senior Play membership is live"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nWelcome to Peak Senior Play — a simple, affordable way for players 55+ to stay active, connect, and enjoy the game together.\n\n1. Download the CourtReserve app\nBook courts, check in with your QR code, and manage everything right from your phone. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Senior Play Benefits\n• Just $29/month\n• Special $6/hour rate during Senior Open Play (8:00 AM – 12:00 PM)\n• Individual court reservations & regular open play sessions: $10/hour\n• Save more with an annual subscription (5% off)\n(Annual plans are non-refundable if canceled)\n\n3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n👉 No check-in = no court access. (Have any issues? Chat with our front desk Player Assistants, they are happy to help.)\n\n4. Reservation etiquette\n• Cancel at least 4 hours in advance to avoid fees\n• Reservations must list all players — missing players will still be charged\n• You may play with more than 4, but everyone must be registered and will be charged\n\nWe’re so glad you’ve joined — mornings at Peak are better with you on the courts!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ]
+     }
+    ],
+    "notes": "Price conflict: Patch said \"Special $4/hour rate during Senior Open Play (8:00 AM – 12:00 PM)\"; CourtReserve's Peak Senior Play plan text (2 Dec 2026 pull) says $6/hour during Senior Open Play (8:00 AM – 12:00 PM only). The email says $6. Confirm with Peak before anything sends. Also to confirm: Patch said \"Individual court reservations & regular open play sessions: $10/hour\"; Senior Play's own text gives no rate for those, and CourtReserve's Drop In plan text says $12 per hour; kept at Patch's $10, unconfirmed.",
+    "origin": {
+     "src": "patch",
+     "no": "04",
+     "part": "Peak Senior Play"
+    }
+   }
+  },
+  {
+   "id": "welcome-senior-unlimited",
+   "template": {
+    "name": "Welcome: Peak Senior Unlimited",
+    "desc": "Peak Senior Unlimited starts: 2 hours later (as Patch)",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "plan_start",
+     "plan": "senior unlimited",
+     "planNot": "",
+     "changes": true
+    },
+    "audience": {
+     "plans": "paid",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "welcome-senior-unlimited",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Welcome",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "hours": 2
+      },
+      "service": true,
+      "subject": "Peak Senior Unlimited unlocked: your court time is wide open",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Three changes, from CourtReserve's plan text: $129 a month (Patch said $119), unlimited play 8:00 AM – 2:00 PM (Patch said to 12:00 PM), and the Drop-In rate of $12 an hour (Patch said $10). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Unlimited morning pickleball for players 55+ 🎾"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nWelcome to Peak Senior Unlimited — designed for players 55+ who want all the pickleball they can handle in the mornings.\n\n1. Download the CourtReserve app\nBook courts, check in with your QR code, and manage everything right from your phone. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Senior Unlimited Benefits\n• Unlimited Senior Open Play from 8:00 AM – 2:00 PM\n• Just $129/month — billed month-to-month\n• Individual court reservations & regular open play sessions available at the Drop-In rate of $12/hour\n• Save with an annual subscription (5% off)\n(Annual plans are non-refundable if canceled)\n\n3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n👉 No check-in = no court access. (Have any issues? Chat with our front desk Player Assistants, they are happy to help.)\n\n4. Reservation etiquette\n• Cancel at least 4 hours in advance to avoid fees\n• Reservations must list all players — missing players will still be charged\n• You may play with more than 4, but everyone must be registered and will be charged\n\nWe’re thrilled you’ve joined — mornings at Peak are now yours to enjoy, with no limits!"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris Here!",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ]
+     }
+    ],
+    "notes": "Price conflicts: Patch said \"Just $119/month\", \"Unlimited Senior Open Play from 8:00 AM – 12:00 PM\" and \"the Drop-In rate of $10/hour\"; CourtReserve (2 Dec 2026 pull) says $129/month and Unlimited Play 8:00 AM – 2:00 PM only (Senior Unlimited plan text) and $12 per hour (Drop In plan text). The email says $129, 8:00 AM – 2:00 PM and $12. Confirm with Peak before anything sends. CourtReserve also says \"cancel with 30 days' notice\"; Patch's email gave no notice period, so none is added.",
+    "origin": {
+     "src": "patch",
+     "no": "04",
+     "part": "Peak Senior Unlimited"
+    }
+   }
+  },
+  {
+   "id": "patch-05-convert-to-member",
+   "state": "Draft",
+   "template": {
+    "name": "Non-Member Pushing Convert to Member",
+    "desc": "Not exported: open it in Patch before it closes",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "none"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Not exported: open it in Patch before it closes. Patch's list showed: recurring, texts and email, 47,341 sent (44,327 delivered) to 7,617 contacts, 0 clicks; stopped 26 Jun 2025. Its trigger, filters, waits, offer and words are unknown: it was read on 2 Dec 2026 but saving it stopped partway. Nothing is built here until it is read from Patch's own screens.",
+    "origin": {
+     "src": "patch",
+     "no": "05",
+     "part": ""
+    },
+    "steps": []
+   }
+  },
+  {
+   "id": "patch-06-new-non-members",
+   "state": "Draft",
+   "template": {
+    "name": "Target New Non-Members (Conversion)",
+    "desc": "A new account with no paid plan: an email a day later, another 7 days after that (Patch, off since 25 Jul 2025)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "account_created"
+    },
+    "audience": {
+     "plans": "free",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [
+     "paid_plan"
+    ],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch: a new contact with no next membership billing date (a non-member); wait 1 day, email \"Pickleball is calling! Will you answer?\"; wait 7 more days, email \"Sign-up to enjoy Peak Pickleball's membership perks.\"; leaves when a billing date appears. Here: a new CourtReserve account with no paid plan, 1 day and 8 days after the account opened (quiet hours respected); leaves when they start a paid plan. The Visitor vs Member tables are Patch's 2025 perks; confirm them with Peak. Note: a new account today is usually on Peak Drop In, which also gets \"You're in!\" (04). Off in Patch: Draft here.",
+    "origin": {
+     "src": "patch",
+     "no": "06",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Day 1",
+      "when": {
+       "rel": "after",
+       "days": 1,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "Pickleball is calling! Will you answer?",
+      "pre": "It's time to get back out on the courts.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "JOIN TODAY!\n\nPLAY ON YOUR TERMS!"
+       },
+       {
+        "t": "text",
+        "v": "{first_name}, you have the flexibility to play alongside players of similar skill levels, ensuring maximum enjoyment every time you step onto the court."
+       },
+       {
+        "t": "text",
+        "v": "Stop waiting and start playing!"
+       },
+       {
+        "t": "text",
+        "v": "MEMBERSHIP PERKS:"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — 20% OFF\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "text",
+        "v": "SIGN UP & PLAY!"
+       },
+       {
+        "t": "text",
+        "v": "Being a member not only saves you money but also gives you priority booking on our courts, insider perks, and special offers that make each visit even better.\n\nJoin the our community and make the most of every experience!"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "Day 8",
+      "when": {
+       "rel": "after",
+       "days": 8,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "Sign-up to enjoy Peak Pickleball's membership perks.",
+      "pre": "Come Elevate Your Game!",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "BECOME A MEMBER..."
+       },
+       {
+        "t": "text",
+        "v": "Do you PICKLE more than 3 hours per week? Become a Member to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "CHECK OUT OUR AWESOME PERKS!"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — 20% OFF\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "v": "Membership is a great way to play more and save more. Becoming a member also makes booking the court times you’re looking for easier because members can book five days before visitors.\n\nOur memberships also provide our members with significant benefits such as reduced-price court fees, the ability to book courts days before visitors and non-members, and free use of the ball machine. Membership also includes discounts on leagues, clinics, tournaments, and the pro shop.\n\nAlso, as you consider membership, consider how often you’re playing now or how frequently you would like to play. If you play once per week, become a member and SAVE! The more you play, the more you save!"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "Don't miss out on the Pickle-Savings!"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-07-reengagement",
+   "state": "Draft",
+   "template": {
+    "name": "Non-Member Reengagement",
+    "desc": "Non-members 35, 60 and 90 days after their last visit: an email, then a text 4 days later; 10%, 15%, 20% off (Patch, off since 25 Jul 2025)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "inactive"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true,
+     "planHas": "^non-member$"
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch: daily at 10 am, three parallel checks on contacts whose membership is exactly \"Non-Member\" and whose last ORDER was exactly 35, 60 or 90 days ago; each sends an email at once and a text 4 days later; an order placed meanwhile takes them out. Here: days since the last CourtReserve check-in (orders are not in Outbox's facts; a check-in is the nearest fact), 10 am; a new check-in restarts the count, which takes them out as Patch's order did. The plan name \"Non-Member\" is Peak's 2025 name and almost nobody has it now (non-members are on Peak Drop In): to reach them, set Rules \"Their plan name has\" to \"drop in\". Patch's offer; Peak to confirm before use. (10%, 15%, 20% off the next Open Play, lesson or court, shown at the front desk.) Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "07",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "35 days: email (10% off)",
+      "when": {
+       "rel": "after",
+       "days": 35,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Ready to Elevate Your Game?",
+      "pre": "Ready to Elevate Your Game?",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Hey {first_name}..."
+       },
+       {
+        "t": "text",
+        "v": "WE MISS YOU!"
+       },
+       {
+        "t": "text",
+        "v": "It's been a while since your first clinic or lesson--over 30 days in fact--and we'd love to help you level up your skills and reignite your passion for the game! To show you just how much, we're giving you a discount on your next purchase."
+       },
+       {
+        "t": "text",
+        "v": "10% OFF\n\nYOUR NEXT OPEN PLAY, PRO LESSON, OR\n\nCOURT RESERVATION!"
+       },
+       {
+        "t": "text",
+        "v": "Treat yourself to a session...or a lesson...or a clinic....Our Pro Instructors are here to make sure you have an incredible experience tailored to your goals."
+       },
+       {
+        "t": "button",
+        "label": "BOOK A COURT",
+        "link": "[LINK: BOOK A COURT (a Patch smartlink; where it pointed is not in the export)]"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "35 days + 4: text (10% off)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 39,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "We miss you at Peak Pickleball!\n\nIt's been over a month since you've played pickleball with us.\n\nShow this text to our front desk and get 10% off your next Open Play, Lesson, or Court Reservation."
+       }
+      ]
+     },
+     {
+      "id": "s3",
+      "label": "60 days: email (15% off)",
+      "when": {
+       "rel": "after",
+       "days": 60,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Come back and play. We miss you!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Hi {first_name}..."
+       },
+       {
+        "t": "text",
+        "v": "COME BACK AND PLAY!"
+       },
+       {
+        "t": "text",
+        "v": "It's been a while since your first clinic or lesson --a couple a months in fact-- and we'd love to help you level up your skills and reignite your passion for the game! To show you just how much, we're giving you a discount on your next purchase."
+       },
+       {
+        "t": "text",
+        "v": "15% OFF\n\nYOUR NEXT OPEN PLAY, PRO LESSON\n\nOR\n\nCOURT RESERVATION!"
+       },
+       {
+        "t": "text",
+        "v": "Treat yourself to a session...or a lesson...or a clinic....Our instructors are here to make sure you have an incredible experience tailored to your goals."
+       },
+       {
+        "t": "button",
+        "label": "BOOK A COURT",
+        "link": "[LINK: BOOK A COURT (a Patch smartlink; where it pointed is not in the export)]"
+       }
+      ]
+     },
+     {
+      "id": "s4",
+      "label": "60 days + 4: text (15% off)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 64,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "We miss you at Peak Pickleball!\n\nIt's been over 2 months since you've played pickleball with us.\n\nShow this text to our front desk and get 15% off your next Open Play, Lesson, or Court Reservation."
+       }
+      ]
+     },
+     {
+      "id": "s5",
+      "label": "90 days: email (20% off)",
+      "when": {
+       "rel": "after",
+       "days": 90,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Hey {first_name}! We Miss Seeing You on the Courts!",
+      "pre": "Take Your Game Further with Exclusive Savings 🎾",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Wow, {first_name}..."
+       },
+       {
+        "t": "text",
+        "v": "HOW CAN YOU STAY OFF THE COURTS THIS LONG?"
+       },
+       {
+        "t": "text",
+        "v": "It's been quite a while since your first clinic or lesson --a few months in fact-- and we'd love to help you level up your skills and reignite your passion for the game! To show you just how much, we're giving you a discount on your next purchase."
+       },
+       {
+        "t": "text",
+        "v": "20% OFF\n\nYOUR NEXT OPEN PLAY, PRO LESSON,\n\nOR\n\nCOURT RESERVATION!"
+       },
+       {
+        "t": "text",
+        "v": "Treat yourself to a session...or a lesson...or a clinic....Our Pro Instructors are here to make sure you have an incredible experience tailored to your goals."
+       },
+       {
+        "t": "button",
+        "label": "BOOK A COURT",
+        "link": "[LINK: BOOK A COURT (a Patch smartlink; where it pointed is not in the export)]"
+       }
+      ]
+     },
+     {
+      "id": "s6",
+      "label": "90 days + 4: text (20% off, \"Final Offer\")",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 94,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "We miss you at Peak Pickleball!\n\nIt's been several months since you've played pickleball with us.\n\nShow this text to our front desk and get 20% off your next Open Play, Lesson, or Court Reservation."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-08-qr-code",
+   "state": "Draft",
+   "template": {
+    "name": "PEAK QR Code Automation",
+    "desc": "Someone texts \"PEAK\" (from the QR code): a text with the sign-up link (Patch, tested once 16 Sep 2026)",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "sms_in",
+     "keyword": "PEAK"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": false
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch: an inbound text containing \"PEAK\" (from Peak's QR code); turns texts on for the contact, tags them \"Qr Code\", then texts \"Thank you for your interest! Complete your profile below!\" with a Patch smartlink (where it pointed is not in the export). Sent once, a test on 16 Sep 2026. Here it needs a text number that can receive texts and a text sender; neither exists, so it cannot start. The tag and the texts-on switch have no equivalent yet. Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "08",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Reply text",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1
+      },
+      "service": true,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "Thank you for your interest!\nComplete your profile below!\n[LINK: the QR sign-up page (a Patch smartlink; 08 called it 'complete your profile', 14 and 15 'sign up for Guided Open Play')]"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-09-test",
+   "state": "Draft",
+   "template": {
+    "name": "test",
+    "desc": "A check-in to the Intro class: a text 45 minutes later (Patch, never ran)",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "class_attended",
+     "category": "Learn to Play",
+     "fromCheckin": true
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": false
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch: a check-in to an event named \"Intro\"; wait 45 minutes; text \"Your session ends in 15 minutes\". Never ran. Here: a check-in to a CourtReserve Learn to Play class (Peak's free Intro), 45 minutes later. Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "09",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Text: session ends in 15 minutes",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "minutes": 45
+      },
+      "service": true,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "Your session ends in 15 minutes"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-10-at-risk-lost",
+   "state": "Draft",
+   "template": {
+    "name": "Non-Member At-Risk/Lost Winback Campaign",
+    "desc": "Non-members who stop coming: At-Risk (120 days) and Lost (365 days), a text and an email each time, 15% then 20% off (Patch, off since 25 Jul 2025)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "inactive"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true,
+     "planHas": "non-member"
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch: its own RFM segments (recency, frequency, money spent). At-Risk = a non-member (membership has \"Non-Member\") whose segment moved to At-Risk from Loyal, New or Promising: a text and an email at once (15% off), both again 7 days later (20% off). Lost = moved to Lost: a text and an email at once (15% off), then 4 days later a \"Final Offer\" text and \"Don't you miss pickleball?!\" (20% off). A check-in or order meanwhile takes them out. How ours differs: Outbox has no RFM scores, so it uses the closest CourtReserve fact, days since the last check-in: At-Risk = 120 days (our choice: Patch's At-Risk cut-off is not in the export, and 07 already covers 35, 60 and 90 days), Lost = 365 days (Patch's own setting: \"lost\" after 365 days). It does not look at how often they came or what they spent, and it does not need them to have been Loyal, New or Promising first. A new check-in restarts the count (Patch's exit). 10 am. The plan filter is Patch's (\"Non-Member\" in the plan name: today only the Non-Member Corporate, Partner Non-Member and Non-member Family plans). Patch's offer; Peak to confirm before use. Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "10",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "At-Risk: text (15% off)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 120,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "We noticed you haven't visited Peak Pickleball in a while.\n\nCome back in to dink and drop with us and get 15% off your next reservation!"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "At-Risk: email (15% off)",
+      "when": {
+       "rel": "after",
+       "days": 120,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Peak Pickleball here! We miss you.",
+      "pre": "Come back and play pickleball",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Hey {first_name}!\n\nWHERE HAVE YOU BEEN?"
+       },
+       {
+        "t": "text",
+        "v": "We could never stay off the courts so long! Come back to Peak Pickleball and receive 15% off your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Present this email (screen shot or printed) to receive your one time DISCOUNT on your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Play more than 2 sessions per week? Become a member to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership rate\nBook Courts — 7 Days in Advance\nOpen Play — Membership Rate\nBall machine — 20% OFF\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     },
+     {
+      "id": "s3",
+      "label": "At-Risk + 7 days: text (20% off)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 127,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "The players at Peak Pickleball miss your serve and return.\n\nCome back in to teach them a lesson and get 20% off your next reservation!"
+       }
+      ]
+     },
+     {
+      "id": "s4",
+      "label": "At-Risk + 7 days: email (20% off)",
+      "when": {
+       "rel": "after",
+       "days": 127,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Peak Pickleball here! We miss you.",
+      "pre": "Come back and play pickleball",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "You + Peak The Game is better in Doubles!"
+       },
+       {
+        "t": "text",
+        "v": "We miss partnering on the court with you, {first_name}, so come back to Peak Pickleball and receive 20% off your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Present this email (screen shot or printed) to receive a one time 20% off discount on your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Play more than 2 sessions per week? Become a Member via Court Reserve to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — FREE!\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     },
+     {
+      "id": "s5",
+      "label": "Lost: text (15% off)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 365,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "We noticed you haven't visited Peak Pickleball in a while.\n\nCome back in for open play or book a court and get 15% off your next reservation!"
+       }
+      ]
+     },
+     {
+      "id": "s6",
+      "label": "Lost: email (15% off)",
+      "when": {
+       "rel": "after",
+       "days": 365,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Peak Pickleball here! We really miss you.",
+      "pre": "Come back and play with Peak Pickleball",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Hey, {first_name}!\n\nWE HAVEN'T SEEN YOU IN A LONG TIME."
+       },
+       {
+        "t": "text",
+        "v": "Come back to Peak Pickleball and receive 15% off your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Present this email (screen shot or printed) to receive a one time 15% off discount on your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Play more than 2 sessions per week? Become a Member to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — FREE!\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     },
+     {
+      "id": "s7",
+      "label": "Lost + 4 days: text (20% off, \"Final Offer\")",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 369,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "Don't you miss playing Pickleball?\nWe could never stay off the courts this long!\n\nBook a court or sign-up for our All-Day-Open-Play here at Peak Pickleball and get 20% off your next reservation."
+       }
+      ]
+     },
+     {
+      "id": "s8",
+      "label": "Lost + 4 days: email (20% off)",
+      "when": {
+       "rel": "after",
+       "days": 369,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Don't you miss pickleball?!",
+      "pre": "We are thinking about you",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Don't Forget How to Play Pickleball!"
+       },
+       {
+        "t": "text",
+        "v": "It's been too long, {first_name}.\n\nWe don't want you to forget how to play, so come back to Peak Pickleball and receive 20% off your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Present this email (screen shot or printed) to receive a one time 20% off discount on your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Play more than 2 sessions per week? Become a member via CourtReserve to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rates\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rates\nBall machine — FREE!\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-11-new-paid-welcome",
+   "state": "Draft",
+   "template": {
+    "name": "New Paid Membership Welcome",
+    "desc": "Old 2025 plan names: a welcome at once and another 7 days later. Superseded by 04 Membership Create; left Off",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "plan_start",
+     "plan": "monthly membership|founders unlimited membership|unlimited membership|heroes|partners? monthly membership|student membership|weekday membership"
+    },
+    "audience": {
+     "plans": "paid",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Superseded by 04 Membership Create (the new plan names): built so the list matches Patch, and left Off (Draft); do not start it. Patch: membership changes from Non-Member to one of Peak's 2025 paid plans (Monthly, Founders Unlimited, Unlimited, the Heroes plans, Partner Monthly, Student, Weekday, Unlimited Weekday and their promotions); email at once, a second welcome 7 days later. A duplicate copy of both emails sits in Patch with no trigger: kept here, not connected. Here: a paid plan whose name has one of those words starts (not a change between paid plans). Careful: \"student membership\" also matches today's Peak Student Membership.",
+    "origin": {
+     "src": "patch",
+     "no": "11",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Welcome",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1
+      },
+      "service": true,
+      "subject": "Welcome to the Peak Pickleball Club!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Welcome to Peak Pickleball!"
+       },
+       {
+        "t": "text",
+        "v": "We hope you enjoyed your time on our Championship-sized courts and took advantage of our Peak Pros clinics and pro shop."
+       },
+       {
+        "t": "text",
+        "v": "All-Year Court Access Our facility is open every single day of the week, Sunday to Saturday, from 6am-10pm. You can book a private court online or just drop by during our open play hours."
+       },
+       {
+        "t": "button",
+        "label": "BOOK A COURT",
+        "link": "[LINK: BOOK A COURT (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "Download CourtReserve\n\nEverything we do is run through an app called CourtReserve.\n\nDownload this from your phone's app store and log in. Set Peak Pickleball as your primary organization. You will be able to book courts and register for Peak Pickleball events on the app."
+       },
+       {
+        "t": "text",
+        "v": "REGISTER\n\nCheck out our daily events such as open plays, round robins, and more!\n\nSign up to play or choose \"Reserve\" to see open courts and time slots available to book."
+       },
+       {
+        "t": "text",
+        "v": "Events & Tournaments\n\nKeep an eye on our events calendar for upcoming tournaments, clinics, and social events. There's always something exciting happening on the courts!\n\nMember Perks\n\nAs a member, you get priority court reservations, discounts on clinics and tournaments, and monthly credits to use."
+       },
+       {
+        "t": "text",
+        "v": "...and lots more!\n\nKeep an eye out for more emails from us about all of the amazing benefits you're getting."
+       },
+       {
+        "t": "button",
+        "label": "CHECK OUT OUR WEBSITE",
+        "link": "[LINK: Peak's website (a Patch smartlink)]"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "Day 7 welcome",
+      "when": {
+       "rel": "after",
+       "days": 7,
+       "hour": -1
+      },
+      "service": true,
+      "subject": "Welcome to the Peak Pickleball Club!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Welcome to Peak Pickleball!"
+       },
+       {
+        "t": "text",
+        "v": "It was great to Drop, Drive, and Dink with you!\n\nWe hope you enjoyed your time and can't wait to hear you say \"0-0-2\" again."
+       },
+       {
+        "t": "text",
+        "v": "REGISTER FOR ANOTHER SESSION!"
+       },
+       {
+        "t": "text",
+        "v": "Weekday and Weekend Court Access Our facility is open every single day of the week, Sunday to Saturday, from 6am-10pm. You can book a private court online or just drop by during our open play hours."
+       },
+       {
+        "t": "button",
+        "label": "BOOK A COURT",
+        "link": "[LINK: BOOK A COURT (a Patch smartlink; where it pointed is not in the export)]"
+       }
+      ]
+     },
+     {
+      "id": "s3",
+      "label": "Duplicate welcome (not connected in Patch)",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1
+      },
+      "service": true,
+      "subject": "Welcome to the Peak Pickleball Club!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Welcome to Peak Pickleball!"
+       },
+       {
+        "t": "text",
+        "v": "We hope you enjoyed your time on our Championship-sized courts and took advantage of our Peak Pros clinics and pro shop."
+       },
+       {
+        "t": "text",
+        "v": "All-Year Court Access Our facility is open every single day of the week, Sunday to Saturday, from 6am-10pm. You can book a private court online or just drop by during our open play hours."
+       },
+       {
+        "t": "button",
+        "label": "BOOK A COURT",
+        "link": "[LINK: BOOK A COURT (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "Download CourtReserve\n\nEverything we do is run through an app called CourtReserve.\n\nDownload this from your phone's app store and log in. Set Peak Pickleball as your primary organization. You will be able to book courts and register for Peak Pickleball events on the app."
+       },
+       {
+        "t": "text",
+        "v": "REGISTER\n\nCheck out our daily events such as open plays, round robins, and more!\n\nSign up to play or choose \"Reserve\" to see open courts and time slots available to book."
+       },
+       {
+        "t": "text",
+        "v": "Events & Tournaments\n\nKeep an eye on our events calendar for upcoming tournaments, clinics, and social events. There's always something exciting happening on the courts!\n\nMember Perks\n\nAs a member, you get priority court reservations, discounts on clinics and tournaments, and monthly credits to use."
+       },
+       {
+        "t": "text",
+        "v": "...and lots more!\n\nKeep an eye out for more emails from us about all of the amazing benefits you're getting."
+       },
+       {
+        "t": "button",
+        "label": "CHECK OUT OUR WEBSITE",
+        "link": "[LINK: Peak's website (a Patch smartlink)]"
+       }
+      ],
+      "unwired": true
+     },
+     {
+      "id": "s4",
+      "label": "Duplicate day 7 welcome (not connected in Patch)",
+      "when": {
+       "rel": "after",
+       "days": 7,
+       "hour": -1
+      },
+      "service": true,
+      "subject": "Welcome to the Peak Pickleball Club!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Welcome to Peak Pickleball!"
+       },
+       {
+        "t": "text",
+        "v": "It was great to Drop, Drive, and Dink with you!\n\nWe hope you enjoyed your time and can't wait to hear you say \"0-0-2\" again."
+       },
+       {
+        "t": "text",
+        "v": "REGISTER FOR ANOTHER SESSION!"
+       },
+       {
+        "t": "text",
+        "v": "Weekday and Weekend Court Access Our facility is open every single day of the week, Sunday to Saturday, from 6am-10pm. You can book a private court online or just drop by during our open play hours."
+       },
+       {
+        "t": "button",
+        "label": "BOOK A COURT",
+        "link": "[LINK: BOOK A COURT (a Patch smartlink; where it pointed is not in the export)]"
+       }
+      ],
+      "unwired": true
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-12-expired-winback",
+   "state": "Draft",
+   "template": {
+    "name": "Expired Membership Winback",
+    "desc": "A paid plan ends: a text and an email 7, 17 and 31 days later; the last offers a free court on renewal (Patch, off since 25 Jul 2025)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "plan_ended"
+    },
+    "audience": {
+     "plans": "free",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "exit": [
+     "paid_plan"
+    ],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch: membership status changes from Active to Expired; wait 7 days: a text and an email; 10 more days (day 17): a text and an email; 14 more (day 31): a text and an email offering the next court reservation free if they renew today; leaves when the status is Active again. Here: CourtReserve's membership end date for someone with no paid plan now, 7, 17 and 31 days later at the same time of day (quiet hours respected); leaves when they start a paid plan. A plan suspended for a missed payment has not ended, so those members get \"Your payment didn't go through\" (Added by us) instead. Overlaps our own lapsed-member win-back (Added by us: 36/46/60 days after the last dues); run one or the other. Patch's offer; Peak to confirm before use. (the free court on renewal.) Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "12",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "7 days: text",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 7,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "{first_name}, Before We Can Fix Your Drop, Let's Fix Your Membership!\n\nContact us at (719) 377-4725, and you can once again enjoy 1 of our 24 courts!"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "7 days: email",
+      "when": {
+       "rel": "after",
+       "days": 7,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "Enjoy Peak Pickleball's membership again.",
+      "pre": "We miss you!",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Before We Can Fix Your Drop,\n\nLet's Fix Your Membership."
+       },
+       {
+        "t": "text",
+        "v": "Your Membership Status is EXPIRED? Let's fix it, {first_name}, so you can enjoy the full perks and benefits of being a member."
+       },
+       {
+        "t": "text",
+        "v": "HERE'S A REMINDER OF THE PERKS OF BEING A MEMBER AT PEAK PICKLEBALL!"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — 20% OFF\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "CONTACT US, LET'S FIX IT TOGETHER",
+        "link": "[LINK: Contact us (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you back on the courts!"
+       }
+      ]
+     },
+     {
+      "id": "s3",
+      "label": "17 days: text",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 17,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "Peak Pickleball:\n{first_name}, it just hasn't felt the same here at Peak Pickleball without you!\n\nFix your membership so you can step back onto our oversized, world class courts!"
+       }
+      ]
+     },
+     {
+      "id": "s4",
+      "label": "17 days: email",
+      "when": {
+       "rel": "after",
+       "days": 17,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "Pickleball is calling! Will you answer?",
+      "pre": "It's time to get back out on the courts.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "It's not felt the same without\n\nYOU!"
+       },
+       {
+        "t": "text",
+        "v": "We really do miss you, {first_name}, let's fix your membership status so you can step back onto 1 of our 24 courts."
+       },
+       {
+        "t": "text",
+        "v": "Stop delaying and let's start playing!"
+       },
+       {
+        "t": "text",
+        "v": "MEMBERSHIP PERKS"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — 20% OFF\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "CONTACT US TO RESOLVE YOUR STATUS",
+        "link": "[LINK: Contact us (a Patch smartlink; where it pointed is not in the export)]"
+       }
+      ]
+     },
+     {
+      "id": "s5",
+      "label": "31 days: text (next court free on renewal)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 31,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "Peak Pickleball:\n{first_name}, if you renew your Peak Pickleball membership with us today, we will happily offer you your next court reservation for FREE!"
+       }
+      ]
+     },
+     {
+      "id": "s6",
+      "label": "31 days: email (next court free on renewal)",
+      "when": {
+       "rel": "after",
+       "days": 31,
+       "hour": -1
+      },
+      "service": false,
+      "subject": "Knock knock... Pickleball is calling!",
+      "pre": "We have a special offer just for YOU.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Come play with us again!"
+       },
+       {
+        "t": "text",
+        "v": "Come back, {first_name}, and enjoy the perks and benefits of having your membership in good standing with us.\n\nWe want to offer you your next court reservation for FREE if you fix your membership today!"
+       },
+       {
+        "t": "text",
+        "v": "MEMBERSHIP PERKS:"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court Fee\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — 20% OFF\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "text",
+        "v": "FIX YOUR MEMBERSHIP TODAY\n\nA SPECIAL OFFER JUST FOR YOU!"
+       },
+       {
+        "t": "button",
+        "label": "Contact Us Today",
+        "link": "[LINK: Contact us (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "DON'T MISS OUT\n\nWe look forward to seeing your on the courts!"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-13-member-recapture",
+   "state": "Draft",
+   "template": {
+    "name": "Member Recapture (check-in)",
+    "desc": "Members 30 and 65 days after their last check-in: a text and an email, 15% then 20% off (Patch, never sent)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "inactive"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true,
+     "planNot": "^non-member$"
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch: daily at 11 am, two branches on contacts whose membership is not \"Non-Member\". The branch named \"56 Days\" actually filters a last check-in 30 days ago (its filter says -30D): a text and an email at 15% off, both again 7 days later at 20%. The \"65 Days\" branch: last check-in 65 days ago: a text and an email at 15% off, then 4 days later a \"Final Offer\" text and an email at 20%. A check-in takes them out. Switched on 28 Feb 2025; it never sent anything. Here: days since the last CourtReserve check-in, 11 am; a new check-in restarts the count. As in Patch, \"not Non-Member\" includes Peak Drop In and people with no plan (Patch's filter was never updated after the Jul 2025 plan rename); for paying members only, set Rules \"Who\" to people on a paid plan. Patch's offer; Peak to confirm before use. Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "13",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "\"56 Days\" branch (really 30 days): text (15% off)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 30,
+       "hour": 11
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "We noticed you haven't visited Peak Pickleball in a while.\n\nCome back in to Dink and Drop with us and get 15% off your next reservation!"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "\"56 Days\" branch (really 30 days): email (15% off)",
+      "when": {
+       "rel": "after",
+       "days": 30,
+       "hour": 11
+      },
+      "service": false,
+      "subject": "Peak Pickleball here! We miss you.",
+      "pre": "Come back and play pickleball",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Hey {first_name}!\n\nWHERE HAVE YOU BEEN?"
+       },
+       {
+        "t": "text",
+        "v": "We could never stay off the courts so long! Come back to Peak Pickleball and receive 15% off your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Present this email (screen shot or printed) to receive your one time DISCOUNT on your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Play more than 2 sessions per week? Become a member to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership rate\nBook Courts — 7 Days in Advance\nOpen Play — Membership Rate\nBall machine — FREE!\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     },
+     {
+      "id": "s3",
+      "label": "30 days + 7: text (20% off)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 37,
+       "hour": 11
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "Your friends at Peak Pickleball miss your serve and return.\n\nCome back in to teach them a lesson and get 20% off your next reservation!"
+       }
+      ]
+     },
+     {
+      "id": "s4",
+      "label": "30 days + 7: email (20% off)",
+      "when": {
+       "rel": "after",
+       "days": 37,
+       "hour": 11
+      },
+      "service": false,
+      "subject": "Peak Pickleball here! We miss you.",
+      "pre": "Come back and play pickleball",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "YOU + US The Game is better in Doubles!"
+       },
+       {
+        "t": "text",
+        "v": "We miss partnering on the court with you, {first_name}, so come back to Peak Pickleball and receive 20% off your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Present this email (screen shot or printed) to receive a one time 20% off discount on your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Play more than 2 sessions per week? Become a Member via Court Reserve to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — FREE!\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     },
+     {
+      "id": "s5",
+      "label": "65 days: text (15% off)",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 65,
+       "hour": 11
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "We noticed you haven't visited Peak Pickleball in a while.\n\nCome back in for Open Play or Book a Private Court and get 15% off your next reservation!"
+       }
+      ]
+     },
+     {
+      "id": "s6",
+      "label": "65 days: email (15% off)",
+      "when": {
+       "rel": "after",
+       "days": 65,
+       "hour": 11
+      },
+      "service": false,
+      "subject": "Peak Pickleball here! We really miss you.",
+      "pre": "Come back and play with Peak Pickleball",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Hey {first_name}!\n\nWE HAVEN'T SEEN YOU IN A LONG TIME."
+       },
+       {
+        "t": "text",
+        "v": "Come back to Peak Pickleball and receive 15% off your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Present this email (screen shot or printed) to receive a one time 15% off discount on your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Play more than 2 sessions per week? Become a Member to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rate\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rate\nBall machine — FREE!\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     },
+     {
+      "id": "s7",
+      "label": "65 days + 4: text (20% off, \"Final Offer\")",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 69,
+       "hour": 11
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "Don't you miss playing Pickleball? We could never stay off the courts this long!\n\nBook a Private Court or Join our All-Day-Open-Play here at Peak Pickleball and get 20% off your next reservation."
+       }
+      ]
+     },
+     {
+      "id": "s8",
+      "label": "65 days + 4: email (20% off)",
+      "when": {
+       "rel": "after",
+       "days": 69,
+       "hour": 11
+      },
+      "service": false,
+      "subject": "Don't you miss pickleball?!",
+      "pre": "We are thinking about you",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Patch's offer; Peak to confirm before use. Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Don't Forget How to Play Pickleball!"
+       },
+       {
+        "t": "text",
+        "v": "It's been too long, {first_name}.\n\nWe don't want you to forget how to play, so come back to Peak Pickleball and receive 20% off your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Present this email (screen shot or printed) to receive a one time 20% off discount on your next reservation."
+       },
+       {
+        "t": "text",
+        "v": "Play more than 2 sessions per week? Become a member via CourtReserve to get huge savings!"
+       },
+       {
+        "t": "text",
+        "v": "BECOME A MEMBER TODAY"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Visitor"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Full Price\nBook Courts — 48 Hours in Advance\nOpen Play — Full Price\nBall machine — $10 Plus Full Court\nLessons — Full Price\nClinics — Full Price\nTournaments — Full Price\nLeagues — Full Price"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "Peak Pickleball Member"
+       },
+       {
+        "t": "text",
+        "v": "Court Fees — Membership Rates\nBook Courts — 7-10 Days in Advance\nOpen Play — Membership Rates\nBall machine — FREE!\nLessons — 10%-20% OFF\nClinics — 10%-20% OFF\nTournaments — 10%-20% OFF\nLeagues — 10%-20% OFF"
+       },
+       {
+        "t": "button",
+        "label": "JOIN NOW",
+        "link": "[LINK: JOIN NOW (a Patch smartlink; where it pointed is not in the export)]"
+       },
+       {
+        "t": "text",
+        "v": "We look forward to seeing you on the courts!"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-14-intro",
+   "state": "Draft",
+   "template": {
+    "name": "Intro Automation",
+    "desc": "A check-in to the Intro class: a text 20 minutes later and another 25 days after that (Patch draft, placeholder copy, never ran)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "class_attended",
+     "category": "Learn to Play",
+     "fromCheckin": true
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch (draft, Sep 2026, never ran): a contact's last check-in type or next event type has \"Intro\"; wait 20 minutes, text a Guided Open Play sign-up link (a Patch smartlink); wait 25 days, text \"hey don't forget\". Placeholder copy. Here: a check-in to a CourtReserve Learn to Play class (Peak's free Intro), 20 minutes later; Patch also started it when the class was booked (next event type), which this trigger leaves out. Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "14",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Text: Guided Open Play sign-up link",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "minutes": 20
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "THANKS\nUse the link to Sign up for Guided Open Play:\n[LINK: the QR sign-up page (a Patch smartlink; 08 called it 'complete your profile', 14 and 15 'sign up for Guided Open Play')]"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "Text: \"hey don't forget\"",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 25,
+       "hour": -1,
+       "minutes": 20
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "hey don't forget"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-15-101-people",
+   "state": "Draft",
+   "template": {
+    "name": "101 People Automation (copy)",
+    "desc": "A check-in to PPU 101: a text 20 minutes later and another 25 days after that (Patch draft, placeholder copy, never ran)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "class_attended",
+     "category": "Pickleball University",
+     "fromCheckin": true,
+     "name": "\\b101\\b"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Patch (draft, Sep 2026, never ran): a contact's last check-in type or next event type has \"101\"; wait 20 minutes, text a Guided Open Play sign-up link (a Patch smartlink); wait 25 days, text \"hey don't forget\". Placeholder copy. Here: a check-in to a CourtReserve \"Peak Pickleball University\" class whose name has 101, 20 minutes later; Patch also started it when the class was booked (next event type), which this trigger leaves out. Its texts are text steps here: they wait for texting to be set up (Scott approved texting; there is no text sender yet), never send, and the shadow counts them apart from the emails.",
+    "origin": {
+     "src": "patch",
+     "no": "15",
+     "part": ""
+    },
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Text: Guided Open Play sign-up link",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": -1,
+       "minutes": 20
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "THANKS\nUse the link to Sign up for Guided Open Play:\n[LINK: the QR sign-up page (a Patch smartlink; 08 called it 'complete your profile', 14 and 15 'sign up for Guided Open Play')]"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "Text: \"hey don't forget\"",
+      "ch": "sms",
+      "when": {
+       "rel": "after",
+       "days": 25,
+       "hour": -1,
+       "minutes": 20
+      },
+      "service": false,
+      "subject": "",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[TEXT: waits for texting to be set up. Patch's own words (read-only export of 2 Dec 2026).]"
+       },
+       {
+        "t": "text",
+        "v": "hey don't forget"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "patch-16-instructor-reminders",
+   "state": "Draft",
+   "template": {
+    "name": "Instructor Reminders",
+    "desc": "Empty in Patch: a name only",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "none"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "notes": "Empty in Patch: a name only (no trigger, no blocks, no channel), created 29 Sep 2025. Kept so the list matches Patch.",
+    "origin": {
+     "src": "patch",
+     "no": "16",
+     "part": ""
+    },
+    "steps": []
    }
   },
   {
@@ -826,7 +3654,11 @@
       ]
      }
     ],
-    "notes": "New (2 Dec 2026, Matthew's decision 3): Patch had no Flex welcome. Plan facts are CourtReserve's own plan text only. Timing matches Patch's other welcomes (2 hours after the plan starts)."
+    "notes": "New (2 Dec 2026, Matthew's decision 3): Patch had no Flex welcome. Plan facts are CourtReserve's own plan text only. Timing matches Patch's other welcomes (2 hours after the plan starts).",
+    "origin": {
+     "src": "ours",
+     "why": "Matthew, 2 Dec 2026: Patch had no Flex welcome"
+    }
    }
   },
   {
@@ -905,239 +3737,11 @@
       ]
      }
     ],
-    "notes": "New (2 Dec 2026, Matthew's decision 3): Patch had no Student welcome. Plan facts are CourtReserve's own plan text only. Timing matches Patch's other welcomes (2 hours after the plan starts)."
-   }
-  },
-  {
-   "id": "new-free-account",
-   "template": {
-    "name": "Drop In welcome: You're in!",
-    "desc": "A new account on Peak Drop In: 2 hours after it starts (as Patch's Drop In welcome)",
-    "kind": "opted-in",
-    "purpose": "promotional",
-    "trigger": {
-     "type": "plan_start",
-     "plan": "drop in",
-     "unpaid": true,
-     "newAccount": true
-    },
-    "audience": {
-     "plans": "free",
-     "excludeTags": [
-      "staff",
-      "test"
-     ],
-     "consent": true
-    },
-    "exit": [],
-    "once": "ever",
-    "compareKey": "new-account",
-    "steps": [
-     {
-      "id": "s1",
-      "label": "Welcome",
-      "when": {
-       "rel": "after",
-       "days": 0,
-       "hour": -1,
-       "hours": 2
-      },
-      "service": false,
-      "subject": "You’re in! Drop in & play pickleball whenever it works for you",
-      "pre": "",
-      "blocks": [
-       {
-        "t": "text",
-        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). One change: $12 an hour (CourtReserve's Drop In plan text); Patch said $10 per person per hour. Cammie's redesign replaces it.]"
-       },
-       {
-        "t": "text",
-        "h": true,
-        "v": "Welcome to Peak Drop-In — Let’s get you on court!"
-       },
-       {
-        "t": "text",
-        "v": "Hi {first_name},\n\nWelcome to your Peak Drop-In Membership! Here’s what you need to know to get started:\n\n1. Download the CourtReserve app\nThe easiest way to book courts and manage your reservations. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Pricing\nDrop in for just $12 per person per hour. Balls are on every court, and we’ve got free loaner paddles if you need one."
-       },
-       {
-        "t": "button",
-        "label": "👉 Check out our other membership options here!",
-        "link": "https://peakpickleball.us"
-       },
-       {
-        "t": "text",
-        "v": "3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n👉 No check-in = no court access.\n\n4. Reservation etiquette\n• Cancel at least 4 hours in advance to avoid fees.\n• Reservations must accurately list all players — missing players will still be charged.\n• You may play with more than 4, but everyone must be registered and will be charged.\n\n5. Community connection\nJoin the Peak Pickleball Starter Community on Facebook for open play updates, guided sessions, and events."
-       },
-       {
-        "t": "button",
-        "label": "Peak Pickleball Starter Community on Facebook",
-        "link": "https://www.facebook.com/groups/824012599966242"
-       },
-       {
-        "t": "text",
-        "v": "We’re so glad you’re here — see you on the courts!"
-       },
-       {
-        "t": "divider"
-       },
-       {
-        "t": "text",
-        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
-       },
-       {
-        "t": "button",
-        "label": "Check out our Peak deals at Hotel Polaris Here!",
-        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
-       }
-      ]
-     }
-    ],
-    "notes": "Patch (export 2 Dec 2026): \"You're in!\" is the Peak Drop In membership welcome in Membership Create: on a new contact whose membership is Peak Drop In and started today, wait 2 hours, send. Ours: a Peak Drop In plan that started the same day the CourtReserve account was opened (CourtReserve gives both dates; 251 of the 252 Drop In accounts opened since 1 Nov 2026 have them on the same day). Price conflict: Patch said \"$10 per person per hour\"; CourtReserve's Peak Drop In plan text (2 Dec 2026 pull) says \"$12 per hour court fee\" (it does not say per person). The email says $12 per person per hour. Confirm with Peak before anything sends. Promotional (needs marketing consent): Matthew's decision 5."
-   }
-  },
-  {
-   "id": "free-class-reminder",
-   "template": {
-    "name": "Free class: reminder",
-    "desc": "Booked the free Intro (Learn to Play) class: 5 pm the day before (as Patch)",
-    "kind": "opted-in",
-    "purpose": "service",
-    "trigger": {
-     "type": "class_booked",
-     "category": "Learn to Play"
-    },
-    "audience": {
-     "plans": "any",
-     "excludeTags": [
-      "staff",
-      "test"
-     ],
-     "consent": true
-    },
-    "exit": [],
-    "once": "anchor",
-    "compareKey": "class",
-    "steps": [
-     {
-      "id": "s1",
-      "label": "Reminder",
-      "when": {
-       "rel": "before",
-       "days": 1,
-       "hour": 17
-      },
-      "service": true,
-      "subject": "Your Free Intro to Pickleball Class is tomorrow!",
-      "pre": "",
-      "blocks": [
-       {
-        "t": "text",
-        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). Cammie's redesign replaces it.]"
-       },
-       {
-        "t": "text",
-        "h": true,
-        "v": "Your Free Pickleball Class is just around the corner"
-       },
-       {
-        "t": "text",
-        "v": "Hi {first_name},\n\nThis is a quick reminder that you’re signed up for our Free Intro to Pickleball Class. When: tomorrow at {class_time}. We’re excited to get you started!\n\nWhat to Expect\n• A fun, beginner-friendly introduction to pickleball\n• Basic rules, scoring, and court positioning\n• Hands-on coaching to help you hit your first shots with confidence\n• A chance to meet other new players just like you\n\nWhere to Go\nWhen you arrive, please scan your phone at the front counter using the CourtReserve app to check in. After check-in, our staff will direct you to the correct court.\n\nWhat to Bring\n• Comfortable athletic clothing\n• Court shoes or sneakers\n• A paddle if you have one (loaner paddles are available)\n• A water bottle\n\nQuick Tip\nPlease download the CourtReserve app ahead of time and make sure your profile is set up — this makes check-in quick and easy.\n\nWe can’t wait to welcome you to pickleball. See you tomorrow!"
-       },
-       {
-        "t": "divider"
-       },
-       {
-        "t": "text",
-        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
-       },
-       {
-        "t": "button",
-        "label": "Check out our Peak deals at Hotel Polaris Here!",
-        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
-       }
-      ]
-     }
-    ],
-    "notes": "Patch (export 2 Dec 2026): daily at 5 pm, to contacts whose next event is tomorrow and of type \"Intro to Pickleball\". Ours: anyone booked on a CourtReserve \"Learn to Play\" class tomorrow (that category holds Peak's free Intro classes). Patch's \"When: {next_event_date}\" is \"tomorrow at {class_time}\" here."
-   }
-  },
-  {
-   "id": "free-class-follow-up",
-   "template": {
-    "name": "Free class: Unlock your Starter",
-    "desc": "Checked in to the free Intro (Learn to Play) class: 2 hours later (as Patch; stops if they join)",
-    "kind": "opted-in",
-    "purpose": "promotional",
-    "trigger": {
-     "type": "class_attended",
-     "category": "Learn to Play",
-     "fromCheckin": true
-    },
-    "audience": {
-     "plans": "free",
-     "excludeTags": [
-      "staff",
-      "test"
-     ],
-     "consent": true
-    },
-    "exit": [
-     "paid_plan"
-    ],
-    "once": "anchor",
-    "compareKey": "class-followup",
-    "steps": [
-     {
-      "id": "s1",
-      "label": "Unlock Starter",
-      "when": {
-       "rel": "after",
-       "days": 0,
-       "hour": -1,
-       "hours": 2
-      },
-      "service": false,
-      "subject": "Congrats on completing Intro! Unlock your Starter Membership 🎉",
-      "pre": "",
-      "blocks": [
-       {
-        "t": "text",
-        "v": "[DRAFT PLACEHOLDER: Patch's own words (read-only export of 2 Dec 2026; Patch's images are not carried over). One change: $7 an hour (CourtReserve's Starter plan text); Patch said $6. Cammie's redesign replaces it.]"
-       },
-       {
-        "t": "text",
-        "h": true,
-        "v": "Welcome to the game: your Peak Starter offer is waiting"
-       },
-       {
-        "t": "text",
-        "v": "Hi {first_name},\n\nCongratulations on completing your Intro to Pickleball Class — you’ve taken your first big step into the game! Now it’s time to build on those skills and keep the fun going.\n\nExclusive Offer: Peak Starter Membership\nThe Peak Starter Membership is available only to players who complete our Intro class. It includes:\n• 2 free punches for Peak Pickleball University 101 & 102\n• Play for just $7/hour on the courts\n• Priority booking up to 7 days in advance\n• Option to add family members through our Family Plan\n• Military discount available\n\n👉 To claim your Starter Membership, stop by the front counter or call us within 48 hours. Just give us your name and let us know you completed Intro — we’ll get you set up!\n\nStay Connected\nJoin our Peak Pickleball Starter Community on Facebook to connect with other new players, find open plays, and stay up to date on events:"
-       },
-       {
-        "t": "button",
-        "label": "👉 Join Here",
-        "link": "https://www.facebook.com/groups/824012599966242"
-       },
-       {
-        "t": "text",
-        "v": "Try Guided Open Play\nWant more practice with a little extra support? Guided Open Play is a special session designed for newer players to gain confidence, play matches, and keep learning with gentle guidance along the way. It’s the perfect bridge from classes to regular open play.\n\nWe’re excited to see you keep building your pickleball journey — this is just the beginning!"
-       },
-       {
-        "t": "divider"
-       },
-       {
-        "t": "text",
-        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
-       },
-       {
-        "t": "button",
-        "label": "Check out our Peak deals at Hotel Polaris Here!",
-        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
-       }
-      ]
-     }
-    ],
-    "notes": "Patch (export 2 Dec 2026): when a contact's last check-in type became \"Intro to Pickleball\", wait 2 hours, then this email. Price: Patch said \"$6/hour\"; CourtReserve's Peak Starter plan text (2 Dec 2026 pull) says $7 per hour, so the email says $7; confirm with Peak. Ours also leaves out anyone already on a paid plan and stops if they join in the 2 hours (Patch had no such filter)."
+    "notes": "New (2 Dec 2026, Matthew's decision 3): Patch had no Student welcome. Plan facts are CourtReserve's own plan text only. Timing matches Patch's other welcomes (2 hours after the plan starts).",
+    "origin": {
+     "src": "ours",
+     "why": "Matthew, 2 Dec 2026: Patch had no Student welcome"
+    }
    }
   },
   {
@@ -1213,7 +3817,11 @@
        }
       ]
      }
-    ]
+    ],
+    "origin": {
+     "src": "ours",
+     "why": "Our wired copy of an email Patch wrote but never connected (02)"
+    }
    }
   },
   {
@@ -1318,7 +3926,11 @@
        }
       ]
      }
-    ]
+    ],
+    "origin": {
+     "src": "ours",
+     "why": "Our wired copy of an email Patch wrote but never connected (02)"
+    }
    }
   },
   {
@@ -1385,7 +3997,11 @@
        }
       ]
      }
-    ]
+    ],
+    "origin": {
+     "src": "ours",
+     "why": "Our wired copy of an email Patch wrote but never connected (02)"
+    }
    }
   },
   {
@@ -1481,7 +4097,11 @@
        }
       ]
      }
-    ]
+    ],
+    "origin": {
+     "src": "ours",
+     "why": "Our wired copy of an email Patch wrote but never connected (02)"
+    }
    }
   },
   {
@@ -1529,7 +4149,11 @@
        }
       ]
      }
-    ]
+    ],
+    "origin": {
+     "src": "ours",
+     "why": "Matthew, 2 Dec 2026: Patch had no failed-payment email"
+    }
    }
   },
   {
@@ -1639,7 +4263,11 @@
       ]
      }
     ],
-    "notes": "Ours (the 23 Nov audit, kept by Matthew's decisions): 36, 46 and 60 days after the last dues payment, email only. The 2 Dec export shows Patch's own 2025 \"Expired Membership Winback\" was different: a text and an email 7, 17 and 31 days after the membership status went from Active to Expired (the last offering a free court reservation on renewal), off since Jul 2025. Its offers are not rebuilt without Peak's OK."
+    "notes": "Ours (the 23 Nov audit, kept by Matthew's decisions): 36, 46 and 60 days after the last dues payment, email only. The 2 Dec export shows Patch's own 2025 \"Expired Membership Winback\" was different: a text and an email 7, 17 and 31 days after the membership status went from Active to Expired (the last offering a free court reservation on renewal), off since Jul 2025. Its offers are not rebuilt without Peak's OK.",
+    "origin": {
+     "src": "ours",
+     "why": "Ours (36/46/60 days after the last dues): not a Patch flow; Patch's own was 12 Expired Membership Winback"
+    }
    }
   }
  ]

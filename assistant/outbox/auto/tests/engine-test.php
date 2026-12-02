@@ -301,4 +301,38 @@ $rem = array_replace($A[3], ['id' => 'rem', 'trigger' => ['type' => 'class_booke
 t(count(array_filter(oaEval($W, [$rem], $dup, '2026-11-17', []), fn($z) => $z['ok'])) === 1, 'the same class held twice is reminded once');
 $mb = oaMergePeople([$p('m', ['seen' => obNow(), 'bookings' => [['cat' => 'C', 'start' => 'S', 'end' => 'E', 'attended' => null]]])], [$p('m', ['seen' => obNow(), 'bookings' => [['cat' => 'C', 'name' => 'PPU 101', 'start' => 'S', 'end' => 'E', 'attended' => true, 'checkin' => 'K']]])]);
 t(count($mb[0]['bookings']) === 1 && $mb[0]['bookings'][0]['attended'] === true && $mb[0]['bookings'][0]['checkin'] === 'K' && $mb[0]['bookings'][0]['name'] === 'PPU 101', 'the merge keeps one booking per class, filled in by the later poll');
+/* ---- 2 Dec 2026, Peak's Patch replica: days since the last visit, text steps (wait for texting, counted apart, never in the email cap),
+        blocks not connected in Patch (never run), N minutes after, a Draft stays out of the shadow, and the blockers */
+$rp = oaFromTemplate(['name' => 'Reengagement', 'purpose' => 'promotional', 'trigger' => ['type' => 'inactive'], 'audience' => ['plans' => 'any', 'excludeTags' => [], 'consent' => true, 'planHas' => '^non-member$'], 'steps' => [
+    ['id' => 's1', 'label' => '35 days: email', 'when' => ['rel' => 'after', 'days' => 35, 'hour' => 10], 'subject' => 'Ready?', 'blocks' => [['t' => 'text', 'v' => 'Hi']]],
+    ['id' => 's2', 'label' => '35 days + 4: text', 'ch' => 'sms', 'when' => ['rel' => 'after', 'days' => 39, 'hour' => 10], 'subject' => '', 'blocks' => [['t' => 'text', 'v' => 'We miss you']]],
+    ['id' => 's3', 'label' => 'Not connected', 'unwired' => true, 'when' => ['rel' => 'after', 'days' => 35, 'hour' => 10], 'subject' => 'X', 'blocks' => [['t' => 'text', 'v' => 'X']]]]], 't');
+$rp['id'] = 'reeng'; $rp['state'] = 'Shadow';
+t($rp['steps'][1]['ch'] === 'sms' && $rp['steps'][2]['unwired'] === true && $rp['steps'][0]['ch'] === 'email', 'a template keeps text steps and blocks not connected in Patch');
+$nm = fn(string $id, string $lv, array $x = []) => $p($id, $x + ['plan' => ['name' => 'Non-Member', 'paid' => false, 'start' => null], 'last_visit' => $lv]);
+$RF = ['people' => [$nm('v35', oaAddDays($today, -35) . 'T15:00:00'), $nm('v39', oaAddDays($today, -39) . 'T15:00:00'), $nm('v39b', oaAddDays($today, -39) . 'T15:00:00', ['checkins' => [oaAddDays($today, -2) . 'T09:00:00']]),
+    $nm('v39n', oaAddDays($today, -39) . 'T15:00:00', ['email' => '', 'email_ok' => false]), $p('d35', ['plan' => ['name' => 'Peak Drop In', 'paid' => false], 'last_visit' => oaAddDays($today, -35) . 'T15:00:00'])]];
+$rr = oaEval($W, [$rp], $RF, $today, []); $ok = fn(string $pid, int $s) => (bool) array_filter($rr, fn($z) => $z['p'] === $pid && $z['s'] === $s && $z['ok']);
+t($ok('v35', 0) && !array_filter($rr, fn($z) => $z['s'] === 2), 'days since the last visit: the 35-day email; a block not connected in Patch never runs');
+t($ok('v39', 1) && (array_values(array_filter($rr, fn($z) => $z['p'] === 'v39'))[0]['ch'] ?? '') === 'sms' && (array_values(array_filter($rr, fn($z) => $z['p'] === 'v39'))[0]['email'] ?? 'x') === '', 'the text 4 days later is a text row (ch sms), with no address on it');
+t(!array_filter($rr, fn($z) => $z['p'] === 'v39b'), 'a newer visit restarts the count: nothing falls due (Patch: a check-in or order takes them out)');
+t($ok('v39n', 1), 'a text does not need an email address or email consent (phone and text consent are not in the facts yet)');
+t((bool) array_filter($rr, fn($z) => $z['p'] === 'd35' && !$z['ok'] && str_contains($z['why'], 'plan not in this branch')), 'Patch\'s plan filter: "Non-Member" exactly, so Peak Drop In is left out (as in Patch)');
+oaW('ws/club/people.json', $RF + ['at' => obNow(), 'source' => 'test']); oaAutosSave('club', [$rp]); oaW('ws/club/ledger.json', ['rows' => []]);
+$sd = oaShadowDay($W, $today); $dl = oaDaily($W, 1); $per = $dl[0]['per']['reeng'] ?? [];
+t(($per['would'] ?? -1) === 1 && ($per['texts'] ?? -1) === 2, 'the shadow counts texts apart from emails (1 email, 2 texts): ' . json_encode($per));
+$L = oaLedger('club'); t(count(array_filter($L, fn($l) => ($l['ch'] ?? '') === 'sms')) === 2, 'texts go in the ledger marked as texts (for the once-rules), never as emails');
+$cap = array_replace($rp, ['id' => 'cap']); $W2 = $W; $W2['rules']['capOn'] = true; $W2['rules']['capN'] = 1; $W2['rules']['capDays'] = 7;
+$LL = [['a' => 'other', 's' => 0, 'p' => 'v39', 'anchor' => 1, 'day' => oaAddDays($today, -1), 'svc' => false, 'ch' => 'email'], ['a' => 'other', 's' => 0, 'p' => 'v35', 'anchor' => 1, 'day' => oaAddDays($today, -1), 'svc' => false, 'ch' => 'sms']];
+$cr = oaEval($W2, [$cap], $RF, $today, $LL);
+t((bool) array_filter($cr, fn($z) => $z['p'] === 'v39' && $z['s'] === 1 && $z['ok']) && (bool) array_filter($cr, fn($z) => $z['p'] === 'v35' && $z['s'] === 0 && $z['ok']), 'texts are never in the email cap, and an earlier text does not use up the email cap');
+$wk = oaWeekAll($W, [$rp, array_replace($rp, ['id' => 'off', 'state' => 'Draft'])], $RF);
+t($wk['reeng']['texts'] >= 2 && $wk['off']['texts'] >= 2 && $wk['reeng']['sends'] >= 1, 'this week counts texts apart, for a running one and for one that is Off (Draft)');
+oaAutosSave('club', [array_replace($rp, ['state' => 'Draft'])]); $sd2 = oaShadowDay($W, $today); t(!$sd2['rows'], 'an Off (Draft) automation is not in the shadow');
+$q = oaFromTemplate(['name' => 'Quick text', 'trigger' => ['type' => 'class_attended', 'category' => 'Learn to Play', 'fromCheckin' => true], 'steps' => [['id' => 's1', 'label' => 't', 'ch' => 'sms', 'when' => ['rel' => 'after', 'days' => 0, 'hour' => -1, 'minutes' => 45], 'subject' => '', 'blocks' => [['t' => 'text', 'v' => 'Ends in 15']]]]], 't');
+t(oaDue($W, $q['steps'][0], oaAt($W, $today, 12)) === oaAt($W, $today, 12) + 45 * 60, 'N minutes after the trigger (Patch\'s "wait 45 minutes")');
+$bq = oaBlockers($W, $q); t((bool) array_filter($bq, fn($x) => str_contains($x, 'waits for texting to be set up')), 'a text step blocks approval: it waits for texting to be set up');
+$e5 = oaFromTemplate(['name' => 'Not exported', 'trigger' => ['type' => 'none'], 'steps' => []], 't');
+t(!oaAnchors($W, $e5, $p('x', ['created' => $today . 'T09:00:00'])) && (bool) array_filter(oaBlockers($W, $e5), fn($x) => str_contains($x, 'Nothing to send')), 'no trigger and no steps (Patch\'s 05, 16): never starts, and approval says there is nothing to send');
+t(!oaAnchors($W, oaFromTemplate(['name' => 'QR', 'trigger' => ['type' => 'sms_in', 'keyword' => 'PEAK'], 'steps' => []], 't'), $p('y')), 'an inbound-text trigger never starts (no text number or sender exists)');
 echo "engine: $P passed, $F failed\n"; exit($F ? 1 : 0);
