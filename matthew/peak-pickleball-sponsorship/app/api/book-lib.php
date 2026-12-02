@@ -29,11 +29,32 @@ const BK_PHONE = '(719) 377-4725';
 const BK_ADDRESS = 'Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920';
 const BK_GENERIC_HOST = 'The Peak Pickleball team';   /* signs the tour confirmation from a general link; never shown as who gives the tour */
 const BK_MEET_MAX = 60;
+/* Scott's calendar (2026-12-02, Matthew and Scott: every booking link offers the times Scott Wilson, Peak's owner, who gives the tours, is free
+ * in his Outlook calendar on Peak's Microsoft 365):
+ *   - Read through the Peak email sender's own Microsoft sign-in ("Matthew outreach", Matthew's Peak mailbox) with Graph
+ *     POST /me/calendar/getSchedule: free/busy only (Calendars.ReadBasic, the least permission it needs, delegated). Nothing of his
+ *     events (subject, place) is kept or shown: only start and end of the busy, tentative and away blocks.
+ *   - The times: Peak's staffed hours (Tyler's email 30 Nov: Mon-Fri 7:00 am-9:00 pm, Sat-Sun 7:00 am-8:00 pm), the last tour starting
+ *     30 minutes before close, minus Scott's busy blocks with 15 minutes either side, minus the desk's own tours and interviews (bkBusy), with
+ *     the usual notice, how far ahead and blocked dates. Both lists (sponsor and expo) use them.
+ *   - Kept 5 minutes (cal-busy.json, times only) so the public page is fast; a failure is kept 1 minute.
+ *   - Until Matthew reconnects Microsoft in Outbox > Peak (to consent to Calendars.ReadBasic), or whenever Graph fails: the two weekly
+ *     schedules as before, a "Reconnect to read Scott's calendar" note on Matthew's Today and in Settings, and one J.A.R.V.I.S. message
+ *     to him ("needs you", his main thread) plus an email heads-up, at most once per reason every 12 hours (cal-alert.json).
+ *   - A tour booked from a link while this is on carries the host (calhost): he is an attendee on the visitor's invite, and he gets the
+ *     invite himself (tour-mail.php tmHostSend), moved and cancelled with the tour. The visitor is told they'll meet him (bkMeet). The
+ *     tour and the lead stay the seller's whose link it was.
+ *   - Admins turn it off or change the host in Settings, Booking links (book.cal). */
+const BK_CAL_NAME = 'Scott Wilson';
+const BK_CAL_EMAIL = 'scottwilson@peakpickleball.us';
+const BK_STAFFED = [1 => ['07:00-21:00'], 2 => ['07:00-21:00'], 3 => ['07:00-21:00'], 4 => ['07:00-21:00'], 5 => ['07:00-21:00'], 6 => ['07:00-20:00'], 7 => ['07:00-20:00']];
+const BK_CAL_GAP = 15;
+const BK_CAL_JV = 'h202611181123486ccb';   /* Matthew's main J.A.R.V.I.S. thread (as desk-outreach.php's OT_JV_MAIN) */
 /* Who meets visitors (2026-11-20, Matthew: sellers like him and Cai book tours but never give them). One desk-wide setting (book.meet,
  * admins, may be empty). Everything the visitor sees names that, never the seller: the booking page, the booked and already-booked
  * messages, the .ics, and the tour confirmation and cancellation emails (tour-mail.php reads it through tmVisitHost()). Empty leaves the
  * name out. Inside the desk nothing changes: the seller whose link it was is still the host, owns the tour and gets the alert. */
-function bkMeet(): string { return bkConf()['meet']; }
+function bkMeet(): string { $c = bkConf(); return $c['cal']['on'] && $c['cal']['name'] !== '' ? $c['cal']['name'] : $c['meet']; }   /* Scott's calendar (2 Dec): the tour host when that is on */
 
 function bkTest(): bool { return PHP_SAPI === 'cli' || PHP_SAPI === 'cli-server'; }
 /* Peak's own link address (X-16, 2026-11-20, Matthew: "we want to try and seperate the two in terms of the wordage"): one setting for the
@@ -61,7 +82,7 @@ function bkNow(): int { $e = bkTest() ? (string) getenv('DESK_NOW') : ''; return
 function bkDefaults(): array {
     return ['on' => false, 'week' => [1 => ['14:30-16:00'], 2 => ['08:30-16:00'], 3 => ['14:30-16:00'], 4 => ['08:30-16:00'], 5 => ['14:30-16:00']],
         'xweek' => [1 => ['13:00-16:00'], 2 => ['13:00-16:00'], 3 => ['08:30-16:00'], 4 => ['08:30-16:00'], 5 => ['08:30-16:00']],
-        'mins' => 30, 'notice' => 24, 'ahead' => 14, 'blocked' => [], 'meet' => ''];
+        'mins' => 30, 'notice' => 24, 'ahead' => 14, 'blocked' => [], 'meet' => '', 'cal' => ['on' => !(bkTest() && getenv('DESK_CAL_DEFAULT') === 'off'), 'name' => BK_CAL_NAME, 'email' => BK_CAL_EMAIL]];
 }
 function bkWeekOf(array $c, string $w): array { return $w === 'expo' ? $c['xweek'] : $c['week']; }
 function bkConf(): array {
@@ -72,6 +93,9 @@ function bkConf(): array {
     foreach (['week', 'xweek'] as $wk) { $w = []; foreach ((array) $o[$wk] as $k => $v) if (isset(BK_DAYS[(int) $k])) $w[(int) $k] = array_values((array) $v); ksort($w); $o[$wk] = $w; }
     $o['blocked'] = array_values(array_filter((array) $o['blocked'], fn($x) => okDay((string) $x)));
     $o['meet'] = is_string($o['meet']) ? clean($o['meet'], BK_MEET_MAX) : '';
+    $cl = is_array($o['cal']) ? $o['cal'] : []; $ce = strtolower(trim((string) ($cl['email'] ?? '')));
+    $o['cal'] = ['on' => !empty($cl['on']), 'name' => clean((string) ($cl['name'] ?? ''), BK_MEET_MAX), 'email' => filter_var($ce, FILTER_VALIDATE_EMAIL) ? $ce : ''];
+    if ($o['cal']['email'] === '') $o['cal']['on'] = false;
     return $o + ['by' => (string) ($s['by'] ?? ''), 'at' => (int) ($s['at'] ?? 0)];
 }
 /** "Mon 14:00-16:00" lines <-> [day => ["14:00-16:00", ...]] */
@@ -103,6 +127,15 @@ function bkConfIn(array $in, array $cur): array {
     if (array_key_exists('notice', $in)) { $n = (int) $in['notice']; if ($n < 0 || $n > 336) return ['error' => 'Notice is 0 to 336 hours.']; $o['notice'] = $n; }
     if (array_key_exists('ahead', $in)) { $n = (int) $in['ahead']; if ($n < 1 || $n > 60) return ['error' => 'How far ahead is 1 to 60 days.']; $o['ahead'] = $n; }
     if (array_key_exists('meet', $in)) { $m = clean($in['meet'] ?? '', 200); if (mb_strlen($m) > BK_MEET_MAX) return ['error' => 'Keep who meets visitors under ' . BK_MEET_MAX . ' characters.']; if (preg_match('/[<>{}]/', $m)) return ['error' => 'Who meets visitors is plain words: no < > { or }.']; $o['meet'] = $m; }
+    /* the tour host's calendar (2026-12-02): on/off, their name and their Peak email */
+    if (is_array($in['cal'] ?? null)) {
+        $x = $in['cal']; $nm = clean((string) ($x['name'] ?? ''), 200); $em = strtolower(clean((string) ($x['email'] ?? ''), 160)); $on = !empty($x['on']);
+        if (mb_strlen($nm) > BK_MEET_MAX || preg_match('/[<>{}]/', $nm)) return ['error' => 'The tour host’s name is plain words, under ' . BK_MEET_MAX . ' characters.'];
+        if ($em !== '' && !filter_var($em, FILTER_VALIDATE_EMAIL)) return ['error' => 'The tour host’s email does not look right.'];
+        if ($on && ($em === '' || $nm === '')) return ['error' => 'Give the tour host’s name and their Peak email, or turn their calendar off.'];
+        if ($on && !preg_match('/@peakpickleball\.us$/', $em)) return ['error' => 'The tour host’s calendar has to be a Peak (@peakpickleball.us) mailbox: that is the only calendar Peak’s Microsoft sign-in can read.'];
+        $o['cal'] = ['on' => $on, 'name' => $nm, 'email' => $em];
+    }
     if (array_key_exists('blocked', $in)) {
         $b = [];
         foreach (preg_split('/[\s,;]+/', trim(is_array($in['blocked']) ? implode(' ', $in['blocked']) : (string) $in['blocked'])) ?: [] as $d) { if ($d === '') continue; if (!okDay($d)) return ['error' => '“' . $d . '” is not a date: write it as 2026-11-26.']; $b[$d] = 1; }
@@ -110,6 +143,52 @@ function bkConfIn(array $in, array $cur): array {
     }
     foreach (['week' => '', 'xweek' => 'Expo tours: '] as $wk => $lb) foreach ($o[$wk] as $d => $rs) foreach ($rs as $r) { [$a, $z] = explode('-', $r); if ((int) strtotime('2026-01-01 ' . $z) - (int) strtotime('2026-01-01 ' . $a) < $o['mins'] * 60) return ['error' => $lb . BK_DAYS[$d] . ' ' . $r . ' is shorter than one meeting.']; }
     return $o;
+}
+
+/* ---- Scott's calendar (2026-12-02) ---- */
+function bkCalTtl(bool $ok): int { $e = bkTest() ? (string) getenv('DESK_CAL_TTL') : ''; return ctype_digit($e) ? (int) $e : ($ok ? 300 : 60); }
+/** where the host's calendar stands: ['on' => bool, 'state' => ok | reconnect | failed | off, 'why' => words, 'busy' => [[start, end], ...],
+    'at' => when it was read, 'name', 'email']. Never throws; once per request. */
+function bkCalState(?array $c = null): array {
+    static $memo = []; $c ??= bkConf(); $cl = $c['cal']; $now = bkNow(); $day0 = (int) strtotime(date('Y-m-d', $now) . ' 00:00');
+    $from = $day0; $to = (int) strtotime('+' . ($c['ahead'] + 1) . ' days', $day0);
+    $base = ['on' => $cl['on'], 'name' => $cl['name'], 'email' => $cl['email'], 'busy' => [], 'at' => 0, 'why' => ''];
+    if (!$cl['on']) return ['state' => 'off'] + $base;
+    $k = $cl['email'] . '|' . $from . '|' . $to; if (isset($memo[$k])) return $memo[$k];
+    $f = DATA_DIR . '/cal-busy.json'; $j = json_decode((string) @file_get_contents($f), true);
+    if (is_array($j) && ($j['k'] ?? '') === $k && time() - (int) ($j['at'] ?? 0) < bkCalTtl(($j['state'] ?? '') === 'ok'))
+        return $memo[$k] = ['state' => (string) $j['state'], 'why' => (string) ($j['why'] ?? ''), 'busy' => (array) ($j['busy'] ?? []), 'at' => (int) $j['at']] + $base;
+    $l = function_exists('tmLoad') ? tmLoad() : 'the Peak email sender is not loaded';
+    if ($l !== '') $r = ['ok' => false, 'code' => 'failed', 'why' => $l];
+    elseif (!function_exists('pmCalBusy')) $r = ['ok' => false, 'code' => 'failed', 'why' => 'the Peak email sender is an older copy that can’t read calendars'];
+    else $r = pmCalBusy($cl['email'], $from, $to);
+    $st = !empty($r['ok']) ? 'ok' : ((string) ($r['code'] ?? '') === 'reconnect' ? 'reconnect' : 'failed');
+    $busy = []; foreach ((array) ($r['busy'] ?? []) as $b) if (is_array($b) && count($b) === 2) $busy[] = [(int) $b[0], (int) $b[1]];
+    $o = ['state' => $st, 'why' => mb_substr((string) ($r['why'] ?? ''), 0, 200), 'busy' => $busy, 'at' => time()];
+    @file_put_contents($f . '.tmp', json_encode(['k' => $k] + $o, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); @rename($f . '.tmp', $f);
+    if ($st !== 'ok') bkCalAlert($st, $o['why'], $cl);
+    return $memo[$k] = $o + $base;
+}
+/** the words for a calendar that can't be read */
+function bkCalWords(string $st, string $why, array $cl): string {
+    $n = $cl['name'] !== '' ? $cl['name'] : 'the tour host';
+    return $st === 'reconnect'
+        ? 'Reconnect to read ' . $n . '’s calendar: in Outbox, open Peak and press Reconnect Microsoft (or Connect Microsoft), sign in as your Peak mailbox and accept "Read user calendars" (Calendars.ReadBasic, free/busy only). Until then the booking links offer the usual weekly hours.' . ($why !== '' ? ' (' . $why . ')' : '')
+        : 'The booking links could not read ' . $n . '’s calendar just now' . ($why !== '' ? ' (' . $why . ')' : '') . ', so they offer the usual weekly hours. It tries again in a minute.';
+}
+/** tell Matthew once per reason every 12 hours: J.A.R.V.I.S. ("needs you", his main thread) and an email heads-up */
+function bkCalAlert(string $st, string $why, array $cl): void {
+    $f = DATA_DIR . '/cal-alert.json'; $j = json_decode((string) @file_get_contents($f), true); $now = time();
+    if (is_array($j) && ($j['st'] ?? '') === $st && $now - (int) ($j['at'] ?? 0) < 12 * 3600) return;
+    if (!@file_put_contents($f, json_encode(['st' => $st, 'at' => $now]))) return;
+    $text = 'Peak booking links: ' . bkCalWords($st, $why, $cl);
+    $tool = (bkTest() ? (string) getenv('DESK_JV_TOOL') : '') ?: dirname(__DIR__, 3) . '/assistant-private/jvdesk.php';
+    if (is_file($tool)) try {
+        $p = @proc_open([deskPhp(), $tool, 'reply', BK_CAL_JV, 'matthew'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (is_resource($p)) { fwrite($pipes[0], $text); fclose($pipes[0]); stream_get_contents($pipes[1]); fclose($pipes[1]); fclose($pipes[2]); proc_close($p); }
+    } catch (Throwable $e) { error_log('peak booking calendar alert: ' . $e->getMessage()); }
+    bkNotify('Peak booking links: ' . ($st === 'reconnect' ? 'reconnect to read ' . ($cl['name'] ?: 'the host') . '’s calendar' : 'could not read ' . ($cl['name'] ?: 'the host') . '’s calendar'), $text . "
+");
 }
 
 /* ---- the open slots ---- */
@@ -130,10 +209,14 @@ function bkBusy(): array {
 /** the open times on one list's schedule ($w: sponsor|expo), soonest first, at most $max: [["2026-11-24", "14:00"], ...] */
 function bkSlots(int $max = 500, ?array $c = null, string $w = 'sponsor'): array {
     $c ??= bkConf(); $mins = (int) $c['mins']; $busy = bkBusy(); $o = [];
+    /* Scott's calendar (2026-12-02): while it can be read, the times are Peak's staffed hours minus his busy blocks (15 minutes either side),
+       for both lists; when it can't, the two weekly schedules below as before */
+    $cal = bkCalState($c); $week = bkWeekOf($c, $w);
+    if ($cal['state'] === 'ok') { $week = BK_STAFFED; foreach ($cal['busy'] as [$bs, $be]) $busy[] = [$bs - BK_CAL_GAP * 60, $be + BK_CAL_GAP * 60]; }
     $now = bkNow(); $earliest = $now + $c['notice'] * 3600; $day0 = (int) strtotime(date('Y-m-d', $now) . ' 00:00'); $blocked = array_flip($c['blocked']);
     for ($i = 0; $i <= $c['ahead']; $i++) {
         $d = (int) strtotime('+' . $i . ' days', $day0); $ds = date('Y-m-d', $d); if (isset($blocked[$ds])) continue;
-        foreach ((array) (bkWeekOf($c, $w)[(int) date('N', $d)] ?? []) as $r) {
+        foreach ((array) ($week[(int) date('N', $d)] ?? []) as $r) {
             [$f, $t] = explode('-', $r); $a = (int) strtotime($ds . ' ' . $f); $z = (int) strtotime($ds . ' ' . $t);
             for ($s = $a; $s + $mins * 60 <= $z; $s += $mins * 60) {
                 if ($s < $earliest) continue;
@@ -251,7 +334,11 @@ function bkOut(bool $admin, string $me): array {
     $c = bkConf(); $s = bkStats()['host'][$me] ?? [];
     $o = ['on' => $c['on'], 'hours' => bkHoursText($c['week']), 'xhours' => bkHoursText($c['xweek']), 'xopen' => count(bkSlots(1000, $c, 'expo')), 'mins' => $c['mins'], 'notice' => $c['notice'], 'ahead' => $c['ahead'], 'blocked' => $c['blocked'], 'meet' => $c['meet'], 'open' => count(bkSlots(1000, $c)),
         'views' => (int) ($s['views'] ?? 0), 'booked' => (int) ($s['booked'] ?? 0), 'canHost' => in_array($me, bkHosts(), true),
-        'grid' => ['sponsor' => (object) $c['week'], 'expo' => (object) $c['xweek']]];   /* the bookable hours per weekday (1 Mon .. 7 Sun), shaded on the Tours week (2 Dec) */
+        'grid' => ['sponsor' => (object) $c['week'], 'expo' => (object) $c['xweek']]];
+    /* Scott's calendar (2026-12-02): what it stands at; the reason only for Matthew (and admins in Settings) */
+    $cs = bkCalState($c); $o['cal'] = ['on' => $cs['on'], 'name' => $cs['name'], 'state' => $cs['state'], 'hours' => bkHoursText(BK_STAFFED)];
+    if ($cs['state'] === 'ok') $o['grid'] = ['sponsor' => (object) BK_STAFFED, 'expo' => (object) BK_STAFFED];
+    if ($admin) $o['cal'] += ['email' => $cs['email'], 'why' => $cs['state'] === 'ok' || $cs['state'] === 'off' ? '' : bkCalWords($cs['state'], $cs['why'], $c['cal']), 'at' => $cs['at']];   /* the bookable hours per weekday (1 Mon .. 7 Sun), shaded on the Tours week (2 Dec) */
     if ($admin) $o += ['week' => bkWeekText($c['week']), 'xweek' => bkWeekText($c['xweek']), 'by' => $c['by'], 'at' => $c['at'], 'lens' => BK_MINS, 'defaults' => ['week' => bkWeekText(bkDefaults()['week']), 'xweek' => bkWeekText(bkDefaults()['xweek']), 'mins' => 30, 'notice' => 24, 'ahead' => 14]];
     return $o;
 }
@@ -276,7 +363,9 @@ function bkBook(array $ctx, array $in): array {
     $w = $known ? $ctx['w'] : (in_array($ctx['w'], ['sponsor', 'expo'], true) && $ctx['w'] !== '' ? $ctx['w'] : (($in['topic'] ?? '') === 'expo' ? 'expo' : 'sponsor'));
     $host = (string) $ctx['host']; $by = $host !== '' ? $host : 'Booking link';
     $ref = 'bk-' . substr(sha1($ctx['key'] . '|' . $email . '|' . $sm[0]), 0, 16);
-    $res = withLock(function () use ($c, $sm, $ctx, $w, $known, $name, $email, $company, $note, $host, $by, $ref) {
+    $cal = bkCalState($c);   /* read (or kept) before the lock, so the lock never waits on Microsoft */
+    $calhost = $cal['on'] ? ['name' => $cal['name'], 'email' => $cal['email']] : null;
+    $res = withLock(function () use ($c, $sm, $ctx, $w, $known, $name, $email, $company, $note, $host, $by, $ref, $calhost) {
         foreach (['sponsor', 'expo'] as $x) sync($x, true);
         /* one at a time: the same visitor already booked, or the slot no longer free */
         foreach (['sponsor', 'expo'] as $x) foreach (toursOf($x) as $t) {
@@ -306,7 +395,8 @@ function bkBook(array $ctx, array $in): array {
         $mail = tmConf()['on'];
         $rows[] = ['t' => $T['tour'], 'tid' => $tid = bin2hex(random_bytes(5)), 'id' => $id, 'lead' => $id, 'date' => $sm[1], 'time' => $sm[2], 'who' => $name,
             'note' => 'Booked from ' . ($host !== '' ? $host . '’s booking link' : 'the Peak booking link') . ($note !== '' ? '. They wrote: ' . $note : ''),
-            'email' => $email, 'mins' => (int) $c['mins'], 'mail' => $mail, 'by' => $by, 'at' => $now, 'auto' => 1, 'src' => 'link', 'host' => $host, 'ref' => $ref, 'from' => $ctx['src']];
+            'email' => $email, 'mins' => (int) $c['mins'], 'mail' => $mail, 'by' => $by, 'at' => $now, 'auto' => 1, 'src' => 'link', 'host' => $host, 'ref' => $ref, 'from' => $ctx['src']]
+            + ($calhost ? ['calhost' => $calhost] : []);
         $to = forwardTo($w, $stage, $C['tourSt']); if ($to !== '') $rows[] = rowStage($w, $id, $to, $by, $now);
         if ($host !== '' && ownerOpen($owner) && in_array($host, owners($w), true)) $rows[] = rowOwner($w, $id, $host, $host, $now);
         commit($w, $rows);
@@ -316,6 +406,8 @@ function bkBook(array $ctx, array $in): array {
     bkLog(['t' => 'booked', 'src' => $ctx['src'], 'host' => $host, 'ref' => $ctx['ref'], 'tid' => $res['tid'], 'w' => $res['w'], 'id' => $res['id']]);
     /* the tour confirmation and its invite, when that switch is on */
     $res['tm'] = $res['mail'] ? tmSend($res['w'], $res['tid'], $host !== '' ? $host : BK_GENERIC_HOST, false) : ['state' => 'off', 'why' => '', 'to' => ''];
+    /* Scott's calendar (2026-12-02): the tour host gets the invite too, so it lands on his calendar */
+    $res['hm'] = $calhost ? tmHostSend($res['w'], $res['tid'], false) : ['state' => 'none', 'why' => '', 'to' => ''];
     /* from the Peak email sender's {book}: its own log hears of it too (its counts and rates) */
     if ($ctx['src'] === 'o' && tmLoad() === '') {
         $o = $ctx['o']; $dref = 'book:' . substr(sha1((string) ($o['r'] ?? '') . '|' . $res['date'] . ' ' . $res['time']), 0, 16);
@@ -331,6 +423,8 @@ function bkBook(array $ctx, array $in): array {
         . 'Visit to Peak: ' . $when . ' Mountain time, ' . $res['mins'] . " minutes.\n" . 'Host: ' . ($host !== '' ? $host : 'nobody yet (a general link): pick one on the desk') . "\n"
         . 'List: ' . ($res['w'] === 'expo' ? 'Expo leads' : 'Sponsors') . ($res['new'] ? ' (a new lead, marked Booked from link)' : '') . "\n" . ($note !== '' ? 'They wrote: ' . $note . "\n" : '')
         . 'Confirmation email: ' . (['sent' => 'sent to ' . $email, 'off' => 'not sent (tour confirmation emails are off)', 'failed' => 'NOT sent: ' . ($res['tm']['why'] ?? ''), 'blocked' => 'not sent: ' . ($res['tm']['why'] ?? ''), 'dup' => 'sent'][$res['tm']['state']] ?? 'not sent')
+        . ($calhost ? "\n" . 'Invite to ' . $calhost['name'] . ' (gives the tour): ' . (['sent' => 'sent to ' . $calhost['email'], 'dup' => 'sent'][$res['hm']['state']] ?? 'NOT sent: ' . ($res['hm']['why'] ?: 'unknown')) . "\n"
+            . 'Times offered: ' . ($cal['state'] === 'ok' ? 'from ' . $calhost['name'] . '’s calendar' : 'the usual weekly hours (' . $calhost['name'] . '’s calendar could not be read: ' . $cal['state'] . ')') : '')
         . "\n\nIt is on the Peak desk as a tour: " . (defined('DESK_URL') ? DESK_URL : 'https://traverseplatforms.com/peak-desk-28d38d/') . "\n");
     return $res;
 }

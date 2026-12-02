@@ -449,6 +449,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dpaybox .seg{justify-content:center}.dpaybox .seg button{min-height:48px}.dpaybox select{min-height:48px;width:100%;margin:6px 0 12px;background:#fff;color:#111;border:1px solid #999;border-radius:9px;padding:8px;font-size:16px}.dpaybox .lab{color:#444;text-align:left}
 .dsigbox img{max-width:340px;max-height:130px;display:block;border-bottom:1px solid #999;margin-bottom:6px;background:#fff}
 .dwaits{border-color:var(--warn);margin-bottom:12px}.dwaits h3{color:var(--warn)}.dwaits .nrow{flex-wrap:wrap}
+.calwarn{border-color:var(--warn);margin-bottom:12px}.calwarn h3{color:var(--warn)}.calwarn p{margin:4px 0 0}.bkcal{margin:6px 0 4px;padding:10px 12px;border:1px solid var(--line,#ccc);border-radius:10px}.bkcal .tmline{margin-top:8px}
 .dcrow{display:grid;grid-template-columns:30px minmax(130px,2fr) minmax(80px,1fr) 78px 78px 78px 44px;gap:6px;align-items:center;margin:4px 0}.dcrow input{width:100%;padding:7px;border-radius:8px;background:var(--bg);border:1px solid var(--line);color:var(--ink);min-height:40px}.dcrow input[type=checkbox]{width:20px;height:20px;min-height:0}.dchead{font-size:11.5px;color:var(--soft);font-weight:650}
 @media (max-width:640px){.dcrow{grid-template-columns:28px minmax(0,1fr) 64px 64px 44px}.dcrow>:nth-child(3),.dcrow>:nth-child(5){display:none}}
 .dtermsin{width:100%;font:13px/1.45 var(--sans);padding:10px;border-radius:9px;background:var(--bg);color:var(--ink);border:1px solid var(--line);margin:6px 0}
@@ -729,7 +730,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-02.2';
+  var BUILD = '2026-12-02.3';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1356,6 +1357,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     splitView(function (left) {
       ownerBar(left);
       dealWaits(left);   /* 30 Nov: deals waiting for an admin's OK on the price */
+      calWarn(left);     /* 2 Dec: Scott's calendar can't be read (Matthew only) */
       var R = recs().filter(ownerOk), due = R.filter(isDue).sort(function (a, b) { return a.next.date.localeCompare(b.next.date) || best(a, b); });
       var late = due.filter(function (r) { return r.next.date < today(); }).length;
       var fresh = R.filter(function (r) { return r.stage === 'new' && r.list !== 'renew'; }).sort(best);   /* prospects: Peak's current sponsors are renewals, not cold calls */
@@ -3852,6 +3854,17 @@ body:has(.sheet.dealb) .jvfab{display:none}
     (B.lens || [30]).forEach(function (m) { var o = el('option', null, m + ' minutes'); o.value = m; ln.appendChild(o); }); ln.value = String(B.mins || 30); nt.value = B.notice; ah.value = B.ahead;
     var lab = function (t, e) { var d = el('div'); d.appendChild(el('label', 'lab', t)); d.appendChild(e); return d; };
     two.appendChild(lab('Each meeting', ln)); two.appendChild(lab('Notice (hours)', nt)); f.appendChild(two); f.appendChild(lab('How far ahead (days)', ah));
+    /* Scott's calendar (2026-12-02): every booking link offers the times the tour host is free in his Outlook calendar */
+    var CL = B.cal || {}, cst = { on: !!CL.on }, cbox = el('div', 'bkcal'); cbox.setAttribute('data-cal', CL.state || 'off'); f.appendChild(cbox);
+    cbox.appendChild(el('label', 'lab', 'Tour host’s calendar (the times every booking link offers)'));
+    var cseg = el('div', 'seg'); [['off', 'Off'], ['on', 'On']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-bkcal', o[0]); b.addEventListener('click', function () { cst.on = o[0] === 'on'; cpaint(); }); cseg.appendChild(b); });
+    var cpaint = function () { [].forEach.call(cseg.children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-bkcal') === 'on') === cst.on)); }); };
+    cbox.appendChild(cseg); cpaint();
+    var ctwo = el('div', 'two'), cn = el('input'), ce = el('input'); cn.className = 'bkcalname'; ce.className = 'bkcalemail'; cn.maxLength = 60; ce.maxLength = 160; ce.type = 'email'; cn.value = CL.name || ''; ce.value = CL.email || ''; cn.placeholder = 'Scott Wilson'; ce.placeholder = 'name@peakpickleball.us';
+    ctwo.appendChild(lab('Who gives the tours', cn)); ctwo.appendChild(lab('Their Peak email (Outlook calendar)', ce)); cbox.appendChild(ctwo);
+    cbox.appendChild(el('small', null, 'On: the links offer any 30-minute time in Peak’s staffed hours (' + (CL.hours || 'Mon-Fri 7:00 am-9:00 pm · Sat, Sun 7:00 am-8:00 pm') + ') when this person is free in Outlook, with 15 minutes either side of their meetings, minus tours and interviews already on the desk. Only free or busy is read, never what the meeting is. They are added to each booked tour’s invite, the visitor is told they’ll meet them, and the lead stays with the seller whose link it was. If the calendar can’t be read, the hours above are used and Matthew is told.'));
+    var cstate = { ok: 'Reading ' + (CL.name || 'their') + '’s calendar now' + (CL.at ? ' (checked ' + ago(CL.at) + ')' : '') + '.', off: 'Off: the hours above are used.' }[CL.state];
+    cbox.appendChild(el('div', 'tmline' + (CL.state === 'ok' ? ' good' : CL.state === 'off' ? '' : ' bad'), cstate || CL.why || 'The calendar can’t be read just now: the hours above are used.'));
     /* who meets visitors (2026-11-20): what the visitor is told, never the seller whose link it was */
     f.appendChild(el('label', 'lab', 'Who meets visitors (the person who gives the tour)'));
     var mt = el('input'); mt.className = 'bkmeet'; mt.maxLength = 60; mt.placeholder = 'Nobody named yet'; mt.value = B.meet || ''; f.appendChild(mt);
@@ -3860,7 +3873,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
     var bl = el('textarea'); bl.rows = 3; bl.className = 'bkblocked'; bl.value = (B.blocked || []).join('\n'); f.appendChild(bl);
     f.appendChild(el('small', null, 'Holidays are not blocked unless they are listed here (Thanksgiving, Christmas and New Year’s Day included).'));
     var row = el('div', 'seg'), sv = el('button', 'btn small', 'Save'), rs = el('button', 'lnk', 'Go back to the first hours'); sv.type = rs.type = 'button'; sv.setAttribute('data-act', 'bksave');
-    sv.addEventListener('click', function () { if (st.on && !B.on && !confirm('Turn on booking links? From now on anyone with a link can book a time on these hours.')) return; save('bookset', { on: st.on, week: wk.value, xweek: xw.value, mins: +ln.value, notice: +nt.value, ahead: +ah.value, blocked: bl.value, meet: mt.value }, st.on ? 'Booking links are on' : 'Saved (booking links are off)'); });
+    sv.addEventListener('click', function () { if (st.on && !B.on && !confirm('Turn on booking links? From now on anyone with a link can book a time on these hours.')) return; save('bookset', { on: st.on, week: wk.value, xweek: xw.value, mins: +ln.value, notice: +nt.value, ahead: +ah.value, blocked: bl.value, meet: mt.value, cal: { on: cst.on, name: cn.value, email: ce.value } }, st.on ? 'Booking links are on' : 'Saved (booking links are off)'); });
     rs.addEventListener('click', function () { var D = B.defaults || {}; wk.value = D.week || ''; xw.value = D.xweek || ''; ln.value = String(D.mins || 30); nt.value = D.notice || 24; ah.value = D.ahead || 14; toast('The first hours are filled in: press Save to keep them.'); });
     row.appendChild(sv); row.appendChild(rs); f.appendChild(row);
     var gl = el('div', 'form'); gl.style.marginTop = '12px'; c.appendChild(gl);
@@ -4676,6 +4689,15 @@ body:has(.sheet.dealb) .jvfab{display:none}
     go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Making the invoice…'; api('dealpay', { did: d.did, item: sel.value, email: emI.value.trim() }).then(function (j) { if (!j.ok) { go.disabled = false; go.textContent = 'Make the invoice'; toast(j.error || 'No invoice.'); return; } load(function () { draw(); }, true); show(j.pay); }); });
   }
   /* waiting for an admin's OK (Today, for admins) */
+  /* Scott's calendar (2026-12-02): when the booking links can't read the tour host's calendar, Matthew sees why and where to reconnect */
+  function calWarn(into) {
+    var C = (BKC().cal) || {}; if (!moreOn() || !C.on || C.state === 'ok' || C.state === 'off') return;
+    var c = el('div', 'card calwarn'); c.setAttribute('data-calwarn', C.state || '');
+    c.appendChild(el('h3', null, C.state === 'reconnect' ? 'Reconnect to read ' + (C.name || 'the tour host') + '’s calendar' : 'Can’t read ' + (C.name || 'the tour host') + '’s calendar right now'));
+    var why = String(C.why || 'The booking links are offering the usual weekly hours until it can be read.').replace(/^Reconnect to read [^:]+: in /, 'In ');
+    c.appendChild(el('p', 'soft', why));
+    into.appendChild(c);
+  }
   function dealWaits(into) {
     var L = dealsAll().filter(function (d) { return d.status === 'wait'; }); if (!L.length || !isAdmin() || isX()) return;
     var c = el('div', 'card dwaits'); c.setAttribute('data-waits', String(L.length)); c.appendChild(el('h3', null, 'Waiting for your OK: ' + plural(L.length, 'proposal') + ' below the floor'));

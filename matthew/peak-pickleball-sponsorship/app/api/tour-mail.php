@@ -190,8 +190,11 @@ function tmIcs(string $w, array $R, array $t, bool $cancel, string $organizer, a
         'SUMMARY:' . icsEsc('Visit to Peak Pickleball' . ($meet !== '' ? ' (meeting ' . $meet . ')' : '')), 'LOCATION:' . icsEsc(TM_ADDRESS),
         'DESCRIPTION:' . icsEsc(($cancel ? "This visit is cancelled.\n" : '') . ($meet !== '' ? "You'll meet " . $meet . ".\n" : '') . "Entrance: from the parking lot off Jamboree Drive (no way in from inside Chapel Hills Mall).\nPeak: " . TM_PHONE . "\nTo change it, reply to the email this came with."),
         'ORGANIZER;CN=' . $q(TM_NAME) . ':mailto:' . $organizer,
-        'ATTENDEE;CN=' . $q($cn !== '' && !str_contains($cn, '@') ? $cn : $to) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $to,
-        'STATUS:' . ($cancel ? 'CANCELLED' : 'CONFIRMED'), 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR');
+        'ATTENDEE;CN=' . $q($cn !== '' && !str_contains($cn, '@') ? $cn : $to) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $to);
+    /* the tour host (Scott, 2026-12-02): an attendee too, on a tour booked from a link while his calendar drives the times */
+    $H = $t['calhost'] ?? null; $he = is_array($H) ? strtolower((string) ($H['email'] ?? '')) : '';
+    if ($he !== '' && filter_var($he, FILTER_VALIDATE_EMAIL) && $he !== $to) $L[] = 'ATTENDEE;CN=' . $q((string) ($H['name'] ?? '') ?: $he) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $he;
+    array_push($L, 'STATUS:' . ($cancel ? 'CANCELLED' : 'CONFIRMED'), 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR');
     return implode("\r\n", array_map('icsFold', $L)) . "\r\n";
 }
 
@@ -263,8 +266,52 @@ function tmSend(string $w, string $tid, string $me, bool $cancel): array {
         return ['state' => 'failed', 'why' => 'the desk hit a problem sending it', 'to' => ''];
     }
 }
+/** the tour host's own invite (Scott's calendar, 2026-12-02): a tour booked from a link while the host's calendar is on carries calhost
+    (name, email). He gets the same invite (same UID) as an attendee, with a short note of who booked and from whose link; a move sends the
+    new time and a cancel withdraws it. Internal to Peak, so it goes whether or not the visitor's confirmation emails are on. Once per version
+    (ref tc-<tour>-<seq>-h, or -hc for a cancel, checked by the sender's own log). Returns ['state' => sent | dup | failed | none, 'why', 'to'] */
+function tmHostSend(string $w, string $tid, bool $cancel): array {
+    try {
+        $t = tmTourAny($w, $tid); $H = is_array($t['calhost'] ?? null) ? $t['calhost'] : null; $to = $H ? strtolower(trim((string) ($H['email'] ?? ''))) : '';
+        if (!$t || !filter_var($to, FILTER_VALIDATE_EMAIL)) return ['state' => 'none', 'why' => '', 'to' => ''];
+        $R = recs($w)[(string) ($t['lead'] ?? '')] ?? null; if (!$R) return ['state' => 'failed', 'why' => 'the company is not on the desk', 'to' => $to];
+        $l = tmLoad(); if ($l !== '') return ['state' => 'failed', 'why' => $l, 'to' => $to];
+        $mb = tmMailbox(); if (!$mb['ok']) return ['state' => 'failed', 'why' => $mb['why'], 'to' => $to];
+        $seq = (int) ($t['seq'] ?? 0); $ctx = tmCtx($R, $t, (string) ($t['by'] ?? ''));
+        $seller = (string) ($t['host'] ?? ''); $who = trim((string) ($t['who'] ?? '')); $em = (string) ($t['email'] ?? '');
+        $subject = ($cancel ? 'Cancelled: ' : ($seq > 0 ? 'Moved: ' : '')) . 'Peak tour with ' . ($who !== '' ? $who : 'a visitor') . ' (' . $R['name'] . '), ' . $ctx['date'] . ' at ' . $ctx['time'];
+        $text = 'Hi ' . (tmFirst((string) ($H['name'] ?? ''), $to) !== 'there' ? tmFirst((string) $H['name'], $to) : 'there') . ",
+
+"
+            . ($cancel ? 'This tour is cancelled and the calendar invite is withdrawn.' : ($seq > 0 ? 'This tour has moved to a new time. The calendar invite is updated.' : 'A tour was booked for you from a Peak booking link.')) . "
+
+"
+            . 'When: ' . $ctx['date'] . ', ' . $ctx['time'] . ' Mountain time (' . $ctx['length'] . ")
+"
+            . 'Visitor: ' . ($who !== '' ? $who : 'not given') . ($em !== '' ? ' (' . $em . ')' : '') . "
+" . 'Company: ' . $R['name'] . "
+"
+            . 'Booked from: ' . ($seller !== '' ? $seller . '’s booking link (' . $seller . ' keeps the lead)' : 'the general Peak booking link') . "
+"
+            . (preg_match('/They wrote: (.+)$/s', (string) ($t['note'] ?? ''), $nm) ? 'They wrote: ' . trim($nm[1]) . "
+" : '')
+            . "
+It is on the Peak desk under Tours.
+
+Peak desk";
+        $ics = tmIcs($w, $R, $t, $cancel, $mb['email'], $ctx);
+        $ref = 'tc-' . preg_replace('/[^a-z0-9]/', '', (string) $t['tid']) . '-' . $seq . '-' . ($cancel ? 'hc' : 'h');
+        $x = pmTourSend(['ref' => $ref, 'to' => $to, 'name' => (string) ($H['name'] ?? ''), 'subject' => $subject, 'text' => $text, 'html' => tmHtml($text), 'ics' => $ics,
+            'method' => $cancel ? 'CANCEL' : 'REQUEST', 'w' => $w, 'org' => (string) $R['id'], 'company' => (string) $R['name'], 'tid' => (string) $t['tid'], 'seq' => $seq, 'by' => 'Booking link', 'host' => 1]);
+        if (function_exists('bkLog')) bkLog(['t' => 'hostinvite', 'tid' => (string) $t['tid'], 'seq' => $seq, 'cancel' => $cancel ? 1 : 0, 'ok' => !empty($x['ok']) ? 1 : 0, 'why' => (string) ($x['why'] ?? '')]);
+        if (empty($x['ok'])) return ['state' => 'failed', 'why' => (string) ($x['why'] ?? 'it did not send'), 'to' => $to];
+        return ['state' => !empty($x['dup']) ? 'dup' : 'sent', 'why' => '', 'to' => $to];
+    } catch (Throwable $e) { error_log('peak desk host invite: ' . $e->getMessage()); return ['state' => 'failed', 'why' => 'the desk hit a problem sending it', 'to' => '']; }
+}
 /** after a booking, a move or a cancel: whether to send, and the send. $want: the booker's tick (null: keep what the tour said). */
 function tmAfter(string $op, string $w, string $tid, ?bool $want, string $me): array {
+    /* the tour host's own invite follows a move or a cancel (2026-12-02), whatever the visitor's email does */
+    if ($op === 'tourmove' || $op === 'tourdel') tmHostSend($w, $tid, $op === 'tourdel');
     /* through `desk.php as` (J.A.R.V.I.S.) nothing is ever emailed to the visitor: not the invite, not a move, and (29 Nov review: it used
        to go) not the cancellation of a tour whose invite had gone out. The tour keeps its "not sent" state and its Retry for a person. */
     if (defined('DESK_VIA')) return ['state' => 'none', 'why' => 'not sent from here', 'to' => ''];
@@ -356,6 +403,7 @@ function trMatch(array $R): ?array {
     $C = [];
     foreach (['sponsor', 'expo'] as $w) foreach (tmToursAll($w) as $t) {
         if (!empty($t['off']) || !isset($t['tmSent'])) continue;
+        if ($from !== '' && strtolower((string) (($t['calhost'] ?? [])['email'] ?? '')) === $from) continue;   /* the tour host's own answer (2 Dec) is not the visitor's */
         if ($uid !== '') { if (strtolower(preg_replace('/[^a-z0-9]/i', '', (string) $t['tid'])) === $uid) $C[] = $t + ['_w' => $w]; continue; }
         $mine = ($from !== '' && strtolower(trim((string) ($t['email'] ?? ''))) === $from) || ($cid !== '' && $cw === $w && (string) ($t['lead'] ?? '') === $cid);
         if ($mine && $at >= (int) ($t['at'] ?? 0) - 300) $C[] = $t + ['_w' => $w];

@@ -31,7 +31,7 @@ const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(
 copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f)); cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
-const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin' };   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
+const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0' };   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
 /* tour confirmations (2026-11-19): the Peak email sender's code from the repo, a throwaway mail-data folder "connected" to a stand-in for
    Microsoft that only records what it is given */
 const MAILD = mkdtempSync(join(tmpdir(), 'pmtour-')).replace(/\\/g, '/');
@@ -39,10 +39,12 @@ writeFileSync(join(MAILD, 'app.json'), JSON.stringify({ client_id: '11111111-222
 const GM = { sent: [], calls: 0, fail: null, boxes: [], drafts: {}, replies: [] };
 const gmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) => (bd += d)); req.on('end', () => {
   const u = new URL(req.url, 'http://x'), j = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
-  if (req.method === 'POST' && /\/oauth2\/v2.0\/token$/.test(u.pathname)) return j(200, { access_token: 'AT-2', refresh_token: 'RT-2', expires_in: 3600 });
+  if (req.method === 'POST' && /\/oauth2\/v2.0\/token$/.test(u.pathname)) { (GM.tokScopes ||= []).push(new URLSearchParams(bd).get('scope') || ''); return j(200, { access_token: 'AT-2', refresh_token: 'RT-2', expires_in: 3600 }); }
   if (!/^Bearer AT-\d+$/.test(req.headers.authorization || '')) return j(401, { error: { code: 'InvalidAuthenticationToken' } });
   /* since 2026-11-19 every Peak email goes out as Peak Partnerships: /users/partnerships@peakpickleball.us/... (or /me with the fallback setting) */
   const bm = u.pathname.match(/^\/graph\/v1.0\/(me|users\/([^/]+))(\/.*)$/), box = bm ? (bm[2] ? decodeURIComponent(bm[2]).toLowerCase() : 'me') : '', rest = bm ? bm[3] : '';
+  /* Scott's calendar (2026-12-02): getSchedule, free/busy, as GM.sched says (status and items); every call counted and kept */
+  if (req.method === 'POST' && rest === '/calendar/getSchedule') { (GM.schedCalls ||= []).push({ box, body: JSON.parse(bd || '{}') }); const S = GM.sched || { status: 200, items: [] }; if (S.status !== 200) return j(S.status, { error: { code: S.code || 'ErrorX', message: 'stand-in says no' } }); return j(200, { value: (JSON.parse(bd || '{}').schedules || []).map((e) => S.error ? { scheduleId: e, error: { message: S.error, responseCode: 'ErrorNoFreeBusyAccess' } } : { scheduleId: e, availabilityView: '', scheduleItems: S.items }) }); }
   if (req.method === 'POST' && rest === '/sendMail') { GM.calls++; if (GM.fail) return j(GM.fail.code, { error: { code: GM.fail.err, message: GM.fail.err } }); GM.sent.push(Buffer.from(bd, 'base64').toString('utf8')); GM.boxes.push(box); res.writeHead(202); return res.end(); }
   if (req.method === 'GET' && rest === '/mailFolders/inbox') return j(200, { id: 'inbox' });
   if (req.method === 'GET' && rest === '/mailFolders/sentitems/messages') return j(200, { value: [{ from: { emailAddress: { name: 'Peak Partnerships', address: 'partnerships@peakpickleball.us' } } }] });
@@ -2582,6 +2584,106 @@ try {
     ok(GM.calls === n0 + 3, 'nothing was emailed by any of it (the emails: the moved tour’s updated invite and the two new tours’ invites)');
     globalThis.__RSV = { tidA, tidX, tidD, tidW, RA: RA.id, RD: RD.id, RX: RX.id, dA2, dX, IA, IX, ID };
   }
+  /* ---- Scott's calendar (2026-12-02, Matthew and Scott: every booking link offers the times Scott Wilson, who gives the tours, is free in his
+     Outlook calendar). Graph's getSchedule is the stand-in's (GM.sched); nothing reaches Microsoft or Scott. ---- */
+  console.log('Scott’s calendar drives the booking links');
+  try {
+    const BKP = ORIGIN + '/api/book.php', SC = 'scottwilson@peakpickleball.us';
+    const page = async (q) => { const r = await fetch(BKP + q, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130' } }); return r.text(); };
+    const slotsOf = (html) => [...html.matchAll(/name="slot" value="([^"]+)"/g)].map((m) => m[1]);
+    const ftOf = (html) => (html.match(/name="ft" value="([0-9a-f]+)"/) || [])[1] || '';
+    const book = async (q, form) => { const p = await page(q); const r = await fetch(BKP + q, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': 'Mozilla/5.0' }, body: new URLSearchParams({ ft: ftOf(p), ...form }).toString() }); return r.text(); };
+    const heads = () => lines('notify-out.jsonl').map((l) => JSON.parse(l)).filter((m) => m.to === '@notify');
+    const jvMsgs = () => lines('jv-out.jsonl').map((l) => JSON.parse(l)).filter((m) => /Peak booking links/.test(m.text));
+    const msCal = (cal) => execFileSync('php', ['-r', 'require getenv("LIB"); pmW("ms.json", ["email" => "matthewsharpe@peakpickleball.us", "name" => "Matthew Sharpe", "status" => "ok", "scope" => getenv("SC"), "cal" => (int) getenv("CAL"), "tok" => pmSeal(["r" => "RT-1", "a" => "AT-1", "x" => time() + 3600]), "at" => time(), "refreshed" => time()]); echo "ok";'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB, CAL: cal ? '1' : '0', SC: cal ? 'calendars.readbasic mail.readwrite mail.send mail.send.shared mail.readwrite.shared user.read' : 'mail.readwrite mail.send mail.send.shared mail.readwrite.shared user.read' } });
+    const sched = () => (GM.schedCalls || []).length;
+    /* the next Saturday at least 2 days out: the old weekly hours have no Saturday, so every Saturday time comes from his calendar */
+    const sat = (() => { for (let i = 2; i < 14; i++) { const d = later(i); if (new Date(d + 'T12:00:00').getDay() === 6) return d; } return later(6); })();
+    const utc = (hm) => new Date(sat + 'T' + hm + ':00').toISOString().slice(0, 19) + '.0000000';
+    const item = (st, a1, z1, subject) => ({ status: st, subject, location: 'Board room', isPrivate: false, start: { dateTime: utc(a1), timeZone: 'UTC' }, end: { dateTime: utc(z1), timeZone: 'UTC' } });
+    GM.sched = { status: 200, items: [item('busy', '10:00', '11:00', 'Secret board meeting'), item('free', '13:00', '14:00', 'Free time'), item('tentative', '15:00', '15:30', 'Maybe lunch'), item('workingElsewhere', '17:00', '18:00', 'Home')] };
+    const wasOn = (await a('data')).book.on; if (!wasOn) await a('bookset', { on: true });
+    let D = await a('data');
+    ok(D.book.cal && D.book.cal.on === false && D.book.cal.state === 'off' && sched() === 0, 'off here to start (the tests turn it on; live it starts on for Scott): nothing read');
+    /* the setting: admins only, a Peak mailbox, a name */
+    ok((await b('bookset', { cal: { on: true, name: 'Scott Wilson', email: SC } }))._status === 403, 'a seller can’t change it');
+    ok(/Peak \(@peakpickleball\.us\) mailbox/.test((await a('bookset', { cal: { on: true, name: 'Scott Wilson', email: 'scott@gmail.com' } })).error || '') && /name and their Peak email/.test((await a('bookset', { cal: { on: true, name: '', email: SC } })).error || '') && /does not look right/.test((await a('bookset', { cal: { on: false, name: 'X', email: 'nope' } })).error || ''), 'refused: a calendar outside Peak, no name, an email that is not one');
+    /* on, but the sign-in was made before the calendar was asked for: the old hours, a note for Matthew, one J.A.R.V.I.S. message, one email */
+    msConnect(); const jv0 = jvMsgs().length, h0 = heads().length;
+    let r = await a('bookset', { cal: { on: true, name: 'Scott Wilson', email: 'ScottWilson@PeakPickleball.us' } });
+    ok(r.ok && r.book.cal.on && r.book.cal.email === SC && r.book.cal.state === 'reconnect' && /^Reconnect to read Scott Wilson’s calendar: in Outbox, open Peak and press Reconnect Microsoft/.test(r.book.cal.why) && sched() === 0, 'on for Scott (email kept lower-case); not readable yet: "Reconnect to read Scott Wilson’s calendar" and where, without asking Microsoft');
+    const pq = new URL((await b('booklink', {})).url).search + '&t=sponsor';
+    let SL = slotsOf(await page(pq));
+    ok(SL.length > 0 && !SL.some((v) => v.startsWith(sat)) && SL.every((v) => { const dw = new Date(v.split(' ')[0] + 'T12:00:00').getDay(); return dw >= 1 && dw <= 5; }), 'until then the links offer the usual weekly hours (no Saturday): ' + SL.length + ' times');
+    await a('data'); await page(pq);
+    const jv = jvMsgs().slice(jv0), hh = heads().slice(h0).filter((m) => /calendar/.test(m.subject));
+    ok(jv.length === 1 && jv[0].argv.join(' ') === 'reply h202611181123486ccb matthew' && /Reconnect to read Scott Wilson’s calendar/.test(jv[0].text) && hh.length === 1 && /reconnect to read Scott Wilson’s calendar/.test(hh[0].subject), 'Matthew is told once (J.A.R.V.I.S. "needs you" on his main thread, and an email), not on every page view');
+    const DS = await b('data'); ok(DS.book.cal.state === 'reconnect' && !('why' in DS.book.cal) && !('email' in DS.book.cal), 'a seller sees only that it is on and its state (no reason, no email)');
+    /* Reconnect done: his free/busy */
+    msCal(true); r = await a('data'); const cs = GM.schedCalls[GM.schedCalls.length - 1];
+    ok(r.book.cal.state === 'ok' && !r.book.cal.why && cs && cs.box === 'me' && JSON.stringify(cs.body.schedules) === JSON.stringify([SC]) && cs.body.startTime.timeZone === 'UTC' && cs.body.endTime.timeZone === 'UTC', 'after Reconnect: getSchedule on /me for Scott only, from today to the end of how far ahead (UTC)');
+    SL = slotsOf(await page(pq)); const on = (hm) => SL.includes(sat + ' ' + hm);
+    ok(on('07:00') && on('09:00') && !on('09:30') && !on('10:00') && !on('10:30') && !on('11:00') && on('11:30'), 'Saturday ' + sat + ': open from 7:00 am; his 10-11 meeting takes 9:30 to 11:00 (15 minutes either side); 11:30 open');
+    ok(on('13:30') && !on('14:30') && !on('15:00') && !on('15:30') && on('16:00') && on('17:00') && on('17:30'), 'a "free" (1-2 pm) or "working elsewhere" (5-6 pm) block is free; a tentative one (3:00-3:30) is busy, with its 15 minutes' + (on('13:30') && !on('15:00') && on('16:00') && on('17:00') ? '' : ': ' + SL.filter((v) => v.startsWith(sat)).map((v) => v.slice(11)).join(' ')));
+    ok(on('19:30') && !on('20:00') && SL.filter((v) => v.startsWith(sat)).every((v) => v.endsWith(':00') || v.endsWith(':30')), 'Saturday’s last start is 7:30 pm (Peak closes at 8); every half hour');
+    const wd = SL.map((v) => v.split(' ')).find(([d]) => [1, 2, 3, 4, 5].includes(new Date(d + 'T12:00:00').getDay()) && d > later(1));
+    ok(!!wd && SL.includes(wd[0] + ' 20:30') && !SL.includes(wd[0] + ' 21:00'), 'a weekday runs to a 8:30 pm last start (Peak closes at 9)');
+    const cf = readFileSync(join(LD, 'cal-busy.json'), 'utf8');
+    ok(!/Secret board|Board room|Maybe lunch/.test(cf + JSON.stringify(r)) && /"state":"ok"/.test(cf), 'only the times are kept: no subject or place of his, in the file or the data');
+    /* kept five minutes so the public page is fast (the tests keep nothing elsewhere) */
+    const kept = (n) => new Promise((res, rej) => execFile('php', ['-r', 'define("DESK",1); require getenv("W")."/desk-store.php"; require getenv("W")."/tour-mail.php"; require getenv("W")."/book-lib.php"; for ($i = 0; $i < (int) getenv("N"); $i++) { bkSlots(10); } echo "ok";'], { encoding: 'utf8', env: { ...env, W: join(WEB, 'api'), DESK_CAL_TTL: '', N: String(n) } }, (e, so) => e ? rej(e) : res(so)));
+    rmSync(join(LD, 'cal-busy.json'), { force: true }); let s0 = sched(); await kept(1); await kept(3); ok(sched() - s0 === 1, 'Microsoft is asked once in five minutes (' + (sched() - s0) + ' call for 4 page loads)');
+    /* a booking from a seller's link: Scott on the invite and his own invite; the lead stays the seller's (the page allows 10 tries an hour
+       from one address, and the tests before used them) */
+    rmSync(join(LD, 'book-tries.json'), { force: true });
+    const n0 = GM.sent.length, h1 = heads().length;
+    const out = await book(pq, { slot: sat + ' 11:30', name: 'Taylor Visit', email: 'taylor@caltest.example', company: 'Cal Test Co', note: 'Bring the sponsor sheet' });
+    D = await b('data'); const T = D.sponsor.tours.find((t) => t.email === 'taylor@caltest.example'), R = D.sponsor.recs.find((x) => x.id === (T || {}).lead);
+    ok(/You are booked/.test(out) && /with Scott Wilson/.test(out) && T && T.date === sat && T.time === '11:30' && T.host === 'Test Seller' && R && R.owner === 'Test Seller', 'booked: the page says "with Scott Wilson"; on the desk the tour and the lead are Test Seller’s' + (T ? '' : ': ' + out.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300)));
+    const sent = GM.sent.slice(n0).map(mimeParts), toV = sent.find((m) => /taylor@caltest\.example/.test(m.to)), toS = sent.find((m) => /scottwilson@peakpickleball\.us/.test(m.to));
+    ok(!!toV && /You'll meet: Scott Wilson/.test(toV.text) && /ATTENDEE;CN="Scott Wilson";[^:]*:mailto:scottwilson@peakpickleball\.us/.test(toV.cal.body.replace(/\r\n /g, '')) && /mailto:taylor@caltest\.example/.test(toV.cal.body.replace(/\r\n /g, '')), 'the visitor’s confirmation: "You’ll meet: Scott Wilson", and Scott is on the invite');
+    const uid = icsGet(toV ? toV.cal.body : '', 'UID');
+    ok(!!toS && /^Scott Wilson <scottwilson@peakpickleball\.us>$/.test(toS.to) && /^Peak tour with Taylor Visit \(Cal Test Co\), /.test(toS.subject) && /Booked from: Test Seller’s booking link \(Test Seller keeps the lead\)/.test(toS.text) && /They wrote: Bring the sponsor sheet/.test(toS.text) && icsGet(toS.cal.body, 'UID') === uid && /REQUEST/.test(toS.cal.ct) && icsGet(toS.cal.body, 'SEQUENCE') === '0', 'Scott gets the invite himself (same UID, so it lands on his calendar): who, which company, whose link, their note');
+    const hd = heads().slice(h1).find((m) => /booked a visit/.test(m.subject));
+    ok(hd && /Invite to Scott Wilson \(gives the tour\): sent to scottwilson@peakpickleball\.us/.test(hd.body) && /Times offered: from Scott Wilson’s calendar/.test(hd.body) && /Host: Test Seller/.test(hd.body), 'Matthew’s heads-up says Scott’s invite went and the times came from his calendar');
+    ok(!slotsOf(await page(pq)).includes(sat + ' 11:30'), 'and that time is gone');
+    const stats = JSON.parse(execFileSync('php', ['-r', 'require getenv("LIB"); echo json_encode(["s" => pmTourStats(), "h" => count(array_filter(pmRows(), fn($r) => ($r["t"] ?? "") === "tourmail" && !empty($r["host"])))]);'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB } }));
+    ok(stats.h >= 1, 'Scott’s copy is logged by the sender as the host’s (' + stats.h + '), apart from the visitor confirmations Outbox counts');
+    /* moved and cancelled: his calendar follows */
+    const n1 = GM.sent.length; r = await b('tourmove', { world: 'sponsor', tid: T.tid, date: sat, time: '16:00' });
+    const mv = GM.sent.slice(n1).map(mimeParts).find((m) => /scottwilson/.test(m.to));
+    ok(r.ok && mv && /^Moved: Peak tour with Taylor Visit/.test(mv.subject) && icsGet(mv.cal.body, 'SEQUENCE') === '1' && icsGet(mv.cal.body, 'UID') === uid, 'moved: Scott gets the new time (SEQUENCE 1, same UID)');
+    const n2 = GM.sent.length; r = await b('tourdel', { world: 'sponsor', tid: T.tid });
+    const cx = GM.sent.slice(n2).map(mimeParts).find((m) => /scottwilson/.test(m.to));
+    ok(r.ok && cx && /^Cancelled: Peak tour/.test(cx.subject) && /CANCEL/.test(cx.cal.ct) && icsGet(cx.cal.body, 'STATUS') === 'CANCELLED', 'cancelled: his invite is withdrawn (METHOD:CANCEL)');
+    /* Scott's own Accepted is not the visitor's answer */
+    const T2 = (await (async () => { await book(pq, { slot: sat + ' 12:00', name: 'Rory Second', email: 'rory@caltest.example', company: 'Cal Test Two' }); return (await b('data')).sponsor.tours.find((t) => t.email === 'rory@caltest.example'); })());
+    execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); echo deskInboxIn(json_decode(getenv("M"), true));'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), M: JSON.stringify({ from: SC, name: 'Scott Wilson', subject: 'Accepted: Peak tour with Rory Second (Cal Test Two), ' + new Date(sat + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + ' at 12:00 pm', at: Math.floor(Date.now() / 1000), text: 'UID peak-tour-' + T2.tid + '@peakpickleball.us', mid: 'AAMkSC1', mb: 'partnerships@peakpickleball.us', imid: '<sc1@peakpickleball.us>', cat: 'other', why: 'calendar answer' }) } });
+    D = await b('data'); const T2b = D.sponsor.tours.find((t) => t.tid === T2.tid);
+    ok(T2b && T2b.calhost && T2b.rsv && T2b.rsv.s !== 'yes', 'Scott’s own "Accepted" does not mark the visitor as confirmed');
+    /* Graph fails: the old hours again, and Matthew is told (a new reason) */
+    const jv1 = jvMsgs().length; GM.sched = { status: 503, code: 'ServiceUnavailable', items: [] };
+    r = await a('data'); SL = slotsOf(await page(pq));
+    ok(r.book.cal.state === 'failed' && /could not read Scott Wilson’s calendar just now \(Microsoft answered 503 \(ServiceUnavailable\)\)/.test(r.book.cal.why) && !SL.some((v) => v.startsWith(sat)) && SL.length > 0, 'Microsoft fails: the usual weekly hours, and why');
+    ok(jvMsgs().length === jv1 + 1 && /could not read Scott Wilson’s calendar/.test(jvMsgs().pop().text), 'and Matthew is told (a different reason from before)');
+    GM.sched = { status: 200, error: 'No access to this calendar', items: [] }; r = await a('data');
+    ok(r.book.cal.state === 'failed' && /No access to this calendar/.test(r.book.cal.why), 'a calendar Microsoft won’t show for that person: said plainly');
+    GM.sched = { status: 403, items: [] }; r = await a('data');
+    ok(r.book.cal.state === 'reconnect', 'a 403 from Microsoft: reconnect');
+    /* renewing the Microsoft sign-in: the calendar permission is asked for only once it was given (so the email never stops over it) */
+    GM.tokScopes = []; const renew = () => new Promise((res, rej) => execFile('php', ['-r', 'require getenv("LIB"); $a = pmAccess(true); echo $a["ok"] ? "ok" : "no";'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB } }, (e, so) => e ? rej(e) : res(so)));   /* not Sync: the stand-in answers from this process */
+    msConnect(); const rn1 = await renew(), sc1 = GM.tokScopes[GM.tokScopes.length - 1] || ''; msCal(true); const rn2 = await renew(), sc2 = GM.tokScopes[GM.tokScopes.length - 1] || '';
+    ok(rn1 === 'ok' && rn2 === 'ok' && !/Calendars/.test(sc1) && /Mail\.Send\.Shared/.test(sc1) && /Calendars\.ReadBasic/.test(sc2), 'a renewal asks for Calendars.ReadBasic only once it was given (' + JSON.stringify([rn1, rn2, sc1, sc2]) + ')');
+    ok(/Calendars\.ReadBasic/.test(execFileSync('php', ['-r', 'require getenv("LIB"); echo PM_SCOPE;'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB } })), 'Connect Microsoft asks for Calendars.ReadBasic');
+    /* off: nothing read, no host on a booking */
+    GM.sched = { status: 200, items: [] }; s0 = sched();
+    r = await a('bookset', { cal: { on: false, name: 'Scott Wilson', email: SC } }); const n3 = GM.sent.length;
+    const o2 = await book(pq, { slot: slotsOf(await page(pq))[0], name: 'Off Visit', email: 'off@caltest.example', company: 'Cal Off Co' });
+    D = await b('data'); const T3 = D.sponsor.tours.find((t) => t.email === 'off@caltest.example');
+    ok(r.book.cal.on === false && r.book.cal.state === 'off' && sched() === s0 && /You are booked/.test(o2) && T3 && !T3.calhost && !GM.sent.slice(n3).some((x) => /scottwilson/.test(mimeParts(x).to)), 'turned off: no calendar read, and a booking adds nobody');
+    await a('bookset', { on: wasOn }); msConnect();   /* as it was before this part (the calendar stays off) */
+    globalThis.__CAL = { pq, sat, SC };
+  } catch (e) { failN++; console.log('  FAIL Scott’s calendar threw: ' + e.stack); }
   /* ---- the screens ---- */
   console.log('The screens');
   const CPORT = 9300 + Math.floor(Math.random() * 300);
@@ -2627,7 +2729,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-02.2' && old !== pg, 'the build stamp is 2026-12-02.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-02.3' && old !== pg, 'the build stamp is 2026-12-02.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -3949,6 +4051,44 @@ try {
     }
     await compF(); await themeF('dark');
   } catch (e) { failN++; console.log('  FAIL facelift threw: ' + e.stack); }
+  /* ---- Scott's calendar on the screen (2026-12-02): Matthew's Today note while it can't be read, Settings › Booking links, and the booking
+     page offering his free times. Pictures into reviews/2026-12-02-scott-calendar/ ---- */
+  try {
+    console.log('Scott’s calendar on the screen');
+    const RC = join(ROOT, '..', '..', 'reviews', '2026-12-02-scott-calendar'); mkdirSync(RC, { recursive: true });
+    const shotC = async (n) => writeFileSync(join(RC, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const C = globalThis.__CAL || {}, SC = 'scottwilson@peakpickleball.us', wasOn = (await a('data')).book.on;
+    await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out (calendar)');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, 'the admin (calendar)'); await sleep(400);
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await js(`(()=>{localStorage.setItem('peakdesk.theme','dark');window.__lookApply&&window.__lookApply();return 1})()`);
+    msConnect(); await a('bookset', { on: true, cal: { on: true, name: 'Scott Wilson', email: SC } });
+    await goHash('#sponsor/today'); await sleep(500);
+    ok(await jsUntil(`(()=>{const c=document.querySelector('.calwarn');return !!c&&/Reconnect to read Scott Wilson’s calendar/.test(c.textContent)&&/Outbox, open Peak and press Reconnect Microsoft/.test(c.textContent)})()`), 'Matthew’s Today: "Reconnect to read Scott Wilson’s calendar", and where');
+    await js(`window.scrollTo(0,0)`); await shotC('computer-1440-dark-today-reconnect.png');
+    await goHash('#sponsor/more/settings'); await sleep(600);
+    ok(await jsUntil(`(()=>{const k=document.querySelector('[data-set="booking"] .bkcal');return !!k&&k.querySelector('[data-bkcal="on"]').getAttribute('aria-pressed')==='true'&&k.querySelector('.bkcalname').value==='Scott Wilson'&&k.querySelector('.bkcalemail').value==='${SC}'&&/Reconnect to read/.test(k.textContent)})()`), 'Settings › Booking links: the tour host’s calendar (On, Scott Wilson, his Peak email) and why it can’t be read yet');
+    await js(`document.querySelector('[data-set="booking"] .bkcal').scrollIntoView({block:'center'})`); await sleep(200); await shotC('computer-1440-dark-settings-reconnect.png');
+    /* readable: Settings says so, Today has no note, and the booking page */
+    const msCalOn = () => execFileSync('php', ['-r', 'require getenv("LIB"); pmW("ms.json", ["email" => "matthewsharpe@peakpickleball.us", "name" => "Matthew Sharpe", "status" => "ok", "scope" => "calendars.readbasic mail.send", "cal" => 1, "tok" => pmSeal(["r" => "RT-1", "a" => "AT-1", "x" => time() + 3600]), "at" => time(), "refreshed" => time()]); echo "ok";'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB } });
+    const sat = C.sat || later(6), utc = (hm) => new Date(sat + 'T' + hm + ':00').toISOString().slice(0, 19);
+    msCalOn(); GM.sched = { status: 200, items: [{ status: 'busy', start: { dateTime: utc('10:00'), timeZone: 'UTC' }, end: { dateTime: utc('11:00'), timeZone: 'UTC' } }] };
+    await goHash('#sponsor/more/settings'); await sleep(600);
+    ok(await jsUntil(`(()=>{const k=document.querySelector('[data-set="booking"] .bkcal');return !!k&&/Reading Scott Wilson’s calendar now/.test(k.textContent)})()`), 'readable: "Reading Scott Wilson’s calendar now"');
+    await js(`document.querySelector('[data-set="booking"] .bkcal').scrollIntoView({block:'center'})`); await sleep(200); await shotC('computer-1440-dark-settings-ok.png');
+    await js(`(()=>{localStorage.setItem('peakdesk.theme','light');window.__lookApply&&window.__lookApply();return 1})()`); await sleep(200); await shotC('computer-1440-light-settings-ok.png'); await js(`(()=>{localStorage.setItem('peakdesk.theme','dark');window.__lookApply&&window.__lookApply();return 1})()`);
+    await goHash('#sponsor/today'); ok(await js(`!document.querySelector('.calwarn')`), 'and no note on Today');
+    const pq = new URL((await b('booklink', {})).url).search + '&t=sponsor';
+    for (const [dev, w, h, mob] of [['computer-1440', 1440, 900, false], ['phone-390', 390, 844, true]]) {
+      await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: mob ? 2 : 1, mobile: mob });
+      await send('Page.navigate', { url: ORIGIN + '/api/book.php' + pq }); await sleep(900);
+      await js(`(()=>{const l=[...document.querySelectorAll('legend')].find(x=>x.textContent.startsWith(new Date('${sat}T12:00:00').toLocaleDateString('en-US',{weekday:'long'})));if(l)l.scrollIntoView();return 1})()`); await sleep(200);
+      await shotC(dev + '-booking-page-saturday.png');
+    }
+    ok(true, 'the booking page with Scott’s free times (pictures)');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: ORIGIN + '/#sponsor/today' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the desk'); await sleep(400);
+    await a('bookset', { on: wasOn, cal: { on: false, name: 'Scott Wilson', email: SC } }); msConnect();
+  } catch (e) { failN++; console.log('  FAIL Scott’s calendar on the screen threw: ' + e.stack); }
   /* before/after screenshots of the redesign (2026-11-25): DESK_SHOTS=before|after, as Matthew (his page has every tab) */
   if (process.env.DESK_SHOTS && globalThis.__ML) {
     const SM = process.env.DESK_SHOTS, MMc = globalThis.__ML.MM;

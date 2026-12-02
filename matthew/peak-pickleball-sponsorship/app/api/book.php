@@ -56,7 +56,7 @@ $c = bkConf();
 if (!$c['on']) $page('Not taking bookings right now', '<p style="margin:0">Online booking is closed for the moment. Reply to the email this link came in, and we will find a time with you.</p>' . $phone);
 /* who the visitor meets: the desk's "Who meets visitors" setting, never the seller whose link it was (they book tours, they don't give
    them; 2026-11-20). Empty leaves the name out. */
-$meet = (string) $c['meet']; $with = $meet !== '' ? ', with ' . $h($meet) : '';
+$meet = bkMeet(); $with = $meet !== '' ? ', with ' . $h($meet) : '';
 $when = fn(string $d, string $t) => date('l, F j', (int) strtotime($d)) . ' at ' . date('g:i a', (int) strtotime($d . ' ' . $t));
 $where = '<p style="margin:10px 0 0"><b>Where:</b> ' . $h(BK_ADDRESS) . '. The entrance is from the parking lot off Jamboree Drive; there is no way in from inside Chapel Hills Mall.</p>';
 $ftok = bkSig('f|' . $ctx['key']);

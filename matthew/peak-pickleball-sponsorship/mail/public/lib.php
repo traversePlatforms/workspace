@@ -51,7 +51,11 @@ const PM_FOLLOW = 'followup';
    read from its Inbox and shown on the Peak desk. The setting "sendFrom" (Outbox, Peak, Settings) can fall back to the connected mailbox
    ('me'). A Send As refusal is said plainly and never falls back by itself. Peak's other shared mailboxes belong to Peak's staff: never here. */
 const PM_SCOPE_BASE = 'offline_access User.Read Mail.ReadWrite Mail.Send';
-const PM_SCOPE = PM_SCOPE_BASE . ' Mail.Send.Shared Mail.ReadWrite.Shared';
+const PM_SCOPE_MAIL = PM_SCOPE_BASE . ' Mail.Send.Shared Mail.ReadWrite.Shared';
+/* Scott's calendar (2026-12-02, the Peak desk's booking links): Calendars.ReadBasic, the least permission Graph's getSchedule needs (delegated),
+   to read free/busy of Scott Wilson's Peak calendar. Asked for at Connect / Reconnect Microsoft; a renewal asks for it only once it was given
+   (ms.json "cal"), so a sign-in made before keeps renewing as it was and the email never stops over it. */
+const PM_SCOPE = PM_SCOPE_MAIL . ' Calendars.ReadBasic';
 const PM_SHARED = 'partnerships@peakpickleball.us';
 const PM_SHARED_NAME = 'Peak Partnerships';
 const PM_SENDAS = 'Microsoft hasn\'t finished giving Send As yet, or it was removed';
@@ -227,7 +231,7 @@ function pmAuthCallback(array $get, array $cookies): array {
     $w = json_decode($wb, true) ?: [];
     $mail = strtolower(trim((string) (($w['mail'] ?? '') ?: ($w['userPrincipalName'] ?? ''))));
     if ($s2 !== 200 || !filter_var($mail, FILTER_VALIDATE_EMAIL)) return $r('failed', 'Signed in, but Microsoft did not say which mailbox this is. Try again.');
-    $j = ['email' => $mail, 'upn' => strtolower((string) ($w['userPrincipalName'] ?? '')), 'name' => pmClean($w['displayName'] ?? '', 80), 'status' => 'ok', 'scope' => pmClean($granted, 300),
+    $j = ['email' => $mail, 'upn' => strtolower((string) ($w['userPrincipalName'] ?? '')), 'name' => pmClean($w['displayName'] ?? '', 80), 'status' => 'ok', 'scope' => pmClean($granted, 300), 'cal' => pmCalScope($granted) ? 1 : 0,
           'tok' => pmSeal(['r' => $ref, 'a' => $acc, 'x' => pmNow() + max(60, (int) ($tk['expires_in'] ?? 3600))]), 'at' => pmNow(), 'refreshed' => pmNow(), 'by' => (string) ($st['by'] ?? '')];
     if (!pmW('ms.json', $j)) return $r('failed', 'Could not save the sign-in. Try again.');
     pmLog(['t' => 'connected', 'as' => $mail, 'by' => (string) ($st['by'] ?? '')]);
@@ -255,7 +259,7 @@ function pmAccess(bool $force = false): array {
         if (!$force && !empty($tok['a']) && (int) ($tok['x'] ?? 0) > pmNow() + 120) return ['ok' => true, 't' => (string) $tok['a']];
         $app = pmApp(); if (!$app) return ['ok' => false, 'why' => 'The Microsoft app keys are missing on the server.', 'stop' => true];
         $ask = fn(string $scope) => pmForm(pmLogin() . '/' . $app['tenant'] . '/oauth2/v2.0/token', ['client_id' => $app['id'], 'client_secret' => $app['secret'], 'grant_type' => 'refresh_token', 'refresh_token' => (string) $tok['r'], 'scope' => $scope]);
-        [$s, $r] = $ask(PM_SCOPE);
+        [$s, $r] = $ask(pmCalGranted($j) ? PM_SCOPE : PM_SCOPE_MAIL);
         /* a sign-in made before the shared-mailbox permissions (2026-11-19) that Microsoft will not widen: renew it as it was; the shared
            mailbox then answers 403 and says so, rather than the whole sign-in being lost */
         if (empty($r['access_token']) && preg_match('/^(invalid_scope|consent_required)$/', (string) ($r['error'] ?? ''))) [$s, $r] = $ask(PM_SCOPE_BASE);
@@ -269,9 +273,42 @@ function pmAccess(bool $force = false): array {
         }
         $tok['a'] = (string) $r['access_token']; $tok['x'] = pmNow() + max(60, (int) ($r['expires_in'] ?? 3600));
         if (!empty($r['refresh_token'])) $tok['r'] = (string) $r['refresh_token'];   /* Microsoft hands out a new one each time */
-        $j['tok'] = pmSeal($tok); $j['refreshed'] = pmNow(); if (!empty($r['scope'])) $j['scope'] = pmClean(strtolower((string) $r['scope']), 300); pmW('ms.json', $j);
+        $j['tok'] = pmSeal($tok); $j['refreshed'] = pmNow(); if (!empty($r['scope'])) { $j['scope'] = pmClean(strtolower((string) $r['scope']), 300); if (pmCalScope($j['scope'])) $j['cal'] = 1; } pmW('ms.json', $j);
         return ['ok' => true, 't' => $tok['a']];
     } finally { if ($lk) { flock($lk, LOCK_UN); fclose($lk); } }
+}
+/** the calendar permission is in a granted scope string (Calendars.ReadBasic or wider) */
+function pmCalScope(string $granted): bool { return (bool) preg_match('#(^|[\s/])calendars\.(readbasic|read|readwrite)(\s|$)#i', $granted); }
+/** the connected sign-in was given the calendar permission (at Connect, or seen in a renewal since) */
+function pmCalGranted(?array $j = null): bool { $j ??= pmJ('ms.json', null); return is_array($j) && (!empty($j['cal']) || pmCalScope((string) ($j['scope'] ?? ''))); }
+/** Scott's calendar (2026-12-02): the busy blocks of one Peak mailbox between two times, free/busy only (getSchedule; never a subject or a
+    place). ['ok' => true, 'busy' => [[start, end], ...] (unix times)] or ['ok' => false, 'code' => reconnect | failed, 'why' => words]. Never throws. */
+function pmCalBusy(string $email, int $from, int $to): array {
+    try {
+        if (!pmReady()) return ['ok' => false, 'code' => 'failed', 'why' => 'the Peak email data folder is missing'];
+        $j = pmJ('ms.json', null);
+        if (!is_array($j)) return ['ok' => false, 'code' => 'reconnect', 'why' => 'Microsoft is not connected'];
+        if (($j['status'] ?? '') !== 'ok') return ['ok' => false, 'code' => 'reconnect', 'why' => 'the Microsoft sign-in needs connecting again'];
+        if (!pmCalGranted($j)) return ['ok' => false, 'code' => 'reconnect', 'why' => 'the sign-in was made before calendar reading was asked for'];
+        $iso = fn(int $t) => gmdate('Y-m-d\TH:i:s', $t);
+        [$s, $b, , $a] = pmGraph('POST', '/v1.0/me/calendar/getSchedule', ['schedules' => [$email], 'startTime' => ['dateTime' => $iso($from), 'timeZone' => 'UTC'], 'endTime' => ['dateTime' => $iso($to), 'timeZone' => 'UTC'], 'availabilityViewInterval' => 15]);
+        if ($s === -1) return ['ok' => false, 'code' => !empty($a['stop']) ? 'reconnect' : 'failed', 'why' => (string) ($b['error']['message'] ?? 'no Microsoft sign-in')];
+        if ($s === 403) return ['ok' => false, 'code' => 'reconnect', 'why' => 'Microsoft refused to read the calendar (403): the calendar permission was not given'];
+        if ($s !== 200) return ['ok' => false, 'code' => 'failed', 'why' => 'Microsoft answered ' . ($s ?: 'nothing') . (isset($b['error']['code']) ? ' (' . pmClean($b['error']['code'], 60) . ')' : '')];
+        $one = null; foreach ((array) ($b['value'] ?? []) as $v) if (is_array($v) && strtolower((string) ($v['scheduleId'] ?? '')) === strtolower($email)) $one = $v;
+        if (!$one) return ['ok' => false, 'code' => 'failed', 'why' => 'Microsoft gave no calendar for ' . $email];
+        if (!empty($one['error'])) return ['ok' => false, 'code' => 'failed', 'why' => 'Microsoft could not read ' . $email . '’s calendar (' . pmClean($one['error']['message'] ?? ($one['error']['responseCode'] ?? 'error'), 120) . ')'];
+        $busy = [];
+        $tm = function ($x) { if (!is_array($x) || !preg_match('/^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?)/', (string) ($x['dateTime'] ?? ''), $m)) return null;
+            $tz = (string) ($x['timeZone'] ?? 'UTC'); try { $z = new DateTimeZone($tz === '' || stripos($tz, 'utc') !== false ? 'UTC' : $tz); } catch (Throwable $e) { $z = new DateTimeZone('UTC'); }
+            return (new DateTime($m[1], $z))->getTimestamp(); };
+        foreach ((array) ($one['scheduleItems'] ?? []) as $it) {
+            if (!in_array(strtolower((string) ($it['status'] ?? '')), ['busy', 'tentative', 'oof'], true)) continue;
+            $a1 = $tm($it['start'] ?? null); $z1 = $tm($it['end'] ?? null); if ($a1 === null || $z1 === null || $z1 <= $a1) continue;
+            $busy[] = [$a1, $z1];
+        }
+        return ['ok' => true, 'busy' => $busy];
+    } catch (Throwable $e) { return ['ok' => false, 'code' => 'failed', 'why' => mb_substr($e->getMessage(), 0, 120)]; }
 }
 /** one Graph call with the mailbox's token: [status, decoded body, raw]; a 401 renews the token and tries once more */
 function pmGraph(string $method, string $path, ?array $json = null, array $extra = [], ?string $mime = null): array {
@@ -850,6 +887,7 @@ function pmTourSend(array $m): array {
                 'w' => (string) ($m['w'] ?? ''), 'org' => (string) ($m['org'] ?? ''), 'company' => pmClean($m['company'] ?? '', 100), 'tid' => (string) ($m['tid'] ?? ''), 'by' => pmClean($m['by'] ?? '', 60),
                 'subject' => pmClean($m['subject'] ?? '', 160), 'ok' => !empty($x['ok'])];
             if (!empty($m['test'])) $row['test'] = 1;
+            if (!empty($m['host'])) $row['host'] = 1;   /* the tour host's own invite (2 Dec): not a visitor confirmation */
             if (empty($x['ok'])) { $row['kind'] = (string) ($x['kind'] ?? 'other'); $row['why'] = mb_substr((string) ($x['why'] ?? ''), 0, 200); }
             pmLog($row);
             if (!empty($x['ok'])) return ['ok' => true, 'dup' => false];
@@ -862,7 +900,7 @@ function pmTourSend(array $m): array {
 function pmTourStats(?array $rows = null): array {
     $sent = []; $last = []; $tests = 0;
     foreach ($rows ?? pmRows() as $r) {
-        if (($r['t'] ?? '') !== 'tourmail') continue;
+        if (($r['t'] ?? '') !== 'tourmail' || !empty($r['host'])) continue;
         if (!empty($r['test'])) { if (!empty($r['ok'])) $tests++; continue; }
         if (!empty($r['ok'])) $sent[] = (int) ($r['at'] ?? 0);
         $k = (string) ($r['w'] ?? '') . '|' . (string) ($r['tid'] ?? ''); $last[$k] = $r;

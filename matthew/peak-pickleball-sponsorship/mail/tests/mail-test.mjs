@@ -193,7 +193,7 @@ try {
   const cn = await api('connect', {});
   const au = new URL(cn.json.url);
   ok(au.pathname === '/login/66666666-7777-8888-9999-000000000000/oauth2/v2.0/authorize', 'sign-in goes to Peak\'s tenant');
-  ok(au.searchParams.get('scope') === 'offline_access User.Read Mail.ReadWrite Mail.Send Mail.Send.Shared Mail.ReadWrite.Shared' && au.searchParams.get('code_challenge_method') === 'S256', 'scopes (the shared-mailbox ones asked for by name since 2026-11-19) + PKCE');
+  ok(au.searchParams.get('scope') === 'offline_access User.Read Mail.ReadWrite Mail.Send Mail.Send.Shared Mail.ReadWrite.Shared Calendars.ReadBasic' && au.searchParams.get('code_challenge_method') === 'S256', 'scopes (the shared-mailbox ones asked for by name since 2026-11-19, Calendars.ReadBasic for Scott\'s free/busy since 2026-12-02) + PKCE');
   ok(au.searchParams.get('redirect_uri') === 'http://127.0.0.1:' + PORT + '/oauth.php', 'redirect is oauth.php');
   const msCookie = (cn.headers['set-cookie'] || []).find(c => c.startsWith('peakmail_ms=')).split(';')[0];
   const stt = au.searchParams.get('state');
