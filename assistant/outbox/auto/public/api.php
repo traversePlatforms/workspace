@@ -121,7 +121,7 @@ if ($action === 'restore') {
 if ($action === 'rules') {
     $need('edit'); $i = $autoIdx(); $a = $A[$i]; $r = (array) ($B['rules'] ?? []);
     $t = (array) ($r['trigger'] ?? $a['trigger']); if (!isset(OA_TRIGGERS[$t['type'] ?? ''])) fail('Which trigger?');
-    $trig = ['type' => $t['type']]; if (in_array($t['type'], ['class_booked', 'class_attended'], true)) $trig['category'] = mb_substr(trim((string) ($t['category'] ?? '')), 0, 60); if ($t['type'] === 'checkin') $trig['nth'] = max(1, min(100, (int) ($t['nth'] ?? 1))); if ($t['type'] === 'monthly') $trig['day'] = max(1, min(28, (int) ($t['day'] ?? 1)));
+    $trig = ['type' => $t['type']]; if (in_array($t['type'], ['class_booked', 'class_attended'], true)) $trig['category'] = mb_substr(trim((string) ($t['category'] ?? '')), 0, 60); if ($t['type'] === 'checkin') $trig['nth'] = max(1, min(100, (int) ($t['nth'] ?? 1))); if ($t['type'] === 'monthly') { $trig['day'] = max(1, min(28, (int) ($t['day'] ?? 1))); if (!empty($t['all'])) $trig['all'] = true; }
     if ($t['type'] === 'plan_start') { foreach (['plan', 'planNot'] as $k) { $x = mb_substr(trim((string) ($t[$k] ?? '')), 0, 80); if ($x !== '' && @preg_match('/' . str_replace('/', '\/', $x) . '/i', '') === false) fail('That plan pattern is not readable: ' . $x); if ($x !== '') $trig[$k] = $x; } if (!empty($t['changes'])) $trig['changes'] = true; }
     if ($t['type'] === 'birthday' && !empty($t['spread'])) $trig['spread'] = true;
     if ($t['type'] === 'sms_in') $trig['keyword'] = mb_substr(trim((string) ($t['keyword'] ?? '')), 0, 20);

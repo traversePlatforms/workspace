@@ -270,7 +270,7 @@ function oaAnchors(array $W, array $a, array $p): array {
         case 'job_done':   /* a job finished (a lawn service, an install): one anchor per job */
             foreach ((array) ($p['jobs'] ?? []) as $j) if ($x = oaTs($W, $j['done'] ?? null)) { $no = []; foreach ((array) ($j['no'] ?? []) as $n) $no[(string) ($n['k'] ?? '')] = (string) ($n['why'] ?? 'not sent for this job'); $o[] = ['at' => $x, 'ctx' => ['_no' => $no]]; }
             break;
-        case 'monthly':    /* the same day each month, for customers (anyone with a job or a paid plan) */
+        case 'monthly':    /* the same day each month, for customers (anyone with a job or a paid plan); all: everyone (Patch's monthly schedule, 2 Dec 2026) */
             if (empty($t['all']) && empty($p['jobs']) && empty(((array) ($p['plan'] ?? []))['paid'] ?? null)) break;
             $dd = max(1, min(28, (int) ($t['day'] ?? 1))); $m0 = new DateTimeImmutable(substr(oaDay($W), 0, 7) . '-01 12:00:00', new DateTimeZone('UTC'));
             foreach ([-1, 0, 1] as $k) $o[] = ['at' => oaAt($W, $m0->modify(($k >= 0 ? '+' : '') . $k . ' month')->format('Y-m-') . sprintf('%02d', $dd), 0), 'ctx' => []];
@@ -671,7 +671,7 @@ function oaRebuild(string $ws, string $name, string $by = 'Outbox (rebuild)'): a
     }
     foreach ($A as $i => $a) if (!isset($want[$a['id']]) && in_array($a['state'], ['Draft', 'Shadow'], true)) { $keep($a, 'not in ' . $name); unset($A[$i]); $res['removed'][] = $a['id']; }
     oaAutosSave($ws, array_values($A));
-    foreach (['checklist', 'note', 'patchList'] as $k) if (isset($seed['workspace'][$k])) $W[$k] = $seed['workspace'][$k];
+    foreach (['checklist', 'note', 'patchList', 'senderNotes'] as $k) if (isset($seed['workspace'][$k])) $W[$k] = $seed['workspace'][$k];
     oaWsSave($W);
     oaLog($ws, ['by' => $by, 'what' => 'automations brought in line with ' . $name . ': ' . count($res['added']) . ' added, ' . count($res['rebuilt']) . ' rebuilt, ' . count($res['removed']) . ' taken out (copies kept), ' . count($res['kept']) . ' left alone']);
     return $res;
