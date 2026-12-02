@@ -20,13 +20,13 @@ foreach (glob($base . '/*-data/rounds', GLOB_ONLYDIR) as $R) {
         if (!preg_match('/^lawnhand-([a-z0-9-]+)\.log$/', basename($f), $m)) continue;   /* never the .pre-* backups */
         foreach (file($f, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) as $ln) { $r = json_decode($ln, true); if (!is_array($r) || !isset($r['id'])) continue; $r['region'] = $m[1]; $last[$m[1] . '|' . $r['id']] = $r; }
     }
-    $last = array_filter($last, fn($r) => !empty($r['sq']));
+    $last = array_filter($last, fn($r) => !empty($r['sq']) || trim((string) ($r['note'] ?? '')) !== '');   /* + a note alone: a lot not measured, and why (2 Dec) */
     $need = []; foreach ($last as $k => $r) $need[$k] = true;
     $addr = [];
     $ix = @fopen($R . '/search-index.txt', 'r');
     if ($ix) { while (($l = fgets($ix)) !== false) { $p = explode("\t", rtrim($l, "\n")); $k = ($p[0] ?? '') . '|' . ($p[3] ?? ''); if (isset($need[$k]) && !isset($addr[$k])) $addr[$k] = [$p[4] ?? '', $p[1] ?? '']; } fclose($ix); }
     foreach ($last as $k => $r) $out[] = ['install' => $inst, 'region' => $r['region'], 'id' => $r['id'], 'address' => $addr[$k][0] ?? '', 'town' => $addr[$k][1] ?? $r['region'],
-        'sq' => (int) $r['sq'], 'src' => $r['src'] ?? '', 'incl' => $r['incl'] ?? '', 'by' => $r['by'] ?? '', 'at' => (int) ($r['at'] ?? 0), 'photo' => $r['photo'] ?? null, 'acres' => $r['acres'] ?? null, 'note' => $r['note'] ?? ''];
+        'sq' => (int) $r['sq'], 'src' => $r['src'] ?? '', 'incl' => $r['incl'] ?? '', 'by' => $r['by'] ?? '', 'at' => (int) ($r['at'] ?? 0), 'photo' => $r['photo'] ?? null, 'acres' => $r['acres'] ?? null, 'note' => trim((string) ($r['note'] ?? ''))];
 }
 echo json_encode($out, JSON_UNESCAPED_SLASHES);
 `;
@@ -35,10 +35,11 @@ const rows = JSON.parse(raw.slice(raw.indexOf('[')));
 const keyText = readFileSync(new URL('./yard-v2-retune.mjs', import.meta.url), 'utf8');
 const inKey = new Set([...keyText.matchAll(/\['([0-9][^']+)',\s*\d+/g)].map((m) => m[1]));
 rows.sort((a, b) => a.at - b.at);
-for (const r of rows) r.inKey = inKey.has(r.address);
+for (const r of rows) r.inKey = r.sq ? inKey.has(r.address) : null;   // a note alone is not a measure to tune on
 writeFileSync(new URL('./hand-logs.json', import.meta.url), JSON.stringify({ read: new Date().toISOString(), rows }, null, 1));
 const pad = (s, n) => String(s).padEnd(n).slice(0, n);
-console.log(pad('install', 20) + pad('town', 18) + pad('address', 28) + pad('sq ft', 8) + pad('incl', 7) + pad('by', 16) + pad('date', 12) + pad('app', 7) + 'in KEY');
-for (const r of rows) console.log(pad(r.install, 20) + pad(r.town, 18) + pad(r.address || '(' + r.id + ')', 28) + pad(r.sq, 8) + pad(r.incl, 7) + pad(r.by, 16) + pad(new Date(r.at * 1000).toISOString().slice(0, 10), 12) + pad(r.photo ?? '-', 7) + (r.inKey ? 'yes' : 'NO'));
-const fresh = rows.filter((r) => !r.inKey);
-console.log('\n' + rows.length + ' hand measures in ' + new Set(rows.map((r) => r.install)).size + ' installs; ' + fresh.length + ' not in yard-v2-retune.mjs KEY yet.');
+const short = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; };   // the note on one line, cut to fit (the full note is in hand-logs.json)
+console.log(pad('install', 20) + pad('town', 18) + pad('address', 28) + pad('sq ft', 8) + pad('incl', 7) + pad('by', 16) + pad('date', 12) + pad('app', 7) + pad('in KEY', 8) + 'notes');
+for (const r of rows) console.log(pad(r.install, 20) + pad(r.town, 18) + pad(r.address || '(' + r.id + ')', 28) + pad(r.sq || 'note', 8) + pad(r.incl, 7) + pad(r.by, 16) + pad(new Date(r.at * 1000).toISOString().slice(0, 10), 12) + pad(r.photo ?? '-', 7) + pad(r.inKey == null ? '-' : r.inKey ? 'yes' : 'NO', 8) + short(r.note, 40));
+const measured = rows.filter((r) => r.sq), fresh = measured.filter((r) => !r.inKey);
+console.log('\n' + measured.length + ' hand measures in ' + new Set(measured.map((r) => r.install)).size + ' installs; ' + fresh.length + ' not in yard-v2-retune.mjs KEY yet.' + (rows.length > measured.length ? ' ' + (rows.length - measured.length) + ' houses have a note but no measure.' : ''));

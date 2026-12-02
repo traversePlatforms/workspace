@@ -32,7 +32,7 @@ function install(name, port, measureOn) {
   writeFileSync(join(DATA, 'company.json'), JSON.stringify(co, null, 2));
   writeFileSync(join(DATA, 'index.json'), JSON.stringify({ regions: [{ key: 'testtown', label: 'Testtown', c: [LAT, LON], areas: 1, doors: 4 }] }));
   const door = (n, sq) => ({ id: 'tt-' + n, address: (1836 + 4 * n) + ' PONDEROSA DR', lat: LAT + n * 0.0001, lon: LON, acres: 0.21, owner: 'JANE OWNER ' + n, val: 512000, fire: 2, lawn: { sq, lv: 'M', yr: 2023 } });
-  writeFileSync(join(DATA, 'testtown.json'), JSON.stringify({ areas: [{ name: 'MAPLE AREA', doors: [door(1, 3100), door(2, 2800), door(3, 4200), door(4, 2800)] }] }));
+  writeFileSync(join(DATA, 'testtown.json'), JSON.stringify({ areas: [{ name: 'MAPLE AREA', doors: [door(1, 3100), door(2, 2800), door(3, 4200), door(4, 2800), door(5, 3300), door(6, 3500)] }] }));
   /* the lot line: the parcel map's answer, from a file on the test server (the API reads this only on PHP's test server) */
   writeFileSync(join(WWW, 'parcel-stub.json'), JSON.stringify({ features: [{ geometry: { rings: [[[LON - 0.0003, LAT - 0.0002], [LON + 0.0003, LAT - 0.0002], [LON + 0.0003, LAT + 0.0006], [LON - 0.0003, LAT + 0.0006], [LON - 0.0003, LAT - 0.0002]]] } }] }));
   writeFileSync(join(PRIV, 'parcel-api-test.txt'), 'http://127.0.0.1:' + (port + 100) + '/parcel-stub.json');   /* its own little server: PHP's test server answers one request at a time, so it cannot ask itself */
@@ -128,6 +128,42 @@ try {
   t(!over.ok && over._status === 403, 'measure cannot change someone else\u2019s measure (403)');
   let clr = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-3', sq: 0 });
   t(!clr.ok && clr._status === 403, 'nor clear it');
+
+  console.log('\nNotes with a hand measure (2 Dec)');
+  const NOTE = 'Big cottonwood over the back; picture from 2023.\nBeds along the drive left out.';
+  lh = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-1', sq: 3010, src: 'ge', incl: 'trees', note: '  ' + NOTE + '  ' });
+  t(lh.ok && lh.hand && lh.hand.sq === 3010 && lh.hand.note === NOTE, 'a note saves with the measure, trimmed, line break kept');
+  rows = logRows(YARDS, 'lawnhand-testtown.log');
+  t(rows[rows.length - 1].note === NOTE && rows[rows.length - 1].sq === 3010, 'the note is on the row in lawnhand-testtown.log');
+  hs = await Y.call('measure', 'a365house', null, '&region=testtown&id=tt-1');
+  t(hs.ok && hs.house.hand && hs.house.hand.note === NOTE, 'reopening the house shows her the note');
+  let hA = await Y.call('admin', 'a365house', null, '&region=testtown&id=tt-1');
+  t(hA.ok && hA.house.hand && hA.house.hand.note === NOTE && hA.house.hand.sq === 3010, 'an admin sees the note with the measure');
+  let ctl = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-1', sq: 3010, src: 'ge', incl: 'trees', note: 'Fence\u0007 line\u0000 odd\r\nok\u001b' });
+  t(ctl.ok && ctl.hand.note === 'Fence line odd\nok', 'control characters are dropped, line breaks kept (' + JSON.stringify(ctl.hand && ctl.hand.note) + ')');
+  let long = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-1', sq: 3010, src: 'ge', incl: 'trees', note: 'x'.repeat(501) });
+  t(!long.ok && long._status === 400 && /500/.test(long.error || ''), 'a note over 500 characters is refused (' + (long.error || '') + ')');
+  let n500 = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-1', sq: 3010, src: 'ge', incl: 'trees', note: 'y'.repeat(500) });
+  t(n500.ok && n500.hand.note.length === 500, 'a note of 500 characters saves');
+  let ch2 = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-1', sq: 3010, src: 'ge', incl: 'trees', note: NOTE });
+  t(ch2.ok && ch2.hand.sq === 3010 && ch2.hand.note === NOTE, 'changing only the note keeps the measure');
+  let nn = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-1', sq: 3010, src: 'ge', incl: 'trees' });
+  t(nn.ok && nn.hand.sq === 3010 && !('note' in nn.hand), 'the latest save wins: saved with no note, the note is gone');
+  await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-1', sq: 3010, src: 'ge', incl: 'trees', note: NOTE });
+  let skip = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-6', sq: 0, note: 'Skipped: the picture is all snow.' });
+  t(skip.ok && skip.hand && skip.hand.sq === 0 && skip.hand.note === 'Skipped: the picture is all snow.', 'a note alone saves on a lot she did not measure');
+  let hA6 = await Y.call('admin', 'a365house', null, '&region=testtown&id=tt-6');
+  t(hA6.ok && hA6.house.hand && hA6.house.hand.note && hA6.house.lawn && hA6.house.lawn.sq === 3500, 'the admin sees that note, and the photo figure still stands (no measure)');
+  let skip0 = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-6', sq: 0 });
+  t(skip0.ok && skip0.hand === null, 'saving it again with no size and no note clears it');
+  let an = await Y.call('admin', 'lawnhand', { region: 'testtown', id: 'tt-5', sq: 0, note: 'Matthew: leave this one, the owner measured it.' });
+  t(an.ok && an.hand && an.hand.note, 'an admin leaves a note alone on another house');
+  let ovn = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-5', sq: 3000, src: 'ge', incl: 'grass', note: 'mine now' });
+  t(!ovn.ok && ovn._status === 403, 'measure cannot write over someone else\u2019s note (403)');
+  let ovm = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-3', sq: 4200, src: 'ge', incl: 'grass', note: 'just a note' });
+  t(!ovm.ok && ovm._status === 403, 'nor add a note to someone else\u2019s measure (403)');
+  let mnote = await Y.call('measure', 'note', { region: 'testtown', id: 'tt-1', note: 'x' });
+  t(mnote._status === 403 && mnote.error === 'Not allowed.', 'the door notes stay shut to her (only lawnhand carries a note)');
   await Y.signin('crew'); let cr = await Y.call('crew', 'lawnhand', { region: 'testtown', id: 'tt-2', sq: 2000, src: 'ge', incl: 'grass' });
   t(!cr.ok && cr._status === 403, 'a sales rep still cannot save one (unchanged)');
 
@@ -210,14 +246,25 @@ try {
     t(await until(btn('/^Save my measure$/')), 'opening it shows the measure box, already open, with Save my measure');
     t(await js(`document.querySelector('.mcard').textContent.indexOf('JANE OWNER') < 0 && document.querySelector('.mcard').textContent.indexOf('2,800') < 0 && document.querySelector('.mcard').textContent.indexOf('2800') < 0`), 'the card shows no owner and none of our lawn figure (2,800)');
     t(await js(`/39\\.600\\d+, -104\\.950\\d+/.test(document.querySelector('.mpoint').textContent)`), 'it gives the point for Google Earth\u2019s search box');
+    t(await js(`(function(){var a=document.querySelector('.mcard textarea.handnt');return !!(a && a.offsetParent && /Trees, beds, picture date, why you skipped it/.test(a.placeholder) && /Notes \\(optional\\)/.test(document.querySelector('.mcard').textContent));})()`), 'a Notes (optional) box sits under the measure, with the hint');
     await shot(nm + '-house.png');
     await type(`document.querySelector('.handrow input')`, nm === 'computer' ? '2650' : '2700');
     await click(btn('/^Grass only$/'));
+    await type(`document.querySelector('.mcard textarea.handnt')`, 'Two big maples out front; picture from 2023.');
     await click(btn('/^Save my measure$/'));
     t(await until(`document.querySelector('.mcard') && /Measured by hand/.test(document.querySelector('.mcard').textContent)`), 'Save my measure saves it and the card says Measured by hand');
+    t(await until(`!!document.querySelector('.mcard .handnote') && /Two big maples out front/.test(document.querySelector('.mcard .handnote').textContent)`), 'the saved card shows her note');
     await shot(nm + '-saved.png');
     rows = logRows(YARDS, 'lawnhand-testtown.log').filter((r) => r.id === (no === '1844' ? 'tt-2' : 'tt-4'));
-    t(rows.length && rows[rows.length - 1].sq === (nm === 'computer' ? 2650 : 2700) && rows[rows.length - 1].by === 'Claire Measure', 'the row is in the log under her name');
+    t(rows.length && rows[rows.length - 1].sq === (nm === 'computer' ? 2650 : 2700) && rows[rows.length - 1].by === 'Claire Measure' && rows[rows.length - 1].note === 'Two big maples out front; picture from 2023.', 'the row is in the log under her name, with the note');
+    await click(btn('/^Change$/'));
+    t(await until(`(function(){var a=document.querySelector('.mcard textarea.handnt'),i=document.querySelector('.mcard .handrow input');return !!(a && a.value==='Two big maples out front; picture from 2023.' && i && i.value==='${nm === 'computer' ? '2650' : '2700'}');})()`), 'Change opens the box with her size and note already in it');
+    await type(`document.querySelector('.mcard textarea.handnt')`, 'Two big maples out front; beds left out.');
+    await click(btn('/^Save my measure$/'));
+    t(await until(`!!document.querySelector('.mcard .handnote') && /beds left out/.test(document.querySelector('.mcard .handnote').textContent)`), 'changing only the note saves (the size kept)');
+    rows = logRows(YARDS, 'lawnhand-testtown.log').filter((r) => r.id === (no === '1844' ? 'tt-2' : 'tt-4'));
+    t(rows[rows.length - 1].sq === (nm === 'computer' ? 2650 : 2700) && rows[rows.length - 1].note === 'Two big maples out front; beds left out.', 'the new row keeps the size with the new note');
+    if (nm === 'computer') { await click(btn('/^Change$/')); await sleep(300); await shot('computer-notes-box.png'); await click(btn('/^Keep /')); await sleep(300); }
     const extra = [...new Set(calls)].filter((a) => !['me', 'signin', 'signout', 'termsaccept', 'search', 'a365house', 'parcelat', 'lawnhand', 'company', 'pushkey', 'kitbrand', 'logo'].includes(a));
     t(!extra.length, 'the page asked the server only for what the role may use' + (extra.length ? ': also ' + extra.join(', ') : ''));
     t(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

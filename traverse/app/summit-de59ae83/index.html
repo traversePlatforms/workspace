@@ -2456,7 +2456,7 @@ try{var FRW={'1':430,'tablet':820,'tabletw':1180}[localStorage.getItem('doorapp.
   .cuchip > span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .cuchip button{border:0;background:none;color:var(--soft);font:700 15px var(--sans);width:24px;height:24px;border-radius:50%;cursor:pointer;flex:none}
   .cuchip button:hover{background:var(--line);color:var(--ink)}
-  .handx .handcx{color:var(--soft)}
+  .handx .handcx{color:var(--soft)}.handx .handnote{font-size:13px;color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}.handnt{font:15px/1.4 var(--sans);padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);resize:vertical;width:100%;box-sizing:border-box}
   .mout{display:block;margin:18px auto 30px;background:none;border:0;color:var(--soft);font:700 14px var(--sans);text-decoration:underline;cursor:pointer}.mpoint{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}.mpoint .lnk{background:none;border:0;padding:0;color:var(--accent);font:700 13.5px var(--sans);cursor:pointer}.mhelp{margin-bottom:10px}
   .pipepick{margin-top:6px}
   .rangex .rgturf{font-size:14px}.rangex .rgturf small{color:var(--soft)}.rangex .rgcred{font-size:11.5px}
@@ -9140,8 +9140,10 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
   function setQuoteSize(from, v) { var p = from.closest && from.closest('.hpanel'); var i = p && p.querySelector('.qbasis input'); if (!i) return; i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); try { i.scrollIntoView({ block: 'center', behavior: 'smooth' }); } catch (e) {} }
   function handBox(h, redraw) {
     var w = q('div', 'handx'), m = h.hand;
-    if (m && m.sq) {
-      w.appendChild(q('b', null, 'Measured by hand')); w.appendChild(q('span', null, handLine(m)));
+    if (m && (m.sq || m.note)) {
+      if (m.sq) { w.appendChild(q('b', null, 'Measured by hand')); w.appendChild(q('span', null, handLine(m))); }
+      else { w.appendChild(q('b', null, 'Not measured')); w.appendChild(q('span', null, 'Note by ' + String(m.by || '').split(' ')[0] + (m.at ? ', ' + new Date(m.at * 1000).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' }) : ''))); }
+      if (m.note) w.appendChild(q('div', 'handnote', m.note));   /* the note saved with it (2026-12-02) */
       var ch = q('button', 'lnk', 'Change'); ch.type = 'button'; ch.addEventListener('click', function () { h.handWas = m; h.hand = null; redrawHand(); }); w.appendChild(ch);
       var redrawHand = function () { var nb = handBox(h, redraw); w.replaceWith(nb); };
       return w;
@@ -9155,23 +9157,27 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     op.addEventListener('click', function () { if (!f.hidden) { shut(); return; } f.hidden = false; op.textContent = SHUT_T; op.setAttribute('aria-expanded', 'true'); try { si.focus(); } catch (e) {} });
     f.appendChild(q('div', 'dwsub', 'Lawn size you measured'));
     var r1 = q('div', 'handrow'), si = q('input'); si.inputMode = 'numeric'; si.maxLength = 7; si.placeholder = 'e.g. 10473'; si.setAttribute('aria-label', 'Square feet'); r1.appendChild(si); r1.appendChild(q('span', 'qunit', 'sq ft')); f.appendChild(r1);
-    var src = 'ge', incl = '';
+    var src = (was && was.src) || 'ge', incl = (was && was.incl) || '';
+    if (was && was.sq) si.value = was.sq;   /* Change starts from the saved one, so a note alone can be changed (2026-12-02) */
     var chips = function (title, opts, cur, set) { f.appendChild(q('div', 'dwsub', title)); var r = q('div', 'dwlen'); opts.forEach(function (o) { var b = q('button', null, o[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(cur === o[0])); b.addEventListener('click', function () { set(o[0]); [].forEach.call(r.children, function (c) { c.setAttribute('aria-pressed', String(c === b)); }); }); r.appendChild(b); }); f.appendChild(r); };
     chips('How', [['ge', 'Google Earth'], ['wheel', 'Measuring wheel'], ['other', 'Other']], src, function (v) { src = v; });
     chips('What it includes', [['grass', 'Grass only'], ['trees', 'Grass under the trees too'], ['beds', 'Grass and beds']], incl, function (v) { incl = v; });
+    /* notes with the measure (2026-12-02, Matthew: "include a section on the spot where she input them where she can add notes") */
+    f.appendChild(q('div', 'dwsub', 'Notes (optional)'));
+    var nt = q('textarea', 'handnt'); nt.rows = 3; nt.maxLength = 500; nt.placeholder = 'Trees, beds, picture date, why you skipped it, anything odd about the lot'; nt.setAttribute('aria-label', 'Notes (optional)'); nt.value = (was && was.note) || ''; f.appendChild(nt);
     var err = q('div', 'err'), sv = q('button', 'save', mView() ? 'Save my measure' : 'Save the measurement'); sv.type = 'button'; f.appendChild(sv);
     var cx = q('button', 'lnk handcx', 'Cancel'); cx.type = 'button'; cx.addEventListener('click', shut); f.appendChild(cx); f.appendChild(err);
     f.appendChild(q('div', 'ltrynote', 'It becomes the size this house is quoted at, on every card, for everyone. It also teaches us how far off the photo is.'));
     sv.addEventListener('click', function () {
-      err.textContent = ''; var n = parseInt(String(si.value).replace(/\D/g, ''), 10) || 0;
-      if (n < 100) { err.textContent = 'Type the size in square feet.'; return; }
-      if (!incl) { err.textContent = 'Say what it includes.'; return; }
+      err.textContent = ''; var n = parseInt(String(si.value).replace(/\D/g, ''), 10) || 0, note = nt.value.trim();
+      if (n < 100 && !(n === 0 && note)) { err.textContent = 'Type the size in square feet.'; return; }   /* a note alone: a lot not measured, and why */
+      if (n && !incl) { err.textContent = 'Say what it includes.'; return; }
       sv.disabled = true;
-      api('lawnhand', { body: { region: h.region, id: h.id, sq: n, src: src, incl: incl } }).then(function (j) {
+      api('lawnhand', { body: { region: h.region, id: h.id, sq: n, src: src, incl: incl, note: note } }).then(function (j) {
         sv.disabled = false;
         if (j._status === 401) return signinView('Signed out. Enter your code again.');
         if (!j.ok) { err.textContent = j.error || 'Not saved. Try again.'; return; }
-        h.hand = j.hand; h.handWas = null; toast('Saved', fmtSq(n) + ' is now the size for ' + streetCase(h.address), null); if (redraw) redraw();
+        h.hand = j.hand; h.handWas = null; toast('Saved', n ? fmtSq(n) + ' is now the size for ' + streetCase(h.address) : 'Your note for ' + streetCase(h.address), null); if (redraw) redraw();
       }).catch(function () { sv.disabled = false; err.textContent = 'No signal. Nothing was saved.'; });
     });
     return w;
@@ -10298,6 +10304,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
         facts.appendChild(big);
         var row = function (k, v) { if (!v) return; var r = q('div'); r.appendChild(q('span', null, k)); r.appendChild(q('b', null, v)); facts.appendChild(r); };
         if (typeof h.acres === 'number') row('Lot', lotLine(h.acres));
+        if (h.hand && h.hand.note) row('Measure note', h.hand.note);   /* 2026-12-02 */
         row('Lawn level', lawnLevelLine(h));
         var mi = milesFromBase(h); if (mi != null) row('Distance', Math.round(mi) + ' mi from Englewood');
         if (h.yb) row('Built', String(h.yb));

@@ -1326,10 +1326,20 @@ function loadLawnHand(string $key): array {
     $out = [];
     foreach (logRows('lawnhand', $key) as $r) {
         if (!is_array($r) || !isset($r['id'])) continue;
-        if (empty($r['sq'])) unset($out[$r['id']]);
-        else $out[$r['id']] = ['sq' => (int) $r['sq'], 'src' => (string) ($r['src'] ?? ''), 'incl' => (string) ($r['incl'] ?? ''), 'by' => (string) ($r['by'] ?? ''), 'at' => (int) ($r['at'] ?? 0)];
+        $note = trim((string) ($r['note'] ?? ''));
+        if (empty($r['sq']) && $note === '') unset($out[$r['id']]);
+        else $out[$r['id']] = ['sq' => (int) ($r['sq'] ?? 0), 'src' => (string) ($r['src'] ?? ''), 'incl' => (string) ($r['incl'] ?? ''), 'by' => (string) ($r['by'] ?? ''), 'at' => (int) ($r['at'] ?? 0)] + ($note !== '' ? ['note' => $note] : []);
     }
     return $out;
+}
+/* the note saved with a hand measure (2026-12-02, Matthew: "include a section on the spot where she input them where she can add notes"):
+ * plain text, line breaks kept, every other control character dropped, trimmed; null when it is too long or cannot be read */
+const HAND_NOTE_MAX = 500;
+function handNote($raw): ?string {
+    $t = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', str_replace("\r\n", "\n", (string) $raw));
+    if ($t === null) return null;
+    $t = trim($t);
+    return (function_exists('mb_strlen') ? mb_strlen($t, 'UTF-8') : strlen($t)) > HAND_NOTE_MAX ? null : $t;
 }
 /** a lot under trees: its lawn range from the server's measure (lawn-range.mjs), cached for good (the photo does not change) */
 function lawnRangeCache(): array { $j = json_decode((string) @file_get_contents(DATA_DIR . '/lawn-range.json'), true); return is_array($j) ? $j : []; }
@@ -13972,15 +13982,17 @@ if ($action === 'lawnhand') {
     $key = (string) ($body['region'] ?? ''); $id = (string) ($body['id'] ?? '');
     if (!regionAvailable($key) || !preg_match('/^[a-z0-9-]{1,80}$/D', $id)) fail('No such house.', 404);
     $hf = houseFacts($key, $id); if (!$hf) fail('No such house.', 404); $key = (string) $hf['region'];
-    if ($role === 'measure' && !empty($hf['hand']['sq']) && !in_array((string) ($hf['hand']['by'] ?? ''), meNames(), true)) fail('Someone else measured this one already. Ask Matthew before changing it.', 403);   /* a measure-only account changes its own measures, never anyone else's */
+    if ($role === 'measure' && (!empty($hf['hand']['sq']) || !empty($hf['hand']['note'])) && !in_array((string) ($hf['hand']['by'] ?? ''), meNames(), true)) fail('Someone else measured this one already. Ask Matthew before changing it.', 403);   /* a measure-only account changes its own measures, never anyone else's */
     $sq = (int) round((float) ($body['sq'] ?? 0));
     if ($sq !== 0 && ($sq < 100 || $sq > 400000)) fail('Type the lawn size in square feet, between 100 and 400,000.');
+    $note = handNote($body['note'] ?? '');
+    if ($note === null) fail('Keep the note under ' . HAND_NOTE_MAX . ' characters.');
     $src = in_array($body['src'] ?? '', ['ge', 'wheel', 'other'], true) ? (string) $body['src'] : 'other';
     $incl = in_array($body['incl'] ?? '', ['grass', 'trees', 'beds'], true) ? (string) $body['incl'] : '';
-    $row = ['id' => $id, 'sq' => $sq, 'src' => $src, 'incl' => $incl, 'by' => $me, 'at' => time()];
+    $row = ['id' => $id, 'sq' => $sq, 'src' => $src, 'incl' => $incl, 'by' => $me, 'at' => time()] + ($note !== '' ? ['note' => $note] : []);   /* sq 0 with a note: a lot not measured, and why (2026-12-02) */
     if (!empty($hf['lawn']['sq'])) $row['photo'] = (int) $hf['lawn']['sq']; if (!empty($hf['range'])) $row['range'] = $hf['range']; if (!empty($hf['trees'])) $row['trees'] = $hf['trees']; if (isset($hf['acres'])) $row['acres'] = $hf['acres'];   /* the calibration row: what the photo said beside it */
     if (!@file_put_contents(DATA_DIR . '/lawnhand-' . basename($key) . '.log', json_encode($row, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX)) fail('Could not save that. Try again.', 500);
-    out(['ok' => true, 'hand' => $sq ? loadLawnHand($key)[$id] ?? null : null]);
+    out(['ok' => true, 'hand' => $sq || $note !== '' ? loadLawnHand($key)[$id] ?? null : null]);
 }
 /* a lot under trees: the range, measured on the server and cached (2026-10-21) */
 if ($action === 'lawnrange') {
