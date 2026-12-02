@@ -54,6 +54,13 @@ const pick = (o, ...k) => { for (const x of k) if (o && o[x] != null && o[x] !==
  *   before:   Map member id -> check-ins before the window (for "the 5th check-in")
  *   patch:    Patch messages {cid, seq, blk, at, stats} from the nightly pull (comparison + unsubscribes/bounces), with byPatch = Map PatchContactId -> member id
  */
+/* 2 Dec 2026: CourtReserve's two text opt-outs. "Organization text alerts" off = no texts at all (service ones too); "marketing text alerts"
+   off = no promotional texts. They go on the workspace's do-not-text list (never the email list). null when neither is set. */
+export function textNo(m) {
+  if (m.UnsubscribeFromOrganizationTextAlerts) return { p: 'cr-' + m.OrganizationMemberId, scope: 'all', why: 'unsubscribed from all texts in CourtReserve' };
+  if (m.UnsubscribeFromMarketingTextAlerts) return { p: 'cr-' + m.OrganizationMemberId, scope: 'promotional', why: 'unsubscribed from marketing texts in CourtReserve' };
+  return null;
+}
 export function mapToFacts({ members = [], checkins = [], regs = [], prevPaid = new Set(), before = new Map(), patch = [], byPatch = new Map(), unpaid = new Map(), now = new Date(), rules = PEAK_RULES, day = '' }) {
   const ci = new Map(); const ciAt = new Map();
   for (const r of checkins) {
@@ -89,7 +96,8 @@ export function mapToFacts({ members = [], checkins = [], regs = [], prevPaid = 
     const s = p.stats || {}, em = p.ch !== 'SMS'; const why = s.complained ? 'complained in Patch' : s.unsubscribed ? 'unsubscribed in Patch' + (em ? '' : ' (texts)') : em && s.bounced ? 'bounced in Patch' : em && s.dropped ? 'dropped by Patch' : '';
     if (why && !seen.has(mid)) { seen.add(mid); suppress.push({ p: 'cr-' + mid, why }); }
   }
-  return { day, people, compare, suppress };
+  const suppressSms = members.filter((m) => m.OrganizationMemberId).map(textNo).filter(Boolean);
+  return { day, people, compare, suppress, suppressSms };
 }
 
 /**
@@ -101,15 +109,16 @@ export function mapToFacts({ members = [], checkins = [], regs = [], prevPaid = 
  */
 export function mapRoster({ members = [], lastVisit = new Map(), lastDues = new Map(), unpaid = new Map(), rules = PEAK_RULES, day = '' }) {
   const base = mapToFacts({ members, unpaid, rules, day });
-  const people = [], suppress = [];
+  const people = [], suppress = [], suppressSms = [];
   members.forEach((m, i) => {
     const id = m.OrganizationMemberId; if (!id) return;
+    const tn = textNo(m); if (tn) suppressSms.push(tn);   // every member read, whatever their email consent (2 Dec 2026)
     if (m.UnsubscribeFromMarketingEmails) { suppress.push({ p: 'cr-' + id, why: 'unsubscribed in CourtReserve' }); return; }
     const p = base.people[i]; if (!p.email || !p.email_ok) return;
     const { checkins, bookings, checkins_before, ...keep } = p;
     people.push({ ...keep, last_visit: lastVisit.get(id) || null, last_dues: lastDues.get(id) || null });
   });
-  return { day, roster: true, people, compare: [], suppress };
+  return { day, roster: true, people, compare: [], suppress, suppressSms };
 }
 
 // ---------------------------------------------------------------- the command line
@@ -148,7 +157,7 @@ const main = async () => {
     const active = new Set(); for (const r of rows(ch.data)) if (r.OrganizationMemberId && r.CheckInStatusName === 'Checked-In') active.add(r.OrganizationMemberId);
     for (const r of rows(er.data)) if (r.OrganizationMemberId && PEAK_RULES.classCategory.test(r.EventCategoryName || '')) active.add(r.OrganizationMemberId);
     // 2 Dec 2026: and anyone whose paid plan is Suspended (a payment that didn't go through: a service email, consent or not)
-    const keep = (m) => active.has(m.OrganizationMemberId) || m.UnsubscribeFromMarketingEmails || Date.parse(m.CreatedDate || 0) >= t3 || Date.parse(m.MembershipStartDate || 0) >= t0
+    const keep = (m) => active.has(m.OrganizationMemberId) || m.UnsubscribeFromMarketingEmails || m.UnsubscribeFromMarketingTextAlerts || m.UnsubscribeFromOrganizationTextAlerts || Date.parse(m.CreatedDate || 0) >= t3 || Date.parse(m.MembershipStartDate || 0) >= t0
       || (m.MembershipStatus === 'Suspended' && paidType(String(m.MembershipTypeName || '')));
     const members = changed.filter(keep); const have = new Set(members.map((m) => m.OrganizationMemberId));
     // a person looked up in the last day is sent without a fresh lookup (the server keeps their email); only ids and times are kept here
@@ -191,7 +200,7 @@ const main = async () => {
     for (const r of tx) if (r.TransactionType === 'Payment' && r.Category === 'Membership Dues' && +r.Total !== 0   /* payments are negative totals */) up(lastDues, r.OrganizationMemberId, r.TransactionDate);
     const f = mapRoster({ members, lastVisit, lastDues, unpaid: unpaidDues(tx, addDays(today, -60)), day: today });
     process.stdout.write(JSON.stringify(f));
-    console.error('roster: ' + members.length + ' members read, ' + f.people.length + ' opted in with an email, ' + f.suppress.length + ' unsubscribed');
+    console.error('roster: ' + members.length + ' members read, ' + f.people.length + ' opted in with an email, ' + f.suppress.length + ' unsubscribed, ' + f.suppressSms.length + ' text opt-outs');
     return;
   }
   console.error('usage: node courtreserve.mjs --check | --facts --i-mean-it [--since=YYYY-MM-DDTHH:MM:SS] | --roster --i-mean-it'); process.exit(2);

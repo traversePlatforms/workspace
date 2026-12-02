@@ -41,9 +41,10 @@ function oaFactsClean(array $raw, string $source): array {
     }
     $C = []; foreach ((array) ($raw['compare'] ?? []) as $c) if (is_array($c) && $s($c['p'] ?? '') !== '' && $s($c['key'] ?? '') !== '') $C[] = ['p' => $s($c['p'], 40), 'key' => $s($c['key'], 40), 'at' => $t($c['at'] ?? null)];
     $X = []; foreach ((array) ($raw['suppress'] ?? []) as $x) if (is_array($x) && $s($x['p'] ?? '') !== '') $X[] = ['p' => $s($x['p'], 40), 'why' => $s($x['why'] ?? 'unsubscribed', 60)];
+    $T = []; foreach ((array) ($raw['suppressSms'] ?? []) as $x) if (is_array($x) && $s($x['p'] ?? '') !== '') $T[] = ['p' => $s($x['p'], 40), 'scope' => ($x['scope'] ?? '') === 'all' ? 'all' : 'promotional', 'why' => $s($x['why'] ?? 'unsubscribed from texts', 60)];
     $N = []; foreach ((array) ($raw['counts'] ?? []) as $x) if (is_array($x) && $s($x['key'] ?? '') !== '') $N[] = ['key' => $s($x['key'], 40), 'day' => $s($x['day'] ?? '', 10), 'n' => max(0, (int) ($x['n'] ?? 0))];
     foreach ($P as $i => $x) $P[$i]['seen'] = obNow();
-    return ['source' => $source, 'at' => obNow(), 'day' => $s($raw['day'] ?? '', 10), 'people' => $P, 'compare' => $C, 'suppress' => $X, 'counts' => $N, 'sizes' => ['people' => count($P), 'compare' => count($C), 'suppress' => count($X)]];
+    return ['source' => $source, 'at' => obNow(), 'day' => $s($raw['day'] ?? '', 10), 'people' => $P, 'compare' => $C, 'suppress' => $X, 'suppressSms' => $T, 'counts' => $N, 'sizes' => ['people' => count($P), 'compare' => count($C), 'suppress' => count($X)]];
 }
 /** keep a connector's facts for a workspace. Anyone the source says has unsubscribed, bounced or complained goes on the suppression list
  *  first (and stays there: a later "yes" in the source never takes them off). */
@@ -64,9 +65,10 @@ function oaIngest(array $W, array $raw, string $source, bool $merge = false): ar
     $n = oaSupAdd($ws, $ids, [], 'unsubscribed in ' . $source, $source);
     $byWhy = []; foreach ($F['suppress'] as $x) $byWhy[$x['why']][] = $x['p'];
     foreach ($byWhy as $why => $list) $n += oaSupAdd($ws, $list, [], $why, $source);
-    unset($F['suppress']); oaW('ws/' . $ws . '/people.json', $F);
+    $nt = oaSupSmsAdd($ws, (array) ($F['suppressSms'] ?? []), $source);   /* 2 Dec 2026: CourtReserve's text opt-outs, the do-not-text list */
+    unset($F['suppress'], $F['suppressSms']); oaW('ws/' . $ws . '/people.json', $F);
     oaLog($ws, ['by' => $source, 'what' => 'facts in: ' . count($F['people']) . ' people, ' . count($F['compare']) . ' comparison sends, ' . $n . ' new on the suppression list']);
-    return ['people' => count($F['people']), 'compare' => count($F['compare']), 'suppressedNew' => $n] + ($roster ? ['roster' => count($in), 'lostConsent' => $dropped] : []);
+    return ['people' => count($F['people']), 'compare' => count($F['compare']), 'suppressedNew' => $n, 'noTextNew' => $nt] + ($roster ? ['roster' => count($in), 'lostConsent' => $dropped] : []);
 }
 
 /** an incremental connector (CourtReserve polls only what changed): this poll's people over the ones already held. A field the poll left

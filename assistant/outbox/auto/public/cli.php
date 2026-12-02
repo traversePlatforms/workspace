@@ -95,7 +95,7 @@ if ($cmd === 'check') {
     echo 'data folder: ', oaData(), ' (', substr(sprintf('%o', fileperms(oaData())), -4), ")\n";
     foreach (oaWsIds() as $id) { $W = oaWs($id); $F = oaFacts($id); $S = oaSup($id);
         echo "workspace $id: ", $W['on'] ? 'ON' : 'off', ', connector ', $W['connector']['type'], ' (', $W['connector']['schedule'], '), ', count(oaAutos($id)), ' automations, ', count((array) $F['people']), ' people kept, ',
-            count($S['ids']) + count($S['emails']), ' suppressed', $S['phones'] ? ' (+' . count($S['phones']) . ' phone numbers)' : '', ', ', count(oaBlasts($id)), ' newsletters, sender ', $W['sending']['adapter'], ', sending ', $W['sending']['on'] ? 'ON' : 'off', "\n"; }
+            count($S['ids']) + count($S['emails']), ' suppressed', $S['phones'] ? ' (+' . count($S['phones']) . ' phone numbers)' : '', $S['smsIds'] ? ', do-not-text ' . count($S['smsIds']) . ' (' . count(array_filter($S['smsIds'], fn($x) => $x['scope'] === 'all')) . ' all texts)' : '', ', ', count(oaBlasts($id)), ' newsletters, sender ', $W['sending']['adapter'], ', sending ', $W['sending']['on'] ? 'ON' : 'off', "\n"; }
     $U = oaJ('users.json', ['users' => []]); echo 'users besides Matthew: ', count((array) $U['users']), "\n";
     echo 'live sending in this build: ', OA_SENDING_IN_BUILD ? 'YES' : 'no', "\n", 'AWS key file present: ', oaSesKey() ? 'yes' : 'no', "\n";
     exit(0);

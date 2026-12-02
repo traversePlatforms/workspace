@@ -335,4 +335,17 @@ $bq = oaBlockers($W, $q); t((bool) array_filter($bq, fn($x) => str_contains($x, 
 $e5 = oaFromTemplate(['name' => 'Not exported', 'trigger' => ['type' => 'none'], 'steps' => []], 't');
 t(!oaAnchors($W, $e5, $p('x', ['created' => $today . 'T09:00:00'])) && (bool) array_filter(oaBlockers($W, $e5), fn($x) => str_contains($x, 'Nothing to send')), 'no trigger and no steps (Patch\'s 05, 16): never starts, and approval says there is nothing to send');
 t(!oaAnchors($W, oaFromTemplate(['name' => 'QR', 'trigger' => ['type' => 'sms_in', 'keyword' => 'PEAK'], 'steps' => []], 't'), $p('y')), 'an inbound-text trigger never starts (no text number or sender exists)');
+/* ---- 2 Dec 2026 fix: CourtReserve's text opt-outs, the do-not-text list (marketing texts: promotional ones; organization texts: all) */
+$r0 = oaIngest($W, ['people' => [], 'suppressSms' => [['p' => 'tp', 'scope' => 'promotional', 'why' => 'unsubscribed from marketing texts in CourtReserve'], ['p' => 'ta', 'scope' => 'all', 'why' => 'unsubscribed from all texts in CourtReserve']]], 'test', true);
+$S0 = oaSup('club'); t($r0['noTextNew'] === 2 && $S0['smsIds']['tp']['scope'] === 'promotional' && $S0['smsIds']['ta']['scope'] === 'all' && !isset($S0['ids']['tp']) && !isset($S0['ids']['ta']), 'text opt-outs go on the do-not-text list, not the email list');
+t(oaSupSmsAdd('club', [['p' => 'tp', 'scope' => 'all', 'why' => 'unsubscribed from all texts in CourtReserve']], 'test') === 1 && oaSup('club')['smsIds']['tp']['scope'] === 'all' && oaSupSmsAdd('club', [['p' => 'tp', 'scope' => 'promotional', 'why' => 'x']], 'test') === 0 && oaSup('club')['smsIds']['tp']['scope'] === 'all', 'a "no" only widens: promotional to all, never back');
+oaSupSmsAdd('club', [['p' => 'tq', 'scope' => 'promotional', 'why' => 'unsubscribed from marketing texts in CourtReserve']], 'test');
+$tx = fn(string $purpose) => oaFromTemplate(['name' => 'T', 'purpose' => $purpose, 'trigger' => ['type' => 'account_created'], 'audience' => ['plans' => 'any', 'excludeTags' => [], 'consent' => false], 'steps' => [['id' => 's1', 'label' => 't', 'ch' => 'sms', 'when' => ['rel' => 'after', 'days' => 0, 'hour' => -1, 'hours' => 1], 'subject' => '', 'blocks' => [['t' => 'text', 'v' => 'Hi']]]]], 't') + ['id' => 'tx-' . $purpose, 'state' => 'Shadow'];
+$TF = ['people' => [$p('tq', ['created' => $today . 'T09:00:00']), $p('ta', ['created' => $today . 'T09:00:00']), $p('tf', ['created' => $today . 'T09:00:00'])]];
+$okp = fn(array $rows, string $pid) => (bool) array_filter($rows, fn($z) => $z['p'] === $pid && $z['ok']);
+$pr = oaEval($W, [$tx('promotional')], $TF, $today, []); $sv = oaEval($W, [$tx('service')], $TF, $today, []);
+t(!$okp($pr, 'tq') && !$okp($pr, 'ta') && $okp($pr, 'tf'), 'a promotional text: left out for a marketing-text or an all-texts opt-out');
+t($okp($sv, 'tq') && !$okp($sv, 'ta') && $okp($sv, 'tf'), 'a service text: still goes to a marketing-text opt-out, never to an all-texts opt-out');
+$em = oaFromTemplate(['name' => 'E', 'purpose' => 'promotional', 'trigger' => ['type' => 'account_created'], 'audience' => ['plans' => 'any', 'excludeTags' => [], 'consent' => true], 'steps' => [['id' => 's1', 'label' => 'e', 'when' => ['rel' => 'after', 'days' => 0, 'hour' => -1, 'hours' => 1], 'subject' => 'Hi', 'blocks' => [['t' => 'text', 'v' => 'Hi']]]]], 't') + ['id' => 'em', 'state' => 'Shadow'];
+t($okp(oaEval($W, [$em], $TF, $today, []), 'ta'), 'a text opt-out does not stop email');
 echo "engine: $P passed, $F failed\n"; exit($F ? 1 : 0);

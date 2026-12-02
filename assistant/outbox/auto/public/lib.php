@@ -149,12 +149,14 @@ function oaEmailHash(string $e): string { return hash('sha256', strtolower(trim(
 
 /* ================================================================ suppression: any "no" wins */
 /** ids (member ids), emails (sha256 of the address) and phones (sha256 of the number's digits, for a text sender later: texts are not built) */
-function oaSup(string $ws): array { $s = oaJ('ws/' . $ws . '/suppress.json', []); return ['ids' => (array) ($s['ids'] ?? []), 'emails' => (array) ($s['emails'] ?? []), 'phones' => (array) ($s['phones'] ?? [])]; }
+/* smsIds (2 Dec 2026): the do-not-text list by account id, from CourtReserve's text opt-outs: scope "all" (no texts at all) or "promotional"
+   (no promotional texts). Never used for email. */
+function oaSup(string $ws): array { $s = oaJ('ws/' . $ws . '/suppress.json', []); return ['ids' => (array) ($s['ids'] ?? []), 'emails' => (array) ($s['emails'] ?? []), 'phones' => (array) ($s['phones'] ?? []), 'smsIds' => (array) ($s['smsIds'] ?? [])]; }
 /** false when the list is there but cannot be read (or is not what was saved): the sender then refuses, and nothing is written over it */
 function oaSupOk(string $ws): bool {
     $f = oaData() . '/ws/' . $ws . '/suppress.json'; if (!file_exists($f)) return true;   /* nobody on it yet */
     $s = @file_get_contents($f); if ($s === false) return false; $j = json_decode($s, true);
-    return is_array($j) && is_array($j['ids'] ?? []) && is_array($j['emails'] ?? []) && is_array($j['phones'] ?? []);
+    return is_array($j) && is_array($j['ids'] ?? []) && is_array($j['emails'] ?? []) && is_array($j['phones'] ?? []) && is_array($j['smsIds'] ?? []);
 }
 /** a US phone number as its 10 digits (a leading 1 dropped), or '' */
 function oaPhoneNorm(string $p): string { $d = preg_replace('/\D+/', '', $p) ?? ''; if (strlen($d) === 11 && $d[0] === '1') $d = substr($d, 1); return strlen($d) === 10 ? $d : ''; }
@@ -196,6 +198,18 @@ function oaSupAdd(string $ws, array $ids, array $emails, string $why, string $sr
         return $n;
     });
 }
+/** text opt-outs onto the do-not-text list: rows {p, scope all|promotional, why}. Any "no" wins: a promotional-only entry is widened to all
+ *  when the source later says all; nothing is ever narrowed or taken off. Returns how many were added or widened. */
+function oaSupSmsAdd(string $ws, array $rows, string $src): int {
+    if (!$rows) return 0;
+    return oaSupEdit($ws, function (array &$s) use ($rows, $src): int {
+        $n = 0; $now = obNow();
+        foreach ($rows as $r) { $id = (string) ($r['p'] ?? ''); if ($id === '') continue; $all = ($r['scope'] ?? '') === 'all'; $cur = $s['smsIds'][$id] ?? null;
+            if ($cur && ($cur['scope'] === 'all' || !$all)) continue;
+            $s['smsIds'][$id] = ['scope' => $all ? 'all' : 'promotional', 'why' => (string) ($r['why'] ?? ''), 'src' => $src, 'at' => $now]; $n++; }
+        return $n;
+    });
+}
 /** every change to a suppression list: read, change and save under that workspace's own lock, so an unsubscribe that lands while a connector
  *  run (or another unsubscribe) is saving is never written over. $fn changes the list in place and returns how many it added (0 = no save). */
 function oaSupEdit(string $ws, callable $fn): int {
@@ -203,12 +217,14 @@ function oaSupEdit(string $ws, callable $fn): int {
     $lk = @fopen($d . '/suppress.lock', 'c'); if ($lk) flock($lk, LOCK_EX);
     try {
         if (!oaSupOk($ws)) { oaLog($ws, ['by' => 'Outbox', 'what' => 'the suppression list could not be read: nothing was added and nothing written over it']); return 0; }
-        $s = oaSup($ws); $n = (int) $fn($s); if ($n) { if (!$s['phones']) unset($s['phones']); oaSupSave($ws, $s); } return $n;
+        $s = oaSup($ws); $n = (int) $fn($s); if ($n) { if (!$s['phones']) unset($s['phones']); if (!$s['smsIds']) unset($s['smsIds']); oaSupSave($ws, $s); } return $n;
     }
     finally { if ($lk) { flock($lk, LOCK_UN); fclose($lk); } }
 }
 /** for a text step: by account id, and by phone fingerprint when the facts carry a number (they don't yet) */
-function oaSupWhySms(array $S, array $p): ?string {
+function oaSupWhySms(array $S, array $p, bool $svc = false): ?string {
+    $t = $S['smsIds'][(string) $p['id']] ?? null;   /* CourtReserve's text opt-outs: "all" blocks every text, "promotional" only promotional ones */
+    if ($t && (($t['scope'] ?? '') === 'all' || !$svc)) return (string) $t['why'];
     if (isset($S['ids'][(string) $p['id']])) return (string) $S['ids'][(string) $p['id']]['why'];
     if ((string) ($p['phone'] ?? '') !== '' && oaPhoneNorm((string) $p['phone']) !== '' && isset($S['phones'][oaPhoneHash((string) $p['phone'])])) return (string) $S['phones'][oaPhoneHash((string) $p['phone'])]['why'];
     return null;
@@ -373,7 +389,7 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
         $plan = (array) ($p['plan'] ?? []); $paid = !empty($plan['paid']); $planStart = oaTs($W, $plan['start'] ?? null) ?? 0;
         if (!$sms && (trim((string) ($p['email'] ?? '')) === '' || !filter_var(trim((string) $p['email']), FILTER_VALIDATE_EMAIL))) $why = 'no email address';
         elseif (!empty($p['unsubscribed'])) $why = 'unsubscribed (' . ($W['connector']['type'] ?? 'source') . ')';
-        elseif (($sw = $sms ? oaSupWhySms($S, $p) : oaSupWhy($S, $p)) !== null) $why = 'on the suppression list: ' . $sw;
+        elseif (($sw = $sms ? oaSupWhySms($S, $p, $svc) : oaSupWhy($S, $p)) !== null) $why = 'on the suppression list: ' . $sw;
         /* consent: promotional emails need it; service emails (2 Dec 2026) go to everyone involved; cold outreach has none to ask for */
         elseif (!$sms && $a['kind'] !== 'cold' && $a['purpose'] !== 'service' && !empty($a['audience']['consent']) && empty($p['email_ok'])) $why = 'not opted in to marketing email';
         elseif ($sms && $a['purpose'] !== 'service' && array_key_exists('sms_ok', $p) && empty($p['sms_ok'])) $why = 'not opted in to texts';

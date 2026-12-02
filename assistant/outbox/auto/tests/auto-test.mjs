@@ -260,6 +260,15 @@ ok(!/method:\s*['"](POST|PUT|PATCH|DELETE)/i.test(cr) && /getJson/.test(cr), 'th
   ok(ro.roster === true && ro.people.length === 1 && ro.people[0].id === 'cr-11' && ro.people[0].birth_month === 6 && ro.people[0].last_visit === '2026-11-10T18:00:00' && ro.people[0].last_dues === '2026-10-01T09:00:00', 'roster: only people opted in with an email; birth month, last visit, last dues');
   ok(ro.suppress.length === 1 && ro.suppress[0].p === 'cr-13' && /CourtReserve/.test(ro.suppress[0].why), 'roster: CourtReserve\'s own unsubscribes go on the suppression list');
   ok(!/Madeup|555-0199|1980|ben@|cy@/.test(JSON.stringify(ro)), 'roster: no last name, phone, birth date, or anyone not opted in');
+  { const rt = mapRoster({ day: '2026-12-02', members: [
+      { OrganizationMemberId: 21, Email: 'x1@example.com', MarketingConsent: { EmailOptedIn: true }, UnsubscribeFromMarketingTextAlerts: true },
+      { OrganizationMemberId: 22, Email: 'x2@example.com', MarketingConsent: { EmailOptedIn: false }, UnsubscribeFromOrganizationTextAlerts: true },
+      { OrganizationMemberId: 23, Email: '', UnsubscribeFromMarketingEmails: true, UnsubscribeFromMarketingTextAlerts: true, UnsubscribeFromOrganizationTextAlerts: true },
+      { OrganizationMemberId: 24, Email: 'x4@example.com', MarketingConsent: { EmailOptedIn: true } }] });
+    ok(rt.suppressSms.map(x => x.p + ':' + x.scope).join() === 'cr-21:promotional,cr-22:all,cr-23:all' && rt.people.some(x => x.id === 'cr-21') && !rt.suppress.some(x => x.p === 'cr-21'),
+      'roster (2 Dec fix): both CourtReserve text opt-outs go on the do-not-text list (marketing texts: promotional; organization texts: all), for every member read, and never on the email list');
+    const mf = mapToFacts({ members: [{ OrganizationMemberId: 31, Email: 'y@example.com', UnsubscribeFromMarketingTextAlerts: true }] });
+    ok(mf.suppressSms.length === 1 && mf.suppressSms[0].scope === 'promotional', 'the 10-minute poll carries the text opt-outs too'); }
   const rr = spawnSync('node', [path.join(REPO, 'assistant', 'outbox', 'auto', 'connectors', 'courtreserve.mjs'), '--roster'], { env: { ...process.env, HOME: R } });
   ok(rr.status !== 0 && rr.stdout.toString() === '', 'the connector\'s --roster refuses without --i-mean-it');
   const ref = spawnSync('node', [path.join(REPO, 'assistant', 'outbox', 'auto', 'connectors', 'courtreserve.mjs'), '--facts'], { env: { ...process.env, HOME: R } });

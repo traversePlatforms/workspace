@@ -76,7 +76,7 @@ if ($action === 'state') {
         'ws' => oaWsPublic($W), 'connector' => OA_CONNECTORS[$W['connector']['type']] ?? null, 'connectors' => OA_CONNECTORS, 'automations' => $autos, 'today' => $today, 'now' => $now,
         'library' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'desc' => $t['desc']], oaLibrary()), 'triggers' => OA_TRIGGERS, 'exits' => OA_EXITS, 'merge' => OA_MERGE, 'states' => OA_STATES,
         'facts' => ['people' => count((array) ($F['people'] ?? [])), 'at' => (int) ($F['at'] ?? 0), 'source' => (string) ($F['source'] ?? ''), 'compare' => count((array) ($F['compare'] ?? [])), 'counts' => count((array) ($F['counts'] ?? [])), 'rosterAt' => (int) ($F['rosterAt'] ?? 0)],
-        'suppressed' => ['ids' => count($S['ids']), 'emails' => count($S['emails']), 'phones' => count($S['phones'])], 'blasts' => $blasts, 'audWho' => OA_AUD_WHO, 'audVisit' => OA_AUD_VISIT, 'sending' => oaSendView($W, $U), 'assets' => $assets(), 'days' => array_slice($days, 0, 30),
+        'suppressed' => ['ids' => count($S['ids']), 'emails' => count($S['emails']), 'phones' => count($S['phones']), 'smsIds' => count($S['smsIds'])], 'blasts' => $blasts, 'audWho' => OA_AUD_WHO, 'audVisit' => OA_AUD_VISIT, 'sending' => oaSendView($W, $U), 'assets' => $assets(), 'days' => array_slice($days, 0, 30),
         'users' => array_values(array_map(fn($u) => ['name' => $u['name'], 'role' => $u['roles'][$wid]], array_filter((array) oaJ('users.json', ['users' => []])['users'], fn($u) => isset($u['roles'][$wid]))))]);
 }
 if ($action === 'shadow') {
@@ -89,7 +89,7 @@ if ($action === 'shadow') {
 if ($action === 'daily') {
     $S = oaSup($wid); $why = function (array $m) { $c = []; foreach ($m as $x) { $k = preg_replace('/ \(.*$/', '', (string) ($x['why'] ?? '')); $c[$k] = ($c[$k] ?? 0) + 1; } arsort($c); return $c; };
     $F = oaFacts($wid);
-    out(['ok' => true, 'days' => oaDaily($W, max(1, min(30, (int) ($_GET['n'] ?? 14)))), 'sup' => ['ids' => $why($S['ids']), 'emails' => $why($S['emails']), 'phones' => $why($S['phones'])],
+    out(['ok' => true, 'days' => oaDaily($W, max(1, min(30, (int) ($_GET['n'] ?? 14)))), 'sup' => ['ids' => $why($S['ids']), 'emails' => $why($S['emails']), 'phones' => $why($S['phones']), 'smsIds' => $why($S['smsIds'])],
         'checklist' => (array) ($W['checklist'] ?? []), 'facts' => ['people' => count($F['people']), 'consent' => count(array_filter($F['people'], fn($p) => !empty($p['email_ok']) && trim((string) ($p['email'] ?? '')) !== '')), 'at' => (int) ($F['at'] ?? 0), 'rosterAt' => (int) ($F['rosterAt'] ?? 0)]]);
 }
 if ($action === 'log') { $L = array_slice(@file(oaData() . '/ws/' . $wid . '/log.jsonl', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [], -60); out(['ok' => true, 'log' => array_reverse(array_map(fn($l) => json_decode($l, true), $L))]); }
