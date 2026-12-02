@@ -128,13 +128,14 @@ if ($action === 'rules') {
     $tags = array_values(array_filter(array_map(fn($x) => strtolower(trim((string) $x)), array_slice((array) ($au['excludeTags'] ?? []), 0, 10))));
     $once = (string) ($r['once'] ?? $a['once']); if (!preg_match('/^(anchor|ever|year|days:\d{1,3})$/', $once)) fail('Once per what?');
     $kind = (string) ($r['kind'] ?? $a['kind']); if (!in_array($kind, OA_KINDS, true)) fail('Opted-in or cold?');
+    $purpose = (string) ($r['purpose'] ?? $a['purpose']); if (!in_array($purpose, OA_PURPOSES, true)) fail('Service or promotional?');
     if ($kind === 'cold' && $W['sending']['coldAdapter'] === 'ses') fail('Cold outreach can never use Amazon SES.');
     $steps = $a['steps'];
     foreach ((array) ($r['steps'] ?? []) as $k => $x) if (isset($steps[$k])) {
         $steps[$k]['when'] = ['rel' => ($x['when']['rel'] ?? '') === 'before' ? 'before' : 'after', 'days' => max(0, min(365, (int) ($x['when']['days'] ?? 0))), 'hour' => max(-1, min(23, (int) ($x['when']['hour'] ?? 9)))];
         $steps[$k]['service'] = !empty($x['service']); if (isset($x['label']) && trim((string) $x['label']) !== '') $steps[$k]['label'] = mb_substr(trim((string) $x['label']), 0, 60);
     }
-    $new = array_replace($a, ['name' => mb_substr(trim((string) ($r['name'] ?? $a['name'])), 0, 80) ?: $a['name'], 'desc' => mb_substr(trim((string) ($r['desc'] ?? $a['desc'])), 0, 120), 'kind' => $kind, 'trigger' => $trig,
+    $new = array_replace($a, ['name' => mb_substr(trim((string) ($r['name'] ?? $a['name'])), 0, 80) ?: $a['name'], 'desc' => mb_substr(trim((string) ($r['desc'] ?? $a['desc'])), 0, 120), 'kind' => $kind, 'purpose' => $purpose, 'trigger' => $trig,
         'audience' => ['plans' => $plans, 'excludeTags' => $tags, 'consent' => !empty($au['consent'])], 'exit' => array_values(array_intersect((array) ($r['exit'] ?? $a['exit']), array_keys(OA_EXITS))), 'once' => $once,
         'dailyMax' => max(0, min(100000, (int) ($r['dailyMax'] ?? $a['dailyMax']))), 'steps' => $steps]);
     if (!empty($B['dry'])) out(['ok' => true, 'week' => oaWeek($W, $new)]);   /* "would match N people this week", before saving */
@@ -179,7 +180,7 @@ if ($action === 'settings') {
         foreach ((array) ($b['colors'] ?? []) as $k => $v) { if (!isset($w['brand']['colors'][$k])) continue; if (!oaHex((string) $v)) fail('Colours are #RRGGBB.'); $w['brand']['colors'][$k] = strtoupper((string) $v); }
         if (oaContrast($w['brand']['colors']['button'], $w['brand']['colors']['buttonText']) < 4.5) fail('The button text fails the contrast check on the button colour (needs 4.5:1, has ' . oaContrast($w['brand']['colors']['button'], $w['brand']['colors']['buttonText']) . ').');
     }
-    if (isset($s['rules'])) { $r = (array) $s['rules']; foreach (['quietFrom' => [0, 23], 'quietTo' => [0, 23], 'capN' => [1, 50], 'capDays' => [1, 60]] as $k => [$lo, $hi]) if (isset($r[$k])) $w['rules'][$k] = max($lo, min($hi, (int) $r[$k])); foreach (['capOn', 'serviceExempt', 'consentForService'] as $k) if (isset($r[$k])) $w['rules'][$k] = !empty($r[$k]); }
+    if (isset($s['rules'])) { $r = (array) $s['rules']; foreach (['quietFrom' => [0, 23], 'quietTo' => [0, 23], 'capN' => [1, 50], 'capDays' => [1, 60]] as $k => [$lo, $hi]) if (isset($r[$k])) $w['rules'][$k] = max($lo, min($hi, (int) $r[$k])); foreach (['capOn', 'serviceExempt'] as $k) if (isset($r[$k])) $w['rules'][$k] = !empty($r[$k]); }
     if (isset($s['fallbacks'])) foreach (array_keys(OA_MERGE) as $k) if (isset($s['fallbacks'][$k])) $w['fallbacks'][$k] = mb_substr(trim((string) $s['fallbacks'][$k]), 0, 40);
     if (isset($s['ownerMayApprove'])) $w['ownerMayApprove'] = !empty($s['ownerMayApprove']);
     if (isset($s['sending'])) {

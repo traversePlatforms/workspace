@@ -26,6 +26,8 @@ function oaFactsClean(array $raw, string $source): array {
     foreach ((array) ($raw['people'] ?? []) as $p) {
         if (!is_array($p) || $s($p['id'] ?? '') === '') continue;
         $pl = is_array($p['plan'] ?? null) ? ['name' => $s($p['plan']['name'] ?? '', 60), 'paid' => !empty($p['plan']['paid']), 'start' => $t($p['plan']['start'] ?? null)] : null;
+        /* 2 Dec 2026 (failed payments): the plan's status, whether its TYPE is a paid plan, the next payment date and the earliest unpaid dues charge */
+        if ($pl && isset($p['plan']['status'])) $pl += ['status' => $s($p['plan']['status'], 20), 'paid_type' => !empty($p['plan']['paid_type']), 'due' => $t($p['plan']['due'] ?? null), 'unpaid' => $t($p['plan']['unpaid'] ?? null)];
         $P[] = ['id' => $s($p['id'], 40), 'email' => $s($p['email'] ?? '', 160), 'first_name' => $s($p['first_name'] ?? '', 40), 'email_ok' => !empty($p['email_ok']), 'unsubscribed' => !empty($p['unsubscribed']),
             'tags' => array_values(array_map(fn($x) => strtolower($s($x, 24)), array_slice((array) ($p['tags'] ?? []), 0, 8))), 'plan' => $pl, 'prev_paid' => !empty($p['prev_paid']),
             'plan_ended' => $t($p['plan_ended'] ?? null), 'created' => $t($p['created'] ?? null),

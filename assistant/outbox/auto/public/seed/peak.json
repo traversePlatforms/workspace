@@ -1,5 +1,5 @@
 {
- "note": "Peak Pickleball. 1 Dec 2026: Peak (Tyler) is cancelling Patch Retention and Matthew rebuilds its emails here (Matthew: \"They want us to recreate it ... pull what we need and cancel it for them. And then start working on the rebuild\"). Brand kit from Cammie's Peak Pickleball Branding Package; logo = the brand kit's Logo Fit Black, resized only. Every automation starts in SHADOW (nothing sends) with Patch's own words as DRAFT placeholders: approval stays blocked until Cammie's redesign replaces them. Not rebuilt (they mainly caused opt-outs): the 2025 monthly Drop In nudge and the birthday texts. Texts: later (no text sender exists). Live workspaces take this with `php cli.php rebuild peak peak`.",
+ "note": "Peak Pickleball. 1 Dec 2026: Peak (Tyler) is cancelling Patch Retention and Matthew rebuilds its emails here (Matthew: \"They want us to recreate it ... pull what we need and cancel it for them. And then start working on the rebuild\"). Brand kit from Cammie's Peak Pickleball Branding Package; logo = the brand kit's Logo Fit Black, resized only. Every automation starts in SHADOW (nothing sends) with Patch's own words as DRAFT placeholders: approval stays blocked until Cammie's redesign replaces them. Not rebuilt (they mainly caused opt-outs): the 2025 monthly Drop In nudge and the birthday texts. Texts: later (no text sender exists). Live workspaces take this with `php cli.php rebuild peak peak`. 2 Dec 2026, Matthew's decisions: birthdays stay spread over the birth month, in two branches as Patch's Birthday Email had (members on a paid plan: 50% off gear; no paid plan: 50% off Open Play for you + a friend); plan welcomes go on new plans and plan changes; new welcomes for Flex and Student; a new \"Your payment didn't go through\" email for a paid plan suspended for a failed payment (those members are left out of the win-back); service emails (the free-class reminder, the plan welcomes, the payment email) go to everyone involved, promotional ones need marketing consent.",
  "workspace": {
   "id": "peak",
   "name": "Peak Pickleball",
@@ -78,9 +78,8 @@
     ]
    },
    {
-    "group": "From Patch's own screens, before Patch is cancelled",
+    "group": "From Patch's own screens, before Patch is cancelled (Matthew started the cancellation on 2 Dec 2026; Cammie already has all her email designs saved)",
     "items": [
-     "Cammie's email designs: header images, photos and layout of each email (Patch's API returns text only).",
      "The words of the Unlimited, Senior Play, Senior Unlimited and Platinum welcomes, the two Senior subjects, and the \"You're in!\" body (the API no longer returns them).",
      "Each automation's exact settings: trigger, delay, send window, audience filters and any exit rule, to confirm the ones inferred from the sends.",
      "The links Patch kept only as tracking addresses: Hotel Polaris, the Facebook groups, the free-class booking page.",
@@ -99,15 +98,16 @@
   {
    "id": "birthday",
    "template": {
-    "name": "Birthday: 50% off Peak gear",
-    "desc": "Birthday month, a few a day (Patch: daily, 10 to 11 am; about 2x gear sales in birthday month)",
+    "name": "Birthday (members): 50% off Peak gear",
+    "desc": "Members on a paid plan, birthday month, a few a day (Patch: the member branch of its one Birthday Email, 10 to 11 am)",
     "kind": "opted-in",
+    "purpose": "promotional",
     "trigger": {
      "type": "birthday",
      "spread": true
     },
     "audience": {
-     "plans": "any",
+     "plans": "paid",
      "excludeTags": [
       "staff",
       "test"
@@ -161,11 +161,65 @@
    }
   },
   {
+   "id": "birthday-open-play",
+   "template": {
+    "name": "Birthday (non-members): 50% off Open Play + a friend",
+    "desc": "No paid plan (Drop In, non-members), birthday month, a few a day (Patch: the \"Non-Member\" branch of its Birthday Email)",
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "trigger": {
+     "type": "birthday",
+     "spread": true
+    },
+    "audience": {
+     "plans": "free",
+     "excludeTags": [
+      "staff",
+      "test"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "year",
+    "compareKey": "birthday-open-play",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Birthday email",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Celebrate with 50% OFF Open Play for you + a friend",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER: Patch's subject (block names, 13 Nov 2026 pull). Patch's API no longer returns this email's words: copy the body and the offer terms (how to redeem, how long it lasts) from Patch's screens. Patch sent it from the same daily Birthday Email schedule as the gear email, to contacts whose CourtReserve membership contains \"Non-Member\". Cammie's redesign replaces it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "[Patch's headline]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nHappy Birthday from all of us at Peak Pickleball! 🎉\n\n[Patch's offer, from Patch's screens: 50% off Open Play for you and a friend; how to redeem it and how long it lasts]\n\nWe can’t wait to celebrate with you on the courts."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
    "id": "google-review",
    "template": {
     "name": "Thank you for visiting: Google review",
     "desc": "The morning after a first check-in, once per person (Patch: 8 to 9 am)",
     "kind": "opted-in",
+    "purpose": "promotional",
     "trigger": {
      "type": "checkin",
      "nth": 1
@@ -227,6 +281,7 @@
     "name": "Welcome: Peak Starter",
     "desc": "Peak Starter starts (Patch: the morning after, 8 to 9 am)",
     "kind": "opted-in",
+    "purpose": "service",
     "trigger": {
      "type": "plan_start",
      "plan": "starter",
@@ -254,7 +309,7 @@
        "days": 1,
        "hour": 8
       },
-      "service": false,
+      "service": true,
       "subject": "Welcome to Peak Starter — your journey begins here",
       "pre": "",
       "blocks": [
@@ -313,6 +368,7 @@
     "name": "Welcome: Peak Play",
     "desc": "Peak Play starts (Patch: the morning after, 8 to 9 am)",
     "kind": "opted-in",
+    "purpose": "service",
     "trigger": {
      "type": "plan_start",
      "plan": "\\bplay\\b",
@@ -340,7 +396,7 @@
        "days": 1,
        "hour": 8
       },
-      "service": false,
+      "service": true,
       "subject": "Welcome to Peak Play — your flexible membership starts now",
       "pre": "",
       "blocks": [
@@ -389,6 +445,7 @@
     "name": "Welcome: Peak Unlimited",
     "desc": "Peak Unlimited (or Unlimited Annual) starts (Patch: the morning after)",
     "kind": "opted-in",
+    "purpose": "service",
     "trigger": {
      "type": "plan_start",
      "plan": "unlimited",
@@ -416,7 +473,7 @@
        "days": 1,
        "hour": 8
       },
-      "service": false,
+      "service": true,
       "subject": "Welcome to Peak Unlimited — all play, no limits",
       "pre": "",
       "blocks": [
@@ -444,6 +501,7 @@
     "name": "Welcome: Peak Senior Play",
     "desc": "Peak Senior Play starts (Patch: the morning after)",
     "kind": "opted-in",
+    "purpose": "service",
     "trigger": {
      "type": "plan_start",
      "plan": "senior play",
@@ -471,7 +529,7 @@
        "days": 1,
        "hour": 8
       },
-      "service": false,
+      "service": true,
       "subject": "[Patch's Senior Play welcome subject]",
       "pre": "",
       "blocks": [
@@ -499,6 +557,7 @@
     "name": "Welcome: Peak Senior Unlimited",
     "desc": "Peak Senior Unlimited starts (Patch: the morning after)",
     "kind": "opted-in",
+    "purpose": "service",
     "trigger": {
      "type": "plan_start",
      "plan": "senior unlimited",
@@ -526,7 +585,7 @@
        "days": 1,
        "hour": 8
       },
-      "service": false,
+      "service": true,
       "subject": "[Patch's Senior Unlimited welcome subject]",
       "pre": "",
       "blocks": [
@@ -554,6 +613,7 @@
     "name": "Welcome: Peak Platinum",
     "desc": "Peak Platinum (or Platinum Annual) starts (Patch: the morning after)",
     "kind": "opted-in",
+    "purpose": "service",
     "trigger": {
      "type": "plan_start",
      "plan": "platinum",
@@ -581,7 +641,7 @@
        "days": 1,
        "hour": 8
       },
-      "service": false,
+      "service": true,
       "subject": "Welcome to Peak Platinum — the ultimate membership",
       "pre": "",
       "blocks": [
@@ -604,11 +664,166 @@
    }
   },
   {
+   "id": "welcome-flex",
+   "template": {
+    "name": "Welcome: Peak Flex",
+    "desc": "Peak Flex starts (new: Patch had no Flex welcome; the morning after, 8 am)",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "plan_start",
+     "plan": "flex",
+     "planNot": "",
+     "changes": true
+    },
+    "audience": {
+     "plans": "paid",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Welcome",
+      "when": {
+       "rel": "after",
+       "days": 1,
+       "hour": 8
+      },
+      "service": true,
+      "subject": "Welcome to Peak Flex — play as much as you like",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (new, 2 Dec 2026: Patch had no Flex welcome): written in the style of the other plan welcomes. The plan facts are CourtReserve's own Peak Flex text (2 Dec 2026 pull): $99 per month, no hourly court fees, no contract, billed monthly, cancel 15 days in advance, book courts 7 days in advance, 5% military/senior discount, eligible for the Family Plan. Cammie reviews and redesigns it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "PEAK FLEX IS LIVE — NO HOURLY COURT FEES"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nWelcome to Peak Flex Membership — one monthly price and no hourly court fees, so you can play whenever it works for you.\n\n1. Download the CourtReserve app\nManage your reservations, check in with your QR code, and book courts right from your phone. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Membership Benefits\n• $99/month — no contract, billed monthly\n• No hourly court fees\n• Book courts up to 7 days in advance\n• 5% military/senior discount available\n• Add family members through our Family Plan\n• Cancel anytime with 15 days’ notice"
+       },
+       {
+        "t": "text",
+        "v": "3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n👉 No check-in = no court access. (Have any issues? Chat with our front desk Player Assistants, they are happy to help.)\n\n4. Reservation etiquette\n• Cancel at least 4 hours in advance to avoid fees.\n• Reservations must accurately list all players — missing players will still be charged.\n• You may play with more than 4, but everyone must be registered and will be charged.\n\n5. Stay connected\nJoin the Peak Pickleball community on Facebook for open play updates, guided sessions, and events.\n\nThanks for being part of the Peak community — we can’t wait to see you on the courts!"
+       },
+       {
+        "t": "button",
+        "label": "Join us on Facebook",
+        "link": "[Peak's Facebook group for members]"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "welcome-student",
+   "template": {
+    "name": "Welcome: Peak Student",
+    "desc": "Peak Student Membership starts (new: Patch had no Student welcome; the morning after, 8 am)",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "plan_start",
+     "plan": "student",
+     "planNot": "",
+     "changes": true
+    },
+    "audience": {
+     "plans": "paid",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Welcome",
+      "when": {
+       "rel": "after",
+       "days": 1,
+       "hour": 8
+      },
+      "service": true,
+      "subject": "Welcome to Peak Student — your membership starts now",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (new, 2 Dec 2026: Patch had no Student welcome): written in the style of the other plan welcomes. The plan facts are CourtReserve's own Peak Student Membership text (2 Dec 2026 pull): $9 per month (CourtReserve's annual price: $99), $6 per hour, no contract, billed monthly, book courts 7 days in advance. CourtReserve states no cancellation notice for it, so none is given. Cammie reviews and redesigns it.]"
+       },
+       {
+        "t": "text",
+        "h": true,
+        "v": "PEAK STUDENT UNLOCKED — LET’S GET YOU ON COURT!"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nWelcome to Peak Student Membership — court time at a student price.\n\n1. Download the CourtReserve app\nManage your reservations, check in with your QR code, and book courts right from your phone. Just search “CourtReserve” in the App Store (iPhone) or Google Play (Android).\n\n2. Membership Benefits\n• $9/month (or $99/year) — no contract, billed monthly\n• Play for only $6 per hour\n• Book courts up to 7 days in advance"
+       },
+       {
+        "t": "text",
+        "v": "3. Check-in is required\nWhen you arrive, open the CourtReserve app and scan your QR code at the front desk.\n👉 No check-in = no court access. (Have any issues? Chat with our front desk Player Assistants, they are happy to help.)\n\n4. Reservation etiquette\n• Cancel at least 4 hours in advance to avoid fees.\n• Reservations must accurately list all players — missing players will still be charged.\n• You may play with more than 4, but everyone must be registered and will be charged.\n\n5. Stay connected\nJoin the Peak Pickleball community on Facebook for open play updates, guided sessions, and events.\n\nThanks for being part of the Peak community — we can’t wait to see you on the courts!"
+       },
+       {
+        "t": "button",
+        "label": "Join us on Facebook",
+        "link": "[Peak's Facebook group for members]"
+       },
+       {
+        "t": "divider"
+       },
+       {
+        "t": "text",
+        "v": "Visiting from out of town? Hosting friends or family?\n\nWe’ve partnered with Hotel Polaris to offer exclusive Peak Pickleball rates. Whether you’re in a tournament or just need a place to crash — this is your spot."
+       },
+       {
+        "t": "button",
+        "label": "Check out our Peak deals at Hotel Polaris",
+        "link": "[Hotel Polaris link: Patch kept only its tracking address; copy the real one from Patch's screens]"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
    "id": "new-free-account",
    "template": {
     "name": "New free account: You're in!",
     "desc": "A free Drop In account is created (Patch: the next morning, 9 am)",
     "kind": "opted-in",
+    "purpose": "promotional",
     "trigger": {
      "type": "account_created"
     },
@@ -665,6 +880,7 @@
     "name": "Free class: reminder",
     "desc": "Booked the free Learn to Play class (Patch: 4 to 5 pm the day before)",
     "kind": "opted-in",
+    "purpose": "service",
     "trigger": {
      "type": "class_booked",
      "category": "Learn to Play"
@@ -717,6 +933,7 @@
     "name": "Free class: Unlock your Starter",
     "desc": "Attended the free Learn to Play class (Patch: 8 am the next morning)",
     "kind": "opted-in",
+    "purpose": "promotional",
     "trigger": {
      "type": "class_attended",
      "category": "Learn to Play"
@@ -771,11 +988,60 @@
    }
   },
   {
+   "id": "payment-failed",
+   "template": {
+    "name": "Your payment didn't go through",
+    "desc": "A paid plan is suspended because a payment failed (the morning after CourtReserve suspends it: 11 days after the missed payment, 10 am)",
+    "kind": "opted-in",
+    "purpose": "service",
+    "trigger": {
+     "type": "payment_failed"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "exit": [],
+    "once": "anchor",
+    "compareKey": "",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Payment didn't go through",
+      "when": {
+       "rel": "after",
+       "days": 11,
+       "hour": 10
+      },
+      "service": true,
+      "subject": "Your Peak membership payment didn't go through",
+      "pre": "Update your card in CourtReserve or at the front desk.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (new, 2 Dec 2026: Matthew's decision; Patch had none, and the win-back used to reach these members). Short and plain on purpose. Cammie reviews and redesigns it.]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nYour Peak Pickleball membership payment didn't go through.\n\nTo keep playing, please update your card in the CourtReserve app, or stop by the front desk and we'll help.\n\nQuestions? Call us at (719) 377-4725."
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
    "id": "win-back",
    "template": {
     "name": "Lapsed member win-back",
     "desc": "36, 46 and 60 days after the last dues payment, no paid plan now (Patch 2025; email only)",
     "kind": "opted-in",
+    "purpose": "promotional",
     "trigger": {
      "type": "dues_lapsed"
     },

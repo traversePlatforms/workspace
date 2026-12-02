@@ -33,6 +33,11 @@ const OA_PATH = OB_PATH . '/auto';
 const OA_ROLES = ['owner', 'editor', 'approver', 'viewer'];
 const OA_STATES = ['Draft', 'Shadow', 'Awaiting approval', 'Approved'];   /* Live comes after Approved, once a sender exists */
 const OA_KINDS = ['opted-in', 'cold'];
+/* 2 Dec 2026 (Matthew, Peak): what an email is FOR. A service email is about something the person booked or their own membership (a class
+ * reminder, a plan welcome, a payment that didn't go through): it goes to everyone involved who has not unsubscribed, bounced or complained.
+ * A promotional email (offers, review asks, win-backs, newsletters) needs marketing consent. The suppression list always wins. Anything
+ * not marked is promotional. */
+const OA_PURPOSES = ['service', 'promotional'];
 
 function oaData(): string { $e = obTestOk() ? (string) getenv('OA_DATA') : ''; return $e !== '' ? $e : obRoot() . '/outbox-auto-data'; }
 function oaReady(): bool { return is_dir(oaData()); }
@@ -89,7 +94,7 @@ function oaWs(string $id): ?array {
 function oaWsDefaults(array $w): array {
     $w['brand'] = (array) ($w['brand'] ?? []) + ['logo' => '', 'logoAlt' => (string) ($w['name'] ?? ''), 'signoff' => '', 'tagline' => '', 'fontHeading' => 'Arial', 'fontBody' => 'Arial'];
     $w['brand']['colors'] = (array) ($w['brand']['colors'] ?? []) + ['accent' => '#0f766e', 'button' => '#0f766e', 'buttonText' => '#ffffff', 'heading' => '#111827', 'text' => '#1f2937', 'bg' => '#f3f4f6'];
-    $w['rules'] = (array) ($w['rules'] ?? []) + ['quietFrom' => 20, 'quietTo' => 7, 'capOn' => true, 'capN' => 3, 'capDays' => 7, 'serviceExempt' => true, 'consentForService' => true];
+    $w['rules'] = (array) ($w['rules'] ?? []) + ['quietFrom' => 20, 'quietTo' => 7, 'capOn' => true, 'capN' => 3, 'capDays' => 7, 'serviceExempt' => true];   /* consent for service emails: per automation since 2 Dec 2026 (purpose) */
     $w['fallbacks'] = (array) ($w['fallbacks'] ?? []) + ['first_name' => 'there', 'class_time' => 'your booked time', 'plan_name' => 'your plan', 'company' => ''];
     $w['connector'] = (array) ($w['connector'] ?? []) + ['type' => 'csv', 'schedule' => 'off', 'note' => ''];
     $w['sending'] = oaSendDefaults((array) ($w['sending'] ?? []));
@@ -107,10 +112,11 @@ function oaLibrary(): array { $j = oaJsonFile(__DIR__ . '/library.json'); return
 
 /* ---- an automation as stored: fill anything missing so old files keep working */
 function oaAutoDefaults(array $a): array {
-    $a += ['name' => '', 'desc' => '', 'template' => '', 'kind' => 'opted-in', 'state' => 'Draft', 'paused' => false, 'trigger' => ['type' => 'account_created'], 'audience' => [], 'exit' => [], 'once' => 'anchor',
+    $a += ['name' => '', 'desc' => '', 'template' => '', 'kind' => 'opted-in', 'purpose' => 'promotional', 'state' => 'Draft', 'paused' => false, 'trigger' => ['type' => 'account_created'], 'audience' => [], 'exit' => [], 'once' => 'anchor',
         'dailyMax' => 0, 'compareKey' => '', 'steps' => [], 'hist' => [], 'thread' => [], 'approved' => null, 'sentForApproval' => null, 'created' => 0, 'updated' => 0];
     $a['audience'] = (array) $a['audience'] + ['plans' => 'any', 'excludeTags' => ['staff', 'test'], 'consent' => true];
     if (!in_array($a['kind'], OA_KINDS, true)) $a['kind'] = 'opted-in';
+    if (!in_array($a['purpose'], OA_PURPOSES, true)) $a['purpose'] = 'promotional';
     foreach ($a['steps'] as $i => $s) $a['steps'][$i] = (array) $s + ['id' => 's' . ($i + 1), 'label' => 'Email ' . ($i + 1), 'when' => ['rel' => 'after', 'days' => 1, 'hour' => 9], 'service' => false, 'design' => 'light', 'versions' => []];
     return $a;
 }
@@ -222,6 +228,8 @@ function oaAnchors(array $W, array $a, array $p): array {
             $pl = (array) ($p['plan'] ?? []);
             if (!empty($pl['paid']) && ($x = oaTs($W, $pl['start'] ?? null)) && (empty($p['prev_paid']) || !empty($t['changes'])) && oaPlanMatch($t, (string) ($pl['name'] ?? ''))) $o[] = ['at' => $x, 'ctx' => ['plan_name' => (string) ($pl['name'] ?? '')]];
             break;
+        case 'payment_failed':   /* a paid plan Suspended because a payment didn't go through: steps count from the missed payment date */
+            if (($x = oaPayFailed($W, $p)) !== null) $o[] = ['at' => $x, 'ctx' => ['plan_name' => (string) (((array) ($p['plan'] ?? []))['name'] ?? '')]]; break;
         case 'dues_lapsed':  /* the last membership dues payment, for someone no longer on a paid plan: steps count from that payment */
             if (empty(((array) ($p['plan'] ?? []))['paid'] ?? null) && ($x = oaTs($W, $p['last_dues'] ?? null))) $o[] = ['at' => $x, 'ctx' => []]; break;
         case 'account_created':
@@ -259,6 +267,17 @@ function oaAnchors(array $W, array $a, array $p): array {
     }
     usort($o, fn($x, $y) => $x['at'] <=> $y['at']); return $o;
 }
+/**
+ * A payment that didn't go through (2 Dec 2026, Matthew's decision 4 for Peak), from the connector's facts: the plan's TYPE is a paid plan
+ * (not free, comped, staff or sponsor) and its status is Suspended (CourtReserve suspends a plan when its dues go unpaid: 10 days past due on
+ * every Peak plan). The moment it counts from is the missed payment date (the next payment date, which stays on the missed one while
+ * suspended), or the earliest unpaid dues charge when there is no date. Returns that moment, or null.
+ */
+function oaPayFailed(array $W, array $p): ?int {
+    $pl = (array) ($p['plan'] ?? []);
+    if (empty($pl['paid_type']) || !empty($pl['paid']) || strtolower((string) ($pl['status'] ?? '')) !== 'suspended') return null;
+    return oaTs($W, $pl['due'] ?? null) ?? oaTs($W, $pl['unpaid'] ?? null);
+}
 /** when a step falls due for an anchor (before quiet hours) */
 function oaDue(array $W, array $step, int $anchor): int {
     $w = (array) $step['when']; $day = oaDay($W, $anchor); $d = (int) ($w['days'] ?? 0); $h = (int) ($w['hour'] ?? 9);
@@ -274,7 +293,7 @@ function oaPlanMatch(array $t, string $name): bool {
 const OA_TRIGGERS = [
     'plan_start' => 'A paid plan starts', 'account_created' => 'A new account is created', 'class_booked' => 'Books a class',
     'class_attended' => 'Attends a class (checked in)', 'checkin' => 'Checks in', 'birthday' => 'Birthday month', 'plan_ended' => 'A paid plan ends',
-    'dues_lapsed' => 'Days since the last dues payment (no paid plan now)', 'job_done' => 'A job is finished', 'monthly' => 'The same day each month (customers)'];
+    'dues_lapsed' => 'Days since the last dues payment (no paid plan now)', 'payment_failed' => 'A paid plan is suspended: a payment didn\'t go through', 'job_done' => 'A job is finished', 'monthly' => 'The same day each month (customers)'];
 
 /** every step of one automation that falls due, for everyone, grouped by day. Kept for the request when the facts carry a version (_v), so a
  *  week's run over a whole club's roster works each person's anchors out once, not once per day. */
@@ -314,15 +333,18 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
     }
     usort($cand, fn($x, $y) => [$x['due'], (string) $x['a']['id'], (string) $x['p']['id']] <=> [$y['due'], (string) $y['a']['id'], (string) $y['p']['id']]);
     foreach ($cand as $c) {
-        $a = $c['a']; $p = $c['p']; $st = $c['st']; $pid = (string) $p['id']; $svc = !empty($st['service']); $why = null;
+        $a = $c['a']; $p = $c['p']; $st = $c['st']; $pid = (string) $p['id']; $svc = !empty($st['service']) || $a['purpose'] === 'service'; $why = null;
         $plan = (array) ($p['plan'] ?? []); $paid = !empty($plan['paid']); $planStart = oaTs($W, $plan['start'] ?? null) ?? 0;
         if (trim((string) ($p['email'] ?? '')) === '' || !filter_var(trim((string) $p['email']), FILTER_VALIDATE_EMAIL)) $why = 'no email address';
         elseif (!empty($p['unsubscribed'])) $why = 'unsubscribed (' . ($W['connector']['type'] ?? 'source') . ')';
         elseif (($sw = oaSupWhy($S, $p)) !== null) $why = 'on the suppression list: ' . $sw;
-        elseif ($a['kind'] !== 'cold' && !empty($a['audience']['consent']) && (!$svc || !empty($R['consentForService'])) && empty($p['email_ok'])) $why = 'not opted in to marketing email';
+        /* consent: promotional emails need it; service emails (2 Dec 2026) go to everyone involved; cold outreach has none to ask for */
+        elseif ($a['kind'] !== 'cold' && $a['purpose'] !== 'service' && !empty($a['audience']['consent']) && empty($p['email_ok'])) $why = 'not opted in to marketing email';
         elseif (array_intersect($c['exc'], array_map('strtolower', (array) ($p['tags'] ?? [])))) $why = implode(', ', array_intersect(array_map('strtolower', (array) ($p['tags'] ?? [])), $c['exc'])) . ' account';
         elseif ($a['audience']['plans'] === 'free' && $paid && $a['trigger']['type'] !== 'plan_start') $why = 'on a paid plan';
         elseif ($a['audience']['plans'] === 'paid' && !$paid) $why = 'not on a paid plan';
+        /* a member whose payment didn't go through gets that email, not the win-back (2 Dec 2026) */
+        elseif ($a['trigger']['type'] === 'dues_lapsed' && oaPayFailed($W, $p) !== null) $why = 'payment didn\'t go through (gets that email instead)';
         if ($why === null && isset($c['ctx']['_no'][(string) $a['compareKey']])) $why = $c['ctx']['_no'][(string) $a['compareKey']];
         if ($why === null) foreach ((array) $a['exit'] as $ex) {
             if ($ex === 'paid_plan' && $paid && $planStart > $c['anchor'] && $a['trigger']['type'] !== 'plan_start') { $why = 'left the flow: started a paid plan'; break; }
@@ -535,7 +557,7 @@ function oaBlastBlockers(array $W, array $b): array {
 /* ================================================================ templates and seeds */
 /** a new automation from a library template (or a seed's own definition), every step at version 1 */
 function oaFromTemplate(array $t, string $by, array $over = []): array {
-    $now = obNow(); $a = array_replace(['id' => '', 'name' => $t['name'], 'desc' => $t['desc'] ?? '', 'template' => $t['key'] ?? '', 'kind' => $t['kind'] ?? 'opted-in', 'state' => 'Draft', 'paused' => false,
+    $now = obNow(); $a = array_replace(['id' => '', 'name' => $t['name'], 'desc' => $t['desc'] ?? '', 'template' => $t['key'] ?? '', 'kind' => $t['kind'] ?? 'opted-in', 'purpose' => $t['purpose'] ?? 'promotional', 'state' => 'Draft', 'paused' => false,
         'trigger' => $t['trigger'], 'audience' => $t['audience'] ?? [], 'exit' => $t['exit'] ?? [], 'once' => $t['once'] ?? 'anchor', 'dailyMax' => 0, 'compareKey' => $t['compareKey'] ?? '',
         'created' => $now, 'updated' => $now], array_diff_key($over, ['steps' => 1, 'stepWords' => 1]));
     $steps = [];

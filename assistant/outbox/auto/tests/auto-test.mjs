@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mapToFacts, mapRoster, PATCH_KEYS } from '../connectors/courtreserve.mjs';
+import { mapToFacts, mapRoster, PATCH_KEYS, paidType, unpaidDues } from '../connectors/courtreserve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '..', '..', '..', '..');
 const R = fs.mkdtempSync(path.join(os.tmpdir(), 'oauto-')), PUB = path.join(R, 'public_html'), AUTO = path.join(PUB, 'outbox-092b0f', 'auto'), DATA = path.join(R, 'outbox-auto-data');
@@ -26,9 +26,19 @@ ok(peakWs.on === false && peakWs.connector.type === 'courtreserve' && peakWs.con
 ok(peakWs.brand.colors.button === '#23C5E2' && peakWs.brand.colors.buttonText === '#1F3D67' && peakWs.address.startsWith('1730 Briargate'), 'Peak: Cammie\'s colours (navy on cyan) and the postal address');
 ok(fs.existsSync(path.join(DATA, 'ws', 'peak', 'assets', 'peak-logo-fit-black.png')), 'Peak: the brand kit\'s own logo file');
 const pA = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations;
-ok(pA.length === 12 && pA.every(a => a.state === 'Draft') && pA.every(a => a.steps.every(s => /DRAFT PLACEHOLDER/.test(JSON.stringify(s.versions[0])))), 'Peak (the Patch rebuild, 1 Dec): twelve automations, all Draft at set-up, words marked DRAFT PLACEHOLDER');
+ok(pA.length === 16 && pA.every(a => a.state === 'Draft') && pA.every(a => a.steps.every(s => /DRAFT PLACEHOLDER/.test(JSON.stringify(s.versions[0])))), 'Peak (the Patch rebuild, 1 Dec; Matthew\'s decisions, 2 Dec): sixteen automations, all Draft at set-up, words marked DRAFT PLACEHOLDER');
 { const ids = pA.map(a => a.id), g = id => pA.find(a => a.id === id);
-  ok(['birthday', 'google-review', 'welcome-starter', 'welcome-play', 'welcome-unlimited', 'welcome-senior-play', 'welcome-senior-unlimited', 'welcome-platinum', 'new-free-account', 'free-class-reminder', 'free-class-follow-up', 'win-back'].every(x => ids.includes(x)), 'Peak: birthday, review, the six plan welcomes, new account, free-class pair, win-back');
+  ok(['birthday', 'google-review', 'welcome-starter', 'welcome-play', 'welcome-unlimited', 'welcome-senior-play', 'welcome-senior-unlimited', 'welcome-platinum', 'new-free-account', 'free-class-reminder', 'free-class-follow-up', 'win-back', 'welcome-flex', 'welcome-student', 'payment-failed'].every(x => ids.includes(x)), 'Peak: birthday, review, the eight plan welcomes (Flex and Student new), new account, free-class pair, the payment email, win-back');
+  /* 2 Dec 2026, Matthew's decisions */
+  const svc = pA.filter(a => a.purpose === 'service').map(a => a.id).sort().join();
+  ok(svc === 'free-class-reminder,payment-failed,welcome-flex,welcome-platinum,welcome-play,welcome-senior-play,welcome-senior-unlimited,welcome-starter,welcome-student,welcome-unlimited' && pA.filter(a => a.purpose === 'promotional').length === 6, 'service: the class reminder, the plan welcomes and the payment email; everything else promotional (needs consent)');
+  const fx = JSON.stringify(g('welcome-flex').steps[0].versions[0].blocks), sd = JSON.stringify(g('welcome-student').steps[0].versions[0].blocks);
+  ok(g('welcome-flex').trigger.plan === 'flex' && /\$99\/month/.test(fx) && /15 days’ notice/.test(fx) && /No hourly court fees/i.test(fx) && g('welcome-flex').state === 'Draft', 'Flex welcome: $99 a month, no hourly court fees, 15 days\' notice (CourtReserve\'s plan text)');
+  ok(g('welcome-student').trigger.plan === 'student' && /\$9\/month/.test(sd) && /\$6 per hour/.test(sd) && !/days’ notice/.test(sd), 'Student welcome: $9 a month, $6 an hour, no notice period invented');
+  ok(g('payment-failed').trigger.type === 'payment_failed' && g('payment-failed').steps.length === 1 && /\(719\) 377-4725/.test(JSON.stringify(g('payment-failed').steps[0].versions[0].blocks)) && /CourtReserve/.test(JSON.stringify(g('payment-failed').steps[0].versions[0].blocks)), 'payment email: one short email, update the card in CourtReserve or at the front desk, Peak\'s phone');
+  ok(g('birthday').audience.plans === 'paid' && g('birthday-open-play').audience.plans === 'free' && g('birthday-open-play').trigger.spread === true && g('birthday-open-play').once === 'year' && g('birthday-open-play').purpose === 'promotional'
+    && /50% OFF Open Play for you \+ a friend/.test(g('birthday-open-play').steps[0].versions[0].subject) && PATCH_KEYS['67b8ce49eabe5bd40a375f5d|67cb6d583973b2eebd2160c1'] === 'birthday-open-play', 'birthday in Patch\'s two branches: members on a paid plan get the gear email, non-members the Open Play + a friend email (both need consent)');
+  ok(g('birthday').trigger.spread === true && ['welcome-starter', 'welcome-flex', 'welcome-student'].every(k => g(k).trigger.changes === true), 'birthdays still spread over the month; welcomes still on plan changes too');
   ok(g('birthday').trigger.spread === true && g('birthday').steps[0].when.hour === 10 && g('birthday').once === 'year' && /50% OFF/.test(g('birthday').steps[0].versions[0].subject), 'birthday: spread over the month, 10 am, once a year, Patch\'s subject');
   ok(g('google-review').trigger.nth === 1 && g('google-review').once === 'ever' && g('google-review').steps[0].when.days === 1 && g('google-review').steps[0].when.hour === 8, 'review: the morning after a first check-in, 8 am, once ever');
   const st = JSON.stringify(g('welcome-starter').steps[0].versions[0].blocks), pl = JSON.stringify(g('welcome-play').steps[0].versions[0].blocks);
@@ -128,6 +138,9 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
   ok(JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'suppress.json'), 'utf8')).ids['cr-108'], 'CourtReserve\'s own unsubscribes go on Peak\'s list from the roster');
   ok(ing({ roster: true, people: roster.filter(x => x.id !== 'cr-106') }).status === 0 && JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people.find(x => x.id === 'cr-106').email_ok === false, 'someone the next roster leaves out loses their marketing consent here at once');
   ok(ing({ roster: true, people: roster }).status === 0, 'and the roster again');
+  /* 2 Dec 2026: the poll brings a member whose paid plan is Suspended (not opted in to marketing email: the payment email is a service email) */
+  ok(ing({ people: [{ id: 'cr-110', email: 'gil@example.com', first_name: 'Gil', email_ok: false, plan: { name: 'Peak Play', paid: false, start: '2026-03-01T10:00:00', status: 'Suspended', paid_type: true, due: '2026-11-06T00:00:00', unpaid: '2026-11-05T01:00:00' }, last_dues: '2026-10-12T12:00:00' }] }).status === 0
+    && JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people.find(x => x.id === 'cr-110').plan.status === 'Suspended', 'Peak: a suspended paid plan comes in with its status and missed payment date');
   const sup = (kind, csv) => spawnSync('php', [path.join(AUTO, 'cli.php'), 'supimport', 'peak', kind, 'Patch export 1 Dec 2026'], { input: csv, env: { ...process.env, OUTBOX_NOW: NOW } });
   const se = sup('email', 'email,reason,first_seen,last_seen,patch_contact_id\nbo@example.com,unsubscribed,2025-05-01,2025-05-02,p1\ngone@example.com,bounced,2025-06-01,2025-06-01,p2\n');
   ok(se.status === 0 && /2 read, 2 added/.test(se.stdout) && !/bo@|gone@/.test(se.stdout + se.stderr), 'supimport (email): counts only on the screen: ' + se.stdout.toString().trim());
@@ -140,13 +153,14 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
   aj.automations.push({ ...aj.automations[0], id: 'new-member-welcome', name: 'Old welcome', state: 'Shadow' }); aj.automations.find(a => a.id === 'win-back').state = 'Approved'; fs.writeFileSync(af, JSON.stringify(aj));
   const rb = cli('rebuild', 'peak', 'peak'); const rj = JSON.parse(fs.readFileSync(af, 'utf8')).automations;
   ok(rb.status === 0 && /removed: new-member-welcome/.test(rb.stdout) && /kept: win-back \(Approved\)/.test(rb.stdout) && /rebuilt: .*birthday/.test(rb.stdout), 'rebuild: ' + rb.stdout.toString().trim().replace(/\n/g, ' | '));
-  ok(rj.length === 12 && rj.filter(a => a.id !== 'win-back').every(a => a.state === 'Shadow') && fs.readdirSync(path.join(DATA, 'ws', 'peak', 'removed')).some(f => f.startsWith('new-member-welcome-')), 'rebuild: twelve, in Shadow (the workspace is on), a copy of what went is kept');
+  ok(rj.length === 16 && rj.filter(a => a.id !== 'win-back').every(a => a.state === 'Shadow') && fs.readdirSync(path.join(DATA, 'ws', 'peak', 'removed')).some(f => f.startsWith('new-member-welcome-')), 'rebuild: sixteen, in Shadow (the workspace is on), a copy of what went is kept');
   ok(JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'workspace.json'), 'utf8')).checklist.length === 2 && JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'workspace.json'), 'utf8')).sending.on === false, 'rebuild: the checklist comes from the seed; sending stays off');
   { const x = JSON.parse(fs.readFileSync(af, 'utf8')); x.automations.find(a => a.id === 'win-back').state = 'Shadow'; fs.writeFileSync(af, JSON.stringify(x)); }
   const bf = cli('backfill', 'peak', '3'); ok(bf.status === 0 && bf.stdout.toString().trim().split('\n').length === 3 && /2026-11-17: \d+ would send/.test(bf.stdout), 'backfill: the last 3 days recomputed: ' + bf.stdout.toString().trim().replace(/\n/g, ' | '));
   const sh17 = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'shadow', '2026-11-17.json'), 'utf8'));
   ok(sh17.rows.some(r => r.a === 'win-back' && r.p === 'cr-103' && r.ok && r.step === 'Day 36'), 'Peak\'s shadow: the win-back for someone whose last dues were 36 days ago');
   ok(sh17.rows.some(r => r.a === 'google-review' && r.p === 'cr-1' && r.ok), 'Peak\'s shadow: the review ask the morning after a first check-in');
+  ok(sh17.rows.some(r => r.a === 'payment-failed' && r.p === 'cr-110' && r.ok && r.svc) && sh17.rows.some(r => r.a === 'win-back' && r.p === 'cr-110' && !r.ok), 'Peak\'s shadow: "your payment didn\'t go through" 11 days after the missed payment (no marketing consent needed), and no win-back for them');
   const dl = cli('daily', 'peak', '3'); ok(dl.status === 0 && /win-back\s+would 1/.test(dl.stdout), 'daily: per automation, per day, counts only');
   ok(!/@/.test(bf.stdout + dl.stdout + rb.stdout), 'no address printed by any of these commands');
   const ps = cli('pollstatus').stdout.toString(); ok(/aeration365 0 \d+/.test(ps) && /traverse 0 \d+/.test(ps), 'pollstatus for the alerts: ' + ps.trim().replace(/\n/g, ' | '));
@@ -193,6 +207,11 @@ ok(!/method:\s*['"](POST|PUT|PATCH|DELETE)/i.test(cr) && /getJson/.test(cr), 'th
   ok(f.suppress.length === 1 && f.suppress[0].p === 'cr-2' && /bounced/.test(f.suppress[0].why), 'Patch bounces become suppression rows (unmatched contacts are skipped)');
   ok(new Set(Object.values(PATCH_KEYS).filter(k => k.startsWith('welcome-'))).size === 6, 'the six Patch plan welcomes each map to their own plan\'s welcome');
   const fr = mapToFacts({ members: [{ OrganizationMemberId: 9, Email: 'x@example.com', MembershipTypeName: 'FREE Platinum Membership', MembershipStatus: 'Active' }] }); ok(fr.people[0].plan.paid === false, 'a FREE (comped) plan is not a paying member');
+  /* 2 Dec 2026: a paid plan suspended for a payment that didn't go through (made-up rows) */
+  const fs2 = mapToFacts({ unpaid: unpaidDues([{ OrganizationMemberId: 21, TransactionType: 'Membership Fee', Category: 'Membership Dues', UnpaidAmount: 39, TransactionDate: '2026-11-21T01:00:00' }, { OrganizationMemberId: 22, TransactionType: 'Membership Fee', Category: 'Membership Dues', UnpaidAmount: 0, TransactionDate: '2026-11-21T01:00:00' }, { OrganizationMemberId: 21, TransactionType: 'Payment', Category: 'Membership Dues', UnpaidAmount: 5, TransactionDate: '2026-11-01T01:00:00' }]),
+    members: [{ OrganizationMemberId: 21, Email: 'su@example.com', MembershipTypeName: 'Peak Play', MembershipStatus: 'Suspended', MembershipNextPaymentDate: '2026-11-22T00:00:00' }, { OrganizationMemberId: 22, Email: 'dr@example.com', MembershipTypeName: 'Peak Drop In', MembershipStatus: 'Suspended' }] });
+  ok(fs2.people[0].plan.paid === false && fs2.people[0].plan.paid_type === true && fs2.people[0].plan.status === 'Suspended' && fs2.people[0].plan.due === '2026-11-22T00:00:00' && fs2.people[0].plan.unpaid === '2026-11-21T01:00:00', 'a Suspended paid plan: not paying now, but a paid plan type, with its missed payment date and the unpaid dues charge');
+  ok(fs2.people[1].plan.paid_type === false && fs2.people[1].plan.unpaid === null && paidType('Peak Flex ') && paidType('Peak Student Membership 2026') && !paidType('FREE Unlimited Membership') && !paidType('Employee'), 'Drop In is never a failed payment; Flex and Student are paid plans');
   /* the daily roster, made-up rows */
   const ro = mapRoster({ day: '2026-11-17', lastVisit: new Map([[11, '2026-11-10T18:00:00']]), lastDues: new Map([[11, '2026-10-01T09:00:00']]), members: [
     { OrganizationMemberId: 11, FirstName: 'Ana', LastName: 'Madeup', Email: 'ana@example.com', Phone: '555-0199', DateOfBirth: '1980-06-15T00:00:00', MembershipTypeName: 'Peak Drop In', MembershipStatus: 'Active', MarketingConsent: { EmailOptedIn: true } },
@@ -243,7 +262,7 @@ try {
   let r, bn = await call('bnew', { w: 'peak' }); ok(bn.j.ok && /^n[0-9a-f]+$/.test(bn.j.id), 'a new newsletter, as a Draft'); const BID = bn.j.id;
   const reach = async aud => (await call('baud', { w: 'peak', b: BID, audience: aud, dry: 1 })).j.reach;
   let rc = await reach({ who: 'consent' });
-  ok(rc.count === 4 && rc.matched === 7 && rc.out['on the do-not-contact list'] === 1 && rc.out['same address as another account (one email each)'] === 1 && rc.out['staff, test or other left-out account'] === 1, 'everyone opted in: 4 would get it; the imported address, the shared family address and staff left out, each counted');
+  ok(rc.count === 4 && rc.matched === 8 && rc.out['not opted in to marketing email'] === 1 && rc.out['on the do-not-contact list'] === 1 && rc.out['same address as another account (one email each)'] === 1 && rc.out['staff, test or other left-out account'] === 1, 'everyone opted in: 4 would get it; the imported address, the shared family address, staff and (2 Dec) the suspended member with no marketing consent left out, each counted (newsletters are promotional): ' + JSON.stringify([rc.count, rc.matched, rc.out]));
   rc = await reach({ who: 'plan', plan: 'Drop In' }); ok(rc.count === 3 && rc.matched === 4, 'Drop In accounts: 3 (one address shared by two accounts gets one email)');
   rc = await reach({ who: 'paid' }); ok(rc.count === 0 && rc.matched === 1, 'active paying members: the only one is on the do-not-contact list');
   rc = await reach({ who: 'consent', visit: 'never' }); ok(rc.count === 1, 'never checked in: 1');
@@ -396,7 +415,7 @@ try {
     ok(!(await ev('document.querySelector("#rbody").textContent')).match(/[a-z]+\.[a-z]+\d+@example\.com/), 'Results shows no full address');
     await ev('location.hash="#/settings"'); ok(await until('/Cold outreach can never go through Amazon SES/.test(document.querySelector("#view").textContent)'), 'Settings: the cold-outreach rule is said plainly'); await shot('desktop-settings');
     ok(await ev('!!document.querySelector("#x-on") && document.querySelector("#x-on").disabled'), 'Settings: the sending switch is there for Matthew, and disabled while not ready');
-    await ev('(()=>{const s=document.querySelector("#wsel");s.value="peak";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr").length===12 && /Shadow only: nothing sends/.test(document.body.textContent)', 10000), 'switching to Peak: twelve automations, "Shadow only: nothing sends"');
+    await ev('(()=>{const s=document.querySelector("#wsel");s.value="peak";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr").length===16 && /Shadow only: nothing sends/.test(document.body.textContent)', 10000), 'switching to Peak: twelve automations, "Shadow only: nothing sends"');
     await shot('desktop-peak');
     await ev('location.hash="#/edit/welcome-play/0"'); ok(await until('!!document.querySelector("#pv iframe") && document.querySelector("#pv iframe").srcdoc.includes("1730 Briargate")', 8000), 'Peak\'s email: its own footer address');
     ok(await ev('document.querySelector("#pv iframe").srcdoc.includes("#23C5E2") && document.querySelector("#pv iframe").srcdoc.includes("#1F3D67")'), 'Peak\'s email: navy text on cyan buttons');

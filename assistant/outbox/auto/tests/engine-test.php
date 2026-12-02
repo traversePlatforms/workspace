@@ -220,6 +220,38 @@ $x = oaEval($W, [$wb], $fw, $today, []); $st = []; foreach ($x as $z) $st[$z['p'
 t(($st['lap36'] ?? '') === 'Day 36' && ($st['lap46'] ?? '') === 'Day 46' && ($st['lap60'] ?? '') === 'Day 60' && !isset($st['lap50']) && !isset($st['paidnow']), 'win-back: 36, 46 and 60 days after the last dues payment, never someone on a paid plan now');
 t((bool) array_filter($x, fn($z) => $z['p'] === 'lap36' && $z['ok'] && date('H:i', $z['due']) === '10:00'), 'win-back at 10 am');
 
+/* 2 Dec 2026 (Matthew's decisions for Peak): a payment that didn't go through, and service emails without marketing consent (made-up people) */
+$sus = fn(string $id, string $plan, string $status, ?string $due, array $x = []) => $p($id, $x + ['plan' => ['name' => $plan, 'paid' => $status === 'Active' && !preg_match('/drop in|free/i', $plan), 'start' => '2026-01-01T10:00:00',
+    'status' => $status, 'paid_type' => !preg_match('/drop in|free/i', $plan), 'due' => $due, 'unpaid' => null], 'last_dues' => oaAddDays($today, -36) . 'T12:00:00']);
+$pfA = array_replace($mk('win-back', 'pay', ['trigger' => ['type' => 'payment_failed'], 'audience' => ['plans' => 'any', 'excludeTags' => ['staff', 'test'], 'consent' => true], 'once' => 'anchor', 'purpose' => 'service']), []);
+$pfA['steps'] = [['id' => 's1', 'label' => 'Payment', 'when' => ['rel' => 'after', 'days' => 11, 'hour' => 10], 'service' => true, 'design' => 'light', 'versions' => [['v' => 1, 'subject' => 'x', 'pre' => '', 'blocks' => []]]]];
+$miss = oaAddDays($today, -11) . 'T09:00:00';
+$fpf = ['people' => [$sus('susp', 'Peak Starter', 'Suspended', $miss), $sus('suspnoc', 'Peak Play', 'Suspended', $miss, ['email_ok' => false]), $sus('active', 'Peak Play', 'Active', $miss),
+    $sus('dropsus', 'Peak Drop In', 'Suspended', $miss), $sus('freesus', 'FREE Unlimited Membership', 'Suspended', $miss), $sus('olds', 'Peak Unlimited', 'Suspended', '2026-01-05T00:00:00'),
+    $sus('unpd', 'Peak Senior Play', 'Suspended', null, ['plan' => ['name' => 'Peak Senior Play', 'paid' => false, 'start' => null, 'status' => 'Suspended', 'paid_type' => true, 'due' => null, 'unpaid' => $miss]]),
+    $sus('unsub', 'Peak Play', 'Suspended', $miss, ['unsubscribed' => true])]];
+$x = oaEval($W, [$pfA], $fpf, $today, []); $okp = array_values(array_map(fn($z) => $z['p'], array_filter($x, fn($z) => $z['ok'])));
+t(oaPayFailed($W, $fpf['people'][0]) !== null && oaPayFailed($W, $fpf['people'][2]) === null && oaPayFailed($W, $fpf['people'][3]) === null && oaPayFailed($W, $fpf['people'][4]) === null, 'a failed payment = a paid plan (not Drop In, not FREE) whose status is Suspended');
+sort($okp); t($okp === ['susp', 'suspnoc', 'unpd'], 'payment email: 11 days after the missed payment, to everyone suspended on a paid plan, consent or not (a service email); an unpaid dues charge counts when there is no date; never the unsubscribed (' . implode(',', $okp) . ')');
+t((bool) array_filter($x, fn($z) => $z['p'] === 'unsub' && !$z['ok'] && str_starts_with($z['why'], 'unsubscribed')) && !array_filter($x, fn($z) => $z['p'] === 'olds'), 'the unsubscribed are still left out; a suspension from January is not emailed now');
+$wbx = oaEval($W, [$wb], $fpf, $today, []);
+t(!array_filter($wbx, fn($z) => $z['ok'] && in_array($z['p'], ['susp', 'suspnoc', 'unpd', 'olds'], true)) && (bool) array_filter($wbx, fn($z) => $z['p'] === 'susp' && str_contains($z['why'], 'payment didn')), 'win-back: members whose payment didn\'t go through are left out (they get that email instead)');
+t((bool) array_filter($wbx, fn($z) => $z['p'] === 'dropsus' && $z['ok']), 'win-back: a lapsed member on a free plan still gets it');
+$cls = $mk('class-reminder-followup', 'cls', []); $cls['trigger']['category'] = 'Learn to Play'; $bk = ['cat' => 'Learn to Play', 'start' => $tm . 'T18:00:00', 'end' => $tm . 'T19:30:00', 'attended' => null];
+$fcl = ['people' => [$p('yes', ['bookings' => [$bk]]), $p('nocon', ['email_ok' => false, 'bookings' => [$bk]]), $p('unsb', ['email_ok' => false, 'unsubscribed' => true, 'bookings' => [$bk]])]];
+$clsP = array_replace($cls, ['purpose' => 'promotional']); $clsS = array_replace($cls, ['purpose' => 'service']); $clsS['audience']['consent'] = true; $clsP['audience']['consent'] = true;
+$okc = fn(array $a) => array_values(array_map(fn($z) => $z['p'], array_filter(oaEval($W, [$a], $fcl, oaDay($W, oaDue($W, $a['steps'][0], oaTs($W, $bk['start']))), []), fn($z) => $z['ok'])));
+t($okc($clsS) === ['nocon', 'yes'] || $okc($clsS) === ['yes', 'nocon'], 'a service email (the class reminder) goes to everyone who booked, consent or not; never the unsubscribed');
+t($okc($clsP) === ['yes'], 'a promotional email still needs marketing consent');
+t(oaAutoDefaults(['name' => 'x'])['purpose'] === 'promotional' && oaAutoDefaults(['purpose' => 'odd'])['purpose'] === 'promotional', 'anything not marked is promotional (the safe default)');
+
+/* 2 Dec 2026: Patch's Birthday Email had two branches; ours are two automations on the same spread days: paid plan -> gear, no paid plan -> Open Play */
+$bdM = array_replace($bd, ['id' => 'bdm', 'audience' => ['plans' => 'paid', 'excludeTags' => ['staff', 'test'], 'consent' => true]]);
+$bdN = array_replace($bd, ['id' => 'bdn', 'audience' => ['plans' => 'free', 'excludeTags' => ['staff', 'test'], 'consent' => true]]);
+$fbb = ['people' => [$p('mem', ['birth_month' => 11, 'plan' => ['name' => 'Peak Play', 'paid' => true, 'start' => '2026-01-01T10:00:00']]), $p('non', ['birth_month' => 11, 'plan' => ['name' => 'Peak Drop In', 'paid' => false, 'start' => null]]), $p('none', ['birth_month' => 11])]];
+$got = []; for ($d = 1; $d <= 28; $d++) foreach (oaEval($W, [$bdM, $bdN], $fbb, sprintf('2026-11-%02d', $d), []) as $z) if ($z['ok']) $got[] = $z['a'] . ':' . $z['p'];
+sort($got); t($got === ['bdm:mem', 'bdn:non', 'bdn:none'], 'birthday branches: the member gets the gear email, non-members the Open Play one, each once (' . implode(',', $got) . ')');
+
 /* the memo: with a facts version the results are the same, and oaWeekAll gives each automation the same numbers as oaWeek */
 $fv = $facts + ['_v' => 'test-1']; t(oaEval($W, $A, $fv, $today, []) === oaEval($W, $A, $facts, $today, []), 'the per-request memo changes no result');
 oaAutosSave('club', $A); $wa = oaWeekAll($W, $A, $fv); $same = true; foreach ($A as $a) { $one = oaWeek($W, $a, $facts); if ($one['people'] !== $wa[$a['id']]['people'] || $one['sends'] !== $wa[$a['id']]['sends']) $same = false; }
