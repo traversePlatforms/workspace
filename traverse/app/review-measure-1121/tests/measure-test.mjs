@@ -8,8 +8,8 @@
    Then headless Chrome on the yards install: a measure sign-in opens on the one screen (search, the house, Save my measure), with none of the
    rest of the app on it, on a computer and on a phone. Nothing real is called: the lot line comes from a stub file on the test server.
    Run once per run (fresh data every time):   node traverse/app/review-measure-1121/tests/measure-test.mjs */
-import { spawn } from 'node:child_process';
-import { mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, cpSync, writeFileSync, readFileSync, readdirSync, rmSync, existsSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
@@ -32,7 +32,7 @@ function install(name, port, measureOn) {
   writeFileSync(join(DATA, 'company.json'), JSON.stringify(co, null, 2));
   writeFileSync(join(DATA, 'index.json'), JSON.stringify({ regions: [{ key: 'testtown', label: 'Testtown', c: [LAT, LON], areas: 1, doors: 4 }] }));
   const door = (n, sq) => ({ id: 'tt-' + n, address: (1836 + 4 * n) + ' PONDEROSA DR', lat: LAT + n * 0.0001, lon: LON, acres: 0.21, owner: 'JANE OWNER ' + n, val: 512000, fire: 2, lawn: { sq, lv: 'M', yr: 2023 } });
-  writeFileSync(join(DATA, 'testtown.json'), JSON.stringify({ areas: [{ name: 'MAPLE AREA', doors: [door(1, 3100), door(2, 2800), door(3, 4200), door(4, 2800), door(5, 3300), door(6, 3500)] }] }));
+  writeFileSync(join(DATA, 'testtown.json'), JSON.stringify({ areas: [{ name: 'MAPLE AREA', doors: [door(1, 3100), door(2, 2800), door(3, 4200), door(4, 2800), door(5, 3300), door(6, 3500), door(7, 3000), door(8, 2600), door(9, 2900)] }] }));
   /* the lot line: the parcel map's answer, from a file on the test server (the API reads this only on PHP's test server) */
   writeFileSync(join(WWW, 'parcel-stub.json'), JSON.stringify({ features: [{ geometry: { rings: [[[LON - 0.0003, LAT - 0.0002], [LON + 0.0003, LAT - 0.0002], [LON + 0.0003, LAT + 0.0006], [LON - 0.0003, LAT + 0.0006], [LON - 0.0003, LAT - 0.0002]]] } }] }));
   writeFileSync(join(PRIV, 'parcel-api-test.txt'), 'http://127.0.0.1:' + (port + 100) + '/parcel-stub.json');   /* its own little server: PHP's test server answers one request at a time, so it cannot ask itself */
@@ -41,7 +41,7 @@ function install(name, port, measureOn) {
   const people = { [CODES.admin]: ['Pat Admin', 'admin'], [CODES.crew]: ['Brad Crew', 'crew'], [CODES.office]: ['Jen Office', 'office'], [CODES.measure]: ['Claire Measure', 'measure'] };
   writeFileSync(join(PRIV, 'rounds-codes.php'), "<?php\nreturn ['session_key' => '" + randomBytes(32).toString('hex') + "', 'session_days' => 45, 'people' => " + JSON.stringify(people).replace(/\{/g, '[').replace(/\}/g, ']').replace(/":/g, '" =>') + "];\n");
   procs.push(spawn('php', ['-d', 'memory_limit=768M', '-S', '127.0.0.1:' + port, '-t', WWW], { stdio: 'ignore' }));
-  return { ORIGIN: 'http://127.0.0.1:' + port, API: 'http://127.0.0.1:' + port + '/api/rounds.php', DATA };
+  return { ORIGIN: 'http://127.0.0.1:' + port, API: 'http://127.0.0.1:' + port + '/api/rounds.php', DATA, WWW };
 }
 function req(url, { method = 'GET', body = null, cookie = '' } = {}) {
   return new Promise((res) => {
@@ -62,6 +62,9 @@ function client(I) {
   const signin = async (who, code) => { const s = await call(who, 'signin', { code: code || CODES[who], dev: 'c' }); if (s.terms && s.terms.due) s.accepted = await call(who, 'termsaccept', { terms: s.terms.terms, agreement: s.terms.agreement || '' }); return s; };
   return { call, signin };
 }
+/* the list loader, as Matthew runs it on the server: php tools/measure-list.php <install api> load "<name>" <date> < lots.json */
+const mlCli = (I, args, input = '') => { const r = spawnSync('php', [join(APP, 'tools', 'measure-list.php'), join(I.WWW, 'api', 'rounds.php'), ...args], { input, encoding: 'utf8' }); return { code: r.status, out: (r.stdout || '') + (r.stderr || '') }; };
+const TODAY = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
 const logRows = (I, f) => existsSync(join(I.DATA, f)) ? readFileSync(join(I.DATA, f), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : [];
 /* every other kind of action, with how it is asked (GET, or POST with a small body): doors, marks, towns, leads, quotes, customers, jobs, money,
    team and accounts, settings, alerts, help, photos, exports, the lawn tools that are not the hand measure */
@@ -196,6 +199,56 @@ try {
   t(oh.ok && !('owner' in oh.house), 'and gets the same trimmed house');
   const oCo = await O.call('admin', 'company'); t(oCo.ok && !(oCo.company.features || {}).measure, 'that install\u2019s company says no measure feature');
 
+  console.log('\nMy lawns to measure: the list (2 Dec)');
+  /* tt-6: an old measure of hers from yesterday (before the list), the one a redo is about */
+  writeFileSync(join(YARDS.DATA, 'lawnhand-testtown.log'), JSON.stringify({ id: 'tt-6', sq: 9000, src: 'ge', incl: 'grass', by: 'Claire Measure', at: Math.floor(Date.now() / 1000) - 86400 * 2, note: 'old one' }) + '\n', { flag: 'a' });
+  const lot = (n, batch, note, kind) => ({ region: 'testtown', id: 'tt-' + n, address: (1836 + 4 * n) + ' PONDEROSA DR', town: 'Testtown', lat: LAT + n * 0.0001, lon: LON, acres: 0.21, lawn: 9999, lv: 'L', trees: 50, kind, batch, note });
+  const LOTS = [lot(2, 'new', '', 'shade'), lot(6, 'redo', 'Her measure (9,000) is bigger than the lot.', 'wood'), lot(4, 'new', '', 'newer'), lot(1, 'check', 'Check the back yard.', 'fair'), lot(5, 'new', '', 'fair'), lot(7, 'new', '', 'wood'), lot(8, 'new', '', 'shade'), lot(9, 'new', '', 'newer')];
+  let cl = mlCli(YARDS, ['load', 'Claire Measure', TODAY], JSON.stringify([...LOTS, { region: 'testtown', id: 'tt-99', address: '9 NOWHERE', batch: 'new' }]));
+  t(cl.code !== 0 && /Not found on this install/.test(cl.out) && !existsSync(join(YARDS.DATA, 'measure-list-claire-measure.json')), 'a lot not on the install stops the load (nothing written): ' + cl.out.trim().slice(0, 90));
+  cl = mlCli(YARDS, ['load', 'Brad Crew', TODAY], JSON.stringify(LOTS));
+  t(cl.code !== 0 && /not measure only/.test(cl.out), 'a list only loads for a measure-only account (' + cl.out.trim() + ')');
+  cl = mlCli(YARDS, ['load', 'Nobody Here', TODAY], JSON.stringify(LOTS));
+  t(cl.code !== 0 && /No account named/.test(cl.out), 'nor for a name that is not an account');
+  cl = mlCli(YARDS, ['load', 'Claire Measure', 'yesterday'], JSON.stringify(LOTS));
+  t(cl.code !== 0 && /YYYY-MM-DD/.test(cl.out), 'the date must be YYYY-MM-DD');
+  cl = mlCli(YARDS, ['load', 'Claire Measure', TODAY, '--skip-missing'], JSON.stringify([...LOTS, { region: 'testtown', id: 'tt-99', address: '9 NOWHERE', batch: 'new' }]));
+  t(cl.code === 0 && /loaded measure-list-claire-measure\.json: Claire Measure: 2 of 8 done/.test(cl.out) && /skipped, not found: 9 NOWHERE/.test(cl.out), 'with --skip-missing the rest loads: ' + cl.out.trim().split('\n')[0]);
+  const mlf = join(YARDS.DATA, 'measure-list-claire-measure.json');
+  t(existsSync(mlf) && (statSync(mlf).mode & 0o777) === 0o600 && !readdirSync(join(YARDS.WWW), { recursive: true }).some((f) => /measure-list/.test(String(f))), 'the list is in the install\u2019s private data, 0600, nothing under the web folder');
+  const saved = JSON.parse(readFileSync(mlf, 'utf8'));
+  t(saved.items.every((x) => !('lawn' in x) && !('lv' in x) && !('trees' in x)), 'our lawn figures are not kept with the list (they would steer the tracing)');
+  cl = mlCli(YARDS, ['load', 'Claire Two', TODAY], JSON.stringify([lot(3, 'new', '', 'shade')]));
+  t(cl.code === 0, 'a second measure account gets its own list');
+  let ml = await Y.call('measure', 'measurelist');
+  const L = ml.list || { items: [] }, st = Object.fromEntries(L.items.map((x) => [x.id, x]));
+  t(ml.ok && L.total === 8 && L.date === TODAY && !L.items.some((x) => x.id === 'tt-3'), 'she gets her own list: 8 lots, not Claire Two\u2019s');
+  t(L.items.map((x) => x.batch).join(',') === 'redo,check,new,new,new,new,new,new' && L.items[0].id === 'tt-6' && L.items[2].id === 'tt-2', 'redo first, then check, then the new ones in the file\u2019s order');
+  t(st['tt-6'] && !st['tt-6'].done && st['tt-6'].note === 'Her measure (9,000) is bigger than the lot.', 'the redo with only an older measure (before the list date) is To do, with its reason');
+  t(st['tt-1'] && st['tt-1'].done && st['tt-1'].sq === 3010 && !('by' in st['tt-1']), 'the check she measured today is Done (3,010)');
+  t(st['tt-5'] && st['tt-5'].done && st['tt-5'].by === 'Pat Admin' && st['tt-5'].sq === 0, 'a lot someone else noted today counts as Done, and says who');
+  t(!st['tt-2'].done && !st['tt-4'].done && !st['tt-7'].done && L.done === 2, 'the rest are To do (2 of 8 done)');
+  t(L.items.every((x) => !('lawn' in x) && !('owner' in x) && !('lat' in x)), 'each row: address, town, kind, lot acres and state; no lawn figure, no owner');
+  let ml2 = await Y2.call('x', 'measurelist');
+  t(ml2.ok && ml2.list && ml2.list.total === 1 && ml2.list.items[0].id === 'tt-3', 'Claire Two sees only hers');
+  let mlw = await Y.call('measure', 'measurelist', null, '&who=' + encodeURIComponent('Claire Two'));
+  t(mlw.ok && mlw.list.total === 8 && mlw.list.who === 'Claire Measure', 'asking for someone else\u2019s list still answers her own');
+  lh = await Y.call('measure', 'lawnhand', { region: 'testtown', id: 'tt-6', sq: 6100, src: 'ge', incl: 'grass', note: 'Traced the grass only this time.' });
+  ml = await Y.call('measure', 'measurelist');
+  t(lh.ok && ml.list.items[0].id === 'tt-6' && ml.list.items[0].done && ml.list.items[0].sq === 6100 && ml.list.done === 3, 'measured again today, the redo turns Done (3 of 8)');
+  let mlc = await Y.call('crew', 'measurelist'); t(mlc._status === 403, 'a sales rep cannot read lists (403)');
+  await Y.signin('office'); let mlo = await Y.call('office', 'measurelist'); t(mlo._status === 403, 'nor the office (403)');
+  let mla = await Y.call('admin', 'measurelist'); const aCl = (mla.lists || []).find((x) => x.who === 'Claire Measure');
+  t(mla.ok && aCl && aCl.done === 3 && aCl.total === 8 && !('items' in aCl) && (mla.lists || []).length === 2, 'the admin sees every list\u2019s progress (Claire Measure 3 of 8)');
+  let acs = await Y.call('admin', 'accounts'); t(acs.ok && (acs.mlists || []).some((x) => x.who === 'Claire Measure' && x.done === 3), 'and Accounts carries it');
+  let cliWeb = await Y.call('admin', 'measurelistcli', null, '&op=progress'); t(cliWeb._status === 404, 'the loader is not reachable from the web, not even for an admin (404)');
+  let cliM = await Y.call('measure', 'measurelistcli', null, '&op=progress'); t(cliM._status === 403, 'and the measure role is refused it (403)');
+  cl = mlCli(YARDS, ['progress']); t(cl.code === 0 && /Claire Measure: 3 of 8 done \(list of /.test(cl.out) && /Claire Two: 1 of 1 done/.test(cl.out), 'the command line prints the progress: ' + cl.out.trim().split('\n')[0]);
+  cl = mlCli(YARDS, ['progress', 'Claire Measure']); t(cl.code === 0 && /\[x\] redo  1860 PONDEROSA DR/.test(cl.out) && /\[ \] new   1844 PONDEROSA DR/.test(cl.out), 'and lot by lot');
+  let oml = await O.call('measure', 'measurelist'); t(oml.ok && oml.list === null, 'another install: no list, nothing else');
+  let oma = await O.call('admin', 'measurelist'); t(oma._status === 403, 'another install\u2019s admin: not offered (403)');
+  let oac = await O.call('admin', 'accounts'); t(oac.ok && !('mlists' in oac), 'and its Accounts answer is as before');
+
   /* ---------------- the browser ---------------- */
   const CH = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome'), CP = 9541; prof = mkdtempSync(join(tmpdir(), 'cdp-measure-'));
   chrome = spawn(CH, ['--headless=new', '--disable-gpu', `--remote-debugging-port=${CP}`, `--user-data-dir=${prof}`, 'about:blank'], { stdio: 'ignore' });
@@ -241,6 +294,7 @@ try {
     t(rest && !rest.dock && !rest.tabs && !rest.dnav && !rest.bell && !rest.help && !rest.tiles, 'none of the rest of the app: no dock, menu, top bar, alerts bell, help chat or tiles ' + JSON.stringify(rest));
     await type(`document.getElementById('measureq')`, no + ' ponderosa');
     t(await until(btn('/' + no + ' PONDEROSA DR/')), 'typing the address lists the house');
+    t(await until(`!!document.querySelector('.mlist') && document.querySelector('.mlist').hidden`), 'her list steps aside while she searches (search works as before)');
     t(await js(`!document.querySelector('.sres .lchip,.sres .chip')`), 'with no lawn figure beside it');
     await click(btn('/' + no + ' PONDEROSA DR/'));
     t(await until(btn('/^Save my measure$/')), 'opening it shows the measure box, already open, with Save my measure');
@@ -265,7 +319,36 @@ try {
     rows = logRows(YARDS, 'lawnhand-testtown.log').filter((r) => r.id === (no === '1844' ? 'tt-2' : 'tt-4'));
     t(rows[rows.length - 1].sq === (nm === 'computer' ? 2650 : 2700) && rows[rows.length - 1].note === 'Two big maples out front; beds left out.', 'the new row keeps the size with the new note');
     if (nm === 'computer') { await click(btn('/^Change$/')); await sleep(300); await shot('computer-notes-box.png'); await click(btn('/^Keep /')); await sleep(300); }
-    const extra = [...new Set(calls)].filter((a) => !['me', 'signin', 'signout', 'termsaccept', 'search', 'a365house', 'parcelat', 'lawnhand', 'company', 'pushkey', 'kitbrand', 'logo'].includes(a));
+    /* My lawns to measure, in the page (2 Dec) */
+    const tgt = nm === 'computer' ? '1864' : '1868', tgtId = nm === 'computer' ? 'tt-7' : 'tt-8', before = nm === 'computer' ? 4 : 6;
+    await send('Page.navigate', { url: YARDS.ORIGIN + '/summit-de59ae83/' });
+    t(await until(`document.querySelectorAll('.mlist .mrow').length === 8 && !document.querySelector('.mlist').hidden`), 'her list is on the measure screen: 8 lots');
+    t(await js(`document.querySelector('.mlist .mlh').textContent === 'My lawns to measure${before} of 8 done' && !!document.querySelector('.mlist .mlbar i')`), 'headed My lawns to measure, ' + before + ' of 8 done, with the bar (' + await js(`document.querySelector('.mlist .mlh').textContent`) + ')');
+    const rws = await js(`[...document.querySelectorAll('.mlist .mrow')].map(function(b){var t=b.querySelector('.mtag');return {tag:t?t.className+'|'+t.textContent:'',addr:b.querySelector('.addr').textContent,where:b.querySelector('.swhere').textContent,st:b.querySelector('.mst').textContent,why:(b.querySelector('.mwhy')||{}).textContent||'',done:b.classList.contains('mdone')};})`);
+    t(rws[0].tag === 'mtag redo|Redo' && rws[0].addr === '1860 Ponderosa Dr' && rws[0].why === 'Her measure (9,000) is bigger than the lot.' && rws[1].tag === 'mtag check|Check' && rws[1].why === 'Check the back yard.', 'Redo (red) and Check (amber) first, each with its reason');
+    t(rws.slice(2).every((r) => r.tag === '' && r.why === ''), 'then the new ones, untagged');
+    t(rws[0].where === 'Testtown \u00b7 Wooded acreage \u00b7 lot 0.21 acres' && rws[2].where === 'Testtown \u00b7 Shaded lot \u00b7 lot 0.21 acres', 'each row: town, kind of lot, lot acres (' + rws[0].where + ')');
+    t(rws[0].done && /Done/.test(rws[0].st) && rws.find((r) => r.addr === tgt + ' Ponderosa Dr').st === 'To do' && rws.find((r) => r.addr === '1844 Ponderosa Dr').done, 'Done and To do on each; the one saved from a search is ticked too');
+    t(await js(`[...document.querySelectorAll('.mlg')].map(function(e){return e.textContent;}).join('|') === 'Measure again|New lawns' && !!document.getElementById('measureq') && document.getElementById('measureq').offsetParent !== null`), 'two headings (Measure again, New lawns), and the address box is still there');
+    t(await js(`document.querySelector('.mlist').textContent.indexOf('9,999') < 0 && document.querySelector('.mlist').textContent.indexOf('JANE OWNER') < 0`), 'no lawn figure and no owner on the list');
+    await sleep(1500); await shot(nm + '-list.png');
+    await click(`document.querySelector('.mlist .mrow[data-id="testtown/tt-9"]')`);
+    t(await until(btn('/Back to my list/')) && await js(`document.querySelector('.mlist').hidden`), 'tapping a row opens that house, with Back to my list');
+    await click(btn('/Back to my list/'));
+    t(await until(`!document.querySelector('.mlist').hidden && document.querySelectorAll('.mlist .mrow').length === 8 && !document.querySelector('.mcard')`), 'Back to my list goes back without saving');
+    await click(`document.querySelector('.mlist .mrow[data-id="testtown/${tgtId}"]')`);
+    t(await until(btn('/^Save my measure$/') + ` && /${tgt} Ponderosa Dr/.test(document.querySelector('.mcard .addr').textContent)`), 'tapping ' + tgt + ' opens the house in the measure view, the box open');
+    t(await js(`/39\\.600\\d+, -104\\.950\\d+/.test(document.querySelector('.mpoint').textContent) && document.querySelector('.sfield').hidden`), 'with the point for Google Earth (the address box tucked away)');
+    await shot(nm + '-list-house.png');
+    await type(`document.querySelector('.handrow input')`, nm === 'computer' ? '3150' : '2480');
+    await click(btn('/^Grass only$/'));
+    await type(`document.querySelector('.mcard textarea.handnt')`, 'From the list.');
+    await click(btn('/^Save my measure$/'));
+    t(await until(`!document.querySelector('.mlist').hidden && !!document.querySelector('.mlist .mrow.mdone.just[data-id="testtown/${tgtId}"]') && document.querySelector('.mlist .mlp').textContent === '${before + 1} of 8 done'`), 'Save my measure goes back to the list, that row ticked, ' + (before + 1) + ' of 8 done');
+    rows = logRows(YARDS, 'lawnhand-testtown.log').filter((r) => r.id === tgtId);
+    t(rows.length === 1 && rows[0].sq === (nm === 'computer' ? 3150 : 2480) && rows[0].by === 'Claire Measure' && rows[0].note === 'From the list.', 'the measure and note are in the log under her name');
+    await sleep(400); await shot(nm + '-list-saved.png');
+    const extra = [...new Set(calls)].filter((a) => !['me', 'signin', 'signout', 'termsaccept', 'search', 'a365house', 'parcelat', 'lawnhand', 'measurelist', 'company', 'pushkey', 'kitbrand', 'logo'].includes(a));
     t(!extra.length, 'the page asked the server only for what the role may use' + (extra.length ? ': also ' + extra.join(', ') : ''));
     t(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));
     await click(btn('/^Sign out$/'));

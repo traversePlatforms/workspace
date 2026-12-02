@@ -2458,6 +2458,18 @@ try{var FRW={'1':430,'tablet':820,'tabletw':1180}[localStorage.getItem('doorapp.
   .cuchip button:hover{background:var(--line);color:var(--ink)}
   .handx .handcx{color:var(--soft)}.handx .handnote{font-size:13px;color:var(--soft);white-space:pre-wrap;overflow-wrap:anywhere}.handnt{font:15px/1.4 var(--sans);padding:8px 10px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);resize:vertical;width:100%;box-sizing:border-box}
   .mout{display:block;margin:18px auto 30px;background:none;border:0;color:var(--soft);font:700 14px var(--sans);text-decoration:underline;cursor:pointer}.mpoint{display:flex;flex-wrap:wrap;gap:6px;align-items:baseline}.mpoint .lnk{background:none;border:0;padding:0;color:var(--accent);font:700 13.5px var(--sans);cursor:pointer}.mhelp{margin-bottom:10px}
+  /* My lawns to measure (2026-12-02): the measure account's own list, on top of her screen */
+  .mlist{margin:0 0 14px}.mlist .mlh{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:2px 2px 6px}.mlist .mlh b{font:400 21px/1.2 var(--serif)}
+  .mlist .mlp{font:700 14px var(--sans);color:var(--soft)}.mlbar{height:8px;border-radius:99px;background:var(--line);overflow:hidden;margin:0 2px 12px}.mlbar i{display:block;height:100%;background:var(--go);border-radius:99px}
+  .mlist .mlg{font:700 12px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:12px 2px 6px}
+  .mrow{display:grid;grid-template-columns:1fr auto;gap:2px 10px;width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}
+  .mrow .addr{font-size:17px;line-height:1.25}.mrow .mrl{grid-column:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .mrow .swhere{grid-column:1;font-size:13px;color:var(--soft)}.mrow .mwhy{grid-column:1 / -1;font-size:13px;color:var(--ink);margin-top:3px}
+  .mrow .mst{grid-column:2;grid-row:1 / span 2;align-self:center;font:700 13px var(--sans);padding:4px 10px;border-radius:999px;white-space:nowrap;border:1.5px solid var(--line);color:var(--soft)}
+  .mrow.mdone .mst{background:var(--go);border-color:var(--go);color:var(--on-go)}.mrow.mdone{opacity:.78}
+  .mrow.just{outline:3px solid var(--go);outline-offset:1px}
+  .mtag{display:inline-block;font:800 11.5px/1 var(--sans);letter-spacing:.04em;text-transform:uppercase;padding:4px 8px;border-radius:999px}
+  .mtag.redo{background:var(--bad);color:#fff}.mtag.check{background:#C98A16;color:#1E1608}
   .pipepick{margin-top:6px}
   .rangex .rgturf{font-size:14px}.rangex .rgturf small{color:var(--soft)}.rangex .rgcred{font-size:11.5px}
   .rangex{background:var(--sunk)}.rangex .rgn{font:800 18px var(--sans)}.rangex small{color:var(--soft)}.rga{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.rga button{min-height:38px;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:700 13px var(--sans);cursor:pointer}
@@ -6174,28 +6186,66 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     view.textContent = '';
     if (S.viewing) view.appendChild(q('div', 'msg soft', 'Looking only: this is ' + S.viewing.name + '\u2019s screen.'));
     var intro = q('div', 'door mhelp'); intro.appendChild(q('div', 'addr', 'Save a lawn measure'));
-    intro.appendChild(q('div', 'meta', '1. Type the house number and street. 2. Open the house. 3. Measure the grass in Google Earth. 4. Type the square feet and tap Save my measure.'));
+    intro.appendChild(q('div', 'meta', '1. Tap a house on your list, or type its house number and street. 2. Open the house. 3. Measure the grass in Google Earth. 4. Type the square feet and tap Save my measure.'));
     view.appendChild(intro);
+    var ml = q('div', 'mlist'); ml.hidden = true;   /* My lawns to measure (2026-12-02): right under the address box */
     var box = q('div', 'search hlook');
     var inp = q('input'); inp.type = 'search'; inp.placeholder = 'House number and street, e.g. 1840 Ponderosa'; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'Address'); inp.id = 'measureq';
     var lab = q('label', 'sfield'); lab.appendChild(ico('search', 2.4)); lab.appendChild(inp); box.appendChild(lab);
     var res = q('div', 'sres'), pan = q('div'); box.appendChild(res); box.appendChild(pan);
-    view.appendChild(box);
-    var seq = 0, tm = null;
-    function show(region, id) {
+    view.appendChild(box); view.appendChild(ml);
+    var seq = 0, tm = null, sf = lab;
+    /* the list: redo and check first (with why), then the new ones; a row opens that house below, as a search result does. Saving goes back
+       to the list with that row ticked. */
+    var KIND = { shade: 'Shaded lot', wood: 'Wooded acreage', fair: 'Larger lot under trees', newer: 'New build, after the photo' };
+    function backToList(just) { pan.textContent = ''; sf.hidden = false; ml.hidden = false; loadList(just); }
+    function loadList(just) {
+      api('measurelist').then(function (j) {
+        if (j._status === 401) return signinView('Signed out. Enter your code again.');
+        if (!j.ok || !j.list || !j.list.items.length) { ml.hidden = true; ml.textContent = ''; try { inp.focus(); } catch (e) {} return; }
+        drawList(j.list, just);
+      }).catch(function () { if (!ml.firstChild) { ml.hidden = false; ml.appendChild(q('div', 'msg', 'Your list needs signal.')); } });
+    }
+    function drawList(L, just) {
+      ml.textContent = ''; ml.hidden = !!pan.firstChild || inp.value.trim() !== '';
+      var hd = q('div', 'mlh'); hd.appendChild(q('b', null, 'My lawns to measure')); hd.appendChild(q('span', 'mlp', L.done + ' of ' + L.total + ' done')); ml.appendChild(hd);
+      var bar = q('div', 'mlbar'), fill = q('i'); fill.style.width = (L.total ? Math.round(100 * L.done / L.total) : 0) + '%'; bar.appendChild(fill);
+      bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', String(L.total)); bar.setAttribute('aria-valuenow', String(L.done)); bar.setAttribute('aria-label', L.done + ' of ' + L.total + ' done'); ml.appendChild(bar);
+      var last = '', hit = null;
+      L.items.forEach(function (it) {
+        var grp = it.batch === 'new' ? 'new' : 'again';
+        if (grp !== last) { ml.appendChild(q('div', 'mlg', grp === 'new' ? 'New lawns' : 'Measure again')); last = grp; }
+        var b = q('button', 'door drow mrow' + (it.done ? ' mdone' : '')); b.type = 'button'; b.setAttribute('data-id', it.region + '/' + it.id);
+        var top = q('div', 'mrl');
+        if (it.batch === 'redo') top.appendChild(q('span', 'mtag redo', 'Redo')); else if (it.batch === 'check') top.appendChild(q('span', 'mtag check', 'Check'));
+        top.appendChild(q('span', 'addr', streetCase(it.address))); b.appendChild(top);
+        b.appendChild(q('div', 'swhere', [it.town, KIND[it.kind] || '', it.acres ? 'lot ' + Number(it.acres).toFixed(2) + ' acres' : ''].filter(Boolean).join(' \u00b7 ')));
+        b.appendChild(q('span', 'mst', it.done ? '\u2713 Done' : 'To do'));
+        if (it.note && it.batch !== 'new') b.appendChild(q('div', 'mwhy', it.note));
+        if (it.done) b.setAttribute('aria-label', streetCase(it.address) + ', done' + (it.sq ? ', ' + fmtSq(it.sq) : ', note only'));
+        b.addEventListener('click', function () { show(it.region, it.id, true); });
+        if (just && just === it.region + '/' + it.id) { b.classList.add('just'); hit = b; }
+        ml.appendChild(b);
+      });
+      if (L.done === L.total) ml.appendChild(q('div', 'msg soft', 'All done. Thank you! Matthew sends the next list.'));
+      if (hit) setTimeout(function () { try { hit.scrollIntoView({ block: 'center' }); } catch (e) {} }, 0);
+    }
+    function show(region, id, fromList) {
       res.textContent = ''; pan.textContent = ''; pan.appendChild(q('div', 'skel'));
+      if (fromList) { ml.hidden = true; sf.hidden = true; try { window.scrollTo(0, 0); } catch (e) {} }
       api('a365house', { params: { region: region, id: id } }).then(function (j) {
         pan.textContent = '';
         if (j._status === 401) return signinView('Signed out. Enter your code again.');
-        if (!j.ok) { pan.appendChild(q('div', 'msg bad', j.error || 'Could not open that house.')); return; }
-        var again = q('button', 'lnk subnav', '\u2039 Search again'); again.type = 'button'; again.addEventListener('click', function () { pan.textContent = ''; run(); try { inp.focus(); } catch (e) {} });
-        pan.appendChild(again);
-        pan.appendChild(measureCard(j.house, function () { show(region, id); }));
-      }).catch(function () { pan.textContent = ''; pan.appendChild(q('div', 'msg', 'Opening a house needs signal.')); });
+        if (!j.ok) { pan.appendChild(q('div', 'msg bad', j.error || 'Could not open that house.')); if (fromList) pan.appendChild(backBtn()); return; }
+        ml.hidden = true;
+        pan.appendChild(fromList ? backBtn() : (function () { var again = q('button', 'lnk subnav', '\u2039 Search again'); again.type = 'button'; again.addEventListener('click', function () { pan.textContent = ''; run(); try { inp.focus(); } catch (e) {} }); return again; })());
+        pan.appendChild(measureCard(j.house, fromList ? function () { backToList(region + '/' + id); } : function () { show(region, id); }));
+      }).catch(function () { pan.textContent = ''; pan.appendChild(q('div', 'msg', 'Opening a house needs signal.')); if (fromList) pan.appendChild(backBtn()); });
+      function backBtn() { var bk = q('button', 'lnk subnav', '\u2039 Back to my list'); bk.type = 'button'; bk.addEventListener('click', function () { backToList(null); }); return bk; }
     }
     function run() {
-      var v = inp.value.trim(); pan.textContent = ''; res.textContent = '';
-      if (v.replace(/[^A-Za-z0-9]/g, '').length < 3) { res.appendChild(q('div', 'msg soft', 'Type the house number and street, as on your list.')); return; }
+      var v = inp.value.trim(); pan.textContent = ''; res.textContent = ''; ml.hidden = !ml.firstChild || v !== '';
+      if (v.replace(/[^A-Za-z0-9]/g, '').length < 3) { if (v !== '' || !ml.firstChild) res.appendChild(q('div', 'msg soft', 'Type the house number and street, as on your list.')); return; }
       var my = ++seq; res.appendChild(q('div', 'msg soft', 'Searching\u2026'));
       api('search', { params: { q: v, lookup: 1 } }).then(function (j) {
         if (my !== seq) return; res.textContent = '';
@@ -6217,7 +6267,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     var out = q('button', 'lnk tout mout', 'Sign out'); out.type = 'button';
     out.addEventListener('click', function () { markOut(true); clearSaved().then(function () { signinView(); }); tellServerOut(); });
     view.appendChild(out);
-    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 0);
+    loadList(null);   /* no list: the address box gets the cursor, as before */
   }
   /* one house, for a measure-only account: where it is, the photo with its lot line, and the measure box (open from the start) */
   function measureCard(h, redraw) {
@@ -18053,7 +18103,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
       if (j._status === 401) return signinView('Signed out. Enter your code again.');
       holder.textContent = '';
       if (!j.ok) { holder.appendChild(q('div', 'msg bad', j.error || 'Could not load the accounts.')); return; }
-      S.accts = j.accounts; S.acctTracking = j.tracking || 0; S.acctTeams = j.teams || []; S.acctSeats = j.seats || null; S.acctMgr = j.manager || null; S.acctRepSend = j.repSend; drawAccounts(holder);
+      S.accts = j.accounts; S.acctTracking = j.tracking || 0; S.acctTeams = j.teams || []; S.acctSeats = j.seats || null; S.acctMgr = j.manager || null; S.acctRepSend = j.repSend; S.acctMlists = j.mlists || null; drawAccounts(holder);
       if (edOn() && mgr && !S.permCat) permLoad(function () { if (S.screen === 'accounts') drawAccounts(holder); });   /* a manager's role lines follow the toggles too (2026-10-29) */
       if (S.role === 'admin' && feat('walkdesk')) { var gv = q('button', 'lnk geolnk', 'Where the office and quote-only accounts are used \u203a'); gv.type = 'button'; gv.addEventListener('click', geoView); holder.insertBefore(gv, holder.firstChild); }
     }).catch(function () { holder.textContent = ''; holder.appendChild(q('div', 'msg bad', 'Accounts need signal.')); });
@@ -18067,6 +18117,15 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     if (mgr) { var tmn = (S.acctTeams || [])[0]; holder.appendChild(q('div', 'sub2', 'Your team' + (tmn ? ': ' + tmn.name : '') + '. Admins change roles and teams.')); }
     else holder.appendChild(teamsBox(holder));
     if (!mgr && S.role === 'admin' && typeof S.acctRepSend === 'boolean') holder.appendChild(repSendBox(holder));
+    if (!mgr && S.role === 'admin' && S.acctMlists && S.acctMlists.length) {   /* each measure-only account's list of lawns to measure, how far along (2026-12-02) */
+      var mlb = q('div', 'door mlists'); mlb.appendChild(q('div', 'addr', 'Lawns to measure'));
+      S.acctMlists.forEach(function (L) {
+        var lf = L.left || {}, td = [lf.redo ? lf.redo + ' redo' : '', lf.check ? lf.check + ' check' : '', lf.new ? lf.new + ' new' : ''].filter(Boolean).join(', ');
+        mlb.appendChild(q('div', 'meta', L.who + ': ' + L.done + ' of ' + L.total + ' done (list of ' + L.date + ')' + (td ? '. To do: ' + td + '.' : '. All done.')));
+      });
+      mlb.appendChild(q('div', 'meta', 'Saved measures and notes show on each house. A new list is loaded on the server (sixfold-tools/measure-list.php).'));
+      holder.appendChild(mlb);
+    }
     if (!mgr && S.role === 'admin' && permHereC()) holder.appendChild(permBox(holder));   /* Roles and permissions (2026-10-29) */   /* sales reps: agreements and deposits (2026-10-29) */
     var add = q('button', 'addlead', S.acctAdd ? 'Close the form' : mgr ? '+ Add someone to your team' : '+ Add a person'); add.type = 'button';
     add.addEventListener('click', function () { S.acctAdd = !S.acctAdd; S.newCode = null; drawAccounts(holder); });

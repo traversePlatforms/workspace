@@ -2679,6 +2679,8 @@ if (PHP_SAPI === 'cli' && defined('SIXFOLD_CLI') && in_array($action, ['digest',
 }
 /* Facebook lead ads every 5 minutes (2026-10-30, fb-leads-lib.php): traverse-tools/fb-leads.php, once per edition and client install */
 if (PHP_SAPI === 'cli' && defined('SIXFOLD_CLI') && $action === 'fbpoll') $session = ['n' => 'Command line', 'r' => 'admin', 'c' => ''];
+/* a measure-only account's list of lawns to measure, loaded and read from the command line (2026-12-02, tools/measure-list.php) */
+if (PHP_SAPI === 'cli' && defined('SIXFOLD_CLI') && $action === 'measurelistcli') $session = ['n' => 'Command line', 'r' => 'admin', 'c' => ''];
 /* the towns answer built ahead of the first phone (2026-10-29, speed: a new day, a deploy or a settings save made whoever opened the app
    next wait 7-16 s while every town was rebuilt): tools/regions-warm.php asks for it once per kind of viewer, as that role */
 if (PHP_SAPI === 'cli' && defined('SIXFOLD_CLI') && defined('SIXFOLD_WARM_ROLE') && in_array($action, ['regions', 'regionsig', 'regionareas'], true)) {
@@ -4496,7 +4498,7 @@ if ($role === 'quote' && !in_array($action, ['me', 'signout', 'search', 'holdset
    measure"). Sign in and out, the terms, find an address, open that one house (a trimmed answer, see a365house), its lot line on the photo,
    and save a hand lawn measure. Everything else is refused here, before any other handler runs. Only an install whose company.json has
    features.measure offers the role in Accounts (ROLES below); no other role or install changes. */
-const MEASURE_OK = ['me', 'signout', 'termsaccept', 'search', 'a365house', 'parcelat', 'lawnhand'];
+const MEASURE_OK = ['me', 'signout', 'termsaccept', 'search', 'a365house', 'parcelat', 'lawnhand', 'measurelist'];   /* + her own list of lawns to measure (2026-12-02) */
 if ($role === 'measure' && !in_array($action, MEASURE_OK, true)) fail('Not allowed.', 403);
 if (!defined('SIXFOLD_CLI') && ($cookieNow = (string) ($_COOKIE[COOKIE] ?? '')) !== '') {
     $tagNow = curTag();
@@ -13994,6 +13996,99 @@ if ($action === 'lawnhand') {
     if (!@file_put_contents(DATA_DIR . '/lawnhand-' . basename($key) . '.log', json_encode($row, JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX)) fail('Could not save that. Try again.', 500);
     out(['ok' => true, 'hand' => $sq || $note !== '' ? loadLawnHand($key)[$id] ?? null : null]);
 }
+/* ---- the lawns to measure: a list per measure-only account (2026-12-02, Matthew: "build it into her app. That way she has her list, then
+ * she can just google earth it and add it right there and then") ----
+ * DATA_DIR/measure-list-<name key>.json, 0600, in the install's private data (never public_html, never git): whose it is, the list's date,
+ * when it was loaded, and the lots in order (redo, then check, then new): region, id, address, town, lat, lon, acres, kind (shade, wood,
+ * fair, newer), batch (redo, check, new) and note (why a redo or check). Loaded from the server's command line only (tools/measure-list.php,
+ * action measurelistcli below); a new load replaces the list (the old one kept as .prev.json).
+ * Done: the house has a hand measure, or a note-only entry, saved on or after the list's date (from midnight, the install's time zone).
+ * Anything older is the measure a redo or check is about, so it does not count. Latest lawnhand row wins, as everywhere. */
+const MLIST_BATCHES = ['redo', 'check', 'new'];
+const MLIST_KINDS = ['shade', 'wood', 'fair', 'newer'];
+function mlistKey(string $name): string { return substr(trim((string) preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-'), 0, 60); }
+function mlistFile(string $name): string { return DATA_DIR . '/measure-list-' . mlistKey($name) . '.json'; }
+function mlistLoad(string $name): ?array {
+    if (mlistKey($name) === '') return null;
+    $j = json_decode((string) @file_get_contents(mlistFile($name)), true);
+    return is_array($j) && is_array($j['items'] ?? null) ? $j : null;
+}
+function mlistSince(array $L): int {
+    try { return (new DateTime((string) $L['date'] . ' 00:00:00', new DateTimeZone(appTz())))->getTimestamp(); } catch (Throwable $e) { return (int) ($L['at'] ?? 0); }
+}
+/** the list with each lot's state: done or to do (and, when done, its size, or skipped for a note alone; who, when it was not the owner) */
+function mlistState(array $L): array {
+    $since = mlistSince($L); $hands = []; $items = []; $done = 0; $left = ['redo' => 0, 'check' => 0, 'new' => 0];
+    $mine = array_merge([(string) ($L['who'] ?? '')], function_exists('meNames') && ($GLOBALS['me'] ?? '') === ($L['who'] ?? null) ? meNames() : []);
+    foreach ($L['items'] as $it) {
+        $r = (string) ($it['region'] ?? ''); $id = (string) ($it['id'] ?? '');
+        if (!array_key_exists($r, $hands)) $hands[$r] = $r !== '' ? loadLawnHand($r) : [];
+        $h = $hands[$r][$id] ?? null; $isDone = $h && (int) ($h['at'] ?? 0) >= $since;
+        $o = array_intersect_key($it, array_flip(['region', 'id', 'address', 'town', 'acres', 'kind', 'batch', 'note'])) + ['done' => $isDone];
+        if ($isDone) { $done++; $o['sq'] = (int) $h['sq']; $o['at'] = (int) $h['at']; if (!in_array((string) $h['by'], $mine, true)) $o['by'] = (string) $h['by']; }
+        else $left[(string) $it['batch']] = ($left[(string) $it['batch']] ?? 0) + 1;
+        $items[] = $o;
+    }
+    return ['who' => (string) ($L['who'] ?? ''), 'date' => (string) ($L['date'] ?? ''), 'total' => count($items), 'done' => $done, 'left' => $left, 'items' => $items];
+}
+/** every measure account's list, for Accounts (admins) and the command line: progress only */
+function mlistAll(): array {
+    $o = [];
+    foreach (glob(DATA_DIR . '/measure-list-*.json') ?: [] as $f) {
+        if (str_ends_with($f, '.prev.json')) continue;
+        $L = json_decode((string) @file_get_contents($f), true); if (!is_array($L) || !is_array($L['items'] ?? null)) continue;
+        $s = mlistState($L); unset($s['items']); $o[] = $s;
+    }
+    usort($o, fn($a, $b) => strcmp(mb_strtolower($a['who']), mb_strtolower($b['who'])));
+    return $o;
+}
+if ($action === 'measurelist') {
+    if ($role === 'measure') { $L = mlistLoad($me); out(['ok' => true, 'list' => $L ? mlistState($L) : null]); }   /* her own list, nobody else's */
+    if ($role !== 'admin' || !feature('measure')) fail('Not allowed.', 403);
+    $who = (string) ($_GET['who'] ?? '');
+    if ($who === '') out(['ok' => true, 'lists' => mlistAll()]);
+    $L = mlistLoad($who); out(['ok' => true, 'list' => $L ? mlistState($L) : null]);
+}
+/* the command line (tools/measure-list.php): op load (who, date, json: the lots), progress (who optional), clear (who) */
+if ($action === 'measurelistcli') {
+    if (!(PHP_SAPI === 'cli' && defined('SIXFOLD_CLI'))) fail('Not here.', 404);
+    $op = (string) ($_REQUEST['op'] ?? ''); $who = trim((string) ($_REQUEST['who'] ?? ''));
+    if ($op === 'progress') { if ($who === '') out(['ok' => true, 'lists' => mlistAll()]); $L = mlistLoad($who); if (!$L) fail('No list for ' . $who . '.', 404); out(['ok' => true, 'list' => mlistState($L)]); }
+    $acc = null; foreach (acctRows($basePeople, $acct, $sessionKey) as $r) if ($r['name'] === $who && !$r['off']) $acc = $r;
+    if (!$acc) fail('No account named "' . $who . '" here. Use the name exactly as Accounts shows it.', 404);
+    if ($acc['role'] !== 'measure') fail($who . ' is a ' . $acc['role'] . ' account, not measure only.');
+    $f = mlistFile($who);
+    if ($op === 'clear') { if (is_file($f)) { @copy($f, substr($f, 0, -5) . '.prev.json'); @chmod(substr($f, 0, -5) . '.prev.json', 0600); @unlink($f); } out(['ok' => true, 'cleared' => $who]); }
+    if ($op !== 'load') fail('op is load, progress or clear.');
+    $date = (string) ($_REQUEST['date'] ?? '');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $date) || !checkdate((int) substr($date, 5, 2), (int) substr($date, 8, 2), (int) substr($date, 0, 4))) fail('The list date is YYYY-MM-DD.');
+    $in = json_decode((string) ($_REQUEST['json'] ?? ''), true); if (is_array($in) && isset($in['lots'])) $in = $in['lots'];
+    if (!is_array($in) || !$in || !array_is_list($in)) fail('The lots are a JSON list (piped in).');
+    $items = []; $missing = []; $seen = [];
+    foreach ($in as $n => $x) {
+        if (!is_array($x)) fail('Lot ' . ($n + 1) . ' is not an object.');
+        $b = (string) ($x['batch'] ?? 'new'); if (!in_array($b, MLIST_BATCHES, true)) fail('Lot ' . ($n + 1) . ': batch is redo, check or new.');
+        $hf = houseFacts((string) ($x['region'] ?? ''), (string) ($x['id'] ?? ''));
+        if (!$hf) { $missing[] = ($x['address'] ?? '?') . ' (' . ($x['region'] ?? '') . '/' . ($x['id'] ?? '') . ')'; continue; }
+        $k = $hf['region'] . '/' . $hf['id']; if (isset($seen[$k])) continue; $seen[$k] = 1;
+        $kind = (string) ($x['kind'] ?? ''); $note = handNote(mb_substr((string) ($x['note'] ?? ''), 0, 300)) ?? '';
+        $items[] = ['region' => (string) $hf['region'], 'id' => (string) $hf['id'], 'address' => (string) $hf['address'], 'town' => (string) (($x['town'] ?? '') ?: $hf['town']),
+                    'lat' => $hf['lat'], 'lon' => $hf['lon'], 'acres' => $hf['acres'] ?? ($x['acres'] ?? null), 'kind' => in_array($kind, MLIST_KINDS, true) ? $kind : '', 'batch' => $b]
+                  + ($note !== '' && $b !== 'new' ? ['note' => $note] : []);
+    }
+    if ($missing && empty($_REQUEST['skipmissing'])) fail('Not found on this install (nothing loaded): ' . implode('; ', $missing) . '. Add --skip-missing to load the rest.');
+    if (!$items) fail('None of the lots are on this install.');
+    $rank = array_flip(MLIST_BATCHES); $ord = array_keys($items);
+    usort($ord, fn($a, $c) => [$rank[$items[$a]['batch']], $a] <=> [$rank[$items[$c]['batch']], $c]);   /* redo, check, new; the file's order inside each */
+    $L = ['who' => $who, 'date' => $date, 'at' => time(), 'items' => array_map(fn($i) => $items[$i], $ord)];
+    if (is_file($f)) { @copy($f, substr($f, 0, -5) . '.prev.json'); @chmod(substr($f, 0, -5) . '.prev.json', 0600); }
+    $tmp = $f . '.tmp'; $old = umask(0077);
+    $ok = @file_put_contents($tmp, json_encode($L, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRETTY_PRINT), LOCK_EX) !== false && @chmod($tmp, 0600) && @rename($tmp, $f);
+    umask($old);
+    if (!$ok) fail('Could not write ' . basename($f) . '.', 500);
+    $s = mlistState($L); unset($s['items']);
+    out(['ok' => true, 'file' => basename($f), 'missing' => $missing] + $s);
+}
 /* a lot under trees: the range, measured on the server and cached (2026-10-21) */
 if ($action === 'lawnrange') {
     if (!desk() && $role !== 'quote') fail('Not allowed.', 403);
@@ -14511,7 +14606,7 @@ if (in_array($action, ['accounts', 'accountadd', 'accountedit', 'accountcode', '
         /* seats against the plan (2026-10-10), only where billing is on: the screen warns, nothing is blocked */
         if (!$isMgr) seatWatch();   /* the note to Traverse when the install has gone over (2026-10-29) */
         $seatInfo = feature('billing') && !$isMgr ? array_intersect_key(billingState(billingConfig(__DIR__), $rows), ['seats' => 1, 'used' => 1, 'status' => 1, 'plan' => 1]) : null;
-        out(['ok' => true, 'accounts' => $list, 'tracking' => (int) ($sess['since'] ?? 0), 'teams' => $tn, 'seats' => $seatInfo, 'manager' => $isMgr ? $myTeam : null] + (edition() && !$isMgr && feature('walkdesk') ? ['repSend' => repSendOn()] : []));   /* the reps switch (2026-10-29) */
+        out(['ok' => true, 'accounts' => $list, 'tracking' => (int) ($sess['since'] ?? 0), 'teams' => $tn, 'seats' => $seatInfo, 'manager' => $isMgr ? $myTeam : null] + (edition() && !$isMgr && feature('walkdesk') ? ['repSend' => repSendOn()] : []) + (!$isMgr && $role === 'admin' && feature('measure') ? ['mlists' => mlistAll()] : []));   /* the reps switch (2026-10-29) */   /* + each measure account's list progress (2026-12-02) */
     }
     if (!$isPost) fail('POST required', 405);
     /* every change works on a fresh copy under a lock (Fable 2026-10-04): the file is rewritten whole, so
