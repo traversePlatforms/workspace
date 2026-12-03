@@ -8,14 +8,9 @@ Thank you for sponsoring Peak Pickleball. This page sets out what we have agreed
 
 **Sponsor:** [Sponsor legal name], a [state] [entity type], [address] ("Sponsor"). Contact: [name], [email], [phone].
 
-## 1. Your package and what Peak provides
+## 1. The sponsorship
 
-Package: **[Title / Court / Logo / custom: name]**. During the Term, Peak will provide:
-
-- [Title / court / logo] signage at a location Peak assigns (section 4). [Court sponsors: the assigned court shown under Sponsor's name in Peak's court booking system.]
-- Sponsor's logo in Peak's biweekly email newsletter, on peakpickleball.us, and on Peak's rotating digital screens.
-- Two Unlimited memberships for people Sponsor names.
-- [Add-ons or anything else agreed: ___]
+Sponsor is entering into a sponsorship agreement with Peak Pickleball for the fee and term below. Sponsorship benefits: as agreed with Peak and confirmed in writing.
 
 ## 2. Term
 
@@ -29,7 +24,7 @@ Starts **[start date]** and runs **[12] months**, to **[end date]** (the "Term")
 
 ## 4. Signs
 
-Peak chooses where Sponsor's signs go. Peak orders the signs from its sign vendor and pays the vendor, then invoices Sponsor the actual cost, with no markup. Peak will share the cost with Sponsor before ordering.
+If signage is part of the sponsorship, Peak chooses where Sponsor's signs go. Peak orders the signs from its sign vendor and pays the vendor, then invoices Sponsor the actual cost, with no markup. Peak will share the cost with Sponsor before ordering.
 
 ## 5. What we need from you
 

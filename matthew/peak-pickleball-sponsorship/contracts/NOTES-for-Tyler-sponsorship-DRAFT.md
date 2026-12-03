@@ -2,11 +2,11 @@
 
 *DRAFT 2 Dec 2026, from Matthew. Not legal advice. These drafts need your review and an attorney's look before anything goes out.*
 
-Tyler, these are the standard sponsorship agreement and terms from Brandon's and your meeting. You have final sign-off and you send them out, so everything below is yours to settle or pass to the attorney.
+Tyler, these are the standard sponsorship agreement and terms from Brandon's and your meeting. They come to you as a general sponsorship agreement: you have final sign-off and you send them out. Any details for a particular sponsor (benefits, address, signage) are for you to confirm with Brandon before sending. Everything below is yours to settle or pass to the attorney.
 
 ## What's in the folder
 
-- **sponsorship-agreement-TEMPLATE-DRAFT**: the one-page agreement every sponsor signs. Fill-ins are in [brackets]. The optional blocks (Operating in Peak, Right of first refusal, Exclusivity) are included only when they apply.
+- **sponsorship-agreement-TEMPLATE-DRAFT**: the one-page agreement every sponsor signs. It doesn't list a package: it says the sponsor is entering a sponsorship agreement for the fee and term shown, with benefits "as agreed with Peak and confirmed in writing". Signs apply only if signage is part of the sponsorship. Fill-ins are in [brackets]. The optional blocks (Operating in Peak, Right of first refusal, Exclusivity) are included only when they apply.
 - **sponsorship-terms-DRAFT**: the full Sponsorship Terms. The agreement makes them part of the deal with one line and a link, so the Terms have no signature or initial lines. The end of the file lists which clauses came from the WhistlePig and Nothing Bundt Cakes agreements and which are new.
 - **sponsorship-agreement-TravelingToms-DRAFT**: Casey McDade's coffee agreement, with the coffee right of first refusal.
 - **sponsorship-agreement-NatalieBall-DRAFT**: Natalie Ball's agreement.
@@ -31,11 +31,11 @@ Each comes as .md, .docx and .pdf. The agreements print on one page.
 8. **Content standards** (Terms 6). Sponsor content may not promote alcohol, tobacco, vaping, cannabis, gambling or adult content without Peak's approval. Adjust the list if Peak wants a sponsor in one of those categories.
 9. **Returning signed copies.** Brandon's welcome checklist asks for signed documents or redlines back within 48 hours. That isn't in the agreement. Say if you want it in the welcome email instead.
 
-## Traveling Tom's Coffee (Casey McDade)
+## Travelin Toms Coffee (Casey McDade)
 
-- **Legal name, entity type and address** are still blank. The email domain reads "travelintomscoffee", and QuickBooks has "Tom's".
+- **Sponsor:** Travelin Toms Coffee; contact Casey McDade, Mcdade@travelintomscoffee.com, (719) 922-3785. The state, entity type and address are blank for you to fill in.
 - **Term:** 12 months, 1 Dec 2026 to 30 Nov 2027. The fee is $1,250 a month for December and January, then $1,500 for February to November, $17,500 in all. The first $1,250 was paid 1 Dec by bank transfer (invoice 1231). An earlier note from 1 Dec said "$1,500 month to month" after the first two months. This draft follows Matthew's 2 Dec direction: a 12-month term.
-- **Perks:** it isn't settled whether Casey also gets the standard perks (signs, newsletter, screens, two Unlimited memberships). That line is bracketed.
+- **Benefits:** "as agreed with Peak and confirmed in writing". Please confirm with Brandon what Casey gets.
 - **Operating in Peak** is included, with:
   - the El Paso County Public Health approval for both the indoor setup and the cart or truck;
   - the sales tax licenses;
@@ -49,14 +49,10 @@ Each comes as .md, .docx and .pdf. The agreements print on one page.
 
 ## Natalie Ball
 
-- **Company name not known yet.** It shows as [Natalie's company name]. QuickBooks shows a name starting "El...". The legal name, entity type, address, email and phone are all blank.
-- **Term and payments:** 12 months at $1,000 a month, 2 Dec 2026 to 30 Nov 2027, $12,000 in all. The first $1,000 was paid by card on 2 Dec (sales receipt 1232) and covers December. Monthly payments start 1 Jan 2027, by ACH autopay or by her card if she prefers.
-- **Package not known.** Title, court or logo? Bracketed.
-- **Operating in Peak is optional:** include it only if she will give massages at Peak. If it's included:
-  - **Licensing:** Colorado requires a massage therapy license from DORA's Office of Massage Therapy Licensure for anyone who practises massage therapy in Colorado. Source: C.R.S. 12-235-107(1), in force since 1 Jul 2014, read 2 Dec 2026 at colorado.public.law. C.R.S. 12-235-110 lists exemptions, such as other licensed health professionals working within their own scope. The draft asks for a copy of each therapist's license.
-  - **Insurance:** professional liability as well as general liability.
-  - **Sales tax licenses:** only if she sells taxable products at Peak.
-- **Not checked:** whether the City of Colorado Springs has its own rules for massage businesses. The attorney should confirm.
+- **Company legal name** is blank for you to fill in; contact Natalie Ball, LuxNLavaAesthetics@gmail.com. The entity type, address and phone are blank too.
+- **Term and payments:** 12 months at $1,000 a month, 2 Dec 2026 to 30 Nov 2027, $12,000 in all. The first $1,000 was received by card on 2 Dec (QuickBooks Sales Receipt 1232) and covers December. Monthly payments start 1 Jan 2027, by ACH autopay or by her card if she prefers.
+- **Benefits:** "as agreed with Peak and confirmed in writing". Please confirm with Brandon.
+- **Operating in Peak** is an optional bracketed block. Include it only if she provides services at Peak; you and Brandon to confirm. If she does, check with the attorney which licenses her staff need (for example, Colorado licenses massage therapists).
 
 ## For the attorney
 

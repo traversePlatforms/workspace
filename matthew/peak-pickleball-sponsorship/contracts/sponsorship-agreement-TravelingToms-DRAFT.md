@@ -6,15 +6,11 @@ Thank you for partnering with Peak Pickleball. This page sets out what we have a
 
 **Peak:** ST4C Holdings LLC, a Colorado limited liability company doing business as Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920 ("Peak"). Contact: [name], [email], [phone].
 
-**Sponsor:** [Legal name, confirm: Travelin' Tom's Coffee ___], a [state] [entity type], [address] ("Sponsor"). Contact: Casey McDade, Mcdade@travelintomscoffee.com, [phone].
+**Sponsor:** Travelin Toms Coffee, a [state] [entity type], [address] ("Sponsor"). Contact: Casey McDade, Mcdade@travelintomscoffee.com, (719) 922-3785.
 
-## 1. Your package and what Peak provides
+## 1. The sponsorship
 
-Package: **Coffee partner**. During the Term, Peak will provide:
-
-- The right to sell coffee, other non-alcoholic drinks and small food items inside Peak, at a location Peak assigns, and from one cart or truck out front, at a spot Peak assigns (section 6).
-- Sponsor named as Peak's coffee provider on peakpickleball.us.
-- [Confirm whether the standard perks are included: signage, logo in the newsletter and on the rotating digital screens, two Unlimited memberships.]
+Sponsor is entering into a sponsorship agreement with Peak Pickleball for the fee and term below. Sponsorship benefits: as agreed with Peak and confirmed in writing.
 
 ## 2. Term
 
@@ -28,7 +24,7 @@ Starts **1 December 2026** and runs **12 months**, to **30 November 2027** (the 
 
 ## 4. Signs
 
-Peak chooses where Sponsor's signs go. Peak orders the signs from its sign vendor and pays the vendor, then invoices Sponsor the actual cost, with no markup. Peak will share the cost with Sponsor before ordering.
+If signage is part of the sponsorship, Peak chooses where Sponsor's signs go. Peak orders the signs from its sign vendor and pays the vendor, then invoices Sponsor the actual cost, with no markup. Peak will share the cost with Sponsor before ordering.
 
 ## 5. What we need from you
 
@@ -52,7 +48,7 @@ Before the Term ends we will talk about renewing; nothing renews automatically u
 
 The Peak Pickleball Sponsorship Terms dated [date], at [link], are part of this agreement. If anything on this page differs from the Terms, this page wins.
 
-| For Peak: ST4C Holdings LLC dba Peak Pickleball | For Sponsor: [Sponsor legal name] |
+| For Peak: ST4C Holdings LLC dba Peak Pickleball | For Sponsor: Travelin Toms Coffee |
 |---|---|
 | Signature: ______________________ | Signature: ______________________ |
 | Printed name: [name] | Printed name: Casey McDade |
