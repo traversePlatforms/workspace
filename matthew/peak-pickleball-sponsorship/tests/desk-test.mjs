@@ -2131,7 +2131,7 @@ try {
     const DOCX = zip([['[Content_Types].xml', Buffer.from('<Types/>')], ['word/document.xml', Buffer.from('<?xml version="1.0"?><w:document><w:body><w:p><w:r><w:t>PEAK SPONSORSHIP AGREEMENT</w:t></w:r></w:p><w:p><w:r><w:t>Between Peak &amp; the Sponsor.</w:t><w:tab/><w:t>Clause 1.</w:t></w:r></w:p></w:body></w:document>')]]);
     await a('dmset', { on: true });
     let DA = await a('data'), DB = await b('data');
-    ok(DA.ctConf && DA.ctConf.placeholder && DA.ctConf.tv === 0 && DA.ctConf.block === 'Waiting on Peak’s contract from Tyler.' && DA.ctConf.fields.length === 19 && /\[PLACEHOLDER/.test(DA.ctConf.text) && DA.ctConf.auto === false && DA.ctConf.countersign === false, 'the agreement starts as the built-in PLACEHOLDER (version 0), sending blocked; automatic welcome and countersign both off');
+    ok(DA.ctConf && DA.ctConf.placeholder && DA.ctConf.tv === 0 && DA.ctConf.block === 'Waiting on Peak’s contract from Tyler.' && DA.ctConf.fields.length === 25 && DA.ctConf.live === false && /\[PLACEHOLDER/.test(DA.ctConf.text) && DA.ctConf.auto === false && DA.ctConf.countersign === false, 'the agreement starts as the built-in PLACEHOLDER (version 0), sending blocked; automatic welcome and countersign both off');
     ok(DA.ctConf.peakSigner === 'Brandon Long' && DA.ctConf.csName === 'Brandon Long' && DA.ctConf.csEmail === 'brandonlong@peakpickleball.us' && DA.ctConf.peakTitle === '', 'Brandon signs for Peak by default (and gets the countersign link if that is turned on); his title is blank until an admin types it');
     ok(DB.ctConf && !('text' in DB.ctConf) && !('welcome' in DB.ctConf) && Array.isArray(DB.sponsor.contracts) && !(await drs('data')).ctConf && !(await dex('data')).ctConf, 'a seller gets the switches but not the agreement or the wording; research and expo get nothing');
     const PKS = DB.sponsor.packages, court = PKS.find((p) => /Court/.test(p.name)) || PKS[0];
@@ -2158,7 +2158,16 @@ try {
     ok(r.ok && r.v === 1 && !DA.ctConf.placeholder && DA.ctConf.tv === 1 && DA.ctConf.versions[0].v === 1 && DA.ctConf.versions[0].by === 'Test Admin' && DA.ctConf.versions[0].name === 'Peak contract.docx', 'an admin saves Tyler’s contract: version 1, who and from which file');
     ok(/legal name is not set/.test(DA.ctConf.block), 'still blocked while the template uses {peak.legal_name} and Peak’s legal name is blank');
     await a('ctset', { peakLegal: 'Peak Test Entity LLC' }); ok(/\[title\]/.test((await b('data')).ctConf.block), 'then blocked until Brandon’s title is typed ([title])');
-    ok((await a('ctset', { peakTitle: 'Partnerships Director' })).ok && (await b('data')).ctConf.block === '', 'with Brandon’s title typed, Send to sign is open');
+    ok((await a('ctset', { peakTitle: 'Partnerships Director' })).ok && (await a('data')).ctConf.block === 'Online signing isn’t switched on yet.', 'with Brandon’s title typed, the agreement rules are met');
+    /* 3 Dec: Online signing live (off to start): only Matthew's own login may send, to test with his own email */
+    ok((await b('data')).ctConf.block === 'Online signing isn’t switched on yet.' && (await mm('data')).ctConf.block === '' && (await mm('data')).ctConf.live === false, 'online signing off: a seller (and another admin) sees “Online signing isn’t switched on yet.”; Matthew’s own login does not');
+    { const P0 = await b('ctprep', { did: did1 }); ok(P0.ok && P0.block === 'Online signing isn’t switched on yet.', 'the seller’s Send to sign preview says so'); }
+    { const g1 = GM.sent.length, z = await b('ctsend', { did: did1, v: 1, fields: { ...P.fields, email: 'pat.self@example.com' } }); ok(z._status === 409 && z.error === 'Online signing isn’t switched on yet.' && GM.sent.length === g1, 'and a seller’s Send is refused, nothing emailed'); }
+    { const C0 = DB.sponsor.recs.find((x) => !FREE.some((y) => y.id === x.id) && !LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner && !x.next && !(x.people || []).some((p) => p.email));
+      const d0 = await mk(C0), g1 = GM.sent.length, PM = await mm('ctprep', { did: d0 }); const z = await mm('ctsend', { did: d0, v: 1, fields: { ...PM.fields, email: 'matthew.test@example.com' } });
+      ok(PM.block === '' && z.ok && GM.sent.length === g1 + 1 && mimeParts(GM.sent[GM.sent.length - 1]).to.includes('matthew.test@example.com') && (await mm('ctvoid', { cid: z.cid })).ok, 'Matthew’s own login sends one (to his own test address) while it is off; voided after'); }
+    ok((await b('ctset', { live: true }))._status === 403, 'only an admin switches online signing on');
+    ok((await a('ctset', { live: true })).ok && (await b('data')).ctConf.block === '' && (await b('data')).ctConf.live === true, 'switched on: Send to sign is open for the sellers');
     ok((await a('cttplsave', { text: TPL })).same === true, 'saving the same words again makes no new version');
     /* merge fields */
     const F1 = { legal_name: 'Fox Dental LLC', address: '12 Pine St, Colorado Springs, CO 80920', signer_name: 'Dana Fox', signer_title: 'Owner', email: P.fields.email, phone: '719-555-0100', billing_email: 'billing@foxdental.example', website: 'foxdental.example' };
@@ -2187,11 +2196,12 @@ try {
     ok((await fetch(link1.replace(/token=[0-9a-f]+/, 'token=' + '0'.repeat(32)))).status === 404 && (await fetch(ORIGIN + '/api/sign.php?c=cffffffffff&token=' + '0'.repeat(32))).status === 404, 'a wrong token, or no such contract: That link did not work (404)');
     const ft = (h) => (h.match(/name="ft" value="([0-9a-f]+)"/) || [])[1];
     const post = async (url, fields, logo) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, v); if (logo) fd.append('logo', new Blob([logo.data], { type: logo.type }), logo.name); const x = await fetch(url, { method: 'POST', body: fd, headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' } }); return { s: x.status, t: await x.text() }; };
-    const good = { ...F1, address: '44 Oak Ave, Colorado Springs, CO 80918', typed: 'Dana Q. Fox', agree: '1', sig: SIG, ft: ft(html) };
+    const good = { ...F1, address: '44 Oak Ave, Colorado Springs, CO 80918', typed: 'Dana Q. Fox', agree: '1', terms: '1', sig: SIG, ft: ft(html) };
     let x1 = await post(link1, { ...good, ft: 'bad' }); ok(/That did not go through/.test(x1.t), 'a post without the page’s own token is refused');
     x1 = await post(link1, { ...good, address: '' }); ok(/Fill in billing address/.test(x1.t), 'every company detail it needs: a blank billing address is refused');
     x1 = await post(link1, { ...good, typed: '' }); ok(/Type your full name/.test(x1.t), 'no typed name, no signature');
     x1 = await post(link1, { ...good, agree: '' }); ok(/Tick “I agree”/.test(x1.t), 'no I agree, no signature');
+    x1 = await post(link1, { ...good, terms: '' }); ok(/read and agree to the Sponsorship Terms/.test(x1.t), 'no Terms tick, no signature (3 Dec)');
     x1 = await post(link1, { ...good, sig: 'data:image/png;base64,AAAA' }); ok(/Draw your signature/.test(x1.t), 'no drawn signature, no signature');
     x1 = await post(link1, good, { data: Buffer.alloc(5.5 * 1048576, 1), type: 'image/png', name: 'huge.png' }); ok(/too big/.test(x1.t), 'a logo over 5 MB is refused');
     x1 = await post(link1, good, { data: Buffer.from('GIF89a......'), type: 'image/gif', name: 'logo.gif' }); ok(/must be a PNG, SVG or PDF/.test(x1.t), 'a logo that is not PNG, SVG or PDF is refused');
@@ -2236,7 +2246,7 @@ try {
     const did2 = await mk(C2); P = await b('ctprep', { did: did2 }); r = await b('ctsend', { did: did2, v: 1, fields: { ...P.fields, address: '1 Main St', billing_email: 'ap@example.com', phone: '7195550101' } }); const cid2 = r.cid;
     const link2 = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
     g0 = GM.sent.length; html = await (await fetch(link2)).text();
-    x1 = await post(link2, { legal_name: C2.name, address: '1 Main St', signer_name: 'Dana Fox', signer_title: 'Owner', billing_email: 'ap@example.com', phone: '7195550101', typed: 'Dana Fox', agree: '1', sig: SIG, ft: ft(html) });
+    x1 = await post(link2, { legal_name: C2.name, address: '1 Main St', signer_name: 'Dana Fox', signer_title: 'Owner', billing_email: 'ap@example.com', phone: '7195550101', typed: 'Dana Fox', agree: '1', terms: '1', sig: SIG, ft: ft(html) });
     const sentNow = GM.sent.slice(g0).map(mimeParts);
     ok(/Signed\./.test(x1.t) && /A copy is on its way/.test(x1.t) && sentNow.length === 2 && sentNow.some((m) => m.subject === 'Your signed Peak Pickleball sponsorship agreement') && sentNow.some((m) => m.subject === 'Welcome to Peak, ' + C2.name), 'switch on: signing sends the signed copy and the welcome package at once, one each');
     ok(sentNow.every((m) => /Peak Partnerships/.test(m.text) && !/Test Seller/.test(m.text)) && /Your member deal code comes next week\./.test(sentNow.find((m) => /Welcome/.test(m.subject)).text) && /We’ll send your first invoice|pay it online/.test(sentNow.find((m) => /Welcome/.test(m.subject)).text), 'signed by Peak Partnerships (automatic), with the approved words');
@@ -2262,7 +2272,7 @@ try {
     const did4 = await mk(C4); P = await b('ctprep', { did: did4 }); r = await b('ctsend', { did: did4, v: 1, fields: { ...P.fields, address: '9 Elm', billing_email: 'ap4@example.com', phone: '7195550104' } }); const cid4 = r.cid;
     const link4 = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
     html = await (await fetch(link4)).text(); const nf = lines('notify-out.jsonl').length;
-    x1 = await post(link4, { legal_name: C4.name, address: '9 Elm', signer_name: 'Dana Fox', signer_title: 'Owner', billing_email: 'ap4@example.com', phone: '7195550104', typed: 'Dana Fox', agree: '1', sig: SIG, ft: ft(html) });
+    x1 = await post(link4, { legal_name: C4.name, address: '9 Elm', signer_name: 'Dana Fox', signer_title: 'Owner', billing_email: 'ap4@example.com', phone: '7195550104', typed: 'Dana Fox', agree: '1', terms: '1', sig: SIG, ft: ft(html) });
     const csMail = lines('notify-out.jsonl').slice(nf).map((l) => JSON.parse(l)).find((m) => /Countersign/.test(m.subject));
     ok(/Peak countersigns next/.test(x1.t) && !(await b('data')).sponsor.deals.find((d) => d.did === did4).signed && csMail && csMail.to === 'brandonlong@peakpickleball.us' && /\?cs=c[0-9a-f]{10}&token=/.test(csMail.body), 'with countersign on: the sponsor signs, the deal waits, and the countersign link goes to Brandon');
     const csl = csMail.body.match(/https?:\/\/\S+\?cs=\S+/)[0]; html = await (await fetch(csl)).text();
@@ -2270,6 +2280,41 @@ try {
     const D4 = (await b('data')).sponsor.deals.find((d) => d.did === did4);
     ok(/Countersigned/.test(x1.t) && D4.status === 'signed' && D4.signed.counter.name === 'Brandon Long' && execFileSync('pdftotext', [join(DDc, 'contract-' + cid4 + '.pdf'), '-'], { encoding: 'utf8' }).includes('For Peak Pickleball'), 'Brandon countersigns: final, Signed, and the PDF carries both signatures');
     ok((await a('ctset', { countersign: false })).ok && !(await b('data')).ctConf.countersign, 'countersign off again (its default)');
+    /* 3 Dec 2026: Peak's own agreement (contracts/sponsorship-agreement-DESK-TEMPLATE.txt) and a simple deal like Castle Rock's: $3,000 a month for
+       24 months, a $1,500 deposit already in, the rest of the first month invoiced on signing; the Terms link, the second tick, the Terms
+       version kept per contract */
+    {
+      const REAL = readFileSync(join(ROOT, 'contracts', 'sponsorship-agreement-DESK-TEMPLATE.txt'), 'utf8');
+      r = await a('cttplsave', { text: REAL, src: 'paste' }); ok(r.ok && !r.placeholder, 'Peak’s one-page agreement saves as the template (every field it uses is known)');
+      const used = new Set(FREE.map((x) => x.id)), C5 = (await b('data')).sponsor.recs.find((x) => !used.has(x.id) && !LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner && !x.next && !(x.people || []).some((p) => p.email));
+      await b('contact', { world: 'sponsor', id: C5.id, name: 'Blake Test', role: 'Owner', email: 'blake.test@example.com' });
+      const d5 = (await b('dealsave', { id: C5.id, cu: [{ name: 'Sponsorship', amount: 3000, per: 'month' }], months: 24, plan: 'monthly', start: '2026-12-03', deposit: false })).did;
+      const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' }), todayL = new Date(today + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+      ok((await b('dealpaid', { did: d5, amount: 1500, how: 'card', day: today })).ok, 'the $1,500 deposit is recorded (Paid another way)');
+      const F5 = { legal_name: 'Test Hormone Health LLC', address: '1 Union Blvd\nColorado Springs, CO 80920', signer_name: 'Blake Test', signer_title: 'Owner', email: 'blake.test@example.com', phone: '720-555-0111', billing_email: 'ap@hormone.example', website: '' };
+      P = await b('ctprep', { did: d5, fields: F5 });
+      const want5 = ['Contact: Peak Partnerships, partnerships@peakpickleball.us, (719) 377-4725.', 'Sponsor: Test Hormone Health LLC, 1 Union Blvd, Colorado Springs, CO 80920 ("Sponsor").', 'Starts December 3, 2026 and runs 24 months, to November 30, 2028 (the "Term").',
+        '- Sponsorship fee: $3,000 per month, $72,000 in total for the Term.', '- First payment: $3,000 for the first month (December 2026), in two parts: a $1,500 deposit, paid on ' + todayL + ', and the remaining $1,500, which Peak invoices once this agreement is signed.',
+        '- After that: each monthly payment of $3,000 is due on the 1st of the month, starting January 1, 2027 (23 payments).',
+        'The Peak Pickleball Sponsorship Terms dated 3 December 2026 are part of this agreement. Read or print them at links.peakpickleball.us/t/k5zget. If anything on this page differs from the Terms, this page wins.'];
+      ok(P.ok && P.block === '' && want5.every((w) => P.text.includes(w)) && !/\{[a-z_.]+\}/.test(P.text) && !/Matthew/.test(P.text), 'the agreement filled from the deal: Peak Partnerships as Peak’s contact, the term to its end, the fee, the deposit in and the rest invoiced on signing, the payments after, the Terms sentence' + want5.filter((w) => !P.text.includes(w)).map((w) => ' MISSING ' + w).join(''));
+      r = await b('ctsend', { did: d5, v: 1, fields: F5 }); const cid5 = r.cid, link5 = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+      ok(r.ok && JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cid5].terms.url === 'links.peakpickleball.us/t/k5zget', 'a deal with only a deposit in can be sent; the contract keeps the Terms version it went with');
+      /* a newer Terms version later: the link already out keeps 3 December 2026 */
+      ok((await a('ctset', { termsDate: '1 March 2027', termsUrl: 'https://links.peakpickleball.us/t/newone', termsLong: '' })).ok && (await a('data')).ctConf.terms.url === 'links.peakpickleball.us/t/newone', 'an admin sets a newer Terms version');
+      ok((await a('ctset', { termsUrl: 'not a link' }))._status === 400, 'a Terms link that is not a link is refused');
+      html = await (await fetch(link5)).text();
+      ok(/class="terms"/.test(html) && html.includes('href="https://links.peakpickleball.us/t/k5zget" target="_blank" rel="noopener noreferrer"') && html.includes('Sponsorship Terms dated 3 December 2026') && !/newone/.test(html) && /id="agt"[^>]*required/.test(html.replace(/name="terms" value="1" /, '')), 'the signing page: the Terms link (a new tab) up top and the second tick, still the version it was sent with');
+      x1 = await post(link5, { ...F5, address: F5.address, typed: 'Blake Test', agree: '1', sig: SIG, ft: ft(html) }); ok(/read and agree to the Sponsorship Terms/.test(x1.t), 'no Terms tick, not signed');
+      x1 = await post(link5, { ...F5, typed: 'Blake Test', agree: '1', terms: '1', sig: SIG, ft: ft(html) }); ok(/Signed\./.test(x1.t), 'signed with both ticks');
+      const S5 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cid5].signed;
+      ok(S5.terms.url === 'https://links.peakpickleball.us/t/k5zget' && S5.terms.v === '2026-12-03' && S5.terms.date === '3 December 2026' && S5.terms.agreed === 1 && S5.text.includes('links.peakpickleball.us/t/k5zget') && !S5.text.includes('newone'), 'the signed record keeps the Terms version and link they agreed to');
+      const PT5 = execFileSync('pdftotext', [join(LD, 'deals', 'contract-' + cid5 + '.pdf'), '-'], { encoding: 'utf8' });
+      ok(PT5.includes('https://links.peakpickleball.us/t/k5zget') && /I have read and agree to the Sponsorship Terms dated 3 December 2026/.test(PT5.replace(/\s+/g, ' ')) && PT5.includes('sponsorship-terms-rj338pkq272urkq8fgpy'), 'the signed PDF prints the Terms link (short and full) and the tick');
+      ok((await b('data')).sponsor.deals.find((d) => d.did === d5).signed.termsDoc.url === 'https://links.peakpickleball.us/t/k5zget', 'the signed proposal keeps it too');
+      const W5 = await b('ctpost', { cid: cid5, what: 'copy', preview: true }); ok(W5.ok, 'the signed copy previews');
+      ok((await a('ctset', { termsDate: '3 December 2026', termsUrl: 'links.peakpickleball.us/t/k5zget', termsLong: 'https://links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-03/' })).ok && (await a('data')).ctConf.terms.v === '2026-12-03', 'back to the 3 December 2026 Terms (the same version id)');
+    }
     /* nothing of Matthew's commission */
     ok(!/"rate"|commission|mybook|onSigned|onPaid/i.test(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')) && !/mybook|onSigned|commission/.test(JSON.stringify((await b('data')).sponsor.contracts)), 'nothing about Matthew’s commission in the contracts');
     globalThis.__CT = { C3, did3 };
@@ -3819,7 +3864,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Page.reload'); await waitFor(`!!document.getElementById('pad')`, 'the signing page (phone)'); await sleep(500);
     ok(await js(fits), 'the signing page fits a phone (390 px), no sideways scroll');
     await shotC('signing-page-phone.png');
-    await js(`(()=>{const v=(i,x)=>{document.getElementById(i).value=x};v('f-billing_email','ap@spruce.example');v('f-phone','719-555-0199');v('ty','Dana Fox');document.getElementById('ag').checked=true;window.__padDraw();document.getElementById('pad').scrollIntoView({block:'center'});return 1})()`); await sleep(300);
+    await js(`(()=>{const v=(i,x)=>{document.getElementById(i).value=x};v('f-billing_email','ap@spruce.example');v('f-phone','719-555-0199');v('ty','Dana Fox');document.getElementById('ag').checked=true;document.getElementById('agt').checked=true;window.__padDraw();document.getElementById('pad').scrollIntoView({block:'center'});return 1})()`); await sleep(300);
     await shotC('signing-page-phone-signature.png');
     await js(`document.getElementById('go').click()`); await waitFor(`/Signed\\./.test(document.body.textContent)`, 'signed'); await sleep(300);
     await shotC('signed-thank-you-phone.png');

@@ -4523,10 +4523,11 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     }
     /* 3. Send to sign */
     var c0 = ctOfDeal(d.did)[0], block = K && K.block;
-    var l3 = d.signed ? '' : !paid ? 'After the payment, the welcome package and the receipt.' : block ? block : '';
+    var some = paid || sum > 0;   /* 3 Dec: part of the first payment in (a deposit) is enough to send the contract; it invoices the rest */
+    var l3 = d.signed ? '' : !some ? 'After the payment, the welcome package and the receipt.' : block ? block : !paid ? 'Part of the first payment is in; the contract says Peak invoices the rest once it is signed.' : '';
     var s3 = step(3, 'Send to sign', d.signed ? 'done' : paid && (dealPostOf(d, 'welcome') || {}).state === 'sent' && (dealPostOf(d, 'receipt') || {}).state === 'sent' ? 'next' : 'wait', l3);
     if (K && c0) ctLines(d, s3);
-    if (!d.signed && paid && K && !held) { var A3 = acts(s3), sb = A3(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); }); if (block) { sb.disabled = true; sb.title = block; } }
+    if (!d.signed && some && K && !held) { var A3 = acts(s3), sb = A3(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); }); if (block) { sb.disabled = true; sb.title = block; } }
   }
   /* the receipt or the welcome package from the paid proposal: who it goes to (the card's people), the preview, then Send (one tap, once) */
   function dealPostSheet(d, what) {
@@ -4843,7 +4844,16 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var two = el('div', 'two'), pl = el('input'), ps = el('input'); pl.value = K.peakLegal; pl.placeholder = 'e.g. Peak Pickleball LLC (as Tyler’s contract has it)'; ps.value = K.peakSigner; ps.placeholder = 'Brandon Long'; var pt = el('input'); pt.value = K.peakTitle; pt.placeholder = '[title]'; pt.setAttribute('data-set', 'peaktitle');
     pl.setAttribute('data-set', 'peaklegal'); two.appendChild(lab('Peak’s legal name {peak.legal_name}', pl)); two.appendChild(lab('Who signs for Peak {peak.signer}', ps)); c5.appendChild(two); c5.appendChild(lab('Their title (the contract says [title] and nothing is sent until it is typed)', pt));
     var dy = el('input'); dy.type = 'number'; dy.min = 1; dy.max = 90; dy.value = K.days; c5.appendChild(lab('A signing link works for (days)', dy));
-    var s6 = el('button', 'btn small', 'Save'); s6.type = 'button'; s6.setAttribute('data-act', 'ctsetpeak'); s6.addEventListener('click', function () { save('ctset', { peakLegal: pl.value, peakSigner: ps.value, peakTitle: pt.value, days: +dy.value }, 'Saved'); }); c5.appendChild(s6);
+    /* 3 Dec: the Sponsorship Terms a new contract goes with (each contract keeps its own version) */
+    var T = K.terms || {}, two3 = el('div', 'two'), td = el('input'), tu = el('input'), tl = el('input'); td.value = T.date || ''; td.placeholder = '3 December 2026'; td.setAttribute('data-set', 'termsdate');
+    tu.value = T.url || ''; tu.placeholder = 'links.peakpickleball.us/t/…'; tu.setAttribute('data-set', 'termsurl'); tl.value = T.long || ''; tl.placeholder = 'https://links.peakpickleball.us/…'; tl.setAttribute('data-set', 'termslong');
+    two3.appendChild(lab('Sponsorship Terms dated {terms_date}', td)); two3.appendChild(lab('Their short link {terms_url}', tu)); c5.appendChild(two3); c5.appendChild(lab('The same version’s full address (printed on the signed PDF)', tl));
+    c5.appendChild(el('small', null, 'A new Terms version: type its date and its new link. Contracts already sent keep the Terms they went with.'));
+    var s6 = el('button', 'btn small', 'Save'); s6.type = 'button'; s6.setAttribute('data-act', 'ctsetpeak'); s6.addEventListener('click', function () { save('ctset', { peakLegal: pl.value, peakSigner: ps.value, peakTitle: pt.value, days: +dy.value, termsDate: td.value, termsUrl: tu.value, termsLong: tl.value }, 'Saved'); }); c5.appendChild(s6);
+    /* 3 Dec: Online signing live (off to start: only Matthew's own login sends, to test with his own email) */
+    var lv = el('label', 'dcheck ctlive'), lvc = el('input'); lvc.type = 'checkbox'; lvc.checked = !!K.live; lvc.setAttribute('data-set', 'ctlive'); lv.appendChild(lvc); lv.appendChild(el('span', null, 'Online signing live (the sellers can Send to sign)')); c5.appendChild(lv);
+    c5.appendChild(el('p', K.live ? 'soft' : 'warnline', K.live ? 'On' + (K.liveBy ? ' (' + K.liveBy + ', ' + ago(K.liveAt) + ')' : '') + ': every seller can send contracts to sign.' : 'Off: only Matthew’s own login can Send to sign (send one to your own email to test). Everyone else sees “Online signing isn’t switched on yet.”'));
+    lvc.addEventListener('change', function () { if (lvc.checked && !confirm('Switch online signing on? Every seller can then email contracts to sponsors to sign.')) { lvc.checked = false; return; } save('ctset', { live: lvc.checked }, lvc.checked ? 'Online signing is on' : 'Online signing is off'); });
     /* after signing */
     var c6 = el('div', 'card info ctafter'); c6.setAttribute('data-set', 'ctafter'); g.appendChild(c6); c6.appendChild(el('h3', null, 'After signing'));
     var sw = el('label', 'dcheck ctauto'), swc = el('input'); swc.type = 'checkbox'; swc.checked = K.auto; swc.setAttribute('data-set', 'ctauto'); sw.appendChild(swc); sw.appendChild(el('span', null, 'Send the welcome package automatically (and the signed copy with the pay link)')); c6.appendChild(sw);

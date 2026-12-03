@@ -122,6 +122,17 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
 - `php desk.php as` refuses ctsend, ctvoid, ctpost, ctset, cttplsave, cttplread, ctfile. Nothing here reads or writes the commission.
 - Files: `peak-desk-data/deals/contracts.json`, `csig-*.png`, `cpsig-*.png`, `clogo-*`, `contract-*.pdf` (0600). Tests: the "Contracts"
   sections of `tests/desk-test.mjs` (`DESK_SIGN_BASE` points the links at the test server). Screens: `reviews/2026-11-30-sponsor-deals/contracts/`.
+- **Peak's own agreement, live 3 Dec 2026** (Matthew: "rather than sending a document we send a url that they can load it up and sign it"):
+  the template is `contracts/sponsorship-agreement-DESK-TEMPLATE.txt` (the one-page agreement; optional sections 6-8 of the Word draft left
+  out, since proposals don't say when they apply). Peak = ST4C Holdings LLC dba Peak Pickleball; Peak's contact line is Peak Partnerships,
+  never Matthew's own details; Peak's signer Tyler Somogye, General Manager (settings). Extra fields: `{end_date} {fee} {first_payment_terms}
+  {next_payments} {terms_date} {terms_url}`. A deposit recorded on the proposal (Paid another way) shows as "in two parts: a $X deposit,
+  paid on ..., and the remaining $Y, which Peak invoices once this agreement is signed", and Send to sign is offered once any part of the
+  first payment is in (QuickBooks then invoices only the rest). The signing page shows the Sponsorship Terms link (new tab) and needs a
+  second tick; the Terms version (date, short link, full link) is kept per contract, on the signed record and printed on the PDF. A new
+  Terms version is a setting (More, Proposals); links already sent keep theirs. **Online signing live** (More, Proposals) is OFF to start:
+  only Matthew's own login can Send to sign; everyone else sees "Online signing isn't switched on yet." Note: a deal of $50,000 or more
+  defaults to a 25% deposit as its first payment; untick the deposit in the builder for a plain monthly first payment.
 
 ## Hiring: candidates and their interviews (built 2026-12-01)
 

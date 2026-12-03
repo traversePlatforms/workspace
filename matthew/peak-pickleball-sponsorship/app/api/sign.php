@@ -4,6 +4,8 @@
  *   ?c=<contract>&token=   the sponsor's link: the agreement, their company's details, a typed name and a drawn signature, I agree
  *   ?pdf=<contract>&token= the signed PDF (the link in the signed copy's email)
  *   ?cs=<contract>&token=  Peak's countersign link (only when "Peak countersigns" is on)
+ * 3 Dec 2026: the Sponsorship Terms the contract was sent with, as a link (a new tab) above the agreement, and a second tick to sign:
+ * "I have read and agree to the Sponsorship Terms dated ...". 
  * Opening it only logs a view (link scanners open every link); only the Sign button (a POST with this page's own token) signs. */
 declare(strict_types=1);
 require __DIR__ . '/desk-store.php';
@@ -40,6 +42,7 @@ $page = function (string $title, string $inner, bool $wide = false) use ($h): vo
         '.pad .ln{position:absolute;left:16px;right:16px;bottom:34px;border-bottom:1px dashed #b7c7be;pointer-events:none}.pad button{position:absolute;right:8px;top:8px;font:600 13px system-ui,sans-serif;background:#f3f7f5;border:1px solid #c3d3ca;border-radius:8px;padding:5px 10px;cursor:pointer}',
         '.agree{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;font-weight:500}.agree input{width:22px;height:22px;flex:none;margin-top:2px}',
         '.go{font:700 17px system-ui,sans-serif;background:#1f5b46;color:#fff;border:0;border-radius:10px;padding:13px 26px;cursor:pointer;margin-top:16px}.go:disabled{opacity:.5;cursor:default}',
+        '.terms{margin:12px 0 0;padding:12px 14px;border:2px solid #1f5b46;border-radius:10px;background:#f3f7f5}.terms a{color:#1f5b46;font-weight:700}',
         '.err{margin:0 0 12px;padding:9px 12px;border-radius:9px;background:#fdecea;color:#7a1d12}.ok{font-size:28px;font-weight:800;color:#1f5b46;margin:4px 0 8px}a.btn{display:inline-block;background:#1f5b46;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:11px 18px}</style>',
         '<body><main><p class="brand">PEAK PICKLEBALL</p><h1>', $h($title), '</h1>', $inner, '</main></body></html>';
     exit;
@@ -90,7 +93,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (isset($logo['error'])) $err = $logo['error'];
     else {
         $in = $_POST; $in['logoName'] = !empty($logo['raw']) ? (string) ($_FILES['logo']['name'] ?? '') : '';
-        $r = ctSign($c['cid'], $in + ['agree' => ''], (string) ($_POST['sig'] ?? ''), $logo);
+        $r = ctSign($c['cid'], $in + ['agree' => '', 'terms' => ''], (string) ($_POST['sig'] ?? ''), $logo);
         if (!empty($r['ok'])) {
             $c2 = ctAll()['c'][$c['cid']];
             if ($r['state'] === 'countersign') $page('Signed. Thank you!', '<p class="ok">Signed.</p><p style="margin:0">' . $h(ctClosedWhy('countersign')) . '</p>' . $phone);
@@ -101,7 +104,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 } else ctSeen($c['cid'], bkBot($ua, (int) $c['at']));
 
-$v = $ver; $draft = ctMerge((string) ctTpl(null, (int) $c['tv'])['text'], ctVals($D, $v, ctFieldsIn($val), $conf, ctNow()));
+$v = $ver; $draft = ctMerge((string) ctTpl(null, (int) $c['tv'])['text'], ctVals($D, $v, ctFieldsIn($val), $conf, ctNow(), $c));
+$T = ctTermsOf($c, $conf); $termsHref = ctTermsHref($T);
 $in = function (string $k, string $label, string $type = 'text', string $ac = '') use ($h, $val) {
     $req = in_array($k, CT_MUST, true) ? ' required' : '';
     return '<div><label for="f-' . $k . '">' . $h($label) . ($req ? '' : ' <small>(optional)</small>') . '</label>' . ($k === 'address'
@@ -111,6 +115,7 @@ $in = function (string $k, string $label, string $type = 'text', string $ac = ''
 $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
     . '<p class="soft" style="margin:0">Sent by ' . $h($c['by']) . ' at Peak Pickleball on ' . $h(date('F j, Y', (int) $c['at'])) . '. This link works until ' . $h(date('F j, Y', (int) $c['exp'])) . '.</p>'
     . '<div class="sum"><div><b>' . $h(ctMoney((int) $v['totals']['total'])) . '</b><span>over ' . (int) $v['months'] . ' months</span></div><div><b>' . $h(ctMoney((int) $v['totals']['first'])) . '</b><span>first payment</span></div><div><b>' . $h(DL_PLANS[$v['plan']]) . '</b><span>from ' . $h(ctDay((string) $v['start'])) . '</span></div></div>'
+    . '<div class="terms" id="terms"><b>The Sponsorship Terms are part of this agreement.</b> Please read them before you sign: <a href="' . $h($termsHref) . '" target="_blank" rel="noopener noreferrer">Peak Pickleball Sponsorship Terms dated ' . $h($T['date']) . '</a> <small>(' . $h($T['url']) . ', opens in a new tab; you can print it from there)</small></div>'
     . '<h2>The agreement</h2><div class="doc" data-doc="1">' . $h($draft) . '</div><p class="soft">The blanks fill in with your company’s details below when you sign.</p>'
     . '<form method="post" enctype="multipart/form-data" id="sf"><h2>Your company’s details</h2><p class="soft" style="margin:0">Check them, and fill in anything missing.</p>'
     . '<div class="two">' . $in('legal_name', 'Legal business name', 'text', 'organization') . $in('website', 'Website', 'text', 'url') . '</div>'
@@ -121,13 +126,14 @@ $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
     . '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave this empty <input name="website2" tabindex="-1" autocomplete="off"></label></div>'
     . '<h2>Sign</h2><label for="ty">Type your full name</label><input id="ty" name="typed" maxlength="100" required autocomplete="name" value="' . $h($val['typed']) . '">';
 $co = trim((string) ($val['legal_name'] ?? '')) !== '' ? (string) $val['legal_name'] : (string) $c['company'];
-$page('Sponsorship agreement: ' . $co, $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for ' . $co . ', and that my typed name and drawn signature are my signature.', 'Sign the agreement')
+$tick = '<label class="agree"><input type="checkbox" name="terms" value="1" id="agt" required> <span>I have read and agree to the <a href="' . $h($termsHref) . '" target="_blank" rel="noopener noreferrer">Sponsorship Terms dated ' . $h($T['date']) . '</a></span></label>';
+$page('Sponsorship agreement: ' . $co, $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for ' . $co . ', and that my typed name and drawn signature are my signature.', 'Sign the agreement', $tick)
     . '<p class="soft" style="margin:14px 0 0">When you sign, we keep your name and title, the time, your IP address and your device (the kind and the browser) with the agreement.</p>' . $phone, true);
 
 /** the signature box, I agree and the button (ends the form) */
-function ctPadHtml(callable $h, string $nonce, string $ftok, string $agree, string $btn): string {
+function ctPadHtml(callable $h, string $nonce, string $ftok, string $agree, string $btn, string $before = ''): string {
     return '<label for="pad">Draw your signature <small>(with a finger or the mouse)</small></label><div class="pad"><canvas id="pad" aria-label="Signature box"></canvas><div class="ln"></div><button type="button" id="clr">Clear</button></div>'
-        . '<label class="agree"><input type="checkbox" name="agree" value="1" id="ag" required> <span>' . $h($agree) . '</span></label>'
+        . $before . '<label class="agree"><input type="checkbox" name="agree" value="1" id="ag" required> <span>' . $h($agree) . '</span></label>'
         . '<input type="hidden" name="sig" id="sig"><input type="hidden" name="ft" value="' . $h($ftok) . '"><button class="go" type="submit" id="go">' . $h($btn) . '</button><p class="err" id="msg" hidden></p></form>'
         . '<script nonce="' . $h($nonce) . '">(function(){var cv=document.getElementById("pad"),g=cv.getContext("2d"),n=0,dn=false,last=null,r=Math.min(2,window.devicePixelRatio||1);'
         . 'function size(){var w=cv.clientWidth||600;cv.width=w*r;cv.height=170*r;g.setTransform(r,0,0,r,0,0);g.fillStyle="#fff";g.fillRect(0,0,w,170);g.lineWidth=2.6;g.lineCap=g.lineJoin="round";g.strokeStyle="#111";n=0;}'
