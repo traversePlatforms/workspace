@@ -49,7 +49,7 @@ Each comes as .md, .docx and .pdf. The agreements print on one page.
 
 ## Natalie Ball
 
-- **Company legal name** is blank for you to fill in; contact Natalie Ball, LuxNLavaAesthetics@gmail.com. The entity type, address and phone are blank too.
+- **Company legal name** is blank for you to fill in; contact Natalie Ball, luxnlavaesthetics@gmail.com. The entity type, address and phone are blank too.
 - **Term and payments:** 12 months at $1,000 a month, 2 Dec 2026 to 30 Nov 2027, $12,000 in all. The first $1,000 was received by card on 2 Dec (QuickBooks Sales Receipt 1232) and covers December. Monthly payments start 1 Jan 2027, by ACH autopay or by her card if she prefers.
 - **Benefits:** "as agreed with Peak and confirmed in writing". Please confirm with Brandon.
 - **Operating in Peak** is an optional bracketed block. Include it only if she provides services at Peak; you and Brandon to confirm. If she does, check with the attorney which licenses her staff need (for example, Colorado licenses massage therapists).

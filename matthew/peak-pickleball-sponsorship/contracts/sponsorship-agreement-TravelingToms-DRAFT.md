@@ -4,7 +4,7 @@
 
 Thank you for partnering with Peak Pickleball. This page sets out what we have agreed. The details that apply to every sponsor are in the Sponsorship Terms (section 9).
 
-**Peak:** ST4C Holdings LLC, a Colorado limited liability company doing business as Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920 ("Peak"). Contact: [name], [email], [phone].
+**Peak:** ST4C Holdings LLC, a Colorado limited liability company doing business as Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920 ("Peak"). Contact: Peak Partnerships, partnerships@peakpickleball.us, (719) 377-4725.
 
 **Sponsor:** Travelin Toms Coffee, a [state] [entity type], [address] ("Sponsor"). Contact: Casey McDade, Mcdade@travelintomscoffee.com, (719) 922-3785.
 
@@ -46,7 +46,7 @@ Before the Term ends we will talk about renewing; nothing renews automatically u
 
 ## 9. Sponsorship Terms
 
-The Peak Pickleball Sponsorship Terms dated [date], at [link], are part of this agreement. If anything on this page differs from the Terms, this page wins.
+The Peak Pickleball Sponsorship Terms dated 3 December 2026 are part of this agreement. Read or print them at **links.peakpickleball.us/t/k5zget**. If anything on this page differs from the Terms, this page wins.
 
 | For Peak: ST4C Holdings LLC dba Peak Pickleball | For Sponsor: Travelin Toms Coffee |
 |---|---|

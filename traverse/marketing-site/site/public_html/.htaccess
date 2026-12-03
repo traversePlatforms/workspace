@@ -20,6 +20,16 @@ RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^peak-logo\.png$ /outbox-092b0f/peak/peak-logo.png [END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^book/?$ /peak-book/index.php [END]
+# Peak's Sponsorship Terms (3 Dec 2026, Matthew with Tyler's go): an address nobody can guess, current version and each dated version.
+# Served by peak-terms-rj338pkq272urkq8fgpy/index.php, which answers only on links.peakpickleball.us (source matthew/peak-pickleball-sponsorship/terms-site/).
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^sponsorship-terms-rj338pkq272urkq8fgpy/?$ /peak-terms-rj338pkq272urkq8fgpy/index.php [END]
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^sponsorship-terms-rj338pkq272urkq8fgpy/(20[0-9][0-9]-[01][0-9]-[0-3][0-9])/?$ /peak-terms-rj338pkq272urkq8fgpy/index.php?v=$1 [END]
+# Short links (3 Dec 2026, Matthew: "small that someone would feel comfortable typing out"): /t/<code> = one dated version of the Terms.
+# k5zget = 3 December 2026. A new version of the Terms gets a new code; old codes keep showing the version that was signed.
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^t/k5zget/?$ /peak-terms-rj338pkq272urkq8fgpy/index.php?v=2026-12-03 [NC,END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^$ https://peakpickleball.us/ [R=302,END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
