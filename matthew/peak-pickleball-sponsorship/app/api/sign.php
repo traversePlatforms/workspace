@@ -3,7 +3,9 @@
  * (a two-line index.php there requires this file), as the booking page is. Peak-branded, nothing of the desk on it.
  *   ?c=<contract>&token=   the sponsor's link: the agreement, their company's details, a typed name and a drawn signature, I agree
  *   ?pdf=<contract>&token= the signed PDF (the link in the signed copy's email)
- *   ?cs=<contract>&token=  Peak's countersign link (only when "Peak countersigns" is on)
+ *   ?cs=<contract>&token=  Peak's countersign link (only when Peak's signature is "A person countersigns")
+ *   ?adopt=<id>&token=     3 Dec 2026: Peak's signer adopts a signature once, for "Automatic signature" (what it is for, name, title, the
+ *                          drawn signature, the authorization tick; desk-contracts.php ctAdopt)
  * 3 Dec 2026: the Sponsorship Terms the contract was sent with, as a link (a new tab) above the agreement, and a second tick to sign:
  * "I have read and agree to the Sponsorship Terms dated ...". 
  * Opening it only logs a view (link scanners open every link); only the Sign button (a POST with this page's own token) signs. */
@@ -48,6 +50,29 @@ $page = function (string $title, string $inner, bool $wide = false) use ($h): vo
     exit;
 };
 $phone = '<p style="margin:14px 0 0">Questions? Reply to the email this link came in, or call Peak at ' . BK_PHONE . '.</p>';
+/* ---- Peak's signer adopts a signature for automatic signing (3 Dec 2026) ---- */
+if (isset($q['adopt'])) {
+    $ao = ctAdoptOpen((string) $q['adopt'], (string) ($q['token'] ?? ''));
+    if (!isset($ao['a'])) { http_response_code(404); $page('That link did not work', '<p style="margin:0">Ask the admin who sent it for a new one.</p>'); }
+    $a = $ao['a']; $ast = ctAdoptState($a);
+    if ($ast === 'adopted' && ($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') $page('Signature adopted', '<p style="margin:0">You have adopted your signature already. Thank you!</p>');
+    if ($ast === 'expired') $page('This link has expired', '<p style="margin:0">Ask an admin to send a new one.</p>');
+    if ($ast === 'void') $page('This link no longer works', '<p style="margin:0">An admin sent a newer one, or changed who signs for Peak.</p>');
+    $ftok = substr(hash_hmac('sha256', 'ctform|adopt|' . $a['id'] . '|' . (int) $a['at'], dlKey()), 0, 24); $err = ''; $val = ['typed' => (string) $a['name'], 'title' => (string) ($a['title'] ?? '')];
+    if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
+        foreach ($val as $k => $v) if (isset($_POST[$k])) $val[$k] = (string) $_POST[$k];
+        if (!hash_equals($ftok, (string) ($_POST['ft'] ?? ''))) $page('That did not go through', '<p style="margin:0">Go back, reload the page and try again.</p>');
+        $r = ctAdopt($a['id'], $_POST + ['agree' => ''], (string) ($_POST['sig'] ?? ''));
+        if (!empty($r['ok'])) $page('Signature adopted', '<p class="ok">Done. Thank you!</p><p style="margin:0">Your signature is on file for Peak Pickleball’s sponsorship agreements. It goes on an agreement only while an admin has Automatic signature switched on, and it stops the moment they turn it off or change who signs for Peak.</p>');
+        $err = (string) ($r['why'] ?? 'That did not go through.');
+    }
+    $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
+        . '<div class="terms"><b>What this is for.</b> ' . $h(CT_ADOPT_FOR) . '</div>'
+        . '<p class="soft">Requested by ' . $h($a['by'] ?? 'an admin') . ' on ' . $h(date('F j, Y', (int) $a['at'])) . ' for ' . $h($a['email']) . '. This link works once, until ' . $h(date('F j, Y', (int) $a['exp'])) . '.</p>'
+        . '<form method="post" id="sf"><div class="two"><div><label for="ty">Your name</label><input id="ty" name="typed" maxlength="100" required autocomplete="name" value="' . $h($val['typed']) . '"></div><div><label for="ti">Your title</label><input id="ti" name="title" maxlength="100" required value="' . $h($val['title']) . '"></div></div>';
+    $page('Adopt your signature', $f . ctPadHtml($h, $nonce, $ftok, CT_ADOPT_WORDS, 'Adopt my signature')
+        . '<p class="soft" style="margin:14px 0 0">We keep your name and title, the time, your IP address, your device (the kind and the browser) and these exact words with your signature.</p>', true);
+}
 $cs = isset($q['cs']); $cid = (string) ($cs ? $q['cs'] : ($q['c'] ?? ''));
 $o = ctOpen($cid, (string) ($q['token'] ?? ''), $cs ? 'cs' : 'sign');
 if (!isset($o['c'])) { http_response_code(404); $page('That link did not work', '<p style="margin:0">Reply to the email it came in, and Peak will send you a new one.</p>' . $phone); }
@@ -60,13 +85,13 @@ if (!$D || !$ver) $page('This agreement was replaced', '<p style="margin:0">' . 
 if ($cs) {
     if ($st === 'signed') $page('Already countersigned', '<p style="margin:0">' . $h($c['company']) . '’s agreement is final.</p>' . $pdfLink($c));
     if ($st !== 'countersign') $page('Not ready to countersign', '<p style="margin:0">The sponsor has not signed this one.</p>');
-    $err = ''; $val = ['typed' => (string) ($c['csWho']['name'] ?? ''), 'title' => ''];
+    $err = ''; $val = ['typed' => (string) ($c['csWho']['name'] ?? ''), 'title' => strcasecmp((string) ($c['csWho']['name'] ?? ''), $conf['csName']) === 0 ? $conf['peakTitle'] : ''];
     $ftok = substr(hash_hmac('sha256', 'ctform|cs|' . $c['cid'], dlKey()), 0, 24);
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach ($val as $k => $v) if (isset($_POST[$k])) $val[$k] = (string) $_POST[$k];
         if (!hash_equals($ftok, (string) ($_POST['ft'] ?? ''))) $page('That did not go through', '<p style="margin:0">Go back, reload the page and try again.</p>');
         $r = ctCountersign($c['cid'], $_POST + ['agree' => ''], (string) ($_POST['sig'] ?? ''));
-        if (!empty($r['ok'])) { $c2 = ctAll()['c'][$c['cid']]; $page('Countersigned', '<p class="ok">Done. Thank you!</p><p style="margin:0">' . $h($c['company']) . '’s agreement is final. The desk shows it as Signed.</p>' . $pdfLink($c2)); }
+        if (!empty($r['ok'])) { $c2 = ctAll()['c'][$c['cid']]; $page('Countersigned', '<p class="ok">Done. Thank you!</p><p style="margin:0">' . $h($c['company']) . '’s agreement is final. The desk shows it as Signed.' . (($c2['post']['copy']['state'] ?? '') === 'sent' ? ' Their signed copy is on its way to ' . $h($c2['to']) . '.' : '') . '</p>' . $pdfLink($c2)); }
         $err = (string) ($r['why'] ?? 'That did not go through.');
     }
     $s = $c['signed'];
@@ -98,7 +123,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
             $c2 = ctAll()['c'][$c['cid']];
             if ($r['state'] === 'countersign') $page('Signed. Thank you!', '<p class="ok">Signed.</p><p style="margin:0">' . $h(ctClosedWhy('countersign')) . '</p>' . $phone);
             $page('Signed. Thank you!', '<p class="ok">Signed.</p><p style="margin:0">' . $h($c2['signed']['fields']['legal_name']) . '’s sponsorship agreement with Peak Pickleball is signed. Keep a copy:</p>' . $pdfLink($c2)
-                . '<p style="margin:14px 0 0">' . (!empty($c2['post']['copy']) && ($c2['post']['copy']['state'] ?? '') === 'sent' ? 'A copy is on its way to ' . $h($c2['to']) . '.' : 'Peak Pickleball will email you a copy.') . '</p>' . $phone);
+                . (!empty($c2['counter']['auto']) ? '<p style="margin:14px 0 0">Peak Pickleball has signed too (' . $h($c2['counter']['name']) . ', ' . $h($c2['counter']['title']) . '), so it is final.</p>' : '')
+                . '<p style="margin:14px 0 0">' . (($c2['post']['copy']['state'] ?? '') === 'sent' ? 'A copy is on its way to ' . $h($c2['to']) . '.' : 'Your copy could not be emailed just now, so download it above. Peak Pickleball will send it again.') . '</p>' . $phone);
         }
         $err = (string) ($r['why'] ?? 'That did not go through. Try again.');
     }

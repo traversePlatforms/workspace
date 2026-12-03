@@ -103,8 +103,8 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
   {sponsor.billing_email} {sponsor.website} {packages} {addons} {lines_table} {term} {start_date} {total} {first_payment} {schedule}
   {peak.legal_name} {peak.signer} {date}`. Each save is a version; each contract keeps the version it was sent with. Until Tyler's contract
   is in, version 0 is a marked PLACEHOLDER (it merges every field) and sending is refused: "Waiting on Peak's contract from Tyler." Also
-  refused while the template uses `{peak.legal_name}` with Peak's legal name blank, or `{peak.signer}` with Brandon's title blank ("[title]").
-  **Brandon signs for Peak** by default (Matthew, 30 Nov); his title is a setting.
+  refused while the template uses `{peak.legal_name}` with Peak's legal name blank, or `{peak.signer}` with the signer's title blank ("[title]").
+  Who signs for Peak is set under Peak's signature (below).
 - **Send to sign** (a proposal's block, the Proposals page, or "Send it to sign by email" at the end of the builder): the contract filled from
   the proposal and the card (name, website, phone, the contact; what was typed for that company last time), every detail editable, the
   contract and the email previewed; ONE tap of Send = one desk email (dmSend: Peak Partnerships, the seller's signature and reply address,
@@ -114,13 +114,13 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
   an optional logo: png/svg/pdf up to 5 MB, kept 0600), a typed name, a drawn signature, I agree. Kept: name, title, time, IP and device.
   The contract is filled again with what they entered; the signed PDF is made in plain PHP (`ctPdf`, `ctPngDecode`: no tools needed on the
   server). The deal becomes Signed (`signed.online`, `signed.cid`, `signed.billing`: Take payment invoices the billing email), the card moves
-  to Signed, the seller and Matthew get an alert. "Peak countersigns" (OFF; Brandon decides) sends Brandon a countersign link first.
+  to Signed, the seller and Matthew get an alert. Peak's signature (below) decides whether Peak signs too.
 - **After signing**: the signed copy (PDF link; the QuickBooks pay link when connected, else "we'll send your first invoice"; copying the seller
   and Matthew if set) and the welcome package (wording: `mail/welcome-package-DRAFT.md`). OFF behind "Send the welcome package
   automatically"; until then each is a Preview and send on the signed proposal. An email with a `[bracketed note]` never goes. Automatic ones
   go by "Peak email", so replies are Matthew's (`inViaOf`); the seller's own go to the card.
-- `php desk.php as` refuses ctsend, ctvoid, ctpost, ctset, cttplsave, cttplread, ctfile. Nothing here reads or writes the commission.
-- Files: `peak-desk-data/deals/contracts.json`, `csig-*.png`, `cpsig-*.png`, `clogo-*`, `contract-*.pdf` (0600). Tests: the "Contracts"
+- `php desk.php as` refuses ctsend, ctvoid, ctpost, ctset, cttplsave, cttplread, ctfile, ctadopt. Nothing here reads or writes the commission.
+- Files: `peak-desk-data/deals/contracts.json`, `csig-*.png`, `cpsig-*.png`, `psig-*.png`, `clogo-*`, `contract-*.pdf` (0600). Tests: the "Contracts"
   sections of `tests/desk-test.mjs` (`DESK_SIGN_BASE` points the links at the test server). Screens: `reviews/2026-11-30-sponsor-deals/contracts/`.
 - **Peak's own agreement, live 3 Dec 2026** (Matthew: "rather than sending a document we send a url that they can load it up and sign it"):
   the template is `contracts/sponsorship-agreement-DESK-TEMPLATE.txt` (the one-page agreement; optional sections 6-8 of the Word draft left
@@ -133,6 +133,22 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
   Terms version is a setting (More, Proposals); links already sent keep theirs. **Online signing live** (More, Proposals) is OFF to start:
   only Matthew's own login can Send to sign; everyone else sees "Online signing isn't switched on yet." Note: a deal of $50,000 or more
   defaults to a 25% deposit as its first payment; untick the deposit in the builder for a plain monthly first payment.
+- **Peak's signature, built 3 Dec 2026, left at None** (Matthew: "Dont set a counter signer yet, but lets build it out so we can make it
+  quick if we need it ... we can decide if they need to sign it or if i or brandon or if we can use a auto signer"). More, Proposals, card
+  "Peak's signature", admins only (`as` refuses ctset and ctadopt). Three choices: **None** (the default: the sponsor's signature alone
+  makes it final), **A person countersigns** (the person gets a one-time link after the sponsor signs; final once they sign), **Automatic
+  signature** (the person adopts a signature ONCE through their own emailed link, `/peak-sign/?adopt=`: what it is for, name, title, a
+  drawn signature, an authorization tick; kept with time, IP, device and the exact words, `psig-<id>.png` 0600; from then on it goes on each
+  agreement the moment the sponsor signs, and the PDF reads "Name, Title — signature adopted <date> and applied automatically on <date>"
+  with the adoption record). Who signs: quick picks Tyler Somogye (General Manager), Brandon Long, Matthew Sharpe (titles typed), or anyone
+  typed; that person is also `{peak.signer}` (stored as peakSigner = csName, peakTitle, csEmail). Automatic can't be picked before the
+  signer has adopted; changing the signer or switching Automatic off voids the adoption (they adopt again).
+  **Tomorrow's clicks** (More, Proposals, Peak's signature): person = tap the name (type the title if blank), pick "A person countersigns",
+  Save. Automatic = tap the name, Save, "Email the link to adopt a signature" (they open it and adopt), then pick "Automatic signature",
+  Save. None = pick None, Save.
+- **The signed copy always goes** (3 Dec 2026, Matthew): once a contract is final (sponsor only, after the countersign, or with the
+  automatic signature) the signer gets the signed copy by email automatically (Peak Partnerships; the pay link when QuickBooks is
+  connected). The welcome package keeps its own switch.
 
 ## Hiring: candidates and their interviews (built 2026-12-01)
 

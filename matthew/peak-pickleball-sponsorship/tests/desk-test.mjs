@@ -2178,7 +2178,7 @@ try {
     /* who may */
     for (const [cl, nm] of [[drs, 'research'], [dex, 'expo'], [cc, 'Claude Check']]) ok((await cl('ctsend', { did: did1, v: 1, fields: F1 }))._status === 403, 'Send to sign refused for ' + nm);
     ok((await cc('ctprep', { did: did1 })).ok, 'Claude Check may look at the preview');
-    for (const act of ['ctsend', 'ctvoid', 'ctpost', 'ctset', 'cttplsave', 'cttplread', 'ctfile']) { const z = await asC('Test Seller', act, { did: did1 }); ok(z.code === 3 && /^REFUSED: /.test(z.out), 'as (J.A.R.V.I.S.): ' + act + ' is refused'); }
+    for (const act of ['ctsend', 'ctvoid', 'ctpost', 'ctset', 'cttplsave', 'cttplread', 'ctfile', 'ctadopt']) { const z = await asC('Test Seller', act, { did: did1 }); ok(z.code === 3 && /^REFUSED: /.test(z.out), 'as (J.A.R.V.I.S.): ' + act + ' is refused'); }
     ok((await b('ctsend', { did: did1, v: 1, fields: { ...F1, email: 'nope' } }))._status === 400, 'no signer email, no send');
     /* one tap, one email */
     g0 = GM.sent.length; r = await b('ctsend', { did: did1, v: 1, fields: F1 });
@@ -2208,7 +2208,7 @@ try {
     ok(!(await b('data')).sponsor.deals.find((d) => d.did === did1).signed, 'none of those signed anything');
     g0 = GM.sent.length; const t0 = Math.floor(Date.now() / 1000);
     x1 = await post(link1, good, { data: Buffer.from('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'), type: 'image/svg+xml', name: 'fox-logo.svg' });
-    ok(/Signed\./.test(x1.t) && /Download the signed agreement \(PDF\)/.test(x1.t) && /Peak Pickleball will email you a copy/.test(x1.t), 'signed: the thank-you page with the signed PDF (and “Peak will email you a copy”, the automatic email being off)');
+    ok(/Signed\./.test(x1.t) && /Download the signed agreement \(PDF\)/.test(x1.t) && /A copy is on its way to /.test(x1.t) && !/Peak Pickleball has signed too/.test(x1.t), 'signed: the thank-you page with the signed PDF, and “A copy is on its way” (3 Dec: the signed copy always goes)');
     const CJ = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')), S1 = CJ.c[cid1].signed;
     ok(CJ.c[cid1].state === 'signed' && S1.typed === 'Dana Q. Fox' && S1.fields.signer_title === 'Owner' && S1.ip === '127.0.0.1' && /iPhone/.test(S1.ua) && S1.device === 'iPhone, Safari' && S1.at >= t0 && S1.fields.address === '44 Oak Ave, Colorado Springs, CO 80918', 'kept: the name as typed, the title, the time, the IP address and the device, and the details they entered');
     ok(S1.text.includes('Fox Dental LLC of 44 Oak Ave, Colorado Springs, CO 80918') && !S1.text.includes('12 Pine St'), 'the contract is filled again with what they entered (their new address)');
@@ -2219,7 +2219,9 @@ try {
     DB = await b('data'); const Ds = DB.sponsor.deals.find((d) => d.did === did1), Rs = DB.sponsor.recs.find((x) => x.id === C1.id);
     ok(Ds.status === 'signed' && Ds.signed.online === 1 && Ds.signed.cid === cid1 && Ds.signed.name === 'Dana Q. Fox' && Ds.signed.billing === 'billing@foxdental.example' && Ds.signed.peakBy === 'Test Seller' && Rs.stage === 'signed' && Rs.owner === 'Test Seller', 'the proposal is Signed (the same record the tablet makes) and the card moves to Signed, owned by the seller who sent it');
     const AL = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')); ok(AL.q.some((q) => q.k === 'ct-signed:' + cid1 && q.who === 'Matthew Sharpe' && /Signed online: /.test(q.text)), 'Matthew gets an alert (and the seller, on a device with alerts on)');
-    ok(GM.sent.length === g0, 'with the automatic switch off nothing is emailed when they sign: not the copy, not the welcome package');
+    { const S0 = GM.sent.slice(g0).map(mimeParts); ok(S0.length === 1 && S0[0].subject === 'Your signed Peak Pickleball sponsorship agreement' && S0[0].to.includes(F1.email) && S0[0].text.includes('?pdf=' + cid1) && /connect\.intuit\.com/.test(S0[0].text) && /Peak Partnerships/.test(S0[0].text),
+      'with the welcome switch off, signing sends exactly one email: the signed copy (PDF link and pay link, from Peak Partnerships), never the welcome package (3 Dec: the copy always goes)'); }
+    ok(JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cid1].sigMode === 'none' && !(await b('data')).sponsor.contracts.find((c) => c.cid === cid1).counter, 'Peak’s signature None (the default): the sponsor’s signature alone makes it final');
     pg = await fetch(link1); html = await pg.text(); ok(/already signed/.test(html) && !/<canvas/.test(html), 'the link again: already signed, nothing to sign');
     x1 = await post(link1, good); ok(/already signed/.test(x1.t), 'and posting again signs nothing');
     /* the desk's files */
@@ -2232,13 +2234,11 @@ try {
     g0 = GM.sent.length; r = await b('ctpost', { cid: cid1, what: 'welcome' }); ok(r._status === 409 && /still has \[/.test(r.error) && GM.sent.length === g0, 'the welcome package will not go while it has a [placeholder] in it');
     await a('ctset', { ccMatthew: 'matthew.copy@example.com' });
     W = await b('ctpost', { cid: cid1, what: 'copy', preview: true }); const pdfLink = (W.text.match(/https?:\/\/\S+\?pdf=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
-    ok(W.ok && W.subject === 'Your signed Peak Pickleball sponsorship agreement' && pdfLink && W.cc.includes('matthew.copy@example.com') && /goes here/.test(W.text) && !W.hole, 'the signed copy’s preview: the PDF link, Matthew copied, where the QuickBooks pay link goes');
+    ok(W.ok && W.subject === 'Your signed Peak Pickleball sponsorship agreement' && pdfLink && W.cc.includes('matthew.copy@example.com') && /connect\.intuit\.com/.test(W.text) && !W.hole && W.done && W.done.state === 'sent', 'the signed copy’s preview: the PDF link, Matthew copied, the pay link, and that it went already');
     const pr = await fetch(pdfLink); ok(pr.status === 200 && pr.headers.get('content-type') === 'application/pdf' && Buffer.from(await pr.arrayBuffer()).subarray(0, 5).toString() === '%PDF-', 'the sponsor’s PDF link opens the signed PDF without a sign-in');
     ok((await fetch(pdfLink.replace(/token=[0-9a-f]+/, 'token=' + 'a'.repeat(32)))).status === 404, 'a wrong PDF token is Not found');
-    g0 = GM.sent.length; const nInv = Object.keys(QB.invoices).length; r = await b('ctpost', { cid: cid1, what: 'copy' }); const M2 = GM.sent[GM.sent.length - 1] || '', M2p = mimeParts(M2);
-    ok(r.ok && r.state === 'sent' && GM.sent.length === g0 + 1 && /^Cc: .*matthew\.copy@example\.com/m.test(M2) && M2p.text.includes('?pdf=' + cid1) && /connect\.intuit\.com/.test(M2p.text) && Object.keys(QB.invoices).length === nInv + 1, 'Send the signed copy (by hand): one email, Matthew copied, the PDF link and the QuickBooks pay link (the invoice made as it went)');
-    ok(QB.invoices[Object.keys(QB.invoices).pop()].BillEmail.Address === 'billing@foxdental.example', 'the invoice goes to the billing email they gave');
-    r = await b('ctpost', { cid: cid1, what: 'copy' }); ok(r.dup && GM.sent.length === g0 + 1, 'a second tap sends nothing (once)');
+    ok(QB.invoices[Object.keys(QB.invoices).pop()].BillEmail.Address === 'billing@foxdental.example', 'the invoice (made as the automatic copy went) goes to the billing email they gave');
+    g0 = GM.sent.length; r = await b('ctpost', { cid: cid1, what: 'copy' }); ok(r.dup && GM.sent.length === g0, 'tapping Send on the copy after it went sends nothing (once)');
     /* the automatic switch: the welcome email once, on signing */
     const WW = { subject: 'Welcome to Peak, {company}', body: 'Hi {first},\n\nThank you. You have:\n{bought}\n{logo_line}\n{invoice_line}\n{perks_line}\nThanks,', perks: 'Your member deal code comes next week.' };
     ok((await a('ctset', { welcome: { ...WW, body: 'Hi {name}' } }))._status === 400, 'an unknown welcome field is refused');
@@ -2278,8 +2278,69 @@ try {
     const csl = csMail.body.match(/https?:\/\/\S+\?cs=\S+/)[0]; html = await (await fetch(csl)).text();
     x1 = await post(csl, { typed: 'Brandon Long', title: 'Partnerships Director', agree: '1', sig: SIG, ft: ft(html) });
     const D4 = (await b('data')).sponsor.deals.find((d) => d.did === did4);
-    ok(/Countersigned/.test(x1.t) && D4.status === 'signed' && D4.signed.counter.name === 'Brandon Long' && execFileSync('pdftotext', [join(DDc, 'contract-' + cid4 + '.pdf'), '-'], { encoding: 'utf8' }).includes('For Peak Pickleball'), 'Brandon countersigns: final, Signed, and the PDF carries both signatures');
+    ok(/Countersigned/.test(x1.t) && /signed copy is on its way/.test(x1.t) && D4.status === 'signed' && D4.signed.counter.name === 'Brandon Long' && execFileSync('pdftotext', [join(DDc, 'contract-' + cid4 + '.pdf'), '-'], { encoding: 'utf8' }).includes('For Peak Pickleball'), 'Brandon countersigns: final, Signed, and the PDF carries both signatures');
     ok((await a('ctset', { countersign: false })).ok && !(await b('data')).ctConf.countersign, 'countersign off again (its default)');
+    /* 3 Dec 2026: Peak's signature, three choices (None, A person countersigns, Automatic signature adopted once); refusals; void on change */
+    {
+      const used = new Set([C1, C2, C3, C4].map((x) => x.id)); const freeRec = async () => { const R = (await b('data')).sponsor.recs.find((x) => !used.has(x.id) && !LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner && !x.next && !(x.people || []).some((p) => p.email)); used.add(R.id); await b('contact', { world: 'sponsor', id: R.id, name: 'Sam Reed', role: 'Owner', email: 'sam.' + R.id.slice(-6).toLowerCase() + '@example.com' }); return R; };
+      const FS = { address: '5 Ash St', billing_email: 'ap.sig@example.com', phone: '7195550177' };
+      const sendSign = async (C) => { const d = await mk(C), P0 = await b('ctprep', { did: d }); const z = await b('ctsend', { did: d, v: 1, fields: { ...P0.fields, ...FS } }); const L = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+        const h0 = await (await fetch(L)).text(), g1 = GM.sent.length, nf0 = lines('notify-out.jsonl').length; const y = await post(L, { ...P0.fields, ...FS, typed: 'Sam Reed', agree: '1', terms: '1', sig: SIG, ft: ft(h0) });
+        return { did: d, cid: z.cid, P: P0, y, mails: GM.sent.slice(g1).map(mimeParts), notes: lines('notify-out.jsonl').slice(nf0).map((l) => JSON.parse(l)) }; };
+      const TY = { signerName: 'Tyler Somogye', signerTitle: 'General Manager', signerEmail: 'tylersomogye@peakpickleball.us' };
+      let K = (await a('data')).ctConf; ok(K.sigMode === 'none' && K.people.length === 3 && K.people[0].email === 'tylersomogye@peakpickleball.us' && K.people[1].name === 'Brandon Long' && K.people[1].title === '' && K.people[2].email === 'matthewsharpe@peakpickleball.us' && K.adopt === null && !K.adoptOk && /automatically when a sponsor signs/.test(K.adoptFor), 'Peak’s signature starts at None; quick picks Tyler (General Manager), Brandon and Matthew (titles typed); nobody has adopted');
+      ok(!('people' in (await b('data')).ctConf) && (await b('data')).ctConf.sigMode === 'none', 'a seller sees the mode, not the settings');
+      ok((await b('ctset', { sigMode: 'person' }))._status === 403 && (await b('ctadopt', {}))._status === 403 && (await cc('ctadopt', {}))._status === 403, 'only an admin changes Peak’s signature or emails the adoption link (not a seller, not Claude Check)');
+      ok((await a('ctset', { sigMode: 'sometimes' }))._status === 400, 'an unknown choice is refused');
+      /* a person countersigns, picked as Tyler: {peak.signer} is Tyler, the link goes to Tyler, the page has his title in */
+      ok((await a('ctset', { sigMode: 'person', ...TY })).ok, 'an admin picks A person countersigns, with Tyler');
+      K = (await a('data')).ctConf; ok(K.sigMode === 'person' && K.countersign && K.peakSigner === 'Tyler Somogye' && K.csName === 'Tyler Somogye' && K.csEmail === 'tylersomogye@peakpickleball.us' && K.peakTitle === 'General Manager' && K.signer.email === 'tylersomogye@peakpickleball.us', 'the person picked is both the countersigner and {peak.signer}');
+      const C6 = await freeRec(), X6 = await sendSign(C6);
+      ok(X6.P.text.includes('Signed for Peak: Tyler Somogye, General Manager'), 'the contract names who will sign for Peak: Tyler Somogye, General Manager');
+      const cs6 = X6.notes.find((m) => /Countersign/.test(m.subject)); ok(/Peak countersigns next/.test(X6.y.t) && cs6 && cs6.to === 'tylersomogye@peakpickleball.us' && X6.mails.length === 0, 'the sponsor signs: the countersign link goes to Tyler, and no copy yet (it is not final)');
+      const csl6 = cs6.body.match(/https?:\/\/\S+\?cs=\S+/)[0], h6 = await (await fetch(csl6)).text(); ok(/name="title"[^>]*value="General Manager"/.test(h6) && /name="typed"[^>]*value="Tyler Somogye"/.test(h6), 'the countersign page has his name and title in');
+      const g6 = GM.sent.length, y6 = await post(csl6, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, ft: ft(h6) }); const m6 = GM.sent.slice(g6).map(mimeParts);
+      ok(/Countersigned/.test(y6.t) && (await b('data')).sponsor.deals.find((d) => d.did === X6.did).signed.counter.name === 'Tyler Somogye' && m6.length === 1 && m6[0].subject === 'Your signed Peak Pickleball sponsorship agreement', 'Tyler countersigns: final, and the sponsor’s signed copy goes at once');
+      /* automatic: refused before adoption */
+      let z = await a('ctset', { sigMode: 'auto' }); ok(z._status === 400 && /Tyler Somogye has not adopted a signature yet/.test(z.error) && (await a('data')).ctConf.sigMode === 'person', 'Automatic signature is refused until Tyler has adopted a signature (a clear message), and nothing changes');
+      ok((await asC('Test Admin', 'ctadopt', {})).code === 3, 'as (J.A.R.V.I.S.): the adoption link is refused');
+      /* the adoption link */
+      let nf = lines('notify-out.jsonl').length; z = await a('ctadopt', {}); const am = lines('notify-out.jsonl').slice(nf).map((l) => JSON.parse(l));
+      ok(z.ok && z.to === 'tylersomogye@peakpickleball.us' && am.length === 1 && am[0].to === 'tylersomogye@peakpickleball.us' && /Adopt your signature/.test(am[0].subject) && /automatically when a sponsor signs, until an admin turns this off/.test(am[0].body) && /\?adopt=a[0-9a-f]{10}&token=[0-9a-f]{32}/.test(am[0].body), 'Email the link: one email to Tyler only, saying what it is for, with his one-time link');
+      ok((await a('data')).ctConf.adopt.state === 'asked' && !(await a('data')).ctConf.adoptOk && !JSON.stringify((await a('data')).ctConf.adopt).includes('token'), 'the desk shows the link waiting (no token on the page)');
+      const al = am[0].body.match(/https?:\/\/\S+\?adopt=\S+/)[0]; let ah = await (await fetch(al));
+      const aht = await ah.text(); ok(ah.status === 200 && aht.includes('Your signature will be placed on Peak Pickleball sponsorship agreements automatically when a sponsor signs, until an admin turns this off.') && /<canvas id="pad"/.test(aht) && /name="title"[^>]*value="General Manager"/.test(aht) && aht.includes('I authorize Peak Pickleball'), 'the adoption page: what it is for, name and title, the signature box, the authorization words');
+      ok((await fetch(al.replace(/token=[0-9a-f]+/, 'token=' + '0'.repeat(32)))).status === 404, 'a wrong adoption token: 404');
+      let y = await post(al, { typed: 'Tyler Somogye', title: 'General Manager', sig: SIG, ft: ft(aht) }); ok(/Tick the box to authorize/.test(y.t), 'no authorization tick, not adopted');
+      y = await post(al, { typed: 'Tyler Somogye', title: '', agree: '1', sig: SIG, ft: ft(aht) }); ok(/Type your name and title/.test(y.t), 'no title, not adopted');
+      y = await post(al, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, ft: ft(aht) }); ok(/Signature adopted/.test(y.t), 'adopted');
+      let SJ = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).set.adopt;
+      ok(SJ.state === 'adopted' && SJ.adopted.typed === 'Tyler Somogye' && SJ.adopted.title === 'General Manager' && SJ.adopted.ip === '127.0.0.1' && SJ.adopted.device === 'iPhone, Safari' && SJ.adopted.at > 0 && /^I adopt the signature drawn above/.test(SJ.adopted.words) && /until an admin turns this off/.test(SJ.adopted.for) && modeC(join(DDc, SJ.adopted.sig)) === '600', 'kept: name, title, time, IP, device, the exact authorization words; the signature PNG 0600');
+      ok(/already/.test(await (await fetch(al)).text()), 'the link again: adopted already');
+      /* automatic on: final the moment the sponsor signs */
+      ok((await a('ctset', { sigMode: 'auto' })).ok && (await a('data')).ctConf.sigMode === 'auto' && (await a('data')).ctConf.adoptOk, 'with the adoption in, an admin picks Automatic signature');
+      const C7 = await freeRec(), X7 = await sendSign(C7); const CJ7 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[X7.cid], D7 = (await b('data')).sponsor.deals.find((d) => d.did === X7.did);
+      ok(/Peak Pickleball has signed too \(Tyler Somogye, General Manager\)/.test(X7.y.t) && /A copy is on its way/.test(X7.y.t) && CJ7.state === 'signed' && CJ7.counter.auto === 1 && D7.status === 'signed' && D7.signed.counter.auto === 1 && !X7.notes.some((m) => /Countersign/.test(m.subject)), 'the sponsor signs: Peak’s adopted signature goes on at once, the deal is final (Signed), no countersign email');
+      ok(X7.mails.length === 1 && X7.mails[0].subject === 'Your signed Peak Pickleball sponsorship agreement', 'and the signer gets their signed copy');
+      ok(modeC(join(DDc, 'cpsig-' + X7.cid + '.png')) === '600' && readFileSync(join(DDc, 'cpsig-' + X7.cid + '.png')).equals(readFileSync(join(DDc, SJ.adopted.sig))), 'its own copy of the adopted signature (0600)');
+      const PT7 = execFileSync('pdftotext', [join(DDc, 'contract-' + X7.cid + '.pdf'), '-'], { encoding: 'utf8' }).replace(/\s+/g, ' '), dL = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Denver' });
+      ok(PT7.includes('For Peak Pickleball') && PT7.includes('Tyler Somogye, General Manager — signature adopted ' + dL(SJ.adopted.at) + ' and applied automatically on ' + dL(CJ7.counter.at)) && PT7.includes('Adoption record ' + SJ.id) && PT7.includes('tylersomogye@peakpickleball.us') && PT7.includes('I adopt the signature drawn above'), 'the PDF’s Peak block: name, title, adopted on, applied automatically on, and the adoption record');
+      ok((await b('data')).sponsor.contracts.find((c) => c.cid === X7.cid).counter.auto === true, 'the desk shows it signed for Peak automatically');
+      /* changing the signer while automatic is on is refused (nothing changes); turning it off voids the adoption */
+      z = await a('ctset', { sigMode: 'auto', signerName: 'Brandon Long', signerTitle: '', signerEmail: 'brandonlong@peakpickleball.us' }); K = (await a('data')).ctConf;
+      ok(z._status === 400 && /Brandon Long has not adopted/.test(z.error) && K.sigMode === 'auto' && K.adoptOk && K.csName === 'Tyler Somogye', 'picking Brandon with Automatic still on is refused: he has not adopted (Tyler’s stays, nothing changes)');
+      ok((await a('ctset', { sigMode: 'none' })).ok && (K = (await a('data')).ctConf).sigMode === 'none' && K.adopt.state === 'void' && /turned off/.test(K.adopt.void.why) && !K.adoptOk, 'switching Automatic off voids the adoption');
+      ok((await a('ctset', { sigMode: 'auto' }))._status === 400, 'and Automatic is refused again until he adopts again');
+      { const C8 = await freeRec(), X8 = await sendSign(C8), CJ8 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[X8.cid]; ok(CJ8.state === 'signed' && !CJ8.counter && X8.mails.length === 1 && !/Peak Pickleball has signed too/.test(X8.y.t), 'back at None: the sponsor alone, no Peak signature, the copy goes'); }
+      /* re-adopt, then change the signer (no mode sent): voided and back to None */
+      nf = lines('notify-out.jsonl').length; await a('ctadopt', {}); const al2 = lines('notify-out.jsonl').slice(nf).map((l) => JSON.parse(l))[0].body.match(/https?:\/\/\S+\?adopt=\S+/)[0];
+      { const o = await fetch(al), ot = await o.text(); ok(o.status === 404 && !/<canvas/.test(ot), 'a new link replaces the old one: the old adoption link no longer works'); }
+      const ah2 = await (await fetch(al2)).text(); await post(al2, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, ft: ft(ah2) });
+      ok((await a('ctset', { sigMode: 'auto' })).ok, 're-adopted: Automatic again');
+      ok((await a('ctset', { signerName: 'Matthew Sharpe', signerTitle: 'Partner', signerEmail: 'matthewsharpe@peakpickleball.us' })).ok && (K = (await a('data')).ctConf).sigMode === 'none' && K.adopt.state === 'void' && /who signs for Peak changed/.test(K.adopt.void.why) && K.peakSigner === 'Matthew Sharpe', 'changing who signs voids the adoption and Automatic falls back to None');
+      ok((await a('ctset', { signerEmail: 'not an email' }))._status === 400, 'a signer email that is not an email is refused');
+      ok((await a('ctset', { sigMode: 'none', signerName: 'Brandon Long', signerTitle: 'Partnerships Director', signerEmail: 'brandonlong@peakpickleball.us' })).ok, 'back to None with Brandon (as the rest of these checks expect)');
+    }
     /* 3 Dec 2026: Peak's own agreement (contracts/sponsorship-agreement-DESK-TEMPLATE.txt) and a simple deal like Castle Rock's: $3,000 a month for
        24 months, a $1,500 deposit already in, the rest of the first month invoiced on signing; the Terms link, the second tick, the Terms
        version kept per contract */
@@ -2813,7 +2874,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-02.4' && old !== pg, 'the build stamp is 2026-12-02.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-03.2' && old !== pg, 'the build stamp is 2026-12-03.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -3875,7 +3936,7 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: ORIGIN + '/#card/sponsor/' + C3.id }); await waitFor(`!!document.querySelector('.detail .propsec')`, 'the card again');
     await js(`(()=>{[...document.querySelectorAll('.detail .dline .dlt[aria-expanded="false"]')].forEach(b=>b.click());return 1})()`); await sleep(300);
-    ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline[data-ct="signed"]');return !!l&&/Signed online by Dana Fox/.test(l.textContent)&&!!l.querySelector('[data-act="ctpdf"]')&&l.querySelectorAll('.ctprow[data-state="none"]').length===2&&/automatic sending is off/.test(l.textContent)})()`), 'the signed proposal: Signed online, the PDF, and the signed copy and the welcome package not sent (automatic sending is off), each with Preview and send');
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline[data-ct="signed"]');return !!l&&/Signed online by Dana Fox/.test(l.textContent)&&!!l.querySelector('[data-act="ctpdf"]')&&l.querySelector('.ctprow[data-post="copy"]').getAttribute('data-state')==='sent'&&l.querySelector('.ctprow[data-post="welcome"]').getAttribute('data-state')==='none'&&/automatic sending is off/.test(l.textContent)})()`), 'the signed proposal: Signed online, the PDF, the signed copy sent (always, 3 Dec), the welcome package not sent (automatic sending is off) with Preview and send');
     await js(`document.querySelector('.detail .dealblk[data-did="${did3}"] .ctline').scrollIntoView({block:'center'})`); await sleep(200); await shotC('signed-proposal-after-signing.png');
     await click(`.detail .dealblk[data-did="${did3}"] [data-act="ctpost-welcome"]`, 300);
     ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.ctpostsh[data-what="welcome"]');return !!s&&/Welcome to Peak Pickleball/.test(s.textContent)&&!!s.querySelector('.cthole')&&s.querySelector('[data-act="ctpostgo"]').disabled})()`, 8000), 'the welcome package’s preview: the words, the [placeholders] it still has, Send greyed until they are filled');
@@ -3885,6 +3946,8 @@ try {
     ok(await jsUntil(`!!document.querySelector('[data-set="cttpl"] .cttplin')&&!!document.querySelector('[data-set="ctafter"] [data-set="ctauto"]')&&!document.querySelector('[data-set="ctafter"] [data-set="ctauto"]').checked&&document.querySelector('[data-set="peaktitle"]').value==='Partnerships Director'`), 'More, Proposals: the agreement (upload, fields, versions, Brandon’s title) and After signing (the automatic switch off)');
     await js(`document.querySelector('[data-set="cttpl"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-agreement.png');
     await js(`document.querySelector('[data-set="ctafter"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-after-signing.png');
+    ok(await jsUntil(`(function(){var c=document.querySelector('[data-set="ctsig"]');return !!c&&c.querySelectorAll('input[name="ctsigmode"]').length===3&&c.querySelector('[data-sig="none"]').checked&&c.querySelectorAll('[data-pick]').length===3&&!!c.querySelector('[data-act="ctadopt"]')&&/Only the sponsor signs/.test(c.textContent)&&/adopts a signature once/.test(c.textContent)&&/gets an email link to sign for Peak/.test(c.textContent)})()`), 'More, Proposals: Peak’s signature, three choices each in one line (None picked), quick picks for Tyler, Brandon and Matthew, and the adoption link button');
+    await js(`document.querySelector('[data-set="ctsig"]').scrollIntoView({block:'start'})`); await sleep(200); await shotC('settings-peak-signature.png');
     await a('del', { id: C3.id }); await a('dmset', { on: false }); await signAs(SELLER, 'the seller again');
   }
   /* ---- the close order on the screen (2026-12-01): Add a company with the contact and the business owner; a proposal's three steps (Take
