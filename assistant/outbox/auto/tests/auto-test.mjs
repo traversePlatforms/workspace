@@ -113,7 +113,7 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
   mk('traverse-shared/clients/clients.log', jl([{ what: 'mail', subject: 'Finish setting up your Traverse', ok: true, stage: 'sent', at: at(16, 10, 5) }, { what: 'mail', subject: 'Traverse: new sign-up', ok: true, at: at(16, 10, 5) }]));
   const md5 = d => spawnSync('bash', ['-c', 'cd "' + R + '" && find sixfold-data traverse-shared traverse-c1a2b3c4d-data -type f -exec md5sum {} + | sort']).stdout.toString();
   const before = md5();
-  const cli = (...x) => spawnSync('php', [path.join(AUTO, 'cli.php'), ...x], { env: { ...process.env, OUTBOX_NOW: NOW } });
+  const cli = (...x) => spawnSync('php', [path.join(AUTO, 'cli.php'), ...x], { env: { ...process.env, HOME: R, OUTBOX_NOW: NOW } });
   ok(cli('connect', 'aeration365', 'sixfold-app').status === 0 && cli('connect', 'traverse', 'traverse-app').status === 0, 'connect: Sixfold 365 and Traverse to their app connectors');
   const pw = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'aeration365', 'workspace.json'), 'utf8'));
   ok(pw.on === true && pw.sending.on === false && pw.connector.type === 'sixfold-app', 'connected: the shadow runs, sending stays off');
@@ -143,7 +143,7 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
   ok(ts.rows.some(r => r.a === 'trial-onboarding' && r.p === 'tc-c1a2b3c4d'), 'Traverse: the trial onboarding works out its next email for the new client');
   /* Peak: an incremental connector, merged */
   ok(cli('connect', 'peak', 'courtreserve', 'every 10 minutes (the cloud computer)').status === 0, 'connect: Peak to CourtReserve');
-  const ing = (o) => spawnSync('php', [path.join(AUTO, 'cli.php'), 'ingest', 'peak', 'courtreserve'], { input: JSON.stringify(o), env: { ...process.env, OUTBOX_NOW: NOW } });
+  const ing = (o) => spawnSync('php', [path.join(AUTO, 'cli.php'), 'ingest', 'peak', 'courtreserve'], { input: JSON.stringify(o), env: { ...process.env, HOME: R, OUTBOX_NOW: NOW } });
   ok(ing({ people: [{ id: 'cr-1', email: 'pat@example.com', first_name: 'Pat', email_ok: true, checkins: ['2026-11-15T17:00:00', '2026-11-16T17:00:00'], checkins_before: 0 }], compare: [], suppress: [{ p: 'cr-9', why: 'bounced in Patch' }] }).status === 0, 'Peak: facts in');
   ok(ing({ people: [{ id: 'cr-1', email: '', first_name: '', email_ok: false, checkins: ['2026-11-17T09:00:00'] }] }).status === 0, 'Peak: a known person sent again without their details');
   const pf = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people;
@@ -174,7 +174,7 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
     { id: 'cr-121', email: 'oz@example.com', first_name: 'Oz', email_ok: true, created: '2026-01-01T10:00:00', plan: { name: 'Peak Drop In', paid: false, start: '2026-11-17T08:00:00' } }] }).status === 0
     && ing({ people: [{ id: 'cr-120', email: 'nia@example.com', first_name: 'Nia', email_ok: true, bookings: [{ ...ppuB, name: '' }] }] }).status === 0
     && JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people.find(x => x.id === 'cr-120').bookings.filter(b => b.start === '2026-11-18T18:00:00').length === 1, 'Peak: a class booking that comes in again is merged into one (its name kept)');
-  const sup = (kind, csv) => spawnSync('php', [path.join(AUTO, 'cli.php'), 'supimport', 'peak', kind, 'Patch export 1 Dec 2026'], { input: csv, env: { ...process.env, OUTBOX_NOW: NOW } });
+  const sup = (kind, csv) => spawnSync('php', [path.join(AUTO, 'cli.php'), 'supimport', 'peak', kind, 'Patch export 1 Dec 2026'], { input: csv, env: { ...process.env, HOME: R, OUTBOX_NOW: NOW } });
   const se = sup('email', 'email,reason,first_seen,last_seen,patch_contact_id\nbo@example.com,unsubscribed,2025-05-01,2025-05-02,p1\ngone@example.com,bounced,2025-06-01,2025-06-01,p2\n');
   ok(se.status === 0 && /2 read, 2 added/.test(se.stdout) && !/bo@|gone@/.test(se.stdout + se.stderr), 'supimport (email): counts only on the screen: ' + se.stdout.toString().trim());
   const ss = sup('sms', 'phone,reason,first_seen,last_seen,patch_contact_id\n+17195550123,replied STOP,2025-03-01,2025-03-01,p3\n');
@@ -212,14 +212,16 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
 }
 
 /* ---- the engine, the email and the sender (PHP) */
-const eng = spawnSync('php', [path.join(HERE, 'engine-test.php'), path.join(AUTO, 'lib.php')], { env: { ...process.env, OA_DATA: path.join(R, 'engine-data'), OUTBOX_NOW: String(Math.floor(Date.UTC(2026, 10, 17, 22) / 1000)) } });
+const eng = spawnSync('php', [path.join(HERE, 'engine-test.php'), path.join(AUTO, 'lib.php')], { env: { ...process.env, HOME: R, OA_DATA: path.join(R, 'engine-data'), OUTBOX_NOW: String(Math.floor(Date.UTC(2026, 10, 17, 22) / 1000)) } });
 const el = eng.stdout.toString().split('\n'); for (const l of el) { if (l.startsWith('ok ')) pass++; if (l.startsWith('FAIL ')) { failN++; console.log('FAIL (engine):', l.slice(5)); } }
 ok(eng.status === 0, 'engine-test.php: ' + el.filter(Boolean).pop() + ' ' + eng.stderr);
 
 /* ---- nothing in the build can reach the network: no curl, sockets, mail() or http reads */
 for (const f of fs.readdirSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'public')).filter(f => f.endsWith('.php'))) {
   const s = fs.readFileSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'public', f), 'utf8');
-  ok(!/curl_|fsockopen|stream_socket_client|\bmail\s*\(|file_get_contents\(\s*['"]https?:|stream_context_create/.test(s), f + ': no network call anywhere');
+  /* 3 Dec 2026: the one exception is ses-events.php's oaSnsGet, a GET to Amazon's SNS only (signing certificate, subscribe link) */
+  const t = f === 'ses-events.php' ? s.replace(/function oaSnsGet\([^]*?\n\}/, m => /oaSnsHostOk\(\$url\)/.test(m) ? '' : m) : s;
+  ok(!/curl_|fsockopen|stream_socket_client|\bmail\s*\(|file_get_contents\(\s*['"]https?:|stream_context_create/.test(t), f + ': no network call anywhere' + (f === 'ses-events.php' ? ' (but the SNS-only reader)' : ''));
 }
 const cr = fs.readFileSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'connectors', 'courtreserve.mjs'), 'utf8');
 ok(!/method:\s*['"](POST|PUT|PATCH|DELETE)/i.test(cr) && /getJson/.test(cr), 'the CourtReserve connector only uses the GET helper');
@@ -276,7 +278,7 @@ ok(!/method:\s*['"](POST|PUT|PATCH|DELETE)/i.test(cr) && /getJson/.test(cr), 'th
 }
 
 /* ---- the server */
-const srv = spawn('php', ['-S', '127.0.0.1:' + PORT, '-t', PUB], { stdio: 'ignore', env: { ...process.env, OA_FAKE_SENDER: '' } });
+const srv = spawn('php', ['-S', '127.0.0.1:' + PORT, '-t', PUB], { stdio: 'ignore', env: { ...process.env, HOME: R, OA_FAKE_SENDER: '' } });
 let jar = '', ujar = '';
 const call = async (action, body, get = {}, cookie = jar, extra = {}) => {
   const r = await fetch(BASE + 'api.php?' + new URLSearchParams({ action, ...get }), body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-OB': '1', Cookie: cookie, ...extra }, body: JSON.stringify(body) } : { headers: { Cookie: cookie } });

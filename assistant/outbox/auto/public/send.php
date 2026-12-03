@@ -107,7 +107,8 @@ function oaSigV4(string $method, string $url, array $headers, string $payload, s
 function oaSesRequest(array $W, string $mime, array $key, string $to, int $ts): array {
     $S = $W['sending']; $region = (string) ($key['region'] !== '' ? $key['region'] : $S['region']); $host = 'email.' . $region . '.amazonaws.com';
     $body = ['FromEmailAddress' => (string) $S['fromEmail'], 'Destination' => ['ToAddresses' => [$to]], 'Content' => ['Raw' => ['Data' => base64_encode($mime)]]];
-    if ((string) $S['configurationSet'] !== '') $body['ConfigurationSetName'] = (string) $S['configurationSet'];
+    $body['ConfigurationSetName'] = (string) $S['configurationSet'] !== '' ? (string) $S['configurationSet'] : OA_SES_CONFIG_SET;   /* bounce + complaint events (3 Dec 2026) */
+    $body['EmailTags'] = [['Name' => 'ws', 'Value' => (string) $W['id']]];   /* the event names the workspace it came from */
     $json = (string) json_encode($body, JSON_UNESCAPED_SLASHES); $amz = gmdate('Ymd\THis\Z', $ts); $url = 'https://' . $host . '/v2/email/outbound-emails';
     $hd = ['Content-Type' => 'application/json', 'Host' => $host, 'X-Amz-Date' => $amz, 'X-Amz-Content-Sha256' => hash('sha256', $json)];
     $hd['Authorization'] = oaSigV4('POST', $url, $hd, $json, $key['id'], $key['secret'], $region, 'ses', $amz);
@@ -134,3 +135,66 @@ function oaSendView(array $W, ?array $u): array {
             ['name' => 'MAIL FROM', 'what' => 'MX and SPF TXT on ' . ((string) $S['mailFrom'] !== '' ? $S['mailFrom'] : 'bounce.' . $S['domain']), 'state' => 'not checked'],
             ['name' => 'DMARC', 'what' => '_dmarc on the root domain (p=none to start)', 'state' => 'not checked']]];
 }
+
+/* ================================================================ bounces and complaints back from Amazon (3 Dec 2026)
+ * SES -> SNS topic -> ses-events.php. Each message is checked against Amazon's signature and our own topic; a hard bounce or a complaint
+ * puts the address on that workspace's suppression list (any "no" wins, nobody is taken off). A soft bounce is only logged. The workspace
+ * comes from the "ws" tag oaSesRequest() puts on every email; without one, from the From address's domain. AWS's own account-level
+ * suppression list (bounces + complaints) is on as well. Addresses are never logged, only counted (the list keeps a sha256). */
+const OA_SES_CONFIG_SET = 'traverse-outbox';
+const OA_SNS_TOPICS = ['arn:aws:sns:us-east-2:154648810708:traverse-ses-events'];
+function oaSnsTopics(): array { $e = obTestOk() ? (string) getenv('OA_SNS_TOPIC') : ''; return $e !== '' ? [$e] : OA_SNS_TOPICS; }
+/** true when $url is an Amazon SNS address (certificates, subscribe links) */
+function oaSnsHostOk(string $url): bool { $u = parse_url($url); return ($u['scheme'] ?? '') === 'https' && (bool) preg_match('/^sns\.[a-z0-9-]+\.amazonaws\.com$/', (string) ($u['host'] ?? '')); }
+/** the signing certificate: Amazon's, fetched once and kept; under the test server a local file (OA_SNS_CERT) */
+function oaSnsCert(string $url): ?string {
+    if (obTestOk() && (string) getenv('OA_SNS_CERT') !== '') return (string) @file_get_contents((string) getenv('OA_SNS_CERT')) ?: null;
+    if (!oaSnsHostOk($url) || !str_ends_with((string) parse_url($url, PHP_URL_PATH), '.pem')) return null;
+    $f = oaData() . '/sns-certs/' . hash('sha256', $url) . '.pem';
+    if (is_file($f)) return (string) file_get_contents($f);
+    $pem = function_exists('oaSnsGet') ? oaSnsGet($url) : null;   /* only ses-events.php can fetch, and only from Amazon's SNS addresses */
+    if (!is_string($pem) || !str_contains($pem, 'BEGIN CERTIFICATE')) return null;
+    @mkdir(dirname($f), 0700, true); @file_put_contents($f, $pem); return $pem;
+}
+/** is this an SNS message from our topic, signed by Amazon? */
+function oaSnsVerify(array $m): bool {
+    $type = (string) ($m['Type'] ?? '');
+    if (!in_array((string) ($m['TopicArn'] ?? ''), oaSnsTopics(), true)) return false;
+    $keys = $type === 'Notification' ? ['Message', 'MessageId', 'Subject', 'Timestamp', 'TopicArn', 'Type']
+        : (in_array($type, ['SubscriptionConfirmation', 'UnsubscribeConfirmation'], true) ? ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn', 'Type'] : null);
+    if (!$keys) return false;
+    $str = ''; foreach ($keys as $k) { if (!array_key_exists($k, $m)) { if ($k === 'Subject') continue; return false; } $str .= $k . "\n" . $m[$k] . "\n"; }
+    $pem = oaSnsCert((string) ($m['SigningCertURL'] ?? '')); if ($pem === null) return false;
+    $sig = base64_decode((string) ($m['Signature'] ?? ''), true); if ($sig === false) return false;
+    return openssl_verify($str, $sig, $pem, ((string) ($m['SignatureVersion'] ?? '1')) === '2' ? OPENSSL_ALGO_SHA256 : OPENSSL_ALGO_SHA1) === 1;
+}
+/** which workspaces an SES event belongs to: the ws tag, else every workspace sending from the From address's domain */
+function oaSesEventWs(array $mail): array {
+    $tag = (string) (($mail['tags']['ws'][0] ?? '') ?: '');
+    if ($tag !== '' && preg_match('/^[a-z0-9-]+$/', $tag) && oaWs($tag)) return [$tag];
+    $from = (string) ($mail['source'] ?? ''); if (preg_match('/<([^>]+)>/', $from, $mm)) $from = $mm[1];
+    $dom = strtolower(substr(strrchr($from, '@') ?: '', 1)); if ($dom === '') return [];
+    $o = []; foreach (oaWsIds() as $id) { $w = oaWs($id); $d = strtolower(trim((string) ($w['sending']['domain'] ?? ''))); if ($d !== '' && ($dom === $d || str_ends_with($dom, '.' . $d) || str_ends_with($d, '.' . $dom))) $o[] = $id; }
+    return $o;
+}
+/** one SES event (a configuration-set event or an identity notification). Returns {kind, added, ws} */
+function oaSesEvent(array $e): array {
+    $kind = (string) ($e['eventType'] ?? $e['notificationType'] ?? ''); $mail = (array) ($e['mail'] ?? []);
+    $emails = []; $why = '';
+    if ($kind === 'Bounce') {
+        $b = (array) ($e['bounce'] ?? []); $bt = (string) ($b['bounceType'] ?? '');
+        if ($bt !== 'Permanent') { oaSesEventLog(['kind' => 'soft bounce', 'type' => $bt . '/' . (string) ($b['bounceSubType'] ?? ''), 'n' => count((array) ($b['bouncedRecipients'] ?? []))]); return ['kind' => 'soft bounce', 'added' => 0, 'ws' => []]; }
+        foreach ((array) ($b['bouncedRecipients'] ?? []) as $r) $emails[] = (string) ($r['emailAddress'] ?? '');
+        $why = 'bounced (address does not exist or refuses mail)';
+    } elseif ($kind === 'Complaint') {
+        foreach ((array) (($e['complaint'] ?? [])['complainedRecipients'] ?? []) as $r) $emails[] = (string) ($r['emailAddress'] ?? '');
+        $why = 'marked our email as spam';
+    } else { oaSesEventLog(['kind' => $kind !== '' ? $kind : 'unknown', 'n' => 0]); return ['kind' => $kind, 'added' => 0, 'ws' => []]; }
+    $emails = array_values(array_filter($emails, fn($x) => filter_var($x, FILTER_VALIDATE_EMAIL)));
+    $ws = oaSesEventWs($mail); $added = 0;
+    foreach ($ws as $id) { $n = oaSupAdd($id, [], $emails, $why, 'Amazon SES'); $added += $n; if ($n) oaLog($id, ['by' => 'Amazon SES', 'what' => $n . ' ' . ($n === 1 ? 'address' : 'addresses') . ' ' . $why . ': on the suppression list']); }
+    oaSesEventLog(['kind' => strtolower($kind), 'n' => count($emails), 'added' => $added, 'ws' => $ws]);
+    return ['kind' => strtolower($kind), 'added' => $added, 'ws' => $ws];
+}
+/** the account-wide event log (counts only, never an address) */
+function oaSesEventLog(array $row): void { $f = oaData() . '/ses-events.jsonl'; @file_put_contents($f, json_encode($row + ['at' => obNow()], JSON_UNESCAPED_SLASHES) . "\n", FILE_APPEND | LOCK_EX); @chmod($f, 0600); }

@@ -348,4 +348,36 @@ t(!$okp($pr, 'tq') && !$okp($pr, 'ta') && $okp($pr, 'tf'), 'a promotional text: 
 t($okp($sv, 'tq') && !$okp($sv, 'ta') && $okp($sv, 'tf'), 'a service text: still goes to a marketing-text opt-out, never to an all-texts opt-out');
 $em = oaFromTemplate(['name' => 'E', 'purpose' => 'promotional', 'trigger' => ['type' => 'account_created'], 'audience' => ['plans' => 'any', 'excludeTags' => [], 'consent' => true], 'steps' => [['id' => 's1', 'label' => 'e', 'when' => ['rel' => 'after', 'days' => 0, 'hour' => -1, 'hours' => 1], 'subject' => 'Hi', 'blocks' => [['t' => 'text', 'v' => 'Hi']]]]], 't') + ['id' => 'em', 'state' => 'Shadow'];
 t($okp(oaEval($W, [$em], $TF, $today, []), 'ta'), 'a text opt-out does not stop email');
+/* ---- bounces and complaints from Amazon (3 Dec 2026): SNS signature, our topic only, hard bounce + complaint suppress, soft bounce only logged */
+t($body['ConfigurationSetName'] === 'traverse-outbox' && $body['EmailTags'] === [['Name' => 'ws', 'Value' => 'club']], 'every SES email carries the events configuration set and its workspace tag');
+$pk = openssl_pkey_new(['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
+$crt = openssl_csr_sign(openssl_csr_new(['commonName' => 'sns.us-east-2.amazonaws.com'], $pk), null, $pk, 1); openssl_x509_export($crt, $pem);
+file_put_contents(oaData() . '/sns.pem', $pem); putenv('OA_SNS_CERT=' . oaData() . '/sns.pem');
+$topic = 'arn:aws:sns:us-east-2:111122223333:test-events'; putenv('OA_SNS_TOPIC=' . $topic);
+$sns = function (array $event, string $type = 'Notification', string $tp = '') use ($pk, $topic): array {
+    $m = ['Type' => $type, 'MessageId' => 'm-' . mt_rand(), 'TopicArn' => $tp ?: $topic, 'Message' => json_encode($event), 'Timestamp' => '2026-12-03T20:00:00.000Z', 'SignatureVersion' => '2', 'SigningCertURL' => 'https://sns.us-east-2.amazonaws.com/SimpleNotificationService-x.pem'];
+    if ($type !== 'Notification') $m += ['SubscribeURL' => 'https://sns.us-east-2.amazonaws.com/?Action=ConfirmSubscription&Token=t', 'Token' => 't'];
+    $keys = $type === 'Notification' ? ['Message', 'MessageId', 'Timestamp', 'TopicArn', 'Type'] : ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn', 'Type'];
+    $str = ''; foreach ($keys as $k) $str .= $k . "\n" . $m[$k] . "\n"; openssl_sign($str, $sig, $pk, OPENSSL_ALGO_SHA256); $m['Signature'] = base64_encode($sig); return $m;
+};
+$hard = ['eventType' => 'Bounce', 'bounce' => ['bounceType' => 'Permanent', 'bounceSubType' => 'General', 'bouncedRecipients' => [['emailAddress' => 'Gone@Example.com']]], 'mail' => ['source' => 'hello@mail.test.example', 'tags' => ['ws' => ['club']]]];
+$m1 = $sns($hard);
+t(oaSnsVerify($m1), 'a message signed for our topic is accepted');
+$bad = $m1; $bad['Message'] = str_replace('Gone@', 'Other@', $bad['Message']); t(!oaSnsVerify($bad), 'a changed message is refused');
+t(!oaSnsVerify($sns($hard, 'Notification', 'arn:aws:sns:us-east-2:999999999999:someone-else')), 'a message from another topic is refused');
+$m2 = $m1; $m2['SigningCertURL'] = 'https://evil.example.com/x.pem'; putenv('OA_SNS_CERT='); t(!oaSnsVerify($m2), 'a certificate not on Amazon\'s SNS address is refused'); putenv('OA_SNS_CERT=' . oaData() . '/sns.pem');
+t(oaSnsVerify($sns([], 'SubscriptionConfirmation')), 'the subscription confirmation is checked the same way');
+$r = oaSesEvent(json_decode($m1['Message'], true));
+t($r['kind'] === 'bounce' && $r['added'] === 1 && $r['ws'] === ['club'] && oaSupWhy(oaSup('club'), ['id' => 'x', 'email' => 'gone@example.com']) !== null, 'a hard bounce puts the address on that workspace\'s suppression list (any case)');
+t(oaSesEvent($hard)['added'] === 0, 'the same bounce again adds nothing');
+$soft = $hard; $soft['bounce']['bounceType'] = 'Transient'; $soft['bounce']['bouncedRecipients'] = [['emailAddress' => 'full@example.com']];
+t(oaSesEvent($soft)['added'] === 0 && oaSupWhy(oaSup('club'), ['id' => 'x', 'email' => 'full@example.com']) === null, 'a soft bounce (full mailbox) is only logged');
+$cmp = ['notificationType' => 'Complaint', 'complaint' => ['complainedRecipients' => [['emailAddress' => 'angry@example.com']]], 'mail' => ['source' => 'Test club <hello@mail.test.example>']];
+$rc = oaSesEvent($cmp);
+t($rc['added'] === 1 && $rc['ws'] === ['club'] && str_contains((string) oaSupWhy(oaSup('club'), ['id' => 'x', 'email' => 'angry@example.com']), 'spam'), 'a complaint with no tag finds the workspace by its sending domain and suppresses the address');
+t(oaSesEvent(['eventType' => 'Complaint', 'complaint' => ['complainedRecipients' => [['emailAddress' => 'z@example.com']]], 'mail' => ['source' => 'a@unknown.example']])['ws'] === [], 'an event from a domain no workspace sends from touches no list');
+$lg = (string) file_get_contents(oaData() . '/ses-events.jsonl');
+t(substr_count($lg, "\n") === 5 && !str_contains(strtolower($lg), '@example.com'), 'the event log keeps counts only, never an address');
+t(!str_contains(strtolower((string) file_get_contents(oaData() . '/ws/club/suppress.json')), 'gone@example.com'), 'the list keeps a fingerprint, not the address');
+putenv('OA_SNS_CERT='); putenv('OA_SNS_TOPIC=');
 echo "engine: $P passed, $F failed\n"; exit($F ? 1 : 0);
