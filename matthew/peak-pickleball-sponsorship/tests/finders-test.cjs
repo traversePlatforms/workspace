@@ -71,6 +71,10 @@ const DESK_DOWN = 'cat > /dev/null; echo "ssh: connect to host failed" >&2; exit
     ok(r.j && r.j.feedsOk === 1 && r.j.itemsRead === 2 && r.j.passedSieve === 1 && r.j.aiFailed === 1 && r.j.suggested === 0, 'two stories read, one passes the sieve; with Claude off it is left for tomorrow');
     ok(newsSeen() === 1, 'only the story that did not pass is remembered');
 
+    /* government and schools are left out; a business on its own .us address is not (4 Dec review) */
+    { const L = require(path.join(CODE, 'lib.cjs')), bl = { hosts: [], names: [] };
+      ok(L.keepFind('Front Range Bikes', 'frontrangebikes.us', 'Test 5K', 'test5k.org', bl) && L.keepFind('Pikes Peak Plumbing', 'www.pikespeakplumbing.us', 'Test 5K', 'test5k.org', bl), 'a business on a .us website is kept');
+      ok(!L.keepFind('Colorado Parks', 'cpw.state.co.us', 'Test 5K', 'test5k.org', bl) && !L.keepFind('Academy Schools', 'asd20.k12.co.us', 'Test 5K', 'test5k.org', bl) && !L.keepFind('Town Office', 'ci.monument.co.us', 'Test 5K', 'test5k.org', bl) && !L.keepFind('Fort Carson MWR', 'carson.army.mil', 'Test 5K', 'test5k.org', bl) && !L.keepFind('Springs Utilities', 'csu.gov', 'Test 5K', 'test5k.org', bl), 'government, schools and the military still are not (state.co.us, k12.co.us, ci.<town>.co.us, .mil, .gov)'); }
     srv.close(); fs.rmSync(T, { recursive: true, force: true });
     console.log(`\n${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);
 })();
