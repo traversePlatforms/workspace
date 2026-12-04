@@ -471,11 +471,40 @@ function commit(string $w, array $rows): void {
     if (file_put_contents(DATA_DIR . '/' . W($w)['log'], $s, FILE_APPEND | LOCK_EX) === false) throw new RuntimeException('The log could not be written.');
     sync($w, true);
 }
-function recs(string $w, bool $withOff = true): array {
+function recsAll(string $w, bool $withOff = true): array {
     sync($w); $q = db()->prepare('SELECT id, rec FROM company WHERE world = ?' . ($withOff ? '' : ' AND off = 0')); $q->execute([$w]); $o = [];
     foreach ($q as $r) $o[$r['id']] = json_decode($r['rec'], true);
     return $o;
 }
+/* the cards as the person asking may see them: while Local advertisers are private (adsHide below), the hidden ones are left out */
+function recs(string $w, bool $withOff = true): array {
+    $o = recsAll($w, $withOff);
+    return $w === 'sponsor' && !empty($GLOBALS['DESK_ADS_HIDE']) ? array_diff_key($o, $GLOBALS['DESK_ADS_HIDE']) : $o;
+}
+/* ---- Local advertisers private (2026-12-04, Matthew: "Only allow me to see it for now. And Claire. I will open it up to the sellers and
+   Brandon once I review it and make sure it works and looks the way I want it to."). While ads-team.json "on" is false (the default), the
+   Local advertisers cards (list 'ads') exist only for Matthew's own login (by name: Brandon is an admin too) and Claire's accounts (research,
+   outreach). For everyone else handleIn() sets DESK_ADS_HIDE, so recs() leaves them out: the data, every action on them (No such lead.), the
+   by-person counts, tours, proposals, deals and contracts on the page; the end-of-day email leaves them all out. An ads card a person owns
+   or has touched stays theirs. Matthew turns it on in More, Settings (adsteam, his own login only). ---- */
+function adsTeam(): array { $a = jread('ads-team.json', []); return ['on' => !empty($a['on']), 'by' => (string) ($a['by'] ?? ''), 'at' => (int) ($a['at'] ?? 0)]; }
+function adsSees(string $me, string $role): bool { return adsTeam()['on'] || strcasecmp(trim($me), 'Matthew Sharpe') === 0 || in_array($role, ['research', 'outreach'], true); }
+/** the ads cards hidden from $me (null: from the whole team, for the end-of-day email) */
+function adsHiddenIds(?string $me): array {
+    $o = [];
+    foreach (recsAll('sponsor') as $id => $R) {
+        if (($R['list'] ?? '') !== 'ads') continue;
+        if ($me !== null) {
+            if ((string) ($R['owner'] ?? '') === $me) continue;
+            $mine = false; foreach (($R['touches'] ?? []) as $t) if ((string) ($t['by'] ?? '') === $me) { $mine = true; break; }
+            if ($mine) continue;
+        }
+        $o[(string) $id] = 1;
+    }
+    return $o;
+}
+function adsHide(?array $ids): void { $GLOBALS['DESK_ADS_HIDE'] = $ids ?: null; }
+function adsHidden(string $id): bool { return isset($GLOBALS['DESK_ADS_HIDE'][$id]); }
 function toursOf(string $w): array { sync($w); $q = db()->prepare('SELECT rec FROM tour WHERE world = ? AND off = 0 ORDER BY date'); $q->execute([$w]); return array_map(fn($r) => json_decode($r['rec'], true), $q->fetchAll()); }
 function propsOf(string $w): array { sync($w); $q = db()->prepare('SELECT rec FROM proposal WHERE world = ? ORDER BY at'); $q->execute([$w]); return array_map(fn($r) => json_decode($r['rec'], true), $q->fetchAll()); }
 function settingOf(string $w, string $k, $def) { sync($w); $q = db()->prepare('SELECT v FROM setting WHERE world = ? AND k = ?'); $q->execute([$w, $k]); $v = $q->fetchColumn(); return $v === false ? $def : json_decode((string) $v, true); }
@@ -487,7 +516,9 @@ function weekStart(): int { return (int) strtotime('monday this week 00:00'); }
 function monthStart(): int { return (int) strtotime('first day of this month 00:00'); }   /* 23 Nov 2026: the Week / Month switch */
 function counts(string $w, int $since): array {
     sync($w);
-    $q = db()->prepare('SELECT who, kind, COUNT(*) n, COUNT(DISTINCT id) d FROM act WHERE world = ? AND at >= ? GROUP BY who, kind'); $q->execute([$w, $since]);
+    /* Local advertisers private (4 Dec): what was done on a card hidden from this person is not counted for them */
+    $H = $w === 'sponsor' ? array_map('strval', array_keys($GLOBALS['DESK_ADS_HIDE'] ?? [])) : []; $hx = $H ? ' AND id NOT IN (' . implode(',', array_fill(0, count($H), '?')) . ')' : '';
+    $q = db()->prepare('SELECT who, kind, COUNT(*) n, COUNT(DISTINCT id) d FROM act WHERE world = ? AND at >= ?' . $hx . ' GROUP BY who, kind'); $q->execute(array_merge([$w, $since], $H));
     $o = [];
     foreach ($q as $r) {
         $p = &$o[$r['who']]; $p ??= ['calls' => 0, 'vms' => 0, 'emails' => 0, 'texts' => 0, 'other' => 0, 'tours' => 0, 'proposals' => 0, 'signed' => 0, 'notes' => 0];
@@ -507,11 +538,11 @@ function counts(string $w, int $since): array {
        proposal the company had is removed (off). The rows stay in the log; calls, emails and texts still count (they happened). */
     $offDeal = [];
     if ($w === 'sponsor' && function_exists('dlAll')) { $dk = []; foreach (dlAll() as $D) { $cid = (string) ($D['id'] ?? ''); if ($cid === '') continue; $dk[$cid] = ($dk[$cid] ?? true) && !empty($D['off']); } $offDeal = array_filter($dk); }
-    $q = db()->prepare('SELECT DISTINCT a.who, a.kind, a.id FROM act a LEFT JOIN company c ON c.world = a.world AND c.id = a.id WHERE a.world = ? AND a.at >= ? AND a.kind IN (\'tour\', \'proposal\', \'signed\') AND COALESCE(c.off, 0) = 0'); $q->execute([$w, $since]);
+    $q = db()->prepare('SELECT DISTINCT a.who, a.kind, a.id FROM act a LEFT JOIN company c ON c.world = a.world AND c.id = a.id WHERE a.world = ? AND a.at >= ? AND a.kind IN (\'tour\', \'proposal\', \'signed\') AND COALESCE(c.off, 0) = 0' . str_replace(' id ', ' a.id ', $hx)); $q->execute(array_merge([$w, $since], $H));
     foreach ($q as $r) {
         if ($r['kind'] === 'proposal' && isset($offDeal[(string) $r['id']])) continue;
         $o[$r['who']] ??= ['calls' => 0, 'vms' => 0, 'emails' => 0, 'texts' => 0, 'other' => 0, 'tours' => 0, 'proposals' => 0, 'signed' => 0, 'notes' => 0]; $o[$r['who']][$r['kind'] === 'tour' ? 'tours' : ($r['kind'] === 'proposal' ? 'proposals' : 'signed')]++; }
-    $q = db()->prepare('SELECT who, MAX(at) m FROM act WHERE world = ? GROUP BY who'); $q->execute([$w]);
+    $q = db()->prepare('SELECT who, MAX(at) m FROM act WHERE world = ?' . $hx . ' GROUP BY who'); $q->execute(array_merge([$w], $H));
     foreach ($q as $r) if (isset($o[$r['who']])) $o[$r['who']]['last'] = (int) $r['m'];
     return $o;
 }

@@ -773,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.4';
+  var BUILD = '2026-12-04.5';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1207,7 +1207,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var sd = el('p', 'sdesc', desc); infoBtn(top, sd);
     if (S.tab === 'leads' && !research()) { var aw = isX() ? 'Add an expo lead' : 'Add a company', add = el('button', 'btn ghost small addbtn'); add.type = 'button'; add.setAttribute('aria-label', aw); add.title = aw; add.setAttribute('data-act', 'add');
       add.appendChild(el('span', 'addp', '+')); add.appendChild(el('span', 'addt', ' ' + aw)); add.addEventListener('click', isX() ? expoAddForm : addForm); top.appendChild(add); }   /* 30 Nov (P2): a + by the title on a phone, the words on a computer */
-    if (S.tab === 'leads' && !isX() && !readOnly() && !expoOnly()) { var ad = el('button', 'btn ghost small addbtn adbtn'); ad.type = 'button'; ad.setAttribute('data-act', 'adform'); ad.setAttribute('aria-label', 'Add a local advertiser'); ad.title = 'Add a local advertiser (where we saw them advertising)';
+    if (S.tab === 'leads' && !isX() && !readOnly() && !expoOnly() && adsSee()) { var ad = el('button', 'btn ghost small addbtn adbtn'); ad.type = 'button'; ad.setAttribute('data-act', 'adform'); ad.setAttribute('aria-label', 'Add a local advertiser'); ad.title = 'Add a local advertiser (where we saw them advertising)';
       ad.appendChild(el('span', 'addp', '+')); ad.appendChild(el('span', 'addt', ' Local advertiser')); ad.addEventListener('click', adForm); top.appendChild(ad); }   /* Local advertisers (2 Dec): Claire's research and outreach accounts too */
     h.appendChild(top); h.appendChild(sd);
     var L = subList(S.tab);
@@ -4169,9 +4169,24 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   }
   /* Settings (admins, 2026-11-18): the end-of-day email and the message templates */
   var WHENS = [['', 'Any time'], ['new', 'First outreach (To contact)'], ['voicemail', 'After a voicemail'], ['tour', 'A tour coming up'], ['proposal', 'Proposal waiting'], ['quote', 'Quote waiting'], ['toured', 'After a tour'], ['tries', 'After 4 tries with no answer']];
+  /* Local advertisers private (4 Dec, Matthew: "Only allow me to see it for now. And Claire."): the server leaves the cards out for everyone
+     else; the page only hides + Local advertiser for them. The switch is on Matthew's own login, in Settings. */
+  function adsSee() { return !S.data || !S.data.ads || S.data.ads.see !== false; }
+  function setAds(g) {
+    var A = S.data.ads; if (!A || !A.mine) return;
+    var c = el('div', 'card info'); c.setAttribute('data-set', 'adsteam'); g.appendChild(c);
+    c.appendChild(el('h3', null, 'Local advertisers for the whole team'));
+    c.appendChild(el('p', 'soft', 'Off: only you and Claire see the Local advertisers cards, the Suggested finds and + Local advertiser. Brandon, the other admins and the sellers don’t see them anywhere (a card one of them already owns or worked stays theirs). On: everyone on the sponsor desk sees them again.'));
+    var seg = el('div', 'seg'); [['off', 'Off (only me and Claire)'], ['on', 'On (the whole team)']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-adsteam', o[0]); b.setAttribute('aria-pressed', String((o[0] === 'on') === !!A.on));
+      b.addEventListener('click', function () { if ((o[0] === 'on') === !!A.on) return; api('adsteam', { on: o[0] === 'on' }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); return; } toast(j.ads.on ? 'Local advertisers: the whole team sees them' : 'Local advertisers: only you and Claire'); load(null, true); }).catch(function () { toast('No connection.'); }); });
+      seg.appendChild(b); });
+    c.appendChild(seg);
+    c.appendChild(el('small', null, (A.on ? 'On.' : 'Off.') + (A.by ? ' Last changed by ' + A.by + (A.at ? ', ' + ago(A.at) : '') + '.' : '')));
+  }
   function drawSettings() {
     if (S.data.me.role !== 'admin') { main.appendChild(el('div', 'empty', 'Only an admin sees the settings.')); return; }
     var g = el('div', 'setgrid'); main.appendChild(g);
+    setAds(g);
     setDeskMail(g); setBooking(g);   /* 2026-11-19: both OFF until Matthew says go */
     /* the end-of-day email: OFF until it is turned on here */
     var E = S.data.eod || { on: false, to: [] }, c = el('div', 'card info'); c.setAttribute('data-set', 'eod'); g.appendChild(c);

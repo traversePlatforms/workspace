@@ -31,6 +31,9 @@ const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(
 copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f)); cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
+/* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
+   behaviour, and "Local advertisers private" below turns it off and on again */
+writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 1 }));
 const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0' };   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
 /* tour confirmations (2026-11-19): the Peak email sender's code from the repo, a throwaway mail-data folder "connected" to a stand-in for
    Microsoft that only records what it is given */
@@ -3159,6 +3162,40 @@ try {
     { const FW2 = JSON.parse(readFileSync(FAKEWEB, 'utf8')); FW2.pages['https://oldtownbike.example/'] = '<html><head><title>Old Town Bike Shop</title><meta name="description" content="Bike sales, repairs and group rides in Old Colorado City."></head><body><h1>Old Town Bike Shop</h1><p>(719) 634-0177</p><p>hello@oldtownbike.example</p><p>2420 W Colorado Ave, Colorado Springs, CO 80904</p><a href="https://www.instagram.com/oldtownbike">Instagram</a></body></html>'; writeFileSync(FAKEWEB, JSON.stringify(FW2)); }
     globalThis.__ADS = { warm: warm.id, hotS: hotS.id, hotN: hotN.id, brig: A.id, RS };
   } catch (e) { failN++; console.log('  FAIL Local advertisers threw: ' + e.stack); }
+  /* ---- Local advertisers private (2026-12-04, Matthew: "Only allow me to see it for now. And Claire."): while the switch is off, the 'ads'
+     cards exist only for Matthew's own login and Claire's accounts; an admin (Brandon) and a seller get nothing of them, from the page or
+     through php desk.php as; a card a seller already worked stays theirs; on again = as before ---- */
+  try {
+    console.log('Local advertisers private');
+    const MP = addAccount('Matthew Sharpe', 'admin'), mp = client(); await mp('signin', { code: MP });
+    const CR = addAccount('Ads Claire', 'research'), cr = client(); await cr('signin', { code: CR });
+    const SW = addAccount('Ads Worker', 'seller'), sw = client(); await sw('signin', { code: SW });
+    const adsOf = (D) => D.sponsor.recs.filter((x) => x.list === 'ads');
+    /* two cards of its own (the ones the board checks below use stay untouched) */
+    for (const n of ['Privateone Bakery', 'Privatetwo Plumbing']) await mp('adseen', { name: n, type: 'mailer', note: 'Mailer, Dec 1', date: today() });
+    let MD = await mp('data'); const ADS = adsOf(MD); const mine = ADS.find((x) => x.name === 'Privateone Bakery'), other = ADS.find((x) => x.name === 'Privatetwo Plumbing');
+    ok(ADS.length >= 3 && !!other && MD.ads.see === true && MD.ads.on === true && MD.ads.mine === true, 'the switch starts open in this run; Matthew’s data carries it (' + ADS.length + ' Local advertisers cards)');
+    ok((await sw('touch', { world: 'sponsor', id: mine.id, m: 'call', out: 'noanswer' })).ok, 'a seller works one Local advertisers card while they are open');
+    ok((await a('adsteam', { on: false }))._status === 403 && (await b('adsteam', { on: false }))._status === 403 && (await cr('adsteam', { on: true }))._status === 403, 'only Matthew flips it: not another admin, a seller or Claire');
+    { let r = ''; try { r = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'adsteam'], { env, input: JSON.stringify({ on: false }), encoding: 'utf8' }); } catch (e) { r = String(e.stdout || '') + 'exit ' + e.status; } ok(/REFUSED/.test(r) && !/"ok":\s*true/.test(r), 'not through J.A.R.V.I.S. either'); }
+    ok((await mp('adsteam', { on: false })).ads.on === false, 'Matthew turns it off');
+    const AD0 = await a('data'), SD0 = await b('data'), WD0 = await sw('data'), CD0 = await cr('data'); MD = await mp('data');
+    const hid = (D) => !D.sponsor.recs.some((x) => x.id === other.id) && !D.sponsor.removed.some((x) => x.id === other.id) && !JSON.stringify(D).includes(other.name);
+    ok(hid(AD0) && AD0.ads.see === false && !AD0.ads.mine && AD0.suggest === undefined, 'off: the other admin (Brandon) gets no Local advertisers card, no Suggested, no switch');
+    ok(hid(SD0) && SD0.ads.see === false, 'off: a seller gets none either');
+    ok(adsOf(WD0).length === 1 && adsOf(WD0)[0].id === mine.id && hid(WD0), 'off: the seller who worked one still has that one, and only that one');
+    ok(adsOf(MD).length === ADS.length && MD.ads.see === true && adsOf(CD0).length === ADS.length && CD0.ads.see === true && CD0.suggest && MD.suggest, 'off: Matthew and Claire still see every one, and Suggested');
+    ok((await a('note', { world: 'sponsor', id: other.id, note: 'x' }))._status === 404 && (await b('touch', { world: 'sponsor', id: other.id, m: 'call', out: 'noanswer' }))._status === 404, 'off: acting on one is "No such lead" for them');
+    ok((await a('adseen', { name: 'Hidden Ad Co', type: 'radio', note: 'x', date: today() }))._status === 403 && (await b('sglist'))._status === 403 && (await a('sglist'))._status === 403, 'off: + Local advertiser and Suggested are refused to them');
+    { const r = await a('add', { world: 'sponsor', name: other.name }); ok(r._status === 400 && r.error === 'That company is already on the list.', 'off: adding one by its name: "already on the list", nothing more, and no second card'); }
+    { const r = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'data'], { env, input: '{}', encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })); ok(r.ok && hid(r), 'off: php desk.php as a seller (J.A.R.V.I.S.) gets none'); }
+    { const r = await a('eodpreview'); ok(r.ok && !r.text.includes(other.name), 'off: the end-of-day email names none'); }
+    ok((await cr('note', { world: 'sponsor', id: other.id, note: 'Checked their site.' })).ok, 'off: Claire still works them');
+    ok((await mp('adsteam', { on: true })).ads.on === true, 'Matthew opens them to the team');
+    const AD1 = await a('data'), SD1 = await b('data');
+    ok(adsOf(AD1).length === ADS.length && adsOf(SD1).length === ADS.length && AD1.ads.see === true && !!AD1.suggest && (await a('note', { world: 'sponsor', id: other.id, note: 'Open again.' })).ok, 'on: everyone sees them again, as before');
+  } catch (e) { failN++; console.log('  FAIL Local advertisers private threw: ' + e.stack); }
+  writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 2 }));   /* open again for the screens, whatever happened above */
   /* ---- the screens ---- */
   console.log('The screens');
   const CPORT = 9300 + Math.floor(Math.random() * 300);
@@ -3212,7 +3249,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.4' && old !== pg, 'the build stamp is 2026-12-04.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.5' && old !== pg, 'the build stamp is 2026-12-04.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
