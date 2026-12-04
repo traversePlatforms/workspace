@@ -607,7 +607,7 @@ function recPhones(array $R): array { $o = []; $p = digits10((string) ($R['phone
 /* Local advertisers (2026-12-02, Brandon via Matthew: reach the businesses already marketing locally). Where we saw them, by type. "auto" is
    not a type: a sighting a collector adds (php desk.php adseen-auto) carries its own type and auto: 1. */
 const AD_SRC = ['sponsor' => 'Sponsors something local', 'meta' => 'Meta ad (Facebook or Instagram)', 'google' => 'Google ad', 'gazette' => 'The Gazette',
-    'indy' => 'The Indy', 'mag' => 'Senior News or a neighbourhood magazine', 'mailer' => 'A mailer', 'nextdoor' => 'Nextdoor', 'radio' => 'Radio', 'billboard' => 'A billboard', 'chamber' => 'Chamber directory'];
+    'indy' => 'The Indy', 'mag' => 'Senior News or a neighbourhood magazine', 'mailer' => 'A mailer', 'nextdoor' => 'Nextdoor', 'radio' => 'Radio', 'billboard' => 'A billboard', 'chamber' => 'Chamber directory', 'news' => 'In local business news'];   /* news: the news reader's finds outside the Gazette (KRDO, KOAA, KKTV, FOX21), 4 Dec */
 const AD_AUTO_BY = 'Local advertisers (auto)';   /* who a collector's sighting is by (php desk.php adseen-auto) */
 function adSeenKey(array $x): string { return strtolower((string) ($x['type'] ?? '') . '|' . (string) ($x['date'] ?? '') . '|' . trim((string) ($x['link'] ?? '')) . '|' . trim((string) ($x['note'] ?? ''))); }
 /* the companies a new one may already be: [[id, name, why, removed] ...] */

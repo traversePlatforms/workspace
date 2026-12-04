@@ -1,0 +1,11 @@
+[Unit]
+Description=Peak desk lead finders: sponsor pages and local news to Claire's Suggested queue on the desk (Brandon via Matthew, 4 Dec 2026)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/yard/main/matthew/peak-pickleball-sponsorship/tools/finders
+Environment=PATH=/home/yard/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=TZ=America/Denver
+ExecStart=/bin/bash /home/yard/main/matthew/peak-pickleball-sponsorship/tools/finders/run-finders.sh
+TimeoutStartSec=90min
+Nice=10

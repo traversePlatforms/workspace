@@ -1350,7 +1350,7 @@ try {
       ok(lines('inbox.log').some((l) => l.includes('"t":"rcpt"') && l.includes(NK)), 'who Nneka’s email went to was looked up once (so it joins the right conversation)');
       const oneD = await b('inboxone&iid=' + DC1); ok(oneD.ok && oneD.item.conv.length === 2 && /Thursday at 2/.test(oneD.item.conv[1].text), 'opened: the whole conversation with every email’s words');
       const DC2 = inIn({ from: 'dana@caintest.com', name: 'Dana Cain', subject: 'RE: Sponsorship at Peak', at: now - 50, text: 'Thursday works.', mid: 'AAMkDana2', mb: MB, imid: '<dana2@caintest.com>' });
-      globalThis.__FL = { DC1, DC2, NK, GONE: [B1, B2, B4] };
+      globalThis.__FL = { DC1, DC2, NK, GONE: [B1, B4], KEPT: B2 };   /* 4 Dec: B2 was removed again by a person above, so it stays in Removed */
       const OP = await lst('open'), od = OP.items.find((x) => x.iid === DC2), DN2 = await lst('done'), old1 = DN2.items.find((x) => x.iid === DC1);
       ok(od && od.conv.length === 3 && old1 && old1.head === false && DN2.counts.done === DN2.items.filter((x) => x.head !== false).length, 'Dana writes back: To answer again, one row (the newest), the older email inside it (not a Done row of its own, nor counted)');
       const BR = inIn({ from: 'brandon@peakpickleball.us', name: 'Brandon Long', subject: 'Banner order for the front desk', at: now - 48, text: 'FYI ordering banners', mid: 'AAMkStaff2', mb: MB, imid: '<staff2@peakpickleball.us>' });
@@ -3083,12 +3083,40 @@ try {
     const hotS = await rs('adseen', { name: 'Garden of the Gods Credit Union', type: 'sponsor', link: 'https://www.example.org/5k-sponsors', date: DAY(60) });
     const hotN = await rs('adseen', { name: 'Fresh Coat Painters Springs', type: 'nextdoor', note: 'Nextdoor ad, Northgate', date: DAY(3) });
     ok(warm.new && hotS.new && hotN.new, 'three more (for Hot and Warm below)');
-    /* the source: auto hook (no collector yet): the same path, marked auto */
-    const auto = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'adseen-auto'], { encoding: 'utf8', env, input: JSON.stringify([{ name: 'Auto Radio Advertiser Co', type: 'radio', note: 'KKFM ad list', date: DAY(5) }, { name: 'Briargate Smiles Dental', type: 'billboard', note: 'I-25 at Briargate', date: DAY(8) }, { name: 'Bad', type: 'tv', date: DAY(1) }]) }));
-    D = await a('data'); const AR = D.sponsor.recs.find((x) => x.name === 'Auto Radio Advertiser Co'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
-    ok(auto.ok && auto.rows[0].new && auto.rows[1].merged && auto.rows[2].ok === false && AR && AR.seen[0].auto === 1 && AR.seen[0].by === 'Local advertisers (auto)' && A.seen.length === 3, 'php desk.php adseen-auto: the hook for collectors later (same rules, onto existing cards, marked auto)');
-    const dry = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'adseen-auto', '--dry-run'], { encoding: 'utf8', env, input: JSON.stringify([{ name: 'Dry Run Only Co', type: 'radio', note: 'x', date: DAY(1) }]) }));
-    ok(dry.dry && dry.rows[0].new && !(await a('data')).sponsor.recs.some((x) => x.name === 'Dry Run Only Co'), '--dry-run adds nothing');
+    /* Suggested (2026-12-04): php desk.php adseen-auto (the automatic lead finders) files each find in Claire's review queue, never on a card */
+    const autoIn = (rows, dry) => JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'adseen-auto'].concat(dry ? ['--dry-run'] : []), { encoding: 'utf8', env, input: JSON.stringify(rows) }));
+    const auto = autoIn([{ name: 'Auto Radio Advertiser Co', site: 'https://autoradioadv.example', type: 'radio', note: 'KKFM ad list', date: DAY(5), src: 'Sponsor page: Test 5K', why: 'Listed as a sponsor', finder: 'sponsor' },
+      { name: 'Briargate Smiles Dental', type: 'billboard', note: 'I-25 at Briargate', date: DAY(8), src: 'News: KRDO', finder: 'news' }, { name: 'Bad', type: 'tv', date: DAY(1), note: 'x' },
+      { name: 'AUTO RADIO ADVERTISER CO.', type: 'news', link: 'https://krdo.example/story-1', note: 'KRDO: Auto Radio opens a second shop', date: DAY(1), finder: 'news' }]);
+    D = await a('data'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
+    ok(auto.ok && auto.rows[0].queued && auto.rows[1].queued && auto.rows[2].ok === false && auto.rows[3].queued === false && auto.rows[3].why === 'waiting' && auto.waiting === 2
+      && !D.sponsor.recs.some((x) => /Auto Radio/i.test(x.name)) && A.seen.length === 2, 'php desk.php adseen-auto: each find waits under Suggested (nothing on a card); a second sighting of one waiting joins it; a bad row is refused');
+    const dry = autoIn([{ name: 'Dry Run Only Co', type: 'radio', note: 'x', date: DAY(1) }], true);
+    ok(dry.dry && dry.rows[0].queued && (await rs('sglist')).n === 2, '--dry-run files nothing');
+    /* who sees it: Claire's accounts and the admins; never a seller */
+    const sd = await b('data'), rd = await rs('data'), od = await os('data'), ad = await a('data');
+    ok(sd.suggest === undefined && (await b('sglist'))._status === 403 && (await b('sgkeep', { sid: auto.rows[0].sid }))._status === 403 && rd.suggest.n === 2 && od.suggest.n === 2 && ad.suggest.n === 2,
+      'a seller gets no Suggested (no count, no list, no Keep); Claire’s research and outreach accounts and the admin do');
+    let SL = await rs('sglist'); const sAR = SL.items.find((x) => /Auto Radio/.test(x.name)), sBR = SL.items.find((x) => x.name === 'Briargate Smiles Dental');
+    ok(SL.ok && SL.n === 2 && sAR.seen.length === 2 && sAR.site === 'https://autoradioadv.example' && SL.items[0].sid === sAR.sid && sBR.desk && sBR.desk.id === A.id && /KRDO/.test(sBR.src), 'the list: seen in more places first, where each was seen, the website guess, and "already on the desk"');
+    ok((await cc('sgkeep', { sid: sBR.sid }))._status === 403, 'Claude Check only looks');
+    /* Keep: onto the card already on the desk, marked auto, by whoever kept it */
+    r = await rs('sgkeep', { sid: sBR.sid }); D = await a('data'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
+    const bb = A.seen.find((x) => x.type === 'billboard');
+    ok(r.ok && !r.new && r.id === A.id && A.seen.length === 3 && bb && bb.auto === 1 && bb.by === 'Ad Research' && r.waiting === 1, 'Keep on one already on the desk: the sighting goes onto its card (auto, by Claire)');
+    ok((await rs('sgkeep', { sid: sBR.sid }))._status === 409, 'kept once only');
+    ok(autoIn([{ name: 'Briargate Smiles Dental', type: 'billboard', note: 'I-25 at Briargate', date: DAY(8) }]).rows[0].why === 'on desk', 'the same sighting again: already on its card, not suggested');
+    /* Reject: remembered by name and website */
+    r = await os('sgreject', { sid: sAR.sid, why: 'A chain' });
+    const again = autoIn([{ name: 'Auto Radio Advertisers', site: 'autoradioadv.example/about', type: 'sponsor', link: 'https://example.org/5k', date: DAY(2) }, { name: 'Auto Radio Advertiser Co', type: 'news', note: 'later story', date: DAY(1) }]);
+    ok(r.ok && r.rejected && again.rows[0].why === 'rejected' && again.rows[1].why === 'rejected' && (await rs('sglist')).n === 0, 'Reject (with a reason): it never comes back, by its website or its name');
+    /* Keep on a new one: a new card on Local advertisers, looked up like any added company */
+    const nw = autoIn([{ name: 'Rampart Range Brewing', site: 'rampartrangebrewing.example', type: 'sponsor', link: 'https://example.org/territory-days-sponsors', note: 'Sponsor page: Territory Days', date: DAY(3), finder: 'sponsor' }]);
+    r = await rs('sgkeep', { sid: nw.rows[0].sid }); D = await a('data'); const RB = D.sponsor.recs.find((x) => x.name === 'Rampart Range Brewing');
+    ok(r.ok && r.new && RB && RB.list === 'ads' && RB.owner === '' && RB.site === 'https://rampartrangebrewing.example' && RB.seen[0].type === 'sponsor' && RB.seen[0].auto === 1, 'Keep on a new one: a new card on Local advertisers with where it was seen');
+    ok(/not found|No such/.test((await rs('sgreject', { sid: 'ffffffffff' })).error || '') && (await rs('sgreject', { sid: nw.rows[0].sid }))._status === 409, 'refused: an unknown one, rejecting one already kept');
+    /* one more waiting, for the screen */
+    autoIn([{ name: 'Old Town Bike Shop', site: 'oldtownbike.example', type: 'news', link: 'https://koaa.example/old-town-bike-expands', note: 'KOAA: Old Town Bike Shop expands to Monument', date: DAY(1), why: 'Opening a second shop in Monument', src: 'News: KOAA, "Old Town Bike Shop expands"', finder: 'news' }]);
     globalThis.__ADS = { warm: warm.id, hotS: hotS.id, hotN: hotN.id, brig: A.id, RS };
   } catch (e) { failN++; console.log('  FAIL Local advertisers threw: ' + e.stack); }
   /* ---- the screens ---- */
@@ -3144,7 +3172,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.1' && old !== pg, 'the build stamp is 2026-12-04.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.2' && old !== pg, 'the build stamp is 2026-12-04.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4456,7 +4484,7 @@ try {
     await goHash('#sponsor/inbox/done'); ok(await jsUntil(`!!document.querySelector('.indonefoot')&&/last 30 days/.test(document.querySelector('.indonefoot').textContent)`), 'Done says it shows the last 30 days and keeps the rest');
     /* 4 Dec: the notices the bounce check filed are gone, not in Removed (the card still says which address bounced); with nothing a person
        removed, the Removed chip itself is hidden, so the check is that none of them is on the page */
-    await goHash('#sponsor/inbox/removed'); await sleep(700); ok((FL.GONE || []).length === 3 && await js(`!!document.querySelector('.shead .subchips')&&${JSON.stringify(FL.GONE || [])}.every(i=>!document.querySelector('.inrow[data-iid="'+i+'"]'))`), 'Removed: none of the bounce notices the check filed (a notice a person removed still shows, with its Bounced tag)');
+    await goHash('#sponsor/inbox/removed'); await sleep(700); ok((FL.GONE || []).length === 2 && await jsUntil(`!!document.querySelector('.shead .subchips')&&!!document.querySelector('.inrow[data-iid="${FL.KEPT}"]')&&${JSON.stringify(FL.GONE || [])}.every(i=>!document.querySelector('.inrow[data-iid="'+i+'"]'))`), 'Removed: none of the bounce notices the check filed (a notice a person removed still shows, with its Bounced tag)');
     /* 4: the board's columns */
     await js(`localStorage.setItem('peakdesk.leadsview','board')`); await goHash('#sponsor/leads/all'); await sleep(600);
     ok(await jsUntil(`document.querySelectorAll('.board2 .bcol:not(.bheat)').length===8&&[...document.querySelectorAll('.board2 .bcol')].every(c=>c.classList.contains('shut'))`), 'Board: a column a stage (after Hot and Warm when there are any), each closed to start');
@@ -4568,6 +4596,7 @@ try {
     await signA(SELLER, 'the seller (local advertisers)'); await themeA('dark');
     await js(`localStorage.setItem('peakdesk.leadsview','board')`); await goHash('#sponsor/leads/all'); await sleep(600);
     const colIds = (k) => js(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="${k}"]');if(!c)return null;if(c.classList.contains('shut'))c.querySelector('.bhead').click();return [...c.querySelectorAll('.bcard')].map(x=>x.getAttribute('data-id'))})()`);
+    ok(!(await js(`!!document.querySelector('.sgbox')`)), 'a seller’s Leads has no Suggested');
     let hot = await colIds('hot'), warm = await colIds('warm');
     ok(Array.isArray(hot) && Array.isArray(warm) && hot.includes(AD.hotS) && hot.includes(AD.hotN) && hot.includes(AD.brig) && warm.includes(AD.warm) && !hot.includes(AD.warm), 'the Leads board: Hot (sponsors something, seen in 2+ places, or in the last 7 days) and Warm (one place) come first');
     ok(await js(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="hot"] .bcard[data-id="${AD.hotS}"]');return !!c&&/Seen: Sponsors something local \\(/.test(c.textContent)})()`) && await js(`document.querySelectorAll('.board2 .bcol').length>0&&document.querySelectorAll('.board2 .bcol')[0].getAttribute('data-st')==='hot'&&document.querySelectorAll('.board2 .bcol')[1].getAttribute('data-st')==='warm'`), 'each card shows "Seen: <where> (<day>)" lines');
@@ -4590,6 +4619,18 @@ try {
     await js(`document.querySelector('[data-act="adsave"]').click()`); await sleep(1500);
     const NA = (await a('data')).sponsor.recs.find((x) => x.name === 'Northgate Auto Spa');
     ok(!!NA && NA.list === 'ads' && NA.seen[0].type === 'indy' && NA.seen[0].by === 'Ad Research', 'her form adds it to Local advertisers with where she saw it');
+    /* Suggested (4 Dec): the finders' review queue at the top of Leads, for Claire; Keep and Reject */
+    const RF = join(ROOT, '..', '..', 'reviews', '2026-12-04-finders'); mkdirSync(RF, { recursive: true });
+    const shotF = async (n) => writeFileSync(join(RF, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    await goHash('#sponsor/leads/all'); await sleep(500);
+    await js(`(()=>{const b=document.querySelector('.sgbox');if(b&&b.classList.contains('shut'))b.querySelector('.bh').click();return 1})()`);
+    ok(await jsUntil(`(()=>{const b=document.querySelector('.sgbox');if(!b)return false;const r=b.querySelector('.sgrow');return !!r&&/Old Town Bike Shop/.test(r.textContent)&&/In local business news/.test(r.textContent)&&/Website guess: oldtownbike.example/.test(r.textContent)&&/Why: Opening a second shop/.test(r.textContent)&&!!r.querySelector('[data-act="sgkeep"]')&&b.querySelector('.bn').textContent==='1'})()`), 'Claire: Suggested on Leads, each find with where it was seen, why, the website guess, Keep and Reject');
+    await js(`document.querySelector('.sgbox').scrollIntoView({block:'start'})`); await sleep(200); await shotF('computer-1440-dark-claire-suggested.png');
+    await js(`document.querySelector('.sgrow [data-act="sgreject"]').click()`); await sleep(300);
+    ok(await js(`!!document.querySelector('.sgrow .sgrej input')`), 'Reject asks why (optional)'); await shotF('computer-1440-dark-claire-suggested-reject.png');
+    await js(`document.querySelector('.sgrow [data-act="sgkeep"]').click()`); await sleep(1500);
+    const OT = (await a('data')).sponsor.recs.find((x) => x.name === 'Old Town Bike Shop');
+    ok(!!OT && OT.list === 'ads' && OT.seen[0].type === 'news' && OT.seen[0].by === 'Ad Research' && await jsUntil(`!document.querySelector('.sgbox .sgrow')&&/Nothing waiting/.test(document.querySelector('.sgbox').textContent)`), 'Keep from the page: on Local advertisers, the queue empties');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
     await goHash('#sponsor/leads/ads'); await sleep(600); await js(`window.scrollTo(0,0)`); await shotA('phone-390-dark-claire-local-advertisers.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });

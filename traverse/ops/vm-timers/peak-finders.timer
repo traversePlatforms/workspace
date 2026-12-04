@@ -1,0 +1,10 @@
+[Unit]
+Description=Peak desk lead finders, daily 6:15 am Colorado time
+
+[Timer]
+OnCalendar=*-*-* 06:15:00 America/Denver
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target

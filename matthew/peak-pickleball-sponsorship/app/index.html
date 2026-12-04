@@ -450,6 +450,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dsigbox img{max-width:340px;max-height:130px;display:block;border-bottom:1px solid #999;margin-bottom:6px;background:#fff}
 .dwaits{border-color:var(--warn);margin-bottom:12px}.dwaits h3{color:var(--warn)}.dwaits .nrow{flex-wrap:wrap}
 .seensec .seenrow{font-size:13.5px;margin:4px 0;line-height:1.45}.seensec .seenrow small{color:var(--soft)}.seensec .seenform{margin-top:8px}.seensec .seenform .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sgbox .sgwhy{font-size:13px;margin:0 0 8px}.sgrow{border-top:1px solid var(--line);padding:10px 0}.sgrow:first-child{border-top:0}.sgtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sgname{font-size:15px}.sgrow .seenrow{font-size:13.5px;margin:3px 0;line-height:1.45}.sgrow .seenrow small,.sgline{color:var(--soft);font-size:13px}.sgline{margin:3px 0}.sgdesk{color:var(--ink)}.sgbtns{margin-top:6px;gap:8px}.sgrej{margin-top:6px}.sgmore{margin-top:8px}
 .tag.heat{margin-left:8px;font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:700}.tag.heat.hot{background:rgba(239,68,68,.18);color:#f87171}.tag.heat.warm{background:rgba(245,158,11,.18);color:#f59e0b}
 html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.light .tag.heat.warm,[data-theme="light"] .tag.heat.warm{color:#92400e}
 .bcard .bseen{display:block;font-size:11.5px;color:var(--soft);margin-top:2px}.adcard .form>input{margin-bottom:6px}.adcard .seenform .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -736,7 +737,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.1';
+  var BUILD = '2026-12-04.2';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -887,7 +888,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   /* Local advertisers (2026-12-02, Brandon via Matthew: reach the businesses already marketing locally). Where we saw them: the types (the
      server's AD_SRC), Hot or Warm while nobody has reached them yet. Hot: sponsors something local, or seen in 2+ kinds of places, or seen in
      the last 7 days. Warm: one place. Once anyone logs a touch the card moves on to the usual columns. */
-  var AD_SRC = [['sponsor', 'Sponsors something local'], ['meta', 'Meta ad (Facebook or Instagram)'], ['google', 'Google ad'], ['gazette', 'The Gazette'], ['indy', 'The Indy'], ['mag', 'Senior News or a neighbourhood magazine'], ['mailer', 'A mailer'], ['nextdoor', 'Nextdoor'], ['radio', 'Radio'], ['billboard', 'A billboard'], ['chamber', 'Chamber directory']];
+  var AD_SRC = [['sponsor', 'Sponsors something local'], ['meta', 'Meta ad (Facebook or Instagram)'], ['google', 'Google ad'], ['gazette', 'The Gazette'], ['indy', 'The Indy'], ['mag', 'Senior News or a neighbourhood magazine'], ['mailer', 'A mailer'], ['nextdoor', 'Nextdoor'], ['radio', 'Radio'], ['billboard', 'A billboard'], ['chamber', 'Chamber directory'], ['news', 'In local business news']];   /* news: 4 Dec, the news reader */
   var adName = function (t) { var x = AD_SRC.filter(function (a) { return a[0] === t; })[0]; return x ? x[1] : t; };
   var adDay = function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d || '') ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: d.slice(0, 4) === String(new Date().getFullYear()) ? undefined : 'numeric' }) : d; };
   var adLine = function (x) { return 'Seen: ' + adName(x.type) + ' (' + adDay(x.date) + ')' + (x.auto ? ' · auto' : ''); };
@@ -1127,6 +1128,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     main.setAttribute('data-world', S.world); main.setAttribute('data-section', S.tab);
     head();
     whatsNew();
+    if (S.tab === 'leads' && !isX() && S.data.suggest) sgBox();   /* Suggested (4 Dec): Claire's accounts and the admins */
     var sub = subOf(S.tab);
     var wb = $('whobtn'); if (wb) { if (S.tab === 'me') wb.setAttribute('aria-current', 'page'); else wb.removeAttribute('aria-current'); }
     ({ today: drawToday, inbox: drawInbox, leads: drawLeads, tours: drawToursTab, more: drawMore, me: drawMe })[S.tab](sub);
@@ -2535,6 +2537,59 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     }).catch(function () { toast('No connection.'); if (btn) btn.disabled = false; });
   }
 
+  /* ---- Suggested (2026-12-04, Brandon via Matthew): what the automatic lead finders found (the sponsor-page watcher, the news reader),
+     waiting for Claire. The server sends the count (data.suggest.n) to Claire's accounts and the admins only; the list comes with sglist when
+     the box is open. Keep = the Local advertisers add (onto the card already on the desk, else a new card, looked up); Reject = gone for good,
+     with an optional reason. Sellers never see any of it. ---- */
+  var SG = { items: null, at: 0, show: 25, busy: false };
+  function sgBox() {
+    var n = SG.items ? SG.items.length : +(S.data.suggest.n || 0);
+    var t = tile(main, { key: 'suggest', title: 'Suggested', n: n, icon: 'star', hue: 'cyan', cls: 'sgbox', note: 'Found by the lead finders: keep or reject', rows: [] });
+    var body = t._body, info = el('p', 'soft sgwhy', 'Each morning the finders read local sponsor pages and local business news. Keep puts the business on Local advertisers with where it was seen (onto its card if it is already on the desk) and looks up its website, phone and general email. Reject removes it for good. Business details only.');
+    body.appendChild(info);
+    var list = el('div', 'sglist'); body.appendChild(list);
+    var paint = function () {
+      list.textContent = '';
+      if (!SG.items) { list.appendChild(el('div', 'empty', 'Loading…')); return; }
+      var bn = t.querySelector('.bh .bn'); if (bn) bn.textContent = String(SG.items.length);
+      if (!SG.items.length) { list.appendChild(el('div', 'empty', 'Nothing waiting. New finds come in each morning.')); return; }
+      SG.items.slice(0, SG.show).forEach(function (it) { list.appendChild(sgRow(it, paint)); });
+      if (SG.items.length > SG.show) { var m = el('button', 'lnk sgmore', 'Show ' + Math.min(25, SG.items.length - SG.show) + ' more (' + (SG.items.length - SG.show) + ' left)'); m.type = 'button'; m.addEventListener('click', function () { SG.show += 25; paint(); }); list.appendChild(m); }
+    };
+    paint();
+    var fetch1 = function () { if (SG.busy) return; SG.busy = true; api('sglist').then(function (j) { SG.busy = false; if (!j.ok) { toast(j.error || 'Suggested did not load.'); return; } SG.items = j.items || []; SG.at = Date.now(); S.data.suggest.n = j.n; paint(); }).catch(function () { SG.busy = false; }); };
+    if (!SG.items || Date.now() - SG.at > 120000 || SG.items.length !== +(S.data.suggest.n || 0)) { if (!t.classList.contains('shut')) fetch1(); else t.querySelector('.bh').addEventListener('click', function () { if (!SG.items) fetch1(); }, { once: true }); }
+  }
+  function sgRow(it, repaint) {
+    var r = el('div', 'sgrow'); r.setAttribute('data-sid', it.sid);
+    var top = el('div', 'sgtop'); top.appendChild(el('b', 'sgname', it.name)); if (it.kind) top.appendChild(el('span', 'tag', it.kind));
+    if ((it.seen || []).some(function (y) { return y.type === 'sponsor'; }) || (it.seen || []).length > 1) top.appendChild(el('span', 'tag heat hot', 'Hot if kept')); r.appendChild(top);
+    (it.seen || []).forEach(function (y) {
+      var row = el('div', 'seenrow'); row.appendChild(el('span', null, adName(y.type)));
+      if (y.note) row.appendChild(document.createTextNode(' · ' + y.note));
+      if (y.link) { var a = el('a', null, 'open'); a.href = y.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; row.appendChild(document.createTextNode(' · ')); row.appendChild(a); }
+      row.appendChild(el('small', null, ' · seen ' + y.date)); r.appendChild(row);
+    });
+    if (it.why) r.appendChild(el('div', 'sgline', 'Why: ' + it.why));
+    if (it.site) { var w = el('div', 'sgline'); w.appendChild(document.createTextNode('Website guess: ')); var a2 = el('a', null, it.site.replace(/^https?:\/\/(www\.)?/, '')); a2.href = it.site; a2.target = '_blank'; a2.rel = 'noopener noreferrer'; w.appendChild(a2); r.appendChild(w); }
+    if (it.desk) r.appendChild(el('div', 'sgline sgdesk', 'Already on the desk as ' + it.desk.name + ': Keep adds where it was seen to that card.'));
+    if (readOnly()) return r;
+    var bar = el('div', 'seg sgbtns'), keep = el('button', 'btn small', 'Keep'), rej = el('button', 'btn ghost small', 'Reject'); keep.type = rej.type = 'button';
+    keep.setAttribute('data-act', 'sgkeep'); rej.setAttribute('data-act', 'sgreject'); bar.appendChild(keep); bar.appendChild(rej); r.appendChild(bar);
+    var done = function (j, msg) { SG.items = SG.items.filter(function (x) { return x.sid !== it.sid; }); S.data.suggest.n = j.waiting != null ? j.waiting : SG.items.length; toast(msg); repaint(); };
+    keep.addEventListener('click', function () { keep.disabled = rej.disabled = true;
+      api('sgkeep', { sid: it.sid }).then(function (j) { if (!j.ok) { keep.disabled = rej.disabled = false; toast(j.error || 'It was not kept.'); return; }
+        done(j, j.new ? 'Kept: ' + j.name + ' is on Local advertisers' : 'Kept: added where it was seen to ' + j.name); load(function () {}, true); })
+        .catch(function () { keep.disabled = rej.disabled = false; toast('No connection.'); }); });
+    rej.addEventListener('click', function () {
+      if (r.querySelector('.sgrej')) return; var f = el('div', 'form sgrej'), why = el('input'), go = el('button', 'btn small', 'Reject it'); why.placeholder = 'Why (optional): a chain, not local, closed, not a business…'; why.maxLength = 160; why.setAttribute('aria-label', 'Why reject it'); go.type = 'button'; go.setAttribute('data-act', 'sgrejectgo');
+      f.appendChild(why); f.appendChild(go); r.appendChild(f); why.focus();
+      go.addEventListener('click', function () { go.disabled = keep.disabled = rej.disabled = true;
+        api('sgreject', { sid: it.sid, why: why.value.trim() }).then(function (j) { if (!j.ok) { go.disabled = keep.disabled = rej.disabled = false; toast(j.error || 'Not rejected.'); return; } done(j, 'Rejected: ' + it.name + ' will not be suggested again'); })
+          .catch(function () { go.disabled = keep.disabled = rej.disabled = false; toast('No connection.'); }); });
+    });
+    return r;
+  }
   /* ---- Local advertisers (2026-12-02): where we saw them, on the card, and the form that adds one ---- */
   function seenSec(r) {
     var s = el('div', 'card seensec'); s.setAttribute('data-seen', String((r.seen || []).length)); var ht = adHeat(r);

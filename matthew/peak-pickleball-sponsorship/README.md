@@ -225,6 +225,36 @@ deleted: put the card back and it counts again.
 check takes off (hide by "The bounce check") is in no Inbox list or count; Removed keeps only what a person removed. The bounce stays on the
 card ("Email bounced", the contact Bounced) and on the do-not-email list; inbox.log keeps every row.
 
+## Lead finders and Suggested, Claire's review queue (built 2026-12-04, BUILD 2026-12-04.2)
+
+Brandon via Matthew (3 Dec): reach local businesses that already market locally. Local advertisers (2 Dec, commit b88ef027) is the list:
+a company plus "Where we saw them" (AD_SRC: sponsors something local, Meta/Google ad, Gazette, Indy, magazine, mailer, Nextdoor, radio,
+billboard, chamber, and since 4 Dec **news**, In local business news), Hot/Warm on the Leads board until someone reaches them.
+
+- **Two finders** on the cloud J.A.R.V.I.S. machine, `tools/finders/` (Node, no packages): `sponsor-watch.cjs` reads the public sponsor /
+  partner / member pages in `sources.json` (31 kept, the dropped ones with the reason beside them) and suggests only businesses a page did
+  not list on the last run; `news-read.cjs` reads the RSS feeds there (Gazette business + main, KRDO; headline and summary only, article
+  pages never opened, so no paywall or meter is touched), keeps items that pass a keyword sieve (openings, expansions, awards,
+  sponsorships...) and asks Claude which local businesses they name. Both use one short Claude pass (haiku through the `claude` CLI on the
+  VM, the J.A.R.V.I.S. pattern: no key in the code) to write proper names and drop chains, government, schools, nonprofits, media and
+  people; `blocklist.json` is the cheap first cut and the backstop when Claude is unavailable. Polite: robots.txt obeyed, one generic
+  User-Agent (`LocalSponsorWatch/1.0`, nothing about us), 3 s between requests to a site. Pages whose terms forbid robots are out (castlerock.org;
+  the KOAA, KKTV and FOX21 feeds are listed as dropped until Matthew decides).
+- **When:** systemd --user `peak-finders.timer`, daily 6:15 am America/Denver (`run-finders.sh`; unit files also in
+  `traverse/ops/vm-timers/`; `peak-finders` in traverse/ops/runs-on-vm.txt). State and each day's finds: `~/jarvis/state/peak-finders/`
+  (sponsor-seen.json = what each page listed last time; news-seen.json = links read in the last 60 days; finds-*.json kept 30 days; run.log).
+  By hand: `node sponsor-watch.cjs [--only <id>] [--dry] [--no-ai] [--push]`, `node news-read.cjs [--days N] [--push]`.
+- **Into the desk:** `push.cjs` pipes the finds to `php desk.php adseen-auto` on the server (through `~/jarvis/bin/sg.sh trav`). Since 4 Dec
+  that hook files each find under **Suggested** (`api/desk-suggest.php`, data `peak-desk-data/suggest.json`, log `suggest.log`) and never on
+  a card. Skipped there: a business Claire rejected (by name or website), a company taken off the desk, a sighting its card already has; a
+  find for one already waiting adds its sighting to that one.
+- **Suggested on the desk:** a box at the top of Leads (sponsors) for Claire's research and outreach accounts and the admins (`sgMay`);
+  sellers get no count, no list and 403 on `sglist`/`sgkeep`/`sgreject`. Each find: name, kind, where it was seen (sponsor page or news
+  headline, link, day), why, a website guess, "already on the desk as X". **Keep** = `adSeen` for each sighting (onto the card already on
+  the desk, else a new card on Local advertisers, nobody owns it, looked up within about 5 minutes: website, phone, general email), marked
+  auto, by whoever kept it. **Reject** = with an optional reason, remembered so it never comes back. Claude Check only looks.
+  Claire's how-to has it: `matthew/claire/peak/local-advertisers-how-to.html/.pdf`.
+
 ## Hiring: candidates and their interviews (built 2026-12-01)
 
 Cai (1 Dec): "I'm going to start scheduling interviews for Brandon for an appointment setter. Can we make the calendar in the app so that I
