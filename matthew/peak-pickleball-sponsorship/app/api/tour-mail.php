@@ -72,6 +72,7 @@ function tmCheckWords(array $w): string {
         if (trim($v) === '') return $nm . ' is empty.';
         if (preg_match_all('/\{([^}]*)\}/', $v, $m)) foreach ($m[1] as $f) if (!in_array($f, TM_FIELDS, true)) return $nm . ' has {' . $f . '} in it. The fields are {' . implode('}, {', TM_FIELDS) . '}.';
     }
+    if (deskCalLink(...array_map('strval', array_values($w)))) return 'The tour email wording has a private calendar link in it (a My calendar link). That link is only for one person’s own calendar: take it out.';   /* 4 Dec */
     foreach (TM_MUST as $f) if (!str_contains((string) $w['body'], '{' . $f . '}')) return 'The confirmation email must keep {' . $f . '}: it is the ' . ($f === 'address' ? 'address' : $f) . ' of the visit.';
     foreach (TM_MUST_CANCEL as $f) if (!str_contains((string) $w['cbody'], '{' . $f . '}')) return 'The cancellation email must keep {' . $f . '}.';
     if (mb_strlen((string) $w['subject']) > 160 || mb_strlen((string) $w['csubject']) > 160) return 'Keep each subject under 160 characters.';
@@ -131,15 +132,15 @@ function tmFirst(string $who, string $email): string {
     if ($n !== '' && !str_contains($n, '@') && preg_match('/^[\p{L}][\p{L}\'’.-]*/u', $n, $m) && mb_strlen($m[0]) > 1) return $m[0];
     return 'there';
 }
-function tmCtx(array $R, array $t, string $me): array {
+function tmCtx(array $R, array $t, string $me, string $w = 'sponsor'): array {
     $ts = (int) strtotime($t['date'] . ' ' . $t['time']); $mins = tmMins($t['mins'] ?? 30);
     return ['first' => tmFirst((string) ($t['who'] ?? ''), (string) ($t['email'] ?? '')), 'company' => (string) ($R['name'] ?? ''),
         'date' => date('l, F j', $ts) . (date('Y', $ts) !== date('Y') ? ', ' . date('Y', $ts) : ''), 'time' => date('g:i a', $ts), 'length' => tmLen($mins),
-        'address' => TM_ADDRESS, 'me' => $me, 'meet' => tmVisitHost(), 'phone' => TM_PHONE];
+        'address' => TM_ADDRESS, 'me' => $me, 'meet' => function_exists('bkMeetFor') && !empty($t['tid']) ? bkMeetFor($w, $t) : tmVisitHost(), 'phone' => TM_PHONE];   /* 4 Dec: the tour's own host */
 }
 /** the email for one version of a tour: subject, text, html, ics, method, ref */
 function tmCompose(string $w, array $R, array $t, string $me, bool $cancel, string $organizer, array $words): array {
-    $ctx = tmCtx($R, $t, $me); $words = tmWordsFix($words); $seq = (int) ($t['seq'] ?? 0); $moved = !$cancel && $seq > 0;
+    $ctx = tmCtx($R, $t, $me, $w); $words = tmWordsFix($words); $seq = (int) ($t['seq'] ?? 0); $moved = !$cancel && $seq > 0;
     /* a subject is one line: {meet} in it just fills in (empty when nobody is named), it never drops the subject */
     $subject = trim((string) preg_replace('/ {2,}/', ' ', tmFillRaw($words[$cancel ? 'csubject' : 'subject'], $ctx))); $text = tmFill($words[$cancel ? 'cbody' : 'body'], $ctx);
     if ($moved) {
@@ -191,7 +192,7 @@ function tmIcs(string $w, array $R, array $t, bool $cancel, string $organizer, a
         'DESCRIPTION:' . icsEsc(($cancel ? "This visit is cancelled.\n" : '') . ($meet !== '' ? "You'll meet " . $meet . ".\n" : '') . "Entrance: from the parking lot off Jamboree Drive (no way in from inside Chapel Hills Mall).\nPeak: " . TM_PHONE . "\nTo change it, reply to the email this came with."),
         'ORGANIZER;CN=' . $q(TM_NAME) . ':mailto:' . $organizer,
         'ATTENDEE;CN=' . $q($cn !== '' && !str_contains($cn, '@') ? $cn : $to) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $to);
-    /* the tour host (Scott, 2026-12-02): an attendee too, on a tour booked from a link while his calendar drives the times */
+    /* the tour host (Scott, 2026-12-02; Brandon or Nneka by their weekly hours since 4 Dec): an attendee too, on a tour booked from a link */
     $H = $t['calhost'] ?? null; $he = is_array($H) ? strtolower((string) ($H['email'] ?? '')) : '';
     if ($he !== '' && filter_var($he, FILTER_VALIDATE_EMAIL) && $he !== $to) $L[] = 'ATTENDEE;CN=' . $q((string) ($H['name'] ?? '') ?: $he) . ';ROLE=REQ-PARTICIPANT;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:' . $he;
     array_push($L, 'STATUS:' . ($cancel ? 'CANCELLED' : 'CONFIRMED'), 'TRANSP:OPAQUE', 'END:VEVENT', 'END:VCALENDAR');
@@ -245,6 +246,8 @@ function tmSend(string $w, string $tid, string $me, bool $cancel): array {
         $mb = tmMailbox();
         if (!$mb['ok']) { withLock(fn() => commit($w, [$row(['ok' => false, 'kind' => 'mailer', 'why' => $mb['why']])])); return ['state' => 'failed', 'why' => $mb['why'], 'to' => $to]; }
         $signer = tmMeet($w, $t, $me); $m = tmCompose($w, $R, $t, $signer, $cancel, $mb['email'], $conf['words']);
+        /* 4 Dec: never a private calendar link (the wording is checked when saved; this catches anything older) */
+        if (deskCalLink($m['subject'], $m['text'], $m['html'])) { withLock(fn() => commit($w, [$row(['ok' => false, 'kind' => 'callink', 'why' => 'it has a private calendar link in it'])])); return ['state' => 'blocked', 'why' => 'it has a private calendar link in it', 'to' => $to]; }
         $px = tmPixelOn(); if ($px) $m['html'] = tmWithPixel($m['html'], $m['ref']);
         $x = pmTourSend(['ref' => $m['ref'], 'to' => $to, 'name' => tmFirst((string) ($t['who'] ?? ''), $to) !== 'there' ? trim((string) preg_replace('/[<(].*$/', '', (string) $t['who'])) : '',
             'subject' => $m['subject'], 'text' => $m['text'], 'html' => $m['html'], 'ics' => $m['ics'], 'method' => $method,
@@ -277,7 +280,7 @@ function tmHostSend(string $w, string $tid, bool $cancel): array {
         $R = recs($w)[(string) ($t['lead'] ?? '')] ?? null; if (!$R) return ['state' => 'failed', 'why' => 'the company is not on the desk', 'to' => $to];
         $l = tmLoad(); if ($l !== '') return ['state' => 'failed', 'why' => $l, 'to' => $to];
         $mb = tmMailbox(); if (!$mb['ok']) return ['state' => 'failed', 'why' => $mb['why'], 'to' => $to];
-        $seq = (int) ($t['seq'] ?? 0); $ctx = tmCtx($R, $t, (string) ($t['by'] ?? ''));
+        $seq = (int) ($t['seq'] ?? 0); $ctx = tmCtx($R, $t, (string) ($t['by'] ?? ''), $w);
         $seller = (string) ($t['host'] ?? ''); $who = trim((string) ($t['who'] ?? '')); $em = (string) ($t['email'] ?? '');
         $subject = ($cancel ? 'Cancelled: ' : ($seq > 0 ? 'Moved: ' : '')) . 'Peak tour with ' . ($who !== '' ? $who : 'a visitor') . ' (' . $R['name'] . '), ' . $ctx['date'] . ' at ' . $ctx['time'];
         $text = 'Hi ' . (tmFirst((string) ($H['name'] ?? ''), $to) !== 'there' ? tmFirst((string) $H['name'], $to) : 'there') . ",
@@ -300,6 +303,7 @@ It is on the Peak desk under Tours.
 
 Peak desk";
         $ics = tmIcs($w, $R, $t, $cancel, $mb['email'], $ctx);
+        if (deskCalLink($subject, $text)) return ['state' => 'failed', 'why' => 'it has a private calendar link in it', 'to' => $to];   /* 4 Dec */
         $ref = 'tc-' . preg_replace('/[^a-z0-9]/', '', (string) $t['tid']) . '-' . $seq . '-' . ($cancel ? 'hc' : 'h');
         $x = pmTourSend(['ref' => $ref, 'to' => $to, 'name' => (string) ($H['name'] ?? ''), 'subject' => $subject, 'text' => $text, 'html' => tmHtml($text), 'ics' => $ics,
             'method' => $cancel ? 'CANCEL' : 'REQUEST', 'w' => $w, 'org' => (string) $R['id'], 'company' => (string) $R['name'], 'tid' => (string) $t['tid'], 'seq' => $seq, 'by' => 'Booking link', 'host' => 1]);
@@ -347,6 +351,7 @@ function tmTest(string $w, string $me, string $to, ?array $words): array {
     $mb = tmMailbox(); if (!$mb['ok']) return ['ok' => false, 'why' => $mb['why']];
     [$R, $t] = tmSample($me, $to); $t['tid'] .= bin2hex(random_bytes(3));
     $m = tmCompose($w, $R, $t, tmMeet($w, $t, $me), false, $mb['email'], $words ?? tmConf()['words']);
+    if (deskCalLink($m['subject'], $m['text'], $m['html'])) return ['ok' => false, 'why' => 'it has a private calendar link in it (a My calendar link): take it out of the wording'];   /* 4 Dec */
     return pmTourSend(['ref' => 'test-' . bin2hex(random_bytes(6)), 'to' => $to, 'name' => '', 'subject' => '[Test] ' . $m['subject'], 'text' => $m['text'], 'html' => $m['html'], 'ics' => $m['ics'],
         'method' => 'REQUEST', 'w' => $w, 'org' => '', 'company' => 'Sample Company (test)', 'tid' => $t['tid'], 'seq' => 0, 'by' => $me, 'test' => 1]);
 }

@@ -131,7 +131,7 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
   first payment is in (QuickBooks then invoices only the rest). The signing page shows the Sponsorship Terms link (new tab) and needs a
   second tick; the Terms version (date, short link, full link) is kept per contract, on the signed record and printed on the PDF. A new
   Terms version is a setting (More, Proposals); links already sent keep theirs. **Online signing live** (More, Proposals) is OFF to start:
-  only Matthew's own login can Send to sign; everyone else sees "Online signing isn't switched on yet." Since 3 Dec night every deal
+  only Matthew's own login (and, since 3 Dec evening, the early list: Brandon Long) can Send to sign; everyone else sees "Online signing isn't switched on yet." Since 3 Dec night every deal
   defaults to a deposit of half the first payment, taken as part of it (Close this sponsor, below); the old 25% rule from $50,000 is gone.
 - **Peak's signature, built 3 Dec 2026, left at None** (Matthew: "Dont set a counter signer yet, but lets build it out so we can make it
   quick if we need it ... we can decide if they need to sign it or if i or brandon or if we can use a auto signer"). More, Proposals, card
@@ -173,6 +173,57 @@ each is Done (with its day), Next, or Later until the one before is done. It rep
 
 Tests: "Close this sponsor" in `tests/desk-test.mjs` (server) and the close order on the screen. Screens: `reviews/2026-11-30-sponsor-deals/
 close-sponsor-checklist*.png`, `reviews/2026-12-01-close-order/*close*`.
+
+## Private calendar link guard and tour hosts by schedule (built 2026-12-04, BUILD 2026-12-04.1)
+
+**The guard.** 4 Dec a seller pasted her My calendar link (`api/desk.php?action=calfeed&p=..&t=..`) into a reply to a prospect instead of
+her booking link. Matthew: the desk refuses any email whose subject or words carry a private calendar link (`action=calfeed`, also
+%3D-encoded, or a `webcal:` link to the desk). `deskCalLink()` in desk-store.php; the message tells the seller to use "Insert my booking
+link". Checked in: `dmIn()` (every desk email: a card's Send and Preview, Inbox replies, the outreach templates, Send to sign, the signed
+copy, welcome, receipt and invoice emails, all through dmSend), `dmDeliver()` (the email as composed, signature included, and every
+Retry: kept on the card as blocked), `inReply()` off a card, `tmSend()` / `tmHostSend()` / `tmTest()` (tour confirmations, moves,
+cancellations, the host's invite, the Settings test), and on saving a signature (`myset`), a message template and the tour email wording.
+The compose box and the Inbox reply box warn as soon as one is typed and Send, Copy and Open in my mail app refuse; My calendar says the
+link is private, only for your own calendar, never to send to anyone. Not covered: the desk's internal emails to staff (end-of-day, alerts,
+the countersign link, Matthew's booking heads-up) and the Peak email sender's own blasts (Outbox), which never carry a desk calendar link.
+
+**Tour hosts by schedule** (Matthew 4 Dec: "We know brandons times for tours ... And we know nnekas times for tours when it comes to
+expos ... IF anything falls out of those time frames it will fall on scott based on his calendar availability"). `bkSlotsHosted()`:
+a sponsor link's times inside the sponsor weekly hours ("week") are Brandon Long's, an expo link's inside the expo hours ("xweek") Nneka
+Smith's (`book.hosts`, Settings, Booking links, admins; default Brandon Long / Nneka Smith at @peakpickleball.us). Any other time in Peak's
+staffed hours is Scott's, offered only while his calendar can be read and shows him free (15 minutes either side); can't be read or off =
+the weekly hours only. Brandon's and Nneka's calendars are never read. The tour's `calhost` is whoever the time belongs to (`k`: week or
+cal): they get the invite (tmHostSend), are on the visitor's invite and are named to the visitor ("with Brandon Long", "You'll meet");
+the desk shows "Brandon Long gives this tour". Desk tours, interviews, blocked dates, notice and how far ahead still apply; tours booked
+before keep their host. A tour typed on the desk gets no host (no invite); its confirmation names the list's weekly host when it falls in
+those hours, else "Who meets visitors". Tests: "Tour hosts by schedule", "The private calendar link guard", "Tour hosts on the screen".
+
+**Send to sign while Online signing live is off** (Matthew, 3 Dec evening): Matthew's own login and an early list (More, Proposals, "While
+off, these people can Send to sign too"; `early`, default Brandon Long) may send; every other seller sees "Online signing isn't switched
+on yet." `as` (J.A.R.V.I.S.) stays refused while it is off.
+
+**Alerts by sender, push on each device, no email by default** (Matthew, 3 Dec evening: "make sure its catered to only whoever replies to
+their specific email. Cai shouldnt get notification for someone responding to an email bria sent"; then "We dont want to email people
+notifications"). `alPrefs()`: the email heads-up stays OFF by default (and still needs "Replies to my emails go to" before it can be turned
+on), "replies to my emails" (mine) stays ON, New Inbox mail defaults ON for admins and OFF for sellers, quiet hours unchanged. Push is the
+alert: Today shows a "Turn on notifications on this device" card (`pushPrompt()`) on any device that is not signed up for alerts; one tap
+runs the same sign-up as Alerts (pushsub). On an iPhone in Safari it first explains Add to Home Screen (iOS 16.4 or later). "Not now" hides
+it on that device only (`localStorage peakdesk.pushask`), so it comes back on a new device. A reply on a card alerts whoever sent the email
+it answers (`alSenderOf()`: the newest send to their address before it came, else to the card, from the Peak email sender's log, the same
+rule My leads uses), never another seller and not the card's owner when someone else sent it; a reply to Matthew's own email (his blast,
+his desk email, an outreach email Claire or Bria sent for him, an automatic one) is Matthew's alone, as before; no send found = the card's
+owner, else the Inbox watchers. A new Inbox email on no card that answers a seller's desk email tells that seller ("A reply to your email in
+the Inbox") besides the Inbox watchers. Hiring emails go to the Hiring people with either alert on. Saved settings are not changed by this
+build (a seller who saved New Inbox mail on keeps it).
+
+**Report counts leave out removed companies** (Matthew, of a company he removed: "It wasnt done through the app so we dont need it
+documented as such"): `counts()` counts Tours, Proposals and Signed (the expo's Quotes and Booked too) only for companies whose card is not
+removed, and Proposals leaves out a company whose every proposal is removed (off). Calls, emails and texts count as before. No log row is
+deleted: put the card back and it counts again.
+
+**Bounce notices are gone, not Removed** (Matthew, 3 Dec evening: "they probably should just be gone right?"): an Other notice the bounce
+check takes off (hide by "The bounce check") is in no Inbox list or count; Removed keeps only what a person removed. The bounce stays on the
+card ("Email bounced", the contact Bounced) and on the do-not-email list; inbox.log keeps every row.
 
 ## Hiring: candidates and their interviews (built 2026-12-01)
 

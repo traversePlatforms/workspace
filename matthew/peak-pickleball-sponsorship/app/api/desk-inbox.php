@@ -109,7 +109,12 @@ function deskInboxIn(array $m): string {
             /* read from the log itself (no desk lock here): is it one of Matthew's? Then only he is told; one on a card is told by deskReplied */
             $mine = (inLanes(inAllRaw())[$iid]['lane'] ?? 'inbox') === 'me';
             if ($mine) { if ($id === '') alertNew('in:' . $iid, 'inbox', 'New email in My leads', './#myleads/' . $iid, inOwnerWho()); }
-            elseif ($id === '') alertNew('in:' . $iid, 'inbox', 'New email in the Inbox', './#inbox/' . $iid, alRecipients('inbox', ''));
+            elseif ($id === '') {
+                /* 3 Dec evening: an answer to a seller's own email (not on a card) goes to that seller too; the Inbox watchers as before */
+                $snd = ''; $v = is_array($row['via'] ?? null) ? $row['via'] : null;
+                if ($v && ($v['own'] ?? '') === 'inbox' && (string) ($v['by'] ?? '') !== '') foreach (alPeople() as $n => $role) if (alKey($n) === alKey((string) $v['by']) && alPrefs($n)['mine'] && alReach($n)) $snd = $n;
+                alertNew('in:' . $iid, 'inbox', $snd !== '' ? 'A reply to your email in the Inbox' : 'New email in the Inbox', './#inbox/' . $iid, array_values(array_unique(array_merge($snd !== '' ? [$snd] : [], alRecipients('inbox', '')))));
+            }
         } catch (Throwable $e) { error_log('peak desk alert: ' . $e->getMessage()); }
     }
     return $iid;
@@ -446,12 +451,16 @@ function inStates1(array $all, ?int $now = null): array {
     }
     foreach ($all as $R) {
         $iid = (string) $R['iid'];
-        if (($R['cat'] ?? '') === 'other') { $S[$iid] = ['b' => !empty($R['hide']) ? 'removed' : 'other', 'how' => '', 'at' => (int) ($R['hide']['at'] ?? 0)]; continue; }
+        /* 3 Dec evening (Matthew, of the "Undeliverable" notices: "they probably should just be gone right?"): one the bounce check took off
+           is 'gone': in no list and no count (Removed keeps what a person removed). The bounce stays on the card and the do-not-email list;
+           nothing leaves inbox.log. */
+        $rb = fn(array $R) => empty($R['hide']) ? 'other' : ((string) ($R['hide']['by'] ?? '') === IN_NDR_BY ? 'gone' : 'removed');
+        if (($R['cat'] ?? '') === 'other') { $S[$iid] = ['b' => $rb($R), 'how' => '', 'at' => (int) ($R['hide']['at'] ?? 0)]; continue; }
         /* 2 Dec (Matthew: "One says To answer but it's a response Nneka already put out to Dana"): an email from Peak's own team (any
            @peakpickleball.us address, Peak Partnerships itself, a desk person's own reply address), say Nneka's Reply all, is our answer in
            the conversation it belongs to (inKeys): never a row of its own to answer. One that belongs to no conversation here sits under
            Other ("From Peak's own team"), where Remove takes it off. */
-        if (inStaff($R)) { $k = $K[$iid] ?? ''; $S[$iid] = $k !== '' ? ['b' => 'ours', 'how' => '', 'at' => (int) $R['at']] : ['b' => !empty($R['hide']) ? 'removed' : 'other', 'how' => 'staff', 'at' => (int) ($R['hide']['at'] ?? 0)]; continue; }
+        if (inStaff($R)) { $k = $K[$iid] ?? ''; $S[$iid] = $k !== '' ? ['b' => 'ours', 'how' => '', 'at' => (int) $R['at']] : ['b' => $rb($R), 'how' => 'staff', 'at' => (int) ($R['hide']['at'] ?? 0)]; continue; }
         if (!empty($R['done'])) { $S[$iid] = ['b' => 'done', 'how' => 'done', 'at' => (int) $R['done']['at']]; continue; }
         $k = $K[$iid] ?? ''; $N = $k !== '' ? $newest[$k] : null; $newerAt = $N && (string) $N['iid'] !== $iid && (int) $N['at'] > (int) $R['at'] ? (int) $N['at'] : 0;
         $rep = inReplyAt($R); $back = (int) ($R['back']['at'] ?? 0);
@@ -510,7 +519,7 @@ function inIsNdr(array $R): bool {
 /** the bounce check (2026-12-02, Matthew: "Build out something that checks for undeliverables and removes them"), run when the Inbox is
     read (and `php desk.php inbox-bounces`): each undeliverable notice not checked yet. The addresses it names that Peak Partnerships emailed
     or that are on a card: on the card an "Email bounced" touch (once; the contact shows Bounced), on the Peak email sender's do-not-email list
-    (a bounce row, as its own read writes: never emailed again), and the notice goes to Removed by itself ("The bounce check"). One that names
+    (a bounce row, as its own read writes: never emailed again), and the notice is taken off by itself ("The bounce check"; since 3 Dec evening in no list, not even Removed). One that names
     none of ours stays under Other for a person to look at. An ndr row marks it checked: the run never does one twice. Then (our own team's
     emails) the To and Cc of up to 6 not looked up yet, so inKeys can tell which conversation each answers. Returns the counts. */
 const IN_NDR_BY = 'The bounce check';
@@ -554,7 +563,7 @@ const IN_DONE_DAYS = 30;
 function inTally(array $S, ?int $now = null): array {
     $now ??= inNow(); $n = ['open' => 0, 'wait' => 0, 'done' => 0, 'other' => 0, 'removed' => 0, 'doneOld' => 0];
     foreach ($S as $x) {
-        if (($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours' || ($x['b'] === 'done' && ($x['how'] ?? '') === 'newer')) continue;
+        if (($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours' || $x['b'] === 'gone' || ($x['b'] === 'done' && ($x['how'] ?? '') === 'newer')) continue;
         if ($x['b'] === 'done' && (int) $x['at'] < $now - IN_DONE_DAYS * 86400) $n['doneOld']++; else $n[$x['b']]++;
     }
     return $n;
@@ -628,7 +637,7 @@ function inList(string $f, string $me, bool $old = false): array {
     $f = in_array($f, ['open', 'wait', 'done', 'other', 'removed', 'all'], true) ? $f : 'open';
     $items = array_slice(array_values(array_filter($all, function ($R) use ($S, $f, $old, $cut) {
         $x = $S[$R['iid']]; if (($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours') return false;
-        if ($f === 'all') return $x['b'] !== 'removed';
+        if ($f === 'all') return $x['b'] !== 'removed' && $x['b'] !== 'gone';
         return $x['b'] === $f && ($f !== 'done' || $old || (int) $x['at'] >= $cut);
     })), 0, 300);
     $names = inNames($items);
@@ -865,6 +874,7 @@ function inReply(string $iid, array $b, string $me, string $role = 'seller'): ar
     $mine = dmMine($me); $ref = 'dm' . bin2hex(random_bytes(5));
     inRow(['t' => 'rmail', 'iid' => $iid, 'ref' => $ref, 'to' => $d['to'], 'name' => $d['name'], 'subject' => $d['subject'], 'text' => $d['text'], 'sig' => $mine['sig'], 'replyto' => $mine['replyto'], 'by' => $me]);
     $m = dmCompose($d + ['sig' => $mine['sig']], $ref);
+    if (deskCalLink($m['subject'], $m['text'], $m['html'])) { inRow(['t' => 'reply', 'iid' => $iid, 'ref' => $ref, 'ok' => false, 'why' => 'it has a private calendar link in it', 'to' => $d['to'], 'by' => $me]); return ['ok' => false, 'error' => DESK_CALLINK_WHY, 'code' => 400]; }   /* 4 Dec */
     $x = pmDeskSend(['ref' => $ref, 'to' => $d['to'], 'name' => $d['name'], 'subject' => $m['subject'], 'text' => $m['text'], 'html' => $m['html'], 'replyTo' => $mine['replyto'], 'replyName' => $me,
         'w' => '', 'org' => '', 'company' => '', 'by' => $me, 'reply' => $re] + ($cc ? ['cc' => $cc] : []));
     $ok = !empty($x['ok']); $off = $ccNote($x); $sentCc = $ok ? (array) ($x['cc'] ?? []) : [];
@@ -875,11 +885,15 @@ function inReply(string $iid, array $b, string $me, string $role = 'seller'): ar
 
 /* ---- alerts: who wants what ---- */
 function alKey(string $name): string { return strtolower(trim($name)); }
-/** a person's alert settings, with the defaults: replies on my companies ON, new Inbox mail ON, email OFF, quiet hours ON */
+/** a person's alert settings, with the defaults: replies to my emails ON, new Inbox mail ON for admins and OFF for sellers (3 Dec evening,
+    Matthew: "Cai shouldnt get notification for someone responding to an email bria sent": a seller hears only of replies to their own emails
+    unless they turn the whole Inbox on), the email heads-up OFF (Matthew: "We dont want to email people notifications": the alert is the
+    push to the phone or computer), quiet hours ON */
 function alPrefs(string $name): array {
     $p = jread('people-settings.json', [])[alKey($name)]['alerts'] ?? []; $p = is_array($p) ? $p : [];
     $on = fn(string $k, bool $def) => array_key_exists($k, $p) ? !empty($p[$k]) : $def;
-    return ['mine' => $on('mine', true), 'inbox' => $on('inbox', true), 'email' => $on('email', false), 'quiet' => $on('quiet', true)];
+    $role = ''; foreach (alPeople() as $n => $r) if (alKey($n) === alKey($name)) $role = $r;
+    return ['mine' => $on('mine', true), 'inbox' => $on('inbox', $role === 'admin'), 'email' => $on('email', false), 'quiet' => $on('quiet', true)];
 }
 /** where a person's email alert goes: their own reply address (More, My email & booking link), '' when they set none */
 function alAddr(string $name): string { $e = strtolower(trim((string) (jread('people-settings.json', [])[alKey($name)]['replyto'] ?? ''))); return filter_var($e, FILTER_VALIDATE_EMAIL) ? $e : ''; }
@@ -909,7 +923,8 @@ function alRecipients(string $kind, string $owner): array {
         foreach ($P as $n => $role) if (alKey($n) === alKey($owner)) return alPrefs($n)['mine'] && alReach($n) ? [$n] : [];
         return [];
     }
-    $o = []; foreach ($P as $n => $role) if (in_array($role, ['admin', 'seller'], true) && alPrefs($n)['inbox'] && alReach($n)) $o[] = $n;
+    /* 'any' (Hiring): anyone with either alert on, since a candidate's email is theirs to answer whatever the Inbox default */
+    $o = []; foreach ($P as $n => $role) if (in_array($role, ['admin', 'seller'], true) && ($kind === 'any' ? alPrefs($n)['inbox'] || alPrefs($n)['mine'] : alPrefs($n)['inbox']) && alReach($n)) $o[] = $n;
     return $o;
 }
 /** queue one alert for each person (once per $key, whoever asks again) */
@@ -928,8 +943,24 @@ function alEdit(callable $fn) {
     try { $A = jread(AL_FILE, []); $A += ['q' => [], 'keys' => [], 'mailLast' => []]; $B = $fn($A); if (is_array($B)) { jwrite(AL_FILE, $B); @chmod(DATA_DIR . '/' . AL_FILE, 0600); } return $B; }
     finally { flock($lk, LOCK_UN); fclose($lk); }
 }
-/** a reply was put on a card (deskReplied): alert its owner, or the Inbox watchers when it answers a blast. Never for STOP. */
-function deskAlertReply(string $w, array $R, string $ref, string $mine = '', bool $blast = false): void {
+/** who sent the email a reply answers (3 Dec evening, Matthew: "make sure its catered to only whoever replies to their specific email"): the
+    newest send to their address before it came (else the newest to the card), from the Peak email sender's log, as My leads decides it
+    (inViaOf). ['who' => the desk person, 'me' => Matthew's (his blast, his desk email, one Claire or Bria's outreach account sent for him,
+    an automatic one), 'known' => false when no send is found or its sender is not a desk login] */
+function alSenderOf(array $mail, string $w, string $id): array {
+    $no = ['who' => '', 'me' => false, 'known' => false];
+    try {
+        $S = $mail ? inSends() : null; if ($S === null) return $no;
+        $v = inViaOf(['from' => (string) ($mail['from'] ?? ''), 'at' => (int) ($mail['at'] ?? 0) ?: inNow() + 1, 'card' => $id !== '' ? ['w' => $w, 'id' => $id] : null], $S);
+        if ($v['k'] === 'none') return $no;
+        if ($v['own'] === 'me') return ['who' => IN_OWNER, 'me' => true, 'known' => true];
+        foreach (alPeople() as $n => $role) if (alKey($n) === alKey((string) $v['by'])) return ['who' => $n, 'me' => false, 'known' => true];
+    } catch (Throwable $e) { error_log('peak desk alert sender: ' . $e->getMessage()); }
+    return $no;
+}
+/** a reply was put on a card (deskReplied): alert whoever sent the email it answers (3 Dec evening), else the card's owner, else the Inbox
+    watchers (admins, and sellers who turned New Inbox mail on). Never for STOP. */
+function deskAlertReply(string $w, array $R, string $ref, string $mine = '', bool $blast = false, array $mail = []): void {
     try {
         $id = (string) ($R['id'] ?? ''); $name = trim((string) ($R['name'] ?? '')) ?: 'A company';
         /* 30 Nov: a seller owns the card (they took it after the automatic email, before this reply): Matthew alone is told, and that they own it */
@@ -938,6 +969,10 @@ function deskAlertReply(string $w, array $R, string $ref, string $mine = '', boo
         if ($mine !== '') { alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied (My leads)' . $sel, './#myleads/' . $mine, inOwnerWho()); return; }
         /* 30 Nov: a reply to his automatic email with no email kept (his Outlook): his alone too (it used to go to everyone) */
         if ($blast) { alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied to your automatic email' . $sel, './#card/' . $w . '/' . $id, inOwnerWho()); return; }
+        /* 3 Dec evening: the person who sent the email they answer, never another seller (Bria's email answered: Bria, not Cai, not the owner) */
+        $s = alSenderOf($mail, $w, $id);
+        if ($s['known']) { $who = $s['me'] ? inOwnerWho() : (alPrefs($s['who'])['mine'] && alReach($s['who']) ? [$s['who']] : []);
+            alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied' . ($s['me'] ? $sel : ''), './#card/' . $w . '/' . $id, $who); return; }
         alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied', './#card/' . $w . '/' . $id, alRecipients('reply', (string) ($R['owner'] ?? '')));
     } catch (Throwable $e) { error_log('peak desk alert: ' . $e->getMessage()); }
 }

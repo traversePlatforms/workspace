@@ -33,7 +33,7 @@ if (isset($q['ics'])) {
     if (preg_match('/^([0-9a-f]{10})-([0-9a-f]{12})$/', (string) $q['ics'], $m) && hash_equals(bkSig('ics|' . $m[1], 12), $m[2])) {
         foreach (['sponsor', 'expo'] as $w) foreach (toursOf($w) as $t) if ($t['tid'] === $m[1]) {
             header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: attachment; filename="peak-visit-' . $t['date'] . '.ics"');
-            echo bkIcs($t, bkMeet()); exit;   /* who meets visitors (the desk setting), never the seller (2026-11-20) */
+            echo bkIcs($t, bkMeetFor($w, $t)); exit;   /* who meets visitors: the tour's own host (4 Dec), else the desk setting; never the seller (2026-11-20) */
         }
     }
     http_response_code(404); exit;
@@ -56,7 +56,7 @@ $c = bkConf();
 if (!$c['on']) $page('Not taking bookings right now', '<p style="margin:0">Online booking is closed for the moment. Reply to the email this link came in, and we will find a time with you.</p>' . $phone);
 /* who the visitor meets: the desk's "Who meets visitors" setting, never the seller whose link it was (they book tours, they don't give
    them; 2026-11-20). Empty leaves the name out. */
-$meet = bkMeet(); $with = $meet !== '' ? ', with ' . $h($meet) : '';
+$meet = bkMeet(); $withOf = fn(string $n) => $n !== '' ? ', with ' . $h($n) : '';   /* 4 Dec: the booked time's own host (Brandon, Nneka or Scott) */
 $when = fn(string $d, string $t) => date('l, F j', (int) strtotime($d)) . ' at ' . date('g:i a', (int) strtotime($d . ' ' . $t));
 $where = '<p style="margin:10px 0 0"><b>Where:</b> ' . $h(BK_ADDRESS) . '. The entrance is from the parking lot off Jamboree Drive; there is no way in from inside Chapel Hills Mall.</p>';
 $ftok = bkSig('f|' . $ctx['key']);
@@ -74,12 +74,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!empty($r['ok'])) {
         $t = null; foreach (toursOf($r['w']) as $x) if ($x['tid'] === $r['tid']) $t = $x;
         $mail = ($r['tm']['state'] ?? '') === 'sent' || !empty($r['dup']);
-        $page('You are booked', '<p style="margin:0"><b>' . $h($when($r['date'], $r['time'])) . '</b> (Mountain time), ' . (int) $r['mins'] . ' minutes' . $with . '.</p>' . $where
+        $page('You are booked', '<p style="margin:0"><b>' . $h($when($r['date'], $r['time'])) . '</b> (Mountain time), ' . (int) $r['mins'] . ' minutes' . $withOf((string) ($r['meet'] ?? $meet)) . '.</p>' . $where
             . ($mail ? '<p style="margin:10px 0 0">A confirmation email with a calendar invite is on its way to ' . $h(strtolower($val['email'])) . '.</p>' : '')
             . '<p style="margin:14px 0 0"><a href="?ics=' . $h($r['tid'] . '-' . bkSig('ics|' . $r['tid'], 12)) . '" style="display:inline-block;background:#1f5b46;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:10px 18px">Add it to my calendar</a></p>'
             . '<p style="margin:14px 0 0">Need to change it? Reply to the email' . ($mail ? '' : ' this link came in') . ', or call Peak at ' . BK_PHONE . '.</p>');
     }
-    if (($r['code'] ?? '') === 'mine') $page('You already have a time', '<p style="margin:0">' . $h($when($r['date'], $r['time'])) . ' (Mountain time)' . $with . '.</p>' . $where . '<p style="margin:12px 0 0">To change it, reply to the email or call Peak at ' . BK_PHONE . '.</p>');
+    if (($r['code'] ?? '') === 'mine') $page('You already have a time', '<p style="margin:0">' . $h($when($r['date'], $r['time'])) . ' (Mountain time)' . $withOf((string) ($r['meet'] ?? $meet)) . '.</p>' . $where . '<p style="margin:12px 0 0">To change it, reply to the email or call Peak at ' . BK_PHONE . '.</p>');
     if (($r['code'] ?? '') === 'closed') $page('Not taking bookings right now', '<p style="margin:0">Online booking just closed. Reply to the email this link came in, and we will find a time with you.</p>' . $phone);
     $err = (string) ($r['why'] ?? 'That did not go through. Try again.');
 } else {
@@ -94,7 +94,9 @@ if ($lw === '') {
     $page('Book a time with Peak Pickleball', '<p style="margin:0">What would you like to talk about?</p><a data-topic="sponsor" href="' . $qs('sponsor') . '" style="' . $bt . '">Sponsoring at Peak</a><a data-topic="expo" href="' . $qs('expo') . '" style="' . $bt . '">Holding an event or expo at Peak</a>' . $where . $phone);
 }
 $val['topic'] = $lw;
-$slots = bkSlots(400, $c, $lw);
+$hosted = bkSlotsHosted(400, $c, $lw); $slots = array_map(fn($x) => [$x[0], $x[1]], $hosted);
+/* the name in the heading (4 Dec): only when every time offered is the same person's (else each booked time names its own host) */
+$hn = array_values(array_unique(array_map(fn($x) => (string) ((bkSlotHost($c, $lw, $x[2]) ?? ['name' => $meet])['name']), $hosted))); $meet = count($hn) === 1 ? $hn[0] : '';
 if (!$slots) $page('No open times just now', '<p style="margin:0">Every time in the next ' . (int) $c['ahead'] . ' days is taken. Reply to the email this link came in, and we will find a time with you.</p>' . $phone);
 $known = $ctx['id'] !== '' && empty($ctx['off']);
 $in = 'width:100%;box-sizing:border-box;font:inherit;padding:8px;border:1px solid #c3d3ca;border-radius:8px';

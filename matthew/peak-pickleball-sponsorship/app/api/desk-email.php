@@ -40,6 +40,7 @@ function dmMine(string $name): array {
 function dmMineSave(string $name, array $in): array {
     $sig = trim(str_replace("\r", '', (string) ($in['sig'] ?? ''))); $rt = strtolower(clean($in['replyto'] ?? '', 160));
     if (mb_strlen($sig) > 600) return ['error' => 'Keep the signature under 600 characters.'];
+    if (deskCalLink($sig)) return ['error' => 'Your signature has your private calendar link in it (More, My calendar). That link is only for your own calendar: take it out. To let people pick a time, use “Insert my booking link” in an email.'];   /* 4 Dec */
     if ($rt !== '' && !filter_var($rt, FILTER_VALIDATE_EMAIL)) return ['error' => 'That reply address does not look right.'];
     $lk = fopen(DATA_DIR . '/people-settings.lock', 'c'); flock($lk, LOCK_EX);
     try {
@@ -72,6 +73,7 @@ function dmIn(array $b): array {
     if ($subject === '') return ['error' => 'Give it a subject.'];
     if ($text === '') return ['error' => 'Write the message first.'];
     if (mb_strlen($text) > 6000) return ['error' => 'Keep the message under 6,000 characters.'];
+    if (deskCalLink($subject, $text)) return ['error' => DESK_CALLINK_WHY, 'callink' => true];   /* 4 Dec: never a private calendar link */
     if (preg_match('/\{(?!book\})[a-z_]+\}/i', $subject . "\n" . $text, $m)) return ['error' => 'The message still has ' . $m[0] . ' in it: fill it in or take it out.'];
     $fu = (string) ($b['fu'] ?? ''); if ($fu !== '' && (!okDay($fu) || $fu < date('Y-m-d'))) return ['error' => 'Pick a follow-up day from today on.'];
     $tpl = clean($b['tpl'] ?? '', 40); if ($tpl !== '' && !preg_match('/^[a-z0-9-]{1,40}$/', $tpl)) $tpl = '';
@@ -173,6 +175,8 @@ function dmDeliver(string $w, string $id, string $ref, string $me): array {
         $no = dmMayGet($R, (string) $d['to']); if ($no !== '') { withLock(fn() => commit($w, [$res(false, $no, 'dnc')])); return ['state' => 'blocked', 'why' => $no, 'to' => (string) $d['to']]; }
         $mb = tmMailbox(); if (!$mb['ok']) { withLock(fn() => commit($w, [$res(false, $mb['why'], 'mailer')])); return ['state' => 'failed', 'why' => $mb['why'], 'to' => (string) $d['to']]; }
         $m = dmCompose($d, $ref);
+        /* 4 Dec: never a private calendar link, in the words or the signature (an email saved before the guard, a Retry) */
+        if (deskCalLink($m['subject'], $m['text'], $m['html'])) { withLock(fn() => commit($w, [$res(false, 'it has a private calendar link in it (a My calendar link): use the booking link instead', 'callink')])); return ['state' => 'blocked', 'why' => 'it has a private calendar link in it (a My calendar link): use the booking link instead', 'to' => (string) $d['to']]; }
         /* Reply all from the Inbox (2026-11-26): the others copied, each checked again now; one that may not be emailed is left off */
         $cc = []; $ccOff = [];
         foreach (is_array($d['cc'] ?? null) ? $d['cc'] : [] as $c) { $a = strtolower((string) ($c['address'] ?? '')); if ($a === '') continue; $no = dmMayGet($R, $a); if ($no !== '') $ccOff[] = ['address' => $a, 'why' => $no]; else $cc[] = ['address' => $a, 'name' => (string) ($c['name'] ?? '')]; }

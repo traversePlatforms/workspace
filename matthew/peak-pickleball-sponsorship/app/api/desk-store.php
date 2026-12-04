@@ -73,6 +73,20 @@ function advanceFor(string $w, string $cur, string $m): string {
 /* the stage a tour or a proposal moves it to: from anywhere earlier, Not now and Lost included (they are talking again) */
 function forwardTo(string $w, string $cur, string $to): string { $r = stageRank($w, $cur); return ($r < 0 || $r < stageRank($w, $to)) && $cur !== $to ? $to : ''; }
 
+/* ---- the private calendar link guard (2026-12-04) ----
+   4 Dec: a seller pasted her My calendar link (api/desk.php?action=calfeed&p=...&t=...) into a reply to a prospect instead of her booking
+   link: the prospect's mail app tried to subscribe to it, and anyone with it sees that person's tours and follow-ups. Matthew: the desk refuses
+   any email whose subject or words carry a private calendar link (action=calfeed, or a webcal: link to the desk), in every path that sends:
+   desk emails from a card and their Retry (dmSend, dmDeliver: proposals, contracts, the signed copy, welcome, receipts and invoices go that
+   way too), Inbox replies (inReply), the outreach templates (dmSend), tour confirmations, moves and cancellations and the host's invite
+   (tmSend, tmHostSend, the Settings test), and the saving of a signature, a message template or the tour email wording. */
+const DESK_CALLINK_WHY = 'Not sent: this email has a private calendar link in it (the link from More, My calendar). That link is only for your own calendar: anyone who gets it sees your tours and follow-ups. Take it out, and use “Insert my booking link” to let them pick a time.';
+/** whether any of these words carry a private calendar link: action=calfeed (also %3D-encoded), or a webcal: link to the desk */
+function deskCalLink(string ...$parts): bool {
+    $s = implode("\n", $parts);
+    return (bool) preg_match('~action(?:=|%3d|&#61;)calfeed|webcals?(?::|%3a)(?://|%2f%2f)[^\s"\'<>]*(?:peak-desk|desk\.php|calfeed)~i', $s);
+}
+
 /* ---- files ---- */
 /** the PHP to run desk-mail.php with (2026-11-21): PHP_BINARY on the command line, /usr/local/bin/php from the web. Under the web server (apache2handler)
     PHP_BINARY is EMPTY, so proc_open([PHP_BINARY, ...]) started nothing and every booking heads-up from the booking page was silently lost (checked live
@@ -488,9 +502,15 @@ function counts(string $w, int $since): array {
         }
         unset($p);
     }
-    /* tours, proposals and signed count companies, once each, however many rows say so */
-    $q = db()->prepare('SELECT who, kind, COUNT(DISTINCT id) d FROM act WHERE world = ? AND at >= ? AND kind IN (\'tour\', \'proposal\', \'signed\') GROUP BY who, kind'); $q->execute([$w, $since]);
-    foreach ($q as $r) { $o[$r['who']] ??= ['calls' => 0, 'vms' => 0, 'emails' => 0, 'texts' => 0, 'other' => 0, 'tours' => 0, 'proposals' => 0, 'signed' => 0, 'notes' => 0]; $o[$r['who']][$r['kind'] === 'tour' ? 'tours' : ($r['kind'] === 'proposal' ? 'proposals' : 'signed')] = (int) $r['d']; }
+    /* tours, proposals and signed count companies, once each, however many rows say so. 4 Dec (Matthew, of a company he removed: "It wasnt
+       done through the app so we dont need it documented as such"): never a removed company (its card off), and no proposal where every
+       proposal the company had is removed (off). The rows stay in the log; calls, emails and texts still count (they happened). */
+    $offDeal = [];
+    if ($w === 'sponsor' && function_exists('dlAll')) { $dk = []; foreach (dlAll() as $D) { $cid = (string) ($D['id'] ?? ''); if ($cid === '') continue; $dk[$cid] = ($dk[$cid] ?? true) && !empty($D['off']); } $offDeal = array_filter($dk); }
+    $q = db()->prepare('SELECT DISTINCT a.who, a.kind, a.id FROM act a LEFT JOIN company c ON c.world = a.world AND c.id = a.id WHERE a.world = ? AND a.at >= ? AND a.kind IN (\'tour\', \'proposal\', \'signed\') AND COALESCE(c.off, 0) = 0'); $q->execute([$w, $since]);
+    foreach ($q as $r) {
+        if ($r['kind'] === 'proposal' && isset($offDeal[(string) $r['id']])) continue;
+        $o[$r['who']] ??= ['calls' => 0, 'vms' => 0, 'emails' => 0, 'texts' => 0, 'other' => 0, 'tours' => 0, 'proposals' => 0, 'signed' => 0, 'notes' => 0]; $o[$r['who']][$r['kind'] === 'tour' ? 'tours' : ($r['kind'] === 'proposal' ? 'proposals' : 'signed')]++; }
     $q = db()->prepare('SELECT who, MAX(at) m FROM act WHERE world = ? GROUP BY who'); $q->execute([$w]);
     foreach ($q as $r) if (isset($o[$r['who']])) $o[$r['who']]['last'] = (int) $r['m'];
     return $o;
@@ -742,7 +762,7 @@ function deskReplied(string $w, string $id, string $from, string $note = '', str
         } elseif (!$priv && (!$blast || $stop) && !in_array($R['stage'], $C['done'], true) && ($nd === '' || $nd > date('Y-m-d')) && (!$stop || !$open))
             $rows[] = rowNext($w, $id, ['date' => date('Y-m-d'), 'what' => $stop ? 'They asked not to be emailed again: no more emails' : 'They replied to the email: answer them'], $by, $now);
         commit($w, $rows);
-        if ($alert && !$stop && function_exists('deskAlertReply')) deskAlertReply($w, $R, $ref !== '' ? $ref : $k, $priv ? inIid((string) ($mail['imid'] ?? ''), (string) ($mail['mid'] ?? '')) : '', $blast);
+        if ($alert && !$stop && function_exists('deskAlertReply')) deskAlertReply($w, $R, $ref !== '' ? $ref : $k, $priv ? inIid((string) ($mail['imid'] ?? ''), (string) ($mail['mid'] ?? '')) : '', $blast, $mail);
         return ['ok' => true, 'k' => $k, 'stage' => recs($w)[$id]['stage']];
     });
 }

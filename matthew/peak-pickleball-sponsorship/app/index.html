@@ -736,7 +736,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-03.3';
+  var BUILD = '2026-12-04.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1380,6 +1380,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       ownerBar(left);
       dealWaits(left);   /* 30 Nov: deals waiting for an admin's OK on the price */
       calWarn(left);     /* 2 Dec: Scott's calendar can't be read (Matthew only) */
+      pushPrompt(left);  /* 3 Dec evening: notifications on this device */
       var R = recs().filter(ownerOk), due = R.filter(isDue).sort(function (a, b) { return a.next.date.localeCompare(b.next.date) || best(a, b); });
       var late = due.filter(function (r) { return r.next.date < today(); }).length;
       var fresh = R.filter(function (r) { return r.stage === 'new' && r.list !== 'renew'; }).sort(best);   /* prospects: Peak's current sponsors are renewals, not cold calls */
@@ -2293,6 +2294,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       acts.appendChild(pv); acts.appendChild(sd); acts.appendChild(cp); acts.appendChild(mt);
       var x = el('button', 'lnk', 'Close'); x.type = 'button'; x.addEventListener('click', function () { box.hidden = true; ob.hidden = false; RE = null; }); acts.appendChild(x);
       box.appendChild(acts);
+      var cg = calGuard([sj, bd], box);   /* 4 Dec: the private calendar link guard */
       var sh = el('div', 'fuhint dmstate'); box.appendChild(sh);
       var pre = el('pre', 'eodpre'); pre.hidden = true; box.appendChild(pre);
       var links = function () { var w = who(); mt.classList.toggle('off', !w.email || !bd.value.trim()); };
@@ -2310,6 +2312,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       sd.addEventListener('click', function () {
         var w = who(); if (!w.email) { toast('Pick who it goes to, or type their email.'); return; }
         if (!sj.value.trim() || !bd.value.trim()) { toast('Write the subject and the message first.'); return; }
+        if (cg.stop()) return;
         if (ownedByOther(r) && !confirm(r.owner + ' owns ' + r.name + '. Send anyway? It stays theirs.')) return;
         if (!confirm((RE ? 'Send this reply to ' : 'Send this email to ') + (w.name ? w.name + ' (' + w.email + ')' : w.email) + ' now? It goes as ' + FROML() + ', signed by you' + (RE ? ', in the same thread as their email.' : '.'))) return;
         var tpn = document.querySelector('.detail .touchp'), fu = tpn && tpn._fuDay ? tpn._fuDay('tpl') : '';
@@ -2320,8 +2323,8 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
         dmGo(false);
       });
       var plain = function () { var w = who(); return myBook().then(function (u) { var t = bd.value.replace(/\{book\}/g, u || '(my booking link)'); return { w: w, text: t + '\n\n' + (mine.sig || me()) }; }); };
-      cp.addEventListener('click', function () { plain().then(function (p) { var v = sj.value + '\n\n' + p.text; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(function () { promptAfter(r, 'copy', p.w.name, cur); }, function () { toast('Could not copy: select the words and copy them.'); }); else toast('Could not copy: select the words and copy them.'); }); });
-      mt.addEventListener('click', function (e) { e.preventDefault(); if (mt.classList.contains('off')) return; plain().then(function (p) { location.href = mailHref(p.w.email, sj.value, p.text); promptAfter(r, 'email', p.w.name); }); });
+      cp.addEventListener('click', function () { if (cg.stop()) return; plain().then(function (p) { var v = sj.value + '\n\n' + p.text; if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(v).then(function () { promptAfter(r, 'copy', p.w.name, cur); }, function () { toast('Could not copy: select the words and copy them.'); }); else toast('Could not copy: select the words and copy them.'); }); });
+      mt.addEventListener('click', function (e) { e.preventDefault(); if (mt.classList.contains('off') || cg.stop()) return; plain().then(function (p) { location.href = mailHref(p.w.email, sj.value, p.text); promptAfter(r, 'email', p.w.name); }); });
       links();
     }
     return s;
@@ -2833,7 +2836,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var b = el('button', 'trh'); b.type = 'button'; b.setAttribute('aria-label', 'Tour: ' + r.name + ', ' + fmtDay(t.date) + ' ' + fmtTime(t.time) + ', ' + TONE[tone][1]);
     b.appendChild(el('span', 'ttime', fmtTime(t.time)));
     var mid = el('span', 'tmid'); mid.appendChild(el('b', null, r.name));
-    mid.appendChild(el('small', null, [t.who ? t.who : 'Who is coming: not given', t.host ? 'meets: ' + (t.host === me() ? 'you' : first(t.host)) : t.src === 'link' ? 'no host yet' : 'booked by ' + (t.by === me() ? 'you' : first(t.by)), t.mins ? t.mins + ' min' : ''].filter(Boolean).join(' · ')));
+    mid.appendChild(el('small', null, [t.who ? t.who : 'Who is coming: not given', t.calhost && t.calhost.name ? 'gives it: ' + (t.calhost.name === me() ? 'you' : first(t.calhost.name)) : '', t.host ? 'meets: ' + (t.host === me() ? 'you' : first(t.host)) : t.src === 'link' ? 'no host yet' : 'booked by ' + (t.by === me() ? 'you' : first(t.by)), t.mins ? t.mins + ' min' : ''].filter(Boolean).join(' · ')));
     var bd = el('span', 'tbadges');
     if (t.src === 'link') bd.appendChild(el('span', 'tag good', 'From ' + (t.host ? (t.host === me() ? 'your' : first(t.host) + '’s') + ' link' : 'the general link')));
     var rv = t.rsv || {}; if (mode === 'up' && rv.s) { var rt = bd.appendChild(el('span', 'tag ' + RSVC[rv.s], rv.label)); rt.setAttribute('data-rsvp', rv.s); w.classList.add('rsv-' + rv.s); }   /* 2 Dec: their calendar's answer */
@@ -2944,6 +2947,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     c.appendChild(el('h3', null, fmtDay(t.date) + ', ' + fmtTime(t.time) + ' · ' + r.name));
     c.appendChild(el('small', null, [t.who ? 'Coming: ' + t.who : '', t.email || '', t.mins ? t.mins + ' min' : '', t.note, 'booked by ' + whoFull(t.by)].filter(Boolean).join(' · ')));
     if (t.src === 'link') { var lt = el('span', 'tag good', 'Booked from ' + (t.host ? t.host + '’s link' : 'the general link' + (mode === 'up' ? ', no host yet' : ''))); lt.setAttribute('data-src', 'link'); c.appendChild(lt); }
+    if (t.calhost && t.calhost.name) { var gl2 = c.appendChild(el('p', 'soft tourhost', (t.calhost.name === me() ? 'You give' : t.calhost.name + ' gives') + ' this tour' + (t.calhost.k === 'cal' ? ' (outside the weekly tour hours, from their calendar)' : '') + '; they get the calendar invite.')); gl2.setAttribute('data-tourhost', t.calhost.name); }   /* 4 Dec */
     if (mode === 'up') { var tl = tmLine(t, r); if (tl) c.appendChild(tl); var rl = rsvLine(t); if (rl) c.appendChild(rl); }
     if (mode === 'done') { var pl = el('span', 'pill o-' + t.out, t.out === 'toured' ? 'Toured' : 'Did not show'); pl.style.marginLeft = '8px'; c.appendChild(pl); }
     var row = el('div', 'seg'); row.style.marginTop = '8px';
@@ -3102,7 +3106,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     wait: 'We answered: from the desk, by email from a Peak address (a Reply all counts), or marked answered. When they write back it comes to To answer; after 14 days with no answer it moves to Done.',
     done: 'Pressed Done, or no answer in 14 days. Done shows the last 30 days; older ones are kept (Show older). Nothing is ever deleted.',
     other: 'Notices, out-of-office replies, calendar answers, and emails from Peak’s own team that answer nobody here. Undeliverable notices are checked by themselves: the address shows Bounced on its card, is never emailed again, and the notice goes to Removed.',
-    removed: 'Taken off Other, by a person or by the bounce check. Kept: Put back returns one to Other.' };
+    removed: 'Taken off Other by a person. Kept: Put back returns one to Other. Bounce notices the bounce check takes off are not listed: the bounce is on the company’s card and the address is on the do-not-email list.' };
   var relAge = function (ts) { var n = Date.now() / 1000 - ts; return n < 3600 ? Math.max(1, Math.round(n / 60)) + 'm' : n < 86400 ? Math.round(n / 3600) + 'h' : n < 7 * 86400 ? Math.round(n / 86400) + 'd' : ago(ts); };
   function drawInbox(sub) {
     if (sub === 'mine') return drawMyLeads(mySub());   /* Mine: the old My leads, Matthew's own login only (subList) */
@@ -3326,6 +3330,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var bd = el('textarea'); bd.className = 'dmbody'; bd.rows = 8; bd.setAttribute('aria-label', 'Message'); bd.placeholder = 'Write your answer.';
     pane.appendChild(el('label', 'lab', 'Subject')); pane.appendChild(sj); pane.appendChild(el('label', 'lab', 'Message')); pane.appendChild(bd);
     pane.appendChild(el('div', 'fuhint', 'Signed: ' + String(mine.sig || me()).split('\n').join(' · ') + (mine.replyto ? ' · their answer goes to ' + mine.replyto : ' · their answer comes back to this Inbox') + '.'));
+    var cg = calGuard([sj, bd], pane);   /* 4 Dec: the private calendar link guard */
     var acts = el('div', 'acts'), sd = el('button', 'btn small', 'Send'), x = el('button', 'lnk', 'Close'); sd.type = x.type = 'button'; sd.setAttribute('data-act', 'insend'); acts.appendChild(sd); acts.appendChild(x); pane.appendChild(acts);
     if (!C.on) { sd.disabled = true; pane.appendChild(el('div', 'fuhint', 'Send turns on once Matthew turns Desk emails on.')); }
     x.addEventListener('click', function () { pane.textContent = ''; });
@@ -3341,6 +3346,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     };
     sd.addEventListener('click', function () {
       if (!te.value.trim() || !sj.value.trim() || !bd.value.trim()) { toast('Write the subject and the message first.'); return; }
+      if (cg.stop()) return;
       if (!confirm('Send this reply to ' + te.value.trim() + (ra && ra.checked ? ', copying ' + othText : '') + ' now? It goes as ' + FROML() + ', signed by you, in the same thread.')) return;
       send(false);
     });
@@ -3511,7 +3517,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   function alertsCard(g) {
     var A = (S.data && S.data.alerts) || { devices: [] }, c = el('div', 'card info'); c.setAttribute('data-set', 'alerts'); g.appendChild(c);
     c.appendChild(el('h3', null, 'Alerts'));
-    c.appendChild(el('p', 'soft', 'A notice on your phone or computer when an email comes in, so nobody has to keep looking. Replies on the companies you own come to you. Replies to Matthew’s automatic emails and new emails in the Inbox come to everyone with New Inbox mail on. STOP replies, bounces and out-of-office replies send no alert. Each device is turned on by itself.'));
+    c.appendChild(el('p', 'soft', 'A notice on your phone or computer when an email comes in, so nobody has to keep looking. A reply comes to whoever sent the email it answers (else the company’s owner), never to the rest of the team. New emails in the Inbox come to those with New Inbox mail on (admins to start). STOP replies, bounces and out-of-office replies send no alert. Each device is turned on by itself.'));
     var st = el('div', 'tmline'); c.appendChild(st);
     var row = el('div', 'seg'), on = el('button', null, 'Turn on alerts on this device'); on.type = 'button'; on.setAttribute('data-act', 'pushon'); row.appendChild(on);
     var tst = el('button', null, 'Send me a test alert'); tst.type = 'button'; tst.setAttribute('data-act', 'pushtest'); row.appendChild(tst); c.appendChild(row);
@@ -3520,7 +3526,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     (A.devices || []).forEach(function (d) { var x = el('div', 'tmline', d.device + ' · on since ' + ago(d.at) + (d.ok ? ' · last alert ' + ago(d.ok) : '')); var rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.addEventListener('click', function () { api('pushunsub', { id: d.id }).then(function () { load(function () { draw(); }, true); }); }); x.appendChild(rm); devs.appendChild(x); });
     var f = el('div', 'form'); c.appendChild(f);
     var box = function (k, label, val) { var lb = el('label', 'chk'), cb = el('input'); cb.type = 'checkbox'; cb.checked = !!val; cb.setAttribute('data-al', k); lb.appendChild(cb); lb.appendChild(document.createTextNode(' ' + label)); lb.style.cssText = 'display:block;margin:6px 0;font-size:13.5px'; f.appendChild(lb); return cb; };
-    var cMine = box('mine', 'Replies on my companies', A.mine), cIn = box('inbox', 'New Inbox mail (replies to Matthew’s automatic emails, and new emails to partnerships@)', A.inbox);
+    var cMine = box('mine', 'Replies to my emails (and on my companies when nobody else emailed them)', A.mine), cIn = box('inbox', 'New Inbox mail: every new email to partnerships@, other people’s included', A.inbox);
     var cMail = box('email', 'Also email me a short heads-up' + (A.addr ? ' at ' + A.addr : ' (set your own email under “Replies to my emails go to” first)') + ': only “Acme Corp replied, open the desk”, never the email itself; at most one every 10 minutes', A.email);
     if (!A.addr && !A.email) cMail.disabled = true;
     var cQ = box('quiet', 'Quiet hours, 9 pm to 7 am Mountain (held and sent at 7)', A.quiet);
@@ -3844,10 +3850,23 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     b.addEventListener('click', function () { openCand(i.id); });
     return w;
   }
+  /* the private calendar link guard (2026-12-04): a My calendar link (action=calfeed, or a webcal: link to the desk) never goes in an email.
+     The server refuses to send one in every path; this says so in the box before Send (and before Copy or Open in my mail app) */
+  var CALLINK_RE = /action(?:=|%3d|&#61;)calfeed|webcals?(?::|%3a)(?:\/\/|%2f%2f)[^\s"'<>]*(?:peak-desk|desk\.php|calfeed)/i;
+  var CALLINK_WHY = 'This has your private calendar link in it (the link from More, My calendar). That link is only for your own calendar: anyone who gets it sees your tours and follow-ups, and their mail app may ask them to sign in. Take it out, and use “Insert my booking link” to let them pick a time.';
+  function calGuard(inputs, into) {
+    var w = el('div', 'warnline callinkwarn', CALLINK_WHY); w.hidden = true; w.setAttribute('role', 'alert'); into.appendChild(w);
+    var bad = function () { return inputs.some(function (i) { return CALLINK_RE.test(i.value || ''); }); };
+    var paint = function () { w.hidden = !bad(); };
+    inputs.forEach(function (i) { i.addEventListener('input', paint); });
+    return { node: w, paint: paint, stop: function () { paint(); if (!bad()) return false; toast('Not sent: take out the private calendar link (My calendar) and use Insert my booking link.'); w.scrollIntoView && w.scrollIntoView({ block: 'nearest' }); return true; } };
+  }
   /* my calendar (2026-11-18, Sixfold's walk feed): a private link to subscribe to; tours and follow-ups of the companies I own */
   function drawCal() {
     var c = el('div', 'card info'); c.appendChild(el('h3', null, 'My calendar'));
     c.appendChild(el('p', 'soft', 'A private link to your Peak tours and follow-ups (the companies you own, and the tours you booked)' + (hrOk() ? ', and the interviews you give or booked' : '') + ', for Google Calendar or the iPhone’s Calendar. It updates by itself, about every hour. Keep it to yourself: anyone with the link sees those company names. No phone numbers or emails go in it.'));
+    var pv = c.appendChild(el('p', 'warnline calprivate', 'This link is private: only for your own calendar. Never send it to anyone, not a prospect, not a sponsor, not a teammate. To let someone pick a time, use your booking link (Insert my booking link in an email). The desk won’t send an email with this link in it.'));
+    pv.setAttribute('data-calprivate', '1');
     var out = el('div', 'form'); c.appendChild(out);
     var show = function (j) {
       out.textContent = '';
@@ -3924,33 +3943,40 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     /* two schedules (2026-11-24): an expo link shows the expo hours, a sponsor one the sponsor hours; one booking per time across both */
     f.appendChild(el('label', 'lab', 'Sponsor and membership tours: hours, Mountain time, one day a line (24-hour clock), more than one range with a comma'));
     var wk = el('textarea'); wk.rows = 5; wk.className = 'bkweek'; wk.value = B.week || ''; f.appendChild(wk);
+    /* who gives the tours in these hours (2026-12-04): Brandon (sponsor), Nneka (expo); the invite goes to them */
+    var HF = B.hostsFull || {}, hostRow = function (k, ph, pe) { var H = HF[k] || {}, t2 = el('div', 'two bkhost'), n = el('input'), e = el('input'); t2.setAttribute('data-host', k);
+      n.className = 'bkhostname'; e.className = 'bkhostemail'; n.maxLength = 60; e.maxLength = 160; e.type = 'email'; n.value = H.name || ''; e.value = H.email || ''; n.placeholder = ph; e.placeholder = pe;
+      t2.appendChild(lab('Who gives these tours', n)); t2.appendChild(lab('Their email (the invite goes there)', e)); f.appendChild(t2); return function () { return { name: n.value, email: e.value }; }; };
+    var lab = function (t, e) { var d = el('div'); d.appendChild(el('label', 'lab', t)); d.appendChild(e); return d; };
+    var hsp = hostRow('sponsor', 'Brandon Long', 'name@peakpickleball.us');
     f.appendChild(el('label', 'lab', 'Expo tours: hours, the same way'));
     var xw = el('textarea'); xw.rows = 5; xw.className = 'bkxweek'; xw.value = B.xweek || ''; f.appendChild(xw);
+    var hxp = hostRow('expo', 'Nneka Smith', 'name@peakpickleball.us');
+    f.appendChild(el('small', null, 'A time booked inside these hours is that person’s: they get the calendar invite and the visitor is told they’ll meet them. Their own calendars are never read: these hours are their tour times. Both empty: nobody is named and no invite goes.'));
     f.appendChild(el('small', null, 'A link from an expo card or an expo email shows the expo hours; a sponsor one the sponsor hours; a personal or general link asks the visitor which first. A tour on either list takes that time on both.'));
     var two = el('div', 'two'), ln = el('select'), nt = el('input'), ah = el('input'); ln.className = 'bkmins'; nt.className = 'bknotice'; ah.className = 'bkahead'; nt.type = ah.type = 'number'; nt.min = 0; nt.max = 336; ah.min = 1; ah.max = 60;
     (B.lens || [30]).forEach(function (m) { var o = el('option', null, m + ' minutes'); o.value = m; ln.appendChild(o); }); ln.value = String(B.mins || 30); nt.value = B.notice; ah.value = B.ahead;
-    var lab = function (t, e) { var d = el('div'); d.appendChild(el('label', 'lab', t)); d.appendChild(e); return d; };
     two.appendChild(lab('Each meeting', ln)); two.appendChild(lab('Notice (hours)', nt)); f.appendChild(two); f.appendChild(lab('How far ahead (days)', ah));
     /* Scott's calendar (2026-12-02): every booking link offers the times the tour host is free in his Outlook calendar */
     var CL = B.cal || {}, cst = { on: !!CL.on }, cbox = el('div', 'bkcal'); cbox.setAttribute('data-cal', CL.state || 'off'); f.appendChild(cbox);
-    cbox.appendChild(el('label', 'lab', 'Tour host’s calendar (the times every booking link offers)'));
+    cbox.appendChild(el('label', 'lab', 'The fill-in host’s calendar (times outside the hours above)'));
     var cseg = el('div', 'seg'); [['off', 'Off'], ['on', 'On']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-bkcal', o[0]); b.addEventListener('click', function () { cst.on = o[0] === 'on'; cpaint(); }); cseg.appendChild(b); });
     var cpaint = function () { [].forEach.call(cseg.children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-bkcal') === 'on') === cst.on)); }); };
     cbox.appendChild(cseg); cpaint();
     var ctwo = el('div', 'two'), cn = el('input'), ce = el('input'); cn.className = 'bkcalname'; ce.className = 'bkcalemail'; cn.maxLength = 60; ce.maxLength = 160; ce.type = 'email'; cn.value = CL.name || ''; ce.value = CL.email || ''; cn.placeholder = 'Scott Wilson'; ce.placeholder = 'name@peakpickleball.us';
-    ctwo.appendChild(lab('Who gives the tours', cn)); ctwo.appendChild(lab('Their Peak email (Outlook calendar)', ce)); cbox.appendChild(ctwo);
-    cbox.appendChild(el('small', null, 'On: the links offer any 30-minute time in Peak’s staffed hours (' + (CL.hours || 'Mon-Fri 7:00 am-9:00 pm · Sat, Sun 7:00 am-8:00 pm') + ') when this person is free in Outlook, with 15 minutes either side of their meetings, minus tours and interviews already on the desk. Only free or busy is read, never what the meeting is. They are added to each booked tour’s invite, the visitor is told they’ll meet them, and the lead stays with the seller whose link it was. If the calendar can’t be read, the hours above are used and Matthew is told.'));
+    ctwo.appendChild(lab('Who fills in (gives the tours outside those hours)', cn)); ctwo.appendChild(lab('Their Peak email (Outlook calendar)', ce)); cbox.appendChild(ctwo);
+    cbox.appendChild(el('small', null, 'On: besides the weekly hours above, the links offer any other ' + (B.mins || 30) + '-minute time in Peak’s staffed hours (' + (CL.hours || 'Mon-Fri 7:00 am-9:00 pm · Sat, Sun 7:00 am-8:00 pm') + ') when this person is free in Outlook, with 15 minutes either side of their meetings, minus tours and interviews already on the desk. Only free or busy is read, never what the meeting is. A time booked that way is theirs: they get the invite and the visitor is told they’ll meet them. The lead stays with the seller whose link it was. If the calendar can’t be read, only the weekly hours are offered and Matthew is told.'));
     var cstate = { ok: 'Reading ' + (CL.name || 'their') + '’s calendar now' + (CL.at ? ' (checked ' + ago(CL.at) + ')' : '') + '.', off: 'Off: the hours above are used.' }[CL.state];
     cbox.appendChild(el('div', 'tmline' + (CL.state === 'ok' ? ' good' : CL.state === 'off' ? '' : ' bad'), cstate || CL.why || 'The calendar can’t be read just now: the hours above are used.'));
     /* who meets visitors (2026-11-20): what the visitor is told, never the seller whose link it was */
-    f.appendChild(el('label', 'lab', 'Who meets visitors (the person who gives the tour)'));
+    f.appendChild(el('label', 'lab', 'Who meets visitors on a tour typed on the desk outside the hours above'));
     var mt = el('input'); mt.className = 'bkmeet'; mt.maxLength = 60; mt.placeholder = 'Nobody named yet'; mt.value = B.meet || ''; f.appendChild(mt);
     f.appendChild(el('small', null, 'What the visitor sees on the booking page, the calendar file and the tour confirmation and cancellation emails (“with …”, “You’ll meet: …”). The seller whose link it was is never named there; they still own the tour, see it on Today and sign the email. Empty: no name is given.'));
     f.appendChild(el('label', 'lab', 'Blocked dates (no bookings): one a line, like 2026-11-26'));
     var bl = el('textarea'); bl.rows = 3; bl.className = 'bkblocked'; bl.value = (B.blocked || []).join('\n'); f.appendChild(bl);
     f.appendChild(el('small', null, 'Holidays are not blocked unless they are listed here (Thanksgiving, Christmas and New Year’s Day included).'));
     var row = el('div', 'seg'), sv = el('button', 'btn small', 'Save'), rs = el('button', 'lnk', 'Go back to the first hours'); sv.type = rs.type = 'button'; sv.setAttribute('data-act', 'bksave');
-    sv.addEventListener('click', function () { if (st.on && !B.on && !confirm('Turn on booking links? From now on anyone with a link can book a time on these hours.')) return; save('bookset', { on: st.on, week: wk.value, xweek: xw.value, mins: +ln.value, notice: +nt.value, ahead: +ah.value, blocked: bl.value, meet: mt.value, cal: { on: cst.on, name: cn.value, email: ce.value } }, st.on ? 'Booking links are on' : 'Saved (booking links are off)'); });
+    sv.addEventListener('click', function () { if (st.on && !B.on && !confirm('Turn on booking links? From now on anyone with a link can book a time on these hours.')) return; save('bookset', { on: st.on, week: wk.value, xweek: xw.value, mins: +ln.value, notice: +nt.value, ahead: +ah.value, blocked: bl.value, meet: mt.value, cal: { on: cst.on, name: cn.value, email: ce.value }, hosts: { sponsor: hsp(), expo: hxp() } }, st.on ? 'Booking links are on' : 'Saved (booking links are off)'); });
     rs.addEventListener('click', function () { var D = B.defaults || {}; wk.value = D.week || ''; xw.value = D.xweek || ''; ln.value = String(D.mins || 30); nt.value = D.notice || 24; ah.value = D.ahead || 14; toast('The first hours are filled in: press Save to keep them.'); });
     row.appendChild(sv); row.appendChild(rs); f.appendChild(row);
     var gl = el('div', 'form'); gl.style.marginTop = '12px'; c.appendChild(gl);
@@ -4808,6 +4834,27 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   }
   /* waiting for an admin's OK (Today, for admins) */
   /* Scott's calendar (2026-12-02): when the booking links can't read the tour host's calendar, Matthew sees why and where to reconnect */
+  /* 3 Dec evening (Matthew: phone and computer notifications about replies, not emails): on Today, a device not signed up for alerts gets
+     "Turn on notifications on this device" (one tap: the usual sign-up). An iPhone outside the Home Screen app is told to add it first
+     (iOS only takes web notifications there). Not now hides it on this device; a new device asks again. */
+  function pushPrompt(into) {
+    if (readOnly() || !S.data || !S.data.alerts) return;
+    try { if (localStorage.getItem('peakdesk.pushask') === 'no') return; } catch (e) {}
+    var c = el('div', 'card pushask'); c.hidden = true; c.setAttribute('data-pushask', '1'); into.appendChild(c);
+    var ios = !pushOk() && isIos() && !standalone();
+    if (!pushOk() && !ios) return;
+    (pushOk() ? pushSub() : Promise.resolve(null)).then(function (sub) {
+      if (sub && window.Notification && Notification.permission === 'granted') return;
+      c.textContent = ''; c.hidden = false;
+      c.appendChild(el('h3', null, 'Turn on notifications on this device'));
+      c.appendChild(el('p', 'soft', ios ? 'Get a notice on this iPhone when someone replies to your emails. First add the desk to the Home Screen: in Safari tap Share, then Add to Home Screen, and open the desk from there (iOS 16.4 or later). Then tap Turn on notifications.' : window.Notification && Notification.permission === 'denied' ? PUSHSAY.blocked : 'Get a notice on this ' + (phoneUa() ? 'phone' : 'computer') + ' when someone replies to your emails, so you don’t have to keep checking. Only replies to emails you sent come to you.'));
+      var row = el('div', 'seg'), go = el('button', 'btn small', 'Turn on notifications'), nn = el('button', 'lnk', 'Not now'); go.type = nn.type = 'button'; go.setAttribute('data-act', 'pushask');
+      if (ios) go.disabled = true;
+      go.addEventListener('click', function () { go.disabled = true; pushOn().then(function (r) { go.disabled = false; if (r === 'on') { toast('Notifications are on for this device'); c.remove(); load(function () {}, true); } else toast(PUSHSAY[r] || 'That did not work.'); }); });
+      nn.addEventListener('click', function () { try { localStorage.setItem('peakdesk.pushask', 'no'); } catch (e) {} c.remove(); });
+      row.appendChild(go); row.appendChild(nn); c.appendChild(row);
+    });
+  }
   function calWarn(into) {
     var C = (BKC().cal) || {}; if (!moreOn() || !C.on || C.state === 'ok' || C.state === 'off') return;
     var c = el('div', 'card calwarn'); c.setAttribute('data-calwarn', C.state || '');
@@ -4928,8 +4975,13 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     c5.appendChild(el('small', null, 'A new Terms version: type its date and its new link. Contracts already sent keep the Terms they went with.'));
     var s6 = el('button', 'btn small', 'Save'); s6.type = 'button'; s6.setAttribute('data-act', 'ctsetpeak'); s6.addEventListener('click', function () { save('ctset', { peakLegal: pl.value, days: +dy.value, termsDate: td.value, termsUrl: tu.value, termsLong: tl.value }, 'Saved'); }); c5.appendChild(s6);
     /* 3 Dec: Online signing live (off to start: only Matthew's own login sends, to test with his own email) */
-    var lv = el('label', 'dcheck ctlive'), lvc = el('input'); lvc.type = 'checkbox'; lvc.checked = !!K.live; lvc.setAttribute('data-set', 'ctlive'); lv.appendChild(lvc); lv.appendChild(el('span', null, 'Online signing live (the sellers can Send to sign)')); c5.appendChild(lv);
-    c5.appendChild(el('p', K.live ? 'soft' : 'warnline', K.live ? 'On' + (K.liveBy ? ' (' + K.liveBy + ', ' + ago(K.liveAt) + ')' : '') + ': every seller can send contracts to sign.' : 'Off: only Matthew’s own login can Send to sign (send one to your own email to test). Everyone else sees “Online signing isn’t switched on yet.”'));
+    var lv = el('label', 'dcheck ctlive'), lvc = el('input'); lvc.type = 'checkbox'; lvc.checked = !!K.live; lvc.setAttribute('data-set', 'ctlive'); lv.appendChild(lvc); lv.appendChild(el('span', null, 'Online signing live (every seller can Send to sign); while off, only Matthew and the people listed here can')); c5.appendChild(lv);
+    var EL = K.early || [];
+    c5.appendChild(el('p', K.live ? 'soft' : 'warnline', K.live ? 'On' + (K.liveBy ? ' (' + K.liveBy + ', ' + ago(K.liveAt) + ')' : '') + ': every seller can send contracts to sign.' : 'Off: only Matthew’s own login' + (EL.length ? ' and ' + EL.join(', ') : '') + ' can Send to sign. Everyone else sees “Online signing isn’t switched on yet.”'));
+    /* 3 Dec evening (Matthew): who may Send to sign while it is off, besides Matthew (Brandon Long to start) */
+    var ea = el('textarea'); ea.rows = 2; ea.setAttribute('data-set', 'ctearly'); ea.value = EL.join('\n'); ea.placeholder = 'Brandon Long';
+    c5.appendChild(lab('While off, these people can Send to sign too (their desk name, one a line)', ea));
+    var s7 = el('button', 'btn small', 'Save the list'); s7.type = 'button'; s7.setAttribute('data-act', 'ctsetearly'); s7.addEventListener('click', function () { save('ctset', { early: ea.value }, 'Saved'); }); c5.appendChild(s7);
     lvc.addEventListener('change', function () { if (lvc.checked && !confirm('Switch online signing on? Every seller can then email contracts to sponsors to sign.')) { lvc.checked = false; return; } save('ctset', { live: lvc.checked }, lvc.checked ? 'Online signing is on' : 'Online signing is off'); });
     /* after signing */
     var c6 = el('div', 'card info ctafter'); c6.setAttribute('data-set', 'ctafter'); g.appendChild(c6); c6.appendChild(el('h3', null, 'After signing'));

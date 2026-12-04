@@ -419,7 +419,7 @@ function hrMailIn(array $m): bool {
             'text' => mb_substr(trim($text), 0, 3200), 'att' => $att, 'rsvp' => $rsvp, 'kind' => $kind, 'mid' => clean($m['mid'] ?? '', 400), 'imid' => clean($m['imid'] ?? '', 300), 'mb' => strtolower(clean($m['mb'] ?? '', 160)),
             'at' => (int) ($m['at'] ?? 0) ?: time(), 'seen' => time()]]);
         if (empty($m['quiet']) && in_array($kind, ['mail', 'rsvp'], true) && function_exists('alertNew') && function_exists('alRecipients')) {
-            try { alertNew('hr:' . $key, 'inbox', $rsvp !== '' ? 'A candidate answered their interview invite' : 'A candidate emailed about their interview', './#sponsor/more/hiring', array_values(array_intersect(alRecipients('inbox', ''), hrPeople()))); }
+            try { alertNew('hr:' . $key, 'inbox', $rsvp !== '' ? 'A candidate answered their interview invite' : 'A candidate emailed about their interview', './#sponsor/more/hiring', array_values(array_intersect(alRecipients('any', ''), hrPeople()))); }
             catch (Throwable $e) { error_log('peak desk alert: ' . $e->getMessage()); }
         }
     } catch (Throwable $e) { error_log('peak desk hiring mail: ' . $e->getMessage()); }   /* matched: kept off the shared Inbox even if it could not be written here (it stays in the mailbox) */

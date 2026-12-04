@@ -39,8 +39,8 @@
       Sponsorship Terms: {terms_date} and {terms_url} (a setting; each contract keeps the Terms version it was sent with, so a new /t/ code
       never changes a link already out). The signing page shows the Terms link and needs a second tick ("I have read and agree to the
       Sponsorship Terms dated ..."); the signed record and the PDF keep the Terms version and link.
-      "Online signing live" (an admin setting, OFF to start): while it is off only Matthew's own login can Send to sign (to test with his
-      own email); everyone else sees "Online signing isn't switched on yet."
+      "Online signing live" (an admin setting, OFF to start): while it is off only Matthew's own login and the people on the early list
+      (More, Proposals; Brandon Long by default, Matthew 3 Dec evening) can Send to sign; everyone else sees "Online signing isn't switched on yet."
    7. Peak's signature (3 Dec 2026, Matthew: "Dont set a counter signer yet, but lets build it out so we can make it quick if we need it ... we
       can decide if they need to sign it or if i or brandon or if we can use a auto signer."): one admin setting, sigMode, with three choices.
       none (the default, as before): only the sponsor signs; the PDF says who sent it for Peak.
@@ -81,6 +81,7 @@ const CT_FIELDS = ['sponsor.legal_name', 'sponsor.address', 'sponsor.signer_name
 /* the Sponsorship Terms a new contract is sent with, until an admin sets a newer version (3 Dec 2026: published, the short link pinned to it) */
 const CT_TERMS = ['v' => '2026-12-03', 'date' => '3 December 2026', 'url' => 'links.peakpickleball.us/t/k5zget', 'long' => 'https://links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-03/'];
 const CT_OFF = 'Online signing isn’t switched on yet.';
+const CT_EARLY = ['Brandon Long'];   /* 3 Dec evening (Matthew): who may Send to sign while Online signing live is off, besides Matthew */
 const CT_WFIELDS = ['first', 'company', 'bought', 'term', 'start_date', 'total', 'first_payment', 'logo_line', 'invoice_line', 'perks_line', 'pay_line'];
 const CT_WELCOME_V = 2;   /* 3 Dec 2026: Blake's welcome is the standard; wording saved before it (version 1, the old draft) no longer applies */
 const CT_PEAK_SIG = "Peak Partnerships\nPeak Pickleball\npartnerships@peakpickleball.us\n(719) 377-4725";   /* the automatic emails' signature */
@@ -195,6 +196,7 @@ function ctConf(?array $A = null): array {
         'ccMatthew' => (string) ($s['ccMatthew'] ?? ''), 'peakLegal' => (string) ($s['peakLegal'] ?? ''), 'peakSigner' => (string) ($s['peakSigner'] ?? CT_SIGNER), 'peakTitle' => (string) ($s['peakTitle'] ?? ''),
         'days' => max(1, min(90, (int) ($s['days'] ?? 30))), 'welcome' => $words, 'wcustom' => $words !== $d, 'by' => (string) ($s['by'] ?? ''), 'at' => (int) ($s['at'] ?? 0),
         'autoBy' => (string) ($s['autoBy'] ?? ''), 'autoAt' => (int) ($s['autoAt'] ?? 0),
+        'early' => is_array($s['early'] ?? null) ? array_values(array_map('strval', $s['early'])) : CT_EARLY,
         'live' => !empty($s['live']), 'liveBy' => (string) ($s['liveBy'] ?? ''), 'liveAt' => (int) ($s['liveAt'] ?? 0),
         'terms' => is_array($s['terms'] ?? null) && !empty($s['terms']['url']) ? $s['terms'] + CT_TERMS : CT_TERMS];
 }
@@ -280,7 +282,12 @@ function ctAdoptCard(?array $a): ?array {
 function ctTermsOf(array $c, array $conf): array { return is_array($c['terms'] ?? null) && !empty($c['terms']['url']) ? $c['terms'] : $conf['terms']; }
 function ctTermsHref(array $t): string { $u = (string) $t['url']; return preg_match('#^https?://#i', $u) ? $u : 'https://' . $u; }
 /** '' when this login may send a contract now; while "Online signing live" is off only Matthew's own login may (to test with his own email) */
-function ctGate(array $conf, string $me): string { return $conf['live'] || (function_exists('inIsOwner') && inIsOwner($me) && !defined('DESK_VIA')) ? '' : CT_OFF; }
+function ctGate(array $conf, string $me): string {
+    if ($conf['live']) return '';
+    if (defined('DESK_VIA')) return CT_OFF;   /* never through J.A.R.V.I.S. while it is off */
+    $early = in_array(strtolower(trim($me)), array_map(fn($n) => strtolower(trim((string) $n)), (array) ($conf['early'] ?? [])), true) && $me !== '';
+    return (function_exists('inIsOwner') && inIsOwner($me)) || $early ? '' : CT_OFF;   /* 3 Dec evening: Matthew and the early list (Brandon Long) */
+}
 function ctSetSave(array $b, string $me): array {
     return dlLock(function () use ($b, $me) {
         $A = ctAll(); $s = $A['set']; $now = ctNow(); $was = ctConf($A); $wasWho = ctSigner($was);
@@ -315,6 +322,11 @@ function ctSetSave(array $b, string $me): array {
             if (mb_strlen($w['body']) > 5000 || mb_strlen($w['subject']) > 160) return ['error' => 'Keep the welcome email under 5,000 characters and its subject under 160.'];
             if ($w !== ($s['welcome'] ?? null) || (int) ($s['welcomeV'] ?? 1) < CT_WELCOME_V) { $s['welcome'] = $w; $s['welcomeV'] = CT_WELCOME_V; $s['wby'] = $me; $s['wat'] = $now; }
         }
+        if (array_key_exists('early', $b)) {   /* 3 Dec evening: who may Send to sign while it is off (names of desk logins, a list or one a line) */
+            $L = []; foreach (is_array($b['early']) ? $b['early'] : preg_split('/[\n,;]+/', (string) $b['early']) as $n) { $n = clean((string) $n, 60); if ($n !== '' && !in_array(strtolower($n), array_map('strtolower', $L), true)) $L[] = $n; }
+            if (count($L) > 10) return ['error' => 'Keep the early list to 10 people.'];
+            $s['early'] = $L;
+        }
         if (array_key_exists('live', $b)) { $on = !empty($b['live']); if ($on !== !empty($s['live'])) { $s['liveBy'] = $me; $s['liveAt'] = $now; } $s['live'] = $on; }
         if (array_key_exists('termsDate', $b) || array_key_exists('termsUrl', $b) || array_key_exists('termsLong', $b)) {
             $t = is_array($s['terms'] ?? null) ? $s['terms'] + CT_TERMS : CT_TERMS;
@@ -329,7 +341,7 @@ function ctSetSave(array $b, string $me): array {
         if (array_key_exists('auto', $b)) { $on = !empty($b['auto']); if ($on !== !empty($s['auto'])) { $s['autoBy'] = $me; $s['autoAt'] = $now; } $s['auto'] = $on; }
         $s['by'] = $me; $s['at'] = $now; $A['set'] = $s;
         if (!ctSave($A)) return ['error' => 'Not saved.', 'code' => 500];
-        dlLog(['t' => 'ct-settings', 'by' => $me, 'keys' => array_values(array_intersect(array_keys($b), ['live', 'termsDate', 'termsUrl', 'termsLong', 'auto', 'countersign', 'sigMode', 'signerName', 'signerTitle', 'signerEmail', 'csName', 'csEmail', 'ccMatthew', 'peakLegal', 'peakSigner', 'peakTitle', 'days', 'welcome']))]);
+        dlLog(['t' => 'ct-settings', 'by' => $me, 'keys' => array_values(array_intersect(array_keys($b), ['live', 'early', 'termsDate', 'termsUrl', 'termsLong', 'auto', 'countersign', 'sigMode', 'signerName', 'signerTitle', 'signerEmail', 'csName', 'csEmail', 'ccMatthew', 'peakLegal', 'peakSigner', 'peakTitle', 'days', 'welcome']))]);
         return ['ok' => true];
     });
 }
@@ -506,6 +518,7 @@ function ctOut(): array { $o = []; foreach (ctAll()['c'] as $c) $o[] = ctCard($c
 function ctConfOut(bool $admin, string $me = ''): array {
     $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A);
     $o = ['placeholder' => $tpl['placeholder'], 'tv' => (int) $tpl['v'], 'wait' => CT_WAIT, 'block' => ctBlock($tpl, $conf) ?: ctGate($conf, $me), 'live' => $conf['live'], 'auto' => $conf['auto'], 'countersign' => $conf['countersign'], 'sigMode' => $conf['sigMode'], 'days' => $conf['days'], 'logoMax' => CT_LOGO_MAX];
+    if ($admin) $o['early'] = $conf['early'];
     if ($admin) {
         $o += ['text' => $tpl['text'], 'fields' => CT_FIELDS, 'wfields' => CT_WFIELDS, 'versions' => array_map(fn($t) => ['v' => (int) $t['v'], 'by' => (string) $t['by'], 'at' => (int) $t['at'], 'src' => (string) ($t['src'] ?? ''), 'name' => (string) ($t['name'] ?? ''), 'placeholder' => ctIsPh((string) $t['text']), 'chars' => mb_strlen((string) $t['text'])], array_reverse($A['tpl'])),
             'welcome' => $conf['welcome'], 'wdefaults' => ctWelcomeDefaults(), 'wcustom' => $conf['wcustom'], 'csName' => $conf['csName'], 'csEmail' => $conf['csEmail'], 'ccMatthew' => $conf['ccMatthew'],
