@@ -6,7 +6,7 @@ traverseplatforms.com, on top of the laptop's nightly `pull-server-backup.sh`.
 | | |
 |---|---|
 | Runs on | the cloud J.A.R.V.I.S. machine `Jarvis` (yard@40.78.175.13), `~/backup/server-backup.sh` = `traverse/ops/cloud-server-backup.sh` |
-| When | cron `15 9 * * *` UTC = 2:15 am Colorado, every night |
+| When | cron `15 2 * * *` = 2:15 am Colorado, every night (the machine's clock is America/Denver since 3 Dec 2026; before that the line was `15 9 * * *` UTC, and the header comments in the two backup scripts still say so). The workspace backup follows at `45 2 * * *`. File names and the log keep UTC dates and "Z" times |
 | What | the same files as the laptop backup: `*-private` (except `assistant-private/data/finance`, the bank link; but its `writeoffs/` folder IS included since 30 Nov 2026: Write-offs' expenses, mileage, tax year and every receipt/odometer photo, tax records; also uploaded alone on the 1st of each month to `writeoffs/writeoffs-<date>.tgz.age`, kept 48 months), the app-written logs and folders in `*-data`, settings the apps write whole. About 30 MB a night |
 | Where | Azure storage account `jarvisbackup4821` (Central US, LRS, Azure subscription 1, resource group yard-v2), private container `server-backups`: `daily/` 30 days, `monthly/` (the 1st) 13 months |
 | Encrypted | with age, to the public key in `~/backup/recipient.txt` on the VM. **The only key that opens a backup is on the laptop: `~/.ssh/jarvis-backup-age.key`** (and wherever Matthew keeps his second copy). Not on the VM, not in Azure |
