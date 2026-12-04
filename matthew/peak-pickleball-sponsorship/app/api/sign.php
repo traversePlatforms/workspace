@@ -140,8 +140,7 @@ $in = function (string $k, string $label, string $type = 'text', string $ac = ''
 };
 $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
     . '<p class="soft" style="margin:0">Sent by ' . $h($c['by']) . ' at Peak Pickleball on ' . $h(date('F j, Y', (int) $c['at'])) . '. This link works until ' . $h(date('F j, Y', (int) $c['exp'])) . '.</p>'
-    . '<div class="sum"><div><b>' . $h(ctMoney((int) $v['totals']['total'])) . '</b><span>over ' . (int) $v['months'] . ' months</span></div><div><b>' . $h(ctMoney((int) $v['totals']['first'])) . '</b><span>first payment</span></div><div><b>' . $h(DL_PLANS[$v['plan']]) . '</b><span>from ' . $h(ctDay((string) $v['start'])) . '</span></div></div>'
-    . '<div class="terms" id="terms"><b>The Sponsorship Terms are part of this agreement.</b> Please read them before you sign: <a href="' . $h($termsHref) . '" target="_blank" rel="noopener noreferrer">Peak Pickleball Sponsorship Terms dated ' . $h($T['date']) . '</a> <small>(' . $h($T['url']) . ', opens in a new tab; you can print it from there)</small></div>'
+    . ctSumHtml($h, $D, $v)   /* 4 Dec 2026 (Matthew): the deposit taken, then the monthly amount; no total (the agreement says it), no Terms box up top (the tick at the bottom links them) */
     . '<h2>The agreement</h2><div class="doc" data-doc="1">' . $h($draft) . '</div><p class="soft">The blanks fill in with your company’s details below when you sign.</p>'
     . '<form method="post" enctype="multipart/form-data" id="sf"><h2>Your company’s details</h2><p class="soft" style="margin:0">Check them, and fill in anything missing.</p>'
     . '<div class="two">' . $in('legal_name', 'Legal business name', 'text', 'organization') . $in('website', 'Website', 'text', 'url') . '</div>'
@@ -155,6 +154,18 @@ $co = trim((string) ($val['legal_name'] ?? '')) !== '' ? (string) $val['legal_na
 $tick = '<label class="agree"><input type="checkbox" name="terms" value="1" id="agt" required> <span>I have read and agree to the <a href="' . $h($termsHref) . '" target="_blank" rel="noopener noreferrer">Sponsorship Terms dated ' . $h($T['date']) . '</a></span></label>';
 $page('Sponsorship agreement: ' . $co, $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for ' . $co . ', and that my typed name and drawn signature are my signature.', 'Sign the agreement', $tick)
     . '<p class="soft" style="margin:14px 0 0">When you sign, we keep your name and title, the time, your IP address and your device (the kind and the browser) with the agreement.</p>' . $phone, true);
+
+/** the summary over the agreement: what was taken (or the first payment, if nothing was), then what is due each month or quarter */
+function ctSumHtml(callable $h, array $D, array $v): string {
+    $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0)); $in = array_sum(array_column($P, 'amount'));
+    $day = fn(array $p) => ctDay(okDay((string) ($p['day'] ?? '')) ? (string) $p['day'] : date('Y-m-d', (int) $p['at']));
+    $box = fn(string $b, string $s) => '<div><b>' . $h($b) . '</b><span>' . $h($s) . '</span></div>';
+    $o = $P ? $box(ctMoney($in), 'deposit taken ' . $day(end($P))) : $box(ctMoney((int) $v['totals']['first']), 'first payment, invoiced once signed');
+    $rest = array_slice((array) $v['schedule'], 1);
+    if (count($rest) === 1) $o .= $box(ctMoney((int) $rest[0]['amount']), 'due ' . ctDay((string) $rest[0]['date']));
+    elseif ($rest) $o .= $box(ctMoney((int) $rest[0]['amount']), ($v['plan'] === 'quarterly' ? 'a quarter' : 'a month') . ' from ' . ctDay((string) $rest[0]['date']));
+    return '<div class="sum">' . $o . '</div>';
+}
 
 /** the signature box, I agree and the button (ends the form) */
 function ctPadHtml(callable $h, string $nonce, string $ftok, string $agree, string $btn, string $before = ''): string {

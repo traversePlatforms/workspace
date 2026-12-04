@@ -2258,6 +2258,8 @@ try {
     let pg = await fetch(link1), html = await pg.text();
     ok(pg.status === 200 && html.includes('Fox Dental LLC') && html.includes('Peak Test Entity LLC') && /name="billing_email"[^>]*value="billing@foxdental\.example"/.test(html) && /<canvas id="pad"/.test(html) && /name="agree"/.test(html) && /accept="\.png,\.svg,\.pdf/.test(html) && !/TEAM|floor|commission/i.test(html), 'the signing page: the whole agreement, their details to confirm, the logo, the signature box and I agree; nothing internal');
     ok(/script-src 'nonce-/.test(pg.headers.get('content-security-policy') || '') && pg.headers.get('x-robots-tag') === 'noindex', 'locked down (its own script only) and not indexed');
+    { const sum = (html.match(/<div class="sum">([\s\S]*?)<\/div><\/div>/) || [])[1] || '';
+      ok(sum && !/over \d+ months/.test(sum) && /(deposit taken|first payment, invoiced once signed)/.test(sum) && !/id="terms"/.test(html) && /name="terms"/.test(html), 'the summary up top: the deposit taken (or the first payment) and then the monthly amount, no total; no Terms box up top, the Terms tick by the signature stays (4 Dec)'); }
     ok((await fetch(link1.replace(/token=[0-9a-f]+/, 'token=' + '0'.repeat(32)))).status === 404 && (await fetch(ORIGIN + '/api/sign.php?c=cffffffffff&token=' + '0'.repeat(32))).status === 404, 'a wrong token, or no such contract: That link did not work (404)');
     const ft = (h) => (h.match(/name="ft" value="([0-9a-f]+)"/) || [])[1];
     const post = async (url, fields, logo) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, v); if (logo) fd.append('logo', new Blob([logo.data], { type: logo.type }), logo.name); const x = await fetch(url, { method: 'POST', body: fd, headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1' } }); return { s: x.status, t: await x.text() }; };
@@ -2431,7 +2433,7 @@ try {
       ok((await a('ctset', { termsDate: '1 March 2027', termsUrl: 'https://links.peakpickleball.us/t/newone', termsLong: '' })).ok && (await a('data')).ctConf.terms.url === 'links.peakpickleball.us/t/newone', 'an admin sets a newer Terms version');
       ok((await a('ctset', { termsUrl: 'not a link' }))._status === 400, 'a Terms link that is not a link is refused');
       html = await (await fetch(link5)).text();
-      ok(/class="terms"/.test(html) && html.includes('href="https://links.peakpickleball.us/t/k5zget" target="_blank" rel="noopener noreferrer"') && html.includes('Sponsorship Terms dated 3 December 2026') && !/newone/.test(html) && /id="agt"[^>]*required/.test(html.replace(/name="terms" value="1" /, '')), 'the signing page: the Terms link (a new tab) up top and the second tick, still the version it was sent with');
+      ok(!/id="terms"/.test(html) && html.includes('href="https://links.peakpickleball.us/t/k5zget" target="_blank" rel="noopener noreferrer"') && html.includes('Sponsorship Terms dated 3 December 2026') && !/newone/.test(html) && /id="agt"[^>]*required/.test(html.replace(/name="terms" value="1" /, '')), 'the signing page: the Terms link (a new tab) at the second tick, none up top (4 Dec), still the version it was sent with');
       x1 = await post(link5, { ...F5, address: F5.address, typed: 'Blake Test', agree: '1', sig: SIG, ft: ft(html) }); ok(/read and agree to the Sponsorship Terms/.test(x1.t), 'no Terms tick, not signed');
       x1 = await post(link5, { ...F5, typed: 'Blake Test', agree: '1', terms: '1', sig: SIG, ft: ft(html) }); ok(/Signed\./.test(x1.t), 'signed with both ticks');
       const S5 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cid5].signed;
@@ -3277,7 +3279,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.8' && old !== pg, 'the build stamp is 2026-12-04.8 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.9' && old !== pg, 'the build stamp is 2026-12-04.9 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
