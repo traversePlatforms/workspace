@@ -57,6 +57,7 @@
    cpsig-<cid>.png (Peak's signature on that contract), psig-<adoption>.png (an adopted signature) (0600). */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+require_once __DIR__ . '/ct-logo.php';
 
 const CT_BASE = 'https://traverseplatforms.com/peak-sign/';
 const CT_WAIT = 'Waiting on Peak’s contract from Tyler.';
@@ -796,6 +797,23 @@ function ctDealPost(array $b, string $by): array {
     if (empty($x['ok'])) return ['error' => (string) ($x['error'] ?? 'It did not send.'), 'code' => 409];
     return ['ok' => true, 'state' => $row['state'], 'why' => $row['why'], 'to' => $to];
 }
+/** Preview the contract (4 Dec 2026, Matthew: "There needs to be a preview the contract button on the peak app for step 3"): the agreement as the
+    PDF will look, filled from the proposal and the card, with empty signature lines and PREVIEW on it. Nothing is sent or kept. */
+function ctPdfPreview(string $did, string $me): void {
+    $p = ctPrep(['did' => $did], $me);
+    if (empty($p['ok'])) { http_response_code(isset($p['code']) ? (int) $p['code'] : 400); header_remove('Content-Type'); header('Content-Type: text/plain; charset=utf-8'); echo (string) ($p['error'] ?? 'It could not be filled in.'); exit; }
+    $D = dlAll()[$did] ?? []; $f = (array) ($p['fields'] ?? []); $co = (string) (($f['legal_name'] ?? '') ?: ($D['company'] ?? ''));
+    $B = ctPdfHead($co, 'PREVIEW: not sent and not signed. Blanks are what the sponsor fills in on the signing page.');
+    foreach (ctPdfBody((string) $p['text']) as $bk) $B[] = $bk;
+    $B[] = ['h2', 'Signatures'];
+    $B[] = ['b', 'For the sponsor: ' . $co]; $B[] = ['gap', 30]; $B[] = ['p', '______________________________']; $B[] = ['p', (($f['signer_name'] ?? '') ?: 'Name') . ', ' . (($f['signer_title'] ?? '') ?: 'title')];
+    $B[] = ['small', 'Signed online: the date, time, IP address and device are added when they sign.'];
+    $B[] = ['gap', 10]; $B[] = ['b', 'For Peak Pickleball']; $B[] = ['gap', 30]; $B[] = ['p', '______________________________'];
+    $set = ctAll()['set'] ?? []; $B[] = ['p', trim((string) ($set['peakSigner'] ?? '') . ', ' . (string) ($set['peakTitle'] ?? ''), ', ')];
+    $pdf = ctPdf($B, 'PREVIEW · Peak Pickleball sponsorship agreement · ' . $co, 'sponsorship agreement · PREVIEW');
+    header_remove('Content-Type'); header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="Peak-agreement-PREVIEW-' . preg_replace('/[^a-z0-9]+/i', '-', $co) . '.pdf"');
+    header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff'); echo $pdf; exit;
+}
 /** the signed PDF or the logo, for a signed-in seller or admin */
 function ctFileOut(string $cid, string $k): void {
     $c = ctAll()['c'][$cid] ?? null; $f = $c ? ($k === 'logo' ? (string) ($c['signed']['logo'] ?? '') : (string) ($c['pdf'] ?? '')) : '';
@@ -814,6 +832,7 @@ const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread', 'ctadopt'];
 function ctAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Contracts are for the sellers and admins.', 403);
     if ($action === 'ctfile') { ctFileOut((string) ($_GET['cid'] ?? ''), (string) ($_GET['k'] ?? 'pdf')); }
+    if ($action === 'ctpdfprev') ctPdfPreview((string) ($_GET['did'] ?? ''), $ME);
     if (!$isPost) fail('POST required', 405);
     if (in_array($action, CT_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
     $look = $action === 'ctprep' || (in_array($action, ['ctpost', 'ctdealpost'], true) && !empty($body['preview']));
@@ -828,13 +847,26 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
 }
 
 /* ---- the signed PDF: a small PDF writer (Letter, Helvetica, text that wraps, the signature drawn on white) ---- */
+/* the agreement's text as PDF blocks (4 Dec 2026, Peak's look): the numbered headings ("1. The sponsorship") in Peak navy, the rest as it reads */
+function ctPdfBody(string $text): array {
+    $B = []; foreach (explode("\n", $text) as $ln) {
+        if ($ln === '') { $B[] = ['gap', 7]; continue; }
+        if (preg_match('/^\d{1,2}\. \S/', $ln) && mb_strlen($ln) < 60) { $B[] = ['gap', 3]; $B[] = ['sec', $ln]; continue; }
+        if (trim($ln) === 'SPONSORSHIP AGREEMENT') continue;   /* the PDF's own heading says it */
+        $B[] = ['p', $ln];
+    }
+    return $B;
+}
+/* the top of every agreement PDF: Peak's logo, the cyan rule, the label and the company (4 Dec 2026, Matthew: "add peak logos and colors") */
+function ctPdfHead(string $company, string $small): array {
+    $B = []; $logo = ctPngDecode((string) base64_decode(CT_PEAK_LOGO_B64)); if ($logo) $B[] = ['logo', $logo];
+    $B[] = ['rule']; $B[] = ['k', 'SPONSORSHIP AGREEMENT']; $B[] = ['h1', $company]; if ($small !== '') $B[] = ['small', $small]; $B[] = ['gap', 6];
+    return $B;
+}
 function ctPdfFor(array $c, array $D): string {
-    $s = $c['signed']; $B = [];
-    $B[] = ['k', 'PEAK PICKLEBALL · SPONSORSHIP AGREEMENT'];
-    $B[] = ['h1', (string) ($s['fields']['legal_name'] ?: $c['company'])];
-    $B[] = ['small', 'Reference ' . $c['cid'] . ' · proposal ' . $c['did'] . ' version ' . $c['v'] . ' · agreement version ' . $c['tv']];
-    $B[] = ['gap', 6];
-    foreach (explode("\n", (string) $s['text']) as $ln) $B[] = $ln === '' ? ['gap', 7] : ['p', $ln];
+    $s = $c['signed'];
+    $B = ctPdfHead((string) ($s['fields']['legal_name'] ?: $c['company']), 'Reference ' . $c['cid'] . ' · proposal ' . $c['did'] . ' version ' . $c['v'] . ' · agreement version ' . $c['tv']);
+    foreach (ctPdfBody((string) $s['text']) as $bk) $B[] = $bk;
     $B[] = ['h2', 'Signatures'];
     $B[] = ['b', 'For the sponsor: ' . $s['fields']['legal_name']];
     $img = ctPngDecode((string) @file_get_contents(dlDir() . '/' . $s['sig'])); if ($img) $B[] = ['img', $img];
@@ -890,10 +922,14 @@ function ctPdf(array $blocks, string $title, string $foot): string {
     foreach ($blocks as $bk) {
         [$k, $v] = [$bk[0], $bk[1] ?? ''];
         if ($k === 'gap') { $y -= (float) $v; continue; }
-        if ($k === 'k') { $text((string) $v, true, 9, [0.118, 0.478, 0.235]); continue; }
-        if ($k === 'h1') { $y -= 4; $text((string) $v, true, 20); $y -= 4; continue; }
-        if ($k === 'h2') { $y -= 12; if ($y < $M + 90) $newPage(); $text((string) $v, true, 13); $ops .= sprintf("0.118 0.478 0.235 RG 1.2 w %.2F %.2F m %.2F %.2F l S\n", $M, $y - 4, $W - $M, $y - 4); $y -= 10; continue; }
-        if ($k === 'b') { $text((string) $v, true, 11); continue; }
+        /* Peak's colours (4 Dec 2026, Cammie's brand kit): Navy #1F3D67 for headings, Peak Cyan #23C5E2 for rules */
+        if ($k === 'k') { $text((string) $v, true, 9, [0.137, 0.62, 0.72]); continue; }
+        if ($k === 'h1') { $y -= 4; $text((string) $v, true, 20, [0.122, 0.239, 0.404]); $y -= 4; continue; }
+        if ($k === 'h2') { $y -= 12; if ($y < $M + 90) $newPage(); $text((string) $v, true, 13, [0.122, 0.239, 0.404]); $ops .= sprintf("0.137 0.773 0.886 RG 1.6 w %.2F %.2F m %.2F %.2F l S\n", $M, $y - 4, $W - $M, $y - 4); $y -= 10; continue; }
+        if ($k === 'sec') { if ($y < $M + 60) $newPage(); $text((string) $v, true, 11, [0.122, 0.239, 0.404]); $y -= 1; continue; }
+        if ($k === 'rule') { $y -= 8; $ops .= sprintf("0.137 0.773 0.886 rg %.2F %.2F %.2F 3 re f\n", $M, $y, $W - 2 * $M); $y -= 10; continue; }
+        if ($k === 'logo' && is_array($v)) { $ih = 22.0; $iw = $ih * $v['w'] / $v['h']; $n = count($imgs); $imgs[] = $v; $pimg[] = $n; $y -= $ih; $ops .= sprintf("q %.2F 0 0 %.2F %.2F %.2F cm /Im%d Do Q\n", $iw, $ih, $M, $y, $n); continue; }
+        if ($k === 'b') { $text((string) $v, true, 11, [0.122, 0.239, 0.404]); continue; }
         if ($k === 'small') { $text((string) $v, false, 8.5, [0.33, 0.33, 0.33]); continue; }
         if ($k === 'p') { $text((string) $v, false, 10.5); continue; }
         if ($k === 'img' && is_array($v)) {
@@ -911,7 +947,8 @@ function ctPdf(array $blocks, string $title, string $foot): string {
     foreach ($imgs as $i => $im) { $z = (string) gzcompress($im['data'], 6); $imgId[$i] = $next; $obj[$next++] = "<< /Type /XObject /Subtype /Image /Width {$im['w']} /Height {$im['h']} /ColorSpace /{$im['cs']} /BitsPerComponent 8 /Filter /FlateDecode /Length " . strlen($z) . " >>\nstream\n" . $z . "\nendstream"; }
     $kids = [];
     foreach ($pages as $pi => [$o, $pim]) {
-        $o .= sprintf("BT /F1 8 Tf 0.45 0.45 0.45 rg %.2F %.2F Td %s Tj ET\n", $M, 30.0, ctPdfStr(ctW1252($foot . ' · Page ' . ($pi + 1) . ' of ' . $N)));
+        $o = "0.137 0.773 0.886 rg 0 786 612 6 re f\n" . $o . sprintf("0.137 0.773 0.886 RG 0.8 w %.2F 44 m %.2F 44 l S\n", $M, $W - $M);   /* Peak Cyan bar on top, a thin rule over the footer */
+        $o .= sprintf("BT /F1 8 Tf 0.45 0.45 0.45 rg %.2F %.2F Td %s Tj ET\n", $M, 30.0, ctPdfStr(ctW1252('Peak Pickleball · ' . $foot . ' · Page ' . ($pi + 1) . ' of ' . $N)));
         $z = (string) gzcompress($o, 6); $cid = $next++; $obj[$cid] = '<< /Length ' . strlen($z) . " /Filter /FlateDecode >>\nstream\n" . $z . "\nendstream";
         $xo = ''; foreach (array_unique($pim) as $ii) $xo .= '/Im' . $ii . ' ' . $imgId[$ii] . ' 0 R ';
         $pid = $next++; $kids[] = $pid . ' 0 R';

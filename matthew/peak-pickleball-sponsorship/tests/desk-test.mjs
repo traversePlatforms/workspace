@@ -2288,6 +2288,7 @@ try {
       'with the welcome switch off, signing sends exactly one email: the signed copy (PDF link and pay link, from Peak Partnerships), never the welcome package (3 Dec: the copy always goes)'); }
     ok(JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cid1].sigMode === 'none' && !(await b('data')).sponsor.contracts.find((c) => c.cid === cid1).counter, 'Peak’s signature None (the default): the sponsor’s signature alone makes it final');
     pg = await fetch(link1); html = await pg.text(); ok(/already signed/.test(html) && !/<canvas/.test(html), 'the link again: already signed, nothing to sign');
+    ok(/<img src="data:image\/png;base64,[A-Za-z0-9+\/=]{1000,}" alt="Peak Pickleball">/.test(html) && /#23C5E2/.test(html) && !/#1f5b46/i.test(html), 'the signing page: Peak’s logo and Peak Cyan (4 Dec), not the old green');
     x1 = await post(link1, good); ok(/already signed/.test(x1.t), 'and posting again signs nothing');
     /* the desk's files */
     const fr = await fetch(API + '?action=ctfile&k=pdf&cid=' + cid1, { headers: { Cookie: b.cookie() } }); ok(fr.status === 200 && fr.headers.get('content-type') === 'application/pdf', 'a seller opens the signed PDF on the desk');
@@ -2577,6 +2578,10 @@ try {
     ok(r.ok && r.state === 'sent' && GM.sent.length === g + 1 && MW.subject === 'Welcome to Peak Pickleball, Close Sponsor Dental' && /jamie@closesponsor\.example/.test(MW.to) && /^From: "Peak Partnerships" <partnerships@peakpickleball\.us>\r$/m.test(GM.sent[GM.sent.length - 1]), 'one tap: one welcome email to the contact, from Peak Partnerships');
     ok((await b('ctdealpost', { did, what: 'welcome' })).dup && GM.sent.length === g + 1, 'a second tap sends nothing');
     D = await dealOf(did); Z = D.close.steps; ok(states(D) === 'done,done,next,wait' && Z[1].by === 'Test Seller' && Z[1].at > 0, 'step 2 done (when, by whom); Send to sign is next');
+    /* 4 Dec 2026: Preview the contract (step 3): the agreement as a PDF in Peak's look, PREVIEW on it, nothing sent; sellers and admins only */
+    { const g1 = GM.sent.length, pr = await fetch(API + '?action=ctpdfprev&did=' + did, { headers: { Cookie: b.cookie() } }); const pb = Buffer.from(await pr.arrayBuffer());
+      ok(pr.status === 200 && pr.headers.get('content-type') === 'application/pdf' && pb.subarray(0, 5).toString() === '%PDF-' && /\/Subtype \/Image/.test(pb.toString('latin1')) && GM.sent.length === g1, 'Preview the contract: a PDF with Peak’s logo, nothing emailed');
+      ok((await fetch(API + '?action=ctpdfprev&did=' + did)).status === 401 && (await fetch(API + '?action=ctpdfprev&did=' + did, { headers: { Cookie: drs.cookie() } })).status === 403, 'the preview: not signed out, not the research account'); }
     /* 3. Send to sign, behind Online signing live */
     await a('ctset', { live: false }); let P = await b('ctprep', { did });
     ok(P.block === 'Online signing isn’t switched on yet.' && (await b('ctsend', { did, v: V.v, fields: F }))._status === 409, 'Online signing live off: the seller can’t send (“Online signing isn’t switched on yet.”)');
@@ -3255,7 +3260,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.6' && old !== pg, 'the build stamp is 2026-12-04.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.7' && old !== pg, 'the build stamp is 2026-12-04.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

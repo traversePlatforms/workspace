@@ -773,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.6';
+  var BUILD = '2026-12-04.7';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -4775,7 +4775,9 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       : s3.state === 'wait' ? 'After the welcome email.' : block ? block : 'The agreement, filled in from this proposal, by email to sign online.';
     var e3 = step(3, 'Send the agreement to sign', s3, l3);
     if (K && c0) ctLines(d, e3);
-    if (!d.signed && s3.state !== 'wait' && K && !held) { var A3 = acts(e3), sb = A3(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); }, s3.state === 'next' ? 'dprimary' : null); if (block) { sb.disabled = true; sb.title = block; } }
+    var A3 = null; if (!d.signed && s3.state !== 'wait' && K && !held) { A3 = acts(e3); var sb = A3(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); }, s3.state === 'next' ? 'dprimary' : null); if (block) { sb.disabled = true; sb.title = block; } }
+    /* 4 Dec 2026 (Matthew: "There needs to be a preview the contract button ... for step 3"): the agreement as the PDF will look, before anything is sent */
+    if (K && !d.signed) (A3 || acts(e3))('Preview the contract', 'ctpdfprev', function () { window.open(API + '?action=ctpdfprev&did=' + encodeURIComponent(d.did), '_blank', 'noopener'); });
     /* 4. the rest of the first payment */
     var s4 = Z[3];
     var l4 = s4.state === 'done' ? (s4.how === 'qbo' ? 'QuickBooks invoice ' + (s4.doc || '') + (s4.invAmt ? ' for ' + cents(s4.invAmt) : '') + ', ' + when(s4.at) + (s4.by === 'automatic' ? ' (made when they signed).' : '.') : s4.how === 'hand' ? 'Invoiced from QuickBooks (' + cents(s4.invAmt) + '), marked by ' + first(s4.by) + ' ' + when(s4.at) + '.' : 'The ' + unit + ' is paid in full.')
@@ -4878,7 +4880,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
         F[k] = i.value; lab.appendChild(i); f.appendChild(lab);
       });
       var up = el('button', 'btn ghost small', 'Update the preview'); up.type = 'button'; up.setAttribute('data-act', 'ctprev'); up.addEventListener('click', function () { api('ctprep', { did: d.did, fields: F }).then(function (x) { if (x.ok) paint(x); else toast(x.error || 'No preview.'); }); }); body.appendChild(up);
-      body.appendChild(el('h3', null, 'The contract (version ' + j.tv + ')')); var doc = el('div', 'ctdoc'); doc.textContent = j.text; body.appendChild(doc);
+      body.appendChild(el('h3', null, 'The contract (version ' + j.tv + ')')); var pv = el('a', null, 'Preview the contract as a PDF'); pv.href = API + '?action=ctpdfprev&did=' + encodeURIComponent(d.did); pv.target = '_blank'; pv.rel = 'noopener'; pv.setAttribute('data-act', 'ctpdfprev-sheet'); body.appendChild(pv); var doc = el('div', 'ctdoc'); doc.textContent = j.text; body.appendChild(doc);
       body.appendChild(el('h3', null, 'The email'));
       var em = el('div', 'ctmail'); em.appendChild(el('div', null, 'From: ' + FROML())); em.appendChild(el('div', null, 'To: ' + (j.fields.email || '(type the signer’s email)')));
       if (j.email.replyto) em.appendChild(el('div', null, 'Replies to: ' + j.email.replyto)); em.appendChild(el('div', null, 'Subject: ' + j.email.subject)); var et = el('pre'); et.textContent = j.email.text; em.appendChild(et); body.appendChild(em);

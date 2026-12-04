@@ -34,19 +34,19 @@ header('Content-Type: text/html; charset=utf-8'); header('X-Frame-Options: DENY'
 header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$nonce'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 $page = function (string $title, string $inner, bool $wide = false) use ($h): void {
     echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Peak Pickleball: ', $h($title), '</title>',
-        '<style>body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#eef3f0;color:#14231d;padding:14px}main{max-width:', $wide ? '780' : '560', 'px;margin:3vh auto;background:#fff;border-radius:14px;padding:22px 24px;box-shadow:0 1px 4px rgba(0,0,0,.08)}',
-        '.brand{margin:0 0 4px;font-weight:800;letter-spacing:.06em;color:#1f5b46;font-size:13px}h1{font-size:22px;margin:0 0 6px;line-height:1.25}h2{font-size:17px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #1f5b46}',
-        '.sum{display:flex;flex-wrap:wrap;gap:8px 18px;background:#f3f7f5;border-radius:10px;padding:10px 14px;margin:10px 0}.sum b{display:block;font-size:18px}.sum span{font-size:13px;color:#4a5a53}',
-        '.doc{white-space:pre-wrap;font:14px/1.55 Georgia,"Times New Roman",serif;border:1px solid #c3d3ca;border-radius:10px;padding:14px 16px;max-height:60vh;overflow:auto;background:#fcfdfc}',
-        'label{display:block;margin:12px 0 4px;font-weight:600}input,textarea{width:100%;box-sizing:border-box;font:inherit;padding:9px;border:1px solid #c3d3ca;border-radius:8px;background:#fff;color:#14231d}',
-        '.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.two{grid-template-columns:1fr}main{padding:18px 16px}}small,.soft{color:#4a5a53;font-size:13px}',
-        '.pad{position:relative;border:1px solid #9fb6aa;border-radius:10px;background:#fff;touch-action:none;margin-top:4px}.pad canvas{display:block;width:100%;height:170px;border-radius:10px}',
-        '.pad .ln{position:absolute;left:16px;right:16px;bottom:34px;border-bottom:1px dashed #b7c7be;pointer-events:none}.pad button{position:absolute;right:8px;top:8px;font:600 13px system-ui,sans-serif;background:#f3f7f5;border:1px solid #c3d3ca;border-radius:8px;padding:5px 10px;cursor:pointer}',
+        '<style>body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F3F5F7;color:#231F20;padding:14px}main{max-width:', $wide ? '780' : '560', 'px;margin:3vh auto;background:#fff;border-radius:14px;padding:22px 24px;box-shadow:0 1px 4px rgba(0,0,0,.08)}',
+        '.brand{margin:0 0 14px;padding-bottom:12px;border-bottom:4px solid #23C5E2}.brand img{display:block;height:26px;width:auto;max-width:100%}main{border-top:6px solid #23C5E2}h1{font-size:22px;margin:0 0 6px;line-height:1.25}h2{font-size:17px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #1F3D67}',
+        '.sum{display:flex;flex-wrap:wrap;gap:8px 18px;background:#F3F5F7;border-radius:10px;padding:10px 14px;margin:10px 0}.sum b{display:block;font-size:18px}.sum span{font-size:13px;color:#5D6670}',
+        '.doc{white-space:pre-wrap;font:14px/1.55 Georgia,"Times New Roman",serif;border:1px solid #BAC1C7;border-radius:10px;padding:14px 16px;max-height:60vh;overflow:auto;background:#FFFFFF}',
+        'label{display:block;margin:12px 0 4px;font-weight:600}input,textarea{width:100%;box-sizing:border-box;font:inherit;padding:9px;border:1px solid #BAC1C7;border-radius:8px;background:#fff;color:#231F20}',
+        '.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.two{grid-template-columns:1fr}main{padding:18px 16px}}small,.soft{color:#5D6670;font-size:13px}',
+        '.pad{position:relative;border:1px solid #5D6670;border-radius:10px;background:#fff;touch-action:none;margin-top:4px}.pad canvas{display:block;width:100%;height:170px;border-radius:10px}',
+        '.pad .ln{position:absolute;left:16px;right:16px;bottom:34px;border-bottom:1px dashed #BAC1C7;pointer-events:none}.pad button{position:absolute;right:8px;top:8px;font:600 13px system-ui,sans-serif;background:#F3F5F7;border:1px solid #BAC1C7;border-radius:8px;padding:5px 10px;cursor:pointer}',
         '.agree{display:flex;gap:10px;align-items:flex-start;margin:16px 0 0;font-weight:500}.agree input{width:22px;height:22px;flex:none;margin-top:2px}',
-        '.go{font:700 17px system-ui,sans-serif;background:#1f5b46;color:#fff;border:0;border-radius:10px;padding:13px 26px;cursor:pointer;margin-top:16px}.go:disabled{opacity:.5;cursor:default}',
-        '.terms{margin:12px 0 0;padding:12px 14px;border:2px solid #1f5b46;border-radius:10px;background:#f3f7f5}.terms a{color:#1f5b46;font-weight:700}',
-        '.err{margin:0 0 12px;padding:9px 12px;border-radius:9px;background:#fdecea;color:#7a1d12}.ok{font-size:28px;font-weight:800;color:#1f5b46;margin:4px 0 8px}a.btn{display:inline-block;background:#1f5b46;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:11px 18px}</style>',
-        '<body><main><p class="brand">PEAK PICKLEBALL</p><h1>', $h($title), '</h1>', $inner, '</main></body></html>';
+        '.go{font:700 17px system-ui,sans-serif;background:#1F3D67;color:#fff;border:0;border-radius:10px;padding:13px 26px;cursor:pointer;margin-top:16px}.go:disabled{opacity:.5;cursor:default}',
+        '.terms{margin:12px 0 0;padding:12px 14px;border:2px solid #1F3D67;border-radius:10px;background:#F3F5F7}.terms a{color:#1F3D67;font-weight:700}',
+        '.err{margin:0 0 12px;padding:9px 12px;border-radius:9px;background:#fdecea;color:#7a1d12}.ok{font-size:28px;font-weight:800;color:#1F3D67;margin:4px 0 8px}a.btn{display:inline-block;background:#1F3D67;color:#fff;text-decoration:none;font-weight:700;border-radius:10px;padding:11px 18px}</style>',
+        '<body><main><p class="brand"><img src="data:image/png;base64,', CT_PEAK_LOGO_B64, '" alt="Peak Pickleball"></p><h1>', $h($title), '</h1>', $inner, '</main></body></html>';
     exit;
 };
 $phone = '<p style="margin:14px 0 0">Questions? Reply to the email this link came in, or call Peak at ' . BK_PHONE . '.</p>';
