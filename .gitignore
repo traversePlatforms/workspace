@@ -425,3 +425,6 @@ traverse/data-pipeline/door-territory/lawn-trial/yard-v4/
 # Websites and growth services page (30 Nov 2026): dist = the minified upload copy
 traverse/marketing-site/services-page/dist/
 traverse/research/prospects/site-score/
+
+# Peak month POC (2026-12-04): cut Reels, photos and thumbnails stay on disk only
+matthew/clients/peak-pickleball/social/2026-12-month-poc/media/
