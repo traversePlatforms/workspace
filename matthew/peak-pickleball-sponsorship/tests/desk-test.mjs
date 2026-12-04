@@ -2639,7 +2639,12 @@ try {
       ok(z.code === 0 && GM.sent.length === gw + 1 && cj && cj.go && cj.go.words === 'send Natalie’s' && cj.go.via === 'J.A.R.V.I.S.' && cj.by === 'Matthew Sharpe', 'with his words: sent once, from his login, his words kept on the contract');
       ok(readFileSync(join(LD, 'deals', 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ct-send"/.test(l) && /"go":"send Natalie/.test(l) && /"via":"J.A.R.V.I.S."/.test(l)), 'and in the deals log');
       ok((await b('data')).sponsor.contracts.find((c) => c.cid === cj.cid).go.words === 'send Natalie’s', 'the proposal shows who sent it and on whose word');
-      for (const [act, body] of [['dealapprove', { did: didJ, v: ver, ok: true }], ['dealset', {}], ['ctset', {}], ['cttplsave', {}], ['ctvoid', { cid: cj.cid }]]) { z = await asM(act, body, ['--go', 'do it now']); ok(z.code === 3 || z.code === 1, 'as Matthew, still his alone: ' + act); }
+      for (const [act, body] of [['dealapprove', { did: didJ, v: ver, ok: true }], ['dealset', {}], ['ctset', {}], ['ctvoid', { cid: cj.cid }]]) { z = await asM(act, body, ['--go', 'do it now']); ok(z.code === 3 || z.code === 1, 'as Matthew, still his alone: ' + act); }
+      { const C0 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')); const cur = C0.tpl[C0.tpl.length - 1], n0 = C0.tpl.length;   /* 4 Dec night: the agreement's wording on his words (Matthew: "go ahead and change that rule") */
+        z = await asM('cttplsave', { text: cur.text + '\nACH test line.' }); ok(z.code === 3 && /--go/.test(z.out), 'changing the agreement without his words: refused');
+        z = await asM('cttplsave', { text: cur.text + '\nACH test line.' }, ['--go', 'add the ACH line']); const C1 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')); const nt = C1.tpl[C1.tpl.length - 1];
+        ok(z.code === 0 && C1.tpl.length === n0 + 1 && nt.by === 'Matthew Sharpe' && nt.go && nt.go.words === 'add the ACH line' && nt.go.via === 'J.A.R.V.I.S.' && readFileSync(join(LD, 'deals', 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ct-template"/.test(l) && /"go":"add the ACH line"/.test(l)), 'with his words: a new version of the agreement, his words kept on it and in the deals log');
+        ok(z.code === 0 && (await asM('cttplsave', { text: cur.text }, ['--go', 'put it back'])).code === 0, 'and back again'); }
       const zs = await new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'ctsend', '--go', 'send it now'], { env }, (e, so) => rs({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify({ did: didJ, v: ver, fields: F })); }); ok(zs.code === 3, 'never as a seller, words or not');
       await b('dealdel', { did: didJ }).catch(() => {}); }
     for (const dd of [did, didB, didC]) await b('dealdel', { did: dd }).catch(() => {});
@@ -3279,7 +3284,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.9' && old !== pg, 'the build stamp is 2026-12-04.9 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.10' && old !== pg, 'the build stamp is 2026-12-04.10 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

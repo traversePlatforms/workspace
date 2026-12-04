@@ -121,9 +121,9 @@ function ctTplSave(array $b, string $me): array {
     $src = in_array($b['src'] ?? '', ['docx', 'pdf', 'txt', 'paste'], true) ? (string) $b['src'] : 'paste'; $name = clean($b['name'] ?? '', 120);
     return dlLock(function () use ($t, $src, $name, $me) {
         $A = ctAll(); $cur = ctTpl($A); if ($A['tpl'] && (string) $cur['text'] === $t) return ['ok' => true, 'v' => (int) $cur['v'], 'same' => true];
-        $v = (int) $cur['v'] + 1; $A['tpl'][] = ['v' => $v, 'text' => $t, 'by' => $me, 'at' => ctNow(), 'src' => $src, 'name' => $name];
+        $v = (int) $cur['v'] + 1; $A['tpl'][] = ['v' => $v, 'text' => $t, 'by' => $me, 'at' => ctNow(), 'src' => $src, 'name' => $name] + (defined('DESK_GO') ? ['go' => ['words' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : '']] : []);
         if (!ctSave($A)) return ['error' => 'The agreement could not be saved.', 'code' => 500];
-        dlLog(['t' => 'ct-template', 'v' => $v, 'by' => $me, 'src' => $src, 'placeholder' => ctIsPh($t)]); return ['ok' => true, 'v' => $v, 'placeholder' => ctIsPh($t)];
+        dlLog(['t' => 'ct-template', 'v' => $v, 'by' => $me, 'src' => $src, 'placeholder' => ctIsPh($t)] + (defined('DESK_GO') ? ['via' => defined('DESK_VIA') ? DESK_VIA : '', 'go' => DESK_GO] : [])); return ['ok' => true, 'v' => $v, 'placeholder' => ctIsPh($t)];
     });
 }
 /** the text of an uploaded .docx, .pdf or .txt (nothing is saved: the admin checks it, adds the fields, then saves) */
@@ -840,7 +840,7 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
     if (defined('DESK_VIA') && !$look) {   /* 4 Dec 2026: as Matthew, the welcome marked outside, and the welcome or a contract sent on his words for that send */
         $outside = $action === 'ctdealpost' && !empty($body['outside']);
-        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
+        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
     }
     $x = match ($action) {
         'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
