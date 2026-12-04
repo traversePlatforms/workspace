@@ -47,7 +47,10 @@ function dlKey(): string {
     if (!preg_match('/^[0-9a-f]{64}$/D', $h)) { if (is_file($f)) throw new RuntimeException('deals key damaged'); $h = bin2hex(random_bytes(32)); file_put_contents($f, $h, LOCK_EX); @chmod($f, 0600); }
     return (string) hex2bin($h);
 }
-function dlLog(array $row): void { @file_put_contents(dlDir() . '/deals.log', jline($row + ['at' => time()]), FILE_APPEND | LOCK_EX); @chmod(dlDir() . '/deals.log', 0600); }
+function dlLog(array $row): void {
+    if (defined('DESK_VIA')) $row['via'] = DESK_VIA; if (defined('DESK_GO')) $row['go'] = DESK_GO;   /* 4 Dec 2026: what J.A.R.V.I.S. did for Matthew, and his words for a send */
+    @file_put_contents(dlDir() . '/deals.log', jline($row + ['at' => time()]), FILE_APPEND | LOCK_EX); @chmod(dlDir() . '/deals.log', 0600);
+}
 
 /* ---- the settings (admins): floor, deposit, catalog, terms ---- */
 function dlCatalogSeed(): array { $a = @include __DIR__ . '/deal-addons.php'; return is_array($a) ? $a : []; }

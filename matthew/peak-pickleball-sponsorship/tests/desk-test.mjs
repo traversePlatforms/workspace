@@ -2623,6 +2623,23 @@ try {
     ok(r.ok && r.state === 'outside' && GM.sent.length === g && states(D) === 'done,done,next,wait' && Z[1].outside === true && Z[1].by === 'Test Seller', 'Already sent it: the welcome marked sent outside the desk, no email, Send to sign next');
     ok((await b('ctdealpost', { did: didO, what: 'welcome' })).dup && GM.sent.length === g, 'and a later welcome tap sends nothing');
     await b('dealdel', { did: didO }).catch(() => {});
+    /* 4 Dec 2026: J.A.R.V.I.S. closes a sponsor for Matthew (php desk.php as "Matthew Sharpe"): proposal, payment, welcome marked, and a send only with his words */
+    { const asM = (act, body, args = []) => new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', act, ...args], { env }, (e, so) => { let j = null; try { j = JSON.parse(so); } catch {} rs({ code: e ? e.code : 0, out: so, j }); }); p.stdin.end(JSON.stringify(body)); });
+      let z = await asM('dealsave', { id: co, ...lineOf }); const didJ = z.j && z.j.did;
+      ok(z.code === 0 && didJ, 'as Matthew: J.A.R.V.I.S. builds the proposal');
+      z = await asM('dealpaid', { did: didJ, amount: '1500', how: 'card', day: today, note: 'Sales Receipt 9' }); ok(z.code === 0 && (await dealOf(didJ)).close.steps[0].state === 'done', 'and records the payment Matthew reports');
+      const gw = GM.sent.length; z = await asM('ctdealpost', { did: didJ, what: 'welcome' }); ok(z.code === 3 && /--go/.test(z.out) && GM.sent.length === gw, 'sending the welcome without his words: refused, nothing sent');
+      z = await asM('ctdealpost', { did: didJ, what: 'welcome', outside: true }); ok(z.code === 0 && (await dealOf(didJ)).close.steps[1].state === 'done' && GM.sent.length === gw, 'the welcome marked sent outside the desk (no words needed: nothing is sent)');
+      const ver = lastOf(await dealOf(didJ)).v;
+      z = await asM('ctsend', { did: didJ, v: ver, fields: F }); ok(z.code === 3 && /--go/.test(z.out) && GM.sent.length === gw, 'Send to sign without his words: refused');
+      z = await asM('ctsend', { did: didJ, v: ver, fields: F }, ['--go', 'x']); ok(z.code === 3, 'and words too short to be his: refused');
+      z = await asM('ctsend', { did: didJ, v: ver, fields: F }, ['--go', 'send Natalie\u2019s']); const CJ = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c; const cj = Object.values(CJ).find((c) => c.did === didJ && c.state === 'sent');
+      ok(z.code === 0 && GM.sent.length === gw + 1 && cj && cj.go && cj.go.words === 'send Natalie’s' && cj.go.via === 'J.A.R.V.I.S.' && cj.by === 'Matthew Sharpe', 'with his words: sent once, from his login, his words kept on the contract');
+      ok(readFileSync(join(LD, 'deals', 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ct-send"/.test(l) && /"go":"send Natalie/.test(l) && /"via":"J.A.R.V.I.S."/.test(l)), 'and in the deals log');
+      ok((await b('data')).sponsor.contracts.find((c) => c.cid === cj.cid).go.words === 'send Natalie’s', 'the proposal shows who sent it and on whose word');
+      for (const [act, body] of [['dealapprove', { did: didJ, v: ver, ok: true }], ['dealset', {}], ['ctset', {}], ['cttplsave', {}], ['ctvoid', { cid: cj.cid }]]) { z = await asM(act, body, ['--go', 'do it now']); ok(z.code === 3 || z.code === 1, 'as Matthew, still his alone: ' + act); }
+      const zs = await new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'ctsend', '--go', 'send it now'], { env }, (e, so) => rs({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify({ did: didJ, v: ver, fields: F })); }); ok(zs.code === 3, 'never as a seller, words or not');
+      await b('dealdel', { did: didJ }).catch(() => {}); }
     for (const dd of [did, didB, didC]) await b('dealdel', { did: dd }).catch(() => {});
     await a('del', { id: co });
   }
@@ -3260,7 +3277,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.7' && old !== pg, 'the build stamp is 2026-12-04.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.8' && old !== pg, 'the build stamp is 2026-12-04.8 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

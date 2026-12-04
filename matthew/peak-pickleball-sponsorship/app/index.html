@@ -773,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.7';
+  var BUILD = '2026-12-04.8';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -4843,6 +4843,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var t = CTST[c.state] + (c.state === 'signed' || c.state === 'countersign' ? '' : ' to ' + c.to + ', ' + when(c.at) + ' by ' + first(c.by));
     if (c.state === 'sent') t += ' · ' + (c.views ? 'opened' + (c.views > 1 ? ' ' + c.views + '×' : '') + (c.seen ? ' (last ' + ago(c.seen) + ')' : '') : 'not opened yet') + ' · works until ' + ago(c.exp);
     if (c.state === 'void' && c.void) t += ' (' + c.void.why + ')';
+    if (c.go && c.go.words) t += ' · sent by J.A.R.V.I.S. on Matthew’s word: “' + c.go.words + '”';   /* 4 Dec 2026 */
     if (c.mail && c.mail.ok && c.mail.state && c.mail.state !== 'sent' && c.mail.state !== 'dup' && c.state === 'sent') t += ' · the email did not go: ' + (c.mail.why || c.mail.state);
     if (c.signed) t = CTST[c.state] + ' by ' + c.signed.name + ', ' + c.signed.title + ' for ' + c.signed.legal + ', ' + when(c.signed.at) + (c.signed.logo ? ' · logo received' : '') + (c.counter ? ' · Peak: ' + c.counter.name + (c.counter.auto ? ' (automatic signature)' : ' (countersigned ' + when(c.counter.at) + ')') : c.csWho ? ' · ' + c.csWho + ' countersigns next' : '');
     w.appendChild(el('small', null, t));

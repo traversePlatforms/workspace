@@ -285,7 +285,7 @@ function ctTermsHref(array $t): string { $u = (string) $t['url']; return preg_ma
 /** '' when this login may send a contract now; while "Online signing live" is off only Matthew's own login may (to test with his own email) */
 function ctGate(array $conf, string $me): string {
     if ($conf['live']) return '';
-    if (defined('DESK_VIA')) return CT_OFF;   /* never through J.A.R.V.I.S. while it is off */
+    if (defined('DESK_VIA') && !defined('DESK_GO')) return CT_OFF;   /* never through J.A.R.V.I.S. while it is off, unless Matthew's own words go with this send (4 Dec 2026) */
     $early = in_array(strtolower(trim($me)), array_map(fn($n) => strtolower(trim((string) $n)), (array) ($conf['early'] ?? [])), true) && $me !== '';
     return (function_exists('inIsOwner') && inIsOwner($me)) || $early ? '' : CT_OFF;   /* 3 Dec evening: Matthew and the early list (Brandon Long) */
 }
@@ -481,6 +481,7 @@ function ctSend(array $b, string $me): array {
     $now = ctNow(); $cid = 'c' . bin2hex(random_bytes(5));
     $c = ['cid' => $cid, 'did' => $D['did'], 'v' => (int) $ver['v'], 'id' => (string) $D['id'], 'company' => (string) $R['name'], 'tv' => (int) $tpl['v'], 'by' => $me, 'at' => $now,
         'exp' => $now + $conf['days'] * 86400, 'to' => $to, 'fields' => $f, 'state' => 'sent', 'views' => [], 'terms' => $conf['terms']];   /* the Terms version it goes with (3 Dec 2026) */
+    if (defined('DESK_GO')) $c['go'] = ['words' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : ''];   /* sent by J.A.R.V.I.S. on Matthew's words (4 Dec 2026) */
     $c['text'] = ctMerge((string) $tpl['text'], ctVals($D, $ver, $f, $conf, $now, $c));
     $res = dlLock(function () use ($c, $me) {
         $A = ctAll(); $n = ctVoidOpen($A, $c['did'], $me, 'sent again'); $A['c'][$c['cid']] = $c;
@@ -507,7 +508,7 @@ function ctVoid(array $b, string $me): array {
 /** what the page gets for one contract: no tokens, no file names, no browser string */
 function ctCard(array $c): array {
     $o = ['cid' => $c['cid'], 'did' => $c['did'], 'v' => $c['v'], 'id' => $c['id'], 'company' => $c['company'], 'tv' => $c['tv'], 'by' => $c['by'], 'at' => $c['at'], 'exp' => $c['exp'], 'to' => $c['to'],
-        'state' => ctState($c), 'views' => count(array_filter((array) ($c['views'] ?? []), fn($v) => empty($v['bot']))), 'seen' => ctLastSeen($c), 'mail' => $c['mail'] ?? null, 'void' => $c['void'] ?? null];
+        'state' => ctState($c), 'views' => count(array_filter((array) ($c['views'] ?? []), fn($v) => empty($v['bot']))), 'seen' => ctLastSeen($c), 'mail' => $c['mail'] ?? null, 'void' => $c['void'] ?? null, 'go' => $c['go'] ?? null];
     if (!empty($c['signed'])) { $s = $c['signed']; $o['signed'] = ['name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'legal' => $s['fields']['legal_name'], 'at' => $s['at'], 'device' => $s['device'], 'ip' => $s['ip'], 'logo' => !empty($s['logo']), 'logoName' => (string) ($s['logoName'] ?? '')]; }
     if (!empty($c['counter'])) $o['counter'] = ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at'], 'auto' => !empty($c['counter']['auto'])];
     if (!empty($c['csWho'])) $o['csWho'] = (string) $c['csWho']['name'];
@@ -837,7 +838,10 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, CT_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
     $look = $action === 'ctprep' || (in_array($action, ['ctpost', 'ctdealpost'], true) && !empty($body['preview']));
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
-    if (defined('DESK_VIA') && !$look) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
+    if (defined('DESK_VIA') && !$look) {   /* 4 Dec 2026: as Matthew, the welcome marked outside, and the welcome or a contract sent on his words for that send */
+        $outside = $action === 'ctdealpost' && !empty($body['outside']);
+        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
+    }
     $x = match ($action) {
         'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
         'ctset' => ctSetSave($body, $ME), 'cttplsave' => ctTplSave($body, $ME), 'cttplread' => ctTplRead($body), 'ctadopt' => ctAdoptAsk($ME),
