@@ -106,7 +106,7 @@ try {
     ok(s2 === 200 && /javascript/.test(h2.get('content-type')) && /no-store/.test(h2.get('cache-control')) && /WO\.open|open: open/.test(js2), 'jvwojs: the sheet\'s code, signed in, never cached'); }
   { const [s, j] = await hpost('jvwoset', { col: 'expenses', id: 'e-new-1', data: { item: 'API test', entity: 'traverse', kind: 'once', amount: 25.5, date: '2026-11-02', paidBy: 'Matthew', reimb: 'none', status: 'active', category: 'supplies', bizPct: 100 } }, cookie);
     ok(s === 200 && j.ok && j.doc.amount === 25.5, 'jvwoset: adds an expense');
-    const bad = [[{ item: '' }, 'no item'], [{ item: 'x', amount: 'twelve' }, 'amount text'], [{ item: 'x', amount: -3 }, 'negative'], [{ item: 'x', bizPct: 140 }, 'pct over 100'], [{ item: 'x', entity: 'horizon' }, 'unknown company'], [{ item: 'x', date: '30/11/2026' }, 'bad date'], [{ item: 'x', tax: { '2026': { total: 'a' } } }, 'tax text']];
+    const bad = [[{ item: '' }, 'no item'], [{ item: 'x', amount: 'twelve' }, 'amount text'], [{ item: 'x', amount: -3 }, 'negative'], [{ item: 'x', bizPct: 140 }, 'pct over 100'], [{ item: 'x', entity: 'horizon' }, 'unknown company'], [{ item: 'x', date: '30/11/2026' }, 'bad date'], [{ item: 'x', date: '2026-02-30' }, 'a day that does not exist (30 Feb)'], [{ item: 'x', next: '2026-13-01' }, 'a month that does not exist'], [{ item: 'x', tax: { '2026': { total: 'a' } } }, 'tax text']];
     for (const [d, w] of bad) { const [, jb] = await hpost('jvwoset', { col: 'expenses', id: 'e-bad', data: d }, cookie); ok(!jb.ok, 'jvwoset refuses: ' + w); }
     ok(!(await hpost('jvwoset', { col: 'config', id: 'x', data: {} }, cookie))[1].ok && !(await hpost('jvwoset', { col: 'expenses', id: '../x', data: { item: 'x' } }, cookie))[1].ok && !(await hpost('jvwoset', { col: 'taxyear', id: '20x6', data: {} }, cookie))[1].ok, 'jvwoset refuses another file, a path in the id and a bad tax year');
     ok(!(await hpost('jvwoset', { col: 'taxyear', id: '2026', data: { odoStart: 500, odoEnd: 400 } }, cookie))[1].ok, 'jvwoset: an odometer end below the start is refused');
@@ -143,7 +143,14 @@ try {
     ok(jx.ok && !fs.readdirSync(path.join(WOD, 'receipts')).includes(jp.id + '.pdf'), 'jvwodel: deleting a receipt removes its file too'); }
   /* the Money panel's Spend Ledger line is worked out from this store now */
   { const [, t] = await hget('/a-e018bb82/api.php?action=jvstatus', cookie); const j = JSON.parse(t), l = j.money && j.money.ledger;
-    ok(l && l.items === 7 && l.perMonth === 74 && l.once === 1560 && l.planned === 20, 'Money panel: the ledger totals come from the server store (' + JSON.stringify(l) + ')'); }
+    ok(l && l.items === 7 && l.perMonth === 74 && l.once === 1560 && l.planned === 20, 'Money panel: the ledger totals come from the server store (' + JSON.stringify(l) + ')');
+    /* 4 Dec: "From the ledger, <day>" is Colorado's day whatever the server's clock is (live it is UTC: after 5 pm it said tomorrow). One of these
+       two clocks is always on another day than Colorado. */
+    const den = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date());
+    const asOf = tz => spawnSync('php', ['-d', 'date.timezone=' + tz, '-r', 'require ' + JSON.stringify(PRIV.replace(/\\/g, '/') + '/lib/store.php') + '; require ' + JSON.stringify(PRIV.replace(/\\/g, '/') + '/lib/writeoffs.php') + '; echo woLedgerSummary()["asOf"];'], { env: { ...process.env, ...ENVX } }).stdout.toString().trim();
+    const far = [asOf('Pacific/Kiritimati'), asOf('Pacific/Pago_Pago')];
+    ok(far[0] === den && far[1] === den && l.asOf === den, 'Money panel: the ledger line carries Colorado\'s day on any server clock (' + far.join(', ') + ' vs ' + den + ')');
+    const [, jt] = await hpost('jvwoset', { col: 'mileage', id: 't-bad', data: { date: '2026-02-30', where: 'x', miles: 3 } }, cookie); ok(!jt.ok, 'jvwoset: a trip on a day that does not exist is refused'); }
 
   /* ================================================================ 5. the sheet, in Chrome */
   const prof = fs.mkdtempSync(path.join(os.tmpdir(), 'jvwochrome-'));

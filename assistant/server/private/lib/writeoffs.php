@@ -64,7 +64,10 @@ function woNum($v, bool $int = false, ?float $max = null): float|int|null|false 
     if (!is_finite((float) $v) || $v < 0 || ($max !== null && $v > $max)) return false;
     return $int ? (int) round($v) : (is_int($v) ? $v : round((float) $v, 2));
 }
-function woYmd($v): ?string { $s = is_string($v) ? $v : ''; return $s === '' || preg_match('/^\d{4}-\d\d-\d\d$/D', $s) ? $s : null; }
+/** '' or a real day; 4 Dec: 2026-02-30 and 2026-13-45 used to pass (the page's date box cannot make them, a desk session's jvwo.php set could) */
+function woYmd($v): ?string { $s = is_string($v) ? $v : ''; return $s === '' || (preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $s, $m) && checkdate((int) $m[2], (int) $m[3], (int) $m[1])) ? $s : null; }
+/** today in Colorado: the server's clock is UTC, so date() is already tomorrow after 5 pm (4 pm in summer) */
+function woToday(string $f = 'Y-m-d'): string { return (new DateTime('now', new DateTimeZone('America/Denver')))->format($f); }
 function woTs($v): string { $s = is_string($v) ? $v : ''; return preg_match('/^[0-9T:.+\-Z]{0,40}$/D', $s) ? $s : ''; }
 function woIdOk(string $id): bool { return (bool) preg_match('/^[A-Za-z0-9_-]{1,64}$/D', $id); }
 function woNewId(string $p): string { return $p . base_convert((string) (int) (microtime(true) * 1000), 10, 36) . bin2hex(random_bytes(3)); }
@@ -152,7 +155,7 @@ function woAll(): array {
 /** the Money panel's Spend Ledger line, worked out here now (it was pushed from the laptop's copy of the artifact; jarvis-money.mjs ledger) */
 function woLedgerSummary(): ?array {
     $docs = woRead('expenses'); if (!$docs) return null;
-    $out = ['monthly' => 0.0, 'yearly' => 0.0, 'once' => 0.0, 'planned' => 0.0, 'items' => 0, 'byEntity' => [], 'asOf' => date('Y-m-d')];
+    $out = ['monthly' => 0.0, 'yearly' => 0.0, 'once' => 0.0, 'planned' => 0.0, 'items' => 0, 'byEntity' => [], 'asOf' => woToday()];
     foreach ($docs as $d) {
         $amt = is_int($d['amount'] ?? null) || is_float($d['amount'] ?? null) ? (float) $d['amount'] : null; if ($amt === null) continue;
         if (($d['status'] ?? '') === 'cancelled') continue;
@@ -216,7 +219,7 @@ function woUpload(string $bin, string $name, $link, $year, string $id = '', stri
     if (@file_put_contents($t, $bin, LOCK_EX) !== strlen($bin)) { @unlink($t); return ['ok' => false, 'error' => 'That receipt did not save on the server. Try again.']; }
     @chmod($t, 0600); if (!@rename($t, $p)) { @unlink($t); return ['ok' => false, 'error' => 'That receipt did not save on the server. Try again.']; }
     $nm = woStr($name, 120); if ($nm === '') $nm = 'receipt.' . WO_TYPES[$type];
-    $y = is_int($year) && $year >= 2000 && $year <= 2100 ? $year : (int) date('Y');
+    $y = is_int($year) && $year >= 2000 && $year <= 2100 ? $year : (int) woToday('Y');
     $doc = ['file' => $file, 'name' => $nm, 'type' => $type, 'size' => strlen($bin), 'uploadedAt' => $at !== '' ? woTs($at) : gmdate('Y-m-d\TH:i:s\Z'), 'year' => $y, 'link' => $l, 'note' => ''];
     $r = woEdit('receipts', function ($docs) use ($id, $doc) { $docs[$id] = $doc; return $docs; });
     if (is_string($r)) { @unlink($p); return ['ok' => false, 'error' => $r]; }
