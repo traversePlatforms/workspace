@@ -150,7 +150,9 @@ edit() {   # edit <op> <id> [args...]: the builds list, by node
     else if (op === "pct") Object.assign(x, { pct: Math.max(0, Math.min(100, +a || 0)), note: b || x.note, state: "running", at: now });
     else if (op === "done") Object.assign(x, { pct: 100, note: a || "done", state: "done", at: now });
     else if (op === "fail") Object.assign(x, { note: a || "stopped", state: "failed", at: now });
-    L = L.filter(r => r.state === "running" || now - (r.at || 0) < 86400 * 2).slice(-20);
+    L = L.filter(r => r.state === "running" || now - (r.at || 0) < 86400 * 2);
+    // 4 Dec: over 20, the ones heard from longest ago go (it was the first ones on the list, so a build still reporting could be dropped while stale ones stayed)
+    if (L.length > 20) { const keep = new Set(L.map((r, i) => [r, i]).sort((p, q) => (q[0].at || 0) - (p[0].at || 0) || q[1] - p[1]).slice(0, 20).map(x => x[0])); L = L.filter(r => keep.has(r)); }
     fs.writeFileSync(f + ".tmp", JSON.stringify(L, null, 1)); fs.renameSync(f + ".tmp", f);   // whole or not at all
   ' "$BUILDS" "$@"
 }
