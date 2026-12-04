@@ -39,8 +39,11 @@ async function main() {
             if (s.hostsOnly && !x.host) continue;
             const k = L.normKey(name, x.host); if (!here.has(k)) here.set(k, { name, host: x.host, href: x.href });
         }
-        report.pagesOk++; report.found += here.size;
         const before = new Set((seen[s.id] && seen[s.id].keys) || []);
+        /* a page that listed businesses before and now shows none has changed (or did not load fully): keep what is remembered, so its
+           whole list is not taken for new the day it comes back */
+        if (!here.size && before.size) { report.failed.push({ id: s.id, why: 'no businesses read where ' + before.size + ' were listed before (page changed?)' }); continue; }
+        report.pagesOk++; report.found += here.size;
         for (const [k, x] of here) {
             if (before.has(k)) continue; report.newOnPages++;
             const c = cand.get(k) || { ...x, srcs: [] }; c.srcs.push({ id: s.id, org: s.org, url: s.url }); cand.set(k, c);
@@ -57,7 +60,7 @@ async function main() {
         report.finds.push({ name: v.name, site, type: 'sponsor', link: c.srcs[0].url, note: ('Sponsor page: ' + where).slice(0, 290),
             src: 'Sponsor page: ' + where, why: v.why || 'Listed as a sponsor or partner', date: day, kind: v.kind || '', finder: 'sponsor' });
     }
-    if (!DRY) L.writeJson(seenF, seen);
+    report.remember = () => { if (!DRY) L.writeJson(seenF, seen); };   /* called by the run below once the finds are handed over */
     return report;
 }
 
@@ -91,7 +94,10 @@ if (require.main === module) {
         if (!DRY) L.writeJson(f, rep.finds);
         let pushed = null;
         if (has('--push') && !DRY && rep.finds.length) pushed = require('./push.cjs').push(rep.finds);
-        console.log(JSON.stringify({ finder: 'sponsor', day: rep.day, pages: rep.pages, pagesOk: rep.pagesOk, failed: rep.failed, businessesOnPages: rep.found, newOnPages: rep.newOnPages, suggested: rep.finds.length, pushed, file: DRY ? null : f }));
+        /* what the pages listed is remembered only once the finds reached the desk: after a failed hand-over (the server not reachable)
+           they are new again tomorrow, and the desk skips the ones that did arrive (already waiting) */
+        const lost = !!(pushed && pushed.error); if (!lost) rep.remember();
+        console.log(JSON.stringify({ finder: 'sponsor', day: rep.day, pages: rep.pages, pagesOk: rep.pagesOk, failed: rep.failed, businessesOnPages: rep.found, newOnPages: rep.newOnPages, suggested: rep.finds.length, pushed, notRemembered: lost || undefined, file: DRY ? null : f }));
     }).catch(e => { console.error('sponsor-watch: ' + (e.stack || e)); process.exit(1); });
 }
 module.exports = { main };

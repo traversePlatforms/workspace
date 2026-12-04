@@ -72,7 +72,7 @@ ${JSON.stringify(rows)}`;
         }
     }
     /* keep the memory small: links read in the last 60 days */
-    if (!DRY) { const cut = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10); for (const k of Object.keys(seen)) if (seen[k] < cut) delete seen[k]; L.writeJson(seenF, seen); }
+    rep.remember = () => { if (!DRY) { const cut = new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10); for (const k of Object.keys(seen)) if (seen[k] < cut) delete seen[k]; L.writeJson(seenF, seen); } };   /* called by the run below once the finds are handed over */
     return rep;
 }
 
@@ -82,7 +82,10 @@ if (require.main === module) {
         if (!DRY) L.writeJson(f, rep.finds);
         let pushed = null;
         if (has('--push') && !DRY && rep.finds.length) pushed = require('./push.cjs').push(rep.finds);
-        console.log(JSON.stringify({ finder: 'news', day: rep.day, feeds: rep.feeds, feedsOk: rep.feedsOk, failed: rep.failed, itemsRead: rep.items, newItems: rep.newItems, passedSieve: rep.passed, aiFailed: rep.aiFailed || 0, suggested: rep.finds.length, pushed, file: DRY ? null : f }));
+        /* the links read are remembered only once the finds reached the desk: after a failed hand-over the stories are read again
+           tomorrow, and the desk skips the finds that did arrive (already waiting) */
+        const lost = !!(pushed && pushed.error); if (!lost) rep.remember();
+        console.log(JSON.stringify({ finder: 'news', day: rep.day, feeds: rep.feeds, feedsOk: rep.feedsOk, failed: rep.failed, itemsRead: rep.items, newItems: rep.newItems, passedSieve: rep.passed, aiFailed: rep.aiFailed || 0, suggested: rep.finds.length, pushed, notRemembered: lost || undefined, file: DRY ? null : f }));
     }).catch(e => { console.error('news-read: ' + (e.stack || e)); process.exit(1); });
 }
 module.exports = { main, items };
