@@ -32,7 +32,7 @@ function normUrl(s) { s = String(s || '').trim(); if (!s) return ''; if (!/^http
 function get(url, { redirects = 6, insecure = false } = {}) {
   return new Promise(resolve => {
     const t0 = Date.now(); const chain = []; let done = false;
-    const finish = o => { if (!done) { done = true; resolve({ ms: Date.now() - t0, ...o }); } };
+    const finish = o => { if (!done) { done = true; clearTimeout(timer); resolve({ ms: Date.now() - t0, ...o }); } };   // 4 Dec: the timer is dropped (each fetch left one running for 12 s)
     const timer = setTimeout(() => finish({ error: 'timeout' }), TIMEOUT + 2000);
     const step = (u, left) => {
       let U; try { U = new URL(u); } catch { return finish({ error: 'bad url' }); }
@@ -54,7 +54,7 @@ function get(url, { redirects = 6, insecure = false } = {}) {
       req.end();
     };
     step(url, redirects);
-  }).then(r => r);
+  });
 }
 
 function robotsBlocksRoot(txt) {
@@ -120,7 +120,6 @@ async function scoreOne(t) {
   await sleep(300);
   let r = await get(url); let certBad = false;
   if (r.tls) { certBad = true; r = await get(url, { insecure: true }); }
-  if (r.error && /^https:/i.test(url) && !r.tls) { /* maybe https is simply not served; the desk's own http address may work */ }
   if (r.error || !r.status || r.status >= 400 || !r.body) {
     const why = r.error ? r.error : (r.status ? 'HTTP ' + r.status : 'empty page');
     if (certBad && r.body) { /* handled below */ } else return { ...out, category: 'site down', score: 95, reason: 'Site down (' + why + ')', evidence: { error: why, ms: r.ms } };
@@ -145,7 +144,6 @@ async function run() {
   const targets = jread(TARGETS, null); if (!targets) throw new Error('run prepare first');
   const prog = jread(PROG, {}); const todo = targets.filter(t => !prog[t.id]); const cache = new Map();
   console.log('to do', todo.length, 'already', Object.keys(prog).length); const t0 = Date.now(); let n = 0, i = 0;
-  const lastHit = new Map();
   async function worker() {
     while (i < todo.length) {
       const t = todo[i++]; const k = normUrl(t.site);
