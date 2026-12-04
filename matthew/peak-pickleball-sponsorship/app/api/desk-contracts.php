@@ -764,6 +764,13 @@ function ctDealPost(array $b, string $by): array {
     $A = ctAll(); $conf = ctConf($A); $done = $D['post'][$what] ?? null;
     if ($what === 'welcome' && !(is_array($done) && ($done['state'] ?? '') === 'sent')) foreach ($A['c'] as $c) if ($c['did'] === $did && (($c['post']['welcome']['state'] ?? '') === 'sent')) $done = $c['post']['welcome'];   /* a contract's welcome went already */
     if (!$prev && is_array($done) && ($done['state'] ?? '') === 'sent') return ['ok' => true, 'dup' => true, 'state' => 'dup', 'at' => (int) $done['at']];
+    /* 4 Dec 2026 (Matthew, Castle Rock: "where is the skip the welcome letter"): a welcome already sent outside the desk is marked sent, no email */
+    if (!$prev && $what === 'welcome' && !empty($b['outside'])) {
+        $row = ['state' => 'sent', 'outside' => 1, 'why' => '', 'ref' => '', 'to' => '', 'by' => $by, 'at' => ctNow()];
+        dlLock(function () use ($did, $row) { $all = dlJ('deals.json', ['deals' => []]); if (isset($all['deals'][$did])) { $all['deals'][$did]['post']['welcome'] = $row; dlW('deals.json', $all); } });
+        dlLog(['t' => 'deal-post', 'did' => $did, 'what' => 'welcome', 'by' => $by, 'state' => 'outside']);
+        return ['ok' => true, 'state' => 'outside'];
+    }
     $who = dlEmailOf($D); $to = strtolower(clean($b['to'] ?? '', 160)); if ($to === '') $to = $who['email'];
     $P = function_exists('people') ? people('sponsor', $R) : []; $name = $to !== '' && $to === $who['email'] ? $who['name'] : '';
     $pick = []; foreach ($P as $p) { if (empty($p['email']) || !empty($p['dnc'])) continue; $e = strtolower((string) $p['email']); if ($e === $to && $name === '') $name = (string) $p['name']; $pick[$e] = ['email' => $e, 'name' => (string) $p['name'], 'role' => (string) $p['role']]; }

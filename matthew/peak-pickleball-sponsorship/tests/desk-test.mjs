@@ -2612,6 +2612,12 @@ try {
     D = await dealOf(didC); ok(r.ok && invC && invC.Line[0].Amount === 1500 && /deposit/.test(invC.Line[0].Description) && D.close.steps[0].state === 'next' && D.close.steps[0].inv && !D.pay, 'Invoice the deposit (QuickBooks): an invoice for the $1,500 deposit only; step 1 waits for its payment');
     invC.Balance = 0; r = await b('dealpaycheck', { did: didC, part: 'dep' }); D = await dealOf(didC);
     ok(r.paid && states(D) === 'done,next,wait,wait' && D.pays.length === 1 && D.pays[0].amount === 150000 && D.status !== 'paid', 'paid in QuickBooks: the deposit is in, step 1 done, the proposal not yet Paid in full');
+    /* 4 Dec 2026: a welcome already sent outside the desk (Castle Rock: from Outlook) is marked sent with no email, and Send to sign opens */
+    r = await b('dealsave', { id: co, ...lineOf }); const didO = r.did; await b('dealpaid', { did: didO, amount: '1500', how: 'other', day: today });
+    g = GM.sent.length; r = await b('ctdealpost', { did: didO, what: 'welcome', outside: true }); D = await dealOf(didO); Z = D.close.steps;
+    ok(r.ok && r.state === 'outside' && GM.sent.length === g && states(D) === 'done,done,next,wait' && Z[1].outside === true && Z[1].by === 'Test Seller', 'Already sent it: the welcome marked sent outside the desk, no email, Send to sign next');
+    ok((await b('ctdealpost', { did: didO, what: 'welcome' })).dup && GM.sent.length === g, 'and a later welcome tap sends nothing');
+    await b('dealdel', { did: didO }).catch(() => {});
     for (const dd of [did, didB, didC]) await b('dealdel', { did: dd }).catch(() => {});
     await a('del', { id: co });
   }
@@ -3249,7 +3255,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.5' && old !== pg, 'the build stamp is 2026-12-04.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.6' && old !== pg, 'the build stamp is 2026-12-04.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

@@ -773,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.5';
+  var BUILD = '2026-12-04.6';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -4758,11 +4758,16 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     }
     /* 2. the welcome email (and a receipt, if they want one) */
     var s2 = Z[1], wp = dealPostOf(d, 'welcome'), rp = dealPostOf(d, 'receipt');
-    var e2 = step(2, 'Send the welcome email', s2, s2.state === 'done' ? 'Sent ' + when(s2.at) + (s2.by === 'Peak email' ? ' (automatic).' : ' by ' + first(s2.by) + '.') : s2.state === 'wait' ? 'After the deposit.' : 'Peak’s welcome: it thanks them, says what comes next, and asks for their logo, photos and handles. Preview it, then one tap sends it.');
+    var e2 = step(2, 'Send the welcome email', s2, s2.state === 'done' ? (s2.outside ? 'Sent outside the desk (marked ' + when(s2.at) + ' by ' + first(s2.by) + ').' : 'Sent ' + when(s2.at) + (s2.by === 'Peak email' ? ' (automatic).' : ' by ' + first(s2.by) + '.')) : s2.state === 'wait' ? 'After the deposit.' : 'Peak’s welcome: it thanks them, says what comes next, and asks for their logo, photos and handles. Preview it, then one tap sends it.');
     if (s2.state !== 'wait') {
       var A2 = acts(e2);
       A2(s2.state === 'done' ? 'See it' : 'Preview and send', 'dpost-welcome', function () { dealPostSheet(d, 'welcome'); }, s2.state === 'done' ? null : 'dprimary');
       A2(rp && rp.state === 'sent' ? 'Receipt sent ' + when(rp.at) : 'A receipt (optional)', 'dpost-receipt', function () { dealPostSheet(d, 'receipt'); });
+      /* 4 Dec 2026: a welcome sent outside the desk (by hand, from Outlook) is marked sent here, so Send to sign opens; no email goes */
+      if (s2.state === 'next') A2('Already sent it', 'dpost-outside', function () {
+        if (!confirm('Mark the welcome email as already sent? Nothing is emailed; step 3 opens.')) return;
+        api('ctdealpost', { did: d.did, what: 'welcome', outside: true }).then(function (x) { if (!x.ok) return toast(x.error || 'Not marked.'); toast('Marked as sent'); load(function () { draw(); }, true); }).catch(function () { toast('No connection. Not marked.'); });
+      });
     }
     /* 3. Send to sign */
     var s3 = Z[2], c0 = ctOfDeal(d.did)[0], block = K && K.block;

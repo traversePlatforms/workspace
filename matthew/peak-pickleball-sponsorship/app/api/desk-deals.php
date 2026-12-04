@@ -415,7 +415,7 @@ function dlClose(array $D, array $cts): array {
     if ($P) $s1 += ['state' => 'done', 'at' => (int) $P[0]['at'], 'day' => dlPayDay($P[0])]; else $s1['state'] = $held ? 'wait' : 'next';
     if (!$P && !empty($D['dpay']['inv'])) $s1['inv'] = ['doc' => (string) ($D['dpay']['doc'] ?? $D['dpay']['inv']), 'amount' => (int) $D['dpay']['amount']];
     $w = $D['post']['welcome'] ?? null; if (!is_array($w) || ($w['state'] ?? '') !== 'sent') { $w = null; foreach ($cts as $c) if (($c['did'] ?? '') === $D['did'] && (($c['post']['welcome']['state'] ?? '') === 'sent')) $w = $c['post']['welcome']; }
-    $s2 = ['k' => 'welcome'] + ($w ? ['state' => 'done', 'at' => (int) $w['at'], 'by' => (string) ($w['by'] ?? '')] : ['state' => $s1['state'] === 'done' ? 'next' : 'wait']);
+    $s2 = ['k' => 'welcome'] + ($w ? ['state' => 'done', 'at' => (int) $w['at'], 'by' => (string) ($w['by'] ?? ''), 'outside' => !empty($w['outside'])] : ['state' => $s1['state'] === 'done' ? 'next' : 'wait']);
     $sent = null; foreach ($cts as $c) { if (($c['did'] ?? '') !== $D['did']) continue; $st = function_exists('ctState') ? ctState($c) : (string) ($c['state'] ?? ''); if (in_array($st, ['sent', 'countersign', 'signed'], true) && (!$sent || $c['at'] > $sent['at'])) $sent = $c + ['st' => $st]; }
     $s3 = ['k' => 'sign'];
     if ($sent) $s3 += ['state' => 'done', 'at' => (int) $sent['at'], 'to' => (string) $sent['to'], 'by' => (string) $sent['by'], 'ct' => $sent['st']];
