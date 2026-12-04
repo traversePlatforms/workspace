@@ -59,7 +59,7 @@ declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 require_once __DIR__ . '/ct-logo.php';
 
-const CT_BASE = 'https://traverseplatforms.com/peak-sign/';
+const CT_BASE = 'https://links.peakpickleball.us/sign/';   /* 4 Dec 2026: on Peak's own name (was https://traverseplatforms.com/peak-sign/, which still works) */
 const CT_WAIT = 'Waiting on Peak’s contract from Tyler.';
 const CT_LOGO_MAX = 5 * 1048576;
 /* Brandon is in charge of Peak's signing (Matthew, 30 Nov): the default {peak.signer}, and who gets the countersign link when "Peak countersigns"

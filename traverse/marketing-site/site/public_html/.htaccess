@@ -30,6 +30,10 @@ RewriteRule ^sponsorship-terms-rj338pkq272urkq8fgpy/(20[0-9][0-9]-[01][0-9]-[0-3
 # k5zget = 3 December 2026. A new version of the Terms gets a new code; old codes keep showing the version that was signed.
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^t/k5zget/?$ /peak-terms-rj338pkq272urkq8fgpy/index.php?v=2026-12-03 [NC,END]
+# Peak's contract signing page on Peak's own name (4 Dec 2026, Matthew: the links "will be linking to a traverseplatforms page"): /sign/?c=..&token=..
+# (and ?pdf= / ?cs= / ?adopt=) is the desk's signing page, peak-sign/index.php; the query string goes along. The old traverseplatforms.com/peak-sign/ still works.
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^sign/?$ /peak-sign/index.php [END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^$ https://peakpickleball.us/ [R=302,END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
