@@ -160,6 +160,7 @@ function qbPaymentsOff(): string { return 'QuickBooks made the invoice but gave 
 function qbTakePay(array $b, string $me): array {
     $did = (string) ($b['did'] ?? ''); $D = dlAll()[$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
     $pb = dlPayBlock($D); if ($pb !== '') return ['error' => $pb, 'code' => 409];
+    if (($b['part'] ?? '') === 'dep') return qbTakeDeposit($D, $b, $me);   /* 3 Dec: Close this sponsor, step 1: the deposit as an invoice of its own */
     if (!empty($D['pay']['inv']) && empty($b['again'])) { $p = $D['pay']; unset($p['cust']); return ['ok' => true, 'pay' => $p]; }
     if (!empty($D['pay']['paid'])) return ['error' => 'The first payment is already in.', 'code' => 409];
     $item = (string) ($b['item'] ?? ''); if ($item === '') { $I = qbItems(); if (isset($I['error'])) return $I; $item = $I['pick']; }
@@ -171,7 +172,7 @@ function qbTakePay(array $b, string $me): array {
     if ($c['id'] === '') return ['error' => 'QuickBooks did not add the customer.'];
     $line = fn(int $cents, string $desc) => ['Amount' => round($cents / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr($desc, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($cents / 100, 2)]];
     $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines'])); $first = (int) $v['totals']['first'];
-    $had = array_sum(array_column((array) ($D['pays'] ?? []), 'amount')); if ($had > 0 && $had < $first) $first -= $had;   /* 3 Dec: a deposit recorded already: the invoice is for the rest of the first payment */
+    $had = dlHad($D); if ($had > 0 && $had < $first) $first -= $had;   /* 3 Dec: a deposit recorded (or invoiced) already: the invoice is for the rest of the first payment */
     $inv = ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => date('Y-m-d'), 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => true,
         'Line' => [$line($first, 'Peak Pickleball sponsorship, first payment: ' . $what . ' (' . $v['months'] . ' months from ' . date('M j, Y', strtotime($v['start'])) . ')')],
         'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v']];   /* to QuickBooks: the customer's business name and email, the invoice lines, a deal reference (Traverse's privacy policy) */
@@ -202,7 +203,45 @@ function qbTakePay(array $b, string $me): array {
     dlLog(['t' => 'invoice', 'did' => $did, 'by' => $me, 'inv' => $iid, 'amount' => $first, 'payOk' => $pay['payOk'], 'rest' => $pay['rest']['ok'] ?? null]);
     unset($pay['cust']); return ['ok' => true, 'pay' => $pay];
 }
-function qbCheckPaid(string $did, string $me): array {
+/** the deposit's own invoice (Close this sponsor, step 1): the deposit amount, no schedule after it (the rest is invoiced once they sign) */
+function qbTakeDeposit(array $D, array $b, string $me): array {
+    $did = (string) $D['did'];
+    if (!empty($D['signed'])) return ['error' => 'It is signed: invoice the rest of the first payment instead.', 'code' => 409];
+    if (!empty($D['dpay']['inv']) && empty($b['again'])) { $p = $D['dpay']; unset($p['cust']); return ['ok' => true, 'pay' => $p]; }
+    if (array_sum(array_column((array) ($D['pays'] ?? []), 'amount')) > 0 || !empty($D['pay']['inv'])) return ['error' => 'A payment (or an invoice) is on this proposal already.', 'code' => 409];
+    $item = (string) ($b['item'] ?? ''); if ($item === '') { $I = qbItems(); if (isset($I['error'])) return $I; $item = $I['pick']; }
+    if (!preg_match('/^\d{1,20}$/', $item)) return ['error' => 'Pick the QuickBooks product for the invoice.'];
+    $v = dlLast($D); $who = dlEmailOf($D); $typed = strtolower(clean($b['email'] ?? '', 160)); $email = filter_var($typed, FILTER_VALIDATE_EMAIL) ? $typed : $who['email'];
+    if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => 'Type the email the invoice goes to.'];
+    $c = qbCustomer((string) $D['company'], $email); if (isset($c['error'])) return $c; if ($c['id'] === '') return ['error' => 'QuickBooks did not add the customer.'];
+    $amt = dlDepTarget($v); $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
+    $x = qbApi('POST', '/invoice', ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => date('Y-m-d'), 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => true,
+        'Line' => [['Amount' => round($amt / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr('Peak Pickleball sponsorship, deposit on the first payment: ' . $what, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($amt / 100, 2)]]],
+        'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', deposit']);
+    if (isset($x['error'])) return $x;
+    $I = $x['j']['Invoice'] ?? []; $iid = (string) ($I['Id'] ?? ''); if ($iid === '') return ['error' => 'QuickBooks did not make the invoice.'];
+    $g = qbApi('GET', '/invoice/' . rawurlencode($iid), null, ['include' => 'invoiceLink']); $link = (string) ($g['j']['Invoice']['InvoiceLink'] ?? '');
+    $online = !empty($g['j']['Invoice']['AllowOnlineACHPayment']) || !empty($g['j']['Invoice']['AllowOnlineCreditCardPayment']);
+    $pay = ['inv' => $iid, 'doc' => (string) ($I['DocNumber'] ?? ''), 'amount' => $amt, 'email' => $email, 'name' => $email === $who['email'] ? $who['name'] : '', 'link' => preg_match('#^https://#', $link) ? $link : '', 'cust' => $c['id'], 'item' => $item, 'by' => $me, 'at' => time(), 'env' => (string) (qbState()['env'] ?? ''), 'part' => 'dep'];
+    $pay['payOk'] = $pay['link'] !== '' && $online; if (!$pay['payOk']) $pay['why'] = qbPaymentsOff();
+    dlLock(function () use ($did, $pay) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$did]['dpay'] = $pay; dlW('deals.json', $all); });
+    dlLog(['t' => 'invoice-deposit', 'did' => $did, 'by' => $me, 'inv' => $iid, 'amount' => $amt, 'payOk' => $pay['payOk']]);
+    unset($pay['cust']); return ['ok' => true, 'pay' => $pay];
+}
+function qbCheckPaid(string $did, string $me, bool $dep = false): array {
+    if ($dep) {
+        $D = dlAll()[$did] ?? null; if (!$D || empty($D['dpay']['inv'])) return ['error' => 'No deposit invoice for this proposal yet.', 'code' => 404];
+        if (!empty($D['dpay']['paid'])) return ['ok' => true, 'paid' => true];
+        $x = qbApi('GET', '/invoice/' . rawurlencode((string) $D['dpay']['inv'])); if (isset($x['error'])) return $x;
+        $I = $x['j']['Invoice'] ?? []; $bal = (float) ($I['Balance'] ?? -1); $tot = (float) ($I['TotalAmt'] ?? 0);
+        if ($bal !== 0.0 || $tot <= 0) return ['ok' => true, 'paid' => false, 'balance' => $bal];
+        dlLock(function () use ($did, $tot, $me) {
+            $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did]; if (!empty($D['dpay']['paid'])) return;
+            $D['pays'][] = ['amount' => (int) round($tot * 100), 'how' => 'qbo', 'inv' => (string) $D['dpay']['inv'], 'by' => $me, 'at' => time(), 'day' => date('Y-m-d')]; $D['dpay']['paid'] = time(); dlPaidMark($D);
+            $all['deals'][$did] = $D; dlW('deals.json', $all); dlLog(['t' => 'paid-qbo-deposit', 'did' => $did, 'amount' => (int) round($tot * 100)]);
+        });
+        return ['ok' => true, 'paid' => true];
+    }
     $D = dlAll()[$did] ?? null; if (!$D || empty($D['pay']['inv'])) return ['error' => 'No invoice for this deal yet.', 'code' => 404];
     if (!empty($D['pay']['paid'])) return ['ok' => true, 'paid' => true];
     $x = qbApi('GET', '/invoice/' . rawurlencode((string) $D['pay']['inv'])); if (isset($x['error'])) return $x;
@@ -216,7 +255,8 @@ function qbCheckPaid(string $did, string $me): array {
     return ['ok' => true, 'paid' => true];
 }
 function qbPayMail(array $b, string $me): array {
-    $did = (string) ($b['did'] ?? ''); $D = dlAll()[$did] ?? null; if (!$D || empty($D['pay']['inv'])) return ['error' => 'Take payment first.', 'code' => 409];
+    $did = (string) ($b['did'] ?? ''); $D = dlAll()[$did] ?? null; $K = ($b['part'] ?? '') === 'dep' ? 'dpay' : 'pay'; if (!$D || empty($D[$K]['inv'])) return ['error' => 'Take payment first.', 'code' => 409];
+    $D['pay'] = $D[$K];   /* 3 Dec: the deposit's own invoice, or the first payment's */
     $who = dlEmailOf($D); $to = strtolower(clean($b['to'] ?? $who['email'], 160)); if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['error' => 'That email does not look right.'];
     if (($b['via'] ?? '') === 'qbo') {
         $x = qbApi('POST', '/invoice/' . rawurlencode((string) $D['pay']['inv']) . '/send', null, ['sendTo' => $to]); if (isset($x['error'])) return $x;
@@ -224,7 +264,7 @@ function qbPayMail(array $b, string $me): array {
     }
     if (empty($D['pay']['link'])) return ['error' => 'There is no pay link to send (QuickBooks Payments is off). Use QuickBooks’ own email instead.', 'code' => 409];
     $R = recs('sponsor')[$D['id']] ?? null; if (!$R) return ['error' => 'No such company.', 'code' => 404];
-    $text = 'Hi ' . tmFirst($to === $who['email'] ? $who['name'] : '', '') . ",\n\nHere is the link to pay your first Peak Pickleball sponsorship invoice (" . dlUsd((int) $D['pay']['amount']) . "), by bank transfer (ACH) or card:\n" . $D['pay']['link'] . "\n\nThanks,";
+    $text = 'Hi ' . tmFirst($to === $who['email'] ? $who['name'] : '', '') . ",\n\nHere is the link to pay your " . ($K === 'dpay' ? 'Peak Pickleball sponsorship deposit invoice' : 'first Peak Pickleball sponsorship invoice') . " (" . dlUsd((int) $D['pay']['amount']) . "), by bank transfer (ACH) or card:\n" . $D['pay']['link'] . "\n\nThanks,";
     $x = dmSend('sponsor', $R, ['to' => $to, 'name' => $to === $who['email'] ? $who['name'] : '', 'subject' => 'Your Peak Pickleball sponsorship invoice', 'text' => $text], $me);
     if (empty($x['ok'])) return ['error' => (string) ($x['error'] ?? 'It did not send.')];
     dlLog(['t' => 'invoice-mailed', 'did' => $did, 'by' => $me, 'via' => 'desk']); return ['ok' => true, 'via' => 'desk', 'to' => $to] + $x;

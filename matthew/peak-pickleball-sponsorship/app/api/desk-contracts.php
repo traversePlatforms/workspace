@@ -81,7 +81,8 @@ const CT_FIELDS = ['sponsor.legal_name', 'sponsor.address', 'sponsor.signer_name
 /* the Sponsorship Terms a new contract is sent with, until an admin sets a newer version (3 Dec 2026: published, the short link pinned to it) */
 const CT_TERMS = ['v' => '2026-12-03', 'date' => '3 December 2026', 'url' => 'links.peakpickleball.us/t/k5zget', 'long' => 'https://links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-03/'];
 const CT_OFF = 'Online signing isn’t switched on yet.';
-const CT_WFIELDS = ['first', 'company', 'bought', 'term', 'start_date', 'total', 'first_payment', 'logo_line', 'invoice_line', 'perks_line'];
+const CT_WFIELDS = ['first', 'company', 'bought', 'term', 'start_date', 'total', 'first_payment', 'logo_line', 'invoice_line', 'perks_line', 'pay_line'];
+const CT_WELCOME_V = 2;   /* 3 Dec 2026: Blake's welcome is the standard; wording saved before it (version 1, the old draft) no longer applies */
 const CT_PEAK_SIG = "Peak Partnerships\nPeak Pickleball\npartnerships@peakpickleball.us\n(719) 377-4725";   /* the automatic emails' signature */
 const CT_PLACEHOLDER = "[PLACEHOLDER: Peak Pickleball’s sponsorship agreement goes here. Tyler is sending Peak’s own contracts; an admin puts the wording in More, Proposals, Sponsorship agreement. The desk will not send a contract while this text is here.]\n\n"
     . "SPONSORSHIP AGREEMENT (sample wording to test the fields, not a contract)\n\n"
@@ -174,19 +175,19 @@ function ctPdfText(string $pdf): ?string {
 }
 
 /* ---- the settings (admins) ---- */
+/* the welcome email (3 Dec 2026, Matthew: Blake's welcome to Castle Rock Hormone Health is the standard; matthew/clients/peak-pickleball/templates/
+   sponsor-welcome-email.html). Plain words here: the desk email adds the seller's signature and Peak's address, so no name is typed in it. */
 function ctWelcomeDefaults(): array {
     return [
         'subject' => 'Welcome to Peak Pickleball, {company}',
-        'body' => "Hi {first},\n\nThank you for sponsoring Peak Pickleball. We're glad to have {company} with us.\n\nWhat you have with us:\n{bought}\n{term}, starting {start_date}. Total {total}.\n\n"
-            . "What happens next:\n1. Your signage and artwork. {logo_line} [Who at Peak handles the artwork, and how long signs take to go up: Brandon or Tyler to fill in.]\n"
-            . "2. A kickoff call. [When and who sets it up: Brandon to fill in.]\n3. Your first payment ({first_payment}). {invoice_line}\n{perks_line}\n"
-            . "Who to contact: reply to this email, or write to partnerships@peakpickleball.us.\n\n"
-            . "How to reach Peak:\nPeak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920\n(719) 377-4725\nThe entrance is from the parking lot off Jamboree Drive; there is no way in from inside Chapel Hills Mall.\n\nThanks again,",
-        'perks' => 'Member deal code: [How the member deal code in your package is set up and shared with Peak members: Brandon or Tyler to fill in.]',
+        'body' => "Hi {first},\n\nWelcome to Peak Pickleball, and congratulations on coming on board as a sponsor! We're excited to have {company} with us, and our members are going to love getting to know you.\n\n{pay_line}\n\n"
+            . "We'd like to start introducing you to our members and followers. When you get a chance, could you send over:\n- Your logo (a high-quality PNG or vector file if you have one)\n- A few good photos of your team or your space\n- Your business name as you'd like it shown, and your social media handles\n\n"
+            . "You can just reply to this email with them. I'll follow up in the next few days with the rest of the details.\n\nThanks again, and welcome!",
+        'perks' => '',
     ];
 }
 function ctConf(?array $A = null): array {
-    $s = ($A ?? ctAll())['set']; $d = ctWelcomeDefaults(); $w = is_array($s['welcome'] ?? null) ? $s['welcome'] : [];
+    $s = ($A ?? ctAll())['set']; $d = ctWelcomeDefaults(); $w = is_array($s['welcome'] ?? null) && (int) ($s['welcomeV'] ?? 1) >= CT_WELCOME_V ? $s['welcome'] : [];
     $words = []; foreach ($d as $k => $v) $words[$k] = is_string($w[$k] ?? null) && trim($w[$k]) !== '' ? (string) $w[$k] : $v;
     $mode = in_array($s['sigMode'] ?? '', CT_MODES, true) ? (string) $s['sigMode'] : (!empty($s['countersign']) ? 'person' : 'none');
     return ['auto' => !empty($s['auto']), 'countersign' => $mode === 'person', 'sigMode' => $mode, 'adopt' => is_array($s['adopt'] ?? null) ? $s['adopt'] : null,
@@ -312,7 +313,7 @@ function ctSetSave(array $b, string $me): array {
             foreach ($w as $k => $v) { if ($v === '' && $k !== 'perks') return ['error' => 'The welcome email’s ' . ($k === 'subject' ? 'subject' : 'words') . ' can’t be empty.'];
                 if (preg_match_all('/\{([^{}\n]{1,40})\}/', $v, $m)) foreach ($m[1] as $f) if (!in_array($f, CT_WFIELDS, true)) return ['error' => '{' . $f . '} is not one of the welcome fields: {' . implode('}, {', CT_WFIELDS) . '}.']; }
             if (mb_strlen($w['body']) > 5000 || mb_strlen($w['subject']) > 160) return ['error' => 'Keep the welcome email under 5,000 characters and its subject under 160.'];
-            if ($w !== ($s['welcome'] ?? null)) { $s['welcome'] = $w; $s['wby'] = $me; $s['wat'] = $now; }
+            if ($w !== ($s['welcome'] ?? null) || (int) ($s['welcomeV'] ?? 1) < CT_WELCOME_V) { $s['welcome'] = $w; $s['welcomeV'] = CT_WELCOME_V; $s['wby'] = $me; $s['wat'] = $now; }
         }
         if (array_key_exists('live', $b)) { $on = !empty($b['live']); if ($on !== !empty($s['live'])) { $s['liveBy'] = $me; $s['liveAt'] = $now; } $s['live'] = $on; }
         if (array_key_exists('termsDate', $b) || array_key_exists('termsUrl', $b) || array_key_exists('termsLong', $b)) {
@@ -357,7 +358,7 @@ function ctVals(array $D, array $ver, array $f, array $conf, int $when, array $c
     $v['term'] = (int) $ver['months'] . ' months'; $v['start_date'] = ctDay((string) $ver['start']); $v['total'] = ctMoney((int) $ver['totals']['total']);
     $v['first_payment'] = ctMoney((int) $ver['totals']['first']);
     $s = [DL_PLANS[$ver['plan']] . ', ' . count($ver['schedule']) . ' payment' . (count($ver['schedule']) === 1 ? '' : 's') . ':'];
-    foreach ($ver['schedule'] as $p) $s[] = '- ' . ($p['date'] === '' ? 'First payment' . (!empty($ver['deposit']) ? ' (deposit)' : '') : ctDay((string) $p['date'])) . ': ' . ctMoney((int) $p['amount']);
+    foreach ($ver['schedule'] as $p) $s[] = '- ' . ($p['date'] === '' ? 'First payment' . (!empty($ver['deposit']) && empty($ver['depOf']) ? ' (deposit)' : '') : ctDay((string) $p['date'])) . ': ' . ctMoney((int) $p['amount']);
     $v['schedule'] = implode("\n", $s);
     $v['peak.legal_name'] = $conf['peakLegal'] !== '' ? $conf['peakLegal'] : $blank;
     $pn = ctPeakName($conf); $v['peak.signer'] = ($pn['name'] !== '' ? $pn['name'] : $blank) . ', ' . ($pn['title'] !== '' ? $pn['title'] : '[title]');   /* who actually signs for Peak (3 Dec) */
@@ -612,6 +613,7 @@ function ctAfterFinal(string $cid): void {
     /* 3 Dec 2026 (Matthew): the signer always gets their signed copy by email once it is final; the welcome package keeps its own switch */
     try { ctPost(['cid' => $cid, 'what' => 'copy'], PE_BY); } catch (Throwable $e) { error_log('peak contract copy: ' . $e->getMessage()); }
     if (ctConf($A)['auto']) ctPost(['cid' => $cid, 'what' => 'welcome'], PE_BY);
+    try { dlAfterSign((string) $c['did'], (string) $c['by']); } catch (Throwable $e) { error_log('peak contract rest: ' . $e->getMessage()); }   /* 3 Dec: Close this sponsor, step 4 */
 }
 /** the countersign link to Peak's countersigner (the server's own mailbox, as the end-of-day email) */
 function ctAskCountersign(string $cid): void {
@@ -658,11 +660,24 @@ function ctWVals(array $D, array $v, string $first, string $company, bool $logo,
     $bought = implode("\n", array_map(fn($l) => '- ' . ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
     $perks = false; foreach ($v['lines'] as $l) if ($l['kind'] === 'ad' && in_array((string) $l['k'], ['starter', 'tier-100', 'tier-250', 'deal'], true)) $perks = true;
     $paid = !empty($D['pay']['link']) && !empty($D['pay']['payOk']);
-    return ['first' => $first, 'company' => $company, 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
+    return ['first' => $first !== '' ? $first : 'there', 'company' => $company, 'pay_line' => ctPayLine($D, $v), 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
         'total' => ctMoney((int) $v['totals']['total']), 'first_payment' => ctMoney((int) $v['totals']['first']),
         'logo_line' => $logo ? 'Thank you for sending your logo with the agreement; we have it.' : 'Please reply to this email with your logo (a PNG, SVG or PDF works best).',
         'invoice_line' => !empty($D['pay']['paid']) ? 'It is paid. Thank you!' : ($paid ? 'The link to pay it online is in the email with your signed agreement.' : 'We’ll send your first invoice.'),
         'perks_line' => $perks && trim($conf['welcome']['perks']) !== '' ? $conf['welcome']['perks'] . "\n" : ''];
+}
+/** the welcome email's payment line (3 Dec 2026): what is in, and what comes next (the agreement to sign, then the invoice for the rest) */
+function ctPayLine(array $D, array $v): string {
+    $T = $v['totals']; $first = (int) $T['first']; $in = array_sum(array_column((array) ($D['pays'] ?? []), 'amount')); $rest = max(0, $first - $in);
+    $unit = $v['plan'] !== 'full' && $first === (int) $T['period'] + (int) $T['once'] ? ($v['plan'] === 'quarterly' ? 'first quarter' : 'first month') : 'first payment';
+    if (empty($D['signed'])) {
+        if ($in <= 0) return 'Your sponsorship agreement will follow by email for you to review and sign.';
+        if ($in >= $first) return 'We’ve received your ' . ($unit === 'first payment' ? 'first payment' : 'payment for the ' . $unit) . ' of ' . ctMoney($in) . ', thank you. Your sponsorship agreement will follow by email for you to review and sign.';
+        return 'We’ve received your deposit of ' . ctMoney($in) . ', thank you. Your sponsorship agreement will follow by email for you to review and sign, and once it’s signed we’ll send the invoice for the remaining ' . ctMoney($rest) . ' of your ' . $unit . '.';
+    }
+    if ($in >= $first) return 'Your sponsorship agreement is signed and your ' . ($unit === 'first payment' ? 'first payment' : 'payment for the ' . $unit) . ' is in. Thank you!';
+    if (!empty($D['pay']['link']) && !empty($D['pay']['payOk'])) return 'Your sponsorship agreement is signed. The link to pay ' . ($in > 0 ? 'the remaining ' . ctMoney($rest) . ' of your ' . $unit : 'your ' . $unit . ' (' . ctMoney($first) . ')') . ' is in the email with your signed agreement.';
+    return 'Your sponsorship agreement is signed, and we’ll send ' . ($in > 0 ? 'the invoice for the remaining ' . ctMoney($rest) . ' of your ' . $unit : 'your first invoice, for ' . ctMoney($first)) . '.';
 }
 function ctFill(string $s, array $vals): string { return (string) preg_replace_callback('/\{(' . implode('|', CT_WFIELDS) . ')\}/', fn($m) => (string) ($vals[$m[1]] ?? ''), $s); }
 /** the words of one post-sign email: subject, text (without the signature), to, cc */
@@ -732,7 +747,7 @@ function ctDealPost(array $b, string $by): array {
     $did = (string) ($b['did'] ?? ''); $what = ($b['what'] ?? '') === 'welcome' ? 'welcome' : 'receipt'; $prev = !empty($b['preview']);
     $D = dlAll()[$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
     $R = recs('sponsor')[$D['id']] ?? null; if (!$R || !empty($R['off'])) return ['error' => 'That company is off the desk.', 'code' => 404];
-    if (empty($D['pay']['paid'])) return ['error' => 'Take payment first: the receipt and the welcome package go once the first payment is in.', 'code' => 409];
+    if (empty($D['pay']['paid']) && array_sum(array_column((array) ($D['pays'] ?? []), 'amount')) <= 0) return ['error' => 'Take the deposit first: the welcome email and the receipt go once a payment is in.', 'code' => 409];   /* 3 Dec: a deposit is enough (was: the whole first payment) */
     $A = ctAll(); $conf = ctConf($A); $done = $D['post'][$what] ?? null;
     if ($what === 'welcome' && !(is_array($done) && ($done['state'] ?? '') === 'sent')) foreach ($A['c'] as $c) if ($c['did'] === $did && (($c['post']['welcome']['state'] ?? '') === 'sent')) $done = $c['post']['welcome'];   /* a contract's welcome went already */
     if (!$prev && is_array($done) && ($done['state'] ?? '') === 'sent') return ['ok' => true, 'dup' => true, 'state' => 'dup', 'at' => (int) $done['at']];

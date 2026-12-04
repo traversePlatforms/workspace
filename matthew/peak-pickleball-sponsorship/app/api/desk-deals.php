@@ -54,7 +54,9 @@ function dlCatalogSeed(): array { $a = @include __DIR__ . '/deal-addons.php'; re
 function dlConf(): array {
     $s = dlJ('settings.json', []);
     $terms = (string) ($s['terms'] ?? ''); if (trim($terms) === '') $terms = DL_PLACEHOLDER;
-    return ['floorPct' => (int) ($s['floorPct'] ?? 10), 'depositFrom' => (int) ($s['depositFrom'] ?? 50000), 'depositPct' => (int) ($s['depositPct'] ?? 25),
+    /* 3 Dec 2026 (Matthew, "Close this sponsor"): the deposit is part of the first payment, half of it by default (depositPct, % of the first
+       payment), taken on every deal (depositFrom 0: a deal of $X or more, if an admin sets it). Before: a 25% deposit of the deal as the first payment from $50,000. */
+    return ['floorPct' => (int) ($s['floorPct'] ?? 10), 'depositFrom' => (int) ($s['depositFrom'] ?? 0), 'depositPct' => (int) ($s['depositPct'] ?? 50),
         'catalog' => is_array($s['catalog'] ?? null) ? $s['catalog'] : dlCatalogSeed(), 'terms' => $terms, 'placeholder' => dlIsPlaceholder($terms),
         'termsBy' => (string) ($s['termsBy'] ?? ''), 'termsAt' => (int) ($s['termsAt'] ?? 0), 'qboItem' => (string) ($s['qboItem'] ?? '')];
 }
@@ -65,7 +67,7 @@ function dlSetSave(array $b, string $me): array {
         $s = dlJ('settings.json', []); $now = time();
         if (array_key_exists('floorPct', $b)) { $f = (int) $b['floorPct']; if ($f < 0 || $f > 90) return ['error' => 'The floor is a discount from 0% to 90%.']; $s['floorPct'] = $f; }
         if (array_key_exists('depositFrom', $b)) $s['depositFrom'] = (int) (dlMoney($b['depositFrom']) ?? 0);
-        if (array_key_exists('depositPct', $b)) { $p = (int) $b['depositPct']; if ($p < 0 || $p > 100) return ['error' => 'The deposit is 0% to 100% of the deal.']; $s['depositPct'] = $p; }
+        if (array_key_exists('depositPct', $b)) { $p = (int) $b['depositPct']; if ($p < 0 || $p > 100) return ['error' => 'The deposit is 0% to 100% of the first payment.']; $s['depositPct'] = $p; }
         if (array_key_exists('qboItem', $b)) $s['qboItem'] = clean($b['qboItem'], 100);
         if (is_array($b['catalog'] ?? null)) {
             $c = []; $seen = [];
@@ -133,11 +135,13 @@ function dlCalc(array $in, array $conf, array $packages): array {
     $N = $plan === 'full' ? 1 : ($plan === 'quarterly' ? (int) ceil($M / 3) : $M); $step = $plan === 'quarterly' ? 3 : 1;
     $period = (int) round($rec / $N);
     $dfirst = $plan === 'full' ? $total : min($total, $period + $once);
-    $big = $conf['depositFrom'] > 0 && $conf['depositPct'] > 0 && $total >= $conf['depositFrom'] * 100;
-    $depAmt = $big ? (int) round($total * $conf['depositPct'] / 100) : 0;
-    $useDep = array_key_exists('deposit', $in) ? !empty($in['deposit']) && $big : $big;
-    if ($useDep && $plan !== 'full') $dfirst = max($dfirst, min($total, $depAmt)); elseif ($useDep) $dfirst = min($total, $depAmt);
     $fIn = dlMoney($in['first'] ?? null); $first = $fIn === null ? $dfirst : max(1, min($total, (int) round($fIn * 100)));
+    /* the deposit (3 Dec 2026, "Close this sponsor"): taken today as part of the first payment (half of it by default, a setting), the rest of the
+       first payment invoiced once they sign; it no longer changes the payments. Editable per proposal (depAmt, dollars). depOf marks the new rule. */
+    $big = $conf['depositPct'] > 0 && $total >= $conf['depositFrom'] * 100;
+    $depDef = $big ? max(1, min($first, (int) round($first * $conf['depositPct'] / 100))) : 0;
+    $useDep = array_key_exists('deposit', $in) && $in['deposit'] !== null ? !empty($in['deposit']) && $big : $big;
+    $dIn = $useDep ? dlMoney($in['depAmt'] ?? null) : null; $depAmt = $dIn === null ? $depDef : max(1, min($first, (int) round($dIn * 100)));
     $rest = $total - $first; $F = $N - 1; if ($F < 1 && $rest > 0) $F = 1; if ($rest <= 0) $F = 0;
     $sched = [['n' => 1, 'date' => '', 'label' => 'First payment', 'amount' => $first]];
     if ($F > 0) {
@@ -146,7 +150,7 @@ function dlCalc(array $in, array $conf, array $packages): array {
     }
     return ['lines' => $lines, 'months' => $M, 'plan' => $plan, 'start' => $start, 'below' => array_values(array_unique($below)),
         'totals' => ['total' => $total, 'once' => $once, 'rec' => $rec, 'perMonth' => (int) round($rec / $M), 'perYear' => (int) round($rec * 12 / $M), 'first' => $first, 'period' => $period, 'n' => count($sched)],
-        'deposit' => $useDep, 'depositOk' => $big, 'depositAmt' => $depAmt, 'schedule' => $sched];
+        'deposit' => $useDep, 'depositOk' => $big, 'depositAmt' => $depAmt, 'depositSet' => $dIn !== null, 'depOf' => 'first', 'schedule' => $sched];
 }
 
 /* ---- the deals ---- */
@@ -159,11 +163,12 @@ function dlStatus(array $D): string {
 }
 /** what the page gets (sellers and admins): the deals, without the signature file's name or the copy's token */
 function dlOut(): array {
-    $o = [];
+    $o = []; $cts = function_exists('ctAll') ? ctAll()['c'] : [];
     foreach (dlAll() as $D) {
         $x = $D; $x['status'] = dlStatus($D);
         if (!empty($x['signed'])) { unset($x['signed']['sig'], $x['signed']['ua']); $x['signed']['hasSig'] = !empty($D['signed']['sig']) && is_file(dlDir() . '/' . $D['signed']['sig']); }
-        if (!empty($x['pay'])) unset($x['pay']['cust']);
+        if (!empty($x['pay'])) unset($x['pay']['cust']); if (!empty($x['dpay'])) unset($x['dpay']['cust']);
+        $x['close'] = dlClose($D, $cts);
         $o[] = $x;
     }
     usort($o, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0));
@@ -267,6 +272,7 @@ function dlSign(array $b, string $me): array {
     });
     if (empty($res['ok'])) return $res;
     $D = $res['D']; dlSignedCard($D, $me);
+    dlAfterSign($D['did'], $me);   /* 3 Dec: the rest of the first payment (Close this sponsor, step 4) */
     return ['ok' => true, 'did' => $D['did']];
 }
 /** a signed deal onto its card (the tablet's signing, and since 2026-11-30 a contract signed online): what they bought, Signed, the seller owns it */
@@ -342,7 +348,7 @@ function dlMail(array $b, string $me): array {
    seller or admin, with the day it came in. Since 1 Dec 2026 a proposal doesn't need signing first (the close order). ---- */
 const DL_HOW = ['qbinv' => 'QuickBooks invoice', 'check' => 'check', 'card' => 'card at the front desk', 'transfer' => 'bank transfer', 'cash' => 'cash', 'other' => 'other', 'qbo' => 'QuickBooks online payment'];
 /** a payment recorded or an invoice made: the proposal is fixed from then on */
-function dlMoneyIn(array $D): bool { return !empty($D['pays']) || !empty($D['pay']['inv']) || !empty($D['pay']['paid']); }
+function dlMoneyIn(array $D): bool { return !empty($D['pays']) || !empty($D['pay']['inv']) || !empty($D['pay']['paid']) || !empty($D['dpay']['inv']); }
 /** '' when money can be taken on this proposal, else why not */
 function dlPayBlock(array $D): string {
     if (!empty($D['off'])) return 'That proposal was removed.';
@@ -375,6 +381,81 @@ function dlPaid(array $b, string $me): array {
 }
 /** the first payment is in once what was paid reaches it */
 function dlPaidMark(array &$D): void { $v = dlLast($D); $sum = array_sum(array_column($D['pays'] ?? [], 'amount')); $D['pay'] = ($D['pay'] ?? []) + []; if ($sum >= (int) $v['totals']['first'] && empty($D['pay']['paid'])) { $D['pay']['paid'] = time(); } }
+
+/* ---- Close this sponsor (3 Dec 2026, Matthew: "take a deposit -> welcome email goes out -> agreement sent to sign -> once signed, invoice the
+   remainder of the first month"). Four steps on the proposal, each unlocked by the one before, each with the day it was done:
+   1 the deposit (half the first payment by default; recorded by hand, or a QuickBooks invoice of its own: dpay), 2 the welcome email (one tap
+   after a preview, ctDealPost), 3 Send to sign (the usual, with its "Online signing live" gate), 4 the rest of the first payment, invoiced
+   by QuickBooks the moment they sign when it is connected (ctAfterFinal / dlAfterSign); else a reminder on the step and an alert to the seller
+   and Matthew, and one tap once it has been invoiced by hand (dealrestinv) or Paid another way. ---- */
+/** the version a deal closes on: the signed one, else the last */
+function dlCloseVer(array $D): array { $v = dlLast($D); if (!empty($D['signed'])) foreach ($D['versions'] as $x) if ($x['v'] === (int) $D['signed']['v']) $v = $x; return $v; }
+/** the deposit to take: the proposal's own (3 Dec rule), the whole first payment when it was unticked; proposals from before: half the first payment */
+function dlDepTarget(array $v): int {
+    $first = (int) $v['totals']['first'];
+    if (($v['depOf'] ?? '') === 'first') return !empty($v['deposit']) ? max(1, min($first, (int) $v['depositAmt'])) : $first;
+    return max(1, (int) round($first * dlConf()['depositPct'] / 100));
+}
+/** what of the first payment is in or invoiced already (payments, and a deposit invoice not paid yet) */
+function dlHad(array $D): int {
+    $dinv = (string) ($D['dpay']['inv'] ?? ''); $had = 0;
+    foreach ((array) ($D['pays'] ?? []) as $p) $had += (int) $p['amount'];
+    if ($dinv !== '' && empty($D['dpay']['paid'])) $had += (int) $D['dpay']['amount'];
+    return $had;
+}
+/** the rest of the first payment still to invoice */
+function dlRestDue(array $D): int { return max(0, (int) dlCloseVer($D)['totals']['first'] - dlHad($D)); }
+function dlPayDay(array $p): string { return okDay((string) ($p['day'] ?? '')) ? (string) $p['day'] : date('Y-m-d', (int) $p['at']); }
+/** the four steps, as the page draws them: state done | next | wait, and when */
+function dlClose(array $D, array $cts): array {
+    $v = dlCloseVer($D); $first = (int) $v['totals']['first']; $dep = dlDepTarget($v); $signed = !empty($D['signed']);
+    $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0)); $in = array_sum(array_column($P, 'amount'));
+    $a = $v['appr'] ?? null; $held = !$signed && $a && $a['state'] !== 'ok';
+    $s1 = ['k' => 'deposit', 'amount' => $dep, 'paid' => $in, 'first' => $first];
+    if ($P) $s1 += ['state' => 'done', 'at' => (int) $P[0]['at'], 'day' => dlPayDay($P[0])]; else $s1['state'] = $held ? 'wait' : 'next';
+    if (!$P && !empty($D['dpay']['inv'])) $s1['inv'] = ['doc' => (string) ($D['dpay']['doc'] ?? $D['dpay']['inv']), 'amount' => (int) $D['dpay']['amount']];
+    $w = $D['post']['welcome'] ?? null; if (!is_array($w) || ($w['state'] ?? '') !== 'sent') { $w = null; foreach ($cts as $c) if (($c['did'] ?? '') === $D['did'] && (($c['post']['welcome']['state'] ?? '') === 'sent')) $w = $c['post']['welcome']; }
+    $s2 = ['k' => 'welcome'] + ($w ? ['state' => 'done', 'at' => (int) $w['at'], 'by' => (string) ($w['by'] ?? '')] : ['state' => $s1['state'] === 'done' ? 'next' : 'wait']);
+    $sent = null; foreach ($cts as $c) { if (($c['did'] ?? '') !== $D['did']) continue; $st = function_exists('ctState') ? ctState($c) : (string) ($c['state'] ?? ''); if (in_array($st, ['sent', 'countersign', 'signed'], true) && (!$sent || $c['at'] > $sent['at'])) $sent = $c + ['st' => $st]; }
+    $s3 = ['k' => 'sign'];
+    if ($sent) $s3 += ['state' => 'done', 'at' => (int) $sent['at'], 'to' => (string) $sent['to'], 'by' => (string) $sent['by'], 'ct' => $sent['st']];
+    elseif ($signed) $s3 += ['state' => 'done', 'at' => (int) $D['signed']['at'], 'tablet' => 1];
+    else $s3['state'] = $s2['state'] === 'done' ? 'next' : 'wait';
+    if ($signed) $s3['signedAt'] = (int) $D['signed']['at'];
+    $rest = max(0, $first - dlHad($D)); $s4 = ['k' => 'rest', 'amount' => $signed ? $rest : max(0, $first - max($in, $dep))];
+    if (!$signed) $s4['state'] = 'wait';
+    elseif ($rest === 0) { $s4 += ['state' => 'done', 'how' => $first > $in && !empty($D['dpay']['inv']) ? 'qbo' : 'paid', 'at' => $P ? (int) end($P)['at'] : (int) $D['signed']['at']]; if ($P) $s4['day'] = dlPayDay(end($P)); }
+    elseif (!empty($D['pay']['inv'])) $s4 += ['state' => 'done', 'how' => 'qbo', 'at' => (int) ($D['pay']['at'] ?? 0), 'doc' => (string) ($D['pay']['doc'] ?? $D['pay']['inv']), 'invAmt' => (int) ($D['pay']['amount'] ?? 0), 'by' => (string) ($D['pay']['by'] ?? '')];
+    elseif (!empty($D['restInv'])) $s4 += ['state' => 'done', 'how' => 'hand', 'at' => (int) $D['restInv']['at'], 'by' => (string) $D['restInv']['by'], 'invAmt' => (int) $D['restInv']['amount']];
+    else $s4['state'] = 'next';
+    return ['steps' => [$s1, $s2, $s3, $s4], 'done' => $s1['state'] === 'done' && $s2['state'] === 'done' && $s3['state'] === 'done' && $s4['state'] === 'done'];
+}
+/** the rest of the first payment, invoiced by hand (QuickBooks not connected): one tap once it has gone from QuickBooks */
+function dlRestInv(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+        if (empty($D['signed'])) return ['error' => 'The rest is invoiced once they sign.', 'code' => 409];
+        $due = dlRestDue($D); if ($due <= 0) return ['error' => 'Nothing is left to invoice on the first payment.', 'code' => 409];
+        if (!empty($D['pay']['inv'])) return ['error' => 'QuickBooks invoiced it already.', 'code' => 409];
+        if (!empty($D['restInv'])) return ['ok' => true, 'dup' => true];
+        $D['restInv'] = ['by' => $me, 'at' => time(), 'amount' => $due, 'note' => clean($b['note'] ?? '', 160)]; $all['deals'][$did] = $D;
+        if (!dlW('deals.json', $all)) return ['error' => 'Not saved.', 'code' => 500];
+        dlLog(['t' => 'rest-invoiced', 'did' => $did, 'by' => $me, 'amount' => $due]); return ['ok' => true];
+    });
+}
+/** after a deal is final (signed online or on the tablet): the rest of the first payment. QuickBooks connected: its invoice now (unless one is
+    made already, as the signed copy's email does); else an alert to the seller and Matthew to invoice it (once per deal). */
+function dlAfterSign(string $did, string $seller): void {
+    $D = dlAll()[$did] ?? null; if (!$D || empty($D['signed'])) return;
+    $due = dlRestDue($D); if ($due <= 0 || !empty($D['pay']['inv']) || !empty($D['restInv'])) return;
+    if (!empty(qbOut(false)['on'])) {
+        try { $x = qbTakePay(['did' => $did], 'automatic'); if (!isset($x['error'])) return; dlLog(['t' => 'rest-auto', 'did' => $did, 'why' => (string) $x['error']]); } catch (Throwable $e) { error_log('peak rest invoice: ' . $e->getMessage()); }
+    }
+    try {
+        $who = array_values(array_unique(array_filter([$seller, IN_OWNER], fn($n) => $n !== '' && $n !== PE_BY && alReach($n))));
+        alertNew('deal-rest:' . $did, 'inbox', 'Invoice the remaining ' . dlUsd($due) . ': ' . $D['company'] . ' signed' . (empty(qbOut(false)['on']) ? ' (QuickBooks isn’t connected)' : ' (QuickBooks did not make the invoice)') . '.', './#card/sponsor/' . $D['id'], $who);
+    } catch (Throwable $e) { error_log('peak rest alert: ' . $e->getMessage()); }
+}
 
 /* ---- 5. Matthew's book (his login only; never through J.A.R.V.I.S.; nobody else's rate exists anywhere) ----
    A signed deal is his when the company came through his automatic emails ("Peak email"), Claire's or Bria's outreach for him, or he owns it;
@@ -409,7 +490,7 @@ function dlMyTick(array $b): array {
 }
 
 /* ---- the actions (desk.php handleIn sends every deal action here, after the role checks there) ---- */
-const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel'];
+const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv'];
 const DL_ADMIN = ['dealset', 'dealapprove', 'qboconnect', 'qbodisconnect'];
 function dlAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Deals are for the sellers and admins.', 403);
@@ -427,8 +508,8 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, ['qboconnect', 'qbodisconnect'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
     $x = match ($action) {
         'dealsave' => dlSave($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
-        'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME),
-        'dealpay' => qbTakePay($body, $ME), 'dealpaycheck' => qbCheckPaid((string) ($body['did'] ?? ''), $ME), 'dealpaymail' => qbPayMail($body, $ME),
+        'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME), 'dealrestinv' => dlRestInv($body, $ME),
+        'dealpay' => qbTakePay($body, $ME), 'dealpaycheck' => qbCheckPaid((string) ($body['did'] ?? ''), $ME, ($body['part'] ?? '') === 'dep'), 'dealpaymail' => qbPayMail($body, $ME),
         'qboconnect' => qbStart($ME), 'qbodisconnect' => qbDisconnect($ME),
         default => ['error' => 'Unknown action.', 'code' => 404] };
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));

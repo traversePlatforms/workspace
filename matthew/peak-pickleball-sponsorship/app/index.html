@@ -462,6 +462,8 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .cstep[data-state="next"]{border-color:var(--btnBg);box-shadow:inset 3px 0 0 var(--btnBg)}.cstep[data-state="wait"]{opacity:.78}.cstep[data-state="done"]{border-color:color-mix(in srgb,#2bc764 55%,var(--line))}
 .csh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.csh b{flex:1;min-width:140px}.csn{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;border:1.5px solid var(--soft);font:700 13px/1 inherit;flex:none}
 .cstep[data-state="next"] .csn{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.cstep[data-state="done"] .csn{background:#1e7a3c;border-color:#1e7a3c;color:#fff}.tag.cnext{background:var(--btnBg);color:var(--btnInk)}
+.closebox{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.closehd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.closehd b{font-size:15px}.closehd small{color:var(--soft)}
+.cstep.csremind{border-color:#d08a00;box-shadow:inset 3px 0 0 #d08a00}.ddepw{max-width:200px}.ddepw[hidden]{display:none}.drestsh ul{margin:6px 0 10px;padding-left:20px}.drestsh li{margin:3px 0}
 .cstep>small{color:var(--soft);font-size:13px;overflow-wrap:anywhere}.csacts{margin-top:2px}.csacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.cstep .ctline{margin-top:4px}
 .addcard .addhint{display:block;color:var(--soft);font-size:12.5px;margin-top:-2px}.dpaidf label.lab{display:grid;gap:4px}.dpostsh label.lab{display:grid;gap:4px;margin-top:6px}
 .ctline{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}.ctline>small{display:block;color:var(--soft);font-size:13px;overflow-wrap:anywhere}.ctline[data-ct="signed"]>small{color:var(--ink)}
@@ -734,7 +736,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-03.2';
+  var BUILD = '2026-12-03.3';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -4168,18 +4170,19 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       lines.push({ kind: 'cu', k: '', name: String(x.name).trim(), qty: 1, list: null, price: a, per: per, floor: null, below: false, value: v, once: per === 'once' ? v : 0 }); });
     var total = 0, once = 0; lines.forEach(function (l) { total += l.value; once += l.once; }); var rec = total - once;
     var N = plan === 'full' ? 1 : plan === 'quarterly' ? Math.ceil(M / 3) : M, step = plan === 'quarterly' ? 3 : 1, period = Math.round(rec / N);
-    var dfirst = plan === 'full' ? total : Math.min(total, period + once), big = C.depositFrom > 0 && C.depositPct > 0 && total >= C.depositFrom * 100, depAmt = big ? Math.round(total * C.depositPct / 100) : 0;
-    var useDep = inp.deposit == null ? big : !!inp.deposit && big;
-    if (useDep && plan !== 'full') dfirst = Math.max(dfirst, Math.min(total, depAmt)); else if (useDep) dfirst = Math.min(total, depAmt);
+    var dfirst = plan === 'full' ? total : Math.min(total, period + once);
     var fIn = num(inp.first), first = fIn == null ? dfirst : Math.max(1, Math.min(total, Math.round(fIn * 100))), rest = total - first, F = N - 1; if (F < 1 && rest > 0) F = 1; if (rest <= 0) F = 0;
+    /* the deposit (3 Dec, Close this sponsor): part of the first payment, half of it by default; it no longer changes the payments */
+    var big = C.depositPct > 0 && total >= (C.depositFrom || 0) * 100, depDef = big ? Math.max(1, Math.min(first, Math.round(first * C.depositPct / 100))) : 0;
+    var useDep = inp.deposit == null ? big : !!inp.deposit && big, dIn = useDep ? num(inp.depAmt) : null, depAmt = dIn == null ? depDef : Math.max(1, Math.min(first, Math.round(dIn * 100)));
     var sched = [{ n: 1, date: '', amount: first }], st = /^\d{4}-\d{2}-\d{2}$/.test(inp.start || '') ? inp.start : today(), each = F ? Math.floor(rest / F) : 0;
     for (var i = 1; i <= F; i++) { var d = new Date(+st.slice(0, 4), +st.slice(5, 7) - 1 + i * step, 1); sched.push({ n: i + 1, date: iso(d), amount: i === F ? rest - each * (F - 1) : each }); }
-    return { lines: lines, months: M, plan: plan, start: st, below: below, totals: { total: total, once: once, rec: rec, perMonth: Math.round(rec / M), perYear: Math.round(rec * 12 / M), first: first, period: period, n: sched.length }, deposit: useDep, depositOk: big, depositAmt: depAmt, dfirst: dfirst, schedule: sched };
+    return { lines: lines, months: M, plan: plan, start: st, below: below, totals: { total: total, once: once, rec: rec, perMonth: Math.round(rec / M), perYear: Math.round(rec * 12 / M), first: first, period: period, n: sched.length }, deposit: useDep, depositOk: big, depositAmt: depAmt, depositSet: dIn != null, depOf: 'first', dfirst: dfirst, schedule: sched };
   }
   var schedLine = function (c) {
     var s = c.schedule, t = c.totals; if (s.length === 1) return 'One payment of ' + cents(s[0].amount) + '.';
     var rest = s.slice(1), even = rest.every(function (p) { return Math.abs(p.amount - rest[0].amount) <= 1; });
-    return cents(s[0].amount) + ' first payment' + (c.deposit ? ' (deposit)' : '') + ', then ' + (rest.length === 1 ? cents(rest[0].amount) + ' on ' + fmtYear(rest[0].date) : plural(rest.length, c.plan === 'quarterly' ? 'quarterly payment' : 'monthly payment') + ' of ' + (even ? '' : 'about ') + cents(rest[0].amount) + ' on the 1st, from ' + fmtYear(rest[0].date)) + '. Total ' + cents(t.total) + '.';
+    return cents(s[0].amount) + ' first payment' + (c.deposit && !c.depOf ? ' (deposit)' : '') + ', then ' + (rest.length === 1 ? cents(rest[0].amount) + ' on ' + fmtYear(rest[0].date) : plural(rest.length, c.plan === 'quarterly' ? 'quarterly payment' : 'monthly payment') + ' of ' + (even ? '' : 'about ') + cents(rest[0].amount) + ' on the 1st, from ' + fmtYear(rest[0].date)) + '. Total ' + cents(t.total) + '.';
   };
   /* 1. the deal builder (30 Nov; simplified the same evening, Matthew: "lets simplify how building a deal functions for brandon it looks over
      complicated"). Brandon builds it mid-tour on a tablet or phone, in front of the sponsor, in three short steps: What are they buying?
@@ -4192,8 +4195,8 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var C = DC(); if (!C) return toast('Proposals are for the sellers and admins.');
     var v0 = d ? lastV(d) : null, P = S.data.sponsor.packages || [];
     var st = v0 ? { pk: v0.lines.filter(function (l) { return l.kind === 'pk'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price }; }), ad: v0.lines.filter(function (l) { return l.kind === 'ad'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price, waive: !!l.waive }; }),
-      cu: v0.lines.filter(function (l) { return l.kind === 'cu'; }).map(function (l) { return { name: l.name, amount: l.price, per: l.per }; }), months: v0.months, plan: v0.plan, start: v0.start, first: null, deposit: v0.deposit, to: v0.to || '', note: v0.note || '' }
-      : { pk: [], ad: [], cu: [], months: 12, plan: 'monthly', start: today(), first: null, deposit: null, to: '', note: '' };
+      cu: v0.lines.filter(function (l) { return l.kind === 'cu'; }).map(function (l) { return { name: l.name, amount: l.price, per: l.per }; }), months: v0.months, plan: v0.plan, start: v0.start, first: null, deposit: v0.depOf ? v0.deposit : null, depAmt: v0.depOf && v0.depositSet ? v0.depositAmt / 100 : null, to: v0.to || '', note: v0.note || '' }
+      : { pk: [], ad: [], cu: [], months: 12, plan: 'monthly', start: today(), first: null, deposit: null, depAmt: null, to: '', note: '' };
     if (!v0) { var P0 = (r.people || []).filter(function (x) { return x.name && x.name !== 'general inbox' && !x.dnc; }), pick = P0.filter(function (x) { return x.best; })[0] || P0.filter(function (x) { return !/^owner$/i.test(x.role || ''); })[0] || P0[0]; if (pick && pick.name && pick.name !== 'general inbox') st.to = pick.name + (pick.role ? ', ' + pick.role : ''); }
     var sh = sheet((d ? 'Change the proposal: ' : 'Make a proposal: ') + r.name); sh.box.classList.add('dealb'); sh.box.setAttribute('data-deal', d ? d.did : 'new');
     var PKBY = {}; P.forEach(function (p) { PKBY[p.k] = p; }); var CTBY = {}; C.catalog.forEach(function (c) { CTBY[c.k] = c; });
@@ -4272,9 +4275,12 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var ppaint = function () { [].forEach.call(pseg.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-plan') === st.plan)); }); };
     var sum = el('div', 'dsum'), sumB = el('b'), sumP = el('p'), sumN = el('div', 'dneed'); sum.setAttribute('aria-live', 'polite'); sum.appendChild(sumB); sum.appendChild(sumP); sum.appendChild(sumN); s3.appendChild(sum);
     /* contracts (30 Nov night): the proposal saved, then Send to sign (the filled contract by email, with a preview first) */
-    var sendB = el('button', 'btn ghost small dsendsign', 'Save and take payment ›'); sendB.type = 'button'; sendB.setAttribute('data-act', 'dealsavepay'); s3.appendChild(sendB);   /* 1 Dec: the close order, payment first (was Send it to sign by email) */
+    var sendB = el('button', 'btn ghost small dsendsign', 'Save and take the deposit ›'); sendB.type = 'button'; sendB.setAttribute('data-act', 'dealsavepay'); s3.appendChild(sendB);   /* 1 Dec: the close order, payment first (was Send it to sign by email) */
     var depL = el('label', 'dtog'), depC = el('input'), depT = el('span'); depC.type = 'checkbox'; depC.setAttribute('data-act', 'deposit'); depL.appendChild(depC); depL.appendChild(depT); s3.appendChild(depL);
-    depC.addEventListener('change', function () { st.deposit = depC.checked; st.first = null; fIn.value = ''; calc(); });
+    var depI = el('input'); depI.inputMode = 'decimal'; depI.className = 'ddepamt'; depI.setAttribute('data-f', 'depamt'); depI.setAttribute('aria-label', 'The deposit ($)'); depI.value = st.depAmt == null ? '' : st.depAmt;
+    var depW = el('label', 'lab ddepw', 'Deposit ($)'); depW.appendChild(depI); s3.appendChild(depW);
+    depI.addEventListener('input', function () { st.depAmt = depI.value.trim() === '' ? null : depI.value; calc(); });
+    depC.addEventListener('change', function () { st.deposit = depC.checked; calc(); });
     var later0 = st.start && st.start !== today(), stL = button('Start later?', 'lnk', 'startlater'), stB = el('label', 'lab dstartb', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; stB.appendChild(sti);
     stL.hidden = later0; stB.hidden = !later0; stL.addEventListener('click', function () { stL.hidden = true; stB.hidden = false; sti.focus(); }); sti.addEventListener('change', function () { st.start = sti.value || today(); calc(); });
     s3.appendChild(stL); s3.appendChild(stB);
@@ -4292,8 +4298,9 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       var s = c.schedule, sd = function (x) { return dOf(x).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }, once = c.totals.once ? ' Includes ' + cents(c.totals.once) + ' one-time.' : '';
       if (s.length === 1) return (c.plan === 'full' ? 'Paid in full today.' : 'All of it today.') + once;
       var R = s.slice(1), even = R.every(function (p) { return Math.abs(p.amount - R[0].amount) <= 1; });
-      if (R.length === 1) return (c.deposit ? 'The deposit today, then ' : 'Then ') + cents(R[0].amount) + ' on ' + fmtYear(R[0].date) + '.' + once;
-      return (c.deposit ? 'The deposit today, then ' : 'Then ') + (even ? '' : 'about ') + cents(R[0].amount) + (c.plan === 'quarterly' ? ' a quarter' : ' a month') + ' from ' + sd(R[0].date) + ' (' + R.length + ' more).' + once;
+      var dp = c.deposit && c.depositAmt < c.totals.first ? 'The other ' + cents(c.totals.first - c.depositAmt) + ' of the first payment once they sign, then ' : 'Then ';
+      if (R.length === 1) return dp + cents(R[0].amount) + ' on ' + fmtYear(R[0].date) + '.' + once;
+      return dp + (even ? '' : 'about ') + cents(R[0].amount) + (c.plan === 'quarterly' ? ' a quarter' : ' a month') + ' from ' + sd(R[0].date) + ' (' + R.length + ' more).' + once;
     };
     var cur = null;
     function calc() {
@@ -4312,24 +4319,27 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       var noP = has ? c.lines.filter(function (l) { return l.noPrice; }) : [], below = has ? c.below : [];
       var why = c.error || (!has ? 'Pick what they are buying first.' : noP.length ? 'Type a monthly price for ' + noP.map(function (l) { return l.name; }).join(', ') + '.' : c.totals.total <= 0 ? 'The proposal comes to $0. Add a price.' : '');
       sum.classList.toggle('none', !!why); sum.setAttribute('data-total', has ? String(c.totals.total) : '');
-      if (has && !why) { sumB.textContent = cents(c.totals.total) + ' total · ' + cents(c.totals.first) + ' today'; sumP.textContent = restLine(c); btB.textContent = cents(c.totals.total) + ' total · ' + cents(c.totals.first) + ' today'; }
+      if (has && !why) { var tdy = c.deposit ? cents(c.depositAmt) + ' deposit today' : cents(c.totals.first) + ' today'; sumB.textContent = cents(c.totals.total) + ' total · ' + tdy; sumP.textContent = restLine(c); btB.textContent = cents(c.totals.total) + ' total · ' + tdy; }
       else { sumB.textContent = why; sumP.textContent = ''; btB.textContent = has ? cents(c.totals.total) + ' total' : 'Nothing picked yet'; }
       sumN.hidden = !(below.length && !isAdmin()); sumN.setAttribute('data-need', '1'); sumN.textContent = sumN.hidden ? '' : 'The price on ' + below.join(', ') + ' needs Matthew’s OK before they sign. Saving sends him an alert.';
       btS.textContent = why || (below.length && !isAdmin() ? 'Needs Matthew’s OK on the price' : c.months + ' months · ' + ({ full: 'up front', monthly: 'monthly', quarterly: 'quarterly' })[c.plan]); btS.className = why || (below.length && !isAdmin()) ? 'warn' : '';
-      if (!c.error) { depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a ' + C.depositPct + '% deposit today (' + cents(c.depositAmt) + ')'; fIn.placeholder = cents(c.dfirst).replace('$', '') + (c.deposit ? ' (the deposit)' : c.plan === 'full' ? ' (all of it)' : ' (the first ' + (c.plan === 'quarterly' ? 'quarter' : 'month') + (c.totals.once ? ' + set-up' : '') + ')'); }
-      else depL.hidden = true;
+      if (!c.error) { var unit = c.plan === 'full' || c.totals.first !== c.totals.period + c.totals.once ? 'payment' : c.plan === 'quarterly' ? 'quarter' : 'month';
+        depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a deposit today: ' + (+C.depositPct === 50 ? 'half the first ' + unit : C.depositPct + '% of the first ' + unit) + ' (' + cents(c.depositAmt) + ')';
+        depW.hidden = !c.depositOk || !c.deposit; if (document.activeElement !== depI) depI.placeholder = (c.depositAmt / 100).toFixed(c.depositAmt % 100 ? 2 : 0);
+        fIn.placeholder = cents(c.dfirst).replace('$', '') + (c.plan === 'full' ? ' (all of it)' : ' (the first ' + (c.plan === 'quarterly' ? 'quarter' : 'month') + (c.totals.once ? ' + set-up' : '') + ')'); }
+      else depL.hidden = depW.hidden = true;
       later.disabled = show.disabled = sendB.disabled = !!why || (below.length && !isAdmin()); later.disabled = show.disabled = !!why; show.textContent = below.length && !isAdmin() ? 'Send to Matthew' : 'Show the sponsor';
     }
     var doSave = function (andShow) {
       if (!cur || cur.error) return; later.disabled = show.disabled = true;
       var body = { id: r.id, did: d ? d.did : '', pk: st.pk.map(function (o) { return { k: o.k, qty: o.qty, price: o.price }; }), ad: st.ad.map(function (o) { return { k: o.k, qty: o.qty, price: o.price, waive: !!o.waive }; }),
-        cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }).map(function (x) { return { name: x.name, amount: x.amount, per: x.per }; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, to: st.to, note: st.note };
+        cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }).map(function (x) { return { name: x.name, amount: x.amount, per: x.per }; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, depAmt: cur.deposit ? st.depAmt : null, to: st.to, note: st.note };
       S.dOpen = S.dOpen || {}; if (d) S.dOpen[d.did] = 1; else S.dOpenNew = r.id;   /* the one saved opens on the card (30 Nov late) */
       save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
         S.dOpenNew = null; if (j && j.did) S.dOpen[j.did] = 1;
         if (!(j && j.ok)) { calc(); return; } sh.close();
         if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price before payment is taken.');
-        var dd = dealBy(j.did || (d && d.did)); if (andShow === 'pay') { if (dd) { if ((DC().qbo || {}).on) dealPay(dd); else dealPaidForm(dd); } } else if (andShow && dd) dealShow(dd);
+        var dd = dealBy(j.did || (d && d.did)); if (andShow === 'pay') { if (dd) { var dp = !!lastV(dd).deposit; if ((DC().qbo || {}).on) dealPay(dd, dp ? 'dep' : ''); else dealPaidForm(dd, dp); } } else if (andShow && dd) dealShow(dd);
       });
     };
     later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); }); sendB.addEventListener('click', function () { doSave('pay'); });
@@ -4489,45 +4499,75 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   var dealPaid = function (d) { return !!(d.pay && d.pay.paid); };
   var dealPostOf = function (d, what) { var p = (d.post || {})[what]; if (p || what !== 'welcome') return p || null; var c = ctOfDeal(d.did).filter(function (x) { return x.post && x.post.welcome && x.post.welcome.state === 'sent'; })[0]; return c ? c.post.welcome : null; };
   var payEmail = function (d) { if (d.signed) return d.signed.email; if (d.pay && d.pay.email) return d.pay.email; var r = rec(d.id) || {}, P = (r.people || []).filter(function (x) { return x.email && !x.dnc && x.name !== 'general inbox'; }); var b = P.filter(function (x) { return x.best; })[0] || P[0]; return b ? b.email : ''; };
+  /* Close this sponsor (3 Dec 2026, Matthew: "take a deposit -> welcome email goes out -> agreement sent to sign -> once signed, invoice the
+     remainder of the first month"). The server works out the four steps (desk-deals.php dlClose, d.close): each is Done (with its day), Next,
+     or Later until the one before is done. 1 The deposit (half the first payment unless the proposal says otherwise): Record it, or a QuickBooks
+     invoice of its own once QuickBooks is connected. 2 The welcome email (Blake's): Preview, then one tap; a receipt beside it, optional.
+     3 Send to sign, as before (Online signing live decides who may). 4 The rest of the first payment: QuickBooks invoices it when they sign;
+     while it isn't connected, a one-tap reminder (the seller and Matthew get an alert when they sign). */
+  var closeOf = function (d) { return d.close && d.close.steps ? d.close.steps : null; };
+  var dayTxt = function (st) { return st.day ? fmtYear(st.day) : st.at ? fmtYear(iso(new Date(st.at * 1000))) : ''; };
   function closeSteps(r, d, v, into) {
-    var ap = v.appr, held = !d.signed && ap && ap.state !== 'ok', paid = dealPaid(d), q = (DC().qbo || {}), K = CC();
-    var ol = el('ol', 'csteps'); ol.setAttribute('aria-label', 'Closing the sale'); into.appendChild(ol);
-    var step = function (n, title, state, line) {
-      var li = el('li', 'cstep'); li.setAttribute('data-step', String(n)); li.setAttribute('data-state', state);
-      var hd = el('div', 'csh'); hd.appendChild(el('span', 'csn', state === 'done' ? '✓' : String(n))); hd.appendChild(el('b', null, title));
-      hd.appendChild(el('span', 'tag ' + (state === 'done' ? 'good' : state === 'next' ? 'cnext' : ''), state === 'done' ? 'Done' : state === 'next' ? 'Next' : 'Later')); li.appendChild(hd);
+    var Z = closeOf(d); if (!Z) return;
+    var ap = v.appr, held = !d.signed && ap && ap.state !== 'ok', q = (DC().qbo || {}), K = CC(), unit = v.plan !== 'full' && v.totals.first === v.totals.period + v.totals.once ? (v.plan === 'quarterly' ? 'first quarter' : 'first month') : 'first payment';
+    var box = el('div', 'closebox'); box.setAttribute('data-close', d.close.done ? 'done' : 'open'); into.appendChild(box);
+    var hb = el('div', 'closehd'); hb.appendChild(el('b', null, 'Close this sponsor')); hb.appendChild(el('small', null, d.close.done ? 'All four done.' : Z.filter(function (x) { return x.state === 'done'; }).length + ' of 4 done')); box.appendChild(hb);
+    var ol = el('ol', 'csteps'); ol.setAttribute('aria-label', 'Close this sponsor'); box.appendChild(ol);
+    var step = function (n, title, st, line) {
+      var li = el('li', 'cstep'); li.setAttribute('data-step', String(n)); li.setAttribute('data-k', st.k); li.setAttribute('data-state', st.state);
+      var hd = el('div', 'csh'); hd.appendChild(el('span', 'csn', st.state === 'done' ? '✓' : String(n))); hd.appendChild(el('b', null, title));
+      hd.appendChild(el('span', 'tag ' + (st.state === 'done' ? 'good' : st.state === 'next' ? 'cnext' : ''), st.state === 'done' ? 'Done ' + dayTxt(st) : st.state === 'next' ? 'Next' : 'Later')); li.appendChild(hd);
       if (line) li.appendChild(el('small', null, line)); ol.appendChild(li); return li;
     };
     var acts = function (li) { var row = el('div', 'seg csacts'); li.appendChild(row); return function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; }; };
-    /* 1. Take payment */
-    var pays = d.pays || [], sum = pays.reduce(function (n, p) { return n + p.amount; }, 0);
-    var l1 = paid ? pays.map(function (p) { return cents(p.amount) + ' on ' + (p.day ? fmtYear(p.day) : when(p.at)) + ', by ' + (HOW[p.how] || p.how); }).join(' · ') + '.'
+    /* 1. the deposit */
+    var s1 = Z[0], pays = d.pays || [], isDep = s1.amount < s1.first;
+    var l1 = s1.state === 'done' ? pays.map(function (p) { return cents(p.amount) + ' on ' + (p.day ? fmtYear(p.day) : when(p.at)) + ', by ' + (HOW[p.how] || p.how); }).join(' · ') + '.'
       : held ? (ap.state === 'wait' ? 'Waiting for Matthew’s OK on the price first.' : 'Matthew declined this price. Change the proposal first.')
-      : d.pay && d.pay.inv ? 'QuickBooks invoice ' + (d.pay.doc || d.pay.inv) + ' for ' + cents(d.pay.amount) + ': waiting for payment.' + (sum ? ' Recorded so far: ' + cents(sum) + '.' : '')
-      : 'Take the first payment (' + cents(v.totals.first) + ') when they say yes.' + (sum ? ' Recorded so far: ' + cents(sum) + '.' : '') + (q.on ? '' : ' QuickBooks isn’t connected yet, so record how they paid.');
-    var s1 = step(1, 'Take payment', paid ? 'done' : held ? 'wait' : 'next', l1);
-    if (!paid && !held) {
-      var A1 = acts(s1);
-      if (q.on) { A1(d.pay && d.pay.inv ? 'Show the pay code' : 'Take payment', 'dealpay', function () { dealPay(d); }, 'dprimary'); A1('Paid another way', 'dealpaid', function () { dealPaidForm(d); }); }
-      else A1('Record the payment', 'dealpaid', function () { dealPaidForm(d); }, 'dprimary');
+      : s1.inv ? 'QuickBooks invoice ' + s1.inv.doc + ' for ' + cents(s1.inv.amount) + ': waiting for payment.'
+      : (isDep ? 'Take a ' + cents(s1.amount) + ' deposit (of the ' + cents(s1.first) + ' ' + unit + ') when they say yes.' : 'Take the ' + unit + ' (' + cents(s1.first) + ') when they say yes.') + (q.on ? '' : ' QuickBooks isn’t connected yet, so record how they paid.');
+    var e1 = step(1, isDep ? 'Take the deposit' : 'Take the first payment', s1, l1);
+    if (s1.state === 'next') {
+      var A1 = acts(e1);
+      if (q.on) { A1(s1.inv ? 'Show the pay code' : isDep ? 'Invoice the deposit' : 'Take payment', 'dealpay', function () { dealPay(d, isDep ? 'dep' : ''); }, 'dprimary'); A1('Paid another way', 'dealpaid', function () { dealPaidForm(d, isDep); }); }
+      else A1(isDep ? 'Record the deposit' : 'Record the payment', 'dealpaid', function () { dealPaidForm(d, isDep); }, 'dprimary');
     }
-    /* 2. The welcome package and a receipt */
-    var s2 = step(2, 'Welcome package and receipt', !paid ? 'wait' : (dealPostOf(d, 'welcome') || {}).state === 'sent' && (dealPostOf(d, 'receipt') || {}).state === 'sent' ? 'done' : 'next', paid ? '' : 'After the payment.');
-    if (paid) {
-      var ps = el('div', 'ctpost'); s2.appendChild(ps);
-      [['receipt', 'The receipt'], ['welcome', 'The welcome package']].forEach(function (x) {
-        var p = dealPostOf(d, x[0]), r2 = el('div', 'ctprow'); r2.setAttribute('data-post', x[0]); r2.setAttribute('data-state', p ? p.state : 'none');
-        r2.appendChild(el('span', null, x[1] + ': ' + (p ? (p.state === 'sent' ? 'sent ' + when(p.at) + (p.by === 'Peak email' ? ' (automatic)' : ' by ' + first(p.by)) : 'not sent: ' + (p.why || p.state)) : 'not sent yet')));
-        var b2 = el('button', 'btn small' + (p && p.state === 'sent' ? ' ghost' : ''), p && p.state === 'sent' ? 'See it' : 'Preview and send'); b2.type = 'button'; b2.setAttribute('data-act', 'dpost-' + x[0]); b2.addEventListener('click', function () { dealPostSheet(d, x[0]); }); r2.appendChild(b2); ps.appendChild(r2);
-      });
+    /* 2. the welcome email (and a receipt, if they want one) */
+    var s2 = Z[1], wp = dealPostOf(d, 'welcome'), rp = dealPostOf(d, 'receipt');
+    var e2 = step(2, 'Send the welcome email', s2, s2.state === 'done' ? 'Sent ' + when(s2.at) + (s2.by === 'Peak email' ? ' (automatic).' : ' by ' + first(s2.by) + '.') : s2.state === 'wait' ? 'After the deposit.' : 'Peak’s welcome: it thanks them, says what comes next, and asks for their logo, photos and handles. Preview it, then one tap sends it.');
+    if (s2.state !== 'wait') {
+      var A2 = acts(e2);
+      A2(s2.state === 'done' ? 'See it' : 'Preview and send', 'dpost-welcome', function () { dealPostSheet(d, 'welcome'); }, s2.state === 'done' ? null : 'dprimary');
+      A2(rp && rp.state === 'sent' ? 'Receipt sent ' + when(rp.at) : 'A receipt (optional)', 'dpost-receipt', function () { dealPostSheet(d, 'receipt'); });
     }
     /* 3. Send to sign */
-    var c0 = ctOfDeal(d.did)[0], block = K && K.block;
-    var some = paid || sum > 0;   /* 3 Dec: part of the first payment in (a deposit) is enough to send the contract; it invoices the rest */
-    var l3 = d.signed ? '' : !some ? 'After the payment, the welcome package and the receipt.' : block ? block : !paid ? 'Part of the first payment is in; the contract says Peak invoices the rest once it is signed.' : '';
-    var s3 = step(3, 'Send to sign', d.signed ? 'done' : paid && (dealPostOf(d, 'welcome') || {}).state === 'sent' && (dealPostOf(d, 'receipt') || {}).state === 'sent' ? 'next' : 'wait', l3);
-    if (K && c0) ctLines(d, s3);
-    if (!d.signed && some && K && !held) { var A3 = acts(s3), sb = A3(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); }); if (block) { sb.disabled = true; sb.title = block; } }
+    var s3 = Z[2], c0 = ctOfDeal(d.did)[0], block = K && K.block;
+    var l3 = s3.state === 'done' ? (s3.tablet ? 'Signed on the desk ' + when(s3.signedAt) + '.' : 'Sent to ' + s3.to + ' ' + when(s3.at) + (s3.signedAt ? '; signed ' + when(s3.signedAt) + '.' : s3.ct === 'countersign' ? '; signed, Peak countersigns next.' : '; waiting for them to sign.'))
+      : s3.state === 'wait' ? 'After the welcome email.' : block ? block : 'The agreement, filled in from this proposal, by email to sign online.';
+    var e3 = step(3, 'Send the agreement to sign', s3, l3);
+    if (K && c0) ctLines(d, e3);
+    if (!d.signed && s3.state !== 'wait' && K && !held) { var A3 = acts(e3), sb = A3(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); }, s3.state === 'next' ? 'dprimary' : null); if (block) { sb.disabled = true; sb.title = block; } }
+    /* 4. the rest of the first payment */
+    var s4 = Z[3];
+    var l4 = s4.state === 'done' ? (s4.how === 'qbo' ? 'QuickBooks invoice ' + (s4.doc || '') + (s4.invAmt ? ' for ' + cents(s4.invAmt) : '') + ', ' + when(s4.at) + (s4.by === 'automatic' ? ' (made when they signed).' : '.') : s4.how === 'hand' ? 'Invoiced from QuickBooks (' + cents(s4.invAmt) + '), marked by ' + first(s4.by) + ' ' + when(s4.at) + '.' : 'The ' + unit + ' is paid in full.')
+      : s4.state === 'wait' ? (s4.amount ? 'Once they sign: the remaining ' + cents(s4.amount) + ' of the ' + unit + (q.on ? ', invoiced by QuickBooks.' : '.') : 'Once they sign. Nothing is left to invoice on the ' + unit + '.')
+      : q.on ? 'QuickBooks did not make this invoice when they signed. Make it now.' : 'QuickBooks isn’t connected yet, so the desk can’t make this invoice. Send it from QuickBooks, then tap Invoice the remaining ' + cents(s4.amount) + ' to mark it done.';
+    var e4 = step(4, s4.amount || s4.state !== 'done' ? 'Invoice the rest of the ' + unit : 'The rest of the ' + unit, s4, l4);
+    if (s4.state === 'next') {
+      var A4 = acts(e4); e4.classList.add('csremind');
+      A4('Invoice the remaining ' + cents(s4.amount), 'dealrest', function () { if (q.on) dealPay(d); else dealRestSheet(d, s4.amount); }, 'dprimary');
+      A4('Paid another way', 'dealpaid', function () { dealPaidForm(d); });
+    }
+  }
+  /* step 4 while QuickBooks isn't connected: what to send, to whom, then one tap marks it done (nothing is sent from here) */
+  function dealRestSheet(d, amt) {
+    var sh = sheet('Invoice the remaining ' + cents(amt) + ': ' + d.company), B = sh.box; B.classList.add('drestsh');
+    var to = d.signed ? (d.signed.billing || d.signed.email) : payEmail(d);
+    B.appendChild(el('p', null, 'QuickBooks isn’t connected to the desk yet, so send this invoice from QuickBooks yourself:'));
+    var ul = el('ul'); [['Amount', cents(amt) + ' (the rest of the first payment)'], ['To', to || 'their billing email'], ['For', lastV(d).lines.map(function (l) { return (l.qty > 1 ? l.qty + ' × ' : '') + l.name; }).join(', ')]].forEach(function (x) { var li = el('li'); li.appendChild(el('b', null, x[0] + ': ')); li.appendChild(document.createTextNode(x[1])); ul.appendChild(li); }); B.appendChild(ul);
+    B.appendChild(el('p', 'soft', 'Tap below once it has gone. Nothing is emailed from the desk.'));
+    var go = el('button', 'btn dsignbtn', 'I sent the invoice for ' + cents(amt)); go.type = 'button'; go.setAttribute('data-act', 'dealrestgo'); B.appendChild(go);
+    go.addEventListener('click', function () { go.disabled = true; save('dealrestinv', { did: d.did }, 'Marked: the rest is invoiced').then(function (j) { go.disabled = false; if (j && j.ok) sh.close(); }); });
   }
   /* the receipt or the welcome package from the paid proposal: who it goes to (the card's people), the preview, then Send (one tap, once) */
   function dealPostSheet(d, what) {
@@ -4551,8 +4591,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       if (!j.deskmail && !done) body.appendChild(el('div', 'warnline', 'Desk emails are off, so it can’t be emailed yet. Matthew turns them on.'));
       var em = el('div', 'ctmail'); em.appendChild(el('div', null, 'From: ' + FROML())); em.appendChild(el('div', null, 'To: ' + (j.to || '(pick who it goes to)')));
       em.appendChild(el('div', null, 'Subject: ' + j.subject)); var et = el('pre'); et.textContent = j.text; em.appendChild(et); body.appendChild(em);
-      if (what === 'welcome' && !j.auto) body.appendChild(el('p', 'soft', 'Automatic sending is off until Matthew approves the wording, so this goes only when you tap Send.'));
-      if (what === 'receipt') body.appendChild(el('p', 'soft', 'Nothing is sent until you tap Send.'));
+      body.appendChild(el('p', 'soft', 'Nothing is sent until you tap Send.'));
       if (done) return;
       var go = el('button', 'btn dsignbtn', 'Send to ' + (j.to || '…')); go.type = 'button'; go.setAttribute('data-act', 'dpostgo'); go.disabled = !!(j.hole || j.can || !j.deskmail); body.appendChild(go);
       go.addEventListener('click', function () { if (go.disabled) return; go.disabled = true; go.textContent = 'Sending…'; api('ctdealpost', { did: d.did, what: what, to: j.to }).then(function (x) { if (!x.ok) { go.disabled = false; go.textContent = 'Send to ' + j.to; return toast(x.error || 'Not sent.'); } sh.close(); toast(x.dup ? 'It went already' : x.state === 'sent' ? 'Sent to ' + x.to : 'It did not send: ' + (x.why || 'try again')); load(function () { draw(); }, true); }).catch(function () { go.disabled = false; go.textContent = 'Send to ' + j.to; toast('No connection. Not sent.'); }); });
@@ -4654,10 +4693,11 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var to = prompt('Email the signed copy from ' + FROML() + ' to:', d.signed.email); if (!to) return;
     save('dealmail', { did: d.did, to: to.trim() }).then(function (j) { if (j && j.ok) toast(j.state === 'sent' ? 'Sent to ' + to.trim() : 'Saved, but it did not send: ' + (j.why || 'try again')); });
   }
-  function dealPaidForm(d) {
+  function dealPaidForm(d, dep) {
     var v = d.signed ? verOf(d, d.signed.v) : lastV(d), sum = (d.pays || []).reduce(function (n, p) { return n + p.amount; }, 0), left = Math.max(0, v.totals.first - sum);
-    var sh = sheet('Record the payment: ' + d.company), f = el('div', 'form dpaidf'); sh.box.appendChild(f);
-    f.appendChild(el('p', 'soft', 'How they paid, how much and when. The first payment is ' + cents(v.totals.first) + (sum ? '; ' + cents(sum) + ' is recorded so far' : '') + '.'));
+    var Z = closeOf(d); if (dep && Z && !sum) left = Math.min(left, Z[0].amount);   /* 3 Dec: the deposit step fills in the deposit */
+    var sh = sheet((dep ? 'Record the deposit: ' : 'Record the payment: ') + d.company), f = el('div', 'form dpaidf'); sh.box.appendChild(f);
+    f.appendChild(el('p', 'soft', 'How they paid, how much and when. The first payment is ' + cents(v.totals.first) + (dep && Z && !sum ? '; the deposit is ' + cents(Z[0].amount) : '') + (sum ? '; ' + cents(sum) + ' is recorded so far' : '') + '.'));
     var h = el('select'); h.setAttribute('data-f', 'how'); h.setAttribute('aria-label', 'How they paid'); [['qbinv', 'QuickBooks invoice'], ['check', 'Check'], ['card', 'Card at the front desk'], ['transfer', 'Bank transfer'], ['cash', 'Cash'], ['other', 'Other']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; h.appendChild(o); }); h.value = 'check';
     var lh = el('label', 'lab', 'How they paid'); lh.appendChild(h); f.appendChild(lh);
     var a = el('input'); a.inputMode = 'decimal'; a.setAttribute('data-f', 'amount'); a.value = left ? (left / 100).toFixed(left % 100 ? 2 : 0) : ''; a.placeholder = 'e.g. ' + cents(v.totals.first).replace('$', '');
@@ -4666,7 +4706,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var ld = el('label', 'lab', 'The day it was paid'); ld.appendChild(dy); f.appendChild(ld);
     var n = el('input'); n.placeholder = 'Note (check number, last 4 of the card), optional'; n.setAttribute('data-f', 'note'); f.appendChild(n);
     var go = el('button', 'btn', 'Save the payment'); go.type = 'button'; go.setAttribute('data-act', 'dpaidgo'); f.appendChild(go);
-    go.addEventListener('click', function () { go.disabled = true; save('dealpaid', { did: d.did, amount: a.value, how: h.value, day: dy.value, note: n.value }, 'Payment saved').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); if (j.paid) toast('Paid. Next: the welcome package and the receipt.'); } }); });
+    go.addEventListener('click', function () { go.disabled = true; save('dealpaid', { did: d.did, amount: a.value, how: h.value, day: dy.value, note: n.value }, 'Payment saved').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); toast(d.signed ? (j.paid ? 'Paid. The first payment is in.' : 'Payment saved.') : 'Saved. Next: the welcome email.'); } }); });
   }
   /* the sponsor's screen: covers the desk (nothing internal on it), with the signature box */
   var overlay = function (cls) { var o = el('div', 'dover ' + (cls || '')); o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); document.body.appendChild(o); document.documentElement.classList.add('lock'); o._close = function () { o.remove(); document.documentElement.classList.remove('lock'); }; return o; };
@@ -4678,7 +4718,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     v.lines.forEach(function (l) { var tr = el('tr'); tr.appendChild(el('td', null, (l.qty > 1 ? l.qty + ' × ' : '') + l.name)); tr.appendChild(el('td', 'n', perText(l))); tr.appendChild(el('td', 'n', cents(l.value))); t.appendChild(tr); });
     var tt = el('tr', 'tot'); tt.appendChild(el('td', null, 'Total')); tt.appendChild(el('td')); tt.appendChild(el('td', 'n', cents(v.totals.total))); t.appendChild(tt); var tw = el('div', 'tw'); tw.appendChild(t); p.appendChild(tw);
     var k = el('div', 'dkpis'); [['A year', cents(v.totals.perYear)], ['A month', cents(v.totals.perMonth)], ['First payment', cents(v.totals.first)]].concat(v.totals.once ? [['One-time', cents(v.totals.once)]] : []).forEach(function (x) { var c = el('div'); c.appendChild(el('span', null, x[0])); c.appendChild(el('b', null, x[1])); k.appendChild(c); }); p.appendChild(k);
-    p.appendChild(el('h2', null, 'Payments')); var ps = el('table'); v.schedule.forEach(function (s, i) { if (i > 3 && i < v.schedule.length - 1) { if (i === 4) { var m = el('tr'); m.appendChild(el('td', null, '… ' + plural(v.schedule.length - 5, 'more payment') + ' on the 1st')); m.appendChild(el('td')); ps.appendChild(m); } return; } var tr = el('tr'); tr.appendChild(el('td', null, s.date ? fmtYear(s.date) : 'First payment' + (v.deposit ? ' (deposit)' : ''))); tr.appendChild(el('td', 'n', cents(s.amount))); ps.appendChild(tr); }); p.appendChild(ps);
+    p.appendChild(el('h2', null, 'Payments')); var ps = el('table'); v.schedule.forEach(function (s, i) { if (i > 3 && i < v.schedule.length - 1) { if (i === 4) { var m = el('tr'); m.appendChild(el('td', null, '… ' + plural(v.schedule.length - 5, 'more payment') + ' on the 1st')); m.appendChild(el('td')); ps.appendChild(m); } return; } var tr = el('tr'); tr.appendChild(el('td', null, s.date ? fmtYear(s.date) : 'First payment' + (v.deposit && !v.depOf ? ' (deposit)' : ''))); tr.appendChild(el('td', 'n', cents(s.amount))); ps.appendChild(tr); }); p.appendChild(ps);
     p.appendChild(el('p', 'soft', schedLine(v) + ' Pay by bank transfer (ACH) or card through QuickBooks.'));
     into.appendChild(p); return p;
   }
@@ -4731,10 +4771,12 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     sb.appendChild(el('div', null, S2.name + ', ' + S2.title + ' · ' + S2.email)); sb.appendChild(el('small', null, 'Signed ' + when(S2.at) + ' for ' + d.company + '. Peak Pickleball: ' + S2.peakBy + '.' + (S2.device ? ' Signed on: ' + S2.device + ', IP address ' + (S2.ip || '') + '.' : '') + ' Reference ' + d.did + '-v' + v.v + '.')); p.appendChild(sb);
   }
   /* 4. take payment: QuickBooks' invoice for the first payment, its pay link as a big QR; the desk asks every few seconds whether it is paid */
-  function dealPay(d) {
-    var C = DC(), q = C.qbo || {}, o = overlay('dpay'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'payback'); top.appendChild(bk); o.appendChild(top);
+  function dealPay(d, part) {
+    var dep = part === 'dep', PY = dep ? d.dpay : d.pay, C = DC(), q = C.qbo || {}, o = overlay('dpay'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'payback'); top.appendChild(bk); o.appendChild(top);
     var p = el('div', 'paper dpaper dpaybox'); o.appendChild(p); var timer = null; bk.addEventListener('click', function () { clearInterval(timer); o._close(); draw(); });
-    var v = d.signed ? verOf(d, d.signed.v) : lastV(d); p.appendChild(el('div', 'dbrand', 'Peak Pickleball · first payment')); p.appendChild(el('h1', null, d.company)); p.appendChild(el('div', 'dbig', cents(v.totals.first)));
+    var v = d.signed ? verOf(d, d.signed.v) : lastV(d), Z = closeOf(d), sum0 = (d.pays || []).reduce(function (n, x) { return n + x.amount; }, 0) + (d.dpay && d.dpay.inv && !d.dpay.paid ? d.dpay.amount : 0);
+    var amt = dep && Z ? Z[0].amount : Math.max(0, v.totals.first - sum0) || v.totals.first; if (PY && PY.inv) amt = PY.amount;
+    p.appendChild(el('div', 'dbrand', 'Peak Pickleball · ' + (dep ? 'deposit' : sum0 ? 'the rest of the first payment' : 'first payment'))); p.appendChild(el('h1', null, d.company)); p.appendChild(el('div', 'dbig', cents(amt)));
     var body = el('div'); p.appendChild(body);
     if (!q.on) { body.appendChild(el('p', 'warnline', 'QuickBooks is not connected yet, so the desk can’t make the invoice. ' + (isAdmin() ? 'Connect it in More, Proposals.' : 'Matthew connects it.') + ' Until then: Record the payment on the proposal (a check, a card at the front desk, or an invoice sent from QuickBooks).')); return; }
     var show = function (pay) {
@@ -4750,19 +4792,19 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       var st = el('div', 'dwait', 'Waiting for the payment…'); st.setAttribute('aria-live', 'polite'); body.appendChild(st);
       var row = el('div', 'seg'), B = function (t, a, fn) { var x = el('button', null, t); x.type = 'button'; x.setAttribute('data-act', a); x.addEventListener('click', fn); row.appendChild(x); return x; };
       B('Check now', 'paycheck', function () { check(true); });
-      if (pay.link) B('Email the pay link', 'paymaildesk', function () { var to = prompt('Send the pay link to:', payEmail(d)); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'desk' }).then(function (j) { toast(j.ok ? (j.state === 'sent' ? 'Sent to ' + to.trim() : 'It did not send: ' + (j.why || 'try again')) : j.error || 'Not sent.'); }); });
-      B('Email it from QuickBooks', 'paymailqbo', function () { var to = prompt('QuickBooks emails the invoice to:', payEmail(d)); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'qbo' }).then(function (j) { toast(j.ok ? 'QuickBooks sent it to ' + to.trim() : j.error || 'Not sent.'); }); });
+      if (pay.link) B('Email the pay link', 'paymaildesk', function () { var to = prompt('Send the pay link to:', payEmail(d)); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'desk', part: dep ? 'dep' : '' }).then(function (j) { toast(j.ok ? (j.state === 'sent' ? 'Sent to ' + to.trim() : 'It did not send: ' + (j.why || 'try again')) : j.error || 'Not sent.'); }); });
+      B('Email it from QuickBooks', 'paymailqbo', function () { var to = prompt('QuickBooks emails the invoice to:', payEmail(d)); if (to) api('dealpaymail', { did: d.did, to: to.trim(), via: 'qbo', part: dep ? 'dep' : '' }).then(function (j) { toast(j.ok ? 'QuickBooks sent it to ' + to.trim() : j.error || 'Not sent.'); }); });
       body.appendChild(row);
-      var n = 0; var check = function (loud) { api('dealpaycheck', { did: d.did }).then(function (j) { if (j.ok && j.paid) { load(function () { draw(); }, true); show({ paid: true }); } else if (loud) toast(j.ok ? 'Not paid yet.' : j.error || 'Could not check.'); }); };
+      var n = 0; var check = function (loud) { api('dealpaycheck', { did: d.did, part: dep ? 'dep' : '' }).then(function (j) { if (j.ok && j.paid) { load(function () { draw(); }, true); show({ paid: true }); } else if (loud) toast(j.ok ? 'Not paid yet.' : j.error || 'Could not check.'); }); };
       clearInterval(timer); timer = setInterval(function () { if (!o.isConnected || ++n > 150) return clearInterval(timer); check(false); }, 6000);
     };
-    if (d.pay && d.pay.inv) return show(d.pay);
-    body.appendChild(el('p', null, 'Make the QuickBooks invoice for ' + cents(v.totals.first) + '. Nothing is emailed unless you tap Email.'));
+    if (PY && PY.inv) return show(PY);
+    body.appendChild(el('p', null, 'Make the QuickBooks invoice for ' + cents(amt) + '. Nothing is emailed unless you tap Email.'));
     var emI = el('input'); emI.type = 'email'; emI.value = payEmail(d); emI.placeholder = 'Their email for the invoice'; emI.setAttribute('aria-label', 'Their email for the invoice'); var eml = el('label', 'lab', 'Their email for the invoice'); eml.appendChild(emI); body.appendChild(eml);
     var sel = el('select'); sel.setAttribute('aria-label', 'QuickBooks product'); var lab = el('label', 'lab', 'QuickBooks product'); body.appendChild(lab); body.appendChild(sel);
     var go = el('button', 'btn dsignbtn', 'Make the invoice'); go.type = 'button'; go.setAttribute('data-act', 'payinvoice'); go.disabled = true; body.appendChild(go);
     api('qboitems').then(function (j) { if (!j.ok) { body.appendChild(el('p', 'warnline', j.error || 'QuickBooks did not answer.')); return; } (j.items || []).forEach(function (it) { var op = el('option', null, it.name); op.value = it.id; if (it.id === j.pick) op.selected = true; sel.appendChild(op); }); go.disabled = !sel.value; if (!sel.value) body.appendChild(el('p', 'warnline', 'QuickBooks has no product to put on the invoice.')); });
-    go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Making the invoice…'; api('dealpay', { did: d.did, item: sel.value, email: emI.value.trim() }).then(function (j) { if (!j.ok) { go.disabled = false; go.textContent = 'Make the invoice'; toast(j.error || 'No invoice.'); return; } load(function () { draw(); }, true); show(j.pay); }); });
+    go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Making the invoice…'; api('dealpay', { did: d.did, item: sel.value, email: emI.value.trim(), part: dep ? 'dep' : '' }).then(function (j) { if (!j.ok) { go.disabled = false; go.textContent = 'Make the invoice'; toast(j.error || 'No invoice.'); return; } load(function () { draw(); }, true); show(j.pay); }); });
   }
   /* waiting for an admin's OK (Today, for admins) */
   /* Scott's calendar (2026-12-02): when the booking links can't read the tour host's calendar, Matthew sees why and where to reconnect */
@@ -4789,10 +4831,10 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var C = DC(); if (!C || !isAdmin()) return main.appendChild(el('div', 'empty', 'Only an admin sees the proposal settings.'));
     var g = el('div', 'setgrid'); main.appendChild(g);
     var c1 = el('div', 'card info'); c1.setAttribute('data-set', 'dealrules'); g.appendChild(c1); c1.appendChild(el('h3', null, 'Floor and deposit'));
-    c1.appendChild(el('p', 'soft', 'A price more than the floor below the list price needs an admin’s OK before the deal can be signed (Matthew gets an alert). An add-on with its own floor in the catalog uses that instead. A deal of the deposit size or more starts with a deposit as its first payment (the seller can untick it).'));
+    c1.appendChild(el('p', 'soft', 'A price more than the floor below the list price needs an admin’s OK before the deal can be signed (Matthew gets an alert). An add-on with its own floor in the catalog uses that instead. Every proposal (or those from the size below, if one is set) starts with a deposit taken today as part of the first payment: half of it unless set otherwise; the seller can change the amount or untick it. The rest of the first payment is invoiced once they sign.'));
     var f = el('div', 'form'), two = el('div', 'two'), lab = function (t, i) { var w = el('label', 'lab', t); w.appendChild(i); return w; };
     var fpI = el('input'); fpI.type = 'number'; fpI.min = 0; fpI.max = 90; fpI.value = C.floorPct; fpI.setAttribute('data-set', 'floor'); var dfI = el('input'); dfI.inputMode = 'numeric'; dfI.value = C.depositFrom; dfI.setAttribute('data-set', 'depfrom'); var dpI = el('input'); dpI.type = 'number'; dpI.min = 0; dpI.max = 100; dpI.value = C.depositPct; dpI.setAttribute('data-set', 'deppct');
-    two.appendChild(lab('Floor: most off the list price without OK (%)', fpI)); two.appendChild(lab('Deposit from a deal of ($)', dfI)); f.appendChild(two); f.appendChild(lab('Deposit (% of the deal)', dpI));
+    two.appendChild(lab('Floor: most off the list price without OK (%)', fpI)); two.appendChild(lab('Deposit on deals from ($; 0 = every deal)', dfI)); f.appendChild(two); f.appendChild(lab('Deposit (% of the first payment)', dpI));
     var s1 = el('button', 'btn small', 'Save'); s1.type = 'button'; s1.setAttribute('data-act', 'dealsetrules'); s1.addEventListener('click', function () { save('dealset', { floorPct: +fpI.value, depositFrom: dfI.value, depositPct: +dpI.value }, 'Saved'); }); f.appendChild(s1); c1.appendChild(f);
     /* the terms */
     var c2 = el('div', 'card info'); c2.setAttribute('data-set', 'dealterms'); g.appendChild(c2); c2.appendChild(el('h3', null, 'Agreement terms'));

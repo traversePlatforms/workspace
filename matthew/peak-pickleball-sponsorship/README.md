@@ -131,8 +131,8 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
   first payment is in (QuickBooks then invoices only the rest). The signing page shows the Sponsorship Terms link (new tab) and needs a
   second tick; the Terms version (date, short link, full link) is kept per contract, on the signed record and printed on the PDF. A new
   Terms version is a setting (More, Proposals); links already sent keep theirs. **Online signing live** (More, Proposals) is OFF to start:
-  only Matthew's own login can Send to sign; everyone else sees "Online signing isn't switched on yet." Note: a deal of $50,000 or more
-  defaults to a 25% deposit as its first payment; untick the deposit in the builder for a plain monthly first payment.
+  only Matthew's own login can Send to sign; everyone else sees "Online signing isn't switched on yet." Since 3 Dec night every deal
+  defaults to a deposit of half the first payment, taken as part of it (Close this sponsor, below); the old 25% rule from $50,000 is gone.
 - **Peak's signature, built 3 Dec 2026, left at None** (Matthew: "Dont set a counter signer yet, but lets build it out so we can make it
   quick if we need it ... we can decide if they need to sign it or if i or brandon or if we can use a auto signer"). More, Proposals, card
   "Peak's signature", admins only (`as` refuses ctset and ctadopt). Three choices: **None** (the default: the sponsor's signature alone
@@ -149,6 +149,30 @@ package". Code: `app/api/desk-contracts.php` (engine, PDF writer), `app/api/sign
 - **The signed copy always goes** (3 Dec 2026, Matthew): once a contract is final (sponsor only, after the countersign, or with the
   automatic signature) the signer gets the signed copy by email automatically (Peak Partnerships; the pay link when QuickBooks is
   connected). The welcome package keeps its own switch.
+
+## Close this sponsor: the checklist on a proposal (built 2026-12-03, BUILD 2026-12-03.3)
+
+Matthew, 3 Dec: deposit, then the welcome email, then the agreement to sign, then (once signed) invoice the rest of the first month. A
+proposal's block shows **Close this sponsor**, four steps worked out on the server (`dlClose()` in desk-deals.php, sent as `deal.close`):
+each is Done (with its day), Next, or Later until the one before is done. It replaces the 1 Dec three-step close order on the page.
+
+1. **Take the deposit.** The deposit is now part of the first payment, **half of it by default** (More, Deals: "Deposit (% of the first
+   payment)" = 50, "Deposit on deals from ($)" = 0, every deal). The builder's "Take a deposit today: half the first month ($X)" line has an
+   amount box to change it per proposal (`depAmt`), or untick it (then step 1 takes the whole first payment). It no longer changes the payment
+   schedule (versions saved from now carry `depOf: 'first'`; the old 25%-of-the-deal-from-$50,000 rule is gone). Record the deposit (by hand),
+   or, once QuickBooks is connected, Invoice the deposit: an invoice of its own (`dpay`, `dealpay`/`dealpaycheck` with `part: 'dep'`).
+2. **Send the welcome email.** Blake's welcome (matthew/clients/peak-pickleball/templates/sponsor-welcome-email.html) as the desk's plain
+   wording, with `{pay_line}` (deposit received, the agreement to follow, the rest invoiced once signed). Preview, then one tap; from Peak
+   Partnerships with the seller's signature (no name typed in the body). Wording saved before 3 Dec (the old draft) no longer applies
+   (`welcomeV` 2). A receipt sits beside it, optional.
+3. **Send the agreement to sign.** The usual Send to sign, behind "Online signing live".
+4. **Invoice the rest of the first payment.** When they sign: QuickBooks connected = the invoice for the rest is made at once (`dlAfterSign`,
+   also after tablet signing). Not connected (now: Intuit's approval is pending) = the step turns into a reminder, "Invoice the remaining $X",
+   and the seller and Matthew get an alert; the tap shows what to send from QuickBooks and marks it done (`dealrestinv`; nothing is emailed).
+   Paid another way also completes it. `php desk.php as` refuses `dealrestinv`.
+
+Tests: "Close this sponsor" in `tests/desk-test.mjs` (server) and the close order on the screen. Screens: `reviews/2026-11-30-sponsor-deals/
+close-sponsor-checklist*.png`, `reviews/2026-12-01-close-order/*close*`.
 
 ## Hiring: candidates and their interviews (built 2026-12-01)
 
