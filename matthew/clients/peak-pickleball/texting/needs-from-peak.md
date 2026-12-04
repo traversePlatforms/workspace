@@ -1,6 +1,8 @@
 # Peak Pickleball texting: what we need from Peak (2 Dec 2026)
 
-Route (Matthew, 2 Dec 2026): Peak opens **its own Twilio account in ST4C Holdings LLC's name** now; it moves under Traverse Platforms later, once Traverse's LLC exists. Nothing has been signed up for, bought or sent.
+**Route changed 4 Dec 2026 (Matthew: "I own this account, it's a service I am providing for Peak... They are paying the costs"):** the Twilio account is MATTHEW's, signed up with m.sharpe@traverseplatforms.com; inside it the business profile is still ST4C Holdings LLC (direct customer), since carriers register the business that texts. Peak pays the costs (Peak's card on the account, or Matthew bills Peak). Becomes a Traverse ISV setup once the LLC exists. Items 8-9 below are superseded.
+
+Old route (2 Dec 2026): Peak opens **its own Twilio account in ST4C Holdings LLC's name** now; it moves under Traverse Platforms later, once Traverse's LLC exists. Nothing has been signed up for, bought or sent.
 
 ## Checklist
 
