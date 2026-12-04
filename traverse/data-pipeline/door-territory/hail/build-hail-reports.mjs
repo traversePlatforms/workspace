@@ -79,39 +79,42 @@ if (doBuild) {
   }
   const through = reps.reduce((m, r) => r.day > m ? r.day : m, '');
   console.log('reports:', seN, 'Storm Events +', reps.length - seN, 'spotter-only, through', through);
-  /* the doors, on a grid of 0.05 degrees */
+  /* 4 Dec 2026 (code review): one town at a time against a grid of the REPORTS (0.05 degrees), each door's list cut to CAP as soon as
+   * it is made. Before, every door of every town sat on one grid and every door kept every report within reach until the end: about
+   * 3.4 GB for 1.48 million doors, more than Node's default heap on the cloud computer (out of memory there from 23 Nov). The files are
+   * the same, value for value; only the order of the doors inside a file differs (the file's order now). */
   const idx = JSON.parse(readFileSync(join(DATA, 'index.json'), 'utf8')).regions.filter((r) => !r.metro);
-  const grid = new Map(), cell = (la, lo) => Math.floor(la / 0.05) + ':' + Math.floor(lo / 0.05);
-  const byTown = {};
+  const cellOf = (v) => Math.floor(v / 0.05);
+  const rgrid = new Map();
+  reps.forEach((rp, ri) => { if (rp.in < MIN_IN) return; rp.c0 = cellOf(rp.la); rp.c1 = cellOf(rp.lo); const k = rp.c0 + ':' + rp.c1; if (!rgrid.has(k)) rgrid.set(k, []); rgrid.get(k).push(ri); });
+  const nearRep = new Set();
+  let nDoors = 0;
   for (const r of idx) {
     let d; try { d = JSON.parse(readFileSync(join(DATA, r.key + '.json'), 'utf8')); } catch (e) { continue; }
-    byTown[r.key] = {};
+    /* every (report, door) pair within reach, per door id (an id can sit in a file twice) */
+    const hits = new Map(); let occ = 0;
     for (const a of (d.areas || d)) for (const x of a.doors) {
-      if (typeof x.lat !== 'number') continue; const k = cell(x.lat, x.lon);
-      if (!grid.has(k)) grid.set(k, []); grid.get(k).push([r.key, x.id, x.lat, x.lon]);
+      if (typeof x.lat !== 'number') continue; occ++;
+      const d0 = cellOf(x.lat), d1 = cellOf(x.lon);
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const ri of rgrid.get((d0 + i) + ':' + (d1 + j)) || []) {
+        const rp = reps[ri]; const mi = miles(x.lat, x.lon, rp.la, rp.lo); if (mi > RADIUS_MI) continue; nearRep.add(ri);
+        /* the order the old build met them in: by report, then the door's cell as seen from the report, then the door's place in the file */
+        if (!hits.has(x.id)) hits.set(x.id, []); hits.get(x.id).push([ri, (d0 - rp.c0 + 1) * 3 + (d1 - rp.c1 + 1), occ, [rp.day, rp.in, Math.round(mi * 10) / 10, rp.src]]);
+      }
     }
-  }
-  const pts = [];
-  for (const rp of reps) {
-    if (rp.in < MIN_IN) continue; let near = false;
-    const c0 = Math.floor(rp.la / 0.05), c1 = Math.floor(rp.lo / 0.05);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [tk, id, la, lo] of grid.get((c0 + i) + ':' + (c1 + j)) || []) {
-      const mi = miles(la, lo, rp.la, rp.lo); if (mi > RADIUS_MI) continue; near = true;
-      (byTown[tk][id] = byTown[tk][id] || []).push([rp.day, rp.in, Math.round(mi * 10) / 10, rp.src]);
-    }
-    if (near) pts.push([rp.day, +rp.la.toFixed(3), +rp.lo.toFixed(3), rp.in, rp.src, rp.place]);
-  }
-  let nDoors = 0;
-  for (const [tk, doors] of Object.entries(byTown)) {
+    d = null;
     const out = {};
-    for (const [id, list] of Object.entries(doors)) {
+    for (const [id, hl] of hits) {
+      hl.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);
       /* one entry per day (the largest, nearest first on ties), the CAP largest kept, newest first */
-      const day = new Map(); for (const e of list) { const p = day.get(e[0]); if (!p || e[1] > p[1] || (e[1] === p[1] && e[2] < p[2])) day.set(e[0], e); }
+      const day = new Map(); for (const h of hl) { const e = h[3]; const p = day.get(e[0]); if (!p || e[1] > p[1] || (e[1] === p[1] && e[2] < p[2])) day.set(e[0], e); }
       const keep = [...day.values()].sort((a, b) => b[1] - a[1]).slice(0, CAP).sort((a, b) => b[0].localeCompare(a[0]));
       out[id] = keep.map((e) => e.join('|')); nDoors++;
     }
-    writeFileSync(join(DATA, 'hailrep-' + tk + '.json'), JSON.stringify({ source: 'NOAA Storm Events Database (S) and NWS Local Storm Reports (L)', built: new Date().toISOString().slice(0, 10), through, radiusMi: RADIUS_MI, doors: out }));
+    writeFileSync(join(DATA, 'hailrep-' + r.key + '.json'), JSON.stringify({ source: 'NOAA Storm Events Database (S) and NWS Local Storm Reports (L)', built: new Date().toISOString().slice(0, 10), through, radiusMi: RADIUS_MI, doors: out }));
   }
+  const pts = [];
+  reps.forEach((rp, ri) => { if (nearRep.has(ri)) pts.push([rp.day, +rp.la.toFixed(3), +rp.lo.toFixed(3), rp.in, rp.src, rp.place]); });
   pts.sort((a, b) => b[0].localeCompare(a[0]));
   writeFileSync(join(DATA, 'hail-reports.json'), JSON.stringify({ source: 'NOAA Storm Events Database (S) and NWS Local Storm Reports (L)', built: new Date().toISOString().slice(0, 10), through, pts }));
   console.log(nDoors, 'doors with a ground report of', MIN_IN, 'in or more within', RADIUS_MI, 'mi;', pts.length, 'report points near doors');
