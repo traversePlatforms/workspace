@@ -38,8 +38,9 @@ rows.sort((a, b) => a.at - b.at);
 for (const r of rows) r.inKey = r.sq ? inKey.has(r.address) : null;   // a note alone is not a measure to tune on
 writeFileSync(new URL('./hand-logs.json', import.meta.url), JSON.stringify({ read: new Date().toISOString(), rows }, null, 1));
 const pad = (s, n) => String(s).padEnd(n).slice(0, n);
+const day = (at) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(at * 1000));   // 4 Dec: the day in Colorado (it was UTC's: an evening save showed the next day)
 const short = (s, n) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '\u2026' : s; };   // the note on one line, cut to fit (the full note is in hand-logs.json)
 console.log(pad('install', 20) + pad('town', 18) + pad('address', 28) + pad('sq ft', 8) + pad('incl', 7) + pad('by', 16) + pad('date', 12) + pad('app', 7) + pad('in KEY', 8) + 'notes');
-for (const r of rows) console.log(pad(r.install, 20) + pad(r.town, 18) + pad(r.address || '(' + r.id + ')', 28) + pad(r.sq || 'note', 8) + pad(r.incl, 7) + pad(r.by, 16) + pad(new Date(r.at * 1000).toISOString().slice(0, 10), 12) + pad(r.photo ?? '-', 7) + pad(r.inKey == null ? '-' : r.inKey ? 'yes' : 'NO', 8) + short(r.note, 40));
+for (const r of rows) console.log(pad(r.install, 20) + pad(r.town, 18) + pad(r.address || '(' + r.id + ')', 28) + pad(r.sq || 'note', 8) + pad(r.incl, 7) + pad(r.by, 16) + pad(day(r.at), 12) + pad(r.photo ?? '-', 7) + pad(r.inKey == null ? '-' : r.inKey ? 'yes' : 'NO', 8) + short(r.note, 40));
 const measured = rows.filter((r) => r.sq), fresh = measured.filter((r) => !r.inKey);
 console.log('\n' + measured.length + ' hand measures in ' + new Set(measured.map((r) => r.install)).size + ' installs; ' + fresh.length + ' not in yard-v2-retune.mjs KEY yet.' + (rows.length > measured.length ? ' ' + (rows.length - measured.length) + ' houses have a note but no measure.' : ''));
