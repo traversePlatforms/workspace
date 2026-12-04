@@ -1,0 +1,9 @@
+{
+  "_read_me": "THE GATE for the radio pilot (radio.cjs). A station is recorded only when its entry has permitted: true AND a non-empty proof (where the OK is recorded). To switch a station off: set permitted to false (the next window skips it; a window already running stops that station within a minute). Only the four stations in radio-streams.json can ever be recorded; adding a name here does nothing without a stream there.",
+  "stations": [
+    { "id": "kdza", "name": "KDZA/KQSC Classic Hits", "permitted": true, "proof": "Verbal OK by phone from station management to Matthew Sharpe, Fri 4 Dec 2026; no written OK (Matthew's decision, 4 Dec)" },
+    { "id": "krdo", "name": "KRDO NewsRadio", "permitted": true, "proof": "Verbal OK by phone from station management to Matthew Sharpe, Fri 4 Dec 2026; no written OK (Matthew's decision, 4 Dec)" },
+    { "id": "kilo", "name": "94.3 KILO", "permitted": true, "proof": "Verbal OK by phone from station management to Matthew Sharpe, Fri 4 Dec 2026; no written OK (Matthew's decision, 4 Dec)" },
+    { "id": "krxp", "name": "KRXP 103.9", "permitted": true, "proof": "Verbal OK by phone from station management to Matthew Sharpe, Fri 4 Dec 2026; no written OK (Matthew's decision, 4 Dec)" }
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "_read_me": "The only stations the radio pilot can record (Matthew, 4 Dec 2026: these four only). Streams from radio-stations.md (checked 4 Dec with a 1 KB range request). Whether each is recorded is decided by radio-permissions.json.",
+  "stations": [
+    { "id": "kdza", "name": "KDZA/KQSC Classic Hits", "url": "https://ais-sa1.streamon.fm/10012_96k.aac", "format": "adts", "ext": "aac" },
+    { "id": "krdo", "name": "KRDO NewsRadio", "url": "https://ice9.securenetsystems.net/KRDOM", "format": "mp3", "ext": "mp3" },
+    { "id": "kilo", "name": "94.3 KILO", "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/KILOFM.mp3", "format": "mp3", "ext": "mp3" },
+    { "id": "krxp", "name": "KRXP 103.9", "url": "https://playerservices.streamtheworld.com/api/livestream-redirect/KRXPFM.mp3", "format": "mp3", "ext": "mp3" }
+  ]
+}

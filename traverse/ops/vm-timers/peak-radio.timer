@@ -1,0 +1,10 @@
+[Unit]
+Description=Peak desk radio pilot, weekdays 6-10 am and 3-7 pm Colorado time
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 06:00:00 America/Denver
+OnCalendar=Mon..Fri *-*-* 15:00:00 America/Denver
+Persistent=true
+
+[Install]
+WantedBy=timers.target

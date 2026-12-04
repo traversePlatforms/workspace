@@ -1,6 +1,6 @@
 # Radio stations for the drive-time ad-listening pilot (Peak sponsor leads)
 
-Checked Fri 4 Dec 2026, 10:00-10:45 am Mountain (America/Denver). Research only: nothing recorded, nothing sent. Stream checks fetched 1 KB at most (a range request to read the content type) and saved no audio.
+**Update 4 Dec, afternoon: the pilot is built and runs on verbal OKs; see the Pilot section.** Checked Fri 4 Dec 2026, 10:00-10:45 am Mountain (America/Denver). Research only: nothing recorded, nothing sent. Stream checks fetched 1 KB at most (a range request to read the content type) and saved no audio.
 
 ## Summary for Matthew
 
@@ -27,6 +27,54 @@ Checked Fri 4 Dec 2026, 10:00-10:45 am Mountain (America/Denver). Research only:
 **Two options that need no permission (your call, not mine to choose):**
 1. **Listen by ear, no recording.** Someone listens during drive time and writes down the local advertisers. No copy is made, so the website terms don't come into it.
 2. **Off-air receiver instead of the web stream.** Website terms govern the website and stream, not a radio tuned to the air signal. Recording off air still copies copyrighted audio, though, and whether transcribing it for an advertiser list is fair use is a legal question I can't answer. I'd treat it as **unclear**, not allowed, until you decide. It would also need a receiver in the Springs (the laptop with a USB radio), because the cloud computer is in an Azure data centre, not in Colorado.
+
+## Pilot (built Fri 4 Dec 2026, TASKS PK-37)
+
+**Permission, as it stands.** Matthew, Fri 4 Dec: "go ahead and run all four on the phone oks alone. I spoke with higher ups directly and
+explained what i was doing and they said they would allow it." So all four stations below run on a **verbal OK by phone from station
+management, nothing in writing** (his decision). The table above still holds: KRDO's terms ask for "prior written consent" and KILO/KRXP's
+terms forbid copying, so a written OK (an email is enough) is worth filing when it comes; put its date or email id in `proof`.
+
+**What runs.** `radio.cjs` on the cloud machine (Jarvis), started by systemd --user `peak-radio.timer`, Monday to Friday at 6:00 am and
+3:00 pm America/Denver. Each run is one window (6-10 am or 3-7 pm):
+
+1. **The gate.** `radio-permissions.json` is read at the start and again every 30 seconds. A station is recorded only when its entry has
+   `"permitted": true` (that exact value) **and** a non-empty `"proof"`. Only the four stations in `radio-streams.json` can ever be recorded:
+   KDZA/KQSC (StreamOn aac), KRDO NewsRadio (ice9 mp3), 94.3 KILO and KRXP 103.9 (StreamTheWorld mp3; KRXP's stream found the same way as
+   KILO's, `KRXPFM.mp3`, checked with a 1 KB range request). A missing or broken permissions file records nothing.
+2. **Recording.** One ffmpeg per permitted station, stream copied (no re-encoding) into ~10-minute chunks in `~/peak-radio/audio/`
+   (mode 700, outside the repo and outside the nightly backups). Generic User-Agent (`LocalSponsorWatch/1.0`). A dropped stream is tried
+   again (30 s, doubling to 5 minutes); a station that gives no audio all window is a note in the report, and the others go on.
+3. **Text.** As each chunk finishes, whisper.cpp (`~/jarvis/tools/whisper.cpp`, model `ggml-base.en-q5_1.bin`, 2 threads, nice 15) turns it
+   to captions, and **the chunk is deleted the moment its transcript is written** (a chunk that can't be read is deleted too; audio is
+   never kept). Transcripts: `~/peak-radio/transcripts/<day>/<station>.tsv`, deleted after 14 days.
+4. **Finds.** When the window is over and every chunk is text: a keyword sieve ("brought to you by", "call today", "free estimate", "719",
+   trades...) picks passages, one haiku pass through the claude CLI (no key in code) names the LOCAL businesses advertising or sponsoring,
+   the finders' `blocklist.json` drops chains, and people's names, the stations themselves and news mentions are left out. A business heard
+   more than once in a window is one find ("heard 3 times, also on KILO"); across windows the desk merges it like the other finders. They go
+   to Suggested through `push.cjs` as type `radio`, with a note like "KRDO NewsRadio, Mon Dec 7, 7:42 am: '<short quote>'". No people-search,
+   never Hunter. Each window's finds: `~/peak-radio/finds/` (30 days); the run's summary line: `~/peak-radio/run.log` and the journal.
+5. **Disk.** Nothing starts with under 3 GB free, and recording stops if it falls under 3 GB. Audio peaks at about one chunk per station
+   (~5-10 MB each); transcripts are ~50 KB per station-hour.
+
+**Speed (measured 4 Dec on this VM, 2 CPUs).** 10 minutes of speech: base.en 108 s (5.5x real time), tiny.en 65 s (9x, more mistakes),
+small.en far too slow. Four stations x 4 hours = 16 station-hours a window = ~2.9 hours of transcription, so it keeps up during the window
+(about three quarters of both cores); the backlog, if any, drains right after. Ceiling: about 5 stations live, or ~100+ station-hours a day if
+left to drain.
+
+**Failures.** A station down, low disk, Claude unavailable, or the desk refusing finds makes the run end "failed", which the overnight
+check's line for `peak-radio` shows (it lists every `peak-*.timer`); the run itself carries on for the other stations.
+
+**Switch a station off:** set its `"permitted"` to `false` in `radio-permissions.json` (commit it). A window that is running stops that
+station within 30 seconds; the next window skips it.
+**Switch a station on (or back on):** `"permitted": true` and a `"proof"` saying where the OK is (e.g. "Email from <station> to Matthew,
+7 Dec 2026, subject ..."). Only the four stations in `radio-streams.json` can be switched on; a new station needs its stream added there too.
+**Stop everything now:** `systemctl --user stop peak-radio.service` (ends the run, ffmpeg with it; leftover chunks are transcribed and
+deleted at the start of the next run). **Stop for good:** `systemctl --user disable --now peak-radio.timer`, then
+`rm -rf ~/peak-radio/audio` (and `~/peak-radio/transcripts` if wanted).
+**By hand:** `node radio.cjs gate` (who may be recorded and why not); `node radio.cjs window --until 19:00 [--no-push] [--dry-run]`;
+`node radio.cjs test-clip <file> --station krdo --at "YYYY-MM-DD HH:MM" --dry-run --show` (a clip you made, nothing recorded).
+**Tests:** `node ../../tests/radio-test.cjs` (the gate, a window with stand-in ffmpeg and whisper, low disk, a station down).
 
 ## Per-station table
 

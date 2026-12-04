@@ -272,6 +272,23 @@ billboard, chamber, and since 4 Dec **news**, In local business news), Hot/Warm 
   as X" as an amber notice, Keep and Reject at the bottom of every card; a look-up running shows as a blue strip on the card. One short
   line and the count ("8 waiting · 3 Hot if kept") replace the long paragraph. The Keep sheet's state is coloured (blue looking up, green
   found, amber nothing found) and the extra finds sit in an "Also found" panel. Screens: `reviews/2026-12-04-suggested-facelift/`.
+- **Local advertisers private (BUILD 2026-12-04.5).** Matthew, 4 Dec: "Only allow me to see it for now. And Claire. I will open it up to
+  the sellers and Brandon once I review it". While `peak-desk-data/ads-team.json` "on" is false (the default: no file), the Local
+  advertisers cards (list `ads`) exist only for Matthew's own login (by name, `adsSees()`; Brandon is an admin and does not see them) and
+  Claire's accounts (research, outreach). For everyone else `handleIn()` sets `DESK_ADS_HIDE` and `recs()` leaves them out, so the data,
+  every action on one ("No such lead.", 404), the by-person counts, tours, proposals, deals and contracts never carry them; `php desk.php as`
+  goes the same way. Adding one by name says only "That company is already on the list." They also get no Suggested and no + Local
+  advertiser (`adseen` and `sg*` 403). An `ads` card a person owns or has a touch on stays visible to that person. The end-of-day email
+  leaves every `ads` card out while it is off. The switch: More, Settings, "Local advertisers for the whole team", Matthew's own login only
+  (`adsteam`; refused to other admins and through `php desk.php as`). Tests: "Local advertisers private" in `tests/desk-test.mjs` (the run
+  writes the file ON at the start so the older checks see the open behaviour).
+- **The radio pilot (TASKS PK-37, 4 Dec).** `tools/finders/radio.cjs` on the cloud machine, systemd --user `peak-radio.timer` (weekdays
+  6 am and 3 pm America/Denver; units also in `traverse/ops/vm-timers/`): records the drive-time windows (6-10 am, 3-7 pm) of KDZA/KQSC,
+  KRDO NewsRadio, KILO and KRXP (these four only, `radio-streams.json`), only stations that `radio-permissions.json` marks permitted with a
+  proof; whisper.cpp base.en turns each 10-minute chunk to text on the VM and the audio is deleted at once; transcripts 14 days in
+  `~/peak-radio/` (outside the repo and the backups); a sieve plus one haiku pass names the local advertisers, which go to Suggested as
+  type `radio` with a note like "KRDO NewsRadio, Mon Dec 7, 7:42 am: '...'". How it runs, the gate, switching a station off or on, and
+  stopping it: the Pilot section of `tools/finders/radio-stations.md`. Tests: `node tests/radio-test.cjs`.
 
 ## Hiring: candidates and their interviews (built 2026-12-01)
 
