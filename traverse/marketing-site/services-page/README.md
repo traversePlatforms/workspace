@@ -9,6 +9,9 @@ sitemap.xml, robots.txt, the homepage or any nav.
   It refuses to build without the noindex meta, or if the visible page names a person (Cammie, Tyler, Brandon, Jen) or loads Google Fonts.
 - **Upload:** `tar -C traverse/marketing-site/services-page/dist -czf - services-8ff344 | bash ~/jarvis/bin/sg.sh trav 'cd ~/www/traverseplatforms.com/public_html && tar xzf -'`,
   then check md5 against the server. Back up the live folder first once it exists (`~/upload-backups/`).
+  After every upload run on the server `chmod 600 services-8ff344/index.html` (4 Dec review): a plain 644 file is handed out by the host's
+  front server, which skips `.htaccess`, so `/services-8ff344/index.html` went out without the noindex header and also answered on
+  links.peakpickleball.us. Owner-only, the page always goes through the rules (noindex header on both addresses, 404 on Peak's name).
 - **Portfolio:** Surge (site only) and Peak's sponsor desk (30 Nov, Matthew's OK; SAMPLE data only) are in. The desk pictures come from
   `node matthew/peak-pickleball-sponsorship/tests/portfolio-shots.mjs` (throwaway desk on invented data; fails if a real desk name shows).
   The Peak website mock stays out until it is public.

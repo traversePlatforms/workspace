@@ -42,6 +42,10 @@ const htaccess = fs.readFileSync(path.join(here, 'site-src', 'htaccess.txt'), 'u
 if (!/Strict-Transport-Security/.test(htaccess)) throw new Error('site-src/htaccess.txt lost the security rules');
 if (/AuthUserFile/.test(htaccess)) throw new Error('site-src/htaccess.txt has a password block again: the site is open (30 Oct); a rebuild would lock it');
 if (/^Header set X-Robots-Tag/m.test(htaccess)) throw new Error('site-src/htaccess.txt hides every page from search again');
+/* 4 Dec 2026 (code review): Peak's Sponsorship Terms rules (3 Dec) were added to the built and live .htaccess but not to htaccess.txt, so the
+   next rebuild and upload would have taken the Terms page and its short link (printed on signed agreements) off the air. They are in
+   htaccess.txt now; refuse a template without them. */
+if (!/RewriteRule \^sponsorship-terms-/.test(htaccess) || !/RewriteRule \^t\//.test(htaccess)) throw new Error("site-src/htaccess.txt lost Peak's Sponsorship Terms rules (links.peakpickleball.us)");
 fs.rmSync(path.join(here, 'site'), { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'editions'), { recursive: true });
 fs.writeFileSync(path.join(OUT, 'index.html'), home);

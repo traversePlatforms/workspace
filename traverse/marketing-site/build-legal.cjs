@@ -1,5 +1,7 @@
 // The legal pages for traverseplatforms.com (2026-10-13), made from the drafts in traverse/business/:
 //   node traverse/marketing-site/build-legal.cjs        (needs the npm package "marked": npm install in this folder)
+//   On the cloud computer "marked" is not installed here: MARKED_DIR=$HOME/jarvis/tools/md2pdf node traverse/marketing-site/build-legal.cjs
+//   (marked 12.0.2; checked 4 Dec 2026: the four pages come out byte for byte as the live ones).
 // Writes site-src/{terms,terms-of-use,privacy,cancellation}/index.html, which build-site.cjs copies into public_html.
 // Each page shows only the public text: the cover notes, counsel notes, business-choice notes, the questions for counsel and
 // the fact-check logs stay in the .md files. Bracketed defaults are filled in; anything still undecided keeps its brackets,
