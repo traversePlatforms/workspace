@@ -48,7 +48,7 @@ input::placeholder,textarea::placeholder{color:var(--soft);opacity:1}
 a{color:var(--accInk)}
 button,a,.row{-webkit-tap-highlight-color:rgba(0,0,0,.08)}
 button{cursor:pointer} button:disabled{opacity:.55;cursor:default}
-h1,h2,h3,.disp{font-family:var(--disp)}
+h1,h2,h3{font-family:var(--disp)}
 svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
 /* the bar */
 .bar{position:sticky;top:0;z-index:15;background:var(--hdr);color:var(--hdrInk);border-bottom:1px solid #ffffff12;display:flex;align-items:center;gap:8px 18px;padding:0 22px;min-height:64px;flex-wrap:wrap}
@@ -268,7 +268,7 @@ button.kpi:hover{border-color:var(--c,var(--acc))}
 .bcard{background:var(--card);border:1px solid var(--line);border-left:3px solid var(--c);border-radius:10px;padding:10px 11px;margin:0 0 8px;cursor:pointer}
 .bcard:hover{border-color:var(--c)}.bcard.on{box-shadow:0 0 0 2px var(--acc)}
 .bcard b{display:block;line-height:1.25;font:700 13.5px/1.25 var(--disp)}.bcard small{color:var(--soft);display:block;margin-top:2px;font-size:12px}.bcard .due{text-align:left}
-.bcard .bf{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px}
+
 .bcard .lc,.bcard .tch{white-space:normal}
 .wnew{background:var(--card);border:1px solid var(--acc);border-radius:14px;padding:12px 16px;margin:0 0 14px}.wnh{display:flex;align-items:center;gap:10px}.wnh b{font:700 15px var(--disp)}.wnew ul{margin:8px 0 10px;padding-left:20px;font-size:13.5px;line-height:1.45}.wnew li{margin:3px 0}
 .strip .sr .tch{white-space:normal;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}   /* 25 Nov: a long touch name on the card ("They replied by email (automatic)") wraps instead of being cut off on a phone */
@@ -433,7 +433,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dealblk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;background:var(--bg)}
 .dealblk[data-status=wait],.dealblk[data-status=declined]{border-color:var(--warn)}.dealblk[data-status=signed],.dealblk[data-status=paid]{border-color:color-mix(in srgb,#2bc764 55%,var(--line))}
 .dbhd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.dealblk small{color:var(--soft)}.dacts{margin-top:6px}
-.dacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.dsigned,.dpaid{font-size:13.5px}.dealsec>.btn,.dealsec>.secb>.btn{margin-top:6px}.dealsec .btn.dmake{display:flex;width:100%;min-height:52px;font-size:17px;margin-top:2px}
+.dacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.dsigned{font-size:13.5px}.dealsec>.btn,.dealsec>.secb>.btn{margin-top:6px}
 .dover{position:fixed;inset:0;z-index:2147483000;background:#e9ecef;overflow:auto;padding:12px 12px 40px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 :root:not([data-theme="light"]) .dover{background:#0f0f0e}
 .dobar{max-width:820px;margin:0 auto 10px;display:flex;gap:8px}
@@ -539,7 +539,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .schednav button,.schedjump button,.schedpick{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;font:700 13.5px var(--sans);white-space:nowrap}
 .schedjump{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.schedjump button:disabled{opacity:.5}
 .schedpick{display:inline-flex;align-items:center;gap:8px;cursor:pointer}.schedpick svg.i{color:var(--accInk)}.schedpick input{border:0;background:transparent;color:inherit;font:600 13.5px var(--sans);padding:0;min-width:0}
-.tdays{display:grid;gap:8px}
+
 .tday{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}.tday.now{border-color:var(--acc)}.tday.lit{box-shadow:0 0 0 3px var(--acc)}
 .tdh{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--chip)}.tdh b{font:700 14px var(--disp)}.tdh .tag{margin:0}.tdn{margin-left:auto;font-size:12.5px;color:var(--soft)}
 .tday.free .tdn{color:var(--soft);font-weight:400}
@@ -552,7 +552,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .trow.m-done .ttime,.trow.m-ask .ttime{color:var(--soft)}
 /* their calendar's answer to the tour invite (2026-12-02): Confirmed, Declined (kept on the calendar, marked), Maybe, Waiting for a reply */
 .tag.rsv-no{background:transparent;color:var(--warn);border-color:var(--warn)}.trow.rsv-no .ttime,.trow.rsv-no .tmid b{text-decoration:line-through;text-decoration-color:var(--warn)}.tmline.rsv-no{color:var(--warn);font-weight:650}.tmline.rsv-yes{color:var(--ok);font-weight:650}
-.tbody2{padding:0 12px 12px}.tbody2 .card{margin:0}
+
 /* Hiring (1 Dec): interviews on the calendar in violet; the candidates list */
 .trow.iv{box-shadow:inset 3px 0 0 var(--c)}.trow.iv .ttime{color:var(--k)}.tag.ivtag{background:var(--t);color:var(--k);border-color:transparent}.hrow .tag.ivtag,.ivline .tag.ivtag{--t:#332949;--k:#b090f9}
 :root[data-theme="light"] .hrow .tag.ivtag{--t:#efe8fe;--k:#6c48c0}
@@ -2571,7 +2571,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       row.appendChild(el('small', null, ' · seen ' + y.date)); r.appendChild(row);
     });
     if (it.why) r.appendChild(el('div', 'sgline', 'Why: ' + it.why));
-    if (it.site) { var w = el('div', 'sgline'); w.appendChild(document.createTextNode('Website guess: ')); var a2 = el('a', null, it.site.replace(/^https?:\/\/(www\.)?/, '')); a2.href = it.site; a2.target = '_blank'; a2.rel = 'noopener noreferrer'; w.appendChild(a2); r.appendChild(w); }
+    if (it.site) { var w = el('div', 'sgline'); w.appendChild(document.createTextNode('Website guess: ')); var a2 = el('a', null, it.site.replace(/^https?:\/\/(www\.)?/, '')); a2.href = /^https?:\/\//i.test(it.site) ? it.site : 'https://' + it.site; a2.target = '_blank'; a2.rel = 'noopener noreferrer'; w.appendChild(a2); r.appendChild(w); }
     if (it.desk) r.appendChild(el('div', 'sgline sgdesk', 'Already on the desk as ' + it.desk.name + ': Keep adds where it was seen to that card.'));
     if (readOnly()) return r;
     var bar = el('div', 'seg sgbtns'), keep = el('button', 'btn small', 'Keep'), rej = el('button', 'btn ghost small', 'Reject'); keep.type = rej.type = 'button';
