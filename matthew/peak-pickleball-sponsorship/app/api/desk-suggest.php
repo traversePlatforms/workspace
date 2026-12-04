@@ -10,11 +10,27 @@
    A find whose business is already waiting gets the new sighting added to the one waiting. A company taken off the desk (Removed) is not
    suggested again. Business names and websites only, never a person.
    suggest.json: {items: {sid: {sid, name, site, kind, why, src, finder, seen: [{type, link, note, date}], at, state: new|kept|rejected,
-   by, done, card, reason, desk}}, no: {key: {name, why, by, at}}}. Kept and rejected items leave the list after 60 days; the rejected names stay. */
+   by, done, card, reason, note, desk, lk}}, no: {key: {name, why, note, by, at}}}. Kept and rejected items leave the list after 60 days;
+   the rejected names stay.
+   4 Dec later (Matthew: "she needs the option to put notes in there as well for when she confirms or declines a lead. And when she confirms
+   a lead we need to pull data on that company before it enters our pipeline"):
+     Keep   = first the look-up (sglookup): the item stays in Suggested, marked "Looking up", and `php desk.php sglookups` runs in the
+              background (started at once, like the added-company look-up's kick; a lost start is picked up by the next sglist). It reads
+              only the company's own website (scanSite; with no website, the likely addresses checked the lkVerify way, never Hunter, never
+              the state filings, never a people-search): the website, the first phone on it, a general business email (info@, office@ and
+              the like; a person's address is left out), the address, the social pages and what they say they do. Its result (lk) waits
+              on the item; after SG_LK_WAIT seconds with no result it counts as "found nothing". Claire checks or fills the fields, adds
+              her note, and "Add to the pipeline" (sgkeep) makes the card with that data on it: the Local advertisers add, then the blank
+              fields filled, one note by "Looked up automatically" saying what was found, and her note as her own card note. The card is
+              not queued for the after-adding look-up again (it was just looked up).
+     Reject = with an optional reason and an optional note, both kept with the rejection; admins see the recent ones (sglist: rejected). */
 if (!defined('DESK')) { http_response_code(404); exit; }
 
-const SG_ACTIONS = ['sglist', 'sgkeep', 'sgreject'];
+const SG_ACTIONS = ['sglist', 'sglookup', 'sgkeep', 'sgreject'];
 const SG_MAX_SEEN = 12;
+const SG_LK_WAIT = 180;   /* seconds a look-up may run before it counts as "found nothing" (it may still finish and show what it found) */
+/* a general business address (info@, office@, events@ ...); anything else on a site may be a person's, and is left out */
+const SG_ROLE_MAIL = '/^(info|information|hello|hi|hey|contact|contactus|office|admin|sales|marketing|events?|sponsors?|sponsorships?|community|team|support|service|services|customerservice|customercare|care|help|inquiry|inquiries|enquiry|enquiries|general|mail|frontdesk|front\.desk|reception|booking|bookings|book|reservations?|orders?|store|shop|media|press|pr|donate|donations|giving|partners?|partnerships?|careers|jobs|hr|accounting|billing|appointments?|schedule|scheduling|requests?|quotes?|estimates?|questions|connect|getintouch|social|management|studio|clinic|desk|news|outreach|hola|welcome|staff|feedback|customers?)([._-][a-z0-9._-]+|\d+)?$/';
 
 function sgMay(string $role): bool { return in_array($role, ['research', 'outreach', 'admin'], true); }
 function sgRead(): array { $s = jread('suggest.json', []); return ['items' => is_array($s['items'] ?? null) ? $s['items'] : [], 'no' => is_array($s['no'] ?? null) ? $s['no'] : []]; }
@@ -74,6 +90,89 @@ function sgAddMany(array $rows, bool $dry): array {
     });
 }
 
+/* ---- the look-up before the pipeline (4 Dec later; see the top of this file) ---- */
+function sgGeneralMail(string $e): bool { $l = strtolower((string) strstr($e, '@', true)); return $l !== '' && (bool) preg_match(SG_ROLE_MAIL, $l); }
+/* the look-up as the page shows it: running, done or failed (a run past SG_LK_WAIT seconds counts as failed: found nothing) */
+function sgLkView(?array $lk, int $now): ?array {
+    if (!$lk) return null; $v = $lk; unset($v['scan']);
+    if (($v['state'] ?? '') === 'running' && (int) ($v['at'] ?? 0) < $now - SG_LK_WAIT) { $v['state'] = 'failed'; $v['err'] = 'the look-up took too long'; $v['late'] = 1; }
+    return $v;
+}
+/* start `php desk.php sglookups` in the background unless one is running (the tests run it themselves: DESK_LOOKUP_NOKICK) */
+function sgKick(): bool {
+    if (getenv('DESK_LOOKUP_NOKICK')) return false;
+    $lk = @fopen(DATA_DIR . '/sg-lookup-run.lock', 'c'); if (!$lk) return false;
+    if (!flock($lk, LOCK_EX | LOCK_NB)) { fclose($lk); return false; }
+    flock($lk, LOCK_UN); fclose($lk);
+    $desk = __DIR__ . '/desk.php'; if (!is_file($desk) || !function_exists('exec')) return false;
+    @exec('DESK_DATA=' . escapeshellarg((string) DATA_DIR) . ' ' . escapeshellarg(deskPhp()) . ' ' . escapeshellarg($desk) . ' sglookups --quiet >> ' . escapeshellarg(DATA_DIR . '/sg-lookup.log') . ' 2>&1 &');
+    return true;
+}
+/* one suggestion's look-up: its own website only. Returns the lk record (state done or failed), with the website read kept in 'scan'. */
+function sgLookupOne(array $it): array {
+    $t0 = time(); $L = ['id' => 'sg-' . $it['sid'], 'name' => (string) $it['name'], 'site' => (string) ($it['site'] ?? ''), 'phone' => '', 'contacts' => [], 'added' => []];
+    if ($L['site'] === '' && !empty($it['desk']['id']) && ($R = recs('sponsor')[$it['desk']['id']] ?? null)) $L = ['site' => (string) ($R['site'] ?? ''), 'phone' => (string) ($R['phone'] ?? ''), 'contacts' => $R['contacts'] ?? [], 'added' => $R['added'] ?? []] + $L;
+    $how = ''; $tried = 0;
+    if (siteOf($L) === '') {
+        /* no website: the likely addresses, each kept only when the page shows the name AND a phone we know or a Springs-area address
+           (lkVerify); at most 6 that answer, about 90 seconds. Never Hunter. */
+        foreach (lkCandidates($L) as $d) {
+            if ($tried >= 6 || time() - $t0 > 90) break;
+            if (!lkResolves($d)) continue; $tried++;
+            $v = lkVerify('https://' . $d . '/', $L, null); if (!$v['ok'] && lkResolves('www.' . $d)) $v = lkVerify('https://www.' . $d . '/', $L, null);
+            if ($v['ok']) { $L['site'] = $v['site']; $how = $v['how']; break; }
+        }
+    }
+    $site = siteOf($L); $f = ['site' => $site, 'siteHow' => $how, 'phone' => '', 'phoneWhere' => '', 'email' => '', 'emailWhere' => '', 'addr' => '', 'social' => [], 'about' => '', 'kind' => '', 'contact' => '', 'miles' => null];
+    if ($site === '') return ['state' => 'failed', 'err' => $tried ? 'no website found (' . $tried . ' likely address' . ($tried === 1 ? '' : 'es') . ' checked; none showed the name with a Springs-area address)' : 'no website to read', 'f' => $f, 'tried' => $tried, 'end' => time()];
+    $scan = scanSite($L, null);
+    if (empty($scan['ok'])) return ['state' => 'failed', 'err' => 'their website could not be read (' . ($scan['err'] ?: 'no answer') . ')', 'f' => $f, 'end' => time()];
+    foreach ($scan['emails'] as $e) if (sgGeneralMail($e['email'])) { $f['email'] = $e['email']; $f['emailWhere'] = $e['where']; break; }
+    if ($scan['phones']) { $f['phone'] = $scan['phones'][0]['phone']; $f['phoneWhere'] = $scan['phones'][0]['where']; }
+    $f['addr'] = (string) $scan['addr']; $f['social'] = array_values((array) $scan['social']); $f['about'] = (string) ($scan['desc'] ?? '');
+    $f['kind'] = lkKind((array) ($scan['types'] ?? [])); $f['contact'] = (string) ($scan['pages']['contact'] ?? ''); if (isset($scan['miles'])) $f['miles'] = $scan['miles'];
+    $any = $f['phone'] !== '' || $f['email'] !== '' || $f['addr'] !== '' || $f['social'];
+    /* the website read without the email addresses that may be a person's (scans.json keeps what the card shows) */
+    $scan['emails'] = array_values(array_filter($scan['emails'], fn($e) => sgGeneralMail($e['email'])));
+    return ['state' => 'done', 'err' => '', 'f' => $f, 'any' => $any, 'scan' => $scan, 'end' => time()];
+}
+/* php desk.php sglookups: every look-up waiting, oldest first, about four minutes at most; one run at a time */
+function sgRun(bool $log = false): array {
+    $lk = fopen(DATA_DIR . '/sg-lookup-run.lock', 'c'); if (!$lk || !flock($lk, LOCK_EX | LOCK_NB)) return ['busy' => 1];
+    $out = []; $t0 = time(); $done = [];
+    try {
+        while (time() - $t0 < 240) {
+            $S = sgRead(); $next = null;
+            foreach ($S['items'] as $sid => $it) if (($it['state'] ?? '') === 'new' && ($it['lk']['state'] ?? '') === 'running' && !isset($done[$sid . '|' . $it['lk']['at']]) && (!$next || $it['lk']['at'] < $next['lk']['at'])) $next = $it;
+            if (!$next) break;
+            $sid = (string) $next['sid']; $at = (int) $next['lk']['at']; $done[$sid . '|' . $at] = 1;
+            try { $r = sgLookupOne($next); } catch (Throwable $e) { $r = ['state' => 'failed', 'err' => 'the look-up stopped (' . mb_substr($e->getMessage(), 0, 120) . ')', 'f' => null, 'end' => time()]; error_log('peak desk suggest look-up: ' . $e->getMessage()); }
+            sgLocked(function () use ($sid, $at, $r) {
+                $S = sgRead(); $it = $S['items'][$sid] ?? null;
+                if (!$it || ($it['state'] ?? '') !== 'new' || (int) ($it['lk']['at'] ?? 0) !== $at) return;   /* kept, rejected or started again meanwhile */
+                $S['items'][$sid]['lk'] = ['at' => $at, 'by' => (string) ($it['lk']['by'] ?? '')] + $r; sgSave($S);
+            });
+            $out[$sid] = ['name' => $next['name'], 'state' => $r['state'], 'err' => $r['err'] ?? ''];
+            if ($log) echo date('c') . " sg $sid " . $next['name'] . ': ' . $r['state'] . (($r['err'] ?? '') !== '' ? ' (' . $r['err'] . ')' : '') . "\n";
+        }
+    } finally { flock($lk, LOCK_UN); fclose($lk); }
+    return $out;
+}
+/* what the look-up note on the card says */
+function sgLkNote(?array $lk, string $by): string {
+    $f = $lk['f'] ?? null; $ok = ($lk['state'] ?? '') === 'done';
+    if (!$ok) return 'Looked up before it was added (kept from Suggested by ' . $by . '): the look-up found nothing' . (!empty($lk['err']) ? ' (' . $lk['err'] . ')' : '') . '.';
+    $N = [];
+    if ($f['site'] !== '') $N[] = 'Website: ' . $f['site'] . ($f['siteHow'] !== '' ? ' (found: ' . $f['siteHow'] . ')' : '') . '.';
+    $N[] = $f['phone'] !== '' ? 'Phone on their site: ' . $f['phone'] . ' (' . $f['phoneWhere'] . ').' : 'No phone on their site.';
+    $N[] = $f['email'] !== '' ? 'General email on their site: ' . $f['email'] . ' (' . $f['emailWhere'] . ').' : 'No general email on their site.';
+    if ($f['addr'] !== '') $N[] = 'Address on their site: ' . $f['addr'] . '.';
+    if ($f['social']) $N[] = 'Social pages: ' . implode(', ', $f['social']) . '.';
+    if ($f['contact'] !== '') $N[] = 'Contact page: ' . $f['contact'] . '.';
+    if ($f['miles'] !== null) $N[] = $f['miles'] . ' mi from Peak.';
+    return mb_substr('Looked up before it was added (kept from Suggested by ' . $by . '): ' . implode(' ', $N), 0, 1000);
+}
+
 function sgAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!sgMay($ROLE)) fail('Suggested is for Claire and Matthew.', 403);
     if ($action === 'sglist') {
@@ -81,44 +180,99 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
         foreach ($S['items'] as $it) {
             if (($it['state'] ?? '') !== 'new') continue;
             if (!empty($it['desk']['id']) && (empty($X[$it['desk']['id']]) || !empty($X[$it['desk']['id']]['off']))) $it['desk'] = null;
-            $it['last'] = max(array_map(fn($y) => (string) $y['date'], $it['seen'])); $o[] = $it;
+            $it['last'] = max(array_map(fn($y) => (string) $y['date'], $it['seen'])); $it['lk'] = sgLkView($it['lk'] ?? null, time()); $o[] = $it;
+            if (($it['lk']['state'] ?? '') === 'running' && (int) $it['lk']['at'] < time() - 20) $stuck = true;
         }
+        if (!empty($stuck)) sgKick();   /* a look-up waiting with no run going (a lost start): start one */
         /* a business seen in more places first, then the newest */
         usort($o, fn($a, $b) => [count($b['seen']), $b['last'], $b['at']] <=> [count($a['seen']), $a['last'], $a['at']]);
         $k = 0; $r = 0; foreach ($S['items'] as $it) { if (($it['state'] ?? '') === 'kept') $k++; elseif (($it['state'] ?? '') === 'rejected') $r++; }
-        return ['ok' => true, 'items' => array_slice($o, 0, 400), 'n' => count($o), 'kept' => $k, 'rejected' => $r, 'types' => AD_SRC];
+        $out = ['ok' => true, 'items' => array_slice($o, 0, 400), 'n' => count($o), 'kept' => $k, 'rejected' => $r, 'types' => AD_SRC];
+        /* the admins: the recent rejections, with the reason and the note (4 Dec later) */
+        if ($ROLE === 'admin') {
+            $rj = array_values(array_filter($S['items'], fn($it) => ($it['state'] ?? '') === 'rejected')); usort($rj, fn($a, $b) => (int) $b['done'] <=> (int) $a['done']);
+            $out['rejectedList'] = array_map(fn($it) => ['sid' => $it['sid'], 'name' => $it['name'], 'by' => (string) ($it['by'] ?? ''), 'done' => (int) $it['done'], 'reason' => (string) ($it['reason'] ?? ''), 'note' => (string) ($it['note'] ?? '')], array_slice($rj, 0, 50));
+        }
+        return $out;
     }
     if (!$isPost) fail('POST required', 405);
     if ($ME === 'Claude Check') fail('This account only looks.', 403);
     $sid = (string) ($body['sid'] ?? ''); if (!preg_match('/^[a-f0-9]{10}$/', $sid)) fail('No such suggestion.', 404);
     if ($action === 'sgreject') {
-        $why = clean($body['why'] ?? '', 160);
-        return sgLocked(function () use ($sid, $why, $ME) {
+        $why = clean($body['why'] ?? '', 160); $note = clean($body['note'] ?? '', 1000);
+        return sgLocked(function () use ($sid, $why, $note, $ME) {
             $S = sgRead(); $it = $S['items'][$sid] ?? null; if (!$it) fail('No such suggestion.', 404);
             if ($it['state'] !== 'new') fail($it['state'] === 'kept' ? 'Already kept.' : 'Already rejected.', 409);
-            $now = time(); $S['items'][$sid] = ['state' => 'rejected', 'by' => $ME, 'done' => $now, 'reason' => $why] + $it;
-            foreach (sgKeys((string) $it['name'], (string) ($it['site'] ?? '')) as $k) $S['no'][$k] = ['name' => (string) $it['name'], 'why' => $why, 'by' => $ME, 'at' => $now];
-            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'reject', 'sid' => $sid, 'name' => $it['name'], 'why' => $why]), FILE_APPEND | LOCK_EX);
+            $now = time(); $S['items'][$sid] = ['state' => 'rejected', 'by' => $ME, 'done' => $now, 'reason' => $why, 'note' => $note] + $it; unset($S['items'][$sid]['lk']['scan']);
+            foreach (sgKeys((string) $it['name'], (string) ($it['site'] ?? '')) as $k) $S['no'][$k] = ['name' => (string) $it['name'], 'why' => $why, 'by' => $ME, 'at' => $now] + ($note !== '' ? ['note' => $note] : []);
+            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'reject', 'sid' => $sid, 'name' => $it['name'], 'why' => $why, 'note' => $note]), FILE_APPEND | LOCK_EX);
             return ['ok' => true, 'sid' => $sid, 'rejected' => true, 'waiting' => sgPending($S)];
         });
     }
-    /* sgkeep: the Local advertisers add for each place it was seen (the desk's lock, then the queue's) */
-    return withLock(function () use ($sid, $ME) {
-        return sgLocked(function () use ($sid, $ME) {
+    /* sglookup: Keep's first step, the look-up; the item stays in Suggested ("Looking up") until Claire adds it. A website typed in the
+       sheet ("Look up again") replaces the guess. */
+    if ($action === 'sglookup') {
+        $site = trim((string) ($body['site'] ?? '')); if ($site !== '') { $site = okSite($site); if ($site !== '' && !preg_match('#^https?://#i', $site)) $site = 'https://' . $site; }
+        $r = sgLocked(function () use ($sid, $site, $ME) {
             $S = sgRead(); $it = $S['items'][$sid] ?? null; if (!$it) fail('No such suggestion.', 404);
             if ($it['state'] !== 'new') fail($it['state'] === 'kept' ? 'Already kept.' : 'Already rejected.', 409);
+            $now = time(); $v = sgLkView($it['lk'] ?? null, $now);
+            if (($v['state'] ?? '') === 'running' && $site === '') return ['ok' => true, 'sid' => $sid, 'lk' => $v];   /* already looking */
+            if ($site !== '') $S['items'][$sid]['site'] = $site;
+            $S['items'][$sid]['lk'] = ['state' => 'running', 'at' => $now, 'by' => $ME]; sgSave($S);
+            @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'lookup', 'sid' => $sid, 'name' => $it['name'], 'site' => $site]), FILE_APPEND | LOCK_EX);
+            return ['ok' => true, 'sid' => $sid, 'lk' => sgLkView($S['items'][$sid]['lk'], $now), 'site' => (string) $S['items'][$sid]['site']];
+        });
+        sgKick(); return $r;
+    }
+    /* sgkeep ("Add to the pipeline"): only once the look-up has answered (or given up). The fields as Claire checked them; her note. The
+       Local advertisers add for each place it was seen (the desk's lock, then the queue's), then the blank fields filled, the look-up's
+       note and hers. */
+    $in = ['site' => trim((string) ($body['site'] ?? '')), 'phone' => clean($body['phone'] ?? '', 40), 'email' => strtolower(clean($body['email'] ?? '', 120)), 'kind' => clean($body['kind'] ?? '', 60), 'about' => clean($body['about'] ?? '', 300)];
+    $note = clean($body['note'] ?? '', 1000);
+    if ($in['site'] !== '') { $in['site'] = okSite($in['site']); if ($in['site'] !== '' && !preg_match('#^https?://#i', $in['site'])) $in['site'] = 'https://' . $in['site']; }
+    if ($in['phone'] !== '' && digits10($in['phone']) === '') fail('That phone does not look right.');
+    if ($in['email'] !== '' && !filter_var($in['email'], FILTER_VALIDATE_EMAIL)) fail('That email does not look right.');
+    $res = withLock(function () use ($sid, $ME, $in, $note) {
+        return sgLocked(function () use ($sid, $ME, $in, $note) {
+            $S = sgRead(); $it = $S['items'][$sid] ?? null; if (!$it) fail('No such suggestion.', 404);
+            if ($it['state'] !== 'new') fail($it['state'] === 'kept' ? 'Already kept.' : 'Already rejected.', 409);
+            $now = time(); $lk = $it['lk'] ?? null; $v = sgLkView($lk, $now);
+            if (!$v) fail('Look it up first: Keep looks the company up before it goes on the pipeline.', 409);
+            if ($v['state'] === 'running') fail('Still looking it up. Give it a minute.', 409);
+            $f = ($v['state'] === 'done' ? ($lk['f'] ?? null) : null) ?: ['site' => '', 'phone' => '', 'email' => '', 'kind' => '', 'about' => ''];
+            $kind = $in['kind'] !== '' ? $in['kind'] : (string) ($it['kind'] ?? '');
             $id = ''; $res = null; $made = false;
             foreach ($it['seen'] as $y) {
                 $b = $y + ['auto' => 1];
-                if ($id !== '') $b['id'] = $id; else $b += ['name' => $it['name'], 'site' => (string) ($it['site'] ?? ''), 'kind' => (string) ($it['kind'] ?? '')];
+                if ($id !== '') $b['id'] = $id; else $b += ['name' => $it['name'], 'site' => $in['site'], 'phone' => $in['phone'], 'kind' => $kind];
                 try { $r = adSeen($b, $ME, false); } catch (DeskFail $e) { $r = ['ok' => false, 'error' => $e->getMessage()]; }
                 if (empty($r['ok'])) { if ($id === '' && ($b['site'] ?? '') !== '') { unset($b['site']); try { $r = adSeen($b, $ME, false); } catch (DeskFail $e) { $r = ['ok' => false, 'error' => $e->getMessage()]; } } }
                 if (empty($r['ok'])) { if ($id === '') fail((string) ($r['error'] ?? 'It was not added.'), 409); continue; }
                 if ($id === '') { $id = (string) $r['id']; $res = $r; $made = !empty($r['new']); }
             }
-            $now = time(); $S['items'][$sid] = ['state' => 'kept', 'by' => $ME, 'done' => $now, 'card' => $id] + $it;
-            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'keep', 'sid' => $sid, 'name' => $it['name'], 'card' => $id, 'new' => $made]), FILE_APPEND | LOCK_EX);
-            return ['ok' => true, 'sid' => $sid, 'id' => $id, 'new' => $made, 'name' => (string) ($res['name'] ?? $it['name']), 'waiting' => sgPending($S)];
+            /* the blanks on the card filled (a card already on the desk keeps everything a person typed), the look-up's note, then hers */
+            sync('sponsor', true); $R = recs('sponsor')[$id] ?? []; $rows = []; $day = date('M j', $now);
+            $who = fn(string $k) => ($in[$k] !== '' && $in[$k] === (string) ($f[$k] ?? '')) ? AUTO_BY : $ME;
+            $src = fn(string $k) => $who($k) === AUTO_BY ? 'Their website (' . (string) ($f[$k . 'Where'] ?? 'home page') . '), looked up ' . $day : 'Added by ' . $ME . ' when kept from Suggested, ' . $day;
+            if ($in['site'] !== '' && trim((string) ($R['site'] ?? '')) === '') $rows[] = ['t' => 'site', 'id' => $id, 'site' => $in['site'], 'by' => $who('site'), 'at' => $now];
+            $fill = []; if ($in['about'] !== '' && trim((string) ($R['about'] ?? '')) === '') $fill['about'] = $in['about']; if ($kind !== '' && trim((string) ($R['kind'] ?? '')) === '') $fill['kind'] = $kind;
+            if ($fill) $rows[] = ['t' => 'fill', 'id' => $id, 'f' => $fill, 'by' => $who('about'), 'at' => $now];
+            if ($in['email'] !== '' && !in_array($in['email'], recEmails($R), true) && !recEmails($R)) $rows[] = ['t' => 'contact', 'id' => $id, 'contact' => ['name' => '', 'email' => $in['email'], 'phone' => '', 'pos' => 'General email', 'src' => $src('email')], 'by' => $who('email'), 'at' => $now];
+            if ($in['phone'] !== '' && !in_array(digits10($in['phone']), recPhones($R), true) && !recPhones($R)) $rows[] = ['t' => 'contact', 'id' => $id, 'contact' => ['name' => '', 'email' => '', 'phone' => $in['phone'], 'pos' => 'Main phone', 'src' => $src('phone')], 'by' => $who('phone'), 'at' => $now];
+            $rows[] = ['t' => 'note', 'id' => $id, 'note' => sgLkNote($v['state'] === 'done' ? $lk : $v, $ME), 'by' => AUTO_BY, 'at' => $now];
+            if ($note !== '') $rows[] = ['t' => 'note', 'id' => $id, 'note' => $note, 'by' => $ME, 'at' => $now + 1];
+            commit('sponsor', $rows);
+            $scan = $v['state'] === 'done' ? ($lk['scan'] ?? null) : null;
+            $S['items'][$sid] = ['state' => 'kept', 'by' => $ME, 'done' => $now, 'card' => $id, 'note' => $note] + $it; unset($S['items'][$sid]['lk']['scan']);
+            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'keep', 'sid' => $sid, 'name' => $it['name'], 'card' => $id, 'new' => $made, 'lk' => $v['state'], 'note' => $note]), FILE_APPEND | LOCK_EX);
+            return ['ok' => true, 'sid' => $sid, 'id' => $id, 'new' => $made, 'found' => $v['state'] === 'done', 'name' => (string) ($res['name'] ?? $it['name']), 'waiting' => sgPending($S), '_scan' => $scan, '_auto' => ['at' => $now, 'site' => $in['site'], 'found' => null, 'how' => (string) ($f['siteHow'] ?? ''), 'tried' => 0, 'hunter' => false, 'before' => 1]];
         });
     });
+    /* the website read onto the card (what the card shows under the look-up), and no second look-up after adding: it was just looked up */
+    $R = recs('sponsor')[$res['id']] ?? null;
+    if ($R && ($res['new'] || !isset(jread('scans.json', [])[$res['id']]))) { try { scanAndSave($R, 'auto', ['site' => $res['_scan'], 'auto' => $res['_auto']]); } catch (Throwable $e) { error_log('peak desk suggest keep scan: ' . $e->getMessage()); } }
+    $fh = $res['new'] ? @fopen(DATA_DIR . '/lookup-queue.lock', 'c') : null;
+    if ($fh) { flock($fh, LOCK_EX); try { $q = jread('lookup-queue.json', []); if (isset($q['sponsor:' . $res['id']])) { unset($q['sponsor:' . $res['id']]); jwrite('lookup-queue.json', $q); } } finally { flock($fh, LOCK_UN); fclose($fh); } }
+    unset($res['_scan'], $res['_auto']); return $res;
 }

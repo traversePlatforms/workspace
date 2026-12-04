@@ -2345,7 +2345,7 @@ try {
     /* 3 Dec 2026: Peak's signature, three choices (None, A person countersigns, Automatic signature adopted once); refusals; void on change */
     {
       const used = new Set([C1, C2, C3, C4].map((x) => x.id)); const freeRec = async () => { const R = (await b('data')).sponsor.recs.find((x) => !used.has(x.id) && !LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner && !x.next && !(x.people || []).some((p) => p.email)); used.add(R.id); await b('contact', { world: 'sponsor', id: R.id, name: 'Sam Reed', role: 'Owner', email: 'sam.' + R.id.slice(-6).toLowerCase() + '@example.com' }); return R; };
-      const FS = { address: '5 Ash St', billing_email: 'ap.sig@example.com', phone: '7195550177' };
+      const FS = { address: '5 Ash St', billing_email: 'ap.sig@example.com', phone: '7196340177' };
       const sendSign = async (C) => { const d = await mk(C), P0 = await b('ctprep', { did: d }); const z = await b('ctsend', { did: d, v: 1, fields: { ...P0.fields, ...FS } }); const L = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
         const h0 = await (await fetch(L)).text(), g1 = GM.sent.length, nf0 = lines('notify-out.jsonl').length; const y = await post(L, { ...P0.fields, ...FS, typed: 'Sam Reed', agree: '1', terms: '1', sig: SIG, ft: ft(h0) });
         return { did: d, cid: z.cid, P: P0, y, mails: GM.sent.slice(g1).map(mimeParts), notes: lines('notify-out.jsonl').slice(nf0).map((l) => JSON.parse(l)) }; };
@@ -3095,28 +3095,68 @@ try {
     ok(dry.dry && dry.rows[0].queued && (await rs('sglist')).n === 2, '--dry-run files nothing');
     /* who sees it: Claire's accounts and the admins; never a seller */
     const sd = await b('data'), rd = await rs('data'), od = await os('data'), ad = await a('data');
-    ok(sd.suggest === undefined && (await b('sglist'))._status === 403 && (await b('sgkeep', { sid: auto.rows[0].sid }))._status === 403 && rd.suggest.n === 2 && od.suggest.n === 2 && ad.suggest.n === 2,
-      'a seller gets no Suggested (no count, no list, no Keep); Claire’s research and outreach accounts and the admin do');
+    ok(sd.suggest === undefined && (await b('sglist'))._status === 403 && (await b('sgkeep', { sid: auto.rows[0].sid }))._status === 403 && (await b('sglookup', { sid: auto.rows[0].sid }))._status === 403 && (await b('sgreject', { sid: auto.rows[0].sid, note: 'x' }))._status === 403 && rd.suggest.n === 2 && od.suggest.n === 2 && ad.suggest.n === 2,
+      'a seller gets no Suggested (no count, no list, no look-up, no Keep, no Reject); Claire’s research and outreach accounts and the admin do');
     let SL = await rs('sglist'); const sAR = SL.items.find((x) => /Auto Radio/.test(x.name)), sBR = SL.items.find((x) => x.name === 'Briargate Smiles Dental');
     ok(SL.ok && SL.n === 2 && sAR.seen.length === 2 && sAR.site === 'https://autoradioadv.example' && SL.items[0].sid === sAR.sid && sBR.desk && sBR.desk.id === A.id && /KRDO/.test(sBR.src), 'the list: seen in more places first, where each was seen, the website guess, and "already on the desk"');
-    ok((await cc('sgkeep', { sid: sBR.sid }))._status === 403, 'Claude Check only looks');
-    /* Keep: onto the card already on the desk, marked auto, by whoever kept it */
-    r = await rs('sgkeep', { sid: sBR.sid }); D = await a('data'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
+    ok((await cc('sgkeep', { sid: sBR.sid }))._status === 403 && (await cc('sglookup', { sid: sBR.sid }))._status === 403, 'Claude Check only looks');
+    /* Keep (4 Dec later): the look-up first; nothing goes on the pipeline until Claire adds it. Briargate has no website: the look-up finds nothing */
+    const k0 = await rs('sgkeep', { sid: sBR.sid });
+    ok(k0._status === 409 && /Look it up first/.test(k0.error || ''), 'Add before the look-up: refused (Keep looks it up first)');
+    const lk1 = await rs('sglookup', { sid: sBR.sid }); SL = await rs('sglist');
+    const k1 = await rs('sgkeep', { sid: sBR.sid });
+    ok(lk1.ok && lk1.lk.state === 'running' && SL.items.find((x) => x.sid === sBR.sid).lk.state === 'running' && SL.n === 2 && k1._status === 409 && /Still looking/.test(k1.error || '')
+      && (await a('data')).sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental').seen.length === 2, 'Looking up: it stays in Suggested, nothing on the card yet, Add waits');
+    const run1 = JSON.parse(php(['sglookups'])); SL = await rs('sglist'); const bl = SL.items.find((x) => x.sid === sBR.sid).lk;
+    ok(run1[sBR.sid] && run1[sBR.sid].state === 'failed' && bl.state === 'failed' && /could not be read|no website/.test(bl.err) && bl.scan === undefined, 'php desk.php sglookups: its website does not answer, so the look-up found nothing (and says why)');
+    r = await rs('sgkeep', { sid: sBR.sid, note: 'Front desk said the office manager handles local sponsorships.' }); D = await a('data'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
     const bb = A.seen.find((x) => x.type === 'billboard');
     ok(r.ok && !r.new && r.id === A.id && A.seen.length === 3 && bb && bb.auto === 1 && bb.by === 'Ad Research' && r.waiting === 1, 'Keep on one already on the desk: the sighting goes onto its card (auto, by Claire)');
+    ok(A.notes.some((n) => n.by === 'Ad Research' && n.note === 'Front desk said the office manager handles local sponsorships.') && A.notes.some((n) => n.by === 'Looked up automatically' && /look-up found nothing/.test(n.note)),
+      'the look-up failed: it is added anyway, the card notes "look-up found nothing", and her note is on the card as her own');
+    ok(json('suggest.json').items[sBR.sid].note === 'Front desk said the office manager handles local sponsorships.', 'her note is kept with the decision too');
     ok((await rs('sgkeep', { sid: sBR.sid }))._status === 409, 'kept once only');
     ok(autoIn([{ name: 'Briargate Smiles Dental', type: 'billboard', note: 'I-25 at Briargate', date: DAY(8) }]).rows[0].why === 'on desk', 'the same sighting again: already on its card, not suggested');
     /* Reject: remembered by name and website */
-    r = await os('sgreject', { sid: sAR.sid, why: 'A chain' });
+    r = await os('sgreject', { sid: sAR.sid, why: 'A chain', note: 'Their marketing is run from Denver; no local contact.' });
+    const SJ = json('suggest.json'), adm = await a('sglist'), rsl = await rs('sglist');
+    ok(SJ.items[sAR.sid].note === 'Their marketing is run from Denver; no local contact.' && SJ.items[sAR.sid].reason === 'A chain' && Object.values(SJ.no).some((x) => x.note === 'Their marketing is run from Denver; no local contact.')
+      && adm.rejectedList && adm.rejectedList.some((x) => x.sid === sAR.sid && x.note === 'Their marketing is run from Denver; no local contact.' && x.reason === 'A chain' && x.by === 'Ad Outreach') && rsl.rejectedList === undefined,
+      'Reject with a note: kept with the rejection; the admins see it under Rejected, Claire’s list does not carry it');
     const again = autoIn([{ name: 'Auto Radio Advertisers', site: 'autoradioadv.example/about', type: 'sponsor', link: 'https://example.org/5k', date: DAY(2) }, { name: 'Auto Radio Advertiser Co', type: 'news', note: 'later story', date: DAY(1) }]);
     ok(r.ok && r.rejected && again.rows[0].why === 'rejected' && again.rows[1].why === 'rejected' && (await rs('sglist')).n === 0, 'Reject (with a reason): it never comes back, by its website or its name');
     /* Keep on a new one: a new card on Local advertisers, looked up like any added company */
     const nw = autoIn([{ name: 'Rampart Range Brewing', site: 'rampartrangebrewing.example', type: 'sponsor', link: 'https://example.org/territory-days-sponsors', note: 'Sponsor page: Territory Days', date: DAY(3), finder: 'sponsor' }]);
-    r = await rs('sgkeep', { sid: nw.rows[0].sid }); D = await a('data'); const RB = D.sponsor.recs.find((x) => x.name === 'Rampart Range Brewing');
-    ok(r.ok && r.new && RB && RB.list === 'ads' && RB.owner === '' && RB.site === 'https://rampartrangebrewing.example' && RB.seen[0].type === 'sponsor' && RB.seen[0].auto === 1, 'Keep on a new one: a new card on Local advertisers with where it was seen');
+    /* its website (the test's stand-in): a phone, a general email, a person's email (left out), the address, social pages */
+    const FW = JSON.parse(readFileSync(FAKEWEB, 'utf8'));
+    FW.pages['https://rampartrangebrewing.example/'] = '<html><head><title>Rampart Range Brewing</title><meta name="description" content="Small-batch brewery and taproom in north Colorado Springs."></head><body><h1>Rampart Range Brewing</h1><p>Call (719) 593-0142</p><p>Write info@rampartrangebrewing.example or jane.doe@rampartrangebrewing.example</p><p>1250 Rampart Range Rd, Colorado Springs, CO 80921</p><a href="https://www.facebook.com/rampartrangebrewing">Facebook</a> <a href="https://www.instagram.com/rampartrangebrew">Instagram</a> <a href="/contact">Contact</a></body></html>';
+    FW.pages['https://rampartrangebrewing.example/contact'] = '<html><body><h1>Contact Rampart Range Brewing</h1><p>events@rampartrangebrewing.example</p></body></html>';
+    writeFileSync(FAKEWEB, JSON.stringify(FW));
+    await rs('sglookup', { sid: nw.rows[0].sid }); const qBefore = Object.keys(json('lookup-queue.json')).length; php(['sglookups']);
+    SL = await rs('sglist'); const rl = SL.items.find((x) => x.sid === nw.rows[0].sid).lk;
+    ok(rl.state === 'done' && rl.f.site === 'https://rampartrangebrewing.example' && rl.f.phone.replace(/\D/g, '').endsWith('7195930142') && rl.f.email === 'info@rampartrangebrewing.example' && /Rampart Range Rd/.test(rl.f.addr)
+      && rl.f.social.some((u) => /facebook/.test(u)) && /brewery/i.test(rl.f.about) && !JSON.stringify(rl).includes('jane.doe'), 'the look-up: website, main phone, the general email (never a person’s), address, social pages, what they do');
+    ok((await a('data')).sponsor.recs.every((x) => x.name !== 'Rampart Range Brewing'), 'looked up but not added: still not on the pipeline');
+    r = await rs('sgkeep', { sid: nw.rows[0].sid, site: rl.f.site, phone: rl.f.phone, email: rl.f.email, kind: 'Brewery', about: rl.f.about, note: 'Taproom hosts a run club; ask for the events lead.' }); D = await a('data'); const RB = D.sponsor.recs.find((x) => x.name === 'Rampart Range Brewing');
+    ok(r.ok && r.new && r.found && RB && RB.list === 'ads' && RB.owner === '' && RB.site === 'https://rampartrangebrewing.example' && RB.seen[0].type === 'sponsor' && RB.seen[0].auto === 1, 'Add to the pipeline: a new card on Local advertisers with where it was seen');
+    const RBc = RB.people || [], RBs = json('scans.json')[RB.id] || {}, recPh = (R) => [R.phone || ''].concat((R.people || []).map((p) => p.phone || '')).map((x) => x.replace(/\D/g, '')).join(' ');
+    ok(recPh(RB).includes('7195930142') && RBc.some((c) => c.email === 'info@rampartrangebrewing.example' && /General email/.test(c.pos || c.role || '') && /Their website/.test(c.src || '')) && RB.kind === 'Brewery' && /brewery/i.test(RB.about || '')
+      && RB.notes.some((n) => n.by === 'Ad Research' && n.note === 'Taproom hosts a run club; ask for the events lead.') && RB.notes.some((n) => n.by === 'Looked up automatically' && /General email on their site: info@/.test(n.note) && /Social pages/.test(n.note))
+      && !JSON.stringify(RB).includes('jane.doe') && !JSON.stringify(RBs).includes('jane.doe') && RBs.auto && RBs.auto.before === 1 && !json('lookup-queue.json')['sponsor:' + RB.id] && Object.keys(json('lookup-queue.json')).length === qBefore,
+      'the card carries what was found (site, phone, general email with its source, kind, what they do), the look-up note, her note; no second look-up queued; no person’s address anywhere');
+    /* a look-up that never answers: after 3 minutes it counts as found nothing, and she can still add it */
+    const slow = autoIn([{ name: 'Slow Answer Signs', site: 'slowanswersigns.example', type: 'mailer', note: 'Postcard, Monument', date: DAY(2) }]);
+    await rs('sglookup', { sid: slow.rows[0].sid }); { const J = json('suggest.json'); J.items[slow.rows[0].sid].lk.at -= 200; writeFileSync(join(LD, 'suggest.json'), JSON.stringify(J)); }
+    SL = await rs('sglist'); const sl = SL.items.find((x) => x.sid === slow.rows[0].sid).lk;
+    r = await rs('sgkeep', { sid: slow.rows[0].sid, site: 'slowanswersigns.example', phone: '', email: '', kind: '', about: '', note: '' });
+    const SS = (await a('data')).sponsor.recs.find((x) => x.name === 'Slow Answer Signs');
+    ok(sl.state === 'failed' && sl.late === 1 && r.ok && r.new && !r.found && SS && SS.notes.some((n) => /look-up found nothing \(the look-up took too long\)/.test(n.note)) && !SS.notes.some((n) => n.by === 'Ad Research'),
+      'a look-up that takes too long: shown as found nothing; Add still works and says so; no empty note from her');
+    ok((await rs('sgkeep', { sid: slow.rows[0].sid }))._status === 409 && (await rs('sglookup', { sid: slow.rows[0].sid }))._status === 409, 'kept once only; no look-up after it is kept');
     ok(/not found|No such/.test((await rs('sgreject', { sid: 'ffffffffff' })).error || '') && (await rs('sgreject', { sid: nw.rows[0].sid }))._status === 409, 'refused: an unknown one, rejecting one already kept');
     /* one more waiting, for the screen */
     autoIn([{ name: 'Old Town Bike Shop', site: 'oldtownbike.example', type: 'news', link: 'https://koaa.example/old-town-bike-expands', note: 'KOAA: Old Town Bike Shop expands to Monument', date: DAY(1), why: 'Opening a second shop in Monument', src: 'News: KOAA, "Old Town Bike Shop expands"', finder: 'news' }]);
+    { const FW2 = JSON.parse(readFileSync(FAKEWEB, 'utf8')); FW2.pages['https://oldtownbike.example/'] = '<html><head><title>Old Town Bike Shop</title><meta name="description" content="Bike sales, repairs and group rides in Old Colorado City."></head><body><h1>Old Town Bike Shop</h1><p>(719) 634-0177</p><p>hello@oldtownbike.example</p><p>2420 W Colorado Ave, Colorado Springs, CO 80904</p><a href="https://www.instagram.com/oldtownbike">Instagram</a></body></html>'; writeFileSync(FAKEWEB, JSON.stringify(FW2)); }
     globalThis.__ADS = { warm: warm.id, hotS: hotS.id, hotN: hotN.id, brig: A.id, RS };
   } catch (e) { failN++; console.log('  FAIL Local advertisers threw: ' + e.stack); }
   /* ---- the screens ---- */
@@ -3172,7 +3212,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.2' && old !== pg, 'the build stamp is 2026-12-04.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.3' && old !== pg, 'the build stamp is 2026-12-04.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4627,10 +4667,21 @@ try {
     ok(await jsUntil(`(()=>{const b=document.querySelector('.sgbox');if(!b)return false;const r=b.querySelector('.sgrow');return !!r&&/Old Town Bike Shop/.test(r.textContent)&&/In local business news/.test(r.textContent)&&/Website guess: oldtownbike.example/.test(r.textContent)&&/Why: Opening a second shop/.test(r.textContent)&&!!r.querySelector('[data-act="sgkeep"]')&&b.querySelector('.bn').textContent==='1'})()`), 'Claire: Suggested on Leads, each find with where it was seen, why, the website guess, Keep and Reject');
     await js(`document.querySelector('.sgbox').scrollIntoView({block:'start'})`); await sleep(200); await shotF('computer-1440-dark-claire-suggested.png');
     await js(`document.querySelector('.sgrow [data-act="sgreject"]').click()`); await sleep(300);
-    ok(await js(`!!document.querySelector('.sgrow .sgrej input')`), 'Reject asks why (optional)'); await shotF('computer-1440-dark-claire-suggested-reject.png');
-    await js(`document.querySelector('.sgrow [data-act="sgkeep"]').click()`); await sleep(1500);
+    ok(await js(`!!document.querySelector('.sgrejsheet [data-f="why"]')&&!!document.querySelector('.sgrejsheet textarea[data-f="note"]')&&!!document.querySelector('.sgrejsheet [data-act="sgrejectgo"]')`), 'Reject opens a sheet: why and notes (both optional)'); await shotF('computer-1440-dark-claire-suggested-reject.png');
+    await js(`document.querySelector('.sgrejsheet .close').click()`); await sleep(200);
+    /* Keep: the sheet starts the look-up; the item stays in Suggested, "Looking up" */
+    await js(`document.querySelector('.sgrow [data-act="sgkeep"]').click()`);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.sgsheet');return !!s&&s.getAttribute('data-lk')==='running'&&/Looking up Old Town Bike Shop/.test(s.textContent)&&s.querySelector('[data-act="sgadd"]').disabled})()`), 'Keep opens a sheet and starts the look-up: "Looking up", Add waits');
+    await shotF('computer-1440-dark-claire-suggested-looking-up.png');
+    ok((await a('data')).sponsor.recs.every((x) => x.name !== 'Old Town Bike Shop'), 'while it looks up, it is not on the pipeline');
+    php(['sglookups']);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.sgsheet');return !!s&&s.getAttribute('data-lk')==='done'&&/Found: site, phone, email, address, social pages/.test(s.textContent)&&s.querySelector('[data-f="email"]').value==='hello@oldtownbike.example'&&/7196340177/.test(s.querySelector('[data-f="phone"]').value.replace(/\\D/g,''))&&/2420 W Colorado Ave/.test(s.textContent)&&!s.querySelector('[data-act="sgadd"]').disabled})()`, 12000), 'the sheet shows what was found, in fields she can correct');
+    await js(`(()=>{const s=document.querySelector('.sgsheet');const k=s.querySelector('[data-f="kind"]');k.value='Bike shop';const t=s.querySelector('[data-f="note"]');t.value='Owner rides with the Tuesday group; good fit for a league night.';return 1})()`);
+    await shotF('computer-1440-dark-claire-suggested-found.png');
+    await js(`document.querySelector('.sgsheet [data-act="sgadd"]').click()`); await sleep(1500);
     const OT = (await a('data')).sponsor.recs.find((x) => x.name === 'Old Town Bike Shop');
-    ok(!!OT && OT.list === 'ads' && OT.seen[0].type === 'news' && OT.seen[0].by === 'Ad Research' && await jsUntil(`!document.querySelector('.sgbox .sgrow')&&/Nothing waiting/.test(document.querySelector('.sgbox').textContent)`), 'Keep from the page: on Local advertisers, the queue empties');
+    ok(!!OT && OT.list === 'ads' && OT.seen[0].type === 'news' && OT.seen[0].by === 'Ad Research' && OT.kind === 'Bike shop' && (OT.people || []).some((p) => p.email === 'hello@oldtownbike.example') && OT.notes.some((n) => n.by === 'Ad Research' && /Tuesday group/.test(n.note))
+      && await jsUntil(`!document.querySelector('.sgsheet')&&!document.querySelector('.sgbox .sgrow')&&/Nothing waiting/.test(document.querySelector('.sgbox').textContent)`), 'Add to the pipeline from the page: on Local advertisers with the data and her note; the queue empties');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
     await goHash('#sponsor/leads/ads'); await sleep(600); await js(`window.scrollTo(0,0)`); await shotA('phone-390-dark-claire-local-advertisers.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });

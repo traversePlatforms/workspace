@@ -254,6 +254,18 @@ billboard, chamber, and since 4 Dec **news**, In local business news), Hot/Warm 
   the desk, else a new card on Local advertisers, nobody owns it, looked up within about 5 minutes: website, phone, general email), marked
   auto, by whoever kept it. **Reject** = with an optional reason, remembered so it never comes back. Claude Check only looks.
   Claire's how-to has it: `matthew/claire/peak/local-advertisers-how-to.html/.pdf`.
+- **Notes and the look-up before the pipeline (BUILD 2026-12-04.3).** Matthew, 4 Dec: "she needs the option to put notes in there as well
+  for when she confirms or declines a lead. And when she confirms a lead we need to pull data on that company before it enters our
+  pipeline". Keep opens a sheet and calls `sglookup`: the item stays in Suggested marked running, and `php desk.php sglookups` runs in the
+  background (`sgKick`, like the added-company `lkKick`; `sglist` restarts a lost one; log `sg-lookup.log`). It reads only the company's own
+  website (`scanSite`; with no website, up to 6 likely addresses checked the `lkVerify` way): website, first phone, a general business
+  email only (`SG_ROLE_MAIL`: info@, office@, events@...; anything that may be a person's is dropped, also from what scans.json keeps),
+  address, social pages, what they do, contact page. Never Hunter, never the state filings, never a people-search. A look-up with no
+  answer after `SG_LK_WAIT` (180 s) shows as found nothing. **Add to the pipeline** (`sgkeep`, refused 409 until the look-up has answered
+  or given up) takes the fields as Claire checked them and her note: the `adSeen` add, then only blank fields filled (contacts marked with
+  their source), one note by "Looked up automatically" (what was found, or "the look-up found nothing"), her note as her own card note,
+  the website read saved to scans.json, and no second after-adding look-up queued. **Reject** takes a note beside the reason, kept on the
+  item and the remembered name; admins see the last 50 rejections under the list (`sglist` `rejectedList`).
 
 ## Hiring: candidates and their interviews (built 2026-12-01)
 
