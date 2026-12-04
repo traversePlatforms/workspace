@@ -348,6 +348,19 @@ try {
     rows = logRows(YARDS, 'lawnhand-testtown.log').filter((r) => r.id === tgtId);
     t(rows.length === 1 && rows[0].sq === (nm === 'computer' ? 3150 : 2480) && rows[0].by === 'Claire Measure' && rows[0].note === 'From the list.', 'the measure and note are in the log under her name');
     await sleep(400); await shot(nm + '-list-saved.png');
+    if (nm === 'phone') {   /* 4 Dec: Change on a note alone offered "Keep 0 sq ft, measured by hand" (last, so the counts above stand) */
+      await click(`document.querySelector('.mlist .mrow[data-id="testtown/tt-9"]')`);
+      await until(btn('/^Save my measure$/'));
+      await type(`document.querySelector('.mcard textarea.handnt')`, 'Skipped: the picture is under snow.');
+      await click(btn('/^Save my measure$/'));
+      await until(`!document.querySelector('.mlist').hidden && !!document.querySelector('.mlist .mrow.mdone[data-id="testtown/tt-9"]')`);
+      await click(`document.querySelector('.mlist .mrow[data-id="testtown/tt-9"]')`);
+      t(await until(`document.querySelector('.mcard') && /Not measured/.test(document.querySelector('.mcard').textContent)`), 'a note alone from the list: the row is done and the card says Not measured');
+      await click(btn('/^Change$/'));
+      t(await until(btn('/^Keep the note as it is$/')) && await js(`![...document.querySelectorAll('.mcard button')].some(function(b){return /0 sq ft/.test(b.textContent);})`), 'Change on a note alone offers Keep the note as it is, not "Keep 0 sq ft"');
+      await click(btn('/^Keep the note as it is$/'));
+      t(await until(`!!document.querySelector('.mcard .handnote') && /under snow/.test(document.querySelector('.mcard .handnote').textContent)`), 'and it keeps the note');
+    }
     const extra = [...new Set(calls)].filter((a) => !['me', 'signin', 'signout', 'termsaccept', 'search', 'a365house', 'parcelat', 'lawnhand', 'measurelist', 'company', 'pushkey', 'kitbrand', 'logo'].includes(a));
     t(!extra.length, 'the page asked the server only for what the role may use' + (extra.length ? ': also ' + extra.join(', ') : ''));
     t(!errs.length, 'no page errors' + (errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''));

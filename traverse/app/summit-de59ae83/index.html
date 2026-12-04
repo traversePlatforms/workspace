@@ -9199,7 +9199,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
       return w;
     }
     /* opens and closes (2026-10-21, Matthew: "needs to be collapsable again just in case its clicked by mistake"); Change keeps the saved one to go back to */
-    var was = h.handWas || null, OPEN_T = 'Measured it by hand? Add the size \u203a', SHUT_T = was ? 'Keep ' + fmtSq(was.sq) + ', measured by hand' : 'Close \u00d7';
+    var was = h.handWas || null, OPEN_T = 'Measured it by hand? Add the size \u203a', SHUT_T = was ? (was.sq ? 'Keep ' + fmtSq(was.sq) + ', measured by hand' : 'Keep the note as it is') : 'Close \u00d7';   /* a note alone has no size to keep (4 Dec: it said "Keep 0 sq ft, measured by hand") */
     var op = q('button', 'lnk handop', was ? SHUT_T : OPEN_T); op.type = 'button'; w.appendChild(op);
     var f = q('div', 'handf'); f.hidden = !was; w.appendChild(f);
     var shut = function () { if (was) { h.hand = was; h.handWas = null; w.replaceWith(handBox(h, redraw)); return; } f.hidden = true; op.textContent = OPEN_T; op.setAttribute('aria-expanded', 'false'); };
