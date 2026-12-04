@@ -30,6 +30,8 @@ UPLOAD=1; [ "${1:-}" = "--no-upload" ] && UPLOAD=0
 ONLYUP=0; [ "${1:-}" = "--upload-only" ] && ONLYUP=1   # send what the last run built (it must be less than a day old)
 STAMP=$(date +%Y-%m-%d)
 LOCK="$LOGD/permit-refresh.lock"
+# 4 Dec (code review): one heavy data job at a time on the cloud computer (see refresh-weekly.sh): the second one waits, up to 6 hours
+if command -v flock >/dev/null 2>&1; then exec 9> "$LOGD/refresh-heavy.lock"; flock -w 21600 9 || { echo "$STAMP STOPPED: another refresh job was still running after 6 hours" >> "$LOG"; exit 1; }; fi
 # 29 Nov: a lock left by a run that was killed (reboot, out of memory) is cleared after 13 hours (the timer allows a run 12): before, every
 # later run logged "skipped" and ended ok, for good
 [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +780 2>/dev/null)" ] && rmdir "$LOCK" 2>/dev/null && echo "$STAMP cleared a lock left by a run that never finished" >> "$LOG"

@@ -23,6 +23,11 @@ SG_DEF="bash /c/Users/SURGEI~1/.ssh/sg.sh trav"; [ -f /c/Users/SURGEI~1/.ssh/sg.
 UPLOAD=1; [ "${1:-}" = "--no-upload" ] && UPLOAD=0
 STAMP=$(date +%Y-%m-%d)
 LOCK="$LOGD/weekly.lock"
+# 4 Dec (code review): one heavy data job at a time on the cloud computer. The weekly, the monthly permit and the quarterly new-homes
+# refresh each had only their own lock: on a Monday that is the 1st (next: 1 Feb 2027) the weekly and permit runs would both rebuild
+# editions/dist at once, and on Mon 15 Feb 2027 the weekly would start beside the quarterly's 14 GB step on a machine with 8 GB and
+# 12 GB of swap. Whoever comes second waits here (up to 6 hours), then runs. The laptop has no flock and one job at a time anyway.
+if command -v flock >/dev/null 2>&1; then exec 9> "$LOGD/refresh-heavy.lock"; flock -w 21600 9 || { echo "$STAMP STOPPED: another refresh job was still running after 6 hours" >> "$LOG"; exit 1; }; fi
 # 29 Nov: a lock left by a run that was killed (reboot, out of memory) is cleared after 13 hours (the timer allows a run 12): before, every
 # later run logged "skipped" and ended ok, for good
 [ -d "$LOCK" ] && [ -n "$(find "$LOCK" -maxdepth 0 -mmin +780 2>/dev/null)" ] && rmdir "$LOCK" 2>/dev/null && echo "$STAMP cleared a lock left by a run that never finished" >> "$LOG"

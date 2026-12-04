@@ -19,6 +19,9 @@ st() { echo "$(date '+%F %T') $RUN: $*" | tee -a logs-refresh-quarterly.log; }
 net() { case "$(netsh wlan show interfaces 2>/dev/null | tr -d '\r' | awk -F': ' '/^ *SSID/{print $2; exit}')" in *iPhone*|*iphone*) st "on the iPhone hotspot: waiting (exit 4)"; exit 4;; esac
         curl -s -m 20 -o /dev/null https://gis.colorado.gov/ || { st "no internet: waiting (exit 4)"; exit 4; }; }
 done_() { [ -f "$E/$1.done" ]; }; mark() { touch "$E/$1.done"; }
+# 4 Dec 2026 (code review): one heavy data job at a time on the cloud computer (traverse/ops/refresh-weekly.sh has the why): the weekly
+# and permit refresh wait for this lock while this runs, and this waits (up to 6 hours) if one of them is mid-run
+if command -v flock >/dev/null 2>&1; then mkdir -p ../../ops/logs; exec 9> ../../ops/logs/refresh-heavy.lock; flock -w 21600 9 || { st "another refresh job was still running after 6 hours: not started"; exit 1; }; fi
 if ! done_ pull; then net; st "reading the state parcel layer"
   node every1115/pull-state-vm.mjs "$EM/state" || { net; st "pull stopped: will resume"; exit 4; }
   [ "$(ls "$E"/state/*.done 2>/dev/null | wc -l)" -ge 43 ] || { st "pull incomplete: will resume"; exit 4; }; mark pull; fi
