@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mapToFacts, mapRoster, PATCH_KEYS, paidType, unpaidDues } from '../connectors/courtreserve.mjs';
+import { mapToFacts, mapRoster, PATCH_KEYS, paidType, unpaidDues, rosterMembers } from '../connectors/courtreserve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '..', '..', '..', '..');
 const R = fs.mkdtempSync(path.join(os.tmpdir(), 'oauto-')), PUB = path.join(R, 'public_html'), AUTO = path.join(PUB, 'outbox-092b0f', 'auto'), DATA = path.join(R, 'outbox-auto-data');
@@ -271,6 +271,14 @@ ok(!/method:\s*['"](POST|PUT|PATCH|DELETE)/i.test(cr) && /getJson/.test(cr), 'th
       'roster (2 Dec fix): both CourtReserve text opt-outs go on the do-not-text list (marketing texts: promotional; organization texts: all), for every member read, and never on the email list');
     const mf = mapToFacts({ members: [{ OrganizationMemberId: 31, Email: 'y@example.com', UnsubscribeFromMarketingTextAlerts: true }] });
     ok(mf.suppressSms.length === 1 && mf.suppressSms[0].scope === 'promotional', 'the 10-minute poll carries the text opt-outs too'); }
+  { /* 4 Dec 2026: the roster's read of every member stops on an empty or cut-short answer (made-up pages, no network) */
+    const rowsOf = d => d?.Members || [], pages = pp => async (_p, q) => pp[q.pageNumber - 1], thrown = async f => { try { await f(); return ''; } catch (e) { return e.message; } };
+    const good = await rosterMembers(pages([{ ok: true, status: 200, data: { TotalPages: 2, Members: [{ OrganizationMemberId: 1 }] } }, { ok: true, status: 200, data: { TotalPages: 2, Members: [{ OrganizationMemberId: 2 }] } }]), rowsOf);
+    ok(good.length === 2, 'roster read: every page of members is read');
+    ok(/no members/.test(await thrown(() => rosterMembers(pages([{ ok: true, status: 200, data: { TotalPages: 1, Members: [] } }]), rowsOf))), 'roster read: an empty answer is refused (it would take consent off everyone)');
+    ok(/page 1: nothing readable/.test(await thrown(() => rosterMembers(pages([{ ok: true, status: 200, data: null }]), rowsOf))), 'roster read: a 200 with nothing readable in it is refused');
+    ok(/page 2: 500/.test(await thrown(() => rosterMembers(pages([{ ok: true, status: 200, data: { TotalPages: 2, Members: [{ OrganizationMemberId: 1 }] } }, { ok: false, status: 500, data: null }]), rowsOf))), 'roster read: a failed page stops it (no half roster)');
+  }
   const rr = spawnSync('node', [path.join(REPO, 'assistant', 'outbox', 'auto', 'connectors', 'courtreserve.mjs'), '--roster'], { env: { ...process.env, HOME: R } });
   ok(rr.status !== 0 && rr.stdout.toString() === '', 'the connector\'s --roster refuses without --i-mean-it');
   const ref = spawnSync('node', [path.join(REPO, 'assistant', 'outbox', 'auto', 'connectors', 'courtreserve.mjs'), '--facts'], { env: { ...process.env, HOME: R } });
@@ -391,6 +399,29 @@ try {
   const after = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'demo', 'suppress.json'), 'utf8'));
   ok(u.status === 200 && Object.keys(after.ids).length === Object.keys(before.ids).length + 1, 'unsubscribe: a one-click POST puts them on the list at once');
   ok((await fetch(uurl.replace(/.{3}$/, 'zzz'))).status === 404, 'a changed unsubscribe link is refused');
+  { /* 4 Dec 2026: an account already on the list for another reason still gets its address put on when it unsubscribes by the link */
+    const sf = path.join(DATA, 'ws', 'demo', 'suppress.json'), wsj = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'demo', 'workspace.json'), 'utf8')), s2 = wsj.samples[1];
+    const pv2 = (await call('preview', { w: 'demo', a: 'welcome', s: 0, subject: 'x', blocks: [], sample: s2.id })).j;
+    const u2 = pv2.headers['List-Unsubscribe'].match(/<(https:[^>]+)>/)[1].replace('https://traverseplatforms.com', 'http://127.0.0.1:' + PORT);
+    const b2 = JSON.parse(fs.readFileSync(sf, 'utf8')); b2.ids[s2.id] = { why: 'bounced in the old system', src: 'test', at: 1 }; fs.writeFileSync(sf, JSON.stringify(b2));
+    const one = () => fetch(u2, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' });
+    const r2 = await one(), a2 = JSON.parse(fs.readFileSync(sf, 'utf8'));
+    ok(u2 !== uurl && r2.status === 200 && Object.keys(a2.emails).length === Object.keys(b2.emails).length + 1 && a2.ids[s2.id].why === 'bounced in the old system', 'unsubscribe: the address goes on too when the account was already on the list (its first reason kept)');
+    await one(); const a3 = JSON.parse(fs.readFileSync(sf, 'utf8'));
+    ok(Object.keys(a3.emails).length === Object.keys(a2.emails).length && Object.keys(a3.ids).length === Object.keys(a2.ids).length, 'unsubscribe: pressing it again adds nothing');
+  }
+  { /* 4 Dec 2026: Amazon's address for bounces and complaints, from outside: a bad certificate address is turned away before anything is
+       fetched or kept (nothing here reaches Amazon: every one is refused first) */
+    const se = BASE + 'ses-events.php', post = (b) => fetch(se, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: typeof b === 'string' ? b : JSON.stringify(b) });
+    ok((await fetch(se)).status === 405, 'ses-events: a GET is refused');
+    ok((await post('not json')).status === 403 && (await post({ Type: 'Notification', TopicArn: 'arn:aws:sns:us-east-2:999999999999:someone-else', Message: '{}', MessageId: 'x', Timestamp: 'x', Signature: 'eA==', SigningCertURL: 'https://sns.us-east-2.amazonaws.com/x.pem' })).status === 403, 'ses-events: junk and another topic\'s message are refused');
+    const ours = { Type: 'Notification', TopicArn: 'arn:aws:sns:us-east-2:154648810708:traverse-ses-events', Message: JSON.stringify({ eventType: 'Complaint', complaint: { complainedRecipients: [{ emailAddress: 'victim@example.com' }] }, mail: { tags: { ws: ['demo'] } } }), MessageId: 'x', Timestamp: 'x', Signature: 'eA==' };
+    const sup0 = fs.readFileSync(path.join(DATA, 'ws', 'demo', 'suppress.json'), 'utf8');
+    for (const cu of ['https://evil.example.com/x.pem', 'https://sns.us-east-2.amazonaws.com@evil.example.com/x.pem', 'https://sns.us-east-2.amazonaws.com/x.pem?n=1', 'http://sns.us-east-2.amazonaws.com/x.pem', 'file:///etc/passwd', ''])
+      ok((await post({ ...ours, SigningCertURL: cu })).status === 403, 'ses-events: our topic\'s name with a certificate from ' + (cu || 'nowhere') + ' is refused');
+    ok((await post('x'.repeat(300000))).status === 403, 'ses-events: an oversized body is refused');
+    ok(fs.readFileSync(path.join(DATA, 'ws', 'demo', 'suppress.json'), 'utf8') === sup0 && !fs.existsSync(path.join(DATA, 'sns-certs')) && !fs.existsSync(path.join(DATA, 'ses-events.jsonl')), 'ses-events: none of that suppressed anyone, fetched a certificate or wrote a line');
+  }
   const lg = await fetch(BASE + 'a.php?w=peak&f=peak-logo-fit-black.png'); ok(lg.status === 200 && lg.headers.get('content-type') === 'image/png', 'brand images: the workspace\'s logo');
   ok((await fetch(BASE + 'a.php?w=peak&f=..%2Fworkspace.json')).status === 404 && (await fetch(BASE + 'a.php?w=peak&f=workspace.json')).status === 404, 'brand images: nothing but image files');
 
@@ -404,6 +435,13 @@ try {
   const ed = await login('ed'), ap = await login('ap'), vw = await login('vw');
   ok(ed.startsWith('oauto=') && ap && vw, 'client users sign in with their own codes');
   ok((await fetch(BASE + 'api.php?action=signin', { method: 'POST', headers: { 'X-OB': '1' }, body: '{"code":"WRONGWRONGWRONG"}' })).status === 401, 'a wrong code: 401');
+  { /* 4 Dec 2026: the wrong-tries file drops places not seen for 15 minutes, and keeps the one just counted */
+    const tf = path.join(DATA, 'tries.json'), T0 = JSON.parse(fs.readFileSync(tf, 'utf8')), mineIp = Object.keys(T0)[0];
+    fs.writeFileSync(tf, JSON.stringify({ ...T0, '203.0.113.9': [Math.floor(Date.now() / 1000) - 5000], '203.0.113.10': [] }));
+    await fetch(BASE + 'api.php?action=signin', { method: 'POST', headers: { 'X-OB': '1' }, body: '{"code":"WRONGWRONGWRONG"}' });
+    const T1 = JSON.parse(fs.readFileSync(tf, 'utf8'));
+    ok(Object.keys(T1).join() === mineIp && T1[mineIp].length === T0[mineIp].length + 1, 'wrong tries: old places are dropped from the file, the fresh ones kept and counted');
+  }
   let m = (await call('me', null, {}, ed)).j; ok(m.workspaces.length === 1 && m.workspaces[0].id === 'peak' && m.workspaces[0].role === 'editor', 'the editor sees only Peak');
   ok((await call('state', null, { w: 'demo' }, ed)).status === 404, 'and not the Demo club');
   ok((await call('state-to', { w: 'peak', a: 'google-review', to: 'Approved' }, {}, ed)).status === 409, 'an editor cannot approve');

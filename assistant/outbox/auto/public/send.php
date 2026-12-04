@@ -145,16 +145,22 @@ const OA_SES_CONFIG_SET = 'traverse-outbox';
 const OA_SNS_TOPICS = ['arn:aws:sns:us-east-2:154648810708:traverse-ses-events'];
 function oaSnsTopics(): array { $e = obTestOk() ? (string) getenv('OA_SNS_TOPIC') : ''; return $e !== '' ? [$e] : OA_SNS_TOPICS; }
 /** true when $url is an Amazon SNS address (certificates, subscribe links) */
-function oaSnsHostOk(string $url): bool { $u = parse_url($url); return ($u['scheme'] ?? '') === 'https' && (bool) preg_match('/^sns\.[a-z0-9-]+\.amazonaws\.com$/', (string) ($u['host'] ?? '')); }
+function oaSnsHostOk(string $url): bool {
+    $u = parse_url($url); if (!is_array($u) || preg_match('/[\x00-\x20]/', $url)) return false;   /* no user:pass@, no odd port, no stray space or line break (4 Dec 2026) */
+    return ($u['scheme'] ?? '') === 'https' && !isset($u['user']) && !isset($u['pass']) && (int) ($u['port'] ?? 443) === 443 && (bool) preg_match('/^sns\.[a-z0-9-]+\.amazonaws\.com\z/', (string) ($u['host'] ?? ''));
+}
+/** a signing certificate's address: Amazon's SNS host and a plain /<name>.pem, nothing after it. Without this, anyone who knew our topic's name
+ *  could have one certificate fetched and kept under any number of ?x=1, ?x=2 addresses, each a call out and a new file (4 Dec 2026). */
+function oaSnsCertUrlOk(string $url): bool { $u = parse_url($url); return oaSnsHostOk($url) && !isset($u['query']) && !isset($u['fragment']) && (bool) preg_match('/^\/[A-Za-z0-9._-]+\.pem\z/', (string) ($u['path'] ?? '')); }
 /** the signing certificate: Amazon's, fetched once and kept; under the test server a local file (OA_SNS_CERT) */
 function oaSnsCert(string $url): ?string {
+    if (!oaSnsCertUrlOk($url)) return null;   /* checked first, under the test server too */
     if (obTestOk() && (string) getenv('OA_SNS_CERT') !== '') return (string) @file_get_contents((string) getenv('OA_SNS_CERT')) ?: null;
-    if (!oaSnsHostOk($url) || !str_ends_with((string) parse_url($url, PHP_URL_PATH), '.pem')) return null;
     $f = oaData() . '/sns-certs/' . hash('sha256', $url) . '.pem';
     if (is_file($f)) return (string) file_get_contents($f);
     $pem = function_exists('oaSnsGet') ? oaSnsGet($url) : null;   /* only ses-events.php can fetch, and only from Amazon's SNS addresses */
     if (!is_string($pem) || !str_contains($pem, 'BEGIN CERTIFICATE')) return null;
-    @mkdir(dirname($f), 0700, true); @file_put_contents($f, $pem); return $pem;
+    @mkdir(dirname($f), 0700, true); @file_put_contents($f, $pem, LOCK_EX); @chmod($f, 0600); return $pem;
 }
 /** is this an SNS message from our topic, signed by Amazon? */
 function oaSnsVerify(array $m): bool {
@@ -163,7 +169,8 @@ function oaSnsVerify(array $m): bool {
     $keys = $type === 'Notification' ? ['Message', 'MessageId', 'Subject', 'Timestamp', 'TopicArn', 'Type']
         : (in_array($type, ['SubscriptionConfirmation', 'UnsubscribeConfirmation'], true) ? ['Message', 'MessageId', 'SubscribeURL', 'Timestamp', 'Token', 'TopicArn', 'Type'] : null);
     if (!$keys) return false;
-    $str = ''; foreach ($keys as $k) { if (!array_key_exists($k, $m)) { if ($k === 'Subject') continue; return false; } $str .= $k . "\n" . $m[$k] . "\n"; }
+    $str = ''; foreach ($keys as $k) { if (!isset($m[$k])) { if ($k === 'Subject') continue; return false; } if (!is_string($m[$k])) return false; $str .= $k . "\n" . $m[$k] . "\n"; }
+    foreach (['SigningCertURL', 'Signature'] as $k) if (!is_string($m[$k] ?? null)) return false;   /* every signed field is text (4 Dec 2026) */
     $pem = oaSnsCert((string) ($m['SigningCertURL'] ?? '')); if ($pem === null) return false;
     $sig = base64_decode((string) ($m['Signature'] ?? ''), true); if ($sig === false) return false;
     return openssl_verify($str, $sig, $pem, ((string) ($m['SignatureVersion'] ?? '1')) === '2' ? OPENSSL_ALGO_SHA256 : OPENSSL_ALGO_SHA1) === 1;

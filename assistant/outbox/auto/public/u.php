@@ -16,7 +16,10 @@ $page = function (string $title, string $body) use ($W): never {
 if (!$W) { http_response_code(404); $page('This link has expired', '<p>We could not read this unsubscribe link. Reply to the email and ask to be taken off the list, and we will do it by hand.</p>'); }
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     $mark = ['why' => 'unsubscribed (link)', 'src' => 'unsubscribe link', 'at' => obNow()];
-    $new = oaSupEdit((string) $W['id'], function (array &$S) use ($x, $mark): int { if (isset($S['ids'][$x[1]]) || isset($S['emails'][$x[2]])) return 0; $S['ids'][$x[1]] = $mark; $S['emails'][$x[2]] = $mark; return 1; });
+    $new = oaSupEdit((string) $W['id'], function (array &$S) use ($x, $mark): int {
+        /* the account and the address both go on, whichever is missing (4 Dec 2026): when the account was already there for another reason
+           (a bounce in the old system, say) the address was left off, so another account with the same address could still be emailed */
+        $n = 0; if (!isset($S['ids'][$x[1]])) { $S['ids'][$x[1]] = $mark; $n = 1; } if (!isset($S['emails'][$x[2]])) { $S['emails'][$x[2]] = $mark; $n = 1; } return $n; });
     if ($new) oaLog((string) $W['id'], ['by' => 'unsubscribe link', 'what' => 'one person unsubscribed']);
     $page('You are unsubscribed', '<p>You will not get these emails from ' . oaH(oaPublicName($W)) . ' again.</p>');
 }

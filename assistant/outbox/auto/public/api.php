@@ -22,7 +22,11 @@ if ($action === 'signin') {
     if (count($mine) >= 10) fail('Too many tries. Wait 15 minutes.', 429);
     $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($B['code'] ?? ''))); $hit = null;
     if (strlen($code) >= 12) foreach ((array) oaJ('users.json', ['users' => []])['users'] as $u) if (empty($u['disabled']) && password_verify($code, (string) ($u['code'] ?? ''))) { $hit = $u; break; }
-    if (!$hit) { $mine[] = $now; $T[$ip] = $mine; oaW('tries.json', $T); fail('That code did not work.', 401); }
+    if (!$hit) {
+        $mine[] = $now; $T[$ip] = $mine;
+        foreach ($T as $k => $v) if (!array_filter((array) $v, fn($t) => $t > $now - 900)) unset($T[$k]);   /* places not seen for 15 minutes are dropped (4 Dec 2026): the file only grew */
+        oaW('tries.json', $T); fail('That code did not work.', 401);
+    }
     $tok = bin2hex(random_bytes(24)); $S = oaJ('sessions.json', []); foreach ($S as $k => $s) if ((int) $s['last'] < $now - 30 * OB_DAY) unset($S[$k]);
     $S[hash('sha256', $tok)] = ['user' => $hit['id'], 'at' => $now, 'last' => $now]; oaW('sessions.json', $S);
     setcookie(oaCookie(), $tok, ['expires' => $now + 30 * OB_DAY, 'path' => OA_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);

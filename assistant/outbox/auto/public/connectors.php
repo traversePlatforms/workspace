@@ -49,6 +49,13 @@ function oaFactsClean(array $raw, string $source): array {
 /** keep a connector's facts for a workspace. Anyone the source says has unsubscribed, bounced or complained goes on the suppression list
  *  first (and stays there: a later "yes" in the source never takes them off). */
 function oaIngest(array $W, array $raw, string $source, bool $merge = false): array {
+    /* one at a time per workspace (4 Dec 2026): the 10-minute poll and the daily roster come from two timers, and both read people.json, add
+       to it and write it back; without the lock whichever wrote last threw the other's people away */
+    $d = oaData() . '/ws/' . $W['id']; if (!is_dir($d)) @mkdir($d, 0700, true);
+    $lk = @fopen($d . '/people.lock', 'c'); if ($lk) { @chmod($d . '/people.lock', 0600); flock($lk, LOCK_EX); }
+    try { return oaIngestLocked($W, $raw, $source, $merge); } finally { if ($lk) { flock($lk, LOCK_UN); fclose($lk); } }
+}
+function oaIngestLocked(array $W, array $raw, string $source, bool $merge): array {
     $F = oaFactsClean($raw, $source); $ws = (string) $W['id']; $roster = !empty($raw['roster']);
     if ($roster) {
         /* the daily ROSTER (1 Dec 2026): everyone the source has with an email who is opted in to marketing email, for the birthday, the

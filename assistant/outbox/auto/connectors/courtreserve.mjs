@@ -121,6 +121,22 @@ export function mapRoster({ members = [], lastVisit = new Map(), lastDues = new 
   return { day, roster: true, people, compare: [], suppress, suppressSms };
 }
 
+/**
+ * Every member, page by page, for the daily roster. $cr is the read-only GET helper. Throws when a page fails, comes back with nothing
+ * readable, or the whole read is empty (4 Dec 2026): an empty or cut-short answer is never the real roster, and sent on it would take
+ * marketing consent off everyone the last roster had.
+ */
+export async function rosterMembers(cr, rows) {
+  const members = [];
+  for (let p = 1, n = 1; p <= n && p <= 400; p++) {
+    const r = await cr('/api/v1/member/get', { pageSize: 100, pageNumber: p, includeMarketingConsent: true });
+    if (!r.ok || r.data == null) throw new Error('member/get page ' + p + ': ' + (r.ok ? 'nothing readable' : r.status));
+    n = r.data.TotalPages || 1; members.push(...rows(r.data));
+  }
+  if (!members.length) throw new Error('CourtReserve gave no members');
+  return members;
+}
+
 // ---------------------------------------------------------------- the command line
 const main = async () => {
   const args = process.argv.slice(2);
@@ -193,7 +209,7 @@ const main = async () => {
     // Streams to stdout for the server's ingest; nothing with a name or an address is written on this machine.
     if (!args.includes('--i-mean-it')) { console.error('refused: add --i-mean-it (the Patch rebuild, Matthew 1 Dec 2026: Peak is cancelling Patch).'); process.exit(3); }
     const { readStore } = await import(PULL_LIB);
-    const members = []; for (let p = 1, n = 1; p <= n && p <= 400; p++) { const r = await cr('/api/v1/member/get', { pageSize: 100, pageNumber: p, includeMarketingConsent: true }); if (!r.ok) { console.error('member/get', r.status); process.exit(1); } n = r.data?.TotalPages || 1; members.push(...rows(r.data)); }
+    let members; try { members = await rosterMembers(cr, rows); } catch (e) { console.error('roster: ' + e.message + '; nothing is sent on'); process.exit(1); }
     const lastVisit = new Map(), lastDues = new Map(), up = (M, id, t) => { if (id && t && (!M.has(id) || String(t) > M.get(id))) M.set(id, String(t)); };
     for (const r of readStore('courtreserve/checkins')) if (r.CheckInStatusName === 'Checked-In') up(lastVisit, r.OrganizationMemberId, r.CheckinDateTime);
     const tx = readStore('courtreserve/transactions');

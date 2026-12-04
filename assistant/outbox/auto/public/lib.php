@@ -128,17 +128,36 @@ function oaTz(array $W): DateTimeZone {   /* kept per zone name: the rules engin
     static $Z = []; $k = (string) $W['tz'];
     try { return $Z[$k] ??= new DateTimeZone($k); } catch (Throwable) { return $Z[$k] = new DateTimeZone('America/Denver'); }
 }
-function oaDay(array $W, ?int $ts = null): string { return (new DateTimeImmutable('@' . ($ts ?? obNow())))->setTimezone(oaTz($W))->format('Y-m-d'); }
+/* oaDay, oaAt, oaAddDays and oaQuiet remember their answers for the request (4 Dec 2026): on a club-sized roster (Peak: 12,700 people, 35
+   automations) the rules engine asked the same few thousand questions about a million times ("day 1 of the month", "9 am on that day"),
+   building a date object each time. The same question always has the same answer, so only the time taken changes. */
+function oaDay(array $W, ?int $ts = null): string {
+    static $M = []; $ts ??= obNow(); $k = $W['tz'] . '|' . $ts; if (isset($M[$k])) return $M[$k];
+    if (count($M) > 40000) $M = [];
+    return $M[$k] = (new DateTimeImmutable('@' . $ts))->setTimezone(oaTz($W))->format('Y-m-d');
+}
 /** a connector time ("2026-11-28T18:00:00", local to the workspace, or a number) -> unix time */
 function oaTs(array $W, $v): ?int {
     if ($v === null || $v === '') return null; if (is_int($v) || (is_string($v) && ctype_digit($v))) return (int) $v;
     try { return (new DateTimeImmutable((string) $v, oaTz($W)))->getTimestamp(); } catch (Throwable) { return null; }
 }
-function oaAt(array $W, string $day, int $hour): int { return (new DateTimeImmutable($day . ' ' . sprintf('%02d', max(0, min(23, $hour))) . ':00:00', oaTz($W)))->getTimestamp(); }
-function oaAddDays(string $day, int $n): string { return (new DateTimeImmutable($day . ' 12:00:00', new DateTimeZone('UTC')))->modify(($n >= 0 ? '+' : '') . $n . ' days')->format('Y-m-d'); }
+function oaAt(array $W, string $day, int $hour): int {
+    static $M = []; $k = $W['tz'] . '|' . $day . '|' . $hour; if (isset($M[$k])) return $M[$k];
+    if (count($M) > 40000) $M = [];
+    return $M[$k] = (new DateTimeImmutable($day . ' ' . sprintf('%02d', max(0, min(23, $hour))) . ':00:00', oaTz($W)))->getTimestamp();
+}
+function oaAddDays(string $day, int $n): string {
+    static $M = []; $k = $day . '|' . $n; if (isset($M[$k])) return $M[$k];
+    if (count($M) > 40000) $M = [];
+    return $M[$k] = (new DateTimeImmutable($day . ' 12:00:00', new DateTimeZone('UTC')))->modify(($n >= 0 ? '+' : '') . $n . ' days')->format('Y-m-d');
+}
 /** quiet hours: an email due inside them waits until quietTo (the next morning if it was due in the evening) */
 function oaQuiet(array $W, int $ts): int {
     $R = $W['rules']; $from = (int) $R['quietFrom']; $to = (int) $R['quietTo']; if ($from === $to) return $ts;
+    static $M = []; $k = $W['tz'] . '|' . $from . '|' . $to . '|' . $ts; if (isset($M[$k])) return $M[$k]; if (count($M) > 40000) $M = [];
+    return $M[$k] = oaQuietAt($W, $ts, $from, $to);
+}
+function oaQuietAt(array $W, int $ts, int $from, int $to): int {
     $d = (new DateTimeImmutable('@' . $ts))->setTimezone(oaTz($W)); $h = (int) $d->format('G'); $day = $d->format('Y-m-d');
     $inQuiet = $from > $to ? ($h >= $from || $h < $to) : ($h >= $from && $h < $to);
     if (!$inQuiet) return $ts;

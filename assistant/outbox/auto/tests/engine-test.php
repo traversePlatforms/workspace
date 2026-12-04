@@ -190,6 +190,21 @@ file_put_contents($sf, $keep); t(oaSupOk('club') && oaSupOk('nobody-yet'), 'a go
 for ($i = 0; $i < 12; $i++) $procs[] = proc_open([PHP_BINARY, '-r', 'require $argv[1]; time_sleep_until((float) $argv[3]); oaSupAdd("race", ["m" . $argv[2]], ["r" . $argv[2] . "@example.com"], "test", "race");', '--', $argv[1], (string) $i, $go], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp, null, getenv() + ['OA_DATA' => oaData()]);
 foreach ($procs as $pr) proc_close($pr);
 $rs = oaSup('race'); t(count($rs['ids']) === 12 && count($rs['emails']) === 12, 'twelve suppression saves at once: all twelve are kept (' . count($rs['ids']) . ' ids, ' . count($rs['emails']) . ' addresses)');
+/* 4 Dec 2026: the same for people.json: the 10-minute poll and the daily roster come from two timers and both add to it */
+$WR = oaWsDefaults(['id' => 'race2', 'name' => 'Race', 'on' => true, 'connector' => ['type' => 'courtreserve']]); oaWsSave($WR);
+$procs = []; $go = (string) (microtime(true) + 1.2);
+for ($i = 0; $i < 12; $i++) $procs[] = proc_open([PHP_BINARY, '-r', 'require $argv[1]; time_sleep_until((float) $argv[3]); $p = []; for ($k = 0; $k < 400; $k++) $p[] = ["id" => "r" . $argv[2] . "-" . $k, "email" => "r" . $argv[2] . "-" . $k . "@example.com", "first_name" => "Made Up", "email_ok" => true]; oaIngest(oaWs("race2"), ["people" => $p], "courtreserve", true);', '--', $argv[1], (string) $i, $go], [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pp, null, getenv() + ['OA_DATA' => oaData()]);
+foreach ($procs as $pr) proc_close($pr);
+$rp = count((array) (oaJ('ws/race2/people.json', [])['people'] ?? [])); t($rp === 4800, 'twelve connector runs at once (400 people each): everyone is kept (' . $rp . ' of 4800)');
+foreach (glob(oaData() . '/ws/race2/*') ?: [] as $f) @unlink($f); @rmdir(oaData() . '/ws/race2');   /* gone again: later checks count the workspaces */
+/* 4 Dec 2026: the date helpers remember their answers; a remembered answer is the same as a fresh one, across zones and a clock change */
+$WU = oaWsDefaults(['id' => 'x', 'tz' => 'UTC']); $same = true;
+foreach ([$W, $WU] as $wz) foreach (['2026-03-07', '2026-03-08', '2026-11-01', '2026-11-17', '2026-12-31'] as $dd) foreach ([0, 2, 9, 23] as $hh) {
+    $fresh = (new DateTimeImmutable($dd . ' ' . sprintf('%02d', $hh) . ':00:00', new DateTimeZone($wz['tz'])))->getTimestamp();
+    for ($k = 0; $k < 2; $k++) $same = $same && oaAt($wz, $dd, $hh) === $fresh && oaDay($wz, $fresh) === (new DateTimeImmutable('@' . $fresh))->setTimezone(new DateTimeZone($wz['tz']))->format('Y-m-d')
+        && oaAddDays($dd, 1) === (new DateTimeImmutable($dd . ' 12:00:00', new DateTimeZone('UTC')))->modify('+1 days')->format('Y-m-d') && oaQuiet($wz, $fresh) === oaQuietAt($wz, $fresh, (int) $wz['rules']['quietFrom'], (int) $wz['rules']['quietTo']);
+}
+t($same && oaDay($W, 1) !== oaDay($WU, 1) && oaAt($W, '2026-11-17', 9) !== oaAt($WU, '2026-11-17', 9), 'remembered dates: the same answers as fresh ones, asked twice, kept apart per time zone');
 /* ---- 1 Dec 2026, the Patch rebuild: per-plan welcomes, the birthday spread, the lapsed-member win-back, the do-not-contact import,
    the request memo and oaWeekAll. Made-up people only. */
 $pw = fn(string $id, string $plan, array $x = []) => $p($id, $x + ['plan' => ['name' => $plan, 'paid' => true, 'start' => $y . 'T15:00:00']]);
@@ -367,6 +382,16 @@ $bad = $m1; $bad['Message'] = str_replace('Gone@', 'Other@', $bad['Message']); t
 t(!oaSnsVerify($sns($hard, 'Notification', 'arn:aws:sns:us-east-2:999999999999:someone-else')), 'a message from another topic is refused');
 $m2 = $m1; $m2['SigningCertURL'] = 'https://evil.example.com/x.pem'; putenv('OA_SNS_CERT='); t(!oaSnsVerify($m2), 'a certificate not on Amazon\'s SNS address is refused'); putenv('OA_SNS_CERT=' . oaData() . '/sns.pem');
 t(oaSnsVerify($sns([], 'SubscriptionConfirmation')), 'the subscription confirmation is checked the same way');
+/* 4 Dec 2026: the certificate's address is checked before anything is fetched or kept, and every signed field must be text */
+foreach (['https://sns.us-east-2.amazonaws.com/SimpleNotificationService-0123456789abcdef.pem?x=1' => 'with a ?query (one certificate under endless addresses)', 'https://sns.us-east-2.amazonaws.com@evil.example.com/x.pem' => 'with Amazon\'s name before an @',
+    'https://sns.us-east-2.amazonaws.com:8443/x.pem' => 'on an odd port', 'http://sns.us-east-2.amazonaws.com/x.pem' => 'over plain http', 'https://sns.us-east-2.amazonaws.com.evil.example.com/x.pem' => 'on a look-alike host',
+    'https://sns.us-east-2.amazonaws.com/a/../x.pem' => 'with folders in the path', "https://sns.us-east-2.amazonaws.com/x.pem\n" => 'with a line break', 'https://sns.us-east-2.amazonaws.com/x.txt' => 'that is not a .pem'] as $u => $w) {
+    $mx = $m1; $mx['SigningCertURL'] = $u; t(!oaSnsCertUrlOk($u) && !oaSnsVerify($mx), 'a certificate address ' . $w . ' is refused');
+}
+t(oaSnsCertUrlOk('https://sns.us-east-2.amazonaws.com/SimpleNotificationService-9c6465fa7f48f5cacd23014631ec1136.pem') && oaSnsHostOk('https://sns.us-east-2.amazonaws.com/?Action=ConfirmSubscription&TopicArn=x&Token=t'), 'Amazon\'s own certificate and subscribe addresses pass');
+t(!oaSnsHostOk('https://user:pw@sns.us-east-2.amazonaws.com/?Action=ConfirmSubscription') && !oaSnsHostOk('https://sns.us-east-2.amazonaws.com.evil.example.com/?Action=ConfirmSubscription'), 'a subscribe link anywhere else is refused');
+$mx = $m1; $mx['Message'] = ['x']; t(!oaSnsVerify($mx), 'a message whose signed field is not text is refused');
+$mx = $m1; $mx['Signature'] = ['x']; t(!oaSnsVerify($mx), 'a signature that is not text is refused');
 $r = oaSesEvent(json_decode($m1['Message'], true));
 t($r['kind'] === 'bounce' && $r['added'] === 1 && $r['ws'] === ['club'] && oaSupWhy(oaSup('club'), ['id' => 'x', 'email' => 'gone@example.com']) !== null, 'a hard bounce puts the address on that workspace\'s suppression list (any case)');
 t(oaSesEvent($hard)['added'] === 0, 'the same bounce again adds nothing');
