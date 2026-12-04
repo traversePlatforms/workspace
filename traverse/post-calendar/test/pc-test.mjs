@@ -1021,6 +1021,15 @@ console.log('card words, notices, the watcher never silent, the deadline guard (
   /* a post moved to a new time inside the window alerts again; nothing was approved by any of this */
   await A.call('edit', { id: PDu, ...dz(2 * 3600) }); w = await watch('claude-silent.sh');
   ok(alerts().filter((l) => l.includes(PDu)).length === 2, 'moved to a new time: one more alert');
+  /* 4 Dec: an alert that does not go through is kept and sent on a later run, not written off as sent */
+  const alertOk = readFileSync(join(T, 'alert.sh'), 'utf8'); writeFileSync(join(T, 'alert.sh'), '#!/bin/bash\nexit 1\n');
+  await A.call('edit', { id: PDu, ...dz(5 * 3600) }); w = await watch('claude-silent.sh');
+  ok(alerts().filter((l) => l.includes(PDu)).length === 2 && readFileSync(join(WD, 'alerts-unsent.txt'), 'utf8').includes(PDu) && /ALERT TO MATTHEW FAILED/.test(readFileSync(join(WD, 'watch.log'), 'utf8')), 'an alert that fails is kept in alerts-unsent.txt');
+  w = await watch('claude-silent.sh');
+  ok(readFileSync(join(WD, 'alerts-unsent.txt'), 'utf8').split('\n').filter((l) => l.includes(PDu)).length === 1, 'still failing: kept once, not piling up');
+  writeFileSync(join(T, 'alert.sh'), alertOk); w = await watch('claude-silent.sh');
+  ok(alerts().filter((l) => l.includes(PDu)).length === 3 && !existsSync(join(WD, 'alerts-unsent.txt')), 'the alert goes on the next run that can send it, once');
+  w = await watch('claude-silent.sh'); ok(alerts().filter((l) => l.includes(PDu)).length === 3, 'and not again after that');
   ok(![PN, TP, TB, TQ, PW, PX, PDu, PDc].some((id) => state().posts[id].status === 'approved'), 'none of these posts was approved by the helper or the tools');
 }
 

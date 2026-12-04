@@ -26,11 +26,20 @@ say() { echo "$(date '+%F %T') $*" >> "$LOG"; }
 mkdir "$B/lock" 2>/dev/null || { [ -n "$(find "$B/lock" -maxdepth 0 -mmin +40 2>/dev/null)" ] && rmdir "$B/lock" && mkdir "$B/lock" || exit 0; }
 trap 'rmdir "$B/lock" 2>/dev/null' EXIT
 PC=(node traverse/post-calendar/tools/pc.mjs)
-# tell Matthew now (his J.A.R.V.I.S. "needs you"); the alert is logged either way
+# tell Matthew now (his J.A.R.V.I.S. "needs you"); the alert is logged either way. 4 Dec: an alert that did not go through is kept in
+# alerts-unsent.txt and sent again at the start of the next runs (before, a failed alert was written off as sent: silent again)
+UNSENT="$B/alerts-unsent.txt"
+send_alert() { if [ -n "${POSTREQ_ALERT:-}" ]; then $POSTREQ_ALERT "$1" >> "$LOG" 2>&1 < /dev/null; else bash "$REPO/assistant/jarvis/tools/jarvis-status.sh" needs "$1" >> "$LOG" 2>&1 < /dev/null; fi; }
 alert() {
-  if [ -n "${POSTREQ_ALERT:-}" ]; then $POSTREQ_ALERT "$1" >> "$LOG" 2>&1 < /dev/null; else bash "$REPO/assistant/jarvis/tools/jarvis-status.sh" needs "$1" >> "$LOG" 2>&1 < /dev/null; fi \
-    && say "alerted Matthew: $1" || say "ALERT TO MATTHEW FAILED: $1"
+  if send_alert "$1"; then say "alerted Matthew: $1"; return 0; fi
+  say "ALERT TO MATTHEW FAILED (kept, sent again next run): $1"; printf '%s\n' "$(printf '%s' "$1" | tr '\n' ' ')" >> "$UNSENT"; return 1
 }
+[ -s "$UNSENT.now" ] && cat "$UNSENT.now" >> "$UNSENT"   # a run that stopped mid-way: better twice than never
+if [ -s "$UNSENT" ]; then
+  mv "$UNSENT" "$UNSENT.now"
+  while IFS= read -r MSG; do [ -n "$MSG" ] && alert "$MSG"; done < "$UNSENT.now"
+  rm -f "$UNSENT.now"
+fi
 # a request that can't be answered: Matthew alerted, Jen told on the post, needs-person.txt (args: post, request, reason for Matthew, words for Jen)
 stuck() {
   local pid="$1" rid="$2" why="$3" jen="$4" ask when
