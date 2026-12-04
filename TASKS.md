@@ -897,6 +897,8 @@ possible, and right now nobody could list those accounts from memory. That's X-1
 
 ## Surge
 
+- [ ] **SG-11 — Surge posting from next week (Matthew, 3 Dec: "I want to start posting next week on our normal schedule").** State checked 3 Dec: LinkedIn CONNECTED (Surge Inc, since 21 Nov; token renews itself to Nov 2027). Facebook CONNECTED to The Surge Team Page (3 Dec) but Surge fb,ig are still ON HOLD. Instagram NOT connected: no Instagram account is linked to The Surge Team Facebook Page. To do: (1) Matthew (or whoever is admin on both) links Surge's Instagram to The Surge Team Page in Meta (Page settings > Linked accounts > Instagram, or Meta Business Suite), then reruns `bash ~/main/traverse/ops/surge-page-token-save.sh` and Instagram is added; (2) Matthew's word to lift the hold (`runner.php unhold surge fb,ig`); (3) confirm the "normal schedule" days/times and which of the 24 held Surge drafts still fit (toy-drive ones from Nov are stale); Claude drafts the rest from the voice specs + RESTRICTED.md; (4) Matthew approves each post (scheduling = publishing).
+
 - [x] **SG-1 — Site edits from Brandon's and Lance's evaluations.** **DONE (ticked 6 Nov): the office review (29 Sep) went in 5 Oct; Lance's round 2 (3 Nov) and the full audit against it went in 4 Nov (39067f08, 110aabd4), including "Out the mud" becoming "Promoted from within." All on staging; launch still needs Matthew's go.** **Blocked on you sending me
       their notes** — I don't have them. Also note staging is two commits behind local, so
       re-bundle before anyone reviews anything.
