@@ -2418,13 +2418,14 @@ try {
       const used = new Set(FREE.map((x) => x.id)), C5 = (await b('data')).sponsor.recs.find((x) => !used.has(x.id) && !LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner && !x.next && !(x.people || []).some((p) => p.email));
       await b('contact', { world: 'sponsor', id: C5.id, name: 'Blake Test', role: 'Owner', email: 'blake.test@example.com' });
       const d5 = (await b('dealsave', { id: C5.id, cu: [{ name: 'Sponsorship', amount: 3000, per: 'month' }], months: 24, plan: 'monthly', start: '2026-12-03', deposit: false })).did;
+      const d28 = (d, k) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + 28 * k); return x.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' }); };   /* 4 Dec: every 28 days after the deposit */
       const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' }), todayL = new Date(today + 'T12:00:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
       ok((await b('dealpaid', { did: d5, amount: 1500, how: 'card', day: today })).ok, 'the $1,500 deposit is recorded (Paid another way)');
       const F5 = { legal_name: 'Test Hormone Health LLC', address: '1 Union Blvd\nColorado Springs, CO 80920', signer_name: 'Blake Test', signer_title: 'Owner', email: 'blake.test@example.com', phone: '720-555-0111', billing_email: 'ap@hormone.example', website: '' };
       P = await b('ctprep', { did: d5, fields: F5 });
       const want5 = ['Contact: Peak Partnerships, partnerships@peakpickleball.us, (719) 377-4725.', 'Sponsor: Test Hormone Health LLC, 1 Union Blvd, Colorado Springs, CO 80920 ("Sponsor").', 'Starts December 3, 2026 and runs 24 months, to November 30, 2028 (the "Term").',
         '- Sponsorship fee: $3,000 per month, $72,000 in total for the Term.', '- First payment: $3,000 for the first month (December 2026), in two parts: a $1,500 deposit, paid on ' + todayL + ', and the remaining $1,500, which Peak invoices once this agreement is signed.',
-        '- After that: each monthly payment of $3,000 is due on the 1st of the month, starting January 1, 2027 (23 payments).',
+        '- After that: each payment of $3,000 is due every 28 days after the deposit taken on ' + todayL + ', starting ' + d28(today, 1) + ' (23 payments, the last on ' + d28(today, 23) + ').',
         'The Peak Pickleball Sponsorship Terms dated 3 December 2026 are part of this agreement. Read or print them at links.peakpickleball.us/t/k5zget. If anything on this page differs from the Terms, this page wins.'];
       ok(P.ok && P.block === '' && want5.every((w) => P.text.includes(w)) && !/\{[a-z_.]+\}/.test(P.text) && !/Matthew/.test(P.text), 'the agreement filled from the deal: Peak Partnerships as Peak’s contact, the term to its end, the fee, the deposit in and the rest invoiced on signing, the payments after, the Terms sentence' + want5.filter((w) => !P.text.includes(w)).map((w) => ' MISSING ' + w).join(''));
       r = await b('ctsend', { did: d5, v: 1, fields: F5 }); const cid5 = r.cid, link5 = (mimeParts(GM.sent[GM.sent.length - 1]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
@@ -2644,8 +2645,18 @@ try {
         z = await asM('cttplsave', { text: cur.text + '\nACH test line.' }); ok(z.code === 3 && /--go/.test(z.out), 'changing the agreement without his words: refused');
         z = await asM('cttplsave', { text: cur.text + '\nACH test line.' }, ['--go', 'add the ACH line']); const C1 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')); const nt = C1.tpl[C1.tpl.length - 1];
         ok(z.code === 0 && C1.tpl.length === n0 + 1 && nt.by === 'Matthew Sharpe' && nt.go && nt.go.words === 'add the ACH line' && nt.go.via === 'J.A.R.V.I.S.' && readFileSync(join(LD, 'deals', 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ct-template"/.test(l) && /"go":"add the ACH line"/.test(l)), 'with his words: a new version of the agreement, his words kept on it and in the deals log');
+        z = await asM('ctretpl', { cid: cj.cid }); ok(z.code === 3 && /--go/.test(z.out), 'moving an open link to the newest agreement without his words: refused');
+        z = await asM('ctretpl', { cid: cj.cid }, ['--go', 'add the new adjustments into his link']); const C2 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cj.cid];
+        ok(z.code === 0 && C2.tv === nt.v && C2.retpl && C2.retpl[0].go === 'add the new adjustments into his link' && GM.sent.length === gw + 1, 'with his words: the open link uses the newest agreement, same link, no email; his words kept');
+        ok((await b('ctretpl', { cid: cj.cid }))._status === 403, 'a seller cannot');
         ok(z.code === 0 && (await asM('cttplsave', { text: cur.text }, ['--go', 'put it back'])).code === 0, 'and back again'); }
       const zs = await new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'ctsend', '--go', 'send it now'], { env }, (e, so) => rs({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify({ did: didJ, v: ver, fields: F })); }); ok(zs.code === 3, 'never as a seller, words or not');
+      { const pd = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ];   /* 4 Dec night: his test proposals with a payment on them, removed on his words */
+        if (!(pd.pays || []).some((p) => p.amount > 0)) await asM('dealpaid', { did: didJ, amount: '100', how: 'other', day: '2026-12-04' });
+        ok((await b('dealdel', { did: didJ })).error === 'A proposal with a payment on it stays.', 'a proposal with a payment on it stays (on the page)');
+        z = await asM('dealdel', { did: didJ }); ok(z.code === 3 && /--go/.test(z.out), 'J.A.R.V.I.S. removing it without his words: refused');
+        z = await asM('dealdel', { did: didJ }, ['--go', 'remove the two test proposals']); const od = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ];
+        ok(z.code === 0 && od.off && od.off.go === 'remove the two test proposals' && od.off.via === 'J.A.R.V.I.S.', 'with his words: hidden (not deleted), his words kept'); }
       await b('dealdel', { did: didJ }).catch(() => {}); }
     for (const dd of [did, didB, didC]) await b('dealdel', { did: dd }).catch(() => {});
     await a('del', { id: co });
@@ -3284,7 +3295,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.10' && old !== pg, 'the build stamp is 2026-12-04.10 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.12' && old !== pg, 'the build stamp is 2026-12-04.12 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

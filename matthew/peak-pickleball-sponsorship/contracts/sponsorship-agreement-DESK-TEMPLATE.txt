@@ -18,7 +18,7 @@ Starts {start_date} and runs {term}, to {end_date} (the "Term").
 - Sponsorship fee: {fee}, {total} in total for the Term.
 - First payment: {first_payment_terms}.
 - After that: {next_payments}.
-- Payments after the first are made by ACH autopay through Peak's QuickBooks (Peak sends a secure link to set it up; we never ask for bank details by email). Paying by card is fine too.
+- ACH authorization: By signing, Sponsor authorizes Peak to debit Sponsor's bank account by ACH for each payment listed above, on or after its due date, once Sponsor sets up autopay through the secure QuickBooks link Peak sends (Peak never asks for bank details by email). This authorization lasts until every payment under this agreement is made. Sponsor can cancel it by emailing partnerships@peakpickleball.us at least 3 business days before a payment date. Cancelling autopay doesn't cancel the payments owed under this agreement. Paying by card is fine too.
 
 4. Signs
 If signage is part of the sponsorship, Peak chooses where Sponsor's signs go. Peak orders the signs from its sign vendor and pays the vendor, then invoices Sponsor the actual cost, with no markup. Peak will share the cost with Sponsor before ordering.

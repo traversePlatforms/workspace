@@ -394,8 +394,13 @@ function ctVals(array $D, array $ver, array $f, array $conf, int $when, array $c
     $rest = array_slice((array) $ver['schedule'], 1);
     if (!$rest) $v['next_payments'] = 'nothing more is due';
     elseif (count($rest) === 1) $v['next_payments'] = 'the balance of ' . ctMoney((int) $rest[0]['amount']) . ' is due on ' . ctDay((string) $rest[0]['date']);
+    elseif ($plan !== 'quarterly') {   /* 4 Dec 2026 (Matthew, Brandon): every 28 days after the deposit is taken, not the 1st of the month */
+        $each = (int) $rest[0]['amount']; $last = (int) end($rest)['amount']; $n = count($rest); $tail = $last !== $each ? ', the last one ' . ctMoney($last) : '';
+        if ($P) { $d0 = okDay((string) ($P[0]['day'] ?? '')) ? (string) $P[0]['day'] : date('Y-m-d', (int) $P[0]['at']); $at = fn(int $k) => ctDay(date('Y-m-d', (int) strtotime($d0 . ' +' . (28 * $k) . ' days')));
+            $v['next_payments'] = 'each payment of ' . ctMoney($each) . ' is due every 28 days after the deposit taken on ' . ctDay($d0) . ', starting ' . $at(1) . ' (' . $n . ' payments' . $tail . ', the last on ' . $at($n) . ')'; }
+        else $v['next_payments'] = 'each payment of ' . ctMoney($each) . ' is due every 28 days after the first payment (' . $n . ' payments' . $tail . ')'; }
     else { $each = (int) $rest[0]['amount']; $last = (int) end($rest)['amount'];
-        $v['next_payments'] = 'each ' . ($plan === 'quarterly' ? 'quarterly' : 'monthly') . ' payment of ' . ctMoney($each) . ' is due on the 1st of the ' . ($plan === 'quarterly' ? 'month, every three months' : 'month') . ', starting ' . ctDay((string) $rest[0]['date'])
+        $v['next_payments'] = 'each quarterly payment of ' . ctMoney($each) . ' is due on the 1st of the month, every three months, starting ' . ctDay((string) $rest[0]['date'])
             . ' (' . count($rest) . ' payments' . ($last !== $each ? ', the last one ' . ctMoney($last) : '') . ')'; }
     $t = ctTermsOf($c, $conf); $v['terms_date'] = (string) $t['date']; $v['terms_url'] = (string) $t['url'];
     return $v;
@@ -495,6 +500,21 @@ function ctSend(array $b, string $me): array {
         if (empty($mx['ok'])) { $A['c'][$cid]['state'] = 'void'; $A['c'][$cid]['void'] = ['by' => 'the desk', 'at' => ctNow(), 'why' => 'the email was not sent']; } ctSave($A); });
     if (empty($mx['ok'])) return ['error' => (string) ($mx['error'] ?? 'It did not send.'), 'code' => 409];
     return ['ok' => true, 'cid' => $cid, 'state' => (string) ($mx['state'] ?? ''), 'why' => (string) ($mx['why'] ?? ''), 'to' => $to, 'voided' => (int) $res['voided']];
+}
+/** Use the newest agreement: an open link (sent, not yet signed) shows the current wording from now on, same link, no email (4 Dec 2026, Matthew:
+    "Are we able to add the new adjustments into his link before he signs?"). Kept on the contract and in the deals log. */
+function ctReTpl(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $A = ctAll(); $cid = (string) ($b['cid'] ?? ''); $c = $A['c'][$cid] ?? null; if (!$c) return ['error' => 'No such contract.', 'code' => 404];
+        if (ctState($c) !== 'sent') return ['error' => 'Only a link that is still open (sent, not signed, not expired) can take the newest agreement.', 'code' => 409];
+        $tpl = ctTpl($A); if ($tpl['placeholder']) return ['error' => CT_WAIT, 'code' => 409];
+        if ((int) $c['tv'] === (int) $tpl['v']) return ['ok' => true, 'tv' => (int) $tpl['v'], 'same' => true];
+        $from = (int) $c['tv']; $A['c'][$cid]['tv'] = (int) $tpl['v'];
+        $A['c'][$cid]['retpl'][] = ['from' => $from, 'to' => (int) $tpl['v'], 'by' => $me, 'at' => ctNow()] + (defined('DESK_GO') ? ['go' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : ''] : []);
+        if (!ctSave($A)) return ['error' => 'Not saved.', 'code' => 500];
+        dlLog(['t' => 'ct-retpl', 'cid' => $cid, 'did' => $c['did'], 'from' => $from, 'to' => (int) $tpl['v'], 'by' => $me] + (defined('DESK_GO') ? ['via' => defined('DESK_VIA') ? DESK_VIA : '', 'go' => DESK_GO] : []));
+        return ['ok' => true, 'tv' => (int) $tpl['v'], 'from' => $from];
+    });
 }
 function ctVoid(array $b, string $me): array {
     return dlLock(function () use ($b, $me) {
@@ -829,7 +849,7 @@ function ctStream(string $path, string $base): void {
 
 /* ---- the actions (desk.php handleIn sends ct* here; the role checks are here) ---- */
 const CT_SELLER = ['ctprep', 'ctsend', 'ctvoid', 'ctpost', 'ctdealpost'];
-const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread', 'ctadopt'];
+const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread', 'ctadopt', 'ctretpl'];
 function ctAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Contracts are for the sellers and admins.', 403);
     if ($action === 'ctfile') { ctFileOut((string) ($_GET['cid'] ?? ''), (string) ($_GET['k'] ?? 'pdf')); }
@@ -840,10 +860,10 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
     if (defined('DESK_VIA') && !$look) {   /* 4 Dec 2026: as Matthew, the welcome marked outside, and the welcome or a contract sent on his words for that send */
         $outside = $action === 'ctdealpost' && !empty($body['outside']);
-        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
+        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
     }
     $x = match ($action) {
-        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
+        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctretpl' => ctReTpl($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
         'ctset' => ctSetSave($body, $ME), 'cttplsave' => ctTplSave($body, $ME), 'cttplread' => ctTplRead($body), 'ctadopt' => ctAdoptAsk($ME),
         default => ['error' => 'Unknown action.', 'code' => 404] };
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));

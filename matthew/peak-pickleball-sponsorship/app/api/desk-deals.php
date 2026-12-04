@@ -239,9 +239,9 @@ function dlRemove(array $b, string $me): array {
     return dlLock(function () use ($b, $me) {
         $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D) return ['error' => 'No such proposal.', 'code' => 404];
         if (!empty($D['signed'])) return ['error' => 'A signed proposal stays.', 'code' => 409];
-        if (dlMoneyIn($D) && empty($b['back'])) return ['error' => 'A proposal with a payment on it stays.', 'code' => 409];
-        $D['off'] = empty($b['back']) ? ['by' => $me, 'at' => time()] : null; if (!$D['off']) unset($D['off']);
-        $all['deals'][$did] = $D; dlW('deals.json', $all); dlLog(['t' => empty($b['back']) ? 'remove' : 'back', 'did' => $did, 'by' => $me]); return ['ok' => true];
+        if (dlMoneyIn($D) && empty($b['back']) && !defined('DESK_GO')) return ['error' => 'A proposal with a payment on it stays.', 'code' => 409];   /* 4 Dec night: except on Matthew's own words through J.A.R.V.I.S. (his test proposals); hidden, never deleted */
+        $D['off'] = empty($b['back']) ? ['by' => $me, 'at' => time()] + (defined('DESK_GO') ? ['go' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : ''] : []) : null; if (!$D['off']) unset($D['off']);
+        $all['deals'][$did] = $D; dlW('deals.json', $all); dlLog(['t' => empty($b['back']) ? 'remove' : 'back', 'did' => $did, 'by' => $me] + (defined('DESK_GO') ? ['via' => defined('DESK_VIA') ? DESK_VIA : '', 'go' => DESK_GO] : [])); return ['ok' => true];
     });
 }
 

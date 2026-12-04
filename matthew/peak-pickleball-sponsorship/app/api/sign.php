@@ -163,7 +163,8 @@ function ctSumHtml(callable $h, array $D, array $v): string {
     $o = $P ? $box(ctMoney($in), 'deposit taken ' . $day(end($P))) : $box(ctMoney((int) $v['totals']['first']), 'first payment, invoiced once signed');
     $rest = array_slice((array) $v['schedule'], 1);
     if (count($rest) === 1) $o .= $box(ctMoney((int) $rest[0]['amount']), 'due ' . ctDay((string) $rest[0]['date']));
-    elseif ($rest) $o .= $box(ctMoney((int) $rest[0]['amount']), ($v['plan'] === 'quarterly' ? 'a quarter' : 'a month') . ' from ' . ctDay((string) $rest[0]['date']));
+    elseif ($rest && $v['plan'] === 'quarterly') $o .= $box(ctMoney((int) $rest[0]['amount']), 'a quarter from ' . ctDay((string) $rest[0]['date']));
+    elseif ($rest) $o .= $box(ctMoney((int) $rest[0]['amount']), $P ? 'every 28 days from ' . ctDay(date('Y-m-d', (int) strtotime((okDay((string) ($P[0]['day'] ?? '')) ? (string) $P[0]['day'] : date('Y-m-d', (int) $P[0]['at'])) . ' +28 days'))) : 'every 28 days after the first payment');   /* 4 Dec: every 28 days after the deposit */
     return '<div class="sum">' . $o . '</div>';
 }
 
