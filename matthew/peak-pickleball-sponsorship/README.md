@@ -266,6 +266,12 @@ billboard, chamber, and since 4 Dec **news**, In local business news), Hot/Warm 
   their source), one note by "Looked up automatically" (what was found, or "the look-up found nothing"), her note as her own card note,
   the website read saved to scans.json, and no second after-adding look-up queued. **Reject** takes a note beside the reason, kept on the
   item and the remembered name; admins see the last 50 rejections under the list (`sglist` `rejectedList`).
+- **The look (BUILD 2026-12-04.4).** Matthew, 4 Dec: "it all kind of just blends and I need it digestible for claire". Page only: each find
+  its own card (two columns on a computer, one on a phone), the name big, the kind and "Hot if kept" as chips (a red edge on Hot cards),
+  each sighting as a tinted line (where, the day, open, the headline), Why and the website guess on their own lines, "Already on the desk
+  as X" as an amber notice, Keep and Reject at the bottom of every card; a look-up running shows as a blue strip on the card. One short
+  line and the count ("8 waiting · 3 Hot if kept") replace the long paragraph. The Keep sheet's state is coloured (blue looking up, green
+  found, amber nothing found) and the extra finds sit in an "Also found" panel. Screens: `reviews/2026-12-04-suggested-facelift/`.
 
 ## Hiring: candidates and their interviews (built 2026-12-01)
 

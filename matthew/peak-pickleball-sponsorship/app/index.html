@@ -450,7 +450,43 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dsigbox img{max-width:340px;max-height:130px;display:block;border-bottom:1px solid #999;margin-bottom:6px;background:#fff}
 .dwaits{border-color:var(--warn);margin-bottom:12px}.dwaits h3{color:var(--warn)}.dwaits .nrow{flex-wrap:wrap}
 .seensec .seenrow{font-size:13.5px;margin:4px 0;line-height:1.45}.seensec .seenrow small{color:var(--soft)}.seensec .seenform{margin-top:8px}.seensec .seenform .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.sgbox .sgwhy{font-size:13px;margin:0 0 8px}.sgrow{border-top:1px solid var(--line);padding:10px 0}.sgrow:first-child{border-top:0}.sgtop{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sgname{font-size:15px}.sgrow .seenrow{font-size:13.5px;margin:3px 0;line-height:1.45}.sgrow .seenrow small,.sgline{color:var(--soft);font-size:13px}.sgline{margin:3px 0}.sgdesk{color:var(--ink)}.sgbtns{margin-top:6px;gap:8px}.sgrej{margin-top:6px}.sgmore{margin-top:8px}.sglk{color:var(--acc)}.sgstate{font-size:13.5px;margin:0 0 10px;padding:8px 10px;border-radius:9px;border:1px solid var(--line)}.sgstate.busy{color:var(--soft)}.sgstate.ok{border-color:color-mix(in srgb,var(--acc) 45%,var(--line))}.sgfound .sgline{overflow-wrap:anywhere}.sgsheet .sgbtns{flex-wrap:wrap;align-items:center}.sgrejhist{margin-top:10px;font-size:13px}.sgrejhist summary{cursor:pointer;color:var(--soft)}.sgrejnote{white-space:pre-wrap;margin:2px 0 4px;color:var(--ink)}
+/* Suggested (4 Dec night facelift, Matthew: "it all kind of just blends"): each find its own card, two columns on a computer, one on a phone */
+.sgbox{--sgc:color-mix(in srgb,var(--ink) 5%,var(--card));--sgb:color-mix(in srgb,var(--ink) 15%,var(--card))}
+:root[data-theme="light"] .sgbox{--sgc:#fff;--sgb:#d5d8dc}
+.sgbox>.tbody{padding:14px 16px 16px}@media (max-width:640px){.sgbox>.tbody{padding:12px 10px 14px}}
+.sgintro{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px}.sgbox .sgwhy{font-size:14px;margin:0;color:var(--soft)}
+.sgsum{font:700 12.5px var(--sans);padding:3px 10px;border-radius:999px;background:var(--t,var(--chip));color:var(--k,var(--ink))}
+.sglist{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}@media (min-width:860px){.sglist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sglist>.empty,.sglist>.sgmore,.sglist>.sgrejhist{grid-column:1/-1}
+.sgrow{display:flex;flex-direction:column;gap:9px;padding:14px 16px;background:var(--sgc);border:1px solid var(--sgb);border-left:5px solid var(--sgb);border-radius:12px;min-width:0;overflow:hidden}
+:root[data-theme="light"] .sgrow{box-shadow:0 1px 3px rgba(20,24,30,.07)}
+.sgrow.hot{border-left-color:#ef4444}.sgrow.busy{border-left-color:var(--acc)}
+.sgtop{display:flex;flex-direction:column;gap:6px}.sgname{font:700 18px/1.25 var(--disp);color:var(--ink);overflow-wrap:anywhere}
+.sgchips{display:flex;flex-wrap:wrap;gap:6px}.sgchips .tag.tag{margin-left:0;font-size:12px;padding:2px 9px}.sgchips .sgkind{color:var(--ink)}
+.sgrow .sgchips .tag.heat.hot{background:#c53030;color:#fff;border-color:transparent}
+.sgchips .sgdone{background:var(--holdB);color:var(--holdF);border-color:transparent}.sgchips .sgdone.ok{background:#1c4027;color:#2bc764}
+:root[data-theme="light"] .sgchips .sgdone.ok{background:#e0f7e8;color:#147237}
+.sgseen{display:flex;flex-direction:column;gap:6px}
+.sgsrc{background:var(--t);border-radius:9px;padding:7px 10px;min-width:0}
+.sgsrch{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px}.sgsrct{font-weight:700;font-size:12.5px;color:var(--k)}
+.sgmeta{margin-left:auto;font-size:12.5px;color:var(--soft);white-space:nowrap}.sgmeta a{color:var(--accInk);font-weight:650}
+.sgnote{font-size:14px;color:var(--ink);margin-top:2px;overflow-wrap:anywhere;line-height:1.4}
+.sgwhyl,.sgsite{font-size:14px;color:var(--ink);line-height:1.4;overflow-wrap:anywhere}.sglab{color:var(--soft);font-weight:650}.sgsite a{color:var(--accInk);font-weight:650}
+.sgdesk{font-size:13.5px;font-weight:600;padding:7px 10px;border-radius:9px;background:var(--holdB);color:var(--holdF)}
+.sgrow .sgbtns{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:4px}.sgrow .sgkeepb{min-width:120px}.sgrow .sgno{background:transparent;color:var(--soft)}
+.sglk{display:flex;align-items:center;gap:8px;margin:-14px -16px 0;padding:8px 16px;background:var(--accent2);color:var(--accInk);font-weight:650;font-size:13.5px}
+.sglk::before,.sgstate.busy::before{content:"";flex:none;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:sgspin .8s linear infinite}
+@keyframes sgspin{to{transform:rotate(360deg)}}@media (prefers-reduced-motion:reduce){.sglk::before,.sgstate.busy::before{animation:none}}
+.sgline{margin:3px 0;color:var(--soft);font-size:13px}.sgrej{margin-top:6px}.sgmore{margin-top:4px;justify-self:start}
+.sgstate{display:flex;align-items:center;gap:9px;font-size:14px;font-weight:600;margin:0 0 12px;padding:10px 12px;border-radius:10px;border:1px solid transparent}
+.sgstate.busy{background:var(--accent2);color:var(--accInk);border-color:color-mix(in srgb,var(--acc) 40%,transparent)}
+.sgstate.ok{background:#1c4027;color:#2bc764;border-color:color-mix(in srgb,#2bc764 35%,transparent)}:root[data-theme="light"] .sgstate.ok{background:#e0f7e8;color:#147237}
+.sgstate.none{background:var(--holdB);color:var(--holdF);border-color:color-mix(in srgb,var(--holdF) 35%,transparent)}
+.sgfound:not(:empty){background:var(--chip);border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:2px 0 4px}
+.sgfound .sgfh{font-size:12px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
+.sgfound .sgline{overflow-wrap:anywhere;color:var(--ink);font-size:13.5px;padding:2px 0}.sgfound .sgline b{color:var(--soft);font-weight:650}.sgfound .sgline a{color:var(--accInk)}
+.sgsheet .sgbtns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.sgsheet .sgbtns .lnk{margin-left:auto}
+.sgrejhist{margin-top:4px;font-size:13px}.sgrejhist summary{cursor:pointer;color:var(--soft)}.sgrejnote{white-space:pre-wrap;margin:2px 0 4px;color:var(--ink)}
 .tag.heat{margin-left:8px;font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:700}.tag.heat.hot{background:rgba(239,68,68,.18);color:#f87171}.tag.heat.warm{background:rgba(245,158,11,.18);color:#f59e0b}
 html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.light .tag.heat.warm,[data-theme="light"] .tag.heat.warm{color:#92400e}
 .bcard .bseen{display:block;font-size:11.5px;color:var(--soft);margin-top:2px}.adcard .form>input{margin-bottom:6px}.adcard .seenform .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
@@ -737,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.3';
+  var BUILD = '2026-12-04.4';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -2548,13 +2584,16 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   function sgBox() {
     var n = SG.items ? SG.items.length : +(S.data.suggest.n || 0);
     var t = tile(main, { key: 'suggest', title: 'Suggested', n: n, icon: 'star', hue: 'cyan', cls: 'sgbox', note: 'Found by the lead finders: keep or reject', rows: [] });
-    var body = t._body, info = el('p', 'soft sgwhy', 'Each morning the finders read local sponsor pages and local business news. Keep looks the business up first (its own website: phone, general email, address, social pages), then you check what was found, add a note and put it on Local advertisers with where it was seen (onto its card if it is already on the desk). Reject removes it for good, with a reason or note if you like. Business details only.');
+    /* 4 Dec night facelift (Matthew: "it all kind of just blends"): one short line and the count up top, each find its own card below */
+    var body = t._body, info = el('div', 'sgintro'), sum = el('span', 'sgsum'); sum.hidden = true;
+    info.appendChild(el('p', 'soft sgwhy', 'New finds each morning. Keep looks it up first; Reject removes it for good.')); info.appendChild(sum);
     body.appendChild(info);
     var list = el('div', 'sglist'); body.appendChild(list);
     var paint = function () {
       list.textContent = '';
-      if (!SG.items) { list.appendChild(el('div', 'empty', 'Loading…')); return; }
+      if (!SG.items) { sum.hidden = true; list.appendChild(el('div', 'empty', 'Loading…')); return; }
       var bn = t.querySelector('.bh .bn'); if (bn) bn.textContent = String(SG.items.length);
+      var hotN = SG.items.filter(sgHot).length; sum.hidden = !SG.items.length; sum.textContent = SG.items.length + ' waiting' + (hotN ? ' · ' + hotN + ' Hot if kept' : '');
       if (!SG.items.length) { list.appendChild(el('div', 'empty', 'Nothing waiting. New finds come in each morning.')); return; }
       SG.items.slice(0, SG.show).forEach(function (it) { list.appendChild(sgRow(it, paint)); });
       if (SG.items.length > SG.show) { var m = el('button', 'lnk sgmore', 'Show ' + Math.min(25, SG.items.length - SG.show) + ' more (' + (SG.items.length - SG.show) + ' left)'); m.type = 'button'; m.addEventListener('click', function () { SG.show += 25; paint(); }); list.appendChild(m); }
@@ -2564,23 +2603,31 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var fetch1 = function () { sgFetch(); };
     if (!SG.items || Date.now() - SG.at > 120000 || SG.items.length !== +(S.data.suggest.n || 0)) { if (!t.classList.contains('shut')) fetch1(); else t.querySelector('.bh').addEventListener('click', function () { if (!SG.items) fetch1(); }, { once: true }); }
   }
+  /* Hot if kept: listed as a sponsor somewhere, or seen in more than one place (the Local advertisers rule) */
+  function sgHot(it) { return (it.seen || []).some(function (y) { return y.type === 'sponsor'; }) || (it.seen || []).length > 1; }
   function sgRow(it, repaint) {
-    var r = el('div', 'sgrow'); r.setAttribute('data-sid', it.sid);
-    var top = el('div', 'sgtop'); top.appendChild(el('b', 'sgname', it.name)); if (it.kind) top.appendChild(el('span', 'tag', it.kind));
-    if ((it.seen || []).some(function (y) { return y.type === 'sponsor'; }) || (it.seen || []).length > 1) top.appendChild(el('span', 'tag heat hot', 'Hot if kept')); r.appendChild(top);
+    var hot = sgHot(it), run = !!(it.lk && it.lk.state === 'running');
+    var r = el('div', 'sgrow' + (hot ? ' hot' : '') + (run ? ' busy' : '')); r.setAttribute('data-sid', it.sid);
+    if (run) r.appendChild(el('div', 'sglk', 'Looking up its website… It stays here until you add it.'));
+    var top = el('div', 'sgtop'); top.appendChild(el('b', 'sgname', it.name));
+    var chips = el('div', 'sgchips'); if (it.kind) chips.appendChild(el('span', 'tag sgkind', it.kind)); if (hot) chips.appendChild(el('span', 'tag heat hot', 'Hot if kept'));
+    if (it.lk && !run) chips.appendChild(el('span', 'tag sgdone' + (it.lk.state === 'done' ? ' ok' : ''), it.lk.state === 'done' ? 'Looked up' : 'Look-up found nothing'));
+    if (chips.children.length) top.appendChild(chips); r.appendChild(top);
+    var seen = el('div', 'sgseen');
     (it.seen || []).forEach(function (y) {
-      var row = el('div', 'seenrow'); row.appendChild(el('span', null, adName(y.type)));
-      if (y.note) row.appendChild(document.createTextNode(' · ' + y.note));
-      if (y.link) { var a = el('a', null, 'open'); a.href = y.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; row.appendChild(document.createTextNode(' · ')); row.appendChild(a); }
-      row.appendChild(el('small', null, ' · seen ' + y.date)); r.appendChild(row);
+      var row = el('div', 'sgsrc h-' + (y.type === 'sponsor' ? 'violet' : y.type === 'news' ? 'blue' : 'slate')), hd = el('div', 'sgsrch'), meta = el('span', 'sgmeta');
+      hd.appendChild(el('span', 'sgsrct', adName(y.type))); meta.appendChild(document.createTextNode('seen ' + adDay(y.date)));
+      if (y.link) { var a = el('a', null, 'open'); a.href = y.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; meta.appendChild(document.createTextNode(' · ')); meta.appendChild(a); }
+      hd.appendChild(meta); row.appendChild(hd); if (y.note) row.appendChild(el('div', 'sgnote', y.note)); seen.appendChild(row);
     });
-    if (it.why) r.appendChild(el('div', 'sgline', 'Why: ' + it.why));
-    if (it.site) { var w = el('div', 'sgline'); w.appendChild(document.createTextNode('Website guess: ')); var a2 = el('a', null, it.site.replace(/^https?:\/\/(www\.)?/, '')); a2.href = /^https?:\/\//i.test(it.site) ? it.site : 'https://' + it.site; a2.target = '_blank'; a2.rel = 'noopener noreferrer'; w.appendChild(a2); r.appendChild(w); }
-    if (it.desk) r.appendChild(el('div', 'sgline sgdesk', 'Already on the desk as ' + it.desk.name + ': Keep adds where it was seen to that card.'));
+    if (seen.children.length) r.appendChild(seen);
+    if (it.why) { var wy = el('div', 'sgwhyl'); wy.appendChild(el('span', 'sglab', 'Why: ')); wy.appendChild(document.createTextNode(it.why)); r.appendChild(wy); }
+    if (it.site) { var w = el('div', 'sgsite'); w.appendChild(el('span', 'sglab', 'Website guess: ')); var a2 = el('a', null, it.site.replace(/^https?:\/\/(www\.)?/, '')); a2.href = /^https?:\/\//i.test(it.site) ? it.site : 'https://' + it.site; a2.target = '_blank'; a2.rel = 'noopener noreferrer'; w.appendChild(a2); r.appendChild(w); }
+    if (it.desk) r.appendChild(el('div', 'sgdesk', 'Already on the desk as ' + it.desk.name + ': Keep adds where it was seen to that card.'));
     if (readOnly()) return r;
-    var bar = el('div', 'seg sgbtns'), keep = el('button', 'btn small', 'Keep'), rej = el('button', 'btn ghost small', 'Reject'); keep.type = rej.type = 'button';
+    var bar = el('div', 'sgbtns'), keep = el('button', 'btn sgkeepb', 'Keep'), rej = el('button', 'btn ghost sgno', 'Reject'); keep.type = rej.type = 'button';
     keep.setAttribute('data-act', 'sgkeep'); rej.setAttribute('data-act', 'sgreject'); bar.appendChild(keep); bar.appendChild(rej); r.appendChild(bar);
-    if (it.lk && it.lk.state === 'running') { keep.textContent = 'Looking up…'; r.appendChild(el('div', 'sgline sglk', 'Looking up its website… It stays here until you add it.')); }
+    if (run) { keep.textContent = 'Looking up…'; }
     else if (it.lk) { keep.textContent = 'Keep: see what was found'; }
     keep.addEventListener('click', function () { sgKeepSheet(it); });
     rej.addEventListener('click', function () { sgRejectSheet(it); });
@@ -2605,7 +2652,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     fld('site', 'Website', 'Their own website'); fld('phone', 'Main phone', 'The business phone', 'tel'); fld('email', 'General email', 'info@, office@ … (never a person’s own address)', 'email'); fld('kind', 'Kind', 'e.g. Brewery'); fld('about', 'What they do', 'One line from their site');
     var more = el('div', 'sgfound'); f.appendChild(more);
     var nl = el('label', 'lab', 'Notes (optional, goes on the card as your note)'), nt = el('textarea'); nt.rows = 3; nt.maxLength = 1000; nt.setAttribute('data-f', 'note'); nt.placeholder = 'What you checked, who to ask for, anything Matthew should know'; nl.appendChild(nt); f.appendChild(nl);
-    var bar = el('div', 'seg sgbtns'), add = el('button', 'btn', 'Add to the pipeline'), again = el('button', 'btn ghost small', 'Look up again'), leave = el('button', 'lnk', 'Leave it in Suggested');
+    var bar = el('div', 'sgbtns'), add = el('button', 'btn', 'Add to the pipeline'), again = el('button', 'btn ghost', 'Look up again'), leave = el('button', 'lnk', 'Leave it in Suggested');
     add.type = again.type = leave.type = 'button'; add.setAttribute('data-act', 'sgadd'); again.setAttribute('data-act', 'sglookagain'); leave.setAttribute('data-act', 'sgleave');
     bar.appendChild(add); bar.appendChild(again); bar.appendChild(leave); f.appendChild(bar);
     var filled = null, closeIt = function () { SG.sheet = null; sh.close(); };
@@ -2627,6 +2674,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       (fd.social || []).forEach(function (u) { line('Social page', u.replace(/^https?:\/\/(www\.)?/, ''), u); });
       if (fd.contact) line('Contact page', fd.contact.replace(/^https?:\/\/(www\.)?/, ''), fd.contact);
       if (fd.siteHow) line('How the website was matched', fd.siteHow);
+      if (more.children.length) more.insertBefore(el('div', 'sgfh', 'Also found'), more.firstChild);
       add.textContent = lk.state === 'done' && got.length ? 'Add to the pipeline' : 'Add to the pipeline (look-up found nothing)';
     };
     SG.sheet = show;
