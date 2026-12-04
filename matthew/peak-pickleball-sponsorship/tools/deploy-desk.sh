@@ -60,6 +60,7 @@ for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   if [ "$live" != "$base" ] && [ "$live" != none ]; then   # 29 Nov: not the base, but an earlier committed version of the same file is still ours (a commit made since the last deploy)
     was=$(was_committed "$src" "$how" "$live") && { echo "  $dst: live is the version from git $was (older than $BASE)"; base="$live"; }
   fi
+  if [ "$live" = none ]; then SEND+=("$e"); echo "  $dst: new on the server, to send"; continue; fi   # 4 Dec: a file new in git (desk-suggest.php) has no live copy to protect
   if [ "$live" != "$base" ]; then echo "  $dst: the live copy ($live) is not what $BASE uploads ($base) nor any earlier committed version: changed by someone else since. Stopping."; STOP=1; continue; fi
   SEND+=("$e"); echo "  $dst: to send${CHECK:+}"
 done
