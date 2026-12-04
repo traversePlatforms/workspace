@@ -17,7 +17,9 @@ if [ "${1:-}" != "--now" ]; then
 fi
 mkdir -p "$DEST"
 $SG 'rm -rf ~/job-photos-export && php ~/www/traverseplatforms.com/sixfold-tools/job-photo-export.php' < /dev/null || { echo "job photos: export FAILED"; exit 1; }
-REMOTE=$($SG 'cd ~/job-photos-export && find . -type f -name "*.jpg" | sed "s#^\./##" | sort' < /dev/null)
+# 4 Dec (code review): a dropped connection here read as "no photos on the server": nothing came down, photos.csv was emptied, and the
+# day was still marked done, so it was not tried again until the next night
+REMOTE=$($SG 'cd ~/job-photos-export && find . -type f -name "*.jpg" | sed "s#^\./##" | sort' < /dev/null) || { echo "job photos: list FAILED (server not reachable)"; exit 1; }
 # 1 Nov: the server names every folder "date Customer - street, Town" now; a photo already here under an old folder name is moved, not
 # downloaded again (file names are unique: the time and a short hash), and emptied old folders are removed
 while IFS= read -r rp; do
@@ -32,7 +34,7 @@ N=$(printf '%s\n' "$MISSING" | grep -c . || true)
 if [ "$N" -gt 0 ]; then
   printf '%s\n' "$MISSING" | base64 -w0 | $SG 'cd ~/job-photos-export && base64 -d > /tmp/jp-list.txt && tar czf - -T /tmp/jp-list.txt photos.csv | base64 -w0; rm -f /tmp/jp-list.txt' | base64 -d | tar xzf - -C "$DEST" || { echo "job photos: download FAILED"; exit 1; }
 else
-  $SG 'cat ~/job-photos-export/photos.csv' < /dev/null > "$DEST/photos.csv"
+  $SG 'cat ~/job-photos-export/photos.csv' < /dev/null > "$DEST/photos.csv.new" && [ -s "$DEST/photos.csv.new" ] && mv "$DEST/photos.csv.new" "$DEST/photos.csv" || { rm -f "$DEST/photos.csv.new"; echo "job photos: photos.csv FAILED"; exit 1; }
 fi
 # 15 Nov 2026 (Matthew, the handover to Jen and Brad: "put it in a shared drive and give her access so she has everything. And we keep
 # pulling you and I on our end as brad adds new photos"): every photo is also copied into the Sixfold "Photo content dump" shared drive

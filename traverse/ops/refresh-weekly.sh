@@ -54,7 +54,8 @@ find cache -name '*-20??-??-??.json' -mtime +21 -delete 2>/dev/null   # old dail
 # 2. hail: ground reports, then the hours of any storm day not yet timed
 cd "$DT/hail" || fail "no hail folder"
 say "build-hail-reports"
-# 4 Dec: needs ~3.5 GB; node's default heap on the VM is ~2 GB, so it ran out of memory every week since 23 Nov
+# 4 Dec: needed ~3.5 GB; node's default heap on the VM is ~2 GB, so it ran out of memory every week since 23 Nov. Same day (code review)
+# the build was cut to ~1.5 GB (one town at a time), so the 5 GB here is only room to grow, not what it uses
 NODE_OPTIONS=--max-old-space-size=5120 node build-hail-reports.mjs > "$LOGD/weekly-hailrep.out" 2>&1 || fail "build-hail-reports.mjs failed (see weekly-hailrep.out)"
 say "build-hail-hours"
 node build-hail-hours.mjs --conc=4 > "$LOGD/weekly-hailhours.out" 2>&1 || say "build-hail-hours.mjs failed; the hours already built stand"
