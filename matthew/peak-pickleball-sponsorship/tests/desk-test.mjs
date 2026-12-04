@@ -314,7 +314,9 @@ try {
     await c2('del', { world: 'sponsor', id: RX.id }); const P2 = (await c2('data')).sponsor.week['Second Seller'] || {}, T2 = (await c2('data')).sponsor.team['Second Seller'] || {};
     ok((P2.proposals || 0) === (P0.proposals || 0) && P2.calls === P1.calls && (T2.proposals || 0) <= (P1.proposals || 0) - 1 + ((T2.proposals || 0) - (P2.proposals || 0)), 'its company removed: the proposal no longer counts (week and all-time); the call still does');
     const BK = await c2('back', { world: 'sponsor', id: RX.id }), P3 = (await c2('data')).sponsor.week['Second Seller'] || {};
-    ok(BK.ok && (P3.proposals || 0) === (P1.proposals || 0), 'put back, it counts again (nothing was deleted)'); }
+    ok(BK.ok && (P3.proposals || 0) === (P1.proposals || 0), 'put back, it counts again (nothing was deleted)');
+    /* clean up: back to To contact, so later checks of cards past first contact never meet it */
+    ok((await c2('stage', { world: 'sponsor', id: RX.id, stage: 'new' })).ok && (await c2('data')).sponsor.recs.find((r) => r.id === RX.id).stage === 'new', 'and it goes back to To contact (this check tidies up)'); }
 
   console.log('Roles');
   const EXPO = addAccount('Test Expo', 'expo'), CHECK = addAccount('Claude Check', 'admin');
