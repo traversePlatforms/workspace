@@ -55,7 +55,10 @@ was_committed() {
 }
 SEND=(); STOP=0
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
-  n=$(echo "$dst" | tr '/' '_'); new=$(md5of "$loc"); base=$(md5of "$T/basejv/$n"); live=$(printf '%s\n' "$LIVE" | awk -v d="$dst" '$2==d {print $1}' | head -1); live="${live:-none}"
+  n=$(echo "$dst" | tr '/' '_'); new=$(md5of "$loc"); base=$(md5of "$T/basejv/$n"); live=$(printf '%s\n' "$LIVE" | awk -v d="$dst" '$2==d {print $1}' | head -1)
+  # 4 Dec (code review): the server answers "none <file>" for a file it does not have. No line at all means its answer was cut short, and
+  # since "none" now means "new, send it", a cut answer would have sent every file over live without the hand-change check
+  [ -n "$live" ] || { echo "  $dst: the server gave no answer for this file (its reply was cut short?)"; STOP=2; continue; }
   if [ "$new" = "$live" ]; then continue; fi
   if [ "$live" != "$base" ] && [ "$live" != none ]; then   # 29 Nov: not the base, but an earlier committed version of the same file is still ours (a commit made since the last deploy)
     was=$(was_committed "$src" "$how" "$live") && { echo "  $dst: live is the version from git $was (older than $BASE)"; base="$live"; }
@@ -64,6 +67,7 @@ for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   if [ "$live" != "$base" ]; then echo "  $dst: the live copy ($live) is not what $BASE uploads ($base) nor any earlier committed version: changed by someone else since. Stopping."; STOP=1; continue; fi
   SEND+=("$e"); echo "  $dst: to send${CHECK:+}"
 done
+[ "$STOP" = 2 ] && { echo "deploy: FAILED (the server's list of live files was incomplete; nothing sent, run it again)"; exit 1; }
 [ "$STOP" = 1 ] && { echo "deploy: FAILED (live differs from git $BASE; nothing sent)"; exit 1; }
 [ ${#SEND[@]} = 0 ] && { echo "nothing to send: live is the same"; echo "deploy: OK"; exit 0; }
 [ "$CHECK" = 1 ] && { echo "check only: ${#SEND[@]} file(s) would go"; exit 0; }
