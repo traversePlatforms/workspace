@@ -3249,7 +3249,6 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   function openMail(i) {
     var a = acctOf(i.acct), k = i.acct + ':' + i.id, sh = sheet(i.subject || '(no subject)', (a ? a.label : i.acct) + ' · ' + ago(i.date) + ' ago');
     sh.body.appendChild(el('div', 'empty', 'Opening the email…'));
-    var dirty = false;
     apost('open', { key: k }).then(function (m) {
       sh.body.textContent = '';
       if (!m.ok) { sh.body.appendChild(el('div', 'warnline', m.error || 'Could not open it.')); return; }
@@ -3259,7 +3258,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
       var og = el('a', 'btn sec'); og.appendChild(ic('open')); og.appendChild(document.createTextNode('Open in Gmail')); og.href = gmailUrl(i.acct, 'all/' + encodeURIComponent(i.threadId || '')); og.target = '_blank'; og.rel = 'noopener'; og.style.alignSelf = 'flex-start';
       sh.body.appendChild(og);
       sh.body.appendChild(el('label', 'rl', 'Reply to ' + m.replyTo));
-      var ta = el('textarea'); ta.id = 'reply'; ta.value = m.draft || ''; ta.placeholder = 'Write your reply, or press Write it for me.'; ta.addEventListener('input', function () { dirty = true; }); sh.body.appendChild(ta);
+      var ta = el('textarea'); ta.id = 'reply'; ta.value = m.draft || ''; ta.placeholder = 'Write your reply, or press Write it for me.'; sh.body.appendChild(ta);
       var rd = drBind(ta, function () { return 'r:' + k; }); sh.body.appendChild(rd.note);
       var nr = el('div', 'note'), note = el('input'); note.placeholder = 'Tell it what to say (optional)'; note.setAttribute('aria-label', 'What the reply should say');
       var wr = btn(m.draft ? 'Rewrite it' : 'Write it for me', 'pen', 'btn sec'); wr.title = 'The Assistant writes it (an API call)'; add(nr, note, wr); sh.body.appendChild(nr);
@@ -3274,16 +3273,16 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
         apost('trash', { key: k }).then(function (r) {
           busy(false); if (!r || !r.ok) { said.textContent = (r && r.error) || 'It did not move.'; return; }
           var keep = S.home.items.filter(function (y) { return y.acct + ':' + y.id === k; })[0];
-          dirty = false; rd.clear(); sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw();
+          rd.clear(); sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw();
           toastUndo('Moved to the Trash in ' + (a ? a.label : 'that inbox') + '.', function () {
             apost('untrash', { key: k }).then(function (u) { if (u && u.ok) { if (keep) { S.home.items.unshift(keep); draw(); } toast('It’s back in the inbox.'); } else toast((u && u.error) || 'It did not come back.'); }, function () { toast('No connection: still in the Trash.'); });
           });
         }, function () { busy(false); said.textContent = 'No connection: not deleted.'; });
       });
       wr.addEventListener('click', function () { busy(true); said.textContent = 'Writing…'; setState('think');
-        apost('write', { key: k, note: note.value }).then(function (r) { busy(false); setState('idle'); if (!r.ok) { said.textContent = r.error; return; } ta.value = r.text; dirty = true; rd.keep(); said.textContent = 'Written. Read it over, change what you like, then save or send.'; ta.focus(); }, function () { busy(false); setState('idle'); said.textContent = 'No connection.'; }); });
+        apost('write', { key: k, note: note.value }).then(function (r) { busy(false); setState('idle'); if (!r.ok) { said.textContent = r.error; return; } ta.value = r.text; rd.keep(); said.textContent = 'Written. Read it over, change what you like, then save or send.'; ta.focus(); }, function () { busy(false); setState('idle'); said.textContent = 'No connection.'; }); });
       sv.addEventListener('click', function () { busy(true); said.textContent = 'Saving…';
-        apost('savedraft', { key: k, text: ta.value }).then(function (r) { busy(false); if (!r.ok) { said.textContent = r.error; return; } dirty = false; rd.clear(); i.draftId = i.draftId || 'saved'; said.textContent = 'Saved as a draft in ' + (a ? a.label : 'that inbox') + '’s Gmail. Not sent.'; }, function () { busy(false); said.textContent = 'No connection.'; }); });
+        apost('savedraft', { key: k, text: ta.value }).then(function (r) { busy(false); if (!r.ok) { said.textContent = r.error; return; } rd.clear(); i.draftId = i.draftId || 'saved'; said.textContent = 'Saved as a draft in ' + (a ? a.label : 'that inbox') + '’s Gmail. Not sent.'; }, function () { busy(false); said.textContent = 'No connection.'; }); });
       sd.addEventListener('click', function () {
         if (!ta.value.trim()) { said.textContent = 'The reply is empty.'; return; }
         confirmBox('Send this reply to ' + m.replyTo + ' from ' + m.inbox + '?', 'Yes, send it').then(function (yes) {
@@ -3291,12 +3290,12 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
           busy(true); said.textContent = 'Sending…';
           apost('send', { key: k, text: ta.value, confirmed: true }).then(function (r) {
             busy(false); if (!r.ok) { said.textContent = r.error; return; }
-            dirty = false; rd.clear(); sh.force(); toast('Sent to ' + m.replyTo + '. It is in ' + (a ? a.label : 'that inbox') + '’s Gmail Sent.');
+            rd.clear(); sh.force(); toast('Sent to ' + m.replyTo + '. It is in ' + (a ? a.label : 'that inbox') + '’s Gmail Sent.');
             S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw();
           }, function () { busy(false); said.textContent = 'No connection: not sent.'; });
         });
       });
-      dn.addEventListener('click', function () { busy(true); apost('done', { key: k }).then(function (r) { if (!r || !r.ok) { busy(false); toast((r && r.error) || 'That did not work.'); return; } dirty = false; rd.clear(); sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw(); }, function () { busy(false); toast('No connection.'); }); });   /* 29 Nov: a refusal or no signal no longer takes the email off the list or leaves the buttons dead */
+      dn.addEventListener('click', function () { busy(true); apost('done', { key: k }).then(function (r) { if (!r || !r.ok) { busy(false); toast((r && r.error) || 'That did not work.'); return; } rd.clear(); sh.force(); S.home.items = S.home.items.filter(function (y) { return y.acct + ':' + y.id !== k; }); draw(); }, function () { busy(false); toast('No connection.'); }); });   /* 29 Nov: a refusal or no signal no longer takes the email off the list or leaves the buttons dead */
       if (m.draft) setTimeout(function () { ta.scrollIntoView({ block: 'center' }); }, 60);
     }, function () { sh.body.textContent = 'No connection.'; });
   }

@@ -1356,14 +1356,15 @@ try {
     await ev('document.body.dispatchEvent(new MouseEvent("click",{bubbles:true}))');
     let s0 = await ev('window.__said.length'), e0 = EL.calls.length;
     await ev('document.getElementById("ask").value="brief me"'); await click('.cmdbar .snd');
-    ok(await until('/Read in the device voice, to save the natural voice: [\\d,]+ characters left this month, and this brief needs [\\d,]+ plus 2,000 kept spare\\./.test(([...document.querySelectorAll(".msg.ai .bnote")].pop()||{}).textContent||"")', 9000) && await until('window.__said.length>' + (s0 + 2), 6000) && EL.calls.length === e0, 'brief voice: too little left this month: the device voice reads it, ElevenLabs is not asked, and a one-line note says why');
+    ok(await until('/Read in the device voice, to save the natural voice: [\\d,]+ characters left this month, and this brief needs [\\d,]+ plus 2,000 kept spare\\./.test(([...document.querySelectorAll(".msg.ai .bnote")].pop()||{}).textContent||"")', 9000) && await until('window.__said.length>' + (s0 + 1), 6000) && EL.calls.length === e0, 'brief voice: too little left this month: the device voice reads it, ElevenLabs is not asked, and a one-line note says why');
     const st = (await apiGet('ttsstate')).tts; const rz = await apiPost('ttsprep', { text: 'One piece of a long brief.', left: st.cap });
     ok(rz.ok === false && rz.why === 'reserve' && EL.calls.length === e0, 'brief voice: the server refuses a piece too (reserve) when the rest of the brief would eat into the 2,000 spare');
     fs.writeFileSync(ELF, JSON.stringify({ key: EL_KEY }));
     s0 = await ev('window.__said.length'); const p0 = await ev('window.__played.length');
     await ev('document.getElementById("ask").value="brief me"'); await click('.cmdbar .snd');
-    ok(await until('window.__played.length>' + (p0 + 2) + ' && window.__played.slice(' + p0 + ').some(p=>/I couldn’t reach The Verge/.test(p.body))', 15000) && await ev('window.__said.length') === s0, 'brief voice: plenty left: the whole brief in the natural voice, piece after piece, none in the device voice');
-    ok(EL.calls.slice(e0).length >= 3 && EL.calls.slice(e0).every(c => (c.body.text || '').length <= 600 && !/The rest is on screen/.test(c.body.text)), 'brief voice: each piece under 600 characters, none cut short');
+    /* 4 Dec: these three asked for 3 pieces or more; the test brief is about 820 characters, which is two pieces of up to 480 (failing since 24 Nov). In pieces = 2 or more. */
+    ok(await until('window.__played.length>' + (p0 + 1) + ' && window.__played.slice(' + p0 + ').some(p=>/I couldn’t reach The Verge/.test(p.body))', 15000) && await ev('window.__said.length') === s0, 'brief voice: plenty left: the whole brief in the natural voice, piece after piece, none in the device voice');
+    ok(EL.calls.slice(e0).length >= 2 && EL.calls.slice(e0).every(c => (c.body.text || '').length <= 600 && !/The rest is on screen/.test(c.body.text)), 'brief voice: each piece under 600 characters, none cut short');
     ok(await ev('!([...document.querySelectorAll(".msg.ai")].pop().querySelector(".bnote"))'), 'brief voice: no note when the natural voice reads it');
     fs.rmSync(ELF);
     /* routing: the Assistant first; laptop work goes to the desk by itself; the override; "desk:"; the voice door */
@@ -1445,7 +1446,9 @@ try {
     ok((await apiPost('jvmoneyset', { op: 'settings', settings: { hotelWeekly: 300 } })).ok, 'hotel goal: the weekly price is a setting');
     v = await apiG('jvmoney');
     const ob = n => v.register.items.find(o => o.name === n) || {};
-    ok(ob('Storage').paidNow === true && ob('Storage').paid.some(p => p.by === 'bank') && ob('Storage').next > now, 'Bills & debts: a U-Haul payment in the bank feed marks that month paid; next is next month');
+    /* 4 Dec: the payment is 6 days old, so on the 1st to the 6th it belongs to last month: that month is the one marked paid, and this month's is still to come */
+    const uhMon = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date((now - 6 * 86400) * 1000)).slice(0, 7), uhNow = uhMon === new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(new Date()).slice(0, 7);
+    ok(ob('Storage').paidNow === uhNow && ob('Storage').paid.some(p => p.by === 'bank' && p.period === uhMon) && ob('Storage').next > now, 'Bills & debts: a U-Haul payment in the bank feed marks that month paid; next is next month (or this month\'s, when the payment was last month\'s)');
     ok(ob('Unknown co').amount === null && ob('Unknown co').suggest && ob('Unknown co').suggest.amount === 42.1 && ob('Unknown co').suggest.count === 2, 'Bills & debts: an unknown amount gets a suggestion from past payments (never set by itself)');
     ok(v.register.totals.owedUnknown === 1 && v.register.totals.owed === 100 && v.register.totals.plannedCount === 1 && v.register.totals.planned === 10 && Math.abs(v.register.totals.monthly - (245.89 + 100 * 52 / 12 + 64 * 30.4)) < 0.02, 'Bills & debts: monthly commitments (daily x 30.4, weekly x 52/12), owed on debts (+ unknowns), planned apart');
     ok(ob('Person, support').label === 'Payment to Person', 'Bills & debts: a private entry is "Payment to <payee>" in alerts and the spoken brief');
@@ -1656,7 +1659,7 @@ try {
     ok(await restat('j=>{j.money.bank=null;j.calendar={source:"none"};return j}', '!document.querySelector("#glance .gi[data-gl=ev]")') && await ev('!!document.querySelector("#glance .gi[data-gl=wx]") && document.querySelectorAll("#glance .gi").length===1'), 'only the items with something to show are there');
     /* the bar itself: in one line, between the laptop status and the icons, not wider than the window */
     await ev('window.__jvMut=null'); await ev('document.dispatchEvent(new Event("visibilitychange"))'); ok(await until('document.querySelectorAll("#glance .gi").length===4', 5000) && await ev('[...document.querySelectorAll("#glance .gi")].filter(b=>b.style.display!=="none").map(b=>b.dataset.gl).slice(0,3).join()==="wx,ev,mn"'), 'laptop at 1440: weather, event and money date showing with real data');
-    ok(await ev('[...document.querySelectorAll("#glance .gi:not([style*=none]) span")].every(s=>s.classList.contains("blur") || s.scrollWidth<=s.clientWidth+1 || !s.dataset.short)'), 'laptop: a trimmed event switches to its short form');
+    ok(await ev('[...document.querySelectorAll("#glance .gi:not([style*=none]) span")].every(s=>s.classList.contains("blur") || s.scrollWidth<=s.clientWidth+1 || !s.dataset.short || s.textContent===s.dataset.short)'), 'laptop: a trimmed event switches to its short form');   /* 4 Dec: hours before the event the short form ("… · 4 h 48 min") is itself cut with …; the check is that the short form is the one showing */
     await shot('jarvis-topbar-laptop');
     ok(await ev('(()=>{const t=document.querySelector(".top"),g=document.getElementById("glance"),s=t.querySelector(".st"),v=t.querySelector(".vw");const G=g.getBoundingClientRect(),S=s.getBoundingClientRect(),V=v.getBoundingClientRect();return G.left>=S.right && G.right<=V.left && t.scrollWidth<=t.clientWidth+1 && G.height<=34})()'), 'laptop: the glance sits between the laptop status and the icons, in one line, nothing spilling over');
     await cdp('Emulation.setDeviceMetricsOverride', { width: 1680, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(500);
