@@ -82,6 +82,7 @@ const CT_FIELDS = ['sponsor.legal_name', 'sponsor.address', 'sponsor.signer_name
 /* the Sponsorship Terms a new contract is sent with, until an admin sets a newer version (3 Dec 2026: published, the short link pinned to it) */
 const CT_TERMS = ['v' => '2026-12-03', 'date' => '3 December 2026', 'url' => 'links.peakpickleball.us/t/k5zget', 'long' => 'https://links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-03/'];
 const CT_OFF = 'Online signing isn’t switched on yet.';
+const CT_REMOVED = 'This proposal was removed from the desk, so there is nothing to countersign.';   /* 4 Dec 2026: the Brandon test, signed then removed */
 const CT_EARLY = ['Brandon Long'];   /* 3 Dec evening (Matthew): who may Send to sign while Online signing live is off, besides Matthew */
 const CT_WFIELDS = ['first', 'company', 'bought', 'term', 'start_date', 'total', 'first_payment', 'logo_line', 'invoice_line', 'perks_line', 'pay_line'];
 const CT_WELCOME_V = 2;   /* 3 Dec 2026: Blake's welcome is the standard; wording saved before it (version 1, the old draft) no longer applies */
@@ -536,14 +537,27 @@ function ctVoid(array $b, string $me): array {
 /** what the page gets for one contract: no tokens, no file names, no browser string */
 function ctCard(array $c): array {
     $o = ['cid' => $c['cid'], 'did' => $c['did'], 'v' => $c['v'], 'id' => $c['id'], 'company' => $c['company'], 'tv' => $c['tv'], 'by' => $c['by'], 'at' => $c['at'], 'exp' => $c['exp'], 'to' => $c['to'],
-        'state' => ctState($c), 'views' => count(array_filter((array) ($c['views'] ?? []), fn($v) => empty($v['bot']))), 'seen' => ctLastSeen($c), 'mail' => $c['mail'] ?? null, 'void' => $c['void'] ?? null, 'go' => $c['go'] ?? null];
+        'state' => ctState($c), 'views' => count(array_filter((array) ($c['views'] ?? []), fn($v) => empty($v['bot']) && empty($v['ours']))), 'seen' => ctLastSeen($c), 'mail' => $c['mail'] ?? null, 'void' => $c['void'] ?? null, 'go' => $c['go'] ?? null];
     if (!empty($c['signed'])) { $s = $c['signed']; $o['signed'] = ['name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'legal' => $s['fields']['legal_name'], 'at' => $s['at'], 'device' => $s['device'], 'ip' => $s['ip'], 'logo' => !empty($s['logo']), 'logoName' => (string) ($s['logoName'] ?? '')]; }
     if (!empty($c['counter'])) $o['counter'] = ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at'], 'auto' => !empty($c['counter']['auto'])];
     if (!empty($c['csWho'])) $o['csWho'] = (string) $c['csWho']['name'];
     $o['pdf'] = !empty($c['pdf']) && is_file(dlDir() . '/' . $c['pdf']); $o['post'] = $c['post'] ?? new stdClass();
     return $o;
 }
-function ctLastSeen(array $c): int { $t = 0; foreach ((array) ($c['views'] ?? []) as $v) if (empty($v['bot'])) $t = max($t, (int) $v['at']); return $t; }
+function ctLastSeen(array $c): int { $t = 0; foreach ((array) ($c['views'] ?? []) as $v) if (empty($v['bot']) && empty($v['ours'])) $t = max($t, (int) $v['at']); return $t; }
+/** a visit's device, scrambled (the IP and browser never kept): tells our own visits from the sponsor's (4 Dec 2026) */
+function ctDevice(): string { return substr(hash_hmac('sha256', 'dv|' . (string) ($_SERVER['REMOTE_ADDR'] ?? '') . '|' . (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), dlKey()), 0, 10); }
+/** Not the sponsor: an admin marks the visits up to a time (or one device's) as ours, so Opened shows only the sponsor's (4 Dec 2026, Matthew:
+    "maybe we should reset the counters?"). Kept, never deleted. */
+function ctViewsOurs(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $A = ctAll(); $cid = (string) ($b['cid'] ?? ''); if (!isset($A['c'][$cid])) return ['error' => 'No such contract.', 'code' => 404];
+        $upto = (int) ($b['upto'] ?? 0); $dv = (string) ($b['dv'] ?? ''); if ($upto <= 0 && $dv === '') return ['error' => 'Say up to when, or which device.'];
+        $n = 0; foreach ($A['c'][$cid]['views'] ?? [] as $k => $v) if (empty($v['ours']) && (($upto > 0 && (int) $v['at'] <= $upto) || ($dv !== '' && ($v['dv'] ?? '') === $dv))) { $A['c'][$cid]['views'][$k]['ours'] = $me; $n++; }
+        if (!ctSave($A)) return ['error' => 'Not saved.', 'code' => 500];
+        dlLog(['t' => 'ct-views-ours', 'cid' => $cid, 'n' => $n, 'by' => $me] + (defined('DESK_GO') ? ['via' => defined('DESK_VIA') ? DESK_VIA : '', 'go' => DESK_GO] : [])); return ['ok' => true, 'n' => $n];
+    });
+}
 function ctOut(): array { $o = []; foreach (ctAll()['c'] as $c) $o[] = ctCard($c); usort($o, fn($a, $b) => $b['at'] <=> $a['at']); return $o; }
 function ctConfOut(bool $admin, string $me = ''): array {
     $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A);
@@ -567,7 +581,7 @@ function ctOpen(string $cid, string $tok, string $what): array {
     $D = dlAll()[$c['did']] ?? null; $R = recs('sponsor')[$c['id']] ?? ['id' => $c['id'], 'name' => $c['company']];
     return ['c' => $c, 'D' => $D, 'R' => $R, 'conf' => ctConf($A)];
 }
-function ctSeen(string $cid, bool $bot): void { dlLock(function () use ($cid, $bot) { $A = ctAll(); if (!isset($A['c'][$cid])) return; $v = (array) ($A['c'][$cid]['views'] ?? []); $v[] = ['at' => ctNow()] + ($bot ? ['bot' => 1] : []); $A['c'][$cid]['views'] = array_slice($v, -50); ctSave($A); }); }
+function ctSeen(string $cid, bool $bot): void { dlLock(function () use ($cid, $bot) { $A = ctAll(); if (!isset($A['c'][$cid])) return; $v = (array) ($A['c'][$cid]['views'] ?? []); $v[] = ['at' => ctNow(), 'dv' => ctDevice()] + ($bot ? ['bot' => 1] : []); $A['c'][$cid]['views'] = array_slice($v, -50); ctSave($A); }); }
 /** what a signature PNG must be (as the tablet's dlSign checks it) */
 function ctSigOk(string $data): ?string {
     if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $data, $m)) return null; $png = (string) base64_decode($m[1], true);
@@ -677,6 +691,7 @@ function ctInternalMail(string $to, string $subject, string $body): array {
 }
 /** Peak countersigns (only when that setting was on as the sponsor signed) */
 function ctCountersign(string $cid, array $in, string $sig): array {
+    $c0 = ctAll()['c'][$cid] ?? null; if ($c0 && !empty((dlAll()[$c0['did']] ?? [])['off'])) return ['why' => CT_REMOVED];   /* 4 Dec: a removed proposal is never made final */
     $name = clean($in['typed'] ?? '', 100); $title = clean($in['title'] ?? '', 100);
     if ($name === '' || $title === '') return ['why' => 'Type your name and title.']; if (empty($in['agree'])) return ['why' => 'Tick “I agree” to countersign.'];
     $png = ctSigOk($sig); if ($png === null) return ['why' => 'Draw your signature in the box first.'];
@@ -857,7 +872,7 @@ function ctStream(string $path, string $base): void {
 
 /* ---- the actions (desk.php handleIn sends ct* here; the role checks are here) ---- */
 const CT_SELLER = ['ctprep', 'ctsend', 'ctvoid', 'ctpost', 'ctdealpost'];
-const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread', 'ctadopt', 'ctretpl'];
+const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread', 'ctadopt', 'ctretpl', 'ctviewsours'];
 function ctAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Contracts are for the sellers and admins.', 403);
     if ($action === 'ctfile') { ctFileOut((string) ($_GET['cid'] ?? ''), (string) ($_GET['k'] ?? 'pdf')); }
@@ -868,10 +883,10 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
     if (defined('DESK_VIA') && !$look) {   /* 4 Dec 2026: as Matthew, the welcome marked outside, and the welcome or a contract sent on his words for that send */
         $outside = $action === 'ctdealpost' && !empty($body['outside']);
-        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
+        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl', 'ctviewsours'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
     }
     $x = match ($action) {
-        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctretpl' => ctReTpl($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
+        'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctretpl' => ctReTpl($body, $ME), 'ctviewsours' => ctViewsOurs($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),
         'ctset' => ctSetSave($body, $ME), 'cttplsave' => ctTplSave($body, $ME), 'cttplread' => ctTplRead($body), 'ctadopt' => ctAdoptAsk($ME),
         default => ['error' => 'Unknown action.', 'code' => 404] };
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));

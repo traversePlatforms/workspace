@@ -85,6 +85,7 @@ if (!$D || !$ver) $page('This agreement was replaced', '<p style="margin:0">' . 
 if ($cs) {
     if ($st === 'signed') $page('Already countersigned', '<p style="margin:0">' . $h($c['company']) . '’s agreement is final.</p>' . $pdfLink($c));
     if ($st !== 'countersign') $page('Not ready to countersign', '<p style="margin:0">The sponsor has not signed this one.</p>');
+    if (!empty($D['off'])) $page('Nothing to countersign', '<p style="margin:0">' . $h(CT_REMOVED) . '</p>');
     $err = ''; $val = ['typed' => (string) ($c['csWho']['name'] ?? ''), 'title' => strcasecmp((string) ($c['csWho']['name'] ?? ''), $conf['csName']) === 0 ? $conf['peakTitle'] : ''];
     $ftok = substr(hash_hmac('sha256', 'ctform|cs|' . $c['cid'], dlKey()), 0, 24);
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {

@@ -2343,7 +2343,11 @@ try {
     x1 = await post(link4, { legal_name: C4.name, address: '9 Elm', signer_name: 'Dana Fox', signer_title: 'Owner', billing_email: 'ap4@example.com', phone: '7195550104', typed: 'Dana Fox', agree: '1', terms: '1', sig: SIG, ft: ft(html) });
     const csMail = lines('notify-out.jsonl').slice(nf).map((l) => JSON.parse(l)).find((m) => /Countersign/.test(m.subject));
     ok(/Peak countersigns next/.test(x1.t) && !(await b('data')).sponsor.deals.find((d) => d.did === did4).signed && csMail && csMail.to === 'brandonlong@peakpickleball.us' && /\?cs=c[0-9a-f]{10}&token=/.test(csMail.body), 'with countersign on: the sponsor signs, the deal waits, and the countersign link goes to Brandon');
-    const csl = csMail.body.match(/https?:\/\/\S+\?cs=\S+/)[0]; html = await (await fetch(csl)).text();
+    const csl = csMail.body.match(/https?:\/\/\S+\?cs=\S+/)[0];
+    { const rm = await b('dealdel', { did: did4 }); const hr = await (await fetch(csl)).text();   /* 4 Dec night: a removed proposal is never made final (the Brandon test) */
+      ok(rm.ok && /Nothing to countersign/.test(hr) && !/<canvas/.test(hr), 'the proposal removed: the countersign link says there is nothing to countersign');
+      ok((await b('dealdel', { did: did4, back: true })).ok, 'and brought back'); }
+    html = await (await fetch(csl)).text();
     x1 = await post(csl, { typed: 'Brandon Long', title: 'Partnerships Director', agree: '1', sig: SIG, ft: ft(html) });
     const D4 = (await b('data')).sponsor.deals.find((d) => d.did === did4);
     ok(/Countersigned/.test(x1.t) && /signed copy is on its way/.test(x1.t) && D4.status === 'signed' && D4.signed.counter.name === 'Brandon Long' && execFileSync('pdftotext', [join(DDc, 'contract-' + cid4 + '.pdf'), '-'], { encoding: 'utf8' }).includes('For Peak Pickleball'), 'Brandon countersigns: final, Signed, and the PDF carries both signatures');
@@ -2663,6 +2667,13 @@ try {
         z = await asM('ctretpl', { cid: cj.cid }, ['--go', 'add the new adjustments into his link']); const C2 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cj.cid];
         ok(z.code === 0 && C2.tv === nt.v && C2.retpl && C2.retpl[0].go === 'add the new adjustments into his link' && GM.sent.length === gw + 1, 'with his words: the open link uses the newest agreement, same link, no email; his words kept');
         ok((await b('ctretpl', { cid: cj.cid }))._status === 403, 'a seller cannot');
+        { const CV = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8'));   /* 4 Dec night: our own visits marked, so Opened is the sponsor's */
+          CV.c[cj.cid].views = [{ at: 1000, dv: 'aaaaaaaaaa' }, { at: 2000, dv: 'bbbbbbbbbb' }, { at: 3000, bot: 1, dv: 'cccccccccc' }]; writeFileSync(join(LD, 'deals', 'contracts.json'), JSON.stringify(CV));
+          z = await asM('ctviewsours', { cid: cj.cid, upto: 1500 }); ok(z.code === 3 && /--go/.test(z.out), 'marking visits as ours without his words: refused');
+          ok((await b('ctviewsours', { cid: cj.cid, upto: 1500 }))._status === 403, 'a seller cannot mark visits');
+          z = await asM('ctviewsours', { cid: cj.cid, upto: 1500 }, ['--go', 'reset the counters']); const card = (await a('data')).sponsor.contracts.find((c) => c.cid === cj.cid);
+          ok(z.code === 0 && z.j.n === 1 && card.views === 1 && card.seen === 2000, 'with his words: the visit up to then is ours; Opened counts only the sponsor’s (bots never)');
+          ok((await asM('ctviewsours', { cid: cj.cid, dv: 'bbbbbbbbbb' }, ['--go', 'reset the counters'])).j.n === 1 && (await a('data')).sponsor.contracts.find((c) => c.cid === cj.cid).views === 0, 'or by device'); }
         ok(z.code === 0 && (await asM('cttplsave', { text: cur.text }, ['--go', 'put it back'])).code === 0, 'and back again'); }
       const zs = await new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'ctsend', '--go', 'send it now'], { env }, (e, so) => rs({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify({ did: didJ, v: ver, fields: F })); }); ok(zs.code === 3, 'never as a seller, words or not');
       { await asM('dealpaid', { did: didJ, amount: '50', how: 'other', day: '2026-12-04' }); const pi = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ].pays.length - 1;   /* 4 Dec night: correct a payment's day */
@@ -3315,7 +3326,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.14' && old !== pg, 'the build stamp is 2026-12-04.14 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.15' && old !== pg, 'the build stamp is 2026-12-04.15 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
