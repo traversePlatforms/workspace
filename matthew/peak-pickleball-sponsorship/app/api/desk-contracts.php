@@ -448,7 +448,7 @@ function ctSendWords(array $D, array $ver, array $f, string $url, int $exp): arr
     $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $ver['lines']));
     $co = trim($f['legal_name']) !== '' ? $f['legal_name'] : (string) $D['company'];
     return ['subject' => 'Your Peak Pickleball sponsorship agreement to sign',
-        'text' => 'Hi ' . ctFirst($f['signer_name']) . ",\n\nHere is " . $co . '’s sponsorship agreement with Peak Pickleball to review and sign: ' . $what . ', ' . ctMoney((int) $ver['totals']['total']) . ' over ' . (int) $ver['months'] . " months.\n\n"
+        'text' => 'Hi ' . ctFirst($f['signer_name']) . ",\n\nHere is " . $co . '’s sponsorship agreement with Peak Pickleball to review and sign.' . "\n\n"
             . "Review and sign it here:\n" . $url . "\n\nOn that page you can fill in or correct your company’s details before you sign. The link works until " . date('F j, Y', $exp) . ".\n\nIf anything looks wrong, reply to this email.\n\nThanks,"];
 }
 /** Send to sign, the preview: the details from the card (or typed), what is missing, the contract and the email as they would go */
