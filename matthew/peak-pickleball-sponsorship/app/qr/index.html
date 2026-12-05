@@ -243,7 +243,7 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     m.appendChild(hd);
     var qg = L.filter(function (c) { return c.src === 'qrcg'; }), need = qg.filter(function (c) { return c.kind === 'url' && !c.link; });
     if (qg.length) { var bn = el('div', 'banner'); bn.id = 'qrcgnote';
-      bn.appendChild(el('div', null, qg.length + ' codes were printed with QRCG. They only work while Peak pays QRCG. ' + need.length + (need.length === 1 ? ' still needs' : ' still need') + ' our version' + (need.length ? ', most-scanned first.' : '.')));
+      bn.appendChild(el('div', null, qg.length + ' codes were printed with QRCG. They only work while Peak pays QRCG: paid through Aug 12, 2027 (yearly plan, likely renews itself that day). ' + need.length + (need.length === 1 ? ' still needs' : ' still need') + ' our version' + (need.length ? ', most-scanned first.' : '.')));
       if (S.list.imported) bn.appendChild(el('div', 'soft small', 'QRCG’s numbers as of ' + dayName(S.list.imported) + '.')); m.appendChild(bn); }
     var bar = el('div', 'bar'), s = el('input'); s.type = 'search'; s.className = 'grow'; s.placeholder = 'Search names, folders, links'; s.value = S.q; s.setAttribute('aria-label', 'Search');
     s.addEventListener('input', function () { S.q = s.value; paintRows(); }); bar.appendChild(s);
@@ -315,7 +315,7 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     if (c.url) { var a = el('a', null, c.url); a.href = c.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; row('Goes to', a); }
     else row('Goes to', c.kind === 'vcard' ? 'A contact card (vCard) on QRCG. We don’t copy its details: rebuild it by hand.' : 'Not a web link on QRCG. Rebuild it by hand.');
     if (c.folder) row('Folder', c.folder); row('Made', dayName(c.created) + (c.by && c.src === 'ours' ? ' by ' + c.by : ''));
-    row('Status', c.hidden ? 'Removed (it doesn’t work)' : c.src === 'qrcg' ? 'On QRCG: works while Peak pays QRCG' : c.status === 'paused' ? 'Paused: people see “This code isn’t active”' : 'Active');
+    row('Status', c.hidden ? 'Removed (it doesn’t work)' : c.src === 'qrcg' ? 'On QRCG: works while Peak pays QRCG (paid through Aug 12, 2027)' : c.status === 'paused' ? 'Paused: people see “This code isn’t active”' : 'Active');
     if (o.linked) { var la = el('a', null, (o.linked.src === 'ours' ? 'Our version: ' : 'Replaces the QRCG code: ') + (o.linked.title || o.linked.short)); la.href = '#c/' + o.linked.id; row('Linked', la); }
     var ac = el('div', 'acts'); info.appendChild(ac); var B = function (t, cls, fn, id) { var b = el('button', 'btn ' + (cls || 'ghost'), t); b.type = 'button'; if (id) b.id = id; b.addEventListener('click', fn); ac.appendChild(b); return b; };
     var cp = B('Copy link', 'ghost', function () { (navigator.clipboard ? navigator.clipboard.writeText(c.short) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { toast(c.short); }); });
@@ -397,7 +397,7 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     if (!c.img) { cd.appendChild(el('div', 'soft small', 'Not fetched yet. It comes with the next nightly import.')); return cd; }
     var pv = el('div', 'prev'), im = el('img'); im.src = API + '?action=qrimg&id=' + encodeURIComponent(c.id); im.alt = 'QRCG’s image of this code'; im.style.width = '260px'; im.style.maxWidth = '100%'; im.style.borderRadius = '4px'; pv.appendChild(im); cd.appendChild(pv);
     var ac = el('div', 'acts'); ac.style.marginTop = '12px'; var a = el('a', 'btn', 'Download QRCG’s image'); a.id = 'dlqrcg'; a.href = API + '?action=qrimg&dl=1&id=' + encodeURIComponent(c.id); a.setAttribute('download', 'qrcg-' + slug(nameOf(c)) + '.png'); ac.appendChild(a); cd.appendChild(ac);
-    cd.appendChild(el('div', 'soft small', 'This is the printed code: it goes through QRCG and works only while Peak pays QRCG.')).style.marginTop = '8px';
+    cd.appendChild(el('div', 'soft small', 'This is the printed code: it goes through QRCG and works only while Peak pays QRCG (paid through Aug 12, 2027).')).style.marginTop = '8px';
     return cd;
   }
   function chart(days, range) {
