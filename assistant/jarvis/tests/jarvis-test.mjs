@@ -106,7 +106,7 @@ const DESK = { ok: true, today: ymd(today), sponsor: { recs: [
   { id: 'done1', name: 'Signed Co', stage: 'signed', next: { date: back(5), what: '' } }, { id: 'later', name: 'Later Co', stage: 'new', next: { date: '2099-01-01', what: '' } }] },
   expo: { recs: [{ id: 'x000000001', name: 'Expo A', stage: 'contacted', next: { date: ymd(today), what: '' } }, { id: 'x000000002', name: 'Expo B', stage: 'contacted', next: { date: ymd(today), what: '' } }] } };
 mk(path.join(PUB, 'peak-desk-28d38d', 'api', 'desk.php'), `<?php header('Content-Type: application/json'); if (($_COOKIE['peakdesk'] ?? '') === '') { http_response_code(401); echo '{"ok":false,"error":"Signed out."}'; exit; } echo ${JSON.stringify(JSON.stringify(DESK))};`);
-for (const p of ['summit-de59ae83', 'hl-f98938', 'outbox-092b0f', 'peak-desk-28d38d', 'posts-ab8c57']) mk(path.join(PUB, p, 'index.html'), '<!doctype html><title>stub ' + p + '</title><body style="background:#fff">stub ' + p);
+for (const p of ['summit-de59ae83', 'hl-f98938', 'outbox-092b0f', 'peak-desk-28d38d', 'peak-desk-28d38d/home', 'posts-ab8c57']) mk(path.join(PUB, p, 'index.html'), '<!doctype html><title>stub ' + p + '</title><body style="background:#fff">stub ' + p);
 
 /* ---- the Gmail mock: answers like Gmail, counts every call; a send is anything that would send ---- */
 const G = { calls: [], sends: [] }; const PUSHES = [];
@@ -725,7 +725,7 @@ try {
   /* ================================================================ 14. J.A.R.V.I.S. on its own (19 Nov): desk store, alerts, app */
   { /* top bar: Posts and the Sixfold app beside Outbox, Peak, inbox, groceries, settings */
     const vw = await ev('[...document.querySelectorAll(".top .vw button")].map(b=>b.title).join("|")');
-    ok(/Full inbox/.test(vw) && /Groceries/.test(vw) && /Outbox/.test(vw) && /Peak desk/.test(vw) && /Posts/.test(vw) && /Sixfold app/.test(vw) && /Write-offs/.test(vw) && /Settings/.test(vw) && !/Phone alerts/.test(vw), 'P-9 top bar: Posts and the Sixfold app beside Outbox, Peak, inbox, groceries, settings; the alerts bell now inside Settings (' + vw + ')');
+    ok(/Full inbox/.test(vw) && /Groceries/.test(vw) && /Outbox/.test(vw) && /Peak/.test(vw) && !/Peak desk/.test(vw) && /Posts/.test(vw) && /Sixfold app/.test(vw) && /Write-offs/.test(vw) && /Settings/.test(vw) && !/Phone alerts/.test(vw), 'P-9 top bar: Posts and the Sixfold app beside Outbox, Peak, inbox, groceries, settings; the alerts bell now inside Settings (' + vw + ')');
     await click('.top .vw button[data-view=posts]'); await sleep(900);
     ok(await ev('(()=>{const f=document.querySelector("#view iframe");return !!f && /\\/posts-ab8c57\\/$/.test(new URL(f.src).pathname)})()'), 'Posts opens inside J.A.R.V.I.S.');
     await click('#vclose'); await sleep(200);

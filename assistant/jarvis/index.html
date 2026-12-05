@@ -1402,7 +1402,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
         pd.style.background = w; pd.style.boxShadow = '0 0 8px ' + w;
         var px = el('div', 'lx'); add(px, el('div', 'lt', 'Peak desk: ' + plural(dd.due, 'follow-up') + ' due'), el('div', 'ls', dd.due ? (dd.late + ' late' + (dd.late && dd.oldest ? ' · oldest since ' + dayName(dd.oldest.date).replace(/ \d+ \w+$/, '') : '')) : 'nothing due today'));
         add(pr, pd, px); out.push(pr);
-      } else if (S.desk && S.desk._status === 401) { var hp = el('div', 'hint'); add(hp, 'Peak desk: sign in once on this device. ', btn('Open Peak desk', null, null, function () { openView('peak'); })); out.push(hp); }
+      } else if (S.desk && S.desk._status === 401) { var hp = el('div', 'hint'); add(hp, 'Peak desk: sign in once on this device. ', btn('Open Peak', null, null, function () { openView('peak'); })); out.push(hp); }
       return out;
     },
     builds: function () {
@@ -1669,7 +1669,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
        pushes at 75%, 90% and 100%); Phone alerts and Talk without Siri now sit inside Settings, the gear */
     add(t, el('span', 'wm', 'J.A.R.V.I.S.'), st, glance(false));
     var vw = el('div', 'vw');
-    [['inbox', 'Full inbox'], ['cart', 'Groceries'], ['out', 'Outbox'], ['peak', 'Peak desk'], ['posts', 'Posts'], ['leaf', 'Sixfold app'], ['tax', 'Write-offs'], ['cog', 'Settings']].forEach(function (v) { var b = btn(null, v[0], null, v[0] === 'cog' ? function () { settingsSheet(); } : v[0] === 'tax' ? openWriteoffs : function () { openView({ inbox: 'inbox', cart: 'groceries', out: 'outbox', peak: 'peak', posts: 'posts', leaf: 'sixfold', cog: 'settings' }[v[0]]); }); b.title = v[1]; b.setAttribute('aria-label', v[1]); b.setAttribute('data-view', v[0]); vw.appendChild(b); });
+    [['inbox', 'Full inbox'], ['cart', 'Groceries'], ['out', 'Outbox'], ['peak', 'Peak'], ['posts', 'Posts'], ['leaf', 'Sixfold app'], ['tax', 'Write-offs'], ['cog', 'Settings']].forEach(function (v) { var b = btn(null, v[0], null, v[0] === 'cog' ? function () { settingsSheet(); } : v[0] === 'tax' ? openWriteoffs : function () { openView({ inbox: 'inbox', cart: 'groceries', out: 'outbox', peak: 'peak', posts: 'posts', leaf: 'sixfold', cog: 'settings' }[v[0]]); }); b.title = v[1]; b.setAttribute('aria-label', v[1]); b.setAttribute('data-view', v[0]); vw.appendChild(b); });
     /* 21 Nov: no Drive button on the laptop (Matthew: "we should remove the driving button up top on the laptop version that way the banner has less"); the phone header keeps it */
     add(t, vw, el('span', 'clock mono', nowLine()));
     return t;
@@ -1944,7 +1944,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   function moreList() {
     var w = el('div', 'vlist'), g = groCount();
     [['inbox', 'inbox', 'Full inbox', 'Every email the Assistant sorted, by inbox and kind'], ['cart', 'groceries', 'Groceries', g == null ? 'The shared list' : g + ' on the list'],
-     ['out', 'outbox', 'Outbox', 'Every automatic email, by business'], ['peak', 'peak', 'Peak desk', 'Sponsors and expo leads'], ['posts', 'posts', 'Posts', 'The post calendar'], ['leaf', 'sixfold', 'Sixfold app', 'The Field app, with its own sign-in'], ['tax', 'writeoffs', 'Write-offs', 'Deductions, receipts, mileage and the tax year'], ['cog', 'settings', 'Settings', 'Inboxes, keys, spending']].forEach(function (v) {
+     ['out', 'outbox', 'Outbox', 'Every automatic email, by business'], ['peak', 'peak', 'Peak', 'Sponsors, expo leads and QR codes'], ['posts', 'posts', 'Posts', 'The post calendar'], ['leaf', 'sixfold', 'Sixfold app', 'The Field app, with its own sign-in'], ['tax', 'writeoffs', 'Write-offs', 'Deductions, receipts, mileage and the tax year'], ['cog', 'settings', 'Settings', 'Inboxes, keys, spending']].forEach(function (v) {
       var b = btn(null, v[0], null, v[1] === 'writeoffs' ? openWriteoffs : function () { openView(v[1]); }), x = el('span'); add(x, v[2], el('small', null, v[3])); b.appendChild(x); w.appendChild(b);
     });
     var vb = btn(null, 'wave', null, function () { voiceSheet(); }), vx = el('span'); add(vx, 'Talk without Siri', el('small', null, '“Hey Jarvis”, the Shortcut, voice keys and the natural voice')); vb.appendChild(vx); vb.id = 'morevoice';
@@ -2174,11 +2174,11 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   }
   function localPeak() {
     var dd = deskDue();
-    if (!dd) { if (S.desk && S.desk._status === 401) card({ icon: 'peak', title: 'Peak desk', quote: 'Sign in to the Peak desk once on this device and its follow-ups show here.', acts: [['Open Peak desk', 'arrow', 'sec', function () { openView('peak'); }]] }); else msgAi('The Peak desk is still loading.'); setState('answer'); return; }
+    if (!dd) { if (S.desk && S.desk._status === 401) card({ icon: 'peak', title: 'Peak desk', quote: 'Sign in to the Peak desk once on this device and its follow-ups show here.', acts: [['Open Peak', 'arrow', 'sec', function () { openView('peak'); }]] }); else msgAi('The Peak desk is still loading.'); setState('answer'); return; }
     var o = dd.oldest, rest = dd.due - 1;
     card({ icon: 'peak', title: 'Peak desk: ' + plural(dd.due, 'follow-up') + ' due', badge: dd.late ? [dd.late + ' late', 'nm'] : null,
       quote: o ? 'Oldest is ' + o.name + (o.what ? ' (' + o.what + ')' : '') + ', due ' + dayName(o.date) + (rest > 0 ? '; ' + rest + ' more ' + (rest === 1 ? 'is' : 'are') + ' due.' : '.') : 'Nothing is due today.',
-      acts: [['Open Peak desk', 'arrow', 'sec', function () { openView('peak'); }]] });
+      acts: [['Open Peak', 'arrow', 'sec', function () { openView('peak'); }]] });
     setState('answer');
   }
 
@@ -3638,7 +3638,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
 
   /* the other pages, inside this one: the Assistant's full inbox, Settings and Groceries; Outbox; the Peak desk; Posts; the Sixfold app; a team thread */
   function openView(kind, src, ticket) {
-    var V = { inbox: ['Full inbox', '../'], settings: ['Settings', '../'], groceries: ['Groceries', '../g.html?v=2'], outbox: ['Outbox', OUTBOX], peak: ['Peak desk', PEAK], posts: ['Posts', POSTS], sixfold: ['Sixfold app', SIXAPP] }[kind];
+    var V = { inbox: ['Full inbox', '../'], settings: ['Settings', '../'], groceries: ['Groceries', '../g.html?v=2'], outbox: ['Outbox', OUTBOX], peak: ['Peak', PEAK + 'home/'], posts: ['Posts', POSTS], sixfold: ['Sixfold app', SIXAPP] }[kind];
     if (kind === 'page') V = [src.name + (ticket ? ' · J.A.R.V.I.S.' : ''), src.page + (ticket ? '?help=' + encodeURIComponent(ticket) : '')];
     var old = document.getElementById('view'); if (old) old.remove();
     var v = el('div', 'view'); v.id = 'view';
