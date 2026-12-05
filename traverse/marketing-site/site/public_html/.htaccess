@@ -34,6 +34,11 @@ RewriteRule ^t/k5zget/?$ /peak-terms-rj338pkq272urkq8fgpy/index.php?v=2026-12-03
 # (and ?pdf= / ?cs= / ?adopt=) is the desk's signing page, peak-sign/index.php; the query string goes along. The old traverseplatforms.com/peak-sign/ still works.
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^sign/?$ /peak-sign/index.php [END]
+# Peak's own QR codes (5 Dec 2026, Matthew: "build out a replica of this QR code generator so they can just keep that in house"): /q/<code>
+# is the Peak desk's redirect, peak-desk-28d38d/api/qr-go.php: a 302 to where the code points now, the scan counted; a paused or unknown
+# code shows Peak's own "This code isn't active" page.
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^q/([A-Za-z0-9]+)/?$ /peak-desk-28d38d/api/qr-go.php?c=$1 [END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^$ https://peakpickleball.us/ [R=302,END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]

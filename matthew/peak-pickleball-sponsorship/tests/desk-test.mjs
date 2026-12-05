@@ -16,6 +16,8 @@ import crypto from 'node:crypto';
 import { readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync, cpSync, mkdirSync, copyFileSync, statSync, renameSync } from 'node:fs';
 import { crc32 as zlibCrc, deflateSync as zlibDeflate, deflateRawSync as zlibDeflateRaw } from 'node:zlib';
 import { tmpdir } from 'node:os';
+import jsQR from 'jsqr';   /* 5 Dec: reads back the QR codes the maker draws (Apache-2.0, a dev dependency) */
+import pngjs from 'pngjs';
 import http from 'node:http';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -28,7 +30,9 @@ const LD = mkdtempSync(join(tmpdir(), 'peakdesk-')).replace(/\\/g, '/');
 for (const f of ['seed.json', 'expo-seed.json', 'peak-records.json', 'accounts.json', 'scans.json']) if (existsSync(join(ROOT, 'desk-data-local', f))) copyFileSync(join(ROOT, 'desk-data-local', f), join(LD, f));
 /* a web folder: the page under test plus the api */
 const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(WEB, 'api'), { recursive: true });
-copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f)); cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
+copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'peak-logo.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f));
+/* the Peak app (2026-12-05): the home screen and the QR maker beside the desk, as the deploy puts them */
+cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
 /* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
@@ -114,6 +118,7 @@ const lines = (f) => existsSync(join(LD, f)) ? readFileSync(join(LD, f), 'utf8')
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, failN = 0; const ok = (c, m) => { if (c) { pass++; console.log('  ok  ' + m); } else { failN++; console.log('  FAIL ' + m); } };
 const PORT = 8790 + Math.floor(Math.random() * 400), ORIGIN = `http://127.0.0.1:${PORT}`, API = ORIGIN + '/api/desk.php';
+env.DESK_QR_BASE = ORIGIN + '/api/qr-go.php?c=';   /* the QR codes' short link (2026-12-05) on the test's own server: the redirect without the site's rewrite */
 env.DESK_BOOK_BASE = ORIGIN + '/api/book.php';   env.DESK_SIGN_BASE = ORIGIN + '/api/sign.php';   /* the contract signing page (2026-11-30) on the test's own server */   /* the booking page (2026-11-19) on the test's own server */
 env.DESK_UID_SINCE = '0';
 /* Claire's outreach (2026-11-24): any hour here (the window itself is checked below), a cap of 2 instead of 25, and a stand-in for
@@ -3336,7 +3341,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.16' && old !== pg, 'the build stamp is 2026-12-04.16 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-05.1' && old !== pg, 'the build stamp is 2026-12-05.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4833,6 +4838,154 @@ try {
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await js(`localStorage.removeItem('peakdesk.theme')`);
   }
+  /* ---- the Peak app (2026-12-05, Matthew: "Make a Complete Peak App ... launch to a homescreen" and "build out a replica of this QR code
+     generator so they can just keep that in house"): the home screen's tiles per person, the QR maker's rules, the redirect and its counts,
+     the QRCG import, and the two pages on the screen (the codes they draw are read back with jsQR) ---- */
+  console.log('The Peak app: home screen and QR codes');
+  try {
+    const qa = client(), qs = client(), qx = client(), qs2 = client();
+    await qa('signin', { code: ADMIN }); await qs('signin', { code: SELLER });
+    const XQ = addAccount('Expo Home', 'expo'); await qx('signin', { code: XQ });
+    const S2 = addAccount('Home Seller', 'seller'); await qs2('signin', { code: S2 });
+    const tiles = async (c) => ((await c('me')).tiles || []);
+    const ks = (T) => T.map((t) => t.k + (t.on === false ? ':off' : t.on === true ? ':on' : '')).join(',');
+    ok(ks(await tiles(qa)) === 'desk,qr,emails:off,posts:off', 'home, an admin: the desk, QR codes, and Member emails & texts and Posts marked Off');
+    const AT = await tiles(qa); ok(AT.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/', 'the Off tiles open the automations app (Peak’s workspace) and the post calendar, each at its own sign-in');
+    ok(ks(await tiles(qs)) === 'desk', 'home, a seller: the desk only (no QR, no Off tiles)');
+    const XT = await tiles(qx); ok(ks(XT) === 'desk' && XT[0].expo === true, 'home, an expo account: the desk only, as Expo leads');
+    ok((await qs('qrlist'))._status === 403 && (await qx('qrlist'))._status === 403 && (await qs('qrnew', { title: 'x', url: 'https://peakpickleball.us' }))._status === 403, 'the QR API refuses a seller and an expo account (403)');
+    ok(/Unknown app/.test((() => { try { php(['setapps', 'Test Seller', 'qr,bogus']); return ''; } catch (e) { return String(e.stderr); } })()), 'setapps refuses an app it doesn’t know');
+    ok(/-> qr/.test(php(['setapps', 'Test Seller', 'qr'])) && ks(await tiles(qs)) === 'desk,qr' && (await qs('qrlist')).ok, 'setapps "Test Seller" qr: the seller gets the QR tile and the QR API');
+    php(['homeapp', 'posts', 'on']); php(['setapps', 'Home Seller', 'posts']);
+    ok(ks(await tiles(qs2)) === 'desk,posts:on' && ks(await tiles(qs)) === 'desk,qr' && ks(await tiles(qa)) === 'desk,qr,emails:off,posts:on', 'homeapp posts on plus setapps posts: that seller sees Posts; a seller without it doesn’t; the admin sees it on');
+    php(['homeapp', 'posts', 'off']);
+    ok(ks(await tiles(qs2)) === 'desk' && ks(await tiles(qa)) === 'desk,qr,emails:off,posts:off', 'homeapp posts off: gone for the seller again, Off for the admin');
+    php(['setapps', 'Home Seller', 'none']);
+    { const nc = php(['newcode', 'Test Seller']).match(/(\d{6})/)[1], qs3 = client(); await qs3('signin', { code: nc }); ok(ks(await tiles(qs3)) === 'desk,qr', 'a new code keeps the person’s apps'); }
+    php(['setapps', 'Test Seller', 'none']); ok(ks(await tiles(qs)) === 'desk' && (await qs('qrlist'))._status === 403, 'setapps none: the QR tile and API are gone again');
+
+    /* making a code: the checks on the name and the destination */
+    const bad = async (b) => { const r = await qa('qrnew', b); return r._status === 400 ? r.error : ''; };
+    ok(/Give the code a name/.test(await bad({ title: ' ', url: 'https://peakpickleball.us' })), 'a code needs a name');
+    ok(/Add where/.test(await bad({ title: 'x', url: '' })) && /https:\/\//.test(await bad({ title: 'x', url: 'javascript:alert(1)' })) && /https:\/\//.test(await bad({ title: 'x', url: 'ftp://peak.example/x' }))
+      && /spaces/.test(await bad({ title: 'x', url: 'not a url' })) && /doesn.t look like a web address/.test(await bad({ title: 'x', url: 'https://localhost/x' })) && /another of our codes/.test(await bad({ title: 'x', url: 'https://links.peakpickleball.us/q/abc234' })),
+      'a destination must be a web address: no javascript:, no ftp:, no spaces, a real name, never one of our own codes');
+    const H = await qa('qrnew', { title: 'Plain http', url: 'http://peak.example/old' });
+    ok(H.ok && /http, not https/.test(H.warn), 'a plain http address is allowed, with a warning');
+    const N1 = await qa('qrnew', { title: 'Front desk sign', folder: 'Signs', url: 'peakpickleball.us/memberships' });
+    ok(N1.ok && /^[23456789abcdefghjkmnpqrstuvwxyz]{6}$/.test(N1.id) && N1.short === ORIGIN + '/api/qr-go.php?c=' + N1.id && !N1.warn, 'a new code: 6 characters with no lookalikes (no 0, o, 1, l, i), its short link, https added when left off');
+    /* the redirect and the counts */
+    const IPH = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148', AND = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36';
+    const go = (id, ua, m = 'GET') => fetch(ORIGIN + '/api/qr-go.php?c=' + id, { redirect: 'manual', method: m, headers: { 'User-Agent': ua } });
+    let r = await go(N1.id, IPH); ok(r.status === 302 && r.headers.get('location') === 'https://peakpickleball.us/memberships' && /no-store/.test(r.headers.get('cache-control') || ''), 'scanning: a 302 to the destination, never cached');
+    await go(N1.id, IPH); await go(N1.id.toUpperCase(), AND); await go(N1.id, 'curl/8.5.0'); await go(N1.id, 'Mozilla/5.0 (compatible; Googlebot/2.1)'); await go(N1.id, 'facebookexternalhit/1.1'); await go(N1.id, IPH, 'HEAD');
+    const O = await qa('qrone&id=' + N1.id);
+    ok(O.ok && O.code.total === 3 && O.code.uniq === 2 && O.devices.iphone === 2 && O.devices.android === 1 && O.days.length === 1 && O.days[0][0] === today(), 'counts: 3 scans (the same phone twice is 1 unique), 2 iPhone, 1 Android, a capital-letter code still works; bots, link previews and HEAD not counted; today in Colorado time');
+    { const dbf = readFileSync(join(LD, 'qr', 'qr.sqlite')); const seenH = execFileSync('php', ['-r', '$d = new PDO("sqlite:" . getenv("F")); echo json_encode($d->query("SELECT h FROM seen")->fetchAll(PDO::FETCH_COLUMN));'], { encoding: 'utf8', env: { ...env, F: join(LD, 'qr', 'qr.sqlite') } });
+      ok(!dbf.includes(Buffer.from('127.0.0.1')) && JSON.parse(seenH).every((h) => /^[0-9a-f]{32}$/.test(h)) && (statSync(join(LD, 'qr')).mode & 0o777) === 0o700, 'only a hash of the visitor is kept, never the IP; the QR folder is private (0700)'); }
+    /* edit, pause, resume, remove, bring back: each in the log with who and when */
+    ok((await qa('qredit', { id: N1.id, url: 'https://peakpickleball.us/join', title: 'Front desk sign (new)', folder: 'Front desk' })).ok && (await go(N1.id, IPH)).headers.get('location') === 'https://peakpickleball.us/join', 'edit the destination: the same code now sends people to the new place');
+    ok((await qa('qrpause', { id: N1.id })).ok, 'pause');
+    r = await go(N1.id, IPH); const pg = await r.text();
+    ok(r.status === 404 && /This code isn.t active/.test(pg) && /Peak Pickleball/.test(pg) && !/traverse/i.test(pg), 'a paused code: Peak’s own “This code isn’t active” page, nothing of Traverse');
+    ok((await go('zz2345', IPH)).status === 404 && (await go('0OIl1x', IPH)).status === 404, 'an unknown code (or one with lookalike characters) gets the same page');
+    ok((await qa('qrresume', { id: N1.id })).ok && (await go(N1.id, IPH)).status === 302, 'turn back on: scans go through again');
+    ok((await qa('qrremove', { id: N1.id })).ok && (await go(N1.id, IPH)).status === 404 && (await qa('qrlist')).codes.find((c) => c.id === N1.id).hidden === true, 'Remove hides it (kept, never deleted) and it stops working');
+    ok((await qa('qrback', { id: N1.id })).ok && (await go(N1.id, IPH)).status === 302, 'Bring back');
+    { const L = lines('qr/qr-events.log').map((l) => JSON.parse(l)).filter((x) => x.id === N1.id);
+      ok(L.map((x) => x.t).join(',') === 'create,edit,pause,resume,remove,back' && L.every((x) => x.by === 'Test Admin' && x.at > 0) && L[1].changes.url.was === 'https://peakpickleball.us/memberships' && L[1].changes.url.now === 'https://peakpickleball.us/join', 'the log keeps every change with who and when (and what an edit changed from and to)'); }
+
+    /* the QRCG import: three printed codes (one a vCard), twice; no duplicates; our codes untouched */
+    const PAY = { codes: [
+      { id: '90000001', title: 'Court 7 banner', folder: 'Sponsors', type: 'url', url: 'https://sponsor.example/peak', short: 'https://qrco.de/abc123', created: '2025-03-01', status: 'active', total: 400, unique: 350, fetched: '2026-12-05' },
+      { id: '90000002', title: 'Front desk card', folder: 'Staff', type: 'vcard_plus', url: 'BEGIN:VCARD tel 555', short: 'https://qrco.de/def456', created: '2025-04-01', status: 'active', total: 12, unique: 10, fetched: '2026-12-05' },
+      { id: '90000003', title: 'Old flyer', folder: 'Flyers', type: 'url', url: 'https://peakpickleball.us/flyer', short: 'https://qrco.de/ghi789', created: '2025-05-01', status: 'active', total: 5, unique: 5, fetched: '2026-12-05' }],
+      daily: [{ id: '90000001', date: later(-2), total: 7, unique: 6 }, { id: '90000001', date: later(-40), total: 3, unique: 3 }, { id: '90000003', date: later(-200), total: 5, unique: 5 }, { id: '99999999', date: later(-1), total: 9, unique: 9 }] };
+    const imp = (p) => JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'qrimport'], { encoding: 'utf8', env, input: JSON.stringify(p) }));
+    const I1 = imp(PAY);
+    ok(I1.codes === 3 && I1.new === 3 && I1.byhand === 1 && I1.days === 3, 'the import: 3 printed codes, 1 to rebuild by hand, their daily counts (a day for a code not in the list is ignored)');
+    let QL = (await qa('qrlist')).codes.filter((c) => c.src === 'qrcg');
+    const G1 = QL.find((c) => c.id === 'qrcg-90000001'), G2 = QL.find((c) => c.id === 'qrcg-90000002');
+    ok(QL.length === 3 && G1.short === 'https://qrco.de/abc123' && G1.url === 'https://sponsor.example/peak' && G1.total === 400 && G1.d7 === 7 && G1.d30 === 7 && G1.d90 === 10 && G1.folder === 'Sponsors' && G1.created === '2025-03-01', 'a printed code keeps its qrco.de link, destination, folder, created date and QRCG’s counts (lifetime, 7, 30 and 90 days)');
+    ok(G2.kind === 'vcard' && G2.url === '' && !readFileSync(join(LD, 'qr', 'qr.sqlite')).includes(Buffer.from('BEGIN:VCARD')), 'a vCard comes in with its name only: no contact details kept');
+    ok((await qa('qredit', { id: 'qrcg-90000001', url: 'https://x.example' }))._status === 400 && (await qa('qrpause', { id: 'qrcg-90000001' }))._status === 400, 'a printed QRCG code is not changed here (that is QRCG’s)');
+    const F1 = await qa('qrfrom', { id: 'qrcg-90000001' });
+    QL = (await qa('qrlist')).codes; const OV = QL.find((c) => c.id === F1.id);
+    ok(F1.ok && OV.src === 'ours' && OV.title === 'Court 7 banner' && OV.folder === 'Sponsors' && OV.url === 'https://sponsor.example/peak' && OV.link === 'qrcg-90000001' && QL.find((c) => c.id === 'qrcg-90000001').link === F1.id, 'Make our version: our own code with the same name, folder and destination, the two linked');
+    ok((await qa('qrfrom', { id: 'qrcg-90000001' }))._status === 400 && /rebuilt by hand/.test((await qa('qrfrom', { id: 'qrcg-90000002' })).error), 'only once per printed code; a vCard has to be rebuilt by hand');
+    await qa('qrremove', { id: 'qrcg-90000003' });
+    PAY.codes[0].total = 410; PAY.codes[0].title = 'Court 7 banner (QRCG)'; PAY.daily[0].total = 8;
+    const I2 = imp(PAY); QL = (await qa('qrlist')).codes;
+    ok(I2.new === 0 && I2.updated === 3 && QL.filter((c) => c.src === 'qrcg').length === 3 && QL.find((c) => c.id === 'qrcg-90000001').total === 410 && QL.find((c) => c.id === 'qrcg-90000001').d7 === 8
+      && QL.find((c) => c.id === 'qrcg-90000001').link === F1.id && QL.find((c) => c.id === 'qrcg-90000003').hidden === true && QL.find((c) => c.id === F1.id).title === 'Court 7 banner' && QL.find((c) => c.id === N1.id).title === 'Front desk sign (new)',
+      'the import again: updated, no duplicates; the link, Remove and our own codes are left as they were');
+    await qa('qrback', { id: 'qrcg-90000003' });
+
+    /* the screens: signed out, the home screen goes to the desk's sign-in and back */
+    await js(`fetch('api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await js(`localStorage.removeItem('peakdesk.theme')`);
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'home: signed out goes to the sign-in');
+    ok(await js(`/[?&]to=home/.test(location.search)`), 'home signed out: the desk’s own sign-in (no second login)');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'home after sign-in');
+    ok(await jsUntil(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')+(x.querySelector('.badge')?':'+x.querySelector('.badge').textContent:''));return t.join(',')==='desk,qr,emails:Off,posts:Off'&&/Sponsors & Expo/.test(document.querySelector('[data-app="desk"]').textContent)&&document.querySelector('[data-app="qr"]').getAttribute('href')==='../qr/'})()`), 'after sign-in: the home screen, the tiles: Sponsors & Expo, QR codes, Member emails & texts (Off), Posts (Off)');
+    ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'&&${fits}&&!!document.querySelector('link[rel=manifest][href="manifest.json"]')`), 'home: dark by default like the desk, fits a phone, installable (its own manifest)');
+    await shot('home-phone-dark.png');
+    await js(`document.getElementById('look').click()`); await sleep(200);
+    ok(await js(`document.documentElement.getAttribute('data-theme')==='light'`), 'home: the light mode switch (shared with the desk)'); await shot('home-phone-light.png');
+    await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply();1`);
+    /* the QR maker */
+    await js(`document.querySelector('[data-app="qr"]').click()`); await waitFor(`!!document.querySelector('#list .row')`, 'the QR list');
+    ok(await jsUntil(`(()=>{const r=[...document.querySelectorAll('#list .row')];return r.length>=5&&r[0].getAttribute('data-id')==='qrcg-90000001'&&/printed with QRCG/.test(document.getElementById('qrcgnote').textContent)&&/1 still need/.test(document.getElementById('qrcgnote').textContent)})()`), 'the list: most scans in 90 days first; a note: how many were printed with QRCG and how many still need our version');
+    await js(`(()=>{const s=document.querySelector('input[type=search]');s.value='front desk';s.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
+    ok(await js(`[...document.querySelectorAll('#list .row')].map(r=>r.getAttribute('data-id')).sort().join(',')===['${N1.id}','qrcg-90000002'].sort().join(',')`), 'search finds by name and folder');
+    await js(`(()=>{const s=document.querySelector('input[type=search]');s.value='';s.dispatchEvent(new Event('input'));document.querySelector('[data-view="need"]').click();return 1})()`); await sleep(200);
+    ok(await js(`[...document.querySelectorAll('#list .row')].map(r=>r.getAttribute('data-id')).join(',')==='qrcg-90000003'`), 'Needs our version: only the printed web links without one');
+    await js(`document.querySelector('[data-view="all"]').click()`); await sleep(100);
+    ok(await js(`${fits}`), 'the QR list fits a phone'); await shot('qr-list-phone-dark.png');
+    /* + New code, from the page */
+    await js(`document.getElementById('newbtn').click()`); await sleep(200);
+    await js(`(()=>{const f=document.querySelector('form[data-form="new"]');f.querySelector('[name=title]').value='Screen test';f.querySelector('[name=folder]').value='Tests';const u=f.querySelector('[name=url]');u.value='http://peak.example/a';u.dispatchEvent(new Event('input'));return 1})()`); await sleep(100);
+    ok(await js(`/isn.t secure/.test(document.querySelector('form[data-form="new"] .msg.warn').textContent)`), 'the form warns about a plain http address as it is typed');
+    await js(`(()=>{const f=document.querySelector('form[data-form="new"]');f.querySelector('[name=url]').value='https://peakpickleball.us/screen';f.dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`/^#c\\/[a-z0-9]{6}$/.test(location.hash)&&!!document.getElementById('qrprev')`, 'the new code’s page');
+    const NEWID = await js(`location.hash.slice(3)`), SHORT = ORIGIN + '/api/qr-go.php?c=' + NEWID;
+    ok(await jsUntil(`document.getElementById('shortlink').textContent===${JSON.stringify(SHORT)}&&!!document.querySelector('#daychart svg')&&!!document.getElementById('devices')&&/Made · Test Admin/.test(document.getElementById('history').textContent)`), 'its page: the short link, the design and downloads, the daily chart, phones and computers, the history');
+    await shot('qr-code-phone-dark.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300); await shot('qr-code-desktop-dark.png');
+    /* the codes it draws say the right link: PNG with the logo and words, PNG plain, and the SVG drawn onto a canvas, each read back */
+    const readBack = (url) => { const png = pngjs.PNG.sync.read(Buffer.from(url.split(',')[1], 'base64')); const q = jsQR(new Uint8ClampedArray(png.data), png.width, png.height); return q ? q.data : null; };
+    const pngA = await js(`window.__peakQr.ready.then(()=>window.__peakQr.toCanvas(${JSON.stringify(SHORT)},{fg:'#1F3D67',bg:'#ffffff',logo:true,frame:'Scan me',size:1024}).toDataURL('image/png'))`);
+    const pngB = await js(`window.__peakQr.toCanvas(${JSON.stringify(SHORT)},{fg:'#000000',bg:'#ffffff',logo:false,frame:'',size:512}).toDataURL('image/png')`);
+    const svgC = await js(`new Promise(r=>{const s=window.__peakQr.toSvg(${JSON.stringify(SHORT)},{fg:'#1F3D67',bg:'#f5f5f0',logo:true,frame:'Scan for courts',size:800});const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);r(c.toDataURL('image/png'))};i.src='data:image/svg+xml;base64,'+btoa(s)})`);
+    ok(readBack(pngA) === SHORT && readBack(pngB) === SHORT && readBack(svgC) === SHORT, 'the downloads decode to the code’s own link: PNG with the Peak logo and “Scan me”, a plain PNG, and the SVG');
+    ok(await js(`!!window.__peakQr.scanOk({fg:'#bbbbbb',bg:'#ffffff'})&&!!window.__peakQr.scanOk({fg:'#ffffff',bg:'#1F3D67'})&&!window.__peakQr.scanOk({fg:'#1F3D67',bg:'#ffffff'})`), 'colours: too little contrast, or light squares on dark, are refused; navy on white is fine');
+    await js(`(()=>{const i=document.querySelector('#design input[data-k="fg"]');i.value='#cccccc';i.dispatchEvent(new Event('input'));return 1})()`); await sleep(150);
+    ok(await js(`document.getElementById('dlpng').disabled&&document.getElementById('dlsvg').disabled&&/too close/.test(document.querySelector('#design .msg.bad').textContent)`), 'pale squares: the downloads are off and it says why');
+    await js(`(()=>{const i=document.querySelector('#design input[data-k="fg"]');i.value='#1f3d67';i.dispatchEvent(new Event('input'));return 1})()`); await sleep(150);
+    ok(await js(`!document.getElementById('dlpng').disabled`), 'a dark colour again: the downloads are back');
+    /* pause from the page, then a printed code's page with Make our version */
+    await js(`window.confirm=()=>true;document.getElementById('pausebtn').click()`); await waitFor(`!!document.getElementById('resumebtn')`, 'paused on the page');
+    ok((await go(NEWID, IPH)).status === 404, 'Pause on the page: the code shows “This code isn’t active”');
+    await js(`location.hash='#c/qrcg-90000003'`); await waitFor(`!!document.getElementById('makeours')`, 'a printed code');
+    ok(await js(`/Printed with QRCG/.test(document.querySelector('main').textContent)&&/qrco\\.de\\/ghi789/.test(document.getElementById('shortlink').textContent)&&!document.getElementById('design')`), 'a printed code’s page: Printed with QRCG, its qrco.de link, Make our version (no downloads until it is ours)');
+    await js(`document.getElementById('makeours').click()`); await waitFor(`/^#c\\/[a-z0-9]{6}$/.test(location.hash)&&!!document.getElementById('qrprev')`, 'our version made');
+    ok(await js(`/Replaces a QRCG code/.test(document.querySelector('main').textContent)`), 'Make our version on the page: our code, marked as replacing the QRCG one');
+    await shot('qr-code-desktop-ourversion.png');
+    /* a seller without QR: the home screen has the desk only, and the QR page says so */
+    await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'signed out again');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${XQ}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'home, the expo account');
+    ok(await jsUntil(`[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')).join(',')==='desk'&&/Expo leads/.test(document.querySelector('.tile').textContent)`), 'home, an expo account: one tile, Expo leads');
+    await send('Page.navigate', { url: ORIGIN + '/qr/' }); await waitFor(`/aren.t part of this account/.test(document.querySelector('main').textContent)`, 'the QR page refuses');
+    ok(true, 'the QR page, an account without QR: “QR codes aren’t part of this account”');
+    /* the desk's logo opens the home screen */
+    await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'the desk');
+    await js(`document.getElementById('brandHome').click()`); await waitFor(`location.pathname==='/home/'`, 'the desk logo to home');
+    ok(true, 'the Peak logo on the desk opens the home screen');
+  } catch (e) { failN++; console.log('  FAIL the Peak app threw: ' + e.stack); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));
 } catch (e) { failN++; console.log('  FAIL threw: ' + e.stack); }
 finally {

@@ -1,0 +1,16 @@
+{
+  "name": "Peak Pickleball",
+  "short_name": "Peak",
+  "description": "Peak Pickleball's apps: sponsors and expo leads, QR codes and more.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "../",
+  "display": "standalone",
+  "background_color": "#0f0f0e",
+  "theme_color": "#1F3D67",
+  "icons": [
+    { "src": "../icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "../icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "../icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

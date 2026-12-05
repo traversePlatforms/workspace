@@ -33,6 +33,9 @@ cd "$TOOLS" || exit 1
 "$NODE" gbp-pull.mjs >> "$RUNLOG" 2>&1; gb=$?
 # Peak's QR codes (qr-pull.mjs: QRCG by Bitly, GET only, key in ~/.ssh/peak-qr-key.txt; 5 Dec 2026). Same rule: logged as qr=fail, never stops the run.
 "$NODE" qr-pull.mjs >> "$RUNLOG" 2>&1; qr=$?
+# Then those codes into Peak's own QR maker on the desk (qr-import.mjs, 5 Dec 2026: "Printed with QRCG" records and their daily counts; QRCG is
+# never written to). Only after a good QR pull. Same rule: logged as qrimport=fail or skip, never stops the run.
+qi=skip; if [ $qr -eq 0 ]; then "$NODE" qr-import.mjs >> "$RUNLOG" 2>&1 && qi=ok || qi="fail($?)"; fi
 # Golden Ring 2027 ad proof of concept (golden-ring-ad.mjs: Meta campaign day rows + the public registered-player count). Logged only.
 "$NODE" golden-ring-ad.mjs >> "$RUNLOG" 2>&1 || echo "golden ring tracker failed" >> "$RUNLOG"
 im=0
@@ -42,8 +45,8 @@ secs=$(( $(date +%s) - start ))
 members=$(grep -o '^cr members [0-9]*' "$RUNLOG" | tail -1 | awk '{print $3}')
 patchrows=$(grep -o 'store rows [0-9]*' "$RUNLOG" | tail -1 | awk '{print $3}')
 if [ $cr -eq 0 ] && [ $pa -eq 0 ] && [ $im -eq 0 ]; then
-  echo "$(date -Is) OK day=$DAY courtreserve=ok members=${members:-?} patch=ok patch_rows=${patchrows:-?} meta=$([ $me -eq 0 ] && echo ok || echo "fail($me)") gbp=$([ $gb -eq 0 ] && echo ok || echo "fail($gb)") qr=$([ $qr -eq 0 ] && echo ok || echo "fail($qr)") impact=ok secs=$secs" >> "$LOG"
+  echo "$(date -Is) OK day=$DAY courtreserve=ok members=${members:-?} patch=ok patch_rows=${patchrows:-?} meta=$([ $me -eq 0 ] && echo ok || echo "fail($me)") gbp=$([ $gb -eq 0 ] && echo ok || echo "fail($gb)") qr=$([ $qr -eq 0 ] && echo ok || echo "fail($qr)") qrimport=$qi impact=ok secs=$secs" >> "$LOG"
   exit 0
 fi
-echo "$(date -Is) FAIL day=$DAY courtreserve=$cr patch=$pa meta=$me gbp=$gb qr=$qr impact=$im secs=$secs see $RUNLOG" >> "$LOG"
+echo "$(date -Is) FAIL day=$DAY courtreserve=$cr patch=$pa meta=$me gbp=$gb qr=$qr qrimport=$qi impact=$im secs=$secs see $RUNLOG" >> "$LOG"
 exit 1

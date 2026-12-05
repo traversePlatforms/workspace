@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* the look: the desk's own setting on this device (localStorage "peakdesk.theme"), so the desk, the home screen and this page match */(function(){var q=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;function a(){var t="";try{t=localStorage.getItem("peakdesk.theme")||""}catch(e){}var m=t==="light"||(t==="auto"&&q&&q.matches)?"light":"dark";document.documentElement.setAttribute("data-theme",m);if(window.__lookChanged)window.__lookChanged()}a();window.__lookApply=a;if(q&&q.addEventListener)q.addEventListener("change",a);window.addEventListener("storage",function(e){if(!e.key||e.key==="peakdesk.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Peak QR codes</title>
+<meta name="theme-color" content="#1F3D67">
+<link rel="preload" href="../fonts/golos-text.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="../fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="manifest" href="../home/manifest.json"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Peak"><meta name="mobile-web-app-capable" content="yes">
+<script src="qrcode.js"></script>
+<style>
+/* Peak QR codes (5 Dec 2026, Matthew: "build out a replica of this QR code generator so they can just keep that in house"). Peak's own
+   dynamic codes: each one is a short link on links.peakpickleball.us/q/<code> that sends people on to where the code points now, so the
+   destination can change without reprinting. The list (folders, search, scans), a code's own page (edit, pause, the design and downloads,
+   the daily scans and devices, its history), and QRCG's printed codes (imported nightly) with "Make our version". The server holds every
+   rule (api/desk-qr.php); this page only draws. The codes are drawn here with qrcode.js (Kazuhiko Arase, MIT), nothing from outside. */
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
+:root{--navy:#1F3D67;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--bar:#23C5E2;--warn:#f4a259;--bad:#f48080;--ok:#2bc764;
+  --btn:#23C5E2;--btnInk:#08192c;--sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--disp:"Golos Text",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+:root[data-theme="light"]{--bg:#f4f5f6;--card:#fff;--ink:#1d2430;--soft:#555b66;--line:#e3e5e8;--chip:#eef1f4;--accInk:#1F3D67;--bar:#1F3D67;--warn:#9a4d00;--bad:#b42318;--ok:#1d7a3e;--btn:#1F3D67;--btnInk:#fff;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.45 var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased}
+.top{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:3px solid var(--cyan);position:sticky;top:0;z-index:5}
+.top a.home{color:#fff;text-decoration:none;font:600 14px var(--sans);border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;display:flex;align-items:center}
+.top a.home:hover{background:#ffffff1a}
+.top img{height:18px;width:auto;filter:invert(1);display:block}
+.top .t{font:700 17px var(--disp)}.top .sp{flex:1}
+.top button{font:600 14px var(--sans);color:#fff;background:transparent;border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+@media (max-width:520px){.top img{display:none}}
+main{max-width:1080px;margin:0 auto;padding:18px 14px 60px}
+h1{font:800 24px/1.2 var(--disp);margin:4px 0 6px}h2{font:700 17px/1.3 var(--disp);margin:0 0 10px}
+.soft{color:var(--soft)}.small{font-size:13.5px}
+button,input,select,textarea{font:inherit;color:inherit}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;padding:0 16px;border-radius:11px;border:0;background:var(--btn);color:var(--btnInk);font-weight:700;cursor:pointer;text-decoration:none}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}.btn.ghost:hover{border-color:var(--cyan)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid var(--line)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+input[type=text],input[type=url],input[type=search],select{background:var(--card);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
+input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0 12px}
+.bar .grow{flex:1 1 220px}.bar select{width:auto;flex:0 1 auto}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.chips button{border:1px solid var(--line);background:var(--chip);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px;cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--btn);color:var(--btnInk);border-color:transparent;font-weight:700}
+.banner{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--cyan);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.list{display:grid;gap:8px}
+.row{display:grid;grid-template-columns:1fr auto;gap:6px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;cursor:pointer;text-align:left;width:100%}
+.row:hover{border-color:var(--cyan)}
+.row .nm{font:700 16px/1.3 var(--disp);word-break:break-word}
+.row .meta{color:var(--soft);font-size:13.5px;word-break:break-all}
+.row .nums{display:flex;gap:14px;text-align:right;align-items:flex-start}
+.row .nums div{min-width:46px}.row .nums b{display:block;font:700 17px var(--disp)}.row .nums span{font-size:12px;color:var(--soft)}
+@media (max-width:640px){.row{grid-template-columns:1fr}.row .nums{text-align:left}}
+.tag{display:inline-block;font:700 11.5px var(--sans);letter-spacing:.03em;border-radius:999px;padding:2px 8px;margin:0 4px 0 0;border:1px solid var(--line);color:var(--soft);vertical-align:2px}
+.tag.qrcg{color:var(--warn);border-color:currentColor}.tag.paused{color:var(--bad);border-color:currentColor}.tag.ok{color:var(--ok);border-color:currentColor}.tag.folder{color:var(--accInk)}
+.cols{display:grid;grid-template-columns:1fr;gap:14px}
+@media (min-width:900px){.cols{grid-template-columns:minmax(0,1fr) 380px}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:8px 0 12px;font-size:14.5px}.kv dt{color:var(--soft)}.kv dd{margin:0;word-break:break-all}
+.acts{display:flex;flex-wrap:wrap;gap:8px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:0 0 12px}
+.stats div{background:var(--chip);border-radius:12px;padding:10px}.stats b{display:block;font:800 21px var(--disp)}.stats span{font-size:12.5px;color:var(--soft)}
+@media (max-width:420px){.stats{grid-template-columns:repeat(2,1fr)}}
+.chart{position:relative}.chart svg{display:block;width:100%;height:auto}
+.chart .tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);font-size:13px;padding:5px 8px;border-radius:8px;white-space:nowrap;transform:translate(-50%,-110%)}
+.dev{display:grid;gap:8px;margin-top:6px}.dev .l{display:flex;justify-content:space-between;font-size:14px}.dev .tr{height:10px;background:var(--chip);border-radius:5px;overflow:hidden}.dev .fl{height:100%;background:var(--bar);border-radius:0 4px 4px 0}
+.prev{background:repeating-conic-gradient(var(--chip) 0 25%,transparent 0 50%) 0 0/16px 16px;border-radius:12px;padding:14px;display:grid;place-items:center}
+.prev canvas{max-width:100%;height:auto;width:260px;border-radius:4px}
+.fld{display:grid;gap:4px;margin:0 0 10px}.fld label,.fld .lb{font-size:13.5px;color:var(--soft)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.colr{display:flex;align-items:center;gap:8px}.colr input[type=color]{width:48px;height:44px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:3px}
+.chk{display:flex;align-items:center;gap:8px;min-height:44px}.chk input{width:20px;height:20px}
+.msg{font-size:13.5px;margin:6px 0 0}.msg.bad{color:var(--bad)}.msg.warn{color:var(--warn)}
+.log{list-style:none;padding:0;margin:0;display:grid;gap:6px;font-size:14px}.log li{border-left:3px solid var(--line);padding-left:10px}
+.sheet{position:fixed;inset:0;background:#0009;display:grid;place-items:end center;z-index:20}
+@media (min-width:640px){.sheet{place-items:center}}
+.sheet form{background:var(--card);border:1px solid var(--line);border-radius:18px 18px 0 0;padding:18px;width:100%;max-width:520px;max-height:92vh;overflow:auto}
+@media (min-width:640px){.sheet form{border-radius:18px}}
+.err{color:var(--bad);font-size:14px;min-height:1.2em;margin:6px 0}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-weight:600;z-index:30}
+.empty{color:var(--soft);padding:30px 0;text-align:center}
+a{color:var(--accInk)}
+details summary{cursor:pointer;color:var(--soft);font-size:14px;margin-top:8px}
+table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days td{padding:2px 12px 2px 0}
+</style>
+</head>
+<body>
+<header class="top"><a class="home" href="../home/" aria-label="Back to the home screen">‹ Home</a><img src="../peak-logo.png" alt="Peak Pickleball"><span class="t">QR codes</span><span class="sp"></span><button type="button" id="look">Light</button></header>
+<main id="main"><div class="empty" role="status">Loading…</div></main>
+<div class="toast" id="toast" hidden></div>
+<script>
+(function () {
+  'use strict';
+  var API = '../api/desk.php';
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  var S = { list: null, view: 'all', folder: '', q: '', sort: 'd90', one: null, range: 30 };
+  var DEV = [['iphone', 'iPhone / iPad'], ['android', 'Android'], ['computer', 'Computer'], ['other', 'Other']];
+  var dark = function () { return document.documentElement.getAttribute('data-theme') !== 'light'; };
+
+  function api(action, body, get) {
+    var u = API + '?action=' + action + (get ? '&' + new URLSearchParams(get).toString() : '');
+    return fetch(u, body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Desk': '1' }, body: JSON.stringify(body) } : { credentials: 'same-origin' })
+      .then(function (r) { if (r.status === 401) { location.replace('../?to=qr'); throw new Error('signed out'); } return r.json().then(function (j) { j._status = r.status; return j; }); });
+  }
+  function toast(t) { var x = $('toast'); x.textContent = t; x.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { x.hidden = true; }, 2600); }
+  /* Colorado time */
+  var TZ = 'America/Denver';
+  function todayD() { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date()); }
+  function addD(s, n) { var d = new Date(s + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); }
+  function dayName(s) { return s ? new Date(s + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' }) : ''; }
+  function when(t) { return new Date(t * 1000).toLocaleString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+  function nameOf(c) { return c.title || (c.kind === 'url' ? (c.url || '').replace(/^https?:\/\//, '').split('/')[0] : '') || '(no name)'; }
+  function slug(s) { return String(s || 'qr-code').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50) || 'qr-code'; }
+  function n(x) { return Number(x || 0).toLocaleString('en-US'); }
+
+  /* ---- the code itself: a matrix from qrcode.js, drawn here as PNG (canvas) or SVG ---- */
+  var MARK = new Image(); var markReady = new Promise(function (res) { MARK.onload = res; MARK.onerror = res; }); MARK.src = 'peak-mark.png';
+  function lum(hex) { var v = hex.replace('#', '').match(/../g).map(function (h) { var c = parseInt(h, 16) / 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }); return 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; }
+  function contrast(a, b) { var x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); }
+  /* a code scans when its dark squares are clearly darker than the background: 4.5 to 1 or more, the dark one on the light one */
+  function scanOk(o) { var r = contrast(o.fg, o.bg); if (lum(o.fg) >= lum(o.bg)) return 'The squares need to be darker than the background, or phones may not read it.'; if (r < 4.5) return 'Those colours are too close (' + r.toFixed(1) + ' to 1). Pick a darker colour for the squares or a lighter background, so it still scans.'; return ''; }
+  function layout(text, o) {
+    var q = qrcode(0, o.logo ? 'H' : 'M'); q.addData(text); q.make();
+    var N = q.getModuleCount(), Q = 4, W = N + 2 * Q, band = o.frame ? Math.max(5, Math.round(W * 0.16)) : 0, H = W + (band ? band + 2 : 0);
+    var box = o.logo ? 2 * Math.floor(N * 0.12) + 1 : 0, b0 = (N - box) / 2;
+    return { q: q, N: N, Q: Q, W: W, H: H, band: band, box: box, b0: b0, inBox: function (r, c) { return box && r >= b0 && r < b0 + box && c >= b0 && c < b0 + box; } };
+  }
+  function tinted(fg, px) { var c = document.createElement('canvas'); c.width = c.height = px; var x = c.getContext('2d'); if (MARK.naturalWidth) { x.drawImage(MARK, 0, 0, px, px); x.globalCompositeOperation = 'source-in'; x.fillStyle = fg; x.fillRect(0, 0, px, px); } return c; }
+  function toCanvas(text, o) {
+    var L = layout(text, o), s = o.size / L.W, cv = document.createElement('canvas'); cv.width = o.size; cv.height = Math.round(L.H * s);
+    var x = cv.getContext('2d'); x.fillStyle = o.bg; x.fillRect(0, 0, cv.width, cv.height); x.fillStyle = o.fg;
+    var P = function (v) { return Math.round(v * s); };
+    for (var r = 0; r < L.N; r++) for (var c = 0; c < L.N; c++) if (L.q.isDark(r, c) && !L.inBox(r, c)) x.fillRect(P(c + L.Q), P(r + L.Q), P(c + L.Q + 1) - P(c + L.Q), P(r + L.Q + 1) - P(r + L.Q));
+    if (L.box) { var m = 0.6, px = P(L.box - 2 * m) - 0; x.drawImage(tinted(o.fg, Math.max(64, px)), P(L.Q + L.b0 + m), P(L.Q + L.b0 + m), px, px); }
+    if (L.band) { var y0 = L.W, bx = 2, bw = L.W - 4; x.fillStyle = o.fg; rr(x, P(bx), P(y0), P(bx + bw) - P(bx), P(y0 + L.band) - P(y0), P(1.2)); x.fill();
+      x.fillStyle = o.bg; x.textAlign = 'center'; x.textBaseline = 'middle'; var fs = P(L.band * 0.5); x.font = '700 ' + fs + 'px Inter, Arial, sans-serif';
+      var t = o.frame; while (x.measureText(t).width > P(bw - 2) && fs > 6) { fs--; x.font = '700 ' + fs + 'px Inter, Arial, sans-serif'; } x.fillText(t, cv.width / 2, P(y0 + L.band / 2)); }
+    return cv;
+  }
+  function rr(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function toSvg(text, o) {
+    var L = layout(text, o), d = '';
+    for (var r = 0; r < L.N; r++) for (var c = 0; c < L.N; c++) if (L.q.isDark(r, c) && !L.inBox(r, c)) d += 'M' + (c + L.Q) + ' ' + (r + L.Q) + 'h1v1h-1z';
+    var px = Math.round(o.size * L.H / L.W);
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + L.W + ' ' + L.H + '" width="' + o.size + '" height="' + px + '" shape-rendering="crispEdges">'
+      + '<rect width="' + L.W + '" height="' + L.H + '" fill="' + o.bg + '"/><path fill="' + o.fg + '" d="' + d + '"/>';
+    if (L.box) { var m = 0.6; s += '<image x="' + (L.Q + L.b0 + m) + '" y="' + (L.Q + L.b0 + m) + '" width="' + (L.box - 2 * m) + '" height="' + (L.box - 2 * m) + '" href="' + tinted(o.fg, 512).toDataURL('image/png') + '"/>'; }
+    if (L.band) s += '<rect x="2" y="' + L.W + '" width="' + (L.W - 4) + '" height="' + L.band + '" rx="1.2" fill="' + o.fg + '"/><text x="' + (L.W / 2) + '" y="' + (L.W + L.band / 2) + '" fill="' + o.bg
+      + '" font-family="Inter, Arial, sans-serif" font-weight="700" font-size="' + Math.min(L.band * 0.5, (L.W - 8) / (o.frame.length * 0.62)).toFixed(2) + '" text-anchor="middle" dominant-baseline="central">' + esc(o.frame) + '</text>';
+    return s + '</svg>';
+  }
+  window.__peakQr = { toCanvas: toCanvas, toSvg: toSvg, scanOk: scanOk, ready: markReady };   /* for the tests */
+
+  /* ---- the list ---- */
+  function load(then) { return api('qrlist').then(function (j) { if (!j.ok) { $('main').textContent = j.error || 'Something went wrong.'; return; } S.list = j; if (then) then(); }); }
+  function shown() {
+    var L = S.list.codes, q = S.q.trim().toLowerCase();
+    L = L.filter(function (c) {
+      if (S.view === 'removed' ? !c.hidden : c.hidden) return false;
+      if (S.view === 'ours' && c.src !== 'ours') return false;
+      if (S.view === 'qrcg' && c.src !== 'qrcg') return false;
+      if (S.view === 'need' && !(c.src === 'qrcg' && c.kind === 'url' && !c.link)) return false;
+      if (S.view === 'paused' && c.status !== 'paused') return false;
+      if (S.folder && c.folder !== S.folder) return false;
+      if (q && (nameOf(c) + ' ' + c.folder + ' ' + c.url + ' ' + c.short).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    });
+    var by = { d90: function (a, b) { return b.d90 - a.d90 || b.total - a.total; }, d30: function (a, b) { return b.d30 - a.d30 || b.total - a.total; }, total: function (a, b) { return b.total - a.total; },
+      newest: function (a, b) { return (b.created || '').localeCompare(a.created || ''); }, name: function (a, b) { return nameOf(a).localeCompare(nameOf(b)); } }[S.sort];
+    return L.slice().sort(by);
+  }
+  function tagsOf(c, box) {
+    if (c.folder) box.appendChild(el('span', 'tag folder', c.folder));
+    if (c.src === 'qrcg') { box.appendChild(el('span', 'tag qrcg', 'Printed with QRCG'));
+      if (c.kind !== 'url') box.appendChild(el('span', 'tag', (c.kind === 'vcard' ? 'vCard' : 'Not a web link') + ', rebuild by hand'));
+      else box.appendChild(el('span', c.link ? 'tag ok' : 'tag', c.link ? 'Our version made' : 'Needs our version')); }
+    else if (c.link) box.appendChild(el('span', 'tag ok', 'Replaces a QRCG code'));
+    if (c.status === 'paused') box.appendChild(el('span', 'tag paused', 'Paused'));
+    if (c.hidden) box.appendChild(el('span', 'tag', 'Removed'));
+  }
+  function drawList() {
+    var m = $('main'); m.textContent = ''; var L = S.list.codes.filter(function (c) { return !c.hidden; });
+    var hd = el('div', 'bar'); var h = el('h1', null, 'QR codes'); h.style.flex = '1'; hd.appendChild(h);
+    if (S.list.canEdit) { var nb = el('button', 'btn', '+ New code'); nb.type = 'button'; nb.id = 'newbtn'; nb.addEventListener('click', function () { form(null); }); hd.appendChild(nb); }
+    m.appendChild(hd);
+    var qg = L.filter(function (c) { return c.src === 'qrcg'; }), need = qg.filter(function (c) { return c.kind === 'url' && !c.link; });
+    if (qg.length) { var bn = el('div', 'banner'); bn.id = 'qrcgnote';
+      bn.appendChild(el('div', null, qg.length + ' codes were printed with QRCG. They only work while Peak pays QRCG. ' + need.length + (need.length === 1 ? ' still needs' : ' still need') + ' our version' + (need.length ? ', most-scanned first.' : '.')));
+      if (S.list.imported) bn.appendChild(el('div', 'soft small', 'QRCG’s numbers as of ' + dayName(S.list.imported) + '.')); m.appendChild(bn); }
+    var bar = el('div', 'bar'), s = el('input'); s.type = 'search'; s.className = 'grow'; s.placeholder = 'Search names, folders, links'; s.value = S.q; s.setAttribute('aria-label', 'Search');
+    s.addEventListener('input', function () { S.q = s.value; paintRows(); }); bar.appendChild(s);
+    var fs = el('select'); fs.setAttribute('aria-label', 'Folder'); fs.appendChild(new Option('All folders', '')); S.list.folders.forEach(function (f) { fs.appendChild(new Option(f, f)); }); fs.value = S.folder;
+    fs.addEventListener('change', function () { S.folder = fs.value; paintRows(); }); bar.appendChild(fs);
+    var so = el('select'); so.setAttribute('aria-label', 'Sort'); [['d90', 'Most scans, last 90 days'], ['d30', 'Most scans, last 30 days'], ['total', 'Most scans, all time'], ['newest', 'Newest'], ['name', 'Name A to Z']].forEach(function (x) { so.appendChild(new Option(x[1], x[0])); });
+    so.value = S.sort; so.addEventListener('change', function () { S.sort = so.value; paintRows(); }); bar.appendChild(so); m.appendChild(bar);
+    var ch = el('div', 'chips'); [['all', 'All'], ['ours', 'Ours'], ['qrcg', 'Printed with QRCG'], ['need', 'Needs our version'], ['paused', 'Paused'], ['removed', 'Removed']].forEach(function (x) {
+      var b = el('button', null, x[1]); b.type = 'button'; b.setAttribute('data-view', x[0]); b.setAttribute('aria-pressed', S.view === x[0] ? 'true' : 'false');
+      b.addEventListener('click', function () { S.view = x[0]; ch.querySelectorAll('button').forEach(function (y) { y.setAttribute('aria-pressed', y === b ? 'true' : 'false'); }); paintRows(); }); ch.appendChild(b); });
+    m.appendChild(ch); var lst = el('div', 'list'); lst.id = 'list'; m.appendChild(lst); paintRows();
+  }
+  function paintRows() {
+    var lst = $('list'); if (!lst) return; lst.textContent = ''; var R = shown();
+    if (!R.length) { lst.appendChild(el('div', 'empty', S.list.codes.length ? 'No codes match.' : 'No codes yet. Make the first one with + New code.')); return; }
+    R.forEach(function (c) {
+      var r = el('button', 'row'); r.type = 'button'; r.setAttribute('data-id', c.id);
+      var a = el('div'); a.appendChild(el('div', 'nm', nameOf(c))); var t = el('div'); t.style.margin = '4px 0'; tagsOf(c, t); a.appendChild(t);
+      a.appendChild(el('div', 'meta', c.short.replace(/^https?:\/\//, '') + (c.created ? ' · made ' + dayName(c.created) : ''))); r.appendChild(a);
+      var nm = el('div', 'nums'); [[c.total, 'total'], [c.d7, '7 days'], [c.d30, '30 days']].forEach(function (x) { var d = el('div'); d.appendChild(el('b', null, n(x[0]))); d.appendChild(el('span', null, x[1])); nm.appendChild(d); }); r.appendChild(nm);
+      r.addEventListener('click', function () { location.hash = '#c/' + c.id; });
+      lst.appendChild(r);
+    });
+  }
+
+  /* ---- new and edit ---- */
+  function form(c) {
+    var sh = el('div', 'sheet'), f = el('form'); f.noValidate = true; sh.appendChild(f); f.setAttribute('data-form', c ? 'edit' : 'new');
+    f.appendChild(el('h2', null, c ? 'Edit this code' : 'New QR code'));
+    var fld = function (lb, inp, hint) { var d = el('div', 'fld'), l = el('label', null, lb); var id = 'f' + Math.random().toString(36).slice(2); l.htmlFor = id; inp.id = id; d.appendChild(l); d.appendChild(inp); if (hint) d.appendChild(el('div', 'soft small', hint)); f.appendChild(d); return inp; };
+    var ti = el('input'); ti.type = 'text'; ti.maxLength = 80; ti.name = 'title'; ti.value = c ? c.title : ''; fld('Name (only you see this)', ti);
+    var fo = el('input'); fo.type = 'text'; fo.maxLength = 40; fo.name = 'folder'; fo.value = c ? c.folder : (S.folder || ''); fo.setAttribute('list', 'qrfolders');
+    var dl = el('datalist'); dl.id = 'qrfolders'; S.list.folders.forEach(function (x) { var o = el('option'); o.value = x; dl.appendChild(o); }); f.appendChild(dl); fld('Folder', fo, 'Pick one or type a new one.');
+    var ur = el('input'); ur.type = 'url'; ur.name = 'url'; ur.inputMode = 'url'; ur.placeholder = 'https://peakpickleball.us/...'; ur.value = c ? c.url : ''; fld('Where it goes', ur, c ? 'Change this any time. The printed code stays the same.' : 'You can change this later without reprinting.');
+    var wm = el('div', 'msg warn'); f.appendChild(wm);
+    var chk = function () { wm.textContent = /^http:\/\//i.test(ur.value.trim()) ? 'This address starts with http, not https, so phones may warn people it isn’t secure. Use https if the site has it.' : ''; };
+    ur.addEventListener('input', chk); chk();
+    var er = el('div', 'err'); f.appendChild(er);
+    var acts = el('div', 'acts'), go = el('button', 'btn', c ? 'Save' : 'Make the code'); go.type = 'submit'; var no = el('button', 'btn ghost', 'Cancel'); no.type = 'button';
+    acts.appendChild(go); acts.appendChild(no); f.appendChild(acts);
+    no.addEventListener('click', function () { sh.remove(); }); sh.addEventListener('click', function (e) { if (e.target === sh) sh.remove(); });
+    f.addEventListener('submit', function (e) {
+      e.preventDefault(); er.textContent = '';
+      if (!ti.value.trim()) { er.textContent = 'Give the code a name, so you can find it later.'; ti.focus(); return; }
+      if (!ur.value.trim()) { er.textContent = 'Add where the code should go (a web address).'; ur.focus(); return; }
+      go.disabled = true;
+      var b = { title: ti.value, folder: fo.value, url: ur.value }; if (c) b.id = c.id;
+      api(c ? 'qredit' : 'qrnew', b).then(function (j) {
+        go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That didn’t work.'; return; }
+        sh.remove(); toast(c ? 'Saved.' : 'Made. It’s ready to download.'); if (j.warn) setTimeout(function () { toast('Saved, but: ' + j.warn); }, 2700);
+        load(function () { if (location.hash === '#c/' + j.id) route(); else location.hash = '#c/' + j.id; });
+      }).catch(function () { go.disabled = false; er.textContent = 'No connection.'; });
+    });
+    document.body.appendChild(sh); setTimeout(function () { ti.focus(); }, 30);
+  }
+  function act(a, id, msg) { return api(a, { id: id }).then(function (j) { if (!j.ok) { toast(j.error || 'That didn’t work.'); return j; } toast(msg); return load(route).then(function () { return j; }); }); }
+
+  /* ---- one code ---- */
+  function drawOne(o) {
+    var c = o.code, m = $('main'); m.textContent = ''; S.one = o;
+    var back = el('a', null, '‹ All codes'); back.href = '#'; back.className = 'small'; m.appendChild(back);
+    var h = el('h1', null, nameOf(c)); m.appendChild(h); var tg = el('div'); tg.style.margin = '0 0 12px'; tagsOf(c, tg); m.appendChild(tg);
+    var cols = el('div', 'cols'); m.appendChild(cols); var L = el('div'), R = el('div'); L.style.display = R.style.display = 'grid'; L.style.gap = R.style.gap = '14px'; L.style.alignContent = R.style.alignContent = 'start'; cols.appendChild(L); cols.appendChild(R);
+    /* what it is */
+    var info = el('div', 'card'); L.appendChild(info); var kv = el('dl', 'kv'); info.appendChild(kv);
+    var row = function (k, v) { kv.appendChild(el('dt', null, k)); var d = el('dd'); if (v instanceof Node) d.appendChild(v); else d.textContent = v; kv.appendChild(d); };
+    var link = el('span'); link.appendChild(el('span', null, c.short)); link.id = 'shortlink'; row(c.src === 'qrcg' ? 'QRCG link' : 'Short link', link);
+    if (c.url) { var a = el('a', null, c.url); a.href = c.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; row('Goes to', a); }
+    else row('Goes to', c.kind === 'vcard' ? 'A contact card (vCard) on QRCG. We don’t copy its details: rebuild it by hand.' : 'Not a web link on QRCG. Rebuild it by hand.');
+    if (c.folder) row('Folder', c.folder); row('Made', dayName(c.created) + (c.by && c.src === 'ours' ? ' by ' + c.by : ''));
+    row('Status', c.hidden ? 'Removed (it doesn’t work)' : c.src === 'qrcg' ? 'On QRCG: works while Peak pays QRCG' : c.status === 'paused' ? 'Paused: people see “This code isn’t active”' : 'Active');
+    if (o.linked) { var la = el('a', null, (o.linked.src === 'ours' ? 'Our version: ' : 'Replaces the QRCG code: ') + (o.linked.title || o.linked.short)); la.href = '#c/' + o.linked.id; row('Linked', la); }
+    var ac = el('div', 'acts'); info.appendChild(ac); var B = function (t, cls, fn, id) { var b = el('button', 'btn ' + (cls || 'ghost'), t); b.type = 'button'; if (id) b.id = id; b.addEventListener('click', fn); ac.appendChild(b); return b; };
+    var cp = B('Copy link', 'ghost', function () { (navigator.clipboard ? navigator.clipboard.writeText(c.short) : Promise.reject()).then(function () { toast('Link copied.'); }, function () { toast(c.short); }); });
+    if (S.list.canEdit) {
+      if (c.src === 'ours' && !c.hidden) {
+        B('Edit', 'ghost', function () { form(c); }, 'editbtn');
+        if (c.status === 'paused') B('Turn back on', 'btn', function () { act('qrresume', c.id, 'On again: scans go through.'); }, 'resumebtn');
+        else B('Pause', 'ghost', function () { if (confirm('Pause this code? People who scan it will see “This code isn’t active” until you turn it back on.')) act('qrpause', c.id, 'Paused.'); }, 'pausebtn');
+      }
+      if (c.src === 'qrcg' && c.kind === 'url' && !c.link && !c.hidden) B('Make our version', 'btn', function () { api('qrfrom', { id: c.id }).then(function (j) { if (!j.ok) { toast(j.error); return; } toast('Made. Download it and reprint to stop paying QRCG for it.'); load(function () { location.hash = '#c/' + j.id; }); }); }, 'makeours');
+      if (c.hidden) B('Bring back', 'ghost', function () { act('qrback', c.id, 'Back.'); }, 'backbtn');
+      else B('Remove', 'danger', function () { if (confirm(c.src === 'ours' ? 'Remove this code? It stops working and moves to Removed. You can bring it back.' : 'Hide this QRCG code from the list? It moves to Removed.')) act('qrremove', c.id, 'Removed.'); }, 'removebtn');
+    }
+    /* the design and the downloads (ours) */
+    if (c.src === 'ours') R.appendChild(designer(c));
+    /* scans */
+    var sc = el('div', 'card'); sc.id = 'scans'; L.appendChild(sc); sc.appendChild(el('h2', null, c.src === 'qrcg' ? 'Scans (QRCG’s counts)' : 'Scans'));
+    var st = el('div', 'stats'); [[c.total, 'all time'], [c.uniq, 'unique'], [c.d7, 'last 7 days'], [c.d30, 'last 30 days']].forEach(function (x) { var d = el('div'); d.appendChild(el('b', null, n(x[0]))); d.appendChild(el('span', null, x[1])); st.appendChild(d); }); sc.appendChild(st);
+    var rg = el('div', 'chips'); [[30, '30 days'], [90, '90 days'], [365, 'A year']].forEach(function (x) { var b = el('button', null, x[1]); b.type = 'button'; b.setAttribute('aria-pressed', S.range === x[0] ? 'true' : 'false'); b.addEventListener('click', function () { S.range = x[0]; drawOne(S.one); }); rg.appendChild(b); }); sc.appendChild(rg);
+    sc.appendChild(chart(o.days, S.range));
+    if (o.devices) { var tot = DEV.reduce(function (s, d) { return s + o.devices[d[0]]; }, 0); var dv = el('div', 'dev'); dv.id = 'devices'; sc.appendChild(el('h2', null, 'Phones and computers')).style.marginTop = '16px';
+      if (!tot) dv.appendChild(el('div', 'soft small', 'No scans yet.'));
+      else DEV.forEach(function (d) { var v = o.devices[d[0]], p = Math.round(v * 100 / tot); var w = el('div'), l = el('div', 'l'); l.appendChild(el('span', null, d[1])); l.appendChild(el('span', 'soft', n(v) + ' · ' + p + '%')); w.appendChild(l);
+        var tr = el('div', 'tr'), fl = el('div', 'fl'); fl.style.width = Math.max(p ? 2 : 0, p) + '%'; tr.appendChild(fl); w.appendChild(tr); dv.appendChild(w); });
+      sc.appendChild(dv); }
+    var days = o.days.filter(function (d) { return d[1]; }).slice(-60).reverse();
+    if (days.length) { var de = el('details'), su = el('summary', null, 'Show the days as a list'); de.appendChild(su); var tb = el('table', 'days'); days.forEach(function (d) { var tr = el('tr'); tr.appendChild(el('td', null, dayName(d[0]))); tr.appendChild(el('td', null, n(d[1]) + ' scans')); tr.appendChild(el('td', 'soft', n(d[2]) + ' unique')); tb.appendChild(tr); }); de.appendChild(tb); sc.appendChild(de); }
+    /* history */
+    var hi = el('div', 'card'); L.appendChild(hi); hi.appendChild(el('h2', null, 'History')); var ul = el('ul', 'log'); ul.id = 'history'; hi.appendChild(ul);
+    var W = { create: 'Made', edit: 'Changed', pause: 'Paused', resume: 'Turned back on', remove: 'Removed', back: 'Brought back', ourversion: 'Made from the QRCG code' };
+    var F = { title: 'name', folder: 'folder', url: 'where it goes' };
+    if (!o.log.length) ul.appendChild(el('li', 'soft', c.src === 'qrcg' ? 'Imported from QRCG.' : 'Nothing yet.'));
+    o.log.slice().reverse().forEach(function (x) {
+      var t = x.t === 'ourversion' && x.from === c.id ? 'Our version made' : (W[x.t] || x.t);
+      if (x.t === 'edit' && x.changes) t += ' ' + Object.keys(x.changes).map(function (k) { return F[k] + ' to “' + x.changes[k].now + '”'; }).join(', ');
+      ul.appendChild(el('li', null, t + ' · ' + x.by + ', ' + when(x.at)));
+    });
+  }
+  function designer(c) {
+    var cd = el('div', 'card'); cd.id = 'design'; cd.appendChild(el('h2', null, 'Download'));
+    var key = 'peakqr.style'; var st = {}; try { st = JSON.parse(localStorage.getItem(key) || '{}'); } catch (e) {}
+    var o = { fg: st.fg || '#1F3D67', bg: st.bg || '#ffffff', logo: st.logo !== false, frame: st.frame || '', size: st.size || 1024 };
+    var pv = el('div', 'prev'); cd.appendChild(pv); var msg = el('div', 'msg bad'); cd.appendChild(msg);
+    var two = el('div', 'two'); cd.appendChild(two); two.style.marginTop = '12px';
+    var color = function (lb, k) { var d = el('div', 'fld'), l = el('span', 'lb', lb), w = el('div', 'colr'), i = el('input'); i.type = 'color'; i.value = o[k]; i.setAttribute('aria-label', lb); i.setAttribute('data-k', k);
+      var tx = el('input'); tx.type = 'text'; tx.value = o[k]; tx.maxLength = 7; tx.setAttribute('aria-label', lb + ' (hex)');
+      i.addEventListener('input', function () { o[k] = i.value; tx.value = i.value; paint(); }); tx.addEventListener('change', function () { if (/^#[0-9a-f]{6}$/i.test(tx.value)) { o[k] = tx.value.toLowerCase(); i.value = o[k]; paint(); } else tx.value = o[k]; });
+      w.appendChild(i); w.appendChild(tx); d.appendChild(l); d.appendChild(w); two.appendChild(d); };
+    color('Squares', 'fg'); color('Background', 'bg');
+    var lg = el('label', 'chk'), li = el('input'); li.type = 'checkbox'; li.checked = o.logo; li.id = 'qrlogo'; lg.appendChild(li); lg.appendChild(document.createTextNode('Peak logo in the middle')); cd.appendChild(lg);
+    li.addEventListener('change', function () { o.logo = li.checked; paint(); });
+    var fd = el('div', 'fld'), fl = el('label', null, 'Words under the code (optional)'), fi = el('input'); fi.type = 'text'; fi.maxLength = 24; fi.placeholder = 'Scan me'; fi.value = o.frame; fi.id = 'qrframe'; fl.htmlFor = 'qrframe';
+    fd.appendChild(fl); fd.appendChild(fi); cd.appendChild(fd); fi.addEventListener('input', function () { o.frame = fi.value.trim(); paint(); });
+    var sd = el('div', 'fld'), sl = el('label', null, 'Size (PNG)'), ss = el('select'); ss.id = 'qrsize'; sl.htmlFor = 'qrsize'; [[512, 'Small, 512 px (screens, email)'], [1024, 'Medium, 1024 px (flyers)'], [2048, 'Large, 2048 px (signs, banners)']].forEach(function (x) { ss.appendChild(new Option(x[1], x[0])); });
+    ss.value = String(o.size); sd.appendChild(sl); sd.appendChild(ss); cd.appendChild(sd); ss.addEventListener('change', function () { o.size = +ss.value; save(); });
+    var ac = el('div', 'acts'), pn = el('button', 'btn', 'Download PNG'), sv = el('button', 'btn ghost', 'Download SVG'); pn.type = sv.type = 'button'; pn.id = 'dlpng'; sv.id = 'dlsvg'; ac.appendChild(pn); ac.appendChild(sv); cd.appendChild(ac);
+    cd.appendChild(el('div', 'soft small', 'SVG stays sharp at any size: best for print shops.')).style.marginTop = '8px';
+    var save = function () { try { localStorage.setItem(key, JSON.stringify(o)); } catch (e) {} };
+    var dl = function (blob, name) { var a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+    pn.addEventListener('click', function () { if (scanOk(o)) return; toCanvas(c.short, o).toBlob(function (b) { dl(b, 'peak-qr-' + slug(nameOf(c)) + '.png'); }, 'image/png'); });
+    sv.addEventListener('click', function () { if (scanOk(o)) return; dl(new Blob([toSvg(c.short, o)], { type: 'image/svg+xml' }), 'peak-qr-' + slug(nameOf(c)) + '.svg'); });
+    function paint() { save(); var bad = scanOk(o); msg.textContent = bad; pn.disabled = sv.disabled = !!bad; pv.textContent = ''; var cv = toCanvas(c.short, Object.assign({}, o, { size: 520 })); cv.id = 'qrprev'; cv.setAttribute('role', 'img'); cv.setAttribute('aria-label', 'QR code for ' + c.short); pv.appendChild(cv); }
+    markReady.then(paint); paint();
+    return cd;
+  }
+  /* daily scans: one bar per day (days without scans are 0), Colorado days, a tip on hover or tap */
+  function chart(days, range) {
+    var by = {}; days.forEach(function (d) { by[d[0]] = d; }); var end = todayD(), D = [];
+    for (var i = range - 1; i >= 0; i--) { var k = addD(end, -i); D.push([k, (by[k] || [k, 0, 0])[1], (by[k] || [k, 0, 0])[2]]); }
+    var max = Math.max(1, Math.max.apply(null, D.map(function (d) { return d[1]; }))), Wd = 600, Ht = 180, pl = 30, pb = 22, pt = 10, bw = (Wd - pl) / D.length;
+    var ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'); svg.setAttribute('viewBox', '0 0 ' + Wd + ' ' + Ht); svg.setAttribute('role', 'img');
+    var sum = D.reduce(function (s, d) { return s + d[1]; }, 0); svg.setAttribute('aria-label', 'Scans per day, last ' + range + ' days: ' + sum + ' in all');
+    var mk = function (t, a) { var e = document.createElementNS(ns, t); for (var k in a) e.setAttribute(k, a[k]); svg.appendChild(e); return e; };
+    var y = function (v) { return pt + (Ht - pt - pb) * (1 - v / max); };
+    mk('line', { x1: pl, x2: Wd, y1: y(0), y2: y(0), stroke: 'var(--line)', 'stroke-width': 1 }); mk('line', { x1: pl, x2: Wd, y1: y(max), y2: y(max), stroke: 'var(--line)', 'stroke-width': 1, 'stroke-dasharray': '3 4' });
+    var tx = function (x, yy, s, anc) { var t = mk('text', { x: x, y: yy, 'font-size': 11, fill: 'var(--soft)', 'text-anchor': anc || 'start', 'font-family': 'Inter, sans-serif' }); t.textContent = s; };
+    tx(pl - 6, y(max) + 4, String(max), 'end'); tx(pl - 6, y(0) + 4, '0', 'end');
+    var lab = function (i, anc) { tx(pl + i * bw + bw / 2, Ht - 6, dayName(D[i][0]).replace(/, \d{4}$/, ''), anc); }; lab(0, 'start'); lab(Math.floor(D.length / 2), 'middle'); lab(D.length - 1, 'end');
+    var wrap = el('div', 'chart'), tip = el('div', 'tip'); tip.hidden = true; wrap.appendChild(svg); wrap.appendChild(tip); wrap.id = 'daychart';
+    D.forEach(function (d, i) {
+      var x = pl + i * bw, g = Math.min(2, bw * 0.25);
+      if (d[1]) { var h = Math.max(1, y(0) - y(d[1])), r = Math.min(4, (bw - g) / 2, h); mk('path', { d: 'M' + (x + g / 2) + ' ' + y(0) + 'v' + -(h - r) + 'q0 ' + -r + ' ' + r + ' ' + -r + 'h' + (bw - g - 2 * r) + 'q' + r + ' 0 ' + r + ' ' + r + 'v' + (h - r) + 'z', fill: 'var(--bar)' }); }
+      var hit = mk('rect', { x: x, y: 0, width: bw, height: Ht - pb, fill: 'transparent' });
+      var show = function () { tip.hidden = false; tip.textContent = dayName(d[0]) + ': ' + n(d[1]) + ' scan' + (d[1] === 1 ? '' : 's') + (d[1] ? ' (' + n(d[2]) + ' unique)' : ''); var b = svg.getBoundingClientRect(); tip.style.left = ((x + bw / 2) / Wd * b.width) + 'px'; tip.style.top = (y(d[1]) / Ht * b.height) + 'px'; };
+      hit.addEventListener('mouseenter', show); hit.addEventListener('click', show); hit.addEventListener('mouseleave', function () { tip.hidden = true; });
+    });
+    return wrap;
+  }
+
+  /* ---- routes: #  #c/<id>  #new ---- */
+  function route() {
+    if (!S.list) return;
+    var h = location.hash.replace(/^#/, '');
+    if (h === 'new') { history.replaceState(null, '', '#'); drawList(); if (S.list.canEdit) form(null); return; }
+    var m = /^c\/([a-z0-9-]+)$/.exec(h);
+    if (m) { api('qrone', null, { id: m[1] }).then(function (j) { if (!j.ok) { toast(j.error || 'No such code.'); location.hash = '#'; return; } drawOne(j); window.scrollTo(0, 0); }); return; }
+    drawList();
+  }
+  window.addEventListener('hashchange', route);
+  function paintLook() { $('look').textContent = dark() ? 'Light' : 'Dark'; $('look').setAttribute('aria-label', dark() ? 'Light mode' : 'Dark mode'); }
+  window.__lookChanged = function () { if ($('look')) paintLook(); };
+  $('look').addEventListener('click', function () { try { localStorage.setItem('peakdesk.theme', dark() ? 'light' : 'dark'); } catch (e) {} window.__lookApply(); paintLook(); });
+  paintLook();
+  api('qrlist').then(function (j) {
+    if (j._status === 403) { var m = $('main'); m.textContent = ''; m.appendChild(el('h1', null, 'QR codes')); m.appendChild(el('p', 'soft', j.error || 'QR codes aren’t part of this account.')); var a = el('a', null, 'Back to the home screen'); a.href = '../home/'; m.appendChild(a); return; }
+    if (!j.ok) { $('main').textContent = j.error || 'Something went wrong.'; return; }
+    S.list = j; route();
+  }).catch(function (e) { if (String(e && e.message) !== 'signed out') $('main').textContent = 'No connection. The app needs the internet.'; });
+})();
+</script>
+</body>
+</html>

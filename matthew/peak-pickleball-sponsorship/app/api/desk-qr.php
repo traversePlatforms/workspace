@@ -1,0 +1,200 @@
+<?php
+/* The Peak app's home screen and QR maker, the desk side (5 Dec 2026, Matthew: "Make a Complete Peak App ... have it launch to a homescreen
+ * that will have those options as selectors" and "build out a replica of this QR code generator so they can just keep that in house").
+ *
+ * Who sees what (homeTiles): every desk account gets the desk's tile (an expo account's reads Expo leads). QR codes: admins, plus anyone
+ * given the app (the per-person 'apps' list in accounts.json: php desk.php setapps "Name" qr,...); everyone else gets 403 from every qr*
+ * action and no tile. Member emails & texts (the automations app) and Posts (the post calendar) are tiles to those apps' own sign-ins,
+ * OFF for now (Matthew 5 Dec: "We will just leave them off for now"): while off only admins see them, marked Off; once an admin turns
+ * one on (php desk.php homeapp emails|posts on|off, home-apps.json in the desk's data) people with it in their apps list see it too.
+ *
+ * The QR maker's actions (qr-lib.php holds the data): qrlist, qrone (GET); qrnew, qredit, qrpause, qrresume, qrremove, qrback, qrfrom
+ * (POST). Every change is a line in qr-events.log with who and when; nothing is deleted (Remove hides, and a hidden code stops working).
+ * The QRCG import (php desk.php qrimport < payload.json, sent by matthew/clients/peak-pickleball/tools/qr-import.mjs from the cloud
+ * machine): QRCG's codes as "Printed with QRCG" records (id qrcg-<their id>) with their qrco.de link and QRCG's own daily counts. Re-running
+ * updates those records and their history, never duplicates them, never touches our own codes, Remove or the "Make our version" link. */
+declare(strict_types=1);
+if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+require_once __DIR__ . '/qr-lib.php';
+
+const APPS_KNOWN = ['qr', 'emails', 'posts'];
+const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/'];
+const QR_ACTIONS = ['qrlist', 'qrone', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom'];
+
+/* a person's apps list (accounts.json, beside their code) */
+function appsOf(string $name): array {
+    foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) if (strcasecmp((string) ($a['name'] ?? ''), $name) === 0 && is_array($a['apps'] ?? null))
+        return array_values(array_intersect(APPS_KNOWN, $a['apps']));
+    return [];
+}
+function homeConf(): array {
+    $c = jread('home-apps.json', []); $o = [];
+    foreach (['emails', 'posts'] as $k) $o[$k] = ['on' => !empty($c['apps'][$k]['on'])];
+    return $o;
+}
+function qrOk(string $me, string $role): bool { return $role === 'admin' || in_array('qr', appsOf($me), true); }
+/* the home screen's tiles for one person (the page draws them; the server decides) */
+function homeTiles(string $me, string $role): array {
+    $apps = appsOf($me); $t = [['k' => 'desk', 'expo' => $role === 'expo']];
+    if (qrOk($me, $role)) $t[] = ['k' => 'qr'];
+    foreach (homeConf() as $k => $c) if ($role === 'admin' || ($c['on'] && in_array($k, $apps, true))) $t[] = ['k' => $k, 'on' => $c['on'], 'href' => HOME_LINKS[$k]];
+    return $t;
+}
+
+/* ---- the QR maker ---- */
+function qrLog(array $row): void { @file_put_contents(qrDir() . '/qr-events.log', json_encode($row, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); }
+/* a destination: https, or plain http with a warning; a web address with a dot in its name; never one of our own short links (a loop) */
+function qrUrl($v): array {
+    $u = trim((string) $v);
+    if ($u === '') return ['error' => 'Add where the code should go (a web address).'];
+    if (preg_match('/[\x00-\x20\x7F]/', $u)) return ['error' => 'A web address can’t have spaces in it.'];
+    if (!preg_match('#^[a-z][a-z0-9+.-]*:#i', $u)) $u = 'https://' . $u;
+    if (strlen($u) > 2000) return ['error' => 'That web address is too long.'];
+    $p = parse_url($u); $sch = strtolower((string) ($p['scheme'] ?? ''));
+    if (!in_array($sch, ['https', 'http'], true)) return ['error' => 'Use a web address that starts with https://'];
+    $host = strtolower((string) ($p['host'] ?? ''));
+    if ($host === '' || !preg_match('/^[a-z0-9.-]+\.[a-z]{2,}$/', $host) || isset($p['user']) || isset($p['pass'])) return ['error' => 'That doesn’t look like a web address.'];
+    if ($host === 'links.peakpickleball.us' && preg_match('#^/q/#', (string) ($p['path'] ?? ''))) return ['error' => 'A code can’t point to another of our codes.'];
+    return ['url' => $u, 'warn' => $sch === 'http' ? 'This address starts with http, not https, so phones may warn people it isn’t secure.' : ''];
+}
+function qrRow(string $id): ?array { $q = qrDb()->prepare('SELECT * FROM code WHERE id = ?'); $q->execute([$id]); $r = $q->fetch(); return $r ?: null; }
+function qrShort(array $r): string { return $r['src'] === 'ours' ? qrBase() . $r['id'] : (string) $r['short']; }
+/* every code with its scans: lifetime, last 7, 30 and 90 days (today included), the last day with a scan */
+function qrList(): array {
+    $db = qrDb(); $d7 = date('Y-m-d', strtotime('-6 days')); $d30 = date('Y-m-d', strtotime('-29 days')); $d90 = date('Y-m-d', strtotime('-89 days'));
+    $agg = function (string $t) use ($db, $d7, $d30, $d90) {
+        $o = []; $q = $db->prepare("SELECT id, SUM(total) t, SUM(uniq) u, SUM(CASE WHEN date >= ? THEN total ELSE 0 END) a, SUM(CASE WHEN date >= ? THEN total ELSE 0 END) b,
+            SUM(CASE WHEN date >= ? THEN total ELSE 0 END) c, MAX(date) l FROM $t GROUP BY id"); $q->execute([$d7, $d30, $d90]);
+        foreach ($q as $r) $o[$r['id']] = $r; return $o;
+    };
+    $ours = $agg('scan_day'); $qg = $agg('qrcg_day'); $out = [];
+    foreach ($db->query('SELECT * FROM code ORDER BY created_at DESC, id') as $r) {
+        $s = ($r['src'] === 'ours' ? $ours : $qg)[$r['id']] ?? ['t' => 0, 'u' => 0, 'a' => 0, 'b' => 0, 'c' => 0, 'l' => ''];
+        $out[] = ['id' => $r['id'], 'src' => $r['src'], 'kind' => $r['kind'], 'title' => $r['title'], 'folder' => $r['folder'], 'url' => $r['url'], 'status' => $r['status'],
+            'hidden' => (bool) $r['hidden'], 'created' => $r['created'], 'by' => $r['by'], 'short' => qrShort($r), 'link' => $r['link'],
+            'total' => $r['src'] === 'ours' ? (int) $s['t'] : max((int) $r['qtotal'], (int) $s['t']), 'uniq' => $r['src'] === 'ours' ? (int) $s['u'] : max((int) $r['qunique'], (int) $s['u']),
+            'd7' => (int) $s['a'], 'd30' => (int) $s['b'], 'd90' => (int) $s['c'], 'last' => (string) $s['l']];
+    }
+    return $out;
+}
+function qrAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
+    if (!qrOk($ME, $ROLE)) fail('QR codes aren’t part of this account.', 403);
+    if ($action === 'qrlist') {
+        $L = qrList(); $f = array_values(array_unique(array_filter(array_map(fn($x) => $x['folder'], array_filter($L, fn($x) => !$x['hidden'])), 'strlen'))); natcasesort($f);
+        $imp = qrDb()->query("SELECT MAX(qfetched) FROM code WHERE src = 'qrcg'")->fetchColumn();
+        return ['ok' => true, 'codes' => $L, 'folders' => array_values($f), 'base' => qrBase(), 'imported' => (string) $imp, 'canEdit' => $ME !== 'Claude Check'];
+    }
+    if ($action === 'qrone') {
+        $r = qrRow((string) ($_GET['id'] ?? $body['id'] ?? '')); if (!$r) fail('No such code.', 404);
+        $one = array_values(array_filter(qrList(), fn($x) => $x['id'] === $r['id']))[0];
+        $days = []; $dev = ['iphone' => 0, 'android' => 0, 'computer' => 0, 'other' => 0];
+        if ($r['src'] === 'ours') { $q = qrDb()->prepare('SELECT * FROM scan_day WHERE id = ? ORDER BY date'); $q->execute([$r['id']]);
+            foreach ($q as $d) { $days[] = [$d['date'], (int) $d['total'], (int) $d['uniq']]; foreach ($dev as $k => $v) $dev[$k] += (int) $d[$k]; } }
+        else { $q = qrDb()->prepare('SELECT * FROM qrcg_day WHERE id = ? ORDER BY date'); $q->execute([$r['id']]); foreach ($q as $d) $days[] = [$d['date'], (int) $d['total'], (int) $d['uniq']]; $dev = null; }
+        $log = []; $fh = @fopen(qrDir() . '/qr-events.log', 'r');
+        if ($fh) { while (($l = fgets($fh)) !== false) { $x = json_decode($l, true); if (is_array($x) && (($x['id'] ?? '') === $r['id'] || ($x['from'] ?? '') === $r['id'])) $log[] = $x; } fclose($fh); }
+        $linked = $r['link'] !== '' ? qrRow($r['link']) : null;
+        return ['ok' => true, 'code' => $one, 'days' => $days, 'devices' => $dev, 'log' => array_slice($log, -50), 'linked' => $linked ? ['id' => $linked['id'], 'src' => $linked['src'], 'title' => $linked['title'], 'short' => qrShort($linked)] : null];
+    }
+    if (!$isPost) fail('POST required', 405);
+    if ($ME === 'Claude Check') fail('This account only looks, so nothing is saved.', 403);
+    $db = qrDb(); $now = time();
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        $res = qrWrite($action, $body, $ME, $now);
+        $db->exec('COMMIT');
+    } catch (Throwable $e) { $db->exec('ROLLBACK'); throw $e; }
+    foreach ($res['log'] as $l) qrLog($l);
+    unset($res['log']); return ['ok' => true] + $res;
+}
+function qrWrite(string $action, array $body, string $ME, int $now): array {
+    $db = qrDb(); $title = fn($v) => clean($v ?? '', 80); $folder = fn($v) => clean($v ?? '', 40);
+    $make = function (string $t, string $f, string $u, string $from = '') use ($db, $ME, $now) {
+        $id = qrNewCode();
+        $db->prepare("INSERT INTO code (id, src, kind, title, folder, url, status, created, created_at, by, updated_at, link) VALUES (?, 'ours', 'url', ?, ?, ?, 'active', ?, ?, ?, ?, ?)")
+            ->execute([$id, $t, $f, $u, date('Y-m-d', $now), $now, $ME, $now, $from]);
+        return $id;
+    };
+    if ($action === 'qrnew') {
+        $t = $title($body['title'] ?? ''); if ($t === '') fail('Give the code a name, so you can find it later.');
+        $u = qrUrl($body['url'] ?? ''); if (isset($u['error'])) fail($u['error']);
+        $id = $make($t, $folder($body['folder'] ?? ''), $u['url']);
+        return ['id' => $id, 'short' => qrBase() . $id, 'warn' => $u['warn'], 'log' => [['t' => 'create', 'id' => $id, 'title' => $t, 'folder' => $folder($body['folder'] ?? ''), 'url' => $u['url'], 'by' => $ME, 'at' => $now]]];
+    }
+    $r = qrRow((string) ($body['id'] ?? '')); if (!$r) fail('No such code.', 404);
+    if ($action === 'qrremove' || $action === 'qrback') {
+        $h = $action === 'qrremove' ? 1 : 0; if ((int) $r['hidden'] === $h) return ['id' => $r['id'], 'log' => []];
+        $db->prepare('UPDATE code SET hidden = ?, updated_at = ? WHERE id = ?')->execute([$h, $now, $r['id']]);
+        return ['id' => $r['id'], 'log' => [['t' => $h ? 'remove' : 'back', 'id' => $r['id'], 'by' => $ME, 'at' => $now]]];
+    }
+    if ($action === 'qrfrom') {   /* Make our version of a printed QRCG code: same title, folder and destination, the two linked */
+        if ($r['src'] !== 'qrcg') fail('This is already one of ours.');
+        if ($r['link'] !== '' && qrRow($r['link'])) fail('Our version of this code is already made.');
+        if ($r['kind'] !== 'url') fail('This one is a ' . ($r['kind'] === 'vcard' ? 'vCard' : $r['kind'] . ' page') . ' on QRCG, so it has to be rebuilt by hand.');
+        $u = qrUrl($r['url']); if (isset($u['error'])) fail('QRCG’s destination for this code doesn’t work here: ' . $u['error']);
+        $t = $r['title'] !== '' ? $r['title'] : (string) parse_url($u['url'], PHP_URL_HOST);
+        $id = $make($t, $r['folder'], $u['url'], $r['id']);
+        $db->prepare('UPDATE code SET link = ?, updated_at = ? WHERE id = ?')->execute([$id, $now, $r['id']]);
+        return ['id' => $id, 'short' => qrBase() . $id, 'warn' => $u['warn'], 'log' => [['t' => 'ourversion', 'id' => $id, 'from' => $r['id'], 'title' => $t, 'folder' => $r['folder'], 'url' => $u['url'], 'by' => $ME, 'at' => $now]]];
+    }
+    if ($r['src'] !== 'ours') fail('This code was printed with QRCG, so it is changed there. Make our version to change it here.');
+    if ($action === 'qrpause' || $action === 'qrresume') {
+        $s = $action === 'qrpause' ? 'paused' : 'active'; if ($r['status'] === $s) return ['id' => $r['id'], 'log' => []];
+        $db->prepare('UPDATE code SET status = ?, updated_at = ? WHERE id = ?')->execute([$s, $now, $r['id']]);
+        return ['id' => $r['id'], 'log' => [['t' => $action === 'qrpause' ? 'pause' : 'resume', 'id' => $r['id'], 'by' => $ME, 'at' => $now]]];
+    }
+    if ($action === 'qredit') {
+        $set = []; $warn = '';
+        if (array_key_exists('title', $body)) { $t = $title($body['title']); if ($t === '') fail('Give the code a name, so you can find it later.'); $set['title'] = $t; }
+        if (array_key_exists('folder', $body)) $set['folder'] = $folder($body['folder']);
+        if (array_key_exists('url', $body)) { $u = qrUrl($body['url']); if (isset($u['error'])) fail($u['error']); $set['url'] = $u['url']; $warn = $u['warn']; }
+        $ch = []; foreach ($set as $k => $v) if ((string) $r[$k] !== $v) $ch[$k] = ['was' => (string) $r[$k], 'now' => $v];
+        if (!$ch) return ['id' => $r['id'], 'warn' => $warn, 'log' => []];
+        $sql = implode(', ', array_map(fn($k) => "$k = ?", array_keys($ch)));
+        $db->prepare("UPDATE code SET $sql, updated_at = ? WHERE id = ?")->execute(array_merge(array_map(fn($c) => $c['now'], array_values($ch)), [$now, $r['id']]));
+        return ['id' => $r['id'], 'warn' => $warn, 'log' => [['t' => 'edit', 'id' => $r['id'], 'changes' => $ch, 'by' => $ME, 'at' => $now]]];
+    }
+    fail('Unknown action.', 404);
+}
+
+/* ---- the QRCG import (the command line only) ----
+   {"codes": [{id, title, folder, type, url, short, created, status, total, unique, fetched}], "daily": [{date, id, total, unique}]}
+   A vCard (vcard_plus) or any code that isn't a web address keeps its title and folder only: no destination, and no contact details are
+   ever read or kept (the pull never fetches them). */
+function qrImport(array $p, bool $dry = false): array {
+    $db = qrDb(); $now = time(); $n = ['codes' => 0, 'new' => 0, 'updated' => 0, 'byhand' => 0, 'days' => 0, 'skipped' => 0];
+    $ids = [];
+    $db->exec('BEGIN IMMEDIATE');
+    try {
+        foreach ((array) ($p['codes'] ?? []) as $c) {
+            $qid = preg_replace('/\D/', '', (string) ($c['id'] ?? '')); if ($qid === '' || strlen($qid) > 15) { $n['skipped']++; continue; }
+            $id = 'qrcg-' . $qid; $ids[$id] = 1;
+            $type = strtolower(preg_replace('/[^a-z_]/i', '', (string) ($c['type'] ?? ''))); $kind = $type === 'url' ? 'url' : ($type === 'vcard_plus' || $type === 'vcard' ? 'vcard' : ($type ?: 'other'));
+            $url = ''; if ($kind === 'url') { $u = qrUrl($c['url'] ?? ''); $url = isset($u['url']) ? $u['url'] : ''; }
+            $short = preg_match('#^https://qrco\.de/[A-Za-z0-9]{3,20}$#', (string) ($c['short'] ?? '')) ? (string) $c['short'] : '';
+            $created = preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($c['created'] ?? '')) ? (string) $c['created'] : '';
+            $v = [clean($c['title'] ?? '', 80), clean($c['folder'] ?? '', 40), $kind, $url, $short, $created, max(0, (int) ($c['total'] ?? 0)), max(0, (int) ($c['unique'] ?? 0)),
+                clean($c['status'] ?? '', 20), clean($c['fetched'] ?? date('Y-m-d', $now), 10)];
+            if ($kind !== 'url') $n['byhand']++;
+            $old = qrRow($id); $n['codes']++;
+            if ($old && $old['src'] !== 'qrcg') { $n['skipped']++; continue; }   /* never one of ours */
+            if ($old) {
+                $db->prepare('UPDATE code SET title = ?, folder = ?, kind = ?, url = ?, short = ?, created = ?, qtotal = ?, qunique = ?, qstatus = ?, qfetched = ?, qrcg_id = ? WHERE id = ?')
+                    ->execute(array_merge($v, [$qid, $id])); $n['updated']++;
+            } else {
+                $db->prepare("INSERT INTO code (title, folder, kind, url, short, created, qtotal, qunique, qstatus, qfetched, qrcg_id, id, src, status, created_at, by, updated_at)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'qrcg', 'active', ?, 'QRCG import', ?)")->execute(array_merge($v, [$qid, $id, $now, $now])); $n['new']++;
+            }
+        }
+        $ins = $db->prepare('INSERT INTO qrcg_day (id, date, total, uniq) VALUES (?, ?, ?, ?) ON CONFLICT (id, date) DO UPDATE SET total = excluded.total, uniq = excluded.uniq');
+        foreach ((array) ($p['daily'] ?? []) as $d) {
+            $id = 'qrcg-' . preg_replace('/\D/', '', (string) ($d['id'] ?? ''));
+            if (!isset($ids[$id]) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', (string) ($d['date'] ?? ''))) continue;
+            $ins->execute([$id, $d['date'], max(0, (int) ($d['total'] ?? 0)), max(0, (int) ($d['unique'] ?? 0))]); $n['days']++;
+        }
+        if ($dry) { $db->exec('ROLLBACK'); return $n + ['dry' => true]; }
+        $db->exec('COMMIT');
+    } catch (Throwable $e) { $db->exec('ROLLBACK'); throw $e; }
+    qrLog(['t' => 'import', 'n' => $n, 'by' => 'QRCG import', 'at' => $now]);
+    return $n;
+}

@@ -1,7 +1,8 @@
 #!/bin/bash
 # Upload the Peak Sponsor Desk (2026-11-21, TASKS JV-APPS: written for J.A.R.V.I.S.'s own fixes, and used for its first deploy).
 #   bash matthew/peak-pickleball-sponsorship/tools/deploy-desk.sh <label> [--check] [--base <git rev>]
-# What goes: the page (index.html, sw.js and jv-chat.js, minified like before with shared/tools/minify-public.cjs), every api/*.php, /peak-sign/index.php (30 Nov), the
+# What goes: the page (index.html, sw.js and jv-chat.js, minified like before with shared/tools/minify-public.cjs), the home screen and
+# the QR maker (home/, qr/, 5 Dec), every api/*.php, /peak-sign/index.php (30 Nov), the
 # chat code api/jv-lib.php (from shared/jv-chat/), and the J.A.R.V.I.S. server tool jv-tools/jv.php (beside public_html, never served).
 # Only files that differ from the live copy are sent. Before anything is sent, each live file must still be what git <base> (default HEAD)
 # would have uploaded, or what an earlier commit of that file would have (29 Nov: so commits made since the last deploy go up without
@@ -23,12 +24,16 @@ SG_DEF="bash /c/Users/SURGEI~1/.ssh/sg.sh trav"; [ -f /c/Users/SURGEI~1/.ssh/sg.
  SITE='$HOME/www/traverseplatforms.com'; PUB="public_html/peak-desk-28d38d"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$T/new" "$T/base/src" "$T/base/out" "$T/basejv"
 # the list: <file as built here> <its source in git (for the base)> <where on the server, under the site> <how: min|copy>
-node shared/tools/minify-public.cjs "$P/app" "$T/new" index.html sw.js > /dev/null && node shared/tools/minify-public.cjs shared/jv-chat "$T/new" jv-chat.js > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
+node shared/tools/minify-public.cjs "$P/app" "$T/new" index.html sw.js home/index.html qr/index.html > /dev/null && node shared/tools/minify-public.cjs shared/jv-chat "$T/new" jv-chat.js > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
 L=()
 for f in index.html sw.js; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
 L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min")
 for f in "$P"/app/api/*.php; do b=$(basename "$f"); L+=("$f|matthew/peak-pickleball-sponsorship/app/api/$b|$PUB/api/$b|copy"); done
 L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.php|copy" "$REPO/shared/jv-chat/jv.php|shared/jv-chat/jv.php|jv-tools/jv.php|copy")
+# 5 Dec: the Peak app's home screen and the QR maker (pages minified like the desk; the QR encoder qrcode.js goes as is, its MIT licence kept;
+# the logo pictures and the home screen's manifest as they are). Their API is api/desk-qr.php, api/qr-lib.php and the redirect api/qr-go.php (above).
+for f in home/index.html qr/index.html; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
+for f in home/manifest.json qr/qrcode.js qr/peak-mark.png peak-logo.png; do L+=("$P/app/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|copy"); done
 L+=("$P/app/peak-sign/index.php|matthew/peak-pickleball-sponsorship/app/peak-sign/index.php|public_html/peak-sign/index.php|copy")   # 30 Nov: the public contract signing page (it requires api/sign.php)
 # what git <base> would have uploaded
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"

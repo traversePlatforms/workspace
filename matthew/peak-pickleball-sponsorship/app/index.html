@@ -762,7 +762,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <body>
 <div class="ubar" id="ubar" hidden>The desk was updated.<button class="btn small" type="button" onclick="location.reload()">Reload</button></div>
 <div class="bar" id="bar" hidden>
-  <div class="brand"><span class="mk" id="brandMk"></span><span><span id="brandName">Peak Sponsor Desk</span><small id="brandSub">Peak Pickleball · sponsors and expo leads</small></span></div>
+  <div class="brand" id="brandHome" role="link" tabindex="0" title="All Peak apps" style="cursor:pointer"><span class="mk" id="brandMk"></span><span><span id="brandName">Peak Sponsor Desk</span><small id="brandSub">Peak Pickleball · sponsors and expo leads</small></span></div>
   <div class="world" id="world" role="group" aria-label="Which list"></div>
   <nav class="tabs" id="tabs"></nav>
   <div class="who"><button class="btn propbtn" id="propbtn" type="button" data-act="proptop" aria-label="Make a proposal" hidden><span class="pbp">+</span><span class="pbw">Make a proposal</span><span class="pbm">Proposal</span></button><button class="lnk proplist" id="proplist" type="button" data-act="proplist" hidden>Proposals</button><button class="lookbtn" id="lookbtn" type="button"></button><button class="whobtn" id="whobtn" type="button" title="Your profile: My calendar, My booking link, Look" aria-label="Your profile"><span id="whoAv"></span><span id="whoName"></span></button><button class="lnk" id="signout" type="button">Sign out</button></div>
@@ -773,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.16';
+  var BUILD = '2026-12-05.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -955,7 +955,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var i = el('input'); i.inputMode = 'numeric'; i.maxLength = 6; i.autocomplete = 'one-time-code'; i.setAttribute('aria-label', 'Your code'); b.appendChild(i);
     var go = el('button', 'btn', 'Sign in'); go.type = 'submit'; go.style.marginTop = '12px'; go.style.width = '100%'; b.appendChild(go);
     var er = el('div', 'err', msg || ''); b.appendChild(er);
-    b.addEventListener('submit', function (ev) { ev.preventDefault(); go.disabled = true; api('signin', { code: i.value }).then(function (j) { go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That did not work.'; return; } load(); }).catch(function () { go.disabled = false; er.textContent = 'No connection.'; }); });
+    b.addEventListener('submit', function (ev) { ev.preventDefault(); go.disabled = true; api('signin', { code: i.value }).then(function (j) { go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That did not work.'; return; } var to = /[?&]to=(home|qr)(&|$)/.exec(location.search); if (to) { location.replace(to[1] + '/'); return; } load(); })   /* 5 Dec: signed in from the home screen or the QR maker: back there */.catch(function () { go.disabled = false; er.textContent = 'No connection.'; }); });
     main.appendChild(b); setTimeout(function () { i.focus(); }, 30);
   }
   $('propbtn').addEventListener('click', function () { propStart(); });   /* 30 Nov late: Make a proposal from the top */
@@ -963,6 +963,9 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   $('whobtn').addEventListener('click', function () { if (!S.data) return; S.moreMenu = true; go('me'); });   /* Your profile (2 Dec) */
   $('signout').addEventListener('click', function () { foldFlush(); seedDrop(); api('signout', {}).then(function () { S.data = null; if (window.JVChat) JVChat.unmount(); signin(); }); });
   $('brandMk').innerHTML = MARK;   /* fixed markup */
+  /* 5 Dec: the Peak logo up top opens the home screen (every Peak app the person may use) */
+  $('brandHome').addEventListener('click', function () { location.href = 'home/'; });
+  $('brandHome').addEventListener('keydown', function (e) { if (e.key === 'Enter') location.href = 'home/'; });
   /* light or dark in one tap, kept on this device (dark is the default) */
   var isLight = function () { return document.documentElement.getAttribute('data-theme') === 'light'; };
   function paintLook() { var b = $('lookbtn'); b.textContent = ''; b.appendChild(ic(isLight() ? 'moon' : 'sun')); b.title = isLight() ? 'Dark mode' : 'Light mode'; b.setAttribute('aria-label', b.title); }
