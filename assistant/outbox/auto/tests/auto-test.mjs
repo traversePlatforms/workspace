@@ -435,6 +435,12 @@ try {
   const ed = await login('ed'), ap = await login('ap'), vw = await login('vw');
   ok(ed.startsWith('oauto=') && ap && vw, 'client users sign in with their own codes');
   ok((await fetch(BASE + 'api.php?action=signin', { method: 'POST', headers: { 'X-OB': '1' }, body: '{"code":"WRONGWRONGWRONG"}' })).status === 401, 'a wrong code: 401');
+  { /* 5 Dec 2026 (Matthew: "saying outbox code doesnt work for me"): Matthew's Outbox code typed in Automations' own box signs him into Outbox */
+    const mx = await fetch(BASE + 'api.php?action=signin', { method: 'POST', headers: { 'X-OB': '1' }, body: JSON.stringify({ code: 'OUTBOXTEST12' }) });
+    const mj = (mx.headers.get('set-cookie') || '').split(';')[0];
+    const ms = mj.startsWith('outbox=') ? (await call('state', null, { w: 'demo' }, mj)).j : null;
+    ok(mx.status === 200 && mj.startsWith('outbox=') && ms && ms.ok && ms.me.super, 'Matthew\u2019s Outbox code works in the Automations box too (an Outbox sign-in)');
+  }
   { /* 4 Dec 2026: the wrong-tries file drops places not seen for 15 minutes, and keeps the one just counted */
     const tf = path.join(DATA, 'tries.json'), T0 = JSON.parse(fs.readFileSync(tf, 'utf8')), mineIp = Object.keys(T0)[0];
     fs.writeFileSync(tf, JSON.stringify({ ...T0, '203.0.113.9': [Math.floor(Date.now() / 1000) - 5000], '203.0.113.10': [] }));

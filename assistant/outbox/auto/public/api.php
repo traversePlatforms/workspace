@@ -22,6 +22,17 @@ if ($action === 'signin') {
     if (count($mine) >= 10) fail('Too many tries. Wait 15 minutes.', 429);
     $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($B['code'] ?? ''))); $hit = null;
     if (strlen($code) >= 12) foreach ((array) oaJ('users.json', ['users' => []])['users'] as $u) if (empty($u['disabled']) && password_verify($code, (string) ($u['code'] ?? ''))) { $hit = $u; break; }
+    /* Matthew's own Outbox code (5 Dec 2026, Matthew: "saying outbox code doesnt work for me", typed here from the Peak home tile): it signs
+       him into Outbox itself, exactly as Outbox's own sign-in does, and Automations then knows him through that (oaUser) */
+    if (!$hit && strlen($code) >= 10) {
+        $oh = trim((string) @file_get_contents(obData() . '/code.hash'));
+        if ($oh !== '' && password_verify($code, $oh)) {
+            $tok = bin2hex(random_bytes(24)); $ses = obJ('sessions.json', []);
+            $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now]; obW('sessions.json', $ses);
+            setcookie(obCookie(), $tok, ['expires' => $now + 365 * OB_DAY, 'path' => OB_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+            out(['ok' => true]);
+        }
+    }
     if (!$hit) {
         $mine[] = $now; $T[$ip] = $mine;
         foreach ($T as $k => $v) if (!array_filter((array) $v, fn($t) => $t > $now - 900)) unset($T[$k]);   /* places not seen for 15 minutes are dropped (4 Dec 2026): the file only grew */
