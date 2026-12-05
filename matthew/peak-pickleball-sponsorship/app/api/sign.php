@@ -164,6 +164,8 @@ function ctSumHtml(callable $h, array $D, array $v): string {
     $rest = array_slice((array) $v['schedule'], 1);
     if (count($rest) === 1) $o .= $box(ctMoney((int) $rest[0]['amount']), 'due ' . ctDay((string) $rest[0]['date']));
     elseif ($rest && $v['plan'] === 'quarterly') $o .= $box(ctMoney((int) $rest[0]['amount']), 'a quarter from ' . ctDay((string) $rest[0]['date']));
+    elseif ($rest && (int) $rest[0]['amount'] !== (int) end($rest)['amount'] && count($rest) > 2) { $k = count(array_filter($rest, fn($p) => (int) $p['amount'] === (int) $rest[0]['amount']));   /* an intro price (4 Dec, Toms) */
+        $o .= $box(ctMoney((int) $rest[0]['amount']), ($k === 1 ? 'the next payment' : 'each of the next ' . $k . ' payments') . ', 28 days apart') . $box(ctMoney((int) end($rest)['amount']), 'every 28 days after that'); }
     elseif ($rest) $o .= $box(ctMoney((int) $rest[0]['amount']), $P ? 'every 28 days from ' . ctDay(date('Y-m-d', (int) strtotime((okDay((string) ($P[0]['day'] ?? '')) ? (string) $P[0]['day'] : date('Y-m-d', (int) $P[0]['at'])) . ' +28 days'))) : 'every 28 days after the first payment');   /* 4 Dec: every 28 days after the deposit */
     return '<div class="sum">' . $o . '</div>';
 }

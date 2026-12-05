@@ -773,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.13';
+  var BUILD = '2026-12-04.14';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -4394,13 +4394,15 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       lines.push({ kind: 'cu', k: '', name: String(x.name).trim(), qty: 1, list: null, price: a, per: per, floor: null, below: false, value: v, once: per === 'once' ? v : 0 }); });
     var total = 0, once = 0; lines.forEach(function (l) { total += l.value; once += l.once; }); var rec = total - once;
     var N = plan === 'full' ? 1 : plan === 'quarterly' ? Math.ceil(M / 3) : M, step = plan === 'quarterly' ? 3 : 1, period = Math.round(rec / N);
-    var dfirst = plan === 'full' ? total : Math.min(total, period + once);
-    var fIn = num(inp.first), first = fIn == null ? dfirst : Math.max(1, Math.min(total, Math.round(fIn * 100))), rest = total - first, F = N - 1; if (F < 1 && rest > 0) F = 1; if (rest <= 0) F = 0;
+    var iN = parseInt(inp.introN, 10) || 0, iA = num(inp.introAmt), intro = null;   /* 4 Dec: an admin's intro price (the server checks it) */
+    if (plan === 'monthly' && iN > 0 && iN < N && iA != null && Math.round(iA * 100) >= 1 && Math.round(iA * 100) < period) { intro = { n: iN, amount: Math.round(iA * 100) }; total -= iN * (period - intro.amount); rec -= iN * (period - intro.amount); }
+    var dfirst = plan === 'full' ? total : Math.min(total, (intro ? intro.amount : period) + once);
+    var fIn = intro ? null : num(inp.first), first = fIn == null ? dfirst : Math.max(1, Math.min(total, Math.round(fIn * 100))), rest = total - first, F = N - 1; if (F < 1 && rest > 0) F = 1; if (rest <= 0) F = 0;
     /* the deposit (3 Dec, Close this sponsor): part of the first payment, half of it by default; it no longer changes the payments */
     var big = C.depositPct > 0 && total >= (C.depositFrom || 0) * 100, depDef = big ? Math.max(1, Math.min(first, Math.round(first * C.depositPct / 100))) : 0;
     var useDep = inp.deposit == null ? big : !!inp.deposit && big, dIn = useDep ? num(inp.depAmt) : null, depAmt = dIn == null ? depDef : Math.max(1, Math.min(first, Math.round(dIn * 100)));
     var sched = [{ n: 1, date: '', amount: first }], st = /^\d{4}-\d{2}-\d{2}$/.test(inp.start || '') ? inp.start : today(), each = F ? Math.floor(rest / F) : 0;
-    for (var i = 1; i <= F; i++) { var d = new Date(+st.slice(0, 4), +st.slice(5, 7) - 1 + i * step, 1); sched.push({ n: i + 1, date: iso(d), amount: i === F ? rest - each * (F - 1) : each }); }
+    var left = rest; for (var i = 1; i <= F; i++) { var d = new Date(+st.slice(0, 4), +st.slice(5, 7) - 1 + i * step, 1), a = intro ? (i === F ? left : i + 1 <= intro.n ? intro.amount : period) : i === F ? rest - each * (F - 1) : each; left -= a; sched.push({ n: i + 1, date: iso(d), amount: a }); }
     return { lines: lines, months: M, plan: plan, start: st, below: below, totals: { total: total, once: once, rec: rec, perMonth: Math.round(rec / M), perYear: Math.round(rec * 12 / M), first: first, period: period, n: sched.length }, deposit: useDep, depositOk: big, depositAmt: depAmt, depositSet: dIn != null, depOf: 'first', dfirst: dfirst, schedule: sched };
   }
   var schedLine = function (c) {
@@ -4419,6 +4421,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var C = DC(); if (!C) return toast('Proposals are for the sellers and admins.');
     var v0 = d ? lastV(d) : null, P = S.data.sponsor.packages || [];
     var st = v0 ? { pk: v0.lines.filter(function (l) { return l.kind === 'pk'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price }; }), ad: v0.lines.filter(function (l) { return l.kind === 'ad'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price, waive: !!l.waive }; }),
+      special: v0.special || '', introN: v0.intro ? v0.intro.n : '', introAmt: v0.intro ? v0.intro.amount / 100 : '',
       cu: v0.lines.filter(function (l) { return l.kind === 'cu'; }).map(function (l) { return { name: l.name, amount: l.price, per: l.per }; }), months: v0.months, plan: v0.plan, start: v0.start, first: null, deposit: v0.depOf ? v0.deposit : null, depAmt: v0.depOf && v0.depositSet ? v0.depositAmt / 100 : null, to: v0.to || '', note: v0.note || '' }
       : { pk: [], ad: [], cu: [], months: 12, plan: 'monthly', start: today(), first: null, deposit: null, depAmt: null, to: '', note: '' };
     if (!v0) { var P0 = (r.people || []).filter(function (x) { return x.name && x.name !== 'general inbox' && !x.dnc; }), pick = P0.filter(function (x) { return x.best; })[0] || P0.filter(function (x) { return !/^owner$/i.test(x.role || ''); })[0] || P0[0]; if (pick && pick.name && pick.name !== 'general inbox') st.to = pick.name + (pick.role ? ', ' + pick.role : ''); }
@@ -4508,11 +4511,20 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var later0 = st.start && st.start !== today(), stL = button('Start later?', 'lnk', 'startlater'), stB = el('label', 'lab dstartb', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; stB.appendChild(sti);
     stL.hidden = later0; stB.hidden = !later0; stL.addEventListener('click', function () { stL.hidden = true; stB.hidden = false; sti.focus(); }); sti.addEventListener('change', function () { st.start = sti.value || today(); calc(); });
     s3.appendChild(stL); s3.appendChild(stB);
-    var of = fold(s3, 'More options', 'dopts', st.first != null || !!st.note);
+    var of = fold(s3, 'More options', 'dopts', st.first != null || !!st.note || !!st.special || !!st.introN);
     var fl = el('label', 'lab', 'First payment'), fIn = el('input'); fIn.inputMode = 'decimal'; fIn.className = 'dfirst'; fIn.value = st.first == null ? '' : st.first; fIn.addEventListener('input', function () { st.first = fIn.value.trim() === '' ? null : fIn.value; calc(); });
     of.box.appendChild(fl); of.box.appendChild(fIn);
     var toI = el('input'); toI.placeholder = 'Name, role'; toI.value = st.to; toI.setAttribute('aria-label', 'Prepared for'); toI.addEventListener('input', function () { st.to = toI.value; }); of.box.appendChild(el('label', 'lab', 'Prepared for')); of.box.appendChild(toI);
     var ntI = el('textarea'); ntI.rows = 2; ntI.placeholder = 'Note for the team (the sponsor never sees it)'; ntI.value = st.note; ntI.addEventListener('input', function () { st.note = ntI.value; }); of.box.appendChild(ntI);
+    /* 4 Dec 2026 (Matthew, Travelin Toms): an admin's intro price and special terms; on the agreement; a seller sees them, never changes them */
+    if (isAdmin()) {
+      var iw = el('div', 'dintro'), iN = el('input'), iA = el('input'); iN.inputMode = 'numeric'; iA.inputMode = 'decimal'; iN.className = 'dintron'; iA.className = 'dintroa';
+      iN.setAttribute('aria-label', 'Intro price: how many payments'); iA.setAttribute('aria-label', 'Intro price: each payment ($)'); iN.placeholder = 'e.g. 2'; iA.placeholder = 'e.g. 1250'; iN.value = st.introN || ''; iA.value = st.introAmt || '';
+      var ich = function () { st.introN = iN.value.trim(); st.introAmt = iA.value.trim(); calc(); }; iN.addEventListener('input', ich); iA.addEventListener('input', ich);
+      iw.appendChild(el('label', 'lab', 'Intro price: the first payments')); iw.appendChild(iN); iw.appendChild(el('label', 'lab', 'at ($ each)')); iw.appendChild(iA); of.box.appendChild(iw);
+      var spI = el('textarea'); spI.rows = 6; spI.className = 'dspecial'; spI.placeholder = 'Special terms for this sponsor (on the agreement, under their own heading)'; spI.value = st.special || ''; spI.addEventListener('input', function () { st.special = spI.value; });
+      of.box.appendChild(el('label', 'lab', 'Special terms (on the agreement)')); of.box.appendChild(spI);
+    } else if (st.special || st.introN) of.box.appendChild(el('p', 'soft', 'This proposal has ' + [st.introN ? 'an intro price' : '', st.special ? 'special terms' : ''].filter(Boolean).join(' and ') + ' set by an admin. They stay as they are.'));
     /* the bar at the bottom: the running total, Back and Next; on the last step (or a computer) Save for later and Show the sponsor */
     var bar = el('div', 'dbar'), bt = el('div', 'dbt'), btB = el('b'), btS = el('small'); bt.appendChild(btB); bt.appendChild(btS); bar.appendChild(bt); bt.setAttribute('aria-live', 'polite');
     var back = button('‹ Back', 'btn ghost', 'dback'), next = button('Next ›', 'btn', 'dnext'), later = button('Save for later', 'btn ghost', 'dealsave'), show = button('Show the sponsor', 'btn', 'dealgo');
@@ -4558,6 +4570,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       if (!cur || cur.error) return; later.disabled = show.disabled = true;
       var body = { id: r.id, did: d ? d.did : '', pk: st.pk.map(function (o) { return { k: o.k, qty: o.qty, price: o.price }; }), ad: st.ad.map(function (o) { return { k: o.k, qty: o.qty, price: o.price, waive: !!o.waive }; }),
         cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }).map(function (x) { return { name: x.name, amount: x.amount, per: x.per }; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, depAmt: cur.deposit ? st.depAmt : null, to: st.to, note: st.note };
+      if (isAdmin()) { body.special = st.special || ''; body.introN = st.introN || 0; body.introAmt = st.introAmt === '' ? null : st.introAmt; }
       S.dOpen = S.dOpen || {}; if (d) S.dOpen[d.did] = 1; else S.dOpenNew = r.id;   /* the one saved opens on the card (30 Nov late) */
       save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
         S.dOpenNew = null; if (j && j.did) S.dOpen[j.did] = 1;

@@ -137,8 +137,16 @@ function dlCalc(array $in, array $conf, array $packages): array {
     if ($total <= 0) return ['error' => 'The proposal comes to $0. Add a price.'];
     $N = $plan === 'full' ? 1 : ($plan === 'quarterly' ? (int) ceil($M / 3) : $M); $step = $plan === 'quarterly' ? 3 : 1;
     $period = (int) round($rec / $N);
-    $dfirst = $plan === 'full' ? $total : min($total, $period + $once);
-    $fIn = dlMoney($in['first'] ?? null); $first = $fIn === null ? $dfirst : max(1, min($total, (int) round($fIn * 100)));
+    /* 4 Dec 2026 (Matthew, Travelin Toms): an intro price, the first few payments lower, then the usual payment; monthly plan only; an admin's */
+    $iN = (int) ($in['introN'] ?? 0); $iA = dlMoney($in['introAmt'] ?? null); $intro = null;
+    if ($iN > 0 || $iA !== null) {
+        if ($plan !== 'monthly') return ['error' => 'An intro price works on the monthly plan only.'];
+        if ($iN < 1 || $iN >= $N) return ['error' => 'The intro price covers 1 to ' . ($N - 1) . ' payments.'];
+        if ($iA === null || (int) round($iA * 100) < 1 || (int) round($iA * 100) >= $period) return ['error' => 'The intro payment is less than the usual ' . dlUsd($period) . '.'];
+        $intro = ['n' => $iN, 'amount' => (int) round($iA * 100)]; $cut = $iN * ($period - $intro['amount']); $total -= $cut; $rec -= $cut;
+    }
+    $dfirst = $plan === 'full' ? $total : min($total, ($intro ? $intro['amount'] : $period) + $once);
+    $fIn = $intro ? null : dlMoney($in['first'] ?? null); $first = $fIn === null ? $dfirst : max(1, min($total, (int) round($fIn * 100)));
     /* the deposit (3 Dec 2026, "Close this sponsor"): taken today as part of the first payment (half of it by default, a setting), the rest of the
        first payment invoiced once they sign; it no longer changes the payments. Editable per proposal (depAmt, dollars). depOf marks the new rule. */
     $big = $conf['depositPct'] > 0 && $total >= $conf['depositFrom'] * 100;
@@ -147,14 +155,20 @@ function dlCalc(array $in, array $conf, array $packages): array {
     $dIn = $useDep ? dlMoney($in['depAmt'] ?? null) : null; $depAmt = $dIn === null ? $depDef : max(1, min($first, (int) round($dIn * 100)));
     $rest = $total - $first; $F = $N - 1; if ($F < 1 && $rest > 0) $F = 1; if ($rest <= 0) $F = 0;
     $sched = [['n' => 1, 'date' => '', 'label' => 'First payment', 'amount' => $first]];
-    if ($F > 0) {
+    if ($F > 0 && $intro) {
+        $d0 = new DateTime(substr($start, 0, 7) . '-01'); $left = $rest;
+        for ($i = 1; $i <= $F; $i++) { $a = $i === $F ? $left : ($i + 1 <= $intro['n'] ? $intro['amount'] : $period); $left -= $a; $sched[] = ['n' => $i + 1, 'date' => (clone $d0)->modify('+' . $i . ' months')->format('Y-m-d'), 'label' => '', 'amount' => $a]; }
+    } elseif ($F > 0) {
         $each = intdiv($rest, $F); $d0 = new DateTime(substr($start, 0, 7) . '-01');
         for ($i = 1; $i <= $F; $i++) { $d = (clone $d0)->modify('+' . ($i * $step) . ' months'); $sched[] = ['n' => $i + 1, 'date' => $d->format('Y-m-d'), 'label' => '', 'amount' => $i === $F ? $rest - $each * ($F - 1) : $each]; }
     }
     return ['lines' => $lines, 'months' => $M, 'plan' => $plan, 'start' => $start, 'below' => array_values(array_unique($below)),
         'totals' => ['total' => $total, 'once' => $once, 'rec' => $rec, 'perMonth' => (int) round($rec / $M), 'perYear' => (int) round($rec * 12 / $M), 'first' => $first, 'period' => $period, 'n' => count($sched)],
-        'deposit' => $useDep, 'depositOk' => $big, 'depositAmt' => $depAmt, 'depositSet' => $dIn !== null, 'depOf' => 'first', 'schedule' => $sched];
+        'deposit' => $useDep, 'depositOk' => $big, 'depositAmt' => $depAmt, 'depositSet' => $dIn !== null, 'depOf' => 'first', 'schedule' => $sched,
+        'intro' => $intro, 'special' => dlSpecialIn($in['special'] ?? '')];
 }
+/** special terms for one sponsor (4 Dec 2026, Matthew, Travelin Toms): plain text, kept as typed (paragraphs), on the agreement under its own heading */
+function dlSpecialIn($t): string { $t = trim(str_replace(["\r\n", "\r"], "\n", (string) $t)); $t = (string) preg_replace("/\n{3,}/", "\n\n", (string) preg_replace('/[ \t]+/', ' ', $t)); return mb_substr($t, 0, 6000); }
 
 /* ---- the deals ---- */
 function dlAll(): array { return dlJ('deals.json', ['deals' => []])['deals'] ?? []; }
@@ -195,6 +209,11 @@ function dlLegacyLines(array $ver): array {
 
 function dlSave(array $b, string $me, string $role): array {
     $id = (string) ($b['id'] ?? ''); $R = recs('sponsor')[$id] ?? null; if (!$R || !empty($R['off'])) return ['error' => 'No such company.', 'code' => 404];
+    /* special terms and an intro price are an admin's (4 Dec 2026); a seller's new version keeps them as they were */
+    $prev = ($b['did'] ?? '') !== '' && isset(dlAll()[(string) $b['did']]) ? dlLast(dlAll()[(string) $b['did']]) : null;
+    $was = ['special' => (string) ($prev['special'] ?? ''), 'introN' => (int) ($prev['intro']['n'] ?? 0), 'introAmt' => isset($prev['intro']) ? $prev['intro']['amount'] / 100 : null];
+    foreach (['special', 'introN', 'introAmt'] as $k) if (!array_key_exists($k, $b)) $b[$k] = $was[$k];
+    if ($role !== 'admin' && (dlSpecialIn($b['special']) !== $was['special'] || (int) $b['introN'] !== $was['introN'] || dlMoney($b['introAmt']) != $was['introAmt'])) return ['error' => 'Special terms and an intro price are set by an admin.', 'code' => 403];
     $c = dlCalc($b, dlConf(), settingOf('sponsor', 'packages', [])); if (isset($c['error'])) return $c;
     $res = dlLock(function () use ($b, $me, $role, $R, $id, $c) {
         $all = dlJ('deals.json', ['deals' => []]); $now = time(); $did = (string) ($b['did'] ?? '');

@@ -78,7 +78,7 @@ const CT_SP = ['legal_name' => 'Legal business name', 'address' => 'Billing addr
 const CT_MUST = ['legal_name', 'address', 'signer_name', 'signer_title', 'billing_email', 'phone'];   /* the sponsor completes these to sign */
 const CT_FIELDS = ['sponsor.legal_name', 'sponsor.address', 'sponsor.signer_name', 'sponsor.signer_title', 'sponsor.email', 'sponsor.phone', 'sponsor.billing_email', 'sponsor.website',
     'packages', 'addons', 'lines_table', 'term', 'start_date', 'total', 'first_payment', 'schedule', 'peak.legal_name', 'peak.signer', 'date',
-    'end_date', 'fee', 'first_payment_terms', 'next_payments', 'terms_date', 'terms_url'];
+    'end_date', 'fee', 'first_payment_terms', 'next_payments', 'terms_date', 'terms_url', 'special_terms'];
 /* the Sponsorship Terms a new contract is sent with, until an admin sets a newer version (3 Dec 2026: published, the short link pinned to it) */
 const CT_TERMS = ['v' => '2026-12-03', 'date' => '3 December 2026', 'url' => 'links.peakpickleball.us/t/k5zget', 'long' => 'https://links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-03/'];
 const CT_OFF = 'Online signing isn’t switched on yet.';
@@ -380,7 +380,8 @@ function ctVals(array $D, array $ver, array $f, array $conf, int $when, array $c
     /* 3 Dec 2026: the fields of Peak's own agreement */
     $T = $ver['totals']; $plan = (string) $ver['plan']; $st = okDay((string) $ver['start']) ? (string) $ver['start'] : date('Y-m-d', $when);
     $v['end_date'] = ctDay((new DateTime(substr($st, 0, 7) . '-01'))->modify('+' . (int) $ver['months'] . ' months')->modify('-1 day')->format('Y-m-d'));
-    $v['fee'] = ($plan === 'full' ? ctMoney((int) $T['total'] - (int) $T['once']) . ', paid in full' : ctMoney((int) $T['period']) . ($plan === 'quarterly' ? ' per quarter' : ' per payment'))   /* 4 Dec: per payment (every 28 days) */
+    $I = $ver['intro'] ?? null;
+    $v['fee'] = ($plan === 'full' ? ctMoney((int) $T['total'] - (int) $T['once']) . ', paid in full' : ($I ? ctMoney((int) $I['amount']) . ' per payment for the first ' . ((int) $I['n'] === 1 ? 'payment' : (int) $I['n'] . ' payments') . ', then ' : '') . ctMoney((int) $T['period']) . ($plan === 'quarterly' ? ' per quarter' : ' per payment'))   /* 4 Dec: per payment (every 28 days) */
         . ((int) $T['once'] ? ', plus ' . ctMoney((int) $T['once']) . ' one-time' : '');
     $first = (int) $T['first']; $what = '';
     if ($first === (int) $T['period'] + (int) $T['once'] && $plan === 'quarterly') $what = ' for the first quarter';   /* 4 Dec: no "first month" now payments run every 28 days */
@@ -396,16 +397,21 @@ function ctVals(array $D, array $ver, array $f, array $conf, int $when, array $c
     elseif (count($rest) === 1) $v['next_payments'] = 'the balance of ' . ctMoney((int) $rest[0]['amount']) . ' is due on ' . ctDay((string) $rest[0]['date']);
     elseif ($plan !== 'quarterly') {   /* 4 Dec 2026 (Matthew, Brandon): every 28 days after the deposit is taken, not the 1st of the month */
         $each = (int) $rest[0]['amount']; $last = (int) end($rest)['amount']; $n = count($rest); $tail = $last !== $each ? ', the last one ' . ctMoney($last) : '';
+        $runs = []; foreach ($rest as $p) { $a = (int) $p['amount']; if ($runs && $runs[count($runs) - 1][1] === $a) $runs[count($runs) - 1][0]++; else $runs[] = [1, $a]; }
+        $what = 'each payment of ' . ctMoney($each) . ' is due';
+        if (count($runs) === 2 && $runs[0][1] !== $runs[1][1] && $runs[1][0] > 1) { $tail = '';   /* the intro price: the first few lower, then the usual (4 Dec, Toms) */
+            $what = ($runs[0][0] === 1 ? 'the next payment of ' . ctMoney($runs[0][1]) : 'the next ' . $runs[0][0] . ' payments of ' . ctMoney($runs[0][1])) . ', then ' . $runs[1][0] . ' payments of ' . ctMoney($runs[1][1]) . ', are due'; }
         if ($P) { $d0 = okDay((string) ($P[0]['day'] ?? '')) ? (string) $P[0]['day'] : date('Y-m-d', (int) $P[0]['at']); $at = fn(int $k) => ctDay(date('Y-m-d', (int) strtotime($d0 . ' +' . (28 * $k) . ' days')));
-            $v['next_payments'] = 'each payment of ' . ctMoney($each) . ' is due every 28 days after the deposit taken on ' . ctDay($d0) . ', starting ' . $at(1) . ' (' . $n . ' payments' . $tail . ', the last on ' . $at($n) . ')'; }
-        else $v['next_payments'] = 'each payment of ' . ctMoney($each) . ' is due every 28 days after the first payment (' . $n . ' payments' . $tail . ')'; }
+            $v['next_payments'] = $what . ' every 28 days after the deposit taken on ' . ctDay($d0) . ', starting ' . $at(1) . ' (' . $n . ' payments' . $tail . ', the last on ' . $at($n) . ')'; }
+        else $v['next_payments'] = $what . ' every 28 days after the first payment (' . $n . ' payments' . $tail . ')'; }
     else { $each = (int) $rest[0]['amount']; $last = (int) end($rest)['amount'];
         $v['next_payments'] = 'each quarterly payment of ' . ctMoney($each) . ' is due on the 1st of the month, every three months, starting ' . ctDay((string) $rest[0]['date'])
             . ' (' . count($rest) . ' payments' . ($last !== $each ? ', the last one ' . ctMoney($last) : '') . ')'; }
     $t = ctTermsOf($c, $conf); $v['terms_date'] = (string) $t['date']; $v['terms_url'] = (string) $t['url'];
+    $sp = trim((string) ($ver['special'] ?? '')); $v['special_terms'] = $sp === '' ? '' : "Special terms for this sponsor\n" . $sp;   /* 4 Dec 2026: an admin's, per proposal */
     return $v;
 }
-function ctMerge(string $text, array $vals): string { return (string) preg_replace_callback('/\{([a-z_.]{1,40})\}/', fn($m) => array_key_exists($m[1], $vals) ? (string) $vals[$m[1]] : $m[0], $text); }
+function ctMerge(string $text, array $vals): string { return (string) preg_replace("/\n{3,}/", "\n\n", (string) preg_replace_callback('/\{([a-z_.]{1,40})\}/', fn($m) => array_key_exists($m[1], $vals) ? (string) $vals[$m[1]] : $m[0], $text)); }   /* an empty field on a line of its own leaves no gap (4 Dec) */
 /** why this template can't go out yet with these settings, or '' */
 function ctBlock(array $tpl, array $conf): string {
     if ($tpl['placeholder']) return CT_WAIT;
@@ -443,12 +449,14 @@ function ctDealFor(string $did): array {
     return [$D, $ver, $R];
 }
 function ctFirst(string $name): string { return tmFirst($name, ''); }
+/** a short note of the seller's in the send-to-sign email, above the link (4 Dec 2026, Matthew: Toms' list of documents goes in the email) */
+function ctNoteIn($t): string { $t = trim(str_replace(["\r\n", "\r"], "\n", (string) $t)); return mb_substr((string) preg_replace("/\n{3,}/", "\n\n", $t), 0, 2500); }
 /** the email that carries the link */
-function ctSendWords(array $D, array $ver, array $f, string $url, int $exp): array {
+function ctSendWords(array $D, array $ver, array $f, string $url, int $exp, string $note = ''): array {
     $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $ver['lines']));
     $co = trim($f['legal_name']) !== '' ? $f['legal_name'] : (string) $D['company'];
     return ['subject' => 'Your Peak Pickleball sponsorship agreement to sign',
-        'text' => 'Hi ' . ctFirst($f['signer_name']) . ",\n\nHere is " . $co . '’s sponsorship agreement with Peak Pickleball to review and sign.' . "\n\n"
+        'text' => 'Hi ' . ctFirst($f['signer_name']) . ",\n\nHere is " . $co . '’s sponsorship agreement with Peak Pickleball to review and sign.' . "\n\n" . ($note !== '' ? $note . "\n\n" : '')
             . "Review and sign it here:\n" . $url . "\n\nOn that page you can fill in or correct your company’s details before you sign. The link works until " . date('F j, Y', $exp) . ".\n\nIf anything looks wrong, reply to this email.\n\nThanks,"];
 }
 /** Send to sign, the preview: the details from the card (or typed), what is missing, the contract and the email as they would go */
@@ -458,7 +466,7 @@ function ctPrep(array $b, string $me): array {
     $f = ctFromCard($R, $A); if (is_array($b['fields'] ?? null)) $f = ctFieldsIn($b['fields']);
     $now = ctNow(); $exp = $now + $conf['days'] * 86400;
     $open = null; foreach ($A['c'] as $c) if ($c['did'] === $D['did'] && in_array(ctState($c), ['sent', 'countersign'], true)) $open = ctCard($c);
-    $m = ctSendWords($D, $ver, $f, ctBase() . '?c=…', $exp); $mine = dmMine($me);
+    $m = ctSendWords($D, $ver, $f, ctBase() . '?c=…', $exp, ctNoteIn($b['note'] ?? '')); $mine = dmMine($me);
     $to = $f['email']; $can = filter_var($to, FILTER_VALIDATE_EMAIL) ? dmMayGet($R, $to) : 'type the signer’s email';
     return ['ok' => true, 'fields' => $f, 'labels' => CT_SP, 'need' => array_values(array_filter(array_keys(CT_SP), fn($k) => $k !== 'website' && trim($f[$k]) === '')), 'must' => CT_MUST,
         'text' => ctMerge((string) $tpl['text'], ctVals($D, $ver, $f, $conf, $now)), 'tv' => (int) $tpl['v'], 'placeholder' => $tpl['placeholder'], 'block' => ctBlock($tpl, $conf) ?: ctGate($conf, $me), 'live' => $conf['live'],
@@ -494,7 +502,7 @@ function ctSend(array $b, string $me): array {
         dlLog(['t' => 'ct-send', 'cid' => $c['cid'], 'did' => $c['did'], 'v' => $c['v'], 'tv' => $c['tv'], 'by' => $me, 'to' => $c['to'], 'voided' => $n]); return ['ok' => true, 'voided' => $n];
     });
     if (empty($res['ok'])) return $res;
-    $m = ctSendWords($D, $ver, $f, ctUrl($c), (int) $c['exp']);
+    $m = ctSendWords($D, $ver, $f, ctUrl($c), (int) $c['exp'], ctNoteIn($b['note'] ?? ''));
     $mx = dmSend('sponsor', $R, ['to' => $to, 'name' => $f['signer_name'], 'subject' => $m['subject'], 'text' => $m['text']], $me, ['tx' => 1]);
     dlLock(function () use ($cid, $mx) { $A = ctAll(); if (!isset($A['c'][$cid])) return; $A['c'][$cid]['mail'] = ['ok' => !empty($mx['ok']), 'state' => (string) ($mx['state'] ?? ''), 'ref' => (string) ($mx['ref'] ?? ''), 'why' => (string) ($mx['why'] ?? $mx['error'] ?? '')];
         if (empty($mx['ok'])) { $A['c'][$cid]['state'] = 'void'; $A['c'][$cid]['void'] = ['by' => 'the desk', 'at' => ctNow(), 'why' => 'the email was not sent']; } ctSave($A); });
@@ -875,7 +883,7 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
 function ctPdfBody(string $text): array {
     $B = []; foreach (explode("\n", $text) as $ln) {
         if ($ln === '') { $B[] = ['gap', 7]; continue; }
-        if (preg_match('/^\d{1,2}\. \S/', $ln) && mb_strlen($ln) < 60) { $B[] = ['gap', 3]; $B[] = ['sec', $ln]; continue; }
+        if ((preg_match('/^\d{1,2}\. \S/', $ln) && mb_strlen($ln) < 60) || $ln === 'Special terms for this sponsor') { $B[] = ['gap', 3]; $B[] = ['sec', $ln]; continue; }
         if (trim($ln) === 'SPONSORSHIP AGREEMENT') continue;   /* the PDF's own heading says it */
         $B[] = ['p', $ln];
     }
