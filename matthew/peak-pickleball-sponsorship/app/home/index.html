@@ -57,12 +57,14 @@ h1{font:800 26px/1.2 var(--disp);margin:6px 0 4px}
     desk: '<svg viewBox="0 0 24 24"><path d="M3 7h18v12H3z"/><path d="M8 7V5h8v2"/><path d="M3 12h18"/></svg>',
     qr: '<svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v1M14 20h1M18 18h3v3"/></svg>',
     emails: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/></svg>',
+    numbers: '<svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>',
     posts: '<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/></svg>'
   };
   function tileOf(t) {
     var a = el('a', 'tile'), name, desc, href;
     if (t.k === 'desk') { name = t.expo ? 'Expo leads' : 'Sponsors & Expo'; desc = t.expo ? 'Your expo leads, calls, tours and quotes.' : 'Leads, calls, tours, proposals and the Inbox.'; href = '../'; }
     else if (t.k === 'qr') { name = 'QR codes'; desc = 'Make codes, change where they go, see the scans.'; href = '../qr/'; }
+    else if (t.k === 'numbers') { name = 'Peak numbers'; desc = 'Members, courts, Google, QR codes, the ad and sponsors, week by week.'; href = '../numbers/'; }
     else if (t.k === 'emails') { name = 'Member emails & texts'; desc = 'Automations and blasts for members. Opens its own sign-in.'; href = t.href; }
     else if (t.k === 'posts') { name = 'Posts'; desc = 'Peak’s post calendar. Opens its own sign-in.'; href = t.href; }
     else return null;

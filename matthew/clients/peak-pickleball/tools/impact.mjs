@@ -416,10 +416,14 @@ function socialNightly() {
 // The numbers go ONLY in his Sunday business report (shared/tools/eod/weekly.mjs runs this with --json). Same definitions as above:
 // sponsorship rows left out, plan history never read from plan names (CourtReserve labels old rows with the CURRENT plan), annuals
 // count as 12 months of dues. Week = Monday to Sunday, Colorado time (CourtReserve times are local; Patch times are UTC, converted).
-const weekEnd = arg('week-end');
+// SERIES MODE (5 Dec 2026, the "Peak numbers" app: tools/numbers-export.mjs): --series-end=YYYY-MM-DD [--series-weeks=12] runs the same
+// scorecard over rolling 7-day windows that end on that day (any weekday, not only Sunday): "this week" is the 7 days to the day, "last
+// week" the 7 before; plus the 30 days to the day and the weekly trend. Prints one JSON line (aggregates only) and writes nothing.
+const seriesEnd = arg('week-end') ? '' : arg('series-end') || '';
+const weekEnd = arg('week-end') || seriesEnd;
 if (weekEnd) {
   const START_DAY = '2026-11-23'; // day one of Matthew's work for Peak
-  if (!/^\d{4}-\d\d-\d\d$/.test(weekEnd) || new Date(weekEnd + 'T12:00:00Z').getUTCDay() !== 0) { console.error('--week-end=YYYY-MM-DD must be a Sunday'); process.exit(2); }
+  if (!/^\d{4}-\d\d-\d\d$/.test(weekEnd) || (!seriesEnd && new Date(weekEnd + 'T12:00:00Z').getUTCDay() !== 0)) { console.error(seriesEnd ? '--series-end=YYYY-MM-DD' : '--week-end=YYYY-MM-DD must be a Sunday'); process.exit(2); }
   const W = { from: addDays(weekEnd, -6), to: weekEnd }, WL = { from: addDays(weekEnd, -13), to: addDays(weekEnd, -7) }, WY = { from: addDays(W.from, -364), to: addDays(weekEnd, -364) };
   const weekNo = Math.round((Date.parse(weekEnd) - Date.parse(addDays(START_DAY, -1))) / (7 * 864e5)); // Week 0 = 16-22 Nov 2026
   const dataDay = latestSnap || today; // the newest nightly pull; a week is complete once a pull ran after its Sunday
@@ -597,6 +601,16 @@ if (weekEnd) {
     notAvailable,
     dayOneMeasures: { what: 'detail behind the day-one rows (counts and cohorts)', this: T.day1Detail, last: L.day1Detail, sameWeekLastYear: Y.day1Detail, normal: N.day1Detail },
   };
+  if (seriesEnd) {   // the Peak numbers app: values only, per window; the labels, units and notes as the weekly report has them
+    const nW = Math.max(2, Math.min(26, +(arg('series-weeks') || 12) || 12)), keys = M.map((m) => m.key);
+    const pick = (c) => Object.fromEntries(keys.map((k) => [k, c[k] ?? null]));
+    const weeks = []; for (let i = nW - 1; i >= 0; i--) { const r = sh(W, i); weeks.push({ ...r, v: pick(i === 0 ? T : i === 1 ? L : calc(r)) }); }
+    const d30 = { from: addDays(weekEnd, -29), to: weekEnd };
+    console.log(JSON.stringify({ mode: 'series', end: weekEnd, dataDay, memberSnapshot: latestSnap, final7d: final7, final30d: final30,
+      measures: M.map(({ key, label, unit, better, note, lagging, monthly, normalIs }) => ({ key, label, unit, better, note, lagging: !!lagging, monthly: !!monthly, normalIs: normalIs || '' })),
+      weeks, last30: { ...d30, v: pick(calc(d30)) }, sameWeekLastYear: { ...WY, v: pick(Y) }, normal: { ...B, v: pick(N) }, notAvailable }));
+    process.exit(0);
+  }
   if (process.argv.includes('--json')) console.log(JSON.stringify(wk, null, 1));
   else {
     const f = (v, u) => (v == null ? 'n/a' : u === '$' ? '$' + Math.round(v).toLocaleString('en-US') : u === '%' ? v + '%' : String(v));

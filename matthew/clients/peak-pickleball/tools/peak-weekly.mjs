@@ -17,6 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { readStore, addDays } from './pull-lib.mjs';
 import { talkingPoints } from './peak-talking-points.mjs';
+import { inR, avgStars, GBP_DAILY, GBP_REVIEWS, qSum, qrMeasures, readGoldenRing, grWindow, clubSections } from './weekly-measures.mjs';   // shared with the Peak numbers app (5 Dec)
 
 const TOOLS = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(TOOLS, '..', '..', '..', '..');
@@ -33,7 +34,6 @@ const z = Object.fromEntries(Z.metrics.map((m) => [m.key, m.this]));
 
 // ---- Google Business Profile, from the store (counts per week; normal = average week over the same 12 months as the club's normal) -------
 const g = readStore('gbp/daily'), rv = readStore('gbp/reviews');
-const inR = (d, a, b) => d >= a && d <= b;
 const gsum = (a, b, f) => g.filter((r) => inR(r.date, a, b)).reduce((s, r) => s + f(r), 0);
 const NORM = T.normal, nWeeks = ((Date.parse(NORM.to) - Date.parse(NORM.from)) / 864e5 + 1) / 7;
 const GW = { to: addDays(END, -7) }; GW.from = addDays(GW.to, -6);              // Google's latest finished week
@@ -43,20 +43,9 @@ const RW = { from: addDays(END, -6), to: END }, RLY = { from: addDays(RW.from, -
 const gRow = (key, label, f, better = 'up') => ({ key, label, unit: 'n', better,
   this: gsum(GW.from, GW.to, f), w0: gsum(G0.from, G0.to, f), normal: Math.round(10 * gsum(NORM.from, NORM.to, f) / nWeeks) / 10, lastYear: gsum(GLY.from, GLY.to, f) });
 const rIn = (a, b) => rv.filter((r) => inR(r.date, a, b));
-const avgStars = (xs) => (xs.length ? Math.round(100 * xs.reduce((s, r) => s + (r.stars || 0), 0) / xs.length) / 100 : null);
 const rRow = (key, label, f, unit = 'n', better = 'up') => ({ key, label, unit, better, this: f(rIn(RW.from, RW.to)), w0: f(rIn(G0.from, G0.to)),
   normal: unit === 'n' ? Math.round(10 * f(rIn(NORM.from, NORM.to)) / nWeeks) / 10 : f(rIn(NORM.from, NORM.to)), lastYear: f(rIn(RLY.from, RLY.to)) });
-const google = [
-  gRow('gViews', 'Profile views (Search and Maps)', (r) => r.views || 0),
-  gRow('gSearch', 'Views from Google Search', (r) => (r.views_mobile_search || 0) + (r.views_desktop_search || 0)),
-  gRow('gMaps', 'Views from Google Maps', (r) => (r.views_mobile_maps || 0) + (r.views_desktop_maps || 0)),
-  gRow('gCalls', 'Calls from the profile', (r) => r.calls || 0),
-  gRow('gWeb', 'Website clicks from the profile', (r) => r.website_clicks || 0),
-  gRow('gDir', 'Direction requests', (r) => r.directions || 0),
-  rRow('rNew', 'New Google reviews', (xs) => xs.length),
-  rRow('rStars', 'Average stars of new reviews', avgStars, 's'),
-  rRow('rReplied', 'New reviews Peak replied to', (xs) => xs.filter((r) => r.replied).length),
-];
+const google = [...GBP_DAILY.map(([k, l, f]) => gRow(k, l, f)), ...GBP_REVIEWS.map(([k, l, f, u]) => rRow(k, l, f, u))];
 const allRev = rv.length, allAvg = avgStars(rv), allReplied = rv.filter((r) => r.replied).length;
 
 // ---- QR codes (5 Dec 2026, Matthew: "add it to our weekly analytics"): QRCG by Bitly, read nightly by qr-pull.mjs; same weeks as the club ----
@@ -67,14 +56,7 @@ const qNorm = (f) => {   // the average of each 7-day week in the normal range (
   return xs.length ? Math.round(10 * xs.reduce((s, v) => s + v, 0) / xs.length) / 10 : null; };
 const qRow = (key, label, f, better = 'up') => ({ key, label, unit: 'n', better, this: f(qIn(RW.from, RW.to), RW), w0: f(qIn(G0.from, G0.to), G0),
   normal: qNorm(f), lastYear: qd.length && qd.some((r) => r.date <= RLY.to) ? f(qIn(RLY.from, RLY.to), RLY) : null });
-const qSum = (xs, k = 'total') => xs.reduce((a, r) => a + (r[k] || 0), 0);
-const qr = [
-  qRow('qScans', 'QR code scans', (xs) => qSum(xs)),
-  qRow('qUnique', 'Unique QR scans', (xs) => qSum(xs, 'unique')),
-  qRow('qCodes', 'Codes scanned at least once', (xs) => new Set(xs.map((r) => r.id)).size),
-  qRow('qSponsor', 'Scans of sponsor codes', (xs) => qSum(xs.filter((r) => (qById[r.id] || {}).folder === 'Sponsors'))),
-  qRow('qNew', 'New codes made', (xs, w) => qc.filter((c) => inR(c.created, w.from, w.to)).length, ''),
-];
+const qr = qrMeasures(qc).map(([k, l, f, b]) => qRow(k, l, f, b));
 function qrBlock() {
   if (!qc.length) return '';
   const wk = qIn(RW.from, RW.to), per = {}; for (const r of wk) per[r.id] = (per[r.id] || 0) + r.total;
@@ -87,14 +69,7 @@ ${top ? `<div class="card"><div class="mrow c6 th"><span>Most scanned this week<
 }
 
 // ---- sections ---------------------------------------------------------------------------------------------------------------------------
-const SECTIONS = [
-  ['Members and dues', ['payingDues', 'listActive', 'listSuspended', 'newMembers', 'lapsed', 'duesCollected', 'ret30', 'ret60', 'ret90', 'starterUpgrade90', 'winBack90']],
-  ['New players and the free class', ['freeFirstTimers', 'freeAttendance', 'freeJoined7d', 'newAccounts', 'regulars', 'regJoin30', 'regJoin60']],
-  ['Courts and play', ['checkins', 'players', 'util', 'util3to5', 'util5to8', 'openPlayFill', 'openPlayFull', 'eventRegs', 'eventCancels', 'cancelRate', 'waitlist']],
-  ['Billing', ['duesLate', 'duesLateMedianDays', 'duesUnpaid', 'duesSuspended', 'duesRecovered', 'birthdayIndex', 'birthdayGearIndex']],
-  ['Facebook, Instagram and ads', ['fbFollowers', 'fbFollowChange', 'fbPosts', 'fbReach', 'fbEngagement', 'igFollowers', 'igFollowChange', 'igPosts', 'igReach', 'igEngaged', 'adSpend', 'adLinkClicks', 'adLeads', 'adCpc', 'adCpl']],
-  ['Member emails (Patch)', ['patchSent', 'patchBlasts', 'patchAutomations', 'openRate', 'clickRate', 'unsubRate']],
-];
+const SECTIONS = clubSections().map(([t, keys]) => [t, keys]);   // weekly-measures.mjs, shared with the Peak numbers app
 const byKey = Object.fromEntries(T.metrics.map((m) => [m.key, { ...m, w0: z[m.key] }]));
 const used = new Set(SECTIONS.flatMap((s) => s[1]));
 const extra = T.metrics.filter((m) => !used.has(m.key)).map((m) => m.key);   // a measure added to impact.mjs later still shows
@@ -143,17 +118,12 @@ ${(T.notAvailable || []).length ? `<div class="sec"><h2>Not in this report yet</
 
 // ---- Golden Ring 2027 Meta ad, proof of concept (25 Nov 2026): store/goldenring/daily.json from tools/golden-ring-ad.mjs -----------------
 function grData() {   // this week's and launch-to-date Golden Ring numbers, shared by the talking points and the ad section
-  let G = []; try { G = JSON.parse(fs.readFileSync(path.join(TOOLS, '..', 'data', 'pulls', 'store', 'goldenring', 'daily.json'), 'utf8')); } catch (e) { return null; }
-  if (!G.length) return null;
-  const n = (v) => Number(v || 0), sum = (xs, k) => xs.reduce((a, r) => a + n(r[k]), 0);
-  const wk = G.filter((r) => r.date >= T.week.from && r.date <= T.week.to), upTo = G.filter((r) => r.date <= T.week.to);
-  const pl = upTo.filter((r) => r.players != null), last = pl[pl.length - 1], wkStart = [...pl].reverse().find((r) => r.date < T.week.from);
-  return { wkSpend: sum(wk, 'spend'), wkImpr: sum(wk, 'impressions'), wkClicks: sum(wk, 'linkClicks'), wkLand: sum(wk, 'landingViews'),
-    players: last ? last.players : null, regsWk: last ? last.players - (wkStart ? wkStart.players : 4) : null };
+  const G = readGoldenRing(); if (!G || !G.length) return null;
+  const w = grWindow(G, T.week.from, T.week.to);
+  return { wkSpend: w.spend, wkImpr: w.impressions, wkClicks: w.linkClicks, wkLand: w.landingViews, players: w.players, regsWk: w.regs };
 }
 function grBlock() {
-  let G = []; try { G = JSON.parse(fs.readFileSync(path.join(TOOLS, '..', 'data', 'pulls', 'store', 'goldenring', 'daily.json'), 'utf8')); } catch (e) { return ''; }
-  if (!G.length) return '';
+  const G = readGoldenRing(); if (!G || !G.length) return '';
   const n = (v) => Number(v || 0), sum = (xs, k) => xs.reduce((a, r) => a + n(r[k]), 0);
   const wk = G.filter((r) => r.date >= T.week.from && r.date <= T.week.to), upTo = G.filter((r) => r.date <= T.week.to);
   const pl = upTo.filter((r) => r.players != null), last = pl[pl.length - 1], base = 4, wkStart = [...pl].reverse().find((r) => r.date < T.week.from);

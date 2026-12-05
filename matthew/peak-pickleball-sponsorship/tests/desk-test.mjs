@@ -21,7 +21,7 @@ import pngjs from 'pngjs';
 import { createRequire } from 'node:module';
 import http from 'node:http';
 import { join, dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 if (!process.env.TZ) process.env.TZ = 'America/Denver';   /* 23 Nov: the cloud computer runs in UTC; the apps and these checks work in Colorado time */
 const cdpDirs = []; const cdpDir = () => { const d = mkdtempSync(join(tmpdir(), 'cdp-')); cdpDirs.push(d); return d; };
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..').replace(/\\/g, '/');
@@ -33,7 +33,7 @@ for (const f of ['seed.json', 'expo-seed.json', 'peak-records.json', 'accounts.j
 const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(WEB, 'api'), { recursive: true });
 copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'peak-logo.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f));
 /* the Peak app (2026-12-05): the home screen and the QR maker beside the desk, as the deploy puts them */
-cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
+cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
 /* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
@@ -3342,7 +3342,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-05.1' && old !== pg, 'the build stamp is 2026-12-05.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-05.2' && old !== pg, 'the build stamp is 2026-12-05.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4850,7 +4850,7 @@ try {
     const S2 = addAccount('Home Seller', 'seller'); await qs2('signin', { code: S2 });
     const tiles = async (c) => ((await c('me')).tiles || []);
     const ks = (T) => T.map((t) => t.k + (t.on === false ? ':off' : t.on === true ? ':on' : '')).join(',');
-    ok(ks(await tiles(qa)) === 'desk,qr,emails:off,posts:off', 'home, an admin: the desk, QR codes, and Member emails & texts and Posts marked Off');
+    ok(ks(await tiles(qa)) === 'desk,qr,numbers,emails:off,posts:off', 'home, an admin: the desk, QR codes, Peak numbers, and Member emails & texts and Posts marked Off');
     const AT = await tiles(qa); ok(AT.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/', 'the Off tiles open the automations app (Peak’s workspace) and the post calendar, each at its own sign-in');
     ok(ks(await tiles(qs)) === 'desk', 'home, a seller: the desk only (no QR, no Off tiles)');
     const XT = await tiles(qx); ok(ks(XT) === 'desk' && XT[0].expo === true, 'home, an expo account: the desk only, as Expo leads');
@@ -4858,9 +4858,9 @@ try {
     ok(/Unknown app/.test((() => { try { php(['setapps', 'Test Seller', 'qr,bogus']); return ''; } catch (e) { return String(e.stderr); } })()), 'setapps refuses an app it doesn’t know');
     ok(/-> qr/.test(php(['setapps', 'Test Seller', 'qr'])) && ks(await tiles(qs)) === 'desk,qr' && (await qs('qrlist')).ok, 'setapps "Test Seller" qr: the seller gets the QR tile and the QR API');
     php(['homeapp', 'posts', 'on']); php(['setapps', 'Home Seller', 'posts']);
-    ok(ks(await tiles(qs2)) === 'desk,posts:on' && ks(await tiles(qs)) === 'desk,qr' && ks(await tiles(qa)) === 'desk,qr,emails:off,posts:on', 'homeapp posts on plus setapps posts: that seller sees Posts; a seller without it doesn’t; the admin sees it on');
+    ok(ks(await tiles(qs2)) === 'desk,posts:on' && ks(await tiles(qs)) === 'desk,qr' && ks(await tiles(qa)) === 'desk,qr,numbers,emails:off,posts:on', 'homeapp posts on plus setapps posts: that seller sees Posts; a seller without it doesn’t; the admin sees it on');
     php(['homeapp', 'posts', 'off']);
-    ok(ks(await tiles(qs2)) === 'desk' && ks(await tiles(qa)) === 'desk,qr,emails:off,posts:off', 'homeapp posts off: gone for the seller again, Off for the admin');
+    ok(ks(await tiles(qs2)) === 'desk' && ks(await tiles(qa)) === 'desk,qr,numbers,emails:off,posts:off', 'homeapp posts off: gone for the seller again, Off for the admin');
     php(['setapps', 'Home Seller', 'none']);
     { const nc = php(['newcode', 'Test Seller']).match(/(\d{6})/)[1], qs3 = client(); await qs3('signin', { code: nc }); ok(ks(await tiles(qs3)) === 'desk,qr', 'a new code keeps the person’s apps'); }
     php(['setapps', 'Test Seller', 'none']); ok(ks(await tiles(qs)) === 'desk' && (await qs('qrlist'))._status === 403, 'setapps none: the QR tile and API are gone again');
@@ -4952,7 +4952,7 @@ try {
     ok(await js(`/[?&]to=home/.test(location.search)`), 'home signed out: the desk’s own sign-in (no second login)');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
     await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'home after sign-in');
-    ok(await jsUntil(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')+(x.querySelector('.badge')?':'+x.querySelector('.badge').textContent:''));return t.join(',')==='desk,qr,emails:Off,posts:Off'&&/Sponsors & Expo/.test(document.querySelector('[data-app="desk"]').textContent)&&document.querySelector('[data-app="qr"]').getAttribute('href')==='../qr/'})()`), 'after sign-in: the home screen, the tiles: Sponsors & Expo, QR codes, Member emails & texts (Off), Posts (Off)');
+    ok(await jsUntil(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')+(x.querySelector('.badge')?':'+x.querySelector('.badge').textContent:''));return t.join(',')==='desk,qr,numbers,emails:Off,posts:Off'&&document.querySelector('[data-app="numbers"]').getAttribute('href')==='../numbers/'&&/Sponsors & Expo/.test(document.querySelector('[data-app="desk"]').textContent)&&document.querySelector('[data-app="qr"]').getAttribute('href')==='../qr/'})()`), 'after sign-in: the home screen, the tiles: Sponsors & Expo, QR codes, Peak numbers, Member emails & texts (Off), Posts (Off)');
     ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'&&${fits}&&!!document.querySelector('link[rel=manifest][href="manifest.json"]')`), 'home: dark by default like the desk, fits a phone, installable (its own manifest)');
     await shot('home-phone-dark.png');
     await js(`document.getElementById('look').click()`); await sleep(200);
@@ -5027,6 +5027,88 @@ try {
     await js(`document.getElementById('brandHome').click()`); await waitFor(`location.pathname==='/home/'`, 'the desk logo to home');
     ok(true, 'the Peak logo on the desk opens the home screen');
   } catch (e) { failN++; console.log('  FAIL the Peak app threw: ' + e.stack); }
+  /* ---- Peak numbers (2026-12-05, Matthew: "yes build peak numbers first"): the export (aggregates only; a missing source is "not
+     available", never 0), the server (admins by default, setapps numbers, the import refuses personal details) and the page ---- */
+  console.log('Peak numbers');
+  try {
+    const NX = await import(pathToFileURL(join(ROOT, '..', 'clients', 'peak-pickleball', 'tools', 'numbers-export.mjs')).href);
+    const END = '2026-12-04', WK = NX.weeksEnding(END);
+    const vals = (i) => ({ payingDues: 700 + i, newMembers: i === 3 ? null : i + 1, duesCollected: 1000 * (i + 1), fbFollowers: 1800 + i, patchSent: i === 11 ? 0 : 100 * i, openRate: 40 + i });
+    const series = { mode: 'series', end: END, dataDay: '2026-12-05', memberSnapshot: '2026-12-05', notAvailable: [{ label: 'Website visitors and conversions (Google Analytics)', why: 'not available yet' }],
+      measures: [['payingDues', 'Paying members (dues)', 'n', 'up'], ['newMembers', 'New members', 'n', 'up'], ['duesCollected', 'Dues collected', '$', 'up'], ['fbFollowers', 'Facebook Page followers (end of week)', 'n', 'up'], ['patchSent', 'Patch messages sent', 'n', ''], ['openRate', 'Patch open rate', '%', 'up']]
+        .map(([key, label, unit, better]) => ({ key, label, unit, better, note: 'test note for ' + label })),
+      weeks: WK.map((w, i) => ({ ...w, v: vals(i) })), last30: { from: '2026-11-05', to: END, v: { ...vals(11), newMembers: 30, duesCollected: 9000 } } };
+    /* Google and the QR codes have never been pulled (empty store), no Golden Ring ad; Meta's last good pull was 20 Nov (stale) */
+    const N = NX.buildNumbers({ today: '2026-12-05', pulls: { courtreserve: '2026-12-05', patch: '2026-12-05', meta: '2026-11-20' }, store: () => [], goldenRing: null, series });
+    const sec = (id) => N.sections.find((x) => x.id === id), row = (id, k) => sec(id).rows.find((r) => r.key === k);
+    ok(sec('members-and-dues').rows.length === 3 && row('members-and-dues', 'payingDues').w[11] === 711 && row('members-and-dues', 'payingDues').last30 === null && row('members-and-dues', 'newMembers').w[3] === null && row('members-and-dues', 'duesCollected').last30 === 9000,
+      'export: the club rows from impact.mjs series mode (12 weeks, a level has no 30-day sum, a missing week stays null)');
+    ok(row('member-emails-patch', 'patchSent').w[11] === 0, 'export: a real zero (Patch sent nothing this week) stays 0');
+    ok(['gbp', 'qr', 'goldenring'].every((k) => N.sources[k].ok === false && N.sources[k].asOf === '') && ['google-listing', 'qr-codes', 'golden-ring-ad'].every((id) => sec(id).rows.length === 0 && /not|no data/.test(sec(id).unavailable)),
+      'export: Google, QR and the ad never pulled: “not available”, no rows at all (never zeros)');
+    ok(N.sources.meta.stale === true && N.sources.meta.asOf === '2026-11-19' && row('facebook-instagram-and-ads', 'fbFollowers').w[11] === null && row('facebook-instagram-and-ads', 'fbFollowers').w[0] === 1800 && N.notAvailable.some((x) => /Meta/.test(x.label) && /2026-11-19/.test(x.why)),
+      'export: Meta behind (last good pull 20 Nov): marked stale with its date, its weeks after 19 Nov blank (not 0)');
+    ok(N.notAvailable.some((x) => /Google/.test(x.label)) && N.howCounted.some((x) => x.label === 'Patch open rate'), 'export: the missing sources are listed under Not in these numbers yet; the notes go under How each number is counted');
+    ok(NX.personalCheck(N).length === 0 && NX.personalCheck({ s: { memberName: 'x' } }).length === 1 && NX.personalCheck({ s: ['call 303-555-0100'] }).length === 1 && NX.personalCheck({ s: 'a@b.co' }).length === 1, 'export: no personal fields; the check catches a name field, a phone and an email');
+    const lp = NX.lastPulls('2026-12-03T02:5 OK day=2026-12-03 courtreserve=ok patch=ok meta=fail(1) gbp=ok\n2026-12-04T02:5 FAIL day=2026-12-04 courtreserve=0 patch=1 meta=0 gbp=1 qr=0\nday=2026-12-05 courtreserve=0 patch=0 meta=0 gbp=0 qr=2');
+    ok(lp.courtreserve === '2026-12-05' && lp.patch === '2026-12-05' && lp.meta === '2026-12-05' && lp.gbp === '2026-12-05' && lp.qr === '2026-12-04', 'export: the last good pull per source, from pull.log and tonight’s own results');
+    /* the real store, when this machine has it: the whole export, checked for personal details */
+    const realStore = join(ROOT, '..', 'clients', 'peak-pickleball', 'data', 'pulls', 'store', 'courtreserve');
+    if (existsSync(realStore)) {
+      const out = join(LD, 'real-numbers.json'); execFileSync('node', [join(ROOT, '..', 'clients', 'peak-pickleball', 'tools', 'numbers-export.mjs'), '--out', out], { encoding: 'utf8', timeout: 600000 });
+      const R = JSON.parse(readFileSync(out, 'utf8')), txt = JSON.stringify(R);
+      ok(NX.personalCheck(R).length === 0 && !/@/.test(txt) && R.sections.length >= 9 && !/"[a-z]*(name|email|phone|subject|contact)"\s*:/i.test(txt) && R.sections.every((x) => !x.rows.some((r) => 'title' in r)), 'export, the real store: ' + R.sections.reduce((a, x) => a + x.rows.length, 0) + ' measures, no names, emails, phones, subjects or code titles');
+    } else ok(true, 'export, the real store: not on this machine (skipped)');
+
+    /* the server: the import, who may see it */
+    const imp = (o, extra = []) => { try { return { out: execFileSync('php', [join(WEB, 'api/desk.php'), 'numbersimport', ...extra], { input: JSON.stringify(o), encoding: 'utf8', env }), err: '' }; } catch (e) { return { out: '', err: String(e.stderr) }; } };
+    ok(/Refused/.test(imp({ ...N, sections: [{ title: 'x', rows: [], note: 'call 720-555-0199' }] }).err) && /Refused/.test(imp({ ...N, sources: { a: { memberEmail: 'x' } } }).err) && /Refused/.test(imp({ v: 2 }).err), 'numbersimport refuses a phone number, a name/email field and anything not a summary');
+    const dr = JSON.parse(imp(N, ['--dry-run']).out || '{}'); ok(dr.dry === true && !existsSync(join(LD, 'numbers', 'numbers.json')), 'numbersimport --dry-run checks and keeps nothing');
+    const ir = JSON.parse(imp(N).out || '{}'); ok(ir.sections === 9 && ir.rows === N.sections.reduce((a, x) => a + x.rows.length, 0) && (statSync(join(LD, 'numbers')).mode & 0o777) === 0o700 && (statSync(join(LD, 'numbers', 'numbers.json')).mode & 0o777) === 0o600, 'numbersimport keeps it in its own folder (0700, the file 0600)');
+    const na = client(), ns = client(), nx = client(), nout = client();
+    await na('signin', { code: ADMIN }); const NSC = addAccount('Numbers Seller', 'seller'); await ns('signin', { code: NSC }); await nx('signin', { code: addAccount('Expo Numbers', 'expo') });
+    const A1 = await na('numbers');
+    ok(A1.ok && A1.numbers && A1.numbers.sections.length === 9 && A1.sponsors && A1.sponsors.rows.length === 6 && A1.sponsors.weeks.length === 12 && A1.sponsors.stages.length === 10, 'an admin gets the numbers and the live Sponsors section (6 measures, 12 weeks, the companies at each stage)');
+    ok(!/"(name|owner|contact|email|phone)"/i.test(JSON.stringify(A1.sponsors)) && !JSON.stringify(A1.sponsors).includes('@'), 'Sponsors: counts only, no company or person');
+    ok((await ns('numbers'))._status === 403 && (await nx('numbers'))._status === 403 && (await nout('numbers'))._status === 401, 'a seller and an expo account get 403; signed out, 401');
+    ok((await na('numbers', {}))._status === 405, 'the numbers are read only (a POST is refused)');
+    ok(/-> numbers/.test(php(['setapps', 'Numbers Seller', 'numbers'])) && (await ns('numbers')).ok && (await ns('me')).tiles.map((t) => t.k).join(',') === 'desk,numbers', 'setapps "Numbers Seller" numbers: the seller gets the tile and the numbers');
+    php(['setapps', 'Numbers Seller', 'none']); ok((await ns('numbers'))._status === 403, 'setapps none: gone again');
+
+    /* the page */
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await js(`localStorage.removeItem('peakdesk.theme')`);
+    await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    await send('Page.navigate', { url: ORIGIN + '/numbers/' }); await waitFor(`!!document.querySelector('.signin input')`, 'numbers: signed out goes to the sign-in');
+    ok(await js(`/[?&]to=numbers/.test(location.search)`), 'numbers signed out: the desk’s own sign-in');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/numbers/'&&!!document.querySelector('section.sec .mrow')`, 'the numbers page after sign-in');
+    ok(await js(`(()=>{const s=[...document.querySelectorAll('section.sec[data-sec]')].map(x=>x.getAttribute('data-sec'));return s.join(',')==='members-and-dues,new-players-and-the-free-class,courts-and-play,billing,facebook-instagram-and-ads,member-emails-patch,google-listing,qr-codes,golden-ring-ad,sponsors'})()`), 'the sections in the report’s order, Sponsors after the ad');
+    ok(await js(`(()=>{const r=document.querySelector('[data-sec="members-and-dues"] .mrow[data-key="payingDues"]');return r.querySelector('.v').textContent==='711'&&/\\+0%|▲/.test(r.querySelector('.c').textContent)&&r.querySelectorAll('.spark polyline').length===1&&!!r.querySelector('.spark circle')&&/on the last day/.test(r.textContent)})()`), 'a row: the last 7 days, the change against the 7 before, the trend line with a dot on this week');
+    ok(await js(`(()=>{const r=document.querySelector('[data-sec="members-and-dues"] .mrow[data-key="duesCollected"]');return r.querySelector('.v').textContent==='$12,000'&&r.querySelector('.c').textContent.includes('+9%')&&r.querySelector('.d').textContent==='$9,000'})()`), 'money: $12,000 this week, +9% on $11,000, $9,000 in 30 days');
+    ok(await js(`(()=>{const g=document.querySelector('[data-sec="google-listing"]');return /Not available/.test(g.textContent)&&!g.querySelector('.mrow')&&!/\\b0\\b/.test(g.querySelector('.unav').textContent)&&/not available/.test(document.querySelector('[data-src="gbp"]').textContent)})()`), 'Google never pulled: the section says Not available (no rows, no zeros) and its source chip says not available');
+    ok(await js(`(()=>{const r=document.querySelector('[data-sec="facebook-instagram-and-ads"] .mrow[data-key="fbFollowers"]');return r.querySelector('.v').textContent==='–'&&r.querySelector('.v').getAttribute('aria-label')==='no data'&&/older than usual/.test(document.querySelector('[data-sec="facebook-instagram-and-ads"] .asof').textContent)&&document.querySelector('[data-src="meta"]').classList.contains('stale')})()`), 'Meta behind: a dash (no data), never 0; “older than usual” with its date');
+    ok(await js(`document.querySelector('[data-sec="member-emails-patch"] .mrow[data-key="patchSent"] .v').textContent==='0'`), 'a real zero shows as 0');
+    ok(await js(`/Live from the desk/.test(document.querySelector('[data-sec="sponsors"] .asof').textContent)&&document.querySelectorAll('[data-sec="sponsors"] .mrow').length===6&&/Companies on the desk now/.test(document.querySelector('[data-sec="sponsors"]').textContent)`), 'Sponsors: live, six measures and the companies at each stage');
+    ok(await js(`/Not in these numbers yet/.test(document.getElementById('sec-notyet').textContent)&&/Google Analytics/.test(document.getElementById('sec-notyet').textContent)&&!document.querySelector('#sec-how details').open&&/test note for Patch open rate/.test(document.getElementById('sec-how').textContent)`), 'Not in these numbers yet, and How each number is counted (folded)');
+    await js(`document.querySelector('.mrow[data-key="newMembers"] summary').click()`); await sleep(150);
+    ok(await js(`(()=>{const t=document.querySelector('.mrow[data-key="newMembers"] table.wk');return !!t&&t.querySelectorAll('tr').length===13&&[...t.querySelectorAll('td')].some(td=>td.textContent==='–')})()`), 'tap a row: its 12 weeks as a table (the missing week a dash)');
+    ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'&&${fits}`), 'numbers: dark by default, fits a phone'); await shot('numbers-phone-dark.png');
+    await js(`document.getElementById('look').click()`); await sleep(150); ok(await js(`document.documentElement.getAttribute('data-theme')==='light'`), 'numbers: the light mode switch'); await shot('numbers-phone-light.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    ok(await js(`${fits}&&getComputedStyle(document.querySelector('.cols')).display==='grid'`), 'numbers on a computer: the column headings, fits'); await shot('numbers-desktop-light.png');
+    await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply();1`);
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('[data-app="numbers"]')`, 'home with the numbers tile');
+    await js(`document.querySelector('[data-app="numbers"]').click()`); await waitFor(`location.pathname==='/numbers/'&&!!document.querySelector('.mrow')`, 'the tile opens the numbers');
+    ok(true, 'home: the Peak numbers tile opens the page');
+    /* a seller: no tile, and the page says so */
+    await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${NSC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'home, a seller');
+    ok(await js(`!document.querySelector('[data-app="numbers"]')`), 'home, a seller: no Peak numbers tile');
+    await send('Page.navigate', { url: ORIGIN + '/numbers/' }); await waitFor(`/aren.t part of this account/.test(document.querySelector('main').textContent)`, 'the numbers page refuses');
+    ok(true, 'the numbers page, a seller: “Peak numbers aren’t part of this account”');
+  } catch (e) { failN++; console.log('  FAIL Peak numbers threw: ' + e.stack); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));
 } catch (e) { failN++; console.log('  FAIL threw: ' + e.stack); }
 finally {

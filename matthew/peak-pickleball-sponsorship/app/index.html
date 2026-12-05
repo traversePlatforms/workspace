@@ -773,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-05.1';
+  var BUILD = '2026-12-05.2';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -955,7 +955,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var i = el('input'); i.inputMode = 'numeric'; i.maxLength = 6; i.autocomplete = 'one-time-code'; i.setAttribute('aria-label', 'Your code'); b.appendChild(i);
     var go = el('button', 'btn', 'Sign in'); go.type = 'submit'; go.style.marginTop = '12px'; go.style.width = '100%'; b.appendChild(go);
     var er = el('div', 'err', msg || ''); b.appendChild(er);
-    b.addEventListener('submit', function (ev) { ev.preventDefault(); go.disabled = true; api('signin', { code: i.value }).then(function (j) { go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That did not work.'; return; } var to = /[?&]to=(home|qr)(&|$)/.exec(location.search); if (to) { location.replace(to[1] + '/'); return; } load(); })   /* 5 Dec: signed in from the home screen or the QR maker: back there */.catch(function () { go.disabled = false; er.textContent = 'No connection.'; }); });
+    b.addEventListener('submit', function (ev) { ev.preventDefault(); go.disabled = true; api('signin', { code: i.value }).then(function (j) { go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That did not work.'; return; } var to = /[?&]to=(home|qr|numbers)(&|$)/.exec(location.search); if (to) { location.replace(to[1] + '/'); return; } load(); })   /* 5 Dec: signed in from the home screen or the QR maker: back there */.catch(function () { go.disabled = false; er.textContent = 'No connection.'; }); });
     main.appendChild(b); setTimeout(function () { i.focus(); }, 30);
   }
   $('propbtn').addEventListener('click', function () { propStart(); });   /* 30 Nov late: Make a proposal from the top */

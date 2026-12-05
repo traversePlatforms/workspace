@@ -1,0 +1,184 @@
+#!/usr/bin/env node
+// Peak numbers (5 Dec 2026, Matthew: "yes build peak numbers first"): the figures the Sunday report counts, live in a page on the Peak app's
+// home screen (app/numbers/, api/desk-numbers.php). This computes them from the nightly read-only store and sends a JSON summary to the
+// desk on the server (php desk.php numbersimport), the same way qr-import.mjs sends the QR codes. Nothing is fetched from any source here.
+//
+// Every measure: the last 7 days, the 7 days before, the last 30 days and a weekly trend (12 rolling 7-day windows), each source ending on
+// its own "as of" day (the last day its data is complete: CourtReserve, Patch, Meta and the QR codes the day before their last good nightly
+// pull; Google about 3 days behind; the Golden Ring ad its last full day). A window the source doesn't cover is null ("-"), never 0; a
+// source that has never been pulled is "not available"; one more than 2 days behind is marked stale with its date.
+// AGGREGATES ONLY: no member, player, reviewer or sponsor names, emails, phones, review text, email subjects or QR code titles.
+// The club measures are impact.mjs's (series mode: the same definitions as the Sunday report's week mode); Google, QR and the Golden Ring
+// ad are weekly-measures.mjs's (shared with peak-weekly.mjs). Sponsors are counted live on the server from the desk itself.
+//
+//   node numbers-export.mjs                 compute and send (the nightly pull runs it last; it prints counts only)
+//   node numbers-export.mjs --out <file>    compute and write the JSON there, send nothing
+//   node numbers-export.mjs --dry-run       send; the server checks it and keeps nothing
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { TOOLS, PULLS, readStore, addDays, denverDate } from './pull-lib.mjs';
+import { inR, GBP_DAILY, GBP_REVIEWS, qrMeasures, readGoldenRing, grWindow, clubSections } from './weekly-measures.mjs';
+
+export const WEEKS = 12;
+const LEVEL = new Set(['payingDues', 'listActive', 'listSuspended', 'regulars', 'fbFollowers', 'igFollowers']);
+export const SOURCES = { courtreserve: 'CourtReserve', patch: 'Patch (member emails)', meta: 'Meta (Facebook, Instagram, ads)', gbp: 'Google Business Profile', qr: 'QRCG by Bitly (QR codes)', goldenring: 'Meta ad + pickleballtournaments.com' };
+const STALE_DAYS = 2;   // a source more than this many days behind its normal "as of" day is marked stale
+
+/** windows: n rolling 7-day windows ending on `end`, oldest first */
+export const weeksEnding = (end, n = WEEKS) => Array.from({ length: n }, (_, i) => ({ from: addDays(end, -7 * (n - 1 - i) - 6), to: addDays(end, -7 * (n - 1 - i)) }));
+const min = (a, b) => (!a ? b : !b ? a : a < b ? a : b);
+
+/** the last day each source's nightly pull worked, from data/pulls/pull.log ("OK day=... courtreserve=ok ... gbp=fail(1)"; FAIL lines carry exit codes) */
+export function lastPulls(logText) {
+  const o = {};
+  for (const l of String(logText || '').split('\n')) {
+    const d = (l.match(/(?:^|\s)day=(\d{4}-\d\d-\d\d)/) || [])[1]; if (!d) continue;
+    for (const [, k, v] of l.matchAll(/\b(courtreserve|patch|meta|gbp|qr)=(\S+)/g)) if ((v === 'ok' || v === '0') && (!o[k] || d > o[k])) o[k] = d;
+  }
+  return o;
+}
+
+/**
+ * The summary. Everything it reads is passed in, so the tests can give it a store with sources missing.
+ * @param {object} a  today (Colorado date), pulls (lastPulls), store(sub) -> rows, goldenRing (rows or null), series (impact.mjs --series-end
+ *                    output, or null), seriesError (why it is missing)
+ */
+export function buildNumbers({ today, pulls = {}, store, goldenRing, series, seriesError = '' }) {
+  const yday = addDays(today, -1), sources = {}, sections = [], notAvailable = [], howCounted = [];
+  const src = (k, asOf, lastPull, extra = {}) => {
+    const s = { label: SOURCES[k], ok: !!asOf, asOf: asOf || '', lastPull: lastPull || '', stale: false, ...extra };
+    if (asOf && asOf < addDays(extra.expect || yday, -STALE_DAYS)) s.stale = true;
+    delete s.expect; sources[k] = s; return s;
+  };
+  const dayBefore = (d) => (d ? min(addDays(d, -1), yday) : '');
+
+  // ---- the club: impact.mjs series mode, anchored on CourtReserve's day; Patch and Meta rows blank where their own data stops sooner
+  const cr = src('courtreserve', series ? dayBefore(pulls.courtreserve || series.memberSnapshot || series.dataDay) : '', pulls.courtreserve);
+  const pa = src('patch', series ? dayBefore(pulls.patch || series.dataDay) : '', pulls.patch);
+  const me = src('meta', series ? dayBefore(pulls.meta || series.dataDay) : '', pulls.meta);
+  if (series && series.end !== cr.asOf) cr.asOf = series.end;   // the windows impact counted end here
+  const byKey = series ? Object.fromEntries(series.measures.map((m) => [m.key, m])) : {};
+  for (const [title, keys, s] of clubSections()) {
+    const S = sources[s];
+    const sec = { id: title.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''), title, source: s, asOf: S.asOf, weeks: series ? series.weeks.map(({ from, to }) => ({ from, to })) : [], last30: series ? { from: series.last30.from, to: series.last30.to } : null, rows: [] };
+    if (series && S.ok) {
+      const okW = (w) => w.to <= S.asOf;
+      for (const k of keys) { const m = byKey[k]; if (!m) continue;
+        sec.rows.push({ key: k, label: m.label, unit: m.unit, better: m.better || '', kind: LEVEL.has(k) ? 'level' : m.unit === '%' || m.unit === '$2' ? 'rate' : 'count', lagging: !!m.lagging,
+          w: series.weeks.map((w) => (okW(w) ? w.v[k] ?? null : null)), last30: LEVEL.has(k) || !okW(series.last30) ? null : series.last30.v[k] ?? null }); }
+    } else sec.unavailable = series ? `${SOURCES[s]} has not been pulled yet` : `the club numbers could not be counted (${seriesError || 'no data'})`;
+    sections.push(sec);
+  }
+  if (series) {
+    for (const m of series.measures) if (m.note) howCounted.push({ label: m.label, note: m.note });
+    for (const n of series.notAvailable || []) notAvailable.push({ label: n.label, why: n.why });
+  }
+
+  // ---- Google listing (views, calls, clicks, directions: Google finishes them ~3 days late; reviews are current)
+  const g = store('gbp/daily'), rv = store('gbp/reviews');
+  const gFirst = g.map((r) => r.date).sort()[0] || '';
+  const gLast = g.filter((r) => GBP_DAILY.some(([, , f]) => f(r) > 0)).map((r) => r.date).sort().pop() || '';
+  const gPull = pulls.gbp || g.map((r) => r.fetched).filter(Boolean).sort().pop() || '';
+  const gs = src('gbp', gLast ? min(addDays(gLast, -1), dayBefore(gPull) || yday) : '', gPull, { expect: addDays(yday, -3), starsAsOf: rv.length ? dayBefore(gPull || rv.map((r) => r.fetched).sort().pop()) : '' });
+  {
+    const W = gs.ok ? weeksEnding(gs.asOf) : [], d30 = gs.ok ? { from: addDays(gs.asOf, -29), to: gs.asOf } : null;
+    const sum = (w, f) => (w.from < gFirst ? null : g.filter((r) => inR(r.date, w.from, w.to)).reduce((s, r) => s + f(r), 0));
+    const sec = { id: 'google-listing', title: 'Google listing', source: 'gbp', asOf: gs.asOf, weeks: W, last30: d30, rows: [] };
+    if (gs.ok) for (const [k, l, f] of GBP_DAILY) sec.rows.push({ key: k, label: l, unit: 'n', better: 'up', kind: 'count', w: W.map((w) => sum(w, f)), last30: sum(d30, f) });
+    if (gs.starsAsOf) {
+      const RW = weeksEnding(gs.starsAsOf), r30 = { from: addDays(gs.starsAsOf, -29), to: gs.starsAsOf }, rIn = (w) => rv.filter((r) => inR(r.date, w.from, w.to));
+      for (const [k, l, f, u] of GBP_REVIEWS) sec.rows.push({ key: k, label: l, unit: u || 'n', better: 'up', kind: u === 's' ? 'rate' : 'count', asOf: gs.starsAsOf, weeks: RW, last30w: r30, w: RW.map((w) => f(rIn(w))), last30: f(rIn(r30)) });
+      sec.total = { count: rv.length, stars: rv.length ? Math.round(100 * rv.reduce((s, r) => s + (r.stars || 0), 0) / rv.length) / 100 : null, replied: rv.filter((r) => r.replied).length };
+    }
+    if (!sec.rows.length) sec.unavailable = 'Google Business Profile has not been pulled yet';
+    sections.push(sec);
+    howCounted.push({ label: 'Google listing', note: 'Google Business Profile API, read nightly (tools/gbp-pull.mjs). Views, calls, website clicks and directions run about 3 days behind: Google finishes its counts late, so their "as of" day is earlier. Reviews are stored as stars, dates and replied yes/no, no names and no words.' });
+  }
+
+  // ---- QR codes (QRCG by Bitly, read nightly by qr-pull.mjs)
+  const qc = store('qr/codes'), qd = store('qr/daily');
+  const qPull = pulls.qr || [...qd, ...qc].map((r) => r.fetched).filter(Boolean).sort().pop() || '';
+  const qs = src('qr', qc.length && qPull ? dayBefore(qPull) : '', qPull);
+  {
+    const qFirst = qd.map((r) => r.date).sort()[0] || '', W = qs.ok ? weeksEnding(qs.asOf) : [], d30 = qs.ok ? { from: addDays(qs.asOf, -29), to: qs.asOf } : null;
+    const sec = { id: 'qr-codes', title: 'QR codes', source: 'qr', asOf: qs.asOf, weeks: W, last30: d30, rows: [] };
+    if (qs.ok) {
+      const val = (w, f) => (w.from < qFirst ? null : f(qd.filter((r) => inR(r.date, w.from, w.to)), w));
+      for (const [k, l, f, b] of qrMeasures(qc)) sec.rows.push({ key: k, label: l, unit: 'n', better: b ?? 'up', kind: 'count', w: W.map((w) => val(w, f)), last30: val(d30, f) });
+      sec.total = { codes: qc.length, scans: qc.reduce((a, c) => a + (c.total || 0), 0), neverScanned: qc.filter((c) => !c.total).length, since: qFirst };
+    } else sec.unavailable = 'the QR codes have not been pulled yet';
+    sections.push(sec);
+    howCounted.push({ label: 'QR codes', note: 'QRCG by Bitly, read nightly (tools/qr-pull.mjs): scans per code per day as QRCG counts them. Unique = QRCG\'s unique scans. Sponsor codes = codes in QRCG\'s Sponsors folder. New codes = codes made in the window.' });
+  }
+
+  // ---- Golden Ring 2027 ad (Meta, from 25 Nov 2026)
+  const G = goldenRing && goldenRing.length ? goldenRing : null;
+  const grFirst = G ? G.map((r) => r.date).sort()[0] : '', grLast = G ? min(G.map((r) => r.date).sort().pop(), yday) : '';
+  const grs = src('goldenring', grLast, G ? grLast : '');
+  {
+    const W = grs.ok ? weeksEnding(grs.asOf) : [], d30 = grs.ok ? { from: addDays(grs.asOf, -29), to: grs.asOf } : null;
+    const sec = { id: 'golden-ring-ad', title: 'Golden Ring 2027 ad (Meta, from 25 Nov)', source: 'goldenring', asOf: grs.asOf, weeks: W, last30: d30, rows: [] };
+    if (grs.ok) {
+      const at = (w) => (w.to < grFirst ? null : grWindow(G, w.from, w.to)), r2 = (v) => (v == null ? null : Math.round(v * 100) / 100);
+      const row = (key, label, unit, better, kind, f) => sec.rows.push({ key, label, unit, better, kind, w: W.map((w) => { const x = at(w); return x ? r2(f(x)) : null; }), last30: (() => { const x = at(d30); return x ? r2(f(x)) : null; })() });
+      row('grSpend', 'Spend', '$2', '', 'count', (x) => x.spend);
+      row('grShown', 'Times shown', 'n', 'up', 'count', (x) => x.impressions);
+      row('grClicks', 'Link clicks', 'n', 'up', 'count', (x) => x.linkClicks);
+      row('grCpc', 'Cost per link click', '$2', 'down', 'rate', (x) => (x.linkClicks ? x.spend / x.linkClicks : null));
+      row('grLoads', 'Registration page loaded', 'n', 'up', 'count', (x) => x.landingViews);
+      row('grRegs', 'New registrations (pickleballtournaments.com)', 'n', 'up', 'count', (x) => x.regs);
+      row('grPerReg', 'Spend per new registration', '$2', 'down', 'rate', (x) => (x.regs > 0 ? x.spend / x.regs : null));
+      const last = grWindow(G, grs.asOf, grs.asOf); sec.total = { players: last.players, base: 4 };
+    } else sec.unavailable = 'the Golden Ring ad tracker has no data yet';
+    sections.push(sec);
+    howCounted.push({ label: 'Golden Ring 2027 ad', note: 'Meta\'s campaign day rows and the public registered-player count on pickleballtournaments.com (4 at launch, 25 Nov), read nightly (tools/golden-ring-ad.mjs). The site can\'t say who came from the ad, so "spend per new registration" counts every new player in the window, ad or not: an upper bound, not proof.' });
+  }
+
+  for (const [k, s] of Object.entries(sources)) {
+    if (!s.ok) notAvailable.push({ label: s.label, why: k === 'courtreserve' && seriesError ? 'the club numbers could not be counted this time' : 'not pulled yet, so its numbers show as not available' });
+    else if (s.stale) notAvailable.push({ label: s.label, why: `its last good nightly pull was ${s.lastPull || s.asOf}, so its numbers stop on ${s.asOf}` });
+  }
+  howCounted.unshift({ label: 'The windows', note: 'Last 7 days = the 7 days to each source\'s "as of" day; the change is against the 7 days before. The trend is 12 such weeks, oldest on the left. Members, followers and regulars are a count on the last day, not a sum. A dash means that source has no data for that window, never zero. Colorado time.' });
+  howCounted.push({ label: 'Sponsors', note: 'Counted live from the Sponsors & Expo desk: calls (with voicemails), companies emailed (once each, however many emails), texts, and companies toured, sent a proposal and signed (once each; removed companies left out). Automatic emails are not counted.' });
+  return { v: 1, made: new Date().toISOString(), today, tz: 'America/Denver', sources, sections, notAvailable, howCounted };
+}
+
+/** refuses anything that looks like a person's details: an email address, a phone number, or a field that would carry a name or words */
+const BAD_KEY = /name|email|phone|address|title|subject|text|review|contact|person|who|by$/i;
+const OK_KEYS = new Set(['label', 'title']);   // a measure's or a section's own label, written here
+export function personalCheck(o, path = '') {
+  const bad = [];
+  const walk = (v, p, k) => {
+    if (k && BAD_KEY.test(k) && !OK_KEYS.has(k)) bad.push(p + ': field ' + k);
+    if (typeof v === 'string') { if (/@|\b\d{3}[\s.)-]*\d{3}[\s.-]?\d{4}\b/.test(v)) bad.push(p + ': looks like an email or phone'); }
+    else if (Array.isArray(v)) v.forEach((x, i) => walk(x, p + '[' + i + ']'));
+    else if (v && typeof v === 'object') for (const [kk, x] of Object.entries(v)) walk(x, p + '.' + kk, kk);
+  };
+  walk(o, path); return bad;
+}
+
+// ---- the command line ------------------------------------------------------------------------------------------------------------------
+if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
+  const argv = process.argv.slice(2), opt = (k) => { const i = argv.indexOf(k); return i >= 0 ? argv[i + 1] : null; };
+  const DRY = argv.includes('--dry-run'), OUT = opt('--out');
+  const today = denverDate(), pulls = lastPulls((existsSync(join(PULLS, 'pull.log')) ? readFileSync(join(PULLS, 'pull.log'), 'utf8') : '') + '\n' + (process.env.PEAK_PULL_TONIGHT || ''))   /* the nightly pull's own results (its log line comes after) */;
+  let series = null, seriesError = '';
+  const crDay = pulls.courtreserve ? addDays(pulls.courtreserve, -1) : addDays(today, -1);
+  try { series = JSON.parse(execFileSync('node', [join(TOOLS, 'impact.mjs'), `--series-end=${crDay < addDays(today, -1) ? crDay : addDays(today, -1)}`, `--series-weeks=${WEEKS}`], { maxBuffer: 64 << 20, timeout: 600000 }).toString()); }
+  catch (e) { seriesError = String(e.stderr || e.message).split('\n')[0].slice(0, 160); }
+  const N = buildNumbers({ today, pulls, store: readStore, goldenRing: readGoldenRing(), series, seriesError });
+  const bad = personalCheck(N); if (bad.length) { console.error('numbers-export: refused, personal details found: ' + bad.slice(0, 3).join('; ')); process.exit(1); }
+  const payload = JSON.stringify(N);
+  const said = `${N.sections.length} sections, ${N.sections.reduce((a, s) => a + s.rows.length, 0)} measures; as of: ` + Object.entries(N.sources).map(([k, s]) => `${k} ${s.ok ? s.asOf + (s.stale ? ' (stale)' : '') : 'not available'}`).join(', ');
+  if (OUT) { writeFileSync(OUT, payload); console.log(`numbers-export: wrote ${OUT} (nothing sent): ${said}`); process.exit(0); }
+  const laptop = '/c/Users/SURGEI~1/.ssh/sg.sh', vm = join(homedir(), 'jarvis', 'bin', 'sg.sh');
+  const SG = process.env.JARVIS_SG ? process.env.JARVIS_SG.split(' ') : ['bash', existsSync(laptop) ? laptop : vm, 'trav'];
+  const cmd = 'cd $HOME/www/traverseplatforms.com/public_html/peak-desk-28d38d/api && php desk.php numbersimport' + (DRY ? ' --dry-run' : '');
+  let res;
+  try { res = JSON.parse(execFileSync(SG[0], [...SG.slice(1), cmd], { input: payload, encoding: 'utf8', maxBuffer: 1 << 20, timeout: 300000 })); }
+  catch (e) { console.error('numbers-export: the server did not take it: ' + String(e.stderr || e.message).split('\n')[0].slice(0, 200)); process.exit(1); }
+  console.log(`numbers-export${DRY ? ' (dry run, nothing kept)' : ''}: the server took ${res.sections} sections, ${res.rows} measures (${res.bytes} bytes): ${said}`);
+}

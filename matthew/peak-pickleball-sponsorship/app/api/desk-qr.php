@@ -17,7 +17,7 @@ declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 require_once __DIR__ . '/qr-lib.php';
 
-const APPS_KNOWN = ['qr', 'emails', 'posts'];
+const APPS_KNOWN = ['qr', 'numbers', 'emails', 'posts'];   /* numbers: Peak numbers (5 Dec, desk-numbers.php) */
 const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/'];
 const QR_ACTIONS = ['qrlist', 'qrone', 'qrimg', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom', 'qrstyle'];
 /* a code's look (5 Dec later, Matthew: "Are we able to get the QR images like it has on QRCG"): the dots, the corner markers, their colours,
@@ -51,6 +51,7 @@ function qrOk(string $me, string $role): bool { return $role === 'admin' || in_a
 function homeTiles(string $me, string $role): array {
     $apps = appsOf($me); $t = [['k' => 'desk', 'expo' => $role === 'expo']];
     if (qrOk($me, $role)) $t[] = ['k' => 'qr'];
+    if (function_exists('numbersOk') && numbersOk($me, $role)) $t[] = ['k' => 'numbers'];   /* Peak numbers: admins, plus anyone given the app */
     foreach (homeConf() as $k => $c) if ($role === 'admin' || ($c['on'] && in_array($k, $apps, true))) $t[] = ['k' => $k, 'on' => $c['on'], 'href' => HOME_LINKS[$k]];
     return $t;
 }
