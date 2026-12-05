@@ -53,7 +53,58 @@ function homeTiles(string $me, string $role): array {
     if (qrOk($me, $role)) $t[] = ['k' => 'qr'];
     if (function_exists('numbersOk') && numbersOk($me, $role)) $t[] = ['k' => 'numbers'];   /* Peak numbers: admins, plus anyone given the app */
     foreach (homeConf() as $k => $c) if ($role === 'admin' || ($c['on'] && in_array($k, $apps, true))) $t[] = ['k' => $k, 'on' => $c['on'], 'href' => HOME_LINKS[$k]];
+    /* 5 Dec facelift: each tile's live counts (homeCounts); a tile whose count can't be had gets none */
+    $n = homeCounts($me, $role); foreach ($t as &$x) if (($n[$x['k']] ?? null) !== null) $x['n'] = $n[$x['k']]; unset($x);
     return $t;
+}
+/* ---- the home screen's live counts (5 Dec 2026, Matthew: "do 1, 2, 3 and 5 for the home page") ----
+   Per person and role, from what the server already holds (no outside request): Sponsors & Expo = follow-ups due (and late), tours today
+   and Inbox emails to answer (an admin: the whole desk; a seller: their own companies, both lists; an expo account: their own Expo
+   leads and its expo-only Inbox); QR codes = scans yesterday (once QRCG's counts for yesterday are in); Peak numbers = paying members,
+   the last 7 days against the 7 before. A count that can't be had is left out (null), never sent as 0. */
+function homeCounts(string $me, string $role): array {
+    $o = ['desk' => null, 'qr' => null, 'numbers' => null];
+    $today = date('Y-m-d');
+    if (in_array($role, ['admin', 'seller', 'expo'], true)) {
+        try {
+            $worlds = $role === 'expo' ? ['expo'] : ['sponsor', 'expo'];
+            $H = adsSees($me, $role) ? [] : array_map('strval', array_keys(adsHiddenIds($me)));
+            $due = 0; $late = 0; $tours = 0;
+            foreach ($worlds as $w) {
+                sync($w); $done = W($w)['done']; $own = $role === 'admin' ? '' : ' AND c.owner = ?';
+                $hx = $w === 'sponsor' && $H ? ' AND c.id NOT IN (' . implode(',', array_fill(0, count($H), '?')) . ')' : '';
+                $args = fn(array $a) => array_merge($a, $role === 'admin' ? [] : [$me], $w === 'sponsor' ? $H : []);
+                $q = db()->prepare("SELECT COUNT(*) n, COALESCE(SUM(c.next_date < ?), 0) l FROM company c WHERE c.world = ? AND c.off = 0 AND c.next_date <> '' AND c.next_date <= ? AND c.stage NOT IN ('" . implode("','", $done) . "')$own$hx");
+                $q->execute($args([$today, $w, $today])); $r = $q->fetch(); $due += (int) $r['n']; $late += (int) $r['l'];
+                $q = db()->prepare("SELECT COUNT(*) FROM tour t JOIN company c ON c.world = t.world AND c.id = t.id WHERE t.world = ? AND t.off = 0 AND c.off = 0 AND substr(t.date, 1, 10) = ?$own$hx");
+                $q->execute($args([$w, $today])); $tours += (int) $q->fetchColumn();
+            }
+            $inbox = null; try { $inbox = (int) (inCountsFor($role)['open'] ?? 0); } catch (Throwable $e) { $inbox = null; }
+            $o['desk'] = ['due' => $due, 'late' => $late, 'tours' => $tours, 'inbox' => $inbox, 'mine' => $role !== 'admin'];
+        } catch (Throwable $e) { error_log('peak home counts: ' . $e->getMessage()); }
+    }
+    if (qrOk($me, $role)) {
+        try {
+            $y = date('Y-m-d', strtotime('-1 day')); $db = qrDb();
+            /* QRCG's own counts for yesterday arrive with the nightly import: until then yesterday isn't known, so nothing is shown */
+            $have = (string) $db->query("SELECT MAX(qfetched) FROM code WHERE src = 'qrcg'")->fetchColumn();
+            $hasQrcg = (int) $db->query("SELECT COUNT(*) FROM code WHERE src = 'qrcg'")->fetchColumn() > 0;
+            if (!$hasQrcg || $have >= $today) {
+                $q = $db->prepare('SELECT (SELECT COALESCE(SUM(total), 0) FROM scan_day WHERE date = ?) + (SELECT COALESCE(SUM(total), 0) FROM qrcg_day WHERE date = ?)'); $q->execute([$y, $y]);
+                $o['qr'] = ['yesterday' => (int) $q->fetchColumn(), 'day' => $y];
+            }
+        } catch (Throwable $e) { error_log('peak home qr: ' . $e->getMessage()); }
+    }
+    if (function_exists('numbersOk') && numbersOk($me, $role)) {
+        try {
+            $f = numbersDir() . '/numbers.json'; $N = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+            foreach ((array) ($N['sections'] ?? []) as $s) foreach ((array) ($s['rows'] ?? []) as $r) if (($r['key'] ?? '') === 'payingDues') {
+                $w = (array) ($r['w'] ?? []); $a = end($w); $b = count($w) > 1 ? $w[count($w) - 2] : null;
+                if (is_numeric($a)) $o['numbers'] = ['label' => 'paying members', 'now' => $a, 'before' => is_numeric($b) ? $b : null, 'asOf' => (string) ($s['asOf'] ?? '')];
+            }
+        } catch (Throwable $e) { error_log('peak home numbers: ' . $e->getMessage()); }
+    }
+    return $o;
 }
 
 /* ---- the QR maker ---- */

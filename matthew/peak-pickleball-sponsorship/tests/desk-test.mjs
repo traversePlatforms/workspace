@@ -3342,7 +3342,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-05.2' && old !== pg, 'the build stamp is 2026-12-05.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-05.3' && old !== pg, 'the build stamp is 2026-12-05.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4952,7 +4952,7 @@ try {
     ok(await js(`/[?&]to=home/.test(location.search)`), 'home signed out: the desk’s own sign-in (no second login)');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
     await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'home after sign-in');
-    ok(await jsUntil(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')+(x.querySelector('.badge')?':'+x.querySelector('.badge').textContent:''));return t.join(',')==='desk,qr,numbers,emails:Off,posts:Off'&&document.querySelector('[data-app="numbers"]').getAttribute('href')==='../numbers/'&&/Sponsors & Expo/.test(document.querySelector('[data-app="desk"]').textContent)&&document.querySelector('[data-app="qr"]').getAttribute('href')==='../qr/'})()`), 'after sign-in: the home screen, the tiles: Sponsors & Expo, QR codes, Peak numbers, Member emails & texts (Off), Posts (Off)');
+    ok(await jsUntil(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')+(x.querySelector('.badge')?':'+x.querySelector('.badge').textContent:''));return t.join(',')==='desk,qr,numbers'&&[...document.querySelectorAll('.soon a')].map(a=>a.getAttribute('data-app')).join(',')==='emails,posts'&&document.querySelector('[data-app="numbers"]').getAttribute('href')==='../numbers/'&&/Sponsors & Expo/.test(document.querySelector('[data-app="desk"]').textContent)&&document.querySelector('[data-app="qr"]').getAttribute('href')==='../qr/'})()`), 'after sign-in: the home screen, the tiles: Sponsors & Expo, QR codes, Peak numbers; Member emails & texts and Posts in the Coming soon row');
     ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'&&${fits}&&!!document.querySelector('link[rel=manifest][href="manifest.json"]')`), 'home: dark by default like the desk, fits a phone, installable (its own manifest)');
     await shot('home-phone-dark.png');
     await js(`document.getElementById('look').click()`); await sleep(200);
@@ -5109,6 +5109,73 @@ try {
     await send('Page.navigate', { url: ORIGIN + '/numbers/' }); await waitFor(`/aren.t part of this account/.test(document.querySelector('main').textContent)`, 'the numbers page refuses');
     ok(true, 'the numbers page, a seller: “Peak numbers aren’t part of this account”');
   } catch (e) { failN++; console.log('  FAIL Peak numbers threw: ' + e.stack); }
+  /* ---- the home screen facelift (2026-12-05, Matthew: "do 1, 2, 3 and 5 for the home page"): live counts per person and role, the navy
+     welcome band, large tiles with the Off apps in a Coming soon row (admins only), and the header's theme button and initial menu ---- */
+  console.log('The home screen facelift');
+  try {
+    const ha = client(), hs = client(), hx = client();
+    const HSC = addAccount('Home Counts Seller', 'seller'), HXC = addAccount('Home Counts Expo', 'expo');
+    await ha('signin', { code: ADMIN }); await hs('signin', { code: HSC }); await hx('signin', { code: HXC });
+    const tileN = async (c, k) => ((await c('me')).tiles || []).find((t) => t.k === k);
+    const before = (await tileN(ha, 'desk')).n;
+    ok(before && ['due', 'late', 'tours', 'inbox'].every((k) => typeof before[k] === 'number'), 'an admin’s Sponsors & Expo tile: follow-ups due, late, tours today and Inbox to answer, all counted');
+    const D = await ha('data'), fresh = D.sponsor.recs.filter((r) => r.stage === 'new' && !r.owner && !r.next).slice(0, 2);
+    const yday = (() => { const d = new Date(today() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - 1); return d.toISOString().slice(0, 10); })();
+    for (const r of fresh) await ha('owner', { world: 'sponsor', id: r.id, owner: 'Home Counts Seller' });
+    await ha('next', { world: 'sponsor', id: fresh[0].id, date: yday, what: 'late one' }); await ha('next', { world: 'sponsor', id: fresh[1].id, date: today(), what: 'due today' });
+    const tr = await ha('tour', { world: 'sponsor', id: fresh[1].id, lead: fresh[1].id, date: today(), time: '23:30', who: 'Pat' });
+    const sN = (await tileN(hs, 'desk')).n, aN = (await tileN(ha, 'desk')).n, xT = await tileN(hx, 'desk');
+    ok(tr.ok && sN.due === 2 && sN.late === 1 && sN.tours === 1 && sN.mine === true, 'a seller: their own companies only: 2 follow-ups due (1 late) and 1 tour today');
+    ok(aN.due === before.due + 2 && aN.late === before.late + 1 && aN.tours === before.tours + 1, 'the admin: the whole desk, the seller’s two included');
+    ok(xT.expo === true && xT.n.due === 0 && xT.n.tours === 0 && typeof xT.n.inbox === 'number', 'an expo account: its own Expo leads only (none due), and its expo Inbox');
+    ok(!(await hs('me')).tiles.some((t) => t.on === false) && (await ha('me')).tiles.filter((t) => t.on === false).map((t) => t.k).join(',') === 'emails,posts', 'the Off apps: admins only');
+    /* Peak numbers' headline: paying members, the last 7 days against the 7 before; none when there are no numbers */
+    const nm = await tileN(ha, 'numbers'); ok(nm.n && nm.n.now === 711 && nm.n.before === 710 && nm.n.label === 'paying members', 'Peak numbers tile: 711 paying members, +1 on last week');
+    renameSync(join(LD, 'numbers', 'numbers.json'), join(LD, 'numbers', 'numbers.away'));
+    ok(!('n' in (await tileN(ha, 'numbers'))), 'no numbers yet: the tile shows no count (never 0)');
+    renameSync(join(LD, 'numbers', 'numbers.away'), join(LD, 'numbers', 'numbers.json'));
+    /* QR codes: scans yesterday once QRCG's counts for yesterday are in; before that, nothing */
+    const qsql = (sql) => execFileSync('php', ['-r', `$d=new PDO('sqlite:'.getenv('QF'));$d->exec(${JSON.stringify(sql)});`], { env: { ...env, QF: join(LD, 'qr', 'qr.sqlite') } });
+    qsql(`UPDATE code SET qfetched = '${today()}' WHERE src = 'qrcg'; DELETE FROM qrcg_day WHERE date = '${yday}'; INSERT INTO qrcg_day (id, date, total, uniq) VALUES ('qrcg-90000001', '${yday}', 6, 5); DELETE FROM scan_day WHERE date = '${yday}'`);
+    const q1 = await tileN(ha, 'qr'); ok(q1.n && q1.n.yesterday === 6 && q1.n.day === yday, 'QR codes tile: 6 scans yesterday (QRCG’s counts for yesterday are in)');
+    qsql(`UPDATE code SET qfetched = '2000-01-01' WHERE src = 'qrcg'`);
+    ok(!('n' in (await tileN(ha, 'qr'))), 'QRCG’s counts for yesterday not in yet: no count (never 0)');
+    qsql(`UPDATE code SET qfetched = '${today()}' WHERE src = 'qrcg'`);
+
+    /* the page */
+    const W2 = async (w, h, m) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: m ? 2 : 1, mobile: m });
+    await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    await W2(390, 844, true); await js(`localStorage.removeItem('peakdesk.theme')`);
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'home signed out');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile [data-c]')`, 'home with counts');
+    ok(await js(`(()=>{const b=document.getElementById('band');return getComputedStyle(b).backgroundImage.includes('gradient')&&/^Good (morning|afternoon|evening), Test$/.test(document.getElementById('hello').textContent)&&!!b.querySelector('img.mark')&&document.getElementById('today').textContent===new Date().toLocaleDateString('en-US',{timeZone:'America/Denver',weekday:'long',month:'long',day:'numeric'})})()`), 'the navy band: the greeting, the Peak mountain and today’s date in Colorado');
+    ok(await js(`/\\d+ tours? today · \\d+ follow-ups? due \\(\\d+ late\\)/.test(document.getElementById('sum').textContent)`), 'the band’s summary line: tours today · follow-ups due (late)');
+    ok(await js(`(()=>{const d=document.querySelector('[data-app="desk"]');return d.querySelector('[data-c="due"] b').textContent==='${aN.due}'&&/late/.test(d.querySelector('[data-c="due"]').textContent)&&d.querySelector('[data-c="tours"] b').textContent==='${aN.tours}'&&!!d.querySelector('[data-c="inbox"]')&&document.querySelector('[data-app="qr"] [data-c="scans"] b').textContent==='6'&&/711 *paying members/.test(document.querySelector('[data-app="numbers"]').textContent)&&/\\+1 on last week/.test(document.querySelector('[data-app="numbers"]').textContent)})()`), 'the tiles show their counts: follow-ups (late), tours, Inbox; 6 QR scans yesterday; 711 paying members, +1 on last week');
+    ok(await js(`document.querySelectorAll('.tile').length===3&&document.querySelectorAll('.soon a').length===2&&!document.querySelector('.tile .badge')&&/Coming soon/.test(document.querySelector('.soon').textContent)`), 'admin: three large tiles, and Member emails & texts and Posts in a small Coming soon row (no OFF badges)');
+    ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'&&${fits}&&document.querySelectorAll('.tile')[0].getBoundingClientRect().width>340`), 'phone, 390 px: one column of full-width tiles, fits'); await shot('home-phone-dark.png');
+    /* the header: a theme button and the initial's menu, by keyboard */
+    ok(await js(`(()=>{const a=document.getElementById('avatar');return a.textContent==='T'&&a.getAttribute('aria-haspopup')==='menu'&&a.getAttribute('aria-expanded')==='false'&&document.getElementById('menu').hidden&&!!document.querySelector('#look svg')&&document.getElementById('look').getAttribute('aria-label')==='Light mode'&&!/^(Light|Dark|Sign out)$/.test(document.querySelector('.top').innerText.trim())})()`), 'the header: a theme icon button (labelled) and a round initial (a menu button), no text buttons');
+    await js(`(()=>{const a=document.getElementById('avatar');a.focus();a.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));return 1})()`); await sleep(100);
+    ok(await js(`!document.getElementById('menu').hidden&&document.getElementById('avatar').getAttribute('aria-expanded')==='true'&&document.activeElement===document.getElementById('mlook')&&/Test Admin/.test(document.getElementById('mname').textContent)&&/Admin/.test(document.getElementById('mrole').textContent)&&document.querySelectorAll('#menu [role=menuitem]').length===2`), 'the down arrow opens the menu on its first item: the name and role, Light mode, Sign out');
+    await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`); ok(await js(`document.activeElement.id==='signout'`), 'arrows move through the menu');
+    await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(50);
+    ok(await js(`document.getElementById('menu').hidden&&document.activeElement.id==='avatar'&&document.getElementById('avatar').getAttribute('aria-expanded')==='false'`), 'Escape closes it, focus back on the initial');
+    await js(`document.getElementById('avatar').click()`); await sleep(50); await js(`document.getElementById('mlook').click()`); await sleep(150);
+    ok(await js(`document.documentElement.getAttribute('data-theme')==='light'&&document.getElementById('menu').hidden&&document.getElementById('look').getAttribute('aria-label')==='Dark mode'`), 'Light mode from the menu: the page turns light, the theme button now offers Dark');
+    ok(await js(`${fits}`), 'phone, light: fits'); await shot('home-phone-light.png');
+    await W2(1440, 900, false); await sleep(300);
+    ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getBoundingClientRect());return t.length===3&&Math.abs(t[0].top-t[2].top)<2&&t[2].right-t[0].left>1100&&${fits}})()`), 'computer, 1440 px: the three tiles in one row across the width'); await shot('home-desktop-light.png');
+    await js(`document.getElementById('look').click()`); await sleep(150);
+    ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'`), 'the theme button: back to dark'); await shot('home-desktop-dark.png');
+    /* a seller: no Coming soon row, their own counts; sign out from the menu */
+    await js(`document.getElementById('avatar').click()`); await sleep(50); await js(`document.getElementById('signout').click()`);
+    await waitFor(`!!document.querySelector('.signin input')`, 'signed out from the menu'); ok(await js(`/[?&]to=home/.test(location.search)`), 'Sign out in the menu: back to the sign-in, then home');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${HSC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'home, the seller');
+    ok(await jsUntil(`!document.querySelector('.soon')&&document.querySelectorAll('.tile').length===1&&document.querySelector('[data-c="due"] b').textContent==='2'&&/1 late/.test(document.querySelector('[data-c="due"]').textContent)&&document.querySelector('[data-c="tours"] b').textContent==='1'&&/^1 tour today · 2 follow-ups due \\(1 late\\)/.test(document.getElementById('sum').textContent)&&document.getElementById('avatar').textContent==='H'`), 'a seller: one tile with their own counts (2 due, 1 late, 1 tour), the band says so, no Coming soon row');
+    await W2(1366, 900, false); await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply();1`);
+  } catch (e) { failN++; console.log('  FAIL the home screen facelift threw: ' + e.stack); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));
 } catch (e) { failN++; console.log('  FAIL threw: ' + e.stack); }
 finally {
