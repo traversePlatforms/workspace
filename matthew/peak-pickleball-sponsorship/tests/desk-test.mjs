@@ -18,6 +18,7 @@ import { crc32 as zlibCrc, deflateSync as zlibDeflate, deflateRawSync as zlibDef
 import { tmpdir } from 'node:os';
 import jsQR from 'jsqr';   /* 5 Dec: reads back the QR codes the maker draws (Apache-2.0, a dev dependency) */
 import pngjs from 'pngjs';
+import { createRequire } from 'node:module';
 import http from 'node:http';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -4895,30 +4896,52 @@ try {
     { const L = lines('qr/qr-events.log').map((l) => JSON.parse(l)).filter((x) => x.id === N1.id);
       ok(L.map((x) => x.t).join(',') === 'create,edit,pause,resume,remove,back' && L.every((x) => x.by === 'Test Admin' && x.at > 0) && L[1].changes.url.was === 'https://peakpickleball.us/memberships' && L[1].changes.url.now === 'https://peakpickleball.us/join', 'the log keeps every change with who and when (and what an edit changed from and to)'); }
 
+    /* a stand-in for QRCG's own picture: a real QR code drawn with the maker's encoder (qrcode.js), as a PNG */
+    function QRPNG(text) { const qrcode = createRequire(import.meta.url)(join(ROOT, 'app/qr/qrcode.js')); const q = qrcode(0, 'M'); q.addData(text); q.make();
+      const n = q.getModuleCount(), sc = 8, W = (n + 8) * sc, png = new pngjs.PNG({ width: W, height: W });
+      for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) { const r = Math.floor(y / sc) - 4, c = Math.floor(x / sc) - 4, d = r >= 0 && c >= 0 && r < n && c < n && q.isDark(r, c), i = (y * W + x) * 4; png.data[i] = png.data[i + 1] = png.data[i + 2] = d ? 0 : 255; png.data[i + 3] = 255; }
+      return pngjs.PNG.sync.write(png).toString('base64'); }
     /* the QRCG import: three printed codes (one a vCard), twice; no duplicates; our codes untouched */
     const PAY = { codes: [
-      { id: '90000001', title: 'Court 7 banner', folder: 'Sponsors', type: 'url', url: 'https://sponsor.example/peak', short: 'https://qrco.de/abc123', created: '2025-03-01', status: 'active', total: 400, unique: 350, fetched: '2026-12-05' },
+      { id: '90000001', title: 'Court 7 banner', folder: 'Sponsors', type: 'url', url: 'https://sponsor.example/peak', short: 'https://qrco.de/abc123', created: '2025-03-01', status: 'active', total: 400, unique: 350, fetched: '2026-12-05',
+        style: { dot: 'dots', corner: 'square', fg: '#ffffff', bg: '#1F3D67', outer: '#ffffff', inner: '#ffffff', logo: true, frame: 'Scan Me', frameColor: '#000000' }, img: QRPNG('https://qrco.de/abc123') },
       { id: '90000002', title: 'Front desk card', folder: 'Staff', type: 'vcard_plus', url: 'BEGIN:VCARD tel 555', short: 'https://qrco.de/def456', created: '2025-04-01', status: 'active', total: 12, unique: 10, fetched: '2026-12-05' },
       { id: '90000003', title: 'Old flyer', folder: 'Flyers', type: 'url', url: 'https://peakpickleball.us/flyer', short: 'https://qrco.de/ghi789', created: '2025-05-01', status: 'active', total: 5, unique: 5, fetched: '2026-12-05' }],
       daily: [{ id: '90000001', date: later(-2), total: 7, unique: 6 }, { id: '90000001', date: later(-40), total: 3, unique: 3 }, { id: '90000003', date: later(-200), total: 5, unique: 5 }, { id: '99999999', date: later(-1), total: 9, unique: 9 }] };
     const imp = (p) => JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'qrimport'], { encoding: 'utf8', env, input: JSON.stringify(p) }));
     const I1 = imp(PAY);
-    ok(I1.codes === 3 && I1.new === 3 && I1.byhand === 1 && I1.days === 3, 'the import: 3 printed codes, 1 to rebuild by hand, their daily counts (a day for a code not in the list is ignored)');
+    ok(I1.codes === 3 && I1.new === 3 && I1.byhand === 1 && I1.days === 3 && I1.img === 1 && I1.badimg === 0, 'the import: 3 printed codes, 1 to rebuild by hand, their daily counts (a day for a code not in the list is ignored)');
     let QL = (await qa('qrlist')).codes.filter((c) => c.src === 'qrcg');
     const G1 = QL.find((c) => c.id === 'qrcg-90000001'), G2 = QL.find((c) => c.id === 'qrcg-90000002');
     ok(QL.length === 3 && G1.short === 'https://qrco.de/abc123' && G1.url === 'https://sponsor.example/peak' && G1.total === 400 && G1.d7 === 7 && G1.d30 === 7 && G1.d90 === 10 && G1.folder === 'Sponsors' && G1.created === '2025-03-01', 'a printed code keeps its qrco.de link, destination, folder, created date and QRCG’s counts (lifetime, 7, 30 and 90 days)');
     ok(G2.kind === 'vcard' && G2.url === '' && !readFileSync(join(LD, 'qr', 'qr.sqlite')).includes(Buffer.from('BEGIN:VCARD')), 'a vCard comes in with its name only: no contact details kept');
+    /* QRCG's own picture (5 Dec later): kept with the import, served to the people with QR, read back as the code's qrco.de link */
+    { const ir = await fetch(`${API}?action=qrimg&id=qrcg-90000001`, { headers: { Cookie: qa.cookie() } }), ib = Buffer.from(await ir.arrayBuffer()), ip = pngjs.PNG.sync.read(ib), iq = jsQR(new Uint8ClampedArray(ip.data), ip.width, ip.height);
+      ok(ir.status === 200 && ir.headers.get('content-type') === 'image/png' && ib.toString('base64') === PAY.codes[0].img && iq && iq.data === 'https://qrco.de/abc123' && G1.img === true && G2.img === false, 'QRCG’s image: kept with the import, served as a PNG, and it reads back as the code’s own qrco.de link');
+      const dl = await fetch(`${API}?action=qrimg&dl=1&id=qrcg-90000001`, { headers: { Cookie: qa.cookie() } });
+      ok(/attachment; filename="qrcg-qrcg-90000001\.png"/.test(dl.headers.get('content-disposition') || '') && (await fetch(`${API}?action=qrimg&id=qrcg-90000001`, { headers: { Cookie: qs.cookie() } })).status === 403 && (await fetch(`${API}?action=qrimg&id=qrcg-90000002`, { headers: { Cookie: qa.cookie() } })).status === 404, 'its download button; 403 for an account without QR; 404 where there is no image');
+      const bad = imp({ codes: [{ ...PAY.codes[2], img: Buffer.from('not a png at all, just some words that are long enough to pass the size check........................').toString('base64') }], daily: [] });
+      ok(bad.badimg === 1 && bad.img === 0, 'a file that isn’t a PNG is refused'); }
+    ok(G1.style && G1.style.dot === 'dots' && G1.style.bg === '#1f3d67' && G1.style.fg === '#ffffff' && G1.style.logo === true && G1.style.frame === 'Scan Me', 'QRCG’s look comes in with the code (white dots on navy, the logo, “Scan Me”)');
     ok((await qa('qredit', { id: 'qrcg-90000001', url: 'https://x.example' }))._status === 400 && (await qa('qrpause', { id: 'qrcg-90000001' }))._status === 400, 'a printed QRCG code is not changed here (that is QRCG’s)');
     const F1 = await qa('qrfrom', { id: 'qrcg-90000001' });
     QL = (await qa('qrlist')).codes; const OV = QL.find((c) => c.id === F1.id);
+    ok(OV.style && OV.style.dot === 'dots' && OV.style.corner === 'square' && OV.style.bg === '#1f3d67' && OV.style.outer === '#ffffff' && OV.style.logo === true && OV.style.frame === 'Scan Me' && OV.style.frameColor === '#000000', 'Make our version copies the printed code’s look: white round dots on navy, square corners, the mountain, “Scan Me”');
     ok(F1.ok && OV.src === 'ours' && OV.title === 'Court 7 banner' && OV.folder === 'Sponsors' && OV.url === 'https://sponsor.example/peak' && OV.link === 'qrcg-90000001' && QL.find((c) => c.id === 'qrcg-90000001').link === F1.id, 'Make our version: our own code with the same name, folder and destination, the two linked');
     ok((await qa('qrfrom', { id: 'qrcg-90000001' }))._status === 400 && /rebuilt by hand/.test((await qa('qrfrom', { id: 'qrcg-90000002' })).error), 'only once per printed code; a vCard has to be rebuilt by hand');
     await qa('qrremove', { id: 'qrcg-90000003' });
+    /* the look kept with one of our codes (qrstyle): checked for contrast, logged */
+    ok((await qa('qrstyle', { id: N1.id, style: { dot: 'rounded', corner: 'circle', fg: '#dddddd', bg: '#ffffff' } }))._status === 400, 'a look that wouldn’t scan (pale dots) is refused');
+    ok((await qa('qrstyle', { id: N1.id, style: { dot: 'rounded', corner: 'circle', fg: '#1f3d67', bg: '#ffffff', outer: '#1f3d67', inner: '#0b2340', logo: false } })).ok && (await qa('qrone&id=' + N1.id)).code.style.corner === 'circle'
+      && lines('qr/qr-events.log').map((l) => JSON.parse(l)).some((x) => x.t === 'style' && x.id === N1.id && x.by === 'Test Admin'), 'a code keeps its look (rounded dots, circle corners), in the log with who and when');
+    ok((await qa('qrstyle', { id: 'qrcg-90000001', style: { dot: 'dots' } }))._status === 400, 'a printed QRCG code’s look isn’t changed here');
+    delete PAY.codes[0].img;
     PAY.codes[0].total = 410; PAY.codes[0].title = 'Court 7 banner (QRCG)'; PAY.daily[0].total = 8;
     const I2 = imp(PAY); QL = (await qa('qrlist')).codes;
     ok(I2.new === 0 && I2.updated === 3 && QL.filter((c) => c.src === 'qrcg').length === 3 && QL.find((c) => c.id === 'qrcg-90000001').total === 410 && QL.find((c) => c.id === 'qrcg-90000001').d7 === 8
       && QL.find((c) => c.id === 'qrcg-90000001').link === F1.id && QL.find((c) => c.id === 'qrcg-90000003').hidden === true && QL.find((c) => c.id === F1.id).title === 'Court 7 banner' && QL.find((c) => c.id === N1.id).title === 'Front desk sign (new)',
       'the import again: updated, no duplicates; the link, Remove and our own codes are left as they were');
+    ok(QL.find((c) => c.id === 'qrcg-90000001').img === true, 'an import without the picture keeps the one already there');
     await qa('qrback', { id: 'qrcg-90000003' });
 
     /* the screens: signed out, the home screen goes to the desk's sign-in and back */
@@ -4955,12 +4978,25 @@ try {
     await shot('qr-code-phone-dark.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300); await shot('qr-code-desktop-dark.png');
     /* the codes it draws say the right link: PNG with the logo and words, PNG plain, and the SVG drawn onto a canvas, each read back */
-    const readBack = (url) => { const png = pngjs.PNG.sync.read(Buffer.from(url.split(',')[1], 'base64')); const q = jsQR(new Uint8ClampedArray(png.data), png.width, png.height); return q ? q.data : null; };
+    /* light on dark (Peak's navy): phones that read inverted codes read the negative, so try that too (jsQR's own inversion misses some sizes) */
+    const readBack = (url) => { const png = pngjs.PNG.sync.read(Buffer.from(url.split(',')[1], 'base64')); const d = new Uint8ClampedArray(png.data); let q = jsQR(d, png.width, png.height);
+      if (!q) { for (let i = 0; i < d.length; i += 4) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; } q = jsQR(d, png.width, png.height, { inversionAttempts: 'dontInvert' }); } return q ? q.data : null; };
     const pngA = await js(`window.__peakQr.ready.then(()=>window.__peakQr.toCanvas(${JSON.stringify(SHORT)},{fg:'#1F3D67',bg:'#ffffff',logo:true,frame:'Scan me',size:1024}).toDataURL('image/png'))`);
     const pngB = await js(`window.__peakQr.toCanvas(${JSON.stringify(SHORT)},{fg:'#000000',bg:'#ffffff',logo:false,frame:'',size:512}).toDataURL('image/png')`);
     const svgC = await js(`new Promise(r=>{const s=window.__peakQr.toSvg(${JSON.stringify(SHORT)},{fg:'#1F3D67',bg:'#f5f5f0',logo:true,frame:'Scan for courts',size:800});const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);r(c.toDataURL('image/png'))};i.src='data:image/svg+xml;base64,'+btoa(s)})`);
     ok(readBack(pngA) === SHORT && readBack(pngB) === SHORT && readBack(svgC) === SHORT, 'the downloads decode to the code’s own link: PNG with the Peak logo and “Scan me”, a plain PNG, and the SVG');
-    ok(await js(`!!window.__peakQr.scanOk({fg:'#bbbbbb',bg:'#ffffff'})&&!!window.__peakQr.scanOk({fg:'#ffffff',bg:'#1F3D67'})&&!window.__peakQr.scanOk({fg:'#1F3D67',bg:'#ffffff'})`), 'colours: too little contrast, or light squares on dark, are refused; navy on white is fine');
+    ok(await js(`!!window.__peakQr.scanOk({fg:'#bbbbbb',bg:'#ffffff'})&&!!window.__peakQr.scanOk({fg:'#000000',bg:'#ffffff',outer:'#eeeeee'})&&!window.__peakQr.scanOk({fg:'#ffffff',bg:'#1f3d67',outer:'#ffffff',inner:'#ffffff'})&&!window.__peakQr.scanOk({fg:'#1F3D67',bg:'#ffffff'})`), 'colours: too little contrast (dots or corners) is refused; white on navy (Peak’s) and navy on white are fine');
+    /* Peak style (5 Dec later): round dots, square corners, the mountain; white on navy and black on white; rounded and circle too: each read back */
+    const sty = async (o) => readBack(await js(`window.__peakQr.toCanvas(${JSON.stringify(SHORT)},Object.assign({},${JSON.stringify(o)},{size:1024})).toDataURL('image/png')`));
+    const svgOf = async (o) => readBack(await js(`new Promise(r=>{const s=window.__peakQr.toSvg(${JSON.stringify(SHORT)},Object.assign({},${JSON.stringify(o)},{size:900}));const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=i.width;c.height=i.height;c.getContext('2d').drawImage(i,0,0);r(c.toDataURL('image/png'))};i.src='data:image/svg+xml;base64,'+btoa(s)})`));
+    const NAVY = { dot: 'dots', corner: 'square', fg: '#ffffff', bg: '#1f3d67', outer: '#ffffff', inner: '#ffffff', logo: true, frame: '' }, WHITE = { dot: 'dots', corner: 'square', fg: '#000000', bg: '#ffffff', outer: '#000000', inner: '#000000', logo: true, frame: 'Scan Me' };
+    ok(await sty(NAVY) === SHORT && await svgOf(NAVY) === SHORT, 'Peak style, navy (white round dots, square corners, the mountain): the PNG and the SVG read back as the link');
+    ok(await sty(WHITE) === SHORT && await svgOf(WHITE) === SHORT, 'Peak style, white (black round dots, the mountain, “Scan Me”): PNG and SVG read back');
+    ok(await sty({ dot: 'rounded', corner: 'rounded', fg: '#1f3d67', bg: '#ffffff', outer: '#1f3d67', inner: '#0b2340', logo: true }) === SHORT && await sty({ dot: 'squares', corner: 'circle', fg: '#000000', bg: '#f5f5f0', outer: '#1f3d67', inner: '#000000', logo: false }) === SHORT, 'rounded dots with rounded corners, and squares with circle corners: both read back');
+    await js(`document.querySelector('[data-preset="navy"]').click()`); await sleep(200);
+    ok(await js(`document.getElementById('qrdot').value==='dots'&&document.getElementById('qrcorner').value==='square'&&document.getElementById('qrlogo').checked&&/Light on dark/.test(document.querySelector('#design .msg.warn').textContent)&&!document.getElementById('dlpng').disabled`), 'the Peak style, navy button: round dots, square corners, the mountain; a note about light on dark; downloads on');
+    ok(readBack(await js(`document.getElementById('qrprev').toDataURL('image/png')`)) === SHORT, 'and its preview reads back as the link'); await shot('qr-peak-style-navy.png');
+    await js(`document.querySelector('[data-preset="white"]').click()`); await sleep(200);
     await js(`(()=>{const i=document.querySelector('#design input[data-k="fg"]');i.value='#cccccc';i.dispatchEvent(new Event('input'));return 1})()`); await sleep(150);
     ok(await js(`document.getElementById('dlpng').disabled&&document.getElementById('dlsvg').disabled&&/too close/.test(document.querySelector('#design .msg.bad').textContent)`), 'pale squares: the downloads are off and it says why');
     await js(`(()=>{const i=document.querySelector('#design input[data-k="fg"]');i.value='#1f3d67';i.dispatchEvent(new Event('input'));return 1})()`); await sleep(150);
@@ -4969,9 +5005,14 @@ try {
     await js(`window.confirm=()=>true;document.getElementById('pausebtn').click()`); await waitFor(`!!document.getElementById('resumebtn')`, 'paused on the page');
     ok((await go(NEWID, IPH)).status === 404, 'Pause on the page: the code shows “This code isn’t active”');
     await js(`location.hash='#c/qrcg-90000003'`); await waitFor(`!!document.getElementById('makeours')`, 'a printed code');
-    ok(await js(`/Printed with QRCG/.test(document.querySelector('main').textContent)&&/qrco\\.de\\/ghi789/.test(document.getElementById('shortlink').textContent)&&!document.getElementById('design')`), 'a printed code’s page: Printed with QRCG, its qrco.de link, Make our version (no downloads until it is ours)');
+    ok(await js(`/Printed with QRCG/.test(document.querySelector('main').textContent)&&/qrco\\.de\\/ghi789/.test(document.getElementById('shortlink').textContent)&&!document.getElementById('design')&&/Not fetched yet/.test(document.getElementById('qrcgimg').textContent)`), 'a printed code’s page: Printed with QRCG, its qrco.de link, Make our version (no downloads of ours until it is ours)');
     await js(`document.getElementById('makeours').click()`); await waitFor(`/^#c\\/[a-z0-9]{6}$/.test(location.hash)&&!!document.getElementById('qrprev')`, 'our version made');
-    ok(await js(`/Replaces a QRCG code/.test(document.querySelector('main').textContent)`), 'Make our version on the page: our code, marked as replacing the QRCG one');
+    ok(await js(`/Replaces a QRCG code/.test(document.querySelector('main').textContent)&&document.getElementById('qrdot').value==='dots'&&document.getElementById('qrlogo').checked`), 'Make our version on the page: our code, marked as replacing the QRCG one, in Peak style (that one had no look of its own)');
+    await js(`location.hash='#c/qrcg-90000001'`); await waitFor(`!!document.getElementById('qrcgimg')&&!!document.querySelector('#qrcgimg img')`, 'QRCG image card');
+    ok(await jsUntil(`(()=>{const i=document.querySelector('#qrcgimg img');return i.complete&&i.naturalWidth>100&&/dl=1/.test(document.getElementById('dlqrcg').href)})()`), 'a printed code’s page shows QRCG’s image, with Download QRCG’s image');
+    await shot('qr-qrcg-image.png');
+    await js(`location.hash='#'`); await waitFor(`!!document.querySelector('#list .row img.thumb')`, 'the list with a thumbnail');
+    ok(true, 'the list shows QRCG’s image on a printed code’s row');
     await shot('qr-code-desktop-ourversion.png');
     /* a seller without QR: the home screen has the desk only, and the QR page says so */
     await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);

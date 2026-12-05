@@ -19,7 +19,21 @@ require_once __DIR__ . '/qr-lib.php';
 
 const APPS_KNOWN = ['qr', 'emails', 'posts'];
 const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/'];
-const QR_ACTIONS = ['qrlist', 'qrone', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom'];
+const QR_ACTIONS = ['qrlist', 'qrone', 'qrimg', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom', 'qrstyle'];
+/* a code's look (5 Dec later, Matthew: "Are we able to get the QR images like it has on QRCG"): the dots, the corner markers, their colours,
+   the Peak mountain and the words under it. Peak style (round dots, square corners, the mountain) is what Make our version falls back on. */
+const QR_PEAK_STYLE = ['dot' => 'dots', 'corner' => 'square', 'fg' => '#000000', 'bg' => '#ffffff', 'outer' => '#000000', 'inner' => '#000000', 'logo' => true, 'frame' => '', 'frameColor' => ''];
+function qrStyleClean($s): array {
+    if (!is_array($s)) return [];
+    $c = fn($v) => preg_match('/^#[0-9a-f]{6}$/i', (string) $v) ? strtolower((string) $v) : '';
+    $o = ['dot' => in_array($s['dot'] ?? '', ['squares', 'dots', 'rounded'], true) ? $s['dot'] : 'dots', 'corner' => in_array($s['corner'] ?? '', ['square', 'rounded', 'circle'], true) ? $s['corner'] : 'square',
+        'fg' => $c($s['fg'] ?? '') ?: '#000000', 'bg' => $c($s['bg'] ?? '') ?: '#ffffff', 'logo' => !empty($s['logo']), 'frame' => clean($s['frame'] ?? '', 24), 'frameColor' => $c($s['frameColor'] ?? '')];
+    $o['outer'] = $c($s['outer'] ?? '') ?: $o['fg']; $o['inner'] = $c($s['inner'] ?? '') ?: $o['fg'];
+    return $o;
+}
+function qrLum(string $h): float { $v = array_map(function ($x) { $x = hexdec($x) / 255; return $x <= 0.03928 ? $x / 12.92 : (($x + 0.055) / 1.055) ** 2.4; }, str_split(substr($h, 1), 2)); return 0.2126 * $v[0] + 0.7152 * $v[1] + 0.0722 * $v[2]; }
+function qrContrast(string $a, string $b): float { $x = qrLum($a); $y = qrLum($b); return (max($x, $y) + 0.05) / (min($x, $y) + 0.05); }
+function qrImgFile(string $id): string { $d = qrDir() . '/img'; if (!is_dir($d)) { @mkdir($d, 0700, true); @chmod($d, 0700); } return $d . '/' . preg_replace('/[^a-z0-9-]/', '', $id) . '.png'; }
 
 /* a person's apps list (accounts.json, beside their code) */
 function appsOf(string $name): array {
@@ -73,7 +87,8 @@ function qrList(): array {
         $out[] = ['id' => $r['id'], 'src' => $r['src'], 'kind' => $r['kind'], 'title' => $r['title'], 'folder' => $r['folder'], 'url' => $r['url'], 'status' => $r['status'],
             'hidden' => (bool) $r['hidden'], 'created' => $r['created'], 'by' => $r['by'], 'short' => qrShort($r), 'link' => $r['link'],
             'total' => $r['src'] === 'ours' ? (int) $s['t'] : max((int) $r['qtotal'], (int) $s['t']), 'uniq' => $r['src'] === 'ours' ? (int) $s['u'] : max((int) $r['qunique'], (int) $s['u']),
-            'd7' => (int) $s['a'], 'd30' => (int) $s['b'], 'd90' => (int) $s['c'], 'last' => (string) $s['l']];
+            'd7' => (int) $s['a'], 'd30' => (int) $s['b'], 'd90' => (int) $s['c'], 'last' => (string) $s['l'],
+            'img' => (string) ($r['img'] ?? '') !== '', 'style' => (string) ($r['style'] ?? '') !== '' ? json_decode((string) $r['style'], true) : null];
     }
     return $out;
 }
@@ -83,6 +98,13 @@ function qrAction(string $action, bool $isPost, array $body, string $ME, string 
         $L = qrList(); $f = array_values(array_unique(array_filter(array_map(fn($x) => $x['folder'], array_filter($L, fn($x) => !$x['hidden'])), 'strlen'))); natcasesort($f);
         $imp = qrDb()->query("SELECT MAX(qfetched) FROM code WHERE src = 'qrcg'")->fetchColumn();
         return ['ok' => true, 'codes' => $L, 'folders' => array_values($f), 'base' => qrBase(), 'imported' => (string) $imp, 'canEdit' => $ME !== 'Claude Check'];
+    }
+    /* QRCG's own picture of a printed code (qrimport keeps it); ?dl=1 downloads it */
+    if ($action === 'qrimg') {
+        $r = qrRow((string) ($_GET['id'] ?? '')); $f = $r ? qrImgFile($r['id']) : ''; if (!$r || $r['img'] === '' || !is_file($f)) fail('No image for this code.', 404);
+        header('Content-Type: image/png'); header('Cache-Control: private, max-age=3600'); header('Content-Length: ' . filesize($f));
+        if (!empty($_GET['dl'])) header('Content-Disposition: attachment; filename="qrcg-' . preg_replace('/[^a-z0-9-]/', '', $r['id']) . '.png"');
+        readfile($f); exit;
     }
     if ($action === 'qrone') {
         $r = qrRow((string) ($_GET['id'] ?? $body['id'] ?? '')); if (!$r) fail('No such code.', 404);
@@ -134,6 +156,8 @@ function qrWrite(string $action, array $body, string $ME, int $now): array {
         $u = qrUrl($r['url']); if (isset($u['error'])) fail('QRCG’s destination for this code doesn’t work here: ' . $u['error']);
         $t = $r['title'] !== '' ? $r['title'] : (string) parse_url($u['url'], PHP_URL_HOST);
         $id = $make($t, $r['folder'], $u['url'], $r['id']);
+        $st = qrStyleClean((string) $r['style'] !== '' ? json_decode((string) $r['style'], true) : QR_PEAK_STYLE);   /* the printed code's look, or Peak style */
+        $db->prepare('UPDATE code SET style = ? WHERE id = ?')->execute([json_encode($st), $id]);
         $db->prepare('UPDATE code SET link = ?, updated_at = ? WHERE id = ?')->execute([$id, $now, $r['id']]);
         return ['id' => $id, 'short' => qrBase() . $id, 'warn' => $u['warn'], 'log' => [['t' => 'ourversion', 'id' => $id, 'from' => $r['id'], 'title' => $t, 'folder' => $r['folder'], 'url' => $u['url'], 'by' => $ME, 'at' => $now]]];
     }
@@ -142,6 +166,13 @@ function qrWrite(string $action, array $body, string $ME, int $now): array {
         $s = $action === 'qrpause' ? 'paused' : 'active'; if ($r['status'] === $s) return ['id' => $r['id'], 'log' => []];
         $db->prepare('UPDATE code SET status = ?, updated_at = ? WHERE id = ?')->execute([$s, $now, $r['id']]);
         return ['id' => $r['id'], 'log' => [['t' => $action === 'qrpause' ? 'pause' : 'resume', 'id' => $r['id'], 'by' => $ME, 'at' => $now]]];
+    }
+    if ($action === 'qrstyle') {   /* the look goes with the code, so everyone downloads the same one */
+        $st = qrStyleClean($body['style'] ?? null); if (!$st) fail('That look didn’t come through.');
+        foreach (['fg' => 'dots', 'outer' => 'corner rings', 'inner' => 'corner centres'] as $k => $w) if (qrContrast($st[$k], $st['bg']) < 4.5) fail("The $w and the background are too close, so it may not scan.");
+        $js = json_encode($st); if ((string) $r['style'] === $js) return ['id' => $r['id'], 'log' => []];
+        $db->prepare('UPDATE code SET style = ?, updated_at = ? WHERE id = ?')->execute([$js, $now, $r['id']]);
+        return ['id' => $r['id'], 'log' => [['t' => 'style', 'id' => $r['id'], 'style' => $st, 'by' => $ME, 'at' => $now]]];
     }
     if ($action === 'qredit') {
         $set = []; $warn = '';
@@ -162,7 +193,7 @@ function qrWrite(string $action, array $body, string $ME, int $now): array {
    A vCard (vcard_plus) or any code that isn't a web address keeps its title and folder only: no destination, and no contact details are
    ever read or kept (the pull never fetches them). */
 function qrImport(array $p, bool $dry = false): array {
-    $db = qrDb(); $now = time(); $n = ['codes' => 0, 'new' => 0, 'updated' => 0, 'byhand' => 0, 'days' => 0, 'skipped' => 0];
+    $db = qrDb(); $now = time(); $n = ['codes' => 0, 'new' => 0, 'updated' => 0, 'byhand' => 0, 'days' => 0, 'skipped' => 0, 'img' => 0, 'badimg' => 0];
     $ids = [];
     $db->exec('BEGIN IMMEDIATE');
     try {
@@ -184,6 +215,14 @@ function qrImport(array $p, bool $dry = false): array {
             } else {
                 $db->prepare("INSERT INTO code (title, folder, kind, url, short, created, qtotal, qunique, qstatus, qfetched, qrcg_id, id, src, status, created_at, by, updated_at)
                     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'qrcg', 'active', ?, 'QRCG import', ?)")->execute(array_merge($v, [$qid, $id, $now, $now])); $n['new']++;
+            }
+            /* 5 Dec later: QRCG's look (already put in our terms by qr-import.mjs) and QRCG's own picture, a PNG; an import without the
+               picture keeps the one already here */
+            if (isset($c['style'])) { $st = qrStyleClean($c['style']); $db->prepare('UPDATE code SET style = ? WHERE id = ?')->execute([$st ? json_encode($st) : '', $id]); }
+            if (!empty($c['img']) && !$dry) {
+                $png = base64_decode((string) $c['img'], true);
+                if ($png === false || strlen($png) < 100 || strlen($png) > 400000 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n") $n['badimg']++;
+                else { $f = qrImgFile($id); $t = $f . '.tmp'; if (file_put_contents($t, $png) !== false && rename($t, $f)) { $db->prepare('UPDATE code SET img = ? WHERE id = ?')->execute([substr(sha1($png), 0, 16), $id]); $n['img']++; } }
             }
         }
         $ins = $db->prepare('INSERT INTO qrcg_day (id, date, total, uniq) VALUES (?, ?, ?, ?) ON CONFLICT (id, date) DO UPDATE SET total = excluded.total, uniq = excluded.uniq');

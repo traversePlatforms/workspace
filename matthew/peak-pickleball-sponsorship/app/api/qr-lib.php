@@ -43,6 +43,13 @@ function qrDb(): PDO {
         CREATE TABLE IF NOT EXISTS qrcg_day (id TEXT NOT NULL, date TEXT NOT NULL, total INTEGER NOT NULL DEFAULT 0, uniq INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (id, date));
         CREATE TABLE IF NOT EXISTS seen (date TEXT NOT NULL, id TEXT NOT NULL, h TEXT NOT NULL, PRIMARY KEY (date, id, h));
         CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);');
+    /* 5 Dec later: each code's look (style, JSON) and QRCG's own picture of a printed code (img = a short hash of the file in img/) */
+    if ((int) $db->query('PRAGMA user_version')->fetchColumn() < 2) {
+        $cols = array_column($db->query('PRAGMA table_info(code)')->fetchAll(), 'name');
+        if (!in_array('style', $cols, true)) $db->exec("ALTER TABLE code ADD COLUMN style TEXT NOT NULL DEFAULT ''");
+        if (!in_array('img', $cols, true)) $db->exec("ALTER TABLE code ADD COLUMN img TEXT NOT NULL DEFAULT ''");
+        $db->exec('PRAGMA user_version = 2');
+    }
     return $db;
 }
 /* the code alphabet: no lookalikes (no 0 o 1 l i), lower case only; a code is read in lower case, so a capital typed by hand still works */
