@@ -31,6 +31,8 @@ cd "$TOOLS" || exit 1
 "$NODE" meta-pull.mjs >> "$RUNLOG" 2>&1; me=$?
 # Google Business Profile (gbp-pull.mjs: fetched on the server, stored here). Same rule as Meta: logged as gbp=fail, never stops the run.
 "$NODE" gbp-pull.mjs >> "$RUNLOG" 2>&1; gb=$?
+# Peak's QR codes (qr-pull.mjs: QRCG by Bitly, GET only, key in ~/.ssh/peak-qr-key.txt; 5 Dec 2026). Same rule: logged as qr=fail, never stops the run.
+"$NODE" qr-pull.mjs >> "$RUNLOG" 2>&1; qr=$?
 # Golden Ring 2027 ad proof of concept (golden-ring-ad.mjs: Meta campaign day rows + the public registered-player count). Logged only.
 "$NODE" golden-ring-ad.mjs >> "$RUNLOG" 2>&1 || echo "golden ring tracker failed" >> "$RUNLOG"
 im=0
@@ -40,8 +42,8 @@ secs=$(( $(date +%s) - start ))
 members=$(grep -o '^cr members [0-9]*' "$RUNLOG" | tail -1 | awk '{print $3}')
 patchrows=$(grep -o 'store rows [0-9]*' "$RUNLOG" | tail -1 | awk '{print $3}')
 if [ $cr -eq 0 ] && [ $pa -eq 0 ] && [ $im -eq 0 ]; then
-  echo "$(date -Is) OK day=$DAY courtreserve=ok members=${members:-?} patch=ok patch_rows=${patchrows:-?} meta=$([ $me -eq 0 ] && echo ok || echo "fail($me)") gbp=$([ $gb -eq 0 ] && echo ok || echo "fail($gb)") impact=ok secs=$secs" >> "$LOG"
+  echo "$(date -Is) OK day=$DAY courtreserve=ok members=${members:-?} patch=ok patch_rows=${patchrows:-?} meta=$([ $me -eq 0 ] && echo ok || echo "fail($me)") gbp=$([ $gb -eq 0 ] && echo ok || echo "fail($gb)") qr=$([ $qr -eq 0 ] && echo ok || echo "fail($qr)") impact=ok secs=$secs" >> "$LOG"
   exit 0
 fi
-echo "$(date -Is) FAIL day=$DAY courtreserve=$cr patch=$pa meta=$me gbp=$gb impact=$im secs=$secs see $RUNLOG" >> "$LOG"
+echo "$(date -Is) FAIL day=$DAY courtreserve=$cr patch=$pa meta=$me gbp=$gb qr=$qr impact=$im secs=$secs see $RUNLOG" >> "$LOG"
 exit 1

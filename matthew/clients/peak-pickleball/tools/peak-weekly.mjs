@@ -59,6 +59,33 @@ const google = [
 ];
 const allRev = rv.length, allAvg = avgStars(rv), allReplied = rv.filter((r) => r.replied).length;
 
+// ---- QR codes (5 Dec 2026, Matthew: "add it to our weekly analytics"): QRCG by Bitly, read nightly by qr-pull.mjs; same weeks as the club ----
+const qc = readStore('qr/codes'), qd = readStore('qr/daily'), qById = Object.fromEntries(qc.map((c) => [c.id, c]));
+const qIn = (a, b) => qd.filter((r) => inR(r.date, a, b));
+const qNorm = (f) => {   // the average of each 7-day week in the normal range (a count of different codes can't be split by weeks)
+  const xs = []; for (let a = NORM.from; addDays(a, 6) <= NORM.to; a = addDays(a, 7)) xs.push(f(qIn(a, addDays(a, 6)), { from: a, to: addDays(a, 6) }));
+  return xs.length ? Math.round(10 * xs.reduce((s, v) => s + v, 0) / xs.length) / 10 : null; };
+const qRow = (key, label, f, better = 'up') => ({ key, label, unit: 'n', better, this: f(qIn(RW.from, RW.to), RW), w0: f(qIn(G0.from, G0.to), G0),
+  normal: qNorm(f), lastYear: qd.length && qd.some((r) => r.date <= RLY.to) ? f(qIn(RLY.from, RLY.to), RLY) : null });
+const qSum = (xs, k = 'total') => xs.reduce((a, r) => a + (r[k] || 0), 0);
+const qr = [
+  qRow('qScans', 'QR code scans', (xs) => qSum(xs)),
+  qRow('qUnique', 'Unique QR scans', (xs) => qSum(xs, 'unique')),
+  qRow('qCodes', 'Codes scanned at least once', (xs) => new Set(xs.map((r) => r.id)).size),
+  qRow('qSponsor', 'Scans of sponsor codes', (xs) => qSum(xs.filter((r) => (qById[r.id] || {}).folder === 'Sponsors'))),
+  qRow('qNew', 'New codes made', (xs, w) => qc.filter((c) => inR(c.created, w.from, w.to)).length, ''),
+];
+function qrBlock() {
+  if (!qc.length) return '';
+  const wk = qIn(RW.from, RW.to), per = {}; for (const r of wk) per[r.id] = (per[r.id] || 0) + r.total;
+  const top = Object.entries(per).sort((a, b) => b[1] - a[1]).slice(0, 5)
+    .map(([id, n]) => `<div class="mrow c6"><span class="m">${esc((qById[id] || {}).title || 'Untitled code')}${(qById[id] || {}).folder ? ' <small>(' + esc(qById[id].folder) + ')</small>' : ''}</span><span class="n this">${n}</span></div>`).join('');
+  const never = qc.filter((c) => !c.total).length;
+  return `<div class="sec"><h2>QR codes</h2><div class="card">${head}${qr.map(rowH).join('')}</div>
+${top ? `<div class="card"><div class="mrow c6 th"><span>Most scanned this week</span><span class="n">Scans</span></div>${top}</div>` : ''}
+<p class="note">${qc.length} live codes, ${qSum(qc).toLocaleString('en-US')} scans since the first one (${esc(shortDay(qd.map((r) => r.date).sort()[0] || START))}); ${never} have never been scanned. Counted by QRCG by Bitly, read nightly (tools/qr-pull.mjs).</p></div>`;
+}
+
 // ---- sections ---------------------------------------------------------------------------------------------------------------------------
 const SECTIONS = [
   ['Members and dues', ['payingDues', 'listActive', 'listSuspended', 'newMembers', 'lapsed', 'duesCollected', 'ret30', 'ret60', 'ret90', 'starterUpgrade90', 'winBack90']],
@@ -107,6 +134,7 @@ ${seasonal}${notFinal}
 ${SECTIONS.map(([t, keys]) => `<div class="sec"><h2>${esc(t)}</h2><div class="card">${head}${keys.map((k) => byKey[k]).filter(Boolean).map(rowH).join('')}</div></div>`).join('\n')}
 <div class="sec"><h2>Google listing</h2><div class="card">${head}${google.map(rowH).join('')}</div>
 <p class="note">Views, calls, website clicks and directions are for ${esc(shortDay(GW.from))} to ${esc(shortDay(GW.to))}: Google finishes its counts about 3 days late, so they run one week behind the rest. Reviews are this week. All time: ${allRev} reviews, ${allAvg}★ average, Peak has replied to ${allReplied}.</p></div>
+${qrBlock()}
 ${grBlock()}
 ${(T.notAvailable || []).length ? `<div class="sec"><h2>Not in this report yet</h2><div class="card">${T.notAvailable.map((n) => `<div class="mrow c6"><span class="m">${esc(n.label)}</span><span class="txt">${esc(n.why)}</span></div>`).join('')}</div></div>` : ''}
 <div class="sec defs"><h2>How each number is counted</h2><ul>${defs}<li><b>Google listing:</b> Google Business Profile API, read nightly (tools/gbp-pull.mjs). Reviews are stored as stars, dates and replied yes/no, no names.</li></ul></div>
