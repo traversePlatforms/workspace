@@ -147,6 +147,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
   /* who is signed in (2026-11-16): admin = Matthew, every client; client = a client's own approver, only the clients on its account; editor = drafts only */
   function approver() { return !!D.me && (D.me.role === 'admin' || D.me.role === 'client'); }
   function scoped() { return !!D.me && !!D.me.clients; }
+  function viewer() { return !!D.me && D.me.role === 'viewer'; }   /* 2026-12-05: looks only (the Peak home screen's view-only sign-in) */
   function home() { return scoped() && D.me.clients.length === 1 ? D.me.clients[0] : ''; }   /* a one-client sign-in lives on that client's calendar */
   function api(action, body, query) {
     var url = API + '?action=' + action + (query || ''), o = { credentials: 'same-origin', headers: {} };
@@ -192,7 +193,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
      you can edit yourself) and answers how-to questions; approving stays your own tap. Your own chats; Matthew's sign-in sees everyone's. */
   var jvOn = false;
   function jvMount() {
-    if (jvOn || !window.JVChat || !D.me) return; jvOn = true;
+    if (jvOn || !window.JVChat || !D.me || viewer()) return; jvOn = true;   /* the chat makes changes: none for a viewer */
     JVChat.mount({ call: function (a, b) { return api(a, b).catch(function (e) { return { ok: false, error: e.message }; }); },
       fileUrl: function (id, n) { return API + '?action=jvfile&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); },
       me: function () { return D.me ? D.me.name : ''; }, seenKey: 'postcal.jvSeen', offsetPhone: 86,   /* 29 Nov: on a phone the button sat on the Save bar's Save button */
@@ -204,7 +205,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     if (scoped() && D.me.clients.indexOf(cid) < 0) cid = home();   /* a client sign-in never asks for another client (a remembered one from Matthew's use of this phone, say) */
     return api('data', null, cid ? '&client=' + encodeURIComponent(cid) : '').then(function (j) {
       D.me = j.me; D.clients = j.clients; D.statuses = j.statuses; D.pages = j.pages; D.client = j.client || null; D.posts = j.posts || []; D.slots = j.slots || []; D.counts = j.counts || null; D.video = j.video || null;
-      $('who').textContent = j.me.name + (approver() ? '' : ' (drafts only)');
+      if (viewer()) $('who').innerHTML = esc(j.me.name) + ' <span class="pill" id="viewonly">View only</span>'; else $('who').textContent = j.me.name + (approver() ? '' : ' (drafts only)');
       if (D.client) store('postcal.client', D.client);
       render(); jvMount();
     });
@@ -246,7 +247,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
       h += '<hr><button data-c="">All clients (counts)</button>';
     }
     if (D.me.role === 'admin') h += '<button data-a="clients">Manage clients</button>';
-    else if (scoped() && cur()) h += '<button data-a="days">Posting days</button>';
+    else if (scoped() && cur() && !viewer()) h += '<button data-a="days">Posting days</button>';
     h += '<button data-a="look">Look: ' + ({ light: 'Light', dark: 'Dark' }[store('sixfold.theme')] || 'Auto') + '</button><button data-a="out">Sign out</button>';
     $('mbox').innerHTML = h; $('menu').hidden = false;
   });
@@ -289,7 +290,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
       + (c.li ? ' &middot; LinkedIn: ' + (c.li.state === 'ok' ? esc(c.li.org_name) : c.li.state === 'reconnect' ? 'needs reconnecting' : c.li.state === 'pick' ? 'pick the Page' : 'not connected') : '');
     var h = (home() ? '' : '<button class="backlink" id="toall">&#8249; All clients</button>') + '<section class="band"><h1><i class="dot" style="background:' + esc(c.color) + '"></i>' + esc(c.name) + (c.archived ? ' <span class="pill">archived</span>' : '') + '</h1><div class="where">' + where + '</div>'
       + (c.rules ? '<details class="rules"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>' : '')
-      + (c.archived ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button>' + (scoped() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + '</div>') + '</section>';
+      + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button>' + (scoped() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + '</div>') + '</section>';
     var att = [], up = [], uns = [], pub = [];
     D.posts.forEach(function (p) {
       var st = statusOf(p);
@@ -307,7 +308,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     items.forEach(function (it) {
       var k = weekOf(it.at); if (k !== wk) { wk = k; h += '<div class="week">' + weekLabel(k) + '</div>'; }
       if (it.p) h += card(it.p);
-      else h += '<div class="open"><span>Open: ' + esc(when(it.at)) + (it.s.type === 'photoset' ? ' (photo set)' : '') + '</span>' + (c.archived ? '' : '<button class="btn small ghost" data-slot="' + it.at + '" data-type="' + esc(it.s.type) + '">+ Add</button>') + '</div>';
+      else h += '<div class="open"><span>Open: ' + esc(when(it.at)) + (it.s.type === 'photoset' ? ' (photo set)' : '') + '</span>' + (c.archived || viewer() ? '' : '<button class="btn small ghost" data-slot="' + it.at + '" data-type="' + esc(it.s.type) + '">+ Add</button>') + '</div>';
     });
     if (!items.length) h += '<p class="empty">Nothing coming up.</p>';
     if (uns.length) h += '<h2>Not scheduled yet</h2>' + uns.map(card).join('');
@@ -344,7 +345,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     if (history.state && history.state.pc && (history.state.post || history.state.sheet)) { history.back(); return; }   /* popstate closes it */
     hideSheet(); load(D.client).catch(function () {});
   }
-  function canEdit(p) { return ['draft', 'approved', 'changes'].indexOf(p.status) >= 0; }
+  function canEdit(p) { return !viewer() && ['draft', 'approved', 'changes'].indexOf(p.status) >= 0; }
   function drawPost() {
     var c = cur(), p = W, admin = approver(), st = statusOf(P), ed = canEdit(P);   /* admin here = may approve: Matthew, or the client's own approver */
     var h = '<div class="sheethead"><button class="btn small ghost" id="back" aria-label="Back">&#8592; Back</button><b>' + esc(c.name) + ' &middot; ' + (p.type === 'photoset' ? 'Photo set' : 'Post') + '</b><span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span></div><div class="sheetbody">';
@@ -363,7 +364,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     if (P.status === 'draft' && !orq) {
       if (P.problems.length) h += '<div class="bad"><b>Before it can be approved:</b><ul>' + P.problems.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
       else if (admin) h += '<div class="box"><button class="btn flag wide" id="approve">Approve for ' + esc(when(P.at)) + '</button><p class="empty" style="margin-top:8px">Goes to ' + P.targets.map(tLabel).join(' and ') + ' as shown in the preview below. Nothing else is approved by this tap.</p></div>';
-      else h += '<div class="box empty">Ready for an approver to look at. This sign-in cannot approve.</div>';
+      else h += '<div class="box empty">' + (viewer() ? 'Waiting for an approver. View only: this sign-in can look, not change.' : 'Ready for an approver to look at. This sign-in cannot approve.') + '</div>';
     }
     /* the fields */
     var dis = ed ? '' : ' disabled';

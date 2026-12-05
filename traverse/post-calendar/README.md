@@ -49,6 +49,16 @@ Matthew's approval calendar for the clients' Facebook and Instagram posts, with 
   upload percentage, then "Converting/Preparing the video...". Host limits: upload_max_filesize and post_max_size 256 MB (a 90 s 1080p phone
   clip is about 90 MB). Page note: "Phone videos: record in 1080p, under 90 seconds."
 
+- **View only (5 Dec 2026 night, Matthew: "remove the coming soon, let them have view and read only access to the post and emails"):** role
+  `viewer` (`addaccount "Name" viewer --clients id`) sees its clients' calendar, posts, pictures and statuses; every write answers 403 before
+  anything is read, kept or sent (approve, request changes, edit, upload, posting days, cards, notices, Meta, LinkedIn, the chat, anything);
+  every other client answers 404 as for a client sign-in. The page shows "View only" by the name and no button that changes anything.
+  **The Peak home screen's handoff:** the Peak people with Posts on their home screen (Tyler, Cammie, Brandon Long, Nneka) tap the tile and land
+  here as a viewer of the **peak** client, no code: the Peak desk signs a 60-second, one-use handoff (`peak-handoff/handoff.key` beside
+  public_html, 0600) and posts it to `api/cal.php?action=handoff`; `pcHandoffTake` (lib.php) checks it (app posts, role viewer, scope peak,
+  unexpired, never used; used ones in `post-calendar-data/handoff-used.json`) and makes a 12-hour viewer session (no account, no code).
+  Anything else is refused and changes nothing.
+
 ## LinkedIn (Surge only, built 18 Nov 2026)
 
 Matthew, 18 Nov: "I want this connected to my posts app under the surge section. We are going to schedule posts similiar to how we do with
@@ -158,9 +168,9 @@ blocks its approval; `pc.mjs requests` (or `php runner.php requests` on the serv
 - `bash traverse/post-calendar/tools/deploy.sh` (backup to `~/upload-backups/before-postcal-<stamp>.tgz`, rename-into-place, md5 of every
   file); `--check` compares with live and sends nothing. `tools/token.sh compare|push` handles the token without printing it.
 - `node traverse/post-calendar/test/pc-test.mjs`: API and runner against a local stand-in for graph.facebook.com (nothing reaches Meta):
-  440 checks on 30 Nov (336 on 19 Nov), LinkedIn against a local stand-in for linkedin.com included (the client sign-in and phone-video sections need ffmpeg +
+  465 checks on 5 Dec (440 on 30 Nov, 336 on 19 Nov), LinkedIn against a local stand-in for linkedin.com included (the client sign-in and phone-video sections need ffmpeg +
   ffprobe on PATH, else the video part is skipped).
-  `node traverse/post-calendar/test/pc-ui-test.mjs [shots-folder]`: the page in headless Chrome at phone size, 98 checks on 30 Nov (87 on 19 Nov) (Change photo and request photos included; 68 on 18 Nov).
+  `node traverse/post-calendar/test/pc-ui-test.mjs [shots-folder]`: the page in headless Chrome at phone size, 102 checks on 5 Dec (98 on 30 Nov) (87 on 19 Nov) (Change photo and request photos included; 68 on 18 Nov).
 - The old runner (`sixfold-tools/social-queue.php`, queue `sixfold-private/social-queue.json`) is folded in with `php runner.php
   migrate-queue <file>`: approvals kept; the new runner leaves migrated posts alone until the old queue file is retired.
 

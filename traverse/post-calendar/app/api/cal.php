@@ -16,11 +16,34 @@ function fail(string $m, int $code = 400): void { http_response_code($code); out
 $action = (string) ($_GET['action'] ?? '');
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $multipart = $isPost && stripos((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data') === 0;
+$cookiePath = '/' . PC_PUBLIC . '/';
+/* ---- the Peak home screen's handoff (2026-12-05 night, Matthew: "let them have view and read only access to the post and emails"): a plain
+   form POST from the Peak home page with a one-use, 60-second handoff signed by the Peak desk (lib.php pcHandoffTake). A good one becomes a
+   viewer session on the Peak client only (12 hours) and opens the page; anything else changes nothing. No X-PC header here: a form can't
+   send one, and the handoff itself is the proof. */
+if ($action === 'handoff') {
+    header('Content-Type: text/html; charset=utf-8'); header('Referrer-Policy: no-referrer');
+    $page = function (int $code, string $msg): void {
+        http_response_code($code);
+        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Posts</title>'
+            . '<body style="font:16px/1.5 system-ui,sans-serif;max-width:32em;margin:15vh auto;padding:0 20px"><h1 style="font-size:20px">Posts</h1><p>' . htmlspecialchars($msg) . '</p>'
+            . '<p><a href="https://traverseplatforms.com/peak-desk-28d38d/home/">Back to the Peak home screen</a></p></body>'; exit;
+    };
+    if (!$isPost) $page(405, 'Open this from the Peak home screen.');
+    $name = pcHandoffTake((string) ($_POST['h'] ?? ''));
+    if ($name === null || !isset(pcState()['clients'][PC_HANDOFF_CLIENT])) $page(403, 'This link has run out or was already used. Go back to the Peak home screen and tap Posts again.');
+    $now = time(); $tok = bin2hex(random_bytes(24));
+    pcJedit('sessions.json', function (&$ses) use ($now, $tok, $name) {
+        foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 365 * 86400 || (($s['role'] ?? '') === 'viewer' && !empty($s['handoff']) && ($s['at'] ?? 0) < $now - PC_HANDOFF_HOURS * 3600)) unset($ses[$k]);
+        $ses[hash('sha256', $tok)] = ['name' => $name, 'role' => 'viewer', 'clients' => [PC_HANDOFF_CLIENT], 'at' => $now, 'handoff' => 'peak-home']; }, 0600);
+    setcookie('postcal', $tok, ['expires' => $now + PC_HANDOFF_HOURS * 3600, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+    pcEvent(['t' => 'signin', 'by' => $name, 'what' => 'view only, from the Peak home screen']);
+    header('Cache-Control: no-store'); header('Location: ' . $cookiePath, true, 303); exit;
+}
 $body = $isPost && !$multipart ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : ($multipart ? $_POST : []);
 if ($isPost && ($_SERVER['HTTP_X_PC'] ?? '') !== '1') fail('Bad request.');
 
 /* ---- sign-in ---- */
-$cookiePath = '/' . PC_PUBLIC . '/';
 if ($action === 'signin') {
     if (!$isPost) fail('POST required', 405);
     $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $now = time();
@@ -49,8 +72,10 @@ if (isset($me['acct'])) {   /* sessions since 2026-11-16 point at their account:
     $me = ['name' => (string) $a['name'], 'role' => (string) $a['role'], 'clients' => $a['clients'] ?? null] + $me;
 }
 $ROLE = (string) ($me['role'] ?? ''); if (!in_array($ROLE, PC_ROLES, true)) fail('Signed out.', 401);
-$ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client';
-$SCOPE = $ROLE === 'client' ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client sign-in with none sees nothing */
+/* a handoff viewer session (2026-12-05 night) lasts PC_HANDOFF_HOURS from the tap on the Peak home screen, then the tile is tapped again */
+if ($ROLE === 'viewer' && !empty($me['handoff']) && (int) ($me['at'] ?? 0) < time() - PC_HANDOFF_HOURS * 3600) { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); fail('Signed out.', 401); }
+$ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client'; $VIEWER = $ROLE === 'viewer';
+$SCOPE = $ROLE === 'client' || $VIEWER ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client or viewer sign-in with none sees nothing */
 $MEVIEW = ['name' => $ME, 'role' => $ROLE] + ($SCOPE !== null ? ['clients' => $SCOPE] : []);
 if ($action === 'signout') { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); setcookie('postcal', '', ['expires' => 1, 'path' => $cookiePath]); out(['ok' => true]); }
 function needAdmin(): void { global $ADMIN; if (!$ADMIN) fail('Only Matthew\'s sign-in can do that.', 403); }
@@ -71,6 +96,7 @@ if ($action === 'me') out(['ok' => true] + $MEVIEW);
    admin sign-in sees everyone's. Each message records the account it came from (its key, role and clients), so the J.A.R.V.I.S. session can
    change only what that account may change (jv-tools/jv.php posts act). */
 if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
+    if ($VIEWER) fail('This sign-in is view only.', 403);   /* the chat makes changes, so a viewer has none (2026-12-05) */
     $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('JV_LIB') : '';
     $libDir = dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php'));
     require_once ($e !== '' ? $e : (is_file($libDir . '/jv-lib.php') ? $libDir . '/jv-lib.php' : dirname(__DIR__, 4) . '/shared/jv-chat/jv-lib.php'));
@@ -116,6 +142,9 @@ if ($action === 'reqphoto') {
 }
 
 if (!$isPost) fail('POST required', 405);
+/* a viewer only looks (2026-12-05 night, Matthew: "view and read only access"): every write is refused here, before anything is read, kept or
+   sent: approve, request changes, edit, upload (no file is kept), posting days, Meta and LinkedIn, anything */
+if ($VIEWER) fail('This sign-in is view only.', 403);
 $id = (string) ($body['id'] ?? '');
 
 /* ---- posts: fields a draft can change; anything that changes what was approved drops the approval ---- */

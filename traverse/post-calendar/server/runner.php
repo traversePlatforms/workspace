@@ -38,9 +38,9 @@ $say = function (string $m) { @file_put_contents(pcDir() . '/runner.log', date('
 if ($cmd === 'addaccount') {
     [$name, $role] = [$args[1] ?? '', $args[2] ?? 'admin'];
     $ci = array_search('--clients', $args, true); $clients = $ci !== false ? array_values(array_filter(array_map('trim', explode(',', (string) ($args[$ci + 1] ?? ''))))) : [];
-    $usage = "usage: php runner.php addaccount \"Name\" admin|editor|client [--clients id1,id2] [--code-only]\n  (client: --clients is required; that sign-in sees and approves only those clients)\n";
+    $usage = "usage: php runner.php addaccount \"Name\" admin|editor|client|viewer [--clients id1,id2] [--code-only]\n  (client: --clients is required; that sign-in sees and approves only those clients)\n  (viewer: --clients is required; that sign-in only looks at those clients)\n";
     if ($name === '' || !in_array($role, PC_ROLES, true)) { fwrite(STDERR, $usage); exit(1); }
-    if ($role === 'client') {
+    if ($role === 'client' || $role === 'viewer') {
         $S = pcState(); $bad = array_filter($clients, fn($c) => !isset($S['clients'][$c]));
         if (!$clients || $bad) { fwrite(STDERR, ($bad ? 'no such client: ' . implode(', ', $bad) . "\n" : '') . $usage); exit(1); }
     } elseif ($clients) { fwrite(STDERR, "--clients is only for a client sign-in\n" . $usage); exit(1); }

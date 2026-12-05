@@ -1169,6 +1169,79 @@ console.log('review 29 Nov: the state file is never emptied, a failed post email
   ok((await A.call('data', null, '&client=sixfold')).ok && (await E.call('data', null, '&client=sixfold')).ok, 'and the other sign-ins are still signed in');
 }
 
+/* ---- view only, and the Peak home screen's handoff (2026-12-05 night, Matthew: "remove the coming soon, let them have view and read only
+   access to the post and emails", "I just wanna keep it simple"): a viewer sees its client's calendar, posts, pictures and statuses; every
+   write is 403; every other client 404; a handoff signed by the Peak desk (key beside public_html) opens it once, for 60 seconds, Peak only ---- */
+console.log('view only and the Peak handoff (2026-12-05)');
+{
+  const { createHmac, randomBytes } = await import('node:crypto'); const DATA = join(SITE, 'post-calendar-data');
+  r = await A.call('clientarchive', { id: 'peak-pickleball', archived: true });
+  r = await A.call('client', { name: 'Peak', color: '#1f3d67', conn: 'pipeline', page_id: '555000', ig_id: '777000', slots: [{ d: 3, t: '12:00', type: 'single' }] });
+  ok(r.ok && r.client.id === 'peak', 'a client with the id "peak" (the live Peak client) for these checks');
+  const PK = await mk('peak', { fb: 'Peak viewer words', ig: 'Peak ig', targets: ['fb', 'ig'], date: '2028-02-02', time: '12:00' });
+  const PK2 = await mk('peak', { fb: 'Peak approved', targets: ['fb'], date: '2028-02-03', time: '12:00' }); await A.call('approve', { id: PK2 });
+  await A.call('request', { id: PK, text: 'Peak request text' });
+  const SX = await mk('sixfold', { fb: 'Sixfold words for the viewer test', targets: ['fb'], date: '2028-02-04', time: '12:00' });
+  mkdirSync(join(SITE, 'peak-handoff'), { recursive: true }); const KEY = randomBytes(32).toString('hex'); writeFileSync(join(SITE, 'peak-handoff', 'handoff.key'), KEY, { mode: 0o600 });
+  const b64 = (b) => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const now = () => Math.floor(Date.now() / 1000);
+  const tok = (over = {}, key = KEY) => { const p = b64(JSON.stringify({ v: 1, app: 'posts', name: 'Tyler Test', role: 'viewer', scope: 'peak', iat: now(), exp: now() + 60, n: randomBytes(16).toString('hex'), ...over })); return p + '.' + b64(createHmac('sha256', key).update('peak-handoff|' + p).digest()); };
+  const sesN = () => Object.keys(JSON.parse(readFileSync(join(DATA, 'sessions.json'), 'utf8'))).length;
+  const hand = async (h, method = 'POST') => { const r = await fetch(ORIGIN + '/' + PUB + '/api/cal.php?action=handoff', method === 'POST' ? { method, body: new URLSearchParams({ h }), redirect: 'manual' } : { redirect: 'manual' });
+    const sc = r.headers.get('set-cookie') || ''; return { status: r.status, loc: r.headers.get('location') || '', cookie: /postcal=/.test(sc) ? sc.split(';')[0] : '', text: await r.text() }; };
+  const s0 = sesN();
+  const bad = [];
+  for (const [what, h] of [['tampered', tok().slice(0, -2) + 'AA'], ['another key', tok({}, 'f'.repeat(64))], ['expired', tok({ iat: now() - 120, exp: now() - 1 })], ['too long', tok({ exp: now() + 3600 })],
+    ['role client', tok({ role: 'client' })], ['role admin', tok({ role: 'admin' })], ['scope sixfold', tok({ scope: 'sixfold' })], ['app emails', tok({ app: 'emails' })], ['no name', tok({ name: '' })], ['empty', ''], ['junk', 'abc.def']]) {
+    const x = await hand(h); if (x.status !== 403 || x.cookie) bad.push(what + ' ' + x.status);
+  }
+  ok(!bad.length && sesN() === s0, 'a bad handoff opens nothing (403, no sign-in): tampered, another key, expired, too long, role client/admin, scope sixfold, app emails, no name, empty, junk' + (bad.length ? ' NOT: ' + bad.join(', ') : ''));
+  ok((await hand('', 'GET')).status === 405, 'a handoff only comes as a form POST (GET: 405)');
+  const H1 = tok(), g1 = await hand(H1);
+  ok(g1.status === 303 && g1.loc === '/' + PUB + '/' && g1.cookie.startsWith('postcal='), 'a good handoff: signed in, straight to the calendar (303)');
+  const g2 = await hand(H1); ok(g2.status === 403 && !g2.cookie && /already used/.test(g2.text), 'the same handoff again: refused (used once)');
+  { const ss = Object.values(JSON.parse(readFileSync(join(DATA, 'sessions.json'), 'utf8'))).filter((s) => s.handoff); ok(ss.length === 1 && ss[0].role === 'viewer' && JSON.stringify(ss[0].clients) === '["peak"]' && ss[0].name === 'Tyler Test' && !ss[0].acct, 'the session: viewer, Peak only, the person\'s name'); }
+  const vcall = async (action, body, query = '') => { const o = { method: body ? 'POST' : 'GET', headers: { Cookie: g1.cookie } }; if (body instanceof FormData) { o.body = body; o.headers['X-PC'] = '1'; } else if (body) { o.body = JSON.stringify(body); o.headers['Content-Type'] = 'application/json'; o.headers['X-PC'] = '1'; }
+    const r = await fetch(ORIGIN + '/' + PUB + '/api/cal.php?action=' + action + query, o); const j = await r.json().catch(() => ({})); j._status = r.status; return j; };
+  /* reading: Peak only */
+  let m = await vcall('me'); ok(m.ok && m.role === 'viewer' && JSON.stringify(m.clients) === '["peak"]' && m.name === 'Tyler Test', 'me: viewer, Peak');
+  let d = await vcall('data'); ok(d.ok && d.clients.map((c) => c.id).join() === 'peak' && d.pages === null && Object.keys(d.counts).join() === 'peak', 'data: only Peak in the client list, no Meta Pages list');
+  d = await vcall('data', null, '&client=peak'); const pk = (d.posts || []).find((p) => p.id === PK), pk2 = (d.posts || []).find((p) => p.id === PK2);
+  ok(pk && pk2 && pk.fb === 'Peak viewer words' && pk.images.length === 1 && /\/media\//.test(pk.images[0].url) && pk.status === 'changes' && pk2.status === 'approved' && pk.openRequest && Array.isArray(d.slots), 'Peak calendar: the posts, their pictures and statuses (a change request, an approval), the open slots');
+  ok(!JSON.stringify(await vcall('data')).includes('Sixfold') && !(await vcall('data', null, '&client=sixfold')).posts, 'Sixfold: nothing, even asked for by name');
+  ok((await vcall('slots', null, '&client=sixfold'))._status === 404 && (await vcall('slots', null, '&client=peak')).ok, 'slots: Peak yes, Sixfold 404');
+  ok((await vcall('requests')).requests.every((x) => x.client === 'peak') && (await vcall('requests')).requests.some((x) => x.post === PK), 'requests: Peak\'s only');
+  ok((await vcall('pages'))._status === 403 && (await vcall('listatus', null, '&client=surge'))._status === 403, 'the Meta Pages list and LinkedIn status: refused');
+  ok((await vcall('jvlist'))._status === 403, 'J.A.R.V.I.S. chat: refused (it makes changes)');
+  /* every write: 403, nothing changed, no file kept */
+  const before = JSON.stringify(state()), media0 = readdirSync(join(SITE, 'public_html', PUB, 'media')).length, ev0 = readFileSync(join(DATA, 'events.log'), 'utf8').length;
+  const W403 = [];
+  for (const [a, b] of [['create', { client: 'peak', fb: 'x' }], ['edit', { id: PK, fb: 'hacked' }], ['edit', { id: PK, date: '2028-02-09', time: '09:00' }], ['approve', { id: PK }], ['unapprove', { id: PK2 }], ['request', { id: PK2, text: 'x' }],
+    ['withdraw', { id: PK }], ['todraft', { id: PK }], ['remove', { id: PK }], ['cardorig', { id: PK }], ['cardset', { id: PK, card: {} }], ['cardwords', { id: PK }], ['notice', { id: PK, text: 'x' }],
+    ['client', { id: 'peak', slots: [{ d: 1, t: '09:00', type: 'single' }] }], ['client', { name: 'New Co', slots: [] }], ['clientarchive', { id: 'peak', archived: true }], ['liconnect', { id: 'surge' }], ['lipick', { id: 'surge', org: '1' }], ['lidisconnect', { id: 'surge' }],
+    ['jvsend', { text: 'change my post' }], ['jvclose', { id: 'x' }], ['signin', null], ['edit', { id: SX, fb: 'x' }], ['approve', { id: SX }], ['nosuchaction', {}]]) {
+    if (a === 'signin') continue;
+    const x = await vcall(a, b); if (x._status !== 403) W403.push(a + ' ' + x._status);
+  }
+  { const fd = new FormData(); fd.append('id', PK); fd.append('file', new Blob([IMG], { type: 'image/png' }), 'pic.png'); const o = { method: 'POST', headers: { Cookie: g1.cookie, 'X-PC': '1' }, body: fd };
+    const x = await fetch(ORIGIN + '/' + PUB + '/api/cal.php?action=upload', o); if (x.status !== 403) W403.push('upload ' + x.status);
+    const fq = new FormData(); fq.append('id', PK); fq.append('text', 'x'); fq.append('photos[]', new Blob([IMG], { type: 'image/png' }), 'p.png');
+    const y = await fetch(ORIGIN + '/' + PUB + '/api/cal.php?action=request', { method: 'POST', headers: { Cookie: g1.cookie, 'X-PC': '1' }, body: fq }); if (y.status !== 403) W403.push('request+photo ' + y.status); }
+  ok(!W403.length, 'every write as a viewer is 403: create, edit (words, date), approve, unapprove, request changes, withdraw, back to draft, remove, cards, notice, posting days, add or archive a client, LinkedIn, the chat, upload, request photos, unknown' + (W403.length ? ' NOT: ' + W403.join(', ') : ''));
+  ok(JSON.stringify(state()) === before && readdirSync(join(SITE, 'public_html', PUB, 'media')).length === media0 && readFileSync(join(DATA, 'events.log'), 'utf8').length === ev0, 'and nothing changed: the state, the pictures and the history exactly as they were');
+  /* the session ends 12 hours after the tap */
+  { const sf = join(DATA, 'sessions.json'), S = JSON.parse(readFileSync(sf, 'utf8')); for (const k of Object.keys(S)) if (S[k].handoff) S[k].at = now() - 13 * 3600; writeFileSync(sf, JSON.stringify(S));
+    ok((await vcall('data'))._status === 401, 'a view-only session ends 12 hours after the tap (signed out)'); }
+  /* a handoff without the key on the server opens nothing */
+  rmSync(join(SITE, 'peak-handoff', 'handoff.key')); ok((await hand(tok())).status === 403, 'no key on the server: no handoff works');
+  /* a viewer account by code (addaccount viewer --clients) works the same way */
+  ok((await runPhp(['addaccount', 'No Scope Viewer', 'viewer', '--code-only'])).code !== 0, 'a viewer sign-in without --clients is refused');
+  const VC = (await runPhp(['addaccount', 'Code Viewer', 'viewer', '--clients', 'peak', '--code-only'])).out.trim(); const V2 = client();
+  let j = await V2.call('signin', { code: VC }); ok(j.ok && j.role === 'viewer' && JSON.stringify(j.clients) === '["peak"]', 'addaccount viewer --clients peak: signs in as a Peak viewer');
+  ok((await V2.call('approve', { id: PK }))._status === 403 && (await V2.call('edit', { id: SX, fb: 'x' }))._status === 403 && (await V2.call('data', null, '&client=peak')).posts.length >= 2, 'it reads Peak and every write is 403');
+  await runPhp(['removeaccount', 'Code Viewer']);
+}
+
 console.log('check (read-only)');
 t1 = await runPhp(['check']);
 ok(/Sixfold 365 \(1418675127985724\) Instagram @365aeration -> sixfold/.test(t1.out) && /Surge Inc \(1323606360836132\) no Instagram -> surge/.test(t1.out) && !/PT-|PIPE-TOKEN/.test(t1.out), 'check lists the Pages, which client holds each, no tokens');

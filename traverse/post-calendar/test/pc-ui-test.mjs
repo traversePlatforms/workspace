@@ -336,6 +336,23 @@ await shot('13-client-post');
   await call('notice', { id: s3.id, text: '' }); await send('Page.reload'); await sleep(1800);
   ok(await js(`!document.getElementById('notice') && !document.querySelector('.card[data-p="${s3.id}"] .ntc')`), 'taken off: gone from the post and the card');
 }
+/* view only (2026-12-05 night, Matthew: "let them have view and read only access to the post and emails"): a viewer sign-in sees the
+   calendar and its posts with a small "View only" label, and no button that changes anything */
+{
+  const VW = (await runPhp(['addaccount', 'Val Viewer', 'viewer', '--clients', 'sixfold', '--code-only'])).trim();
+  await js(`fetch('api/cal.php?action=signout',{method:'POST',headers:{'X-PC':'1','Content-Type':'application/json'},body:'{}'}).then(function(){return 1})`);
+  await send('Page.navigate', { url: ORIGIN + '/' + PUB + '/' }); await sleep(1200);
+  await js(`document.getElementById('code').value=${JSON.stringify(VW)};document.getElementById('sf').requestSubmit()`); await sleep(1500);
+  ok(await js(`!!document.querySelector('.band h1') && document.querySelector('.band h1').textContent.indexOf('Sixfold 365')>=0 && document.getElementById('viewonly') && document.getElementById('viewonly').textContent==='View only' && document.querySelectorAll('.card').length>0`), 'viewer: its client\'s calendar and posts, a "View only" label by the name');
+  ok(await js(`!document.getElementById('newp') && !document.getElementById('news') && !document.getElementById('days') && !document.querySelector('[data-slot]') && !document.getElementById('jvfab')`), 'viewer: no + New post, + New photo set, Posting days, + Add on an open slot, nor the chat button');
+  await click(`document.getElementById('pick')`); await sleep(200);
+  ok(await js(`(function(){var t=[].map.call(document.querySelectorAll('#mbox button'),function(b){return b.textContent});return t.indexOf('Posting days')<0 && t.indexOf('Manage clients')<0 && t.indexOf('Sign out')>=0})()`), 'viewer menu: no Posting days, no client setup; Sign out');
+  await js(`document.getElementById('menu').hidden=true`);
+  await shot('18-viewer');
+  await click(`document.querySelector('.card')`); await sleep(700);
+  ok(await js(`!document.getElementById('sheet').hidden && !document.getElementById('approve') && !document.getElementById('unapprove') && !document.getElementById('rqgo') && !document.getElementById('withdraw') && !document.getElementById('todraft') && !document.getElementById('addpic') && !document.querySelector('[data-rep],[data-rm],#cphoto,#copyfb') && document.getElementById('ffb').disabled && document.getElementById('fdate').disabled && document.querySelectorAll('.pic img, .pic video').length>=0 && !!document.querySelector('[data-pv]')`), 'viewer post: words, date, pictures and preview shown, every field disabled, no approve, request, picture or save buttons');
+  await shot('19-viewer-post');
+}
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); chrome.kill(); php.kill(); lisrv.close();
 setTimeout(() => { try { rmSync(prof, { recursive: true, force: true }); rmSync(T, { recursive: true, force: true }); } catch {} }, 500);

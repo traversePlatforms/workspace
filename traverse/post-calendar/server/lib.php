@@ -337,14 +337,17 @@ function pcMailMsg(array $c, string $subject, string $text, string $html): strin
  *   editor = the laptop's loader: drafts, pictures, answers to change requests, every client; never approves.
  *   client = a client's own approver (2026-11-16, Matthew: "Create a sixfold only sign in for jen. I want her to be able to write, schedule,
  *            and approve the content"): writes, edits, approves, requests changes and removes posts, and changes the posting days, but only
- *            for the clients listed in its "clients"; every other client does not exist for it. Never the Pages, tokens or client setup. ---- */
-const PC_ROLES = ['admin', 'editor', 'client'];
+ *            for the clients listed in its "clients"; every other client does not exist for it. Never the Pages, tokens or client setup.
+ *   viewer = looks only (2026-12-05, Matthew: "remove the coming soon, let them have view and read only access to the post and emails"):
+ *            sees the calendar, posts, pictures and statuses of the clients in its "clients" (the Peak home screen's handoff: Peak only);
+ *            every write answers 403, every other client 404 as for a client sign-in. ---- */
+const PC_ROLES = ['admin', 'editor', 'client', 'viewer'];
 function pcCodeHash(string $c): string { return hash('sha256', 'postcal|' . $c); }
 function pcAddAccount(string $name, string $role, array $clients = []): string {
     $acc = pcJread('accounts.json', ['codes' => []]);
     do { $code = (string) random_int(10000000, 99999999); } while (isset($acc['codes'][pcCodeHash($code)]));
     $a = ['name' => pcClean($name, 40), 'role' => $role, 'at' => pcNow()];
-    if ($role === 'client') $a['clients'] = array_values(array_unique(array_map('strval', $clients)));
+    if ($role === 'client' || $role === 'viewer') $a['clients'] = array_values(array_unique(array_map('strval', $clients)));
     $acc['codes'][pcCodeHash($code)] = $a;
     pcJwrite('accounts.json', $acc, 0600); return $code;
 }
@@ -596,6 +599,31 @@ function pcRequestsOpen(array $S, string $client = ''): array {
                   'images' => array_map(fn($i) => ['url' => $i['url'] ?? '', 'caption' => $i['caption'] ?? '', 'w' => $i['w'] ?? null, 'h' => $i['h'] ?? null], (array) $p['images']), 'note' => $p['note'], 'src' => $p['src'], 'notice' => $p['notice'] ?? null];
     }
     return $out;
+}
+
+/* ---- the Peak home screen's handoff (2026-12-05 night, Matthew: "let them have view and read only access to the post and emails", "I just
+   wanna keep it simple"). The Peak desk (same server) signs a 60-second, one-use handoff for a Peak person who has Posts on their home
+   screen; api/cal.php?action=handoff turns it into a viewer session on the Peak client only (PC_HANDOFF_HOURS). The key: peak-handoff/
+   handoff.key beside public_html (0600, made by the desk). Anything not exactly app posts, role viewer, scope peak, unexpired, signed with
+   that key and never used before is refused. ---- */
+const PC_HANDOFF_CLIENT = 'peak';
+const PC_HANDOFF_HOURS = 12;
+function pcHandoffKey(): ?string { $k = @file_get_contents(PC_SITE . '/peak-handoff/handoff.key'); return is_string($k) && strlen(trim($k)) >= 64 ? trim($k) : null; }
+/** the person's name, or null; a good handoff is marked used (kept until it would have run out anyway) */
+function pcHandoffTake(string $tok): ?string {
+    $key = pcHandoffKey(); if ($key === null || strlen($tok) > 2000 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $tok, $m)) return null;
+    $want = rtrim(strtr(base64_encode(hash_hmac('sha256', 'peak-handoff|' . $m[1], $key, true)), '+/', '-_'), '=');
+    if (!hash_equals($want, $m[2])) return null;
+    $p = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = time();
+    if (!is_array($p) || ($p['v'] ?? 0) !== 1 || ($p['app'] ?? '') !== 'posts' || ($p['role'] ?? '') !== 'viewer' || ($p['scope'] ?? '') !== PC_HANDOFF_CLIENT) return null;
+    $exp = (int) ($p['exp'] ?? 0); $name = trim((string) ($p['name'] ?? '')); $n = (string) ($p['n'] ?? '');
+    if ($exp < $now || $exp > $now + 120 || (int) ($p['iat'] ?? 0) > $now + 5 || $name === '' || mb_strlen($name) > 60 || preg_match('/[\x00-\x1F\x7F]/', $name) || !preg_match('/^[a-f0-9]{32}$/', $n)) return null;
+    $ok = false;
+    pcJedit('handoff-used.json', function (&$U) use ($n, $now, $exp, &$ok) {   /* once only */
+        foreach ($U as $k => $t) if ((int) $t < $now) unset($U[$k]);
+        $h = hash('sha256', $n); if (isset($U[$h])) return; $U[$h] = $exp + 60; $ok = true;
+    }, 0600);
+    return $ok ? $name : null;
 }
 
 /** the signed-in account behind this request's cookie, read the same way as api/cal.php (for pages beside it, such as linkedin-oauth.php) */
