@@ -104,7 +104,7 @@ function qrAction(string $action, bool $isPost, array $body, string $ME, string 
         $res = qrWrite($action, $body, $ME, $now);
         $db->exec('COMMIT');
     } catch (Throwable $e) { $db->exec('ROLLBACK'); throw $e; }
-    foreach ($res['log'] as $l) qrLog($l);
+    foreach ($res['log'] as $l) qrLog($l + (defined('DESK_VIA') ? ['via' => DESK_VIA] : []));   /* J.A.R.V.I.S. through php desk.php as: marked */
     unset($res['log']); return ['ok' => true] + $res;
 }
 function qrWrite(string $action, array $body, string $ME, int $now): array {
