@@ -1089,7 +1089,7 @@ try {
       ok(iST.preview === '<b>Hi</b> we would like to sponsor.\nWhat does it cost?' && iST.files.map((f) => f.n + ':' + f.dl).join() === 'logo.png:true,big.zip:false,Forwarded.msg:false', 'their words as text (the page shows them as text, never HTML); a plain file under 15 MB can be downloaded, the rest open in Outlook');
       const IO = await b('inbox&f=other');
       ok(IO && IO.items.length === 3 && IO.items.map((x) => x.why).sort().join('|') === 'CourtReserve|Microsoft or system notice|auto-reply', 'Other: the Microsoft notice, the auto-reply and the CourtReserve one');
-      ok((await b('data')).inbox.open === 2 && !('inbox' in (await ex('data'))) && (await ex('inbox'))._status === 403, 'the tab’s count is in the data; the Expo-only account has no Inbox');
+      ok((await b('data')).inbox.open === 2 && (await ex('data')).inbox.open === 0 && (await ex('inbox')).items.length === 0 && (await ex('inbox&f=other')).items.length === 0, 'the tab’s count is in the data; the Expo-only account’s Inbox has none of these (no sponsor email, no Other)');
       const CI = await cc('inbox'); ok(CI.ok && CI.items.length === 2, 'Claude Check may look');
       ok((await cc('inboxclaim', { iid: ST, on: true }))._status === 403 && (await cc('inboxdone', { iid: ST, on: true }))._status === 403 && (await cc('inboxattach', { iid: ST, w: 'sponsor', id: EA.id }))._status === 403 && (await cc('inboxreply', { iid: ST, subject: 'x', text: 'y' }))._status === 403, 'and never acts (claim, done, attach, reply: 403)');
       GM.patched = [];
@@ -1101,7 +1101,7 @@ try {
       /* attachments through the server, as a download */
       const fr = await fetch(`${API}?action=inboxfile&iid=${ST}&n=0`, { headers: { Cookie: b.cookie() } }), fb = Buffer.from(await fr.arrayBuffer()).toString('utf8');
       ok(fr.status === 200 && /application\/octet-stream/.test(fr.headers.get('content-type')) && /^attachment; filename="logo\.png"/.test(fr.headers.get('content-disposition') || '') && /nosniff/.test(fr.headers.get('x-content-type-options') || '') && fb === 'PNG-BYTES-ATTID1', 'a plain file downloads through the desk (as a download, never shown in the page)');
-      ok((await fetch(`${API}?action=inboxfile&iid=${ST}&n=1`, { headers: { Cookie: b.cookie() } })).status === 409 && (await fetch(`${API}?action=inboxfile&iid=${ST}&n=2`, { headers: { Cookie: b.cookie() } })).status === 409 && (await fetch(`${API}?action=inboxfile&iid=${ST}&n=0`, { headers: { Cookie: ex.cookie() } })).status === 403, 'too big, or not a plain file: Outlook only; the Expo account gets none');
+      ok((await fetch(`${API}?action=inboxfile&iid=${ST}&n=1`, { headers: { Cookie: b.cookie() } })).status === 409 && (await fetch(`${API}?action=inboxfile&iid=${ST}&n=2`, { headers: { Cookie: b.cookie() } })).status === 409 && (await fetch(`${API}?action=inboxfile&iid=${ST}&n=0`, { headers: { Cookie: ex.cookie() } })).status === 404, 'too big, or not a plain file: Outlook only; the Expo account gets none (a sponsor email does not exist for it)');
       /* Claim */
       ok((await b('inboxclaim', { iid: ST, on: true })).ok, 'Test Seller claims the stranger’s email');
       let cl = await c2('inboxclaim', { iid: ST, on: true });
@@ -1575,6 +1575,16 @@ try {
         ok((await mm('myback', { iid: SAM }))._status === 400, 'Bring back only works on one he sent');
         const IC = JSON.parse(php(['inboxcount']));
         ok(IC.myleads && IC.myleads.open === (await mm('myleads')).counts.open && IC.open === (await b('inbox')).counts.open, 'php desk.php inboxcount: the Inbox’s counts and My leads’ apart');
+        /* the expo-only Inbox (2026-12-04, Matthew: "yes build her an expo only inbox", Nneka) */
+        const XE = inIn({ from: 'sam@expoinbox.com', name: 'Sam Expo', subject: 'Booth for the expo', at: now - 90, text: 'What size is a booth?', mid: 'AAMkInboxX1', mb: MB, imid: '<x1@expoinbox.com>', w: 'expo', id: XA.id });
+        const XI = await ex('inbox&f=all'), XD = await ex('data');
+        ok(XI.ok && XI.items.length === 1 && XI.items[0].iid === XE && XI.items[0].card.w === 'expo' && XD.inbox.open === 1 && !JSON.stringify(XI).includes('acmeplumbing') && !JSON.stringify(XI).includes('inboxtest.com'), 'the expo account’s Inbox: the email on an Expo lead, and nothing of the sponsors’');
+        ok(ids(await b('inbox&f=all')).includes(XE) && ids(await b('inbox&f=all')).includes(ST), 'a seller still sees every email, the expo one too');
+        ok((await ex('inboxone&iid=' + ST))._status === 404 && (await ex('inboxclaim', { iid: ST, on: true }))._status === 404 && (await ex('inboxreply', { iid: KI, subject: 'x', text: 'y' }))._status === 404 && (await fetch(`${API}?action=inboxfile&iid=${ST}&n=0`, { headers: { Cookie: ex.cookie() } })).status === 404, 'a sponsor email does not exist for it: open, claim, reply, download are all 404');
+        const XO = await ex('inboxone&iid=' + XE); ok(XO.ok && XO.item.text === 'What size is a booth?' && XO.item.conv.every((x) => !/acmeplumbing|inboxtest/.test(x.from || '')), 'it opens its own expo email');
+        ok((await ex('inboxclaim', { iid: XE, on: true })).ok && (await ex('inboxclaim', { iid: XE, on: false })).ok, 'and claims and releases it');
+        ok((await ex('inboxattach', { iid: XE, w: 'sponsor', id: EA.id }))._status === 403, 'it never attaches an email to a sponsor card');
+        ok((await a('inboxdone', { iid: XE, on: true })).ok && (await ex('data')).inbox.open === 0, 'Done by an admin: off its To answer too (this check tidies up)');
         /* the rebuild switch: the table read again from the log gives the same lists */
         inject('metaSet("inbox:v", "0"); echo "ok";');
         ok(JSON.stringify(ids(await mm('myleads'))) === JSON.stringify(ids(MY = await mm('myleads'))) && ids(MY).includes(DANA3) && ids(await b('inbox&f=wait')).includes(MO), 'rebuilt from inbox.log (IN_V): the same lists');
@@ -3326,7 +3336,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.15' && old !== pg, 'the build stamp is 2026-12-04.15 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.16' && old !== pg, 'the build stamp is 2026-12-04.16 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

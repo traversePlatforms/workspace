@@ -573,6 +573,26 @@ function inCounts(): array { try { inSweep(); } catch (Throwable $e) { error_log
 function inMyBox(array $x): string { return ($x['b'] ?? '') === 'ours' ? '' : (($x['lane'] ?? '') === 'me' ? (in_array($x['b'], ['open', 'wait', 'done'], true) ? $x['b'] : '') : (($x['lw'] ?? '') === 'sent' ? 'sent' : '')); }
 function inMyTally(array $S): array { $n = ['open' => 0, 'wait' => 0, 'done' => 0, 'sent' => 0]; foreach ($S as $x) { $b = inMyBox($x); if ($b !== '') $n[$b]++; } return $n; }
 function inMyCounts(): array { return inMyTally(inStates(inAll())); }
+/* ---- the expo-only Inbox (2026-12-04, Matthew: "yes build her an expo only inbox", Nneka's expo account) ----
+   An expo account sees an email only when it is on an Expo lead's card, or it is in a conversation (inKeys) that is on an Expo lead's card
+   and on no sponsor card. Everything else (sponsor emails, emails on no card, Other, Removed) does not exist for it: no row, no count, 404. */
+function inExpoIids(array $all): array {
+    $K = inKeys($all); $kw = [];
+    foreach ($all as $R) { $w = (string) ($R['card']['w'] ?? ''); $k = $K[(string) $R['iid']] ?? ''; if ($k !== '' && ($R['card']['id'] ?? '') !== '' && $w !== '') $kw[$k][$w] = 1; }
+    $o = [];
+    foreach ($all as $R) {
+        $iid = (string) $R['iid']; $k = $K[$iid] ?? ''; $own = ($R['card']['id'] ?? '') !== '' ? (string) ($R['card']['w'] ?? '') : '';
+        if ($own === 'expo' || ($own === '' && $k !== '' && !empty($kw[$k]['expo']) && empty($kw[$k]['sponsor']))) $o[$iid] = 1;
+    }
+    return $o;
+}
+function inExpoSees(string $iid): bool { return isset(inExpoIids(inAll())[$iid]); }
+/** the counts for a role: the expo account's from its own emails only */
+function inCountsFor(string $role): array {
+    if ($role !== 'expo') return inCounts();
+    try { inSweep(); } catch (Throwable $e) { error_log('peak desk sweep: ' . $e->getMessage()); }
+    $all = inAll(); return inTally(array_intersect_key(inStates($all), inExpoIids($all)));
+}
 /** company names (and owners, 2 Dec) for the cards emails are on */
 function inNames(array $items): array {
     $want = []; foreach ($items as $R) if (!empty($R['card']['id'])) $want[$R['card']['w']][(string) $R['card']['id']] = 1;
@@ -631,9 +651,12 @@ function inOut(array $R, array $names, bool $full, ?array $st = null, bool $owne
     2 Dec: each carries its conversation (conv: every email in it and every answer, short) and head (the newest of theirs: the row the page
     shows; their older emails are inside it). Done is the last IN_DONE_DAYS days unless old (Show older); nothing is ever deleted. Our own
     team's emails are inside their conversations, never rows of their own. */
-function inList(string $f, string $me, bool $old = false): array {
+function inList(string $f, string $me, bool $old = false, string $role = 'seller'): array {
     try { inSweep(); } catch (Throwable $e) { error_log('peak desk sweep: ' . $e->getMessage()); }
-    $all = inAll(); $S = inStates($all); $n = inTally($S); $K = inKeys($all); $cut = inNow() - IN_DONE_DAYS * 86400;
+    $all = inAll(); $S = inStates($all); $K = inKeys($all); $cut = inNow() - IN_DONE_DAYS * 86400;
+    /* the expo account (4 Dec): its own emails only, the states and conversations still worked out from the whole Inbox */
+    if ($role === 'expo') { $X = inExpoIids($all); $all = array_values(array_filter($all, fn($R) => isset($X[(string) $R['iid']]))); $S = array_intersect_key($S, $X); }
+    $n = inTally($S);
     $f = in_array($f, ['open', 'wait', 'done', 'other', 'removed', 'all'], true) ? $f : 'open';
     $items = array_slice(array_values(array_filter($all, function ($R) use ($S, $f, $old, $cut) {
         $x = $S[$R['iid']]; if (($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours') return false;
@@ -659,13 +682,14 @@ function inMyList(string $f, string $me): array {
         'mailbox' => defined('TM_ORGANIZER') ? TM_ORGANIZER : 'partnerships@peakpickleball.us'];
 }
 /** a seller (not Claude Check) opening it marks it read in Peak Partnerships, once; nothing is moved or deleted */
-function inOpen(string $iid, string $me, bool $act): array {
+function inOpen(string $iid, string $me, bool $act, string $role = 'seller'): array {
     $R = inGet($iid); if (!$R) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
     if ($act && empty($R['read'])) {
         try { $b = inBox($R); if ($b !== '') { [$s] = pmGraph('PATCH', $b . '/messages/' . rawurlencode((string) $R['mid']), ['isRead' => true]); if ($s === 200) inRow(['t' => 'read', 'iid' => $iid, 'by' => $me]); } }
         catch (Throwable $e) { error_log('peak desk inbox read: ' . $e->getMessage()); }
     }
     $all = inAll(); $K = inKeys($all); $o = inOut($R, inNames([$R]), true, inStates($all)[$iid] ?? null, inIsOwner($me));
+    if ($role === 'expo') { $X = inExpoIids($all); $all = array_values(array_filter($all, fn($Y) => isset($X[(string) $Y['iid']]))); }   /* 4 Dec: none of a sponsor's emails in the conversation */
     $o['conv'] = ($K[$iid] ?? '') !== '' ? inConv($R, $all, $K, true) : [];   /* 2 Dec: the whole conversation, theirs and ours */
     if (($R['cat'] ?? '') === 'mail' && $o['rp']) $o['others'] = inOthers($R, $act);   /* Reply all (2026-11-26): who else it went to */
     return ['ok' => true, 'item' => $o];

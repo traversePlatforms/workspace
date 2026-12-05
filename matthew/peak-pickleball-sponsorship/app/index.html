@@ -773,7 +773,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-04.15';
+  var BUILD = '2026-12-04.16';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1054,6 +1054,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   };
   SUBS.sponsor.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['hiring', 'Hiring'], ['scripts', 'My scripts']];
   SUBS.expo.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['ref', 'Questions and venues'], ['hiring', 'Hiring'], ['scripts', 'My scripts']];
+  var XINDESC = 'The emails from your Expo leads: every email to partnerships@peakpickleball.us that is on an Expo lead\u2019s card, one row per conversation. Open one to read it all. Reply answers from Peak Partnerships with your signature, in the same thread. An email from a company not on the Expo leads yet shows here once someone puts it on its card.';   /* 4 Dec: the expo-only Inbox */
   var INDESC = 'Every email that comes to partnerships@peakpickleball.us, within about 5 minutes, one row per conversation (their emails, ours and the desk’s answers inside it). Open one to read it all. Reply answers from Peak Partnerships with your signature, in the same thread. An email from anyone at Peak (a Reply all from your own Peak address included) counts as our answer: it never sits under To answer. Claim locks it to you until you or Matthew release it; replying claims it too. To answer: nobody here has answered, or they wrote again. Waiting on them: we answered; after 14 days with no answer it moves to Done. Done: the last 30 days (Show older for the rest; nothing is deleted). Other: notices, auto-replies, calendar answers. Undeliverable notices are handled by themselves: the address shows Bounced on its card, goes on the do-not-email list, and the notice goes to Removed. Alerts: Your profile, My booking link & email.';
   var DESC = {
     sponsor: { inbox: INDESC,
@@ -1084,6 +1085,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     if (t === 'more' && !moreOn()) return [];   /* 2 Dec: More is Matthew's alone */
     if (L && t === 'me') return L.filter(function (x) { return x[0] === 'look' || (x[0] === 'scripts' ? outreach() : x[0] === 'hiring' ? hrOk() : !research()); });
     if (L && t === 'inbox' && !myOn()) L = L.filter(function (x) { return x[0] !== 'mine'; });   /* Mine (the old My leads): Matthew's own login only */
+    if (L && t === 'inbox' && expoOnly()) L = L.filter(function (x) { return x[0] !== 'other'; });   /* 4 Dec: the expo-only Inbox has its expo leads' emails only, never Other */
     if (L && research()) return L.filter(function (x) { return t === 'more' ? x[0] === 'look' || (x[0] === 'scripts' && outreach()) : x[0] !== 'removed'; });
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'scripts' || !!(S.data && S.data.otpl); });   /* Outreach scripts: Matthew's login only */
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'mybook' || !!(S.data && S.data.mybook); });
@@ -1200,7 +1202,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   function head() {
     var x = TABS[S.world].filter(function (s) { return s[0] === S.tab; })[0], h = el('div', 'shead'), top = el('div', 'shtop');
     var h1 = el('h1'); if (!expoOnly() && S.tab !== 'inbox' && S.tab !== 'me') h1.appendChild(document.createTextNode((isX() ? 'Expo leads' : 'Sponsors') + ' · ')); h1.appendChild(el('span', null, x[1])); top.appendChild(h1);
-    var desc = S.tab === 'more' && !isAdmin() ? DESC_SELLER[S.world] : S.tab === 'inbox' && subOf('inbox') === 'mine' ? MYDESC : DESC[S.world][S.tab];
+    var desc = S.tab === 'more' && !isAdmin() ? DESC_SELLER[S.world] : S.tab === 'inbox' && subOf('inbox') === 'mine' ? MYDESC : S.tab === 'inbox' && expoOnly() ? XINDESC : DESC[S.world][S.tab];
     if (research()) desc = S.tab === 'more' ? 'The look of the desk on this device.' : 'Open a ' + (isX() ? 'lead' : 'company') + ', look up its website, phone and general email from public sources, and note where each came from. This account never emails, texts or calls anyone.';
     if (outreach()) desc = S.tab === 'more' ? 'Your scripts and emails (drafts until Matthew approves them), and the look of the desk on this device.' : 'Open a ' + (isX() ? 'lead' : 'company') + ' to look it up, or to reach out for Matthew: log a call or voicemail, send an approved email, hand a warm reply to Matthew. Everything you do here counts as his.'; if (S.tab === 'more' && isAdmin()) desc = desc.replace(/ and the look\.$/, ', the look, and the settings (message templates, the end-of-day email).');
     if (S.tab === 'me') desc = research() ? 'The look of the desk' + (outreach() ? ', and your scripts and emails (drafts until Matthew approves them).' : '.') : 'Your own things: your calendar link, your booking link with your email signature and alerts, and the look of the desk' + (hrOk() ? ', and Hiring' : '') + (outreach() ? ', and your scripts' : '') + '. Signed in as ' + me() + '.';
