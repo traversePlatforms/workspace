@@ -3342,7 +3342,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-05.3' && old !== pg, 'the build stamp is 2026-12-05.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-05.4' && old !== pg, 'the build stamp is 2026-12-05.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4860,7 +4860,7 @@ try {
     php(['homeapp', 'posts', 'on']); php(['setapps', 'Home Seller', 'posts']);
     ok(ks(await tiles(qs2)) === 'desk,posts:on' && ks(await tiles(qs)) === 'desk,qr' && ks(await tiles(qa)) === 'desk,qr,numbers,emails:off,posts:on', 'homeapp posts on plus setapps posts: that seller sees Posts; a seller without it doesn’t; the admin sees it on');
     php(['homeapp', 'posts', 'off']);
-    ok(ks(await tiles(qs2)) === 'desk' && ks(await tiles(qa)) === 'desk,qr,numbers,emails:off,posts:off', 'homeapp posts off: gone for the seller again, Off for the admin');
+    { const T2 = await tiles(qs2); ok(ks(T2) === 'desk,posts:off' && !('href' in T2[1]) && ks(await tiles(qa)) === 'desk,qr,numbers,emails:off,posts:off' && 'href' in (await tiles(qa)).find((t) => t.k === 'posts'), 'homeapp posts off: the seller with Posts sees it as Coming soon with no link (5 Dec night); the admin’s Off tile still opens'); }
     php(['setapps', 'Home Seller', 'none']);
     { const nc = php(['newcode', 'Test Seller']).match(/(\d{6})/)[1], qs3 = client(); await qs3('signin', { code: nc }); ok(ks(await tiles(qs3)) === 'desk,qr', 'a new code keeps the person’s apps'); }
     php(['setapps', 'Test Seller', 'none']); ok(ks(await tiles(qs)) === 'desk' && (await qs('qrlist'))._status === 403, 'setapps none: the QR tile and API are gone again');
@@ -4952,7 +4952,7 @@ try {
     ok(await js(`/[?&]to=home/.test(location.search)`), 'home signed out: the desk’s own sign-in (no second login)');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
     await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'home after sign-in');
-    ok(await jsUntil(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')+(x.querySelector('.badge')?':'+x.querySelector('.badge').textContent:''));return t.join(',')==='desk,qr,numbers'&&[...document.querySelectorAll('.soon a')].map(a=>a.getAttribute('data-app')).join(',')==='emails,posts'&&document.querySelector('[data-app="numbers"]').getAttribute('href')==='../numbers/'&&/Sponsors & Expo/.test(document.querySelector('[data-app="desk"]').textContent)&&document.querySelector('[data-app="qr"]').getAttribute('href')==='../qr/'})()`), 'after sign-in: the home screen, the tiles: Sponsors & Expo, QR codes, Peak numbers; Member emails & texts and Posts in the Coming soon row');
+    ok(await jsUntil(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')+(x.querySelector('.badge')?':'+x.querySelector('.badge').textContent:''));return t.join(',')==='desk,qr,numbers,emails,posts'&&[...document.querySelectorAll('.tile.soon')].map(a=>a.getAttribute('data-app')).join(',')==='emails,posts'&&document.querySelector('[data-app="numbers"]').getAttribute('href')==='../numbers/'&&/Sponsors & Expo/.test(document.querySelector('[data-app="desk"]').textContent)&&document.querySelector('[data-app="qr"]').getAttribute('href')==='../qr/'})()`), 'after sign-in: the home screen, the tiles: Sponsors & Expo, QR codes, Peak numbers; Member emails & texts and Posts in the Coming soon row');
     ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'&&${fits}&&!!document.querySelector('link[rel=manifest][href="manifest.json"]')`), 'home: dark by default like the desk, fits a phone, installable (its own manifest)');
     await shot('home-phone-dark.png');
     await js(`document.getElementById('look').click()`); await sleep(200);
@@ -5109,8 +5109,8 @@ try {
     await send('Page.navigate', { url: ORIGIN + '/numbers/' }); await waitFor(`/aren.t part of this account/.test(document.querySelector('main').textContent)`, 'the numbers page refuses');
     ok(true, 'the numbers page, a seller: “Peak numbers aren’t part of this account”');
   } catch (e) { failN++; console.log('  FAIL Peak numbers threw: ' + e.stack); }
-  /* ---- the home screen facelift (2026-12-05, Matthew: "do 1, 2, 3 and 5 for the home page"): live counts per person and role, the navy
-     welcome band, large tiles with the Off apps in a Coming soon row (admins only), and the header's theme button and initial menu ---- */
+  /* ---- the home screen facelift (2026-12-05, Matthew: "do 1, 2, 3 and 5 for the home page"): live counts per person and role; the page
+     itself since 5 Dec night is mock-up B (below) ---- */
   console.log('The home screen facelift');
   try {
     const ha = client(), hs = client(), hx = client();
@@ -5142,39 +5142,96 @@ try {
     ok(!('n' in (await tileN(ha, 'qr'))), 'QRCG’s counts for yesterday not in yet: no count (never 0)');
     qsql(`UPDATE code SET qfetched = '${today()}' WHERE src = 'qrcg'`);
 
+    /* ---- 5 Dec night, the home screen Matthew picked (mock-up B: "go with B and create their accounts but use cammies and tylers design for
+       everyone. I just wanna keep it simple"): one summary card for everyone from Peak numbers (paying members, dues this week, Google reviews
+       to reply to; no leads numbers; a missing figure left out, none = no card), square app tiles with one short line, and the Peak apps
+       account (role apps: the home screen and its apps, no sponsor desk) ---- */
+    const tiles = async (c) => ((await c('me')).tiles || []), ks = (T) => T.map((t) => t.k + (t.on === false ? ':off' : t.on === true ? ':on' : '')).join(',');
+    const NF = join(LD, 'numbers', 'numbers.json'), NORIG = readFileSync(NF, 'utf8');
+    const SA = (await ha('me')).summary;
+    ok(SA && Object.keys(SA).sort().join(',') === 'dues,members,reviews' && SA.members.n === 711 && SA.dues.n === 12000 && SA.reviews === null, 'the summary: 711 paying members and $12,000 dues this week; Google never pulled, so no reviews figure (null, never 0)');
+    ok(JSON.stringify((await hs('me')).summary) === JSON.stringify(SA) && JSON.stringify((await hx('me')).summary) === JSON.stringify(SA), 'the same summary for a seller and an expo account as for the admin');
+    ok(!/"(due|late|tours|inbox|mine)"|follow/i.test(JSON.stringify(SA)), 'the summary carries no leads numbers');
+    /* Google's reviews in: 5 new in the last 7 days, 1 replied to: 4 to reply to */
+    { const J = JSON.parse(NORIG), g = J.sections.find((x) => x.id === 'google-listing'); delete g.unavailable; g.asOf = '2026-12-01';
+      g.rows = [{ key: 'rNew', label: 'New Google reviews', unit: 'n', better: 'up', kind: 'count', asOf: '2026-12-01', w: [...Array(11).fill(0), 5], last30: 5 }, { key: 'rReplied', label: 'New reviews Peak replied to', unit: 'n', better: 'up', kind: 'count', asOf: '2026-12-01', w: [...Array(11).fill(0), 1], last30: 1 }];
+      writeFileSync(NF, JSON.stringify(J)); }
+    const SB = (await hs('me')).summary; ok(SB.reviews && SB.reviews.n === 4 && SB.reviews.asOf === '2026-12-01', 'Google reviews in: 4 to reply to (5 new this week, 1 replied)');
+    renameSync(NF, NF + '.away'); const S0 = (await ha('me')).summary;
+    ok(S0.members === null && S0.dues === null && S0.reviews === null, 'no numbers at all: every figure null (the page hides the card)');
+    renameSync(NF + '.away', NF);
+    /* the Peak apps account */
+    const TYC = addAccount('Tyler Test', 'apps'), ht = client(), sg = await ht('signin', { code: TYC });
+    ok(sg.ok && sg.role === 'apps' && (await ht('me')).tiles.length === 0, 'addaccount "Tyler Test" apps: signs in as a Peak apps account; no apps yet, no tiles (and no desk tile)');
+    php(['setapps', 'Tyler Test', 'qr,numbers,emails,posts']);
+    const TT = await tiles(ht);
+    ok(ks(TT) === 'qr,numbers,emails:off,posts:off' && TT.filter((t) => t.on === false).every((t) => !('href' in t)) && JSON.stringify((await ht('me')).summary) === JSON.stringify(SB), 'setapps qr,numbers,emails,posts: QR codes, Peak numbers, Member emails & texts and Posts as Coming soon (no link); no desk tile; the same summary');
+    ok((await ht('qrlist')).ok && (await ht('numbers')).ok, 'the apps it has work: the QR list and Peak numbers');
+    const GETS = ['data', 'inbox', 'inboxone', 'inboxfile', 'jvlist', 'jvfile', 'myleads', 'tourpreview', 'dmpreview', 'eodpreview', 'callink', 'booklink', 'pushkey', 'sglist', 'pl', 'packages', 'templates', 'cttplread', 'mybook'];
+    const POSTS = ['note', 'touch', 'stage', 'owner', 'next', 'add', 'tour', 'tourmove', 'contact', 'contactedit', 'scan', 'site', 'folds', 'jvsend', 'jvclose', 'pushsub', 'alertset', 'myset', 'settings', 'dmsend', 'bookset', 'inboxreply', 'inboxclaim', 'dealsave', 'ctsend', 'hireadd', 'ivbook', 'adseen', 'sgkeep', 'otplset', 'adsteam'];
+    const bad403 = []; for (const x of GETS) if ((await ht(x))._status !== 403) bad403.push(x); for (const x of POSTS) if ((await ht(x, { world: 'sponsor', id: 'x' }))._status !== 403) bad403.push(x);
+    ok(!bad403.length, `the Peak apps account: every desk action is 403 (${GETS.length} reads, ${POSTS.length} saves: the data, Inbox, tours and booking, chat, files, settings, alerts)` + (bad403.length ? ' NOT: ' + bad403.join(',') : ''));
+    { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Tyler Test', 'data'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
+      ok(code === 1 && /"code": 403/.test(out) && !/"sponsor"/.test(out), 'php desk.php as "Tyler Test" data (J.A.R.V.I.S.): refused, 403, no desk data'); }
+    const rsw = client(); await rsw('signin', { code: addAccount('Role Swap Seller', 'seller') });
+    ok((await rsw('data')).ok && /-> apps/.test(php(['setrole', 'Role Swap Seller', 'apps'])) && (await rsw('data'))._status === 403 && /-> seller/.test(php(['setrole', 'Role Swap Seller', 'seller'])) && (await rsw('data')).ok, 'setrole to apps takes the desk away at once; back to seller gives it back');
+    ok((await hs('data')).ok && (await tiles(hs))[0].k === 'desk' && (await ha('data')).ok && (await hx('data')).ok, 'an existing seller, the admin and an expo account still have the desk and its tile');
+
     /* the page */
     const W2 = async (w, h, m) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: m ? 2 : 1, mobile: m });
     await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
     await W2(390, 844, true); await js(`localStorage.removeItem('peakdesk.theme')`);
     await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'home signed out');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
-    await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile [data-c]')`, 'home with counts');
-    ok(await js(`(()=>{const b=document.getElementById('band');return getComputedStyle(b).backgroundImage.includes('gradient')&&/^Good (morning|afternoon|evening), Test$/.test(document.getElementById('hello').textContent)&&!!b.querySelector('img.mark')&&document.getElementById('today').textContent===new Date().toLocaleDateString('en-US',{timeZone:'America/Denver',weekday:'long',month:'long',day:'numeric'})})()`), 'the navy band: the greeting, the Peak mountain and today’s date in Colorado');
-    ok(await js(`/\\d+ tours? today · \\d+ follow-ups? due \\(\\d+ late\\)/.test(document.getElementById('sum').textContent)`), 'the band’s summary line: tours today · follow-ups due (late)');
-    ok(await js(`(()=>{const d=document.querySelector('[data-app="desk"]');return d.querySelector('[data-c="due"] b').textContent==='${aN.due}'&&/late/.test(d.querySelector('[data-c="due"]').textContent)&&d.querySelector('[data-c="tours"] b').textContent==='${aN.tours}'&&!!d.querySelector('[data-c="inbox"]')&&document.querySelector('[data-app="qr"] [data-c="scans"] b').textContent==='6'&&/711 *paying members/.test(document.querySelector('[data-app="numbers"]').textContent)&&/\\+1 on last week/.test(document.querySelector('[data-app="numbers"]').textContent)})()`), 'the tiles show their counts: follow-ups (late), tours, Inbox; 6 QR scans yesterday; 711 paying members, +1 on last week');
-    ok(await js(`document.querySelectorAll('.tile').length===3&&document.querySelectorAll('.soon a').length===2&&!document.querySelector('.tile .badge')&&/Coming soon/.test(document.querySelector('.soon').textContent)`), 'admin: three large tiles, and Member emails & texts and Posts in a small Coming soon row (no OFF badges)');
-    ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'&&${fits}&&document.querySelectorAll('.tile')[0].getBoundingClientRect().width>340`), 'phone, 390 px: one column of full-width tiles, fits'); await shot('home-phone-dark.png');
+    await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile [data-line]')`, 'home with its tiles');
+    ok(await js(`(()=>{const t=document.querySelector('.top');return getComputedStyle(t).backgroundColor==='rgb(31, 61, 103)'&&parseFloat(getComputedStyle(t).borderBottomLeftRadius)>=20&&document.getElementById('hello').textContent==='Hi, Test'&&document.getElementById('today').textContent===new Date().toLocaleDateString('en-US',{timeZone:'America/Denver',weekday:'long',month:'long',day:'numeric'})&&getComputedStyle(document.getElementById('today')).textTransform==='uppercase'&&!!t.querySelector('img.logo')})()`), 'the rounded navy top: the Peak logo, today’s date in Colorado in small capitals, “Hi, Test”');
+    ok(await js(`(()=>{const s=document.getElementById('sum'),f=[...s.querySelectorAll('[data-s]')];return !s.hidden&&f.map(x=>x.getAttribute('data-s')).join(',')==='members,dues,reviews'&&f[0].querySelector('b').textContent==='711'&&f[1].querySelector('b').textContent==='$12k'&&f[2].querySelector('b').textContent==='4'&&/reviews to reply to/.test(f[2].textContent)&&!/follow|tour|Inbox|late/i.test(s.textContent)&&s.getBoundingClientRect().top<document.querySelector('.top').getBoundingClientRect().bottom})()`), 'the summary card over the navy: 711 paying members, $12k dues this week, 4 reviews to reply to; no leads numbers');
+    ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')];return t.map(x=>x.getAttribute('data-app')).join(',')==='desk,qr,numbers,emails,posts'&&document.querySelector('[data-line="desk"]').textContent==='${aN.due} follow-ups due'&&document.querySelector('[data-line="qr"]').textContent==='6 scans yesterday'&&document.querySelector('[data-line="numbers"]').textContent==='+1 members on last week'&&[...document.querySelectorAll('.tile.soon')].map(x=>x.getAttribute('data-app')).join(',')==='emails,posts'&&[...document.querySelectorAll('.tile.soon [data-line]')].every(x=>x.textContent==='Coming soon')&&getComputedStyle(document.querySelector('.tile.soon')).borderTopStyle==='dashed'&&t.every(x=>x.querySelectorAll('.ic svg').length===1&&x.querySelectorAll('b.nm').length===1)})()`), 'the tiles: icon, name and one line each (follow-ups due, 6 scans yesterday, +1 members on last week); Member emails & texts and Posts as dashed Coming soon tiles');
+    ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getBoundingClientRect());return Math.abs(t[0].top-t[1].top)<2&&t[2].top>t[0].bottom&&Math.abs(t[0].width-t[1].width)<2&&t[0].height>=140&&document.documentElement.getAttribute('data-theme')==='dark'&&${fits}})()`), 'phone, 390 px: two columns of square tiles, dark by default, fits'); await shot('home-phone-dark.png');
     /* the header: a theme button and the initial's menu, by keyboard */
-    ok(await js(`(()=>{const a=document.getElementById('avatar');return a.textContent==='T'&&a.getAttribute('aria-haspopup')==='menu'&&a.getAttribute('aria-expanded')==='false'&&document.getElementById('menu').hidden&&!!document.querySelector('#look svg')&&document.getElementById('look').getAttribute('aria-label')==='Light mode'&&!/^(Light|Dark|Sign out)$/.test(document.querySelector('.top').innerText.trim())})()`), 'the header: a theme icon button (labelled) and a round initial (a menu button), no text buttons');
+    ok(await js(`(()=>{const a=document.getElementById('avatar');return a.textContent==='T'&&a.getAttribute('aria-haspopup')==='menu'&&a.getAttribute('aria-expanded')==='false'&&document.getElementById('menu').hidden&&!!document.querySelector('#look svg')&&document.getElementById('look').getAttribute('aria-label')==='Light mode'&&getComputedStyle(a).borderTopColor==='rgb(35, 197, 226)'})()`), 'the header: a theme icon button (labelled) and a round initial with a cyan ring (a menu button)');
     await js(`(()=>{const a=document.getElementById('avatar');a.focus();a.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));return 1})()`); await sleep(100);
     ok(await js(`!document.getElementById('menu').hidden&&document.getElementById('avatar').getAttribute('aria-expanded')==='true'&&document.activeElement===document.getElementById('mlook')&&/Test Admin/.test(document.getElementById('mname').textContent)&&/Admin/.test(document.getElementById('mrole').textContent)&&document.querySelectorAll('#menu [role=menuitem]').length===2`), 'the down arrow opens the menu on its first item: the name and role, Light mode, Sign out');
     await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`); ok(await js(`document.activeElement.id==='signout'`), 'arrows move through the menu');
     await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(50);
     ok(await js(`document.getElementById('menu').hidden&&document.activeElement.id==='avatar'&&document.getElementById('avatar').getAttribute('aria-expanded')==='false'`), 'Escape closes it, focus back on the initial');
     await js(`document.getElementById('avatar').click()`); await sleep(50); await js(`document.getElementById('mlook').click()`); await sleep(150);
-    ok(await js(`document.documentElement.getAttribute('data-theme')==='light'&&document.getElementById('menu').hidden&&document.getElementById('look').getAttribute('aria-label')==='Dark mode'`), 'Light mode from the menu: the page turns light, the theme button now offers Dark');
+    ok(await js(`document.documentElement.getAttribute('data-theme')==='light'&&document.getElementById('menu').hidden&&document.getElementById('look').getAttribute('aria-label')==='Dark mode'&&getComputedStyle(document.body).backgroundColor==='rgb(238, 241, 245)'&&getComputedStyle(document.getElementById('sum')).backgroundColor==='rgb(255, 255, 255)'`), 'Light mode from the menu: the mock-up’s light page, the white summary card; the theme button now offers Dark');
     ok(await js(`${fits}`), 'phone, light: fits'); await shot('home-phone-light.png');
     await W2(1440, 900, false); await sleep(300);
-    ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getBoundingClientRect());return t.length===3&&Math.abs(t[0].top-t[2].top)<2&&t[2].right-t[0].left>1100&&${fits}})()`), 'computer, 1440 px: the three tiles in one row across the width'); await shot('home-desktop-light.png');
+    ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getBoundingClientRect()),s=document.getElementById('sum').getBoundingClientRect();return Math.abs(t[0].top-t[3].top)<2&&t[4].top>t[0].bottom&&t[3].right-t[0].left<=1080&&Math.abs((t[0].left+t[3].right)/2-document.documentElement.clientWidth/2)<4&&Math.abs((s.left+s.right)/2-document.documentElement.clientWidth/2)<4&&${fits}})()`), 'computer, 1440 px: four tiles a row in a centred column, the summary card centred above'); await shot('home-desktop-light.png');
     await js(`document.getElementById('look').click()`); await sleep(150);
-    ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'`), 'the theme button: back to dark'); await shot('home-desktop-dark.png');
-    /* a seller: no Coming soon row, their own counts; sign out from the menu */
+    ok(await js(`document.documentElement.getAttribute('data-theme')==='dark'&&getComputedStyle(document.querySelector('.top')).backgroundColor==='rgb(31, 61, 103)'`), 'the theme button: back to dark, the navy top stays'); await shot('home-desktop-dark.png');
+    /* no numbers at all: no card, the tiles move up under the navy */
+    renameSync(NF, NF + '.away'); await send('Page.reload', {}); await waitFor(`!!document.querySelector('.tile [data-line]')`, 'home without numbers');
+    ok(await js(`document.getElementById('sum').hidden&&!document.querySelector('[data-s]')&&document.querySelector('.tile').getBoundingClientRect().top<document.querySelector('.top').getBoundingClientRect().bottom`), 'no Peak numbers on the server: the summary card is hidden (never zeros)');
+    renameSync(NF + '.away', NF);
+    /* a seller: the desk tile with their own line, the same summary; sign out from the menu */
+    await W2(390, 844, true);
     await js(`document.getElementById('avatar').click()`); await sleep(50); await js(`document.getElementById('signout').click()`);
     await waitFor(`!!document.querySelector('.signin input')`, 'signed out from the menu'); ok(await js(`/[?&]to=home/.test(location.search)`), 'Sign out in the menu: back to the sign-in, then home');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${HSC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
     await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'home, the seller');
-    ok(await jsUntil(`!document.querySelector('.soon')&&document.querySelectorAll('.tile').length===1&&document.querySelector('[data-c="due"] b').textContent==='2'&&/1 late/.test(document.querySelector('[data-c="due"]').textContent)&&document.querySelector('[data-c="tours"] b').textContent==='1'&&/^1 tour today · 2 follow-ups due \\(1 late\\)/.test(document.getElementById('sum').textContent)&&document.getElementById('avatar').textContent==='H'`), 'a seller: one tile with their own counts (2 due, 1 late, 1 tour), the band says so, no Coming soon row');
-    await W2(1366, 900, false); await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply();1`);
+    ok(await jsUntil(`document.querySelectorAll('.tile').length===1&&document.querySelector('[data-line="desk"]').textContent==='2 follow-ups due'&&document.querySelectorAll('#sum [data-s]').length===3&&document.getElementById('hello').textContent==='Hi, Home'&&document.getElementById('avatar').textContent==='H'`), 'a seller: the Sponsors & Expo tile with their own “2 follow-ups due”, the same summary card');
+    await shot('home-seller-phone-dark.png');
+    /* the expo account: Expo leads */
+    await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${HXC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'home, the expo account');
+    ok(await jsUntil(`[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')).join(',')==='desk'&&/Expo leads/.test(document.querySelector('.tile b.nm').textContent)&&document.querySelector('[data-line="desk"]').textContent==='0 follow-ups due'&&!document.getElementById('sum').hidden`), 'an expo account: one Expo leads tile with its own line, the summary card');
+    /* the Peak apps account: signed in on the desk's page it goes home; the desk page sends it home; its home has its apps and no desk */
+    await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.signin input')`, 'the desk’s sign-in');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${TYC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'the apps account lands on home');
+    ok(await jsUntil(`[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')).join(',')==='qr,numbers,emails,posts'&&!document.querySelector('[data-app="desk"]')&&document.querySelectorAll('div.tile.soon').length===2&&!document.querySelector('a.tile.soon')&&document.getElementById('hello').textContent==='Hi, Tyler'&&document.getElementById('mrole').textContent==='Peak apps'&&document.querySelectorAll('#sum [data-s]').length===3`), 'the Peak apps account signs in on the desk page and lands on home: QR codes, Peak numbers, two Coming soon tiles (not links), no Sponsors & Expo, the summary card');
+    await shot('home-apps-phone-dark.png');
+    await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'the desk page sends it home');
+    ok(await js(`!document.querySelector('.shead')&&!document.querySelector('.jv-fab,#jvfab')`), 'the desk page, the Peak apps account: sent to its home screen (no desk, no chat)');
+    await js(`document.querySelector('[data-app="numbers"]').click()`); await waitFor(`location.pathname==='/numbers/'&&!!document.querySelector('.mrow')`, 'its numbers');
+    ok(true, 'the Peak apps account opens Peak numbers from its tile');
+    await W2(1366, 900, false); await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply&&window.__lookApply();1`);
   } catch (e) { failN++; console.log('  FAIL the home screen facelift threw: ' + e.stack); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));
 } catch (e) { failN++; console.log('  FAIL threw: ' + e.stack); }

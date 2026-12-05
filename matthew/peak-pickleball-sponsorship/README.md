@@ -53,6 +53,19 @@ answers 403, from the page and through `php desk.php as` (J.A.R.V.I.S.). Her dat
 emails or the words of emails received, and she never owns a company. On the page: Companies and More (Look) only, phones and emails as
 text (no call, text or email links), no Remove, no Don't contact, no chat. Her how-to: `matthew/claire/`.
 
+## The Peak apps account and home screen B (built 2026-12-05 night, BUILD 2026-12-05.4)
+
+Matthew, 5 Dec: "go with B and create their accounts but use cammies and tylers design for everyone. I just wanna keep it simple".
+The home screen (app/home/) is mock-up B for everyone: a rounded navy top (logo, theme button, initial menu, the date, "Hi, <first name>"),
+one summary card with the same three figures for every account (paying members, dues this week, Google reviews to reply to; from Peak
+numbers, api/desk-qr.php homeSummary; a figure it can't have is left out, none = no card), and square tiles, one per app with one short line.
+Member emails & texts and Posts show as dashed Coming soon tiles to admins and to the people given them while they are Off.
+
+Role `apps` (`php desk.php addaccount "Name" apps`, then `setapps "Name" qr,numbers,emails,posts`): the home screen and its apps, no sponsor
+desk. Every desk action answers 403 (handleIn, from the page and through `php desk.php as`), the desk page sends it to home/, no desk calendar
+feed. Sellers, expo, research, outreach and admins keep the desk as before. Tyler and Cammie have this role; their codes are only in
+`~/.ssh/peak-desk-new-codes.txt` on the cloud machine (Matthew hands them out).
+
 ## Sponsor deals: build, sign, pay (built 2026-11-30)
 
 Matthew, 30 Nov: "Go ahead and build out 1-2-3-4. Have 5 be an internal thing within my app". Brandon closes on the tour.

@@ -2,11 +2,16 @@
 /* The Peak app's home screen and QR maker, the desk side (5 Dec 2026, Matthew: "Make a Complete Peak App ... have it launch to a homescreen
  * that will have those options as selectors" and "build out a replica of this QR code generator so they can just keep that in house").
  *
- * Who sees what (homeTiles): every desk account gets the desk's tile (an expo account's reads Expo leads). QR codes: admins, plus anyone
+ * Who sees what (homeTiles): every desk account gets the desk's tile (an expo account's reads Expo leads), except the Peak apps account (role
+ * "apps", 5 Dec evening: Tyler and Cammie, Matthew: "go with B and create their accounts but use cammies and tylers design for everyone"):
+ * the home screen and the apps it is given, no sponsor desk (desk.php handleIn refuses it every desk action, 403). QR codes: admins, plus anyone
  * given the app (the per-person 'apps' list in accounts.json: php desk.php setapps "Name" qr,...); everyone else gets 403 from every qr*
  * action and no tile. Member emails & texts (the automations app) and Posts (the post calendar) are tiles to those apps' own sign-ins,
- * OFF for now (Matthew 5 Dec: "We will just leave them off for now"): while off only admins see them, marked Off; once an admin turns
- * one on (php desk.php homeapp emails|posts on|off, home-apps.json in the desk's data) people with it in their apps list see it too.
+ * OFF for now (Matthew 5 Dec: "We will just leave them off for now"): while off, admins and the people with it in their apps list see it as
+ * a Coming soon tile (only an admin's opens anything); once an admin turns one on (php desk.php homeapp emails|posts on|off, home-apps.json
+ * in the desk's data) it opens for the people with it in their apps list.
+ * The summary card on top (homeSummary, the same for everyone): paying members, dues this week and Google reviews to reply to, from Peak
+ * numbers (numbers.json); a figure it can't have is left out, never 0.
  *
  * The QR maker's actions (qr-lib.php holds the data): qrlist, qrone (GET); qrnew, qredit, qrpause, qrresume, qrremove, qrback, qrfrom
  * (POST). Every change is a line in qr-events.log with who and when; nothing is deleted (Remove hides, and a hidden code stops working).
@@ -17,6 +22,7 @@ declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 require_once __DIR__ . '/qr-lib.php';
 
+const APPS_ROLE = 'apps';   /* the Peak apps account: home screen and apps, no sponsor desk (5 Dec evening) */
 const APPS_KNOWN = ['qr', 'numbers', 'emails', 'posts'];   /* numbers: Peak numbers (5 Dec, desk-numbers.php) */
 const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/'];
 const QR_ACTIONS = ['qrlist', 'qrone', 'qrimg', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom', 'qrstyle'];
@@ -49,13 +55,35 @@ function homeConf(): array {
 function qrOk(string $me, string $role): bool { return $role === 'admin' || in_array('qr', appsOf($me), true); }
 /* the home screen's tiles for one person (the page draws them; the server decides) */
 function homeTiles(string $me, string $role): array {
-    $apps = appsOf($me); $t = [['k' => 'desk', 'expo' => $role === 'expo']];
+    $apps = appsOf($me); $t = $role === APPS_ROLE ? [] : [['k' => 'desk', 'expo' => $role === 'expo']];
     if (qrOk($me, $role)) $t[] = ['k' => 'qr'];
     if (function_exists('numbersOk') && numbersOk($me, $role)) $t[] = ['k' => 'numbers'];   /* Peak numbers: admins, plus anyone given the app */
-    foreach (homeConf() as $k => $c) if ($role === 'admin' || ($c['on'] && in_array($k, $apps, true))) $t[] = ['k' => $k, 'on' => $c['on'], 'href' => HOME_LINKS[$k]];
+    /* Member emails & texts and Posts: admins, and the people given the app; while Off it is a Coming soon tile with no link (an admin's still opens) */
+    foreach (homeConf() as $k => $c) if ($role === 'admin' || in_array($k, $apps, true)) $t[] = ['k' => $k, 'on' => $c['on']] + ($c['on'] || $role === 'admin' ? ['href' => HOME_LINKS[$k]] : []);
     /* 5 Dec facelift: each tile's live counts (homeCounts); a tile whose count can't be had gets none */
     $n = homeCounts($me, $role); foreach ($t as &$x) if (($n[$x['k']] ?? null) !== null) $x['n'] = $n[$x['k']]; unset($x);
     return $t;
+}
+/* ---- the summary card on the home screen (5 Dec evening, Matthew: "use cammies and tylers design for everyone"): the same three figures for
+   every account, from Peak numbers (numbers.json, aggregates only): paying members and dues collected in the last 7 days (CourtReserve), and
+   Google reviews to reply to (the new reviews of the last 7 days Google has, less those Peak replied to). Each with its own "as of" day; a
+   figure that can't be had is null (the page leaves it out, never 0), and with none of the three the page hides the card. ---- */
+function homeSummary(): array {
+    $o = ['members' => null, 'dues' => null, 'reviews' => null];
+    try {
+        $f = numbersDir() . '/numbers.json'; $N = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
+        $last = function (array $r) { $w = array_values((array) ($r['w'] ?? [])); $v = $w ? end($w) : null; return is_int($v) || is_float($v) ? $v : null; };
+        foreach ((array) ($N['sections'] ?? []) as $s) {
+            if (!is_array($s) || !empty($s['unavailable'])) continue;
+            $rows = []; foreach ((array) ($s['rows'] ?? []) as $r) if (is_array($r) && isset($r['key'])) $rows[(string) $r['key']] = $r;
+            $asOf = (string) ($s['asOf'] ?? '');
+            if (isset($rows['payingDues']) && ($v = $last($rows['payingDues'])) !== null) $o['members'] = ['n' => $v, 'asOf' => $asOf];
+            if (isset($rows['duesCollected']) && ($v = $last($rows['duesCollected'])) !== null) $o['dues'] = ['n' => $v, 'asOf' => $asOf];
+            if (isset($rows['rNew'], $rows['rReplied']) && ($a = $last($rows['rNew'])) !== null && ($b = $last($rows['rReplied'])) !== null)
+                $o['reviews'] = ['n' => max(0, (int) $a - (int) $b), 'asOf' => (string) ($rows['rNew']['asOf'] ?? $asOf)];
+        }
+    } catch (Throwable $e) { error_log('peak home summary: ' . $e->getMessage()); }
+    return $o;
 }
 /* ---- the home screen's live counts (5 Dec 2026, Matthew: "do 1, 2, 3 and 5 for the home page") ----
    Per person and role, from what the server already holds (no outside request): Sponsors & Expo = follow-ups due (and late), tours today
