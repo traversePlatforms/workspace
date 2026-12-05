@@ -310,7 +310,7 @@ if (PHP_SAPI === 'cli') {
         } elseif (isset($NO[$act])) $refuse($NO[$act] . ' stays with Matthew');
         if ($act === 'scan' && !empty($body['hunter'])) $refuse('paid look-ups (Hunter) stay with Matthew');
         if (in_array($act, ['tour', 'tourmove', 'tourdel'], true)) $body['mail'] = false;   /* never an email from here */
-        $read = in_array($act, ['data', 'inbox', 'inboxone', 'myleads', 'tourpreview', 'dmpreview', 'eodpreview'], true);
+        $read = in_array($act, ['data', 'inbox', 'inboxone', 'myleads', 'tourpreview', 'dmpreview', 'eodpreview', 'numbers'], true);   /* numbers: Peak numbers, read only (5 Dec) */
         if ($read) foreach ($body as $k => $v) if (is_scalar($v)) $_GET[$k] = (string) $v;
         define('DESK_VIA', 'J.A.R.V.I.S.');
         try { $r = handleIn($act, !$read, $body, (string) $who['name'], (string) $who['role']); $json($r); exit(empty($r['ok']) ? 1 : 0); }
