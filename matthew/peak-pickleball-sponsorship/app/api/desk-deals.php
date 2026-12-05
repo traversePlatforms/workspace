@@ -382,6 +382,19 @@ function dlPaid(array $b, string $me): array {
         dlLog(['t' => 'paid', 'did' => $did, 'by' => $me, 'amount' => (int) round($a * 100), 'how' => $how, 'day' => $day, 'signed' => !empty($D['signed'])]); return ['ok' => true, 'paid' => !empty($D['pay']['paid'])];
     });
 }
+/** Correct the day of a payment already recorded (4 Dec 2026, Matthew: Castle Rock's deposit went in on 3 Dec, recorded as 4 Dec; the payments
+    every 28 days count from it). An admin only; the amount never changes; the old day is kept on the payment and in the log. */
+function dlPayDayFix(array $b, string $me): array {
+    return dlLock(function () use ($b, $me) {
+        $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+        $i = (int) ($b['i'] ?? -1); if (!isset($D['pays'][$i])) return ['error' => 'No such payment.', 'code' => 404];
+        $day = (string) ($b['day'] ?? ''); if (!okDay($day) || $day > date('Y-m-d') || $day < date('Y-m-d', time() - 400 * 86400)) return ['error' => 'Pick the day it was paid (today or before).'];
+        $old = (string) ($D['pays'][$i]['day'] ?? ''); if ($old === $day) return ['ok' => true, 'same' => true];
+        $D['pays'][$i]['day'] = $day; $D['pays'][$i]['dayWas'][] = ['day' => $old, 'by' => $me, 'at' => time()] + (defined('DESK_GO') ? ['go' => DESK_GO] : []);
+        $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['error' => 'Not saved.', 'code' => 500];
+        dlLog(['t' => 'payday', 'did' => $did, 'i' => $i, 'from' => $old, 'to' => $day, 'by' => $me] + (defined('DESK_GO') ? ['via' => defined('DESK_VIA') ? DESK_VIA : '', 'go' => DESK_GO] : [])); return ['ok' => true];
+    });
+}
 /** the first payment is in once what was paid reaches it */
 function dlPaidMark(array &$D): void { $v = dlLast($D); $sum = array_sum(array_column($D['pays'] ?? [], 'amount')); $D['pay'] = ($D['pay'] ?? []) + []; if ($sum >= (int) $v['totals']['first'] && empty($D['pay']['paid'])) { $D['pay']['paid'] = time(); } }
 
@@ -494,7 +507,7 @@ function dlMyTick(array $b): array {
 
 /* ---- the actions (desk.php handleIn sends every deal action here, after the role checks there) ---- */
 const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv'];
-const DL_ADMIN = ['dealset', 'dealapprove', 'qboconnect', 'qbodisconnect'];
+const DL_ADMIN = ['dealset', 'dealapprove', 'qboconnect', 'qbodisconnect', 'dealpayday'];
 function dlAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Deals are for the sellers and admins.', 403);
     if ($action === 'dealsig') { dlSigPng((string) ($_GET['did'] ?? $body['did'] ?? '')); }
@@ -511,7 +524,7 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, ['qboconnect', 'qbodisconnect'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
     $x = match ($action) {
         'dealsave' => dlSave($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
-        'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME), 'dealrestinv' => dlRestInv($body, $ME),
+        'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME), 'dealpayday' => dlPayDayFix($body, $ME), 'dealrestinv' => dlRestInv($body, $ME),
         'dealpay' => qbTakePay($body, $ME), 'dealpaycheck' => qbCheckPaid((string) ($body['did'] ?? ''), $ME, ($body['part'] ?? '') === 'dep'), 'dealpaymail' => qbPayMail($body, $ME),
         'qboconnect' => qbStart($ME), 'qbodisconnect' => qbDisconnect($ME),
         default => ['error' => 'Unknown action.', 'code' => 404] };

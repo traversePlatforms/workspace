@@ -2424,7 +2424,7 @@ try {
       const F5 = { legal_name: 'Test Hormone Health LLC', address: '1 Union Blvd\nColorado Springs, CO 80920', signer_name: 'Blake Test', signer_title: 'Owner', email: 'blake.test@example.com', phone: '720-555-0111', billing_email: 'ap@hormone.example', website: '' };
       P = await b('ctprep', { did: d5, fields: F5 });
       const want5 = ['Contact: Peak Partnerships, partnerships@peakpickleball.us, (719) 377-4725.', 'Sponsor: Test Hormone Health LLC, 1 Union Blvd, Colorado Springs, CO 80920 ("Sponsor").', 'Starts December 3, 2026 and runs 24 months, to November 30, 2028 (the "Term").',
-        '- Sponsorship fee: $3,000 per month, $72,000 in total for the Term.', '- First payment: $3,000 for the first month (December 2026), in two parts: a $1,500 deposit, paid on ' + todayL + ', and the remaining $1,500, which Peak invoices once this agreement is signed.',
+        '- Sponsorship fee: $3,000 per payment, $72,000 in total for the Term.', '- First payment: $3,000, in two parts: a $1,500 deposit, paid on ' + todayL + ', and the remaining $1,500, which Peak invoices once this agreement is signed.',
         '- After that: each payment of $3,000 is due every 28 days after the deposit taken on ' + todayL + ', starting ' + d28(today, 1) + ' (23 payments, the last on ' + d28(today, 23) + ').',
         'The Peak Pickleball Sponsorship Terms dated 3 December 2026 are part of this agreement. Read or print them at links.peakpickleball.us/t/k5zget. If anything on this page differs from the Terms, this page wins.'];
       ok(P.ok && P.block === '' && want5.every((w) => P.text.includes(w)) && !/\{[a-z_.]+\}/.test(P.text) && !/Matthew/.test(P.text), 'the agreement filled from the deal: Peak Partnerships as Peak’s contact, the term to its end, the fee, the deposit in and the rest invoiced on signing, the payments after, the Terms sentence' + want5.filter((w) => !P.text.includes(w)).map((w) => ' MISSING ' + w).join(''));
@@ -2651,6 +2651,12 @@ try {
         ok((await b('ctretpl', { cid: cj.cid }))._status === 403, 'a seller cannot');
         ok(z.code === 0 && (await asM('cttplsave', { text: cur.text }, ['--go', 'put it back'])).code === 0, 'and back again'); }
       const zs = await new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'ctsend', '--go', 'send it now'], { env }, (e, so) => rs({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify({ did: didJ, v: ver, fields: F })); }); ok(zs.code === 3, 'never as a seller, words or not');
+      { await asM('dealpaid', { did: didJ, amount: '50', how: 'other', day: '2026-12-04' }); const pi = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ].pays.length - 1;   /* 4 Dec night: correct a payment's day */
+        z = await asM('dealpayday', { did: didJ, i: pi, day: '2026-12-03' }); ok(z.code === 3 && /--go/.test(z.out), 'correcting a payment day without his words: refused');
+        ok((await b('dealpayday', { did: didJ, i: pi, day: '2026-12-03' }))._status === 403, 'a seller cannot correct a payment day');
+        z = await asM('dealpayday', { did: didJ, i: pi, day: '2026-12-03' }, ['--go', 'yes fix the date']); const pp = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ].pays[pi];
+        ok(z.code === 0 && pp.day === '2026-12-03' && pp.amount === 5000 && pp.dayWas[0].day === '2026-12-04' && pp.dayWas[0].go === 'yes fix the date', 'with his words: the day corrected, the amount untouched, the old day kept');
+        ok((await asM('dealpayday', { did: didJ, i: pi, day: '2099-01-01' }, ['--go', 'yes fix the date'])).code === 1, 'a day in the future is refused'); }
       { const pd = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ];   /* 4 Dec night: his test proposals with a payment on them, removed on his words */
         if (!(pd.pays || []).some((p) => p.amount > 0)) await asM('dealpaid', { did: didJ, amount: '100', how: 'other', day: '2026-12-04' });
         ok((await b('dealdel', { did: didJ })).error === 'A proposal with a payment on it stays.', 'a proposal with a payment on it stays (on the page)');
@@ -3295,7 +3301,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-04.12' && old !== pg, 'the build stamp is 2026-12-04.12 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-04.13' && old !== pg, 'the build stamp is 2026-12-04.13 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

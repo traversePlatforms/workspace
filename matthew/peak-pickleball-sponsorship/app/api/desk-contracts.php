@@ -380,10 +380,10 @@ function ctVals(array $D, array $ver, array $f, array $conf, int $when, array $c
     /* 3 Dec 2026: the fields of Peak's own agreement */
     $T = $ver['totals']; $plan = (string) $ver['plan']; $st = okDay((string) $ver['start']) ? (string) $ver['start'] : date('Y-m-d', $when);
     $v['end_date'] = ctDay((new DateTime(substr($st, 0, 7) . '-01'))->modify('+' . (int) $ver['months'] . ' months')->modify('-1 day')->format('Y-m-d'));
-    $v['fee'] = ($plan === 'full' ? ctMoney((int) $T['total'] - (int) $T['once']) . ', paid in full' : ctMoney((int) $T['period']) . ($plan === 'quarterly' ? ' per quarter' : ' per month'))
+    $v['fee'] = ($plan === 'full' ? ctMoney((int) $T['total'] - (int) $T['once']) . ', paid in full' : ctMoney((int) $T['period']) . ($plan === 'quarterly' ? ' per quarter' : ' per payment'))   /* 4 Dec: per payment (every 28 days) */
         . ((int) $T['once'] ? ', plus ' . ctMoney((int) $T['once']) . ' one-time' : '');
     $first = (int) $T['first']; $what = '';
-    if ($first === (int) $T['period'] + (int) $T['once'] && $plan !== 'full') $what = $plan === 'quarterly' ? ' for the first quarter' : ' for the first month (' . date('F Y', (int) strtotime($st)) . ')';
+    if ($first === (int) $T['period'] + (int) $T['once'] && $plan === 'quarterly') $what = ' for the first quarter';   /* 4 Dec: no "first month" now payments run every 28 days */
     $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0)); $in = array_sum(array_column($P, 'amount'));
     $day = fn(array $p) => ctDay(okDay((string) ($p['day'] ?? '')) ? (string) $p['day'] : date('Y-m-d', (int) $p['at']));
     $pd = fn(array $p) => ctMoney((int) $p['amount']) . ' paid on ' . $day($p);
