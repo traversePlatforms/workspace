@@ -11,9 +11,30 @@ if (!oaReady()) fail('Outbox automations are not set up on the server.', 500);
 
 $action = (string) ($_GET['action'] ?? '');
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
+$now = obNow(); $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
+/* ---- the Peak home screen's handoff (5 Dec 2026 night; lib.php oaHandoffTake): a plain form POST from the Peak home page carrying a
+   one-use, 60-second handoff signed by the Peak desk. A good one becomes a view-only session on Peak (12 hours) and opens the page there;
+   anything else changes nothing and says so. No X-OB header here: a form can't send one, and the handoff itself is the proof. */
+if ($action === 'handoff') {
+    $page = function (int $code, string $msg): never {
+        http_response_code($code); header('Content-Type: text/html; charset=utf-8'); header('Referrer-Policy: no-referrer');
+        echo '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Member emails &amp; texts</title>'
+            . '<body style="font:16px/1.5 system-ui,sans-serif;max-width:32em;margin:15vh auto;padding:0 20px"><h1 style="font-size:20px">Member emails &amp; texts</h1><p>' . htmlspecialchars($msg) . '</p>'
+            . '<p><a href="https://traverseplatforms.com/peak-desk-28d38d/home/">Back to the Peak home screen</a></p></body>'; exit;
+    };
+    if (!$isPost) $page(405, 'Open this from the Peak home screen.');
+    $name = oaHandoffTake((string) ($_POST['h'] ?? ''));
+    if ($name === null || !oaWs(OA_HANDOFF_WS)) $page(403, 'This link has run out or was already used. Go back to the Peak home screen and tap Member emails & texts again.');
+    $tok = bin2hex(random_bytes(24)); $S = oaJ('sessions.json', []);
+    foreach ($S as $k => $s) if ((int) ($s['last'] ?? 0) < $now - 30 * OB_DAY || (isset($s['handoff']) && (int) ($s['at'] ?? 0) < $now - OA_HANDOFF_HOURS * 3600)) unset($S[$k]);
+    $S[hash('sha256', $tok)] = ['handoff' => ['name' => $name, 'from' => 'peak-home'], 'at' => $now, 'last' => $now];
+    if (!oaW('sessions.json', $S)) $page(500, 'Couldn’t open it right now. Try again.');
+    setcookie(oaCookie(), $tok, ['expires' => $now + OA_HANDOFF_HOURS * 3600, 'path' => OA_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+    oaLog(OA_HANDOFF_WS, ['by' => $name, 'what' => 'opened view only from the Peak home screen']);
+    header('Cache-Control: no-store'); header('Location: ' . OA_PATH . '/?w=' . OA_HANDOFF_WS . '#/automations', true, 303); exit;
+}
 $B = $isPost ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
 if ($isPost && ($_SERVER['HTTP_X_OB'] ?? '') !== '1') fail('Bad request.');
-$now = obNow(); $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
 
 /* ---- sign-in for workspace users (Matthew uses Outbox's own). Ten wrong tries in 15 minutes from one place pause it. */
 if ($action === 'signin') {
@@ -54,6 +75,9 @@ if ($action === 'me') out(['ok' => true, 'me' => ['name' => $U['name'], 'super' 
 $wid = (string) ($isPost ? ($B['w'] ?? '') : ($_GET['w'] ?? '')); $W = in_array($wid, $mine, true) ? oaWs($wid) : null;
 if (!$W) fail('No such workspace, or no access to it.', 404);
 $need = function (string $what) use ($U, &$W) { if (!oaCan($U, $W, $what)) fail('Your role in this workspace cannot do that.', 403); };
+/* a viewer only looks (5 Dec 2026 night, Matthew: "view and read only access"): every POST but the two previews (which draw an email and
+   save nothing) is refused before anything is read or written: no comment, edit, approve, pause, settings, switch or Send */
+if ($isPost && oaRole($U, $wid) === 'viewer' && !in_array($action, ['preview', 'bpreview'], true)) fail('This sign-in is view only.', 403);
 $by = (string) $U['name'];
 $A = array_map('oaAutoDefaults', oaAutos($wid));
 $autoIdx = function () use (&$A, $B): int { $i = oaAutoFind($A, (string) ($B['a'] ?? '')); if ($i === null) fail('No such automation.', 404); return $i; };
@@ -86,7 +110,7 @@ if ($action === 'state') {
     }
     $blasts = array_map(fn($b) => $b + ['reach' => oaBlastAudience($W, (array) $b['audience'], $F), 'blockers' => oaBlastBlockers($W, $b)], oaBlasts($wid));
     $days = array_map(fn($f) => basename($f, '.json'), glob(oaData() . '/ws/' . $wid . '/shadow/*.json') ?: []); rsort($days);
-    out(['ok' => true, 'me' => ['name' => $U['name'], 'super' => !empty($U['super']), 'role' => oaRole($U, $wid), 'can' => array_combine($c = ['edit', 'approve', 'pause', 'settings', 'sendswitch'], array_map(fn($x) => oaCan($U, $W, $x), $c))],
+    out(['ok' => true, 'me' => ['name' => $U['name'], 'super' => !empty($U['super']), 'role' => oaRole($U, $wid), 'can' => array_combine($c = ['edit', 'approve', 'pause', 'comment', 'settings', 'sendswitch'], array_map(fn($x) => oaCan($U, $W, $x), $c))],
         'workspaces' => array_map(fn($id) => ['id' => $id, 'name' => oaWs($id)['name'], 'on' => !empty(oaWs($id)['on'])], $mine),
         'ws' => oaWsPublic($W), 'connector' => OA_CONNECTORS[$W['connector']['type']] ?? null, 'connectors' => OA_CONNECTORS, 'automations' => $autos, 'today' => $today, 'now' => $now,
         'library' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'desc' => $t['desc']], oaLibrary()), 'triggers' => OA_TRIGGERS, 'exits' => OA_EXITS, 'merge' => OA_MERGE, 'states' => OA_STATES,
@@ -182,7 +206,7 @@ if ($action === 'state-to') {
     out(['ok' => true, 'state' => $to]);
 }
 if ($action === 'pause') { $need('pause'); $i = $autoIdx(); $A[$i]['paused'] = !empty($B['paused']); $hist($A[$i], $A[$i]['paused'] ? 'paused it' : 'resumed it'); $save(); out(['ok' => true, 'paused' => $A[$i]['paused']]); }
-if ($action === 'comment') { $i = $autoIdx(); $t = trim((string) ($B['text'] ?? '')); if ($t === '') fail('Write something first.'); $A[$i]['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($t, 0, 2000)]; $save(); out(['ok' => true]); }
+if ($action === 'comment') { $need('comment'); $i = $autoIdx(); $t = trim((string) ($B['text'] ?? '')); if ($t === '') fail('Write something first.'); $A[$i]['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($t, 0, 2000)]; $save(); out(['ok' => true]); }
 if ($action === 'create') {
     $need('edit'); $t = null; foreach (oaLibrary() as $x) if ($x['key'] === ($B['template'] ?? '')) $t = $x; if (!$t) fail('Which template?');
     $a = oaFromTemplate($t, $by, ['name' => mb_substr(trim((string) ($B['name'] ?? '')), 0, 80) ?: $t['name']]); $a['id'] = oaNewId($A, $a['name']); $A[] = $a; $save();
@@ -289,11 +313,12 @@ if ($action === 'bstate') {
     unset($b); $bsave(); oaLog($wid, ['by' => $by, 'what' => "newsletter $from -> $to", 'b' => $BL[$i]['id']]); out(['ok' => true, 'state' => $to]);
 }
 if ($action === 'bsend') {
+    if (!oaCan($U, $W, 'edit') && !oaCan($U, $W, 'approve')) fail('Your role in this workspace cannot do that.', 403);
     $i = $bIdx(); $BL[$i]['sends'][] = ['at' => $now, 'by' => $by, 'result' => 'refused: sending is off in this build'];
     $bhist($BL[$i], 'pressed Send: refused, sending is off in this build (nothing was sent)'); $bsave(); oaLog($wid, ['by' => $by, 'what' => 'newsletter send refused (sending is off)', 'b' => $BL[$i]['id']]);
     fail('Nothing was sent. Sending is switched off in this build, for every workspace. ' . ($BL[$i]['state'] === 'Approved' ? 'This newsletter stays approved.' : 'It also needs approving first.'), 409);
 }
-if ($action === 'bcomment') { $i = $bIdx(); $t = trim((string) ($B['text'] ?? '')); if ($t === '') fail('Write something first.'); $BL[$i]['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($t, 0, 2000)]; $bsave(); out(['ok' => true]); }
+if ($action === 'bcomment') { $need('comment'); $i = $bIdx(); $t = trim((string) ($B['text'] ?? '')); if ($t === '') fail('Write something first.'); $BL[$i]['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($t, 0, 2000)]; $bsave(); out(['ok' => true]); }
 if ($action === 'bremove') {
     $need('edit'); $i = $bIdx(); if ($BL[$i]['state'] !== 'Draft') fail('Only a Draft can be removed. Move it back to Draft first.', 409);
     $old = $BL[$i]; array_splice($BL, $i, 1); $bsave(); oaW('ws/' . $wid . '/removed/blast-' . $old['id'] . '-' . $now . '.json', $old); oaLog($wid, ['by' => $by, 'what' => 'newsletter removed (kept a copy): ' . $old['name']]); out(['ok' => true]);

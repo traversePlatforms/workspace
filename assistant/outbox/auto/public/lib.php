@@ -66,16 +66,24 @@ function oaUser(): ?array {
     $tok = (string) ($_COOKIE[oaCookie()] ?? ''); if ($tok === '' || !oaReady()) return $u = null;
     $ses = oaJ('sessions.json', []); $h = hash('sha256', $tok); $s = $ses[$h] ?? null;
     if (!$s || (int) $s['last'] < obNow() - 30 * OB_DAY) return $u = null;
+    /* a Peak home screen handoff (5 Dec 2026 night): viewer on Peak, nothing else, for OA_HANDOFF_HOURS from the tap; no users.json entry */
+    if (isset($s['handoff'])) {
+        $n = (string) ($s['handoff']['name'] ?? '');
+        if ($n === '' || (int) ($s['at'] ?? 0) < obNow() - OA_HANDOFF_HOURS * 3600) return $u = null;
+        return $u = ['id' => 'peak-home:' . $n, 'name' => $n, 'super' => false, 'roles' => [OA_HANDOFF_WS => 'viewer'], 'handoff' => true];
+    }
     if ((int) $s['last'] < obNow() - 3600) { $ses[$h]['last'] = obNow(); oaW('sessions.json', $ses); }
     foreach ((array) oaJ('users.json', ['users' => []])['users'] as $x) if (($x['id'] ?? '') === $s['user'] && empty($x['disabled'])) return $u = ['id' => $x['id'], 'name' => (string) $x['name'], 'super' => false, 'roles' => (array) ($x['roles'] ?? [])];
     return $u = null;
 }
 function oaRole(?array $u, string $ws): ?string { if (!$u) return null; if (!empty($u['super'])) return 'owner'; $r = $u['roles'][$ws] ?? null; return in_array($r, OA_ROLES, true) ? $r : null; }
-/** can: view, edit (words, rules, new automation, shadow on/off), approve, pause, comment, settings, sendswitch */
+/** can: view, edit (words, rules, new automation, shadow on/off), approve, pause, comment, settings, sendswitch.
+ *  A viewer only looks (5 Dec 2026 night, Matthew: "view and read only access"): no comments either, and api.php refuses it every change. */
 function oaCan(?array $u, array $W, string $what): bool {
     $r = oaRole($u, (string) $W['id']); if ($r === null) return false;
     return match ($what) {
-        'view', 'comment' => true,
+        'view' => true,
+        'comment' => $r !== 'viewer',
         'edit' => in_array($r, ['owner', 'editor'], true),
         'pause' => in_array($r, ['owner', 'editor', 'approver'], true),
         'approve' => $r === 'approver' || ($r === 'owner' && !empty($W['ownerMayApprove'])),
@@ -83,6 +91,33 @@ function oaCan(?array $u, array $W, string $what): bool {
         'sendswitch' => !empty($u['super']),   /* only Matthew: never a client user, whatever their role */
         default => false,
     };
+}
+
+/* ---- the Peak home screen's handoff (5 Dec 2026 night, Matthew: "remove the coming soon, let them have view and read only access to the
+   post and emails", "I just wanna keep it simple"). The Peak desk (same server) signs a 60-second, one-use handoff for a Peak person who has
+   Member emails & texts on their home screen; api.php?action=handoff turns it into a session here that is viewer on Peak and nothing else
+   (oaUser). The key: peak-handoff/handoff.key beside public_html (0600, made by the desk). Anything not exactly app emails, role viewer,
+   scope peak, unexpired, signed with that key and never used before is refused. ---- */
+const OA_HANDOFF_WS = 'peak';
+const OA_HANDOFF_HOURS = 12;
+function oaHandoffKey(): ?string { $k = @file_get_contents(obRoot() . '/peak-handoff/handoff.key'); return is_string($k) && strlen(trim($k)) >= 64 ? trim($k) : null; }
+/** the person's name, or null; a good handoff is marked used (kept until it would have run out anyway) */
+function oaHandoffTake(string $tok): ?string {
+    $key = oaHandoffKey(); if ($key === null || strlen($tok) > 2000 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $tok, $m)) return null;
+    $want = rtrim(strtr(base64_encode(hash_hmac('sha256', 'peak-handoff|' . $m[1], $key, true)), '+/', '-_'), '=');
+    if (!hash_equals($want, $m[2])) return null;
+    $p = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = obNow();
+    if (!is_array($p) || ($p['v'] ?? 0) !== 1 || ($p['app'] ?? '') !== 'emails' || ($p['role'] ?? '') !== 'viewer' || ($p['scope'] ?? '') !== OA_HANDOFF_WS) return null;
+    $exp = (int) ($p['exp'] ?? 0); $name = trim((string) ($p['name'] ?? '')); $n = (string) ($p['n'] ?? '');
+    if ($exp < $now || $exp > $now + 120 || (int) ($p['iat'] ?? 0) > $now + 5 || $name === '' || mb_strlen($name) > 60 || preg_match('/[\x00-\x1F\x7F]/', $name) || !preg_match('/^[a-f0-9]{32}$/', $n)) return null;
+    /* once only: the used ones, under a lock */
+    $f = oaData() . '/handoff-used.json'; $lk = @fopen($f . '.lock', 'c'); if (!$lk || !flock($lk, LOCK_EX)) return null;
+    try {
+        $U = oaJ('handoff-used.json', []); foreach ($U as $k => $t) if ((int) $t < $now) unset($U[$k]);
+        $h = hash('sha256', $n); if (isset($U[$h])) return null;
+        $U[$h] = $exp + 60; if (!oaW('handoff-used.json', $U)) return null;
+    } finally { flock($lk, LOCK_UN); fclose($lk); }
+    return $name;
 }
 
 /* ================================================================ workspaces */

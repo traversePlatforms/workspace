@@ -54,7 +54,7 @@ async function load(keepView) {
     if (!WS) { const h = new URLSearchParams(location.search).get('w'); let s = ''; try { s = localStorage.getItem('oa.ws') || '' } catch (e) {} WS = [h, s].find(x => x && ME.workspaces.some(w => w.id === x)) || ME.workspaces[0].id }
     V = await api('state', null, {w: WS});
     $('#wsel').innerHTML = V.workspaces.map(w => '<option value="' + esc(w.id) + '"' + (w.id === WS ? ' selected' : '') + '>' + esc(w.name) + (w.on ? '' : ' (off)') + '</option>').join('');
-    $('#who').innerHTML = '<span>' + esc(V.me.name) + '<small>' + esc(V.me.super ? 'Owner (all workspaces)' : V.me.role) + '</small></span><b aria-hidden="true">' + esc(V.me.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</b>';
+    $('#who').innerHTML = '<span>' + esc(V.me.name) + '<small>' + esc(V.me.super ? 'Owner (all workspaces)' : V.me.role === 'viewer' ? 'View only' : V.me.role) + '</small></span><b aria-hidden="true">' + esc(V.me.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</b>';
     if (!keepView) route(); else { badge(); if (drId) drDraw() }
   } catch (e) { fail(e) }
 }
@@ -397,7 +397,7 @@ function drawApprovals() {
     + '<div class="ab"><div>' + a.steps.map((s, k) => '<h4>' + esc(s.label) + ': ' + esc(cur(s).subject) + ' <a class="tiny" href="#/edit/' + esc(a.id) + '/' + k + '">Open in the editor</a></h4>' + diffHTML(a, k)).join('')
     + '<h4 style="margin-top:16px">History</h4><ul class="hist">' + [...a.hist].reverse().slice(0, 12).map(x => '<li class="' + (x.ap ? 'ap' : '') + '"><span><b>' + esc(x.by) + '</b> ' + esc(x.what) + ' · ' + esc(when(x.at)) + '</span></li>').join('') + '</ul></div>'
     + '<div><h4>Comments</h4><div class="thread">' + (a.thread.length ? a.thread.map(c => '<div class="cm"><span class="av">' + esc(c.by.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span><div><div class="w"><b>' + esc(c.by) + '</b>' + esc(when(c.at)) + '</div><p>' + esc(c.text) + '</p></div></div>').join('') : '<p class="soft tiny">No comments yet.</p>') + '</div>'
-    + '<div class="reply"><textarea id="rp-' + esc(a.id) + '" rows="2" placeholder="Add a comment, or say what to change" aria-label="Comment"></textarea><div><button class="btn sm" data-post="' + esc(a.id) + '">Comment</button></div></div></div></div>'
+    + (can('comment') ? '<div class="reply"><textarea id="rp-' + esc(a.id) + '" rows="2" placeholder="Add a comment, or say what to change" aria-label="Comment"></textarea><div><button class="btn sm" data-post="' + esc(a.id) + '">Comment</button></div></div>' : '') + '</div></div>'
     + '<div class="af">' + (a.blockers.length ? '<p class="blockmsg" style="flex-basis:100%;margin:0">Approve is blocked: ' + esc(a.blockers.join(' ')) + '</p>' : '')
     + (can('approve') ? '<button class="btn" data-chg="' + esc(a.id) + '">Ask for changes</button><button class="btn pri" data-ok="' + esc(a.id) + '"' + (a.blockers.length ? ' disabled' : '') + '>Approve</button>' : '<span class="soft tiny">Only the workspace\'s approver can approve.</span>') + '</div></article>';
   let h = '<div class="ph"><h1>Approvals</h1><span class="soft">' + W.length + ' waiting</span></div><p class="intro">Each automation goes Draft → Shadow → Awaiting approval → Approved → Live. ' + (V.ws.ownerMayApprove ? 'In this workspace the owner may approve.' : 'In this workspace only the approver approves.') + ' Any later change to the words or rules comes back here. Live needs a sender, and this build has none.</p>'
@@ -442,7 +442,7 @@ function bButtons(b) {
   const x = (to, lab, pri, need) => can(need) ? '<button class="btn' + (pri ? ' pri' : '') + '" data-bto="' + to + '">' + lab + '</button>' : '';
   return ({Draft: x('Awaiting approval', 'Send for approval', 1, 'edit'),
     'Awaiting approval': x('Approved', 'Approve', 1, 'approve') + (can('edit') ? x('Draft', 'Back to Draft', 0, 'edit') : x('Draft', 'Ask for changes', 0, 'approve')),
-    Approved: '<button class="btn pri" id="bsend" title="Sending is off in this build">Send</button>' + x('Draft', 'Back to Draft', 0, 'edit')}[b.state] || '');
+    Approved: (can('edit') || can('approve') ? '<button class="btn pri" id="bsend" title="Sending is off in this build">Send</button>' : '') + x('Draft', 'Back to Draft', 0, 'edit')}[b.state] || '');
 }
 function wireB(b, redraw) {
   $$('[data-bto]').forEach(x => x.onclick = async () => {
@@ -490,14 +490,14 @@ function drawBlast(id) {
     + '<p class="wk" style="margin-top:10px">' + (b.state === 'Approved' ? '<b>Approved, and it stays approved.</b> ' : '') + 'Sending is switched off in this build, for every workspace: pressing Send sends nothing.</p><p class="blockmsg hide" id="bsendmsg"></p></div></section>'
     + '<section class="panel"><div class="hd"><h2>History</h2></div><div class="bd"><ul class="hist">' + [...b.hist].reverse().slice(0, 30).map(x => '<li class="' + (x.ap ? 'ap' : '') + '"><span><b>' + esc(x.by) + '</b> ' + esc(x.what) + ' · ' + esc(when(x.at)) + '</span></li>').join('') + '</ul>'
     + '<h4 style="margin-top:12px">Comments</h4><div class="thread">' + (b.thread.length ? b.thread.map(c => '<div class="cm"><span class="av">' + esc(c.by.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span><div><div class="w"><b>' + esc(c.by) + '</b>' + esc(when(c.at)) + '</div><p>' + esc(c.text) + '</p></div></div>').join('') : '<p class="soft tiny">No comments yet.</p>') + '</div>'
-    + '<div class="reply"><textarea id="bcm" rows="2" placeholder="Add a comment, or say what to change" aria-label="Comment"></textarea><div><button class="btn sm" id="bpost">Comment</button></div></div></div></section></div>';
+    + (can('comment') ? '<div class="reply"><textarea id="bcm" rows="2" placeholder="Add a comment, or say what to change" aria-label="Comment"></textarea><div><button class="btn sm" id="bpost">Comment</button></div></div>' : '') + '</div></section></div>';
   $('#view').innerHTML = h;
   const aud = () => ({who: $('#b-who').value, plan: $('#b-plan').value, visit: $('#b-vis').value, days: +$('#b-days').value || 30, excludeTags: $('#b-tags').value.split(',').map(x => x.trim()).filter(Boolean)});
   if ($('#bchk')) $('#bchk').onclick = async () => { try { const r = await post('baud', {b: b.id, audience: aud(), dry: 1}); $('#breach').innerHTML = reachHTML(r.reach) + '<p class="soft tiny">(not saved)</p>' } catch (e) { fail(e) } };
   if ($('#baud')) $('#baud').onclick = async () => { try { const r = await post('baud', {b: b.id, audience: aud(), name: $('#b-name').value}); await load(true); drawBlast(b.id); toast(r.same ? 'No changes.' : 'Saved: ' + r.reach.count + ' would get it.' + (r.state === 'Draft' && b.state !== 'Draft' ? ' It needs approving again.' : '')) } catch (e) { fail(e) } };
   if ($('#bcopy')) $('#bcopy').onclick = async () => { try { const r = await post('bcopy', {b: b.id}); await load(true); location.hash = '#/blasts/' + r.id; toast('Copied as a new Draft.') } catch (e) { fail(e) } };
   if ($('#brm')) $('#brm').onclick = async () => { try { await post('bremove', {b: b.id}); await load(true); location.hash = '#/blasts'; toast('Removed (a copy is kept).') } catch (e) { fail(e) } };
-  $('#bpost').onclick = async () => { const t = $('#bcm'); if (!t.value.trim()) { t.focus(); return } try { await post('bcomment', {b: b.id, text: t.value.trim()}); await load(true); drawBlast(b.id) } catch (e) { fail(e) } };
+  if ($('#bpost')) $('#bpost').onclick = async () => { const t = $('#bcm'); if (!t.value.trim()) { t.focus(); return } try { await post('bcomment', {b: b.id, text: t.value.trim()}); await load(true); drawBlast(b.id) } catch (e) { fail(e) } };
   wireB(b, () => drawBlast(b.id));
 }
 

@@ -463,6 +463,50 @@ try {
   r = await call('baud', { w: 'peak', b: BID, audience: { who: 'consent' } }); ok(r.j.ok && r.j.state === 'Draft', 'changing the audience of an approved newsletter sends it back to Draft');
   spawnSync('php', [path.join(AUTO, 'cli.php'), 'role', 'ap', 'peak', 'owner']);
   ok((await call('sendswitch', { w: 'peak', on: false }, {}, ap)).status === 403, 'even a client owner cannot touch the sending switch');
+  /* view only (5 Dec 2026 night, Matthew: "remove the coming soon, let them have view and read only access to the post and emails"): a viewer
+     reads everything in its workspace and changes nothing, not even a comment; the Peak home screen's handoff makes such a viewer on Peak */
+  {
+    const crypto = await import('node:crypto');
+    const files = () => ['automations.json', 'workspace.json', 'blasts.json', 'suppress.json', 'log.jsonl'].map(f => { try { return fs.readFileSync(path.join(DATA, 'ws', 'peak', f), 'utf8') } catch { return '' } }).join('|');
+    const WRITES = [['comment', { a: 'google-review', text: 'x' }], ['bcomment', { b: BID, text: 'x' }], ['save', { a: 'google-review', s: 0, subject: 'x', blocks: [] }], ['restore', { a: 'google-review', s: 0, v: 1 }],
+      ['rules', { a: 'google-review', rules: {} }], ['state-to', { a: 'google-review', to: 'Awaiting approval' }], ['state-to', { a: 'google-review', to: 'Approved' }], ['pause', { a: 'google-review', paused: true }],
+      ['create', { template: 'x' }], ['remove', { a: 'google-review' }], ['settings', { settings: { name: 'x' } }], ['wson', { on: false }], ['sendswitch', { on: true }], ['suppress', { emails: 'a@b.co' }],
+      ['csv', { csv: 'email\na@b.co' }], ['bnew', {}], ['bcopy', { b: BID }], ['bsave', { b: BID, subject: 'x', blocks: [] }], ['brestore', { b: BID, v: 1 }], ['baud', { b: BID, audience: { who: 'consent' } }],
+      ['bstate', { b: BID, to: 'Awaiting approval' }], ['bsend', { b: BID }], ['bremove', { b: BID }], ['tick', {}], ['nosuchaction', {}]];
+    const allRefused = async (ck) => { const no = []; for (const [a, b] of WRITES) { const x = await call(a, { w: 'peak', ...b }, {}, ck); if (x.status !== 403) no.push(a + ' ' + x.status); } return no; };
+    const f0 = files();
+    let no = await allRefused(vw);
+    ok(!no.length && files() === f0, 'a viewer: every change is 403 (comment, words, rules, approve, pause, settings, switches, the suppression list, newsletters, Send, tick) and nothing on disk changed' + (no.length ? ' NOT: ' + no.join(', ') : ''));
+    const vs = (await call('state', null, { w: 'peak' }, vw)).j;
+    ok(vs.ok && vs.me.role === 'viewer' && Object.values(vs.me.can).every(x => x === false) && vs.automations.length === 35 && (await call('preview', { w: 'peak', a: 'google-review', s: 0, subject: 'x', blocks: [] }, {}, vw)).j.ok, 'a viewer reads the workspace (35 automations) and can preview, and every "can" is false, comment included');
+    /* the handoff */
+    fs.mkdirSync(path.join(R, 'peak-handoff'), { recursive: true }); const KEY = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(path.join(R, 'peak-handoff', 'handoff.key'), KEY, { mode: 0o600 });
+    const b64 = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), now = () => Math.floor(Date.now() / 1000);
+    const tok = (over = {}, key = KEY) => { const p = b64(JSON.stringify({ v: 1, app: 'emails', name: 'Tyler Test', role: 'viewer', scope: 'peak', iat: now(), exp: now() + 60, n: crypto.randomBytes(16).toString('hex'), ...over })); return p + '.' + b64(crypto.createHmac('sha256', key).update('peak-handoff|' + p).digest()); };
+    const hand = async (h, method = 'POST') => { const r = await fetch(BASE + 'api.php?action=handoff', method === 'POST' ? { method, body: new URLSearchParams({ h }), redirect: 'manual' } : { redirect: 'manual' });
+      const sc = r.headers.get('set-cookie') || ''; return { status: r.status, loc: r.headers.get('location') || '', cookie: sc.startsWith('oauto=') ? sc.split(';')[0] : '', text: await r.text() }; };
+    const sesN = () => Object.keys(JSON.parse(fs.readFileSync(path.join(DATA, 'sessions.json'), 'utf8'))).length, s0 = sesN(), bad = [];
+    for (const [what, h] of [['tampered', tok().slice(0, -2) + 'AA'], ['another key', tok({}, 'f'.repeat(64))], ['expired', tok({ iat: now() - 120, exp: now() - 1 })], ['too long', tok({ exp: now() + 3600 })], ['role owner', tok({ role: 'owner' })],
+      ['role editor', tok({ role: 'editor' })], ['scope demo', tok({ scope: 'demo' })], ['app posts', tok({ app: 'posts' })], ['no name', tok({ name: '' })], ['empty', ''], ['junk', 'abc.def']]) {
+      const x = await hand(h); if (x.status !== 403 || x.cookie) bad.push(what + ' ' + x.status);
+    }
+    ok(!bad.length && sesN() === s0, 'a bad handoff opens nothing (403, no sign-in): tampered, another key, expired, too long, role owner/editor, scope demo, app posts, no name, empty, junk' + (bad.length ? ' NOT: ' + bad.join(', ') : ''));
+    ok((await hand('', 'GET')).status === 405, 'a handoff only comes as a form POST (GET: 405)');
+    const H1 = tok(), g1 = await hand(H1);
+    ok(g1.status === 303 && g1.loc === '/outbox-092b0f/auto/?w=peak#/automations' && g1.cookie.startsWith('oauto='), 'a good handoff: signed in, straight to Peak\'s automations (303)');
+    const g2 = await hand(H1); ok(g2.status === 403 && !g2.cookie && /already used/.test(g2.text), 'the same handoff again: refused (used once)');
+    const hc = g1.cookie, hm = (await call('me', null, {}, hc)).j;
+    ok(hm.ok && hm.me.name === 'Tyler Test' && !hm.me.super && hm.workspaces.length === 1 && hm.workspaces[0].id === 'peak' && hm.workspaces[0].role === 'viewer', 'the handoff session: Tyler Test, viewer on Peak, no other workspace');
+    ok((await call('state', null, { w: 'demo' }, hc)).status === 404 && (await call('state', null, { w: 'traverse' }, hc)).status === 404, 'other workspaces: 404');
+    const hs = (await call('state', null, { w: 'peak' }, hc)).j; ok(hs.ok && hs.me.role === 'viewer' && Object.values(hs.me.can).every(x => x === false), 'Peak: reads it, every "can" false');
+    ok((await call('daily', null, { w: 'peak' }, hc)).j.ok && (await call('log', null, { w: 'peak' }, hc)).j.ok, 'Status and the activity log read fine');
+    const f1 = files(); no = await allRefused(hc);
+    ok(!no.length && files() === f1, 'the handoff viewer: every change is 403, nothing on disk changed' + (no.length ? ' NOT: ' + no.join(', ') : ''));
+    ok(!fs.readFileSync(path.join(DATA, 'users.json'), 'utf8').includes('Tyler Test'), 'no user record is made for it (the session carries the viewer role)');
+    { const sf = path.join(DATA, 'sessions.json'), S = JSON.parse(fs.readFileSync(sf, 'utf8')); for (const k of Object.keys(S)) if (S[k].handoff) S[k].at = now() - 13 * 3600; fs.writeFileSync(sf, JSON.stringify(S));
+      ok((await call('state', null, { w: 'peak' }, hc)).status === 401, 'a handoff session ends 12 hours after the tap'); }
+    fs.rmSync(path.join(R, 'peak-handoff', 'handoff.key')); ok((await hand(tok())).status === 403, 'no key on the server: no handoff works');
+  }
   ok((await call('signout', {}, {}, vw)).j.ok && (await call('state', null, { w: 'peak' }, vw)).status === 401, 'sign out ends the session');
 
   /* the page in headless Chrome */
