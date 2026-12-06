@@ -1604,7 +1604,7 @@ try {
   {
     const JV = join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv.php');
     const jv = (args, input = '') => new Promise((r) => { const p = execFile('php', [JV, 'peak', ...args], { env: { ...env, JV_PEAK_API: join(WEB, 'api'), DESK_MAIL_FILE: join(LD, 'jv-mail.jsonl') } }, (e, so, se) => r({ code: e ? e.code : 0, out: so, err: se })); p.stdin.end(input); });
-    const as = (who, act, body = {}) => new Promise((r) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', who, act], { env }, (e, so) => { let j = null; try { j = JSON.parse(so); } catch {} r({ code: e ? e.code : 0, out: so, j }); }); p.stdin.end(JSON.stringify(body)); });
+    const as = (who, act, body = {}) => new Promise((r) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', who, act], { env, maxBuffer: 64 << 20 }, (e, so) => { let j = null; try { j = JSON.parse(so); } catch {} r({ code: e ? e.code : 0, out: so, j }); }); p.stdin.end(JSON.stringify(body)); });
     ok((await x('jvlist'))._status === 401, 'chat: signed out is refused');
     let j = await b('jvsend', { text: 'Please add a note on Kaiser: called back, wants a tour in January', ctx: { screen: 'sponsor/today' } });
     ok(j.ok && /^h\d{14}[0-9a-f]{4}$/.test(j.ticket.id) && j.ticket.status === 'new' && j.ticket.msgs[0].mine, 'chat: a seller starts a conversation');
@@ -3558,7 +3558,14 @@ try {
   await tab('more'); await sub('offer');
   ok(await jsUntil(`/Court sponsor: .12,000 a year/.test(document.querySelector('main').textContent)&&document.querySelectorAll('main .info').length===5`), 'More › What Peak offers: five sections');
   await sub('better'); ok(await jsUntil(`/Springs Pickleball/.test(document.querySelector('main table').textContent)&&[...document.querySelectorAll('main .src a')].every(a=>/^https:/.test(a.href))`), 'More › What we could offer: the price table, sources are links');
-  await sub('pl'); ok(await jsUntil(`/\\$10,500 a year \\(88%\\)/.test(document.querySelector('main').textContent)&&/\\$21,260/.test(document.querySelector('.numbers').textContent)&&/No cost entered for: Banner/.test(document.querySelector('.numbers').textContent)`), 'More › P&L: $24,500 in, $3,000 to deliver, $240 running = $21,260; flags the banner has no cost');
+  /* 6 Dec: the P&L is checked against itself, not a fixed $24,500: tests added since sign more sponsors before this point (it read 6 signed, $98,300) */
+  await sub('pl'); await jsUntil(`!!document.querySelector('.numbers tr')`);
+  { const P = await js(`(()=>{const m=(t)=>{const r=[...document.querySelectorAll('.numbers tr')].find(r=>t.test(r.cells[0].textContent));return r?Number(r.cells[1].textContent.split('(')[0].replace(/[^0-9]/g,''))*(/−/.test(r.cells[1].textContent)?-1:1):null};
+      return {n:+((document.querySelector('.numbers tr td')||{}).textContent||'').replace(/[^0-9]/g,''),rev:m(/^Brought in/),cost:m(/^Cost to deliver/),run:m(/^Running/),profit:m(/^Profit\\s*$/),month:m(/^Profit a month/),
+        svc:/\\$10,500 a year \\(88%\\)/.test(document.querySelector('main').textContent),banner:/No cost entered for: [^.]*Banner/.test(document.querySelector('.numbers').textContent)}})()`);
+    console.log('    (P&L: ' + JSON.stringify(P) + ')');
+    ok(P.svc && P.banner && P.n >= 2 && P.rev >= 24500 && P.run === -240 && P.profit === P.rev + P.cost + P.run && Math.abs(P.month - Math.round(P.profit / 12)) <= 1,
+      `More › P&L adds up: ${P.n} signed bring in $${P.rev}, less delivery and $240 running = $${P.profit} (a month $${P.month}); the court sponsor service reads $10,500 a year (88%); flags the banner has no cost`); }
   await sub('pk'); ok((await js(`document.querySelectorAll('main .pkrow').length`)) === 2, 'More › Packages lists the packages');
   await signAs(SELLER, 'the seller again'); await world('sponsor');
   { const T0 = (await b('data')).sponsor.tours.filter((t) => t.date >= today()).sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time))[0]; await tourOpen(T0); }
