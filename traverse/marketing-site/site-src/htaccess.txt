@@ -7,6 +7,9 @@
 RewriteEngine On
 RewriteCond %{HTTP_HOST} ^www\.traverseplatforms\.com$ [NC]
 RewriteRule ^ https://traverseplatforms.com%{REQUEST_URI} [R=301,L]
+# 6 Dec 2026 (Matthew: "make it public"): the Websites and growth services page moved from its private folder to /services/; links already shared keep working
+RewriteCond %{HTTP_HOST} !^links\.peakpickleball\.us$ [NC]
+RewriteRule ^services-8ff344(/.*)?$ /services/ [R=301,L]
 # Peak's own link address (X-16, 2026-11-20): links.peakpickleball.us is parked on this site and answers ONLY Peak's email links:
 # /r.php /o.php /u.php /peak-logo.png and /book.php (= b.php; SiteGround's front server refuses /b.php at the top of a site) go to the
 # Peak email sender in outbox-092b0f/peak/, and /book/ to the Peak desk's booking page. Its bare name goes to peakpickleball.us; anything
@@ -30,6 +33,15 @@ RewriteRule ^sponsorship-terms-rj338pkq272urkq8fgpy/(20[0-9][0-9]-[01][0-9]-[0-3
 # k5zget = 3 December 2026. A new version of the Terms gets a new code; old codes keep showing the version that was signed.
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^t/k5zget/?$ /peak-terms-rj338pkq272urkq8fgpy/index.php?v=2026-12-03 [NC,END]
+# Peak's contract signing page on Peak's own name (4 Dec 2026, Matthew: the links "will be linking to a traverseplatforms page"): /sign/?c=..&token=..
+# (and ?pdf= / ?cs= / ?adopt=) is the desk's signing page, peak-sign/index.php; the query string goes along. The old traverseplatforms.com/peak-sign/ still works.
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^sign/?$ /peak-sign/index.php [END]
+# Peak's own QR codes (5 Dec 2026, Matthew: "build out a replica of this QR code generator so they can just keep that in house"): /q/<code>
+# is the Peak desk's redirect, peak-desk-28d38d/api/qr-go.php: a 302 to where the code points now, the scan counted; a paused or unknown
+# code shows Peak's own "This code isn't active" page.
+RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
+RewriteRule ^q/([A-Za-z0-9]+)/?$ /peak-desk-28d38d/api/qr-go.php?c=$1 [END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
 RewriteRule ^$ https://peakpickleball.us/ [R=302,END]
 RewriteCond %{HTTP_HOST} ^links\.peakpickleball\.us$ [NC]
@@ -63,10 +75,10 @@ Header always set Strict-Transport-Security "max-age=31536000"
 # 2026-10-28: the marketing pages are public (launch); the password block that stood here is in upload-backups/open-site-*.
 # Since 2026-10-15 the marketing pages are private: plain files are served by the host's front server, which skips
 # this password rule, so after uploading the site run on the server:
-#   chmod 600 index.html; find demo editions privacy terms terms-of-use cancellation shots start find -type f -exec chmod 600 {} \;
+#   chmod 600 index.html; find demo editions services privacy terms terms-of-use cancellation shots start find -type f -exec chmod 600 {} \;
 
-# 2026-10-28 launch: only the seven marketing pages may be indexed; every app, api, map and desk keeps noindex
+# 2026-10-28 launch: only the eight marketing pages (services added 6 Dec) may be indexed; every app, api, map and desk keeps noindex
 # 2026-11-29: the icon files too (Google Search reads /favicon.ico for the result favicon)
-<If "%{REQUEST_URI} !~ m#^/(index\.html)?$# && %{REQUEST_URI} !~ m#^/(demo|editions|privacy|terms|terms-of-use|cancellation)(/|$)# && %{REQUEST_URI} !~ m#^/(robots\.txt|sitemap\.xml|og\.png|favicon\.ico|favicon\.svg|icon-48\.png|icon-192\.png|apple-touch-icon\.png)$#">
+<If "%{REQUEST_URI} !~ m#^/(index\.html)?$# && %{REQUEST_URI} !~ m#^/(demo|editions|services|privacy|terms|terms-of-use|cancellation)(/|$)# && %{REQUEST_URI} !~ m#^/(robots\.txt|sitemap\.xml|og\.png|favicon\.ico|favicon\.svg|icon-48\.png|icon-192\.png|apple-touch-icon\.png)$#">
   Header set X-Robots-Tag "noindex, nofollow"
 </If>

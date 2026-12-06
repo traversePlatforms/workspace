@@ -33,7 +33,7 @@ let body = between(src, '</helmet>', '</x-dc>').trim();
 // Sixfold's own homepage. Every edition opens its app (build-editions.cjs, on the same hosting); Pest has none, so they stay on this page; Sign in goes to the editions so you pick which app.
 const APPS = ['tr-cb2e8587', 'ty-25604fff', 'ts-016064fc', 'tq-9cf8d9de', 'tg-3b0b89e7'];
 /* 2026-10-09: each edition card opens the editions page on that edition (build-editions-page.cjs); the page links on to the app */
-const links = { '/roofing': 'editions/?e=roofing', '/yards': 'editions/?e=yards', '/solar': 'editions/?e=solar', '/pest': 'editions/?e=pest', '/security': 'editions/?e=security', '/demo': 'demo/', '/terms': 'terms/', '/terms-of-use': 'terms-of-use/', '/privacy': 'privacy/', '/cancellation': 'cancellation/' };   /* 2026-10-13: Sign in left the page; the booking page and legal pages are folders on this site */
+const links = { '/roofing': 'editions/?e=roofing', '/yards': 'editions/?e=yards', '/solar': 'editions/?e=solar', '/pest': 'editions/?e=pest', '/security': 'editions/?e=security', '/demo': 'demo/', '/services': 'services/', '/terms': 'terms/', '/terms-of-use': 'terms-of-use/', '/privacy': 'privacy/', '/cancellation': 'cancellation/' };   /* 2026-10-13: Sign in left the page; the booking page and legal pages are folders on this site */
 for (const [from, to] of Object.entries(links)) body = body.split('href="' + from + '"').join('href="' + to + '"');
 // the phone and tablet menu (the canvas has none): a button that opens the links in a panel. It sits BEFORE the
 // nav in the markup so the keyboard reaches the opened links with Tab (CSS `order` keeps it at the right end of the

@@ -23,7 +23,7 @@ let head = home.slice(0, hi), header = home.slice(hi, hj), tail = home.slice(fi)
 /* the homepage's in-page links become links back to it */
 const homeLinks = (s) => s.replace(/href="#(top|product|trades|how|pricing|demo|more|faq|contact)"/g, 'href="../#$1"')
   /* 2026-10-13: the homepage's own folder links (booking page, legal pages) and its edition links, seen from /editions/ */
-  .replace(/href="(demo|terms|terms-of-use|privacy|cancellation|find)\/"/g, 'href="../$1/"').replace(/href="editions\/\?e=/g, 'href="?e=');
+  .replace(/href="(demo|services|terms|terms-of-use|privacy|cancellation|find)\/"/g, 'href="../$1/"').replace(/href="editions\/\?e=/g, 'href="?e=');
 header = homeLinks(header); tail = homeLinks(tail);
 head = head.replace(/<title>[^<]*<\/title>/, '<title>Traverse trades</title>');
 if (!/<title>Traverse trades<\/title>/.test(head)) throw new Error('title not set');

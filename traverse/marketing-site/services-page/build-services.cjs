@@ -1,18 +1,17 @@
-// The "Websites and growth services" page (30 Nov 2026, Matthew): PRIVATE at traverseplatforms.com/services-8ff344/ until he says
-// "open it". Unguessable folder, noindex meta + X-Robots-Tag (the folder's .htaccess and the site's own rule for non-marketing paths),
-// never in sitemap.xml, robots.txt or any nav. No sign-in code.
+// The "Websites and growth services" page (30 Nov 2026, Matthew): PUBLIC at traverseplatforms.com/services/ since 6 Dec 2026
+// ("make it public"); it was private at /services-8ff344/ (now a 301 to /services/ in the root .htaccess). In sitemap.xml and the homepage nav.
 //
 //   node traverse/marketing-site/services-page/build-services.cjs
-//     src/index.html (+ src/fonts.css, the site's own latin @font-face rules) -> dist/services-8ff344/index.html (minified copy)
-//     src/img/*.webp -> dist/services-8ff344/img/       .htaccess -> dist/services-8ff344/.htaccess
-//   Upload dist/services-8ff344/ (see README.md). The app pictures come from the site's own /shots/ (already public on the homepage).
+//     src/index.html (+ src/fonts.css, the site's own latin @font-face rules) -> dist/services/index.html (minified copy)
+//     src/img/*.webp -> dist/services/img/       .htaccess -> dist/services/.htaccess
+//   Upload dist/services/ (see README.md). The app pictures come from the site's own /shots/ (already public on the homepage).
 'use strict';
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 
 const HERE = __dirname, REPO = path.resolve(HERE, '..', '..', '..');
-const FOLDER = 'services-8ff344';
+const FOLDER = 'services';
 const SRC = path.join(HERE, 'src'), TMP = path.join(HERE, 'dist', '.stage'), OUT = path.join(HERE, 'dist', FOLDER);
 
 let html = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8');
@@ -20,8 +19,8 @@ const fonts = fs.readFileSync(path.join(SRC, 'fonts.css'), 'utf8').trim();
 if (!html.includes('/*FONTS*/')) throw new Error('src/index.html lost the /*FONTS*/ marker');
 html = html.replace('/*FONTS*/', () => fonts);
 
-// guards: stays private, no personal data (Surge OK'd by Matthew 30 Nov: site only; Peak's sponsor desk OK'd 30 Nov, sample data only)
-if (!/<meta name="robots" content="noindex, nofollow, noarchive">/.test(html)) throw new Error('the noindex meta is missing: the page is private');
+// guards: indexable (public since 6 Dec 2026), no personal data (Surge OK'd by Matthew 30 Nov: site only; Peak's sponsor desk OK'd 30 Nov, sample data only)
+if (/<meta name="robots"[^>]*noindex/i.test(html)) throw new Error('the page still has a noindex meta: it is public since 6 Dec 2026');
 const visible = html.replace(/<!--[\s\S]*?-->/g, '');
 for (const w of [/\b(cammie|tyler|brandon|jen)\b/i, /fonts\.(googleapis|gstatic)/])
   if (w.test(visible)) throw new Error('the page shows a word it must not: ' + w);
@@ -37,15 +36,7 @@ fs.writeFileSync(path.join(TMP, 'index.html'), html);
 execFileSync('node', [path.join(REPO, 'shared', 'tools', 'minify-public.cjs'), TMP, OUT, 'index.html'], { stdio: 'inherit' });
 fs.rmSync(TMP, { recursive: true, force: true });
 fs.cpSync(path.join(SRC, 'img'), path.join(OUT, 'img'), { recursive: true });
-fs.writeFileSync(path.join(OUT, '.htaccess'), [
-  '# Websites and growth services page: private until Matthew opens it (30 Nov 2026). Not indexed, not cached.',
-  'Options -Indexes',
-  '<IfModule mod_headers.c>',
-  'Header always set X-Robots-Tag "noindex, nofollow, noarchive"',
-  'Header set Cache-Control "private, no-cache"',
-  '</IfModule>',
-  '',
-].join('\n'));
+fs.writeFileSync(path.join(OUT, '.htaccess'), ['# Websites and growth services page: public since 6 Dec 2026. Indexable; the site root .htaccess carries the headers.', 'Options -Indexes', ''].join('\n'));
 const out = fs.readFileSync(path.join(OUT, 'index.html'), 'utf8');
 if (/<!--/.test(out)) throw new Error('a comment survived the minify step');
 console.log('built ' + path.relative(REPO, OUT) + ' (' + out.length + ' bytes)');
