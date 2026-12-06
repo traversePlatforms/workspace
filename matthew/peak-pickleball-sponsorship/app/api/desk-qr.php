@@ -120,7 +120,7 @@ function homeSummary(): array {
             $rows = []; foreach ((array) ($s['rows'] ?? []) as $r) if (is_array($r) && isset($r['key'])) $rows[(string) $r['key']] = $r;
             $asOf = (string) ($s['asOf'] ?? '');
             if (isset($rows['payingDues']) && ($v = $last($rows['payingDues'])) !== null) $o['members'] = ['n' => $v, 'asOf' => $asOf];
-            if (isset($rows['duesCollected']) && ($v = $last($rows['duesCollected'])) !== null) $o['dues'] = ['n' => $v, 'asOf' => $asOf];
+            if (($dk = isset($rows['duesFee']) ? 'duesFee' : (isset($rows['duesCollected']) ? 'duesCollected' : '')) !== '' && ($v = $last($rows[$dk])) !== null) $o['dues'] = ['n' => $v, 'asOf' => $asOf];
             if (isset($rows['rNew'], $rows['rReplied']) && ($a = $last($rows['rNew'])) !== null && ($b = $last($rows['rReplied'])) !== null)
                 $o['reviews'] = ['n' => max(0, (int) $a - (int) $b), 'asOf' => (string) ($rows['rNew']['asOf'] ?? $asOf)];
         }
