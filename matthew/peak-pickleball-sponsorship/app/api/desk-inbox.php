@@ -664,8 +664,11 @@ function inList(string $f, string $me, bool $old = false, string $role = 'seller
         return $x['b'] === $f && ($f !== 'done' || $old || (int) $x['at'] >= $cut);
     })), 0, 300);
     $names = inNames($items);
-    $out = array_map(function ($R) use ($names, $S, $me, $all, $K) {
+    /* 6 Dec: how many business days an unanswered one has waited (unScan's own reckoning) */
+    $WB = []; if (array_filter($items, fn($R) => ($S[$R['iid']]['b'] ?? '') === 'open')) { try { $WB = inWaiting(inNow(), $all); } catch (Throwable $e) { error_log('peak desk waiting: ' . $e->getMessage()); } }
+    $out = array_map(function ($R) use ($names, $S, $me, $all, $K, $WB) {
         $o = inOut($R, $names, false, $S[$R['iid']], inIsOwner($me));
+        if (($WB[(string) $R['iid']]['n'] ?? 0) > 0) $o['waitBd'] = (int) $WB[(string) $R['iid']]['n'];
         $o['head'] = ($S[$R['iid']]['how'] ?? '') !== 'newer'; $o['conv'] = ($K[(string) $R['iid']] ?? '') !== '' ? inConv($R, $all, $K, false) : [];
         return $o;
     }, $items);
@@ -1001,6 +1004,89 @@ function deskAlertReply(string $w, array $R, string $ref, string $mine = '', boo
     } catch (Throwable $e) { error_log('peak desk alert: ' . $e->getMessage()); }
 }
 function alQuiet(int $t): bool { $h = (int) date('G', $t); return $h >= 21 || $h < 7; }
+
+/* ---- unanswered replies (2026-12-06, Matthew: "build the alert first"; PLE Chiropractic asked for details by email on Thu 3 Dec and nobody
+   answered for 3+ days). A lead's email on a Sponsors or Expo card (the kind deskAlertReply tells someone of) that nobody on our side has
+   answered: no desk reply on its conversation, no email from Peak's own team in it, no Mark as answered, no Done, no desk email to them or
+   to the card since (by anyone, from a card or the Inbox; never "Peak email"'s automatic ones). After 1 business day (Mon-Fri, Colorado
+   time; Fri 3 pm is due Mon 3 pm) the person the reply alert went to is told again ("un1:"); after 2, Matthew too ("un2:"). Matthew's own
+   (My leads, a reply to his blast or his desk email): only he, once, at 1 business day. Never a STOP, an auto-reply, a calendar answer
+   (Accepted: / Declined: / Tentative:), a bounce, Other, a removed card or Hiring (never in inbox.log). The clock starts at their first
+   email since our last answer, and its id is the alert's key, so their writing again does not start it over. Run by `php desk.php alerts`
+   before the flush (unScan); the Inbox shows "Waiting 1 day" / "Waiting 2 days" on the conversation (inList, waitBd). ---- */
+const UN_DAYS_MAX = 6;   /* a reply older than this (calendar days) is never alerted: alert keys are kept 7 days, so none comes twice */
+/** the moment $n business days have passed since $t (Colorado time); one on a weekend counts from Monday 00:00 */
+function unDue(int $t, int $n): int {
+    $d = (new DateTimeImmutable('@' . $t))->setTimezone(new DateTimeZone('America/Denver'));
+    if ((int) $d->format('N') >= 6) $d = $d->modify('next monday')->setTime(0, 0);
+    for ($i = 0; $i < $n; $i++) { $d = $d->modify('+1 day'); while ((int) $d->format('N') >= 6) $d = $d->modify('+1 day'); }
+    return $d->getTimestamp();
+}
+/** an email that is never a question waiting on us: STOP, an auto-reply, a calendar's answer, a bounce, Other */
+function unSkip(array $R): bool {
+    return ($R['cat'] ?? '') !== 'mail' || !empty($R['stop']) || !empty($R['auto']) || (bool) preg_match('/^\s*(accepted|declined|tentative)\s*:/i', (string) ($R['subject'] ?? '')) || inIsNdr($R)
+        || (function_exists('deskHiringMail') && deskHiringMail(['from' => (string) ($R['from'] ?? ''), 'subject' => (string) ($R['subject'] ?? ''), 'text' => (string) ($R['text'] ?? '')]));
+}
+/** the conversations waiting on us: the newest email's iid => [iid (their first email since our last answer: the key), start, n (business
+    days waited, 0-2), w, id, card (the card's record), lane, from, name] */
+function inWaiting(int $now, ?array $all = null, ?array $S = null): array {
+    $all ??= inAll(); $S ??= inStates($all, $now); $K = inKeys($all); $T = []; $o = [];
+    foreach ($all as $R) { $k = $K[(string) $R['iid']] ?? ''; if ($k !== '') $T[$k][] = $R; }
+    $sends = null; $cards = [];
+    foreach ($T as $L) {
+        usort($L, fn($a, $b) => [(int) $a['at'], (string) $a['iid']] <=> [(int) $b['at'], (string) $b['iid']]);
+        $N = null; foreach ($L as $R) if (!inStaff($R)) $N = $R;
+        if (!$N || (int) $N['at'] < $now - UN_DAYS_MAX * 86400 - 86400) continue;
+        $x = $S[(string) $N['iid']] ?? null; if (!$x || $x['b'] !== 'open' || ($x['how'] ?? '') !== '' || unSkip($N)) continue;
+        /* our last answer anywhere in the conversation, then their first email after it */
+        $A = 0; foreach ($L as $R) $A = max($A, inStaff($R) ? (int) $R['at'] : max(inReplyAt($R), (int) ($R['done']['at'] ?? 0)));
+        $F = null; foreach ($L as $R) if (!inStaff($R) && (int) $R['at'] > $A && !unSkip($R)) { $F = $R; break; }
+        if (!$F) continue; $start = (int) $F['at'];
+        if ($start < $now - UN_DAYS_MAX * 86400) continue;
+        $card = null; foreach (array_reverse($L) as $R) if (!inStaff($R) && in_array((string) ($R['card']['w'] ?? ''), ['sponsor', 'expo'], true) && (string) ($R['card']['id'] ?? '') !== '') { $card = $R['card']; break; }
+        if (!$card) continue; $w = (string) $card['w']; $id = (string) $card['id'];
+        $cards[$w] ??= function_exists('recsAll') ? recsAll($w) : []; $C = $cards[$w][$id] ?? null;
+        if (!$C || !empty($C['off'])) continue;
+        /* a desk email to them or to the card since (any person; not the automatic ones) */
+        $ans = false; $from = strtolower((string) $N['from']);
+        foreach ((array) ($C['dmails'] ?? []) as $d) if (($d['state'] ?? '') === 'sent' && (string) ($d['by'] ?? '') !== PE_BY && (int) ($d['sentAt'] ?? $d['at'] ?? 0) >= $start) $ans = true;
+        if (!$ans) { $sends ??= (inSends() ?? []);
+            foreach ($sends as $s) if ($s['k'] === 'deskmail' && $s['by'] !== PE_BY && $s['at'] >= $start && ($s['to'] === $from || ($s['w'] === $w && $s['org'] === $id))) { $ans = true; break; } }
+        if ($ans) continue;
+        $n = 0; while ($n < 2 && unDue($start, $n + 1) <= $now) $n++;
+        $o[(string) $N['iid']] = ['iid' => (string) $F['iid'], 'start' => $start, 'n' => $n, 'w' => $w, 'id' => $id, 'card' => $C, 'lane' => (string) ($x['lane'] ?? 'inbox'),
+            'from' => (string) $F['from'], 'name' => (string) ($F['name'] ?? ''), 'newest' => (string) $N['iid']];
+    }
+    return $o;
+}
+/** the scan (`php desk.php alerts`, before the flush): queue the 1- and 2-business-day alerts that are due. Returns the counts. */
+function unScan(?int $now = null): array {
+    $now ??= inNow(); $out = ['waiting' => 0, 'un1' => 0, 'un2' => 0];
+    $keys = (array) (jread(AL_FILE, [])['keys'] ?? []);
+    foreach (inWaiting($now) as $u) {
+        if ($u['n'] < 1) continue; $out['waiting']++;
+        $C = $u['card']; $name = trim((string) ($C['name'] ?? '')) ?: ($u['name'] !== '' ? $u['name'] : $u['from']);
+        $own = (string) ($C['owner'] ?? ''); $url = './#card/' . $u['w'] . '/' . $u['id'];
+        /* who the reply alert went to (deskAlertReply): Matthew's own, the person who sent the email it answers, else the card's owner, else the Inbox watchers */
+        $mine = $u['lane'] === 'me'; $whose = ''; $who = [];
+        if ($mine) { $url = './#myleads/' . $u['newest']; $whose = IN_OWNER; }
+        else {
+            $s = alSenderOf(['from' => $u['from'], 'at' => $u['start']], $u['w'], $u['id']);
+            if ($s['known']) { $whose = $s['me'] ? IN_OWNER : $s['who']; if (!$s['me']) $who = alPrefs($s['who'])['mine'] && alReach($s['who']) ? [$s['who']] : []; }
+            else { $whose = !ownerOpen($own) ? $own : ''; $who = alRecipients('reply', $own); }
+        }
+        if (inIsOwner($whose)) {   /* Matthew's own: only he, once, at 1 business day */
+            if (!isset($keys['un1:' . $u['iid']])) { alertNew('un1:' . $u['iid'], 'reply', $name . ' has waited 1 business day for an answer', $url, inOwnerWho()); $out['un1']++; }
+            continue;
+        }
+        if ($u['n'] === 1 && !isset($keys['un1:' . $u['iid']])) { alertNew('un1:' . $u['iid'], 'reply', $name . ' has waited 1 business day for an answer', $url, $who); $out['un1']++; }
+        if ($u['n'] >= 2 && !isset($keys['un2:' . $u['iid']])) {
+            alertNew('un2:' . $u['iid'], 'reply', $name . ' has waited 2 business days (' . ($whose !== '' ? $whose . '’s' : 'nobody owns the card') . ')', $url, array_values(array_unique(array_merge($who, inOwnerWho()))));
+            $out['un2']++;
+        }
+    }
+    return $out;
+}
 
 /* ---- alerts: the devices and the key ---- */
 function alVapid(bool $make = false): ?array {

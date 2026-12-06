@@ -1280,6 +1280,82 @@ try {
         ok(qr.includes('Second Seller') && !qr.includes('Test Seller') && queue().find((x) => x.k === 'in:' + RAE && x.who === 'Second Seller').text === 'A reply to your email in the Inbox', 'in the Inbox: Second Seller is told it answers their email; Test Seller (New Inbox mail off) is not (' + qr.join(', ') + ')');
         await b('alertset', { inbox: true });
       }
+      /* 6 Dec (Matthew: "build the alert first"; PLE Chiropractic asked for details by email on Thu 3 Dec and nobody answered for 3+ days):
+         a reply on a card nobody answered in 1 business day alerts whoever the reply alert went to; in 2, Matthew too. Fixed days in
+         Colorado time (Thu 3 Dec 2026 3 pm and on); the Inbox log, the alerts, the settings and the sender's log are put back after. */
+      {
+        console.log('Unanswered replies (1 and 2 business days)');
+        const keep = ['inbox.log', 'alerts.json', 'people-settings.json'].map((f) => [join(LD, f), existsSync(join(LD, f)) ? readFileSync(join(LD, f)) : null]).concat([[join(MAILD, 'events.log'), existsSync(join(MAILD, 'events.log')) ? readFileSync(join(MAILD, 'events.log')) : null]]);
+        try {
+          const injU = (code, extra) => execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); require getenv("TM"); require getenv("BL"); tmLoad(); ' + code],
+            { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), TM: join(WEB, 'api/tour-mail.php'), BL: join(WEB, 'api/book-lib.php'), ...extra } });
+          const pmlogU = (rows) => execFileSync('php', ['-r', 'require getenv("LIB"); foreach (json_decode(getenv("R"), true) as $r) pmLog($r); echo "ok";'], { encoding: 'utf8', env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB, R: JSON.stringify(rows) } });
+          const T = (s) => Math.floor(new Date(s).getTime() / 1000);   /* Colorado is UTC-7 in December */
+          const THU3 = T('2026-12-03T15:00:00-07:00'), FRI3 = T('2026-12-04T15:00:00-07:00');
+          /* the scan alone (php desk.php alerts runs it and then delivers, which would empty the queue being looked at) */
+          const scanAt = (at) => JSON.parse(injU('echo json_encode(unScan((int) getenv("DESK_NOW")));', { DESK_NOW: String(at) }));
+          const runAlerts = (at) => new Promise((res, rej) => execFile('php', [join(WEB, 'api/desk.php'), 'alerts'], { encoding: 'utf8', env: { ...env, DESK_MAIL_FILE: join(LD, 'alert-mail-un.jsonl'), DESK_NOW: String(at) } }, (e, so) => e ? rej(e) : res(JSON.parse(so))));   /* async: the push listener lives in this process */
+          const unQ = (k) => queue().filter((x) => x.k === k).map((x) => x.who).sort();
+          const keysU = () => Object.keys((existsSync(join(LD, 'alerts.json')) ? json('alerts.json').keys : null) || {}).filter((k) => /^un[12]:/.test(k));
+          /* Matthew can be reached (his email heads-up), so his share shows in the queue */
+          const PS = existsSync(join(LD, 'people-settings.json')) ? json('people-settings.json') : {};
+          PS['matthew sharpe'] = { name: 'Matthew Sharpe', replyto: 'matthew@example.com', alerts: { mine: true, inbox: true, email: true, quiet: false, at: 1 } }; writeFileSync(join(LD, 'people-settings.json'), JSON.stringify(PS));
+          const RN = seed.leads.filter((l) => l.list === 'renew'), C1 = RN[20], C2 = RN[21], C3 = RN[22], C4 = RN[23], C5 = RN[24], C6 = RN[25];
+          await b('owner', { world: 'sponsor', id: C1.id, owner: 'Test Seller' }); await b('owner', { world: 'sponsor', id: C2.id, owner: 'Second Seller' }); await b('owner', { world: 'sponsor', id: C3.id, owner: 'Test Seller' });
+          const D6 = await b('data'), nameOf = (id) => D6.sponsor.recs.find((r) => r.id === id).name;
+          const inU = (m) => injU('echo deskInboxIn(json_decode(getenv("M"), true));', { M: JSON.stringify({ mb: MB, text: 'Can you send me the details by email?', ...m }) }).trim();
+          /* Thu 3 pm: a reply on Test Seller's card; Fri 3 pm (over a weekend): one on Second Seller's; Thu: one Second Seller answers Fri morning */
+          const U1 = inU({ from: 'dr@plechiro.example', name: 'Dr Ple', subject: 'RE: Sponsoring Peak', at: THU3, mid: 'AAMkUn1', imid: '<un1@ple>', w: 'sponsor', id: C1.id });
+          const U2 = inU({ from: 'fri@weekend.example', name: 'Fri Day', subject: 'RE: Sponsoring Peak', at: FRI3, mid: 'AAMkUn2', imid: '<un2@wk>', w: 'sponsor', id: C2.id });
+          const U3 = inU({ from: 'ans@answered.example', name: 'Ans Wered', subject: 'RE: Sponsoring Peak', at: THU3, mid: 'AAMkUn3', imid: '<un3@ans>', w: 'sponsor', id: C3.id });
+          injU('inRow(["t" => "reply", "iid" => getenv("I"), "ref" => "unans1", "ok" => true, "to" => "ans@answered.example", "by" => "Second Seller", "at" => (int) getenv("AT")]); echo "ok";', { I: U3, AT: String(THU3 + 68400) });
+          /* a desk email to them from the card (the Peak email sender's log) answers too */
+          const U4 = inU({ from: 'mail@deskmailed.example', name: 'Desk Mailed', subject: 'Question', at: THU3, mid: 'AAMkUn4', imid: '<un4@dm>', w: 'sponsor', id: C4.id });
+          pmlogU([{ t: 'deskmail', ref: 'dmun00000001', to: 'mail@deskmailed.example', from: MB, w: 'sponsor', org: C4.id, by: 'Second Seller', subject: 'RE: Question', ok: true, at: THU3 + 3600 }]);
+          /* never: STOP, an auto-reply, a calendar's answer */
+          const UX = [inU({ from: 'stop@never.example', subject: 'RE: Sponsoring Peak', text: 'STOP', stop: 1, at: THU3, mid: 'AAMkUnS', imid: '<unS@x>', w: 'sponsor', id: C5.id }),
+            inU({ from: 'ooo@never.example', subject: 'Automatic reply: Sponsoring Peak', text: 'Out of office', auto: 1, at: THU3, mid: 'AAMkUnA', imid: '<unA@x>', w: 'sponsor', id: C5.id }),
+            inU({ from: 'cal@never.example', subject: 'Accepted: Confirmed: your visit to Peak Pickleball', text: '', at: THU3, mid: 'AAMkUnC', imid: '<unC@x>', w: 'sponsor', id: C5.id })];
+          /* Matthew's own (a reply to his blast): only he, once, at 1 business day */
+          pmlogU([{ t: 'sent', to: 'blast@mine.example', l: 'unlist', subject: 'Sponsoring Peak', at: THU3 - 86400 }]);
+          const U6 = inU({ from: 'blast@mine.example', name: 'Blast Reply', subject: 'RE: Sponsoring Peak', at: THU3, mid: 'AAMkUn6', imid: '<un6@mine>', w: 'sponsor', id: C6.id });
+          ok([U1, U2, U3, U4, U6, ...UX].every((x) => /^[0-9a-f]{12}$/.test(x)) && !keysU().length, 'the replies are in the Inbox, on their cards; no unanswered alert yet');
+          let R = await runAlerts(FRI3 - 60);
+          ok(!keysU().length && R.unanswered && R.unanswered.un1 === 0 && R.unanswered.waiting === 0 && 'push' in R, 'php desk.php alerts scans first, then delivers; Fri 2:59 pm: not yet 1 business day for Thursday’s 3 pm reply');
+          R = scanAt(FRI3 + 60);
+          const q1 = queue().find((x) => x.k === 'un1:' + U1);
+          ok(unQ('un1:' + U1).join('|') === 'Test Seller' && q1 && q1.text === nameOf(C1.id) + ' has waited 1 business day for an answer' && q1.url === './#card/sponsor/' + C1.id, 'Fri 3:01 pm: Test Seller (the card’s owner, whom the reply alert went to) is told: “' + (q1 ? q1.text : '') + '”');
+          ok(!keysU().includes('un2:' + U1) && !unQ('un1:' + U1).includes('Matthew Sharpe'), 'at 1 business day Matthew is not told');
+          ok(!keysU().some((k) => k === 'un1:' + U3 || k === 'un2:' + U3), 'a reply Second Seller answered from the Inbox: no alert, though the card is Test Seller’s');
+          ok(!keysU().some((k) => k.endsWith(':' + U4)), 'a desk email to them since: no alert');
+          ok(!keysU().some((k) => UX.some((i) => k.endsWith(':' + i))), 'STOP, an auto-reply and a calendar’s “Accepted:”: never an alert');
+          ok(unQ('un1:' + U6).join('|') === 'Matthew Sharpe' && /has waited 1 business day/.test(queue().find((x) => x.k === 'un1:' + U6).text), 'a reply to Matthew’s blast (My leads): Matthew alone');
+          const n1 = queue().length; scanAt(FRI3 + 600); ok(queue().length === n1, 'the scan again: nothing twice');
+          /* the weekend does not count */
+          for (const at of [T('2026-12-05T15:01:00-07:00'), T('2026-12-06T15:01:00-07:00'), T('2026-12-07T14:59:00-07:00')]) scanAt(at);
+          ok(!keysU().some((k) => k.endsWith(':' + U2)), 'Friday 3 pm’s reply: nothing Saturday, Sunday, or Monday 2:59 pm (weekends don’t count)');
+          ok(!keysU().includes('un2:' + U1), 'nor the 2-day stage for Thursday’s before Monday 3 pm');
+          scanAt(T('2026-12-07T15:01:00-07:00'));
+          const q2 = queue().find((x) => x.k === 'un2:' + U1);
+          ok(unQ('un1:' + U2).join('|') === 'Second Seller', 'Monday 3:01 pm: Friday’s reply has waited 1 business day; Second Seller (the owner) is told');
+          ok(unQ('un2:' + U1).join('|') === ['Matthew Sharpe', 'Test Seller'].sort().join('|') && q2 && q2.text === nameOf(C1.id) + ' has waited 2 business days (Test Seller’s)', 'and Thursday’s has waited 2: Test Seller again, and Matthew (“' + (q2 ? q2.text : '') + '”)');
+          ok(!keysU().includes('un2:' + U6), 'Matthew’s own: no second stage');
+          /* the Inbox shows it, as of Monday */
+          const IL = JSON.parse(injU('echo json_encode(inList("all", "Test Seller"));', { DESK_NOW: String(T('2026-12-07T15:02:00-07:00')) }));
+          const wb = (i) => (IL.items.find((x) => x.iid === i) || {}).waitBd;
+          ok(wb(U1) === 2 && wb(U2) === 1 && !wb(U3) && !wb(U4), 'the Inbox marks them: Waiting 2 days (Thursday’s), Waiting 1 day (Friday’s); not the answered ones');
+          /* an answer by another seller on Monday afternoon stops the 2-day stage for Friday's */
+          injU('inRow(["t" => "reply", "iid" => getenv("I"), "ref" => "unans2", "ok" => true, "to" => "fri@weekend.example", "by" => "Test Seller", "at" => (int) getenv("AT")]); echo "ok";', { I: U2, AT: String(T('2026-12-07T16:00:00-07:00')) });
+          scanAt(T('2026-12-08T15:01:00-07:00'));
+          ok(!keysU().includes('un2:' + U2), 'Test Seller answers Friday’s Monday afternoon (the card is Second Seller’s): no 2-day alert Tuesday');
+          /* they write again after waiting: the clock (and the key) stay with their first email */
+          const U1b = inU({ from: 'dr@plechiro.example', name: 'Dr Ple', subject: 'RE: Sponsoring Peak', text: 'Hello?', at: T('2026-12-08T09:00:00-07:00'), mid: 'AAMkUn1b', imid: '<un1b@ple>', w: 'sponsor', id: C1.id });
+          const nk = keysU().length; scanAt(T('2026-12-08T15:05:00-07:00'));
+          ok(keysU().length === nk && !keysU().some((k) => k.endsWith(':' + U1b)), 'they write again: no new alerts (still the first email’s wait)');
+          await b('owner', { world: 'sponsor', id: C1.id, owner: '' }); await b('owner', { world: 'sponsor', id: C2.id, owner: '' }); await b('owner', { world: 'sponsor', id: C3.id, owner: '' });
+        } catch (e) { failN++; console.log('  FAIL unanswered replies threw: ' + e.stack); }
+        finally { for (const [f, buf] of keep) { if (buf === null) { try { rmSync(f); } catch {} } else writeFileSync(f, buf); } }
+      }
       psrv.close();
       /* ---- the four lists (2026-11-23, Matthew): To answer | Waiting on them | Done | Other ---- */
       console.log('The Inbox: four lists');
@@ -3342,7 +3418,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-06.2' && old !== pg, 'the build stamp is 2026-12-06.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-06.3' && old !== pg, 'the build stamp is 2026-12-06.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

@@ -777,7 +777,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-06.2';
+  var BUILD = '2026-12-06.3';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -3369,6 +3369,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     mid.appendChild(el('span', 'inpre', snip));
     var st = el('span', 'instat'); st.appendChild(el('span', 'inst', inStatus(it, lo)));
     var tg = el('span', 'intags');
+    if (it.waitBd && it.box === 'open') { var wb = tg.appendChild(el('span', 'tag rsv-no', 'Waiting ' + it.waitBd + (it.waitBd > 1 ? ' days' : ' day'))); wb.title = 'Nobody here has answered in ' + plural(it.waitBd, 'business day'); wb.setAttribute('data-waitbd', String(it.waitBd)); }   /* 6 Dec: unanswered (business days) */
     if (it.claim) tg.appendChild(el('span', 'tag claim', it.claim.by === me() ? 'You are answering this' : it.claim.by + ' is answering this'));
     if (it.card && it.card.owner) tg.appendChild(el('span', 'tag own', 'Card: ' + (it.card.owner === me() ? 'yours' : it.card.owner === PE ? 'Open' : first(it.card.owner))));
     if (it.sentIn) tg.appendChild(el('span', 'tag sentin', 'From ' + first(it.sentIn.by) + (it.sentIn.to ? ' for ' + (it.sentIn.to === me() ? 'you' : first(it.sentIn.to)) : '') + ', ' + when(it.sentIn.at) + (it.sentIn.note ? ': “' + it.sentIn.note + '”' : '')));   /* Send to the Inbox (24 Nov) */
