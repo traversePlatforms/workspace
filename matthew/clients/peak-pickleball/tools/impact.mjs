@@ -200,7 +200,7 @@ function birthdayMonth(ms) { // pooled over the months ms (full months only)
     }
   }
   const idx = (t, k) => (t.avgMonth[k] ? round((100 * t.inMonth[k]) / t.avgMonth[k]) : null);
-  const R = (t) => ({ people: t.people, spendInMonth: Math.round(t.inMonth.all), avgMonth: Math.round(t.avgMonth.all), index: idx(t, 'all'), nonDuesIndex: idx(t, 'nonDues'), gearInMonth: Math.round(t.inMonth.gear), gearAvgMonth: Math.round(t.avgMonth.gear), gearIndex: idx(t, 'gear'), gearBuyersShare: pct(t.gearBuyers, t.people) });
+  const R = (t) => ({ people: t.people, spendInMonth: Math.round(t.inMonth.all), avgMonth: Math.round(t.avgMonth.all), index: idx(t, 'all'), nonDuesIndex: idx(t, 'nonDues'), gearInMonth: Math.round(t.inMonth.gear), gearAvgMonth: Math.round(t.avgMonth.gear), gearIndex: idx(t, 'gear'), gearBuyers: t.gearBuyers, gearBuyersShare: pct(t.gearBuyers, t.people) });
   const b = R(B), c = R(C);
   return { months: used, birthday: b, notBirthday: c, lift: b.index && c.index ? round((100 * b.index) / c.index) : null, gearLift: b.gearIndex && c.gearIndex ? round((100 * b.gearIndex) / c.gearIndex) : null };
 }
@@ -365,7 +365,10 @@ const mPage = Object.fromEntries(readStore('meta/page-daily').map((r) => [r.date
 const mIg = Object.fromEntries(readStore('meta/ig-daily').map((r) => [r.date, r]));
 const mPosts = readStore('meta/posts'), mIgMedia = readStore('meta/ig-media'), mAds = readStore('meta/ads-daily'), mFol = readStore('meta/followers');
 const mDays = (o) => Object.keys(o).sort();
-const SOC = { DAY_ONE: '2026-11-23', pageFrom: mDays(mPage)[0], igFrom: mDays(mIg)[0], postsFrom: mPosts.length ? addDays(mPosts.map((p) => p.fetched).sort()[0], -30) : null, igMediaFrom: mIgMedia.length ? addDays(mIgMedia.map((p) => p.fetched).sort()[0], -30) : null, adsFrom: '2025-01-01' };
+// posts and Instagram media: the deep pull (25 Nov) stored the whole history (Page posts from Sep 2024, Instagram from Jul 2024), so they
+// count from the earliest stored post (5 Dec 2026; before, from the first fetch less 30 days, which blanked every earlier week)
+const SOC = { DAY_ONE: '2026-11-23', pageFrom: mDays(mPage)[0], igFrom: mDays(mIg)[0], postsFrom: mPosts.length ? mPosts.map((p) => p.date).sort()[0] : null, igMediaFrom: mIgMedia.length ? mIgMedia.map((p) => p.date).sort()[0] : null, adsFrom: '2025-01-01',
+  igCountFrom: mFol.filter((f) => f.igFollowers != null).map((f) => f.date).sort()[0] || null };   // Instagram's own follower count, kept nightly from this day; earlier days are walked back (estimates)
 const folLatest = mFol.length ? mFol[mFol.length - 1] : null;
 const dayOneFol = mFol.find((f) => f.date === SOC.DAY_ONE) || null;
 const sumDays = (o, key, r, from) => { if (!from || r.from < from) return null; let s = 0; for (let d = r.from; d <= r.to; d = addDays(d, 1)) s += (o[d] && o[d][key]) || 0; return s; };
@@ -566,10 +569,10 @@ if (weekEnd) {
     // social and ads (23 Nov 2026): tools/meta-pull.mjs. No 12-month normal (the history is too short); null where the store does not reach back
     ['fbFollowers', 'Facebook Page followers (end of week)', 'n', 'up', 'Peak Pickleball Page followers at the end of the Sunday (Meta page_follows)'],
     ['fbFollowChange', 'Facebook Page followers, change in the week', 'n', 'up', 'followers at this Sunday less last Sunday'],
-    ['igFollowers', 'Instagram followers (end of week)', 'n', 'up', 'peakpickleball.us followers at the end of the Sunday (Instagram count, walked back with the daily net-new followers)'],
+    ['igFollowers', 'Instagram followers (end of week)', 'n', 'up', `peakpickleball.us followers at the end of the Sunday: Instagram's own count, kept nightly from ${SOC.igCountFrom || '23 Nov 2026'}; before that walked back with the daily net-new followers, so an estimate`],
     ['igFollowChange', 'Instagram followers, change in the week', 'n', 'up', 'followers at this Sunday less last Sunday'],
-    ['fbPosts', 'Facebook posts published', 'n', '', 'posts on the Page that week (the store keeps 30 days of posts from the first pull, 23 Nov)'],
-    ['igPosts', 'Instagram posts published', 'n', '', 'feed posts, reels and carousels that week (30 days kept from the first pull)'],
+    ['fbPosts', 'Facebook posts published', 'n', '', `posts on the Page that week (stored from ${SOC.postsFrom || 'the first pull'})`],
+    ['igPosts', 'Instagram posts published', 'n', '', `feed posts, reels and carousels that week (stored from ${SOC.igMediaFrom || 'the first pull'})`],
     ['fbReach', 'Facebook reach (sum of daily viewers)', 'n', 'up', 'Page: different people who saw any Page content, added up day by day (a person on two days counts twice). Meta page_total_media_view_unique'],
     ['fbEngagement', 'Facebook post engagements', 'n', 'up', 'reactions, comments, shares and clicks on Page posts (Meta page_post_engagements)'],
     ['igReach', 'Instagram reach (sum of daily accounts)', 'n', 'up', 'accounts reached, added up day by day (Meta reach)'],
@@ -603,12 +606,30 @@ if (weekEnd) {
   };
   if (seriesEnd) {   // the Peak numbers app: values only, per window; the labels, units and notes as the weekly report has them
     const nW = Math.max(2, Math.min(26, +(arg('series-weeks') || 12) || 12)), keys = M.map((m) => m.key);
+    // the app also gets dues split into monthly and annual (5 Dec 2026, "fix the numbers page"; the Sunday report has them in its breakdown)
+    const XM = [['duesFee', 'Monthly dues collected', '$', 'up', 'Membership Fee payments that week, net of refunds (sponsorships left out)'],
+      ['duesAnnual', 'Annual memberships prepaid', '$', '', 'prepaid annual memberships paid that week, the whole year in one payment (cash in that week)']]
+      .map(([key, label, unit, better, note]) => ({ key, label, unit, better, note }));
+    keys.push(...XM.map((m) => m.key));
     const pick = (c) => Object.fromEntries(keys.map((k) => [k, c[k] ?? null]));
-    const weeks = []; for (let i = nW - 1; i >= 0; i--) { const r = sh(W, i); weeks.push({ ...r, v: pick(i === 0 ? T : i === 1 ? L : calc(r)) }); }
-    const d30 = { from: addDays(weekEnd, -29), to: weekEnd };
-    console.log(JSON.stringify({ mode: 'series', end: weekEnd, dataDay, memberSnapshot: latestSnap, final7d: final7, final30d: final30,
-      measures: M.map(({ key, label, unit, better, note, lagging, monthly, normalIs }) => ({ key, label, unit, better, note, lagging: !!lagging, monthly: !!monthly, normalIs: normalIs || '' })),
-      weeks, last30: { ...d30, v: pick(calc(d30)) }, sameWeekLastYear: { ...WY, v: pick(Y) }, normal: { ...B, v: pick(N) }, notAvailable }));
+    // g: each window's groups and counts, so a rate is shown with the group it reads and "x of n" (counts only, no ids)
+    const grp = (r, c) => {
+      const D = c.day1Detail, rt = D.retention, at = (w) => sh(r, w), cohort = (w, x, n) => ({ from: at(w).from, to: at(w).to, x, n });
+      const reg = (d, j) => ({ from: d, to: d, x: j.joined, n: j.regulars }), mp = D.missed, bm = D.birthday, ch = at(2);
+      return { ret30: cohort(5, rt[30].stillPaying, rt[30].cohort), ret60: cohort(10, rt[60].stillPaying, rt[60].cohort), ret90: cohort(14, rt[90].stillPaying, rt[90].cohort),
+        starterUpgrade90: cohort(13, D.starterUpgrades.upgraded, D.starterUpgrades.starters), winBack90: cohort(13, D.winBack.cameBack, D.winBack.lapsed),
+        regJoin30: reg(addDays(r.to, -35), D.regularsJoined30), regJoin60: reg(addDays(r.to, -63), D.regularsJoined60),
+        duesLate: { from: ch.from, to: ch.to, x: mp.paidLate, n: mp.charges }, duesLateMedianDays: { from: ch.from, to: ch.to, x: mp.medianDaysLate, n: mp.paidLate },
+        duesUnpaid: { from: ch.from, to: ch.to, x: mp.stillUnpaid, n: mp.charges }, duesSuspended: { from: ch.from, to: ch.to, x: mp.reachedSuspension, n: mp.charges },
+        duesRecovered: { from: ch.from, to: ch.to, x: mp.recoveredBeforeCancel, n: mp.reachedSuspension },
+        freeJoined7d: { x: c.freeJoined7dCount, n: c.freeEligible },
+        birthday: { month: monthAdd(r.to.slice(0, 7), -1), members: bm.birthday.people, spend: bm.birthday.spendInMonth, avgMonth: bm.birthday.avgMonth, gear: bm.birthday.gearInMonth, gearAvgMonth: bm.birthday.gearAvgMonth, gearBuyers: bm.birthday.gearBuyers } };
+    };
+    const weeks = []; for (let i = nW - 1; i >= 0; i--) { const r = sh(W, i), c = i === 0 ? T : i === 1 ? L : calc(r); weeks.push({ ...r, v: pick(c), g: grp(r, c) }); }
+    const d30 = { from: addDays(weekEnd, -29), to: weekEnd }, c30 = calc(d30);
+    console.log(JSON.stringify({ mode: 'series', end: weekEnd, dataDay, memberSnapshot: latestSnap, final7d: final7, final30d: final30, igCountFrom: SOC.igCountFrom,
+      measures: [...M, ...XM].map(({ key, label, unit, better, note, lagging, monthly, normalIs }) => ({ key, label, unit, better, note, lagging: !!lagging, monthly: !!monthly, normalIs: normalIs || '' })),
+      weeks, last30: { ...d30, v: pick(c30), g: grp(d30, c30) }, sameWeekLastYear: { ...WY, v: pick(Y) }, normal: { ...B, v: pick(N) }, notAvailable }));
     process.exit(0);
   }
   if (process.argv.includes('--json')) console.log(JSON.stringify(wk, null, 1));

@@ -41,14 +41,20 @@ const SERIES = [
   ['checkins', '/api/v1/attendancereport/checkin', 'checkInStartDate', 'checkInEndDate', { includeCourtBooking: true, includeEvents: true }, 'today'],
   ['attendance', '/api/v1/attendancereport/detailed', 'attendedFrom', 'attendedTo', {}, 'today'],
 ];
+// Check-ins and event registrations come back for the whole day after the window's end and miss the first hours of its first day
+// (5 Dec 2026 audit), so neighbouring month files overlapped. For these, ask from the day before the month and keep only rows whose own
+// (Colorado) day falls in the month: each file holds its month, every hour of it, and nothing else. readStore also reads them as a union.
+const OWN_DAY = { checkins: (r) => r.CheckinDateTime || r.ReservationStartDateTime, 'eventreg-active': (r) => r.StartTime, 'eventreg-cancelled': (r) => r.StartTime, 'eventreg-waitlist': (r) => r.StartTime };
 for (const [name, path, f, t, extra, horizon] of SERIES) {
   const end = horizon === 'today' ? today : nextMonthEnd;
+  const own = OWN_DAY[name];
   let n = 0;
   for (const [a, b, ym] of months(from, end)) {
-    const r = await cr(path, { [f]: a, [t]: b, ...extra });
+    const r = await cr(path, { [f]: own ? addDays(a, -1) : a, [t]: b, ...extra });
     if (r.denied) { manifest.notGranted.push(path); break; }
     if (r.error) { manifest.errors.push(r.error); continue; } // keep last good month file
-    const rows = strip(rowsOf(r.data));
+    let rows = strip(rowsOf(r.data));
+    if (own) rows = rows.filter((x) => { const d = String(own(x) || '').slice(0, 10); return !d || (d >= a && d <= b); });
     writeGz(join(STORE, 'courtreserve', name, ym + '.json.gz'), rows); n += rows.length;
   }
   manifest.endpoints[name] = n; console.log('cr', name, n);

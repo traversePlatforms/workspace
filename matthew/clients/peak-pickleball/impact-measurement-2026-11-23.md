@@ -161,10 +161,12 @@ Flat. That's expected, since nothing has changed. The 4 Nov packet's "42%" came 
 
 **Definition:** kept registrations for events that have already started, by event date. Cancellation rate = cancelled ÷ (cancelled + kept), for events in the period. Check-ins come from CourtReserve's check-in report.
 
+**Correction, 5 Dec 2026:** each monthly check-in file also held the whole of the next month's 1st, and the next file starts a few hours into its 1st, so the 1st of every month was counted about twice (Oct 1 +168, Nov 1 +146, Dec 1 +193). The store is now read as the union of its month files: a row identical in every kept field is read once (`readStore` in `tools/pull-lib.mjs`, for check-ins and the three event-registration series; 12 registrations and 8 waitlist rows were doubled the same way). `cr-pull.mjs` now asks from the day before the month and keeps only the month's own days. Sales are not deduped: the 32 rows that looked doubled differ in paid day or payment type (split or part payments). Check-ins a week in B fall from 1,754 to 1,693; non-member regulars fall too (4 Dec: 411 to 398).
+
 | | B | After | Same weeks last year |
 |---|---|---|---|
 | Kept registrations a week | **1,283** | 1,176 | 1,320 |
-| Check-ins a week | **1,754** | 1,476 | 1,786 |
+| Check-ins a week | **1,754** (1,693 after the 5 Dec fix below) | 1,476 | 1,786 |
 | Cancellation rate | **17.2%** | 12.6% (too early: late cancels for recent events are still being counted) | |
 
 ### 2.8 Email engagement (Patch)
@@ -273,11 +275,23 @@ figure from 23 Nov on.
 
 Source: `tools/meta-pull.mjs` (Meta Graph API v21.0, GET only, counts only; Peak's Page, its Instagram account and its two ad accounts). Stored in `data/pulls/store/meta/`; computed by the SOCIAL AND ADS block of `tools/impact.mjs` (nightly `impact.json` `social`, and rows in the weekly scorecard).
 
-- **Followers (Page, Instagram):** at the end of the Sunday; change = this Sunday less last Sunday. Day one (23 Nov): Page 1,833, Instagram 962.
-- **Posts:** posts and Instagram feed items published that week (30 days kept from the first pull).
+- **Followers (Page, Instagram):** at the end of the Sunday; change = this Sunday less last Sunday. Day one (23 Nov): Page 1,833, Instagram 962. Instagram's own count is kept nightly from 23 Nov; earlier days are walked back with the daily net-new followers, so they are estimates. The Peak numbers page shows Instagram followers from 23 Nov only.
+- **Posts:** posts and Instagram feed items published that week, from the earliest stored post (the 25 Nov deep pull stored Page posts from Sep 2024 and Instagram from Jul 2024; until 5 Dec they were counted only from the first fetch less 30 days).
 - **Reach:** Page `page_total_media_view_unique` and Instagram `reach`, each added up day by day. **Engagement:** Page `page_post_engagements`; Instagram `accounts_engaged`.
 - **Ads:** spend, link clicks and leads by day over both ad accounts. Leads = Meta `lead` plus `onsite_conversion.lead_grouped` actions. Cost per link click = spend / link clicks; cost per lead = spend / leads (blank when the divisor is 0).
 - Meta days are Pacific. A value reads n/a where the store does not reach back. No 12-month normal.
+
+### 2.15 The Peak numbers page (app/numbers/, from 5 Dec 2026)
+
+The page shows the measures above as rolling 7-day windows (`impact.mjs --series-end`, sent by `tools/numbers-export.mjs`). What it adds or leaves out (Matthew, 5 Dec 2026: "yes fix the numbers page"):
+
+- **Lagging rates** (retention 30/60/90, Starter upgrades, win-back, regulars who paid within 30/60 days, the billing rows) show the group each value reads, with its dates and "x of n". A group under 10 people is grey and marked too few to read.
+- **Dues** are split: monthly dues (Membership Fee payments net of refunds) and annual memberships prepaid (paid in full the week they are paid). The total stays as a third row. Sep 12-18 2026: monthly $12,287 + annual $54,612.
+- **Not final yet** (grey): Lapsed members until 30 days after the window (a late payment takes people off), and Joined within 7 days of a free class until 7 days after.
+- **Birthday month** is monthly (the last full month). The gear index is replaced by the count of birthday-month members who bought gear and the dollars against their average month. The spend index shows the members and dollars beside it.
+- **Left out:** Meta ad leads and cost per lead. Peak's ads run for traffic, never for leads, so they always read 0 or blank.
+- **Golden Ring ad:** spend per new registration divides by every new player, ad or not. The ad's own cost per registration is that figure or more: a floor, not an upper bound. The registration count is shown beside it.
+- **Paying members vs Active on a paid plan:** the member list counts family members and Peak Unlimited members with no dues of their own; Paying members keeps a cancelled member until their 35-day cover runs out.
 
 ## 3. What each of the six places to grow will be judged on
 
@@ -312,6 +326,7 @@ Source: `tools/meta-pull.mjs` (Meta Graph API v21.0, GET only, counts only; Peak
   changed none of the existing impact.json fields.
 
 **Corrected**
+- **Check-ins counted twice on the 1st of each month (5 Dec 2026 audit):** see §2.7. Check-ins a week in B 1,754 -> 1,693; the weeks of 26 Sep-2 Oct, 31 Oct-6 Nov and 28 Nov-4 Dec 2026 read 1,578, 1,544 and 1,515 (were 1,751, 1,695 and 1,727). Regulars and the regulars-joined rates move a little with it. The Sunday reports of 22 and 29 Nov used the doubled store.
 - **Unpaid dues on day one:** the "27 November charges unpaid ($1,690)" included 24 charges ($1,461) raised ahead of their due day.
   2 ($194) were past due.
 - **Churn:** a one-month rule gave 15% a month. The two-month rule gives 11.4%, because one-month gaps are mostly billing timing.

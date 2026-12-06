@@ -31,6 +31,75 @@ const STALE_DAYS = 2;   // a source more than this many days behind its normal "
 export const weeksEnding = (end, n = WEEKS) => Array.from({ length: n }, (_, i) => ({ from: addDays(end, -7 * (n - 1 - i) - 6), to: addDays(end, -7 * (n - 1 - i)) }));
 const min = (a, b) => (!a ? b : !b ? a : a < b ? a : b);
 
+// ---- what the page shows beside a value (5 Dec 2026, Matthew: "yes fix the numbers page") ---------------------------------------------
+// The club rows as the page lists them: the dues split into monthly and annual (the total kept, the home screen's summary reads it), Meta
+// ad leads and cost per lead left out (Peak's ads have never run for leads: always 0 or blank), and the birthday gear index (a ratio of
+// a few small sums, very noisy) replaced by the gear buyers and their dollars.
+const HIDE = new Set(['adLeads', 'adCpl', 'birthdayGearIndex']);
+export function pageKeys(keys) {
+  const out = [];
+  for (const k of keys) {
+    if (k === 'duesCollected') out.push('duesFee', 'duesAnnual', 'duesCollected');
+    else if (k === 'birthdayGearIndex') out.push('birthdayGearBuyers');
+    else if (!HIDE.has(k)) out.push(k);
+  }
+  return out;
+}
+const LABEL = { duesCollected: 'All dues collected (monthly + annual)', grPerReg: 'Spend per new registration (a floor)' };
+const NOTE = {
+  listActive: 'Why it differs from Paying members: this list counts family members and Peak Unlimited members with no dues of their own; Paying members keeps a cancelled member until their 35-day cover runs out.',
+  duesCollected: 'The two rows above together. A prepaid annual is the whole year in one week, so this jumps.',
+  igFollowers: 'Instagram\'s own count, kept nightly from 23 Nov. Earlier weeks are blank: only an estimate exists for them.',
+  igFollowChange: 'From 23 Nov, when the nightly count began.',
+  birthdayIndex: 'Monthly: the last full month, the same figure every week of the month.',
+};
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const dd = (s) => MON[+s.slice(5, 7) - 1] + ' ' + +s.slice(8, 10);
+export const range = (a, b) => (a === b ? dd(a) : a.slice(0, 7) === b.slice(0, 7) ? dd(a) + '–' + +b.slice(8, 10) : dd(a) + '–' + dd(b));
+const monthName = (ym) => MON[+ym.slice(5, 7) - 1] + ' ' + ym.slice(0, 4);
+const usd = (v) => '$' + Math.round(v || 0).toLocaleString('en-US');
+export const FEW = 10;   // a group under this many people is shown grey: too few to read a rate from
+const COHORT = { ret30: 'new members of', ret60: 'new members of', ret90: 'new members of', starterUpgrade90: 'Starter members of', winBack90: 'lapsed' };
+const CHARGES = new Set(['duesLate', 'duesUnpaid', 'duesSuspended']);
+/** row.note (one line under the label), row.sub / row.sub30 (a short line per window: the group it reads and "x of n"), row.soft / row.soft30
+ *  (true = grey: a group under 10 people, or a figure not final yet), row.monthly */
+function explain(row, series, okW) {
+  const k = row.key, W = series.weeks, L = series.last30, dataDay = series.dataDay || '';
+  if (NOTE[k]) row.note = NOTE[k];
+  const per = (f) => { row.sub = W.map((w, i) => (okW(w) && row.w[i] != null || okW(w) && f(w).always ? f(w).s : null)); row.soft = W.map((w, i) => !!(okW(w) && f(w).soft)); if (row.last30 != null) { const x = f(L); row.sub30 = x.s; row.soft30 = !!x.soft; } };
+  const G = (w) => (w.g || {})[k];
+  if (COHORT[k]) per((w) => { const g = G(w); return g ? { s: `${COHORT[k]} ${range(g.from, g.to)}: ${g.n ? g.x + ' of ' + g.n : 'nobody'}`, soft: g.n < FEW, always: true } : { s: null }; });
+  else if (k === 'regJoin30' || k === 'regJoin60') per((w) => { const g = G(w); return g ? { s: `regulars of ${dd(g.from)}: ${g.x} of ${g.n}`, soft: g.n < FEW, always: true } : { s: null }; });
+  else if (CHARGES.has(k)) per((w) => { const g = G(w); return g ? { s: `${g.x} of ${g.n} charges due ${range(g.from, g.to)}`, soft: g.n < FEW } : { s: null }; });
+  else if (k === 'duesRecovered') per((w) => { const g = G(w); return g ? { s: `of ${g.n} unpaid at 10 days, charges due ${range(g.from, g.to)}`, soft: g.n < FEW, always: true } : { s: null }; });
+  else if (k === 'duesLateMedianDays') per((w) => { const g = G(w); return g ? { s: `${g.n} late charges due ${range(g.from, g.to)}`, soft: g.n < FEW, always: true } : { s: null }; });
+  else if (k === 'freeJoined7d') per((w) => { const g = G(w) || {}, fin = dataDay > addDays(w.to, 7); return { s: `${g.x ?? 0} of ${g.n ?? 0} first-timers${fin ? '' : ', not final yet'}`, soft: !fin || (g.n || 0) < FEW, always: true }; });
+  else if (k === 'lapsed') per((w) => { const fin = dataDay > addDays(w.to, 30); return { s: fin ? null : 'not final yet: a payment within 30 days takes people off', soft: !fin }; });
+  else if (k === 'birthdayIndex') {
+    row.monthly = true; row.last30 = null;
+    row.sub = W.map((w) => { const b = (w.g || {}).birthday; return okW(w) && b && b.members ? `${monthName(b.month)}: ${b.members} members born that month spent ${usd(b.spend)} (their average month ${usd(b.avgMonth)})` : null; });
+    row.soft = W.map((w) => { const b = (w.g || {}).birthday; return !!(b && b.members < FEW); });
+  }
+  if (k === 'igFollowers' || k === 'igFollowChange') {   // only Instagram's own nightly count, from 23 Nov: earlier values were walked back (estimates)
+    const from = series.igCountFrom || '9999';
+    row.w = row.w.map((v, i) => (W[i].to >= from && (k === 'igFollowers' || addDays(W[i].from, -1) >= from) ? v : null));
+    if (k === 'igFollowChange' && L.from && addDays(L.from, -1) < from) row.last30 = null;
+  }
+  const few = (t, soft) => (t && soft && !/not final/.test(t) ? t + ' (under 10: too few to read)' : t);
+  if (row.sub) { row.sub = row.sub.map((t, i) => few(t, row.soft && row.soft[i])); if (row.sub30) row.sub30 = few(row.sub30, row.soft30); }
+  if (row.sub && row.sub.every((x) => x == null)) { delete row.sub; delete row.soft; }
+}
+/** birthday month, gear: members born in the month who bought pro-shop gear in it, and the dollars (replaces the gear index) */
+function bdayGearRow(series, okW) {
+  const W = series.weeks; if (!W.some((w) => w.g && w.g.birthday)) return null;
+  const b = (w) => (w.g || {}).birthday || null;
+  return { key: 'birthdayGearBuyers', label: 'Birthday-month members who bought gear', unit: 'n', better: 'up', kind: 'count', lagging: false, monthly: true,
+    note: 'Monthly: the last full month. Peak’s birthday email offers 50% off gear.',
+    w: W.map((w) => (okW(w) && b(w) && b(w).members ? b(w).gearBuyers : null)), last30: null,
+    sub: W.map((w) => (okW(w) && b(w) && b(w).members ? `of ${b(w).members} members born in ${monthName(b(w).month)}; ${usd(b(w).gear)} of gear (their average month ${usd(b(w).gearAvgMonth)})` : null)),
+    soft: W.map((w) => !!(b(w) && b(w).members < FEW)) };
+}
+
 /** the last day each source's nightly pull worked, from data/pulls/pull.log ("OK day=... courtreserve=ok ... gbp=fail(1)"; FAIL lines carry exit codes) */
 export function lastPulls(logText) {
   const o = {};
@@ -66,9 +135,14 @@ export function buildNumbers({ today, pulls = {}, store, goldenRing, series, ser
     const sec = { id: title.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, ''), title, source: s, asOf: S.asOf, weeks: series ? series.weeks.map(({ from, to }) => ({ from, to })) : [], last30: series ? { from: series.last30.from, to: series.last30.to } : null, rows: [] };
     if (series && S.ok) {
       const okW = (w) => w.to <= S.asOf;
-      for (const k of keys) { const m = byKey[k]; if (!m) continue;
-        sec.rows.push({ key: k, label: m.label, unit: m.unit, better: m.better || '', kind: LEVEL.has(k) ? 'level' : m.unit === '%' || m.unit === '$2' ? 'rate' : 'count', lagging: !!m.lagging,
-          w: series.weeks.map((w) => (okW(w) ? w.v[k] ?? null : null)), last30: LEVEL.has(k) || !okW(series.last30) ? null : series.last30.v[k] ?? null }); }
+      for (const k of pageKeys(keys)) {
+        if (k === 'birthdayGearBuyers') { const r = bdayGearRow(series, okW); if (r) sec.rows.push(r); continue; }
+        const m = byKey[k]; if (!m) continue;
+        const row = { key: k, label: LABEL[k] || m.label, unit: m.unit, better: m.better || '', kind: LEVEL.has(k) ? 'level' : m.unit === '%' || m.unit === '$2' ? 'rate' : 'count', lagging: !!m.lagging,
+          w: series.weeks.map((w) => (okW(w) ? w.v[k] ?? null : null)), last30: LEVEL.has(k) || !okW(series.last30) ? null : series.last30.v[k] ?? null };
+        explain(row, series, okW);
+        sec.rows.push(row);
+      }
     } else sec.unavailable = series ? `${SOURCES[s]} has not been pulled yet` : `the club numbers could not be counted (${seriesError || 'no data'})`;
     sections.push(sec);
   }
@@ -130,11 +204,13 @@ export function buildNumbers({ today, pulls = {}, store, goldenRing, series, ser
       row('grCpc', 'Cost per link click', '$2', 'down', 'rate', (x) => (x.linkClicks ? x.spend / x.linkClicks : null));
       row('grLoads', 'Registration page loaded', 'n', 'up', 'count', (x) => x.landingViews);
       row('grRegs', 'New registrations (pickleballtournaments.com)', 'n', 'up', 'count', (x) => x.regs);
-      row('grPerReg', 'Spend per new registration', '$2', 'down', 'rate', (x) => (x.regs > 0 ? x.spend / x.regs : null));
+      row('grPerReg', 'Spend per new registration (a floor)', '$2', 'down', 'rate', (x) => (x.regs > 0 ? x.spend / x.regs : null));
+      { const r = sec.rows[sec.rows.length - 1], n = (w) => { const x = at(w); return x && x.regs != null ? x.regs + ' new registration' + (x.regs === 1 ? '' : 's') + ' in the window' : null; };
+        r.note = 'Every new player counts, ad or not, so the ad\u2019s own cost per registration is this or more.'; r.sub = W.map(n); r.sub30 = n(d30); }
       const last = grWindow(G, grs.asOf, grs.asOf); sec.total = { players: last.players, base: 4 };
     } else sec.unavailable = 'the Golden Ring ad tracker has no data yet';
     sections.push(sec);
-    howCounted.push({ label: 'Golden Ring 2027 ad', note: 'Meta\'s campaign day rows and the public registered-player count on pickleballtournaments.com (4 at launch, 25 Nov), read nightly (tools/golden-ring-ad.mjs). The site can\'t say who came from the ad, so "spend per new registration" counts every new player in the window, ad or not: an upper bound, not proof.' });
+    howCounted.push({ label: 'Golden Ring 2027 ad', note: 'Meta\'s campaign day rows and the public registered-player count on pickleballtournaments.com (4 at launch, 25 Nov), read nightly (tools/golden-ring-ad.mjs). The site can\'t say who came from the ad, so "spend per new registration" divides by every new player in the window, ad or not. Some came without the ad, so the ad\'s own cost per registration is this figure or more: a floor, not proof. The count of new registrations is shown beside it.' });
   }
 
   for (const [k, s] of Object.entries(sources)) {

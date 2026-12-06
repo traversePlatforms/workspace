@@ -72,6 +72,8 @@ details.how>summary{cursor:pointer;padding:14px 16px;font:700 18px/1.3 var(--dis
 details.how>summary::after{content:" +";color:var(--soft)}details.how[open]>summary::after{content:" −"}
 .empty{color:var(--soft);padding:30px 0;text-align:center}
 .legend{font-size:13px;color:var(--soft);margin:0 0 10px}
+.mrow .m small.sub{color:var(--ink);opacity:.8}.mrow .m small.note{font-style:italic}
+.dim{opacity:.5}table.wk td.g{text-align:left;color:var(--soft);white-space:normal;min-width:180px}
 @media (max-width:720px){
   .cols{display:none}
   .mrow>summary{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"m m" "v s" "c d";gap:4px 10px}
@@ -135,20 +137,25 @@ details.how>summary::after{content:" +";color:var(--soft)}details.how[open]>summ
   function rowEl(r, sec) {
     var d = el('details', 'mrow'); d.setAttribute('data-key', r.key);
     var sm = el('summary'), m = el('span', 'm', r.label);
+    var L = r.w.length - 1, soft = r.soft || [];
     if (r.kind === 'level') m.appendChild(el('small', null, 'on the last day'));
-    else if (r.lagging) m.appendChild(el('small', null, 'reads an earlier group, once its follow-up is over'));
+    else if (r.lagging && !r.sub) m.appendChild(el('small', null, 'reads an earlier group, once its follow-up is over'));
     if (r.asOf && r.asOf !== sec.asOf) m.appendChild(el('small', null, 'as of ' + day(r.asOf)));
+    /* the group a rate reads and "x of n" (grey: under 10 people, or not final yet); a short note where the figure needs one (5 Dec) */
+    if (r.sub && r.sub[L]) m.appendChild(el('small', 'sub', r.sub[L]));
+    if (r.note) m.appendChild(el('small', 'note', r.note));
     sm.appendChild(m);
-    sm.appendChild(valEl('span', 'v', r.w[r.w.length - 1], r.unit));
-    var c = el('span', 'c'); c.appendChild(change(r)); sm.appendChild(c);
+    var v = valEl('span', 'v' + (soft[L] ? ' dim' : ''), r.w[L], r.unit); if (soft[L]) v.title = 'Too few people to read, or not final yet'; sm.appendChild(v);
+    var c = el('span', 'c'); if (r.monthly) c.appendChild(el('span', 'chg flat', 'monthly')); else c.appendChild(change(r)); sm.appendChild(c);
     var sp = el('span', 's'); sp.appendChild(spark(r)); sm.appendChild(sp);
-    if (r.kind === 'level') sm.appendChild(el('span', 'd', ''));
-    else sm.appendChild(valEl('span', 'd', r.last30, r.unit));
+    if (r.kind === 'level' || r.monthly) sm.appendChild(el('span', 'd', ''));
+    else sm.appendChild(valEl('span', 'd' + (r.soft30 ? ' dim' : ''), r.last30, r.unit));
     d.appendChild(sm);
     /* tap a row: the 12 weeks as a table */
     var wk = el('div', 'weeks'), t = el('table', 'wk'), weeks = r.weeks || sec.weeks || [];
-    var hr = el('tr'); hr.appendChild(el('th', null, 'Week')); hr.appendChild(el('th', null, r.label)); t.appendChild(hr);
-    for (var i = weeks.length - 1; i >= 0; i--) { var tr = el('tr'); tr.appendChild(el('td', null, span(weeks[i]))); tr.appendChild(valEl('td', null, r.w[i], r.unit)); t.appendChild(tr); }
+    var hr = el('tr'); hr.appendChild(el('th', null, 'Week')); hr.appendChild(el('th', null, r.label)); if (r.sub) hr.appendChild(el('th', null, 'Group and count')); t.appendChild(hr);
+    for (var i = weeks.length - 1; i >= 0; i--) { var tr = el('tr', soft[i] ? 'dim' : null); tr.appendChild(el('td', null, span(weeks[i]))); tr.appendChild(valEl('td', null, r.w[i], r.unit)); if (r.sub) tr.appendChild(el('td', 'g', r.sub[i] || '')); t.appendChild(tr); }
+    if (r.sub30 && r.last30 != null && sec.last30) { var t3 = el('tr', r.soft30 ? 'dim' : null); t3.appendChild(el('td', null, 'Last 30 days')); t3.appendChild(valEl('td', null, r.last30, r.unit)); t3.appendChild(el('td', 'g', r.sub30)); t.appendChild(t3); }
     wk.appendChild(t); d.appendChild(wk);
     return d;
   }
@@ -189,7 +196,7 @@ details.how>summary::after{content:" +";color:var(--soft)}details.how[open]>summ
     var jump = el('nav', 'jump'); jump.setAttribute('aria-label', 'Sections');
     secs.forEach(function (s) { var a = el('a', null, s.title.replace(/ \(.*\)$/, '')); a.href = '#sec-' + s.id; jump.appendChild(a); });
     m.appendChild(jump);
-    m.appendChild(el('p', 'legend', '▲ ▼ green is better, red is worse. A dash means no data for that window, never zero.'));
+    m.appendChild(el('p', 'legend', '▲ ▼ green is better, red is worse. A dash means no data for that window, never zero. Grey: too few people to read, or not final yet.'));
     secs.forEach(function (s) { m.appendChild(sectionEl(s, N && N.sources ? N.sources[s.source] : null)); });
     if (N && (N.notAvailable || []).length) {
       var na = el('section', 'sec'); na.id = 'sec-notyet'; var h = el('div', 'sh'); h.appendChild(el('h2', null, 'Not in these numbers yet')); na.appendChild(h);

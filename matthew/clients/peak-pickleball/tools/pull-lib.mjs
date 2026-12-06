@@ -32,9 +32,18 @@ export function writeAtomic(path, buf) { mkdirSync(dirname(path), { recursive: t
 export const writeJson = (path, v) => writeAtomic(path, JSON.stringify(v, null, 1));
 export const writeGz = (path, v) => writeAtomic(path, gzipSync(JSON.stringify(v)));
 export const readGz = (path) => JSON.parse(gunzipSync(readFileSync(path)).toString('utf8'));
-export function readStore(sub) { // every month file of one store series, concatenated
+// CourtReserve's check-in and event-registration reports return the whole of the day after a month's last day, and start a month's own
+// file a few hours into its 1st (5 Dec 2026 audit: Oct 1 +168, Nov 1 +146, Dec 1 +193 check-ins counted twice; 12 registrations, 8
+// waitlist rows). So these series are read as the union of their month files: a row identical in every kept field to one already read is
+// the same row and is read once. (Sales are not deduped: rows that look alike there differ in paid day or payment type, i.e. split or
+// part payments, all real.) cr-pull.mjs now asks from the day before the month and keeps only the month's own days, so new files don't overlap.
+export const DEDUPE_SERIES = new Set(['courtreserve/checkins', 'courtreserve/eventreg-active', 'courtreserve/eventreg-cancelled', 'courtreserve/eventreg-waitlist']);
+export function readStore(sub) { // every month file of one store series, concatenated (union, for the series above)
   const dir = join(STORE, sub); if (!existsSync(dir)) return [];
-  return readdirSync(dir).filter((f) => f.endsWith('.json.gz')).sort().flatMap((f) => readGz(join(dir, f)));
+  const rows = readdirSync(dir).filter((f) => f.endsWith('.json.gz')).sort().flatMap((f) => readGz(join(dir, f)));
+  if (!DEDUPE_SERIES.has(sub)) return rows;
+  const seen = new Set();
+  return rows.filter((r) => { const k = JSON.stringify(r); if (seen.has(k)) return false; seen.add(k); return true; });
 }
 
 // GET with retry on 429/5xx. Returns { status, json, text }. No other HTTP method exists in this file.
