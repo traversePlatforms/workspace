@@ -293,6 +293,28 @@ The page shows the measures above as rolling 7-day windows (`impact.mjs --series
 - **Golden Ring ad:** spend per new registration divides by every new player, ad or not. The ad's own cost per registration is that figure or more: a floor, not an upper bound. The registration count is shown beside it.
 - **Paying members vs Active on a paid plan:** the member list counts family members and Peak Unlimited members with no dues of their own; Paying members keeps a cancelled member until their 35-day cover runs out.
 
+- **Google reviews not replied to (all time)** (5 Dec 2026): every review Google lists that has no reply from Peak, a level on the day of the last full nightly read. `gbp-pull.mjs` now reads every review each night (it read only the newest 100, so replies to older reviews never showed). 582 of 591 on 5 Dec. The home screen's "Google reviews waiting for a reply" reads this row.
+
+### 2.16 Cancelled bookings (Peak numbers page, from 5 Dec 2026)
+
+Matthew, 5 Dec 2026: "add the court reserve data we just pulled into the numbers that are on the peak app numbers". A section after Courts and play, the same 12 weeks and last 30 days.
+
+**Source:** CourtReserve's Cancellations Report, exported by hand (first export Fri 4 Dec 2026, 11:02 pm, 4,061 rows) and dropped in `data/` as `CancellationsReport_*.xlsx`. `tools/cr-cancels-import.py` takes the newest one (the nightly pull runs it before `numbers-export.mjs`; nothing happens when it is already in) and keeps, per row, only the cancel time, the start time, member booking or Peak session, low turnout yes/no and people registered yes/no, in `data/pulls/store/courtreserve-export/cancellations.json.gz`. No names: the export's Canceled By, Players / Registrants, Created By and Instructors columns are read for yes/no only and never kept. The section is as of the export's day and says so; it updates only when a new export is dropped in. An export more than 14 days old is listed under "Not in these numbers yet".
+
+**Why not the nightly API pull** (checked 5 Dec 2026 against `api.courtreserve.com/swagger/docs/organization`, GET only): `reservationreport/listcancelled` has the cancel time and type of court bookings but no reason; `eventcalendar/eventlist` marks a session cancelled with no cancel time and no reason; `eventregistrationreport/listcancelled` carries the reason only for sessions someone had registered for. Most low-turnout cancels had nobody registered, so the API can't count them.
+
+**Definitions** (the same as `reports/cancellations-breakdown-2026-12-05.md`):
+- **Member booking** = Type is 4 Players, 2 Players, Full Court Solo Play Only, Private Lesson, Member Hold or Private (NO NOT USE). Everything else is one of Peak's own sessions.
+- **Counted by the week the cancel was made** (Canceled On), Colorado time as CourtReserve writes it.
+- **Within 24 hours** = the start less the cancel time is 0 to under 24 hours. A cancel made after the start (schedule tidying, 103 member bookings and 592 Peak sessions in the first export) is left out of these counts; the row names how many.
+- **Member bookings cancelled within 24 hours** shows "x of n member cancels (share)", n = every member booking cancelled that week.
+- **Low turnout** = the reason matches low, no particip, not producing or participation (Peak sessions only).
+- **With people registered** = Players / Registrants not empty.
+- **Not final (grey):** the export holds only bookings that started by the day it was made, so a cancel made in recent weeks for a later booking isn't in it. The two counts are grey for windows ending in the export's last 30 days (in the cancels before Oct 2026, about 10% of member cancels and 14% of low-turnout cancels came more than 30 days ahead); the two within-24-hours counts are grey only for the window holding the export's last day.
+- **Not the same as Event cancellations** under Courts and play (§2.7): that counts players cancelling their own place in an event, from the API.
+
+First export, the 7 days to 4 Dec 2026: member bookings cancelled 10 (not final), within 24 hours 6 of 10, low-turnout session cancels 8 (not final), sessions cancelled within 24 hours with people registered 5. The totals match the breakdown report: 1,361 member bookings, 2,700 Peak sessions, 997 low-turnout session cancels (its "about 1,000"), 156 sessions cancelled within 24 hours with people registered, and 129 + 365 member cancels under 4 and 4 to 24 hours before the start.
+
 ## 3. What each of the six places to grow will be judged on
 
 | Change (from the packet) | Primary metric | Secondary | Earliest fair read |
@@ -307,7 +329,7 @@ The page shows the measures above as rolling 7-day windows (`impact.mjs --series
 
 ## 4. How to rerun it
 
-- **Nightly:** `tools/nightly-pull.sh` runs CourtReserve, then Patch, then Meta (`meta-pull.mjs`; its failure is logged as `meta=fail` and never fails the run), then `impact.mjs`. It writes `data/pulls/<date>/impact.json` and logs one line to `data/pulls/pull.log`.
+- **Nightly:** `tools/nightly-pull.sh` runs CourtReserve, then Patch, then Meta (`meta-pull.mjs`; its failure is logged as `meta=fail` and never fails the run), then `impact.mjs`. Before `numbers-export.mjs` it runs `cr-cancels-import.py` (the newest Cancellations Report export in `data/`, §2.16; logged only). It writes `data/pulls/<date>/impact.json` and logs one line to `data/pulls/pull.log`.
 - **By hand:** `node tools/impact.mjs` (a readable summary), `--json` (everything) or `--day=YYYY-MM-DD` (as of a past snapshot).
 - **Weekly scorecard:** `node tools/impact.mjs --week-end=YYYY-MM-DD` (a Sunday; add `--json` for everything). It shows the week, the week before, the same week last year and the 12-month normal, and writes nothing. Matthew's Sunday business report runs it. Week 0 and day one are in `peak-scorecard-start-2026-11-23.md`.
 - The definitions above are the same ones used in the code. **Change them in both places together.**

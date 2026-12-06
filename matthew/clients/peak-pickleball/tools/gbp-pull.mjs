@@ -4,7 +4,8 @@
 // stars, dates and replied yes/no (no reviewer names, no review text); monthly search terms. No token ever reaches this machine.
 // Writes data/pulls/<date>/gbp/snapshot.json and data/pulls/store/gbp/<series>/YYYY-MM.json.gz (all gitignored).
 // First run backfills (daily 540 days, every review, 12 months of search terms); later runs re-read the last 10 days (Google's numbers
-// arrive a few days late), the newest 100 reviews and the last 2 finished months of search terms.
+// arrive a few days late), every review (5 Dec 2026: so replies to old reviews show; the home card counts the whole unreplied backlog;
+// was the newest 100) and the last 2 finished months of search terms.
 // Usage: node gbp-pull.mjs [--backfill]
 import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
@@ -14,7 +15,7 @@ import { readStore, writeGz, writeJson, STORE, PULLS, denverDate, addDays } from
 const today = denverDate();
 const first = readStore('gbp/daily').length === 0 || process.argv.includes('--backfill');
 const from = addDays(today, first ? -540 : -10), to = addDays(today, -1);
-const args = `${from} ${to} --reviews=${first ? 'all' : 'recent'} --keywords=${first ? 12 : 2}`;
+const args = `${from} ${to} --reviews=all --keywords=${first ? 12 : 2}`;
 
 let d;
 try {

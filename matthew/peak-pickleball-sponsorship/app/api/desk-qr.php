@@ -12,8 +12,9 @@
  * in the desk's data) it opens for the people with it in their apps list: VIEW ONLY since 5 Dec night (Matthew: "remove the coming soon, let
  * them have view and read only access to the post and emails"), through a one-use handoff (homeGo, below); an admin's tile opens the app at
  * its own sign-in as before.
- * The summary card on top (homeSummary, the same for everyone): paying members, dues this week and Google reviews waiting for a reply, from Peak
- * numbers (numbers.json); a figure it can't have is left out, never 0.
+ * The summary card on top (homeSummary): a short to-do list (Google reviews waiting for a reply and sessions cancelled on players this week,
+ * for everyone; sponsor contracts waiting to be signed, only for HOME_CONTRACTS_FOR) and paying members and dues smaller under it, from Peak
+ * numbers (numbers.json) and the desk; a figure it can't have is left out, never 0.
  *
  * The QR maker's actions (qr-lib.php holds the data): qrlist, qrone (GET); qrnew, qredit, qrpause, qrresume, qrremove, qrback, qrfrom
  * (POST). Every change is a line in qr-events.log with who and when; nothing is deleted (Remove hides, and a hidden code stops working).
@@ -106,14 +107,50 @@ function homeTiles(string $me, string $role): array {
     $n = homeCounts($me, $role); foreach ($t as &$x) if (($n[$x['k']] ?? null) !== null) $x['n'] = $n[$x['k']]; unset($x);
     return $t;
 }
-/* ---- the summary card on the home screen (5 Dec evening, Matthew: "use cammies and tylers design for everyone"): the same three figures for
-   every account, from Peak numbers (numbers.json, aggregates only): paying members and dues collected in the last 7 days (CourtReserve), and
-   Google reviews waiting for a reply: the whole backlog, every review Google lists that Peak hasn't replied to (row rUnreplied, read again
-   each night, so it drops as Peak replies; 5 Dec, Matthew: not just this week's new ones). Before that row exists it falls back to the new
-   reviews of the last 7 days less those Peak replied to. Each with its own "as of" day; a
-   figure that can't be had is null (the page leaves it out, never 0), and with none of the three the page hides the card. ---- */
-function homeSummary(): array {
-    $o = ['members' => null, 'dues' => null, 'reviews' => null];
+/* ---- the summary card on the home screen (5 Dec evening, Matthew: "use cammies and tylers design for everyone"; 5 Dec night: a short to-do
+   list on top, paying members and dues smaller under it). From Peak numbers (numbers.json, aggregates only) unless said:
+   - Google reviews waiting for a reply: the whole backlog, every review Google lists that Peak hasn't replied to (row rUnreplied, read again
+     each night, so it drops as Peak replies; Matthew: not just this week's new ones). Before that row exists it falls back to the new
+     reviews of the last 7 days less those Peak replied to.
+   - Sessions cancelled on players this week (everyone): Peak's own sessions, not member bookings, cancelled within 24 hours of their start
+     while players were registered, in the last 7 days (row cxPeak24 of Cancelled bookings, from CourtReserve's cancellations export: counts
+     only). When the export stops before this week, the last week it has, with its dates and old = true (the page shows the date), never 0.
+   - Sponsor contracts waiting to be signed: ONLY the people in HOME_CONTRACTS_FOR (Matthew, Brandon, Bria and Nneka; not by desk access, so
+     Tyler, Cammie, Claire, Cai and the rest never see it, and the server leaves the key out of their answer): agreements sent from the desk
+     (a signing link still open: sent, not signed, not expired, not voided) on proposals that aren't removed or signed, once per proposal,
+     counted live from the desk's own data.
+   - Tours today and this week (everyone, Tyler and Cammie too): live from the desk's tour table (the tours calendar's own), so a tour booked,
+     moved or cancelled shows at once. Today = Colorado today; this week = today through Sunday (the calendar's weeks run Monday to Sunday).
+     Cancelled tours, removed companies and the two test companies (HOME_TEST_TOURS) left out. Two numbers only, no company or person.
+   - Paying members and dues collected in the last 7 days (CourtReserve).
+   Each with its own "as of" day; a figure that can't be had is null (the page leaves it out, never 0), and with none the page hides the card. ---- */
+const HOME_CONTRACTS_FOR = ['Matthew Sharpe', 'Brandon Long', 'Bria', 'Nneka'];
+const HOME_TEST_TOURS = ['matt house', 'brandon test'];   /* Matthew's and Brandon's test companies: their tours never count */
+function homeTours(): ?array {
+    $today = date('Y-m-d'); $dow = (int) date('N'); $sun = date('Y-m-d', strtotime("$today +" . (7 - $dow) . ' days'));
+    $n = ['today' => 0, 'week' => 0, 'asOf' => $today, 'to' => $sun];
+    $tx = implode(',', array_fill(0, count(HOME_TEST_TOURS), '?'));
+    foreach (['sponsor', 'expo'] as $w) {
+        sync($w);
+        $q = db()->prepare("SELECT COALESCE(SUM(substr(t.date, 1, 10) = ?), 0) d, COUNT(*) k FROM tour t JOIN company c ON c.world = t.world AND c.id = t.id WHERE t.world = ? AND t.off = 0 AND c.off = 0 AND substr(t.date, 1, 10) >= ? AND substr(t.date, 1, 10) <= ? AND lower(trim(c.name)) NOT IN ($tx)");
+        $q->execute(array_merge([$today, $w, $today, $sun], HOME_TEST_TOURS)); $r = $q->fetch(); $n['today'] += (int) $r['d']; $n['week'] += (int) $r['k'];
+    }
+    return $n;
+}
+function homeContractsOk(string $me): bool {
+    $list = HOME_CONTRACTS_FOR;
+    $t = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('DESK_HOME_CONTRACTS') : '';   /* the tests' stand-ins */
+    if ($t !== '') $list = array_merge($list, explode(',', $t));
+    return trim($me) !== '' && in_array(strtolower(trim($me)), array_map(fn($x) => strtolower(trim((string) $x)), $list), true);
+}
+function homeContractsOpen(): ?int {
+    if (!function_exists('ctAll') || !function_exists('dlAll') || !function_exists('ctState')) return null;
+    $closed = []; foreach (dlAll() as $D) if (!empty($D['off']) || !empty($D['signed'])) $closed[(string) ($D['did'] ?? '')] = true;
+    $open = []; foreach (ctAll()['c'] as $c) { $did = (string) ($c['did'] ?? ''); if ($did !== '' && ctState($c) === 'sent' && empty($closed[$did])) $open[$did] = true; }
+    return count($open);
+}
+function homeSummary(string $me = ''): array {
+    $o = ['members' => null, 'dues' => null, 'reviews' => null, 'cancels' => null];
     try {
         $f = numbersDir() . '/numbers.json'; $N = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
         $last = function (array $r) { $w = array_values((array) ($r['w'] ?? [])); $v = $w ? end($w) : null; return is_int($v) || is_float($v) ? $v : null; };
@@ -126,8 +163,16 @@ function homeSummary(): array {
             if (isset($rows['rUnreplied']) && ($v = $last($rows['rUnreplied'])) !== null) $o['reviews'] = ['n' => max(0, (int) $v), 'asOf' => (string) ($rows['rUnreplied']['asOf'] ?? $asOf)];
             elseif (isset($rows['rNew'], $rows['rReplied']) && ($a = $last($rows['rNew'])) !== null && ($b = $last($rows['rReplied'])) !== null)
                 $o['reviews'] = ['n' => max(0, (int) $a - (int) $b), 'asOf' => (string) ($rows['rNew']['asOf'] ?? $asOf)];
+            if (isset($rows['cxPeak24'])) {
+                $w = array_values((array) ($rows['cxPeak24']['w'] ?? [])); $W = array_values((array) ($s['weeks'] ?? []));
+                for ($i = count($w) - 1; $i >= 0; $i--) if ((is_int($w[$i]) || is_float($w[$i])) && isset($W[$i]['to'])) {
+                    $o['cancels'] = ['n' => (int) $w[$i], 'from' => (string) $W[$i]['from'], 'asOf' => (string) $W[$i]['to'], 'old' => $i !== count($w) - 1]; break;
+                }
+            }
         }
     } catch (Throwable $e) { error_log('peak home summary: ' . $e->getMessage()); }
+    $o['tours'] = null; try { $o['tours'] = homeTours(); } catch (Throwable $e) { error_log('peak home tours: ' . $e->getMessage()); }
+    if (homeContractsOk($me)) { $o['contracts'] = null; try { $n = homeContractsOpen(); if ($n !== null) $o['contracts'] = ['n' => $n, 'asOf' => date('Y-m-d')]; } catch (Throwable $e) { error_log('peak home contracts: ' . $e->getMessage()); } }
     return $o;
 }
 /* ---- the home screen's live counts (5 Dec 2026, Matthew: "do 1, 2, 3 and 5 for the home page") ----

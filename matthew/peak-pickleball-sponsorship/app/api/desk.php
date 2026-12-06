@@ -175,6 +175,12 @@ if (PHP_SAPI === 'cli') {
     }
     /* the QRCG import (2026-12-05, desk-qr.php qrImport): the payload on stdin, from tools/qr-import.mjs on the cloud machine; counts only */
     /* Peak numbers (2026-12-05, desk-numbers.php numbersImport): the summary on stdin, from tools/numbers-export.mjs on the cloud machine; counts only */
+    /* the home screen's summary card as one person sees it (5 Dec night, desk-qr.php homeSummary): read only, counts only, no code printed */
+    if ($cmd === 'homesummary' && $name !== '') {
+        $who = null; foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) if (strcasecmp((string) ($a['name'] ?? ''), $name) === 0) $who = (string) $a['name'];
+        if ($who === null) { fwrite(STDERR, "No account named $name.\n"); exit(1); }
+        $json(['name' => $who, 'summary' => homeSummary($who)]); exit(0);
+    }
     if ($cmd === 'numbersimport') {
         $p = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($p)) { fwrite(STDERR, "No summary on stdin.\n"); exit(1); }
         try { $json(numbersImport($p, in_array('--dry-run', $argv, true))); } catch (RuntimeException $e) { fwrite(STDERR, 'Refused: ' . $e->getMessage() . "\n"); exit(1); }
@@ -319,7 +325,7 @@ if (PHP_SAPI === 'cli') {
         try { $r = handleIn($act, !$read, $body, (string) $who['name'], (string) $who['role']); $json($r); exit(empty($r['ok']) ? 1 : 0); }
         catch (DeskFail $e) { $json(['ok' => false, 'error' => $e->getMessage(), 'code' => $e->getCode()]); exit(1); }
     }
-    fwrite(STDERR, "usage: php desk.php as \"Name\" <action> < body.json | addaccount \"Name\" admin|seller|expo|research|outreach|apps | setrole \"Name\" <role> | setapps \"Name\" qr,numbers,emails,posts|none | homeapp emails|posts on|off | qrimport < payload.json | numbersimport < numbers.json [--dry-run] | newcode \"Name\" | servicekey \"Name\" | rescan [n] | scan <lead id> [--hunter] | lookups [n] [--backfill [--dry-run]] | rebuild | check | emailed sponsor|expo <id> <to> [subject] | replied sponsor|expo <id> <from> [note] | bounced sponsor|expo <id> <to> [note] | contactdel sponsor|expo <id> <person key> [--dnc-off] [--dry-run] [--by \"Name\"]\n");
+    fwrite(STDERR, "usage: php desk.php as \"Name\" <action> < body.json | addaccount \"Name\" admin|seller|expo|research|outreach|apps | setrole \"Name\" <role> | setapps \"Name\" qr,numbers,emails,posts|none | homeapp emails|posts on|off | qrimport < payload.json | numbersimport < numbers.json [--dry-run] | homesummary \"Name\" | newcode \"Name\" | servicekey \"Name\" | rescan [n] | scan <lead id> [--hunter] | lookups [n] [--backfill [--dry-run]] | rebuild | check | emailed sponsor|expo <id> <to> [subject] | replied sponsor|expo <id> <from> [note] | bounced sponsor|expo <id> <to> [note] | contactdel sponsor|expo <id> <person key> [--dnc-off] [--dry-run] [--by \"Name\"]\n");
     exit(1);
 }
 
@@ -381,7 +387,7 @@ function handle(string $action, bool $isPost, array $body): array {
     }
     $ME = (string) $me['name']; $ROLE = (string) ($me['role'] ?? '');
     if ($action === 'signout') { unset($ses[$tokH]); jwrite('sessions.json', $ses); setcookie('peakdesk', '', ['expires' => 1, 'path' => '/']); return ['ok' => true]; }
-    if ($action === 'me') return ['ok' => true, 'name' => $ME, 'role' => $ROLE, 'tiles' => homeTiles($ME, $ROLE), 'summary' => homeSummary(), 'build' => BUILD];   /* 5 Dec: the home screen's tiles and (5 Dec night) its summary card */
+    if ($action === 'me') return ['ok' => true, 'name' => $ME, 'role' => $ROLE, 'tiles' => homeTiles($ME, $ROLE), 'summary' => homeSummary($ME), 'build' => BUILD];   /* 5 Dec: the home screen's tiles and (5 Dec night) its summary card */
     if ($action === 'homego') return homeGo($isPost, $body, $ME, $ROLE);   /* 5 Dec night: a view-only handoff to Member emails & texts or Posts (desk-qr.php); the page only, never php desk.php as */
     return handleIn($action, $isPost, $body, $ME, $ROLE);
 }

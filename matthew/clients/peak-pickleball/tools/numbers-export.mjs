@@ -20,11 +20,12 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { TOOLS, PULLS, readStore, addDays, denverDate } from './pull-lib.mjs';
-import { inR, GBP_DAILY, GBP_REVIEWS, qrMeasures, readGoldenRing, grWindow, clubSections } from './weekly-measures.mjs';
+import { inR, GBP_DAILY, GBP_REVIEWS, qrMeasures, readGoldenRing, grWindow, clubSections, unrepliedNow, readCancels, cancelWindow, CANCEL_MEASURES } from './weekly-measures.mjs';
 
 export const WEEKS = 12;
 const LEVEL = new Set(['payingDues', 'listActive', 'listSuspended', 'regulars', 'fbFollowers', 'igFollowers']);
-export const SOURCES = { courtreserve: 'CourtReserve', patch: 'Patch (member emails)', meta: 'Meta (Facebook, Instagram, ads)', gbp: 'Google Business Profile', qr: 'QRCG by Bitly (QR codes)', goldenring: 'Meta ad + pickleballtournaments.com' };
+export const SOURCES = { courtreserve: 'CourtReserve', patch: 'Patch (member emails)', meta: 'Meta (Facebook, Instagram, ads)', gbp: 'Google Business Profile', qr: 'QRCG by Bitly (QR codes)', goldenring: 'Meta ad + pickleballtournaments.com', crexport: 'CourtReserve cancellations (export)' };
+const EXPORT_OLD_DAYS = 14;   // the cancellations export is dropped in by hand: older than this, it is listed under Not in these numbers yet
 const STALE_DAYS = 2;   // a source more than this many days behind its normal "as of" day is marked stale
 
 /** windows: n rolling 7-day windows ending on `end`, oldest first */
@@ -113,9 +114,9 @@ export function lastPulls(logText) {
 /**
  * The summary. Everything it reads is passed in, so the tests can give it a store with sources missing.
  * @param {object} a  today (Colorado date), pulls (lastPulls), store(sub) -> rows, goldenRing (rows or null), series (impact.mjs --series-end
- *                    output, or null), seriesError (why it is missing)
+ *                    output, or null), seriesError (why it is missing), cancels (cr-cancels-import.py's snapshot, or null)
  */
-export function buildNumbers({ today, pulls = {}, store, goldenRing, series, seriesError = '' }) {
+export function buildNumbers({ today, pulls = {}, store, goldenRing, series, seriesError = '', cancels = null }) {
   const yday = addDays(today, -1), sources = {}, sections = [], notAvailable = [], howCounted = [];
   const src = (k, asOf, lastPull, extra = {}) => {
     const s = { label: SOURCES[k], ok: !!asOf, asOf: asOf || '', lastPull: lastPull || '', stale: false, ...extra };
@@ -151,6 +152,46 @@ export function buildNumbers({ today, pulls = {}, store, goldenRing, series, ser
     for (const n of series.notAvailable || []) notAvailable.push({ label: n.label, why: n.why });
   }
 
+  // ---- Cancelled bookings (5 Dec 2026, Matthew: "add the court reserve data we just pulled into the numbers that are on the peak app
+  // numbers"): CourtReserve's Cancellations Report, an export dropped in data/ by hand (cr-cancels-import.py keeps it, no names). The API
+  // has no cancel reason and no cancel time for Peak's sessions, so this is a dated snapshot, not the nightly pull. Same 12 weeks as the
+  // club; by the week the cancel was made. The export holds only bookings that started by its own day, so a cancel made in the last weeks
+  // for a later booking isn't in it: those weeks are grey (not final). Placed after Courts and play.
+  {
+    const C = cancels && Array.isArray(cancels.rows) && cancels.rows.length ? cancels : null;
+    const xs = src('crexport', C ? C.asOf : '', C ? String(C.exported || '').slice(0, 10) : '');
+    const end = cr.asOf || yday, W = weeksEnding(end), d30 = { from: addDays(end, -29), to: end };
+    const sec = { id: 'cancelled-bookings', title: 'Cancelled bookings', source: 'crexport', asOf: xs.asOf, weeks: W, last30: d30, rows: [] };
+    if (C) {
+      xs.stale = false;   // a snapshot by design: its age is said in the note, and under Not in these numbers yet when old
+      const startFrom = C.rows.map((r) => r.s).sort()[0].slice(0, 10), ex = C.asOf;
+      const covered = (w) => w.from >= startFrom && w.to <= ex;
+      const final = (w, k) => (k === 'cxMember24' || k === 'cxPeak24' ? w.to < ex : w.to <= addDays(ex, -30));
+      const NF = `not final: bookings after ${dd(ex)} aren’t in this export`;
+      const pc = (x, n) => (n ? ' (' + Math.round((100 * x) / n) + '%)' : '');
+      const subOf = (k, x, fin) => {
+        const after = k === 'cxMember24' ? x.memberAfter : k === 'cxPeak24' ? x.peakAfterReg : 0;
+        let t = k === 'cxMember24' ? `${x.member24} of ${x.member} member cancels${pc(x.member24, x.member)}` : k === 'cxPeak24' ? `of ${x.peak} Peak sessions cancelled` : '';
+        if (after) t += `; ${after} more after the start, left out`;
+        if (!fin) t += (t ? '; ' : '') + NF;
+        return t || null;
+      };
+      for (const [k, label, better, f] of CANCEL_MEASURES) {
+        const at = (w) => (covered(w) ? cancelWindow(C.rows, w.from, w.to) : null);
+        const row = { key: k, label, unit: 'n', better, kind: 'count', lagging: false, w: [], sub: [], soft: [] };
+        for (const w of W) { const x = at(w); row.w.push(x ? f(x) : null); row.sub.push(x ? subOf(k, x, final(w, k)) : null); row.soft.push(!!x && !final(w, k)); }
+        const x30 = at(d30); row.last30 = x30 ? f(x30) : null; if (x30) { row.sub30 = subOf(k, x30, final(d30, k)); row.soft30 = !final(d30, k); }
+        if (row.sub.every((t) => t == null)) { delete row.sub; delete row.soft; }
+        sec.rows.push(row);
+      }
+      const at = C.exported ? C.exported.slice(11, 16) : '', h = at ? +at.slice(0, 2) : 0;
+      sec.note = `From CourtReserve’s Cancellations Report, exported ${dd(ex)}, ${ex.slice(0, 4)}${at ? ' at ' + ((h % 12) || 12) + ':' + at.slice(3) + (h < 12 ? ' am' : ' pm') : ''}. Not in the nightly pull (CourtReserve’s API has no cancel reason, and no cancel time for Peak’s sessions): it updates when a new export is dropped in data/.`;
+    } else sec.unavailable = 'no CourtReserve Cancellations Report export yet (CourtReserve › Reports › Cancellations, saved in data/)';
+    const ci = sections.findIndex((s) => s.id === 'courts-and-play');
+    sections.splice(ci >= 0 ? ci + 1 : sections.length, 0, sec);
+    howCounted.push({ label: 'Cancelled bookings', note: 'CourtReserve’s Cancellations Report, exported by hand into data/ (tools/cr-cancels-import.py takes the newest; times and yes/no marks only, no names). By the week the cancel was made, Colorado time. Member bookings = 4 Players, 2 Players, Full Court Solo, private lessons, member holds; the rest are Peak’s own sessions. Within 24 hours = under 24 hours before the start; cancels after the start (schedule tidying) are left out and counted beside. Low turnout = the reason says low numbers, no participation or not producing. The export holds only bookings started by its own day, so recent weeks are grey until a newer one. Not the same as Event cancellations (players cancelling their place).' });
+  }
+
   // ---- Google listing (views, calls, clicks, directions: Google finishes them ~3 days late; reviews are current)
   const g = store('gbp/daily'), rv = store('gbp/reviews');
   const gFirst = g.map((r) => r.date).sort()[0] || '';
@@ -165,11 +206,15 @@ export function buildNumbers({ today, pulls = {}, store, goldenRing, series, ser
     if (gs.starsAsOf) {
       const RW = weeksEnding(gs.starsAsOf), r30 = { from: addDays(gs.starsAsOf, -29), to: gs.starsAsOf }, rIn = (w) => rv.filter((r) => inR(r.date, w.from, w.to));
       for (const [k, l, f, u] of GBP_REVIEWS) sec.rows.push({ key: k, label: l, unit: u || 'n', better: 'up', kind: u === 's' ? 'rate' : 'count', asOf: gs.starsAsOf, weeks: RW, last30w: r30, w: RW.map((w) => f(rIn(w))), last30: f(rIn(r30)) });
+      { const u = unrepliedNow(rv);   /* the whole backlog (5 Dec): the home card's "Google reviews waiting for a reply" reads this row */
+        if (u) { const UW = weeksEnding(u.asOf); sec.rows.push({ key: 'rUnreplied', label: 'Google reviews not replied to (all time)', unit: 'n', better: 'down', kind: 'level', asOf: u.asOf, weeks: UW,
+          w: UW.map((w, i) => (i === UW.length - 1 ? u.n : null)), last30: null, sub: UW.map((w, i) => (i === UW.length - 1 ? `of ${u.of} reviews Google lists` : null)), soft: UW.map(() => false),
+          note: u.full ? 'Every Google review Peak hasn’t replied to, read again each night: it drops as Peak replies.' : 'Replies to older reviews as of ' + dd(u.asOf) + ': every review is read again from the next nightly pull.' }); } }
       sec.total = { count: rv.length, stars: rv.length ? Math.round(100 * rv.reduce((s, r) => s + (r.stars || 0), 0) / rv.length) / 100 : null, replied: rv.filter((r) => r.replied).length };
     }
     if (!sec.rows.length) sec.unavailable = 'Google Business Profile has not been pulled yet';
     sections.push(sec);
-    howCounted.push({ label: 'Google listing', note: 'Google Business Profile API, read nightly (tools/gbp-pull.mjs). Views, calls, website clicks and directions run about 3 days behind: Google finishes its counts late, so their "as of" day is earlier. Reviews are stored as stars, dates and replied yes/no, no names and no words.' });
+    howCounted.push({ label: 'Google listing', note: 'Google Business Profile API, read nightly (tools/gbp-pull.mjs). Views, calls, website clicks and directions run about 3 days behind: Google finishes its counts late, so their "as of" day is earlier. Reviews are stored as stars, dates and replied yes/no, no names and no words. Not replied to (all time) = every review Google lists that has no reply from Peak, read again each night (only that day: earlier weeks are blank).' });
   }
 
   // ---- QR codes (QRCG by Bitly, read nightly by qr-pull.mjs)
@@ -214,6 +259,11 @@ export function buildNumbers({ today, pulls = {}, store, goldenRing, series, ser
   }
 
   for (const [k, s] of Object.entries(sources)) {
+    if (k === 'crexport') {
+      if (!s.ok) notAvailable.push({ label: 'Cancelled bookings', why: 'no CourtReserve Cancellations Report export yet: export it from CourtReserve and drop it in data/' });
+      else if (s.asOf < addDays(yday, -EXPORT_OLD_DAYS)) notAvailable.push({ label: 'Cancelled bookings', why: `the last CourtReserve export was ${s.asOf}, so those numbers stop there; a newer export dropped in data/ brings them up to date` });
+      continue;
+    }
     if (!s.ok) notAvailable.push({ label: s.label, why: k === 'courtreserve' && seriesError ? 'the club numbers could not be counted this time' : 'not pulled yet, so its numbers show as not available' });
     else if (s.stale) notAvailable.push({ label: s.label, why: `its last good nightly pull was ${s.lastPull || s.asOf}, so its numbers stop on ${s.asOf}` });
   }
@@ -245,7 +295,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const crDay = pulls.courtreserve ? addDays(pulls.courtreserve, -1) : addDays(today, -1);
   try { series = JSON.parse(execFileSync('node', [join(TOOLS, 'impact.mjs'), `--series-end=${crDay < addDays(today, -1) ? crDay : addDays(today, -1)}`, `--series-weeks=${WEEKS}`], { maxBuffer: 64 << 20, timeout: 600000 }).toString()); }
   catch (e) { seriesError = String(e.stderr || e.message).split('\n')[0].slice(0, 160); }
-  const N = buildNumbers({ today, pulls, store: readStore, goldenRing: readGoldenRing(), series, seriesError });
+  const N = buildNumbers({ today, pulls, store: readStore, goldenRing: readGoldenRing(), series, seriesError, cancels: readCancels() });
   const bad = personalCheck(N); if (bad.length) { console.error('numbers-export: refused, personal details found: ' + bad.slice(0, 3).join('; ')); process.exit(1); }
   const payload = JSON.stringify(N);
   const said = `${N.sections.length} sections, ${N.sections.reduce((a, s) => a + s.rows.length, 0)} measures; as of: ` + Object.entries(N.sources).map(([k, s]) => `${k} ${s.ok ? s.asOf + (s.stale ? ' (stale)' : '') : 'not available'}`).join(', ');

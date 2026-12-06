@@ -16,7 +16,8 @@
    selectors"). 5 Dec night, the mock-up he picked (B, "Navy top, Tyler and Cammie"): "go with B and create their accounts but use cammies and
    tylers design for everyone. I just wanna keep it simple". A rounded navy top (the Peak logo, a theme button, a round initial with a small
    menu: name, Light/Dark, Sign out; today's date in small cyan capitals and "Hi, <first name>"); a white summary card over the navy with the
-   same three figures for everyone (paying members, dues this week, Google reviews to reply to: api/desk-qr.php homeSummary; a figure the
+   to-do lines on top (Google reviews waiting for a reply, sessions cancelled on players this week, sponsor contracts waiting to be signed
+   for the people who handle them) and paying members and dues smaller under it: api/desk-qr.php homeSummary; a figure the
    server can't give is left out, never 0, and with none the card is hidden); then a grid of square tiles, one per app the person has (an
    icon, the name, one short line), the apps not in use yet as dashed Coming soon tiles. Two columns on a phone, three or four on a computer
    in a centred column. Peak Navy #1F3D67 and Peak Cyan #23C5E2; the desk's dark "Night Session" look by default, light mode too.
@@ -47,11 +48,15 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);min-height
 .menu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .date{margin:30px 0 4px;font:700 12px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--cyan)}
 h1{margin:0;font:800 30px/1.1 var(--disp)}
-.sum{margin:-44px 20px 0;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:16px;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));text-align:center;position:relative;z-index:11}
-.sum > div{padding:0 4px}.sum > div + div{border-left:1px solid var(--line)}
-.sum b{display:block;font:800 24px/1.2 var(--disp);color:var(--fig);font-variant-numeric:tabular-nums}
-.sum b.hot{color:var(--hot)}
-.sum span{font-size:12.5px;color:var(--soft);line-height:1.3;display:block}
+/* the summary card (5 Dec night): a short to-do list, each line a number and what to do; paying members and dues smaller under it */
+.sum{margin:-44px 20px 0;background:var(--card);border-radius:18px;box-shadow:var(--shadow);padding:10px 16px 12px;position:relative;z-index:11}
+.sum ul.todo{list-style:none;margin:0;padding:0}
+.sum .todo li{display:flex;align-items:center;gap:12px;padding:8px 0;min-height:44px}.sum .todo li + li{border-top:1px solid var(--line)}
+.sum .todo b{flex:none;min-width:2.4em;text-align:right;font:800 24px/1.1 var(--disp);color:var(--fig);font-variant-numeric:tabular-nums}
+.sum .todo b.hot{color:var(--hot)}
+.sum .todo span{font:600 15px/1.3 var(--sans);color:var(--ink)}.sum .todo small{display:block;font:400 12.5px/1.3 var(--sans);color:var(--soft)}
+.sum .figs{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13px;color:var(--soft);padding-top:8px}.sum .todo + .figs{margin-top:4px;border-top:1px solid var(--line)}
+.sum .figs b{font:700 15px var(--disp);color:var(--fig);margin-right:4px;font-variant-numeric:tabular-nums}
 main{padding:22px 20px 40px}
 body.nosum main{margin-top:-44px;position:relative;z-index:11}
 .tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -65,7 +70,7 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
 .tile.soon{background:transparent;border:1.5px dashed var(--dash)}
 .tile.soon .ic{background:var(--offIc)}
 .empty{color:var(--soft);padding:40px 0;text-align:center;grid-column:1/-1}
-@media (min-width:700px){.top{padding-bottom:72px}.top .wrap{padding:0 28px}.sum{margin:-48px 28px 0;padding:20px}.sum b{font-size:30px}.sum span{font-size:14px}main{padding:26px 28px 48px}.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.tile{min-height:168px;padding:20px}h1{font-size:34px}}
+@media (min-width:700px){.top{padding-bottom:72px}.top .wrap{padding:0 28px}.sum{margin:-48px 28px 0;padding:14px 22px 16px}.sum .todo b{font-size:28px}.sum .todo span{font-size:16px}.sum .figs{font-size:14px}main{padding:26px 28px 48px}.tiles{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.tile{min-height:168px;padding:20px}h1{font-size:34px}}
 @media (min-width:1100px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.sum{margin:-48px auto 0;max-width:1024px}}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 </style>
@@ -104,16 +109,34 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
   var NAMES = { desk: 'Sponsors & Expo', qr: 'QR codes', numbers: 'Peak numbers', emails: 'Member emails & texts', posts: 'Posts' };
   var num = function (n) { return Number(n).toLocaleString('en-US'); };
   var money = function (n) { n = Number(n); return n >= 10000 ? '$' + (Math.round(n / 100) / 10).toLocaleString('en-US') + 'k' : '$' + Math.round(n).toLocaleString('en-US'); };
-  /* the summary card: the same three for everyone; a figure the server couldn't give is left out (never 0); none at all, no card */
+  /* the summary card (5 Dec night, Matthew): the to-do lines first (Google reviews waiting for a reply; sessions cancelled on players this
+     week; tours today and this week, live from the desk; sponsor contracts waiting to be signed, which the server sends only to the people who handle them), then paying members and dues
+     smaller. A figure the server couldn't give is left out (never 0); an old one shows its dates; none at all, no card. */
+  var MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  var sday = function (d) { return d ? MON[+d.slice(5, 7) - 1] + ' ' + +d.slice(8, 10) : ''; };
   function summary(S) {
     var box = $('sum'); box.textContent = ''; S = S || {};
-    var F = [['members', function (x) { return num(x.n); }, 'paying members'], ['dues', function (x) { return money(x.n); }, 'dues this week'], ['reviews', function (x) { return num(x.n); }, 'reviews to reply to']];
-    F.forEach(function (f) {
-      var x = S[f[0]]; if (!x || typeof x.n !== 'number') return;
-      var d = el('div'); d.setAttribute('data-s', f[0]); if (x.asOf) d.title = 'As of ' + x.asOf;
-      var b = el('b', f[0] === 'reviews' && x.n > 0 ? 'hot' : null, f[1](x)); d.appendChild(b); d.appendChild(el('span', null, f[2])); box.appendChild(d);
+    var ok = function (x) { return x && typeof x.n === 'number'; };
+    var T = [['tours', 'Tours today'], ['reviews', 'Google reviews waiting for a reply'], ['cancels', 'Sessions cancelled on players this week'], ['contracts', 'Sponsor contracts waiting to be signed']];
+    var ul = el('ul', 'todo');
+    T.forEach(function (t) {
+      var x = S[t[0]]; if (t[0] === 'tours' && x && typeof x.today === 'number') x = { n: x.today, week: x.week, asOf: x.asOf, to: x.to }; if (!ok(x)) return;
+      var li = el('li'); li.setAttribute('data-s', t[0]); if (x.asOf) li.title = 'As of ' + x.asOf;
+      li.appendChild(el('b', x.n > 0 && t[0] !== 'tours' ? 'hot' : null, num(x.n)));
+      var sp = el('span', null, t[0] === 'cancels' && x.old ? 'Sessions cancelled on players' : t[1]);
+      if (t[0] === 'tours') sp.appendChild(el('small', null, num(x.week) + ' this week, today to Sunday'));
+      if (t[0] === 'cancels' && x.old) sp.appendChild(el('small', null, 'the week of ' + sday(x.from) + '–' + sday(x.asOf) + ', the newest CourtReserve has given'));
+      li.appendChild(sp); ul.appendChild(li);
     });
-    box.style.setProperty('--n', String(box.childNodes.length || 1)); box.hidden = !box.childNodes.length; document.body.classList.toggle('nosum', box.hidden);
+    if (ul.childNodes.length) box.appendChild(ul);
+    var figs = el('div', 'figs');
+    [['members', num, 'paying members'], ['dues', money, 'dues this week']].forEach(function (f) {
+      var x = S[f[0]]; if (!ok(x)) return;
+      var d = el('span'); d.setAttribute('data-s', f[0]); if (x.asOf) d.title = 'As of ' + x.asOf;
+      d.appendChild(el('b', null, f[1](x.n))); d.appendChild(document.createTextNode(f[2])); figs.appendChild(d);
+    });
+    if (figs.childNodes.length) box.appendChild(figs);
+    box.hidden = !box.childNodes.length; document.body.classList.toggle('nosum', box.hidden);
   }
   /* one short line per tile: its count when the server has one, else what it is for */
   function line(t) {

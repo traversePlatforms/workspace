@@ -43,6 +43,9 @@ if [ $cr -eq 0 ] && [ $pa -eq 0 ]; then "$NODE" impact.mjs --quiet >> "$RUNLOG" 
 # The Peak numbers app (numbers-export.mjs, 5 Dec 2026): the report's figures, aggregates only, sent to the desk on the server. Last, after
 # every pull; whatever pulled tonight goes, and a source that didn't shows its own older "as of" day. Tonight's results go with it
 # (PEAK_PULL_TONIGHT, read like a pull.log line: this run's line is written after). Logged as numbers=ok|fail, never stops the run.
+# Cancelled bookings (cr-cancels-import.py, 5 Dec 2026): the newest CourtReserve Cancellations Report export dropped in data/ by hand, kept
+# without names for the numbers below (nothing to do when it is already in). Logged only, never stops the run.
+python3 -I cr-cancels-import.py >> "$RUNLOG" 2>&1 || echo "cancellations import failed" >> "$RUNLOG"
 nu=ok; PEAK_PULL_TONIGHT="day=$DAY courtreserve=$cr patch=$pa meta=$me gbp=$gb qr=$qr" "$NODE" numbers-export.mjs >> "$RUNLOG" 2>&1 || nu="fail($?)"
 
 secs=$(( $(date +%s) - start ))

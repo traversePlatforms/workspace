@@ -176,6 +176,7 @@ details.how>summary::after{content:" +";color:var(--soft)}details.how[open]>summ
     if (T && sec.id === 'google-listing') f = 'All time: ' + T.count + ' Google reviews, ' + (T.stars != null ? T.stars.toFixed(2) + '★ average' : 'no average') + ', Peak has replied to ' + T.replied + '. Views, calls, clicks and directions run about 3 days behind: Google finishes its counts late.';
     if (T && sec.id === 'qr-codes') f = T.codes + ' live codes, ' + Number(T.scans).toLocaleString('en-US') + ' scans since the first one (' + day(T.since, true) + '); ' + T.neverScanned + ' have never been scanned.';
     if (T && sec.id === 'golden-ring-ad') f = (T.players != null ? T.players + ' players registered in total (' + T.base + ' at launch). ' : '') + 'Registrations can’t be tied to the ad: the site doesn’t say where sign-ups came from.';
+    if (sec.note) f = (f ? f + ' ' : '') + sec.note;   /* a section's own line, e.g. Cancelled bookings: which export, and how it updates (5 Dec) */
     if (sec.last30 && !sec.live) f = (f ? f + ' ' : '') + 'Last 7 days: ' + span(sec.weeks[sec.weeks.length - 1]) + '. Last 30 days: ' + span(sec.last30) + '.';
     if (f) s.appendChild(el('div', 'foot', f));
     return s;
