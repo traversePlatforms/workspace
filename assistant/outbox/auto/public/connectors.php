@@ -18,6 +18,18 @@ const OA_CONNECTORS = [
     'courtreserve' => ['name' => 'CourtReserve (read only)', 'where' => 'the cloud computer reads CourtReserve and sends the facts here', 'readOnly' => true],
 ];
 
+/** 5 Dec 2026 (Cammie's blueprint journeys): the roster's visit facts, kept only when the source sent them (the poll does not). Counts and
+ *  dates only: completed visits, the first, second and 10th/25th/50th/100th, the last 75 days of check-in rows, court fees paid, and whether
+ *  they ever signed up for a free class. Nothing here names or locates anyone. */
+const OA_VISIT_KEYS = ['visits', 'first_visit', 'second_visit', 'milestones', 'visit_log', 'ns_log', 'fees', 'ppu'];
+function oaVisitFactsClean(array $p, callable $t): array {
+    if (!array_key_exists('visits', $p)) return [];
+    $ms = []; foreach ((array) ($p['milestones'] ?? []) as $n => $v) if (in_array((int) $n, [10, 25, 50, 100], true) && ($x = $t($v)) !== null) $ms[(int) $n] = $x;
+    $fees = []; foreach (array_slice((array) ($p['fees'] ?? []), -200) as $f) if (is_array($f) && count($f) >= 2) $fees[] = [mb_substr((string) $f[0], 0, 10), round((float) $f[1], 2)];
+    return ['visits' => max(0, (int) $p['visits']), 'first_visit' => $t($p['first_visit'] ?? null), 'second_visit' => $t($p['second_visit'] ?? null), 'milestones' => (object) $ms,
+        'visit_log' => array_values(array_filter(array_map($t, array_slice((array) ($p['visit_log'] ?? []), -400)))), 'ns_log' => array_values(array_filter(array_map($t, array_slice((array) ($p['ns_log'] ?? []), -400)))),
+        'fees' => $fees, 'ppu' => !empty($p['ppu'])];
+}
 /** the connector interface: whatever a connector sends, only these fields are kept */
 function oaFactsClean(array $raw, string $source): array {
     $s = fn($v, int $n = 120) => mb_substr(trim((string) $v), 0, $n);
@@ -37,7 +49,8 @@ function oaFactsClean(array $raw, string $source): array {
                 'no' => array_values(array_map(fn($n) => ['k' => $s($n['k'] ?? '', 40), 'why' => $s($n['why'] ?? '', 120)], array_slice(array_filter((array) ($j['no'] ?? []), 'is_array'), 0, 8)))], array_slice(array_filter((array) ($p['jobs'] ?? []), 'is_array'), -20))),
             'birth_month' => ($m = (int) ($p['birth_month'] ?? 0)) >= 1 && $m <= 12 ? $m : null,
             /* 1 Dec 2026 (the Patch rebuild): the last check-in and the last membership dues payment that the source knows of (dates only) */
-            'last_visit' => $t($p['last_visit'] ?? null), 'last_dues' => $t($p['last_dues'] ?? null)];
+            'last_visit' => $t($p['last_visit'] ?? null), 'last_dues' => $t($p['last_dues'] ?? null)]
+            + oaVisitFactsClean($p, $t);
     }
     $C = []; foreach ((array) ($raw['compare'] ?? []) as $c) if (is_array($c) && $s($c['p'] ?? '') !== '' && $s($c['key'] ?? '') !== '') $C[] = ['p' => $s($c['p'], 40), 'key' => $s($c['key'], 40), 'at' => $t($c['at'] ?? null)];
     $X = []; foreach ((array) ($raw['suppress'] ?? []) as $x) if (is_array($x) && $s($x['p'] ?? '') !== '') $X[] = ['p' => $s($x['p'], 40), 'why' => $s($x['why'] ?? 'unsubscribed', 60)];
@@ -87,6 +100,8 @@ function oaMergePeople(array $old, array $new): array {
         $id = (string) $p['id']; $o = $by[$id] ?? null; if (!$o) { $by[$id] = $p; continue; }
         $skeleton = trim((string) ($p['email'] ?? '')) === '';   /* sent again without a fresh look-up: only its new activity counts */
         if (!$skeleton) foreach ($p as $k => $v) if (!in_array($k, ['checkins', 'bookings', 'jobs', 'checkins_before'], true) && $v !== '' && $v !== null && $v !== []) $o[$k] = $v;
+        /* the roster's visit facts replace the old ones whole, even when the new answer is empty (no check-in in 75 days is an answer) */
+        foreach (OA_VISIT_KEYS as $k) if (array_key_exists($k, $p)) $o[$k] = $p[$k];
         /* never lowered: a source that does not count earlier visits (the daily roster sends 0) must not make a regular look like a first-timer */
         $o['checkins_before'] = max((int) ($o['checkins_before'] ?? 0), (int) ($p['checkins_before'] ?? 0));
         foreach (['checkins', 'jobs'] as $k) { $all = array_merge((array) ($o[$k] ?? []), (array) ($p[$k] ?? [])); $u = []; foreach ($all as $x) $u[json_encode($x)] = $x; $o[$k] = array_slice(array_values($u), -60); }

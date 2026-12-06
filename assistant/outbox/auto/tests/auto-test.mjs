@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mapToFacts, mapRoster, PATCH_KEYS, paidType, unpaidDues, rosterMembers } from '../connectors/courtreserve.mjs';
+import { mapToFacts, mapRoster, visitFacts, PATCH_KEYS, paidType, unpaidDues, rosterMembers } from '../connectors/courtreserve.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '..', '..', '..', '..');
 const R = fs.mkdtempSync(path.join(os.tmpdir(), 'oauto-')), PUB = path.join(R, 'public_html'), AUTO = path.join(PUB, 'outbox-092b0f', 'auto'), DATA = path.join(R, 'outbox-auto-data');
@@ -26,12 +26,12 @@ ok(peakWs.on === false && peakWs.connector.type === 'courtreserve' && peakWs.con
 ok(peakWs.brand.colors.button === '#23C5E2' && peakWs.brand.colors.buttonText === '#1F3D67' && peakWs.address.startsWith('1730 Briargate'), 'Peak: Cammie\'s colours (navy on cyan) and the postal address');
 ok(fs.existsSync(path.join(DATA, 'ws', 'peak', 'assets', 'peak-logo-fit-black.png')), 'Peak: the brand kit\'s own logo file');
 const pA = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations;
-ok(pA.length === 35 && pA.every(a => a.state === 'Draft') && pA.every(a => a.steps.every(s => s.ch === 'sms' ? /^\[TEXT: waits for texting to be set up/.test(s.versions[0].blocks[0].v) : /DRAFT PLACEHOLDER/.test(JSON.stringify(s.versions[0])))), 'Peak (the Patch rebuild, 1 Dec; Matthew\'s decisions, the Patch export and the full replica, 2 Dec): 35 automations, all Draft at set-up, emails marked DRAFT PLACEHOLDER, texts marked as waiting for texting');
+ok(pA.length === 39 && pA.every(a => a.state === 'Draft') && pA.every(a => a.steps.every(s => s.ch === 'sms' ? /^\[TEXT: waits for texting to be set up/.test(s.versions[0].blocks[0].v) : /DRAFT PLACEHOLDER/.test(JSON.stringify(s.versions[0])))), 'Peak (the Patch rebuild, 1 Dec; Matthew\'s decisions, the Patch export and the full replica, 2 Dec; Cammie\'s four journeys, 5 Dec): 39 automations, all Draft at set-up, emails marked DRAFT PLACEHOLDER, texts marked as waiting for texting');
 { const ids = pA.map(a => a.id), g = id => pA.find(a => a.id === id);
   ok(['birthday', 'google-review', 'welcome-starter', 'welcome-play', 'welcome-unlimited', 'welcome-senior-play', 'welcome-senior-unlimited', 'welcome-platinum', 'new-free-account', 'free-class-reminder', 'free-class-follow-up', 'win-back', 'welcome-flex', 'welcome-student', 'payment-failed'].every(x => ids.includes(x)), 'Peak: birthday, review, the eight plan welcomes (Flex and Student new), new account, free-class pair, the payment email, win-back');
   /* 2 Dec 2026, Matthew's decisions */
   const svc = pA.filter(a => a.purpose === 'service').map(a => a.id).sort().join();
-  ok(svc === 'free-class-reminder,patch-02-not-connected,patch-08-qr-code,patch-09-test,patch-11-new-paid-welcome,patch-16-instructor-reminders,payment-failed,ppu-101-reminder,ppu-102-reminder,welcome-flex,welcome-platinum,welcome-play,welcome-senior-play,welcome-senior-unlimited,welcome-starter,welcome-student,welcome-unlimited' && pA.filter(a => a.purpose === 'promotional').length === 18, 'service: the class reminders (Intro, PPU 101/102), the plan welcomes and the payment email; everything else promotional (needs consent)');
+  ok(svc === 'free-class-reminder,patch-02-not-connected,patch-08-qr-code,patch-09-test,patch-11-new-paid-welcome,patch-16-instructor-reminders,payment-failed,ppu-101-reminder,ppu-102-reminder,welcome-flex,welcome-platinum,welcome-play,welcome-senior-play,welcome-senior-unlimited,welcome-starter,welcome-student,welcome-unlimited' && pA.filter(a => a.purpose === 'promotional').length === 22, 'service: the class reminders (Intro, PPU 101/102), the plan welcomes and the payment email; everything else promotional (needs consent)');
   const fx = JSON.stringify(g('welcome-flex').steps[0].versions[0].blocks), sd = JSON.stringify(g('welcome-student').steps[0].versions[0].blocks);
   ok(g('welcome-flex').trigger.plan === 'flex' && /\$99\/month/.test(fx) && /15 days’ notice/.test(fx) && /No hourly court fees/i.test(fx) && g('welcome-flex').state === 'Draft', 'Flex welcome: $99 a month, no hourly court fees, 15 days\' notice (CourtReserve\'s plan text)');
   ok(g('welcome-student').trigger.plan === 'student' && /\$9\/month/.test(sd) && /\$6 per hour/.test(sd) && !/days’ notice/.test(sd), 'Student welcome: $9 a month, $6 an hour, no notice period invented');
@@ -151,7 +151,8 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
   ok(JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'suppress.json'), 'utf8')).ids['cr-9'], 'Patch\'s bounces go on Peak\'s suppression list');
   /* 1 Dec 2026, the Patch rebuild: the daily roster, the do-not-contact import, the rebuild of a live workspace, the backfill (made-up data) */
   const roster = [
-    { id: 'cr-101', email: 'ana@example.com', first_name: 'Ana', email_ok: true, plan: { name: 'Peak Drop In', paid: false }, last_visit: '2026-11-10T18:00:00', birth_month: 11 },
+    { id: 'cr-101', email: 'ana@example.com', first_name: 'Ana', email_ok: true, plan: { name: 'Peak Drop In', paid: false }, last_visit: '2026-11-10T18:00:00', birth_month: 11,
+      visits: 12, first_visit: '2026-09-01T10:00:00', second_visit: '2026-09-03T10:00:00', milestones: { 10: '2026-10-20T10:00:00' }, visit_log: ['2026-10-20T10:00:00', '2026-11-10T18:00:00'], ns_log: ['2026-10-20T10:00:00'], fees: [['2026-11-10', 24]], ppu: true },
     { id: 'cr-102', email: 'bo@example.com', first_name: 'Bo', email_ok: true, plan: { name: 'Peak Play', paid: true, start: '2026-01-01T10:00:00' }, last_visit: '2026-11-16T09:00:00' },
     { id: 'cr-103', email: 'cal@example.com', first_name: 'Cal', email_ok: true, plan: { name: 'Peak Drop In', paid: false }, last_dues: '2026-10-12T12:00:00', last_visit: '2026-08-01T10:00:00' },
     { id: 'cr-104', email: 'shared@example.com', first_name: 'Dee', email_ok: true, plan: { name: 'Peak Drop In', paid: false } },
@@ -163,6 +164,12 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
   ok(JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'suppress.json'), 'utf8')).ids['cr-108'], 'CourtReserve\'s own unsubscribes go on Peak\'s list from the roster');
   ok(ing({ roster: true, people: roster.filter(x => x.id !== 'cr-106') }).status === 0 && JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people.find(x => x.id === 'cr-106').email_ok === false, 'someone the next roster leaves out loses their marketing consent here at once');
   ok(ing({ roster: true, people: roster }).status === 0, 'and the roster again');
+  /* 5 Dec 2026 (Cammie's journeys): the roster's visit facts are kept whole, and replaced whole (no check-in in 75 days is an answer, not a gap) */
+  { const a101 = () => JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people.find(x => x.id === 'cr-101');
+    let v = a101(); ok(v.visits === 12 && v.first_visit === '2026-09-01T10:00:00' && v.milestones['10'] === '2026-10-20T10:00:00' && v.visit_log.length === 2 && v.ns_log.length === 1 && v.fees[0][1] === 24 && v.ppu === true, 'the roster\'s visit facts are kept (visits, first and second, milestones, 75-day log, fees, free-class)');
+    ok(!('visits' in JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people.find(x => x.id === 'cr-102')), 'a person the roster sent no visit facts for keeps none (the poll never invents them)');
+    ok(ing({ roster: true, people: roster.map(x => x.id === 'cr-101' ? { ...x, visits: 12, visit_log: [], ns_log: [], fees: [], ppu: false } : x) }).status === 0 && (v = a101()) && v.visit_log.length === 0 && v.fees.length === 0 && v.ppu === false, 'a later roster with an empty log replaces the old one');
+    ok(ing({ roster: true, people: roster }).status === 0 && a101().visit_log.length === 2, 'and back'); }
   /* 2 Dec 2026: the poll brings a member whose paid plan is Suspended (not opted in to marketing email: the payment email is a service email) */
   ok(ing({ people: [{ id: 'cr-110', email: 'gil@example.com', first_name: 'Gil', email_ok: false, plan: { name: 'Peak Play', paid: false, start: '2026-03-01T10:00:00', status: 'Suspended', paid_type: true, due: '2026-11-06T00:00:00', unpaid: '2026-11-05T01:00:00' }, last_dues: '2026-10-12T12:00:00' }] }).status === 0
     && JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'people.json'), 'utf8')).people.find(x => x.id === 'cr-110').plan.status === 'Suspended', 'Peak: a suspended paid plan comes in with its status and missed payment date');
@@ -186,9 +193,11 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
   aj.automations.push({ ...aj.automations[0], id: 'new-member-welcome', name: 'Old welcome', state: 'Shadow' }); aj.automations.find(a => a.id === 'win-back').state = 'Approved'; fs.writeFileSync(af, JSON.stringify(aj));
   const rb = cli('rebuild', 'peak', 'peak'); const rj = JSON.parse(fs.readFileSync(af, 'utf8')).automations;
   ok(rb.status === 0 && /removed: new-member-welcome/.test(rb.stdout) && /kept: win-back \(Approved\)/.test(rb.stdout) && /rebuilt: .*birthday/.test(rb.stdout), 'rebuild: ' + rb.stdout.toString().trim().replace(/\n/g, ' | '));
-  ok(rj.length === 35 && rj.filter(a => a.id !== 'win-back' && !a.id.startsWith('patch-')).every(a => a.state === 'Shadow') && rj.filter(a => a.id.startsWith('patch-')).length === 15 && rj.filter(a => a.id.startsWith('patch-')).every(a => a.state === 'Draft') && fs.readdirSync(path.join(DATA, 'ws', 'peak', 'removed')).some(f => f.startsWith('new-member-welcome-')), 'rebuild: 35; the ones Peak was sending (01-04) and ours in Shadow, Patch\'s Off ones stay Off (Draft) though the workspace is on; a copy of what went is kept');
+  ok(rj.length === 39 && rj.filter(a => a.id !== 'win-back' && !a.id.startsWith('patch-')).every(a => a.state === 'Shadow') && rj.filter(a => a.id.startsWith('patch-')).length === 15 && rj.filter(a => a.id.startsWith('patch-')).every(a => a.state === 'Draft') && fs.readdirSync(path.join(DATA, 'ws', 'peak', 'removed')).some(f => f.startsWith('new-member-welcome-')), 'rebuild: 39 (Cammie\'s four added); the ones Peak was sending (01-04) and ours in Shadow, Patch\'s Off ones stay Off (Draft) though the workspace is on; a copy of what went is kept');
   ok(JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'workspace.json'), 'utf8')).checklist.length === 2 && JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'workspace.json'), 'utf8')).sending.on === false, 'rebuild: the checklist comes from the seed; sending stays off');
   { const x = JSON.parse(fs.readFileSync(af, 'utf8')); x.automations.find(a => a.id === 'win-back').state = 'Shadow'; fs.writeFileSync(af, JSON.stringify(x)); }
+  { /* 5 Dec 2026: Peak's cap is 2 a week (the seed); this scenario crowds one made-up person with five triggers on one day, to test timings, so the cap is lifted here (the cap has its own tests in peak4-test.php) */
+    const wp = path.join(DATA, 'ws', 'peak', 'workspace.json'), wx = JSON.parse(fs.readFileSync(wp, 'utf8')); ok(wx.rules.capN === 2 && wx.rules.capDays === 7 && wx.rules.serviceExempt === true, 'Peak: the seed sets the cap at 2 emails per person in 7 days, service emails exempt'); wx.rules.capN = 6; fs.writeFileSync(wp, JSON.stringify(wx)); }
   const bf = cli('backfill', 'peak', '3'); ok(bf.status === 0 && bf.stdout.toString().trim().split('\n').length === 3 && /2026-11-17: \d+ would send/.test(bf.stdout), 'backfill: the last 3 days recomputed: ' + bf.stdout.toString().trim().replace(/\n/g, ' | '));
   const sh17 = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'shadow', '2026-11-17.json'), 'utf8'));
   ok(sh17.rows.some(r => r.a === 'win-back' && r.p === 'cr-103' && r.ok && r.step === 'Day 36'), 'Peak\'s shadow: the win-back for someone whose last dues were 36 days ago');
@@ -215,6 +224,13 @@ ok(spawnSync('php', [path.join(AUTO, 'cli.php'), 'seed', 'peak']).stdout.toStrin
 const eng = spawnSync('php', [path.join(HERE, 'engine-test.php'), path.join(AUTO, 'lib.php')], { env: { ...process.env, HOME: R, OA_DATA: path.join(R, 'engine-data'), OUTBOX_NOW: String(Math.floor(Date.UTC(2026, 10, 17, 22) / 1000)) } });
 const el = eng.stdout.toString().split('\n'); for (const l of el) { if (l.startsWith('ok ')) pass++; if (l.startsWith('FAIL ')) { failN++; console.log('FAIL (engine):', l.slice(5)); } }
 ok(eng.status === 0, 'engine-test.php: ' + el.filter(Boolean).pop() + ' ' + eng.stderr);
+/* Cammie's four journeys in Peak's workspace (5 Dec 2026): entry, exit, the shared cap and its order, cooldown, the week apart from a birthday or win-back */
+{
+  const d4 = path.join(R, 'peak4-data'); fs.mkdirSync(d4, { mode: 0o700 });
+  const p4 = spawnSync('php', [path.join(HERE, 'peak4-test.php'), path.join(AUTO, 'lib.php')], { env: { ...process.env, HOME: R, OA_DATA: d4, OUTBOX_NOW: String(Math.floor(Date.UTC(2026, 10, 17, 22) / 1000)) } });
+  const pl = p4.stdout.toString().split('\n'); for (const l of pl) { if (l.startsWith('ok ')) pass++; if (l.startsWith('FAIL ')) { failN++; console.log('FAIL (peak4):', l.slice(5)); } }
+  ok(p4.status === 0, 'peak4-test.php: ' + pl.filter(Boolean).pop() + ' ' + p4.stderr);
+}
 
 /* ---- nothing in the build can reach the network: no curl, sockets, mail() or http reads */
 for (const f of fs.readdirSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'public')).filter(f => f.endsWith('.php'))) {
@@ -262,6 +278,22 @@ ok(!/method:\s*['"](POST|PUT|PATCH|DELETE)/i.test(cr) && /getJson/.test(cr), 'th
   ok(ro.roster === true && ro.people.length === 1 && ro.people[0].id === 'cr-11' && ro.people[0].birth_month === 6 && ro.people[0].last_visit === '2026-11-10T18:00:00' && ro.people[0].last_dues === '2026-10-01T09:00:00', 'roster: only people opted in with an email; birth month, last visit, last dues');
   ok(ro.suppress.length === 1 && ro.suppress[0].p === 'cr-13' && /CourtReserve/.test(ro.suppress[0].why), 'roster: CourtReserve\'s own unsubscribes go on the suppression list');
   ok(!/Madeup|555-0199|1980|ben@|cy@/.test(JSON.stringify(ro)), 'roster: no last name, phone, birth date, or anyone not opted in');
+  { /* 5 Dec 2026, Cammie's journeys: visit facts from made-up check-ins (the same rows the numbers page counts, de-duplicated; completed = Checked-In or Late Arrival) */
+    const ck = (id, t, st = 'Checked-In', x = {}) => ({ OrganizationMemberId: id, CheckinDateTime: t, CheckInStatusName: st, IsGuest: 'No', ...x }), ci = [];
+    for (let i = 0; i < 12; i++) ci.push(ck(7, '2026-08-' + String(i + 1).padStart(2, '0') + 'T10:00:00'));
+    ci.push(ck(7, '2026-08-01T10:00:00'), ck(7, '2026-11-15T10:00:00', 'No-Show'), ck(7, '2026-11-16T10:00:00', 'Checked-In', { IsGuest: 'Yes' }), ck(7, '2026-11-14T10:00:00'), ck(8, '2026-06-01T09:00:00'));
+    const tx = [{ OrganizationMemberId: 7, TransactionType: 'Fee', Category: '4 Players', TransactionDate: '2026-11-10T09:00:00', Total: 24, UnpaidAmount: 0 }, { OrganizationMemberId: 7, TransactionType: 'Fee', Category: 'Open Play - Open Play - All Levels', TransactionDate: '2026-11-10T09:00:00', Total: 15, UnpaidAmount: 0 },
+      { OrganizationMemberId: 7, TransactionType: 'Fee', Category: '4 Players - Guest Fee', TransactionDate: '2026-11-10T09:00:00', Total: 8, UnpaidAmount: 0 }, { OrganizationMemberId: 7, TransactionType: 'Fee', Category: '2 Players', TransactionDate: '2026-11-12T09:00:00', Total: 12, UnpaidAmount: 12 },
+      { OrganizationMemberId: 7, TransactionType: 'Fee', Category: '2 Players', TransactionDate: '2026-05-12T09:00:00', Total: 12, UnpaidAmount: 0 }];
+    const vf = visitFacts({ checkins: ci, tx, regs: [{ OrganizationMemberId: 8, EventCategoryName: 'Learn to Play Pickleball' }, { OrganizationMemberId: 9, EventCategoryName: 'Open Play' }], today: '2026-11-17' });
+    const a = vf.get(7);
+    ok(a.visits === 13 && a.first_visit === '2026-08-01T10:00:00' && a.second_visit === '2026-08-02T10:00:00' && a.milestones['10'] === '2026-08-10T10:00:00' && !a.milestones['25'] && a.last_visit === '2026-11-14T10:00:00', 'visit facts: de-duplicated completed visits, guests and no-shows not counted; first, second and the 10th');
+    ok(a.visit_log.join() === '2026-11-14T10:00:00,2026-11-15T10:00:00' && a.ns_log.join() === '2026-11-15T10:00:00', 'visit facts: the 75-day log keeps the numbers page\'s rows (a no-show too, a guest never) and marks the no-show');
+    ok(a.fees.length === 1 && a.fees[0][0] === '2026-11-10' && a.fees[0][1] === 24, 'visit facts: court-booking fees actually paid, in the window; open play, guest fees, unpaid and old fees left out');
+    ok(vf.get(8).ppu === true && !vf.has(9) && vf.get(8).visits === 1, 'visit facts: a Learn to Play sign-up marks the free-class journey');
+    const rv = mapRoster({ day: '2026-11-17', visits: vf, members: [{ OrganizationMemberId: 7, FirstName: 'Gus', LastName: 'Madeup', Email: 'gus@example.com', MarketingConsent: { EmailOptedIn: true } }, { OrganizationMemberId: 10, FirstName: 'Hal', Email: 'hal@example.com', MarketingConsent: { EmailOptedIn: true } }] });
+    ok(rv.people[0].visits === 13 && rv.people[0].last_visit === '2026-11-14T10:00:00' && rv.people[1].visits === 0 && !/Madeup|gus@|hal@/.test(JSON.stringify(rv.people.map(x => ({ ...x, email: '', first_name: '' })))), 'roster: carries the visit facts; someone with no visit gets none, and nothing names them');
+  }
   { const rt = mapRoster({ day: '2026-12-02', members: [
       { OrganizationMemberId: 21, Email: 'x1@example.com', MarketingConsent: { EmailOptedIn: true }, UnsubscribeFromMarketingTextAlerts: true },
       { OrganizationMemberId: 22, Email: 'x2@example.com', MarketingConsent: { EmailOptedIn: false }, UnsubscribeFromOrganizationTextAlerts: true },
@@ -478,7 +510,7 @@ try {
     let no = await allRefused(vw);
     ok(!no.length && files() === f0, 'a viewer: every change is 403 (comment, words, rules, approve, pause, settings, switches, the suppression list, newsletters, Send, tick) and nothing on disk changed' + (no.length ? ' NOT: ' + no.join(', ') : ''));
     const vs = (await call('state', null, { w: 'peak' }, vw)).j;
-    ok(vs.ok && vs.me.role === 'viewer' && Object.values(vs.me.can).every(x => x === false) && vs.automations.length === 35 && (await call('preview', { w: 'peak', a: 'google-review', s: 0, subject: 'x', blocks: [] }, {}, vw)).j.ok, 'a viewer reads the workspace (35 automations) and can preview, and every "can" is false, comment included');
+    ok(vs.ok && vs.me.role === 'viewer' && Object.values(vs.me.can).every(x => x === false) && vs.automations.length === 39 && (await call('preview', { w: 'peak', a: 'google-review', s: 0, subject: 'x', blocks: [] }, {}, vw)).j.ok, 'a viewer reads the workspace (35 automations) and can preview, and every "can" is false, comment included');
     /* the handoff */
     fs.mkdirSync(path.join(R, 'peak-handoff'), { recursive: true }); const KEY = crypto.randomBytes(32).toString('hex'); fs.writeFileSync(path.join(R, 'peak-handoff', 'handoff.key'), KEY, { mode: 0o600 });
     const b64 = b => Buffer.from(b).toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''), now = () => Math.floor(Date.now() / 1000);
@@ -553,9 +585,9 @@ try {
     ok(!(await ev('document.querySelector("#rbody").textContent')).match(/[a-z]+\.[a-z]+\d+@example\.com/), 'Results shows no full address');
     await ev('location.hash="#/settings"'); ok(await until('/Cold outreach can never go through Amazon SES/.test(document.querySelector("#view").textContent)'), 'Settings: the cold-outreach rule is said plainly'); await shot('desktop-settings');
     ok(await ev('!!document.querySelector("#x-on") && document.querySelector("#x-on").disabled'), 'Settings: the sending switch is there for Matthew, and disabled while not ready');
-    await ev('(()=>{const s=document.querySelector("#wsel");s.value="peak";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr:not(.grp)").length===35 && document.querySelectorAll(".lt tbody tr.grp").length===17 && /Shadow only: nothing sends/.test(document.body.textContent)', 10000), 'switching to Peak: 35 automations under Patch\'s 16 and "Added by us", "Shadow only: nothing sends"');
-    ok(await ev('(()=>{const g=[...document.querySelectorAll(".lt tbody tr.grp")].map(x=>x.textContent);return /^01 Birthday Email/.test(g[0])&&/^16 Instructor Reminders/.test(g[15])&&/^Added by us \\(not in Patch\\)/.test(g[16])})()'), 'Peak\'s list reads like Patch\'s screen: 01 to 16, then Added by us');
-    await ev('(()=>{const s=document.querySelector("#fgrp");s.value="plain";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr.grp").length===0 && document.querySelectorAll(".lt tbody tr").length===35'), 'One list: no Patch headers');
+    await ev('(()=>{const s=document.querySelector("#wsel");s.value="peak";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr:not(.grp)").length===39 && document.querySelectorAll(".lt tbody tr.grp").length===18 && /Shadow only: nothing sends/.test(document.body.textContent)', 10000), 'switching to Peak: 39 automations under Patch\'s 16, "Cammie-blueprint additions" and "Added by us", "Shadow only: nothing sends"');
+    ok(await ev('(()=>{const g=[...document.querySelectorAll(".lt tbody tr.grp")].map(x=>x.textContent);return /^01 Birthday Email/.test(g[0])&&/^16 Instructor Reminders/.test(g[15])&&/^Cammie-blueprint additions/.test(g[16])&&/^Added by us \\(not in Patch\\)/.test(g[17])})()'), 'Peak\'s list reads like Patch\'s screen: 01 to 16, then Cammie-blueprint additions, then Added by us');
+    await ev('(()=>{const s=document.querySelector("#fgrp");s.value="plain";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr.grp").length===0 && document.querySelectorAll(".lt tbody tr").length===39'), 'One list: no Patch headers');
     await ev('(()=>{const s=document.querySelector("#fgrp");s.value="patch";s.dispatchEvent(new Event("change"))})()');
     await ev('location.hash="#/automations/patch-07-reengagement"'); ok(await until('/waits for texting to be set up/.test(document.querySelector("#dr").textContent) && /Non-Member Reengagement/.test(document.querySelector("#dr").textContent) && /Email and text/.test(document.querySelector("#dr").textContent)', 8000), 'a Patch automation\'s drawer: its texts wait for texting to be set up'); await shot('desktop-peak-07');
     await ev('location.hash="#/automations/patch-02-not-connected"'); ok(await until('/not connected in Patch/.test(document.querySelector("#dr").textContent)', 8000), 'Patch\'s unconnected blocks show as "not connected in Patch"');

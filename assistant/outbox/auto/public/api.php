@@ -168,6 +168,8 @@ if ($action === 'rules') {
     if (in_array($t['type'], ['class_booked', 'class_attended'], true) && ($x = $pat($t['name'] ?? '', 'class name')) !== '') $trig['name'] = $x;
     if ($t['type'] === 'class_attended' && !empty($t['fromCheckin'])) $trig['fromCheckin'] = true;
     if ($t['type'] === 'plan_start') { if (!empty($t['unpaid'])) $trig['unpaid'] = true; if (!empty($t['newAccount'])) $trig['newAccount'] = true; }
+    /* Cammie's journeys (5 Dec 2026): the settings the rules form has no box for stay as they are while the trigger's type is unchanged */
+    if (($a['trigger']['type'] ?? '') === $t['type']) foreach (['gap', 'offer'] as $k) if (isset($a['trigger'][$k]) && !isset($trig[$k])) $trig[$k] = $a['trigger'][$k];
     $au = (array) ($r['audience'] ?? $a['audience']); $plans = in_array($au['plans'] ?? '', ['any', 'free', 'paid'], true) ? $au['plans'] : 'any';
     $tags = array_values(array_filter(array_map(fn($x) => strtolower(trim((string) $x)), array_slice((array) ($au['excludeTags'] ?? []), 0, 10))));
     $once = (string) ($r['once'] ?? $a['once']); if (!preg_match('/^(anchor|ever|year|days:\d{1,3})$/', $once)) fail('Once per what?');
@@ -182,7 +184,8 @@ if ($action === 'rules') {
         $steps[$k]['service'] = !empty($x['service']); if (isset($x['label']) && trim((string) $x['label']) !== '') $steps[$k]['label'] = mb_substr(trim((string) $x['label']), 0, 60);
     }
     $new = array_replace($a, ['name' => mb_substr(trim((string) ($r['name'] ?? $a['name'])), 0, 80) ?: $a['name'], 'desc' => mb_substr(trim((string) ($r['desc'] ?? $a['desc'])), 0, 220), 'kind' => $kind, 'purpose' => $purpose, 'trigger' => $trig,
-        'audience' => ['plans' => $plans, 'excludeTags' => $tags, 'consent' => !empty($au['consent']), 'planHas' => $pat($au['planHas'] ?? '', 'plan name'), 'planNot' => $pat($au['planNot'] ?? '', 'plan name'), 'hasPlan' => !empty($au['hasPlan'])], 'exit' => array_values(array_intersect((array) ($r['exit'] ?? $a['exit']), array_keys(OA_EXITS))), 'once' => $once,
+        'audience' => ['plans' => $plans, 'excludeTags' => $tags, 'consent' => !empty($au['consent']), 'planHas' => $pat($au['planHas'] ?? '', 'plan name'), 'planNot' => $pat($au['planNot'] ?? '', 'plan name'), 'hasPlan' => !empty($au['hasPlan'])]
+            + array_intersect_key((array) $a['audience'], ['nonMember' => 1, 'noClass' => 1, 'planDays' => 1]), 'exit' => array_values(array_intersect((array) ($r['exit'] ?? $a['exit']), array_keys(OA_EXITS))), 'once' => $once,
         'dailyMax' => max(0, min(100000, (int) ($r['dailyMax'] ?? $a['dailyMax']))), 'steps' => $steps]);
     if (!empty($B['dry'])) out(['ok' => true, 'week' => oaWeek($W, $new)]);   /* "would match N people this week", before saving */
     $A[$i] = $new; $reopen($A[$i], 'changed the rules'); $save(); oaLog($wid, ['by' => $by, 'what' => 'rules saved', 'a' => $a['id']]);

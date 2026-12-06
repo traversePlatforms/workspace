@@ -130,7 +130,7 @@ function oaWsDefaults(array $w): array {
     $w['brand'] = (array) ($w['brand'] ?? []) + ['logo' => '', 'logoAlt' => (string) ($w['name'] ?? ''), 'signoff' => '', 'tagline' => '', 'fontHeading' => 'Arial', 'fontBody' => 'Arial'];
     $w['brand']['colors'] = (array) ($w['brand']['colors'] ?? []) + ['accent' => '#0f766e', 'button' => '#0f766e', 'buttonText' => '#ffffff', 'heading' => '#111827', 'text' => '#1f2937', 'bg' => '#f3f4f6'];
     $w['rules'] = (array) ($w['rules'] ?? []) + ['quietFrom' => 20, 'quietTo' => 7, 'capOn' => true, 'capN' => 3, 'capDays' => 7, 'serviceExempt' => true];   /* consent for service emails: per automation since 2 Dec 2026 (purpose) */
-    $w['fallbacks'] = (array) ($w['fallbacks'] ?? []) + ['first_name' => 'there', 'class_time' => 'your booked time', 'plan_name' => 'your plan', 'company' => ''];
+    $w['fallbacks'] = (array) ($w['fallbacks'] ?? []) + ['first_name' => 'there', 'class_time' => 'your booked time', 'plan_name' => 'your plan', 'company' => '', 'visits_60' => 'a few', 'saving_line' => '', 'visit_count' => ''];
     $w['connector'] = (array) ($w['connector'] ?? []) + ['type' => 'csv', 'schedule' => 'off', 'note' => ''];
     $w['sending'] = oaSendDefaults((array) ($w['sending'] ?? []));
     $w += ['name' => $w['id'], 'publicName' => '', 'tz' => 'America/Denver', 'on' => false, 'ownerMayApprove' => false, 'address' => '', 'phone' => '', 'secret' => '', 'samples' => []];
@@ -148,8 +148,9 @@ function oaLibrary(): array { $j = oaJsonFile(__DIR__ . '/library.json'); return
 /* ---- an automation as stored: fill anything missing so old files keep working */
 function oaAutoDefaults(array $a): array {
     $a += ['name' => '', 'desc' => '', 'template' => '', 'kind' => 'opted-in', 'purpose' => 'promotional', 'state' => 'Draft', 'paused' => false, 'trigger' => ['type' => 'account_created'], 'audience' => [], 'exit' => [], 'once' => 'anchor',
-        'dailyMax' => 0, 'compareKey' => '', 'notes' => '', 'origin' => null, 'steps' => [], 'hist' => [], 'thread' => [], 'approved' => null, 'sentForApproval' => null, 'created' => 0, 'updated' => 0];
-    $a['audience'] = (array) $a['audience'] + ['plans' => 'any', 'excludeTags' => ['staff', 'test'], 'consent' => true, 'planHas' => '', 'planNot' => '', 'hasPlan' => false];
+        'dailyMax' => 0, 'compareKey' => '', 'notes' => '', 'origin' => null, 'priority' => 90, 'waitDays' => 0, 'apart' => [], 'apartDays' => 7, 'steps' => [], 'hist' => [], 'thread' => [], 'approved' => null, 'sentForApproval' => null, 'created' => 0, 'updated' => 0];
+    $a['audience'] = (array) $a['audience'] + ['plans' => 'any', 'excludeTags' => ['staff', 'test'], 'consent' => true, 'planHas' => '', 'planNot' => '', 'hasPlan' => false, 'nonMember' => false, 'noClass' => false, 'planDays' => 0];
+    $a['priority'] = (int) $a['priority']; $a['waitDays'] = max(0, min(30, (int) $a['waitDays'])); $a['apartDays'] = max(1, min(30, (int) $a['apartDays'])); $a['apart'] = array_values(array_map('strval', (array) $a['apart']));
     if (!in_array($a['kind'], OA_KINDS, true)) $a['kind'] = 'opted-in';
     if (!in_array($a['purpose'], OA_PURPOSES, true)) $a['purpose'] = 'promotional';
     foreach ($a['steps'] as $i => $s) $a['steps'][$i] = (array) $s + ['id' => 's' . ($i + 1), 'label' => 'Email ' . ($i + 1), 'when' => ['rel' => 'after', 'days' => 1, 'hour' => 9], 'service' => false, 'design' => 'light', 'ch' => 'email', 'unwired' => false, 'versions' => []];
@@ -289,6 +290,36 @@ function oaSupWhy(array $S, array $p): ?string {
     return null;
 }
 
+/* ---- Cammie's blueprint journeys (5 Dec 2026): what we know of a person's check-ins. The roster (once a day) gives the last 75 days of
+ * check-in rows (visit_log, with ns_log the ones that were not completed), the first, second and 10th/25th/50th/100th completed visit, the
+ * last completed visit and the total; the 10-minute poll adds today's. All of it is de-duplicated (a moment is one visit). */
+/** completed visit moments (unix times, oldest first); $all = every non-guest check-in row, the numbers page's rows (no-shows too) */
+function oaVisitTimes(array $W, array $p, bool $all = false): array {
+    $ns = array_flip(array_map('strval', (array) ($p['ns_log'] ?? []))); $o = [];
+    foreach ((array) ($p['visit_log'] ?? []) as $c) { if (!$all && isset($ns[(string) $c])) continue; if ($x = oaTs($W, $c)) $o[$x] = 1; }
+    foreach ((array) ($p['checkins'] ?? []) as $c) if ($x = oaTs($W, $c)) $o[$x] = 1;   /* the poll only keeps checked-in rows */
+    if (($x = oaTs($W, $p['last_visit'] ?? null))) $o[$x] = 1;
+    ksort($o); return array_keys($o);
+}
+/** how many of those moments fall on the 60 days ending on $day (inclusive), as the numbers page counts a regular */
+function oaCount60(array $W, array $T, string $day): int {
+    $from = oaAt($W, oaAddDays($day, -59), 0); $to = oaAt($W, oaAddDays($day, 1), 0) - 1; $n = 0; foreach ($T as $x) if ($x >= $from && $x <= $to) $n++; return $n;
+}
+/** the sentence that says what a membership would save, from the person's court fees (if known) and the plan prices in the trigger's offer
+ *  (CourtReserve's own membership-type list). It never invents a figure: a saving is only stated when their own fees are higher. */
+function oaSavingLine(array $W, array $t, array $p, string $day): string {
+    $o = (array) ($t['offer'] ?? []); $fl = (array) ($o['flat'] ?? []); $pl = (array) ($o['hourly'] ?? []); $dr = (float) ($o['dropin'] ?? 0); $from = oaAddDays($day, -59); $paid = 0.0;
+    foreach ((array) ($p['fees'] ?? []) as $f) if ((string) $f[0] >= $from && (string) $f[0] <= $day) $paid += (float) $f[1];
+    $flat = $fl ? $fl['name'] . ' is $' . $fl['monthly'] . ' a month with ' . $fl['perk'] : ''; $hr = $pl ? $pl['name'] . ' is $' . $pl['monthly'] . ' a month plus $' . $pl['hourly'] . ' an hour' : '';
+    if ($paid >= 20 && $fl) {
+        $pm = (int) round($paid / 2); $s = 'In the last 60 days you paid about $' . (int) round($paid) . ' in court fees (about $' . $pm . ' a month).';
+        return $s . ' ' . $flat . '.' . ($pm > (float) $fl['monthly'] ? ' At that pace it would cost about $' . ($pm - (int) $fl['monthly']) . ' a month less.' : ($hr ? ' ' . $hr . '.' : ''));
+    }
+    $s = $dr > 0 ? 'Drop In court time is $' . (int) $dr . ' an hour.' : '';
+    if ($pl && $dr > (float) $pl['hourly']) { $save = $dr - (float) $pl['hourly']; $s .= ' ' . $hr . ', which is $' . (int) $save . ' an hour less: about ' . (int) ceil((float) $pl['monthly'] / $save) . ' hours a month covers the $' . $pl['monthly'] . '.'; }
+    return trim($s . ($fl ? ' ' . $flat . '.' : ''));
+}
+
 /* ================================================================ the rules engine
  * Facts (people.json, the connector interface; see connectors.php oaFactsClean): people with id, email, first_name, email_ok (marketing
  * consent), unsubscribed, tags, plan {name, paid, start}, prev_paid, plan_ended, created, checkins [times], checkins_before, bookings
@@ -350,6 +381,29 @@ function oaAnchors(array $W, array $a, array $p): array {
         case 'inactive':   /* 2 Dec 2026 (Patch replica): days since the last visit (check-in); a new visit moves the anchor, so a step counted from the old one
                               never falls due (Patch's "an order or check-in takes them out") */
             if ($x = oaLastVisit($W, $p)) $o[] = ['at' => $x, 'ctx' => []]; break;
+        case 'absent':   /* Cammie's journey 1: each absence of N days or more counts from the check-in that began it, and ends at the next one (until).
+                            A step due after the person came back is never made, so a check-in is the exit, and a later absence is a new anchor. */
+            $T = oaVisitTimes($W, $p); $gap = max(1, (int) ($t['gap'] ?? 14)) * OB_DAY;
+            foreach ($T as $i => $x) { $nx = $T[$i + 1] ?? null; if ($nx === null || $nx - $x >= $gap) $o[] = ['at' => $x, 'ctx' => ['until' => $nx]]; }
+            break;
+        case 'first_visit':   /* journey 3: the first completed visit, ending at the next one */
+            $f = oaTs($W, $p['first_visit'] ?? null); if (!$f) break; $nx = null;
+            foreach (oaVisitTimes($W, $p) as $x) if ($x > $f) { $nx = $x; break; }
+            $s2 = oaTs($W, $p['second_visit'] ?? null); if ($s2 && ($nx === null || $s2 < $nx)) $nx = $s2;
+            $o[] = ['at' => $f, 'ctx' => ['until' => $nx]]; break;
+        case 'regular':   /* journey 2: on each day the person is a regular (3 or more check-ins in the 60 days to it), an anchor; the once-rule keeps it to one
+                             email per 90 days and the next step needs the first to have gone. Days from 30 back to 8 ahead cover every shadow and week run. */
+            $A = oaVisitTimes($W, $p, true); if (count($A) < 3) break; $d0 = oaDay($W);
+            for ($i = -30; $i <= 8; $i++) { $d = oaAddDays($d0, $i); if (oaCount60($W, $A, $d) >= 3) $o[] = ['at' => oaAt($W, $d, 0), 'ctx' => ['visits_60' => (string) oaCount60($W, $A, $d), 'saving_line' => oaSavingLine($W, $t, $p, $d), '_q' => 1]]; }
+            break;
+        case 'milestone':   /* journey 4: one anchor per milestone reached, with the moment of that visit; each step names its milestone (k) */
+            $ms = (array) ($p['milestones'] ?? []); $V = (int) ($p['visits'] ?? 0); if ($V < 1 && !$ms) break; $lv = oaTs($W, $p['last_visit'] ?? null) ?? 0;
+            $new = array_values(array_filter(oaVisitTimes($W, $p), fn($x) => $x > $lv));   /* completed visits since the roster was made */
+            foreach ([10, 25, 50, 100] as $n) {
+                $x = isset($ms[$n]) ? oaTs($W, $ms[$n]) : (($V + count($new) >= $n && isset($new[$n - $V - 1])) ? $new[$n - $V - 1] : null);
+                if ($x) $o[] = ['at' => $x, 'ctx' => ['k' => $n, 'visit_count' => (string) $n]];
+            }
+            break;
         case 'sms_in': case 'none':   /* an inbound text (needs a text number and a sender: none exists), or no trigger at all: never starts */
             break;
     }
@@ -391,22 +445,31 @@ const OA_TRIGGERS = [
     'plan_start' => 'A paid plan starts', 'account_created' => 'A new account is created', 'class_booked' => 'Books a class',
     'class_attended' => 'Attends a class (checked in)', 'checkin' => 'Checks in', 'birthday' => 'Birthday month', 'plan_ended' => 'A paid plan ends',
     'dues_lapsed' => 'Days since the last dues payment (no paid plan now)', 'payment_failed' => 'A paid plan is suspended: a payment didn\'t go through', 'job_done' => 'A job is finished', 'monthly' => 'The same day each month (customers)',
-    'inactive' => 'Days since the last visit (check-in)', 'sms_in' => 'An inbound text with a keyword (waits for texting to be set up)', 'none' => 'No trigger (empty, or not connected in Patch)'];
+    'inactive' => 'Days since the last visit (check-in)',
+    'absent' => 'A member has not checked in for N days (each absence counts from their last check-in)', 'first_visit' => 'Days since a first-ever check-in with no return',
+    'regular' => 'A non-member with 3 or more check-ins in 60 days (the numbers page\'s regulars)', 'milestone' => 'A visit milestone (the 10th, 25th, 50th or 100th completed visit)', 'sms_in' => 'An inbound text with a keyword (waits for texting to be set up)', 'none' => 'No trigger (empty, or not connected in Patch)'];
 
 /** every step of one automation that falls due, for everyone, grouped by day. Kept for the request when the facts carry a version (_v), so a
  *  week's run over a whole club's roster works each person's anchors out once, not once per day. */
 function oaCands(array $W, array $a, array $people, ?string $ver): array {
     static $memo = [];
-    $key = $ver === null ? null : $ver . '|' . $W['id'] . '|' . md5(json_encode([$a['trigger'], array_map(fn($s) => [$s['when'], !empty($s['unwired'])], $a['steps']), $W['tz'], $W['rules']['quietFrom'], $W['rules']['quietTo']]));
+    $key = $ver === null ? null : $ver . '|' . $W['id'] . '|' . md5(json_encode([$a['trigger'], array_map(fn($s) => [$s['when'], !empty($s['unwired']), $s['k'] ?? null], $a['steps']), $a['waitDays'], $W['tz'], $W['rules']['quietFrom'], $W['rules']['quietTo'], oaDay($W)]));
     if ($key !== null && isset($memo[$key])) return $memo[$key];
     $by = [];
     foreach ($people as $pi => $p) {
         $A = oaAnchors($W, $a, $p); if (!$A) continue;
         foreach ($A as $an) foreach ($a['steps'] as $si => $st) {
             if (!empty($st['unwired'])) continue;   /* a block not connected in Patch: shown, never run */
+            if (isset($st['k']) && (int) $st['k'] !== (int) ($an['ctx']['k'] ?? 0)) continue;   /* a step that belongs to one milestone */
             $due = oaQuiet($W, oaDue($W, $st, $an['at']));
             $newer = 0; foreach ($A as $x) if ($x['at'] > $an['at'] && $x['at'] <= $due) $newer = $x['at'];
-            $by[oaDay($W, $due)][] = ['pi' => $pi, 'si' => $si, 'anchor' => $an['at'], 'ctx' => $an['ctx'], 'due' => $due, 'newer' => $newer];
+            $until = $an['ctx']['until'] ?? null;
+            /* a step that would fall due after they came back (a new check-in) is never made: the check-in is the exit */
+            for ($w = 0; $w <= (int) $a['waitDays']; $w++) {
+                $d2 = $w === 0 ? $due : oaQuiet($W, $due + $w * OB_DAY);
+                if ($until !== null && $d2 > (int) $until) break;
+                $by[oaDay($W, $d2)][] = ['pi' => $pi, 'si' => $si, 'anchor' => $an['at'], 'ctx' => $an['ctx'], 'due' => $d2, 'newer' => $newer, 'late' => $w];
+            }
         }
     }
     if ($key !== null) { if (count($memo) > 64) $memo = []; $memo[$key] = $by; }
@@ -424,18 +487,25 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
     $S = oaSup((string) $W['id']); $R = $W['rules']; $rows = []; $people = (array) ($facts['people'] ?? []);
     $prevDays = array_values(array_filter($ledger, fn($l) => (string) $l['day'] < $day));
     $byP = []; foreach ($prevDays as $l) $byP[(string) $l['p']][] = $l;
-    $todayCount = []; $autoCount = [];
+    $todayCount = []; $autoCount = []; $todayAuto = [];
     $cand = []; $ver = isset($facts['_v']) ? (string) $facts['_v'] : null;
     foreach ($autos as $a) {
         $a = oaAutoDefaults($a); $exc = array_map('strtolower', (array) $a['audience']['excludeTags']);
         foreach (oaCands($W, $a, $people, $ver)[$day] ?? [] as $c) $cand[] = $c + ['a' => $a, 'st' => $a['steps'][$c['si']], 'p' => $people[$c['pi']], 'exc' => $exc];
     }
-    usort($cand, fn($x, $y) => [$x['due'], (string) $x['a']['id'], (string) $x['p']['id']] <=> [$y['due'], (string) $y['a']['id'], (string) $y['p']['id']]);
+    /* the order they are worked through, which decides who yields when the cap is reached: the automation's priority first (a lower number goes
+       first; 5 Dec 2026), then the moment due. A message that loses waits (waitDays) or is skipped. */
+    usort($cand, fn($x, $y) => [(int) $x['a']['priority'], $x['due'], (string) $x['a']['id'], (string) $x['p']['id']] <=> [(int) $y['a']['priority'], $y['due'], (string) $y['a']['id'], (string) $y['p']['id']]);
     $seen = [];
     foreach ($cand as $c) {
         /* the same step for the same person and the same moment once only (a class can reach us twice from two polls) */
         $dk = $c['a']['id'] . '|' . $c['si'] . '|' . $c['p']['id'] . '|' . $c['anchor']; if (isset($seen[$dk])) continue; $seen[$dk] = 1;
         $a = $c['a']; $p = $c['p']; $st = $c['st']; $pid = (string) $p['id']; $svc = !empty($st['service']) || $a['purpose'] === 'service'; $why = null;
+        $mine0 = array_values(array_filter($byP[$pid] ?? [], fn($l) => $l['a'] === $a['id']));
+        /* waiting (waitDays): a step held back on its day is tried again on the next days; once it has gone (or it went on the day), nothing more */
+        if (!empty($c['late']) && array_filter($mine0, fn($l) => (int) $l['s'] === $c['si'] && (int) $l['anchor'] === $c['anchor'])) continue;
+        /* a later step needs the earlier one to have gone for the same start (Cammie's journey 2: the follow-up only after the first email) */
+        if (isset($st['needs']) && !array_filter($mine0, fn($l) => (int) $l['s'] === (int) $st['needs'] && (int) $l['anchor'] === $c['anchor'])) continue;
         /* a TEXT step (2 Dec 2026, the Patch replica): it waits for texting to be set up and never sends. Worked out like an email for the
            audience, exits and once-rules, kept apart in every count (ch = sms), never in the email cap. The facts carry no phone numbers or text
            consent yet, so those are not checked; the suppression list by id (and by phone fingerprint when a number is known) is. */
@@ -450,6 +520,11 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
         elseif (array_intersect($c['exc'], array_map('strtolower', (array) ($p['tags'] ?? [])))) $why = implode(', ', array_intersect(array_map('strtolower', (array) ($p['tags'] ?? [])), $c['exc'])) . ' account';
         elseif ($a['audience']['plans'] === 'free' && $paid && $a['trigger']['type'] !== 'plan_start') $why = 'on a paid plan';
         elseif ($a['audience']['plans'] === 'paid' && !$paid) $why = 'not on a paid plan';
+        /* Cammie's journeys (5 Dec 2026): non-members only (a paid plan of any status, a suspended one too, is a member), nobody in the free-class / PPU
+           journey, and no "we miss you" for a plan that started in the last planDays days (the welcome journey has them) */
+        elseif (!empty($a['audience']['nonMember']) && (!empty($plan['paid_type']) || $paid)) $why = 'a member (' . ((string) ($plan['status'] ?? '') === 'Suspended' ? 'plan suspended' : 'paid plan') . ')';
+        elseif (!empty($a['audience']['noClass']) && !empty($p['ppu'])) $why = 'in the free-class / PPU journey';
+        elseif ((int) ($a['audience']['planDays'] ?? 0) > 0 && $planStart > 0 && $planStart > $c['due'] - (int) $a['audience']['planDays'] * OB_DAY) $why = 'joined in the last ' . (int) $a['audience']['planDays'] . ' days (the welcome journey)';
         /* the plan's NAME (2 Dec 2026: Patch's birthday branches split on CourtReserve's membership name, paid or not) */
         elseif (($pw = oaAudPlanWhy($a['audience'], trim((string) ($plan['name'] ?? '')))) !== null) $why = $pw;
         /* a member whose payment didn't go through gets that email, not the win-back (2 Dec 2026) */
@@ -459,7 +534,7 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
             if ($ex === 'paid_plan' && $paid && $planStart > $c['anchor'] && $a['trigger']['type'] !== 'plan_start') { $why = 'left the flow: started a paid plan'; break; }
             if ($ex === 'booked_class') foreach ((array) ($p['bookings'] ?? []) as $b) if ((oaTs($W, $b['start'] ?? null) ?? 0) > $c['anchor']) { $why = 'left the flow: booked a class'; break 2; }
         }
-        if ($why === null && $c['newer'] && !in_array($a['trigger']['type'], ['birthday', 'class_booked', 'monthly', 'job_done'], true)) $why = 'a newer one started for them';
+        if ($why === null && $c['newer'] && !in_array($a['trigger']['type'], ['birthday', 'class_booked', 'monthly', 'job_done', 'regular', 'milestone', 'absent', 'first_visit'], true)) $why = 'a newer one started for them';
         if ($why === null) {
             $mine = array_values(array_filter($byP[$pid] ?? [], fn($l) => $l['a'] === $a['id']));
             $once = (string) $a['once'];
@@ -468,15 +543,27 @@ function oaEval(array $W, array $autos, array $facts, string $day, array $ledger
             elseif (preg_match('/^days:(\d+)$/', $once, $m) && array_filter($mine, fn($l) => (int) $l['s'] === $c['si'] && (string) $l['day'] >= oaAddDays($day, -(int) $m[1]))) $why = 'got it in the last ' . $m[1] . ' days';
             elseif (array_filter($mine, fn($l) => (int) $l['s'] === $c['si'] && (int) $l['anchor'] === $c['anchor'])) $why = 'already got this step';
         }
+        /* the same week as a birthday or win-back email (apart): a marketing email waits when one of those went in the last apartDays days */
+        if ($why === null && !$sms && !$svc && $a['apart']) {
+            $ad = (int) $a['apartDays']; $fromA = oaAddDays($day, -($ad - 1));
+            foreach ($a['apart'] as $oid) {
+                if (!empty($todayAuto[$pid][$oid])) { $why = 'another email in the same week (' . $oid . ')'; break; }
+                if (array_filter($byP[$pid] ?? [], fn($l) => $l['a'] === $oid && (string) $l['day'] >= $fromA && empty($l['svc']) && ($l['ch'] ?? 'email') !== 'sms')) { $why = 'another email in the same week (' . $oid . ')'; break; }
+            }
+        }
         if ($why === null && !$sms && !empty($R['capOn']) && !($svc && !empty($R['serviceExempt']))) {
             $from = oaAddDays($day, -((int) $R['capDays'] - 1));
             $n = count(array_filter($byP[$pid] ?? [], fn($l) => (string) $l['day'] >= $from && empty($l['svc']) && ($l['ch'] ?? 'email') !== 'sms')) + ($todayCount[$pid] ?? 0);
-            if ($n >= (int) $R['capN']) $why = 'over the cap (' . (int) $R['capN'] . ' in ' . (int) $R['capDays'] . ' days)';
+            if ($n >= (int) $R['capN']) $why = 'over the cap (' . (int) $R['capN'] . ' in ' . (int) $R['capDays'] . ' days)' . ((int) $a['waitDays'] > 0 ? ((int) ($c['late'] ?? 0) >= (int) $a['waitDays'] ? ', skipped after waiting ' . (int) $a['waitDays'] . ' days' : ', waits') : '');
         }
         if ($why === null && (int) $a['dailyMax'] > 0 && ($autoCount[$a['id']] ?? 0) >= (int) $a['dailyMax']) $why = 'over this automation\'s daily cap';
-        if ($why === null) { if (!$sms && !($svc && !empty($R['serviceExempt']))) $todayCount[$pid] = ($todayCount[$pid] ?? 0) + 1; $autoCount[$a['id']] = ($autoCount[$a['id']] ?? 0) + 1; }
+        if ($why === null) { if (!$sms && !($svc && !empty($R['serviceExempt']))) $todayCount[$pid] = ($todayCount[$pid] ?? 0) + 1; $autoCount[$a['id']] = ($autoCount[$a['id']] ?? 0) + 1; if (!$sms && !$svc) $todayAuto[$pid][$a['id']] = 1; }
+        /* what is not worth a row: a retry that fails for any reason but the cap or the same-week rule (it was shown on its own day), and the
+           once-rules of the daily "regular" check (every regular, every day, would be a row) */
+        if ($why !== null && !empty($c['late']) && !str_starts_with($why, 'over the cap') && !str_starts_with($why, 'another email')) continue;
+        if ($why !== null && !empty($c['ctx']['_q']) && (str_starts_with($why, 'already got') || str_starts_with($why, 'got it'))) continue;
         $rows[] = ['a' => (string) $a['id'], 's' => $c['si'], 'step' => (string) $st['label'], 'p' => $pid, 'first' => (string) ($p['first_name'] ?? ''), 'email' => $sms ? '' : oaMask((string) ($p['email'] ?? '')),
-            'due' => $c['due'], 'anchor' => $c['anchor'], 'ok' => $why === null, 'why' => $why ?? '', 'svc' => $svc, 'ch' => $sms ? 'sms' : 'email', 'ctx' => array_diff_key($c['ctx'], ['_no' => 1])];
+            'due' => $c['due'], 'anchor' => $c['anchor'], 'ok' => $why === null, 'why' => $why ?? '', 'svc' => $svc, 'ch' => $sms ? 'sms' : 'email', 'ctx' => array_diff_key($c['ctx'], ['_no' => 1, '_q' => 1, 'until' => 1, 'k' => 1])];
     }
     return $rows;
 }
@@ -683,13 +770,13 @@ function oaBlastBlockers(array $W, array $b): array {
 /** a new automation from a library template (or a seed's own definition), every step at version 1 */
 function oaFromTemplate(array $t, string $by, array $over = []): array {
     $now = obNow(); $a = array_replace(['id' => '', 'name' => $t['name'], 'desc' => $t['desc'] ?? '', 'template' => $t['key'] ?? '', 'kind' => $t['kind'] ?? 'opted-in', 'purpose' => $t['purpose'] ?? 'promotional', 'state' => 'Draft', 'paused' => false,
-        'trigger' => $t['trigger'], 'audience' => $t['audience'] ?? [], 'exit' => $t['exit'] ?? [], 'once' => $t['once'] ?? 'anchor', 'dailyMax' => 0, 'compareKey' => $t['compareKey'] ?? '',
+        'trigger' => $t['trigger'], 'audience' => $t['audience'] ?? [], 'exit' => $t['exit'] ?? [], 'once' => $t['once'] ?? 'anchor', 'dailyMax' => (int) ($t['dailyMax'] ?? 0), 'compareKey' => $t['compareKey'] ?? '', 'priority' => (int) ($t['priority'] ?? 90), 'waitDays' => (int) ($t['waitDays'] ?? 0), 'apart' => (array) ($t['apart'] ?? []), 'apartDays' => (int) ($t['apartDays'] ?? 7),
         'notes' => (string) ($t['notes'] ?? ''), 'origin' => is_array($t['origin'] ?? null) ? $t['origin'] : null, 'created' => $now, 'updated' => $now], array_diff_key($over, ['steps' => 1, 'stepWords' => 1]));
     $steps = [];
     foreach ((array) ($over['steps'] ?? $t['steps']) as $i => $s) {
         $w = (array) (($over['stepWords'] ?? [])[$i] ?? []); $s = array_replace($s, array_intersect_key($w, array_flip(['label', 'when', 'service'])));
         $steps[] = ['id' => (string) $s['id'], 'label' => (string) $s['label'], 'when' => (array) $s['when'], 'service' => !empty($s['service']), 'design' => 'light',
-            'ch' => ($s['ch'] ?? 'email') === 'sms' ? 'sms' : 'email', 'unwired' => !empty($s['unwired']),
+            'ch' => ($s['ch'] ?? 'email') === 'sms' ? 'sms' : 'email', 'unwired' => !empty($s['unwired'])] + (isset($s['k']) ? ['k' => (int) $s['k']] : []) + (isset($s['needs']) ? ['needs' => (int) $s['needs']] : []) + [
             'versions' => [['v' => 1, 'at' => $now, 'by' => $by, 'subject' => (string) ($w['subject'] ?? $s['subject']), 'pre' => (string) ($w['pre'] ?? $s['pre'] ?? ''), 'blocks' => (array) ($w['blocks'] ?? $s['blocks']), 'note' => (string) ($w['note'] ?? 'from the template')]]];
     }
     $a['steps'] = $steps; $a['hist'] = [['at' => $now, 'by' => $by, 'what' => 'created it from the "' . $t['name'] . '" template']];

@@ -101,13 +101,58 @@ export function mapToFacts({ members = [], checkins = [], regs = [], prevPaid = 
 }
 
 /**
+ * Visit facts for the daily roster (5 Dec 2026, Cammie's blueprint journeys). Pure: rows in, one object per member id out. Counts
+ * are on the DE-DUPLICATED check-in series (readStore already merges the month files' repeated rows), guests left out, the same rows the
+ * numbers page's "Non-member regulars" count (it keeps every non-guest row, whatever its status). A COMPLETED visit is a row whose status
+ * is Checked-In or Late Arrival (a No-Show is not a visit). Dates only and counts: nothing here names anyone.
+ *   visits / first_visit / second_visit / last_visit: completed visits, over the full history
+ *   milestones: when the 10th, 25th, 50th and 100th completed visit happened (only those reached)
+ *   visit_log: every non-guest check-in row of the last LOG_DAYS days (numbers-page rows); ns_log: the ones that were not completed
+ *   fees: [day, dollars paid] for court-booking fees in the last LOG_DAYS days (what a drop-in player actually paid)
+ *   ppu: true when the person ever signed up for a Learn to Play or Pickleball University class
+ */
+export const LOG_DAYS = 75;
+export const MILESTONES = [10, 25, 50, 100];
+export const ATTENDED = new Set(['Checked-In', 'Late Arrival']);
+// court bookings only ("4 Players", "2 Players", "Full Court Solo Play Only"): the hourly court fee a drop-in player pays. Open-play sessions, leagues,
+// lessons, guest fees and the point of sale are left out, because a plan's "no hourly court fees" does not clearly cover them.
+export const COURT_FEE = /^\s*(\d+ players?|full court solo play)/i;
+export const NOT_COURT_FEE = /guest fee|league|tournament|lesson|clinic|point of sale|dues|member hold|peak event|training|fundraiser|golf|fitness|round robin/i;
+export function visitFacts({ checkins = [], tx = [], regs = [], today = '', rules = PEAK_RULES }) {
+  const cut = (() => { const d = new Date(today + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() - LOG_DAYS); return d.toISOString().slice(0, 10); })();
+  const by = new Map(); const get = (id) => by.get(id) || by.set(id, { att: [], all: [], fees: [], ppu: false }).get(id);
+  for (const r of checkins) {
+    const id = r.OrganizationMemberId, t = String(r.CheckinDateTime || r.ReservationStartDateTime || '');
+    if (!id || !t || r.IsGuest === 'Yes' || r.IsGuest === true) continue;
+    const m = get(id); m.all.push([t, ATTENDED.has(r.CheckInStatusName)]);
+    if (ATTENDED.has(r.CheckInStatusName) && r.CheckinDateTime) m.att.push(String(r.CheckinDateTime));
+    if (/learn to play/i.test(String(r.Type || ''))) m.ppu = true;
+  }
+  for (const r of regs) if (r.OrganizationMemberId && !r.IsGuest && !r.CancelledOnUtc && rules.classCategory.test(r.EventCategoryName || '')) get(r.OrganizationMemberId).ppu = true;
+  for (const r of tx) {
+    if (!r.OrganizationMemberId || r.TransactionType !== 'Fee') continue;
+    const c = String(r.Category || ''), d = String(r.TransactionDate || '').slice(0, 10); if (d < cut || !COURT_FEE.test(c) || NOT_COURT_FEE.test(c)) continue;
+    const paid = (+r.Total || 0) - (+r.UnpaidAmount || 0); if (paid > 0) get(r.OrganizationMemberId).fees.push([d, Math.round(paid * 100) / 100]);
+  }
+  const out = new Map();
+  for (const [id, m] of by) {
+    const att = [...new Set(m.att)].sort(), all = [...new Map(m.all.map(([t, a]) => [t, a])).entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1));
+    const ms = {}; for (const n of MILESTONES) if (att.length >= n) ms[n] = att[n - 1];
+    const recent = all.filter(([t]) => t.slice(0, 10) >= cut);
+    out.set(id, { visits: att.length, first_visit: att[0] || null, second_visit: att[1] || null, last_visit: att[att.length - 1] || null, milestones: ms,
+      visit_log: recent.map(([t]) => t), ns_log: recent.filter(([, a]) => !a).map(([t]) => t), fees: recent.length ? m.fees.sort() : [], ppu: m.ppu });
+  }
+  return out;
+}
+
+/**
  * The daily ROSTER (1 Dec 2026, the Patch rebuild): the birthday, the lapsed-member win-back and the newsletter composer need everyone, not
  * only people with something recent. Only members with an email who are opted in to marketing email and not unsubscribed go in (first name,
  * email, consent, plan, account date, birth MONTH, and two dates from the nightly pull: the last check-in and the last membership dues
  * payment). Everyone CourtReserve marks as unsubscribed from marketing email goes on the suppression list by id. Nothing here calls the network.
  *   members: member/get rows;  lastVisit / lastDues: Map member id -> ISO time (from the nightly pull's store, ids and times only)
  */
-export function mapRoster({ members = [], lastVisit = new Map(), lastDues = new Map(), unpaid = new Map(), rules = PEAK_RULES, day = '' }) {
+export function mapRoster({ members = [], lastVisit = new Map(), lastDues = new Map(), unpaid = new Map(), visits = new Map(), rules = PEAK_RULES, day = '' }) {
   const base = mapToFacts({ members, unpaid, rules, day });
   const people = [], suppress = [], suppressSms = [];
   members.forEach((m, i) => {
@@ -116,7 +161,8 @@ export function mapRoster({ members = [], lastVisit = new Map(), lastDues = new 
     if (m.UnsubscribeFromMarketingEmails) { suppress.push({ p: 'cr-' + id, why: 'unsubscribed in CourtReserve' }); return; }
     const p = base.people[i]; if (!p.email || !p.email_ok) return;
     const { checkins, bookings, checkins_before, ...keep } = p;
-    people.push({ ...keep, last_visit: lastVisit.get(id) || null, last_dues: lastDues.get(id) || null });
+    const v = visits.get(id);   /* 5 Dec 2026: the visit facts of Cammie's journeys; nobody with no visit gets any (their absence means "never came") */
+    people.push({ ...keep, last_visit: v?.last_visit || lastVisit.get(id) || null, last_dues: lastDues.get(id) || null, ...(v ? { visits: v.visits, first_visit: v.first_visit, second_visit: v.second_visit, milestones: v.milestones, visit_log: v.visit_log, ns_log: v.ns_log, fees: v.fees, ppu: v.ppu } : { visits: 0, ppu: false }) });
   });
   return { day, roster: true, people, compare: [], suppress, suppressSms };
 }
@@ -211,10 +257,11 @@ const main = async () => {
     const { readStore } = await import(PULL_LIB);
     let members; try { members = await rosterMembers(cr, rows); } catch (e) { console.error('roster: ' + e.message + '; nothing is sent on'); process.exit(1); }
     const lastVisit = new Map(), lastDues = new Map(), up = (M, id, t) => { if (id && t && (!M.has(id) || String(t) > M.get(id))) M.set(id, String(t)); };
-    for (const r of readStore('courtreserve/checkins')) if (r.CheckInStatusName === 'Checked-In') up(lastVisit, r.OrganizationMemberId, r.CheckinDateTime);
-    const tx = readStore('courtreserve/transactions');
+    const ciRows = readStore('courtreserve/checkins'), tx = readStore('courtreserve/transactions');
+    for (const r of ciRows) if (r.CheckInStatusName === 'Checked-In') up(lastVisit, r.OrganizationMemberId, r.CheckinDateTime);
+    const visits = visitFacts({ checkins: ciRows, tx, regs: readStore('courtreserve/eventreg-active'), today });
     for (const r of tx) if (r.TransactionType === 'Payment' && r.Category === 'Membership Dues' && +r.Total !== 0   /* payments are negative totals */) up(lastDues, r.OrganizationMemberId, r.TransactionDate);
-    const f = mapRoster({ members, lastVisit, lastDues, unpaid: unpaidDues(tx, addDays(today, -60)), day: today });
+    const f = mapRoster({ members, lastVisit, lastDues, visits, unpaid: unpaidDues(tx, addDays(today, -60)), day: today });
     process.stdout.write(JSON.stringify(f));
     console.error('roster: ' + members.length + ' members read, ' + f.people.length + ' opted in with an email, ' + f.suppress.length + ' unsubscribed, ' + f.suppressSms.length + ' text opt-outs');
     return;

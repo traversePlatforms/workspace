@@ -7,7 +7,7 @@ declare(strict_types=1);
  * The editor's preview is this same code, so what you see is what would go out. Nothing here sends. */
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const OA_MERGE = ['first_name' => 'First name', 'class_time' => 'Class time', 'plan_name' => 'Plan name', 'company' => 'Business name'];
+const OA_MERGE = ['first_name' => 'First name', 'class_time' => 'Class time', 'plan_name' => 'Plan name', 'company' => 'Business name', 'visits_60' => 'Check-ins in the last 60 days', 'saving_line' => 'What a membership would save (their own court fees and the plan prices)', 'visit_count' => 'Visit milestone (10, 25, 50, 100)'];
 const OA_BLOCKS = ['text', 'image', 'button', 'divider', 'spacer'];
 
 function oaH(string $s): string { return htmlspecialchars($s, ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5, 'UTF-8'); }

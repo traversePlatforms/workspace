@@ -189,7 +189,15 @@
   ],
   "senderNotes": [
    "Patch's From for 05 \"Non-Member Pushing Convert to Member\" (Matthew's Patch screens, 2 Dec 2026): Peak Pickleball <notifications@peakmail.peakpickleball.us> (Peak's own Patch gateway at peakmail.peakpickleball.us: DKIM verified, SPF not, DMARC p=none). One of the aliases the export could not name; the From for the others is still unknown."
-  ]
+  ],
+  "rules": {
+   "capOn": true,
+   "capN": 2,
+   "capDays": 7,
+   "serviceExempt": true,
+   "quietFrom": 20,
+   "quietTo": 7
+  }
  },
  "assets": [
   "peak-logo-fit-black.png",
@@ -267,6 +275,17 @@
      "no": "01",
      "part": "Member Birthday branch"
     }
+   },
+   "over": {
+    "priority": 10,
+    "waitDays": 7,
+    "apart": [
+     "members-not-playing",
+     "regulars-to-members",
+     "first-visit-no-return",
+     "visit-milestones"
+    ],
+    "apartDays": 7
    }
   },
   {
@@ -339,6 +358,17 @@
      "no": "01",
      "part": "Non-Member Birthday branch"
     }
+   },
+   "over": {
+    "priority": 10,
+    "waitDays": 7,
+    "apart": [
+     "members-not-playing",
+     "regulars-to-members",
+     "first-visit-no-return",
+     "visit-milestones"
+    ],
+    "apartDays": 7
    }
   },
   {
@@ -574,6 +604,9 @@
      "no": "02",
      "part": "Intro Follow Up"
     }
+   },
+   "over": {
+    "priority": 20
    }
   },
   {
@@ -909,6 +942,9 @@
      "no": "03",
      "part": ""
     }
+   },
+   "over": {
+    "priority": 25
    }
   },
   {
@@ -1058,6 +1094,9 @@
      "no": "04",
      "part": "Peak Drop In"
     }
+   },
+   "over": {
+    "priority": 20
    }
   },
   {
@@ -4002,6 +4041,9 @@
      "src": "ours",
      "why": "Our wired copy of an email Patch wrote but never connected (02)"
     }
+   },
+   "over": {
+    "priority": 20
    }
   },
   {
@@ -4173,6 +4215,9 @@
      "src": "ours",
      "why": "Our wired copy of an email Patch wrote but never connected (02)"
     }
+   },
+   "over": {
+    "priority": 20
    }
   },
   {
@@ -4339,6 +4384,506 @@
      "src": "ours",
      "why": "Ours (36/46/60 days after the last dues): not a Patch flow; Patch's own was 12 Expired Membership Winback"
     }
+   },
+   "over": {
+    "priority": 70,
+    "waitDays": 7,
+    "apart": [
+     "members-not-playing",
+     "regulars-to-members",
+     "first-visit-no-return",
+     "visit-milestones"
+    ],
+    "apartDays": 7
+   }
+  },
+  {
+   "id": "members-not-playing",
+   "template": {
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "exit": [],
+    "compareKey": "",
+    "apart": [
+     "birthday",
+     "birthday-open-play",
+     "win-back"
+    ],
+    "apartDays": 7,
+    "name": "Members not playing: 14, 30 and 45 days",
+    "desc": "Cammie's blueprint: an active paid member with no check-in for 14, 30 and 45 days (paying is not the same as playing)",
+    "trigger": {
+     "type": "absent",
+     "gap": 14
+    },
+    "audience": {
+     "plans": "paid",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true,
+     "planDays": 14
+    },
+    "once": "anchor",
+    "priority": 50,
+    "waitDays": 5,
+    "origin": {
+     "src": "cammie",
+     "why": "Cammie's blueprint, categories 2 and 3 (\"members with no visit for 14, 30 or 45 days\"); Matthew's go 5 Dec 2026"
+    },
+    "notes": "Who: an ACTIVE paid member (status Active; a suspended or cancelled plan is out), opted in to marketing email, not on the do-not-contact list, not staff or sponsor, whose plan started more than 14 days before the step (a new member is in the welcome journey). When: 14, 30 and 45 days after their last completed check-in (a no-show is not a visit), 10 am, quiet hours respected. Exit: the moment they check in again, any step not yet sent is never made; each step goes once per absence; a new check-in followed by a new absence of 14 days starts it again. If the cap or the same-week rule holds a step back it waits up to 5 days, then is skipped. A member who has never checked in is not counted (no visit to count from): that gap is reported, not emailed. Words are DRAFTS for Cammie; the 45-day email lists the session types that are on the CourtReserve schedule now (Open Play, Guided Open Play, Social Play, Women's Play, DUPR Play, leagues, Peak Pickleball University classes). Overlaps: Member Recapture (Patch 13, Off) does the same job at 30 and 65 days: run one or the other; no overlap with the lapsed-member win-back (that one is for people with no paid plan).",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "14 days: we miss you",
+      "when": {
+       "rel": "after",
+       "days": 14,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "We miss you at Peak, {first_name}",
+      "pre": "Come play when you can.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 1, step 1 (14 days, a light \"we miss you\"). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nIt has been a couple of weeks since your last visit to Peak, and we have missed seeing you on the courts.\n\nYour membership is active, so a court is ready whenever you are."
+       },
+       {
+        "t": "button",
+        "label": "Book a court",
+        "link": "[Peak booking link]"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "30 days: re-engage",
+      "when": {
+       "rel": "after",
+       "days": 30,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "It has been a month, {first_name}",
+      "pre": "We would like to hear from you.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 1, step 2 (30 days, re-engagement). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nIt has been about a month since your last visit. Your membership is active, so open play, classes and courts are there when you want them.\n\nIf something has got in the way, we would like to know. Reply to this email and tell us what would help."
+       },
+       {
+        "t": "button",
+        "label": "See what is on",
+        "link": "[Peak schedule link]"
+       }
+      ]
+     },
+     {
+      "id": "s3",
+      "label": "45 days: ways back in",
+      "when": {
+       "rel": "after",
+       "days": 45,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Some ways back onto the court, {first_name}",
+      "pre": "Pick one session and come try it.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 1, step 3 (45 days, programming suggestions: only session types on the CourtReserve schedule now). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nIt has been about six weeks since your last visit. If your usual time no longer works, here is what is on the schedule at Peak:\n\nOpen Play\nGuided Open Play\nSocial Play\nWomen's Play\nDUPR Play\nLeagues\nPeak Pickleball University classes\n\nPick one and come try it. We would like to see you back."
+       },
+       {
+        "t": "button",
+        "label": "See the schedule",
+        "link": "[Peak schedule link]"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "regulars-to-members",
+   "template": {
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "exit": [
+     "paid_plan"
+    ],
+    "compareKey": "",
+    "apart": [
+     "birthday",
+     "birthday-open-play",
+     "win-back"
+    ],
+    "apartDays": 7,
+    "name": "Regulars who are not members: what a membership would save",
+    "desc": "Cammie's blueprint: a non-member with 3+ check-ins in 60 days (the numbers page's regulars); one email, one follow-up 14 days later, cooldown 90 days",
+    "trigger": {
+     "type": "regular",
+     "offer": {
+      "dropin": 12,
+      "flat": {
+       "name": "Peak Flex",
+       "monthly": 99,
+       "perk": "no hourly court fees"
+      },
+      "hourly": {
+       "name": "Peak Play",
+       "monthly": 39,
+       "hourly": 7
+      }
+     }
+    },
+    "audience": {
+     "plans": "free",
+     "nonMember": true,
+     "planNot": "(employee|free|wellhub|medallion|sponsor|staff|(play|unlimited|platinum|starter) family)",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "once": "days:90",
+    "priority": 80,
+    "waitDays": 0,
+    "dailyMax": 30,
+    "origin": {
+     "src": "cammie",
+     "why": "Cammie's blueprint, categories 3, 5 and 12 (\"frequent non-members, shown what a membership would save them\"); Matthew's go 5 Dec 2026"
+    },
+    "notes": "Who: a non-member who is a REGULAR the way the numbers page counts one: 3 or more check-ins (guests left out, the same de-duplicated check-in rows, any status) in the 60 days to that day, no paid plan of any status (a suspended plan is a member), and not on a staff, comp, sponsor or family plan (the numbers page's own list). Opted in to marketing email, not on the do-not-contact list. When: the first day they qualify (10 am), then ONE follow-up 14 days later if the first went and they have not joined. Exit: they start any paid membership. Cooldown 90 days: each step goes at most once in 90 days, so at most these two emails in 90 days (Cammie: not every email a membership pitch). At most 30 a day, so the people who already qualify when it starts are eased in. The saving line: when their own court-booking fees for the last 60 days are known (CourtReserve fees of 2, 4, 5 and 6 Players and solo court bookings; open-play sessions, leagues, lessons, guest fees and the shop are NOT counted, because a plan's \"no hourly court fees\" does not clearly cover them) it says what they paid and, only if that is more than the plan, how much less Peak Flex would have cost at that pace; otherwise it states the plan prices from the membership-type list (Drop In $12 an hour; Peak Play $39 a month plus $7 an hour, so $5 an hour less, about 8 hours a month covers the $39; Peak Flex $99 a month, no hourly court fees). Confirm with Peak that Flex's \"no hourly court fees\" is what the line says. Overlaps: Patch 05, 06, 07 and 10 (non-member pushes, all Off) aim at the same people: leave them Off. The lapsed-member win-back and the birthday emails are kept a week apart from these.",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "Email: what a membership would cost you",
+      "when": {
+       "rel": "after",
+       "days": 0,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "You have been playing a lot, {first_name}",
+      "pre": "Here is what a membership would cost against paying as you go.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 2, email 1. {visits_60} is their own count; {saving_line} is built from their court fees (if known) and the plan prices. No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nYou have checked in {visits_60} times at Peak in the last 60 days. Thank you for making us your place to play.\n\n{saving_line}\n\nIf you play this often, it is worth a look at what a membership would cost against paying each time."
+       },
+       {
+        "t": "button",
+        "label": "See memberships",
+        "link": "[memberships link]"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "Follow-up, 14 days later",
+      "when": {
+       "rel": "after",
+       "days": 14,
+       "hour": 10
+      },
+      "needs": 0,
+      "service": false,
+      "subject": "A quick follow-up on memberships",
+      "pre": "No pressure: here are the prices.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 2, follow-up (only if email 1 went and they have not joined). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nA short follow-up to our last note.\n\n{saving_line}\n\nIf a membership is not for you, that is fine: keep playing the way you do now. If you would like help choosing a plan, call us at (719) 377-4725."
+       },
+       {
+        "t": "button",
+        "label": "See memberships",
+        "link": "[memberships link]"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "first-visit-no-return",
+   "template": {
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "exit": [
+     "paid_plan"
+    ],
+    "compareKey": "",
+    "apart": [
+     "birthday",
+     "birthday-open-play",
+     "win-back"
+    ],
+    "apartDays": 7,
+    "name": "First visit, no return: 7, 14 and 30 days",
+    "desc": "Cammie's blueprint: someone whose first-ever check-in was 7, 14 or 30 days ago and who has not been back; not members, not the free-class / PPU journey",
+    "trigger": {
+     "type": "first_visit"
+    },
+    "audience": {
+     "plans": "free",
+     "nonMember": true,
+     "noClass": true,
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "once": "anchor",
+    "priority": 40,
+    "waitDays": 3,
+    "origin": {
+     "src": "cammie",
+     "why": "Cammie's blueprint, category 1 (\"first visit, then no return after 7, 14 or 30 days\"); Matthew's go 5 Dec 2026"
+    },
+    "notes": "Who: someone whose FIRST completed check-in (in the history CourtReserve holds from Sep 2024) was N days ago with no check-in since, who is opted in to marketing email, not on the do-not-contact list, has no paid plan of any status (members are journey 1's) and has never signed up for a Learn to Play or Pickleball University class (Cammie: PPU has its own journey; the free-class emails cover them). When: 7, 14 and 30 days after that visit, 10 am, quiet hours respected. Exit: any new check-in (a step not yet sent is never made) or starting a paid plan. If the cap or the same-week rule holds a step back it waits up to 3 days, then is skipped. Overlaps: \"You're in!\" goes 2 hours after a new Drop In account, long before day 7; \"Unlock your Starter\" and the PPU follow-ups go to class people, who are left out here. Words are DRAFTS for Cammie.",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "7 days",
+      "when": {
+       "rel": "after",
+       "days": 7,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "How was your first visit to Peak?",
+      "pre": "Come back and play.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 3, step 1 (7 days). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nThanks for coming to Peak last week. We hope you enjoyed your first game with us.\n\nYou can see what is on and book a court in CourtReserve whenever you like. We would love to see you back."
+       },
+       {
+        "t": "button",
+        "label": "See what is on",
+        "link": "[Peak schedule link]"
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "14 days",
+      "when": {
+       "rel": "after",
+       "days": 14,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "Not sure where to start, {first_name}?",
+      "pre": "Pick one session and try it.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 3, step 2 (14 days). Only session types on the CourtReserve schedule now. No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nIt has been two weeks since your first visit. If you are not sure which session suits you, Peak has Open Play, Guided Open Play, Social Play, Women's Play and Peak Pickleball University classes.\n\nChoose one and book it in CourtReserve."
+       },
+       {
+        "t": "button",
+        "label": "See the schedule",
+        "link": "[Peak schedule link]"
+       }
+      ]
+     },
+     {
+      "id": "s3",
+      "label": "30 days",
+      "when": {
+       "rel": "after",
+       "days": 30,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "We would love to see you again",
+      "pre": "Tell us what would help.",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 3, step 3 (30 days). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nIt has been about a month since your first visit to Peak. If something got in the way, we would like to know. Reply to this email and tell us.\n\nThe courts are open whenever you are ready."
+       },
+       {
+        "t": "button",
+        "label": "Book a court",
+        "link": "[Peak booking link]"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "visit-milestones",
+   "template": {
+    "kind": "opted-in",
+    "purpose": "promotional",
+    "exit": [],
+    "compareKey": "",
+    "apart": [
+     "birthday",
+     "birthday-open-play",
+     "win-back"
+    ],
+    "apartDays": 7,
+    "name": "Visit milestones: 10, 25, 50 and 100 visits",
+    "desc": "Cammie's blueprint: a thank-you at the 10th, 25th, 50th and 100th completed visit; recognition only, no offer",
+    "trigger": {
+     "type": "milestone"
+    },
+    "audience": {
+     "plans": "any",
+     "excludeTags": [
+      "staff",
+      "test",
+      "sponsor"
+     ],
+     "consent": true
+    },
+    "once": "ever",
+    "priority": 30,
+    "waitDays": 7,
+    "origin": {
+     "src": "cammie",
+     "why": "Cammie's blueprint, category 10 (\"visit milestones at 10, 25, 50 and 100\"); Matthew's go 5 Dec 2026"
+    },
+    "notes": "Who: anyone (member or not) opted in to marketing email, not on the do-not-contact list, not staff or sponsor. When: the morning after their 10th, 25th, 50th and 100th COMPLETED visit (de-duplicated check-ins from the full history since Sep 2024, guests and no-shows not counted), 10 am. Each milestone goes once per person, ever. Nobody is sent a milestone they passed before this started: only a visit that falls in the shadow window counts. If the cap or the same-week rule holds it back it waits up to 7 days, then is skipped. Recognition only: no offer, no discount, no reward (Peak decides rewards; a reward would be added by Cammie's redesign). Words are DRAFTS for Cammie.",
+    "steps": [
+     {
+      "id": "s1",
+      "label": "10 visits",
+      "k": 10,
+      "when": {
+       "rel": "after",
+       "days": 1,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "That was visit number 10, {first_name}",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 4, 10 visits: recognition only, no offer (rewards are a Peak decision). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nYou have now made 10 visits to Peak. Thank you for coming back. We are glad you are part of the community."
+       }
+      ]
+     },
+     {
+      "id": "s2",
+      "label": "25 visits",
+      "k": 25,
+      "when": {
+       "rel": "after",
+       "days": 1,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "25 visits at Peak, {first_name}",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 4, 25 visits: recognition only, no offer (rewards are a Peak decision). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nYou have now made 25 visits to Peak. Thank you for choosing to play with us so often."
+       }
+      ]
+     },
+     {
+      "id": "s3",
+      "label": "50 visits",
+      "k": 50,
+      "when": {
+       "rel": "after",
+       "days": 1,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "50 visits at Peak!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 4, 50 visits: recognition only, no offer (rewards are a Peak decision). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nYou have now made 50 visits to Peak. That is a lot of games, and we are glad you spent them here. Thank you."
+       }
+      ]
+     },
+     {
+      "id": "s4",
+      "label": "100 visits",
+      "k": 100,
+      "when": {
+       "rel": "after",
+       "days": 1,
+       "hour": 10
+      },
+      "service": false,
+      "subject": "100 visits, {first_name}!",
+      "pre": "",
+      "blocks": [
+       {
+        "t": "text",
+        "v": "[DRAFT PLACEHOLDER (for Cammie to replace or approve): written 5 Dec 2026 from her blueprint, in plain words. Journey 4, 100 visits: recognition only, no offer (rewards are a Peak decision). No offer or discount is invented; the figures are CourtReserve's membership-type list (2 Dec 2026 pull).]"
+       },
+       {
+        "t": "text",
+        "v": "Hi {first_name},\n\nYou have now made 100 visits to Peak. Thank you for being one of the people who make this place what it is."
+       }
+      ]
+     }
+    ]
    }
   }
  ]
