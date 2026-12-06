@@ -55,6 +55,7 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 :root[data-theme="light"] .bar{border-bottom:0;box-shadow:inset 0 -4px 0 var(--acc);padding-bottom:4px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-family:var(--disp);font-size:16px;white-space:nowrap}.brand small{display:block;font:500 11.5px var(--sans);opacity:.75}
 .hlink{color:inherit;text-decoration:none;font:600 13px var(--sans);border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:9px;min-height:34px;padding:0 10px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}.hlink:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
+@media (max-width:640px){.hlink{display:none}#brandHome{gap:1px}#brandHome::before{content:'\2039';font:600 20px/1 var(--sans);opacity:.85;margin-left:-3px}} /* 6 Dec: on a phone the Peak mark (already the way home) carries the arrow, so Sponsors / Expo leads keep their full words */
 .brand .mk{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;border:2px solid var(--acc);color:var(--acc);box-shadow:0 0 18px color-mix(in srgb,var(--acc) 45%,transparent);flex:none}
 :root[data-theme="light"] .brand .mk{background:var(--acc);color:#fff;border-color:var(--acc);box-shadow:none}
 .brand .mk svg{width:22px;height:22px;fill:currentColor;stroke:none}
@@ -764,7 +765,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <div class="ubar" id="ubar" hidden>The desk was updated.<button class="btn small" type="button" onclick="location.reload()">Reload</button></div>
 <div class="bar" id="bar" hidden>
   <div class="brand" id="brandHome" role="link" tabindex="0" title="All Peak apps" style="cursor:pointer"><span class="mk" id="brandMk"></span><span><span id="brandName">Peak Sponsor Desk</span><small id="brandSub">Peak Pickleball · sponsors and expo leads</small></span></div>
-  <a class="hlink" id="homeLink" href="home/" aria-label="Back to the Peak home screen">&#8249; Home</a>
+  <a class="hlink" id="homeLink" href="home/" aria-label="Back to the Peak home screen">&#8249;<span class="hw"> Home</span></a>
   <div class="world" id="world" role="group" aria-label="Which list"></div>
   <nav class="tabs" id="tabs"></nav>
   <div class="who"><button class="btn propbtn" id="propbtn" type="button" data-act="proptop" aria-label="Make a proposal" hidden><span class="pbp">+</span><span class="pbw">Make a proposal</span><span class="pbm">Proposal</span></button><button class="lnk proplist" id="proplist" type="button" data-act="proplist" hidden>Proposals</button><button class="lookbtn" id="lookbtn" type="button"></button><button class="whobtn" id="whobtn" type="button" title="Your profile: My calendar, My booking link, Look" aria-label="Your profile"><span id="whoAv"></span><span id="whoName"></span></button><button class="lnk" id="signout" type="button">Sign out</button></div>
@@ -775,7 +776,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-05.6';
+  var BUILD = '2026-12-06.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };

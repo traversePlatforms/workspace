@@ -3342,7 +3342,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-05.5' && old !== pg, 'the build stamp is 2026-12-05.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-06.1' && old !== pg, 'the build stamp is 2026-12-06.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4259,7 +4259,7 @@ try {
       const barBtn = `(()=>{const p=document.getElementById('propbtn'),r=p.getBoundingClientRect(),bar=document.getElementById('bar').getBoundingClientRect(),vis=(e)=>!!e&&getComputedStyle(e).display!=='none'&&!!e.offsetParent;
         return {shown:vis(p),words:[...p.children].filter(vis).map(e=>e.textContent).join(''),list:vis(document.getElementById('proplist')),inBar:r.top>=bar.top&&r.bottom<=bar.bottom&&r.right<=innerWidth,top:Math.round(r.top),barH:Math.round(bar.height),
           avRow:(()=>{const v=document.querySelector('#whoAv .av');if(!v)return true;const q=v.getBoundingClientRect();return Math.abs((q.top+q.bottom)/2-(r.top+r.bottom)/2)<6})(),
-          world:[...document.querySelectorAll('#world button')].every(x=>x.scrollWidth<=x.clientWidth+1),tabs:document.querySelectorAll('#tabs button').length}})()`;
+          world:[...document.querySelectorAll('#world button')].every(x=>x.scrollWidth<=x.clientWidth+1),tabs:document.querySelectorAll('#tabs button').length,wd:[...document.querySelectorAll('#world button')].map(x=>x.textContent+':'+x.scrollWidth+'/'+x.clientWidth).join(' '),row:[...document.getElementById('bar').children].filter(vis).map(e=>(e.id||e.className)+':'+Math.round(e.getBoundingClientRect().width)).join(' ')}})()`;
       const toExpo = async () => { await click('#world [data-world="expo"]', 500); }, toSponsor = async () => { await click('#world [data-world="sponsor"]', 500); };
       const PROPS = async () => { await goHash('#sponsor/proposals'); await waitFor(`document.querySelector('main').getAttribute('data-section')==='proposals'`, 'the Proposals page'); };
       for (const [w, h, sc, mob, dev] of [[1440, 900, 1, false, 'computer'], [390, 844, 2, true, 'phone']]) {
@@ -4851,7 +4851,7 @@ try {
     const tiles = async (c) => ((await c('me')).tiles || []);
     const ks = (T) => T.map((t) => t.k + (t.on === false ? ':off' : t.on === true ? ':on' : '')).join(',');
     ok(ks(await tiles(qa)) === 'desk,qr,numbers,emails:off,posts:off', 'home, an admin: the desk, QR codes, Peak numbers, and Member emails & texts and Posts marked Off');
-    const AT = await tiles(qa); ok(AT.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/', 'the Off tiles open the automations app (Peak’s workspace) and the post calendar, each at its own sign-in');
+    const AT = await tiles(qa); ok(AT.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/?from=peak', 'the Off tiles open the automations app (Peak’s workspace) and the post calendar, each at its own sign-in');
     ok(ks(await tiles(qs)) === 'desk', 'home, a seller: the desk only (no QR, no Off tiles)');
     const XT = await tiles(qx); ok(ks(XT) === 'desk' && XT[0].expo === true, 'home, an expo account: the desk only, as Expo leads');
     ok((await qs('qrlist'))._status === 403 && (await qx('qrlist'))._status === 403 && (await qs('qrnew', { title: 'x', url: 'https://peakpickleball.us' }))._status === 403, 'the QR API refuses a seller and an expo account (403)');
@@ -5242,7 +5242,7 @@ try {
     ok((await ht('homego', { app: 'emails' }))._status === 403 && !existsSync(KF), 'while the apps are off: no handoff (403), and no key made yet');
     php(['homeapp', 'emails', 'on']); php(['homeapp', 'posts', 'on']);
     { const T3 = await tiles(ht); ok(ks(T3) === 'qr,numbers,emails:on,posts:on' && T3.filter((t) => t.k === 'emails' || t.k === 'posts').every((t) => t.go === true && t.view === true && !('href' in t)), 'homeapp emails on + posts on: the apps account’s two tiles are normal tiles that open view only (go, no link of their own)'); }
-    { const AT3 = await tiles(ha); ok(ks(AT3) === 'desk,qr,numbers,emails:on,posts:on' && AT3.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT3.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/' && !AT3.find((t) => t.k === 'posts').go, 'the admin’s tiles open the apps at their own sign-ins, as before'); }
+    { const AT3 = await tiles(ha); ok(ks(AT3) === 'desk,qr,numbers,emails:on,posts:on' && AT3.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT3.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/?from=peak' && !AT3.find((t) => t.k === 'posts').go, 'the admin’s tiles open the apps at their own sign-ins, as before'); }
     ok(ks(await tiles(hs)) === 'desk' && ks(await tiles(hx)) === 'desk', 'a seller and an expo account without the apps: still no tiles for them');
     const g1 = await ht('homego', { app: 'emails' });
     ok(g1.ok && g1.url === 'https://traverseplatforms.com/outbox-092b0f/auto/api.php?action=handoff' && g1.ttl === 60 && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(g1.h), 'homego emails: a handoff for the automations app');
