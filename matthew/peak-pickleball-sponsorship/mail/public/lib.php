@@ -40,7 +40,7 @@ date_default_timezone_set('America/Denver');
 if (is_file(__DIR__ . '/site.php')) require_once __DIR__ . '/site.php';
 defined('PM_PATH') || define('PM_PATH', '/peak-mail-31dc56');
 defined('PM_ROOT') || define('PM_ROOT', dirname(__DIR__, 2));
-const PM_LISTS = ['sponsors' => 'Peak sponsors', 'expo' => 'Expo space rental', 'followup' => 'Sponsor follow-up'];
+const PM_LISTS = ['sponsors' => 'Peak sponsors', 'expo' => 'Expo space rental', 'followup' => 'Follow-up'];   /* 6 Dec: it follows sponsors or expo */
 /* the sponsor follow-up (2026-11-30, Matthew: "approve all four, load 1 for tuesday"): a small third list. Nobody is imported into it: it is
    worked out from the log each time (the people the first sponsor email went to who have done nothing since), and each email goes as a reply
    in the thread of their first one. See pmFollowRoster(). */
@@ -1172,15 +1172,19 @@ function pmFollowWhy(array $S, string $to): string {
     desk cannot be read nobody is queued. */
 function pmFollowRoster(array $S, bool $desk = true): array {
     $C = pmFollowConf($S['settings']); $rows = pmRows(); $first = pmFollowFirsts($C, $rows); if (!$first) return [];
+    /* 6 Dec 2026 (Matthew: "load it after sponsors ... make sure that no one gets emailed that has already be contacted by someone else"):
+       the follow-up reads the side of the desk its first emails came from (sponsors or expo), and a touch by a person at ANY time leaves
+       the company out (not only the last PM_TOUCH_DAYS days) */
+    $w = $C['of'] === 'expo' ? 'expo' : 'sponsor'; $wo = $w === 'expo' ? 'sponsor' : 'expo';
     $org = [];   /* anyone at the company writing back (a reply, an auto-reply, an unsubscribe, a booking), by desk id */
-    foreach ($rows as $r) if (in_array($r['t'] ?? '', ['reply', 'auto', 'unsub', 'booked'], true) && (string) ($r['org'] ?? '') !== '' && ($r['w'] ?? 'sponsor') === 'sponsor')
+    foreach ($rows as $r) if (in_array($r['t'] ?? '', ['reply', 'auto', 'unsub', 'booked'], true) && (string) ($r['org'] ?? '') !== '' && ($r['w'] ?? 'sponsor') === $w)
         $org[(string) $r['org']][] = ['t' => (string) $r['t'], 'at' => (int) ($r['at'] ?? 0), 'to' => strtolower((string) ($r['to'] ?? ''))];
     $lj = pmJ('lists.json', ['lists' => []]); $on = [];
     foreach ((array) ($lj['lists'][$C['of']] ?? []) as $p) $on[strtolower((string) $p['to'])] ??= $p;
     $recs = null; $noC = []; $deskWhy = '';
     if ($desk) {
-        $recs = pmDeskRecs('sponsor', true); $other = pmDeskRecs('expo', true);
-        if ($recs === null || $other === null) $deskWhy = 'the Peak desk could not be read'; else $noC = pmDeskNoContact($recs, $other);
+        $recs = pmDeskRecs($w, true); $other = pmDeskRecs($wo, true);
+        if ($recs === null || $other === null) $deskWhy = 'the Peak desk could not be read'; else $noC = $w === 'expo' ? pmDeskNoContact($other, $recs) : pmDeskNoContact($recs, $other);
     }
     $out = [];
     foreach ($first as $to => $r) {
@@ -1194,8 +1198,9 @@ function pmFollowRoster(array $S, bool $desk = true): array {
         if ($why === '' && $desk) {
             if ($deskWhy !== '') $why = $deskWhy;
             else {
-                $R = $recs[(string) $p['org']] ?? null; $c = $R ? pmCompanySkip('sponsor', $R, $S['settings'], pmNow()) : '';
-                if (!$R) $why = 'no longer on the desk'; elseif ($c !== '') $why = pmSkipWhy('sponsor', $c, $R); elseif (isset($noC[$to])) $why = PM_DNC;
+                $R = $recs[(string) $p['org']] ?? null; $c = $R ? pmCompanySkip($w, $R, $S['settings'], pmNow()) : '';
+                if (!$R) $why = 'no longer on the desk'; elseif ($c !== '') $why = pmSkipWhy($w, $c, $R); elseif (isset($noC[$to])) $why = PM_DNC;
+                else foreach ((array) ($R['touches'] ?? []) as $t) if (($t['by'] ?? '') !== PM_BY && empty($t['auto'])) { $why = 'contacted by ' . ($t['by'] ?: 'a person') . ' on the desk'; break; }
             }
         }
         $out[] = ['p' => $p, 'why' => $why, 'first' => (int) $r['at'], 'fsent' => (int) ($S['people'][$to]['fsent'] ?? 0)];
