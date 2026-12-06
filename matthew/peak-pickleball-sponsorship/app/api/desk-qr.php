@@ -9,7 +9,9 @@
  * action and no tile. Member emails & texts (the automations app) and Posts (the post calendar) are tiles to those apps' own sign-ins,
  * OFF for now (Matthew 5 Dec: "We will just leave them off for now"): while off, admins and the people with it in their apps list see it as
  * a Coming soon tile (only an admin's opens anything); once an admin turns one on (php desk.php homeapp emails|posts on|off, home-apps.json
- * in the desk's data) it opens for the people with it in their apps list.
+ * in the desk's data) it opens for the people with it in their apps list: VIEW ONLY since 5 Dec night (Matthew: "remove the coming soon, let
+ * them have view and read only access to the post and emails"), through a one-use handoff (homeGo, below); an admin's tile opens the app at
+ * its own sign-in as before.
  * The summary card on top (homeSummary, the same for everyone): paying members, dues this week and Google reviews to reply to, from Peak
  * numbers (numbers.json); a figure it can't have is left out, never 0.
  *
@@ -53,13 +55,53 @@ function homeConf(): array {
     return $o;
 }
 function qrOk(string $me, string $role): bool { return $role === 'admin' || in_array('qr', appsOf($me), true); }
+
+/* ---- View only in Member emails & texts and Posts (5 Dec 2026 night, Matthew: "remove the coming soon, let them have view and read only
+   access to the post and emails", and "I just wanna keep it simple": no extra codes). A person with the app on their apps list (never an
+   admin: Matthew keeps his own sign-ins) taps the tile; the page asks for a handoff (homego, POST) and posts it straight to the app, which
+   turns it into its own view-only session. The handoff is signed with a key only this server holds (peak-handoff/handoff.key beside
+   public_html, 0600; made here on first use), names the person and the app, says viewer on Peak and nothing else, lasts 60 seconds and is
+   used once (the app keeps the used ones). The apps refuse anything else, so a handoff can never give more than view only on Peak. ---- */
+const HANDOFF_TO = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/api.php?action=handoff', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/api/cal.php?action=handoff'];
+const HANDOFF_TTL = 60;
+function handoffKeyFile(): string { $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('PEAK_HANDOFF_KEY') : ''; return $e !== '' ? $e : dirname(__DIR__, 3) . '/peak-handoff/handoff.key'; }
+function handoffKey(): ?string {
+    $f = handoffKeyFile();
+    for ($i = 0; $i < 20; $i++) {
+        $k = @file_get_contents($f); if (is_string($k) && strlen(trim($k)) >= 64) return trim($k);
+        if (!is_file($f)) {   /* first use: made once (x = only if it isn't there), 0600 before a byte is written, in a 0700 folder */
+            $d = dirname($f); if (!is_dir($d)) @mkdir($d, 0700, true); @chmod($d, 0700);
+            $h = @fopen($f, 'x'); if ($h) { @chmod($f, 0600); fwrite($h, bin2hex(random_bytes(32))); fclose($h); continue; }
+        }
+        usleep(50000);   /* another request is writing it */
+    }
+    return null;
+}
+function handoffB64(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
+function handoffMake(string $app, string $name, string $key): string {
+    $now = time(); $p = handoffB64((string) json_encode(['v' => 1, 'app' => $app, 'name' => $name, 'role' => 'viewer', 'scope' => 'peak', 'iat' => $now, 'exp' => $now + HANDOFF_TTL, 'n' => bin2hex(random_bytes(16))], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+    return $p . '.' . handoffB64(hash_hmac('sha256', 'peak-handoff|' . $p, $key, true));
+}
+function homeGo(bool $isPost, array $body, string $me, string $role): array {
+    if (!$isPost) fail('POST required', 405);
+    if (defined('DESK_VIA')) fail('Only the person, from their own home screen.', 403);
+    $app = (string) ($body['app'] ?? ''); if (!isset(HANDOFF_TO[$app])) fail('No such app.', 404);
+    if ($role === 'admin') fail('An admin opens this app with its own sign-in.', 403);
+    if (!in_array($app, appsOf($me), true)) fail('This app isn’t part of this account.', 403);
+    if (empty(homeConf()[$app]['on'])) fail('This app isn’t open yet.', 403);
+    $key = handoffKey(); if ($key === null) fail('The app can’t be opened right now. Try again.', 500);
+    @file_put_contents(DATA_DIR . '/home-go.log', json_encode(['at' => time(), 'by' => $me, 'role' => $role, 'app' => $app]) . "\n", FILE_APPEND | LOCK_EX);   /* who opened what; never the handoff */
+    return ['ok' => true, 'url' => HANDOFF_TO[$app], 'h' => handoffMake($app, $me, $key), 'ttl' => HANDOFF_TTL];
+}
 /* the home screen's tiles for one person (the page draws them; the server decides) */
 function homeTiles(string $me, string $role): array {
     $apps = appsOf($me); $t = $role === APPS_ROLE ? [] : [['k' => 'desk', 'expo' => $role === 'expo']];
     if (qrOk($me, $role)) $t[] = ['k' => 'qr'];
     if (function_exists('numbersOk') && numbersOk($me, $role)) $t[] = ['k' => 'numbers'];   /* Peak numbers: admins, plus anyone given the app */
-    /* Member emails & texts and Posts: admins, and the people given the app; while Off it is a Coming soon tile with no link (an admin's still opens) */
-    foreach (homeConf() as $k => $c) if ($role === 'admin' || in_array($k, $apps, true)) $t[] = ['k' => $k, 'on' => $c['on']] + ($c['on'] || $role === 'admin' ? ['href' => HOME_LINKS[$k]] : []);
+    /* Member emails & texts and Posts: admins, and the people given the app. While Off it is a Coming soon tile with no link (an admin's still
+       opens). On: an admin's opens the app at its own sign-in (href); everyone else's opens it view only through a handoff (go, view) */
+    foreach (homeConf() as $k => $c) if ($role === 'admin' || in_array($k, $apps, true))
+        $t[] = ['k' => $k, 'on' => $c['on']] + ($role === 'admin' ? ['href' => HOME_LINKS[$k]] : ($c['on'] ? ['go' => true, 'view' => true] : []));
     /* 5 Dec facelift: each tile's live counts (homeCounts); a tile whose count can't be had gets none */
     $n = homeCounts($me, $role); foreach ($t as &$x) if (($n[$x['k']] ?? null) !== null) $x['n'] = $n[$x['k']]; unset($x);
     return $t;

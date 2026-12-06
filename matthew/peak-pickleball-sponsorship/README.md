@@ -61,6 +61,16 @@ one summary card with the same three figures for every account (paying members, 
 numbers, api/desk-qr.php homeSummary; a figure it can't have is left out, none = no card), and square tiles, one per app with one short line.
 Member emails & texts and Posts show as dashed Coming soon tiles to admins and to the people given them while they are Off.
 
+**View only in Member emails & texts and Posts (5 Dec 2026 night, BUILD 2026-12-05.5).** Matthew: "remove the coming soon, let them have
+view and read only access to the post and emails" and "I just wanna keep it simple" (no extra codes). Both are on (`homeapp emails on`,
+`homeapp posts on`). For a person with the app on their apps list the tile reads "View only" and a tap signs them straight in, view only:
+the page asks the desk for a handoff (`homego`, POST with X-Desk; desk-qr.php homeGo) and posts it as a form to the app
+(`outbox-092b0f/auto/api.php?action=handoff`, `posts-ab8c57/api/cal.php?action=handoff`), which makes its own session: viewer on the Peak
+workspace / the Peak client, 12 hours, nothing else. The handoff is signed (HMAC-SHA256) with `~/www/traverseplatforms.com/peak-handoff/handoff.key`
+(made by the desk on first use, 0600 in a 0700 folder, never printed), names the person and the app, says role viewer and scope peak, lasts
+60 seconds and is used once (each app keeps the used ones). An admin gets no handoff: Matthew's tiles open the apps at his own sign-ins.
+`php desk.php as` cannot make one. Each handoff is a line in peak-desk-data/home-go.log (who, which app, when; never the handoff).
+
 Role `apps` (`php desk.php addaccount "Name" apps`, then `setapps "Name" qr,numbers,emails,posts`): the home screen and its apps, no sponsor
 desk. Every desk action answers 403 (handleIn, from the page and through `php desk.php as`), the desk page sends it to home/, no desk calendar
 feed. Sellers, expo, research, outreach and admins keep the desk as before. Tyler and Cammie have this role; their codes are only in

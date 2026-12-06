@@ -39,7 +39,7 @@ copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB
 /* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
    behaviour, and "Local advertisers private" below turns it off and on again */
 writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 1 }));
-const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0' };   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
+const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0', PEAK_HANDOFF_KEY: join(LD, 'peak-handoff', 'handoff.key') };   /* 5 Dec night: the view-only handoff's key, made by the desk on first use */   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
 /* tour confirmations (2026-11-19): the Peak email sender's code from the repo, a throwaway mail-data folder "connected" to a stand-in for
    Microsoft that only records what it is given */
 const MAILD = mkdtempSync(join(tmpdir(), 'pmtour-')).replace(/\\/g, '/');
@@ -3342,7 +3342,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-05.4' && old !== pg, 'the build stamp is 2026-12-05.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-05.5' && old !== pg, 'the build stamp is 2026-12-05.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -5176,6 +5176,33 @@ try {
     const rsw = client(); await rsw('signin', { code: addAccount('Role Swap Seller', 'seller') });
     ok((await rsw('data')).ok && /-> apps/.test(php(['setrole', 'Role Swap Seller', 'apps'])) && (await rsw('data'))._status === 403 && /-> seller/.test(php(['setrole', 'Role Swap Seller', 'seller'])) && (await rsw('data')).ok, 'setrole to apps takes the desk away at once; back to seller gives it back');
     ok((await hs('data')).ok && (await tiles(hs))[0].k === 'desk' && (await ha('data')).ok && (await hx('data')).ok, 'an existing seller, the admin and an expo account still have the desk and its tile');
+    /* ---- 5 Dec night, view only (Matthew: "remove the coming soon, let them have view and read only access to the post and emails", "I just
+       wanna keep it simple"): homeapp on turns the two tiles into normal ones; for the people with them they open the app view only through a
+       one-use handoff the desk signs (homego); an admin's tiles open the apps at their own sign-ins; nobody else gets a tile or a handoff ---- */
+    const KF = env.PEAK_HANDOFF_KEY;
+    ok((await ht('homego', { app: 'emails' }))._status === 403 && !existsSync(KF), 'while the apps are off: no handoff (403), and no key made yet');
+    php(['homeapp', 'emails', 'on']); php(['homeapp', 'posts', 'on']);
+    { const T3 = await tiles(ht); ok(ks(T3) === 'qr,numbers,emails:on,posts:on' && T3.filter((t) => t.k === 'emails' || t.k === 'posts').every((t) => t.go === true && t.view === true && !('href' in t)), 'homeapp emails on + posts on: the apps account’s two tiles are normal tiles that open view only (go, no link of their own)'); }
+    { const AT3 = await tiles(ha); ok(ks(AT3) === 'desk,qr,numbers,emails:on,posts:on' && AT3.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT3.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/' && !AT3.find((t) => t.k === 'posts').go, 'the admin’s tiles open the apps at their own sign-ins, as before'); }
+    ok(ks(await tiles(hs)) === 'desk' && ks(await tiles(hx)) === 'desk', 'a seller and an expo account without the apps: still no tiles for them');
+    const g1 = await ht('homego', { app: 'emails' });
+    ok(g1.ok && g1.url === 'https://traverseplatforms.com/outbox-092b0f/auto/api.php?action=handoff' && g1.ttl === 60 && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(g1.h), 'homego emails: a handoff for the automations app');
+    { const [p, sig] = g1.h.split('.'), P = JSON.parse(Buffer.from(p, 'base64url').toString()), key = readFileSync(KF, 'utf8').trim(), now = Math.floor(Date.now() / 1000);
+      ok(P.v === 1 && P.app === 'emails' && P.name === 'Tyler Test' && P.role === 'viewer' && P.scope === 'peak' && P.exp - P.iat === 60 && Math.abs(P.iat - now) < 5 && /^[a-f0-9]{32}$/.test(P.n) && Object.keys(P).sort().join() === 'app,exp,iat,n,name,role,scope,v', 'the handoff: the person, the app, viewer on Peak, 60 seconds, a one-use number; nothing else');
+      ok(crypto.createHmac('sha256', key).update('peak-handoff|' + p).digest('base64url') === sig, 'signed with the key only the server holds');
+      ok((statSync(KF).mode & 0o777) === 0o600 && (statSync(dirname(KF)).mode & 0o777) === 0o700 && key.length === 64, 'the key: made on first use, 64 characters, 0600 in a 0700 folder'); }
+    const g2 = await ht('homego', { app: 'posts' }); ok(g2.ok && g2.url === 'https://traverseplatforms.com/posts-ab8c57/api/cal.php?action=handoff' && JSON.parse(Buffer.from(g2.h.split('.')[0], 'base64url').toString()).app === 'posts' && g2.h !== g1.h, 'homego posts: a handoff for the post calendar, a new one each time');
+    ok((await ha('homego', { app: 'posts' }))._status === 403 && (await hs('homego', { app: 'posts' }))._status === 403 && (await hx('homego', { app: 'emails' }))._status === 403, 'no handoff for an admin (own sign-ins), a seller or an expo account without the app');
+    ok((await ht('homego', { app: 'desk' }))._status === 404 && (await ht('homego', { app: 'qr' }))._status === 404 && (await ht('homego'))._status === 405 && (await ht('homego', { app: 'emails' }, false))._status === 400, 'homego: only emails or posts, only a POST from the page (the X-Desk header)');
+    ok((await client()('homego', { app: 'emails' }))._status === 401, 'homego signed out: 401');
+    { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Tyler Test', 'homego'], { input: '{"app":"emails"}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
+      ok(code !== 0 && !/"h":/.test(out), 'php desk.php as "Tyler Test" homego (J.A.R.V.I.S.): no handoff'); }
+    php(['setapps', 'Tyler Test', 'qr,numbers,posts']); ok((await ht('homego', { app: 'emails' }))._status === 403 && ks(await tiles(ht)) === 'qr,numbers,posts:on', 'setapps without emails: no Member emails tile and no handoff for it');
+    php(['setapps', 'Tyler Test', 'qr,numbers,emails,posts']);
+    ok((await ht('data'))._status === 403 && (await ht('inbox'))._status === 403 && !(await tiles(ht)).some((t) => t.k === 'desk'), 'the apps account still has no desk with the apps on (data and Inbox 403, no desk tile)');
+    { const L = readFileSync(join(LD, 'home-go.log'), 'utf8'); ok(/"by":"Tyler Test"/.test(L) && /"app":"emails"/.test(L) && !L.includes(g1.h.split('.')[1]), 'each handoff is logged (who, which app, when), never the handoff itself'); }
+    php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
+    ok((await ht('homego', { app: 'posts' }))._status === 403 && ks(await tiles(ht)) === 'qr,numbers,emails:off,posts:off', 'homeapp off again: Coming soon, no handoff');
 
     /* the page */
     const W2 = async (w, h, m) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: m ? 2 : 1, mobile: m });
@@ -5231,6 +5258,15 @@ try {
     ok(await js(`!document.querySelector('.shead')&&!document.querySelector('.jv-fab,#jvfab')`), 'the desk page, the Peak apps account: sent to its home screen (no desk, no chat)');
     await js(`document.querySelector('[data-app="numbers"]').click()`); await waitFor(`location.pathname==='/numbers/'&&!!document.querySelector('.mrow')`, 'its numbers');
     ok(true, 'the Peak apps account opens Peak numbers from its tile');
+    /* 5 Dec night: the two apps on, view only: normal tiles reading "View only"; a tap posts a fresh handoff to the app (caught here, never sent) */
+    php(['homeapp', 'emails', 'on']); php(['homeapp', 'posts', 'on']);
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.tile [data-line]')`, 'home with the apps on');
+    ok(await jsUntil(`[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')).join(',')==='qr,numbers,emails,posts'&&!document.querySelector('.tile.soon')&&document.querySelector('[data-line="emails"]').textContent==='View only'&&document.querySelector('[data-line="posts"]').textContent==='View only'&&document.querySelector('a.tile[data-app="emails"]').getAttribute('data-go')==='1'`), 'apps on: no Coming soon; Member emails & texts and Posts are normal tiles reading “View only”');
+    await shot('home-apps-viewonly-phone-dark.png');
+    await js(`(()=>{window.__sub=null;HTMLFormElement.prototype.submit=function(){var i=this.querySelector('input[name=h]');window.__sub={a:this.action,m:this.method,h:i?i.value:''}};document.querySelector('[data-app="posts"]').click();return 1})()`);
+    await waitFor(`!!window.__sub`, 'the Posts tile posts a handoff');
+    ok(await js(`(()=>{const s=window.__sub;return s.a==='https://traverseplatforms.com/posts-ab8c57/api/cal.php?action=handoff'&&s.m==='post'&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.h)&&location.pathname==='/home/'&&!/[?&]h=/.test(location.href)})()`), 'a tap on Posts: a form POST of a fresh handoff to the post calendar (never in the address)');
+    php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
     await W2(1366, 900, false); await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply&&window.__lookApply();1`);
   } catch (e) { failN++; console.log('  FAIL the home screen facelift threw: ' + e.stack); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));

@@ -128,6 +128,7 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
       return ['Members, courts, Google, ads'];
     }
     if (t.on === false) return ['Coming soon'];
+    if (t.view) return ['View only'];   /* 5 Dec night: opened view only, straight in (go) */
     return ['Opens its own sign-in'];
   }
   function tileOf(t) {
@@ -136,10 +137,27 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
     var off = t.on === false, a = el(href ? 'a' : 'div', 'tile' + (off ? ' soon' : ''));
     if (href) a.href = href; a.setAttribute('data-app', t.k); a.setAttribute('role', 'listitem');
     if (off) a.title = href ? 'Not in use yet: only admins can open it' : 'Not in use yet';
+    if (t.go && !off) { a = el('a', 'tile'); a.href = '#'; a.setAttribute('data-app', t.k); a.setAttribute('data-go', '1'); a.setAttribute('role', 'listitem'); a.addEventListener('click', function (e) { e.preventDefault(); go(t.k, a); }); }
     var ic = el('span', 'ic'); ic.innerHTML = IC[t.k] || ''; ic.setAttribute('aria-hidden', 'true'); a.appendChild(ic);
     a.appendChild(el('b', 'nm', name));
     var L = line(t), d = el('span', 'd' + (L[1] ? ' hot' : ''), L[0]); d.setAttribute('data-line', t.k); a.appendChild(d);
     return a;
+  }
+  /* View only in Member emails & texts and Posts (5 Dec night, Matthew: "let them have view and read only access to the post and emails"):
+     the desk makes a one-use handoff for the person signed in here (60 seconds), and it is posted straight to the app (never in the address),
+     which signs them in there, view only */
+  var going = false;
+  function go(k, a) {
+    if (going) return; going = true; a.setAttribute('aria-busy', 'true');
+    var done = function (m) { going = false; a.removeAttribute('aria-busy'); if (m) { var d = a.querySelector('[data-line]'); if (d) d.textContent = m; } };
+    fetch(API + '?action=homego', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Desk': '1' }, body: JSON.stringify({ app: k }) })
+      .then(function (r) { if (r.status === 401) { location.replace('../?to=home'); return null; } return r.json(); })
+      .then(function (j) {
+        if (!j) return; if (!j.ok || !j.url || !j.h) { done(j.error || 'Couldn’t open it. Try again.'); return; }
+        var f = document.createElement('form'); f.method = 'POST'; f.action = j.url; f.style.display = 'none';
+        var i = document.createElement('input'); i.type = 'hidden'; i.name = 'h'; i.value = j.h; f.appendChild(i); document.body.appendChild(f);
+        setTimeout(function () { done(); }, 4000); f.submit();
+      }).catch(function () { done('No connection. Try again.'); });
   }
   function draw(me) {
     $('hello').textContent = 'Hi, ' + (String(me.name || '').trim().split(' ')[0] || 'there');
