@@ -12,7 +12,7 @@
  * in the desk's data) it opens for the people with it in their apps list: VIEW ONLY since 5 Dec night (Matthew: "remove the coming soon, let
  * them have view and read only access to the post and emails"), through a one-use handoff (homeGo, below); an admin's tile opens the app at
  * its own sign-in as before.
- * The summary card on top (homeSummary, the same for everyone): paying members, dues this week and Google reviews to reply to, from Peak
+ * The summary card on top (homeSummary, the same for everyone): paying members, dues this week and Google reviews waiting for a reply, from Peak
  * numbers (numbers.json); a figure it can't have is left out, never 0.
  *
  * The QR maker's actions (qr-lib.php holds the data): qrlist, qrone (GET); qrnew, qredit, qrpause, qrresume, qrremove, qrback, qrfrom
@@ -26,7 +26,7 @@ require_once __DIR__ . '/qr-lib.php';
 
 const APPS_ROLE = 'apps';   /* the Peak apps account: home screen and apps, no sponsor desk (5 Dec evening) */
 const APPS_KNOWN = ['qr', 'numbers', 'emails', 'posts'];   /* numbers: Peak numbers (5 Dec, desk-numbers.php) */
-const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/'];
+const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/?from=peak'];
 const QR_ACTIONS = ['qrlist', 'qrone', 'qrimg', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom', 'qrstyle'];
 /* a code's look (5 Dec later, Matthew: "Are we able to get the QR images like it has on QRCG"): the dots, the corner markers, their colours,
    the Peak mountain and the words under it. Peak style (round dots, square corners, the mountain) is what Make our version falls back on. */
@@ -108,7 +108,9 @@ function homeTiles(string $me, string $role): array {
 }
 /* ---- the summary card on the home screen (5 Dec evening, Matthew: "use cammies and tylers design for everyone"): the same three figures for
    every account, from Peak numbers (numbers.json, aggregates only): paying members and dues collected in the last 7 days (CourtReserve), and
-   Google reviews to reply to (the new reviews of the last 7 days Google has, less those Peak replied to). Each with its own "as of" day; a
+   Google reviews waiting for a reply: the whole backlog, every review Google lists that Peak hasn't replied to (row rUnreplied, read again
+   each night, so it drops as Peak replies; 5 Dec, Matthew: not just this week's new ones). Before that row exists it falls back to the new
+   reviews of the last 7 days less those Peak replied to. Each with its own "as of" day; a
    figure that can't be had is null (the page leaves it out, never 0), and with none of the three the page hides the card. ---- */
 function homeSummary(): array {
     $o = ['members' => null, 'dues' => null, 'reviews' => null];
@@ -121,7 +123,8 @@ function homeSummary(): array {
             $asOf = (string) ($s['asOf'] ?? '');
             if (isset($rows['payingDues']) && ($v = $last($rows['payingDues'])) !== null) $o['members'] = ['n' => $v, 'asOf' => $asOf];
             if (($dk = isset($rows['duesFee']) ? 'duesFee' : (isset($rows['duesCollected']) ? 'duesCollected' : '')) !== '' && ($v = $last($rows[$dk])) !== null) $o['dues'] = ['n' => $v, 'asOf' => $asOf];
-            if (isset($rows['rNew'], $rows['rReplied']) && ($a = $last($rows['rNew'])) !== null && ($b = $last($rows['rReplied'])) !== null)
+            if (isset($rows['rUnreplied']) && ($v = $last($rows['rUnreplied'])) !== null) $o['reviews'] = ['n' => max(0, (int) $v), 'asOf' => (string) ($rows['rUnreplied']['asOf'] ?? $asOf)];
+            elseif (isset($rows['rNew'], $rows['rReplied']) && ($a = $last($rows['rNew'])) !== null && ($b = $last($rows['rReplied'])) !== null)
                 $o['reviews'] = ['n' => max(0, (int) $a - (int) $b), 'asOf' => (string) ($rows['rNew']['asOf'] ?? $asOf)];
         }
     } catch (Throwable $e) { error_log('peak home summary: ' . $e->getMessage()); }

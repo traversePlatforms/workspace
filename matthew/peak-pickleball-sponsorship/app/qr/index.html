@@ -285,7 +285,7 @@ table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days t
     var er = el('div', 'err'); f.appendChild(er);
     var acts = el('div', 'acts'), go = el('button', 'btn', c ? 'Save' : 'Make the code'); go.type = 'submit'; var no = el('button', 'btn ghost', 'Cancel'); no.type = 'button';
     acts.appendChild(go); acts.appendChild(no); f.appendChild(acts);
-    no.addEventListener('click', function () { sh.remove(); }); sh.addEventListener('click', function (e) { if (e.target === sh) sh.remove(); });
+    no.addEventListener('click', function () { sh.remove(); });
     f.addEventListener('submit', function (e) {
       e.preventDefault(); er.textContent = '';
       if (!ti.value.trim()) { er.textContent = 'Give the code a name, so you can find it later.'; ti.focus(); return; }

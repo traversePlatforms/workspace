@@ -1198,7 +1198,7 @@ console.log('view only and the Peak handoff (2026-12-05)');
   ok(!bad.length && sesN() === s0, 'a bad handoff opens nothing (403, no sign-in): tampered, another key, expired, too long, role client/admin, scope sixfold, app emails, no name, empty, junk' + (bad.length ? ' NOT: ' + bad.join(', ') : ''));
   ok((await hand('', 'GET')).status === 405, 'a handoff only comes as a form POST (GET: 405)');
   const H1 = tok(), g1 = await hand(H1);
-  ok(g1.status === 303 && g1.loc === '/' + PUB + '/' && g1.cookie.startsWith('postcal='), 'a good handoff: signed in, straight to the calendar (303)');
+  ok(g1.status === 303 && g1.loc === '/' + PUB + '/?from=peak' && g1.cookie.startsWith('postcal='), 'a good handoff: signed in, straight to the calendar (303)');
   const g2 = await hand(H1); ok(g2.status === 403 && !g2.cookie && /already used/.test(g2.text), 'the same handoff again: refused (used once)');
   { const ss = Object.values(JSON.parse(readFileSync(join(DATA, 'sessions.json'), 'utf8'))).filter((s) => s.handoff); ok(ss.length === 1 && ss[0].role === 'viewer' && JSON.stringify(ss[0].clients) === '["peak"]' && ss[0].name === 'Tyler Test' && !ss[0].acct, 'the session: viewer, Peak only, the person\'s name'); }
   const vcall = async (action, body, query = '') => { const o = { method: body ? 'POST' : 'GET', headers: { Cookie: g1.cookie } }; if (body instanceof FormData) { o.body = body; o.headers['X-PC'] = '1'; } else if (body) { o.body = JSON.stringify(body); o.headers['Content-Type'] = 'application/json'; o.headers['X-PC'] = '1'; }

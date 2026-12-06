@@ -38,7 +38,7 @@ if ($action === 'handoff') {
         $ses[hash('sha256', $tok)] = ['name' => $name, 'role' => 'viewer', 'clients' => [PC_HANDOFF_CLIENT], 'at' => $now, 'handoff' => 'peak-home']; }, 0600);
     setcookie('postcal', $tok, ['expires' => $now + PC_HANDOFF_HOURS * 3600, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
     pcEvent(['t' => 'signin', 'by' => $name, 'what' => 'view only, from the Peak home screen']);
-    header('Cache-Control: no-store'); header('Location: ' . $cookiePath, true, 303); exit;
+    header('Cache-Control: no-store'); header('Location: ' . $cookiePath . '?from=peak', true, 303); exit;   /* ?from=peak: the page shows its Peak home link (5 Dec 2026) */
 }
 $body = $isPost && !$multipart ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : ($multipart ? $_POST : []);
 if ($isPost && ($_SERVER['HTTP_X_PC'] ?? '') !== '1') fail('Bad request.');

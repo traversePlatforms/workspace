@@ -23,6 +23,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}a{
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--flag);outline-offset:2px}
 .bar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:10px 16px;padding-top:max(10px,env(safe-area-inset-top))}
 .brand{font-weight:800}.brand small{display:block;font-weight:500;color:var(--soft);font-size:12px}
+.pkhome{margin-left:auto;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;color:var(--accent);text-decoration:none;white-space:nowrap}.pkhome[hidden]{display:none}.pkhome+.picker{margin-left:0}
 .picker{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-weight:700;max-width:60vw}
 .picker span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
@@ -128,7 +129,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
   <form id="sf"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" aria-label="Sign-in code"><div class="err" id="serr"></div><button class="btn flag wide" style="margin-top:10px">Sign in</button></form>
 </div>
 <div id="app" hidden>
-  <div class="bar"><div class="brand">Post calendar<small id="who"></small></div><button class="picker" id="pick" aria-haspopup="true"><i class="dot" id="pdot"></i><span id="pname">Clients</span> &#9662;</button></div>
+  <div class="bar"><div class="brand">Post calendar<small id="who"></small></div><a id="pkhome" class="pkhome" href="https://traverseplatforms.com/peak-desk-28d38d/home/" hidden>&#8249; Peak home</a><button class="picker" id="pick" aria-haspopup="true"><i class="dot" id="pdot"></i><span id="pname">Clients</span> &#9662;</button></div>
   <main id="main"></main>
 </div>
 <div id="sheet" class="sheet" hidden></div>
@@ -232,8 +233,10 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     if ((s.client || '') !== (D.client || '')) { store('postcal.client', s.client || 'all'); load(s.client || '').catch(function () {}); }
     else if (!s.post && !s.sheet) load(D.client || '').catch(function () {});
   });
+  /* 5 Dec 2026: a way back to the Peak home screen, only for people who came from it (the handoff lands on ?from=peak, the home tile for Matthew carries it too) and only while the Peak client is showing: no other client sees it */
+  var fromPeak = false; try { if (/[?&]from=peak(&|$)/.test(location.search)) sessionStorage.setItem('pc.fromPeak', '1'); fromPeak = sessionStorage.getItem('pc.fromPeak') === '1'; } catch (e) {}
   function render() {
-    var c = cur(); clientCss(c);
+    var c = cur(); clientCss(c); $('pkhome').hidden = !(fromPeak && c && c.id === 'peak');
     $('pdot').style.background = c ? c.color : 'transparent'; $('pname').textContent = c ? c.name : 'All clients';
     if (!c) return renderOverview();
     renderClient(c);

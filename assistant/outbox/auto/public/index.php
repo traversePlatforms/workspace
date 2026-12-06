@@ -19,7 +19,8 @@ $v = substr(md5((string) @filemtime(__DIR__ . '/app.js') . (string) @filemtime(_
   <a class="logo" href="../"><i aria-hidden="true"></i>Outbox</a>
   <label class="ws" title="Client workspace"><small>Workspace</small><select id="wsel" class="wsel" aria-label="Workspace"></select></label>
   <span class="hsp"></span>
-  <a class="backob" href="../" aria-label="Back to Outbox">&larr;<span class="lg"> Back to</span> Outbox</a>
+  <a class="backob pk" id="pkhome" href="https://traverseplatforms.com/peak-desk-28d38d/home/" aria-label="Back to the Peak home screen" hidden>&lsaquo; Peak<span class="lg"> home</span></a>
+  <a class="backob" id="obback" href="../" aria-label="Back to Outbox">&larr;<span class="lg"> Back to</span> Outbox</a>
   <span class="thm" role="group" aria-label="Theme"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></span>
   <span class="who" id="who"></span>
 </header>
