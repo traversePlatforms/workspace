@@ -67,6 +67,16 @@ if ($cmd === 'followup') {
         $r = pmFollowLoad($in, pmClean($in['by'] ?? 'command line', 60) ?: 'command line'); if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(1); }
         echo "loaded (PAUSED until Matthew presses Start)\n", pmFollowShow(false); exit(0);
     }
+    /* 6 Dec 2026 (Matthew: "can u just start the outbox commands u have my permission"): J.A.R.V.I.S. presses Start on the FOLLOW-UP list only,
+       as Matthew, with his words for it: `php cron.php followup start --go "<his words>"`. The same checks as the button (pmStartBlocks); the
+       words are kept on the start row. Never the first-email lists. */
+    if ($sub === 'start') {
+        $gi = array_search('--go', $argv, true); $go = $gi !== false ? trim((string) ($argv[$gi + 1] ?? '')) : '';
+        if (mb_strlen($go) < 8) { fwrite(STDERR, "give Matthew's words for this start: --go \"...\"\n"); exit(1); }
+        $S = pmState(); $b = pmStartBlocks($S, PM_FOLLOW); if ($b) { fwrite(STDERR, 'Not started: ' . implode(' ', $b) . "\n"); exit(1); }
+        if ($S['lists'][PM_FOLLOW]['status'] !== 'running') pmLog(['t' => 'start', 'l' => PM_FOLLOW, 'by' => 'Matthew Sharpe', 'via' => 'J.A.R.V.I.S.', 'go' => mb_substr($go, 0, 300)]);
+        echo "started: the follow-up is running\n", pmFollowShow(false); exit(0);
+    }
     echo pmFollowShow(($argv[3] ?? '') === 'look' && pmConn()['connected']); exit(0);
 }
 if ($cmd === 'run') exit(pmCronRun());
