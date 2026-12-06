@@ -276,6 +276,7 @@ button.kpi:hover{border-color:var(--c,var(--acc))}
 .strip .sr .tch{white-space:normal;flex:0 1 auto;min-width:0;overflow-wrap:anywhere}   /* 25 Nov: a long touch name on the card ("They replied by email (automatic)") wraps instead of being cut off on a phone */
 .bempty{color:var(--soft);font-size:13px;padding:6px 4px}
 .sheet-bg{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:40;display:flex;align-items:flex-start;justify-content:center;padding:5vh 12px;overflow:auto}
+.sheetask{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:6px 0 10px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:color-mix(in srgb,var(--acc) 10%,var(--card));font-weight:600}.sheetask span{flex:1 1 180px}
 .sheet{background:var(--card);border:1px solid var(--line);border-radius:14px;max-width:520px;width:100%;padding:18px}.sheet h2{margin:0 0 10px;font-size:19px}
 .sheet label.lab,.lab{font-size:12.5px;color:var(--soft);font-weight:650;display:block}
 .todo{display:flex;gap:8px;align-items:center;padding:4px 0;font-size:14px}.todo.done span{text-decoration:line-through;color:var(--soft)}.todo input{width:auto}.todo span{flex:1}
@@ -776,7 +777,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-06.1';
+  var BUILD = '2026-12-06.2';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -3220,7 +3221,19 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var bg = el('div', 'sheet-bg'), s = el('div', 'sheet'), x = el('button', 'lnk close', 'Close ×'); x.type = 'button';
     /* 5 Dec (Matthew: "you can click off and it auto closes it. Dont make that happen"): a click outside no longer closes a sheet, so a
        stray click can't lose a half-written proposal or form. Only Close × closes it. */
-    var close = function () { bg.remove(); }; x.addEventListener('click', close);
+    /* 6 Dec (Matthew: "add the are you sure check on the proposal close"): once something has been typed or changed in a sheet, Close ×
+       asks first (Keep editing / Close anyway). A save still closes it straight away (sh.close). */
+    var close = function () { bg.remove(); }, dirty = false, ask = null;
+    var mark = function (e) { if (e.isTrusted) dirty = true; }; s.addEventListener('input', mark); s.addEventListener('change', mark);
+    x.addEventListener('click', function () {
+      if (!dirty) return close();
+      if (ask) { ask.querySelector('button').focus(); return; }
+      ask = el('div', 'sheetask'); ask.setAttribute('role', 'alert');
+      ask.appendChild(el('span', null, 'Close and lose what you typed?'));
+      var keep = el('button', 'btn small', 'Keep editing'), go = el('button', 'btn small ghost', 'Close anyway'); keep.type = go.type = 'button';
+      keep.addEventListener('click', function () { ask.remove(); ask = null; x.focus(); }); go.addEventListener('click', close);
+      ask.appendChild(keep); ask.appendChild(go); x.insertAdjacentElement('afterend', ask); keep.focus();
+    });
     s.appendChild(x); s.appendChild(el('h2', null, title)); bg.appendChild(s); document.body.appendChild(bg); return { box: s, close: close };
   }
   /* what a sponsor bought; with no company given it adds a new sponsor in one step (2026-10-24) */

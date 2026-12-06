@@ -3342,7 +3342,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-06.1' && old !== pg, 'the build stamp is 2026-12-06.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-06.2' && old !== pg, 'the build stamp is 2026-12-06.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4131,6 +4131,20 @@ try {
     ok(await js(`(()=>{const p=document.querySelector('.detail .propsec'),b=p&&p.querySelector('[data-act="dealnew"]');return !!b&&b.textContent==='+ Make a proposal'&&b.getBoundingClientRect().height<=48&&!p.querySelector('.dealblk')&&p.querySelectorAll('button').length===1})()`), 'a card with no proposal: one small + Make a proposal');
     await click('.detail [data-act="dealnew"]', 400);
     ok(await js(`/^Make a proposal: /.test(document.querySelector('.sheet.dealb h2').textContent)`), 'the builder says Make a proposal: <company>');
+    /* 6 Dec (Matthew: "add the are you sure check on the proposal close"): untouched, Close × closes at once; once something is typed, it asks */
+    { const askN = `document.querySelectorAll('.sheet.dealb .sheetask').length`;
+      await js(`(()=>{const i=[...document.querySelectorAll('.sheet.dealb input, .sheet.dealb textarea')].find(e=>e.offsetParent&&e.type!=='checkbox'&&e.type!=='radio');if(i)i.focus();return !!i})()`);
+      await send('Input.insertText', { text: '7' }); await sleep(100);
+      await js(`document.querySelector('.sheet.dealb .close').click()`); await sleep(150);
+      ok(await js(`!!document.querySelector('.sheet.dealb')&&${askN}===1&&/Close and lose what you typed\?/.test(document.querySelector('.sheetask').textContent)&&document.activeElement.textContent==='Keep editing'`), 'Close × after typing asks "Close and lose what you typed?" and keeps the proposal open');
+      await clickText('.sheetask button', '/^Keep editing$/', 150);
+      ok(await js(`!!document.querySelector('.sheet.dealb')&&${askN}===0`), 'Keep editing: the question goes, the proposal stays as it was');
+      await js(`document.querySelector('.sheet.dealb .close').click()`); await sleep(150); await clickText('.sheetask button', '/^Close anyway$/', 200);
+      ok(await js(`!document.querySelector('.sheet.dealb')&&!document.querySelector('.sheet-bg')`), 'Close anyway closes it');
+      await click('.detail [data-act="dealnew"]', 400);
+      await js(`document.querySelector('.sheet.dealb .close').click()`); await sleep(150);
+      ok(await js(`!document.querySelector('.sheet.dealb')`), 'nothing typed: Close × closes at once, no question');
+      await click('.detail [data-act="dealnew"]', 400); }
     /* 30 Nov evening (Matthew: "lets simplify how building a deal functions for brandon"): three short steps, tiles to tap, the rest one tap away */
     const SB = '.sheet.dealb', vis = (s) => `(()=>{const e=document.querySelector(${JSON.stringify(s)});return !!e&&!!e.offsetParent})()`;
     const needs = `[...document.querySelectorAll('.sheet.dealb .dneed')].filter(e=>!e.hidden&&e.offsetParent).map(e=>e.textContent)`;
