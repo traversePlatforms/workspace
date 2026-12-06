@@ -59,6 +59,23 @@ C.forEach((r) => {
 });
 orgs.forEach((o) => o.contacts.sort((a, b) => (b.best ? 1 : 0) - (a.best ? 1 : 0)));   /* the best route first */
 
+/* 6 Dec 2026 (Matthew: Nneka is expo only, "get her some more options of people to call. farmers market coordinators ... add them to nnekas
+   expo list"): farmers markets within about 60 miles, pitched as an indoor winter, holiday or bad-weather market. One row per market in
+   farmers-markets-2026-12.csv, its contact on the same row (only the market's own site, its own social page or an official listing). */
+const F = csv(fs.readFileSync(path.join(SRC, 'farmers-markets-2026-12.csv'), 'utf8'));
+F.forEach((r) => {
+  const srcs = urls(r['source URL(s)']);
+  const o = {
+    id: idOf(r.organisation), pri: +r.priority || 3, cat: 'Farmers markets', name: r.organisation, events: r['markets run'], venue: r['current location'],
+    size: '', last: r['season and days'], why: r['why Peak'], site: srcs[0] || '', route: r['other route'], srcs, checked: r['source date'],
+    town: r.town, contacts: [{ best: true, name: r['contact name'], role: r.role, email: r['business email'], estat: r['business email'] ? 'published' : '',
+      phone: r['business phone'], other: r['other route'], srcs, sdate: r['source date'], conf: r.confidence, notes: r.notes }]
+  };
+  if (byName[o.name]) throw new Error('two rows for ' + o.name);
+  byName[o.name] = o; orgs.push(o);
+});
+orgs.sort((a, b) => a.pri - b.pri);   /* stable: within a priority the order each list was written in */
+
 /* the README's questions for Peak and the competing venues, as written there */
 const md = fs.readFileSync(path.join(SRC, 'README.md'), 'utf8').replace(/\r\n/g, '\n');
 const section = (title) => { const i = md.indexOf('\n## ' + title); if (i < 0) throw new Error('README has no section ' + title); const rest = md.slice(i + 4 + title.length); const j = rest.search(/\n## /); return j < 0 ? rest : rest.slice(0, j); };
@@ -71,11 +88,11 @@ const venues = vsec.split('\n').filter((l) => l.startsWith('|')).slice(2).map((l
 
 const seed = {
   built: new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' }),   /* Colorado's date, like the desk */
-  from: 'venue-rental-2026-11: prospects.csv (checked 12 Nov 2026), contacts.csv (13 Nov 2026), README.md',
+  from: 'venue-rental-2026-11: prospects.csv (checked 12 Nov 2026), contacts.csv (13 Nov 2026), farmers-markets-2026-12.csv (6 Dec 2026), README.md',
   orgs, questions: qs, venues, venueNote: vnote
 };
 const nC = orgs.reduce((n, o) => n + o.contacts.length, 0);
-if (orgs.length !== 64 || nC !== 80 || qs.length !== 10 || venues.length < 8) throw new Error(`unexpected counts: ${orgs.length} orgs, ${nC} contacts, ${qs.length} questions, ${venues.length} venues`);
+if (orgs.length !== 64 + F.length || F.length !== 16 || nC !== 80 + F.length || qs.length !== 10 || venues.length < 8) throw new Error(`unexpected counts: ${orgs.length} orgs, ${nC} contacts, ${qs.length} questions, ${venues.length} venues`);
 if (new Set(orgs.map((o) => o.id)).size !== orgs.length) throw new Error('two organisations share an id');
 const json = JSON.stringify(seed);
 fs.writeFileSync(path.join(ROOT, 'data', 'expo-seed.json'), json);
