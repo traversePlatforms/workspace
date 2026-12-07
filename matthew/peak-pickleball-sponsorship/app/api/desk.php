@@ -498,7 +498,7 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, $INBOX, true)) foreach ([(string) ($_GET['iid'] ?? ''), (string) ($body['iid'] ?? '')] as $giid) if ($giid !== '' && !inSees($giid, $ME)) fail('No such email.', 404);   /* both: the saves act on the body's id (29 Nov review) */
     $MY = ['myleads', 'mytoin', 'myback', 'myoutcome'];
     if (in_array($action, $MY, true)) {
-        if (!inIsOwner($ME)) fail('My leads is Matthew’s own.', 403);
+        if (!inIsTeam($ME)) fail('My leads is Matthew’s and Claire’s.', 403);
         if ($action === 'myleads') return inMyList((string) ($_GET['f'] ?? 'open'), $ME);
         if (!$isPost) fail('POST required', 405);
         $iid = (string) ($body['iid'] ?? '');
@@ -764,7 +764,7 @@ function dataOut(string $ME, string $ROLE): array {
     /* the Inbox's counts for the tab, and my alerts (2026-11-20) */
     if (in_array($ROLE, ['admin', 'seller', 'expo'], true)) $base['inbox'] = inCountsFor($ROLE);   /* expo: its own expo emails' counts (4 Dec) */
     /* My leads (2026-11-24): Matthew's own login only; everyone else's cards never show his My-leads emails */
-    $P = null; if (inIsOwner($ME)) $base['myleads'] = inMyCounts(); else $P = inPrivate();
+    $P = null; if (inIsTeam($ME)) $base['myleads'] = inMyCounts(); else $P = inPrivate();   /* 7 Dec: Matthew and Claire */
     $base['alerts'] = alOut($ME);
     /* who Peak's emails go out as (2026-11-19): set in Outbox, shown here read only */
     $mb = tmMailbox(); $base['sendFrom'] = ['email' => $mb['email'] ?: TM_ORGANIZER, 'name' => $mb['name'] ?: TM_FROM_NAME, 'shared' => (bool) ($mb['shared'] ?? false), 'warn' => (string) ($mb['warn'] ?? ''), 'ready' => (bool) $mb['ok']];
@@ -787,7 +787,7 @@ function dataOut(string $ME, string $ROLE): array {
     /* Hiring (2026-12-01): the candidates and interviews, only for the people hrPeople() names (Matthew, Brandon, Cai); nobody else gets any of it */
     if (hrMay($ME, $ROLE)) $base['hiring'] = hrOut($ME);
     /* Suggested (2026-12-04): how many finds wait for review, for Claire's accounts and the admins only (the list itself comes with sglist) */
-    if (sgMay($ROLE) && adsSees($ME, $ROLE)) $base['suggest'] = ['n' => sgPending(sgRead())];
+    if (sgMay($ROLE, $ME) && adsSees($ME, $ROLE)) $base['suggest'] = ['n' => sgPending(sgRead())];
     /* Local advertisers private (4 Dec): who sees them; the switch for Matthew's own login */
     $at = adsTeam(); $base['ads'] = ['see' => adsSees($ME, $ROLE), 'on' => $at['on']] + (inIsOwner($ME) && !defined('DESK_VIA') ? ['mine' => true, 'by' => $at['by'], 'at' => $at['at'], 'who' => $at['who'], 'people' => adsPeople()] : []);
     return $base + ['sponsor' => $S, 'expo' => $X];

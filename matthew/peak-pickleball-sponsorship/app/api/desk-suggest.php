@@ -32,7 +32,8 @@ const SG_LK_WAIT = 180;   /* seconds a look-up may run before it counts as "foun
 /* a general business address (info@, office@, events@ ...); anything else on a site may be a person's, and is left out */
 const SG_ROLE_MAIL = '/^(info|information|hello|hi|hey|contact|contactus|office|admin|sales|marketing|events?|sponsors?|sponsorships?|community|team|support|service|services|customerservice|customercare|care|help|inquiry|inquiries|enquiry|enquiries|general|mail|frontdesk|front\.desk|reception|booking|bookings|book|reservations?|orders?|store|shop|media|press|pr|donate|donations|giving|partners?|partnerships?|careers|jobs|hr|accounting|billing|appointments?|schedule|scheduling|requests?|quotes?|estimates?|questions|connect|getintouch|social|management|studio|clinic|desk|news|outreach|hola|welcome|staff|feedback|customers?)([._-][a-z0-9._-]+|\d+)?$/';
 
-function sgMay(string $role): bool { return in_array($role, ['research', 'outreach', 'admin'], true); }
+/* 7 Dec (Matthew: "her and I should be the only people to see the suggested hot leads as they come in"): Matthew and Claire, by name */
+function sgMay(string $role, string $me = ''): bool { return function_exists('inIsTeam') ? inIsTeam($me) : strcasecmp(trim($me), 'Matthew Sharpe') === 0; }
 function sgRead(): array { $s = jread('suggest.json', []); return ['items' => is_array($s['items'] ?? null) ? $s['items'] : [], 'no' => is_array($s['no'] ?? null) ? $s['no'] : []]; }
 function sgKeys(string $name, string $site): array { $o = []; $n = normName($name); if ($n !== '') $o[] = 'n:' . $n; $h = normSite($site); if ($h !== '') $o[] = 's:' . $h; return $o; }
 /* the queue's own lock (a finder's batch and a tap never cross); taken inside the desk's lock when both are needed, never the other way */
@@ -174,7 +175,7 @@ function sgLkNote(?array $lk, string $by): string {
 }
 
 function sgAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
-    if (!sgMay($ROLE)) fail('Suggested is for Claire and Matthew.', 403);
+    if (!sgMay($ROLE, $ME)) fail('Suggested is for Claire and Matthew.', 403);
     if ($action === 'sglist') {
         $S = sgRead(); $X = recs('sponsor'); $o = [];
         foreach ($S['items'] as $it) {

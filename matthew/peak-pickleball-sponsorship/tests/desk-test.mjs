@@ -3448,6 +3448,10 @@ try {
   try {
     const RS = addAccount('Ad Research', 'research'), rs = client(); await rs('signin', { code: RS });
     const OS = addAccount('Ad Outreach', 'outreach'), os = client(); await os('signin', { code: OS });
+    /* 7 Dec (Matthew: "her and I should be the only people to see the suggested hot leads"): Suggested and My leads are Matthew's and Claire's
+       by name (myleads-team.json; live it is Matthew Sharpe and Claire). Here Claire's stand-in accounts are on it; Test Admin is not. */
+    writeFileSync(join(LD, 'myleads-team.json'), JSON.stringify({ who: ['Matthew Sharpe', 'Claire', 'Ad Research', 'Ad Outreach', 'Ads Claire'] }));
+    const MSC = addAccount('Matthew Sharpe', 'admin'), msc = client(); await msc('signin', { code: MSC });
     const DAY = (n) => later(-n), base = { type: 'meta', link: 'https://www.facebook.com/ads/library/?id=123', date: DAY(2) };
     let r = await rs('adseen', { name: 'Briargate Smiles Dental', kind: 'Dentist', site: 'briargatesmiles.example', phone: '719-555-8461', email: 'info@briargatesmiles.example', ...base });
     let D = await a('data'), A = D.sponsor.recs.find((x) => x.id === r.id);
@@ -3485,7 +3489,7 @@ try {
     ok(dry.dry && dry.rows[0].queued && (await rs('sglist')).n === 2, '--dry-run files nothing');
     /* who sees it: Claire's accounts and the admins; never a seller */
     const sd = await b('data'), rd = await rs('data'), od = await os('data'), ad = await a('data');
-    ok(sd.suggest === undefined && (await b('sglist'))._status === 403 && (await b('sgkeep', { sid: auto.rows[0].sid }))._status === 403 && (await b('sglookup', { sid: auto.rows[0].sid }))._status === 403 && (await b('sgreject', { sid: auto.rows[0].sid, note: 'x' }))._status === 403 && rd.suggest.n === 2 && od.suggest.n === 2 && ad.suggest.n === 2,
+    ok(sd.suggest === undefined && (await b('sglist'))._status === 403 && (await b('sgkeep', { sid: auto.rows[0].sid }))._status === 403 && (await b('sglookup', { sid: auto.rows[0].sid }))._status === 403 && (await b('sgreject', { sid: auto.rows[0].sid, note: 'x' }))._status === 403 && rd.suggest.n === 2 && od.suggest.n === 2 && ad.suggest === undefined && (await a('sglist'))._status === 403 && (await msc('data')).suggest.n === 2 && !!od.myleads && sd.myleads === undefined && ad.myleads === undefined,
       'a seller gets no Suggested (no count, no list, no look-up, no Keep, no Reject); Claire’s research and outreach accounts and the admin do');
     let SL = await rs('sglist'); const sAR = SL.items.find((x) => /Auto Radio/.test(x.name)), sBR = SL.items.find((x) => x.name === 'Briargate Smiles Dental');
     ok(SL.ok && SL.n === 2 && sAR.seen.length === 2 && sAR.site === 'https://autoradioadv.example' && SL.items[0].sid === sAR.sid && sBR.desk && sBR.desk.id === A.id && /KRDO/.test(sBR.src), 'the list: seen in more places first, where each was seen, the website guess, and "already on the desk"');
@@ -3509,7 +3513,7 @@ try {
     ok(autoIn([{ name: 'Briargate Smiles Dental', type: 'billboard', note: 'I-25 at Briargate', date: DAY(8) }]).rows[0].why === 'on desk', 'the same sighting again: already on its card, not suggested');
     /* Reject: remembered by name and website */
     r = await os('sgreject', { sid: sAR.sid, why: 'A chain', note: 'Their marketing is run from Denver; no local contact.' });
-    const SJ = json('suggest.json'), adm = await a('sglist'), rsl = await rs('sglist');
+    const SJ = json('suggest.json'), adm = await msc('sglist'), rsl = await rs('sglist');
     ok(SJ.items[sAR.sid].note === 'Their marketing is run from Denver; no local contact.' && SJ.items[sAR.sid].reason === 'A chain' && Object.values(SJ.no).some((x) => x.note === 'Their marketing is run from Denver; no local contact.')
       && adm.rejectedList && adm.rejectedList.some((x) => x.sid === sAR.sid && x.note === 'Their marketing is run from Denver; no local contact.' && x.reason === 'A chain' && x.by === 'Ad Outreach') && rsl.rejectedList === undefined,
       'Reject with a note: kept with the rejection; the admins see it under Rejected, Claire’s list does not carry it');
@@ -3592,7 +3596,7 @@ try {
     { const r = await mp('adsteam', { who: [] }), SD3 = await b('data'); ok(r.ok && r.ads.who.length === 0 && SD3.ads.see === false && adsOf(SD3).length < ADS.length, 'untick: the seller sees them no more (only a card they worked stays theirs)'); }
     ok((await mp('adsteam', { on: true })).ads.on === true, 'Matthew opens them to the team');
     const AD1 = await a('data'), SD1 = await b('data');
-    ok(adsOf(AD1).length === ADS.length && adsOf(SD1).length === ADS.length && AD1.ads.see === true && !!AD1.suggest && (await a('note', { world: 'sponsor', id: other.id, note: 'Open again.' })).ok, 'on: everyone sees them again, as before');
+    ok(adsOf(AD1).length === ADS.length && adsOf(SD1).length === ADS.length && AD1.ads.see === true && AD1.suggest === undefined && (await a('note', { world: 'sponsor', id: other.id, note: 'Open again.' })).ok, 'on: everyone sees them again, as before');
   } catch (e) { failN++; console.log('  FAIL Local advertisers private threw: ' + e.stack); }
   writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 2 }));   /* open again for the screens, whatever happened above */
   /* ---- the screens ---- */

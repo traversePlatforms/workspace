@@ -65,7 +65,10 @@ if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__
 
 const IN_LOG = 'inbox.log';
 const IN_V = '4';                   /* bump to rebuild the table from inbox.log after a change to how rows are read (4: My leads, 2026-11-24) */
-const IN_OWNER = 'Matthew Sharpe';  /* My leads: his own login only */
+const IN_OWNER = 'Matthew Sharpe';  /* My leads: his login; a reply to his emails makes the company his */
+/* 7 Dec (Matthew: "any companies that respond claire and I should be the only people to see them and we should be the only people able to
+   reply"): My leads is his and Claire's. Both see it, answer from it and get its alerts; nobody else gets any of it. */
+const IN_TEAM = ['Matthew Sharpe', 'Claire'];
 const IN_OUTCOMES = ['Talking', 'Tour booked', 'Proposal sent', 'Signed', 'No'];
 const IN_FILE_MAX = 15 * 1048576;   /* attachments up to 15 MB download through the desk; bigger ones: open in Outlook */
 const AL_GAP = 600;                 /* an email alert at most once every 10 minutes per person */
@@ -122,8 +125,12 @@ function deskInboxIn(array $m): string {
 
 /* ---- My leads (2026-11-24): who an email answers, and where its thread is ---- */
 function inIsOwner(string $me): bool { return strcasecmp(trim($me), IN_OWNER) === 0; }
+/** Matthew or Claire: My leads (7 Dec) */
+function inTeam(): array { static $t = null; if ($t !== null) return $t; $j = jread('myleads-team.json', []); $w = array_values(array_filter(array_map('strval', (array) ($j['who'] ?? [])), fn($n) => trim($n) !== ''));
+    return $t = $w ?: IN_TEAM; }   /* myleads-team.json {"who": [...]} overrides the names (the test runs use it); Matthew is always in it */
+function inIsTeam(string $me): bool { if (inIsOwner($me)) return true; foreach (inTeam() as $n) if (strcasecmp(trim($me), $n) === 0) return true; return false; }
 /** Matthew, when an alert can reach him (his own alert settings: New Inbox mail or Replies on my companies on) */
-function inOwnerWho(): array { $p = alPrefs(IN_OWNER); return ($p['inbox'] || $p['mine']) && alReach(IN_OWNER) ? [IN_OWNER] : []; }
+function inOwnerWho(): array { $o = []; foreach (array_unique(array_merge([IN_OWNER], inTeam())) as $n) { $p = alPrefs($n); if (($p['inbox'] || $p['mine']) && alReach($n)) $o[] = $n; } return $o; }
 /** what Peak Partnerships sent, from the Peak email sender's own log (null when that log can't be read here) */
 function inSends(): ?array {
     static $c = null, $sz = -2;
@@ -150,9 +157,9 @@ function inViaOf(array $R, array $S): array {
     if (!$best) return ['k' => 'none', 'own' => 'inbox', 'how' => '', 'by' => '', 'at' => 0, 'subject' => '', 'l' => '', 'to' => '', 'set' => inNow()];
     $by = $best['k'] === 'sent' ? ($best['by'] !== '' ? $best['by'] : IN_OWNER) : $best['by'];
     /* a desk email Claire sent for Matthew (2026-11-24, desk-outreach.php) is his: for, from outreach.log by the send's ref */
-    $for = $best['k'] === 'deskmail' && !inIsOwner($best['by']) ? otForRef((string) ($best['ref'] ?? '')) : '';
+    $for = $best['k'] === 'deskmail' && !inIsTeam($best['by']) ? otForRef((string) ($best['ref'] ?? '')) : '';
     /* 30 Nov: a desk email sent automatically (by "Peak email": a signed contract's copy and the welcome package) is Matthew's, as his blasts are */
-    return ['k' => $best['k'], 'own' => $best['k'] === 'sent' || inIsOwner($best['by']) || inIsOwner($for) || ($best['k'] === 'deskmail' && $best['by'] === PE_BY) ? 'me' : 'inbox', 'how' => $how, 'by' => $by, 'at' => $best['at'], 'subject' => $best['subject'], 'l' => $best['l'], 'to' => $best['to'], 'set' => inNow()]
+    return ['k' => $best['k'], 'own' => $best['k'] === 'sent' || inIsTeam($best['by']) || inIsTeam($for) || ($best['k'] === 'deskmail' && $best['by'] === PE_BY) ? 'me' : 'inbox', 'how' => $how, 'by' => $by, 'at' => $best['at'], 'subject' => $best['subject'], 'l' => $best['l'], 'to' => $best['to'], 'set' => inNow()]
         + ($for !== '' ? ['for' => $for] : []);
 }
 /** who a desk email was sent for (2026-11-24): '' unless the outreach account (Claire) sent it on Matthew's behalf; outreach.log, read here
@@ -191,9 +198,9 @@ function inLanes(array $all): array {
                of its emails answered before My leads began, so it stayed in the Inbox) is gone; those are his too. $held is still worked out
                for the record (laneHeld) but no longer moves it. Only his own Send to the Inbox puts one in front of the others. */
             foreach ($L as $R) {
-                if (!empty($R['claim']) && !inIsOwner((string) $R['claim']['by']) && (int) $R['claim']['at'] < $rel0) $held = (string) $R['claim']['by'];
-                foreach ($R['replies'] ?? [] as $x) if (!empty($x['ok']) && !inIsOwner((string) $x['by']) && (int) $x['at'] < $rel0) $held = (string) $x['by'];
-                if (!empty($R['answered']) && !inIsOwner((string) $R['answered']['by']) && (int) $R['answered']['at'] < $rel0) $held = (string) $R['answered']['by'];
+                if (!empty($R['claim']) && !inIsTeam((string) $R['claim']['by']) && (int) $R['claim']['at'] < $rel0) $held = (string) $R['claim']['by'];
+                foreach ($R['replies'] ?? [] as $x) if (!empty($x['ok']) && !inIsTeam((string) $x['by']) && (int) $x['at'] < $rel0) $held = (string) $x['by'];
+                if (!empty($R['answered']) && !inIsTeam((string) $R['answered']['by']) && (int) $R['answered']['at'] < $rel0) $held = (string) $R['answered']['by'];
             }
             $last = $ev ? $ev[count($ev) - 1] : null; if ($last && $last['t'] === 'toin') $why = 'sent'; else $lane = 'me';
         }
@@ -203,7 +210,7 @@ function inLanes(array $all): array {
     return $o;
 }
 /** may this person see this email at all (a My-leads one: Matthew only) */
-function inSees(string $iid, string $me): bool { return inIsOwner($me) || (inLanes(inAll())[$iid]['lane'] ?? 'inbox') !== 'me'; }
+function inSees(string $iid, string $me): bool { return inIsTeam($me) || (inLanes(inAll())[$iid]['lane'] ?? 'inbox') !== 'me'; }
 /** a card's email (their words on a touch, by its mid / imid) that is one of Matthew's My leads */
 function inMailPrivate(array $mail): bool {
     $mid = (string) ($mail['mid'] ?? ''); $imid = (string) ($mail['imid'] ?? ''); if ($mid === '' && $imid === '') return false;
@@ -256,7 +263,7 @@ function inCardHide(array $R, array $P): array {
 }
 /** the desk users an email can be sent to: the sellers and admins, not Matthew, not the read-only Claude Check */
 function inPeople(): array {
-    $o = []; foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) { $n = (string) ($a['name'] ?? ''); if ($n !== '' && $n !== 'Claude Check' && !inIsOwner($n) && in_array((string) ($a['role'] ?? ''), ['admin', 'seller'], true)) $o[$n] = 1; }
+    $o = []; foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) { $n = (string) ($a['name'] ?? ''); if ($n !== '' && $n !== 'Claude Check' && !inIsTeam($n) && in_array((string) ($a['role'] ?? ''), ['admin', 'seller'], true)) $o[$n] = 1; }
     $o = array_keys($o); sort($o); return $o;
 }
 function inMs(): int { $e = inTestEnv('DESK_NOW'); return ctype_digit($e) ? (int) $e * 1000 + (int) (fmod(microtime(true), 1) * 1000) : (int) floor(microtime(true) * 1000); }
@@ -264,7 +271,7 @@ function inMs(): int { $e = inTestEnv('DESK_NOW'); return ctype_digit($e) ? (int
     email of the thread, and they are alerted) or the Inbox generally ($to '': Matthew's own claims let go, the New Inbox mail alert), with his
     note. The thread's later emails follow it there. */
 function inToInbox(string $iid, string $to, string $note, string $me): array {
-    if (!inIsOwner($me)) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
+    if (!inIsTeam($me)) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
     $note = mb_substr(trim((string) preg_replace('/[\x00-\x09\x0B-\x1F\x7F]+/u', ' ', str_replace("\r", '', $note))), 0, 600);
     if ($to !== '' && !in_array($to, inPeople(), true)) return ['ok' => false, 'error' => 'Pick someone from the desk, or the Inbox.', 'code' => 400];
     $r = withLock(function () use ($iid, $to, $note, $me) {
@@ -275,15 +282,15 @@ function inToInbox(string $iid, string $to, string $note, string $me): array {
         foreach ($L['thread'] as $x) {
             $own = null; foreach ($all as $Y) if ((string) $Y['iid'] === $x) $own = !empty($Y['cx']) ? ($Y['claim'] ?? null) : null;
             if ($to !== '') inRow(['t' => 'claim', 'iid' => $x, 'on' => true, 'by' => $to, 'set' => $me]);
-            elseif ($own && inIsOwner((string) $own['by'])) inRow(['t' => 'claim', 'iid' => $x, 'on' => false, 'by' => $me]);
+            elseif ($own && inIsTeam((string) $own['by'])) inRow(['t' => 'claim', 'iid' => $x, 'on' => false, 'by' => $me]);
         }
         return ['ok' => true, 'newest' => (string) $L['thread'][count($L['thread']) - 1]];
     });
     if (empty($r['ok'])) return $r;
     try {
         $key = 'toin:' . $iid . ':' . inMs(); $url = './#inbox/' . $r['newest'];
-        if ($to !== '') alertNew($key, 'inbox', first_name(IN_OWNER) . ' sent you an email to answer', $url, alReach($to) ? [$to] : []);
-        else alertNew($key, 'inbox', 'New email in the Inbox', $url, array_values(array_filter(alRecipients('inbox', ''), fn($n) => !inIsOwner($n))));
+        if ($to !== '') alertNew($key, 'inbox', first_name($me) . ' sent you an email to answer', $url, alReach($to) ? [$to] : []);
+        else alertNew($key, 'inbox', 'New email in the Inbox', $url, array_values(array_filter(alRecipients('inbox', ''), fn($n) => !inIsTeam($n))));
     } catch (Throwable $e) { error_log('peak desk alert: ' . $e->getMessage()); }
     return ['ok' => true, 'to' => $to];
 }
@@ -291,24 +298,24 @@ function first_name(string $n): string { return strtok($n, ' ') ?: $n; }
 /** Bring back to My leads: only while nobody other than Matthew has replied to it (or marked it answered) since it was sent; claims made
     for someone by the Send are let go */
 function inBringBack(string $iid, string $me): array {
-    if (!inIsOwner($me)) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
+    if (!inIsTeam($me)) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
     return withLock(function () use ($iid, $me) {
         $R = inGet($iid); if (!$R) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
         $all = inAll(); $L = inLanes($all)[$iid] ?? null;
         if (!$L || $L['why'] !== 'sent' || !$L['rel']) return ['ok' => false, 'error' => 'This one was not sent to the Inbox.', 'code' => 400];
         $since = (int) $L['rel']['at'];
         foreach ($all as $Y) if (in_array((string) $Y['iid'], $L['thread'], true)) {
-            foreach ($Y['replies'] ?? [] as $x) if (!empty($x['ok']) && !inIsOwner((string) $x['by']) && (int) $x['at'] >= $since) return ['ok' => false, 'error' => $x['by'] . ' has replied to it since, so it stays in the Inbox.', 'code' => 409];
-            if (!empty($Y['answered']) && !inIsOwner((string) $Y['answered']['by']) && (int) $Y['answered']['at'] >= $since) return ['ok' => false, 'error' => $Y['answered']['by'] . ' has answered it since, so it stays in the Inbox.', 'code' => 409];
+            foreach ($Y['replies'] ?? [] as $x) if (!empty($x['ok']) && !inIsTeam((string) $x['by']) && (int) $x['at'] >= $since) return ['ok' => false, 'error' => $x['by'] . ' has replied to it since, so it stays in the Inbox.', 'code' => 409];
+            if (!empty($Y['answered']) && !inIsTeam((string) $Y['answered']['by']) && (int) $Y['answered']['at'] >= $since) return ['ok' => false, 'error' => $Y['answered']['by'] . ' has answered it since, so it stays in the Inbox.', 'code' => 409];
         }
         inRow(['t' => 'mback', 'iid' => $iid, 'by' => $me, 'ms' => inMs()]);
-        foreach ($all as $Y) if (in_array((string) $Y['iid'], $L['thread'], true) && !empty($Y['claim']) && !inIsOwner((string) $Y['claim']['by'])) inRow(['t' => 'claim', 'iid' => (string) $Y['iid'], 'on' => false, 'by' => $me]);
+        foreach ($all as $Y) if (in_array((string) $Y['iid'], $L['thread'], true) && !empty($Y['claim']) && !inIsTeam((string) $Y['claim']['by'])) inRow(['t' => 'claim', 'iid' => (string) $Y['iid'], 'on' => false, 'by' => $me]);
         return ['ok' => true];
     });
 }
 /** his Outcome line (Talking / Tour booked / Proposal sent / Signed / No, an amount, a note): a dated row; nothing is ever changed or deleted */
 function inOutcome(string $iid, array $b, string $me): array {
-    if (!inIsOwner($me)) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
+    if (!inIsTeam($me)) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
     $st = (string) ($b['st'] ?? ''); if (!in_array($st, IN_OUTCOMES, true)) return ['ok' => false, 'error' => 'Pick how it stands.', 'code' => 400];
     $amt = $b['amount'] ?? null; $amt = $amt === null || trim((string) $amt) === '' ? null : (int) round((float) preg_replace('/[^\d.]/', '', (string) $amt));
     if ($amt !== null && ($amt < 0 || $amt > 10000000)) return ['ok' => false, 'error' => 'That amount does not look right.', 'code' => 400];
@@ -667,7 +674,7 @@ function inList(string $f, string $me, bool $old = false, string $role = 'seller
     /* 6 Dec: how many business days an unanswered one has waited (unScan's own reckoning) */
     $WB = []; if (array_filter($items, fn($R) => ($S[$R['iid']]['b'] ?? '') === 'open')) { try { $WB = inWaiting(inNow(), $all); } catch (Throwable $e) { error_log('peak desk waiting: ' . $e->getMessage()); } }
     $out = array_map(function ($R) use ($names, $S, $me, $all, $K, $WB) {
-        $o = inOut($R, $names, false, $S[$R['iid']], inIsOwner($me));
+        $o = inOut($R, $names, false, $S[$R['iid']], inIsTeam($me));
         if (($WB[(string) $R['iid']]['n'] ?? 0) > 0) $o['waitBd'] = (int) $WB[(string) $R['iid']]['n'];
         $o['head'] = ($S[$R['iid']]['how'] ?? '') !== 'newer'; $o['conv'] = ($K[(string) $R['iid']] ?? '') !== '' ? inConv($R, $all, $K, false) : [];
         return $o;
@@ -676,7 +683,7 @@ function inList(string $f, string $me, bool $old = false, string $role = 'seller
 }
 /** My leads (Matthew only): f = open | wait | done | sent; each with what it answered, his Outcome lines and every Send to the Inbox */
 function inMyList(string $f, string $me): array {
-    if (!inIsOwner($me)) return ['ok' => false, 'error' => 'My leads is Matthew’s own.', 'code' => 403];
+    if (!inIsTeam($me)) return ['ok' => false, 'error' => 'My leads is Matthew’s and Claire’s.', 'code' => 403];
     $all = inAll(); $S = inStates($all); $n = inMyTally($S);
     $f = in_array($f, ['open', 'wait', 'done', 'sent'], true) ? $f : 'open';
     $items = array_slice(array_values(array_filter($all, fn($R) => inMyBox($S[$R['iid']]) === $f)), 0, 300);
@@ -691,7 +698,7 @@ function inOpen(string $iid, string $me, bool $act, string $role = 'seller'): ar
         try { $b = inBox($R); if ($b !== '') { [$s] = pmGraph('PATCH', $b . '/messages/' . rawurlencode((string) $R['mid']), ['isRead' => true]); if ($s === 200) inRow(['t' => 'read', 'iid' => $iid, 'by' => $me]); } }
         catch (Throwable $e) { error_log('peak desk inbox read: ' . $e->getMessage()); }
     }
-    $all = inAll(); $K = inKeys($all); $o = inOut($R, inNames([$R]), true, inStates($all)[$iid] ?? null, inIsOwner($me));
+    $all = inAll(); $K = inKeys($all); $o = inOut($R, inNames([$R]), true, inStates($all)[$iid] ?? null, inIsTeam($me));
     if ($role === 'expo') { $X = inExpoIids($all); $all = array_values(array_filter($all, fn($Y) => isset($X[(string) $Y['iid']]))); }   /* 4 Dec: none of a sponsor's emails in the conversation */
     $o['conv'] = ($K[$iid] ?? '') !== '' ? inConv($R, $all, $K, true) : [];   /* 2 Dec: the whole conversation, theirs and ours */
     if (($R['cat'] ?? '') === 'mail' && $o['rp']) $o['others'] = inOthers($R, $act);   /* Reply all (2026-11-26): who else it went to */
@@ -991,7 +998,7 @@ function deskAlertReply(string $w, array $R, string $ref, string $mine = '', boo
     try {
         $id = (string) ($R['id'] ?? ''); $name = trim((string) ($R['name'] ?? '')) ?: 'A company';
         /* 30 Nov: a seller owns the card (they took it after the automatic email, before this reply): Matthew alone is told, and that they own it */
-        $own = (string) ($R['owner'] ?? ''); $sel = !ownerOpen($own) && !inIsOwner($own) ? ' · ' . $own . ' owns the card' : '';
+        $own = (string) ($R['owner'] ?? ''); $sel = !ownerOpen($own) && !inIsTeam($own) ? ' · ' . $own . ' owns the card' : '';
         /* one of Matthew's My leads (2026-11-24): he alone is told, and it opens there */
         if ($mine !== '') { alertNew('rp:' . ($ref !== '' ? $ref : $w . ':' . $id . ':' . inNow()), 'reply', $name . ' replied (My leads)' . $sel, './#myleads/' . $mine, inOwnerWho()); return; }
         /* 30 Nov: a reply to his automatic email with no email kept (his Outlook): his alone too (it used to go to everyone) */
@@ -1075,7 +1082,7 @@ function unScan(?int $now = null): array {
             if ($s['known']) { $whose = $s['me'] ? IN_OWNER : $s['who']; if (!$s['me']) $who = alPrefs($s['who'])['mine'] && alReach($s['who']) ? [$s['who']] : []; }
             else { $whose = !ownerOpen($own) ? $own : ''; $who = alRecipients('reply', $own); }
         }
-        if (inIsOwner($whose)) {   /* Matthew's own: only he, once, at 1 business day */
+        if (inIsTeam($whose)) {   /* Matthew's own: only he, once, at 1 business day */
             if (!isset($keys['un1:' . $u['iid']])) { alertNew('un1:' . $u['iid'], 'reply', $name . ' has waited 1 business day for an answer', $url, inOwnerWho()); $out['un1']++; }
             continue;
         }

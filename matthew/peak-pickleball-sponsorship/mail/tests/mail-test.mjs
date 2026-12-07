@@ -793,12 +793,26 @@ try {
     ok(M.replies.length === rl && M.sent.length === sl && /followup done|nothing to send/.test(out17), 'the next hour sends nothing: everyone has had theirs');
     /* a re-import never touches the follow-up */
     const ri = await fphp('$r = pmImportSave("test"); echo json_encode(["keys" => array_keys($r), "lists" => array_keys(pmJ("lists.json", [])["lists"] ?? [])]);', T(2026, 12, 1, 11));
-    ok(/"keys":\["sponsors","expo"\]/.test(ri) && !/followup/.test(JSON.parse(ri).lists.join()), 'a re-import from the desk leaves the follow-up out of lists.json (' + ri + ')');
+    ok(/"keys":\["sponsors","expo","hot"\]/.test(ri) && !/followup/.test(JSON.parse(ri).lists.join()), 'a re-import from the desk leaves the follow-up out of lists.json (' + ri + ')');
     /* the bounce pause counts the follow-up's own sends; a Sent Items that cannot be read stops the run without sending */
     b = JSON.parse(await fphp('echo json_encode(pmFollowOrig(pmState(), getenv("P2"), pmFrom()));', T(2026, 12, 1, 11), { P2 }));
     ok(b.ok && b.mid === 'SENT-p' && b.imid === '<first-p@peak.example>', 'the first email is found by address, subject and time (not the expo email to the same address a minute apart)');
     M.sentItemsFail = 503; b = JSON.parse(await fphp('echo json_encode(pmFollowOrig(pmState(), getenv("P2"), pmFrom()));', T(2026, 12, 1, 11), { P2 })); M.sentItemsFail = 0;
     ok(!b.ok && b.kind === 'server', 'Sent Items not answering: Microsoft trouble, the run stops and tries next hour');
+  }
+  /* 18. the hot leads (7 Dec, Matthew: "start emailing this hot leads with the best version of the sponsor emails"): the desk's Local advertisers
+     cards (list ads) go on their own list, best rank first, never on the sponsors list; a person's touch or an owner keeps one off it */
+  {
+    const D5 = path.join(TMP, 'hot-data'), DK5 = path.join(TMP, 'hot-desk'); fs.mkdirSync(D5); fs.mkdirSync(DK5);
+    for (const f of ['expo-seed.json', 'peak-records.json', 'scans.json']) if (fs.existsSync(path.join(DESK, f))) fs.copyFileSync(path.join(DESK, f), path.join(DK5, f));
+    const s5 = JSON.parse(fs.readFileSync(path.join(DESK, 'seed.json'), 'utf8')); const dom = String(withMail[0].contacts.find(c => c.email).email).split('@')[1];
+    const mk = (id, name, who) => ({ id, list: 'ads', name, kind: 'Auto dealer', contacts: [{ name: who, pos: 'Owner', email: who.toLowerCase().replace(/ /g, '.') + '@' + dom, pick: true, conf: 95 }] });
+    s5.leads.push(mk('hotA', 'Hot A Motors', 'Ann Able'), mk('hotB', 'Hot B Roofing', 'Ben Baker'), mk('hotC', 'Hot C Dental', 'Cy Cole'));
+    fs.writeFileSync(path.join(DK5, 'seed.json'), JSON.stringify(s5)); fs.writeFileSync(path.join(DK5, 'hot-rank.json'), JSON.stringify({ hotB: 1, hotA: 2 }));
+    const h = JSON.parse(await php('$S = pmState(); $r = pmImport($S["settings"]); echo json_encode(["err" => $r["error"], "hot" => array_column($r["lists"]["hot"], "org"), "sp" => array_column($r["lists"]["sponsors"], "org"), "lists" => array_keys(PM_LISTS), "draft" => pmIsDraft($S["templates"]["hot"]), "paused" => $S["lists"]["hot"]["status"]]);', { PEAK_MAIL_DATA: D5, PEAK_DESK_DATA: DK5 }));
+    ok(h.err === '' && h.hot.join() === 'hotB,hotA,hotC', 'hot leads: their own list, ranked first by rank, unranked last (' + h.hot.join() + ')');
+    ok(!h.sp.some(x => /^hot/.test(x)) && h.sp.length > 0, 'the sponsors list no longer takes the Local advertisers cards');
+    ok(h.lists.includes('hot') && h.draft && h.paused === 'paused', 'the hot list starts PAUSED with the DRAFT placeholder: nothing goes until its email is saved and Start is pressed');
   }
   /* 14. nothing secret anywhere it could be seen */
   const logs = ['events.log', 'run.log'].map(f => fs.readFileSync(path.join(DATA, f), 'utf8')).join('');

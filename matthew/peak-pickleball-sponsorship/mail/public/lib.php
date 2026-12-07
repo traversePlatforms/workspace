@@ -40,7 +40,11 @@ date_default_timezone_set('America/Denver');
 if (is_file(__DIR__ . '/site.php')) require_once __DIR__ . '/site.php';
 defined('PM_PATH') || define('PM_PATH', '/peak-mail-31dc56');
 defined('PM_ROOT') || define('PM_ROOT', dirname(__DIR__, 2));
-const PM_LISTS = ['sponsors' => 'Peak sponsors', 'expo' => 'Expo space rental', 'followup' => 'Follow-up'];   /* 6 Dec: it follows sponsors or expo */
+const PM_LISTS = ['sponsors' => 'Peak sponsors', 'expo' => 'Expo space rental', 'hot' => 'Hot leads', 'followup' => 'Follow-up'];   /* 6 Dec: it follows sponsors or expo */
+/* 7 Dec (Matthew: "start emailing this hot leads with the best version of the sponsor emails"): the hot leads are the desk's Local advertisers
+   cards (list 'ads'), emailed from their own list, best first (hot-rank.json in the desk data: id => rank; cards not ranked go last, in desk
+   order). The sponsors list no longer takes them. */
+const PM_HOT = 'hot';
 /* the sponsor follow-up (2026-11-30, Matthew: "approve all four, load 1 for tuesday"): a small third list. Nobody is imported into it: it is
    worked out from the log each time (the people the first sponsor email went to who have done nothing since), and each email goes as a reply
    in the thread of their first one. See pmFollowRoster(). */
@@ -404,6 +408,7 @@ function pmDefaultTemplates(): array {
     $b = "[DRAFT PLACEHOLDER - NOT APPROVED. Replace this whole email with the approved copy before pressing Start.]\n\nHi {first},\n\n(The %s email for {company} goes here.)\n\nhttps://peakpickleball.us/";
     return ['sponsors' => ['subject' => '[DRAFT] Peak sponsor email - not approved', 'body' => sprintf($b, 'sponsor')],
             'expo' => ['subject' => '[DRAFT] Peak expo space email - not approved', 'body' => sprintf($b, 'expo space')],
+            'hot' => ['subject' => '[DRAFT] Peak hot leads email - not approved', 'body' => sprintf($b, 'hot leads sponsor')],
             'followup' => ['subject' => '[DRAFT] Peak sponsor follow-up - not approved', 'body' => sprintf($b, 'sponsor follow-up')]];
 }
 function pmIsDraft(array $t): bool { return (bool) preg_match('/\[DRAFT|DRAFT PLACEHOLDER|NOT APPROVED/i', ($t['subject'] ?? '') . "\n" . ($t['body'] ?? '')); }
@@ -575,7 +580,7 @@ function pmDeskNoContact(?array $SP, ?array $XP): array {
     the others are kept as "held". When the desk cannot be read nobody is queued and 'error' says why. */
 function pmImport(array $set): array {
     $perOrg = max(1, min(3, (int) ($set['perOrg'] ?? 1))); $now = pmNow();
-    $lists = ['sponsors' => [], 'expo' => []]; $left = ['sponsors' => [], 'expo' => []]; $skips = ['sponsors' => [], 'expo' => []]; $used = [];
+    $lists = ['sponsors' => [], 'expo' => [], PM_HOT => []]; $left = ['sponsors' => [], 'expo' => [], PM_HOT => []]; $skips = ['sponsors' => [], 'expo' => [], PM_HOT => []]; $used = [];
     $SP = pmDeskRecs('sponsor'); $XP = pmDeskRecs('expo');
     if ($SP === null || $XP === null) return ['lists' => $lists, 'left' => $left, 'skips' => $skips, 'error' => 'The Peak desk could not be read (' . (pmDeskLoad() ?: 'its records did not load') . '), so nobody is queued until it can be.'];
     $leave = function (string $list, string $name, string $code, string $why) use (&$left, &$skips) { $left[$list][] = ['name' => $name, 'why' => $why, 'code' => $code]; $skips[$list][$code] = ($skips[$list][$code] ?? 0) + 1; };
@@ -602,17 +607,21 @@ function pmImport(array $set): array {
         return $n;
     };
     $scans = pmDeskJ('scans.json', []);
+    /* the hot leads (7 Dec): Local advertisers cards go on their own list, ranked ones first by rank; the rest keep the desk's order */
+    $rank = pmDeskJ('hot-rank.json', []); $pos = 0; $ord = [];
+    foreach ($SP as $id => $R) $ord[(string) $id] = [($R['list'] ?? '') === 'ads' ? 1 : 0, ($R['list'] ?? '') === 'ads' && isset($rank[(string) $id]) ? (int) $rank[(string) $id] : PHP_INT_MAX, $pos++];
+    uksort($SP, fn($a, $b) => $ord[(string) $a] <=> $ord[(string) $b]);
     foreach ($SP as $id => $R) {
-        $id = (string) $id; $name = (string) ($R['name'] ?? ''); $code = pmCompanySkip('sponsor', $R, $set, $now);
+        $id = (string) $id; $name = (string) ($R['name'] ?? ''); $code = pmCompanySkip('sponsor', $R, $set, $now); $sl = ($R['list'] ?? '') === 'ads' ? PM_HOT : 'sponsors';
         $c = [];
         foreach ((array) ($R['contacts'] ?? []) as $x) if (!empty($x['email'])) $c[] = ['email' => $x['email'], 'name' => (string) ($x['name'] ?? ''), 'role' => (string) ($x['pos'] ?? ''), 'pick' => !empty($x['pick']), 'conf' => $x['conf'] ?? null, 'src' => 'desk research', 'guess' => is_numeric($x['conf'] ?? null) && (int) $x['conf'] < 80];
         foreach ((array) ($R['added'] ?? []) as $x) if (!empty($x['email'])) $c[] = ['email' => $x['email'], 'name' => (string) ($x['name'] ?? ''), 'role' => (string) ($x['pos'] ?? $x['role'] ?? ''), 'pick' => true, 'conf' => 100, 'src' => 'added on the desk', 'guess' => false];
         foreach ((array) ($scans[$id]['emails'] ?? []) as $e) if (is_string($e) && $e !== '') $c[] = ['email' => $e, 'name' => '', 'role' => 'on their website', 'pick' => false, 'conf' => 90, 'src' => 'their website', 'guess' => false];
         if ($code === '' && !$c) $code = 'noemail';
-        if ($code !== '') { $leave('sponsors', $name, $code, pmSkipWhy('sponsor', $code, $R)); continue; }
+        if ($code !== '') { $leave($sl, $name, $code, pmSkipWhy('sponsor', $code, $R)); continue; }
         /* who first: the desk's own pick, then a named person over a shared inbox, then the surest address */
         usort($c, fn($a, $b) => [(int) $b['pick'], (int) !pmGeneric((string) $b['email']), (int) ($b['conf'] ?? 75)] <=> [(int) $a['pick'], (int) !pmGeneric((string) $a['email']), (int) ($a['conf'] ?? 75)]);
-        if ($add('sponsors', $id, 'lead', pmCompany($name), pmTown((string) ($scans[$id]['addr'] ?? '')), $c) === 0) $leave('sponsors', $name, 'noaddress', PM_SKIP['noaddress']);
+        if ($add($sl, $id, 'lead', pmCompany($name), pmTown((string) ($scans[$id]['addr'] ?? '')), $c) === 0) $leave($sl, $name, 'noaddress', PM_SKIP['noaddress']);
     }
     uasort($XP, fn($a, $b) => ((int) ($a['pri'] ?? 9)) <=> ((int) ($b['pri'] ?? 9)));
     foreach ($XP as $id => $R) {
@@ -1668,7 +1677,7 @@ function pmCronRun(): int {
         $stopWhy = ($r['kind'] === 'auth' ? 'the Microsoft sign-in needs attention: ' : 'Microsoft trouble, trying next hour: ') . $r['why']; break;
     }
     $dk = !empty($S['settings']['deskNotes']) ? count(pmDeskPending()) : 0;
-    $said[] = 'sent ' . $sent['sponsors'] . ' sponsors, ' . $sent['expo'] . ' expo' . ($sent[PM_FOLLOW] ? ', ' . $sent[PM_FOLLOW] . ' follow-ups' : '') . ($skipped ? ' (' . $skipped . ' skipped: the desk moved them on)' : '') . ($dk ? '; ' . $dk . ' desk updates wait for the next run' : '') . ($stopWhy !== '' ? ' (stopped: ' . $stopWhy . ')' : '');
+    $said[] = 'sent ' . $sent['sponsors'] . ' sponsors, ' . $sent['expo'] . ' expo' . ($sent[PM_HOT] ? ', ' . $sent[PM_HOT] . ' hot leads' : '') . ($sent[PM_FOLLOW] ? ', ' . $sent[PM_FOLLOW] . ' follow-ups' : '') . ($skipped ? ' (' . $skipped . ' skipped: the desk moved them on)' : '') . ($dk ? '; ' . $dk . ' desk updates wait for the next run' : '') . ($stopWhy !== '' ? ' (stopped: ' . $stopWhy . ')' : '');
     pmRunLine(implode('; ', $said)); flock($lk, LOCK_UN); return 0;
 }
 
