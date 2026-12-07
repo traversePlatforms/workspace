@@ -219,8 +219,9 @@ function drPanel(a) {
     return h + ar + fnb('EXIT', esc(H[3][1])) + (U.length ? '<h4 style="margin:14px 0 6px">Not connected in Patch (never run)</h4><ul class="hist">' + U.map(s => '<li><span><b>' + esc(s.label) + '</b>' + (s.ch === 'sms' ? ' (text): ' + esc(smsBody(s).slice(0, 160)) : ': ' + esc(cur(s).subject)) + '</span></li>').join('') + '</ul>' : '') + '<p class="note">Quiet hours (' + fmtH(V.ws.rules.quietFrom) + ' to ' + fmtH(V.ws.rules.quietTo) + ') move anything due inside them to ' + fmtH(V.ws.rules.quietTo) + '.</p></div>';
   }
   if (drTab === 'rules') return rulesForm(a);
-  return '<div class="sgrid"><div class="sbx"><h4>Shadow, today</h4><dl><dt>Would send</dt><dd>' + nf(a.today.would) + '</dd><dt>Left out</dt><dd>' + nf(a.today.out) + '</dd></dl></div><div class="sbx"><h4>Shadow, 30 days</h4><dl><dt>Would have sent</dt><dd>' + nf(a.d30) + '</dd><dt>Sent</dt><dd>' + nf(0) + '</dd></dl></div></div>'
-    + '<p class="note">Sends, clicks and joins show here once it can send. Until then, <a href="#/results">Results</a> lists who it would have emailed each day' + (a.compareKey ? ', next to what the old system sent' : '') + '.</p>';
+  setTimeout(() => fillDrTrack(a), 0);
+  return '<div class="sgrid"><div class="sbx"><h4>Shadow, today</h4><dl><dt>Would send</dt><dd>' + nf(a.today.would) + '</dd><dt>Left out</dt><dd>' + nf(a.today.out) + '</dd></dl></div><div class="sbx"><h4>Shadow, 30 days</h4><dl><dt>Would have sent</dt><dd>' + nf(a.d30) + '</dd></dl></div></div><div id="dtrk" style="margin-top:12px"></div>'
+    + '<p class="note">Opens and clicks count only emails really sent (the shadow records nothing; sign-in, pay and unsubscribe links are never counted). <a href="#/results">Results</a> has them by email and link, and lists who it would have emailed each day' + (a.compareKey ? ', next to what the old system sent' : '') + '.</p>';
 }
 function rulesForm(a) {
   const ed = can('edit') ? '' : ' disabled', t = a.trigger, au = a.audience;
@@ -321,6 +322,36 @@ function lines(v) { const L = ['Subject: ' + v.subject, 'Preview text: ' + (v.pr
 /* a newsletter opens in the same editor, as a one-email "automation" (isB): its own API actions, its own approval steps */
 const blastById = id => (V.blasts || []).find(b => b.id === id);
 const blastAsAuto = id => { const b = blastById(id); return b && {id: b.id, name: b.name, state: b.state, paused: false, blast: true, b, approved: b.approved, steps: [{label: 'The email', when: null, service: false, versions: b.versions}]} };
+/* opens and clicks (7 Dec 2026, PK-45): the preview says what would be counted once the email really goes, and marks those links (dashed).
+   The preview itself records nothing; the email is the server's own, the marks are drawn here only. */
+const markOn = () => localStorage.getItem('oa.mark') !== '0';
+function trackLine(t) {
+  if (!t) return '';
+  const sk = {}; (t.skipped || []).forEach(x => { sk[x.why] = (sk[x.why] || 0) + 1 });
+  return '<div class="trk"><label><input type="checkbox" id="tmark"' + (markOn() ? ' checked' : '') + '> Mark counted links</label><span><b>When it is really sent:</b> opens counted (an invisible image), '
+    + (t.links.length ? t.links.length + ' link' + (t.links.length > 1 ? 's' : '') + ' counted' : 'no links to count') + (Object.keys(sk).length ? '; never counted: ' + Object.entries(sk).map(([k, n]) => n + ' ' + k + (k === 'unsubscribe' ? ' link' : '')).join(', ') : '')
+    + '. This preview records nothing.</span></div>';
+}
+function markTracked(f, t) {
+  if (!t || !f.contentDocument) return; const on = markOn(), L = new Set(t.links || []);
+  f.contentDocument.querySelectorAll('a[href]').forEach(a => { const hit = L.has(a.getAttribute('href')); a.style.outline = on && hit ? '2px dashed #d97706' : ''; a.style.outlineOffset = on && hit ? '2px' : ''; if (hit) a.title = 'Counted when sent'; else if (on) a.title = 'Never counted' });
+}
+function wireMark(box, f, t) { const c = box.querySelector('#tmark'); if (c) c.onchange = () => { localStorage.setItem('oa.mark', c.checked ? '1' : '0'); markTracked(f, t) } }
+const pct = (a, b) => b ? Math.round(a * 1000 / b) / 10 + '%' : '<span class="dash">–</span>';
+function trackTable(r, only) {
+  const T = r.stats, A = Object.entries(T.auto).filter(([id]) => !only || id === only).sort((p, q) => q[1].sent - p[1].sent);
+  if (!A.length) return '<p class="soft">Nothing has been sent' + (T.days ? ' in the last ' + T.days + ' days' : '') + ', so there is nothing to count yet. Every email that goes out carries an invisible open image and counted links (never sign-in, pay or unsubscribe links). The shadow and the preview record nothing.</p>';
+  let h = '<div class="tw"><table class="t trkt"><tr><th>' + (only ? 'Email' : 'Automation / email') + '</th><th class="num">Sent</th><th class="num">Opened</th><th class="num">Open rate</th><th class="num">Clicked</th><th class="num">Click rate</th><th class="num">Clicks</th></tr>';
+  const row = (lab, x, cls) => '<tr class="' + cls + '"><td>' + lab + '</td><td class="num">' + nf(x.sent) + '</td><td class="num">' + nf(x.opened) + '</td><td class="num">' + pct(x.opened, x.sent) + '</td><td class="num">' + nf(x.clicked) + '</td><td class="num">' + pct(x.clicked, x.sent) + '</td><td class="num">' + nf(x.clicks) + '</td></tr>';
+  A.forEach(([id, x]) => {
+    if (!only) h += row('<b>' + esc(r.names[id] || id) + '</b>', x, 'ta');
+    x.emails.forEach(e => {
+      h += row((only ? '' : '<span class="ind"></span>') + esc(r.steps[id + '|' + e.s] || e.s) + ' <span class="soft tiny">v' + e.v + '</span>', e, 'te');
+      if (e.links.length) h += '<tr class="tl"><td colspan="7"><ul class="lnk">' + e.links.map(l => '<li><span class="u" title="' + esc(l.url) + '">' + esc(l.url.replace(/^https?:\/\/(www\.)?/, '')) + '</span><span><b>' + nf(l.clicks) + '</b> click' + (l.clicks === 1 ? '' : 's') + ' · ' + nf(l.people) + ' ' + (l.people === 1 ? 'person' : 'people') + '</span></li>').join('') + '</ul></td></tr>';
+    });
+  });
+  return h + '</table></div>';
+}
 function drawEditor(aid, si, isB) {
   const a = isB ? blastAsAuto(aid) : byId(aid), st = a && a.steps[si];
   if (!st) { $('#view').innerHTML = '<p>That email is not here. <a href="' + (isB ? '#/blasts' : '#/automations') + '">Back</a></p>'; return }
@@ -360,8 +391,9 @@ function drawEditor(aid, si, isB) {
         if (s.design === 'full') { const kb = Math.round(r.html.length / 1024); $('#chk').insertAdjacentHTML('beforeend', '<li class="' + (kb < 90 ? 'g' : 'a') + '"><span class="d">' + (kb < 90 ? I.ok : I.warn) + '</span><div><b>Size</b><span>' + kb + ' KB of HTML. Gmail cuts emails off at about 102 KB.</span></div></li>') }
         const box = $('#pv'); if (!box) return; box.className = 'inbox' + (view === 'phone' ? ' phone' : '');
         const top = '<div class="ih"><div class="tp"><span><b>' + esc(/not-set@invalid/.test(r.headers.From) ? r.headers.From.replace(/<not-set@invalid>/, '(no sending address yet)') : r.headers.From) + '</b></span><span class="tabi' + (K.promo ? ' pr">Likely: Promotions' : '">Likely: Primary inbox') + '</span></div><span class="su">' + esc(r.subject) + '</span>' + (r.pre ? '<span class="pre">' + esc(r.pre) + '</span>' : '') + '<div class="tiny soft">To: ' + esc(r.headers.To) + ' (made up)</div></div>';
-        if (pvKind === 'html') { box.innerHTML = top + '<iframe class="pvf" title="Email preview" sandbox="allow-same-origin"></iframe>'; const f = box.querySelector('iframe'); f.srcdoc = r.html; f.onload = () => { try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 10) + 'px' } catch (e) {} } }
-        else if (pvKind === 'text') box.innerHTML = top + '<pre class="txt">' + esc(r.text) + '</pre>';
+        const tl = trackLine(r.track);
+        if (pvKind === 'html') { box.innerHTML = top + '<iframe class="pvf" title="Email preview" sandbox="allow-same-origin"></iframe>' + tl; const f = box.querySelector('iframe'); f.srcdoc = r.html; f.onload = () => { try { markTracked(f, r.track); f.style.height = (f.contentDocument.documentElement.scrollHeight + 10) + 'px' } catch (e) {} }; wireMark(box, f, r.track) }
+        else if (pvKind === 'text') box.innerHTML = top + '<pre class="txt">' + esc(r.text) + '</pre>' + tl;
         else box.innerHTML = top + '<pre class="txt">' + esc(Object.entries(r.headers).map(([k, x]) => k + ': ' + x).join('\n')) + '\n\n(' + r.bytes + ' bytes as MIME: plain text + HTML)</pre>';
       } catch (e) { fail(e) }
     }, 250);
@@ -474,9 +506,11 @@ function drawApprovals() {
 async function drawResults(day) {
   day = day || V.today;
   const days = [...new Set([V.today].concat(V.days))].sort().reverse();
-  let h = '<div class="ph"><h1>Results</h1><span class="soft">Shadow: who each automation would have emailed</span></div><p class="intro">Nothing has been sent. Each day lists who would have got each email, and who was left out and why' + (V.facts.compare ? ', next to what the old system actually sent (matched by person)' : '') + '.</p>'
+  let h = '<div class="ph"><h1>Results</h1><span class="soft">Shadow: who each automation would have emailed</span></div><p class="intro">Opens and clicks count only emails really sent. Below them, the shadow: each day lists who would have got each email (nothing in it is sent), and who was left out and why' + (V.facts.compare ? ', next to what the old system actually sent (matched by person)' : '') + '.</p>'
     + '<div class="bar"><label class="pa">Day <select id="rday">' + days.map(d => '<option' + (d === day ? ' selected' : '') + '>' + d + '</option>').join('') + '</select></label>' + (can('settings') && V.ws.on ? '<div class="r"><button class="btn" id="rrun">Run today again</button></div>' : '') + '</div><div id="rbody"><p class="soft">Loading…</p></div>';
+  h = h.replace('<div class="bar">', '<section class="panel" id="rtrk" style="margin-bottom:16px"><div class="hd"><h2>Opens and clicks</h2><span class="r soft tiny">Emails really sent</span></div><div class="bd"><p class="soft">Loading…</p></div></section><div class="bar">');
   $('#view').innerHTML = h;
+  drawTrack(+(localStorage.getItem('oa.tdays') || 30));
   $('#rday').onchange = e => { location.hash = '#/results/' + e.target.value };
   if ($('#rrun')) $('#rrun').onclick = async () => { try { const r = await post('tick', {}); toast(r.would + ' would send today. Nothing sent.'); await load(true); drawResults(day) } catch (e) { fail(e) } };
   let r; try { r = await api('shadow', null, {w: WS, day}) } catch (e) { fail(e); return }
@@ -493,6 +527,21 @@ async function drawResults(day) {
   b += '<section class="panel" style="margin-top:16px"><div class="hd"><h2>Each person</h2><span class="r soft tiny">First name and a masked address only</span></div><div class="bd"><div class="tw"><table class="t rtab"><tr><th>Due</th><th>Automation</th><th>Email</th><th>Person</th><th>Result</th></tr>'
     + rows.map(x => '<tr><td>' + esc(when(x.due)) + '</td><td>' + esc((byId(x.a) || {name: x.a}).name) + '</td><td>' + esc(x.step) + (x.ch === 'sms' ? ' <span class="pillk">text</span>' : '') + '</td><td>' + esc(x.first || '(no first name)') + ' <span class="soft">' + esc(x.email) + '</span></td>' + (x.ok ? '<td class="ok">' + (x.ch === 'sms' ? 'Would text (waits for texting)' : 'Would send') + '</td>' : '<td class="why">' + esc(x.why) + '</td>') + '</tr>').join('') + '</table></div></div></section>';
   $('#rbody').innerHTML = b;
+}
+
+/* opens and clicks in Results (7 Dec 2026, PK-45) */
+async function drawTrack(days) {
+  let r; try { r = await api('tracking', null, {w: WS, days}) } catch (e) { fail(e); return }
+  const box = $('#rtrk'); if (!box) return; const t = r.stats.total;
+  box.innerHTML = '<div class="hd"><h2>Opens and clicks</h2><span class="soft tiny">Emails really sent</span><label class="r pa" style="white-space:nowrap">Sent in <select id="tdays">' + [[7, 'the last 7 days'], [30, 'the last 30 days'], [90, 'the last 90 days'], [0, 'all time']].map(([d, l]) => '<option value="' + d + '"' + (d === days ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label></div><div class="bd">'
+    + (t.sent ? '<div class="nums" style="margin:6px 0 12px"><div><span>Sent</span><b>' + nf(t.sent) + '</b><small>' + (r.stats.failed ? nf(r.stats.failed) + ' the sender refused, not counted' : 'taken by the sender') + '</small></div><div><span>Opened</span><b>' + nf(t.opened) + '</b><small>' + pct(t.opened, t.sent) + ' · approximate</small></div><div><span>Clicked</span><b>' + nf(t.clicked) + '</b><small>' + pct(t.clicked, t.sent) + ' · ' + nf(t.clicks) + ' clicks</small></div><div><span>Mail scanners</span><b>' + nf(t.scans) + '</b><small>never counted as clicks</small></div></div>' : '')
+    + trackTable(r) + '<p class="note">Opens are approximate: Apple Mail loads every image as the email arrives (opens run high) and Outlook often blocks images (low). Clicks are the number to trust. A click within a minute of sending, or by a known link scanner, counts as a scan. Sign-in, pay and unsubscribe links are never counted. Nothing about the reader is kept: no address, no IP.</p></div>';
+  $('#tdays').onchange = e => { localStorage.setItem('oa.tdays', e.target.value); drawTrack(+e.target.value) };
+}
+async function fillDrTrack(a) {
+  const el = $('#dtrk'); if (!el) return;
+  try { const r = await api('tracking', null, {w: WS, days: 30}); const x = r.stats.auto[a.id]; const e = $('#dtrk'); if (!e) return;
+    e.innerHTML = '<div class="sgrid"><div class="sbx"><h4>Sent, 30 days</h4><dl><dt>Sent</dt><dd>' + nf(x ? x.sent : 0) + '</dd><dt>Opened</dt><dd>' + (x ? nf(x.opened) + ' <small class="soft">' + pct(x.opened, x.sent) + '</small>' : nf(0)) + '</dd><dt>Clicked</dt><dd>' + (x ? nf(x.clicked) + ' <small class="soft">' + pct(x.clicked, x.sent) + '</small>' : nf(0)) + '</dd></dl></div></div>' + (x ? trackTable(r, a.id) : '') } catch (e) {}
 }
 
 /* ---------- 5b. Newsletters (1 Dec 2026): one-off emails in the brand layout, to an audience from the connector's facts. NOTHING SENDS. */

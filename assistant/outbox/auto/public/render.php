@@ -105,7 +105,8 @@ function oaMessage(array $W, array $a, array $step, array $v, array $person, arr
     $hdr['List-Unsubscribe'] = '<' . $unsub . '>' . ($from !== '' ? ', <mailto:' . $from . '?subject=unsubscribe>' : '');
     $hdr['List-Unsubscribe-Post'] = 'List-Unsubscribe=One-Click';
     $hdr['X-Outbox-Automation'] = $W['id'] . '/' . ($a['id'] ?? '') . '/' . ($step['id'] ?? '') . '/v' . (int) ($v['v'] ?? 0);
-    return ['subject' => $subject, 'pre' => $pre, 'html' => $doc, 'text' => $text, 'headers' => $hdr, 'unsubUrl' => $unsub];
+    return ['subject' => $subject, 'pre' => $pre, 'html' => $doc, 'text' => $text, 'headers' => $hdr, 'unsubUrl' => $unsub,
+        'meta' => ['a' => (string) ($a['id'] ?? ''), 's' => (string) ($step['id'] ?? ''), 'v' => (int) ($v['v'] ?? 0), 'p' => $pid]];   /* for tracking (7 Dec 2026): who and which version, never the address */
 }
 function oaAddr(string $name, string $email): string {
     $n = trim(str_replace(["\r", "\n", '"'], ['', '', ''], $name)); if ($n === '') return $email;

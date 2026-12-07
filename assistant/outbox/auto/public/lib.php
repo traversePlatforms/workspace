@@ -12,7 +12,8 @@ declare(strict_types=1);
  *
  * Where things are (live):
  *   public_html/outbox-092b0f/auto/     index.php (the page), api.php, app.js, app.css, lib.php (this), render.php, send.php, connectors.php,
- *                                       u.php (unsubscribe), a.php (brand images), cli.php (command line only), library.json (templates)
+ *                                       u.php (unsubscribe), a.php (brand images), cli.php (command line only), library.json (templates),
+ *                                       tracking.php + o.php (open image) + r.php (counted links), 7 Dec 2026
  *   outbox-auto-data/ (0700, beside public_html, never in git)
  *       users.json, sessions.json, tries.json            people who can sign in (besides Matthew's Outbox sign-in) and their roles
  *       ws/<id>/workspace.json                           brand kit, sender, address, rules, connector, sending settings, on/off
@@ -22,12 +23,14 @@ declare(strict_types=1);
  *       ws/<id>/ledger.json                              shadow: who would have got which step, by day (for once-only and caps)
  *       ws/<id>/shadow/<Y-m-d>.json                      each day's readout
  *       ws/<id>/assets/                                  the workspace's own logo files (served by a.php)
- *       ws/<id>/log.jsonl                                every change, with who and when */
+ *       ws/<id>/log.jsonl                                every change, with who and when
+ *       ws/<id>/track/sends.jsonl, events.jsonl          opens and clicks of emails really sent (tracking.php; never an address or IP) */
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 require_once dirname(__DIR__) . '/lib.php';   /* Outbox: obNow, obRoot, obSignedIn, obTestOk */
 require_once __DIR__ . '/render.php';
 require_once __DIR__ . '/send.php';
 require_once __DIR__ . '/connectors.php';
+require_once __DIR__ . '/tracking.php';   /* opens and clicks (7 Dec 2026, PK-45) */
 
 const OA_PATH = OB_PATH . '/auto';
 const OA_ROLES = ['owner', 'editor', 'approver', 'viewer'];

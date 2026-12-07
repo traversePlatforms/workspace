@@ -141,6 +141,14 @@ if ($action === 'daily') {
         'checklist' => (array) ($W['checklist'] ?? []), 'facts' => ['people' => count($F['people']), 'consent' => count(array_filter($F['people'], fn($p) => !empty($p['email_ok']) && trim((string) ($p['email'] ?? '')) !== '')), 'at' => (int) ($F['at'] ?? 0), 'rosterAt' => (int) ($F['rosterAt'] ?? 0)]]);
 }
 if ($action === 'log') { $L = array_slice(@file(oaData() . '/ws/' . $wid . '/log.jsonl', FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES) ?: [], -60); out(['ok' => true, 'log' => array_reverse(array_map(fn($l) => json_decode($l, true), $L))]); }
+/* opens and clicks of emails really sent (7 Dec 2026, PK-45; tracking.php): by automation, email, version and link. The shadow never adds to it. */
+if ($action === 'tracking') {
+    $d = (int) ($_GET['days'] ?? 30); if (!in_array($d, [0, 7, 30, 90], true)) $d = 30;
+    $T = oaTrackStats($wid, $d); $names = []; $steps = [];
+    foreach ($A as $a) { $names[$a['id']] = (string) $a['name']; foreach ($a['steps'] as $st) $steps[$a['id'] . '|' . $st['id']] = (string) $st['label']; }
+    foreach (oaBlasts($wid) as $b) $names['blast-' . $b['id']] = 'Newsletter: ' . $b['name'];
+    out(['ok' => true, 'stats' => $T, 'names' => $names, 'steps' => $steps]);
+}
 if (!$isPost) fail('Unknown action.', 404);
 
 if ($action === 'preview') {
@@ -148,7 +156,7 @@ if ($action === 'preview') {
     $v = ['v' => (int) oaStepCur($st)['v']] + $words($B, false);
     $samples = (array) $W['samples']; $p = null; foreach ($samples as $x) if (($x['id'] ?? '') === ($B['sample'] ?? '')) $p = $x; $p ??= $samples[0] ?? ['id' => 'sample', 'first_name' => 'Alex', 'email' => 'alex.sample@example.com'];
     $m = oaMessage($W, $a, $st, $v, $p, ['class_time' => (string) ($p['class_time'] ?? ''), 'plan_name' => (string) ($p['plan_name'] ?? '')], 'a.php?w=' . rawurlencode($wid) . '&f=');
-    out(['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'headers' => $m['headers'], 'bytes' => strlen(oaMime($m))]);
+    out(['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'headers' => $m['headers'], 'bytes' => strlen(oaMime($m)), 'track' => oaTrackPlan($W, $m)]);
 }
 if ($action === 'save') {
     $need('edit'); $i = $autoIdx(); $si = (int) ($B['s'] ?? -1); if (!isset($A[$i]['steps'][$si])) fail('No such email.');
@@ -288,7 +296,7 @@ if ($action === 'bpreview') {
     $i = $bIdx(); $b = $BL[$i]; $v = ['v' => (int) oaStepCur($b)['v']] + $words($B, false);
     $samples = (array) $W['samples']; $p = null; foreach ($samples as $x) if (($x['id'] ?? '') === ($B['sample'] ?? '')) $p = $x; $p ??= $samples[0] ?? ['id' => 'sample', 'first_name' => 'Alex', 'email' => 'alex.sample@example.com'];
     $m = oaMessage($W, ['id' => 'blast-' . $b['id']], ['id' => 'v'], $v, $p, [], 'a.php?w=' . rawurlencode($wid) . '&f=');
-    out(['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'headers' => $m['headers'], 'bytes' => strlen(oaMime($m))]);
+    out(['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'headers' => $m['headers'], 'bytes' => strlen(oaMime($m)), 'track' => oaTrackPlan($W, $m)]);
 }
 if ($action === 'bsave') {
     $need('edit'); $i = $bIdx(); $cur = oaStepCur($BL[$i]);

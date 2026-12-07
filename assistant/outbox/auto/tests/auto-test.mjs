@@ -232,8 +232,9 @@ ok(eng.status === 0, 'engine-test.php: ' + el.filter(Boolean).pop() + ' ' + eng.
   ok(p4.status === 0, 'peak4-test.php: ' + pl.filter(Boolean).pop() + ' ' + p4.stderr);
 }
 
-/* ---- full design emails (7 Dec 2026): every light email byte-identical to before; the blocks, the sanitizer, merge fields, links, footer, plain text, the draft loader */
-for (const [f, extra] of [['light-golden.php', []], ['design-test.php', [path.join(HERE, 'fixtures', 'birthday-05.html'), path.join(HERE, 'fixtures', 'birthday-05.txt')]]]) {
+/* ---- full design emails (7 Dec 2026): every light email byte-identical to before; the blocks, the sanitizer, merge fields, links, footer, plain text, the draft loader;
+   opens and clicks (7 Dec 2026, PK-45, tracking-test.php; light-golden.php also proves tracking only adds the image and wraps the links) */
+for (const [f, extra] of [['light-golden.php', []], ['design-test.php', [path.join(HERE, 'fixtures', 'birthday-05.html'), path.join(HERE, 'fixtures', 'birthday-05.txt')]], ['tracking-test.php', []]]) {
   const d = path.join(R, f.replace('.php', '') + '-data'); fs.mkdirSync(d, { mode: 0o700 });
   const x = spawnSync('php', [path.join(HERE, f), path.join(AUTO, 'lib.php'), ...extra], { env: { ...process.env, HOME: R, OA_DATA: d, OUTBOX_NOW: String(Math.floor(Date.UTC(2026, 10, 17, 22) / 1000)) } });
   const xl = x.stdout.toString().split('\n'); for (const l of xl) { if (l.startsWith('ok ')) pass++; if (l.startsWith('FAIL ')) { failN++; console.log('FAIL (' + f + '):', l.slice(5)); } }
@@ -414,6 +415,49 @@ try {
   r = await call('preview', { w: 'demo', a: 'welcome', s: 0, subject: v1.subject, pre: v1.pre, blocks: v1.blocks, sample: 's2' });
   ok(r.j.ok && r.j.subject === 'Welcome, there!' && /Unsubscribe/.test(r.j.html) && r.j.headers['List-Unsubscribe-Post'] === 'List-Unsubscribe=One-Click' && /100 Example Street/.test(r.j.text), 'preview: the real email, fallback name, footer, one-click headers, plain text');
   r = await call('preview', { w: 'demo', a: 'welcome', s: 0, subject: 'x', blocks: [{ t: 'button', label: 'Bad', link: 'javascript:alert(1)' }] }); ok(r.status === 400, 'a javascript: link is refused');
+  /* ---- opens and clicks (7 Dec 2026, PK-45): the preview says what would be counted and records nothing; o.php and r.php over HTTP; the numbers */
+  {
+    const TB = [{ t: 'text', v: 'Hi {first_name}' }, { t: 'button', label: 'Classes', link: 'https://example.com/classes' }, { t: 'button', label: 'Pay', link: 'https://buy.stripe.com/x' }, { t: 'button', label: 'Call', link: 'tel:+17195550100' }];
+    r = await call('preview', { w: 'demo', a: 'welcome', s: 0, subject: 'x', blocks: TB });
+    ok(r.j.ok && r.j.track && r.j.track.pixel === true && JSON.stringify(r.j.track.links) === '["https://example.com/classes"]' && r.j.track.skipped.map(x => x.why).sort().join() === 'payment,phone number,unsubscribe', 'preview: says the open image and 1 link would be counted, the pay, phone and unsubscribe links never');
+    ok(!/o\.php|r\.php/.test(r.j.html + r.j.text) && r.j.html.includes('href="https://example.com/classes"'), 'preview: the email itself is as built (no image, no wrapped link)');
+    r = await call('bpreview', { w: 'peak', b: BID, subject: 'x', pre: '', blocks: TB }); ok(r.j.ok && r.j.track && r.j.track.links.length === 1, 'the newsletter preview says the same');
+    ok(!fs.existsSync(path.join(DATA, 'ws', 'demo', 'track')) && !fs.existsSync(path.join(DATA, 'ws', 'peak', 'track')), 'the previews record nothing');
+    /* made-up sends in the Demo club (two days ago, so clicks are not taken for scanners), straight into the server's data folder */
+    const two = String(Math.floor(Date.now() / 1000) - 2 * 86400);
+    const gen = spawnSync('php', ['-r', `require $argv[1]; $W = oaWs('demo'); $A = oaAutos('demo'); $o = [];
+      foreach ($A as $a) foreach ($a['steps'] as $st) { if (($st['ch'] ?? 'email') === 'sms') continue; $v = oaStepCur($st);
+        $v['blocks'][] = ['t' => 'button', 'label' => 'See the schedule', 'link' => 'https://example.com/schedule']; $v['blocks'][] = ['t' => 'button', 'label' => 'Pay', 'link' => 'https://buy.stripe.com/demo'];
+        for ($i = 0; $i < 12; $i++) { $m = oaMessage($W, $a, $st, $v, ['id' => 'tp' . $i, 'email' => 'tp' . $i . '@example.com', 'first_name' => 'T'], []); $x = oaTrackSend($W, $m, $m['meta']); $o[] = ['id' => $x['trackId'], 'html' => $x['html'], 'a' => $a['id'], 'i' => $i]; } }
+      $ua = 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Safari/605.1.15'; putenv('OUTBOX_NOW=' . ((int) $argv[2] + 3600));
+      foreach ($o as $k => $x) { $row = oaTrackFind('demo', $x['id']);
+        if ($x['i'] % 3 !== 2) oaTrackOpen('demo', $x['id'], oaTrackSig($W, 'o|' . $x['id']), $ua);
+        if ($x['i'] % 4 === 0 && $row['links']) oaTrackClick('demo', $x['id'] . '.0', oaTrackSig($W, 'c|' . $x['id'] . '|0|' . hash('sha256', $row['links'][0])), $ua);
+        if ($x['i'] % 5 === 1 && count($row['links']) > 1) oaTrackClick('demo', $x['id'] . '.1', oaTrackSig($W, 'c|' . $x['id'] . '|1|' . hash('sha256', $row['links'][1])), $ua); }
+      echo json_encode(['n' => count($o), 'first' => $o[0]]);`, path.join(AUTO, 'lib.php'), two], { env: { ...process.env, HOME: R, OUTBOX_NOW: two } });
+    const G = JSON.parse(gen.stdout.toString() || '{}'); ok(G.n > 20, 'made-up tracked sends for the Demo club: ' + G.n + ' ' + gen.stderr);
+    const loc = u => BASE + u.replace(/^https:\/\/traverseplatforms\.com\/outbox-092b0f\/auto\//, '').replace(/&amp;/g, '&');
+    const links = [...G.first.html.matchAll(/href="(https:\/\/traverseplatforms\.com\/outbox-092b0f\/auto\/r\.php[^"]+)"/g)].map(m => loc(m[1]));
+    const pix = loc(G.first.html.match(/src="(https:\/\/traverseplatforms\.com\/outbox-092b0f\/auto\/o\.php[^"]+)"/)[1]);
+    ok(links.length >= 1 && /href="https:\/\/buy\.stripe\.com\/demo"/.test(G.first.html) && /href="https:\/\/traverseplatforms\.com\/outbox-092b0f\/auto\/u\.php/.test(G.first.html), 'the sent copy: links wrapped, the pay and unsubscribe links not');
+    const UA = { 'User-Agent': 'Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Safari/605.1.15' };
+    let h = await fetch(links[0], { redirect: 'manual', headers: UA });
+    ok(h.status === 302 && h.headers.get('location') === 'https://example.com/app' || (h.status === 302 && /^https:\/\/example\.com\//.test(h.headers.get('location'))), 'r.php: a good link forwards (302) to the email\'s own address: ' + h.status + ' ' + h.headers.get('location'));
+    h = await fetch(links[0].replace(/&s=[^&]+/, '&s=AAAAAAAAAAAAAAAAAAAAAA'), { redirect: 'manual', headers: UA }); const bt = await h.text();
+    ok(h.status === 404 && !h.headers.get('location') && /This link is not complete/.test(bt) && !/https?:\/\/(?!example)/.test(bt.replace(/<[^>]+>/g, '')), 'r.php: a bad signature lands on a plain page, no redirect');
+    for (const bad of ['?w=demo&c=zz&s=x', '?w=demo', '?w=../x&c=' + '0'.repeat(20) + '.0&s=x', '?c=' + '0'.repeat(20) + '.0&s=x&w=demo&to=https://evil.example/']) { h = await fetch(BASE + 'r.php' + bad, { redirect: 'manual' }); ok(h.status === 404 && !h.headers.get('location'), 'r.php ' + bad + ': 404, never a redirect'); }
+    h = await fetch(links[0].replace(/c=([0-9a-f]{20})\.0/, 'c=$1.7'), { redirect: 'manual', headers: UA }); ok(h.status === 404 && !h.headers.get('location'), 'r.php: an edited link number: 404, no redirect');
+    h = await fetch(pix, { headers: UA }); let buf = Buffer.from(await h.arrayBuffer());
+    ok(h.status === 200 && h.headers.get('content-type') === 'image/gif' && buf.length === 42 && /no-store/.test(h.headers.get('cache-control')), 'o.php: a 1x1 GIF, never cached');
+    h = await fetch(pix.replace(/&s=[^&]+/, '&s=x'), { headers: UA }); buf = Buffer.from(await h.arrayBuffer()); ok(h.status === 200 && buf.length === 42, 'o.php with a bad signature: the same image (reveals nothing)');
+    const ev = fs.readFileSync(path.join(DATA, 'ws', 'demo', 'track', 'events.jsonl'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(e => e.id === G.first.id);
+    ok(ev.filter(e => e.t === 'open').length === 2 && ev.filter(e => e.t === 'click').length === 2, 'over HTTP: the good open and the good click were counted, the bad ones not (' + ev.map(e => e.t).join(',') + ')');
+    ok(!/@|Mozilla|127\.0\.0\.1/.test(fs.readFileSync(path.join(DATA, 'ws', 'demo', 'track', 'events.jsonl'), 'utf8') + fs.readFileSync(path.join(DATA, 'ws', 'demo', 'track', 'sends.jsonl'), 'utf8')), 'the tracking files hold no address, browser string or IP');
+    r = await call('tracking', null, { w: 'demo', days: 30 }); const T = r.j.stats;
+    ok(r.j.ok && T.total.sent === G.n && T.total.opened > 0 && T.total.clicked > 0 && T.total.opened <= T.total.sent && Object.keys(T.auto).every(k => r.j.names[k]), 'the tracking answer: sent ' + T.total.sent + ', opened ' + T.total.opened + ', clicked ' + T.total.clicked + ', every automation named');
+    const anyE = Object.values(T.auto)[0].emails[0]; ok(anyE.links.length >= 1 && 'clicks' in anyE.links[0] && 'people' in anyE.links[0] && !anyE.links.some(l => /stripe|u\.php/.test(l.url)), 'by email and link; pay and unsubscribe links are never in the list');
+    ok((await call('tracking', null, { w: 'peak', days: 30 })).j.stats.total.sent === 0, 'Peak: nothing sent, nothing counted');
+  }
   r = await call('save', { w: 'demo', a: 'welcome', s: 0, subject: 'Welcome aboard, {first_name}!', pre: v1.pre, blocks: v1.blocks });
   ok(r.j.ok && r.j.v === 2 && r.j.state === 'Shadow', 'saving the words of an Approved automation: version 2, and it goes back to Shadow');
   r = await call('save', { w: 'demo', a: 'welcome', s: 0, subject: 'Welcome aboard, {first_name}!', pre: v1.pre, blocks: v1.blocks }); ok(r.j.same, 'saving the same words again changes nothing');
@@ -618,11 +662,16 @@ try {
     ok(await ev('document.querySelector("#pv iframe").getAttribute("sandbox")') === 'allow-same-origin', 'the preview frame runs no scripts');
     await ev('(()=>{const t=document.querySelector("#e-subject");t.value="Changed {first_name}";t.dispatchEvent(new Event("input"))})()');
     ok(await until('document.querySelector("#pv .su") && /Changed Alex/.test(document.querySelector("#pv .su").textContent)'), 'typing updates the preview');
+    ok(await until('/When it is really sent/.test((document.querySelector("#pv .trk")||{}).textContent||"") && /never counted: 1 unsubscribe link/.test(document.querySelector("#pv .trk").textContent)'), 'the editor says what would be counted when sent, and that the preview records nothing');
     await ev('document.querySelector("[data-k=hdr]").click()'); ok(await until('/List-Unsubscribe-Post/.test(document.querySelector("#pv").textContent)'), 'the Headers view shows List-Unsubscribe-Post');
     await shot('desktop-editor');
     await ev('document.querySelector("#save").click()'); ok(await until('/Saved as version/.test(document.querySelector("#toast").textContent)'), 'Save from the editor');
     await ev('location.hash="#/approvals"'); ok(await until('/Approvals/.test(document.querySelector("#view h1").textContent)'), 'Approvals draws'); await shot('desktop-approvals');
-    await ev('location.hash="#/results"'); ok(await until('!!document.querySelector("#rbody table")', 8000), 'Results: the shadow readout'); await shot('desktop-results');
+    await ev('location.hash="#/results"'); ok(await until('!!document.querySelector("#rbody table")', 8000), 'Results: the shadow readout');
+    ok(await until('!!document.querySelector("#rtrk .trkt") && /Opens and clicks/.test(document.querySelector("#rtrk").textContent) && /Open rate/.test(document.querySelector("#rtrk").textContent) && document.querySelector("#rtrk").textContent.includes("example.com/schedule") && !/stripe/.test(document.querySelector("#rtrk").textContent)', 8000), 'Results: opens and clicks by automation, email and link (no pay link listed)');
+    await shot('desktop-results');
+    await ev('location.hash="#/automations/welcome/stats"'); ok(await until('!!document.querySelector("#dtrk .sbx") && /Opened/.test(document.querySelector("#dtrk").textContent)', 8000), 'the drawer\'s Stats tab: sent, opened, clicked (30 days)'); await shot('desktop-drawer-stats');
+    await ev('location.hash="#/results"'); await until('!!document.querySelector("#rtrk .trkt")', 8000);
     ok(!(await ev('document.querySelector("#rbody").textContent')).match(/[a-z]+\.[a-z]+\d+@example\.com/), 'Results shows no full address');
     await ev('location.hash="#/settings"'); ok(await until('/Cold outreach can never go through Amazon SES/.test(document.querySelector("#view").textContent)'), 'Settings: the cold-outreach rule is said plainly'); await shot('desktop-settings');
     ok(await ev('!!document.querySelector("#x-on") && document.querySelector("#x-on").disabled'), 'Settings: the sending switch is there for Matthew, and disabled while not ready');

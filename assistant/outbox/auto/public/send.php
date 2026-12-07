@@ -73,18 +73,22 @@ function oaFakeOn(): bool { return obTestOk() && (string) getenv('OA_FAKE_SENDER
  * Hand one built message (oaMessage) to the workspace's sender. Returns {ok, adapter, error?}. Suppression is checked again here, last.
  * In this build: refused, unless the test server's fake adapter is on (then the message is appended to that file and nothing leaves the machine).
  */
-function oaDeliver(array $W, array $a, array $person, array $msg): array {
+function oaDeliver(array $W, array $a, array $person, array $msg, array $o = []): array {
     $adapter = oaAdapterFor($W, $a); $fake = oaFakeOn();
     $why = oaSendBlockers($W, $a, $fake);
     if (!oaSupOk((string) $W['id'])) $why[] = 'The suppression list could not be read: nothing is sent.';   /* fails closed (29 Nov 2026: no email to anyone who unsubscribed) */
     if (oaSupWhy(oaSup((string) $W['id']), $person) !== null || !empty($person['unsubscribed'])) $why[] = 'The person is unsubscribed or suppressed.';
     if ($why) return ['ok' => false, 'adapter' => $adapter, 'error' => $why[0], 'all' => $why];
+    /* opens and clicks (7 Dec 2026, PK-45): every real send is noted and its links counted, here and only here, after every gate. A test send
+       ($o['test']) goes untracked and is noted nowhere. */
+    if (empty($o['test'])) $msg = oaTrackSend($W, $msg, (array) ($msg['meta'] ?? []) + ['a' => (string) ($a['id'] ?? ''), 'p' => (string) ($person['id'] ?? '')]);
     $mime = oaMime($msg);
     if ($fake) {
         $line = json_encode(['at' => obNow(), 'ws' => $W['id'], 'a' => $a['id'], 'adapter' => $adapter, 'to' => $msg['headers']['To'], 'subject' => $msg['subject'], 'headers' => $msg['headers'], 'bytes' => strlen($mime)], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         file_put_contents((string) getenv('OA_FAKE_SENDER'), $line . "\n", FILE_APPEND | LOCK_EX);
-        return ['ok' => true, 'adapter' => 'fake (' . $adapter . ')'];
+        return ['ok' => true, 'adapter' => 'fake (' . $adapter . ')', 'trackId' => (string) ($msg['trackId'] ?? '')];
     }
+    oaTrackFail((string) $W['id'], (string) ($msg['trackId'] ?? ''));
     return ['ok' => false, 'adapter' => $adapter, 'error' => 'not reachable in this build'];   /* never reached: OA_SENDING_IN_BUILD is false */
 }
 
