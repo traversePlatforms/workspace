@@ -85,10 +85,12 @@ $hist = function (array &$a, string $what, bool $ap = false) use ($by, $now) { $
 /** a change to the words or the rules of something already sent for approval goes back to Shadow and needs approving again */
 $reopen = function (array &$a, string $what) use ($hist) { if (in_array($a['state'], ['Awaiting approval', 'Approved'], true)) { $a['state'] = 'Shadow'; $a['sentForApproval'] = null; $hist($a, $what . ': back to Shadow, it needs approving again'); } else $hist($a, $what); };
 $save = function () use (&$A, $wid) { if (!oaAutosSave($wid, $A)) fail('Could not save.', 500); };
-$cleanBlocks = function ($blocks): array {
+$cleanBlocks = function ($blocks, bool $full = false): array {
     $o = [];
     foreach (array_slice((array) $blocks, 0, 30) as $b) {
-        $t = (string) ($b['t'] ?? ''); if (!in_array($t, OA_BLOCKS, true)) continue;
+        $t = (string) ($b['t'] ?? '');
+        if (in_array($t, OA_BLOCKS_FULL, true)) { $x = oaCleanBlock((array) $b, $full); if (is_string($x)) fail($x); if ($x) $o[] = $x; continue; }   /* full design only (7 Dec 2026) */
+        if (!in_array($t, OA_BLOCKS, true)) continue;
         $x = ['t' => $t];
         if ($t === 'text') { $x['v'] = mb_substr((string) ($b['v'] ?? ''), 0, 6000); $x['h'] = !empty($b['h']); }
         if ($t === 'button') { $x['label'] = mb_substr((string) ($b['label'] ?? ''), 0, 80); $x['link'] = mb_substr(trim((string) ($b['link'] ?? '')), 0, 600); if ($x['link'] !== '' && !str_starts_with($x['link'], '[') && !preg_match('#^(https?://|mailto:|tel:)#i', $x['link'])) fail('A button link must start with https://, mailto: or tel: (or be a [placeholder]).'); }
@@ -98,6 +100,13 @@ $cleanBlocks = function ($blocks): array {
     }
     return $o;
 };
+/* a version's words from the page: subject, preview text, blocks and (full design only) design, logo and plain text */
+$words = function (array $B, bool $trim) use ($cleanBlocks): array {
+    $D = oaCleanDesign($B); $f = fn($x) => mb_substr($trim ? trim((string) $x) : (string) $x, 0, 300);
+    return ['subject' => $f($B['subject'] ?? ''), 'pre' => $f($B['pre'] ?? ''), 'blocks' => $cleanBlocks($B['blocks'] ?? [], $D !== [])] + $D;
+};
+$sameWords = fn(array $v, array $cur) => $v['subject'] === $cur['subject'] && $v['pre'] === $cur['pre'] && $v['blocks'] === $cur['blocks'] && array_intersect_key($v, array_flip(['design', 'logo', 'text'])) === array_intersect_key($cur, array_flip(['design', 'logo', 'text']));
+$designOf = fn(array $old) => array_intersect_key($old, array_flip(['design', 'logo', 'text']));
 $assets = fn() => array_values(array_map('basename', array_filter(glob(oaData() . '/ws/' . $wid . '/assets/*') ?: [], fn($f) => preg_match('/\.(png|jpe?g|gif|webp)$/i', $f))));
 
 if ($action === 'state') {
@@ -136,7 +145,7 @@ if (!$isPost) fail('Unknown action.', 404);
 
 if ($action === 'preview') {
     $i = $autoIdx(); $a = $A[$i]; $si = (int) ($B['s'] ?? 0); $st = $a['steps'][$si] ?? null; if (!$st) fail('No such email.');
-    $v = ['v' => (int) oaStepCur($st)['v'], 'subject' => mb_substr((string) ($B['subject'] ?? ''), 0, 300), 'pre' => mb_substr((string) ($B['pre'] ?? ''), 0, 300), 'blocks' => $cleanBlocks($B['blocks'] ?? [])];
+    $v = ['v' => (int) oaStepCur($st)['v']] + $words($B, false);
     $samples = (array) $W['samples']; $p = null; foreach ($samples as $x) if (($x['id'] ?? '') === ($B['sample'] ?? '')) $p = $x; $p ??= $samples[0] ?? ['id' => 'sample', 'first_name' => 'Alex', 'email' => 'alex.sample@example.com'];
     $m = oaMessage($W, $a, $st, $v, $p, ['class_time' => (string) ($p['class_time'] ?? ''), 'plan_name' => (string) ($p['plan_name'] ?? '')], 'a.php?w=' . rawurlencode($wid) . '&f=');
     out(['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'headers' => $m['headers'], 'bytes' => strlen(oaMime($m))]);
@@ -144,8 +153,8 @@ if ($action === 'preview') {
 if ($action === 'save') {
     $need('edit'); $i = $autoIdx(); $si = (int) ($B['s'] ?? -1); if (!isset($A[$i]['steps'][$si])) fail('No such email.');
     $st = &$A[$i]['steps'][$si]; $cur = oaStepCur($st);
-    $v = ['v' => (int) $cur['v'] + 1, 'at' => $now, 'by' => $by, 'subject' => mb_substr(trim((string) ($B['subject'] ?? '')), 0, 300), 'pre' => mb_substr(trim((string) ($B['pre'] ?? '')), 0, 300), 'blocks' => $cleanBlocks($B['blocks'] ?? []), 'note' => mb_substr(trim((string) ($B['note'] ?? '')), 0, 200)];
-    if ($v['subject'] === $cur['subject'] && $v['pre'] === $cur['pre'] && $v['blocks'] === $cur['blocks']) out(['ok' => true, 'same' => true]);
+    $v = ['v' => (int) $cur['v'] + 1, 'at' => $now, 'by' => $by] + $words($B, true) + ['note' => mb_substr(trim((string) ($B['note'] ?? '')), 0, 200)];
+    if ($sameWords($v, $cur)) out(['ok' => true, 'same' => true]);
     $st['versions'][] = $v; $label = $st['label']; unset($st);
     $reopen($A[$i], 'changed the words of "' . $label . '" (version ' . $v['v'] . ')'); $save(); oaLog($wid, ['by' => $by, 'what' => 'words saved', 'a' => $A[$i]['id'], 'v' => $v['v']]);
     out(['ok' => true, 'v' => $v['v'], 'state' => $A[$i]['state']]);
@@ -154,7 +163,7 @@ if ($action === 'restore') {
     $need('edit'); $i = $autoIdx(); $si = (int) ($B['s'] ?? -1); if (!isset($A[$i]['steps'][$si])) fail('No such email.');
     $old = null; foreach ($A[$i]['steps'][$si]['versions'] as $x) if ((int) $x['v'] === (int) ($B['v'] ?? 0)) $old = $x; if (!$old) fail('No such version.');
     $n = (int) oaStepCur($A[$i]['steps'][$si])['v'] + 1;
-    $A[$i]['steps'][$si]['versions'][] = ['v' => $n, 'at' => $now, 'by' => $by, 'subject' => $old['subject'], 'pre' => $old['pre'], 'blocks' => $old['blocks'], 'note' => 'put back version ' . $old['v']];
+    $A[$i]['steps'][$si]['versions'][] = ['v' => $n, 'at' => $now, 'by' => $by, 'subject' => $old['subject'], 'pre' => $old['pre'], 'blocks' => $old['blocks']] + $designOf($old) + ['note' => 'put back version ' . $old['v']];
     $reopen($A[$i], 'put back version ' . $old['v'] . ' of "' . $A[$i]['steps'][$si]['label'] . '"'); $save(); out(['ok' => true, 'v' => $n]);
 }
 if ($action === 'rules') {
@@ -271,25 +280,25 @@ if ($action === 'bnew' || $action === 'bcopy') {
     $name = mb_substr(trim((string) ($B['name'] ?? '')), 0, 80) ?: ($base ? $base['name'] . ' (copy)' : 'Newsletter ' . oaDay($W));
     $ids = array_map(fn($b) => $b['id'], $BL); $id = 'n' . substr(bin2hex(random_bytes(4)), 0, 7); while (in_array($id, $ids, true)) $id = 'n' . substr(bin2hex(random_bytes(4)), 0, 7);
     $v0 = $base ? oaStepCur($base) : ['subject' => '[Subject]', 'pre' => '', 'blocks' => [['t' => 'text', 'h' => true, 'v' => '[HEADLINE]'], ['t' => 'text', 'v' => "Hi {first_name},\n\n[What's happening]"], ['t' => 'button', 'label' => '[Button]', 'link' => '[link]']]];
-    $b = ['id' => $id, 'name' => $name, 'state' => 'Draft', 'audience' => oaAudClean((array) ($base['audience'] ?? ['who' => 'consent'])), 'versions' => [['v' => 1, 'at' => $now, 'by' => $by, 'subject' => $v0['subject'], 'pre' => $v0['pre'], 'blocks' => $v0['blocks'], 'note' => $base ? 'copied from "' . $base['name'] . '"' : 'new']],
+    $b = ['id' => $id, 'name' => $name, 'state' => 'Draft', 'audience' => oaAudClean((array) ($base['audience'] ?? ['who' => 'consent'])), 'versions' => [['v' => 1, 'at' => $now, 'by' => $by, 'subject' => $v0['subject'], 'pre' => $v0['pre'], 'blocks' => $v0['blocks']] + $designOf($v0) + ['note' => $base ? 'copied from "' . $base['name'] . '"' : 'new']],
         'hist' => [], 'thread' => [], 'approved' => null, 'sentForApproval' => null, 'sends' => [], 'created' => $now, 'updated' => $now];
     $bhist($b, $base ? 'copied it from "' . $base['name'] . '"' : 'started it'); $BL[] = $b; $bsave(); oaLog($wid, ['by' => $by, 'what' => 'newsletter started: ' . $name]); out(['ok' => true, 'id' => $id]);
 }
 if ($action === 'bpreview') {
-    $i = $bIdx(); $b = $BL[$i]; $v = ['v' => (int) oaStepCur($b)['v'], 'subject' => mb_substr((string) ($B['subject'] ?? ''), 0, 300), 'pre' => mb_substr((string) ($B['pre'] ?? ''), 0, 300), 'blocks' => $cleanBlocks($B['blocks'] ?? [])];
+    $i = $bIdx(); $b = $BL[$i]; $v = ['v' => (int) oaStepCur($b)['v']] + $words($B, false);
     $samples = (array) $W['samples']; $p = null; foreach ($samples as $x) if (($x['id'] ?? '') === ($B['sample'] ?? '')) $p = $x; $p ??= $samples[0] ?? ['id' => 'sample', 'first_name' => 'Alex', 'email' => 'alex.sample@example.com'];
     $m = oaMessage($W, ['id' => 'blast-' . $b['id']], ['id' => 'v'], $v, $p, [], 'a.php?w=' . rawurlencode($wid) . '&f=');
     out(['ok' => true, 'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'headers' => $m['headers'], 'bytes' => strlen(oaMime($m))]);
 }
 if ($action === 'bsave') {
     $need('edit'); $i = $bIdx(); $cur = oaStepCur($BL[$i]);
-    $v = ['v' => (int) $cur['v'] + 1, 'at' => $now, 'by' => $by, 'subject' => mb_substr(trim((string) ($B['subject'] ?? '')), 0, 300), 'pre' => mb_substr(trim((string) ($B['pre'] ?? '')), 0, 300), 'blocks' => $cleanBlocks($B['blocks'] ?? []), 'note' => mb_substr(trim((string) ($B['note'] ?? '')), 0, 200)];
-    if ($v['subject'] === $cur['subject'] && $v['pre'] === $cur['pre'] && $v['blocks'] === $cur['blocks']) out(['ok' => true, 'same' => true]);
+    $v = ['v' => (int) $cur['v'] + 1, 'at' => $now, 'by' => $by] + $words($B, true) + ['note' => mb_substr(trim((string) ($B['note'] ?? '')), 0, 200)];
+    if ($sameWords($v, $cur)) out(['ok' => true, 'same' => true]);
     $BL[$i]['versions'][] = $v; $breopen($BL[$i], 'changed the words (version ' . $v['v'] . ')'); $bsave(); out(['ok' => true, 'v' => $v['v'], 'state' => $BL[$i]['state']]);
 }
 if ($action === 'brestore') {
     $need('edit'); $i = $bIdx(); $old = null; foreach ($BL[$i]['versions'] as $x) if ((int) $x['v'] === (int) ($B['v'] ?? 0)) $old = $x; if (!$old) fail('No such version.');
-    $n = (int) oaStepCur($BL[$i])['v'] + 1; $BL[$i]['versions'][] = ['v' => $n, 'at' => $now, 'by' => $by, 'subject' => $old['subject'], 'pre' => $old['pre'], 'blocks' => $old['blocks'], 'note' => 'put back version ' . $old['v']];
+    $n = (int) oaStepCur($BL[$i])['v'] + 1; $BL[$i]['versions'][] = ['v' => $n, 'at' => $now, 'by' => $by, 'subject' => $old['subject'], 'pre' => $old['pre'], 'blocks' => $old['blocks']] + $designOf($old) + ['note' => 'put back version ' . $old['v']];
     $breopen($BL[$i], 'put back version ' . $old['v']); $bsave(); out(['ok' => true, 'v' => $n]);
 }
 if ($action === 'baud') {

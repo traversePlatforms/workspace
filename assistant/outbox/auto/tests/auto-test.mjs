@@ -232,6 +232,14 @@ ok(eng.status === 0, 'engine-test.php: ' + el.filter(Boolean).pop() + ' ' + eng.
   ok(p4.status === 0, 'peak4-test.php: ' + pl.filter(Boolean).pop() + ' ' + p4.stderr);
 }
 
+/* ---- full design emails (7 Dec 2026): every light email byte-identical to before; the blocks, the sanitizer, merge fields, links, footer, plain text, the draft loader */
+for (const [f, extra] of [['light-golden.php', []], ['design-test.php', [path.join(HERE, 'fixtures', 'birthday-05.html'), path.join(HERE, 'fixtures', 'birthday-05.txt')]]]) {
+  const d = path.join(R, f.replace('.php', '') + '-data'); fs.mkdirSync(d, { mode: 0o700 });
+  const x = spawnSync('php', [path.join(HERE, f), path.join(AUTO, 'lib.php'), ...extra], { env: { ...process.env, HOME: R, OA_DATA: d, OUTBOX_NOW: String(Math.floor(Date.UTC(2026, 10, 17, 22) / 1000)) } });
+  const xl = x.stdout.toString().split('\n'); for (const l of xl) { if (l.startsWith('ok ')) pass++; if (l.startsWith('FAIL ')) { failN++; console.log('FAIL (' + f + '):', l.slice(5)); } }
+  ok(x.status === 0, f + ': ' + xl.filter(Boolean).pop() + ' ' + x.stderr);
+}
+
 /* ---- nothing in the build can reach the network: no curl, sockets, mail() or http reads */
 for (const f of fs.readdirSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'public')).filter(f => f.endsWith('.php'))) {
   const s = fs.readFileSync(path.join(REPO, 'assistant', 'outbox', 'auto', 'public', f), 'utf8');
@@ -347,6 +355,39 @@ try {
     { const sh = (await call('shadow', null, { w: id })).j; ok(sh.ok && !sh.none && sh.on === true, id + ': the shadow runs (sending off)'); }
   }
   ok((await call('save', { w: 'demo' }, {}, jar, { 'X-OB': '' })).status === 400, 'a POST without X-OB is refused');
+
+  /* full design through the API (7 Dec 2026) */
+  {
+    const peakStates = () => JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.map(a => a.id + '=' + a.state).join();
+    const before = peakStates();
+    const D0 = (await call('state', null, { w: 'demo' })).j, cr = D0.automations.find(a => a.id === 'class-reminder'), v0 = cr.steps[0].versions.at(-1);
+    let r = await call('save', { w: 'demo', a: 'class-reminder', s: 0, subject: v0.subject, pre: v0.pre, blocks: v0.blocks, note: '' });
+    const vL = (await call('state', null, { w: 'demo' })).j.automations.find(a => a.id === 'class-reminder').steps[0].versions.at(-1);
+    r = await call('save', { w: 'demo', a: 'class-reminder', s: 0, subject: v0.subject, pre: v0.pre, blocks: v0.blocks, note: '' });
+    ok(r.j.ok && r.j.same && !('design' in vL) && !('logo' in vL) && !('text' in vL), 'a light email saved: no design fields in the version, and saving it again is "no changes"');
+    const fullB = [{ t: 'hero', src: 'demo-logo.png', alt: 'The club', link: '' }, { t: 'band', c: 'heading', h: 'Hi {first_name}', v: 'Words' }, { t: 'html', html: '<p onclick="x()">Custom {first_name}</p><script>alert(1)</script><iframe src="https://evil.example"></iframe><a href="javascript:alert(1)">bad</a>' }];
+    r = await call('preview', { w: 'demo', a: 'class-reminder', s: 0, subject: 'S {first_name}', pre: '', blocks: fullB, design: 'full', logo: true, text: '' });
+    ok(r.j.ok && /Custom \w+/.test(r.j.html) && !/<script|<iframe|onclick|javascript:/i.test(r.j.html) && r.j.html.includes('Unsubscribe</a>') && /Unsubscribe: http/.test(r.j.text) && r.j.headers['List-Unsubscribe-Post'], 'the preview builds a full-design email: sanitized custom HTML, merge fields, the footer, the headers');
+    r = await call('preview', { w: 'demo', a: 'class-reminder', s: 0, subject: 'S', pre: '', blocks: fullB });
+    ok(r.j.ok && !r.j.html.includes('Custom') && !r.j.html.includes('The club'), 'a light email ignores full-design blocks (they are dropped)');
+    r = await call('save', { w: 'demo', a: 'class-reminder', s: 0, subject: 'S {first_name}', pre: '', blocks: fullB, design: 'full', logo: false, text: '', note: 'full' });
+    const D1 = (await call('state', null, { w: 'demo' })).j, v1 = D1.automations.find(a => a.id === 'class-reminder').steps[0].versions.at(-1);
+    ok(r.j.ok && r.j.v === vL.v + 1 && v1.design === 'full' && v1.logo === false && v1.blocks[2].html === '<p>Custom {first_name}</p><a>bad</a>', 'saving a full design keeps design + logo and stores the custom HTML sanitized: ' + JSON.stringify(v1.blocks[2]));
+    r = await call('save', { w: 'demo', a: 'class-reminder', s: 0, subject: 'S {first_name}', pre: '', blocks: fullB, design: 'full', logo: false, text: '', note: '' }); ok(r.j.same, 'the same full design again: no new version');
+    r = await call('save', { w: 'demo', a: 'class-reminder', s: 0, subject: 'S {first_name}', pre: '', blocks: fullB, design: 'full', logo: true, text: '', note: '' }); ok(r.j.ok && !r.j.same, 'turning the logo row on is a change (a new version)');
+    r = await call('save', { w: 'demo', a: 'class-reminder', s: 0, subject: 'S', pre: '', blocks: [{ t: 'html', html: '<p>' + 'x'.repeat(102500) + '</p>' }], design: 'full' }); ok(r.status === 400 && /KB/.test(r.j.error), 'custom HTML over 100 KB is refused: ' + r.j.error);
+    r = await call('save', { w: 'demo', a: 'class-reminder', s: 0, subject: 'S', pre: '', blocks: [{ t: 'bigbutton', label: 'Go', link: 'javascript:alert(1)' }], design: 'full' }); ok(r.status === 400, 'a javascript: button link is refused');
+    r = await call('restore', { w: 'demo', a: 'class-reminder', s: 0, v: v0.v }); const v2 = (await call('state', null, { w: 'demo' })).j.automations.find(a => a.id === 'class-reminder').steps[0].versions.at(-1);
+    ok(r.j.ok && !('design' in v2) && JSON.stringify(v2.blocks) === JSON.stringify(v0.blocks), 'putting back the light version: light again, no design fields');
+    r = await call('restore', { w: 'demo', a: 'class-reminder', s: 0, v: v1.v }); const v3 = (await call('state', null, { w: 'demo' })).j.automations.find(a => a.id === 'class-reminder').steps[0].versions.at(-1);
+    ok(r.j.ok && v3.design === 'full' && v3.logo === false, 'putting back a full-design version brings its design back');
+    await call('restore', { w: 'demo', a: 'class-reminder', s: 0, v: v0.v });
+    const ld = spawnSync('php', [path.join(AUTO, 'cli.php'), 'design', 'peak', 'birthday', '1', path.join(HERE, 'fixtures', 'birthday-05.html'), path.join(HERE, 'fixtures', 'birthday-05.txt'), 'draft 05 (test)'], { env: { ...process.env, HOME: R } });
+    ok(ld.status === 0 && /full design/.test(ld.stdout) && /state Shadow/.test(ld.stdout), 'cli design loads the birthday draft into Peak\'s birthday email, still Shadow: ' + ld.stdout + ld.stderr);
+    ok(peakStates() === before, 'no Peak automation changed state');
+    const bb = (await call('state', null, { w: 'peak' })).j.automations.find(a => a.id === 'birthday');
+    ok(bb.state === 'Shadow' && bb.blockers.some(b => /brackets/.test(b)) && bb.sendBlockers.length > 0, 'the birthday: Shadow, approval blocked by its placeholders, and it cannot send');
+  }
 
   /* newsletters (1 Dec 2026): audience counts, preview, approval; nothing sends (Peak's made-up roster from above) */
   let r, bn = await call('bnew', { w: 'peak' }); ok(bn.j.ok && /^n[0-9a-f]+$/.test(bn.j.id), 'a new newsletter, as a Draft'); const BID = bn.j.id;
@@ -605,6 +646,26 @@ try {
     await size(390, 844, true); await ev('location.hash="#/automations"'); await sleep(600); ok(await ev('document.documentElement.scrollWidth<=400'), 'phone: no sideways scroll'); await shot('phone-list');
     ok(errs.length === 0, 'no script errors: ' + errs.slice(0, 3).join(' | '));
     ok(!reqs.some(u => !u.startsWith('http://127.0.0.1:' + PORT) && !u.startsWith('data:') && !u.startsWith('about:')), 'the page asks nothing of any other server: ' + reqs.filter(u => !u.startsWith('http://127.0.0.1')).slice(0, 3).join(' '));
+    /* full design in the editor (7 Dec 2026): the birthday draft (its placeholder images point at peakpickleball.us, so this comes after the check above) */
+    await size(1440, 2600); await ev('location.hash="#/automations"'); await sleep(300); await ev('location.hash="#/edit/birthday/0"');
+    ok(await until('!!document.querySelector("#pv iframe") && document.querySelector("#pv iframe").srcdoc.includes("Happy birthday from all of us at Peak") && document.querySelector("#pv iframe").srcdoc.includes("1730 Briargate")', 10000), 'the Peak birthday opens in the editor as a full design, with Outbox\'s footer');
+    ok(await ev('document.querySelector("[data-dz=full]").getAttribute("aria-pressed")==="true" && /may land in Promotions/.test(document.querySelector("#dznote").textContent) && !!document.querySelector("#ptx textarea") && document.querySelectorAll("#blocks .blk.full").length===1'), 'Full design is chosen; the Promotions note; the plain-text box; one Custom HTML block');
+    ok(await until('/Promotions/.test(document.querySelector("#pv .tabi").textContent)'), 'the preview\'s inbox line says likely Promotions');
+    await sleep(800); await shot('birthday-full-desktop');
+    await ev('document.querySelector("[data-v=phone]").click()'); ok(await until('document.querySelector("#pv").classList.contains("phone") && !!document.querySelector("#pv iframe")'), 'the phone-width preview');
+    await sleep(800); ok(await ev('(()=>{const d=document.querySelector("#pv iframe").contentDocument;return d.documentElement.clientWidth<=380})()'), 'the phone preview is phone width (under 380 px), so the columns stack'); await shot('birthday-full-phone');
+    await ev('document.querySelector("[data-v=desktop]").click()');
+    await ev('document.querySelector("[data-k=text]").click()'); ok(await until('/Hi Alex, thanks for being part of Peak|Hi \\w+, thanks/.test(document.querySelector("#pv pre").textContent) && /Unsubscribe: http/.test(document.querySelector("#pv pre").textContent)'), 'the plain-text version, with the footer');
+    await ev('document.querySelector("[data-k=html]").click()');
+    await ev('location.hash="#/edit/welcome-play/0"'); ok(await until('!!document.querySelector("#pv iframe") && document.querySelector("[data-dz=light]").getAttribute("aria-pressed")==="true"', 8000), 'a plan welcome (a service email) opens in Light');
+    await ev('window.confirm=()=>false; document.querySelector("[data-dz=full]").click()'); await sleep(300);
+    ok(await ev('document.querySelector("[data-dz=light]").getAttribute("aria-pressed")==="true" && !document.querySelector("[data-add=hero]")'), 'a service email asks before going to full design (answered no: it stays Light)');
+    await ev('window.confirm=()=>true; document.querySelector("[data-dz=full]").click()'); ok(await until('!!document.querySelector("[data-add=hero]") && /service email: Light is recommended/.test(document.querySelector("#dznote").textContent)'), 'answered yes: the full-design blocks appear, with the service-email note');
+    for (const t of ['hero', 'band', 'offer', 'cols', 'plans', 'bigbutton', 'html']) await ev('document.querySelector("[data-add=' + t + ']").click()');
+    ok(await until('document.querySelectorAll("#blocks .blk.full").length===7 && document.querySelector("#pv iframe").srcdoc.includes("class=\\"col\\"")', 8000), 'every new block adds and previews');
+    await sleep(600); await shot('editor-all-blocks');
+    ok(errs.length === 0, 'no script errors in the full-design editor: ' + errs.slice(0, 3).join(' | '));
+    await size(1440, 950);
     ws.close();
   } finally { ch.kill(); }
 } finally { srv.kill(); }

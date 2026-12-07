@@ -6,6 +6,7 @@ declare(strict_types=1);
  * List-Unsubscribe (https, plus mailto when there is a sending address) and List-Unsubscribe-Post: List-Unsubscribe=One-Click (RFC 8058).
  * The editor's preview is this same code, so what you see is what would go out. Nothing here sends. */
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+require_once __DIR__ . '/design.php';   /* full-design emails (7 Dec 2026) */
 
 const OA_MERGE = ['first_name' => 'First name', 'class_time' => 'Class time', 'plan_name' => 'Plan name', 'company' => 'Business name', 'visits_60' => 'Check-ins in the last 60 days', 'saving_line' => 'What a membership would save (their own court fees and the plan prices)', 'visit_count' => 'Visit milestone (10, 25, 50, 100)'];
 const OA_BLOCKS = ['text', 'image', 'button', 'divider', 'spacer'];
@@ -61,7 +62,8 @@ function oaMessage(array $W, array $a, array $step, array $v, array $person, arr
     $assetBase ??= oaBase() . '/a.php?w=' . rawurlencode((string) $W['id']) . '&f=';
     $fontB = oaH($B['fontBody']) . ', Arial, Helvetica, sans-serif'; $fontH = oaH($B['fontHeading']) . ', Arial, Helvetica, sans-serif';
     $html = ''; $text = [];
-    foreach ((array) $v['blocks'] as $b) {
+    $full = ($v['design'] ?? '') === 'full';   /* 7 Dec 2026: a full-design email is built by oaFullDoc below; the light layout is unchanged */
+    foreach ($full ? [] : (array) $v['blocks'] as $b) {
         $t = (string) ($b['t'] ?? '');
         if ($t === 'text') {
             $val = $M((string) ($b['v'] ?? ''));
@@ -78,7 +80,7 @@ function oaMessage(array $W, array $a, array $step, array $v, array $person, arr
         } elseif ($t === 'divider') { $html .= '<hr style="border:0;border-top:1px solid #e5e7eb;margin:20px 0">'; $text[] = '----'; }
         elseif ($t === 'spacer') { $h = max(8, min(64, (int) ($b['size'] ?? 24))); $html .= '<div style="height:' . $h . 'px;line-height:' . $h . 'px">&nbsp;</div>'; }
     }
-    if (trim((string) $B['signoff']) !== '') { $html .= '<p style="margin:18px 0 0;font:16px/1.55 ' . $fontB . ';color:' . oaH($C['text']) . '">' . oaH((string) $B['signoff']) . '</p>'; $text[] = (string) $B['signoff']; }
+    if (!$full && trim((string) $B['signoff']) !== '') { $html .= '<p style="margin:18px 0 0;font:16px/1.55 ' . $fontB . ';color:' . oaH($C['text']) . '">' . oaH((string) $B['signoff']) . '</p>'; $text[] = (string) $B['signoff']; }
     $addr = trim((string) $W['address']); $name = oaPublicName($W);
     $foot = '<p style="margin:0 0 6px">' . oaH($name) . ($addr !== '' ? ' · ' . oaH($addr) : '') . ((string) $W['phone'] !== '' ? ' · ' . oaH((string) $W['phone']) : '') . '</p>'
         . '<p style="margin:0">You get this email because of your account with ' . oaH($name) . '. <a href="' . oaH($unsub) . '" style="color:#4b5563">Unsubscribe</a></p>';
@@ -96,6 +98,7 @@ function oaMessage(array $W, array $a, array $step, array $v, array $person, arr
         . '<div style="max-width:600px;margin:14px auto 0;font:12px/1.5 Arial, Helvetica, sans-serif;color:#6b7280">' . $foot . '</div>'
         . '</td></tr></table></body></html>';
     $text = implode("\n\n", $text) . "\n\n--\n" . $name . ($addr !== '' ? "\n" . $addr : '') . ((string) $W['phone'] !== '' ? "\n" . $W['phone'] : '') . "\nUnsubscribe: " . $unsub . "\n";
+    if ($full) [$doc, $text] = oaFullDoc($W, $v, $vals, $fb, $assetBase, $logo, $foot, $subject, $pre, $unsub);
     $S = $W['sending']; $from = trim((string) $S['fromEmail']);
     $hdr = ['From' => oaAddr((string) ($S['fromName'] !== '' ? $S['fromName'] : $name), $from !== '' ? $from : 'not-set@invalid'), 'To' => $email !== '' ? $email : 'preview@invalid', 'Subject' => $subject];
     if (trim((string) $S['replyTo']) !== '') $hdr['Reply-To'] = trim((string) $S['replyTo']);

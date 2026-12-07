@@ -17,7 +17,10 @@ declare(strict_types=1);
                                               kept as fingerprints with the reason and date. Prints counts only.
      php cli.php rebuild <ws> <seed>          bring a set-up workspace's automations in line with seed/<seed>.json (copies of what it replaces kept)
      php cli.php backfill <ws> <days>         recompute the last N days of the shadow on the facts held now (nothing sends)
-     php cli.php daily <ws> [days]            per automation, per day: would send / left out (counts only) */
+     php cli.php daily <ws> [days]            per automation, per day: would send / left out (counts only)
+     php cli.php design <ws> <automation> <email no., 1 = first> <file.html> [file.txt] [note]
+                                              loads a finished design as a new FULL-DESIGN version of that email (sanitized; the
+                                              draft's own footer is left out, Outbox adds the real one). State unchanged; nothing sends. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 require __DIR__ . '/lib.php';
 $a = $argv; $cmd = $a[1] ?? '';
@@ -31,6 +34,13 @@ if ($cmd === 'init') {
 }
 $need();
 if ($cmd === 'seed') { echo oaSeed((string) ($a[2] ?? ''), in_array('--force', $a, true)), "\n"; exit(0); }
+if ($cmd === 'design') {
+    $f = (string) ($a[5] ?? ''); $tf = (string) ($a[6] ?? '');
+    if (!is_file($f)) { fwrite(STDERR, "usage: design <ws> <automation> <email no.> <file.html> [file.txt] [note]\n"); exit(2); }
+    $r = oaLoadDesign((string) ($a[2] ?? ''), (string) ($a[3] ?? ''), max(0, (int) ($a[4] ?? 1) - 1), (string) file_get_contents($f), $tf !== '' && is_file($tf) ? (string) file_get_contents($tf) : '', 'Outbox (design loaded)', (string) ($a[7] ?? 'full design from ' . basename($f)));
+    if (isset($r['error'])) { fwrite(STDERR, $r['error'] . "\n"); exit(3); }
+    echo "version {$r['v']} (full design, {$r['bytes']} bytes of HTML), state {$r['state']}, subject: {$r['subject']}\n"; exit(0);
+}
 if ($cmd === 'tick') { $r = oaTick($a[2] ?? null); foreach ($r as $w => $n) echo "$w: $n would send today (shadow, nothing sent)\n"; if (!$r) echo "no workspace is on\n"; exit(0); }
 if ($cmd === 'ingest') {
     $W = oaWs((string) ($a[2] ?? '')); $src = (string) ($a[3] ?? '');

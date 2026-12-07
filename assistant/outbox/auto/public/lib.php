@@ -702,7 +702,9 @@ function oaBlockers(array $W, array $a): array {
     if (($a['trigger']['type'] ?? '') === 'sms_in') $o[] = 'Rules: it starts from an inbound text, which waits for texting to be set up.';
     foreach ($wired as $s) {
         if (($s['ch'] ?? 'email') === 'sms') { $o[] = $s['label'] . ': a text: waits for texting to be set up (no text sender).'; continue; }
-        $v = oaStepCur($s); $all = $v['subject'] . ' ' . $v['pre']; foreach ((array) $v['blocks'] as $b) $all .= ' ' . implode(' ', array_map('strval', array_filter([$b['v'] ?? '', $b['label'] ?? '', $b['link'] ?? '', $b['alt'] ?? ''], 'is_string')));
+        $v = oaStepCur($s); $all = $v['subject'] . ' ' . $v['pre']; foreach ((array) $v['blocks'] as $b) $all .= ' ' . implode(' ', oaBlockWords((array) $b));
+        if (($v['design'] ?? '') === 'full') $all .= ' ' . (string) ($v['text'] ?? '');
+        $o = array_merge($o, oaDesignBlockers($v, (string) $s['label']));
         if (trim((string) $v['subject']) === '') $o[] = $s['label'] . ': no subject.';
         if (preg_match_all('/\[[^\]]+\]/', $all, $m)) $o[] = $s['label'] . ': ' . count($m[0]) . ' [bracket' . (count($m[0]) > 1 ? 's' : '') . '] still to fill.';
         if (preg_match_all('/\{([a-z_]+)\}/', $all, $m)) { $bad = array_diff(array_unique($m[1]), array_keys(OA_MERGE)); if ($bad) $o[] = $s['label'] . ': unknown merge field {' . implode('}, {', $bad) . '}.'; }
