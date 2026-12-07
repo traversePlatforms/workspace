@@ -195,11 +195,24 @@ function qbTakePay(array $b, string $me): array {
             $pay['rest'] = isset($b2['error']) ? ['ok' => false, 'why' => $b2['error']] : ['ok' => true, 'kind' => 'invoice', 'inv' => (string) ($b2['j']['Invoice']['Id'] ?? ''), 'due' => $rest[0]['date']];
         } else {
             $n = count($rest); $main = $rest[0]['amount'];
+            /* 7 Dec 2026 (Matthew: "It doesnt need to repeat at the 1st it needs to repeat every 28 days"): monthly plans repeat every 28 days
+               (QuickBooks: weekly, every 4 weeks) from the deposit's day, as the agreement says (desk-contracts.php, 4 Dec); no deposit: from
+               today. A start already past moves on 28 days at a time, one payment fewer each time, so the last day stays the agreement's.
+               Quarterly stays on the 1st, every three months, as its agreement says. */
+            $sched = ['IntervalType' => 'Monthly', 'NumInterval' => 3, 'DayOfMonth' => 1, 'StartDate' => $rest[0]['date'], 'MaxOccurrences' => $n];
+            if ($v['plan'] !== 'quarterly') {
+                $P0 = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0));
+                $d0 = $P0 ? (okDay((string) ($P0[0]['day'] ?? '')) ? (string) $P0[0]['day'] : date('Y-m-d', (int) $P0[0]['at'])) : date('Y-m-d');
+                $k = 1; $today = date('Y-m-d');
+                while ($k < $n && date('Y-m-d', (int) strtotime($d0 . ' +' . (28 * $k) . ' days')) <= $today) $k++;
+                $s0 = date('Y-m-d', (int) strtotime($d0 . ' +' . (28 * $k) . ' days'));
+                $sched = ['IntervalType' => 'Weekly', 'NumInterval' => 4, 'DayOfWeek' => date('l', (int) strtotime($s0)), 'StartDate' => $s0, 'MaxOccurrences' => $n - ($k - 1)];
+            }
             $r = qbApi('POST', '/recurringtransaction', ['Invoice' => ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => false, 'EmailStatus' => 'NeedToSend',
                 'Line' => [$line((int) $main, 'Peak Pickleball sponsorship: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'],
                 'RecurringInfo' => ['Name' => mb_substr($D['company'] . ' sponsorship ' . $did, 0, 100), 'RecurType' => 'Automated', 'Active' => true,
-                    'ScheduleInfo' => ['IntervalType' => 'Monthly', 'NumInterval' => $v['plan'] === 'quarterly' ? 3 : 1, 'DayOfMonth' => 1, 'StartDate' => $rest[0]['date'], 'MaxOccurrences' => $n]]]]);
-            $pay['rest'] = isset($r['error']) ? ['ok' => false, 'why' => $r['error'] . ' Set the ' . ($v['plan'] === 'quarterly' ? 'quarterly' : 'monthly') . ' invoice up in QuickBooks by hand.'] : ['ok' => true, 'kind' => 'recurring', 'id' => (string) ($r['j']['RecurringTransaction']['Invoice']['Id'] ?? $r['j']['Invoice']['Id'] ?? ''), 'n' => $n, 'from' => $rest[0]['date'], 'each' => $main, 'odd' => count($amts) > 1 ? (int) end($rest)['amount'] : 0];
+                    'ScheduleInfo' => $sched]]]);
+            $pay['rest'] = isset($r['error']) ? ['ok' => false, 'why' => $r['error'] . ' Set the ' . ($v['plan'] === 'quarterly' ? 'quarterly' : 'every-28-days') . ' invoice up in QuickBooks by hand.'] : ['ok' => true, 'kind' => 'recurring', 'id' => (string) ($r['j']['RecurringTransaction']['Invoice']['Id'] ?? $r['j']['Invoice']['Id'] ?? ''), 'n' => $n, 'from' => $rest[0]['date'], 'each' => $main, 'odd' => count($amts) > 1 ? (int) end($rest)['amount'] : 0];
         }
     }
     dlLock(function () use ($did, $pay) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$did]['pay'] = $pay; dlW('deals.json', $all); $s = qbState(); if ($s) { $s['payOk'] = $pay['payOk']; dlW('qbo.json', $s); } });

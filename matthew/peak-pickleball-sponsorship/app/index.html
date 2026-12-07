@@ -777,7 +777,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-07.1';
+  var BUILD = '2026-12-07.2';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -4989,7 +4989,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var tt = el('tr', 'tot'); tt.appendChild(el('td', null, 'Total')); tt.appendChild(el('td')); tt.appendChild(el('td', 'n', cents(v.totals.total))); t.appendChild(tt); var tw = el('div', 'tw'); tw.appendChild(t); p.appendChild(tw);
     var k = el('div', 'dkpis'); [['A year', cents(v.totals.perYear)], ['A month', cents(v.totals.perMonth)], ['First payment', cents(v.totals.first)]].concat(v.totals.once ? [['One-time', cents(v.totals.once)]] : []).forEach(function (x) { var c = el('div'); c.appendChild(el('span', null, x[0])); c.appendChild(el('b', null, x[1])); k.appendChild(c); }); p.appendChild(k);
     p.appendChild(el('h2', null, 'Payments')); var ps = el('table'); v.schedule.forEach(function (s, i) { if (i > 3 && i < v.schedule.length - 1) { if (i === 4) { var m = el('tr'); m.appendChild(el('td', null, '… ' + plural(v.schedule.length - 5, 'more payment') + ' on the 1st')); m.appendChild(el('td')); ps.appendChild(m); } return; } var tr = el('tr'); tr.appendChild(el('td', null, s.date ? fmtYear(s.date) : 'First payment' + (v.deposit && !v.depOf ? ' (deposit)' : ''))); tr.appendChild(el('td', 'n', cents(s.amount))); ps.appendChild(tr); }); p.appendChild(ps);
-    p.appendChild(el('p', 'soft', schedLine(v) + ' Pay by bank transfer (ACH) or card through QuickBooks.'));
+    p.appendChild(el('p', 'soft', schedLine(v) + ' Through QuickBooks: the deposit by bank transfer (ACH) or card, every payment after it by bank transfer (ACH).'));
     into.appendChild(p); return p;
   }
   function dealShow(d) {
@@ -5054,7 +5054,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       if (pay.paid) { body.appendChild(el('div', 'dpaidbig', 'Paid')); body.appendChild(el('p', null, 'Thank you! It is marked Paid.')); clearInterval(timer); return; }
       if (pay.payOk && pay.link) {
         var qc = qrCanvas(pay.link, Math.min(420, (window.innerWidth || 400) - 80)); if (qc) { var qw = el('div', 'dqr'); qw.appendChild(qc); body.appendChild(qw); }
-        body.appendChild(el('p', null, 'Scan with your phone’s camera to pay by bank transfer (ACH) or card. You can turn on autopay for the monthly invoices on that page.'));
+        body.appendChild(el('p', null, dep ? 'Scan with your phone’s camera to pay by bank transfer (ACH) or card.' : 'Scan with your phone’s camera to pay by bank transfer (ACH). You can turn on autopay for the invoices every 28 days on that page.'));
         var a = el('a', 'dlink', pay.link); a.href = pay.link; a.target = '_blank'; a.rel = 'noopener'; body.appendChild(a);
       } else body.appendChild(el('p', 'warnline', pay.why || 'QuickBooks gave no pay link.'));
       body.appendChild(el('small', 'dinv', 'QuickBooks invoice ' + (pay.doc || pay.inv) + (pay.env === 'sandbox' ? ' (TEST company)' : '') + '.'));
