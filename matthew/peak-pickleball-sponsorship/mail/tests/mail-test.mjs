@@ -838,6 +838,11 @@ try {
     ok(!h2.q.some(x => x.startsWith('hotB=')) && h2.held.some(x => /^careers@.*customer-service or jobs inbox/.test(x)) && h2.held.some(x => /^bbdispatch@/.test(x)) && h2.left.some(l => l.name === 'Hot B Roofing' && l.code === 'noaddress'), 'careers@ and a dispatch inbox are never emailed: the company waits for a real person');
     ok(h2.q.includes('hotD=dan.dunn') && !h2.q.includes('hotD=dee.dunn'), 'the pick list puts its person first, whatever the role says');
     ok(!h2.q.some(x => x.startsWith('hotE=')) && h2.left.some(l => l.name === 'Hot E Bank' && l.code === 'picked' && /national chain/.test(l.why)), 'a company held on the pick list is left off, with the reason');
+    /* a company whose first email already went is never sent a second one to a better person, unless the pick list names them */
+    fs.appendFileSync(path.join(D5, 'events.log'), JSON.stringify({ t: 'sent', l: 'hot', to: 'info@' + dom, org: 'hotA', at: 1 }) + '\n' + JSON.stringify({ t: 'sent', l: 'hot', to: 'dee.dunn@' + dom, org: 'hotD', at: 1 }) + '\n');
+    const h3 = JSON.parse(await php('$S = pmState(); $r = pmImport($S["settings"]); echo json_encode(array_map(fn($p) => $p["org"] . "=" . explode("@", $p["to"])[0] . "|" . $p["hold"], $r["lists"]["hot"]));', { PEAK_MAIL_DATA: D5, PEAK_DESK_DATA: DK5 }));
+    ok(h3.some(x => /^hotA=ann\.able\|this company already had its email \(to info@/.test(x)), 'already emailed at info@: the owner found later is held, not sent a second first email (' + h3.filter(x => x.startsWith('hotA')).join() + ')');
+    ok(h3.some(x => x === 'hotD=dan.dunn|'), 'unless the pick list names them');
   }
   /* 14. nothing secret anywhere it could be seen */
   const logs = ['events.log', 'run.log'].map(f => fs.readFileSync(path.join(DATA, f), 'utf8')).join('');

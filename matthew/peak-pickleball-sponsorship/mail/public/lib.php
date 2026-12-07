@@ -602,8 +602,12 @@ function pmImport(array $set): array {
     $peakMail = [];
     foreach ($SP as $R) if (($R['list'] ?? '') === 'renew') foreach (array_merge((array) ($R['contacts'] ?? []), (array) ($R['added'] ?? [])) as $c) if (!empty($c['email'])) $peakMail[strtolower((string) $c['email'])] = (string) ($R['name'] ?? '');
     $noC = pmDeskNoContact($SP, $XP);
-    $add = function (string $list, string $org, string $kind, string $company, string $town, array $cands) use (&$lists, &$used, $perOrg, $peakMail, $noC): int {
-        $n = 0; $seen = [];
+    /* 7 Dec: who each company's first email already went to (any list but the follow-up). A better person found later is never sent a second
+       first email unless the pick list names them (Visit COS: Cheryl after Dina). */
+    $sentOrg = []; foreach (pmRows() as $r) if (($r['t'] ?? '') === 'sent' && ($r['l'] ?? '') !== PM_FOLLOW && !empty($r['org'])) $sentOrg[(string) $r['org']][strtolower((string) ($r['to'] ?? ''))] = 1;
+    $pickOf = pmPicks();
+    $add = function (string $list, string $org, string $kind, string $company, string $town, array $cands) use (&$lists, &$used, $perOrg, $peakMail, $noC, $sentOrg, $pickOf): int {
+        $n = 0; $seen = []; $pk = strtolower(trim((string) ($pickOf[$org] ?? '')));
         foreach ($cands as $c) {
             $to = strtolower(trim((string) $c['email'])); if ($to === '' || isset($seen[$to])) continue; $seen[$to] = 1;
             $flags = []; if (pmGeneric($to)) $flags[] = 'generic'; if (!empty($c['guess'])) $flags[] = 'guessed';
@@ -614,6 +618,7 @@ function pmImport(array $set): array {
             if ($bad === '' && !pmMxOk($to)) $bad = 'its domain cannot take mail';
             $hold = $bad;
             if ($hold === '' && isset($used[$to])) $hold = 'same address as ' . $used[$to];
+            if ($hold === '' && isset($sentOrg[$org]) && !isset($sentOrg[$org][$to]) && $to !== $pk) $hold = 'this company already had its email (to ' . array_key_first($sentOrg[$org]) . ')';
             if ($hold === '' && $n >= $perOrg) $hold = 'another contact at this organisation is queued';
             if ($hold === '') { $n++; $used[$to] = $company . ' (' . PM_LISTS[$list] . ')'; }
             $lists[$list][] = ['rid' => pmRid($to), 'to' => $to, 'first' => pmFirst((string) $c['name'], $to), 'person' => pmClean($c['name'], 80), 'role' => pmClean($c['role'], 100),
