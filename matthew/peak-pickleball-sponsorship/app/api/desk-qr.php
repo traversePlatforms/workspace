@@ -38,6 +38,23 @@ function qrStyleClean($s): array {
     $o = ['dot' => in_array($s['dot'] ?? '', ['squares', 'dots', 'rounded'], true) ? $s['dot'] : 'dots', 'corner' => in_array($s['corner'] ?? '', ['square', 'rounded', 'circle'], true) ? $s['corner'] : 'square',
         'fg' => $c($s['fg'] ?? '') ?: '#000000', 'bg' => $c($s['bg'] ?? '') ?: '#ffffff', 'logo' => !empty($s['logo']), 'frame' => clean($s['frame'] ?? '', 24), 'frameColor' => $c($s['frameColor'] ?? '')];
     $o['outer'] = $c($s['outer'] ?? '') ?: $o['fg']; $o['inner'] = $c($s['inner'] ?? '') ?: $o['fg'];
+    /* 7 Dec (Matthew: "build it out so they can change colors add images etc"): the middle (nothing, the mountain, a pickleball or their own
+       image, a PNG of at most 640 px and 200 KB kept here), the picture in the dots colour or its own, and the dots fading into a second colour.
+       An old look with only logo means the mountain or nothing. */
+    $mid = array_key_exists('mid', $s) ? (string) $s['mid'] : ($o['logo'] ? 'peak' : '');
+    $o['mid'] = in_array($mid, ['', 'peak', 'ball', 'own'], true) ? $mid : 'peak';
+    $o['img'] = '';
+    if ($o['mid'] === 'own') {
+        $u = (string) ($s['img'] ?? '');
+        if (strlen($u) <= 200000 && preg_match('#^data:image/png;base64,([A-Za-z0-9+/]+={0,2})$#', $u, $m)) { $b = base64_decode($m[1], true);
+            $z = $b !== false && substr($b, 0, 8) === "\x89PNG\r\n\x1a\n" ? @getimagesizefromstring($b) : false;
+            if ($z && $z[0] >= 1 && $z[1] >= 1 && $z[0] <= 640 && $z[1] <= 640) $o['img'] = $u; }
+        if ($o['img'] === '') $o['mid'] = '';
+    }
+    $o['logo'] = $o['mid'] !== '';
+    $o['tint'] = array_key_exists('tint', $s) ? !empty($s['tint']) : $o['mid'] !== 'own';
+    $o['grad'] = in_array($s['grad'] ?? '', ['diag', 'down', 'radial'], true) ? $s['grad'] : '';
+    $o['fg2'] = $o['grad'] ? ($c($s['fg2'] ?? '') ?: $o['fg']) : '';
     return $o;
 }
 function qrLum(string $h): float { $v = array_map(function ($x) { $x = hexdec($x) / 255; return $x <= 0.03928 ? $x / 12.92 : (($x + 0.055) / 1.055) ** 2.4; }, str_split(substr($h, 1), 2)); return 0.2126 * $v[0] + 0.7152 * $v[1] + 0.0722 * $v[2]; }
@@ -339,7 +356,8 @@ function qrWrite(string $action, array $body, string $ME, int $now): array {
     }
     if ($action === 'qrstyle') {   /* the look goes with the code, so everyone downloads the same one */
         $st = qrStyleClean($body['style'] ?? null); if (!$st) fail('That look didn’t come through.');
-        foreach (['fg' => 'dots', 'outer' => 'corner rings', 'inner' => 'corner centres'] as $k => $w) if (qrContrast($st[$k], $st['bg']) < 4.5) fail("The $w and the background are too close, so it may not scan.");
+        foreach (['fg' => 'dots', 'fg2' => 'second dots colour', 'outer' => 'corner rings', 'inner' => 'corner centres'] as $k => $w) if ($st[$k] !== '' && qrContrast($st[$k], $st['bg']) < 4.5) fail("The $w and the background are too close, so it may not scan.");
+        if (($st['mid'] ?? '') === '' && ($body['style']['mid'] ?? '') === 'own') fail('That image didn’t come through. Pick it again (a PNG, JPG or similar).');
         $js = json_encode($st); if ((string) $r['style'] === $js) return ['id' => $r['id'], 'log' => []];
         $db->prepare('UPDATE code SET style = ?, updated_at = ? WHERE id = ?')->execute([$js, $now, $r['id']]);
         return ['id' => $r['id'], 'log' => [['t' => 'style', 'id' => $r['id'], 'style' => $st, 'by' => $ME, 'at' => $now]]];
