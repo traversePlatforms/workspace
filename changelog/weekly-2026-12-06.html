@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Business numbers: week to 6 December 2026</title>
+<!-- Matthew's weekly business numbers, week 2026-11-30 to 2026-12-06. Made by shared/tools/eod (README.md there). Fonts: Outfit + DM Sans from traverse/app/tools/eod-assets (Open Font License). -->
+<style>
+@font-face{font-family:Outfit;font-weight:800;src:url('../traverse/app/tools/eod-assets/Outfit-ExtraBold.ttf')}
+@font-face{font-family:Outfit;font-weight:600;src:url('../traverse/app/tools/eod-assets/Outfit-SemiBold.ttf')}
+@font-face{font-family:'DM Sans';font-weight:400;src:url('../traverse/app/tools/eod-assets/DMSans-Regular.ttf')}
+@font-face{font-family:'DM Sans';font-weight:600;src:url('../traverse/app/tools/eod-assets/DMSans-SemiBold.ttf')}
+@font-face{font-family:'DM Sans';font-weight:700;src:url('../traverse/app/tools/eod-assets/DMSans-Bold.ttf')}
+:root{--navy:#13294b;--navyd:#0d1d36;--ink:#16202e;--soft:#56627a;--line:#e3e7ee;--bg:#f4f6f9;--card:#fff;--orange:#d6400c;--good:#2f7a3a;--goodbg:#e4f2e3;--warn:#a85d00;--warnbg:#fff2dc}
+@page{size:Letter;margin:0.45in}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'DM Sans',system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+.head{background:var(--navy);color:#fff;border-radius:16px;padding:26px 28px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.head h1{font:800 30px/1.1 Outfit,sans-serif;margin:0}
+.head .d{color:#c9d5e6;margin-top:6px;font-size:15px}
+.head .tag{font:600 13px Outfit,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffb38f}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0 8px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi b{display:block;font:800 40px/1 Outfit,sans-serif;color:var(--navy)}
+.kpi span{display:block;font-weight:600;margin-top:6px}
+.kpi small{color:var(--soft);font-size:13px}
+.kpi.warn b{color:var(--orange)}
+h2{font:600 20px Outfit,sans-serif;margin:26px 0 10px;color:var(--navy);display:flex;align-items:center;gap:10px}
+h2 .n{font:700 12px 'DM Sans',sans-serif;background:var(--navy);color:#fff;border-radius:999px;padding:2px 9px}
+h3{font:600 14px 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sec{break-inside:avoid;page-break-inside:avoid}
+.row{break-inside:avoid}h2{break-after:avoid}
+.row{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:11px 18px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .k{font-weight:700;color:var(--ink)}
+.row .k i{display:block;font-style:normal;font-weight:400;color:var(--soft);font-size:12px}
+.row .v{color:#2a3446}
+.row .v em{font-style:normal;color:var(--soft)}
+.pill{display:inline-block;font:700 11px 'DM Sans',sans-serif;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 8px;margin-right:6px;vertical-align:1px}
+.live{background:var(--goodbg);color:var(--good)}
+.off{background:#eef0f4;color:var(--soft)}
+.posted{background:#e6ecfb;color:#2b4fa8}
+.run{background:var(--warnbg);color:var(--warn)}
+.wait .row .k{color:var(--orange)}
+.mrow{display:grid;grid-template-columns:1fr 120px 120px 110px;gap:12px;padding:10px 18px;border-top:1px solid var(--line);align-items:baseline}
+.mrow:first-child{border-top:0}
+.mrow.th{background:#f8f9fb;font:700 11.5px 'DM Sans',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);padding-top:7px;padding-bottom:7px}
+.mrow .m{font-weight:700}
+.mrow .m i{display:block;font-style:normal;font-weight:400;color:var(--soft);font-size:12px;line-height:1.35}
+.mrow .n{text-align:right;font-variant-numeric:tabular-nums}
+.mrow .n.this{font-weight:700;color:var(--navy)}
+.mrow .na{grid-column:2 / 5;color:var(--soft);font-style:italic;text-align:right}
+.mrow .txt{grid-column:2 / 5;text-align:right;color:#2a3446}
+.mrow.c5{grid-template-columns:1fr 92px 92px 100px 100px}
+.mrow.c5 .na,.mrow.c5 .txt{grid-column:2 / 6}
+.mrow .n.ly{color:var(--soft)}
+.mrow .m i.norm{color:var(--navy);font-weight:600;margin-top:1px}
+.chg{white-space:nowrap;display:inline-block;font:700 12.5px 'DM Sans',sans-serif;border-radius:999px;padding:1px 9px;background:#eef0f4;color:var(--soft)}
+.chg.up{background:var(--goodbg);color:var(--good)}
+.chg.down{background:var(--warnbg);color:var(--warn)}
+.dash{color:#9aa3b2}
+.nstrip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.nc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.nc .co{font:700 12px 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.nc .st{display:flex;gap:18px;margin-top:6px;color:var(--soft);font-size:12.5px;line-height:1.25}
+.nc .st span{display:flex;flex-direction:column}
+.nc .st b{font:800 26px/1.05 Outfit,sans-serif;color:var(--navy)}
+.nc small{display:block;color:var(--soft);font-size:11.5px;margin-top:4px}
+.row .v b{font-weight:700;color:var(--ink)}
+.tmrw .row.dl .k{color:var(--warn)}
+.foot{color:var(--soft);font-size:12.5px;margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
+@media print{body{font-size:12px;line-height:1.36}.page{padding:0 4px 8px}.head{padding:14px 22px}.head h1{font-size:26px}.kpis{margin:12px 0 4px;gap:10px}.kpi{padding:8px 14px}.kpi b{font-size:28px}.kpi small{font-size:11.5px}h2{font-size:16px;margin:10px 0 5px}h3{margin:8px 0 4px}.row{padding:4px 14px;grid-template-columns:140px 1fr}.mrow{padding:4px 14px}.mrow .m i{font-size:10.5px}.foot{margin-top:6px;padding-top:6px;font-size:11px}.nc{padding:6px 12px}.nc .st b{font-size:20px}.sec{break-inside:auto;page-break-inside:auto}}
+@media (max-width:620px){.row{grid-template-columns:1fr;gap:2px}.head{flex-direction:column;align-items:flex-start}.mrow{grid-template-columns:1fr 70px 70px 70px}.mrow.c5{grid-template-columns:1fr 60px 60px 70px 60px}.nstrip{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="head">
+  <div><div class="tag">Business numbers · weekly</div><h1>Week to Sunday 6 December</h1><div class="d">Mon 30 Nov to Sun 6 Dec, against Mon 23 Nov to Sun 29 Nov</div></div>
+  <div class="d">Sixfold 365 · Traverse · Peak</div>
+</div>
+<div class="kpis">
+  <div class="kpi"><b>$0</b><span>Sixfold 365 money in</span><small>$426 last week; Square, net of refunds</small></div>
+  <div class="kpi"><b>0</b><span>Sixfold 365 new leads</span><small>15 last week; in the app</small></div>
+  <div class="kpi"><b>0</b><span>Peak outreach emails sent</span><small>54 last week; 3 replied</small></div>
+  <div class="kpi"><b>7</b><span>Traverse website visitors</span><small>5 last week; 0 demo bookings</small></div>
+</div>
+
+<div class="sec">
+<h2>Sixfold 365 <span class="n">24</span></h2>
+<div class="card">
+<div class="mrow th"><div>Metric and source</div><div class="n">Last week</div><div class="n">This week</div><div class="n">Change</div></div>
+<div class="mrow"><div class="m">New leads<i>Sixfold 365 app, leads by the day they came in. Facebook form leads arrive by themselves; Messenger only when typed in. This week: none</i></div><div class="n">15</div><div class="n this">0</div><div class="n"><span class="chg down">−15 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Quotes sent<i>Sixfold 365 app, a quote counts on the day it was first sent (eod-report.php rule)</i></div><div class="n">5</div><div class="n this">0</div><div class="n"><span class="chg down">−5 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Quotes sent, value<i>the same quotes, their prices</i></div><div class="n">$2,101</div><div class="n this">$0</div><div class="n"><span class="chg down">−$2,101</span></div></div>
+<div class="mrow"><div class="m">Jobs booked<i>Sixfold 365 app, by the day the job was booked</i></div><div class="n">1</div><div class="n this">0</div><div class="n"><span class="chg down">−1 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Jobs booked, value<i>the same jobs, their prices</i></div><div class="n">$426</div><div class="n this">$0</div><div class="n"><span class="chg down">−$426</span></div></div>
+<div class="mrow"><div class="m">Jobs done<i>Sixfold 365 app, jobs dated that week and marked done</i></div><div class="n">1</div><div class="n this">0</div><div class="n"><span class="chg down">−1 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Jobs done, value<i>the same jobs, their prices</i></div><div class="n">$426</div><div class="n this">$0</div><div class="n"><span class="chg down">−$426</span></div></div>
+<div class="mrow"><div class="m">Money collected<i>Square, completed payments net of refunds (the same count as Brandon's end-of-day report). 0 payments this week, 1 last week</i></div><div class="n">$426</div><div class="n this">$0</div><div class="n"><span class="chg down">−$426</span></div></div>
+<div class="mrow"><div class="m">Ad spend, all time<i>Stats page &quot;Update ad spend&quot; (lifetime Meta totals, typed in Thu 19 Nov; the app cannot read the ad account)</i></div><div class="n">$5,774</div><div class="n this">$5,774</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Ad spend this week<i>the change in the all-time total since last week's snapshot; only as fresh as the last time spend was typed in</i></div><div class="n"><span class="dash" title="needs two snapshots before last week">n/a</span></div><div class="n this">$0</div><div class="n"><span class="dash">–</span></div></div>
+<div class="mrow"><div class="m">Sixfold 365 Facebook followers<i>the Page's followers at the end of the week (Meta, read only)</i></div><div class="n">35</div><div class="n this">35</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Sixfold 365 Facebook reach, 7 days<i>different people who saw Page content, added up day by day (Meta page_total_media_view_unique)</i></div><div class="n">21,416</div><div class="n this">5</div><div class="n"><span class="chg down">−21,411 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Sixfold 365 Instagram followers<i>Instagram followers at the end of the week (Meta; Instagram keeps no history under 100 followers, so last week comes from last week's saved count)</i></div><div class="n">76</div><div class="n this">76</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Sixfold 365 Instagram reach, 7 days<i>accounts reached, added up day by day (Meta)</i></div><div class="n">2,567</div><div class="n this">7</div><div class="n"><span class="chg down">−2,560 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Sixfold 365 Meta ad spend, 7 days<i>the ad account's spend over the 7 days (Meta, read only; the app's typed-in total above is separate)</i></div><div class="n">$0.00</div><div class="n this">$0.00</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Sixfold 365 Meta ad leads, 7 days<i>lead actions Meta counts on the ads (the Facebook lead forms; the app's own lead count above is what counts)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Profit, by month (known costs)<i>sixfold-tools/profit-check.php --line: jobs done less crew share, materials, card fees, ads and fixed costs; insurance, phone, gas and owner pay are not seen anywhere and not counted</i></div><div class="txt">Nov 2026 -$922, Dec 2026 so far -$433, since Sep -$1,373, your 5% since Nov $0</div></div>
+<div class="mrow"><div class="m">Sixfold 365 (365aeration.com) website visitors<i>our cookie-free site counting, a visitor counted once a day; bots and our own visits left out.</i></div><div class="n">21</div><div class="n this">7</div><div class="n"><span class="chg down">−14 (-67%)</span></div></div>
+<div class="mrow"><div class="m">Sixfold 365 (365aeration.com) page views<i>the same counting</i></div><div class="n">22</div><div class="n this">7</div><div class="n"><span class="chg down">−15 (-68%)</span></div></div>
+<div class="mrow"><div class="m">Sixfold 365 (365aeration.com) website conversions<i>conversion events counted on the site (quote request, quote accepted, agreement signed, deposit tap, call, text).</i></div><div class="n">3</div><div class="n this">0</div><div class="n"><span class="chg down">−3 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Google profile views<i>Google Business Profile, Search + Maps, phone + computer. Google's numbers are in up to 2026-12-03; later days fill in over about 3 days</i></div><div class="n">26</div><div class="n this">7</div><div class="n"><span class="chg down">−19 (-73%)</span></div></div>
+<div class="mrow"><div class="m">Google profile website clicks<i>Google Business Profile</i></div><div class="n">1</div><div class="n this">0</div><div class="n"><span class="chg down">−1 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Google profile calls<i>Google Business Profile (call button taps)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Google reviews<i>Google Business Profile: new reviews in the week (2 in all, average 5.0)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+</div>
+<div class="foot" style="margin-top:6px;border:0;padding-top:0">n/a last week: needs two snapshots before last week.</div>
+</div>
+
+<div class="sec">
+<h2>Traverse <span class="n">22</span></h2>
+<div class="card">
+<div class="mrow th"><div>Metric and source</div><div class="n">Last week</div><div class="n">This week</div><div class="n">Change</div></div>
+<div class="mrow"><div class="m">traverseplatforms.com website visitors<i>our cookie-free site counting, a visitor counted once a day; bots and our own visits left out.</i></div><div class="n">5</div><div class="n this">7</div><div class="n"><span class="chg up">+2 (+40%)</span></div></div>
+<div class="mrow"><div class="m">traverseplatforms.com page views<i>the same counting</i></div><div class="n">5</div><div class="n this">7</div><div class="n"><span class="chg up">+2 (+40%)</span></div></div>
+<div class="mrow"><div class="m">traverseplatforms.com website conversions<i>conversion events counted on the site (demo booked, checkout started, paid sign-up, call, text, email).</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Traverse Facebook followers<i>the Page's followers at the end of the week (Meta, read only)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Traverse Facebook reach, 7 days<i>different people who saw Page content, added up day by day (Meta page_total_media_view_unique)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Traverse Instagram<i>Meta</i></div><div class="na">no Instagram account is linked to this Page</div></div>
+<div class="mrow"><div class="m">Google profile views<i>Google Business Profile, Search + Maps, phone + computer. Google's numbers are in up to 2026-12-04; later days fill in over about 3 days</i></div><div class="n">14</div><div class="n this">6</div><div class="n"><span class="chg down">−8 (-57%)</span></div></div>
+<div class="mrow"><div class="m">Google profile website clicks<i>Google Business Profile</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Google profile calls<i>Google Business Profile (call button taps)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Google reviews<i>Google Business Profile: new reviews in the week (none yet)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Demo bookings<i>the website's /demo/ page bookings, by the day booked (cancelled: 0 this week, 0 last week; 1 ever)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Installs in a Stripe trial<i>every install's billing.json, status &quot;trialing&quot; (0 installs have a billing record)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Paying installs<i>every install's billing.json, status &quot;active&quot; (Stripe webhooks write it)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">New paying installs<i>billing.json first-payment day (paid_at) in the week</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Website sign-ups<i>the /start/ checkout's client registry (traverse-shared/clients/registry.json), all time</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Stripe charges, month so far<i>J.A.R.V.I.S. money summary, read only: succeeded charges net of refunds since the 1st (0 charges); balance $0 available, $0 pending</i></div><div class="n"><span class="dash" title="last snapshot was in another month">n/a</span></div><div class="n this">$0</div><div class="n"><span class="dash">–</span></div></div>
+<div class="mrow"><div class="m">Prospect emails sent<i>Prospect Desk events.log (sent rows; send failures: 0 this week, 0 last). Nothing on the desk since Sun 15 Nov.</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Prospect bounces<i>Prospect Desk events.log</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Prospect unsubscribes<i>Prospect Desk events.log</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Prospect link clicks<i>Prospect Desk events.log (clicks; mail scanners kept apart)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Prospects added<i>Prospect Desk events.log (lead rows)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Prospect replies<i>the desk does not record replies (they land in m.sharpe@ and the Assistant)</i></div><div class="na">not available yet (no reply count is kept anywhere readable)</div></div>
+</div>
+<div class="foot" style="margin-top:6px;border:0;padding-top:0">n/a last week: last snapshot was in another month.</div>
+</div>
+
+<div class="sec">
+<h2>Peak Pickleball: outreach and sponsor desk <span class="n">16</span></h2>
+<div class="card">
+<div class="mrow th"><div>Metric and source</div><div class="n">Last week</div><div class="n">This week</div><div class="n">Change</div></div>
+<div class="mrow"><div class="m">Outreach emails sent<i>the Peak sender's events.log (what cron.php stats counts). This week by list: sponsors 0, expo 0</i></div><div class="n">54</div><div class="n this">0</div><div class="n"><span class="chg">−54 (-100%)</span></div></div>
+<div class="mrow"><div class="m">People who replied<i>the same log, first reply per person (STOP replies included)</i></div><div class="n">3</div><div class="n this">3</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Bookings from the emails<i>the same log, booked rows (the booking link)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Bounces<i>the same log</i></div><div class="n">2</div><div class="n this">1</div><div class="n"><span class="chg up">−1 (-50%)</span></div></div>
+<div class="mrow"><div class="m">Unsubscribes<i>the same log</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">People who opened<i>the same log, first open per person (Apple Mail opens every email, Outlook often blocks: a rough signal)</i></div><div class="n">22</div><div class="n this">0</div><div class="n"><span class="chg down">−22 (-100%)</span></div></div>
+<div class="mrow"><div class="m">Sponsor desk: companies past &quot;new&quot;<i>php desk.php check (stages now: called 63, emailed 51, meeting 11, new 443, notnow 3, proposal 5, texted 2, voicemail 27; 605 companies, 11 tours)</i></div><div class="n">55</div><div class="n this">162</div><div class="n"><span class="chg up">+107 (+195%)</span></div></div>
+<div class="mrow"><div class="m">Expo desk: companies past &quot;new&quot;<i>php desk.php check (stages now: contacted 26, new 54; 80 companies, 1 tour)</i></div><div class="n">26</div><div class="n this">26</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Sponsor desk: in &quot;meeting&quot;<i>php desk.php check</i></div><div class="n">2</div><div class="n this">11</div><div class="n"><span class="chg up">+9 (+450%)</span></div></div>
+<div class="mrow"><div class="m">Tours on the desk<i>php desk.php check (sponsor + expo)</i></div><div class="n">2</div><div class="n this">12</div><div class="n"><span class="chg up">+10 (+500%)</span></div></div>
+<div class="mrow"><div class="m">Tours booked<i>the desk's logs, sponsor + expo, by the day the tour was booked (cancelled: 1 this week, 0 last; 12 on the books ever)</i></div><div class="n">0</div><div class="n this">11</div><div class="n"><span class="chg up">+11</span></div></div>
+<div class="mrow"><div class="m">Tours held<i>tours marked &quot;Toured Peak&quot;, by the tour's date (6 on the calendar this week, 0 no-shows; 2 held ever)</i></div><div class="n">1</div><div class="n this">1</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Sponsors signed<i>the desk's &quot;signed&quot; rows, by the day written (1 ever, $36,000)</i></div><div class="n">0</div><div class="n this">1</div><div class="n"><span class="chg up">+1</span></div></div>
+<div class="mrow"><div class="m">Sponsors signed, value<i>the signed totals (each line's price x quantity, for the whole term)</i></div><div class="n">$0</div><div class="n this">$36,000</div><div class="n"><span class="chg up">+$36,000</span></div></div>
+<div class="mrow"><div class="m">Expos booked<i>expo desk moved to &quot;Booked&quot;, by the day written (0 ever, $0)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Expos booked, value<i>the amount typed on the booking</i></div><div class="n">$0</div><div class="n this">$0</div><div class="n"><span class="chg">no change</span></div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Surge <span class="n">4</span></h2>
+<div class="card">
+<div class="mrow th"><div>Metric and source</div><div class="n">Last week</div><div class="n">This week</div><div class="n">Change</div></div>
+<div class="mrow"><div class="m">Google profile views<i>Google Business Profile, Search + Maps, phone + computer. Google's numbers are in up to 2026-12-04; later days fill in over about 3 days</i></div><div class="n">148</div><div class="n this">120</div><div class="n"><span class="chg down">−28 (-19%)</span></div></div>
+<div class="mrow"><div class="m">Google profile website clicks<i>Google Business Profile</i></div><div class="n">9</div><div class="n this">13</div><div class="n"><span class="chg up">+4 (+44%)</span></div></div>
+<div class="mrow"><div class="m">Google profile calls<i>Google Business Profile (call button taps)</i></div><div class="n">1</div><div class="n this">1</div><div class="n"><span class="chg">no change</span></div></div>
+<div class="mrow"><div class="m">Google reviews<i>Google Business Profile: new reviews in the week (4 in all, average 3.8)</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Peak Pickleball: club scorecard <span class="n">60</span> <small style="font:600 13px 'DM Sans',sans-serif;color:var(--orange)">Week 2 since day one (23 Nov)</small></h2>
+<style>.mrow .m .lag{display:inline-block;margin-left:6px;padding:0 6px;border-radius:8px;background:#eef1f6;color:var(--soft);font:600 10.5px 'DM Sans',sans-serif;letter-spacing:.04em;text-transform:uppercase;vertical-align:1px}</style>
+<div class="card">
+<div class="mrow c5 th"><div>Metric and source</div><div class="n">Last week</div><div class="n">This week</div><div class="n">Change</div><div class="n">Same week last year</div></div>
+<div class="mrow c5"><div class="m">Paying members (dues)<i>members whose dues cover the Sunday: a monthly payment covers 35 days, a prepaid annual 365. Normal = average of the baseline's Sundays</i><i class="norm">12-month normal: 794 (an average Sunday)</i></div><div class="n">724</div><div class="n this">716</div><div class="n"><span class="chg down">−8 (-1%)</span></div><div class="n ly">826</div></div>
+<div class="mrow c5"><div class="m">Active on a paid plan (member list)<i>CourtReserve member list of 2026-12-06, status Active on a plan that charges (family members included). Only exists from the nightly pulls (first: 23 Nov 2026), so earlier weeks have none</i></div><div class="n">805</div><div class="n this">795</div><div class="n"><span class="chg down">−10 (-1%)</span></div><div class="n ly"><span class="dash" title="no member list a year ago">n/a</span></div></div>
+<div class="mrow c5"><div class="m">Suspended on a paid plan (member list)<i>the same member list, status Suspended</i></div><div class="n">22</div><div class="n this">21</div><div class="n"><span class="chg up">−1 (-5%)</span></div><div class="n ly"><span class="dash" title="no member list a year ago">n/a</span></div></div>
+<div class="mrow c5"><div class="m">New members<i>first-ever dues payment (or prepaid annual) that week</i><i class="norm">12-month normal: 14.7 a week</i></div><div class="n">6</div><div class="n this">5</div><div class="n"><span class="chg down">−1 (-17%)</span></div><div class="n ly">39</div></div>
+<div class="mrow c5"><div class="m">Lapsed members<i>a dues cover ran out that week with nothing paid before or within 30 days after. Not final for this week until 30 days after its Sunday: a late payment takes people off, so it can fall</i><i class="norm">12-month normal: 19.4 a week</i></div><div class="n">17</div><div class="n this">19</div><div class="n"><span class="chg down">+2 (+12%)</span></div><div class="n ly">19</div></div>
+<div class="mrow c5"><div class="m">Dues collected<i>Membership Fee payments net of refunds, plus prepaid annuals paid that week in full (cash in that week, sponsorships left out). Normal = the baseline's cash per week</i><i class="norm">12-month normal: $13,187 a week</i></div><div class="n">$12,146</div><div class="n this">$13,244</div><div class="n"><span class="chg up">+$1,098</span></div><div class="n ly">$13,000</div></div>
+<div class="mrow c5"><div class="m">Free-class first-timers<i>people whose first-ever Learn to Play class was that week</i><i class="norm">12-month normal: 21.2 a week</i></div><div class="n">7</div><div class="n this">1</div><div class="n"><span class="chg down">−6 (-86%)</span></div><div class="n ly">25</div></div>
+<div class="mrow c5"><div class="m">Free-class attendance<i>kept Learn to Play registrations for classes that week</i><i class="norm">12-month normal: 22.9 a week</i></div><div class="n">11</div><div class="n this">1</div><div class="n"><span class="chg down">−10 (-91%)</span></div><div class="n ly">25</div></div>
+<div class="mrow c5"><div class="m">Joined within 7 days of a free class<i>share of that week's first-timers (not already members) whose first dues came within 7 days of the class: 0 of 1 this week. Not final until 7 days after the Sunday. The 60-day rate (0 of 1 so far; 43.7% in the baseline) lags 60 days</i><i class="norm">12-month normal: 37.3%</i></div><div class="n">57.1%</div><div class="n this">0%</div><div class="n"><span class="chg down">−57.1 pts</span></div><div class="n ly">79.2%</div></div>
+<div class="mrow c5"><div class="m">New accounts<i>CourtReserve accounts created that week (from the current member list, so deleted accounts are not counted)</i><i class="norm">12-month normal: 94.3 a week</i></div><div class="n">84</div><div class="n this">65</div><div class="n"><span class="chg down">−19 (-23%)</span></div><div class="n ly">90</div></div>
+<div class="mrow c5"><div class="m">Court utilisation, all hours<i>CourtReserve Court Utilization report, 5 am to 9 pm, the plain average over every day and hour</i><i class="norm">12-month normal: 41%</i></div><div class="n">38.1%</div><div class="n this">40.8%</div><div class="n"><span class="chg up">+2.7 pts</span></div><div class="n ly">43.9%</div></div>
+<div class="mrow c5"><div class="m">Court utilisation, weekday 3-5 pm<i>the same report, Monday to Friday, 3 to 5 pm (the quiet slot)</i><i class="norm">12-month normal: 26.8%</i></div><div class="n">25.9%</div><div class="n this">25.2%</div><div class="n"><span class="chg down">−0.7 pts</span></div><div class="n ly">29.6%</div></div>
+<div class="mrow c5"><div class="m">Court utilisation, 5-8 am<i>the same report, every day, 5 to 8 am</i><i class="norm">12-month normal: 15.3%</i></div><div class="n">13.6%</div><div class="n this">17.4%</div><div class="n"><span class="chg up">+3.8 pts</span></div><div class="n ly">16.7%</div></div>
+<div class="mrow c5"><div class="m">Open Play fill<i>&quot;Open Play&quot; sessions that week: places booked / places offered, each session capped at 100% (CourtReserve event list)</i><i class="norm">12-month normal: 46.7%</i></div><div class="n">29.7%</div><div class="n this">31.7%</div><div class="n"><span class="chg up">+2 pts</span></div><div class="n ly">48.7%</div></div>
+<div class="mrow c5"><div class="m">Open Play sessions full<i>sessions booked to capacity (out of the week's Open Play sessions)</i><i class="norm">12-month normal: 5.2 a week</i></div><div class="n">1</div><div class="n this">2</div><div class="n"><span class="chg up">+1 (+100%)</span></div><div class="n ly">5</div></div>
+<div class="mrow c5"><div class="m">Event registrations (kept)<i>kept registrations for events that week (Open Play, leagues, classes, socials, all categories)</i><i class="norm">12-month normal: 1,283 a week</i></div><div class="n">1,059</div><div class="n this">1,112</div><div class="n"><span class="chg up">+53 (+5%)</span></div><div class="n ly">1,248</div></div>
+<div class="mrow c5"><div class="m">Event cancellations<i>cancelled registrations for events that week</i><i class="norm">12-month normal: 265.8 a week</i></div><div class="n">198</div><div class="n this">164</div><div class="n"><span class="chg up">−34 (-17%)</span></div><div class="n ly">412</div></div>
+<div class="mrow c5"><div class="m">Event cancellation rate<i>cancelled / (cancelled + kept)</i><i class="norm">12-month normal: 17.2%</i></div><div class="n">15.8%</div><div class="n this">12.9%</div><div class="n"><span class="chg up">−2.9 pts</span></div><div class="n ly">24.8%</div></div>
+<div class="mrow c5"><div class="m">Waitlist sign-ups<i>waitlist entries for events that week (whatever became of them)</i><i class="norm">12-month normal: 103.1 a week</i></div><div class="n">66</div><div class="n this">83</div><div class="n"><span class="chg">+17 (+26%)</span></div><div class="n ly">160</div></div>
+<div class="mrow c5"><div class="m">Check-ins<i>CourtReserve check-in report</i><i class="norm">12-month normal: 1,692.7 a week</i></div><div class="n">1,391</div><div class="n this">1,499</div><div class="n"><span class="chg up">+108 (+8%)</span></div><div class="n ly">1,719</div></div>
+<div class="mrow c5"><div class="m">Unique active players<i>different people (not guests) who checked in, played a registered event or were listed on a court booking. No normal: a weekly count of different people does not average</i></div><div class="n">827</div><div class="n this">835</div><div class="n"><span class="chg up">+8 (+1%)</span></div><div class="n ly">904</div></div>
+<div class="mrow c5"><div class="m">New members still paying 30 days later <span class="lag">lagging</span><i>New members of 10-26..11-01 (6 of 6) covered by dues on day 35 after their first payment (a renewal needed; 5 days' grace). Normal = the baseline's new members whose day 35 has passed</i><i class="norm">12-month normal: 78.2%</i></div><div class="n">75%</div><div class="n this">100%</div><div class="n"><span class="chg up">+25 pts</span></div><div class="n ly">64.3%</div></div>
+<div class="mrow c5"><div class="m">New members still paying 60 days later <span class="lag">lagging</span><i>New members of 09-21..09-27 (11 of 14), covered on day 65</i><i class="norm">12-month normal: 74.3%</i></div><div class="n">77.8%</div><div class="n this">78.6%</div><div class="n"><span class="chg up">+0.8 pts</span></div><div class="n ly">92.3%</div></div>
+<div class="mrow c5"><div class="m">New members still paying 90 days later <span class="lag">lagging</span><i>New members of 08-24..08-30 (6 of 9), covered on day 95</i><i class="norm">12-month normal: 62.6%</i></div><div class="n">50%</div><div class="n this">66.7%</div><div class="n"><span class="chg up">+16.7 pts</span></div><div class="n ly">20%</div></div>
+<div class="mrow c5"><div class="m">Starter members who upgraded within 90 days <span class="lag">lagging</span><i>New members whose first dues were the $35 Starter price, 08-31..09-06 (0 of 6), who paid $39 or more in a day (Play and up) within 90 days. By amount paid, never the plan name. Baseline: 15 of 442</i><i class="norm">12-month normal: 3.4%</i></div><div class="n">0%</div><div class="n this">0%</div><div class="n"><span class="chg">no change</span></div><div class="n ly">0%</div></div>
+<div class="mrow c5"><div class="m">Non-member regulars (3+ check-ins in 60 days)<i>people with 3 or more check-ins (guests left out) in the 60 days to the Sunday, not covered by dues that day and not on a staff, comp or family plan. The pool the drop-in-to-member automations work on. Normal = average of the baseline's Sundays</i><i class="norm">12-month normal: 470 (an average Sunday)</i></div><div class="n">404</div><div class="n this">404</div><div class="n"><span class="chg">no change</span></div><div class="n ly">418</div></div>
+<div class="mrow c5"><div class="m">Regulars who paid dues within 30 days <span class="lag">lagging</span><i>The regulars of Sunday 11-01 (13 of 390) who paid dues in the next 30 days. Normal = every baseline Sunday's regulars, pooled</i><i class="norm">12-month normal: 4%</i></div><div class="n">3.7%</div><div class="n this">3.3%</div><div class="n"><span class="chg down">−0.4 pts</span></div><div class="n ly">4.3%</div></div>
+<div class="mrow c5"><div class="m">Regulars who paid dues within 60 days <span class="lag">lagging</span><i>The regulars of Sunday 10-04 (24 of 433), next 60 days</i><i class="norm">12-month normal: 6.5%</i></div><div class="n">7.1%</div><div class="n this">5.5%</div><div class="n"><span class="chg down">−1.6 pts</span></div><div class="n ly">7.5%</div></div>
+<div class="mrow c5"><div class="m">Lapsed members back within 90 days <span class="lag">lagging</span><i>Members whose dues cover ran out 08-31..09-06 with nothing paid within 30 days (2 of 19) who paid dues again within 90 days of running out</i><i class="norm">12-month normal: 8%</i></div><div class="n">7.7%</div><div class="n this">10.5%</div><div class="n"><span class="chg up">+2.8 pts</span></div><div class="n ly">6.5%</div></div>
+<div class="mrow c5"><div class="m">Dues charges paid late <span class="lag">lagging</span><i>Charges due 11-16..11-22 (141 due) paid more than 24 hours after the due day; median 3 days late. From the transactions store</i><i class="norm">12-month normal: 13.3 a week</i></div><div class="n">6</div><div class="n this">2</div><div class="n"><span class="chg up">−4 (-67%)</span></div><div class="n ly">4</div></div>
+<div class="mrow c5"><div class="m">Dues paid late: median days late <span class="lag">lagging</span><i>The same charges: whole days between due and paid</i><i class="norm">12-month normal: 1 (median over the 12 months)</i></div><div class="n">2.5</div><div class="n this">3</div><div class="n"><span class="chg down">+0.5 (+20%)</span></div><div class="n ly">4</div></div>
+<div class="mrow c5"><div class="m">Dues charges still unpaid <span class="lag">lagging</span><i>Charges due 11-16..11-22 with an open balance at the data day ($35)</i><i class="norm">12-month normal: 0.2 a week</i></div><div class="n">0</div><div class="n this">1</div><div class="n"><span class="chg down">+1</span></div><div class="n ly">0</div></div>
+<div class="mrow c5"><div class="m">Dues charges unpaid at 10 days (suspension point) <span class="lag">lagging</span><i>Charges due 11-16..11-22 still unpaid 10 days after due, when CourtReserve suspends the plan. Reads low: CourtReserve does not keep every failed charge (the member-list Suspended row is the true count)</i><i class="norm">12-month normal: 0.8 a week</i></div><div class="n">0</div><div class="n this">1</div><div class="n"><span class="chg down">+1</span></div><div class="n ly">1</div></div>
+<div class="mrow c5"><div class="m">Suspended charges paid by day 11 (before cancel) <span class="lag">lagging</span><i>Of those, paid by 11 days after due, the auto-cancel point (0 more paid after it)</i><i class="norm">12-month normal: 0.2 a week</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div><div class="n ly">0</div></div>
+<div class="mrow c5"><div class="m">Birthday-month spend vs an average month <span class="lag">monthly</span><i>last full month (2026-11): members paying dues that month whose birth month it is (49): all their spend that month (net of refunds, no sponsorships) / their average month over the 11 before. 100% = no difference. Members not born that month: 98.1% (the season); lift 110.3%. Baseline lift 102.8%</i><i class="norm">12-month normal: 99.6%</i></div><div class="n">95.9%</div><div class="n this">108.2%</div><div class="n"><span class="chg up">+12.3 pts</span></div><div class="n ly">111.6%</div></div>
+<div class="mrow c5"><div class="m">Birthday-month gear sales vs an average month <span class="lag">monthly</span><i>the same members: pro-shop gear (Apparel/Pro Shop, Paddles/Gear, Shoes) in the birthday month / their average month ($324 against $104). Not born that month: 30%. Baseline gear lift 203.8%</i><i class="norm">12-month normal: 117%</i></div><div class="n">0%</div><div class="n this">312.1%</div><div class="n"><span class="chg up">+312.1 pts</span></div><div class="n ly">420.3%</div></div>
+<div class="mrow c5"><div class="m">Facebook Page followers (end of week)<i>Peak Pickleball Page followers at the end of the Sunday (Meta page_follows)</i></div><div class="n">1,844</div><div class="n this">1,849</div><div class="n"><span class="chg up">+5 (+0%)</span></div><div class="n ly">1,158</div></div>
+<div class="mrow c5"><div class="m">Facebook Page followers, change in the week<i>followers at this Sunday less last Sunday</i></div><div class="n">11</div><div class="n this">5</div><div class="n"><span class="chg down">−6 (-55%)</span></div><div class="n ly">9</div></div>
+<div class="mrow c5"><div class="m">Instagram followers (end of week)<i>peakpickleball.us followers at the end of the Sunday: Instagram's own count, kept nightly from 2026-11-23; before that walked back with the daily net-new followers, so an estimate</i></div><div class="n">972</div><div class="n this">988</div><div class="n"><span class="chg up">+16 (+2%)</span></div><div class="n ly"><span class="dash" title="nobody in that cohort a year ago">n/a</span></div></div>
+<div class="mrow c5"><div class="m">Instagram followers, change in the week<i>followers at this Sunday less last Sunday</i></div><div class="n">12</div><div class="n this">16</div><div class="n"><span class="chg up">+4 (+33%)</span></div><div class="n ly"><span class="dash" title="nobody in that cohort a year ago">n/a</span></div></div>
+<div class="mrow c5"><div class="m">Facebook posts published<i>posts on the Page that week (stored from 2024-09-05)</i></div><div class="n">4</div><div class="n this">4</div><div class="n"><span class="chg">no change</span></div><div class="n ly">4</div></div>
+<div class="mrow c5"><div class="m">Instagram posts published<i>feed posts, reels and carousels that week (stored from 2024-07-20)</i></div><div class="n">5</div><div class="n this">4</div><div class="n"><span class="chg">−1 (-20%)</span></div><div class="n ly">4</div></div>
+<div class="mrow c5"><div class="m">Facebook reach (sum of daily viewers)<i>Page: different people who saw any Page content, added up day by day (a person on two days counts twice). Meta page_total_media_view_unique</i></div><div class="n">6,035</div><div class="n this">15,221</div><div class="n"><span class="chg up">+9,186 (+152%)</span></div><div class="n ly">3,036</div></div>
+<div class="mrow c5"><div class="m">Facebook post engagements<i>reactions, comments, shares and clicks on Page posts (Meta page_post_engagements)</i></div><div class="n">1,177</div><div class="n this">1,605</div><div class="n"><span class="chg up">+428 (+36%)</span></div><div class="n ly">565</div></div>
+<div class="mrow c5"><div class="m">Instagram reach (sum of daily accounts)<i>accounts reached, added up day by day (Meta reach)</i></div><div class="n">5,620</div><div class="n this">5,421</div><div class="n"><span class="chg down">−199 (-4%)</span></div><div class="n ly"><span class="dash" title="nobody in that cohort a year ago">n/a</span></div></div>
+<div class="mrow c5"><div class="m">Instagram accounts engaged (sum of days)<i>accounts that liked, commented, saved, shared or replied, added up day by day</i></div><div class="n">158</div><div class="n this">148</div><div class="n"><span class="chg down">−10 (-6%)</span></div><div class="n ly"><span class="dash" title="nobody in that cohort a year ago">n/a</span></div></div>
+<div class="mrow c5"><div class="m">Meta ad spend<i>Peak's two ad accounts (Peak Pickleball and Social DFY), spend by day. Both have been quiet since 3 Oct 2026</i></div><div class="n">$123.22</div><div class="n this"></div><div class="n"><span class="dash">–</span></div><div class="n ly">$0.00</div></div>
+<div class="mrow c5"><div class="m">Meta ad link clicks<i>clicks on a link in an ad (not every tap), both ad accounts</i></div><div class="n">420</div><div class="n this"></div><div class="n"><span class="dash">–</span></div><div class="n ly">0</div></div>
+<div class="mrow c5"><div class="m">Meta ad leads<i>lead actions reported by Meta (lead form or lead event). None of the ads has ever optimised for leads, so this is expected to read 0 until one does</i></div><div class="n">0</div><div class="n this"></div><div class="n"><span class="dash">–</span></div><div class="n ly">0</div></div>
+<div class="mrow c5"><div class="m">Meta cost per link click<i>spend / link clicks for the week (blank when there was no spend)</i></div><div class="n">$0.29</div><div class="n this"></div><div class="n"><span class="dash">–</span></div><div class="n ly"><span class="dash" title="nobody in that cohort a year ago">n/a</span></div></div>
+<div class="mrow c5"><div class="m">Meta cost per lead<i>spend / leads for the week (blank when there were no leads)</i></div><div class="n"><span class="dash" title="">–</span></div><div class="n this"></div><div class="n"><span class="dash">–</span></div><div class="n ly"><span class="dash" title="nobody in that cohort a year ago">n/a</span></div></div>
+<div class="mrow c5"><div class="m">Patch messages sent<i>every Patch message out that week (Colorado day)</i><i class="norm">12-month normal: 1,652.9 a week</i></div><div class="n">1</div><div class="n this">808</div><div class="n"><span class="chg">+807</span></div><div class="n ly">521</div></div>
+<div class="mrow c5"><div class="m">Patch: blasts<i>campaign sends</i><i class="norm">12-month normal: 1,351.4 a week</i></div><div class="n">0</div><div class="n this">806</div><div class="n"><span class="chg">+806</span></div><div class="n ly">285</div></div>
+<div class="mrow c5"><div class="m">Patch: automations<i>automation sends (welcomes, birthday, thank-you and the rest)</i><i class="norm">12-month normal: 300.1 a week</i></div><div class="n">0</div><div class="n this">0</div><div class="n"><span class="chg">no change</span></div><div class="n ly">234</div></div>
+<div class="mrow c5"><div class="m">Patch open rate<i>opened / delivered (Apple Mail inflates opens: compare like with like)</i><i class="norm">12-month normal: 18.5%</i></div><div class="n">0%</div><div class="n this">68.3%</div><div class="n"><span class="chg up">+68.3 pts</span></div><div class="n ly">22.2%</div></div>
+<div class="mrow c5"><div class="m">Patch click rate<i>clicked / delivered</i><i class="norm">12-month normal: 1.2%</i></div><div class="n">0%</div><div class="n this">6.6%</div><div class="n"><span class="chg up">+6.6 pts</span></div><div class="n ly">0.8%</div></div>
+<div class="mrow c5"><div class="m">Patch unsubscribe rate<i>unsubscribed / delivered</i><i class="norm">12-month normal: 0.4%</i></div><div class="n">0%</div><div class="n this">1.6%</div><div class="n"><span class="chg down">+1.6 pts</span></div><div class="n ly">0.4%</div></div>
+<div class="mrow c5"><div class="m">Patch automations that sent anything<i>last week: none. Same week last year: Celebrate your birthday with 50% OFF Peak gear! (179); Thank you for visiting today! (37); Your Free Intro to Pickleball Class is tomorrow! (11); Welcome to Peak Play — your flexible membership starts now (4); Welcome to Peak Unlimited — all play, no limits (3)</i></div><div class="txt">none</div></div>
+<div class="mrow c5"><div class="m">Patch blasts<i>campaign subjects and how many people each went to</i></div><div class="txt">The Peak Update | Your Bi-Weekly Newsletter (806)</div></div>
+<div class="mrow c5"><div class="m">Website visitors and conversions<i>Google Analytics on Peak's site</i></div><div class="na">not available yet (waiting on access from Peak)</div></div>
+</div>
+<div class="foot" style="margin-top:6px;border:0;padding-top:0">Same week last year: Mon 1 Dec to Sun 7 Dec 2025. From the nightly CourtReserve and Patch pull of Sun 6 Dec: THIS WEEK IS NOT COMPLETE in the data yet. Lapsed members settle 30 days after the Sunday and the 7-day join rate after 7 days. Rows marked lagging read an earlier cohort whose follow-up is over (the weeks are named under each), so this week's work shows there weeks later; monthly rows read the last full month. Starting point: matthew/clients/peak-pickleball/peak-scorecard-start-2026-11-23.md. These numbers are for this report only.</div>
+</div>
+
+<div class="foot">Week Mon 30 Nov to Sun, 6 Dec 2026, compared with the 7 days before it, Colorado time. Every number above comes from the source named under it, read only; 3 metrics have no source yet and say why. Collected Dec 6, 2026, 8:46 PM MT by shared/tools/eod/weekly.mjs; snapshot weekly-2026-12-06.json in ProjectBackup/eod. Sixfold figures are company numbers: keep this inside the company. Surge's numbers are not in this report.</div>
+</div>
+</body>
+</html>
