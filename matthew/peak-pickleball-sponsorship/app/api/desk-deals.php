@@ -185,6 +185,7 @@ function dlOut(): array {
         $x = $D; $x['status'] = dlStatus($D);
         if (!empty($x['signed'])) { unset($x['signed']['sig'], $x['signed']['ua']); $x['signed']['hasSig'] = !empty($D['signed']['sig']) && is_file(dlDir() . '/' . $D['signed']['sig']); }
         if (!empty($x['pay'])) unset($x['pay']['cust']); if (!empty($x['dpay'])) unset($x['dpay']['cust']);
+        unset($x['ach']); if (function_exists('achOutOf') && ($ao = achOutOf($D)) !== null) $x['ach'] = $ao;   /* 7 Dec: autopay, without the bank's id, the IP, the device or the words */
         $x['close'] = dlClose($D, $cts);
         $o[] = $x;
     }
@@ -195,6 +196,7 @@ function dlConfOut(bool $admin): array {
     $c = dlConf(); $o = ['floorPct' => $c['floorPct'], 'depositFrom' => $c['depositFrom'], 'depositPct' => $c['depositPct'], 'catalog' => array_values(array_filter($c['catalog'], fn($x) => $admin || !empty($x['on']))),
         'terms' => $c['terms'], 'placeholder' => $c['placeholder'], 'plans' => DL_PLANS, 'qbo' => qbOut($admin)];
     if ($admin) { $o['termsBy'] = $c['termsBy']; $o['termsAt'] = $c['termsAt']; $o['qboItem'] = $c['qboItem']; }
+    if ($admin && function_exists('achSwitch')) $o['ach'] = achSwitch() + ['why' => achWhyNot(), 'env' => achEnv(), 'scope' => achScope(), 'captcha' => achCaptcha() !== null];   /* 7 Dec: ACH autopay */
     return $o;
 }
 /** the old proposal row's lines (name, price, qty, per), for the Proposals list, the Report and the signed record */
@@ -389,6 +391,20 @@ function dlEmailOf(array $D): array {
     return ['email' => strtolower((string) ($p['email'] ?? '')), 'name' => (string) ($p['name'] ?? '')];
 }
 function dlPaid(array $b, string $me): array {
+    $r = dlPaidSave($b, $me); if (empty($r['ok'])) return $r;
+    $i = (int) $r['i']; unset($r['i']); $did = (string) ($b['did'] ?? '');
+    /* 7 Dec 2026 (Matthew: "add cash/check invoices"): with QuickBooks connected, the payment goes into QuickBooks too (desk-qbo.php
+       qbHandPay); the desk's record above is saved whatever QuickBooks says. Through J.A.R.V.I.S. it waits for a tap on the proposal. */
+    if (function_exists('qbHandPay') && !empty(qbOut(false)['on']) && in_array((string) (dlAll()[$did]['pays'][$i]['how'] ?? ''), QB_HAND, true)) {
+        if (defined('DESK_VIA')) {
+            dlLock(function () use ($did, $i) { $all = dlJ('deals.json', ['deals' => []]); if (!isset($all['deals'][$did]['pays'][$i])) return; $all['deals'][$did]['pays'][$i]['qb'] = ['err' => 'Recorded through J.A.R.V.I.S., so not sent to QuickBooks yet. Tap Retry to send it.', 'at' => time(), 'via' => 1]; dlW('deals.json', $all); });
+            $r['qbWhy'] = 'Not sent to QuickBooks (recorded through J.A.R.V.I.S.): a tap on the proposal sends it.';
+        } else { try { $q = qbHandPay($did, $i, $me); } catch (Throwable $e) { $q = ['error' => 'QuickBooks: ' . $e->getMessage()]; }
+            $r['qb'] = $q['qb'] ?? null; if (empty($q['ok'])) $r['qbWhy'] = (string) ($q['why'] ?? $q['error'] ?? 'QuickBooks did not take it.'); }
+    }
+    return $r;
+}
+function dlPaidSave(array $b, string $me): array {
     return dlLock(function () use ($b, $me) {
         $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
         $why = dlPayBlock($D); if ($why !== '') return ['error' => $why, 'code' => 409];
@@ -398,7 +414,7 @@ function dlPaid(array $b, string $me): array {
         if (!okDay($day) || $day > date('Y-m-d') || $day < date('Y-m-d', time() - 400 * 86400)) return ['error' => 'Pick the day it was paid (today or before).'];
         $D['pays'][] = ['amount' => (int) round($a * 100), 'how' => $how, 'day' => $day, 'by' => $me, 'at' => time(), 'note' => clean($b['note'] ?? '', 160), 'v' => (int) dlLast($D)['v']];
         dlPaidMark($D); $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['error' => 'Not saved.', 'code' => 500];
-        dlLog(['t' => 'paid', 'did' => $did, 'by' => $me, 'amount' => (int) round($a * 100), 'how' => $how, 'day' => $day, 'signed' => !empty($D['signed'])]); return ['ok' => true, 'paid' => !empty($D['pay']['paid'])];
+        dlLog(['t' => 'paid', 'did' => $did, 'by' => $me, 'amount' => (int) round($a * 100), 'how' => $how, 'day' => $day, 'signed' => !empty($D['signed'])]); return ['ok' => true, 'paid' => !empty($D['pay']['paid']), 'i' => count($D['pays']) - 1];
     });
 }
 /** Correct the day of a payment already recorded (4 Dec 2026, Matthew: Castle Rock's deposit went in on 3 Dec, recorded as 4 Dec; the payments
@@ -525,8 +541,8 @@ function dlMyTick(array $b): array {
 }
 
 /* ---- the actions (desk.php handleIn sends every deal action here, after the role checks there) ---- */
-const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv'];
-const DL_ADMIN = ['dealset', 'dealapprove', 'qboconnect', 'qbodisconnect', 'dealpayday'];
+const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv', 'dealpayqb'];
+const DL_ADMIN = ['dealset', 'dealapprove', 'qboconnect', 'qbodisconnect', 'dealpayday', 'achstop', 'achresume', 'achrecoff'];
 function dlAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Deals are for the sellers and admins.', 403);
     if ($action === 'dealsig') { dlSigPng((string) ($_GET['did'] ?? $body['did'] ?? '')); }
@@ -539,13 +555,18 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     }
     if ($ME === 'Claude Check') fail('This account only looks, so nothing is saved.', 403);
     if (!$isPost) fail('POST required', 405);
+    /* 7 Dec 2026: ACH autopay's master switch is Matthew's own login, never through J.A.R.V.I.S.; stop, resume and "the repeating invoice is
+       gone" are an admin's, and never through J.A.R.V.I.S. either (desk.php refuses them there too) */
+    if ($action === 'achswitch') { if (!moreOk($ME, $ROLE) || defined('DESK_VIA')) fail('Only Matthew turns automatic ACH pulls on or off, on his own desk login.', 403);
+        $x = achSwitchSet(!empty($body['on']), $ME); if (isset($x['error'])) fail($x['error'], 500); return $x + ['why' => achWhyNot()]; }
+    if (in_array($action, ['achstop', 'achresume', 'achrecoff'], true) && defined('DESK_VIA')) fail('Automatic ACH pulls stay with Matthew.', 403);
     if (in_array($action, DL_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
-    if (in_array($action, ['qboconnect', 'qbodisconnect'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
+    if (in_array($action, ['qboconnect', 'qbodisconnect', 'dealpayqb'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
     $x = match ($action) {
         'dealsave' => dlSave($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
-        'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME), 'dealpayday' => dlPayDayFix($body, $ME), 'dealrestinv' => dlRestInv($body, $ME),
+        'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME), 'dealpayqb' => qbHandRetry($body, $ME), 'dealpayday' => dlPayDayFix($body, $ME), 'dealrestinv' => dlRestInv($body, $ME),
         'dealpay' => qbTakePay($body, $ME), 'dealpaycheck' => qbCheckPaid((string) ($body['did'] ?? ''), $ME, ($body['part'] ?? '') === 'dep'), 'dealpaymail' => qbPayMail($body, $ME),
-        'qboconnect' => qbStart($ME), 'qbodisconnect' => qbDisconnect($ME),
+        'qboconnect' => qbStart($ME), 'qbodisconnect' => qbDisconnect($ME), 'achstop', 'achresume', 'achrecoff' => achAdmin($action, $body, $ME),
         default => ['error' => 'Unknown action.', 'code' => 404] };
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));
     unset($x['code']); return $x;

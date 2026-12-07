@@ -197,6 +197,47 @@ each is Done (with its day), Next, or Later until the one before is done. It rep
 Tests: "Close this sponsor" in `tests/desk-test.mjs` (server) and the close order on the screen. Screens: `reviews/2026-11-30-sponsor-deals/
 close-sponsor-checklist*.png`, `reviews/2026-12-01-close-order/*close*`.
 
+## ACH autopay: every payment after the deposit pulled automatically (built 2026-12-07, BUILD 2026-12-07.4)
+
+Matthew, 7 Dec: "I want everything to be automated"; Nathan (Peak's bookkeeper): invoices, not one-time pay links, "one screen to see
+everything". Code: `app/api/desk-ach.php` (the engine; its head comment has the rules), `app/api/autopay.php` (the public page, at
+`/peak-autopay/` through `app/peak-autopay/index.php`), `qbTakePay`/`qbRestRecurring` in desk-qbo.php, `achBox()` and the switch card on the page.
+
+- **The sponsor's page**: the link is in the signed-copy email and on the proposal (Copy their autopay link). It lists every payment with its
+  day (the rest of the first payment today if still owed, then every 28 days from the deposit's day; quarterly on the 1st), the bank form and
+  the ACH authorization in words matching the agreement (cancel by emailing partnerships@ at least 3 business days ahead; a returned debit
+  tried once more). Routing and account numbers have no `name`: the page's script sends them to Intuit's token endpoint and only Intuit's
+  one-time token is posted; the desk turns it into a bank account on file (`createFromToken`) for the QuickBooks customer and keeps only
+  Intuit's id and the last 4. Kept with it: typed name, title, time, IP, device, the exact words, their hash and version `ach-2026-12-07`.
+- **The run** `php desk.php achrun`, made once a day from 6 am by the hourly `rescan` (no new cron line): each due payment gets its own QuickBooks
+  invoice (ACH only, not emailed; the rest of the first payment uses the invoice made at signing), then an eCheck against the bank on file
+  (`paymentMode` WEB, a Request-Id per deal, payment and try, so a dropped call never debits twice). When Intuit says SUCCEEDED the
+  QuickBooks payment is received against the invoice, linked to the eCheck (`CCTransId`, `TxnSource` IntuitPayment), and the deal gets an
+  `ach` payment. DECLINED: alert to the seller and Matthew, one more try 3 days later; a second return pauses autopay for that sponsor.
+  An invoice already paid another way is skipped. Admins: Stop autopay (the sponsor cancelled), Resume, "It's gone in QuickBooks".
+- **No double billing**: a sponsor on autopay never also gets the repeating invoice; one made before is deleted in QuickBooks (if QuickBooks
+  refuses, autopay waits and Matthew is told). With the switch on, new signings hold the repeating invoice back and make it two days before
+  the first payment only if the sponsor never set autopay up.
+- **Switches**: `deals/ach-switch.json`, More, Proposals, "Automatic ACH pulls", Matthew's own login only (`achswitch`), default OFF.
+  Production pulls nothing and the page is closed while it is off, and also without reCAPTCHA keys (`recaptcha_site`, `recaptcha_secret`
+  in qbo-app.json: Intuit requires reCAPTCHA on payment pages). The sandbox works without either. `php desk.php as` refuses achswitch,
+  achstop, achresume, achrecoff.
+- **Payments scope**: `"payments": true` in qbo-app.json makes the next connect link ask for `com.intuit.quickbooks.payment` too; Nathan
+  approves it; qbo.json keeps the scopes asked for.
+- Tests: "ACH autopay" in `tests/desk-test.mjs`, with a stand-in for Intuit's Payments API (tokens, bank accounts, eChecks) and reCAPTCHA.
+- **Intro price on the repeating invoice (same build; Matthew: "yes fix the intro price").** `qbRestRecurring` groups the payments left
+  into runs of the same amount (`qbRestRuns`) and makes one QuickBooks repeating invoice per run, chained every 28 days (quarterly: on the
+  1st, every 3 months): an intro price gives two (the intro payments left, then the usual amount from 28 days after the last intro one); an
+  odd last payment gets its own. `pay.rest` keeps `id` (the first), `ids` (all) and `runs`; autopay deletes every one, and its pulls use
+  the same per-payment amounts.
+- **Hand payments into QuickBooks (same build; Matthew: "add cash/check invoices"; Nathan: "one screen to see everything").** A check,
+  cash, card at the front desk, bank transfer or other recorded on a proposal (`dealpaid`) while QuickBooks is connected is received in
+  QuickBooks (`qbHandPay` in desk-qbo.php): against the open invoice for that part (the deposit's own, the rest of the first payment, the
+  balance), else against a new invoice made for it (not emailed, no pay-online buttons), on the day paid; the method is QuickBooks' own
+  Cash/Check/... when one exists by that name, else in the memo; a check number in the note becomes the reference number. The desk's
+  record saves first; when QuickBooks fails the proposal shows "QuickBooks didn't get ..." with Retry (`dealpayqb`, the same invoice).
+  Recorded through J.A.R.V.I.S. (`php desk.php as`): saved on the desk, sent to QuickBooks only on that tap; `dealpayqb` is refused there.
+
 ## Private calendar link guard and tour hosts by schedule (built 2026-12-04, BUILD 2026-12-04.1)
 
 **The guard.** 4 Dec a seller pasted her My calendar link (`api/desk.php?action=calfeed&p=..&t=..`) into a reply to a prospect instead of
@@ -305,6 +346,10 @@ billboard, chamber, and since 4 Dec **news**, In local business news), Hot/Warm 
   leaves every `ads` card out while it is off. The switch: More, Settings, "Local advertisers for the whole team", Matthew's own login only
   (`adsteam`; refused to other admins and through `php desk.php as`). Tests: "Local advertisers private" in `tests/desk-test.mjs` (the run
   writes the file ON at the start so the older checks see the open behaviour).
+  **Per person (BUILD 2026-12-07.4; Matthew, 7 Dec: "build it per person for bria and brandon").** ads-team.json also has `"who"`: desk
+  account names (sellers and admins; not Claude Check) who see them while "on" is off. Settings shows a tick per person under the switch,
+  Matthew's own login only (`adsteam` with `who`; refused through `php desk.php as`). The end-of-day email still leaves them out unless
+  "on". Nobody is ticked by the build: Matthew ticks Bria, Brandon Long and Cai Silva after the deploy (Matthew, 7 Dec: "you can unlock hot leads for cai as well").
 - **The radio pilot (TASKS PK-37, 4 Dec).** `tools/finders/radio.cjs` on the cloud machine, systemd --user `peak-radio.timer` (weekdays
   6 am and 3 pm America/Denver; units also in `traverse/ops/vm-timers/`): records the drive-time windows (6-10 am, 3-7 pm) of KDZA/KQSC,
   KRDO NewsRadio, KILO and KRXP (these four only, `radio-streams.json`), only stations that `radio-permissions.json` marks permitted with a

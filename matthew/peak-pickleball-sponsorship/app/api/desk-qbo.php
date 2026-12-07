@@ -2,7 +2,7 @@
 /* QuickBooks Online for the sponsor deals (2026-11-30, Matthew: build 4 "Pay on the spot via QuickBooks Online (sandbox first)").
    On a saved proposal (since 1 Dec 2026 before any signature: Brandon's close order), Take payment finds or adds the sponsor as a QuickBooks customer, makes the invoice for the first payment (ACH and card
    allowed), reads its online pay link (shown on the tablet as a QR) and, for a monthly or quarterly plan, sets up the rest as a recurring
-   invoice on the 1st (Nathan's process; autopay by ACH is switched on by the sponsor on the pay page, QuickBooks has no API for it). The page
+   invoice on the 1st (Nathan's process; since 7 Dec 2026 every 28 days, and for a sponsor on ACH autopay none at all: desk-ach.php pulls each payment itself). The page
    asks the desk every few seconds whether the invoice is paid (qbCheckPaid: QuickBooks' balance is 0) and the deal is marked Paid.
    Nothing is emailed unless someone taps Email: QuickBooks' own invoice email, or a desk email from Peak Partnerships with the pay link.
 
@@ -23,8 +23,11 @@ function qbMock(): string { return in_array(PHP_SAPI, ['cli', 'cli-server'], tru
 function qbApp(): ?array {
     $j = dlJ('qbo-app.json', null); if (!is_array($j)) return null;
     $id = (string) ($j['client_id'] ?? ''); $sc = (string) ($j['client_secret'] ?? ''); $ru = (string) ($j['redirect_uri'] ?? ''); $env = ($j['env'] ?? 'sandbox') === 'production' ? 'production' : 'sandbox';
-    return $id !== '' && $sc !== '' && $ru !== '' ? ['id' => $id, 'secret' => $sc, 'redirect' => $ru, 'env' => $env] : null;
+    return $id !== '' && $sc !== '' && $ru !== '' ? ['id' => $id, 'secret' => $sc, 'redirect' => $ru, 'env' => $env, 'payments' => !empty($j['payments'])] : null;
 }
+/* 7 Dec 2026 (ACH autopay, desk-ach.php): "payments": true in qbo-app.json (once Intuit has the Payments scope on the app) makes the next
+   connect link ask for QuickBooks Payments too; Nathan approves it. Without it the link asks for accounting only, as before. */
+function qbScopes(): array { $a = qbApp(); return !empty($a['payments']) ? [QB_SCOPE, 'com.intuit.quickbooks.payment'] : [QB_SCOPE]; }
 function qbUrl(string $what, string $env = 'sandbox'): string {
     $m = qbMock();
     return match ($what) {
@@ -42,7 +45,7 @@ function qbOpen(string $b): ?array {
 function qbState(): array { return dlJ('qbo.json', []); }
 function qbOut(bool $admin): array {
     $s = qbState(); $on = !empty($s['tok']) && !empty($s['realm']);
-    $o = ['on' => $on, 'env' => (string) ($s['env'] ?? ''), 'company' => (string) ($s['company'] ?? ''), 'payOk' => $s['payOk'] ?? null];
+    $o = ['on' => $on, 'env' => (string) ($s['env'] ?? ''), 'company' => (string) ($s['company'] ?? ''), 'payOk' => $s['payOk'] ?? null, 'payments' => $on && in_array('com.intuit.quickbooks.payment', (array) ($s['scopes'] ?? []), true)];
     if ($admin) $o += ['keys' => (bool) qbApp(), 'by' => (string) ($s['by'] ?? ''), 'at' => (int) ($s['at'] ?? 0), 'pending' => count(array_filter(dlJ('qbo-starts.json', []), fn($x) => ($x['exp'] ?? 0) > time())), 'appEnv' => qbApp()['env'] ?? ''];
     return $o;
 }
@@ -115,24 +118,24 @@ function qbStart(string $me): array {
 function qbGoIntuit(string $tok): array {
     $a = qbApp(); if (!$a) return ['error' => 'The QuickBooks app keys are not on the server yet.'];
     $h = hash('sha256', $tok); $state = bin2hex(random_bytes(16));
-    $ok = dlLock(function () use ($h, $state) { $s = dlJ('qbo-starts.json', []); if (!isset($s[$h]) || $s[$h]['exp'] < time()) return false; $s[$h]['state'] = hash('sha256', $state); dlW('qbo-starts.json', $s); return true; });
+    $ok = dlLock(function () use ($h, $state) { $s = dlJ('qbo-starts.json', []); if (!isset($s[$h]) || $s[$h]['exp'] < time()) return false; $s[$h]['state'] = hash('sha256', $state); $s[$h]['scopes'] = qbScopes(); dlW('qbo-starts.json', $s); return true; });
     if (!$ok) return ['error' => 'This connect link has expired or was already used. Ask Matthew for a new one.'];
-    return ['url' => qbUrl('auth') . '?' . http_build_query(['client_id' => $a['id'], 'response_type' => 'code', 'scope' => QB_SCOPE, 'redirect_uri' => $a['redirect'], 'state' => $state])];
+    return ['url' => qbUrl('auth') . '?' . http_build_query(['client_id' => $a['id'], 'response_type' => 'code', 'scope' => implode(' ', qbScopes()), 'redirect_uri' => $a['redirect'], 'state' => $state])];
 }
 /** Intuit came back: the code for tokens, kept sealed */
 function qbFinish(string $code, string $state, string $realm, string $err): array {
-    $hs = hash('sha256', $state); $who = null;
-    dlLock(function () use ($hs, &$who) { $s = dlJ('qbo-starts.json', []); foreach ($s as $k => $x) if (($x['state'] ?? '') === $hs && $x['exp'] >= time()) { $who = $x['by']; unset($s[$k]); } dlW('qbo-starts.json', $s); });
+    $hs = hash('sha256', $state); $who = null; $scopes = [QB_SCOPE];
+    dlLock(function () use ($hs, &$who, &$scopes) { $s = dlJ('qbo-starts.json', []); foreach ($s as $k => $x) if (($x['state'] ?? '') === $hs && $x['exp'] >= time()) { $who = $x['by']; $scopes = (array) ($x['scopes'] ?? [QB_SCOPE]); unset($s[$k]); } dlW('qbo-starts.json', $s); });
     if ($who === null) return ['error' => 'This sign-in is not one the desk started, or it expired. Ask Matthew for a new connect link.'];
     if ($err !== '') { dlLog(['t' => 'qbo-declined', 'err' => mb_substr($err, 0, 60)]); return ['error' => 'QuickBooks was not connected (' . $err . ').']; }
     if ($code === '' || !preg_match('/^\d{1,30}$/', $realm)) return ['error' => 'Intuit did not send the company back. Try the link again.'];
     $a = qbApp(); [$st, $j] = qbTokenCall(['grant_type' => 'authorization_code', 'code' => $code, 'redirect_uri' => $a['redirect']]);
     if ($st !== 200 || empty($j['access_token']) || empty($j['refresh_token'])) { qbErrLog('token exchange', $st, (string) ($j['error'] ?? '')); }
     if ($st !== 200 || empty($j['access_token']) || empty($j['refresh_token'])) return ['error' => 'Intuit did not give the desk its keys (' . $st . '). Try the link again.'];
-    $s = ['realm' => $realm, 'env' => $a['env'], 'by' => $who, 'at' => time()]; qbSaveTok($s, $j);
+    $s = ['realm' => $realm, 'env' => $a['env'], 'by' => $who, 'at' => time(), 'scopes' => array_values(array_map('strval', $scopes))]; qbSaveTok($s, $j);
     $c = qbApi('GET', '/companyinfo/' . rawurlencode($realm)); $name = (string) ($c['j']['CompanyInfo']['CompanyName'] ?? '');
     if ($name !== '') { $s = qbState(); $s['company'] = $name; dlW('qbo.json', $s); }
-    dlLog(['t' => 'qbo-connected', 'by' => $who, 'env' => $a['env']]);
+    dlLog(['t' => 'qbo-connected', 'by' => $who, 'env' => $a['env'], 'scopes' => implode(' ', $scopes)]);
     return ['ok' => true, 'company' => $name, 'env' => $a['env']];
 }
 function qbDisconnect(string $me): array {
@@ -193,32 +196,141 @@ function qbTakePay(array $b, string $me): array {
             $b2 = qbApi('POST', '/invoice', ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => $rest[0]['date'], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => false,
                 'Line' => [$line((int) $rest[0]['amount'], 'Peak Pickleball sponsorship, balance: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', balance']);
             $pay['rest'] = isset($b2['error']) ? ['ok' => false, 'why' => $b2['error']] : ['ok' => true, 'kind' => 'invoice', 'inv' => (string) ($b2['j']['Invoice']['Id'] ?? ''), 'due' => $rest[0]['date']];
+        } elseif (function_exists('achLive') && (!empty($D['ach']['on']) || (achLive() && achSwitch()['on']))) {
+            /* 7 Dec 2026 (ACH autopay, desk-ach.php): a sponsor on autopay never also gets the repeating invoice (no double billing); with
+               Matthew's switch on, every new sponsor is asked to set autopay up, so it is held back, and made after all two days before the
+               first payment if they never do (achHeldRecurring) */
+            $pay['rest'] = ['ok' => true, 'kind' => 'autopay', 'n' => count($rest), 'each' => (int) $rest[0]['amount'], 'firstDue' => qbRestStart($D, $v, $rest)[0]];
         } else {
-            $n = count($rest); $main = $rest[0]['amount'];
-            /* 7 Dec 2026 (Matthew: "It doesnt need to repeat at the 1st it needs to repeat every 28 days"): monthly plans repeat every 28 days
-               (QuickBooks: weekly, every 4 weeks) from the deposit's day, as the agreement says (desk-contracts.php, 4 Dec); no deposit: from
-               today. A start already past moves on 28 days at a time, one payment fewer each time, so the last day stays the agreement's.
-               Quarterly stays on the 1st, every three months, as its agreement says. */
-            $sched = ['IntervalType' => 'Monthly', 'NumInterval' => 3, 'DayOfMonth' => 1, 'StartDate' => $rest[0]['date'], 'MaxOccurrences' => $n];
-            if ($v['plan'] !== 'quarterly') {
-                $P0 = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0));
-                $d0 = $P0 ? (okDay((string) ($P0[0]['day'] ?? '')) ? (string) $P0[0]['day'] : date('Y-m-d', (int) $P0[0]['at'])) : date('Y-m-d');
-                $k = 1; $today = date('Y-m-d');
-                while ($k < $n && date('Y-m-d', (int) strtotime($d0 . ' +' . (28 * $k) . ' days')) <= $today) $k++;
-                $s0 = date('Y-m-d', (int) strtotime($d0 . ' +' . (28 * $k) . ' days'));
-                $sched = ['IntervalType' => 'Weekly', 'NumInterval' => 4, 'DayOfWeek' => date('l', (int) strtotime($s0)), 'StartDate' => $s0, 'MaxOccurrences' => $n - ($k - 1)];
-            }
-            $r = qbApi('POST', '/recurringtransaction', ['Invoice' => ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => false, 'EmailStatus' => 'NeedToSend',
-                'Line' => [$line((int) $main, 'Peak Pickleball sponsorship: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'],
-                'RecurringInfo' => ['Name' => mb_substr($D['company'] . ' sponsorship ' . $did, 0, 100), 'RecurType' => 'Automated', 'Active' => true,
-                    'ScheduleInfo' => $sched]]]);
-            $pay['rest'] = isset($r['error']) ? ['ok' => false, 'why' => $r['error'] . ' Set the ' . ($v['plan'] === 'quarterly' ? 'quarterly' : 'every-28-days') . ' invoice up in QuickBooks by hand.'] : ['ok' => true, 'kind' => 'recurring', 'id' => (string) ($r['j']['RecurringTransaction']['Invoice']['Id'] ?? $r['j']['Invoice']['Id'] ?? ''), 'n' => $n, 'from' => $rest[0]['date'], 'each' => $main, 'odd' => count($amts) > 1 ? (int) end($rest)['amount'] : 0];
+            $pay['rest'] = qbRestRecurring($D, $c['id'], $email, $item);
         }
     }
     dlLock(function () use ($did, $pay) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$did]['pay'] = $pay; dlW('deals.json', $all); $s = qbState(); if ($s) { $s['payOk'] = $pay['payOk']; dlW('qbo.json', $s); } });
     dlLog(['t' => 'invoice', 'did' => $did, 'by' => $me, 'inv' => $iid, 'amount' => $first, 'payOk' => $pay['payOk'], 'rest' => $pay['rest']['ok'] ?? null]);
     unset($pay['cust']); return ['ok' => true, 'pay' => $pay];
 }
+/** the rest as QuickBooks' repeating invoices (monthly plans every 28 days from the deposit's day; quarterly on the 1st): the rest record.
+    7 Dec 2026 (Matthew: "yes fix the intro price"): one repeating invoice per run of equal payments, chained by date, so an intro price
+    (the first few lower, then the usual) and an odd last payment are billed at their own amounts. 'id' is the first, 'ids' all of them. */
+function qbRestRecurring(array $D, string $cust, string $email, string $item): array {
+    $did = (string) $D['did']; $v = dlCloseVer($D); $rest = array_slice($v['schedule'], 1); if (count($rest) < 2) return ['ok' => false, 'why' => 'Nothing repeats on this plan.'];
+    if (!preg_match('/^\d{1,20}$/', $cust) || !preg_match('/^\d{1,20}$/', $item)) return ['ok' => false, 'why' => 'No QuickBooks customer or product for the repeating invoice. Set it up in QuickBooks by hand.'];
+    $amts = array_values(array_unique(array_column($rest, 'amount')));
+    $line = fn(int $cents, string $desc) => ['Amount' => round($cents / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr($desc, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($cents / 100, 2)]];
+    $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
+    $n = count($rest); $main = $rest[0]['amount']; $q = $v['plan'] === 'quarterly';
+    /* 7 Dec 2026 (Matthew: "It doesnt need to repeat at the 1st it needs to repeat every 28 days"): monthly plans repeat every 28 days
+       (QuickBooks: weekly, every 4 weeks) from the deposit's day, as the agreement says (desk-contracts.php, 4 Dec); no deposit: from
+       today. A start already past moves on 28 days at a time, one payment fewer each time, so the last day stays the agreement's.
+       Quarterly stays on the 1st, every three months, as its agreement says. */
+    $runs = qbRestRuns($D, $v, $rest); $ids = []; $out = [];
+    foreach ($runs as $i => $R) {
+        $sched = $q ? ['IntervalType' => 'Monthly', 'NumInterval' => 3, 'DayOfMonth' => 1, 'StartDate' => $R['from'], 'MaxOccurrences' => $R['n']]
+            : ['IntervalType' => 'Weekly', 'NumInterval' => 4, 'DayOfWeek' => date('l', (int) strtotime($R['from'])), 'StartDate' => $R['from'], 'MaxOccurrences' => $R['n']];
+        $nm = $D['company'] . ' sponsorship ' . $did; if (count($runs) > 1) $nm = mb_substr($D['company'], 0, 70) . ' sponsorship ' . $did . ' (' . ($i + 1) . ' of ' . count($runs) . ')';
+        $r = qbApi('POST', '/recurringtransaction', ['Invoice' => ['CustomerRef' => ['value' => $cust], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => false, 'EmailStatus' => 'NeedToSend',
+            'Line' => [$line((int) $R['each'], 'Peak Pickleball sponsorship: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . (count($runs) > 1 ? ', part ' . ($i + 1) . ' of ' . count($runs) : ''),
+            'RecurringInfo' => ['Name' => mb_substr($nm, 0, 100), 'RecurType' => 'Automated', 'Active' => true, 'ScheduleInfo' => $sched]]]);
+        if (isset($r['error'])) {
+            $why = $r['error'] . ' Set the ' . ($q ? 'quarterly' : 'every-28-days') . ' invoice' . (count($runs) > 1 ? 's' : '') . ' up in QuickBooks by hand' . ($ids ? ' (part ' . ($i + 1) . ' of ' . count($runs) . ' on: ' . count($ids) . ' made already)' : '') . '.';
+            return $ids ? ['ok' => false, 'why' => $why, 'kind' => 'recurring', 'id' => $ids[0], 'ids' => $ids, 'runs' => $out, 'n' => $n, 'from' => $rest[0]['date'], 'each' => $main] : ['ok' => false, 'why' => $why];
+        }
+        $ids[] = (string) ($r['j']['RecurringTransaction']['Invoice']['Id'] ?? $r['j']['Invoice']['Id'] ?? ''); $out[] = $R;
+    }
+    return ['ok' => true, 'kind' => 'recurring', 'id' => $ids[0] ?? '', 'ids' => $ids, 'runs' => $out, 'n' => $n, 'from' => $runs[0]['from'] ?? $rest[0]['date'], 'each' => $main, 'odd' => count($amts) > 1 && end($runs)['n'] === 1 && count($runs) > 1 ? (int) end($rest)['amount'] : 0];
+}
+/** the first repeating day and how many are left from it (monthly: every 28 days from the deposit's day, past days skipped) */
+function qbRestStart(array $D, array $v, array $rest): array {
+    if ($v['plan'] === 'quarterly' || count($rest) < 2) return [(string) ($rest[0]['date'] ?? ''), count($rest)];
+    $n = count($rest); $P0 = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0));
+    $d0 = $P0 ? (okDay((string) ($P0[0]['day'] ?? '')) ? (string) $P0[0]['day'] : date('Y-m-d', (int) $P0[0]['at'])) : date('Y-m-d');
+    $k = 1; $today = date('Y-m-d');
+    while ($k < $n && date('Y-m-d', (int) strtotime($d0 . ' +' . (28 * $k) . ' days')) <= $today) $k++;
+    return [date('Y-m-d', (int) strtotime($d0 . ' +' . (28 * $k) . ' days')), $n - ($k - 1)];
+}
+/** the payments left, in runs of the same amount, each with its first day: [{n, each, from}] (7 Dec 2026, the intro price) */
+function qbRestRuns(array $D, array $v, array $rest): array {
+    [$s0, $left] = qbRestStart($D, $v, $rest); $q = $v['plan'] === 'quarterly';
+    $todo = array_slice(array_values($rest), count($rest) - $left); $runs = [];
+    foreach ($todo as $i => $p) {
+        $day = $q ? (string) $p['date'] : date('Y-m-d', (int) strtotime($s0 . ' +' . (28 * $i) . ' days')); $a = (int) $p['amount'];
+        if ($runs && $runs[count($runs) - 1]['each'] === $a) $runs[count($runs) - 1]['n']++; else $runs[] = ['n' => 1, 'each' => $a, 'from' => $day];
+    }
+    return $runs;
+}
+/* ---- a payment recorded by hand on the desk, into QuickBooks (7 Dec 2026, Matthew: "add cash/check invoices"; Nathan: "we would like
+   invoices input, not one-time payment links ... one screen to see everything"). A check, cash, a card at the front desk, a bank transfer or
+   other, recorded on the proposal while QuickBooks is connected: the payment is received in QuickBooks against the invoice already out for
+   that part (the deposit's own invoice, the rest of the first payment, the balance) when one is open, else against a new invoice made for
+   it (not emailed, no pay-online buttons), on the day it was paid. The desk's own record always saves first; if QuickBooks fails the
+   proposal says so, with a Retry (dealpayqb). Through J.A.R.V.I.S. (php desk.php as) nothing goes to QuickBooks: it waits for a tap. ---- */
+const QB_HAND = ['check', 'cash', 'card', 'transfer', 'other'];
+function qbHandPay(string $did, int $i, string $me): array {
+    $D = dlAll()[$did] ?? null; $p = $D['pays'][$i] ?? null; if (!$D || !is_array($p)) return ['error' => 'No such payment.', 'code' => 404];
+    if (!in_array((string) ($p['how'] ?? ''), QB_HAND, true)) return ['error' => 'That payment came through QuickBooks already.', 'code' => 409];
+    if (!empty($p['qb']['pay'])) return ['ok' => true, 'qb' => $p['qb'], 'same' => true];
+    if (empty(qbOut(false)['on'])) return ['error' => 'QuickBooks is not connected.', 'code' => 409];
+    $save = function (array $qb) use ($did, $i) { dlLock(function () use ($did, $i, $qb) { $all = dlJ('deals.json', ['deals' => []]); if (!isset($all['deals'][$did]['pays'][$i])) return;
+        $all['deals'][$did]['pays'][$i]['qb'] = $qb;
+        if (!empty($qb['pay']) && !empty($qb['part']) && !empty($qb['cleared'])) $all['deals'][$did][$qb['part']]['paid'] = $all['deals'][$did][$qb['part']]['paid'] ?? time();   /* its invoice is paid: never counted again by Take payment's check */
+        dlW('deals.json', $all); }); };
+    $fail = function (string $why) use ($save, $did, $i, $me) { $was = (array) (dlAll()[$did]['pays'][$i]['qb'] ?? []);   /* an invoice made already stays on it, for the Retry */
+        $qb = array_intersect_key($was, ['inv' => 1, 'doc' => 1, 'made' => 1]) + ['err' => mb_substr($why, 0, 300), 'at' => time(), 'by' => $me]; $save($qb); dlLog(['t' => 'paid-qbo-hand-error', 'did' => $did, 'i' => $i]); return ['ok' => false, 'qb' => $qb, 'why' => $qb['err']]; };
+    $amt = (int) $p['amount']; $day = dlPayDay($p); $how = (string) $p['how']; $v = dlCloseVer($D);
+    $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
+    /* the invoice already out for this part, if one is open */
+    $inv = ''; $part = ''; $cust = ''; $bal = 0;
+    if (!empty($p['qb']['inv'])) {   /* a Retry after the invoice was made: the same invoice */
+        $g = qbApi('GET', '/invoice/' . rawurlencode((string) $p['qb']['inv'])); if (isset($g['error'])) return $fail($g['error']);
+        $b = (int) round((float) ($g['j']['Invoice']['Balance'] ?? 0) * 100);
+        if ($b > 0) { $inv = (string) $p['qb']['inv']; $cust = (string) ($g['j']['Invoice']['CustomerRef']['value'] ?? ''); $bal = $b; }
+    }
+    if ($inv === '') foreach ([['dpay', 'inv'], ['pay', 'inv'], ['pay', 'rest']] as [$k, $f]) {
+        $id = $f === 'rest' ? ((($D['pay']['rest']['kind'] ?? '') === 'invoice') ? (string) ($D['pay']['rest']['inv'] ?? '') : '') : (string) ($D[$k][$f] ?? '');
+        if ($id === '' || ($f !== 'rest' && !empty($D[$k]['paid']))) continue;
+        $g = qbApi('GET', '/invoice/' . rawurlencode($id)); if (isset($g['error'])) return $fail($g['error']);
+        $b = (int) round((float) ($g['j']['Invoice']['Balance'] ?? 0) * 100); if ($b <= 0) continue;
+        $inv = $id; $part = $f === 'rest' ? '' : $k; $cust = (string) ($g['j']['Invoice']['CustomerRef']['value'] ?? ''); $bal = $b; break;
+    }
+    $made = !empty($p['qb']['made']) && $inv !== ''; $doc = $made ? (string) ($p['qb']['doc'] ?? '') : '';
+    if ($inv === '') {
+        $who = dlEmailOf($D); $email = (string) ($D['pay']['email'] ?? $D['dpay']['email'] ?? '') ?: (string) $who['email'];
+        $cust = (string) ($D['pay']['cust'] ?? $D['dpay']['cust'] ?? '');
+        if ($cust === '') { $c = qbCustomer((string) $D['company'], $email); if (isset($c['error'])) return $fail($c['error']); $cust = (string) $c['id']; if ($cust === '') return $fail('QuickBooks did not add the customer.'); }
+        $item = (string) ($D['pay']['item'] ?? $D['dpay']['item'] ?? ''); if ($item === '') { $I = qbItems(); if (isset($I['error'])) return $fail($I['error']); $item = (string) $I['pick']; }
+        if (!preg_match('/^\d{1,20}$/', $item)) return $fail('Pick the QuickBooks product for sponsor invoices (More, Proposals), then Retry.');
+        $body = ['CustomerRef' => ['value' => $cust], 'TxnDate' => $day, 'DueDate' => $day, 'AllowOnlineACHPayment' => false, 'AllowOnlineCreditCardPayment' => false, 'EmailStatus' => 'NotSet',
+            'Line' => [['Amount' => round($amt / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr('Peak Pickleball sponsorship, paid by ' . DL_HOW[$how] . ': ' . $what, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($amt / 100, 2)]]],
+            'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', ' . DL_HOW[$how] . ' recorded by ' . (string) ($p['by'] ?? $me)];
+        if (filter_var($email, FILTER_VALIDATE_EMAIL)) $body['BillEmail'] = ['Address' => $email];
+        $x = qbApi('POST', '/invoice', $body); if (isset($x['error'])) return $fail($x['error']);
+        $inv = (string) ($x['j']['Invoice']['Id'] ?? ''); $doc = (string) ($x['j']['Invoice']['DocNumber'] ?? ''); if ($inv === '') return $fail('QuickBooks did not make the invoice.');
+        $made = true; $bal = $amt;
+        $save(['inv' => $inv, 'doc' => $doc, 'made' => true, 'at' => time(), 'by' => $me, 'err' => 'The invoice is in QuickBooks; the payment on it is not yet.']);
+    }
+    /* the payment method, when Peak's QuickBooks has one by that name (Cash, Check, ...); else the method goes in the memo */
+    $names = ['check' => ['check', 'cheque'], 'cash' => ['cash'], 'card' => ['credit card', 'card'], 'transfer' => ['bank transfer', 'ach', 'eft', 'transfer'], 'other' => []][$how];
+    $pm = ''; if ($names) { $m = qbQuery("select Id, Name from PaymentMethod"); foreach ((array) ($m['rows']['PaymentMethod'] ?? []) as $r) if (in_array(strtolower(trim((string) ($r['Name'] ?? ''))), $names, true)) { $pm = (string) $r['Id']; break; } }
+    $note = trim((string) ($p['note'] ?? ''));
+    $pb = ['CustomerRef' => ['value' => $cust], 'TotalAmt' => round($amt / 100, 2), 'TxnDate' => $day,
+        'PrivateNote' => mb_substr('Peak desk deal ' . $did . ': ' . DL_HOW[$how] . ' recorded by ' . (string) ($p['by'] ?? $me) . ($note !== '' ? ' (' . $note . ')' : ''), 0, 4000),
+        'Line' => [['Amount' => round(min($amt, $bal) / 100, 2), 'LinkedTxn' => [['TxnId' => $inv, 'TxnType' => 'Invoice']]]]];
+    if ($pm !== '') $pb['PaymentMethodRef'] = ['value' => $pm];
+    if ($how === 'check' && preg_match('/\b(?:#|no\.?|number)?\s*(\d{2,10})\b/i', $note, $cm)) $pb['PaymentRefNum'] = $cm[1];
+    $y = qbApi('POST', '/payment', $pb); if (isset($y['error'])) return $fail($y['error']);
+    $qb = ['inv' => $inv, 'doc' => $doc, 'made' => $made, 'pay' => (string) ($y['j']['Payment']['Id'] ?? ''), 'pm' => $pm !== '', 'part' => $part, 'cleared' => $amt >= $bal, 'at' => time(), 'by' => $me];
+    $save($qb); dlLog(['t' => 'paid-qbo-hand', 'did' => $did, 'i' => $i, 'inv' => $inv, 'made' => $made, 'amount' => $amt, 'how' => $how]);
+    return ['ok' => true, 'qb' => $qb];
+}
+/** Retry on the proposal (dealpayqb): the last hand payment QuickBooks didn't get, or the one asked for */
+function qbHandRetry(array $b, string $me): array {
+    $did = (string) ($b['did'] ?? ''); $D = dlAll()[$did] ?? null; if (!$D) return ['error' => 'No such proposal.', 'code' => 404];
+    $i = isset($b['i']) ? (int) $b['i'] : -1;
+    if ($i < 0) foreach ((array) ($D['pays'] ?? []) as $k => $p) if (in_array((string) ($p['how'] ?? ''), QB_HAND, true) && empty($p['qb']['pay'])) $i = (int) $k;
+    if ($i < 0) return ['error' => 'Nothing waits for QuickBooks on this proposal.', 'code' => 409];
+    return qbHandPay($did, $i, $me);
+}
+
 /** the deposit's own invoice (Close this sponsor, step 1): the deposit amount, no schedule after it (the rest is invoiced once they sign) */
 function qbTakeDeposit(array $D, array $b, string $me): array {
     $did = (string) $D['did'];

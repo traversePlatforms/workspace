@@ -284,6 +284,7 @@ button.kpi:hover{border-color:var(--c,var(--acc))}
 .warnline{color:var(--warn);font-weight:650}
 .callhow{background:var(--accent2);border-radius:10px;padding:9px 11px;margin:0 0 8px;font-size:14px}.callhow a{color:var(--accInk);font-weight:700;white-space:nowrap}
 .kv{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px;margin:8px 0 0;font-size:14px}.kv dt{color:var(--soft)}.kv dd{margin:0;overflow-wrap:anywhere}
+.adswho{display:flex;flex-wrap:wrap;gap:6px 18px;margin:6px 0 8px}.adswho label{display:flex;align-items:center;gap:6px;font-size:15px}.adswho input{width:auto}
 .chk{background:var(--holdB);color:var(--holdF);padding:7px 10px;border-radius:8px;margin-top:8px;font-size:14px}
 .tag{display:inline-block;font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--soft);margin-left:6px;white-space:nowrap;border:1px solid var(--line)}
 .tag.good{background:#1c4027;color:#2bc764;border-color:transparent}.tag.careful{background:var(--holdB);color:var(--holdF);border-color:transparent}
@@ -777,7 +778,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-07.2';
+  var BUILD = '2026-12-07.4';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -4206,7 +4207,18 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
       b.addEventListener('click', function () { if ((o[0] === 'on') === !!A.on) return; api('adsteam', { on: o[0] === 'on' }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); return; } toast(j.ads.on ? 'Local advertisers: the whole team sees them' : 'Local advertisers: only you and Claire'); load(null, true); }).catch(function () { toast('No connection.'); }); });
       seg.appendChild(b); });
     c.appendChild(seg);
-    c.appendChild(el('small', null, (A.on ? 'On.' : 'Off.') + (A.by ? ' Last changed by ' + A.by + (A.at ? ', ' + ago(A.at) : '') + '.' : '')));
+    /* 7 Dec 2026 (Matthew: "build it per person for bria and brandon"): while it is off, a tick per person */
+    if (A.people && A.people.length) {
+      c.appendChild(el('p', 'soft', A.on ? 'Everyone sees them now. The ticks below count again once it is off.' : 'Or only some people (while it is off):'));
+      var who = (A.who || []).map(function (n) { return n.toLowerCase(); }), box = el('div', 'adswho'); c.appendChild(box);
+      A.people.forEach(function (n) {
+        var lb = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.checked = who.indexOf(n.toLowerCase()) >= 0; cb.setAttribute('data-adswho', n); cb.disabled = !!A.on;
+        cb.addEventListener('change', function () { var pick = []; box.querySelectorAll('input[data-adswho]').forEach(function (x) { if (x.checked) pick.push(x.getAttribute('data-adswho')); });
+          api('adsteam', { who: pick }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); cb.checked = !cb.checked; return; } toast(cb.checked ? n + ' sees Local advertisers' : n + ' no longer sees Local advertisers'); load(null, true); }).catch(function () { toast('No connection.'); cb.checked = !cb.checked; }); });
+        lb.appendChild(cb); lb.appendChild(document.createTextNode(' ' + n)); box.appendChild(lb);
+      });
+    }
+    c.appendChild(el('small', null, (A.on ? 'On.' : 'Off.') + (!A.on && A.who && A.who.length ? ' Also: ' + A.who.join(', ') + '.' : '') + (A.by ? ' Last changed by ' + A.by + (A.at ? ', ' + ago(A.at) : '') + '.' : '')));
   }
   function drawSettings() {
     if (S.data.me.role !== 'admin') { main.appendChild(el('div', 'empty', 'Only an admin sees the settings.')); return; }
@@ -4739,6 +4751,8 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     /* the close order (1 Dec, Brandon: "Take payment right when you get the verbal yes, then send welcome packet and receipt, then send
        contract once it's done"): three steps on the proposal, each done, next, or waiting on the one before */
     closeSteps(r, d, v, b);
+    if (d.ach) achBox(d, b);
+    qbHandBox(d, b);
     var row = el('div', 'seg dacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
     var fixed = !!(d.pays && d.pays.length) || !!(d.pay && (d.pay.inv || d.pay.paid));
     if (!d.signed) {
@@ -4757,7 +4771,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
      send contract once it's done. This is how a close needs to happen."). 1 Take payment (QuickBooks' invoice and pay link when it is
      connected; else the payment recorded by hand: how, amount, day). 2 Once paid: the welcome package and a receipt, each by hand with a
      preview (desk-contracts.php ctDealPost). 3 Send to sign, after them (still blocked until Peak's contract from Tyler is in). ---- */
-  var HOW = { qbinv: 'QuickBooks invoice', check: 'check', card: 'card at the front desk', transfer: 'bank transfer', cash: 'cash', other: 'other', qbo: 'QuickBooks online payment' };
+  var HOW = { ach: 'ACH autopay', qbinv: 'QuickBooks invoice', check: 'check', card: 'card at the front desk', transfer: 'bank transfer', cash: 'cash', other: 'other', qbo: 'QuickBooks online payment' };
   var dealPaid = function (d) { return !!(d.pay && d.pay.paid); };
   var dealPostOf = function (d, what) { var p = (d.post || {})[what]; if (p || what !== 'welcome') return p || null; var c = ctOfDeal(d.did).filter(function (x) { return x.post && x.post.welcome && x.post.welcome.state === 'sent'; })[0]; return c ? c.post.welcome : null; };
   var payEmail = function (d) { if (d.signed) return d.signed.email; if (d.pay && d.pay.email) return d.pay.email; var r = rec(d.id) || {}, P = (r.people || []).filter(function (x) { return x.email && !x.dnc && x.name !== 'general inbox'; }); var b = P.filter(function (x) { return x.best; })[0] || P[0]; return b ? b.email : ''; };
@@ -4769,6 +4783,39 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
      while it isn't connected, a one-tap reminder (the seller and Matthew get an alert when they sign). */
   var closeOf = function (d) { return d.close && d.close.steps ? d.close.steps : null; };
   var dayTxt = function (st) { return st.day ? fmtYear(st.day) : st.at ? fmtYear(iso(new Date(st.at * 1000))) : ''; };
+  /* ACH autopay (7 Dec 2026, Matthew: "I want everything to be automated"; desk-ach.php): on a signed proposal, whether the sponsor has turned
+     on autopay (their link, to copy), the bank's last 4, each payment after the deposit with its day and state; an admin stops or resumes it,
+     and marks QuickBooks' old repeating invoice gone when QuickBooks would not delete it. The desk never shows bank numbers. */
+  var ACHST = { due: ['Scheduled', ''], inv: ['Invoiced', ''], sent: ['Processing', 'cnext'], paid: ['Paid', 'good'], skip: ['Paid another way', 'good'], retry: ['Returned: trying again', 'careful'], failed: ['Returned twice', 'careful'] };
+  /* 7 Dec 2026 (Matthew: "add cash/check invoices"): a payment recorded by hand goes into QuickBooks (an invoice with the payment on it);
+     when QuickBooks didn't get it, the proposal says so, with a Retry */
+  function qbHandBox(d, into) {
+    (d.pays || []).forEach(function (p, i) {
+      if (!p.qb || p.qb.pay || !p.qb.err) return;
+      var w = el('div', 'warnline'); w.setAttribute('data-qbhand', String(i)); w.appendChild(document.createTextNode('QuickBooks didn’t get the ' + cents(p.amount) + ' ' + (HOW[p.how] || p.how) + ' recorded ' + fmtYear(p.day || '') + ': ' + p.qb.err + ' '));
+      var r = el('button', 'btn small', 'Retry'); r.type = 'button'; r.setAttribute('data-act', 'payqbretry');
+      r.addEventListener('click', function () { r.disabled = true; save('dealpayqb', { did: d.did, i: i }).then(function (j) { r.disabled = false; if (j && j.ok) toast('In QuickBooks now.'); else if (j && j.why) toast('QuickBooks: ' + j.why); }); });
+      w.appendChild(r); into.appendChild(w);
+    });
+  }
+  function achBox(d, into) {
+    var A = d.ach, box = el('div', 'closebox achbox'); box.setAttribute('data-ach', A.on ? 'on' : A.stop ? 'stopped' : 'off'); into.appendChild(box);
+    var hb = el('div', 'closehd'); hb.appendChild(el('b', null, 'Autopay (ACH)')); hb.appendChild(el('small', null, A.on ? (A.paused ? 'Paused' : 'On') + (A.last4 ? ', account ending ' + A.last4 : '') + (A.by ? ', set up by ' + A.by + ' ' + when(A.at) : '') : A.stop ? 'Cancelled ' + when(A.stop.at) + ' by ' + first(A.stop.by) : 'Not set up')); box.appendChild(hb);
+    if (A.closed) box.appendChild(el('small', null, 'Autopay isn’t open: ' + A.closed));
+    if (A.paused) box.appendChild(el('div', 'warnline', 'Paused: ' + A.paused.why + '. Nothing more is pulled until an admin resumes it.'));
+    if (A.held) box.appendChild(el('div', 'warnline', 'Waiting: QuickBooks still has the old repeating invoice for this sponsor. Delete it in QuickBooks, then tap “It’s gone in QuickBooks” (no double billing).'));
+    if (A.pays && A.pays.length) { var ol = el('ol', 'csteps'); ol.setAttribute('aria-label', 'Autopay payments'); box.appendChild(ol);
+      A.pays.forEach(function (p) { var li = el('li', 'cstep'); li.setAttribute('data-k', String(p.k)); li.setAttribute('data-state', p.state); var t = ACHST[p.state] || ['Scheduled', ''];
+        var hd = el('div', 'csh'); hd.appendChild(el('b', null, fmtYear(p.due) + ' · ' + cents(p.amount))); hd.appendChild(el('span', 'tag ' + t[1], t[0])); li.appendChild(hd);
+        li.appendChild(el('small', null, (p.k === 0 ? 'The rest of the first payment' : 'Payment ' + p.what.replace(/^payment /, '')) + (p.doc ? ', QuickBooks invoice ' + p.doc : '') + (p.retryOn ? ', next try ' + fmtYear(p.retryOn) : ''))); ol.appendChild(li); }); }
+    var row = el('div', 'seg csacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; }; box.appendChild(row);
+    if (A.url && !A.on && !A.stop) B('Copy their autopay link', 'achcopy', function () { var u = A.url; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Copied. It is also in their signed-copy email.'); }).catch(function () { prompt('Their autopay link:', u); }); }, 'dprimary');
+    if (S.data.me.role === 'admin') {
+      if (A.held) B('It’s gone in QuickBooks', 'achrecoff', function () { if (confirm('The repeating invoice for ' + d.company + ' is deleted in QuickBooks?')) save('achrecoff', { did: d.did }, 'Marked: autopay goes ahead'); });
+      if (A.on && A.paused) B('Resume autopay', 'achresume', function () { if (confirm('Resume autopay for ' + d.company + '? A returned payment is tried once more tomorrow.')) save('achresume', { did: d.did }, 'Autopay resumed'); });
+      if (A.on) B('Stop autopay', 'achstop', function () { var why = prompt('Stop autopay for ' + d.company + '? Why (for example: they emailed to cancel)?'); if (why !== null) save('achstop', { did: d.did, why: why }, 'Autopay stopped'); });
+    }
+  }
   function closeSteps(r, d, v, into) {
     var Z = closeOf(d); if (!Z) return;
     var ap = v.appr, held = !d.signed && ap && ap.state !== 'ok', q = (DC().qbo || {}), K = CC(), unit = v.plan !== 'full' && v.totals.first === v.totals.period + v.totals.once ? (v.plan === 'quarterly' ? 'first quarter' : 'first month') : 'first payment';
@@ -4976,7 +5023,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var ld = el('label', 'lab', 'The day it was paid'); ld.appendChild(dy); f.appendChild(ld);
     var n = el('input'); n.placeholder = 'Note (check number, last 4 of the card), optional'; n.setAttribute('data-f', 'note'); f.appendChild(n);
     var go = el('button', 'btn', 'Save the payment'); go.type = 'button'; go.setAttribute('data-act', 'dpaidgo'); f.appendChild(go);
-    go.addEventListener('click', function () { go.disabled = true; save('dealpaid', { did: d.did, amount: a.value, how: h.value, day: dy.value, note: n.value }, 'Payment saved').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); toast(d.signed ? (j.paid ? 'Paid. The first payment is in.' : 'Payment saved.') : 'Saved. Next: the welcome email.'); } }); });
+    go.addEventListener('click', function () { go.disabled = true; save('dealpaid', { did: d.did, amount: a.value, how: h.value, day: dy.value, note: n.value }, 'Payment saved').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); toast((d.signed ? (j.paid ? 'Paid. The first payment is in.' : 'Payment saved.') : 'Saved. Next: the welcome email.') + (j.qbWhy ? ' QuickBooks didn’t get it: see the proposal.' : j.qb && j.qb.pay ? ' In QuickBooks too.' : '')); } }); });
   }
   /* the sponsor's screen: covers the desk (nothing internal on it), with the signature box */
   var overlay = function (cls) { var o = el('div', 'dover ' + (cls || '')); o.setAttribute('role', 'dialog'); o.setAttribute('aria-modal', 'true'); document.body.appendChild(o); document.documentElement.classList.add('lock'); o._close = function () { o.remove(); document.documentElement.classList.remove('lock'); }; return o; };
@@ -5058,7 +5105,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
         var a = el('a', 'dlink', pay.link); a.href = pay.link; a.target = '_blank'; a.rel = 'noopener'; body.appendChild(a);
       } else body.appendChild(el('p', 'warnline', pay.why || 'QuickBooks gave no pay link.'));
       body.appendChild(el('small', 'dinv', 'QuickBooks invoice ' + (pay.doc || pay.inv) + (pay.env === 'sandbox' ? ' (TEST company)' : '') + '.'));
-      if (pay.rest) body.appendChild(el('p', pay.rest.ok ? 'soft' : 'warnline', pay.rest.ok ? (pay.rest.kind === 'recurring' ? 'The rest: ' + plural(pay.rest.n, 'invoice') + ' of ' + cents(pay.rest.each) + ' on the 1st, from ' + fmtYear(pay.rest.from) + ', set up in QuickBooks.' : 'The balance is a second invoice, due ' + fmtYear(pay.rest.due) + '.') : 'The rest was not set up: ' + pay.rest.why));
+      if (pay.rest) body.appendChild(el('p', pay.rest.ok ? 'soft' : 'warnline', pay.rest.ok ? (pay.rest.kind === 'recurring' ? 'The rest: ' + (pay.rest.runs && pay.rest.runs.length ? pay.rest.runs.map(function (R) { return plural(R.n, 'invoice') + ' of ' + cents(R.each) + ' from ' + fmtYear(R.from); }).join(', then ') : plural(pay.rest.n, 'invoice') + ' of ' + cents(pay.rest.each) + ' from ' + fmtYear(pay.rest.from)) + ', repeating in QuickBooks.' : pay.rest.kind === 'autopay' ? 'The rest: pulled by ACH autopay once they set it up from the signed copy (if they don’t, QuickBooks’ repeating invoices start before ' + fmtYear(pay.rest.firstDue) + ').' : 'The balance is a second invoice, due ' + fmtYear(pay.rest.due) + '.') : 'The rest was not set up: ' + pay.rest.why));
       var st = el('div', 'dwait', 'Waiting for the payment…'); st.setAttribute('aria-live', 'polite'); body.appendChild(st);
       var row = el('div', 'seg'), B = function (t, a, fn) { var x = el('button', null, t); x.type = 'button'; x.setAttribute('data-act', a); x.addEventListener('click', fn); row.appendChild(x); return x; };
       B('Check now', 'paycheck', function () { check(true); });
@@ -5155,6 +5202,13 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     c4.appendChild(qs);
     var il = el('label', 'lab', 'QuickBooks product for sponsor invoices (picked first on Take payment)'), ii = el('input'); ii.value = C.qboItem || ''; ii.placeholder = 'e.g. Monthly Court Sponsorship'; il.appendChild(ii); c4.appendChild(il);
     var s4 = el('button', 'btn small', 'Save'); s4.type = 'button'; s4.addEventListener('click', function () { save('dealset', { qboItem: ii.value }, 'Saved'); }); c4.appendChild(s4);
+    /* ACH autopay's master switch (7 Dec 2026): Matthew's own login only; off = production pulls nothing and the autopay page is closed */
+    if (C.ach && moreOn()) { var X = C.ach, c5 = el('div', 'card info'); c5.setAttribute('data-set', 'achswitch'); g.appendChild(c5); c5.appendChild(el('h3', null, 'Automatic ACH pulls'));
+      c5.appendChild(el('p', 'soft', 'On: signed sponsors can turn on autopay from their link, and every payment after the deposit is taken from their bank on its day (every 28 days), with its QuickBooks invoice and the payment recorded on it. Returns alert you and the seller and are tried once more. Off: nothing is pulled from Peak’s live QuickBooks, and the autopay page is closed.' + (X.env === 'sandbox' ? ' (Connected to the TEST company: autopay works there without the switch.)' : '')));
+      if (X.why) c5.appendChild(el('div', 'warnline', X.why));
+      var sg = el('div', 'seg'); [['off', 'Off'], ['on', 'On']].forEach(function (o) { var bb = el('button', null, o[1]); bb.type = 'button'; bb.setAttribute('data-achswitch', o[0]); bb.setAttribute('aria-pressed', String((o[0] === 'on') === !!X.on));
+        bb.addEventListener('click', function () { if ((o[0] === 'on') === !!X.on) return; if (o[0] === 'on' && !confirm('Turn on automatic ACH pulls from sponsors’ banks?')) return; save('achswitch', { on: o[0] === 'on' }, o[0] === 'on' ? 'Automatic ACH pulls: on' : 'Automatic ACH pulls: off'); }); sg.appendChild(bb); });
+      c5.appendChild(sg); c5.appendChild(el('small', null, (X.on ? 'On.' : 'Off.') + (X.by ? ' Last changed by ' + X.by + (X.at ? ', ' + ago(X.at) : '') + '.' : ''))); }
     ctSettings(g);
   }
   /* More, Proposals (admins), 3 Dec 2026: Peak's signature. None (the sponsor only), a person countersigns, or an automatic signature that

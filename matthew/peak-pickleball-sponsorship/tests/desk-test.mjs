@@ -68,7 +68,7 @@ await new Promise((r) => gmock.listen(0, '127.0.0.1', r));
 Object.assign(env, { DESK_PEAK_MAIL_LIB: join(ROOT, 'mail/public/lib.php'), PEAK_MAIL_DATA: MAILD, PEAK_MAIL_MOCK: 'http://127.0.0.1:' + gmock.address().port });
 /* QuickBooks Online (2026-11-30, the sponsor deals' payments): a stand-in for Intuit (sign-in, tokens, the accounting API) on 127.0.0.1, so
    no run reaches Intuit. QB records what it was given; QB.payments off = an account without QuickBooks Payments (no pay link). */
-const QB = { n: 0, tok: {}, refresh: 0, revoked: 0, deny: 0, payments: true, customers: [], invoices: {}, recurring: [], sent: [], calls: [],
+const QB = { n: 0, tok: {}, refresh: 0, revoked: 0, deny: 0, payments: true, customers: [], invoices: {}, recurring: [], sent: [], calls: [], pm: { toks: {}, banks: {}, echecks: {}, rids: {}, calls: [], next: 'PENDING', drop: false },
   items: [{ Id: '1', Name: 'Services', Type: 'Service', Active: true }, { Id: '7', Name: 'Monthly Court Sponsorship', Type: 'Service', Active: true }, { Id: '9', Name: 'Hours', Type: 'Inventory', Active: true }] };
 const qmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) => (bd += d)); req.on('end', () => {
   const u = new URL(req.url, 'http://x'), j = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); }; QB.calls.push(req.method + ' ' + u.pathname);
@@ -81,12 +81,34 @@ const qmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
     return j(400, { error: 'unsupported_grant_type' });
   }
   if (u.pathname === '/v2/oauth2/tokens/revoke') { QB.revoked++; return j(200, {}); }
+  /* ACH autopay (2026-12-07): Intuit's Payments API (tokens with no key, bank accounts from a token, eChecks; QB.pm.next = the status a new
+     eCheck gets, QB.pm.drop = answer the next eCheck with a 502 after keeping it, as a dropped connection) and Google's reCAPTCHA check */
+  if (u.pathname === '/recaptcha/api/siteverify') { (QB.captcha ||= []).push(Object.fromEntries(new URLSearchParams(bd))); return j(200, { success: new URLSearchParams(bd).get('response') === 'CAPTCHA-OK' }); }
+  if (u.pathname.startsWith('/quickbooks/v4/')) { const PM = QB.pm, pb = bd ? JSON.parse(bd) : null; PM.calls.push({ m: req.method, p: u.pathname, rid: req.headers['request-id'] || '', auth: req.headers.authorization || '', body: pb });
+    if (req.method === 'OPTIONS') { res.writeHead(204, { 'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'POST' }); return res.end(); }
+    if (u.pathname === '/quickbooks/v4/payments/tokens' && req.method === 'POST') { const ba = pb && pb.bankAccount, cj = (c, o) => { res.writeHead(c, { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }); res.end(JSON.stringify(o)); };
+      if (!ba || !/^\d{9}$/.test(ba.routingNumber || '') || !/^\d{4,17}$/.test(ba.accountNumber || '') || !/^\d{10}$/.test(ba.phone || '')) return cj(400, { errors: [{ code: 'PMT-4000', message: 'bankAccount is invalid' }] });
+      const v = 'tok-' + crypto.randomUUID(); PM.toks[v] = { ...ba, used: false }; return cj(200, { value: v }); }
+    if (!QB.tok[(req.headers.authorization || '').replace('Bearer ', '')]) return j(401, { errors: [{ code: 'AuthenticationFailed', message: 'no key' }] });
+    if (!req.headers['request-id']) return j(400, { errors: [{ code: 'PMT-4002', message: 'Request-Id is missing' }] });
+    const bm = u.pathname.match(/^\/quickbooks\/v4\/customers\/([^/]+)\/bank-accounts\/createFromToken$/);
+    if (bm && req.method === 'POST') { const t = PM.toks[pb && pb.value]; if (!t || t.used) return j(400, { errors: [{ code: 'PMT-4000', message: 'token is invalid' }] }); t.used = true;
+      const id = 'ba' + (Object.keys(PM.banks).length + 1) + 'x' + crypto.randomBytes(4).toString('hex'); PM.banks[id] = { cust: bm[1], ...t };
+      return j(201, { id, name: t.name, accountNumber: 'xxxxxxxxxxxx' + t.accountNumber.slice(-4), routingNumber: 'xxxxx' + t.routingNumber.slice(-4), accountType: t.accountType, phone: t.phone, default: false, created: new Date().toISOString() }); }
+    if (u.pathname === '/quickbooks/v4/payments/echecks' && req.method === 'POST') { const rid = req.headers['request-id'];
+      if (PM.rids[rid]) return j(201, PM.echecks[PM.rids[rid]]);
+      if (!pb || !PM.banks[pb.bankAccountOnFile] || pb.paymentMode !== 'WEB' || !(Number(pb.amount) > 0)) return j(400, { errors: [{ code: 'PMT-4000', message: 'eCheck is invalid' }] });
+      const id = 'ec' + (Object.keys(PM.echecks).length + 1) + crypto.randomBytes(5).toString('hex'); const e = { id, status: PM.next || 'PENDING', amount: pb.amount, paymentMode: 'WEB', description: pb.description, bankAccountOnFile: pb.bankAccountOnFile, authCode: '769-357', created: new Date().toISOString() };
+      PM.echecks[id] = e; PM.rids[rid] = id; if (PM.drop) { PM.drop = false; return j(502, { errors: [{ message: 'gateway' }] }); } return j(201, e); }
+    const em = u.pathname.match(/^\/quickbooks\/v4\/payments\/echecks\/([^/]+)$/); if (em && req.method === 'GET') return PM.echecks[em[1]] ? j(200, PM.echecks[em[1]]) : j(404, { errors: [{ message: 'not found' }] });
+    return j(404, { errors: [{ message: 'not in the stand-in: ' + u.pathname }] }); }
   const m = u.pathname.match(/^\/v3\/company\/(\d+)(\/.*)$/); if (!m) return j(404, {});
   const at = (req.headers.authorization || '').replace('Bearer ', '');
   if (!QB.tok[at] || QB.deny > 0) { if (QB.deny > 0) { QB.deny--; delete QB.tok[at]; } return j(401, { Fault: { Error: [{ Message: 'AuthenticationFailed', code: '3200' }], type: 'AUTHENTICATION' } }); }
   const p = m[2], body = bd ? JSON.parse(bd) : null;
   if (p.startsWith('/companyinfo/')) return j(200, { CompanyInfo: { CompanyName: 'Sandbox Company_US_1' } });
   if (p === '/query') { const q = u.searchParams.get('query') || ''; if (/from Item/i.test(q)) return j(200, { QueryResponse: { Item: QB.items } });
+    if (/from PaymentMethod/i.test(q)) return j(200, { QueryResponse: { PaymentMethod: [{ Id: '1', Name: 'Cash' }, { Id: '2', Name: 'Check' }, { Id: '3', Name: 'Visa' }] } });   /* 7 Dec: a hand payment's method */
     const cm = q.match(/DisplayName = '((?:[^'\\]|\\.)*)'/); if (/from Customer/i.test(q)) { const nm = cm ? cm[1].replace(/\\(.)/g, '$1') : ''; const c = QB.customers.filter((x) => x.DisplayName === nm); return j(200, { QueryResponse: c.length ? { Customer: c } : {} }); } return j(400, { Fault: { Error: [{ Message: 'bad query' }] } }); }
   if (p === '/customer' && req.method === 'POST') { const c = { Id: String(100 + QB.customers.length), ...body }; QB.customers.push(c); return j(200, { Customer: c }); }
   if (p === '/invoice' && req.method === 'POST') { const id = String(500 + Object.keys(QB.invoices).length), tot = body.Line.reduce((n, l) => n + l.Amount, 0);
@@ -95,7 +117,13 @@ const qmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
   if (im) { const inv = QB.invoices[im[1]]; if (!inv) return j(400, { Fault: { Error: [{ Message: 'Object Not Found' }] } });
     if (im[2]) { QB.sent.push({ id: im[1], to: u.searchParams.get('sendTo') }); return j(200, { Invoice: inv }); }
     return j(200, { Invoice: { ...inv, ...(u.searchParams.get('include') === 'invoiceLink' && QB.payments ? { InvoiceLink: 'https://connect.intuit.com/portal/app/CommerceNetwork/view/scs-v1-mock' + inv.Id + 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?locale=EN_US' } : {}) } }); }
-  if (p === '/recurringtransaction' && req.method === 'POST') { QB.recurring.push(body); return j(200, { RecurringTransaction: { Invoice: { Id: 'R' + QB.recurring.length, ...body.Invoice } } }); }
+  /* ACH autopay (2026-12-07): a repeating invoice read and deleted (?operation=delete, Id and SyncToken), and the payment received against an invoice */
+  if (p === '/recurringtransaction' && req.method === 'POST' && u.searchParams.get('operation') === 'delete') { const id = body && body.Invoice && body.Invoice.Id; (QB.recDel ||= []).push(id);
+    if (QB.recDelFail) return j(400, { Fault: { Error: [{ Message: 'Business Validation Error', Detail: 'linked transactions' }] } }); const r = QB.recurring[Number(id) - 901]; if (!r || r.deleted) return j(400, { Fault: { Error: [{ Message: 'Object Not Found' }] } }); r.deleted = true; return j(200, { RecurringTransaction: { status: 'Deleted', Invoice: { Id: id } } }); }
+  if (p === '/recurringtransaction' && req.method === 'POST') { QB.recurring.push(body); return j(200, { RecurringTransaction: { Invoice: { Id: String(900 + QB.recurring.length), ...body.Invoice } } }); }
+  { const rm = p.match(/^\/recurringtransaction\/(\d+)$/); if (rm && req.method === 'GET') { const r = QB.recurring[Number(rm[1]) - 901]; return r && !r.deleted ? j(200, { RecurringTransaction: { Invoice: { Id: rm[1], SyncToken: '0', ...r.Invoice } } }) : j(400, { Fault: { Error: [{ Message: 'Object Not Found' }] } }); } }
+  if (p === '/payment' && req.method === 'POST') { (QB.qpays ||= []).push(body); if (QB.qpayFail > 0) { QB.qpayFail--; return j(500, { Fault: { Error: [{ Message: 'stand-in says not now' }] } }); }
+    const inv = QB.invoices[body.Line[0].LinkedTxn[0].TxnId]; if (!inv) return j(400, { Fault: { Error: [{ Message: 'Invalid Reference Id' }] } }); inv.Balance = Math.round((inv.Balance - body.TotalAmt) * 100) / 100; return j(200, { Payment: { Id: 'P' + QB.qpays.length, ...body } }); }
   j(404, { Fault: { Error: [{ Message: 'not in the stand-in: ' + p }] } }); }); });
 await new Promise((r) => qmock.listen(0, '127.0.0.1', r));
 env.DESK_QBO_MOCK = 'http://127.0.0.1:' + qmock.address().port;
@@ -120,6 +148,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let pass = 0, failN = 0; const ok = (c, m) => { if (c) { pass++; console.log('  ok  ' + m); } else { failN++; console.log('  FAIL ' + m); } };
 const PORT = 8790 + Math.floor(Math.random() * 400), ORIGIN = `http://127.0.0.1:${PORT}`, API = ORIGIN + '/api/desk.php';
 env.DESK_QR_BASE = ORIGIN + '/api/qr-go.php?c=';   /* the QR codes' short link (2026-12-05) on the test's own server: the redirect without the site's rewrite */
+env.DESK_AUTOPAY_BASE = ORIGIN + '/api/autopay.php';   /* ACH autopay (2026-12-07): the autopay page on the test's own server */
 env.DESK_BOOK_BASE = ORIGIN + '/api/book.php';   env.DESK_SIGN_BASE = ORIGIN + '/api/sign.php';   /* the contract signing page (2026-11-30) on the test's own server */   /* the booking page (2026-11-19) on the test's own server */
 env.DESK_UID_SINCE = '0';
 /* Claire's outreach (2026-11-24): any hour here (the window itself is checked below), a cap of 2 instead of 25, and a stand-in for
@@ -2785,6 +2814,190 @@ try {
     for (const dd of [did, didB, didC]) await b('dealdel', { did: dd }).catch(() => {});
     await a('del', { id: co });
   }
+  /* ---- ACH autopay (2026-12-07, Matthew: "I want everything to be automated"; Nathan: invoices with the payment, one screen) ----
+     The Payments scope on the connection, the autopay page (bank details to Intuit's token endpoint only; the authorization kept), the daily
+     run (invoice, eCheck, the QuickBooks payment once it succeeds), returns (once more, then paused), no double billing with the repeating
+     invoice, Matthew's switch and the production guard. Every Intuit call goes to the stand-in. */
+  console.log('ACH autopay (2026-12-07)');
+  {
+    const asO = (who, act, body = {}) => new Promise((r) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', who, act], { env, maxBuffer: 64 * 1024 * 1024 }, (e, so) => r({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify(body)); });
+    const DLD = join(LD, 'deals'), QF = join(DLD, 'qbo.json'), APPF = join(DLD, 'qbo-app.json');
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+    const plusDays = (d, n) => new Date(Date.parse(d + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+    const noonOf = (d) => String(Math.floor(Date.parse(d + 'T12:00:00-07:00') / 1000));
+    const run = (day) => new Promise((res, rej) => execFile('php', [join(WEB, 'api/desk.php'), 'achrun'], { encoding: 'utf8', env: { ...env, DESK_NOW: noonOf(day) } }, (e, so) => e ? rej(e) : res(JSON.parse(so))));   /* async: the QuickBooks stand-in lives in this process */
+    const dealsRaw = () => JSON.parse(readFileSync(join(DLD, 'deals.json'), 'utf8')).deals;
+    const dealOf = async (did) => (await b('data')).sponsor.deals.find((d) => d.did === did);
+    const ft = (h) => (h.match(/name="ft" value="([0-9a-f]+)"/) || [])[1], thOf = (h) => (h.match(/name="th" value="([0-9a-f]+)"/) || [])[1];
+    const post = async (url, fields) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, v); const x = await fetch(url, { method: 'POST', body: fd }); return { s: x.status, t: await x.text() }; };
+    const png = (w, h) => { const crc = (bb) => { const c = Buffer.alloc(4); c.writeUInt32BE(zlibCrc(bb) >>> 0); return c; }, chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); return Buffer.concat([l, td, crc(td)]); };
+      const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 0; const rows = []; for (let y = 0; y < h; y++) { const rr = Buffer.alloc(w + 1, 255); rr[0] = 0; if (Math.abs(y - h / 2) < 2) for (let x = 10; x < w - 10; x++) rr[x + 1] = 0; rows.push(rr); }
+      return 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlibDeflate(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]).toString('base64'); };
+    const SIGC = png(600, 180), lineOf = { cu: [{ name: 'Sponsorship', amount: 3000, per: 'month' }], months: 12, plan: 'monthly', start: '2027-01-01' };
+    const F = { legal_name: 'Autopay Dental LLC', address: '9 Main St, Colorado Springs, CO 80903', signer_name: 'Ana Autopay', signer_title: 'Owner', email: 'ana@autopay.example', phone: '719-555-0191', billing_email: 'ap@autopay.example', website: '' };
+    let r = await b('add', { world: 'sponsor', name: 'Autopay Dental', kind: 'Dentist', cname: 'Ana Autopay', cemail: 'ana@autopay.example' }); const co = r.id;
+    await a('ctset', { live: true }); await a('dmset', { on: true });
+    /* a signed sponsor: deposit $1,500 today, the agreement signed online (QuickBooks invoices the rest at once) */
+    const signDeal = async (extra) => { rmSync(join(DLD, 'ct-tries.json'), { force: true }); const x = await (extra ? a : b)('dealsave', { id: co, ...lineOf, ...(extra || {}) }); const did = x.did; await b('dealpaid', { did, amount: '1500', how: 'card', day: today }); await b('ctdealpost', { did, what: 'welcome', outside: true });
+      const g0 = GM.sent.length; await b('ctsend', { did, v: 1, fields: F }); const link = (mimeParts(GM.sent[g0]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+      const html = await (await fetch(link)).text(); const g1 = GM.sent.length; await post(link, { ...F, typed: 'Ana Autopay', agree: '1', terms: '1', sig: SIGC, ft: ft(html) });
+      const copy = GM.sent.slice(g1).map(mimeParts).find((m) => /signed Peak Pickleball/.test(m.subject)); return { did, copy }; };
+    /* 1. no Payments scope on the connection yet: autopay is closed, said plainly */
+    let S0 = await signDeal(); let D = await dealOf(S0.did);
+    ok(D.signed && D.ach && D.ach.on === false && /doesn’t have Payments/.test(D.ach.closed) && !D.ach.url && !/peak-autopay|autopay\.php/.test(S0.copy ? S0.copy.text : ''), 'accounting scope only: the proposal says autopay is closed (no Payments on the connection); the signed copy has no autopay link');
+    let R0 = await run(today); ok(/no Payments scope/.test(R0.why) && R0.pulled === 0, 'the run says why and pulls nothing');
+    /* 2. the Payments scope: "payments": true on the app asks for it on the next connect link; the connection keeps the scopes */
+    const app = JSON.parse(readFileSync(APPF, 'utf8')); writeFileSync(APPF, JSON.stringify({ ...app, payments: true }), { mode: 0o600 });
+    r = await a('qboconnect', {}); const st = await fetch(r.link.replace('https://traverseplatforms.com/peak-desk-28d38d/', ORIGIN + '/'), { redirect: 'manual' }); const loc = new URL(st.headers.get('location'));
+    ok(loc.searchParams.get('scope') === 'com.intuit.quickbooks.accounting com.intuit.quickbooks.payment', 'the connect link asks for accounting and Payments (Nathan approves both)');
+    await fetch(ORIGIN + '/api/qbo-callback.php?' + new URLSearchParams({ code: 'CODE-OK', state: loc.searchParams.get('state'), realmId: '4620816365' }));
+    ok(JSON.parse(readFileSync(QF, 'utf8')).scopes.join(' ') === 'com.intuit.quickbooks.accounting com.intuit.quickbooks.payment' && (await a('data')).dealConf.qbo.payments === true, 'connected: the scopes are kept on the connection; the desk knows Payments is there');
+    /* 3. the sandbox: autopay opens without the switch; a new signed sponsor's copy email carries the link */
+    const nRec = QB.recurring.length; const S1 = await signDeal(); const did = S1.did; D = await dealOf(did);
+    const aurl = (S1.copy.text.match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    ok(aurl && D.ach && D.ach.url === aurl && D.ach.on === false && !D.ach.closed, 'the signed copy carries the autopay link (bank details go straight to Intuit; never by email); the proposal shows the same link');
+    ok(QB.recurring.length === nRec + 1 && D.pay && D.pay.rest.kind === 'recurring', 'switch off: Take payment still makes the repeating invoice for a sponsor not on autopay');
+    ok((await fetch(aurl.replace(/token=[0-9a-f]+/, 'token=' + '0'.repeat(32)))).status === 404 && (await fetch(aurl.replace(/d=d[0-9a-f]+/, 'd=d0000000000'))).status === 404, 'a wrong token or deal: 404');
+    let html = await (await fetch(aurl)).text(); const rawInputs = (html.match(/<input id="b-(rt|ac|ac2)"[^>]*>/g) || []);
+    ok(/Autopay for Autopay Dental LLC/.test(html) && /<td>[A-Z][a-z]+ \d+, \d{4} \(the rest of the first payment\)<\/td><td>\$1,500<\/td>/.test(html) && (html.match(/<tr>/g) || []).length === 12, 'the page: their legal name, the rest of the first payment ($1,500, today) and the 11 payments after it');
+    ok(rawInputs.length === 3 && rawInputs.every((x) => !/ name=/.test(x)) && html.includes(JSON.stringify(env.DESK_QBO_MOCK + '/quickbooks/v4/payments/tokens')) && /connect-src http:\/\/127\.0\.0\.1:\d+;/.test((await fetch(aurl)).headers.get('content-security-policy') || ''), 'routing and account numbers have no name (they never post to Peak); the script sends them to Intuit’s token endpoint');
+    const due1 = plusDays(today, 28), due11 = plusDays(today, 28 * 11), dayTxt = (d) => new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    ok(html.includes('- ' + dayTxt(due1) + ': $3,000') && html.includes('- ' + dayTxt(due11) + ': $3,000') && /at least 3 business days before a payment date/.test(html) && /Cancelling autopay doesn’t cancel the payments owed under the agreement/.test(html) && /try it once more, 3 days later/.test(html), 'the authorization: every payment with its day (every 28 days from the deposit), cancel 3 business days ahead by email, one retry, as the agreement says');
+    const tokOf = async (acct = '000123456789') => { const x = await fetch(env.DESK_QBO_MOCK + '/quickbooks/v4/payments/tokens', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ bankAccount: { name: 'Autopay Dental LLC', routingNumber: '322079353', accountNumber: acct, accountType: 'BUSINESS_CHECKING', phone: '7195550191' } }) }); return (await x.json()).value; };
+    const base = { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1' };
+    let x = await post(aurl, { ...base, agree: '', qbtok: await tokOf() }); ok(/Tick the box to authorize/.test(x.t) && !dealsRaw()[did].ach, 'no tick: refused, nothing saved');
+    x = await post(aurl, { ...base, qbtok: 'tok-not-real' }); ok(/could not save that bank account/.test(x.t) && !dealsRaw()[did].ach, 'a token Intuit doesn’t know: refused, nothing saved');
+    x = await post(aurl, { ...base, th: 'f'.repeat(64), qbtok: await tokOf() }); ok(/payments changed while the page was open/.test(x.t), 'words that don’t match what the server would show: reload');
+    x = await post(aurl, { ...base, ft: '0'.repeat(24), qbtok: await tokOf() }); ok(/did not go through/.test(x.t) && !dealsRaw()[did].ach, 'a forged form: refused');
+    const nCalls = QB.pm.calls.length, alertsBefore = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.length;
+    x = await post(aurl, { ...base, qbtok: await tokOf('000123456789') }); let RD = dealsRaw()[did], A = RD.ach;
+    ok(/Autopay is on/.test(x.t) && /ending 6789/.test(x.t) && A && A.on && A.last4 === '6789' && /^ba\d/.test(A.bank) && A.cust === RD.pay.cust && A.auth.name === 'Ana Autopay' && A.auth.v === 'ach-2026-12-07' && A.auth.ip === '127.0.0.1' && A.auth.at > 0 && /I authorize/.test(A.auth.words) && A.auth.th.length === 64, 'turned on: Intuit’s bank-account id, the last 4, the authorization (name, title, time, IP, device, words, version) kept');
+    const cfl = QB.pm.calls.slice(nCalls).find((c) => /createFromToken$/.test(c.p)); ok(cfl && cfl.p === '/quickbooks/v4/customers/' + RD.pay.cust + '/bank-accounts/createFromToken' && cfl.rid && /^Bearer /.test(cfl.auth), 'the bank account is saved at Intuit for their QuickBooks customer, with the desk’s key and a Request-Id');
+    ok(!readFileSync(join(DLD, 'deals.json'), 'utf8').includes('000123456789') && !readFileSync(join(DLD, 'deals.log'), 'utf8').includes('000123456789') && !readFileSync(join(DLD, 'deals.json'), 'utf8').includes('322079353'), 'no account or routing number anywhere in the desk’s files');
+    ok(RD.pay.rest.stopped && QB.recDel.includes(RD.pay.rest.id) && QB.recurring[Number(RD.pay.rest.id) - 901].deleted, 'no double billing: the repeating invoice made at signing is deleted in QuickBooks');
+    ok(JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.slice(alertsBefore).some((q) => q.k === 'ach-on:' + did && q.who === 'Matthew Sharpe' && /Autopay on: Autopay Dental/.test(q.text)), 'Matthew (and the seller) get an alert: autopay on');
+    D = await dealOf(did); ok(D.ach.on && D.ach.last4 === '6789' && !('bank' in D.ach) && !('auth' in D.ach) && !JSON.stringify(D).includes('"' + A.bank + '"') && !('ip' in D.ach) && !JSON.stringify(D.ach).includes('"127.0.0.1"') && !JSON.stringify(D.ach).includes('I authorize') && D.ach.pays.length === 12 && D.ach.pays[0].k === 0 && D.ach.pays[1].due === due1, 'the desk gets the state, the last 4 and the payments; never the bank’s id, the IP or the words');
+    html = await (await fetch(aurl)).text(); ok(/Autopay is on/.test(html) && /Your authorization/.test(html) && !/b-ac/.test(html), 'the link again: autopay is on, the payments and their authorization (no form)');
+    x = await post(aurl, { ...base, qbtok: await tokOf() }); ok(/Autopay is on/.test(x.t) && dealsRaw()[did].ach.bank === A.bank, 'a second try changes nothing');
+    /* 4. the run: the rest of the first payment, today, against the invoice already out */
+    const nInv = Object.keys(QB.invoices).length, nEc = Object.keys(QB.pm.echecks).length;
+    R0 = await run(today); RD = dealsRaw()[did]; let P0 = RD.ach.pulls['0']; const ec0 = QB.pm.echecks[P0 && P0.echeck];
+    ok(R0.pulled === 1 && Object.keys(QB.invoices).length === nInv && P0.inv === RD.pay.inv && P0.state === 'sent' && ec0 && ec0.amount === '1500.00' && ec0.bankAccountOnFile === A.bank && ec0.paymentMode === 'WEB', 'the run: the rest of the first payment ($1,500) is debited by eCheck from the bank on file, against the invoice made at signing (no second invoice)');
+    R0 = await run(today); ok(Object.keys(QB.pm.echecks).length === nEc + 1 && R0.waiting === 1 && dealsRaw()[did].ach.pulls['0'].state === 'sent', 'run again the same day: the eCheck is checked, never sent twice');
+    ok(!(await b('dealpaycheck', { did })).paid, 'still pending: the proposal isn’t marked paid');
+    ec0.status = 'SUCCEEDED'; R0 = await run(today); RD = dealsRaw()[did]; P0 = RD.ach.pulls['0']; const qp0 = QB.qpays[QB.qpays.length - 1];
+    ok(R0.paid === 1 && P0.state === 'paid' && P0.qpay && qp0.Line[0].LinkedTxn[0].TxnId === RD.pay.inv && qp0.Line[0].LinkedTxn[0].TxnType === 'Invoice' && qp0.TotalAmt === 1500 && qp0.CreditCardPayment.CreditChargeResponse.CCTransId === ec0.id && qp0.CreditCardPayment.CreditChargeInfo.ProcessPayment === true && qp0.TxnSource === 'IntuitPayment' && qp0.CustomerRef.value === A.cust, 'succeeded: the QuickBooks payment is received against that invoice, linked to the eCheck (CCTransId, TxnSource IntuitPayment)');
+    ok(QB.invoices[RD.pay.inv].Balance === 0 && RD.pay.paid > 0 && RD.pays.filter((p) => p.how === 'ach').length === 1 && RD.pays.find((p) => p.how === 'ach').amount === 150000, 'Nathan sees the invoice paid; the desk has the $1,500 as an ACH autopay payment, once');
+    r = await b('dealpaycheck', { did }); ok(r.paid && dealsRaw()[did].pays.length === RD.pays.length, 'Take payment’s check sees it paid and adds nothing twice');
+    ok(readFileSync(join(DLD, 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ach-paid"/.test(l) && l.includes(did)) && readFileSync(join(DLD, 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ach-qbo-payment"/.test(l)), 'the deals log has each step');
+    /* 5. 28 days after the deposit: payment 1, its own invoice; returned once, tried once more 3 days later; returned again: paused */
+    R0 = await run(plusDays(today, 27)); ok(R0.pulled === 0 && !dealsRaw()[did].ach.pulls['1'], 'the day before: nothing');
+    QB.pm.next = 'DECLINED'; const nInv2 = Object.keys(QB.invoices).length;
+    R0 = await run(due1); RD = dealsRaw()[did]; let P1 = RD.ach.pulls['1']; const inv1 = QB.invoices[P1 && P1.inv];
+    ok(Object.keys(QB.invoices).length === nInv2 + 1 && inv1 && inv1.Line[0].Amount === 3000 && inv1.DueDate === due1 && inv1.AllowOnlineACHPayment === false && inv1.AllowOnlineCreditCardPayment === false && inv1.EmailStatus === 'NotSet' && /autopay/.test(inv1.Line[0].Description) && inv1.CustomerRef.value === A.cust, 'due: its own QuickBooks invoice ($3,000, due that day, not emailed, no pay-online buttons: autopay pays it)');
+    ok(R0.declined === 1 && P1.state === 'retry' && P1.retryOn === plusDays(due1, 3) && P1.tries === 1, 'returned at once: tried once more 3 days later');
+    let AL = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.filter((q) => q.k.startsWith('ach-ret:' + did + ':1'));
+    ok(AL.some((q) => q.who === 'Matthew Sharpe' && /ACH returned: Autopay Dental’s \$3,000/.test(q.text) && /once more/.test(q.text)), 'the alert: returned, tried once more on the day');
+    const nEc2 = Object.keys(QB.pm.echecks).length; R0 = await run(plusDays(due1, 1)); ok(Object.keys(QB.pm.echecks).length === nEc2 && R0.waiting >= 1, 'before the retry day: nothing sent');
+    QB.pm.next = 'PENDING'; R0 = await run(plusDays(due1, 3)); RD = dealsRaw()[did]; P1 = RD.ach.pulls['1']; const ec1b = QB.pm.echecks[P1.echeck];
+    const rids1 = QB.pm.calls.filter((c) => c.p === '/quickbooks/v4/payments/echecks' && c.m === 'POST' && c.body && /payment 1 of 11/.test(c.body.description)).map((c) => c.rid);
+    ok(R0.pulled === 1 && P1.tries === 2 && P1.state === 'sent' && P1.inv === inv1.Id && Object.keys(QB.invoices).length === nInv2 + 1 && new Set(rids1).size === 2, 'the retry: a second eCheck (its own Request-Id) against the same invoice');
+    ec1b.status = 'DECLINED'; R0 = await run(plusDays(due1, 4)); RD = dealsRaw()[did]; P1 = RD.ach.pulls['1'];
+    ok(P1.state === 'failed' && RD.ach.paused && /returned twice/.test(RD.ach.paused.why) && JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k === 'ach-ret:' + did + ':1:2' && /failed again/.test(q.text) && /paused/.test(q.text)), 'returned again: never a third try; autopay paused for them, and an alert');
+    const nEc3 = Object.keys(QB.pm.echecks).length; R0 = await run(plusDays(today, 56)); ok(Object.keys(QB.pm.echecks).length === nEc3 && !dealsRaw()[did].ach.pulls['2'], 'paused: the next payment day pulls nothing');
+    D = await dealOf(did); ok(D.ach.paused && D.ach.pays[1].state === 'failed' && D.ach.pays[0].state === 'paid', 'the proposal shows it paused, payment 1 returned twice, the first paid');
+    /* 6. stop and resume: an admin's, never a seller's or J.A.R.V.I.S.'s */
+    ok((await b('achresume', { did }))._status === 403 && (await cc('achresume', { did }))._status === 403, 'a seller or Claude Check can’t resume');
+    for (const act of ['achresume', 'achstop', 'achrecoff', 'achswitch']) { const z = await asO('Matthew Sharpe', act, { did, on: true }); ok(z.code === 3 && /^REFUSED: automatic ACH pulls stays with Matthew/.test(z.out), 'as (J.A.R.V.I.S.), even as Matthew: ' + act + ' is refused'); }
+    r = await a('achresume', { did }); RD = dealsRaw()[did]; ok(r.ok && !RD.ach.paused && RD.ach.pulls['1'].state === 'retry' && RD.ach.pulls['1'].retryOn === plusDays(today, 1), 'an admin resumes: the returned payment is tried once more tomorrow');
+    r = await a('achstop', { did, why: 'they emailed to cancel' }); RD = dealsRaw()[did]; const nEc4 = Object.keys(QB.pm.echecks).length; R0 = await run(plusDays(today, 60));
+    ok(r.ok && RD.ach.on === false && RD.ach.stop.why === 'they emailed to cancel' && Object.keys(QB.pm.echecks).length === nEc4, 'an admin stops it (the sponsor cancelled): nothing more is pulled');
+    html = await (await fetch(aurl)).text(); ok(/Autopay is cancelled/.test(html), 'their link says it is cancelled');
+    /* 7. a dropped connection: the same Request-Id again, so Intuit answers with the first eCheck; never a second debit */
+    const S2 = await signDeal(), did2 = S2.did, url2 = (S2.copy.text.match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    html = await (await fetch(url2)).text(); x = await post(url2, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000222333444') });
+    ok(/Autopay is on/.test(x.t), 'a second sponsor turns autopay on');
+    QB.pm.drop = true; const nEc5 = Object.keys(QB.pm.echecks).length; R0 = await run(today); let P2 = dealsRaw()[did2].ach.pulls['0'];
+    ok(R0.errors === 1 && P2.state === 'inv' && P2.tries === 0 && Object.keys(QB.pm.echecks).length === nEc5 + 1, 'no answer from Intuit (it kept the eCheck): marked to try again, not counted as a try');
+    R0 = await run(today); P2 = dealsRaw()[did2].ach.pulls['0'];
+    ok(P2.state === 'sent' && Object.keys(QB.pm.echecks).length === nEc5 + 1 && QB.pm.echecks[P2.echeck], 'the next run: the same Request-Id, Intuit’s first eCheck back; one debit only');
+    /* a payment record QuickBooks refuses at first is tried again; the money is never pulled again for it */
+    QB.pm.echecks[P2.echeck].status = 'SUCCEEDED'; QB.qpayFail = 1; R0 = await run(today); P2 = dealsRaw()[did2].ach.pulls['0'];
+    ok(P2.state === 'paid' && P2.qpayErr && !P2.qpay, 'succeeded but QuickBooks did not take the payment record: kept to try again');
+    const nEc6 = Object.keys(QB.pm.echecks).length; R0 = await run(today); P2 = dealsRaw()[did2].ach.pulls['0'];
+    ok(P2.qpay && !P2.qpayErr && Object.keys(QB.pm.echecks).length === nEc6, 'the next run records it; no new eCheck');
+    /* 8. paid another way before its day (the pay link, a check): nothing pulled */
+    const S3 = await signDeal(), did3 = S3.did, url3 = (S3.copy.text.match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    html = await (await fetch(url3)).text(); await post(url3, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000555666777') });
+    QB.invoices[dealsRaw()[did3].pay.inv].Balance = 0; const nEc7 = Object.keys(QB.pm.echecks).length; await run(today);
+    ok(dealsRaw()[did3].ach.pulls['0'].state === 'skip' && Object.keys(QB.pm.echecks).length === nEc7, 'its invoice already paid another way: skipped, nothing debited');
+    /* 9. the master switch: Matthew's own login only; production pulls nothing while it is off; production needs reCAPTCHA too */
+    const other = client(); await other('signin', { code: addAccount('Ach Other Admin', 'admin') });
+    ok((await b('achswitch', { on: true }))._status === 403 && (await other('achswitch', { on: true }))._status === 403 && (await cc('achswitch', { on: true }))._status === 403, 'the switch: not a seller, not another admin, not Claude Check');
+    ok(!(await a('data')).dealConf.ach.on && (await other('data')).dealConf.ach && true, 'it starts off');
+    const Q0 = JSON.parse(readFileSync(QF, 'utf8')); writeFileSync(QF, JSON.stringify({ ...Q0, env: 'production' }));
+    D = await dealOf(did3); ok(D.ach && /Automatic ACH pulls are off/.test(D.ach.closed), 'production, switch off: the proposal says autopay is off');
+    const S4 = await signDeal(), did4 = S4.did; ok(!/autopay\.php/.test(S4.copy.text) && dealsRaw()[did4].pay.rest.kind === 'recurring', 'production, switch off: no autopay link in the signed copy, and the repeating invoice as before');
+    const u4 = (await (async () => { writeFileSync(QF, JSON.stringify({ ...Q0 })); const u = (await dealOf(did4)).ach.url; writeFileSync(QF, JSON.stringify({ ...Q0, env: 'production' })); return u; })());
+    html = await (await fetch(u4)).text(); ok(/Autopay isn’t open yet/.test(html) && !/b-ac/.test(html), 'production, switch off: the autopay page is closed');
+    const dueP = plusDays(today, 28); const nEc8 = Object.keys(QB.pm.echecks).length; R0 = await run(dueP);
+    ok(R0.held >= 1 && Object.keys(QB.pm.echecks).length === nEc8 && /off \(production\)/.test(R0.why), 'production, switch off: the run pulls nothing (held) and says so');
+    r = await a('achswitch', { on: true }); ok(r.ok && r.ach.on && /reCAPTCHA/.test(r.why) && JSON.parse(readFileSync(join(DLD, 'ach-switch.json'), 'utf8')).by === 'Test Admin', 'Matthew turns it on; production still waits for reCAPTCHA keys (Intuit’s rule), said plainly');
+    html = await (await fetch(u4)).text(); ok(/Autopay isn’t open yet/.test(html), 'no reCAPTCHA keys: still closed');
+    writeFileSync(APPF, JSON.stringify({ ...app, payments: true, recaptcha_site: 'site-key-test', recaptcha_secret: 'secret-test' }), { mode: 0o600 });
+    html = await (await fetch(u4)).text(); ok(/class="g-recaptcha" data-sitekey="site-key-test"/.test(html) && /b-ac/.test(html), 'keys in: the page opens with reCAPTCHA');
+    x = await post(u4, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000888999000') });
+    ok(/I’m not a robot/.test(x.t) && !dealsRaw()[did4].ach, 'no reCAPTCHA answer: refused');
+    x = await post(u4, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000888999000'), 'g-recaptcha-response': 'CAPTCHA-OK' });
+    RD = dealsRaw()[did4]; ok(/Autopay is on/.test(x.t) && RD.ach.on && RD.pay.rest.stopped && QB.captcha.some((c) => c.secret === 'secret-test' && c.response === 'CAPTCHA-OK'), 'with it: autopay on (checked with Google server-side); the repeating invoice deleted');
+    /* switch on: a new sponsor's repeating invoice is held for autopay, and made after all 2 days before the first payment if they never set it up */
+    const nRec2 = QB.recurring.length; const S5 = await signDeal(), did5 = S5.did; RD = dealsRaw()[did5];
+    ok(RD.pay.rest.kind === 'autopay' && RD.pay.rest.firstDue === plusDays(today, 28) && QB.recurring.length === nRec2 && /autopay\.php/.test(S5.copy.text), 'switch on: no repeating invoice for a new sponsor (they get the autopay link instead)');
+    await run(plusDays(today, 25)); ok(QB.recurring.length === nRec2, 'three days before the first payment, still nothing');
+    await run(plusDays(today, 26)); RD = dealsRaw()[did5]; ok(QB.recurring.length === nRec2 + 1 && RD.pay.rest.kind === 'recurring' && RD.pay.rest.wasAutopay && JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k === 'ach-fallback:' + did5 && /never set up autopay/.test(q.text)), 'two days before, never set up: the repeating invoice is made after all, and an alert');
+    /* the repeating invoice QuickBooks won't delete: autopay waits until an admin marks it gone */
+    QB.recDelFail = true; const S6 = await (async () => { await a('achswitch', { on: false }); const s6 = await signDeal(); await a('achswitch', { on: true }); return s6; })(); const did6 = S6.did;
+    const u6 = await (async () => { writeFileSync(QF, JSON.stringify({ ...Q0 })); const u = (await dealOf(did6)).ach.url; writeFileSync(QF, JSON.stringify({ ...Q0, env: 'production' })); return u; })();
+    html = await (await fetch(u6)).text(); await post(u6, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000444555666'), 'g-recaptcha-response': 'CAPTCHA-OK' }); QB.recDelFail = false;
+    RD = dealsRaw()[did6]; const nEc9 = Object.keys(QB.pm.echecks).length; R0 = await run(today); D = await dealOf(did6);
+    ok(RD.ach.on && !RD.pay.rest.stopped && RD.pay.rest.stopFail && Object.keys(QB.pm.echecks).length === nEc9 && R0.held >= 1 && D.ach.held && JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k === 'ach-rec:' + did6), 'QuickBooks refused to delete the repeating invoice: autopay pulls nothing for them, Matthew is told, the proposal says why');
+    ok((await b('achrecoff', { did: did6 }))._status === 403, 'a seller can’t mark it gone');
+    r = await a('achrecoff', { did: did6 }); R0 = await run(today); ok(r.ok && dealsRaw()[did6].ach.pulls['0'].state === 'sent', 'an admin marks it gone: autopay goes ahead');
+    /* back to the sandbox, switch off, no reCAPTCHA keys, for what follows */
+    writeFileSync(QF, JSON.stringify({ ...JSON.parse(readFileSync(QF, 'utf8')), env: 'sandbox' })); await a('achswitch', { on: false }); writeFileSync(APPF, JSON.stringify({ ...app, payments: true }), { mode: 0o600 });
+    ok(!(await a('data')).dealConf.ach.on, 'switched off again');
+    /* ---- the intro price on the repeating invoice (7 Dec 2026, Matthew: "yes fix the intro price"): one repeating invoice per price, chained
+       every 28 days; autopay pulls the same amounts and deletes every one of them ---- */
+    const nRec7 = QB.recurring.length, nInv7 = Object.keys(QB.invoices).length, nQp7 = (QB.qpays || []).length; const S7 = await signDeal({ introN: 3, introAmt: '2000' }), did7 = S7.did; RD = dealsRaw()[did7];
+    const R7 = QB.recurring.slice(nRec7).map((x) => x.Invoice), si = (x) => x.RecurringInfo.ScheduleInfo;
+    ok(R7.length === 2 && R7[0].Line[0].Amount === 2000 && si(R7[0]).MaxOccurrences === 2 && si(R7[0]).StartDate === plusDays(today, 28) && R7[1].Line[0].Amount === 3000 && si(R7[1]).MaxOccurrences === 9 && si(R7[1]).StartDate === plusDays(today, 84) && R7.every((x) => si(x).IntervalType === 'Weekly' && si(x).NumInterval === 4) && R7[0].RecurringInfo.Name !== R7[1].RecurringInfo.Name, 'intro price $2,000 for 3 payments, then $3,000: two repeating invoices, 2 × $2,000 from day 28, then 9 × $3,000 from day 84 (28 days after the last intro one)');
+    ok(RD.pay.rest.ok && RD.pay.rest.kind === 'recurring' && RD.pay.rest.ids.length === 2 && RD.pay.rest.id === RD.pay.rest.ids[0] && RD.pay.rest.runs.length === 2 && RD.pay.rest.runs[1].each === 300000 && RD.pay.rest.n === 11, 'the proposal keeps both ids (id is the first) and the runs');
+    /* a hand payment goes into QuickBooks: the $1,500 card deposit signDeal recorded */
+    { const P = RD.pays[0], I = QB.invoices[P.qb && P.qb.inv], Q = QB.qpays[nQp7];
+      ok(P.qb && P.qb.pay && P.qb.made && I && I.Line[0].Amount === 1500 && I.TxnDate === today && I.EmailStatus === 'NotSet' && I.AllowOnlineACHPayment === false && I.AllowOnlineCreditCardPayment === false && /card at the front desk/.test(I.Line[0].Description) && I.Balance === 0, 'a card deposit recorded on the desk: its own QuickBooks invoice (not emailed, no pay buttons), on the day paid');
+      ok(Q && Q.Line[0].LinkedTxn[0].TxnId === I.Id && Q.TotalAmt === 1500 && Q.TxnDate === today && !Q.PaymentMethodRef && /card at the front desk/.test(Q.PrivateNote) && Q.CustomerRef.value === I.CustomerRef.value, '...and the payment received against it (no "card" method in QuickBooks: the method is in the memo)'); }
+    html = await (await fetch((await dealOf(did7)).ach.url)).text(); await post((await dealOf(did7)).ach.url, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000777888999') });
+    RD = dealsRaw()[did7]; ok(RD.ach.on && RD.pay.rest.stopped && RD.pay.rest.ids.every((id) => QB.recurring[Number(id) - 901].deleted) && RD.ach.plan[1].amount === 200000 && RD.ach.plan[2].amount === 200000 && RD.ach.plan[3].amount === 300000 && RD.ach.plan[3].due === plusDays(today, 84), 'autopay on: both repeating invoices deleted; the pulls are $2,000, $2,000, then $3,000 every 28 days');
+    /* a check against the deposit's own invoice: no second invoice, the payment applied to it */
+    { const x = await b('dealsave', { id: co, ...lineOf }); const didH = x.did; const dp = await b('dealpay', { did: didH, item: '7', part: 'dep' }); const nI = Object.keys(QB.invoices).length, nQ = QB.qpays.length;
+      r = await b('dealpaid', { did: didH, amount: String(dp.pay.amount / 100), how: 'check', day: today, note: 'Check #4512' }); let H = dealsRaw()[didH]; const Q = QB.qpays[nQ];
+      ok(r.ok && r.qb && r.qb.pay && !r.qb.made && Object.keys(QB.invoices).length === nI && Q.Line[0].LinkedTxn[0].TxnId === dp.pay.inv && Q.PaymentMethodRef && Q.PaymentMethodRef.value === '2' && Q.PaymentRefNum === '4512' && QB.invoices[dp.pay.inv].Balance === 0 && H.dpay.paid, 'a check for the deposit while its QuickBooks invoice is open: applied to THAT invoice (no second one), method Check, check number');
+      ok((await b('dealpaycheck', { did: didH, part: 'dep' })).paid && dealsRaw()[didH].pays.length === 1, 'Take payment’s check sees the deposit paid and adds nothing twice');
+      /* QuickBooks fails: the desk keeps the payment, the proposal says so, Retry sends it */
+      QB.qpayFail = 1; const nI2 = Object.keys(QB.invoices).length;
+      r = await b('dealpaid', { did: didH, amount: '100', how: 'cash', day: today }); H = dealsRaw()[didH]; const Pc = H.pays[H.pays.length - 1];
+      ok(r.ok && r.qbWhy && H.pays.length === 2 && Pc.qb && Pc.qb.err && !Pc.qb.pay && Pc.qb.inv && Object.keys(QB.invoices).length === nI2 + 1, 'QuickBooks refused the payment: the desk keeps it, and says QuickBooks didn’t get it');
+      D = (await b('data')).sponsor.deals.find((d) => d.did === didH); ok(D.pays[1].qb && D.pays[1].qb.err, 'the proposal shows the warning (with a Retry)');
+      ok((await asO('Matthew Sharpe', 'dealpayqb', { did: didH })).code === 3, 'Retry is not through J.A.R.V.I.S.');
+      r = await b('dealpayqb', { did: didH }); H = dealsRaw()[didH];
+      ok(r.ok && H.pays[1].qb.pay && !H.pays[1].qb.err && Object.keys(QB.invoices).length === nI2 + 1 && QB.qpays[QB.qpays.length - 1].PaymentMethodRef.value === '1', 'Retry: the payment goes on the same invoice (no second invoice), method Cash');
+      r = await b('dealpayqb', { did: didH }); ok(r._status === 409, 'nothing left to retry');
+      /* through J.A.R.V.I.S. a recorded payment waits for a tap */
+      const nQ3 = QB.qpays.length; const z = await asO('Matthew Sharpe', 'dealpaid', { did: didH, amount: '50', how: 'check', day: today }); H = dealsRaw()[didH];
+      ok(z.code === 0 && H.pays.length === 3 && H.pays[2].qb && H.pays[2].qb.via && QB.qpays.length === nQ3, 'recorded through J.A.R.V.I.S.: saved on the desk, nothing sent to QuickBooks until a tap');
+      await b('dealdel', { did: didH }).catch(() => {}); }
+    for (const dd of [S0.did, did, did2, did3, did4, did5, did6, did7]) await b('dealdel', { did: dd }).catch(() => {});
+  }
   /* ---- Hiring (2026-12-01, Cai: "so we aren't using multiple calendars"; Matthew: only Matthew Sharpe, Brandon Long and Cai Silva see it) ----
      Candidates and interviews; interviews on the Tours calendar and busy on the booking schedule; nobody else gets any of it from the server;
      J.A.R.V.I.S. only for those people, never Remove. The test sets the people to the test seller and admin (desk-settings.json hiring.people). */
@@ -3341,6 +3554,7 @@ try {
     const CR = addAccount('Ads Claire', 'research'), cr = client(); await cr('signin', { code: CR });
     const SW = addAccount('Ads Worker', 'seller'), sw = client(); await sw('signin', { code: SW });
     const adsOf = (D) => D.sponsor.recs.filter((x) => x.list === 'ads');
+    const adsTeamNow = () => { try { return JSON.parse(readFileSync(join(LD, 'ads-team.json'), 'utf8')); } catch { return {}; } };
     /* two cards of its own (the ones the board checks below use stay untouched) */
     for (const n of ['Privateone Bakery', 'Privatetwo Plumbing']) await mp('adseen', { name: n, type: 'mailer', note: 'Mailer, Dec 1', date: today() });
     let MD = await mp('data'); const ADS = adsOf(MD); const mine = ADS.find((x) => x.name === 'Privateone Bakery'), other = ADS.find((x) => x.name === 'Privatetwo Plumbing');
@@ -3361,6 +3575,17 @@ try {
     { const r = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'data'], { env, input: '{}', encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })); ok(r.ok && hid(r), 'off: php desk.php as a seller (J.A.R.V.I.S.) gets none'); }
     { const r = await a('eodpreview'); ok(r.ok && !r.text.includes(other.name), 'off: the end-of-day email names none'); }
     ok((await cr('note', { world: 'sponsor', id: other.id, note: 'Checked their site.' })).ok, 'off: Claire still works them');
+    /* per person (7 Dec 2026, Matthew: "build it per person for bria and brandon"): ticked people see them while it is off */
+    ok(MD.ads.people.includes('Test Seller') && !MD.ads.people.includes('Claude Check') && !MD.ads.people.includes('Matthew Sharpe') && !MD.ads.people.includes('Ads Claire') && Array.isArray(MD.ads.who) && MD.ads.who.length === 0 && AD0.ads.people === undefined, 'Settings lists the sellers and admins to tick (not Claude Check, not Matthew, not Claire), for Matthew only');
+    { let r = ''; try { r = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'adsteam'], { env, input: JSON.stringify({ who: ['Test Seller'] }), encoding: 'utf8' }); } catch (e) { r = String(e.stdout || '') + 'exit ' + e.status; } ok(/REFUSED/.test(r) && !(adsTeamNow().who || []).length, 'ticking a person is not through J.A.R.V.I.S. either'); }
+    ok((await a('adsteam', { who: ['Test Seller'] }))._status === 403 && (await b('adsteam', { who: ['Test Seller'] }))._status === 403, 'nor another admin or the seller themself');
+    { const r = await mp('adsteam', { who: ['test seller', 'Nobody Here', 'Claude Check', 'ads worker'] }); ok(r.ok && r.ads.on === false && JSON.stringify(r.ads.who) === '["Test Seller","Ads Worker"]' && MD.ads.people.includes('Ads Worker'), 'Matthew ticks two sellers (by account name, any case; unknown names and Claude Check dropped); it stays off for the rest'); }
+    ok(adsOf(await sw('data')).length === ADS.length, 'the second one ticked sees every card too (Bria, Brandon and Cai each get their own tick)');
+    { const SD2 = await b('data'), AD2 = await a('data'); ok(adsOf(SD2).length === ADS.length && SD2.ads.see === true && hid(AD2) && AD2.ads.see === false, 'the ticked seller sees every Local advertisers card; the admin not ticked still sees none');
+      ok((await b('note', { world: 'sponsor', id: other.id, note: 'Called, left a message.' })).ok && (await a('note', { world: 'sponsor', id: other.id, note: 'x' }))._status === 404, 'the ticked seller works them; for the one not ticked it is still "No such lead."');
+      const r = await a('eodpreview'); ok(r.ok && !r.text.includes(other.name), 'the end-of-day email (the whole team) still names none while it is off'); }
+    ok((await mp('adsteam', { on: false })).ads.who.join() === 'Test Seller,Ads Worker', 'flipping the everyone switch keeps the ticks');
+    { const r = await mp('adsteam', { who: [] }), SD3 = await b('data'); ok(r.ok && r.ads.who.length === 0 && SD3.ads.see === false && adsOf(SD3).length < ADS.length, 'untick: the seller sees them no more (only a card they worked stays theirs)'); }
     ok((await mp('adsteam', { on: true })).ads.on === true, 'Matthew opens them to the team');
     const AD1 = await a('data'), SD1 = await b('data');
     ok(adsOf(AD1).length === ADS.length && adsOf(SD1).length === ADS.length && AD1.ads.see === true && !!AD1.suggest && (await a('note', { world: 'sponsor', id: other.id, note: 'Open again.' })).ok, 'on: everyone sees them again, as before');
@@ -3419,7 +3644,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-07.2' && old !== pg, 'the build stamp is 2026-12-07.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-07.4' && old !== pg, 'the build stamp is 2026-12-07.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

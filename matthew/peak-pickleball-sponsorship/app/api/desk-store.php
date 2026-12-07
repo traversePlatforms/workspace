@@ -487,8 +487,20 @@ function recs(string $w, bool $withOff = true): array {
    outreach). For everyone else handleIn() sets DESK_ADS_HIDE, so recs() leaves them out: the data, every action on them (No such lead.), the
    by-person counts, tours, proposals, deals and contracts on the page; the end-of-day email leaves them all out. An ads card a person owns
    or has touched stays theirs. Matthew turns it on in More, Settings (adsteam, his own login only). ---- */
-function adsTeam(): array { $a = jread('ads-team.json', []); return ['on' => !empty($a['on']), 'by' => (string) ($a['by'] ?? ''), 'at' => (int) ($a['at'] ?? 0)]; }
-function adsSees(string $me, string $role): bool { return adsTeam()['on'] || strcasecmp(trim($me), 'Matthew Sharpe') === 0 || in_array($role, ['research', 'outreach'], true); }
+/* 7 Dec 2026 (Matthew: "build it per person for bria and brandon"): "who" lists the desk accounts that see them while "on" is off (by
+   account name, any case); Matthew ticks each one in Settings. The end-of-day email still leaves them out unless "on" (it goes to everyone). */
+function adsTeam(): array { $a = jread('ads-team.json', []); return ['on' => !empty($a['on']), 'who' => array_values(array_filter(array_map('strval', (array) ($a['who'] ?? [])), fn($n) => trim($n) !== '')), 'by' => (string) ($a['by'] ?? ''), 'at' => (int) ($a['at'] ?? 0)]; }
+function adsSees(string $me, string $role): bool {
+    $t = adsTeam(); if ($t['on'] || strcasecmp(trim($me), 'Matthew Sharpe') === 0 || in_array($role, ['research', 'outreach'], true)) return true;
+    foreach ($t['who'] as $n) if (strcasecmp(trim($n), trim($me)) === 0) return true;
+    return false;
+}
+/** the desk accounts Matthew can tick (sellers and admins; not Claude Check, not him, not the apps or expo accounts) */
+function adsPeople(): array {
+    $o = []; foreach ((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []) as $a) { $n = trim((string) ($a['name'] ?? ''));
+        if ($n !== '' && in_array((string) ($a['role'] ?? ''), ['seller', 'admin'], true) && $n !== 'Claude Check' && strcasecmp($n, 'Matthew Sharpe') !== 0) $o[$n] = 1; }
+    $o = array_keys($o); sort($o, SORT_NATURAL | SORT_FLAG_CASE); return $o;
+}
 /** the ads cards hidden from $me (null: from the whole team, for the end-of-day email) */
 function adsHiddenIds(?string $me): array {
     $o = [];

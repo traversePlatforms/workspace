@@ -36,6 +36,7 @@ L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.p
 for f in home/index.html qr/index.html numbers/index.html; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
 for f in home/manifest.json qr/qrcode.js qr/peak-mark.png peak-logo.png; do L+=("$P/app/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|copy"); done
 L+=("$P/app/peak-sign/index.php|matthew/peak-pickleball-sponsorship/app/peak-sign/index.php|public_html/peak-sign/index.php|copy")   # 30 Nov: the public contract signing page (it requires api/sign.php)
+L+=("$P/app/peak-autopay/index.php|matthew/peak-pickleball-sponsorship/app/peak-autopay/index.php|public_html/peak-autopay/index.php|copy")   # 7 Dec: the public ACH autopay page (it requires api/autopay.php)
 # what git <base> would have uploaded
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   n=$(echo "$dst" | tr '/' '_')

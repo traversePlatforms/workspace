@@ -746,6 +746,9 @@ function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay)
     $payTxt = $pay === null ? ($due < (int) $v['totals']['first'] ? 'We’ll send the invoice for the remaining ' . ctMoney($due) . ' of your first payment.' : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')
         : ($pay === [] ? '(When QuickBooks is connected, the link to pay the first ' . ctMoney((int) $v['totals']['first']) . ' online goes here.)'
         : (!empty($pay['paid']) ? 'Your first payment is in. Thank you!' : (!empty($pay['payOk']) && !empty($pay['link']) ? 'Your first payment, ' . ctMoney((int) $pay['amount']) . ", can be paid online by bank transfer (ACH) here:\n" . $pay['link'] : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')));
+    /* 7 Dec 2026 (ACH autopay, desk-ach.php): the link to turn on autopay for the payments after this one, once autopay is open */
+    if (function_exists('achLive') && !empty($D['signed']) && empty($D['ach']['on']) && achLive() && array_filter(achPlan($D, achToday()), fn($p) => empty($p['skip']) && $p['k'] > 0))
+        $payTxt .= "\n\nSet up autopay: every payment after this one is taken from your bank account by ACH on its day, as the agreement says. Turn it on here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):\n" . achUrl($D);
     return ['subject' => 'Your signed Peak Pickleball sponsorship agreement',
         'text' => 'Hi ' . ctFirst($s['typed']) . ",\n\nThank you for signing. Here is your signed sponsorship agreement with Peak Pickleball (PDF):\n" . ctPdfUrl($c) . "\n\n" . $payTxt
             . "\n\nTotal: " . ctMoney((int) $v['totals']['total']) . ' over ' . (int) $v['months'] . ' months, from ' . ctDay((string) $v['start']) . ".\nSigned " . date('F j, Y', (int) $s['at']) . ' by ' . $s['typed'] . ".\n\nThanks,"];
