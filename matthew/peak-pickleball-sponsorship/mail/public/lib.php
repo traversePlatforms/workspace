@@ -471,6 +471,20 @@ function pmBlocked(array $S, string $to): string {
 /* ---------------------------------------------------------------- the lists, from the Peak desk */
 const PM_GENERIC = '/^(info|contact|contactus|hello|hi|sales|marketing|sponsor|sponsors|sponsorship|sponsorships|events?|admin|office|support|help|media|press|pr|news|team|community|giving|donations?|foundation|hr|careers|jobs|recruiting|billing|accounts?|accounting|finance|noreply|no-reply|mail|email|enquiries|inquiries|general|service|customerservice|reception|frontdesk|membership|members|partners?|partnerships?|advertising|ads|communications|comms|webmaster|director|manager|bookings?|reservations?|rentals?|venue|outreach|social)$/i';
 function pmGeneric(string $email): bool { return (bool) preg_match(PM_GENERIC, (string) strstr($email, '@', true)); }
+/* 7 Dec (Matthew: "make sure that we are contacting what we believe to be the best person we can"): an inbox that answers customers or job
+   seekers never reaches whoever decides on a sponsorship, so it is never emailed; the company waits until a real person is on the card */
+const PM_ROLEBOX = '/^(careers?|jobs?|hr|recruiting|hiring|employment|support|service|services|customerservice|customer\.?service|customercare|care|memberservices|member\.?services|help|helpdesk|billing|accounts?|accounting|ar|ap|invoices?|payments?|repairs?|dispatch|orders?|returns|warranty|noreply|no-reply|donotreply|webmaster|privacy|legal|abuse|postmaster|parts|tech|techsupport)$/i';
+function pmRoleBox(string $email): bool { $l = (string) strstr(strtolower($email), '@', true); return (bool) preg_match(PM_ROLEBOX, $l) || (bool) preg_match('/(dispatch|careers|jobs|support|service|repair|billing)$/', $l); }
+/** how sure a contact's role says they decide on a sponsorship: owner / founder / president / CEO / GM first, then marketing, community,
+    events, sponsorship and partnerships people, then anyone named; 0 for a shared inbox */
+function pmRoleRank(string $role, string $name): int {
+    if (preg_match('/\b(owner|co-?owner|founder|co-?founder|president|ceo|chief executive|principal|proprietor|general manager|gm|managing (partner|director)|executive director)\b/i', $role)) return 3;
+    if (preg_match('/\b(marketing|community|events?|sponsor\w*|partnerships?|brand|business development|cmo)\b/i', $role)) return 2;
+    return trim($name) !== '' && !preg_match('/\b(general|inbox|office|front desk|shop|dispatch|contact)\b/i', $name . ' ' . $role) ? 1 : 0;
+}
+/* the pick list (picks.json in the mail data, 7 Dec): {"<card id>": "<address>"} puts that person first at that company; {"<card id>": "hold: why"}
+   leaves the company off every list until it is taken out. Set by hand from research, never by the run. */
+function pmPicks(): array { $j = pmJ('picks.json', []); return is_array($j) ? $j : []; }
 function pmAddrBad(string $e): string {
     if (!filter_var($e, FILTER_VALIDATE_EMAIL)) return 'does not look like an email address';
     if (preg_match('/%[0-9a-f]{2}|^(sample|example|test|your|yourname|name|someone|email)@|@(example|domain|yourdomain|email)\.|\.(png|jpe?g|gif|webp|svg)$/i', $e)) return 'a placeholder or broken address';
@@ -505,7 +519,7 @@ function pmTown(string $addr): string { return preg_match('/([A-Z][A-Za-z.\' ]{2
 const PM_BY = 'Peak email';          /* who the desk shows for everything this sender does */
 const PM_TOUCH_DAYS = 14;            /* a company a person touched within this many days is left alone */
 const PM_DESK_TRIES = 48;            /* a desk write is tried this many hours, then given up (and shown) */
-const PM_SKIP = ['removed' => 'removed from the desk', 'sponsor' => 'already a Peak sponsor', 'signed' => 'signed or booked', 'stage' => 'someone is working it',
+const PM_SKIP = ['picked' => 'held back on the pick list (picks.json)', 'removed' => 'removed from the desk', 'sponsor' => 'already a Peak sponsor', 'signed' => 'signed or booked', 'stage' => 'someone is working it',
     'owned' => 'owned by someone', 'touched' => 'touched by a person in the last ' . PM_TOUCH_DAYS . ' days', 'noemail' => 'no email on file', 'noaddress' => 'no address that can be emailed'];
 /** where the desk's record code is: beside the desk page on the server (the test points it at the repo copy) */
 function pmDeskStore(): string { $e = pmEnv('PEAK_DESK_STORE'); return $e !== '' ? $e : PM_ROOT . '/public_html/peak-desk-28d38d/api/desk-store.php'; }
@@ -594,6 +608,7 @@ function pmImport(array $set): array {
             $to = strtolower(trim((string) $c['email'])); if ($to === '' || isset($seen[$to])) continue; $seen[$to] = 1;
             $flags = []; if (pmGeneric($to)) $flags[] = 'generic'; if (!empty($c['guess'])) $flags[] = 'guessed';
             $bad = pmAddrBad($to);
+            if ($bad === '' && pmRoleBox($to)) $bad = 'a customer-service or jobs inbox (it never reaches whoever decides): add a real person to the card';
             if ($bad === '' && isset($noC[$to])) $bad = PM_DNC;
             if ($bad === '' && isset($peakMail[$to])) $bad = 'a contact at a current Peak sponsor (' . $peakMail[$to] . ')';
             if ($bad === '' && !pmMxOk($to)) $bad = 'its domain cannot take mail';
@@ -606,7 +621,7 @@ function pmImport(array $set): array {
         }
         return $n;
     };
-    $scans = pmDeskJ('scans.json', []);
+    $scans = pmDeskJ('scans.json', []); $picks = pmPicks();
     /* the hot leads (7 Dec): Local advertisers cards go on their own list, ranked ones first by rank; the rest keep the desk's order */
     $rank = pmDeskJ('hot-rank.json', []); $pos = 0; $ord = [];
     foreach ($SP as $id => $R) $ord[(string) $id] = [($R['list'] ?? '') === 'ads' ? 1 : 0, ($R['list'] ?? '') === 'ads' && isset($rank[(string) $id]) ? (int) $rank[(string) $id] : PHP_INT_MAX, $pos++];
@@ -618,9 +633,12 @@ function pmImport(array $set): array {
         foreach ((array) ($R['added'] ?? []) as $x) if (!empty($x['email'])) $c[] = ['email' => $x['email'], 'name' => (string) ($x['name'] ?? ''), 'role' => (string) ($x['pos'] ?? $x['role'] ?? ''), 'pick' => true, 'conf' => 100, 'src' => 'added on the desk', 'guess' => false];
         foreach ((array) ($scans[$id]['emails'] ?? []) as $e) if (is_string($e) && $e !== '') $c[] = ['email' => $e, 'name' => '', 'role' => 'on their website', 'pick' => false, 'conf' => 90, 'src' => 'their website', 'guess' => false];
         if ($code === '' && !$c) $code = 'noemail';
+        $pk = strtolower(trim((string) ($picks[$id] ?? ''))); if ($code === '' && str_starts_with($pk, 'hold')) { $leave($sl, $name, 'picked', PM_SKIP['picked'] . ': ' . trim(substr($pk, 5))); continue; }
         if ($code !== '') { $leave($sl, $name, $code, pmSkipWhy('sponsor', $code, $R)); continue; }
-        /* who first: the desk's own pick, then a named person over a shared inbox, then the surest address */
-        usort($c, fn($a, $b) => [(int) $b['pick'], (int) !pmGeneric((string) $b['email']), (int) ($b['conf'] ?? 75)] <=> [(int) $a['pick'], (int) !pmGeneric((string) $a['email']), (int) ($a['conf'] ?? 75)]);
+        /* who first (7 Dec): the pick list, then the person whose role decides (owner, GM, marketing...), then the desk's own pick, then a named
+           person over a shared inbox, then the surest address */
+        $ky = fn($x) => [(int) (strtolower(trim((string) $x['email'])) === $pk), pmRoleRank((string) $x['role'], (string) $x['name']), (int) $x['pick'], (int) !pmGeneric((string) $x['email']), (int) ($x['conf'] ?? 75)];
+        usort($c, fn($a, $b) => $ky($b) <=> $ky($a));
         if ($add($sl, $id, 'lead', pmCompany($name), pmTown((string) ($scans[$id]['addr'] ?? '')), $c) === 0) $leave($sl, $name, 'noaddress', PM_SKIP['noaddress']);
     }
     uasort($XP, fn($a, $b) => ((int) ($a['pri'] ?? 9)) <=> ((int) ($b['pri'] ?? 9)));
@@ -630,8 +648,10 @@ function pmImport(array $set): array {
         foreach ((array) ($R['contacts'] ?? []) as $x) if (!empty($x['email'])) $c[] = ['email' => $x['email'], 'name' => (string) ($x['name'] ?? ''), 'role' => (string) ($x['role'] ?? ''), 'pick' => !empty($x['best']), 'conf' => stripos((string) ($x['estat'] ?? ''), 'published') !== false ? 95 : 70, 'src' => 'desk research', 'guess' => stripos((string) ($x['estat'] ?? ''), 'pattern') !== false || stripos((string) ($x['estat'] ?? ''), 'unverified') !== false];
         foreach ((array) ($R['added'] ?? []) as $x) if (!empty($x['email'])) $c[] = ['email' => $x['email'], 'name' => (string) ($x['name'] ?? ''), 'role' => (string) ($x['role'] ?? $x['pos'] ?? ''), 'pick' => true, 'conf' => 100, 'src' => 'added on the desk', 'guess' => false];
         if ($code === '' && !$c) $code = 'noemail';
+        $pk = strtolower(trim((string) ($picks[$id] ?? ''))); if ($code === '' && str_starts_with($pk, 'hold')) { $leave('expo', $name, 'picked', PM_SKIP['picked'] . ': ' . trim(substr($pk, 5))); continue; }
         if ($code !== '') { $leave('expo', $name, $code, pmSkipWhy('expo', $code, $R)); continue; }
-        usort($c, fn($a, $b) => [(int) $b['pick'], (int) !pmGeneric((string) $b['email']), (int) $b['conf']] <=> [(int) $a['pick'], (int) !pmGeneric((string) $a['email']), (int) $a['conf']]);
+        /* expo: the pick list, then the researcher's best, then a named person, then the surest address (the research picked by role already) */
+        usort($c, fn($a, $b) => [(int) (strtolower(trim((string) $b['email'])) === $pk), (int) $b['pick'], (int) !pmGeneric((string) $b['email']), (int) $b['conf']] <=> [(int) (strtolower(trim((string) $a['email'])) === $pk), (int) $a['pick'], (int) !pmGeneric((string) $a['email']), (int) $a['conf']]);
         if ($add('expo', $id, 'xorg', pmCompany($name), '', $c) === 0) $leave('expo', $name, 'noaddress', PM_SKIP['noaddress']);
     }
     return ['lists' => $lists, 'left' => $left, 'skips' => $skips, 'error' => ''];

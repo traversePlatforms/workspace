@@ -824,6 +824,20 @@ try {
     ok(h.err === '' && h.hot.join() === 'hotB,hotA,hotC', 'hot leads: their own list, ranked first by rank, unranked last (' + h.hot.join() + ')');
     ok(!h.sp.some(x => /^hot/.test(x)) && h.sp.length > 0, 'the sponsors list no longer takes the Local advertisers cards');
     ok(h.lists.includes('hot') && h.draft && h.paused === 'paused', 'the hot list starts PAUSED with the DRAFT placeholder: nothing goes until its email is saved and Start is pressed');
+    /* 7 Dec (Matthew: "make sure that we are contacting what we believe to be the best person we can"): the owner over the info@ inbox, a
+       careers@/service@ inbox never, the pick list first, and a company on hold left off */
+    const s6 = JSON.parse(fs.readFileSync(path.join(DK5, 'seed.json'), 'utf8'));
+    const A6 = s6.leads.find(l => l.id === 'hotA'); A6.contacts = [{ name: '', pos: 'General email', email: 'info@' + dom, pick: false, conf: 95 }, { name: 'Ann Able', pos: 'Owner', email: 'ann.able@' + dom, pick: false, conf: 80 }];
+    s6.leads.find(l => l.id === 'hotB').contacts = [{ name: '', pos: 'General email', email: 'careers@' + dom, pick: true, conf: 95 }, { name: 'Shop', pos: 'Dispatch', email: 'bbdispatch@' + dom, pick: false, conf: 95 }];
+    s6.leads.push(mk('hotD', 'Hot D Cafe', 'Dee Dunn'), mk('hotE', 'Hot E Bank', 'Eve Ennis'));
+    s6.leads.find(l => l.id === 'hotD').contacts.push({ name: 'Dan Dunn', pos: 'Line cook', email: 'dan.dunn@' + dom, conf: 95 });
+    fs.writeFileSync(path.join(DK5, 'seed.json'), JSON.stringify(s6));
+    fs.writeFileSync(path.join(D5, 'picks.json'), JSON.stringify({ hotD: 'Dan.Dunn@' + dom, hotE: 'hold: a national chain, no local contact' }));
+    const h2 = JSON.parse(await php('$S = pmState(); $r = pmImport($S["settings"]); $q = array_values(array_filter($r["lists"]["hot"], fn($p) => $p["hold"] === "")); echo json_encode(["q" => array_map(fn($p) => $p["org"] . "=" . explode("@", $p["to"])[0], $q), "left" => $r["left"]["hot"], "held" => array_map(fn($p) => $p["to"] . " | " . $p["hold"], array_values(array_filter($r["lists"]["hot"], fn($p) => $p["hold"] !== "")))]);', { PEAK_MAIL_DATA: D5, PEAK_DESK_DATA: DK5 }));
+    ok(h2.q.includes('hotA=ann.able'), 'the owner goes ahead of the info@ inbox (' + h2.q.join() + ')');
+    ok(!h2.q.some(x => x.startsWith('hotB=')) && h2.held.some(x => /^careers@.*customer-service or jobs inbox/.test(x)) && h2.held.some(x => /^bbdispatch@/.test(x)) && h2.left.some(l => l.name === 'Hot B Roofing' && l.code === 'noaddress'), 'careers@ and a dispatch inbox are never emailed: the company waits for a real person');
+    ok(h2.q.includes('hotD=dan.dunn') && !h2.q.includes('hotD=dee.dunn'), 'the pick list puts its person first, whatever the role says');
+    ok(!h2.q.some(x => x.startsWith('hotE=')) && h2.left.some(l => l.name === 'Hot E Bank' && l.code === 'picked' && /national chain/.test(l.why)), 'a company held on the pick list is left off, with the reason');
   }
   /* 14. nothing secret anywhere it could be seen */
   const logs = ['events.log', 'run.log'].map(f => fs.readFileSync(path.join(DATA, f), 'utf8')).join('');
