@@ -14,6 +14,9 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
+/* 7 Dec 2026 (Matthew: "The deposit can be paid in any method but the remaining has to be paid via ACH only. And every payment going forward
+   needs to be paid that way"): the deposit invoice allows ACH and card; the rest of the first payment, the balance and the recurring
+   invoices allow ACH only (AllowOnlineCreditCardPayment false). */
 const QB_SCOPE = 'com.intuit.quickbooks.accounting';
 const QB_MINOR = '75';
 function qbMock(): string { return in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? rtrim((string) getenv('DESK_QBO_MOCK'), '/') : ''; }
@@ -173,7 +176,7 @@ function qbTakePay(array $b, string $me): array {
     $line = fn(int $cents, string $desc) => ['Amount' => round($cents / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr($desc, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($cents / 100, 2)]];
     $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines'])); $first = (int) $v['totals']['first'];
     $had = dlHad($D); if ($had > 0 && $had < $first) $first -= $had;   /* 3 Dec: a deposit recorded (or invoiced) already: the invoice is for the rest of the first payment */
-    $inv = ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => date('Y-m-d'), 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => true,
+    $inv = ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => date('Y-m-d'), 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => false,
         'Line' => [$line($first, 'Peak Pickleball sponsorship, first payment: ' . $what . ' (' . $v['months'] . ' months from ' . date('M j, Y', strtotime($v['start'])) . ')')],
         'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v']];   /* to QuickBooks: the customer's business name and email, the invoice lines, a deal reference (Traverse's privacy policy) */
     $x = qbApi('POST', '/invoice', $inv); if (isset($x['error'])) return $x;
@@ -187,12 +190,12 @@ function qbTakePay(array $b, string $me): array {
     if ($rest) {
         $amts = array_values(array_unique(array_column($rest, 'amount')));
         if ($v['plan'] === 'full' || count($rest) === 1) {
-            $b2 = qbApi('POST', '/invoice', ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => $rest[0]['date'], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => true,
+            $b2 = qbApi('POST', '/invoice', ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => $rest[0]['date'], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => false,
                 'Line' => [$line((int) $rest[0]['amount'], 'Peak Pickleball sponsorship, balance: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', balance']);
             $pay['rest'] = isset($b2['error']) ? ['ok' => false, 'why' => $b2['error']] : ['ok' => true, 'kind' => 'invoice', 'inv' => (string) ($b2['j']['Invoice']['Id'] ?? ''), 'due' => $rest[0]['date']];
         } else {
             $n = count($rest); $main = $rest[0]['amount'];
-            $r = qbApi('POST', '/recurringtransaction', ['Invoice' => ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => true, 'EmailStatus' => 'NeedToSend',
+            $r = qbApi('POST', '/recurringtransaction', ['Invoice' => ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => false, 'EmailStatus' => 'NeedToSend',
                 'Line' => [$line((int) $main, 'Peak Pickleball sponsorship: ' . $what)], 'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'],
                 'RecurringInfo' => ['Name' => mb_substr($D['company'] . ' sponsorship ' . $did, 0, 100), 'RecurType' => 'Automated', 'Active' => true,
                     'ScheduleInfo' => ['IntervalType' => 'Monthly', 'NumInterval' => $v['plan'] === 'quarterly' ? 3 : 1, 'DayOfMonth' => 1, 'StartDate' => $rest[0]['date'], 'MaxOccurrences' => $n]]]]);
@@ -264,7 +267,7 @@ function qbPayMail(array $b, string $me): array {
     }
     if (empty($D['pay']['link'])) return ['error' => 'There is no pay link to send (QuickBooks Payments is off). Use QuickBooks’ own email instead.', 'code' => 409];
     $R = recs('sponsor')[$D['id']] ?? null; if (!$R) return ['error' => 'No such company.', 'code' => 404];
-    $text = 'Hi ' . tmFirst($to === $who['email'] ? $who['name'] : '', '') . ",\n\nHere is the link to pay your " . ($K === 'dpay' ? 'Peak Pickleball sponsorship deposit invoice' : 'first Peak Pickleball sponsorship invoice') . " (" . dlUsd((int) $D['pay']['amount']) . "), by bank transfer (ACH) or card:\n" . $D['pay']['link'] . "\n\nThanks,";
+    $text = 'Hi ' . tmFirst($to === $who['email'] ? $who['name'] : '', '') . ",\n\nHere is the link to pay your " . ($K === 'dpay' ? 'Peak Pickleball sponsorship deposit invoice' : 'first Peak Pickleball sponsorship invoice') . " (" . dlUsd((int) $D['pay']['amount']) . "), " . ($K === 'dpay' ? 'by bank transfer (ACH) or card' : 'by bank transfer (ACH)') . ":\n" . $D['pay']['link'] . "\n\nThanks,";
     $x = dmSend('sponsor', $R, ['to' => $to, 'name' => $to === $who['email'] ? $who['name'] : '', 'subject' => 'Your Peak Pickleball sponsorship invoice', 'text' => $text], $me);
     if (empty($x['ok'])) return ['error' => (string) ($x['error'] ?? 'It did not send.')];
     dlLog(['t' => 'invoice-mailed', 'did' => $did, 'by' => $me, 'via' => 'desk']); return ['ok' => true, 'via' => 'desk', 'to' => $to] + $x;

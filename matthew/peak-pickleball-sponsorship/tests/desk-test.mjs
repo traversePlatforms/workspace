@@ -2181,9 +2181,9 @@ try {
     r = await b('qboitems'); ok(r.ok && r.items.length === 2 && r.pick === '7', 'the QuickBooks products for the invoice (services only), Monthly Court Sponsorship picked first');
     ok((await cc('dealpay', { did: deal.did1 }))._status === 403, 'Claude Check cannot take payment');
     r = await b('dealpay', { did: deal.did1, item: '7' }); const inv = QB.invoices[r.pay && r.pay.inv], VS = lastOf(DB.sponsor.deals.find((d) => d.did === deal.did1));
-    ok(r.ok && r.pay.payOk && /^https:\/\/connect\.intuit\.com\//.test(r.pay.link) && inv && inv.Line[0].Amount === VS.totals.first / 100 && inv.Line[0].SalesItemLineDetail.ItemRef.value === '7' && inv.AllowOnlineACHPayment && inv.BillEmail.Address === 'pat@example.com' && QB.customers.length === 1 && QB.customers[0].DisplayName === K1.name, 'Take payment: the customer added, the invoice for the first payment (ACH and card on), and its online pay link');
+    ok(r.ok && r.pay.payOk && /^https:\/\/connect\.intuit\.com\//.test(r.pay.link) && inv && inv.Line[0].Amount === VS.totals.first / 100 && inv.Line[0].SalesItemLineDetail.ItemRef.value === '7' && inv.AllowOnlineACHPayment && inv.AllowOnlineCreditCardPayment === false && inv.BillEmail.Address === 'pat@example.com' && QB.customers.length === 1 && QB.customers[0].DisplayName === K1.name, 'Take payment: the customer added, the invoice for the first payment (ACH only, 7 Dec), and its online pay link');
     ok(Object.keys(QB.customers[0]).filter((k) => k !== 'Id').sort().join() === 'CompanyName,DisplayName,PrimaryEmailAddr' && Object.keys(inv).filter((k) => !['Id', 'DocNumber', 'TotalAmt', 'Balance'].includes(k)).sort().join() === 'AllowOnlineACHPayment,AllowOnlineCreditCardPayment,BillEmail,CustomerRef,DueDate,Line,PrivateNote,TxnDate' && /^Peak desk deal d[0-9a-f]{10} v\d+$/.test(inv.PrivateNote) && !/Pat Lee|Test Seller/.test(JSON.stringify(inv)), 'to QuickBooks only: the business name and email, the invoice lines and dates, a deal reference (no names of people, no card or bank details)');
-    ok(QB.recurring.length === 1 && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.DayOfMonth === 1 && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.MaxOccurrences === 11 && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.StartDate === '2027-01-01' && r.pay.rest.ok && r.pay.rest.n === 11, 'the other 11 months: a recurring invoice in QuickBooks on the 1st, from Jan 1');
+    ok(QB.recurring.length === 1 && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.DayOfMonth === 1 && QB.recurring[0].Invoice.AllowOnlineACHPayment === true && QB.recurring[0].Invoice.AllowOnlineCreditCardPayment === false && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.MaxOccurrences === 11 && QB.recurring[0].Invoice.RecurringInfo.ScheduleInfo.StartDate === '2027-01-01' && r.pay.rest.ok && r.pay.rest.n === 11, 'the other 11 months: a recurring invoice in QuickBooks on the 1st, from Jan 1');
     ok(QB.sent.length === 0 && GM.sent.length === g0 + 1, 'nothing was emailed by Take payment');
     const again = await b('dealpay', { did: deal.did1, item: '7' }); ok(again.ok && again.pay.inv === r.pay.inv && Object.keys(QB.invoices).length === 1, 'a second tap shows the same invoice (no double invoice)');
     ok((await b('dealpaycheck', { did: deal.did1 })).paid === false, 'not paid yet');
@@ -2727,6 +2727,7 @@ try {
     /* the deposit as a QuickBooks invoice of its own */
     r = await b('dealsave', { id: co, ...lineOf }); const didC = r.did;
     r = await b('dealpay', { did: didC, item: '7', part: 'dep' }); const invC = QB.invoices[r.pay && r.pay.inv];
+    ok(invC && invC.AllowOnlineACHPayment === true && invC.AllowOnlineCreditCardPayment === true, 'the deposit invoice: ACH or card (7 Dec: any method for the deposit)');
     D = await dealOf(didC); ok(r.ok && invC && invC.Line[0].Amount === 1500 && /deposit/.test(invC.Line[0].Description) && D.close.steps[0].state === 'next' && D.close.steps[0].inv && !D.pay, 'Invoice the deposit (QuickBooks): an invoice for the $1,500 deposit only; step 1 waits for its payment');
     invC.Balance = 0; r = await b('dealpaycheck', { did: didC, part: 'dep' }); D = await dealOf(didC);
     ok(r.paid && states(D) === 'done,next,wait,wait' && D.pays.length === 1 && D.pays[0].amount === 150000 && D.status !== 'paid', 'paid in QuickBooks: the deposit is in, step 1 done, the proposal not yet Paid in full');
@@ -3418,7 +3419,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-06.3' && old !== pg, 'the build stamp is 2026-12-06.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-07.1' && old !== pg, 'the build stamp is 2026-12-07.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
