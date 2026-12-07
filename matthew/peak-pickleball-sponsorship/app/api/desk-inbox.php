@@ -825,6 +825,21 @@ function inAnswered(string $iid, bool $on, string $me, string $role = 'seller'):
         return ['ok' => true];
     });
 }
+/** 7 Dec (Matthew: "in my sent mail it shows i responded 11 on sat ... yes build it"): a reply he sends from his own Outlook (not the desk, not
+    Peak Partnerships) never reached the desk, so the email stayed under To answer. The Peak email sender reads his Sent Items and hands over
+    [['to' => [addresses], 'at' => when] ...]; an email still under To answer from one of those addresses, that came in before that send, is
+    marked answered for him, as Mark as answered does (someone else's claim stays theirs). Answers how many were marked. */
+function inOutlookAnswered(array $sends, string $by = IN_OWNER): int {
+    $last = []; foreach ($sends as $x) foreach ((array) ($x['to'] ?? []) as $e) { $e = strtolower(trim((string) $e)); if ($e !== '') $last[$e] = max($last[$e] ?? 0, (int) ($x['at'] ?? 0)); }
+    if (!$last) return 0;
+    $n = 0; $all = inAll(); $S = inStates($all);
+    foreach ($all as $R) {
+        $iid = (string) $R['iid']; if (($S[$iid]['b'] ?? '') !== 'open' || ($R['cat'] ?? '') === 'other') continue;
+        $f = strtolower(trim((string) ($R['from'] ?? ''))); if ($f === '' || ($last[$f] ?? 0) <= (int) ($R['at'] ?? 0)) continue;
+        $r = inAnswered($iid, true, $by, 'admin'); if (!empty($r['ok']) && empty($r['same'])) $n++;
+    }
+    return $n;
+}
 /** the addresses a bounce notice names (not Peak's own) */
 function inBounceAddrs(array $R): array {
     preg_match_all('/[A-Za-z0-9._%+\'-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/', (string) ($R['text'] ?? '') . ' ' . (string) ($R['subject'] ?? ''), $m);

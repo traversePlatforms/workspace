@@ -102,7 +102,7 @@ const mock = http.createServer((req, res) => {
     }
     if (req.method === 'GET' && rest === '/mailFolders/inbox') return M.noAccess && box !== 'me' ? j(403, { error: { code: 'ErrorAccessDenied', message: 'Access is denied.' } }) : j(200, { id: 'inbox-id' });
     /* the follow-up (2026-11-30) looks for each first email in Sent Items by when it went (M.sentItems); the From probe asks for one */
-    if (req.method === 'GET' && rest === '/mailFolders/sentitems/messages' && /sentDateTime ge/.test(u.searchParams.get('$filter') || '')) { (M.sentLooks ||= []).push(u.searchParams.get('$filter')); return M.sentItemsFail ? j(M.sentItemsFail, { error: { code: 'ErrorServerBusy' } }) : j(200, { value: box === 'me' ? [] : (M.sentItems || []) }); }
+    if (req.method === 'GET' && rest === '/mailFolders/sentitems/messages' && /sentDateTime ge/.test(u.searchParams.get('$filter') || '')) { (M.sentLooks ||= []).push(u.searchParams.get('$filter')); return M.sentItemsFail ? j(M.sentItemsFail, { error: { code: 'ErrorServerBusy' } }) : j(200, { value: box === 'me' ? (M.meSent || []) : (M.sentItems || []) }); }
     if (req.method === 'GET' && rest === '/mailFolders/sentitems/messages') return j(200, { value: box === 'me' ? [] : [{ from: { emailAddress: { name: 'Peak Partnerships', address: 'partnerships@peakpickleball.us' } } }] });
     if (req.method === 'GET' && /^\/messages\/[^/]+\/attachments$/.test(rest)) { const id = decodeURIComponent(rest.split('/')[2]); return j(200, { value: M.atts[id] || [] }); }
     if (req.method === 'GET' && /^\/messages\/[^/]+$/.test(rest)) {
@@ -521,9 +521,20 @@ try {
     ok(/another read is going/.test(q) && !inb().some(x => x.mid === 'q1'), 'the 5-minute read while another read holds the lock: it skips (never two at once)');
     await new Promise(r => holder.on('close', r));
     const c0 = M.calls.length; q = await cron(t5 + 300, 'inbox'); const qc = M.calls.slice(c0);
-    ok(inb().some(x => x.mid === 'q1' && x.cat === 'mail' && x.text === 'Are you open Sunday?') && /inbox: read mail/.test(q) && qc.some(c => /^GET \/graph\/v1\.0\/users\/partnerships(%40|@)peakpickleball\.us\/mailFolders\/inbox\/messages$/.test(c)) && !qc.some(c => /junkemail|\/me\/mailFolders/.test(c)), 'then it reads Peak Partnerships’ Inbox only (no Junk, not Matthew’s own) and the new email is on the desk’s Inbox: ' + q.trim().slice(0, 90));
+    ok(inb().some(x => x.mid === 'q1' && x.cat === 'mail' && x.text === 'Are you open Sunday?') && /inbox: read mail/.test(q) && qc.some(c => /^GET \/graph\/v1\.0\/users\/partnerships(%40|@)peakpickleball\.us\/mailFolders\/inbox\/messages$/.test(c)) && !qc.some(c => /junkemail|\/me\/mailFolders\/(inbox|junkemail)/.test(c)), 'then it reads Peak Partnerships’ Inbox only (no Junk, not Matthew’s own) and the new email is on the desk’s Inbox: ' + q.trim().slice(0, 90));
     const c1 = M.calls.length; q = await cron(t5 + 600, 'inbox');
-    ok(/inbox: nothing new/.test(q) && M.calls.slice(c1).filter(c => /mailFolders/.test(c)).length === 1, 'nothing new: one cheap look, no line in run.log');
+    ok(/inbox: nothing new/.test(q) && M.calls.slice(c1).filter(c => /mailFolders/.test(c)).length === 2, 'nothing new: two cheap looks (the Inbox, and Matthew\u2019s Sent Items), no line in run.log');
+    /* 7 Dec (Matthew: "in my sent mail it shows i responded 11 on sat ... yes build it"): a reply from his own Outlook marks the email answered */
+    const stOf = (mid) => { const o = JSON.parse(spawnSync('php', ['-r', 'define("DATA_DIR", getenv("PEAK_DESK_DATA")); require getenv("PEAK_DESK_STORE"); $A = inAll(); $S = inStates($A); foreach ($A as $R) if (($R["mid"] ?? "") === getenv("MID")) echo json_encode(["b" => $S[$R["iid"]]["b"] ?? "", "by" => $R["answered"]["by"] ?? ""]);'], { env: { ...process.env, PEAK_DESK_DATA: DESK, PEAK_DESK_STORE: STORE, MID: mid } }).stdout.toString() || '{}'); return o; };
+    const b0 = stOf('q1');
+    M.meSent = [{ id: 'ms1', sentDateTime: new Date(Date.now() - 86400000).toISOString(), toRecipients: [{ emailAddress: { address: 'Quinn@Quick.com' } }] }];
+    q = await cron(t5 + 900, 'inbox'); const b1 = stOf('q1');
+    ok(b0.b === 'open' && b1.b === 'open', 'an Outlook email to them from BEFORE their email does not count as an answer');
+    M.meSent.push({ id: 'ms2', sentDateTime: new Date(Date.now() + 60000).toISOString(), ccRecipients: [{ emailAddress: { address: 'quinn@quick.com' } }] });
+    q = await cron(t5 + 1200, 'inbox'); const b2 = stOf('q1');
+    ok(b2.b === 'wait' && b2.by === 'Matthew Sharpe' && /marked 1 answered from your Outlook/.test(q), 'his Outlook reply after it (cc counts too): To answer becomes Waiting on them, answered by Matthew (' + JSON.stringify(b2) + ' ' + q.trim().slice(-60) + ')');
+    q = await cron(t5 + 1500, 'inbox'); ok(/inbox: nothing new/.test(q), 'the next look: nothing to say');
+    M.meSent = [];
     ok(!/RT-SECRET|AT-\d/.test(fs.readFileSync(path.join(DESK, 'inbox.log'), 'utf8')), 'no token in the desk’s Inbox log');
     M.inbox = [];
   }

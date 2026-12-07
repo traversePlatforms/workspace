@@ -1595,9 +1595,32 @@ function pmInboxRun(): int {
     if (!pmReady()) { echo "no data folder\n"; return 1; }
     $said = []; $fresh = 0;
     if (pmConn()['connected']) { $S = pmState(); $r = pmScan($S, true, $fresh); if ($fresh || !str_starts_with($r, 'read mail: 0 replies') || str_contains($r, 'could not')) $said[] = $r; }
+    if (pmConn()['connected']) { $o = pmOutlookAnswered(); if ($o !== '') $said[] = $o; }
     $a = pmAlertsFlush(); if ($a !== '') $said[] = $a;
     if ($said) pmRunLine('inbox: ' . implode('; ', $said)); else echo "inbox: nothing new\n";
     return 0;
+}
+
+/** 7 Dec (Matthew: "yes build it"): his replies from his own Outlook. Reads the connected mailbox's Sent Items since the last look (10 minutes'
+    overlap; 3 days the first time) and has the desk mark answered any To answer email from someone he has written to since (inOutlookAnswered).
+    Answers words for the run log, '' when nothing changed. */
+function pmOutlookAnswered(): string {
+    if (pmDeskLoad() !== '' || !function_exists('inOutlookAnswered')) return '';
+    $st = pmJ('outlook-sent.json', ['last' => 0]); $now = pmNow(); $since = (int) ($st['last'] ?? 0) > 0 ? (int) $st['last'] - 600 : $now - 3 * 86400;
+    $path = '/v1.0/me/mailFolders/sentitems/messages?$select=sentDateTime,toRecipients,ccRecipients&$top=50&$filter=' . rawurlencode('sentDateTime ge ' . gmdate('Y-m-d\TH:i:s\Z', $since)) . '&$orderby=' . rawurlencode('sentDateTime desc');
+    $sends = [];
+    for ($page = 0; $page < 4 && $path !== ''; $page++) {
+        [$s, $j] = pmGraph('GET', $path);
+        if ($s !== 200) return 'your Sent Items could not be read (' . $s . ')';
+        foreach ((array) ($j['value'] ?? []) as $m) {
+            $to = []; foreach (array_merge((array) ($m['toRecipients'] ?? []), (array) ($m['ccRecipients'] ?? [])) as $r) { $e = strtolower(trim((string) ($r['emailAddress']['address'] ?? ''))); if ($e !== '') $to[] = $e; }
+            if ($to) $sends[] = ['to' => $to, 'at' => (int) strtotime((string) ($m['sentDateTime'] ?? ''))];
+        }
+        $nx = (string) ($j['@odata.nextLink'] ?? ''); $path = $nx !== '' ? (string) preg_replace('#^https://graph\.microsoft\.com|^' . preg_quote(pmGraphBase(), '#') . '#', '', $nx) : '';
+    }
+    try { $n = $sends ? inOutlookAnswered($sends) : 0; } catch (Throwable $e) { return 'marking your Outlook replies failed: ' . mb_substr($e->getMessage(), 0, 100); }
+    pmW('outlook-sent.json', ['last' => $now]);
+    return $n ? 'marked ' . $n . ' answered from your Outlook' : '';
 }
 
 /* ---------------------------------------------------------------- the hourly run */
