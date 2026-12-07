@@ -364,7 +364,7 @@ try {
   const today = await ev('document.getElementById("p-today").innerText');
   ok(/Overnight check passed/.test(today) && /18 of 18 checks/.test(today), 'Today: the overnight check from the laptop push');
   ok(/37\s+SENT/i.test(today) && /12\s+WAITING/i.test(today) && /1\s+FAILED/i.test(today), 'Today: Outbox sent, waiting, failed (from Outbox\'s own answer)');
-  ok(/Peak desk: 6 follow-ups due/.test(today) && /2 late/.test(today), 'Today: Peak desk follow-ups due and late (signed and future ones left out)');
+  ok(/\bPeak\b/.test(today) && /Open the Peak home page/.test(today) && !/Peak desk/.test(today) && !/follow-ups due/.test(today), 'Today: one plain Peak line that opens the Peak home page, no desk follow-ups (7 Dec)');
   const builds = await ev('document.getElementById("p-builds").innerText');
   ok(/Roof material/.test(builds) && /68%/.test(builds) && /Yards v3 refresh/.test(builds) && /done/.test(builds) && /2 ACTIVE/i.test(await ev('document.querySelector("#p-builds .ph").innerText')), 'Builds: running ones with progress, finished one done');
   /* 18 Nov: Check off a finished build; it stays gone after a fresh status read (saved on the server), running ones have no button */

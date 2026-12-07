@@ -1396,13 +1396,10 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
         [[ob.sent, 'Sent', ''], [ob.waiting, 'Waiting', ''], [ob.failed, 'Failed', ob.failed ? 'var(--bad)' : '']].forEach(function (v) { var b = btn(null, null, 'kpi', function () { openView('outbox'); }); var kv = el('div', 'kv', String(v[0])); if (v[2]) kv.style.color = v[2]; add(b, kv, el('div', 'kl', v[1])); b.title = 'Outbox, today'; k.appendChild(b); });
         out.push(k);
       } else if (S.outbox && S.outbox._status === 401) { var hh = el('div', 'hint'); add(hh, 'Outbox: sign in once on this device. ', btn('Open Outbox', null, null, function () { openView('outbox'); })); out.push(hh); }
-      var dd = deskDue();
-      if (dd) {
-        var pr = btn(null, null, 'li', function () { localPeak(); }), pd = el('span', 'dot'), w = dd.late ? 'var(--warn)' : dd.due ? 'var(--c)' : 'var(--okc)';
-        pd.style.background = w; pd.style.boxShadow = '0 0 8px ' + w;
-        var px = el('div', 'lx'); add(px, el('div', 'lt', 'Peak desk: ' + plural(dd.due, 'follow-up') + ' due'), el('div', 'ls', dd.due ? (dd.late + ' late' + (dd.late && dd.oldest ? ' · oldest since ' + dayName(dd.oldest.date).replace(/ \d+ \w+$/, '') : '')) : 'nothing due today'));
-        add(pr, pd, px); out.push(pr);
-      } else if (S.desk && S.desk._status === 401) { var hp = el('div', 'hint'); add(hp, 'Peak desk: sign in once on this device. ', btn('Open Peak', null, null, function () { openView('peak'); })); out.push(hp); }
+      /* 7 Dec 2026 (Matthew: "remove the peak desk from jarvis and just replace it with the peak home page", option 1): one plain Peak
+         line that opens the Peak home screen; no desk follow-up count, no desk sign-in hint */
+      var pr = btn(null, null, 'li', function () { openView('peak'); }), pd = el('span', 'dot'); pd.style.background = 'var(--c)'; pd.style.boxShadow = '0 0 8px var(--c)';
+      var px = el('div', 'lx'); add(px, el('div', 'lt', 'Peak'), el('div', 'ls', 'Open the Peak home page')); add(pr, pd, px); out.push(pr);
       return out;
     },
     builds: function () {
@@ -2172,15 +2169,8 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
     card({ icon: 'build', title: plural(b.filter(function (x) { return x.state === 'running'; }).length, 'build') + ' running', rows: BODY.builds(), meta: 'From your laptop' });
     setState('answer');
   }
-  function localPeak() {
-    var dd = deskDue();
-    if (!dd) { if (S.desk && S.desk._status === 401) card({ icon: 'peak', title: 'Peak desk', quote: 'Sign in to the Peak desk once on this device and its follow-ups show here.', acts: [['Open Peak', 'arrow', 'sec', function () { openView('peak'); }]] }); else msgAi('The Peak desk is still loading.'); setState('answer'); return; }
-    var o = dd.oldest, rest = dd.due - 1;
-    card({ icon: 'peak', title: 'Peak desk: ' + plural(dd.due, 'follow-up') + ' due', badge: dd.late ? [dd.late + ' late', 'nm'] : null,
-      quote: o ? 'Oldest is ' + o.name + (o.what ? ' (' + o.what + ')' : '') + ', due ' + dayName(o.date) + (rest > 0 ? '; ' + rest + ' more ' + (rest === 1 ? 'is' : 'are') + ' due.' : '.') : 'Nothing is due today.',
-      acts: [['Open Peak', 'arrow', 'sec', function () { openView('peak'); }]] });
-    setState('answer');
-  }
+  function localPeak() { openView('peak'); }   /* 7 Dec: the Peak home page, not the desk's follow-ups */
+
 
   /* 19 Nov (P-8 step 4): Brief me, read aloud (even with Voice off: he asked for it) */
   /* 21 Nov (P-13): the full brief. The weather and news come from the server (fetched at 5:30 am, or now when over 2 hours old); the to-do
@@ -3657,7 +3647,6 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   function loadSlow() {   /* every 5 minutes: Outbox and the Peak desk read many files, and groceries may ask the store for prices */
     return Promise.all([
       xget(OUTBOX + 'api.php?action=state').then(function (r) { S.outbox = r; }),
-      xget(PEAK + 'api/desk.php?action=data').then(function (r) { S.desk = r; }),
       aget('gro').then(function (r) { S.gro = r; }, function () {})
     ]);
   }
