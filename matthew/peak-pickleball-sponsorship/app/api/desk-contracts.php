@@ -530,8 +530,10 @@ function ctVoid(array $b, string $me): array {
         $A = ctAll(); $cid = (string) ($b['cid'] ?? ''); $c = $A['c'][$cid] ?? null; if (!$c) return ['error' => 'No such contract.', 'code' => 404];
         if (in_array((string) $c['state'], ['signed', 'countersign'], true)) return ['error' => 'It is signed: the link can’t be voided.', 'code' => 409];
         if ($c['state'] === 'void') return ['ok' => true, 'dup' => true];
-        $A['c'][$cid]['state'] = 'void'; $A['c'][$cid]['void'] = ['by' => $me, 'at' => ctNow(), 'why' => clean($b['why'] ?? '', 200) ?: 'voided']; ctSave($A);
-        dlLog(['t' => 'ct-void', 'cid' => $cid, 'by' => $me]); return ['ok' => true];
+        /* 7 Dec 2026 (Matthew: "yes change the rule so you can void test links"): through J.A.R.V.I.S. only a link whose proposal was removed */
+        if (defined('DESK_VIA') && empty((dlAll()[(string) $c['did']] ?? [])['off'])) return ['error' => 'J.A.R.V.I.S. voids only a test link: one whose proposal was removed. Matthew voids a live one on the desk.', 'code' => 409];
+        $A['c'][$cid]['state'] = 'void'; $A['c'][$cid]['void'] = ['by' => $me, 'at' => ctNow(), 'why' => clean($b['why'] ?? '', 200) ?: 'voided'] + (defined('DESK_GO') ? ['go' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : ''] : []); ctSave($A);
+        dlLog(['t' => 'ct-void', 'cid' => $cid, 'by' => $me] + (defined('DESK_GO') ? ['via' => defined('DESK_VIA') ? DESK_VIA : '', 'go' => DESK_GO] : [])); return ['ok' => true];
     });
 }
 /** what the page gets for one contract: no tokens, no file names, no browser string */
@@ -886,7 +888,7 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
     if (defined('DESK_VIA') && !$look) {   /* 4 Dec 2026: as Matthew, the welcome marked outside, and the welcome or a contract sent on his words for that send */
         $outside = $action === 'ctdealpost' && !empty($body['outside']);
-        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl', 'ctviewsours'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
+        if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl', 'ctviewsours', 'ctvoid'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);
     }
     $x = match ($action) {
         'ctprep' => ctPrep($body, $ME), 'ctsend' => ctSend($body, $ME), 'ctvoid' => ctVoid($body, $ME), 'ctretpl' => ctReTpl($body, $ME), 'ctviewsours' => ctViewsOurs($body, $ME), 'ctpost' => ctPost($body, $ME), 'ctdealpost' => ctDealPost($body, $ME),

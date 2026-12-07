@@ -2810,6 +2810,10 @@ try {
         z = await asM('dealdel', { did: didJ }); ok(z.code === 3 && /--go/.test(z.out), 'J.A.R.V.I.S. removing it without his words: refused');
         z = await asM('dealdel', { did: didJ }, ['--go', 'remove the two test proposals']); const od = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ];
         ok(z.code === 0 && od.off && od.off.go === 'remove the two test proposals' && od.off.via === 'J.A.R.V.I.S.', 'with his words: hidden (not deleted), his words kept'); }
+      { /* 7 Dec (Matthew: "yes change the rule so you can void test links"): a removed proposal's open link, on his words */
+        z = await asM('ctvoid', { cid: cj.cid }); ok(z.code === 3 && /--go/.test(z.out), 'voiding a test link without his words: refused');
+        const g0 = GM.sent.length; z = await asM('ctvoid', { cid: cj.cid }, ['--go', 'void the matt house link']); const CX = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[cj.cid];
+        ok(z.code === 0 && CX.state === 'void' && CX.void.go === 'void the matt house link' && CX.void.via === 'J.A.R.V.I.S.' && GM.sent.length === g0, 'with his words: the removed proposal’s link is voided, his words kept, no email'); }
       await b('dealdel', { did: didJ }).catch(() => {}); }
     for (const dd of [did, didB, didC]) await b('dealdel', { did: dd }).catch(() => {});
     await a('del', { id: co });
@@ -3644,7 +3648,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-07.4' && old !== pg, 'the build stamp is 2026-12-07.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-07.5' && old !== pg, 'the build stamp is 2026-12-07.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
