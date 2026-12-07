@@ -630,8 +630,26 @@ function oaWeek(array $W, array $a, ?array $facts = null): array {
  *  ones together (which the shared run leaves out; 2 Dec 2026: Peak's Patch replica has over a dozen Off ones, so they share one run on top
  *  of everything that runs, instead of one each). The first run's numbers are oaWeek's; a Draft's are oaWeek's but for the caps it shares
  *  with the other Drafts. A fraction of the work on a club-sized roster. Texts are counted apart from emails. */
+/* 7 Dec 2026 (Matthew: "the email automations opens slowly and loads slow"): the 7-day forecast simulates every person against every
+   automation (about 4 s on Peak's 12,762 people), and the page asked for it on every load. It is kept in ws/<id>/week-cache.json and
+   reused while nothing it depends on changed: the day, the automations minus their words and history (who gets an email doesn't depend
+   on the words), the workspace's rules, and the people, ledger and suppression files. Any change there works it out again. */
 function oaWeekAll(array $W, array $A, ?array $facts = null): array {
-    $ws = (string) $W['id']; $F = $facts ?? oaFacts($ws); $d0 = oaDay($W); $run = oaRunnable($A);
+    $ws = (string) $W['id']; $d = oaData() . '/ws/' . $ws . '/'; clearstatcache();
+    $F = $facts ?? oaFacts($ws);
+    $mt = fn($f) => (string) @filemtime($d . $f) . ':' . (string) @filesize($d . $f);
+    $strip = fn($a) => array_diff_key(array_replace((array) $a, ['steps' => array_map(fn($s) => array_diff_key((array) $s, ['versions' => 1]), (array) ($a['steps'] ?? []))]),
+        array_flip(['hist', 'thread', 'notes', 'updated', 'approved', 'sentForApproval', 'desc', 'origin']));
+    $key = sha1((string) json_encode([oaDay($W), array_map($strip, $A), array_diff_key($W, array_flip(['updated', 'checklist', 'note', 'senderNotes', 'samples'])),
+        $mt('people.json'), $mt('ledger.json'), $mt('suppress.json'), (int) ($F['at'] ?? 0), count((array) ($F['people'] ?? []))]));
+    $cf = $d . 'week-cache.json'; $c = is_file($cf) ? json_decode((string) @file_get_contents($cf), true) : null;
+    if (is_array($c) && ($c['k'] ?? '') === $key && is_array($c['o'] ?? null)) return $c['o'];
+    $o = oaWeekAllRun($W, $A, $F);
+    if (is_dir($d) && @file_put_contents($cf . '.tmp', (string) json_encode(['k' => $key, 'at' => time(), 'o' => $o])) !== false) { @chmod($cf . '.tmp', 0600); @rename($cf . '.tmp', $cf); }
+    return $o;
+}
+function oaWeekAllRun(array $W, array $A, array $F): array {
+    $ws = (string) $W['id']; $d0 = oaDay($W); $run = oaRunnable($A);
     $runIds = array_flip(array_map(fn($a) => (string) $a['id'], $run));
     $rest = array_values(array_filter(array_map('oaAutoDefaults', $A), fn($a) => !isset($runIds[(string) $a['id']])));
     $sim = function (array $set, array $count) use ($W, $F, $ws, $d0): array {
