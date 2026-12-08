@@ -41,12 +41,48 @@ function fail(string $m, int $code = 400): never { throw new HireFail($m, $code)
 
 /* ---- storage ---- */
 function ensureDir(string $d): void { if (!is_dir($d)) { if (!@mkdir($d, 0700, true) && !is_dir($d)) throw new RuntimeException('No data folder.'); } @chmod($d, 0700); }
+/* ---- demo mode (7 Dec 2026; SPEC, Demo mode) ----
+   Two stores with the same code: the real one (DATA_DIR: hire.sqlite, files/, mail/, audit.log, outbox.log) and the demo one (DATA_DIR/demo/:
+   its own hire.sqlite, files/, mail/, logs), filled with made-up people by demo-seed.php. Which one a request uses is chosen here on the server,
+   once, before any query: a signed-in session that switched Demo on has a marker file DATA_DIR/demo/sessions/<sha256 of the cookie>.json, and
+   then every query, file and log of that request goes to the demo store; the real hire.sqlite is not opened at all. Self-booking links and
+   calendar feeds made in demo carry "demo-" in their token and open only the demo store; real ones open only the real store. */
+$GLOBALS['HIRE_MODE'] = 'real';
+function isDemo(): bool { return ($GLOBALS['HIRE_MODE'] ?? 'real') === 'demo'; }
+function setMode(string $m): void { $GLOBALS['HIRE_MODE'] = $m === 'demo' ? 'demo' : 'real'; }
+function demoDir(): string { return DATA_DIR . '/demo'; }
+function dataDir(): string { return isDemo() ? demoDir() : DATA_DIR; }
+const DEMO_TOK = 'demo-';
+/* a token from a link: "demo-…" chooses the demo store (and is returned without the prefix) */
+function tokMode(string $t): string { if (str_starts_with($t, DEMO_TOK)) { setMode('demo'); return substr($t, strlen(DEMO_TOK)); } setMode('real'); return $t; }
+function tokPrefix(): string { return isDemo() ? DEMO_TOK : ''; }
+const DEMO_SES_DAYS = 60;
+function demoSesFile(string $tok): string { return demoDir() . '/sessions/' . hash('sha256', $tok) . '.json'; }
+/* the demo marker for this cookie, if Demo is on for it (and not stale); refreshes its "seen" at most hourly */
+function demoSession(string $tok): ?array {
+    if ($tok === '' || !preg_match('/^[a-f0-9]{48}$/', $tok)) return null;
+    $f = demoSesFile($tok); if (!is_file($f)) return null;
+    $m = json_decode((string) @file_get_contents($f), true); $now = time();
+    if (!is_array($m) || ($m['email'] ?? '') === '' || (int) ($m['seen'] ?? 0) < $now - DEMO_SES_DAYS * 86400) { @unlink($f); return null; }
+    if ((int) $m['seen'] < $now - 3600) { $m['seen'] = $now; @file_put_contents($f, jenc($m), LOCK_EX); }
+    return $m;
+}
+function demoSessionSave(string $tok, array $m): void { ensureDir(demoDir()); ensureDir(demoDir() . '/sessions'); $f = demoSesFile($tok); file_put_contents($f, jenc($m), LOCK_EX); @chmod($f, 0600); }
+function demoSessionDrop(string $tok): void { @unlink(demoSesFile($tok)); }
+/* a person's demo markers go when their real sign-in is reset (new code, owner set again) */
+function demoSessionsDropFor(string $email): void {
+    foreach (glob(demoDir() . '/sessions/*.json') ?: [] as $f) { $m = json_decode((string) @file_get_contents($f), true); if (is_array($m) && strcasecmp((string) ($m['email'] ?? ''), $email) === 0) @unlink($f); }
+}
+/* for the web pages: the store this request uses, from the session cookie (null = real) */
+function modeFromCookie(): ?array { $m = demoSession((string) ($_COOKIE['hiredesk'] ?? '')); setMode($m ? 'demo' : 'real'); return $m; }
+$GLOBALS['HIRE_DB'] = [];
 function db(): PDO {
-    static $p = null; if ($p) return $p;
-    ensureDir(DATA_DIR);
-    $f = DATA_DIR . '/hire.sqlite';
+    $f = dataDir() . '/hire.sqlite';
+    if (isset($GLOBALS['HIRE_DB'][$f])) return $GLOBALS['HIRE_DB'][$f];
+    ensureDir(dataDir());
     $p = new PDO('sqlite:' . $f, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_TIMEOUT => 15]);
     $p->exec('PRAGMA busy_timeout = 15000'); $p->exec('PRAGMA journal_mode = WAL'); $p->exec('PRAGMA synchronous = NORMAL');
+    $GLOBALS['HIRE_DB'][$f] = $p;
     schema($p); migrate($p); @chmod($f, 0600);
     return $p;
 }
@@ -125,7 +161,7 @@ function tx(callable $fn) {
 function kvGet(string $k, $def = null) { $v = val('SELECT v FROM kv WHERE k = ?', [$k]); return $v === null ? $def : json_decode((string) $v, true); }
 function kvSet(string $k, $v): void { q('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', [$k, json_encode($v)]); }
 function jenc($v): string { return json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); }
-function logLine(string $file, array $row): void { ensureDir(DATA_DIR); file_put_contents(DATA_DIR . '/' . $file, jenc($row) . "\n", FILE_APPEND | LOCK_EX); }
+function logLine(string $file, array $row): void { ensureDir(dataDir()); file_put_contents(dataDir() . '/' . $file, jenc($row) . "\n", FILE_APPEND | LOCK_EX); }
 
 /* ---- small helpers ---- */
 function clean($v, int $max = 200): string { $t = trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u', ' ', (string) $v) ?? ''); return mb_substr($t, 0, $max); }
@@ -343,7 +379,7 @@ function intakeSave(int $locId, array $f, string $by, string $via, string $choic
     return ['saved' => true, 'id' => (int) $a['id']] + ($dups ? ['dup' => $dups, 'keptBoth' => true] : []);
 }
 function fileStore(int $locId, ?int $appId, string $name, string $tmp, string $mime): array {
-    $dir = DATA_DIR . '/files/' . $locId; ensureDir(DATA_DIR . '/files'); ensureDir($dir);
+    $dir = dataDir() . '/files/' . $locId; ensureDir(dataDir() . '/files'); ensureDir($dir);
     $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
     $stored = bin2hex(random_bytes(8)) . '.' . $ext;
     if (!@copy($tmp, $dir . '/' . $stored)) fail('The file could not be saved.', 500);
@@ -429,7 +465,7 @@ function bookLinkMake(array $a, int $roundId, string $by): array {
     q('UPDATE booklinks SET revoked = 1 WHERE app_id = ? AND round_id = ? AND revoked = 0', [$a['id'], $roundId]);
     q('INSERT INTO booklinks (app_id, loc_id, round_id, tok_hash, by, at, expires) VALUES (?,?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $roundId, hash('sha256', $tok), $by, $now, $now + $days * 86400]);
     hist($a, $by, 'booking link made', ['round' => $r['name'], 'days' => $days]);
-    return ['url' => deskBase() . 'book/?t=' . $tok, 'tok' => $tok, 'expires' => $now + $days * 86400, 'round' => $r['name']];
+    return ['url' => deskBase() . 'book/?t=' . tokPrefix() . $tok, 'tok' => $tok, 'expires' => $now + $days * 86400, 'round' => $r['name']];
 }
 /* the link behind a token, if it still works */
 function bookLinkFind(string $tok): ?array {

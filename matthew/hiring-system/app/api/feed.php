@@ -4,9 +4,12 @@
  * The token is 40 random hex, made from "My calendar feed" in the desk (shown once, kept only as its sha256; "New address" or "Turn off"
  * there ends the old one). It lists the interviews the person runs (each interview's "done by", which starts as the round's "who runs
  * it"), 30 days back to 90 days ahead, in the locations they belong to. Each event carries the applicant's first name, the round and the
- * place only: no phone, no email, no notes. A bad token is a plain 404; 30 bad tokens an hour from one address, then 429. */
+ * place only: no phone, no email, no notes. A bad token is a plain 404; 30 bad tokens an hour from one address, then 429.
+ * Demo mode: a feed made while Demo is on has "demo-" before its token and reads only the demo store (hiring-data/demo/); a real feed
+ * reads only the real one, so neither ever lists the other's interviews. */
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
+$t = tokMode((string) ($_GET['t'] ?? ''));   /* the store, from the token: "demo-…" = the demo store, else the real one */
 header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff'); header('Referrer-Policy: no-referrer'); header('X-Robots-Tag: noindex');
 $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $now = time();
 $notFound = function () use ($ip, $now): never {
@@ -14,7 +17,6 @@ $notFound = function () use ($ip, $now): never {
     http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo "Not found\n"; exit;
 };
 if ((int) val('SELECT COUNT(*) FROM tries WHERE k = ? AND at > ?', ['feedbad:' . $ip, $now - 3600]) >= 30) { http_response_code(429); header('Content-Type: text/plain; charset=utf-8'); echo "Too many tries. Wait an hour.\n"; exit; }
-$t = (string) ($_GET['t'] ?? '');
 if (!preg_match('/^[a-f0-9]{40}$/', $t)) $notFound();
 $p = one("SELECT * FROM people WHERE feed_hash = ? AND feed_hash <> '' AND active = 1", [hash('sha256', $t)]);
 if (!$p) $notFound();
@@ -34,4 +36,4 @@ if ($locIds) {
     }
 }
 header('Content-Type: text/calendar; charset=utf-8'); header('Content-Disposition: inline; filename="interviews.ics"');
-echo icsDoc('PUBLISH', $events, 'Interviews (Hiring desk)');
+echo icsDoc('PUBLISH', $events, isDemo() ? 'DEMO interviews (made-up data)' : 'Interviews (Hiring desk)');

@@ -5,9 +5,12 @@
  * Name, phone, email, job, how they heard, an optional resume (PDF, DOC or DOCX, 10 MB), the consent line. Phone or email required. A
  * hidden field robots fill in (the honeypot: they are told thanks, nothing is saved) and 5 applications an hour per address.
  * Every application lands in the location's New queue; the duplicate check shows on the processing screen. ?s=<ad name> is kept as the
- * source detail, for links from an ad. */
+ * source detail, for links from an ad.
+ * Demo mode: opened by a signed-in person whose session has Demo on (the "Apply page" preview in Admin), it reads and writes only the demo
+ * store and carries the demo band; anyone else gets the real page. */
 declare(strict_types=1);
 require dirname(__DIR__) . '/api/lib.php';
+modeFromCookie();   /* the store, from the session cookie (Demo on = the demo store), before any query */
 header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff'); header('X-Frame-Options: DENY'); header('Referrer-Policy: no-referrer');
 const APPLY_PER_HOUR = 5;
 $slug = preg_replace('/[^a-z0-9-]/', '', (string) ($_GET['l'] ?? '')) ?? '';
@@ -20,7 +23,7 @@ function page(string $title, string $inner): never {
         . 'input,select{font:inherit;width:100%;padding:10px;border:1px solid #c9d2db;border-radius:8px;background:#fff;min-height:46px}input[type=checkbox]{width:auto;min-height:0;margin:3px 8px 0 0}'
         . 'button{font:inherit;width:100%;margin-top:18px;padding:12px;border:0;border-radius:8px;background:#173a5e;color:#fff;font-weight:600;min-height:50px;cursor:pointer}'
         . '.small{font-size:13.5px;color:#5b6875}.err{background:#fdecea;border:1px solid #f3b8b2;border-radius:8px;padding:9px 11px;color:#8c1d16}.cons{display:flex;align-items:flex-start;font-size:14px;color:#3d4955;margin-top:14px}'
-        . '.hp{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px}</style></head><body><main>' . $inner . '</main></body></html>';
+        . '.hp{position:absolute;left:-5000px;width:1px;height:1px;overflow:hidden}:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px}.demoband{background:#ffd54a;color:#3a2a00;font-weight:600;text-align:center;padding:8px 12px;border-bottom:2px solid #c99a00}</style></head><body>' . (isDemo() ? '<div class="demoband" role="note">Demo: made-up data. Nothing here is real.</div>' : '') . '<main>' . $inner . '</main></body></html>';
     exit;
 }
 if (!$loc) { http_response_code(404); page('Not found', '<div class="card"><h1>Not found</h1><p>This page isn\'t open.</p></div>'); }

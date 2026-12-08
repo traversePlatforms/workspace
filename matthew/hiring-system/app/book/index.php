@@ -5,9 +5,12 @@
  * location's open seats for that round (next 3 weeks), and books or moves their time through the same bookSlot() as the staff screens:
  * the same SQLite write lock, the same seat count, so a slot cannot be overbooked, also by two at once. A bad, old or replaced token is a
  * plain 404 page that says nothing about anyone. Limits per address: 40 page loads in 10 minutes, 20 bad tokens an hour; 5 bookings per
- * link. The booking is credited to "Applicant (self-booked)". */
+ * link. The booking is credited to "Applicant (self-booked)".
+ * Demo mode: a link made in demo has "demo-" before its token; it opens only the demo store (hiring-data/demo/) and the page carries the
+ * demo band. A real token never opens the demo store, and a demo token never the real one. */
 declare(strict_types=1);
 require dirname(__DIR__) . '/api/lib.php';
+$rawTok = (string) ($_GET['t'] ?? ''); $tok = tokMode($rawTok);   /* the store, from the token, before any query */
 header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff'); header('X-Frame-Options: DENY'); header('Referrer-Policy: no-referrer');
 header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 const BOOK_LOADS_10MIN = 40; const BOOK_BAD_HOUR = 20; const BOOK_PER_LINK = 5;
@@ -19,7 +22,9 @@ function bpage(string $title, string $inner, int $code = 200): never {
         . 'h1{font-size:24px;margin:6px 0 8px}h2{font-size:17px;margin:18px 0 8px}.card{background:#fff;border:1px solid #d9e0e7;border-radius:12px;padding:18px}'
         . '.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}button{font:inherit;width:100%;padding:12px;border:1px solid #c9d2db;border-radius:8px;background:#fff;min-height:54px;cursor:pointer;text-align:left}'
         . 'button:hover{border-color:#173a5e}.small{font-size:13.5px;color:#5b6875}.err{background:#fdecea;border:1px solid #f3b8b2;border-radius:8px;padding:9px 11px;color:#8c1d16}'
-        . '.ok{background:#eef8f1;border:1px solid #bfe2cb;border-radius:8px;padding:9px 11px}a{color:#173a5e}:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px}</style></head><body><main>' . $inner . '</main></body></html>';
+        . '.ok{background:#eef8f1;border:1px solid #bfe2cb;border-radius:8px;padding:9px 11px}a{color:#173a5e}:focus-visible{outline:2px solid #2f6fb0;outline-offset:1px}'
+        . '.demoband{background:#ffd54a;color:#3a2a00;font-weight:600;text-align:center;padding:8px 12px;border-bottom:2px solid #c99a00}</style></head><body>'
+        . (isDemo() ? '<div class="demoband" role="note">Demo: made-up data. Nothing here is real.</div>' : '') . '<main>' . $inner . '</main></body></html>';
     exit;
 }
 $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $now = time();
@@ -33,14 +38,13 @@ if ((int) val('SELECT COUNT(*) FROM tries WHERE k = ? AND at > ?', ['bookbad:' .
     bpage('Please wait', '<div class="card"><h1>Please wait a little</h1><p>Too many tries from this connection. Try again later.</p></div>', 429);
 q('INSERT INTO tries (k, at) VALUES (?, ?)', ['book:' . $ip, $now]);
 
-$tok = (string) ($_GET['t'] ?? '');
 $lk = bookLinkFind($tok); if (!$lk) $notFound();
 $a = app((int) $lk['app_id']); $loc = loc((int) $lk['loc_id']); $round = one('SELECT * FROM rounds WHERE id = ? AND active = 1', [$lk['round_id']]);
 if (!$round || !empty($a['opted_out']) || in_array($a['status'], ['removed', 'hired', 'left'], true)) $notFound();
 $S = locSettings($loc); $tz = tzOf($loc); $first = firstName((string) $a['name']); $phone = showPhone(normPhone((string) $S['phone']) ?: (string) $S['phone']);
 $when = fn(int $t) => (new DateTimeImmutable('@' . $t))->setTimezone($tz)->format('l, F j \a\t g:i a');
 $where = ivWhere(['round_id' => $round['id'], 'loc_id' => $loc['id']], $round, $loc);
-$self = '?t=' . $e($tok);
+$self = '?t=' . $e($rawTok);
 $err = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $start = (int) ($_POST['start'] ?? 0);

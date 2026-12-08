@@ -87,8 +87,8 @@ function mailIntake(int $locId, string $raw, string $by, string $dupChoice = 'me
     if (strlen($raw) > 5 * 1024 * 1024) fail('That email is too big.');
     $loc = loc($locId); $p = emlParse($raw, $loc);
     return tx(function () use ($locId, $raw, $by, $p, $dupChoice) {
-        ensureDir(DATA_DIR . '/mail'); $fn = 'mail/' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.eml';
-        file_put_contents(DATA_DIR . '/' . $fn, $raw); @chmod(DATA_DIR . '/' . $fn, 0600);
+        ensureDir(dataDir() . '/mail'); $fn = 'mail/' . date('Ymd-His') . '-' . bin2hex(random_bytes(4)) . '.eml';
+        file_put_contents(dataDir() . '/' . $fn, $raw); @chmod(dataDir() . '/' . $fn, 0600);
         q('INSERT INTO mailin (loc_id, at, by, raw, parsed, status) VALUES (?,?,?,?,?,?)', [$locId, time(), $by, $fn, jenc($p), $p['missing'] ? 'needs fix' : 'new']);
         $mid = (int) db()->lastInsertId();
         if ($p['missing']) return ['ok' => true, 'mail' => $mid, 'result' => 'needs fix', 'parsed' => $p];
