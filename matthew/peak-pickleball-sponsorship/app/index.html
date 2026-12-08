@@ -764,7 +764,12 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 /* 7 Dec 2026: Home's To contact table, Leads' stage tiles and stage list (Sixfold's pipeline) */
 .homecol > .blk,.homewide > .blk{margin-bottom:12px}
 .hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 18px;align-items:start}
-@media (min-width:1180px){.split:not(.open) .hgrid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
+/* Home, "This week by person" folded under Proposals out (8 Dec): one quiet line with a chevron */
+.bpfold{margin:0 0 12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.bpfold .bph{display:flex;align-items:center;gap:10px;padding:10px 14px;cursor:pointer;margin:0;border:0}
+.bpfold .bph h2{font-size:15px;margin:0}.bpfold .bph .bs{font-size:12.5px;color:var(--soft);margin-left:auto}.bpfold .bph:focus-visible{outline:2px solid var(--acc);border-radius:12px}
+.bpchev{width:9px;height:9px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(-45deg);transition:transform .15s;flex:none;margin:0 2px}.bpfold:not(.shut) .bpchev{transform:rotate(45deg)}
+.bpbody{padding:4px 14px 14px;border-top:1px solid var(--line)}.bpsw{display:flex;align-items:center;gap:8px;margin:10px 0;font-size:13px;color:var(--soft)}.bpbody > .blk{margin-top:12px}
+@media (min-width:1180px){.split:not(.open) .hgrid:not(.hone){grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
 /* 7 Dec night: To contact divided (a header bar with search, filters, quick chips, a count; a sticky header row; shaded, ruled rows) */
 .tcbar{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;margin:2px 0 10px}
 .tctop{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.tctop .search{flex:1 1 240px;margin:0;min-width:0}
@@ -785,36 +790,47 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .tckl{position:absolute;z-index:40;top:calc(100% + 4px);left:0;width:280px;max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:6px}
 .tckl label{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;font-size:13px;color:var(--ink);font-weight:500;cursor:pointer}.tckl label:hover{background:var(--hover,rgba(127,127,127,.09))}.tckl label span{flex:1;min-width:0}.tckl small{color:var(--soft)}
 .tcscroll{max-height:min(72vh,980px);overflow:auto;border:1px solid var(--line);border-radius:12px}.blk .tw.tcscroll{padding:0}
-table.tct{border-collapse:separate;border-spacing:0}.tct thead th{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:2px solid var(--line);box-shadow:0 1px 0 var(--line)}
-.tct td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}.tct th .tcs{padding:9px 10px}
-.tct tbody tr.tcr:nth-of-type(even){background:color-mix(in srgb,var(--ink) 4%,transparent)}.tct tbody tr.tcr:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
-.tct td.tc-name{white-space:normal;min-width:180px}.tct td.tc-name b{margin-right:6px}.tct th:not(.tch-name):not(.tch-kind),.tct td:not(.tc-name):not(.tc-kind){width:1%}
-.tct td.tc-city{max-width:160px;overflow:hidden;text-overflow:ellipsis}.tct td.tc-seen{max-width:200px;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:var(--soft)}
+/* 8 Dec (Matthew: "the companies in the To contact table don't feel divided"): each company its own card: a border, rounded corners, a gap
+   between them, the card a shade lighter than what it sits on; line 1 the name in bold, Hot or Warm and the kind; line 2 smaller and muted:
+   distance · city · where seen advertising; on the right the phone and email marks and the rank. Hot and Warm carry a coloured bar on the
+   left. The column headers are a small Sort row above the cards; Group by headings are section headings. */
+.tcscroll{max-height:min(72vh,980px);overflow:auto;border-radius:12px;background:var(--bg);padding:0 10px 10px}.blk .tw.tcscroll{padding:0 10px 10px}
+table.tct{display:block;border:0;width:100%;font-size:13.5px}.tct thead{display:block;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 6px}
+.tct thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.tct thead tr::before{content:"Sort";font:700 11.5px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+.tct thead th{display:block;padding:0;border:0}.tct th .tcs{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);font:600 12px var(--sans);color:var(--soft);background:var(--card)}
+.tct th[aria-sort="ascending"] .tcs,.tct th[aria-sort="descending"] .tcs{color:var(--ink);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,var(--card))}.tct th .tcs:focus-visible{outline:2px solid var(--acc)}.tcarr{font-size:9px}
+.tct tbody{display:flex;flex-direction:column;gap:8px}
+.tct tr.tcr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;column-gap:14px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tct tr.tcr:hover,.tct tr.tcr:focus-visible{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));box-shadow:0 2px 8px rgba(0,0,0,.18);outline:0}.tct tr.tcr.on{border-color:var(--acc)}
+.tct tr.tcr.heat-hot{border-left-color:#dc2626}.tct tr.tcr.heat-warm{border-left-color:#f59e0b}
+.tct td{display:block;border:0;padding:0}.tct td.tc-main{min-width:0}
+.tcl1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.tcl1 b{font-size:15px;font-weight:750;color:var(--ink)}
+.tcl2{margin-top:3px;font-size:12.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tcl2 .tcsep{margin:0 6px}
+.tct td.tc-phone,.tct td.tc-email{width:22px;text-align:center;color:var(--ok)}.tct td.tc-phone svg.i,.tct td.tc-email svg.i{width:16px;height:16px}.tct td.nil{color:var(--soft)}
+.tct td.tc-rank{min-width:34px;text-align:right;font:700 13px var(--sans);color:var(--soft)}.tct td.tc-rank::before{content:"#"}
+.tct .tcyes{position:absolute;left:-9999px}
+.tct tr.tcg{display:flex;align-items:baseline;gap:8px;margin:14px 2px 0;padding:0 0 6px;border-bottom:2px solid color-mix(in srgb,var(--acc) 45%,var(--line))}.tct tr.tcg:first-child{margin-top:4px}
+.tct tr.tcg th{display:block;padding:0;border:0;background:none;text-align:left;font:800 15px var(--disp,var(--sans));color:var(--ink)}.tct tr.tcg th b{margin-left:8px;font:700 12px var(--sans);color:var(--soft);background:color-mix(in srgb,var(--ink) 9%,transparent);border-radius:999px;padding:1px 8px}
+.tct tr.tcempty{display:block}.tct tr.tcempty td{padding:16px;text-align:center}
 .tckc{display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
 .tcheat{display:inline-block;font:700 11px var(--sans);padding:1px 7px;border-radius:999px;vertical-align:1px}.tcheat.hot{background:#dc2626;color:#fff}.tcheat.warm{background:#f59e0b;color:#1f1300}
-.tct td.n svg.i{width:13px;height:13px;color:var(--ok)}.tct .tcyes{position:absolute;left:-9999px}
-.tct tr.tcg th{position:static;text-align:left;background:color-mix(in srgb,var(--acc) 12%,var(--card));padding:7px 10px;font:700 12.5px var(--sans);color:var(--ink);border-bottom:1px solid var(--line)}.tct tr.tcg th b{margin-left:8px;font-size:11.5px;color:var(--soft)}
 @media (max-width:640px){.tcfbtn{display:inline-flex;align-items:center;gap:4px}.tcwrap:not(.fopen) .tcfilters{display:none}.tcfl,.tcfl select,.tckind summary{width:100%;max-width:none}.tcfilters>*{flex:1 1 100%}.tckl{width:100%}
-  .tcscroll{max-height:none;overflow:visible;border:0}.tct tbody tr.tcr:nth-of-type(even){background:color-mix(in srgb,var(--ink) 4%,var(--card))}
-  table.tct tr.tcr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:9px 12px;margin:0 0 6px}table.tct tr.tcr td{display:inline-flex;align-items:center;gap:4px;width:auto!important;white-space:nowrap;font-size:12.5px;color:var(--soft)}
-  table.tct tr.tcr td.tc-name{flex:1 1 100%;display:block;white-space:normal;color:var(--ink)}table.tct tr.tcr td.nil{display:none}table.tct tr.tcr td::before{content:none!important}
-  table.tct tr.tcr td.tc-rank::before{content:"#"!important;color:var(--soft);font-size:12px}table.tct tr.tcr td.tc-seen::before{content:"Seen: "!important}
-  table.tct tr.tcg{border:0;padding:6px 2px 2px;margin:4px 0}table.tct tr.tcg th{display:block;background:none;padding:0;border:0}.tct .tcyes{position:static}}
-table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowrap}.tct th .tcs,.ptt th .tcs{all:unset;cursor:pointer;display:block;padding:8px 6px;font:700 12px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.03em}
-.tct th.n .tcs{text-align:right}.tct th .tcs:focus-visible,.ptt th .tcs:focus-visible{outline:2px solid var(--c,#17a9cd)}.tcarr{font-size:10px}
-.tct tbody tr,.ptt tbody tr{cursor:pointer}.tct tbody tr:hover,.ptt tbody tr:hover,.tct tr.on,.ptt tr.on{background:var(--hover,rgba(127,127,127,.09))}.tct td b,.ptt td b{font-weight:700}
+  .tcscroll{max-height:none;overflow:visible;padding:0 6px 6px}.tct tr.tcr{column-gap:10px;padding:11px 12px}.tcl2{white-space:normal}.tct td.tc-phone,.tct td.tc-email{width:18px}}
+table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all:unset;cursor:pointer;display:block;padding:8px 6px;font:700 12px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.03em}
+.ptt th .tcs:focus-visible{outline:2px solid var(--c,#17a9cd)}.tcarr{font-size:10px}
+.ptt tbody tr{cursor:pointer}.ptt tbody tr:hover,.ptt tr.on{background:var(--hover,rgba(127,127,127,.09))}.ptt td b{font-weight:700}
 .ptt td small{display:block;color:var(--soft);font-size:12px}.ptt td .due{display:inline-block;margin:0}.ptt td .avatar,.ptt td .av{vertical-align:middle}
 .tcpage{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap}.tcpage .tcn{margin-right:auto;color:var(--soft);font-size:13px}
 .stiles{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px}
 .stile{flex:1 1 0;min-width:108px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;background:var(--card,transparent);color:inherit;cursor:pointer;text-align:left;font:inherit}
 .stile .stn{display:flex;align-items:center;gap:6px;font:700 12.5px var(--sans);white-space:nowrap}.stile .stn i{width:8px;height:8px;border-radius:50%;background:var(--c)}
 .stile .stc{font:800 22px var(--disp)}.stile .stv{font-size:12px;color:var(--soft);min-height:15px}.stile.on{background:var(--t);border-color:var(--c)}.stile.side{opacity:.85}
-.pickst{margin-top:6px}.ptq{margin:0 0 8px}
+.pickst{margin-top:6px}.lctl .rmlink{margin-left:auto;font-size:13px;color:var(--soft);font-weight:600}.lctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.rmback{margin:0 0 12px;color:var(--soft);font-size:13.5px}.ptq{margin:0 0 8px}
 @media (max-width:640px){
   .stiles{flex-wrap:wrap;overflow:visible}.stile{flex:1 1 calc(50% - 8px);min-width:0}
-  table.tct thead,table.ptt thead{display:none}table.tct,table.tct tbody,table.tct tr,table.tct td,table.ptt,table.ptt tbody,table.ptt tr,table.ptt td{display:block;width:100%}
-  table.tct tr,table.ptt tr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px}table.tct td,table.ptt td{border:0;padding:2px 0;text-align:left!important}
-  table.tct td:not(.tc-name)::before,table.ptt td:not(.pt-name)::before{content:attr(data-l) ': ';color:var(--soft);font-size:12px}table.tct td.tc-name,table.ptt td.pt-name{font-size:15px}
+  table.ptt thead{display:none}table.ptt,table.ptt tbody,table.ptt tr,table.ptt td{display:block;width:100%}
+  table.ptt tr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px}table.ptt td{border:0;padding:2px 0;text-align:left!important}
+  table.ptt td:not(.pt-name)::before{content:attr(data-l) ': ';color:var(--soft);font-size:12px}table.ptt td.pt-name{font-size:15px}
 }
 /* 7 Dec night: the Inbox like Gmail: the folders on the left (icon, name, count; the open one a pill), one line a conversation, an opened
    email REPLACES the list (toolbar, subject, who, words, Reply at the bottom, full width); a phone: the folders as a strip */
@@ -843,6 +859,22 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
 .inchip.claim{background:color-mix(in srgb,#a855f7 26%,transparent)}.gmail .incard2{flex:none;max-width:200px}
 .gmail .inbox2 .inqa{display:none;position:absolute;right:10px;top:5px;padding:0;max-width:none;background:inherit;gap:4px;flex-wrap:nowrap}
 .gmail .inbox2 .inrow:not(.open):hover .inqa,.gmail .inbox2 .inrow:not(.open):focus-within .inqa{display:flex}.gmail .inqa .qa{padding:4px 9px}
+/* Compose and Forward (8 Dec): one full-width view where an email opens */
+.gmail.composing .gmain > :not(.incompose){display:none}
+.cmpbtn{display:inline-flex;align-items:center;gap:10px;border:0;border-radius:16px;padding:12px 20px;margin:0 0 10px;font:750 14.5px var(--sans);background:color-mix(in srgb,var(--acc) 30%,var(--card));color:var(--ink);cursor:pointer;box-shadow:0 1px 3px rgba(0,0,0,.25);min-height:44px}
+.cmpbtn:hover{background:color-mix(in srgb,var(--acc) 42%,var(--card))}.gmail .chips.subchips.inrail button.cmpbtn{width:auto;background:color-mix(in srgb,var(--acc) 30%,var(--card));border-radius:16px;padding:12px 22px;font-weight:750;margin:0 0 10px;box-shadow:0 1px 3px rgba(0,0,0,.25)}.gmail .chips.subchips.inrail button.cmpbtn:hover{background:color-mix(in srgb,var(--acc) 42%,var(--card))}.cmpbtn svg.i{width:18px;height:18px}
+.incompose{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 24px;box-shadow:0 2px 10px rgba(0,0,0,.18);overflow:hidden}
+.incompose .cmphd{display:flex;align-items:center;gap:10px;padding:10px 12px 10px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--ink) 6%,var(--card))}
+.incompose .cmphd h2{font-size:16px;margin:0;flex:1}.incompose .cmphd svg.i{width:18px;height:18px}
+.incompose .cmpf{display:grid;grid-template-columns:72px minmax(0,1fr);align-items:center;gap:6px;border-bottom:1px solid var(--line);padding:0 16px}
+.incompose .cmpf label{font-size:13px;color:var(--soft);font-weight:600}.incompose .cmpfrom{padding:11px 0;font-size:14px}
+.incompose .cmpf input{border:0!important;background:none!important;box-shadow:none!important;padding:11px 0;width:100%;border-radius:0;font-size:14.5px;color:var(--ink);outline:0}
+.incompose .cmpf:focus-within{box-shadow:inset 0 -2px 0 var(--acc)}
+.incompose textarea.cmpbody{display:block;width:100%;box-sizing:border-box;border:0!important;box-shadow:none!important;border-radius:0;background:none;min-height:240px;padding:14px 16px;resize:vertical;font-size:14.5px;line-height:1.5;color:var(--ink);outline:0}
+.incompose .cmphint{padding:4px 16px;font-size:12.5px;color:var(--soft)}.incompose .cmphint:empty{display:none}.incompose .cmpcard.on{color:var(--ink);font-weight:650}
+.cmpq{margin:8px 16px;padding:10px 12px;border-left:3px solid var(--line);white-space:pre-wrap;color:var(--soft);font-size:13.5px;line-height:1.45;max-height:340px;overflow:auto;background:color-mix(in srgb,var(--ink) 3%,transparent);border-radius:0 8px 8px 0}
+.gmail .inrow .cmpq{margin:12px 0}
+.incompose .cmpacts{display:flex;gap:10px;align-items:center;padding:12px 16px 16px}.incompose .cmpacts .btn svg.i{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
 /* reading: the list steps aside and the email takes its place */
 .gmail.reading .inrow:not(.open),.gmail.reading .inlane,.gmail.reading .indonefoot,.gmail.reading .inh3,.gmail.reading .empty{display:none}
 .gmail.reading .inrow.open{border:0;background:none;box-shadow:none}.gmail.reading .inrow.open > .inhd,.gmail.reading .inrow.open > .inqa{display:none}
@@ -906,7 +938,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-07.7';
+  var BUILD = '2026-12-08.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -956,7 +988,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     pen: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/>', trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', out: '<path d="M10 4H5v16h5"/><path d="M15 8l4 4-4 4M19 12H9"/>',
     stop: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
     send: '<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
-    left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', reply: '<path d="M10 7L4 12l6 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/>',
+    left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', reply: '<path d="M10 7L4 12l6 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/>', fwd: '<path d="M14 7l6 5-6 5"/><path d="M20 12H10a6 6 0 0 0-6 6v1"/>',
     undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>', copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/>'
   };
@@ -1396,7 +1428,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     var L = subList(S.tab);
     if (L && S.tab !== 'more' && S.tab !== 'me') {
       var cur = subOf(S.tab);
-      if (!leadsChipsInFilters()) h.appendChild(subChips(S.tab));   /* 30 Nov (P2): on a phone Leads' list chips sit inside Filters (drawLeads puts them there) */
+      if (!leadsChipsInFilters() && !(S.tab === 'leads' && !research())) h.appendChild(subChips(S.tab));   /* 8 Dec (Matthew): no List chips on Leads; Removed is a quiet link (drawLeads) */   /* 30 Nov (P2): on a phone Leads' list chips sit inside Filters (drawLeads puts them there) */
       if (S.tab === 'inbox' && cur === 'mine') {   /* Mine's own lists (the old My leads) */
         var mc = el('div', 'chips subchips mychips'); mc.appendChild(el('span', 'chiplab', 'Mine'));
         MYSUBS.forEach(function (s) { var b = el('button', null, s[1]); b.type = 'button'; b.setAttribute('data-my', s[0]); var n = S.data.myleads && S.data.myleads[s[0]] != null ? +S.data.myleads[s[0]] : null; if (n != null) b.appendChild(el('b', null, String(n)));
@@ -1731,24 +1763,27 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     var lastG = null;
     M.slice(F.p * TC_N, F.p * TC_N + TC_N).forEach(function (r) {
       if (gk) { var g = gk(r); if (g !== lastG) { lastG = g; var gr = el('tr', 'tcg'), gd = el('th'); gd.colSpan = COLS.length; gd.setAttribute('scope', 'colgroup'); gd.appendChild(el('span', null, g)); gd.appendChild(el('b', null, String(gn[g]))); gr.setAttribute('data-group', g); gr.appendChild(gd); body.appendChild(gr); } }
-      var tr = el('tr', 'tcr' + (S.sel === r.id ? ' on' : '')); tr.setAttribute('data-id', r.id); tr.tabIndex = 0; tr.setAttribute('role', 'button');
-      COLS.forEach(function (c) {
-        var td = el('td', 'tc-' + c[0] + (NUM[c[0]] ? ' n' : '')); td.setAttribute('data-l', c[1]); var k = c[0];
-        if (k === 'name') { td.appendChild(el('b', null, r.name)); var h = adHeat(r); if (h) { var hc = el('span', 'tcheat ' + h, h === 'hot' ? 'Hot' : 'Warm'); hc.title = h === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; td.appendChild(hc); } }
-        else if (k === 'kind') { var kv = kindOf(r); if (kv) { var kc = el('span', 'tckc', kv); kc.title = kv; td.appendChild(kc); } else td.textContent = '–'; }
-        else if (k === 'city') td.textContent = cityOf(r) || '–';
-        else if (k === 'dist') { var mi = milesOf(r); td.textContent = mi == null ? '–' : (Math.round(+mi * 10) / 10) + ' mi'; }
-        else if (k === 'seen') td.textContent = seenOf(r) || '–';
-        else if (k === 'phone') { if (hasPhone(r)) { td.appendChild(ic('ph')); td.title = 'Has a phone'; td.appendChild(el('span', 'tcyes', 'Phone')); } else td.textContent = '–'; }
-        else if (k === 'email') { if (hasMail(r)) { td.appendChild(ic('mail')); td.title = 'Has an email'; td.appendChild(el('span', 'tcyes', 'Email')); } else td.textContent = '–'; }
-        else td.textContent = String(X ? r.pri : rank[r.id]);
-        if (td.textContent === '–') td.classList.add('nil'); tr.appendChild(td);
-      });
+      /* 8 Dec: a card a company (line 1: name, Hot or Warm, kind; line 2: distance · city · seen advertising; right: phone, email, rank) */
+      var h = X ? '' : adHeat(r), tr = el('tr', 'tcr' + (h ? ' heat-' + h : '') + (S.sel === r.id ? ' on' : '')); tr.setAttribute('data-id', r.id); tr.tabIndex = 0; tr.setAttribute('role', 'button');
+      var main = el('td', 'tc-main tc-name'), l1 = el('div', 'tcl1'), l2 = el('div', 'tcl2'); main.appendChild(l1); main.appendChild(l2); tr.appendChild(main);
+      l1.appendChild(el('b', null, r.name));
+      if (h) { var hc = el('span', 'tcheat ' + h, h === 'hot' ? 'Hot' : 'Warm'); hc.title = h === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; l1.appendChild(hc); }
+      var kv = kindOf(r); if (kv) { var kc = el('span', 'tc-kind'), kk = el('span', 'tckc', kv); kk.title = kv; kc.appendChild(kk); l1.appendChild(kc); }
+      var mi = milesOf(r), bits = [];
+      if (mi != null) bits.push(['dist', (Math.round(+mi * 10) / 10) + ' mi']);
+      if (cityOf(r)) bits.push(['city', cityOf(r)]);
+      if (!X && seenOf(r)) bits.push(['seen', seenOf(r)]);
+      bits.forEach(function (x, i) { if (i) l2.appendChild(el('span', 'tcsep', '·')); var sp = el('span', 'tc-' + x[0], x[1]); if (x[0] === 'seen') sp.title = 'Seen advertising: ' + x[1]; l2.appendChild(sp); });
+      if (!bits.length) l2.appendChild(el('span', null, 'No distance or city yet'));
+      [['phone', hasPhone(r), 'ph', 'Phone'], ['email', hasMail(r), 'mail', 'Email']].forEach(function (x) {
+        var td = el('td', 'tc-' + x[0]); if (x[1]) { td.appendChild(ic(x[2])); td.title = 'Has ' + (x[0] === 'phone' ? 'a phone' : 'an email'); td.appendChild(el('span', 'tcyes', x[3])); } else { td.classList.add('nil'); td.title = 'No ' + x[0]; td.setAttribute('aria-label', 'No ' + x[0]); }
+        tr.appendChild(td); });
+      var rk = el('td', 'tc-rank', String(X ? r.pri : rank[r.id])); rk.title = X ? 'Priority' : 'Rank on the route'; tr.appendChild(rk);
       var open = function () { if (!S.sel) S.listY = window.scrollY; S.sel = r.id; draw(); };
       tr.addEventListener('click', open); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') open(); });
       body.appendChild(tr);
     });
-    if (!M.length) { var er = el('tr'), ed = el('td', 'empty', tcActive(F) ? 'Nobody here matches these filters.' : 'Everyone has been taken or reached.'); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
+    if (!M.length) { var er = el('tr', 'tcempty'), ed = el('td', 'empty', tcActive(F) ? 'Nobody here matches these filters.' : 'Everyone has been taken or reached.'); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
     var pager = el('div', 'tcpage'); wrap.appendChild(pager);
     pager.appendChild(el('span', 'tcn', M.length ? (F.p * TC_N + 1) + '–' + Math.min(M.length, F.p * TC_N + TC_N) + ' of ' + M.length : '0 of ' + M.length));
     [['prev', '‹ Previous', F.p > 0, -1], ['next', 'Next ›', F.p < pages - 1, 1]].forEach(function (x) { var b = el('button', 'btn ghost small', x[1]); b.type = 'button'; b.setAttribute('data-page', x[0]); b.disabled = !x[2]; b.addEventListener('click', function () { F.p += x[3]; redo('page'); var w = document.querySelector('[data-tc="' + key + '"]'); if (w) w.scrollIntoView({ block: 'start' }); }); pager.appendChild(b); });
@@ -1789,15 +1824,9 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
         var other = isX() ? 'sponsor' : 'expo', sw = S.world; S.world = other; var od = mineRecs().filter(isDue).length; S.world = sw;
         if (od) { var xl = el('p', 'xlink'); xl.appendChild(document.createTextNode((other === 'expo' ? 'Expo leads' : 'Sponsors') + ': ' + plural(od, 'follow-up') + ' of yours due too. ')); var xb = el('button', 'lnk', 'Open ›'); xb.type = 'button'; xb.addEventListener('click', function () { S.world = other; S.sel = null; remember(); bar(); draw(); }); xl.appendChild(xb); left.appendChild(xl); }
       }
-      /* 7 Dec night (Matthew: "put the by person numbers back on home"): two columns again, your own tiles on the left and the team's
-         "<period> by person" (and the admin's email numbers) on the right; To contact runs the full width under both */
-      var hg = el('div', 'hgrid'), colA = el('div', 'homecol'), colB = el('div', 'homecol homeside'); colA.style.minWidth = colB.style.minWidth = '0'; hg.appendChild(colA); hg.appendChild(colB); left.appendChild(hg);
-      var P = PER(), wkT = 0; Object.keys(P.T || {}).forEach(function (n) { if (n !== 'Claude Check') { var a = P.T[n]; wkT += (a.calls || 0) + (a.emails || 0) + (a.texts || 0) + (a.other || 0); } });
-      var wb = tile(colB, { key: 'week', hue: 'green', icon: 'chart', title: P.label + ' by person', n: wkT || null, note: 'from ' + fmtDay(P.from) + ', touches by kind', extra: perSwitch() });
-      weekBars(wb._body, P.T); var twk = el('div', 'tw'); twk.appendChild(teamTable(P.T, true)); wb._body.appendChild(twk);
-      var MN = isAdmin() ? mailNums() : null; if (MN) { var mb = tile(colB,   /* 25 Nov (Matthew): the email numbers are for the admin only */ { key: 'mail', hue: 'cyan', icon: 'mail', title: P.label + ': emails', n: MN.sent || null, note: 'sent from ' + fmtDay(P.from) + ', and what happened to them' });
-        var mtw = el('div', 'tw'); mtw.appendChild(mailTable(MN)); mb._body.appendChild(mtw);
-        mb._body.appendChild(el('div', 'mnote', 'Opens are rough: Apple Mail opens every email it receives, Outlook often blocks the image. Clicks are the reliable number.')); }
+      /* 8 Dec (Matthew): one column of your own tiles; the team's "<period> by person" (and the admin's email numbers) moved under
+         Proposals out as one folded line (below); To contact runs the full width under them */
+      var hg = el('div', 'hgrid hone'), colA = el('div', 'homecol'); colA.style.minWidth = '0'; hg.appendChild(colA); left.appendChild(hg);
       tile(colA, { key: 'due', hue: 'red', icon: 'clock', title: 'Follow-ups due', n: due.length || null, note: due.length ? (late ? late + ' late, late ones first' : 'due today') : '', open: !!late, rows: due.map(function (r) { return rowFor(r, { extra: (r.next.date < today() ? 'Late: ' : 'Today: ') + (r.next.what || 'follow up') + ' · ' + lastLine(r) }); }), empty: 'Nothing due. A follow-up set on a call, email or text shows here on its day.' });
       /* booked from a booking link (2026-11-19): the host sees it here for three days; a general-link booking (no host) shows to admins */
       var LB = upTours().filter(function (t) { return t.src === 'link' && rec(t.lead) && (t.host === me() || (!t.host && S.data.me.role === 'admin')) && Date.now() / 1000 - (t.at || 0) < 3 * 86400; });
@@ -1807,11 +1836,36 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       tile(colA, { key: 'wait', hue: 'pink', icon: 'doc', title: isX() ? 'Quotes out' : 'Proposals out', n: wait.length || null, note: wait.length ? 'longest wait first' : '', rows: wait.map(function (r) {
         var v = valueOf(r); return rowFor(r, { extra: 'Sent ' + relDay(r.stageAt) + (v ? ' · ' + money(v) + (isX() ? '' : ' a year') : '') + ' · ' + lastLine(r) });
       }), empty: isX() ? 'No quotes of yours out.' : 'No proposals of yours out.' });
+      byPersonFold(colA);
       /* 7 Dec night: To contact opens by itself (Matthew: not folded closed) under its own key, full width; closing it is remembered */
       var cw = el('div', 'homewide'); left.appendChild(cw);
       var ft = tile(cw, { key: 'fresh', fk: 'tc', openDef: true, hue: isX() ? 'orange' : 'cyan', icon: 'target', title: 'To contact', n: tcl.length || null, note: tcl.length ? 'nobody owns them yet' : '', cls: 'tctile' });
       if (tcl.length) toContactTable(ft._body, tcl); else ft._body.appendChild(el('div', 'empty', 'Everyone has been taken or reached.'));
     });
+  }
+  /* Home, "This week by person" (8 Dec 2026, Matthew): directly under Proposals out, one line with a chevron, closed until this person opens
+     it; open or closed is kept for them on this device (localStorage peakdesk.bp.<name>, as To contact's filters are). The line names the
+     period (This week / This month); inside: the Week / Month switch, the bars, the table, and the admin's email numbers. */
+  var bpKey = function () { return 'peakdesk.bp.' + me(); };
+  function byPersonFold(into) {
+    var P = PER(), wkT = 0; Object.keys(P.T || {}).forEach(function (n) { if (n !== 'Claude Check') { var a = P.T[n]; wkT += (a.calls || 0) + (a.emails || 0) + (a.texts || 0) + (a.other || 0); } });
+    var open = false; try { open = localStorage.getItem(bpKey()) === '1'; } catch (e) {}
+    var box = el('div', 'bpfold'), hd = el('div', 'bh bph'), body = el('div', 'bpbody'); box.setAttribute('data-blk', 'week'); box.setAttribute('data-fold', 'bp');
+    hd.setAttribute('role', 'button'); hd.tabIndex = 0; var chev = el('span', 'bpchev'); chev.setAttribute('aria-hidden', 'true'); hd.appendChild(chev);
+    hd.appendChild(icBox('chart', 'bi')); hd.appendChild(el('h2', null, P.label + ' by person'));
+    hd.appendChild(el('span', 'bs', (wkT ? wkT + (wkT === 1 ? ' touch' : ' touches') + ' · ' : '') + 'from ' + fmtDay(P.from)));
+    box.appendChild(hd); box.appendChild(body);
+    var sw = el('div', 'bpsw'); sw.appendChild(el('span', null, 'Show')); sw.appendChild(perSwitch()); body.appendChild(sw);
+    weekBars(body, P.T); var twk = el('div', 'tw'); twk.appendChild(teamTable(P.T, true)); body.appendChild(twk);
+    var MN = isAdmin() ? mailNums() : null; if (MN) { var mb = tile(body,   /* 25 Nov (Matthew): the email numbers are for the admin only */ { key: 'mail', hue: 'cyan', icon: 'mail', title: P.label + ': emails', n: MN.sent || null, note: 'sent from ' + fmtDay(P.from) + ', and what happened to them' });
+      var mtw = el('div', 'tw'); mtw.appendChild(mailTable(MN)); mb._body.appendChild(mtw);
+      mb._body.appendChild(el('div', 'mnote', 'Opens are rough: Apple Mail opens every email it receives, Outlook often blocks the image. Clicks are the reliable number.')); }
+    var set = function (v, keep) { open = v; body.hidden = !v; box.classList.toggle('shut', !v); hd.setAttribute('aria-expanded', String(v)); if (!keep) try { localStorage.setItem(bpKey(), v ? '1' : '0'); } catch (e) {} };
+    set(open, true);
+    hd.addEventListener('click', function () { set(!open); });
+    hd.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === hd) { e.preventDefault(); set(!open); } });
+    box._setOpen = function (v) { set(v); }; box._body = body;
+    into.appendChild(box); return box;
   }
   /* each person's touches this week as one bar, a colour a kind (the mockup's "This week by person") */
   function weekBars(into, T) {
@@ -1956,9 +2010,12 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   function drawLeads(sub) {
     if (research()) return drawLeadsAll(sub);
     if (sub === 'removed') return drawRemoved();
+    /* 8 Dec (Matthew: the List chips "don't lead to anything"): Leads always shows every list; a list kept from before (or an old link,
+       #sponsor/leads/new) goes back to All, so nobody is left on a filtered list with no chip to leave it */
+    if (sub !== 'all') { var st0 = S.st[leadsKey(sub)]; if (st0 && st0 !== 'all') S.st[leadsKey('all')] = st0; S.sub[S.world + 'leads'] = 'all'; sub = 'all'; remember(); }
     splitView(function (left) {
       var X = isX(), key = leadsKey(sub), st = leadsSt(sub);
-      var base = leadsScope().filter(function (r) { return X || sub === 'all' || secOf(r) === sub; });
+      var base = leadsScope();
       var c = el('div', 'controls lctl');
       if (S.data.me.leadsAll) {   /* Matthew's own login only (the server says so: me.leadsAll) */
         var g = el('div', 'seg leadswho'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Whose leads');
@@ -1966,6 +2023,10 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
           b.addEventListener('click', function () { try { localStorage.setItem('peakdesk.leadswho', o[0]); } catch (e) {} S.sel = null; bar(); draw(); }); g.appendChild(b); });
         c.appendChild(g);
       }
+      /* Removed (8 Dec): where removed companies are brought back; a quiet link at the end of this row, not a chip */
+      var nRm = (W().removed || []).length;
+      if (nRm) { var rl = el('button', 'lnk rmlink', 'Removed (' + nRm + ')'); rl.type = 'button'; rl.setAttribute('data-act', 'leadsremoved'); rl.title = 'Removed companies: bring one back';
+        rl.addEventListener('click', function () { S.sub[S.world + 'leads'] = 'removed'; S.sel = null; remember(); draw(); window.scrollTo(0, 0); }); c.appendChild(rl); }
       left.appendChild(c);
       /* the stage tiles: one row on a computer, wrapping on a phone; a tap picks the stage, a second tap closes it */
       var tl = el('div', 'stiles'); tl.setAttribute('role', 'group'); tl.setAttribute('aria-label', 'Stages');
@@ -2001,7 +2062,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
         if (F.s === c[0]) b.appendChild(el('span', 'tcarr', F.d > 0 ? ' ▲' : ' ▼')); b.addEventListener('click', function () { if (F.s === c[0]) F.d = -F.d; else { F.s = c[0]; F.d = 1; } paint(); }); h.appendChild(b); hr.appendChild(h); });
       var t = (S.qs[key] || '').trim().toLowerCase(), M = L.filter(function (r) { return !t || hay(r).indexOf(t) >= 0; }), f = V[F.s];
       M.sort(function (a, b) { if (!f) return needsFirst(a, b) * F.d; var x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * F.d || a.name.localeCompare(b.name); });
-      if (!M.length) { var er = el('tr'), ed = el('td', 'empty', t ? 'Nobody here matches “' + t + '”.' : (L.length ? 'Nobody here.' : 'None of yours at this stage yet.')); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
+      if (!M.length) { var er = el('tr', 'tcempty'), ed = el('td', 'empty', t ? 'Nobody here matches “' + t + '”.' : (L.length ? 'Nobody here.' : 'None of yours at this stage yet.')); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
       M.forEach(function (r) {
         var tr = el('tr', 'ptr' + (S.sel === r.id ? ' on' : '') + (isLate(r) ? ' late' : isDue(r) ? ' due' : '')); tr.setAttribute('data-id', r.id); tr.tabIndex = 0; tr.setAttribute('role', 'button');
         var n = el('td', 'pt-name'); n.setAttribute('data-l', 'Name'); n.appendChild(el('b', null, r.name)); var sm = [isX() ? r.cat : r.kind, !isX() && r.list ? LISTNAME[r.list] : ''].filter(Boolean).join(' · '); if (sm) n.appendChild(el('small', null, sm)); tr.appendChild(n);
@@ -2126,6 +2187,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   function drawRemoved() {
     var R = W().removed.slice().sort(function (a, b) { return b.at - a.at; }), list = el('div', 'list');
     if (!R.length) { S.sub[S.world + 'leads'] = 'all'; remember(); return draw(); }
+    if (!research()) { var bk = el('p', 'rmback'), bl = el('button', 'lnk', '‹ Back to Leads'); bl.type = 'button'; bl.setAttribute('data-act', 'leadsback'); bl.addEventListener('click', function () { S.sub[S.world + 'leads'] = 'all'; S.sel = null; remember(); draw(); }); bk.appendChild(bl); bk.appendChild(el('span', null, ' Removed: ' + R.length + (R.length === 1 ? ' company' : ' companies') + '. Bring one back to put it on the desk again.')); main.appendChild(bk); }
     R.forEach(function (x) {
       var r = el('div', 'row'); r.style.cursor = 'default'; r.setAttribute('data-id', x.id); r.appendChild(el('div', 'sc', '–'));
       var nm = el('div', 'nm'); nm.appendChild(el('b', null, x.name)); nm.appendChild(el('small', null, [isX() ? x.cat : LISTNAME[x.list], STN(x.stage), 'removed by ' + whoFull(x.by) + ', ' + ago(x.at)].filter(Boolean).join(' · '))); r.appendChild(nm);
@@ -3207,7 +3269,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     f.appendChild(el('small', null, 'It is yours once added; change the owner on its card.')).style.color = 'var(--soft)';
     var dup = el('div', 'dupbox'); dup.hidden = true; f.insertBefore(dup, b);
     var body = function () { return { name: n.value, kind: k.value, why: w.value, phone: p.value, site: s.value, cname: cn.value, cphone: cp.value, cemail: ce.value, oname: on.value }; };
-    var after = function (j) { b.disabled = false; if (!j || !j.ok) return; if (j.merged) { var o = rec(j.id); if (o) openRec(o); return; } S.tab = 'leads'; S.sub.sponsorleads = 'added'; S.st.sponsorleadsadded = 'all'; S.sel = j.id; remember(); bar(); draw(); if (s.value.trim() && rec(j.id)) lookUp(rec(j.id)); };
+    var after = function (j) { b.disabled = false; if (!j || !j.ok) return; if (j.merged) { var o = rec(j.id); if (o) openRec(o); return; } S.tab = 'leads'; S.sub.sponsorleads = 'all'; S.st.sponsorleadsall = 'all';   /* 8 Dec: Leads has no lists */ S.sel = j.id; remember(); bar(); draw(); if (s.value.trim() && rec(j.id)) lookUp(rec(j.id)); };
     [n, p, s, ce].forEach(function (i) { i.addEventListener('input', function () { liveDupes(dup, body(), after); }); });
     b.addEventListener('click', function () { b.disabled = true; addCompany(body(), null, dup, after); });
     var hd = main.querySelector('.shead'); main.insertBefore(c, hd ? hd.nextSibling : main.firstChild); n.focus();
@@ -3479,7 +3541,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     q.addEventListener('input', paint); paint(); setTimeout(function () { q.focus(); }, 30);
   }
   /* open a company's card on Leads (from a tour, a proposal, the Inbox): its own list, and its stage if one is picked that it is not at */
-  var openRec = function (r) { S.tab = 'leads'; var sb = isX() ? 'all' : (subOf('leads') === 'all' || subOf('leads') === secOf(r) ? subOf('leads') : secOf(r)); if (sb === 'removed') sb = isX() ? 'all' : secOf(r); S.sub[S.world + 'leads'] = sb; var st = leadsSt(sb); if (st !== 'all' && st !== r.stage) S.st[leadsKey(sb)] = 'all'; S.print = null; S.sel = r.id; remember(); bar(); draw(); window.scrollTo(0, 0); };
+  var openRec = function (r) { S.tab = 'leads'; var sb = isX() || !research() ? 'all' : (subOf('leads') === 'all' || subOf('leads') === secOf(r) ? subOf('leads') : secOf(r)); if (sb === 'removed') sb = isX() || !research() ? 'all' : secOf(r);   /* 8 Dec: Leads has no lists but for research */ S.sub[S.world + 'leads'] = sb; var st = leadsSt(sb); if (st !== 'all' && st !== r.stage) S.st[leadsKey(sb)] = 'all'; S.print = null; S.sel = r.id; remember(); bar(); draw(); window.scrollTo(0, 0); };
   /* ---- tour confirmation emails (2026-11-19): OFF until an admin turns them on in More, Settings ---- */
   var TMC = function () { return (S.data && S.data.tourmail) || { on: false }; };
   var tmToast = function (head, j) {
@@ -3753,6 +3815,8 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       var mc = document.querySelector('.shead .mychips'), mb = rail.querySelector('[data-sub="mine"]');
       if (mc && mb) { mc.classList.add('inrailsub'); var lab = mc.querySelector('.chiplab'); if (lab) lab.remove(); mb.parentNode.insertBefore(mc, mb.nextSibling); }
       gm.appendChild(rail);
+      /* Compose (8 Dec): at the top of the folders, Gmail style */
+      if (!readOnly()) { var cb = el('button', 'cmpbtn'); cb.type = 'button'; cb.setAttribute('data-act', 'compose'); cb.appendChild(ic('pen')); cb.appendChild(el('span', 'fn', 'Compose')); cb.addEventListener('click', function () { inComposeView({ mine: subOf('inbox') === 'mine' }); }); rail.insertBefore(cb, rail.firstChild); }
     }
     var col = el('div', 'gmain'); gm.appendChild(col); return col;
   }
@@ -3771,7 +3835,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       if (!j.ok) { list.appendChild(el('div', 'empty', j.error || 'The Inbox did not load.')); return; }
       S.data.inbox = j.counts; inChips(); bar();
       var heads = j.items.filter(function (it) { return it.head !== false; });
-      if (sub === 'sent') { heads.forEach(function (it) { list.appendChild(inRow(it)); }); if (!heads.length && !box.querySelector('.sentrow')) list.appendChild(el('div', 'empty', 'Nothing sent from the desk yet.')); return; }
+      if (sub === 'sent') { composedRows(box, j.composed); heads.forEach(function (it) { list.appendChild(inRow(it)); }); if (!heads.length && !box.querySelector('.sentrow')) list.appendChild(el('div', 'empty', 'Nothing sent from the desk yet.')); return; }
       if (!heads.length) list.appendChild(el('div', 'empty', sub === 'open' ? 'Nothing to answer. New emails to ' + j.mailbox + ' show here within about 5 minutes.' : sub === 'wait' ? 'Nobody to wait on: when someone here answers an email, it moves here until they write back.' : sub === 'done' ? (old ? 'Nothing Done yet.' : 'Nothing Done in the last ' + (j.doneDays || 30) + ' days.') : sub === 'removed' ? 'Nothing in Trash.' : sub === 'taken' ? 'You have not claimed any.' : sub === 'bounces' ? 'No bounces.' : sub === 'expo' ? 'No expo emails.' : 'Nothing under Other.'));
       heads.forEach(function (it) { list.appendChild(inRow(it)); });
       if (sub === 'done') {   /* when Done empties (Matthew: "what's the release time, when do they disappear?") */
@@ -3965,10 +4029,14 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       if (it.sentIn) body.appendChild(el('div', 'innote', it.sentIn.by + ' sent this to ' + (it.sentIn.to ? (it.sentIn.to === me() ? 'you' : it.sentIn.to) : 'the Inbox') + ', ' + when(it.sentIn.at) + (it.sentIn.note ? ': “' + it.sentIn.note + '”' : '.')));
       (it.replies || []).forEach(function (x) { body.appendChild(el('div', x.ok ? 'tmline' : 'tmline bad', (x.ok ? 'Replied by ' : 'Reply not sent, by ') + x.by + ', ' + when(x.at) + (x.ok && x.cc ? ', copying ' + x.cc : '') + (x.ok ? '' : ': ' + x.why))); });
       if (it.answered) body.appendChild(el('div', 'tmline', 'Answered outside the desk by ' + it.answered.by + ', ' + when(it.answered.at)));
+      (it.fwds || []).forEach(function (x) { body.appendChild(el('div', 'tmline infwdline', 'Forwarded by ' + x.by + ' to ' + x.to + ', ' + when(x.at))); });
       if (readOnly()) { body.appendChild(el('div', 'fuhint', 'This account only looks: nothing can be answered or changed from it.')); return; }
       var A = tools._acts, bot = el('div', 'inrbot');
       var oth = it.cat === 'other', mine = it.claim && it.claim.by === me(), theirs = it.claim && !mine;
       var rb = it.rp && it.from && !/^(bounce|Microsoft or system notice|system notice)$/.test(it.why || '') ? botBtn(bot, 'Reply', 'inreply', 'reply', 'btn inrbtn') : null;
+      /* Forward (8 Dec): in the toolbar and beside Reply */
+      var fwdGo = function () { inComposeView({ fwd: it }); };
+      itb(A, 'Forward', 'infwd', 'fwd').addEventListener('click', fwdGo); botBtn(bot, 'Forward', 'infwdb', 'fwd').addEventListener('click', fwdGo);
       var kb = theirs && !isAdmin() ? null : itb(A, mine ? 'Unclaim' : theirs ? 'Take it over' : 'Claim: I’m answering this', 'inclaim', 'user', mine);
       var rel = theirs && isAdmin() ? itb(A, 'Release it', 'inrelease', 'unlock') : null;
       if (theirs && rb && !isAdmin()) { rb.remove(); rb = null; }   /* the claim lock (23 Nov): a seller can't answer someone else's */
@@ -4082,6 +4150,112 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     });
     bd.focus();
   }
+  /* ---- Compose and Forward (8 Dec 2026, Matthew). Compose (top of the folders) and Forward (on an open email) open one full-width view
+     where an email opens: From (Peak Partnerships, as a Reply), To with the desk's card emails as suggestions, Cc, Subject, the message,
+     Send and Discard; a forward has "Fwd: <subject>", an empty To and the email quoted below. Nothing goes until Send is pressed and the
+     question after it answered. To an address on a card: logged on that card as an email from you (the follow-up rules as any email);
+     anywhere else: on no card, kept under Sent. The server does the checks (Don't contact, do-not-email, the claim lock). ---- */
+  var cardMails = function () {
+    var o = [], seen = {};
+    ['sponsor', 'expo'].forEach(function (w) { var D = S.data[w]; if (!D || !D.recs) return; D.recs.forEach(function (r) { if (r.off) return; (r.people || []).forEach(function (p) {
+      var e = String(p.email || '').trim().toLowerCase(); if (!e || seen[e] || p.dnc) return; seen[e] = 1; o.push({ e: e, n: p.name || '', c: r.name, w: w }); }); }); });
+    return o;
+  };
+  var fwdQuote = function (it) {
+    var f = (S.data && S.data.sendFrom) || {}, d = new Date(it.at * 1000);
+    return '---------- Forwarded message ----------\nFrom: ' + (it.name ? it.name + ' <' + it.from + '>' : it.from) + '\nDate: ' + d.toLocaleString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+      + '\nSubject: ' + (it.subject || '') + '\nTo: ' + (f.email || 'partnerships@peakpickleball.us') + '\n\n' + (it.text || '');
+  };
+  function inComposeView(o) {
+    o = o || {}; var gm = document.querySelector('.gmail'); if (!gm) return; var col = gm.querySelector('.gmain'); if (!col) return;
+    var was = col.querySelector('.incompose'); if (was && was._close && !was._close()) return;
+    if (!gm.classList.contains('reading')) S.inY = window.scrollY;
+    [].forEach.call(gm.querySelectorAll('.inrow.open'), function (r) { if (r._shut) r._shut(); });
+    gm.classList.remove('reading'); gm.classList.add('composing');
+    var C = DMC(), mine = C.mine || {}, fw = o.fwd || null, L = cardMails();
+    var v = el('div', 'incompose'); v.setAttribute('data-kind', fw ? 'forward' : 'compose'); col.insertBefore(v, col.firstChild);
+    var hd = el('div', 'cmphd'); hd.appendChild(ic(fw ? 'fwd' : 'pen')); hd.appendChild(el('h2', null, fw ? 'Forward' : 'New email'));
+    var xb = el('button', 'itb'); xb.type = 'button'; xb.title = 'Discard'; xb.setAttribute('aria-label', 'Discard'); xb.setAttribute('data-act', 'cmpx'); xb.appendChild(ic('trash')); hd.appendChild(xb); v.appendChild(hd);
+    var row = function (lab, node) { var r = el('div', 'cmpf'), l = el('label', null, lab); r.appendChild(l); r.appendChild(node); v.appendChild(r); return r; };
+    row('From', el('div', 'cmpfrom', FROML()));
+    var to = el('input'); to.type = 'email'; to.className = 'cmpto'; to.setAttribute('aria-label', 'To'); to.setAttribute('autocomplete', 'off'); to.placeholder = 'Their email, or start typing a name or company';
+    var dlId = 'cmpl' + Date.now(), dl = el('datalist'); dl.id = dlId; to.setAttribute('list', dlId);
+    L.slice(0, 2000).forEach(function (x) { var op = el('option'); op.value = x.e; op.label = (x.n ? x.n + ' · ' : '') + x.c; op.textContent = op.label; dl.appendChild(op); });
+    var tw = el('div', 'cmpto2'); tw.appendChild(to); tw.appendChild(dl); row('To', tw);
+    var cc = el('input'); cc.className = 'cmpcc'; cc.setAttribute('aria-label', 'Cc'); cc.placeholder = 'Optional: more emails, separated by commas'; cc.setAttribute('list', dlId); row('Cc', cc);
+    var sj = el('input'); sj.className = 'cmpsub'; sj.setAttribute('aria-label', 'Subject'); sj.value = fw ? (/^fwd?:/i.test(fw.subject || '') ? fw.subject : 'Fwd: ' + (fw.subject || '')) : ''; row('Subject', sj);
+    var hint = el('div', 'cmphint cmpcard'); v.appendChild(hint);
+    var bd = el('textarea'); bd.className = 'cmpbody'; bd.rows = fw ? 7 : 14; bd.setAttribute('aria-label', 'Message'); bd.placeholder = fw ? 'Add a note (optional)' : 'Write your email.'; v.appendChild(bd);
+    v.appendChild(el('div', 'cmphint', 'Signed: ' + String(mine.sig || me()).split('\n').join(' · ') + (mine.replyto ? ' · their answer goes to ' + mine.replyto : ' · their answer comes back to this Inbox') + '.'));
+    if (fw) {
+      v.appendChild(el('div', 'cmpq', fwdQuote(fw)));
+      if ((fw.files || []).length) v.appendChild(el('div', 'cmphint cmpfiles', 'Not forwarded: ' + fw.files.map(function (f) { return f.n; }).join(', ') + '. The desk sends the words only; the files stay on the email here (download them and send them from Outlook if they need to go).'));
+    }
+    var hit = null;
+    var paint = function () {
+      var e = to.value.trim().toLowerCase(); hit = null; L.forEach(function (x) { if (!hit && x.e === e) hit = x; });
+      hint.textContent = !e ? '' : hit ? 'On ' + hit.c + '’s card (' + (hit.w === 'expo' ? 'Expo leads' : 'Sponsors') + '): it is logged there as an email from you, with the usual follow-up.' : /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e) ? 'On no card: it is not logged on any company. It shows under Sent.' : '';
+      hint.classList.toggle('on', !!hit);
+    };
+    to.addEventListener('input', paint); to.addEventListener('change', paint);
+    var cg = calGuard([sj, bd], v);
+    var acts = el('div', 'cmpacts'), sd = el('button', 'btn', fw ? 'Send forward' : 'Send'), dc = el('button', 'btn ghost', 'Discard'); sd.type = dc.type = 'button';
+    sd.setAttribute('data-act', 'cmpsend'); dc.setAttribute('data-act', 'cmpdiscard'); sd.insertBefore(ic('send'), sd.firstChild); acts.appendChild(sd); acts.appendChild(dc); v.appendChild(acts);
+    if (!C.on) { sd.disabled = true; v.appendChild(el('div', 'cmphint', 'Send turns on once Matthew turns Desk emails on.')); }
+    var typed = function () { return !!(to.value.trim() || cc.value.trim() || bd.value.trim() || (!fw && sj.value.trim())); };
+    var shut = function () { v.remove(); gm.classList.remove('composing'); var y = S.inY || 0; window.scrollTo(0, y); };
+    v._close = function () { if (typed() && !confirm('Discard this email? What you typed is lost.')) return false; shut(); return true; };
+    xb.addEventListener('click', v._close); dc.addEventListener('click', v._close);
+    var send = function (take) {
+      sd.disabled = true;
+      api('inboxcompose', { to: to.value.trim(), cc: cc.value, name: hit ? hit.n : '', subject: sj.value, text: bd.value, fwd: fw ? fw.iid : '', mine: o.mine ? 1 : 0, take: !!take }).then(function (j) {
+        sd.disabled = false;
+        if (j._status === 409 && j.claim) { if (isAdmin() && confirm(j.claim.by + ' is answering this address’s email. Take it over and send? Then only you can answer it.')) send(true); else if (!isAdmin()) toast(j.error); return; }
+        if (!j.ok) { toast(j.error || 'Not sent.'); return; }
+        var off = (j.ccOff || []).map(function (y) { return y.email; }), offT = off.length ? '. Left off: ' + off.join(', ') + ' (may not be emailed)' : '';
+        if (j.state === 'sent' || j.state === 'dup') { shut(); toast((fw ? 'Forwarded to ' : 'Sent to ') + j.to + ((j.cc || []).length ? ', copying ' + j.cc.join(', ') : '') + (j.card ? '. Logged on ' + j.card.name + '’s card' : '') + offT); load(function () { draw(); }, true); }
+        else toast('Not sent: ' + (j.why || 'it did not go') + offT + (j.card ? '. It is on ' + j.card.name + '’s card with Retry.' : '.'));
+      }).catch(function () { sd.disabled = false; toast('No connection. Not sent.'); });
+    };
+    sd.addEventListener('click', function () {
+      var t = to.value.trim(); if (!t) { toast('Who is it to? Type their email.'); to.focus(); return; }
+      if (!sj.value.trim() || (!fw && !bd.value.trim())) { toast('Write the subject and the message first.'); return; }
+      if (cg.stop()) return;
+      if (!confirm((fw ? 'Forward this to ' : 'Send this to ') + t + (cc.value.trim() ? ', copying ' + cc.value.trim() : '') + ' now? It goes as ' + FROML() + ', signed by you' + (hit ? ', and is logged on ' + hit.c + '’s card.' : '.'))) return;
+      send(false);
+    });
+    var y = gm.getBoundingClientRect().top + window.scrollY - barH() - 8; window.scrollTo(0, Math.max(0, y));
+    to.focus();
+  }
+  /* Sent: the composed and forwarded emails on no card (the server keeps them; a card's own are under From the cards) */
+  function composedRows(box, L) {
+    if (!L || !L.length) return;
+    var sec = el('div', 'sentcards cmpsent'); box.insertBefore(sec, box.firstChild); sec.appendChild(el('h3', 'inh3', 'Written here, on no card'));
+    L.forEach(function (m) {
+      var d = el('div', 'inrow sentrow' + (m.ok ? '' : ' bad')); d.setAttribute('data-ref', m.ref);
+      var hd = el('button', 'inhd'); hd.type = 'button'; hd.setAttribute('aria-expanded', 'false');
+      var av = el('span', 'inav', initials(m.name || m.to || '?')); av.setAttribute('aria-hidden', 'true'); hd.appendChild(av);
+      var who = el('span', 'inwho'); who.appendChild(el('b', 'infrom', 'To ' + (m.name || m.to))); hd.appendChild(who);
+      var mid = el('span', 'inmid'), l1 = el('span', 'inl1');
+      l1.appendChild(el('span', 'inchip st-' + (m.ok ? 'sent' : 'bad'), (m.by === me() ? 'You' : first(m.by)) + ' · ' + (m.fwd ? 'forwarded' : 'sent') + (m.ok ? '' : ': did not send' + (m.why ? ', ' + m.why : ''))));
+      l1.appendChild(el('span', 'insub', m.subject || '(no subject)')); if (m.text) l1.appendChild(el('span', 'inpre', ' – ' + String(m.text).replace(/\s+/g, ' ').slice(0, 160)));
+      mid.appendChild(l1); hd.appendChild(mid);
+      var at = el('span', 'inat', relAge(m.at)); at.title = when(m.at); hd.appendChild(at); d.appendChild(hd);
+      var body = el('div', 'inbody'); body.hidden = true; d.appendChild(body);
+      d._shut = function () { body.hidden = true; d.classList.remove('open'); hd.setAttribute('aria-expanded', 'false'); };
+      d._open = function () {
+        inShutOthers(d); body.textContent = ''; body.appendChild(inTools(d));
+        var h = el('div', 'inrhead'); h.appendChild(el('h2', 'insubj', m.subject || '(no subject)'));
+        var ch = el('div', 'inrchips'); ch.appendChild(el('span', 'inchip st-sent', (m.fwd ? 'Forwarded' : 'Sent') + (m.ok ? '' : ': did not send'))); ch.appendChild(el('span', 'inchip', 'On no card')); h.appendChild(ch); body.appendChild(h);
+        body.appendChild(fromLine(m.by, 'to ' + (m.name ? m.name + ' <' + m.to + '>' : m.to) + (m.cc ? ', copying ' + m.cc : ''), m.at));
+        if (m.text) body.appendChild(linkify(m.text, el('div', 'mt intext')));
+        if (m.quote) body.appendChild(el('div', 'cmpq', m.quote));
+        body.hidden = false; d.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); readOn(d);
+      };
+      hd.addEventListener('click', function () { d._open(); });
+      sec.appendChild(d);
+    });
+  }
   /* ---- My leads (2026-11-24, Matthew: "build the my leads section and just make sure responses that are from my emails come there and
      everything else thats related to cai nneka brandon lance go to the inbox ... build in an option for me to send an email to the inbox
      similiar to how i would send them to Jen in sixfold"). Matthew's own login only: the server sends nobody else the tab, its counts, its
@@ -4165,6 +4339,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       }
       (it.replies || []).forEach(function (x) { body.appendChild(el('div', x.ok ? 'tmline' : 'tmline bad', (x.ok ? 'Replied by ' : 'Reply not sent, by ') + x.by + ', ' + when(x.at) + (x.ok && x.cc ? ', copying ' + x.cc : '') + (x.ok ? '' : ': ' + x.why))); });
       if (it.answered) body.appendChild(el('div', 'tmline', 'Answered outside the desk by ' + it.answered.by + ', ' + when(it.answered.at)));
+      (it.fwds || []).forEach(function (x) { body.appendChild(el('div', 'tmline infwdline', 'Forwarded by ' + x.by + ' to ' + x.to + ', ' + when(x.at))); });
       (it.ev || []).forEach(function (e) { body.appendChild(el('div', 'myev', evText(e))); });
       if (sent && it.claim) body.appendChild(el('div', 'myev', it.claim.by + ' is answering it.'));
       var after = function (msg) { if (msg) toast(msg); load(function () { draw(); }, true); };
@@ -4175,6 +4350,8 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
         body.appendChild(acts); body.appendChild(el('div', 'fuhint', 'In the Inbox now: shown here read only. Bring back works while nobody else has replied to it.'));
       } else {
         var rb = it.rp && it.from ? botBtn(acts, 'Reply', 'inreply', 'reply', 'btn inrbtn') : null;
+        var myFwd = function () { inComposeView({ fwd: it, mine: true }); };
+        itb(A, 'Forward', 'infwd', 'fwd').addEventListener('click', myFwd); botBtn(acts, 'Forward', 'infwdb', 'fwd').addEventListener('click', myFwd);
         var db = itb(A, it.box === 'done' ? 'Not done' : 'Done', 'indone', it.box === 'done' ? 'undo' : 'check');
         var bk = it.box === 'wait' ? itb(A, 'Back to To answer', 'inback', 'undo') : null;
         var tb = itb(A, 'Send to the Inbox…', 'mytoin', 'send');
