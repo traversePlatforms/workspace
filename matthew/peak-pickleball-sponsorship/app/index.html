@@ -780,6 +780,25 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   table.tct tr,table.ptt tr{border:1px solid var(--line);border-radius:12px;padding:8px 10px;margin:0 0 8px}table.tct td,table.ptt td{border:0;padding:2px 0;text-align:left!important}
   table.tct td:not(.tc-name)::before,table.ptt td:not(.pt-name)::before{content:attr(data-l) ': ';color:var(--soft);font-size:12px}table.tct td.tc-name,table.ptt td.pt-name{font-size:15px}
 }
+/* 7 Dec 2026: the Inbox like Gmail: folders on the left, the list, the reading pane on the right; a phone: folders as a strip, the list, an open email full screen with Back */
+.gmail .inbackx{display:none;margin:0 0 8px}.gmail .inpane{display:none}.gmail .inpanehint{color:var(--soft);font-size:14px;margin:40px 20px;text-align:center}
+.gmail .chips.subchips.inrail{margin:0 0 10px}.gmail .inh3{font-size:13px;color:var(--soft);margin:14px 0 6px;font-weight:650}
+@media (min-width:900px){
+  .gmail{display:grid;grid-template-columns:190px minmax(0,1fr) minmax(0,1.15fr);gap:16px;align-items:start}
+  .gmail .chips.subchips.inrail{display:flex;flex-direction:column;flex-wrap:nowrap;overflow:visible;gap:2px;margin:0;padding:0;position:sticky;top:12px}
+  .gmail .chips.subchips.inrail button{justify-content:space-between;width:100%;border-radius:0 999px 999px 0;text-align:left;display:flex;align-items:center}
+  .gmail .inpane{display:block;position:sticky;top:12px;height:calc(100vh - 24px);border:1px dashed var(--line);border-radius:12px}
+  .gmail .inrow.open > .inbody:not([hidden]){position:fixed;z-index:30;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.16);box-sizing:border-box}
+}
+@media (max-width:899.98px){
+  .gmail .inrow.open > .inbody:not([hidden]){position:fixed;inset:0;z-index:80;overflow:auto;background:var(--card);padding:14px 16px 40px;border:0}
+  .gmail .inbackx{display:inline-flex}
+}
+/* 7 Dec 2026: See through their eyes */
+.vabar{position:sticky;top:0;z-index:90;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:8px 16px;background:#7c3aed;color:#fff;font-size:14px}
+.vabar .vamode{opacity:.9;font-size:13px}.vabar .btn{color:#fff;border-color:rgba(255,255,255,.6)}.vabar .btn[aria-pressed="true"]{background:#fff;color:#5b21b6}
+.vapick{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:60px 14px;overflow:auto}
+.vapick .card{max-width:460px;width:100%}.vapick .valist{display:flex;flex-direction:column;gap:4px;margin:10px 0}.vapick .mitem{text-align:left}
 </style>
 </head>
 <body>
@@ -797,7 +816,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-07.5';
+  var BUILD = '2026-12-07.6';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -864,8 +883,16 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   var normSite = function (s) { var h = String(s || '').toLowerCase().trim().replace(/^[a-z]+:\/\//, '').replace(/^www\./, '').split('?')[0].split('/')[0]; return !h || SHARED.indexOf(h) >= 0 || h.indexOf('.') < 0 ? '' : h; };
   var d10 = function (p) { var d = String(p || '').replace(/\D/g, ''); if (d.length === 11 && d[0] === '1') d = d.slice(1); return d.length === 10 ? d : ''; };
 
+  /* See through their eyes (7 Dec 2026, Matthew only): the person picked is kept in this tab (sessionStorage) and every call says so
+     (X-View-As); the server answers as them only on Matthew's own sign-in. Look only: their screens, no changes. Make changes: what he
+     does goes without the header, so it is done as Matthew himself, while the screens stay theirs. */
+  var VA_READ = { data: 1, tourpreview: 1, dmpreview: 1, eodpreview: 1, numbers: 1 };
+  var vaAs = function () { try { return sessionStorage.getItem('peakdesk.viewas') || ''; } catch (e) { return ''; } };
+  var vaWrite = function () { try { return sessionStorage.getItem('peakdesk.vawrite') === '1'; } catch (e) { return false; } };
   function api(action, body, keep) {   /* keep: the request carries on while the phone opens its text or mail app */
-    return fetch(API + '?action=' + action, { method: body ? 'POST' : 'GET', credentials: 'same-origin', keepalive: !!keep, headers: body ? { 'Content-Type': 'application/json', 'X-Desk': '1' } : {}, body: body ? JSON.stringify(body) : undefined })
+    var H = body ? { 'Content-Type': 'application/json', 'X-Desk': '1' } : {}, va = vaAs(), act = String(action).split('&')[0];
+    if (va && act !== 'signout' && act !== 'viewaslist' && (!body || VA_READ[act] || !vaWrite())) H['X-View-As'] = va;
+    return fetch(API + '?action=' + action, { method: body ? 'POST' : 'GET', credentials: 'same-origin', keepalive: !!keep, headers: H, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); });
   }
   var tT; function toast(t, label, fn) {
@@ -988,7 +1015,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   $('propbtn').addEventListener('click', function () { propStart(); });   /* 30 Nov late: Make a proposal from the top */
   $('proplist').addEventListener('click', function () { goProps(); });
   $('whobtn').addEventListener('click', function () { if (!S.data) return; S.moreMenu = true; go('me'); });   /* Your profile (2 Dec) */
-  $('signout').addEventListener('click', function () { foldFlush(); seedDrop(); api('signout', {}).then(function () { S.data = null; if (window.JVChat) JVChat.unmount(); signin(); }); });
+  $('signout').addEventListener('click', function () { foldFlush(); seedDrop(); try { sessionStorage.removeItem('peakdesk.viewas'); sessionStorage.removeItem('peakdesk.vawrite'); } catch (e) {} api('signout', {}).then(function () { S.data = null; if (window.JVChat) JVChat.unmount(); signin(); }); });
   $('brandMk').innerHTML = MARK;   /* fixed markup */
   /* 5 Dec: the Peak logo up top opens the home screen (every Peak app the person may use) */
   $('brandHome').addEventListener('click', function () { location.href = 'home/'; });
@@ -1076,7 +1103,9 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   var ME_SUBS = { cal: 1, mine: 1, look: 1, hiring: 1, scripts: 1, ref: 1, training: 1 };
   var MYSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['sent', 'Sent to the Inbox']];
   var MYDESC = 'Mine: replies to your own emails (the Peak email blasts and the desk emails you sent yourself), for you alone: nobody else on the desk sees them, here, in the Inbox or on a card. Each one says which email it answered and when that went. Reply goes from Peak Partnerships in the same thread. Outcome is your dated record of how it stands. Send to the Inbox hands one to the team (one person, or anyone), with a note; later emails in that thread go there too, and Bring back returns it while nobody has replied to it.';
-  var INSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['other', 'Other'], ['removed', 'Removed'], ['mine', 'Mine']];
+  /* 7 Dec 2026 (Matthew: "Inbox like Gmail"): the folders down the left. Inbox is the shared one to answer, as before; Sent, Waiting on a
+     reply, Taken by me, Done, Other, Bounces, Expo, Trash (the old Removed), and Mine (Matthew's own) */
+  var INSUBS = [['open', 'Inbox'], ['sent', 'Sent'], ['wait', 'Waiting on a reply'], ['taken', 'Taken by me'], ['done', 'Done'], ['other', 'Other'], ['bounces', 'Bounces'], ['expo', 'Expo'], ['removed', 'Trash'], ['mine', 'Mine']];
   var SUBS = {
     sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['ads', 'Local advertisers'], ['added', 'Added'], ['removed', 'Removed']],
       more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['training', 'Training'], ['dealset', 'Proposals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
@@ -1090,12 +1119,12 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   var DESC = {
     sponsor: { inbox: INDESC,
       today: 'Your own: the next company to reach, your follow-ups due, your tours coming up, your proposals out, then Hot (local advertisers nobody owns) and To contact (the companies nobody owns yet, as a table: sort by a column, search, 25 a page). Log a touch on one and it becomes yours, in your Leads.',
-      leads: 'Every company on the desk. Search, pick a stage (To contact to Signed) or a list (the researched new leads, Peak’s own sponsors, local businesses, the ones added on the desk). List or Board. Proposal sent and Signed show the proposals and the signed sponsors.',
+      leads: 'Your own companies (the ones you own or have logged a call, email or visit on), as a row of stages. Pick a stage to see its list; a company opens beside it. Proposal sent and Signed show the proposals and the signed sponsors. New companies to reach are on Home, under To contact.',
       tours: 'Tours at Peak, a week at a time. Tap a tour to move it, cancel it, add it to your calendar or say how it went. Companies at Meeting / tour booked with no time yet are under No date yet.',
       more: 'The report, profit and loss, packages, what Peak offers sponsors, your calendar link and the look.' },
     expo: { inbox: INDESC,
       today: 'Your own expo leads: the next one to reach, your follow-ups due, your tours coming up, your quotes out, then To contact (the ones nobody owns yet, as a table). Kept apart from the sponsors: nothing here counts there.',
-      leads: 'Organisations that run expos, shows and fairs and could rent Peak as their venue. Search, pick a stage (To contact to Booked), List or Board. Quote sent and Booked show the quotes and events booked.',
+      leads: 'Your own expo leads (organisations that run expos, shows and fairs and could rent Peak), as a row of stages. Pick a stage to see its list; one opens beside it. Quote sent and Booked show the quotes and events booked.',
       tours: 'Tours of Peak for organisers, a week at a time. Tap a tour to move it, cancel it, add it to your calendar or say how it went.',
       more: 'A report on the expo leads, the questions for Peak and the competing venues, your calendar link and the look.' }
   };
@@ -1116,7 +1145,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     if (t === 'more' && !moreOn()) return [];   /* 2 Dec: More is Matthew's alone */
     if (L && t === 'me') return L.filter(function (x) { return x[0] === 'look' || (x[0] === 'scripts' ? outreach() : x[0] === 'hiring' ? hrOk() : x[0] === 'training' ? (!research() || outreach()) : !research()); });   /* 7 Dec: Training for every sign-in but research-only */
     if (L && t === 'inbox' && !myOn()) L = L.filter(function (x) { return x[0] !== 'mine'; });   /* Mine (the old My leads): Matthew's own login only */
-    if (L && t === 'inbox' && expoOnly()) L = L.filter(function (x) { return x[0] !== 'other'; });   /* 4 Dec: the expo-only Inbox has its expo leads' emails only, never Other */
+    if (L && t === 'inbox' && expoOnly()) L = L.filter(function (x) { return x[0] !== 'other' && x[0] !== 'expo'; });   /* 4 Dec: the expo-only Inbox has its expo leads' emails only, never Other */
     if (L && research()) return L.filter(function (x) { return t === 'more' ? x[0] === 'look' || (x[0] === 'scripts' && outreach()) || (x[0] === 'training' && outreach()) : x[0] !== 'removed'; });
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'scripts' || !!(S.data && S.data.otpl); });   /* Outreach scripts: Matthew's login only */
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'mybook' || !!(S.data && S.data.mybook); });
@@ -1186,8 +1215,35 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     if (L[1] === 'more' && L[2]) S.moreMenu = false;
     if ((L[1] === 'more' && S.data && !moreOn()) || L[1] === 'me') { S.tab = 'me'; if (L[2] && ME_SUBS[L[2]]) { S.sub[S.world + 'me'] = L[2]; S.moreMenu = false; } else S.moreMenu = true; }   /* 2 Dec: an old More address (an alert, Hiring) opens Your profile */
   }
+  /* the bar on every screen while seeing someone's desk: Seeing <name>'s desk, Make changes, Switch, Back to mine */
+  var realMe = function () { return S.data && S.data.me ? S.data.me.viewer || S.data.me.name : ''; };
+  var vaOk = function () { return realMe() === 'Matthew Sharpe'; };
+  function vaSet(name) { try { if (name) sessionStorage.setItem('peakdesk.viewas', name); else { sessionStorage.removeItem('peakdesk.viewas'); sessionStorage.removeItem('peakdesk.vawrite'); } } catch (e) {} S.sel = null; S.tab = 'today'; location.hash = ''; location.reload(); }
+  function vaBar() {
+    var b = $('vabar'); if (!b) { b = el('div', 'vabar'); b.id = 'vabar'; b.hidden = true; document.body.insertBefore(b, document.body.firstChild); }
+    var on = !!(S.data && S.data.me && S.data.me.viewer); b.hidden = !on; document.documentElement.classList.toggle('viewing', on); if (!on) return;
+    b.textContent = ''; b.appendChild(el('b', 'vaname', 'Seeing ' + S.data.me.name + '’s desk'));
+    b.appendChild(el('span', 'vamode', vaWrite() ? 'Make changes is on: what you do is done as you (Matthew)' : 'Look only'));
+    var mk = el('button', 'btn small' + (vaWrite() ? '' : ' ghost'), vaWrite() ? 'Make changes: on' : 'Make changes'); mk.type = 'button'; mk.setAttribute('data-act', 'vawrite'); mk.setAttribute('aria-pressed', String(vaWrite()));
+    mk.addEventListener('click', function () { try { if (vaWrite()) sessionStorage.removeItem('peakdesk.vawrite'); else sessionStorage.setItem('peakdesk.vawrite', '1'); } catch (e) {} vaBar(); }); b.appendChild(mk);
+    var sw = el('button', 'btn small ghost', 'Switch'); sw.type = 'button'; sw.setAttribute('data-act', 'vaswitch'); sw.addEventListener('click', vaPick); b.appendChild(sw);
+    var bk = el('button', 'btn small ghost', 'Back to mine'); bk.type = 'button'; bk.setAttribute('data-act', 'vaback'); bk.addEventListener('click', function () { vaSet(''); }); b.appendChild(bk);
+  }
+  function vaPick() {
+    var o = $('vapick'); if (o) o.remove(); o = el('div', 'vapick'); o.id = 'vapick'; var c = el('div', 'card'); o.appendChild(c);
+    c.appendChild(el('h3', null, 'See through their eyes')); c.appendChild(el('p', 'soft', 'Pick a person: the desk shows what they see. Look only, unless you turn on Make changes (then what you do is done as you).'));
+    var L = el('div', 'valist'); c.appendChild(L); L.appendChild(el('div', 'soft', 'Loading…'));
+    var x = el('button', 'btn ghost small', 'Close'); x.type = 'button'; x.addEventListener('click', function () { o.remove(); }); c.appendChild(x);
+    o.addEventListener('click', function (e) { if (e.target === o) o.remove(); });
+    document.body.appendChild(o);
+    api('viewaslist').then(function (j) {
+      L.textContent = ''; if (!j.ok) { L.appendChild(el('div', 'warnline', j.error || 'It did not load.')); return; }
+      j.people.forEach(function (p) { var b = el('button', 'mitem'); b.type = 'button'; b.setAttribute('data-va', p.name); b.appendChild(el('b', null, p.name)); b.appendChild(el('small', null, ' ' + p.role)); if (p.name === vaAs()) b.setAttribute('aria-pressed', 'true');
+        b.addEventListener('click', function () { vaSet(p.name); }); L.appendChild(b); });
+    });
+  }
   function draw() {
-    main.textContent = ''; document.documentElement.classList.remove('lock');
+    main.textContent = ''; document.documentElement.classList.remove('lock'); vaBar();
     if (S.print && S.print.kind === 'report' && !isAdmin()) S.print = null;   /* the report: admins only (2026-11-20) */
     if (S.print) return S.print.kind === 'proposal' ? printProposal(S.print.pid) : S.print.kind === 'deal' || S.print.kind === 'dealcopy' ? printDeal(S.print.did, S.print.kind === 'dealcopy') : printReport();
     if (S.plist && !S.sel) { if (propOk()) return drawProps2(); S.plist = false; remember(); }   /* the Proposals page (30 Nov late) */
@@ -1351,7 +1407,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   var FOLD = {}, foldQ = {}, foldT = null;
   var foldMap = function () { return FOLD; };
   var foldGet = function (k) { return FOLD[k] == null ? false : !!FOLD[k]; };
-  function foldFlush() { var q = foldQ; foldQ = {}; clearTimeout(foldT); foldT = null; if (!Object.keys(q).length || !S.data) return; api('folds', { set: q }, true).catch(function () {}); }
+  function foldFlush() { var q = foldQ; foldQ = {}; clearTimeout(foldT); foldT = null; if (!Object.keys(q).length || !S.data || vaAs()) return; api('folds', { set: q }, true).catch(function () {}); }
   var foldSet = function (k, v) { FOLD[k] = v ? 1 : 0; foldQ[k] = v ? 1 : 0; clearTimeout(foldT); foldT = setTimeout(foldFlush, 700); };
   window.addEventListener('pagehide', foldFlush); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') foldFlush(); });
   /* box: the tile; head: its head (stays shown); body: what folds away. key: what it is remembered by */
@@ -1735,7 +1791,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   function pipeTable(into, L, key) {
     S.pt = S.pt || {}; var F = S.pt[key] || (S.pt[key] = { s: 'need', d: 1 });
     var wrap = el('div', 'ptwrap'); into.appendChild(wrap);
-    var q = el('input', 'search ptq'); q.type = 'search'; q.placeholder = 'Search ' + plural(L.length, 'company'); q.setAttribute('aria-label', 'Search this stage'); q.value = S.qs[key] || ''; wrap.appendChild(q);
+    var q = el('input', 'search ptq'); q.type = 'search'; q.placeholder = 'Search ' + L.length + (L.length === 1 ? ' company' : ' companies'); q.setAttribute('aria-label', 'Search this stage'); q.value = S.qs[key] || ''; wrap.appendChild(q);
     var COLS = [['name', 'Name'], ['owner', 'Owner'], ['last', 'Last touch'], ['fu', 'Follow-up'], ['value', 'Value']];
     var tb = el('table', 'tb ptt'), th = el('thead'), hr = el('tr'), body = el('tbody'); th.appendChild(hr); tb.appendChild(th); tb.appendChild(body);
     var V = { name: function (r) { return r.name.toLowerCase(); }, owner: function (r) { return (ownOpen(r.owner) ? '~' : r.owner).toLowerCase(); }, last: function (r) { return -(r.last ? r.last.when : 0); },
@@ -1746,7 +1802,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
         if (F.s === c[0]) b.appendChild(el('span', 'tcarr', F.d > 0 ? ' ▲' : ' ▼')); b.addEventListener('click', function () { if (F.s === c[0]) F.d = -F.d; else { F.s = c[0]; F.d = 1; } paint(); }); h.appendChild(b); hr.appendChild(h); });
       var t = (S.qs[key] || '').trim().toLowerCase(), M = L.filter(function (r) { return !t || hay(r).indexOf(t) >= 0; }), f = V[F.s];
       M.sort(function (a, b) { if (!f) return needsFirst(a, b) * F.d; var x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * F.d || a.name.localeCompare(b.name); });
-      if (!M.length) { var er = el('tr'), ed = el('td', 'empty', t ? 'Nobody here matches “' + t + '”.' : 'Nobody at ' + STN(L[0] ? L[0].stage : '') + '.'); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
+      if (!M.length) { var er = el('tr'), ed = el('td', 'empty', t ? 'Nobody here matches “' + t + '”.' : (L.length ? 'Nobody here.' : 'None of yours at this stage yet.')); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
       M.forEach(function (r) {
         var tr = el('tr', 'ptr' + (S.sel === r.id ? ' on' : '') + (isLate(r) ? ' late' : isDue(r) ? ' due' : '')); tr.setAttribute('data-id', r.id); tr.tabIndex = 0; tr.setAttribute('role', 'button');
         var n = el('td', 'pt-name'); n.setAttribute('data-l', 'Name'); n.appendChild(el('b', null, r.name)); var sm = [isX() ? r.cat : r.kind, !isX() && r.list ? LISTNAME[r.list] : ''].filter(Boolean).join(' · '); if (sm) n.appendChild(el('small', null, sm)); tr.appendChild(n);
@@ -3473,13 +3529,24 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     wait: 'We answered: from the desk, by email from a Peak address (a Reply all counts), or marked answered. When they write back it comes to To answer; after 14 days with no answer it moves to Done.',
     done: 'Pressed Done, or no answer in 14 days. Done shows the last 30 days; older ones are kept (Show older). Nothing is ever deleted.',
     other: 'Notices, out-of-office replies, calendar answers, and emails from Peak’s own team that answer nobody here. Undeliverable notices are checked by themselves: the address shows Bounced on its card, is never emailed again, and the notice goes to Removed.',
-    removed: 'Taken off Other by a person. Kept: Put back returns one to Other. Bounce notices the bounce check takes off are not listed: the bounce is on the company’s card and the address is on the do-not-email list.' };
+    removed: 'Trash: taken off Other by a person. Kept: Put back returns one to Other. Bounce notices the bounce check takes off are under Bounces: the bounce is on the company’s card and the address is on the do-not-email list.',
+    sent: 'Sent: every email sent from the desk, newest first: from the cards you can see (replies too) and the answers to emails on no card.',
+    taken: 'Taken by me: the ones you claimed, still to answer or waiting on a reply.',
+    bounces: 'Bounces: the undeliverable notices. The bounce check puts each address it names on the company’s card as Bounced and on the do-not-email list.',
+    expo: 'Expo: emails on an Expo lead’s card or in an expo conversation.' };
   var relAge = function (ts) { var n = Date.now() / 1000 - ts; return n < 3600 ? Math.max(1, Math.round(n / 60)) + 'm' : n < 86400 ? Math.round(n / 3600) + 'h' : n < 7 * 86400 ? Math.round(n / 86400) + 'd' : ago(ts); };
   function drawInbox(sub) {
     if (sub === 'mine') return drawMyLeads(mySub());   /* Mine: the old My leads, Matthew's own login only (subList) */
-    var box = el('div', 'inbox inbox2'); box.setAttribute('data-lane', sub); main.appendChild(box);
+    /* 7 Dec (Gmail): the folders on the left (the chips moved out of the header), the list, and the reading pane on the right: an opened
+       email shows in the pane (it stays in its row, so every button works as before). On a phone: the folders as a strip, the list, and
+       an opened email full screen with Back. */
+    var gm = el('div', 'gmail'); main.appendChild(gm);
+    var rail = document.querySelector('.shead .subchips:not(.mychips)'); if (rail) { rail.classList.add('inrail'); gm.appendChild(rail); }
+    var box = el('div', 'inbox inbox2'); box.setAttribute('data-lane', sub); gm.appendChild(box);
+    var pane = el('div', 'inpane'); pane.appendChild(el('p', 'inpanehint', 'Pick an email to read it here.')); gm.appendChild(pane);
     if (INLANE[sub]) box.appendChild(el('p', 'inlane', INLANE[sub]));
     var list = el('div', 'inlist'); box.appendChild(list); list.appendChild(el('div', 'empty', 'Loading the Inbox…'));
+    if (sub === 'sent') sentCards(box);
     var old = sub === 'done' && !!S.inOld;
     api('inbox&f=' + encodeURIComponent(sub) + (old ? '&old=1' : '')).then(function (j) {
       if (S.tab !== 'inbox' || !box.isConnected) return;
@@ -3488,7 +3555,8 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       if (!j.ok) { list.appendChild(el('div', 'empty', j.error || 'The Inbox did not load.')); return; }
       S.data.inbox = j.counts; inChips(); bar();
       var heads = j.items.filter(function (it) { return it.head !== false; });
-      if (!heads.length) list.appendChild(el('div', 'empty', sub === 'open' ? 'Nothing to answer. New emails to ' + j.mailbox + ' show here within about 5 minutes.' : sub === 'wait' ? 'Nobody to wait on: when someone here answers an email, it moves here until they write back.' : sub === 'done' ? (old ? 'Nothing Done yet.' : 'Nothing Done in the last ' + (j.doneDays || 30) + ' days.') : sub === 'removed' ? 'Nothing removed.' : 'Nothing under Other.'));
+      if (sub === 'sent') { heads.forEach(function (it) { list.appendChild(inRow(it)); }); if (!heads.length && !box.querySelector('.sentrow')) list.appendChild(el('div', 'empty', 'Nothing sent from the desk yet.')); return; }
+      if (!heads.length) list.appendChild(el('div', 'empty', sub === 'open' ? 'Nothing to answer. New emails to ' + j.mailbox + ' show here within about 5 minutes.' : sub === 'wait' ? 'Nobody to wait on: when someone here answers an email, it moves here until they write back.' : sub === 'done' ? (old ? 'Nothing Done yet.' : 'Nothing Done in the last ' + (j.doneDays || 30) + ' days.') : sub === 'removed' ? 'Nothing in Trash.' : sub === 'taken' ? 'You have not claimed any.' : sub === 'bounces' ? 'No bounces.' : sub === 'expo' ? 'No expo emails.' : 'Nothing under Other.'));
       heads.forEach(function (it) { list.appendChild(inRow(it)); });
       if (sub === 'done') {   /* when Done empties (Matthew: "what's the release time, when do they disappear?") */
         var dn = el('div', 'indonefoot'), nOld = +j.counts.doneOld || 0;
@@ -3501,7 +3569,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
         if (hit && hit._open) hit._open(); }
     }).catch(function () { list.textContent = ''; list.appendChild(el('div', 'empty', 'No connection. Try again when you have signal.')); });
   }
-  function inChips() { var n = S.data.inbox || {}; [].forEach.call(document.querySelectorAll('.shead .subchips button'), function (b) { var k = b.getAttribute('data-sub'), t = b.querySelector('b'); if (t && n[k] != null) t.textContent = String(n[k]); }); }
+  function inChips() { var n = S.data.inbox || {}; [].forEach.call(document.querySelectorAll('.subchips:not(.mychips) button[data-sub]'), function (b) { var k = b.getAttribute('data-sub'), t = b.querySelector('b'); if (t && n[k] != null) t.textContent = String(n[k]); }); }
   /* where a conversation stands, in a few words */
   function inStatus(it, lo) {
     var by = function (x) { return x.who === me() ? 'you' : first(x.who); };
@@ -3557,15 +3625,65 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       d.appendChild(qa);
     }
     d.appendChild(body);
-    var open = function (then) { body.hidden = false; d.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); inOpen(it, body, d, then); };
-    hd.addEventListener('click', function () { if (!body.hidden) { body.hidden = true; d.classList.remove('open'); hd.setAttribute('aria-expanded', 'false'); return; } open(); });
+    var shut = function () { body.hidden = true; d.classList.remove('open'); hd.setAttribute('aria-expanded', 'false'); body.removeAttribute('style'); };
+    d._shut = shut;
+    /* 7 Dec (Gmail): one email open at a time, in the reading pane (a phone: full screen, Back returns to the list) */
+    var open = function (then) {
+      [].forEach.call(document.querySelectorAll('.gmail .inrow.open'), function (o) { if (o !== d && o._shut) o._shut(); });
+      body.hidden = false; d.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); inOpen(it, body, d, then); paneFit();
+    };
+    hd.addEventListener('click', function () { if (!body.hidden) { shut(); return; } open(); });
     d._open = function (then) { if (body.hidden || then) open(then); setTimeout(function () { d.scrollIntoView({ block: 'start' }); }, 50); };
     return d;
   }
+  /* Sent (7 Dec): every desk email on the cards this person can see (both worlds the page has; the expo account has expo only, and
+     Matthew's private ones are already off the cards for everyone else), newest first, at most 150; plus (from the server) the answers to
+     emails on no card. Opening one shows what went, in the pane. */
+  function sentCards(box) {
+    var L = [];
+    ['sponsor', 'expo'].forEach(function (w) { var D = S.data[w]; if (!D || !D.recs) return; D.recs.forEach(function (r) { (r.dmails || []).forEach(function (m) { L.push({ w: w, r: r, m: m, at: +(m.sentAt || m.at || 0) }); }); }); });
+    L.sort(function (a, b) { return b.at - a.at; }); L = L.slice(0, 150);
+    var sec = el('div', 'sentcards'); box.appendChild(sec);
+    if (!L.length) return;
+    sec.appendChild(el('h3', 'inh3', 'From the cards'));
+    L.forEach(function (x) {
+      var m = x.m, d = el('div', 'inrow sentrow' + (m.state === 'failed' ? ' bad' : '')); d.setAttribute('data-ref', m.ref || ''); d.setAttribute('data-id', x.r.id);
+      var hd = el('button', 'inhd'); hd.type = 'button'; hd.setAttribute('aria-expanded', 'false');
+      var av = el('span', 'inav', initials(m.name || m.to || '?')); av.setAttribute('aria-hidden', 'true'); hd.appendChild(av);
+      var mid = el('span', 'inmid'), l1 = el('span', 'inl1'); l1.appendChild(el('b', 'infrom', 'To ' + (m.name || m.to || '')));
+      l1.appendChild(el('span', 'incard2', x.r.name)); var at = el('span', 'inat', relAge(x.at)); at.title = when(x.at); l1.appendChild(at); mid.appendChild(l1);
+      mid.appendChild(el('span', 'insub', (m.re ? 'Re: ' : '') + (m.subject || '(no subject)')));
+      mid.appendChild(el('span', 'instat', (m.by === me() ? 'You' : first(m.by || '')) + ' · ' + (m.state === 'sent' ? 'sent' : m.state === 'failed' ? 'did not send' + (m.why ? ': ' + m.why : '') : 'sending')));
+      hd.appendChild(mid); d.appendChild(hd);
+      var body = el('div', 'inbody'); body.hidden = true; d.appendChild(body);
+      d._shut = function () { body.hidden = true; d.classList.remove('open'); hd.setAttribute('aria-expanded', 'false'); body.removeAttribute('style'); };
+      hd.addEventListener('click', function () {
+        if (!body.hidden) return d._shut();
+        [].forEach.call(document.querySelectorAll('.gmail .inrow.open'), function (o) { if (o !== d && o._shut) o._shut(); });
+        body.textContent = ''; body.appendChild(inBackBtn(d));
+        body.appendChild(el('div', 'inmeta', 'To ' + (m.name ? m.name + ' <' + m.to + '>' : m.to) + ' · from ' + (m.by || '') + ' · ' + when(x.at)));
+        body.appendChild(el('b', 'insub', m.subject || ''));
+        body.appendChild(m.text ? linkify(m.text, el('div', 'mt intext')) : el('div', 'mt intext soft', '(the words are on the card)'));
+        var ob = el('button', 'lnk', 'Open ' + x.r.name + ' ›'); ob.type = 'button'; ob.setAttribute('data-act', 'incard');
+        ob.addEventListener('click', function () { if (S.world !== x.w) { S.world = x.w; bar(); } var r = rec(x.r.id); if (r) openRec(r); });
+        body.appendChild(ob);
+        body.hidden = false; d.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); paneFit();
+      });
+      sec.appendChild(d);
+    });
+  }
+  /* the reading pane (7 Dec): the open email sits over the pane's place on a computer; on a phone it fills the screen */
+  function paneFit() {
+    var b = document.querySelector('.gmail .inrow.open > .inbody'), p = document.querySelector('.gmail .inpane');
+    if (!b) return; if (!p || !window.matchMedia('(min-width: 900px)').matches) { b.style.left = b.style.top = b.style.width = b.style.height = ''; return; }
+    var r = p.getBoundingClientRect(); b.style.left = r.left + 'px'; b.style.top = Math.max(0, r.top) + 'px'; b.style.width = r.width + 'px'; b.style.height = Math.max(200, Math.min(r.bottom, window.innerHeight) - Math.max(0, r.top)) + 'px';
+  }
+  window.addEventListener('scroll', paneFit, { passive: true }); window.addEventListener('resize', paneFit);
+  function inBackBtn(row) { var b = el('button', 'btn ghost small inbackx', '‹ Back'); b.type = 'button'; b.setAttribute('data-act', 'inpaneback'); b.addEventListener('click', function () { if (row._shut) row._shut(); }); return b; }
   function inOpen(it0, body, row, then) {
     body.textContent = ''; body.appendChild(el('div', 'soft', 'Opening…'));
     api('inboxone&iid=' + it0.iid).then(function (j) {
-      body.textContent = '';
+      body.textContent = ''; body.appendChild(inBackBtn(row));
       if (!j.ok) { body.appendChild(el('div', 'warnline', j.error || 'It did not open.')); return; }
       var it = j.item; row.classList.remove('unread');
       /* the conversation (2 Dec): every email in it, theirs on the left, ours (a Peak address, or the desk) on the right, oldest first */
@@ -3956,6 +4074,8 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     var so = el('button', 'mitem msignout'); so.type = 'button'; so.setAttribute('data-act', 'signout'); so.appendChild(icBox('out', 'ico mic'));
     var sot = el('span', 'mt'); sot.appendChild(el('b', null, 'Sign out')); sot.appendChild(el('small', null, 'Signed in as ' + me())); so.appendChild(sot);
     so.addEventListener('click', function () { $('signout').click(); }); m.appendChild(so);
+    if (vaOk()) { var va = el('button', 'mitem'); va.type = 'button'; va.setAttribute('data-act', 'viewas'); va.appendChild(icBox('more', 'ico mic')); var vt = el('span', 'mt'); vt.appendChild(el('b', null, 'See through their eyes')); vt.appendChild(el('small', null, 'Open the desk as a person sees it (look only)')); va.appendChild(vt);
+      va.addEventListener('click', vaPick); m.insertBefore(va, so); }
     main.appendChild(m);
     if (menuOnly) return;
     if (isPhone()) { var bk = el('button', 'lnk moreback', tb === 'me' ? '‹ Your profile' : '‹ More'); bk.type = 'button'; bk.setAttribute('data-act', 'moreback'); bk.addEventListener('click', function () { S.moreMenu = true; draw(); window.scrollTo(0, 0); }); main.appendChild(bk); }

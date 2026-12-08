@@ -664,12 +664,26 @@ function inList(string $f, string $me, bool $old = false, string $role = 'seller
     /* the expo account (4 Dec): its own emails only, the states and conversations still worked out from the whole Inbox */
     if ($role === 'expo') { $X = inExpoIids($all); $all = array_values(array_filter($all, fn($R) => isset($X[(string) $R['iid']]))); $S = array_intersect_key($S, $X); }
     $n = inTally($S);
-    $f = in_array($f, ['open', 'wait', 'done', 'other', 'removed', 'all'], true) ? $f : 'open';
-    $items = array_slice(array_values(array_filter($all, function ($R) use ($S, $f, $old, $cut) {
+    /* 7 Dec 2026 (Matthew: "Inbox like Gmail"): the folders down the left. Besides the lists above: taken (the ones you hold, still to
+       answer or waiting), bounces (the undeliverable notices, the ones the bounce check took off too), expo (on an Expo lead's card or in
+       an expo conversation; not for the expo account, whose Inbox is all expo) and sent (emails on no card answered from the desk; the
+       page adds every desk email from the cards it can see). Same rules as before: Matthew's own lane never here, the claim lock, expo only. */
+    $f = in_array($f, ['open', 'wait', 'done', 'other', 'removed', 'all', 'taken', 'bounces', 'expo', 'sent'], true) ? $f : 'open';
+    if ($f === 'expo' && $role === 'expo') $f = 'all';
+    $XI = $f === 'expo' ? inExpoIids($all) : [];
+    $items = array_slice(array_values(array_filter($all, function ($R) use ($S, $f, $old, $cut, $me, $XI) {
         $x = $S[$R['iid']]; if (($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours') return false;
         if ($f === 'all') return $x['b'] !== 'removed' && $x['b'] !== 'gone';
+        if ($f === 'taken') return in_array($x['b'], ['open', 'wait'], true) && strcasecmp((string) ($x['claim']['by'] ?? ''), $me) === 0;
+        if ($f === 'bounces') return inIsNdr($R) && $x['b'] !== 'removed';
+        if ($f === 'expo') return isset($XI[(string) $R['iid']]) && $x['b'] !== 'removed' && $x['b'] !== 'gone';
+        if ($f === 'sent') return empty($R['card']['id']) && (bool) array_filter($R['replies'] ?? [], fn($y) => !empty($y['ok']));
         return $x['b'] === $f && ($f !== 'done' || $old || (int) $x['at'] >= $cut);
     })), 0, 300);
+    if ($f === 'sent') usort($items, fn($a, $b) => inReplyAt($b) <=> inReplyAt($a));
+    $mine = 0; foreach ($all as $R) { $x = $S[$R['iid']] ?? null; if (!$x || ($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours') continue;
+        if (in_array($x['b'], ['open', 'wait'], true) && strcasecmp((string) ($x['claim']['by'] ?? ''), $me) === 0) $mine++; }
+    $n['taken'] = $mine;
     $names = inNames($items);
     /* 6 Dec: how many business days an unanswered one has waited (unScan's own reckoning) */
     $WB = []; if (array_filter($items, fn($R) => ($S[$R['iid']]['b'] ?? '') === 'open')) { try { $WB = inWaiting(inNow(), $all); } catch (Throwable $e) { error_log('peak desk waiting: ' . $e->getMessage()); } }
