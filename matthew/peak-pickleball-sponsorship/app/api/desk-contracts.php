@@ -723,8 +723,14 @@ function ctWVals(array $D, array $v, string $first, string $company, bool $logo,
     return ['first' => $first !== '' ? $first : 'there', 'company' => $company, 'pay_line' => ctPayLine($D, $v), 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
         'total' => ctMoney((int) $v['totals']['total']), 'first_payment' => ctMoney((int) $v['totals']['first']),
         'logo_line' => $logo ? 'Thank you for sending your logo with the agreement; we have it.' : 'Please reply to this email with your logo (a PNG, SVG or PDF works best).',
-        'invoice_line' => !empty($D['pay']['paid']) ? 'It is paid. Thank you!' : ($paid ? 'The link to pay it online is in the email with your signed agreement.' : 'We’ll send your first invoice.'),
+        'invoice_line' => !empty($D['pay']['paid']) ? 'It is paid. Thank you!' : (!empty($D['signed']) && ctAchFirst($D, $v) ? 'It comes out of your bank account by ACH once you set up autopay (the link is in the email with your signed agreement).' : ($paid ? 'The link to pay it online is in the email with your signed agreement.' : 'We’ll send your first invoice.')),
         'perks_line' => $perks && trim($conf['welcome']['perks']) !== '' ? $conf['welcome']['perks'] . "\n" : ''];
+}
+/** 8 Dec 2026 (Matthew: "fix the email wording for no deposit deals"): a deal with no deposit, nothing paid yet and autopay open: the first payment
+    comes out by ACH when the sponsor sets up autopay (desk-ach.php takes it on the first-payment invoice, so never twice), so the emails say that, not "invoice" */
+function ctAchFirst(array $D, array $v): bool {
+    return empty($v['deposit']) && empty($D['pay']['paid']) && array_sum(array_column((array) ($D['pays'] ?? []), 'amount')) <= 0
+        && function_exists('achLive') && empty($D['ach']['on']) && achLive();
 }
 /** the welcome email's payment line (3 Dec 2026): what is in, and what comes next (the agreement to sign, then the invoice for the rest) */
 function ctPayLine(array $D, array $v): string {
@@ -735,6 +741,7 @@ function ctPayLine(array $D, array $v): string {
         if ($in >= $first) return 'We’ve received your ' . ($unit === 'first payment' ? 'first payment' : 'payment for the ' . $unit) . ' of ' . ctMoney($in) . ', thank you. Your sponsorship agreement will follow by email for you to review and sign.';
         return 'We’ve received your deposit of ' . ctMoney($in) . ', thank you. Your sponsorship agreement will follow by email for you to review and sign, and once it’s signed we’ll send the invoice for the remaining ' . ctMoney($rest) . ' of your ' . $unit . '.';
     }
+    if (ctAchFirst($D, $v)) return 'Your sponsorship agreement is signed. Your ' . $unit . ' (' . ctMoney($first) . ') comes out of your bank account by ACH as soon as you set up autopay; the link is in the email with your signed agreement.';
     if ($in >= $first) return 'Your sponsorship agreement is signed and your ' . ($unit === 'first payment' ? 'first payment' : 'payment for the ' . $unit) . ' is in. Thank you!';
     if (!empty($D['pay']['link']) && !empty($D['pay']['payOk'])) return 'Your sponsorship agreement is signed. The link to pay ' . ($in > 0 ? 'the remaining ' . ctMoney($rest) . ' of your ' . $unit : 'your ' . $unit . ' (' . ctMoney($first) . ')') . ' is in the email with your signed agreement.';
     return 'Your sponsorship agreement is signed, and we’ll send ' . ($in > 0 ? 'the invoice for the remaining ' . ctMoney($rest) . ' of your ' . $unit : 'your first invoice, for ' . ctMoney($first)) . '.';
@@ -748,8 +755,10 @@ function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay)
     $payTxt = $pay === null ? ($due < (int) $v['totals']['first'] ? 'We’ll send the invoice for the remaining ' . ctMoney($due) . ' of your first payment.' : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')
         : ($pay === [] ? '(When QuickBooks is connected, the link to pay the first ' . ctMoney((int) $v['totals']['first']) . ' online goes here.)'
         : (!empty($pay['paid']) ? 'Your first payment is in. Thank you!' : (!empty($pay['payOk']) && !empty($pay['link']) ? 'Your first payment, ' . ctMoney((int) $pay['amount']) . ", can be paid online by bank transfer (ACH) here:\n" . $pay['link'] : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')));
+    if (!empty($D['signed']) && ctAchFirst($D, $v) && !(is_array($pay) && !empty($pay['paid'])))   /* 8 Dec: no deposit: the first payment is the first ACH pull */
+        $payTxt = 'Your first payment, ' . ctMoney($due) . ", comes out of your bank account by ACH as soon as you set up autopay, and every payment after it on its day, as the agreement says. Set up autopay here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):\n" . achUrl($D);
     /* 7 Dec 2026 (ACH autopay, desk-ach.php): the link to turn on autopay for the payments after this one, once autopay is open */
-    if (function_exists('achLive') && !empty($D['signed']) && empty($D['ach']['on']) && achLive() && array_filter(achPlan($D, achToday()), fn($p) => empty($p['skip']) && $p['k'] > 0))
+    elseif (function_exists('achLive') && !empty($D['signed']) && empty($D['ach']['on']) && achLive() && array_filter(achPlan($D, achToday()), fn($p) => empty($p['skip']) && $p['k'] > 0))
         $payTxt .= "\n\nSet up autopay: every payment after this one is taken from your bank account by ACH on its day, as the agreement says. Turn it on here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):\n" . achUrl($D);
     return ['subject' => 'Your signed Peak Pickleball sponsorship agreement',
         'text' => 'Hi ' . ctFirst($s['typed']) . ",\n\nThank you for signing. Here is your signed sponsorship agreement with Peak Pickleball (PDF):\n" . ctPdfUrl($c) . "\n\n" . $payTxt
