@@ -320,7 +320,9 @@ if (PHP_SAPI === 'cli') {
            (ctdealpost, ctsend). His words are kept on the contract and in the deals log. Prices below the floor still wait for his own tap
            (dealapprove stays refused), and the contract settings, Peak's signer and QuickBooks stay his. 4 Dec night (Matthew: "go ahead and
            change that rule"): the agreement's wording too (cttplsave), only with his words for that change, kept on the new version. */
-        $PREP = ['dealsave' => false, 'dealpaid' => false, 'ctdealpost' => true, 'ctsend' => true, 'cttplsave' => true, 'dealdel' => true, 'ctretpl' => true, 'dealpayday' => true, 'ctviewsours' => true, 'ctvoid' => true];   /* 7 Dec (Matthew: "yes change the rule so you can void test links"): ctvoid only for a link whose proposal was removed (desk-contracts.php ctVoid), on his words */   /* dealdel: removing a proposal (even one with a test payment on it), on his words (4 Dec night) */
+        /* 8 Dec 2026 (Matthew: "I approve changing the Peak desk so J.A.R.V.I.S. can make QuickBooks deposit and first-payment pay links and email them, with my
+           words logged on each send"): make the invoice (dealpay) and email its link (dealpaymail) only with his words for that send; whether it is paid (dealpaycheck) any time. */
+        $PREP = ['dealpay' => true, 'dealpaymail' => true, 'dealpaycheck' => false, 'dealsave' => false, 'dealpaid' => false, 'ctdealpost' => true, 'ctsend' => true, 'cttplsave' => true, 'dealdel' => true, 'ctretpl' => true, 'dealpayday' => true, 'ctviewsours' => true, 'ctvoid' => true];   /* 7 Dec (Matthew: "yes change the rule so you can void test links"): ctvoid only for a link whose proposal was removed (desk-contracts.php ctVoid), on his words */   /* dealdel: removing a proposal (even one with a test payment on it), on his words (4 Dec night) */
         $gi = array_search('--go', $argv, true); $go = $gi !== false ? trim((string) ($argv[$gi + 1] ?? '')) : '';
         if (strcasecmp($name, 'Matthew Sharpe') === 0 && isset($PREP[$act])) {
             $sends = $PREP[$act] && !($act === 'ctdealpost' && (!empty($body['outside']) || !empty($body['preview'])));
