@@ -241,7 +241,7 @@ function inStub(array $t): array {
 }
 function inCardHide(array $R, array $P): array {
     $refs = [];
-    foreach ($R['dmails'] ?? [] as $ref => $d) if (inPrivHit(is_array($d['re'] ?? null) ? $d['re'] : null, $P)) { $refs[(string) $ref] = 1; unset($R['dmails'][$ref]); }
+    foreach ($R['dmails'] ?? [] as $ref => $d) if (inPrivHit(is_array($d['re'] ?? null) ? $d['re'] : null, $P) || isset($P['r']['inbox:' . (string) ($d['fwd'] ?? '')])) { $refs[(string) $ref] = 1; unset($R['dmails'][$ref]); }
     $hid = 0;
     if (isset($R['touches'])) {
         $o = [];
@@ -354,6 +354,7 @@ function inApply(?array $R, array $r): ?array {
         case 'toin': $R['toin'][] = ['to' => (string) ($r['to'] ?? ''), 'note' => (string) ($r['note'] ?? ''), 'by' => $by, 'at' => $at, 'ms' => (int) ($r['ms'] ?? $at * 1000)]; break;
         case 'mback': $R['mback'][] = ['by' => $by, 'at' => $at, 'ms' => (int) ($r['ms'] ?? $at * 1000)]; break;
         case 'outcome': $R['outcomes'][] = ['st' => (string) ($r['st'] ?? ''), 'amount' => isset($r['amount']) ? (int) $r['amount'] : null, 'note' => (string) ($r['note'] ?? ''), 'by' => $by, 'at' => $at]; break;
+        case 'fwd': $R['fwds'][] = ['ref' => (string) ($r['ref'] ?? ''), 'ok' => !empty($r['ok']), 'to' => (string) ($r['to'] ?? ''), 'by' => $by, 'at' => $at]; break;   /* Forward (2026-12-08) */
         case 'reply': {
             $x = ['ref' => (string) ($r['ref'] ?? ''), 'ok' => !empty($r['ok']), 'why' => (string) ($r['why'] ?? ''), 'to' => (string) ($r['to'] ?? ''), 'by' => $by, 'at' => $at] + (!empty($r['cc']) ? ['cc' => (string) $r['cc']] : []);
             $R['replies'] = array_values(array_filter($R['replies'] ?? [], fn($y) => $y['ref'] !== $x['ref'])); $R['replies'][] = $x;
@@ -640,6 +641,7 @@ function inOut(array $R, array $names, bool $full, ?array $st = null, bool $owne
     /* a calendar answer that marked its tour (2026-12-02, tour-mail.php): handled by itself, the Inbox says so */
     if (($R['cat'] ?? '') === 'other' && function_exists('trInboxAns') && ($ta = trInboxAns((string) $R['iid']))) $o['tourAns'] = $ta;
     $t = (string) $R['text'];
+    if ($full) $o['fwds'] = array_values(array_filter((array) ($R['fwds'] ?? []), fn($x) => !empty($x['ok'])));   /* Forward (2026-12-08): who sent it on */
     if ($full) $o['text'] = $t; else $o['preview'] = mb_strlen($t) > 220 ? rtrim(mb_substr($t, 0, 220)) . '…' : $t;
     /* sent from My leads (2026-11-24): who to, when, with his note; everyone sees it on the Inbox */
     if (!empty($st['rel'])) $o['sentIn'] = ['by' => (string) $st['rel']['by'], 'to' => (string) $st['rel']['to'], 'note' => (string) $st['rel']['note'], 'at' => (int) $st['rel']['at']];
@@ -693,7 +695,7 @@ function inList(string $f, string $me, bool $old = false, string $role = 'seller
         $o['head'] = ($S[$R['iid']]['how'] ?? '') !== 'newer'; $o['conv'] = ($K[(string) $R['iid']] ?? '') !== '' ? inConv($R, $all, $K, false) : [];
         return $o;
     }, $items);
-    return ['ok' => true, 'f' => $f, 'counts' => $n, 'wait' => IN_WAIT_DAYS, 'doneDays' => IN_DONE_DAYS, 'old' => $old, 'items' => $out, 'mailbox' => defined('TM_ORGANIZER') ? TM_ORGANIZER : 'partnerships@peakpickleball.us'];
+    return ['ok' => true, 'f' => $f, 'counts' => $n, 'wait' => IN_WAIT_DAYS, 'doneDays' => IN_DONE_DAYS, 'old' => $old, 'items' => $out] + ($f === 'sent' ? ['composed' => inComposed($me, $role)] : []) + [ 'mailbox' => defined('TM_ORGANIZER') ? TM_ORGANIZER : 'partnerships@peakpickleball.us'];
 }
 /** My leads (Matthew only): f = open | wait | done | sent; each with what it answered, his Outcome lines and every Send to the Inbox */
 function inMyList(string $f, string $me): array {
@@ -944,6 +946,106 @@ function inReply(string $iid, array $b, string $me, string $role = 'seller'): ar
     inRow(['t' => 'reply', 'iid' => $iid, 'ref' => $ref, 'ok' => $ok, 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send'), 'to' => $d['to'], 'by' => $me]
         + ($sentCc ? ['cc' => implode(', ', $sentCc)] : []) + ($off ? ['ccOff' => implode(', ', array_column($off, 'email'))] : []));
     return ['ok' => true, 'ref' => $ref, 'state' => $ok ? (!empty($x['dup']) ? 'dup' : 'sent') : 'failed', 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send'), 'to' => $d['to'], 'cc' => $sentCc, 'ccOff' => $off];
+}
+
+/* ---- Compose and Forward (2026-12-08, Matthew). Compose: a new email from the Inbox, to anyone. Forward: one of the Inbox's emails, with
+   "Fwd: <subject>", sent on with the person's own words above it. Both go the way a Reply goes: from Peak Partnerships (pmFrom, the shared
+   mailbox the Inbox reads; Mine's folders too, as Mine's Reply does) through the Peak email sender's pmDeskSend, signed with the sender's own
+   signature, their reply address as Reply-To when they set one, every link counted, the Don't contact and do-not-email checks, never a
+   private calendar link, and the claim lock (desk.php: someone else answering that address's open email means only an admin, taking it over).
+     - To an address on a company's card (an active card this person can see): a desk email on that card, as Write an email makes (a dmail
+       row, dmDeliver): logged on the card as a touch ("Emailed" / "Forwarded"), which moves the stage, sets the owner when nobody has it and
+       clears or sets the follow-up as any email touch does. Shown in Sent from the card.
+     - To any other address: sent with no card and kept in compose.log (cmail rows), shown in Sent. Never a touch on any card: forwarding to
+       a colleague is not an interaction with the company. A booking link needs a company, as a Reply with no card.
+   Forward: the email forwarded is quoted below the signature (From, Date, Subject and To, then their words, from the Inbox's own copy, not
+   the page's). Its attachments are not sent on (the Peak email sender's desk path sends text and HTML only): their names are listed in the
+   quote, and the email in the Inbox keeps them. The forwarded email gets a fwd row (who sent it on, to whom, when). One forwarded from
+   Matthew's My leads stays as private as it was: its cmail is for Matthew and Claire only, and a card's copy is hidden as his replies are.
+   Nothing is sent but by the person pressing Send (the page asks once more); J.A.R.V.I.S. never sends one (desk.php as refuses). ---- */
+const IN_COMPOSE_LOG = 'compose.log';
+/** the active card this person may see with that address: [w, card] or null (the expo account: Expo leads only; hidden Local advertisers
+    are already off recs()) */
+function inCardFor(string $to, string $role): ?array {
+    $to = strtolower(trim($to)); if ($to === '') return null;
+    foreach ($role === 'expo' ? ['expo'] : ['sponsor', 'expo'] as $w) foreach (recs($w) as $C) if (empty($C['off']) && in_array($to, recEmails($C), true)) return [$w, $C];
+    return null;
+}
+/** the quote under a forward: the header block, then their words; attachments named, not sent */
+function inFwdQuote(array $R): string {
+    $d = (new DateTimeImmutable('@' . (int) $R['at']))->setTimezone(new DateTimeZone('America/Denver'));
+    $to = array_values(array_filter(array_map(fn($x) => (string) ($x['address'] ?? ''), (array) ($R['rcpt']['to'] ?? []))));
+    if (!$to) $to = [(string) (($R['mb'] ?? '') !== '' ? $R['mb'] : (defined('TM_ORGANIZER') ? TM_ORGANIZER : 'partnerships@peakpickleball.us'))];
+    $from = (string) ($R['name'] ?? '') !== '' ? $R['name'] . ' <' . $R['from'] . '>' : (string) $R['from'];
+    $files = array_map(fn($a) => (string) ($a['n'] ?? ''), (array) ($R['att'] ?? []));
+    return "---------- Forwarded message ----------\nFrom: " . $from . "\nDate: " . $d->format('D, M j, Y \a\t g:i A') . "\nSubject: " . (string) $R['subject'] . "\nTo: " . implode(', ', $to)
+        . ($files ? "\nAttachments (not included here; they stay on the email in the Inbox): " . implode(', ', $files) : '') . "\n\n" . trim((string) ($R['text'] ?? ''));
+}
+/** the Cc line as typed (a list or "a@x.com, b@y.com"): [[address, name]] or ['error' => ...] */
+function inCcIn($cc, string $to): array {
+    $L = is_array($cc) ? $cc : preg_split('/[\s,;]+/', (string) $cc); $o = [];
+    foreach ((array) $L as $c) {
+        $a = strtolower(trim((string) (is_array($c) ? ($c['address'] ?? $c['email'] ?? '') : $c))); if ($a === '') continue;
+        if (!filter_var($a, FILTER_VALIDATE_EMAIL)) return ['error' => '“' . mb_substr($a, 0, 80) . '” does not look like an email.'];
+        if ($a !== $to) $o[$a] = ['address' => $a, 'name' => ''];
+    }
+    if (count($o) > 10) return ['error' => 'Copy ten people at most.'];
+    return array_values($o);
+}
+/** Send a composed or forwarded email (the claim lock is checked first, in desk.php, as for a card's email) */
+function inCompose(array $b, string $me, string $role = 'seller'): array {
+    if (!dmConf()['on']) return ['ok' => false, 'error' => 'Desk emails are off. They turn on once Matthew says go.', 'code' => 400];
+    $fiid = (string) ($b['fwd'] ?? ''); $F = null;
+    if ($fiid !== '') { $F = inGet($fiid); if (!$F) return ['ok' => false, 'error' => 'No such email.', 'code' => 404]; }
+    $note = trim(str_replace("\r", '', (string) ($b['text'] ?? '')));
+    $d = dmIn(['re' => ''] + ($F && $note === '' ? ['text' => '-'] + $b : $b)); if (isset($d['error'])) return ['ok' => false, 'error' => $d['error'], 'code' => 400];
+    if ($F && $note === '') $d['text'] = '';   /* a forward may go with no words of their own */
+    $cc = inCcIn($b['cc'] ?? [], $d['to']); if (isset($cc['error'])) return ['ok' => false, 'error' => $cc['error'], 'code' => 400];
+    $mb = tmMailbox(); if (!$mb['ok']) return ['ok' => false, 'error' => 'It can\'t send right now: ' . $mb['why'] . '.', 'code' => 400];
+    $quote = $F ? inFwdQuote($F) : '';
+    $priv = $F && (inLanes(inAll())[$fiid]['lane'] ?? 'inbox') === 'me';
+    $mine = dmMine($me); $ref = 'dm' . bin2hex(random_bytes(5));
+    $hit = inCardFor($d['to'], $role);
+    if ($hit) {
+        [$w, $C] = $hit; $id = (string) $C['id'];
+        $no = dmMayGet($C, $d['to']); if ($no !== '') return ['ok' => false, 'error' => 'Not sent: ' . $no . '.', 'code' => 400];
+        if ($d['book'] && !bkConf()['on']) return ['ok' => false, 'error' => 'Booking links are off, so the booking link would not work. Take {book} out.', 'code' => 400];
+        unset($d['re']);
+        withLock(fn() => commit($w, [['t' => W($w)['T']['dmail'], 'id' => $id, 'ref' => $ref, 'sig' => $mine['sig'], 'replyto' => $mine['replyto'], 'by' => $me, 'at' => time()] + $d
+            + ($cc ? ['cc' => $cc] : []) + ($F ? ['quote' => $quote, 'fwd' => $fiid] : [])]));
+        $x = dmDeliver($w, $id, $ref, $me); $ok = in_array($x['state'] ?? '', ['sent', 'dup'], true);
+        if ($F) inRow(['t' => 'fwd', 'iid' => $fiid, 'ref' => $ref, 'ok' => $ok, 'to' => $d['to'], 'w' => $w, 'id' => $id, 'by' => $me]);
+        $off = array_map(fn($y) => ['email' => (string) ($y['address'] ?? ''), 'why' => (string) ($y['why'] ?? '')], (array) ($x['ccOff'] ?? []));
+        return ['ok' => true, 'ref' => $ref, 'card' => ['w' => $w, 'id' => $id, 'name' => (string) $C['name']], 'to' => $d['to']] + $x + ['cc' => [], 'ccOff' => []] + ['ccOff' => $off];
+    }
+    $no = dmMayGet(['dnc' => []], $d['to']); if ($no !== '') return ['ok' => false, 'error' => 'Not sent: ' . $no . '.', 'code' => 400];
+    if ($d['book']) return ['ok' => false, 'error' => 'A booking link needs a company: this address is on no card. Add it to the company first, or take {book} out.', 'code' => 400];
+    $ccOk = []; $ccOff = [];
+    foreach ($cc as $c) { $n = dmMayGet(['dnc' => []], $c['address']); if ($n !== '') $ccOff[] = ['email' => $c['address'], 'why' => $n]; else $ccOk[] = $c; }
+    $m = dmCompose($d + ['sig' => $mine['sig'], 'quote' => $quote], $ref);
+    if (deskCalLink($m['subject'], $m['text'], $m['html'])) return ['ok' => false, 'error' => DESK_CALLINK_WHY, 'code' => 400];
+    $row = ['t' => 'cmail', 'ref' => $ref, 'to' => $d['to'], 'name' => $d['name'], 'subject' => $d['subject'], 'text' => $d['text'], 'by' => $me] + ($F ? ['fwd' => $fiid, 'quote' => $quote] : []) + ($priv || (!empty($b['mine']) && inIsTeam($me)) ? ['priv' => 1] : []);
+    $x = pmDeskSend(['ref' => $ref, 'to' => $d['to'], 'name' => $d['name'], 'subject' => $m['subject'], 'text' => $m['text'], 'html' => $m['html'], 'replyTo' => $mine['replyto'], 'replyName' => $me,
+        'w' => '', 'org' => '', 'company' => '', 'by' => $me] + ($ccOk ? ['cc' => $ccOk] : []));
+    $ok = !empty($x['ok']); $sentCc = $ok ? (array) ($x['cc'] ?? []) : [];
+    foreach ((array) ($x['ccOff'] ?? []) as $y) $ccOff[] = ['email' => (string) ($y['address'] ?? ''), 'why' => (string) ($y['why'] ?? '')];
+    if (!logAdd($row + ['ok' => $ok, 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send')] + ($sentCc ? ['cc' => implode(', ', $sentCc)] : []) + ($ccOff ? ['ccOff' => implode(', ', array_column($ccOff, 'email'))] : []) + ['at' => time()], IN_COMPOSE_LOG))
+        error_log('peak desk compose: compose.log could not be written');
+    if ($F) inRow(['t' => 'fwd', 'iid' => $fiid, 'ref' => $ref, 'ok' => $ok, 'to' => $d['to'], 'by' => $me]);
+    return ['ok' => true, 'ref' => $ref, 'card' => null, 'state' => $ok ? (!empty($x['dup']) ? 'dup' : 'sent') : 'failed', 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send'), 'to' => $d['to'], 'cc' => $sentCc, 'ccOff' => $ccOff];
+}
+/** Sent: the composed and forwarded emails on no card, newest first (the expo account: its own; a private one: Matthew and Claire only) */
+function inComposed(string $me, string $role): array {
+    $o = [];
+    foreach (logRows(IN_COMPOSE_LOG) as $r) {
+        if (($r['t'] ?? '') !== 'cmail') continue;
+        if (!empty($r['priv']) && !inIsTeam($me)) continue;
+        if ($role === 'expo' && (string) ($r['by'] ?? '') !== $me) continue;
+        $o[] = ['ref' => (string) $r['ref'], 'to' => (string) $r['to'], 'name' => (string) ($r['name'] ?? ''), 'subject' => (string) $r['subject'], 'text' => (string) ($r['text'] ?? ''), 'quote' => (string) ($r['quote'] ?? ''),
+            'fwd' => (string) ($r['fwd'] ?? ''), 'by' => (string) $r['by'], 'at' => (int) $r['at'], 'ok' => !empty($r['ok']), 'why' => (string) ($r['why'] ?? ''), 'cc' => (string) ($r['cc'] ?? '')];
+    }
+    usort($o, fn($a, $b) => $b['at'] <=> $a['at']);
+    return array_slice($o, 0, 150);
 }
 
 /* ---- alerts: who wants what ---- */

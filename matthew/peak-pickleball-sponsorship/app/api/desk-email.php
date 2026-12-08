@@ -116,7 +116,9 @@ function dmCompose(array $d, string $ref): array {
     /* a sign-off line ("Thanks,") sits right above the signature */
     $sep = preg_match('/\n(thanks|thank you|many thanks|best|best wishes|cheers|regards|best regards|kind regards|warm regards|talk soon|see you soon),?[ \t]*$/i', "\n" . rtrim($body)) ? "\n" : "\n\n";
     $foot = !empty($d['tx']) ? BK_ADDRESS : DM_FOOTER;   /* a contract and what follows its signing: no opt-out line (2026-11-30, as tour confirmations) */
-    $text = rtrim($body) . $sep . trim((string) $d['sig']) . "\n\n" . $foot;
+    /* Forward (2026-12-08): the email forwarded goes below the signature, as Outlook and Gmail put it, then Peak's footer */
+    $q = trim(str_replace("\r", '', (string) ($d['quote'] ?? '')));
+    $text = rtrim($body) . $sep . trim((string) $d['sig']) . ($q !== '' ? "\n\n" . $q : '') . "\n\n" . $foot;
     /* HTML link text (2026-11-20, Matthew: "do the same for the desk emails"): the booking link shows as words, not its long address.
        "Pick a time that suits you: {book}" (what Insert my booking link adds) becomes that phrase as the link; any other {book}, or a
        booking link pasted in full, shows "Book a time". Other addresses show as written. The plain-text part keeps the address. */
@@ -136,6 +138,7 @@ function dmCompose(array $d, string $ref): array {
     $px = dmConf()['pixel'] ? '<img src="' . htmlspecialchars(bkPixelUrl($ref), ENT_QUOTES, 'UTF-8') . '" width="1" height="1" alt="" style="display:block;border:0;width:1px;height:1px">' : '';
     $html = '<!DOCTYPE html><html><head><meta charset="utf-8"></head><body><div style="font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.45;color:#111">'
         . str_replace("\n", "<br>\n", $h) . str_repeat('<br>', strlen($sep)) . "\n" . dmSigHtml((string) $d['sig'])
+        . ($q !== '' ? '<div style="margin-top:16px;padding-top:10px;border-top:1px solid #cccccc;font-family:Calibri,Arial,Helvetica,sans-serif;font-size:11pt;line-height:1.45;color:#333">' . str_replace("\n", "<br>\n", htmlspecialchars($q, ENT_QUOTES, 'UTF-8')) . '</div>' : '')
         . '<div style="margin-top:14px;font-family:Arial,Helvetica,sans-serif;font-size:9pt;line-height:1.4;color:#777">' . str_replace("\n", '<br>', htmlspecialchars($foot, ENT_QUOTES, 'UTF-8')) . '</div>'
         . '</div>' . $px . '</body></html>';
     return ['subject' => (string) $d['subject'], 'text' => $text, 'html' => $html, 'link' => !empty($d['book']) ? $link : ''];
@@ -191,7 +194,7 @@ function dmDeliver(string $w, string $id, string $ref, string $me): array {
             $seen = false; foreach ($R['touches'] ?? [] as $t) if (($t['ref'] ?? '') === $ref) $seen = true;
             if (!$seen) {
                 $fu = (string) ($d['fu'] ?? ''); if ($fu !== '' && $fu < date('Y-m-d')) $fu = '';
-                $touch = ['m' => 'email', 'out' => 'sent', 'note' => (is_array($d['re'] ?? null) ? 'Replied “' : 'Emailed “') . $d['subject'] . '” to ' . ((string) ($d['name'] ?? '') !== '' ? $d['name'] . ' (' . $d['to'] . ')' : $d['to']) . ($ccs ? ', copying ' . implode(', ', $ccs) : '') . ' from the desk' . (is_array($d['re'] ?? null) ? ', answering their email' : ''), 'when' => $now, 'to' => (string) $d['to'], 'ref' => $ref, 'dm' => $ref];
+                $touch = ['m' => 'email', 'out' => 'sent', 'note' => (is_array($d['re'] ?? null) ? 'Replied “' : (!empty($d['fwd']) ? 'Forwarded “' : 'Emailed “')) . $d['subject'] . '” to ' . ((string) ($d['name'] ?? '') !== '' ? $d['name'] . ' (' . $d['to'] . ')' : $d['to']) . ($ccs ? ', copying ' . implode(', ', $ccs) : '') . ' from the desk' . (is_array($d['re'] ?? null) ? ', answering their email' : ''), 'when' => $now, 'to' => (string) $d['to'], 'ref' => $ref, 'dm' => $ref];
                 if (!empty($d['tpl'])) $touch['tpl'] = (string) $d['tpl'];
                 if (!empty($d['for'])) $touch['for'] = (string) $d['for'];   /* sent by Claire for Matthew (2026-11-24) */
                 $rows = array_merge($rows, touchRows($w, $R, newKey(), $touch, $by, in_array($by, owners($w), true), $fu, (string) ($d['fuWhat'] ?? ''), $now));
