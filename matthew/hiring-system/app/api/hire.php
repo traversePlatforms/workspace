@@ -50,9 +50,6 @@ $action = (string) ($_GET['action'] ?? '');
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $ct = (string) ($_SERVER['CONTENT_TYPE'] ?? '');
 $body = $isPost ? (str_starts_with($ct, 'multipart/form-data') ? $_POST : (json_decode((string) file_get_contents('php://input'), true) ?: [])) : $_GET;
-try { out(['ok' => true] + handle($action, $isPost, is_array($body) ? $body : [])); }
-catch (HireFail $e) { http_response_code($e->getCode() ?: 400); out(['ok' => false, 'error' => $e->getMessage()]); }
-catch (Throwable $e) { error_log('hiring desk: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine()); http_response_code(500); out(['ok' => false, 'error' => 'The desk hit a problem. Try again.']); }
 
 function cookiePath(): string { $d = dirname(dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/api/hire.php'))); return rtrim($d, '/') . '/'; }
 function sesCookie(string $tok, int $exp): void { setcookie('hiredesk', $tok, ['expires' => $exp, 'path' => cookiePath(), 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']); }
@@ -461,13 +458,13 @@ function callOutcome(array $a, string $o, string $by, int $now, array $b): void 
     if (in_array($a['status'], ['new', 'processed', 'noshow'], true)) $set['status'] = 'contacting';
     $tries = (int) $a['tries'] + (in_array($o, TRIES, true) ? 1 : 0); $set['tries'] = $tries;
     $data = ['outcome' => OUTCOMES[$o]] + ($note !== '' ? ['note' => $note] : []);
-    if ($o === 'wrong' || $o === 'notint') { $set += ['status' => 'removed', 'prev_status' => $a['status'], 'removed_reason' => $o === 'wrong' ? 'Wrong number' : 'Not interested', 'next_at' => null]; }
+    if ($o === 'wrong' || $o === 'notint') { $set = ['status' => 'removed', 'prev_status' => $a['status'], 'removed_reason' => $o === 'wrong' ? 'Wrong number' : 'Not interested', 'next_at' => null] + $set; }
     elseif ($o === 'callback') {
         $tz = tzOf(loc((int) $a['loc_id'])); $at = (string) ($b['at'] ?? '');
         $dt = preg_match('/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/', $at) ? DateTimeImmutable::createFromFormat('Y-m-d\TH:i', $at, $tz) : false;
         if (!$dt) fail('When to call back.'); $set['next_at'] = $dt->getTimestamp(); $data['callBack'] = $at;
     } elseif (in_array($o, TRIES, true)) {
-        if ($tries >= (int) $rule['maxTries']) { $set += ['status' => 'removed', 'prev_status' => $a['status'], 'removed_reason' => 'No response', 'next_at' => null]; $data['rule'] = 'removed after ' . $tries . ' tries'; }
+        if ($tries >= (int) $rule['maxTries']) { $set = ['status' => 'removed', 'prev_status' => $a['status'], 'removed_reason' => 'No response', 'next_at' => null] + $set; $data['rule'] = 'removed after ' . $tries . ' tries'; }
         else { $set['next_at'] = $now + max(0, (int) ($rule[$o] ?? 1)) * 86400; }
     }
     $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))); q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $a['id']]);
@@ -563,3 +560,8 @@ function exportZip(int $lid, string $by): never {
     header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="hiring-export-' . $l['slug'] . '-' . date('Y-m-d') . '.zip"'); header('Content-Length: ' . filesize($tmp));
     readfile($tmp); @unlink($tmp); exit;
 }
+
+/* the request, once every constant above is defined */
+try { out(['ok' => true] + handle($action, $isPost, is_array($body) ? $body : [])); }
+catch (HireFail $e) { http_response_code($e->getCode() ?: 400); out(['ok' => false, 'error' => $e->getMessage()]); }
+catch (Throwable $e) { error_log('hiring desk: ' . $e->getMessage() . ' @' . $e->getFile() . ':' . $e->getLine()); http_response_code(500); out(['ok' => false, 'error' => 'The desk hit a problem. Try again.']); }

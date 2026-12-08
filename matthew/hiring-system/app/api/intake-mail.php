@@ -13,4 +13,4 @@ $raw = (string) stream_get_contents(STDIN);
 if (trim($raw) === '') { fwrite(STDERR, "usage: php intake-mail.php --loc <slug> < file.eml\n"); exit(1); }
 try { $r = mailIntake((int) $loc['id'], $raw, 'Mail intake'); }
 catch (HireFail $e) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
-echo jenc(['ok' => true, 'mail' => $r['mail'], 'status' => $r['status'], 'id' => $r['id'] ?? null, 'missing' => $r['parsed']['missing']]), "\n";
+echo jenc(['ok' => true, 'mail' => $r['mail'], 'status' => $r['result'], 'id' => $r['id'] ?? null, 'missing' => $r['parsed']['missing']]), "\n";

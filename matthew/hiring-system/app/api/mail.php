@@ -91,9 +91,9 @@ function mailIntake(int $locId, string $raw, string $by, string $dupChoice = 'me
         file_put_contents(DATA_DIR . '/' . $fn, $raw); @chmod(DATA_DIR . '/' . $fn, 0600);
         q('INSERT INTO mailin (loc_id, at, by, raw, parsed, status) VALUES (?,?,?,?,?,?)', [$locId, time(), $by, $fn, jenc($p), $p['missing'] ? 'needs fix' : 'new']);
         $mid = (int) db()->lastInsertId();
-        if ($p['missing']) return ['ok' => true, 'mail' => $mid, 'status' => 'needs fix', 'parsed' => $p];
+        if ($p['missing']) return ['ok' => true, 'mail' => $mid, 'result' => 'needs fix', 'parsed' => $p];
         $r = intakeSave($locId, $p['fields'] + ['rawPhone' => ''], $by, 'job-board email', $dupChoice);
         q('UPDATE mailin SET status = ?, app_id = ? WHERE id = ?', [$r['saved'] ? 'done' : 'skipped (duplicate)', $r['id'] ?? null, $mid]);
-        return ['ok' => true, 'mail' => $mid, 'status' => $r['saved'] ? 'done' : 'skipped', 'parsed' => $p] + $r;
+        return ['ok' => true, 'mail' => $mid, 'result' => $r['saved'] ? 'done' : 'skipped', 'parsed' => $p] + $r;
     });
 }

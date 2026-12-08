@@ -460,7 +460,7 @@ async function viewAdmin() {
     <h3>Recent</h3><div class="small">${(r?.mail || []).slice(0, 20).map((x) => `<div>${fmtT(x.at)} · ${h(x.parsed.board || 'other')} · ${h(x.parsed.fields.name)} · ${h(x.status)}</div>`).join('')}</div>`;
     $('#mf').onchange = async (e) => { $('#mraw').value = await e.target.files[0].text(); };
     $('#mtest').onclick = () => tryDo(async () => { const x = await post('mailtest', { loc: S.L, raw: $('#mraw').value }); $('#mout').innerHTML = `<div class="okbox small">${Object.entries(x.parsed.fields).map(([k, v]) => `${h(k)}: <b>${h(v)}</b>`).join(' · ')}${x.parsed.missing.length ? `<div class="err">Missing: ${h(x.parsed.missing.join(', '))}</div>` : ''}</div>`; });
-    $('#min').onclick = () => tryDo(async () => { const x = await post('mailin', { loc: S.L, raw: $('#mraw').value }); toast(x.status === 'needs fix' ? 'In, but it needs a fix.' : x.status === 'done' ? 'Added to New.' : 'Skipped (duplicate).'); viewAdmin(); });
+    $('#min').onclick = () => tryDo(async () => { const x = await post('mailin', { loc: S.L, raw: $('#mraw').value }); toast(x.result === 'needs fix' ? 'In, but it needs a fix.' : x.result === 'done' ? 'Added to New.' : 'Skipped (duplicate).'); viewAdmin(); });
     $$('[data-mfix]').forEach((x) => (x.onclick = () => tryDo(async () => { const f = Object.fromEntries($$(`[data-mf="${x.dataset.mfix}"]`).map((i) => [i.dataset.k, i.value])); const r2 = await post('mailfix', { mail: +x.dataset.mfix, fields: f, dupChoice: 'merge' }); toast(r2.saved ? 'Added.' : 'Skipped.'); viewAdmin(); })));
   }
   if (S.ad === 'export') {

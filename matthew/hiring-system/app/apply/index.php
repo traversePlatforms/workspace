@@ -33,9 +33,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     $now = time();
     if (trim((string) ($_POST['website'] ?? '')) !== '') page($name, '<div class="card"><h1>Thank you</h1><p>' . $words($W['thanks']) . '</p></div>');   /* the honeypot */
+    if (!$_POST && (int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > 0) { http_response_code(413); $err = 'That was too big to send. Resumes up to 10 MB.'; }
     $recent = (int) val('SELECT COUNT(*) FROM tries WHERE k = ? AND at > ?', ['apply:' . $ip, $now - 3600]);
     $F = $_FILES['resume'] ?? null; $hasFile = $F && ($F['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE;
-    if ($recent >= APPLY_PER_HOUR) { http_response_code(429); $err = 'Too many applications from this connection. Please try again in an hour.'; }
+    if ($err !== '') {}
+    elseif ($recent >= APPLY_PER_HOUR) { http_response_code(429); $err = 'Too many applications from this connection. Please try again in an hour.'; }
     elseif ($v['name'] === '') $err = 'Please add your name.';
     elseif (normPhone($v['phone']) === '' && normEmail($v['email']) === '') $err = 'Please add a phone number or an email address we can reach you at.';
     elseif ($v['phone'] !== '' && normPhone($v['phone']) === '') $err = 'That phone number doesn\'t look right.';

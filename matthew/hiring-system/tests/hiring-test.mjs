@@ -1,0 +1,462 @@
+/* Hiring desk tests (phase 1, 2026-12-07). Each run makes a throwaway data folder in Temp, starts its own PHP server on the app folder
+   (HIRE_DATA = that folder; 4 workers so two bookings can really arrive at once) and deletes it all at the end. Never touches live data.
+   Every applicant here is invented (Test Applicant N, 555-01xx numbers, example.com). The job-board emails are our own made-up samples in
+   the general shape of those boards' notices, not copies of real ones.
+     node matthew/hiring-system/tests/hiring-test.mjs            the API, the apply page, the CLI, the page's script
+     node matthew/hiring-system/tests/hiring-test.mjs --page dist the same, with the minified page checked too */
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync, readFileSync, statSync, readdirSync, existsSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { deflateSync, crc32 } from 'node:zlib';
+import http from 'node:http';
+if (!process.env.TZ) process.env.TZ = 'America/Denver';
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), APP = join(ROOT, 'app'), REPO = join(ROOT, '..', '..');
+const D = mkdtempSync(join(tmpdir(), 'hiring-')), DATA = join(D, 'data'), AIKEY = join(D, 'private', 'ai.key');
+let pass = 0, fail = 0; const fails = [];
+const ok = (c, name, extra = '') => { if (c) pass++; else { fail++; fails.push(name + (extra ? ' :: ' + extra : '')); console.log('  FAIL ' + name + (extra ? ' :: ' + extra : '')); } };
+const section = (s) => console.log('- ' + s);
+
+/* an AI stand-in (the read is off unless its setting and key are both there) */
+let aiCalls = 0;
+const ai = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { aiCalls++; const j = JSON.parse(b || '{}');
+  res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ stop_reason: 'end_turn', model: j.model, content: [{ type: 'text', text: JSON.stringify({ work: [{ role: 'Canvasser', company: 'Example Co', years: '2024-2026' }], skills: ['talking to people'], sales: true, city: 'Englewood' }) }] })); }); });
+await new Promise((r) => ai.listen(0, '127.0.0.1', r));
+const env = { ...process.env, HIRE_DATA: DATA, HIRE_NO_PDFTOTEXT: '1', HIRE_AI_KEY: AIKEY, HIRE_AI_URL: `http://127.0.0.1:${ai.address().port}/v1/messages`, PHP_CLI_SERVER_WORKERS: '4' };
+const php = (args, input) => execFileSync('php', args, { env, input, cwd: join(APP, 'api') }).toString();
+/* direct SQL for set-up the screens can't do (moving an interview into the past, a fixed report fixture) */
+const sql = (s, ...a) => JSON.parse(php(['-r', `require 'lib.php'; $r = q($argv[1], json_decode($argv[2], true)); echo json_encode(stripos(trim($argv[1]), 'select') === 0 ? $r->fetchAll() : ['n' => $r->rowCount()]);`, s, JSON.stringify(a)]));
+
+/* set up: the first location and the owner (the code from here, never printed) */
+section('command line');
+ok(/location 1 made with 4 rounds/.test(php(['hire.php', 'init'])), 'init makes Surge – Englewood with 4 rounds');
+ok(/already set up/.test(php(['hire.php', 'init'])), 'init runs once');
+const OWNER = { email: 'owner@example.com', code: String(10000000 + Math.floor(Math.random() * 89999999)) };
+const o = php(['hire.php', 'owner', 'Test Owner', OWNER.email, '--code-stdin'], OWNER.code);
+ok(/owner saved \(code not shown\)/.test(o) && !o.includes(OWNER.code), 'owner saved, code not printed');
+const chk = JSON.parse(php(['hire.php', 'check']));
+ok(chk.applicants === 0 && chk.owners === 1 && chk.emailSend === false && chk.aiOn === false, 'check: no applicants, email off, AI off');
+
+const port = 18000 + Math.floor(Math.random() * 2000), BASE = `http://127.0.0.1:${port}/`;
+const srv = spawn('php', ['-d', 'upload_max_filesize=12M', '-d', 'post_max_size=16M', '-S', `127.0.0.1:${port}`, '-t', APP], { env, stdio: ['ignore', 'ignore', 'pipe'] });
+let srvErr = ''; srv.stderr.on('data', (d) => { const s = d.toString(); if (/PHP (Fatal|Warning|Notice|Deprecated)/.test(s)) srvErr += s; });
+for (let i = 0; i < 50; i++) { try { await fetch(BASE + 'api/hire.php?action=me'); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+
+function client() {
+  let cookie = '';
+  const call = async (action, params = {}, body, raw = false) => {
+    const u = new URL('api/hire.php', BASE); u.searchParams.set('action', action);
+    let opt = { headers: { cookie } };
+    if (body !== undefined) { const form = body instanceof FormData; opt = { method: 'POST', headers: { cookie, 'X-Hire': '1', ...(form ? {} : { 'Content-Type': 'application/json' }) }, body: form ? body : JSON.stringify(body) }; }
+    else for (const [k, v] of Object.entries(params)) u.searchParams.set(k, String(v));
+    const r = await fetch(u, opt); const sc = r.headers.get('set-cookie'); if (sc) { const m = sc.match(/hiredesk=([^;]*)/); if (m) cookie = m[1] ? 'hiredesk=' + m[1] : ''; }
+    if (raw) return r;
+    const j = await r.json().catch(() => ({ ok: false, error: 'not json' })); j.status = r.status; return j;
+  };
+  return { call, get: (a, p) => call(a, p), post: (a, b) => call(a, {}, b), raw: (a, p, b) => call(a, p, b, true), get cookie() { return cookie; } };
+}
+const own = client();
+
+section('sign-in and roles');
+ok((await own.get('me')).status === 401, 'signed out answers 401');
+ok((await own.post('signin', { email: OWNER.email, code: '00000000' })).status === 401, 'wrong code refused');
+const noHdr = await fetch(BASE + 'api/hire.php?action=signin', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: OWNER.email, code: OWNER.code }) });
+ok(noHdr.status === 400, 'a POST without X-Hire is refused');
+const si = await own.raw('signin', {}, { email: OWNER.email, code: OWNER.code });
+const sc = si.headers.get('set-cookie') || '';
+ok(si.status === 200 && /HttpOnly/i.test(sc) && /SameSite=Lax/i.test(sc) && /path=\/;/i.test(sc), 'owner signs in; cookie HttpOnly, SameSite=Lax', sc);
+const me = await own.get('me');
+ok(me.ok && me.owner && me.locations.length === 1 && me.locations[0].name === 'Surge – Englewood', 'owner sees Surge – Englewood');
+const L1 = me.locations[0].id;
+const loc1 = (await own.get('loc', { loc: L1 })).loc;
+ok(loc1.rounds.map((r) => r.name).join('|') === '1st interview|2nd interview|Training|First day', 'default rounds');
+ok(loc1.settings.sources.slice(0, 4).join('|') === 'Indeed|Facebook ads|ZipRecruiter|Instagram ads', 'default sources start Indeed, Facebook ads, ZipRecruiter, Instagram ads');
+ok(loc1.settings.email.send === false, 'email.send is false');
+/* office ZIP and times, so booking and distance work */
+ok((await own.post('locsave', { loc: L1, settings: { zip: '80112', phone: '303-555-0100', address: '100 Test Street, Englewood', email: { send: true } } })).ok, 'location settings saved');
+ok((await own.get('loc', { loc: L1 })).loc.settings.email.send === false, 'email.send stays false even when asked for true');
+const R = loc1.rounds; const slots7 = (cap, start = '10:00') => [1, 2, 3, 4, 5, 6, 7].map((dow) => ({ dow, start, len: 60, cap }));
+ok((await own.post('roundsave', { loc: L1, rounds: [
+  { id: R[0].id, name: R[0].name, cfg: { slots: [...slots7(2, '10:00'), ...slots7(1, '15:00')], who: 'Test Interviewer', where: '', closed: [] } },
+  { id: R[1].id, name: R[1].name, cfg: { slots: slots7(5, '11:00'), who: '', where: '', closed: [] } },
+  { id: R[2].id, name: R[2].name, cfg: { slots: slots7(5, '09:00'), who: '', where: '', closed: [] } },
+  { id: R[3].id, name: R[3].name, cfg: { slots: slots7(5, '08:00'), who: '', where: '', closed: [] } }] })).ok, 'rounds and weekly slots saved');
+ok((await own.post('roundsave', { loc: L1, rounds: [{ id: R[0].id, name: 'x', cfg: { slots: [{ dow: 9, start: 'noon' }] } }] })).status === 400, 'a bad slot is refused');
+/* a second location (owner only) and a team */
+const L2 = (await own.post('loccreate', { name: 'Test Location Two', tz: 'America/Chicago' })).id;
+ok(L2 > L1, 'owner adds a second location');
+const caller = await own.post('personsave', { loc: L1, name: 'Test Caller', email: 'caller@example.com', roles: ['caller'] });
+const intv = await own.post('personsave', { loc: L1, name: 'Test Interviewer', email: 'interviewer@example.com', roles: ['interviewer'] });
+const adm2 = await own.post('personsave', { loc: L2, name: 'Test Admin Two', email: 'admin2@example.com', roles: ['admin'] });
+ok(/^\d{8}$/.test(caller.code || '') && /^\d{8}$/.test(intv.code || '') && /^\d{8}$/.test(adm2.code || ''), 'new people get an 8-digit code once');
+const cl = client(), iv = client(), a2 = client();
+ok((await cl.post('signin', { email: 'caller@example.com', code: caller.code })).ok, 'caller signs in');
+ok((await iv.post('signin', { email: 'interviewer@example.com', code: intv.code })).ok, 'interviewer signs in');
+ok((await a2.post('signin', { email: 'admin2@example.com', code: adm2.code })).ok, 'location-two admin signs in');
+const clMe = await cl.get('me');
+ok(clMe.locations.length === 1 && clMe.locations[0].id === L1, 'a caller sees only their location');
+ok((await cl.post('locsave', { loc: L1, settings: { phone: '1' } })).status === 403, 'a caller cannot save settings (admin)');
+ok((await cl.get('team', { loc: L1 })).status === 403, 'a caller cannot open the team (admin)');
+ok((await cl.get('report', { loc: L1, kind: 'show' })).status === 403, 'a caller cannot open reports (admin)');
+ok((await cl.get('list', { loc: L2 })).status === 403, 'a caller cannot list another location');
+ok((await a2.get('list', { loc: L1 })).status === 403, 'an admin of location two cannot see location one');
+ok((await a2.post('loccreate', { name: 'Nope' })).status === 403, 'only the owner adds a location');
+ok((await a2.post('codereset', { loc: L2, id: me.id || 1 })).status === 403, 'an admin cannot reset the owner\'s code');
+
+section('intake by hand and the duplicate check');
+const add = (c, f, extra = {}) => c.post('add', { loc: L1, source: 'Walk-in', job: 'Sales representative', ...f, ...extra });
+const A1 = await add(cl, { name: 'Test Applicant 1', phone: '(303) 555-0101', email: 'test.applicant1@example.com', zip: '80110' });
+ok(A1.saved && A1.id, 'hand entry saved');
+ok((await cl.get('applicant', { id: A1.id })).a.phone === '+13035550101', 'phone normalised to E.164');
+const d1 = await add(cl, { name: 'Someone Else', phone: '303.555.0101' });
+ok(!d1.saved && d1.dup?.[0]?.id === A1.id && d1.dup[0].why.includes('same phone'), 'same phone is caught before saving');
+const d2 = await add(cl, { name: 'Other Name', email: 'TEST.APPLICANT1@example.com' });
+ok(!d2.saved && d2.dup[0].why.includes('same email'), 'same email is caught');
+const d3 = await add(cl, { name: 'test applicant 1' });
+ok(!d3.saved && d3.dup[0].why.some((w) => /same name and job within 90 days/.test(w)), 'same name + job within 90 days is caught');
+const dm = await add(cl, { name: 'Test Applicant 1', phone: '3035550101', city: 'Englewood' }, { dupChoice: 'merge' });
+ok(dm.saved && dm.merged && dm.id === A1.id, 'Merge adds to the old record');
+const A1d = (await cl.get('applicant', { id: A1.id })).a;
+ok(A1d.history.some((h) => h.kind === 'applied again') && A1d.city === 'Englewood', 'merge: history row and blank fields filled');
+const dk = await add(cl, { name: 'Test Applicant 1b', phone: '3035550101' }, { dupChoice: 'keep' });
+ok(dk.saved && dk.id !== A1.id && dk.keptBoth, 'Keep both makes a second record');
+const ds = await add(cl, { name: 'Test Applicant 1c', phone: '3035550101' }, { dupChoice: 'skip' });
+ok(!ds.saved && ds.skipped, 'Skip saves nothing');
+ok((await add(cl, { name: '' , phone: '', email: '' })).saved === false, 'nothing to save without a name, phone or email');
+ok((await iv.post('add', { loc: L1, name: 'Test X', phone: '3035550199' })).status === 403, 'an interviewer cannot enter applicants');
+/* settings: the duplicate check's fields */
+await own.post('locsave', { loc: L1, settings: { dup: { phone: false, email: true, namejob: true, days: 90 } } });
+ok((await add(cl, { name: 'Test Phone Only', phone: '3035550101' }, {})).saved === true, 'with phone switched off, a same-phone entry saves');
+await own.post('locsave', { loc: L1, settings: { dup: { phone: true, email: true, namejob: true, days: 90 } } });
+
+section('apply page');
+const ap = (q = '') => new URL('apply/' + q, BASE);
+const g1 = await fetch(ap('?l=surge-englewood')); const gh = await g1.text();
+ok(g1.status === 200 && /Apply to Surge – Englewood/.test(gh) && /noindex/.test(gh) && !/criminal|felony|convicted/i.test(gh), 'the apply page loads; no criminal-history question');
+ok((await fetch(ap('?l=nowhere'))).status === 404, 'an unknown location is 404');
+const before = (await own.get('list', { loc: L1, status: 'new' })).rows.length;
+const applyPost = async (f, file) => { const fd = new FormData(); for (const [k, v] of Object.entries(f)) fd.append(k, v); if (file) fd.append('resume', new Blob([file.data]), file.name); const r = await fetch(ap('?l=surge-englewood&s=Test%20Ad'), { method: 'POST', body: fd }); return { status: r.status, text: await r.text() }; };
+let r1 = await applyPost({ name: 'Test Applicant 2', phone: '303-555-0102', email: '', job: 'Sales representative', heard: 'Indeed', zip: '80112', consent: '1' });
+ok(/Thank you/.test(r1.text), 'a good application is thanked');
+const listNew = (await own.get('list', { loc: L1, status: 'new' })).rows;
+const A2 = listNew.find((x) => x.name === 'Test Applicant 2');
+ok(listNew.length === before + 1 && A2 && A2.source === 'Apply page' && /Heard: Indeed · Ad: Test Ad/.test(A2.source_detail), 'it lands in New, source Apply page, detail kept');
+ok(/Thank you/.test((await applyPost({ name: 'Robot', phone: '3035550177', consent: '1', website: 'http://spam.example.com' })).text) && !(await own.get('list', { loc: L1, q: 'Robot' })).rows.length, 'the honeypot is thanked and nothing saved');
+ok(/phone number or an email/.test((await applyPost({ name: 'Test No Contact', consent: '1' })).text), 'phone or email required');
+ok(/tick the box/.test((await applyPost({ name: 'Test No Consent', phone: '3035550178' })).text), 'consent required');
+ok(/not a real PDF/.test((await applyPost({ name: 'Test Bad File', phone: '3035550179', consent: '1' }, { name: 'resume.pdf', data: 'just text' })).text), 'a file that is not really a PDF is refused');
+ok(/Only PDF, DOC or DOCX/.test((await applyPost({ name: 'Test Exe', phone: '3035550180', consent: '1' }, { name: 'resume.exe', data: 'MZ' })).text), 'other file types are refused');
+ok(/Files up to 10 MB|did not upload|up to 10 MB/.test((await applyPost({ name: 'Test Big', phone: '3035550181', consent: '1' }, { name: 'big.pdf', data: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(10.5 * 1024 * 1024, 32)]) })).text), 'a file over 10 MB is refused');
+
+/* PDF, DOCX made here (invented resumes) */
+function makePdf(lines) {
+  const content = 'BT /F1 12 Tf 72 720 Td ' + lines.map((l, i) => (i ? '0 -16 Td ' : '') + '(' + l.replace(/[()\\]/g, '\\$&') + ') Tj').join(' ') + ' ET';
+  const z = deflateSync(Buffer.from(content));
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>'];
+  let out = Buffer.from('%PDF-1.4\n'); const parts = [out];
+  objs.forEach((o, i) => parts.push(Buffer.from(`${i + 1} 0 obj\n${o}\nendobj\n`)));
+  parts.push(Buffer.from(`4 0 obj\n<< /Length ${z.length} /Filter /FlateDecode >>\nstream\n`), z, Buffer.from('\nendstream\nendobj\n'), Buffer.from('5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n'));
+  return Buffer.concat(parts);
+}
+function makeZip(files) {   /* a stored (uncompressed) zip */
+  const loc = [], cen = []; let off = 0;
+  for (const [name, str] of Object.entries(files)) { const data = Buffer.from(str), nb = Buffer.from(name), c = crc32(data);
+    const h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt32LE(c, 14); h.writeUInt32LE(data.length, 18); h.writeUInt32LE(data.length, 22); h.writeUInt16LE(nb.length, 26);
+    loc.push(h, nb, data); const ce = Buffer.alloc(46); ce.writeUInt32LE(0x02014b50, 0); ce.writeUInt16LE(20, 4); ce.writeUInt16LE(20, 6); ce.writeUInt32LE(c, 16); ce.writeUInt32LE(data.length, 20); ce.writeUInt32LE(data.length, 24); ce.writeUInt16LE(nb.length, 28); ce.writeUInt32LE(off, 42); cen.push(ce, nb); off += 30 + nb.length + data.length; }
+  const cd = Buffer.concat(cen), e = Buffer.alloc(22); e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(cen.length / 2, 8); e.writeUInt16LE(cen.length / 2, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...loc, cd, e]);
+}
+const docx = (lines) => makeZip({ '[Content_Types].xml': '<?xml version="1.0"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"/>', 'word/document.xml': '<?xml version="1.0"?><w:document xmlns:w="x"><w:body>' + lines.map((l) => `<w:p><w:r><w:t>${l}</w:t></w:r></w:p>`).join('') + '</w:body></w:document>' });
+const pdf3 = makePdf(['Test Applicant Three', 'test.three@example.com | (720) 555-0103', 'Littleton, CO 80120', 'Experience: Door-to-door canvasser']);
+r1 = await applyPost({ name: 'Test Applicant 4', email: 'test.four@example.com', consent: '1', zip: '80110' }, { name: 'four.pdf', data: makePdf(['Test Applicant 4', 'test.four.other@example.com', '303-555-0104']) });
+ok(/Thank you/.test(r1.text), 'an application with a PDF resume');
+const A4 = (await own.get('list', { loc: L1, q: 'Test Applicant 4' })).rows[0];
+const A4d = (await own.get('applicant', { id: A4.id })).a;
+ok(A4d.files.length === 1 && /test\.four\.other@example\.com/.test(A4d.files[0].text), 'our own PDF reader got the text (no pdftotext)', JSON.stringify(A4d.files[0]?.text));
+ok(A4d.resumeEmail === 'test.four.other@example.com' && A4d.email === 'test.four@example.com', 'the resume\'s different email is shown beside the application\'s');
+ok(A4d.miles !== null && A4d.miles > 3 && A4d.miles < 15, 'distance to the office from the ZIP table', String(A4d.miles));
+ok(A4d.read && A4d.read.ai === false, 'the AI read is off: text only');
+const pk = await own.post('pick', { id: A4.id, which: 'email' });
+ok(pk.a.email === 'test.four.other@example.com' && !pk.a.resumeEmail && pk.a.history.some((h) => h.kind === 'picked email'), 'Use the resume\'s email');
+for (let i = 0; i < 3; i++) await applyPost({ name: 'Test Rate ' + i, phone: '30355502' + (10 + i), consent: '1' });
+const r6 = await applyPost({ name: 'Test Rate 9', phone: '3035550299', consent: '1' });
+ok(r6.status === 429 && /Too many applications/.test(r6.text), 'the 6th application in an hour from one address is refused', String(r6.status));
+sql("DELETE FROM tries WHERE k LIKE 'apply:%'");
+
+section('resume upload (one applicant per file)');
+{ const fd = new FormData(); fd.append('loc', L1); fd.append('job', 'Sales representative'); fd.append('source', 'Indeed'); fd.append('dupChoice', 'merge');
+  fd.append('files[]', new Blob([pdf3]), 'three.pdf'); fd.append('files[]', new Blob([docx(['Test Applicant Five', 'test.five@example.com', '720-555-0105', 'Aurora, CO 80012'])]), 'five.docx');
+  fd.append('files[]', new Blob(['hello']), 'notes.txt');
+  const r = await cl.call('resumes', {}, fd);
+  ok(r.ok && r.results.length === 3 && r.results[0].saved && r.results[1].saved && /Only PDF/.test(r.results[2].error), 'two resumes in, the .txt refused');
+  const a3 = (await cl.get('applicant', { id: r.results[0].id })).a, a5 = (await cl.get('applicant', { id: r.results[1].id })).a;
+  ok(a3.name === 'Test Applicant Three' && a3.email === 'test.three@example.com' && a3.phone === '+17205550103' && a3.zip === '80120' && a3.city === 'Littleton', 'PDF resume read: name, email, phone, city, ZIP', JSON.stringify([a3.name, a3.email, a3.phone, a3.city, a3.zip]));
+  ok(a5.name === 'Test Applicant Five' && a5.email === 'test.five@example.com' && a5.zip === '80012', 'DOCX resume read', JSON.stringify([a5.name, a5.email, a5.zip]));
+  const again = new FormData(); again.append('loc', L1); again.append('dupChoice', 'merge'); again.append('files[]', new Blob([pdf3]), 'three-again.pdf');
+  const r2 = await cl.call('resumes', {}, again); ok(r2.results[0].merged && r2.results[0].id === a3.id, 'the same resume again merges into the first');
+  const dl = await cl.raw('file', { fid: a3.files[0].id }); ok(dl.status === 200 && /attachment/.test(dl.headers.get('content-disposition') || ''), 'the resume downloads for a signed-in person');
+  ok((await a2.raw('file', { fid: a3.files[0].id })).status === 403, 'not for someone outside the location');
+}
+
+section('job-board emails');
+const eml = (o) => `From: ${o.from}\r\nTo: hiring-inbox@example.com\r\nSubject: ${o.subject}\r\n${o.replyTo ? 'Reply-To: ' + o.replyTo + '\r\n' : ''}MIME-Version: 1.0\r\nContent-Type: ${o.ct || 'text/plain; charset=utf-8'}\r\n${o.cte ? 'Content-Transfer-Encoding: ' + o.cte + '\r\n' : ''}\r\n${o.body}`;
+const indeed = eml({ from: 'Indeed <alerts@indeed.example.com>', subject: 'New application: Sales representative - Test Applicant Six', replyTo: 'test.six@example.com',
+  body: 'Test Applicant Six applied to your job Sales representative in Englewood, CO.\r\nPhone: 303-555-0106\r\nLocation: Englewood, CO 80110\r\n\r\nView the application on the employer dashboard.' });
+const zr = eml({ from: '"ZipRecruiter" <notices@ziprecruiter.example.com>', subject: 'Test Applicant Seven applied to Sales representative', ct: 'multipart/alternative; boundary="b1"',
+  body: '--b1\r\nContent-Type: text/html; charset=utf-8\r\nContent-Transfer-Encoding: quoted-printable\r\n\r\n<html><body><p>New candidate</p><table><tr><td>Name:</td><td>Test Applicant Seven</td></tr><tr><td>Email:</td><td>test.seven@example.com</td></tr><tr><td>Phone:</td><td>(720) 555-01=\r\n07</td></tr></table></body></html>\r\n--b1--\r\n' });
+const nophone = eml({ from: 'Some Board <jobs@board.example.com>', subject: 'You have a new applicant', body: 'Someone applied. Log in to see more.' });
+const t1 = await own.post('mailtest', { loc: L1, raw: indeed });
+ok(t1.parsed.fields.name === 'Test Applicant Six' && t1.parsed.fields.job === 'Sales representative' && t1.parsed.fields.phone === '+13035550106' && t1.parsed.fields.email === 'test.six@example.com' && t1.parsed.fields.source === 'Indeed' && t1.parsed.fields.zip === '80110', 'Indeed-shaped email parsed', JSON.stringify(t1.parsed.fields));
+const t2 = await own.post('mailtest', { loc: L1, raw: zr });
+ok(t2.parsed.fields.name === 'Test Applicant Seven' && t2.parsed.fields.email === 'test.seven@example.com' && t2.parsed.fields.phone === '+17205550107' && t2.parsed.fields.source === 'ZipRecruiter', 'ZipRecruiter-shaped HTML, quoted-printable email parsed', JSON.stringify(t2.parsed.fields));
+ok((await own.get('list', { loc: L1, q: 'Test Applicant Six' })).rows.length === 0, 'Test reads only, saves nothing');
+const m1 = await own.post('mailin', { loc: L1, raw: indeed });
+ok(m1.result === 'done' && m1.id, 'Take it in: applicant made');
+const m3 = await own.post('mailin', { loc: L1, raw: nophone });
+ok(m3.result === 'needs fix' && m3.parsed.missing.length === 2, 'an email missing fields waits for a fix');
+ok((await cl.post('mailin', { loc: L1, raw: indeed })).status === 403, 'email intake is for admins');
+const fx = await cl.post('mailfix', { mail: m3.mail, fields: { name: 'Test Applicant Eight', phone: '303-555-0108' } });
+ok(fx.saved && fx.id, 'the manual fix makes the applicant');
+ok((await cl.get('maillist', { loc: L1 })).mail.find((x) => x.id === m3.mail).status === 'done', 'and the email is marked done');
+writeFileSync(join(D, 'zr.eml'), zr);
+const cli = JSON.parse(execFileSync('php', [join(APP, 'api', 'intake-mail.php'), '--loc', 'surge-englewood'], { env, input: zr }).toString());
+ok(cli.ok && cli.status === 'done' && cli.id, 'php api/intake-mail.php < file.eml takes one in');
+ok((await fetch(BASE + 'api/intake-mail.php')).status === 404, 'intake-mail.php is not a web page');
+ok((await fetch(BASE + 'api/lib.php')).status === 404, 'lib.php is not a web page');
+
+section('CSV import');
+const csv = 'First Name,Last Name,Mobile Phone,Email Address,Position,Lead Source,Campaign,Date Created,Notes\n' +
+  'Test,Applicant Nine,303-555-0109,test.nine@example.com,Sales representative,Facebook ads,Test Spring Ad,2026-11-02,"from the old system, call after 5"\n' +
+  'Test,Applicant Ten,303-555-0110,,Sales representative,Instagram ads,,2026-11-03,\n' +
+  'Test,Applicant Six,(303) 555-0106,,Sales representative,Indeed,,2026-11-04,\n' +
+  ',,,,,,,,\n';
+const cp = await own.post('csvpreview', { loc: L1, csv });
+ok(cp.map.first_name === 0 && cp.map.last_name === 1 && cp.map.phone === 2 && cp.map.email === 3 && cp.map.job === 4 && cp.map.source === 5 && cp.map.source_detail === 6 && cp.map.applied_at === 7 && cp.map.notes === 8, 'column guess', JSON.stringify(cp.map));
+ok(cp.total === 3 && cp.preview[2].dup.length === 1 && cp.preview[0].fields.name === 'Test Applicant Nine', 'preview with the duplicate shown');
+const ci = await own.post('csvimport', { loc: L1, csv, map: cp.map, dupChoice: 'skip', saveMap: true });
+ok(ci.counts.added === 2 && ci.counts.skipped === 1, 'import: 2 added, the duplicate skipped', JSON.stringify(ci.counts));
+const a9 = (await own.get('list', { loc: L1, q: 'Applicant Nine' })).rows[0];
+ok(a9 && a9.source === 'Facebook ads' && a9.source_detail === 'Test Spring Ad' && new Date(a9.applied_at * 1000).toISOString().startsWith('2026-11-02'), 'source, ad and applied date kept');
+ok(JSON.stringify((await own.get('loc', { loc: L1 })).loc.settings.csvmap) === JSON.stringify(cp.map), 'the column map is saved for the location');
+ok((await cl.post('csvpreview', { loc: L1, csv })).status === 403, 'import is for admins');
+
+section('processing');
+const n1 = await cl.get('next', { loc: L1 });
+const allNew = (await cl.get('list', { loc: L1, status: 'new' })).rows.sort((x, y) => x.applied_at - y.applied_at || x.id - y.id);
+ok(n1.a && n1.a.id === allNew[0].id && n1.left === allNew.length, 'next: the oldest New first');
+const sk = await cl.get('next', { loc: L1, skip: n1.a.id });
+ok(sk.a && sk.a.id !== n1.a.id, 'skip for now');
+/* the merged "keep both" pair shows on processing; resolve one by Skip */
+const kb = (await cl.get('applicant', { id: dk.id })).a;
+ok(kb.dups.some((d) => d.id === A1.id), 'the duplicate check result shows on the record');
+const sres = await cl.post('dupresolve', { id: dk.id, how: 'skip' });
+ok(sres.ok && (await cl.get('applicant', { id: dk.id })).a.status === 'removed', 'Skip removes it as a duplicate');
+const P1 = await cl.post('process', { id: A1.id, fields: { name: 'Test Applicant 1', job: 'Sales representative' } });
+ok(P1.a.status === 'processed' && P1.a.history.some((h) => h.kind === 'processed'), 'Save moves New to Processed');
+ok((await cl.post('process', { id: A1.id })).status === 400, 'cannot process twice');
+const rm = await cl.post('remove', { id: dk.id, reason: 'Not a fit' });
+ok(rm.status === 400, 'already removed');
+const rmA = await cl.post('remove', { id: A2.id, reason: 'Made-up reason' });
+ok(rmA.status === 400, 'a reason must be from the list');
+const rmB = await cl.post('remove', { id: A2.id, reason: 'Not a fit' });
+ok(rmB.a.status === 'removed' && rmB.a.removed_reason === 'Not a fit', 'Remove with a reason');
+const back = await cl.post('restore', { id: A2.id });
+ok(back.a.status === 'new' && back.a.history.some((h) => h.kind === 'brought back'), 'Bring back undoes it');
+ok((await cl.get('list', { loc: L1, status: '' })).rows.every((x) => x.status !== 'removed'), 'removed ones are hidden from the default list');
+ok(Number(sql('SELECT COUNT(*) AS n FROM applicants')[0].n) >= 15, 'nothing is ever deleted');
+
+section('Call Hub');
+/* process the rest, so the call list has people */
+for (const x of (await cl.get('list', { loc: L1, status: 'new' })).rows) await cl.post('process', { id: x.id });
+const H = await cl.get('hubnext', { loc: L1 });
+ok(H.a && H.why === 'New today', 'new today come first', H.why);
+/* make one older, never called, and one with a follow-up due, to check the order */
+sql('UPDATE applicants SET applied_at = applied_at - 864000 WHERE id = ?', a9.id);
+const call = (id, outcome, extra = {}) => cl.post('call', { id, outcome, ...extra });
+const c1 = await call(A1.id, 'noanswer');
+ok(c1.a.status === 'contacting' && c1.a.tries === 1 && c1.a.owner === 'Test Caller' && Math.abs(c1.a.next_at - (Date.now() / 1000 + 86400)) < 120, 'No answer: tries 1, owner set, follow-up tomorrow');
+ok(c1.a.outbox.length === 0, 'No answer queues nothing (no template for it)');
+const c2 = await call(A1.id, 'lm1');
+ok(c2.a.tries === 2 && Math.abs(c2.a.next_at - (Date.now() / 1000 + 86400)) < 120, 'Left message 1: next day');
+ok(c2.a.outbox.filter((m) => m.trig === 'lm1').length === 2 && c2.a.outbox.every((m) => /^held/.test(m.status)), 'Left message 1 queues its email and text, held');
+const lmText = c2.a.outbox.find((m) => m.channel === 'text'), lmMail = c2.a.outbox.find((m) => m.channel === 'email');
+ok(/Reply STOP to opt out/.test(lmText.body) && /Test Caller|Test/.test(lmText.body) && /\(303\) 555-0100/.test(lmText.body), 'text: STOP line, caller, office phone');
+ok(/^Hi Test,/.test(lmMail.body) && /Thanks,\nSurge – Englewood$/.test(lmMail.body), 'email: first name, ends "Thanks," and the location');
+const c3 = await call(A1.id, 'lm2');
+ok(c3.a.tries === 3 && Math.abs(c3.a.next_at - (Date.now() / 1000 + 2 * 86400)) < 120 && c3.a.outbox.some((m) => m.trig === 'lm2'), 'Left message 2: in 2 days, its template queued');
+const c4 = await call(A1.id, 'noanswer');
+ok(c4.a.status === 'removed' && c4.a.removed_reason === 'No response', 'after 4 tries: Removed, No response');
+const A5 = (await cl.get('list', { loc: L1, q: 'Test Applicant Five' })).rows[0];
+const w = await call(A5.id, 'wrong'); ok(w.a?.status === 'removed' && w.a.removed_reason === 'Wrong number', 'Wrong number removes', JSON.stringify(w).slice(0, 600));
+await cl.post('restore', { id: A5.id });
+const ni = await call(A5.id, 'notint'); ok(ni.a.status === 'removed' && ni.a.removed_reason === 'Not interested', 'Not interested removes');
+const A9 = a9.id;
+const cbAt = new Date(Date.now() + 3 * 86400000); const cbStr = cbAt.toLocaleString('sv-SE', { timeZone: 'America/Denver' }).slice(0, 16).replace(' ', 'T');
+const cb = await call(A9, 'callback', { at: cbStr });
+ok(cb.a.next_at && Math.abs(cb.a.next_at - Math.floor(cbAt.getTime() / 60000) * 60) < 61, 'Call back at: the follow-up is that time', cbStr);
+ok((await call(A9, 'booked')).status === 400, 'Booked goes through the booking panel');
+ok((await iv.post('call', { id: A9, outcome: 'noanswer' })).status === 403, 'an interviewer cannot log calls');
+const st = await cl.get('hubstats', { loc: L1 });
+ok(st.stats.calls.n === 7 && st.stats.connected.n === 2 && st.stats.messages.n === 2, "today's numbers: calls, connected, left messages", JSON.stringify([st.stats.calls.n, st.stats.connected.n, st.stats.messages.n]));
+ok(st.stats.calls.ids.includes(A1.id), 'a number lists its applicants');
+/* priority: a follow-up due beats the oldest untouched */
+sql('UPDATE applicants SET next_at = ? WHERE id = ?', Math.floor(Date.now() / 1000) - 60, A9);
+sql("UPDATE applicants SET applied_at = applied_at - 864000 WHERE status = 'processed'");
+const hn = await cl.get('hubnext', { loc: L1 });
+ok(hn.a.id === A9 && hn.why === 'Follow-up due', 'a follow-up that is due comes next', hn.why + ' ' + hn.a?.name);
+const hs = await cl.get('hubnext', { loc: L1, skip: A9 });
+ok(hs.why === 'Oldest not yet called', 'then the oldest not yet called', hs.why);
+
+section('booking');
+const r0 = R[0].id; const sl = await cl.get('slots', { round: r0, days: 14 });
+ok(sl.slots.length >= 26 && sl.slots.every((s) => s.start > Date.now() / 1000), 'open slots, all ahead', String(sl.slots.length));
+const s1 = sl.slots.find((s) => s.cap === 1), s2 = sl.slots.find((s) => s.cap === 2);
+const T3 = (await cl.get('list', { loc: L1, q: 'Test Applicant Three' })).rows[0].id, T6 = (await cl.get('list', { loc: L1, q: 'Test Applicant Six' })).rows[0].id, T7 = (await cl.get('list', { loc: L1, q: 'Test Applicant Seven' })).rows[0].id, T8 = (await cl.get('list', { loc: L1, q: 'Test Applicant Eight' })).rows[0].id, T10 = (await cl.get('list', { loc: L1, q: 'Applicant Ten' })).rows[0].id;
+const b1 = await cl.post('book', { id: T3, round: r0, start: s1.start, fromCall: true });
+ok(b1.ok && b1.a.status === 'booked' && b1.a.interviews[0].status === 'booked', 'booked');
+ok(b1.a.calls.some((c) => c.outcome === 'booked'), 'booking from a call logs the call');
+const bm = b1.a.outbox.filter((m) => m.trig === 'booked:' + r0);
+ok(bm.length === 2 && /1st interview/.test(bm[0].body) && /100 Test Street/.test(bm.find((m) => m.channel === 'email').body), 'the confirmation is queued with the round and address');
+const rem = b1.a.outbox.filter((m) => m.trig === 'reminder:' + r0);
+ok(rem.length >= 2 && rem.every((m) => m.due_at < s1.start && m.due_at > Date.now() / 1000 - 5), 'reminders queued at their times', String(rem.length));
+ok(b1.a.history.some((h) => h.kind === 'booked'), 'history row');
+const full = await cl.post('book', { id: T6, round: r0, start: s1.start });
+ok(full.status === 409 && /full/.test(full.error), 'a full slot cannot be overbooked');
+ok((await cl.post('book', { id: T6, round: r0, start: s1.start + 60 })).status === 400, 'a time that is not a slot is refused');
+/* two bookings at once for the last seat */
+const s1b = sl.slots.filter((s) => s.cap === 1)[1];
+const [x, y] = await Promise.all([cl.post('book', { id: T6, round: r0, start: s1b.start }), cl.post('book', { id: T7, round: r0, start: s1b.start })]);
+ok([x, y].filter((q) => q.ok).length === 1 && [x, y].filter((q) => q.status === 409).length === 1, 'two bookings at once: one gets the last seat', JSON.stringify([x.status, y.status]));
+ok(Number(sql("SELECT COUNT(*) AS n FROM interviews WHERE start = ? AND status = 'booked'", s1b.start)[0].n) === 1, 'and the slot holds one');
+const slAfter = (await cl.get('slots', { round: r0 })).slots.find((s) => s.start === s1b.start); ok(slAfter.left === 0, 'seats left shows 0');
+/* reschedule */
+const bR = await cl.post('book', { id: T3, round: r0, start: s2.start });
+const ivs = bR.a.interviews; ok(ivs.some((i) => i.status === 'rescheduled') && ivs.some((i) => i.status === 'booked' && i.start === s2.start), 'booking again in the same round reschedules');
+ok(bR.a.outbox.some((m) => m.trig === 'rescheduled') && bR.a.outbox.filter((m) => m.trig === 'reminder:' + r0 && m.status === 'cancelled').length >= 2, 'rescheduled template queued; the old reminders cancelled');
+ok((await iv.get('calendar', { loc: L1, from: Math.floor(Date.now() / 1000), to: Math.floor(Date.now() / 1000) + 14 * 86400 })).interviews.length === 3, 'the interviewer sees the calendar');
+
+section('showed, no-show, next round, brought on board');
+const ivT3 = bR.a.interviews.find((i) => i.status === 'booked');
+ok((await iv.post('mark', { iv: ivT3.id, status: 'showed' })).status === 400, 'cannot mark showed before the time');
+ok((await iv.post('mark', { iv: ivT3.id, status: 'confirmed' })).a.interviews.find((i) => i.id === ivT3.id).confirmed === 1, 'Confirmed');
+sql('UPDATE interviews SET start = ? WHERE id = ?', Math.floor(Date.now() / 1000) - 3600, ivT3.id);
+const sh = await iv.post('mark', { iv: ivT3.id, status: 'showed' });
+ok(sh.a.status === 'showed' && sh.a.outbox.filter((m) => m.trig.startsWith('reminder') && /^held/.test(m.status)).length === 0, 'Showed; any reminders left are cancelled');
+const nr = await iv.get('slots', { round: R[1].id });
+const bn = await iv.post('book', { id: T3, round: R[1].id, start: nr.slots[0].start });
+ok(bn.a.status === 'booked' && bn.a.round_id === R[1].id, 'the interviewer books the next round');
+const ivT6 = (await cl.get('applicant', { id: x.ok ? T6 : T7 })).a.interviews.find((i) => i.status === 'booked'); const nsId = x.ok ? T6 : T7;
+sql('UPDATE interviews SET start = ? WHERE id = ?', Math.floor(Date.now() / 1000) - 7200, ivT6.id);
+const ns = await iv.post('mark', { iv: ivT6.id, status: 'noshow' });
+ok(ns.a.status === 'noshow' && ns.a.outbox.some((m) => m.trig === 'noshow' && /^held/.test(m.status)), 'No-show: status and its template queued');
+const hq = await cl.get('hubnext', { loc: L1 }); const queueIds = []; { let skip = []; for (let i = 0; i < 30; i++) { const q2 = await cl.get('hubnext', { loc: L1, skip: skip.join(',') }); if (!q2.a) break; queueIds.push(q2.a.id); skip.push(q2.a.id); } }
+ok(queueIds.includes(nsId), 'a no-show is back on the call list');
+const ivNext = bn.a.interviews.find((i) => i.status === 'booked'); sql('UPDATE interviews SET start = ? WHERE id = ?', Math.floor(Date.now() / 1000) - 600, ivNext.id);
+await iv.post('mark', { iv: ivNext.id, status: 'showed' });
+const hi = await iv.post('hire', { id: T3 });
+ok(hi.a.status === 'hired' && hi.a.hired_at && hi.a.outbox.some((m) => m.trig === 'onboard'), 'Brought on board; its template queued');
+const hl = await own.get('hired', { loc: L1 }); ok(hl.rows.length === 1 && hl.rows[0].rounds.length === 3, 'the brought-on-board list with round history');
+const today = new Date().toLocaleString('sv-SE', { timeZone: 'America/Denver' }).slice(0, 10);
+const lf = await iv.post('left', { id: T3, date: today, reason: 'Moved away' }); ok(lf.a.status === 'left' && lf.a.left_reason === 'Moved away', 'Left with a date and reason');
+const rj = await iv.post('rejoin', { id: T3 }); ok(rj.a.status === 'hired', 'Back on board');
+/* a cancelled booking puts them back on the call list */
+const s8 = (await cl.get('slots', { round: r0 })).slots.find((s) => s.left > 0);
+const b8 = await cl.post('book', { id: T8, round: r0, start: s8.start });
+const can = await cl.post('mark', { iv: b8.iv, status: 'cancelled' }); ok(can.a.status === 'contacting', 'Cancel puts them back to Contacting');
+
+section('templates');
+const tl = await own.get('templates', { loc: L1 });
+ok(['lm1', 'lm2', 'noshow', 'rescheduled', 'onboard', 'booked:' + r0, 'reminder:' + r0].every((k) => tl.templates.some((t) => t.tkey === k)), 'a template per trigger and round');
+const pv = await own.post('tplpreview', { loc: L1, subject: 'For {first_name}', body: 'Hi {name}, {job} at {location}, {office_address}. {round} {date} {time}. Next: {next_business_day}. {caller_first_name} {phone}', text: 'Hi {first_name}' });
+ok(pv.preview.subject === 'For Test' && /^Hi Test Applicant, Sales representative at Surge – Englewood, 100 Test Street, Englewood\. 1st interview \w+day, \w+ \d+ \d+:\d\d [ap]m\. Next: \w+day, \w+ \d+\. Test \(303\) 555-0100\n\nThanks,\nSurge – Englewood$/.test(pv.preview.body), 'every merge field filled', JSON.stringify(pv.preview.body));
+ok(pv.preview.text === 'Hi Test Reply STOP to opt out.', 'the STOP line is added to texts', pv.preview.text);
+ok(!/Saturday|Sunday/.test(pv.preview.body.match(/Next: (\w+day)/)[1]), 'the next business day is a weekday');
+const ts = await own.post('tplsave', { loc: L1, tkey: 'new', name: 'Directions', subject: 'Finding us', body: 'Hi {first_name}, parking is behind the building.', text: 'Parking is behind the building.' });
+ok(ts.tkey === 'free:directions', 'a free template');
+const sent = await cl.post('send', { id: T10, tkey: 'free:directions' });
+ok(sent.queued === 1 && sent.a.outbox.length === 1 && sent.a.outbox.every((m) => /^held/.test(m.status)), 'sent by hand = written to the outbox only');
+ok((await cl.post('tplsave', { loc: L1, tkey: 'lm1', name: 'x', body: 'x' })).status === 403, 'templates are edited by admins');
+
+section('reports (a fixed fixture in its own location)');
+const LF = (await own.post('loccreate', { name: 'Test Fixture', tz: 'America/Denver' })).id;
+const fr = (await own.get('loc', { loc: LF })).loc.rounds;
+const T0 = Math.floor(new Date('2026-11-02T12:00:00-07:00').getTime() / 1000), DAY = 86400;
+const mk = (name, src, det, at, extra = {}) => { sql(`INSERT INTO applicants (loc_id, name, phone, email, job, source, source_detail, applied_at, status, processed_at, booked_by, hired_at, left_at, extra, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+  LF, name, '', '', 'Sales representative', src, det, at, extra.status || 'processed', 'processed' in extra ? extra.processed : at, extra.bookedBy || '', extra.hired ?? null, extra.left ?? null, '{}', at, at); return Number(sql('SELECT MAX(id) AS id FROM applicants')[0].id); };
+const mkIv = (app, round, start, status, by) => sql('INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, booked_by, booked_at) VALUES (?,?,?,?,?,?,?,?)', app, LF, round, start, 60, status, by, start - DAY);
+const mkCall = (app, at, by, outcome) => sql('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', app, LF, at, by, outcome, '');
+const f1 = mk('Test Fixture 1', 'Indeed', 'Ad A', T0, { bookedBy: 'Caller A', hired: T0 + 3 * DAY, left: T0 + 20 * DAY });
+const f2 = mk('Test Fixture 2', 'Indeed', 'Ad A', T0, { bookedBy: 'Caller A' });
+const f3 = mk('Test Fixture 3', 'Indeed', 'Ad B', T0 + DAY, { bookedBy: 'Caller B' });
+const f4 = mk('Test Fixture 4', 'Facebook ads', '', T0 + DAY, { status: 'new', processed: null });
+mkIv(f1, fr[0].id, T0 + DAY, 'showed', 'Caller A'); mkIv(f1, fr[1].id, T0 + 2 * DAY, 'showed', 'Caller A');
+mkIv(f2, fr[0].id, T0 + DAY, 'noshow', 'Caller A'); mkIv(f3, fr[0].id, T0 + DAY, 'showed', 'Caller B');
+mkCall(f1, T0, 'Caller A', 'noanswer'); mkCall(f1, T0 + 100, 'Caller A', 'booked'); mkCall(f2, T0, 'Caller A', 'lm1'); mkCall(f2, T0 + 100, 'Caller A', 'booked'); mkCall(f3, T0, 'Caller B', 'booked'); mkCall(f4, T0, 'Caller B', 'notint');
+await own.post('spendsave', { loc: LF, month: '2026-11', source: 'Indeed', amount: 300 });
+const rep = async (kind, by = 'day') => (await own.get('report', { loc: LF, kind, from: '2026-11-01', to: '2026-11-30', by })).report;
+const rs = await rep('show');
+const row = (r, ...k) => r.rows.find((x) => k.every((v, i) => x[i] === v));
+ok(JSON.stringify(row(rs, '2026-11-03', '1st interview')) === JSON.stringify(['2026-11-03', '1st interview', 3, 2, 1, 0, '67%']) && JSON.stringify(row(rs, 'Total')) === JSON.stringify(['Total', '', 4, 3, 1, 0, '75%']), 'show rate by day and round', JSON.stringify(rs.rows));
+const rw = await rep('show', 'week'); ok(row(rw, '2026-11-02', '1st interview')?.[2] === 3, 'show rate by week');
+const rsrc = await rep('source');
+ok(JSON.stringify(row(rsrc, 'Indeed', '(all)')) === JSON.stringify(['Indeed', '(all)', 3, 3, '100%', 3, '100%', 2, '67%', 1, '50%', '300.00', '100.00', '150.00', '300.00']), 'source: counts, conversion and cost per application, show, hire', JSON.stringify(row(rsrc, 'Indeed', '(all)')));
+ok(JSON.stringify(row(rsrc, 'Indeed', 'Ad A').slice(0, 11)) === JSON.stringify(['Indeed', 'Ad A', 2, 2, '100%', 2, '100%', 1, '50%', 1, '100%']), 'source: per ad');
+ok(row(rsrc, 'Facebook ads', '(all)')[2] === 1 && row(rsrc, 'Facebook ads', '(all)')[3] === 0, 'source: an unprocessed application');
+const ra = await rep('activity');
+ok(JSON.stringify(row(ra, 'Caller A')) === JSON.stringify(['Caller A', 4, 2, 1, 3, 2, 1, '67%']) && JSON.stringify(row(ra, 'Caller B')) === JSON.stringify(['Caller B', 2, 2, 0, 1, 1, 0, '100%']), 'activity per caller', JSON.stringify(ra.rows));
+const rb = await rep('bookedby');
+ok(JSON.stringify(row(rb, 'Caller A')) === JSON.stringify(['Caller A', 2, 1, '50%', 1, 1, '50%']), 'booked by', JSON.stringify(rb.rows));
+const rr = await rep('retention');
+ok(JSON.stringify(rr.rows[0]) === JSON.stringify(['2026-11', 1, 0, '1 of 1 (100%)', '0 of 1 (0%)', 'not yet']), 'retention: 7 / 30 / 90 days', JSON.stringify(rr.rows));
+const csvR = await own.raw('report', { loc: LF, kind: 'activity', from: '2026-11-01', to: '2026-11-30', csv: '1' });
+const csvT = await csvR.text(); ok(/text\/csv/.test(csvR.headers.get('content-type')) && csvT.split('\n')[0] === 'Caller,Calls,Connected,"Left messages",Booked,"Their bookings showed",No-show,"Show rate"' && /"Caller A",4,2,1,3,2,1,67%/.test(csvT), 'a report downloads as CSV', csvR.headers.get('content-type') + ' ' + csvT);
+
+section('export');
+const ex = await own.raw('export', { loc: L1 }); const zb = Buffer.from(await ex.arrayBuffer());
+writeFileSync(join(D, 'export.zip'), zb); const zl = execFileSync('unzip', ['-l', join(D, 'export.zip')]).toString();
+ok(/application\/zip/.test(ex.headers.get('content-type')) && /applicants\.csv/.test(zl) && /calls\.csv/.test(zl) && /interviews\.csv/.test(zl) && /outbox\.csv/.test(zl) && /resumes\/\d+-\d+-four\.pdf/.test(zl), 'the zip has applicants, calls, interviews, outbox and resumes', zl);
+const apCsv = execFileSync('unzip', ['-p', join(D, 'export.zip'), 'applicants.csv']).toString();
+ok(apCsv.split('\n')[0].startsWith('id,name,phone,email,job,source') && /Test Applicant 1/.test(apCsv) && !/Test Fixture/.test(apCsv), 'applicants.csv is this location only');
+ok((await cl.raw('export', { loc: L1 })).status === 403, 'export is for admins');
+
+section('AI read (off unless its setting and key are both there)');
+ok((await own.post('aiset', { on: true })).aiOn === false && aiCalls === 0, 'setting on but no key file: still off');
+execFileSync('mkdir', ['-p', dirname(AIKEY)]); writeFileSync(AIKEY, 'test-key-not-real\n');
+ok((await cl.post('aiset', { on: false })).status === 403, 'only the owner switches it');
+{ const fd = new FormData(); fd.append('loc', L1); fd.append('files[]', new Blob([makePdf(['Test Applicant Eleven', 'test.eleven@example.com'])]), 'eleven.pdf');
+  const r = await own.call('resumes', {}, fd); const a = (await own.get('applicant', { id: r.results[0].id })).a;
+  ok(aiCalls === 1 && a.read.ai === true && a.read.sales === true && a.read.work[0].role === 'Canvasser', 'with both, the read asks the model (a local stand-in here)'); }
+await own.post('aiset', { on: false }); rmSync(AIKEY);
+
+section('nothing is ever sent');
+const ob = sql('SELECT status, channel FROM outbox');
+ok(ob.length > 10 && ob.every((m) => /^held|^cancelled/.test(m.status)), 'every outbox row is held or cancelled', String(ob.length));
+ok(ob.filter((m) => m.channel === 'text').every((m) => /phase 2|cancelled/.test(m.status)), 'texts held for phase 2');
+const code = readdirSync(join(APP, 'api')).filter((f) => f.endsWith('.php')).map((f) => readFileSync(join(APP, 'api', f), 'utf8')).join('\n') + readFileSync(join(APP, 'apply', 'index.php'), 'utf8');
+ok(!/(?<![-\w$>:?])(mail|mb_send_mail|fsockopen|stream_socket_client|imap_open)\s*\(/.test(code), 'no mail(), sockets or IMAP in the code');
+ok((code.match(/curl_init\(/g) || []).length === 1 && /function aiRead[\s\S]*curl_init/.test(code), 'the only outside call is the AI read (off)');
+ok(existsSync(join(DATA, 'outbox.log')) && readFileSync(join(DATA, 'outbox.log'), 'utf8').trim().split('\n').length === ob.length, 'every would-be message is in the outbox log too');
+
+section('privacy on disk');
+const modes = []; const walk = (p) => { for (const f of readdirSync(p, { withFileTypes: true })) { const q = join(p, f.name); modes.push([q, statSync(q).mode & 0o777, f.isDirectory()]); if (f.isDirectory()) walk(q); } };
+walk(DATA); const badM = modes.filter(([, m, d]) => d ? m !== 0o700 : m !== 0o600);
+ok(statSync(DATA).mode % 512 === 0o700 && badM.length === 0, 'data folders 0700, files 0600', JSON.stringify(badM.map(([p, m]) => p.replace(DATA, '') + ' ' + m.toString(8))));
+
+section('the page');
+const html = readFileSync(join(APP, 'index.html'), 'utf8'); const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+writeFileSync(join(D, 'page.js'), js); try { execFileSync('node', ['--check', join(D, 'page.js')]); ok(true, 'the page script parses'); } catch (e) { ok(false, 'the page script parses', e.message); }
+ok(!/apply\//.test(html.replace(/new URL\('apply\/\?l=/, '')), 'the desk page links the apply page only inside Admin');
+if (process.argv.includes('--page')) { execFileSync('node', [join(REPO, 'shared/tools/minify-public.cjs'), APP, join(D, 'min'), 'index.html']); const mjs = readFileSync(join(D, 'min', 'index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]; writeFileSync(join(D, 'min.js'), mjs); try { execFileSync('node', ['--check', join(D, 'min.js')]); ok(true, 'the minified page parses'); } catch (e) { ok(false, 'the minified page parses', e.message); } }
+try { const dom = execFileSync('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--virtual-time-budget=4000', '--dump-dom', BASE], { timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] }).toString();
+  ok(/Sign in with your email and the 8-digit code/.test(dom), 'the page draws the sign-in in a browser'); } catch (e) { ok(false, 'the page draws the sign-in in a browser', e.message); }
+
+section('sign-in limits');
+for (let i = 0; i < 10; i++) await client().post('signin', { email: OWNER.email, code: '1111111' + (i % 10) });
+ok((await client().post('signin', { email: OWNER.email, code: OWNER.code })).status === 429, 'after 10 wrong codes from one address: wait 15 minutes');
+ok((await own.post('signout', {})).ok && (await own.get('me')).status === 401, 'sign out ends the session');
+
+ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));
+srv.kill(); ai.close(); rmSync(D, { recursive: true, force: true });
+console.log(`\n${pass} passed, ${fail} failed`); if (fails.length) console.log(fails.map((f) => '  - ' + f).join('\n'));
+process.exit(fail ? 1 : 0);
