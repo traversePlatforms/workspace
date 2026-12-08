@@ -21,7 +21,7 @@ label{display:block;font-size:13px;color:var(--mute);margin:8px 0 3px}
 header{background:var(--navy);color:#fff;display:flex;align-items:center;gap:10px;padding:8px 14px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
 header b{font-size:17px;letter-spacing:.2px;margin-right:6px}header select{width:auto;min-height:34px;padding:4px 8px;color:var(--ink)}
 nav{display:flex;gap:2px;flex-wrap:wrap}nav button{background:transparent;border:0;color:#cfe0f0;padding:6px 10px;min-height:34px}nav button.on{background:rgba(255,255,255,.16);color:#fff}
-header .sp{flex:1}header .who{font-size:13px;color:#cfe0f0}
+header button{color:var(--ink)}header nav button{color:#cfe0f0}header .sp{flex:1}header .who{font-size:13px;color:#cfe0f0}
 main{padding:14px;max-width:1500px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 .grid2{display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1.2fr);gap:14px}
@@ -46,7 +46,7 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fb}
 .signin{max-width:380px;margin:12vh auto}.err{color:var(--bad)}.hide{display:none}
 .tabs2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs2 button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 @media (max-width:1000px){.hub{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.hub .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{margin:0}}
-@media (max-width:560px){main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
+@media (max-width:560px){header{position:static}main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
 </style>
 </head>
 <body>
@@ -73,6 +73,7 @@ function toast(m) { const t = document.createElement('div'); t.className = 'toas
 async function tryDo(fn) { try { return await fn(); } catch (e) { if (e.message !== 'Signed out.') toast(e.message); } }
 const fmtT = (t, tz) => t ? new Date(t * 1000).toLocaleString('en-US', { timeZone: tz || S.tz, month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
 const fmtD = (t, tz) => t ? new Date(t * 1000).toLocaleDateString('en-US', { timeZone: tz || S.tz, month: 'short', day: 'numeric', year: 'numeric' }) : '';
+const fmtPh = (p) => { const m = /^\+1(\d{3})(\d{3})(\d{4})$/.exec(p || ''); return m ? `(${m[1]}) ${m[2]}-${m[3]}` : (p || ''); };
 const chip = (st) => `<span class="chip st-${h(st)}">${h(S.me.statuses[st] || st)}</span>`;
 const opts = (list, sel, blank) => (blank !== undefined ? `<option value="">${h(blank)}</option>` : '') + list.map((v) => `<option ${v === sel ? 'selected' : ''}>${h(v)}</option>`).join('');
 const roles = () => (S.locs.find((l) => l.id === S.L) || {}).roles || [];
@@ -228,7 +229,7 @@ async function listPanel(el, init = {}) {
     const p = { loc: locParam(), status: $('#lst_s', el).value, q: $('#lst_q', el).value, source: $('#lst_src', el).value, job: $('#lst_job', el).value, owner: $('#lst_own', el).value };
     if (init.ids && !el.dataset.free) p.ids = init.ids;
     const r = await api('list', p); $('#lst_n', el).textContent = r.rows.length + (r.rows.length === 500 ? '+ (first 500)' : '') + ' shown';
-    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Job · source</th><th>Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(x.phone)}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}</td><td class="small">${h(x.job)}<br>${h(x.source)}</td><td class="small">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
+    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Job · source</th><th>Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}</td><td class="small">${h(x.job)}<br>${h(x.source)}</td><td class="small">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
     $$('tr.click', el).forEach((tr) => (tr.onclick = () => openApp(+tr.dataset.id)));
   });
   let tmo; ['lst_s', 'lst_src', 'lst_job'].forEach((i) => ($('#' + i, el).onchange = () => { el.dataset.free = '1'; load(); }));
@@ -302,7 +303,7 @@ async function viewCalendar() {
   <button class="s" id="cm">${C.mode === 'week' ? 'Day view' : 'Week view'}</button><button class="s" id="cp">‹</button><button class="s" id="ct">Today</button><button class="s" id="cn">›</button></div></div>
   <p class="mute small">${d0.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${C.mode === 'week' ? ' (week)' : ''}</p>
   ${Object.keys(byDay).length ? Object.entries(byDay).map(([dl, gs]) => `<h3>${h(dl)}</h3>${gs.map((g) => `<div class="slot ${g.cap && g.left < 1 ? 'full' : ''}"><div class="row" style="justify-content:space-between"><b>${new Date(g.start * 1000).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' })} · ${h(g.round_name)}</b><span class="small mute">${g.cap ? `${g.used} of ${g.cap} seats used, ${g.left} left` : 'not a current slot'}</span></div>
-  ${g.people.map((p) => `<div class="row small" style="margin-top:6px;justify-content:space-between"><span><a href="#" data-open="${p.app_id}">${h(p.name)}</a> · ${h(p.phone)} · ${h(p.status)}${p.confirmed ? ' · confirmed' : ''}</span><span class="row">${p.status === 'booked' ? `<button class="s" data-iv="${p.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${p.id}" data-st="showed">Showed</button><button class="s" data-iv="${p.id}" data-st="noshow">No-show</button><button class="s" data-rs="${p.app_id}" data-r="${p.round_id}">Reschedule</button><button class="s" data-iv="${p.id}" data-st="cancelled">Cancel</button>` : ''}${p.status === 'showed' && p.app_status === 'showed' ? `<button class="s" data-next="${p.app_id}">Book next round</button>` : ''}</span></div>`).join('')}</div>`).join('')}`).join('') : '<p class="mute">No slots or interviews in this range.</p>'}</div>`;
+  ${g.people.map((p) => `<div class="row small" style="margin-top:6px;justify-content:space-between"><span><a href="#" data-open="${p.app_id}">${h(p.name)}</a> · ${h(fmtPh(p.phone))} · ${h(p.status)}${p.confirmed ? ' · confirmed' : ''}</span><span class="row">${p.status === 'booked' ? `<button class="s" data-iv="${p.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${p.id}" data-st="showed">Showed</button><button class="s" data-iv="${p.id}" data-st="noshow">No-show</button><button class="s" data-rs="${p.app_id}" data-r="${p.round_id}">Reschedule</button><button class="s" data-iv="${p.id}" data-st="cancelled">Cancel</button>` : ''}${p.status === 'showed' && p.app_status === 'showed' ? `<button class="s" data-next="${p.app_id}">Book next round</button>` : ''}</span></div>`).join('')}</div>`).join('')}`).join('') : '<p class="mute">No slots or interviews in this range.</p>'}</div>`;
   $('#cr').onchange = (e) => { C.round = e.target.value; viewCalendar(); };
   $('#cm').onclick = () => { C.mode = C.mode === 'week' ? 'day' : 'week'; viewCalendar(); };
   const step = (n) => { const x = new Date(C.day); x.setDate(x.getDate() + n * (C.mode === 'week' ? 7 : 1)); C.day = x; viewCalendar(); };

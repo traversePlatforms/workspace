@@ -106,7 +106,7 @@ function normPhone(string $p): string {
 function normEmail(string $e): string { $e = strtolower(trim($e)); return filter_var($e, FILTER_VALIDATE_EMAIL) ? mb_substr($e, 0, 200) : ''; }
 function showPhone(string $e164): string { return preg_match('/^\+1(\d{3})(\d{3})(\d{4})$/', $e164, $m) ? "($m[1]) $m[2]-$m[3]" : $e164; }
 function firstName(string $n): string { $p = preg_split('/\s+/', trim($n)); return $p[0] ?? ''; }
-function normName(string $n): string { return strtolower(preg_replace('/[^a-z]/i', '', $n) ?? ''); }
+function normName(string $n): string { return strtolower(preg_replace('/[^a-z0-9]/i', '', $n) ?? ''); }
 
 /* ---- locations ---- */
 function locDefaults(): array {
