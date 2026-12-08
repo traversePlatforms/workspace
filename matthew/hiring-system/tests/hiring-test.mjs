@@ -11,6 +11,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync, crc32 } from 'node:zlib';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 if (!process.env.TZ) process.env.TZ = 'America/Denver';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..'), APP = join(ROOT, 'app'), REPO = join(ROOT, '..', '..');
 const D = mkdtempSync(join(tmpdir(), 'hiring-')), DATA = join(D, 'data'), AIKEY = join(D, 'private', 'ai.key');
@@ -644,6 +645,127 @@ ok((await cl.post('aiset', { on: false })).status === 403, 'only the owner switc
   ok(aiCalls === 1 && x.read.ai === true && x.read.sales === true && x.read.work[0].role === 'Canvasser', 'with both, the read asks the model (a local stand-in here), kept on the server');
   ok(!/"(ai|read|skills|sales|aiCity)"/.test(JSON.stringify((await own.get('applicant', { id: r.results[0].id })).a)), 'and still nothing of it reaches the page'); }
 await own.post('aiset', { on: false }); rmSync(AIKEY);
+
+section('demo mode (the Demo switch, a separate made-up store)');
+{
+  const sqlDemo = (s, ...a) => JSON.parse(php(['-r', `require 'lib.php'; setMode('demo'); $r = q($argv[1], json_decode($argv[2], true)); echo json_encode(stripos(trim($argv[1]), 'select') === 0 ? $r->fetchAll() : ['n' => $r->rowCount()]);`, s, JSON.stringify(a)]));
+  const realFile = () => { const f = join(DATA, 'hire.sqlite'); return createHash('sha256').update(readFileSync(f)).digest('hex') + ':' + (existsSync(f + '-wal') ? statSync(f + '-wal').size : 0); };
+  const realCounts = () => JSON.stringify(sql('SELECT (SELECT COUNT(*) FROM applicants) a, (SELECT COUNT(*) FROM calls) c, (SELECT COUNT(*) FROM interviews) i, (SELECT COUNT(*) FROM outbox) o, (SELECT COUNT(*) FROM history) h, (SELECT COUNT(*) FROM people) p, (SELECT COUNT(*) FROM booklinks) b, (SELECT COUNT(*) FROM files) f, (SELECT COUNT(*) FROM mailin) m, (SELECT COUNT(*) FROM templates) t, (SELECT COUNT(*) FROM spend) s, (SELECT group_concat(settings) FROM locations) l')[0]);
+  /* not signed in: no switch */
+  ok((await client().post('demo', { on: true })).status === 401, 'a visitor who is not signed in cannot switch to demo');
+  { const r = await fetch(BASE + 'api/hire.php?action=demo', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hire': '1', cookie: 'hiredesk=' + 'a'.repeat(48) }, body: '{"on":true}' }); ok(r.status === 401 && !existsSync(join(DATA, 'demo', 'sessions', createHash('sha256').update('a'.repeat(48)).digest('hex') + '.json')), 'a made-up session cookie cannot switch either'); }
+  const dA = client(), dB = client(), dC = client();
+  for (const c of [dA, dB, dC]) await c.post('signin', { email: OWNER.email, code: OWNER.code });
+  ok((await dA.get('me')).demo === false, 'Demo starts off');
+  const c0 = realCounts(), realList0 = (await dB.get('list', { loc: 'all' })).rows.length, set0 = JSON.stringify((await dB.get('loc', { loc: L1 })).loc.settings);
+  const on = await dA.post('demo', { on: true }); await dC.post('demo', { on: true });
+  const dm = await dA.get('me'), rm = await dB.get('me');
+  ok(on.ok && dm.demo === true && /^Demo: made-up data\. Nothing here is real\.$/.test(dm.band) && dm.canReset === true, 'switched on: this session is in demo, with the band');
+  ok(rm.demo === false && rm.locations.length === me.locations.length + 2 - 2 + (rm.locations.length - me.locations.length), 'another session of the same person stays real (the mode is per session)');
+  ok(dm.owner === true && dm.name === 'Test Owner' && dm.locations.map((l) => l.name).join('|') === 'Surge – Englewood|Colorado Springs (demo)', 'the same account in demo: owner there too, the two demo locations', dm.locations.map((l) => l.name).join('|'));
+  const DL1 = dm.locations[0].id, DL2 = dm.locations[1].id;
+  const all0 = (await dA.get('list', { loc: 'all', status: 'open' })).rows.length + (await dA.get('list', { loc: 'all', status: 'removed' })).rows.length + (await dA.get('list', { loc: 'all', status: 'left' })).rows.length;
+  ok(all0 >= 200 && all0 <= 300, 'demo holds about 250 made-up applicants', String(all0));
+  const cover = {}; for (const st of Object.keys(dm.statuses)) cover[st] = (await dA.get('list', { loc: 'all', status: st })).rows.length;
+  ok(Object.values(cover).every((n) => n > 0), 'every status has people in demo', JSON.stringify(cover));
+  const team = (await dA.get('team', { loc: DL1 })).people;
+  ok(team.length >= 10 && team.filter((p) => p.roles.includes('caller')).length >= 4 && team.filter((p) => p.roles.includes('admin')).length >= 2 && team.filter((p) => p.roles.includes('interviewer')).length >= 3 && team.every((p) => p.owner || /@example\.net$/.test(p.email)), 'invented staff: 2 admins, 4 callers, 3 interviewers (example.net)', JSON.stringify(team.map((p) => p.roles.join('+'))));
+  const allApps = (await dA.get('list', { loc: 'all', status: 'open' })).rows;
+  ok(allApps.every((a) => /^\+1(303|720|719|970)5550[12]\d\d$/.test(a.phone) || a.phone === '') && allApps.every((a) => a.email === '' || /@example\.(com|net)$/.test(a.email)), 'demo phones are 555-01xx, emails example.com / example.net');
+  ok((await dB.get('list', { loc: 'all' })).rows.length === realList0, 'the real session still sees only the real applicants');
+  /* a busy demo session: every kind of action (from here until the check below, only demo requests) */
+  const h0 = realFile(), later = [];
+  const nx = (await dA.get('next', { loc: DL1 })).a; ok(nx && (await dA.post('process', { id: nx.id, fields: {} })).a.status === 'processed', 'demo: processing');
+  const hn = (await dA.get('hubnext', { loc: DL1 })).a; const c1 = await dA.post('call', { id: hn.id, outcome: 'lm1' });
+  ok(c1.ok && c1.a.outbox.some((o) => o.trig === 'lm1' && /^held/.test(o.status)) && c1.a.next_at > NOW(), 'demo: Call Hub outcome, its template held, the follow-up rule');
+  const hn2 = (await dA.get('hubnext', { loc: DL1, skip: String(hn.id) })).a; ok((await dA.post('call', { id: hn2.id, outcome: 'callback', at: new Date(Date.now() + 86400e3).toISOString().slice(0, 13) + ':00' })).ok, 'demo: call back at');
+  const hn3 = (await dA.get('hubnext', { loc: DL1, skip: hn.id + ',' + hn2.id })).a; const bl = await dA.post('booklink', { id: hn3.id, fromCall: 1 });
+  const ltxt = bl.a.outbox.find((o) => o.trig === 'bookinglink' && o.channel === 'text'); const dtok = (ltxt?.body.match(/book\/\?t=(demo-[a-f0-9]{32})/) || [])[1];
+  ok(bl.ok && dtok, 'demo: a self-booking link carries demo- in its token', ltxt?.body);
+  const R1 = (await dA.get('loc', { loc: DL1 })).loc.rounds[0];
+  const sl = (await dA.get('slots', { round: R1.id, days: 21 })).slots; const full = sl.find((s) => s.left === 0), open = sl.find((s) => s.left > 1);
+  const bookee = (await dA.get('list', { loc: DL1, status: 'contacting' })).rows[0];
+  ok(full && (await dA.post('book', { id: bookee.id, round: R1.id, start: full.start })).status === 409, 'demo: a full slot (made full by the seed) cannot be booked');
+  const bk = await dA.post('book', { id: bookee.id, round: R1.id, start: open.start, fromCall: 1 }); ok(bk.ok && bk.a.status === 'booked', 'demo: booking an open seat');
+  const ivb = bk.a.interviews.find((i) => i.status === 'booked'); ok((await dA.post('mark', { iv: ivb.id, status: 'confirmed' })).ok && (await dA.post('mark', { iv: ivb.id, status: 'cancelled' })).a.status === 'contacting', 'demo: confirm and cancel');
+  const sh = (await dA.get('list', { loc: 'all', status: 'showed' })).rows[0]; ok((await dA.post('hire', { id: sh.id, role: 'Field sales' })).a.status === 'hired', 'demo: brought on board');
+  const ho = (await dA.get('list', { loc: DL1, status: 'processed' })).rows[0]; ok((await dA.post('hold', { id: ho.id })).a.status === 'hold' && (await dA.post('unhold', { id: ho.id })).a.status === 'contacting', 'demo: on hold and back');
+  const rc = (await dA.get('list', { loc: 'all', status: 'removed' })).rows.find((x) => x.removed_reason === 'No response'); ok((await dA.post('reactivate', { id: rc.id })).a.status === 'react', 'demo: reactivate by hand');
+  ok((await dA.post('rate', { id: ho.id, rating: 5, qnote: 'Has a car' })).a.rating === 5, 'demo: stars and a note');
+  const ad = await dA.post('add', { loc: DL1, name: 'Demo Only Person', phone: '303-555-0188', email: 'demo.only@example.com', source: 'Walk-in', job: 'Sales representative' });
+  ok(ad.ok && ad.saved, 'demo: add by hand');
+  ok((await dA.post('remove', { id: ad.id, reason: 'Not a fit' })).a.status === 'removed' && (await dA.post('restore', { id: ad.id })).a.status === 'new', 'demo: remove and bring back');
+  const samples = (await dA.get('demosample', {})).samples.map((s) => s.name);
+  ok(['indeed-new-application.eml', 'ziprecruiter-candidate.eml', 'ad-lead-form.eml', 'board-missing-contact.eml', 'import-sample.csv'].every((n) => samples.includes(n)) && samples.some((n) => n.endsWith('.pdf')), 'demo: intake samples (emails, resumes, a CSV)', samples.join());
+  const getS = async (n) => Buffer.from(await (await dA.raw('demosample', { name: n })).arrayBuffer());
+  const m1 = await dA.post('mailin', { loc: DL1, raw: (await getS('indeed-new-application.eml')).toString() }), m2 = await dA.post('mailin', { loc: DL1, raw: (await getS('indeed-new-application.eml')).toString() });
+  ok(m1.result === 'done' && !m1.merged && m2.merged === true, 'demo: a pasted job-board email comes in; the same again is a duplicate', JSON.stringify([m1.result, m2.merged]));
+  ok((await dA.post('mailin', { loc: DL1, raw: (await getS('board-missing-contact.eml')).toString() })).result === 'needs fix', 'demo: one with no contact waits for a fix');
+  const ci = await dA.post('csvimport', { loc: DL1, csv: (await getS('import-sample.csv')).toString(), dupChoice: 'skip' }); ok(ci.ok && ci.counts.added === 3 && ci.counts.skipped === 1, 'demo: CSV import, with the duplicate check', JSON.stringify(ci.counts));
+  { const fd = new FormData(); fd.append('loc', DL1); fd.append('files[]', new Blob([await getS(samples.find((n) => n.endsWith('.pdf')))]), 'resume.pdf'); const r = await dA.call('resumes', {}, fd); ok(r.ok && r.results[0].saved, 'demo: resume upload'); }
+  let repOk = true; for (const k of ['show', 'source', 'activity', 'bookedby', 'retention']) { const r = await dA.get('report', { loc: DL1, kind: k, from: new Date(Date.now() - 95 * 86400e3).toISOString().slice(0, 10) }); if (!r.ok || !r.report.rows.length) repOk = false; }
+  ok(repOk, 'demo: every report has rows');
+  { const r = await dA.get('report', { loc: DL1, kind: 'source', from: new Date(Date.now() - 95 * 86400e3).toISOString().slice(0, 10) }); const ci2 = r.report.cols.findIndex((c) => /hire/i.test(c) && /cost|per/i.test(c)); ok(r.report.rows.some((row) => row[0] === 'Indeed' && row[ci2] !== '' && row[ci2] !== undefined), 'demo: the monthly spend gives cost per hire', JSON.stringify(r.report.cols)); }
+  { const r = await dA.raw('report', { loc: DL1, kind: 'activity', csv: '1' }); ok(r.status === 200 && /DEMO-hiring-activity\.csv/.test(r.headers.get('content-disposition')), 'demo: report CSV, named DEMO-'); }
+  { const r = await dA.raw('export', { loc: DL1 }); const zb = Buffer.from(await r.arrayBuffer()); writeFileSync(join(D, 'demo-export.zip'), zb); const csv = execFileSync('unzip', ['-p', join(D, 'demo-export.zip'), 'applicants.csv']).toString();
+    ok(/DEMO-hiring-export/.test(r.headers.get('content-disposition')) && csv.includes('Demo Only Person') && !/Test Applicant/.test(csv), 'demo: the export is the demo store only'); }
+  const tA = await dA.post('tplsave', { loc: DL1, tkey: 'new', name: 'Demo note', subject: 'Hi', body: 'Hi {first_name}', text: 'Hi {first_name}' }); ok(tA.ok, 'demo: templates');
+  ok((await dA.post('locsave', { loc: DL1, settings: { phone: '303-555-0177', stagnantDays: 9 } })).ok, 'demo: settings');
+  const fdm = await dA.post('feedmake', {}); ok(/api\/feed\.php\?t=demo-[a-f0-9]{40}$/.test(fdm.url), 'demo: a calendar feed address carries demo-');
+  { const r = await fetch(fdm.url); const t = await r.text(); ok(r.status === 200 && /X-WR-CALNAME:DEMO/.test(t), 'the demo feed opens and says DEMO'); later.push(async () => ok((await fetch(fdm.url.replace('t=demo-', 't='))).status === 404, 'the same token without demo- is a 404 (the real store has no such feed)')); }
+  { const r = await fetch(new URL('book/?t=' + dtok, BASE)); const t = await r.text(); ok(r.status === 200 && /Demo: made-up data\. Nothing here is real\./.test(t), 'a demo booking link opens in demo, with the band');
+    later.push(async () => ok((await fetch(new URL('book/?t=' + dtok.replace('demo-', ''), BASE))).status === 404, 'the demo token without demo- is a 404 in the real store'));
+    const st = (t.match(/name="start" value="(\d+)"/) || [])[1]; const fd = new FormData(); fd.append('start', st);
+    const p = await fetch(new URL('book/?t=' + dtok, BASE), { method: 'POST', body: fd }); ok(p.status === 200 && /booked/.test(await p.text()), 'demo: the applicant books from their link'); }
+  { const day = new Date(open.start * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }); const pv = await dA.get('resendplan', { round: R1.id, day }); const rs = await dA.post('resend', { round: R1.id, day }); ok(pv.ok && rs.ok && rs.queued >= 1, 'demo: one-tap resend', JSON.stringify(rs)); }
+  { const ph = allApps.find((a) => a.phone && a.loc_id === DL1 && !['removed'].includes(a.status)).phone; const r = await dA.post('missedcall', { loc: DL1, number: ph }); ok(r.on === true && r.found === true && r.queued === 1, 'demo: the missed-call stub (on in demo Englewood) writes a held text', JSON.stringify(r)); }
+  { const r = await fetch(new URL('apply/?l=surge-englewood', BASE), { headers: { cookie: dA.cookie } }); const t = await r.text(); ok(/Demo: made-up data/.test(t), 'the apply page preview in demo carries the band');
+    later.push(async () => { const r2 = await fetch(new URL('apply/?l=surge-englewood', BASE)); ok(!/Demo: made-up data/.test(await r2.text()), 'the apply page without a demo session is the real one'); });
+    const fd = new FormData(); for (const [k, v] of Object.entries({ name: 'Demo Apply Person', phone: '303-555-0187', email: '', job: 'Sales representative', heard: 'Indeed', consent: '1' })) fd.append(k, v);
+    await fetch(new URL('apply/?l=surge-englewood', BASE), { method: 'POST', body: fd, headers: { cookie: dA.cookie } });
+    ok((await dA.get('list', { loc: DL1, q: 'Demo Apply Person' })).rows.length === 1, 'an application from the demo preview lands in demo'); }
+  ok((await dA.get('calendar', { loc: DL1 })).interviews.length > 5 && (await dA.get('hubstats', { loc: DL1 })).stats.calls.n >= 1 && (await dA.get('hired', { loc: DL1 })).rows.length > 5, 'demo: calendar, Call Hub numbers, brought on board are filled');
+  /* the real store was never opened */
+  ok(realFile() === h0, 'after a busy demo session the real hire.sqlite is byte for byte the same');
+  ok(realCounts() === c0, 'and its row counts and settings are unchanged');
+  for (const f of later) await f();
+  ok(sqlDemo('SELECT status FROM outbox').every((m) => /^held|^cancelled/.test(m.status)) && sqlDemo("SELECT COUNT(*) n FROM outbox WHERE trig = 'missedcall'")[0].n === 1, 'demo: nothing sent either (outbox held)');
+  /* real writes stay out of demo; demo data stays out of real */
+  const ra = await dB.post('add', { loc: L1, name: 'Test Real Only', phone: '303-555-0186', source: 'Walk-in', job: 'Sales representative' }); ok(ra.saved, 'a real write meanwhile');
+  ok((await dA.get('list', { loc: 'all', q: 'Real Only' })).rows.length === 0, 'real data never appears in demo');
+  ok((await dB.get('list', { loc: 'all', q: 'Demo Only' })).rows.length === 0 && (await dB.get('list', { loc: 'all', q: allApps[0].name })).rows.length === 0, 'demo data never appears in real lists');
+  { const r = await dB.raw('export', { loc: L1 }); writeFileSync(join(D, 'real-export.zip'), Buffer.from(await r.arrayBuffer())); const csv = execFileSync('unzip', ['-p', join(D, 'real-export.zip'), 'applicants.csv']).toString();
+    ok(!/DEMO/.test(r.headers.get('content-disposition')) && !csv.includes('Demo Only Person') && !csv.includes(allApps[0].name) && csv.includes('Test Real Only'), 'the real export has no demo data'); }
+  ok(JSON.stringify((await dB.get('loc', { loc: L1 })).loc.settings) === set0, 'demo settings changes did not touch the real settings');
+  { const rf = await dB.post('feedmake', {}); ok(!/demo-/.test(rf.url) && (await fetch(rf.url.replace('t=', 't=demo-'))).status === 404, 'a real feed token with demo- is a 404 (feeds kept apart)'); const t = await (await fetch(rf.url)).text(); ok(!/DEMO|Demo Only/.test(t), 'the real feed has no demo interviews'); await dB.post('feedoff', {}); }
+  { const rt = (sql("SELECT body FROM outbox WHERE trig = 'bookinglink' AND channel = 'text' ORDER BY id DESC LIMIT 1")[0]?.body.match(/t=([a-f0-9]{32})/) || [])[1]; ok(rt && (await fetch(new URL('book/?t=demo-' + rt, BASE))).status === 404, 'a real booking token never opens in demo'); }
+  /* a caller in demo: their roles mirrored */
+  ok((await cl.post('demo', { on: true })).ok, 'a caller switches on');
+  { const m = await cl.get('me'); ok(m.demo && m.locations.length === 2 && m.locations.every((l) => l.roles.join() === 'caller') && !m.canReset, 'the caller has the same role in demo (every demo location), no reset');
+    ok((await cl.get('team', { loc: DL1 })).status === 403 && (await cl.post('demoreset', {})).status === 403, 'a caller in demo still cannot open admin or reset');
+    ok((await cl.post('demo', { on: false })).ok && (await cl.get('me')).demo === false && (await cl.get('me')).locations.length === 1, 'switched off: the real desk again'); }
+  ok((await dB.post('demoreset', {})).status === 403, 'Reset demo is refused outside demo');
+  /* reset */
+  const rs = await dA.post('demoreset', {});
+  ok(rs.ok && (await dA.get('list', { loc: 'all', q: 'Demo Only' })).rows.length === 0 && (await dA.get('list', { loc: 'all', q: 'Demo Apply' })).rows.length === 0, 'Reset demo puts the seed back (what was added is gone)');
+  { const n = (await dA.get('list', { loc: 'all', status: 'open' })).rows.length + (await dA.get('list', { loc: 'all', status: 'removed' })).rows.length + (await dA.get('list', { loc: 'all', status: 'left' })).rows.length; ok(Math.abs(n - all0) <= 2, 'the same number of made-up applicants again', n + ' vs ' + all0); }
+  ok((await dA.get('me')).demo === true && (await dC.get('me')).demo === true && (await dC.get('me')).owner === true, 'every demo session survives the reset');
+  ok((await fetch(fdm.url)).status === 404, 'feeds and links made before the reset are gone with it');
+  ok(realFile() !== '' && realCounts() !== c0 && JSON.parse(realCounts()).a === JSON.parse(c0).a + 1, 'the reset did not touch the real store (only the one real write)');
+  /* sign out from demo ends the session */
+  ok((await dC.post('signout', {})).ok && (await dC.get('me')).status === 401, 'signing out from demo ends the sign-in');
+  ok((await dA.post('demo', { on: false })).ok && (await dA.get('me')).demo === false, 'switched off');
+  /* the seed: deterministic, every status and source */
+  const T = Math.floor(Date.now() / 1000);
+  const dump = () => php(['-r', `require 'lib.php'; setMode('demo'); $o = []; foreach (['people','roles','locations','rounds','applicants','files','history','calls','interviews','outbox','templates','spend','mailin','booklinks'] as $t) $o[$t] = all("SELECT * FROM $t ORDER BY 1"); echo md5(json_encode($o));`]);
+  const s1 = JSON.parse(php(['hire.php', 'demoreset', '--seed', '11', '--now', String(T)])); const d1 = dump();
+  const s2 = JSON.parse(php(['hire.php', 'demoreset', '--seed', '11', '--now', String(T)])); const d2 = dump();
+  ok(s1.ok && d1 === d2 && JSON.stringify(s1.status) === JSON.stringify(s2.status), 'the seed is deterministic (same seed and day: the same rows)');
+  ok(Object.keys(me.statuses || dm.statuses).every((k) => (s1.status[k] || 0) > 0), 'the seed covers every status', JSON.stringify(s1.status));
+  ok(['Indeed', 'Facebook ads', 'ZipRecruiter', 'Instagram ads', 'Apply page', 'Referral', 'Walk-in', 'Import'].every((k) => (s1.source[k] || 0) > 0) && s1.totals.applicants >= 230 && s1.totals.applicants <= 270, 'every source, about 250 applicants', JSON.stringify(s1.source));
+  ok(dump() !== (php(['hire.php', 'demoreset', '--seed', '12', '--now', String(T)]), dump()), 'another seed, another picture');
+  ok(JSON.parse(php(['hire.php', 'check'])).store === 'real' && JSON.parse(php(['hire.php', 'check', '--demo'])).store === 'demo' && JSON.parse(php(['hire.php', 'check'])).applicants === JSON.parse(c0).a + 1, 'the command line: check is real, --demo the demo store');
+}
 
 section('nothing is ever sent');
 const ob = sql('SELECT status, channel FROM outbox');

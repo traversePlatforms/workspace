@@ -49,6 +49,12 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fb}
 .st-hold{background:#efe9f8}.st-react{background:#fff1d6}.feedurl{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;background:#f6f8fa;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .hub>*,.grid2>*{min-width:0}.qnin{width:100%}
 .tabs2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs2 button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+/* demo mode (7 Dec 2026): the switch, and the band on every screen while it is on */
+.demosw{display:inline-flex;align-items:center;gap:7px;margin:0;color:#fff;font-size:13.5px;cursor:pointer;user-select:none}.demosw input{position:absolute;opacity:0;width:1px;height:1px}
+.demosw .tr{width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.28);position:relative;transition:background .15s}.demosw .tr::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
+.demosw input:checked+.tr{background:#ffc400}.demosw input:checked+.tr::after{left:19px}.demosw input:focus-visible+.tr{outline:2px solid #fff;outline-offset:2px}
+header.demo{background:#4a3500}.demoband{flex:1 0 100%;order:-1;margin:-8px -14px 6px;background:#ffd54a;color:#3a2a00;font-weight:600;padding:6px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:2px solid #c99a00}
+.demoband button{color:#3a2a00;background:#fff6d1;border-color:#c99a00;min-height:30px;padding:3px 10px;font-size:13px}
 @media (max-width:1000px){.hub{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.hub .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{margin:0}}
 @media (max-width:560px){.stars button{font-size:24px;min-height:34px;padding:0 3px}.list td,.list th{padding:5px 4px}header{position:static}main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
 </style>
@@ -95,8 +101,16 @@ function renderSignin(msg = '') {
 async function boot() {
   try { S.me = await api('me'); } catch { return renderSignin(); }
   S.locs = S.me.locations; if (!S.locs.length) { app().innerHTML = '<main><div class="card">Your sign-in has no location yet. Ask an admin to add you to one.</div></main>'; return; }
-  const saved = +localStorage.getItem('hire.loc'); S.L = S.locs.find((l) => l.id === saved) ? saved : (localStorage.getItem('hire.loc') === 'all' && S.locs.length > 1 ? null : S.locs[0].id);
+  const LK = locKey(), saved = +localStorage.getItem(LK); S.L = S.locs.find((l) => l.id === saved) ? saved : (localStorage.getItem(LK) === 'all' && S.locs.length > 1 ? null : S.locs[0].id);
   await loadLoc(); shell();
+}
+/* the remembered location, kept apart for demo and real (their locations differ) */
+const locKey = () => (S.me?.demo ? 'hire.loc.demo' : 'hire.loc');
+/* the Demo switch: the server keeps the mode on the session; the page just starts again in the other store */
+async function demoSwitch(on) { await tryDo(async () => { await post('demo', { on }); S.skip = []; S.hubSkip = []; S.view = 'process'; S.ad = 'loc'; toast(on ? 'Demo on: made-up data.' : 'Demo off: the real desk.'); await boot(); }); }
+async function demoReset() {
+  if (!confirm('Reset the demo? Every made-up applicant, call and booking goes back to the starting picture. The real desk is not touched.')) return;
+  await tryDo(async () => { const r = await post('demoreset', {}); toast('Demo reset: ' + r.totals.applicants + ' made-up applicants.'); S.skip = []; S.hubSkip = []; await boot(); });
 }
 async function loadLoc() { const id = S.L ?? S.locs[0].id; S.loc = (await api('loc', { loc: id })).loc; S.tz = S.loc.settings.tz; }
 function shell() {
@@ -104,10 +118,13 @@ function shell() {
     .filter(([k]) => (k === 'admin' || k === 'reports') ? (S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin'))) : isAdmin()) : (k === 'process' || k === 'hub') ? (S.L === null ? true : canWork()) : true)
     .filter(([k]) => !(k === 'admin' && S.L === null));
   if (!tabs.find(([k]) => k === S.view)) S.view = tabs[0][0];
-  app().innerHTML = `<header><b>Hiring desk</b><select id="locsel" aria-label="Location">${S.locs.length > 1 ? `<option value="all" ${S.L === null ? 'selected' : ''}>All locations</option>` : ''}${S.locs.map((l) => `<option value="${l.id}" ${l.id === S.L ? 'selected' : ''}>${h(l.name)}</option>`).join('')}</select>
+  const D = S.me.demo;
+  app().innerHTML = `<header class="${D ? 'demo' : ''}">${D ? `<div class="demoband" role="note" id="demoband">${h(S.me.band)}${S.me.canReset ? '<button id="demoreset">Reset demo</button>' : ''}</div>` : ''}<b>Hiring desk</b><select id="locsel" aria-label="Location">${S.locs.length > 1 ? `<option value="all" ${S.L === null ? 'selected' : ''}>All locations</option>` : ''}${S.locs.map((l) => `<option value="${l.id}" ${l.id === S.L ? 'selected' : ''}>${h(l.name)}</option>`).join('')}</select>
   <nav>${tabs.map(([k, n]) => `<button data-v="${k}" class="${k === S.view ? 'on' : ''}">${n}</button>`).join('')}</nav><span class="sp"></span>
-  ${canWork() || S.L === null ? '<button class="s" id="addbtn">+ Add applicant</button>' : ''}<span class="who">${h(S.me.name)}</span><button class="s" id="feedbtn">My calendar feed</button><button class="s" id="so">Sign out</button></header><main id="main"></main>`;
-  $('#locsel').onchange = async (e) => { S.L = e.target.value === 'all' ? null : +e.target.value; localStorage.setItem('hire.loc', e.target.value); S.skip = []; S.hubSkip = []; await loadLoc(); shell(); };
+  ${canWork() || S.L === null ? '<button class="s" id="addbtn">+ Add applicant</button>' : ''}<label class="demosw" title="Demo: the whole desk on made-up data, to see it filled out and try every button. Off: the real desk."><input type="checkbox" id="demosw" role="switch" ${D ? 'checked' : ''} aria-label="Demo mode"><span class="tr"></span>Demo</label><span class="who">${h(S.me.name)}</span><button class="s" id="feedbtn">My calendar feed</button><button class="s" id="so">Sign out</button></header><main id="main"></main>`;
+  $('#demosw').onchange = (e) => demoSwitch(e.target.checked);
+  if ($('#demoreset')) $('#demoreset').onclick = demoReset;
+  $('#locsel').onchange = async (e) => { S.L = e.target.value === 'all' ? null : +e.target.value; localStorage.setItem(locKey(), e.target.value); S.skip = []; S.hubSkip = []; await loadLoc(); shell(); };
   $$('nav button').forEach((b) => (b.onclick = () => { S.view = b.dataset.v; shell(); }));
   $('#so').onclick = async () => { await tryDo(() => post('signout', {})); location.reload(); };
   if ($('#addbtn')) $('#addbtn').onclick = addModal;
@@ -457,7 +474,8 @@ function addModal() {
 const AK = [['loc', 'Location'], ['rounds', 'Rounds'], ['team', 'Team'], ['tpl', 'Templates'], ['apply', 'Apply page'], ['import', 'CSV import'], ['mail', 'Job-board emails'], ['export', 'Export']];
 async function viewAdmin() {
   if (needLoc('admin')) return; S.ad ??= 'loc'; await loadLoc(); const s = S.loc.settings;
-  main().innerHTML = `<div class="card"><div class="tabs2">${AK.map(([k, n]) => `<button data-k="${k}" class="${k === S.ad ? 'on' : ''}">${n}</button>`).join('')}${S.me.owner ? '<button data-k="newloc" class="' + (S.ad === 'newloc' ? 'on' : '') + '">+ Location</button>' : ''}</div><div id="adb"></div></div>`;
+  const AKs = S.me.demo && S.me.canReset ? [...AK, ['demo', 'Demo']] : AK; if (!AKs.find(([k]) => k === S.ad) && S.ad !== 'newloc') S.ad = 'loc';
+  main().innerHTML = `<div class="card"><div class="tabs2">${AKs.map(([k, n]) => `<button data-k="${k}" class="${k === S.ad ? 'on' : ''}">${n}</button>`).join('')}${S.me.owner ? '<button data-k="newloc" class="' + (S.ad === 'newloc' ? 'on' : '') + '">+ Location</button>' : ''}</div><div id="adb"></div></div>`;
   $$('.tabs2 button').forEach((b) => (b.onclick = () => { S.ad = b.dataset.k; viewAdmin(); }));
   const b = $('#adb'), lines = (v) => (v || []).join('\n'), unlines = (v) => v.split('\n').map((x) => x.trim()).filter(Boolean);
   const saveLoc = (settings, name) => tryDo(async () => { await post('locsave', { loc: S.L, settings, ...(name ? { name } : {}) }); toast('Saved.'); await loadLoc(); const l = S.locs.find((x) => x.id === S.L); if (name && l) l.name = name; viewAdmin(); });
@@ -555,9 +573,17 @@ async function viewAdmin() {
     const u = new URL(A, location.href); u.searchParams.set('action', 'export'); u.searchParams.set('loc', S.L);
     b.innerHTML = `<p>Everything for ${h(S.loc.name)} in one zip: applicants.csv, calls.csv, interviews.csv, outbox.csv and the resume files. The applicant data is Surge's.</p><a href="${u}"><button class="p">Download the export</button></a>`;
   }
+  if (S.ad === 'demo') {   /* demo mode only: start again, and the made-up samples for trying intake */
+    const r = await tryDo(() => api('demosample', {})); const u = (n) => { const x = new URL(A, location.href); x.searchParams.set('action', 'demosample'); x.searchParams.set('name', n); return x; };
+    b.innerHTML = `<div class="warn">${h(S.me.band)} Everything here runs exactly like the real desk, on a separate store. Nothing is sent in either mode.</div>
+    <h3>Start again</h3><p class="small mute">Puts every made-up applicant, call, booking and setting back to the starting picture (dates move with today). Everyone's Demo switch stays on.</p><button class="p" id="dreset">Reset demo</button>
+    <h3>Samples for trying intake</h3><p class="small mute">Made-up files. Emails: download one, then paste it (or upload it) on the Job-board emails tab; take the Indeed one in twice to see the duplicate check. Resumes: + Add applicant, Upload resumes. The CSV: the CSV import tab.</p>
+    <div class="small">${(r?.samples || []).map((x) => `<div class="row" style="margin:4px 0"><a href="${u(x.name)}" download="${h(x.name)}">${h(x.name)}</a><span class="mute">${Math.max(1, Math.round(x.size / 1024))} KB</span></div>`).join('')}</div>`;
+    $('#dreset').onclick = demoReset;
+  }
   if (S.ad === 'newloc') {
     b.innerHTML = `<p class="small mute">A new location starts with the default rounds and templates; set its times, team and words after.</p><div class="f2"><div><label>Name</label><input id="nln"></div><div><label>Time zone</label><input id="nltz" value="America/Denver"></div></div><button class="p" id="nlgo" style="margin-top:8px">Add location</button>`;
-    $('#nlgo').onclick = () => tryDo(async () => { const r = await post('loccreate', { name: $('#nln').value, tz: $('#nltz').value }); localStorage.setItem('hire.loc', r.id); S.ad = 'loc'; boot(); });
+    $('#nlgo').onclick = () => tryDo(async () => { const r = await post('loccreate', { name: $('#nln').value, tz: $('#nltz').value }); localStorage.setItem(locKey(), r.id); S.ad = 'loc'; boot(); });
   }
 }
 boot();

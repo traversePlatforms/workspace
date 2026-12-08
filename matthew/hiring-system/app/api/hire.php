@@ -86,8 +86,8 @@ function newCode(): string { return (string) random_int(10000000, 99999999); }
 
 /* who may do what, per location */
 function myRoles(array $me): array {
-    if ($me['owner']) { $o = []; foreach (all('SELECT id FROM locations') as $l) $o[(int) $l['id']] = ['owner']; return $o; }
-    $o = []; foreach (all('SELECT loc_id, role FROM roles WHERE person_id = ?', [$me['id']]) as $r) $o[(int) $r['loc_id']][] = $r['role'];
+    if ($me['owner']) { $o = []; foreach (all('SELECT id FROM locations ORDER BY id') as $l) $o[(int) $l['id']] = ['owner']; return $o; }
+    $o = []; foreach (all('SELECT loc_id, role FROM roles WHERE person_id = ? ORDER BY loc_id, role', [$me['id']]) as $r) $o[(int) $r['loc_id']][] = $r['role'];
     return $o;
 }
 const MAY = ['view' => ['admin', 'caller', 'interviewer'], 'work' => ['admin', 'caller'], 'mark' => ['admin', 'caller', 'interviewer'], 'admin' => ['admin']];
