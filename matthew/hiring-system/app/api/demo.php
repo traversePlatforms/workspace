@@ -355,7 +355,7 @@ final class DemoSeed {
         $lines = [$A['name'], ($A['email'] !== '' ? $A['email'] . ' | ' : '') . showPhone($A['phone']), ($A['city'] !== '' ? $A['city'] . ', CO ' . $A['zip'] : 'Colorado'),
             'Experience: ' . $this->pick(['Retail sales associate, 2 years', 'Server and host, 3 years', 'Door-to-door canvasser, one summer', 'Call center rep, 1 year', 'Warehouse team member, 2 years', 'Barista, 18 months']),
             'Skills: ' . $this->pick(['talking with people, scheduling', 'cash handling, customer service', 'Spanish and English', 'team sports, early mornings', 'social media, events'])];
-        $E['file'] = $lines;
+        $E['file'] = $lines; $E['hist'][] = [$A['applied_at'] + 5, 'Mail intake', 'resume', ['file' => preg_replace('/\s+/', '-', $A['name']) . '-resume.pdf']];
     }
     private function save(int $li, array $A, array $E): void {
         $L = $this->L[$li];
@@ -382,7 +382,6 @@ final class DemoSeed {
             $stored = substr(hash('sha256', 'demo-file-' . $this->seed . '-' . $id), 0, 16) . '.pdf'; $pdf = demoPdf($E['file']);
             file_put_contents($dir . '/' . $stored, $pdf); @chmod($dir . '/' . $stored, 0600);
             q('INSERT INTO files (app_id, loc_id, name, stored, mime, size, text, at) VALUES (?,?,?,?,?,?,?,?)', [$id, $L['id'], preg_replace('/\s+/', '-', $A['name']) . '-resume.pdf', $stored, 'application/pdf', strlen($pdf), implode("\n", $E['file']), $A['applied_at']]);
-            q('INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?,?,?,?,?,?)', [$id, $L['id'], $A['applied_at'] + 5, 'Mail intake', 'resume', jenc(['file' => preg_replace('/\s+/', '-', $A['name']) . '-resume.pdf'])]);
         }
         $loc = loc($L['id']); $tpl = [];
         foreach ($E['out'] as [$tkey, $by, $at, $ivk, $due, $vars]) {

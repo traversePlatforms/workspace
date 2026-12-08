@@ -68,6 +68,44 @@ const run = async (w, hgt, tag) => {
   await page.close();
 };
 await run(1366, 900, 'desktop'); await run(390, 844, 'phone');
+/* demo mode: the switch, the band, every screen full of made-up data, at both widths; no script errors and nothing wider than the screen */
+const runDemo = async (w, hgt, tag) => {
+  const page = await browser.newPage(); await page.setViewport({ width: w, height: hgt, isMobile: w < 500, deviceScaleFactor: 1 });
+  page.on('pageerror', (e) => errors.push(`${tag}: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error' && !/401|Failed to load resource/.test(m.text())) errors.push(`${tag} console: ${m.text()}`); });
+  page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Elena Varga' : undefined));
+  const snap = async (n) => { if (SHOTS) { await page.screenshot({ path: join(SHOTS, `${tag}-${n}.png`), fullPage: false }); shots++; } };
+  const wait = (ms = 600) => new Promise((r) => setTimeout(r, ms));
+  const wide = async (what) => { const x = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth); if (x > 2) errors.push(`${tag}: ${what} is ${x}px wider than the screen`); };
+  const band = async (what) => { if (!(await page.evaluate(() => /Demo: made-up data\. Nothing here is real\./.test(document.querySelector('#demoband')?.textContent || '')))) errors.push(`${tag}: no demo band on ${what}`); };
+  await page.goto(BASE, { waitUntil: 'networkidle0' });
+  if (!(await page.evaluate(() => document.querySelector('#demosw')?.checked))) { await page.evaluate(() => { const x = document.querySelector('#demosw'); x.checked = true; x.dispatchEvent(new Event('change')); }); await wait(1500); }
+  if (!(await page.evaluate(() => document.querySelector('#demosw')?.checked))) errors.push(`${tag}: the Demo switch did not stay on`);
+  const view = async (v) => { await page.evaluate((v) => document.querySelector(`nav button[data-v="${v}"]`).click(), v); await wait(900); await band(v); await wide(v); };
+  await page.reload({ waitUntil: 'networkidle0' }); await wait(600); await band('a reload (the mode is remembered)');
+  for (const loc of ['1', 'all']) {
+    await page.select('#locsel', loc); await wait(900);
+    await view('process'); await snap(`demo-${loc}-process`);
+    await view('hub'); await wait(500); await snap(`demo-${loc}-hub`);
+    for (const st of ['due', 'stagnant', 'booked', 'hold', 'react', 'removed']) { await page.select('#lst_s', st); await wait(500); await wide('the list: ' + st); }
+    await view('people'); await snap(`demo-${loc}-people`);
+    await page.evaluate(() => document.querySelector('#lst_rows tr.click')?.click()); await wait(900); await wide('the applicant drawer'); await snap(`demo-${loc}-drawer`); await page.evaluate(() => document.querySelector('#dx')?.click());
+    await view('calendar'); await snap(`demo-${loc}-calendar`);
+    await page.evaluate(() => document.querySelector('#cm')?.click()); await wait(700); await wide('the calendar (other view)');
+    await view('hired'); await snap(`demo-${loc}-hired`);
+    await view('reports'); for (const k of ['show', 'source', 'activity', 'bookedby', 'retention']) { await page.evaluate((k) => document.querySelector(`.tabs2 button[data-k="${k}"]`)?.click(), k); await wait(700); await wide('report ' + k); await snap(`demo-${loc}-report-${k}`); }
+  }
+  await page.select('#locsel', '1'); await wait(800);
+  await view('admin'); for (const k of ['loc', 'rounds', 'team', 'tpl', 'apply', 'import', 'mail', 'export', 'demo']) { await page.evaluate((k) => document.querySelector(`.tabs2 button[data-k="${k}"]`)?.click(), k); await wait(700); await band('admin ' + k); await wide('admin ' + k); await snap(`demo-admin-${k}`); }
+  if (!(await page.$('#dreset'))) errors.push(`${tag}: no Reset demo in Admin`);
+  await page.close();
+};
+await runDemo(1366, 900, 'demo-desktop'); await runDemo(390, 844, 'demo-phone');
+/* Reset demo from the band, then the switch off again */
+{ const page = await browser.newPage(); await page.setViewport({ width: 1366, height: 900 }); page.on('pageerror', (e) => errors.push('demo reset: ' + e.message)); page.on('dialog', (d) => d.accept());
+  await page.goto(BASE, { waitUntil: 'networkidle0' }); await page.evaluate(() => document.querySelector('#demoreset')?.click()); await new Promise((r) => setTimeout(r, 2500));
+  if (!(await page.$('#demoband'))) errors.push('demo reset: the band is gone after a reset');
+  await page.evaluate(() => { const x = document.querySelector('#demosw'); x.checked = false; x.dispatchEvent(new Event('change')); }); await new Promise((r) => setTimeout(r, 1500));
+  if (await page.$('#demoband')) errors.push('demo off: the band is still there'); await page.close(); }
 /* the self-booking page at phone size */
 { const tok = (execFileSync('php', ['-r', "require 'lib.php'; echo json_encode(all(\"SELECT body FROM outbox WHERE trig = 'bookinglink' AND channel = 'text'\"));"], { env, cwd: join(APP, 'api') }).toString().match(/t=([a-f0-9]{32})/) || [])[1];
   const page = await browser.newPage(); await page.setViewport({ width: 390, height: 844, isMobile: true }); page.on('pageerror', (e) => errors.push('book: ' + e.message));

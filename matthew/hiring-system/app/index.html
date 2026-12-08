@@ -48,6 +48,9 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fb}
 .qn{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.qn button{padding:2px 8px;min-height:28px;font-size:12.5px;border-radius:14px}.qnin{min-height:30px;padding:3px 7px;font-size:13px}
 .st-hold{background:#efe9f8}.st-react{background:#fff1d6}.feedurl{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;background:#f6f8fa;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .hub>*,.grid2>*{min-width:0}.qnin{width:100%}
+/* the list in narrow places (the Call Hub's column, a phone): job, source and next go under the name instead of their own columns */
+.js2{display:none}.hub .list .c4,.hub .list .c5{display:none}.hub .list .js2{display:block}
+@media (max-width:560px){.list .c4,.list .c5{display:none}.list .js2{display:block}}
 .tabs2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs2 button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 /* demo mode (7 Dec 2026): the switch, and the band on every screen while it is on */
 .demosw{display:inline-flex;align-items:center;gap:7px;margin:0;color:#fff;font-size:13.5px;cursor:pointer;user-select:none}.demosw input{position:absolute;opacity:0;width:1px;height:1px}
@@ -55,6 +58,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fb}
 .demosw input:checked+.tr{background:#ffc400}.demosw input:checked+.tr::after{left:19px}.demosw input:focus-visible+.tr{outline:2px solid #fff;outline-offset:2px}
 header.demo{background:#4a3500}.demoband{flex:1 0 100%;order:-1;margin:-8px -14px 6px;background:#ffd54a;color:#3a2a00;font-weight:600;padding:6px 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-bottom:2px solid #c99a00}
 .demoband button{color:#3a2a00;background:#fff6d1;border-color:#c99a00;min-height:30px;padding:3px 10px;font-size:13px}
+body.demo .drawer::before,body.demo .modal>.card::before{content:"Demo: made-up data. Nothing here is real.";display:block;background:#ffd54a;color:#3a2a00;font-weight:600;font-size:13.5px;padding:5px 12px;margin:-14px -14px 10px;border-bottom:2px solid #c99a00}
+body.demo .modal>.card{overflow:hidden}
 @media (max-width:1000px){.hub{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.hub .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{margin:0}}
 @media (max-width:560px){.stars button{font-size:24px;min-height:34px;padding:0 3px}.list td,.list th{padding:5px 4px}header{position:static}main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
 </style>
@@ -118,7 +123,7 @@ function shell() {
     .filter(([k]) => (k === 'admin' || k === 'reports') ? (S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin'))) : isAdmin()) : (k === 'process' || k === 'hub') ? (S.L === null ? true : canWork()) : true)
     .filter(([k]) => !(k === 'admin' && S.L === null));
   if (!tabs.find(([k]) => k === S.view)) S.view = tabs[0][0];
-  const D = S.me.demo;
+  const D = S.me.demo; document.body.classList.toggle('demo', !!D);
   app().innerHTML = `<header class="${D ? 'demo' : ''}">${D ? `<div class="demoband" role="note" id="demoband">${h(S.me.band)}${S.me.canReset ? '<button id="demoreset">Reset demo</button>' : ''}</div>` : ''}<b>Hiring desk</b><select id="locsel" aria-label="Location">${S.locs.length > 1 ? `<option value="all" ${S.L === null ? 'selected' : ''}>All locations</option>` : ''}${S.locs.map((l) => `<option value="${l.id}" ${l.id === S.L ? 'selected' : ''}>${h(l.name)}</option>`).join('')}</select>
   <nav>${tabs.map(([k, n]) => `<button data-v="${k}" class="${k === S.view ? 'on' : ''}">${n}</button>`).join('')}</nav><span class="sp"></span>
   ${canWork() || S.L === null ? '<button class="s" id="addbtn">+ Add applicant</button>' : ''}<label class="demosw" title="Demo: the whole desk on made-up data, to see it filled out and try every button. Off: the real desk."><input type="checkbox" id="demosw" role="switch" ${D ? 'checked' : ''} aria-label="Demo mode"><span class="tr"></span>Demo</label><span class="who">${h(S.me.name)}</span><button class="s" id="feedbtn">My calendar feed</button><button class="s" id="so">Sign out</button></header><main id="main"></main>`;
@@ -269,8 +274,8 @@ async function listPanel(el, init = {}) {
     if (init.ids && !el.dataset.free) p.ids = init.ids;
     const r = await api('list', p); $('#lst_n', el).textContent = r.rows.length + (r.rows.length === 500 ? '+ (first 500)' : '') + ' shown';
     const canRate = S.me.owner || S.L === null || roles().length > 0;
-    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Rating · note</th><th>Job · source</th><th>Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}${x.status === 'hold' && x.hold_until ? `<div class="small mute">until ${fmtD(x.hold_until)}</div>` : ''}</td>
-    <td class="small">${canRate ? stars(x.id, x.rating) : ''}<input class="qnin" data-qn="${x.id}" maxlength="160" value="${h(x.qnote || '')}" placeholder="Note" style="margin-top:2px"></td><td class="small">${h(x.job)}<br>${h(x.source)}</td><td class="small">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
+    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Rating · note</th><th class="c4">Job · source</th><th class="c5">Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div><div class="small mute js2">${h(x.job)}${x.source ? ' · ' + h(x.source) : ''}${x.next_at ? ' · next ' + fmtT(x.next_at) : ''}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}${x.status === 'hold' && x.hold_until ? `<div class="small mute">until ${fmtD(x.hold_until)}</div>` : ''}</td>
+    <td class="small">${canRate ? stars(x.id, x.rating) : ''}<input class="qnin" data-qn="${x.id}" maxlength="160" value="${h(x.qnote || '')}" placeholder="Note" style="margin-top:2px"></td><td class="small c4">${h(x.job)}<br>${h(x.source)}</td><td class="small c5">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
     $$('tr.click', el).forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('.stars,.qnin')) return; openApp(+tr.dataset.id); }));
     wireRate(el);
   });
