@@ -38,6 +38,15 @@ Built 7 December 2026; ten additions the same evening (below). Your own product;
 - **Reactivation** (Admin, Location, off to start): after 30 days with nothing done, No-show, Not interested, On hold and Removed for No response come back on the call list as "Reactivation" with their own template, and count as their own row in the Source report. "Reactivate" on their page does it by hand. Never other removal reasons, never anyone removed as "Asked not to be contacted".
 - **Missed-call text back** (Admin, Location, off): ready for when a phone line is connected (phase 2). "Try it" with a number finds the applicant and writes the Missed call text to the outbox, held.
 
+## Demo mode (added 7 December, late)
+
+- **The Demo switch** sits in the top bar, beside your name, for everyone signed in. Off (the start) is the real desk, still blank. On, the whole desk runs on a separate made-up copy: a yellow band across the top of every screen says "Demo: made-up data. Nothing here is real." Your switch is remembered for that sign-in only; your phone and laptop can be in different modes.
+- **What it holds**: two locations (a demo copy of "Surge – Englewood" with times and seats filled in, and "Colorado Springs (demo)"), nine invented staff (2 admins, 4 callers, 3 interviewers) and about 245 invented applicants from the last 90 days across every source and every status: a New queue waiting, people being called with left messages, call-backs, booking links, upcoming interviews (some slots full), no-shows, second rounds, training, first days, hires (some left), on hold, reactivation, removed for each reason, opted out, people stagnant or due for reactivation, and duplicates to merge. Calls per caller per day, stars and notes, monthly spend per source (so cost per hire shows) and the would-send messages in the outbox are all there. Names are made up, numbers are 555-01xx, emails are example.com and example.net.
+- **Everything works in demo** exactly as in the real desk: processing, the Call Hub and its follow-up rules, booking with seat limits, booking links (the link opens a page with the same band), resend, reactivation, reports and CSV, export, CSV import, job-board emails, the missed-call stub (on in the demo Englewood). Nothing is sent in either mode.
+- **Try intake**: Admin, Demo has made-up samples to download: job-board emails (paste one on the Job-board emails tab; take the Indeed one in twice to see the duplicate check), two resumes (+ Add applicant, Upload resumes) and a CSV (CSV import).
+- **Reset demo** (on the band, or Admin, Demo; owner and admins): puts the made-up picture back as it started, with dates moved to today. Everyone's switch stays on.
+- **Kept apart on the server**: in demo the real data is not opened at all, so nothing you do there can reach the real desk, its export, its reports or its calendar feeds, and real data never shows in demo. Calendar feeds and booking links made in demo only work in demo. Your sign-in, code and real roles are the same; in demo you are the owner too.
+
 ## Getting applicants in
 
 - **+ Add applicant**: by hand, or upload resumes (one applicant per file; the resume is read for name, email, phone, city and ZIP).
@@ -51,4 +60,4 @@ Email sending (off until a mailbox is connected), texting (phase 2, after the ca
 
 ## For changes
 
-Code: `matthew/hiring-system/` in the repo. Tests: `node matthew/hiring-system/tests/hiring-test.mjs` (284 checks) and, for the screens in a browser, `tests/hiring-screens.mjs`. Deploy: `bash matthew/hiring-system/tools/deploy-hiring.sh <label>` (must end "deploy: OK"). The data lives beside public_html in `hiring-data/`, never served.
+Code: `matthew/hiring-system/` in the repo. Tests: `node matthew/hiring-system/tests/hiring-test.mjs` (358 checks) and, for the screens in a browser, `tests/hiring-screens.mjs`. Deploy: `bash matthew/hiring-system/tools/deploy-hiring.sh <label>` (must end "deploy: OK"). The data lives beside public_html in `hiring-data/`, never served; the demo copy in `hiring-data/demo/`. `php hire.php demoreset` (in the api folder) refills the demo from the command line; `php hire.php check --demo` counts it.

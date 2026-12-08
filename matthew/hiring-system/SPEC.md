@@ -182,3 +182,44 @@ with INSERT OR IGNORE, so edited ones stay).
 10. **Missed-call text back (phase 2 stub).** A setting (off), a "Missed call" template, and `action=missedcall` /
     `php hire.php missedcall --loc <slug> --from <number>`: with the setting on, it finds the applicant by number and writes the text to
     the outbox as held. No telephony; nothing is sent.
+
+## Demo mode (7 Dec 2026)
+
+Matthew, 7 Dec: "a slider that switches in demo mode, and the demo mode has a bunch of made up people and applicants and such so that we can
+see what it looks like filled out but also so we can test the functionality ... I still want the blank version". Same ground rules
+(nothing sent, no AI in the screens, invented data only, applicant data outside public_html).
+
+- **The switch.** A "Demo" switch in the top bar for everyone signed in; default off. On, a yellow band on every screen (and atop the
+  drawer and dialogs, the self-booking page and the apply-page preview): "Demo: made-up data. Nothing here is real." The mode belongs to
+  the session (`action=demo`, POST, signed in only): a marker file `hiring-data/demo/sessions/<sha256 of the session cookie>.json`
+  (0600) holds the person's email, name, owner mark and roles; it expires 60 days after last use and goes when they sign out, switch off,
+  or their real code is reset.
+- **Two stores, chosen on the server per request.** The real store is `hiring-data/` (hire.sqlite, files/, mail/, audit.log,
+  outbox.log); the demo store is `hiring-data/demo/` with the same layout. lib.php picks the store once, before any query, from the
+  session's marker (`demoSession()`, `setMode()`, `dataDir()`); every query, file, log, export, report and feed of that request uses it.
+  In demo the real hire.sqlite is not opened at all (tested: byte for byte unchanged after a busy demo session). Signing in is always
+  against the real accounts. Not a client-side filter.
+- **Tokens.** Self-booking links and calendar feeds made in demo carry `demo-` before the token (`book/?t=demo-…`,
+  `api/feed.php?t=demo-…`); the prefix chooses the demo store, and the token is looked up only there. A real token never opens in demo
+  and a demo token never in real. The apply page uses the session cookie (the Admin preview in demo shows the demo store).
+- **The person in demo.** The same account, mirrored on first use (`demoPerson()`): same name and email, owner in demo if owner in
+  real, otherwise their real roles in every demo location. No code in the demo store (codes are only for signing in, which is real).
+- **The seed** (`api/demo.php`, `DemoSeed`): deterministic from a seed number (default 20261207) and "now" (dates relative to today):
+  two locations ("Surge – Englewood" demo copy with weekly slots and seats, one closed day; "Colorado Springs (demo)"), four rounds each,
+  nine invented staff (2 admins, 4 callers, 3 interviewers; example.net), about 245 applicants over 90 days across Indeed, Facebook ads,
+  ZipRecruiter, Instagram ads, Apply page, Referral, Walk-in and Import, each played forward from the day they applied through the same
+  steps the desk takes (processing, calls by the follow-up rule, booking into real slots within seats, showed / no-show, next rounds,
+  brought on board with role and start date, left, on hold with and without a date, removal for each reason, opt-out, reactivation),
+  plus duplicates waiting to merge and two merged, stars and quick notes, booking links that work, resumes (small generated PDFs),
+  monthly spend per paid source for four months, outbox rows "held" with invites, and two job-board emails (one done, one needing a fix).
+  Names come from lists of common first and last names put together; phones 555-01xx (303, 720, 719, 970); example.com / example.net;
+  made-up street addresses. The missed-call stub is on in the demo Englewood; reactivation is off (as in real) so its candidates stay
+  visible.
+- **Reset.** "Reset demo" on the band and in Admin, Demo (owner and admins, demo only), and `php hire.php demoreset [--seed N] [--now T]
+  [--base <desk address>]`: one transaction empties every demo table (the schema stays), the demo files and logs, and runs the seed. The
+  session markers are outside the store, so every demo session survives a reset (the person is mirrored again on the next request).
+  `--demo` runs check, sweep and missedcall on the demo store; `intake-mail.php --demo` too.
+- **Samples** (`action=demosample`, demo only): made-up job-board emails (Indeed-shaped, ZipRecruiter-shaped HTML, a lead form, one with
+  no contact), two resumes and a CSV, for trying intake.
+- **Kept apart.** Demo exports and report CSVs are named `DEMO-…`; the demo feed is called "DEMO interviews (made-up data)". Real exports,
+  feeds and reports read only the real store.

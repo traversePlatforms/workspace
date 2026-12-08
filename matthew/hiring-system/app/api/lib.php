@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-07.2';
+const HIRE_BUILD = '2026-12-07.3';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
