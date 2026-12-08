@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* the look: the field app's own setting (localStorage "sixfold.theme": light, dark, or auto when absent), shared by the hub and every Traverse page on this site, set before paint and updated live */(function(){function a(){try{var t=localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme")}catch(e){}}a();window.__lookApply=a;window.addEventListener("storage",function(e){if(!e.key||e.key==="sixfold.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<title>Traverse</title>
+<meta name="theme-color" content="#13294b">
+<link rel="preload" href="fonts/FamiljenGrotesk-700-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="home.css">
+<link rel="manifest" href="manifest.json"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Traverse"><meta name="mobile-web-app-capable" content="yes">
+<script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});   /* only so it installs as an app; it keeps nothing */</script>
+<!-- The Traverse home (8 Dec 2026, Matthew: "It would be beneficial and clear up some space on top of J.A.R.V.I.S. to have a Traverse home page
+     similar to what I have with Peak. It will have all my clients on there that lead to those client homepages ... This way we can completely
+     remove the Peak desk, Outbox, the post calendar, and the Sixfold app"). Matthew's own launcher, the hub's Home tab: one large card per
+     client (each opens that client's home), then his own Traverse tools. Private address, no sign-in of its own (it holds no data: each tool
+     keeps its own sign-in), never linked from anywhere public. Source assistant/home/, live at /home-bb5624/ (deploy: assistant/home/deploy.sh). -->
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="bar">
+    <span class="brand"><img src="traverse-mark-reverse.svg" alt="" width="34" height="34"><span class="wm">Traverse</span></span>
+    <span class="sp"></span>
+    <button type="button" class="ib" id="look"></button>
+  </div>
+  <p class="date" id="today"></p>
+  <h1>Home</h1>
+  <p class="sub">Your clients and your Traverse tools.</p>
+</div></header>
+<main class="wrap" id="main"></main>
+<footer class="foot"><img class="mk-l" src="traverse-mark-color.svg" alt=""><img class="mk-d" src="traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
+<script>
+window.HOME = { sections: [
+  { title: 'Clients', kind: 'clients', items: [
+    { name: 'Peak Pickleball', line: 'Sponsors, QR codes, numbers', href: '/peak-desk-28d38d/home/?from=traverse', logo: '/peak-desk-28d38d/peak-logo.png', invert: true, logoH: 22, bg: '#1F3D67', acc: '#23C5E2' },
+    { name: 'Sixfold', line: 'The Sixfold 365 app, posts, emails, site', href: 'sixfold/', logo: 'sixfold/sixfold-mark.svg', logoH: 46, bg: '#0E1512', acc: '#E4703A' },
+    { name: 'Surge', line: 'Hiring desk, posts', href: 'surge/', logo: 'surge/surge-wordmark-white.svg', logoH: 30, bg: '#0a0a0a', acc: '#4abe4a' }
+  ] },
+  { title: 'Traverse', kind: 'tiles', items: [
+    { k: 'prospects', name: 'Prospects', line: 'The prospect desk', href: '/prospects-47bfe6/', ic: 'prospects' },
+    { k: 'outbox', name: 'Outbox', line: 'Every email your tools send', href: '/outbox-092b0f/', ic: 'outbox' },
+    { k: 'posts', name: 'Post calendar', line: 'Every client’s posts', href: '/posts-ab8c57/', ic: 'posts', pc: 'all' },
+    { k: 'stats', name: 'Site stats', line: 'Visits to your sites', href: '/stats-54b859/', ic: 'stats' },
+    { k: 'site', name: 'Website', line: 'traverseplatforms.com', href: '/', ic: 'site' }
+  ] }
+] };
+</script>
+<script src="home.js"></script>
+</body>
+</html>

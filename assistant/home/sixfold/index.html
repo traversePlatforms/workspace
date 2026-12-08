@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>(function(){function a(){try{var t=localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme")}catch(e){}}a();window.__lookApply=a;window.addEventListener("storage",function(e){if(!e.key||e.key==="sixfold.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<title>Sixfold</title>
+<meta name="theme-color" content="#0E1512">
+<link rel="stylesheet" href="../home.css">
+<link rel="icon" href="sixfold-mark.svg">
+<!-- Sixfold's home (8 Dec 2026, Matthew: "we need a home page for Sixfold and Surge"), opened from the Traverse home. Sixfold is Brandon's company,
+     run by Jen since 15 Nov; Matthew consults. Sixfold's own look leads (the agreed palette: Pine Black #0E1512, Ember #E4703A, Moss #8AA07A,
+     Bone #EDE7DC, Timber #1F2A25; the Ridge mark; the serif wordmark) with a small "Built by Traverse" credit at the bottom. Every tile is an
+     existing tool at its own address with its own sign-in: nothing here holds data. -->
+<style>
+:root{--top:#0E1512;--acc:#E4703A;--acc-top:#E4703A;--bg:#f3efe7;--card:#fffdf9;--ink:#0E1512;--soft:#5a6159;--line:#e2dbcd;--tileH:#faf6ee;--ic:#1F2A25;--ic-ink:#EDE7DC;--ic-dot:#8AA07A;--dash:#c9c0ae;--shadow:0 10px 28px rgba(14,21,18,.12)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--top:#0E1512;--acc:#E4703A;--bg:#141c18;--card:#1F2A25;--ink:#EDE7DC;--soft:#b3b9ab;--line:#2f3d36;--tileH:#26332d;--ic:#0E1512;--dash:#3d4c44}}
+:root[data-theme="dark"]{--top:#0E1512;--acc:#E4703A;--bg:#141c18;--card:#1F2A25;--ink:#EDE7DC;--soft:#b3b9ab;--line:#2f3d36;--tileH:#26332d;--ic:#0E1512;--dash:#3d4c44}
+.brand .wm.serif{font:400 25px/1 "Palatino Linotype","Book Antiqua",Palatino,"URW Palladio L",Georgia,serif;letter-spacing:-.018em;color:#EDE7DC}
+h1{font-family:"Palatino Linotype","Book Antiqua",Palatino,"URW Palladio L",Georgia,serif;font-weight:400;letter-spacing:-.018em}
+.date{color:#8AA07A}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="bar">
+    <a class="back" href="../" title="Back to the Traverse home"><span aria-hidden="true">‹</span><img src="../traverse-mark-reverse.svg" alt="">Traverse</a>
+    <span class="sp"></span>
+    <button type="button" class="ib" id="look"></button>
+  </div>
+  <div class="brand" style="margin-top:22px"><img src="sixfold-mark.svg" alt="" width="52" height="50"><span class="wm serif">Sixfold</span></div>
+  <p class="date" id="today"></p>
+  <h1>Sixfold’s apps and sites</h1>
+</div></header>
+<main class="wrap" id="main"></main>
+<footer class="foot">Built by <img class="mk-l" src="../traverse-mark-color.svg" alt=""><img class="mk-d" src="../traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
+<script>
+window.HOME = { sections: [
+  { title: 'Sixfold', kind: 'tiles', items: [
+    { k: 'app', name: 'Sixfold 365 app', line: 'Leads, quotes, jobs and crews', href: '/summit-de59ae83/', ic: 'app' },
+    { k: 'posts', name: 'Posts', line: 'Sixfold 365’s post calendar', href: '/posts-ab8c57/', ic: 'posts', pc: 'sixfold' },
+    { k: 'emails', name: 'Emails', line: 'Sixfold’s automatic emails, in the Outbox', href: '/outbox-092b0f/?tab=sixfold', ic: 'outbox' },
+    { k: 'site', name: 'Website', line: '365aeration.com', href: 'https://365aeration.com/', ic: 'site' },
+    { k: 'stats', name: 'Site stats', line: 'Visits to 365aeration.com', href: '/stats-54b859/?s=sixfold365', ic: 'stats' }
+  ] }
+] };
+</script>
+<script src="../home.js"></script>
+</body>
+</html>

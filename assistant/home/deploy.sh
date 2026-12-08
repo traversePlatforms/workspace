@@ -1,0 +1,32 @@
+#!/bin/bash
+# Upload the Traverse home and the Sixfold and Surge homes (8 Dec 2026) to public_html/home-bb5624/ on traverseplatforms.com.
+#   bash assistant/home/deploy.sh <label> [--check]
+# The pages and home.js go up as minified copies (shared/tools/minify-public.cjs: notes out); everything else as it is. Only files that differ
+# from the live copy are sent. Each live file it replaces is backed up first (~/upload-backups/home-bb5624_<path>.before-<label>), sent as X.new,
+# given the old file's mode (a new file: 644; manifest.json, sw.js, home.css and home.js 600, so SiteGround's front server does not cache them for 6 months),
+# moved into place, and every md5 is compared after. Ends "deploy: OK" or "deploy: FAILED ...". Never removes a live file.
+set -u
+LABEL="${1:?label}"; CHECK=0; [ "${2:-}" = --check ] && CHECK=1
+[[ "$LABEL" =~ ^[A-Za-z0-9._-]{1,60}$ ]] || { echo "label: letters, digits, dot, dash, underscore"; exit 2; }
+REPO="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$REPO" || exit 1; SRC=assistant/home
+SG="${JARVIS_SG:-bash $HOME/jarvis/bin/sg.sh trav}"; SITE='$HOME/www/traverseplatforms.com'; PUB=public_html/home-bb5624
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+MIN=(index.html sixfold/index.html surge/index.html home.js)
+COPY=(.htaccess home.css manifest.json sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png traverse-mark-color.svg traverse-mark-reverse.svg
+  fonts/FamiljenGrotesk-700-normal.woff2 fonts/AtkinsonHyperlegible-400-normal.woff2 fonts/AtkinsonHyperlegible-700-normal.woff2 sixfold/sixfold-mark.svg surge/surge-wordmark-white.svg)
+node shared/tools/minify-public.cjs "$SRC" "$T/b" "${MIN[@]}" > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
+for f in "${COPY[@]}"; do mkdir -p "$T/b/$(dirname "$f")"; cp "$SRC/$f" "$T/b/$f"; done
+ALL=("${MIN[@]}" "${COPY[@]}")
+LIVE=$($SG "cd $SITE && for f in ${ALL[*]}; do if [ -f $PUB/\$f ]; then echo \"\$(md5sum < $PUB/\$f | cut -c1-32) \$f\"; else echo \"none \$f\"; fi; done" < /dev/null) || { echo "deploy: FAILED (server not reachable)"; exit 1; }
+SEND=()
+for f in "${ALL[@]}"; do l=$(printf '%s\n' "$LIVE" | awk -v d="$f" '$2==d {print $1}'); [ -n "$l" ] || { echo "deploy: FAILED (no answer for $f)"; exit 1; }
+  [ "$(md5sum < "$T/b/$f" | cut -c1-32)" = "$l" ] || { SEND+=("$f"); echo "  $f: to send ($([ "$l" = none ] && echo new || echo changed))"; }; done
+[ ${#SEND[@]} = 0 ] && { echo "nothing to send: live is the same"; echo "deploy: OK"; exit 0; }
+[ "$CHECK" = 1 ] && { echo "check only: ${#SEND[@]} file(s) would go"; exit 0; }
+for f in "${SEND[@]}"; do d=$(dirname "$f"); b=$(basename "$f"); mode=644; case "$b" in manifest.json|sw.js|home.css|home.js) mode=600;; esac
+  $SG "cd $SITE && mkdir -p $PUB/$d && cd $PUB/$d && mkdir -p \$HOME/upload-backups && { [ ! -f $b ] || cp -p $b \$HOME/upload-backups/home-bb5624_$(echo "$f" | tr '/' '_').before-$LABEL; } && cat > $b.new && { [ -f $b ] && chmod --reference=$b $b.new || chmod $mode $b.new; } && mv $b.new $b" < "$T/b/$f" \
+    || { echo "deploy: FAILED at $f"; exit 1; }
+done
+AFTER=$($SG "cd $SITE && for f in ${SEND[*]}; do echo \"\$(md5sum < $PUB/\$f | cut -c1-32) \$f\"; done" < /dev/null)
+BAD=0; for f in "${SEND[@]}"; do [ "$(printf '%s\n' "$AFTER" | awk -v d="$f" '$2==d {print $1}')" = "$(md5sum < "$T/b/$f" | cut -c1-32)" ] && echo "  $f: sent, md5 match" || { echo "  $f: md5 MISMATCH"; BAD=1; }; done
+[ "$BAD" = 0 ] && echo "deploy: OK (${#SEND[@]} file(s))" || { echo "deploy: FAILED (md5)"; exit 1; }

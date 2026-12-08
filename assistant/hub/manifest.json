@@ -1,7 +1,7 @@
 {
   "name": "Traverse Hub",
   "short_name": "Hub",
-  "description": "The field app, the assistant and the Peak desk as tabs in one window.",
+  "description": "The Traverse home and J.A.R.V.I.S. as tabs in one window.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

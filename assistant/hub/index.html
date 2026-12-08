@@ -13,7 +13,7 @@
 <!-- Matthew's one window (2026-10-22, Matthew: "i have 3 apps ... id like to be able to have them all open ... but i dont wanna have 3 apps open
      at the same time ... Is there a way to add them to the same tabs"). The field app, the assistant and the Peak desk as tabs in one window.
      All three live on traverseplatforms.com, so each is shown in a frame on this same site and keeps its own sign-in. A tab's app loads the
-     first time it is opened and then stays loaded: switching back keeps its place. Alt+1, Alt+2, Alt+3 ... switch tabs (Alt+1 to Alt+8, one per tab in order; Alt+8 is Site stats since 2026-11-20). -->
+     first time it is opened and then stays loaded: switching back keeps its place. Alt+1, Alt+2 ... switch tabs, one per tab in order (8 Dec 2026: Alt+1 Home, Alt+2 J.A.R.V.I.S.). -->
 <style>
   :root{--bar:#13294b;--bar-ink:#fff;--soft:#c9d5e6;--flag:#d6400c;--bg:#f4f6f9;color-scheme:light}
   @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bar:#0f1f39;--soft:#a9bbd1;--flag:#ff7a45;--bg:#0b1220;color-scheme:dark}}:root[data-theme="dark"]{--bar:#0f1f39;--soft:#a9bbd1;--flag:#ff7a45;--bg:#0b1220;color-scheme:dark}
@@ -39,7 +39,7 @@
   @media (max-width:560px){.tab span,.tab kbd{display:none}.tab{padding:8px 12px 7px}}
   /* finger-sized on touch screens (device QA D4, 2026-10-27): tabs and the bell/look/reload/open buttons at least 40 px */
   @media (pointer:coarse),(max-width:560px){.tab{min-height:42px;min-width:44px;justify-content:center;margin-top:3px}.tool{min-width:40px;min-height:40px;justify-content:center;margin:3px 0;padding:0 8px}}
-  @media (max-width:1519px){.tab kbd{display:none}}   /* 29 Nov: eight tabs with their Alt+N hints need 1,506 px; below that the hints go (they are in each tab's title) */
+  @media (max-width:1519px){.tab kbd{display:none}}   /* 29 Nov: eight tabs with their Alt+N hints needed 1,506 px; below that the hints go (they are in each tab's title). Two tabs since 8 Dec */
   /* 29 Nov: the bar never cut its right-hand buttons off: tabs keep their size and the row slides sideways when it must */
   .bar{overflow-x:auto;overflow-y:hidden;scrollbar-width:none}.bar::-webkit-scrollbar{display:none}.tab,.tool{flex:none}
 </style>
@@ -52,20 +52,16 @@
 <script>
 (function () {
   'use strict';
+  /* 8 Dec 2026 (Matthew: "It would be beneficial and clear up some space on top of J.A.R.V.I.S. to have a Traverse home page similar to what
+     I have with Peak ... This way we can completely remove the Peak desk, Outbox, the post calendar, and the Sixfold app"): two tabs. Home is
+     the Traverse home (/home-bb5624/, source assistant/home/): a card per client (Peak, Sixfold, Surge, each opening that client's home) and
+     his own tools (Prospects, Outbox, Post calendar, Site stats, Website). The Field app, Peak, Prospects, Posts, Website, Outbox and Site
+     stats tabs came off the bar; every one of those tools is still at its own address, reached from the Home tab inside the same frame.
+     Clicking Home while it is showing takes its frame back to the Traverse home. A remembered tab that no longer exists opens Home. */
   var APPS = [
-    { id: 'field', name: 'Field app', url: '/summit-de59ae83/', icon: '/summit-de59ae83/icon-192.png' },
+    { id: 'home', name: 'Home', url: '/home-bb5624/', icon: '/home-bb5624/icon-192.png' },
     /* J.A.R.V.I.S. (2026-11-18, Matthew: "Yeah I want it them merged together"; "Definitely the halo version"): his Assistant and the J.A.R.V.I.S. desk in one page, inside the Assistant (its sign-in). Was the field app opened into the chat (/summit-de59ae83/?jarvis=1, 2 Nov); that chat still works in the field app */
-    { id: 'jarvis', name: 'J.A.R.V.I.S.', url: '/a-e018bb82/jarvis/', icon: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2303060c%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2222%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%223%22%20stroke-dasharray%3D%222%204%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2213%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-width%3D%223%22%2F%3E%3Cellipse%20cx%3D%2232%22%20cy%3D%2232%22%20rx%3D%226%22%20ry%3D%2213%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-opacity%3D%22.7%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%224.5%22%20fill%3D%22%23dffbff%22%2F%3E%3C%2Fsvg%3E' },
-    /* The Assistant tab was removed 2026-11-19 (Matthew: "remove the assistant from the hub since it is now just jarvis"): J.A.R.V.I.S. opens its inbox, groceries and settings; /a-e018bb82/ itself still works */
-    { id: 'peak', name: 'Peak', url: '/peak-desk-28d38d/home/', icon: '/peak-desk-28d38d/icon-192.png' },
-    { id: 'prospects', name: 'Prospects', url: '/prospects-47bfe6/', icon: '/prospects-47bfe6/icon-192.png' },   /* the Traverse prospect desk (2026-10-26, TR-21) */
-    { id: 'posts', name: 'Posts', url: '/posts-ab8c57/', icon: '/posts-ab8c57/icon-192.png' },   /* the post calendar: approve each client's Facebook and Instagram posts (2026-10-31) */
-    /* traverseplatforms.com itself (2026-10-28, Matthew: "so i can select it on the top tabs"); while the site is private it asks for the site password once */
-    { id: 'site', name: 'Website', url: '/', icon: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2313294b%22%2F%3E%3Cg%20transform%3D%22translate(8.5%208.5)%20scale(0.734)%22%3E%3Cpolyline%20points%3D%229%2C47%2024%2C31%2037%2C40%2053%2C17%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%226%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2253%22%20cy%3D%2217%22%20r%3D%228%22%20fill%3D%22%23d6400c%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E' },
-    /* Outbox (2026-11-17, Matthew: "attach to my hub ... call it something else not peak related"): every email his tools send by themselves, one section per business; the Peak sender lives in it. Alt+7 since the Assistant tab came out (19 Nov) */
-    { id: 'outbox', name: 'Outbox', url: '/outbox-092b0f/', icon: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%232b3a4f%22%2F%3E%3Cpath%20d%3D%22M14%2034l6-16h24l6%2016v12H14z%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M14%2034h11l3%205h8l3-5h11%22%20fill%3D%22none%22%20stroke%3D%22%23fff%22%20stroke-width%3D%224%22%20stroke-linejoin%3D%22round%22%2F%3E%3Cpath%20d%3D%22M32%2012v13M26%2020l6%206%206-6%22%20fill%3D%22none%22%20stroke%3D%22%239fb3cf%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3C%2Fsvg%3E' },
-    /* Site stats (2026-11-20, Matthew: "Lets track traverse and sixfold analytics as well"): our own cookie-free counting for traverseplatforms.com and 365aeration.com. Last, so the other tabs keep their Alt numbers (Alt+8) */
-    { id: 'stats', name: 'Site stats', url: '/stats-54b859/', icon: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2313294b%22%2F%3E%3Cpath%20d%3D%22M16%2048V36M27%2048V22M38%2048V30M49%2048V16%22%20stroke%3D%22%23fff%22%20stroke-width%3D%227%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M12%2052h40%22%20stroke%3D%22%23d6400c%22%20stroke-width%3D%224%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E' }
+    { id: 'jarvis', name: 'J.A.R.V.I.S.', url: '/a-e018bb82/jarvis/', icon: 'data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%2303060c%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2222%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-opacity%3D%22.55%22%20stroke-width%3D%223%22%20stroke-dasharray%3D%222%204%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2213%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-width%3D%223%22%2F%3E%3Cellipse%20cx%3D%2232%22%20cy%3D%2232%22%20rx%3D%226%22%20ry%3D%2213%22%20fill%3D%22none%22%20stroke%3D%22%233ee8ff%22%20stroke-opacity%3D%22.7%22%20stroke-width%3D%222%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%224.5%22%20fill%3D%22%23dffbff%22%2F%3E%3C%2Fsvg%3E' }
   ];
   var bar = document.getElementById('bar'), frames = document.getElementById('frames'), tabs = {}, iframes = {}, cur = null;
   function store(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
@@ -77,8 +73,11 @@
     f.addEventListener('load', function () { keys(f); if (typeof lookFrames === 'function') lookFrames(); });
     frames.appendChild(f); iframes[a.id] = f; return f;
   }
-  function show(id) {
-    var a = APPS.filter(function (x) { return x.id === id; })[0] || APPS[0]; cur = a.id;
+  function show(id, again) {
+    var a = APPS.filter(function (x) { return x.id === id; })[0] || APPS[0];
+    /* 8 Dec: Home clicked (or Alt+1) while it is already showing goes back to the Traverse home, wherever its frame has been */
+    if (again && a.id === cur && a.id === 'home' && iframes.home) { var at = ''; try { at = iframes.home.contentWindow.location.pathname; } catch (e) {} if (at !== a.url) iframes.home.src = a.url; }
+    cur = a.id;
     APPS.forEach(function (x) { tabs[x.id].setAttribute('aria-selected', String(x.id === a.id)); tabs[x.id].tabIndex = x.id === a.id ? 0 : -1; if (iframes[x.id]) iframes[x.id].hidden = x.id !== a.id; });
     var f = frameFor(a); f.hidden = false; try { f.contentWindow.focus(); } catch (e) {}
     document.title = a.name + ' · Traverse Hub'; store('hub.tab', a.id);
@@ -86,16 +85,16 @@
   /* Alt+1/2/3 switch tabs, also while typing inside an app (each app is on this same site, so its keys can be heard here) */
   function onKey(e) {
     if (!e.altKey || e.ctrlKey || e.metaKey) return;
-    var n = +e.key; if (n >= 1 && n <= APPS.length) { e.preventDefault(); show(APPS[n - 1].id); }
+    var n = +e.key; if (n >= 1 && n <= APPS.length) { e.preventDefault(); show(APPS[n - 1].id, true); }
   }
   function keys(f) { try { f.contentWindow.document.addEventListener('keydown', onKey); } catch (e) {} }
   document.addEventListener('keydown', onKey);
   APPS.forEach(function (a, i) {
-    var t = document.createElement('button'); t.className = 'tab'; t.type = 'button'; t.setAttribute('role', 'tab'); t.title = a.name + ' (Alt+' + (i + 1) + ')';
+    var t = document.createElement('button'); t.className = 'tab'; t.type = 'button'; t.setAttribute('role', 'tab'); t.title = a.name + ' (Alt+' + (i + 1) + ')'; if (a.id === 'home') t.setAttribute('aria-label', 'Home: the Traverse home (Alt+1; click again to go back to it)');
     var im = document.createElement('img'); im.src = a.icon; im.alt = ''; t.appendChild(im);
     var s = document.createElement('span'); s.textContent = a.name; t.appendChild(s);
     var k = document.createElement('kbd'); k.textContent = 'Alt+' + (i + 1); t.appendChild(k);
-    t.addEventListener('click', function () { show(a.id); });
+    t.addEventListener('click', function () { show(a.id, true); });
     t.addEventListener('keydown', function (e) { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { var j = (i + (e.key === 'ArrowRight' ? 1 : APPS.length - 1)) % APPS.length; show(APPS[j].id); tabs[APPS[j].id].focus(); } });
     tabs[a.id] = t; bar.appendChild(t);
   });
@@ -127,7 +126,7 @@
   function lookNow() { var t = store('sixfold.theme'); return t === 'light' || t === 'dark' ? t : 'auto'; }
   function lookFrames() {
     var t = lookNow();
-    Object.keys(iframes).forEach(function (id) { if (id === 'peak') return;   /* the Peak desk keeps its own look: others use it (Matthew 2026-10-26) */ try { var d = iframes[id].contentDocument.documentElement; if (t === 'auto') d.removeAttribute('data-theme'); else d.setAttribute('data-theme', t); } catch (e) {} });
+    Object.keys(iframes).forEach(function (id) { try { if (/^\/peak-desk-28d38d\//.test(iframes[id].contentWindow.location.pathname)) return;   /* the Peak desk and Peak home keep their own look: others use them (Matthew 2026-10-26); since 8 Dec they open inside the Home tab */ var d = iframes[id].contentDocument.documentElement; if (t === 'auto') d.removeAttribute('data-theme'); else d.setAttribute('data-theme', t); } catch (e) {} });
   }
   var lk = document.createElement('button'); lk.className = 'tool'; lk.type = 'button'; lk.id = 'look';
   function lookPaint() { var t = lookNow(); lk.title = 'Look: ' + LOOKS[t][0] + '. Click to change'; lk.setAttribute('aria-label', lk.title); lk.innerHTML = svg(LOOKS[t][1]); }
@@ -161,7 +160,7 @@
         if (!k || !k.ok) throw new Error((k && k.error) || 'no key');
         return navigator.serviceWorker.ready.then(function (reg) { return reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64u(k.publicKey) }); });
       }).then(function (sub) { return post('pushsubscribe', { subscription: sub.toJSON(), device: (/iPhone/.test(navigator.userAgent) ? 'iPhone' : /iPad/.test(navigator.userAgent) ? 'iPad' : /Android/.test(navigator.userAgent) ? 'Android' : 'Computer') + ' hub' }); })
-        .then(function (j) { if (j && j._status === 401) { alert('Sign in to the Field app tab first, then turn alerts on.'); return; } if (!j || !j.ok) throw new Error((j && j.error) || 'not saved'); bellPaint(true); alert('Alerts are on for this device.'); })
+        .then(function (j) { if (j && j._status === 401) { alert('Sign in to the Sixfold 365 app first (Home, Sixfold, Sixfold 365 app), then turn alerts on.'); return; } if (!j || !j.ok) throw new Error((j && j.error) || 'not saved'); bellPaint(true); alert('Alerts are on for this device.'); })
         .catch(function (e) { alert('Could not turn alerts on: ' + (e && e.message ? e.message : 'try again')); bellState(); });
     });
   });

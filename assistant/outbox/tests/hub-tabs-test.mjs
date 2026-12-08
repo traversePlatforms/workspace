@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const HUB = path.resolve(HERE, '..', '..', 'hub');
 const CHROME = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : '/usr/bin/google-chrome');
-const WANT = ['Field app', 'J.A.R.V.I.S.', 'Peak', 'Prospects', 'Posts', 'Website', 'Outbox', 'Site stats'];   /* 29 Nov: brought in line with the hub (the Assistant tab left 19 Nov, Site stats came 20 Nov) */
+const WANT = ['Home', 'J.A.R.V.I.S.'];   /* 8 Dec: the Traverse home and J.A.R.V.I.S. only (the other tools are tiles on the Traverse home) */
 let pass = 0, failN = 0; const ok = (c, w) => { if (c) pass++; else { failN++; console.log('FAIL:', w); } };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
@@ -19,6 +19,7 @@ const live = process.env.HUB_URL || '';
 const R = fs.mkdtempSync(path.join(os.tmpdir(), 'hubt-')); let srv = null; const PORT = 8797;
 if (!live) {
   fs.cpSync(HUB, path.join(R, 'hub-cc1f31de'), { recursive: true });
+  fs.cpSync(path.resolve(HUB, '..', 'home'), path.join(R, 'home-bb5624'), { recursive: true });   /* 8 Dec: the real Traverse home, its tiles opening the stubs */
   for (const p of ['summit-de59ae83', 'a-e018bb82', 'a-e018bb82/jarvis', 'peak-desk-28d38d/home', 'prospects-47bfe6', 'posts-ab8c57', 'outbox-092b0f', 'stats-54b859']) { fs.mkdirSync(path.join(R, p), { recursive: true }); fs.writeFileSync(path.join(R, p, 'index.html'), '<!doctype html><title>stub ' + p + '</title><p>' + p); }
   fs.writeFileSync(path.join(R, 'index.html'), '<!doctype html><title>stub site</title>');
   srv = spawn('php', ['-S', '127.0.0.1:' + PORT, '-t', R], { stdio: 'ignore' }); await sleep(800);
@@ -50,12 +51,29 @@ try {
     for (let i = 0; i < WANT.length; i++) {
       await ev('document.querySelectorAll(".tab")[' + i + '].click()'); await sleep(700);
       const r = await ev('(()=>{const f=[...document.querySelectorAll("#frames iframe")].filter(x=>!x.hidden);let t="";try{t=f[0].contentDocument.title}catch(e){t="cross"}return {n:f.length,src:f[0]&&f[0].getAttribute("src"),t,sel:document.querySelector(".tab[aria-selected=true]").title}})()');
-      ok(r && r.n === 1 && /^stub /.test(r.t) && r.sel.startsWith(WANT[i]), WANT[i] + ' opens in its frame (' + JSON.stringify(r) + ')');
+      ok(r && r.n === 1 && (/^stub /.test(r.t) || (WANT[i] === 'Home' && r.t === 'Traverse')) && r.sel.startsWith(WANT[i]), WANT[i] + ' opens in its frame (' + JSON.stringify(r) + ')');
     }
-    await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"7",altKey:true,bubbles:true}))'); await sleep(500);
-    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Outbox'), 'Alt+7 opens Outbox');
+    await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"2",altKey:true,bubbles:true}))'); await sleep(500);
+    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('J.A.R.V.I.S.'), 'Alt+2 opens J.A.R.V.I.S.');
     await ev('document.dispatchEvent(new KeyboardEvent("keydown",{key:"1",altKey:true,bubbles:true}))'); await sleep(500);
-    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Field app'), 'Alt+1 still opens the field app');
+    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Home'), 'Alt+1 opens Home');
+    /* 8 Dec: a tile opens inside the Home frame; clicking Home again brings the frame back to the Traverse home */
+    const hf = 'document.querySelector("#frames iframe[src=\'/home-bb5624/\']")';
+    const tiles = await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".client,.tile")].map(a=>a.getAttribute("href"))})()');
+    ok(JSON.stringify(tiles) === JSON.stringify(['/peak-desk-28d38d/home/?from=traverse', 'sixfold/', 'surge/', '/prospects-47bfe6/', '/outbox-092b0f/', '/posts-ab8c57/', '/stats-54b859/', '/']), 'the Traverse home lists the three clients and five tools (' + JSON.stringify(tiles) + ')');
+    await ev(hf + '.contentDocument.querySelector("[data-app=outbox]").click()'); await sleep(900);
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/outbox-092b0f/', 'a Traverse home tile opens inside the Home frame');
+    await ev('document.querySelectorAll(".tab")[0].click()'); await sleep(900);
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/', 'clicking Home again goes back to the Traverse home');
+    await ev(hf + '.contentDocument.querySelector("a.client[href=\'sixfold/\']").click()'); await sleep(900);
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/sixfold/', 'the Sixfold card opens the Sixfold home in the frame');
+    await ev(hf + '.contentDocument.querySelector("[data-app=posts]").click()'); await sleep(900);
+    ok(await ev('localStorage.getItem("postcal.client")') === 'sixfold' && await ev(hf + '.contentWindow.location.pathname') === '/posts-ab8c57/', 'Sixfold Posts opens the post calendar on Sixfold');
+    await ev('document.querySelectorAll(".tab")[0].click()'); await sleep(900);
+    await ev(hf + '.contentDocument.querySelector("a.client[href=\'surge/\']").click()'); await sleep(900);
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/surge/', 'the Surge card opens the Surge home in the frame');
+    await ev(hf + '.contentDocument.querySelector("a.back").click()'); await sleep(900);
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/', '‹ Traverse goes back to the Traverse home');
     ok((await ev('document.querySelectorAll("#frames iframe").length')) === WANT.length, 'every opened tab stays loaded');
     /* 29 Nov: the bar's right-hand buttons were cut off below 1,506 px (eight tabs): all of it fits at 1440, and narrower it slides sideways */
     for (const [w, mobile] of [[1440, false], [820, true], [390, true]]) {
@@ -63,6 +81,8 @@ try {
       const m = await ev('(()=>{const b=document.querySelector(".bar"),k=[...b.children],last=k[k.length-1];b.scrollLeft=1e6;const r=last.getBoundingClientRect();return {fits:b.scrollWidth<=b.clientWidth+1,right:Math.round(r.right),left:Math.round(r.left),w:innerWidth}})()');
       ok(m && m.right <= m.w + 1 && m.left >= 0 && (w < 1440 || m.fits), 'at ' + w + ' px the last button of the bar can be reached' + (w >= 1440 ? ' without sliding' : '') + ' (' + JSON.stringify(m) + ')');
     }
+    await ev('localStorage.setItem("hub.tab","outbox")'); await cdp('Page.reload'); await sleep(2000);
+    ok((await ev('document.querySelector(".tab[aria-selected=true]").title')).startsWith('Home'), 'a remembered tab that no longer exists (outbox) opens Home');
   }
 } finally { try { ws && ws.close(); } catch {} ch.kill(); if (srv) srv.kill(); }
 console.log('\n' + pass + ' passed, ' + failN + ' failed');

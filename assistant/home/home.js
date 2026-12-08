@@ -1,0 +1,70 @@
+/* The Traverse home and the client homes (8 Dec 2026, Matthew: "have a Traverse home page similar to what I have with Peak. It will have all
+   my clients on there that lead to those client homepages"). Each page sets window.HOME = { sections: [...] } and loads this file.
+   A section is { title, kind: 'clients' | 'tiles', items: [...] }. An item:
+     name, line, href            what it says and where it goes (same site: opens in this window, so inside the hub it stays in the hub's frame)
+     ic                          an icon below (tiles) or logo: a picture for a client card (with bg / acc colours)
+     ext: true                   another site: a new window (only for sites that refuse to be shown inside the hub)
+     pc: 'sixfold'               the post calendar opens on that client: it remembers the last client in localStorage "postcal.client"
+                                 (same site), so this sets it just before the calendar opens; the calendar itself is unchanged
+     soon: true                  a dashed Coming soon tile, not a link
+   The look is the field app's own setting (localStorage "sixfold.theme": light, dark, absent = auto), the one the hub and the other
+   Traverse pages share; the button cycles Auto, Light, Dark. */
+(function () {
+  'use strict';
+  var H = window.HOME || { sections: [] };
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  var S = function (d) { return '<svg viewBox="0 0 24 24" aria-hidden="true">' + d + '</svg>'; };
+  var IC = {
+    app: S('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M10.5 18h3"/>'),
+    prospects: S('<circle cx="11" cy="11" r="6.5"/><path d="M20.5 20.5l-4.8-4.8"/><path d="M8.5 11h5M11 8.5v5"/>'),
+    outbox: S('<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5.5l1.5 2.5h4l1.5-2.5H21"/>'),
+    posts: S('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7 13h4M7 17h7"/>'),
+    stats: S('<path d="M5 20v-6M10 20V8M15 20v-9M20 20V4"/><path d="M3 21h18"/>'),
+    site: S('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>'),
+    hire: S('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 11h6M19 8v6"/>'),
+    ext: S('<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
+  };
+  function go(it) {
+    return function () { if (it.pc) { try { localStorage.setItem('postcal.client', it.pc); } catch (e) {} } };
+  }
+  function client(it) {
+    var a = el('a', 'client'); a.href = it.href; a.setAttribute('role', 'listitem');
+    a.style.setProperty('--cbg', it.bg); a.style.setProperty('--cacc', it.acc);
+    var lg = el('span', 'lg'), im = el('img'); im.src = it.logo; im.alt = ''; if (it.logoH) im.style.height = it.logoH + 'px'; if (it.invert) im.style.filter = 'invert(1)'; lg.appendChild(im); a.appendChild(lg);
+    a.appendChild(el('b', null, it.name));
+    var s = el('span', null, it.line), i = el('i', null, 'Open ›'); i.setAttribute('aria-hidden', 'true'); s.appendChild(i); a.appendChild(s);
+    return a;
+  }
+  function tile(it) {
+    var a = el(it.soon ? 'div' : 'a', 'tile' + (it.soon ? ' soon' : '')); a.setAttribute('role', 'listitem');
+    if (!it.soon) { a.href = it.href; if (it.ext) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', go(it)); }
+    if (it.k) a.setAttribute('data-app', it.k);
+    var ic = el('span', 'ic'); ic.innerHTML = IC[it.ic] || ''; a.appendChild(ic);
+    a.appendChild(el('b', 'nm', it.name));
+    var d = el('span', 'd', it.soon ? 'Coming soon' : it.line); if (it.ext && !it.soon) { var x = el('em', null, 'Opens a new window ↗'); d.appendChild(x); } a.appendChild(d);
+    return a;
+  }
+  var main = $('main');
+  H.sections.forEach(function (s) {
+    var sec = el('section'); sec.setAttribute('aria-label', s.title);
+    sec.appendChild(el('h2', null, s.title));
+    var g = el('div', s.kind === 'clients' ? 'clients' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
+    s.items.forEach(function (it) { g.appendChild(s.kind === 'clients' ? client(it) : tile(it)); });
+    sec.appendChild(g); main.appendChild(sec);
+  });
+  var d = $('today'); if (d) d.textContent = new Date().toLocaleDateString('en-US', { timeZone: 'America/Denver', weekday: 'long', month: 'long', day: 'numeric' });
+  var LOOKS = { auto: ['Look: Auto (follows this device)', '<path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor"/><circle cx="12" cy="12" r="9"/>'],
+    light: ['Look: Light', '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'],
+    dark: ['Look: Dark', '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'] };
+  function now() { var t = null; try { t = localStorage.getItem('sixfold.theme'); } catch (e) {} return t === 'light' || t === 'dark' ? t : 'auto'; }
+  var lk = $('look');
+  function paint() { if (!lk) return; var t = now(); lk.innerHTML = S(LOOKS[t][1]); lk.title = LOOKS[t][0] + '. Click to change'; lk.setAttribute('aria-label', lk.title); }
+  if (lk) lk.addEventListener('click', function () {
+    var n = { auto: 'light', light: 'dark', dark: 'auto' }[now()];
+    try { if (n === 'auto') localStorage.removeItem('sixfold.theme'); else localStorage.setItem('sixfold.theme', n); } catch (e) {}
+    if (window.__lookApply) window.__lookApply(); paint();
+  });
+  window.addEventListener('storage', function (e) { if (!e.key || e.key === 'sixfold.theme') paint(); });
+  paint();
+})();
