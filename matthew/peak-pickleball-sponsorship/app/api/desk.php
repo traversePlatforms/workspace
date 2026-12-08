@@ -35,7 +35,7 @@
  *   with the X-Desk-Key header)
  *
  * 2026-11-18 (Matthew: "Lets add some stuff to the peak desk that we use in sixfold that works well for us in terms of reaching out to
- * clients"): message templates (admins edit them), the call-tries rule (4 tries, then a last message and Not now for 60 days), Priority 5 on
+ * clients"): message templates (admins edit them), the call-tries rule (4 tries; 3 since 7 Dec 2026; then a last message and Not now for 60 days), Priority 5 on
  * Today, duplicate warnings when a company or contact is added, Don't contact per person, a private calendar feed per person, and an
  * end-of-day email to the desk team (OFF until an admin turns it on in More, Settings):
  *   php desk.php eod [--dry-run] [--force]   (the hourly rescan also runs it: it sends once, 6 pm Colorado time, Monday to Friday)

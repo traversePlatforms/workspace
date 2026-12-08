@@ -500,12 +500,15 @@ try {
   D = await b('data');
   ok(t.ok && find('sponsor', TP.id).last.tpl === 'first' && find('sponsor', TP.id).last.m === 'text' && find('sponsor', TP.id).last.by === 'Test Seller' && (await b('touch', { world: 'sponsor', id: TP.id, m: 'text', out: 'sent', tpl: 'NOT ok!' })).error === 'No such template.', 'a template sent is logged as Texted, from the template, by that person; a bad template key is refused');
 
-  console.log('The call-tries rule (Sixfold’s: 4 tries, then a last message and Not now for 60 days)');
-  ok(D.tries.max === 4 && D.tries.back === 60 && /^\d{4}-\d{2}-\d{2}$/.test(D.nextBiz) && D.nextBiz > today() && ![0, 6].includes(new Date(D.nextBiz + 'T12:00').getDay()), `the desk says 4 tries, 60 days, and the next working day (${D.nextBiz})`);
+  console.log('The call-tries rule (7 Dec 2026: 3 tries, then a last message and Not now for 60 days)');
+  /* 7 Dec (Matthew): a No answer follows up two days on; a Saturday moves to Monday, a Sunday to Tuesday */
+  const twoOn = (() => { const d = new Date(); d.setDate(d.getDate() + 2); if (d.getDay() === 6 || d.getDay() === 0) d.setDate(d.getDate() + 2); return iso(d); })();
+  const nextWork = (() => { const d = new Date(); do d.setDate(d.getDate() + 1); while (d.getDay() === 6 || d.getDay() === 0); return iso(d); })();
+  ok(D.tries.max === 3 && D.tries.back === 60 && D.nextBiz === twoOn && ![0, 6].includes(new Date(D.nextBiz + 'T12:00').getDay()), `the desk says 3 tries, 60 days, and a No answer two days on (${D.nextBiz})`);
   const LOCP = LOC.filter((l) => l.phone), T4 = LOCP[20];
-  for (let i = 0; i < 4; i++) t = await b('touch', { world: 'sponsor', id: T4.id, m: i === 1 ? 'voicemail' : 'call', out: i === 1 ? 'left' : 'noanswer', fu: D.nextBiz });
+  for (let i = 0; i < 3; i++) t = await b('touch', { world: 'sponsor', id: T4.id, m: i === 1 ? 'voicemail' : 'call', out: i === 1 ? 'left' : 'noanswer', fu: D.nextBiz });
   D = await b('data');
-  ok(t.tries === 4 && find('sponsor', T4.id).stage === 'voicemail' && find('sponsor', T4.id).next.date === D.nextBiz, '4 misses in a row (a voicemail counts): 4 tries, and nothing moved it to Not now by itself');
+  ok(t.tries === 3 && find('sponsor', T4.id).stage === 'voicemail' && find('sponsor', T4.id).next.date === D.nextBiz, '3 misses in a row (a voicemail counts): 3 tries, and nothing moved it to Not now by itself');
 
   console.log('Duplicate warnings (Sixfold’s lead doubles)');
   const DUP = LOC[10];
@@ -726,9 +729,9 @@ try {
   const eod = (args, now) => execFileSync('php', [join(WEB, 'api/desk.php'), 'eod', ...args], { encoding: 'utf8', env: now ? { ...envM, DESK_NOW: String(now) } : envM });
   php(['bounced', 'sponsor', NEW[22].id, 'y@example.com']);
   const bk = JSON.parse(execFileSync('php', ['-r', 'define("DATA_DIR", getenv("DESK_DATA")); require getenv("STORE"); echo json_encode(deskBooked("sponsor", getenv("ID"), getenv("DAY"), "10:00", "Jordan", "", "Peak email", "book-1"));'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ID: NEW[23].id, DAY: later(3) } }));
-  await b('owner', { world: 'sponsor', id: LOC[11].id, owner: 'Test Seller' }); await b('next', { world: 'sponsor', id: LOC[11].id, date: D.nextBiz, what: 'call about spring' });
+  await b('owner', { world: 'sponsor', id: LOC[11].id, owner: 'Test Seller' }); await b('next', { world: 'sponsor', id: LOC[11].id, date: nextWork, what: 'call about spring' });   /* the end-of-day email lists the next working day's (7 Dec: the No answer day is two on) */
   ok(/not sent: it is off/.test(eod([])) && !existsSync(MAILF), 'off by default: the hourly run sends nothing');
-  execFileSync('php', ['-r', 'require getenv("STORE"); commit("sponsor", [rowNext("sponsor", getenv("ID"), ["date" => getenv("DAY"), "what" => "answer the blast"], "Peak email", time())]);'], { env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ID: globalThis.__AEUI.id, DAY: D.nextBiz } });
+  execFileSync('php', ['-r', 'require getenv("STORE"); commit("sponsor", [rowNext("sponsor", getenv("ID"), ["date" => getenv("DAY"), "what" => "answer the blast"], "Peak email", time())]);'], { env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ID: globalThis.__AEUI.id, DAY: nextWork } });
   const dry = eod(['--dry-run']);
   ok(new RegExp('  Matthew Sharpe \\(automatic email\\): [^\\n]*' + globalThis.__AEUI.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(dry) && !/Peak email/.test(dry) && /Nothing from Matthew’s automatic emails today|Emails sent: /.test(dry), '30 Nov: the end-of-day email says Matthew where it said Peak email (a follow-up on a Peak email company is under "Matthew Sharpe (automatic email)")');
   ok(/WHO DID WHAT TODAY/.test(dry) && /Test Seller: \d+ calls? \(\d+ voicemails?\), \d+ emails?/.test(dry) && /FOLLOW-UPS DUE/.test(dry) && new RegExp(LOC[11].name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\(call about spring\\)').test(dry), 'what it says: who did what today, the follow-ups due next working day');
@@ -2347,7 +2350,7 @@ try {
       ok(AK.live === false && JSON.stringify(AK.early) === '["Brandon Long"]' && !('early' in (await b('data')).ctConf), 'the admin sees the list (Brandon Long); a seller does not');
       ok((await b('ctset', { early: 'Test Seller' }))._status === 403, 'only an admin changes the list');
       ok((await a('ctset', { early: 'Brandon Long\nEarly Seller' })).ok && (await es('data')).ctConf.block === '' && (await ls('data')).ctConf.block === 'Online signing isn’t switched on yet.', 'on the list: may send; not on it: “Online signing isn’t switched on yet.”');
-      { const g1 = GM.sent.length, z = await ls('ctsend', { did: did1, v: 1, fields: { ...P.fields, email: 'pat.self@example.com' } }); ok(z._status === 409 && z.error === 'Online signing isn’t switched on yet.' && GM.sent.length === g1, 'and their Send is refused, nothing emailed'); }
+      { const g1 = GM.sent.length, z = await ls('ctsend', { did: did1, v: 1, fields: { ...P.fields, email: 'pat.self@example.com' } }); ok(z._status === 404 && GM.sent.length === g1, 'and their Send is refused, nothing emailed (7 Dec: not their proposal, so "No such proposal." first)'); }
       ok((await a('ctset', { early: ['Brandon Long'] })).ok && (await es('data')).ctConf.block !== '' && JSON.stringify((await a('data')).ctConf.early) === '["Brandon Long"]', 'taken off again: back to Brandon Long only'); }
     { const C0 = DB.sponsor.recs.find((x) => !FREE.some((y) => y.id === x.id) && !LOC.slice(133).some((l) => l.id === x.id) && x.stage === 'new' && !(x.touches || []).length && !x.owner && !x.next && !(x.people || []).some((p) => p.email));
       const d0 = await mk(C0), g1 = GM.sent.length, PM = await mm('ctprep', { did: d0 }); const z = await mm('ctsend', { did: d0, v: 1, fields: { ...PM.fields, email: 'matthew.test@example.com' } });
@@ -2362,7 +2365,7 @@ try {
     ok(P.ok && P.tv === 1 && want.every((w) => P.text.includes(w)) && !/\{[a-z_.]+\}/.test(P.text), 'every field merges: Peak’s name, the company’s details, packages, add-ons, the lines, the term, the schedule, totals, Brandon as Peak’s signer' + (want.filter((w) => !P.text.includes(w)).map((w) => ' MISSING ' + w).join('')));
     ok(P.email.subject === 'Your Peak Pickleball sponsorship agreement to sign' && /Review and sign it here:/.test(P.email.text) && /Test Seller/.test(P.email.text), 'the preview shows the email, signed by the seller');
     /* who may */
-    for (const [cl, nm] of [[drs, 'research'], [dex, 'expo'], [cc, 'Claude Check']]) ok((await cl('ctsend', { did: did1, v: 1, fields: F1 }))._status === 403, 'Send to sign refused for ' + nm);
+    for (const [cl, nm] of [[drs, 'research'], [dex, 'expo'], [cc, 'Claude Check']]) ok([403, 404].includes((await cl('ctsend', { did: did1, v: 1, fields: F1 }))._status), 'Send to sign refused for ' + nm + ' (7 Dec: the expo account gets "No such proposal.")');
     ok((await cc('ctprep', { did: did1 })).ok, 'Claude Check may look at the preview');
     for (const act of ['ctsend', 'ctvoid', 'ctpost', 'ctset', 'cttplsave', 'cttplread', 'ctfile', 'ctadopt']) { const z = await asC('Test Seller', act, { did: did1 }); ok(z.code === 3 && /^REFUSED: /.test(z.out), 'as (J.A.R.V.I.S.): ' + act + ' is refused'); }
     ok((await b('ctsend', { did: did1, v: 1, fields: { ...F1, email: 'nope' } }))._status === 400, 'no signer email, no send');
@@ -3579,34 +3582,97 @@ try {
     ok((await a('adsteam', { on: false }))._status === 403 && (await b('adsteam', { on: false }))._status === 403 && (await cr('adsteam', { on: true }))._status === 403, 'only Matthew flips it: not another admin, a seller or Claire');
     { let r = ''; try { r = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'adsteam'], { env, input: JSON.stringify({ on: false }), encoding: 'utf8' }); } catch (e) { r = String(e.stdout || '') + 'exit ' + e.status; } ok(/REFUSED/.test(r) && !/"ok":\s*true/.test(r), 'not through J.A.R.V.I.S. either'); }
     ok((await mp('adsteam', { on: false })).ads.on === false, 'Matthew turns it off');
+    /* 7 Dec 2026 (Matthew: "the Hot/Warm local advertisers, now open to everyone"): ADS_OPEN. The switch and the ticks are kept (his
+       to turn back), but every desk person sees every Local advertisers card whatever they say */
     const AD0 = await a('data'), SD0 = await b('data'), WD0 = await sw('data'), CD0 = await cr('data'); MD = await mp('data');
-    const hid = (D) => !D.sponsor.recs.some((x) => x.id === other.id) && !D.sponsor.removed.some((x) => x.id === other.id) && !JSON.stringify(D).includes(other.name);
-    ok(hid(AD0) && AD0.ads.see === false && !AD0.ads.mine && AD0.suggest === undefined, 'off: the other admin (Brandon) gets no Local advertisers card, no Suggested, no switch');
-    ok(hid(SD0) && SD0.ads.see === false, 'off: a seller gets none either');
-    ok(adsOf(WD0).length === 1 && adsOf(WD0)[0].id === mine.id && hid(WD0), 'off: the seller who worked one still has that one, and only that one');
-    ok(adsOf(MD).length === ADS.length && MD.ads.see === true && adsOf(CD0).length === ADS.length && CD0.ads.see === true && CD0.suggest && MD.suggest, 'off: Matthew and Claire still see every one, and Suggested');
-    ok((await a('note', { world: 'sponsor', id: other.id, note: 'x' }))._status === 404 && (await b('touch', { world: 'sponsor', id: other.id, m: 'call', out: 'noanswer' }))._status === 404, 'off: acting on one is "No such lead" for them');
-    ok((await a('adseen', { name: 'Hidden Ad Co', type: 'radio', note: 'x', date: today() }))._status === 403 && (await b('sglist'))._status === 403 && (await a('sglist'))._status === 403, 'off: + Local advertiser and Suggested are refused to them');
-    { const r = await a('add', { world: 'sponsor', name: other.name }); ok(r._status === 400 && r.error === 'That company is already on the list.', 'off: adding one by its name: "already on the list", nothing more, and no second card'); }
-    { const r = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'data'], { env, input: '{}', encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })); ok(r.ok && hid(r), 'off: php desk.php as a seller (J.A.R.V.I.S.) gets none'); }
-    { const r = await a('eodpreview'); ok(r.ok && !r.text.includes(other.name), 'off: the end-of-day email names none'); }
-    ok((await cr('note', { world: 'sponsor', id: other.id, note: 'Checked their site.' })).ok, 'off: Claire still works them');
-    /* per person (7 Dec 2026, Matthew: "build it per person for bria and brandon"): ticked people see them while it is off */
-    ok(MD.ads.people.includes('Test Seller') && !MD.ads.people.includes('Claude Check') && !MD.ads.people.includes('Matthew Sharpe') && !MD.ads.people.includes('Ads Claire') && Array.isArray(MD.ads.who) && MD.ads.who.length === 0 && AD0.ads.people === undefined, 'Settings lists the sellers and admins to tick (not Claude Check, not Matthew, not Claire), for Matthew only');
-    { let r = ''; try { r = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'adsteam'], { env, input: JSON.stringify({ who: ['Test Seller'] }), encoding: 'utf8' }); } catch (e) { r = String(e.stdout || '') + 'exit ' + e.status; } ok(/REFUSED/.test(r) && !(adsTeamNow().who || []).length, 'ticking a person is not through J.A.R.V.I.S. either'); }
-    ok((await a('adsteam', { who: ['Test Seller'] }))._status === 403 && (await b('adsteam', { who: ['Test Seller'] }))._status === 403, 'nor another admin or the seller themself');
-    { const r = await mp('adsteam', { who: ['test seller', 'Nobody Here', 'Claude Check', 'ads worker'] }); ok(r.ok && r.ads.on === false && JSON.stringify(r.ads.who) === '["Test Seller","Ads Worker"]' && MD.ads.people.includes('Ads Worker'), 'Matthew ticks two sellers (by account name, any case; unknown names and Claude Check dropped); it stays off for the rest'); }
-    ok(adsOf(await sw('data')).length === ADS.length, 'the second one ticked sees every card too (Bria, Brandon and Cai each get their own tick)');
-    { const SD2 = await b('data'), AD2 = await a('data'); ok(adsOf(SD2).length === ADS.length && SD2.ads.see === true && hid(AD2) && AD2.ads.see === false, 'the ticked seller sees every Local advertisers card; the admin not ticked still sees none');
-      ok((await b('note', { world: 'sponsor', id: other.id, note: 'Called, left a message.' })).ok && (await a('note', { world: 'sponsor', id: other.id, note: 'x' }))._status === 404, 'the ticked seller works them; for the one not ticked it is still "No such lead."');
-      const r = await a('eodpreview'); ok(r.ok && !r.text.includes(other.name), 'the end-of-day email (the whole team) still names none while it is off'); }
-    ok((await mp('adsteam', { on: false })).ads.who.join() === 'Test Seller,Ads Worker', 'flipping the everyone switch keeps the ticks');
-    { const r = await mp('adsteam', { who: [] }), SD3 = await b('data'); ok(r.ok && r.ads.who.length === 0 && SD3.ads.see === false && adsOf(SD3).length < ADS.length, 'untick: the seller sees them no more (only a card they worked stays theirs)'); }
-    ok((await mp('adsteam', { on: true })).ads.on === true, 'Matthew opens them to the team');
-    const AD1 = await a('data'), SD1 = await b('data');
-    ok(adsOf(AD1).length === ADS.length && adsOf(SD1).length === ADS.length && AD1.ads.see === true && AD1.suggest === undefined && (await a('note', { world: 'sponsor', id: other.id, note: 'Open again.' })).ok, 'on: everyone sees them again, as before');
+    ok([AD0, SD0, WD0, CD0, MD].every((D) => adsOf(D).length === ADS.length && D.ads.see === true), 'switched off: still every one for the other admin, a seller, the seller who worked one, Claire and Matthew (open to everyone since 7 Dec)');
+    ok((await a('note', { world: 'sponsor', id: other.id, note: 'Open to all.' })).ok && (await b('touch', { world: 'sponsor', id: other.id, m: 'call', out: 'noanswer' })).ok, 'and anyone works them');
+    { const r = await a('eodpreview'); ok(r.ok && typeof r.text === 'string', 'the end-of-day email still builds with them in it'); }
+    ok(MD.ads.people.includes('Test Seller') && !MD.ads.people.includes('Matthew Sharpe') && AD0.ads.people === undefined, 'Settings still lists the people to tick, for Matthew only');
+    { const r = await mp('adsteam', { who: ['test seller', 'Nobody Here', 'ads worker'] }); ok(r.ok && JSON.stringify(r.ads.who) === '["Test Seller","Ads Worker"]', 'the ticks still save (kept for when he turns it back)'); }
+    ok((await mp('adsteam', { who: [] })).ok && (await mp('adsteam', { on: true })).ads.on === true, 'untick, and on again');
   } catch (e) { failN++; console.log('  FAIL Local advertisers private threw: ' + e.stack); }
   writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 2 }));   /* open again for the screens, whatever happened above */
+  /* ---- Matthew's ten decisions (7 Dec 2026): Home your own, Leads your own, proposals private, the Inbox's folders, See through their
+     eyes, a No answer two days on, 3 tries ---- */
+  console.log('7 Dec: your own Home and Leads, proposals private, the Inbox folders, See through their eyes, follow-ups');
+  try {
+    const M7 = addAccount('Matthew Sharpe', 'admin'), m7 = client(); await m7('signin', { code: M7 });
+    const BL7 = addAccount('Brandon Long', 'seller'), bl7 = client(); await bl7('signin', { code: BL7 });
+    const S7 = addAccount('Seven Seller', 'seller'), s7 = client(); await s7('signin', { code: S7 });
+    const O7 = addAccount('Other Seven', 'seller'), o7 = client(); await o7('signin', { code: O7 });
+    const N7 = addAccount('Nneka Seven', 'expo'), n7 = client(); await n7('signin', { code: N7 });
+    globalThis.__S7 = { S7, M7, BL7 };
+    let D7 = await s7('data');
+    const FREE7 = D7.sponsor.recs.filter((r) => !r.owner && !(r.touches || []).length && r.stage === 'new' && !r.removed && !r.ad).slice(-4), [P1, P2, P3, P4] = FREE7;
+    /* follow-ups: a No answer two days on (Saturday to Monday, Sunday to Tuesday), on the server and the page alike; 3 tries */
+    const na = (d) => execFileSync('php', ['-r', 'define("DESK",1); require getenv("LIB"); echo noAnswerDay($argv[1]);', d], { env: { ...env, LIB: join(WEB, 'api', 'desk-store.php') }, encoding: 'utf8' }).trim();
+    const WK = { '2026-12-07': '2026-12-09', '2026-12-08': '2026-12-10', '2026-12-09': '2026-12-11', '2026-12-10': '2026-12-14', '2026-12-11': '2026-12-15', '2026-12-12': '2026-12-14', '2026-12-13': '2026-12-15' };
+    ok(Object.entries(WK).every(([d, w]) => na(d) === w), 'a No answer follows up two days on: Mon→Wed, Tue→Thu, Wed→Fri, Thu→Mon (Sat moves on), Fri→Tue (Sun moves on), Sat→Mon, Sun→Tue');
+    ok(D7.nextBiz === na(today()) && D7.tries.max === 3, 'the page gets the same day (nextBiz) and tries are 3 now');
+    { const r = await s7('touch', { world: 'sponsor', id: P1.id, m: 'call', out: 'noanswer' }); D7 = await s7('data'); const R = D7.sponsor.recs.find((x) => x.id === P1.id);
+      ok(r.ok && R.next && R.next.date === na(today()) && R.owner === 'Seven Seller', 'a No answer with no follow-up given (J.A.R.V.I.S., an old page) is followed up two days on, on the server too'); }
+    { const nb = D7.sponsor.recs.find((x) => x.id === P1.id).next.date, r = await s7('touch', { world: 'sponsor', id: P1.id, m: 'voicemail', out: 'left', fu: '' }); D7 = await s7('data');
+      ok(r.ok && D7.sponsor.recs.find((x) => x.id === P1.id).next.date === nb, 'a voicemail with the follow-up set to None sets none of its own (the one there stays)'); }
+    { await s7('touch', { world: 'sponsor', id: P1.id, m: 'call', out: 'noanswer', fu: later(1) }); const r = await s7('touch', { world: 'sponsor', id: P1.id, m: 'call', out: 'noanswer', fu: later(1) });
+      ok(r.tries === 4 && D7.tries.max === 3, 'every miss in a row counts (4 here); the card’s limit is 3'); }
+    /* viewing a card never sets or changes a follow-up: the reads write nothing */
+    { await s7('touch', { world: 'sponsor', id: P2.id, m: 'call', out: 'talked', fu: later(4) }); const L0 = lines('events.log').length, n0 = (await s7('data')).sponsor.recs.find((x) => x.id === P2.id).next;
+      await s7('data'); await s7('data', {}); await s7('inbox'); await s7('me');
+      const n1 = (await s7('data')).sponsor.recs.find((x) => x.id === P2.id).next;
+      ok(lines('events.log').length === L0 && n0 && n1 && n0.date === later(4) && n1.date === n0.date, 'reading the data, the Inbox or the home screen writes nothing: the follow-up stays as it was'); }
+    globalThis.__S7.P2 = P2.id;
+    /* Home's counts are your own: Seven's follow-up today counts for Seven, nobody else */
+    { await s7('touch', { world: 'sponsor', id: P3.id, m: 'call', out: 'talked', fu: today() });
+      const t7 = ((await s7('me')).tiles || []).find((t) => t.k === 'desk'), tb = ((await bl7('me')).tiles || []).find((t) => t.k === 'desk'), to = ((await o7('me')).tiles || []).find((t) => t.k === 'desk');
+      ok(t7 && t7.n && t7.n.mine === true && t7.n.due >= 1 && tb && tb.n.due === 0 && to && to.n.due === 0, 'the Peak home tile counts your own follow-ups: Seven ' + (t7 && t7.n && t7.n.due) + ', Brandon 0, another seller 0'); }
+    /* Leads: everyone gets all the cards the desk needs (To contact, Hot, duplicates), the page shows your own; the Everyone switch is Matthew's alone */
+    { const DM = await m7('data'), DB = await bl7('data'), DS = await s7('data');
+      ok(DM.me.leadsAll === true && DB.me.leadsAll === false && DS.me.leadsAll === false, 'Mine / Everyone on Leads: Matthew only (not Brandon, not a seller)'); }
+    /* proposals private (Matthew: Matthew and Brandon see all; Nneka the expo quotes; a seller only where they have a hand) */
+    { const D0 = await s7('data'), PK = D0.sponsor.packages[0];
+      const body = { id: P3.id, pk: [{ k: PK.k, qty: 1, price: PK.price }], ad: [], cu: [], months: 12, plan: 'monthly', start: later(10), to: 'Pat', note: '' };
+      const r = await s7('dealsave', body); ok(r.ok && r.did, 'Seven makes a proposal on their own company');
+      const did = r.did, dOf = (D) => (D.sponsor.deals || []).some((d) => d.did === did);
+      ok(dOf(await s7('data')) && dOf(await bl7('data')) && dOf(await m7('data')), 'it is in the data for Seven, Brandon (a seller, sees all) and Matthew');
+      ok(!dOf(await o7('data')) && !dOf(await b('data')), 'and not for the sellers with no hand in it');
+      const x1 = await o7('dealsave', { ...body, did }), x2 = await o7('ctdealpost', { did }), x3 = await b('dealdel', { did });
+      ok(x1._status === 404 && x2._status === 404 && x3._status === 404 && /No such proposal/.test(x1.error), 'by its id it is "No such proposal." (404) for them: edit, send, remove');
+      const x4 = await o7('dealsave', { ...body, did: '' }); ok(x4._status === 403 && /Seven Seller owns/.test(x4.error), 'a new proposal on a company someone else owns: theirs to make (403)');
+      const y = await bl7('dealsave', { ...body, did, note: 'Brandon looked' }); ok(y.ok, 'Brandon may work it (sees all)');
+      const PJ = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Other Seven', 'data'], { env, input: '{}', encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }));
+      ok(PJ.ok && !dOf(PJ), 'J.A.R.V.I.S. as a seller follows the same rule');
+      ok((await o7('touch', { world: 'sponsor', id: P4.id, m: 'call', out: 'talked', fu: later(3) })).ok && (await o7('dealsave', { ...body, id: P4.id })).ok && !dOf(await o7('data')), 'their own proposal they see; Seven’s still not'); }
+    { const DX = await n7('data'), XR = DX.expo.recs.filter((r) => !r.owner && r.stage === 'new').slice(-1)[0];
+      ok((await a('stage', { world: 'expo', id: XR.id, stage: 'quote', amount: 4200, note: 'Hall' })).ok, 'an admin sends an expo quote');
+      const qn = (await n7('data')).expo.recs.find((r) => r.id === XR.id), qo = (await o7('data')).expo.recs.find((r) => r.id === XR.id), qm = (await m7('data')).expo.recs.find((r) => r.id === XR.id);
+      ok(qn.quote && qn.quote.amount === 4200 && qm.quote && !qo.quote, 'expo quotes: Nneka (expo) and Matthew see it; a seller with no hand does not');
+      ok(!('sponsor' in (await n7('data'))) || !((await n7('data')).sponsor || {}).deals, 'Nneka gets no sponsor proposals'); }
+    /* the Inbox's folders (Gmail): taken, sent, bounces, expo; Matthew's own lane in none of them for anyone else */
+    { const F = {}; for (const f of ['open', 'sent', 'wait', 'taken', 'done', 'other', 'bounces', 'expo', 'removed']) F[f] = await b('inbox&f=' + f);
+      ok(Object.values(F).every((j) => j.ok && Array.isArray(j.items)), 'every folder answers: Inbox, Sent, Waiting, Taken by me, Done, Other, Bounces, Expo, Trash');
+      ok(F.taken.f === 'taken' && F.taken.items.every((it) => it.claim && it.claim.by === 'Test Seller' && (it.box === 'open' || it.box === 'wait')) && F.taken.counts.taken === F.taken.items.length, 'Taken by me: only the ones Test Seller holds, still open or waiting (' + F.taken.items.length + ')');
+      ok(F.sent.items.every((it) => !it.card && it.replies.some((x) => x.ok)), 'Sent (from the server): answers to emails on no card');
+      ok(F.bounces.items.every((it) => it.box !== 'removed'), 'Bounces: the undeliverable notices (' + F.bounces.items.length + ')');
+      ok(F.expo.items.every((it) => !it.card || it.card.w === 'expo'), 'Expo: no sponsor card in it');
+      const MY = await m7('myleads&f=open'), mine = (MY.items || []).map((it) => it.iid), seen = Object.values(F).flatMap((j) => j.items.map((it) => it.iid));
+      ok(MY.ok && !mine.some((i) => seen.includes(i)), 'Matthew’s own emails (Mine) are in no folder for anyone else (' + mine.length + ' of his)');
+      const XE = await n7('inbox&f=expo'), XA = await n7('inbox&f=all');
+      ok(XE.ok && XE.f === 'all' && XE.items.length === XA.items.length && (await n7('inbox&f=sent')).items.every((it) => !it.card), 'the expo account: Expo is its whole Inbox; nothing of the sponsors'); }
+    /* See through their eyes (Matthew only) */
+    { const va = client({ 'X-View-As': 'Test Seller' }); await va('signin', { code: M7 });
+      const V = await va('data'); ok(V.ok && V.me.name === 'Test Seller' && V.me.role === 'seller' && V.me.viewer === 'Matthew Sharpe' && V.me.leadsAll === false, 'Matthew sees Test Seller’s desk: their name, role and scope (no Everyone switch)');
+      const L0 = lines('events.log').length, t = await va('touch', { world: 'sponsor', id: P2.id, m: 'call', out: 'talked' });
+      ok(t._status === 409 && t.why === 'viewing' && lines('events.log').length === L0, 'look only: a change is refused (409, viewing) and nothing is written');
+      ok((await va('folds', { set: { 'tile.sponsor.due': 1 } })).saved === false && (await va('inbox')).ok, 'what is open on their page is never saved from his; their Inbox opens');
+      const vs = client({ 'X-View-As': 'Test Admin' }); await vs('signin', { code: SELLER }); const VS = await vs('data');
+      ok(VS.me.name === 'Test Seller' && !VS.me.viewer && (await vs('viewaslist'))._status === 403, 'the header means nothing on anyone else’s sign-in; the list of people is Matthew’s alone');
+      const VL = await m7('viewaslist'); ok(VL.ok && VL.people.some((p) => p.name === 'Test Seller') && !VL.people.some((p) => p.name === 'Matthew Sharpe'), 'Matthew picks from the desk accounts (not himself)');
+      const vx = client({ 'X-View-As': 'Nobody Here' }); await vx('signin', { code: M7 }); ok((await vx('data'))._status === 404, 'a name with no account: 404');
+      const mk = await m7('note', { world: 'sponsor', id: P2.id, note: 'Make changes: as Matthew' }); const R2 = (await m7('data')).sponsor.recs.find((x) => x.id === P2.id);
+      ok(mk.ok && JSON.stringify(R2).includes('Make changes: as Matthew') && (R2.notes || R2.touches || []).length >= 0, 'Make changes: the page sends without the header, so it is done as Matthew');
+      ok((await va('signout', {})).ok, 'Sign out works while seeing someone’s desk'); }
+  } catch (e) { failN++; console.log('  FAIL 7 Dec checks threw: ' + e.stack); }
   /* ---- the screens ---- */
   console.log('The screens');
   const CPORT = 9300 + Math.floor(Math.random() * 300);
@@ -3629,6 +3695,8 @@ try {
   const leadsAll = async () => { await tab('leads'); await sub('all'); await js(`(()=>{const q=document.querySelector('.controls .search');if(q&&q.value){q.value='';q.dispatchEvent(new Event('input'))}const b=document.querySelector('.xstagechips [data-x="all"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();return 1})()`); await sleep(300); };   /* one search box now (Pipeline and Companies had one each): cleared here */
   const tourOpen = async (t) => { await tab('tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${t.date}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(500); await click(`.trow[data-tid="${t.tid}"] .trh`, 500); };
   const rowIds = () => js(`[...document.querySelectorAll('.list .row')].map(r=>r.getAttribute('data-id'))`);
+  /* 7 Dec 2026: Leads lists your own only, so a check that needs any company's card opens it by its address (#card/<world>/<id>, as an alert's tap does) */
+  const openCard = async (id, w = 'sponsor') => { await goHash('#card/' + w + '/' + id); await waitFor(`!!document.querySelector('.detail')&&document.querySelector('.detail').dataset.id===${JSON.stringify(id)}`, 'the card ' + id); };
   const text = () => js(`document.querySelector('main').textContent`);
   const fits = `document.documentElement.scrollWidth<=document.documentElement.clientWidth+1`;
   let tg; for (let i = 0; i < 60 && !tg; i++) { try { tg = (await (await fetch(`http://127.0.0.1:${CPORT}/json/list`)).json()).find((y) => y.type === 'page'); } catch {} if (!tg) await sleep(200); }
@@ -3660,7 +3728,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-07.5' && old !== pg, 'the build stamp is 2026-12-07.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-07.6' && old !== pg, 'the build stamp is 2026-12-07.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -3669,32 +3737,20 @@ try {
   const bgS = `(function(){var c=getComputedStyle(document.body).backgroundColor.match(/\\d+/g).map(Number);return c[0]+c[1]+c[2]})()`;
   ok(await jsUntil(`document.documentElement.dataset.theme==='dark'&&!localStorage.getItem('peakdesk.theme')`) && (await js(bgS)) < 120, 'the facelift: dark is the default (nothing chosen on this device, the device itself set to light)');
   ok(await js(`(async()=>{await document.fonts.ready;return getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()==='#17a9cd'&&document.fonts.check('800 20px "Golos Text"')})()`), 'Sponsors glow Peak cyan; the Golos Text and Inter fonts load from the desk itself');
-  ok(await jsUntil(`[...document.querySelectorAll('.world button')].map(b=>b.textContent).join(',')==='Sponsors,Expo leads'&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Today,Inbox,Leads,Tours'&&!!document.getElementById('whobtn')`), 'the bar: Sponsors | Expo leads, then Today, Inbox, Leads, Tours (the 2026-11-25 redesign; 2 Dec: More is Matthew’s, a seller’s own things are under their name)');
-  ok(await jsUntil(`document.querySelector('main').dataset.section==='today'&&location.hash==='#sponsor/today'`), 'it opens on Today (#sponsor/today)');
-  D = await b('data'); const dueN = D.sponsor.recs.filter((r) => r.next && r.next.date && r.next.date <= today() && !['signed', 'lost'].includes(r.stage)).length;
-  ok(await jsUntil(`+document.querySelector('.kpi[data-k="due"] b').textContent`) === dueN && dueN >= 1 && await js(`document.querySelectorAll('[data-blk="due"] .row').length`) === dueN, `Today: follow-ups due (${dueN}), each listed`);
-  ok(await jsUntil(`['due','fresh','wait','tours','week'].every(k=>!!document.querySelector('[data-blk="'+k+'"]'))&&/Proposals waiting/.test(document.querySelector('[data-blk="wait"]').textContent)`), 'Today has follow-ups due, to contact next, proposals waiting, tours coming up, this week');
-  ok(await js(`(()=>{const r=[...document.querySelectorAll('[data-blk="week"] tr')].find(r=>/Test Seller/.test(r.textContent));return !!r&&r.children[1].textContent===String(${(D.sponsor.month['Test Seller'] || {}).calls || 0})})()`) && (D.sponsor.month['Test Seller'] || {}).calls >= 3, 'This month (the default) shows the seller\u2019s calls');
-  /* 24 Nov 2026 (Matthew: "the week/month is outside of the line graphically. And I think month should be on by default over week"):
-     Month on by default, the switch inside the block's head at 1366 and 390 px, dark and light; Week is remembered on this device */
-  const perIn = `(()=>{const g=document.querySelector('[data-blk="week"] .bh .perseg'),h=document.querySelector('[data-blk="week"] .bh'),k=document.querySelector('[data-blk="week"]');if(!g||!h)return false;const a=g.getBoundingClientRect(),b=h.getBoundingClientRect(),c=k.getBoundingClientRect();return a.left>=b.left+4&&a.right<=b.right-4&&a.top>=b.top+2&&a.bottom<=b.bottom-2&&b.right<=c.right+0.5&&document.documentElement.scrollWidth<=innerWidth})()`;
-  ok(await js(`!localStorage.getItem('peakdesk.per')&&document.querySelector('[data-blk="week"] .perseg button.on').dataset.per==='month'&&/^This month by person/.test(document.querySelector('[data-blk="week"] h2').textContent)&&/This month/.test(document.querySelector('.kpi[data-k="week"]').textContent)`), 'Month is on by default (nothing chosen on this device)');
-  const perPlaces = [];
-  for (const [wd, ht, mob] of [[1366, 900, false], [390, 844, true]]) for (const th of ['dark', 'light']) {
-    await send('Emulation.setDeviceMetricsOverride', { width: wd, height: ht, deviceScaleFactor: mob ? 2 : 1, mobile: mob }); await js(`document.documentElement.dataset.theme='${th}'`); await sleep(250);
-    await js(`(()=>{const b=document.querySelector('[data-blk="week"]');scrollTo(0,b.getBoundingClientRect().top+scrollY-(innerWidth<600?240:120))})()`); await sleep(150);
-    perPlaces.push(await js(perIn)); await shot(`desk-perswitch-${wd === 390 ? 'phone' : 'desktop'}-${th}.png`);
-  }
-  await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await js(`document.documentElement.dataset.theme='dark'`); await sleep(200);
-  ok(perPlaces.length === 4 && perPlaces.every(Boolean), 'the Week / Month switch sits inside the block’s head (not on its line), 1366 and 390 px, dark and light ' + JSON.stringify(perPlaces));
-  /* 25 Nov (Matthew): the email numbers are for the admin only; a seller has no emails tile (the admin's is checked further down) */
-  ok(await js(`!document.querySelector('[data-blk="mail"]')`), 'Today: a seller does not see the emails tile (admin only)');
-  await js(`document.querySelector('[data-blk="week"] .perseg [data-per="week"]').click()`); await sleep(300);
-  ok(await jsUntil(`localStorage.getItem('peakdesk.per')==='week'&&/^This week by person/.test(document.querySelector('[data-blk="week"] h2').textContent)&&document.querySelector('[data-blk="week"] .perseg button.on').dataset.per==='week'`), 'Week: the block and the tile follow; the choice is kept on this device');
-  await send('Page.reload', {}); await sleep(1500);
-  ok(await jsUntil(`!!document.querySelector('[data-blk="week"] .perseg button.on')&&document.querySelector('[data-blk="week"] .perseg button.on').dataset.per==='week'`), 'someone’s own Week choice stays after a reload');
-  await js(`localStorage.setItem('peakdesk.per','')`); await send('Page.reload', {}); await sleep(1500);
-  ok(await jsUntil(`!!document.querySelector('[data-blk="week"] .perseg button.on')&&document.querySelector('[data-blk="week"] .perseg button.on').dataset.per==='month'`), 'and with no choice, Month again');
+  ok(await jsUntil(`[...document.querySelectorAll('.world button')].map(b=>b.textContent).join(',')==='Sponsors,Expo leads'&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Home,Inbox,Leads,Tours'&&!!document.getElementById('whobtn')`), 'the bar: Sponsors | Expo leads, then Home, Inbox, Leads, Tours (7 Dec: Today is Home)');
+  ok(await jsUntil(`document.querySelector('main').dataset.section==='today'&&location.hash==='#sponsor/today'`), 'it opens on Home (#sponsor/today)');
+  /* 7 Dec (Matthew: "Home shows only the signed-in person's own work"): the seller's own follow-ups; no Whose chips */
+  D = await b('data'); const mineH = (r) => r.owner === 'Test Seller' || (r.touches || []).some((t) => t.by === 'Test Seller');
+  const dueN = D.sponsor.recs.filter((r) => mineH(r) && r.next && r.next.date && r.next.date <= today() && !['signed', 'lost'].includes(r.stage)).length;
+  const dueOther = D.sponsor.recs.filter((r) => !mineH(r) && r.next && r.next.date && r.next.date <= today() && !['signed', 'lost'].includes(r.stage)).map((r) => r.id);
+  await js(`(()=>{const t=document.querySelector('[data-blk="due"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh,h2,button');h&&h.click()}return 1})()`); await sleep(300);
+  const dueRows = await js(`[...document.querySelectorAll('[data-blk="due"] .row')].map(r=>r.dataset.id)`);
+  ok(await jsUntil(`+document.querySelector('.kpi[data-k="due"] b').textContent`) >= dueN && dueRows.length === +(await js(`document.querySelector('.kpi[data-k="due"] b').textContent`)) && dueN >= 1 && !dueRows.some((i) => dueOther.includes(i)), `Home: your own follow-ups due (${dueRows.length}), none of other people's (${dueOther.length} of theirs left out)`);
+  ok(await js(`!document.querySelector('.ownbar')&&!document.querySelector('[data-owner]')`), 'no Whose chips on Home');
+  ok(await jsUntil(`[...document.querySelectorAll('.homecol > [data-blk]')].map(t=>t.dataset.blk).filter(k=>k!=='linkbooked').join()==='due,tours,wait,hot,fresh'`), 'Home, top to bottom: follow-ups due, tours coming up, proposals out, Hot, To contact');
+  ok(await js(`/This month/.test(document.querySelector('.kpi[data-k="week"]').textContent)&&!document.querySelector('[data-blk="week"]')`), 'the numbers are your own (This month: your touches); the team by person moved to the Report');
+  /* 25 Nov (Matthew): the email numbers are for the admin only; a seller has no emails tile */
+  ok(await js(`!document.querySelector('[data-blk="mail"]')`), 'Home: a seller does not see the emails tile (admin only)');
   await shot('desk-today.png');
   /* J.A.R.V.I.S. on the screen (2026-11-21) */
   ok(await jsUntil(`!!document.getElementById('jvfab')&&getComputedStyle(document.getElementById('jvfab')).position==='fixed'`), 'J.A.R.V.I.S.: the blue chat button is on every screen');
@@ -3707,47 +3763,40 @@ try {
   ok((await b('jvlist')).tickets.some((t) => /Region column/.test(t.msgs[0].text)), 'J.A.R.V.I.S.: the server has it, as the seller');
   await click('.jvx', 300); ok(await jsUntil(`!document.querySelector('.jvchat')`), 'J.A.R.V.I.S.: closes back to the button');
 
-  console.log('Priority 5 (Sixfold’s)');
+  console.log('To contact (7 Dec: a table on Home)');
   D = await b('data');
-  const p5 = await js(`[...document.querySelectorAll('.p5 .p5b')].map(b=>({id:b.dataset.id,cat:b.dataset.cat,name:b.querySelector('b').textContent}))`);
-  const lateIds = D.sponsor.recs.filter((r) => r.next && r.next.date && r.next.date < today() && !['signed', 'lost'].includes(r.stage)).map((r) => r.id);
-  const CAT = ['late', 'today', 'new', 'wait'];
-  ok(p5.length === 5 && p5.every((x, i) => !i || CAT.indexOf(x.cat) >= CAT.indexOf(p5[i - 1].cat)) && p5.filter((x) => x.cat === 'late').length === Math.min(5, lateIds.length) && p5.filter((x) => x.cat === 'late').every((x) => lateIds.includes(x.id)) && lateIds.length >= 1, `Priority 5 at the top of Today: ${p5.map((x) => x.cat).join(', ')} (late follow-ups first, then due today, then new ones, then waiting longest)`);
-  ok(p5.filter((x) => x.cat === 'new').every((x) => { const r = D.sponsor.recs.find((y) => y.id === x.id); return r.stage === 'new' && !r.last && r.list !== 'renew'; }) && p5.filter((x) => x.cat === 'today').every((x) => D.sponsor.recs.find((y) => y.id === x.id).next.date === today()), 'the due-today ones are due today and the new ones were never reached');
-  let rightCard = 0;
-  for (const x of p5) { await click(`.p5 .p5b[data-id="${x.id}"]`, 450); if (await js(`document.querySelector('.detail').dataset.id===${JSON.stringify(x.id)}&&document.querySelector('.detail h2').textContent===${JSON.stringify(x.name)}`)) rightCard++; await click('.detail .close', 250); }
-  ok(rightCard === 5, `tapping each of the five opens that company’s own card (${rightCard} of 5)`);
-  await click('.p5 .p5b[data-rank="2"]', 450); const p2id = await js(`document.querySelector('.detail').dataset.id`);
-  await click('.detail .qb [data-m="call/talked"]', 1000); await click('.detail .close', 300);
-  const p5n = await js(`[...document.querySelectorAll('.p5 .p5b')].map(b=>b.dataset.id)`); let ok2 = 0;
-  for (const id of p5n) { await click(`.p5 .p5b[data-id="${id}"]`, 400); if (await js(`document.querySelector('.detail').dataset.id===${JSON.stringify(id)}`)) ok2++; await click('.detail .close', 250); }
-  ok(p2id === p5[1].id && ok2 === p5n.length && p5n.length === 5 && !p5n.includes(p2id) === (p5[1].cat !== 'late'), 'after a touch reloads the desk the strip moves on, and every tap still opens the right card (Sixfold’s 16 Nov bug)');
-  /* whose: Mine */
-  await click('.ownbar [data-owner="mine"]');
-  const mineN = D.sponsor.recs.filter((r) => r.owner === 'Test Seller').length;
-  ok(await jsUntil(`localStorage.getItem('peakdesk.owner')==='mine'&&/Mine/.test(document.querySelector('.ownbar [aria-pressed="true"]').textContent)&&+document.querySelector('.ownbar [data-owner="mine"] b').textContent===${mineN}`), `Whose: Mine (${mineN}) is kept on this device`);
-  await click('.ownbar [data-owner="all"]');
-  /* Pipeline */
-  await tab('leads');
-  /* 25 Nov (Matthew): Leads opens on the Board on a computer (List on a phone) until the person picks; the rest of these checks use List */
-  ok(await jsUntil(`!!document.querySelector('[data-view="board"][aria-pressed="true"]')&&!!document.querySelector('main .board')`), 'Leads opens on the Board on a computer until the person picks');
-  await click('[data-view="list"]', 500);
-  ok(await jsUntil(`document.querySelectorAll('.funnel .fr').length===10&&document.querySelectorAll('.xstagechips [data-x]').length>=3&&!!document.querySelector('[data-blk="funnel"].shut')`), 'Leads: the stages at a glance (10, with counts) folded away, and a chip for each stage');
-  await click('.funnel .fr[data-st="emailed"]');
-  const emailedIds = D.sponsor.recs.filter((r) => r.stage === 'emailed').map((r) => r.id);
-  ok((await rowIds()).length === emailedIds.length && (await rowIds()).every((i) => emailedIds.includes(i)), `the Emailed stage lists its ${emailedIds.length}`);
-  ok(await jsUntil(`[...document.querySelectorAll('.list .row .lc')].every(e=>/email/i.test(e.textContent))`), 'each row says how it was last contacted (an email, or their reply)' + (await js(`[...document.querySelectorAll('.list .row')].filter(r=>!/email/i.test(r.querySelector('.lc').textContent)).map(r=>r.textContent.slice(0,160)).join(' | ')`)));
-  await stage('new');
-  /* a card: log a call */
-  const fresh = await js(`document.querySelector('.list .row').getAttribute('data-id')`);
-  await click('.list .row');
+  await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh,h2,button');h&&h.click()}return 1})()`); await sleep(400);
+  const freshAll = D.sponsor.recs.filter((r) => !r.owner && r.stage === 'new' && r.list !== 'renew');
+  const tcIds = async () => js(`[...document.querySelectorAll('tr.tcr')].map(r=>r.dataset.id)`);
+  let TC1 = await tcIds();
+  ok(TC1.length === Math.min(25, freshAll.length) && TC1.every((i) => freshAll.some((r) => r.id === i)), `To contact: 25 a page, only companies nobody owns (${TC1.length} of ${freshAll.length})`);
+  ok(await js(`[...document.querySelectorAll('.tct thead .tcs')].map(b=>b.dataset.sort).join()==='name,kind,area,seen,phone,email,rank'`), 'its columns: name, kind, area, where seen advertising, phone, email, priority');
+  await click('.tcpage [data-page="next"]', 300); const T2 = await tcIds();
+  ok(freshAll.length <= 25 || (T2.length >= 1 && !T2.some((i) => TC1.includes(i))), 'Next shows the next 25');
+  await click('.tct thead .tcs[data-sort="name"]', 300); const nm = await js(`[...document.querySelectorAll('tr.tcr td:first-child')].map(t=>t.textContent.toLowerCase())`);
+  ok(nm.length >= 2 && nm.every((x, i) => !i || nm[i - 1].localeCompare(x) <= 0) && await js(`document.querySelector('.tct thead .tcs[data-sort="name"]').parentNode.getAttribute('aria-sort')==='ascending'`), 'a header sorts it (Name, A to Z) and goes back to page 1');
+  const one = freshAll[3];
+  await js(`(()=>{const q=document.querySelector('.tcq');q.value=${JSON.stringify(one.name.slice(0, 12))};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(300);
+  ok((await tcIds()).includes(one.id), 'the search finds one by name');
+  await js(`(()=>{const q=document.querySelector('.tcq');q.value='';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(300);
+  await click(`tr.tcr[data-id="${(await tcIds())[0]}"]`, 600);
+  ok(await jsUntil(`!!document.querySelector('.detail')`), 'a row opens the company’s card');
+  await click('.detail .close', 300);
+  await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
+  ok(await jsUntil(`(()=>{const t=document.querySelector('tr.tcr');return !!t&&getComputedStyle(t).display!=='table-row'&&${fits}})()`), 'on a phone the table becomes readable rows, nothing off the side');
+  await shot('desk-tocontact-phone.png');
+  await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  /* a card: log a call (7 Dec: To contact is on Home now, as a table) */
+  await tab('today'); await sleep(300); await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh,h2,button');h&&h.click()}return 1})()`); await sleep(300);
+  const fresh = await js(`document.querySelector('tr.tcr').getAttribute('data-id')`);
+  await click(`tr.tcr[data-id="${fresh}"]`, 600);
   ok(await jsUntil(`!!document.querySelector('.detail .strip')&&/Not contacted yet/.test(document.querySelector('.detail .strip').textContent)&&/Open/.test(document.querySelector('.detail .ownerpick').selectedOptions[0].textContent)`), 'a card shows its stage, owner (Open), last contact (not yet) and next follow-up');
   ok(await jsUntil(`[...document.querySelectorAll('.detail .qb button')].map(b=>b.textContent).join(',')==='No answer,Left voicemail,Talked,Emailed,Texted,More…'`), 'one-tap buttons: No answer, Left voicemail, Talked, Emailed, Texted, More…');
   ok(await jsUntil(`document.querySelector('.detail .fu [aria-pressed="true"]').dataset.fu==='3'`), 'the follow-up starts at In 3 days (working days)');
   await js(`(()=>{const n=document.querySelector('.detail .tnote');n.value='front desk took a message';return 1})()`);
   await click('.detail .qb [data-m="call/noanswer"]', 900);
   D = await b('data'); let fr0 = find('sponsor', fresh);
-  ok(fr0.stage === 'called' && fr0.owner === 'Test Seller' && fr0.last.note === 'front desk took a message' && fr0.next && fr0.next.date === D.nextBiz, 'No answer: logged with the note, Called, mine, the follow-up the next working day (Sixfold\u2019s rule)');
+  ok(fr0.stage === 'called' && fr0.owner === 'Test Seller' && fr0.last.note === 'front desk took a message' && fr0.next && fr0.next.date === D.nextBiz, 'No answer: logged with the note, Called, mine, the follow-up two days on (7 Dec: a Saturday moves to Monday, a Sunday to Tuesday)');
   ok(await jsUntil(`/Logged: Called, no answer/.test(document.getElementById('toast').textContent)&&!!document.querySelector('#toast button')`), 'the toast says what was logged and offers Undo');
   await shot('desk-card-logged.png');
   await click('#toast button', 900);
@@ -3769,25 +3818,38 @@ try {
   D = await b('data'); ok(find('sponsor', fresh).stage === 'lost' && find('sponsor', fresh).lost.why === 'Not a fit', 'marked Lost: Not a fit');
   ok(await jsUntil(`/Moved to Lost: Not a fit/.test(document.querySelector('.detail').textContent)&&/connected with the marketing lead/.test(document.querySelector('.detail').textContent)`), 'Activity lists the touches, notes and stage changes');
   ok(await jsUntil(`!document.querySelector('.detail img')`), 'nothing in a card is read as HTML');
-  /* owner: Take it */
-  await click('.detail .close'); await js(`(()=>{const b=document.querySelector('.xstagechips [data-x="new"]');if(b&&b.getAttribute('aria-pressed')!=='true')b.click();return 1})()`); await sleep(400); await click('.list .row');
-  const takeId = await js(`document.querySelector('.detail').dataset.id`);
+  /* owner: Take it (7 Dec: from Home's To contact; the company leaves To contact and is in your Leads) */
+  await click('.detail .close'); await tab('today'); await sleep(300); await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh,h2,button');h&&h.click()}return 1})()`); await sleep(300);
+  const takeId = await js(`(()=>{const r=document.querySelector('tr.tcr');return r&&r.getAttribute('data-id')})()`);
+  await click(`tr.tcr[data-id="${takeId}"]`, 600);
   await clickText('.detail .strip button', '/Take it/', 900);
   ok((await b('data')).sponsor.recs.find((r) => r.id === takeId).owner === 'Test Seller', 'Take it makes a company mine');
-  await click('.detail .close');
-  /* board */
-  await click('.controls [data-view="board"]');
-  ok(await jsUntil(`[...document.querySelectorAll('.bhead b')].map(b=>b.textContent).join('|').replace(/^Hot\\|Warm\\|/,'')==='Called|Left voicemail|Emailed|Texted|Meeting / tour booked|Proposal sent|Signed|Not now'`), 'Board: a column per stage past To contact (after Hot and Warm, when there are local advertisers nobody has reached: 2 Dec)' + ' ' + await js(`[...document.querySelectorAll('.bhead b')].map(b=>b.textContent).join('|')`));
-  await shot('desk-board.png');
-  await click('.controls [data-view="list"]'); await stage('all');
-  /* Companies (now the list chips on Leads) */
-  await tab('leads');
+  await click('.detail .close', 400);
+  ok(await jsUntil(`!document.querySelector('tr.tcr[data-id="${takeId}"]')`), 'and it leaves To contact (nobody else is offered it)');
+  /* 7 Dec (Matthew: "Leads looks like the Sixfold pipeline"): one row of stage tiles, nothing picked to start, no board; your own only */
+  await tab('leads'); D = await b('data');
+  const mineX = new Set([...D.sponsor.tours.filter((t) => t.by === 'Test Seller' || t.host === 'Test Seller').map((t) => t.lead), ...(D.sponsor.proposals || []).filter((p) => p.by === 'Test Seller').map((p) => p.lead), ...(D.sponsor.deals || []).filter((d) => d.by === 'Test Seller').map((d) => d.id)]);
+  const mineL = D.sponsor.recs.filter((r) => r.owner === 'Test Seller' || (r.touches || []).some((t) => t.by === 'Test Seller') || mineX.has(r.id));   /* the page's own reckoning (mineSet): owned, touched, a tour, proposal or deal of theirs */
+  ok(await jsUntil(`document.querySelectorAll('.stiles .stile').length===10&&!document.querySelector('.stile[aria-pressed="true"]')&&!!document.querySelector('.pickst')&&!document.querySelector('[data-view="board"]')&&!document.querySelector('.leadswho')`), 'Leads: ten stage tiles, none picked, no Board, and no Mine / Everyone for a seller');
+  const tileN = await js(`Object.fromEntries([...document.querySelectorAll('.stile')].map(b=>[b.dataset.st,+b.querySelector('.stc').textContent]))`);
+  ok(tileN.new === mineL.filter((r) => r.stage === 'new').length && tileN.called === mineL.filter((r) => r.stage === 'called').length && Object.values(tileN).reduce((a, n) => a + n, 0) <= mineL.length, 'each tile counts your own companies at that stage (To contact ' + tileN.new + ', Called ' + tileN.called + ')');
+  await click('.stile[data-st="new"]', 500);
+  ok(await jsUntil(`[...document.querySelectorAll('tr.ptr')].some(r=>r.dataset.id===${JSON.stringify(takeId)})&&document.querySelector('.stile[data-st="new"]').getAttribute('aria-pressed')==='true'`), 'the one you took is in your Leads, To contact');
+  const ptIds = await js(`[...document.querySelectorAll('tr.ptr')].map(r=>r.dataset.id)`);
+  ok(ptIds.every((i) => mineL.some((r) => r.id === i && r.stage === 'new')), 'the stage’s list: only your own, only that stage (' + ptIds.length + ')');
+  ok(await js(`[...document.querySelectorAll('.ptt thead .tcs')].map(b=>b.dataset.sort).join()==='name,owner,last,fu,value'`), 'its columns: name, owner, last touch, follow-up, value');
+  await js(`(()=>{const q=document.querySelector('.ptq');q.value='zzzz-no-such';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(250);
+  ok(await jsUntil(`!document.querySelector('tr.ptr')`), 'its own search');
+  await js(`(()=>{const q=document.querySelector('.ptq');q.value='';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(250);
+  await click(`tr.ptr[data-id="${takeId}"]`, 600);
+  ok(await jsUntil(`document.querySelector('.detail')&&document.querySelector('.detail').dataset.id===${JSON.stringify(takeId)}&&!!document.querySelector('tr.ptr')`), 'a company opens beside the list');
+  await shot('desk-pipeline.png');
+  await click('.detail .close', 300); await click('.stile[data-st="new"]', 400);
+  ok(await jsUntil(`!document.querySelector('.stile[aria-pressed="true"]')&&!!document.querySelector('.pickst')`), 'a second tap on the tile closes the stage');
+  /* the list chips still count (your own) */
   const secOf = (l) => l.list === 'renew' ? 'peak' : l.list;
-  for (const s of ['new', 'peak', 'local']) { await sub(s); const want = D.sponsor.recs.filter((r) => secOf(r) === s).length; ok((await rowIds()).length === want && await js(`+document.querySelector('.subchips [data-sub="${s}"] b').textContent`) === want, `Companies \u203a ${s}: ${want}`); }
+  for (const s of ['new', 'peak', 'local']) { await sub(s); const want = mineL.filter((r) => secOf(r) === s).length; ok(await jsUntil(`+((document.querySelector('.subchips [data-sub="${s}"] b')||{}).textContent)===${want}`), `List ${s}: ${want} of your own`); }
   await sub('all');
-  await js(`(()=>{const q=document.querySelector('.controls .search');q.value=${JSON.stringify(K.name.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
-  ok((await rowIds()).includes(K.id), 'search finds a company');
-  await js(`(()=>{const q=document.querySelector('.controls .search');q.value='';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(150);
   await sub('removed'); ok(/Removed/.test(await text()) || (await js(`location.hash`)) === '#sponsor/leads/all', 'Removed (or back to all when empty)');
   /* tours & deals: now the Signed and Proposal sent stages on Leads; the old addresses go there */
   await goHash('#sponsor/deals/signed'); ok(await jsUntil(`location.hash==='#sponsor/leads/all/signed'`), 'the old address #sponsor/deals/signed opens Leads at Signed');
@@ -3810,11 +3872,11 @@ try {
   }
   ok(byUrl === 5, 'a seller opening #sponsor/more/report, /pl, /pk, /offer or /better by address gets Your profile and nothing of them (' + byUrl + ' of 5)');
   await signAs(ADMIN, 'the admin, for the report'); await world('sponsor');
-  /* 25 Nov: the admin's Today keeps the emails tile; This month by person starts open on a computer */
-  await tab('today');
-  ok(await jsUntil(`(()=>{const w=document.querySelector('[data-blk="week"]');return !!w&&w.classList.contains('shut')})()`), 'Today: This month by person starts closed like every tile (2 Dec), and opens on a tap');
+  /* 25 Nov: the admin's emails tile; This month by person. 7 Dec: both moved from Home to More › Report */
+  await tab('more'); await sub('report');
+  ok(await jsUntil(`(()=>{const w=document.querySelector('[data-blk="week"]');return !!w&&w.classList.contains('shut')})()`), 'Report: This month by person starts closed like every tile (2 Dec), and opens on a tap');
   await js(`(()=>{const w=document.querySelector('[data-blk="week"]');w._setOpen(true);return 1})()`); await sleep(100);
-  ok(await jsUntil(`(()=>{const m=document.querySelector('[data-blk="mail"]');return !!m&&[...m.querySelectorAll('tr td:first-child')].map(t=>t.textContent).join(',')==='Peak email lists,Desk emails,Tour confirmations'})()`), 'Today: the admin sees the emails for the same period (sent, opened, clicked, replied, booked)');
+  ok(await jsUntil(`(()=>{const m=document.querySelector('[data-blk="mail"]');return !!m&&[...m.querySelectorAll('tr td:first-child')].map(t=>t.textContent).join(',')==='Peak email lists,Desk emails,Tour confirmations'})()`), 'Report: the admin sees the emails for the same period (sent, opened, clicked, replied, booked)');
   await js(`(()=>{const b=document.querySelector('[data-blk="mail"]');b._setOpen&&b._setOpen(true);scrollTo(0,b.getBoundingClientRect().top+scrollY-120)})()`); await sleep(150); await shot('desk-emails-block.png');
   await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,hiring,training,dealset,look,settings', 'More (the admin): the nine, plus Deals (30 Nov), Hiring (1 Dec) and Training (7 Dec)');
   await sub('report');
@@ -3833,30 +3895,25 @@ try {
   ok((await js(bgSum)) < 120, 'Look: Dark again'); await js(`localStorage.removeItem('peakdesk.theme')`);
   /* expo */
   await world('expo'); await tab('today');
-  ok(await jsUntil(`location.hash==='#expo/today'&&/Expo leads/.test(document.querySelector('.shead h1').textContent)&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Today,Inbox,Leads,Tours'`), 'Expo leads: the same tabs (Today, Inbox, Leads, Tours)');
-  ok(/Quotes waiting/.test(await text()), 'expo Today: quotes waiting on an answer');
+  ok(await jsUntil(`location.hash==='#expo/today'&&/Expo leads/.test(document.querySelector('.shead h1').textContent)&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Home,Inbox,Leads,Tours'`), 'Expo leads: the same tabs (Home, Inbox, Leads, Tours)');
+  ok(/Quotes out/.test(await text()) && await js(`!document.querySelector('[data-blk="hot"]')`), 'expo Home: your quotes out (no Hot: that is sponsors)');
   await tab('leads');
-  ok(await jsUntil(`document.querySelectorAll('.funnel .fr').length===7`), 'expo Leads: its 7 stages');
-  await click('.funnel .fr[data-st="new"]'); await click('.list .row');
+  ok(await jsUntil(`document.querySelectorAll('.stiles .stile').length===7`), 'expo Leads: its 7 stage tiles');
+  await tab('today'); await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh');h&&h.click()}return 1})()`); await sleep(300);
+  ok(await js(`[...document.querySelectorAll('.tct thead .tcs')].map(b=>b.dataset.sort).join()==='name,kind,area,phone,email,rank'`), 'expo To contact: name, kind, area, phone, email, priority (no where-seen column)');
+  await click('tr.tcr', 600);
   ok(await jsUntil(`/Their events/.test(document.querySelector('.detail').textContent)&&document.querySelectorAll('.detail .qb button').length===6`), 'an expo card: their events and the same one-tap buttons');
   const xid = await js(`document.querySelector('.detail').dataset.id`);
   await click('.detail .qb [data-m="email/sent"]', 900);
   ok((await b('data')).expo.recs.find((r) => r.id === xid).stage === 'contacted', 'Emailed on an expo lead: Contacted');
   await shot('expo-card.png');
   await click('.detail .close');
-  await tab('leads'); ok(await jsUntil(`!!document.querySelector('.xprichips')&&!!document.querySelector('select.xcat')`), 'Organisations keeps priority and category filters (under Filters)');
   await goHash('#expo/deals/quotes'); ok(/Quotes waiting on an answer/.test(await text()) && /Booked/.test(await text()) && new RegExp(XA.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text()), 'Tours & quotes \u203a Quotes and bookings');
   await tab('more'); await sub('ref'); ok(await jsUntil(`document.querySelectorAll('main .xq li').length===10`), 'Questions and venues kept');
   ok((await chipsNow()) === 'cal,mine,look,ref,hiring,training' && await js(`/^Your own things/.test(document.querySelector('.sdesc').textContent)`), 'Your profile on the Expo leads (a seller): My calendar, My booking link & email, Look, Questions and venues, Hiring; no Report');
   /* kept from the earlier desk: the lists, Peak's tracker, the reading pages, P&L, add / remove / bring back, the expo details */
   console.log('What the desk already did');
-  await world('sponsor'); await leadsAll(); await sub('new');
-  await js(`(()=>{const s=document.querySelector('.sortsel');s.value='name';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(200);
-  const nn = await js(`[...document.querySelectorAll('.list .row .nm b')].map(b=>b.textContent)`); ok(nn.length > 5 && nn.join('|') === [...nn].sort((p, q) => p.localeCompare(q)).join('|'), 'Companies › New leads sort by name on a tap');
-  await click('.xstagechips [data-x="called"]');
-  await sub('local'); ok(await jsUntil(`document.querySelector('.xstagechips [data-x="all"]').getAttribute('aria-pressed')==='true'`), 'a stage picked under New leads does not carry into Local businesses');
-  await sub('new'); ok(await jsUntil(`document.querySelector('.xstagechips [data-x="called"]').getAttribute('aria-pressed')==='true'`), 'and New leads keeps its own when you come back'); await click('.xstagechips [data-x="all"]');
-  await js(`(()=>{const q=document.querySelector('.controls .search');q.value=${JSON.stringify(K.name.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200); await click('.list .row');
+  await world('sponsor'); await openCard(K.id);
   ok(await jsUntil(`/<img src=x/.test(document.querySelector('.detail').textContent)&&!document.querySelector('.detail img')&&[...document.querySelectorAll('.detail .ct a')].some(a=>a.href==='mailto:pat@example.com')&&/From: Added on the desk by Test Seller/.test(document.querySelector('.detail').textContent)`), 'a card: a note with HTML shows as text; an added contact is tap-to-email and says who added it');
   ok(await jsUntil(`/Looked up/.test(document.querySelector('.detail').textContent)&&!!document.querySelector('.detail .toursec')&&!!document.querySelector('.detail .propsec')`), 'the card keeps Looked up, Tour and Proposal');
   /* 30 Nov late (Matthew: "I just want a proposal button up top ... It doesnt need to be inside of everything"): on a card, one small line */
@@ -3865,11 +3922,11 @@ try {
       &&/^Tour/.test(t.querySelector('h3').textContent)&&!/proposal|deal/i.test(t.textContent)&&after(d.querySelector('.strip'),p)&&d.querySelectorAll('.dealsec').length===1&&!/\\bdeals?\\b/i.test(p.textContent)})()`), 'a sponsor card with no proposal: one small + Make a proposal button (no section, no fold, under 60px tall); Tour has nothing about proposals; it never says deal');
   await click('.detail .close');
   if (precs.length) {
-    await sub('peak');
-    ok((await rowIds()).length === D.sponsor.recs.filter((r) => r.list === 'renew').length && await js(`/Active/.test(document.querySelector('.list .row .pill').textContent)&&document.querySelector('.sortsel').value==='peak'`), `Companies › Peak sponsors: every sponsor on Peak’s tracker, active first`);
-    await clickText('.list .row', '/Petrali/', 400);
+    const byNm = (re) => D.sponsor.recs.find((r) => re.test(r.name));
+    ok(D.sponsor.recs.some((r) => r.list === 'renew') && !!byNm(/Petrali/) && !!byNm(/Rally Back/), 'Peak sponsors: the sponsors on Peak’s tracker are on the desk (7 Dec: opened by their card, as Leads lists your own)');
+    await openCard(byNm(/Petrali/).id);
     ok(await jsUntil(`/On Peak’s tracker/.test(document.querySelector('.detail').textContent)&&!!document.querySelector('.detail .chk')`), 'a sponsor shows its Peak record and what to check'); await shot('desk-peak-sponsor.png');
-    await click('.detail .close'); await clickText('.list .row', '/Rally Back/', 400);
+    await click('.detail .close'); await openCard(byNm(/Rally Back/).id);
     ok((await js(`document.querySelectorAll('.detail .kv').length`)) === 2, 'a sponsor with two agreements shows both (Rally Back)'); await click('.detail .close');
   }
   await signAs(ADMIN, 'the admin, for the reading pages and P&L'); await world('sponsor');
@@ -3911,14 +3968,11 @@ try {
   ok(await jsUntil(`location.hash==='#sponsor/leads/added'&&document.querySelector('main').dataset.section==='leads'`), 'a reload comes back to the same place');
 
   console.log('The Sixfold tools on the screen');
-  const openCo = async (id, name) => { await leadsAll(); await js(`(()=>{const q=document.querySelector('.controls .search');q.value=${JSON.stringify(name.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(250); await click(`.list .row[data-id="${id}"]`, 500); return js(`document.querySelector('.detail')&&document.querySelector('.detail').dataset.id===${JSON.stringify(id)}`); };
+  const openCo = async (id) => { await openCard(id); return true; };   /* 7 Dec: by the card's address (Leads lists your own only) */
   /* 30 Nov (Matthew: "when someone is emailed automatic it needs to be flagged as me emailing them"; "if someone reaches back out to them
      after an automatic email from me ... switch it over to him"): what a seller sees on a company only the automatic email has reached */
   {
     const AU = globalThis.__AEUI;
-    await leadsAll(); await js(`(()=>{const q=document.querySelector('.controls .search');q.value=${JSON.stringify(AU.name.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(300);
-    const rw = await js(`(()=>{const r=document.querySelector('.list .row[data-id=${JSON.stringify(AU.id)}]');return r?{lc:(r.querySelector('.lc')||{}).textContent||'',av:(r.querySelector('.av')||{}).title||'',t:r.textContent}:null})()`);
-    ok(rw && /Emailed · [^·]+ · Matthew Sharpe \(automatic email\)/.test(rw.lc) && /^Open: nobody has taken it on \(Matthew’s automatic email reached them\)$/.test(rw.av) && !/Peak email/.test(rw.t), 'the list: "Emailed · … · Matthew Sharpe (automatic email)", and the owner circle says Open (not Matthew’s)' + (rw && /Matthew Sharpe \(automatic email\)/.test(rw.lc) ? '' : ' ' + JSON.stringify(rw)));
     ok(await openCo(AU.id, AU.name), 'the card opens');
     const c = await js(`(()=>{const d=document.querySelector('.detail');return {pe:(d.querySelector('.penote')||{}).textContent||'',take:[...d.querySelectorAll('button')].some(b=>b.textContent==='Take it'),sel:(d.querySelector('.ownerpick option:checked')||{}).textContent||'',act:[...d.querySelectorAll('.tl .tli small')].map(s=>s.textContent).join('|'),peak:/Peak email/.test(d.textContent)}})()`);
     ok(/^Matthew already emailed them \(automatic email\) on /.test(c.pe) && /Don’t email them again unless they reply/.test(c.pe) && /Nobody has taken it on: your call, text or tour makes it yours/.test(c.pe), 'the card: "Matthew already emailed them (automatic email) on … Don’t email them again unless they reply", and that a call makes it theirs');
@@ -3929,7 +3983,7 @@ try {
     ok(/^Give .+ to Second Seller\?/.test(await js(`window.__asked`)) && (await b('data')).sponsor.recs.find((r) => r.id === AU.id).owner === 'Peak email' && (await js(`document.querySelector('.detail .ownerpick').value`)) === 'Peak email', 'a seller picking someone else in Owner is asked "Give … to Second Seller?"; Cancel changes nothing');
     await js(`window.confirm=window.__cf`); await clickText('.detail button', '/^Take it$/', 900);
     ok((await b('data')).sponsor.recs.find((r) => r.id === AU.id).owner === 'Test Seller' && await jsUntil(`!document.querySelector('.detail .penote')||!/Nobody has taken it on/.test(document.querySelector('.detail .penote').textContent)`), 'Take it makes it the seller’s (and the card stops saying nobody has it)');
-    await click('.detail .close'); await leadsAll();
+    await click('.detail .close');
   }
   D = await b('data'); const usR = find('sponsor', USA.id), usOk = usR.people.find((p) => !p.dnc && p.email && p.phone);
   ok(await openCo(USA.id, USA.name), 'a card opens from the list');
@@ -3948,19 +4002,19 @@ try {
   ok(await jsUntil(`/needs the tour time/.test(document.querySelector('.detail .tplbox').textContent)&&document.querySelector('.detail [data-send="text"]').classList.contains('off')`), 'Tour confirmation waits for a tour to be booked');
   await click('.detail .close', 300);
   /* the tries rule on the card */
-  ok(await openCo(T4.id, T4.name) && await js(`!!document.querySelector('.detail .tries4')&&/4 of 4 tries/.test(document.querySelector('.detail .strip').textContent)`), 'after 4 misses: the card says so, with Send a last text or email and Move to Not now (60 days)');
+  ok(await openCo(T4.id, T4.name) && await js(`!!document.querySelector('.detail .tries4')&&/3 of 3 tries/.test(document.querySelector('.detail .strip').textContent)`), 'after 3 misses (7 Dec: 3 tries): the card says so, with Send a last text or email and Move to Not now (60 days)');
   await click('.detail [data-act="lasttry"]', 400);
   ok(await jsUntil(`document.querySelector('.detail .tplpick [data-tpl="last"]').getAttribute('aria-pressed')==='true'&&/tried to reach you a few times|tried you a few times/.test(document.querySelector('.detail .tplbox').textContent+document.querySelector('.detail .tpltext').value)`), 'Send a last text or email opens the Last try template');
   ok((await b('data')).sponsor.recs.find((r) => r.id === T4.id).stage !== 'notnow', 'nothing moved by itself');
   await click('.detail [data-act="notnow60"]', 1000);
   D = await b('data'); const t4r = find('sponsor', T4.id);
-  ok(t4r.stage === 'notnow' && t4r.notnow.back === later(60) && t4r.notnow.why === 'No answer after 4 tries' && t4r.next.date === later(60), 'one tap: Not now, back in 60 days, "No answer after 4 tries"');
+  ok(t4r.stage === 'notnow' && t4r.notnow.back === later(60) && t4r.notnow.why === 'No answer after 3 tries' && t4r.next.date === later(60), 'one tap: Not now, back in 60 days, "No answer after 3 tries"');
   await click('.detail .close', 300);
   const T1 = LOCP[21]; await b('touch', { world: 'sponsor', id: T1.id, m: 'call', out: 'noanswer' }); await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload');
-  ok(await openCo(T1.id, T1.name) && await js(`/Try 2 of 4: 1 call with no answer/.test(document.querySelector('.detail .touchp').textContent)&&/Try 2 of 4/.test(document.querySelector('.detail .strip').textContent)&&!document.querySelector('.detail .fuhint').hidden`), 'one miss: "Try 2 of 4" on the card');
+  ok(await openCo(T1.id, T1.name) && await js(`/Try 2 of 3: 1 call with no answer/.test(document.querySelector('.detail .touchp').textContent)&&/Try 2 of 3/.test(document.querySelector('.detail .strip').textContent)&&!document.querySelector('.detail .fuhint').hidden`), 'one miss: "Try 2 of 3" on the card');
   await click('.detail .qb [data-m="call/noanswer"]', 1000);
   D = await b('data');
-  ok(find('sponsor', T1.id).next.date === D.nextBiz && find('sponsor', T1.id).tries === 2 && await js(`/Try 3 of 4/.test(document.querySelector('.detail .touchp').textContent)`), 'No answer: the follow-up goes to the next working day by itself; now Try 3 of 4');
+  ok(find('sponsor', T1.id).next.date === D.nextBiz && find('sponsor', T1.id).tries === 2 && await js(`/Try 3 of 3/.test(document.querySelector('.detail .touchp').textContent)`), 'No answer: the follow-up goes two days on by itself (a weekend moves on); now Try 3 of 3');
   /* duplicates on the screen */
   const usOther = find('sponsor', USA.id).people.find((p) => !p.dnc && p.email && p.key !== usOk.key) || usOk;
   ok(await openCo(USA.id, USA.name), 'back on a card');
@@ -3976,22 +4030,21 @@ try {
   await click(`.addcard .dupbox [data-act="merge"][data-id="${DUP.id}"]`, 1200);
   ok(await jsUntil(`document.querySelector('.detail').dataset.id===${JSON.stringify(DUP.id)}`) && !(await b('data')).sponsor.recs.some((r) => r.name === DUP.name.toLowerCase() + ' llc'), 'Merge opens the one already there; nothing new is made');
   await click('.detail .close', 300);
-  /* expo details */
-  await world('expo'); await tab('leads');
-  ok(await js(`document.querySelector('.sortsel').value==='pri'&&(()=>{const p=[...document.querySelectorAll('.list .row .sc')].map(s=>parseInt(s.textContent));return p.length>10&&p.every((v,i)=>!i||v>=p[i-1])})()`), 'Organisations: priority 1 first');
-  await click('.xprichips [data-x="1"]'); D = await b('data');
-  ok((await rowIds()).length === D.expo.recs.filter((o) => o.pri === 1).length, 'the Priority 1 chip shows the priority-1 leads'); await click('.xprichips [data-x="all"]');
-  await js(`(()=>{const s=document.querySelector('select.xcat');s.value='Bridal & family expos';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(300);
-  ok((await rowIds()).length === D.expo.recs.filter((o) => o.cat === 'Bridal & family expos').length && (await rowIds()).length > 0, 'the category filter shows that category only');
-  await js(`(()=>{const s=document.querySelector('select.xcat');s.value='all';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(300);
-  await js(`(()=>{const q=document.querySelector('.controls .search');q.value='terri hayes';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
-  ok(JSON.stringify(await rowIds()) === JSON.stringify([TRI.id]), 'search finds a lead by its contact’s name');
-  await click('.list .row');
+  /* expo details (7 Dec: To contact on Home is the table, priority 1 first; a card opens from it or by its address) */
+  await world('expo'); await tab('today'); D = await b('data');
+  await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh');h&&h.click()}return 1})()`); await sleep(300);
+  { const xr = await js(`[...document.querySelectorAll('tr.tcr')].map(r=>r.dataset.id)`), pri = xr.map((id) => (D.expo.recs.find((o) => o.id === id) || {}).pri || 9);
+    ok(xr.length > 10 && pri.every((v, i) => !i || v >= pri[i - 1]), 'expo To contact: priority 1 first (' + pri.slice(0, 8).join(',') + '…)');
+    const fx = D.expo.recs.find((o) => xr.includes(o.id) && (o.people || []).some((p) => p.name && p.name.length > 5)), pn = fx.people.find((p) => p.name && p.name.length > 5).name;
+    await js(`(()=>{const q=document.querySelector('.tcq');q.value=${JSON.stringify(pn.toLowerCase())};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(300);
+    ok((await js(`[...document.querySelectorAll('tr.tcr')].map(r=>r.dataset.id)`)).includes(fx.id), 'its search finds a lead by its contact’s name');
+    await js(`(()=>{const q=document.querySelector('.tcq');q.value='';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200); }
+  await openCard(TRI.id, 'expo');
   ok(await js(`(()=>{const d=document.querySelector('.detail');return [...d.querySelectorAll('a')].some(a=>a.href.toLowerCase()==='mailto:terri@trilakeschamber.com')&&/published/.test(d.textContent)&&/confidence high/.test(d.textContent)&&/best route/.test(d.textContent)&&[...d.querySelectorAll('a')].some(a=>/^tel:/.test(a.href))})()`), 'an expo card: tap-to-email, tap-to-call, published, confidence high, best route');
   await click('.detail .close');
-  await js(`(()=>{const q=document.querySelector('.controls .search');q.value='American Consumer';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200); await click('.list .row');
+  await openCard(D.expo.recs.find((o) => /American Consumer/.test(o.name)).id, 'expo');
   ok(await jsUntil(`[...document.querySelectorAll('.detail .xn.chk')].some(n=>/CORRECTION/.test(n.textContent))`), 'a contact note that warns (a correction) shows in the amber box');
-  await click('.detail .close'); await js(`(()=>{const q=document.querySelector('.controls .search');q.value='';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(150);
+  await click('.detail .close');
   await sub('removed'); ok(/Test Expo Promoter/.test(await text()), 'Organisations › Removed lists the removed lead');
   await js(`(()=>{const r=[...document.querySelectorAll('main .row')].find(r=>/Test Expo Promoter/.test(r.textContent));r.querySelector('button').click();return 1})()`); await sleep(900);
   ok((await b('data')).expo.recs.some((o) => o.name === 'Test Expo Promoter'), 'Bring back puts it in the Expo leads again');
@@ -4063,28 +4116,14 @@ try {
     const th1 = await js(`document.documentElement.dataset.theme||'dark'`);
     await click(`main [data-look="${th0 === 'light' ? 'light' : 'dark'}"]`, 300);
     ok(th1 !== th0 && (await js(`document.documentElement.dataset.theme||'dark'`)) === th0, 'P1 phone: More › Look switches dark and light (' + th0 + ' → ' + th1 + ' → back)');
-    /* Leads: search, List / Board and Filters on one line; the list chips, stage chips and Stages at a glance in Filters; + by the title */
-    await js(`localStorage.setItem('peakdesk.leadsview','list')`); await leadsAll(); await sleep(300);
-    const lp = await js(`(()=>{const c=document.querySelector('.controls.lctl');if(!c)return null;const mid=(e)=>{const r=e.getBoundingClientRect();return Math.round(r.top+r.height/2)};const s=c.querySelector('.search'),v=c.querySelector('.viewseg'),f=c.querySelector('.fbtn'),fp=document.querySelector('.fpanel');const a=document.querySelector('.shtop .addbtn'),ar=a?a.getBoundingClientRect():{};
-      const vb=[...v.querySelectorAll('button')];return {line:Math.max(mid(s),mid(v),mid(f))-Math.min(mid(s),mid(v),mid(f))<=4,icons:vb.every(b=>getComputedStyle(b.querySelector('.vt')).display==='none'&&!!b.querySelector('svg')&&b.getAttribute('aria-label')&&b.getBoundingClientRect().height>=44&&b.getBoundingClientRect().width>=44),fh:Math.round(f.getBoundingClientRect().height),
-      head:!document.querySelector('.shead .subchips'),inF:!!fp.querySelector('.subchips [data-sub="local"]')&&!!fp.querySelector('.xstagechips [data-x="all"]')&&!!fp.querySelector('[data-blk="funnel"]'),shut:fp.hidden,add:!!a&&ar.width>=44&&ar.height>=44&&getComputedStyle(a.querySelector('.addt')).display==='none'&&a.getAttribute('aria-label')==='Add a company',row:Math.round(document.querySelector('.list .row').getBoundingClientRect().top),fits:${fits}}})()`);
-    ok(lp && lp.line && lp.icons && lp.fh >= 44 && lp.head && lp.inF && lp.add && lp.fits, 'P2 phone Leads: search, List / Board (icons, 44px) and Filters on one line; the list chips, stage chips and Stages at a glance are inside Filters; + (44px) by the title' + (lp && lp.line && lp.icons && lp.head && lp.inF && lp.add ? '' : ' ' + JSON.stringify(lp)));
-    if (lp && !lp.shut) await click('.fbtn', 200);
-    ok(lp && (await js(`document.querySelector('.fpanel').hidden`)) && (await js(`Math.round(document.querySelector('.list .row').getBoundingClientRect().top)`)) < 300, 'P2 phone Leads opens on the list: Filters shut, the first company near the top (' + (lp && lp.row) + 'px)');
-    /* the filters still filter from inside Filters, and the Filters button counts them */
-    await click('.fbtn', 300); await click('.fpanel .subchips [data-sub="local"]', 500);
-    const wantL = D0.sponsor.recs.filter((r) => secOf(r) === 'local').length;
-    ok((await rowIds()).length === wantL && !(await js(`document.querySelector('.fpanel').hidden`)) && (await js(`(document.querySelector('.fbtn .fcount')||{}).textContent`)) === '1', `P2 phone: Local businesses picked inside Filters shows its ${wantL} and the Filters button counts 1`);
-    const stX = await js(`(()=>{const b=[...document.querySelectorAll('.fpanel .xstagechips [data-x]')].find(b=>b.dataset.x!=='all');return b?b.dataset.x:''})()`);
-    await click(`.fpanel .xstagechips [data-x="${stX}"]`, 500);
-    const ids = await rowIds(), stOk = ids.length > 0 && ids.every((i) => (D0.sponsor.recs.find((r) => r.id === i) || {}).stage === stX && secOf(D0.sponsor.recs.find((r) => r.id === i)) === 'local');
-    ok(stOk && (await js(`(document.querySelector('.fbtn .fcount')||{}).textContent`)) === '2', 'P2 phone: a stage chip inside Filters filters too (' + stX + ', ' + ids.length + ' rows), Filters counts 2');
-    await click('.fpanel .xstagechips [data-x="all"]', 300); await click('.fpanel [data-blk="funnel"] .bh', 300);
-    ok(await js(`!document.querySelector('.fpanel [data-blk="funnel"]').classList.contains('shut')&&document.querySelectorAll('.fpanel .funnel .fr').length>=5`), 'P2 phone: Stages at a glance opens inside Filters');
-    await click('.fpanel [data-blk="funnel"] .bh', 200); await click('.fpanel .subchips [data-sub="all"]', 400); await click('.fbtn', 200);
-    const allN = await js(`(()=>{const b=document.querySelector('.fpanel .subchips [data-sub="all"] b');return b?+b.textContent:-1})()`);
-    const rowsN = (await rowIds()).length, fc = await js(`(document.querySelector('.fbtn .fcount')||{}).textContent||''`), qv = await js(`document.querySelector('.controls .search').value`);
-    ok(allN > 0 && rowsN === allN && !fc, 'P2 phone: back to All (' + allN + '), nothing counted' + (allN > 0 && rowsN === allN && !fc ? '' : ' ' + JSON.stringify({ rowsN, fc, qv })));
+    /* 7 Dec: Leads on a phone: the stage tiles wrap, a stage's list is one column, nothing off the side; + by the title */
+    await tab('leads'); await sleep(300);
+    const lp = await js(`(()=>{const t=[...document.querySelectorAll('.stiles .stile')];if(t.length<5)return null;const tops=new Set(t.map(b=>Math.round(b.getBoundingClientRect().top)));const a=document.querySelector('.shtop .addbtn'),ar=a?a.getBoundingClientRect():{width:0,height:0};
+      return {wrap:tops.size>1,fits:document.documentElement.scrollWidth<=document.documentElement.clientWidth+1,add:!!a&&ar.width>=44&&ar.height>=44,tall:t.every(b=>b.getBoundingClientRect().height>=44)}})()`);
+    ok(lp && lp.wrap && lp.fits && lp.add && lp.tall, 'P2 phone Leads: the stage tiles wrap (finger-sized), nothing off the side, + (44px) by the title' + (lp && lp.wrap && lp.fits && lp.add ? '' : ' ' + JSON.stringify(lp)));
+    await click('.stile[data-st="called"]', 400);
+    ok(await jsUntil(`(()=>{const r=document.querySelector('tr.ptr');return !r||getComputedStyle(r).display!=='table-row'})()&&${fits}`), 'P2 phone: a stage’s list is one column of readable rows');
+    await shot('phone-pipeline.png'); await click('.stile[data-st="called"]', 300);
     /* + adds, on a phone */
     const PHCO = 'Phone Plus Co ' + Math.random().toString(36).slice(2, 7);
     await click('.shtop .addbtn', 300);
@@ -4105,7 +4144,7 @@ try {
     await tab('today'); ok(await js(`getComputedStyle(document.querySelector('.nextc .nxname')).fontSize==='28px'&&getComputedStyle(document.querySelector('.nextc')).borderTopWidth==='2px'`), 'P3 computer: Next to reach outlined, its name 28px');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
   }
-  await world('sponsor'); await leadsAll(); await click('.funnel .fr[data-st="new"]'); await click('.list .row');
+  await world('sponsor'); await tab('today'); await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh');h&&h.click()}return 1})()`); await sleep(300); await click('tr.tcr', 600);
   const ph = await js(`(()=>{const d=document.querySelector('.detail');const small=[...d.querySelectorAll('.qb button,.seg button,.btn')].filter(b=>b.offsetParent&&b.getBoundingClientRect().height<40).map(b=>b.textContent);return {fixed:getComputedStyle(d).position==='fixed',wide:d.scrollWidth-d.clientWidth,small}})()`);
   ok(ph.fixed && ph.wide <= 1 && !ph.small.length, 'on a phone a card opens full screen, fits, buttons finger-sized' + (ph.fixed && ph.wide <= 1 && !ph.small.length ? '' : ': ' + JSON.stringify(ph)));
   await shot('phone-card.png');
@@ -4213,7 +4252,7 @@ try {
     await click('.detail .close', 300);
     /* the Inbox tab and the Alerts card (2026-11-20) */
     await tab('inbox'); await waitFor(`!!document.querySelector('.inrow')`, 'the Inbox');
-    ok(await js(`(()=>{const r=[...document.querySelectorAll('.inrow')];return r.length>=1&&r.every(x=>!x.classList.contains('other'))&&/partnerships@peakpickleball\\.us/.test(document.querySelector('.shead .sdesc').textContent)&&/To answer/.test(document.querySelector('.shead .subchips').textContent)})()`), 'the Inbox tab: the emails to answer, newest first');
+    ok(await js(`(()=>{const r=[...document.querySelectorAll('.inrow')];return r.length>=1&&r.every(x=>!x.classList.contains('other'))&&/partnerships@peakpickleball\\.us/.test(document.querySelector('.shead .sdesc').textContent)&&/Inbox/.test(document.querySelector('.subchips.inrail').textContent)})()`), 'the Inbox tab: the emails to answer, newest first');
     await js(`document.querySelector('.inrow .inhd').click()`); await waitFor(`!!document.querySelector('.inrow .intext')`, 'an email opened');
     ok(await js(`(()=>{const t=document.querySelector('.inrow .intext');return !t.querySelector('*')&&['inreply','inattach','inclaim','indone'].every(a=>!!document.querySelector('.inrow [data-act="'+a+'"]'))})()`), 'opened: their words as plain text (nothing from the email is HTML), with Reply, Attach to a company, Claim and Done');
     await click('.inrow [data-act="inattach"]', 200);
@@ -4231,7 +4270,7 @@ try {
     await sub('other'); await waitFor(`document.querySelectorAll('.inrow.other').length>=3`, 'Other');
     ok(await jsUntil(`[...document.querySelectorAll('.inrow')].every(r=>r.classList.contains('other'))`), 'Other: the notices, the auto-replies and CourtReserve');
     /* the four lists (2026-11-23) */
-    ok(await js(`(()=>{const c=document.querySelector('.shead .subchips');const L=[...c.querySelectorAll('button')].map(b=>b.getAttribute('data-sub'));return L.join()==='open,wait,done,other,removed'&&/Waiting on them/.test(c.textContent)&&[...c.querySelectorAll('button')].every(b=>b.querySelector('b')&&/^\\d+$/.test(b.querySelector('b').textContent))})()`), 'the lanes, To answer | Waiting on them | Done | Other | Removed (2 Dec), each with its count');
+    ok(await js(`(()=>{const c=document.querySelector('.subchips.inrail');const L=[...c.querySelectorAll('button')].map(b=>b.getAttribute('data-sub'));return L.join().replace(',removed','')==='open,sent,wait,taken,done,other,bounces,expo'&&/Waiting on a reply/.test(c.textContent)&&/Trash|Taken by me/.test(c.textContent)&&['open','wait','taken','done','other'].every(k=>{const b=c.querySelector('[data-sub="'+k+'"] b');return b&&/^\\d+$/.test(b.textContent)})})()`), 'the folders (7 Dec, like Gmail): Inbox | Sent | Waiting on a reply | Taken by me | Done | Other | Bounces | Expo (| Trash), the lists with their counts');
     ok(await js(`/Waiting on them: we answered/.test(document.querySelector('.shead .sdesc').textContent)&&/one row per conversation/.test(document.querySelector('.shead .sdesc').textContent)&&/14 days/.test(document.querySelector('.shead .sdesc').textContent)`), 'the help says what the four lists are');
     await js(`[...document.querySelectorAll('.inrow.other .inhd')].find(h=>/bounce/.test(h.textContent)).click()`); await waitFor(`!!document.querySelector('.inrow [data-act="inhide"]')`, 'an Other one opened');
     ok(await js(`!document.querySelector('.inrow [data-act="indone"]')&&document.querySelector('.inrow [data-act="inhide"]').textContent==='Remove'`), 'Other: Remove, and no Done');
@@ -4241,7 +4280,7 @@ try {
     ok(await jsUntil(`!document.getElementById('toast').hidden&&/^Removed/.test(document.getElementById('toast').textContent)&&/Undo/.test(document.getElementById('toast').textContent)&&document.querySelectorAll('.inrow.other').length===${nOther}-1`), 'Remove: off the list, with Undo');
     await js(`document.querySelector('#toast button').click()`);
     ok(await jsUntil(`document.querySelectorAll('.inrow.other').length===${nOther}`), 'Undo puts it back');
-    ok(await jsUntil(`!!document.querySelector('.shead .subchips [data-sub="removed"] b')`), 'Removed is a lane of its own, with its count (2 Dec)');
+    ok(await jsUntil(`!!document.querySelector('.subchips.inrail [data-sub="removed"] b')`), 'Removed (Trash since 7 Dec) is a folder of its own, with its count (2 Dec)');
     await sub('wait'); await waitFor(`!!document.querySelector('.inrow')`, 'Waiting on them');
     ok(await jsUntil(`[...document.querySelectorAll('.inrow')].every(r=>/Waiting on them/.test(r.textContent)&&/if no answer/.test(r.textContent))&&[...document.querySelectorAll('.inrow')].some(r=>/is answering this|You are answering this/.test(r.textContent))`), 'Waiting on them: each says so, and the claims show');
     await js(`document.querySelector('.inrow .inhd').click()`); await waitFor(`!!document.querySelector('.inrow [data-act="inback"]')`, 'a Waiting one opened');
@@ -4275,7 +4314,7 @@ try {
         await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, what); await sleep(300); };
       await signAs(globalThis.__ML.MM, 'Matthew’s page');
       await tab('inbox');
-      ok(await jsUntil(`[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()==='today,inbox,leads,tours,more'&&!!document.querySelector('.shead .subchips [data-sub="mine"]')`), 'Matthew’s page: Mine (the old My leads) is a chip in the Inbox');
+      ok(await jsUntil(`[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()==='today,inbox,leads,tours,more'&&!!document.querySelector('.subchips [data-sub="mine"]')`), 'Matthew’s page: Mine (the old My leads) is a chip in the Inbox');
       await sub('mine'); await waitFor(`!!document.querySelector('.myleads .inrow')`, 'My leads');
       ok(await js(`(()=>{const c=document.querySelector('.shead .mychips');return [...c.querySelectorAll('button')].map(b=>b.getAttribute('data-my')).join()==='open,wait,done,sent'&&/nobody else on the desk sees them/.test(document.querySelector('.shead .sdesc').textContent)})()`), 'its lists: To answer, Waiting on them, Done, Sent to the Inbox');
       ok(await jsUntil(`[...document.querySelectorAll('.myleads .inrow')].some(r=>/Dana Test/.test(r.textContent)&&/Answers your automatic email/.test(r.textContent)&&/Outcome: Tour booked, \\$2,400/.test(r.textContent))`), 'each row: who, which of his emails it answered, the newest Outcome');
@@ -4352,9 +4391,9 @@ try {
       await js(`(()=>{localStorage.setItem('peakdesk.theme','${mode}');window.__lookApply();return 1})()`); await sleep(250);
       await world('sponsor'); await tab('today'); await js(`window.scrollTo(0,0)`); await sleep(300);
       let c = await js(CONTRAST); looks[`${dev}/${mode}/today`] = c; await shot(`facelift-${dev}-${mode}-today.png`); shotsMade.push(`facelift-${dev}-${mode}-today.png`);
-      await leadsAll(); await sleep(200); c = await js(CONTRAST); looks[`${dev}/${mode}/pipeline`] = c; await shot(`facelift-${dev}-${mode}-pipeline.png`);
-      await click('.controls [data-view="board"]', 400); c = await js(CONTRAST); looks[`${dev}/${mode}/board`] = c; await shot(`facelift-${dev}-${mode}-board.png`); await click('.controls [data-view="list"]', 300);
-      await tab('today'); await click('.p5 .p5b[data-rank="1"]', 600); c = await js(CONTRAST); looks[`${dev}/${mode}/card`] = c; await shot(`facelift-${dev}-${mode}-card.png`);
+      await tab('leads'); await sleep(200); c = await js(CONTRAST); looks[`${dev}/${mode}/pipeline`] = c; await shot(`facelift-${dev}-${mode}-pipeline.png`);
+      await click('.stile[data-st="called"]', 400); c = await js(CONTRAST); looks[`${dev}/${mode}/board`] = c; await shot(`facelift-${dev}-${mode}-stage.png`); await click('.stile[data-st="called"]', 300);
+      await tab('today'); await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh');h&&h.click()}return 1})()`); await sleep(200); await click('tr.tcr', 600); c = await js(CONTRAST); looks[`${dev}/${mode}/card`] = c; await shot(`facelift-${dev}-${mode}-card.png`);
       await js(`(()=>{const b=document.querySelector('.detail .tplpick button');if(b)b.click();const s=document.querySelector('.detail .tplsec');if(s)s.scrollIntoView();return 1})()`); await sleep(300); c = await js(CONTRAST); looks[`${dev}/${mode}/message`] = c; await shot(`facelift-${dev}-${mode}-message.png`);
       await click('.detail .close', 300);
       await world('expo'); await tab('today'); await js(`window.scrollTo(0,0)`); await sleep(300); c = await js(CONTRAST); looks[`${dev}/${mode}/expo`] = c; await shot(`facelift-${dev}-${mode}-expo.png`); await world('sponsor');
@@ -4392,6 +4431,7 @@ try {
   ok(await jsUntil(`document.querySelector('main').dataset.world==='expo'`), 'a sponsor address still lands on the Expo leads');
   /* the research account in the browser (2026-11-21, Claire) */
   await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
+  await js(`localStorage.setItem('peakdesk.leadsview','list');1`);   /* 7 Dec: the old list stays for research and outreach (it was set by a phone check now gone) */
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${globalThis.__RES}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
   await waitFor(`!!document.querySelector('.shead')`, 'the research account\u2019s page'); await sleep(400);
   const rv = await js(`({tabs:[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join(),add:[...document.querySelectorAll('.shead button')].some(b=>/Add a/.test(b.textContent)),world:!document.getElementById('world').hidden})`);
@@ -4431,9 +4471,9 @@ try {
     ok(await jsUntil(`document.querySelectorAll('.oscripts [data-approve]').length===7&&[...document.querySelectorAll('.oscripts .obadge')].every(b=>/Draft/.test(b.textContent))`), 'Matthew’s page: More, Outreach scripts, an Approve button on each, all drafts');
     ok(await js(`(()=>{const c=document.querySelector('.oscripts');return /Outreach scripts and emails/.test(c.textContent)&&/Bria Test, Test Claire/.test(c.textContent)&&/\\{me\\} is the caller/.test(c.textContent)&&!/Claire’s scripts/.test(document.body.textContent)})()`), 'Matthew’s scripts page names both callers and says {me} is each caller’s first name');
     await shot('outreach-scripts-matthew.png');
-    await js(`location.hash='#sponsor/today'`); await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload');
-    ok(await jsUntil(`[...document.querySelectorAll('tr[data-helper]')].some(t=>/Test Claire \\(for Matthew\\)/.test(t.textContent))`), 'Today, by person: Test Claire has her own row, marked for Matthew');
-    ok(await jsUntil(`(()=>{const R=[...document.querySelectorAll('tr[data-helper]')].map(t=>t.textContent);return R.some(t=>/Bria Test \\(for Matthew\\)/.test(t))&&R.some(t=>/Test Claire \\(for Matthew\\)/.test(t))})()`), 'Today, by person: two outreach rows, Bria Test and Test Claire, each marked for Matthew');
+    await js(`location.hash='#sponsor/more/report'`); await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload');   /* 7 Dec: by person moved from Home to the Report */
+    ok(await jsUntil(`[...document.querySelectorAll('tr[data-helper]')].some(t=>/Test Claire \\(for Matthew\\)/.test(t.textContent))`), 'Report, by person: Test Claire has her own row, marked for Matthew');
+    ok(await jsUntil(`(()=>{const R=[...document.querySelectorAll('tr[data-helper]')].map(t=>t.textContent);return R.some(t=>/Bria Test \\(for Matthew\\)/.test(t))&&R.some(t=>/Test Claire \\(for Matthew\\)/.test(t))})()`), 'Report, by person: two outreach rows, Bria Test and Test Claire, each marked for Matthew');
     if (!(await js(`!!document.querySelector('tr[data-helper]')`))) { await shot('outreach-today-debug.png'); console.log('    today: ' + (await js(`[...document.querySelectorAll('.tb tr')].map(t=>t.textContent).join(' | ').slice(0,600)`))); }
   }
   /* ---- sponsor deals on the screen (2026-11-30): build on the tablet, show the sponsor, sign with a finger, take payment as a QR ---- */
@@ -4986,25 +5026,19 @@ try {
     const FL = globalThis.__FL || {};
     await goHash('#sponsor/inbox/open'); await sleep(700);
     ok(await jsUntil(`(()=>{const r=document.querySelector('.inrow[data-iid="${FL.DC2}"]');return !!r&&r.querySelector('.incount').textContent==='3'&&!!r.querySelector('.inqa [data-qa="inreply"]')&&!document.querySelector('.inrow[data-iid="${FL.DC1}"]')&&!document.querySelector('.inrow[data-iid="${FL.NK}"]')})()`), 'Inbox: one row for Dana’s conversation (3 emails), Reply in reach; her older email and Nneka’s answer are inside it, not rows');
-    ok(await js(`['open','wait','done','other','removed'].every(k=>!!document.querySelector('.shead .subchips [data-sub="'+k+'"] b'))`), 'the lanes with counts: To answer, Waiting on them, Done, Other, Removed');
+    ok(await js(`['open','wait','done','other','removed'].every(k=>!!document.querySelector('.subchips.inrail [data-sub="'+k+'"] b'))`), 'the lanes with counts: To answer, Waiting on them, Done, Other, Removed');
     await click(`.inrow[data-iid="${FL.DC2}"] .inhd`, 1000);
     const opd = await jsUntil(`(()=>{const r=document.querySelector('.inrow[data-iid="${FL.DC2}"]');return !!r&&r.querySelectorAll('.cmsg').length===2&&!!r.querySelector('.cmsg.ours')&&/Nneka/.test(r.querySelector('.cmsg.ours').textContent)&&!!r.querySelector('[data-act="inreply"]')})()`);
     ok(opd, 'opened: the whole conversation, Nneka’s answer on our side, and the actions' + (opd ? '' : ' ' + await js(`(()=>{const r=document.querySelector('.inrow[data-iid="${FL.DC2}"]');return r?r.querySelector('.inbody').hidden+' '+r.querySelectorAll('.cmsg').length+' '+r.querySelector('.inbody').textContent.slice(0,300):'no row'})()`)));
     await goHash('#sponsor/inbox/done'); ok(await jsUntil(`!!document.querySelector('.indonefoot')&&/last 30 days/.test(document.querySelector('.indonefoot').textContent)`), 'Done says it shows the last 30 days and keeps the rest');
     /* 4 Dec: the notices the bounce check filed are gone, not in Removed (the card still says which address bounced); with nothing a person
        removed, the Removed chip itself is hidden, so the check is that none of them is on the page */
-    await goHash('#sponsor/inbox/removed'); await sleep(700); ok((FL.GONE || []).length === 2 && await jsUntil(`!!document.querySelector('.shead .subchips')&&!!document.querySelector('.inrow[data-iid="${FL.KEPT}"]')&&${JSON.stringify(FL.GONE || [])}.every(i=>!document.querySelector('.inrow[data-iid="'+i+'"]'))`), 'Removed: none of the bounce notices the check filed (a notice a person removed still shows, with its Bounced tag)');
-    /* 4: the board's columns */
-    await js(`localStorage.setItem('peakdesk.leadsview','board')`); await goHash('#sponsor/leads/all'); await sleep(600);
-    ok(await jsUntil(`document.querySelectorAll('.board2 .bcol:not(.bheat)').length===8&&[...document.querySelectorAll('.board2 .bcol')].every(c=>c.classList.contains('shut'))`), 'Board: a column a stage (after Hot and Warm when there are any), each closed to start');
-    const big = await js(`(()=>{const c=[...document.querySelectorAll('.board2 .bcol')].sort((a,b)=>parseInt(b.querySelector('.bhn').textContent)-parseInt(a.querySelector('.bhn').textContent))[0];return c.getAttribute('data-st')})()`);
-    await click(`.board2 .bcol[data-st="${big}"] .bhead`, 500);
-    ok(await jsUntil(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="${big}"]'),n=parseInt(c.querySelector('.bhn').textContent);return !c.classList.contains('shut')&&c.querySelectorAll('.bcard').length===Math.min(10,n)&&(n<=10||!!c.querySelector('[data-act="bmore"]'))&&!!c.querySelector('.bq')&&!!c.querySelector('.bf1')})()`), 'a column opened: at most 10, what needs doing first, Show more, its own search and filters');
-    const nm1 = await js(`document.querySelector('.board2 .bcol[data-st="${big}"] .bcard b').textContent`);
-    await js(`(()=>{const q=document.querySelector('.board2 .bcol[data-st="${big}"] .bq');q.value=document.querySelector('.board2 .bcol[data-st="${big}"] .bcard b').textContent;q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
-    ok(await js(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="${big}"]');return [...c.querySelectorAll('.bcard b')].every(b=>b.textContent===${JSON.stringify(nm1)})&&c.querySelectorAll('.bcard').length>=1})()`), 'the column’s search finds just that company');
-    await js(`(()=>{const q=document.querySelector('.board2 .bcol[data-st="${big}"] .bq');q.value='';q.dispatchEvent(new Event('input'));return 1})()`); await sleep(200);
-    await sleep(1200); ok(((await b('data')).me.folds['board.sponsor.' + big]) === 1, 'the column stays open for this person (saved on the server)');
+    await goHash('#sponsor/inbox/removed'); await sleep(700); ok((FL.GONE || []).length === 2 && await jsUntil(`!!document.querySelector('.subchips.inrail')&&!!document.querySelector('.inrow[data-iid="${FL.KEPT}"]')&&${JSON.stringify(FL.GONE || [])}.every(i=>!document.querySelector('.inrow[data-iid="'+i+'"]'))`), 'Removed: none of the bounce notices the check filed (a notice a person removed still shows, with its Bounced tag)');
+    /* 4: Leads as stage tiles (7 Dec, replaced the board's columns): a tile opens its stage's list, the list fits */
+    await goHash('#sponsor/leads/all'); await sleep(600);
+    { const big = await js(`(()=>{const c=[...document.querySelectorAll('.stile')].sort((a,b)=>+b.querySelector('.stc').textContent - +a.querySelector('.stc').textContent)[0];return c?c.dataset.st:''})()`);
+      const n = await js(`+document.querySelector('.stile[data-st="${big}"] .stc').textContent`); await click(`.stile[data-st="${big}"]`, 500);
+      ok(n === 0 || await jsUntil(`document.querySelectorAll('tr.ptr').length===${n}`), 'a stage tile opens its list, every one of yours at that stage (' + big + ', ' + n + ')'); await click(`.stile[data-st="${big}"]`, 300); }
     /* 5: Tours as a calendar */
     await goHash('#sponsor/tours'); await sleep(700);
     ok(await jsUntil(`!!document.querySelector('.tgrid')&&document.querySelectorAll('.tgcol[data-day]').length===7&&!!document.querySelector('.tgday.today')&&!!document.querySelector('.tnow')`), 'Tours: the week on a time grid (Sixfold’s schedule), today marked with a line at now');
@@ -5019,7 +5053,7 @@ try {
     await phoneF(); await goHash('#sponsor/tours'); await sleep(600);
     ok(await jsUntil(`document.querySelectorAll('.tstrip .tsd').length===7&&!!document.querySelector('.tstrip .tsd.sel')&&!!document.querySelector('.tagenda.tday[data-day]')`), 'on a phone: the seven days in a strip (Sixfold’s), and the day picked');
     /* the pictures: computer 1440 and phone 390, light and dark */
-    const SCR = [['today', '#sponsor/today'], ['inbox-open', '#sponsor/inbox/open', `.inrow[data-iid="${FL.DC2}"] .inhd`], ['inbox-waiting', '#sponsor/inbox/wait'], ['inbox-removed', '#sponsor/inbox/removed'], ['leads-board', '#sponsor/leads/all', `.board2 .bcol[data-st="${big}"].shut .bhead`], ['tours', '#sponsor/tours'], ['profile', '#sponsor/me/mine']];
+    const SCR = [['today', '#sponsor/today'], ['inbox-open', '#sponsor/inbox/open', `.inrow[data-iid="${FL.DC2}"] .inhd`], ['inbox-waiting', '#sponsor/inbox/wait'], ['inbox-removed', '#sponsor/inbox/removed'], ['leads-stage', '#sponsor/leads/all', '.stile[data-st="called"]'], ['tours', '#sponsor/tours'], ['profile', '#sponsor/me/mine']];
     for (const [dev, fn] of [['computer-1440', compF], ['phone-390', phoneF]]) {
       await fn();
       for (const mode of ['light', 'dark']) {
@@ -5103,22 +5137,24 @@ try {
     const AD = globalThis.__ADS || {};
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
     await signA(SELLER, 'the seller (local advertisers)'); await themeA('dark');
-    await js(`localStorage.setItem('peakdesk.leadsview','board')`); await goHash('#sponsor/leads/all'); await sleep(600);
-    const colIds = (k) => js(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="${k}"]');if(!c)return null;if(c.classList.contains('shut'))c.querySelector('.bhead').click();return [...c.querySelectorAll('.bcard')].map(x=>x.getAttribute('data-id'))})()`);
-    ok(!(await js(`!!document.querySelector('.sgbox')`)), 'a seller’s Leads has no Suggested');
-    let hot = await colIds('hot'), warm = await colIds('warm');
-    ok(Array.isArray(hot) && Array.isArray(warm) && hot.includes(AD.hotS) && hot.includes(AD.hotN) && hot.includes(AD.brig) && warm.includes(AD.warm) && !hot.includes(AD.warm), 'the Leads board: Hot (sponsors something, seen in 2+ places, or in the last 7 days) and Warm (one place) come first');
-    ok(await js(`(()=>{const c=document.querySelector('.board2 .bcol[data-st="hot"] .bcard[data-id="${AD.hotS}"]');return !!c&&/Seen: Sponsors something local \\(/.test(c.textContent)})()`) && await js(`document.querySelectorAll('.board2 .bcol').length>0&&document.querySelectorAll('.board2 .bcol')[0].getAttribute('data-st')==='hot'&&document.querySelectorAll('.board2 .bcol')[1].getAttribute('data-st')==='warm'`), 'each card shows "Seen: <where> (<day>)" lines');
-    await js(`window.scrollTo(0,0)`); await shotA('computer-1440-dark-board-hot-warm.png');
-    await themeA('light'); await shotA('computer-1440-light-board-hot-warm.png'); await themeA('dark');
+    /* 7 Dec (Matthew): the Hot and Warm local advertisers nobody owns are on Home (Hot), open to everyone; Hot first, then Warm */
+    await goHash('#sponsor/today'); await sleep(600);
+    const hotIds = () => js(`(()=>{const c=document.querySelector('[data-blk="hot"]');if(!c)return null;if(c.classList.contains('shut'))c.querySelector('.bh').click();return [...c.querySelectorAll('.row')].map(x=>x.getAttribute('data-id'))})()`);
+    await sleep(200); let hot = await hotIds();
+    ok(Array.isArray(hot) && [AD.hotS, AD.hotN, AD.brig, AD.warm].every((i) => hot.includes(i)) && hot.indexOf(AD.hotS) < hot.indexOf(AD.warm) && hot.indexOf(AD.brig) < hot.indexOf(AD.warm), 'Home › Hot: the Hot ones (sponsors something, seen in 2+ places, or in the last 7 days) first, then Warm (one place)' + ' ' + JSON.stringify({ n: (hot || []).length, has: [AD.hotS, AD.hotN, AD.brig, AD.warm].map((i) => (hot || []).indexOf(i)), own: [AD.hotS, AD.hotN, AD.brig, AD.warm].map((i) => ((D.sponsor.recs.find((r) => r.id === i) || {}).owner || '-')) }));
+    ok(await js(`(()=>{const c=document.querySelector('[data-blk="hot"] .row[data-id="${AD.hotS}"]');return !!c&&/Hot: /.test(c.textContent)&&/Sponsors something local/.test(c.textContent)})()`) && await js(`/Warm: seen in one place/.test(document.querySelector('[data-blk="hot"] .row[data-id="${AD.warm}"]').textContent)`), 'each says why: Hot: sponsors something local; Warm: seen in one place');
+    await js(`document.querySelector('[data-blk="hot"]').scrollIntoView()`); await shotA('computer-1440-dark-home-hot.png');
+    await themeA('light'); await shotA('computer-1440-light-home-hot.png'); await themeA('dark');
     /* a card: Where we saw them */
-    await js(`(()=>{const c=document.querySelector('.board2 .bcard[data-id="${AD.brig}"]');if(c)c.click();return 1})()`); await sleep(700);
-    ok(await jsUntil(`(()=>{const s=document.querySelector('.detail .seensec');return !!s&&s.querySelectorAll('.seenrow').length===3&&/Hot/.test(s.querySelector('h3').textContent)&&/Seen: The Gazette/.test(s.textContent)&&/· auto/.test(s.textContent)})()`), 'the card: Where we saw them (three lines, Hot, the auto one marked)');
+    await js(`(()=>{const c=document.querySelector('[data-blk="hot"] .row[data-id="${AD.brig}"]');if(c)c.click();return 1})()`); await sleep(700);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.detail .seensec');return !!s&&s.querySelectorAll('.seenrow').length===3&&/Hot/.test(s.querySelector('h3').textContent)&&/Seen: The Gazette/.test(s.textContent)&&/· auto/.test(s.textContent)})()`), 'the card: Where we saw them (three lines, newest first), Hot');
     await js(`document.querySelector('.detail .seensec').scrollIntoView({block:'center'})`); await sleep(200); await shotA('computer-1440-dark-card-where-we-saw-them.png');
-    /* reached: it moves to the usual columns */
+    /* reached: it leaves Hot for the seller's own Leads */
     ok((await b('touch', { world: 'sponsor', id: AD.warm, m: 'call', out: 'noanswer' })).ok, 'a seller calls the Warm one');
-    await goHash('#sponsor/leads/all'); await sleep(600); warm = await colIds('warm'); const called = await colIds('called');
-    ok(!(warm || []).includes(AD.warm) && (called || []).includes(AD.warm), 'once reached it leaves Warm for Called');
+    await goHash('#sponsor/today'); await sleep(600); hot = await hotIds();
+    await goHash('#sponsor/leads/all'); await sleep(500); ok(!(await js(`!!document.querySelector('.sgbox')`)), 'a seller’s Leads has no Suggested'); await click('.stile[data-st="called"]', 500);
+    ok(!(hot || []).includes(AD.warm) && await jsUntil(`!!document.querySelector('tr.ptr[data-id="${AD.warm}"]')`), 'once reached it leaves Hot and is in their Leads, Called');
+    await click('.stile[data-st="called"]', 300);
     /* Claire: + Local advertiser */
     await signA(AD.RS, 'Claire (research)'); await goHash('#sponsor/leads/ads'); await sleep(600);
     ok(await jsUntil(`!!document.querySelector('[data-act="adform"]')&&!document.querySelector('[data-act="add"]')`), 'Claire’s account: + Local advertiser on Leads (and still no Add a company)');
@@ -5529,7 +5565,7 @@ try {
     const tr = await ha('tour', { world: 'sponsor', id: fresh[1].id, lead: fresh[1].id, date: today(), time: '23:30', who: 'Pat' });
     const sN = (await tileN(hs, 'desk')).n, aN = (await tileN(ha, 'desk')).n, xT = await tileN(hx, 'desk');
     ok(tr.ok && sN.due === 2 && sN.late === 1 && sN.tours === 1 && sN.mine === true, 'a seller: their own companies only: 2 follow-ups due (1 late) and 1 tour today');
-    ok(aN.due === before.due + 2 && aN.late === before.late + 1 && aN.tours === before.tours + 1, 'the admin: the whole desk, the seller’s two included');
+    ok(aN.due === before.due && aN.late === before.late && aN.tours === before.tours && aN.mine === true, 'the admin: their own too since 7 Dec (Home is your own): the seller’s two are not counted');
     ok(xT.expo === true && xT.n.due === 0 && xT.n.tours === 0 && typeof xT.n.inbox === 'number', 'an expo account: its own Expo leads only (none due), and its expo Inbox');
     ok(!(await hs('me')).tiles.some((t) => t.on === false) && (await ha('me')).tiles.filter((t) => t.on === false).map((t) => t.k).join(',') === 'emails,posts', 'the Off apps: admins only');
     /* Peak numbers' headline: paying members, the last 7 days against the 7 before; none when there are no numbers */
@@ -5632,7 +5668,7 @@ try {
     await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile [data-line]')`, 'home with its tiles');
     ok(await js(`(()=>{const t=document.querySelector('.top');return getComputedStyle(t).backgroundColor==='rgb(31, 61, 103)'&&parseFloat(getComputedStyle(t).borderBottomLeftRadius)>=20&&document.getElementById('hello').textContent==='Hi, Test'&&document.getElementById('today').textContent===new Date().toLocaleDateString('en-US',{timeZone:'America/Denver',weekday:'long',month:'long',day:'numeric'})&&getComputedStyle(document.getElementById('today')).textTransform==='uppercase'&&!!t.querySelector('img.logo')})()`), 'the rounded navy top: the Peak logo, today’s date in Colorado in small capitals, “Hi, Test”');
     ok(await js(`(()=>{const s=document.getElementById('sum'),f=[...s.querySelectorAll('[data-s]')];return !s.hidden&&f.map(x=>x.getAttribute('data-s')).join(',')==='tours,reviews,cancels,contracts,members,dues'&&s.querySelectorAll('.todo li').length===4&&/Tours today/.test(f[0].textContent)&&/this week, today to Sunday/.test(f[0].textContent)&&f[1].querySelector('b').textContent==='582'&&/Google reviews waiting for a reply/.test(f[1].textContent)&&f[2].querySelector('b').textContent==='1'&&/Sessions cancelled on players this week/.test(f[2].textContent)&&/Sponsor contracts waiting to be signed/.test(f[3].textContent)&&f[4].querySelector('b').textContent==='711'&&f[5].querySelector('b').textContent==='$10.8k'&&!!s.querySelector('.figs [data-s="members"]')&&parseFloat(getComputedStyle(f[4].querySelector('b')).fontSize)<parseFloat(getComputedStyle(f[1].querySelector('b')).fontSize)&&!/follow|Inbox|late/i.test(s.textContent)&&s.getBoundingClientRect().top<document.querySelector('.top').getBoundingClientRect().bottom})()`), 'the summary card over the navy (5 Dec night): the to-do lines (tours today and this week, 582 Google reviews waiting for a reply, 1 session cancelled on players, the contracts waiting to be signed), paying members and dues smaller under them; no leads numbers');
-    ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')];return t.map(x=>x.getAttribute('data-app')).join(',')==='desk,qr,numbers,emails,posts'&&document.querySelector('[data-line="desk"]').textContent==='${aN.due} follow-ups due'&&document.querySelector('[data-line="qr"]').textContent==='6 scans yesterday'&&document.querySelector('[data-line="numbers"]').textContent==='+1 members on last week'&&[...document.querySelectorAll('.tile.soon')].map(x=>x.getAttribute('data-app')).join(',')==='emails,posts'&&[...document.querySelectorAll('.tile.soon [data-line]')].every(x=>x.textContent==='Coming soon')&&getComputedStyle(document.querySelector('.tile.soon')).borderTopStyle==='dashed'&&t.every(x=>x.querySelectorAll('.ic svg').length===1&&x.querySelectorAll('b.nm').length===1)})()`), 'the tiles: icon, name and one line each (follow-ups due, 6 scans yesterday, +1 members on last week); Member emails & texts and Posts as dashed Coming soon tiles');
+    ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')];return t.map(x=>x.getAttribute('data-app')).join(',')==='desk,qr,numbers,emails,posts'&&document.querySelector('[data-line="desk"]').textContent==='${aN.due + (aN.due === 1 ? ' follow-up due' : ' follow-ups due')}'&&document.querySelector('[data-line="qr"]').textContent==='6 scans yesterday'&&document.querySelector('[data-line="numbers"]').textContent==='+1 members on last week'&&[...document.querySelectorAll('.tile.soon')].map(x=>x.getAttribute('data-app')).join(',')==='emails,posts'&&[...document.querySelectorAll('.tile.soon [data-line]')].every(x=>x.textContent==='Coming soon')&&getComputedStyle(document.querySelector('.tile.soon')).borderTopStyle==='dashed'&&t.every(x=>x.querySelectorAll('.ic svg').length===1&&x.querySelectorAll('b.nm').length===1)})()`), 'the tiles: icon, name and one line each (follow-ups due, 6 scans yesterday, +1 members on last week); Member emails & texts and Posts as dashed Coming soon tiles');
     ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getBoundingClientRect());return Math.abs(t[0].top-t[1].top)<2&&t[2].top>t[0].bottom&&Math.abs(t[0].width-t[1].width)<2&&t[0].height>=140&&document.documentElement.getAttribute('data-theme')==='dark'&&${fits}})()`), 'phone, 390 px: two columns of square tiles, dark by default, fits'); await shot('home-phone-dark.png');
     /* the header: a theme button and the initial's menu, by keyboard */
     ok(await js(`(()=>{const a=document.getElementById('avatar');return a.textContent==='T'&&a.getAttribute('aria-haspopup')==='menu'&&a.getAttribute('aria-expanded')==='false'&&document.getElementById('menu').hidden&&!!document.querySelector('#look svg')&&document.getElementById('look').getAttribute('aria-label')==='Light mode'&&getComputedStyle(a).borderTopColor==='rgb(35, 197, 226)'})()`), 'the header: a theme icon button (labelled) and a round initial with a cyan ring (a menu button)');
@@ -5688,6 +5724,76 @@ try {
     php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
     await W2(1366, 900, false); await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply&&window.__lookApply();1`);
   } catch (e) { failN++; console.log('  FAIL the home screen facelift threw: ' + e.stack); }
+  /* ---- 7 Dec 2026 on the screen: Leads your own (Matthew's Mine / Everyone), the Inbox like Gmail, See through their eyes, and a card
+     opened never moves a follow-up ---- */
+  console.log('7 Dec on the screen');
+  try {
+    const K7 = globalThis.__S7 || {};
+    const sign7 = async (code, label) => { await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`); await js(`sessionStorage.clear();1`);
+      await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.signin input')`, 'sign-in, ' + label);
+      await js(`(()=>{const i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, label); await sleep(500); };
+    const stSum = () => js(`[...document.querySelectorAll('.stile .stc')].reduce((n,b)=>n+ +b.textContent,0)`);
+    const mineOf = (D, me) => { const X = new Set([...D.sponsor.tours.filter((t) => t.by === me || t.host === me).map((t) => t.lead), ...(D.sponsor.proposals || []).filter((p) => p.by === me).map((p) => p.lead), ...(D.sponsor.deals || []).filter((d) => d.by === me).map((d) => d.id)]);
+      return D.sponsor.recs.filter((r) => r.owner === me || (r.touches || []).some((t) => t.by === me) || X.has(r.id)).length; };
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200);
+    /* Brandon (a seller on the live desk): his own only, no Everyone */
+    await sign7(K7.BL7, 'Brandon'); await world('sponsor'); await tab('leads'); await sleep(400);
+    { const DB = await (async () => { const c = client(); await c('signin', { code: K7.BL7 }); return c('data'); })();
+      ok(await js(`!document.querySelector('.leadswho')`) && (await stSum()) === mineOf(DB, 'Brandon Long'), 'Brandon’s Leads: his own only (' + (await stSum()) + '), no Mine / Everyone'); }
+    /* Matthew: Mine / Everyone */
+    await sign7(K7.M7, 'Matthew'); await world('sponsor'); await tab('leads'); await sleep(400);
+    { const c = client(); await c('signin', { code: K7.M7 }); const DM = await c('data');
+      ok(await jsUntil(`!!document.querySelector('.leadswho [data-leadswho="mine"][aria-pressed="true"]')`) && (await stSum()) === mineOf(DM, 'Matthew Sharpe'), 'Matthew’s Leads: Mine to start (' + (await stSum()) + ')');
+      await click('.leadswho [data-leadswho="all"]', 500);
+      ok((await stSum()) === DM.sponsor.recs.length && (await stSum()) > mineOf(DM, 'Matthew Sharpe'), 'Everyone: every company on the desk (' + (await stSum()) + '), kept on this device');
+      await shot('desk-leads-everyone.png'); await click('.leadswho [data-leadswho="mine"]', 400); }
+    /* the Inbox like Gmail: folders left, the list, the reading pane right; a phone: full screen with Back */
+    await tab('inbox'); await waitFor(`!!document.querySelector('.gmail .inrow')`, 'the Gmail Inbox');
+    const gm = await js(`(()=>{const r=document.querySelector('.gmail .inrail').getBoundingClientRect(),l=document.querySelector('.gmail .inbox2').getBoundingClientRect(),p=document.querySelector('.gmail .inpane').getBoundingClientRect();return {rail:r.right<=l.left+1,pane:p.left>=l.right-1,folders:[...document.querySelectorAll('.inrail [data-sub]')].map(b=>b.dataset.sub).join()}})()`);
+    ok(gm.rail && gm.pane && /^open,sent,wait,taken,done,other,bounces,expo/.test(gm.folders) && /mine$/.test(gm.folders), 'Inbox: the folders on the left, the list, the reading pane on the right; Mine last for Matthew (' + gm.folders + ')');
+    await click('.gmail .inrow .inhd', 900);
+    ok(await jsUntil(`(()=>{const b=document.querySelector('.gmail .inrow.open > .inbody'),l=document.querySelector('.gmail .inbox2').getBoundingClientRect();if(!b)return false;const r=b.getBoundingClientRect();return getComputedStyle(b).position==='fixed'&&r.left>=l.right-1&&r.width>200&&!!b.querySelector('.intext')})()`), 'an email opens in the reading pane beside the list');
+    await click('.gmail .inrow:not(.open) .inhd', 900);
+    ok(await js(`document.querySelectorAll('.gmail .inrow.open').length===1`), 'one open at a time');
+    await shot('desk-inbox-gmail.png');
+    await click('.inrail [data-sub="sent"]', 700);
+    ok(await jsUntil(`!!document.querySelector('.inbox2[data-lane="sent"]')&&(!!document.querySelector('.sentrow,.inrow')||/Nothing sent/.test(document.querySelector('main').textContent))`), 'Sent: the desk emails from the cards and the answers to emails on no card');
+    await click('.inrail [data-sub="open"]', 700);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(400);
+    await waitFor(`!!document.querySelector('.gmail .inrow')`, 'the Inbox on a phone'); await click('.gmail .inrow .inhd', 900);
+    ok(await jsUntil(`(()=>{const b=document.querySelector('.gmail .inrow.open > .inbody');if(!b)return false;const r=b.getBoundingClientRect(),k=b.querySelector('[data-act="inpaneback"]');return r.top<=1&&r.width>=389&&!!k&&k.offsetParent!==null})()`), 'a phone: the email full screen, with Back');
+    await shot('phone-inbox-open.png');
+    await click('.gmail .inrow.open [data-act="inpaneback"]', 300);
+    ok(await js(`!document.querySelector('.gmail .inrow.open')&&!!document.querySelector('.gmail .inrow')`), 'Back: the list again');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    /* See through their eyes */
+    await tab('more'); await click('[data-act="viewas"]', 700);
+    ok(await jsUntil(`!!document.querySelector('.vapick [data-va="Test Seller"]')&&!document.querySelector('.vapick [data-va="Matthew Sharpe"]')`), 'Matthew: See through their eyes, a person picker');
+    await click('.vapick [data-va="Test Seller"]', 300); await waitFor(`!!document.querySelector('.shead')&&!!document.getElementById('vabar')&&!document.getElementById('vabar').hidden`, 'seeing Test Seller');
+    ok(await jsUntil(`/Seeing Test Seller’s desk/.test(document.getElementById('vabar').textContent)&&/Look only/.test(document.getElementById('vabar').textContent)&&!!document.querySelector('#vabar [data-act="vaswitch"]')&&!!document.querySelector('#vabar [data-act="vaback"]')&&sessionStorage.getItem('peakdesk.viewas')==='Test Seller'&&!document.querySelector('.tabs [data-tab="more"]')`), 'the bar: Seeing Test Seller’s desk, look only, Switch and Back to mine; their tabs (no More)');
+    await shot('desk-viewas.png');
+    const D0v = await b('data'); const vr = D0v.sponsor.recs.find((r) => r.owner === 'Test Seller' && !['signed', 'lost'].includes(r.stage)), L0v = lines('events.log').length;
+    await openCard(vr.id); await click('.detail .qb [data-m="call/talked"]', 900);
+    ok(lines('events.log').length === L0v && await jsUntil(`/look only|Make changes/i.test(document.getElementById('toast').textContent)`), 'look only: a tap that would change something is refused, nothing written');
+    await click('#vabar [data-act="vawrite"]', 300);
+    ok(await js(`sessionStorage.getItem('peakdesk.vawrite')==='1'&&/Make changes is on/.test(document.getElementById('vabar').textContent)`), 'Make changes: on');
+    await click('.detail .qb [data-m="call/talked"]', 1200);
+    { const R = (await b('data')).sponsor.recs.find((r) => r.id === vr.id); ok(lines('events.log').length > L0v && R.last && R.last.by === 'Matthew Sharpe', 'with Make changes on, it is done as Matthew (by Matthew Sharpe), still on their screen'); }
+    await click('#vabar [data-act="vaback"]', 300); await waitFor(`!!document.querySelector('.shead')`, 'back to mine'); await sleep(500);
+    ok(await jsUntil(`document.getElementById('vabar').hidden&&!sessionStorage.getItem('peakdesk.viewas')&&!!document.querySelector('.tabs [data-tab="more"]')`), 'Back to mine: his own desk again');
+    /* anyone else: no entry, and the header means nothing */
+    const ES7 = addAccount('Eyes Seller', 'seller'); await sign7(ES7, 'a seller'); await tab('more');
+    ok(await js(`!document.querySelector('[data-act="viewas"]')`), 'a seller has no See through their eyes');
+    await js(`sessionStorage.setItem('peakdesk.viewas','Test Admin');1`); await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload as the seller'); await sleep(500);
+    ok(await js(`(!document.getElementById('vabar')||document.getElementById('vabar').hidden)`) && (await js(`fetch('/api/desk.php?action=data',{headers:{'X-View-As':'Test Admin'}}).then(r=>r.json()).then(j=>j.me.name+'|'+(j.me.viewer||''))`)) === 'Eyes Seller|', 'and the page asking to see another desk changes nothing for them (the server answers as themselves)');
+    await js(`sessionStorage.clear();1`);
+    /* a card opened never sets or changes a follow-up */
+    await sign7(K7.S7, 'Seven Seller');
+    { const c = client(); await c('signin', { code: K7.S7 }); const n0 = (await c('data')).sponsor.recs.find((r) => r.id === K7.P2).next, L0 = lines('events.log').length;
+      await openCard(K7.P2); await sleep(1500); await click('.detail .close', 300); await openCard(K7.P2); await sleep(800);
+      const n1 = (await c('data')).sponsor.recs.find((r) => r.id === K7.P2).next;
+      ok(n0 && n1 && n0.date === n1.date && lines('events.log').length === L0, 'opening a card (twice) writes nothing: the follow-up stays ' + (n1 && n1.date)); }
+  } catch (e) { failN++; console.log('  FAIL 7 Dec on the screen threw: ' + e.stack); }
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));
 } catch (e) { failN++; console.log('  FAIL threw: ' + e.stack); }
 finally {
