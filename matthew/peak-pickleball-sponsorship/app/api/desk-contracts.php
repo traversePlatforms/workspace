@@ -715,12 +715,12 @@ function ctWelcomeVals(array $c, array $D, array $conf): array {
     $v = dlLast($D); foreach ($D['versions'] as $x) if ($x['v'] === $c['v']) $v = $x; $s = $c['signed'];
     return ctWVals($D, $v, ctFirst($s['typed']), $s['fields']['legal_name'] ?: $c['company'], !empty($s['logo']), $conf);
 }
-/** the welcome fields for one proposal version: who it greets, the company, whether their logo came in */
+/** the welcome fields for one proposal version: who it greets, the company, whether their logo came in; a deal's own note (wnote, 8 Dec 2026, Matthew: Active Nutrition will become a tenant sponsor later) follows the payment line */
 function ctWVals(array $D, array $v, string $first, string $company, bool $logo, array $conf): array {
     $bought = implode("\n", array_map(fn($l) => '- ' . ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
     $perks = false; foreach ($v['lines'] as $l) if ($l['kind'] === 'ad' && in_array((string) $l['k'], ['starter', 'tier-100', 'tier-250', 'deal'], true)) $perks = true;
     $paid = !empty($D['pay']['link']) && !empty($D['pay']['payOk']);
-    return ['first' => $first !== '' ? $first : 'there', 'company' => $company, 'pay_line' => ctPayLine($D, $v), 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
+    return ['first' => $first !== '' ? $first : 'there', 'company' => $company, 'pay_line' => ctPayLine($D, $v) . (trim((string) ($D['wnote'] ?? '')) !== '' ? "\n\n" . trim((string) $D['wnote']) : ''), 'bought' => $bought, 'term' => (int) $v['months'] . ' months', 'start_date' => ctDay((string) $v['start']),
         'total' => ctMoney((int) $v['totals']['total']), 'first_payment' => ctMoney((int) $v['totals']['first']),
         'logo_line' => $logo ? 'Thank you for sending your logo with the agreement; we have it.' : 'Please reply to this email with your logo (a PNG, SVG or PDF works best).',
         'invoice_line' => !empty($D['pay']['paid']) ? 'It is paid. Thank you!' : (!empty($D['signed']) && ctAchFirst($D, $v) ? 'It comes out of your bank account by ACH once you set up autopay (the link is in the email with your signed agreement).' : ($paid ? 'The link to pay it online is in the email with your signed agreement.' : 'We’ll send your first invoice.')),
