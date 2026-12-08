@@ -18,7 +18,7 @@ Built 7 December 2026. Your own product; Surge gets user access under a licence.
 
 ## Day to day
 
-- **Process**: one new applicant at a time, oldest first, resume beside it. Fix the fields, deal with any duplicate (Merge, Keep both, Skip), then press Enter to save to the call list. Remove needs a reason. Book now opens the booking panel.
+- **Process**: one new applicant at a time, oldest first, the resume's text beside it (download the file for the original). Fix the fields, deal with any duplicate (Merge, Keep both, Skip), then press Enter to save to the call list. Remove needs a reason. Book now opens the booking panel.
 - **Call Hub**: today's numbers on the left (tap one to list those people), the next person to call in the middle with a tap-to-call number, the list and search on the right. One tap logs the outcome; the follow-up date is set by the location's rule. After 4 unanswered tries they are removed as No response (the number is a setting). Works on a phone.
 - **Calendar**: by day or week, seats used and left. Mark Confirmed, Showed, No-show, Reschedule or Cancel. Showed offers the next round. A no-show goes back on the call list.
 - **People**: search everyone. Removed people are hidden, never deleted; Bring back undoes it.
@@ -34,7 +34,7 @@ Built 7 December 2026. Your own product; Surge gets user access under a licence.
 
 ## Still to come
 
-Email sending (off until a mailbox is connected), texting (phase 2, after the carrier registration), reading the job-board inbox, Facebook lead forms (phase 3) and the AI resume read (built, switched off, no key on the server yet).
+Email sending (off until a mailbox is connected), texting (phase 2, after the carrier registration), reading the job-board inbox and Facebook lead forms (phase 3). No AI in phase 1 (Cai, 7 Dec): the resume shows as its plain text. The AI she wants later is the first outreach to new applicants and automatic replies, in later phases.
 
 ## For changes
 
