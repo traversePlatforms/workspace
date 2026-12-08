@@ -12,9 +12,9 @@ The new system replaces it. It brings in the working style of the recruiting too
 
 1. **Applications come in automatically,** into one queue within minutes:
    - from Surge's own apply page
-   - from the job boards' "new applicant" emails, sent to an inbox the system reads
+   - from Indeed's and ZipRecruiter's "new applicant" emails, sent to an inbox the system reads
    - from resumes uploaded by hand
-   - and, in phase 3, from Facebook lead forms
+   - and, in phase 3, from Facebook and Instagram lead forms
 
    Surge's existing candidates are imported from ADA.
 2. **One screen to process an application.** Name, phone, email, job and source come in filled. A duplicate check runs before saving. AI reads the resume (work history, distance to the office, skills). If the resume's email differs from the application's, both are shown, so messages go to the right address. Then Save, Remove with a reason, or Book.
@@ -55,8 +55,8 @@ ADA stays on until each phase is proven. Candidate records are exported from ADA
 
 ## Decisions for Brandon
 
-1. **The licence terms above.**
-2. **Where Surge's applications come from today:** which job boards and ad accounts, and access to their "new applicant" notifications.
+1. **The licence terms above** (the fee is set later).
+2. **Access to the application sources.** Surge's applications come mostly from Indeed and Facebook ads, plus ZipRecruiter and Instagram. The system needs the "new applicant" emails from Indeed and ZipRecruiter sent to its inbox, and later access to the Facebook/Instagram lead forms (phase 3).
 3. **ADA:** the contract's notice period, and a full export of the candidate records before cancelling.
 4. **The texting number:** the business details for the carrier registration (legal name, EIN, address, website).
 5. **Criminal-history screening.** Fair-chance hiring laws limit when an employer may ask about or act on criminal history. Colorado's limits asking about it on the first application. How Surge screens is a question for Surge and its attorney. The system won't remove applicants for criminal history at the first step until that answer is in.
@@ -71,4 +71,5 @@ ADA stays on until each phase is proven. Candidate records are exported from ADA
 - **Text pricing:** [Twilio US SMS pricing](https://www.twilio.com/en-us/sms/pricing/us), read 7 Dec 2026 ($0.0083 per segment; carrier fees listed per carrier).
 - **Text registration fees:** [Twilio A2P 10DLC campaign vetting FAQ](https://support.twilio.com/hc/en-us/articles/11587910480155-A2P-10DLC-Campaign-Vetting-FAQ) and [Twilio A2P 10DLC registration](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc/direct-standard-onboarding), per Twilio's August 2025 fee update. Check again before registering.
 - **Fair-chance laws:** stated generally (Colorado's Chance to Compete Act). Not legal advice, and not checked against the current text for this draft.
-- **Unresolved:** where Surge's applications come from today; ADA's notice period; the licence fee.
+- **Application sources** (Indeed and Facebook ads mostly, plus ZipRecruiter and Instagram): Matthew, 7 Dec 2026.
+- **Unresolved:** ADA's notice period; the licence fee (set later).
