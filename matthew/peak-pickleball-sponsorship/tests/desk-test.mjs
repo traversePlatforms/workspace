@@ -1177,6 +1177,39 @@ try {
       at = await b('inboxattach', { iid: ST, w: 'sponsor', id: EA.id }); D = await b('data');
       ok(at.ok && at.dup && find('sponsor', EA.id).touches.filter((x) => x.mail && x.mail.from === 'pat@acmeplumbing.com').length === 1 && (await b('inbox&f=wait')).items.find((x) => x.iid === ST).card.id === EA.id, 'attached twice: once; the Inbox shows the card');
       ok((await b('inboxattach', { iid: ST, w: 'sponsor', id: 'nosuchid1' }))._status === 404, 'a company not on the desk is refused');
+      /* Compose and Forward (8 Dec, Matthew): from Peak Partnerships as a Reply goes; to a card's address it is logged on that card, anywhere
+         else on no card (kept for Sent); Forward quotes the email (its files named, not sent); never Claude Check; the claim lock holds */
+      {
+        const CO = D.sponsor.recs.find((r) => !r.off && ![EO.id, EA.id, EB.id].includes(r.id) && !(r.touches || []).length && (r.people || []).some((p) => /^[^@\s]+@[^@\s]+\.[a-z]+$/i.test(p.email || '') && !p.dnc));
+        const coTo = CO.people.find((p) => /^[^@\s]+@[^@\s]+\.[a-z]+$/i.test(p.email || '') && !p.dnc).email.toLowerCase();
+        const touchN = (DD) => ['sponsor', 'expo'].reduce((n, w) => n + DD[w].recs.reduce((m, r) => m + (r.touches || []).length, 0), 0);
+        let g0 = GM.calls, s0 = GM.sent.length;
+        const ccx = await cc('inboxcompose', { to: coTo, subject: 'Hello', text: 'Hi' });
+        ok(ccx._status === 403 && GM.calls === g0, 'Claude Check never composes (403, nothing sent)');
+        ok((await b('inboxcompose', { to: 'not-an-email', subject: 'x', text: 'y' }))._status === 400 && (await b('inboxcompose', { to: coTo, subject: '', text: 'y' }))._status === 400 && (await b('inboxcompose', { to: coTo, subject: 'x', text: '' }))._status === 400 && GM.calls === g0, 'it needs who, a subject and the words (nothing sent)');
+        let cx = await b('inboxcompose', { to: coTo, subject: 'A note from Peak', text: 'Hello there, a note from the desk.', cc: 'copy@composetest.com' }); D = await b('data');
+        let co = find('sponsor', CO.id), ct = co.touches.find((t) => t.dm === cx.ref), m = mimeParts(GM.sent[GM.sent.length - 1]);
+        ok(cx.ok && cx.state === 'sent' && cx.card && cx.card.id === CO.id && GM.sent.length === s0 + 1 && GM.boxes[GM.boxes.length - 1] === MB && m.to.toLowerCase().includes(coTo) && /^Cc: .*copy@composetest\.com/mi.test(GM.sent[GM.sent.length - 1]) && /^From: "Peak Partnerships" <partnerships@peakpickleball\.us>\r$/m.test(GM.sent[GM.sent.length - 1]), 'Compose to an address on a card: sent once from Peak Partnerships (the Inbox’s mailbox), with the Cc');
+        ok(m.text.startsWith('Hello there, a note from the desk.') && /Test Seller/.test(m.text) && ct && ct.m === 'email' && ct.out === 'sent' && ct.by === 'Test Seller' && /^Emailed “A note from Peak” to .* from the desk/.test(ct.note) && co.dmails.some((x) => x.ref === cx.ref && x.state === 'sent') && co.owner !== '', 'signed by the seller, and logged on that card as their email (a touch "Emailed", the stage and owner as any email touch)');
+        g0 = GM.calls; s0 = GM.sent.length; const tn0 = touchN(D);
+        cx = await b('inboxcompose', { to: 'Friend@Elsewhere-Compose.com', subject: 'Just checking in', text: 'A note to someone on no card.' }); D = await b('data');
+        ok(cx.ok && cx.state === 'sent' && !cx.card && GM.sent.length === s0 + 1 && mimeParts(GM.sent[GM.sent.length - 1]).to.toLowerCase().includes('friend@elsewhere-compose.com') && touchN(D) === tn0, 'Compose to an address on no card: sent, and no touch on any card');
+        ok(/needs a company/.test((await b('inboxcompose', { to: 'friend@elsewhere-compose.com', subject: 'x', text: 'Pick a time that suits you: {book}' })).error || ''), 'on no card a booking link needs a company (as a Reply)');
+        let SN = await c2('inbox&f=sent');
+        ok(SN.ok && (SN.composed || []).some((x) => x.ref === cx.ref && x.to === 'friend@elsewhere-compose.com' && x.by === 'Test Seller' && x.ok) && !((await ex('inbox&f=sent')).composed || []).some((x) => x.ref === cx.ref), 'it shows under Sent (for the team; the expo account sees only its own)');
+        /* Forward: Pat's email (on EA's card since Attach, with three files) to a colleague: quoted, files named, not a touch */
+        g0 = GM.calls; s0 = GM.sent.length; const eaN = find('sponsor', EA.id).touches.length;
+        const fx = await b('inboxcompose', { fwd: ST, to: 'colleague@fwdtest.com', subject: 'Fwd: Sponsorship question', text: 'Can you look at this one?' }); D = await b('data');
+        m = mimeParts(GM.sent[GM.sent.length - 1]);
+        ok(fx.ok && fx.state === 'sent' && !fx.card && GM.sent.length === s0 + 1 && m.subject === 'Fwd: Sponsorship question' && m.text.startsWith('Can you look at this one?') && /---------- Forwarded message ----------\nFrom: Pat Acme <pat@acmeplumbing\.com>\nDate: .+\nSubject: Sponsorship question\nTo: partnerships@peakpickleball\.us/.test(m.text.replace(/\r/g, '')) && m.text.includes('<b>Hi</b> we would like to sponsor.') && /Attachments \(not included here[^)]*\): logo\.png, big\.zip, Forwarded\.msg/.test(m.text) && m.text.indexOf('Test Seller') < m.text.indexOf('Forwarded message') && m.html.includes('&lt;b&gt;Hi&lt;/b&gt;'), 'Forward: "Fwd:", their note, then the email quoted below the signature (From, Date, Subject, To, the words as text); its files named, not sent');
+        ok(find('sponsor', EA.id).touches.length === eaN && (await b('inboxone&iid=' + ST)).item.fwds.some((x) => x.by === 'Test Seller' && x.to === 'colleague@fwdtest.com'), 'forwarding to a colleague is no touch on the company’s card; the email says who forwarded it to whom');
+        const fy = await b('inboxcompose', { fwd: ST, to: coTo, subject: 'Fwd: Sponsorship question', text: '' }); D = await b('data');
+        ok(fy.ok && fy.card && fy.card.id === CO.id && find('sponsor', CO.id).touches.some((t) => t.dm === fy.ref && /^Forwarded “Fwd: Sponsorship question”/.test(t.note)), 'forwarded to an address on a card (with no note of their own): that is an email to the company, logged on its card');
+        /* the claim lock: Pat's email is Second Seller's (she replied to it), so Test Seller may not write to Pat, from Compose or Forward */
+        g0 = GM.calls; const lc = await b('inboxcompose', { to: 'Pat@AcmePlumbing.com', subject: 'Hi', text: 'Hi there' }), lf = await b('inboxcompose', { fwd: KI, to: 'pat@acmeplumbing.com', subject: 'Fwd: x', text: 'see below' });
+        ok(lc._status === 409 && lc.claim && lc.claim.by === 'Second Seller' && lc.error === 'Second Seller is answering this. Ask Second Seller or Matthew to release it.' && lf._status === 409 && GM.calls === g0, 'Compose or Forward to an address someone else is answering: refused for a seller, the same lock and words as Reply (nothing sent)');
+        ok(!lines('compose.log').some((l) => /AAMk|<in\d@/.test(l)), 'compose.log never keeps where an email is in the mailbox');
+      }
       /* Done */
       ok((await b('inbox&f=wait')).items.some((x) => x.iid === ST) && (await b('inboxdone', { iid: ST, on: true })).ok && !(await b('inbox&f=wait')).items.some((x) => x.iid === ST), 'Done: off Waiting on them (it was replied to)');
       const DN = await b('inbox&f=done');
@@ -3728,7 +3761,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-07.7' && old !== pg, 'the build stamp is 2026-12-07.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-08.1' && old !== pg, 'the build stamp is 2026-12-08.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -3747,15 +3780,22 @@ try {
   const dueRows = await js(`[...document.querySelectorAll('[data-blk="due"] .row')].map(r=>r.dataset.id)`);
   ok(await jsUntil(`+document.querySelector('.kpi[data-k="due"] b').textContent`) >= dueN && dueRows.length === +(await js(`document.querySelector('.kpi[data-k="due"] b').textContent`)) && dueN >= 1 && !dueRows.some((i) => dueOther.includes(i)), `Home: your own follow-ups due (${dueRows.length}), none of other people's (${dueOther.length} of theirs left out)`);
   ok(await js(`!document.querySelector('.ownbar')&&!document.querySelector('[data-owner]')`), 'no Whose chips on Home');
-  ok(await jsUntil(`[...document.querySelectorAll('.homecol:not(.homeside) > [data-blk]')].map(t=>t.dataset.blk).filter(k=>k!=='linkbooked').join()==='due,tours,wait'&&[...document.querySelectorAll('.homewide > [data-blk]')].map(t=>t.dataset.blk).join()==='fresh'`), 'Home: follow-ups due, tours coming up, proposals out; To contact full width under them');
+  ok(await jsUntil(`[...document.querySelectorAll('.homecol > [data-blk]')].map(t=>t.dataset.blk).filter(k=>k!=='linkbooked').join()==='due,tours,wait,week'&&!document.querySelector('.homeside')&&[...document.querySelectorAll('.homewide > [data-blk]')].map(t=>t.dataset.blk).join()==='fresh'`), 'Home: follow-ups due, tours coming up, proposals out, then the by-person line right under Proposals out; To contact full width under them');
   ok(await js(`!document.querySelector('[data-blk="hot"]')`), 'Hot is no tile of its own on Home (7 Dec night: it is a tab of To contact)');
   /* 7 Dec night (Matthew: "put the by person numbers back on home"): the team's period by person, beside your own tiles, for everyone */
-  ok(await js(`/This month|This week/.test(document.querySelector('.kpi[data-k="week"]').textContent)&&!!document.querySelector('.homeside > [data-blk="week"]')&&/by person/.test(document.querySelector('.homeside > [data-blk="week"] h2').textContent)&&!!document.querySelector('[data-blk="week"] .perseg [data-per="week"]')`), 'Home: the by-person tile is back (with the Week / Month switch), for a seller too');
+  /* 8 Dec (Matthew): "This week by person" is one folded line under Proposals out, closed until opened, kept per person on this device */
+  ok(await js(`(()=>{const t=document.querySelector('.homecol > .bpfold[data-blk="week"]');return /This month|This week/.test(document.querySelector('.kpi[data-k="week"]').textContent)&&!!t&&t.previousElementSibling&&t.previousElementSibling.dataset.blk==='wait'&&t.classList.contains('shut')&&t.querySelector('.bph').getAttribute('aria-expanded')==='false'&&t.querySelector('.bpbody').hidden&&!!t.querySelector('.bpchev')&&/^This (week|month) by person$/.test(t.querySelector('.bph h2').textContent)&&!!t.querySelector('.perseg [data-per="week"]')})()`), 'Home: the by-person line sits right under Proposals out, closed to start, with a chevron and the period in its words, for a seller too');
+  await js(`(()=>{const t=document.querySelector('[data-blk="week"]');t.scrollIntoView({block:'center'});return 1})()`); await sleep(150); await shot('desk-home-byperson-closed.png');
   await js(`(()=>{const t=document.querySelector('[data-blk="week"]');if(t.classList.contains('shut'))t.querySelector('.bh').click();return 1})()`); await sleep(300);
   ok(await jsUntil(`(()=>{const t=document.querySelector('[data-blk="week"]');return !t.classList.contains('shut')&&!!t.querySelector('.tw table')&&[...t.querySelectorAll('.tw table td')].some(d=>d.textContent.includes('Test Seller (you)'))&&[...t.querySelectorAll('.tw table td')].some(d=>d.textContent==='Everyone')})()`), 'opened: the bars and the table, everyone on the desk, you marked');
   await click('[data-blk="week"] .perseg [data-per="week"]', 400);
   ok(await jsUntil(`/This week by person/.test(document.querySelector('[data-blk="week"] h2').textContent)`), 'the switch: This week by person');
   await click('[data-blk="week"] .perseg [data-per="month"]', 400);
+  ok(await jsUntil(`(()=>{const t=document.querySelector('.bpfold[data-blk="week"]');return !!t&&!t.classList.contains('shut')&&t.querySelector('.bph h2').textContent==='This month by person'})()`), 'the switch on Month: the line reads This month by person, and it stays open');
+  await js(`(()=>{const t=document.querySelector('[data-blk="week"]');t.scrollIntoView({block:'start'});scrollBy(0,-110);return 1})()`); await sleep(150); await shot('desk-home-byperson-open.png');
+  await send('Page.reload'); await waitFor(`!!document.querySelector('.bpfold')`, 'reload Home');
+  ok(await jsUntil(`!document.querySelector('.bpfold').classList.contains('shut')&&localStorage.getItem('peakdesk.bp.Test Seller')==='1'`), 'open is remembered for this person on this device (after a reload)');
+  await click('.bpfold .bph', 300); ok(await jsUntil(`document.querySelector('.bpfold').classList.contains('shut')&&localStorage.getItem('peakdesk.bp.Test Seller')==='0'`), 'a tap on the line folds it again, and that is kept');
   /* 25 Nov (Matthew): the email numbers are for the admin only; a seller has no emails tile */
   ok(await js(`!document.querySelector('[data-blk="mail"]')`), 'Home: a seller does not see the emails tile (admin only)');
   await shot('desk-today.png');
@@ -3781,19 +3821,23 @@ try {
   ok(TC1.length === Math.min(25, freshAll.length) && TC1.every((i) => freshAll.some((r) => r.id === i)), `To contact: 25 a page, only companies nobody owns (${TC1.length} of ${freshAll.length})`);
   ok(await js(`document.querySelector('.tccount').textContent`) === `Showing ${freshAll.length} of ${freshAll.length}`, 'the count: Showing N of M');
   ok(await js(`[...document.querySelectorAll('.tct thead .tcs')].map(b=>b.dataset.sort).join()==='name,kind,city,dist,seen,phone,email,rank'`), 'its columns: name, kind, city and distance apart, where seen advertising, phone, email, rank');
-  ok(await js(`(()=>{const th=document.querySelector('.tct thead th');return getComputedStyle(th).position==='sticky'})()`), 'the header row stays put (sticky) while the rows scroll');
-  ok(await js(`(()=>{const r=[...document.querySelectorAll('tr.tcr')];return r.length>2&&getComputedStyle(r[0]).backgroundColor!==getComputedStyle(r[1]).backgroundColor&&getComputedStyle(r[0].querySelector('td')).borderBottomStyle==='solid'})()`), 'the rows are divided: shaded in turn, a rule under each');
-  ok(await js(`[...document.querySelectorAll('tr.tcr td.tc-city')].every(t=>!/\\bmi$/.test(t.textContent))&&[...document.querySelectorAll('tr.tcr td.tc-dist')].every(t=>t.textContent==='–'||/^\\d+(\\.\\d)? mi$/.test(t.textContent))&&[...document.querySelectorAll('tr.tcr td.tc-kind')].every(t=>t.textContent==='–'||!!t.querySelector('.tckc'))`), 'City never holds a distance; Distance is "N mi"; the kind is a chip');
+  ok(await js(`(()=>{const th=document.querySelector('.tct thead');return getComputedStyle(th).position==='sticky'})()`), 'the Sort row stays put (sticky) while the cards scroll');
+  /* 8 Dec (Matthew: "the companies ... don't feel divided"): each company its own card */
+  ok(await js(`(()=>{const r=[...document.querySelectorAll('tr.tcr')];if(r.length<3)return false;const a=r[0].getBoundingClientRect(),b=r[1].getBoundingClientRect(),cs=getComputedStyle(r[0]),wrap=getComputedStyle(document.querySelector('.tcscroll'));
+    return b.top-a.bottom>=6&&cs.borderTopStyle==='solid'&&parseFloat(cs.borderTopLeftRadius)>=8&&cs.backgroundColor!==wrap.backgroundColor&&parseFloat(cs.paddingTop)>=10&&!!r[0].querySelector('.tcl1 b')&&!!r[0].querySelector('.tcl2')&&parseFloat(getComputedStyle(r[0].querySelector('.tcl2')).fontSize)<parseFloat(getComputedStyle(r[0].querySelector('.tcl1 b')).fontSize)})()`), 'each company is its own card: a gap between them, a border, rounded corners, its own background, more padding; line 1 bold, line 2 smaller');
+  ok(await js(`(()=>{const r=document.querySelector('tr.tcr');const R=r.getBoundingClientRect(),ph=r.querySelector('td.tc-phone').getBoundingClientRect(),rk=r.querySelector('td.tc-rank').getBoundingClientRect(),nm=r.querySelector('.tcl1 b').getBoundingClientRect();return ph.left>nm.right&&rk.right>R.right-40&&ph.left>R.left+R.width/2})()`), 'the phone and email marks and the rank sit on the right');
+  ok(await js(`[...document.querySelectorAll('tr.tcr')].every(r=>{const h=r.querySelector('.tcheat');const c=getComputedStyle(r).borderLeftColor;return !h?!/heat-/.test(r.className):(h.classList.contains('hot')?r.classList.contains('heat-hot')&&c==='rgb(220, 38, 38)':r.classList.contains('heat-warm')&&c==='rgb(245, 158, 11)')})`), 'a Hot card has a red bar on its left, a Warm one amber');
+  ok(await js(`[...document.querySelectorAll('tr.tcr .tc-city')].every(t=>!/\\bmi$/.test(t.textContent))&&[...document.querySelectorAll('tr.tcr .tc-dist')].every(t=>/^\\d+(\\.\\d)? mi$/.test(t.textContent))&&[...document.querySelectorAll('tr.tcr .tc-kind')].every(t=>!!t.querySelector('.tckc'))&&document.querySelectorAll('tr.tcr .tc-dist').length>=1`), 'City never holds a distance; Distance is "N mi"; the kind is a chip');
   await click('.tcpage [data-page="next"]', 300); const T2 = await tcIds();
   ok(freshAll.length <= 25 || (T2.length >= 1 && !T2.some((i) => TC1.includes(i))), 'Next shows the next 25');
   await click('.tct thead .tcs[data-sort="name"]', 300); const nm = await js(`[...document.querySelectorAll('tr.tcr td:first-child b')].map(t=>t.textContent.toLowerCase())`);
   ok(nm.length >= 2 && nm.every((x, i) => !i || nm[i - 1].localeCompare(x) <= 0) && await js(`document.querySelector('.tct thead .tcs[data-sort="name"]').parentNode.getAttribute('aria-sort')==='ascending'`), 'a header sorts it (Name, A to Z) and goes back to page 1');
   await click('.tct thead .tcs[data-sort="dist"]', 300);
-  const dv = (await js(`[...document.querySelectorAll('tr.tcr td.tc-dist')].map(t=>t.textContent)`)).filter((x) => x !== '–').map((x) => parseFloat(x));
+  const dv = (await js(`[...document.querySelectorAll('tr.tcr .tc-dist')].map(t=>t.textContent)`)).filter((x) => x !== '–').map((x) => parseFloat(x));
   const wantMi = freshAll.filter((r) => r.miles != null || (r.scan && r.scan.miles != null)).map((r) => +(r.miles != null ? r.miles : r.scan.miles)).sort((a, c) => a - c);
   ok(dv.length === Math.min(25, wantMi.length) && dv.every((x, i) => !i || dv[i - 1] <= x) && (!dv.length || Math.abs(dv[0] - wantMi[0]) < 0.06) && await js(`document.querySelector('.tcsort').value==='dist:1'`), `Distance sorts by the number, nearest first (${dv.slice(0, 4).join(', ')}…), and the Sort menu follows the header`);
   await click('.tct thead .tcs[data-sort="dist"]', 300);
-  const dv2 = (await js(`[...document.querySelectorAll('tr.tcr td.tc-dist')].map(t=>t.textContent)`)).map((x) => (x === '–' ? 1e9 : parseFloat(x)));
+  const dv2 = (await js(`[...document.querySelectorAll('tr.tcr .tc-dist')].map(t=>t.textContent)`)).map((x) => (x === '–' ? 1e9 : parseFloat(x)));
   ok(dv2.every((x, i) => !i || dv2[i - 1] >= x), 'again: farthest first');
   await tcSet('.tcsort', 'rank:1');
   /* the quick chips, each filter, the count, Clear filters */
@@ -3813,12 +3857,12 @@ try {
   await js(`(()=>{document.querySelector('.tckind').open=true;return 1})()`);
   await js(`(()=>{const c=document.querySelector('.tckl input[data-kind=${JSON.stringify(k2[0])}]');c.checked=true;c.dispatchEvent(new Event('change'));return 1})()`); await sleep(250);
   await js(`(()=>{const c=document.querySelector('.tckl input[data-kind=${JSON.stringify(k2[1])}]');c.checked=true;c.dispatchEvent(new Event('change'));return 1})()`); await sleep(250);
-  ok(await shown() === kinds[k2[0]] + kinds[k2[1]] && await js(`[...document.querySelectorAll('tr.tcr td.tc-kind')].every(t=>${JSON.stringify(k2)}.includes(t.textContent))`), `Kind, two picked (${k2.join(', ')}): ${kinds[k2[0]] + kinds[k2[1]]}`);
+  ok(await shown() === kinds[k2[0]] + kinds[k2[1]] && await js(`[...document.querySelectorAll('tr.tcr .tc-kind')].every(t=>${JSON.stringify(k2)}.includes(t.textContent))`), `Kind, two picked (${k2.join(', ')}): ${kinds[k2[0]] + kinds[k2[1]]}`);
   await tcSet('.tcgrp', 'kind');
   ok(await js(`(()=>{const g=[...document.querySelectorAll('tr.tcg')];return g.length>=1&&g.every(x=>${JSON.stringify(k2)}.includes(x.dataset.group))&&+g[0].querySelector('b').textContent===${Math.max(kinds[k2[0]], kinds[k2[1]])}})()`), 'Group by Kind: a header row a kind, with its count');
   await tcSet('.tcgrp', 'none'); await click('.tcclear', 300);
   const cities = await js(`[...document.querySelectorAll('.tccity option')].map(o=>o.value).filter(Boolean)`);
-  if (cities.length) { await tcSet('.tccity', cities[0]); ok(await shown() >= 1 && await js(`[...document.querySelectorAll('tr.tcr td.tc-city')].every(t=>t.textContent===${JSON.stringify(cities[0])})`), `City (${cities[0]}): only theirs`); await click('.tcclear', 300); }
+  if (cities.length) { await tcSet('.tccity', cities[0]); ok(await shown() >= 1 && await js(`[...document.querySelectorAll('tr.tcr .tc-city')].every(t=>t.textContent===${JSON.stringify(cities[0])})`), `City (${cities[0]}): only theirs`); await click('.tcclear', 300); }
   else ok(true, 'City: no addresses in this copy (skipped)');
   const one = freshAll[3];
   await js(`(()=>{const q=document.querySelector('.tcq');q.focus();q.value=${JSON.stringify(one.name.slice(0, 12))};q.dispatchEvent(new Event('input'));return 1})()`); await sleep(300);
@@ -3899,11 +3943,13 @@ try {
   await shot('desk-pipeline.png');
   await click('.detail .close', 300); await click('.stile[data-st="new"]', 400);
   ok(await jsUntil(`!document.querySelector('.stile[aria-pressed="true"]')&&!!document.querySelector('.pickst')`), 'a second tap on the tile closes the stage');
-  /* the list chips still count (your own) */
-  const secOf = (l) => l.list === 'renew' ? 'peak' : l.list;
-  for (const s of ['new', 'peak', 'local']) { await sub(s); const want = mineL.filter((r) => secOf(r) === s).length; ok(await jsUntil(`+((document.querySelector('.subchips [data-sub="${s}"] b')||{}).textContent)===${want}`), `List ${s}: ${want} of your own`); }
-  await sub('all');
-  await sub('removed'); ok(/Removed/.test(await text()) || (await js(`location.hash`)) === '#sponsor/leads/all', 'Removed (or back to all when empty)');
+  /* 8 Dec (Matthew: the List chips "don't lead to anything"): no List chips on Leads; every list shows; Removed is a quiet link */
+  ok(await js(`!document.querySelector('.shead .subchips [data-sub]')&&!/\\bList\\b/.test((document.querySelector('.shead .chiplab')||{}).textContent||'')`), 'Leads: no List chips (All, New leads, Peak sponsors ... Removed) above the stage tiles');
+  ok(await js(`[...document.querySelectorAll('.stile .stc')].reduce((n,b)=>n+ +b.textContent,0)`) === Object.values(tileN).reduce((a, n) => a + n, 0), 'the stage tiles count every list (the All scope, nothing narrower)');
+  await goHash('#sponsor/leads/new'); ok(await jsUntil(`location.hash.indexOf('#sponsor/leads/all')===0&&!!document.querySelector('.stiles')`), 'an old list address (#sponsor/leads/new) lands on every list, not stuck on one');
+  ok(await jsUntil(`!!document.querySelector('.lctl .rmlink[data-act="leadsremoved"]')&&/^Removed \\(\\d+\\)$/.test(document.querySelector('.lctl .rmlink').textContent)`), 'Removed is a quiet text link with its count at the end of the row');
+  await click('.lctl .rmlink', 500); ok(/Removed/.test(await text()) && await js(`location.hash==='#sponsor/leads/removed'&&!!document.querySelector('[data-act="leadsback"]')`), 'it opens Removed, with Back to Leads');
+  await click('[data-act="leadsback"]', 500); ok(await jsUntil(`location.hash.indexOf('#sponsor/leads/all')===0`), 'Back to Leads');
   /* tours & deals: now the Signed and Proposal sent stages on Leads; the old addresses go there */
   await goHash('#sponsor/deals/signed'); ok(await jsUntil(`location.hash==='#sponsor/leads/all/signed'`), 'the old address #sponsor/deals/signed opens Leads at Signed');
   ok(/Test Sponsor Co/.test(await text()) && /\$24,500 a year/.test(await text()), 'Tours & deals \u203a Signed: the signed sponsors and what they are worth');
@@ -4009,16 +4055,16 @@ try {
   await js(`(()=>{const c=[...document.querySelectorAll('main .card')].find(c=>/Sheet Sponsor LLC/.test(c.textContent));[...c.querySelectorAll('button')].find(b=>b.textContent==='Remove').click();return 1})()`); await sleep(300);
   await click('.sheet.rmask [data-rm="go"]', 900);
   ok(!/Sheet Sponsor LLC/.test(await text()), 'Remove (after its confirm) takes it off Signed');
-  await tab('leads'); await sub('removed');
+  await tab('leads'); await click('.lctl .rmlink', 500);
   ok(/Sheet Sponsor LLC/.test(await text()), 'Leads › Removed lists it' + (/Sheet Sponsor LLC/.test(await text()) ? '' : ' GOT ' + (await text()).slice(300, 1200) + ' HASH ' + (await js('location.hash'))));
   await js(`(()=>{const r=[...document.querySelectorAll('main .row')].find(r=>/Sheet Sponsor LLC/.test(r.textContent));r.querySelector('button').click();return 1})()`); await sleep(900);
   ok((await b('data')).sponsor.recs.some((r) => r.name === 'Sheet Sponsor LLC'), 'Bring back puts it on the desk again');
   const NEWCO = 'Rebuild Check ' + Math.random().toString(36).slice(2, 8);
   await clickText('.shead button', '/Add a company/', 200);
   await js(`(()=>{const i=document.querySelectorAll('.addcard input');i[0].value='${NEWCO}';i[1].value='Test';[...document.querySelectorAll('.addcard button')].find(b=>b.textContent==='Add').click();return 1})()`); await sleep(1000);
-  ok(await jsUntil(`location.hash==='#sponsor/leads/added'&&new RegExp('${NEWCO}').test(document.querySelector('.detail h2').textContent)`) && (await b('data')).sponsor.recs.find((r) => r.name === NEWCO).owner === 'Test Seller','+ Add a company: it opens under Added on the desk, owned by whoever added it');
+  ok(await jsUntil(`location.hash==='#sponsor/leads/all'&&new RegExp('${NEWCO}').test(document.querySelector('.detail h2').textContent)`) && (await b('data')).sponsor.recs.find((r) => r.name === NEWCO).owner === 'Test Seller','+ Add a company: it opens on Leads (every list; no List chips since 8 Dec), owned by whoever added it');
   await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload');
-  ok(await jsUntil(`location.hash==='#sponsor/leads/added'&&document.querySelector('main').dataset.section==='leads'`), 'a reload comes back to the same place');
+  ok(await jsUntil(`location.hash==='#sponsor/leads/all'&&document.querySelector('main').dataset.section==='leads'`), 'a reload comes back to the same place');
 
   console.log('The Sixfold tools on the screen');
   const openCo = async (id) => { await openCard(id); return true; };   /* 7 Dec: by the card's address (Leads lists your own only) */
@@ -4098,7 +4144,7 @@ try {
   await openCard(D.expo.recs.find((o) => /American Consumer/.test(o.name)).id, 'expo');
   ok(await jsUntil(`[...document.querySelectorAll('.detail .xn.chk')].some(n=>/CORRECTION/.test(n.textContent))`), 'a contact note that warns (a correction) shows in the amber box');
   await click('.detail .close');
-  await sub('removed'); ok(/Test Expo Promoter/.test(await text()), 'Organisations › Removed lists the removed lead');
+  await tab('leads'); await click('.lctl .rmlink', 500); ok(/Test Expo Promoter/.test(await text()), 'Organisations › Removed (the quiet link) lists the removed lead');
   await js(`(()=>{const r=[...document.querySelectorAll('main .row')].find(r=>/Test Expo Promoter/.test(r.textContent));r.querySelector('button').click();return 1})()`); await sleep(900);
   ok((await b('data')).expo.recs.some((o) => o.name === 'Test Expo Promoter'), 'Bring back puts it in the Expo leads again');
   await sub('all'); await clickText('.shead button', '/Add an expo lead/', 200);
@@ -4191,8 +4237,8 @@ try {
     /* a computer: unchanged Leads, the sun or moon and Sign out in the bar, no Sign out line in More, P3 at 28px */
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
     await world('sponsor'); await tab('leads'); await sleep(300);
-    const dk = await js(`(()=>{const v=(e)=>!!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none';const a=document.querySelector('.shtop .addbtn');return {look:v(document.getElementById('lookbtn')),so:v(document.getElementById('signout')),name:v(document.getElementById('brandName')),head:!!document.querySelector('.shead .subchips [data-sub="local"]'),fpChips:!!document.querySelector('.fpanel .subchips,.fpanel .xstagechips'),words:!!a&&a.textContent==='+ Add a company'&&getComputedStyle(a.querySelector('.addt')).display!=='none',vt:[...document.querySelectorAll('.viewseg .vt')].every(s=>getComputedStyle(s).display!=='none'),bar:Math.round(document.getElementById('bar').getBoundingClientRect().height)}})()`);
-    ok(dk.look && dk.so && dk.name && dk.head && !dk.fpChips && dk.words && dk.vt && dk.bar === 64, 'a computer (1440): the bar as before (sun or moon, Sign out, the name), the list chips under the title, "+ Add a company" in words, List / Board with words' + (dk.look && dk.so && dk.head && dk.words ? '' : ' ' + JSON.stringify(dk)));
+    const dk = await js(`(()=>{const v=(e)=>!!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none';const a=document.querySelector('.shtop .addbtn');return {look:v(document.getElementById('lookbtn')),so:v(document.getElementById('signout')),name:v(document.getElementById('brandName')),head:!document.querySelector('.shead .subchips [data-sub="local"]'),fpChips:!!document.querySelector('.fpanel .subchips,.fpanel .xstagechips'),words:!!a&&a.textContent==='+ Add a company'&&getComputedStyle(a.querySelector('.addt')).display!=='none',vt:[...document.querySelectorAll('.viewseg .vt')].every(s=>getComputedStyle(s).display!=='none'),bar:Math.round(document.getElementById('bar').getBoundingClientRect().height)}})()`);
+    ok(dk.look && dk.so && dk.name && dk.head && !dk.fpChips && dk.words && dk.vt && dk.bar === 64, 'a computer (1440): the bar as before (sun or moon, Sign out, the name), no List chips under the title (8 Dec), "+ Add a company" in words, List / Board with words' + (dk.look && dk.so && dk.head && dk.words ? '' : ' ' + JSON.stringify(dk)));
     await tab('more'); ok(await js(`!document.querySelector('.moremenu .msignout').offsetParent`), 'a computer: no Sign out line in More (it is in the bar)');
     await tab('today'); ok(await js(`getComputedStyle(document.querySelector('.nextc .nxname')).fontSize==='28px'&&getComputedStyle(document.querySelector('.nextc')).borderTopWidth==='2px'`), 'P3 computer: Next to reach outlined, its name 28px');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
@@ -4323,7 +4369,7 @@ try {
     await sub('other'); await waitFor(`document.querySelectorAll('.inrow.other').length>=3`, 'Other');
     ok(await jsUntil(`[...document.querySelectorAll('.inrow')].every(r=>r.classList.contains('other'))`), 'Other: the notices, the auto-replies and CourtReserve');
     /* the four lists (2026-11-23) */
-    ok(await js(`(()=>{const c=document.querySelector('.subchips.inrail');const L=[...c.querySelectorAll('button')].map(b=>b.getAttribute('data-sub'));return L.join().replace(',removed','')==='open,sent,wait,taken,done,other,bounces,expo'&&/Waiting on a reply/.test(c.textContent)&&/Trash|Taken by me/.test(c.textContent)&&['open','wait','taken','done','other'].every(k=>{const b=c.querySelector('[data-sub="'+k+'"] b');return b&&/^\\d+$/.test(b.textContent)})})()`), 'the folders (7 Dec, like Gmail): Inbox | Sent | Waiting on a reply | Taken by me | Done | Other | Bounces | Expo (| Trash), the lists with their counts');
+    ok(await js(`(()=>{const c=document.querySelector('.subchips.inrail');const L=[...c.querySelectorAll('button[data-sub]')].map(b=>b.getAttribute('data-sub'));return L.join().replace(',removed','')==='open,sent,wait,taken,done,other,bounces,expo'&&/Waiting on a reply/.test(c.textContent)&&/Trash|Taken by me/.test(c.textContent)&&['open','wait','taken','done','other'].every(k=>{const b=c.querySelector('[data-sub="'+k+'"] b');return b&&/^\\d+$/.test(b.textContent)})})()`), 'the folders (7 Dec, like Gmail): Inbox | Sent | Waiting on a reply | Taken by me | Done | Other | Bounces | Expo (| Trash), the lists with their counts');
     ok(await js(`/Waiting on them: we answered/.test(document.querySelector('.shead .sdesc').textContent)&&/one row per conversation/.test(document.querySelector('.shead .sdesc').textContent)&&/14 days/.test(document.querySelector('.shead .sdesc').textContent)`), 'the help says what the four lists are');
     await js(`[...document.querySelectorAll('.inrow.other .inhd')].find(h=>/bounce/.test(h.textContent)).click()`); await waitFor(`!!document.querySelector('.inrow [data-act="inhide"]')`, 'an Other one opened');
     ok(await js(`!document.querySelector('.inrow [data-act="indone"]')&&document.querySelector('.inrow [data-act="inhide"]').textContent==='Remove'`), 'Other: Remove, and no Done');
@@ -5838,6 +5884,27 @@ try {
     await shot('desk-inbox-gmail.png');
     await click('.gmail .inrow.open [data-act="inpaneback"]', 400);
     ok(await jsUntil(`!document.querySelector('.gmail.reading')&&!document.querySelector('.gmail .inrow.open')&&[...document.querySelectorAll('.gmail .inrow')].every(x=>getComputedStyle(x).display!=='none')&&document.querySelector('.inrail [data-sub="open"]').getAttribute('aria-pressed')==='true'&&Math.abs(window.scrollY-${y0})<=2`), 'Back: the same folder, the list where it was (scrolled to ' + y0 + ')');
+    /* Compose and Forward (8 Dec, Matthew): Compose at the top of the folders, Forward on an open email; one full-width view; nothing sent
+       until Send (and its question); here only opened, filled, looked at and discarded */
+    ok(await js(`(()=>{const c=document.querySelector('.inrail > .cmpbtn[data-act="compose"]');return !!c&&c===document.querySelector('.inrail').firstElementChild&&/Compose/.test(c.textContent)})()`), 'Compose sits at the top of the folders, Gmail style');
+    await click('.inrail .cmpbtn', 500);
+    ok(await jsUntil(`(()=>{const v=document.querySelector('.gmail.composing .gmain > .incompose[data-kind="compose"]');if(!v)return false;const r=v.getBoundingClientRect(),m=document.querySelector('.gmail .gmain').getBoundingClientRect();return r.width>=m.width-2&&[...document.querySelectorAll('.gmail .gmain > :not(.incompose)')].every(x=>getComputedStyle(x).display==='none')&&!!v.querySelector('.cmpcc')&&!!v.querySelector('.cmpsub')&&!!v.querySelector('.cmpbody')&&!!v.querySelector('[data-act="cmpsend"]')&&!!v.querySelector('[data-act="cmpdiscard"]')&&/partnerships@peakpickleball\\.us/.test(v.querySelector('.cmpfrom').textContent)&&document.querySelectorAll('#'+v.querySelector('.cmpto').getAttribute('list')+' option').length>=1})()`), 'Compose: a full-width view where an email opens: From Peak Partnerships, To (the cards’ emails suggested), Cc, Subject, the message, Send and Discard');
+    { const sugg = await js(`(()=>{const o=document.querySelector('.incompose datalist option');return o?o.value:''})()`);
+      await js(`(()=>{const v=document.querySelector('.incompose'),t=v.querySelector('.cmpto');t.value=${JSON.stringify(sugg)};t.dispatchEvent(new Event('input'));v.querySelector('.cmpsub').value='Following up on sponsorship';v.querySelector('.cmpbody').value='Hi,\\n\\nFollowing up on the sponsorship packages we talked about. Happy to walk you through them.\\n\\nThanks,';return 1})()`);
+      ok(await jsUntil(`(()=>{const h=document.querySelector('.incompose .cmpcard');return h.classList.contains('on')&&/card/.test(h.textContent)})()`), 'an address from a card says it is logged on that card'); }
+    await js(`window.scrollTo(0,0)`); await sleep(150); await shot('desk-inbox-compose.png');
+    { const g0 = GM.calls; await js(`window._cf=window.confirm;window.confirm=()=>true;1`); await click('.incompose [data-act="cmpdiscard"]', 300); await js(`window.confirm=window._cf;1`);
+      ok(await jsUntil(`!document.querySelector('.incompose')&&!document.querySelector('.gmail.composing')`) && GM.calls === g0, 'Discard (after asking, since something was typed) closes it; nothing sent'); }
+    await js(`document.querySelector('.gmail .inrow .inhd').click()`); await waitFor(`!!document.querySelector('.gmail .inrow.open [data-act="infwd"]')`, 'an email open, with Forward');
+    ok(await js(`!!document.querySelector('.gmail .inrow.open .itacts [data-act="infwd"] svg.i')&&!!document.querySelector('.gmail .inrow.open .inrbot [data-act="infwdb"]')`), 'Forward is in the toolbar and at the bottom beside Reply');
+    { const sj = await js(`document.querySelector('.gmail .inrow.open .insubj').textContent`), fr = await js(`document.querySelector('.gmail .inrow.open .infromline b').textContent`);
+      await click('.gmail .inrow.open .inrbot [data-act="infwdb"]', 500);
+      ok(await jsUntil(`(()=>{const v=document.querySelector('.gmail.composing .incompose[data-kind="forward"]');if(!v)return false;const q=v.querySelector('.cmpq').textContent;return v.querySelector('.cmpto').value===''&&v.querySelector('.cmpsub').value===${JSON.stringify(/^fwd?:/i.test(sj) ? sj : 'Fwd: ' + sj)}&&/^---------- Forwarded message ----------\\nFrom: /.test(q)&&q.includes(${JSON.stringify(fr)})&&/\\nDate: .+\\nSubject: .*\\nTo: /.test(q)&&!document.querySelector('.gmail .inrow.open')})()`), 'Forward: the same view, "Fwd: ' + sj + '", To empty, the email quoted below (From, Date, Subject, To, then its words)'); }
+    await js(`(()=>{const v=document.querySelector('.incompose'),t=v.querySelector('.cmpto');t.value='colleague@peakpickleball.us';t.dispatchEvent(new Event('input'));v.querySelector('.cmpbody').value='Can you take a look at this one?';return 1})()`);
+    ok(await jsUntil(`/On no card/.test(document.querySelector('.incompose .cmpcard').textContent)`), 'to an address on no card: it says it is logged on no company');
+    await js(`window.scrollTo(0,0)`); await sleep(150); await shot('desk-inbox-forward.png');
+    { const g0 = GM.calls; await js(`window._cf=window.confirm;window.confirm=()=>true;1`); await click('.incompose [data-act="cmpx"]', 300); await js(`window.confirm=window._cf;1`);
+      ok(await jsUntil(`!document.querySelector('.incompose')`) && GM.calls === g0, 'closed with the bin: nothing sent'); }
     await click('.inrail [data-sub="sent"]', 700);
     ok(await jsUntil(`!!document.querySelector('.inbox2[data-lane="sent"]')&&(!!document.querySelector('.sentrow,.inrow')||/Nothing sent/.test(document.querySelector('main').textContent))`), 'Sent: the desk emails from the cards and the answers to emails on no card');
     if (await js(`!!document.querySelector('.sentrow')`)) { await click('.sentrow .inhd', 400); ok(await jsUntil(`!!document.querySelector('.gmail.reading .sentrow.open .intools [data-act="inpaneback"]')&&!!document.querySelector('.sentrow.open .insubj')`), 'a sent one opens the same way'); await click('.sentrow.open [data-act="inpaneback"]', 300); }
