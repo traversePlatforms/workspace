@@ -132,11 +132,8 @@ function wireDup(root, a, after) {
   $$('[data-dup]', root).forEach((b) => (b.onclick = () => tryDo(async () => { await post('dupresolve', { id: a.id, how: b.dataset.dup }); toast(b.dataset.dup === 'keep' ? 'Kept both.' : 'Skipped.'); after(); })));
 }
 function readBox(a) {
-  const r = a.read || {}, parts = [];
+  const parts = [];
   if (a.miles != null) parts.push(`<b>${a.miles} mi</b> from the office (ZIP to ZIP)`);
-  if (r.ai) { parts.push(`Sales or customer-facing work: <b>${r.sales ? 'yes' : 'no'}</b>`); if (r.aiCity) parts.push('City: ' + h(r.aiCity));
-    if (r.work?.length) parts.push('Work: ' + r.work.map((w) => h(`${w.role} at ${w.company} (${w.years})`)).join('; ')); if (r.skills?.length) parts.push('Skills: ' + h(r.skills.join(', '))); }
-  else if (a.files?.length) parts.push('<span class="mute">The AI read is off; the resume text is kept.</span>');
   let diff = '';
   if (a.resumeEmail) diff += `<div class="warn small">The resume's email is <b>${h(a.resumeEmail)}</b>; the application says <b>${h(a.email)}</b>. ${a.may?.work ? '<button class="s" data-pick="email">Use the resume\'s</button>' : ''}</div>`;
   if (a.resumePhone) diff += `<div class="warn small">The resume's phone is <b>${h(a.resumePhone)}</b>; the application says <b>${h(a.phoneShow)}</b>. ${a.may?.work ? '<button class="s" data-pick="phone">Use the resume\'s</button>' : ''}</div>`;
@@ -145,9 +142,8 @@ function readBox(a) {
 function wirePick(root, a, after) { $$('[data-pick]', root).forEach((b) => (b.onclick = () => tryDo(async () => { const r = await post('pick', { id: a.id, which: b.dataset.pick }); after(r.a); }))); }
 function resumePane(a) {
   if (!a.files?.length) return '<div class="card mute">No resume on file.</div>';
-  const f = a.files[a.files.length - 1], u = `${A}?action=file&fid=${f.id}`;
-  return `<div class="row small" style="margin-bottom:6px">${a.files.map((x) => `<a href="${A}?action=file&fid=${x.id}">${h(x.name)}</a>`).join(' · ')}</div>` +
-    (f.mime === 'application/pdf' ? `<iframe class="resume" title="Resume" src="${u}&inline=1"></iframe>` : `<div class="rtext">${h(f.text || 'No text could be read from this file.')}</div>`);
+  const f = a.files[a.files.length - 1];
+  return `<div class="row small" style="margin-bottom:6px">Download: ${a.files.map((x) => `<a href="${A}?action=file&fid=${x.id}">${h(x.name)}</a>`).join(' · ')}</div><div class="rtext">${h(f.text || 'No text could be read from this file. Download it to read it.')}</div>`;
 }
 function histHtml(a) {
   const k = (x) => x.data && Object.keys(x.data).length ? ' — ' + h(Object.entries(x.data).map(([kk, v]) => (kk === 'start' ? fmtT(v) : typeof v === 'object' ? JSON.stringify(v) : v)).join(', ')) : '';
@@ -376,7 +372,7 @@ function addModal() {
 }
 
 /* ---- admin ---- */
-const AK = [['loc', 'Location'], ['rounds', 'Rounds'], ['team', 'Team'], ['tpl', 'Templates'], ['apply', 'Apply page'], ['import', 'CSV import'], ['mail', 'Job-board emails'], ['export', 'Export'], ...[['ai', 'AI read']]];
+const AK = [['loc', 'Location'], ['rounds', 'Rounds'], ['team', 'Team'], ['tpl', 'Templates'], ['apply', 'Apply page'], ['import', 'CSV import'], ['mail', 'Job-board emails'], ['export', 'Export']];
 async function viewAdmin() {
   if (needLoc('admin')) return; S.ad ??= 'loc'; await loadLoc(); const s = S.loc.settings;
   main().innerHTML = `<div class="card"><div class="tabs2">${AK.map(([k, n]) => `<button data-k="${k}" class="${k === S.ad ? 'on' : ''}">${n}</button>`).join('')}${S.me.owner ? '<button data-k="newloc" class="' + (S.ad === 'newloc' ? 'on' : '') + '">+ Location</button>' : ''}</div><div id="adb"></div></div>`;
@@ -467,11 +463,6 @@ async function viewAdmin() {
   if (S.ad === 'export') {
     const u = new URL(A, location.href); u.searchParams.set('action', 'export'); u.searchParams.set('loc', S.L);
     b.innerHTML = `<p>Everything for ${h(S.loc.name)} in one zip: applicants.csv, calls.csv, interviews.csv, outbox.csv and the resume files. The applicant data is Surge's.</p><a href="${u}"><button class="p">Download the export</button></a>`;
-  }
-  if (S.ad === 'ai') {
-    b.innerHTML = `<p>The AI resume read (work history, skills, sales experience, city) runs only when the setting is on <b>and</b> a key file is on the server. Without them, the resume's text is kept and the distance comes from the ZIP table.</p>
-    <p>Setting: <b>${S.loc.aiSetting ? 'on' : 'off'}</b> · Key on the server: <b>${S.loc.aiKey ? 'yes' : 'no'}</b> · Running: <b>${S.loc.aiOn ? 'yes' : 'no'}</b></p>${S.me.owner ? `<button id="aitog">${S.loc.aiSetting ? 'Turn it off' : 'Turn it on'}</button>` : '<p class="mute small">Only the owner changes this.</p>'}`;
-    if ($('#aitog')) $('#aitog').onclick = () => tryDo(async () => { await post('aiset', { on: !S.loc.aiSetting }); viewAdmin(); });
   }
   if (S.ad === 'newloc') {
     b.innerHTML = `<p class="small mute">A new location starts with the default rounds and templates; set its times, team and words after.</p><div class="f2"><div><label>Name</label><input id="nln"></div><div><label>Time zone</label><input id="nltz" value="America/Denver"></div></div><button class="p" id="nlgo" style="margin-top:8px">Add location</button>`;

@@ -176,7 +176,7 @@ const A4d = (await own.get('applicant', { id: A4.id })).a;
 ok(A4d.files.length === 1 && /test\.four\.other@example\.com/.test(A4d.files[0].text), 'our own PDF reader got the text (no pdftotext)', JSON.stringify(A4d.files[0]?.text));
 ok(A4d.resumeEmail === 'test.four.other@example.com' && A4d.email === 'test.four@example.com', 'the resume\'s different email is shown beside the application\'s');
 ok(A4d.miles !== null && A4d.miles > 3 && A4d.miles < 15, 'distance to the office from the ZIP table', String(A4d.miles));
-ok(A4d.read && A4d.read.ai === false, 'the AI read is off: text only');
+ok(A4d.read === undefined && !/\bAI\b/.test(JSON.stringify(A4d)), 'no AI fields reach the page (phase 1: no AI in the screens)');
 const pk = await own.post('pick', { id: A4.id, which: 'email' });
 ok(pk.a.email === 'test.four.other@example.com' && !pk.a.resumeEmail && pk.a.history.some((h) => h.kind === 'picked email'), 'Use the resume\'s email');
 for (let i = 0; i < 3; i++) await applyPost({ name: 'Test Rate ' + i, phone: '30355502' + (10 + i), consent: '1' });
@@ -425,8 +425,9 @@ ok((await own.post('aiset', { on: true })).aiOn === false && aiCalls === 0, 'set
 execFileSync('mkdir', ['-p', dirname(AIKEY)]); writeFileSync(AIKEY, 'test-key-not-real\n');
 ok((await cl.post('aiset', { on: false })).status === 403, 'only the owner switches it');
 { const fd = new FormData(); fd.append('loc', L1); fd.append('files[]', new Blob([makePdf(['Test Applicant Eleven', 'test.eleven@example.com'])]), 'eleven.pdf');
-  const r = await own.call('resumes', {}, fd); const a = (await own.get('applicant', { id: r.results[0].id })).a;
-  ok(aiCalls === 1 && a.read.ai === true && a.read.sales === true && a.read.work[0].role === 'Canvasser', 'with both, the read asks the model (a local stand-in here)'); }
+  const r = await own.call('resumes', {}, fd); const x = JSON.parse(sql('SELECT extra FROM applicants WHERE id = ?', r.results[0].id)[0].extra);
+  ok(aiCalls === 1 && x.read.ai === true && x.read.sales === true && x.read.work[0].role === 'Canvasser', 'with both, the read asks the model (a local stand-in here), kept on the server');
+  ok(!/"(ai|read|skills|sales|aiCity)"/.test(JSON.stringify((await own.get('applicant', { id: r.results[0].id })).a)), 'and still nothing of it reaches the page'); }
 await own.post('aiset', { on: false }); rmSync(AIKEY);
 
 section('nothing is ever sent');
@@ -446,6 +447,7 @@ ok(statSync(DATA).mode % 512 === 0o700 && badM.length === 0, 'data folders 0700,
 section('the page');
 const html = readFileSync(join(APP, 'index.html'), 'utf8'); const js = html.match(/<script>([\s\S]*?)<\/script>/)[1];
 writeFileSync(join(D, 'page.js'), js); try { execFileSync('node', ['--check', join(D, 'page.js')]); ok(true, 'the page script parses'); } catch (e) { ok(false, 'the page script parses', e.message); }
+ok(!/\bAI\b/.test(html), 'no AI in the page (phase 1)');
 ok(!/apply\//.test(html.replace(/new URL\('apply\/\?l=/, '')), 'the desk page links the apply page only inside Admin');
 if (process.argv.includes('--page')) { execFileSync('node', [join(REPO, 'shared/tools/minify-public.cjs'), APP, join(D, 'min'), 'index.html']); const mjs = readFileSync(join(D, 'min', 'index.html'), 'utf8').match(/<script>([\s\S]*?)<\/script>/)[1]; writeFileSync(join(D, 'min.js'), mjs); try { execFileSync('node', ['--check', join(D, 'min.js')]); ok(true, 'the minified page parses'); } catch (e) { ok(false, 'the minified page parses', e.message); } }
 try { const dom = execFileSync('google-chrome', ['--headless=new', '--no-sandbox', '--disable-gpu', '--virtual-time-budget=4000', '--dump-dom', BASE], { timeout: 30000, stdio: ['ignore', 'pipe', 'ignore'] }).toString();

@@ -108,8 +108,7 @@ function handle(string $action, bool $isPost, array $b): array {
         $l = loc((int) $L); need($me, (int) $l['id'], 'view'); $st = locSettings($l);
         if (!may($me, (int) $l['id'], 'admin')) unset($st['csvmap']);
         return ['loc' => ['id' => (int) $l['id'], 'name' => $l['name'], 'slug' => $l['slug'], 'settings' => $st, 'admin' => may($me, (int) $l['id'], 'admin'),
-            'rounds' => array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'pos' => (int) $r['pos'], 'active' => (int) $r['active'], 'cfg' => roundCfg($r)], rounds((int) $l['id'], true)),
-            'aiOn' => aiOn(), 'aiKey' => is_readable(aiKeyFile()), 'aiSetting' => kvGet('ai.on', false) === true]];
+            'rounds' => array_map(fn($r) => ['id' => (int) $r['id'], 'name' => $r['name'], 'pos' => (int) $r['pos'], 'active' => (int) $r['active'], 'cfg' => roundCfg($r)], rounds((int) $l['id'], true))]];
     }
     if ($action === 'list') {
         $ids = scope($me, $L); $w = ['loc_id IN (' . inList($ids) . ')']; $a = [];
@@ -397,7 +396,8 @@ function handle(string $action, bool $isPost, array $b): array {
     fail('Unknown action.', 404);
 }
 
-/* everything the screens show about one applicant */
+/* everything the screens show about one applicant (7 Dec, Matthew for Cai: no AI in the screens in phase 1; the resume read's AI part stays
+   behind its OFF setting on the server and is not sent to the page) */
 function detail(array $a, array $me): array {
     $l = loc((int) $a['loc_id']); $s = locSettings($l); $x = extra($a);
     $miles = $a['zip'] !== '' && $s['zip'] !== '' ? zipMiles($a['zip'], $s['zip']) : null;
@@ -405,7 +405,7 @@ function detail(array $a, array $me): array {
         'job' => $a['job'], 'source' => $a['source'], 'source_detail' => $a['source_detail'], 'city' => $a['city'], 'zip' => $a['zip'], 'miles' => $miles,
         'applied_at' => (int) $a['applied_at'], 'status' => $a['status'], 'round_id' => $a['round_id'] === null ? null : (int) $a['round_id'], 'owner' => $a['owner'], 'notes' => $a['notes'],
         'next_at' => $a['next_at'] === null ? null : (int) $a['next_at'], 'tries' => (int) $a['tries'], 'removed_reason' => $a['removed_reason'], 'hired_at' => $a['hired_at'], 'left_at' => $a['left_at'], 'left_reason' => $a['left_reason'],
-        'read' => $x['read'] ?? null, 'resumeEmail' => $x['resumeEmail'] ?? '', 'resumePhone' => $x['resumePhone'] ?? '', 'dupKept' => !empty($x['dupKept']),
+        'resumeEmail' => $x['resumeEmail'] ?? '', 'resumePhone' => $x['resumePhone'] ?? '', 'dupKept' => !empty($x['dupKept']),
         'dups' => in_array($a['status'], ['removed'], true) ? [] : dupFind((int) $a['loc_id'], $a, (int) $a['id']),
         'files' => array_map(fn($f) => ['id' => (int) $f['id'], 'name' => $f['name'], 'size' => (int) $f['size'], 'mime' => $f['mime'], 'text' => mb_substr($f['text'], 0, 20000)], all('SELECT * FROM files WHERE app_id = ? ORDER BY id', [$a['id']])),
         'history' => array_map(fn($h) => ['at' => (int) $h['at'], 'by' => $h['by'], 'kind' => $h['kind'], 'data' => json_decode($h['data'], true)], all('SELECT * FROM history WHERE app_id = ? ORDER BY id DESC', [$a['id']])),
