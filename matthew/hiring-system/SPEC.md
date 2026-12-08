@@ -21,6 +21,12 @@ Plan it serves: [plan-for-brandon-2026-12-07.md](plan-for-brandon-2026-12-07.md)
   criminal-history question on the apply page and no auto-removal for it (plan decision 5, open).
 - Codes and keys only in `~/.ssh/` on the VM (`~/.ssh/hiring-codes.txt`); never printed, never in git.
 
+## AI: as little as possible (Cai, 7 Dec 2026)
+
+Cai doesn't want much AI in it. Phase 1 shows no AI anywhere: the resume read code stays behind its off setting and out of the screens.
+For later (logged, not built): AI writes and sends the **initial outreach** to new applicants, and later **automated replies** to applicants.
+Nothing else is AI-driven unless she asks.
+
 ## Where it lives
 
 - Code: `matthew/hiring-system/app/` (index.html, api/*.php, apply/index.php or apply/index.html + api).

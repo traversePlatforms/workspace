@@ -17,7 +17,7 @@ The new system replaces it. It brings in the working style of the recruiting too
    - and, in phase 3, from Facebook and Instagram lead forms
 
    Surge's existing candidates are imported from ADA.
-2. **One screen to process an application.** Name, phone, email, job and source come in filled. A duplicate check runs before saving. AI reads the resume (work history, distance to the office, skills). If the resume's email differs from the application's, both are shown, so messages go to the right address. Then Save, Remove with a reason, or Book.
+2. **One screen to process an application.** Name, phone, email, job and source come in filled. A duplicate check runs before saving. The resume shows beside it. If the resume's email differs from the application's, both are shown, so messages go to the right address. Then Save, Remove with a reason, or Book.
 3. **Call Hub for the callers.** It shows today's numbers down the side: calls, connected, voicemails left, booked, confirmed, showed, no-shows, hires. In the middle is who to call next, with click-to-call. Each call is logged in one tap (no answer, left message 1 or 2, booked, not interested), and the matching text and email go out on their own.
 4. **Interviews by round:** 1st, 2nd, training, then first day (brought on board). Each round has open times and a limit per slot. The system confirms, reminds, and marks showed or no-show, and the next round is booked from the same screen.
 5. **Texts and emails from templates,** one per step (left message 1, left message 2, booked, reminder, no-show, training confirmation). Merge fields cover the name, office, address, pay range and the next business day. Every text carries an opt-out.
@@ -35,7 +35,7 @@ Surge's own numbers in ADA for the 30 days to 11 November 2026: **383 appointmen
 |---|---|---|
 | 1 | Applications in (apply page, job-board emails, upload, ADA import), processing, Call Hub, interview rounds and calendar, emails, reports, Surge office as the first location | About 2 weeks from the go-ahead |
 | 2 | Texting: Surge's own registered number(s), automatic texts, two-way replies in the system | When the carriers approve the registration (each campaign is reviewed by hand) |
-| 3 | AI assistant that answers applicant texts and books interviews, Facebook lead forms straight into the queue, more locations | After phase 2 |
+| 3 | AI for the first outreach to new applicants, then automated replies to applicants; Facebook and Instagram lead forms straight into the queue; more locations | After phase 2 |
 
 ADA stays on until each phase is proven. Candidate records are exported from ADA and brought in before it's switched off.
 
