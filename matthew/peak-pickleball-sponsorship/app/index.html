@@ -762,8 +762,40 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .tgcol.tday.past{background-color:color-mix(in srgb,var(--chip) 60%,transparent)}.tgcol.tday.now{background-color:color-mix(in srgb,var(--acc) 5%,transparent)}
 .tsheet .tonetag{margin:0 0 10px;background:var(--t);color:var(--k);border-color:transparent}.tsheet .card{margin:0;border:0;padding:0;background:none}
 /* 7 Dec 2026: Home's To contact table, Leads' stage tiles and stage list (Sixfold's pipeline) */
-.homecol > .blk{margin-bottom:12px}
-.tctool{display:flex;gap:8px;margin:2px 0 8px}.tctool .search{flex:1;margin:0}
+.homecol > .blk,.homewide > .blk{margin-bottom:12px}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 18px;align-items:start}
+@media (min-width:1180px){.split:not(.open) .hgrid{grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)}}
+/* 7 Dec night: To contact divided (a header bar with search, filters, quick chips, a count; a sticky header row; shaded, ruled rows) */
+.tcbar{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;margin:2px 0 10px}
+.tctop{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.tctop .search{flex:1 1 240px;margin:0;min-width:0}
+.tccount{font-size:13px;color:var(--soft);white-space:nowrap}.tcclear{font-size:13px}.tcfbtn{display:none}.tcfn{margin-left:4px;font-size:11px;background:var(--acc);color:#fff;border-radius:999px;padding:0 6px}
+.tcchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tcchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 11px;font:600 12.5px var(--sans);cursor:pointer}
+.tcchip svg.i{width:13px;height:13px}.tcchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.tcfilters{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.tcfl{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--soft);font-weight:650;min-width:0}.tcfl select{min-width:140px;max-width:230px}
+.tcfl select,.tckind summary{height:34px;box-sizing:border-box;font-size:13.5px;margin:0}
+.tctick{display:inline-flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;padding-bottom:6px}
+.tckind{position:relative}.tckind summary{cursor:pointer;list-style:none;border:1px solid var(--line);border-radius:8px;padding:7px 26px 0 10px;min-width:170px;max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink);font-weight:500;background:var(--card)}
+.tckind summary::after{content:"▾";position:absolute;right:9px;top:6px;color:var(--soft)}.tckind summary::-webkit-details-marker{display:none}
+.tckl{position:absolute;z-index:40;top:calc(100% + 4px);left:0;width:280px;max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:6px}
+.tckl label{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;font-size:13px;color:var(--ink);font-weight:500;cursor:pointer}.tckl label:hover{background:var(--hover,rgba(127,127,127,.09))}.tckl label span{flex:1;min-width:0}.tckl small{color:var(--soft)}
+.tcscroll{max-height:min(72vh,980px);overflow:auto;border:1px solid var(--line);border-radius:12px}.blk .tw.tcscroll{padding:0}
+table.tct{border-collapse:separate;border-spacing:0}.tct thead th{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:2px solid var(--line);box-shadow:0 1px 0 var(--line)}
+.tct td{padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap}.tct th .tcs{padding:9px 10px}
+.tct tbody tr.tcr:nth-of-type(even){background:color-mix(in srgb,var(--ink) 4%,transparent)}.tct tbody tr.tcr:hover{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.tct td.tc-name{white-space:normal;min-width:180px}.tct td.tc-name b{margin-right:6px}.tct th:not(.tch-name):not(.tch-kind),.tct td:not(.tc-name):not(.tc-kind){width:1%}
+.tct td.tc-city{max-width:160px;overflow:hidden;text-overflow:ellipsis}.tct td.tc-seen{max-width:200px;overflow:hidden;text-overflow:ellipsis;font-size:12.5px;color:var(--soft)}
+.tckc{display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.tcheat{display:inline-block;font:700 11px var(--sans);padding:1px 7px;border-radius:999px;vertical-align:1px}.tcheat.hot{background:#dc2626;color:#fff}.tcheat.warm{background:#f59e0b;color:#1f1300}
+.tct td.n svg.i{width:13px;height:13px;color:var(--ok)}.tct .tcyes{position:absolute;left:-9999px}
+.tct tr.tcg th{position:static;text-align:left;background:color-mix(in srgb,var(--acc) 12%,var(--card));padding:7px 10px;font:700 12.5px var(--sans);color:var(--ink);border-bottom:1px solid var(--line)}.tct tr.tcg th b{margin-left:8px;font-size:11.5px;color:var(--soft)}
+@media (max-width:640px){.tcfbtn{display:inline-flex;align-items:center;gap:4px}.tcwrap:not(.fopen) .tcfilters{display:none}.tcfl,.tcfl select,.tckind summary{width:100%;max-width:none}.tcfilters>*{flex:1 1 100%}.tckl{width:100%}
+  .tcscroll{max-height:none;overflow:visible;border:0}.tct tbody tr.tcr:nth-of-type(even){background:color-mix(in srgb,var(--ink) 4%,var(--card))}
+  table.tct tr.tcr{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:9px 12px;margin:0 0 6px}table.tct tr.tcr td{display:inline-flex;align-items:center;gap:4px;width:auto!important;white-space:nowrap;font-size:12.5px;color:var(--soft)}
+  table.tct tr.tcr td.tc-name{flex:1 1 100%;display:block;white-space:normal;color:var(--ink)}table.tct tr.tcr td.nil{display:none}table.tct tr.tcr td::before{content:none!important}
+  table.tct tr.tcr td.tc-rank::before{content:"#"!important;color:var(--soft);font-size:12px}table.tct tr.tcr td.tc-seen::before{content:"Seen: "!important}
+  table.tct tr.tcg{border:0;padding:6px 2px 2px;margin:4px 0}table.tct tr.tcg th{display:block;background:none;padding:0;border:0}.tct .tcyes{position:static}}
 table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowrap}.tct th .tcs,.ptt th .tcs{all:unset;cursor:pointer;display:block;padding:8px 6px;font:700 12px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.03em}
 .tct th.n .tcs{text-align:right}.tct th .tcs:focus-visible,.ptt th .tcs:focus-visible{outline:2px solid var(--c,#17a9cd)}.tcarr{font-size:10px}
 .tct tbody tr,.ptt tbody tr{cursor:pointer}.tct tbody tr:hover,.ptt tbody tr:hover,.tct tr.on,.ptt tr.on{background:var(--hover,rgba(127,127,127,.09))}.tct td b,.ptt td b{font-weight:700}
@@ -1412,7 +1444,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   window.addEventListener('pagehide', foldFlush); document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') foldFlush(); });
   /* box: the tile; head: its head (stays shown); body: what folds away. key: what it is remembered by */
   function foldify(box, head, body, key, def) {
-    var open = foldGet(key), chev = el('span', 'chev');   /* def no longer counts (2 Dec): closed unless this person opened it */ chev.setAttribute('aria-hidden', 'true'); head.appendChild(chev);
+    var open = def === 'always' && FOLD[key] == null ? true : foldGet(key), chev = el('span', 'chev');   /* def no longer counts (2 Dec): closed unless this person opened it */ chev.setAttribute('aria-hidden', 'true'); head.appendChild(chev);
     box.classList.add('fold'); head.classList.add('fhead'); head.setAttribute('role', 'button'); head.tabIndex = 0; box.setAttribute('data-fold', key);
     var set = function (v, keep) { open = v; body.hidden = !v; box.classList.toggle('shut', !v); head.setAttribute('aria-expanded', String(v)); if (!keep) foldSet(key, v); };
     set(open, true);
@@ -1432,7 +1464,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     var body = el('div', 'tbody'); b.appendChild(h); b.appendChild(body);
     (o.rows || []).forEach(function (x) { body.appendChild(x); });
     if (o.rows && !o.rows.length && o.empty) body.appendChild(el('div', 'empty', o.empty));
-    foldify(b, h, body, (o.fk || 'tile') + '.' + S.world + '.' + o.key, o.open);
+    foldify(b, h, body, (o.fk || 'tile') + '.' + S.world + '.' + o.key, o.openDef ? 'always' : o.open);
     into.appendChild(b); return b;
   }
   function p5Strip(into, def) {
@@ -1520,49 +1552,135 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   /* Hot (the Hot and Warm local advertisers) and To contact: only the companies nobody owns (a company in someone's pipeline is never here) */
   var hotRecs = function () { return isX() ? [] : recs().filter(function (r) { return ownOpen(r.owner) && adHeat(r); }).sort(heatSort); };
   var freshRecs = function () { return recs().filter(function (r) { return ownOpen(r.owner) && r.stage === 'new' && r.list !== 'renew' && !(!isX() && adHeat(r)); }).sort(best); };
+  /* the To contact table (7 Dec night): every company nobody owns at To contact, the Hot and Warm local advertisers included (flagged, and
+     a Hot/Warm filter picks them out), best route first */
+  var tcRecs = function () { return recs().filter(function (r) { return ownOpen(r.owner) && r.stage === 'new' && r.list !== 'renew'; }).sort(best); };
   /* the area a company is in: the town on the expo list, else the town in its address, else how far */
-  var areaOf = function (r) {
-    if (r.town) return r.town; var a = String(r.addr || (r.scan && r.scan.ok && r.scan.addr) || ''), m = a.match(/,\s*([A-Za-z .'-]+),?\s+(CO|Colorado)\b/);
-    if (m) return m[1].trim(); var mi = milesOf(r); return mi != null ? mi + ' mi' : '';
-  };
   var seenOf = function (r) { var L = (r.seen || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); }); return L.length ? adName(L[0].type) + (L.length > 1 ? ' +' + (L.length - 1) : '') : ''; };
-  /* To contact as a table (7 Dec 2026, Matthew): a row a company; columns name, kind, area, where we saw them advertise, phone, email, rank;
-     a header sorts (again: the other way), a search, 25 a page. A row opens the card; a touch logged on it (or Take it) makes it yours, so it
-     leaves this table for your Leads. On a phone the rows stack. */
+  /* To contact as a table (7 Dec 2026, Matthew), divided and filtered (7 Dec night, Matthew: "There needs to be a better division of the
+     companies. there's no actual division"): a header bar (search; Kind, City, Distance, Has phone, Has email, Hot/Warm, Seen advertising;
+     the quick chips; Group by; Sort; "Showing N of M"; Clear filters), a sticky header row, shaded and ruled rows, City and Distance as
+     their own columns (Distance sorts by the number), chips for the kind and Hot/Warm, 25 a page. What a person picks is kept for them on
+     this device (localStorage peakdesk.tc.<world>.<name>). A row opens the card; a touch logged on it (or Take it) makes it yours, so it
+     leaves this table for your Leads. On a phone the filters fold behind a Filters button and the rows stack. */
   var TC_N = 25;
+  var cityOf = function (r) { if (r.town) return String(r.town).trim(); var a = String(r.addr || (r.scan && r.scan.ok && r.scan.addr) || ''), m = a.match(/,\s*([A-Za-z .'-]+),?\s+(CO|Colorado)\b/); return m ? m[1].trim() : ''; };
+  var kindOf = function (r) { return String((isX() ? r.cat : r.kind) || '').trim(); };
+  var TC0 = function () { return { q: '', s: 'rank', d: 1, p: 0, kinds: [], city: '', dist: '', phone: 0, email: 0, hot: 0, seen: 0, grp: 'none' }; };
+  var tcKey = function () { return 'peakdesk.tc.' + S.world + '.' + me(); };
+  function tcState() {
+    S.tc = S.tc || {}; var k = tcKey(); if (S.tc[k]) return S.tc[k];
+    var F = TC0(); try { var x = JSON.parse(localStorage.getItem(k) || 'null'); if (x && typeof x === 'object') Object.keys(F).forEach(function (f) { if (x[f] != null && typeof x[f] === typeof F[f] && (f !== 'kinds' || Array.isArray(x[f]))) F[f] = x[f]; }); } catch (e) {}
+    F.q = ''; return (S.tc[k] = F);
+  }
+  var tcSave = function (F) { try { var o = {}; Object.keys(TC0()).forEach(function (f) { if (f !== 'q') o[f] = F[f]; }); localStorage.setItem(tcKey(), JSON.stringify(o)); } catch (e) {} };
+  var tcActive = function (F) { return !!(F.q.trim() || F.kinds.length || F.city || F.dist || F.phone || F.email || F.hot || F.seen); };
   function toContactTable(into, L) {
-    S.tc = S.tc || {}; var key = S.world, F = S.tc[key] || (S.tc[key] = { q: '', s: 'rank', d: 1, p: 0 });
+    var F = tcState(), key = S.world, X = isX();
     var rank = {}; L.forEach(function (r, i) { rank[r.id] = i + 1; });   /* L comes best first: the route rank */
-    var X = isX(), COLS = [['name', 'Name'], ['kind', X ? 'Category' : 'Kind'], ['area', 'Area'], ['seen', 'Seen advertising'], ['phone', 'Phone'], ['email', 'Email'], ['rank', X ? 'Priority' : 'Rank']];
+    var COLS = [['name', 'Name'], ['kind', X ? 'Category' : 'Kind'], ['city', 'City'], ['dist', 'Distance'], ['seen', 'Seen advertising'], ['phone', 'Phone'], ['email', 'Email'], ['rank', X ? 'Priority' : 'Rank']];
     if (X) COLS = COLS.filter(function (c) { return c[0] !== 'seen'; });
-    var V = { name: function (r) { return r.name.toLowerCase(); }, kind: function (r) { return String((X ? r.cat : r.kind) || '~').toLowerCase(); }, area: function (r) { return (areaOf(r) || '~').toLowerCase(); },
-      seen: function (r) { return seenOf(r) ? '0' + seenOf(r).toLowerCase() : '1'; }, phone: function (r) { return hasPhone(r) ? 0 : 1; }, email: function (r) { return hasMail(r) ? 0 : 1; }, rank: function (r) { return X ? (r.pri || 9) * 10000 + rank[r.id] : rank[r.id]; } };
-    var wrap = el('div', 'tcwrap'); wrap.setAttribute('data-tc', key); into.appendChild(wrap);
-    var tool = el('div', 'tctool'), q = el('input', 'search tcq'); q.type = 'search'; q.placeholder = 'Search these ' + L.length; q.setAttribute('aria-label', 'Search To contact'); q.value = F.q; tool.appendChild(q); wrap.appendChild(tool);
+    var NUM = { dist: 1, phone: 1, email: 1, rank: 1 };
+    var V = { name: function (r) { return r.name.toLowerCase(); }, kind: function (r) { return (kindOf(r) || '~').toLowerCase(); }, city: function (r) { return (cityOf(r) || '~').toLowerCase(); },
+      dist: function (r) { var m = milesOf(r); return m == null ? 1e9 : +m; }, seen: function (r) { return seenOf(r) ? '0' + seenOf(r).toLowerCase() : '1'; },
+      phone: function (r) { return hasPhone(r) ? 0 : 1; }, email: function (r) { return hasMail(r) ? 0 : 1; }, rank: function (r) { return X ? (r.pri || 9) * 10000 + rank[r.id] : rank[r.id]; } };
+    var wrap = el('div', 'tcwrap' + (F.fo ? ' fopen' : '')); wrap.setAttribute('data-tc', key); into.appendChild(wrap);
+    var redo = function (keepFocus) { F.p = keepFocus === 'page' ? F.p : 0; tcSave(F); var p = wrap.parentNode, nx = wrap.nextSibling, ae = document.activeElement, fk = ae && wrap.contains(ae) ? ae.getAttribute('data-tcf') : null, pos = fk === 'q' ? ae.selectionStart : null;
+      wrap.remove(); var n = toContactTable(el('div'), L); p.insertBefore(n, nx);
+      if (fk) { var ne = n.querySelector('[data-tcf="' + fk + '"]'); if (ne) { ne.focus(); if (pos != null) try { ne.setSelectionRange(pos, pos); } catch (e) {} } } };
+    /* the header bar */
+    var bar = el('div', 'tcbar'), top = el('div', 'tctop');
+    var q = el('input', 'search tcq'); q.type = 'search'; q.placeholder = 'Search name, kind, city, people'; q.setAttribute('aria-label', 'Search To contact'); q.setAttribute('data-tcf', 'q'); q.value = F.q; top.appendChild(q);
+    var fb = el('button', 'btn ghost small tcfbtn'); fb.type = 'button'; fb.setAttribute('data-tcf', 'fbtn'); fb.setAttribute('aria-expanded', String(!!F.fo)); fb.appendChild(ic('list')); fb.appendChild(document.createTextNode(' Filters'));
+    var nAct = F.kinds.length + (F.city ? 1 : 0) + (F.dist ? 1 : 0) + F.phone + F.email + F.hot + F.seen; if (nAct) fb.appendChild(el('b', 'tcfn', String(nAct)));
+    fb.addEventListener('click', function () { F.fo = !F.fo; wrap.classList.toggle('fopen', !!F.fo); fb.setAttribute('aria-expanded', String(!!F.fo)); }); top.appendChild(fb);
+    var cnt = el('span', 'tccount'); top.appendChild(cnt);
+    var clr = el('button', 'lnk tcclear', 'Clear filters'); clr.type = 'button'; clr.setAttribute('data-tcf', 'clear'); clr.hidden = !tcActive(F);
+    clr.addEventListener('click', function () { var s0 = F.s, d0 = F.d, g0 = F.grp; Object.assign(F, TC0(), { s: s0, d: d0, grp: g0, fo: F.fo }); redo(); }); top.appendChild(clr);
+    bar.appendChild(top);
+    /* the quick chips (toggles) */
+    var chips = el('div', 'tcchips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Quick filters');
+    var CH = [['phone', 'Has phone', 'ph'], ['email', 'Has email', 'mail']].concat(X ? [] : [['hot', 'Hot or Warm', 'star'], ['seen', 'Seen advertising', 'flag']]).concat([['near', 'Within 10 mi', 'target']]);
+    CH.forEach(function (c) {
+      var on = c[0] === 'near' ? F.dist === '10' : !!F[c[0]], b = el('button', 'tcchip' + (on ? ' on' : '')); b.type = 'button'; b.setAttribute('data-chip', c[0]); b.setAttribute('aria-pressed', String(on)); b.setAttribute('data-tcf', 'chip-' + c[0]);
+      b.appendChild(ic(c[2])); b.appendChild(document.createTextNode(c[1]));
+      b.addEventListener('click', function () { if (c[0] === 'near') F.dist = F.dist === '10' ? '' : '10'; else F[c[0]] = F[c[0]] ? 0 : 1; redo(); });
+      chips.appendChild(b);
+    });
+    bar.appendChild(chips);
+    /* the full filters (behind Filters on a phone) */
+    var fl = el('div', 'tcfilters');
+    var fld = function (lab, node) { var w = el('label', 'tcfl'); w.appendChild(el('span', null, lab)); w.appendChild(node); fl.appendChild(w); return node; };
+    var kinds = {}; L.forEach(function (r) { var k = kindOf(r) || '(no kind)'; kinds[k] = (kinds[k] || 0) + 1; });
+    var kd = el('details', 'tckind'); kd.setAttribute('data-tcf', 'kinds'); if (F.ko) kd.open = true; kd.addEventListener('toggle', function () { F.ko = kd.open; });
+    var ks = el('summary', null, F.kinds.length ? (F.kinds.length === 1 ? F.kinds[0] : F.kinds.length + ' picked') : 'Any'); kd.appendChild(ks);
+    var kl = el('div', 'tckl');
+    Object.keys(kinds).sort(function (a, b) { return kinds[b] - kinds[a] || a.localeCompare(b); }).forEach(function (k) {
+      var lb = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.value = k; cb.checked = F.kinds.indexOf(k) >= 0; cb.setAttribute('data-kind', k);
+      cb.addEventListener('change', function () { F.kinds = F.kinds.filter(function (x) { return x !== k; }); if (cb.checked) F.kinds.push(k); F.ko = true; redo(); });
+      lb.appendChild(cb); lb.appendChild(el('span', null, k)); lb.appendChild(el('small', null, String(kinds[k]))); kl.appendChild(lb);
+    });
+    kd.appendChild(kl); var kw = el('div', 'tcfl'); kw.appendChild(el('span', null, X ? 'Category' : 'Kind')); kw.appendChild(kd); fl.appendChild(kw);
+    var cities = {}; L.forEach(function (r) { var c = cityOf(r); if (c) cities[c] = (cities[c] || 0) + 1; });
+    var cs = el('select', 'tccity'); cs.setAttribute('data-tcf', 'city'); cs.setAttribute('aria-label', 'City'); var c0 = el('option', null, 'Any'); c0.value = ''; cs.appendChild(c0);
+    Object.keys(cities).sort(function (a, b) { return a.localeCompare(b); }).forEach(function (c) { var o = el('option', null, c + ' (' + cities[c] + ')'); o.value = c; cs.appendChild(o); });
+    if (F.city && !cities[F.city]) { var oc = el('option', null, F.city + ' (0)'); oc.value = F.city; cs.appendChild(oc); }
+    cs.value = F.city; cs.addEventListener('change', function () { F.city = cs.value; redo(); }); fld('City', cs);
+    var ds = el('select', 'tcdist'); ds.setAttribute('data-tcf', 'dist'); ds.setAttribute('aria-label', 'Distance'); [['', 'Any distance'], ['5', 'Within 5 mi'], ['10', 'Within 10 mi'], ['25', 'Within 25 mi']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; ds.appendChild(o); });
+    ds.value = F.dist; ds.addEventListener('change', function () { F.dist = ds.value; redo(); }); fld('Distance', ds);
+    var gs = el('select', 'tcgrp'); gs.setAttribute('data-tcf', 'grp'); gs.setAttribute('aria-label', 'Group by'); [['none', 'None'], ['kind', X ? 'Category' : 'Kind'], ['city', 'City']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; gs.appendChild(o); });
+    gs.value = F.grp; gs.addEventListener('change', function () { F.grp = gs.value; redo(); }); fld('Group by', gs);
+    var ss = el('select', 'tcsort'); ss.setAttribute('data-tcf', 'sort'); ss.setAttribute('aria-label', 'Sort');
+    COLS.forEach(function (c) { [[1, NUM[c[0]] && c[0] !== 'rank' ? (c[0] === 'dist' ? 'nearest first' : 'yes first') : c[0] === 'rank' ? 'best first' : 'A to Z'], [-1, NUM[c[0]] && c[0] !== 'rank' ? (c[0] === 'dist' ? 'farthest first' : 'no first') : c[0] === 'rank' ? 'last first' : 'Z to A']].forEach(function (d) { var o = el('option', null, c[1] + ': ' + d[1]); o.value = c[0] + ':' + d[0]; ss.appendChild(o); }); });
+    ss.value = F.s + ':' + F.d; ss.addEventListener('change', function () { var v = ss.value.split(':'); F.s = v[0]; F.d = +v[1]; redo(); }); fld('Sort', ss);
+    bar.appendChild(fl); wrap.appendChild(bar);
+    /* the rows that match */
+    var t = F.q.trim().toLowerCase(), max = F.dist ? +F.dist : 0;
+    var M = L.filter(function (r) {
+      if (t && hay(r).indexOf(t) < 0 && cityOf(r).toLowerCase().indexOf(t) < 0) return false;
+      if (F.kinds.length && F.kinds.indexOf(kindOf(r) || '(no kind)') < 0) return false;
+      if (F.city && cityOf(r) !== F.city) return false;
+      if (max) { var mi = milesOf(r); if (mi == null || +mi > max) return false; }
+      if (F.phone && !hasPhone(r)) return false; if (F.email && !hasMail(r)) return false;
+      if (F.hot && !adHeat(r)) return false; if (F.seen && !(r.seen || []).length) return false;
+      return true;
+    });
+    var f = V[F.s] || V.rank, gk = F.grp === 'kind' ? function (r) { return kindOf(r) || '(none)'; } : F.grp === 'city' ? function (r) { return cityOf(r) || '(no city)'; } : null;
+    var gn = {}; if (gk) M.forEach(function (r) { var g = gk(r); gn[g] = (gn[g] || 0) + 1; });
+    M.sort(function (a, b) { if (gk) { var ga = gk(a), gb = gk(b); if (ga !== gb) { var na = /^\(no/.test(ga) ? 1 : 0, nb = /^\(no/.test(gb) ? 1 : 0; return na - nb || gn[gb] - gn[ga] || ga.localeCompare(gb); } } var x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * F.d || rank[a.id] - rank[b.id]; });
+    cnt.textContent = 'Showing ' + M.length + ' of ' + L.length; cnt.setAttribute('data-shown', String(M.length)); cnt.setAttribute('data-total', String(L.length));
+    /* the table */
     var tb = el('table', 'tb tct'), hr = el('tr'), body = el('tbody'), th = el('thead'); th.appendChild(hr); tb.appendChild(th); tb.appendChild(body);
-    COLS.forEach(function (c) { var h = el('th', c[0] === 'phone' || c[0] === 'email' || c[0] === 'rank' ? 'n' : null), b = el('button', 'tcs', c[1]); b.type = 'button'; b.setAttribute('data-sort', c[0]);
+    COLS.forEach(function (c) { var h = el('th', 'tch-' + c[0] + (NUM[c[0]] ? ' n' : '')), b = el('button', 'tcs', c[1]); b.type = 'button'; b.setAttribute('data-sort', c[0]);
       h.setAttribute('aria-sort', F.s === c[0] ? (F.d > 0 ? 'ascending' : 'descending') : 'none'); if (F.s === c[0]) b.appendChild(el('span', 'tcarr', F.d > 0 ? ' ▲' : ' ▼'));
-      b.addEventListener('click', function () { if (F.s === c[0]) F.d = -F.d; else { F.s = c[0]; F.d = 1; } F.p = 0; repaint(); }); h.appendChild(b); hr.appendChild(h); });
-    var tw = el('div', 'tw'); tw.appendChild(tb); wrap.appendChild(tw);
-    var pager = el('div', 'tcpage'); wrap.appendChild(pager);
-    function repaint() { var p = wrap.parentNode, nx = wrap.nextSibling; wrap.remove(); var n = toContactTable(el('div'), L); p.insertBefore(n, nx); }
-    var t = F.q.trim().toLowerCase(), M = L.filter(function (r) { return !t || hay(r).indexOf(t) >= 0 || (areaOf(r) || '').toLowerCase().indexOf(t) >= 0; });
-    var f = V[F.s] || V.rank; M.sort(function (a, b) { var x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * F.d || rank[a.id] - rank[b.id]; });
+      b.addEventListener('click', function () { if (F.s === c[0]) F.d = -F.d; else { F.s = c[0]; F.d = 1; } redo(); }); h.appendChild(b); hr.appendChild(h); });
+    var tw = el('div', 'tw tcscroll'); tw.appendChild(tb); wrap.appendChild(tw);
     var pages = Math.max(1, Math.ceil(M.length / TC_N)); if (F.p >= pages) F.p = pages - 1;
+    var lastG = null;
     M.slice(F.p * TC_N, F.p * TC_N + TC_N).forEach(function (r) {
+      if (gk) { var g = gk(r); if (g !== lastG) { lastG = g; var gr = el('tr', 'tcg'), gd = el('th'); gd.colSpan = COLS.length; gd.setAttribute('scope', 'colgroup'); gd.appendChild(el('span', null, g)); gd.appendChild(el('b', null, String(gn[g]))); gr.setAttribute('data-group', g); gr.appendChild(gd); body.appendChild(gr); } }
       var tr = el('tr', 'tcr' + (S.sel === r.id ? ' on' : '')); tr.setAttribute('data-id', r.id); tr.tabIndex = 0; tr.setAttribute('role', 'button');
       COLS.forEach(function (c) {
-        var v = c[0] === 'name' ? r.name : c[0] === 'kind' ? (X ? r.cat : r.kind) || '' : c[0] === 'area' ? areaOf(r) : c[0] === 'seen' ? seenOf(r) : c[0] === 'phone' ? (hasPhone(r) ? '☎ Yes' : 'No') : c[0] === 'email' ? (hasMail(r) ? '✉ Yes' : 'No') : String(X ? r.pri : rank[r.id]);
-        var td = el('td', (c[0] === 'phone' || c[0] === 'email' || c[0] === 'rank' ? 'n ' : '') + 'tc-' + c[0], v || '–'); td.setAttribute('data-l', c[1]); if (c[0] === 'name') { td.textContent = ''; td.appendChild(el('b', null, r.name)); } tr.appendChild(td);
+        var td = el('td', 'tc-' + c[0] + (NUM[c[0]] ? ' n' : '')); td.setAttribute('data-l', c[1]); var k = c[0];
+        if (k === 'name') { td.appendChild(el('b', null, r.name)); var h = adHeat(r); if (h) { var hc = el('span', 'tcheat ' + h, h === 'hot' ? 'Hot' : 'Warm'); hc.title = h === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; td.appendChild(hc); } }
+        else if (k === 'kind') { var kv = kindOf(r); if (kv) { var kc = el('span', 'tckc', kv); kc.title = kv; td.appendChild(kc); } else td.textContent = '–'; }
+        else if (k === 'city') td.textContent = cityOf(r) || '–';
+        else if (k === 'dist') { var mi = milesOf(r); td.textContent = mi == null ? '–' : (Math.round(+mi * 10) / 10) + ' mi'; }
+        else if (k === 'seen') td.textContent = seenOf(r) || '–';
+        else if (k === 'phone') { if (hasPhone(r)) { td.appendChild(ic('ph')); td.title = 'Has a phone'; td.appendChild(el('span', 'tcyes', 'Phone')); } else td.textContent = '–'; }
+        else if (k === 'email') { if (hasMail(r)) { td.appendChild(ic('mail')); td.title = 'Has an email'; td.appendChild(el('span', 'tcyes', 'Email')); } else td.textContent = '–'; }
+        else td.textContent = String(X ? r.pri : rank[r.id]);
+        if (td.textContent === '–') td.classList.add('nil'); tr.appendChild(td);
       });
       var open = function () { if (!S.sel) S.listY = window.scrollY; S.sel = r.id; draw(); };
       tr.addEventListener('click', open); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') open(); });
       body.appendChild(tr);
     });
-    if (!M.length) { var er = el('tr'), ed = el('td', 'empty', t ? 'Nobody here matches “' + F.q.trim() + '”.' : 'Everyone has been taken or reached.'); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
-    pager.appendChild(el('span', 'tcn', M.length ? (F.p * TC_N + 1) + '–' + Math.min(M.length, F.p * TC_N + TC_N) + ' of ' + M.length : '0 of ' + L.length));
-    [['prev', '‹ Previous', F.p > 0, -1], ['next', 'Next ›', F.p < pages - 1, 1]].forEach(function (x) { var b = el('button', 'btn ghost small', x[1]); b.type = 'button'; b.setAttribute('data-page', x[0]); b.disabled = !x[2]; b.addEventListener('click', function () { F.p += x[3]; repaint(); }); pager.appendChild(b); });
-    q.addEventListener('input', function () { F.q = q.value; F.p = 0; var pos = q.selectionStart; repaint(); var nq = into.querySelector('.tcq') || document.querySelector('[data-tc="' + key + '"] .tcq'); if (nq) { nq.focus(); try { nq.setSelectionRange(pos, pos); } catch (e) {} } });
+    if (!M.length) { var er = el('tr'), ed = el('td', 'empty', tcActive(F) ? 'Nobody here matches these filters.' : 'Everyone has been taken or reached.'); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
+    var pager = el('div', 'tcpage'); wrap.appendChild(pager);
+    pager.appendChild(el('span', 'tcn', M.length ? (F.p * TC_N + 1) + '–' + Math.min(M.length, F.p * TC_N + TC_N) + ' of ' + M.length : '0 of ' + M.length));
+    [['prev', '‹ Previous', F.p > 0, -1], ['next', 'Next ›', F.p < pages - 1, 1]].forEach(function (x) { var b = el('button', 'btn ghost small', x[1]); b.type = 'button'; b.setAttribute('data-page', x[0]); b.disabled = !x[2]; b.addEventListener('click', function () { F.p += x[3]; redo('page'); var w = document.querySelector('[data-tc="' + key + '"]'); if (w) w.scrollIntoView({ block: 'start' }); }); pager.appendChild(b); });
+    q.addEventListener('input', function () { F.q = q.value; redo(); });
     return wrap;
   }
   function drawToday() {
@@ -1573,7 +1691,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       var R = mineRecs(), due = R.filter(isDue).sort(function (a, b) { return a.next.date.localeCompare(b.next.date) || best(a, b); });
       var late = due.filter(function (r) { return r.next.date < today(); }).length;
       var wait = R.filter(function (r) { return r.stage === WAIT(); }).sort(function (a, b) { return a.stageAt - b.stageAt; });
-      var hot = hotRecs(), fresh = freshRecs();
+      var hot = hotRecs(), tcl = tcRecs();
       var ids = {}; R.forEach(function (r) { ids[r.id] = 1; });
       var tours = upTours().filter(function (t) { return ids[t.lead] && rec(t.lead); });
       var mt = PER().T[me()] || {}, wkN = (mt.calls || 0) + (mt.emails || 0) + (mt.texts || 0) + (mt.other || 0);
@@ -1585,7 +1703,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
         [tours.length, 'Tours coming up', nt ? 'next ' + fmtDay(nt.date) + ', ' + fmtTime(nt.time) : 'your tours coming up', 'amber', 'tours', 'cal'],
         [wait.length, isX() ? 'Quotes out' : 'Proposals out', wv ? money(wv) + (isX() ? ' waiting' : ' a year waiting') : isX() ? 'your quotes waiting' : 'your proposals waiting', 'pink', 'wait', 'doc']]
         .concat(isX() ? [] : [[hot.length, 'Hot', 'local advertisers nobody owns', 'red', 'hot', 'star']])
-        .concat([[fresh.length, 'To contact', 'nobody owns them yet', isX() ? 'orange' : 'cyan', 'fresh', 'target'], [wkN, PER().label, 'your touches logged', 'green', 'week', 'chart']]).forEach(function (x) {
+        .concat([[tcl.length, 'To contact', 'nobody owns them yet', isX() ? 'orange' : 'cyan', 'fresh', 'target'], [wkN, PER().label, 'your touches logged', 'green', 'week', 'chart']]).forEach(function (x) {
         var c = el('button', 'kpi h-' + x[3] + (x[4] === 'due' && late ? ' hot' : '')); c.type = 'button'; c.setAttribute('data-k', x[4]); c.title = x[1] + ': ' + x[2];
         var kl = el('span', 'kl'); kl.appendChild(ic(x[5])); kl.appendChild(document.createTextNode(x[1])); c.appendChild(kl);
         c.appendChild(el('b', null, String(x[0]))); c.appendChild(el('span', null, x[2]));
@@ -1597,7 +1715,15 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
         var other = isX() ? 'sponsor' : 'expo', sw = S.world; S.world = other; var od = mineRecs().filter(isDue).length; S.world = sw;
         if (od) { var xl = el('p', 'xlink'); xl.appendChild(document.createTextNode((other === 'expo' ? 'Expo leads' : 'Sponsors') + ': ' + plural(od, 'follow-up') + ' of yours due too. ')); var xb = el('button', 'lnk', 'Open ›'); xb.type = 'button'; xb.addEventListener('click', function () { S.world = other; S.sel = null; remember(); bar(); draw(); }); xl.appendChild(xb); left.appendChild(xl); }
       }
-      var colA = el('div', 'homecol'); colA.style.minWidth = '0'; left.appendChild(colA);
+      /* 7 Dec night (Matthew: "put the by person numbers back on home"): two columns again, your own tiles on the left and the team's
+         "<period> by person" (and the admin's email numbers) on the right; To contact runs the full width under both */
+      var hg = el('div', 'hgrid'), colA = el('div', 'homecol'), colB = el('div', 'homecol homeside'); colA.style.minWidth = colB.style.minWidth = '0'; hg.appendChild(colA); hg.appendChild(colB); left.appendChild(hg);
+      var P = PER(), wkT = 0; Object.keys(P.T || {}).forEach(function (n) { if (n !== 'Claude Check') { var a = P.T[n]; wkT += (a.calls || 0) + (a.emails || 0) + (a.texts || 0) + (a.other || 0); } });
+      var wb = tile(colB, { key: 'week', hue: 'green', icon: 'chart', title: P.label + ' by person', n: wkT || null, note: 'from ' + fmtDay(P.from) + ', touches by kind', extra: perSwitch() });
+      weekBars(wb._body, P.T); var twk = el('div', 'tw'); twk.appendChild(teamTable(P.T, true)); wb._body.appendChild(twk);
+      var MN = isAdmin() ? mailNums() : null; if (MN) { var mb = tile(colB,   /* 25 Nov (Matthew): the email numbers are for the admin only */ { key: 'mail', hue: 'cyan', icon: 'mail', title: P.label + ': emails', n: MN.sent || null, note: 'sent from ' + fmtDay(P.from) + ', and what happened to them' });
+        var mtw = el('div', 'tw'); mtw.appendChild(mailTable(MN)); mb._body.appendChild(mtw);
+        mb._body.appendChild(el('div', 'mnote', 'Opens are rough: Apple Mail opens every email it receives, Outlook often blocks the image. Clicks are the reliable number.')); }
       tile(colA, { key: 'due', hue: 'red', icon: 'clock', title: 'Follow-ups due', n: due.length || null, note: due.length ? (late ? late + ' late, late ones first' : 'due today') : '', open: !!late, rows: due.map(function (r) { return rowFor(r, { extra: (r.next.date < today() ? 'Late: ' : 'Today: ') + (r.next.what || 'follow up') + ' · ' + lastLine(r) }); }), empty: 'Nothing due. A follow-up set on a call, email or text shows here on its day.' });
       /* booked from a booking link (2026-11-19): the host sees it here for three days; a general-link booking (no host) shows to admins */
       var LB = upTours().filter(function (t) { return t.src === 'link' && rec(t.lead) && (t.host === me() || (!t.host && S.data.me.role === 'admin')) && Date.now() / 1000 - (t.at || 0) < 3 * 86400; });
@@ -1610,8 +1736,10 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       if (!isX()) tile(colA, { key: 'hot', hue: 'red', icon: 'star', title: 'Hot', n: hot.length || null, note: hot.length ? 'local advertisers nobody owns: Hot first, then Warm' : '', rows: hot.map(function (r) {
         return rowFor(r, { extra: (adHeat(r) === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place') + ' · ' + (r.seen || []).slice().sort(function (a, c) { return c.date.localeCompare(a.date); }).slice(0, 2).map(adLine).join(' · ') });
       }), empty: 'No local advertisers waiting. Hot: sponsors something local, seen in 2+ places, or in the last 7 days; Warm: seen in one place.' });
-      var ft = tile(colA, { key: 'fresh', hue: isX() ? 'orange' : 'cyan', icon: 'target', title: 'To contact', n: fresh.length || null, note: fresh.length ? 'nobody owns them yet · best ' + (isX() ? 'priority' : 'route') + ' first' : '', cls: 'tctile' });
-      if (fresh.length) toContactTable(ft._body, fresh); else ft._body.appendChild(el('div', 'empty', 'Everyone has been taken or reached.'));
+      /* 7 Dec night: To contact opens by itself (Matthew: not folded closed) under its own key, full width; closing it is remembered */
+      var cw = el('div', 'homewide'); left.appendChild(cw);
+      var ft = tile(cw, { key: 'fresh', fk: 'tc', openDef: true, hue: isX() ? 'orange' : 'cyan', icon: 'target', title: 'To contact', n: tcl.length || null, note: tcl.length ? 'nobody owns them yet' : '', cls: 'tctile' });
+      if (tcl.length) toContactTable(ft._body, tcl); else ft._body.appendChild(el('div', 'empty', 'Everyone has been taken or reached.'));
     });
   }
   /* each person's touches this week as one bar, a colour a kind (the mockup's "This week by person") */
