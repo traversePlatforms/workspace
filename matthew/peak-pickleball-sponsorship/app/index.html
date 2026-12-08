@@ -790,32 +790,49 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .tckl{position:absolute;z-index:40;top:calc(100% + 4px);left:0;width:280px;max-height:320px;overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2);padding:6px}
 .tckl label{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:6px;font-size:13px;color:var(--ink);font-weight:500;cursor:pointer}.tckl label:hover{background:var(--hover,rgba(127,127,127,.09))}.tckl label span{flex:1;min-width:0}.tckl small{color:var(--soft)}
 .tcscroll{max-height:min(72vh,980px);overflow:auto;border:1px solid var(--line);border-radius:12px}.blk .tw.tcscroll{padding:0}
-/* 8 Dec (Matthew: "the companies in the To contact table don't feel divided"): each company its own card: a border, rounded corners, a gap
-   between them, the card a shade lighter than what it sits on; line 1 the name in bold, Hot or Warm and the kind; line 2 smaller and muted:
-   distance · city · where seen advertising; on the right the phone and email marks and the rank. Hot and Warm carry a coloured bar on the
-   left. The column headers are a small Sort row above the cards; Group by headings are section headings. */
+/* 8 Dec (Matthew: "the companies in the To contact table don't feel divided"): each company its own box. 8 Dec .2 (Matthew: "why did the
+   rows disappear in the columns?"): the columns are back. A header row of column names (click one to sort, again to turn it round), then a
+   box a company, each value in the same column as its name: one CSS grid template (--tccols) for the header and every box, so they line
+   up exactly. Each box keeps the border, the rounded corners, the gap and the lighter background; Hot and Warm keep their bar on the left.
+   On a phone it falls back to the two-line card (name, Hot or Warm, kind; then distance · city · seen; phone, email and rank at the right).
+   Group by headings are section headings. */
 .tcscroll{max-height:min(72vh,980px);overflow:auto;border-radius:12px;background:var(--bg);padding:0 10px 10px}.blk .tw.tcscroll{padding:0 10px 10px}
-table.tct{display:block;border:0;width:100%;font-size:13.5px}.tct thead{display:block;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 6px}
-.tct thead tr{display:flex;flex-wrap:wrap;align-items:center;gap:4px}.tct thead tr::before{content:"Sort";font:700 11.5px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
-.tct thead th{display:block;padding:0;border:0}.tct th .tcs{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;padding:3px 10px;border-radius:999px;border:1px solid var(--line);font:600 12px var(--sans);color:var(--soft);background:var(--card)}
-.tct th[aria-sort="ascending"] .tcs,.tct th[aria-sort="descending"] .tcs{color:var(--ink);border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,var(--card))}.tct th .tcs:focus-visible{outline:2px solid var(--acc)}.tcarr{font-size:9px}
+table.tct{display:block;border:0;width:100%;font-size:13.5px;--tccols:minmax(0,2.3fr) minmax(0,1.35fr) minmax(0,1fr) 78px minmax(0,1.25fr) 54px 54px 58px}
+table.tct.tcx{--tccols:minmax(0,2.4fr) minmax(0,1.5fr) minmax(0,1.1fr) 82px 58px 58px 68px}
+.tct thead{display:block;position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0 6px}
+.tct thead tr,.tct tr.tcr{display:grid;grid-template-columns:var(--tccols);align-items:center;column-gap:12px;padding:0 14px;border:1px solid transparent;border-left-width:4px}
+.tct thead th{display:block;padding:0;border:0;background:none;min-width:0}.tct thead th.n{text-align:right}.tct thead th.tch-phone,.tct thead th.tch-email{text-align:center}
+.tct th .tcs{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;padding:4px 0;font:700 11.5px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.tct th[aria-sort="ascending"] .tcs,.tct th[aria-sort="descending"] .tcs{color:var(--ink)}.tct th .tcs:hover{color:var(--ink)}.tct th .tcs:focus-visible{outline:2px solid var(--acc);border-radius:4px}.tcarr{font-size:9px;color:inherit}
 .tct tbody{display:flex;flex-direction:column;gap:8px}
-.tct tr.tcr{display:grid;grid-template-columns:minmax(0,1fr) auto auto auto;align-items:center;column-gap:14px;padding:12px 16px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.tct tr.tcr{padding:12px 14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.12)}
 .tct tr.tcr:hover,.tct tr.tcr:focus-visible{border-color:color-mix(in srgb,var(--acc) 55%,var(--line));box-shadow:0 2px 8px rgba(0,0,0,.18);outline:0}.tct tr.tcr.on{border-color:var(--acc)}
 .tct tr.tcr.heat-hot{border-left-color:#dc2626}.tct tr.tcr.heat-warm{border-left-color:#f59e0b}
-.tct td{display:block;border:0;padding:0}.tct td.tc-main{min-width:0}
-.tcl1{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}.tcl1 b{font-size:15px;font-weight:750;color:var(--ink)}
-.tcl2{margin-top:3px;font-size:12.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tcl2 .tcsep{margin:0 6px}
-.tct td.tc-phone,.tct td.tc-email{width:22px;text-align:center;color:var(--ok)}.tct td.tc-phone svg.i,.tct td.tc-email svg.i{width:16px;height:16px}.tct td.nil{color:var(--soft)}
-.tct td.tc-rank{min-width:34px;text-align:right;font:700 13px var(--sans);color:var(--soft)}.tct td.tc-rank::before{content:"#"}
-.tct .tcyes{position:absolute;left:-9999px}
+.tct td{display:block;border:0;padding:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tct td.tc-name{display:flex;align-items:center;gap:6px 8px;white-space:normal}.tct td.tc-name b{font-size:15px;font-weight:750;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}.tct td.tc-name .tcheat{flex:none}
+.tct td.tc-city,.tct td.tc-seen{color:var(--ink)}.tct td.tc-dist{text-align:right;font-variant-numeric:tabular-nums}.tct td.blank{color:var(--soft)}
+.tct td.tc-phone,.tct td.tc-email{text-align:center;color:var(--ok)}.tct td.tc-phone svg.i,.tct td.tc-email svg.i{width:16px;height:16px}.tct td.nil{color:var(--soft)}
+.tct td.tc-rank{text-align:right;font:700 13px var(--sans);color:var(--soft)}.tct td.tc-rank::before{content:"#"}
+.tct .tcyes{position:absolute;left:-9999px}.tct .tcbrk{display:none}
 .tct tr.tcg{display:flex;align-items:baseline;gap:8px;margin:14px 2px 0;padding:0 0 6px;border-bottom:2px solid color-mix(in srgb,var(--acc) 45%,var(--line))}.tct tr.tcg:first-child{margin-top:4px}
 .tct tr.tcg th{display:block;padding:0;border:0;background:none;text-align:left;font:800 15px var(--disp,var(--sans));color:var(--ink)}.tct tr.tcg th b{margin-left:8px;font:700 12px var(--sans);color:var(--soft);background:color-mix(in srgb,var(--ink) 9%,transparent);border-radius:999px;padding:1px 8px}
-.tct tr.tcempty{display:block}.tct tr.tcempty td{padding:16px;text-align:center}
-.tckc{display:inline-block;max-width:190px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink)}
+.tct tr.tcempty{display:block}.tct tr.tcempty td{padding:16px;text-align:center;white-space:normal}
+.tckc{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);box-sizing:border-box}
 .tcheat{display:inline-block;font:700 11px var(--sans);padding:1px 7px;border-radius:999px;vertical-align:1px}.tcheat.hot{background:#dc2626;color:#fff}.tcheat.warm{background:#f59e0b;color:#1f1300}
 @media (max-width:640px){.tcfbtn{display:inline-flex;align-items:center;gap:4px}.tcwrap:not(.fopen) .tcfilters{display:none}.tcfl,.tcfl select,.tckind summary{width:100%;max-width:none}.tcfilters>*{flex:1 1 100%}.tckl{width:100%}
-  .tcscroll{max-height:none;overflow:visible;padding:0 6px 6px}.tct tr.tcr{column-gap:10px;padding:11px 12px}.tcl2{white-space:normal}.tct td.tc-phone,.tct td.tc-email{width:18px}}
+  .tcscroll{max-height:none;overflow:visible;padding:0 6px 6px}
+  /* the phone: the two-line card of 8 Dec .1. Line 1 the name, Hot or Warm and the kind, the phone, email and rank at the right; line 2 the
+     distance, city and seen advertising, small and muted, with dots between; the header row becomes the sort chips */
+  .tct thead tr{display:flex;flex-wrap:wrap;gap:4px;padding:0;border:0}.tct thead tr::before{content:"Sort";font:700 11.5px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin-right:4px;align-self:center}
+  .tct th .tcs{padding:3px 10px;border-radius:999px;border:1px solid var(--line);background:var(--card);text-transform:none;letter-spacing:0;font-size:12px}
+  .tct th[aria-sort="ascending"] .tcs,.tct th[aria-sort="descending"] .tcs{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 16%,var(--card))}
+  .tct tr.tcr{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:3px;padding:11px 12px}
+  .tct td.tc-name{order:1;flex:1 1 0;min-width:0}.tct td.tc-kind{order:2;flex:0 1 auto;max-width:36%}.tct td.tc-phone{order:3;width:18px;flex:none}.tct td.tc-email{order:4;width:18px;flex:none}.tct td.tc-rank{order:5;flex:none;min-width:30px}
+  .tct .tcbrk{display:block;order:6;flex-basis:100%;height:0}
+  .tct td.tc-dist,.tct td.tc-city,.tct td.tc-seen{order:7;flex:none;max-width:100%;font-size:12.5px;color:var(--soft);text-align:left}.tct td.tc-city{order:8}.tct td.tc-seen{order:9;flex:1 1 0;min-width:0}
+  .tct td.tc-dist.blank,.tct td.tc-city.blank,.tct td.tc-seen.blank{display:none}
+  .tct td.tc-city:not(.blank)::before,.tct td.tc-seen:not(.blank)::before{content:"· ";color:var(--soft)}.tct tr.tcr:has(.tc-dist.blank) td.tc-city::before,.tct tr.tcr:has(.tc-dist.blank):has(.tc-city.blank) td.tc-seen::before{content:""}
+  .tct td.tc-kind.blank{display:none}}
 table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all:unset;cursor:pointer;display:block;padding:8px 6px;font:700 12px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.03em}
 .ptt th .tcs:focus-visible{outline:2px solid var(--c,#17a9cd)}.tcarr{font-size:10px}
 .ptt tbody tr{cursor:pointer}.ptt tbody tr:hover,.ptt tr.on{background:var(--hover,rgba(127,127,127,.09))}.ptt td b{font-weight:700}
@@ -874,6 +891,13 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 .incompose .cmphint{padding:4px 16px;font-size:12.5px;color:var(--soft)}.incompose .cmphint:empty{display:none}.incompose .cmpcard.on{color:var(--ink);font-weight:650}
 .cmpq{margin:8px 16px;padding:10px 12px;border-left:3px solid var(--line);white-space:pre-wrap;color:var(--soft);font-size:13.5px;line-height:1.45;max-height:340px;overflow:auto;background:color-mix(in srgb,var(--ink) 3%,transparent);border-radius:0 8px 8px 0}
 .gmail .inrow .cmpq{margin:12px 0}
+/* Forward's files (8 Dec .2): a chip a file with an x; one over the size limit is marked and not sent */
+.cmpatt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:8px 16px 4px}.cmpattl{font-size:13px;color:var(--soft);font-weight:600;margin-right:4px}.cmpattnone{font-size:13px;color:var(--soft)}
+.attchip{display:inline-flex;align-items:center;gap:6px;max-width:100%;border:1px solid var(--line);background:color-mix(in srgb,var(--ink) 5%,var(--card));border-radius:999px;padding:3px 4px 3px 10px;font-size:13px;color:var(--ink)}
+.attchip svg.i{width:14px;height:14px;flex:none;color:var(--soft)}.attchip .attn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:260px;font-weight:600}.attchip small{color:var(--soft);font-size:11.5px;white-space:nowrap}
+.attchip.over{border-style:dashed;opacity:.8}.attchip.over small{color:var(--warn,#f59e0b)}
+.attx{all:unset;cursor:pointer;width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1;color:var(--soft)}.attx:hover{background:color-mix(in srgb,var(--ink) 12%,transparent);color:var(--ink)}.attx:focus-visible{outline:2px solid var(--acc)}
+.cmpatt .cmpfiles{flex-basis:100%;padding:2px 0 0}
 .incompose .cmpacts{display:flex;gap:10px;align-items:center;padding:12px 16px 16px}.incompose .cmpacts .btn svg.i{width:16px;height:16px;margin-right:6px;vertical-align:-3px}
 /* reading: the list steps aside and the email takes its place */
 .gmail.reading .inrow:not(.open),.gmail.reading .inlane,.gmail.reading .indonefoot,.gmail.reading .inh3,.gmail.reading .empty{display:none}
@@ -938,7 +962,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-08.1';
+  var BUILD = '2026-12-08.2';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -989,7 +1013,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     stop: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>', inbox: '<path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1.5 2.5h5L16 13h5"/>',
     send: '<path d="M21 3L10 14"/><path d="M21 3l-7 18-4-7-7-4z"/>', check: '<path d="M5 12.5l4.5 4.5L19 7"/>', back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
     left: '<path d="M15 5l-7 7 7 7"/>', right: '<path d="M9 5l7 7-7 7"/>', reply: '<path d="M10 7L4 12l6 5"/><path d="M4 12h10a6 6 0 0 1 6 6v1"/>', fwd: '<path d="M14 7l6 5-6 5"/><path d="M20 12H10a6 6 0 0 0-6 6v1"/>',
-    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    undo: '<path d="M9 14L4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', clip: '<path d="M21 11.5l-8.6 8.6a5.5 5.5 0 0 1-7.8-7.8l8.6-8.6a3.7 3.7 0 0 1 5.2 5.2l-8.6 8.6a1.8 1.8 0 0 1-2.6-2.6l7.9-7.9"/>', link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
     unlock: '<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>', copy: '<rect x="8" y="8" width="13" height="13" rx="2"/><path d="M5 16H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h11a1 1 0 0 1 1 1v1"/>'
   };
   var MARK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 19.5L9 6.5l3.6 6.2 2.4-3.7 7.5 10.5h-4.2l-3.3-4.7-1.3 2 1.6 2.7h-4L9 13.6l-3.4 5.9z"/></svg>';
@@ -1754,7 +1778,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     M.sort(function (a, b) { if (gk) { var ga = gk(a), gb = gk(b); if (ga !== gb) { var na = /^\(no/.test(ga) ? 1 : 0, nb = /^\(no/.test(gb) ? 1 : 0; return na - nb || gn[gb] - gn[ga] || ga.localeCompare(gb); } } var x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * F.d || rank[a.id] - rank[b.id]; });
     cnt.textContent = 'Showing ' + M.length + ' of ' + L.length; cnt.setAttribute('data-shown', String(M.length)); cnt.setAttribute('data-total', String(L.length));
     /* the table */
-    var tb = el('table', 'tb tct'), hr = el('tr'), body = el('tbody'), th = el('thead'); th.appendChild(hr); tb.appendChild(th); tb.appendChild(body);
+    var tb = el('table', 'tb tct' + (X ? ' tcx' : '')), hr = el('tr'), body = el('tbody'), th = el('thead'); th.appendChild(hr); tb.appendChild(th); tb.appendChild(body);
     COLS.forEach(function (c) { var h = el('th', 'tch-' + c[0] + (NUM[c[0]] ? ' n' : '')), b = el('button', 'tcs', c[1]); b.type = 'button'; b.setAttribute('data-sort', c[0]);
       h.setAttribute('aria-sort', F.s === c[0] ? (F.d > 0 ? 'ascending' : 'descending') : 'none'); if (F.s === c[0]) b.appendChild(el('span', 'tcarr', F.d > 0 ? ' ▲' : ' ▼'));
       b.addEventListener('click', function () { if (F.s === c[0]) F.d = -F.d; else { F.s = c[0]; F.d = 1; } redo(); }); h.appendChild(b); hr.appendChild(h); });
@@ -1763,22 +1787,22 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var lastG = null;
     M.slice(F.p * TC_N, F.p * TC_N + TC_N).forEach(function (r) {
       if (gk) { var g = gk(r); if (g !== lastG) { lastG = g; var gr = el('tr', 'tcg'), gd = el('th'); gd.colSpan = COLS.length; gd.setAttribute('scope', 'colgroup'); gd.appendChild(el('span', null, g)); gd.appendChild(el('b', null, String(gn[g]))); gr.setAttribute('data-group', g); gr.appendChild(gd); body.appendChild(gr); } }
-      /* 8 Dec: a card a company (line 1: name, Hot or Warm, kind; line 2: distance · city · seen advertising; right: phone, email, rank) */
+      /* 8 Dec .2: a box a company, its values in the header's columns (name with Hot or Warm, kind, city, distance, seen advertising, phone,
+         email, rank); on a phone the same cells fall into the two-line card (the CSS above; tcbrk breaks the line there) */
       var h = X ? '' : adHeat(r), tr = el('tr', 'tcr' + (h ? ' heat-' + h : '') + (S.sel === r.id ? ' on' : '')); tr.setAttribute('data-id', r.id); tr.tabIndex = 0; tr.setAttribute('role', 'button');
-      var main = el('td', 'tc-main tc-name'), l1 = el('div', 'tcl1'), l2 = el('div', 'tcl2'); main.appendChild(l1); main.appendChild(l2); tr.appendChild(main);
-      l1.appendChild(el('b', null, r.name));
-      if (h) { var hc = el('span', 'tcheat ' + h, h === 'hot' ? 'Hot' : 'Warm'); hc.title = h === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; l1.appendChild(hc); }
-      var kv = kindOf(r); if (kv) { var kc = el('span', 'tc-kind'), kk = el('span', 'tckc', kv); kk.title = kv; kc.appendChild(kk); l1.appendChild(kc); }
-      var mi = milesOf(r), bits = [];
-      if (mi != null) bits.push(['dist', (Math.round(+mi * 10) / 10) + ' mi']);
-      if (cityOf(r)) bits.push(['city', cityOf(r)]);
-      if (!X && seenOf(r)) bits.push(['seen', seenOf(r)]);
-      bits.forEach(function (x, i) { if (i) l2.appendChild(el('span', 'tcsep', '·')); var sp = el('span', 'tc-' + x[0], x[1]); if (x[0] === 'seen') sp.title = 'Seen advertising: ' + x[1]; l2.appendChild(sp); });
-      if (!bits.length) l2.appendChild(el('span', null, 'No distance or city yet'));
+      var cell = function (k, txt, title) { var td = el('td', 'tc-' + k + (txt ? '' : ' blank'), txt || '–'); if (txt && title) td.title = title; tr.appendChild(td); return td; };
+      var nm = el('td', 'tc-name'), nb = el('b', null, r.name); nb.title = r.name; nm.appendChild(nb); tr.appendChild(nm);
+      if (h) { var hc = el('span', 'tcheat ' + h, h === 'hot' ? 'Hot' : 'Warm'); hc.title = h === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; nm.appendChild(hc); }
+      var kv = kindOf(r), kc = el('td', 'tc-kind' + (kv ? '' : ' blank')); if (kv) { var kk = el('span', 'tckc', kv); kk.title = kv; kc.appendChild(kk); } else kc.textContent = '–'; tr.appendChild(kc);
+      var mi = milesOf(r);
+      cell('city', cityOf(r), cityOf(r));
+      cell('dist', mi != null ? (Math.round(+mi * 10) / 10) + ' mi' : '');
+      if (!X) cell('seen', seenOf(r), 'Seen advertising: ' + seenOf(r));
       [['phone', hasPhone(r), 'ph', 'Phone'], ['email', hasMail(r), 'mail', 'Email']].forEach(function (x) {
         var td = el('td', 'tc-' + x[0]); if (x[1]) { td.appendChild(ic(x[2])); td.title = 'Has ' + (x[0] === 'phone' ? 'a phone' : 'an email'); td.appendChild(el('span', 'tcyes', x[3])); } else { td.classList.add('nil'); td.title = 'No ' + x[0]; td.setAttribute('aria-label', 'No ' + x[0]); }
         tr.appendChild(td); });
       var rk = el('td', 'tc-rank', String(X ? r.pri : rank[r.id])); rk.title = X ? 'Priority' : 'Rank on the route'; tr.appendChild(rk);
+      var br = el('td', 'tcbrk'); br.setAttribute('aria-hidden', 'true'); tr.appendChild(br);
       var open = function () { if (!S.sel) S.listY = window.scrollY; S.sel = r.id; draw(); };
       tr.addEventListener('click', open); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') open(); });
       body.appendChild(tr);
@@ -3947,6 +3971,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
         var ch = el('div', 'inrchips'); ch.appendChild(el('span', 'inchip st-sent', m.state === 'sent' ? 'Sent' : m.state === 'failed' ? 'Did not send' + (m.why ? ': ' + m.why : '') : 'Sending')); ch.appendChild(ob); h.appendChild(ch);
         body.appendChild(fromLine(m.by || '', 'to ' + (m.name ? m.name + ' <' + m.to + '>' : m.to), x.at));
         body.appendChild(m.text ? linkify(m.text, el('div', 'mt intext')) : el('div', 'mt intext soft', '(the words are on the card)'));
+        if ((m.files || []).length) body.appendChild(el('div', 'cmphint sentfiles', 'Attached: ' + m.files.join(', ')));
+        if (m.quote) body.appendChild(el('div', 'cmpq', m.quote));
         body.hidden = false; d.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); readOn(d);
       };
       hd.addEventListener('click', function () { d._open(); });
@@ -4172,7 +4198,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (!gm.classList.contains('reading')) S.inY = window.scrollY;
     [].forEach.call(gm.querySelectorAll('.inrow.open'), function (r) { if (r._shut) r._shut(); });
     gm.classList.remove('reading'); gm.classList.add('composing');
-    var C = DMC(), mine = C.mine || {}, fw = o.fwd || null, L = cardMails();
+    var C = DMC(), mine = C.mine || {}, fw = o.fwd || null, L = cardMails(), FL = null;
     var v = el('div', 'incompose'); v.setAttribute('data-kind', fw ? 'forward' : 'compose'); col.insertBefore(v, col.firstChild);
     var hd = el('div', 'cmphd'); hd.appendChild(ic(fw ? 'fwd' : 'pen')); hd.appendChild(el('h2', null, fw ? 'Forward' : 'New email'));
     var xb = el('button', 'itb'); xb.type = 'button'; xb.title = 'Discard'; xb.setAttribute('aria-label', 'Discard'); xb.setAttribute('data-act', 'cmpx'); xb.appendChild(ic('trash')); hd.appendChild(xb); v.appendChild(hd);
@@ -4189,7 +4215,32 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     v.appendChild(el('div', 'cmphint', 'Signed: ' + String(mine.sig || me()).split('\n').join(' · ') + (mine.replyto ? ' · their answer goes to ' + mine.replyto : ' · their answer comes back to this Inbox') + '.'));
     if (fw) {
       v.appendChild(el('div', 'cmpq', fwdQuote(fw)));
-      if ((fw.files || []).length) v.appendChild(el('div', 'cmphint cmpfiles', 'Not forwarded: ' + fw.files.map(function (f) { return f.n; }).join(', ') + '. The desk sends the words only; the files stay on the email here (download them and send them from Outlook if they need to go).'));
+      /* 8 Dec .2: the email's files go with it, each a chip with an x to take it off before sending. As many as fit in one email (fw.fcap,
+         about 2 MB together, in order); the rest say "not attached (too large)" and stay on the email here. The server decides again from
+         its own copy: the page only says which of this email's files to keep. */
+      FL = (fw.files || []).map(function (f) { return { i: f.i, n: f.n, size: +f.size || 0, ok: !!f.dl, on: true }; });
+      if (FL.length) {
+        var fbox = el('div', 'cmpatt'); fbox.setAttribute('aria-label', 'Attachments'); v.appendChild(fbox);
+        var kb = function (n) { return n >= 1048576 ? (Math.round(n / 104857.6) / 10) + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB'; };
+        var paintF = function () {
+          fbox.textContent = ''; var cap = +fw.fcap || 2000000, tot = 0, left = [];
+          fbox.appendChild(el('span', 'cmpattl', 'Attached'));
+          FL.forEach(function (f) {
+            if (!f.on) return;
+            if (!f.ok) { left.push(f.n); return; }
+            var fits = tot + f.size <= cap; if (fits) tot += f.size;
+            var c = el('span', 'attchip' + (fits ? '' : ' over')); c.setAttribute('data-file', String(f.i)); c.appendChild(ic('clip'));
+            c.appendChild(el('span', 'attn', f.n)); c.appendChild(el('small', null, fits ? kb(f.size) : 'too large, not attached'));
+            var x = el('button', 'attx', '×'); x.type = 'button'; x.title = 'Don’t send ' + f.n; x.setAttribute('aria-label', 'Remove ' + f.n); x.setAttribute('data-act', 'cmpattx');
+            x.addEventListener('click', function () { f.on = false; paintF(); }); c.appendChild(x); fbox.appendChild(c);
+          });
+          if (!fbox.querySelector('.attchip')) fbox.appendChild(el('span', 'cmpattnone', 'No files'));
+          var big = FL.filter(function (f) { return f.on && f.ok; }).length > fbox.querySelectorAll('.attchip:not(.over)').length;
+          var note = (big ? 'Over about ' + kb(cap) + ' together: the ones marked too large stay on the email here (named as not attached). ' : '') + (left.length ? 'Not attached (they open in Outlook): ' + left.join(', ') + '.' : '');
+          if (note) fbox.appendChild(el('div', 'cmphint cmpfiles', note));
+        };
+        paintF();
+      }
     }
     var hit = null;
     var paint = function () {
@@ -4208,12 +4259,14 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     xb.addEventListener('click', v._close); dc.addEventListener('click', v._close);
     var send = function (take) {
       sd.disabled = true;
-      api('inboxcompose', { to: to.value.trim(), cc: cc.value, name: hit ? hit.n : '', subject: sj.value, text: bd.value, fwd: fw ? fw.iid : '', mine: o.mine ? 1 : 0, take: !!take }).then(function (j) {
+      api('inboxcompose', Object.assign({ to: to.value.trim(), cc: cc.value, name: hit ? hit.n : '', subject: sj.value, text: bd.value, fwd: fw ? fw.iid : '', mine: o.mine ? 1 : 0, take: !!take },
+        fw ? { files: (FL || []).filter(function (f) { return f.on; }).map(function (f) { return f.i; }) } : {})).then(function (j) {
         sd.disabled = false;
         if (j._status === 409 && j.claim) { if (isAdmin() && confirm(j.claim.by + ' is answering this address’s email. Take it over and send? Then only you can answer it.')) send(true); else if (!isAdmin()) toast(j.error); return; }
         if (!j.ok) { toast(j.error || 'Not sent.'); return; }
         var off = (j.ccOff || []).map(function (y) { return y.email; }), offT = off.length ? '. Left off: ' + off.join(', ') + ' (may not be emailed)' : '';
-        if (j.state === 'sent' || j.state === 'dup') { shut(); toast((fw ? 'Forwarded to ' : 'Sent to ') + j.to + ((j.cc || []).length ? ', copying ' + j.cc.join(', ') : '') + (j.card ? '. Logged on ' + j.card.name + '’s card' : '') + offT); load(function () { draw(); }, true); }
+        var fT = (j.files || []).length ? ', with ' + j.files.join(', ') : '', nT = (j.notAtt || []).length ? '. Not attached (still on the email here): ' + j.notAtt.join(', ') : '';
+        if (j.state === 'sent' || j.state === 'dup') { shut(); toast((fw ? 'Forwarded to ' : 'Sent to ') + j.to + fT + ((j.cc || []).length ? ', copying ' + j.cc.join(', ') : '') + (j.card ? '. Logged on ' + j.card.name + '’s card' : '') + nT + offT); load(function () { draw(); }, true); }
         else toast('Not sent: ' + (j.why || 'it did not go') + offT + (j.card ? '. It is on ' + j.card.name + '’s card with Retry.' : '.'));
       }).catch(function () { sd.disabled = false; toast('No connection. Not sent.'); });
     };
@@ -4221,7 +4274,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var t = to.value.trim(); if (!t) { toast('Who is it to? Type their email.'); to.focus(); return; }
       if (!sj.value.trim() || (!fw && !bd.value.trim())) { toast('Write the subject and the message first.'); return; }
       if (cg.stop()) return;
-      if (!confirm((fw ? 'Forward this to ' : 'Send this to ') + t + (cc.value.trim() ? ', copying ' + cc.value.trim() : '') + ' now? It goes as ' + FROML() + ', signed by you' + (hit ? ', and is logged on ' + hit.c + '’s card.' : '.'))) return;
+      var nf = fw && FL ? (v.querySelectorAll('.cmpatt .attchip:not(.over)').length) : 0;
+      if (!confirm((fw ? 'Forward this to ' : 'Send this to ') + t + (nf ? ' with ' + nf + (nf === 1 ? ' file' : ' files') : '') + (cc.value.trim() ? ', copying ' + cc.value.trim() : '') + ' now? It goes as ' + FROML() + ', signed by you' + (hit ? ', and is logged on ' + hit.c + '’s card.' : '.'))) return;
       send(false);
     });
     var y = gm.getBoundingClientRect().top + window.scrollY - barH() - 8; window.scrollTo(0, Math.max(0, y));
@@ -4249,6 +4303,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
         var ch = el('div', 'inrchips'); ch.appendChild(el('span', 'inchip st-sent', (m.fwd ? 'Forwarded' : 'Sent') + (m.ok ? '' : ': did not send'))); ch.appendChild(el('span', 'inchip', 'On no card')); h.appendChild(ch); body.appendChild(h);
         body.appendChild(fromLine(m.by, 'to ' + (m.name ? m.name + ' <' + m.to + '>' : m.to) + (m.cc ? ', copying ' + m.cc : ''), m.at));
         if (m.text) body.appendChild(linkify(m.text, el('div', 'mt intext')));
+        if (m.files) body.appendChild(el('div', 'cmphint sentfiles', 'Attached: ' + m.files));
         if (m.quote) body.appendChild(el('div', 'cmpq', m.quote));
         body.hidden = false; d.classList.add('open'); hd.setAttribute('aria-expanded', 'true'); readOn(d);
       };

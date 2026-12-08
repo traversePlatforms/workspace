@@ -170,7 +170,9 @@ function dmSend(string $w, array $R, array $b, string $me, array $extra = []): a
     return ['ok' => true, 'ref' => $ref] + dmDeliver($w, $id, $ref, $me);
 }
 /** send (or send again) the email kept on the card under $ref; the touch once it went. Never throws. */
-function dmDeliver(string $w, string $id, string $ref, string $me): array {
+/** $files (2026-12-08.2, a Forward's files as inFwdFetch gives them): when null and the email carries files (fatt), they are fetched again
+    from the forwarded email (a Retry); if any can't be had now it does not go, so the quote's "Attached" is never wrong */
+function dmDeliver(string $w, string $id, string $ref, string $me, ?array $files = null): array {
     try {
         $R = recs($w)[$id] ?? null; $d = $R['dmails'][$ref] ?? null; if (!$R || !$d) return ['state' => 'failed', 'why' => 'no such email'];
         if (($d['state'] ?? '') === 'sent') return ['state' => 'dup', 'why' => 'it already went', 'to' => (string) $d['to']];
@@ -181,11 +183,17 @@ function dmDeliver(string $w, string $id, string $ref, string $me): array {
         /* 4 Dec: never a private calendar link, in the words or the signature (an email saved before the guard, a Retry) */
         if (deskCalLink($m['subject'], $m['text'], $m['html'])) { withLock(fn() => commit($w, [$res(false, 'it has a private calendar link in it (a My calendar link): use the booking link instead', 'callink')])); return ['state' => 'blocked', 'why' => 'it has a private calendar link in it (a My calendar link): use the booking link instead', 'to' => (string) $d['to']]; }
         /* Reply all from the Inbox (2026-11-26): the others copied, each checked again now; one that may not be emailed is left off */
+        $fatt = array_values(array_map('intval', (array) ($d['fatt'] ?? [])));
+        if ($files === null && $fatt) {
+            $FR = function_exists('inGet') ? inGet((string) ($d['fwd'] ?? '')) : null; $g = $FR ? inFwdFetch($FR, $fatt) : ['sent' => []];
+            if ($g['sent'] !== $fatt) { $why = 'a file of the forwarded email could not be got from the mailbox just now'; withLock(fn() => commit($w, [$res(false, $why, 'files')])); return ['state' => 'failed', 'why' => $why, 'to' => (string) $d['to']]; }
+            $files = $g['files'];
+        }
         $cc = []; $ccOff = [];
         foreach (is_array($d['cc'] ?? null) ? $d['cc'] : [] as $c) { $a = strtolower((string) ($c['address'] ?? '')); if ($a === '') continue; $no = dmMayGet($R, $a); if ($no !== '') $ccOff[] = ['address' => $a, 'why' => $no]; else $cc[] = ['address' => $a, 'name' => (string) ($c['name'] ?? '')]; }
         $x = pmDeskSend(['ref' => $ref, 'to' => (string) $d['to'], 'name' => (string) ($d['name'] ?? ''), 'subject' => $m['subject'], 'text' => $m['text'], 'html' => $m['html'],
             'replyTo' => (string) ($d['replyto'] ?? ''), 'replyName' => (string) ($d['by'] ?? ''), 'w' => $w, 'org' => $id, 'company' => (string) $R['name'], 'by' => (string) ($d['by'] ?? $me)]
-            + (is_array($d['re'] ?? null) ? ['reply' => $d['re']] : []) + ($cc ? ['cc' => $cc] : []));
+            + (is_array($d['re'] ?? null) ? ['reply' => $d['re']] : []) + ($cc ? ['cc' => $cc] : []) + ($files ? ['files' => $files] : []));
         $ccOff = array_merge($ccOff, (array) ($x['ccOff'] ?? [])); $ccs = !empty($x['ok']) ? (array) ($x['cc'] ?? []) : [];
         if (empty($x['ok'])) { $why = (string) ($x['why'] ?? 'it did not send'); withLock(fn() => commit($w, [$res(false, $why, (string) ($x['kind'] ?? 'other'))])); return ['state' => 'failed', 'why' => $why, 'to' => (string) $d['to'], 'cc' => [], 'ccOff' => $ccOff]; }
         $by = (string) ($d['by'] ?? $me);
@@ -194,7 +202,7 @@ function dmDeliver(string $w, string $id, string $ref, string $me): array {
             $seen = false; foreach ($R['touches'] ?? [] as $t) if (($t['ref'] ?? '') === $ref) $seen = true;
             if (!$seen) {
                 $fu = (string) ($d['fu'] ?? ''); if ($fu !== '' && $fu < date('Y-m-d')) $fu = '';
-                $touch = ['m' => 'email', 'out' => 'sent', 'note' => (is_array($d['re'] ?? null) ? 'Replied “' : (!empty($d['fwd']) ? 'Forwarded “' : 'Emailed “')) . $d['subject'] . '” to ' . ((string) ($d['name'] ?? '') !== '' ? $d['name'] . ' (' . $d['to'] . ')' : $d['to']) . ($ccs ? ', copying ' . implode(', ', $ccs) : '') . ' from the desk' . (is_array($d['re'] ?? null) ? ', answering their email' : ''), 'when' => $now, 'to' => (string) $d['to'], 'ref' => $ref, 'dm' => $ref];
+                $touch = ['m' => 'email', 'out' => 'sent', 'note' => (is_array($d['re'] ?? null) ? 'Replied “' : (!empty($d['fwd']) ? 'Forwarded “' : 'Emailed “')) . $d['subject'] . '” to ' . ((string) ($d['name'] ?? '') !== '' ? $d['name'] . ' (' . $d['to'] . ')' : $d['to']) . ($ccs ? ', copying ' . implode(', ', $ccs) : '') . (!empty($d['files']) ? ', attaching ' . implode(', ', (array) $d['files']) : '') . ' from the desk' . (is_array($d['re'] ?? null) ? ', answering their email' : ''), 'when' => $now, 'to' => (string) $d['to'], 'ref' => $ref, 'dm' => $ref];
                 if (!empty($d['tpl'])) $touch['tpl'] = (string) $d['tpl'];
                 if (!empty($d['for'])) $touch['for'] = (string) $d['for'];   /* sent by Claire for Matthew (2026-11-24) */
                 $rows = array_merge($rows, touchRows($w, $R, newKey(), $touch, $by, in_array($by, owners($w), true), $fu, (string) ($d['fuWhat'] ?? ''), $now));

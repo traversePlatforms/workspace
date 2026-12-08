@@ -717,6 +717,7 @@ function inOpen(string $iid, string $me, bool $act, string $role = 'seller'): ar
     $all = inAll(); $K = inKeys($all); $o = inOut($R, inNames([$R]), true, inStates($all)[$iid] ?? null, inIsTeam($me));
     if ($role === 'expo') { $X = inExpoIids($all); $all = array_values(array_filter($all, fn($Y) => isset($X[(string) $Y['iid']]))); }   /* 4 Dec: none of a sponsor's emails in the conversation */
     $o['conv'] = ($K[$iid] ?? '') !== '' ? inConv($R, $all, $K, true) : [];   /* 2 Dec: the whole conversation, theirs and ours */
+    $o['fcap'] = inFwdCap();   /* Forward (8 Dec .2): how much its files may weigh together */
     if (($R['cat'] ?? '') === 'mail' && $o['rp']) $o['others'] = inOthers($R, $act);   /* Reply all (2026-11-26): who else it went to */
     return ['ok' => true, 'item' => $o];
 }
@@ -959,8 +960,10 @@ function inReply(string $iid, array $b, string $me, string $role = 'seller'): ar
      - To any other address: sent with no card and kept in compose.log (cmail rows), shown in Sent. Never a touch on any card: forwarding to
        a colleague is not an interaction with the company. A booking link needs a company, as a Reply with no card.
    Forward: the email forwarded is quoted below the signature (From, Date, Subject and To, then their words, from the Inbox's own copy, not
-   the page's). Its attachments are not sent on (the Peak email sender's desk path sends text and HTML only): their names are listed in the
-   quote, and the email in the Inbox keeps them. The forwarded email gets a fwd row (who sent it on, to whom, when). One forwarded from
+   the page's). Its attachments go with it (2026-12-08.2): all of them unless the person took one off (its chip's x), as many as fit in
+   one email (Microsoft's MIME sendMail: about 2 MB of files, PM_ATT_MAX); the rest are named in the quote as not attached and stay on
+   the email in the Inbox. Only that email's own files, fetched by the server from the mailbox by its own list (the page sends which of
+   them to keep, by number, never a file or a path), and only for an email this person may see (desk.php: My leads, the expo account). The forwarded email gets a fwd row (who sent it on, to whom, when). One forwarded from
    Matthew's My leads stays as private as it was: its cmail is for Matthew and Claire only, and a card's copy is hidden as his replies are.
    Nothing is sent but by the person pressing Send (the page asks once more); J.A.R.V.I.S. never sends one (desk.php as refuses). ---- */
 const IN_COMPOSE_LOG = 'compose.log';
@@ -971,15 +974,54 @@ function inCardFor(string $to, string $role): ?array {
     foreach ($role === 'expo' ? ['expo'] : ['sponsor', 'expo'] as $w) foreach (recs($w) as $C) if (empty($C['off']) && in_array($to, recEmails($C), true)) return [$w, $C];
     return null;
 }
-/** the quote under a forward: the header block, then their words; attachments named, not sent */
-function inFwdQuote(array $R): string {
+/** the most the files of one forward may weigh together (the Peak email sender's own limit; about 2 MB) */
+function inFwdCap(): int { if (function_exists('tmLoad')) tmLoad(); return defined('PM_ATT_MAX') ? (int) PM_ATT_MAX : 2000000; }
+/** which of the email's files go: $keep = the numbers the person kept (null: all of them), planned on Microsoft's sizes, in order, as
+    many as fit. ['send' => [n], 'big' => [names too large], 'off' => [names that are not plain files: they open in Outlook]] */
+function inFwdPlan(array $R, ?array $keep): array {
+    $cap = inFwdCap(); $tot = 0; $o = ['send' => [], 'big' => [], 'off' => []]; $k = null;
+    if ($keep !== null) { $k = []; foreach ($keep as $x) if (is_int($x) || (is_string($x) && ctype_digit($x))) $k[(int) $x] = 1; }
+    foreach (array_values((array) ($R['att'] ?? [])) as $i => $a) {
+        if ($k !== null && !isset($k[$i])) continue;
+        $nm = (string) ($a['n'] ?? '') ?: 'attachment'; $sz = max(0, (int) ($a['size'] ?? 0));
+        if ((string) ($a['id'] ?? '') === '' || ($a['kind'] ?? '') !== '#microsoft.graph.fileAttachment') { $o['off'][] = $nm; continue; }
+        if ($tot + $sz > $cap) { $o['big'][] = $nm; continue; }
+        $tot += $sz; $o['send'][] = $i;
+    }
+    return $o;
+}
+/** those files' bytes, fetched from the mailbox by this email's own list: ['files' => [[name, type, bytes]], 'sent' => [n], 'names' => [...],
+    'big' => [names over the cap once their real size is known], 'miss' => [names Microsoft did not give]] */
+function inFwdFetch(array $R, array $idx): array {
+    $o = ['files' => [], 'sent' => [], 'names' => [], 'big' => [], 'miss' => []]; if (!$idx) return $o;
+    $b = inBox($R); $cap = inFwdCap(); $tot = 0; $A = array_values((array) ($R['att'] ?? []));
+    foreach ($idx as $i) {
+        $a = $A[(int) $i] ?? null; if (!$a) continue; $nm = (string) ($a['n'] ?? '') ?: 'attachment'; $bytes = false; $j = [];
+        if ($b !== '') { try { [$s, $j] = pmGraph('GET', $b . '/messages/' . rawurlencode((string) $R['mid']) . '/attachments/' . rawurlencode((string) $a['id']));
+            $bytes = $s === 200 && is_string($j['contentBytes'] ?? null) ? base64_decode((string) $j['contentBytes'], true) : false; } catch (Throwable $e) { error_log('peak desk forward file: ' . $e->getMessage()); $bytes = false; } }
+        if ($bytes === false || $bytes === '') { $o['miss'][] = $nm; continue; }
+        if ($tot + strlen($bytes) > $cap) { $o['big'][] = $nm; continue; }
+        $tot += strlen($bytes);
+        $o['files'][] = ['name' => $nm, 'type' => (string) ($a['type'] ?? '') !== '' ? (string) $a['type'] : (string) ($j['contentType'] ?? ''), 'bytes' => $bytes]; $o['sent'][] = (int) $i; $o['names'][] = $nm;
+    }
+    return $o;
+}
+/** the files of a forward, planned and fetched: inFwdFetch's answer plus 'off' (not plain files, or not given), 'big' from both */
+function inFwdFiles(array $R, ?array $keep): array {
+    $pl = inFwdPlan($R, $keep); $g = inFwdFetch($R, $pl['send']);
+    $g['big'] = array_merge($pl['big'], $g['big']); $g['off'] = array_merge($pl['off'], $g['miss']); return $g;
+}
+/** the quote under a forward: the header block, then their words; which files went, and which stayed on the email in the Inbox */
+function inFwdQuote(array $R, ?array $fx = null): string {
     $d = (new DateTimeImmutable('@' . (int) $R['at']))->setTimezone(new DateTimeZone('America/Denver'));
     $to = array_values(array_filter(array_map(fn($x) => (string) ($x['address'] ?? ''), (array) ($R['rcpt']['to'] ?? []))));
     if (!$to) $to = [(string) (($R['mb'] ?? '') !== '' ? $R['mb'] : (defined('TM_ORGANIZER') ? TM_ORGANIZER : 'partnerships@peakpickleball.us'))];
     $from = (string) ($R['name'] ?? '') !== '' ? $R['name'] . ' <' . $R['from'] . '>' : (string) $R['from'];
-    $files = array_map(fn($a) => (string) ($a['n'] ?? ''), (array) ($R['att'] ?? []));
+    $fx ??= ['names' => [], 'big' => [], 'off' => array_map(fn($a) => (string) ($a['n'] ?? ''), (array) ($R['att'] ?? []))];
     return "---------- Forwarded message ----------\nFrom: " . $from . "\nDate: " . $d->format('D, M j, Y \a\t g:i A') . "\nSubject: " . (string) $R['subject'] . "\nTo: " . implode(', ', $to)
-        . ($files ? "\nAttachments (not included here; they stay on the email in the Inbox): " . implode(', ', $files) : '') . "\n\n" . trim((string) ($R['text'] ?? ''));
+        . ($fx['names'] ? "\nAttached: " . implode(', ', $fx['names']) : '')
+        . ($fx['big'] ? "\nNot attached (too large), still on the email in the Inbox: " . implode(', ', $fx['big']) : '')
+        . ($fx['off'] ? "\nNot attached, still on the email in the Inbox: " . implode(', ', $fx['off']) : '') . "\n\n" . trim((string) ($R['text'] ?? ''));
 }
 /** the Cc line as typed (a list or "a@x.com, b@y.com"): [[address, name]] or ['error' => ...] */
 function inCcIn($cc, string $to): array {
@@ -1002,7 +1044,11 @@ function inCompose(array $b, string $me, string $role = 'seller'): array {
     if ($F && $note === '') $d['text'] = '';   /* a forward may go with no words of their own */
     $cc = inCcIn($b['cc'] ?? [], $d['to']); if (isset($cc['error'])) return ['ok' => false, 'error' => $cc['error'], 'code' => 400];
     $mb = tmMailbox(); if (!$mb['ok']) return ['ok' => false, 'error' => 'It can\'t send right now: ' . $mb['why'] . '.', 'code' => 400];
-    $quote = $F ? inFwdQuote($F) : '';
+    /* the files (2026-12-08.2): "files" = the numbers of the forwarded email's files the person kept; none given = all of them */
+    $keep = $F && array_key_exists('files', $b) ? (is_array($b['files']) ? $b['files'] : []) : null;
+    $fx = null; $files = function () use (&$fx, $F, $keep) { return $fx ??= $F ? inFwdFiles($F, $keep) : ['files' => [], 'sent' => [], 'names' => [], 'big' => [], 'off' => []]; };
+    $quote = fn() => $F ? inFwdQuote($F, $files()) : '';
+    $notAtt = fn() => array_merge($files()['big'], $files()['off']);
     $priv = $F && (inLanes(inAll())[$fiid]['lane'] ?? 'inbox') === 'me';
     $mine = dmMine($me); $ref = 'dm' . bin2hex(random_bytes(5));
     $hit = inCardFor($d['to'], $role);
@@ -1011,28 +1057,30 @@ function inCompose(array $b, string $me, string $role = 'seller'): array {
         $no = dmMayGet($C, $d['to']); if ($no !== '') return ['ok' => false, 'error' => 'Not sent: ' . $no . '.', 'code' => 400];
         if ($d['book'] && !bkConf()['on']) return ['ok' => false, 'error' => 'Booking links are off, so the booking link would not work. Take {book} out.', 'code' => 400];
         unset($d['re']);
+        $q = $quote(); $fz = $files();
         withLock(fn() => commit($w, [['t' => W($w)['T']['dmail'], 'id' => $id, 'ref' => $ref, 'sig' => $mine['sig'], 'replyto' => $mine['replyto'], 'by' => $me, 'at' => time()] + $d
-            + ($cc ? ['cc' => $cc] : []) + ($F ? ['quote' => $quote, 'fwd' => $fiid] : [])]));
-        $x = dmDeliver($w, $id, $ref, $me); $ok = in_array($x['state'] ?? '', ['sent', 'dup'], true);
+            + ($cc ? ['cc' => $cc] : []) + ($F ? ['quote' => $q, 'fwd' => $fiid] : []) + ($fz['sent'] ? ['fatt' => $fz['sent'], 'files' => $fz['names']] : [])]));
+        $x = dmDeliver($w, $id, $ref, $me, $fz['files']); $ok = in_array($x['state'] ?? '', ['sent', 'dup'], true);
         if ($F) inRow(['t' => 'fwd', 'iid' => $fiid, 'ref' => $ref, 'ok' => $ok, 'to' => $d['to'], 'w' => $w, 'id' => $id, 'by' => $me]);
         $off = array_map(fn($y) => ['email' => (string) ($y['address'] ?? ''), 'why' => (string) ($y['why'] ?? '')], (array) ($x['ccOff'] ?? []));
-        return ['ok' => true, 'ref' => $ref, 'card' => ['w' => $w, 'id' => $id, 'name' => (string) $C['name']], 'to' => $d['to']] + $x + ['cc' => [], 'ccOff' => []] + ['ccOff' => $off];
+        return ['ok' => true, 'ref' => $ref, 'card' => ['w' => $w, 'id' => $id, 'name' => (string) $C['name']], 'to' => $d['to']] + $x + ['cc' => [], 'ccOff' => []] + ['ccOff' => $off, 'files' => $fz['names'], 'notAtt' => $notAtt()];
     }
     $no = dmMayGet(['dnc' => []], $d['to']); if ($no !== '') return ['ok' => false, 'error' => 'Not sent: ' . $no . '.', 'code' => 400];
     if ($d['book']) return ['ok' => false, 'error' => 'A booking link needs a company: this address is on no card. Add it to the company first, or take {book} out.', 'code' => 400];
     $ccOk = []; $ccOff = [];
     foreach ($cc as $c) { $n = dmMayGet(['dnc' => []], $c['address']); if ($n !== '') $ccOff[] = ['email' => $c['address'], 'why' => $n]; else $ccOk[] = $c; }
-    $m = dmCompose($d + ['sig' => $mine['sig'], 'quote' => $quote], $ref);
+    $q = $quote(); $fz = $files();
+    $m = dmCompose($d + ['sig' => $mine['sig'], 'quote' => $q], $ref);
     if (deskCalLink($m['subject'], $m['text'], $m['html'])) return ['ok' => false, 'error' => DESK_CALLINK_WHY, 'code' => 400];
-    $row = ['t' => 'cmail', 'ref' => $ref, 'to' => $d['to'], 'name' => $d['name'], 'subject' => $d['subject'], 'text' => $d['text'], 'by' => $me] + ($F ? ['fwd' => $fiid, 'quote' => $quote] : []) + ($priv || (!empty($b['mine']) && inIsTeam($me)) ? ['priv' => 1] : []);
+    $row = ['t' => 'cmail', 'ref' => $ref, 'to' => $d['to'], 'name' => $d['name'], 'subject' => $d['subject'], 'text' => $d['text'], 'by' => $me] + ($F ? ['fwd' => $fiid, 'quote' => $q] : []) + ($fz['names'] ? ['files' => implode(', ', $fz['names'])] : []) + ($priv || (!empty($b['mine']) && inIsTeam($me)) ? ['priv' => 1] : []);
     $x = pmDeskSend(['ref' => $ref, 'to' => $d['to'], 'name' => $d['name'], 'subject' => $m['subject'], 'text' => $m['text'], 'html' => $m['html'], 'replyTo' => $mine['replyto'], 'replyName' => $me,
-        'w' => '', 'org' => '', 'company' => '', 'by' => $me] + ($ccOk ? ['cc' => $ccOk] : []));
+        'w' => '', 'org' => '', 'company' => '', 'by' => $me] + ($ccOk ? ['cc' => $ccOk] : []) + ($fz['files'] ? ['files' => $fz['files']] : []));
     $ok = !empty($x['ok']); $sentCc = $ok ? (array) ($x['cc'] ?? []) : [];
     foreach ((array) ($x['ccOff'] ?? []) as $y) $ccOff[] = ['email' => (string) ($y['address'] ?? ''), 'why' => (string) ($y['why'] ?? '')];
     if (!logAdd($row + ['ok' => $ok, 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send')] + ($sentCc ? ['cc' => implode(', ', $sentCc)] : []) + ($ccOff ? ['ccOff' => implode(', ', array_column($ccOff, 'email'))] : []) + ['at' => time()], IN_COMPOSE_LOG))
         error_log('peak desk compose: compose.log could not be written');
     if ($F) inRow(['t' => 'fwd', 'iid' => $fiid, 'ref' => $ref, 'ok' => $ok, 'to' => $d['to'], 'by' => $me]);
-    return ['ok' => true, 'ref' => $ref, 'card' => null, 'state' => $ok ? (!empty($x['dup']) ? 'dup' : 'sent') : 'failed', 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send'), 'to' => $d['to'], 'cc' => $sentCc, 'ccOff' => $ccOff];
+    return ['ok' => true, 'ref' => $ref, 'card' => null, 'state' => $ok ? (!empty($x['dup']) ? 'dup' : 'sent') : 'failed', 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send'), 'to' => $d['to'], 'cc' => $sentCc, 'ccOff' => $ccOff, 'files' => $fz['names'], 'notAtt' => $notAtt()];
 }
 /** Sent: the composed and forwarded emails on no card, newest first (the expo account: its own; a private one: Matthew and Claire only) */
 function inComposed(string $me, string $role): array {
@@ -1042,7 +1090,7 @@ function inComposed(string $me, string $role): array {
         if (!empty($r['priv']) && !inIsTeam($me)) continue;
         if ($role === 'expo' && (string) ($r['by'] ?? '') !== $me) continue;
         $o[] = ['ref' => (string) $r['ref'], 'to' => (string) $r['to'], 'name' => (string) ($r['name'] ?? ''), 'subject' => (string) $r['subject'], 'text' => (string) ($r['text'] ?? ''), 'quote' => (string) ($r['quote'] ?? ''),
-            'fwd' => (string) ($r['fwd'] ?? ''), 'by' => (string) $r['by'], 'at' => (int) $r['at'], 'ok' => !empty($r['ok']), 'why' => (string) ($r['why'] ?? ''), 'cc' => (string) ($r['cc'] ?? '')];
+            'fwd' => (string) ($r['fwd'] ?? ''), 'files' => (string) ($r['files'] ?? ''), 'by' => (string) $r['by'], 'at' => (int) $r['at'], 'ok' => !empty($r['ok']), 'why' => (string) ($r['why'] ?? ''), 'cc' => (string) ($r['cc'] ?? '')];
     }
     usort($o, fn($a, $b) => $b['at'] <=> $a['at']);
     return array_slice($o, 0, 150);
