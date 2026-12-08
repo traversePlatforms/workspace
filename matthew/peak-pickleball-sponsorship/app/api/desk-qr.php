@@ -120,6 +120,9 @@ function homeTiles(string $me, string $role): array {
        opens). On: an admin's opens the app at its own sign-in (href); everyone else's opens it view only through a handoff (go, view) */
     foreach (homeConf() as $k => $c) if ($role === 'admin' || in_array($k, $apps, true))
         $t[] = ['k' => $k, 'on' => $c['on']] + ($role === 'admin' ? ['href' => HOME_LINKS[$k]] : ($c['on'] ? ['go' => true, 'view' => true] : []));
+    /* 8 Dec 2026 (Matthew: "add our peak mock website to my peak homepage"): the website mock, Matthew only (he reviews it before Tyler or
+       Cammie see it). A plain link; the mock keeps its own sign-in code */
+    if (strcasecmp($me, 'Matthew Sharpe') === 0) $t[] = ['k' => 'site', 'href' => '/peak-site-mock-3384b5/'];
     /* 5 Dec facelift: each tile's live counts (homeCounts); a tile whose count can't be had gets none */
     $n = homeCounts($me, $role); foreach ($t as &$x) if (($n[$x['k']] ?? null) !== null) $x['n'] = $n[$x['k']]; unset($x);
     return $t;
