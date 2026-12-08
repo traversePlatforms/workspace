@@ -2417,6 +2417,14 @@ try {
     const fr = await fetch(API + '?action=ctfile&k=pdf&cid=' + cid1, { headers: { Cookie: b.cookie() } }); ok(fr.status === 200 && fr.headers.get('content-type') === 'application/pdf', 'a seller opens the signed PDF on the desk');
     const fl = await fetch(API + '?action=ctfile&k=logo&cid=' + cid1, { headers: { Cookie: b.cookie() } }); ok(fl.status === 200 && /attachment/.test(fl.headers.get('content-disposition') || '') && /sandbox/.test(fl.headers.get('content-security-policy') || ''), 'and their logo (an SVG downloads, never runs)');
     ok((await fetch(API + '?action=ctfile&k=pdf&cid=' + cid1)).status === 401 && (await fetch(API + '?action=ctfile&k=pdf&cid=' + cid1, { headers: { Cookie: drs.cookie() } })).status === 403, 'not signed out, not the research account');
+    /* Training (7 Dec): the packets as PDFs, for a seller and the outreach account, never signed out or the research account; only the named files */
+    { mkdirSync(join(LD, 'training'), { recursive: true }); writeFileSync(join(LD, 'training', 'peak-call-center-packet.pdf'), '%PDF-1.4 test');
+      const oc = client(); await oc('signin', { code: addAccount('Train Outreach', 'outreach') });
+      const t1 = await fetch(API + '?action=trainfile&k=call', { headers: { Cookie: b.cookie() } }), t1b = await t1.text();
+      ok(t1.status === 200 && t1.headers.get('content-type') === 'application/pdf' && t1b === '%PDF-1.4 test', 'Training: a seller opens the call center packet');
+      ok((await fetch(API + '?action=trainfile&k=call', { headers: { Cookie: oc.cookie() } })).status === 200, 'Training: the outreach account opens it too');
+      ok((await fetch(API + '?action=trainfile&k=call')).status === 401 && (await fetch(API + '?action=trainfile&k=call', { headers: { Cookie: drs.cookie() } })).status === 403, 'Training: not signed out, not the research account');
+      ok((await fetch(API + '?action=trainfile&k=tour', { headers: { Cookie: b.cookie() } })).status === 404 && (await fetch(API + '?action=trainfile&k=../accounts', { headers: { Cookie: b.cookie() } })).status === 404, 'Training: a missing packet or any other name is Not found'); }
     /* after signing, by hand */
     let W = await b('ctpost', { cid: cid1, what: 'welcome', preview: true });
     ok(W.ok && /^Welcome to Peak Pickleball, Fox Dental LLC$/.test(W.subject) && /^Hi Dana,/.test(W.text) && /congratulations on coming on board as a sponsor/.test(W.text) && /Your sponsorship agreement is signed/.test(W.text) && /Your logo \(a high-quality PNG/.test(W.text) && !W.hole && W.auto === false && !/Matthew/.test(W.text), 'the welcome preview is Blake’s welcome (3 Dec): their first name, congratulations, the payment line, the logo and photos ask; nothing left to fill in, and no name of Matthew’s typed in it');
@@ -3794,7 +3802,7 @@ try {
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${cd}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, what); };
   const chipsNow = () => js(`[...document.querySelectorAll('.subchips [data-sub]')].map(b=>b.dataset.sub).join()`);
   await tab('more');
-  ok((await chipsNow()) === 'cal,mine,look,hiring' && await js(`!document.querySelector('.tabs [data-tab="more"]')&&/^Your own things: your calendar link, your booking link with your email signature and alerts, and the look of the desk, and Hiring/.test(document.querySelector('.sdesc').textContent)`), 'a seller who is a Hiring person: no More (2 Dec); Your profile has My calendar, My booking link & email, Look and Hiring, and the description says so (with the alerts)');
+  ok((await chipsNow()) === 'cal,mine,look,hiring,training' && await js(`!document.querySelector('.tabs [data-tab="more"]')&&/^Your own things: your calendar link, your booking link with your email signature and alerts, and the look of the desk, and Hiring/.test(document.querySelector('.sdesc').textContent)`), 'a seller who is a Hiring person: no More (2 Dec); Your profile has My calendar, My booking link & email, Look and Hiring, and the description says so (with the alerts)');
   let byUrl = 0;
   for (const s of ['report', 'pl', 'pk', 'offer', 'better']) {
     await send('Page.navigate', { url: ORIGIN + '/?u=' + s + '#sponsor/more/' + s }); await waitFor(`!!document.querySelector('.shead')`, 'opened by address');
@@ -3808,7 +3816,7 @@ try {
   await js(`(()=>{const w=document.querySelector('[data-blk="week"]');w._setOpen(true);return 1})()`); await sleep(100);
   ok(await jsUntil(`(()=>{const m=document.querySelector('[data-blk="mail"]');return !!m&&[...m.querySelectorAll('tr td:first-child')].map(t=>t.textContent).join(',')==='Peak email lists,Desk emails,Tour confirmations'})()`), 'Today: the admin sees the emails for the same period (sent, opened, clicked, replied, booked)');
   await js(`(()=>{const b=document.querySelector('[data-blk="mail"]');b._setOpen&&b._setOpen(true);scrollTo(0,b.getBoundingClientRect().top+scrollY-120)})()`); await sleep(150); await shot('desk-emails-block.png');
-  await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,hiring,dealset,look,settings', 'More (the admin): the nine, plus Deals (30 Nov) and Hiring (1 Dec)');
+  await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,hiring,training,dealset,look,settings', 'More (the admin): the nine, plus Deals (30 Nov), Hiring (1 Dec) and Training (7 Dec)');
   await sub('report');
   ok(/Who is on the desk/.test(await text()), 'More \u203a Report with who has done what');
   await clickText('main .btn', '/Open the report/', 400);
@@ -3839,7 +3847,7 @@ try {
   await tab('leads'); ok(await jsUntil(`!!document.querySelector('.xprichips')&&!!document.querySelector('select.xcat')`), 'Organisations keeps priority and category filters (under Filters)');
   await goHash('#expo/deals/quotes'); ok(/Quotes waiting on an answer/.test(await text()) && /Booked/.test(await text()) && new RegExp(XA.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text()), 'Tours & quotes \u203a Quotes and bookings');
   await tab('more'); await sub('ref'); ok(await jsUntil(`document.querySelectorAll('main .xq li').length===10`), 'Questions and venues kept');
-  ok((await chipsNow()) === 'cal,mine,look,ref,hiring' && await js(`/^Your own things/.test(document.querySelector('.sdesc').textContent)`), 'Your profile on the Expo leads (a seller): My calendar, My booking link & email, Look, Questions and venues, Hiring; no Report');
+  ok((await chipsNow()) === 'cal,mine,look,ref,hiring,training' && await js(`/^Your own things/.test(document.querySelector('.sdesc').textContent)`), 'Your profile on the Expo leads (a seller): My calendar, My booking link & email, Look, Questions and venues, Hiring; no Report');
   /* kept from the earlier desk: the lists, Peak's tracker, the reading pages, P&L, add / remove / bring back, the expo details */
   console.log('What the desk already did');
   await world('sponsor'); await leadsAll(); await sub('new');
@@ -4965,14 +4973,14 @@ try {
     /* 6: More is Matthew's; Your profile for everyone */
     ok(await js(`!document.querySelector('.tabs [data-tab="more"]')&&!!document.getElementById('whobtn')`), 'a seller: no More tab; their name and picture open Your profile');
     await click('#whobtn', 600);
-    ok(await jsUntil(`location.hash.indexOf('#sponsor/me')===0&&[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look'`), 'Your profile: My calendar, My booking link & email, Look');
+    ok(await jsUntil(`location.hash.indexOf('#sponsor/me')===0&&[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look,training'`), 'Your profile: My calendar, My booking link & email, Look, Training');
     await click('.moremenu [data-sub="cal"]', 400); ok(await jsUntil(`!!document.querySelector('[data-act="callink"]')`), 'My calendar is there');
     await click('.moremenu [data-sub="mine"]', 400); ok(await jsUntil(`!!document.querySelector('[data-act="booklink"]')&&!!document.querySelector('.mysig')`), 'My booking link and my email signature (and alerts) are there');
     await click('.moremenu [data-sub="look"]', 400); ok(await jsUntil(`!!document.querySelector('[data-look="light"]')`), 'Look is there');
     await goHash('#sponsor/more/report'); await sleep(400);
     ok(await jsUntil(`location.hash.indexOf('#sponsor/me')===0&&!document.querySelector('.tabs [data-tab="more"]')`), 'an old More address takes a seller to Your profile, never More');
     await signF(SELLER, 'the seller (profile)'); await goHash('#sponsor/me'); await sleep(400);
-    ok(await jsUntil(`[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look,hiring'`), 'a Hiring person (Brandon, Cai): Hiring is in Your profile');
+    ok(await jsUntil(`[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look,hiring,training'`), 'a Hiring person (Brandon, Cai): Hiring is in Your profile');
     await goHash('#sponsor/more/hiring'); ok(await jsUntil(`location.hash==='#sponsor/me/hiring'&&!!document.querySelector('.hrtop')`), 'and Hiring’s old address (the alerts) opens it there');
     /* 2: the Inbox as conversations */
     const FL = globalThis.__FL || {};

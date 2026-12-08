@@ -1051,18 +1051,18 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
      picture at the top: My calendar, My booking link & email (the signature and alerts with it), Look, and for the people who use them
      Hiring (Matthew, Brandon, Cai), the outreach scripts (Claire, Bria) and on the Expo leads Questions and venues. */
   var moreOn = function () { return !!(S.data && S.data.me && S.data.me.more); };
-  var ME_SUBS = { cal: 1, mine: 1, look: 1, hiring: 1, scripts: 1, ref: 1 };
+  var ME_SUBS = { cal: 1, mine: 1, look: 1, hiring: 1, scripts: 1, ref: 1, training: 1 };
   var MYSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['sent', 'Sent to the Inbox']];
   var MYDESC = 'Mine: replies to your own emails (the Peak email blasts and the desk emails you sent yourself), for you alone: nobody else on the desk sees them, here, in the Inbox or on a card. Each one says which email it answered and when that went. Reply goes from Peak Partnerships in the same thread. Outcome is your dated record of how it stands. Send to the Inbox hands one to the team (one person, or anyone), with a note; later emails in that thread go there too, and Bring back returns it while nobody has replied to it.';
   var INSUBS = [['open', 'To answer'], ['wait', 'Waiting on them'], ['done', 'Done'], ['other', 'Other'], ['removed', 'Removed'], ['mine', 'Mine']];
   var SUBS = {
     sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['ads', 'Local advertisers'], ['added', 'Added'], ['removed', 'Removed']],
-      more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['dealset', 'Proposals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
+      more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['training', 'Training'], ['dealset', 'Proposals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
     expo: { inbox: INSUBS, leads: [['all', 'All'], ['removed', 'Removed']],
-      more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['look', 'Look'], ['settings', 'Settings']] }
+      more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['training', 'Training'], ['look', 'Look'], ['settings', 'Settings']] }
   };
-  SUBS.sponsor.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['hiring', 'Hiring'], ['scripts', 'My scripts']];
-  SUBS.expo.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['ref', 'Questions and venues'], ['hiring', 'Hiring'], ['scripts', 'My scripts']];
+  SUBS.sponsor.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['hiring', 'Hiring'], ['scripts', 'My scripts'], ['training', 'Training']];
+  SUBS.expo.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['ref', 'Questions and venues'], ['hiring', 'Hiring'], ['scripts', 'My scripts'], ['training', 'Training']];
   var XINDESC = 'The emails from your Expo leads: every email to partnerships@peakpickleball.us that is on an Expo lead\u2019s card, one row per conversation. Open one to read it all. Reply answers from Peak Partnerships with your signature, in the same thread. An email from a company not on the Expo leads yet shows here once someone puts it on its card.';   /* 4 Dec: the expo-only Inbox */
   var INDESC = 'Every email that comes to partnerships@peakpickleball.us, within about 5 minutes, one row per conversation (their emails, ours and the desk’s answers inside it). Open one to read it all. Reply answers from Peak Partnerships with your signature, in the same thread. An email from anyone at Peak (a Reply all from your own Peak address included) counts as our answer: it never sits under To answer. Claim locks it to you until you or Matthew release it; replying claims it too. To answer: nobody here has answered, or they wrote again. Waiting on them: we answered; after 14 days with no answer it moves to Done. Done: the last 30 days (Show older for the rest; nothing is deleted). Other: notices, auto-replies, calendar answers. Undeliverable notices are handled by themselves: the address shows Bounced on its card, goes on the do-not-email list, and the notice goes to Removed. Alerts: Your profile, My booking link & email.';
   var DESC = {
@@ -1092,10 +1092,10 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   var subList = function (t) {
     var L = SUBS[S.world][t];
     if (t === 'more' && !moreOn()) return [];   /* 2 Dec: More is Matthew's alone */
-    if (L && t === 'me') return L.filter(function (x) { return x[0] === 'look' || (x[0] === 'scripts' ? outreach() : x[0] === 'hiring' ? hrOk() : !research()); });
+    if (L && t === 'me') return L.filter(function (x) { return x[0] === 'look' || (x[0] === 'scripts' ? outreach() : x[0] === 'hiring' ? hrOk() : x[0] === 'training' ? (!research() || outreach()) : !research()); });   /* 7 Dec: Training for every sign-in but research-only */
     if (L && t === 'inbox' && !myOn()) L = L.filter(function (x) { return x[0] !== 'mine'; });   /* Mine (the old My leads): Matthew's own login only */
     if (L && t === 'inbox' && expoOnly()) L = L.filter(function (x) { return x[0] !== 'other'; });   /* 4 Dec: the expo-only Inbox has its expo leads' emails only, never Other */
-    if (L && research()) return L.filter(function (x) { return t === 'more' ? x[0] === 'look' || (x[0] === 'scripts' && outreach()) : x[0] !== 'removed'; });
+    if (L && research()) return L.filter(function (x) { return t === 'more' ? x[0] === 'look' || (x[0] === 'scripts' && outreach()) || (x[0] === 'training' && outreach()) : x[0] !== 'removed'; });
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'scripts' || !!(S.data && S.data.otpl); });   /* Outreach scripts: Matthew's login only */
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'mybook' || !!(S.data && S.data.mybook); });
     if (L && t === 'more') L = L.filter(function (x) { return x[0] !== 'hiring' || hrOk(); });   /* 1 Dec: Hiring, only for the people the server sends it to (Matthew, Brandon, Cai) */   /* 30 Nov: his commission, his login only (the server sends it to nobody else) */
@@ -1214,7 +1214,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var desc = S.tab === 'more' && !isAdmin() ? DESC_SELLER[S.world] : S.tab === 'inbox' && subOf('inbox') === 'mine' ? MYDESC : S.tab === 'inbox' && expoOnly() ? XINDESC : DESC[S.world][S.tab];
     if (research()) desc = S.tab === 'more' ? 'The look of the desk on this device.' : 'Open a ' + (isX() ? 'lead' : 'company') + ', look up its website, phone and general email from public sources, and note where each came from. This account never emails, texts or calls anyone.';
     if (outreach()) desc = S.tab === 'more' ? 'Your scripts and emails (drafts until Matthew approves them), and the look of the desk on this device.' : 'Open a ' + (isX() ? 'lead' : 'company') + ' to look it up, or to reach out for Matthew: log a call or voicemail, send an approved email, hand a warm reply to Matthew. Everything you do here counts as his.'; if (S.tab === 'more' && isAdmin()) desc = desc.replace(/ and the look\.$/, ', the look, and the settings (message templates, the end-of-day email).');
-    if (S.tab === 'me') desc = research() ? 'The look of the desk' + (outreach() ? ', and your scripts and emails (drafts until Matthew approves them).' : '.') : 'Your own things: your calendar link, your booking link with your email signature and alerts, and the look of the desk' + (hrOk() ? ', and Hiring' : '') + (outreach() ? ', and your scripts' : '') + '. Signed in as ' + me() + '.';
+    if (S.tab === 'me') desc = research() ? 'The look of the desk' + (outreach() ? ', and your scripts and emails (drafts until Matthew approves them).' : '.') : 'Your own things: your calendar link, your booking link with your email signature and alerts, and the look of the desk' + (hrOk() ? ', and Hiring' : '') + (outreach() ? ', and your scripts' : '') + ', and the training packets. Signed in as ' + me() + '.';
     var sd = el('p', 'sdesc', desc); infoBtn(top, sd);
     if (S.tab === 'leads' && !research()) { var aw = isX() ? 'Add an expo lead' : 'Add a company', add = el('button', 'btn ghost small addbtn'); add.type = 'button'; add.setAttribute('aria-label', aw); add.title = aw; add.setAttribute('data-act', 'add');
       add.appendChild(el('span', 'addp', '+')); add.appendChild(el('span', 'addt', ' ' + aw)); add.addEventListener('click', isX() ? expoAddForm : addForm); top.appendChild(add); }   /* 30 Nov (P2): a + by the title on a phone, the words on a computer */
@@ -1836,6 +1836,18 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     return s;
   }
   /* the outreach scripts (2026-11-24, Claire and Bria): for each of them, every one with where it stands; for Matthew (his login only), the approve switch */
+  /* Training (7 Dec 2026, Matthew): the Surge training packets as PDFs; the server gives them only to a signed-in desk account (desk.php trainfile) */
+  var TRAINING = [['call', 'Peak Call Center Training Packet', 'The pitch, voicemail, objections and the close'], ['tour', 'Peak Tour & Closing Packet', 'The tour route, the close, prices and signing']];
+  function drawTraining() {
+    var c = el('div', 'card info'); c.appendChild(el('h3', null, 'Training'));
+    c.appendChild(el('p', 'soft', 'The training packets. Each opens as a PDF in a new tab, to read or print.'));
+    TRAINING.forEach(function (t) {
+      var a = el('a', 'mitem'); a.href = API + '?action=trainfile&k=' + t[0]; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-train', t[0]);
+      a.appendChild(icBox('doc', 'ico mic')); var tx = el('span', 'mt'); tx.appendChild(el('b', null, t[1])); tx.appendChild(el('small', null, t[2])); a.appendChild(tx); a.appendChild(el('span', 'mgo', '›'));
+      c.appendChild(a);
+    });
+    main.appendChild(c);
+  }
   function drawScripts() {
     var mine = !!S.data.otpl, L = mine ? S.data.otpl : (S.data.outreach && S.data.outreach.templates) || [];
     var c = el('div', 'card info oscripts'); c.appendChild(el('h3', null, mine ? 'Outreach scripts and emails' : 'My scripts and emails'));
@@ -3781,8 +3793,8 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   /* More (2026-11-25): the same contents, as a menu list. On a computer the menu sits on the left beside what is open; on a phone the
      More tab opens the menu, and ‹ More goes back to it */
   var MOREHINT = { report: 'The numbers, to save as a PDF', pl: 'What the sponsors bring in and cost', pk: 'The packages and their prices', offer: 'Peak’s sponsor spots today', better: 'Ideas, with outside prices',
-    mine: 'Your signature, booking link and alerts', cal: 'Your tours and follow-ups in your own calendar', scripts: 'What to say on calls, and the emails', dealset: 'Floor, add-ons, agreement terms, QuickBooks', mybook: 'Only you see this', hiring: 'Candidates and their interviews', look: 'Dark or light', settings: 'Templates, emails, booking times', ref: 'Questions for Peak, competing venues' };
-  var MOREICON = { report: 'chart', pl: 'deal', pk: 'doc', offer: 'star', better: 'target', mine: 'mail', cal: 'cal', scripts: 'note', dealset: 'deal', mybook: 'chart', hiring: 'user', look: 'sun', settings: 'pen', ref: 'flag' };
+    mine: 'Your signature, booking link and alerts', cal: 'Your tours and follow-ups in your own calendar', scripts: 'What to say on calls, and the emails', training: 'The training packets (PDF)', dealset: 'Floor, add-ons, agreement terms, QuickBooks', mybook: 'Only you see this', hiring: 'Candidates and their interviews', look: 'Dark or light', settings: 'Templates, emails, booking times', ref: 'Questions for Peak, competing venues' };
+  var MOREICON = { report: 'chart', pl: 'deal', pk: 'doc', offer: 'star', better: 'target', mine: 'mail', cal: 'cal', scripts: 'note', training: 'doc', dealset: 'deal', mybook: 'chart', hiring: 'user', look: 'sun', settings: 'pen', ref: 'flag' };
   function drawMe(sub) { drawMore(sub, 'me'); }
   function drawMore(sub, tb) {
     tb = tb || 'more';
@@ -3801,7 +3813,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     if (menuOnly) return;
     if (isPhone()) { var bk = el('button', 'lnk moreback', tb === 'me' ? '‹ Your profile' : '‹ More'); bk.type = 'button'; bk.setAttribute('data-act', 'moreback'); bk.addEventListener('click', function () { S.moreMenu = true; draw(); window.scrollTo(0, 0); }); main.appendChild(bk); }
     if ((ADMIN_SUBS[sub] && !isAdmin()) || !L.some(function (x) { return x[0] === sub; })) return;   /* never drawn for a seller (subOf already keeps them off it) */
-    ({ report: drawReport, pl: drawPl, pk: drawPk, offer: function () { drawInfo('What Peak offers sponsors now', S.data.sponsor.offer); }, better: function () { drawInfo('What we could offer or do better', S.data.sponsor.better); }, look: drawLook, ref: drawExpoRef, cal: drawCal, mine: drawMine, scripts: drawScripts, settings: drawSettings, dealset: drawDealSet, mybook: drawMyBook, hiring: drawHiring })[sub]();
+    ({ report: drawReport, pl: drawPl, pk: drawPk, offer: function () { drawInfo('What Peak offers sponsors now', S.data.sponsor.offer); }, better: function () { drawInfo('What we could offer or do better', S.data.sponsor.better); }, look: drawLook, ref: drawExpoRef, cal: drawCal, mine: drawMine, scripts: drawScripts, settings: drawSettings, dealset: drawDealSet, mybook: drawMyBook, hiring: drawHiring, training: drawTraining })[sub]();
   }
   /* the look (2026-11-18): Dark is the default; Light is the Clubhouse look; or match this device. Kept on this device only. */
   function drawLook() {

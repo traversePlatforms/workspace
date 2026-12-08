@@ -78,6 +78,7 @@ const EOD_HOUR = 18;   /* the end-of-day email: 6 pm Colorado time */
 /* what the research account may do (2026-11-21, handleIn explains) */
 /* the fixed parts of the data, fingerprinted as one (dataSlim, 30 Nov) */
 const SEED_KEYS = ['stages', 'path', 'reach', 'starters', 'questions', 'venues', 'venueNote', 'built', 'from', 'offer', 'better'];
+const DESK_TRAINING = ['call' => ['Peak Call Center Training Packet', 'peak-call-center-packet.pdf'], 'tour' => ['Peak Tour & Closing Packet', 'peak-tour-closing-packet.pdf']];   /* 7 Dec: the training PDFs (trainfile) */
 const RESEARCH_OK = ['data', 'note', 'site', 'scan', 'contact', 'contactedit', 'jvlist', 'adseen', 'sglist', 'sglookup', 'sgkeep', 'sgreject'];   /* adseen: a local advertiser and where we saw them (2 Dec); sg*: Suggested, the finders' review queue (4 Dec) */
 $LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 require __DIR__ . '/desk-store.php';
@@ -458,6 +459,15 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     }
     /* J.A.R.V.I.S. (2026-11-21, Matthew: "I need cai brandon and nneka to be able to make changes to the peak application"): the chat. Your
        own conversations; an admin sees everyone's. Every account with a desk sign-in may use it (Claude Check only looks). */
+    /* Training (7 Dec 2026, Matthew: "Can we add these as pdfs into a training section of the app?"): the Surge training packets as PDFs, for
+       every desk sign-in but the research-only one (RESEARCH_OK leaves it out). The files sit in the desk data (training/, never served on
+       their own); only these names are given out. */
+    if ($action === 'trainfile') {
+        $k = (string) ($_GET['k'] ?? ''); $f = DESK_TRAINING[$k][1] ?? ''; $path = DATA_DIR . '/training/' . $f;
+        if ($f === '' || !is_file($path)) { http_response_code(404); header_remove('Content-Type'); header('Content-Type: text/plain; charset=utf-8'); echo 'Not found.'; exit; }
+        header_remove('Content-Type'); header('Content-Type: application/pdf'); header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: inline; filename="' . $f . '"'); header('Content-Length: ' . filesize($path)); readfile($path); exit;
+    }
     if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) return jvAction($action, $isPost, $body, $ME, $ROLE);
     /* sponsor deals (2026-11-30): sellers and admins build, sign and take payment; admins set the floor, catalog, terms and QuickBooks; Matthew's
        own book (mybook) answers to his login only (desk-deals.php dlAction holds the rules) */
