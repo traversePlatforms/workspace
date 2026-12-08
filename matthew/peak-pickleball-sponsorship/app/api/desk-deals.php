@@ -614,6 +614,9 @@ function prSees(string $me, string $role, string $w, string $id): bool {
 /** the deals and contracts actions that name a proposal (did) or a contract (cid): 404 when it is not this person's to see */
 function prGate(string $action, array $body, string $me, string $role): void {
     if (prAll($me, $role)) return;
+    /* a new proposal on a company someone else owns, by a seller with no hand in it: theirs to make (else it would open its proposals) */
+    if ($action === 'dealsave' && (string) ($body['did'] ?? '') === '' && $role === 'seller') { $R = recs('sponsor')[(string) ($body['id'] ?? '')] ?? null;
+        if ($R && !ownerOpen((string) ($R['owner'] ?? '')) && (string) $R['owner'] !== $me && !prSees($me, $role, 'sponsor', (string) $R['id'])) fail($R['owner'] . ' owns ' . $R['name'] . ': they make its proposals (or ask Matthew).', 403); }
     $did = (string) ($body['did'] ?? $_GET['did'] ?? ''); $cid = (string) ($body['cid'] ?? $_GET['cid'] ?? '');
     if ($cid !== '') { $c = function_exists('ctAll') ? (ctAll()['c'][$cid] ?? null) : null; if ($c && !prSees($me, $role, 'sponsor', (string) ($c['id'] ?? ''))) fail('No such contract.', 404); if ($c && $did === '') $did = (string) ($c['did'] ?? ''); }
     if ($did !== '') { $D = dlAll()[$did] ?? null; if ($D && !prSees($me, $role, 'sponsor', (string) ($D['id'] ?? ''))) fail('No such proposal.', 404); }

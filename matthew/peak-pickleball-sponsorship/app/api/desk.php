@@ -767,7 +767,8 @@ function worldOut(string $w, ?array $P = null): array {
 function dataOut(string $ME, string $ROLE): array {
     trRsvpSync();   /* their calendars' answers to the tour invites, from the Inbox onto the tours (2026-12-02, tour-mail.php) */
     $MORE = moreOk($ME, $ROLE);
-    $base = ['ok' => true, 'build' => BUILD, 'me' => ['name' => $ME, 'role' => $ROLE, 'more' => $MORE, 'folds' => (object) foldsOf($ME)], 'methods' => METHODS, 'outs' => OUTS, 'mouts' => MOUTS, 'today' => date('Y-m-d'),
+    /* 7 Dec 2026: leadsAll = Matthew's Mine / Everyone switch on Leads (his own login only); propAll = sees every proposal (prAll) */
+    $base = ['ok' => true, 'build' => BUILD, 'me' => ['name' => $ME, 'role' => $ROLE, 'more' => $MORE, 'folds' => (object) foldsOf($ME), 'leadsAll' => $MORE, 'propAll' => prAll($ME, $ROLE)], 'methods' => METHODS, 'outs' => OUTS, 'mouts' => MOUTS, 'today' => date('Y-m-d'),
         'nextBiz' => noAnswerDay(), 'tries' => ['max' => TRIES_MAX, 'back' => TRIES_BACK_DAYS]];   /* 7 Dec: nextBiz is a No answer's follow-up day (noAnswerDay: two days, a weekend moves on) */
     if ($MORE) $base['eod'] = eodConf();   /* 2 Dec: More's settings, Matthew's login only */
     $base['tourmail'] = tmOut($MORE);
