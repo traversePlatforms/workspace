@@ -770,6 +770,10 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .tctop{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.tctop .search{flex:1 1 240px;margin:0;min-width:0}
 .tccount{font-size:13px;color:var(--soft);white-space:nowrap}.tcclear{font-size:13px}.tcfbtn{display:none}.tcfn{margin-left:4px;font-size:11px;background:var(--acc);color:#fff;border-radius:999px;padding:0 6px}
 .tcchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.tctabs{display:flex;align-items:center;gap:4px;margin:0 0 10px;border-bottom:1px solid var(--line)}.tctab{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font:700 13.5px var(--sans);color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-1px}
+.tctab b{font-size:11.5px;font-weight:700;border-radius:999px;padding:0 7px;background:color-mix(in srgb,var(--ink) 9%,transparent);color:var(--ink)}.tctab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--acc)}
+.tctab.h-hot[aria-selected="true"]{border-bottom-color:#dc2626}.tctab.h-hot b{background:#dc2626;color:#fff}.tctab.h-warm[aria-selected="true"]{border-bottom-color:#f59e0b}.tctab.h-warm b{background:#f59e0b;color:#1f1300}.tctab:focus-visible{outline:2px solid var(--acc)}
+.tchelp{font-size:12.5px;color:var(--soft);margin:-4px 0 10px}
 .tcchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 11px;font:600 12.5px var(--sans);cursor:pointer}
 .tcchip svg.i{width:13px;height:13px}.tcchip.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .tcfilters{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
@@ -1150,7 +1154,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   var INDESC = 'Every email that comes to partnerships@peakpickleball.us, within about 5 minutes, one row per conversation (their emails, ours and the desk’s answers inside it). Open one to read it all. Reply answers from Peak Partnerships with your signature, in the same thread. An email from anyone at Peak (a Reply all from your own Peak address included) counts as our answer: it never sits under To answer. Claim locks it to you until you or Matthew release it; replying claims it too. To answer: nobody here has answered, or they wrote again. Waiting on them: we answered; after 14 days with no answer it moves to Done. Done: the last 30 days (Show older for the rest; nothing is deleted). Other: notices, auto-replies, calendar answers. Undeliverable notices are handled by themselves: the address shows Bounced on its card, goes on the do-not-email list, and the notice goes to Removed. Alerts: Your profile, My booking link & email.';
   var DESC = {
     sponsor: { inbox: INDESC,
-      today: 'Your own: the next company to reach, your follow-ups due, your tours coming up, your proposals out, then Hot (local advertisers nobody owns) and To contact (the companies nobody owns yet, as a table: sort by a column, search, 25 a page). Log a touch on one and it becomes yours, in your Leads.',
+      today: 'Your own: the next company to reach, your follow-ups due, your tours coming up, your proposals out; the team’s numbers by person; then To contact (the companies nobody owns yet, as a table: All, Hot and Warm tabs, search, filters, sort by a column, 25 a page). Log a touch on one and it becomes yours, in your Leads.',
       leads: 'Your own companies (the ones you own or have logged a call, email or visit on), as a row of stages. Pick a stage to see its list; a company opens beside it. Proposal sent and Signed show the proposals and the signed sponsors. New companies to reach are on Home, under To contact.',
       tours: 'Tours at Peak, a week at a time. Tap a tour to move it, cancel it, add it to your calendar or say how it went. Companies at Meeting / tour booked with no time yet are under No date yet.',
       more: 'The report, profit and loss, packages, what Peak offers sponsors, your calendar link and the look.' },
@@ -1566,7 +1570,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
   var TC_N = 25;
   var cityOf = function (r) { if (r.town) return String(r.town).trim(); var a = String(r.addr || (r.scan && r.scan.ok && r.scan.addr) || ''), m = a.match(/,\s*([A-Za-z .'-]+),?\s+(CO|Colorado)\b/); return m ? m[1].trim() : ''; };
   var kindOf = function (r) { return String((isX() ? r.cat : r.kind) || '').trim(); };
-  var TC0 = function () { return { q: '', s: 'rank', d: 1, p: 0, kinds: [], city: '', dist: '', phone: 0, email: 0, hot: 0, seen: 0, grp: 'none' }; };
+  var TC0 = function () { return { q: '', s: 'rank', d: 1, p: 0, kinds: [], city: '', dist: '', phone: 0, email: 0, hot: 0, seen: 0, grp: 'none', heat: 'all' }; };
   var tcKey = function () { return 'peakdesk.tc.' + S.world + '.' + me(); };
   function tcState() {
     S.tc = S.tc || {}; var k = tcKey(); if (S.tc[k]) return S.tc[k];
@@ -1574,7 +1578,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     F.q = ''; return (S.tc[k] = F);
   }
   var tcSave = function (F) { try { var o = {}; Object.keys(TC0()).forEach(function (f) { if (f !== 'q') o[f] = F[f]; }); localStorage.setItem(tcKey(), JSON.stringify(o)); } catch (e) {} };
-  var tcActive = function (F) { return !!(F.q.trim() || F.kinds.length || F.city || F.dist || F.phone || F.email || F.hot || F.seen); };
+  var tcActive = function (F) { return !!(F.q.trim() || (F.heat && F.heat !== 'all') || F.kinds.length || F.city || F.dist || F.phone || F.email || F.hot || F.seen); };
   function toContactTable(into, L) {
     var F = tcState(), key = S.world, X = isX();
     var rank = {}; L.forEach(function (r, i) { rank[r.id] = i + 1; });   /* L comes best first: the route rank */
@@ -1597,6 +1601,16 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
     var cnt = el('span', 'tccount'); top.appendChild(cnt);
     var clr = el('button', 'lnk tcclear', 'Clear filters'); clr.type = 'button'; clr.setAttribute('data-tcf', 'clear'); clr.hidden = !tcActive(F);
     clr.addEventListener('click', function () { var s0 = F.s, d0 = F.d, g0 = F.grp; Object.assign(F, TC0(), { s: s0, d: d0, grp: g0, fo: F.fo }); redo(); }); top.appendChild(clr);
+    /* Hot and Warm as tabs (7 Dec night, Matthew: Hot is not a tile of its own; it is part of To contact): All, Hot, Warm with counts */
+    if (!X) {
+      var hn = { all: L.length, hot: 0, warm: 0 }; L.forEach(function (r) { var h = adHeat(r); if (h) hn[h]++; });
+      if (['all', 'hot', 'warm'].indexOf(F.heat) < 0) F.heat = 'all';
+      var tabs = el('div', 'tctabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Hot and Warm');
+      [['all', 'All'], ['hot', 'Hot'], ['warm', 'Warm']].forEach(function (x) { var b = el('button', 'tctab h-' + x[0]); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('data-heat', x[0]); b.setAttribute('aria-selected', String(F.heat === x[0])); b.setAttribute('data-tcf', 'heat-' + x[0]);
+        b.appendChild(document.createTextNode(x[1])); b.appendChild(el('b', null, String(hn[x[0]]))); b.addEventListener('click', function () { F.heat = x[0]; redo(); }); tabs.appendChild(b); });
+      var hw = el('p', 'tchelp', 'Hot and Warm are local advertisers nobody owns yet. Hot: sponsors something local, seen in 2 or more places, or seen in the last 7 days. Warm: seen in one place. Once anyone logs a touch, it leaves them.');
+      infoBtn(tabs, hw); bar.appendChild(tabs); bar.appendChild(hw);
+    }
     bar.appendChild(top);
     /* the quick chips (toggles) */
     var chips = el('div', 'tcchips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', 'Quick filters');
@@ -1642,7 +1656,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       if (F.city && cityOf(r) !== F.city) return false;
       if (max) { var mi = milesOf(r); if (mi == null || +mi > max) return false; }
       if (F.phone && !hasPhone(r)) return false; if (F.email && !hasMail(r)) return false;
-      if (F.hot && !adHeat(r)) return false; if (F.seen && !(r.seen || []).length) return false;
+      if (F.hot && !adHeat(r)) return false; if (!X && F.heat !== 'all' && adHeat(r) !== F.heat) return false; if (F.seen && !(r.seen || []).length) return false;
       return true;
     });
     var f = V[F.s] || V.rank, gk = F.grp === 'kind' ? function (r) { return kindOf(r) || '(none)'; } : F.grp === 'city' ? function (r) { return cityOf(r) || '(no city)'; } : null;
@@ -1691,7 +1705,7 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       var R = mineRecs(), due = R.filter(isDue).sort(function (a, b) { return a.next.date.localeCompare(b.next.date) || best(a, b); });
       var late = due.filter(function (r) { return r.next.date < today(); }).length;
       var wait = R.filter(function (r) { return r.stage === WAIT(); }).sort(function (a, b) { return a.stageAt - b.stageAt; });
-      var hot = hotRecs(), tcl = tcRecs();
+      var tcl = tcRecs(), hot = tcl.filter(function (r) { return adHeat(r) === 'hot'; });   /* 7 Dec night: the Hot number is To contact's Hot tab */
       var ids = {}; R.forEach(function (r) { ids[r.id] = 1; });
       var tours = upTours().filter(function (t) { return ids[t.lead] && rec(t.lead); });
       var mt = PER().T[me()] || {}, wkN = (mt.calls || 0) + (mt.emails || 0) + (mt.texts || 0) + (mt.other || 0);
@@ -1702,12 +1716,14 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       [[due.length, 'Follow-ups due', late ? late + ' late · ' + (due.length - late) + ' today' : 'due today', 'red', 'due', 'clock'],
         [tours.length, 'Tours coming up', nt ? 'next ' + fmtDay(nt.date) + ', ' + fmtTime(nt.time) : 'your tours coming up', 'amber', 'tours', 'cal'],
         [wait.length, isX() ? 'Quotes out' : 'Proposals out', wv ? money(wv) + (isX() ? ' waiting' : ' a year waiting') : isX() ? 'your quotes waiting' : 'your proposals waiting', 'pink', 'wait', 'doc']]
-        .concat(isX() ? [] : [[hot.length, 'Hot', 'local advertisers nobody owns', 'red', 'hot', 'star']])
+        .concat(isX() ? [] : [[hot.length, 'Hot', 'in To contact: the Hot tab', 'red', 'hot', 'star']])
         .concat([[tcl.length, 'To contact', 'nobody owns them yet', isX() ? 'orange' : 'cyan', 'fresh', 'target'], [wkN, PER().label, 'your touches logged', 'green', 'week', 'chart']]).forEach(function (x) {
         var c = el('button', 'kpi h-' + x[3] + (x[4] === 'due' && late ? ' hot' : '')); c.type = 'button'; c.setAttribute('data-k', x[4]); c.title = x[1] + ': ' + x[2];
         var kl = el('span', 'kl'); kl.appendChild(ic(x[5])); kl.appendChild(document.createTextNode(x[1])); c.appendChild(kl);
         c.appendChild(el('b', null, String(x[0]))); c.appendChild(el('span', null, x[2]));
-        c.addEventListener('click', function () { var t = left.querySelector('[data-blk="' + x[4] + '"]'); if (t) { unfold(t); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+        c.addEventListener('click', function () {
+          if (x[4] === 'hot') { var F = tcState(); F.heat = 'hot'; F.p = 0; tcSave(F); draw(); setTimeout(function () { var t2 = document.querySelector('[data-blk="fresh"]'); if (t2) { unfold(t2); t2.scrollIntoView({ block: 'start' }); } }, 30); return; }   /* 7 Dec night: Hot is a tab of To contact */
+          var t = left.querySelector('[data-blk="' + x[4] + '"]'); if (t) { unfold(t); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
         k.appendChild(c);
       });
       left.appendChild(k);
@@ -1733,9 +1749,6 @@ table.tct,table.ptt{font-size:13.5px}.tct th,.ptt th{padding:0;white-space:nowra
       tile(colA, { key: 'wait', hue: 'pink', icon: 'doc', title: isX() ? 'Quotes out' : 'Proposals out', n: wait.length || null, note: wait.length ? 'longest wait first' : '', rows: wait.map(function (r) {
         var v = valueOf(r); return rowFor(r, { extra: 'Sent ' + relDay(r.stageAt) + (v ? ' · ' + money(v) + (isX() ? '' : ' a year') : '') + ' · ' + lastLine(r) });
       }), empty: isX() ? 'No quotes of yours out.' : 'No proposals of yours out.' });
-      if (!isX()) tile(colA, { key: 'hot', hue: 'red', icon: 'star', title: 'Hot', n: hot.length || null, note: hot.length ? 'local advertisers nobody owns: Hot first, then Warm' : '', rows: hot.map(function (r) {
-        return rowFor(r, { extra: (adHeat(r) === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place') + ' · ' + (r.seen || []).slice().sort(function (a, c) { return c.date.localeCompare(a.date); }).slice(0, 2).map(adLine).join(' · ') });
-      }), empty: 'No local advertisers waiting. Hot: sponsors something local, seen in 2+ places, or in the last 7 days; Warm: seen in one place.' });
       /* 7 Dec night: To contact opens by itself (Matthew: not folded closed) under its own key, full width; closing it is remembered */
       var cw = el('div', 'homewide'); left.appendChild(cw);
       var ft = tile(cw, { key: 'fresh', fk: 'tc', openDef: true, hue: isX() ? 'orange' : 'cyan', icon: 'target', title: 'To contact', n: tcl.length || null, note: tcl.length ? 'nobody owns them yet' : '', cls: 'tctile' });
