@@ -3604,7 +3604,7 @@ try {
     const N7 = addAccount('Nneka Seven', 'expo'), n7 = client(); await n7('signin', { code: N7 });
     globalThis.__S7 = { S7, M7, BL7 };
     let D7 = await s7('data');
-    const FREE7 = D7.sponsor.recs.filter((r) => !r.owner && !(r.touches || []).length && r.stage === 'new' && !r.removed && !r.ad).slice(-4), [P1, P2, P3, P4] = FREE7;
+    const FREE7 = D7.sponsor.recs.filter((r) => !r.owner && !(r.touches || []).length && r.stage === 'new' && !r.removed && r.list !== 'ads').slice(-4), [P1, P2, P3, P4] = FREE7;
     /* follow-ups: a No answer two days on (Saturday to Monday, Sunday to Tuesday), on the server and the page alike; 3 tries */
     const na = (d) => execFileSync('php', ['-r', 'define("DESK",1); require getenv("LIB"); echo noAnswerDay($argv[1]);', d], { env: { ...env, LIB: join(WEB, 'api', 'desk-store.php') }, encoding: 'utf8' }).trim();
     const WK = { '2026-12-07': '2026-12-09', '2026-12-08': '2026-12-10', '2026-12-09': '2026-12-11', '2026-12-10': '2026-12-14', '2026-12-11': '2026-12-15', '2026-12-12': '2026-12-14', '2026-12-13': '2026-12-15' };
@@ -5565,7 +5565,7 @@ try {
     const tr = await ha('tour', { world: 'sponsor', id: fresh[1].id, lead: fresh[1].id, date: today(), time: '23:30', who: 'Pat' });
     const sN = (await tileN(hs, 'desk')).n, aN = (await tileN(ha, 'desk')).n, xT = await tileN(hx, 'desk');
     ok(tr.ok && sN.due === 2 && sN.late === 1 && sN.tours === 1 && sN.mine === true, 'a seller: their own companies only: 2 follow-ups due (1 late) and 1 tour today');
-    ok(aN.due === before.due && aN.late === before.late && aN.tours === before.tours && aN.mine === true, 'the admin: their own too since 7 Dec (Home is your own): the seller’s two are not counted');
+    ok(aN.due === before.due && aN.late === before.late && aN.tours === before.tours + 1 && aN.mine === true, 'the admin: their own too since 7 Dec (Home is your own): the seller’s two follow-ups are not counted; the tour the admin booked is');
     ok(xT.expo === true && xT.n.due === 0 && xT.n.tours === 0 && typeof xT.n.inbox === 'number', 'an expo account: its own Expo leads only (none due), and its expo Inbox');
     ok(!(await hs('me')).tiles.some((t) => t.on === false) && (await ha('me')).tiles.filter((t) => t.on === false).map((t) => t.k).join(',') === 'emails,posts', 'the Off apps: admins only');
     /* Peak numbers' headline: paying members, the last 7 days against the 7 before; none when there are no numbers */
