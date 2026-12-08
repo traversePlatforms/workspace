@@ -44,9 +44,12 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fb}
 .slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}.slots button{text-align:left}
 .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 14px;border-radius:8px;z-index:30}
 .signin{max-width:380px;margin:12vh auto}.err{color:var(--bad)}.hide{display:none}
+.stars{display:inline-flex;gap:0;white-space:nowrap}.stars button{border:0;background:none;padding:0 2px;min-height:26px;font-size:19px;line-height:1;color:#c4ccd4}.stars button.on{color:#c98a00}.stars button:hover{color:#8a6100}
+.qn{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.qn button{padding:2px 8px;min-height:28px;font-size:12.5px;border-radius:14px}.qnin{min-height:30px;padding:3px 7px;font-size:13px}
+.st-hold{background:#efe9f8}.st-react{background:#fff1d6}.feedurl{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;background:#f6f8fa;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
 .tabs2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs2 button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
 @media (max-width:1000px){.hub{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.hub .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{margin:0}}
-@media (max-width:560px){header{position:static}main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
+@media (max-width:560px){.stars button{font-size:24px;min-height:34px;padding:0 3px}.list td,.list th{padding:5px 4px}header{position:static}main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
 </style>
 </head>
 <body>
@@ -102,11 +105,12 @@ function shell() {
   if (!tabs.find(([k]) => k === S.view)) S.view = tabs[0][0];
   app().innerHTML = `<header><b>Hiring desk</b><select id="locsel" aria-label="Location">${S.locs.length > 1 ? `<option value="all" ${S.L === null ? 'selected' : ''}>All locations</option>` : ''}${S.locs.map((l) => `<option value="${l.id}" ${l.id === S.L ? 'selected' : ''}>${h(l.name)}</option>`).join('')}</select>
   <nav>${tabs.map(([k, n]) => `<button data-v="${k}" class="${k === S.view ? 'on' : ''}">${n}</button>`).join('')}</nav><span class="sp"></span>
-  ${canWork() || S.L === null ? '<button class="s" id="addbtn">+ Add applicant</button>' : ''}<span class="who">${h(S.me.name)}</span><button class="s" id="so">Sign out</button></header><main id="main"></main>`;
+  ${canWork() || S.L === null ? '<button class="s" id="addbtn">+ Add applicant</button>' : ''}<span class="who">${h(S.me.name)}</span><button class="s" id="feedbtn">My calendar feed</button><button class="s" id="so">Sign out</button></header><main id="main"></main>`;
   $('#locsel').onchange = async (e) => { S.L = e.target.value === 'all' ? null : +e.target.value; localStorage.setItem('hire.loc', e.target.value); S.skip = []; S.hubSkip = []; await loadLoc(); shell(); };
   $$('nav button').forEach((b) => (b.onclick = () => { S.view = b.dataset.v; shell(); }));
   $('#so').onclick = async () => { await tryDo(() => post('signout', {})); location.reload(); };
   if ($('#addbtn')) $('#addbtn').onclick = addModal;
+  $('#feedbtn').onclick = feedModal;
   ({ process: viewProcess, hub: viewHub, calendar: viewCalendar, people: viewPeople, hired: viewHired, reports: viewReports, admin: viewAdmin })[S.view]();
 }
 const main = () => $('#main');
@@ -118,9 +122,25 @@ function appFieldsForm(a, prefix = 'f') {
   return `<div class="f2"><div><label>Name</label><input id="${prefix}name" value="${h(a.name)}"></div><div><label>Job</label><select id="${prefix}job">${opts(jobs, a.job, '')}</select></div>
   <div><label>Phone</label><input id="${prefix}phone" value="${h(a.phoneShow || a.phone || '')}" inputmode="tel"></div><div><label>Email</label><input id="${prefix}email" value="${h(a.email)}" type="email"></div>
   <div><label>Source</label><select id="${prefix}source">${opts(srcs, a.source || '', '')}</select></div><div><label>Ad / detail</label><input id="${prefix}source_detail" value="${h(a.source_detail)}"></div>
-  <div><label>City</label><input id="${prefix}city" value="${h(a.city)}"></div><div><label>ZIP</label><input id="${prefix}zip" value="${h(a.zip)}" inputmode="numeric" maxlength="5"></div></div>`;
+  <div><label>City</label><input id="${prefix}city" value="${h(a.city)}"></div><div><label>ZIP</label><input id="${prefix}zip" value="${h(a.zip)}" inputmode="numeric" maxlength="5"></div>
+  <div><label class="row" style="margin-top:10px"><input type="checkbox" id="${prefix}no_email" ${a.no_email ? 'checked' : ''}> No email (they don't have one)</label></div>
+  ${prefix === 'a' ? '' : `<div><label>Vetted by (who screened them on the phone)</label><input id="${prefix}vetted_by" value="${h(a.vetted_by ?? '')}" placeholder="${h(S.me.name)}"></div>`}</div>`;
 }
-const readFields = (prefix = 'f') => Object.fromEntries(['name', 'job', 'phone', 'email', 'source', 'source_detail', 'city', 'zip'].map((k) => [k, $('#' + prefix + k)?.value ?? '']));
+const readFields = (prefix = 'f') => { const o = Object.fromEntries(['name', 'job', 'phone', 'email', 'source', 'source_detail', 'city', 'zip'].map((k) => [k, $('#' + prefix + k)?.value ?? ''])); o.no_email = $('#' + prefix + 'no_email')?.checked ? 1 : 0; if ($('#' + prefix + 'vetted_by')) o.vetted_by = $('#' + prefix + 'vetted_by').value; return o; };
+/* addition 1: stars and the short note, edited in place */
+const stars = (id, v) => `<span class="stars" role="group" aria-label="Rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-rate="${id}" data-v="${n === v ? 0 : n}" class="${v && n <= v ? 'on' : ''}" title="${n === v ? 'Clear' : n + ' of 5'}" aria-label="${n} of 5">&#9733;</button>`).join('')}</span>`;
+function rateBox(a) {
+  return `<div class="rate"><div class="row">${stars(a.id, a.rating)}<input class="qnin" data-qn="${a.id}" maxlength="160" value="${h(a.qnote || '')}" placeholder="Quick note (160)" style="flex:1;min-width:160px"></div>
+  <div class="qn">${(S.loc.settings.quickNotes || []).map((q) => `<button type="button" data-qq="${a.id}" data-t="${h(q)}">${h(q)}</button>`).join('')}</div></div>`;
+}
+function wireRate(root, after) {
+  $$('[data-rate]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); tryDo(async () => { const id = b.dataset.rate, r = await post('rate', { id: +id, rating: +b.dataset.v }), v = r.a.rating || 0;
+    $$(`[data-rate="${id}"]`, root).forEach((x, i) => { x.classList.toggle('on', i < v); x.dataset.v = i + 1 === v ? 0 : i + 1; }); after && after(r.a); }); }));
+  $$('[data-qn]', root).forEach((i) => { i.onclick = (e) => e.stopPropagation(); i.onchange = () => tryDo(async () => { const r = await post('rate', { id: +i.dataset.qn, qnote: i.value }); toast('Note saved.'); after && after(r.a); }); });
+  $$('[data-qq]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = $(`[data-qn="${b.dataset.qq}"]`, root); const v = (i.value ? i.value.replace(/[.;,\s]+$/, '') + '; ' : '') + b.dataset.t; i.value = v.slice(0, 160); i.onchange(); }));
+}
+function holdControl() { return `<span class="row"><input type="date" id="hold_until" style="width:auto" title="Back on the call list on this day (optional)"><button class="s" id="holdgo">On hold</button></span>`; }
+function holdGo(a, after) { tryDo(async () => { await post('hold', { id: a.id, until: $('#hold_until').value }); toast('On hold' + ($('#hold_until').value ? ' until ' + $('#hold_until').value : '') + '.'); after(); }); }
 function dupBox(a, onDone) {
   if (!a.dups?.length || a.dupKept) return '';
   return `<div class="warn"><b>Possible duplicate</b>${a.dups.map((d) => `<div class="row small" style="margin-top:6px"><span>#${d.id} ${h(d.name)} · ${h(d.phone)} ${h(d.email)} · ${h(d.job)} · ${chip(d.status)} · ${h(d.why.join(', '))}</span>
@@ -151,7 +171,7 @@ function histHtml(a) {
 }
 function outboxHtml(a) {
   if (!a.outbox?.length) return '';
-  return `<h3>Would send <span class="mute small">(phase 1: nothing is sent)</span></h3><div class="hist">${a.outbox.map((o) => `<div><b>${h(o.channel)}</b> to ${h(o.dest)} · ${h(o.trig)} · due ${fmtT(o.due_at)} · <span class="mute">${h(o.status)}</span>
+  return `<h3>Would send <span class="mute small">(phase 1: nothing is sent)</span></h3><div class="hist">${a.outbox.map((o) => `<div><b>${h(o.channel)}</b> to ${h(o.dest)} · ${h(o.trig)} · due ${fmtT(o.due_at)}${o.attach_name ? ' · with ' + h(o.attach_name) : ''} · <span class="mute">${h(o.status)}</span>
   <details><summary class="small">Show</summary>${o.subject ? `<div><b>${h(o.subject)}</b></div>` : ''}<div style="white-space:pre-wrap">${h(o.body)}</div></details></div>`).join('')}</div>`;
 }
 function removeControl(a) {
@@ -166,11 +186,11 @@ async function viewProcess() {
   if (!a) { main().innerHTML = `<div class="card"><h2>Process</h2><p>Nothing new to process${S.skip.length ? ' (some were skipped: <button class="s" id="unskip">show them again</button>)' : ''}.</p></div>`; if ($('#unskip')) $('#unskip').onclick = () => { S.skip = []; viewProcess(); }; return; }
   await locFor(a);
   main().innerHTML = `<div class="grid2"><div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Process <span class="mute small">${r.left} new · oldest first</span></h2><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
-  ${dupBox(a)}${appFieldsForm(a)}<label>Notes</label><textarea id="fnotes">${h(a.notes)}</textarea>${readBox(a)}
+  ${dupBox(a)}${appFieldsForm(a)}<label>Notes</label><textarea id="fnotes">${h(a.notes)}</textarea>${readBox(a)}<label>Rating and quick note</label>${rateBox(a)}
   <div class="row" style="margin-top:12px"><button class="p" id="save">Save (Enter)</button><button id="book">Book now</button><button id="skipb">Skip for now</button>${removeControl(a)}</div>
   <p class="small mute">Save moves them to the call list. Enter saves and opens the next.</p><h3>History</h3>${histHtml(a)}</div><div>${resumePane(a)}</div></div>`;
   const reload = () => viewProcess();
-  wireDup(main(), a, reload); wirePick(main(), a, reload);
+ wireDup(main(), a, reload); wirePick(main(), a, reload); wireRate(main());
   const save = () => tryDo(async () => { await post('process', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); toast('Saved to the call list.'); viewProcess(); });
   $('#save').onclick = save;
   $('#skipb').onclick = () => { S.skip.push(a.id); viewProcess(); };
@@ -204,13 +224,18 @@ async function hubNext() {
   c.innerHTML = `<div class="small mute">${h(r.why)} · ${r.waiting} waiting</div><p class="big">${h(a.name || '(no name)')}</p>
   <div class="row">${a.phone ? `<a class="tel" href="tel:${h(a.phone)}">${h(a.phoneShow)}</a>` : '<span class="mute">No phone</span>'} ${chip(a.status)} <span class="small mute">tries ${a.tries}</span></div>
   <div class="small">${h(a.job)} · ${h(a.source)}${a.source_detail ? ' / ' + h(a.source_detail) : ''} · applied ${fmtD(a.applied_at)}${a.miles != null ? ` · ${a.miles} mi` : ''}${a.email ? ' · ' + h(a.email) : ''}</div>
-  <label>Note (optional)</label><input id="cnote">
-  <div class="outs">${['noanswer', 'lm1', 'lm2', 'wrong', 'notint'].map((o) => `<button data-o="${o}" class="${o === 'wrong' || o === 'notint' ? 'd' : ''}">${S.me.outcomes[o]}</button>`).join('')}<button class="p" id="cbook">Booked…</button></div>
+  <div style="margin-top:8px">${rateBox(a)}</div>
+  <label>Note on this call (optional)</label><input id="cnote">
+  <div class="outs">${['noanswer', 'lm1', 'lm2', 'wrong', 'notint'].map((o) => `<button data-o="${o}" class="${o === 'wrong' || o === 'notint' ? 'd' : ''}">${S.me.outcomes[o]}</button>`).join('')}<button id="clink">Send booking link</button><button class="p" id="cbook">Booked…</button></div>
   <div class="row"><input type="datetime-local" id="cbat" value="${dflt}" style="width:auto"><button id="cback">Call back at</button><button id="cskip">Skip</button><button id="copen">Open</button></div>
+  <div class="row small" style="margin-top:8px">${holdControl()}</div>
   <h3>History</h3>${histHtml(a)}`;
   $$('[data-o]', c).forEach((b) => (b.onclick = () => tryDo(async () => { await post('call', { id: a.id, outcome: b.dataset.o, note: $('#cnote').value }); toast(S.me.outcomes[b.dataset.o] + ' logged.'); hubStatsLoad(); hubNext(); })));
   $('#cback').onclick = () => tryDo(async () => { await post('call', { id: a.id, outcome: 'callback', at: $('#cbat').value, note: $('#cnote').value }); toast('Call back set.'); hubStatsLoad(); hubNext(); });
   $('#cbook').onclick = () => bookPanel(a, null, () => { hubStatsLoad(); hubNext(); }, true);
+  $('#clink').onclick = () => tryDo(async () => { await post('booklink', { id: a.id, fromCall: true, note: $('#cnote').value }); toast('Booking link written to the outbox (not sent).'); hubStatsLoad(); hubNext(); });
+  $('#holdgo').onclick = () => holdGo(a, () => { hubStatsLoad(); hubNext(); });
+  wireRate(c);
   $('#cskip').onclick = () => { S.hubSkip.push(a.id); hubNext(); };
   $('#copen').onclick = () => openApp(a.id);
 }
@@ -218,17 +243,20 @@ async function hubNext() {
 /* ---- the list (Call Hub right side, People) ---- */
 async function listPanel(el, init = {}) {
   const s = S.loc.settings, st = init.status ?? '';
-  el.innerHTML = `${init.title ? `<h3 style="margin-top:0">${h(init.title)} <button class="s" id="lclear">Clear</button></h3>` : ''}<div class="f2"><div><select id="lst_s">${[['', 'All but removed'], ['due', 'Follow-up due'], ['open', 'Open'], ...Object.entries(S.me.statuses)].map(([k, n]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></div>
+  el.innerHTML = `${init.title ? `<h3 style="margin-top:0">${h(init.title)} <button class="s" id="lclear">Clear</button></h3>` : ''}<div class="f2"><div><select id="lst_s">${[['', 'All but removed'], ['due', 'Follow-up due'], ['open', 'Open'], ['stagnant', `Stagnant (nothing in ${s.stagnantDays} days)`], ...Object.entries(S.me.statuses)].map(([k, n]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></div>
   <div><input id="lst_q" placeholder="Search name, phone, email"></div><div><select id="lst_src">${opts(s.sources, '', 'Any source')}</select></div><div><select id="lst_job">${opts(s.jobs, '', 'Any job')}</select></div></div>
-  <div class="row small" style="margin:6px 0"><input id="lst_own" placeholder="Owner (caller)" style="width:180px"><span class="mute" id="lst_n"></span></div><div class="list" id="lst_rows"></div>`;
+  <div class="row small" style="margin:6px 0"><input id="lst_own" placeholder="Owner (caller)" style="width:160px"><select id="lst_r" style="width:auto"><option value="">Any rating</option>${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${n === 5 ? '5 stars' : n + '+ stars'}</option>`).join('')}</select><select id="lst_o" style="width:auto"><option value="">Newest first</option><option value="rating">Best rated first</option><option value="idle">Longest idle first</option></select><span class="mute" id="lst_n"></span></div><div class="list" id="lst_rows"></div>`;
   const load = () => tryDo(async () => {
-    const p = { loc: locParam(), status: $('#lst_s', el).value, q: $('#lst_q', el).value, source: $('#lst_src', el).value, job: $('#lst_job', el).value, owner: $('#lst_own', el).value };
+    const p = { loc: locParam(), status: $('#lst_s', el).value, q: $('#lst_q', el).value, source: $('#lst_src', el).value, job: $('#lst_job', el).value, owner: $('#lst_own', el).value, minRating: $('#lst_r', el).value, sort: $('#lst_o', el).value };
     if (init.ids && !el.dataset.free) p.ids = init.ids;
     const r = await api('list', p); $('#lst_n', el).textContent = r.rows.length + (r.rows.length === 500 ? '+ (first 500)' : '') + ' shown';
-    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Job · source</th><th>Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}</td><td class="small">${h(x.job)}<br>${h(x.source)}</td><td class="small">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
-    $$('tr.click', el).forEach((tr) => (tr.onclick = () => openApp(+tr.dataset.id)));
+    const canRate = S.me.owner || S.L === null || roles().length > 0;
+    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Rating · note</th><th>Job · source</th><th>Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}${x.status === 'hold' && x.hold_until ? `<div class="small mute">until ${fmtD(x.hold_until)}</div>` : ''}</td>
+    <td class="small">${canRate ? stars(x.id, x.rating) : ''}<input class="qnin" data-qn="${x.id}" maxlength="160" value="${h(x.qnote || '')}" placeholder="Note" style="margin-top:2px"></td><td class="small">${h(x.job)}<br>${h(x.source)}</td><td class="small">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
+    $$('tr.click', el).forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('.stars,.qnin')) return; openApp(+tr.dataset.id); }));
+    wireRate(el);
   });
-  let tmo; ['lst_s', 'lst_src', 'lst_job'].forEach((i) => ($('#' + i, el).onchange = () => { el.dataset.free = '1'; load(); }));
+  let tmo; ['lst_s', 'lst_src', 'lst_job', 'lst_r', 'lst_o'].forEach((i) => ($('#' + i, el).onchange = () => { el.dataset.free = '1'; load(); }));
   ['lst_q', 'lst_own'].forEach((i) => ($('#' + i, el).oninput = () => { clearTimeout(tmo); el.dataset.free = '1'; tmo = setTimeout(load, 250); }));
   if ($('#lclear', el)) $('#lclear', el).onclick = () => listPanel(el, { status: 'due' });
   delete el.dataset.free; load();
@@ -240,28 +268,72 @@ async function openApp(id) {
   const r = await tryDo(() => api('applicant', { id })); if (!r) return; const a = r.a; await locFor(a);
   $('.drawer')?.remove(); const d = document.createElement('div'); d.className = 'drawer'; document.body.append(d);
   const close = () => d.remove(), again = () => { close(); openApp(id); };
-  const ivs = a.interviews.map((i) => `<tr><td>${h(i.round_name)}</td><td>${fmtT(i.start)}</td><td>${h(i.status)}${i.confirmed ? ' · confirmed' : ''}</td><td class="small">${h(i.booked_by)}</td><td>${i.status === 'booked' && a.may.mark ? `<button class="s" data-iv="${i.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${i.id}" data-st="showed">Showed</button><button class="s" data-iv="${i.id}" data-st="noshow">No-show</button><button class="s" data-iv="${i.id}" data-st="cancelled">Cancel</button>` : ''}</td></tr>`).join('');
-  d.innerHTML = `<button class="x s" id="dx">Close</button><h2>${h(a.name || '(no name)')} ${chip(a.status)}</h2><div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}</div>
-  ${dupBox(a)}${a.may.work ? appFieldsForm(a, 'd') + `<label>Notes</label><textarea id="dnotes">${h(a.notes)}</textarea>` : `<p>${h(a.phoneShow)} · ${h(a.email)} · ${h(a.job)} · ${h(a.source)}</p>`}${readBox(a)}
+  const ivs = a.interviews.map((i) => `<tr><td>${h(i.round_name)}</td><td>${fmtT(i.start)}</td><td>${h(i.status)}${i.confirmed ? ' · confirmed' : ''}</td><td class="small">${h(i.booked_by)}</td><td class="small">${h(i.done_by)}</td><td>${i.status === 'booked' && a.may.mark ? `<button class="s" data-iv="${i.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${i.id}" data-st="showed">Showed</button><button class="s" data-iv="${i.id}" data-st="noshow">No-show</button><button class="s" data-iv="${i.id}" data-st="cancelled">Cancel</button>` : ''}</td></tr>`).join('');
+  d.innerHTML = `<button class="x s" id="dx">Close</button><h2>${h(a.name || '(no name)')} ${chip(a.status)}${a.opted_out ? ' <span class="chip st-removed">Opted out</span>' : ''}${a.no_email ? ' <span class="chip">No email</span>' : ''}</h2><div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}${a.vetted_by ? ' · vetted by ' + h(a.vetted_by) : ''}${a.status === 'hold' ? (a.hold_until ? ' · on hold until ' + fmtD(a.hold_until) : ' · on hold, no date') : ''}${a.react_n ? ' · reactivated ' + fmtD(a.react_at) : ''}${a.hire_role || a.start_date ? ' · ' + h([a.hire_role, a.start_date && 'starts ' + a.start_date, a.onboard_by && 'brought on by ' + a.onboard_by].filter(Boolean).join(', ')) : ''}</div>
+  ${a.opted_out ? '<div class="warn small">They asked not to be contacted: nothing is written to the outbox for them, and reactivation never picks them.' + (a.may.admin ? ' <button class="s" id="doptin">Clear the opt-out</button>' : '') + '</div>' : ''}
+  ${a.may.mark ? rateBox(a) : ''}${dupBox(a)}${a.may.work ? appFieldsForm(a, 'd') + `<label>Notes</label><textarea id="dnotes">${h(a.notes)}</textarea>` : `<p>${h(a.phoneShow)} · ${h(a.email)} · ${h(a.job)} · ${h(a.source)}</p>`}${readBox(a)}
   <div class="row" style="margin-top:10px">${a.may.work ? '<button class="p" id="dsave">Save changes</button>' : ''}${a.may.mark && !['removed', 'hired', 'left'].includes(a.status) ? '<button id="dbook">Book…</button>' : ''}
-  ${a.may.mark && ['showed', 'booked'].includes(a.status) ? '<button id="dhire">Brought on board</button>' : ''}${a.may.work && a.status !== 'removed' ? removeControl(a) : ''}${a.may.work && a.status === 'removed' ? '<button id="drest">Bring back</button>' : ''}</div>
+  ${a.may.mark && ['showed', 'booked'].includes(a.status) ? '<button id="dhire">Brought on board</button>' : ''}${a.may.mark && ['hired', 'left'].includes(a.status) ? '<button id="dhired">On-board details</button>' : ''}${a.may.work && a.status !== 'removed' ? removeControl(a) : ''}${a.may.work && a.status === 'removed' ? '<button id="drest">Bring back</button>' : ''}</div>
+  ${a.may.work ? `<div class="row small" style="margin-top:8px">${!['removed', 'hired', 'left', 'hold'].includes(a.status) && !a.interviews.some((i) => i.status === 'booked') ? holdControl() : ''}${a.status === 'hold' ? '<button class="s" id="dunhold">Take off hold</button>' : ''}${a.canReact ? '<button class="s" id="dreact">Reactivate</button>' : ''}${!['removed', 'hired', 'left'].includes(a.status) && !a.opted_out ? '<button class="s" id="dlink">Send booking link</button>' : ''}</div>` : ''}
   ${a.may.work ? `<div class="row small" style="margin-top:8px"><label style="margin:0">Add a resume</label><input type="file" id="dfile" accept=".pdf,.doc,.docx" style="width:auto"></div>` : ''}
   ${a.may.work ? `<div class="row small" style="margin-top:8px"><select id="dfree" style="width:auto"></select><button class="s" id="dsend">Write to the outbox</button></div>` : ''}
-  <h3>Interviews</h3>${ivs ? `<table><tr><th>Round</th><th>When</th><th>Status</th><th>Booked by</th><th></th></tr>${ivs}</table>` : '<div class="mute small">None yet.</div>'}
+  <h3>Interviews</h3>${ivs ? `<div style="overflow:auto"><table><tr><th>Round</th><th>When</th><th>Status</th><th>Booked by</th><th>Done by</th><th></th></tr>${ivs}</table></div>` : '<div class="mute small">None yet.</div>'}
   <h3>Note</h3><div class="row"><input id="dnote" style="flex:1"><button class="s" id="dnoteb">Add note</button></div>
   ${outboxHtml(a)}<h3>History</h3>${histHtml(a)}<h3>Resume</h3>${resumePane(a)}`;
   $('#dx').onclick = close; wireDup(d, a, again); wirePick(d, a, again);
   if ($('#dsave')) $('#dsave').onclick = () => tryDo(async () => { await post('edit', { id, fields: { ...readFields('d'), notes: $('#dnotes').value } }); toast('Saved.'); again(); });
   if ($('#dbook')) $('#dbook').onclick = () => bookPanel(a, a.status === 'showed' ? nextRound(a) : null, again);
-  if ($('#dhire')) $('#dhire').onclick = () => tryDo(async () => { await post('hire', { id }); toast('Brought on board.'); again(); });
+  if ($('#dhire')) $('#dhire').onclick = () => hireModal(a, false, again);
+  if ($('#dhired')) $('#dhired').onclick = () => hireModal(a, true, again);
+  if ($('#holdgo')) $('#holdgo').onclick = () => holdGo(a, again);
+  if ($('#dunhold')) $('#dunhold').onclick = () => tryDo(async () => { await post('unhold', { id }); toast('Back on the call list.'); again(); });
+  if ($('#dreact')) $('#dreact').onclick = () => tryDo(async () => { await post('reactivate', { id }); toast('Reactivated: back on the call list; its template written to the outbox (not sent).'); again(); });
+  if ($('#dlink')) $('#dlink').onclick = () => linkModal(a, again);
+  if ($('#doptin')) $('#doptin').onclick = () => { if (confirm('Clear the opt-out? Only if they asked to hear from you again.')) tryDo(async () => { await post('optout', { id, on: 0 }); again(); }); };
+  wireRate(d);
   if ($('#rmgo')) $('#rmgo').onclick = () => removeGo(a, again);
   if ($('#drest')) $('#drest').onclick = () => tryDo(async () => { await post('restore', { id }); again(); });
   if ($('#dfile')) $('#dfile').onchange = (e) => tryDo(async () => { const f = new FormData(); f.append('file', e.target.files[0]); f.append('id', id); await api('attach', {}, f); toast('Resume added.'); again(); });
   $('#dnoteb').onclick = () => tryDo(async () => { await post('note', { id, note: $('#dnote').value }); again(); });
-  $$('[data-iv]', d).forEach((b) => (b.onclick = () => tryDo(async () => { await post('mark', { iv: +b.dataset.iv, status: b.dataset.st }); toast('Marked.'); again(); if (b.dataset.st === 'showed') { const n = nextRound(a); if (n && confirm('Book the next round now?')) bookPanel((await api('applicant', { id })).a, n, again); } })));
+  $$('[data-iv]', d).forEach((b) => (b.onclick = () => tryDo(async () => { const extra = b.dataset.st === 'showed' ? await doneByAsk(a.interviews.find((i) => i.id === +b.dataset.iv)) : {}; if (extra === null) return; await post('mark', { iv: +b.dataset.iv, status: b.dataset.st, ...extra }); toast('Marked.'); again(); if (b.dataset.st === 'showed') { const n = nextRound(a); if (n && confirm('Book the next round now?')) bookPanel((await api('applicant', { id })).a, n, again); } })));
   if ($('#dfree')) { const t = await tryDo(() => api('templates', { loc: a.loc_id })); const fr = (t?.templates || []).filter((x) => x.tkey.startsWith('free:'));
     $('#dfree').innerHTML = fr.length ? fr.map((x) => `<option value="${h(x.tkey)}">${h(x.name)}</option>`).join('') : '<option value="">No free templates yet (Admin, Templates)</option>';
     $('#dsend').onclick = () => { if (!$('#dfree').value) return; tryDo(async () => { const r2 = await post('send', { id, tkey: $('#dfree').value }); toast(r2.queued + ' written to the outbox (not sent).'); again(); }); }; }
+}
+/* addition 3: who ran it, asked when marking Showed (starts as the round's "who runs it") */
+async function doneByAsk(iv) { const v = prompt('Who ran it? (done by)', iv?.done_by || S.me.name); return v === null ? null : { done_by: v }; }
+/* addition 5: role, start date, brought on by */
+function hireModal(a, edit, after) {
+  const m = document.createElement('div'); m.className = 'modal'; document.body.append(m); const roles = [...new Set([...(S.loc.settings.hireRoles || []), a.hire_role].filter(Boolean))];
+  m.innerHTML = `<div class="card"><button class="x s" id="hx">Close</button><h2>${edit ? 'On-board details' : 'Brought on board'}: ${h(a.name)}</h2><div class="f2"><div><label>Role</label><select id="hrole">${opts(roles, a.hire_role || '', '')}</select></div>
+  <div><label>Start date</label><input type="date" id="hstart" value="${h(a.start_date || '')}"></div><div><label>Brought on by</label><input id="hby" value="${h(a.onboard_by || S.me.name)}"></div></div>
+  <div class="row" style="margin-top:10px"><button class="p" id="hgo">${edit ? 'Save' : 'Brought on board'}</button></div></div>`;
+  $('#hx').onclick = () => m.remove();
+  $('#hgo').onclick = () => tryDo(async () => { await post(edit ? 'hiredit' : 'hire', { id: a.id, role: $('#hrole').value, start_date: $('#hstart').value, onboard_by: $('#hby').value }); m.remove(); toast(edit ? 'Saved.' : 'Brought on board.'); after && after(); });
+}
+/* addition 7: a private self-booking link, written to the outbox (held) */
+function linkModal(a, after, roundId = null) {
+  const rs = S.loc.rounds.filter((r) => r.active); if (!rs.length) return toast('No rounds are set up (Admin, Rounds).');
+  const m = document.createElement('div'); m.className = 'modal'; document.body.append(m); const rid = roundId ?? (a.interviews.find((i) => i.status === 'booked')?.round_id ?? nextRound(a) ?? rs[0].id);
+  m.innerHTML = `<div class="card"><button class="x s" id="lx">Close</button><h2>Booking link for ${h(a.name)}</h2><p class="small mute">A private link to a page where they pick (or change) their own time for this round. It works for ${S.loc.settings.bookLinkDays} days; a newer link replaces it. It goes out with the "Booking link" template, written to the outbox only (nothing is sent in phase 1).</p>
+  <label>Round</label><select id="lround">${rs.map((x) => `<option value="${x.id}" ${x.id === rid ? 'selected' : ''}>${h(x.name)}</option>`).join('')}</select><div class="row" style="margin-top:10px"><button class="p" id="lgo">Write it to the outbox</button></div></div>`;
+  $('#lx').onclick = () => m.remove();
+  $('#lgo').onclick = () => tryDo(async () => { const r = await post('booklink', { id: a.id, round: +$('#lround').value }); m.remove(); toast(r.queued ? 'Booking link written to the outbox (not sent).' : 'Link made, but they have no phone or email to write it to.'); after && after(); });
+}
+/* addition 8: my calendar feed */
+async function feedModal() {
+  const m = document.createElement('div'); m.className = 'modal'; document.body.append(m);
+  const draw = async (url = '') => {
+    const f = await tryDo(() => api('feed')); if (!f) return m.remove();
+    m.innerHTML = `<div class="card"><button class="x s" id="fx">Close</button><h2>My calendar feed</h2><p class="small mute">A private address for Google Calendar, Outlook or Apple Calendar ("subscribe" or "add from URL"). It lists the interviews you run (where you are the round's "who runs it", or the interview's "done by"), with the person's first name, the round and the place only. Anyone with the address can see those, so keep it to yourself.</p>
+    ${url ? `<div class="okbox small">Your feed address, shown once (copy it now):<div class="feedurl" id="furl">${h(url)}</div><button class="s" id="fcopy" style="margin-top:6px">Copy</button></div>` : f.on ? `<p>Your feed is on (made ${fmtD(f.at)}). The address was shown once when it was made; make a new one if you've lost it.</p>` : '<p>You have no feed address yet.</p>'}
+    <div class="row" style="margin-top:10px"><button class="p" id="fmake">${f.on ? 'New address (the old one stops)' : 'Make my feed address'}</button>${f.on ? '<button class="d" id="foff">Turn off</button>' : ''}</div></div>`;
+    $('#fx').onclick = () => m.remove();
+    $('#fmake').onclick = () => { if (f.on && !confirm('Make a new address? The old one stops working.')) return; tryDo(async () => { const r = await post('feedmake', {}); draw(r.url); }); };
+    if ($('#foff')) $('#foff').onclick = () => tryDo(async () => { await post('feedoff', {}); toast('Feed turned off.'); draw(); });
+    if ($('#fcopy')) $('#fcopy').onclick = () => { navigator.clipboard?.writeText(url).then(() => toast('Copied.'), () => toast('Select it and copy.')); };
+  };
+  draw();
 }
 function nextRound(a) { const rs = S.loc.rounds.filter((r) => r.active); const last = a.interviews.find((i) => i.status === 'showed'); if (!last) return rs[0]?.id ?? null; const i = rs.findIndex((r) => r.id === last.round_id); return rs[i + 1]?.id ?? null; }
 
@@ -275,8 +347,10 @@ async function bookPanel(a, roundId, after, fromCall = false) {
     const resched = a.interviews.find((i) => i.status === 'booked' && i.round_id === rid);
     m.innerHTML = `<div class="card"><button class="x s" id="bx">Close</button><h2>Book ${h(a.name)}</h2>${resched ? `<div class="warn small">Already booked for ${fmtT(resched.start)}. Picking a time reschedules it.</div>` : ''}
     <label>Round</label><select id="bround">${rs.map((x) => `<option value="${x.id}" ${x.id === rid ? 'selected' : ''}>${h(x.name)}</option>`).join('')}</select>
+    ${!a.opted_out ? '<div class="row small" style="margin-top:8px"><button class="s" id="blink">Send a booking link instead</button><span class="mute">they pick the time themselves</span></div>' : ''}
     <h3>Open times (next 3 weeks)</h3>${r.slots.length ? `<div class="slots">${r.slots.map((s) => `<button ${s.left < 1 ? 'disabled' : ''} data-st="${s.start}"><b>${h(s.day)}</b> ${h(s.time)}<br><span class="small mute">${s.left} of ${s.cap} seats left</span></button>`).join('')}</div>` : '<p class="mute">No open times for this round. Admins set them in Admin, Rounds.</p>'}</div>`;
     $('#bx').onclick = () => m.remove(); $('#bround').onchange = (e) => { rid = +e.target.value; draw(); };
+    if ($('#blink')) $('#blink').onclick = () => tryDo(async () => { await post('booklink', fromCall ? { id: a.id, round: rid, fromCall: true } : { id: a.id, round: rid }); toast('Booking link written to the outbox (not sent).'); m.remove(); after && after(); });
     $$('[data-st]', m).forEach((b) => (b.onclick = () => tryDo(async () => { await post('book', { id: a.id, round: rid, start: +b.dataset.st, fromCall }); toast('Booked. Confirmation written to the outbox (not sent).'); m.remove(); after && after(); })));
   };
   draw();
@@ -298,14 +372,20 @@ async function viewCalendar() {
   main().innerHTML = `<div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Calendar</h2><div class="row"><select id="cr" style="width:auto">${'<option value="">All rounds</option>' + rounds.map((x) => `<option value="${x.id}" ${String(x.id) === String(C.round) ? 'selected' : ''}>${h(x.name)}</option>`).join('')}</select>
   <button class="s" id="cm">${C.mode === 'week' ? 'Day view' : 'Week view'}</button><button class="s" id="cp">‹</button><button class="s" id="ct">Today</button><button class="s" id="cn">›</button></div></div>
   <p class="mute small">${d0.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}${C.mode === 'week' ? ' (week)' : ''}</p>
+  ${rounds.length ? `<div class="slot small"><b>Resend confirmations</b> <span class="mute">to everyone booked in a round on a day (written to the outbox, not sent; nobody gets it twice in one day)</span><div class="row" style="margin-top:6px"><select id="rsr" style="width:auto">${rounds.map((x) => `<option value="${x.id}" ${String(x.id) === String(C.round) ? 'selected' : ''}>${h(x.name)}</option>`).join('')}</select><input type="date" id="rsd" value="${new Date(Date.now() + 86400000).toLocaleString('sv-SE', { timeZone: tz }).slice(0, 10)}" style="width:auto"><button class="s" id="rsp">Resend…</button><span id="rsout"></span></div></div>` : ''}
   ${Object.keys(byDay).length ? Object.entries(byDay).map(([dl, gs]) => `<h3>${h(dl)}</h3>${gs.map((g) => `<div class="slot ${g.cap && g.left < 1 ? 'full' : ''}"><div class="row" style="justify-content:space-between"><b>${new Date(g.start * 1000).toLocaleTimeString('en-US', { timeZone: tz, hour: 'numeric', minute: '2-digit' })} · ${h(g.round_name)}</b><span class="small mute">${g.cap ? `${g.used} of ${g.cap} seats used, ${g.left} left` : 'not a current slot'}</span></div>
-  ${g.people.map((p) => `<div class="row small" style="margin-top:6px;justify-content:space-between"><span><a href="#" data-open="${p.app_id}">${h(p.name)}</a> · ${h(fmtPh(p.phone))} · ${h(p.status)}${p.confirmed ? ' · confirmed' : ''}</span><span class="row">${p.status === 'booked' ? `<button class="s" data-iv="${p.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${p.id}" data-st="showed">Showed</button><button class="s" data-iv="${p.id}" data-st="noshow">No-show</button><button class="s" data-rs="${p.app_id}" data-r="${p.round_id}">Reschedule</button><button class="s" data-iv="${p.id}" data-st="cancelled">Cancel</button>` : ''}${p.status === 'showed' && p.app_status === 'showed' ? `<button class="s" data-next="${p.app_id}">Book next round</button>` : ''}</span></div>`).join('')}</div>`).join('')}`).join('') : '<p class="mute">No slots or interviews in this range.</p>'}</div>`;
+  ${g.people.map((p) => `<div class="row small" style="margin-top:6px;justify-content:space-between"><span><a href="#" data-open="${p.app_id}">${h(p.name)}</a> · ${h(fmtPh(p.phone))} · ${h(p.status)}${p.confirmed ? ' · confirmed' : ''}${+p.self ? ' · booked by the applicant' : ''}${p.done_by ? ' · ' + h(p.done_by) : ''}</span><span class="row">${p.status === 'booked' ? `<button class="s" data-iv="${p.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${p.id}" data-st="showed">Showed</button><button class="s" data-iv="${p.id}" data-st="noshow">No-show</button><button class="s" data-rs="${p.app_id}" data-r="${p.round_id}">Reschedule</button><button class="s" data-iv="${p.id}" data-st="cancelled">Cancel</button>` : ''}${p.status === 'showed' && p.app_status === 'showed' ? `<button class="s" data-next="${p.app_id}">Book next round</button>` : ''}</span></div>`).join('')}</div>`).join('')}`).join('') : '<p class="mute">No slots or interviews in this range.</p>'}</div>`;
   $('#cr').onchange = (e) => { C.round = e.target.value; viewCalendar(); };
   $('#cm').onclick = () => { C.mode = C.mode === 'week' ? 'day' : 'week'; viewCalendar(); };
   const step = (n) => { const x = new Date(C.day); x.setDate(x.getDate() + n * (C.mode === 'week' ? 7 : 1)); C.day = x; viewCalendar(); };
   $('#cp').onclick = () => step(-1); $('#cn').onclick = () => step(1); $('#ct').onclick = () => { C.day = null; viewCalendar(); };
   $$('[data-open]').forEach((x) => (x.onclick = (e) => { e.preventDefault(); openApp(+x.dataset.open); }));
-  $$('[data-iv]', main()).forEach((b) => (b.onclick = () => tryDo(async () => { await post('mark', { iv: +b.dataset.iv, status: b.dataset.st }); toast('Marked.'); viewCalendar(); })));
+  $$('[data-iv]', main()).forEach((b) => (b.onclick = () => tryDo(async () => { const extra = b.dataset.st === 'showed' ? await doneByAsk(r.interviews.find((i) => i.id === +b.dataset.iv)) : {}; if (extra === null) return; await post('mark', { iv: +b.dataset.iv, status: b.dataset.st, ...extra }); toast('Marked.'); viewCalendar(); })));
+  if ($('#rsp')) $('#rsp').onclick = () => tryDo(async () => {
+    const q = { round: $('#rsr').value, day: $('#rsd').value }, pv = await api('resendplan', q);
+    $('#rsout').innerHTML = `${pv.booked} booked · ${pv.toSend} to write${pv.already ? ` · ${pv.already} already resent today` : ''}${pv.noContact ? ` · ${pv.noContact} with no way to reach` : ''} ${pv.toSend ? '<button class="s p" id="rsgo">Write them</button>' : ''}`;
+    if ($('#rsgo')) $('#rsgo').onclick = () => tryDo(async () => { $('#rsgo').disabled = true; const x = await post('resend', q); toast(`${x.toSend} confirmation(s) written to the outbox (not sent).`); $('#rsout').textContent = `Done: ${x.toSend} written.`; });
+  });
   $$('[data-rs]').forEach((b) => (b.onclick = () => tryDo(async () => { const a = (await api('applicant', { id: +b.dataset.rs })).a; bookPanel(a, +b.dataset.r, viewCalendar); })));
   $$('[data-next]').forEach((b) => (b.onclick = () => tryDo(async () => { const a = (await api('applicant', { id: +b.dataset.next })).a; bookPanel(a, nextRound(a), viewCalendar); })));
 }
@@ -313,9 +393,10 @@ async function viewCalendar() {
 /* ---- brought on board ---- */
 async function viewHired() {
   const r = await tryDo(() => api('hired', { loc: locParam() })); if (!r) return;
-  main().innerHTML = `<div class="card"><h2>Brought on board</h2>${r.rows.length ? `<table><tr><th>Name</th><th>Job</th><th>Source</th><th>Started</th><th>Rounds</th><th>Status</th><th></th></tr>${r.rows.map((x) => `<tr><td><a href="#" data-open="${x.id}">${h(x.name)}</a></td><td>${h(x.job)}</td><td class="small">${h(x.source)}${x.source_detail ? ' / ' + h(x.source_detail) : ''}</td><td>${fmtD(x.hired_at)}</td>
+  main().innerHTML = `<div class="card"><h2>Brought on board</h2>${r.rows.length ? `<div style="overflow:auto"><table><tr><th>Name</th><th>Role</th><th>Job</th><th>Source</th><th>Brought on</th><th>Start date</th><th>Brought on by</th><th>Rounds</th><th>Status</th><th></th></tr>${r.rows.map((x) => `<tr><td><a href="#" data-open="${x.id}">${h(x.name)}</a></td><td>${h(x.hire_role)} <button class="s" data-hed="${x.id}">Edit</button></td><td>${h(x.job)}</td><td class="small">${h(x.source)}${x.source_detail ? ' / ' + h(x.source_detail) : ''}</td><td>${fmtD(x.hired_at)}</td><td>${h(x.start_date)}</td><td class="small">${h(x.onboard_by)}</td>
   <td class="small">${x.rounds.map((i) => h(i.name + ' ' + i.status)).join(', ')}</td><td>${x.status === 'left' ? `Left ${fmtD(x.left_at)}${x.left_reason ? ' · ' + h(x.left_reason) : ''}` : 'Active'}</td>
-  <td>${x.status === 'hired' ? `<input type="date" data-ld="${x.id}" style="width:auto"> <input data-lr="${x.id}" placeholder="Reason" style="width:140px"> <button class="s" data-left="${x.id}">Mark left</button>` : `<button class="s" data-rejoin="${x.id}">Back on board</button>`}</td></tr>`).join('')}</table>` : '<p class="mute">No one yet.</p>'}</div>`;
+  <td>${x.status === 'hired' ? `<input type="date" data-ld="${x.id}" style="width:auto"> <input data-lr="${x.id}" placeholder="Reason" style="width:140px"> <button class="s" data-left="${x.id}">Mark left</button>` : `<button class="s" data-rejoin="${x.id}">Back on board</button>`}</td></tr>`).join('')}</table></div>` : '<p class="mute">No one yet.</p>'}</div>`;
+  $$('[data-hed]').forEach((b) => (b.onclick = () => tryDo(async () => { const a = (await api('applicant', { id: +b.dataset.hed })).a; await locFor(a); hireModal(a, true, viewHired); })));
   $$('[data-open]').forEach((x) => (x.onclick = (e) => { e.preventDefault(); openApp(+x.dataset.open); }));
   $$('[data-left]').forEach((b) => (b.onclick = () => tryDo(async () => { const id = b.dataset.left; await post('left', { id: +id, date: $(`[data-ld="${id}"]`).value, reason: $(`[data-lr="${id}"]`).value }); viewHired(); })));
   $$('[data-rejoin]').forEach((b) => (b.onclick = () => tryDo(async () => { await post('rejoin', { id: +b.dataset.rejoin }); viewHired(); })));
@@ -352,7 +433,7 @@ function addModal() {
     if (tab === 'hand') {
       b.innerHTML = appFieldsForm({ name: '', job: '', phone: '', email: '', source: 'Walk-in', source_detail: '', city: '', zip: '' }, 'a') + '<div id="adup"></div><div class="row" style="margin-top:10px"><button class="p" id="asave">Save</button></div>';
       const save = (choice = '', into = 0) => tryDo(async () => {
-        const r = await post('add', { loc: S.L, ...readFields('a'), dupChoice: choice, mergeInto: into });
+        const fa = readFields('a'); const r = await post('add', { loc: S.L, ...fa, noEmail: fa.no_email, dupChoice: choice, mergeInto: into });
         if (!r.saved && r.dup && !choice) { $('#adup').innerHTML = `<div class="warn"><b>Already here?</b>${r.dup.map((d) => `<div class="small">#${d.id} ${h(d.name)} · ${h(d.phone)} ${h(d.email)} · ${h(d.job)} · ${h(d.why.join(', '))} <button class="s" data-into="${d.id}">Merge into this one</button></div>`).join('')}<div class="row" style="margin-top:6px"><button class="s" id="akeep">Keep both</button><button class="s" id="askip">Skip</button></div></div>`;
           $$('[data-into]', m).forEach((x) => (x.onclick = () => save('merge', +x.dataset.into))); $('#akeep').onclick = () => save('keep'); $('#askip').onclick = () => { m.remove(); toast('Skipped.'); }; return; }
         if (r.error) return toast(r.error);
@@ -385,10 +466,19 @@ async function viewAdmin() {
     <div><label>Job titles (one per line)</label><textarea id="ljobs">${h(lines(s.jobs))}</textarea></div><div><label>Sources (one per line)</label><textarea id="lsrc">${h(lines(s.sources))}</textarea></div>
     <div><label>Removal reasons (one per line)</label><textarea id="lrm">${h(lines(s.removal))}</textarea></div><div><h3>Follow-up rules (days)</h3><div class="f2"><div><label>No answer</label><input id="fna" type="number" value="${s.followup.noanswer}"></div><div><label>Left message 1</label><input id="fl1" type="number" value="${s.followup.lm1}"></div><div><label>Left message 2</label><input id="fl2" type="number" value="${s.followup.lm2}"></div><div><label>Remove (No response) after tries</label><input id="fmax" type="number" value="${s.followup.maxTries}"></div></div></div>
     <div><h3>Duplicate check</h3><label class="row"><input type="checkbox" id="dph" ${s.dup.phone ? 'checked' : ''}> same phone</label><label class="row"><input type="checkbox" id="dem" ${s.dup.email ? 'checked' : ''}> same email</label><label class="row"><input type="checkbox" id="dnj" ${s.dup.namejob ? 'checked' : ''}> same name + job within</label><input id="ddays" type="number" value="${s.dup.days}" style="width:100px"> days</div>
-    <div><h3>Reminders</h3><label>The day before at</label><input id="rdb" type="time" value="${h(s.reminders.dayBefore)}"><label>Hours before (0 = none)</label><input id="rhb" type="number" value="${s.reminders.hoursBefore}"></div></div>
+    <div><h3>Reminders</h3><label>The day before at</label><input id="rdb" type="time" value="${h(s.reminders.dayBefore)}"><label>Hours before (0 = none)</label><input id="rhb" type="number" value="${s.reminders.hoursBefore}"></div>
+    <div><label>Quick-note buttons (one per line)</label><textarea id="lqn">${h(lines(s.quickNotes))}</textarea></div><div><label>Roles for people brought on board (one per line)</label><textarea id="lhr">${h(lines(s.hireRoles))}</textarea></div>
+    <div><h3>Lists</h3><label>Stagnant after (days with no activity)</label><input id="lstag" type="number" min="1" value="${s.stagnantDays}"><label>Booking links work for (days)</label><input id="lbld" type="number" min="1" max="60" value="${s.bookLinkDays}"><label>Next call after a booking link (days)</label><input id="flink" type="number" min="0" value="${s.followup.link ?? 2}"></div>
+    <div><h3>Reactivation</h3><label class="row"><input type="checkbox" id="lre" ${s.reactivate.on ? 'checked' : ''}> Put people back on the call list after</label><input id="lred" type="number" min="1" value="${s.reactivate.days}" style="width:100px"> days with no activity
+    <p class="small mute">Only No-show, Not interested, On hold (without a later date) and Removed for No response. Never other removal reasons, never anyone who asked not to be contacted. They get the "Reactivation" template and count under their own "Reactivation" row in the Source report.</p></div>
+    <div><h3>Calendar invites</h3><label>Organizer email in the invites (optional; else the job-board inbox address)</label><input id="lcal" type="email" value="${h(s.calendarEmail)}"></div>
+    <div><h3>Missed-call text back (phase 2)</h3><label class="row"><input type="checkbox" id="lmc" ${s.missedCall.on ? 'checked' : ''}> On (writes the "Missed call" text to the outbox, held; no phone line is connected)</label>
+    <div class="row" style="margin-top:6px"><input id="lmcn" placeholder="Caller's number" style="width:170px" inputmode="tel"><button class="s" id="lmcgo">Try it</button></div><div id="lmcout" class="small"></div></div></div>
     <p class="small mute">Email sending is off for every location in phase 1; messages are written to the outbox only.</p><button class="p" id="lsave">Save</button>`;
     $('#lsave').onclick = () => saveLoc({ tz: $('#ltz').value, address: $('#laddr').value, zip: $('#lzip').value, phone: $('#lph').value, intakeAddress: $('#lin').value, jobs: unlines($('#ljobs').value), sources: unlines($('#lsrc').value), removal: unlines($('#lrm').value),
-      followup: { noanswer: $('#fna').value, lm1: $('#fl1').value, lm2: $('#fl2').value, maxTries: $('#fmax').value }, dup: { phone: $('#dph').checked, email: $('#dem').checked, namejob: $('#dnj').checked, days: $('#ddays').value }, reminders: { dayBefore: $('#rdb').value, hoursBefore: $('#rhb').value } }, $('#lname').value);
+      followup: { noanswer: $('#fna').value, lm1: $('#fl1').value, lm2: $('#fl2').value, maxTries: $('#fmax').value, link: $('#flink').value }, dup: { phone: $('#dph').checked, email: $('#dem').checked, namejob: $('#dnj').checked, days: $('#ddays').value }, reminders: { dayBefore: $('#rdb').value, hoursBefore: $('#rhb').value },
+      quickNotes: unlines($('#lqn').value), hireRoles: unlines($('#lhr').value), stagnantDays: $('#lstag').value, bookLinkDays: $('#lbld').value, reactivate: { on: $('#lre').checked, days: $('#lred').value }, missedCall: { on: $('#lmc').checked }, calendarEmail: $('#lcal').value }, $('#lname').value);
+    $('#lmcgo').onclick = () => tryDo(async () => { const x = await post('missedcall', { loc: S.L, number: $('#lmcn').value }); $('#lmcout').textContent = !x.on ? 'It is off (tick the box and Save first).' : !x.found ? 'No applicant here has that number; nothing written.' : x.queued ? 'Written to the outbox for applicant #' + x.id + ' (held, not sent).' : 'Found #' + x.id + ', but nothing was written (no phone, or they opted out).'; });
   }
   if (S.ad === 'rounds') {
     const DOW = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']; const rs = JSON.parse(JSON.stringify(S.loc.rounds));
@@ -418,7 +508,7 @@ async function viewAdmin() {
   if (S.ad === 'tpl') {
     const r = await tryDo(() => api('templates', { loc: S.L })); if (!r) return; let cur = S.tplKey && r.templates.find((t) => t.tkey === S.tplKey) || r.templates[0];
     const draw = () => { b.innerHTML = `<div class="grid2"><div><table>${r.templates.map((t) => `<tr class="click" data-t="${h(t.tkey)}"><td>${t.tkey === cur?.tkey ? '<b>' + h(t.name) + '</b>' : h(t.name)}</td></tr>`).join('')}</table><button class="s" id="tnew" style="margin-top:8px">+ Free template (sent by hand)</button>
-      <p class="small mute">Merge fields: {first_name} {name} {job} {location} {office_address} {round} {date} {time} {next_business_day} {caller_first_name} {phone}. Texts get "Reply STOP to opt out." added; emails end "Thanks," and the location's name.</p></div>
+      <p class="small mute">Merge fields: {first_name} {name} {job} {location} {office_address} {round} {date} {time} {next_business_day} {caller_first_name} {phone} {booking_link} (a private link where they pick their own time; made when the message is written). Texts get "Reply STOP to opt out." added; emails end "Thanks," and the location's name.</p></div>
       <div>${cur ? `<label>Name</label><input id="tpn" value="${h(cur.name)}"><label>Email subject</label><input id="tps" value="${h(cur.subject)}"><label>Email body</label><textarea id="tpb" style="min-height:170px">${h(cur.body)}</textarea><label>Text (phase 2: not sent)</label><textarea id="tpt">${h(cur.text)}</textarea>
       <div class="row" style="margin-top:8px"><button class="p" id="tpsave">Save</button><button id="tpprev">Preview with a test applicant</button></div><div id="tpout"></div>` : ''}</div></div>`;
       $$('[data-t]', b).forEach((x) => (x.onclick = () => { cur = r.templates.find((t) => t.tkey === x.dataset.t); S.tplKey = cur.tkey; draw(); }));

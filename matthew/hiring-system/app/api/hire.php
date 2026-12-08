@@ -612,31 +612,6 @@ function resendRun(array $r, string $day, string $by, bool $go): array {
     if ($go) logLine('audit.log', ['at' => time(), 'by' => $by, 'kind' => 'resend', 'loc' => (int) $r['loc_id'], 'round' => (int) $r['id'], 'day' => $day, 'people' => $n['toSend'], 'messages' => $n['queued']]);
     return $n;
 }
-function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool $fromCall, bool $self = false): array {
-    if (in_array($a['status'], ['removed', 'hired', 'left'], true)) fail('Bring them back first.');
-    $r = one('SELECT * FROM rounds WHERE id = ? AND loc_id = ? AND active = 1', [$roundId, $a['loc_id']]); if (!$r) fail('Pick a round.');
-    $l = loc((int) $a['loc_id']); $slot = null; foreach (slotsFor($r, $l, 60) as $sl) if ($sl['start'] === $start) { $slot = $sl; break; }
-    if (!$slot) fail('That time is not one of the open slots.');
-    if ($slot['left'] < 1) fail('That slot is full. Pick another time.', 409);
-    $old = one("SELECT * FROM interviews WHERE app_id = ? AND round_id = ? AND status = 'booked'", [$a['id'], $roundId]);
-    if ($old && (int) $old['start'] === $start) fail('Already booked for that time.');
-    if ($old) { q("UPDATE interviews SET status = 'rescheduled', marked_by = ?, marked_at = ? WHERE id = ?", [$by, $now, $old['id']]); cancelReminders((int) $old['id']); }
-    /* the invite's UID stays with the interview through a move; SEQUENCE goes up (addition 8). Done by = the round's "who runs it" (addition 3). */
-    $uid = $old ? ivUid($old) : 'hire-' . bin2hex(random_bytes(10)) . '@hiring-desk'; $seq = $old ? (int) $old['seq'] + 1 : 0;
-    q('INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, booked_by, booked_at, done_by, self, uid, seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $roundId, $start, $slot['len'], 'booked', $by, $now, (string) roundCfg($r)['who'], $self ? 1 : 0, $uid, $seq]);
-    $iv = one('SELECT * FROM interviews WHERE id = ?', [(int) db()->lastInsertId()]);
-    if ($fromCall) q('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $now, $by, 'booked', '']);
-    $set = ['status' => 'booked', 'round_id' => $roundId, 'next_at' => null, 'hold_until' => null, 'updated' => $now]; if ($a['booked_by'] === '') $set['booked_by'] = $by; if ($a['owner'] === '' && !$self) $set['owner'] = $by;
-    if ($a['status'] === 'new') $set['processed_at'] = $now;
-    $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))); q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $a['id']]);
-    $a2 = app((int) $a['id']); hist($a2, $by, $old ? 'rescheduled' : 'booked', ['round' => $r['name'], 'start' => $start] + ($self ? ['by' => 'the applicant, from their link'] : []));
-    queueMsg($a2, $old ? 'rescheduled' : 'booked:' . $roundId, $by, $iv, null, ['ics' => icsFor($iv, 'REQUEST')]);
-    /* reminders, at the location's times, while still ahead */
-    $rem = locSettings($l)['reminders']; $tz = tzOf($l);
-    if (($rem['dayBefore'] ?? '') !== '') { $d = (new DateTimeImmutable('@' . $start))->setTimezone($tz)->modify('-1 day'); [$hh, $mm] = array_map('intval', explode(':', $rem['dayBefore'])); $t = $d->setTime($hh, $mm)->getTimestamp(); if ($t > $now) queueMsg($a2, 'reminder:' . $roundId, $by, $iv, $t); }
-    if ((int) ($rem['hoursBefore'] ?? 0) > 0) { $t = $start - (int) $rem['hoursBefore'] * 3600; if ($t > $now) queueMsg($a2, 'reminder:' . $roundId, $by, $iv, $t); }
-    return $iv;
-}
 function markIv(array $iv, string $st, string $note, string $by, int $now, ?string $doneBy = null): void {
     if (!in_array($st, ['showed', 'noshow', 'cancelled', 'confirmed'], true)) fail('Showed, no-show, confirmed or cancelled.');
     $a = app((int) $iv['app_id']); $rn = (string) val('SELECT name FROM rounds WHERE id = ?', [$iv['round_id']]);
