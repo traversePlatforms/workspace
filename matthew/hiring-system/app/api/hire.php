@@ -12,7 +12,11 @@
  * Command line (on the server, from this folder):
  *   php hire.php init                              the first location "Surge – Englewood" with the default rounds (once)
  *   php hire.php owner "Name" email --code-stdin   make or update the owner; the code is read from stdin, never printed
- *   php hire.php check                             counts only (people, locations, applicants), no names */
+ *   php hire.php check                             counts only (people, locations, applicants), no names
+ *   php hire.php sweep                             off-hold dates and the reactivation rule now (also runs with the screens)
+ *   php hire.php missedcall --loc <slug> --from <number>
+ *                                                  the missed-call text back (phase-2 stub): writes the text to the outbox, held;
+ *                                                  prints ids and counts only */
 declare(strict_types=1);
 require __DIR__ . '/lib.php';
 require __DIR__ . '/mail.php';
@@ -40,7 +44,15 @@ if (PHP_SAPI === 'cli') {
             'applicants' => (int) val('SELECT COUNT(*) FROM applicants'), 'outbox' => (int) val('SELECT COUNT(*) FROM outbox'), 'emailSend' => false, 'aiOn' => aiOn(), 'build' => HIRE_BUILD]), "\n";
         exit(0);
     }
-    fwrite(STDERR, "usage: php hire.php init | owner \"Name\" email --code-stdin | check\n"); exit(1);
+    if ($cmd === 'sweep') { echo jenc(sweep(true)), "\n"; exit(0); }
+    if ($cmd === 'missedcall') {
+        $opt = fn(string $k) => ($i = array_search($k, $argv, true)) !== false ? (string) ($argv[$i + 1] ?? '') : '';
+        $l = $opt('--loc') !== '' ? one('SELECT * FROM locations WHERE slug = ?', [$opt('--loc')]) : one('SELECT * FROM locations ORDER BY id LIMIT 1');
+        if (!$l) { fwrite(STDERR, "No such location.\n"); exit(1); }
+        try { echo jenc(['ok' => true] + missedCall((int) $l['id'], $opt('--from'), 'Missed call')), "\n"; exit(0); }
+        catch (HireFail $e) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
+    }
+    fwrite(STDERR, "usage: php hire.php init | owner \"Name\" email --code-stdin | check | sweep | missedcall --loc <slug> --from <number>\n"); exit(1);
 }
 
 /* ---- the web ---- */
@@ -80,7 +92,7 @@ function handle(string $action, bool $isPost, array $b): array {
         if (!$isPost) fail('POST required', 405);
         q('DELETE FROM tries WHERE at < ?', [$now - 86400]);
         if ((int) val('SELECT COUNT(*) FROM tries WHERE k = ? AND at > ?', [$ip, $now - 900]) >= 10) fail('Too many tries. Wait 15 minutes.', 429);
-        if ((int) val("SELECT COUNT(*) FROM tries WHERE k NOT LIKE 'apply:%'") >= 100) fail('Sign-in is paused for a while after too many wrong codes. Try again later.', 429);
+        if ((int) val("SELECT COUNT(*) FROM tries WHERE k NOT LIKE 'apply:%' AND k NOT LIKE 'book:%' AND k NOT LIKE 'bookbad:%' AND k NOT LIKE 'feedbad:%'") >= 100) fail('Sign-in is paused for a while after too many wrong codes. Try again later.', 429);
         $email = normEmail((string) ($b['email'] ?? '')); $code = preg_replace('/\D/', '', (string) ($b['code'] ?? '')) ?? '';
         $p = $email !== '' ? one('SELECT * FROM people WHERE email = ? AND active = 1', [$email]) : null;
         if (!$p || strlen($code) !== 8 || $p['code_hash'] === '' || !password_verify($code, $p['code_hash'])) { q('INSERT INTO tries (k, at) VALUES (?, ?)', [$ip, $now]); fail('That email and code did not work.', 401); }
@@ -96,6 +108,8 @@ function handle(string $action, bool $isPost, array $b): array {
     if (!$s || (int) $s['seen'] < $now - SES_DAYS * 86400) fail('Signed out.', 401);
     if ((int) $s['seen'] < $now - 3600) q('UPDATE sessions SET seen = ? WHERE tok = ?', [$now, $tokH]);
     $me = ['id' => (int) $s['id'], 'name' => (string) $s['name'], 'email' => (string) $s['email'], 'owner' => (bool) $s['owner']]; $ME = $me['name'];
+    deskBase(true);
+    if (in_array($action, ['list', 'hubnext', 'hubstats', 'calendar', 'next'], true)) sweep();
     if ($action === 'signout') { q('DELETE FROM sessions WHERE tok = ?', [$tokH]); sesCookie('', 1); return []; }
     if ($action === 'me') {
         $locs = []; foreach (myRoles($me) as $lid => $roles) { $l = loc($lid); $locs[] = ['id' => $lid, 'name' => $l['name'], 'slug' => $l['slug'], 'roles' => $roles]; }
@@ -113,15 +127,20 @@ function handle(string $action, bool $isPost, array $b): array {
     if ($action === 'list') {
         $ids = scope($me, $L); $w = ['loc_id IN (' . inList($ids) . ')']; $a = [];
         $st = (string) ($b['status'] ?? '');
-        if ($st === 'due') { $w[] = "status IN ('processed','contacting','noshow') AND next_at IS NOT NULL AND next_at <= ?"; $a[] = $now; }
+        if ($st === 'due') { $w[] = "status IN ('processed','contacting','noshow','react') AND next_at IS NOT NULL AND next_at <= ?"; $a[] = $now; }
         elseif ($st === 'open') $w[] = "status NOT IN ('removed','left')";
+        elseif ($st === 'stagnant') {   /* open people with no activity in N days (the location's setting; the smallest when several) */
+            $days = min(array_map(fn($l) => max(1, (int) locSettings(loc($l))['stagnantDays']), $ids));
+            $w[] = "status IN ('new','processed','contacting','react','booked','showed','noshow') AND updated <= ?"; $a[] = $now - $days * 86400; }
         elseif (isset(STATUSES[$st])) { $w[] = 'status = ?'; $a[] = $st; }
         else $w[] = "status <> 'removed'";
         foreach (['source', 'job', 'owner'] as $k) if (($b[$k] ?? '') !== '') { $w[] = "$k = ?"; $a[] = (string) $b[$k]; }
+        if ((int) ($b['minRating'] ?? 0) > 0) { $w[] = 'rating >= ?'; $a[] = min(5, (int) $b['minRating']); }
         if (($b['ids'] ?? '') !== '') { $w = ['loc_id IN (' . inList($ids) . ')', 'id IN (' . inList(array_map('intval', explode(',', (string) $b['ids']))) . ')']; $a = []; }
         $qq = trim((string) ($b['q'] ?? ''));
         if ($qq !== '') { $w[] = '(name LIKE ? OR email LIKE ? OR phone LIKE ?)'; $like = '%' . str_replace(['%', '_'], '', $qq) . '%'; $d = preg_replace('/\D/', '', $qq); array_push($a, $like, $like, $d !== '' ? '%' . $d . '%' : $like); }
-        $rows = all('SELECT id, loc_id, name, phone, email, job, source, source_detail, status, round_id, owner, next_at, tries, applied_at, removed_reason FROM applicants WHERE ' . implode(' AND ', $w) . ' ORDER BY applied_at DESC LIMIT 500', $a);
+        $order = ($b['sort'] ?? '') === 'rating' ? 'rating IS NULL, rating DESC, applied_at DESC' : (($b['sort'] ?? '') === 'idle' ? 'updated ASC' : 'applied_at DESC');
+        $rows = all('SELECT id, loc_id, name, phone, email, job, source, source_detail, status, round_id, owner, next_at, tries, applied_at, removed_reason, rating, qnote, hold_until, updated, vetted_by FROM applicants WHERE ' . implode(' AND ', $w) . ' ORDER BY ' . $order . ' LIMIT 500', $a);
         return ['rows' => $rows];
     }
     if ($action === 'applicant') { $a = needApp($me, (int) ($b['id'] ?? 0), 'view'); return ['a' => detail($a, $me)]; }
@@ -151,7 +170,7 @@ function handle(string $action, bool $isPost, array $b): array {
     }
     if ($action === 'hired') {
         $ids = scope($me, $L);
-        $rows = all("SELECT id, loc_id, name, job, source, source_detail, hired_at, left_at, left_reason, status, booked_by FROM applicants WHERE loc_id IN (" . inList($ids) . ") AND hired_at IS NOT NULL ORDER BY hired_at DESC");
+        $rows = all("SELECT id, loc_id, name, job, source, source_detail, hired_at, left_at, left_reason, status, booked_by, hire_role, start_date, onboard_by FROM applicants WHERE loc_id IN (" . inList($ids) . ") AND hired_at IS NOT NULL ORDER BY hired_at DESC");
         foreach ($rows as &$r) $r['rounds'] = all("SELECT r.name, i.start, i.status FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start", [$r['id']]);
         return ['rows' => $rows];
     }
@@ -166,13 +185,22 @@ function handle(string $action, bool $isPost, array $b): array {
     if ($action === 'maillist') { $lid = (int) $L; need($me, $lid, 'work'); return ['mail' => array_map(fn($m) => ['id' => (int) $m['id'], 'at' => (int) $m['at'], 'status' => $m['status'], 'app_id' => $m['app_id'], 'parsed' => json_decode($m['parsed'], true)], all("SELECT * FROM mailin WHERE loc_id = ? ORDER BY id DESC LIMIT 100", [$lid]))]; }
     if ($action === 'export') { $lid = (int) $L; need($me, $lid, 'admin'); exportZip($lid, $ME); }
     if ($action === 'spend') { $lid = (int) $L; need($me, $lid, 'admin'); return ['spend' => all('SELECT month, source, amount FROM spend WHERE loc_id = ? ORDER BY month DESC, source', [$lid])]; }
+    /* addition 8: my private calendar feed (only whether it is on; the address is shown once, when made) */
+    if ($action === 'feed') { $p = one('SELECT feed_hash, feed_at FROM people WHERE id = ?', [$me['id']]); return ['on' => $p['feed_hash'] !== '', 'at' => $p['feed_at'] === null ? null : (int) $p['feed_at']]; }
+    /* addition 4: who a resend would reach (a preview; nothing written) */
+    if ($action === 'resendplan') { [$r, $day] = resendArgs($me, $b); return resendRun($r, $day, $ME, false); }
 
     if (!$isPost) fail('POST required', 405);
     /* ---- intake ---- */
     if ($action === 'add') {
-        $lid = (int) $L; need($me, $lid, 'work'); $l = loc($lid); $f = appFields($b, $l);
+        $lid = (int) $L; need($me, $lid, 'work'); $l = loc($lid); $f = appFields($b, $l); $noEmail = !empty($b['noEmail']);
         if ($f['source'] === '') $f['source'] = 'Other';
-        return tx(fn() => intakeSave($lid, $f, $ME, 'by hand', (string) ($b['dupChoice'] ?? ''), (int) ($b['mergeInto'] ?? 0)));
+        if ($noEmail) $f['email'] = '';   /* addition 6: "No email" ticked, the email stays empty on purpose */
+        return tx(function () use ($lid, $f, $ME, $b, $noEmail) {
+            $r = intakeSave($lid, $f, $ME, 'by hand', (string) ($b['dupChoice'] ?? ''), (int) ($b['mergeInto'] ?? 0));
+            if ($noEmail && !empty($r['saved']) && empty($r['merged'])) q('UPDATE applicants SET no_email = 1 WHERE id = ?', [$r['id']]);
+            return $r;
+        });
     }
     if ($action === 'resumes') {   /* one applicant per file, from the resume read */
         $lid = (int) $L; need($me, $lid, 'work'); $l = loc($lid); $res = []; $F = $_FILES['files'] ?? null; $choice = in_array($b['dupChoice'] ?? '', ['merge', 'keep', 'skip'], true) ? $b['dupChoice'] : 'merge';
@@ -237,6 +265,13 @@ function handle(string $action, bool $isPost, array $b): array {
             foreach ($f as $k => $v) if ((string) $a[$k] !== $v) { $set[$k] = $v; $chg[] = $k; }
             if (array_key_exists('notes', $b['fields'] ?? [])) { $n = clean($b['fields']['notes'], 4000); if ($n !== $a['notes']) { $set['notes'] = $n; $chg[] = 'notes'; } }
             if (array_key_exists('owner', $b['fields'] ?? [])) { $o = oneLine($b['fields']['owner'], 80); if ($o !== $a['owner']) { $set['owner'] = $o; $chg[] = 'owner'; } }
+            /* addition 3: who vetted them on the phone (processing defaults it to the person processing) */
+            $vb = array_key_exists('vetted_by', $b['fields'] ?? []) ? oneLine($b['fields']['vetted_by'], 80) : null;
+            if ($action === 'process' && ($vb ?? '') === '' && $a['vetted_by'] === '') $vb = $ME;
+            if ($vb !== null && $vb !== $a['vetted_by']) { $set['vetted_by'] = $vb; $chg[] = 'vetted by'; }
+            /* addition 6: "No email" */
+            if (array_key_exists('no_email', $b['fields'] ?? [])) { $ne = !empty($b['fields']['no_email']) ? 1 : 0; if ($ne && ($set['email'] ?? $a['email']) !== '') $ne = 0; if ($ne !== (int) $a['no_email']) { $set['no_email'] = $ne; $chg[] = 'no email'; } }
+            if (($set['email'] ?? '') !== '' && (int) $a['no_email']) $set['no_email'] = 0;
             if ($action === 'process') { if ($a['status'] !== 'new') fail('That one was already processed.'); $set['status'] = 'processed'; $set['processed_at'] = $now; }
             if (!$set) return ['a' => detail($a, $me)];
             return ['a' => detail(appSet((int) $a['id'], $set, $ME, $action === 'process' ? 'processed' : 'edited', $chg ? ['changed' => $chg] : []), $me)];
@@ -267,7 +302,8 @@ function handle(string $action, bool $isPost, array $b): array {
         if (!in_array($reason, (array) locSettings(loc((int) $a['loc_id']))['removal'], true)) fail('Pick a reason from the list.');
         if ($a['status'] === 'removed') fail('Already removed.');
         $note = oneLine($b['note'] ?? '', 300);
-        return ['a' => detail(tx(fn() => appSet((int) $a['id'], ['status' => 'removed', 'prev_status' => $a['status'], 'removed_reason' => $reason, 'next_at' => null], $ME, 'removed', ['reason' => $reason] + ($note !== '' ? ['note' => $note] : []))), $me)];
+        $set = ['status' => 'removed', 'prev_status' => $a['status'], 'removed_reason' => $reason, 'next_at' => null, 'hold_until' => null] + ($reason === OPT_OUT_REASON ? ['opted_out' => 1] : []);
+        return ['a' => detail(tx(fn() => appSet((int) $a['id'], $set, $ME, 'removed', ['reason' => $reason] + ($note !== '' ? ['note' => $note] : []))), $me)];
     }
     if ($action === 'restore') {
         $a = needApp($me, (int) ($b['id'] ?? 0), 'work'); if ($a['status'] !== 'removed') fail('Not removed.');
@@ -283,6 +319,7 @@ function handle(string $action, bool $isPost, array $b): array {
     if ($action === 'call') {
         $a = needApp($me, (int) ($b['id'] ?? 0), 'work'); $o = (string) ($b['outcome'] ?? '');
         if (!isset(OUTCOMES[$o]) || $o === 'booked') fail('Pick an outcome (Booked goes through the booking panel).');
+        if ($o === 'link' && !empty($a['opted_out'])) fail('They opted out of contact.');
         if (in_array($a['status'], ['removed', 'hired', 'left'], true)) fail('Not on the call list.');
         return tx(function () use ($a, $o, $b, $ME, $now, $me) { callOutcome($a, $o, $ME, $now, $b); return ['a' => detail(app((int) $a['id']), $me)]; });
     }
@@ -292,11 +329,17 @@ function handle(string $action, bool $isPost, array $b): array {
     }
     if ($action === 'mark') {
         $iv = one('SELECT * FROM interviews WHERE id = ?', [(int) ($b['iv'] ?? 0)]); if (!$iv) fail('No such interview.', 404); need($me, (int) $iv['loc_id'], 'mark');
-        return tx(function () use ($iv, $b, $ME, $now, $me) { markIv($iv, (string) ($b['status'] ?? ''), oneLine($b['note'] ?? '', 500), $ME, $now); return ['a' => detail(app((int) $iv['app_id']), $me)]; });
+        return tx(function () use ($iv, $b, $ME, $now, $me) { markIv($iv, (string) ($b['status'] ?? ''), oneLine($b['note'] ?? '', 500), $ME, $now, isset($b['done_by']) ? oneLine($b['done_by'], 120) : null); return ['a' => detail(app((int) $iv['app_id']), $me)]; });
     }
     if ($action === 'hire') {
         $a = needApp($me, (int) ($b['id'] ?? 0), 'mark'); if (in_array($a['status'], ['removed', 'hired'], true)) fail('Not now.');
-        return ['a' => detail(tx(function () use ($a, $ME, $now) { $a2 = appSet((int) $a['id'], ['status' => 'hired', 'hired_at' => $now, 'left_at' => null, 'left_reason' => '', 'next_at' => null], $ME, 'brought on board'); queueMsg($a2, 'onboard', $ME); return $a2; }), $me)];
+        $d = hireDetails($a, $b, $ME);
+        return ['a' => detail(tx(function () use ($a, $ME, $now, $d) { $a2 = appSet((int) $a['id'], ['status' => 'hired', 'hired_at' => $now, 'left_at' => null, 'left_reason' => '', 'next_at' => null, 'hold_until' => null] + $d, $ME, 'brought on board', array_filter(['role' => $d['hire_role'], 'start' => $d['start_date'], 'by' => $d['onboard_by']])); queueMsg($a2, 'onboard', $ME); return $a2; }), $me)];
+    }
+    if ($action === 'hiredit') {   /* addition 5: role, start date, brought on by, after the fact */
+        $a = needApp($me, (int) ($b['id'] ?? 0), 'mark'); if ($a['hired_at'] === null) fail('Only someone brought on board.');
+        $d = hireDetails($a, $b, $ME);
+        return ['a' => detail(tx(fn() => appSet((int) $a['id'], $d, $ME, 'on-board details', array_filter(['role' => $d['hire_role'], 'start' => $d['start_date'], 'by' => $d['onboard_by']]))), $me)];
     }
     if ($action === 'left') {
         $a = needApp($me, (int) ($b['id'] ?? 0), 'mark'); if ($a['status'] !== 'hired') fail('Only someone brought on board can leave.');
@@ -310,7 +353,7 @@ function handle(string $action, bool $isPost, array $b): array {
     if ($action === 'tplsave') {
         $lid = (int) $L; need($me, $lid, 'admin'); $k = (string) ($b['tkey'] ?? '');
         if ($k === 'new') { $k = 'free:' . slugify((string) ($b['name'] ?? 'message')); }
-        if (!preg_match('/^(lm1|lm2|noshow|rescheduled|onboard|(booked|reminder):\d+|free:[a-z0-9-]+)$/', $k)) fail('Unknown template.');
+        if (!preg_match('/^(lm1|lm2|noshow|rescheduled|onboard|cancelled|bookinglink|reactivation|missedcall|(booked|reminder):\d+|free:[a-z0-9-]+)$/', $k)) fail('Unknown template.');
         q('INSERT INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?,?,?,?,?,?) ON CONFLICT (loc_id, tkey) DO UPDATE SET name = excluded.name, subject = excluded.subject, body = excluded.body, text = excluded.text',
             [$lid, $k, oneLine($b['name'] ?? $k, 80), oneLine($b['subject'] ?? '', 200), clean($b['body'] ?? '', 6000), clean($b['text'] ?? '', 1000)]);
         logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'template saved', 'loc' => $lid, 'tkey' => $k]);
@@ -324,7 +367,7 @@ function handle(string $action, bool $isPost, array $b): array {
         $r = one('SELECT * FROM rounds WHERE loc_id = ? AND active = 1 ORDER BY pos LIMIT 1', [$lid]);
         if (preg_match('/^(booked|reminder):(\d+)$/', (string) ($b['tkey'] ?? ''), $m)) $r = one('SELECT * FROM rounds WHERE id = ?', [(int) $m[2]]) ?: $r;
         $iv = $r ? ['id' => 0, 'round_id' => $r['id'], 'start' => $now + 2 * 86400] : null;
-        return ['preview' => tplRender($t, $app, $l, $iv, $ME)];
+        return ['preview' => tplRender($t, $app, $l, $iv, $ME, ['{booking_link}' => deskBase() . 'book/?t=(a private link, made when it is written)'])];
     }
 
     /* ---- admin ---- */
@@ -337,6 +380,15 @@ function handle(string $action, bool $isPost, array $b): array {
         if (isset($in['followup'])) foreach (['noanswer', 'lm1', 'lm2', 'maxTries'] as $k) if (isset($in['followup'][$k])) $s['followup'][$k] = max($k === 'maxTries' ? 1 : 0, min(60, (int) $in['followup'][$k]));
         if (isset($in['dup'])) { $s['dup']['days'] = max(1, min(3650, (int) ($in['dup']['days'] ?? 90))); foreach (['phone', 'email', 'namejob'] as $k) $s['dup'][$k] = !empty($in['dup'][$k]); }
         if (isset($in['reminders'])) { $db = (string) ($in['reminders']['dayBefore'] ?? ''); $s['reminders']['dayBefore'] = preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $db) ? $db : ''; $s['reminders']['hoursBefore'] = max(0, min(48, (int) ($in['reminders']['hoursBefore'] ?? 0))); }
+        /* the additions of 7 Dec 2026 */
+        if (isset($in['quickNotes'])) $s['quickNotes'] = array_slice(array_values(array_unique(array_filter(array_map(fn($x) => oneLine($x, 60), (array) $in['quickNotes']), fn($x) => $x !== ''))), 0, 30);
+        if (isset($in['hireRoles'])) { $v = array_values(array_unique(array_filter(array_map(fn($x) => oneLine($x, 80), (array) $in['hireRoles']), fn($x) => $x !== ''))); if (!$v) fail("The roles list can't be empty."); $s['hireRoles'] = array_slice($v, 0, 60); }
+        if (isset($in['stagnantDays'])) $s['stagnantDays'] = max(1, min(365, (int) $in['stagnantDays']));
+        if (isset($in['bookLinkDays'])) $s['bookLinkDays'] = max(1, min(60, (int) $in['bookLinkDays']));
+        if (isset($in['reactivate'])) { $s['reactivate']['on'] = !empty($in['reactivate']['on']); if (isset($in['reactivate']['days'])) $s['reactivate']['days'] = max(1, min(365, (int) $in['reactivate']['days'])); }
+        if (isset($in['missedCall'])) $s['missedCall']['on'] = !empty($in['missedCall']['on']);
+        if (isset($in['calendarEmail'])) { $ce = trim((string) $in['calendarEmail']); if ($ce !== '' && normEmail($ce) === '') fail('The calendar email does not look right.'); $s['calendarEmail'] = normEmail($ce); }
+        if (isset($in['followup']['link'])) $s['followup']['link'] = max(0, min(60, (int) $in['followup']['link']));
         if (isset($in['apply'])) { foreach (['title' => 120, 'intro' => 1000, 'consent' => 1000, 'thanks' => 500] as $k => $max) if (isset($in['apply'][$k])) $s['apply'][$k] = clean($in['apply'][$k], $max); if (isset($in['apply']['open'])) $s['apply']['open'] = !empty($in['apply']['open']); }
         $name = isset($b['name']) ? oneLine($b['name'], 80) : $l['name']; if ($name === '') fail('A name.');
         tx(function () use ($s, $name, $lid, $ME, $now) { q('UPDATE locations SET settings = ?, name = ? WHERE id = ?', [jenc($s), $name, $lid]); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'settings saved', 'loc' => $lid]); });
@@ -392,6 +444,50 @@ function handle(string $action, bool $isPost, array $b): array {
         q('INSERT INTO spend (loc_id, month, source, amount) VALUES (?,?,?,?) ON CONFLICT (loc_id, month, source) DO UPDATE SET amount = excluded.amount', [$lid, $m, $src, $amt]);
         return [];
     }
+    /* ---- the additions of 7 Dec 2026 ---- */
+    if ($action === 'rate') {   /* 1: stars (0 clears) and the short note */
+        $a = needApp($me, (int) ($b['id'] ?? 0), 'mark'); $set = [];
+        if (array_key_exists('rating', $b)) { $r = (int) $b['rating']; if ($r < 0 || $r > 5) fail('Stars are 1 to 5 (0 clears).'); $set['rating'] = $r === 0 ? null : $r; }
+        if (array_key_exists('qnote', $b)) $set['qnote'] = oneLine($b['qnote'], 160);
+        if (!$set) fail('A rating or a note.');
+        return ['a' => detail(tx(fn() => appSet((int) $a['id'], $set, $ME, 'rated', array_filter(['stars' => $set['rating'] ?? null, 'note' => $set['qnote'] ?? null], fn($v) => $v !== null && $v !== '')) ), $me)];
+    }
+    if ($action === 'hold') {   /* 2: On hold, with an optional date they come back on */
+        $a = needApp($me, (int) ($b['id'] ?? 0), 'work');
+        if (in_array($a['status'], ['removed', 'hired', 'left', 'hold'], true)) fail('Not for someone ' . strtolower(STATUSES[$a['status']]) . '.');
+        if (val("SELECT 1 FROM interviews WHERE app_id = ? AND status = 'booked'", [$a['id']])) fail('They have a booking. Cancel it first.');
+        $until = null; $d = trim((string) ($b['until'] ?? ''));
+        if ($d !== '') { $dt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? DateTimeImmutable::createFromFormat('!Y-m-d', $d, tzOf(loc((int) $a['loc_id']))) : false; if (!$dt) fail('The date, as YYYY-MM-DD.'); $until = $dt->setTime(8, 0)->getTimestamp(); if ($until <= $now) fail('Pick a date after today.'); }
+        $note = oneLine($b['note'] ?? '', 300);
+        return ['a' => detail(tx(fn() => appSet((int) $a['id'], ['status' => 'hold', 'hold_until' => $until, 'next_at' => null], $ME, 'on hold', array_filter(['until' => $d, 'note' => $note]))), $me)];
+    }
+    if ($action === 'unhold') {
+        $a = needApp($me, (int) ($b['id'] ?? 0), 'work'); if ($a['status'] !== 'hold') fail('Not on hold.');
+        return ['a' => detail(tx(fn() => appSet((int) $a['id'], ['status' => 'contacting', 'hold_until' => null, 'next_at' => $now], $ME, 'off hold')), $me)];
+    }
+    if ($action === 'reactivate') {   /* 9: by hand */
+        $a = needApp($me, (int) ($b['id'] ?? 0), 'work');
+        if (!empty($a['opted_out'])) fail('They opted out of contact; they are never reactivated.');
+        if (!reactEligible($a, $now) && !($a['status'] === 'hold')) fail('Only No-show, On hold, Not interested or Removed for No response.');
+        return ['a' => detail(tx(fn() => reactivate($a, $ME, $now, 'by hand')), $me)];
+    }
+    if ($action === 'optout') {   /* admins clear or set the opt-out mark */
+        $a = needApp($me, (int) ($b['id'] ?? 0), 'admin'); $on = !empty($b['on']) ? 1 : 0;
+        return ['a' => detail(tx(fn() => appSet((int) $a['id'], ['opted_out' => $on], $ME, $on ? 'opted out' : 'opt-out cleared')), $me)];
+    }
+    if ($action === 'booklink') {   /* 7: a self-booking link, written to the outbox with the Booking link template (held, never sent) */
+        $a = needApp($me, (int) ($b['id'] ?? 0), 'work');
+        if (!empty($b['fromCall'])) { if (in_array($a['status'], ['removed', 'hired', 'left'], true)) fail('Not on the call list.'); return tx(function () use ($a, $b, $ME, $now, $me) { callOutcome($a, 'link', $ME, $now, $b); return ['a' => detail(app((int) $a['id']), $me)]; }); }
+        return tx(function () use ($a, $b, $ME, $me) { $n = sendBookLink($a, (int) ($b['round'] ?? 0), $ME); return ['queued' => $n, 'a' => detail(app((int) $a['id']), $me)]; });
+    }
+    if ($action === 'resend') { [$r, $day] = resendArgs($me, $b); return tx(fn() => resendRun($r, $day, $ME, true)); }
+    if ($action === 'missedcall') { $lid = (int) $L; need($me, $lid, 'work'); return missedCall($lid, (string) ($b['number'] ?? ''), $ME); }
+    if ($action === 'feedmake') {   /* 8: a new private feed address (the old one stops working); shown once */
+        $tok = bin2hex(random_bytes(20));
+        tx(function () use ($tok, $me, $now, $ME) { q('UPDATE people SET feed_hash = ?, feed_at = ? WHERE id = ?', [hash('sha256', $tok), $now, $me['id']]); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'calendar feed made']); });
+        return ['url' => deskBase() . 'api/feed.php?t=' . $tok];
+    }
+    if ($action === 'feedoff') { tx(function () use ($me, $now, $ME) { q("UPDATE people SET feed_hash = '', feed_at = NULL WHERE id = ?", [$me['id']]); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'calendar feed off']); }); return ['on' => false]; }
     if ($action === 'aiset') { if (!$me['owner']) fail('Owner only.', 403); kvSet('ai.on', !empty($b['on'])); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'ai setting', 'on' => !empty($b['on'])]); return ['aiOn' => aiOn()]; }
     fail('Unknown action.', 404);
 }
@@ -406,12 +502,16 @@ function detail(array $a, array $me): array {
         'applied_at' => (int) $a['applied_at'], 'status' => $a['status'], 'round_id' => $a['round_id'] === null ? null : (int) $a['round_id'], 'owner' => $a['owner'], 'notes' => $a['notes'],
         'next_at' => $a['next_at'] === null ? null : (int) $a['next_at'], 'tries' => (int) $a['tries'], 'removed_reason' => $a['removed_reason'], 'hired_at' => $a['hired_at'], 'left_at' => $a['left_at'], 'left_reason' => $a['left_reason'],
         'resumeEmail' => $x['resumeEmail'] ?? '', 'resumePhone' => $x['resumePhone'] ?? '', 'dupKept' => !empty($x['dupKept']),
+        'rating' => $a['rating'] === null ? null : (int) $a['rating'], 'qnote' => $a['qnote'], 'hold_until' => $a['hold_until'] === null ? null : (int) $a['hold_until'], 'vetted_by' => $a['vetted_by'],
+        'hire_role' => $a['hire_role'], 'start_date' => $a['start_date'], 'onboard_by' => $a['onboard_by'], 'no_email' => (int) $a['no_email'], 'opted_out' => (int) $a['opted_out'],
+        'react_at' => $a['react_at'] === null ? null : (int) $a['react_at'], 'react_n' => (int) $a['react_n'], 'updated' => (int) $a['updated'],
+        'canReact' => !(int) $a['opted_out'] && (reactEligible($a, time()) || $a['status'] === 'hold'),
         'dups' => in_array($a['status'], ['removed'], true) ? [] : dupFind((int) $a['loc_id'], $a, (int) $a['id']),
         'files' => array_map(fn($f) => ['id' => (int) $f['id'], 'name' => $f['name'], 'size' => (int) $f['size'], 'mime' => $f['mime'], 'text' => mb_substr($f['text'], 0, 20000)], all('SELECT * FROM files WHERE app_id = ? ORDER BY id', [$a['id']])),
         'history' => array_map(fn($h) => ['at' => (int) $h['at'], 'by' => $h['by'], 'kind' => $h['kind'], 'data' => json_decode($h['data'], true)], all('SELECT * FROM history WHERE app_id = ? ORDER BY id DESC', [$a['id']])),
         'calls' => all('SELECT at, by, outcome, note FROM calls WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
-        'interviews' => all('SELECT i.id, i.round_id, r.name AS round_name, i.start, i.len, i.status, i.confirmed, i.booked_by, i.booked_at, i.marked_by, i.note FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start DESC', [$a['id']]),
-        'outbox' => all('SELECT at, by, trig, channel, dest, subject, body, due_at, status FROM outbox WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
+        'interviews' => all('SELECT i.id, i.round_id, r.name AS round_name, i.start, i.len, i.status, i.confirmed, i.booked_by, i.booked_at, i.marked_by, i.note, i.done_by, i.self FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start DESC', [$a['id']]),
+        'outbox' => all('SELECT at, by, trig, channel, dest, subject, body, due_at, status, attach_name FROM outbox WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
         'may' => ['work' => may($me, (int) $a['loc_id'], 'work'), 'mark' => may($me, (int) $a['loc_id'], 'mark'), 'admin' => may($me, (int) $a['loc_id'], 'admin')]];
 }
 
@@ -419,7 +519,7 @@ function detail(array $a, array $me): array {
 function hubQueue(array $locIds, array $skip): array {
     $now = time(); $tz = tzOf(loc($locIds[0])); $today = (new DateTimeImmutable('@' . $now))->setTimezone($tz)->setTime(0, 0)->getTimestamp();
     $rows = all("SELECT a.id, a.applied_at, a.processed_at, a.next_at, a.updated, (SELECT COUNT(*) FROM calls c WHERE c.app_id = a.id) AS ncalls FROM applicants a
-        WHERE a.loc_id IN (" . inList($locIds) . ") AND a.status IN ('processed','contacting','noshow') AND (a.next_at IS NULL OR a.next_at <= ?)", [$now]);
+        WHERE a.loc_id IN (" . inList($locIds) . ") AND a.status IN ('" . implode("','", ON_CALL_LIST) . "') AND (a.next_at IS NULL OR a.next_at <= ?)", [$now]);
     $rank = function ($r) use ($today) {
         if ((int) $r['ncalls'] === 0 && (int) $r['applied_at'] >= $today) return [0, (int) $r['applied_at']];
         if ($r['next_at'] !== null) return [1, (int) $r['next_at']];
@@ -455,7 +555,7 @@ function callOutcome(array $a, string $o, string $by, int $now, array $b): void 
     $s = locSettings(loc((int) $a['loc_id'])); $rule = $s['followup']; $note = oneLine($b['note'] ?? '', 500);
     q('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $now, $by, $o, $note]);
     $set = ['updated' => $now]; if ($a['owner'] === '') $set['owner'] = $by;
-    if (in_array($a['status'], ['new', 'processed', 'noshow'], true)) $set['status'] = 'contacting';
+    if (in_array($a['status'], ['new', 'processed', 'noshow', 'react', 'hold'], true)) { $set['status'] = 'contacting'; $set['hold_until'] = null; }
     $tries = (int) $a['tries'] + (in_array($o, TRIES, true) ? 1 : 0); $set['tries'] = $tries;
     $data = ['outcome' => OUTCOMES[$o]] + ($note !== '' ? ['note' => $note] : []);
     if ($o === 'wrong' || $o === 'notint') { $set = ['status' => 'removed', 'prev_status' => $a['status'], 'removed_reason' => $o === 'wrong' ? 'Wrong number' : 'Not interested', 'next_at' => null] + $set; }
@@ -466,12 +566,53 @@ function callOutcome(array $a, string $o, string $by, int $now, array $b): void 
     } elseif (in_array($o, TRIES, true)) {
         if ($tries >= (int) $rule['maxTries']) { $set = ['status' => 'removed', 'prev_status' => $a['status'], 'removed_reason' => 'No response', 'next_at' => null] + $set; $data['rule'] = 'removed after ' . $tries . ' tries'; }
         else { $set['next_at'] = $now + max(0, (int) ($rule[$o] ?? 1)) * 86400; }
-    }
+    } elseif ($o === 'link') { $set['next_at'] = $now + max(0, (int) ($rule['link'] ?? 2)) * 86400; }
     $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))); q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $a['id']]);
     $a2 = app((int) $a['id']); hist($a2, $by, 'call', $data);
     if ($o === 'lm1' || $o === 'lm2') queueMsg($a2, $o, $by);
+    if ($o === 'link') sendBookLink($a2, (int) ($b['round'] ?? 0), $by);
 }
-function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool $fromCall): array {
+/* addition 7: make the link and write the Booking link template with it (held); returns how many outbox rows */
+function sendBookLink(array $a, int $roundId, string $by): int {
+    $rid = $roundId ?: roundForLink($a); $lk = bookLinkMake($a, $rid, $by);
+    $n = queueMsg(app((int) $a['id']), 'bookinglink', $by, null, null, ['link' => $lk['url'], 'vars' => ['{round}' => $lk['round']]]);
+    hist(app((int) $a['id']), $by, 'booking link written', ['round' => $lk['round'], 'messages' => $n]);
+    return $n;
+}
+/* addition 5: the brought-on-board details from a request */
+function hireDetails(array $a, array $b, string $me): array {
+    $roles = (array) locSettings(loc((int) $a['loc_id']))['hireRoles']; $role = oneLine($b['role'] ?? $a['hire_role'], 80);
+    if ($role !== '' && !in_array($role, $roles, true) && $role !== $a['hire_role']) fail('Pick a role from the list (Admin, Location).');
+    $sd = trim((string) ($b['start_date'] ?? $a['start_date'])); if ($sd !== '' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $sd)) fail('The start date, as YYYY-MM-DD.');
+    $by = oneLine($b['onboard_by'] ?? '', 80); if ($by === '') $by = $a['onboard_by'] !== '' ? $a['onboard_by'] : $me;
+    return ['hire_role' => $role, 'start_date' => $sd, 'onboard_by' => $by];
+}
+/* addition 4: the round and the day (YYYY-MM-DD in the location's time zone, tomorrow by default) */
+function resendArgs(array $me, array $b): array {
+    $r = one('SELECT * FROM rounds WHERE id = ?', [(int) ($b['round'] ?? 0)]); if (!$r) fail('Pick a round.', 404); need($me, (int) $r['loc_id'], 'mark');
+    $tz = tzOf(loc((int) $r['loc_id'])); $d = (string) ($b['day'] ?? '');
+    if ($d === '') $d = (new DateTimeImmutable('now', $tz))->modify('+1 day')->format('Y-m-d');
+    if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $d)) fail('The day, as YYYY-MM-DD.');
+    return [$r, $d];
+}
+/* everyone booked in that round that day gets the round's confirmation again, with the invite; an interview already resent today (the
+   location's today) is skipped, so a second tap writes nothing twice */
+function resendRun(array $r, string $day, string $by, bool $go): array {
+    $l = loc((int) $r['loc_id']); $tz = tzOf($l); $d0 = (new DateTimeImmutable($day, $tz))->getTimestamp(); $d1 = (new DateTimeImmutable($day, $tz))->modify('+1 day')->getTimestamp();
+    $today = (new DateTimeImmutable('now', $tz))->setTime(0, 0)->getTimestamp(); $trig = 'resend:booked:' . $r['id'];
+    $ivs = all("SELECT * FROM interviews WHERE round_id = ? AND status = 'booked' AND start >= ? AND start < ? ORDER BY start", [$r['id'], $d0, $d1]);
+    $n = ['round' => $r['name'], 'day' => $day, 'booked' => count($ivs), 'toSend' => 0, 'already' => 0, 'noContact' => 0, 'queued' => 0];
+    foreach ($ivs as $iv) {
+        $a = app((int) $iv['app_id']);
+        if (val('SELECT 1 FROM outbox WHERE iv_id = ? AND trig = ? AND at >= ?', [$iv['id'], $trig, $today])) { $n['already']++; continue; }
+        if (!empty($a['opted_out']) || ($a['phone'] === '' && ($a['email'] === '' || (int) $a['no_email']))) { $n['noContact']++; continue; }
+        $n['toSend']++;
+        if ($go) { $q = queueMsg($a, 'booked:' . $r['id'], $by, $iv, null, ['trig' => $trig, 'ics' => icsFor($iv, 'REQUEST')]); $n['queued'] += $q; if ($q) hist($a, $by, 'confirmation resent', ['round' => $r['name'], 'start' => (int) $iv['start']]); }
+    }
+    if ($go) logLine('audit.log', ['at' => time(), 'by' => $by, 'kind' => 'resend', 'loc' => (int) $r['loc_id'], 'round' => (int) $r['id'], 'day' => $day, 'people' => $n['toSend'], 'messages' => $n['queued']]);
+    return $n;
+}
+function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool $fromCall, bool $self = false): array {
     if (in_array($a['status'], ['removed', 'hired', 'left'], true)) fail('Bring them back first.');
     $r = one('SELECT * FROM rounds WHERE id = ? AND loc_id = ? AND active = 1', [$roundId, $a['loc_id']]); if (!$r) fail('Pick a round.');
     $l = loc((int) $a['loc_id']); $slot = null; foreach (slotsFor($r, $l, 60) as $sl) if ($sl['start'] === $start) { $slot = $sl; break; }
@@ -480,27 +621,29 @@ function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool
     $old = one("SELECT * FROM interviews WHERE app_id = ? AND round_id = ? AND status = 'booked'", [$a['id'], $roundId]);
     if ($old && (int) $old['start'] === $start) fail('Already booked for that time.');
     if ($old) { q("UPDATE interviews SET status = 'rescheduled', marked_by = ?, marked_at = ? WHERE id = ?", [$by, $now, $old['id']]); cancelReminders((int) $old['id']); }
-    q('INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, booked_by, booked_at) VALUES (?,?,?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $roundId, $start, $slot['len'], 'booked', $by, $now]);
+    /* the invite's UID stays with the interview through a move; SEQUENCE goes up (addition 8). Done by = the round's "who runs it" (addition 3). */
+    $uid = $old ? ivUid($old) : 'hire-' . bin2hex(random_bytes(10)) . '@hiring-desk'; $seq = $old ? (int) $old['seq'] + 1 : 0;
+    q('INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, booked_by, booked_at, done_by, self, uid, seq) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $roundId, $start, $slot['len'], 'booked', $by, $now, (string) roundCfg($r)['who'], $self ? 1 : 0, $uid, $seq]);
     $iv = one('SELECT * FROM interviews WHERE id = ?', [(int) db()->lastInsertId()]);
     if ($fromCall) q('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $now, $by, 'booked', '']);
-    $set = ['status' => 'booked', 'round_id' => $roundId, 'next_at' => null, 'updated' => $now]; if ($a['booked_by'] === '') $set['booked_by'] = $by; if ($a['owner'] === '') $set['owner'] = $by;
+    $set = ['status' => 'booked', 'round_id' => $roundId, 'next_at' => null, 'hold_until' => null, 'updated' => $now]; if ($a['booked_by'] === '') $set['booked_by'] = $by; if ($a['owner'] === '' && !$self) $set['owner'] = $by;
     if ($a['status'] === 'new') $set['processed_at'] = $now;
     $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))); q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $a['id']]);
-    $a2 = app((int) $a['id']); hist($a2, $by, $old ? 'rescheduled' : 'booked', ['round' => $r['name'], 'start' => $start]);
-    queueMsg($a2, $old ? 'rescheduled' : 'booked:' . $roundId, $by, $iv);
+    $a2 = app((int) $a['id']); hist($a2, $by, $old ? 'rescheduled' : 'booked', ['round' => $r['name'], 'start' => $start] + ($self ? ['by' => 'the applicant, from their link'] : []));
+    queueMsg($a2, $old ? 'rescheduled' : 'booked:' . $roundId, $by, $iv, null, ['ics' => icsFor($iv, 'REQUEST')]);
     /* reminders, at the location's times, while still ahead */
     $rem = locSettings($l)['reminders']; $tz = tzOf($l);
     if (($rem['dayBefore'] ?? '') !== '') { $d = (new DateTimeImmutable('@' . $start))->setTimezone($tz)->modify('-1 day'); [$hh, $mm] = array_map('intval', explode(':', $rem['dayBefore'])); $t = $d->setTime($hh, $mm)->getTimestamp(); if ($t > $now) queueMsg($a2, 'reminder:' . $roundId, $by, $iv, $t); }
     if ((int) ($rem['hoursBefore'] ?? 0) > 0) { $t = $start - (int) $rem['hoursBefore'] * 3600; if ($t > $now) queueMsg($a2, 'reminder:' . $roundId, $by, $iv, $t); }
     return $iv;
 }
-function markIv(array $iv, string $st, string $note, string $by, int $now): void {
+function markIv(array $iv, string $st, string $note, string $by, int $now, ?string $doneBy = null): void {
     if (!in_array($st, ['showed', 'noshow', 'cancelled', 'confirmed'], true)) fail('Showed, no-show, confirmed or cancelled.');
     $a = app((int) $iv['app_id']); $rn = (string) val('SELECT name FROM rounds WHERE id = ?', [$iv['round_id']]);
     if ($st === 'confirmed') { q('UPDATE interviews SET confirmed = 1 WHERE id = ?', [$iv['id']]); hist($a, $by, 'confirmed', ['round' => $rn]); return; }
     if (!in_array($iv['status'], ['booked', 'showed', 'noshow'], true)) fail('That booking was ' . $iv['status'] . '.');
     if ($st !== 'cancelled' && (int) $iv['start'] > $now + 3600) fail('Mark it once the time comes.');
-    q('UPDATE interviews SET status = ?, marked_by = ?, marked_at = ?, note = ? WHERE id = ?', [$st, $by, $now, $note, $iv['id']]);
+    q('UPDATE interviews SET status = ?, marked_by = ?, marked_at = ?, note = ?, done_by = ?, seq = seq + ? WHERE id = ?', [$st, $by, $now, $note, $doneBy !== null && $st === 'showed' ? $doneBy : (string) $iv['done_by'], $st === 'cancelled' ? 1 : 0, $iv['id']]);
     $set = []; if (!in_array($a['status'], ['hired', 'left', 'removed'], true)) {
         if ($st === 'showed') $set = ['status' => 'showed', 'next_at' => null];
         if ($st === 'noshow') $set = ['status' => 'noshow', 'next_at' => $now];
@@ -510,6 +653,7 @@ function markIv(array $iv, string $st, string $note, string $by, int $now): void
     $set['updated'] = $now; $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))); q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $a['id']]);
     $a2 = app((int) $a['id']); hist($a2, $by, $st === 'noshow' ? 'no-show' : $st, ['round' => $rn] + ($note !== '' ? ['note' => $note] : []));
     if ($st === 'noshow') queueMsg($a2, 'noshow', $by, $iv);
+    if ($st === 'cancelled') { $iv2 = one('SELECT * FROM interviews WHERE id = ?', [$iv['id']]); queueMsg($a2, 'cancelled', $by, $iv2, null, ['ics' => icsFor($iv2, 'CANCEL')]); }
 }
 
 /* ---- CSV ---- */
@@ -548,13 +692,13 @@ function exportZip(int $lid, string $by): never {
     $l = loc($lid); $tmp = tempnam(sys_get_temp_dir(), 'hx'); if (!class_exists('ZipArchive')) fail('The server has no zip support.', 500);
     $z = new ZipArchive(); $z->open($tmp, ZipArchive::OVERWRITE);
     $csv = function (array $rows): string { $h = fopen('php://temp', 'r+'); if ($rows) fputcsv($h, array_keys($rows[0]), ',', '"', ''); foreach ($rows as $r) fputcsv($h, array_map(fn($c) => csvSafe((string) $c), array_values($r)), ',', '"', ''); rewind($h); $s = (string) stream_get_contents($h); fclose($h); return $s; };
-    $apps = all('SELECT id, name, phone, email, job, source, source_detail, city, zip, applied_at, status, removed_reason, owner, booked_by, hired_at, left_at, left_reason, notes FROM applicants WHERE loc_id = ? ORDER BY id', [$lid]);
+    $apps = all('SELECT id, name, phone, email, job, source, source_detail, city, zip, applied_at, status, removed_reason, owner, booked_by, hired_at, left_at, left_reason, notes, rating, qnote, vetted_by, hold_until, hire_role, start_date, onboard_by, no_email, opted_out, react_at FROM applicants WHERE loc_id = ? ORDER BY id', [$lid]);
     $dt = fn($t) => $t ? date('c', (int) $t) : '';
-    foreach ($apps as &$a) foreach (['applied_at', 'hired_at', 'left_at'] as $k) $a[$k] = $dt($a[$k]); unset($a);
+    foreach ($apps as &$a) foreach (['applied_at', 'hired_at', 'left_at', 'hold_until', 'react_at'] as $k) $a[$k] = $dt($a[$k]); unset($a);
     $z->addFromString('applicants.csv', $csv($apps));
     $z->addFromString('calls.csv', $csv(array_map(fn($r) => ['applicant_id' => $r['app_id'], 'at' => $dt($r['at']), 'by' => $r['by'], 'outcome' => OUTCOMES[$r['outcome']] ?? $r['outcome'], 'note' => $r['note']], all('SELECT * FROM calls WHERE loc_id = ? ORDER BY id', [$lid]))));
-    $z->addFromString('interviews.csv', $csv(array_map(fn($r) => ['applicant_id' => $r['app_id'], 'round' => $r['round_name'], 'start' => $dt($r['start']), 'status' => $r['status'], 'confirmed' => $r['confirmed'], 'booked_by' => $r['booked_by'], 'booked_at' => $dt($r['booked_at']), 'marked_by' => $r['marked_by'], 'note' => $r['note']], all('SELECT i.*, r.name AS round_name FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.loc_id = ? ORDER BY i.id', [$lid]))));
-    $z->addFromString('outbox.csv', $csv(array_map(fn($r) => ['applicant_id' => $r['app_id'], 'at' => $dt($r['at']), 'template' => $r['trig'], 'channel' => $r['channel'], 'to' => $r['dest'], 'subject' => $r['subject'], 'body' => $r['body'], 'due' => $dt($r['due_at']), 'status' => $r['status']], all('SELECT * FROM outbox WHERE loc_id = ? ORDER BY id', [$lid]))));
+    $z->addFromString('interviews.csv', $csv(array_map(fn($r) => ['applicant_id' => $r['app_id'], 'round' => $r['round_name'], 'start' => $dt($r['start']), 'status' => $r['status'], 'confirmed' => $r['confirmed'], 'booked_by' => $r['booked_by'], 'booked_at' => $dt($r['booked_at']), 'marked_by' => $r['marked_by'], 'done_by' => $r['done_by'], 'self_booked' => $r['self'], 'note' => $r['note']], all('SELECT i.*, r.name AS round_name FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.loc_id = ? ORDER BY i.id', [$lid]))));
+    $z->addFromString('outbox.csv', $csv(array_map(fn($r) => ['applicant_id' => $r['app_id'], 'at' => $dt($r['at']), 'template' => $r['trig'], 'channel' => $r['channel'], 'to' => $r['dest'], 'subject' => $r['subject'], 'body' => $r['body'], 'due' => $dt($r['due_at']), 'status' => $r['status'], 'attachment' => $r['attach_name']], all('SELECT * FROM outbox WHERE loc_id = ? ORDER BY id', [$lid]))));
     foreach (all('SELECT * FROM files WHERE loc_id = ? AND app_id IS NOT NULL ORDER BY id', [$lid]) as $f) { $p = DATA_DIR . '/files/' . $lid . '/' . basename($f['stored']); if (is_file($p)) $z->addFile($p, 'resumes/' . $f['app_id'] . '-' . $f['id'] . '-' . preg_replace('/[^A-Za-z0-9._ -]/', '_', $f['name'])); }
     $z->close(); logLine('audit.log', ['at' => time(), 'by' => $by, 'kind' => 'export', 'loc' => $lid, 'applicants' => count($apps)]);
     header('Content-Type: application/zip'); header('Content-Disposition: attachment; filename="hiring-export-' . $l['slug'] . '-' . date('Y-m-d') . '.zip"'); header('Content-Length: ' . filesize($tmp));

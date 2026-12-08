@@ -404,13 +404,13 @@ ok(JSON.stringify(row(rsrc, 'Indeed', '(all)')) === JSON.stringify(['Indeed', '(
 ok(JSON.stringify(row(rsrc, 'Indeed', 'Ad A').slice(0, 11)) === JSON.stringify(['Indeed', 'Ad A', 2, 2, '100%', 2, '100%', 1, '50%', 1, '100%']), 'source: per ad');
 ok(row(rsrc, 'Facebook ads', '(all)')[2] === 1 && row(rsrc, 'Facebook ads', '(all)')[3] === 0, 'source: an unprocessed application');
 const ra = await rep('activity');
-ok(JSON.stringify(row(ra, 'Caller A')) === JSON.stringify(['Caller A', 4, 2, 1, 3, 2, 1, '67%']) && JSON.stringify(row(ra, 'Caller B')) === JSON.stringify(['Caller B', 2, 2, 0, 1, 1, 0, '100%']), 'activity per caller', JSON.stringify(ra.rows));
+ok(JSON.stringify(row(ra, 'Caller A').slice(0, 8)) === JSON.stringify(['Caller A', 4, 2, 1, 3, 2, 1, '67%']) && JSON.stringify(row(ra, 'Caller B').slice(0, 8)) === JSON.stringify(['Caller B', 2, 2, 0, 1, 1, 0, '100%']), 'activity per caller', JSON.stringify(ra.rows));
 const rb = await rep('bookedby');
-ok(JSON.stringify(row(rb, 'Caller A')) === JSON.stringify(['Caller A', 2, 1, '50%', 1, 1, '50%']), 'booked by', JSON.stringify(rb.rows));
+ok(JSON.stringify(row(rb, 'Caller A').slice(0, 7)) === JSON.stringify(['Caller A', 2, 1, '50%', 1, 1, '50%']), 'booked by', JSON.stringify(rb.rows));
 const rr = await rep('retention');
-ok(JSON.stringify(rr.rows[0]) === JSON.stringify(['2026-11', 1, 0, '1 of 1 (100%)', '0 of 1 (0%)', 'not yet']), 'retention: 7 / 30 / 90 days', JSON.stringify(rr.rows));
+ok(JSON.stringify(rr.rows[0].slice(0, 6)) === JSON.stringify(['2026-11', 1, 0, '1 of 1 (100%)', '0 of 1 (0%)', 'not yet']), 'retention: 7 / 30 / 90 days', JSON.stringify(rr.rows));
 const csvR = await own.raw('report', { loc: LF, kind: 'activity', from: '2026-11-01', to: '2026-11-30', csv: '1' });
-const csvT = await csvR.text(); ok(/text\/csv/.test(csvR.headers.get('content-type')) && csvT.split('\n')[0] === 'Caller,Calls,Connected,"Left messages",Booked,"Their bookings showed",No-show,"Show rate"' && /"Caller A",4,2,1,3,2,1,67%/.test(csvT), 'a report downloads as CSV', csvR.headers.get('content-type') + ' ' + csvT);
+const csvT = await csvR.text(); ok(/text\/csv/.test(csvR.headers.get('content-type')) && csvT.split('\n')[0].startsWith('Caller,Calls,Connected,"Left messages",Booked,"Their bookings showed",No-show,"Show rate"') && /"Caller A",4,2,1,3,2,1,67%/.test(csvT), 'a report downloads as CSV', csvR.headers.get('content-type') + ' ' + csvT);
 
 section('export');
 const ex = await own.raw('export', { loc: L1 }); const zb = Buffer.from(await ex.arrayBuffer());

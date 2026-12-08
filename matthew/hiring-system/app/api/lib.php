@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-07.1';
+const HIRE_BUILD = '2026-12-07.2';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -21,10 +21,17 @@ if (!defined('DATA_DIR')) {
 function aiKeyFile(): string { $e = IS_LOCAL ? (string) getenv('HIRE_AI_KEY') : ''; return $e !== '' ? $e : dirname(DATA_DIR) . '/hiring-private/ai.key'; }
 
 /* the statuses, in order */
-const STATUSES = ['new' => 'New', 'processed' => 'Processed', 'contacting' => 'Contacting', 'booked' => 'Booked', 'showed' => 'Showed',
-    'noshow' => 'No-show', 'hired' => 'Brought on board', 'left' => 'Left', 'removed' => 'Removed'];
+const STATUSES = ['new' => 'New', 'processed' => 'Processed', 'contacting' => 'Contacting', 'react' => 'Reactivation', 'booked' => 'Booked', 'showed' => 'Showed',
+    'noshow' => 'No-show', 'hold' => 'On hold', 'hired' => 'Brought on board', 'left' => 'Left', 'removed' => 'Removed'];
 const OUTCOMES = ['noanswer' => 'No answer', 'lm1' => 'Left message 1', 'lm2' => 'Left message 2', 'wrong' => 'Wrong number',
-    'notint' => 'Not interested', 'booked' => 'Booked', 'callback' => 'Call back'];
+    'notint' => 'Not interested', 'booked' => 'Booked', 'callback' => 'Call back', 'link' => 'Sent booking link'];
+/* the statuses the Call Hub calls (On hold waits for its date; Reactivation is back on the list) */
+const ON_CALL_LIST = ['processed', 'contacting', 'noshow', 'react'];
+/* who books from the self-booking page (addition 7) */
+const SELF_BY = 'Applicant (self-booked)';
+/* removal reasons that reactivation may bring back (addition 9); no other reason, ever */
+const REACT_REASONS = ['Not interested', 'No response'];
+const OPT_OUT_REASON = 'Asked not to be contacted';
 const CONNECTED = ['notint', 'booked', 'callback'];
 const TRIES = ['noanswer', 'lm1', 'lm2'];
 const ROLES = ['admin', 'caller', 'interviewer'];
@@ -40,7 +47,7 @@ function db(): PDO {
     $f = DATA_DIR . '/hire.sqlite';
     $p = new PDO('sqlite:' . $f, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_TIMEOUT => 15]);
     $p->exec('PRAGMA busy_timeout = 15000'); $p->exec('PRAGMA journal_mode = WAL'); $p->exec('PRAGMA synchronous = NORMAL');
-    schema($p); @chmod($f, 0600);
+    schema($p); migrate($p); @chmod($f, 0600);
     return $p;
 }
 function schema(PDO $p): void {
@@ -73,6 +80,34 @@ CREATE TABLE IF NOT EXISTS spend (loc_id INTEGER NOT NULL, month TEXT NOT NULL, 
 CREATE TABLE IF NOT EXISTS mailin (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, raw TEXT NOT NULL, parsed TEXT NOT NULL, status TEXT NOT NULL, app_id INTEGER);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 SQL);
+}
+/* the additions of 7 Dec 2026 (SPEC, Additions): columns added, nothing dropped or rewritten; settings already saved stay as they are
+   (new keys come from locDefaults() when read); new templates go in with INSERT OR IGNORE so edited ones stay. Runs once per version. */
+const SCHEMA_V = 2;
+function migrate(PDO $p): void {
+    $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
+    if ($ver() >= SCHEMA_V) return;
+    $p->exec('BEGIN IMMEDIATE');
+    try {
+        if ($ver() >= SCHEMA_V) { $p->exec('COMMIT'); return; }
+        $add = function (string $t, array $cols) use ($p) {
+            $have = array_column($p->query("PRAGMA table_info($t)")->fetchAll(), 'name');
+            foreach ($cols as $c => $def) if (!in_array($c, $have, true)) $p->exec("ALTER TABLE $t ADD COLUMN $c $def");
+        };
+        $add('applicants', ['rating' => 'INTEGER', 'qnote' => "TEXT NOT NULL DEFAULT ''", 'hold_until' => 'INTEGER', 'vetted_by' => "TEXT NOT NULL DEFAULT ''",
+            'hire_role' => "TEXT NOT NULL DEFAULT ''", 'start_date' => "TEXT NOT NULL DEFAULT ''", 'onboard_by' => "TEXT NOT NULL DEFAULT ''",
+            'no_email' => 'INTEGER NOT NULL DEFAULT 0', 'opted_out' => 'INTEGER NOT NULL DEFAULT 0', 'react_at' => 'INTEGER', 'react_n' => 'INTEGER NOT NULL DEFAULT 0']);
+        $add('interviews', ['done_by' => "TEXT NOT NULL DEFAULT ''", 'self' => 'INTEGER NOT NULL DEFAULT 0', 'uid' => "TEXT NOT NULL DEFAULT ''", 'seq' => 'INTEGER NOT NULL DEFAULT 0']);
+        $add('outbox', ['attach_name' => "TEXT NOT NULL DEFAULT ''", 'attach' => "TEXT NOT NULL DEFAULT ''"]);
+        $add('people', ['feed_hash' => "TEXT NOT NULL DEFAULT ''", 'feed_at' => 'INTEGER']);
+        $p->exec("CREATE TABLE IF NOT EXISTS booklinks (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL, tok_hash TEXT NOT NULL UNIQUE,
+            by TEXT NOT NULL, at INTEGER NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0)");
+        $p->exec('CREATE INDEX IF NOT EXISTS bl_app ON booklinks (app_id)');
+        $p->exec("UPDATE applicants SET opted_out = 1 WHERE removed_reason = " . $p->quote(OPT_OUT_REASON) . " OR id IN (SELECT app_id FROM history WHERE kind = 'removed' AND data LIKE " . $p->quote('%' . OPT_OUT_REASON . '%') . ")");
+        foreach ($p->query('SELECT id FROM locations')->fetchAll() as $l) tplDefaults((int) $l['id']);
+        $p->exec("INSERT INTO kv (k, v) VALUES ('schema.v', '" . SCHEMA_V . "') ON CONFLICT (k) DO UPDATE SET v = excluded.v");
+        $p->exec('COMMIT');
+    } catch (Throwable $e) { $p->exec('ROLLBACK'); throw $e; }
 }
 function q(string $sql, array $args = []): PDOStatement { $s = db()->prepare($sql); $s->execute($args); return $s; }
 function one(string $sql, array $args = []): ?array { $r = q($sql, $args)->fetch(); return $r === false ? null : $r; }
@@ -116,7 +151,7 @@ function locDefaults(): array {
         /* Matthew, 7 Dec: Indeed, Facebook ads, ZipRecruiter, Instagram ads, then the rest */
         'sources' => ['Indeed', 'Facebook ads', 'ZipRecruiter', 'Instagram ads', 'Apply page', 'Referral', 'Walk-in', 'Import', 'Other'],
         'removal' => ['Not a fit', 'No response', 'Wrong number', 'Not interested', 'Duplicate', 'Asked not to be contacted', 'Other'],
-        'followup' => ['noanswer' => 1, 'lm1' => 1, 'lm2' => 2, 'maxTries' => 4],
+        'followup' => ['noanswer' => 1, 'lm1' => 1, 'lm2' => 2, 'maxTries' => 4, 'link' => 2],
         'dup' => ['days' => 90, 'phone' => true, 'email' => true, 'namejob' => true],
         'reminders' => ['dayBefore' => '18:00', 'hoursBefore' => 2],
         'apply' => [
@@ -128,6 +163,14 @@ function locDefaults(): array {
         ],
         'csvmap' => [],
         'email' => ['send' => false],
+        /* the additions of 7 Dec 2026 (SPEC, Additions); our own draft defaults, all editable in Admin */
+        'quickNotes' => ['Good on the phone', 'Has a car', 'Evenings only', 'Call after 5 pm', 'Asked for a text'],
+        'stagnantDays' => 7,
+        'hireRoles' => ['Field sales', 'Team lead', 'Office'],
+        'bookLinkDays' => 7,
+        'reactivate' => ['on' => false, 'days' => 30],
+        'missedCall' => ['on' => false],
+        'calendarEmail' => '',
     ];
 }
 function locSettings(array $loc): array {
@@ -165,12 +208,16 @@ function tplDefaultList(int $locId): array {
         'noshow' => ['No-show', 'We missed you today', "Hi {first_name},\n\nWe had you down for {round} on {date} at {time} and missed you. If you'd still like to come in, call or text {phone} and we'll set a new time.", "Hi {first_name}, we missed you at {round} today. Call or text {phone} to pick a new time."],
         'rescheduled' => ['Rescheduled', 'Your new time', "Hi {first_name},\n\nYou're now set for {round} on {date} at {time}.\n\nWhere: {office_address}", "Hi {first_name}, you're now set for {round} on {date} at {time}, {office_address}."],
         'onboard' => ['Brought on board', 'Welcome aboard', "Hi {first_name},\n\nWelcome to {location}. We'll be in touch with what comes next. Questions any time: {phone}.", "Hi {first_name}, welcome to {location}. Questions any time: {phone}."],
+        'cancelled' => ['Cancelled', 'Your {round} is cancelled', "Hi {first_name},\n\nYour {round} on {date} at {time} is cancelled. If you'd like a new time, call or text {phone}.", "Hi {first_name}, your {round} on {date} at {time} is cancelled. Call or text {phone} for a new time."],
+        'bookinglink' => ['Booking link', 'Pick a time for your {round}', "Hi {first_name},\n\nThanks for your interest in the {job} role. Pick a time for your {round} here:\n{booking_link}\n\nQuestions: {phone}.", "Hi {first_name}, pick a time for your {round} with {location} here: {booking_link}"],
+        'reactivation' => ['Reactivation', 'Still looking?', "Hi {first_name},\n\nYou applied with {location} a while back for the {job} role. If you're still interested, pick a time here:\n{booking_link}\n\nOr call or text {phone}.", "Hi {first_name}, {location} here about the {job} role you applied for. Still interested? Pick a time: {booking_link}"],
+        'missedcall' => ['Missed call (text back)', '', '', "Hi {first_name}, this is {location}. Sorry we missed your call. We'll call you back soon."],
     ];
     foreach (rounds($locId, true) as $r) {
         $T['booked:' . $r['id']] = ['Booked: ' . $r['name'], 'You\'re booked: {round} on {date}', "Hi {first_name},\n\nYou're booked for {round} on {date} at {time}.\n\nWhere: {office_address}\n\nIf the time stops working, call or text {phone}.", "Hi {first_name}, you're booked for {round} on {date} at {time}, {office_address}. Can't make it? Call or text {phone}."];
         $T['reminder:' . $r['id']] = ['Reminder: ' . $r['name'], 'Reminder: {round} {date} at {time}', "Hi {first_name},\n\nA reminder that {round} is on {date} at {time}.\n\nWhere: {office_address}", "Hi {first_name}, reminder: {round} is {date} at {time}, {office_address}."];
     }
-    foreach ($T as $k => $t) $T[$k] = ['name' => $t[0], 'subject' => $t[1], 'body' => $t[2] . $sign, 'text' => $t[3]];
+    foreach ($T as $k => $t) $T[$k] = ['name' => $t[0], 'subject' => $t[1], 'body' => $t[2] !== '' ? $t[2] . $sign : '', 'text' => $t[3]];
     return $T;
 }
 function tplDefaults(int $locId): void {
@@ -192,10 +239,11 @@ function mergeVals(array $app, array $loc, ?array $iv, string $by): array {
     }
     return ['{first_name}' => firstName((string) $app['name']), '{name}' => (string) $app['name'], '{job}' => (string) $app['job'], '{location}' => (string) $loc['name'],
         '{office_address}' => ($where ?? '') !== '' ? $where : (string) $s['address'], '{round}' => $round, '{date}' => $date, '{time}' => $time,
-        '{next_business_day}' => nextBusinessDay($tz, time()), '{caller_first_name}' => firstName($by), '{phone}' => showPhone(normPhone((string) $s['phone']) ?: (string) $s['phone'])];
+        '{next_business_day}' => nextBusinessDay($tz, time()), '{caller_first_name}' => firstName($by), '{phone}' => showPhone(normPhone((string) $s['phone']) ?: (string) $s['phone']),
+        '{booking_link}' => ''];
 }
-function tplRender(array $t, array $app, array $loc, ?array $iv, string $by): array {
-    $v = mergeVals($app, $loc, $iv, $by);
+function tplRender(array $t, array $app, array $loc, ?array $iv, string $by, array $vars = []): array {
+    $v = array_merge(mergeVals($app, $loc, $iv, $by), $vars);
     $text = strtr((string) $t['text'], $v);
     if (trim($text) !== '' && stripos($text, 'reply stop') === false) $text = rtrim($text) . ' Reply STOP to opt out.';
     $body = strtr((string) $t['body'], $v);
@@ -203,17 +251,26 @@ function tplRender(array $t, array $app, array $loc, ?array $iv, string $by): ar
     if (trim($body) !== '' && !str_ends_with(rtrim($body), $sign)) $body = rtrim($body) . "\n\n" . $sign;
     return ['subject' => strtr((string) $t['subject'], $v), 'body' => $body, 'text' => $text];
 }
-/* writes the would-be messages for a trigger; never sends (phase 1). Returns how many rows. */
-function queueMsg(array $app, string $tkey, string $by, ?array $iv = null, ?int $due = null): int {
+/* writes the would-be messages for a trigger; never sends (phase 1). Returns how many rows.
+   $o: trig (the outbox label, default the template key), ics (['name' => …, 'body' => …], attached to the email), channels (default
+   email and text), textStatus, link (the {booking_link} to use; otherwise a fresh link is made when the template uses it), vars (more
+   merge values). Nothing is written for someone who opted out, and no email for someone marked "No email". */
+function queueMsg(array $app, string $tkey, string $by, ?array $iv = null, ?int $due = null, array $o = []): int {
+    if (!empty($app['opted_out'])) return 0;
     $t = one('SELECT * FROM templates WHERE loc_id = ? AND tkey = ?', [$app['loc_id'], $tkey]); if (!$t) return 0;
-    $loc = loc((int) $app['loc_id']); $r = tplRender($t, $app, $loc, $iv, $by); $now = time(); $n = 0;
-    $rows = [];
-    if ($app['email'] !== '' && trim($r['body']) !== '') $rows[] = ['email', $app['email'], $r['subject'], $r['body'], 'held: email sending is off (phase 1)'];
-    if ($app['phone'] !== '' && trim($r['text']) !== '') $rows[] = ['text', $app['phone'], '', $r['text'], 'held: texting is phase 2'];
-    foreach ($rows as [$ch, $to, $sub, $body, $st]) {
-        q('INSERT INTO outbox (app_id, loc_id, at, by, trig, channel, dest, subject, body, due_at, status, iv_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
-            [$app['id'], $app['loc_id'], $now, $by, $tkey, $ch, $to, $sub, $body, $due ?? $now, $st, $iv['id'] ?? null]);
-        logLine('outbox.log', ['at' => $now, 'app' => (int) $app['id'], 'loc' => (int) $app['loc_id'], 'trig' => $tkey, 'channel' => $ch, 'due' => $due ?? $now, 'status' => $st]);
+    $loc = loc((int) $app['loc_id']); $now = time(); $n = 0; $vars = (array) ($o['vars'] ?? []);
+    if (str_contains($t['subject'] . $t['body'] . $t['text'], '{booking_link}') && !empty($app['id'])) {
+        if (isset($o['link'])) $vars['{booking_link}'] = (string) $o['link'];
+        else { try { $rid = roundForLink($app); $lk = bookLinkMake($app, $rid, $by); $vars['{booking_link}'] = $lk['url']; if (!$iv) $vars['{round}'] ??= (string) val('SELECT name FROM rounds WHERE id = ?', [$rid]); } catch (HireFail) {} }
+    }
+    $r = tplRender($t, $app, $loc, $iv, $by, $vars);
+    $ch = (array) ($o['channels'] ?? ['email', 'text']); $trig = (string) ($o['trig'] ?? $tkey); $rows = [];
+    if (in_array('email', $ch, true) && $app['email'] !== '' && empty($app['no_email']) && trim($r['body']) !== '') $rows[] = ['email', $app['email'], $r['subject'], $r['body'], 'held: email sending is off (phase 1)', $o['ics'] ?? null];
+    if (in_array('text', $ch, true) && $app['phone'] !== '' && trim($r['text']) !== '') $rows[] = ['text', $app['phone'], '', $r['text'], (string) ($o['textStatus'] ?? 'held: texting is phase 2'), null];
+    foreach ($rows as [$c, $to, $sub, $body, $st, $att]) {
+        q('INSERT INTO outbox (app_id, loc_id, at, by, trig, channel, dest, subject, body, due_at, status, iv_id, attach_name, attach) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$app['id'], $app['loc_id'], $now, $by, $trig, $c, $to, $sub, $body, $due ?? $now, $st, $iv['id'] ?? null, $att['name'] ?? '', $att['body'] ?? '']);
+        logLine('outbox.log', ['at' => $now, 'app' => (int) $app['id'], 'loc' => (int) $app['loc_id'], 'trig' => $trig, 'channel' => $c, 'due' => $due ?? $now, 'status' => $st] + ($att ? ['attach' => $att['name']] : []));
         $n++;
     }
     return $n;
@@ -335,6 +392,131 @@ function slotsFor(array $round, array $loc, int $days = 14, int $from = 0): arra
     }
     usort($out, fn($a, $b) => $a['start'] <=> $b['start']);
     return $out;
+}
+
+/* ---- the additions of 7 Dec 2026 (SPEC, Additions) ---- */
+
+/* the desk's address, for links in messages: from the request when there is one (remembered for the command line), else the last one seen */
+function deskBase(bool $remember = false): string {
+    $host = (string) ($_SERVER['HTTP_HOST'] ?? '');
+    if (PHP_SAPI !== 'cli' && $host !== '' && preg_match('/^[a-z0-9.-]+(:\d+)?$/i', $host)) {
+        $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
+        $dir = rtrim(dirname(dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/api/x.php'))), '/');
+        $b = ($https ? 'https' : 'http') . '://' . $host . $dir . '/';
+        if ($remember && kvGet('desk.base', '') !== $b) kvSet('desk.base', $b);
+        return $b;
+    }
+    return (string) kvGet('desk.base', '');
+}
+
+/* the round a booking link offers: the one they are booked in, else the one after the last they showed for, else the first */
+function roundForLink(array $a): int {
+    $rs = rounds((int) $a['loc_id']); if (!$rs) fail('No rounds are set up.');
+    $bk = val("SELECT round_id FROM interviews WHERE app_id = ? AND status = 'booked' ORDER BY start LIMIT 1", [$a['id']]);
+    if ($bk !== null && in_array((int) $bk, array_map('intval', array_column($rs, 'id')), true)) return (int) $bk;
+    $sh = val("SELECT round_id FROM interviews WHERE app_id = ? AND status = 'showed' ORDER BY start DESC LIMIT 1", [$a['id']]);
+    if ($sh !== null) { foreach ($rs as $i => $r) if ((int) $r['id'] === (int) $sh && isset($rs[$i + 1])) return (int) $rs[$i + 1]['id']; }
+    return (int) $rs[0]['id'];
+}
+/* a private self-booking link (addition 7): 32 random hex, kept only as its sha256; the newest link for that person and round is the one
+   that works; it expires after the location's bookLinkDays */
+function bookLinkMake(array $a, int $roundId, string $by): array {
+    if (in_array($a['status'], ['removed', 'hired', 'left'], true)) fail('Not for someone ' . strtolower(STATUSES[$a['status']]) . '.');
+    if (!empty($a['opted_out'])) fail('They opted out of contact.');
+    $r = one('SELECT * FROM rounds WHERE id = ? AND loc_id = ? AND active = 1', [$roundId, $a['loc_id']]); if (!$r) fail('Pick a round.');
+    $days = max(1, min(60, (int) locSettings(loc((int) $a['loc_id']))['bookLinkDays'])); $now = time();
+    $tok = bin2hex(random_bytes(16));
+    q('UPDATE booklinks SET revoked = 1 WHERE app_id = ? AND round_id = ? AND revoked = 0', [$a['id'], $roundId]);
+    q('INSERT INTO booklinks (app_id, loc_id, round_id, tok_hash, by, at, expires) VALUES (?,?,?,?,?,?,?)', [$a['id'], $a['loc_id'], $roundId, hash('sha256', $tok), $by, $now, $now + $days * 86400]);
+    hist($a, $by, 'booking link made', ['round' => $r['name'], 'days' => $days]);
+    return ['url' => deskBase() . 'book/?t=' . $tok, 'tok' => $tok, 'expires' => $now + $days * 86400, 'round' => $r['name']];
+}
+/* the link behind a token, if it still works */
+function bookLinkFind(string $tok): ?array {
+    if (!preg_match('/^[a-f0-9]{32}$/', $tok)) return null;
+    $l = one('SELECT * FROM booklinks WHERE tok_hash = ?', [hash('sha256', $tok)]);
+    return $l && !(int) $l['revoked'] && (int) $l['expires'] > time() ? $l : null;
+}
+
+/* ---- calendar invites (addition 8) ---- */
+function ivUid(array $iv): string { return ($iv['uid'] ?? '') !== '' ? (string) $iv['uid'] : 'hire-iv-' . (int) $iv['id'] . '@hiring-desk'; }
+function icsEsc(string $t): string { return str_replace(["\\", ';', ',', "\r\n", "\n", "\r"], ["\\\\", '\;', '\,', '\n', '\n', '\n'], $t); }
+function icsFold(string $line): string {
+    $out = ''; while (strlen($line) > 74) { $cut = mb_strcut($line, 0, 74, 'UTF-8'); $out .= $cut . "\r\n "; $line = substr($line, strlen($cut)); }
+    return $out . $line;
+}
+function icsDoc(string $method, array $events, string $calName = ''): string {
+    $L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Hiring desk//EN', 'CALSCALE:GREGORIAN', 'METHOD:' . $method];
+    if ($calName !== '') $L[] = 'X-WR-CALNAME:' . icsEsc($calName);
+    foreach ($events as $ev) { $L[] = 'BEGIN:VEVENT'; foreach ($ev as $line) $L[] = $line; $L[] = 'END:VEVENT'; }
+    $L[] = 'END:VCALENDAR';
+    return implode("\r\n", array_map('icsFold', $L)) . "\r\n";
+}
+function ivWhere(array $iv, ?array $round = null, ?array $loc = null): string {
+    $round ??= one('SELECT * FROM rounds WHERE id = ?', [$iv['round_id']]); $loc ??= loc((int) $iv['loc_id']);
+    $w = (string) (roundCfg($round ?? ['cfg' => '{}'])['where'] ?? ''); return $w !== '' ? $w : (string) locSettings($loc)['address'];
+}
+/* the invite attached to an interview's email: REQUEST for a booking or a move (same UID, SEQUENCE up), CANCEL for a cancel */
+function icsFor(array $iv, string $method): array {
+    $a = app((int) $iv['app_id']); $l = loc((int) $iv['loc_id']); $r = one('SELECT * FROM rounds WHERE id = ?', [$iv['round_id']]); $s = locSettings($l);
+    $u = fn(int $t) => gmdate('Ymd\THis\Z', $t); $st = (int) $iv['start'];
+    $ev = ['UID:' . ivUid($iv), 'SEQUENCE:' . (int) ($iv['seq'] ?? 0), 'DTSTAMP:' . $u(time()), 'DTSTART:' . $u($st), 'DTEND:' . $u($st + (int) $iv['len'] * 60),
+        'SUMMARY:' . icsEsc(($r['name'] ?? 'Interview') . ' – ' . $l['name']), 'LOCATION:' . icsEsc(ivWhere($iv, $r, $l)), 'STATUS:' . ($method === 'CANCEL' ? 'CANCELLED' : 'CONFIRMED')];
+    $org = normEmail((string) ($s['calendarEmail'] !== '' ? $s['calendarEmail'] : $s['intakeAddress']));
+    if ($org !== '') $ev[] = 'ORGANIZER;CN="' . str_replace('"', '', $l['name']) . '":mailto:' . $org;
+    if ($a['email'] !== '') $ev[] = 'ATTENDEE;CN="' . str_replace('"', '', firstName((string) $a['name'])) . '";ROLE=REQ-PARTICIPANT;RSVP=FALSE:mailto:' . $a['email'];
+    return ['name' => $method === 'CANCEL' ? 'cancelled.ics' : 'invite.ics', 'body' => icsDoc($method, [$ev])];
+}
+/* does this person run it? "who runs it" / "done by" may name several (comma, slash, &, and); a full name or a lone first name matches */
+function runsIt(string $who, string $name): bool {
+    $n = normName($name); $f = normName(firstName($name)); if ($n === '') return false;
+    foreach (preg_split('/\s*(?:,|\/|&|\band\b)\s*/i', $who) ?: [] as $w) { $w = trim($w); if ($w === '') continue; $nw = normName($w); if ($nw === $n || (!str_contains($w, ' ') && $nw === $f)) return true; }
+    return false;
+}
+function whoNames(string $who): array { return array_values(array_filter(array_map('trim', preg_split('/\s*(?:,|\/|&|\band\b)\s*/i', $who) ?: []), fn($x) => $x !== '')); }
+
+/* ---- on hold, reactivation, the sweep (additions 2 and 9) ---- */
+function reactEligible(array $a, int $now): bool {
+    if (!empty($a['opted_out'])) return false;
+    if ($a['status'] === 'noshow') return true;
+    if ($a['status'] === 'hold') return $a['hold_until'] === null || (int) $a['hold_until'] <= $now;
+    if ($a['status'] === 'removed') return in_array($a['removed_reason'], REACT_REASONS, true);
+    return false;
+}
+function reactivate(array $a, string $by, int $now, string $why): array {
+    $from = STATUSES[$a['status']] . ($a['removed_reason'] !== '' ? ': ' . $a['removed_reason'] : '');
+    $a2 = appSet((int) $a['id'], ['status' => 'react', 'prev_status' => '', 'removed_reason' => '', 'hold_until' => null, 'next_at' => $now, 'tries' => 0, 'react_at' => $now, 'react_n' => (int) $a['react_n'] + 1], $by, 'reactivated', ['from' => $from, 'why' => $why]);
+    queueMsg($a2, 'reactivation', $by);
+    return $a2;
+}
+/* off-hold dates that have come, and each location's reactivation rule. Runs with the screens (at most every 5 minutes) and from
+   `php hire.php sweep`. */
+function sweep(bool $force = false): array {
+    $now = time(); if (!$force && (int) kvGet('sweep.at', 0) > $now - 300) return ['skipped' => true];
+    return tx(function () use ($now) {
+        kvSet('sweep.at', $now); $n = ['offHold' => 0, 'reactivated' => 0];
+        foreach (all("SELECT * FROM applicants WHERE status = 'hold' AND hold_until IS NOT NULL AND hold_until <= ?", [$now]) as $a) {
+            appSet((int) $a['id'], ['status' => 'contacting', 'hold_until' => null, 'next_at' => $now], 'Hold date', 'off hold', ['why' => 'the hold date came']); $n['offHold']++; }
+        foreach (all('SELECT * FROM locations') as $l) {
+            $s = locSettings($l); if (empty($s['reactivate']['on'])) continue; $days = max(1, min(365, (int) $s['reactivate']['days'])); $cut = $now - $days * 86400;
+            foreach (all("SELECT * FROM applicants WHERE loc_id = ? AND opted_out = 0 AND status IN ('noshow','hold','removed') AND updated <= ?", [$l['id'], $cut]) as $a)
+                if (reactEligible($a, $now)) { reactivate($a, 'Reactivation rule', $now, 'no activity in ' . $days . ' days'); $n['reactivated']++; }
+        }
+        return $n;
+    });
+}
+
+/* ---- missed-call text back (addition 10, a phase-2 stub: no telephony; the text waits in the outbox, held) ---- */
+function missedCall(int $locId, string $number, string $by): array {
+    $l = loc($locId); if (empty(locSettings($l)['missedCall']['on'])) return ['on' => false, 'found' => false, 'queued' => 0];
+    $p = normPhone($number); if ($p === '') fail('That number does not look right.');
+    $a = one('SELECT * FROM applicants WHERE loc_id = ? AND phone = ? ORDER BY updated DESC, id DESC LIMIT 1', [$locId, $p]);
+    if (!$a) return ['on' => true, 'found' => false, 'queued' => 0];
+    return tx(function () use ($a, $by) {
+        $n = queueMsg($a, 'missedcall', $by, null, null, ['channels' => ['text'], 'textStatus' => 'held: missed-call text back is phase 2']);
+        hist($a, $by, 'missed call', ['text back' => $n ? 'written to the outbox (held)' : 'nothing written']);
+        return ['on' => true, 'found' => true, 'id' => (int) $a['id'], 'queued' => $n];
+    });
 }
 
 /* ---- the resume read ---- */

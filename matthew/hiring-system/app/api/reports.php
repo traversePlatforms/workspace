@@ -6,7 +6,10 @@
  *              spend per source gives cost per application, per show and per hire
  *   activity   per caller: calls, connected, left messages, booked, and their bookings' show rate
  *   bookedby   who first booked each person, and how those went
- *   retention  hires by month, still active after 7, 30 and 90 days (counted once that many days have passed) */
+ *   retention  hires by month, still active after 7, 30 and 90 days (counted once that many days have passed)
+ * Additions of 7 Dec 2026: Activity and Booked by gain "Vetted" (people they vetted, processed in the range) and "Interviews run" (showed
+ * interviews in the range they are the "done by" of); Source gains a "Reactivation" row; Retention gains Roles and Brought on by.
+ * Interviews the applicant booked from their own link are booked by "Applicant (self-booked)". */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
@@ -47,16 +50,31 @@ function report(array $ids, string $kind, array $b): array {
             $rows[] = [$r['source'], $r['detail'], $r['apps'], $r['processed'], pct($r['processed'], $r['apps']), $r['booked'], pct($r['booked'], $r['apps']), $r['showed'], pct($r['showed'], $r['booked']), $r['hired'], pct($r['hired'], $r['showed']),
                 $sp !== null ? number_format($sp, 2, '.', '') : '', $money($r['apps']), $money($r['showed']), $money($r['hired'])];
         }
+        /* addition 9: people put back on the call list by reactivation, as their own source; what happened after */
+        $re = all("SELECT a.react_at, a.hired_at,
+            EXISTS (SELECT 1 FROM interviews i WHERE i.app_id = a.id AND i.booked_at >= a.react_at AND i.status IN ('booked','showed','noshow')) AS bk,
+            EXISTS (SELECT 1 FROM interviews i WHERE i.app_id = a.id AND i.booked_at >= a.react_at AND i.status = 'showed') AS sh
+            FROM applicants a WHERE a.loc_id IN ($in) AND a.react_at IS NOT NULL AND a.react_at >= ? AND a.react_at < ?", [$from, $to]);
+        if ($re) { $c = count($re); $bk = count(array_filter($re, fn($x) => $x['bk'])); $sh = count(array_filter($re, fn($x) => $x['sh'])); $hi = count(array_filter($re, fn($x) => $x['hired_at'] !== null && (int) $x['hired_at'] >= (int) $x['react_at']));
+            $rows[] = ['Reactivation', '(all)', $c, $c, pct($c, $c), $bk, pct($bk, $c), $sh, pct($sh, $bk), $hi, pct($hi, $sh), '', '', '', '']; }
         return $meta + ['cols' => ['Source', 'Ad / detail', 'Applications', 'Processed', '% processed', 'Booked', '% booked', 'Showed', '% of booked showed', 'Brought on board', '% of showed hired', 'Spend', 'Per application', 'Per show', 'Per hire'], 'rows' => $rows];
     }
+    /* addition 3: who vetted (processed in the range) and who ran the interviews that showed (in the range) */
+    $credit = function () use ($in, $from, $to): array {
+        $c = [];
+        foreach (all("SELECT vetted_by FROM applicants WHERE loc_id IN ($in) AND vetted_by <> '' AND processed_at >= ? AND processed_at < ?", [$from, $to]) as $v) { $c[$v['vetted_by']] ??= ['vetted' => 0, 'ran' => 0]; $c[$v['vetted_by']]['vetted']++; }
+        foreach (all("SELECT done_by FROM interviews WHERE loc_id IN ($in) AND status = 'showed' AND done_by <> '' AND start >= ? AND start < ?", [$from, $to]) as $i) foreach (whoNames($i['done_by']) as $w) { $c[$w] ??= ['vetted' => 0, 'ran' => 0]; $c[$w]['ran']++; }
+        return $c;
+    };
     if ($kind === 'activity') {
-        $p = [];
-        foreach (all("SELECT by, outcome FROM calls WHERE loc_id IN ($in) AND at >= ? AND at < ?", [$from, $to]) as $c) { $p[$c['by']] ??= ['calls' => 0, 'connected' => 0, 'messages' => 0, 'booked' => 0, 'showed' => 0, 'noshow' => 0]; $p[$c['by']]['calls']++;
+        $p = []; $z = ['calls' => 0, 'connected' => 0, 'messages' => 0, 'booked' => 0, 'showed' => 0, 'noshow' => 0];
+        foreach (all("SELECT by, outcome FROM calls WHERE loc_id IN ($in) AND at >= ? AND at < ?", [$from, $to]) as $c) { $p[$c['by']] ??= $z; $p[$c['by']]['calls']++;
             if (in_array($c['outcome'], CONNECTED, true)) $p[$c['by']]['connected']++; if (in_array($c['outcome'], ['lm1', 'lm2'], true)) $p[$c['by']]['messages']++; }
-        foreach (all("SELECT booked_by, status FROM interviews WHERE loc_id IN ($in) AND booked_at >= ? AND booked_at < ? AND status <> 'rescheduled'", [$from, $to]) as $i) { $p[$i['booked_by']] ??= ['calls' => 0, 'connected' => 0, 'messages' => 0, 'booked' => 0, 'showed' => 0, 'noshow' => 0];
+        foreach (all("SELECT booked_by, status FROM interviews WHERE loc_id IN ($in) AND booked_at >= ? AND booked_at < ? AND status <> 'rescheduled'", [$from, $to]) as $i) { $p[$i['booked_by']] ??= $z;
             $p[$i['booked_by']]['booked']++; if ($i['status'] === 'showed') $p[$i['booked_by']]['showed']++; if ($i['status'] === 'noshow') $p[$i['booked_by']]['noshow']++; }
-        ksort($p); $rows = []; foreach ($p as $who => $r) $rows[] = [$who, $r['calls'], $r['connected'], $r['messages'], $r['booked'], $r['showed'], $r['noshow'], pct($r['showed'], $r['showed'] + $r['noshow'])];
-        return $meta + ['cols' => ['Caller', 'Calls', 'Connected', 'Left messages', 'Booked', 'Their bookings showed', 'No-show', 'Show rate'], 'rows' => $rows];
+        $cr = $credit(); foreach ($cr as $who => $_) $p[$who] ??= $z;
+        ksort($p); $rows = []; foreach ($p as $who => $r) $rows[] = [$who, $r['calls'], $r['connected'], $r['messages'], $r['booked'], $r['showed'], $r['noshow'], pct($r['showed'], $r['showed'] + $r['noshow']), $cr[$who]['vetted'] ?? 0, $cr[$who]['ran'] ?? 0];
+        return $meta + ['cols' => ['Caller', 'Calls', 'Connected', 'Left messages', 'Booked', 'Their bookings showed', 'No-show', 'Show rate', 'Vetted', 'Interviews run'], 'rows' => $rows];
     }
     if ($kind === 'bookedby') {
         $p = [];
@@ -67,19 +85,23 @@ function report(array $ids, string $kind, array $b): array {
             $p[$a['booked_by']] ??= ['people' => 0, 'showed' => 0, 'noshowOnly' => 0, 'hired' => 0]; $r = &$p[$a['booked_by']];
             $r['people']++; if ($a['sh']) $r['showed']++; elseif ($a['ns']) $r['noshowOnly']++; if ($a['hired_at'] !== null) $r['hired']++; unset($r);
         }
-        ksort($p); $rows = []; foreach ($p as $who => $r) $rows[] = [$who, $r['people'], $r['showed'], pct($r['showed'], $r['people']), $r['noshowOnly'], $r['hired'], pct($r['hired'], $r['people'])];
-        return $meta + ['cols' => ['First booked by', 'People', 'Showed (any round)', '% showed', 'No-show, never showed', 'Brought on board', '% brought on board'], 'rows' => $rows];
+        $cr = $credit(); foreach ($cr as $who => $_) $p[$who] ??= ['people' => 0, 'showed' => 0, 'noshowOnly' => 0, 'hired' => 0];
+        ksort($p); $rows = []; foreach ($p as $who => $r) $rows[] = [$who, $r['people'], $r['showed'], pct($r['showed'], $r['people']), $r['noshowOnly'], $r['hired'], pct($r['hired'], $r['people']), $cr[$who]['vetted'] ?? 0, $cr[$who]['ran'] ?? 0];
+        return $meta + ['cols' => ['First booked by', 'People', 'Showed (any round)', '% showed', 'No-show, never showed', 'Brought on board', '% brought on board', 'Vetted', 'Interviews run'], 'rows' => $rows];
     }
     if ($kind === 'retention') {
         $now = time(); $m = [];
-        foreach (all("SELECT hired_at, left_at FROM applicants WHERE loc_id IN ($in) AND hired_at IS NOT NULL AND hired_at >= ? AND hired_at < ?", [$from, $to]) as $h) {
+        foreach (all("SELECT hired_at, left_at, hire_role, onboard_by FROM applicants WHERE loc_id IN ($in) AND hired_at IS NOT NULL AND hired_at >= ? AND hired_at < ?", [$from, $to]) as $h) {
             $k = (new DateTimeImmutable('@' . $h['hired_at']))->setTimezone($tz)->format('Y-m');
-            $m[$k] ??= ['hired' => 0, 'active' => 0, 'd7' => [0, 0], 'd30' => [0, 0], 'd90' => [0, 0]]; $m[$k]['hired']++; if ($h['left_at'] === null) $m[$k]['active']++;
+            $m[$k] ??= ['hired' => 0, 'active' => 0, 'd7' => [0, 0], 'd30' => [0, 0], 'd90' => [0, 0], 'roles' => [], 'by' => []]; $m[$k]['hired']++; if ($h['left_at'] === null) $m[$k]['active']++;
+            $rl = $h['hire_role'] !== '' ? $h['hire_role'] : '(no role)'; $m[$k]['roles'][$rl] = ($m[$k]['roles'][$rl] ?? 0) + 1;
+            if ($h['onboard_by'] !== '') $m[$k]['by'][$h['onboard_by']] = ($m[$k]['by'][$h['onboard_by']] ?? 0) + 1;
             foreach ([7, 30, 90] as $d) { $at = (int) $h['hired_at'] + $d * 86400; if ($at > $now) continue; $m[$k]['d' . $d][1]++; if ($h['left_at'] === null || (int) $h['left_at'] > $at) $m[$k]['d' . $d][0]++; }
         }
         ksort($m); $rows = []; $f = fn(array $x) => $x[1] ? $x[0] . ' of ' . $x[1] . ' (' . pct($x[0], $x[1]) . ')' : 'not yet';
-        foreach ($m as $k => $r) $rows[] = [$k, $r['hired'], $r['active'], $f($r['d7']), $f($r['d30']), $f($r['d90'])];
-        return $meta + ['cols' => ['Month hired', 'Brought on board', 'Still active', 'Active after 7 days', 'Active after 30 days', 'Active after 90 days'], 'rows' => $rows];
+        $list = function (array $c) { ksort($c); return implode(', ', array_map(fn($k, $v) => "$k $v", array_keys($c), $c)); };
+        foreach ($m as $k => $r) $rows[] = [$k, $r['hired'], $r['active'], $f($r['d7']), $f($r['d30']), $f($r['d90']), $list($r['roles']), $list($r['by'])];
+        return $meta + ['cols' => ['Month hired', 'Brought on board', 'Still active', 'Active after 7 days', 'Active after 30 days', 'Active after 90 days', 'Roles', 'Brought on by'], 'rows' => $rows];
     }
     fail('Unknown report.');
 }

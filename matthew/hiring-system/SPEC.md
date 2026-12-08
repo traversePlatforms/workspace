@@ -138,3 +138,47 @@ rules, apply-page words, CSV import, email-intake test, export all (zip: applica
   checks, and that nothing is ever sent (outbox only).
 - Deployed to the private path with Matthew's owner account; the "Surge – Englewood" location set up with default rounds; no applicants.
 - A one-page how-to for Matthew (PDF via shared/tools/md2pdf.mjs).
+
+## Additions (7 Dec 2026)
+
+Ten additions on top of phase 1, same ground rules (nothing sent, no AI in the screens, invented test data, applicant data outside
+public_html). The database changes are a migration (`schema.v` in the kv table): columns are added, nothing is dropped or rewritten,
+and settings already saved in Admin are kept (new settings come in as defaults only where a key is missing; new templates are added
+with INSERT OR IGNORE, so edited ones stay).
+
+1. **Rating and quick note.** Each applicant gets 1–5 stars and a short note (160 characters), edited in place from the call list and
+   the Call Hub. Quick-note buttons come from a per-location list (Admin, Location). The list sorts by rating and filters by a minimum
+   rating.
+2. **On hold and Stagnant.** A status "On hold" with an optional "until" date; on that date they go back on the call list by
+   themselves (a sweep that runs with the screens and from `php hire.php sweep`). "Take off hold" does it by hand. The list's
+   "Stagnant" filter: open people with no activity for N days (Admin setting, default 7).
+3. **Vetted by / Done by.** Processing records who vetted the applicant (defaults to the person processing, editable). Each interview
+   records who ran it: it defaults to the round's "who runs it" and can be changed when marking Showed. The Activity and Booked-by
+   reports gain "Vetted" and "Interviews run" columns.
+4. **One-tap resend.** On the calendar, per round and day (tomorrow by default): a preview count, then the round's confirmation
+   template queued to everyone booked. A second tap the same day queues nobody twice (each interview is checked against today's
+   resends); someone booked since then still gets theirs.
+5. **Brought on board details.** Role (a per-location list in Admin), start date and "brought on by" (defaults to the person marking
+   it). Shown and editable on the Brought on board list; the Retention report gains Roles and Brought-on-by columns.
+6. **No email.** A "No email" box on hand entry: the email is left empty on purpose, and no email is ever queued for them. The apply
+   page still asks for a phone or an email.
+7. **Self-booking link.** A private link per applicant and round (random token, kept hashed; expires after a setting, default 7 days)
+   opens a public page, `book/?t=…`, showing only that location's open seats for that round. The applicant picks a time or changes it;
+   booking goes through the same lock and seat count as staff booking (no overbooking, also with two at once). Rate limited per
+   address; a bad or expired token is a plain 404 page. The page shows the applicant's first name and nothing else about them.
+   Templates gain `{booking_link}` (a fresh link is made when a template that uses it is queued). The Call Hub has a "Send booking link"
+   outcome, and the booking panel a "Send a booking link instead" button; both write the "Booking link" template to the outbox (held).
+   Interviews booked this way are booked by "Applicant (self-booked)", which is how they show in the reports. The page is linked from
+   nowhere but those (unsent) templates.
+8. **Calendar invites.** Every booking, move and cancel writes an .ics (METHOD:REQUEST or METHOD:CANCEL, one UID per interview kept
+   through a move, SEQUENCE up by one on each change) attached to the queued email in the outbox (a new "Cancelled" template carries the
+   cancel). Each staff person can make a private calendar feed address (random token, kept hashed, shown once; "New address" or "Turn
+   off" in My calendar feed) listing the interviews they run, for Google, Outlook or Apple. The feed holds first name, round and place
+   only: no phone, no email, no notes.
+9. **Reactivation.** A per-location rule, off by default: after N days (default 30) with no activity, No-show, Not interested, On hold
+   (without a future "until" date) and Removed for No response go back on the call list with the status "Reactivation", queue their
+   own "Reactivation" template, and count in the Source report under their own "Reactivation" source row. A "Reactivate" button does it
+   by hand. Never other removal reasons, and never anyone who opted out (removed as "Asked not to be contacted" at any time).
+10. **Missed-call text back (phase 2 stub).** A setting (off), a "Missed call" template, and `action=missedcall` /
+    `php hire.php missedcall --loc <slug> --from <number>`: with the setting on, it finds the applicant by number and writes the text to
+    the outbox as held. No telephony; nothing is sent.
