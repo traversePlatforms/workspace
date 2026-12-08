@@ -3,7 +3,8 @@
 // Builds the Traverse PDF kit's page (navy band, mark, flag bar; shared/brand/traverse-pdf/) from the markdown and prints it with
 // shared/tools/traverse-pdf.mjs. Uses marked from ~/jarvis/tools/md2pdf (outside the repo).
 //   node shared/tools/md2pdf.mjs <file.md> [out.pdf] [--title "Title"] [--kicker "Small label"] [--for "For whom"]
-//   --plain : the old unbranded look, ONLY for the exceptions (Surge copy, Sixfold / 365 customer pieces)
+//   --plain : the client's own look, ONLY for Surge copy and Sixfold / 365 customer pieces. Even then Traverse is in it (Matthew, 8 Dec:
+//             "it should still have traverse in there"): a small "Documentation by [mark] Traverse" credit, as on the Surge × Peak packets.
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { join, dirname, basename, resolve } from 'node:path';
@@ -34,7 +35,10 @@ header p{margin:4px 0 0;font-size:9.5pt;opacity:.85}h2{font:800 13.5pt OUT,sans-
 h3{font-size:11.5pt;margin:12px 0 4px;break-after:avoid}table{border-collapse:collapse;width:100%;font-size:9pt;margin:6px 0}th{background:#e8f0f7;text-align:left}
 th,td{border:1px solid #c9d6e2;padding:4px 6px;vertical-align:top}tr{break-inside:avoid}code{background:#f0f3f6;padding:1px 4px;border-radius:3px;font-size:9pt}
 pre{background:#f0f3f6;padding:8px;border-radius:4px;white-space:pre-wrap}a{color:#0f3b5f;word-break:break-all}li{margin:2px 0}blockquote{border-left:3px solid #0f3b5f;margin:8px 0;padding:4px 12px;background:#f5f8fb}
-</style></head><body><header><h1>${esc(h1)}</h1><p>${date}</p></header>${marked.parse(md)}</body></html>`);
+.tvcredit{margin-top:22px;padding-top:8px;border-top:1px solid #e3e8ee;text-align:center;font-size:8pt;color:#6b7785;break-inside:avoid}
+.tvcredit svg{height:10px;width:auto;vertical-align:-1px;margin:0 3px 0 4px}.tvcredit b{color:#13294b}
+</style></head><body><header><h1>${esc(h1)}</h1><p>${date}</p></header>${marked.parse(md)}
+<div class="tvcredit">Documentation by${readFileSync(join(here, '../brand/traverse-pdf/traverse-mark-color.svg'), 'utf8').trim()}<b>Traverse</b></div></body></html>`);
   execFileSync('google-chrome', ['--headless=new', '--disable-gpu', '--no-pdf-header-footer', '--print-to-pdf=' + out, 'file://' + hf], { stdio: 'ignore' });
   rmSync(tmp, { recursive: true, force: true }); console.log(out);
 } else {
