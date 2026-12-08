@@ -1,0 +1,78 @@
+/* Hiring desk: the screens in headless Chrome (7 Dec 2026 additions). A throwaway data folder and PHP server, invented applicants only
+   (Test Applicant N, 555-01xx, example.com); signs in through the page, opens every screen and the new panels at desktop (1366 wide) and
+   phone (390 wide) size, and fails on any script error. Screenshots go to the folder given as --shots (default: none kept).
+     PUPPETEER_CORE=/path/to/node_modules/puppeteer-core node matthew/hiring-system/tests/hiring-screens.mjs [--shots <dir>] */
+import { spawn, execFileSync } from 'node:child_process';
+import { mkdtempSync, rmSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, dirname } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+if (!process.env.TZ) process.env.TZ = 'America/Denver';
+const pc = process.env.PUPPETEER_CORE; if (!pc) { console.log('PUPPETEER_CORE is not set (path to a puppeteer-core folder); skipped'); process.exit(0); }
+const puppeteer = (await import(pathToFileURL(join(pc, 'lib', 'esm', 'puppeteer', 'puppeteer-core.js')).href)).default;
+const APP = join(dirname(fileURLToPath(import.meta.url)), '..', 'app');
+const D = mkdtempSync(join(tmpdir(), 'hiring-scr-')), DATA = join(D, 'data');
+const si = process.argv.indexOf('--shots'); const SHOTS = si > 0 ? process.argv[si + 1] : ''; if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const env = { ...process.env, HIRE_DATA: DATA, HIRE_NO_PDFTOTEXT: '1' };
+const php = (args, input) => execFileSync('php', args, { env, input, cwd: join(APP, 'api') }).toString();
+php(['hire.php', 'init']); const CODE = String(10000000 + Math.floor(Math.random() * 89999999)); php(['hire.php', 'owner', 'Test Owner', 'owner@example.com', '--code-stdin'], CODE);
+const port = 20000 + Math.floor(Math.random() * 2000), BASE = `http://127.0.0.1:${port}/`;
+const srv = spawn('php', ['-S', `127.0.0.1:${port}`, '-t', APP], { env, stdio: 'ignore' });
+for (let i = 0; i < 50; i++) { try { await fetch(BASE + 'api/hire.php?action=me'); break; } catch { await new Promise((r) => setTimeout(r, 100)); } }
+let cookie = '';
+const api = async (action, body) => { const r = await fetch(BASE + 'api/hire.php?action=' + action, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Hire': '1', cookie }, body: JSON.stringify(body) }); const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0]; return r.json(); };
+await api('signin', { email: 'owner@example.com', code: CODE });
+const loc = (await (await fetch(BASE + 'api/hire.php?action=loc&loc=1', { headers: { cookie } })).json()).loc;
+const slots = [1, 2, 3, 4, 5, 6, 7].map((dow) => ({ dow, start: '10:00', len: 60, cap: 3 }));
+await api('roundsave', { loc: 1, rounds: loc.rounds.map((r, i) => ({ id: r.id, name: r.name, cfg: { slots, who: i === 0 ? 'Test Owner' : '', where: '', closed: [] } })) });
+await api('locsave', { loc: 1, settings: { address: '100 Test Street, Englewood', phone: '303-555-0100' } });
+const ids = [];
+for (let i = 1; i <= 6; i++) { const r = await api('add', { loc: 1, name: 'Test Applicant ' + ['One', 'Two', 'Three', 'Four', 'Five', 'Six'][i - 1], phone: '303-555-01' + (60 + i), email: `test.applicant${i}@example.com`, source: 'Walk-in', job: 'Sales representative', noEmail: i === 6 ? 1 : 0 }); ids.push(r.id); }
+for (const id of ids.slice(1)) await api('process', { id, fields: {} });
+await api('rate', { id: ids[1], rating: 4, qnote: 'Good on the phone' });
+await api('hold', { id: ids[2] });
+const sl = (await (await fetch(BASE + 'api/hire.php?action=slots&round=' + loc.rounds[0].id, { headers: { cookie } })).json()).slots;
+const tomorrow = sl.find((s) => s.start > Date.now() / 1000 + 86400 - 3600 * 14) || sl[0];
+await api('book', { id: ids[3], round: loc.rounds[0].id, start: tomorrow.start });
+await api('booklink', { id: ids[4], round: loc.rounds[0].id });
+await api('book', { id: ids[1], round: loc.rounds[0].id, start: sl[0].start });
+
+const browser = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-gpu'] });
+let errors = [], shots = 0;
+const run = async (w, hgt, tag) => {
+  const page = await browser.newPage(); await page.setViewport({ width: w, height: hgt, isMobile: w < 500, deviceScaleFactor: 1 });
+  page.on('pageerror', (e) => errors.push(`${tag}: ${e.message}`)); page.on('console', (m) => { if (m.type() === 'error' && !/401|Failed to load resource/.test(m.text())) errors.push(`${tag} console: ${m.text()}`); });
+  page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? 'Test Owner' : undefined));
+  const snap = async (n) => { if (SHOTS) { await page.screenshot({ path: join(SHOTS, `${tag}-${n}.png`), fullPage: false }); shots++; } };
+  const wait = (ms = 500) => new Promise((r) => setTimeout(r, ms));
+  await page.goto(BASE, { waitUntil: 'networkidle0' });
+  if (await page.$('#em')) { await page.type('#em', 'owner@example.com'); await page.type('#cd', CODE); await page.click('#si button'); await wait(900); }
+  const view = async (v) => { await page.evaluate((v) => document.querySelector(`nav button[data-v="${v}"]`).click(), v); await wait(700); };
+  const has = async (sel) => !!(await page.$(sel));
+  const need = async (sel, what) => { if (!(await has(sel))) errors.push(`${tag}: missing ${what} (${sel})`); };
+  await view('process'); await need('#fvetted_by', 'vetted by on Process'); await need('#fno_email', 'No email on Process'); await need('.stars', 'stars on Process'); await snap('process');
+  await view('hub'); await wait(600); await need('#clink', 'Send booking link'); await need('#holdgo', 'On hold'); await need('#nextc .stars', 'stars in the Call Hub'); await need('#lst_r', 'rating filter'); await need('#lst_o', 'sort'); await snap('hub');
+  await page.select('#lst_s', 'stagnant'); await wait(500); await page.select('#lst_s', 'hold'); await wait(500); await page.select('#lst_o', 'rating'); await wait(500); await snap('hub-list');
+  await page.evaluate(() => document.querySelector('#lst_rows .stars button[data-v="5"]')?.click()); await wait(500);
+  await view('people'); await snap('people');
+  await page.evaluate(() => document.querySelector('#lst_rows tr.click')?.click()); await wait(800); await need('.drawer .stars', 'stars in the drawer'); await snap('drawer');
+  await page.evaluate(() => document.querySelector('#dlink')?.click()); await wait(500); await need('#lgo', 'booking link panel'); await snap('link'); await page.evaluate(() => document.querySelector('#lx')?.click());
+  await page.evaluate(() => document.querySelector('#dx')?.click());
+  await view('calendar'); await need('#rsp', 'Resend'); await page.click('#rsp'); await wait(600); await snap('calendar');
+  await view('hired'); await snap('hired');
+  await view('reports'); await page.evaluate(() => document.querySelector('.tabs2 button[data-k="activity"]').click()); await wait(600); await snap('report-activity');
+  await view('admin'); await need('#lqn', 'quick notes setting'); await need('#lre', 'reactivation setting'); await need('#lmc', 'missed-call setting'); await need('#lhr', 'roles setting'); await snap('admin');
+  await page.click('#feedbtn'); await wait(500); await need('#fmake', 'My calendar feed'); await page.click('#fmake'); await wait(600); await need('#furl', 'the feed address'); await snap('feed'); await page.click('#fx');
+  await page.click('#addbtn'); await wait(300); await need('#ano_email', 'No email on hand entry'); await snap('add'); await page.click('#ax');
+  /* hire details from the drawer of the booked person (moved into the past first) */
+  await page.close();
+};
+await run(1366, 900, 'desktop'); await run(390, 844, 'phone');
+/* the self-booking page at phone size */
+{ const tok = (execFileSync('php', ['-r', "require 'lib.php'; echo json_encode(all(\"SELECT body FROM outbox WHERE trig = 'bookinglink' AND channel = 'text'\"));"], { env, cwd: join(APP, 'api') }).toString().match(/t=([a-f0-9]{32})/) || [])[1];
+  const page = await browser.newPage(); await page.setViewport({ width: 390, height: 844, isMobile: true }); page.on('pageerror', (e) => errors.push('book: ' + e.message));
+  const r = await page.goto(BASE + 'book/?t=' + tok); if (r.status() !== 200) errors.push('book page ' + r.status()); if (SHOTS) { await page.screenshot({ path: join(SHOTS, 'phone-selfbook.png') }); shots++; }
+  await page.close(); }
+await browser.close(); srv.kill(); rmSync(D, { recursive: true, force: true });
+console.log(errors.length ? 'SCREEN ERRORS:\n' + errors.join('\n') : `screens: no script errors at desktop and phone width${SHOTS ? ` (${shots} screenshots)` : ''}`);
+process.exit(errors.length ? 1 : 0);
