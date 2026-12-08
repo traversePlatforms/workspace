@@ -1,0 +1,341 @@
+<?php
+/* Hiring desk (phase 1, 2026-12-07): the shared code. Matthew Sharpe's own product; Surge gets user access under a licence.
+ * SPEC: matthew/hiring-system/SPEC.md. This file is never opened on its own (404); hire.php, apply/index.php and intake-mail.php require it.
+ *
+ * Storage: one SQLite file, DATA_DIR/hire.sqlite, beside public_html (never served), plus append-only logs (audit.log: every change;
+ * outbox.log: every message that would have gone out) and the resume files under DATA_DIR/files/<location>/. umask 0077: every folder
+ * 0700, every file 0600. Nothing is ever deleted: Remove hides with a reason, Bring back undoes it.
+ *
+ * Nothing reaches an applicant in phase 1: queueMsg() writes the outbox (status held) and nothing reads it to send. */
+declare(strict_types=1);
+if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+umask(0077);
+const HIRE_BUILD = '2026-12-07.1';
+const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
+if (!defined('DATA_DIR')) {
+    $d = getenv('HIRE_DATA');
+    if (!$d) $d = dirname(__DIR__, 3) . '/hiring-data';   /* public_html/hire-xxx/api -> the site folder */
+    define('DATA_DIR', rtrim($d, '/'));
+}
+/* the AI key lives outside public_html and outside the data folder; it does not exist in phase 1 */
+function aiKeyFile(): string { $e = IS_LOCAL ? (string) getenv('HIRE_AI_KEY') : ''; return $e !== '' ? $e : dirname(DATA_DIR) . '/hiring-private/ai.key'; }
+
+/* the statuses, in order */
+const STATUSES = ['new' => 'New', 'processed' => 'Processed', 'contacting' => 'Contacting', 'booked' => 'Booked', 'showed' => 'Showed',
+    'noshow' => 'No-show', 'hired' => 'Brought on board', 'left' => 'Left', 'removed' => 'Removed'];
+const OUTCOMES = ['noanswer' => 'No answer', 'lm1' => 'Left message 1', 'lm2' => 'Left message 2', 'wrong' => 'Wrong number',
+    'notint' => 'Not interested', 'booked' => 'Booked', 'callback' => 'Call back'];
+const CONNECTED = ['notint', 'booked', 'callback'];
+const TRIES = ['noanswer', 'lm1', 'lm2'];
+const ROLES = ['admin', 'caller', 'interviewer'];
+
+final class HireFail extends Exception {}
+function fail(string $m, int $code = 400): never { throw new HireFail($m, $code); }
+
+/* ---- storage ---- */
+function ensureDir(string $d): void { if (!is_dir($d)) { if (!@mkdir($d, 0700, true) && !is_dir($d)) throw new RuntimeException('No data folder.'); } @chmod($d, 0700); }
+function db(): PDO {
+    static $p = null; if ($p) return $p;
+    ensureDir(DATA_DIR);
+    $f = DATA_DIR . '/hire.sqlite';
+    $p = new PDO('sqlite:' . $f, null, null, [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC, PDO::ATTR_TIMEOUT => 15]);
+    $p->exec('PRAGMA busy_timeout = 15000'); $p->exec('PRAGMA journal_mode = WAL'); $p->exec('PRAGMA synchronous = NORMAL');
+    schema($p); @chmod($f, 0600);
+    return $p;
+}
+function schema(PDO $p): void {
+    $p->exec(<<<SQL
+CREATE TABLE IF NOT EXISTS people (id INTEGER PRIMARY KEY, name TEXT NOT NULL, email TEXT NOT NULL UNIQUE COLLATE NOCASE, code_hash TEXT NOT NULL DEFAULT '', owner INTEGER NOT NULL DEFAULT 0, active INTEGER NOT NULL DEFAULT 1, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS roles (person_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, role TEXT NOT NULL, PRIMARY KEY (person_id, loc_id, role));
+CREATE TABLE IF NOT EXISTS sessions (tok TEXT PRIMARY KEY, person_id INTEGER NOT NULL, at INTEGER NOT NULL, seen INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS tries (k TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS tries_k ON tries (k, at);
+CREATE TABLE IF NOT EXISTS locations (id INTEGER PRIMARY KEY, slug TEXT NOT NULL UNIQUE, name TEXT NOT NULL, settings TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS rounds (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, name TEXT NOT NULL, pos INTEGER NOT NULL, cfg TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS applicants (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '',
+  job TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', source_detail TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '', zip TEXT NOT NULL DEFAULT '',
+  applied_at INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'new', round_id INTEGER, owner TEXT NOT NULL DEFAULT '', notes TEXT NOT NULL DEFAULT '', next_at INTEGER,
+  tries INTEGER NOT NULL DEFAULT 0, removed_reason TEXT NOT NULL DEFAULT '', prev_status TEXT NOT NULL DEFAULT '', processed_at INTEGER, booked_by TEXT NOT NULL DEFAULT '',
+  hired_at INTEGER, left_at INTEGER, left_reason TEXT NOT NULL DEFAULT '', extra TEXT NOT NULL DEFAULT '{}', created INTEGER NOT NULL, updated INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS app_loc ON applicants (loc_id, status);
+CREATE TABLE IF NOT EXISTS files (id INTEGER PRIMARY KEY, app_id INTEGER, loc_id INTEGER NOT NULL, name TEXT NOT NULL, stored TEXT NOT NULL, mime TEXT NOT NULL, size INTEGER NOT NULL, text TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, kind TEXT NOT NULL, data TEXT NOT NULL DEFAULT '{}');
+CREATE INDEX IF NOT EXISTS hist_app ON history (app_id);
+CREATE TABLE IF NOT EXISTS calls (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, outcome TEXT NOT NULL, note TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS calls_loc ON calls (loc_id, at);
+CREATE TABLE IF NOT EXISTS interviews (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL, start INTEGER NOT NULL, len INTEGER NOT NULL,
+  status TEXT NOT NULL DEFAULT 'booked', confirmed INTEGER NOT NULL DEFAULT 0, booked_by TEXT NOT NULL, booked_at INTEGER NOT NULL, marked_by TEXT NOT NULL DEFAULT '', marked_at INTEGER, note TEXT NOT NULL DEFAULT '');
+CREATE INDEX IF NOT EXISTS iv_slot ON interviews (round_id, start, status);
+CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, trig TEXT NOT NULL, channel TEXT NOT NULL,
+  dest TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, due_at INTEGER NOT NULL, status TEXT NOT NULL, iv_id INTEGER);
+CREATE TABLE IF NOT EXISTS templates (loc_id INTEGER NOT NULL, tkey TEXT NOT NULL, name TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', PRIMARY KEY (loc_id, tkey));
+CREATE TABLE IF NOT EXISTS spend (loc_id INTEGER NOT NULL, month TEXT NOT NULL, source TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY (loc_id, month, source));
+CREATE TABLE IF NOT EXISTS mailin (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, raw TEXT NOT NULL, parsed TEXT NOT NULL, status TEXT NOT NULL, app_id INTEGER);
+CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+SQL);
+}
+function q(string $sql, array $args = []): PDOStatement { $s = db()->prepare($sql); $s->execute($args); return $s; }
+function one(string $sql, array $args = []): ?array { $r = q($sql, $args)->fetch(); return $r === false ? null : $r; }
+function all(string $sql, array $args = []): array { return q($sql, $args)->fetchAll(); }
+function val(string $sql, array $args = []) { $r = q($sql, $args)->fetchColumn(); return $r === false ? null : $r; }
+/* one writer at a time: BEGIN IMMEDIATE takes SQLite's write lock up front, so two bookings of the last seat cannot both pass the count */
+function tx(callable $fn) {
+    static $depth = 0;
+    if ($depth > 0) return $fn();
+    $depth++; db()->exec('BEGIN IMMEDIATE');
+    try { $r = $fn(); db()->exec('COMMIT'); return $r; }
+    catch (Throwable $e) { db()->exec('ROLLBACK'); throw $e; }
+    finally { $depth--; }
+}
+function kvGet(string $k, $def = null) { $v = val('SELECT v FROM kv WHERE k = ?', [$k]); return $v === null ? $def : json_decode((string) $v, true); }
+function kvSet(string $k, $v): void { q('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v', [$k, json_encode($v)]); }
+function jenc($v): string { return json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); }
+function logLine(string $file, array $row): void { ensureDir(DATA_DIR); file_put_contents(DATA_DIR . '/' . $file, jenc($row) . "\n", FILE_APPEND | LOCK_EX); }
+
+/* ---- small helpers ---- */
+function clean($v, int $max = 200): string { $t = trim(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u', ' ', (string) $v) ?? ''); return mb_substr($t, 0, $max); }
+function oneLine($v, int $max = 200): string { return clean(preg_replace('/\s+/u', ' ', (string) $v), $max); }
+function normPhone(string $p): string {
+    $p = trim($p); if ($p === '') return '';
+    $plus = str_starts_with($p, '+'); $d = preg_replace('/\D/', '', $p) ?? '';
+    if (!$plus && strlen($d) === 10) return '+1' . $d;
+    if (!$plus && strlen($d) === 11 && $d[0] === '1') return '+' . $d;
+    if ($plus && strlen($d) >= 8 && strlen($d) <= 15) return '+' . $d;
+    return '';
+}
+function normEmail(string $e): string { $e = strtolower(trim($e)); return filter_var($e, FILTER_VALIDATE_EMAIL) ? mb_substr($e, 0, 200) : ''; }
+function showPhone(string $e164): string { return preg_match('/^\+1(\d{3})(\d{3})(\d{4})$/', $e164, $m) ? "($m[1]) $m[2]-$m[3]" : $e164; }
+function firstName(string $n): string { $p = preg_split('/\s+/', trim($n)); return $p[0] ?? ''; }
+function normName(string $n): string { return strtolower(preg_replace('/[^a-z]/i', '', $n) ?? ''); }
+
+/* ---- locations ---- */
+function locDefaults(): array {
+    return [
+        'address' => '', 'zip' => '', 'tz' => 'America/Denver', 'phone' => '', 'intakeAddress' => '',
+        'jobs' => ['Sales representative'],
+        /* Matthew, 7 Dec: Indeed, Facebook ads, ZipRecruiter, Instagram ads, then the rest */
+        'sources' => ['Indeed', 'Facebook ads', 'ZipRecruiter', 'Instagram ads', 'Apply page', 'Referral', 'Walk-in', 'Import', 'Other'],
+        'removal' => ['Not a fit', 'No response', 'Wrong number', 'Not interested', 'Duplicate', 'Asked not to be contacted', 'Other'],
+        'followup' => ['noanswer' => 1, 'lm1' => 1, 'lm2' => 2, 'maxTries' => 4],
+        'dup' => ['days' => 90, 'phone' => true, 'email' => true, 'namejob' => true],
+        'reminders' => ['dayBefore' => '18:00', 'hoursBefore' => 2],
+        'apply' => [
+            'open' => true,
+            'title' => 'Apply to {location}',
+            'intro' => 'Fill this in and someone from the office will reach out.',
+            'consent' => 'By sending this, you agree that {location} may call, text or email you about your application. Message and data rates may apply. Reply STOP to any text to opt out.',
+            'thanks' => 'Thanks. Your application is in, and someone from the office will be in touch.',
+        ],
+        'csvmap' => [],
+        'email' => ['send' => false],
+    ];
+}
+function locSettings(array $loc): array {
+    $s = json_decode((string) $loc['settings'], true) ?: [];
+    $d = locDefaults();
+    foreach ($d as $k => $v) if (!array_key_exists($k, $s)) $s[$k] = $v; elseif (is_array($v) && !array_is_list($v) && is_array($s[$k])) $s[$k] += $v;
+    $s['email']['send'] = false;   /* phase 1: nothing sends, whatever is stored */
+    return $s;
+}
+function loc(int $id): array { $l = one('SELECT * FROM locations WHERE id = ?', [$id]); if (!$l) fail('No such location.', 404); return $l; }
+function tzOf(array $loc): DateTimeZone { try { return new DateTimeZone(locSettings($loc)['tz'] ?: 'America/Denver'); } catch (Throwable) { return new DateTimeZone('America/Denver'); } }
+function slugify(string $s): string { $s = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', iconv('UTF-8', 'ASCII//TRANSLIT', $s) ?: $s) ?? '', '-')); return $s !== '' ? substr($s, 0, 40) : 'location'; }
+const ROUND_DEFAULTS = ['1st interview', '2nd interview', 'Training', 'First day'];
+function roundCfg(array $r): array { $c = json_decode((string) $r['cfg'], true) ?: []; return $c + ['slots' => [], 'who' => '', 'where' => '', 'closed' => []]; }
+function rounds(int $locId, bool $all = false): array { return all('SELECT * FROM rounds WHERE loc_id = ?' . ($all ? '' : ' AND active = 1') . ' ORDER BY pos, id', [$locId]); }
+function locCreate(string $name, array $settings, string $by): int {
+    return tx(function () use ($name, $settings, $by) {
+        $slug = slugify($name); $n = 2; $base = $slug;
+        while (val('SELECT 1 FROM locations WHERE slug = ?', [$slug])) $slug = $base . '-' . $n++;
+        q('INSERT INTO locations (slug, name, settings, at) VALUES (?, ?, ?, ?)', [$slug, $name, jenc($settings + locDefaults()), time()]);
+        $id = (int) db()->lastInsertId();
+        foreach (ROUND_DEFAULTS as $i => $rn) q('INSERT INTO rounds (loc_id, name, pos, cfg) VALUES (?, ?, ?, ?)', [$id, $rn, $i, jenc(['slots' => [], 'who' => '', 'where' => '', 'closed' => []])]);
+        tplDefaults($id);
+        logLine('audit.log', ['at' => time(), 'by' => $by, 'kind' => 'location', 'loc' => $id, 'name' => $name]);
+        return $id;
+    });
+}
+
+/* ---- templates ---- */
+function tplDefaultList(int $locId): array {
+    $sign = "\n\nThanks,\n{location}";
+    $T = [
+        'lm1' => ['Left message 1', 'We tried to reach you', "Hi {first_name},\n\nThis is {caller_first_name} from {location}. I just tried calling about your application for {job}. Call or text us back at {phone} when you have a minute.", "Hi {first_name}, this is {caller_first_name} from {location} about your {job} application. Call us back at {phone} when you can."],
+        'lm2' => ['Left message 2', 'Still hoping to talk', "Hi {first_name},\n\nWe tried you again about the {job} role. If you're still interested, call or text {phone} and we'll find a time.", "Hi {first_name}, {location} again about the {job} role. Still interested? Call or text {phone}."],
+        'noshow' => ['No-show', 'We missed you today', "Hi {first_name},\n\nWe had you down for {round} on {date} at {time} and missed you. If you'd still like to come in, call or text {phone} and we'll set a new time.", "Hi {first_name}, we missed you at {round} today. Call or text {phone} to pick a new time."],
+        'rescheduled' => ['Rescheduled', 'Your new time', "Hi {first_name},\n\nYou're now set for {round} on {date} at {time}.\n\nWhere: {office_address}", "Hi {first_name}, you're now set for {round} on {date} at {time}, {office_address}."],
+        'onboard' => ['Brought on board', 'Welcome aboard', "Hi {first_name},\n\nWelcome to {location}. We'll be in touch with what comes next. Questions any time: {phone}.", "Hi {first_name}, welcome to {location}. Questions any time: {phone}."],
+    ];
+    foreach (rounds($locId, true) as $r) {
+        $T['booked:' . $r['id']] = ['Booked: ' . $r['name'], 'You\'re booked: {round} on {date}', "Hi {first_name},\n\nYou're booked for {round} on {date} at {time}.\n\nWhere: {office_address}\n\nIf the time stops working, call or text {phone}.", "Hi {first_name}, you're booked for {round} on {date} at {time}, {office_address}. Can't make it? Call or text {phone}."];
+        $T['reminder:' . $r['id']] = ['Reminder: ' . $r['name'], 'Reminder: {round} {date} at {time}', "Hi {first_name},\n\nA reminder that {round} is on {date} at {time}.\n\nWhere: {office_address}", "Hi {first_name}, reminder: {round} is {date} at {time}, {office_address}."];
+    }
+    foreach ($T as $k => $t) $T[$k] = ['name' => $t[0], 'subject' => $t[1], 'body' => $t[2] . $sign, 'text' => $t[3]];
+    return $T;
+}
+function tplDefaults(int $locId): void {
+    foreach (tplDefaultList($locId) as $k => $t)
+        q('INSERT OR IGNORE INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?, ?, ?, ?, ?, ?)', [$locId, $k, $t['name'], $t['subject'], $t['body'], $t['text']]);
+}
+function nextBusinessDay(DateTimeZone $tz, int $now): string {
+    $d = (new DateTimeImmutable('@' . $now))->setTimezone($tz)->modify('+1 day');
+    while ((int) $d->format('N') >= 6) $d = $d->modify('+1 day');
+    return $d->format('l, F j');
+}
+function mergeVals(array $app, array $loc, ?array $iv, string $by): array {
+    $s = locSettings($loc); $tz = tzOf($loc);
+    $round = ''; $date = ''; $time = '';
+    if ($iv) {
+        $round = (string) (val('SELECT name FROM rounds WHERE id = ?', [$iv['round_id']]) ?? '');
+        $dt = (new DateTimeImmutable('@' . $iv['start']))->setTimezone($tz); $date = $dt->format('l, F j'); $time = $dt->format('g:i a');
+        $where = (string) (roundCfg(one('SELECT * FROM rounds WHERE id = ?', [$iv['round_id']]) ?? ['cfg' => '{}'])['where'] ?? '');
+    }
+    return ['{first_name}' => firstName((string) $app['name']), '{name}' => (string) $app['name'], '{job}' => (string) $app['job'], '{location}' => (string) $loc['name'],
+        '{office_address}' => ($where ?? '') !== '' ? $where : (string) $s['address'], '{round}' => $round, '{date}' => $date, '{time}' => $time,
+        '{next_business_day}' => nextBusinessDay($tz, time()), '{caller_first_name}' => firstName($by), '{phone}' => showPhone(normPhone((string) $s['phone']) ?: (string) $s['phone'])];
+}
+function tplRender(array $t, array $app, array $loc, ?array $iv, string $by): array {
+    $v = mergeVals($app, $loc, $iv, $by);
+    $text = strtr((string) $t['text'], $v);
+    if (trim($text) !== '' && stripos($text, 'reply stop') === false) $text = rtrim($text) . ' Reply STOP to opt out.';
+    $body = strtr((string) $t['body'], $v);
+    $sign = "Thanks,\n" . $loc['name'];
+    if (trim($body) !== '' && !str_ends_with(rtrim($body), $sign)) $body = rtrim($body) . "\n\n" . $sign;
+    return ['subject' => strtr((string) $t['subject'], $v), 'body' => $body, 'text' => $text];
+}
+/* writes the would-be messages for a trigger; never sends (phase 1). Returns how many rows. */
+function queueMsg(array $app, string $tkey, string $by, ?array $iv = null, ?int $due = null): int {
+    $t = one('SELECT * FROM templates WHERE loc_id = ? AND tkey = ?', [$app['loc_id'], $tkey]); if (!$t) return 0;
+    $loc = loc((int) $app['loc_id']); $r = tplRender($t, $app, $loc, $iv, $by); $now = time(); $n = 0;
+    $rows = [];
+    if ($app['email'] !== '' && trim($r['body']) !== '') $rows[] = ['email', $app['email'], $r['subject'], $r['body'], 'held: email sending is off (phase 1)'];
+    if ($app['phone'] !== '' && trim($r['text']) !== '') $rows[] = ['text', $app['phone'], '', $r['text'], 'held: texting is phase 2'];
+    foreach ($rows as [$ch, $to, $sub, $body, $st]) {
+        q('INSERT INTO outbox (app_id, loc_id, at, by, trig, channel, dest, subject, body, due_at, status, iv_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+            [$app['id'], $app['loc_id'], $now, $by, $tkey, $ch, $to, $sub, $body, $due ?? $now, $st, $iv['id'] ?? null]);
+        logLine('outbox.log', ['at' => $now, 'app' => (int) $app['id'], 'loc' => (int) $app['loc_id'], 'trig' => $tkey, 'channel' => $ch, 'due' => $due ?? $now, 'status' => $st]);
+        $n++;
+    }
+    return $n;
+}
+function cancelReminders(int $ivId): void { q("UPDATE outbox SET status = 'cancelled' WHERE iv_id = ? AND trig LIKE 'reminder:%' AND status LIKE 'held%'", [$ivId]); }
+
+/* ---- applicants ---- */
+function app(int $id): array { $a = one('SELECT * FROM applicants WHERE id = ?', [$id]); if (!$a) fail('No such applicant.', 404); return $a; }
+function extra(array $a): array { return json_decode((string) $a['extra'], true) ?: []; }
+function hist(array $a, string $by, string $kind, array $data = []): void {
+    $now = time();
+    q('INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?, ?, ?, ?, ?, ?)', [$a['id'], $a['loc_id'], $now, $by, $kind, jenc($data)]);
+    logLine('audit.log', ['at' => $now, 'by' => $by, 'app' => (int) $a['id'], 'loc' => (int) $a['loc_id'], 'kind' => $kind] + ($data ? ['data' => $data] : []));
+}
+function appSet(int $id, array $set, string $by, string $kind, array $data = []): array {
+    $set['updated'] = time();
+    $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set)));
+    q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $id]);
+    $a = app($id); hist($a, $by, $kind, $data); return $a;
+}
+function appFields(array $b, array $loc): array {
+    $f = ['name' => oneLine($b['name'] ?? '', 120), 'phone' => normPhone((string) ($b['phone'] ?? '')), 'email' => normEmail((string) ($b['email'] ?? '')),
+        'job' => oneLine($b['job'] ?? '', 80), 'source' => oneLine($b['source'] ?? '', 60), 'source_detail' => oneLine($b['source_detail'] ?? '', 120),
+        'city' => oneLine($b['city'] ?? '', 80), 'zip' => preg_match('/^\d{5}$/', trim((string) ($b['zip'] ?? ''))) ? trim((string) $b['zip']) : ''];
+    $f['rawPhone'] = oneLine($b['phone'] ?? '', 40);
+    return $f;
+}
+/* the duplicate check: same phone, or same email, or same name + job within the window, in that location */
+function dupFind(int $locId, array $f, int $skipId = 0): array {
+    $s = locSettings(loc($locId))['dup']; $out = [];
+    $add = function (array $rows, string $why) use (&$out, $skipId) { foreach ($rows as $r) { if ((int) $r['id'] === $skipId) continue; $out[$r['id']] ??= ['id' => (int) $r['id'], 'name' => $r['name'], 'phone' => $r['phone'], 'email' => $r['email'], 'job' => $r['job'], 'status' => $r['status'], 'applied_at' => (int) $r['applied_at'], 'why' => []]; $out[$r['id']]['why'][] = $why; } };
+    $cols = 'id, name, phone, email, job, status, applied_at';
+    if (!empty($s['phone']) && ($f['phone'] ?? '') !== '') $add(all("SELECT $cols FROM applicants WHERE loc_id = ? AND phone = ?", [$locId, $f['phone']]), 'same phone');
+    if (!empty($s['email']) && ($f['email'] ?? '') !== '') $add(all("SELECT $cols FROM applicants WHERE loc_id = ? AND email = ?", [$locId, $f['email']]), 'same email');
+    if (!empty($s['namejob']) && ($f['name'] ?? '') !== '') {
+        $since = time() - max(1, (int) $s['days']) * 86400; $nn = normName($f['name']); $job = strtolower(trim($f['job'] ?? ''));
+        $rows = array_filter(all("SELECT $cols FROM applicants WHERE loc_id = ? AND applied_at >= ?", [$locId, $since]), fn($r) => $nn !== '' && normName($r['name']) === $nn && strtolower(trim($r['job'])) === $job);
+        $add($rows, 'same name and job within ' . (int) $s['days'] . ' days');
+    }
+    return array_values($out);
+}
+function appCreate(int $locId, array $f, string $by, string $via, array $extra = [], ?int $appliedAt = null): array {
+    $now = time(); unset($f['rawPhone']);
+    q('INSERT INTO applicants (loc_id, name, phone, email, job, source, source_detail, city, zip, applied_at, status, extra, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+        [$locId, $f['name'], $f['phone'], $f['email'], $f['job'], $f['source'], $f['source_detail'], $f['city'], $f['zip'], $appliedAt ?? $now, 'new', jenc($extra ?: new stdClass()), $now, $now]);
+    $a = app((int) db()->lastInsertId());
+    hist($a, $by, 'applied', ['via' => $via, 'source' => $f['source'], 'job' => $f['job']]);
+    return $a;
+}
+/* Merge: the new application goes into the old record's history; blanks on the old record are filled */
+function appMergeInto(int $oldId, array $f, string $by, string $via): array {
+    $old = app($oldId); unset($f['rawPhone']); $set = [];
+    foreach (['phone', 'email', 'job', 'city', 'zip', 'name'] as $k) if (($old[$k] ?? '') === '' && ($f[$k] ?? '') !== '') $set[$k] = $f[$k];
+    $set['updated'] = time();
+    $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))); q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $oldId]);
+    $a = app($oldId); hist($a, $by, 'applied again', ['via' => $via] + array_filter($f, fn($v) => $v !== ''));
+    return $a;
+}
+/* save with the duplicate check; $choice '' = ask (returns the matches), merge | keep | skip */
+function intakeSave(int $locId, array $f, string $by, string $via, string $choice, int $mergeInto = 0, array $extra = [], ?int $appliedAt = null): array {
+    if ($f['name'] === '' && $f['phone'] === '' && $f['email'] === '') return ['saved' => false, 'error' => 'A name, phone or email is needed.'];
+    $dups = dupFind($locId, $f);
+    if ($dups && $choice === '') return ['saved' => false, 'dup' => $dups];
+    if ($dups && $choice === 'skip') return ['saved' => false, 'skipped' => true, 'dup' => $dups];
+    if ($dups && $choice === 'merge') {
+        $into = $mergeInto && in_array($mergeInto, array_column($dups, 'id'), true) ? $mergeInto : $dups[0]['id'];
+        $a = appMergeInto($into, $f, $by, $via); return ['saved' => true, 'merged' => true, 'id' => (int) $a['id'], 'dup' => $dups];
+    }
+    $a = appCreate($locId, $f, $by, $via, $extra, $appliedAt);
+    return ['saved' => true, 'id' => (int) $a['id']] + ($dups ? ['dup' => $dups, 'keptBoth' => true] : []);
+}
+function fileStore(int $locId, ?int $appId, string $name, string $tmp, string $mime): array {
+    $dir = DATA_DIR . '/files/' . $locId; ensureDir(DATA_DIR . '/files'); ensureDir($dir);
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    $stored = bin2hex(random_bytes(8)) . '.' . $ext;
+    if (!@copy($tmp, $dir . '/' . $stored)) fail('The file could not be saved.', 500);
+    @chmod($dir . '/' . $stored, 0600);
+    $text = resumeText($dir . '/' . $stored, $ext);
+    q('INSERT INTO files (app_id, loc_id, name, stored, mime, size, text, at) VALUES (?,?,?,?,?,?,?,?)', [$appId, $locId, mb_substr(basename($name), 0, 120), $stored, $mime, (int) filesize($dir . '/' . $stored), $text, time()]);
+    return ['id' => (int) db()->lastInsertId(), 'text' => $text, 'path' => $dir . '/' . $stored];
+}
+const OK_EXT = ['pdf' => 'application/pdf', 'doc' => 'application/msword', 'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+const MAX_FILE = 10 * 1024 * 1024;
+/* a resume upload is pdf, doc or docx, at most 10 MB, and its first bytes say so */
+function fileCheck(string $name, string $tmp, int $size): string {
+    $ext = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+    if (!isset(OK_EXT[$ext])) return 'Only PDF, DOC or DOCX files.';
+    if ($size <= 0 || $size > MAX_FILE) return 'Files up to 10 MB.';
+    $h = (string) @file_get_contents($tmp, false, null, 0, 8);
+    $ok = ['pdf' => str_starts_with($h, '%PDF'), 'doc' => str_starts_with($h, "\xD0\xCF\x11\xE0"), 'docx' => str_starts_with($h, "PK\x03\x04")][$ext];
+    return $ok ? '' : 'That file is not a real ' . strtoupper($ext) . '.';
+}
+/* attach a resume to an applicant and fill the resume read (contact differences kept for the processor to pick) */
+function resumeAttach(array $a, string $name, string $tmp, string $by): array {
+    $f = fileStore((int) $a['loc_id'], (int) $a['id'], $name, $tmp, OK_EXT[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? 'application/octet-stream');
+    $read = resumeRead($f['text'], loc((int) $a['loc_id']), $a);
+    $x = extra($a); $x['read'] = $read;
+    if (($read['email'] ?? '') !== '' && $a['email'] !== '' && $read['email'] !== $a['email']) $x['resumeEmail'] = $read['email'];
+    if (($read['phone'] ?? '') !== '' && $a['phone'] !== '' && $read['phone'] !== $a['phone']) $x['resumePhone'] = $read['phone'];
+    $set = ['extra' => jenc($x)];
+    foreach (['email', 'phone', 'zip', 'city'] as $k) if ($a[$k] === '' && ($read[$k] ?? '') !== '') $set[$k] = $read[$k];
+    return appSet((int) $a['id'], $set, $by, 'resume', ['file' => basename($name)]);
+}
+
+/* ---- interview slots ---- */
+function slotsFor(array $round, array $loc, int $days = 14, int $from = 0): array {
+    $tz = tzOf($loc); $c = roundCfg($round); $now = time(); $out = [];
+    $day = (new DateTimeImmutable('@' . ($from ?: $now)))->setTimezone($tz)->setTime(0, 0);
+    $closed = array_flip(array_map('strval', (array) $c['closed']));
+    for ($i = 0; $i < $days; $i++, $day = $day->modify('+1 day')) {
+        $ds = $day->format('Y-m-d'); if (isset($closed[$ds])) continue;
+        foreach ((array) $c['slots'] as $sl) {
+            if ((int) ($sl['dow'] ?? 0) !== (int) $day->format('N') || !preg_match('/^(\d{1,2}):(\d{2})$/', (string) ($sl['start'] ?? ''), $m)) continue;
+            $st = new DateTimeImmutable($ds . ' ' . sprintf('%02d:%02d', $m[1], $m[2]), $tz); $ts = $st->getTimestamp();
+            if ($ts <= $now) continue;
+            $cap = max(1, (int) ($sl['cap'] ?? 1)); $used = (int) val("SELECT COUNT(*) FROM interviews WHERE round_id = ? AND start = ? AND status IN ('booked','showed','noshow')", [$round['id'], $ts]);
+            $out[] = ['start' => $ts, 'len' => max(5, (int) ($sl['len'] ?? 60)), 'cap' => $cap, 'used' => $used, 'left' => max(0, $cap - $used), 'date' => $ds, 'time' => $st->format('g:i a'), 'day' => $st->format('D M j')];
+        }
+    }
+    usort($out, fn($a, $b) => $a['start'] <=> $b['start']);
+    return $out;
+}
+
+/* ---- the resume read ---- */
+require_once __DIR__ . '/resume.php';
