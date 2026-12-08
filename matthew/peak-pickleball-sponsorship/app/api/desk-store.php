@@ -490,7 +490,11 @@ function recs(string $w, bool $withOff = true): array {
 /* 7 Dec 2026 (Matthew: "build it per person for bria and brandon"): "who" lists the desk accounts that see them while "on" is off (by
    account name, any case); Matthew ticks each one in Settings. The end-of-day email still leaves them out unless "on" (it goes to everyone). */
 function adsTeam(): array { $a = jread('ads-team.json', []); return ['on' => !empty($a['on']), 'who' => array_values(array_filter(array_map('strval', (array) ($a['who'] ?? [])), fn($n) => trim($n) !== '')), 'by' => (string) ($a['by'] ?? ''), 'at' => (int) ($a['at'] ?? 0)]; }
+/* 7 Dec 2026 (Matthew: Home's Hot list, "the Hot/Warm local advertisers, now open to everyone"): the Local advertisers are open to every
+   desk account; the switch and the per-person ticks are kept (ads-team.json) but no longer hide anything. */
+const ADS_OPEN = true;
 function adsSees(string $me, string $role): bool {
+    if (ADS_OPEN) return true;
     $t = adsTeam(); if ($t['on'] || strcasecmp(trim($me), 'Matthew Sharpe') === 0 || in_array($role, ['research', 'outreach'], true)) return true;
     foreach ($t['who'] as $n) if (strcasecmp(trim($n), trim($me)) === 0) return true;
     return false;
@@ -571,16 +575,33 @@ function missCount(array $R): int {
     return $n;
 }
 /* Sixfold's call-tries rule (2026-11-18): four tries in a row with no answer, then a last text or email and Not now for 60 days (one tap,
-   never automatic) */
-const TRIES_MAX = 4;
+   never automatic). 7 Dec 2026 (Matthew): three tries, then the Not now offer (still 60 days). */
+const TRIES_MAX = 3;
 const TRIES_BACK_DAYS = 60;
-/* the next working day after $day (Saturday and Sunday skipped): where a No answer's follow-up lands */
+/* the next working day after $day (Saturday and Sunday skipped): the end-of-day email's "follow-ups due" day */
 function nextBizDay(string $day = '', int $n = 1): string {
     $t = strtotime(($day !== '' ? $day : date('Y-m-d')) . ' 12:00');
     while ($n > 0) { $t = strtotime('+1 day', $t); if ((int) date('N', $t) < 6) $n--; }
     return date('Y-m-d', $t);
 }
+/* where a No answer's follow-up lands (7 Dec 2026, Matthew): two days later; a Saturday moves to Monday and a Sunday to Tuesday (Thu -> Mon,
+   Fri -> Tue, Sat -> Mon, Sun -> Tue). A voicemail left (no answer) is the same. The page's hint and default use this day (data: nextBiz). */
+function noAnswerDay(string $day = ''): string {
+    $t = strtotime(($day !== '' ? $day : date('Y-m-d')) . ' 12:00 +2 days'); $dw = (int) date('N', $t);
+    if ($dw === 6) $t = strtotime('+2 days', $t); elseif ($dw === 7) $t = strtotime('+2 days', $t);
+    return date('Y-m-d', $t);
+}
+/* a touch that counts as a No answer for the follow-up (a call nobody picked up, a voicemail left) */
+function isNoAnswer(string $m, string $out): bool { return ($m === 'call' && $out === 'noanswer') || ($m === 'voicemail' && $out === 'left'); }
 
+/* Home and Leads (7 Dec 2026, Matthew: "Today becomes Home ... Home shows only the signed-in person's own"; "Leads shows only your own"): a
+   company is someone's own when they own it or logged a touch on it (a call, voicemail, email, text, a tour they came to). Tours and
+   proposals they made are added where those are listed (the page, homeCounts). */
+function deskMine(array $R, string $me): bool {
+    if ($me === '') return false; if ((string) ($R['owner'] ?? '') === $me) return true;
+    foreach (($R['touches'] ?? []) as $t) if ((string) ($t['by'] ?? '') === $me) return true;
+    return false;
+}
 /* ---- one person, whoever lists them: the same key for a researched contact, one added on the desk and the email sender ---- */
 function digits10(string $p): string { $d = preg_replace('/\D/', '', $p) ?? ''; if (strlen($d) === 11 && $d[0] === '1') $d = substr($d, 1); return strlen($d) === 10 ? $d : ''; }
 function personKey(array $c): string {

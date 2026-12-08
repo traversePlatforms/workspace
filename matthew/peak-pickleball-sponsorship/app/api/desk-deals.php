@@ -571,3 +571,62 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400));
     unset($x['code']); return $x;
 }
+
+/* ---- proposals are private (7 Dec 2026, Matthew: "Proposals are private") ----
+   Matthew and Brandon (and the admins: Matthew's own login and the read-only check) see every sponsor proposal. The expo account (Nneka) sees
+   the Expo leads' quotes, all of them, and no sponsor proposal (it never gets sponsor data at all). Every other seller sees a proposal or a
+   quote only on a company they have a hand in: they own it, logged a touch on it, booked or host its tour, or made one of its proposals
+   (or set its quote). Enforced here: the data sent (dataOut), the deals and contracts actions by id (prGate: 404 for one that is not theirs),
+   and J.A.R.V.I.S. acting as a person (php desk.php as) comes through the same doors. */
+const PR_ALL = ['Matthew Sharpe', 'Brandon Long'];
+function prAll(string $me, string $role): bool {
+    if ($role === 'admin') return true;
+    foreach (PR_ALL as $n) if (strcasecmp(trim($me), $n) === 0) return true;
+    return false;
+}
+/** the companies this person has a hand in, per list: [w => [id => 1]] (worked out once a request) */
+function prHands(string $me): array {
+    static $memo = []; if (isset($memo[$me])) return $memo[$me];
+    $o = ['sponsor' => [], 'expo' => []];
+    foreach (['sponsor', 'expo'] as $w) {
+        foreach (recsAll($w) as $id => $R) {
+            $id = (string) $id;
+            if ((string) ($R['owner'] ?? '') === $me) { $o[$w][$id] = 1; continue; }
+            foreach (($R['touches'] ?? []) as $t) if ((string) ($t['by'] ?? '') === $me) { $o[$w][$id] = 1; break; }
+            if (isset($o[$w][$id])) continue;
+            foreach (($R['hist'] ?? []) as $h) if ((string) ($h['by'] ?? '') === $me && in_array((string) ($h['to'] ?? ''), ['proposal', 'quote', 'booked', 'signed'], true)) { $o[$w][$id] = 1; break; }
+        }
+        foreach (toursOf($w) as $t) if ((string) ($t['by'] ?? '') === $me || (string) ($t['host'] ?? '') === $me) $o[$w][(string) ($t['lead'] ?? '')] = 1;
+        foreach (propsOf($w) as $p) if ((string) ($p['by'] ?? '') === $me) $o[$w][(string) ($p['lead'] ?? $p['id'] ?? '')] = 1;
+    }
+    foreach (dlAll() as $D) { $mine = (string) ($D['by'] ?? '') === $me; foreach (($D['versions'] ?? []) as $v) if ((string) ($v['by'] ?? '') === $me) $mine = true; if ($mine) $o['sponsor'][(string) $D['id']] = 1; }
+    unset($o['sponsor'][''], $o['expo']['']);
+    if (count($memo) > 8) $memo = [];
+    return $memo[$me] = $o;
+}
+/** may this person see the proposals (sponsor) or the quote (expo) on this company */
+function prSees(string $me, string $role, string $w, string $id): bool {
+    if (prAll($me, $role)) return true;
+    if ($role === 'expo') return $w === 'expo';
+    if (!in_array($role, ['seller'], true)) return false;
+    return isset(prHands($me)[$w][$id]);
+}
+/** the deals and contracts actions that name a proposal (did) or a contract (cid): 404 when it is not this person's to see */
+function prGate(string $action, array $body, string $me, string $role): void {
+    if (prAll($me, $role)) return;
+    $did = (string) ($body['did'] ?? $_GET['did'] ?? ''); $cid = (string) ($body['cid'] ?? $_GET['cid'] ?? '');
+    if ($cid !== '') { $c = function_exists('ctAll') ? (ctAll()['c'][$cid] ?? null) : null; if ($c && !prSees($me, $role, 'sponsor', (string) ($c['id'] ?? ''))) fail('No such contract.', 404); if ($c && $did === '') $did = (string) ($c['did'] ?? ''); }
+    if ($did !== '') { $D = dlAll()[$did] ?? null; if ($D && !prSees($me, $role, 'sponsor', (string) ($D['id'] ?? ''))) fail('No such proposal.', 404); }
+}
+/** a list's data with only the proposals and quotes this person may see */
+function prView(array $V, string $w, string $me, string $role): array {
+    if (prAll($me, $role) || ($role === 'expo' && $w === 'expo')) return $V;
+    $ok = fn($id) => prSees($me, $role, $w, (string) $id);
+    if ($w === 'sponsor') {
+        foreach (['proposals', 'deals', 'contracts'] as $k) if (isset($V[$k])) $V[$k] = array_values(array_filter($V[$k], fn($p) => $ok($p['lead'] ?? $p['id'] ?? '')));
+    } else {
+        foreach ($V['recs'] as &$r) if (!$ok($r['id'])) { unset($r['quote']); foreach (($r['hist'] ?? []) as $i => $h) unset($r['hist'][$i]['quote']); }
+        unset($r);
+    }
+    return $V;
+}

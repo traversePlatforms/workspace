@@ -471,10 +471,11 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) return jvAction($action, $isPost, $body, $ME, $ROLE);
     /* sponsor deals (2026-11-30): sellers and admins build, sign and take payment; admins set the floor, catalog, terms and QuickBooks; Matthew's
        own book (mybook) answers to his login only (desk-deals.php dlAction holds the rules) */
-    if (in_array($action, array_merge(DL_SELLER, DL_ADMIN, ['dealsig', 'dealcopyhtml', 'qboitems', 'mybook', 'mytick', 'achswitch']), true)) return dlAction($action, $isPost, $body, $ME, $ROLE);
+    /* 7 Dec 2026: a proposal or contract by id that is not this person's to see is 404 (desk-deals.php prGate, proposals are private) */
+    if (in_array($action, array_merge(DL_SELLER, DL_ADMIN, ['dealsig', 'dealcopyhtml', 'qboitems', 'mybook', 'mytick', 'achswitch']), true)) { prGate($action, $body, $ME, $ROLE); return dlAction($action, $isPost, $body, $ME, $ROLE); }
     /* contracts (2026-11-30, desk-contracts.php): Send to sign, void, the signed copy and the welcome package (sellers and admins); the agreement
        template and the after-signing settings (admins) */
-    if (in_array($action, array_merge(CT_SELLER, CT_ADMIN, ['ctfile', 'ctpdfprev']), true)) return ctAction($action, $isPost, $body, $ME, $ROLE);
+    if (in_array($action, array_merge(CT_SELLER, CT_ADMIN, ['ctfile', 'ctpdfprev']), true)) { prGate($action, $body, $ME, $ROLE); return ctAction($action, $isPost, $body, $ME, $ROLE); }
     /* Hiring (2026-12-01, Cai; desk-hiring.php): candidates and interviews, only the people hrPeople() names; J.A.R.V.I.S. as one of them, never Remove */
     if (in_array($action, HR_ACTIONS, true)) return hrAction($action, $isPost, $body, $ME, $ROLE);
     /* Suggested (2026-12-04, desk-suggest.php): the finders' review queue; Claire's accounts and the admins, never a seller */
@@ -767,7 +768,7 @@ function dataOut(string $ME, string $ROLE): array {
     trRsvpSync();   /* their calendars' answers to the tour invites, from the Inbox onto the tours (2026-12-02, tour-mail.php) */
     $MORE = moreOk($ME, $ROLE);
     $base = ['ok' => true, 'build' => BUILD, 'me' => ['name' => $ME, 'role' => $ROLE, 'more' => $MORE, 'folds' => (object) foldsOf($ME)], 'methods' => METHODS, 'outs' => OUTS, 'mouts' => MOUTS, 'today' => date('Y-m-d'),
-        'nextBiz' => nextBizDay(), 'tries' => ['max' => TRIES_MAX, 'back' => TRIES_BACK_DAYS]];
+        'nextBiz' => noAnswerDay(), 'tries' => ['max' => TRIES_MAX, 'back' => TRIES_BACK_DAYS]];   /* 7 Dec: nextBiz is a No answer's follow-up day (noAnswerDay: two days, a weekend moves on) */
     if ($MORE) $base['eod'] = eodConf();   /* 2 Dec: More's settings, Matthew's login only */
     $base['tourmail'] = tmOut($MORE);
     $base['deskmail'] = dmOut($MORE, $ME); $base['book'] = bkOut($MORE, $ME);
@@ -793,6 +794,9 @@ function dataOut(string $ME, string $ROLE): array {
     if (inIsOwner($ME)) $base['otpl'] = otList(true);   /* the outreach scripts and Matthew's approve switch: his login only */
     /* sponsor deals (2026-11-30): sellers and admins; Matthew's own book only on his own login, never through J.A.R.V.I.S. */
     if (in_array($ROLE, ['admin', 'seller'], true)) { $S['deals'] = array_values(array_filter(dlOut(), fn($d) => !adsHidden((string) ($d['id'] ?? '')))); $base['dealConf'] = dlConfOut($ROLE === 'admin'); $S['contracts'] = array_values(array_filter(ctOut(), fn($c) => !adsHidden((string) ($c['id'] ?? '')))); $base['ctConf'] = ctConfOut($ROLE === 'admin', $ME); }
+    /* 7 Dec 2026 (Matthew: proposals are private): a seller gets only the proposals, deals and contracts of companies they have a hand in,
+       and on the Expo leads only those quotes (desk-deals.php prView); Matthew, Brandon and the admins get them all */
+    $S = prView($S, 'sponsor', $ME, $ROLE); $X = prView($X, 'expo', $ME, $ROLE);
     if (inIsOwner($ME) && !defined('DESK_VIA')) $base['mybook'] = dlMyBook();
     /* Hiring (2026-12-01): the candidates and interviews, only for the people hrPeople() names (Matthew, Brandon, Cai); nobody else gets any of it */
     if (hrMay($ME, $ROLE)) $base['hiring'] = hrOut($ME);
@@ -937,6 +941,9 @@ function act(string $op, string $w, array $body, string $ME, bool $legacy): arra
             if (!in_array($o, MOUTS[$m], true)) fail('Pick how it went.');
             $when = (int) ($body['when'] ?? 0); if ($when === 0) $when = $now; elseif ($when > $now + 600 || $when < $now - 30 * 86400) fail('Pick a time in the last 30 days.');
             $fu = (string) ($body['fu'] ?? ''); if ($fu !== '' && (!okDay($fu) || $fu < date('Y-m-d'))) fail('Pick a follow-up day from today on.');
+            /* 7 Dec 2026 (Matthew): a No answer (or a voicemail left) sent with no follow-up at all (J.A.R.V.I.S., an old page) gets the page's
+               default, two days on (noAnswerDay). An empty fu is the page's "None" and stays none. */
+            if (!array_key_exists('fu', $body) && isNoAnswer($m, $o)) $fu = noAnswerDay();
             $k = newKey(); $touch = ['m' => $m, 'out' => $o, 'note' => clean($body['note'] ?? '', 600), 'when' => $when];
             /* sent from a message template (2026-11-18): which one, kept on the touch */
             $tpl = clean($body['tpl'] ?? '', 40); if ($tpl !== '') { if (!preg_match('/^[a-z0-9-]{1,40}$/', $tpl)) fail('No such template.'); $touch['tpl'] = $tpl; }
@@ -1289,7 +1296,7 @@ function eodDue(int $now): string {
 }
 function eodText(int $now): array {
     /* Local advertisers private (4 Dec): the end-of-day email goes to the team, so it leaves them all out until Matthew opens them up */
-    $keep = $GLOBALS['DESK_ADS_HIDE'] ?? null; adsHide(adsTeam()['on'] ? null : adsHiddenIds(null));
+    $keep = $GLOBALS['DESK_ADS_HIDE'] ?? null; adsHide(ADS_OPEN || adsTeam()['on'] ? null : adsHiddenIds(null));   /* 7 Dec: open to everyone */
     try { return eodText0($now); } finally { adsHide($keep); }
 }
 function eodText0(int $now): array {

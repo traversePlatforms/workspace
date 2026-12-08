@@ -203,19 +203,23 @@ function homeCounts(string $me, string $role): array {
     if (in_array($role, ['admin', 'seller', 'expo'], true)) {
         try {
             $worlds = $role === 'expo' ? ['expo'] : ['sponsor', 'expo'];
-            $H = adsSees($me, $role) ? [] : array_map('strval', array_keys(adsHiddenIds($me)));
+            /* 7 Dec 2026 (Matthew: "Today becomes Home ... only the signed-in person's own"): everyone's counts are their own now, admins too:
+               the follow-ups due on companies they own or logged a touch on (deskMine), and today's tours on those or booked or hosted by them */
+            $H = adsSees($me, $role) ? [] : adsHiddenIds($me);
             $due = 0; $late = 0; $tours = 0;
             foreach ($worlds as $w) {
-                sync($w); $done = W($w)['done']; $own = $role === 'admin' ? '' : ' AND c.owner = ?';
-                $hx = $w === 'sponsor' && $H ? ' AND c.id NOT IN (' . implode(',', array_fill(0, count($H), '?')) . ')' : '';
-                $args = fn(array $a) => array_merge($a, $role === 'admin' ? [] : [$me], $w === 'sponsor' ? $H : []);
-                $q = db()->prepare("SELECT COUNT(*) n, COALESCE(SUM(c.next_date < ?), 0) l FROM company c WHERE c.world = ? AND c.off = 0 AND c.next_date <> '' AND c.next_date <= ? AND c.stage NOT IN ('" . implode("','", $done) . "')$own$hx");
-                $q->execute($args([$today, $w, $today])); $r = $q->fetch(); $due += (int) $r['n']; $late += (int) $r['l'];
-                $q = db()->prepare("SELECT COUNT(*) FROM tour t JOIN company c ON c.world = t.world AND c.id = t.id WHERE t.world = ? AND t.off = 0 AND c.off = 0 AND substr(t.date, 1, 10) = ?$own$hx");
-                $q->execute($args([$w, $today])); $tours += (int) $q->fetchColumn();
+                $done = W($w)['done']; $mine = []; $ALL = recsAll($w, false);
+                foreach ($ALL as $id => $R) {
+                    if ($w === 'sponsor' && isset($H[(string) $id])) continue;
+                    if (!deskMine($R, $me)) continue; $mine[(string) $id] = 1;
+                    $d = (string) ($R['next']['date'] ?? ''); if ($d === '' || $d > $today || in_array((string) $R['stage'], $done, true)) continue;
+                    $due++; if ($d < $today) $late++;
+                }
+                foreach (toursOf($w) as $t) { $lid = (string) ($t['lead'] ?? ''); if (substr((string) ($t['date'] ?? ''), 0, 10) !== $today || ($w === 'sponsor' && isset($H[$lid]))) continue;
+                    if (isset($mine[$lid]) || (string) ($t['by'] ?? '') === $me || (string) ($t['host'] ?? '') === $me) { if (isset($ALL[$lid])) $tours++; } }
             }
             $inbox = null; try { $inbox = (int) (inCountsFor($role)['open'] ?? 0); } catch (Throwable $e) { $inbox = null; }
-            $o['desk'] = ['due' => $due, 'late' => $late, 'tours' => $tours, 'inbox' => $inbox, 'mine' => $role !== 'admin'];
+            $o['desk'] = ['due' => $due, 'late' => $late, 'tours' => $tours, 'inbox' => $inbox, 'mine' => true];
         } catch (Throwable $e) { error_log('peak home counts: ' . $e->getMessage()); }
     }
     if (qrOk($me, $role)) {

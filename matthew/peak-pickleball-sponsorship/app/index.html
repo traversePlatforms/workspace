@@ -791,6 +791,9 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   var today = function () { return iso(new Date()); };
   var addDays = function (n) { var d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
   var addBiz = function (n) { var d = new Date(); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n--; } return iso(d); };   /* working days: a follow-up never lands on a weekend */
+  /* a No answer's follow-up (7 Dec 2026, Matthew): two days on; a Saturday moves to Monday, a Sunday to Tuesday (the server's noAnswerDay, data nextBiz) */
+  var noAnsDay = function () { var d = new Date(); d.setDate(d.getDate() + 2); if (d.getDay() === 6 || d.getDay() === 0) d.setDate(d.getDate() + 2); return iso(d); };
+  var NOANS = { 'call/noanswer': 1, 'voicemail/left': 1 };
   var dOf = function (s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); };
   var fmtDay = function (s) { return s ? dOf(s).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }) : ''; };
   var fmtYear = function (s) { return dOf(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }); };
@@ -1416,7 +1419,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     var qb = quickBar(r, null); if (qb) c.appendChild(qb);
     if (!readOnly() && !research()) {
       var ahead = r.next && r.next.date && r.next.date > today(), live = DONE().indexOf(r.stage) < 0;
-      var fuOf = function (k) { return k === 'call/noanswer' ? (S.data.nextBiz || addBiz(1)) : ahead || !live ? '' : addBiz(3); };   /* the card's rule: No answer, the next working day; else in 3 working days */
+      var fuOf = function (k) { return NOANS[k] ? (S.data.nextBiz || noAnsDay()) : ahead || !live ? '' : addBiz(3); };   /* the card's rule (7 Dec): No answer or a voicemail, two days on (a weekend moves on); else in 3 working days */
       var tq = el('div', 'nxtouch'); tq.appendChild(el('span', 'chiplab', 'How it went'));
       QUICK.forEach(function (y) { var b = el('button', 'h-' + y[3]); b.type = 'button'; b.setAttribute('data-m', y[0] + '/' + y[1]); b.appendChild(icBox(y[4])); b.appendChild(document.createTextNode(y[2]));
         b.addEventListener('click', function () { logTouch(r, { m: y[0], out: y[1], note: '', fu: fuOf(y[0] + '/' + y[1]) }, b); }); tq.appendChild(b); });
@@ -1910,7 +1913,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   function touchPanel(r) {
     var s = el('div', 'sec touchp'); s.appendChild(el('h3', null, 'Log a call, email or text'));
     var prompt = el('div', 'tprompt'); prompt.hidden = true; s.appendChild(prompt); s._prompt = prompt;
-    /* Sixfold's call-tries rule (2026-11-18): Try 2 of 4 ...; after 4 in a row with no answer, a last text or email, then Not now for 60 days (one tap) */
+    /* Sixfold's call-tries rule (2026-11-18; 3 tries since 7 Dec): Try 2 of 3 ...; after 3 in a row with no answer, a last text or email, then Not now for 60 days (one tap) */
     var MAXT = S.data.tries.max, BACK = S.data.tries.back, tr = r.tries || 0, working = DONE().indexOf(r.stage) < 0 && r.stage !== 'notnow';
     if (tr >= MAXT && working) {
       var t4 = el('div', 'tries4'); t4.setAttribute('data-tries', String(tr)); t4.appendChild(el('b', null, tr + ' tries in a row with no answer. '));
@@ -1931,10 +1934,10 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
     fr.appendChild(fd); s.appendChild(fr);
     var hint = el('div', 'fuhint'); s.appendChild(hint);
     function paint() { [].forEach.call(fr.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-fu') === fu.k)); }); fd.hidden = fu.k !== 'pick'; hint.hidden = !fu.auto; }
-    hint.textContent = 'After a No answer the follow-up goes to the next working day (' + fmtDay(S.data.nextBiz || addBiz(1)) + ') unless you pick one.';
+    hint.textContent = 'After a No answer or a voicemail the follow-up goes two days on (' + fmtDay(S.data.nextBiz || noAnsDay()) + '; a Saturday moves to Monday, a Sunday to Tuesday) unless you pick one.';
     paint();
-    /* the follow-up day for a touch: a No answer goes to the next working day (Sixfold's rule) unless a chip was tapped */
-    var fuDay = function (kind) { if (fu.auto && kind === 'call/noanswer') return S.data.nextBiz || addBiz(1); return fu.k === 'keep' ? '' : fu.k === 'pick' ? fd.value : fu.k === '1' ? addBiz(1) : fu.k === '3' ? addBiz(3) : addBiz(5); };
+    /* the follow-up day for a touch: a No answer or a voicemail goes two days on (7 Dec) unless a chip was tapped */
+    var fuDay = function (kind) { if (fu.auto && NOANS[kind]) return S.data.nextBiz || noAnsDay(); return fu.k === 'keep' ? '' : fu.k === 'pick' ? fd.value : fu.k === '1' ? addBiz(1) : fu.k === '3' ? addBiz(3) : addBiz(5); };
     s._fuDay = fuDay;
     var qb = el('div', 'qb');
     QUICK.forEach(function (x) { var b = el('button', 'h-' + x[3]); b.appendChild(icBox(x[4])); b.appendChild(document.createTextNode(x[2])); b.type = 'button'; b.setAttribute('data-m', x[0] + '/' + x[1]); b.addEventListener('click', function () { logTouch(r, { m: x[0], out: x[1], note: note.value, fu: fuDay(x[0] + '/' + x[1]) }, b); }); qb.appendChild(b); });
@@ -4212,25 +4215,10 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
   function adsSee() { return !S.data || !S.data.ads || S.data.ads.see !== false; }
   function setAds(g) {
     var A = S.data.ads; if (!A || !A.mine) return;
+    /* 7 Dec 2026 (Matthew: Home's Hot list, "the Hot/Warm local advertisers, now open to everyone"): no switch any more, everyone sees them */
     var c = el('div', 'card info'); c.setAttribute('data-set', 'adsteam'); g.appendChild(c);
     c.appendChild(el('h3', null, 'Local advertisers for the whole team'));
-    c.appendChild(el('p', 'soft', 'Off: only you and Claire see the Local advertisers cards, the Suggested finds and + Local advertiser. Brandon, the other admins and the sellers don’t see them anywhere (a card one of them already owns or worked stays theirs). On: everyone on the sponsor desk sees them again.'));
-    var seg = el('div', 'seg'); [['off', 'Off (only me and Claire)'], ['on', 'On (the whole team)']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-adsteam', o[0]); b.setAttribute('aria-pressed', String((o[0] === 'on') === !!A.on));
-      b.addEventListener('click', function () { if ((o[0] === 'on') === !!A.on) return; api('adsteam', { on: o[0] === 'on' }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); return; } toast(j.ads.on ? 'Local advertisers: the whole team sees them' : 'Local advertisers: only you and Claire'); load(null, true); }).catch(function () { toast('No connection.'); }); });
-      seg.appendChild(b); });
-    c.appendChild(seg);
-    /* 7 Dec 2026 (Matthew: "build it per person for bria and brandon"): while it is off, a tick per person */
-    if (A.people && A.people.length) {
-      c.appendChild(el('p', 'soft', A.on ? 'Everyone sees them now. The ticks below count again once it is off.' : 'Or only some people (while it is off):'));
-      var who = (A.who || []).map(function (n) { return n.toLowerCase(); }), box = el('div', 'adswho'); c.appendChild(box);
-      A.people.forEach(function (n) {
-        var lb = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.checked = who.indexOf(n.toLowerCase()) >= 0; cb.setAttribute('data-adswho', n); cb.disabled = !!A.on;
-        cb.addEventListener('change', function () { var pick = []; box.querySelectorAll('input[data-adswho]').forEach(function (x) { if (x.checked) pick.push(x.getAttribute('data-adswho')); });
-          api('adsteam', { who: pick }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); cb.checked = !cb.checked; return; } toast(cb.checked ? n + ' sees Local advertisers' : n + ' no longer sees Local advertisers'); load(null, true); }).catch(function () { toast('No connection.'); cb.checked = !cb.checked; }); });
-        lb.appendChild(cb); lb.appendChild(document.createTextNode(' ' + n)); box.appendChild(lb);
-      });
-    }
-    c.appendChild(el('small', null, (A.on ? 'On.' : 'Off.') + (!A.on && A.who && A.who.length ? ' Also: ' + A.who.join(', ') + '.' : '') + (A.by ? ' Last changed by ' + A.by + (A.at ? ', ' + ago(A.at) : '') + '.' : '')));
+    c.appendChild(el('p', 'soft', 'Open to everyone since 7 Dec: the Local advertisers cards, + Local advertiser, and the Hot list on everyone’s Home (the Hot and Warm ones nobody owns yet). Suggested stays with you and Claire.'));
   }
   function drawSettings() {
     if (S.data.me.role !== 'admin') { main.appendChild(el('div', 'empty', 'Only an admin sees the settings.')); return; }
