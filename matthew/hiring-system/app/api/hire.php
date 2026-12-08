@@ -81,9 +81,9 @@ function handle(string $action, bool $isPost, array $b): array {
     $now = time(); $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
     if ($action === 'signin') {
         if (!$isPost) fail('POST required', 405);
-        q('DELETE FROM tries WHERE at < ?', [$now - 3600]);
+        q('DELETE FROM tries WHERE at < ?', [$now - 86400]);
         if ((int) val('SELECT COUNT(*) FROM tries WHERE k = ? AND at > ?', [$ip, $now - 900]) >= 10) fail('Too many tries. Wait 15 minutes.', 429);
-        if ((int) val('SELECT COUNT(*) FROM tries') >= 100) fail('Sign-in is paused for a while after too many wrong codes. Try again later.', 429);
+        if ((int) val("SELECT COUNT(*) FROM tries WHERE k NOT LIKE 'apply:%'") >= 100) fail('Sign-in is paused for a while after too many wrong codes. Try again later.', 429);
         $email = normEmail((string) ($b['email'] ?? '')); $code = preg_replace('/\D/', '', (string) ($b['code'] ?? '')) ?? '';
         $p = $email !== '' ? one('SELECT * FROM people WHERE email = ? AND active = 1', [$email]) : null;
         if (!$p || strlen($code) !== 8 || $p['code_hash'] === '' || !password_verify($code, $p['code_hash'])) { q('INSERT INTO tries (k, at) VALUES (?, ?)', [$ip, $now]); fail('That email and code did not work.', 401); }
