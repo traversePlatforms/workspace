@@ -54,7 +54,7 @@ const NEVER = [
   [/people-?search|skip-?trace/i, 'people-search'],
   [/^traverse\/data-pipeline\//, 'door-territory owner lists and data'],
   [/(^|\/)Desktop\/SURGE(\/|$)|desktop-surge/i, 'the Desktop SURGE folder'],
-  [/door-territory/i, 'door territory: owner names from parcel data (a private list)'],
+  /* 9 Dec 2026, Matthew: "add the door territory sheets too" (the sixfold door-territory sheets are listed; data-pipeline stays out) */
   [/(^|\/)(data|desk-data-local|data-local|exports?)(\/|$)/, 'data export (data/ folder)']
 ];
 /* ---- not documents: code, tests, builds, sites, apps ---- */
