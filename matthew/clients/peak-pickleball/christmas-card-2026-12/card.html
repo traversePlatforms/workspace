@@ -1,0 +1,61 @@
+<!doctype html>
+<html><head><meta charset="utf-8">
+<style>
+@font-face{font-family:Vibes;src:url(font3.ttf)}
+@font-face{font-family:Corm;font-style:italic;src:url(font1.ttf)}
+@font-face{font-family:Corm;font-style:normal;src:url(font2.ttf)}
+html,body{margin:0;padding:0}
+body{width:1080px;height:1350px;overflow:hidden;background:#16304f}
+.card{position:relative;width:1080px;height:1350px;
+  background:radial-gradient(ellipse at 50% 38%,#24497a 0%,#1F3D67 40%,#122640 100%);}
+.frame{position:absolute;inset:44px;border:3px solid #d9b866;border-radius:6px}
+.frame2{position:absolute;inset:58px;border:1px solid rgba(217,184,102,.55);border-radius:4px}
+.snow{position:absolute;inset:0}
+.center{position:absolute;left:0;right:0;text-align:center;color:#fff}
+.small{font-family:Corm;font-style:italic;font-size:46px;color:#e9d9a8;letter-spacing:1px}
+.merry{font-family:Vibes;font-size:190px;line-height:1;color:#fff;text-shadow:0 4px 18px rgba(0,0,0,.35)}
+.msg{font-family:Corm;font-size:44px;line-height:1.35;color:#f3f5f7}
+.rule{width:220px;height:2px;margin:0 auto;background:linear-gradient(90deg,transparent,#d9b866,transparent)}
+.logo{position:absolute;left:50%;transform:translateX(-50%);bottom:120px;width:520px}
+</style></head><body>
+<div class="card">
+  <svg class="snow" width="1080" height="1350" viewBox="0 0 1080 1350" id="snow"></svg>
+  <div class="frame"></div><div class="frame2"></div>
+
+  <!-- ornament: a pickleball hanging from the top frame -->
+  <svg style="position:absolute;left:440px;top:58px" width="200" height="330" viewBox="0 0 200 330">
+    <defs>
+      <radialGradient id="ball" cx="38%" cy="35%" r="70%">
+        <stop offset="0" stop-color="#f6ff9a"/><stop offset=".55" stop-color="#d4e83a"/><stop offset="1" stop-color="#8fa318"/>
+      </radialGradient>
+    </defs>
+    <line x1="100" y1="0" x2="100" y2="150" stroke="#d9b866" stroke-width="3"/>
+    <rect x="86" y="146" width="28" height="22" rx="4" fill="#d9b866"/>
+    <circle cx="100" cy="240" r="78" fill="url(#ball)"/>
+    <g fill="#6f7f12" opacity=".75">
+      <circle cx="100" cy="240" r="9"/><circle cx="70" cy="214" r="8"/><circle cx="130" cy="214" r="8"/>
+      <circle cx="66" cy="262" r="8"/><circle cx="134" cy="262" r="8"/><circle cx="100" cy="288" r="8"/>
+      <circle cx="100" cy="192" r="7"/><circle cx="44" cy="240" r="6"/><circle cx="156" cy="240" r="6"/>
+    </g>
+    <ellipse cx="76" cy="206" rx="20" ry="12" fill="#fff" opacity=".35" transform="rotate(-30 76 206)"/>
+  </svg>
+
+  <div class="center small" style="top:400px">From all of us at Peak Pickleball</div>
+  <div class="center merry" style="top:500px">Merry</div><div class="center merry" style="top:665px">Christmas</div>
+  <div class="center" style="top:890px"><div class="rule"></div></div>
+  <div class="center msg" style="top:925px">Thank you for a great year<br>on the courts.</div>
+  <img class="logo" src="logo-slogan-white.png">
+</div>
+<script>
+  // deterministic snowfall
+  let s=7;const r=()=>{s=(s*9301+49297)%233280;return s/233280};
+  const svg=document.getElementById('snow');let h='';
+  for(let i=0;i<140;i++){const x=r()*1080,y=r()*1350,rad=1.2+r()*3.6,o=.25+r()*.6;
+    h+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${rad.toFixed(1)}" fill="#fff" opacity="${o.toFixed(2)}"/>`;}
+  const flake=(x,y,sz,o)=>{let g=`<g transform="translate(${x} ${y})" stroke="#fff" stroke-width="2.4" stroke-linecap="round" opacity="${o}">`;
+    for(let a=0;a<6;a++){g+=`<g transform="rotate(${a*60})"><line x1="0" y1="0" x2="0" y2="${-sz}"/><line x1="0" y1="${-sz*.55}" x2="${sz*.25}" y2="${-sz*.78}"/><line x1="0" y1="${-sz*.55}" x2="${-sz*.25}" y2="${-sz*.78}"/></g>`}
+    return g+'</g>'};
+  h+=flake(180,230,38,.5)+flake(900,210,30,.45)+flake(150,1040,30,.4)+flake(930,1000,40,.5)+flake(860,620,22,.35)+flake(210,660,24,.35);
+  svg.innerHTML=h;
+</script>
+</body></html>
