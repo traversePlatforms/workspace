@@ -58,6 +58,23 @@ Peak's own cancellation numbers fit this. About a third of people who leave say 
 
 **The tone.** He's being careful: he's an ex-employee, Scott's son and now a member, and he doesn't want to look like he's taking over. It reads as genuine. He also sells a "Business Engineer" service through ForwardCanon, so Peak could become a client of his later. Listen, take his list, and set the longer talk he wants for another day.
 
+## What Cord may suggest, next to what we already have
+
+His exact list isn't known yet; these are our guesses from his text. Where something of ours isn't built yet, the "How we'll do it" column says how we plan to.
+
+| His likely suggestion | What we already have | Built yet? | How we'll do it | Overlap |
+|---|---|---|---|---|
+| CourtReserve retrying failed card payments | A reminder email and text before an account is suspended | Draft only (failed-payment reminders, 9 Dec) | Four messages: a reminder the day after a declined payment, an optional last reminder on day 7, a notice on the day of suspension, and a cancellation notice 30 days after suspension if still unpaid. Tyler OKs the plan, Cammie the wording. Email first; texts wait until Peak's texting registration is done | They work together: his setting retries the card, ours tells the member |
+| A required cancellation reason | The Cancellations card in Peak numbers (889 leavers read from CourtReserve) | The card is built; the front-desk log is a plan (9 Dec) | Every cancel request is entered in CourtReserve while the member is on the phone or at the desk, with a "Cancels On" date and the reason in one set format (how they asked, who took it, date asked, reason). The existing cancellation report then shows every request with no extra tool | Yes: a required reason in CourtReserve makes our card's data better |
+| The check-in kiosk | A fix for the front-desk scanners, whose scans land in the wrong window | Planned for one night visit (field sheet, 9 Dec) | One evening after close: create the kiosk in CourtReserve settings, run it on its own PC with a scanner plugged in so scans only go to check-in, and set up the phones the same night. About 2 to 3 hours | Close overlap: ask him before we touch the scanners |
+| Automatic booking reminders | The welcome and automation emails that replace Patch | Built; running in test mode (shadow), nothing sending yet | Cammie approves each email. They move over from Patch one at a time in January, then the newsletter and the rest | Risk of double messages: decide which system sends reminders so members don't get both |
+| Gift cards | Three options sent to Tyler (Square gift cards, fixing Cord's old tool, or a new tool that works with the card printer) | Not built; waiting on Tyler's pick | We recommended Cord fix his own tool, since he built it. If Peak prefers not, Square online gift cards take about an hour to set up | Direct overlap, and it already points to him |
+| Waitlists | Nothing | No | Not planned | His alone |
+| Cheap plans eating better-paying ones | The Cancellations card, plus the court rates, annual plans and senior age questions on the Thursday sheet | Numbers are built; no price changes planned | Nothing to build. If he confirms the problem, we bring the numbers and the ideas in the section above | No clash: we have numbers, not a pricing change |
+| His product itself, AI memory | Matthew's J.A.R.V.I.S. memory, for his own use | Built and in daily use | Stays for our own use; not sold | Same idea, no competition |
+
+**At the meeting:** when he names a setting, say what we already have next to it. Settle reminders and gift cards on the spot, so the work isn't done twice and members don't get double messages.
+
 ## 1. What changed since 1 Dec
 
 | Item | 1 Dec | 9 Dec |
@@ -195,3 +212,5 @@ All of this comes from public pages, page code, web headers and public records. 
 **Not confirmed or left out:** whether sign-up and the ChatGPT connection work (not tested, by rule); that ForwardCanon-Workspaces is theirs; Mem0's licence, Zep's Graphiti, Notion memory, Glean prices. No people-search; founder details only from forwardcanon.com/about.
 
 **Cord's text section (added 9 Dec evening):** our reading of his message, not confirmed by him. The "about a third say pausing" and Starter figures come from the Peak numbers Cancellations card (CourtReserve cancellation export, pulled 9 Dec 2026). The pricing ideas are suggestions, not tested.
+
+**Overlap table (added 9 Dec evening):** from our own files: failed-payment-reminders-DRAFT-2026-12-09.md, cancellation-log-plan-2026-12-09.md, phone-and-scanner-night-steps-2026-12-09.md, outbox-patch-replacement-plan-2026-11-23.md, the 9 Dec gift card email to Tyler, and the Peak numbers Cancellations card. Cord's suggestions in the first column are guesses until he names them.
