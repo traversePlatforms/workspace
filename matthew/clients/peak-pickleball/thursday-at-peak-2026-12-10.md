@@ -40,4 +40,5 @@ Arrive about 10:30. Nothing is sent, switched on or changed live without a go.
 - [ ] **CourtReserve:** does it retry failed card payments, and is there a member-notes field for cancel requests?
 - [ ] **Desk phones:** look at the backs (Tyler texted photos you haven't passed on), Wi-Fi or wired.
 - [ ] **5 suspended accounts:** Tyler has the list (emailed 9 Dec). Has he cancelled them?
-- [ ] **Wes:** emailed 9 Dec for hosting access, backups, Avada licence, child theme and plugins. Any answer?
+- [x] **Wes:** answered 9 Dec. Peak owns the site; nightly backups on his server (KnownHost); Avada is under his licence (moot once the new site is live); one Volunteer Form (the new site needs its own); hosting access sent by one-time link (Matthew to open and save).
+- [ ] **Tyler: Lighthouse.** What does Peak pay Lighthouse Web Design for hosting, and is there a contract or notice period? Matters when the new site replaces his server.
