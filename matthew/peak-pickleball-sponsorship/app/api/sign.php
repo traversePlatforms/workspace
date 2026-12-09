@@ -143,6 +143,7 @@ $in = function (string $k, string $label, string $type = 'text', string $ac = ''
 $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
     . '<p class="soft" style="margin:0">Sent by ' . $h($c['by']) . ' at Peak Pickleball on ' . $h(date('F j, Y', (int) $c['at'])) . '. This link works until ' . $h(date('F j, Y', (int) $c['exp'])) . '.</p>'
     . ctSumHtml($h, $D, $v)   /* 4 Dec 2026 (Matthew): the deposit taken, then the monthly amount; no total (the agreement says it), no Terms box up top (the tick at the bottom links them) */
+    . (!empty($c['amended']) ? '<p class="err" role="note" style="margin:0 0 10px">* Amended ' . $h((string) $c['amended']) . ': the Sponsorship Terms were updated. Please reread them before you sign.</p>' : '')   /* 9 Dec 2026 (Matthew: "add a little * at the top of everyones link saying it has been amended") */
     . '<h2>The agreement</h2><div class="doc" data-doc="1">' . $h($draft) . '</div><p class="soft">The blanks fill in with your company’s details below when you sign.</p>'
     . '<form method="post" enctype="multipart/form-data" id="sf"><h2>Your company’s details</h2><p class="soft" style="margin:0">Check them, and fill in anything missing.</p>'
     . '<div class="two">' . $in('legal_name', 'Legal business name', 'text', 'organization') . $in('website', 'Website', 'text', 'url') . '</div>'
