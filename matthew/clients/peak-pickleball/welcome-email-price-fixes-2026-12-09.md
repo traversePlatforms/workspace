@@ -1,6 +1,6 @@
 # Welcome-email price and notice fixes, from Tyler's answers (Wed 9 Dec 2026)
 
-For Cammie's review. **Nothing here has been changed in the live templates.** Everything is ready to paste when she says so.
+**Update 9 Dec 2026: Matthew said "Go ahead and fix the emails." The fixes marked Done below were applied the same day (see "Status after the fix" at the end). Nothing was switched on or started sending.**
 
 ## Where I looked
 
@@ -75,3 +75,30 @@ Tyler's facts (his email of 9 Dec): 15 days' notice before the next billing date
 - Starter and Play court rate $7 vs $6 (the live text uses $7, as CourtReserve's plan text says). Student $6 vs $7. Flex hours and discounts. Drop In $12 per person or per court. None were in Tyler's answers.
 - Senior Unlimited hours (8 am to 2 pm): taken from CourtReserve's plan text; Tyler's answer gave the price only.
 - The website says "Cancel anytime" on /membership/ in one place (`website-plan-2026-11-23.md` line 36). It should match the 15-day rule. Not part of this task.
+
+## Status after the fix (9 Dec 2026)
+
+Live: each change is a NEW VERSION of the email in the Peak Emails app (old version kept; "Put this back" restores it). Backup of the whole file before: `~/upload-backups/peak-automations.before-emailfix-20261209.json` on the server. Every email is still Shadow; on/off, pause, rules and audiences are unchanged. Nothing sends.
+
+| Row | Status | Where it landed |
+|---|---|---|
+| 1, 5, 14 | Done 9 Dec | LIVE `welcome-starter` v2 |
+| 2 | Done 9 Dec | LIVE `welcome-platinum` v2 |
+| 3, 15 | Done 9 Dec | LIVE `welcome-play` v2 |
+| 4 | Done 9 Dec | LIVE `welcome-flex` v2 (discount line left: row 16) |
+| 6 | Done 9 Dec | LIVE `welcome-unlimited` v2 |
+| 7, 10 | Done 9 Dec | LIVE `welcome-senior-play` v2 |
+| 8, 12 | Done 9 Dec | LIVE `welcome-senior-unlimited` v2 |
+| 9 | Done 9 Dec | LIVE `welcome-student` v2 (the placeholder note about "no cancellation notice" updated) |
+| 11 | Not changed 9 Dec | Unconfirmed: the $10/hour line stays, still to confirm with Tyler |
+| 13 | Held 9 Dec | Decision for Cammie (switch off or not); nothing changed |
+| 16 | Held 9 Dec | Flex discount: waits for Tyler |
+| 17 | Done 9 Dec | LIVE `free-class-follow-up` v3 (full design: HTML and plain text) |
+| 18 | Done 9 Dec | LIVE `win-back` step 1 v3 (full design: HTML and plain text; "For players 55+" kept, age unconfirmed) |
+| 19 to 26 | Done 9 Dec | DRAFT files 06, 07, 08, 09, 10, 11, 13, 14 (`.txt` and `.html`) |
+| 27 | Done 9 Dec | DRAFT 02 (`.txt` and `.html`) |
+| 28 | Done 9 Dec | DRAFT 12a (`.txt` and `.html`) |
+| 29 | Done 9 Dec | `patch-automations-2026-11-23.md` line 193 |
+| 30 | Done 9 Dec | `patch-automations-2026-11-23.md` line 400 and `needs-from-tyler.md` item 27: notice marked answered; the $6 vs $7 court rate stays open |
+
+Not touched: "Decisions for Cammie and Tyler" and "Not confirmed" above. Annual lines and the phone number were left as they were. The generated previews (`automation-emails-2026-12-07/previews/`, `automation-emails-review.pdf`) were not rebuilt and still show the old wording.

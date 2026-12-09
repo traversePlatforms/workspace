@@ -1,0 +1,34 @@
+Welcome to Peak Senior Play
+
+Hi {first_name},
+
+Your Peak Senior Play membership is live: an easy, affordable way for players 55 and over to stay active and play together.
+
+Your plan
+
+- $29 a month.
+- $6 an hour during senior programming.
+- Court reservations and Open Play outside those hours: [FILL: rate, Patch said $10 an hour, Drop In is $12].
+- To cancel your membership, call us or stop by the front desk at least 15 days before your next billing date. Cancelling is not available in the app.
+- Pay yearly and save 5%. Annual plans are not refundable if cancelled.
+
+Getting started
+
+- Get the CourtReserve app (search "CourtReserve" in the App Store or Google Play). It is where you book courts, see your reservations and find your check-in code.
+- Check in at the front desk every time you play: show the QR code in your CourtReserve app, or a photo ID. No check-in, no court.
+- Cancel a court at least 4 hours ahead to avoid a fee.
+- List every player on the reservation. Players who are not listed are still charged, and you can play with more than four as long as everyone is registered.
+
+See Senior Club sessions: https://app.courtreserve.com/Online/Events/List/11811/3KBXMKOKI711811
+
+Questions? Reply to this email or ask a Player Assistant at the front desk.
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball
+1730 Briargate Blvd, Colorado Springs, CO 80920
+(719) 377-4725
+You are getting this because you have an account with Peak Pickleball.
+Unsubscribe: {unsubscribe_url}

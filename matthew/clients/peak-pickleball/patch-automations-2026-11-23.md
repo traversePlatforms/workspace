@@ -190,7 +190,7 @@ Conventions for every draft below.
 ### B. New member welcome series (restores row 3, adds steps)
 **Trigger:** paid plan starts (proven: row 3 fired ~28 h after a dues payment). **Audience:** new paid plans (Starter, Play, Flex, Unlimited, Senior Play, Senior Unlimited, Platinum, Student). **Exclude:** plan changes between paid plans (send L instead), staff, sponsors. **Timing:** B1 the next morning at 8 am, B2 day 3, B3 day 14, B4 day 30.
 
-**B1. Email: the existing per-plan welcome, switched back on, with three fixes.** Use $7 per hour where CourtReserve says so. Use 15 days' cancellation notice for Play and Flex, as CourtReserve's plan text says. Link Play members to the right Facebook group, not the "Starter Community".
+**B1. Email: the existing per-plan welcome, switched back on, with three fixes.** Use $7 per hour where CourtReserve says so. Use 15 days' cancellation notice for all plans (Tyler, 9 Dec 2026: before the next billing date; cancel by phone or at the front desk). Link Play members to the right Facebook group, not the "Starter Community".
 
 **B1b. Text, same morning (text opt-ins only)**
 > Peak Pickleball: Welcome to the Peak family, {first_name}! 🎉 Download the CourtReserve app to book courts and check in with your QR code. Reply STOP to opt out.
@@ -397,7 +397,7 @@ Keep row 1 (gear 50%). It's Peak's longest-running automation, but it has sent n
 4. Does CourtReserve already send booking reminders, payment-failed or card-expiring emails?
 5. The offers and rewards in brackets: win-back offer, referral reward, birthday member perk, freeze option, and whether Starter eligibility expires.
 6. Texts: what Patch's text pricing is within the $499/month, and the sending number.
-7. The court rate for Starter and Play ($7 per CourtReserve, $6 in the emails) and Play's notice period (15 or 30 days).
+7. The court rate for Starter and Play ($7 per CourtReserve, $6 in the emails) (Play's notice period: ANSWERED 9 Dec 2026 by Tyler: 15 days, all plans. The $6 vs $7 court rate is still open.)
 
 ## Fact-check log
 

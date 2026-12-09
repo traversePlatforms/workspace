@@ -105,7 +105,7 @@ Simplest ask (Matthew, 19 Nov): give Matthew the **Exchange Administrator** role
     (during working hours), latest edit this morning. **The real ask:** who is editing the Patch automations, what's the plan, and how do we
     coordinate so Matthew's drafts (patch-automations-2026-11-23.md) don't collide with theirs.
 27. **Two small fixes the pull turned up:** the welcome emails say $6 an hour and 30 days' notice, CourtReserve says $7 and 15 days (which is
-    right?); and "How did you hear about us?" is blank on 95% of accounts: making it required at sign-up lets ads be measured.
+    right?) [notice ANSWERED 9 Dec 2026 by Tyler: 15 days, all plans; the $6 vs $7 court rate is still open]; and "How did you hear about us?" is blank on 95% of accounts: making it required at sign-up lets ads be measured.
 28. **Missed dues payments: what happens today, and a reminder.** 21 paid accounts are suspended on the member list (5 of them since
     Jan 2026, so the 11-day auto-cancel isn't happening for them). (Corrected 23 Nov: the "27 unpaid ($1,690)" figure was mostly charges
     not due yet; only 2 November charges ($194) were past due on 23 Nov.) From the data: about 58 dues charges a month are paid more than a

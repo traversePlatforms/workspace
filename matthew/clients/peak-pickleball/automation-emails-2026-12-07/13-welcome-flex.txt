@@ -1,0 +1,34 @@
+Welcome to Peak Flex
+
+Hi {first_name},
+
+Your Peak Flex membership is live: one monthly price, so you can play without counting hours.
+
+Your plan
+
+- $99 a month, no contract, billed monthly.
+- To cancel your membership, call us or stop by the front desk at least 15 days before your next billing date. Cancelling is not available in the app.
+- No hourly court fees [FILL: at all hours, or Mon-Sat 12-5 pm and all day Sunday only? CourtReserve and the website disagree].
+- Book courts up to 7 days ahead.
+- [FILL: military/senior discount and Family Plan: CourtReserve says yes, the website says no.]
+
+Getting started
+
+- Get the CourtReserve app (search "CourtReserve" in the App Store or Google Play). It is where you book courts, see your reservations and find your check-in code.
+- Check in at the front desk every time you play: show the QR code in your CourtReserve app, or a photo ID. No check-in, no court.
+- Cancel a court at least 4 hours ahead to avoid a fee.
+- List every player on the reservation. Players who are not listed are still charged, and you can play with more than four as long as everyone is registered.
+
+Book a court: https://app.courtreserve.com/Online/publicbookings/11811/landing
+
+Questions? Reply to this email or ask a Player Assistant at the front desk.
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball
+1730 Briargate Blvd, Colorado Springs, CO 80920
+(719) 377-4725
+You are getting this because you have an account with Peak Pickleball.
+Unsubscribe: {unsubscribe_url}
