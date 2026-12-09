@@ -22,6 +22,42 @@ For Matthew, for Thursday 10 Dec 2026 at Peak Pickleball with Cord Wilson and Nn
 
 **My read.** Helping Cord is the better move than building a rival. The space is crowded with the AI companies themselves, and a rival product would strain the Peak relationship. Matthew's best offers are: a real user who already runs this kind of setup, launch fixes for the site, and plain-English selling to small businesses.
 
+## His app, explained simply
+
+Every time you talk to an AI like ChatGPT, it forgets most of what you told it last time, so you keep explaining yourself over and over. ForwardCanon is a notebook about you or your business that the AI is allowed to read. The AI looks in the notebook before it answers, so it already knows your stuff. When the AI learns something new, it can't just scribble in the notebook. It has to ask "can I add this?" and a person says yes or no. The notebook remembers every change and where each fact came from, so you can always check it.
+
+## Cord's text: what it likely means
+
+Cord's message before the meeting was about two things. These are our guesses, so ask him.
+
+**1. "A few button pushes" in CourtReserve.** These are settings Peak already pays for but hasn't switched on, so nothing has to be built. He helped set up Peak's systems from the start, so he knows what's switched off. Likely candidates, matching what Tyler said nobody is sure about:
+
+- whether CourtReserve tries a failed card payment again by itself;
+- a cancellation reason members have to fill in when they leave;
+- the check-in kiosk;
+- waitlists for full sessions;
+- automatic reminders before bookings;
+- gift cards, which he's already looking at.
+
+**Ideas to bring:** write down each setting he names. Check each one with Tyler before anyone turns it on, because some of them email or text members. Where a setting sends a message, we already have the wording and the welcome emails to line it up with.
+
+**2. "Peak's Self-Cannibalization Problem."** This probably means Peak's cheaper options eat its better-paying ones:
+
+- Open Play, drop-ins and unlimited plans fill courts that could be sold at higher rates;
+- regulars get enough play without ever upgrading;
+- the busy hours get crowded, which pushes people away.
+
+Peak's own cancellation numbers fit this. About a third of people who leave say they're "pausing", and Starter members leave fast (see the Cancellations card in Peak numbers).
+
+**Ideas to bring, if he confirms it:**
+
+- busy-hour and quiet-hour prices, so the cheapest plans don't take the best court times;
+- a pause option that costs a little and keeps the member, instead of a full cancel;
+- a clear step up from Starter, offered at the moment a regular has used the plan enough to want more;
+- a check, before any new discount, of which plan it would pull people away from.
+
+**The tone.** He's being careful: he's an ex-employee, Scott's son and now a member, and he doesn't want to look like he's taking over. It reads as genuine. He also sells a "Business Engineer" service through ForwardCanon, so Peak could become a client of his later. Listen, take his list, and set the longer talk he wants for another day.
+
 ## 1. What changed since 1 Dec
 
 | Item | 1 Dec | 9 Dec |
@@ -157,3 +193,5 @@ All of this comes from public pages, page code, web headers and public records. 
 - Claude: support.claude.com/en/articles/11817273 and /11175166; claude.com/blog/memory. ChatGPT: help.openai.com/en/articles/8590148 and /12584461. Others: notion.com/product/ai; developers.notion.com/docs/mcp; glean.com; docs.glean.com MCP pages; mem0.ai/pricing; getzep.com/pricing; letta.com.
 
 **Not confirmed or left out:** whether sign-up and the ChatGPT connection work (not tested, by rule); that ForwardCanon-Workspaces is theirs; Mem0's licence, Zep's Graphiti, Notion memory, Glean prices. No people-search; founder details only from forwardcanon.com/about.
+
+**Cord's text section (added 9 Dec evening):** our reading of his message, not confirmed by him. The "about a third say pausing" and Starter figures come from the Peak numbers Cancellations card (CourtReserve cancellation export, pulled 9 Dec 2026). The pricing ideas are suggestions, not tested.
