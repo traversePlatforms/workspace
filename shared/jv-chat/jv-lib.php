@@ -78,7 +78,7 @@ function jvAll(bool $everyone = false): array {
         if ($k === 'msg') {
             $t['msgs'][] = ['from' => (string) ($r['from'] ?? ''), 'text' => (string) ($r['text'] ?? ''), 'at' => (int) ($r['at'] ?? 0), 'who' => 'person',
                 'photos' => array_values(array_filter((array) ($r['photos'] ?? []), 'is_array')), 'audio' => array_values(array_filter((array) ($r['audio'] ?? []), 'is_array')),
-                'role' => (string) ($r['role'] ?? '')] + (isset($r['scope']) ? ['scope' => $r['scope']] : []) + (isset($r['acct']) ? ['acct' => (string) $r['acct']] : []);
+                'role' => (string) ($r['role'] ?? '')] + (isset($r['scope']) ? ['scope' => $r['scope']] : []) + (isset($r['acct']) ? ['acct' => (string) $r['acct']] : []) + (isset($r['mode']) ? ['mode' => (string) $r['mode']] : []);
             $t['status'] = 'new';
         } elseif ($k === 'reply') {
             $t['msgs'][] = ['from' => JV_NAME, 'text' => (string) ($r['text'] ?? ''), 'at' => (int) ($r['at'] ?? 0), 'who' => 'jarvis', 'refresh' => !empty($r['refresh']), 'files' => array_values(array_filter((array) ($r['files'] ?? []), 'is_array'))];
@@ -165,6 +165,10 @@ function jvSend(string $me, bool $all, array $body, array $who = []): array {
     if (array_key_exists('scope', $who)) $row['scope'] = $who['scope'];
     if (!empty($who['acct'])) $row['acct'] = (string) $who['acct'];
     if (!empty($who['app'])) $row['app'] = (string) $who['app'];   /* the post calendar it was written in (2026-12-09) */
+    /* mode (2026-12-09, Matthew: "Every application should have access to jarvis"): how far J.A.R.V.I.S. may go for this person in this app,
+       set by the app from the sign-in, never by the page: ask = answers only, any change goes to Matthew (a view-only sign-in); act = only
+       the person's own buttons through the app's act path (jv.php <app> act); none = the app's older working session (Peak desk, post calendar) */
+    if (in_array($who['mode'] ?? '', ['ask', 'act'], true)) $row['mode'] = (string) $who['mode'];
     if (!jvAppend($row + ($photos ? ['photos' => $photos] : []) + ($audio ? ['audio' => $audio] : []))) return ['error' => 'Could not save that. Try again.', 'code' => 500];
     @chmod(jvLog(), 0600);
     return ['ok' => true, 'new' => $isNew, 'ticket' => jvView(jvAll()[$id], $me)];
@@ -207,11 +211,13 @@ function jvNext(bool $peek): ?array {
         $t = $new[0]; if (!$peek) jvAppend(['t' => 'status', 'id' => $t['id'], 'status' => 'working']);
     } finally { flock($lk, LOCK_UN); fclose($lk); }
     $tz = jvTz(); $dir = jvFilesDir() . '/' . $t['id'];
-    $conv = array_map(fn($m) => ['from' => $m['from']] + (($m['role'] ?? '') !== '' ? ['role' => (string) $m['role']] : []) + (isset($m['scope']) ? ['scope' => $m['scope']] : []) + ['when' => (new DateTime('@' . $m['at']))->setTimezone($tz)->format('D j M g:i a'), 'text' => $m['text']]
+    $conv = array_map(fn($m) => ['from' => $m['from']] + (($m['role'] ?? '') !== '' ? ['role' => (string) $m['role']] : []) + (($m['mode'] ?? '') !== '' ? ['mode' => (string) $m['mode']] : []) + (isset($m['scope']) ? ['scope' => $m['scope']] : []) + ['when' => (new DateTime('@' . $m['at']))->setTimezone($tz)->format('D j M g:i a'), 'text' => $m['text']]
         + (!empty($m['photos']) ? ['photos' => array_column($m['photos'], 'n')] : [])
         + (!empty($m['audio']) ? ['audio' => array_map(fn($a) => ['n' => (string) ($a['n'] ?? ''), 'secs' => (int) ($a['secs'] ?? 0)] + (isset($a['text']) ? ['text' => (string) $a['text']] : []) + (!empty($a['failed']) ? ['failed' => true] : []), $m['audio'])] : [])
         + (!empty($m['files']) ? ['files' => array_column($m['files'], 'n')] : []), $t['msgs']);
-    return ['id' => $t['id'], 'app' => jvApp(), 'by' => $t['by'], 'role' => $t['role'], 'ctx' => $t['ctx'], 'waiting' => count($new), 'conversation' => $conv, 'photoDir' => $dir, 'audioDir' => $dir];
+    $last = null; foreach ($t['msgs'] as $m) if ($m['who'] === 'person') $last = $m;
+    return ['id' => $t['id'], 'app' => jvApp(), 'by' => $t['by'], 'role' => $t['role'], 'ctx' => $t['ctx'], 'waiting' => count($new), 'conversation' => $conv, 'photoDir' => $dir, 'audioDir' => $dir,
+        'mode' => (string) ($last['mode'] ?? ''), 'lastBy' => (string) ($last['from'] ?? ''), 'lastRole' => (string) ($last['role'] ?? '')] + (isset($t['pcapp']) ? ['in' => (string) $t['pcapp']] : []);
 }
 function jvCount(): int { return count(array_filter(jvAll(), fn($t) => $t['status'] === 'new')); }
 /** a reply: status answered|matthew|working; files: PDFs jvAttach stored for this ticket. Returns the writer's name, or an error. */

@@ -73,6 +73,16 @@ if ($action === 'signout') {
 $mine = array_values(array_filter(oaWsIds(), fn($id) => oaRole($U, $id) !== null));
 if ($action === 'me') out(['ok' => true, 'me' => ['name' => $U['name'], 'super' => !empty($U['super'])], 'workspaces' => array_map(fn($id) => ['id' => $id, 'name' => oaWs($id)['name'], 'on' => !empty(oaWs($id)['on']), 'role' => oaRole($U, $id)], $mine)]);
 
+/* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the chat (Outbox's lib.php obJv). Matthew's
+   sign-in: his own, sees everyone's. Anyone else: their own; a viewer is ask mode (answers only; any change goes to Matthew), an editor
+   act mode (J.A.R.V.I.S. helps within the editor's own buttons; it never approves, sends, starts or pauses anything). Asked before the
+   viewer rule below, because asking is not a change to the workspace. */
+if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
+    $sup = !empty($U['super']); $roles = []; foreach ($mine as $w) $roles[$w] = (string) oaRole($U, $w);
+    $view = !$sup && !array_filter($roles, fn($r) => $r !== 'viewer');
+    $x = obJv($action, $isPost, $B, $sup ? 'Matthew Sharpe' : (string) $U['name'], $sup, $sup ? ['role' => 'owner'] : ['role' => $view ? 'viewer' : implode(',', array_unique($roles)), 'scope' => array_keys($roles), 'mode' => $view ? 'ask' : 'act']);
+    if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400)); out($x);
+}
 $wid = (string) ($isPost ? ($B['w'] ?? '') : ($_GET['w'] ?? '')); $W = in_array($wid, $mine, true) ? oaWs($wid) : null;
 if (!$W) fail('No such workspace, or no access to it.', 404);
 $need = function (string $what) use ($U, &$W) { if (!oaCan($U, $W, $what)) fail('Your role in this workspace cannot do that.', 403); };

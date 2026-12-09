@@ -36,6 +36,7 @@ $v = substr(md5((string) @filemtime(__DIR__ . '/app.js') . (string) @filemtime(_
 <div id="drbg" class="hide"></div>
 <aside id="dr" class="hide" role="dialog" aria-modal="true" aria-labelledby="drt"></aside>
 <div id="toast" role="status" aria-live="polite"></div>
+<script src="../jv-chat.js?v=<?= $v ?>"></script>
 <script src="app.js?v=<?= $v ?>"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 <?php
-/* J.A.R.V.I.S. for the Peak desk and the post calendar: the watcher's server tool (2026-11-21, TASKS JV-APPS). On the server it is
+/* J.A.R.V.I.S. for the Peak desk, the post calendar and (2026-12-09) the Emails apps and the Hiring desk: the watcher's server tool (2026-11-21, TASKS JV-APPS). On the server it is
  * ~/www/traverseplatforms.com/jv-tools/jv.php (beside public_html, never served); the laptop's watcher (traverse/ops/help-watch.sh), the cloud
  * watcher (help-watch-cloud.sh) and the reply script (traverse/ops/jv-reply.sh) run it over SSH. Each app's chat is its own help.log in its
  * own data folder (shared/jv-chat/jv-lib.php explains); this loads the app's own copy of that code.
@@ -44,9 +44,20 @@ if ($app === 'peak') {
     /* 2026-12-09: one calendar per company (post-calendar-tools/instances.php), one chat log for all four (post-calendar-data/jarvis/, what the
        watchers read). act works in the calendar the conversation was written in (jvTicketApp), so it can only ever touch that company's posts. */
     jvInit((string) (getenv('PC_JARVIS') ?: ((string) getenv('PC_PUBLIC') !== '' ? (string) (getenv('PC_DATA') ?: $SITE . '/post-calendar-data') : $SITE . '/post-calendar-data') . '/jarvis'), 'posts');
-    if ($cmd === 'act' && (string) getenv('PC_PUBLIC') === '') { $t0 = jvAll()[$a3] ?? null; putenv('PC_INSTANCE=' . ($t0 ? jvTicketApp($t0) : 'sixfold')); unset($t0); }
+    if (in_array($cmd, ['act', 'look', 'tool'], true) && (string) getenv('PC_PUBLIC') === '') { $t0 = jvAll()[$a3] ?? null; putenv('PC_INSTANCE=' . ($t0 ? jvTicketApp($t0) : 'sixfold')); unset($t0); }
     require $lib;
-} else jvDie("usage: php jv.php <peak|posts> next|count|reply|transcript|attach|final-since|act ...");
+} elseif ($app === 'emails') {
+    /* 2026-12-09 (Matthew: "Every application should have access to jarvis"): the four Emails apps (assistant/outbox/), one chat log for all
+       four beside public_html (each conversation marked with its company, as the post calendars are); the Peak home's handoff people write
+       from Automations (viewer = ask, editor = act) and Matthew from Outbox itself */
+    require_once (getenv('JV_LIB') ?: $SITE . '/public_html/outbox-092b0f/jv-lib.php');
+    jvInit((string) (getenv('JV_EMAILS_DIR') ?: $SITE . '/emails-jarvis-data'), 'emails');
+} elseif ($app === 'hire') {
+    /* 2026-12-09: the Hiring desk (matthew/hiring-system/), its chat in hiring-data/jarvis/ */
+    require_once (getenv('JV_LIB') ?: $SITE . '/public_html/hire-d219d7/api/jv-lib.php');
+    umask(0077);   /* the Hiring desk keeps its folders 0700 and files 0600 */
+    jvInit((string) (getenv('JV_HIRE_DIR') ?: $SITE . '/hiring-data/jarvis'), 'hire');
+} else jvDie("usage: php jv.php <peak|posts|emails|hire> next|count|reply|transcript|attach|final-since|look|act ...");
 
 /* how the writer hears of a reply, the app's own way */
 function jvTell(string $app, string $who, string $status, string $short, string $id): void {
@@ -73,13 +84,30 @@ switch ($cmd) {
     case 'transcript': { $r = jvTranscript($a3, $a4, (string) stream_get_contents(STDIN), in_array('--failed', $argv, true)); if (isset($r['error'])) jvDie($r['error']); echo "transcript saved: $a4\n"; exit(0); }
     case 'attach': { $r = jvAttach($a3, $a4, (string) stream_get_contents(STDIN)); if (isset($r['error'])) jvDie($r['error']); echo $r['name'], ' ', $r['size'], "\n"; exit(0); }
     case 'final-since': exit(jvFinalSince($a3, (int) $a4) ? 0 : 1);
-    case 'act': if ($app === 'posts') break; jvDie('act: the post calendar only');
+    case 'look': case 'tool': break;
+    case 'act': if ($app === 'posts') break; jvDie('act: the post calendar only (the other apps: tool)');
     default: jvDie("unknown command: $cmd");
+}
+
+/* ---- look and tool (2026-12-09): the restricted session's only reach for an ask or act conversation, in any app ----
+ *   php jv.php <app> look <id> [what]              what the writer can already see in that app, read only (as they are now)
+ *   php jv.php <app> tool <id> <action> [< body.json]   act mode only: one of the writer's own buttons, through the app's own code
+ * Only while that conversation is being worked on, only as its last writer, and an ask-mode writer is never given tool (REFUSED, exit 3). */
+if ($cmd === 'look' || $cmd === 'tool') {
+    $W = jvWorking($a3); if (!$W) jvRefuse('that conversation is not being worked on');
+    [$TK, $LAST] = $W; $MODE = (string) ($LAST['mode'] ?? ''); $WHO = (string) $LAST['from'];
+    if ($cmd === 'tool' && $MODE !== 'act') jvRefuse($MODE === 'ask' ? 'this person\'s sign-in is view only here: J.A.R.V.I.S. answers, and any change goes to Matthew' : 'tool is for act conversations only');
+    require __DIR__ . '/jv-look.php';
+    $r = $cmd === 'look' ? jvLook($app, $TK, $LAST, $a4) : jvTool($app, $TK, $LAST, $a4, (string) stream_get_contents(STDIN));
+    if (isset($r['refused'])) jvRefuse((string) $r['refused']);
+    jvOut($r); exit(0);
 }
 
 /* ---- the post calendar: act as the conversation's writer ---- */
 $W = jvWorking($a3); if (!$W) jvRefuse('that conversation is not being worked on');
 [$TK, $LAST] = $W;
+/* 2026-12-09: a view-only writer (a viewer, or a Peak home sign-in with no account here) is ask mode: J.A.R.V.I.S. never changes a post for them */
+if (($LAST['mode'] ?? '') === 'ask') jvRefuse('this person\'s sign-in is view only here: J.A.R.V.I.S. answers, and any change goes to Matthew');
 $acct = (string) ($LAST['acct'] ?? ''); $codes = (array) (pcJread('accounts.json', ['codes' => []])['codes'] ?? []);
 $A = $acct !== '' ? ($codes[$acct] ?? null) : null;
 if ($acct === '') {   /* a sign-in from before 16 Nov carries no account key: the one account with that name and role, if there is exactly one */
@@ -88,8 +116,8 @@ if ($acct === '') {   /* a sign-in from before 16 Nov carries no account key: th
 }
 if (!$A) jvRefuse('the person who wrote has no post calendar account now');
 $ROLE = (string) $A['role']; $ME = (string) $A['name'];
-if (!in_array($ROLE, ['admin', 'editor', 'client'], true)) jvRefuse('that account cannot change posts');
-$SCOPE = $ROLE === 'client' ? array_values(array_map('strval', (array) ($A['clients'] ?? []))) : null;
+if (!in_array($ROLE, ['admin', 'editor', 'client', 'drafter'], true)) jvRefuse('that account cannot change posts');   /* drafter (2026-12-09): writes drafts, like an editor */
+$SCOPE = in_array($ROLE, defined('PC_SCOPED') ? PC_SCOPED : ['client'], true) ? array_values(array_map('strval', (array) ($A['clients'] ?? []))) : null;
 $BY = $ME . ' (by J.A.R.V.I.S.)';
 $inScope = fn(string $c) => $SCOPE === null || in_array($c, $SCOPE, true);
 $op = $a4; $pid = (string) ($argv[5] ?? '');

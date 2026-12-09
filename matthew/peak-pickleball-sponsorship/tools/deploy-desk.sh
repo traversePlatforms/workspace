@@ -29,7 +29,7 @@ L=()
 for f in index.html sw.js; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
 L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min")
 for f in "$P"/app/api/*.php; do b=$(basename "$f"); L+=("$f|matthew/peak-pickleball-sponsorship/app/api/$b|$PUB/api/$b|copy"); done
-L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.php|copy" "$REPO/shared/jv-chat/jv.php|shared/jv-chat/jv.php|jv-tools/jv.php|copy")
+L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.php|copy" "$REPO/shared/jv-chat/jv.php|shared/jv-chat/jv.php|jv-tools/jv.php|copy" "$REPO/shared/jv-chat/jv-look.php|shared/jv-chat/jv-look.php|jv-tools/jv-look.php|copy")   # jv-look.php: 9 Dec, look/tool
 # 5 Dec: the Peak app's home screen and the QR maker (pages minified like the desk; the QR encoder qrcode.js goes as is, its MIT licence kept;
 # the logo pictures and the home screen's manifest as they are). Their API is api/desk-qr.php, api/qr-lib.php and the redirect api/qr-go.php (above).
 # 5 Dec later: Peak numbers (numbers/; its API is api/desk-numbers.php, above)

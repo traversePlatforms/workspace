@@ -15,8 +15,8 @@ The Sixfold field app's J.A.R.V.I.S. chat (rounds.php help.log, help-watch.sh) m
 
 Each app keeps its own chat in its own data folder: `peak-desk-data/jarvis/`, `post-calendar-data/jarvis/` (help.log, help-files/<ticket>/).
 Your own conversations; the app's admin (Matthew) sees everyone's. The watchers (`traverse/ops/help-watch.sh` on the laptop,
-`help-watch-cloud.sh` on the cloud machine) find waiting chats through `api/help-pending.php?a=peak|posts` and handle them in `one_app`.
-Replies go through `traverse/ops/jv-reply.sh <peak|posts|c-slug> <ticket> <status>`; status `matthew` also alerts Matthew in his own
+`help-watch-cloud.sh` on the cloud machine) find waiting chats through `api/help-pending.php?a=peak|posts|emails|hire` and handle them in `one_app`.
+Replies go through `traverse/ops/jv-reply.sh <peak|posts|emails|hire|c-slug> <ticket> <status>`; status `matthew` also alerts Matthew in his own
 J.A.R.V.I.S. desk (`jarvis-status.sh alert`).
 
 ## The three, and what each J.A.R.V.I.S. may do
@@ -38,9 +38,36 @@ J.A.R.V.I.S. desk (`jarvis-status.sh alert`).
 Matthew's own conversations (every message in them his) get his treatment in all three: Opus, `jarvis-matthew-prompt.md`, no app limits
 (his standing rules still hold: approving a post stays his tap). Everyone else: Sonnet, 40 sessions a day per app (`JARVIS_APP_DAY_CAP`).
 
+## Every app (9 Dec 2026, Matthew: "Every application should have access to jarvis")
+
+Each message now carries a **mode** the app sets from the sign-in (never from the page):
+- `ask`: J.A.R.V.I.S. answers and looks; any change becomes a request to Matthew (status `matthew`, his alert).
+- `act`: the person's own buttons, through `jv.php <app> tool <ticket> <action> < body` (only while that chat is being worked on).
+- none: the older working sessions (Peak desk accounts, the post calendar's `posts act`).
+
+`jv.php <app> look <ticket> [what]` reads only what that person may see; `tool` is refused for ask mode. Both live in `jv-look.php`
+(deployed beside jv.php). The cloud watcher runs ask/act tickets in `tool_session` (Sonnet; its only tool is `./jv-app.sh look|tool`;
+prompt = the app's prompt + `traverse/ops/jarvis-app-tool-prompt.md`). The laptop watcher passes them to Matthew.
+
+| App | Who has the chat | Level |
+|---|---|---|
+| Peak desk | desk accounts | working session (as before) |
+| Peak desk, home, QR maker, Peak numbers | apps role (Tyler, Cammie) | act: QR codes only (`qrlist/qrone/qrnew/qredit/qrpause/qrresume/qrback/qrfrom/qrstyle`; never remove) |
+| Peak desk, home | research, outreach (Claire, Bria) | ask |
+| Posts (all four) | accounts and drafters | act (`posts act`, as before) |
+| Posts (all four) | viewers, Peak home handoffs | ask (`look` = their own posts) |
+| Emails (all four, `emails`, `emails-jarvis-data/`, one log tagged per company) | viewers | ask |
+| Emails | editors | act, but no tool yet: changes go to Matthew |
+| Hiring desk (`hire`, `hiring-data/jarvis/`) | everyone but the owner | ask (`look` = counts for their own locations) |
+| Traverse home, Documents | Matthew only | a button to his own J.A.R.V.I.S. app |
+
+Never through J.A.R.V.I.S. for anyone but Matthew: sending email, starting/pausing/restarting lists, approving or publishing posts,
+contracts, agreements, payments, proposal money, settings, codes, other people's access. Peak Posts stays demo-only.
+
 ## Tests
 - Peak: `node matthew/peak-pickleball-sponsorship/tests/desk-test.mjs --page dist/index.html` (the J.A.R.V.I.S. section: chat, who sees
   what, `as` and its refusals, jv.php, the screen).
 - Post calendar: `node traverse/post-calendar/test/pc-test.mjs` (chat, scope, `posts act` and its refusals) and `pc-ui-test.mjs` (the button
   and window at phone size).
 - Watchers: `bash traverse/ops/help-watch-cloud.sh --guard-test` (on the VM) and `bash traverse/ops/jarvis-cloud.sh test` (section 11b).
+- Emails: `node assistant/outbox/tests/company-apps-test.mjs`. Hiring desk: `node matthew/hiring-system/tests/hiring-test.mjs`.

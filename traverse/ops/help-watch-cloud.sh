@@ -54,7 +54,7 @@ SITE='$HOME/www/traverseplatforms.com'
 INSTALLS="${JARVIS_INSTALLS:-c-houston-lawn-test}"
 # 21 Nov (TASKS JV-APPS): the Peak desk's and the post calendar's own J.A.R.V.I.S. (jv-tools/jv.php), and the installs in FULL get a working
 # session (that install's data) instead of the read-only one. Same as the laptop's one_app (help-watch.sh).
-APPS="${JARVIS_APPS:-peak posts}"
+APPS="${JARVIS_APPS:-peak posts emails hire}"   # + the Emails apps and the Hiring desk (9 Dec, J.A.R.V.I.S. in every app)
 FULL="${JARVIS_FULL_INSTALLS:-c-houston-lawn-test}"
 JV='php $HOME/www/traverseplatforms.com/jv-tools/jv.php'
 BEATCMD='cat > $HOME/www/traverseplatforms.com/jarvis-cloud/beat.txt'
@@ -73,7 +73,7 @@ MODE="${JARVIS_MODE:-$(mode_now)}"
 TID='h[0-9]{14}[0-9a-f]{4}'; RX_AUD='a[0-9]{10}[0-9a-f]{6}\.(webm|ogg|m4a|mp3|aac)'; PHO='p[0-9]{10}[0-9a-f]{6}\.(jpg|png|webp)'
 inst_ok() { local x; for x in $INSTALLS; do [ "$1" = "$x" ] && return 0; done; return 1; }
 app_ok() { local x; for x in $APPS; do [ "$1" = "$x" ] && return 0; done; return 1; }
-RX_APPDIR='/[A-Za-z0-9/_.-]*/(peak-desk-data|post-calendar-data)/jarvis/help-files'
+RX_APPDIR='/[A-Za-z0-9/_.-]*/(peak-desk-data/jarvis|post-calendar-data/jarvis|emails-jarvis-data|hiring-data/jarvis)/help-files'   # 9 Dec: + Emails, Hiring
 allowed() {   # allowed '<command>' [mode]: 0 = this script may send it in that mode
   local c="$1" m="${2:-$MODE}" i
   [ "$m" = off ] && return 1
@@ -139,6 +139,8 @@ is_queue_ticket() {   # is_queue_ticket <json> <staff|jarvis|c-slug>
     c-*) inst_ok "$2" && [[ "$D" =~ ^/[A-Za-z0-9/_.-]*/$2-data/rounds/help-files/$TID\|/[A-Za-z0-9/_.-]*/$2-data/rounds/help-files/$TID$ ]];;
     peak) [[ "$D" =~ ^/[A-Za-z0-9/_.-]*/peak-desk-data/jarvis/help-files/$TID\|/[A-Za-z0-9/_.-]*/peak-desk-data/jarvis/help-files/$TID$ ]] && [ "$(printf '%s' "$1" | jq -r '.app // ""')" = peak ];;
     posts) [[ "$D" =~ ^/[A-Za-z0-9/_.-]*/post-calendar-data/jarvis/help-files/$TID\|/[A-Za-z0-9/_.-]*/post-calendar-data/jarvis/help-files/$TID$ ]] && [ "$(printf '%s' "$1" | jq -r '.app // ""')" = posts ];;
+    emails) [[ "$D" =~ ^/[A-Za-z0-9/_.-]*/emails-jarvis-data/help-files/$TID\|/[A-Za-z0-9/_.-]*/emails-jarvis-data/help-files/$TID$ ]] && [ "$(printf '%s' "$1" | jq -r '.app // ""')" = emails ];;   # 9 Dec
+    hire) [[ "$D" =~ ^/[A-Za-z0-9/_.-]*/hiring-data/jarvis/help-files/$TID\|/[A-Za-z0-9/_.-]*/hiring-data/jarvis/help-files/$TID$ ]] && [ "$(printf '%s' "$1" | jq -r '.app // ""')" = hire ];;   # 9 Dec
     *) return 1;;
   esac
 }
@@ -384,7 +386,7 @@ get_audio() {
     staff) TC="${TOOLS}help-transcript.php $ID %s%s";;
     jarvis) TC="$JD transcript $ID %s%s";;
     c-*) TC="${TOOLS}help-transcript.php $ID %s%s --install=$Q";;
-    peak|posts) TC="$JV $Q transcript $ID %s%s";;   # the apps (21 Nov)
+    peak|posts|emails|hire) TC="$JV $Q transcript $ID %s%s";;   # the apps (21 Nov; 9 Dec + emails, hire)
   esac
   printf '%s' "$T" | jq -r '.conversation | to_entries[] | .key as $i | .value.from as $w | (.value.audio // [])[] | [($i + 1), .n, (.secs // 0), (if .text then "1" elif .failed then "f" else "0" end), (.text // "" | gsub("[\t\n\r]"; " ")), ($w // "" | gsub("[\t\n\r]"; " "))] | @tsv' 2>/dev/null |
   while IFS=$'\t' read -r I N SECS HAS TXT WHO; do
@@ -624,9 +626,11 @@ $AUD"
 # ---- live: the apps' own J.A.R.V.I.S. (21 Nov, TASKS JV-APPS): the laptop's one_app (help-watch.sh explains), ported ----------------------
 #  peak and the installs in FULL: a working session like the office's (the cloud's write-turn rules for repo work); posts: the restricted session
 #  whose only tool is ./jv-posts.sh (jv.php posts act as the writer). Matthew's own conversations: his treatment (opus, jarvis-matthew-prompt.md).
-app_prompt() { case "$1" in peak) echo "$WS/traverse/ops/jarvis-peak-prompt.md";; posts) echo "$WS/traverse/ops/jarvis-posts-prompt.md";; c-houston-lawn-test) echo "$WS/traverse/ops/jarvis-houston-prompt.md";; *) echo "";; esac; }
-app_name() { case "$1" in peak) echo "the Peak Sponsor Desk";; posts) echo "the post calendar";; c-houston-lawn-test) echo "the Houston Lawn (test) install of Traverse";; *) echo "$1";; esac; }
-app_learned() { case "$1" in peak) echo "$WS/traverse/ops/jarvis-learned-peak.md";; posts) echo "$WS/traverse/ops/jarvis-learned-posts.md";; c-*) echo "$WS/traverse/ops/jarvis-learned-houston.md";; esac; }
+app_prompt() { case "$1" in peak) echo "$WS/traverse/ops/jarvis-peak-prompt.md";; posts) echo "$WS/traverse/ops/jarvis-posts-prompt.md";; emails) echo "$WS/traverse/ops/jarvis-emails-prompt.md";; hire) echo "$WS/traverse/ops/jarvis-hire-prompt.md";; c-houston-lawn-test) echo "$WS/traverse/ops/jarvis-houston-prompt.md";; *) echo "";; esac; }
+app_name() { case "$1" in peak) echo "the Peak Sponsor Desk";; posts) echo "the post calendar";; emails) echo "the Emails app";; hire) echo "the Hiring desk";; c-houston-lawn-test) echo "the Houston Lawn (test) install of Traverse";; *) echo "$1";; esac; }
+app_learned() { case "$1" in peak) echo "$WS/traverse/ops/jarvis-learned-peak.md";; posts) echo "$WS/traverse/ops/jarvis-learned-posts.md";; emails) echo "$WS/traverse/ops/jarvis-learned-emails.md";; hire) echo "$WS/traverse/ops/jarvis-learned-hire.md";; c-*) echo "$WS/traverse/ops/jarvis-learned-houston.md";; esac; }
+# 9 Dec (J.A.R.V.I.S. in every app): the ask/act tool session's app part (tool_session); the shared rules are jarvis-app-tool-prompt.md
+tool_prompt() { case "$1" in peak) echo "$WS/traverse/ops/jarvis-peakapps-prompt.md";; posts) echo "$WS/traverse/ops/jarvis-posts-ask-prompt.md";; emails) echo "$WS/traverse/ops/jarvis-emails-prompt.md";; hire) echo "$WS/traverse/ops/jarvis-hire-prompt.md";; *) echo "";; esac; }
 full_ok() { local x; for x in $FULL; do [ "$1" = "$x" ] && return 0; done; return 1; }
 app_reply() {   # app_reply <queue> <id> <answered|matthew> [refresh] < text: the watcher's own reply (its alert to Matthew through jarvis-status.sh)
   local Q="$1" ID="$2" S="$3" RF="${4:-}" TXT; TXT=$(cat)
@@ -636,7 +640,7 @@ app_reply() {   # app_reply <queue> <id> <answered|matthew> [refresh] < text: th
   return 0
 }
 one_app() {
-  local Q="$1" T ID BY MM=0 JEN=0 CF N PF M PICS AUD PROMPT SYS LF SS RC
+  local Q="$1" T ID BY MM=0 JEN=0 JVMODE CF N PF M PICS AUD PROMPT SYS LF SS RC
   app_ok "$Q" || { inst_ok "$Q" && full_ok "$Q"; } || return 1; ready || return 0
   sync_workspace || { log "$Q: the repo copy could not be refreshed: nothing taken"; sleep 30; return 0; }
   PF=$(app_prompt "$Q"); [ -n "$PF" ] && [ -f "$PF" ] || { log "$Q: no prompt file"; return 1; }
@@ -655,6 +659,10 @@ one_app() {
     echo $(( N + 1 )) > "$CF"
   fi
   SS=$(date +%s); PICS=$(get_photos "$T" "$ID"); AUD=$(get_audio "$T" "$ID" "$Q")
+  # 9 Dec (J.A.R.V.I.S. in every app): a conversation whose last writer is in ask or act mode (a view-only sign-in, the Peak apps accounts,
+  # the Emails apps' and the Hiring desk's people) gets the tool session: jv.php <app> look/tool as that person, nothing else
+  JVMODE=$(printf '%s' "$T" | jq -r '.mode // ""' 2>/dev/null)
+  if [ "$MM" = 0 ] && { [ "$JVMODE" = ask ] || [ "$JVMODE" = act ] || [ "$Q" = emails ] || [ "$Q" = hire ]; }; then tool_session "$Q" "$T" "$ID" "$AUD" "${JVMODE:-ask}"; DID=1; return 0; fi
   JEN=0; [ "$Q" = posts ] && [ "$MM" = 0 ] && [ "$WRITE" = vm ] && [ "$(only_jen_posts "$T")" = 1 ] && JEN=1
   if [ "$Q" = posts ] && [ "$MM" = 0 ] && [ "$JEN" = 0 ]; then posts_session "$T" "$ID" "$PF" "$AUD"; DID=1; return 0; fi
   M="${HELP_MODEL:-sonnet}"; [ "$MM" = 1 ] && M="${HELP_MODEL_MATTHEW:-opus}"
@@ -686,6 +694,7 @@ $AUD"
   [ "$JEN" = 1 ] && SYS="$(cat "$WS/traverse/ops/jarvis-posts-jen-prompt.md")
 
 $SYS"   # Jen's working session: her rules first, then the calendar's (jv-posts.sh still the way to change a post as her)
+  { [ "$Q" = emails ] || [ "$Q" = hire ]; } && [ "$MM" = 1 ] && SYS="This message came from $(app_name "$Q")'s J.A.R.V.I.S. chat ($( [ "$Q" = emails ] && echo assistant/outbox/README.md || echo matthew/hiring-system/SPEC.md and HOW-TO.md)). You are a working session for Matthew, not the ask session: reply with jv-reply.sh as the prompt says. Nothing sends from these apps without his own go, as his standing rules say."   # 9 Dec
   [ "$Q" = posts ] && [ "$MM" = 1 ] && SYS="This message came from the post calendar's J.A.R.V.I.S. chat (traverse/post-calendar/README.md). You are a working session for Matthew, not the restricted one: reply with jv-reply.sh as the prompt says. Approving a post stays his own tap, and the Surge posts stay on hold."
   if [ "$MM" = 1 ]; then SYS="$SYS
 
@@ -711,6 +720,54 @@ $(cat "$WS/traverse/ops/jarvis-cloud-prompt.md" 2>/dev/null || cat "$OPS/jarvis-
   else printf "I couldn't finish looking into this one, so I've passed it to Matthew. He'll get back to you here." | app_reply "$Q" "$ID" matthew
     log "$Q $ID: no final reply from the session (exit $RC): passed to Matthew"; fi
   DID=1
+}
+tool_session() {   # tool_session <app> <ticket> <id> <voice notes> <ask|act>: the ask/act session (9 Dec): ./jv-app.sh is its only tool
+  local Q="$1" T="$2" ID="$3" AUD="$4" MD="$5" W OUT STL BODY STS RF="" CONV PR p PICS="" AF SF LF IN JVT='\$HOME/www/traverseplatforms.com/jv-tools/jv.php'
+  AF=$(tool_prompt "$Q"); [ -n "$AF" ] && [ -f "$AF" ] && [ -f "$WS/traverse/ops/jarvis-app-tool-prompt.md" ] || { log "$Q $ID: no tool prompt"; printf "I couldn't look into this one, so I've passed it to Matthew. He'll get back to you here." | app_reply "$Q" "$ID" matthew; return 0; }
+  W="$ST/jvtool/$ID"; rm -rf "$W"; mkdir -p "$W"
+  for p in "$ST/photos/$ID"/*; do [ -f "$p" ] && cp "$p" "$W/" && PICS="$PICS
+- $(basename "$p")"; done
+  [ "$Q" = hire ] && [ -f "$WS/matthew/hiring-system/HOW-TO.md" ] && cp "$WS/matthew/hiring-system/HOW-TO.md" "$W/HOW-TO.md"
+  cat > "$W/jv-app.sh" <<EOF
+#!/bin/bash
+# J.A.R.V.I.S.'s one tool for ticket $ID in $Q (made by help-watch-cloud.sh, 9 Dec): jv-tools/jv.php $Q look|tool, as the person who wrote.
+set -u
+cd "\$(dirname "\$0")"
+case "\${1:-}" in look|tool) ;; *) echo "use: look [what] | tool <action> [file.json]"; exit 2;; esac
+for a in "\$@"; do [[ "\$a" =~ ^[A-Za-z0-9._:-]{0,60}\$ ]] || { echo "bad argument: \$a"; exit 2; }; done
+if [ "\$1" = tool ]; then
+  [[ "\${2:-}" =~ ^[a-z]{2,20}\$ ]] || { echo "tool <action> [file.json]"; exit 2; }
+  F="\${3:-}"; if [ -n "\$F" ]; then [[ "\$F" =~ ^[A-Za-z0-9._-]+\.json\$ ]] && [ -f "\$F" ] || { echo "write the JSON body to a .json file in this folder first"; exit 2; }; else F=/dev/null; fi
+  bash $BIN/sg.sh trav "php $JVT $Q tool $ID '\$2'" < "\$F"; RC=\$?; [ "\$RC" = 0 ] && case "\$2" in *list|*one) ;; *) touch changed;; esac; exit \$RC
+fi
+bash $BIN/sg.sh trav "php $JVT $Q look $ID '\${2:-}'" < /dev/null
+EOF
+  SF="$ST/jvtool/$ID.sys.md"; LF=$(app_learned "$Q")
+  { cat "$AF"; echo; cat "$WS/traverse/ops/jarvis-app-tool-prompt.md"; [ -n "$LF" ] && [ -f "$LF" ] && { echo; tail -n 80 "$LF"; }; } > "$SF"
+  CONV=$(NAMES=1 conversation "$T" "$ID"); IN=$(printf '%s' "$T" | jq -r '.in // ""')
+  PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.lastBy // .by) (role \(.lastRole // .role // ""))"'), MODE $MD${IN:+, in ${IN}'s app}
+Where they were: $(printf '%s' "$T" | jq -c '.ctx // {}')
+
+The chat so far (answer the last message):
+
+$CONV"
+  [ -n "$PICS" ] && PR="$PR
+
+Photos in this conversation, in your working folder (open each with Read):$PICS"
+  [ -n "$AUD" ] && PR="$PR
+
+Voice notes, turned into text:
+$AUD"
+  log "$Q $ID: tool session started ($MD, cloud)"
+  OUT=$(cd "$W" && printf '%s' "$PR" | timeout 600 "$CLAUDE" -p --restricted --tools "Read,Write,Bash" --allowedTools "Bash(bash jv-app.sh *)" "Bash(bash ./jv-app.sh *)" "Edit(./*.json)" \
+        --strict-mcp-config --setting-sources project --permission-mode dontAsk --model "${HELP_MODEL_INSTALL:-sonnet}" --system-prompt-file "$SF" --output-format text 2>>"$ST/jvtool-$ID.err")
+  printf '%s' "$OUT" > "$ST/jvtool-$ID.out"
+  STL=$(printf '%s\n' "$OUT" | sed -n '1p' | tr -d '\r'); BODY=$(printf '%s\n' "$OUT" | sed '1d' | sed -e '/./,$!d')
+  STS=answered; case "$STL" in *STATUS:*matthew*|*STATUS:*MATTHEW*) STS=matthew;; *STATUS:*) ;; *) BODY="$OUT";; esac
+  if [ -z "$(printf '%s' "$BODY" | tr -d '[:space:]')" ]; then STS=matthew; BODY="I couldn't finish looking into this one, so I've passed it to Matthew. He'll get back to you here."; fi
+  [ -f "$W/changed" ] && RF=refresh
+  printf '%s' "$BODY" | app_reply "$Q" "$ID" "$STS" $RF
+  log "$Q $ID: done ($STS${RF:+, changed something})"
 }
 posts_session() {   # the post calendar's restricted session (help-watch.sh run_posts): ./jv-posts.sh is its only tool
   local T="$1" ID="$2" PF="$3" AUD="$4" W OUT STL BODY STS RF="" CONV PR p PICS="" JVT='\$HOME/www/traverseplatforms.com/jv-tools/jv.php'
@@ -764,14 +821,14 @@ $AUD"
 declare -A SEEN
 shadow_look() {   # shadow_look <staff|jarvis|c-slug> <how>
   local K="$1" HOW="$2" T ID N BY MM W WHAT QF QS Q
-  case "$K" in jarvis) T=$(srv "$JD next --peek" < /dev/null 2>>"$LOG");; peak|posts) T=$(srv "$JV $K next --peek" < /dev/null 2>>"$LOG");; staff) T=$(srv "${TOOLS}help-next.php --peek" < /dev/null 2>>"$LOG");; *) T=$(srv "${TOOLS}help-next.php --peek --install=$K" < /dev/null 2>>"$LOG");; esac || return 0
+  case "$K" in jarvis) T=$(srv "$JD next --peek" < /dev/null 2>>"$LOG");; peak|posts|emails|hire) T=$(srv "$JV $K next --peek" < /dev/null 2>>"$LOG");; staff) T=$(srv "${TOOLS}help-next.php --peek" < /dev/null 2>>"$LOG");; *) T=$(srv "${TOOLS}help-next.php --peek --install=$K" < /dev/null 2>>"$LOG");; esac || return 0
   [ -n "$T" ] || return 0
   ID=$(printf '%s' "$T" | jq -r '.id // ""' 2>/dev/null); [[ "$ID" =~ ^$TID$ ]] || return 0
   N=$(printf '%s' "$T" | jq '.conversation | length' 2>/dev/null); [[ "$N" =~ ^[0-9]+$ ]] || N=0
   [ -n "${SEEN[$K:$ID:$N]:-}" ] && return 0; SEEN[$K:$ID:$N]=1
   grep -qF "$(printf '\t%s\t%s\t%s\t' "$K" "$ID" "$N")" "$ST/shadow/shadow.tsv" 2>/dev/null && return 0   # seen before a restart (20 Nov)
   BY=$(printf '%s' "$T" | jq -r '.by // ""'); MM=0; [ "$BY" = "Matthew Sharpe" ] && [ "$(only_matthew "$T")" = 1 ] && MM=1
-  case "$K" in posts) W=app; [ "$MM" = 1 ] && WHAT="opus working session" || WHAT="restricted posts session (sonnet)";; peak) W=app; [ "$MM" = 1 ] && WHAT="opus working session" || WHAT="working session (sonnet)";; c-*) W=install; if full_ok "$K"; then WHAT="working session (sonnet), that install's data"; else WHAT="restricted read-only session (sonnet)"; fi;; *) if [ "$MM" = 1 ]; then W=matthew; WHAT="quick pass then opus"; else W=office; WHAT="office session (sonnet)"; fi;; esac
+  case "$K" in emails|hire) W=app; [ "$MM" = 1 ] && WHAT="opus working session" || WHAT="ask/act tool session (sonnet)";; posts) W=app; [ "$MM" = 1 ] && WHAT="opus working session" || WHAT="restricted posts session (sonnet)";; peak) W=app; [ "$MM" = 1 ] && WHAT="opus working session" || WHAT="working session (sonnet)";; c-*) W=install; if full_ok "$K"; then WHAT="working session (sonnet), that install's data"; else WHAT="restricted read-only session (sonnet)"; fi;; *) if [ "$MM" = 1 ]; then W=matthew; WHAT="quick pass then opus"; else W=office; WHAT="office session (sonnet)"; fi;; esac
   local WT=no; case "$K" in c-*) WT=n/a;; *) ws_ok && write_turn "$ID" && WT=yes; rm -f "$ST/write-ok";; esac
   printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$(date +%s)" "$K" "$ID" "$N" "$W" "$WHAT" "$HOW" "$WT${WHY:+ ($WHY)}" >> "$ST/shadow/shadow.tsv"
   log "SHADOW: would take $K $ID (message $N, $W): $WHAT; may change the repo: $WT${WHY:+ ($WHY)}"
@@ -814,6 +871,7 @@ guard_test() {
   local LD='/home/x/www/traverseplatforms.com/sixfold-data/rounds/help-files' PD='/home/x/www/traverseplatforms.com/sixfold-practice-data/rounds/help-files'
   local DD='/home/x/www/traverseplatforms.com/assistant-private/data/jarvis/desk/files' HD='/home/x/www/traverseplatforms.com/c-houston-lawn-test-data/rounds/help-files'
   local KD='/home/x/www/traverseplatforms.com/peak-desk-data/jarvis/help-files' OD='/home/x/www/traverseplatforms.com/post-calendar-data/jarvis/help-files'
+  local ED='/home/x/www/traverseplatforms.com/emails-jarvis-data/help-files' HRD='/home/x/www/traverseplatforms.com/hiring-data/jarvis/help-files'   # 9 Dec
   # refused in EVERY mode
   local -a NEVER=("rm -rf \$HOME" "scp x y" "${TOOLS}help-next.php --practice; ${TOOLS}help-next.php" "${TOOLS}help-next.php --practice && cat /etc/passwd"
     "${TOOLS}help-next.php --practice"$'\n'"${TOOLS}help-next.php" "${TOOLS}help-attach.php $X 'x.pdf'" "${TOOLS}help-next.php --peek --install=c-other-co"
@@ -827,18 +885,20 @@ guard_test() {
     "${TOOLS}help-transcript.php $X a1762900000abcdef.exe" "${TOOLS}help-next.php --peek --practice --live"
     "$JV peak reply $X working" "$JV peak act $X list" "$JV posts act $X edit p0123456789 fb" "$JV other next" "$JV peak attach $X x.pdf" "$JV posts reply $X answered extra"
     "$JV peak next; id" "$JV peak count && id" "cat '$KD/../desk.sqlite'" "cat '/home/x/www/traverseplatforms.com/peak-desk-data/accounts.json'" "cat '$KD/$X/x.pdf'"
-    "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/c-other-co-data/rounds/help.log" "$JV peak final-since $X 1 ; id")   # + the apps (21 Nov)
+    "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/c-other-co-data/rounds/help.log" "$JV peak final-since $X 1 ; id"   # + the apps (21 Nov)
+    "$JV emails look $X" "$JV hire tool $X qrnew" "$JV peak tool $X qrnew" "$JV emails reply $X working" "cat '/home/x/www/traverseplatforms.com/hiring-data/hire.sqlite'" "cat '$ED/../help.log'")   # 9 Dec: look/tool are the session's (sg.sh), never the watcher's
   # allowed in shadow (and live): looking only, and the practice copy
   local -a SHADOW=("${TOOLS}help-next.php --peek" "${TOOLS}help-next.php --peek --install=c-houston-lawn-test" "$JD next --peek" "$JD count" "$BEATCMD" "$JSTREAM" "$LAPCMD"
     "${TOOLS}help-next.php --practice" "${TOOLS}help-next.php --peek --practice" "${TOOLS}help-reply.php $X answered --practice"
-    "${TOOLS}help-transcript.php $X $A --practice" "cat '$PD/$X/$A'" "$JV peak next --peek" "$JV posts next --peek" "$JV peak count" "$JV posts count")
+    "${TOOLS}help-transcript.php $X $A --practice" "cat '$PD/$X/$A'" "$JV peak next --peek" "$JV posts next --peek" "$JV peak count" "$JV posts count" "$JV emails next --peek" "$JV hire count")
   # allowed in live ONLY (each must be refused in shadow and practice)
   local -a LIVE=("${TOOLS}help-next.php" "${TOOLS}help-next.php --install=c-houston-lawn-test" "${TOOLS}help-reply.php $X answered" "${TOOLS}help-reply.php $X matthew"
     "${TOOLS}help-reply.php $X answered --install=c-houston-lawn-test" "${TOOLS}help-transcript.php $X $A" "${TOOLS}help-transcript.php $X $A --failed"
     "${TOOLS}help-transcript.php $X $A --install=c-houston-lawn-test" "$JD next" "$JD transcript $X $A" "$JD reply $X matthew" "$JD final-since $X 1763500000"
     "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/sixfold-data/rounds/help.log" "cat '$LD/$X/$A'" "cat '$LD/$X/$P'" "cat '$DD/$X/$P'" "cat '$HD/$X/$A'"
     "$JV peak next" "$JV posts next" "$JV peak reply $X matthew" "$JV posts reply $X answered refresh" "$JV posts reply $X answered" "$JV peak transcript $X $A" "$JV posts transcript $X $A --failed"
-    "$JV peak final-since $X 1763500000" "cat '$KD/$X/$P'" "cat '$OD/$X/$A'" "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/c-houston-lawn-test-data/rounds/help.log")
+    "$JV peak final-since $X 1763500000" "cat '$KD/$X/$P'" "cat '$OD/$X/$A'" "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/c-houston-lawn-test-data/rounds/help.log"
+    "$JV emails next" "$JV hire reply $X matthew" "$JV emails transcript $X $A" "$JV hire final-since $X 1763500000" "cat '$ED/$X/$P'" "cat '$HRD/$X/$A'")   # 9 Dec
   for m in practice shadow live off; do
     for c in "${NEVER[@]}"; do if allowed "$c" "$m"; then echo "FAIL ($m let through): $(printf '%s' "$c" | tr '\n' ' ')"; ok=1; else echo "PASS ($m) refused: $(printf '%s' "$c" | tr '\n' ' ' | cut -c1-110)"; fi; done
   done
@@ -871,6 +931,11 @@ guard_test() {
   local K="{\"id\":\"$X\",\"app\":\"peak\",\"photoDir\":\"$KD/$X\",\"audioDir\":\"$KD/$X\"}" O="{\"id\":\"$X\",\"app\":\"posts\",\"photoDir\":\"$OD/$X\",\"audioDir\":\"$OD/$X\"}"
   is_queue_ticket "$K" peak && echo "PASS Peak ticket accepted" || { echo "FAIL: Peak ticket rejected"; ok=1; }
   is_queue_ticket "$O" posts && echo "PASS post calendar ticket accepted" || { echo "FAIL: post calendar ticket rejected"; ok=1; }
+  local EM="{\"id\":\"$X\",\"app\":\"emails\",\"photoDir\":\"$ED/$X\",\"audioDir\":\"$ED/$X\"}" HR="{\"id\":\"$X\",\"app\":\"hire\",\"photoDir\":\"$HRD/$X\",\"audioDir\":\"$HRD/$X\"}"   # 9 Dec
+  is_queue_ticket "$EM" emails && echo "PASS Emails ticket accepted" || { echo "FAIL: Emails ticket rejected"; ok=1; }
+  is_queue_ticket "$HR" hire && echo "PASS Hiring ticket accepted" || { echo "FAIL: Hiring ticket rejected"; ok=1; }
+  is_queue_ticket "$EM" hire && { echo "FAIL: Emails ticket taken as hire"; ok=1; } || echo "PASS Emails ticket not hire"
+  is_queue_ticket "$HR" peak && { echo "FAIL: Hiring ticket taken as Peak"; ok=1; } || echo "PASS Hiring ticket not Peak"
   is_queue_ticket "$K" posts && { echo "FAIL: Peak ticket taken as posts"; ok=1; } || echo "PASS Peak ticket not posts"
   is_queue_ticket "$L" peak && { echo "FAIL: staff ticket taken as Peak"; ok=1; } || echo "PASS staff ticket not Peak"
   [ "$ok" = 0 ] && echo "guard: all PASS" || echo "guard: FAILURES above"
@@ -917,7 +982,7 @@ case "${1:-}" in
   --sync-workspace) sync_workspace; exit $?;;
   --peek) TEST=1
           for q in staff jarvis practice $INSTALLS $APPS; do
-            case "$q" in staff) c="${TOOLS}help-next.php --peek";; jarvis) c="$JD next --peek";; peak|posts) c="$JV $q next --peek";; practice) c="${TOOLS}help-next.php --peek --practice";; *) c="${TOOLS}help-next.php --peek --install=$q";; esac
+            case "$q" in staff) c="${TOOLS}help-next.php --peek";; jarvis) c="$JD next --peek";; peak|posts|emails|hire) c="$JV $q next --peek";; practice) c="${TOOLS}help-next.php --peek --practice";; *) c="${TOOLS}help-next.php --peek --install=$q";; esac
             T=$(srv "$c" < /dev/null 2>/dev/null) || { echo "$q: server not reachable"; continue; }
             [ -n "$T" ] && echo "$q: $(printf '%s' "$T" | jq -r '"\(.id) (\(.conversation|length) messages, by \(.by))"')" || echo "$q: nothing waiting"
           done; exit 0;;

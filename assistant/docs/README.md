@@ -59,3 +59,5 @@ node assistant/docs/tests/docs-test.mjs       # the tests (a local build and the
 
 It runs every night at 3:40 am Colorado time on the cloud machine (`docs-index.timer`, a systemd user timer; the unit files are in
 `assistant/docs/systemd/`). A new PDF or document shows up after its commit and the next run; run it by hand to see it at once.
+
+9 Dec 2026 (Matthew: "add jarvis to the peak homepage for everyone ... Every application should have access to jarvis"): a blue J.A.R.V.I.S. button on the gate page opens Matthew's own J.A.R.V.I.S. app (/a-e018bb82/jarvis/); Documents is his alone, so there is no separate chat here. The Traverse home has the same button.

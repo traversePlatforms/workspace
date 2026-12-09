@@ -1871,11 +1871,15 @@ try {
       ['tourmailtest', { email: 'x@example.com' }], ['tourmailset', { on: true }], ['dmset', { on: true }], ['bookset', { on: true }], ['bookgeneric', {}], ['booklink', {}], ['settings', { on: false, to: [] }], ['templates', { world: 'sponsor', reset: true }], ['eodpreview', {}],
       ['inbox', null], ['inboxone', null], ['inboxreply', { iid: 'x', text: 'x' }], ['inboxclaim', { iid: 'x', on: true }], ['inboxdone', { iid: 'x', on: true }], ['inboxback', { iid: 'x' }], ['inboxhide', { iid: 'x', on: true }], ['inboxanswered', { iid: 'x', on: true }], ['inboxattach', { iid: 'x', w: 'sponsor', id: K.id }],
       ['emailed', { world: 'sponsor', id: K.id, to: 'x@example.com' }], ['emailreply', { world: 'sponsor', id: K.id, from: 'x@example.com' }], ['emailbounce', { world: 'sponsor', id: K.id, to: 'x@example.com' }],
-      ['scan', { world: 'sponsor', id: K.id, hunter: true }], ['myset', { sig: 'x' }], ['callink', {}], ['pushkey', null], ['pushsub', { subscription: {} }], ['alertset', { inbox: true }], ['alerttest', {}],
-      ['jvsend', { text: 'Please send an email to Kaiser for me' }], ['jvclose', { id: 'h00000000000000abcd' }]];
+      ['scan', { world: 'sponsor', id: K.id, hunter: true }], ['myset', { sig: 'x' }], ['callink', {}], ['pushkey', null], ['pushsub', { subscription: {} }], ['alertset', { inbox: true }], ['alerttest', {}]];   /* 9 Dec: the chat (jvsend, jvclose) is open to research now, ask mode: tested below */
     let rn = 0; const rbad = [];
     for (const [act, body] of RNO) { const z = await rs(act, body); if (z._status === 403) rn++; else rbad.push(act + ':' + z._status); }
-    ok(rn === RNO.length, `research: the server refuses everything else (403 on ${rn} of ${RNO.length}: touches, stages, owners, follow-ups, tours, proposals, prices, removing, Don’t contact, adding companies, emails, the Inbox, templates, settings, Hunter, alerts, the chat)` + (rbad.length ? ' ' + rbad.join(' ') : ''));
+    ok(rn === RNO.length, `research: the server refuses everything else (403 on ${rn} of ${RNO.length}: touches, stages, owners, follow-ups, tours, proposals, prices, removing, Don’t contact, adding companies, emails, the Inbox, templates, settings, Hunter, alerts)` + (rbad.length ? ' ' + rbad.join(' ') : ''));
+    { /* 9 Dec 2026 (Matthew: "Every application should have access to jarvis"): research gets the chat, ASK mode (answers; changes go to Matthew) */
+      const rj = await rs('jvsend', { text: 'How do I add a website to a card?', ctx: { screen: 'sponsor/today' } });
+      const row = lines('jarvis/help.log').map((l) => JSON.parse(l)).find((r) => r.t === 'msg' && r.id === (rj.ticket || {}).id);
+      ok(rj.ok && row && row.mode === 'ask' && row.role === 'research' && (await rs('jvlist')).tickets.length === 1, 'research: the chat works for it now (9 Dec), its messages marked ask mode');
+      ok((await rs('jvclose', { id: rj.ticket.id })).ok, 'research: closes its own conversation'); }
     const KA = (await b('data')).sponsor.recs.find((r) => r.id === K.id);
     ok(KA.stage === st0 && lines('events.log').concat(lines('expo-events.log')).map((l) => JSON.parse(l)).filter((r) => r.by === 'Test Research').every((r) => RT.includes(r.t)), 'research: and nothing else was written (the stage is unchanged)');
     /* the same limits through J.A.R.V.I.S. (php desk.php as runs as the person, with their role) */
@@ -2005,7 +2009,7 @@ try {
       ['contactdel', { world: 'sponsor', id: F1.id, key: 'x', n: 0 }], ['dmsend', { world: 'sponsor', id: F1.id, to: mailOf(F1), subject: 'x', text: 'my own words' }], ['dmretry', { id: F1.id, ref: 'x' }], ['dmpreview', { id: F1.id, subject: 'x', text: 'x' }],
       ['tourmail', { tid: 'x' }], ['templates', { world: 'sponsor', reset: true }], ['packages', { packages: [] }], ['settings', { on: false, to: [] }], ['dmset', { on: false }], ['eodpreview', {}], ['inbox', null], ['inboxreply', { iid: RIID, text: 'x' }],
       ['inboxclaim', { iid: CIID, on: true }], ['myleads', null], ['mytoin', { iid: RIID }], ['myoutcome', { iid: RIID, st: 'Signed' }], ['myset', { sig: 'x' }], ['booklink', {}], ['callink', {}], ['pushsub', { subscription: {} }], ['alertset', { inbox: true }],
-      ['emailed', { world: 'sponsor', id: F1.id, to: 'x@example.com' }], ['scan', { world: 'sponsor', id: F1.id, hunter: true }], ['jvsend', { text: 'email Kaiser for me' }], ['otplset', { k: 'xmail', on: true }]];
+      ['emailed', { world: 'sponsor', id: F1.id, to: 'x@example.com' }], ['scan', { world: 'sponsor', id: F1.id, hunter: true }], ['otplset', { k: 'xmail', on: true }]];   /* 9 Dec: jvsend left out: outreach has the chat now, ask mode */
     let on = 0; const obad = [];
     for (const [act, body] of ONO) { const y = await cl(act, body); if (y._status === 403) on++; else obad.push(act + ':' + y._status); }
     ok(on === ONO.length, `outreach: the server refuses the rest (403 on ${on} of ${ONO.length}: stages, owners, tours, proposals, prices, removing, adding, its own email words, the Inbox, My leads, templates, settings, alerts, Hunter, the chat, approving)` + (obad.length ? ' ' + obad.join(' ') : ''));
@@ -6127,12 +6131,39 @@ try {
     const TT = await tiles(ht);
     ok(ks(TT) === 'qr,numbers,emails:off,posts:off' && TT.filter((t) => t.on === false).every((t) => !('href' in t)) && JSON.stringify((await ht('me')).summary) === JSON.stringify(SB), 'setapps qr,numbers,emails,posts: QR codes, Peak numbers, Member emails & texts and Posts as Coming soon (no link); no desk tile; the same summary');
     ok((await ht('qrlist')).ok && (await ht('numbers')).ok, 'the apps it has work: the QR list and Peak numbers');
-    const GETS = ['data', 'inbox', 'inboxone', 'inboxfile', 'jvlist', 'jvfile', 'myleads', 'tourpreview', 'dmpreview', 'eodpreview', 'callink', 'booklink', 'pushkey', 'sglist', 'pl', 'packages', 'templates', 'cttplread', 'mybook'];
-    const POSTS = ['note', 'touch', 'stage', 'owner', 'next', 'add', 'tour', 'tourmove', 'contact', 'contactedit', 'scan', 'site', 'folds', 'jvsend', 'jvclose', 'pushsub', 'alertset', 'myset', 'settings', 'dmsend', 'bookset', 'inboxreply', 'inboxclaim', 'dealsave', 'ctsend', 'hireadd', 'ivbook', 'adseen', 'sgkeep', 'otplset', 'adsteam'];
+    const GETS = ['data', 'inbox', 'inboxone', 'inboxfile', 'myleads', 'tourpreview', 'dmpreview', 'eodpreview', 'callink', 'booklink', 'pushkey', 'sglist', 'pl', 'packages', 'templates', 'cttplread', 'mybook'];
+    const POSTS = ['note', 'touch', 'stage', 'owner', 'next', 'add', 'tour', 'tourmove', 'contact', 'contactedit', 'scan', 'site', 'folds', 'pushsub', 'alertset', 'myset', 'settings', 'dmsend', 'bookset', 'inboxreply', 'inboxclaim', 'dealsave', 'ctsend', 'hireadd', 'ivbook', 'adseen', 'sgkeep', 'otplset', 'adsteam'];
     const bad403 = []; for (const x of GETS) if ((await ht(x))._status !== 403) bad403.push(x); for (const x of POSTS) if ((await ht(x, { world: 'sponsor', id: 'x' }))._status !== 403) bad403.push(x);
     ok(!bad403.length, `the Peak apps account: every desk action is 403 (${GETS.length} reads, ${POSTS.length} saves: the data, Inbox, tours and booking, chat, files, settings, alerts)` + (bad403.length ? ' NOT: ' + bad403.join(',') : ''));
     { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Tyler Test', 'data'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
       ok(code === 1 && /"code": 403/.test(out) && !/"sponsor"/.test(out), 'php desk.php as "Tyler Test" data (J.A.R.V.I.S.): refused, 403, no desk data'); }
+    { /* 9 Dec 2026 (Matthew: "yes add jarvis to the peak homepage for everyone"): the Peak apps account has the chat, ACT mode: through
+         jv.php peak tool only the QR maker's own buttons as itself (never qrremove); look shows its codes and numbers, nothing of the desk */
+      const JV = join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv.php');
+      const jv = (args, input = '') => new Promise((r) => { const p = execFile('php', [JV, 'peak', ...args], { env: { ...env, JV_PEAK_API: join(WEB, 'api'), DESK_MAIL_FILE: join(LD, 'jv-mail.jsonl') } }, (e, so, se) => r({ code: e ? e.code : 0, out: so, err: se })); p.stdin.end(input); });
+      const sj = await ht('jvsend', { text: 'Make me a QR code for the open play page', ctx: { screen: 'qr' } });
+      const hl = () => lines('jarvis/help.log').map((l) => JSON.parse(l));
+      const row = hl().find((r) => r.t === 'msg' && r.id === (sj.ticket || {}).id);
+      ok(sj.ok && row && row.mode === 'act' && row.role === 'apps' && (await ht('jvlist')).tickets.some((t) => t.id === sj.ticket.id), 'Peak apps account: the chat works (9 Dec), its messages marked act mode');
+      { let c2 = 0; try { execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Tyler Test', 'jvsend'], { input: '{"text":"hi there"}', encoding: 'utf8', env }); } catch (e) { c2 = e.status; } ok(c2 === 3, 'php desk.php as "Tyler Test" jvsend: refused (the chat is the page only)'); }
+      ok((await jv(['look', sj.ticket.id])).code === 3, 'jv.php peak look: refused while the conversation is not being worked on');
+      /* take the waiting ones until this one is working (others from earlier sections may be older) */
+      for (let i = 0; i < 20; i++) { const n = (await jv(['next'])).out; if (!n.trim() || JSON.parse(n).id === sj.ticket.id) break; }
+      const lk = await jv(['look', sj.ticket.id]); let LJ = null; try { LJ = JSON.parse(lk.out); } catch {}
+      ok(lk.code === 0 && LJ && LJ.role === 'apps' && LJ.qr && LJ.qr.ok && LJ.numbers && !/"sponsor"|"recs"/.test(lk.out), 'jv.php peak look: its QR codes and Peak numbers, as Tyler, and nothing of the desk');
+      const mk = await jv(['tool', sj.ticket.id, 'qrnew'], JSON.stringify({ title: 'JV Open play', url: 'https://peakpickleball.com/open-play' }));
+      let MJ = null; try { MJ = JSON.parse(mk.out); } catch {}
+      ok(mk.code === 0 && MJ && MJ.ok !== false && JSON.stringify((await ht('qrlist'))).includes('JV Open play'), 'jv.php peak tool qrnew: makes the code as Tyler, through the QR maker\'s own code');
+      ok((await jv(['tool', sj.ticket.id, 'qrremove'], '{"id":"x"}')).code === 3 && (await jv(['tool', sj.ticket.id, 'dmsend'], '{}')).code === 3 && (await jv(['tool', sj.ticket.id, 'data'], '{}')).code === 3, 'jv.php peak tool: never qrremove, an email or the desk data (REFUSED)');
+      ok((await jv(['reply', sj.ticket.id, 'answered'], 'Done: the code is in your QR list.')).code === 0, 'jv.php peak reply to the Peak apps account');
+      /* research is ask mode: look yes, tool never */
+      const rs = client(); await rs('signin', { code: addAccount('JV Ask Research', 'research') }); const rq = await rs('jvsend', { text: 'Can you add a phone number to Kaiser?' });
+      for (let i = 0; i < 20; i++) { const n = (await jv(['next'])).out; if (!n.trim() || JSON.parse(n).id === rq.ticket.id) break; }
+      const rt = await jv(['tool', rq.ticket.id, 'qrnew'], '{"title":"x","url":"https://example.com"}');
+      ok(rt.code === 3 && /view only/.test(rt.out), 'jv.php tool for an ask-mode (research) conversation: REFUSED, view only: it goes to Matthew');
+      ok((await jv(['reply', rq.ticket.id, 'matthew'], 'Passed to Matthew.')).code === 0, 'jv.php peak reply matthew for the research question'); }
+    { const pg = ['home', 'qr', 'numbers'].map((d) => readFileSync(join(ROOT, 'app', d, 'index.html'), 'utf8'));
+      ok(pg.every((t) => t.includes('<script src="../jv-chat.js">') && t.includes("JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }") && t.includes("action=me")), 'the Peak home screen, the QR maker and Peak numbers each load the chat and mount it for whoever is signed in (9 Dec)'); }
     const rsw = client(); await rsw('signin', { code: addAccount('Role Swap Seller', 'seller') });
     ok((await rsw('data')).ok && /-> apps/.test(php(['setrole', 'Role Swap Seller', 'apps'])) && (await rsw('data'))._status === 403 && /-> seller/.test(php(['setrole', 'Role Swap Seller', 'seller'])) && (await rsw('data')).ok, 'setrole to apps takes the desk away at once; back to seller gives it back');
     ok((await hs('data')).ok && (await tiles(hs))[0].k === 'desk' && (await ha('data')).ok && (await hx('data')).ok, 'an existing seller, the admin and an expo account still have the desk and its tile');
@@ -6289,7 +6320,7 @@ try {
     ok(await jsUntil(`[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')).join(',')==='qr,numbers,emails,posts'&&!document.querySelector('[data-app="desk"]')&&document.querySelectorAll('div.tile.soon').length===2&&!document.querySelector('a.tile.soon')&&document.getElementById('hello').textContent==='Hi, Tyler'&&document.getElementById('mrole').textContent==='Peak apps'&&[...document.querySelectorAll('#sum [data-s]')].map(x=>x.getAttribute('data-s')).join(',')==='tours,reviews,cancels,members,dues'`), 'the Peak apps account signs in on the desk page and lands on home: QR codes, Peak numbers, two Coming soon tiles (not links), no Sponsors & Expo, the summary card');
     await shot('home-apps-phone-dark.png');
     await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'the desk page sends it home');
-    ok(await js(`!document.querySelector('.shead')&&!document.querySelector('.jv-fab,#jvfab')`), 'the desk page, the Peak apps account: sent to its home screen (no desk, no chat)');
+    ok(await js(`!document.querySelector('.shead')`) && await jsUntil(`location.pathname==='/home/'&&!!document.querySelector('.jv-fab,#jvfab')`), 'the desk page, the Peak apps account: sent to its home screen (no desk; the home screen\'s own chat, 9 Dec)');
     await js(`document.querySelector('[data-app="numbers"]').click()`); await waitFor(`location.pathname==='/numbers/'&&!!document.querySelector('.mrow')`, 'its numbers');
     ok(true, 'the Peak apps account opens Peak numbers from its tile');
     /* 5 Dec night: the two apps on, view only: normal tiles reading "View only"; a tap posts a fresh handoff to the app (caught here, never sent) */

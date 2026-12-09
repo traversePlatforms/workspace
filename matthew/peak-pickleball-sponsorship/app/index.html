@@ -4637,10 +4637,10 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
      Each person sees their own chats; an admin sees everyone's (the server decides). A reply's alert opens it (#jarvis/<id>). */
   var jvOn = false;
   function jvMount() {
-    if (jvOn || !window.JVChat || !S.data || research()) return; jvOn = true;   /* not for the research account (2026-11-21) */
+    if (jvOn || !window.JVChat || !S.data) return; jvOn = true;   /* 2026-12-09: the research and outreach accounts too, ask only (the server marks it) */
     JVChat.mount({ call: function (a, b) { return api(a, b); }, fileUrl: function (id, n) { return API + '?action=jvfile&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); },
       me: me, dark: function () { return !isLight(); }, seenKey: 'peakdesk.jvSeen', offsetPhone: 86,
-      greeting: 'J.A.R.V.I.S. at your service. Tell me what needs doing on the desk, a fix, a change, a new column, and I’ll see to it myself.',
+      greeting: research() ? 'J.A.R.V.I.S. at your service. Ask me anything about the desk or what you are looking at. Changes beyond your own buttons I pass to Matthew.' : 'J.A.R.V.I.S. at your service. Tell me what needs doing on the desk, a fix, a change, a new column, and I’ll see to it myself.',
       ctx: function () { return { screen: S.world + '/' + S.tab }; } });
   }
   function route(hash) {

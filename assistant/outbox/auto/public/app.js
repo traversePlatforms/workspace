@@ -47,6 +47,19 @@ function signin() {
   $('#go').onclick = go; $('#code').onkeydown = e => { if (e.key === 'Enter') go() }; $('#code').focus();
 }
 
+/* ---------- J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the blue chat button for every sign-in.
+   A view-only sign-in asks (any change goes to Matthew); an editor gets help within an editor's own buttons; the server decides (api.php jv*). */
+let jvOn = false;
+function jvMount() {
+  if (jvOn || !window.JVChat || !ME) return; jvOn = true;
+  const view = !ME.me.super && ME.workspaces.every(w => w.role === 'viewer');
+  JVChat.mount(JVChat.plain('api.php', {'X-OB': '1'}, {me: () => ME.me.super ? 'Matthew Sharpe' : ME.me.name, seenKey: 'oa.jvSeen',
+    dark: () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) },
+    greeting: view ? 'J.A.R.V.I.S. at your service. Ask me anything about these automations and newsletters. This sign-in is view only, so any change you want I pass to Matthew.'
+      : 'J.A.R.V.I.S. at your service. Ask me about these automations and newsletters, or what you want changed. Approving, sending and the on/off switches stay with Matthew.',
+    ctx: () => ({screen: 'automations/' + (WS || '') + (location.hash || '')})}));
+}
+
 /* ---------- loading */
 async function load(keepView) {
   try {
@@ -57,6 +70,7 @@ async function load(keepView) {
     $('#who').innerHTML = '<span>' + esc(V.me.name) + '<small>' + esc(V.me.super ? 'Owner (all workspaces)' : V.me.role === 'viewer' ? 'View only' : V.me.role) + '</small></span><b aria-hidden="true">' + esc(V.me.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</b>';
     /* 5 Dec 2026: on the Peak workspace there is a way back to the Peak home screen (a view-only Peak sign-in has no Outbox to go back to) */
     { const pk = WS === 'peak', vw = V.me.role === 'viewer' && !V.me.super; $('#pkhome').hidden = !pk; $('#obback').hidden = pk && vw; const lg = document.querySelector('header a.logo'); if (lg) lg.setAttribute('href', pk && vw ? 'https://traverseplatforms.com/peak-desk-28d38d/home/' : '../') }
+    jvMount();
     if (!keepView) route(); else { badge(); if (drId) drDraw() }
   } catch (e) { fail(e) }
 }

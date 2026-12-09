@@ -241,5 +241,23 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
   paintLook(); load();
 })();
 </script>
+<script src="../jv-chat.js"></script>   <!-- J.A.R.V.I.S. (2026-12-09): the desk's chat on every Peak page (shared/jv-chat/jv-chat.js) -->
+<script>
+/* J.A.R.V.I.S. on the Peak home screen (2026-12-09, Matthew: "yes add jarvis to the peak homepage for everyone. Add it to every application"): the
+   desk's own chat (api/desk.php jv*), for everyone signed in, Tyler and Cammie's Peak apps accounts too. Your own conversations; Matthew sees
+   everyone's. What J.A.R.V.I.S. may do is the server's call: the Peak apps accounts only through the QR maker's own buttons as themselves,
+   research and outreach answers only (changes go to Matthew), the desk accounts as on the desk. */
+(function () {
+  if (!window.JVChat) return;
+  fetch('../api/desk.php?action=me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.ok || !j.name) return;
+    var g = j.role === 'apps' ? 'J.A.R.V.I.S. at your service. Ask me about your apps, or tell me which QR code to make or change and I’ll do it as you. Anything else I pass to Matthew.'
+      : (j.role === 'research' || j.role === 'outreach') ? 'J.A.R.V.I.S. at your service. Ask me anything about the Peak apps. Changes beyond your own buttons I pass to Matthew.'
+      : 'J.A.R.V.I.S. at your service. Tell me what needs doing, and I’ll see to it.';
+    JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }, { me: function () { return j.name; }, seenKey: 'peakdesk.jvSeen', greeting: g,
+      dark: function () { return document.documentElement.getAttribute('data-theme') !== 'light'; }, ctx: function () { return { screen: 'home' }; } }));
+  }).catch(function () {});
+})();
+</script>
 </body>
 </html>

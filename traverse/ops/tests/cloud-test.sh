@@ -39,6 +39,7 @@ case "\$C" in
   *"jv.php "*" reply "*) set -- \$C; echo "\$3 \$5 \$6 \$7 \$IN" >> "$W/srv/app-replies.log"; echo "replied (\$6)" ;;
   *"jv.php "*" final-since "*) set -- \$C; grep -q "^\$3 \$5 \(answered\|matthew\)" "$W/srv/app-replies.log" 2>/dev/null ;;
   *"jv.php posts act "*) echo "\$C" >> "$W/srv/acts.log"; echo '{"ok":true}' ;;
+  *"jv.php "*" look "*|*"jv.php "*" tool "*) echo "\$C \$IN" >> "$W/srv/acts.log"; echo '{"ok":true}' ;;   # 9 Dec: the ask/act tool session
   *"jarvis-cloud/laptop.txt") cat "$W/srv/laptop.txt" 2>/dev/null ;;
   *"jarvis-cloud/beat.txt") printf '%s' "\$IN" > "$W/srv/beat.txt" ;;
   *) : ;;
@@ -50,6 +51,7 @@ cat > "$W/stub-claude.sh" <<'EOF'
 #!/bin/bash
 P=$(cat); echo "$*" >> "$STUBLOG"; echo "JARVIS_CLOUD=${JARVIS_CLOUD:-} SG=${JARVIS_SG:-}" >> "$STUBLOG"
 case " $* " in *" --tools Read,Grep,Glob "*) printf 'HANDOFF\nOn it, sir.\n'; exit 0;; esac
+case " $* " in *" --restricted "*) [ -f jv-app.sh ] && { bash jv-app.sh look qr >> "$STUBLOG" 2>&1; if printf '%s' "$P" | grep -q "MODE act"; then echo '{"title":"Open play","url":"https://example.com/x"}' > b.json; bash jv-app.sh tool qrnew b.json >> "$STUBLOG" 2>&1; printf 'STATUS: answered\nMade it.\n'; else printf 'STATUS: matthew\nPassed it to Matthew: move the post.\n'; fi; exit 0; }; esac   # 9 Dec: the ask/act session
 case " $* " in *" --restricted "*) [ -f jv-posts.sh ] && { bash jv-posts.sh date p0123456789 2027-12-07 15:00 >> "$STUBLOG" 2>&1; printf 'STATUS: answered\nMoved it to Tuesday.\n'; exit 0; }; printf 'STATUS: matthew\nPassed it on.\n'; exit 0;; esac   # the post calendar / install sessions (21 Nov)
 ID=$(printf '%s' "$P" | grep -o 'h[0-9]\{14\}[0-9a-f]\{4\}' | head -1)
 RPL="bash traverse/ops/help-reply.sh"; printf '%s' "$P" | grep -q "J.A.R.V.I.S. desk" && RPL="bash assistant/jarvis/tools/jarvis-reply.sh"
@@ -175,6 +177,23 @@ echo "{\"id\":\"$PK\",\"app\":\"posts\",\"by\":\"Cai Test\",\"conversation\":[],
 run live "L=0 posts=1"
 ok 'grep -q "GUARD: ticket $PK is not from posts" "$W/jarvis/state/help-watch.log"' "a ticket from another app's folder is left untouched"
 rm -f "$W/srv/posts.json"
+
+echo "--- 11c. J.A.R.V.I.S. in every app (9 Dec): ask and act conversations get the tool session (jv-app.sh look/tool), never a working one"
+ED="/home/x/www/traverseplatforms.com/emails-jarvis-data/help-files"; HRD="/home/x/www/traverseplatforms.com/hiring-data/jarvis/help-files"
+PA=h20261209120000cc33; HA=h20261209120100dd44; VA=h20261209120200ee55
+echo "{\"id\":\"$PA\",\"app\":\"peak\",\"by\":\"Tyler Test\",\"role\":\"apps\",\"mode\":\"act\",\"lastBy\":\"Tyler Test\",\"lastRole\":\"apps\",\"conversation\":[{\"from\":\"Tyler Test\",\"role\":\"apps\",\"mode\":\"act\",\"when\":\"x\",\"text\":\"make a QR code\"}],\"photoDir\":\"$KD/$PA\",\"audioDir\":\"$KD/$PA\"}" > "$W/srv/peak.json"
+: > "$STUBLOG"; : > "$W/srv/acts.log"; STUB=reply run live "L=0 peak=1"
+ok 'grep -q "jv.php peak tool $PA .qrnew. {\"title\":\"Open play\"" "$W/srv/acts.log" && grep -q "jv.php peak look $PA .qr." "$W/srv/acts.log"' "a Peak apps-account (act) conversation: the tool session looks and makes the QR code through jv.php peak tool, its own ticket"
+ok 'grep -q "^peak $PA answered refresh Made it" "$W/srv/app-replies.log"' "its text is the reply, with Refresh now after a change"
+ok '! grep -q "jv-reply.sh peak $PA" "$STUBLOG" && grep -q -- "--restricted --tools Read,Write,Bash --allowedTools Bash(bash jv-app.sh \*)" "$STUBLOG"' "never the Peak working session: the restricted one, jv-app.sh only"
+echo "{\"id\":\"$HA\",\"app\":\"hire\",\"by\":\"Cai Test\",\"role\":\"admin\",\"mode\":\"ask\",\"conversation\":[{\"from\":\"Cai Test\",\"when\":\"x\",\"text\":\"change the template\"}],\"photoDir\":\"$HRD/$HA\",\"audioDir\":\"$HRD/$HA\"}" > "$W/srv/hire.json"
+: > "$W/srv/acts.log"; run live "L=0 hire=1"
+ok 'grep -q "jv.php hire look $HA" "$W/srv/acts.log" && ! grep -q "jv.php hire tool" "$W/srv/acts.log"' "a Hiring desk (ask) conversation: looks, never acts"
+ok 'grep -q "^hire $HA matthew  Passed it to Matthew" "$W/srv/app-replies.log"' "and passes the change to Matthew (STATUS: matthew, the alert path)"
+echo "{\"id\":\"$VA\",\"app\":\"emails\",\"by\":\"Vera Viewer\",\"role\":\"viewer\",\"mode\":\"ask\",\"conversation\":[],\"photoDir\":\"$HRD/$VA\",\"audioDir\":\"$HRD/$VA\"}" > "$W/srv/emails.json"
+run live "L=0 emails=1"
+ok 'grep -q "GUARD: ticket $VA is not from emails" "$W/jarvis/state/help-watch.log"' "a ticket from another app's folder is left untouched (Emails)"
+rm -f "$W/srv/emails.json" "$W/srv/hire.json" "$W/srv/peak.json"
 
 echo "--- 11. beat"
 echo 1 > "$W/jarvis/state/ready"; ( JARVIS_MODE=shadow bash -c ". <(sed -n '1,/^# ---- test modes/p' '$H'); beat_loop \$\$" & BP=$!; sleep 3; kill $BP 2>/dev/null ) > /dev/null 2>&1

@@ -201,6 +201,7 @@ ol.how li{align-items:center}
 <div id="drbg" class="hide"></div>
 <aside id="dr" class="hide" role="dialog" aria-modal="true" aria-labelledby="drt"></aside>
 <div id="ed" class="hide" role="dialog" aria-modal="true" aria-label="Change the words"></div>
+<script src="jv-chat.js"></script>
 <script>
 'use strict';
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -218,10 +219,15 @@ function show(on){$('#signin').classList.toggle('hide',on);$('#app').classList.t
 function flash(t,cls){$('#flash').innerHTML=t?'<div class="flash'+(cls?' '+cls:'')+'">'+t+'</div>':''}
 /* 2026-12-09: one Emails app per company (V.company): its own section only, no tabs to other companies */
 function oneCo(){if(!V.company)return;TABS=[[V.company,V.companyName]];tab=V.company;$('#tabs').classList.add('hide');$('#apph').textContent='Emails · '+V.companyName;document.title='Emails · '+V.companyName;$('#autol').classList.toggle('hide',!V.auto)}
-async function load(){try{V=await api('state');oneCo();show(true);flash('');draw()}catch(e){if(e.message!=='signin')flash(esc(e.message))}}
+async function load(){try{V=await api('state');oneCo();show(true);flash('');draw();jvMount()}catch(e){if(e.message!=='signin')flash(esc(e.message))}}
+/* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the blue chat button; this sign-in is Matthew's (api.php jv*, lib.php obJv) */
+let jvOn=false;
+function jvMount(){if(jvOn||!window.JVChat)return;jvOn=true;JVChat.mount(JVChat.plain('api.php',{'X-OB':'1'},{me:()=>'Matthew Sharpe',seenKey:'outbox.jvSeen',
+  dark:()=>{const t=document.documentElement.getAttribute('data-theme');return t==='dark'||(!t&&!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches))},
+  greeting:'J.A.R.V.I.S. at your service. Ask me about these emails, or tell me what you want changed.',ctx:()=>({screen:'outbox'+(V&&V.company?'/'+V.company:'')})}))}
 $('#go').onclick=async()=>{$('#sinote').textContent='';try{await api('signin',{code:$('#code').value});$('#code').value='';load()}catch(e){$('#sinote').textContent=e.message}};
 $('#code').onkeydown=e=>{if(e.key==='Enter')$('#go').click()};
-$('#out').onclick=async()=>{try{await api('signout',{})}catch(e){}peakFrame=null;$('#secPeak').innerHTML='';if(drId)drClose();show(false)};
+$('#out').onclick=async()=>{try{await api('signout',{})}catch(e){}if(window.JVChat)JVChat.unmount();jvOn=false;peakFrame=null;$('#secPeak').innerHTML='';if(drId)drClose();show(false)};
 $('#reload').onclick=()=>{load();if(peakFrame&&tab==='peak')try{peakFrame.contentWindow.location.reload()}catch(e){}};
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.outbox==='signin')show(false)});
 

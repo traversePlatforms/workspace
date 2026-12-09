@@ -105,6 +105,28 @@ ok((await a2.get('list', { loc: L1 })).status === 403, 'an admin of location two
 ok((await a2.post('loccreate', { name: 'Nope' })).status === 403, 'only the owner adds a location');
 ok((await a2.post('codereset', { loc: L2, id: me.id || 1 })).status === 403, 'an admin cannot reset the owner\'s code');
 
+section('J.A.R.V.I.S. (9 Dec: the chat in every app)');
+{ /* Matthew 9 Dec 2026: "Every application should have access to jarvis". Everyone but the owner is ASK mode: J.A.R.V.I.S. answers and
+     passes changes to Matthew; jv.php hire look shows counts only; tool is refused */
+  const cj = await cl.post('jvsend', { text: 'How do I book a second interview?', ctx: { screen: 'process' } });
+  const oj = await own.post('jvsend', { text: 'Owner question' });
+  const rows = readFileSync(join(DATA, 'jarvis', 'help.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  const rc = rows.find((r) => r.id === (cj.ticket || {}).id), ro = rows.find((r) => r.id === (oj.ticket || {}).id);
+  ok(cj.ok && rc && rc.mode === 'ask' && rc.from === 'Test Caller' && rc.role === 'caller' && /^\d+$/.test(rc.acct || ''), 'chat: the caller writes, ask mode, its person id on the row', JSON.stringify(rc));
+  ok(oj.ok && ro && !ro.mode && ro.from === 'Matthew Sharpe', 'chat: the owner writes as Matthew, his own treatment (no mode)');
+  ok((await cl.get('jvlist')).tickets.map((t) => t.id).join() === cj.ticket.id && (await own.get('jvlist')).tickets.length === 2 && (await own.get('jvlist')).admin === true, 'chat: the caller sees its own, the owner sees everyone\'s');
+  ok((await iv.post('jvsend', { id: cj.ticket.id, text: 'into the caller\'s chat' })).status === 404, 'chat: another person\'s conversation answers no such');
+  const JV = join(APP, '..', '..', '..', 'shared', 'jv-chat', 'jv.php');
+  const jv = (args, input = '') => { try { return { code: 0, out: execFileSync('php', [JV, 'hire', ...args], { input, env: { ...env, JV_LIB: join(APP, '..', '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), JV_HIRE_DIR: join(DATA, 'jarvis'), JV_HIRE_LIB: join(APP, 'api', 'lib.php') } }).toString() }; } catch (e) { return { code: e.status, out: String(e.stdout) }; } };
+  ok(jv(['count']).out.trim() === '2', 'jv.php hire count: two waiting');
+  const nx = JSON.parse(jv(['next']).out); ok(nx.id === cj.ticket.id && nx.app === 'hire' && nx.mode === 'ask', 'jv.php hire next: the caller\'s, ask mode');
+  const lk = jv(['look', cj.ticket.id]); let LJ = null; try { LJ = JSON.parse(lk.out); } catch {}
+  ok(lk.code === 0 && LJ && LJ.person === 'Test Caller' && LJ.locations.length === 1 && LJ.locations[0].roles.join() === 'caller' && !/@example/.test(lk.out), 'jv.php hire look: the caller\'s location, roles and counts only (no names, no emails)', lk.out.slice(0, 300));
+  const tl = jv(['tool', cj.ticket.id, 'add'], '{}'); ok(tl.code === 3 && /view only/.test(tl.out), 'jv.php hire tool: REFUSED (ask mode)');
+  ok(jv(['reply', cj.ticket.id, 'answered'], 'Open the applicant, then Book next round.').code === 0 && (await cl.get('jvlist')).tickets[0].status === 'answered', 'jv.php hire reply: the caller sees the answer');
+  ok((await cl.post('jvclose', { id: cj.ticket.id })).ok && (await own.post('jvclose', { id: oj.ticket.id })).ok, 'chat: Clear closes each');
+}
+
 section('intake by hand and the duplicate check');
 const add = (c, f, extra = {}) => c.post('add', { loc: L1, source: 'Walk-in', job: 'Sales representative', ...f, ...extra });
 const A1 = await add(cl, { name: 'Test Applicant 1', phone: '(303) 555-0101', email: 'test.applicant1@example.com', zip: '80110' });

@@ -214,4 +214,7 @@ if (!$c) {
         . 'd.hidden=n===0;d.querySelector(".n").textContent=n;if(t.length||v)d.open=n>0;});}q.addEventListener("input",f);s.addEventListener("change",f);})();</script>';
 }
 echo '<div class="foot"><span>' . ($builtTxt ? 'Index rebuilt ' . $e($builtTxt) . ' (nightly, 3:40 am)' : '') . '</span><form method="post"><button name="out" value="1">Sign out of Documents</button></form></div>';
+/* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): Documents is Matthew's only, so its button opens his own J.A.R.V.I.S. app (its own sign-in) */
+echo '<a href="/a-e018bb82/jarvis/" title="J.A.R.V.I.S." aria-label="Open J.A.R.V.I.S." style="position:fixed;right:18px;bottom:18px;z-index:900;width:56px;height:56px;border-radius:50%;background:#1F5FAD;color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.3)">'
+    . '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></a>';
 echo '</main></body></html>';

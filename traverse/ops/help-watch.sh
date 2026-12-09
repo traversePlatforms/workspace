@@ -368,6 +368,12 @@ one_app() {
     fi
     echo $(( N + 1 )) > "$CF"
   fi
+  # 9 Dec (J.A.R.V.I.S. in every app): an ask or act conversation (a view-only sign-in, the Peak apps accounts) is the cloud watcher's tool
+  # session (help-watch-cloud.sh tool_session); this laptop never gives it a working session: it passes it to Matthew instead
+  if [ "$MM" = 0 ] && printf '%s' "$T" | grep -q '"mode": *"a[sc][kt]"'; then
+    printf "I've passed this to Matthew. He'll get back to you here." | bash "$REPO/traverse/ops/jv-reply.sh" "$Q" "$ID" matthew >> "$LOG" 2>&1
+    log "$Q $ID: ask/act conversation: passed to Matthew (the cloud's tool session handles these)"; return 0
+  fi
   touch "$LOCK"; SS=$(date +%s)
   PICS=$(get_photos "$T" "$ID")
   AUD=$(get_audio "$T" "$ID" "$AX")

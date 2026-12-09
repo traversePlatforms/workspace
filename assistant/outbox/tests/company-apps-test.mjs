@@ -35,7 +35,7 @@ for (const [co, a] of Object.entries(APPS)) {
 ok(spawnSync('php', [path.join(PUB, APPS.peak.dir, 'cli.php'), 'addcode'], { input: 'CHECKCODE1234', env }).status === 0, 'a second code (Claude Check) added to Peak\'s app');
 ok(spawnSync('php', [path.join(PUB, APPS.sixfold.dir, 'auto', 'cli.php'), 'ingest', 'peak', 'courtreserve'], { input: '{"people":[]}', env }).status !== 0, 'Sixfold\'s automations refuse a Peak ingest');
 mkdirSync(path.join(R, 'peak-handoff')); const KEY = randomBytes(40).toString('hex'); spawnSync('sh', ['-c', 'printf %s "$K" > "$F"'], { env: { ...env, K: KEY, F: path.join(R, 'peak-handoff', 'handoff.key') } });
-const handoff = () => { const p = Buffer.from(JSON.stringify({ v: 1, app: 'emails', name: 'Pat Peak', scope: 'peak', level: 'full', iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 60, n: randomBytes(16).toString('hex') })).toString('base64url'); return p + '.' + createHmac('sha256', KEY).update('peak-handoff|' + p).digest('base64url'); };
+const handoff = (level = 'full', name = 'Pat Peak') => { const p = Buffer.from(JSON.stringify({ v: 1, app: 'emails', name, scope: 'peak', level, ...(level === 'view' ? { role: 'viewer' } : {}), iat: Math.floor(Date.now() / 1000), exp: Math.floor(Date.now() / 1000) + 60, n: randomBytes(16).toString('hex') })).toString('base64url'); return p + '.' + createHmac('sha256', KEY).update('peak-handoff|' + p).digest('base64url'); };
 
 const PORT = 23000 + Math.floor(Math.random() * 2000); const O = 'http://127.0.0.1:' + PORT;
 const srv = spawn('php', ['-S', '127.0.0.1:' + PORT, '-t', PUB], { env, stdio: 'ignore' });
@@ -75,6 +75,38 @@ try {
   ok(await ho('sixfold') === 403 && await ho('traverse') === 403, 'Sixfold\'s and Traverse\'s automations refuse a Peak handoff');
   ok(await ho('peak') === 303, 'Peak\'s automations take it');
   ok((await fetch(O + '/' + APPS.surge.dir + '/auto/api.php?action=handoff', { method: 'POST' })).status === 404, 'Surge has no automations folder');
+  /* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the chat in every Emails app. Matthew's sign-in in
+     Outbox and in Automations; a Peak home viewer (ask mode) and editor (act mode) in Automations; one chat log beside public_html, each
+     conversation seen only in its own company's app; jv.php emails look shows a writer their own workspaces, tool is refused */
+  {
+    const hoAs = async (who, level, name) => { const r = await fetch(O + '/outbox-092b0f/auto/api.php?action=handoff', { method: 'POST', body: new URLSearchParams({ h: handoff(level, name) }), redirect: 'manual' });
+      for (const c of (r.headers.getSetCookie ? r.headers.getSetCookie() : [])) { const m = /^([a-z]+)=([a-f0-9]+)/.exec(c); if (m) (jar[who] = jar[who] || {})[m[1]] = m[2]; } return r.status; };
+    ok(await hoAs('vw', 'view', 'Vera Viewer') === 303 && await hoAs('ed', 'full', 'Eddie Editor') === 303, 'chat: a viewer and an editor come in from the Peak home');
+    const log = () => readFileSync(path.join(R, 'emails-jarvis-data', 'help.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    const v = await call('peak', 'auto/api.php', 'jvsend', { text: 'What does the birthday email say?' }, 'vw');
+    const e = await call('peak', 'auto/api.php', 'jvsend', { text: 'Change the welcome subject line please' }, 'ed');
+    const m = await call('sixfold', 'api.php', 'jvsend', { text: 'Matthew from Sixfold emails' }, 'sixfold');
+    const rv = log().find((r) => r.id === (v.ticket || {}).id), re = log().find((r) => r.id === (e.ticket || {}).id), rm = log().find((r) => r.id === (m.ticket || {}).id);
+    ok(v.ok && rv && rv.mode === 'ask' && rv.role === 'viewer' && rv.app === 'peak' && JSON.stringify(rv.scope) === '["peak"]', 'chat: the viewer writes, ask mode, Peak, its workspaces');
+    ok(e.ok && re && re.mode === 'act' && re.role === 'editor' && re.app === 'peak', 'chat: the editor writes, act mode');
+    ok(m.ok && rm && !rm.mode && rm.from === 'Matthew Sharpe' && rm.app === 'sixfold', 'chat: Matthew from Outbox itself (Sixfold\'s app), his own, no mode');
+    const lv = await call('peak', 'auto/api.php', 'jvlist', undefined, 'vw'); ok(lv.ok && lv.admin === false && lv.tickets.map((t) => t.id).join() === v.ticket.id, 'chat: the viewer sees only its own conversation');
+    const lp = await call('peak', 'api.php', 'jvlist', undefined, 'peak'); ok(lp.ok && lp.admin === true && [v.ticket.id, e.ticket.id].every((id) => lp.tickets.some((t) => t.id === id)) && !lp.tickets.some((t) => t.id === m.ticket.id), 'chat: Matthew in Peak\'s app sees Peak\'s conversations, never Sixfold\'s');
+    const ls = await call('sixfold', 'api.php', 'jvlist', undefined, 'sixfold'); ok(ls.ok && ls.tickets.length === 1 && ls.tickets[0].id === m.ticket.id, 'chat: Sixfold\'s app sees only Sixfold\'s');
+    ok((await call('peak', 'auto/api.php', 'jvsend', { id: e.ticket.id, text: 'into the editor\'s chat' }, 'vw'))._status === 404, 'chat: another person\'s conversation answers no such');
+    ok((await call('peak', 'auto/api.php', 'state', undefined, 'vw', '&w=peak')).ok && (await call('peak', 'auto/api.php', 'pause', { w: 'peak', a: 'x', paused: true }, 'vw'))._status === 403, 'chat: the viewer is still view only for everything else');
+    const JV = path.join(REPO, 'shared', 'jv-chat', 'jv.php');
+    const jv = (args, input = '') => spawnSync('php', [JV, 'emails', ...args], { input, encoding: 'utf8', env: { ...env, JV_SITE: R, JV_LIB: path.join(PUB, 'outbox-092b0f', 'jv-lib.php'), JV_EMAILS_DIR: path.join(R, 'emails-jarvis-data'), JV_AUTO_LIB: path.join(PUB, 'outbox-092b0f', 'auto', 'lib.php') } });
+    ok(jv(['count']).stdout.trim() === '3', 'jv.php emails count: three waiting');
+    const n1 = JSON.parse(jv(['next']).stdout); ok(n1.id === v.ticket.id && n1.app === 'emails' && n1.mode === 'ask' && n1.in === 'peak', 'jv.php emails next: the oldest, with its mode and company');
+    const lk = jv(['look', v.ticket.id]); let LJ = null; try { LJ = JSON.parse(lk.stdout); } catch {}
+    ok(lk.status === 0 && LJ && LJ.company === 'peak' && LJ.workspaces.length === 1 && LJ.workspaces[0].id === 'peak' && LJ.workspaces[0].automations.length > 0, 'jv.php emails look: the viewer\'s Peak workspace and its automations' + (lk.status ? ' ' + lk.stdout + lk.stderr : ''));
+    const tl = jv(['tool', v.ticket.id, 'save'], '{}'); ok(tl.status === 3 && /view only/.test(tl.stdout), 'jv.php emails tool (viewer, ask mode): REFUSED');
+    ok(jv(['reply', v.ticket.id, 'matthew'], 'Passed to Matthew.').status === 0, 'jv.php emails reply');
+    const n2 = JSON.parse(jv(['next']).stdout); const t2 = jv(['tool', n2.id, 'save'], '{}');
+    ok(n2.id === e.ticket.id && t2.status === 3 && /goes to Matthew/.test(t2.stdout), 'jv.php emails tool (editor, act mode): no act path into Automations yet, REFUSED: it goes to Matthew');
+    ok(readFileSync(path.join(PUB, 'outbox-092b0f', 'index.php'), 'utf8').includes('<script src="jv-chat.js"></script>') && existsSync(path.join(PUB, 'emails-edef7a', 'jv-chat.js')) && readFileSync(path.join(PUB, 'outbox-092b0f', 'auto', 'index.php'), 'utf8').includes('../jv-chat.js'), 'chat: every Emails app carries the chat (jv-chat.js, jv-lib.php), Outbox and Automations pages load it');
+  }
 } finally { srv.kill(); }
 console.log(`\n${pass} passed, ${fail} failed  (throwaway site: ${R})`);
 process.exit(fail ? 1 : 0);

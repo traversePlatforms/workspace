@@ -70,4 +70,11 @@
   });
   window.addEventListener('storage', function (e) { if (!e.key || e.key === 'sixfold.theme') paint(); });
   paint();
+  /* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): these pages have no sign-in and hold nothing, so the
+     blue button here opens Matthew's own J.A.R.V.I.S. app (its own sign-in), the same one as the hub's J.A.R.V.I.S. tab */
+  var jv = el('a', 'jvgo'); jv.href = '/a-e018bb82/jarvis/'; jv.title = 'J.A.R.V.I.S.'; jv.setAttribute('aria-label', 'Open J.A.R.V.I.S.');
+  jv.innerHTML = S('<path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/>');
+  var st = el('style', null, '.jvgo{position:fixed;right:18px;bottom:18px;z-index:900;width:56px;height:56px;border-radius:50%;background:#1F5FAD;color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.3)}'
+    + '.jvgo svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .jvgo{background:#7DB4EE;color:#0A1626}}:root[data-theme="dark"] .jvgo{background:#7DB4EE;color:#0A1626}');
+  document.head.appendChild(st); document.body.appendChild(jv);
 })();

@@ -6,6 +6,7 @@
 //   <out>/peak-mail-31dc56/     assistant/outbox/old-address/* (the forward and the pointers Microsoft and the cron still use)
 //   node assistant/outbox/tools/assemble.mjs <out folder>
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +26,9 @@ const php = d => fs.readdirSync(d).filter(f => f.endsWith('.php'));
 for (const [k, how] of Object.entries(APPS)) {
   const D = path.join(out, k);
   for (const f of php(path.join(OB, 'public'))) if (f !== 'peak-site.php') fs.copyFileSync(path.join(OB, 'public', f), path.join(D, f));
+  /* J.A.R.V.I.S. (2026-12-09): the chat's code beside Outbox's (shared/jv-chat: jv-lib.php as it is, jv-chat.js minified like every public page) */
+  fs.copyFileSync(path.join(OB, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), path.join(D, 'jv-lib.php'));
+  execFileSync(process.execPath, [path.join(OB, '..', '..', 'shared', 'tools', 'minify-public.cjs'), path.join(OB, '..', '..', 'shared', 'jv-chat'), D, 'jv-chat.js'], { stdio: 'ignore' });
   if (!how.auto) continue;
   /* Outbox automations: the whole folder, as it is (php, js, css, json, the seeds and their brand files) */
   fs.cpSync(path.join(OB, 'auto', 'public'), path.join(D, 'auto'), { recursive: true });

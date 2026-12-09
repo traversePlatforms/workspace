@@ -39,6 +39,8 @@ if ($action === 'signout') {
     $ses = obJ('sessions.json', []); unset($ses[hash('sha256', (string) $_COOKIE[obCookie()])]); obW('sessions.json', $ses);
     setcookie(obCookie(), '', ['expires' => 1, 'path' => OB_PATH . '/']); out(['ok' => true]);
 }
+/* J.A.R.V.I.S. (2026-12-09): Outbox's sign-in is Matthew's, so his treatment; lib.php obJv */
+if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) { $x = obJv($action, $isPost, (array) $body, 'Matthew Sharpe', true, ['role' => 'owner']); if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400)); out($x); }
 if ($action === 'state') out(obView());
 /* the words of Sixfold's customer emails (2026-11-18): Outbox asks the Sixfold app, which checks, keeps and uses them (rounds.php a365words*).
    Only here, with Matthew's sign-in. A save or a put-back changes what Jen's customers get from the next email on, and the app logs who did it. */

@@ -19,10 +19,11 @@ REPO="$(cd "$(dirname "$0")/../../.." && pwd)"; P="$REPO/matthew/hiring-system";
 SG="${JARVIS_SG:-bash $HOME/jarvis/bin/sg.sh trav}"
 SITE='$HOME/www/traverseplatforms.com'; PUB="public_html/hire-d219d7"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$T/new" "$T/base/src" "$T/base/out" "$T/basejv"
-node shared/tools/minify-public.cjs "$P/app" "$T/new" index.html > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
+node shared/tools/minify-public.cjs "$P/app" "$T/new" index.html > /dev/null && node shared/tools/minify-public.cjs shared/jv-chat "$T/new" jv-chat.js > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
 # the list: <file as built here>|<its source in git>|<where on the server, under the site>|<min|copy>
 L=("$T/new/index.html|$SRC/index.html|$PUB/index.html|min")
 for f in "$P"/app/api/*.php "$P"/app/api/zips-co.txt; do b=$(basename "$f"); L+=("$f|$SRC/api/$b|$PUB/api/$b|copy"); done
+L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min" "$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.php|copy")   # J.A.R.V.I.S. (9 Dec)
 L+=("$P/app/apply/index.php|$SRC/apply/index.php|$PUB/apply/index.php|copy")
 L+=("$P/app/book/index.php|$SRC/book/index.php|$PUB/book/index.php|copy")
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"

@@ -63,6 +63,7 @@ try {
   ok(/<details data-folder><summary>Superseded/.test(pk.body), 'Superseded folder closed, at the bottom');
   ok(/script-src 'nonce-/.test(pk.h.get('content-security-policy')), 'the page runs only its own script');
   const hub = await req('', { cookie: ck }); ok(hub.s === 200 && ['Peak Pickleball', 'Traverse', 'Sixfold', 'Surge', 'Personal'].every((n) => hub.body.includes(n)), 'the hub lists all five');
+  ok(hub.body.includes('href="/a-e018bb82/jarvis/"') && hub.body.includes('aria-label="Open J.A.R.V.I.S."'), 'J.A.R.V.I.S.: the blue button opens his own J.A.R.V.I.S. app (9 Dec, "Every application should have access to jarvis")');
   /* ---- files ---- */
   const fp = await req(enc(pdfItem.files[0].p), { cookie: ck }); ok(fp.s === 200 && fp.h.get('content-type') === 'application/pdf' && /^inline/.test(fp.h.get('content-disposition')) && fp.buf.slice(0, 4).toString() === '%PDF', 'a PDF opens in the browser');
   const dx = docxItem.files.find((f) => f.t === 'docx'); const fd = await req(enc(dx.p), { cookie: ck }); ok(fd.s === 200 && /^attachment/.test(fd.h.get('content-disposition')) && fd.buf.slice(0, 2).toString() === 'PK', 'a Word file downloads');

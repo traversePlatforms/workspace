@@ -99,8 +99,10 @@ if ($action === 'me') out(['ok' => true] + $MEVIEW);
    admin sign-in sees everyone's. Each message records the account it came from (its key, role and clients), so the J.A.R.V.I.S. session can
    change only what that account may change (jv-tools/jv.php posts act). */
 if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
-    if ($VIEWER) fail('This sign-in is view only.', 403);   /* the chat makes changes, so a viewer has none (2026-12-05) */
-    if ($HANDOFF || $DRAFTER) fail('The chat is for the post calendar’s own sign-ins. Ask Matthew.', 403);   /* 2026-12-09: a Peak home sign-in has no account here for J.A.R.V.I.S. to act as */
+    /* 2026-12-09 (Matthew: "Every application should have access to jarvis"): every sign-in has the chat now. A viewer, and a Peak home
+       sign-in (no account here for J.A.R.V.I.S. to act as), are ASK mode: J.A.R.V.I.S. answers and passes any change to Matthew, and
+       jv.php posts act refuses their conversations whatever the session tries. Drafters with an account: drafts' words, dates and photos. */
+    $jvMode = ($VIEWER || $HANDOFF) ? ['mode' => 'ask'] : [];
     $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('JV_LIB') : '';
     $libDir = dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php'));
     require_once ($e !== '' ? $e : (is_file($libDir . '/jv-lib.php') ? $libDir . '/jv-lib.php' : dirname(__DIR__, 4) . '/shared/jv-chat/jv-lib.php'));
@@ -110,7 +112,7 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     if ($action === 'jvlist') out(['ok' => true, 'admin' => $jvAll, 'tickets' => jvList($ME, $jvAll)]);
     if (!$isPost) fail('POST required', 405);
     if ($action === 'jvclose') { $x = jvClose($ME, $jvAll, (string) ($body['id'] ?? '')); if (isset($x['error'])) fail($x['error'], (int) $x['code']); out(['ok' => true]); }
-    $x = jvSend($ME, $jvAll, (array) $body, ['role' => $ROLE, 'scope' => $SCOPE, 'acct' => (string) ($me['acct'] ?? '')] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : [])); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
+    $x = jvSend($ME, $jvAll, (array) $body, ['role' => $ROLE, 'scope' => $SCOPE, 'acct' => $HANDOFF ? '' : (string) ($me['acct'] ?? '')] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + $jvMode); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
     out($x);
 }
 if ($action === 'data') {

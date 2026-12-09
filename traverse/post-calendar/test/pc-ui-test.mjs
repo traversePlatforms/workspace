@@ -344,7 +344,7 @@ await shot('13-client-post');
   await send('Page.navigate', { url: ORIGIN + '/' + PUB + '/' }); await sleep(1200);
   await js(`document.getElementById('code').value=${JSON.stringify(VW)};document.getElementById('sf').requestSubmit()`); await sleep(1500);
   ok(await js(`!!document.querySelector('.band h1') && document.querySelector('.band h1').textContent.indexOf('Sixfold 365')>=0 && document.getElementById('viewonly') && document.getElementById('viewonly').textContent==='View only' && document.querySelectorAll('.card').length>0`), 'viewer: its client\'s calendar and posts, a "View only" label by the name');
-  ok(await js(`!document.getElementById('newp') && !document.getElementById('news') && !document.getElementById('days') && !document.querySelector('[data-slot]') && !document.getElementById('jvfab')`), 'viewer: no + New post, + New photo set, Posting days, + Add on an open slot, nor the chat button');
+  ok(await js(`!document.getElementById('newp') && !document.getElementById('news') && !document.getElementById('days') && !document.querySelector('[data-slot]') `), 'viewer: no + New post, + New photo set, Posting days, + Add on an open slot'); await sleep(800); ok(await js(`!!document.getElementById('jvfab')`), 'viewer: the J.A.R.V.I.S. button (9 Dec: every sign-in; ask mode)');
   await click(`document.getElementById('pick')`); await sleep(200);
   ok(await js(`(function(){var t=[].map.call(document.querySelectorAll('#mbox button'),function(b){return b.textContent});return t.indexOf('Posting days')<0 && t.indexOf('Manage clients')<0 && t.indexOf('Sign out')>=0})()`), 'viewer menu: no Posting days, no client setup; Sign out');
   await js(`document.getElementById('menu').hidden=true`);

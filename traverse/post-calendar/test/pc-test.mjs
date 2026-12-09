@@ -139,7 +139,7 @@ cpSync(join(ROOT, 'app', 'index.html'), join(SITE, 'public_html', PUB, 'index.ht
 cpSync(join(ROOT, 'server'), join(SITE, 'post-calendar-tools'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat code beside lib.php and the watcher's tool in jv-tools/, as deploy.sh puts them */
 cpSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(SITE, 'post-calendar-tools', 'jv-lib.php'));
-mkdirSync(join(SITE, 'jv-tools')); cpSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv.php'), join(SITE, 'jv-tools', 'jv.php'));
+mkdirSync(join(SITE, 'jv-tools')); cpSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv.php'), join(SITE, 'jv-tools', 'jv.php')); cpSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-look.php'), join(SITE, 'jv-tools', 'jv-look.php'));   /* + jv-look.php (9 Dec) */
 mkdirSync(join(SITE, 'post-calendar-data', 'private'), { recursive: true });
 writeFileSync(join(SITE, 'post-calendar-data', 'private', 'meta-token.json'), JSON.stringify({ system_token: 'PIPE-TOKEN' }));
 const MAIL = join(T, 'mail.jsonl');
@@ -1212,14 +1212,14 @@ console.log('view only and the Peak handoff (2026-12-05)');
   ok((await vcall('slots', null, '&client=sixfold'))._status === 404 && (await vcall('slots', null, '&client=peak')).ok, 'slots: Peak yes, Sixfold 404');
   ok((await vcall('requests')).requests.every((x) => x.client === 'peak') && (await vcall('requests')).requests.some((x) => x.post === PK), 'requests: Peak\'s only');
   ok((await vcall('pages'))._status === 403 && (await vcall('listatus', null, '&client=surge'))._status === 403, 'the Meta Pages list and LinkedIn status: refused');
-  ok((await vcall('jvlist'))._status === 403, 'J.A.R.V.I.S. chat: refused (it makes changes)');
+  ok((await vcall('jvlist')).ok, 'J.A.R.V.I.S. chat: open to a viewer now (9 Dec), ask mode (tested below)');
   /* every write: 403, nothing changed, no file kept */
   const before = JSON.stringify(state()), media0 = readdirSync(join(SITE, 'public_html', PUB, 'media')).length, ev0 = readFileSync(join(DATA, 'events.log'), 'utf8').length;
   const W403 = [];
   for (const [a, b] of [['create', { client: 'peak', fb: 'x' }], ['edit', { id: PK, fb: 'hacked' }], ['edit', { id: PK, date: '2028-02-09', time: '09:00' }], ['approve', { id: PK }], ['unapprove', { id: PK2 }], ['request', { id: PK2, text: 'x' }],
     ['withdraw', { id: PK }], ['todraft', { id: PK }], ['remove', { id: PK }], ['cardorig', { id: PK }], ['cardset', { id: PK, card: {} }], ['cardwords', { id: PK }], ['notice', { id: PK, text: 'x' }],
     ['client', { id: 'peak', slots: [{ d: 1, t: '09:00', type: 'single' }] }], ['client', { name: 'New Co', slots: [] }], ['clientarchive', { id: 'peak', archived: true }], ['liconnect', { id: 'surge' }], ['lipick', { id: 'surge', org: '1' }], ['lidisconnect', { id: 'surge' }],
-    ['jvsend', { text: 'change my post' }], ['jvclose', { id: 'x' }], ['signin', null], ['edit', { id: SX, fb: 'x' }], ['approve', { id: SX }], ['nosuchaction', {}]]) {
+    ['signin', null], ['edit', { id: SX, fb: 'x' }], ['approve', { id: SX }], ['nosuchaction', {}]]) {
     if (a === 'signin') continue;
     const x = await vcall(a, b); if (x._status !== 403) W403.push(a + ' ' + x._status);
   }
@@ -1227,8 +1227,22 @@ console.log('view only and the Peak handoff (2026-12-05)');
     const x = await fetch(ORIGIN + '/' + PUB + '/api/cal.php?action=upload', o); if (x.status !== 403) W403.push('upload ' + x.status);
     const fq = new FormData(); fq.append('id', PK); fq.append('text', 'x'); fq.append('photos[]', new Blob([IMG], { type: 'image/png' }), 'p.png');
     const y = await fetch(ORIGIN + '/' + PUB + '/api/cal.php?action=request', { method: 'POST', headers: { Cookie: g1.cookie, 'X-PC': '1' }, body: fq }); if (y.status !== 403) W403.push('request+photo ' + y.status); }
-  ok(!W403.length, 'every write as a viewer is 403: create, edit (words, date), approve, unapprove, request changes, withdraw, back to draft, remove, cards, notice, posting days, add or archive a client, LinkedIn, the chat, upload, request photos, unknown' + (W403.length ? ' NOT: ' + W403.join(', ') : ''));
+  ok(!W403.length, 'every write as a viewer is 403: create, edit (words, date), approve, unapprove, request changes, withdraw, back to draft, remove, cards, notice, posting days, add or archive a client, LinkedIn, upload, request photos, unknown' + (W403.length ? ' NOT: ' + W403.join(', ') : ''));
   ok(JSON.stringify(state()) === before && readdirSync(join(SITE, 'public_html', PUB, 'media')).length === media0 && readFileSync(join(DATA, 'events.log'), 'utf8').length === ev0, 'and nothing changed: the state, the pictures and the history exactly as they were');
+  { /* 2026-12-09 (Matthew: "Every application should have access to jarvis"): a viewer has the chat, ASK mode: J.A.R.V.I.S. may look at
+       what the viewer sees (jv.php posts look) and never changes a post for them (posts act and tool are REFUSED) */
+    const jv = (args, input = '') => new Promise((r) => { const p = execFile('php', [join(SITE, 'jv-tools', 'jv.php'), 'posts', ...args], { env: { ...env, JV_SITE: SITE, PC_LIB: join(SITE, 'post-calendar-tools', 'lib.php') } }, (e, so, se) => r({ code: e ? e.code : 0, out: so, err: se })); p.stdin.end(input); });
+    const vs = await vcall('jvsend', { text: 'Can you move the leaves post to Friday?' }); const VT = (vs.ticket || {}).id;
+    const row = readFileSync(join(DATA, 'jarvis', 'help.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((r) => r.t === 'msg' && r.id === VT);
+    ok(vs.ok && row && row.mode === 'ask' && row.role === 'viewer', 'viewer: the chat sends, marked ask mode');
+    for (let i = 0; i < 30; i++) { const n = (await jv(['next'])).out; if (!n.trim() || JSON.parse(n).id === VT) break; }
+    const lk = await jv(['look', VT]); let LJ = null; try { LJ = JSON.parse(lk.out); } catch {}
+    ok(lk.code === 0 && LJ && LJ.viewOnly && LJ.posts.length > 0 && LJ.posts.some((p) => p.id === PK) && !LJ.posts.some((p) => p.id === SX), 'jv.php posts look: the viewer\'s Peak posts only');
+    ok((await jv(['look', VT, SX])).code === 3, 'jv.php posts look: a Sixfold post is no such post for the viewer');
+    const ed = await jv(['act', VT, 'edit', PK, 'fb'], 'hacked by chat'); const dt = await jv(['act', VT, 'date', PK, '2028-05-01', '10:00']);
+    ok(ed.code === 3 && /view only/.test(ed.out) && dt.code === 3 && state().posts[PK].fb === 'Peak viewer words', 'jv.php posts act for an ask-mode (viewer) conversation: REFUSED, the post unchanged');
+    ok((await jv(['tool', VT, 'edit'], '{}')).code === 3, 'jv.php posts tool for an ask-mode conversation: REFUSED');
+    ok((await jv(['reply', VT, 'matthew'], 'Passed to Matthew: move the leaves post to Friday.')).code === 0, 'jv.php posts reply matthew to the viewer'); }
   /* 2026-12-09 (Matthew: Cammie "full" in Posts, the rest view, a "draft" level for Bria later; nobody but Matthew sees Surge, Sixfold or
      Traverse): the handoff's level. full = the Peak client's own approver (role client, as Jen is Sixfold's), draft = drafter (drafts for an
      approver), Peak only; any other level, or a role beside it that doesn't match, opens nothing */
@@ -1246,14 +1260,16 @@ console.log('view only and the Peak handoff (2026-12-05)');
     ok(!!FP && (await F('edit', { id: FP, fb: 'Cammie draft, edited' })).ok, 'level full: writes and edits Peak posts');
     ok((await F('unapprove', { id: PK2 })).ok && (await F('approve', { id: PK2 })).ok, 'level full: approves Peak posts (unapprove, approve again)');
     ok((await F('create', { client: 'sixfold', fb: 'x' }))._status === 404 && (await F('edit', { id: SX, fb: 'x' }))._status === 404 && (await F('approve', { id: SX }))._status === 404, 'level full: Sixfold does not exist for it (404)');
-    ok((await F('client', { name: 'New Co', slots: [] }))._status === 403 && (await F('clientarchive', { id: 'peak', archived: true }))._status === 403 && (await F('pages'))._status === 403 && (await F('jvlist'))._status === 403, 'level full: no new client, no archive, no Meta Pages, no chat (no account here for J.A.R.V.I.S.)');
+    ok((await F('client', { name: 'New Co', slots: [] }))._status === 403 && (await F('clientarchive', { id: 'peak', archived: true }))._status === 403 && (await F('pages'))._status === 403, 'level full: no new client, no archive, no Meta Pages');
+    { const fj = await F('jvsend', { text: 'Approve the Cammie draft for me' }); const fr = readFileSync(join(DATA, 'jarvis', 'help.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((r) => r.t === 'msg' && r.id === (fj.ticket || {}).id);
+      ok(fj.ok && fr && fr.mode === 'ask' && fr.acct === undefined, 'level full (a Peak home sign-in): the chat sends, ASK mode, no account for J.A.R.V.I.S. to act as (9 Dec)'); }
     const gd = await hand(lv('draft', { name: 'Bria Test' })), D2 = as(gd.cookie);
     let dm = await D2('me'); ok(gd.status === 303 && dm.ok && dm.role === 'drafter' && JSON.stringify(dm.clients) === '["peak"]', 'level draft: role drafter, Peak only');
     const DP = (await D2('create', { client: 'peak', fb: 'Bria draft', date: '2028-03-02', time: '12:00' })).id; const dp = state().posts[DP];
     ok(!!DP && dp.status === 'draft' && dp.client === 'peak' && (await D2('edit', { id: DP, fb: 'Bria draft, edited' })).ok, 'level draft: writes and edits a Peak draft');
-    const D403 = []; for (const [a, b] of [['approve', { id: DP }], ['unapprove', { id: PK2 }], ['request', { id: PK2, text: 'x' }], ['withdraw', { id: PK }], ['todraft', { id: PK }], ['remove', { id: DP }], ['client', { id: 'peak', slots: [{ d: 1, t: '09:00', type: 'single' }] }], ['cardset', { id: DP }], ['cardwords', { id: DP }], ['notice', { id: DP, text: 'x' }], ['jvlist', null], ['jvsend', { text: 'x' }], ['pages', null]]) {
+    const D403 = []; for (const [a, b] of [['approve', { id: DP }], ['unapprove', { id: PK2 }], ['request', { id: PK2, text: 'x' }], ['withdraw', { id: PK }], ['todraft', { id: PK }], ['remove', { id: DP }], ['client', { id: 'peak', slots: [{ d: 1, t: '09:00', type: 'single' }] }], ['cardset', { id: DP }], ['cardwords', { id: DP }], ['notice', { id: DP, text: 'x' }], ['pages', null]]) {
       const x = await D2(a, b); if (x._status !== 403) D403.push(a + ' ' + x._status); }
-    ok(!D403.length && state().posts[DP].status === 'draft', 'level draft: never approves, unapproves, requests changes, withdraws, moves back, removes, changes the posting days, the cards, notices; no chat' + (D403.length ? ' NOT: ' + D403.join(', ') : ''));
+    ok(!D403.length && state().posts[DP].status === 'draft', 'level draft: never approves, unapproves, requests changes, withdraws, moves back, removes, changes the posting days, the cards, notices' + (D403.length ? ' NOT: ' + D403.join(', ') : ''));
     ok((await D2('create', { client: 'sixfold', fb: 'x' }))._status === 404 && (await D2('edit', { id: SX, fb: 'x' }))._status === 404 && !JSON.stringify(await D2('data')).includes('Sixfold'), 'level draft: Sixfold does not exist for it');
     { const sf = join(DATA, 'sessions.json'), S = JSON.parse(readFileSync(sf, 'utf8')); for (const k of Object.keys(S)) if (S[k].handoff && S[k].name === 'Bria Test') S[k].clients = ['peak', 'sixfold']; writeFileSync(sf, JSON.stringify(S));
       ok((await D2('data'))._status === 401, 'a handoff session whose clients were widened by hand is signed out, never more than Peak'); }

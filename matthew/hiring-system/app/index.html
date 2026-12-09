@@ -72,6 +72,7 @@ body.demo .modal>.card{overflow:hidden}
 </head>
 <body>
 <div id="app"></div>
+<script src="jv-chat.js"></script>
 <script>
 'use strict';
 const A = 'api/hire.php';
@@ -113,7 +114,16 @@ async function boot() {
   try { S.me = await api('me'); } catch { return renderSignin(); }
   S.locs = S.me.locations; if (!S.locs.length) { app().innerHTML = '<main><div class="card">Your sign-in has no location yet. Ask an admin to add you to one.</div></main>'; return; }
   const LK = locKey(), saved = +localStorage.getItem(LK); S.L = S.locs.find((l) => l.id === saved) ? saved : (localStorage.getItem(LK) === 'all' && S.locs.length > 1 ? null : S.locs[0].id);
-  await loadLoc(); shell();
+  await loadLoc(); shell(); jvMount();
+}
+/* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the blue chat button for every sign-in. Your own
+   conversations; the owner sees everyone's. For everyone but the owner it answers questions and passes any change to Matthew (api/hire.php jv*). */
+let jvOn = false;
+function jvMount() {
+  if (jvOn || !window.JVChat || !S.me) return; jvOn = true;
+  JVChat.mount(JVChat.plain(A, { 'X-Hire': '1' }, { me: () => S.me.owner ? 'Matthew Sharpe' : S.me.name, seenKey: 'hire.jvSeen', dark: () => !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches),
+    greeting: S.me.owner ? 'J.A.R.V.I.S. at your service. What do you need on the Hiring desk?' : 'J.A.R.V.I.S. at your service. Ask me how anything on the Hiring desk works. Changes you want made I pass to Matthew.',
+    ctx: () => ({ screen: S.view || '' }) }));
 }
 /* the remembered location, kept apart for demo and real (their locations differ) */
 const locKey = () => (S.me?.demo ? 'hire.loc.demo' : 'hire.loc');

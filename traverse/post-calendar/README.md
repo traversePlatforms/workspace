@@ -202,6 +202,8 @@ blocks its approval; `pc.mjs requests` (or `php runner.php requests` on the serv
 
 ## J.A.R.V.I.S. (built 2026-11-21, TASKS JV-APPS)
 
+9 Dec 2026 (Matthew: "add jarvis to the peak homepage for everyone ... Every application should have access to jarvis"): every sign-in has the chat, viewers and Peak home handoffs included. Viewers and handoffs are ASK mode (`jv.php posts look` = their own posts; `posts act` and `tool` refused; changes go to Matthew; prompt `traverse/ops/jarvis-posts-ask-prompt.md`). Accounts and drafters keep `posts act` (drafters added to its roles).
+
 Matthew, 21 Nov: "I need Jarvis built into the post application ... That way everyone has access to a version of Jarvis they can use to
 make changes that they need." A blue chat button for every sign-in; your own chats, Matthew's admin sign-in sees everyone's. Kept in
 `post-calendar-data/jarvis/`; each message records the account it came from (its key, role and clients; never sent to the page). No

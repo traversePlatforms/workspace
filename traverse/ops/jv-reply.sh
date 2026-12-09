@@ -9,7 +9,7 @@
 # "matthew" also tells Matthew now, in his J.A.R.V.I.S. desk (assistant/jarvis/tools/jarvis-status.sh alert), with the first lines of the reply.
 set -u
 Q="${1:?queue: peak, posts or c-<slug>}"; ID="${2:?ticket id}"; ST="${3:-answered}"; shift 3 || shift $#
-case "$Q" in peak|posts) ;; c-*) [[ "$Q" =~ ^c-[a-z0-9-]{1,40}$ ]] || { echo "bad install id"; exit 2; };; *) echo "queue: peak, posts or c-<slug>"; exit 2;; esac
+case "$Q" in peak|posts|emails|hire) ;; c-*) [[ "$Q" =~ ^c-[a-z0-9-]{1,40}$ ]] || { echo "bad install id"; exit 2; };; *) echo "queue: peak, posts, emails, hire or c-<slug>"; exit 2;; esac
 case "$ST" in answered|matthew|working) ;; *) echo "status: answered, matthew or working"; exit 2;; esac
 [[ "$ID" =~ ^h[0-9]{14}[0-9a-f]{4}$ ]] || { echo "bad ticket id"; exit 2; }
 SG_DEF="bash /c/Users/SURGEI~1/.ssh/sg.sh trav"; [ -f /c/Users/SURGEI~1/.ssh/sg.sh ] || SG_DEF="bash $HOME/jarvis/bin/sg.sh trav"   # off the laptop: the VM's own wrapper (VM-MAIN-WORKSPACE.md)
@@ -34,7 +34,7 @@ done
 if [[ "$Q" == c-* ]]; then printf '%s' "$TXT" | $SG "$TOOLS/help-reply.php $ID $ST$RF$FILES --install=$Q"; RC=$?
 else printf '%s' "$TXT" | $SG "$JV $Q reply $ID $ST$RF$FILES"; RC=$?; fi
 if [ "$RC" = 0 ] && [ "$ST" = matthew ]; then
-  case "$Q" in peak) L="Peak desk";; posts) L="Post calendar";; *) L="${Q#c-}";; esac
+  case "$Q" in peak) L="Peak desk";; posts) L="Post calendar";; emails) L="Emails";; hire) L="Hiring desk";; *) L="${Q#c-}";; esac
   R="$(cd "$(dirname "$0")/../.." && pwd)"
   bash "$R/assistant/jarvis/tools/jarvis-status.sh" alert "J.A.R.V.I.S. ($L chat, $ID) passed this to you: $(printf '%s' "$TXT" | tr -s '\r\n\t ' ' ' | cut -c1-300)" > /dev/null 2>&1 || echo "(the alert to Matthew did not go)"
 fi

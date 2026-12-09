@@ -277,3 +277,7 @@ months") On hold and back on the call list after 90 days with the Reactivation t
 - Out of the sequence, never brought back by it: anyone who answers (Not interested, Call back, Booked), is booked or removed, has No email,
   or asked not to be contacted (their hold stays, with no date, for a person to decide).
 - Day texts are placeholders (`cad:open`, `cad:lm1`–`cad:lm3`, "CAI TO WRITE."). Everything is held: email sending is off, texting phase 2.
+
+## J.A.R.V.I.S. (9 Dec 2026)
+
+9 Dec 2026 (Matthew: "add jarvis to the peak homepage for everyone ... Every application should have access to jarvis"): a chat button for every sign-in; chats in `hiring-data/jarvis/` (0700/0600). The owner (Matthew) sees all; everyone else is ASK mode: answers, and any change goes to Matthew. `jv.php hire look` returns counts for the person's own locations only, never an applicant's name; `tool` is refused. Nothing is ever sent. Prompt `traverse/ops/jarvis-hire-prompt.md`.

@@ -906,3 +906,19 @@ function obViewOne(array $P, array $X, array $T): array {
         'attention' => array_map(fn($a) => ['level' => $a[0], 'text' => $a[1]], $att)], $co => $sec, 'streams' => [$co => $streams],
         'texts' => ['note' => 'No text messages are sent automatically yet.']];
 }
+
+/* ---- J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis") ----
+   The chat in every Emails app: Outbox itself (Matthew's sign-in) and Automations (the Peak home's handoff people: viewer = ask mode,
+   editor = act; Matthew's sign-in sees everyone's). One chat log for the four apps, beside public_html (emails-jarvis-data/, what the
+   watchers read through jv-tools/jv.php emails), each conversation marked with its company and seen only in that company's app.
+   $who: role, scope (the workspaces the sign-in has), mode. The chat code is jv-lib.php beside this file (shared/jv-chat/, copied up). */
+function obJvDir(): string { $e = obTestOk() ? (string) getenv('JV_EMAILS_DIR') : ''; return $e !== '' ? $e : obRoot() . '/emails-jarvis-data'; }
+function obJv(string $action, bool $isPost, array $body, string $me, bool $all, array $who): array {
+    require_once __DIR__ . '/jv-lib.php';
+    $co = obCo(); jvInit(obJvDir(), 'emails', $co === '' ? null : fn(array $t) => jvTicketApp($t) === $co);
+    if ($action === 'jvfile') { $x = jvServeFile($me, $all, (string) ($_GET['id'] ?? ''), (string) ($_GET['f'] ?? '')); return $x + ['code' => 404]; }
+    if ($action === 'jvlist') return ['ok' => true, 'admin' => $all, 'tickets' => jvList($me, $all)];
+    if (!$isPost) return ['error' => 'POST required', 'code' => 405];
+    if ($action === 'jvclose') return jvClose($me, $all, (string) ($body['id'] ?? ''));
+    return jvSend($me, $all, $body, $who + ($co !== '' ? ['app' => $co] : []));
+}

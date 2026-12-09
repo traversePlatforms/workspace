@@ -194,12 +194,14 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
      you can edit yourself) and answers how-to questions; approving stays your own tap. Your own chats; Matthew's sign-in sees everyone's. */
   var jvOn = false;
   function jvMount() {
-    if (jvOn || !window.JVChat || !D.me || viewer() || D.me.handoff || D.me.role === 'drafter') return; jvOn = true;   /* the chat makes changes: none for a viewer, nor (2026-12-09) a Peak home sign-in, which has no account here */
+    if (jvOn || !window.JVChat || !D.me) return; jvOn = true;   /* 2026-12-09: every sign-in; a viewer or a Peak home sign-in asks only (the server marks it, and jv.php keeps to it) */
+    var ask = viewer() || !!D.me.handoff;
     JVChat.mount({ call: function (a, b) { return api(a, b).catch(function (e) { return { ok: false, error: e.message }; }); },
       fileUrl: function (id, n) { return API + '?action=jvfile&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); },
       me: function () { return D.me ? D.me.name : ''; }, seenKey: 'postcal.jvSeen', offsetPhone: 86,   /* 29 Nov: on a phone the button sat on the Save bar's Save button */
       dark: function () { var t = document.documentElement.getAttribute('data-theme'); return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)); },
-      greeting: 'J.A.R.V.I.S. at your service. Tell me which post and what to change, the words, the date or the photo, and I’ll see to it. Approving stays your tap.',
+      greeting: ask ? 'J.A.R.V.I.S. at your service. Ask me anything about these posts or the calendar. This sign-in is view only, so any change you want I pass to Matthew.'
+        : 'J.A.R.V.I.S. at your service. Tell me which post and what to change, the words, the date or the photo, and I’ll see to it. Approving stays your tap.',
       ctx: function () { return { screen: D.client ? 'client' : 'clients', client: D.client || '' }; } });
   }
   function load(cid) {

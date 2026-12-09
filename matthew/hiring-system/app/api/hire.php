@@ -176,6 +176,24 @@ function handle(string $action, bool $isPost, array $b): array {
         return ['name' => $ME, 'owner' => $me['owner'], 'locations' => $locs, 'build' => HIRE_BUILD, 'statuses' => STATUSES, 'outcomes' => OUTCOMES, 'demo' => isDemo(), 'band' => isDemo() ? DEMO_BAND : '',
             'canReset' => isDemo() && ($me['owner'] || (bool) array_filter(myRoles($me), fn($r) => in_array('admin', $r, true)))];
     }
+    /* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the blue chat, kept in hiring-data/jarvis/ (the
+       real store's folder, demo or not; shared/jv-chat/jv-lib.php). Your own conversations; the owner sees everyone's. Everyone but the owner
+       is ASK mode for now: J.A.R.V.I.S. answers and passes any change to Matthew (no act path into the desk yet); jv.php hire look shows the
+       session counts only, never an applicant's name. */
+    if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
+        $e = IS_LOCAL ? (string) getenv('JV_LIB') : '';
+        require_once ($e !== '' ? $e : (is_file(__DIR__ . '/jv-lib.php') ? __DIR__ . '/jv-lib.php' : dirname(__DIR__, 4) . '/shared/jv-chat/jv-lib.php'));
+        umask(0077); jvInit(DATA_DIR . '/jarvis', 'hire');   /* private like the rest of the store */
+        $own = $me['owner']; $who = $own ? 'Matthew Sharpe' : $ME;
+        if ($action === 'jvfile') { $x = jvServeFile($who, $own, (string) ($_GET['id'] ?? ''), (string) ($_GET['f'] ?? '')); fail((string) $x['error'], (int) $x['code']); }
+        if ($action === 'jvlist') return ['admin' => $own, 'tickets' => jvList($who, $own)];
+        if (!$isPost) fail('POST required', 405);
+        if ($action === 'jvclose') { $x = jvClose($who, $own, (string) ($b['id'] ?? '')); if (isset($x['error'])) fail((string) $x['error'], (int) $x['code']); return []; }
+        $roles = []; foreach (myRoles($me) as $rs) foreach ($rs as $r) $roles[$r] = 1;
+        $x = jvSend($who, $own, $b, $own ? ['role' => 'owner'] : ['role' => implode(',', array_keys($roles)), 'acct' => isDemo() ? '' : (string) $me['id'], 'mode' => 'ask']);
+        if (isset($x['error'])) fail((string) $x['error'], (int) $x['code']);
+        unset($x['ok']); return $x;
+    }
     $L = $b['loc'] ?? null;
 
     /* ---- reads ---- */

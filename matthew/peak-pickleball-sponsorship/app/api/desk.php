@@ -554,6 +554,9 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* the Peak apps account (2026-12-05 night, Tyler and Cammie): the home screen and its apps, no sponsor desk. Peak numbers (numbersAction
        checks the app) and the QR maker (above) are all it may reach: the data, the Inbox, tours and booking, the chat, files, settings,
        alerts and the calendar are 403, from the page and through php desk.php as */
+    /* 2026-12-09 (Matthew: "yes add jarvis to the peak homepage for everyone"): and the J.A.R.V.I.S. chat, from the page only (never through
+       php desk.php as). Its conversations are marked act: the session may use only the QR maker's own buttons as them (jv-tools/jv-look.php) */
+    if (in_array($ROLE, [APPS_ROLE, 'research', 'outreach'], true) && in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true) && !defined('DESK_VIA')) return jvAction($action, $isPost, $body, $ME, $ROLE);   /* research and outreach (Claire, Bria): ask mode */
     if ($ROLE === APPS_ROLE && !in_array($action, NUMBERS_ACTIONS, true)) fail('This account has the Peak apps only, not the sponsor desk.', 403);
     /* who makes proposals (2026-12-08, Matthew): a switch per person in More, his own login only (never through J.A.R.V.I.S.) */
     if ($action === 'propset') {
@@ -835,7 +838,7 @@ function jvAction(string $action, bool $isPost, array $body, string $ME, string 
     if (!$isPost) fail('POST required', 405);
     if ($ME === 'Claude Check') fail('This account only looks, so nothing is sent.', 403);
     if ($action === 'jvclose') { $x = jvClose($ME, $all, (string) ($body['id'] ?? '')); if (isset($x['error'])) fail($x['error'], (int) $x['code']); return ['ok' => true]; }
-    $x = jvSend($ME, $all, $body, ['role' => $ROLE]); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
+    $x = jvSend($ME, $all, $body, ['role' => $ROLE] + ($ROLE === APPS_ROLE ? ['mode' => 'act'] : (in_array($ROLE, ['research', 'outreach'], true) ? ['mode' => 'ask'] : []))); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
     return $x;
 }
 

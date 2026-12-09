@@ -271,6 +271,17 @@
   window.JVChat = {
     mount: function (opts) { O = opts; O.seenKey = O.seenKey || 'jvSeen'; css(); fab(); fromHash(); if (!window.__jvHash) { window.__jvHash = 1; window.addEventListener('hashchange', fromHash); document.addEventListener('visibilitychange', function () { if (!document.hidden && HC.el && HC.load) HC.load(); }); } },
     open: function (id) { if (O) chat(id || null); },
+    /* 2026-12-09 (J.A.R.V.I.S. in every app): the calls for an app whose API is one address with ?action=, JSON in and out, and a header of its
+       own on a POST (X-Desk, X-OB, X-Hire): JVChat.mount(JVChat.plain(url, headers, {...the rest})) */
+    plain: function (url, hdr, rest) {
+      var u = function (a) { return url + (url.indexOf('?') < 0 ? '?' : '&') + 'action=' + encodeURIComponent(a); }, o = { call: function (a, b) {
+        var h = { 'Content-Type': 'application/json' }; for (var k in (hdr || {})) h[k] = hdr[k];
+        return fetch(u(a), b ? { method: 'POST', credentials: 'same-origin', headers: h, body: JSON.stringify(b) } : { credentials: 'same-origin' })
+          .then(function (r) { return r.json().catch(function () { return { ok: false, error: 'Something went wrong (' + r.status + ').' }; }); })
+          .catch(function () { return { ok: false, error: 'No connection.' }; });
+      }, fileUrl: function (id, n) { return u('jvfile') + '&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); } };
+      for (var x in (rest || {})) o[x] = rest[x]; return o;
+    },
     unmount: function () { clearInterval(HC.dotTick); clearInterval(HC.tick); if (HC.voiceOff) HC.voiceOff(); if (HC.el) HC.el.remove(); HC.el = null; var b = document.getElementById('jvfab'); if (b) b.remove(); document.body.classList.remove('jvchat-on'); O = null; }
   };
 })();

@@ -34,6 +34,8 @@ minutes), PDFs in replies, Earlier, Clear, Refresh now. The reply reaches the wr
 email heads-up if they turned it on); a tap opens `#jarvis/<id>`. Code: `shared/jv-chat/` (README there), `jvAction()` in api/desk.php,
 `jvMount()` in index.html; the chat lives in `peak-desk-data/jarvis/`.
 
+9 Dec 2026 (Matthew: "add jarvis to the peak homepage for everyone ... Every application should have access to jarvis"): the chat is on the home screen, the QR maker and Peak numbers too, for every sign-in. The apps role (Tyler, Cammie) is ACT mode, QR codes only (`jv.php peak tool` → `desk.php as` qrlist/qrone/qrnew/qredit/qrpause/qrresume/qrback/qrfrom/qrstyle, never remove); research and outreach are ASK mode. Desk accounts keep the working session. The mode is set in `jvAction()` from the sign-in. Prompts: `traverse/ops/jarvis-peakapps-prompt.md` + `jarvis-app-tool-prompt.md`. Peak Posts stays demo-only.
+
 What J.A.R.V.I.S. does (traverse/ops/jarvis-peak-prompt.md): the person's desk work through `php desk.php as "<name>" <action> < body.json`
 (the same code as their button, with their role; rows marked `via: J.A.R.V.I.S.`; tours booked this way never email the visitor), bug
 fixes and normal changes (tested, then `bash tools/deploy-desk.sh <label>`, which checks live against git, backs up each file, uploads
@@ -51,7 +53,7 @@ Role `research` (`php desk.php addaccount "Name" research`). She sees the sponso
 run the free look-up of a company's own website (`scan`, never Hunter). `RESEARCH_OK` in api/desk.php is the whole list; everything else
 answers 403, from the page and through `php desk.php as` (J.A.R.V.I.S.). Her data has no Inbox, tours, proposals, packages, templates, desk
 emails or the words of emails received, and she never owns a company. On the page: Companies and More (Look) only, phones and emails as
-text (no call, text or email links), no Remove, no Don't contact, no chat. Her how-to: `matthew/claire/`.
+text (no call, text or email links), no Remove, no Don't contact. Since 9 Dec she has the J.A.R.V.I.S. chat in ASK mode (answers; any change goes to Matthew). Her how-to: `matthew/claire/`.
 
 ## The Peak apps account and home screen B (built 2026-12-05 night, BUILD 2026-12-05.4)
 
