@@ -38,7 +38,7 @@ const SITE = '$HOME/www/traverseplatforms.com';
 /* ---- the companies ---- */
 const COMPANIES = [
   { k: 'peak', name: 'Peak Pickleball', roots: ['matthew/clients/peak-pickleball/', 'matthew/peak-pickleball-sponsorship/', 'surge/clients/peak-pickleball/'] },
-  { k: 'traverse', name: 'Traverse', roots: ['traverse/'] },
+  { k: 'traverse', name: 'Traverse', roots: ['traverse/', 'matthew/hiring-system/'] },
   { k: 'sixfold', name: 'Sixfold', roots: ['sixfold/'] },
   { k: 'surge', name: 'Surge', roots: ['surge/'], not: ['surge/clients/peak-pickleball/'] },
   { k: 'personal', name: 'Personal', roots: ['personal/'] }
