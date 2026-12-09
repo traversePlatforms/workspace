@@ -57,7 +57,11 @@ node assistant/docs/docs-index.mjs --gate     # also (re)upload the gate and wri
 node assistant/docs/tests/docs-test.mjs       # the tests (a local build and the gate on PHP's own server; nothing uploaded)
 ```
 
-It runs every night at 3:40 am Colorado time on the cloud machine (`docs-index.timer`, a systemd user timer; the unit files are in
+It runs every hour at :40 (Colorado time) on the cloud machine (nightly until 9 Dec) (`docs-index.timer`, a systemd user timer; the unit files are in
 `assistant/docs/systemd/`). A new PDF or document shows up after its commit and the next run; run it by hand to see it at once.
 
 9 Dec 2026 (Matthew: "add jarvis to the peak homepage for everyone ... Every application should have access to jarvis"): a blue J.A.R.V.I.S. button on the gate page opens Matthew's own J.A.R.V.I.S. app (/a-e018bb82/jarvis/); Documents is his alone, so there is no separate chat here. The Traverse home has the same button.
+
+## Peak signed agreements (9 Dec 2026)
+
+Matthew: "Put it in our peak home page pdf sections". Every final Peak sponsorship agreement (signed, and countersigned when Peak countersigns) is listed under Peak, Agreements & contracts, status **Signed**, with the amount, who signed and countersigned, and when. The PDFs never pass through git or this machine: the server lists them (peak-desk-data/deals/contracts.json, state signed, proposal not removed) and each run copies them server to server into docs-private/files/signed/ (0600), removing any no longer listed. A new one shows within the hour.

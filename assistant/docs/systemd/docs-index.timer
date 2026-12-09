@@ -1,8 +1,8 @@
 [Unit]
-Description=Documents index, nightly 3:40 am Colorado time
+Description=Documents index, hourly at :40 (Colorado time); picks up new documents and Peak signed agreements
 
 [Timer]
-OnCalendar=*-*-* 03:40:00 America/Denver
+OnCalendar=*-*-* *:40:00 America/Denver
 Persistent=true
 RandomizedDelaySec=5m
 

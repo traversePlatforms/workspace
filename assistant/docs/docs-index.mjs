@@ -309,6 +309,40 @@ blockquote{margin:1em 0;padding:.4em 1em;border-left:4px solid #9aa7b4;backgroun
 </style></head><body><main>${body}</main></body></html>`;
 }
 
+/* ---- 3b. Peak's signed sponsorship agreements (9 Dec 2026, Matthew: "Put it in our peak home page pdf sections") ----
+   Final agreements (signed, and countersigned when Peak countersigns) live only on the server, in peak-desk-data/deals/contract-<cid>.pdf.
+   They never come through git or this machine: the server lists them here, and upload() copies each one, server to server, into
+   docs-private/files/signed/. Listed under Peak, Agreements & contracts, status Signed. A removed proposal's agreement is left out. */
+const DEALS = `${SITE}/peak-desk-data/deals`;
+const SIGNED_PHP = `<?php
+$d = getenv('HOME') . '/www/traverseplatforms.com/peak-desk-data/deals';
+$A = json_decode((string) @file_get_contents("$d/contracts.json"), true) ?: []; $D = (json_decode((string) @file_get_contents("$d/deals.json"), true) ?: [])['deals'] ?? [];
+$o = [];
+foreach ($A['c'] ?? [] as $c) {
+  if (($c['state'] ?? '') !== 'signed' || empty($c['pdf']) || !preg_match('/^contract-[0-9a-f]+\\.pdf$/', (string) $c['pdf'])) continue;
+  $f = "$d/" . $c['pdf']; if (!is_file($f)) continue;
+  $deal = $D[$c['did']] ?? []; if (!$deal || !empty($deal['off'])) continue;
+  $ver = null; foreach ($deal['versions'] ?? [] as $v) if ((int) ($v['v'] ?? 0) === (int) $c['v']) $ver = $v;
+  $o[] = ['cid' => (string) $c['cid'], 'company' => (string) ($c['company'] ?? ''), 'pdf' => (string) $c['pdf'], 'kb' => max(1, (int) round(filesize($f) / 1024)),
+    'signer' => (string) ($c['signed']['typed'] ?? ''), 'at' => (int) ($c['signed']['at'] ?? 0), 'counter' => (string) ($c['counter']['name'] ?? ''), 'cat' => (int) ($c['counter']['at'] ?? 0),
+    'total' => (int) round(((int) ($ver['totals']['total'] ?? 0)) / 100), 'months' => (int) ($ver['months'] ?? 0)];
+}
+echo json_encode($o);
+`;
+function signedAgreements() {
+  const L = JSON.parse(sgRaw('php', SIGNED_PHP) || '[]');
+  const day = (t) => t ? new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }) : '';
+  const nice = (t) => t ? new Date(t * 1000).toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'long', day: 'numeric', year: 'numeric' }) : '';
+  return L.map((x) => {
+    const slug = (x.company.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sponsor').slice(0, 60);
+    const p = `signed/${slug}-${x.cid}.pdf`;
+    const money = x.total ? `${x.total.toLocaleString('en-US')}${x.months ? ', ' + x.months + ' months' : ''}. ` : '';
+    const note = money + `Signed by ${x.signer || 'the sponsor'} on ${nice(x.at)}` + (x.counter ? `; countersigned by ${x.counter} on ${nice(x.cat)}.` : '.') + ' Reference ' + x.cid + '.';
+    return { id: md5('signed/' + x.cid).slice(0, 12), c: 'peak', folder: 'Agreements & contracts', title: clip(`${x.company}: signed sponsorship agreement`, 120), note, status: 'Signed',
+      date: day(x.cat || x.at), changed: day(x.cat || x.at), path: 'Peak desk · signed agreement ' + x.cid, files: [{ p, t: 'pdf', kb: x.kb }], assets: [], src: x.pdf };
+  });
+}
+
 /* ---- 4. upload ---- */
 function sgRaw(cmd, input) { return execFileSync('bash', ['-c', SG + ' "$CMD"'], { input, env: { ...process.env, CMD: cmd }, encoding: 'utf8', maxBuffer: 1 << 28 }); }
 
@@ -318,6 +352,7 @@ async function build({ items }) {
   const put = (rel, buf) => { const d = join(F, rel); mkdirSync(dirname(d), { recursive: true }); writeFileSync(d, buf); };
   const sent = new Set();
   for (const it of items) {
+    if (it.src) continue;   /* a signed agreement: copied on the server in upload() */
     for (const f of it.files) {
       const buf = readFileSync(join(REPO, f.p));
       if (f.t === 'md') put(f.p + '.html', await mdPage(it.title, buf.toString('utf8')));
@@ -327,8 +362,9 @@ async function build({ items }) {
     for (const a of it.assets) if (!sent.has(a)) { put(a, readFileSync(join(REPO, a))); sent.add(a); }
   }
   const out = { built: new Date().toISOString(), companies: COMPANIES.map((c) => ({ k: c.k, name: c.name })), folders: FOLDER_ORDER,
-    items: items.map(({ assets, ...x }) => x), assets: [...new Set(items.flatMap((i) => i.assets))] };
+    items: items.map(({ assets, src, ...x }) => x), assets: [...new Set(items.flatMap((i) => i.assets))] };
   writeFileSync(join(T, 'index.json'), JSON.stringify(out));
+  build.signed = items.filter((it) => it.src);
   return T;
 }
 function walk(d, base = d, acc = []) { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p, base, acc); else acc.push(p.slice(base.length + 1)); } return acc; }
@@ -339,7 +375,7 @@ async function upload(T) {
   const L = new Map(); for (const l of live.split('\n')) { const m = l.match(/^([0-9a-f]{32})  (.+)$/); if (m) L.set(m[2], m[1]); }
   const mine = walk(join(T, 'files'));
   const send = mine.filter((r) => L.get(r) !== md5(readFileSync(join(T, 'files', r))));
-  const gone = [...L.keys()].filter((r) => !mine.includes(r));
+  const gone = [...L.keys()].filter((r) => !r.startsWith('signed/') && !mine.includes(r));
   if (send.length) {
     const list = join(T, 'send.txt'); writeFileSync(list, send.join('\n') + '\n');
     const tar = execFileSync('tar', ['-czf', '-', '-C', join(T, 'files'), '-T', list], { maxBuffer: 1 << 30 });
@@ -349,10 +385,15 @@ async function upload(T) {
     const q = gone.map((r) => "'" + r.replace(/'/g, "'\\''") + "'").join(' ');
     sgRaw(`cd ${P}/files && rm -f -- ${q} && find . -type d -empty -delete`, '');
   }
+  /* the signed agreements: copied on the server from the desk's own files; one no longer listed is removed */
+  const S = (build.signed || []).map((it) => [it.src, it.files[0].p.slice('signed/'.length)]);
+  sgRaw(`mkdir -p ${P}/files/signed && chmod 700 ${P}/files/signed && cd ${P}/files/signed && ` +
+    (S.length ? S.map(([a, b]) => `cp ${DEALS}/${a} '${b}'`).join(' && ') + ' && ' : '') +
+    `chmod 600 *.pdf 2>/dev/null; for f in *.pdf; do [ -e "$f" ] || continue; case " ${S.map(([, b]) => b).join(' ')} " in *" $f "*) ;; *) rm -f -- "$f";; esac; done; true`, '');
   sgRaw(`cd ${P} && cat > index.json.new && chmod 600 index.json.new && mv index.json.new index.json`, readFileSync(join(T, 'index.json')));
   const after = sgRaw(`cd ${P}/files && find . -type f | wc -l; md5sum < ${P}/index.json | cut -c1-32`, '').trim().split('\n');
-  const ok = Number(after[0]) === mine.length && after[1] === md5(readFileSync(join(T, 'index.json')));
-  console.log(`upload: ${send.length} file(s) sent, ${gone.length} removed, ${mine.length} on the server; index ${ok ? 'md5 match' : 'MISMATCH'}`);
+  const ok = Number(after[0]) === mine.length + (build.signed || []).length && after[1] === md5(readFileSync(join(T, 'index.json')));
+  console.log(`upload: ${send.length} file(s) sent, ${gone.length} removed, ${(build.signed || []).length} signed agreement(s), ${mine.length + (build.signed || []).length} on the server; index ${ok ? 'md5 match' : 'MISMATCH'}`);
   if (!ok) throw new Error('upload check failed');
 }
 
@@ -389,6 +430,9 @@ if (ARGS.has('--out')) {   /* the built tree (index.json, files/) into a folder 
   execFileSync('cp', ['-a', T + '/.', dst]); rmSync(T, { recursive: true, force: true }); console.log('built into ' + dst);
 } else if (!DRY) {
   if (ARGS.has('--gate')) await gate();
+  { const S = signedAgreements(); R.items.push(...S); console.log(`Peak signed agreements: ${S.length}`);
+    const order = (f) => { const i = FOLDER_ORDER.indexOf(f); return i < 0 ? 99 : i; };
+    R.items.sort((a, b) => a.c.localeCompare(b.c) || order(a.folder) - order(b.folder) || b.date.localeCompare(a.date) || a.title.localeCompare(b.title)); }
   const T = await build(R);
   try { await upload(T); } finally { rmSync(T, { recursive: true, force: true }); }
   console.log('docs-index: OK');

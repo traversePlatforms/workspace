@@ -170,7 +170,7 @@ ul{list-style:none;margin:0;padding:0}li{padding:12px 16px;border-top:1px solid 
 li .t{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}li .t a{color:var(--link);font-weight:700;text-decoration:none;font-size:16px}li .t a:hover{text-decoration:underline}
 .d{color:var(--mute);font-size:13px;white-space:nowrap}.note{margin:4px 0 6px;color:var(--ink);opacity:.86}
 .st{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid}.st-Draft{color:#8a5a00;border-color:#e0b860;background:#fff6df}.st-Sent{color:#0b6b3a;border-color:#7fcca0;background:#e7f7ee}
-.st-Current{color:#0a4f8f;border-color:#8bb9e8;background:#e8f2fc}.st-Superseded{color:#6b6f75;border-color:#c4c8cd;background:#f1f2f4}
+.st-Signed{color:#5b2a91;border-color:#b79be0;background:#f3ecfc}.st-Current{color:#0a4f8f;border-color:#8bb9e8;background:#e8f2fc}.st-Superseded{color:#6b6f75;border-color:#c4c8cd;background:#f1f2f4}
 @media (prefers-color-scheme:dark){.st{background:transparent!important}}
 .f{display:flex;flex-wrap:wrap;gap:6px}.f a{font-size:12.5px;padding:3px 9px;border-radius:7px;background:var(--chip);color:var(--ink);text-decoration:none;border:1px solid var(--line)}.f a:hover{border-color:var(--link)}
 .p{color:var(--mute);font-size:12px;word-break:break-all}.hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
@@ -190,7 +190,7 @@ if (!$c) {
     $by = []; foreach ($mine as $it) $by[$it['folder']][] = $it;
     $order = (array) ($IX['folders'] ?? []); uksort($by, function ($a, $b) use ($order) { $x = array_search($a, $order, true); $y = array_search($b, $order, true); return ($x === false ? 99 : $x) <=> ($y === false ? 99 : $y); });
     echo '<div class="bar"><input id="q" type="search" placeholder="Find a document (title, note, file name)" aria-label="Find a document">'
-        . '<select id="s" aria-label="Status"><option value="">Any status</option><option>Draft</option><option>Sent</option><option>Current</option><option>Superseded</option></select></div>';
+        . '<select id="s" aria-label="Status"><option value="">Any status</option><option>Draft</option><option>Signed</option><option>Sent</option><option>Current</option><option>Superseded</option></select></div>';
     if (!$mine) echo '<p class="none">No documents yet.</p>';
     $lbl = ['pdf' => 'PDF', 'html' => 'Page', 'md' => 'Text', 'docx' => 'Word ↓'];
     foreach ($by as $folder => $L) {
