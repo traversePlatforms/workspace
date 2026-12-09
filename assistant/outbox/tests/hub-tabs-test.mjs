@@ -60,9 +60,12 @@ try {
     /* 8 Dec: a tile opens inside the Home frame; clicking Home again brings the frame back to the Traverse home */
     const hf = 'document.querySelector("#frames iframe[src=\'/home-bb5624/\']")';
     const tiles = await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".client,.tile")].map(a=>a.getAttribute("href"))})()');
-    ok(JSON.stringify(tiles) === JSON.stringify(['/peak-desk-28d38d/home/?from=traverse', 'sixfold/', 'surge/', '/prospects-47bfe6/', '/outbox-092b0f/', '/posts-ab8c57/', '/stats-54b859/', '/']), 'the Traverse home lists the three clients and five tools (' + JSON.stringify(tiles) + ')');
+    ok(JSON.stringify(tiles) === JSON.stringify(['traverse/', '/peak-desk-28d38d/home/?from=traverse', 'sixfold/', 'surge/']), 'the Traverse home lists four companies: Traverse, Peak, Sixfold, Surge (8 Dec evening) (' + JSON.stringify(tiles) + ')');
+    await ev(hf + '.contentDocument.querySelector("a.client[href=\'traverse/\']").click()'); await sleep(900);
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/traverse/', 'the Traverse card opens Traverse\'s own home in the frame');
+    ok(JSON.stringify(await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".tile")].map(a=>a.getAttribute("href"))})()')) === JSON.stringify(['/prospects-47bfe6/', '/outbox-092b0f/', '/posts-ab8c57/', '/stats-54b859/', '/']), 'Traverse\'s home has the five tools');
     await ev(hf + '.contentDocument.querySelector("[data-app=outbox]").click()'); await sleep(900);
-    ok(await ev(hf + '.contentWindow.location.pathname') === '/outbox-092b0f/', 'a Traverse home tile opens inside the Home frame');
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/outbox-092b0f/', 'a Traverse tile opens inside the Home frame');
     await ev('document.querySelectorAll(".tab")[0].click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/', 'clicking Home again goes back to the Traverse home');
     await ev(hf + '.contentDocument.querySelector("a.client[href=\'sixfold/\']").click()'); await sleep(900);

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>(function(){function a(){try{var t=localStorage.getItem("traverse.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme")}catch(e){}}a();window.__lookApply=a;window.addEventListener("storage",function(e){if(!e.key||e.key==="traverse.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<title>Traverse</title>
+<meta name="theme-color" content="#13294b">
+<link rel="stylesheet" href="../home.css">
+<link rel="icon" href="../traverse-mark-color.svg">
+<!-- Traverse's own home (8 Dec 2026, Matthew: "on my homepage give traverse its own bubble like peak sixfold and surge"), opened from the
+     Traverse home beside the clients. Matthew's own tools, moved here from the main page. Every tile is an existing tool at its own address with
+     its own sign-in: nothing here holds data. -->
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="bar">
+    <a class="back" href="../" title="Back to the Traverse home"><span aria-hidden="true">‹</span><img src="../traverse-mark-reverse.svg" alt="">Traverse</a>
+    <span class="sp"></span>
+    <button type="button" class="ib" id="look"></button>
+  </div>
+  <div class="brand" style="margin-top:22px"><img src="../traverse-mark-reverse.svg" alt="" width="44" height="44"><span class="wm">Traverse</span></div>
+  <p class="date" id="today"></p>
+  <h1>Traverse tools</h1>
+</div></header>
+<main class="wrap" id="main"></main>
+<footer class="foot"><img class="mk-l" src="../traverse-mark-color.svg" alt=""><img class="mk-d" src="../traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
+<script>
+window.HOME = { sections: [
+  { title: 'Traverse', kind: 'tiles', items: [
+    { k: 'prospects', name: 'Prospects', line: 'The prospect desk', href: '/prospects-47bfe6/', ic: 'prospects' },
+    { k: 'outbox', name: 'Outbox', line: 'Every email your tools send', href: '/outbox-092b0f/', ic: 'outbox' },
+    { k: 'posts', name: 'Post calendar', line: 'Every client’s posts', href: '/posts-ab8c57/', ic: 'posts', pc: 'all' },
+    { k: 'stats', name: 'Site stats', line: 'Visits to your sites', href: '/stats-54b859/', ic: 'stats' },
+    { k: 'site', name: 'Website', line: 'traverseplatforms.com', href: '/', ic: 'site' }
+  ] }
+] };
+</script>
+<script src="../home.js"></script>
+</body>
+</html>
