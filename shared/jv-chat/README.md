@@ -47,7 +47,7 @@ Each message now carries a **mode** the app sets from the sign-in (never from th
 
 `jv.php <app> look <ticket> [what]` reads only what that person may see; `tool` is refused for ask mode. Both live in `jv-look.php`
 (deployed beside jv.php). The cloud watcher runs ask/act tickets in `tool_session` (Sonnet; its only tool is `./jv-app.sh look|tool`;
-prompt = the app's prompt + `traverse/ops/jarvis-app-tool-prompt.md`). The laptop watcher passes them to Matthew.
+prompt = the app's prompt + `traverse/ops/jarvis-app-tool-prompt.md`). The laptop watcher passes them to Matthew. The prompts are read from ~/workspace when it has them, else from the copies in ~/jarvis/ops (copy them there on each change while the one-history sync is stopped).
 
 | App | Who has the chat | Level |
 |---|---|---|
