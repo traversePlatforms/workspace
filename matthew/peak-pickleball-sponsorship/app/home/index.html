@@ -159,6 +159,8 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
     if (t.k === 'site') return ['The new site mock, yours to review'];
     if (t.on === false) return ['Coming soon'];
     if (t.view) return ['View only'];   /* 5 Dec night: opened view only, straight in (go) */
+    if (t.go && t.level === 'draft') return ['Write drafts for approval'];   /* 9 Dec: the level each person has (view, full, draft) */
+    if (t.go && t.level === 'full') return [t.k === 'posts' ? 'Write and approve Peak’s posts' : 'Make changes, Peak only'];
     return ['Opens its own sign-in'];
   }
   function tileOf(t) {

@@ -972,7 +972,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-09.3';
+  var BUILD = '2026-12-09.5';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -2070,7 +2070,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var p = el('p', 'bnote', n0 + ' still to contact' + (nl ? ' · ' + nl + ' lost' : '') + (heatCols.length ? '. Hot and Warm: local advertisers nobody has reached yet (Hot: sponsors something local, seen in 2+ places, or in the last 7 days); a touch moves them on' : '') + '. Tap a column to open it (it stays open for you); each shows ' + BCOL_N + ' at a time, what needs doing first. Open a card to log a touch or move it.'); into.appendChild(p);
   }
   /* ---- Leads (7 Dec 2026, Matthew: "Leads shows only your own"; "Leads laid out like the Sixfold pipeline"): the companies you own or logged
-     a touch on (and your tours and proposals), for everyone, Brandon too; Matthew alone has Mine / Everyone. On top one row of stage tiles
+     a touch on (and your tours and proposals), for everyone, Brandon too; Matthew alone has Mine / Everyone (9 Dec 2026: and whoever has setdesk leads=all, Scott and Brandon). On top one row of stage tiles
      with how many and what they are worth, nothing picked to start; a stage shows one list of its companies (name, owner, last touch, the
      follow-up marked late or due, value) with its own search; a company opens beside the list. The list chips (New leads, Peak sponsors ...)
      and Removed stay. The research and outreach accounts keep the whole list as before (drawLeadsAll). ---- */
@@ -2086,7 +2086,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var X = isX(), key = leadsKey(sub), st = leadsSt(sub);
       var base = leadsScope();
       var c = el('div', 'controls lctl');
-      if (S.data.me.leadsAll) {   /* Matthew's own login only (the server says so: me.leadsAll) */
+      if (S.data.me.leadsAll) {   /* Matthew's own login, and (9 Dec 2026) whoever has setdesk leads=all: Scott, Brandon (the server says so: me.leadsAll) */
         var g = el('div', 'seg leadswho'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Whose leads');
         [['mine', 'Mine'], ['all', 'Everyone']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-leadswho', o[0]); b.setAttribute('aria-pressed', String(leadsWho() === o[0]));
           b.addEventListener('click', function () { try { localStorage.setItem('peakdesk.leadswho', o[0]); } catch (e) {} S.sel = null; bar(); draw(); }); g.appendChild(b); });
@@ -2316,6 +2316,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (!X && r.stage === 'signed') d.appendChild(fsec(signedSec(r), 'signed', true));
     if (!X && r.peak) d.appendChild(fsec(peakSec(r), 'peak', false));
     if (!X) d.appendChild(fsec(scanSec(r), 'scan', false));
+    /* rename the company (9 Dec 2026, Matthew): admins and the card's owner; the old name stays in Activity */
+    if ((isAdmin() || r.owner === S.data.me.name) && !S.data.me.viewer) { var rnb = el('button', 'lnk rename', X ? 'Rename this organisation' : 'Rename this company'); rnb.type = 'button'; rnb.style.cssText = 'margin-top:14px;display:block';
+      rnb.addEventListener('click', function () { var nw = prompt('New name for ' + r.name, r.name); if (nw == null || !nw.trim() || nw.trim() === r.name) return; save('rename', { id: r.id, name: nw.trim() }, 'Renamed: ' + nw.trim()); }); d.appendChild(rnb); }
     var rmv = el('button', 'lnk', X ? 'Remove this lead from the Expo leads' : 'Remove this company from the desk'); rmv.type = 'button'; rmv.style.cssText = 'color:var(--warn);margin-top:14px;display:block';
     rmv.addEventListener('click', function () { removeRec(r); }); d.appendChild(rmv);
     return d;
@@ -2666,7 +2669,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 
   /* edit or remove a person (2026-11-18, Matthew: "cai added a contact and she spelt the email wrong so she needs to be able to edit. we all
      do"): any field can be corrected or cleared; a new email, phone or name that is already on the desk gets the same warning as adding */
-  var FLD = { name: 'Name', role: 'Role', email: 'Email', phone: 'Phone', notes: 'Note' };
+  var FLD = { cname: 'Name', name: 'Name', role: 'Role', email: 'Email', phone: 'Phone', notes: 'Note' };
   function contactActs(r, p, nm, ct) {
     var bar = el('div', 'cacts');
     var eb = el('button', 'lnk'); eb.type = 'button'; eb.appendChild(ic('pen')); eb.appendChild(document.createTextNode('Edit')); eb.setAttribute('data-act', 'cedit'); eb.setAttribute('aria-label', 'Edit ' + nm);
@@ -3031,7 +3034,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
         body.appendChild(el('div', null, x.n.note));
         var sm2 = el('small', null, 'Note · ' + whoFull(x.n.by) + ', ' + when(x.n.at) + ' · '), rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.style.fontSize = '12px'; rm.addEventListener('click', function () { if (confirm('Remove this note?')) save('notedel', { id: r.id, nk: x.n.k }, 'Note removed'); }); if (!research()) sm2.appendChild(rm); body.appendChild(sm2);
       } else if (x.k === 'c') {
-        body.appendChild(el('b', null, (x.c.do === 'del' ? 'Contact removed: ' : 'Contact edited: ') + x.c.name));
+        body.appendChild(el('b', null, (x.c.do === 'del' ? 'Contact removed: ' : x.c.do === 'rename' ? 'Company renamed: ' : 'Contact edited: ') + x.c.name));
         if (x.c.do === 'del' && x.c.role) body.appendChild(el('div', null, x.c.role));
         (x.c.chg || []).forEach(function (g) { body.appendChild(el('div', 'chg', (FLD[g[0]] || g[0]) + ': ' + (g[1] || '(blank)') + ' → ' + (g[2] || '(cleared)'))); });
         body.appendChild(el('small', null, whoFull(x.c.by) + ', ' + when(x.c.at)));
@@ -5670,7 +5673,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function drawProps2() {
     main.setAttribute('data-world', 'sponsor'); main.setAttribute('data-section', 'proposals');
     var h = el('div', 'shead'), top = el('div', 'shtop'), h1 = el('h1'); h1.appendChild(document.createTextNode('Sponsors · ')); h1.appendChild(el('span', null, 'Proposals')); top.appendChild(h1);
-    var sd = el('p', 'sdesc', isAdmin() || S.data.me.propAll ? 'Every proposal on the desk, newest first. Tap one to open it.' : expoOnly() ? 'The sponsor proposals you made, newest first. Tap one to open it.' : 'Proposals on your companies and open ones, newest first. Tap one to open it.'); infoBtn(top, sd);
+    var sd = el('p', 'sdesc', isAdmin() || S.data.me.propAll ? 'Every proposal on the desk, newest first. Tap one to open it.' : S.data.me.propSeeAll ? 'Every proposal on the desk, newest first, view only: where each one is and its payments. Tap one to open it.' :   /* 9 Dec: Bria, Lance (setdesk props=all) */ expoOnly() ? 'The sponsor proposals you made, newest first. Tap one to open it.' : 'Proposals on your companies and open ones, newest first. Tap one to open it.'); infoBtn(top, sd);
     var mk = el('button', 'btn small', '+ Make a proposal'); mk.type = 'button'; mk.setAttribute('data-act', 'propnew'); mk.addEventListener('click', propStart); if (propOk()) top.appendChild(mk);
     h.appendChild(top); h.appendChild(sd); main.appendChild(h);
     whatsNew();

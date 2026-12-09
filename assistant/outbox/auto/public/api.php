@@ -13,7 +13,7 @@ $action = (string) ($_GET['action'] ?? '');
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 $now = obNow(); $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? ''); $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
 /* ---- the Peak home screen's handoff (5 Dec 2026 night; lib.php oaHandoffTake): a plain form POST from the Peak home page carrying a
-   one-use, 60-second handoff signed by the Peak desk. A good one becomes a view-only session on Peak (12 hours) and opens the page there;
+   one-use, 60-second handoff signed by the Peak desk. A good one becomes a session on Peak (12 hours; 9 Dec: viewer or editor, by its level) and opens the page there;
    anything else changes nothing and says so. No X-OB header here: a form can't send one, and the handoff itself is the proof. */
 if ($action === 'handoff') {
     $page = function (int $code, string $msg): never {
@@ -23,14 +23,15 @@ if ($action === 'handoff') {
             . '<p><a href="https://traverseplatforms.com/peak-desk-28d38d/home/">Back to the Peak home screen</a></p></body>'; exit;
     };
     if (!$isPost) $page(405, 'Open this from the Peak home screen.');
-    $name = oaHandoffTake((string) ($_POST['h'] ?? ''));
-    if ($name === null || !oaWs(OA_HANDOFF_WS)) $page(403, 'This link has run out or was already used. Go back to the Peak home screen and tap Member emails & texts again.');
+    $got = oaHandoffTake((string) ($_POST['h'] ?? ''));   /* 9 Dec 2026: [name, viewer|editor] */
+    if ($got === null || !oaWs(OA_HANDOFF_WS)) $page(403, 'This link has run out or was already used. Go back to the Peak home screen and tap Member emails & texts again.');
+    [$name, $hrole] = $got;
     $tok = bin2hex(random_bytes(24)); $S = oaJ('sessions.json', []);
     foreach ($S as $k => $s) if ((int) ($s['last'] ?? 0) < $now - 30 * OB_DAY || (isset($s['handoff']) && (int) ($s['at'] ?? 0) < $now - OA_HANDOFF_HOURS * 3600)) unset($S[$k]);
-    $S[hash('sha256', $tok)] = ['handoff' => ['name' => $name, 'from' => 'peak-home'], 'at' => $now, 'last' => $now];
+    $S[hash('sha256', $tok)] = ['handoff' => ['name' => $name, 'from' => 'peak-home', 'role' => $hrole], 'at' => $now, 'last' => $now];
     if (!oaW('sessions.json', $S)) $page(500, 'Couldn’t open it right now. Try again.');
     setcookie(oaCookie(), $tok, ['expires' => $now + OA_HANDOFF_HOURS * 3600, 'path' => OA_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
-    oaLog(OA_HANDOFF_WS, ['by' => $name, 'what' => 'opened view only from the Peak home screen']);
+    oaLog(OA_HANDOFF_WS, ['by' => $name, 'what' => ($hrole === 'viewer' ? 'opened view only' : 'opened as ' . $hrole) . ' from the Peak home screen']);
     header('Cache-Control: no-store'); header('Location: ' . OA_PATH . '/?w=' . OA_HANDOFF_WS . '#/automations', true, 303); exit;
 }
 $B = $isPost ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];

@@ -340,14 +340,19 @@ function pcMailMsg(array $c, string $subject, string $text, string $html): strin
  *            for the clients listed in its "clients"; every other client does not exist for it. Never the Pages, tokens or client setup.
  *   viewer = looks only (2026-12-05, Matthew: "remove the coming soon, let them have view and read only access to the post and emails"):
  *            sees the calendar, posts, pictures and statuses of the clients in its "clients" (the Peak home screen's handoff: Peak only);
- *            every write answers 403, every other client 404 as for a client sign-in. ---- */
-const PC_ROLES = ['admin', 'editor', 'client', 'viewer'];
+ *            every write answers 403, every other client 404 as for a client sign-in.
+ *   drafter = (2026-12-09, Matthew: a per-person Posts level, "draft" = drafts that wait for an approver) writes and edits drafts, pictures
+ *            and answers to change requests for the clients in its "clients" only; never approves, requests changes, removes, or changes
+ *            the posting days, the cards' recipes or notices. Given by the Peak home screen's handoff (level draft), Peak only. ----
+ */
+const PC_ROLES = ['admin', 'editor', 'client', 'viewer', 'drafter'];
+const PC_SCOPED = ['client', 'viewer', 'drafter'];   /* the roles that see only the clients on their sign-in (2026-12-09) */
 function pcCodeHash(string $c): string { return hash('sha256', 'postcal|' . $c); }
 function pcAddAccount(string $name, string $role, array $clients = []): string {
     $acc = pcJread('accounts.json', ['codes' => []]);
     do { $code = (string) random_int(10000000, 99999999); } while (isset($acc['codes'][pcCodeHash($code)]));
     $a = ['name' => pcClean($name, 40), 'role' => $role, 'at' => pcNow()];
-    if ($role === 'client' || $role === 'viewer') $a['clients'] = array_values(array_unique(array_map('strval', $clients)));
+    if (in_array($role, PC_SCOPED, true)) $a['clients'] = array_values(array_unique(array_map('strval', $clients)));
     $acc['codes'][pcCodeHash($code)] = $a;
     pcJwrite('accounts.json', $acc, 0600); return $code;
 }
@@ -605,17 +610,24 @@ function pcRequestsOpen(array $S, string $client = ''): array {
    wanna keep it simple"). The Peak desk (same server) signs a 60-second, one-use handoff for a Peak person who has Posts on their home
    screen; api/cal.php?action=handoff turns it into a viewer session on the Peak client only (PC_HANDOFF_HOURS). The key: peak-handoff/
    handoff.key beside public_html (0600, made by the desk). Anything not exactly app posts, role viewer, scope peak, unexpired, signed with
-   that key and never used before is refused. ---- */
+   that key and never used before is refused.
+   2026-12-09 (Matthew: Cammie "full" in Posts, Bria's level his to give later, "draft" if Posts has one; nobody but Matthew sees Surge,
+   Sixfold or Traverse): the handoff names a level. view = viewer, full = client (the Peak client's own approver, as Jen is Sixfold's),
+   draft = drafter (drafts for an approver); every one of them on the Peak client only. Any other level is refused. ---- */
 const PC_HANDOFF_CLIENT = 'peak';
 const PC_HANDOFF_HOURS = 12;
+const PC_HANDOFF_LEVELS = ['view' => 'viewer', 'full' => 'client', 'draft' => 'drafter'];
 function pcHandoffKey(): ?string { $k = @file_get_contents(PC_SITE . '/peak-handoff/handoff.key'); return is_string($k) && strlen(trim($k)) >= 64 ? trim($k) : null; }
-/** the person's name, or null; a good handoff is marked used (kept until it would have run out anyway) */
-function pcHandoffTake(string $tok): ?string {
+/** [name, role here] or null; a good handoff is marked used (kept until it would have run out anyway) */
+function pcHandoffTake(string $tok): ?array {
     $key = pcHandoffKey(); if ($key === null || strlen($tok) > 2000 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $tok, $m)) return null;
     $want = rtrim(strtr(base64_encode(hash_hmac('sha256', 'peak-handoff|' . $m[1], $key, true)), '+/', '-_'), '=');
     if (!hash_equals($want, $m[2])) return null;
     $p = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = time();
-    if (!is_array($p) || ($p['v'] ?? 0) !== 1 || ($p['app'] ?? '') !== 'posts' || ($p['role'] ?? '') !== 'viewer' || ($p['scope'] ?? '') !== PC_HANDOFF_CLIENT) return null;
+    if (!is_array($p) || ($p['v'] ?? 0) !== 1 || ($p['app'] ?? '') !== 'posts' || ($p['scope'] ?? '') !== PC_HANDOFF_CLIENT) return null;
+    /* the level (2026-12-09): view, full or draft; a handoff from before it says role viewer and no level (view). A role beside a level must be viewer on a view one, and none on any other */
+    $lv = array_key_exists('level', $p) ? $p['level'] : (($p['role'] ?? '') === 'viewer' ? 'view' : null);
+    if (!is_string($lv) || !isset(PC_HANDOFF_LEVELS[$lv]) || (array_key_exists('role', $p) && !($lv === 'view' && $p['role'] === 'viewer'))) return null;
     $exp = (int) ($p['exp'] ?? 0); $name = trim((string) ($p['name'] ?? '')); $n = (string) ($p['n'] ?? '');
     if ($exp < $now || $exp > $now + 120 || (int) ($p['iat'] ?? 0) > $now + 5 || $name === '' || mb_strlen($name) > 60 || preg_match('/[\x00-\x1F\x7F]/', $name) || !preg_match('/^[a-f0-9]{32}$/', $n)) return null;
     $ok = false;
@@ -623,7 +635,7 @@ function pcHandoffTake(string $tok): ?string {
         foreach ($U as $k => $t) if ((int) $t < $now) unset($U[$k]);
         $h = hash('sha256', $n); if (isset($U[$h])) return; $U[$h] = $exp + 60; $ok = true;
     }, 0600);
-    return $ok ? $name : null;
+    return $ok ? [$name, PC_HANDOFF_LEVELS[$lv]] : null;
 }
 
 /** the signed-in account behind this request's cookie, read the same way as api/cal.php (for pages beside it, such as linkedin-oauth.php) */

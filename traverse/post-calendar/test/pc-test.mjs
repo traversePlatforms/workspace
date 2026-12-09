@@ -1229,6 +1229,35 @@ console.log('view only and the Peak handoff (2026-12-05)');
     const y = await fetch(ORIGIN + '/' + PUB + '/api/cal.php?action=request', { method: 'POST', headers: { Cookie: g1.cookie, 'X-PC': '1' }, body: fq }); if (y.status !== 403) W403.push('request+photo ' + y.status); }
   ok(!W403.length, 'every write as a viewer is 403: create, edit (words, date), approve, unapprove, request changes, withdraw, back to draft, remove, cards, notice, posting days, add or archive a client, LinkedIn, the chat, upload, request photos, unknown' + (W403.length ? ' NOT: ' + W403.join(', ') : ''));
   ok(JSON.stringify(state()) === before && readdirSync(join(SITE, 'public_html', PUB, 'media')).length === media0 && readFileSync(join(DATA, 'events.log'), 'utf8').length === ev0, 'and nothing changed: the state, the pictures and the history exactly as they were');
+  /* 2026-12-09 (Matthew: Cammie "full" in Posts, the rest view, a "draft" level for Bria later; nobody but Matthew sees Surge, Sixfold or
+     Traverse): the handoff's level. full = the Peak client's own approver (role client, as Jen is Sixfold's), draft = drafter (drafts for an
+     approver), Peak only; any other level, or a role beside it that doesn't match, opens nothing */
+  {
+    const lv = (level, over = {}) => { const o = { level, ...over }; if (level !== 'view' && !('role' in over)) o.role = undefined; return tok(o); };
+    const bad2 = []; for (const [what, h] of [['level admin', lv('admin')], ['level editor', lv('editor')], ['level client', lv('client')], ['level full + role viewer', lv('full', { role: 'viewer' })], ['level draft + role client', lv('draft', { role: 'client' })], ['level view + role client', lv('view', { role: 'client' })], ['level full, scope sixfold', lv('full', { scope: 'sixfold' })]]) {
+      const x = await hand(h); if (x.status !== 403 || x.cookie) bad2.push(what + ' ' + x.status); }
+    ok(!bad2.length, 'a handoff level Posts doesn\'t know, or a role beside it that doesn\'t match, opens nothing: admin, editor, client, full+viewer, draft+client, view+client, full on sixfold' + (bad2.length ? ' NOT: ' + bad2.join(', ') : ''));
+    const as = (ck) => async (action, body, query = '') => { const o = { method: body ? 'POST' : 'GET', headers: { Cookie: ck } }; if (body) { o.body = JSON.stringify(body); o.headers['Content-Type'] = 'application/json'; o.headers['X-PC'] = '1'; }
+      const r = await fetch(ORIGIN + '/' + PUB + '/api/cal.php?action=' + action + query, o); const j = await r.json().catch(() => ({})); j._status = r.status; return j; };
+    const gf = await hand(lv('full', { name: 'Cammie Test' })), F = as(gf.cookie);
+    let fm = await F('me'); ok(gf.status === 303 && fm.ok && fm.role === 'client' && JSON.stringify(fm.clients) === '["peak"]' && fm.handoff === true, 'level full: the Peak client\'s approver (role client), Peak only');
+    let fd = await F('data'); ok(fd.clients.map((c) => c.id).join() === 'peak' && fd.pages === null && !JSON.stringify(fd).includes('Sixfold'), 'level full: no other client, no Meta Pages list');
+    const FP = (await F('create', { client: 'peak', fb: 'Cammie draft', date: '2028-03-01', time: '12:00' })).id;
+    ok(!!FP && (await F('edit', { id: FP, fb: 'Cammie draft, edited' })).ok, 'level full: writes and edits Peak posts');
+    ok((await F('unapprove', { id: PK2 })).ok && (await F('approve', { id: PK2 })).ok, 'level full: approves Peak posts (unapprove, approve again)');
+    ok((await F('create', { client: 'sixfold', fb: 'x' }))._status === 404 && (await F('edit', { id: SX, fb: 'x' }))._status === 404 && (await F('approve', { id: SX }))._status === 404, 'level full: Sixfold does not exist for it (404)');
+    ok((await F('client', { name: 'New Co', slots: [] }))._status === 403 && (await F('clientarchive', { id: 'peak', archived: true }))._status === 403 && (await F('pages'))._status === 403 && (await F('jvlist'))._status === 403, 'level full: no new client, no archive, no Meta Pages, no chat (no account here for J.A.R.V.I.S.)');
+    const gd = await hand(lv('draft', { name: 'Bria Test' })), D2 = as(gd.cookie);
+    let dm = await D2('me'); ok(gd.status === 303 && dm.ok && dm.role === 'drafter' && JSON.stringify(dm.clients) === '["peak"]', 'level draft: role drafter, Peak only');
+    const DP = (await D2('create', { client: 'peak', fb: 'Bria draft', date: '2028-03-02', time: '12:00' })).id; const dp = state().posts[DP];
+    ok(!!DP && dp.status === 'draft' && dp.client === 'peak' && (await D2('edit', { id: DP, fb: 'Bria draft, edited' })).ok, 'level draft: writes and edits a Peak draft');
+    const D403 = []; for (const [a, b] of [['approve', { id: DP }], ['unapprove', { id: PK2 }], ['request', { id: PK2, text: 'x' }], ['withdraw', { id: PK }], ['todraft', { id: PK }], ['remove', { id: DP }], ['client', { id: 'peak', slots: [{ d: 1, t: '09:00', type: 'single' }] }], ['cardset', { id: DP }], ['cardwords', { id: DP }], ['notice', { id: DP, text: 'x' }], ['jvlist', null], ['jvsend', { text: 'x' }], ['pages', null]]) {
+      const x = await D2(a, b); if (x._status !== 403) D403.push(a + ' ' + x._status); }
+    ok(!D403.length && state().posts[DP].status === 'draft', 'level draft: never approves, unapproves, requests changes, withdraws, moves back, removes, changes the posting days, the cards, notices; no chat' + (D403.length ? ' NOT: ' + D403.join(', ') : ''));
+    ok((await D2('create', { client: 'sixfold', fb: 'x' }))._status === 404 && (await D2('edit', { id: SX, fb: 'x' }))._status === 404 && !JSON.stringify(await D2('data')).includes('Sixfold'), 'level draft: Sixfold does not exist for it');
+    { const sf = join(DATA, 'sessions.json'), S = JSON.parse(readFileSync(sf, 'utf8')); for (const k of Object.keys(S)) if (S[k].handoff && S[k].name === 'Bria Test') S[k].clients = ['peak', 'sixfold']; writeFileSync(sf, JSON.stringify(S));
+      ok((await D2('data'))._status === 401, 'a handoff session whose clients were widened by hand is signed out, never more than Peak'); }
+  }
   /* the session ends 12 hours after the tap */
   { const sf = join(DATA, 'sessions.json'), S = JSON.parse(readFileSync(sf, 'utf8')); for (const k of Object.keys(S)) if (S[k].handoff) S[k].at = now() - 13 * 3600; writeFileSync(sf, JSON.stringify(S));
     ok((await vcall('data'))._status === 401, 'a view-only session ends 12 hours after the tap (signed out)'); }

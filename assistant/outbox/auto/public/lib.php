@@ -69,11 +69,12 @@ function oaUser(): ?array {
     $tok = (string) ($_COOKIE[oaCookie()] ?? ''); if ($tok === '' || !oaReady()) return $u = null;
     $ses = oaJ('sessions.json', []); $h = hash('sha256', $tok); $s = $ses[$h] ?? null;
     if (!$s || (int) $s['last'] < obNow() - 30 * OB_DAY) return $u = null;
-    /* a Peak home screen handoff (5 Dec 2026 night): viewer on Peak, nothing else, for OA_HANDOFF_HOURS from the tap; no users.json entry */
+    /* a Peak home screen handoff (5 Dec 2026 night): viewer on Peak, nothing else, for OA_HANDOFF_HOURS from the tap; no users.json entry.
+       9 Dec 2026: or editor on Peak (the handoff's level full); any other role is no sign-in at all */
     if (isset($s['handoff'])) {
-        $n = (string) ($s['handoff']['name'] ?? '');
-        if ($n === '' || (int) ($s['at'] ?? 0) < obNow() - OA_HANDOFF_HOURS * 3600) return $u = null;
-        return $u = ['id' => 'peak-home:' . $n, 'name' => $n, 'super' => false, 'roles' => [OA_HANDOFF_WS => 'viewer'], 'handoff' => true];
+        $n = (string) ($s['handoff']['name'] ?? ''); $r = (string) ($s['handoff']['role'] ?? 'viewer');
+        if ($n === '' || !in_array($r, OA_HANDOFF_ROLES, true) || (int) ($s['at'] ?? 0) < obNow() - OA_HANDOFF_HOURS * 3600) return $u = null;
+        return $u = ['id' => 'peak-home:' . $n, 'name' => $n, 'super' => false, 'roles' => [OA_HANDOFF_WS => $r], 'handoff' => true];
     }
     if ((int) $s['last'] < obNow() - 3600) { $ses[$h]['last'] = obNow(); oaW('sessions.json', $ses); }
     foreach ((array) oaJ('users.json', ['users' => []])['users'] as $x) if (($x['id'] ?? '') === $s['user'] && empty($x['disabled'])) return $u = ['id' => $x['id'], 'name' => (string) $x['name'], 'super' => false, 'roles' => (array) ($x['roles'] ?? [])];
@@ -100,17 +101,26 @@ function oaCan(?array $u, array $W, string $what): bool {
    post and emails", "I just wanna keep it simple"). The Peak desk (same server) signs a 60-second, one-use handoff for a Peak person who has
    Member emails & texts on their home screen; api.php?action=handoff turns it into a session here that is viewer on Peak and nothing else
    (oaUser). The key: peak-handoff/handoff.key beside public_html (0600, made by the desk). Anything not exactly app emails, role viewer,
-   scope peak, unexpired, signed with that key and never used before is refused. ---- */
+   scope peak, unexpired, signed with that key and never used before is refused.
+   9 Dec 2026 (Matthew: Nneka and Cammie "full" in Member emails, everyone else view; nobody but Matthew sees another company): the handoff
+   names a level. view = viewer on Peak (as before), full = editor on Peak: automations, newsletters and their words, never the Peak
+   workspace's settings, approving or the send switch, and no other workspace (the session holds a role in Peak alone). Any other level,
+   or a role that doesn't match it, is refused. ---- */
 const OA_HANDOFF_WS = 'peak';
 const OA_HANDOFF_HOURS = 12;
+const OA_HANDOFF_LEVELS = ['view' => 'viewer', 'full' => 'editor'];
+const OA_HANDOFF_ROLES = ['viewer', 'editor'];
 function oaHandoffKey(): ?string { $k = @file_get_contents(obRoot() . '/peak-handoff/handoff.key'); return is_string($k) && strlen(trim($k)) >= 64 ? trim($k) : null; }
-/** the person's name, or null; a good handoff is marked used (kept until it would have run out anyway) */
-function oaHandoffTake(string $tok): ?string {
+/** [name, role here] or null; a good handoff is marked used (kept until it would have run out anyway) */
+function oaHandoffTake(string $tok): ?array {
     $key = oaHandoffKey(); if ($key === null || strlen($tok) > 2000 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $tok, $m)) return null;
     $want = rtrim(strtr(base64_encode(hash_hmac('sha256', 'peak-handoff|' . $m[1], $key, true)), '+/', '-_'), '=');
     if (!hash_equals($want, $m[2])) return null;
     $p = json_decode((string) base64_decode(strtr($m[1], '-_', '+/'), true), true); $now = obNow();
-    if (!is_array($p) || ($p['v'] ?? 0) !== 1 || ($p['app'] ?? '') !== 'emails' || ($p['role'] ?? '') !== 'viewer' || ($p['scope'] ?? '') !== OA_HANDOFF_WS) return null;
+    if (!is_array($p) || ($p['v'] ?? 0) !== 1 || ($p['app'] ?? '') !== 'emails' || ($p['scope'] ?? '') !== OA_HANDOFF_WS) return null;
+    /* the level (9 Dec): view or full; a handoff from before it says role viewer and no level (view). A role named beside a level must be viewer on a view one, and none on any other */
+    $lv = array_key_exists('level', $p) ? $p['level'] : (($p['role'] ?? '') === 'viewer' ? 'view' : null);
+    if (!is_string($lv) || !isset(OA_HANDOFF_LEVELS[$lv]) || (array_key_exists('role', $p) && !($lv === 'view' && $p['role'] === 'viewer'))) return null;
     $exp = (int) ($p['exp'] ?? 0); $name = trim((string) ($p['name'] ?? '')); $n = (string) ($p['n'] ?? '');
     if ($exp < $now || $exp > $now + 120 || (int) ($p['iat'] ?? 0) > $now + 5 || $name === '' || mb_strlen($name) > 60 || preg_match('/[\x00-\x1F\x7F]/', $name) || !preg_match('/^[a-f0-9]{32}$/', $n)) return null;
     /* once only: the used ones, under a lock */
@@ -120,7 +130,7 @@ function oaHandoffTake(string $tok): ?string {
         $h = hash('sha256', $n); if (isset($U[$h])) return null;
         $U[$h] = $exp + 60; if (!oaW('handoff-used.json', $U)) return null;
     } finally { flock($lk, LOCK_UN); fclose($lk); }
-    return $name;
+    return [$name, OA_HANDOFF_LEVELS[$lv]];
 }
 
 /* ================================================================ workspaces */

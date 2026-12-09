@@ -614,6 +614,10 @@ function first2(string $n): string { $n = trim($n); return $n === '' ? 'someone 
 function prMakers(): array { $j = jread('prop-makers.json', []); return is_array($j) ? $j : []; }
 function prMakes(string $me, string $role): bool {
     if ($me === 'Claude Check' || in_array($role, ['research', 'outreach', 'apps'], true)) return false;
+    /* 9 Dec 2026 (Matthew: Nneka sees and makes proposals "for expo and golf cards", never sponsor ones): the expo account's proposals are the
+       Expo leads' quotes (Quote sent, an amount and what for; golf courses are expo cards), which it always had. The sponsor deal builder,
+       its deals and contracts are not for it any more (overturns 8 Dec .3, Nneka's sponsor proposals), whatever More's switch says. */
+    if ($role === 'expo') return false;
     $k = strtolower(trim($me)); $m = prMakers();
     if (array_key_exists($k, $m)) return (bool) $m[$k];
     /* 8 Dec .3 later (Matthew: "that should be an option for brandon i only or tour givers. As a seller she doesnt need it"): by default
@@ -634,13 +638,25 @@ function prMakersSet(string $name, bool $on): bool { $m = prMakers(); $m[strtolo
 /** More's list (Matthew's login): each desk person and whether they make proposals */
 function prMakersOut(): array {
     $o = []; foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) { $n = (string) ($a['name'] ?? ''); $r = (string) ($a['role'] ?? '');
-        if ($n === '' || $n === 'Claude Check' || in_array($r, ['research', 'outreach', 'apps'], true) || isset($o[$n])) continue; $o[$n] = ['name' => $n, 'role' => $r, 'on' => prMakes($n, $r)]; }
+        if ($n === '' || $n === 'Claude Check' || in_array($r, ['research', 'outreach', 'apps', 'expo'], true) || isset($o[$n])) continue;   /* 9 Dec: expo makes quotes, not sponsor proposals */ $o[$n] = ['name' => $n, 'role' => $r, 'on' => prMakes($n, $r)]; }
     ksort($o); return array_values($o);
 }
 function prAll(string $me, string $role): bool {
     if ($role === 'admin') return true;
     foreach (PR_ALL as $n) if (strcasecmp(trim($me), $n) === 0) return true;
     return false;
+}
+/** 9 Dec 2026 (Matthew: Bria and Lance see "ALL proposals read only (status, where each one is, payments)"): setdesk props=all. Seeing
+    is all it gives: changing one stays with its maker, Matthew and PR_ALL (dlAction, ctAction), making one with prMakes. */
+function prSeeAll(string $me, string $role): bool { return prAll($me, $role) || ($role === 'seller' && function_exists('deskSee') && deskSee($me)['props'] === 'all'); }
+/** 9 Dec 2026 (Matthew: Cai "can see (read only) the proposals credited to her"): setdesk props=credited adds the companies whose proposal
+    is credited to this person (dlCredit: the name set on it, else who booked the company's latest tour) */
+function prCredited(string $me): array {
+    static $memo = []; if (isset($memo[$me])) return $memo[$me];
+    $TB = []; foreach (toursOf('sponsor') as $t) $TB[(string) ($t['id'] ?? '')][] = $t;
+    $o = []; foreach (dlAll() as $D) { $id = (string) ($D['id'] ?? ''); if ($id !== '' && strcasecmp(dlCredit($D, $TB[$id] ?? []), $me) === 0) $o[$id] = 1; }
+    if (count($memo) > 8) $memo = [];
+    return $memo[$me] = $o;
 }
 /** the companies this person has a hand in, per list: [w => [id => 1]] (worked out once a request) */
 function prHands(string $me): array {
@@ -665,9 +681,11 @@ function prHands(string $me): array {
 /** may this person see the proposals (sponsor) or the quote (expo) on this company */
 function prSees(string $me, string $role, string $w, string $id): bool {
     if (prAll($me, $role)) return true;
-    if ($role === 'expo') return $w === 'expo' || (prMakes($me, $role) && isset(prHands($me)[$w][$id]));   /* 8 Dec: Nneka's own sponsor proposals */
+    if ($role === 'expo') return $w === 'expo';   /* 9 Dec: the expo account sees the Expo leads' quotes, never a sponsor proposal */
     if (!in_array($role, ['seller'], true)) return false;
-    return isset(prHands($me)[$w][$id]);
+    if (prSeeAll($me, $role)) return true;   /* 9 Dec: Bria, Lance: all, read only */
+    if (isset(prHands($me)[$w][$id])) return true;
+    return $w === 'sponsor' && function_exists('deskSee') && deskSee($me)['props'] === 'credited' && isset(prCredited($me)[$id]);   /* 9 Dec: Cai */
 }
 /** the deals and contracts actions that name a proposal (did) or a contract (cid): 404 when it is not this person's to see */
 function prGate(string $action, array $body, string $me, string $role): void {
@@ -681,7 +699,7 @@ function prGate(string $action, array $body, string $me, string $role): void {
 }
 /** a list's data with only the proposals and quotes this person may see */
 function prView(array $V, string $w, string $me, string $role): array {
-    if (prAll($me, $role) || ($role === 'expo' && $w === 'expo')) return $V;
+    if (prSeeAll($me, $role) || ($role === 'expo' && $w === 'expo')) return $V;
     $ok = fn($id) => prSees($me, $role, $w, (string) $id);
     if ($w === 'sponsor') {
         foreach (['proposals', 'deals', 'contracts'] as $k) if (isset($V[$k])) $V[$k] = array_values(array_filter($V[$k], fn($p) => $ok($p['lead'] ?? $p['id'] ?? '')));

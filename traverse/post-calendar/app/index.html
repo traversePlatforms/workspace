@@ -194,7 +194,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
      you can edit yourself) and answers how-to questions; approving stays your own tap. Your own chats; Matthew's sign-in sees everyone's. */
   var jvOn = false;
   function jvMount() {
-    if (jvOn || !window.JVChat || !D.me || viewer()) return; jvOn = true;   /* the chat makes changes: none for a viewer */
+    if (jvOn || !window.JVChat || !D.me || viewer() || D.me.handoff || D.me.role === 'drafter') return; jvOn = true;   /* the chat makes changes: none for a viewer, nor (2026-12-09) a Peak home sign-in, which has no account here */
     JVChat.mount({ call: function (a, b) { return api(a, b).catch(function (e) { return { ok: false, error: e.message }; }); },
       fileUrl: function (id, n) { return API + '?action=jvfile&id=' + encodeURIComponent(id) + '&f=' + encodeURIComponent(n); },
       me: function () { return D.me ? D.me.name : ''; }, seenKey: 'postcal.jvSeen', offsetPhone: 86,   /* 29 Nov: on a phone the button sat on the Save bar's Save button */
@@ -250,7 +250,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
       h += '<hr><button data-c="">All clients (counts)</button>';
     }
     if (D.me.role === 'admin') h += '<button data-a="clients">Manage clients</button>';
-    else if (scoped() && cur() && !viewer()) h += '<button data-a="days">Posting days</button>';
+    else if (scoped() && cur() && approver()) h += '<button data-a="days">Posting days</button>';   /* 2026-12-09: an approver's (not a viewer's or a drafter's) */
     h += '<button data-a="look">Look: ' + ({ light: 'Light', dark: 'Dark' }[store('sixfold.theme')] || 'Auto') + '</button><button data-a="out">Sign out</button>';
     $('mbox').innerHTML = h; $('menu').hidden = false;
   });
@@ -293,7 +293,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
       + (c.li ? ' &middot; LinkedIn: ' + (c.li.state === 'ok' ? esc(c.li.org_name) : c.li.state === 'reconnect' ? 'needs reconnecting' : c.li.state === 'pick' ? 'pick the Page' : 'not connected') : '');
     var h = (home() ? '' : '<button class="backlink" id="toall">&#8249; All clients</button>') + '<section class="band"><h1><i class="dot" style="background:' + esc(c.color) + '"></i>' + esc(c.name) + (c.archived ? ' <span class="pill">archived</span>' : '') + '</h1><div class="where">' + where + '</div>'
       + (c.rules ? '<details class="rules"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>' : '')
-      + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button>' + (scoped() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + '</div>') + '</section>';
+      + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button>' + (scoped() && approver() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + '</div>') + '</section>';
     var att = [], up = [], uns = [], pub = [];
     D.posts.forEach(function (p) {
       var st = statusOf(p);

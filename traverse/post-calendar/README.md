@@ -58,6 +58,12 @@ Matthew's approval calendar for the clients' Facebook and Instagram posts, with 
   public_html, 0600) and posts it to `api/cal.php?action=handoff`; `pcHandoffTake` (lib.php) checks it (app posts, role viewer, scope peak,
   unexpired, never used; used ones in `post-calendar-data/handoff-used.json`) and makes a 12-hour viewer session (no account, no code).
   Anything else is refused and changes nothing.
+  **Levels (2026-12-09, Matthew: per person "view" or "full", a "draft" level to give later; nobody but Matthew sees Surge, Sixfold or
+  Traverse):** the handoff names a `level`: `view` = viewer, `full` = `client` (the Peak client's own approver, as Jen is Sixfold's),
+  `draft` = `drafter` (a new role: writes and edits drafts, pictures and answers to change requests for its clients only; never approves,
+  unapproves, requests changes, withdraws, removes, moves back to draft, changes the posting days, card recipes or notices). Every level
+  is the Peak client only; a handoff session whose role or clients are anything else is signed out. Handoff sessions get no J.A.R.V.I.S.
+  chat (no post calendar account for it to act as). Who has which level is set on the Peak desk (`php desk.php setapps "Name" posts:view|full|draft`).
 
 ## LinkedIn (Surge only, built 18 Nov 2026)
 
@@ -168,7 +174,7 @@ blocks its approval; `pc.mjs requests` (or `php runner.php requests` on the serv
 - `bash traverse/post-calendar/tools/deploy.sh` (backup to `~/upload-backups/before-postcal-<stamp>.tgz`, rename-into-place, md5 of every
   file); `--check` compares with live and sends nothing. `tools/token.sh compare|push` handles the token without printing it.
 - `node traverse/post-calendar/test/pc-test.mjs`: API and runner against a local stand-in for graph.facebook.com (nothing reaches Meta):
-  465 checks on 5 Dec (440 on 30 Nov, 336 on 19 Nov), LinkedIn against a local stand-in for linkedin.com included (the client sign-in and phone-video sections need ffmpeg +
+  477 checks on 9 Dec (the handoff levels), 465 on 5 Dec (440 on 30 Nov, 336 on 19 Nov), LinkedIn against a local stand-in for linkedin.com included (the client sign-in and phone-video sections need ffmpeg +
   ffprobe on PATH, else the video part is skipped).
   `node traverse/post-calendar/test/pc-ui-test.mjs [shots-folder]`: the page in headless Chrome at phone size, 102 checks on 5 Dec (98 on 30 Nov) (87 on 19 Nov) (Change photo and request photos included; 68 on 18 Nov).
 - The old runner (`sixfold-tools/social-queue.php`, queue `sixfold-private/social-queue.json`) is folded in with `php runner.php

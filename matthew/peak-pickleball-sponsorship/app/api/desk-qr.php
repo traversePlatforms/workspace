@@ -61,11 +61,61 @@ function qrLum(string $h): float { $v = array_map(function ($x) { $x = hexdec($x
 function qrContrast(string $a, string $b): float { $x = qrLum($a); $y = qrLum($b); return (max($x, $y) + 0.05) / (min($x, $y) + 0.05); }
 function qrImgFile(string $id): string { $d = qrDir() . '/img'; if (!is_dir($d)) { @mkdir($d, 0700, true); @chmod($d, 0700); } return $d . '/' . preg_replace('/[^a-z0-9-]/', '', $id) . '.png'; }
 
-/* a person's apps list (accounts.json, beside their code) */
-function appsOf(string $name): array {
-    foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) if (strcasecmp((string) ($a['name'] ?? ''), $name) === 0 && is_array($a['apps'] ?? null))
-        return array_values(array_intersect(APPS_KNOWN, $a['apps']));
+/* a person's apps list (accounts.json, beside their code). 9 Dec 2026 (Matthew: each person's access to the apps, "view" or "full"): Member
+   emails & texts and Posts carry a level, "emails:view", "emails:full", "posts:view", "posts:full", "posts:draft" (drafts that wait for an
+   approver); a plain "emails" or "posts" (5 Dec) is view. QR codes and Peak numbers have no level: on the list = full. */
+const APP_LEVELS = ['emails' => ['view', 'full'], 'posts' => ['view', 'full', 'draft']];
+/** a setapps list checked: [clean list, wrong entries] */
+function appsParse(array $list): array {
+    $ok = []; $bad = [];
+    foreach ($list as $x) { $x = strtolower(trim((string) $x)); if ($x === '') continue; [$k, $lv] = array_pad(explode(':', $x, 2), 2, '');
+        if (!in_array($k, APPS_KNOWN, true) || ($lv !== '' && !in_array($lv, APP_LEVELS[$k] ?? [], true))) { $bad[] = $x; continue; }
+        foreach ($ok as $i => $y) if (explode(':', $y)[0] === $k) unset($ok[$i]);   /* one level per app: the last one wins */
+        $ok[] = isset(APP_LEVELS[$k]) ? $k . ':' . ($lv === '' ? 'view' : $lv) : $k; }
+    return [array_values($ok), $bad];
+}
+/** the account's raw list (each entry as kept) */
+function appsRaw(string $name): array {
+    foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) if (strcasecmp((string) ($a['name'] ?? ''), $name) === 0 && is_array($a['apps'] ?? null)) return array_values(array_map('strval', $a['apps']));
     return [];
+}
+/** the apps on the person's list, by name (no levels) */
+function appsOf(string $name): array {
+    $n = []; foreach (appsRaw($name) as $x) $n[strtolower(explode(':', $x, 2)[0])] = 1;
+    return array_values(array_filter(APPS_KNOWN, fn($k) => isset($n[$k])));
+}
+/** the level of Member emails & texts or Posts on the person's list: view, full, draft; null = not theirs. Anything not known is view. */
+function appLevel(string $name, string $app): ?string {
+    $lv = null; foreach (appsRaw($name) as $x) { [$k, $l] = array_pad(explode(':', strtolower(trim($x)), 2), 2, ''); if ($k === $app) $lv = in_array($l, APP_LEVELS[$app] ?? [], true) ? $l : 'view'; }
+    return $lv;
+}
+/* who sees what on the desk itself, per person (9 Dec 2026, Matthew): the 'desk' entry beside the code in accounts.json, set with
+   php desk.php setdesk "Name" leads=all|mine props=all|credited|own.
+     leads=all       Leads' Mine / Everyone switch (every card, who reached whom and how many), as Matthew has it (Scott, Brandon)
+     props=all       every proposal, deal, contract and expo quote, read only unless the proposal rights say more (Bria, Lance)
+     props=credited  besides their own, the proposals credited to them (desk-deals.php dlCredit: who booked the latest tour; Cai)
+   Nothing set = mine / own: the companies they have a hand in, as before. Who changes a proposal stays prAll / prMakes. */
+const DESK_SEE = ['leads' => ['all', 'mine'], 'props' => ['all', 'credited', 'own']];
+function deskSee(string $name): array {
+    $o = ['leads' => 'mine', 'props' => 'own'];
+    foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) if (strcasecmp((string) ($a['name'] ?? ''), $name) === 0 && is_array($a['desk'] ?? null))
+        foreach (DESK_SEE as $k => $vals) if (in_array((string) ($a['desk'][$k] ?? ''), $vals, true)) $o[$k] = (string) $a['desk'][$k];
+    return $o;
+}
+/** Matthew's own login: his Emails and Posts tiles open the apps at their own sign-ins (his sessions there span his other companies) */
+function homeOwner(string $name): bool {
+    if (strcasecmp(trim($name), 'Matthew Sharpe') === 0) return true;
+    $t = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('DESK_MORE_OWNERS') : '';   /* the test server's stand-in for Matthew, as moreOk */
+    return $t !== '' && in_array(strtolower(trim($name)), array_map(fn($x) => strtolower(trim($x)), explode(',', $t)), true);
+}
+/** the level a person's handoff carries for an app, or null for none: the read-only check account looks only; any other admin but Matthew
+    gets the level on their list, else view; everyone else the level on their list */
+function homeLevel(string $me, string $role, string $app): ?string {
+    if (homeOwner($me)) return null;
+    $lv = appLevel($me, $app);
+    if ($me === 'Claude Check') return 'view';
+    if ($role === 'admin') return $lv ?? 'view';
+    return $lv;
 }
 function homeConf(): array {
     $c = jread('home-apps.json', []); $o = [];
@@ -96,31 +146,39 @@ function handoffKey(): ?string {
     return null;
 }
 function handoffB64(string $s): string { return rtrim(strtr(base64_encode($s), '+/', '-_'), '='); }
-function handoffMake(string $app, string $name, string $key): string {
-    $now = time(); $p = handoffB64((string) json_encode(['v' => 1, 'app' => $app, 'name' => $name, 'role' => 'viewer', 'scope' => 'peak', 'iat' => $now, 'exp' => $now + HANDOFF_TTL, 'n' => bin2hex(random_bytes(16))], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+/* 9 Dec 2026 (Matthew: each person's level in Member emails & texts and Posts): the handoff names the level, view, full or draft (Posts
+   only); role stays 'viewer' on a view handoff, as before. The apps map it to their own Peak-only roles (Emails: view = viewer, full =
+   editor on the Peak workspace; Posts: view = viewer, full = the Peak client's approver, draft = drafts on Peak, never approves) and refuse
+   anything else. Still v 1, signed, 60 seconds, used once, scope peak. */
+function handoffMake(string $app, string $name, string $key, string $level = 'view'): string {
+    if (!in_array($level, APP_LEVELS[$app] ?? [], true)) throw new RuntimeException('no such level');
+    $now = time(); $p = handoffB64((string) json_encode(['v' => 1, 'app' => $app, 'name' => $name, 'level' => $level] + ($level === 'view' ? ['role' => 'viewer'] : []) + ['scope' => 'peak', 'iat' => $now, 'exp' => $now + HANDOFF_TTL, 'n' => bin2hex(random_bytes(16))], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     return $p . '.' . handoffB64(hash_hmac('sha256', 'peak-handoff|' . $p, $key, true));
 }
 function homeGo(bool $isPost, array $body, string $me, string $role): array {
     if (!$isPost) fail('POST required', 405);
     if (defined('DESK_VIA')) fail('Only the person, from their own home screen.', 403);
     $app = (string) ($body['app'] ?? ''); if (!isset(HANDOFF_TO[$app])) fail('No such app.', 404);
-    if ($role === 'admin') fail('An admin opens this app with its own sign-in.', 403);
-    if (!in_array($app, appsOf($me), true)) fail('This app isn’t part of this account.', 403);
+    if (homeOwner($me)) fail('Matthew opens this app with its own sign-in.', 403);   /* 9 Dec: other admins (Claude Check) use the handoff */
+    if (defined('DESK_VIEWER')) fail('Seeing someone else’s home screen: their apps open only from their own.', 403);
+    $lv = homeLevel($me, $role, $app); if ($lv === null) fail('This app isn’t part of this account.', 403);
     if (empty(homeConf()[$app]['on'])) fail('This app isn’t open yet.', 403);
     $key = handoffKey(); if ($key === null) fail('The app can’t be opened right now. Try again.', 500);
-    @file_put_contents(DATA_DIR . '/home-go.log', json_encode(['at' => time(), 'by' => $me, 'role' => $role, 'app' => $app]) . "\n", FILE_APPEND | LOCK_EX);   /* who opened what; never the handoff */
+    @file_put_contents(DATA_DIR . '/home-go.log', json_encode(['at' => time(), 'by' => $me, 'role' => $role, 'app' => $app, 'level' => $lv]) . "\n", FILE_APPEND | LOCK_EX);   /* who opened what, at which level; never the handoff */
     if (function_exists('actNote')) actNote($me, $app, true);   /* 9 Dec: last active, the app they opened (Member emails or Posts), at the handoff */
-    return ['ok' => true, 'url' => HANDOFF_TO[$app], 'h' => handoffMake($app, $me, $key), 'ttl' => HANDOFF_TTL];
+    return ['ok' => true, 'url' => HANDOFF_TO[$app], 'h' => handoffMake($app, $me, $key, $lv), 'ttl' => HANDOFF_TTL, 'level' => $lv];
 }
 /* the home screen's tiles for one person (the page draws them; the server decides) */
 function homeTiles(string $me, string $role): array {
-    $apps = appsOf($me); $t = $role === APPS_ROLE ? [] : [['k' => 'desk', 'expo' => $role === 'expo']];
+    $t = $role === APPS_ROLE ? [] : [['k' => 'desk', 'expo' => $role === 'expo']];
     if (qrOk($me, $role)) $t[] = ['k' => 'qr'];
     if (function_exists('numbersOk') && numbersOk($me, $role)) $t[] = ['k' => 'numbers'];   /* Peak numbers: admins, plus anyone given the app */
     /* Member emails & texts and Posts: admins, and the people given the app. While Off it is a Coming soon tile with no link (an admin's still
        opens). On: an admin's opens the app at its own sign-in (href); everyone else's opens it view only through a handoff (go, view) */
-    foreach (homeConf() as $k => $c) if ($role === 'admin' || in_array($k, $apps, true))
-        $t[] = ['k' => $k, 'on' => $c['on']] + ($role === 'admin' ? ['href' => HOME_LINKS[$k]] : ($c['on'] ? ['go' => true, 'view' => true] : []));
+    /* 9 Dec: each person's level (view, full, draft) rides on the tile; Matthew's own tiles keep their links; other admins (Claude Check) and
+       everyone given the app get the handoff */
+    foreach (homeConf() as $k => $c) { $lv = homeLevel($me, $role, $k); if (!homeOwner($me) && $lv === null) continue;
+        $t[] = ['k' => $k, 'on' => $c['on']] + (homeOwner($me) ? ['href' => HOME_LINKS[$k]] : ($c['on'] ? ['go' => true, 'level' => $lv] + ($lv === 'view' ? ['view' => true] : []) : [])); }
     /* 8 Dec 2026 (Matthew: "add our peak mock website to my peak homepage"): the website mock, Matthew only (he reviews it before Tyler or
        Cammie see it). A plain link; the mock keeps its own sign-in code */
     if (strcasecmp($me, 'Matthew Sharpe') === 0) $t[] = ['k' => 'site', 'href' => '/peak-site-mock-3384b5/'];

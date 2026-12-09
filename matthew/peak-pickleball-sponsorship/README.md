@@ -69,12 +69,65 @@ the page asks the desk for a handoff (`homego`, POST with X-Desk; desk-qr.php ho
 workspace / the Peak client, 12 hours, nothing else. The handoff is signed (HMAC-SHA256) with `~/www/traverseplatforms.com/peak-handoff/handoff.key`
 (made by the desk on first use, 0600 in a 0700 folder, never printed), names the person and the app, says role viewer and scope peak, lasts
 60 seconds and is used once (each app keeps the used ones). An admin gets no handoff: Matthew's tiles open the apps at his own sign-ins.
+(9 Dec 2026: a level per person, view, full or draft, and Claude Check uses the handoff too: see Access per person below.)
 `php desk.php as` cannot make one. Each handoff is a line in peak-desk-data/home-go.log (who, which app, when; never the handoff).
 
 Role `apps` (`php desk.php addaccount "Name" apps`, then `setapps "Name" qr,numbers,emails,posts`): the home screen and its apps, no sponsor
 desk. Every desk action answers 403 (handleIn, from the page and through `php desk.php as`), the desk page sends it to home/, no desk calendar
 feed. Sellers, expo, research, outreach and admins keep the desk as before. Tyler and Cammie have this role; their codes are only in
 `~/.ssh/peak-desk-new-codes.txt` on the cloud machine (Matthew hands them out).
+
+## Renaming a company card (built 2026-12-09, BUILD 2026-12-09.5)
+
+Matthew, 9 Dec: the desk had no way to rename a company card (contactedit renames a person only); Platt Floral is Platte Floral.
+A card shows **Rename this company** (expo: **Rename this organisation**) to admins and to the card's owner, and the server refuses everyone
+else (403; Claude Check and the research account too). A blank name, the same name, or another card's name is refused. It is a `rename` row
+(expo `xrename`) in the log; the card's Activity shows "Company renamed" with the old and new name. Proposals and contracts already made keep
+the name they were made with. From the server: `php desk.php rename sponsor|expo <id> "<new name>" [--by "Name"] [--dry-run]`.
+
+## Access per person (built 2026-12-09, BUILD 2026-12-09.4)
+
+Matthew, 9 Dec: everyone signs in once on the Peak home screen with their own desk code; Member emails & texts and Posts open from the
+home tiles through the handoff, no second code; in those two apps nobody but Matthew ever sees Surge, Sixfold or Traverse: Peak only.
+Each person's access is a setting beside their code in `peak-desk-data/accounts.json`, set from the server (never a code printed):
+
+- `php desk.php setapps "Name" qr,numbers,emails:view|full,posts:view|full|draft` (or `none`): the home tiles. QR codes and Peak numbers
+  have no level (on the list = full). Member emails & texts: `view` = viewer on the Peak workspace, `full` = editor on Peak (automations,
+  newsletters, the Peak list and its suppressions; never Peak's settings, approving or the send switch, never another workspace). Posts:
+  `view` = viewer, `full` = the Peak client's own approver (role client, as Jen is Sixfold's: writes, approves, posting days), `draft` =
+  drafter (writes and edits Peak drafts that wait for an approver; never approves, removes or changes the posting days). A plain `emails`
+  or `posts` (5 Dec) is view. The level rides in the signed handoff (`level`; still v 1, 60 seconds, once, scope peak; a view handoff
+  still says role viewer); each app maps it to its own Peak-only role and refuses anything else (Outbox `oaHandoffTake`, Posts
+  `pcHandoffTake`; a Posts handoff session whose clients are not exactly Peak is signed out). Handoff sessions have no J.A.R.V.I.S. chat
+  in Posts (no account there for it to act as). Matthew's own tiles keep linking to the apps' own sign-ins; every other admin (Claude
+  Check) gets the handoff, Claude Check always view (it only looks). Each handoff is a line in `home-go.log` with its level.
+- `php desk.php setdesk "Name" leads=all|mine props=all|credited|own` (desk-qr.php `deskSee`): `leads=all` = Leads' Mine / Everyone
+  switch, as Matthew has it (every card, who reached whom, how many). `props=all` = every proposal, deal, contract and expo quote, read
+  only (status, where it is, payments); `props=credited` = besides their own, the proposals credited to them (desk-deals.php `dlCredit`:
+  the name set on the proposal, else who booked the company's latest tour). Changing a proposal stays with its maker, Matthew and
+  PEAK_LEADS (prAll), making one with prMakes; both are checked on the server for every deal and contract action.
+- `php desk.php removeaccount "Name" [--go]`: someone who left. The code stops working and their sign-ins end; their cards keep them as
+  owner, their touches, tours and proposals stay (the record). Without `--go` it only says what it would do and how many cards they own.
+- Hiring: `HR_PEOPLE` in desk-hiring.php (Matthew, Brandon, Cai, Bria, Lance), or `hiring.people` in desk-settings.json.
+- The expo account's proposals are the Expo leads' quotes (Quote sent, an amount and what for), on Expo leads and golf courses alike. It
+  makes no sponsor proposal and gets no sponsor data (prMakes is false for role expo; this overturns 8 Dec .3, Nneka's sponsor proposals).
+
+Set live on 9 Dec (Matthew's list):
+
+| Person | Desk | Leads | Proposals | Hiring | QR | Numbers | Emails | Posts |
+|---|---|---|---|---|---|---|---|---|
+| Matthew Sharpe (admin) | all | Everyone | all, makes | yes | full | full | own sign-in | own sign-in |
+| Scott Wilson (seller) | seller | Everyone | all, makes, early send | no | full | full | view | view |
+| Brandon Long (seller) | seller | Everyone | all, makes, early send | yes | full | full | view | view |
+| Nneka (expo) | Expo leads + Golf | own | expo and golf quotes only | no | full | full | full | none |
+| Tyler (apps) | none | - | - | - | full | full | view | view |
+| Cammie (apps) | none | - | - | - | full | full (kept, Matthew 9 Dec) | full | full |
+| Bria (seller) | seller | own | all, read only | yes | full | full | none | draft (Peak drafts; Cammie or Matthew approves; Matthew 9 Dec) |
+| Lance (seller) | seller | own | all, read only | yes | full | full | none | none |
+| Cai Silva (seller) | seller | own | own + credited to her, read only | yes | none | none | none | none |
+| Claire (seller) | unchanged | own | own | no | none | none | none | none |
+| Claude Check (admin) | looks at all | Everyone | all, read only | no | full (looks) | full | view | view |
+| Chris Hale | account removed 9 Dec (code and sign-ins ended; cards kept) | | | | | | | |
 
 ## Sponsor deals: build, sign, pay (built 2026-11-30)
 

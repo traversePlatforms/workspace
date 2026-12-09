@@ -17,7 +17,9 @@
 declare(strict_types=1);
 /* 8 Dec 2026 (Matthew: "Make scotts like brandon and not like mine ... scott and brandons should be the same"): Peak's leads, who get
    Brandon's access by name everywhere on the desk: every proposal (PR_ALL), Send to sign while it is off (CT_EARLY), the home screen's
-   contracts tile (HOME_CONTRACTS_FOR), Hiring (HR_PEOPLE) and making proposals. Matthew alone has everything (he is the owner, not in here). */
+   contracts tile (HOME_CONTRACTS_FOR), Hiring (HR_PEOPLE) and making proposals. Matthew alone has everything (he is the owner, not in here).
+   9 Dec 2026 (Matthew): Hiring is no longer by this list (Scott is off it, Brandon stays: desk-hiring.php HR_PEOPLE); Leads' Everyone
+   switch is a per-person setting (php desk.php setdesk ... leads=all), given to both. */
 if (!defined('PEAK_LEADS')) define('PEAK_LEADS', ['Brandon Long', 'Scott Wilson']);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }   /* 18 Nov: a code file, never opened on its own */
 date_default_timezone_set('America/Denver');   /* Colorado time: "today" and "this week" are Peak's */
@@ -49,7 +51,7 @@ function W(string $w): array {
         'sponsor' => ['log' => 'events.log', 'stages' => SP_STAGES, 'legacy' => SP_LEGACY, 'field' => 'status',
             'T' => ['stage' => 'status', 'note' => 'note', 'notedel' => 'notedel', 'next' => 'next', 'contact' => 'contact', 'add' => 'lead', 'del' => 'leaddel', 'back' => 'leadback',
                 'touch' => 'touch', 'touchdel' => 'touchdel', 'owner' => 'owner', 'tour' => 'tour', 'tourdel' => 'tourdel', 'tourout' => 'tourout', 'tourmove' => 'tourmove',
-                'dnc' => 'dnc', 'templates' => 'templates', 'contactedit' => 'contactedit', 'contactdel' => 'contactdel', 'tourmail' => 'tourmail', 'dmail' => 'dmail', 'dmailres' => 'dmailres', 'tourrsvp' => 'tourrsvp'],
+                'dnc' => 'dnc', 'templates' => 'templates', 'contactedit' => 'contactedit', 'contactdel' => 'contactdel', 'tourmail' => 'tourmail', 'dmail' => 'dmail', 'dmailres' => 'dmailres', 'tourrsvp' => 'tourrsvp', 'rename' => 'rename'],
             /* the order a deal moves in; Not now and Lost sit outside it */
             'path' => ['new', 'called', 'voicemail', 'emailed', 'texted', 'meeting', 'proposal', 'signed'], 'reach' => 5,
             'byMethod' => ['call' => 'called', 'voicemail' => 'voicemail', 'email' => 'emailed', 'text' => 'texted', 'inperson' => 'called', 'linkedin' => 'emailed', 'other' => 'called'],
@@ -57,7 +59,7 @@ function W(string $w): array {
         'expo' => ['log' => 'expo-events.log', 'stages' => XP_STAGES, 'legacy' => XP_LEGACY, 'field' => 'stage',
             'T' => ['stage' => 'xstage', 'note' => 'xnote', 'notedel' => 'xnotedel', 'next' => 'xnext', 'contact' => 'xcontact', 'add' => 'xlead', 'del' => 'xdel', 'back' => 'xback',
                 'touch' => 'xtouch', 'touchdel' => 'xtouchdel', 'owner' => 'xowner', 'tour' => 'xtour', 'tourdel' => 'xtourdel', 'tourout' => 'xtourout', 'tourmove' => 'xtourmove',
-                'dnc' => 'xdnc', 'templates' => 'xtemplates', 'contactedit' => 'xcontactedit', 'contactdel' => 'xcontactdel', 'tourmail' => 'xtourmail', 'dmail' => 'xdmail', 'dmailres' => 'xdmailres', 'tourrsvp' => 'xtourrsvp', 'golfmove' => 'xgolfmove'],   /* 9 Dec: a golf course moved into the Expo leads (GOLF_LIST below) */
+                'dnc' => 'xdnc', 'templates' => 'xtemplates', 'contactedit' => 'xcontactedit', 'contactdel' => 'xcontactdel', 'tourmail' => 'xtourmail', 'dmail' => 'xdmail', 'dmailres' => 'xdmailres', 'tourrsvp' => 'xtourrsvp', 'golfmove' => 'xgolfmove', 'rename' => 'xrename'],   /* 9 Dec: a golf course moved into the Expo leads (GOLF_LIST below) */
             'path' => ['new', 'contacted', 'tour', 'quote', 'booked'], 'reach' => 2,
             'byMethod' => array_fill_keys(array_keys(METHODS), 'contacted'),
             'tourSt' => 'tour', 'propSt' => 'quote', 'winSt' => 'booked', 'done' => ['booked', 'lost']],
@@ -264,6 +266,14 @@ function apply(array &$M, string $w, array $r): void {
         case 'next': if (!$has) return; $n = $r['next'] ?? null; $M['recs'][$id]['next'] = is_array($n) ? ['date' => (string) ($n['date'] ?? ''), 'what' => (string) ($n['what'] ?? ''), 'by' => $by, 'at' => $at] : null; $dirty($id); return;
         case 'contact': if (!$has || !is_array($r['contact'] ?? null)) return; $M['recs'][$id]['added'][] = $r['contact'] + ['by' => $by, 'at' => $at]; $dirty($id); return;
         /* 9 Dec 2026: a golf course (list 'golf', Nneka's Golf courses tab) becomes an Expo lead: off the golf list, its touches, notes and stage kept */
+        /* 9 Dec 2026 (Matthew: the desk had no way to rename a company card; contactedit renames a person only): the card's name, the old
+           and new name kept in the card's history (cedits, do rename). Proposals and contracts already made keep the name they were made with. */
+        case 'rename': {
+            if (!$has) return; $nw = clean($r['name'] ?? '', 100); $old = (string) ($M['recs'][$id]['name'] ?? ''); if ($nw === '' || $nw === $old) return;
+            $M['recs'][$id]['name'] = $nw;
+            $M['recs'][$id]['cedits'][] = ['do' => 'rename', 'at' => $at, 'by' => $by, 'name' => $nw, 'chg' => [['cname', $old, $nw]]];
+            $dirty($id); return;
+        }
         case 'golfmove': if (!$has || ($M['recs'][$id]['list'] ?? '') !== GOLF_LIST) return; $M['recs'][$id]['list'] = ''; $M['recs'][$id]['golfMoved'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
         case 'del': if (!$has) return; $M['recs'][$id]['off'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
         case 'back': if (!$has) return; unset($M['recs'][$id]['off']); $dirty($id); return;

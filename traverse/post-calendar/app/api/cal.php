@@ -30,14 +30,14 @@ if ($action === 'handoff') {
             . '<p><a href="https://traverseplatforms.com/peak-desk-28d38d/home/">Back to the Peak home screen</a></p></body>'; exit;
     };
     if (!$isPost) $page(405, 'Open this from the Peak home screen.');
-    $name = pcHandoffTake((string) ($_POST['h'] ?? ''));
-    if ($name === null || !isset(pcState()['clients'][PC_HANDOFF_CLIENT])) $page(403, 'This link has run out or was already used. Go back to the Peak home screen and tap Posts again.');
-    $now = time(); $tok = bin2hex(random_bytes(24));
-    pcJedit('sessions.json', function (&$ses) use ($now, $tok, $name) {
-        foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 365 * 86400 || (($s['role'] ?? '') === 'viewer' && !empty($s['handoff']) && ($s['at'] ?? 0) < $now - PC_HANDOFF_HOURS * 3600)) unset($ses[$k]);
-        $ses[hash('sha256', $tok)] = ['name' => $name, 'role' => 'viewer', 'clients' => [PC_HANDOFF_CLIENT], 'at' => $now, 'handoff' => 'peak-home']; }, 0600);
+    $got = pcHandoffTake((string) ($_POST['h'] ?? ''));   /* 2026-12-09: [name, viewer|client|drafter], always the Peak client only */
+    if ($got === null || !isset(pcState()['clients'][PC_HANDOFF_CLIENT])) $page(403, 'This link has run out or was already used. Go back to the Peak home screen and tap Posts again.');
+    [$name, $hrole] = $got; $now = time(); $tok = bin2hex(random_bytes(24));
+    pcJedit('sessions.json', function (&$ses) use ($now, $tok, $name, $hrole) {
+        foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 365 * 86400 || (!empty($s['handoff']) && ($s['at'] ?? 0) < $now - PC_HANDOFF_HOURS * 3600)) unset($ses[$k]);
+        $ses[hash('sha256', $tok)] = ['name' => $name, 'role' => $hrole, 'clients' => [PC_HANDOFF_CLIENT], 'at' => $now, 'handoff' => 'peak-home']; }, 0600);
     setcookie('postcal', $tok, ['expires' => $now + PC_HANDOFF_HOURS * 3600, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
-    pcEvent(['t' => 'signin', 'by' => $name, 'what' => 'view only, from the Peak home screen']);
+    pcEvent(['t' => 'signin', 'by' => $name, 'what' => ['viewer' => 'view only', 'client' => 'Peak approver', 'drafter' => 'Peak drafts'][$hrole] . ', from the Peak home screen']);
     header('Cache-Control: no-store'); header('Location: ' . $cookiePath . '?from=peak', true, 303); exit;   /* ?from=peak: the page shows its Peak home link (5 Dec 2026) */
 }
 $body = $isPost && !$multipart ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : ($multipart ? $_POST : []);
@@ -72,11 +72,13 @@ if (isset($me['acct'])) {   /* sessions since 2026-11-16 point at their account:
     $me = ['name' => (string) $a['name'], 'role' => (string) $a['role'], 'clients' => $a['clients'] ?? null] + $me;
 }
 $ROLE = (string) ($me['role'] ?? ''); if (!in_array($ROLE, PC_ROLES, true)) fail('Signed out.', 401);
-/* a handoff viewer session (2026-12-05 night) lasts PC_HANDOFF_HOURS from the tap on the Peak home screen, then the tile is tapped again */
-if ($ROLE === 'viewer' && !empty($me['handoff']) && (int) ($me['at'] ?? 0) < time() - PC_HANDOFF_HOURS * 3600) { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); fail('Signed out.', 401); }
-$ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client'; $VIEWER = $ROLE === 'viewer';
-$SCOPE = $ROLE === 'client' || $VIEWER ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client or viewer sign-in with none sees nothing */
-$MEVIEW = ['name' => $ME, 'role' => $ROLE] + ($SCOPE !== null ? ['clients' => $SCOPE] : []);
+/* a handoff session (2026-12-05 night; 2026-12-09 any level) lasts PC_HANDOFF_HOURS from the tap on the Peak home screen, then the tile is tapped
+   again; it is never more than viewer, client or drafter on the Peak client */
+$HANDOFF = !empty($me['handoff']);
+if ($HANDOFF && (!in_array($ROLE, PC_HANDOFF_LEVELS, true) || (array) ($me['clients'] ?? []) !== [PC_HANDOFF_CLIENT] || (int) ($me['at'] ?? 0) < time() - PC_HANDOFF_HOURS * 3600)) { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); fail('Signed out.', 401); }
+$ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client'; $VIEWER = $ROLE === 'viewer'; $DRAFTER = $ROLE === 'drafter';
+$SCOPE = in_array($ROLE, PC_SCOPED, true) ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client, viewer or drafter sign-in with none sees nothing */
+$MEVIEW = ['name' => $ME, 'role' => $ROLE] + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []);
 if ($action === 'signout') { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); setcookie('postcal', '', ['expires' => 1, 'path' => $cookiePath]); out(['ok' => true]); }
 function needAdmin(): void { global $ADMIN; if (!$ADMIN) fail('Only Matthew\'s sign-in can do that.', 403); }
 function needApprover(): void { global $APPROVER; if (!$APPROVER) fail('Only an approver\'s sign-in can do that. This one adds drafts and answers change requests.', 403); }
@@ -97,6 +99,7 @@ if ($action === 'me') out(['ok' => true] + $MEVIEW);
    change only what that account may change (jv-tools/jv.php posts act). */
 if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     if ($VIEWER) fail('This sign-in is view only.', 403);   /* the chat makes changes, so a viewer has none (2026-12-05) */
+    if ($HANDOFF || $DRAFTER) fail('The chat is for the post calendar’s own sign-ins. Ask Matthew.', 403);   /* 2026-12-09: a Peak home sign-in has no account here for J.A.R.V.I.S. to act as */
     $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('JV_LIB') : '';
     $libDir = dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php'));
     require_once ($e !== '' ? $e : (is_file($libDir . '/jv-lib.php') ? $libDir . '/jv-lib.php' : dirname(__DIR__, 4) . '/shared/jv-chat/jv-lib.php'));
@@ -418,6 +421,7 @@ switch ($action) {
        A client sign-in may change only the default days and times of its own client: never the name, Page, Instagram, connection or token,
        never archive, never add a client. Anything else in what it sends is refused, not ignored, so nothing looks saved that was not. ---- */
     case 'client': {
+        if ($DRAFTER) fail('Only an approver\'s sign-in can change the posting days. This one writes drafts.', 403);   /* 2026-12-09 */
         if ($SCOPE !== null) {
             if ($id === '') fail('Only Matthew\'s sign-in can add a client.', 403);
             needClient(pcState(), $id);

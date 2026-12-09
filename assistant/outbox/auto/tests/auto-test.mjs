@@ -620,6 +620,25 @@ try {
     const f1 = files(); no = await allRefused(hc);
     ok(!no.length && files() === f1, 'the handoff viewer: every change is 403, nothing on disk changed' + (no.length ? ' NOT: ' + no.join(', ') : ''));
     ok(!fs.readFileSync(path.join(DATA, 'users.json'), 'utf8').includes('Tyler Test'), 'no user record is made for it (the session carries the viewer role)');
+    /* 9 Dec 2026 (Matthew: Nneka and Cammie "full" in Member emails, the rest view; nobody but Matthew sees another company): the handoff's
+       level. view = viewer (as above), full = editor on Peak and nothing else; any other level, or a role that doesn't match it, opens nothing */
+    { const lv = (level, over = {}) => { const o = { level, ...over }; if (level !== 'view' && !('role' in over)) o.role = undefined; return tok(o); };
+      const bad2 = []; for (const [what, h] of [['level owner', lv('owner')], ['level draft (Posts only)', lv('draft')], ['level approve', lv('approve')], ['level full + role viewer', lv('full', { role: 'viewer' })], ['level full + role owner', lv('full', { role: 'owner' })], ['level view + role editor', lv('view', { role: 'editor' })], ['level full, scope demo', lv('full', { scope: 'demo' })]]) {
+        const x = await hand(h); if (x.status !== 403 || x.cookie) bad2.push(what + ' ' + x.status); }
+      ok(!bad2.length, 'a handoff level the app doesn\'t know, or a role beside it that doesn\'t match, opens nothing (403): owner, draft, approve, full+viewer, full+owner, view+editor, full on demo' + (bad2.length ? ' NOT: ' + bad2.join(', ') : ''));
+      const gv = await hand(lv('view', { name: 'View Level' })), vc = gv.cookie, vm = (await call('me', null, {}, vc)).j;
+      ok(gv.status === 303 && vm.workspaces.length === 1 && vm.workspaces[0].role === 'viewer', 'level view: viewer on Peak, as before');
+      const gf = await hand(lv('full', { name: 'Nneka Test' })), fc = gf.cookie, fm = (await call('me', null, {}, fc)).j;
+      ok(gf.status === 303 && fm.ok && fm.me.name === 'Nneka Test' && !fm.me.super && fm.workspaces.length === 1 && fm.workspaces[0].id === 'peak' && fm.workspaces[0].role === 'editor', 'level full: editor on Peak, no other workspace');
+      ok((await call('state', null, { w: 'demo' }, fc)).status === 404 && (await call('state', null, { w: 'traverse' }, fc)).status === 404, 'level full: every other workspace is still 404');
+      const fs1 = (await call('state', null, { w: 'peak' }, fc)).j;
+      ok(fs1.ok && fs1.me.role === 'editor' && fs1.me.can.edit === true && fs1.me.can.approve === false && fs1.me.can.settings === false && fs1.me.can.sendswitch === false, 'level full on Peak: can edit, never approve, settings or the send switch');
+      const cr = await call('create', { w: 'peak', template: 'win-back', name: 'Expo league welcome (test)' }, {}, fc);
+      ok(cr.j.ok && !!cr.j.id, 'level full: adds an automation on Peak (Nneka: automations for expos and leagues)');
+      const fz = files(); const refused = []; for (const [a, b] of [['settings', { settings: { name: 'x' } }], ['sendswitch', { on: true }], ['wson', { on: false }], ['state-to', { a: cr.j.id, to: 'Approved' }], ['tick', {}]]) { const x = await call(a, { w: 'peak', ...b }, {}, fc); if (x.status !== 403 && !(a === 'state-to' && x.status === 409)) refused.push(a + ' ' + x.status); }
+      ok(!refused.length && files() === fz, 'level full: the Peak settings, the switches, approving and the daily run stay refused' + (refused.length ? ' NOT: ' + refused.join(', ') : ''));
+      ok((await call('remove', { w: 'peak', a: cr.j.id }, {}, fc)).j.ok, 'and it can take its own draft away again');
+      ok(!fs.readFileSync(path.join(DATA, 'users.json'), 'utf8').includes('Nneka Test'), 'no user record for a full handoff either'); }
     { const sf = path.join(DATA, 'sessions.json'), S = JSON.parse(fs.readFileSync(sf, 'utf8')); for (const k of Object.keys(S)) if (S[k].handoff) S[k].at = now() - 13 * 3600; fs.writeFileSync(sf, JSON.stringify(S));
       ok((await call('state', null, { w: 'peak' }, hc)).status === 401, 'a handoff session ends 12 hours after the tap'); }
     fs.rmSync(path.join(R, 'peak-handoff', 'handoff.key')); ok((await hand(tok())).status === 403, 'no key on the server: no handoff works');

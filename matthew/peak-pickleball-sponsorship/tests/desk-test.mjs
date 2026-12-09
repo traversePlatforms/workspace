@@ -2982,12 +2982,14 @@ try {
     const NKS = client(); await NKS('signin', { code: addAccount('Nneka', 'expo') });
     ok((await BRL('data')).me.propMake === false && (await HOS('data')).me.propMake === false && (await NKS('data')).me.propMake === false, 'by default a seller makes none (no tour hosts set yet)');
     ok((await a('bookset', { hosts: { sponsor: { name: 'Host Hana', email: 'hana@host.example' }, expo: { name: 'Nneka Smith', email: 'nneka@host.example' } } })).ok, '(the tour hosts set under Booking links)');
-    ok((await HOS('data')).me.propMake === true && (await NKS('data')).me.propMake === true && !!(await NKS('data')).propSide && (await BRL('data')).me.propMake === false, 'the tour givers make them (Host Hana; "Nneka" is Nneka Smith, the expo host); Bria Like still does not');
+    /* 9 Dec 2026 (Matthew: Nneka's proposals are "for expo and golf cards", never sponsor ones): overturns 8 Dec .3 for the expo account; a
+       tour giver on the expo account makes no sponsor proposal (her quotes: the Golf courses section) */
+    ok((await HOS('data')).me.propMake === true && (await NKS('data')).me.propMake === false && !(await NKS('data')).propSide && (await BRL('data')).me.propMake === false, 'the tour givers make them (Host Hana); Nneka, the expo host, makes no sponsor proposal any more (9 Dec); Bria Like still does not');
     { const opn = await a('add', { world: 'sponsor', name: 'Open Court Cafe', kind: 'Cafe' }); await a('owner', { world: 'sponsor', id: opn.id, owner: '' });
       const rB = await BRL('dealsave', { id: opn.id, ...lineOf }); await a('del', { id: opn.id }); ok(rB._status === 403 && /view only for you/.test(rB.error), 'a seller who makes none: Make a proposal refused on the server (“' + rB.error + '”)'); }
     const CD0 = await cc('data'), XD0 = await ex('data');
     ok(CD0.me.propMake === false && XD0.me.propMake === false && !XD0.propSide && !XD0.sponsor, 'Claude Check makes none (it still sees them all); the expo account none by default, and gets nothing of the sponsors');
-    const AD = await a('data'); ok(Array.isArray(AD.propMakers) && AD.propMakers.some((p) => p.name === 'Test Seller' && p.on) && AD.propMakers.some((p) => p.name === 'Test Expo' && !p.on) && !AD.propMakers.some((p) => p.name === 'Claude Check') && !('propMakers' in (await b('data'))), 'More › Settings lists each person with a switch (Claude Check not among them); a seller gets no list');
+    const AD = await a('data'); ok(Array.isArray(AD.propMakers) && AD.propMakers.some((p) => p.name === 'Test Seller' && p.on) && !AD.propMakers.some((p) => p.name === 'Test Expo') && !AD.propMakers.some((p) => p.name === 'Claude Check') && !('propMakers' in (await b('data'))), 'More › Settings lists each person with a switch (Claude Check and, since 9 Dec, the expo account not among them); a seller gets no list');
     ok((await b('propset', { who: 'Second Seller', on: false }))._status === 403, 'only Matthew changes who makes proposals');
     r = await a('propset', { who: 'Second Seller', on: false }); ok(r.ok && r.propMakers.find((p) => p.name === 'Second Seller').on === false && (await c2('data')).me.propMake === false, 'Matthew turns one seller off');
     { const op = await a('add', { world: 'sponsor', name: 'Open Door Yoga', kind: 'Fitness' }); await a('owner', { world: 'sponsor', id: op.id, owner: '' });
@@ -3010,17 +3012,14 @@ try {
     r = await c2('dealsave', { id: co, did, ...lineOf, depAmt: '400' }); ok(r._status === 403 && /you can see it, not change it/.test(r.error), 'but it is read only for them: “This proposal is Test’s: you can see it, not change it.”');
     { const st = [(await c2('dealmail', { did }))._status, (await c2('dealauto', { did, on: false }))._status, (await c2('ctsend', { did, v: 1, fields: {} }))._status]; ok(st.every((x) => x === 403), 'nothing else on it either (email, the automatic switch, Send to sign): ' + st.join(',')); }
     r = await a('dealsave', { id: co, did, ...lineOf, depAmt: '400' }); ok(r.ok, 'Matthew may change it');
-    /* the expo account, switched on: the sponsor companies' names to pick one, its own proposals only */
+    /* the expo account, switched on (8 Dec .3: sponsor proposals from the expo side). 9 Dec 2026 (Matthew: never sponsor ones): the switch
+       means nothing for it now: no sponsor side, no deal builder */
     r = await a('propset', { who: 'Test Expo', on: true }); let XD = await ex('data');
-    ok(r.ok && XD.me.propMake === true && XD.propSide && XD.propSide.pick.some((p) => p.id === co && p.name === 'Proposal Rights Bakery') && !XD.propSide.recs.some((x) => x.id === co) && !XD.propSide.deals.some((d) => d.did === did) && !XD.sponsor && !!XD.dealConf && Array.isArray(XD.propSide.packages), 'expo on: the companies by name (to pick one), the builder’s settings, nobody else’s proposals or cards');
-    ok(!XD.propSide.pick.some((p) => 'people' in p || 'touches' in p || 'phone' in p), 'the pick list carries names, owners and stages only');
-    r = await ex('dealsave', { id: co, ...lineOf }); ok(r._status === 403 && /owns Proposal Rights Bakery/.test(r.error), 'a company someone owns: theirs to propose on');
     r = await a('add', { world: 'sponsor', name: 'Expo Made Proposal Gym', kind: 'Gym' }); const co2 = r.id; await a('owner', { world: 'sponsor', id: co2, owner: '' });
-    r = await ex('dealsave', { id: co2, ...lineOf }); const dx = r.did; XD = await ex('data');
-    ok(r.ok && !!dx && XD.propSide.deals.some((d) => d.did === dx) && XD.propSide.recs.some((x) => x.id === co2) && !XD.propSide.deals.some((d) => d.did === did), 'an open company: the expo account makes the proposal and sees it (and its card), still not the others');
-    { const rb = await b('dealsave', { id: co2, did: dx, ...lineOf, depAmt: '300' }); ok(!rb.ok && [403, 404].includes(rb._status), 'a seller cannot change the expo account’s proposal'); }
+    const rx = await ex('dealsave', { id: co2, ...lineOf }); const dx = rx.did;
+    ok(XD.me.propMake === false && !XD.propSide && !XD.sponsor && !XD.dealConf && rx._status === 403 && [403, 404].includes((await ex('ctprep', { did }))._status), 'expo switched on in More: still no sponsor proposals (no sponsor side, the builder and contracts 403)');
     await a('bookset', { hosts: { sponsor: { name: '', email: '' }, expo: { name: '', email: '' } } });
-    await a('propset', { who: 'Test Expo', on: false }); XD = await ex('data'); ok(!XD.propSide && XD.me.propMake === false && (await ex('dealsave', { id: co2, ...lineOf }))._status === 403, 'switched off again: no sponsor side, no new proposal');
+    await a('propset', { who: 'Test Expo', on: false });
     for (const dd of [did, dx]) await a('dealdel', { did: dd }).catch(() => {});
     await a('del', { id: co }); await a('del', { id: co2 });
   }
@@ -3221,7 +3220,7 @@ try {
     const TODAY = iso(new Date()), TUE = dayAhead(2, 3);
     setPeople(null);
     let DA = await a('data'), DB = await b('data'), D2 = await c2('data');
-    ok(!('hiring' in DA) && !('hiring' in DB) && !('hiring' in D2), 'the default people (Matthew Sharpe, Brandon Long, Cai Silva): the test admin and sellers get no Hiring data');
+    ok(!('hiring' in DA) && !('hiring' in DB) && !('hiring' in D2), 'the default people (Matthew Sharpe, Brandon Long, Cai Silva; 9 Dec: Bria and Lance on, Scott Wilson off): the test admin and sellers get no Hiring data');
     let refused = 0; for (const x of HACTS) if ((await b(x, { id: 'h0000000000', iid: '0000000000', name: 'X' }))._status === 403) refused++;
     ok(refused === HACTS.length, `and every Hiring action is refused for them (403 on ${refused} of ${HACTS.length})`);
     if (json('accounts.json').codes && Object.values(json('accounts.json').codes).some((x) => x.name === 'Matthew Sharpe')) { const m = await asH('Matthew Sharpe', 'data'); ok(m.code === 0 && !!m.j.hiring && Array.isArray(m.j.hiring.cands), 'Matthew Sharpe (on the default list) gets Hiring'); }
@@ -3823,6 +3822,29 @@ try {
     const MV = await gx('golfmove', { world: 'expo', id: pine.id }), P2 = (await gx('data')).expo.recs.find((r) => r.id === pine.id);
     ok(MV.ok && P2.list === '' && P2.golfMoved && P2.golfMoved.by === 'Golf Expo' && P2.stage === 'contacted' && (P2.touches || []).length === 1 && (P2.notes || []).length === 1 && P2.next.date === today(), 'Move to Expo leads: off the golf list, its call, note, follow-up and stage kept');
     ok((await gx('golfmove', { world: 'expo', id: pine.id }))._status === 409, 'moving it again: already in the Expo leads');
+    /* 9 Dec .5 (Matthew: the desk had no way to rename a company card; Platt Floral is Platte Floral): rename, both lists, admins and the card's owner */
+    {
+      ok((await b('rename', { world: 'expo', id: pine.id, name: 'Testpine Golf Club' }))._status === 403 && (await gr('rename', { world: 'expo', id: pine.id, name: 'Testpine Golf Club' }))._status === 403
+        && (await cc('rename', { world: 'expo', id: pine.id, name: 'Testpine Golf Club' }))._status === 403, 'rename: a seller who does not own the card, the research account and Claude Check are refused');
+      ok((await gx('rename', { world: 'expo', id: pine.id, name: 'Testcamel Country Club' }))._status === 400 && (await gx('rename', { world: 'expo', id: pine.id, name: '  ' }))._status === 400,
+        'rename: another card’s name or a blank name is refused');
+      const RN = await gx('rename', { world: 'expo', id: pine.id, name: 'Testpine Golf Club' }), RP = (await gx('data')).expo.recs.find((r) => r.id === pine.id), rce = (RP.cedits || []).slice(-1)[0] || {};
+      ok(RN.ok && RN.was === 'Testpine Golf Course' && RP.name === 'Testpine Golf Club' && rce.do === 'rename' && rce.by === 'Golf Expo' && rce.chg[0][0] === 'cname' && rce.chg[0][1] === 'Testpine Golf Course' && rce.chg[0][2] === 'Testpine Golf Club'
+        && (RP.touches || []).length === 1 && (RP.notes || []).length === 1, 'the card’s owner renames it (expo): the new name, the old one in its history, its call and note kept');
+      ok(lines('expo-events.log').slice(-1)[0].includes('"t":"xrename"'), 'an xrename row in the expo log');
+      ok((await gx('rename', { world: 'expo', id: pine.id, name: 'Testpine Golf Club' }))._status === 400, 'the same name again: nothing to change');
+      const SP = (await a('data')).sponsor.recs.find((r) => !r.off && r.name && !r.owner), spWas = SP.name;
+      ok((await b('rename', { world: 'sponsor', id: SP.id, name: spWas + ' Renamed' }))._status === 403, 'rename (sponsor): a seller who does not own it is refused');
+      const ARN = await a('rename', { world: 'sponsor', id: SP.id, name: spWas + ' Renamed' });
+      ok(ARN.ok && (await a('data')).sponsor.recs.find((r) => r.id === SP.id).name === spWas + ' Renamed' && lines('events.log').slice(-1)[0].includes('"t":"rename"'), 'an admin renames a sponsor card (a rename row)');
+      const dr = JSON.parse(php(['rename', 'sponsor', SP.id, spWas, '--by', 'Test Admin', '--dry-run'])), n0 = lines('events.log').length;
+      ok(dr.ok && dr.dry && dr.was === spWas + ' Renamed' && lines('events.log').length === n0, 'php desk.php rename --dry-run: what it would do, nothing written');
+      const cl = JSON.parse(php(['rename', 'sponsor', SP.id, spWas, '--by', 'Test Admin'])); php(['rebuild']);
+      const SP2 = (await a('data')).sponsor.recs.find((r) => r.id === SP.id), sce = (SP2.cedits || []).filter((c) => c.do === 'rename');
+      ok(cl.ok && SP2.name === spWas && sce.length === 2 && sce[1].by === 'Test Admin' && sce[1].chg[0][1] === spWas + ' Renamed', 'php desk.php rename puts the name back, both renames in its history, and it survives a rebuild from the log');
+      let dup = ''; try { php(['rename', 'sponsor', SP.id, (await a('data')).sponsor.recs.find((r) => r.id !== SP.id && r.name).name]); } catch (e) { dup = String(e.stdout || ''); }
+      ok(/Another card is already called that/.test(dup), 'php desk.php rename: another card’s name is refused');
+    }
     const HA = await gx('add', { world: 'expo', list: 'golf', name: 'Testhand Golf Links', town: 'Monument', access: 'semi-private', phone: '(719) 555-0103', crole: 'General line' });
     const H = HA.ok && (await gx('data')).expo.recs.find((r) => r.id === HA.id);
     ok(H && H.list === 'golf' && H.access === 'semi-private' && H.town === 'Monument' && H.cat === 'Golf courses', 'a golf course added by hand from the tab lands on the golf list');
@@ -3830,6 +3852,16 @@ try {
     const pm = execFileSync('php', ['-r', `require getenv('DESK_PEAK_MAIL_LIB'); $R = pmDeskRecs('expo', true); $o = []; foreach ([${JSON.stringify(pine.id)}, ${JSON.stringify(camel.id)}, ${JSON.stringify(HA.id)}] as $i) $o[] = pmCompanySkip('expo', $R[$i], [], time()); echo json_encode($o);`],
       { env: { ...env, PEAK_DESK_DATA: LD, PEAK_DESK_STORE: join(WEB, 'api/desk-store.php') }, encoding: 'utf8' });
     ok(pm.trim() === '["golf","golf","golf"]', 'the email sender’s expo blast leaves out every golf course, the moved one too (' + pm.trim() + ')');
+    /* 9 Dec 2026 (Matthew: Nneka "may see AND make proposals for expo and golf cards", never sponsor ones): on the expo side a proposal is
+       the quote (Quote sent: an amount and what for); the expo account makes one on a golf course and on an Expo lead, sees them, and the
+       sponsor deal builder stays shut to it */
+    { const q1 = await gx('stage', { world: 'expo', id: camel.id, stage: 'quote', amount: '1800', note: 'Simulator night for 40' });
+      const q2 = await gx('stage', { world: 'expo', id: pine.id, stage: 'quote', amount: '2500', note: 'Golf expo, two days' });
+      const XQ = (await gx('data')).expo.recs, cq = XQ.find((r) => r.id === camel.id), pq = XQ.find((r) => r.id === pine.id);
+      ok(q1.ok && q2.ok && cq.stage === 'quote' && cq.list === 'golf' && cq.quote && cq.quote.amount === 1800 && /Simulator/.test(cq.quote.note) && pq.stage === 'quote' && pq.quote.amount === 2500, 'the expo account makes a quote (its proposal) on a golf course and on an Expo lead, and sees both');
+      ok(!('quote' in ((await c2('data')).expo.recs.find((r) => r.id === camel.id) || {})), 'a seller with no hand in the golf course does not see its quote');
+      const dz = await gx('dealsave', { id: (AD.sponsor.recs[0] || {}).id, cu: [{ name: 'x', amount: 1, per: 'month' }], months: 6, plan: 'monthly', start: '2027-02-01' });
+      ok(dz._status === 403 && (await gx('data')).me.propMake === false && !(await gx('data')).propSide, 'and no sponsor proposal: the deal builder answers 403, no sponsor side in its data'); }
     ok((await gx('del', { world: 'expo', id: H.id })).ok, 'the hand-added one removed again (tidy)');
   } catch (e) { failN++; console.log('  FAIL Golf courses threw: ' + e.stack); }
   writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 2 }));   /* open again for the screens, whatever happened above */
@@ -3845,7 +3877,11 @@ try {
     { const SW7 = client(); await SW7('signin', { code: addAccount('Scott Wilson', 'seller') });
       const [mB, mS, dB, dS] = [await bl7('me'), await SW7('me'), await bl7('data'), await SW7('data')]; const strip = (m) => { const x = { ...m }; delete x.name; delete x.folds; return x; };
       ok(JSON.stringify(mB.tiles.map((t) => t.k || t.id || t.app || t.name)) === JSON.stringify(mS.tiles.map((t) => t.k || t.id || t.app || t.name)) && mB.role === mS.role && JSON.stringify(strip(dB.me)) === JSON.stringify(strip(dS.me)) && dS.me.propAll === true && dS.me.propMake === true,
-        'Scott Wilson gets what Brandon gets: the same home tiles, the same desk rights (sees every proposal, makes them)'); }
+        'Scott Wilson gets what Brandon gets: the same home tiles, the same desk rights (sees every proposal, makes them)');
+      /* 9 Dec 2026 (Matthew): "Remove him from the Hiring tab" (Scott); Brandon keeps it. The one place the two differ. */
+      { const f = join(LD, 'desk-settings.json'), j0 = readFileSync(f, 'utf8'), j = JSON.parse(j0); if (j.hiring) delete j.hiring.people; writeFileSync(f, JSON.stringify(j));   /* the default list (HR_PEOPLE), as live */
+        const [hB, hS] = [await bl7('data'), await SW7('data')]; const hx = await SW7('hireadd', { name: 'X Candidate' }); writeFileSync(f, j0);
+        ok(!!hB.hiring && !('hiring' in hS) && hx._status === 403, 'Hiring by default: Brandon yes, Scott Wilson no (9 Dec): no Hiring data, hireadd 403'); } }
     const N7 = addAccount('Nneka Seven', 'expo'), n7 = client(); await n7('signin', { code: N7 });
     globalThis.__S7 = { S7, M7, BL7 };
     let D7 = await s7('data');
@@ -3873,7 +3909,11 @@ try {
       ok(t7 && t7.n && t7.n.mine === true && t7.n.due >= 1 && tb && tb.n.due === 0 && to && to.n.due === 0, 'the Peak home tile counts your own follow-ups: Seven ' + (t7 && t7.n && t7.n.due) + ', Brandon 0, another seller 0'); }
     /* Leads: everyone gets all the cards the desk needs (To contact, Hot, duplicates), the page shows your own; the Everyone switch is Matthew's alone */
     { const DM = await m7('data'), DB = await bl7('data'), DS = await s7('data');
-      ok(DM.me.leadsAll === true && DB.me.leadsAll === false && DS.me.leadsAll === false, 'Mine / Everyone on Leads: Matthew only (not Brandon, not a seller)'); }
+      ok(DM.me.leadsAll === true && DB.me.leadsAll === false && DS.me.leadsAll === false, 'Mine / Everyone on Leads: Matthew only by default (not Brandon, not a seller)');
+      /* 9 Dec 2026 (Matthew: Scott and Brandon get "full view of the Leads/pipeline", like his Mine / Everyone): a per-person setting,
+         overturning 7 Dec's "Brandon keeps Leads mine-only" */
+      ok(/leads mine -> all/.test(php(['setdesk', 'Brandon Long', 'leads=all'])) && (await bl7('data')).me.leadsAll === true && (await s7('data')).me.leadsAll === false, 'setdesk "Brandon Long" leads=all: Brandon gets the Everyone switch (9 Dec); another seller still not');
+      ok(/Not known/.test((() => { try { php(['setdesk', 'Brandon Long', 'leads=everyone']); return ''; } catch (e) { return String(e.stderr); } })()) && /No account/.test((() => { try { php(['setdesk', 'Nobody Here', 'leads=all']); return ''; } catch (e) { return String(e.stderr); } })()), 'setdesk refuses a value it doesn’t know, and a name with no account'); }
     /* proposals private (Matthew: Matthew and Brandon see all; Nneka the expo quotes; a seller only where they have a hand) */
     { const D0 = await s7('data'), PK = D0.sponsor.packages[0];
       const body = { id: P3.id, pk: [{ k: PK.k, qty: 1, price: PK.price }], ad: [], cu: [], months: 12, plan: 'monthly', start: later(10), to: 'Pat', note: '' };
@@ -3887,7 +3927,25 @@ try {
       const y = await bl7('dealsave', { ...body, did, note: 'Brandon looked' }); ok(y.ok, 'Brandon may work it (sees all)');
       const PJ = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Other Seven', 'data'], { env, input: '{}', encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 }));
       ok(PJ.ok && !dOf(PJ), 'J.A.R.V.I.S. as a seller follows the same rule');
-      ok((await o7('touch', { world: 'sponsor', id: P4.id, m: 'call', out: 'talked', fu: later(3) })).ok && (await o7('dealsave', { ...body, id: P4.id })).ok && !dOf(await o7('data')), 'their own proposal they see; Seven’s still not'); }
+      ok((await o7('touch', { world: 'sponsor', id: P4.id, m: 'call', out: 'talked', fu: later(3) })).ok && (await o7('dealsave', { ...body, id: P4.id })).ok && !dOf(await o7('data')), 'their own proposal they see; Seven’s still not');
+      /* 9 Dec 2026 (Matthew: Bria and Lance see "ALL proposals read only (status, where each one is, payments), cannot make or change any";
+         Cai sees "the proposals credited to her") */
+      { const BA = client(); await BA('signin', { code: addAccount('Bria Seven', 'seller') }); const CA = client(); await CA('signin', { code: addAccount('Cai Seven', 'seller') });
+        ok(!dOf(await BA('data')) && (await BA('data')).me.propSeeAll === false, 'before the setting: no hand, no proposal');
+        ok(/proposals own -> all/.test(php(['setdesk', 'Bria Seven', 'props=all'])), 'setdesk "Bria Seven" props=all');
+        const BD = await BA('data'); ok(dOf(BD) && BD.me.propSeeAll === true && BD.me.propAll === false && BD.me.propMake === false && (BD.sponsor.proposals || []).length >= 1, 'she sees every proposal (Seven’s too), with where it is; she is not one who changes or makes them');
+        const st = []; for (const [ac, bd] of [['dealsave', { ...body, did }], ['dealsave', { ...body, id: P4.id, did: '' }], ['dealmail', { did }], ['dealpaid', { did, amount: '100', how: 'card', day: today() }], ['dealdel', { did }], ['ctsend', { did, v: 1, fields: {} }], ['ctdealpost', { did, what: 'welcome' }], ['dealauto', { did, on: true }]]) st.push((await BA(ac, bd))._status);
+        ok(st.every((x) => x === 403), 'every change refused for her on the server (403: edit, a new one, email, payment, remove, send to sign, welcome, automatic): ' + st.join(','));
+        { const k1 = await BA('dealpaycheck', { did, part: 'dep' }), k2 = await BA('ctprep', { did }); ok(k1._status !== 403 && !/No such proposal/.test(k1.error || '') && k2._status !== 403 && !/No such proposal/.test(k2.error || ''), 'looking is fine: is it paid (' + (k1.error || 'ok') + '), the agreement’s text'); }
+        const PJB = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Bria Seven', 'data'], { env, input: '{}', encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })); ok(PJB.ok && dOf(PJB), 'J.A.R.V.I.S. as her sees the same');
+        ok(!dOf(await CA('data')), 'Cai Seven (no hand, nothing credited): not hers to see');
+        php(['setdesk', 'Cai Seven', 'props=credited']); ok(!dOf(await CA('data')), 'props=credited, nothing credited to her yet: still not');
+        const DF = join(LD, 'deals', 'deals.json'), DJ = JSON.parse(readFileSync(DF, 'utf8')); DJ.deals[did].credit = { name: 'Cai Seven' }; writeFileSync(DF, JSON.stringify(DJ));
+        const CD = await CA('data'), cd = (CD.sponsor.deals || []).find((d) => d.did === did);
+        ok(!!cd && cd.credit === 'Cai Seven' && CD.me.propMake === false && !dOf(await o7('data')), 'credited to her (dlCredit): Cai sees it, read only; another seller still does not');
+        ok((await CA('dealsave', { ...body, did }))._status === 403 && (await CA('dealdel', { did }))._status === 403, 'and she changes nothing on it');
+        delete DJ.deals[did].credit; writeFileSync(DF, JSON.stringify(DJ)); ok(!dOf(await CA('data')), 'credit gone: gone from her view again');
+        php(['setdesk', 'Bria Seven', 'props=own']); ok(!dOf(await BA('data')), 'props=own: back to her own'); } }
     { const DX = await n7('data'), XR = DX.expo.recs.filter((r) => !r.owner && r.stage === 'new').slice(-1)[0];
       ok((await a('stage', { world: 'expo', id: XR.id, stage: 'quote', amount: 4200, note: 'Hall' })).ok, 'an admin sends an expo quote');
       const qn = (await n7('data')).expo.recs.find((r) => r.id === XR.id), qo = (await o7('data')).expo.recs.find((r) => r.id === XR.id), qm = (await m7('data')).expo.recs.find((r) => r.id === XR.id);
@@ -3973,7 +4031,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-09.3' && old !== pg, 'the build stamp is 2026-12-09.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-09.5' && old !== pg, 'the build stamp is 2026-12-09.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -6078,6 +6136,17 @@ try {
     const rsw = client(); await rsw('signin', { code: addAccount('Role Swap Seller', 'seller') });
     ok((await rsw('data')).ok && /-> apps/.test(php(['setrole', 'Role Swap Seller', 'apps'])) && (await rsw('data'))._status === 403 && /-> seller/.test(php(['setrole', 'Role Swap Seller', 'seller'])) && (await rsw('data')).ok, 'setrole to apps takes the desk away at once; back to seller gives it back');
     ok((await hs('data')).ok && (await tiles(hs))[0].k === 'desk' && (await ha('data')).ok && (await hx('data')).ok, 'an existing seller, the admin and an expo account still have the desk and its tile');
+    /* 9 Dec 2026 (Matthew: Chris Hale "no longer with Peak"): removeaccount ends the code and the sign-ins; the cards and history stay */
+    { const LC = addAccount('Leaving Seller', 'seller'), lv = client(); await lv('signin', { code: LC });
+      const ad = await lv('add', { world: 'sponsor', name: 'Leaver Owned Bakery', kind: 'Bakery' }); await lv('touch', { world: 'sponsor', id: ad.id, m: 'call', out: 'talked', note: 'hello' });
+      const dry = php(['removeaccount', 'Leaving Seller']);
+      ok(/^Would remove Leaving Seller: 1 code, 1 sign-in ended; owns 1 sponsor and 0 expo cards/.test(dry) && (await lv('data')).ok, 'removeaccount without --go: says what it would do, changes nothing (' + dry.trim() + ')');
+      const go = php(['removeaccount', 'Leaving Seller', '--go']), lv2 = client();
+      ok(/^Removed Leaving Seller: 1 code, 1 sign-in ended; owns 1 sponsor/.test(go) && (await lv('data'))._status === 401 && (await lv2('signin', { code: LC }))._status === 401, 'removeaccount --go: the sign-in ends at once and the code stops working');
+      const R = (await a('data')).sponsor.recs.find((r) => r.id === ad.id);
+      ok(R && R.owner === 'Leaving Seller' && (R.touches || []).some((t) => t.by === 'Leaving Seller') && !(await a('data')).sponsor.owners.includes('Leaving Seller'), 'the card keeps them as owner and their call stays; they are off the owner list');
+      ok(/Not Matthew/.test((() => { try { php(['removeaccount', 'Matthew Sharpe', '--go']); return ''; } catch (e) { return String(e.stderr); } })() + (() => { try { php(['removeaccount', 'Nobody At All']); return ''; } catch (e) { return String(e.stderr) === '' ? '' : 'Not Matthew'; } })()), 'never Matthew’s own; a name with no account is refused');
+      await a('del', { id: ad.id }); }
     /* ---- 5 Dec night, view only (Matthew: "remove the coming soon, let them have view and read only access to the post and emails", "I just
        wanna keep it simple"): homeapp on turns the two tiles into normal ones; for the people with them they open the app view only through a
        one-use handoff the desk signs (homego); an admin's tiles open the apps at their own sign-ins; nobody else gets a tile or a handoff ---- */
@@ -6090,7 +6159,7 @@ try {
     const g1 = await ht('homego', { app: 'emails' });
     ok(g1.ok && g1.url === 'https://traverseplatforms.com/outbox-092b0f/auto/api.php?action=handoff' && g1.ttl === 60 && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(g1.h), 'homego emails: a handoff for the automations app');
     { const [p, sig] = g1.h.split('.'), P = JSON.parse(Buffer.from(p, 'base64url').toString()), key = readFileSync(KF, 'utf8').trim(), now = Math.floor(Date.now() / 1000);
-      ok(P.v === 1 && P.app === 'emails' && P.name === 'Tyler Test' && P.role === 'viewer' && P.scope === 'peak' && P.exp - P.iat === 60 && Math.abs(P.iat - now) < 5 && /^[a-f0-9]{32}$/.test(P.n) && Object.keys(P).sort().join() === 'app,exp,iat,n,name,role,scope,v', 'the handoff: the person, the app, viewer on Peak, 60 seconds, a one-use number; nothing else');
+      ok(P.v === 1 && P.app === 'emails' && P.name === 'Tyler Test' && P.role === 'viewer' && P.scope === 'peak' && P.exp - P.iat === 60 && Math.abs(P.iat - now) < 5 && /^[a-f0-9]{32}$/.test(P.n) && Object.keys(P).sort().join() === 'app,exp,iat,level,n,name,role,scope,v' && P.level === 'view', 'the handoff: the person, the app, viewer on Peak, 60 seconds, a one-use number; nothing else');
       ok(crypto.createHmac('sha256', key).update('peak-handoff|' + p).digest('base64url') === sig, 'signed with the key only the server holds');
       ok((statSync(KF).mode & 0o777) === 0o600 && (statSync(dirname(KF)).mode & 0o777) === 0o700 && key.length === 64, 'the key: made on first use, 64 characters, 0600 in a 0700 folder'); }
     const g2 = await ht('homego', { app: 'posts' }); ok(g2.ok && g2.url === 'https://traverseplatforms.com/posts-ab8c57/api/cal.php?action=handoff' && JSON.parse(Buffer.from(g2.h.split('.')[0], 'base64url').toString()).app === 'posts' && g2.h !== g1.h, 'homego posts: a handoff for the post calendar, a new one each time');
@@ -6103,6 +6172,24 @@ try {
     php(['setapps', 'Tyler Test', 'qr,numbers,emails,posts']);
     ok((await ht('data'))._status === 403 && (await ht('inbox'))._status === 403 && !(await tiles(ht)).some((t) => t.k === 'desk'), 'the apps account still has no desk with the apps on (data and Inbox 403, no desk tile)');
     { const L = readFileSync(join(LD, 'home-go.log'), 'utf8'); ok(/"by":"Tyler Test"/.test(L) && /"app":"emails"/.test(L) && !L.includes(g1.h.split('.')[1]), 'each handoff is logged (who, which app, when), never the handoff itself'); }
+    /* ---- 9 Dec 2026 (Matthew: each person's access, "view" or "full", in Member emails & texts and Posts; a "draft" level in Posts to give
+       later; Claude Check admin access to them too, for Peak; Matthew's own tiles unchanged): the level rides in the signed handoff ---- */
+    { const pl = (g) => JSON.parse(Buffer.from(g.h.split('.')[0], 'base64url').toString());
+      const LV = client(); await LV('signin', { code: addAccount('Level Person', 'seller') });
+      ok(/-> qr,numbers,emails:full,posts:draft/.test(php(['setapps', 'Level Person', 'qr,numbers,emails:full,posts:draft'])), 'setapps with levels: emails:full, posts:draft (kept as written)');
+      ok(/Unknown app/.test((() => { try { php(['setapps', 'Level Person', 'emails:draft']); return ''; } catch (e) { return String(e.stderr); } })()) && /Unknown app/.test((() => { try { php(['setapps', 'Level Person', 'posts:owner']); return ''; } catch (e) { return String(e.stderr); } })()) && /Unknown app/.test((() => { try { php(['setapps', 'Level Person', 'qr:full']); return ''; } catch (e) { return String(e.stderr); } })()), 'setapps refuses a level an app doesn’t have: emails:draft, posts:owner, qr:full');
+      const LT = await tiles(LV), le = LT.find((t) => t.k === 'emails'), lp = LT.find((t) => t.k === 'posts');
+      ok(ks(LT) === 'desk,qr,numbers,emails:on,posts:on' && le.go && le.level === 'full' && !le.view && lp.go && lp.level === 'draft' && !lp.view && !('href' in le), 'the tiles carry the level (full, draft), not View only');
+      const e1 = await LV('homego', { app: 'emails' }), p1 = await LV('homego', { app: 'posts' }), E1 = pl(e1), P1 = pl(p1);
+      ok(e1.ok && e1.level === 'full' && E1.level === 'full' && !('role' in E1) && E1.scope === 'peak' && E1.v === 1 && E1.exp - E1.iat === 60 && p1.ok && P1.level === 'draft' && !('role' in P1) && P1.app === 'posts', 'the handoffs: emails level full, posts level draft, no role beside them, still v 1, Peak, 60 seconds');
+      ok(/"level":"full"/.test(readFileSync(join(LD, 'home-go.log'), 'utf8')), 'the log names the level');
+      php(['setapps', 'Level Person', 'qr,numbers,emails:view']); ok(pl(await LV('homego', { app: 'emails' })).level === 'view' && (await LV('homego', { app: 'posts' }))._status === 403, 'back to emails:view and no Posts: a view handoff, and none for Posts');
+      php(['setapps', 'Level Person', 'none']);
+      /* Claude Check (the read-only check account, an admin): a handoff now, view only; Matthew's own tiles keep their links */
+      const CT = await tiles(cc), ce = CT.find((t) => t.k === 'emails');
+      ok(ce && ce.go && ce.level === 'view' && !('href' in ce), 'Claude Check: its Emails and Posts tiles use the handoff, view only (9 Dec)');
+      const c1 = await cc('homego', { app: 'posts' }); ok(c1.ok && pl(c1).level === 'view' && pl(c1).name === 'Claude Check', 'Claude Check’s handoff: view, its own name');
+      ok((await ha('homego', { app: 'emails' }))._status === 403 && (await tiles(ha)).find((t) => t.k === 'emails').href, 'Matthew (the test stand-in): no handoff, his tiles keep the apps’ own sign-ins'); }
     php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
     ok((await ht('homego', { app: 'posts' }))._status === 403 && ks(await tiles(ht)) === 'qr,numbers,emails:off,posts:off', 'homeapp off again: Coming soon, no handoff');
     /* 9 Dec (Matthew: "yeah add the last active time"): people-active.json, at most once a minute a person; Matthew alone reads it */
@@ -6209,10 +6296,11 @@ try {
     const mineOf = (D, me) => { const X = new Set([...D.sponsor.tours.filter((t) => t.by === me || t.host === me).map((t) => t.lead), ...(D.sponsor.proposals || []).filter((p) => p.by === me).map((p) => p.lead), ...(D.sponsor.deals || []).filter((d) => d.by === me).map((d) => d.id)]);
       return D.sponsor.recs.filter((r) => r.owner === me || (r.touches || []).some((t) => t.by === me) || X.has(r.id)).length; };
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200);
-    /* Brandon (a seller on the live desk): his own only, no Everyone */
+    /* Brandon (a seller on the live desk): 7 Dec his own only, no Everyone. 9 Dec 2026 (Matthew overrides it: Scott and Brandon get the full
+       pipeline view, setdesk leads=all, set earlier in this run): the Mine / Everyone switch, Mine first */
     await sign7(K7.BL7, 'Brandon'); await world('sponsor'); await tab('leads'); await sleep(400);
     { const DB = await (async () => { const c = client(); await c('signin', { code: K7.BL7 }); return c('data'); })();
-      ok(await js(`!document.querySelector('.leadswho')`) && (await stSum()) === mineOf(DB, 'Brandon Long'), 'Brandon’s Leads: his own only (' + (await stSum()) + '), no Mine / Everyone'); }
+      ok(await js(`!!document.querySelector('.leadswho')`) && (await stSum()) === mineOf(DB, 'Brandon Long'), 'Brandon’s Leads (9 Dec): the Mine / Everyone switch, Mine showing his own (' + (await stSum()) + ')'); }
     /* Matthew: Mine / Everyone */
     await sign7(K7.M7, 'Matthew'); await world('sponsor'); await tab('leads'); await sleep(400);
     { const c = client(); await c('signin', { code: K7.M7 }); const DM = await c('data');
