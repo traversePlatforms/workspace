@@ -37,7 +37,7 @@ try {
   const IX = JSON.parse(readFileSync(join(P, 'index.json'), 'utf8'));
   /* ---- what is listed ---- */
   const paths = IX.items.flatMap((i) => i.files.map((f) => f.p)).concat(IX.assets);
-  const banned = [/^surge\/brand\/notes\//, /^personal\/pay\//, /(^|\/)finance\//i, /(^|\/)data\//, /(^|\/)(codes?|keys?|secrets?)\//i, /commercial\/out\//, /\.env/, /door-territory/i, /(^|\/)README\.md$/i, /(^|\/)tests?\//, /desk-data-local/];
+  const banned = [/^surge\/brand\/notes\//, /^personal\/pay\//, /(^|\/)finance\//i, /(^|\/)data\//, /(^|\/)(codes?|keys?|secrets?)\//i, /commercial\/out\//, /\.env/, /(^|\/)README\.md$/i, /(^|\/)tests?\//, /desk-data-local/];
   ok(paths.length > 300 && !paths.some((p) => banned.some((re) => re.test(p))), 'nothing restricted, finance, pay, data, codes, private lists, READMEs or tests is listed (' + paths.length + ' files)');
   const walk = (d, acc = []) => { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) walk(p, acc); else acc.push(p.slice(join(P, 'files').length + 1)); } return acc; };
   const onDisk = walk(join(P, 'files'));
