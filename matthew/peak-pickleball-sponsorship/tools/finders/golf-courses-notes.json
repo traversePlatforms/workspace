@@ -1,0 +1,138 @@
+{
+  "_what": "Hand notes for golf-courses.cjs (9 Dec 2026, Nneka's Golf courses list). Keyed by OpenStreetMap type/id. exclude = left out, with the reason. merge = the same business as another entry (its polygon folds into that one). site = the course's own website when OpenStreetMap has none or has a booking page. access = public / private / municipal / military / resort / semi-private, only where a source says so, with accessSrc naming that source. extra = courses OpenStreetMap does not have.",
+  "centre": {
+    "name": "Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920 (Chapel Hills Mall)",
+    "lat": 38.9475,
+    "lon": -104.7956
+  },
+  "radiusMi": 40,
+  "notes": {
+    "relation/3947854": {
+      "site": "https://www.pinecreekgc.com/"
+    },
+    "way/35447207": {
+      "site": "https://www.cscountryclub.com/"
+    },
+    "way/225518003": {
+      "site": "https://flyinghorseresort.com/club"
+    },
+    "way/35482088": {
+      "access": "military",
+      "accessSrc": "operated by the Air Force Academy's support services (usafasupport.com)",
+      "site": "https://usafasupport.com/eisenhower-golf/"
+    },
+    "relation/3117773": {
+      "town": "Colorado Springs"
+    },
+    "way/35534657": {
+      "site": "https://coloradosprings.gov/pattyjewett",
+      "access": "municipal",
+      "accessSrc": "City of Colorado Springs golf page: city-owned since 1919"
+    },
+    "way/47244371": {
+      "site": "https://www.cherokeeridgegolfcourse.com/"
+    },
+    "way/36327178": {
+      "site": "https://www.worldgolfsandcreek.com/"
+    },
+    "way/35446968": {
+      "access": "municipal",
+      "accessSrc": "City of Colorado Springs golf page (coloradosprings.gov)"
+    },
+    "way/1289068267": {
+      "exclude": "a driving range only (Peterson SFB), not a course"
+    },
+    "relation/3232693": {},
+    "way/777238439": {
+      "site": "https://www.ccwoodmoor.com/"
+    },
+    "way/514357537": {
+      "site": "https://www.kingsdeergolfclub.com/"
+    },
+    "way/233332758": {
+      "town": "Colorado Springs"
+    },
+    "way/233076933": {
+      "site": "https://www.broadmoor.com/golf",
+      "access": "resort",
+      "accessSrc": "The Broadmoor hotel's own courses (operator: The Broadmoor, OpenStreetMap)",
+      "note": "broadmoor.com refused automated reading (bot check): phone and email to find by hand"
+    },
+    "way/766531399": {
+      "merge": "way/233076933",
+      "why": "Broadmoor Cheyenne is a Broadmoor course: the same business as The Broadmoor Golf Courses"
+    },
+    "way/302861187": {
+      "access": "military",
+      "accessSrc": "Fort Carson's MWR program page (carson.armymwr.com)",
+      "site": "https://carson.armymwr.com/programs/cheyenne-shadows-golf-club"
+    },
+    "way/296786630": {
+      "note": "its website (shiningmountaingolf.com, on OpenStreetMap and the Woodland Park chamber listing) did not answer on 9 Dec 2026: the phone is from OpenStreetMap; call to confirm it is open"
+    },
+    "way/1046597057": {
+      "exclude": "unnamed on OpenStreetMap; it sits on the old Appletree Golf Club (10150 Rolling Ridge Rd), which GolfPass and ForeTee list as closed"
+    },
+    "way/1571667301": {},
+    "way/1531443170": {
+      "site": "https://www.perryparkcc.com/"
+    },
+    "relation/20053491": {
+      "site": "https://www.golfplumcreek.com/"
+    },
+    "relation/1766748": {
+      "site": "https://redhawkridge.com/"
+    },
+    "relation/10788344": {},
+    "way/1562088206": {
+      "site": "https://castlepinesgolfclub.club/"
+    },
+    "way/1481663617": {
+      "site": "https://www.ccatcastlepines.com/"
+    },
+    "relation/11285399": {
+      "site": "https://www.thepinerycc.com/"
+    },
+    "relation/12760017": {},
+    "way/79527454": {
+      "site": "https://sanctuarygolfcourse.com/"
+    },
+    "way/1473230132": {
+      "site": "https://www.playtheridge.com/"
+    },
+    "way/296786618": {},
+    "relation/11285389": {
+      "site": "https://www.invitedclubs.com/clubs/blackstone-black-bear/golf",
+      "town": "Parker",
+      "noSiteContact": "its page on invitedclubs.com is shared with Blackstone Country Club in Aurora, so the phone and address there are not used: address from OpenStreetMap, phone to find"
+    },
+    "way/401923438": {
+      "site": "https://www.fourmileranch.com/",
+      "town": "Cañon City",
+      "note": "its website gave no phone or email on 9 Dec 2026 (fourmileranchgolf.com refused automated reading): call or look it up by hand"
+    },
+    "way/621343784": {
+      "site": "https://www.springvalleygolf.com/"
+    },
+    "way/632676435": {
+      "merge": "way/621343784",
+      "why": "Spring Valley Golf Club and Spring Valley Golf Course are one course in Elizabeth (two shapes on the map)"
+    }
+  },
+  "extra": [
+    {
+      "key": "extra/springs-ranch",
+      "name": "Springs Ranch Golf Club",
+      "lat": 38.8805,
+      "lon": -104.6965,
+      "addr": "3525 Tutt Blvd, Colorado Springs, CO 80922",
+      "phone": "(719) 573-4863",
+      "access": "public",
+      "accessSrc": "Colorado Avid Golfer's course directory (public, 18 holes)",
+      "src": "Not on OpenStreetMap. Its own website was not found (springsranchgolfclub.com, the address directories give, now goes to an unrelated site), so the address and phone are from Colorado Avid Golfer's course directory (coloradoavidgolfer.com/golf_course/springs-ranch-golf-club/), read 9 Dec 2026: call to confirm.",
+      "srcs": [
+        "https://coloradoavidgolfer.com/golf_course/springs-ranch-golf-club/"
+      ]
+    }
+  ]
+}

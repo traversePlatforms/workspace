@@ -57,7 +57,7 @@ function W(string $w): array {
         'expo' => ['log' => 'expo-events.log', 'stages' => XP_STAGES, 'legacy' => XP_LEGACY, 'field' => 'stage',
             'T' => ['stage' => 'xstage', 'note' => 'xnote', 'notedel' => 'xnotedel', 'next' => 'xnext', 'contact' => 'xcontact', 'add' => 'xlead', 'del' => 'xdel', 'back' => 'xback',
                 'touch' => 'xtouch', 'touchdel' => 'xtouchdel', 'owner' => 'xowner', 'tour' => 'xtour', 'tourdel' => 'xtourdel', 'tourout' => 'xtourout', 'tourmove' => 'xtourmove',
-                'dnc' => 'xdnc', 'templates' => 'xtemplates', 'contactedit' => 'xcontactedit', 'contactdel' => 'xcontactdel', 'tourmail' => 'xtourmail', 'dmail' => 'xdmail', 'dmailres' => 'xdmailres', 'tourrsvp' => 'xtourrsvp'],
+                'dnc' => 'xdnc', 'templates' => 'xtemplates', 'contactedit' => 'xcontactedit', 'contactdel' => 'xcontactdel', 'tourmail' => 'xtourmail', 'dmail' => 'xdmail', 'dmailres' => 'xdmailres', 'tourrsvp' => 'xtourrsvp', 'golfmove' => 'xgolfmove'],   /* 9 Dec: a golf course moved into the Expo leads (GOLF_LIST below) */
             'path' => ['new', 'contacted', 'tour', 'quote', 'booked'], 'reach' => 2,
             'byMethod' => array_fill_keys(array_keys(METHODS), 'contacted'),
             'tourSt' => 'tour', 'propSt' => 'quote', 'winSt' => 'booked', 'done' => ['booked', 'lost']],
@@ -76,6 +76,16 @@ function advanceFor(string $w, string $cur, string $m): string {
 }
 /* the stage a tour or a proposal moves it to: from anywhere earlier, Not now and Lost included (they are talking again) */
 function forwardTo(string $w, string $cur, string $to): string { $r = stageRank($w, $cur); return ($r < 0 || $r < stageRank($w, $to)) && $cur !== $to ? $to : ''; }
+
+/* ---- Golf courses (2026-12-09, Nneka via Matthew: "do a scape of all outdoor golf courses in the area and add them to the expo section";
+   Matthew: "build this into expos but have it be a different tab then the expo leads for her"). Expo-world cards with list = GOLF_LIST:
+   the same card, touches, notes, follow-ups, tours and owners as an Expo lead, seen by whoever sees the Expo leads, but on their own tab
+   (the page keeps them out of the Expo leads' lists and counts) and never on the sponsor side. Move to Expo leads (golfmove) takes the
+   list off. The Peak email sender's expo blast leaves every golf card out, moved or not (mail/public/lib.php pmCompanySkip 'golf').
+   Loaded with php desk.php golfload (tools/load-golf.sh). ---- */
+const GOLF_LIST = 'golf';
+const GOLF_ACCESS = ['public', 'private', 'municipal', 'military', 'resort', 'semi-private'];   /* only where a source says so */
+const GOLF_BY = 'Golf course list';   /* who the loaded cards are added by: no desk account, so nobody owns them */
 
 /* ---- the private calendar link guard (2026-12-04) ----
    4 Dec: a seller pasted her My calendar link (api/desk.php?action=calfeed&p=...&t=...) into a reply to a prospect instead of her booking
@@ -253,6 +263,8 @@ function apply(array &$M, string $w, array $r): void {
         case 'notedel': if (!$has) return; $M['recs'][$id]['notes'] = array_values(array_filter($M['recs'][$id]['notes'], fn($n) => $n['k'] !== ($r['nk'] ?? ''))); $dirty($id); return;
         case 'next': if (!$has) return; $n = $r['next'] ?? null; $M['recs'][$id]['next'] = is_array($n) ? ['date' => (string) ($n['date'] ?? ''), 'what' => (string) ($n['what'] ?? ''), 'by' => $by, 'at' => $at] : null; $dirty($id); return;
         case 'contact': if (!$has || !is_array($r['contact'] ?? null)) return; $M['recs'][$id]['added'][] = $r['contact'] + ['by' => $by, 'at' => $at]; $dirty($id); return;
+        /* 9 Dec 2026: a golf course (list 'golf', Nneka's Golf courses tab) becomes an Expo lead: off the golf list, its touches, notes and stage kept */
+        case 'golfmove': if (!$has || ($M['recs'][$id]['list'] ?? '') !== GOLF_LIST) return; $M['recs'][$id]['list'] = ''; $M['recs'][$id]['golfMoved'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
         case 'del': if (!$has) return; $M['recs'][$id]['off'] = ['at' => $at, 'by' => $by]; $dirty($id); return;
         case 'back': if (!$has) return; unset($M['recs'][$id]['off']); $dirty($id); return;
         case 'touch': {

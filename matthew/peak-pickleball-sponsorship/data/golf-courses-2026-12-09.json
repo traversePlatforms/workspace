@@ -1,0 +1,598 @@
+{
+ "built": "2026-12-09",
+ "centre": {
+  "name": "Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920 (Chapel Hills Mall)",
+  "lat": 38.9475,
+  "lon": -104.7956
+ },
+ "radiusMi": 40,
+ "osmAt": "2026-12-09T17:18:02Z",
+ "from": "OpenStreetMap leisure=golf_course (Overpass API) within 40 miles of Peak, then each course's own website; notes in tools/finders/golf-courses-notes.json",
+ "courses": [
+  {
+   "name": "Pine Creek Golf Course",
+   "town": "Colorado Springs",
+   "miles": 2.1,
+   "addr": "9850 Divot Trail Colorado Springs, CO 80920",
+   "phone": "(719) 594-9999",
+   "email": "info@pinecreekgc.com",
+   "site": "https://www.pinecreekgc.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap relation/3947854 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.pinecreekgc.com/ + https://www.pinecreekgc.com/contact (phone, email, address from there)",
+   "srcs": [
+    "https://www.pinecreekgc.com/",
+    "https://www.pinecreekgc.com/contact"
+   ],
+   "osm": "relation/3947854"
+  },
+  {
+   "name": "Colorado Springs Country Club",
+   "town": "Colorado Springs",
+   "miles": 5.1,
+   "addr": "3333 Templeton Gap Rd. Colorado Springs, CO 80907",
+   "phone": "(719) 634-8851",
+   "email": "",
+   "site": "https://www.cscountryclub.com/",
+   "access": "private",
+   "accessSrc": "its own website: \"We are Colorado Springs' only member-owned golf and country club\"",
+   "operator": "",
+   "src": "OpenStreetMap way/35447207 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.cscountryclub.com/ + https://www.cscountryclub.com/contact (phone, address from there)",
+   "srcs": [
+    "https://www.cscountryclub.com/",
+    "https://www.cscountryclub.com/contact"
+   ],
+   "osm": "way/35447207"
+  },
+  {
+   "name": "The Club at Flying Horse",
+   "town": "Colorado Springs",
+   "miles": 5.2,
+   "addr": "15268 Allen Ranch Road, Colorado Springs, CO 80908",
+   "phone": "(844) 768-2684",
+   "email": "membership@flyinghorseclub.com",
+   "site": "https://flyinghorseresort.com/club",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/225518003 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://flyinghorseresort.com/club + https://flyinghorseresort.com/about/contact-us (phone, email, address from there)",
+   "srcs": [
+    "https://flyinghorseresort.com/club",
+    "https://flyinghorseresort.com/about/contact-us"
+   ],
+   "osm": "way/225518003"
+  },
+  {
+   "name": "Eisenhower Golf Course",
+   "town": "United States Air Force Academy",
+   "miles": 5.3,
+   "addr": ", United States Air Force Academy, CO",
+   "phone": "(719) 333-2606",
+   "email": "",
+   "site": "https://usafasupport.com/eisenhower-golf/",
+   "access": "military",
+   "accessSrc": "operated by the Air Force Academy's support services (usafasupport.com)",
+   "operator": "",
+   "src": "OpenStreetMap way/35482088 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://usafasupport.com/venue/eisenhower-golf-club/ + https://usafasupport.com/contact-us/ (no phone or email found on it); phone from OpenStreetMap",
+   "srcs": [
+    "https://usafasupport.com/eisenhower-golf/",
+    "https://usafasupport.com/venue/eisenhower-golf-club/",
+    "https://usafasupport.com/contact-us/"
+   ],
+   "osm": "way/35482088"
+  },
+  {
+   "name": "Kissing Camels at Garden of the Gods Club",
+   "town": "Colorado Springs",
+   "miles": 5.7,
+   "addr": "4500 Kissing Camels Drive",
+   "phone": "(719) 636-2520",
+   "email": "",
+   "site": "https://www.gardenofthegodsclub.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap relation/3117773 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website https://www.gardenofthegodsclub.com/ not read: HTTP 403; phone from OpenStreetMap",
+   "srcs": [
+    "https://www.gardenofthegodsclub.com/"
+   ],
+   "osm": "relation/3117773"
+  },
+  {
+   "name": "Patty Jewett Municipal Golf Course",
+   "town": "Colorado Springs",
+   "miles": 6.1,
+   "addr": "900 East Espanola Street Colorado Springs, CO 80907",
+   "phone": "(719) 385-6934",
+   "email": "",
+   "site": "https://coloradosprings.gov/pattyjewett",
+   "access": "municipal",
+   "accessSrc": "City of Colorado Springs golf page: city-owned since 1919",
+   "operator": "",
+   "src": "OpenStreetMap way/35534657 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://coloradosprings.gov/pattyjewett (phone, address from there)",
+   "srcs": [
+    "https://coloradosprings.gov/pattyjewett"
+   ],
+   "osm": "way/35534657"
+  },
+  {
+   "name": "Springs Ranch Golf Club",
+   "town": "Colorado Springs",
+   "miles": 7.1,
+   "addr": "3525 Tutt Blvd, Colorado Springs, CO 80922",
+   "phone": "(719) 573-4863",
+   "email": "",
+   "site": "",
+   "access": "public",
+   "accessSrc": "Colorado Avid Golfer's course directory (public, 18 holes)",
+   "operator": "",
+   "src": "Not on OpenStreetMap. Its own website was not found (springsranchgolfclub.com, the address directories give, now goes to an unrelated site), so the address and phone are from Colorado Avid Golfer's course directory (coloradoavidgolfer.com/golf_course/springs-ranch-golf-club/), read 9 Dec 2026: call to confirm.",
+   "srcs": [
+    "https://coloradoavidgolfer.com/golf_course/springs-ranch-golf-club/"
+   ],
+   "osm": ""
+  },
+  {
+   "name": "Cherokee Ridge Golf Course",
+   "town": "Colorado Springs",
+   "miles": 7.4,
+   "addr": "1850 Tuskegee Place Colorado Springs, CO 80915",
+   "phone": "(719) 597-2637",
+   "email": "",
+   "site": "https://www.cherokeeridgegolfcourse.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/47244371 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.cherokeeridgegolfcourse.com/ + https://www.cherokeeridgegolfcourse.com/contact-us (phone, address from there)",
+   "srcs": [
+    "https://www.cherokeeridgegolfcourse.com/",
+    "https://www.cherokeeridgegolfcourse.com/contact-us"
+   ],
+   "osm": "way/47244371"
+  },
+  {
+   "name": "Valley Hi Golf Course",
+   "town": "Colorado Springs",
+   "miles": 8.8,
+   "addr": "610 S Chelton Road Colorado Springs, CO 80910",
+   "phone": "(719) 385-6911",
+   "email": "",
+   "site": "https://coloradosprings.gov/valley-hi-golf-course/page/valley-hi-golf-course-information",
+   "access": "municipal",
+   "accessSrc": "City of Colorado Springs golf page (coloradosprings.gov)",
+   "operator": "",
+   "src": "OpenStreetMap way/35446968 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://coloradosprings.gov/valley-hi-golf-course/page/valley-hi-golf-course-information (phone, address from there)",
+   "srcs": [
+    "https://coloradosprings.gov/valley-hi-golf-course/page/valley-hi-golf-course-information"
+   ],
+   "osm": "way/35446968"
+  },
+  {
+   "name": "World Golf & Sand Creek G.C.",
+   "town": "Colorado Springs",
+   "miles": 8.8,
+   "addr": "6865 Galley Rd, Colorado Springs, CO",
+   "phone": "(719) 597-5489",
+   "email": "",
+   "site": "https://www.worldgolfsandcreek.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/36327178 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.worldgolfsandcreek.com/ (phone from there)",
+   "srcs": [
+    "https://www.worldgolfsandcreek.com/"
+   ],
+   "osm": "way/36327178"
+  },
+  {
+   "name": "Antler Creek Golf Course",
+   "town": "Falcon",
+   "miles": 10.7,
+   "addr": "9650 Antler Creek Drive Falcon, Colorado 80831",
+   "phone": "(719) 494-1900",
+   "email": "",
+   "site": "https://antlercreekgolf.com/",
+   "access": "public",
+   "accessSrc": "its own website: \"More Antler Creek Golf Course Golf El Paso County's finest daily fee golf course, provides an outstanding golf experience at aff\"",
+   "operator": "",
+   "src": "OpenStreetMap relation/3232693 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://antlercreekgolf.com/-home? + https://antlercreekgolf.com/-contact-tournament-coordinator (phone, address from there)",
+   "srcs": [
+    "https://antlercreekgolf.com/",
+    "https://antlercreekgolf.com/-home?",
+    "https://antlercreekgolf.com/-contact-tournament-coordinator"
+   ],
+   "osm": "relation/3232693"
+  },
+  {
+   "name": "The Country Club at Woodmoor",
+   "town": "Monument",
+   "miles": 11.2,
+   "addr": "18945 Pebble Beach Way Monument, CO 80132",
+   "phone": "(719) 481-2272",
+   "email": "",
+   "site": "https://www.ccwoodmoor.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/777238439 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.ccwoodmoor.com/ + https://www.ccwoodmoor.com/contact (phone, address from there)",
+   "srcs": [
+    "https://www.ccwoodmoor.com/",
+    "https://www.ccwoodmoor.com/contact"
+   ],
+   "osm": "way/777238439"
+  },
+  {
+   "name": "King's Deer Golf Course",
+   "town": "Monument",
+   "miles": 11.7,
+   "addr": "19255 Royal Troon Dr Monument, CO 80132",
+   "phone": "(719) 559-4500",
+   "email": "",
+   "site": "https://www.kingsdeergolfclub.com/",
+   "access": "public",
+   "accessSrc": "its own website: \"King's Deer Golf Club | Monument, CO | Public Course - Contact & Directions Please ensure Javascript is enabled\"",
+   "operator": "",
+   "src": "OpenStreetMap way/514357537 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.kingsdeergolfclub.com/ + https://www.kingsdeergolfclub.com/contact/directions (phone, address from there)",
+   "srcs": [
+    "https://www.kingsdeergolfclub.com/",
+    "https://www.kingsdeergolfclub.com/contact/directions"
+   ],
+   "osm": "way/514357537"
+  },
+  {
+   "name": "The Broadmoor Golf Courses",
+   "town": "",
+   "miles": 11.8,
+   "addr": "",
+   "phone": "",
+   "email": "",
+   "site": "https://www.broadmoor.com/golf",
+   "access": "resort",
+   "accessSrc": "The Broadmoor hotel's own courses (operator: The Broadmoor, OpenStreetMap)",
+   "operator": "The Broadmoor",
+   "src": "OpenStreetMap way/233076933 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website https://www.broadmoor.com/golf not read: HTTP 403; also covers: Broadmoor Cheyenne (Broadmoor Cheyenne is a Broadmoor course: the same business as The Broadmoor Golf Courses); broadmoor.com refused automated reading (bot check): phone and email to find by hand",
+   "srcs": [
+    "https://www.broadmoor.com/golf"
+   ],
+   "osm": "way/233076933"
+  },
+  {
+   "name": "The Country Club of Colorado",
+   "town": "Colorado Springs",
+   "miles": 11.8,
+   "addr": "125 East Clubhouse Drive",
+   "phone": "(719) 538-4080",
+   "email": "",
+   "site": "https://www.ccofcolorado.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/233332758 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.ccofcolorado.com/ (phone from there)",
+   "srcs": [
+    "https://www.ccofcolorado.com/"
+   ],
+   "osm": "way/233332758"
+  },
+  {
+   "name": "Cheyenne Shadows Golf Course",
+   "town": "Fort Carson",
+   "miles": 15.7,
+   "addr": "1050 Titus Ave Fort Carson, Colorado 80913",
+   "phone": "(719) 526-4102",
+   "email": "",
+   "site": "https://carson.armymwr.com/programs/cheyenne-shadows-golf-club",
+   "access": "military",
+   "accessSrc": "Fort Carson's MWR program page (carson.armymwr.com)",
+   "operator": "",
+   "src": "OpenStreetMap way/302861187 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://carson.armymwr.com/programs/cheyenne-shadows-golf-club + https://carson.armymwr.com/contact-us (phone, address from there)",
+   "srcs": [
+    "https://carson.armymwr.com/programs/cheyenne-shadows-golf-club",
+    "https://carson.armymwr.com/contact-us"
+   ],
+   "osm": "way/302861187"
+  },
+  {
+   "name": "Shining Mountain Golf Club",
+   "town": "Woodland Park",
+   "miles": 15.9,
+   "addr": "100 Shining Mountain Lane, Woodland Park, CO",
+   "phone": "(719) 687-7587",
+   "email": "",
+   "site": "https://www.shiningmountaingolf.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/296786630 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website https://www.shiningmountaingolf.com/ not read: ENOTFOUND; phone from OpenStreetMap; its website (shiningmountaingolf.com, on OpenStreetMap and the Woodland Park chamber listing) did not answer on 9 Dec 2026: the phone is from OpenStreetMap; call to confirm it is open",
+   "srcs": [
+    "https://www.shiningmountaingolf.com/"
+   ],
+   "osm": "way/296786630"
+  },
+  {
+   "name": "Golf Club at Bear Dance",
+   "town": "Larkspur",
+   "miles": 22.9,
+   "addr": "6630 Bear Dance Drive Larkspur, CO 80118",
+   "phone": "(303) 681-4653",
+   "email": "proshop@beardancegolf.com",
+   "site": "https://www.beardancegolf.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "Heritage Golf Group",
+   "src": "OpenStreetMap way/1571667301 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.beardancegolf.com/ + https://www.beardancegolf.com/contact/ (phone, email, address from there)",
+   "srcs": [
+    "https://www.beardancegolf.com/",
+    "https://www.beardancegolf.com/contact/"
+   ],
+   "osm": "way/1571667301"
+  },
+  {
+   "name": "Perry Park Country Club",
+   "town": "Larkspur",
+   "miles": 24.3,
+   "addr": "7047 Perry Park Blvd Larkspur, CO 80118",
+   "phone": "(303) 681-3305",
+   "email": "",
+   "site": "https://www.perryparkcc.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/1531443170 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.perryparkcc.com/ + https://www.perryparkcc.com/contact (phone, address from there)",
+   "srcs": [
+    "https://www.perryparkcc.com/",
+    "https://www.perryparkcc.com/contact"
+   ],
+   "osm": "way/1531443170"
+  },
+  {
+   "name": "Plum Creek Golf Club",
+   "town": "Castle Rock",
+   "miles": 28,
+   "addr": "331 Players Club Drive Castle Rock, CO 80104",
+   "phone": "(303) 660-2200",
+   "email": "",
+   "site": "https://www.golfplumcreek.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap relation/20053491 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.golfplumcreek.com/ + https://www.golfplumcreek.com/contact/ (phone, address from there)",
+   "srcs": [
+    "https://www.golfplumcreek.com/",
+    "https://www.golfplumcreek.com/contact/"
+   ],
+   "osm": "relation/20053491"
+  },
+  {
+   "name": "Red Hawk Ridge Golf Course",
+   "town": "Castle Rock",
+   "miles": 30.8,
+   "addr": "2156 Red Hawk Ridge Drive Castle Rock, CO 80109",
+   "phone": "(720) 733-3500",
+   "email": "",
+   "site": "https://redhawkridge.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap relation/1766748 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://redhawkridge.com/ + https://redhawkridge.com/m/directory (phone, address from there)",
+   "srcs": [
+    "https://redhawkridge.com/",
+    "https://redhawkridge.com/m/directory"
+   ],
+   "osm": "relation/1766748"
+  },
+  {
+   "name": "The Club at Pradera",
+   "town": "Parker",
+   "miles": 33.9,
+   "addr": "5225 Raintree Dr. Parker, CO 80134",
+   "phone": "(303) 607-5671",
+   "email": "",
+   "site": "https://www.theclubatpradera.com/",
+   "access": "private",
+   "accessSrc": "its own website: \"ptures the spirit of Colorado living through a full-service private club experience built around championship golf, family amenities\"",
+   "operator": "",
+   "src": "OpenStreetMap relation/10788344 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://arcisgolf.com/clubs/the-club-at-pradera/home + https://arcisgolf.com/clubs/the-club-at-pradera/club-contacts (phone, address from there)",
+   "srcs": [
+    "https://www.theclubatpradera.com/",
+    "https://arcisgolf.com/clubs/the-club-at-pradera/home",
+    "https://arcisgolf.com/clubs/the-club-at-pradera/club-contacts"
+   ],
+   "osm": "relation/10788344"
+  },
+  {
+   "name": "Castle Pines Golf Club",
+   "town": "Castle Rock",
+   "miles": 34.2,
+   "addr": "1000 Hummingbird Drive Castle Rock, CO 80108",
+   "phone": "(303) 688-6000",
+   "email": "",
+   "site": "https://castlepinesgolfclub.club/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/1562088206 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://castlepinesgolfclub.club/ + https://castlepinesgolfclub.club/web/pages/contact-directions (phone, address from there)",
+   "srcs": [
+    "https://castlepinesgolfclub.club/",
+    "https://castlepinesgolfclub.club/web/pages/contact-directions"
+   ],
+   "osm": "way/1562088206"
+  },
+  {
+   "name": "The Country Club at Castle Pines",
+   "town": "Castle Rock",
+   "miles": 35.1,
+   "addr": "6400 Country Club Dr. Castle Rock, CO 80108",
+   "phone": "(303) 688-7400",
+   "email": "",
+   "site": "https://www.ccatcastlepines.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/1481663617 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.ccatcastlepines.com/ + https://www.ccatcastlepines.com/contact-directions/ (phone, address from there)",
+   "srcs": [
+    "https://www.ccatcastlepines.com/",
+    "https://www.ccatcastlepines.com/contact-directions/"
+   ],
+   "osm": "way/1481663617"
+  },
+  {
+   "name": "The Pinery Country Club",
+   "town": "Parker",
+   "miles": 35.2,
+   "addr": "6900 N. Pinery Pkwy Parker, CO 80134",
+   "phone": "(303) 841-2996",
+   "email": "",
+   "site": "https://www.thepinerycc.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap relation/11285399 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://arcisgolf.com/clubs/the-pinery-country-club/home + https://arcisgolf.com/clubs/the-pinery-country-club/club-contacts (phone, address from there)",
+   "srcs": [
+    "https://www.thepinerycc.com/",
+    "https://arcisgolf.com/clubs/the-pinery-country-club/home",
+    "https://arcisgolf.com/clubs/the-pinery-country-club/club-contacts"
+   ],
+   "osm": "relation/11285399"
+  },
+  {
+   "name": "Colorado Golf Club",
+   "town": "Parker",
+   "miles": 36.4,
+   "addr": "8000 Preservation Trail, Parker, CO 80134",
+   "phone": "(303) 840-5400",
+   "email": "",
+   "site": "https://www.coloradogolfclub.com",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap relation/12760017 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.coloradogolfclub.com/ + https://www.coloradogolfclub.com/contact-us (phone, address from there)",
+   "srcs": [
+    "https://www.coloradogolfclub.com",
+    "https://www.coloradogolfclub.com/",
+    "https://www.coloradogolfclub.com/contact-us"
+   ],
+   "osm": "relation/12760017"
+  },
+  {
+   "name": "Sanctuary",
+   "town": "Sedalia",
+   "miles": 36.6,
+   "addr": "7549 Daniels Park Road Sedelia, CO 80135",
+   "phone": "(303) 224-2860",
+   "email": "",
+   "site": "https://sanctuarygolfcourse.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/79527454 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://sanctuarygolfcourse.com/ + https://sanctuarygolfcourse.com/contact-us (phone, address from there)",
+   "srcs": [
+    "https://sanctuarygolfcourse.com/",
+    "https://sanctuarygolfcourse.com/contact-us"
+   ],
+   "osm": "way/79527454"
+  },
+  {
+   "name": "The Ridge at Castle Pines",
+   "town": "Castle Pines",
+   "miles": 36.6,
+   "addr": "1414 Castle Pines Pkwy Castle Pines, CO 80108",
+   "phone": "(303) 647-8992",
+   "email": "",
+   "site": "https://www.playtheridge.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/1473230132 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.playtheridge.com/ + https://www.playtheridge.com/club_contacts/ (phone, address from there)",
+   "srcs": [
+    "https://www.playtheridge.com/",
+    "https://www.playtheridge.com/club_contacts/"
+   ],
+   "osm": "way/1473230132"
+  },
+  {
+   "name": "Arrowhead Golf Club",
+   "town": "Littleton",
+   "miles": 38.2,
+   "addr": "10850 West Sundown Trail, Littleton, CO",
+   "phone": "(720) 542-7877",
+   "email": "",
+   "site": "https://www.arrowheadcolorado.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/296786618 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://arcisgolf.com/clubs/arrowhead-golf-club/home + https://arcisgolf.com/clubs/arrowhead-golf-club/club-contacts (phone from there)",
+   "srcs": [
+    "https://www.arrowheadcolorado.com/",
+    "https://arcisgolf.com/clubs/arrowhead-golf-club/home",
+    "https://arcisgolf.com/clubs/arrowhead-golf-club/club-contacts"
+   ],
+   "osm": "way/296786618"
+  },
+  {
+   "name": "Black Bear Golf Club",
+   "town": "Parker",
+   "miles": 38.6,
+   "addr": "11400 Canterberry Parkway, Parker, CO",
+   "phone": "",
+   "email": "",
+   "site": "https://www.invitedclubs.com/clubs/blackstone-black-bear/golf",
+   "access": "private",
+   "accessSrc": "its own website: \"question? Email Us Connect with Blackstone & Black Bear, a private club experience across Aurora and Parker, Colorado\"",
+   "operator": "ClubCorp",
+   "src": "OpenStreetMap relation/11285389 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.invitedclubs.com/clubs/blackstone-black-bear/golf + https://www.invitedclubs.com/clubs/blackstone-black-bear/contact-us/ (no phone or email found on it); its page on invitedclubs.com is shared with Blackstone Country Club in Aurora, so the phone and address there are not used: address from OpenStreetMap, phone to find",
+   "srcs": [
+    "https://www.invitedclubs.com/clubs/blackstone-black-bear/golf",
+    "https://www.invitedclubs.com/clubs/blackstone-black-bear/contact-us/"
+   ],
+   "osm": "relation/11285389"
+  },
+  {
+   "name": "Four Mile Ranch Golf Club",
+   "town": "Cañon City",
+   "miles": 38.7,
+   "addr": "",
+   "phone": "",
+   "email": "",
+   "site": "https://www.fourmileranch.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/401923438 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website read 2026-12-09: https://www.fourmileranch.com/ (no phone or email found on it); its website gave no phone or email on 9 Dec 2026 (fourmileranchgolf.com refused automated reading): call or look it up by hand",
+   "srcs": [
+    "https://www.fourmileranch.com/"
+   ],
+   "osm": "way/401923438"
+  },
+  {
+   "name": "Spring Valley Golf Course",
+   "town": "Elizabeth",
+   "miles": 38.9,
+   "addr": "42350 County Road 17/21, Elizabeth, CO",
+   "phone": "",
+   "email": "",
+   "site": "https://www.springvalleygolf.com/",
+   "access": "",
+   "accessSrc": "",
+   "operator": "",
+   "src": "OpenStreetMap way/621343784 (leisure=golf_course, data as of 2026-12-09, (c) OpenStreetMap contributors, ODbL); own website https://www.springvalleygolf.com/ not read: robots.txt disallows it; also covers: Spring Valley Golf Club (Spring Valley Golf Club and Spring Valley Golf Course are one course in Elizabeth (two shapes on the map))",
+   "srcs": [
+    "https://www.springvalleygolf.com/"
+   ],
+   "osm": "way/621343784"
+  }
+ ],
+ "left": [
+  {
+   "key": "way/1046597057",
+   "name": "(no name)",
+   "why": "unnamed on OpenStreetMap; it sits on the old Appletree Golf Club (10150 Rolling Ridge Rd), which GolfPass and ForeTee list as closed"
+  },
+  {
+   "key": "way/1289068267",
+   "name": "Peterson SFB Driving Range",
+   "why": "a driving range only (Peterson SFB), not a course"
+  }
+ ],
+ "unknown": []
+}

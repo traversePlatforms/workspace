@@ -520,7 +520,8 @@ const PM_BY = 'Peak email';          /* who the desk shows for everything this s
 const PM_TOUCH_DAYS = 14;            /* a company a person touched within this many days is left alone */
 const PM_DESK_TRIES = 48;            /* a desk write is tried this many hours, then given up (and shown) */
 const PM_SKIP = ['picked' => 'held back on the pick list (picks.json)', 'removed' => 'removed from the desk', 'sponsor' => 'already a Peak sponsor', 'signed' => 'signed or booked', 'stage' => 'someone is working it',
-    'owned' => 'owned by someone', 'touched' => 'touched by a person in the last ' . PM_TOUCH_DAYS . ' days', 'noemail' => 'no email on file', 'noaddress' => 'no address that can be emailed'];
+    'owned' => 'owned by someone', 'touched' => 'touched by a person in the last ' . PM_TOUCH_DAYS . ' days', 'noemail' => 'no email on file', 'noaddress' => 'no address that can be emailed',
+    'golf' => 'a golf course (the desk\'s Golf courses tab): never on a blast'];
 /** where the desk's record code is: beside the desk page on the server (the test points it at the repo copy) */
 function pmDeskStore(): string { $e = pmEnv('PEAK_DESK_STORE'); return $e !== '' ? $e : PM_ROOT . '/public_html/peak-desk-28d38d/api/desk-store.php'; }
 /** load the desk's record code, pointed at pmDesk(): '' when it is ready, otherwise why not */
@@ -556,6 +557,8 @@ function pmOurStage(string $w, array $R): bool {
 function pmCompanySkip(string $w, array $R, array $set, int $now): string {
     if (!empty($R['off'])) return 'removed';
     if ($w === 'sponsor' && ($R['list'] ?? '') === 'renew') return 'sponsor';
+    /* 9 Dec 2026: the desk's Golf courses (Nneka's own tab on the expo side) are never on the expo blast, moved into the Expo leads or not */
+    if ($w === 'expo' && (($R['list'] ?? '') === 'golf' || !empty($R['golfMoved']))) return 'golf';
     if (!empty($R['signed']) || in_array((string) $R['stage'], ['signed', 'booked'], true)) return 'signed';
     if ((string) $R['stage'] !== 'new' && !pmOurStage($w, $R)) return 'stage';
     if (!empty($set['deskSkip'])) {

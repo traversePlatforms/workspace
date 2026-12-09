@@ -358,6 +358,30 @@ billboard, chamber, and since 4 Dec **news**, In local business news), Hot/Warm 
   type `radio` with a note like "KRDO NewsRadio, Mon Dec 7, 7:42 am: '...'". How it runs, the gate, switching a station off or on, and
   stopping it: the Pilot section of `tools/finders/radio-stations.md`. Tests: `node tests/radio-test.cjs`.
 
+## Golf courses: Nneka's own tab on the expo side (built 2026-12-09, BUILD 2026-12-09.3)
+
+Nneka (expo account), 9 Dec: "May you do a scape of all outdoor golf courses in the area and add them to the expo section, please?" Matthew:
+"build this into expos but have it be a different tab then the expo leads for her" (for Peak's golfing platform).
+
+- **The list:** `tools/finders/golf-courses.cjs` (Node, no packages, the finders' polite fetch: robots.txt, one generic User-Agent, 3 s a
+  site). OpenStreetMap `leisure=golf_course` within 40 miles of Peak (1730 Briargate Blvd, Chapel Hills Mall: the desk has no set expo or
+  sponsor radius, so the brief's 40), then each course's OWN website (home page and one contact page): phone, a general email only
+  (info@, proshop@ ...), address, and public / private / semi-private if the site says so. Hand notes, each with its reason:
+  `tools/finders/golf-courses-notes.json` (a course's real website, municipal / military / resort from the city, base or operator page, a
+  driving range and a closed course left out, two map shapes of one course folded together, a course OpenStreetMap lacks). Output:
+  `data/golf-courses-<date>.json` and `.csv`, a source line per course. Never Hunter, never a person.
+- **On the desk:** expo-world cards with `list: 'golf'` (`GOLF_LIST` in desk-store.php, `golfOrg()` in desk.php): the tab "Golf courses"
+  on the expo bar (between Leads and Tours) for everyone who sees the Expo leads. A strip of counts (courses, to contact, working, follow-ups
+  due, moved to Expo leads), search, stages, sort nearest first, filter by public / private. The card is an expo card (calls, emails,
+  notes, follow-ups, tours, owner) plus "The course" (address, town, miles, public or private and what said so, website, the source line)
+  and **Move to Expo leads** (`golfmove`: the list comes off, everything on the card stays, `golfMoved` kept). + Add a golf course on the tab.
+  The page's `recs()` keeps golf cards out of every other expo view (Leads, Home, counts); the sponsor side never has them.
+- **Never emailed automatically:** the Peak email sender's expo blast skips every golf card, moved or not (`pmCompanySkip` 'golf' in
+  mail/public/lib.php).
+- **Loading:** `bash tools/load-golf.sh data/golf-courses-<date>.json [--go]` (backs up expo-events.log and desk.sqlite, then
+  `php desk.php golfload [--go] < file`: one xlead + xcontact per course by "Golf course list", unowned, no look-up queued; a name
+  already in the expo world is skipped). Tests: "Golf courses" in `tests/desk-test.mjs`.
+
 ## Hiring: candidates and their interviews (built 2026-12-01)
 
 Cai (1 Dec): "I'm going to start scheduling interviews for Brandon for an appointment setter. Can we make the calendar in the app so that I

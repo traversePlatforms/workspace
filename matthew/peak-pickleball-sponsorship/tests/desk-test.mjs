@@ -3787,6 +3787,51 @@ try {
     { const r = await mp('adsteam', { who: ['test seller', 'Nobody Here', 'ads worker'] }); ok(r.ok && JSON.stringify(r.ads.who) === '["Test Seller","Ads Worker"]', 'the ticks still save (kept for when he turns it back)'); }
     ok((await mp('adsteam', { who: [] })).ok && (await mp('adsteam', { on: true })).ads.on === true, 'untick, and on again');
   } catch (e) { failN++; console.log('  FAIL Local advertisers private threw: ' + e.stack); }
+  /* ---- Golf courses (2026-12-09, Nneka via Matthew: "a different tab then the expo leads for her"): expo cards with list 'golf', loaded by
+     php desk.php golfload (unowned, no look-up, nothing emailed), seen by whoever sees the Expo leads, never on the sponsor side or in its
+     counts, worked like an expo lead, moved into the Expo leads by golfmove, and never on the Peak email sender's expo blast ---- */
+  try {
+    console.log('Golf courses');
+    const GF = { built: '2026-12-09', courses: [
+      { name: 'Testpine Golf Course', town: 'Colorado Springs', miles: 2.1, addr: '9850 Divot Trail Colorado Springs, CO 80920', phone: '(719) 555-0101', email: 'info@testpinegolf.example', site: 'https://www.testpinegolf.example/', access: 'public', accessSrc: 'its own website: "open to the public"', src: 'OpenStreetMap way/1; own website read 2026-12-09', srcs: ['https://www.testpinegolf.example/'], osm: 'way/1' },
+      { name: 'Testcamel Country Club', town: 'Colorado Springs', miles: 5.7, addr: '', phone: '(719) 555-0102', email: 'jane.doe@testcamel.example', site: '', access: 'private', accessSrc: 'its own website', src: 'OpenStreetMap way/2', srcs: [], osm: 'way/2' }] };
+    const SPB = (await a('data')).sponsor, SPT = JSON.stringify(SPB.team), SPN = SPB.recs.length;
+    const runLoad = (go) => JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'golfload'].concat(go ? ['--go'] : []), { env, input: JSON.stringify(GF), encoding: 'utf8' }));
+    const XL0 = lines('expo-events.log').length, dry = runLoad(false);
+    ok(dry.ok && dry.added.length === 2 && lines('expo-events.log').length === XL0, 'golfload without --go: two to add, nothing written');
+    const L1 = runLoad(true), L2 = runLoad(true);
+    ok(L1.added.length === 2 && L2.added.length === 0 && L2.skipped.length === 2, 'golfload --go adds them once; a second run skips both (already there)');
+    const GAD = addAccount('Golf Expo', 'expo'), gx = client(); await gx('signin', { code: GAD });
+    const GRS = addAccount('Golf Research', 'research'), gr = client(); await gr('signin', { code: GRS });
+    const AD = await a('data'), golfOf = (D) => (D.expo ? D.expo.recs : []).filter((r) => r.list === 'golf');
+    const G = golfOf(AD), pine = G.find((r) => r.name === 'Testpine Golf Course'), camel = G.find((r) => r.name === 'Testcamel Country Club');
+    ok(G.length === 2 && pine && camel && pine.owner === '' && camel.owner === '' && pine.stage === 'new' && pine.cat === 'Golf courses', 'admin: both on the expo side as golf courses, nobody owns them, at To contact');
+    ok(pine.access === 'public' && camel.access === 'private' && pine.town === 'Colorado Springs' && pine.miles === 2.1 && /OpenStreetMap/.test(pine.route) && pine.checked === '2026-12-09', 'each keeps public/private, town, miles, its source line and the day collected');
+    const pp = (pine.people || [])[0] || {};
+    ok(pp.phone === '(719) 555-0101' && pp.email === 'info@testpinegolf.example' && /own website/.test(pp.src || ''), 'the course’s own phone and general email are on the card, with where they came from');
+    ok(lines('expo-events.log').slice(XL0).every((l) => /"by":"Golf course list"/.test(l)) && !lines('expo-events.log').slice(XL0).some((l) => /"t":"xowner"/.test(l)), 'the load is by “Golf course list”: no owner rows');
+    const XD = await gx('data'), BD = await b('data'), RD = await gr('data');
+    ok(golfOf(XD).length === 2 && golfOf(BD).length === 2 && golfOf(RD).length === 2 && !XD.sponsor, 'the expo account, a seller and the research account see them, as they see the Expo leads');
+    ok(!JSON.stringify(BD.sponsor).includes('Testpine') && !JSON.stringify(AD.sponsor).includes('Testcamel') && AD.sponsor.recs.length === SPN, 'never on the sponsor side');
+    ok((await gx('touch', { world: 'expo', id: pine.id, m: 'call', out: 'talked', note: 'Spoke to the pro shop' })).ok && (await gx('next', { world: 'expo', id: pine.id, date: today(), what: 'Send the golf info' })).ok
+      && (await gx('note', { world: 'expo', id: pine.id, note: 'Asked about the simulators' })).ok, 'the expo account logs a call, a follow-up and a note on a golf course');
+    const P1 = (await gx('data')).expo.recs.find((r) => r.id === pine.id);
+    ok(P1.list === 'golf' && P1.owner === 'Golf Expo' && P1.stage === 'contacted' && P1.next && P1.next.date === today(), 'it stays on the golf list, now hers, at Contacted, with the follow-up');
+    ok(JSON.stringify((await a('data')).sponsor.team) === SPT, 'the sponsor counts did not move');
+    ok((await gr('golfmove', { world: 'expo', id: pine.id }))._status === 403 && (await cc('golfmove', { world: 'expo', id: pine.id }))._status === 403, 'the research account and Claude Check can’t move one');
+    ok((await a('golfmove', { world: 'sponsor', id: pine.id }))._status === 404 && (await gx('golfmove', { world: 'sponsor', id: pine.id }))._status === 403, 'golfmove on the sponsor side: no such action (the expo account: not its side at all)');
+    const MV = await gx('golfmove', { world: 'expo', id: pine.id }), P2 = (await gx('data')).expo.recs.find((r) => r.id === pine.id);
+    ok(MV.ok && P2.list === '' && P2.golfMoved && P2.golfMoved.by === 'Golf Expo' && P2.stage === 'contacted' && (P2.touches || []).length === 1 && (P2.notes || []).length === 1 && P2.next.date === today(), 'Move to Expo leads: off the golf list, its call, note, follow-up and stage kept');
+    ok((await gx('golfmove', { world: 'expo', id: pine.id }))._status === 409, 'moving it again: already in the Expo leads');
+    const HA = await gx('add', { world: 'expo', list: 'golf', name: 'Testhand Golf Links', town: 'Monument', access: 'semi-private', phone: '(719) 555-0103', crole: 'General line' });
+    const H = HA.ok && (await gx('data')).expo.recs.find((r) => r.id === HA.id);
+    ok(H && H.list === 'golf' && H.access === 'semi-private' && H.town === 'Monument' && H.cat === 'Golf courses', 'a golf course added by hand from the tab lands on the golf list');
+    /* the Peak email sender's expo blast reads the desk with the desk's own code: every golf card, moved or not, is left out ('golf') */
+    const pm = execFileSync('php', ['-r', `require getenv('DESK_PEAK_MAIL_LIB'); $R = pmDeskRecs('expo', true); $o = []; foreach ([${JSON.stringify(pine.id)}, ${JSON.stringify(camel.id)}, ${JSON.stringify(HA.id)}] as $i) $o[] = pmCompanySkip('expo', $R[$i], [], time()); echo json_encode($o);`],
+      { env: { ...env, PEAK_DESK_DATA: LD, PEAK_DESK_STORE: join(WEB, 'api/desk-store.php') }, encoding: 'utf8' });
+    ok(pm.trim() === '["golf","golf","golf"]', 'the email sender’s expo blast leaves out every golf course, the moved one too (' + pm.trim() + ')');
+    ok((await gx('del', { world: 'expo', id: H.id })).ok, 'the hand-added one removed again (tidy)');
+  } catch (e) { failN++; console.log('  FAIL Golf courses threw: ' + e.stack); }
   writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 2 }));   /* open again for the screens, whatever happened above */
   /* ---- Matthew's ten decisions (7 Dec 2026): Home your own, Leads your own, proposals private, the Inbox's folders, See through their
      eyes, a No answer two days on, 3 tries ---- */
@@ -3928,7 +3973,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-09.2' && old !== pg, 'the build stamp is 2026-12-09.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-09.3' && old !== pg, 'the build stamp is 2026-12-09.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4233,7 +4278,16 @@ try {
   ok((await js(bgSum)) < 120, 'Look: Dark again'); await js(`localStorage.removeItem('peakdesk.theme')`);
   /* expo */
   await world('expo'); await tab('today');
-  ok(await jsUntil(`location.hash==='#expo/today'&&/Expo leads/.test(document.querySelector('.shead h1').textContent)&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Home,Inbox,Leads,Tours'`), 'Expo leads: the same tabs (Home, Inbox, Leads, Tours)');
+  ok(await jsUntil(`location.hash==='#expo/today'&&/Expo leads/.test(document.querySelector('.shead h1').textContent)&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Home,Inbox,Leads,Golf,Tours'`), 'Expo leads: the same tabs plus Golf courses (Home, Inbox, Leads, Golf, Tours)');
+  /* 9 Dec: the Golf courses tab (its own list and counts; not in Leads) */
+  const lvOld = await js(`localStorage.getItem('peakdesk.leadsview')`); await js(`localStorage.setItem('peakdesk.leadsview','list')`);
+  await tab('golf');
+  ok(await jsUntil(`(()=>{const k=document.querySelector('.golfstrip');const rows=[...document.querySelectorAll('main .row .nm b')].map(e=>e.textContent);return !!k&&rows.length>0&&rows.length<=+k.getAttribute('data-golf')&&rows.includes('Testcamel Country Club')&&!rows.includes('Testpine Golf Course')&&/Golf courses/.test(document.querySelector('.shead h1').textContent)})()`), 'Golf courses tab: its counts strip and its own rows (the moved one is not there)');
+  await js(`[...document.querySelectorAll('main .row[data-id]')].find(e=>/Testcamel/.test(e.textContent)).click()`); await sleep(700);
+  ok(await jsUntil(`!!document.querySelector('.detail .golfsec [data-act="golfmove"]')&&/Private/.test(document.querySelector('.detail .golfsec').textContent)`), 'a golf course’s card: the course (Private, from its source) and Move to Expo leads');
+  await shot('desk-golf-tab.png');
+  await tab('leads');
+  ok(await jsUntil(`!/Testcamel/.test(document.querySelector('main').textContent)`), 'the Expo leads tab does not show the golf courses'); await tab('today'); await js(lvOld == null ? `localStorage.removeItem('peakdesk.leadsview')` : `localStorage.setItem('peakdesk.leadsview',${JSON.stringify(lvOld)})`);
   ok(/Quotes out/.test(await text()) && await js(`!document.querySelector('[data-blk="hot"]')`), 'expo Home: your quotes out (no Hot: that is sponsors)');
   await tab('leads');
   ok(await jsUntil(`document.querySelectorAll('.stiles .stile').length===7`), 'expo Leads: its 7 stage tiles');
