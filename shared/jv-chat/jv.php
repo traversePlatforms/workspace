@@ -40,9 +40,12 @@ if ($app === 'peak') {
 } elseif ($app === 'posts') {
     define('PC', 1);
     $lib = (string) (getenv('PC_LIB') ?: $SITE . '/post-calendar-tools/lib.php'); if (!is_file($lib)) jvDie('no post calendar at ' . $lib);
-    require $lib;
     require_once (getenv('JV_LIB') ?: dirname($lib) . '/jv-lib.php');
-    jvInit(PC_DATA . '/jarvis', 'posts');
+    /* 2026-12-09: one calendar per company (post-calendar-tools/instances.php), one chat log for all four (post-calendar-data/jarvis/, what the
+       watchers read). act works in the calendar the conversation was written in (jvTicketApp), so it can only ever touch that company's posts. */
+    jvInit((string) (getenv('PC_JARVIS') ?: ((string) getenv('PC_PUBLIC') !== '' ? (string) (getenv('PC_DATA') ?: $SITE . '/post-calendar-data') : $SITE . '/post-calendar-data') . '/jarvis'), 'posts');
+    if ($cmd === 'act' && (string) getenv('PC_PUBLIC') === '') { $t0 = jvAll()[$a3] ?? null; putenv('PC_INSTANCE=' . ($t0 ? jvTicketApp($t0) : 'sixfold')); unset($t0); }
+    require $lib;
 } else jvDie("usage: php jv.php <peak|posts> next|count|reply|transcript|attach|final-since|act ...");
 
 /* how the writer hears of a reply, the app's own way */

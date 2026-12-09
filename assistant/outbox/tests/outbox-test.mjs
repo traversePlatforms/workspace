@@ -8,6 +8,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+/* 2026-12-09: these cases are the old one-page Outbox with every company; one Emails app per company is tested in company-apps-test.mjs */
+process.env.OUTBOX_INSTANCE = 'all';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO = path.resolve(HERE, '..', '..', '..');
@@ -156,7 +158,7 @@ const api = (a, body, base = '/outbox-092b0f/api.php', hdr = { 'X-OB': '1' }) =>
 
 try {
   /* 1. sign-in */
-  let r = await req('GET', '/outbox-092b0f/'); ok(r.status === 200 && /<title>Outbox<\/title>/.test(r.text) && r.headers['x-frame-options'] === 'SAMEORIGIN', 'page loads, frameable by the hub only');
+  let r = await req('GET', '/outbox-092b0f/'); ok(r.status === 200 && /<title>Emails<\/title>/.test(r.text) && r.headers['x-frame-options'] === 'SAMEORIGIN', 'page loads, frameable by the hub only');
   ok(!/peak-mail-data|outbox-data|sixfold-private/.test(r.text), 'the page names no private folder');
   r = await api('state'); ok(r.status === 401 && r.json.signin, 'state refused without sign-in');
   r = await req('POST', '/outbox-092b0f/api.php?action=signin', { code: CODE }); ok(r.status === 400, 'a POST without X-OB is refused');
@@ -218,7 +220,7 @@ try {
   ok(/Two-day follow-up: 1 failed/.test(att), 'attention: a Sixfold failure');
   ok(!/end-of-day report has not gone out/.test(att), 'no false alarm: at 3 pm the end of day is not due');
   ok(s.attention[0].level === 'bad', 'problems listed before notes');
-  ok(V.peak.ready && V.peak.lists.length === 3 && V.peak.lists.map(l => l.id).join() === 'sponsors,expo,followup' && V.peak.lists.every(l => l.status === 'paused'), 'Peak summary read through the Peak sender itself (the two lists and the sponsor follow-up, 30 Nov)');
+  ok(V.peak.ready && V.peak.lists.length === 4 && V.peak.lists.map(l => l.id).join() === 'sponsors,expo,hot,followup' && V.peak.lists.every(l => l.status === 'paused'), 'Peak summary read through the Peak sender itself (the two lists and the sponsor follow-up, 30 Nov)');
   /* 3b. tour confirmations from the Peak desk (2026-11-19): counted, and the ones not sent flagged with where to retry */
   ok(V.peak.tours && V.peak.tours.on === false && V.peak.tours.d30 === 0 && !V.peak.tours.open.length && !/tour confirmation/.test(att), 'tour confirmations: off, none yet, nothing flagged');
   fs.appendFileSync(path.join(R, 'peak-mail-data/events.log'), jl([
@@ -460,7 +462,7 @@ try {
       /* Peak: only the two list blasts have a working switch; they are the Peak sender's own Start and Pause */
       await open('peak');
       const PS = JSON.parse(await ev('JSON.stringify({sw:[...document.querySelectorAll("#secList button[role=switch][data-peaksw]")].map(b=>b.dataset.peaksw),ro:[...document.querySelectorAll("#secList span.sw.ro")].map(s=>s.closest("tr").dataset.row),frame:!!document.querySelector("#pf"),ret:!!document.querySelector("#ret [data-ret=old]")})'));
-      ok(PS.sw.join() === 'sponsors,expo,followup' && PS.ro.join() === 'peak-tours,peak-deskmails' && PS.frame && PS.ret, 'Peak: switches for the two lists and the follow-up only; tour confirmations and desk emails read only; the Peak controls and the redirect switch are still there (' + JSON.stringify(PS) + ')');
+      ok(PS.sw.join() === 'sponsors,expo,hot,followup' && PS.ro.join() === 'peak-tours,peak-deskmails' && PS.frame && PS.ret, 'Peak: switches for the two lists and the follow-up only; tour confirmations and desk emails read only; the Peak controls and the redirect switch are still there (' + JSON.stringify(PS) + ')');
       const peakLog = () => fs.readFileSync(path.join(R, 'peak-mail-data', 'events.log'), 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(e => e.t === 'start' || e.t === 'pause');
       let n0 = peakLog().length, q0 = reqs.length;
       await ev('window.__confirm=false;document.querySelector("[data-peaksw=sponsors]").click()'); await sleep(700);

@@ -2,7 +2,7 @@
 # Save The Surge Team's Facebook Page key into the post calendar (4 Dec 2026).
 #   bash traverse/ops/surge-page-token-save.sh
 # Asks for the key with hidden typing, checks with Meta which Page it is (must be "The Surge Team"), then on the server: backs up
-# state.json, saves the key to post-calendar-data/private/client-surge.json (0600) and points the Surge client at that Page ("own" token).
+# state.json, saves the key to post-calendar-surge-data/private/client-surge.json (Surge's own post calendar since 9 Dec 2026) (0600) and points the Surge client at that Page ("own" token).
 # The Surge hold stays on. The key is never printed or written on this machine.
 set -u
 read -r -s -p "Paste The Surge Team Page key, then Enter: " TOK; echo
@@ -45,7 +45,7 @@ EOF
 )
 SG="bash $HOME/jarvis/bin/sg.sh trav"
 printf '%s' "$PHP" | $SG 'cat > ~/www/traverseplatforms.com/post-calendar-tools/_surge-tok.php' || { echo "Could not reach the server."; exit 1; }
-$SG 'cd ~/www/traverseplatforms.com && mkdir -p ~/upload-backups && cp -p post-calendar-data/state.json ~/upload-backups/pc-state.before-surge-page-$(date +%Y%m%d-%H%M%S).json' < /dev/null
-printf '%s' "$TOK" | $SG 'cd ~/www/traverseplatforms.com/post-calendar-tools && php _surge-tok.php; rm -f _surge-tok.php; php runner.php check 2>&1 | grep -i "surge"'
+$SG 'cd ~/www/traverseplatforms.com && mkdir -p ~/upload-backups && cp -p post-calendar-surge-data/state.json ~/upload-backups/pc-state.before-surge-page-$(date +%Y%m%d-%H%M%S).json' < /dev/null
+printf '%s' "$TOK" | $SG 'cd ~/www/traverseplatforms.com/post-calendar-tools && PC_INSTANCE=surge php _surge-tok.php; rm -f _surge-tok.php; PC_INSTANCE=surge php runner.php check 2>&1 | grep -i "surge"'
 unset TOK
 echo "Done. Surge posting is still on hold."

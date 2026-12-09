@@ -1,3 +1,21 @@
+# Emails: one app per company (9 Dec 2026)
+
+Matthew, 9 Dec 2026: "pull surge sixfold traverse and peak apart in terms of the emails and post calendars ... build out one post app for each company and one email app for each company. Rather than having the ability to switch between them inside the app itself." The Outbox code below now goes up once per company; each copy shows, reads and changes only its own company's emails and automations, whoever signs in (Matthew included). There is no company picker.
+
+| Company | Address | Sign-in data | Automations data |
+|---|---|---|---|
+| Peak Pickleball | https://traverseplatforms.com/outbox-092b0f/ (the original address: the live Peak sender, its crons, tracked and unsubscribe links, the Microsoft redirect, the Peak desk and the Peak home handoff all point here, unchanged) | `outbox-data` | `outbox-auto-data` (workspace `peak`) |
+| Sixfold 365 | https://traverseplatforms.com/emails-946ea2/ | `outbox-sixfold-data` | `outbox-auto-sixfold-data` (`aeration365`) |
+| Traverse | https://traverseplatforms.com/emails-e0c051/ | `outbox-traverse-data` | `outbox-auto-traverse-data` (`traverse`, `demo`) |
+| Surge | https://traverseplatforms.com/emails-edef7a/ | `outbox-surge-data` | none (Surge sends nothing automatically) |
+
+- **Which company:** the folder name (`public/lib.php` `OB_INSTANCES`). An unknown folder answers 404. The state answer carries only that company's section (`obViewOne`); Change the words answers 404 outside Sixfold's app and the Microsoft redirect switch outside Peak's. In automations `oaWsAllowed` keeps every list, read, save, seed and ingest to the app's own workspaces, and only Peak's app takes a Peak home screen handoff.
+- **Codes:** each app has its own. Matthew's and Claude Check's (admin, Matthew 9 Dec: "raise Claude Check to admin") are in `~/.ssh/company-apps-codes.txt` (0600, never printed); Claude Check's are also in `~/.ssh/claude-check-codes.txt`. `code.hash` holds one hash a line; `php cli.php addcode` adds a second code from a pipe.
+- **The move (9 Dec):** the automation workspaces were moved (`mv`, nothing copied twice) into their company's data with the poll timer stopped; each kept its connector, people, suppressions, shadow days and log. Backup: `~/upload-backups/before-split-20261209-20261209-122057.tgz`.
+- **Poll:** `auto/connectors/poll.sh` polls and shadows each company's automations in turn (`APPS`). CourtReserve still goes to Peak's.
+- **Build:** `assemble.mjs` writes all four folders; upload each with safe-extract. Never upload `outbox-092b0f/peak/` from a working tree with someone else's uncommitted sender changes.
+- **Tests:** `tests/company-apps-test.mjs` (the four apps on a throwaway site: nothing of another company reachable). The older suites run as the old one-page Outbox (`OUTBOX_INSTANCE=all`, honoured only on the command line and PHP's test server).
+
 # Outbox (built 17 Nov 2026)
 
 One private page for every email Matthew's tools send by themselves. Matthew asked for it on 17 Nov: "Can we make this peak email automatic url. attach to my hub. And can we build out the same thing for the sixfold automated emails we do? and just attach it to the same url. call it something else not peak related". Asked which emails: "Any email (and soon maybe text messages) that we automate".

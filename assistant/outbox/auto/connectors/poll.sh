@@ -12,7 +12,11 @@ set -uo pipefail
 export TZ=America/Denver
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"; REPO="$(cd "$HERE/../../../.." && pwd)"
 STATE="$HOME/.local/state/outbox-poll"; mkdir -p "$STATE"; chmod 700 "$STATE"; LOG="$STATE/poll.log"
-CLI='/usr/local/bin/php ~/www/traverseplatforms.com/public_html/outbox-092b0f/auto/cli.php'
+CLI='/usr/local/bin/php ~/www/traverseplatforms.com/public_html/outbox-092b0f/auto/cli.php'   # Peak's Emails app (CourtReserve -> Peak)
+# 9 Dec 2026: one Emails app per company, each with its own automations (Peak outbox-092b0f, Sixfold emails-946ea2, Traverse emails-e0c051;
+# Surge has none). The server step polls and shadows each one in turn.
+APPS='outbox-092b0f emails-946ea2 emails-e0c051'
+EACH() { local c="" a; for a in $APPS; do c="$c${c:+ && }/usr/local/bin/php ~/www/traverseplatforms.com/public_html/$a/auto/cli.php $1"; done; printf '%s' "$c"; }
 SG="bash $HOME/jarvis/bin/sg.sh trav"
 NIGHTLY="$REPO/matthew/clients/peak-pickleball/data/pulls/.nightly.lock"
 exec 9>"$STATE/poll.lock"; flock -n 9 || { echo "$(date -Is) skip: last poll still running" >> "$LOG"; exit 0; }
@@ -42,7 +46,7 @@ fi
 # ---- (1 Dec 2026) Peak's daily roster runs from its own unit, outbox-auto-roster (roster.sh), not here: it takes longer than this poll's limit.
 
 # ---- 2. the server's own connectors (Sixfold app, Traverse) + the shadow for every workspace that is on
-if out=$($SG "$CLI poll && echo --- && $CLI pollstatus" 2>&1); then
+if out=$($SG "$(EACH poll) && echo --- && $(EACH pollstatus)" 2>&1); then
   echo "$(date -Is) server: $(echo "$out" | sed -n '1,/^---$/p' | grep -v '^---$' | tr '\n' ';')" >> "$LOG"
   now=$(date +%s)
   echo "$out" | sed -n '/^---$/,$p' | grep -v '^---$' | while read -r ws f ok err; do

@@ -25,8 +25,9 @@ if ($action === 'signin') {
     if (count($mine) >= 10) fail('Too many tries. Wait 15 minutes.', 429);
     if ($all >= 50) fail('Sign-in is paused for a while after too many wrong codes.', 429);
     $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($body['code'] ?? '')));
-    $hash = trim((string) @file_get_contents(obData() . '/code.hash'));
-    if ($hash === '' || strlen($code) < 10 || !password_verify($code, $hash)) { $mine[] = $now; $tries[$ip] = $mine; obW('tries.json', $tries); fail('That code did not work.', 401); }
+    /* code.hash: one hash a line (2026-12-09: Matthew's, and Claude Check's on his word "raise Claude Check to admin") */
+    $good = false; if (strlen($code) >= 10) foreach (preg_split('/\R/', trim((string) @file_get_contents(obData() . '/code.hash'))) ?: [] as $hash) if ($hash !== '' && password_verify($code, $hash)) $good = true;
+    if (!$good) { $mine[] = $now; $tries[$ip] = $mine; obW('tries.json', $tries); fail('That code did not work.', 401); }
     $tok = bin2hex(random_bytes(24)); $ses = obJ('sessions.json', []);
     foreach ($ses as $k => $s) if ((int) ($s['last'] ?? 0) < $now - 365 * OB_DAY) unset($ses[$k]);
     $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now]; obW('sessions.json', $ses);
@@ -41,6 +42,8 @@ if ($action === 'signout') {
 if ($action === 'state') out(obView());
 /* the words of Sixfold's customer emails (2026-11-18): Outbox asks the Sixfold app, which checks, keeps and uses them (rounds.php a365words*).
    Only here, with Matthew's sign-in. A save or a put-back changes what Jen's customers get from the next email on, and the app logs who did it. */
+if (in_array($action, ['sxwords', 'sxpreview', 'sxsave', 'sxrestore'], true) && !obHas('sixfold')) fail('Unknown action.', 404);   /* 2026-12-09: Sixfold's Emails app only */
+if ($action === 'peakreturn' && !obHas('peak')) fail('Unknown action.', 404);   /* Peak's only */
 if ($action === 'sxwords') out(obApp('a365words'));
 if (in_array($action, ['sxpreview', 'sxsave', 'sxrestore'], true)) {
     if (!$isPost) fail('POST required', 405);

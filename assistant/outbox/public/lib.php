@@ -18,17 +18,42 @@ declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 date_default_timezone_set('America/Denver');
 
-const OB_PATH = '/outbox-092b0f';
+/* ONE EMAILS APP PER COMPANY (2026-12-09, Matthew: "pull surge sixfold traverse and peak apart in terms of the emails and post calendars ...
+   one email app for each company. Rather than having the ability to switch between them inside the app itself"). The same code goes up into
+   one folder per company; the folder says which company it is. Each has its own sign-in data (code, sessions) and its own automations
+   data, and shows, reads and changes only its own company's emails, whoever signs in. Peak kept the original address and data (its live
+   sender, crons, tracked and unsubscribe links, Microsoft redirect and the Peak desk all point here). An unknown folder answers 404.
+     co: the company; data: sign-in data folder; auto: Outbox automations data folder ('' = no automations); ws: its automation workspaces */
+const OB_INSTANCES = [
+    'outbox-092b0f' => ['co' => 'peak', 'name' => 'Peak Pickleball', 'data' => 'outbox-data', 'auto' => 'outbox-auto-data', 'ws' => ['peak']],
+    'emails-946ea2' => ['co' => 'sixfold', 'name' => 'Sixfold 365', 'data' => 'outbox-sixfold-data', 'auto' => 'outbox-auto-sixfold-data', 'ws' => ['aeration365']],
+    'emails-e0c051' => ['co' => 'traverse', 'name' => 'Traverse', 'data' => 'outbox-traverse-data', 'auto' => 'outbox-auto-traverse-data', 'ws' => ['traverse', 'demo']],
+    'emails-edef7a' => ['co' => 'surge', 'name' => 'Surge', 'data' => 'outbox-surge-data', 'auto' => '', 'ws' => []],
+];
+/** this folder's company; tests only (OUTBOX_INSTANCE, from the command line or PHP's test server): 'all' = the old one-page Outbox with
+    every section, or a folder name above */
+function obInst(): array {
+    static $i = null; if ($i !== null) return $i;
+    $e = (PHP_SAPI === 'cli' || PHP_SAPI === 'cli-server') ? (string) getenv('OUTBOX_INSTANCE') : '';
+    if ($e === 'all') return $i = ['co' => '', 'name' => '', 'data' => 'outbox-data', 'auto' => 'outbox-auto-data', 'ws' => null, 'path' => '/' . basename(__DIR__)];
+    $k = $e !== '' ? $e : basename(__DIR__);
+    if (!isset(OB_INSTANCES[$k])) { if (PHP_SAPI === 'cli') { fwrite(STDERR, "not an Emails app folder: $k\n"); exit(2); } http_response_code(404); exit; }
+    return $i = OB_INSTANCES[$k] + ['path' => '/' . basename(__DIR__)];
+}
+/** '' = every company (tests only) */
+function obCo(): string { return (string) obInst()['co']; }
+function obHas(string $co): bool { return obCo() === '' || obCo() === $co; }
+define('OB_PATH', obInst()['path']);
 const OB_ORIGIN = 'https://traverseplatforms.com';
 const OB_REDIRECT_OLD = OB_ORIGIN . '/peak-mail-31dc56/oauth.php';   /* registered on the Entra app "Matthew outreach" */
-const OB_REDIRECT_NEW = OB_ORIGIN . OB_PATH . '/peak/oauth.php';     /* works once Matthew adds it in Entra */
+const OB_REDIRECT_NEW = OB_ORIGIN . '/outbox-092b0f/peak/oauth.php';     /* works once Matthew adds it in Entra */
 const OB_DAY = 86400;
 
 function obTestOk(): bool { return PHP_SAPI === 'cli' || PHP_SAPI === 'cli-server'; }
 function obNow(): int { $e = obTestOk() ? (string) getenv('OUTBOX_NOW') : ''; return ctype_digit($e) ? (int) $e : time(); }
 /** ~/www/traverseplatforms.com: the folder that holds public_html and every app's data */
 function obRoot(): string { return dirname(__DIR__, 2); }
-function obData(): string { return obRoot() . '/outbox-data'; }
+function obData(): string { return obRoot() . '/' . obInst()['data']; }
 function obReady(): bool { return is_dir(obData()); }
 function obJ(string $f, $def) { $s = @file_get_contents(obData() . '/' . $f); if ($s === false) return $def; $j = json_decode($s, true); return $j === null ? $def : $j; }
 function obW(string $f, $v): bool {
@@ -849,7 +874,11 @@ function obStreams(array $P, array $X, array $T): array {
 
 /* ================================================================ the whole page */
 function obView(): array {
-    $P = obPeak(); $X = obSixfold(); $T = obTraverse();
+    /* 2026-12-09: an Emails app reads only its own company's senders; the others are empty shapes, and only its own section goes to the page */
+    $P = obHas('peak') ? obPeak() : ['ready' => false, 'attention' => [], 'lists' => [], 'today' => 0, 'failToday' => 0, 'waiting' => 0, 'waitingPaused' => 0];
+    $X = obHas('sixfold') ? obSixfold() : ['items' => [], 'attention' => []];
+    $T = obHas('traverse') ? obTraverse() : ['items' => [], 'attention' => [], 'mailFrom' => ''];
+    if (obCo() !== '') return obViewOne($P, $X, $T);
     $att = $P['attention']; foreach ([$X, $T] as $B) { $att = array_merge($att, $B['attention']); foreach ($B['items'] as $it) $att = array_merge($att, $it['attention']); }
     usort($att, fn($a, $b) => ($a[0] === 'bad' ? 0 : 1) <=> ($b[0] === 'bad' ? 0 : 1));
     $sum = fn(array $items, string $k) => array_sum(array_map(fn($i) => (int) ($i[$k] ?? 0), $items));
@@ -859,4 +888,21 @@ function obView(): array {
     return ['ok' => true, 'now' => obNow(), 'summary' => ['sent' => $today, 'waiting' => $wait, 'waitingPaused' => (int) ($P['waitingPaused'] ?? 0), 'failed' => $failed,
         'attention' => array_map(fn($a) => ['level' => $a[0], 'text' => $a[1]], $att)], 'peak' => $P, 'sixfold' => $X, 'traverse' => $T, 'streams' => obStreams($P, $X, $T),
         'texts' => ['note' => 'No text messages are sent automatically yet. Texting is off in the Sixfold app, and where it exists it is one text at a time, typed by a person. When a tool starts texting on its own it gets a section here.']];
+}
+
+/** one company's Emails app (2026-12-09): its own section, its own numbers, its own streams; nothing of any other company */
+function obViewOne(array $P, array $X, array $T): array {
+    $co = obCo(); $I = obInst();
+    $sum = fn(array $items, string $k) => array_sum(array_map(fn($i) => (int) ($i[$k] ?? 0), $items));
+    if ($co === 'peak') { $att = $P['attention']; $sec = $P; $sent = (int) ($P['today'] ?? 0) + (int) ($P['tours']['today'] ?? 0) + (int) ($P['deskmails']['today'] ?? 0); $failed = (int) ($P['failToday'] ?? 0); $wait = (int) ($P['waiting'] ?? 0); }
+    elseif ($co === 'sixfold' || $co === 'traverse') {
+        $B = $co === 'sixfold' ? $X : $T; $att = $B['attention']; foreach ($B['items'] as $it) $att = array_merge($att, $it['attention']);
+        $sec = $B; $sent = $sum($B['items'], 'today'); $failed = $sum($B['items'], 'failToday'); $wait = $sum($B['items'], 'waiting');
+    } else { $att = []; $sec = ['items' => [], 'attention' => []]; $sent = $failed = $wait = 0; }
+    usort($att, fn($a, $b) => ($a[0] === 'bad' ? 0 : 1) <=> ($b[0] === 'bad' ? 0 : 1));
+    $streams = $co === 'surge' ? [] : obStreams($P, $X, $T)[$co];
+    return ['ok' => true, 'now' => obNow(), 'company' => $co, 'companyName' => (string) $I['name'], 'auto' => (string) $I['auto'] !== '',
+        'summary' => ['sent' => [$co => $sent], 'waiting' => [$co => $wait], 'waitingPaused' => $co === 'peak' ? (int) ($P['waitingPaused'] ?? 0) : 0, 'failed' => [$co => $failed],
+        'attention' => array_map(fn($a) => ['level' => $a[0], 'text' => $a[1]], $att)], $co => $sec, 'streams' => [$co => $streams],
+        'texts' => ['note' => 'No text messages are sent automatically yet.']];
 }

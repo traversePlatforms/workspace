@@ -10,7 +10,7 @@ header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-stor
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Outbox</title>
+<title>Emails</title>
 <script>(function(){function a(){try{var t=localStorage.getItem('sixfold.theme');if(t==='light'||t==='dark')document.documentElement.setAttribute('data-theme',t);else document.documentElement.removeAttribute('data-theme')}catch(e){}}a();window.addEventListener('storage',function(e){if(!e.key||e.key==='sixfold.theme')a()})})();</script>
 <style>
 :root{--bg:#f2f4f7;--card:#fff;--ink:#17202b;--soft:#5d6878;--line:#dce1e8;--brand:#2b3a4f;--brand2:#e7ebf1;--warn:#9a5b00;--warnbg:#fff4e0;--bad:#a12a2a;--badbg:#fdeaea;--ok:#1f6b3a;--okbg:#e5f4ea;--off:#6b7280;--offbg:#eef0f3}
@@ -186,7 +186,7 @@ ol.how li{align-items:center}
 </style>
 </head>
 <body>
-<header><h1>Outbox</h1><span class="note" style="color:#dfe6ef" id="asof"></span><a href="auto/" id="autol" style="color:#fff;font:600 14px system-ui,sans-serif;border:1px solid rgba(255,255,255,.4);border-radius:9px;padding:9px 13px;text-decoration:none" title="Automations for client workspaces (29 Nov 2026): shadow only, nothing sends">Automations</a><button id="reload" class="hide">Reload</button><button id="out" class="hide">Sign out</button></header>
+<header><h1 id="apph">Emails</h1><span class="note" style="color:#dfe6ef" id="asof"></span><a href="auto/" id="autol" style="color:#fff;font:600 14px system-ui,sans-serif;border:1px solid rgba(255,255,255,.4);border-radius:9px;padding:9px 13px;text-decoration:none" title="Automations for client workspaces (29 Nov 2026): shadow only, nothing sends">Automations</a><button id="reload" class="hide">Reload</button><button id="out" class="hide">Sign out</button></header>
 <div id="signin" class="card hide">
   <h2>Sign in</h2>
   <label for="code">Sign-in code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -206,7 +206,7 @@ ol.how li{align-items:center}
 const $=s=>document.querySelector(s), esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const when=t=>t?new Date(t*1000).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}):'never';
 const Q=new URLSearchParams(location.search);
-const TABS=[['peak','Peak'],['sixfold','Sixfold'],['traverse','Traverse'],['texts','Texts']];
+let TABS=[['peak','Peak'],['sixfold','Sixfold'],['traverse','Traverse'],['texts','Texts']];
 let V=null, tab=(TABS.some(t=>t[0]===Q.get('tab'))?Q.get('tab'):null)||(()=>{try{return localStorage.getItem('outbox.tab')}catch(e){return null}})()||'peak', peakFrame=null;
 async function api(action,body){
   const o=body===undefined?{credentials:'same-origin'}:{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-OB':'1'},body:JSON.stringify(body)};
@@ -216,14 +216,16 @@ async function api(action,body){
 }
 function show(on){$('#signin').classList.toggle('hide',on);$('#app').classList.toggle('hide',!on);$('#out').classList.toggle('hide',!on);$('#reload').classList.toggle('hide',!on)}
 function flash(t,cls){$('#flash').innerHTML=t?'<div class="flash'+(cls?' '+cls:'')+'">'+t+'</div>':''}
-async function load(){try{V=await api('state');show(true);flash('');draw()}catch(e){if(e.message!=='signin')flash(esc(e.message))}}
+/* 2026-12-09: one Emails app per company (V.company): its own section only, no tabs to other companies */
+function oneCo(){if(!V.company)return;TABS=[[V.company,V.companyName]];tab=V.company;$('#tabs').classList.add('hide');$('#apph').textContent='Emails · '+V.companyName;document.title='Emails · '+V.companyName;$('#autol').classList.toggle('hide',!V.auto)}
+async function load(){try{V=await api('state');oneCo();show(true);flash('');draw()}catch(e){if(e.message!=='signin')flash(esc(e.message))}}
 $('#go').onclick=async()=>{$('#sinote').textContent='';try{await api('signin',{code:$('#code').value});$('#code').value='';load()}catch(e){$('#sinote').textContent=e.message}};
 $('#code').onkeydown=e=>{if(e.key==='Enter')$('#go').click()};
 $('#out').onclick=async()=>{try{await api('signout',{})}catch(e){}peakFrame=null;$('#secPeak').innerHTML='';if(drId)drClose();show(false)};
 $('#reload').onclick=()=>{load();if(peakFrame&&tab==='peak')try{peakFrame.contentWindow.location.reload()}catch(e){}};
 window.addEventListener('message',e=>{if(e.origin===location.origin&&e.data&&e.data.outbox==='signin')show(false)});
 
-const sum=o=>o.peak+o.sixfold+o.traverse, split=o=>'Peak '+o.peak+' · Sixfold '+o.sixfold+' · Traverse '+o.traverse;
+const sum=o=>Object.values(o).reduce((a,b)=>a+b,0), split=o=>V.company?'':'Peak '+o.peak+' · Sixfold '+o.sixfold+' · Traverse '+o.traverse;
 function drawTop(){
   const s=V.summary, bad=s.attention.filter(a=>a.level==='bad').length;
   $('#asof').textContent='as of '+when(V.now);
@@ -233,7 +235,7 @@ function drawTop(){
   /* the first four, then the rest folded (2026-11-23: the list below is the main thing on the page) */
   const li=a=>'<li class="'+a.level+'">'+esc(a.text)+'</li>', A=s.attention, F4=matchMedia('(max-width:700px)').matches?2:4;
   $('#att').innerHTML=A.length?A.slice(0,F4).map(li).join('')+(A.length>F4?'<li class="more"><details><summary>'+(A.length-F4)+' more to know</summary><ul class="att">'+A.slice(F4).map(li).join('')+'</ul></details></li>':''):'<li class="info">Nothing needs you right now.</li>';
-  const cnt={peak:V.peak.today||0,sixfold:V.sixfold.items.reduce((a,i)=>a+i.today,0),traverse:V.traverse.items.reduce((a,i)=>a+i.today,0)};
+  const cnt=V.company?{}:{peak:V.peak.today||0,sixfold:V.sixfold.items.reduce((a,i)=>a+i.today,0),traverse:V.traverse.items.reduce((a,i)=>a+i.today,0)};
   $('#tabs').innerHTML=TABS.map(t=>'<button role="tab" data-tab="'+t[0]+'" aria-selected="'+(t[0]===tab)+'">'+t[1]+(cnt[t[0]]?'<span class="n">'+cnt[t[0]]+' today</span>':'')+'</button>').join('');
   document.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;try{localStorage.setItem('outbox.tab',tab)}catch(e){}draw()});
 }
@@ -298,8 +300,9 @@ const LEADS={
   peak:()=>'Peak Pickleball: every Peak email goes out as '+esc((V.peak.from&&V.peak.from.name)||'Peak Partnerships')+' &lt;'+esc((V.peak.from&&V.peak.from.email)||'partnerships@peakpickleball.us')+'&gt;; replies are read from there onto the Peak desk. The list blasts switch here or in the Peak controls below; tour confirmations and desk emails switch in the Peak desk.',
   sixfold:()=>'Sixfold 365 (Brandon\'s company, run by Jen). These come from the Sixfold app; nothing here turns one on or off or changes who gets it. <b>One thing you can change here:</b> the words of the four customer emails (Change the words, in each one\'s drawer), which go to Jen\'s customers.',
   traverse:()=>'Traverse (yours): the Prospect Desk, the website, sign-ups and the client apps. <b>Read only</b> here.',
+  surge:()=>'Surge: no email is sent automatically for Surge. When one is, it shows here.',
   texts:()=>esc(V.texts.note)};
-const TITLES={peak:'Peak',sixfold:'Sixfold',traverse:'Traverse',texts:'Texts'};
+const TITLES={peak:'Peak',sixfold:'Sixfold',traverse:'Traverse',surge:'Surge',texts:'Texts'};
 function drawSecTop(){
   const R=rows(); let h='<section class="card secc"><h2>'+TITLES[tab]+' automations <span class="soft cnt">'+R.length+' '+(R.length===1?'stream':'streams')+'</span></h2><div class="lead">'+LEADS[tab]()+'</div>';
   h+='<div class="strip" id="strip">'+strip(R)+'</div>';

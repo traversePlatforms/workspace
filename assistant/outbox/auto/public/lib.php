@@ -42,7 +42,9 @@ const OA_KINDS = ['opted-in', 'cold'];
  * not marked is promotional. */
 const OA_PURPOSES = ['service', 'promotional'];
 
-function oaData(): string { $e = obTestOk() ? (string) getenv('OA_DATA') : ''; return $e !== '' ? $e : obRoot() . '/outbox-auto-data'; }
+function oaData(): string { $e = obTestOk() ? (string) getenv('OA_DATA') : ''; return $e !== '' ? $e : obRoot() . '/' . ((string) obInst()['auto'] ?: 'outbox-auto-data-none'); }
+/** 2026-12-09: one Emails app per company; this app's automations hold only its own company's workspaces (obInst ws; null = every one, tests) */
+function oaWsAllowed(string $id): bool { $w = obInst()['ws']; return $w === null || in_array($id, (array) $w, true); }
 function oaReady(): bool { return is_dir(oaData()); }
 function oaSafeId(string $s): bool { return (bool) preg_match('/^[a-z0-9][a-z0-9-]{0,40}$/', $s); }
 function oaJ(string $rel, $def) { $s = @file_get_contents(oaData() . '/' . $rel); if ($s === false) return $def; $j = json_decode($s, true); return $j === null ? $def : $j; }
@@ -134,9 +136,9 @@ function oaHandoffTake(string $tok): ?array {
 }
 
 /* ================================================================ workspaces */
-function oaWsIds(): array { $o = []; foreach (glob(oaData() . '/ws/*/workspace.json') ?: [] as $f) $o[] = basename(dirname($f)); sort($o); return $o; }
+function oaWsIds(): array { $o = []; foreach (glob(oaData() . '/ws/*/workspace.json') ?: [] as $f) if (oaWsAllowed(basename(dirname($f)))) $o[] = basename(dirname($f)); sort($o); return $o; }
 function oaWs(string $id): ?array {
-    if (!oaSafeId($id)) return null; $w = oaJ('ws/' . $id . '/workspace.json', null); if (!is_array($w)) return null;
+    if (!oaSafeId($id) || !oaWsAllowed($id)) return null; $w = oaJ('ws/' . $id . '/workspace.json', null); if (!is_array($w)) return null;
     return oaWsDefaults($w + ['id' => $id]);
 }
 function oaWsDefaults(array $w): array {
@@ -149,7 +151,7 @@ function oaWsDefaults(array $w): array {
     $w += ['name' => $w['id'], 'publicName' => '', 'tz' => 'America/Denver', 'on' => false, 'ownerMayApprove' => false, 'address' => '', 'phone' => '', 'secret' => '', 'samples' => []];
     return $w;
 }
-function oaWsSave(array $w): bool { $id = (string) $w['id']; $w['updated'] = obNow(); return oaW('ws/' . $id . '/workspace.json', $w); }
+function oaWsSave(array $w): bool { $id = (string) $w['id']; if (!oaWsAllowed($id)) return false; $w['updated'] = obNow(); return oaW('ws/' . $id . '/workspace.json', $w); }
 /** what the page may see of a workspace: never the unsubscribe secret */
 function oaWsPublic(array $w): array { unset($w['secret']); return $w; }
 function oaAutos(string $ws): array { return (array) oaJ('ws/' . $ws . '/automations.json', ['automations' => []])['automations']; }
@@ -820,6 +822,7 @@ function oaNewId(array $A, string $base): string { $b = preg_replace('/[^a-z0-9-
 function oaSeed(string $name, bool $force = false): string {
     $seed = oaJsonFile(__DIR__ . '/seed/' . basename($name) . '.json'); if (!is_array($seed)) return 'no seed called ' . $name;
     $w = (array) $seed['workspace']; $id = (string) $w['id']; if (!oaSafeId($id)) return 'bad id';
+    if (!oaWsAllowed($id)) return 'workspace ' . $id . ' belongs to another company\'s Emails app (left out)';
     if (oaWs($id) && !$force) return 'workspace ' . $id . ' exists already (left as it is)';
     $w['secret'] = bin2hex(random_bytes(24)); $w['created'] = obNow(); oaWsSave(oaWsDefaults($w));
     @mkdir(oaData() . '/ws/' . $id . '/assets', 0700, true); @mkdir(oaData() . '/ws/' . $id . '/shadow', 0700, true);

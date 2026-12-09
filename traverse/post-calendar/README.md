@@ -1,5 +1,25 @@
 # Post calendar (built 2026-10-31)
 
+## One calendar per company (9 Dec 2026)
+
+Matthew, 9 Dec 2026: "build out one post app for each company ... Rather than having the ability to switch between them inside the app itself." `server/instances.php` lists four calendars; the code (`post-calendar-tools/`) is shared, each company has its own page folder and data folder, and every view, change, handoff and runner pass keeps to that one company (`lib.php` `PC_COMPANY`, `pcMine`), Matthew's admin included.
+
+| Company | Address | Data |
+|---|---|---|
+| Sixfold 365 | https://traverseplatforms.com/posts-ab8c57/ (the original: Jen's sign-in, the request watcher, jen-learn unchanged) | `post-calendar-data` |
+| Surge | https://traverseplatforms.com/posts-5b27dc/ | `post-calendar-surge-data` |
+| Peak Pickleball | https://traverseplatforms.com/posts-9f88b1/ (the Peak home handoff lands here) | `post-calendar-peak-data` |
+| Traverse | https://traverseplatforms.com/posts-b7bd0e/ (a Traverse client with no Page: nothing can post) | `post-calendar-traverse-data` |
+
+- **Runner:** the cron's plain `php runner.php` starts one pass per company (each its own `runner.lock`). Other commands: `PC_INSTANCE=<company> php runner.php ...`; `hold`, `unhold`, `roll`, `show` and `requests` pick the named client's calendar by themselves.
+- **Peak is a demo (Matthew 9 Dec):** Facebook and Instagram are held for Peak (`holds` fb, ig, kept through the move), and Peak has no LinkedIn, so nothing can publish even when Cammie approves. Lift only on Matthew's go: `php runner.php unhold peak fb,ig`.
+- **Codes:** Matthew's and Claude Check's admin codes per calendar in `~/.ssh/company-apps-codes.txt`; the editor (Claude drafts) has the same code on all four: `node tools/pc.mjs <cmd> --app surge|peak|traverse|sixfold` (or `PC_APP=`; Sixfold when neither). Jen's code is unchanged.
+- **J.A.R.V.I.S.:** one chat log for all four (`post-calendar-data/jarvis/`, what the watchers read); each conversation carries its calendar (`app`) and each calendar lists only its own; `jv.php posts act` works in the conversation's own calendar.
+- **The move (9 Dec, `tools/split-move.php`):** under the original state and runner locks, Surge's 27 and Peak's 24 posts (all drafts), their client records, Page tokens, pictures (copied, addresses pointed at the new folders) and history lines went to their own data; then they were taken out of the original. Backup: `~/upload-backups/before-split-20261209-20261209-122057.tgz`.
+- **LinkedIn (Surge):** a new Connect LinkedIn from Surge's calendar returns to `posts-5b27dc/api/linkedin-oauth.php`, which must be added in the LinkedIn app's redirect URLs first; the app keys go to Surge's data (`tools/linkedin-app.sh push`).
+- **Tests:** `test/company-apps-test.mjs` (nothing of another company reachable, the handoff only on Peak's, the runner per company, the chat kept apart).
+
+
 Matthew's approval calendar for the clients' Facebook and Instagram posts, with the server runner that publishes them. Built on his ask
 ("build the calendar and server runner, also set that up for surge as well"); clients beyond Sixfold 365 and Surge are added in the page.
 

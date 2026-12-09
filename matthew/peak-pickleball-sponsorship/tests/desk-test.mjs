@@ -5731,7 +5731,7 @@ try {
     const tiles = async (c) => ((await c('me')).tiles || []);
     const ks = (T) => T.map((t) => t.k + (t.on === false ? ':off' : t.on === true ? ':on' : '')).join(',');
     ok(ks(await tiles(qa)) === 'desk,qr,numbers,emails:off,posts:off', 'home, an admin: the desk, QR codes, Peak numbers, and Member emails & texts and Posts marked Off');
-    const AT = await tiles(qa); ok(AT.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/?from=peak', 'the Off tiles open the automations app (Peak’s workspace) and the post calendar, each at its own sign-in');
+    const AT = await tiles(qa); ok(AT.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-9f88b1/?from=peak', 'the Off tiles open the automations app (Peak’s workspace) and the post calendar, each at its own sign-in');
     ok(ks(await tiles(qs)) === 'desk', 'home, a seller: the desk only (no QR, no Off tiles)');
     const XT = await tiles(qx); ok(ks(XT) === 'desk' && XT[0].expo === true, 'home, an expo account: the desk only, as Expo leads');
     ok((await qs('qrlist'))._status === 403 && (await qx('qrlist'))._status === 403 && (await qs('qrnew', { title: 'x', url: 'https://peakpickleball.us' }))._status === 403, 'the QR API refuses a seller and an expo account (403)');
@@ -6154,7 +6154,7 @@ try {
     ok((await ht('homego', { app: 'emails' }))._status === 403 && !existsSync(KF), 'while the apps are off: no handoff (403), and no key made yet');
     php(['homeapp', 'emails', 'on']); php(['homeapp', 'posts', 'on']);
     { const T3 = await tiles(ht); ok(ks(T3) === 'qr,numbers,emails:on,posts:on' && T3.filter((t) => t.k === 'emails' || t.k === 'posts').every((t) => t.go === true && t.view === true && !('href' in t)), 'homeapp emails on + posts on: the apps account’s two tiles are normal tiles that open view only (go, no link of their own)'); }
-    { const AT3 = await tiles(ha); ok(ks(AT3) === 'desk,qr,numbers,emails:on,posts:on' && AT3.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT3.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-ab8c57/?from=peak' && !AT3.find((t) => t.k === 'posts').go, 'the admin’s tiles open the apps at their own sign-ins, as before'); }
+    { const AT3 = await tiles(ha); ok(ks(AT3) === 'desk,qr,numbers,emails:on,posts:on' && AT3.find((t) => t.k === 'emails').href === 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak' && AT3.find((t) => t.k === 'posts').href === 'https://traverseplatforms.com/posts-9f88b1/?from=peak' && !AT3.find((t) => t.k === 'posts').go, 'the admin’s tiles open the apps at their own sign-ins, as before'); }
     ok(ks(await tiles(hs)) === 'desk' && ks(await tiles(hx)) === 'desk', 'a seller and an expo account without the apps: still no tiles for them');
     const g1 = await ht('homego', { app: 'emails' });
     ok(g1.ok && g1.url === 'https://traverseplatforms.com/outbox-092b0f/auto/api.php?action=handoff' && g1.ttl === 60 && /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(g1.h), 'homego emails: a handoff for the automations app');
@@ -6162,7 +6162,7 @@ try {
       ok(P.v === 1 && P.app === 'emails' && P.name === 'Tyler Test' && P.role === 'viewer' && P.scope === 'peak' && P.exp - P.iat === 60 && Math.abs(P.iat - now) < 5 && /^[a-f0-9]{32}$/.test(P.n) && Object.keys(P).sort().join() === 'app,exp,iat,level,n,name,role,scope,v' && P.level === 'view', 'the handoff: the person, the app, viewer on Peak, 60 seconds, a one-use number; nothing else');
       ok(crypto.createHmac('sha256', key).update('peak-handoff|' + p).digest('base64url') === sig, 'signed with the key only the server holds');
       ok((statSync(KF).mode & 0o777) === 0o600 && (statSync(dirname(KF)).mode & 0o777) === 0o700 && key.length === 64, 'the key: made on first use, 64 characters, 0600 in a 0700 folder'); }
-    const g2 = await ht('homego', { app: 'posts' }); ok(g2.ok && g2.url === 'https://traverseplatforms.com/posts-ab8c57/api/cal.php?action=handoff' && JSON.parse(Buffer.from(g2.h.split('.')[0], 'base64url').toString()).app === 'posts' && g2.h !== g1.h, 'homego posts: a handoff for the post calendar, a new one each time');
+    const g2 = await ht('homego', { app: 'posts' }); ok(g2.ok && g2.url === 'https://traverseplatforms.com/posts-9f88b1/api/cal.php?action=handoff' && JSON.parse(Buffer.from(g2.h.split('.')[0], 'base64url').toString()).app === 'posts' && g2.h !== g1.h, 'homego posts: a handoff for the post calendar, a new one each time');
     ok((await ha('homego', { app: 'posts' }))._status === 403 && (await hs('homego', { app: 'posts' }))._status === 403 && (await hx('homego', { app: 'emails' }))._status === 403, 'no handoff for an admin (own sign-ins), a seller or an expo account without the app');
     ok((await ht('homego', { app: 'desk' }))._status === 404 && (await ht('homego', { app: 'qr' }))._status === 404 && (await ht('homego'))._status === 405 && (await ht('homego', { app: 'emails' }, false))._status === 400, 'homego: only emails or posts, only a POST from the page (the X-Desk header)');
     ok((await client()('homego', { app: 'emails' }))._status === 401, 'homego signed out: 401');
@@ -6185,10 +6185,15 @@ try {
       ok(/"level":"full"/.test(readFileSync(join(LD, 'home-go.log'), 'utf8')), 'the log names the level');
       php(['setapps', 'Level Person', 'qr,numbers,emails:view']); ok(pl(await LV('homego', { app: 'emails' })).level === 'view' && (await LV('homego', { app: 'posts' }))._status === 403, 'back to emails:view and no Posts: a view handoff, and none for Posts');
       php(['setapps', 'Level Person', 'none']);
-      /* Claude Check (the read-only check account, an admin): a handoff now, view only; Matthew's own tiles keep their links */
+      /* Claude Check (an admin): a handoff; with nothing on its list, view; Matthew's own tiles keep their links.
+         9 Dec (Matthew changed it: "raise Claude Check to admin"): it takes the level on its list like any other admin, so full on both */
       const CT = await tiles(cc), ce = CT.find((t) => t.k === 'emails');
-      ok(ce && ce.go && ce.level === 'view' && !('href' in ce), 'Claude Check: its Emails and Posts tiles use the handoff, view only (9 Dec)');
+      ok(ce && ce.go && ce.level === 'view' && !('href' in ce), 'Claude Check: its Emails and Posts tiles use the handoff, view with nothing on its list');
       const c1 = await cc('homego', { app: 'posts' }); ok(c1.ok && pl(c1).level === 'view' && pl(c1).name === 'Claude Check', 'Claude Check’s handoff: view, its own name');
+      php(['setapps', 'Claude Check', 'qr,numbers,emails:full,posts:full']);
+      const c2 = await cc('homego', { app: 'emails' }), c3 = await cc('homego', { app: 'posts' });
+      ok(c2.ok && pl(c2).level === 'full' && c3.ok && pl(c3).level === 'full', 'Claude Check raised to admin (Matthew, 9 Dec): emails:full and posts:full give full handoffs');
+      php(['setapps', 'Claude Check', 'none']);
       ok((await ha('homego', { app: 'emails' }))._status === 403 && (await tiles(ha)).find((t) => t.k === 'emails').href, 'Matthew (the test stand-in): no handoff, his tiles keep the apps’ own sign-ins'); }
     php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
     ok((await ht('homego', { app: 'posts' }))._status === 403 && ks(await tiles(ht)) === 'qr,numbers,emails:off,posts:off', 'homeapp off again: Coming soon, no handoff');
@@ -6280,7 +6285,7 @@ try {
     await shot('home-apps-viewonly-phone-dark.png');
     await js(`(()=>{window.__sub=null;HTMLFormElement.prototype.submit=function(){var i=this.querySelector('input[name=h]');window.__sub={a:this.action,m:this.method,h:i?i.value:''}};document.querySelector('[data-app="posts"]').click();return 1})()`);
     await waitFor(`!!window.__sub`, 'the Posts tile posts a handoff');
-    ok(await js(`(()=>{const s=window.__sub;return s.a==='https://traverseplatforms.com/posts-ab8c57/api/cal.php?action=handoff'&&s.m==='post'&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.h)&&location.pathname==='/home/'&&!/[?&]h=/.test(location.href)})()`), 'a tap on Posts: a form POST of a fresh handoff to the post calendar (never in the address)');
+    ok(await js(`(()=>{const s=window.__sub;return s.a==='https://traverseplatforms.com/posts-9f88b1/api/cal.php?action=handoff'&&s.m==='post'&&/^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(s.h)&&location.pathname==='/home/'&&!/[?&]h=/.test(location.href)})()`), 'a tap on Posts: a form POST of a fresh handoff to the post calendar (never in the address)');
     php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
     await W2(1366, 900, false); await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply&&window.__lookApply();1`);
   } catch (e) { failN++; console.log('  FAIL the home screen facelift threw: ' + e.stack); }

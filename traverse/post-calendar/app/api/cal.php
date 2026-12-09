@@ -7,6 +7,7 @@ declare(strict_types=1);
  * its account. For a client sign-in every other client and its posts answer "no such" (404), and the Meta Pages list is refused.) Every write is a POST
  * with the X-PC header (a form on another site cannot set it). Framed only by pages on this site (the Traverse hub), like the Prospect Desk. */
 define('PC', 1);
+define('PC_PUBLIC_DIR', basename(dirname(__DIR__)));   /* 2026-12-09: which company's calendar this is (lib.php, instances.php) */
 require (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php');
 
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
@@ -78,11 +79,11 @@ $HANDOFF = !empty($me['handoff']);
 if ($HANDOFF && (!in_array($ROLE, PC_HANDOFF_LEVELS, true) || (array) ($me['clients'] ?? []) !== [PC_HANDOFF_CLIENT] || (int) ($me['at'] ?? 0) < time() - PC_HANDOFF_HOURS * 3600)) { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); fail('Signed out.', 401); }
 $ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client'; $VIEWER = $ROLE === 'viewer'; $DRAFTER = $ROLE === 'drafter';
 $SCOPE = in_array($ROLE, PC_SCOPED, true) ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client, viewer or drafter sign-in with none sees nothing */
-$MEVIEW = ['name' => $ME, 'role' => $ROLE] + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []);
+$MEVIEW = ['name' => $ME, 'role' => $ROLE] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []);
 if ($action === 'signout') { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); setcookie('postcal', '', ['expires' => 1, 'path' => $cookiePath]); out(['ok' => true]); }
 function needAdmin(): void { global $ADMIN; if (!$ADMIN) fail('Only Matthew\'s sign-in can do that.', 403); }
 function needApprover(): void { global $APPROVER; if (!$APPROVER) fail('Only an approver\'s sign-in can do that. This one adds drafts and answers change requests.', 403); }
-function inScope(string $cid): bool { global $SCOPE; return $SCOPE === null || in_array($cid, $SCOPE, true); }
+function inScope(string $cid): bool { global $SCOPE; return pcMine($cid) && ($SCOPE === null || in_array($cid, $SCOPE, true)); }   /* 2026-12-09: never another company's, whoever is signed in */
 /* a client or post outside a client sign-in's scope answers exactly like one that does not exist */
 function needClient(array $S, string $id): array { $c = $S['clients'][$id] ?? null; if (!$c || !inScope($id)) fail('No such client.', 404); return $c; }
 function needPost(array &$S, string $id): array { $p = $S['posts'][$id] ?? null; if (!$p || $p['status'] === 'removed' || !inScope((string) $p['client'])) fail('No such post.', 404); return $p; }
@@ -103,13 +104,13 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('JV_LIB') : '';
     $libDir = dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php'));
     require_once ($e !== '' ? $e : (is_file($libDir . '/jv-lib.php') ? $libDir . '/jv-lib.php' : dirname(__DIR__, 4) . '/shared/jv-chat/jv-lib.php'));
-    jvInit(PC_DATA . '/jarvis', 'posts');
+    jvInit(PC_JARVIS, 'posts', PC_COMPANY === '' ? null : fn(array $t) => jvTicketApp($t) === PC_COMPANY);   /* 2026-12-09: one chat log, each calendar sees only its own company's conversations */
     $jvAll = $ADMIN;
     if ($action === 'jvfile') { $x = jvServeFile($ME, $jvAll, (string) ($_GET['id'] ?? ''), (string) ($_GET['f'] ?? '')); fail($x['error'], (int) $x['code']); }
     if ($action === 'jvlist') out(['ok' => true, 'admin' => $jvAll, 'tickets' => jvList($ME, $jvAll)]);
     if (!$isPost) fail('POST required', 405);
     if ($action === 'jvclose') { $x = jvClose($ME, $jvAll, (string) ($body['id'] ?? '')); if (isset($x['error'])) fail($x['error'], (int) $x['code']); out(['ok' => true]); }
-    $x = jvSend($ME, $jvAll, (array) $body, ['role' => $ROLE, 'scope' => $SCOPE, 'acct' => (string) ($me['acct'] ?? '')]); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
+    $x = jvSend($ME, $jvAll, (array) $body, ['role' => $ROLE, 'scope' => $SCOPE, 'acct' => (string) ($me['acct'] ?? '')] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : [])); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
     out($x);
 }
 if ($action === 'data') {
@@ -462,7 +463,8 @@ switch ($action) {
                 if ($igId !== '' && $o['ig_id'] === $igId) fail('That Instagram account is already assigned to ' . $o['name'] . '.', 409);
             }
             $new = $id === '';
-            if ($new) { $base = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-') ?: 'client'; $id = $base; $n = 2; while (isset($S['clients'][$id])) $id = $base . '-' . $n++; }
+            if ($new && PC_COMPANY !== '') { if (isset($S['clients'][PC_COMPANY])) fail('This calendar already has its company. Each company has its own calendar.', 409); $id = PC_COMPANY; }   /* 2026-12-09 */
+            elseif ($new) { $base = trim(preg_replace('/[^a-z0-9]+/', '-', strtolower($name)), '-') ?: 'client'; $id = $base; $n = 2; while (isset($S['clients'][$id])) $id = $base . '-' . $n++; }
             elseif (!isset($S['clients'][$id])) fail('No such client.', 404);
             $c = $S['clients'][$id] ?? ['id' => $id, 'archived' => false, 'created' => ['by' => $ME, 'at' => pcNow()]];
             $moved = !$new && ($c['page_id'] !== $pageId || $c['ig_id'] !== $igId || ($c['conn'] ?? 'pipeline') !== $conn);

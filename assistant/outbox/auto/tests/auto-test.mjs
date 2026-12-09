@@ -7,6 +7,8 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mapToFacts, mapRoster, visitFacts, PATCH_KEYS, paidType, unpaidDues, rosterMembers } from '../connectors/courtreserve.mjs';
+/* 2026-12-09: these cases are the old one-page Outbox with every company; one Emails app per company is tested in company-apps-test.mjs */
+process.env.OUTBOX_INSTANCE = 'all';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '..', '..', '..', '..');
 const R = fs.mkdtempSync(path.join(os.tmpdir(), 'oauto-')), PUB = path.join(R, 'public_html'), AUTO = path.join(PUB, 'outbox-092b0f', 'auto'), DATA = path.join(R, 'outbox-auto-data');

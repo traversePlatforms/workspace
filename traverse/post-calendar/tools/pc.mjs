@@ -38,7 +38,12 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const LOADED = process.env.PC_LOADED || join(dirname(fileURLToPath(import.meta.url)), '..', 'loaded.jsonl');   /* 16 Nov: every draft this tool loads */
-const BASE = process.env.PC_BASE || 'https://traverseplatforms.com/posts-ab8c57/api/cal.php';
+/* 2026-12-09: one calendar per company. PC_APP=sixfold|surge|peak|traverse (or --app <company> anywhere on the line) picks it; Sixfold's when
+   neither is given. The editor code is the same on all four. */
+const APPS = { sixfold: 'posts-ab8c57', surge: 'posts-5b27dc', peak: 'posts-9f88b1', traverse: 'posts-b7bd0e' };
+const ai = process.argv.indexOf('--app'); const APP = ai > 1 ? process.argv.splice(ai, 2)[1] : (process.env.PC_APP || 'sixfold');
+if (!APPS[APP]) { console.error('no such company calendar: ' + APP + ' (sixfold, surge, peak, traverse)'); process.exit(2); }
+const BASE = process.env.PC_BASE || 'https://traverseplatforms.com/' + APPS[APP] + '/api/cal.php';
 const CODE_FILE = process.env.PC_CODE_FILE || join(homedir(), '.ssh', 'post-calendar-editor-code.txt');
 const BRANDS = { sixfold: 'sixfold', 'sixfold365': 'sixfold', 'sixfold 365': 'sixfold', surge: 'surge' };
 let cookie = '';
@@ -128,7 +133,7 @@ async function answer(id) {
   if (arg('--li-comment')) { body.li_comment = readFileSync(arg('--li-comment'), 'utf8').trim(); any = true; }
   if (arg('--note')) { body.note = arg('--note'); any = true; }   /* what changed, shown on the post (16 Nov) */
   if (arg('--keep')) {   /* 16 Nov: keep these pictures, in this order (1-based, as the post shows them now): removes and reorders */
-    const d = await call('data', null, '&client=' + encodeURIComponent(arg('--client') || 'sixfold')); const p = d.posts.find((q) => q.id === id); if (!p) throw new Error('no such post: ' + id);
+    const d = await call('data', null, '&client=' + encodeURIComponent(arg('--client') || APP)); const p = d.posts.find((q) => q.id === id); if (!p) throw new Error('no such post: ' + id);
     const n = arg('--keep').split(',').map((x) => Number(x.trim())); if (!n.length || n.some((k) => !(k >= 1 && k <= p.images.length))) throw new Error('--keep takes picture numbers 1..' + p.images.length);
     body.images = n.map((k) => ({ file: p.images[k - 1].file })); any = true;
   }
@@ -206,7 +211,7 @@ async function setCard(id, file, keep = false) {
   return call('cardset', fd);
 }
 async function postById(id) {
-  const d = await call('data', null, '&client=' + encodeURIComponent(arg('--client') || 'sixfold')); const p = d.posts.find((q) => q.id === id);
+  const d = await call('data', null, '&client=' + encodeURIComponent(arg('--client') || APP)); const p = d.posts.find((q) => q.id === id);
   if (!p) throw new Error('no such post: ' + id); return p;
 }
 const media = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error('could not fetch ' + url + ' (HTTP ' + r.status + ')'); return Buffer.from(await r.arrayBuffer()); };
@@ -286,7 +291,7 @@ async function due(client, hours) {
 }
 async function photos(id) {
   const out = resolve(arg('--out') || '.'); mkdirSync(out, { recursive: true });
-  const r = (await call('requests', null, '&client=' + encodeURIComponent(arg('--client') || 'sixfold'))).requests.find((q) => q.post === id);
+  const r = (await call('requests', null, '&client=' + encodeURIComponent(arg('--client') || APP))).requests.find((q) => q.post === id);
   if (!r) throw new Error('no open change request on ' + id);
   if (!r.photos || !r.photos.length) { console.log('the request has no photos'); return; }
   for (const [i, x] of r.photos.entries()) {
@@ -315,7 +320,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   else if (cmd === 'notice' && a1 && arg('--text') !== undefined) { await call('notice', { id: a1, text: arg('--text'), kind: process.argv.includes('--waiting') ? 'waiting' : 'info' }); console.log(arg('--text') ? 'notice set on ' + a1 : 'notice taken off ' + a1); }
   else if (cmd === 'due') console.log(JSON.stringify(await due(a1 && !a1.startsWith('--') ? a1 : 'sixfold', Number(arg('--hours') || 24)), null, 2));
   else if (cmd === 'list') {   /* one client's posts: id, time (Mountain), status, what still blocks Approve */
-    const d = await call('data', null, '&client=' + encodeURIComponent(a1 || 'sixfold'));
+    const d = await call('data', null, '&client=' + encodeURIComponent(a1 || APP));
     const fmt = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Denver', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' });
     for (const p of d.posts) console.log([p.id, p.at ? fmt.format(new Date(p.at * 1000)) : 'unscheduled', p.openRequest ? 'changes' : p.status, p.type, p.targets.join('+'), p.problems.join(' ') || 'ready'].join(' | '));
   }

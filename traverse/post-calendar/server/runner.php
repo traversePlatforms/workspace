@@ -30,6 +30,22 @@ declare(strict_types=1);
  * platforms that did not go are tried. On failure: one email to m.sharpe@traverseplatforms.com (the travMail path). Prints no tokens. */
 if (PHP_SAPI !== 'cli') { http_response_code(404); exit; }
 define('PC', 1);
+/* 2026-12-09: one calendar per company (instances.php). The cron's plain `php runner.php` starts one pass per company calendar (each with
+   its own runner.lock, in the background) and stops. Any other command works on PC_INSTANCE's calendar; for a command that names a client
+   (hold, unhold, roll, show, requests), that client's own calendar when PC_INSTANCE is not set; else Sixfold's. */
+if ((string) getenv('PC_PUBLIC') === '' && (string) getenv('PC_INSTANCE') === '') {
+    $pcList = (array) (function () { return require __DIR__ . '/instances.php'; })();
+    $pcArgs = array_slice($argv, 1);
+    if (!$pcArgs) {
+        $site = rtrim((string) (getenv('PC_SITE') ?: dirname(__DIR__)), '/\\');
+        foreach ($pcList as $k => $v) if (is_file($site . '/' . $v['data'] . '/state.json'))
+            exec('PC_INSTANCE=' . escapeshellarg($k) . ' ' . escapeshellarg(PHP_BINARY ?: 'php') . ' ' . escapeshellarg(__FILE__) . ' > /dev/null 2>&1 &');
+        exit(0);
+    }
+    $pcC = (string) ($pcArgs[1] ?? '');
+    if (in_array($pcArgs[0], ['hold', 'unhold', 'roll', 'show', 'requests'], true) && isset($pcList[$pcC])) putenv('PC_INSTANCE=' . $pcC);
+    unset($pcList, $pcArgs, $pcC);
+}
 require __DIR__ . '/lib.php';
 
 $args = array_slice($argv, 1); $cmd = $args[0] ?? '';
@@ -135,6 +151,7 @@ $legacyLive = is_file(PC_SITE . '/sixfold-private/social-queue.json');
 [$claimed, $mailNow] = pcMutate(function (array &$S) use ($now, $legacyLive) {
     $claim = []; $mail = [];
     foreach ($S['posts'] as $id => &$p) {
+        if (!pcMine((string) $p['client'])) continue;   /* 2026-12-09: a company's calendar sends only its own company's posts */
         if ($p['status'] === 'publishing' && $now - (int) $p['claimed'] > PC_STUCK) {
             $p['status'] = 'failed'; $p['error'] = 'The runner stopped part way through this post. Check Facebook and Instagram before trying again: what went is listed below.';
             pcLog($p, 'runner', 'Failed: the runner stopped part way'); $mail[] = $id; continue;
@@ -333,7 +350,7 @@ function pcRollForward(int $now): int {
     return (int) pcMutate(function (array &$S) use ($now) {
         $moved = 0; $tz = new DateTimeZone(PC_TZ);
         foreach ($S['clients'] as $cid => $c) {
-            if (empty($c['roll']) || !empty($c['archived'])) continue;
+            if (empty($c['roll']) || !empty($c['archived']) || !pcMine((string) $cid)) continue;
             $ids = []; $min = PHP_INT_MAX;
             foreach ($S['posts'] as $id => $p) if ($p['client'] === $cid && in_array($p['status'], ['draft', 'approved'], true) && (int) ($p['at'] ?? 0) > 0 && empty($p['pinned'])) { $ids[] = $id; $min = min($min, (int) $p['at']); }
             if (!$ids || $min >= $now + 86400) continue;

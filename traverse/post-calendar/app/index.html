@@ -149,7 +149,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
   function approver() { return !!D.me && (D.me.role === 'admin' || D.me.role === 'client'); }
   function scoped() { return !!D.me && !!D.me.clients; }
   function viewer() { return !!D.me && D.me.role === 'viewer'; }   /* 2026-12-05: looks only (the Peak home screen's view-only sign-in) */
-  function home() { return scoped() && D.me.clients.length === 1 ? D.me.clients[0] : ''; }   /* a one-client sign-in lives on that client's calendar */
+  function home() { if (D.me && D.me.app) return D.me.app; return scoped() && D.me.clients.length === 1 ? D.me.clients[0] : ''; }   /* 2026-12-09: each company has its own calendar (me.app): it always lives on that client, no switching */   /* a one-client sign-in lives on that client's calendar */
   function api(action, body, query) {
     var url = API + '?action=' + action + (query || ''), o = { credentials: 'same-origin', headers: {} };
     if (body instanceof FormData) { o.method = 'POST'; o.body = body; o.headers['X-PC'] = '1'; }
@@ -203,7 +203,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
       ctx: function () { return { screen: D.client ? 'client' : 'clients', client: D.client || '' }; } });
   }
   function load(cid) {
-    if (scoped() && D.me.clients.indexOf(cid) < 0) cid = home();   /* a client sign-in never asks for another client (a remembered one from Matthew's use of this phone, say) */
+    if (D.me && D.me.app) cid = D.me.app; else if (scoped() && D.me.clients.indexOf(cid) < 0) cid = home();   /* a client sign-in never asks for another client (a remembered one from Matthew's use of this phone, say) */
     return api('data', null, cid ? '&client=' + encodeURIComponent(cid) : '').then(function (j) {
       D.me = j.me; D.clients = j.clients; D.statuses = j.statuses; D.pages = j.pages; D.client = j.client || null; D.posts = j.posts || []; D.slots = j.slots || []; D.counts = j.counts || null; D.video = j.video || null;
       if (viewer()) $('who').innerHTML = esc(j.me.name) + ' <span class="pill" id="viewonly">View only</span>'; else $('who').textContent = j.me.name + (approver() ? '' : ' (drafts only)');
@@ -216,7 +216,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
   function nav(state, replace) { try { history[replace ? 'replaceState' : 'pushState'](Object.assign({ pc: 1, client: '' }, state), '', location.pathname + location.search); } catch (e) {} }
   function showClient(cid) { cid = cid || ''; store('postcal.client', cid || 'all'); nav({ client: cid }); return load(cid).catch(function () {}); }
   function start(me) {
-    if (me && me.name) D.me = { name: me.name, role: me.role, clients: me.clients };
+    if (me && me.name) D.me = { name: me.name, role: me.role, clients: me.clients, app: me.app };
     $('signin').hidden = true; $('app').hidden = false;
     var c = store('postcal.client'); c = c && c !== 'all' ? c : '';
     if (home()) c = home();
@@ -684,11 +684,12 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
         + (c.li ? '<small>LinkedIn: ' + esc(liLine(c.li)) + '</small>' : '')
         + '<div class="acts"><button class="btn small ghost" data-ed="' + esc(c.id) + '">Edit</button><button class="btn small ghost" data-ar="' + esc(c.id) + '">' + (c.archived ? 'Restore' : 'Archive') + '</button></div></div>';
     });
-    h += '<button class="btn wide" id="cadd">+ Add a client</button></div>';
+    if (!(D.me && D.me.app && D.clients.length)) h += '<button class="btn wide" id="cadd">+ Add a client</button>';   /* 2026-12-09: a company's calendar holds that one company */
+    h += '</div>';
     $('sheet').innerHTML = h; $('sheet').hidden = false; document.body.style.overflow = 'hidden';
     if (!(history.state && history.state.sheet)) nav({ client: D.client || '', sheet: 'clients' });
     $('cback').onclick = closeSheet;
-    $('cadd').onclick = function () { clientForm(null); };
+    if ($('cadd')) $('cadd').onclick = function () { clientForm(null); };
     $('sheet').querySelectorAll('[data-ed]').forEach(function (b) { b.onclick = function () { clientForm(D.clients.filter(function (c) { return c.id === b.getAttribute('data-ed'); })[0]); }; });
     $('sheet').querySelectorAll('[data-ar]').forEach(function (b) { b.onclick = function () {
       var c = D.clients.filter(function (x) { return x.id === b.getAttribute('data-ar'); })[0];

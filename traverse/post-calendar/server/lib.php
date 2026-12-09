@@ -25,13 +25,37 @@ declare(strict_types=1);
  *   public_html/<path>/media/  the pictures under random names, so Facebook and Instagram can fetch them at a stable public address.
  *
  * Test hooks (never set on the server): PC_SITE, PC_DATA, PC_PUBLIC, PC_ORIGIN, PC_GRAPH (a stand-in for graph.facebook.com), PC_NOW (the
- * runner's clock), PC_POLL_SLEEP (seconds between Instagram status checks), TRAV_MAIL_MOCK (failure emails to a file, as travMail). */
+ * runner's clock), PC_POLL_SLEEP (seconds between Instagram status checks), TRAV_MAIL_MOCK (failure emails to a file, as travMail),
+ * PC_COMPANY (with PC_PUBLIC only: the one client that test calendar keeps to; unset = every client, the old single calendar).
+ *
+ * ONE CALENDAR PER COMPANY (2026-12-09, Matthew: "one post app for each company ... Rather than having the ability to switch between them
+ * inside the app itself"): instances.php lists the four (sixfold, surge, peak, traverse), each with its own page folder and data folder.
+ * Which one a request is: the page folder it came in through (api/cal.php sets PC_PUBLIC_DIR), or PC_INSTANCE on the command line (the
+ * runner, jv.php), else sixfold. PC_COMPANY is that company: every view, change, handoff and runner pass keeps to that one client, whoever
+ * is signed in (Matthew included); an unknown page folder answers 404. */
 if (!defined('PC')) { http_response_code(404); exit; }
 date_default_timezone_set('America/Denver');
 const PC_TZ = 'America/Denver';
 define('PC_SITE', rtrim((string) (getenv('PC_SITE') ?: dirname(__DIR__)), '/\\'));
-define('PC_DATA', (string) (getenv('PC_DATA') ?: PC_SITE . '/post-calendar-data'));
-define('PC_PUBLIC', trim((string) (getenv('PC_PUBLIC') ?: @file_get_contents(__DIR__ . '/public-path.txt'))));
+define('PC_INSTANCES', (array) require __DIR__ . '/instances.php');
+if ((string) getenv('PC_PUBLIC') !== '') {   /* a test calendar */
+    define('PC_PUBLIC', trim((string) getenv('PC_PUBLIC')));
+    define('PC_COMPANY', trim((string) getenv('PC_COMPANY')));
+    define('PC_DATA', (string) (getenv('PC_DATA') ?: PC_SITE . '/post-calendar-data'));
+} else {
+    $pcInst = null;
+    if (defined('PC_PUBLIC_DIR')) { foreach (PC_INSTANCES as $k => $v) if ($v['public'] === PC_PUBLIC_DIR) $pcInst = $k; }
+    elseif (PHP_SAPI === 'cli') $pcInst = (string) (getenv('PC_INSTANCE') ?: 'sixfold');
+    if ($pcInst === null || !isset(PC_INSTANCES[$pcInst])) { if (PHP_SAPI === 'cli') { fwrite(STDERR, "no such post calendar: " . (string) $pcInst . "\n"); exit(2); } http_response_code(404); exit; }
+    define('PC_COMPANY', $pcInst);
+    define('PC_PUBLIC', PC_INSTANCES[$pcInst]['public']);
+    define('PC_DATA', (string) (getenv('PC_DATA') ?: PC_SITE . '/' . PC_INSTANCES[$pcInst]['data']));
+    unset($pcInst);
+}
+/** the J.A.R.V.I.S. chat: one log for every company's calendar (the watchers read this one folder), each conversation tagged with its app */
+define('PC_JARVIS', (string) (getenv('PC_JARVIS') ?: ((string) getenv('PC_PUBLIC') !== '' ? PC_DATA : PC_SITE . '/post-calendar-data') . '/jarvis'));
+/** this calendar keeps to its own company: true for that client only ('' = a test calendar with every client) */
+function pcMine(string $client): bool { return PC_COMPANY === '' || $client === PC_COMPANY; }
 define('PC_MEDIA_DIR', PC_SITE . '/public_html/' . PC_PUBLIC . '/media');
 define('PC_ORIGIN', rtrim((string) (getenv('PC_ORIGIN') ?: 'https://traverseplatforms.com'), '/'));
 define('PC_GRAPH', (string) (getenv('PC_GRAPH') ?: 'https://graph.facebook.com/v21.0/'));
@@ -84,7 +108,7 @@ function pcState(): array {
     $s = pcJread('state.json', null);
     /* 29 Nov: a state file that is there but cannot be read is never taken for a first run (that started the calendar again, empty) */
     if (!is_array($s) && is_file(pcDir() . '/state.json')) throw new RuntimeException('state.json is there but cannot be read: put it back from a backup');
-    if (!is_array($s)) $s = ['clients' => pcSeedClients(), 'posts' => []];
+    if (!is_array($s)) $s = ['clients' => array_filter(pcSeedClients(), fn($c) => pcMine((string) $c['id'])), 'posts' => []];   /* a new company calendar starts with its own seed client only (2026-12-09) */
     $s += ['clients' => [], 'posts' => []];
     return $s;
 }
@@ -595,7 +619,7 @@ function pcClientView(array $c): array { $c['ownToken'] = ($c['conn'] ?? '') ===
 function pcRequestsOpen(array $S, string $client = ''): array {
     $out = [];
     foreach ($S['posts'] as $p) {
-        if ($p['status'] === 'removed' || ($client !== '' && $p['client'] !== $client)) continue;
+        if ($p['status'] === 'removed' || !pcMine((string) $p['client']) || ($client !== '' && $p['client'] !== $client)) continue;
         $r = pcOpenRequest($p); if (!$r) continue;
         $card = is_array($p['card'] ?? null) ? ['tpl' => $p['card']['tpl'], 'title' => $p['card']['title'] ?? '', 'hasPhoto' => !empty($p['card']['bg']), 'box' => $p['card']['box'], 'src' => $p['card']['src'] ?? '', 'words' => $p['card']['words'] ?? null] : null;   /* + a card recipe and the request's photos (2026-11-19); + where it was built and its words (30 Nov) */
         $photos = array_map(fn($x) => ['file' => $x['file'], 'w' => $x['w'] ?? null, 'h' => $x['h'] ?? null, 'path' => 'api/cal.php?action=reqphoto&post=' . rawurlencode((string) $p['id']) . '&f=' . rawurlencode((string) $x['file'])], (array) ($r['photos'] ?? []));
@@ -620,6 +644,7 @@ const PC_HANDOFF_LEVELS = ['view' => 'viewer', 'full' => 'client', 'draft' => 'd
 function pcHandoffKey(): ?string { $k = @file_get_contents(PC_SITE . '/peak-handoff/handoff.key'); return is_string($k) && strlen(trim($k)) >= 64 ? trim($k) : null; }
 /** [name, role here] or null; a good handoff is marked used (kept until it would have run out anyway) */
 function pcHandoffTake(string $tok): ?array {
+    if (!pcMine(PC_HANDOFF_CLIENT)) return null;   /* 2026-12-09: only the Peak calendar takes a Peak home screen handoff */
     $key = pcHandoffKey(); if ($key === null || strlen($tok) > 2000 || !preg_match('/^([A-Za-z0-9_-]+)\.([A-Za-z0-9_-]+)$/', $tok, $m)) return null;
     $want = rtrim(strtr(base64_encode(hash_hmac('sha256', 'peak-handoff|' . $m[1], $key, true)), '+/', '-_'), '=');
     if (!hash_equals($want, $m[2])) return null;

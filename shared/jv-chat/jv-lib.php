@@ -25,7 +25,10 @@ const JV_TID = '/^h[0-9]{14}[0-9a-f]{4}$/D';
 const JV_TEXT_MAX = 2000;
 const JV_REPLY_MAX = 4000;
 
-function jvInit(string $dir, string $app): void { $GLOBALS['JV_CFG'] = ['dir' => rtrim($dir, '/\\'), 'app' => $app]; }
+/* $keep (2026-12-09, one post calendar per company sharing one chat log): which conversations this page may see at all (jvTicketApp) */
+function jvInit(string $dir, string $app, ?callable $keep = null): void { $GLOBALS['JV_CFG'] = ['dir' => rtrim($dir, '/\\'), 'app' => $app, 'keep' => $keep]; }
+/** the post calendar a conversation was written in: its own mark (since 9 Dec 2026), or the client it was opened on, or Sixfold's (the first calendar) */
+function jvTicketApp(array $t): string { $a = (string) ($t['pcapp'] ?? ''); if ($a !== '') return $a; $c = is_array($t['ctx'] ?? null) ? (string) ($t['ctx']['client'] ?? '') : ''; return $c !== '' ? $c : 'sixfold'; }
 function jvApp(): string { return (string) ($GLOBALS['JV_CFG']['app'] ?? ''); }
 function jvDir(string $sub = ''): string {
     $d = (string) ($GLOBALS['JV_CFG']['dir'] ?? ''); if ($d === '') throw new RuntimeException('jvInit first');
@@ -58,7 +61,7 @@ function jvAudioSniff(string $b): string {
 }
 
 /** every conversation, keyed by id, with its messages in order (internal fields kept: the app's own checks need role/scope/acct) */
-function jvAll(): array {
+function jvAll(bool $everyone = false): array {
     $T = [];
     foreach (jvRows() as $r) {
         $id = (string) ($r['id'] ?? ''); $k = (string) ($r['t'] ?? ''); if (!preg_match(JV_TID, $id)) continue;
@@ -70,7 +73,7 @@ function jvAll(): array {
             }
             continue;
         }
-        if (!isset($T[$id])) { if ($k !== 'msg') continue; $T[$id] = ['id' => $id, 'by' => (string) ($r['from'] ?? ''), 'role' => (string) ($r['role'] ?? ''), 'at' => (int) ($r['at'] ?? 0), 'status' => 'new', 'msgs' => [], 'ctx' => $r['ctx'] ?? null, 'updated' => 0]; }
+        if (!isset($T[$id])) { if ($k !== 'msg') continue; $T[$id] = ['id' => $id, 'by' => (string) ($r['from'] ?? ''), 'role' => (string) ($r['role'] ?? ''), 'at' => (int) ($r['at'] ?? 0), 'status' => 'new', 'msgs' => [], 'ctx' => $r['ctx'] ?? null, 'updated' => 0] + (isset($r['app']) ? ['pcapp' => (string) $r['app']] : []); }
         $t = &$T[$id];
         if ($k === 'msg') {
             $t['msgs'][] = ['from' => (string) ($r['from'] ?? ''), 'text' => (string) ($r['text'] ?? ''), 'at' => (int) ($r['at'] ?? 0), 'who' => 'person',
@@ -83,7 +86,8 @@ function jvAll(): array {
         } elseif ($k === 'status') $t['status'] = (string) ($r['status'] ?? $t['status']);
         $t['updated'] = (int) ($r['at'] ?? 0); unset($t);
     }
-    return $T;
+    $keep = $GLOBALS['JV_CFG']['keep'] ?? null;
+    return $everyone || !$keep ? $T : array_filter($T, $keep);
 }
 /** who may see a conversation: its writer, or an admin of the app */
 function jvMay(array $t, string $me, bool $all): bool { return $all || strcasecmp((string) $t['by'], $me) === 0; }
@@ -142,7 +146,7 @@ function jvSend(string $me, bool $all, array $body, array $who = []): array {
     $T = jvAll(); $id = (string) ($body['id'] ?? ''); $isNew = $id === '';
     if (!$isNew && (!preg_match(JV_TID, $id) || !isset($T[$id]) || !jvMay($T[$id], $me, $all))) return ['error' => 'No such conversation.', 'code' => 404];
     if (!jvThrottle($me)) return ['error' => 'That is a lot of messages in an hour. Give it a few minutes.', 'code' => 429];
-    if ($isNew) do { $id = 'h' . (new DateTime('@' . jvNow()))->setTimezone(jvTz())->format('YmdHis') . bin2hex(random_bytes(2)); } while (isset($T[$id]));
+    if ($isNew) { $TA = jvAll(true); do { $id = 'h' . (new DateTime('@' . jvNow()))->setTimezone(jvTz())->format('YmdHis') . bin2hex(random_bytes(2)); } while (isset($TA[$id])); }
     $c = is_array($body['ctx'] ?? null) ? $body['ctx'] : []; $ctx = [];
     foreach (['screen' => 60, 'card' => 60, 'post' => 40, 'client' => 40, 'name' => 100] as $k => $max) if (isset($c[$k]) && is_string($c[$k]) && $c[$k] !== '') $ctx[$k] = mb_substr($c[$k], 0, $max);
     $d = jvFilesDir() . '/' . $id; $photos = []; $audio = [];
@@ -160,6 +164,7 @@ function jvSend(string $me, bool $all, array $body, array $who = []): array {
     $row = ['t' => 'msg', 'id' => $id, 'from' => $me, 'text' => $text, 'ctx' => $ctx ?: null, 'role' => (string) ($who['role'] ?? '')];
     if (array_key_exists('scope', $who)) $row['scope'] = $who['scope'];
     if (!empty($who['acct'])) $row['acct'] = (string) $who['acct'];
+    if (!empty($who['app'])) $row['app'] = (string) $who['app'];   /* the post calendar it was written in (2026-12-09) */
     if (!jvAppend($row + ($photos ? ['photos' => $photos] : []) + ($audio ? ['audio' => $audio] : []))) return ['error' => 'Could not save that. Try again.', 'code' => 500];
     @chmod(jvLog(), 0600);
     return ['ok' => true, 'new' => $isNew, 'ticket' => jvView(jvAll()[$id], $me)];

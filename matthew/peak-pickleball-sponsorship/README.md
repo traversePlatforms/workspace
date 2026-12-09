@@ -65,7 +65,7 @@ Member emails & texts and Posts show as dashed Coming soon tiles to admins and t
 view and read only access to the post and emails" and "I just wanna keep it simple" (no extra codes). Both are on (`homeapp emails on`,
 `homeapp posts on`). For a person with the app on their apps list the tile reads "View only" and a tap signs them straight in, view only:
 the page asks the desk for a handoff (`homego`, POST with X-Desk; desk-qr.php homeGo) and posts it as a form to the app
-(`outbox-092b0f/auto/api.php?action=handoff`, `posts-ab8c57/api/cal.php?action=handoff`), which makes its own session: viewer on the Peak
+(`outbox-092b0f/auto/api.php?action=handoff`, `posts-9f88b1/api/cal.php?action=handoff` (Peak's own post calendar since 9 Dec 2026)), which makes its own session: viewer on the Peak
 workspace / the Peak client, 12 hours, nothing else. The handoff is signed (HMAC-SHA256) with `~/www/traverseplatforms.com/peak-handoff/handoff.key`
 (made by the desk on first use, 0600 in a 0700 folder, never printed), names the person and the app, says role viewer and scope peak, lasts
 60 seconds and is used once (each app keeps the used ones). An admin gets no handoff: Matthew's tiles open the apps at his own sign-ins.

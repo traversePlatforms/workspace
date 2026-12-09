@@ -27,7 +27,7 @@ require_once __DIR__ . '/qr-lib.php';
 
 const APPS_ROLE = 'apps';   /* the Peak apps account: home screen and apps, no sponsor desk (5 Dec evening) */
 const APPS_KNOWN = ['qr', 'numbers', 'emails', 'posts'];   /* numbers: Peak numbers (5 Dec, desk-numbers.php) */
-const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/?from=peak'];
+const HOME_LINKS = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/?w=peak', 'posts' => 'https://traverseplatforms.com/posts-9f88b1/?from=peak'];
 const QR_ACTIONS = ['qrlist', 'qrone', 'qrimg', 'qrnew', 'qredit', 'qrpause', 'qrresume', 'qrremove', 'qrback', 'qrfrom', 'qrstyle'];
 /* a code's look (5 Dec later, Matthew: "Are we able to get the QR images like it has on QRCG"): the dots, the corner markers, their colours,
    the Peak mountain and the words under it. Peak style (round dots, square corners, the mountain) is what Make our version falls back on. */
@@ -113,7 +113,7 @@ function homeOwner(string $name): bool {
 function homeLevel(string $me, string $role, string $app): ?string {
     if (homeOwner($me)) return null;
     $lv = appLevel($me, $app);
-    if ($me === 'Claude Check') return 'view';
+    /* 9 Dec 2026 (Matthew: "raise Claude Check to admin"): Claude Check gets the level on its list like any other admin (it was view only) */
     if ($role === 'admin') return $lv ?? 'view';
     return $lv;
 }
@@ -130,7 +130,8 @@ function qrOk(string $me, string $role): bool { return $role === 'admin' || in_a
    turns it into its own view-only session. The handoff is signed with a key only this server holds (peak-handoff/handoff.key beside
    public_html, 0600; made here on first use), names the person and the app, says viewer on Peak and nothing else, lasts 60 seconds and is
    used once (the app keeps the used ones). The apps refuse anything else, so a handoff can never give more than view only on Peak. ---- */
-const HANDOFF_TO = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/api.php?action=handoff', 'posts' => 'https://traverseplatforms.com/posts-ab8c57/api/cal.php?action=handoff'];
+/* 9 Dec 2026: Posts is Peak's own post calendar now (one per company: traverse/post-calendar/server/instances.php); Emails stays Peak's own Outbox */
+const HANDOFF_TO = ['emails' => 'https://traverseplatforms.com/outbox-092b0f/auto/api.php?action=handoff', 'posts' => 'https://traverseplatforms.com/posts-9f88b1/api/cal.php?action=handoff'];
 const HANDOFF_TTL = 60;
 function handoffKeyFile(): string { $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('PEAK_HANDOFF_KEY') : ''; return $e !== '' ? $e : dirname(__DIR__, 3) . '/peak-handoff/handoff.key'; }
 function handoffKey(): ?string {

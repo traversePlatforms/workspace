@@ -6,6 +6,7 @@ declare(strict_types=1);
  * see post-calendar-tools/linkedin.php), lists the Pages he can post for, and lets him pick one. Says LinkedIn's refusal in plain words.
  * Shows no token, ever. */
 define('PC', 1);
+define('PC_PUBLIC_DIR', basename(dirname(__DIR__)));   /* 2026-12-09: which company's calendar (instances.php) */
 require (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php');
 
 header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
