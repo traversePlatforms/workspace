@@ -58,6 +58,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 require_once __DIR__ . '/ct-logo.php';
+require_once __DIR__ . '/desk-auto.php';   /* 8 Dec 2026: the welcome and agreement by themselves after the deposit; J.A.R.V.I.S. tells Matthew of deposits and signatures */
 
 const CT_BASE = 'https://links.peakpickleball.us/sign/';   /* 4 Dec 2026: on Peak's own name (was https://traverseplatforms.com/peak-sign/, which still works) */
 const CT_WAIT = 'Waiting on Peak’s contract from Tyler.';
@@ -464,7 +465,7 @@ function ctSendWords(array $D, array $ver, array $f, string $url, int $exp, stri
 function ctPrep(array $b, string $me): array {
     $x = ctDealFor((string) ($b['did'] ?? '')); if (isset($x['error'])) return $x; [$D, $ver, $R] = $x;
     $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A);
-    $f = ctFromCard($R, $A); if (is_array($b['fields'] ?? null)) $f = ctFieldsIn($b['fields']);
+    $f = function_exists('acFields') ? acFields($D, $R) : ctFromCard($R, $A); if (is_array($b['fields'] ?? null)) $f = ctFieldsIn($b['fields']);   /* 8 Dec: the details saved on the proposal (dealctf) first */
     $now = ctNow(); $exp = $now + $conf['days'] * 86400;
     $open = null; foreach ($A['c'] as $c) if ($c['did'] === $D['did'] && in_array(ctState($c), ['sent', 'countersign'], true)) $open = ctCard($c);
     $m = ctSendWords($D, $ver, $f, ctBase() . '?c=…', $exp, ctNoteIn($b['note'] ?? '')); $mine = dmMine($me);
@@ -484,10 +485,11 @@ function ctOnNewVersion(string $did, string $by): void {
     $A = ctAll(); if (ctVoidOpen($A, $did, $by, 'the proposal changed (a new version)')) { ctSave($A); dlLog(['t' => 'ct-void', 'did' => $did, 'by' => $by, 'why' => 'new version']); }
 }
 /** Send: ONE email (the seller's one tap), from Peak Partnerships with the seller's signature, with the link. Never without the tap. */
-function ctSend(array $b, string $me): array {
+/** $o (8 Dec 2026, desk-auto.php): auto = sent by the desk itself after the deposit (as Peak Partnerships, PE_BY), gateAs = whose "Online signing live" gate it passes (the proposal's maker, or who turned the switch on) */
+function ctSend(array $b, string $me, array $o = []): array {
     $x = ctDealFor((string) ($b['did'] ?? '')); if (isset($x['error'])) return $x; [$D, $ver, $R] = $x;
     if ((int) ($b['v'] ?? 0) !== (int) $ver['v']) return ['error' => 'The proposal changed since this was opened (now version ' . $ver['v'] . '). Look at the new one and send that.', 'code' => 409];
-    $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A); $why = ctBlock($tpl, $conf) ?: ctGate($conf, $me); if ($why !== '') return ['error' => $why, 'code' => 409];
+    $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A); $why = ctBlock($tpl, $conf) ?: ctGate($conf, (string) ($o['gateAs'] ?? $me)); if ($why !== '') return ['error' => $why, 'code' => 409];
     $f = ctFieldsIn($b['fields'] ?? []); $to = $f['email'];
     if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['error' => 'Type the signer’s email: the link goes there.'];
     if (!dmConf()['on']) return ['error' => 'Desk emails are off. They turn on once Matthew says go.', 'code' => 409];
@@ -496,6 +498,7 @@ function ctSend(array $b, string $me): array {
     $c = ['cid' => $cid, 'did' => $D['did'], 'v' => (int) $ver['v'], 'id' => (string) $D['id'], 'company' => (string) $R['name'], 'tv' => (int) $tpl['v'], 'by' => $me, 'at' => $now,
         'exp' => $now + $conf['days'] * 86400, 'to' => $to, 'fields' => $f, 'state' => 'sent', 'views' => [], 'terms' => $conf['terms']];   /* the Terms version it goes with (3 Dec 2026) */
     if (defined('DESK_GO')) $c['go'] = ['words' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : ''];   /* sent by J.A.R.V.I.S. on Matthew's words (4 Dec 2026) */
+    if (!empty($o['auto'])) $c['auto'] = ['via' => AC_VIA, 'rule' => AC_RULE, 'gateAs' => (string) ($o['gateAs'] ?? '')];   /* 8 Dec 2026: sent by itself after the deposit */
     $c['text'] = ctMerge((string) $tpl['text'], ctVals($D, $ver, $f, $conf, $now, $c));
     $res = dlLock(function () use ($c, $me) {
         $A = ctAll(); $n = ctVoidOpen($A, $c['did'], $me, 'sent again'); $A['c'][$c['cid']] = $c;
@@ -504,7 +507,7 @@ function ctSend(array $b, string $me): array {
     });
     if (empty($res['ok'])) return $res;
     $m = ctSendWords($D, $ver, $f, ctUrl($c), (int) $c['exp'], ctNoteIn($b['note'] ?? ''));
-    $mx = dmSend('sponsor', $R, ['to' => $to, 'name' => $f['signer_name'], 'subject' => $m['subject'], 'text' => $m['text']], $me, ['tx' => 1]);
+    $mx = dmSend('sponsor', $R, ['to' => $to, 'name' => $f['signer_name'], 'subject' => $m['subject'], 'text' => $m['text']], $me, ['tx' => 1] + ($me === PE_BY ? ['sig' => CT_PEAK_SIG, 'replyto' => ''] : []));
     dlLock(function () use ($cid, $mx) { $A = ctAll(); if (!isset($A['c'][$cid])) return; $A['c'][$cid]['mail'] = ['ok' => !empty($mx['ok']), 'state' => (string) ($mx['state'] ?? ''), 'ref' => (string) ($mx['ref'] ?? ''), 'why' => (string) ($mx['why'] ?? $mx['error'] ?? '')];
         if (empty($mx['ok'])) { $A['c'][$cid]['state'] = 'void'; $A['c'][$cid]['void'] = ['by' => 'the desk', 'at' => ctNow(), 'why' => 'the email was not sent']; } ctSave($A); });
     if (empty($mx['ok'])) return ['error' => (string) ($mx['error'] ?? 'It did not send.'), 'code' => 409];
@@ -641,6 +644,7 @@ function ctSign(string $cid, array $in, string $sig, array $logo): array {
     });
     if (empty($res['ok'])) return $res;
     if ($res['state'] === 'signed') ctAfterFinal($cid); else ctAskCountersign($cid);
+    try { acSigned($cid); } catch (Throwable $e) { error_log('peak signed notice: ' . $e->getMessage()); }   /* 8 Dec: J.A.R.V.I.S. tells Matthew (desk-auto.php) */
     return $res;
 }
 function ctClosedWhy(string $st): string {
@@ -835,11 +839,12 @@ function ctDealPost(array $b, string $by): array {
     $pick = []; foreach ($P as $p) { if (empty($p['email']) || !empty($p['dnc'])) continue; $e = strtolower((string) $p['email']); if ($e === $to && $name === '') $name = (string) $p['name']; $pick[$e] = ['email' => $e, 'name' => (string) $p['name'], 'role' => (string) $p['role']]; }
     if ($who['email'] !== '' && !isset($pick[$who['email']])) $pick = [$who['email'] => ['email' => $who['email'], 'name' => $who['name'], 'role' => !empty($D['signed']) ? 'Signed' : '']] + $pick;
     if ($name === 'general inbox') $name = '';
+    if ($name === '' && trim((string) ($b['name'] ?? '')) !== '') $name = clean($b['name'], 100);   /* 8 Dec: the signer named on the proposal's saved details (desk-auto.php) */
     $v = dlLast($D); if (!empty($D['signed'])) foreach ($D['versions'] as $x) if ($x['v'] === (int) $D['signed']['v']) $v = $x;
     $first = ctFirst($name);
     if ($what === 'welcome') { $W = ctWVals($D, $v, $first, (string) $D['company'], false, $conf); $m = ['subject' => trim(ctFill($conf['welcome']['subject'], $W)), 'text' => trim((string) preg_replace("/\n{3,}/", "\n\n", ctFill($conf['welcome']['body'], $W)))]; }
     else $m = ctReceiptWords($D, $v, $first);
-    $mine = dmMine($by);
+    $mine = $by === PE_BY ? ['sig' => CT_PEAK_SIG, 'replyto' => ''] : dmMine($by);   /* 8 Dec: sent by itself after the deposit: Peak Partnerships' signature */
     $hole = preg_match('/\[[^\]\n]{3,}\]/', $m['subject'] . "\n" . $m['text'], $hm) ? $hm[0] : '';
     $ok = filter_var($to, FILTER_VALIDATE_EMAIL);
     $out = ['ok' => true, 'what' => $what, 'to' => $to, 'cc' => [], 'subject' => $m['subject'], 'text' => rtrim($m['text']) . "\n" . $mine['sig'], 'from' => dmOut(false, $by)['from'], 'auto' => $conf['auto'],
@@ -888,13 +893,16 @@ function ctStream(string $path, string $base): void {
 const CT_SELLER = ['ctprep', 'ctsend', 'ctvoid', 'ctpost', 'ctdealpost'];
 const CT_ADMIN = ['ctset', 'cttplsave', 'cttplread', 'ctadopt', 'ctretpl', 'ctviewsours'];
 function ctAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
-    if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Contracts are for the sellers and admins.', 403);
+    if (!in_array($ROLE, ['admin', 'seller'], true) && !prMakes($ME, $ROLE)) fail('Contracts are for the sellers and admins.', 403);   /* 8 Dec: and whoever may make proposals */
     if ($action === 'ctfile') { ctFileOut((string) ($_GET['cid'] ?? ''), (string) ($_GET['k'] ?? 'pdf')); }
     if ($action === 'ctpdfprev') ctPdfPreview((string) ($_GET['did'] ?? ''), $ME);
     if (!$isPost) fail('POST required', 405);
     if (in_array($action, CT_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
     $look = $action === 'ctprep' || (in_array($action, ['ctpost', 'ctdealpost'], true) && !empty($body['preview']));
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
+    /* 8 Dec 2026 (Matthew): a proposal someone else made is read only (only its maker, Matthew and Brandon act on it) */
+    if (!$look && in_array($action, CT_SELLER, true)) { $cid0 = (string) ($body['cid'] ?? ''); $did0 = (string) ($body['did'] ?? '') ?: (string) (ctAll()['c'][$cid0]['did'] ?? ''); $D0 = $did0 !== '' ? (dlAll()[$did0] ?? null) : null;
+        if ($D0 && !prAll($ME, $ROLE) && !prMaker($D0, $ME)) fail('This proposal is ' . first2((string) ($D0['by'] ?? '')) . '’s: you can see it, not change it.', 403); }
     if (defined('DESK_VIA') && !$look) {   /* 4 Dec 2026: as Matthew, the welcome marked outside, and the welcome or a contract sent on his words for that send */
         $outside = $action === 'ctdealpost' && !empty($body['outside']);
         if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl', 'ctviewsours', 'ctvoid'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);

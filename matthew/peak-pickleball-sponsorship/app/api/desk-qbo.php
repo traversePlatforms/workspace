@@ -352,7 +352,10 @@ function qbTakeDeposit(array $D, array $b, string $me): array {
     $online = !empty($g['j']['Invoice']['AllowOnlineACHPayment']) || !empty($g['j']['Invoice']['AllowOnlineCreditCardPayment']);
     $pay = ['inv' => $iid, 'doc' => (string) ($I['DocNumber'] ?? ''), 'amount' => $amt, 'email' => $email, 'name' => $email === $who['email'] ? $who['name'] : '', 'link' => preg_match('#^https://#', $link) ? $link : '', 'cust' => $c['id'], 'item' => $item, 'by' => $me, 'at' => time(), 'env' => (string) (qbState()['env'] ?? ''), 'part' => 'dep'];
     $pay['payOk'] = $pay['link'] !== '' && $online; if (!$pay['payOk']) $pay['why'] = qbPaymentsOff();
-    dlLock(function () use ($did, $pay) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$did]['dpay'] = $pay; dlW('deals.json', $all); });
+    dlLock(function () use ($did, $pay) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$did]['dpay'] = $pay;
+        /* 8 Dec 2026: a proposal made after this build gets "Send the welcome and agreement by themselves" on with its deposit link (desk-auto.php) */
+        if (!isset($all['deals'][$did]['auto']) && function_exists('acNew') && acNew($all['deals'][$did])) $all['deals'][$did]['auto'] = ['on' => true, 'by' => 'default', 'at' => time()];
+        dlW('deals.json', $all); });
     dlLog(['t' => 'invoice-deposit', 'did' => $did, 'by' => $me, 'inv' => $iid, 'amount' => $amt, 'payOk' => $pay['payOk']]);
     unset($pay['cust']); return ['ok' => true, 'pay' => $pay];
 }
@@ -363,11 +366,12 @@ function qbCheckPaid(string $did, string $me, bool $dep = false): array {
         $x = qbApi('GET', '/invoice/' . rawurlencode((string) $D['dpay']['inv'])); if (isset($x['error'])) return $x;
         $I = $x['j']['Invoice'] ?? []; $bal = (float) ($I['Balance'] ?? -1); $tot = (float) ($I['TotalAmt'] ?? 0);
         if ($bal !== 0.0 || $tot <= 0) return ['ok' => true, 'paid' => false, 'balance' => $bal];
-        dlLock(function () use ($did, $tot, $me) {
-            $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did]; if (!empty($D['dpay']['paid'])) return;
+        $now = dlLock(function () use ($did, $tot, $me) {
+            $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did]; if (!empty($D['dpay']['paid'])) return false;
             $D['pays'][] = ['amount' => (int) round($tot * 100), 'how' => 'qbo', 'inv' => (string) $D['dpay']['inv'], 'by' => $me, 'at' => time(), 'day' => date('Y-m-d')]; $D['dpay']['paid'] = time(); dlPaidMark($D);
-            $all['deals'][$did] = $D; dlW('deals.json', $all); dlLog(['t' => 'paid-qbo-deposit', 'did' => $did, 'amount' => (int) round($tot * 100)]);
+            $all['deals'][$did] = $D; dlW('deals.json', $all); dlLog(['t' => 'paid-qbo-deposit', 'did' => $did, 'amount' => (int) round($tot * 100)]); return true;
         });
+        if ($now && function_exists('acDepositIn')) { try { acDepositIn($did, 'qbo'); } catch (Throwable $e) { error_log('peak deposit notice: ' . $e->getMessage()); } }   /* 8 Dec: J.A.R.V.I.S. tells Matthew; the automatic close starts */
         return ['ok' => true, 'paid' => true];
     }
     $D = dlAll()[$did] ?? null; if (!$D || empty($D['pay']['inv'])) return ['error' => 'No invoice for this deal yet.', 'code' => 404];

@@ -1460,6 +1460,7 @@ function alertsFlush(?int $now = null): array {
     } finally {
         flock($run, LOCK_UN); fclose($run);
         try { if (function_exists('lkKick') && lkKick()) $out['lookups'] = 1; } catch (Throwable $e) { error_log('peak desk look-up kick: ' . $e->getMessage()); }   /* companies just added (2026-11-24) */
+        try { if (function_exists('acKick') && acKick()) $out['autoclose'] = 1; } catch (Throwable $e) { error_log('peak desk autoclose kick: ' . $e->getMessage()); }   /* 8 Dec: the welcome and agreement after the deposit (desk-auto.php) */
         if ($out['push'] || $out['mail'] || $out['failed']) @file_put_contents(DATA_DIR . '/alerts.log', date('Y-m-d H:i', $now) . ' push ' . $out['push'] . ', email ' . $out['mail'] . ($out['held'] ? ', held ' . $out['held'] : '') . ($out['retry'] ? ', to try again ' . $out['retry'] : '') . ($out['failed'] ? ', gave up ' . $out['failed'] : '') . "\n", FILE_APPEND | LOCK_EX);
     }
     return $out;

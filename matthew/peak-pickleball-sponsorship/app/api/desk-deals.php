@@ -393,6 +393,8 @@ function dlEmailOf(array $D): array {
 function dlPaid(array $b, string $me): array {
     $r = dlPaidSave($b, $me); if (empty($r['ok'])) return $r;
     $i = (int) $r['i']; unset($r['i']); $did = (string) ($b['did'] ?? '');
+    /* 8 Dec 2026: the first payment on an unsigned proposal is its deposit: J.A.R.V.I.S. tells Matthew, the automatic close starts (desk-auto.php) */
+    if ($i === 0 && empty(dlAll()[$did]['signed']) && function_exists('acDepositIn')) { try { acDepositIn($did, 'hand', $me); } catch (Throwable $e) { error_log('peak deposit notice: ' . $e->getMessage()); } }
     /* 7 Dec 2026 (Matthew: "add cash/check invoices"): with QuickBooks connected, the payment goes into QuickBooks too (desk-qbo.php
        qbHandPay); the desk's record above is saved whatever QuickBooks says. Through J.A.R.V.I.S. it waits for a tap on the proposal. */
     if (function_exists('qbHandPay') && !empty(qbOut(false)['on']) && in_array((string) (dlAll()[$did]['pays'][$i]['how'] ?? ''), QB_HAND, true)) {
@@ -541,10 +543,10 @@ function dlMyTick(array $b): array {
 }
 
 /* ---- the actions (desk.php handleIn sends every deal action here, after the role checks there) ---- */
-const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv', 'dealpayqb'];
+const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv', 'dealpayqb', 'dealauto', 'dealctf'];   /* dealauto, dealctf: 8 Dec (desk-auto.php) */
 const DL_ADMIN = ['dealset', 'dealapprove', 'qboconnect', 'qbodisconnect', 'dealpayday', 'achstop', 'achresume', 'achrecoff'];
 function dlAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
-    if (!in_array($ROLE, ['admin', 'seller'], true)) fail('Deals are for the sellers and admins.', 403);
+    if (!in_array($ROLE, ['admin', 'seller'], true) && !prMakes($ME, $ROLE)) fail('Deals are for the sellers and admins.', 403);   /* 8 Dec: and whoever may make proposals (Nneka) */
     if ($action === 'dealsig') { dlSigPng((string) ($_GET['did'] ?? $body['did'] ?? '')); }
     if ($action === 'dealcopyhtml') { $D = dlAll()[(string) ($_GET['did'] ?? '')] ?? null; if (!$D || empty($D['signed'])) fail('No signed proposal.', 404); return ['ok' => true, 'html' => dlCopyHtml($D, true), 'url' => dlCopyUrl($D)]; }
     if ($action === 'qboitems') { $x = qbItems(); if (isset($x['error'])) fail($x['error'], 409); return ['ok' => true] + $x; }
@@ -562,7 +564,13 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, ['achstop', 'achresume', 'achrecoff'], true) && defined('DESK_VIA')) fail('Automatic ACH pulls stay with Matthew.', 403);
     if (in_array($action, DL_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
     if (in_array($action, ['qboconnect', 'qbodisconnect', 'dealpayqb'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
+    /* 8 Dec 2026 (Matthew): who makes proposals is a per-person setting (prMakes); a proposal someone else made is read only: only its maker,
+       Matthew and Brandon (prAll) change it or act on it. Checking whether a deposit is paid (dealpaycheck) is open to everyone who sees it. */
+    if ($action === 'dealsave' && !prMakes($ME, $ROLE)) fail('You don’t make proposals on this desk. Ask Matthew.', 403);
+    if (!in_array($action, ['dealpaycheck'], true)) { $did0 = (string) ($body['did'] ?? ''); $D0 = $did0 !== '' ? (dlAll()[$did0] ?? null) : null;
+        if ($D0 && !prAll($ME, $ROLE) && !prMaker($D0, $ME)) fail('This proposal is ' . first2((string) ($D0['by'] ?? '')) . '’s: you can see it, not change it.', 403); }
     $x = match ($action) {
+        'dealauto' => acSwitch($body, $ME, $ROLE), 'dealctf' => acFieldsSave($body, $ME, $ROLE),
         'dealsave' => dlSave($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
         'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME), 'dealpayqb' => qbHandRetry($body, $ME), 'dealpayday' => dlPayDayFix($body, $ME), 'dealrestinv' => dlRestInv($body, $ME),
         'dealpay' => qbTakePay($body, $ME), 'dealpaycheck' => qbCheckPaid((string) ($body['did'] ?? ''), $ME, ($body['part'] ?? '') === 'dep'), 'dealpaymail' => qbPayMail($body, $ME),
@@ -579,6 +587,30 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
    (or set its quote). Enforced here: the data sent (dataOut), the deals and contracts actions by id (prGate: 404 for one that is not theirs),
    and J.A.R.V.I.S. acting as a person (php desk.php as) comes through the same doors. */
 const PR_ALL = ['Matthew Sharpe', 'Brandon Long'];
+/** 8 Dec 2026 (Matthew): who made this proposal (its first version's maker, or any version's) */
+function prMaker(array $D, string $me): bool {
+    if ($me === '') return false; if (strcasecmp((string) ($D['by'] ?? ''), $me) === 0) return true;
+    foreach ((array) ($D['versions'] ?? []) as $v) if (strcasecmp((string) ($v['by'] ?? ''), $me) === 0) return true;
+    return false;
+}
+function first2(string $n): string { $n = trim($n); return $n === '' ? 'someone else' : explode(' ', $n)[0]; }
+/* who makes proposals (8 Dec 2026, Matthew: Lance and Chris Hale no longer; Nneka, on the expo account, now can): a switch per person in
+   More (propset, Matthew's own login), kept in prop-makers.json {lower name: true|false}; with nothing set, the sellers and admins do.
+   The read-only Claude Check never does. php desk.php propmake "Name" on|off sets it from the server. */
+function prMakers(): array { $j = jread('prop-makers.json', []); return is_array($j) ? $j : []; }
+function prMakes(string $me, string $role): bool {
+    if ($me === 'Claude Check' || in_array($role, ['research', 'outreach', 'apps'], true)) return false;
+    $k = strtolower(trim($me)); $m = prMakers();
+    if (array_key_exists($k, $m)) return (bool) $m[$k];
+    return in_array($role, ['admin', 'seller'], true);
+}
+function prMakersSet(string $name, bool $on): bool { $m = prMakers(); $m[strtolower(trim($name))] = $on; return jwrite('prop-makers.json', $m); }
+/** More's list (Matthew's login): each desk person and whether they make proposals */
+function prMakersOut(): array {
+    $o = []; foreach (jread('accounts.json', ['codes' => []])['codes'] as $a) { $n = (string) ($a['name'] ?? ''); $r = (string) ($a['role'] ?? '');
+        if ($n === '' || $n === 'Claude Check' || in_array($r, ['research', 'outreach', 'apps'], true) || isset($o[$n])) continue; $o[$n] = ['name' => $n, 'role' => $r, 'on' => prMakes($n, $r)]; }
+    ksort($o); return array_values($o);
+}
 function prAll(string $me, string $role): bool {
     if ($role === 'admin') return true;
     foreach (PR_ALL as $n) if (strcasecmp(trim($me), $n) === 0) return true;
@@ -607,7 +639,7 @@ function prHands(string $me): array {
 /** may this person see the proposals (sponsor) or the quote (expo) on this company */
 function prSees(string $me, string $role, string $w, string $id): bool {
     if (prAll($me, $role)) return true;
-    if ($role === 'expo') return $w === 'expo';
+    if ($role === 'expo') return $w === 'expo' || (prMakes($me, $role) && isset(prHands($me)[$w][$id]));   /* 8 Dec: Nneka's own sponsor proposals */
     if (!in_array($role, ['seller'], true)) return false;
     return isset(prHands($me)[$w][$id]);
 }
@@ -615,7 +647,7 @@ function prSees(string $me, string $role, string $w, string $id): bool {
 function prGate(string $action, array $body, string $me, string $role): void {
     if (prAll($me, $role)) return;
     /* a new proposal on a company someone else owns, by a seller with no hand in it: theirs to make (else it would open its proposals) */
-    if ($action === 'dealsave' && (string) ($body['did'] ?? '') === '' && $role === 'seller') { $R = recs('sponsor')[(string) ($body['id'] ?? '')] ?? null;
+    if ($action === 'dealsave' && (string) ($body['did'] ?? '') === '' && in_array($role, ['seller', 'expo'], true)) { $R = recs('sponsor')[(string) ($body['id'] ?? '')] ?? null;
         if ($R && !ownerOpen((string) ($R['owner'] ?? '')) && (string) $R['owner'] !== $me && !prSees($me, $role, 'sponsor', (string) $R['id'])) fail($R['owner'] . ' owns ' . $R['name'] . ': they make its proposals (or ask Matthew).', 403); }
     $did = (string) ($body['did'] ?? $_GET['did'] ?? ''); $cid = (string) ($body['cid'] ?? $_GET['cid'] ?? '');
     if ($cid !== '') { $c = function_exists('ctAll') ? (ctAll()['c'][$cid] ?? null) : null; if ($c && !prSees($me, $role, 'sponsor', (string) ($c['id'] ?? ''))) fail('No such contract.', 404); if ($c && $did === '') $did = (string) ($c['did'] ?? ''); }

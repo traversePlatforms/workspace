@@ -906,5 +906,24 @@ function lkKick(): bool {
     @exec('DESK_DATA=' . escapeshellarg((string) DATA_DIR) . ' ' . escapeshellarg(deskPhp()) . ' ' . escapeshellarg($desk) . ' lookups 10 --quiet >> ' . escapeshellarg(DATA_DIR . '/lookup.log') . ' 2>&1 &');
     return true;
 }
+/* the automatic close after the deposit (2026-12-08, desk-auto.php): the 5-minute run starts `php desk.php autoclose` in the background every
+   15 minutes from 7 am to 7 pm Colorado time while a proposal has the switch on and is not signed; $force (a deposit just recorded or seen
+   paid) starts it now, any hour. Reads deals.json itself: the email sender's run has none of the deals code loaded. */
+function acKick(bool $force = false): bool {
+    if (in_array(PHP_SAPI, ['cli', 'cli-server'], true) && getenv('DESK_AUTOCLOSE_NOKICK')) return false;
+    if (!$force) {
+        $h = (int) date('G'); if ($h < 7 || $h >= 19) return false;
+        $last = json_decode((string) @file_get_contents(DATA_DIR . '/autoclose-run.json'), true); if (is_array($last) && (int) ($last['at'] ?? 0) > time() - 840) return false;
+        $all = json_decode((string) @file_get_contents(DATA_DIR . '/deals/deals.json'), true); $any = false;
+        foreach ((array) ($all['deals'] ?? []) as $D) if (!empty($D['auto']['on']) && empty($D['signed']) && empty($D['off']) && empty($D['auto']['sent']['agree'])) { $any = true; break; }
+        if (!$any) return false;
+    }
+    $lk = @fopen(DATA_DIR . '/autoclose-run.lock', 'c'); if (!$lk) return false;
+    if (!flock($lk, LOCK_EX | LOCK_NB)) { fclose($lk); return false; }
+    flock($lk, LOCK_UN); fclose($lk);
+    $desk = __DIR__ . '/desk.php'; if (!is_file($desk) || !function_exists('exec')) return false;
+    @exec('DESK_DATA=' . escapeshellarg((string) DATA_DIR) . ' ' . escapeshellarg(deskPhp()) . ' ' . escapeshellarg($desk) . ' autoclose --quiet >> ' . escapeshellarg(DATA_DIR . '/autoclose.log') . ' 2>&1 &');
+    return true;
+}
 /* the Inbox and reply alerts (2026-11-20): the Peak email sender records Peak Partnerships' Inbox here; desk-inbox.php explains */
 require_once __DIR__ . '/desk-inbox.php';
