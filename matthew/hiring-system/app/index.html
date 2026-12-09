@@ -52,6 +52,12 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fb}
 .js2{display:none}.hub .list .c4,.hub .list .c5{display:none}.hub .list .js2{display:block}
 @media (max-width:560px){.list .c4,.list .c5{display:none}.list .js2{display:block}}
 .tabs2{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs2 button.on{background:var(--navy);color:#fff;border-color:var(--navy)}
+/* resume batches (9 Dec 2026) */
+.drop{border:2px dashed #aab6c2;border-radius:10px;padding:26px 14px;text-align:center;background:#fafbfc;cursor:pointer;margin:10px 0}.drop.over{border-color:var(--navy);background:#eef4fa}
+.rq{display:grid;grid-template-columns:minmax(320px,1.5fr) minmax(300px,1fr);gap:14px;align-items:start}.rq>*{min-width:0}
+.rqdoc{width:100%;height:78vh;border:1px solid var(--line);border-radius:8px;background:#fff}.rqimg{max-width:100%;border:1px solid var(--line);border-radius:8px;background:#fff}
+.rq .rtext{max-height:78vh;min-height:40vh}.flist{max-height:180px;overflow:auto;font-size:13px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;background:#fff}
+@media (max-width:900px){.rq{grid-template-columns:1fr}.rqdoc{height:60vh}}
 /* demo mode (7 Dec 2026): the switch, and the band on every screen while it is on */
 .demosw{display:inline-flex;align-items:center;gap:7px;margin:0;color:#fff;font-size:13.5px;cursor:pointer;user-select:none}.demosw input{position:absolute;opacity:0;width:1px;height:1px}
 .demosw .tr{width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.28);position:relative;transition:background .15s}.demosw .tr::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
@@ -119,8 +125,8 @@ async function demoReset() {
 }
 async function loadLoc() { const id = S.L ?? S.locs[0].id; S.loc = (await api('loc', { loc: id })).loc; S.tz = S.loc.settings.tz; }
 function shell() {
-  const tabs = [['process', 'Process'], ['hub', 'Call Hub'], ['calendar', 'Calendar'], ['people', 'People'], ['hired', 'Brought on board'], ['reports', 'Reports'], ['admin', 'Admin']]
-    .filter(([k]) => (k === 'admin' || k === 'reports') ? (S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin'))) : isAdmin()) : (k === 'process' || k === 'hub') ? (S.L === null ? true : canWork()) : true)
+  const tabs = [['process', 'Process'], ['resumes', 'Resumes'], ['hub', 'Call Hub'], ['calendar', 'Calendar'], ['people', 'People'], ['hired', 'Brought on board'], ['reports', 'Reports'], ['admin', 'Admin']]
+    .filter(([k]) => (k === 'admin' || k === 'reports') ? (S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin'))) : isAdmin()) : (k === 'process' || k === 'hub' || k === 'resumes') ? (S.L === null ? true : canWork()) : true)
     .filter(([k]) => !(k === 'admin' && S.L === null));
   if (!tabs.find(([k]) => k === S.view)) S.view = tabs[0][0];
   const D = S.me.demo; document.body.classList.toggle('demo', !!D);
@@ -134,7 +140,7 @@ function shell() {
   $('#so').onclick = async () => { await tryDo(() => post('signout', {})); location.reload(); };
   if ($('#addbtn')) $('#addbtn').onclick = addModal;
   $('#feedbtn').onclick = feedModal;
-  ({ process: viewProcess, hub: viewHub, calendar: viewCalendar, people: viewPeople, hired: viewHired, reports: viewReports, admin: viewAdmin })[S.view]();
+  ({ process: viewProcess, resumes: viewResumes, hub: viewHub, calendar: viewCalendar, people: viewPeople, hired: viewHired, reports: viewReports, admin: viewAdmin })[S.view]();
 }
 const main = () => $('#main');
 function needLoc(what) { if (S.L !== null) return false; main().innerHTML = `<div class="card">Pick one location at the top for ${h(what)}.</div>`; return true; }
@@ -224,6 +230,117 @@ async function viewProcess() {
 }
 function removeGo(a, after) { const r = $('#rmreason').value; if (!r) return toast('Pick a reason first.'); tryDo(async () => { await post('remove', { id: a.id, reason: r }); toast('Removed: ' + r); after(); }); }
 
+/* ---- Resumes (9 Dec 2026): upload a batch, read in the background (plain rules), then one resume at a time ---- */
+const RQ_TYPES = ['pdf', 'doc', 'docx', 'txt', 'rtf', 'png'];
+async function viewResumes() {
+  if (needLoc('resumes')) return; clearTimeout(S.rqPoll); S.rq ??= { tab: 'queue', batch: 0, pos: 0 };
+  const r = await tryDo(() => api('rqbatches', { loc: S.L })); if (!r) return; S.rqMax = r;
+  const T = S.rq.tab, tb = [['queue', `Queue (${r.open})`], ['upload', 'Upload a batch'], ['batches', 'Batches'], ['removed', 'Removed']];
+  main().innerHTML = `<div class="card"><div class="tabs2">${tb.map(([k, n]) => `<button data-rt="${k}" class="${k === T ? 'on' : ''}">${n}</button>`).join('')}</div><div id="rqb"></div></div>`;
+  $$('[data-rt]').forEach((b) => (b.onclick = () => { S.rq.tab = b.dataset.rt; S.rq.pos = 0; viewResumes(); }));
+  const b = $('#rqb');
+  if (T === 'upload') return rqUpload(b);
+  if (T === 'batches') return rqBatchesView(b, r);
+  if (T === 'removed') return rqRemovedView(b, r);
+  return rqQueue(b, r);
+}
+function rqBatchSel(r, id = 'rqbat') { return `<select id="${id}" style="width:auto"><option value="0">All batches</option>${r.batches.map((x) => `<option value="${x.id}" ${x.id === S.rq.batch ? 'selected' : ''}>${h(x.name)}</option>`).join('')}</select>`; }
+function rqUpload(b) {
+  const s = S.loc.settings, max = S.rqMax.max, mb = S.rqMax.maxMB; let files = [];
+  b.innerHTML = `<div class="f2"><div><label>Batch name</label><input id="bn" maxlength="80" placeholder="For example: Job fair, Dec 9"></div><div><label>Job board</label><select id="bs">${opts([...(s.sources || []), 'None'], 'None')}</select></div>
+  <div><label>Job</label><select id="bj">${opts(s.jobs || [], (s.jobs || [])[0] || '', '')}</select></div><div></div></div>
+  <label>Batch notes (copied onto every resume's notes; you can change them per person later)</label><textarea id="bnotes" maxlength="2000"></textarea>
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose resume files">Drop resumes here, or click to choose them<div class="small mute">Up to ${max} files a batch · PDF, DOC, DOCX, TXT, RTF or PNG · ${mb} MB each</div></div>
+  <input type="file" id="bf" multiple accept=".pdf,.doc,.docx,.txt,.rtf,.png" class="hide"><div id="bl"></div>
+  <div class="row" style="margin-top:10px"><button class="p" id="bgo" disabled>Upload</button><span id="bprog" class="small mute"></span></div>
+  <p class="small mute">After the upload, each resume is read in the background for first name, last name, email and phone. PNG files have no text to read here, so they come into the queue with the fields empty. Nothing is sent to anyone.</p>`;
+  const add = (list) => { for (const f of list) { const ext = (f.name.split('.').pop() || '').toLowerCase(); f.bad = !RQ_TYPES.includes(ext) ? 'not a PDF, DOC, DOCX, TXT, RTF or PNG' : f.size > mb * 1048576 ? 'over ' + mb + ' MB' : ''; if (!files.some((x) => x.name === f.name && x.size === f.size)) files.push(f); } draw(); };
+  const draw = () => { const good = files.filter((f) => !f.bad); const over = good.length > max;
+    $('#bl').innerHTML = files.length ? `<div class="small" style="margin-bottom:4px"><b>${good.length}</b> file${good.length === 1 ? '' : 's'} to upload${files.length > good.length ? ` · ${files.length - good.length} left out` : ''}${over ? ` · <span class="err">a batch holds up to ${max}</span>` : ''} <button class="s" id="bclr">Clear</button></div><div class="flist">${files.map((f) => `<div>${h(f.name)} <span class="mute">${Math.max(1, Math.round(f.size / 1024))} KB</span>${f.bad ? ` <span class="err">${h(f.bad)}</span>` : ''}</div>`).join('')}</div>` : '';
+    $('#bgo').disabled = !good.length || over; if ($('#bclr')) $('#bclr').onclick = () => { files = []; draw(); }; };
+  const d = $('#drop'), inp = $('#bf');
+  d.onclick = () => inp.click(); d.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inp.click(); } };
+  inp.onchange = () => { add([...inp.files]); inp.value = ''; };
+  d.ondragover = (e) => { e.preventDefault(); d.classList.add('over'); }; d.ondragleave = () => d.classList.remove('over');
+  d.ondrop = (e) => { e.preventDefault(); d.classList.remove('over'); add([...e.dataTransfer.files]); };
+  $('#bgo').onclick = () => tryDo(async () => {
+    const good = files.filter((f) => !f.bad); $('#bgo').disabled = true;
+    const bt = await post('rqbatch', { loc: S.L, name: $('#bn').value, source: $('#bs').value, job: $('#bj').value, notes: $('#bnotes').value });
+    let done = 0, bad = []; const prog = () => { $('#bprog').textContent = `Uploaded ${done} of ${good.length}…`; }; prog();
+    for (let i = 0; i < good.length; i += 8) {   /* a few at a time: the server takes up to 20 files a request */
+      const fd = new FormData(); fd.append('batch', bt.id); good.slice(i, i + 8).forEach((f) => fd.append('files[]', f, f.name));
+      const x = await api('rqupload', { loc: S.L }, fd); for (const y of x.results) { if (y.error) bad.push(y.file + ': ' + y.error); else done++; } prog();
+    }
+    toast(`Uploaded ${done} resume${done === 1 ? '' : 's'}${bad.length ? `; ${bad.length} not taken` : ''}. Reading them now.`);
+    if (bad.length) alert('Not taken:\n' + bad.join('\n'));
+    S.rq = { tab: 'batches', batch: bt.id, pos: 0 }; viewResumes();
+  });
+}
+function rqBatchesView(b, r) {
+  const reading = r.batches.some((x) => x.queued > 0);
+  b.innerHTML = r.batches.length ? `<table><tr><th>Batch</th><th>Job board</th><th>Uploaded</th><th>Files</th><th>Being read</th><th>Read, in the queue</th><th>Saved</th><th>Removed</th><th></th></tr>${r.batches.map((x) => `<tr><td><b>${h(x.name)}</b>${x.notes ? `<div class="small mute">${h(x.notes.slice(0, 120))}</div>` : ''}</td><td>${h(x.source)}</td><td class="small">${fmtT(x.at)}<br><span class="mute">${h(x.by)}</span></td><td>${x.files}</td><td>${x.queued ? `<b>${x.queued}</b>` : 0}</td><td>${x.read}</td><td>${x.saved}</td><td>${x.removed}</td><td>${x.read + x.queued ? `<button class="s" data-open="${x.id}">Open in the queue</button>` : ''}</td></tr>`).join('')}</table>
+  ${reading ? '<p class="small mute">Reading… this list updates by itself.</p>' : ''}` : '<p class="mute">No batches yet. Upload one from "Upload a batch".</p>';
+  $$('[data-open]', b).forEach((x) => (x.onclick = () => { S.rq = { tab: 'queue', batch: +x.dataset.open, pos: 0 }; viewResumes(); }));
+  if (reading) S.rqPoll = setTimeout(() => { if (S.view === 'resumes' && S.rq.tab === 'batches') viewResumes(); }, 3000);
+}
+async function rqRemovedView(b, r) {
+  const l = await tryDo(() => api('rqlist', { loc: S.L, view: 'removed', batch: S.rq.batch })); if (!l) return;
+  b.innerHTML = `<div class="row" style="margin-bottom:8px"><label style="margin:0">Batch</label>${rqBatchSel(r)}</div>${l.rows.length ? `<table><tr><th>Resume</th><th>Name</th><th>Reason</th><th>Removed</th><th></th></tr>${l.rows.map((x) => `<tr><td class="small"><a href="${A}?action=file&fid=${x.file.id}&inline=1" target="_blank" rel="noopener">${h(x.file.name)}</a><div class="mute">${h(x.batch)}</div></td><td>${h([x.first, x.last].join(' ').trim() || '—')}<div class="small mute">${h(x.email)} ${h(x.phoneShow)}</div></td><td>${h(x.removed_reason)}${x.removed_note ? `<div class="small mute">${h(x.removed_note)}</div>` : ''}</td><td class="small">${fmtT(x.removed_at)}<br><span class="mute">${h(x.removed_by)}</span></td><td><button class="s" data-rs="${x.id}">Restore</button></td></tr>`).join('')}</table>` : '<p class="mute">Nothing removed.</p>'}`;
+  $('#rqbat').onchange = (e) => { S.rq.batch = +e.target.value; viewResumes(); };
+  $$('[data-rs]', b).forEach((x) => (x.onclick = () => tryDo(async () => { await post('rqrestore', { id: +x.dataset.rs }); toast('Back in the queue.'); viewResumes(); })));
+}
+async function rqQueue(b, r) {
+  const l = await tryDo(() => api('rqlist', { loc: S.L, view: 'open', batch: S.rq.batch })); if (!l) return;
+  const rows = l.rows, top = `<div class="row" style="margin-bottom:10px"><label style="margin:0">Batch</label>${rqBatchSel(r)}<button class="s" id="rqdd">Remove duplicates in the queue</button><span class="sp" style="flex:1"></span>${rows.length ? `<button class="s" id="rqprev" ${S.rq.pos <= 0 ? 'disabled' : ''}>&larr; Previous</button><span class="small">${Math.min(S.rq.pos, rows.length - 1) + 1} of ${rows.length}</span><button class="s" id="rqnext" ${S.rq.pos >= rows.length - 1 ? 'disabled' : ''}>Next &rarr;</button>` : ''}</div>`;
+  if (!rows.length) { b.innerHTML = top + `<p class="mute">Nothing waiting in the queue${S.rq.batch ? ' for this batch' : ''}. Upload a batch from "Upload a batch".</p>`; rqTopWire(b, r, rows); return; }
+  S.rq.pos = Math.max(0, Math.min(S.rq.pos, rows.length - 1));
+  const it = (await tryDo(() => api('rqitem', { id: rows[S.rq.pos].id })))?.item; if (!it) return;
+  const s = S.loc.settings, srcs = [...new Set([...(s.sources || []), 'None', it.source].filter(Boolean))], jobs = [...new Set([...(s.jobs || []), it.job].filter(Boolean))];
+  const fu = `${A}?action=file&fid=${it.file.id}&inline=1`, ext = it.file.ext;
+  const doc = ext === 'pdf' ? `<iframe class="rqdoc" src="${fu}" title="Resume"></iframe>` : ext === 'png' ? `<img class="rqimg" src="${fu}" alt="Resume image">` : `<div class="rtext">${h(it.text || 'No text could be read from this file. Open it to read it.')}</div>`;
+  b.innerHTML = top + `<div class="rq"><div><div class="row small" style="margin-bottom:6px"><b>${h(it.file.name)}</b><span class="mute">${h(it.batch)} · ${Math.max(1, Math.round(it.file.size / 1024))} KB</span><span class="sp" style="flex:1"></span><a href="${fu}" target="_blank" rel="noopener"><button class="s">Open in a new tab</button></a></div>${doc}</div>
+  <div class="card"><h2 style="margin-bottom:4px">${h([it.first, it.last].join(' ').trim() || 'No name read')}</h2><p class="small mute" style="margin:0">${it.readst === 'none' ? (ext === 'png' ? 'An image: nothing to read here. Type the details from the resume.' : 'No text could be read from this file. Type the details from the resume.') : 'Filled in from the resume. Check each field.'}</p>
+  <div class="f2"><div><label>Job board</label><select id="qsource">${opts(srcs, it.source || 'None')}</select></div><div><label>Job</label><select id="qjob">${opts(jobs, it.job, '')}</select></div>
+  <div><label>First name</label><input id="qfirst" value="${h(it.first)}" maxlength="60"></div><div><label>Last name</label><input id="qlast" value="${h(it.last)}" maxlength="60"></div>
+  <div><label>Email</label><input id="qemail" type="email" value="${h(it.email)}"></div><div><label>Phone</label><input id="qphone" inputmode="tel" value="${h(it.phoneShow)}"></div></div>
+  <label>Rating</label><span class="stars" role="group" aria-label="Rating">${[1, 2, 3, 4, 5].map((n) => `<button type="button" data-qr="${n}" class="${it.rating && n <= it.rating ? 'on' : ''}" aria-label="${n} of 5">&#9733;</button>`).join('')}</span>
+  <label>Notes</label><textarea id="qnotes" maxlength="4000">${h(it.notes)}</textarea>
+  <div class="row" style="margin-top:8px"><label class="row" style="margin:0"><input type="checkbox" id="qse" ${it.send_email ? 'checked' : ''}> Send email</label><label class="row" style="margin:0"><input type="checkbox" id="qst" ${it.send_text ? 'checked' : ''}> Send text</label></div>
+  <p class="small mute" style="margin:4px 0 0">Ticked, saving writes ${s.cadence?.on ? `the call-list sequence's first step (${h(s.cadence.steps[0]?.label || '')})` : 'the "First outreach" template'} to the outbox. Nothing is sent yet: email sending is off and texting is phase 2, so it waits there as "Would send".</p>
+  <div id="qdup"></div>
+  <div class="row" style="margin-top:12px"><button class="p" id="qsave">Save to the call list</button><span class="row"><select id="qrm" style="width:auto">${opts(s.removal, '', 'Remove: pick a reason')}</select><button class="s d" id="qrmgo">Remove resume</button></span></div></div></div>`;
+  rqTopWire(b, r, rows);
+  let rating = it.rating || 0;
+  $$('[data-qr]', b).forEach((x) => (x.onclick = () => { const n = +x.dataset.qr; rating = rating === n ? 0 : n; $$('[data-qr]', b).forEach((y) => y.classList.toggle('on', +y.dataset.qr <= rating)); }));
+  const fields = () => ({ source: $('#qsource').value, job: $('#qjob').value, first: $('#qfirst').value, last: $('#qlast').value, email: $('#qemail').value, phone: $('#qphone').value, rating, notes: $('#qnotes').value, send_email: $('#qse').checked ? 1 : 0, send_text: $('#qst').checked ? 1 : 0 });
+  const keep = async () => { await post('rqedit', { id: it.id, fields: fields() }); };
+  const go = (d) => tryDo(async () => { await keep(); S.rq.pos += d; viewResumes(); });
+  if ($('#rqprev')) $('#rqprev').onclick = () => go(-1); if ($('#rqnext')) $('#rqnext').onclick = () => go(1);
+  $('#qphone').onblur = () => { const m = /^\D*1?\D*(\d{3})\D*(\d{3})\D*(\d{4})\D*$/.exec($('#qphone').value); if (m) $('#qphone').value = `(${m[1]}) ${m[2]}-${m[3]}`; };
+  const save = (dupChoice = '', mergeInto = 0) => tryDo(async () => {
+    const x = await post('rqsave', { id: it.id, fields: fields(), dupChoice, mergeInto });
+    if (!x.saved && x.dup) {
+      $('#qdup').innerHTML = `<div class="warn"><b>Already on the desk?</b>${x.dup.map((d) => `<div class="row small" style="margin-top:6px"><span>#${d.id} ${h(d.name)} · ${h(fmtPh(d.phone))} ${h(d.email)} · ${chip(d.status)} · ${h(d.why.join(', '))}</span><button class="s" data-qm="${d.id}">Merge into #${d.id}</button></div>`).join('')}
+      <div class="row" style="margin-top:8px"><button class="s" id="qkeep">Keep both</button><button class="s d" id="qskip">Skip (remove as a duplicate)</button></div><p class="small mute" style="margin:6px 0 0">Merge puts this resume and its notes on their record; nothing is written to the outbox for them.</p></div>`;
+      $$('[data-qm]', b).forEach((y) => (y.onclick = () => save('merge', +y.dataset.qm))); $('#qkeep').onclick = () => save('keep'); $('#qskip').onclick = () => save('skip'); return;
+    }
+    toast(x.skipped ? 'Skipped: removed as a duplicate.' : x.merged ? 'Merged into #' + x.id + '.' : 'Saved to the call list' + (x.queued ? ' (outreach waiting in the outbox).' : '.'));
+    viewResumes();
+  });
+  $('#qsave').onclick = () => save();
+  $('#qrmgo').onclick = () => { const rs = $('#qrm').value; if (!rs) return toast('Pick a reason first.'); tryDo(async () => { await post('rqremove', { id: it.id, reason: rs, fields: fields() }); toast('Removed: ' + rs + '. It is on the Removed list.'); viewResumes(); }); };
+  if (dupWarn(it)) $('#qdup').innerHTML = dupWarn(it);
+}
+const dupWarn = (it) => it.dups?.length ? `<div class="warn small">Looks like someone already on the desk: ${it.dups.map((d) => `#${d.id} ${h(d.name)} (${h(d.why.join(', '))})`).join('; ')}. Saving asks whether to merge.</div>` : '';
+function rqTopWire(b, r, rows) {
+  $('#rqbat').onchange = (e) => { S.rq.batch = +e.target.value; S.rq.pos = 0; viewResumes(); };
+  $('#rqdd').onclick = () => tryDo(async () => {
+    const p = await post('rqdedupe', { loc: S.L, batch: S.rq.batch }); if (!p.count) return toast('No duplicates in the queue.');
+    if (!confirm(`Remove ${p.count} duplicate resume${p.count === 1 ? '' : 's'}?\n${p.inQueue} the same person as another resume in the queue (the first one stays)\n${p.onDesk} already on the desk\nThey go to the Removed list as "Duplicate"; Restore brings any back.`)) return;
+    const x = await post('rqdedupe', { loc: S.L, batch: S.rq.batch, go: 1 }); toast(`Removed ${x.removed} duplicate${x.removed === 1 ? '' : 's'}.`); S.rq.pos = 0; viewResumes();
+  });
+}
+
 /* ---- Call Hub ---- */
 const STATN = [['calls', 'Calls'], ['connected', 'Connected'], ['messages', 'Left message'], ['booked', 'Booked'], ['confirmed', 'Confirmed'], ['showed', 'Showed'], ['noshow', 'No-show'], ['hired', 'Brought on board']];
 async function viewHub() {
@@ -249,7 +366,7 @@ async function hubNext() {
   <div class="small">${h(a.job)} · ${h(a.source)}${a.source_detail ? ' / ' + h(a.source_detail) : ''} · applied ${fmtD(a.applied_at)}${a.miles != null ? ` · ${a.miles} mi` : ''}${a.email ? ' · ' + h(a.email) : ''}</div>
   <div style="margin-top:8px">${rateBox(a)}</div>
   <label>Note on this call (optional)</label><input id="cnote">
-  <div class="outs">${['noanswer', 'lm1', 'lm2', 'wrong', 'notint'].map((o) => `<button data-o="${o}" class="${o === 'wrong' || o === 'notint' ? 'd' : ''}">${S.me.outcomes[o]}</button>`).join('')}<button id="clink">Send booking link</button><button class="p" id="cbook">Booked…</button></div>
+  <div class="outs">${['noanswer', 'lm1', 'lm2', 'lm3', 'wrong', 'notint'].map((o) => `<button data-o="${o}" class="${o === 'wrong' || o === 'notint' ? 'd' : ''}">${S.me.outcomes[o]}</button>`).join('')}<button id="clink">Send booking link</button><button class="p" id="cbook">Booked…</button></div>
   <div class="row"><input type="datetime-local" id="cbat" value="${dflt}" style="width:auto"><button id="cback">Call back at</button><button id="cskip">Skip</button><button id="copen">Open</button></div>
   <div class="row small" style="margin-top:8px">${holdControl()}</div>
   <h3>History</h3>${histHtml(a)}`;
@@ -266,7 +383,7 @@ async function hubNext() {
 /* ---- the list (Call Hub right side, People) ---- */
 async function listPanel(el, init = {}) {
   const s = S.loc.settings, st = init.status ?? '';
-  el.innerHTML = `${init.title ? `<h3 style="margin-top:0">${h(init.title)} <button class="s" id="lclear">Clear</button></h3>` : ''}<div class="f2"><div><select id="lst_s">${[['', 'All but removed'], ['due', 'Follow-up due'], ['open', 'Open'], ['stagnant', `Stagnant (nothing in ${s.stagnantDays} days)`], ...Object.entries(S.me.statuses)].map(([k, n]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></div>
+  el.innerHTML = `${init.title ? `<h3 style="margin-top:0">${h(init.title)} <button class="s" id="lclear">Clear</button></h3>` : ''}<div class="f2"><div><select id="lst_s">${[['', 'All but removed'], ['due', 'Follow-up due'], ...(s.cadence?.on ? [['sequence', 'Call-list sequence: due today']] : []), ['open', 'Open'], ['stagnant', `Stagnant (nothing in ${s.stagnantDays} days)`], ...Object.entries(S.me.statuses)].map(([k, n]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></div>
   <div><input id="lst_q" placeholder="Search name, phone, email"></div><div><select id="lst_src">${opts(s.sources, '', 'Any source')}</select></div><div><select id="lst_job">${opts(s.jobs, '', 'Any job')}</select></div></div>
   <div class="row small" style="margin:6px 0"><input id="lst_own" placeholder="Owner (caller)" style="width:160px"><select id="lst_r" style="width:auto"><option value="">Any rating</option>${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${n === 5 ? '5 stars' : n + '+ stars'}</option>`).join('')}</select><select id="lst_o" style="width:auto"><option value="">Newest first</option><option value="rating">Best rated first</option><option value="idle">Longest idle first</option></select><span class="mute" id="lst_n"></span></div><div class="list" id="lst_rows"></div>`;
   const load = () => tryDo(async () => {
@@ -274,7 +391,7 @@ async function listPanel(el, init = {}) {
     if (init.ids && !el.dataset.free) p.ids = init.ids;
     const r = await api('list', p); $('#lst_n', el).textContent = r.rows.length + (r.rows.length === 500 ? '+ (first 500)' : '') + ' shown';
     const canRate = S.me.owner || S.L === null || roles().length > 0;
-    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Rating · note</th><th class="c4">Job · source</th><th class="c5">Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div><div class="small mute js2">${h(x.job)}${x.source ? ' · ' + h(x.source) : ''}${x.next_at ? ' · next ' + fmtT(x.next_at) : ''}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}${x.status === 'hold' && x.hold_until ? `<div class="small mute">until ${fmtD(x.hold_until)}</div>` : ''}</td>
+    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Rating · note</th><th class="c4">Job · source</th><th class="c5">Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div><div class="small mute js2">${h(x.job)}${x.source ? ' · ' + h(x.source) : ''}${x.next_at ? ' · next ' + fmtT(x.next_at) : ''}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}${x.status === 'hold' && x.hold_until ? `<div class="small mute">until ${fmtD(x.hold_until)}</div>` : ''}${seqChip(x.seq)}</td>
     <td class="small">${canRate ? stars(x.id, x.rating) : ''}<input class="qnin" data-qn="${x.id}" maxlength="160" value="${h(x.qnote || '')}" placeholder="Note" style="margin-top:2px"></td><td class="small c4">${h(x.job)}<br>${h(x.source)}</td><td class="small c5">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
     $$('tr.click', el).forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('.stars,.qnin')) return; openApp(+tr.dataset.id); }));
     wireRate(el);
@@ -287,12 +404,14 @@ async function listPanel(el, init = {}) {
 function viewPeople() { main().innerHTML = '<div class="card"><h2>People</h2><div id="pl"></div></div>'; listPanel($('#pl'), { status: '' }); }
 
 /* ---- the applicant (drawer) ---- */
+/* 9 Dec 2026: the call-list sequence step someone is due for (Day 1 = the next work day after they came in, and so on) */
+const seqChip = (q) => q ? `<div class="small"><span class="chip ${q.when === 'ahead' ? '' : 'st-react'}" title="Call-list sequence: mark it with ${h(S.me.outcomes[q.outcome] || q.outcome)}">${h(q.step)} · ${q.when === 'today' ? 'due today' : q.when === 'late' ? 'due since ' + fmtD(q.due) : 'due ' + fmtD(q.due)}</span></div>` : '';
 async function openApp(id) {
   const r = await tryDo(() => api('applicant', { id })); if (!r) return; const a = r.a; await locFor(a);
   $('.drawer')?.remove(); const d = document.createElement('div'); d.className = 'drawer'; document.body.append(d);
   const close = () => d.remove(), again = () => { close(); openApp(id); };
   const ivs = a.interviews.map((i) => `<tr><td>${h(i.round_name)}</td><td>${fmtT(i.start)}</td><td>${h(i.status)}${i.confirmed ? ' · confirmed' : ''}</td><td class="small">${h(i.booked_by)}</td><td class="small">${h(i.done_by)}</td><td>${i.status === 'booked' && a.may.mark ? `<button class="s" data-iv="${i.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${i.id}" data-st="showed">Showed</button><button class="s" data-iv="${i.id}" data-st="noshow">No-show</button><button class="s" data-iv="${i.id}" data-st="cancelled">Cancel</button>` : ''}</td></tr>`).join('');
-  d.innerHTML = `<button class="x s" id="dx">Close</button><h2>${h(a.name || '(no name)')} ${chip(a.status)}${a.opted_out ? ' <span class="chip st-removed">Opted out</span>' : ''}${a.no_email ? ' <span class="chip">No email</span>' : ''}</h2><div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}${a.vetted_by ? ' · vetted by ' + h(a.vetted_by) : ''}${a.status === 'hold' ? (a.hold_until ? ' · on hold until ' + fmtD(a.hold_until) : ' · on hold, no date') : ''}${a.react_n ? ' · reactivated ' + fmtD(a.react_at) : ''}${a.hire_role || a.start_date ? ' · ' + h([a.hire_role, a.start_date && 'starts ' + a.start_date, a.onboard_by && 'brought on by ' + a.onboard_by].filter(Boolean).join(', ')) : ''}</div>
+  d.innerHTML = `<button class="x s" id="dx">Close</button><h2>${h(a.name || '(no name)')} ${chip(a.status)}${a.opted_out ? ' <span class="chip st-removed">Opted out</span>' : ''}${a.no_email ? ' <span class="chip">No email</span>' : ''}</h2>${seqChip(a.seq)}<div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}${a.vetted_by ? ' · vetted by ' + h(a.vetted_by) : ''}${a.status === 'hold' ? (a.hold_until ? ' · on hold until ' + fmtD(a.hold_until) : ' · on hold, no date') : ''}${a.react_n ? ' · reactivated ' + fmtD(a.react_at) : ''}${a.hire_role || a.start_date ? ' · ' + h([a.hire_role, a.start_date && 'starts ' + a.start_date, a.onboard_by && 'brought on by ' + a.onboard_by].filter(Boolean).join(', ')) : ''}</div>
   ${a.opted_out ? '<div class="warn small">They asked not to be contacted: nothing is written to the outbox for them, and reactivation never picks them.' + (a.may.admin ? ' <button class="s" id="doptin">Clear the opt-out</button>' : '') + '</div>' : ''}
   ${a.may.mark ? rateBox(a) : ''}${dupBox(a)}${a.may.work ? appFieldsForm(a, 'd') + `<label>Notes</label><textarea id="dnotes">${h(a.notes)}</textarea>` : `<p>${h(a.phoneShow)} · ${h(a.email)} · ${h(a.job)} · ${h(a.source)}</p>`}${readBox(a)}
   <div class="row" style="margin-top:10px">${a.may.work ? '<button class="p" id="dsave">Save changes</button>' : ''}${a.may.mark && !['removed', 'hired', 'left'].includes(a.status) ? '<button id="dbook">Book…</button>' : ''}
@@ -476,6 +595,7 @@ function addModal() {
 }
 
 /* ---- admin ---- */
+let cqRead = () => [];
 const AK = [['loc', 'Location'], ['rounds', 'Rounds'], ['team', 'Team'], ['tpl', 'Templates'], ['apply', 'Apply page'], ['import', 'CSV import'], ['mail', 'Job-board emails'], ['export', 'Export']];
 async function viewAdmin() {
   if (needLoc('admin')) return; S.ad ??= 'loc'; await loadLoc(); const s = S.loc.settings;
@@ -495,13 +615,29 @@ async function viewAdmin() {
     <div><h3>Lists</h3><label>Stagnant after (days with no activity)</label><input id="lstag" type="number" min="1" value="${s.stagnantDays}"><label>Booking links work for (days)</label><input id="lbld" type="number" min="1" max="60" value="${s.bookLinkDays}"><label>Next call after a booking link (days)</label><input id="flink" type="number" min="0" value="${s.followup.link ?? 2}"></div>
     <div><h3>Reactivation</h3><label class="row"><input type="checkbox" id="lre" ${s.reactivate.on ? 'checked' : ''}> Put people back on the call list after</label><input id="lred" type="number" min="1" value="${s.reactivate.days}" style="width:100px"> days with no activity
     <p class="small mute">Only No-show, Not interested, On hold (without a later date) and Removed for No response. Never other removal reasons, never anyone who asked not to be contacted. They get the "Reactivation" template and count under their own "Reactivation" row in the Source report.</p></div>
+    <div><label>Directions and parking (in messages as {directions})</label><textarea id="ldir" maxlength="1000">${h(s.directions || '')}</textarea></div>
+    <div style="grid-column:1/-1;min-width:0"><h3>Call-list sequence</h3><label class="row"><input type="checkbox" id="cqon" ${s.cadence.on ? 'checked' : ''}> On: messages for each step are written to the outbox (held), and the call list shows who is due for which step today</label>
+    <div class="row small" style="margin:6px 0">Days counted: ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d, i) => `<label class="row" style="margin:0"><input type="checkbox" class="cqwd" value="${i + 1}" ${s.cadence.workdays.includes(i + 1) ? 'checked' : ''}> ${d}</label>`).join('')}</div>
+    <div style="overflow-x:auto;max-width:100%"><table id="cqsteps"></table></div><button class="s" id="cqadd" style="margin-top:6px">+ Step</button>
+    <label>After the last step with no reply: On hold, then back on the call list with the Reactivation template after (days; 0 = never)</label><input id="cqrd" type="number" min="0" max="730" value="${s.cadence.reactDays}" style="width:110px">
+    <p class="small mute">The first step is written when someone comes in (not for CSV imports; the resume queue uses its Send email / Send text ticks). Anyone who answers, books, is removed, has no email or asked not to be contacted leaves the sequence and is never brought back by it.</p></div>
     <div><h3>Calendar invites</h3><label>Organizer email in the invites (optional; else the job-board inbox address)</label><input id="lcal" type="email" value="${h(s.calendarEmail)}"></div>
     <div><h3>Missed-call text back (phase 2)</h3><label class="row"><input type="checkbox" id="lmc" ${s.missedCall.on ? 'checked' : ''}> On (writes the "Missed call" text to the outbox, held; no phone line is connected)</label>
     <div class="row" style="margin-top:6px"><input id="lmcn" placeholder="Caller's number" style="width:170px" inputmode="tel"><button class="s" id="lmcgo">Try it</button></div><div id="lmcout" class="small"></div></div></div>
     <p class="small mute">Email sending is off for every location in phase 1; messages are written to the outbox only.</p><button class="p" id="lsave">Save</button>`;
     $('#lsave').onclick = () => saveLoc({ tz: $('#ltz').value, address: $('#laddr').value, zip: $('#lzip').value, phone: $('#lph').value, intakeAddress: $('#lin').value, jobs: unlines($('#ljobs').value), sources: unlines($('#lsrc').value), removal: unlines($('#lrm').value),
       followup: { noanswer: $('#fna').value, lm1: $('#fl1').value, lm2: $('#fl2').value, maxTries: $('#fmax').value, link: $('#flink').value }, dup: { phone: $('#dph').checked, email: $('#dem').checked, namejob: $('#dnj').checked, days: $('#ddays').value }, reminders: { dayBefore: $('#rdb').value, hoursBefore: $('#rhb').value },
-      quickNotes: unlines($('#lqn').value), hireRoles: unlines($('#lhr').value), stagnantDays: $('#lstag').value, bookLinkDays: $('#lbld').value, reactivate: { on: $('#lre').checked, days: $('#lred').value }, missedCall: { on: $('#lmc').checked }, calendarEmail: $('#lcal').value }, $('#lname').value);
+      quickNotes: unlines($('#lqn').value), hireRoles: unlines($('#lhr').value), stagnantDays: $('#lstag').value, bookLinkDays: $('#lbld').value, reactivate: { on: $('#lre').checked, days: $('#lred').value }, missedCall: { on: $('#lmc').checked }, calendarEmail: $('#lcal').value, directions: $('#ldir').value,
+      cadence: { on: $('#cqon').checked, workdays: $$('.cqwd').filter((x) => x.checked).map((x) => +x.value), reactDays: $('#cqrd').value, steps: cqRead() } }, $('#lname').value);
+    const tks = (await tryDo(() => api('templates', { loc: S.L })))?.templates || [], cq = JSON.parse(JSON.stringify(s.cadence.steps));
+    const tsel = (v, k) => `<select data-cq="${k}" style="width:auto;max-width:220px"><option value="">(none)</option>${tks.filter((t) => k === 'text' ? t.text : t.body).map((t) => `<option value="${h(t.tkey)}" ${t.tkey === v ? 'selected' : ''}>${h(t.name)}</option>`).join('')}</select>`;
+    const OC = ['noanswer', 'lm1', 'lm2', 'lm3'];
+    const cqSync = () => $$('#cqsteps tr[data-i]').forEach((tr) => { const x = cq[+tr.dataset.i]; $$('[data-cq]', tr).forEach((f) => (x[f.dataset.cq] = f.dataset.cq === 'day' ? +f.value : f.value)); });
+    const cqDraw = () => { $('#cqsteps').innerHTML = '<tr><th>Step</th><th>Day</th><th>Marked by the call outcome</th><th>Email template</th><th>Text template</th><th></th></tr>' + cq.map((x, i) => `<tr data-i="${i}"><td><input data-cq="label" value="${h(x.label)}" style="width:130px"></td><td><input data-cq="day" type="number" min="0" value="${x.day}" style="width:70px"></td>
+      <td>${i === 0 ? '<span class="small mute">When they come in</span>' : `<select data-cq="outcome" style="width:auto">${OC.map((o) => `<option value="${o}" ${o === x.outcome ? 'selected' : ''}>${h(S.me.outcomes[o])}</option>`).join('')}</select>`}</td><td>${tsel(x.email, 'email')}</td><td>${tsel(x.text, 'text')}</td><td>${i ? `<button class="s d" data-cqx="${i}">Remove</button>` : ''}</td></tr>`).join('');
+      $$('[data-cqx]').forEach((b2) => (b2.onclick = () => { cqSync(); cq.splice(+b2.dataset.cqx, 1); cqDraw(); })); };
+    cqRead = () => { cqSync(); return cq; };
+    cqDraw(); $('#cqadd').onclick = () => { cqSync(); cq.push({ label: 'Day ' + cq.length, day: cq.length, outcome: 'noanswer', email: '', text: '' }); cqDraw(); };
     $('#lmcgo').onclick = () => tryDo(async () => { const x = await post('missedcall', { loc: S.L, number: $('#lmcn').value }); $('#lmcout').textContent = !x.on ? 'It is off (tick the box and Save first).' : !x.found ? 'No applicant here has that number; nothing written.' : x.queued ? 'Written to the outbox for applicant #' + x.id + ' (held, not sent).' : 'Found #' + x.id + ', but nothing was written (no phone, or they opted out).'; });
   }
   if (S.ad === 'rounds') {
@@ -532,7 +668,7 @@ async function viewAdmin() {
   if (S.ad === 'tpl') {
     const r = await tryDo(() => api('templates', { loc: S.L })); if (!r) return; let cur = S.tplKey && r.templates.find((t) => t.tkey === S.tplKey) || r.templates[0];
     const draw = () => { b.innerHTML = `<div class="grid2"><div><table>${r.templates.map((t) => `<tr class="click" data-t="${h(t.tkey)}"><td>${t.tkey === cur?.tkey ? '<b>' + h(t.name) + '</b>' : h(t.name)}</td></tr>`).join('')}</table><button class="s" id="tnew" style="margin-top:8px">+ Free template (sent by hand)</button>
-      <p class="small mute">Merge fields: {first_name} {name} {job} {location} {office_address} {round} {date} {time} {next_business_day} {caller_first_name} {phone} {booking_link} (a private link where they pick their own time; made when the message is written). Texts get "Reply STOP to opt out." added; emails end "Thanks," and the location's name.</p></div>
+      <p class="small mute">Merge fields: {first_name} {name} {job} {location} {office_address} {round} {date} {time} {next_business_day} {caller_first_name} {phone} {booking_link} (a private link where they pick their own time; made when the message is written) {job_board} (the job board they applied through) {when} (the interview's date and time written out in full) {directions} (the parking directions in Location). A template that ends with its own sign-off gets nothing added. Texts get "Reply STOP to opt out." added; emails end "Thanks," and the location's name.</p></div>
       <div>${cur ? `<label>Name</label><input id="tpn" value="${h(cur.name)}"><label>Email subject</label><input id="tps" value="${h(cur.subject)}"><label>Email body</label><textarea id="tpb" style="min-height:170px">${h(cur.body)}</textarea><label>Text (phase 2: not sent)</label><textarea id="tpt">${h(cur.text)}</textarea>
       <div class="row" style="margin-top:8px"><button class="p" id="tpsave">Save</button><button id="tpprev">Preview with a test applicant</button></div><div id="tpout"></div>` : ''}</div></div>`;
       $$('[data-t]', b).forEach((x) => (x.onclick = () => { cur = r.templates.find((t) => t.tkey === x.dataset.t); S.tplKey = cur.tkey; draw(); }));

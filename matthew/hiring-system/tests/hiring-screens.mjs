@@ -51,6 +51,7 @@ const run = async (w, hgt, tag) => {
   const has = async (sel) => !!(await page.$(sel));
   const need = async (sel, what) => { if (!(await has(sel))) errors.push(`${tag}: missing ${what} (${sel})`); };
   await view('process'); await need('#fvetted_by', 'vetted by on Process'); await need('#fno_email', 'No email on Process'); await need('.stars', 'stars on Process'); await snap('process');
+  await view('resumes'); await wait(400); await page.evaluate(() => document.querySelector('[data-rt="upload"]')?.click()); await wait(500); await need('#drop', 'the resume drop zone'); await need('#bs', 'job board on the batch'); await snap('resumes-upload');
   await view('hub'); await wait(600); await need('#clink', 'Send booking link'); await need('#holdgo', 'On hold'); await need('#nextc .stars', 'stars in the Call Hub'); await need('#lst_r', 'rating filter'); await need('#lst_o', 'sort'); await snap('hub');
   await page.select('#lst_s', 'stagnant'); await wait(500); await page.select('#lst_s', 'hold'); await wait(500); await page.select('#lst_o', 'rating'); await wait(500); await snap('hub-list');
   await page.evaluate(() => document.querySelector('#lst_rows .stars button[data-v="5"]')?.click()); await wait(500);
@@ -95,6 +96,10 @@ const runDemo = async (w, hgt, tag) => {
     await view('reports'); for (const k of ['show', 'source', 'activity', 'bookedby', 'retention']) { await page.evaluate((k) => document.querySelector(`.tabs2 button[data-k="${k}"]`)?.click(), k); await wait(700); await wide('report ' + k); await snap(`demo-${loc}-report-${k}`); }
   }
   await page.select('#locsel', '1'); await wait(800);
+  /* 9 Dec: the resume queue, its batches and Removed list; the call-list sequence filter */
+  await view('resumes'); await wait(600); if (!(await page.$('#qfirst'))) errors.push(`${tag}: no resume in the demo queue`); await snap('demo-resumes-queue');
+  for (const t of ['batches', 'removed', 'upload']) { await page.evaluate((t) => document.querySelector(`[data-rt="${t}"]`)?.click(), t); await wait(700); await band('resumes ' + t); await wide('resumes ' + t); await snap('demo-resumes-' + t); }
+  await view('hub'); await page.select('#lst_s', 'sequence'); await wait(700); await wide('the list: sequence'); await snap('demo-hub-sequence');
   await view('admin'); for (const k of ['loc', 'rounds', 'team', 'tpl', 'apply', 'import', 'mail', 'export', 'demo']) { await page.evaluate((k) => document.querySelector(`.tabs2 button[data-k="${k}"]`)?.click(), k); await wait(700); await band('admin ' + k); await wide('admin ' + k); await snap(`demo-admin-${k}`); }
   if (!(await page.$('#dreset'))) errors.push(`${tag}: no Reset demo in Admin`);
   await page.close();

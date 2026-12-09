@@ -47,6 +47,12 @@ Built 7 December 2026; ten additions the same evening (below). Your own product;
 - **Reset demo** (on the band, or Admin, Demo; owner and admins): puts the made-up picture back as it started, with dates moved to today. Everyone's switch stays on.
 - **Kept apart on the server**: in demo the real data is not opened at all, so nothing you do there can reach the real desk, its export, its reports or its calendar feeds, and real data never shows in demo. Calendar feeds and booking links made in demo only work in demo. Your sign-in, code and real roles are the same; in demo you are the owner too.
 
+## Added 9 December
+
+- **Resumes** (tab, admins and callers): **Upload a batch** (name, notes copied onto every resume, job board, job; drop up to 100 PDF, DOC, DOCX, TXT, RTF or PNG files, 5 MB each). Each is read in the background for first name, last name, email and phone, by plain rules (no AI). PNG files can't be read here, so their fields start empty. **Batches** shows each batch's progress. **Queue**: one resume at a time, shown large, with the fields beside it; fix them, add stars and notes, tick Send email / Send text, then **Save to the call list** (the duplicate check asks Merge, Keep both or Skip) or **Remove resume** with a reason. Previous / Next keeps your edits. **Removed** has Restore. **Remove duplicates in the queue** counts first, then removes them.
+- **Cai's emails** are on Surge – Englewood's templates (Admin, Templates): the four interview bookings, reactivation, Left message 2, No-show, First outreach, and two to send by hand (previous application, follow-up). Her wording as she wrote it. New merge fields: {job_board}, {when}, {directions} (Admin, Location: Directions and parking).
+- **Call-list sequence** (Admin, Location; on for Englewood): Open: email + text; Day 1: Left message 1 + text; Day 2: Left message 2 + email + text; Day 3: Left message 3 + text; then On hold for 90 days and back with the "Knock Knock" email. Days count Mon–Fri. The list shows each person's step and day; "Call-list sequence: due today" in the list's menu. Anyone who answers, books, is removed, has no email or opted out leaves it. The texts are placeholders for Cai to write. Nothing is sent.
+
 ## Getting applicants in
 
 - **+ Add applicant**: by hand, or upload resumes (one applicant per file; the resume is read for name, email, phone, city and ZIP).

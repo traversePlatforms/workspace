@@ -47,7 +47,7 @@ function demoReset(int $seed = DEMO_SEED, ?int $now = null, string $base = ''): 
     if (!isDemo() || dataDir() !== demoDir()) throw new LogicException('demoReset outside demo');
     $now ??= time(); $base = $base !== '' ? $base : (string) kvGet('desk.base', '');
     $out = tx(function () use ($seed, $now, $base) {
-        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks'] as $t) q("DELETE FROM $t");
+        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue'] as $t) q("DELETE FROM $t");
         q("DELETE FROM kv WHERE k <> 'schema.v'");
         if ($base !== '') kvSet('desk.base', $base);
         rmTree(demoDir() . '/files'); rmTree(demoDir() . '/mail');
@@ -101,7 +101,11 @@ final class DemoSeed {
     public function run(): array {
         $this->locations(); $this->staff();
         foreach ($this->L as $i => $l) $this->people($i);
-        $this->duplicates(); $this->spend(); $this->mailIn();
+        $this->duplicates(); $this->spend(); $this->mailIn(); $this->resumeBatch();
+        /* 9 Dec 2026: Cai's email templates on the demo Englewood too (its own made-up address; made-up directions) */
+        $s = json_decode((string) val('SELECT settings FROM locations WHERE id = ?', [$this->L[0]['id']]), true); $s['directions'] = 'Park in any open spot out front and check in at the front desk on the second floor.';
+        q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $this->L[0]['id']]); surgeTemplatesApply($this->L[0]['id'], 'demo seed', false);
+        q("UPDATE rqueue SET send_text = 1 WHERE loc_id = ? AND status = 'open'", [$this->L[0]['id']]);   /* the sequence's first step has a text too */
         $st = []; foreach (all('SELECT status, COUNT(*) n FROM applicants GROUP BY status') as $r) $st[$r['status']] = (int) $r['n'];
         $src = []; foreach (all('SELECT source, COUNT(*) n FROM applicants GROUP BY source') as $r) $src[$r['source']] = (int) $r['n'];
         return ['seed' => $this->seed, 'status' => $st, 'source' => $src, 'totals' => ['applicants' => (int) val('SELECT COUNT(*) FROM applicants'), 'calls' => (int) val('SELECT COUNT(*) FROM calls'),
@@ -357,6 +361,35 @@ final class DemoSeed {
             'Skills: ' . $this->pick(['talking with people, scheduling', 'cash handling, customer service', 'Spanish and English', 'team sports, early mornings', 'social media, events'])];
         $E['file'] = $lines; $E['hist'][] = [$A['applied_at'] + 5, 'Mail intake', 'resume', ['file' => preg_replace('/\s+/', '-', $A['name']) . '-resume.pdf']];
     }
+    /* 9 Dec 2026: one resume batch waiting in the demo Englewood queue: made-up resumes (PDF, text, RTF and a PNG with nothing to read), one
+       the same person twice, one already on the desk, one removed */
+    private function resumeBatch(): void {
+        $L = $this->L[0]; $at = $this->now - 3 * 3600; $dir = dataDir() . '/files/' . $L['id']; ensureDir(dataDir() . '/files'); ensureDir($dir);
+        q('INSERT INTO rbatches (loc_id, name, notes, source, job, by, at) VALUES (?,?,?,?,?,?,?)', [$L['id'], 'Job fair – made-up resumes', 'Met at the made-up job fair; asked about evening shifts.', 'Indeed', $L['set']['jobs'][0], 'Priya Lindqvist', $at]);
+        $bid = (int) db()->lastInsertId();
+        $on = one("SELECT name, phone, email FROM applicants WHERE loc_id = ? AND email <> '' AND phone <> '' ORDER BY id LIMIT 1", [$L['id']]);
+        $docs = [
+            ['Wren Calder', 'wren.calder@example.com', '(303) 555-0181', 'Englewood, CO 80110', 'pdf'],
+            ['Dario Feliciano', 'dario.feliciano@example.net', '(720) 555-0182', 'Littleton, CO 80123', 'txt'],
+            ['Opal Strickland', 'opal.strickland@example.com', '(970) 555-0183', 'Aurora, CO 80014', 'rtf'],
+            ['Wren Calder', 'wren.calder@example.com', '(303) 555-0181', 'Englewood, CO 80110', 'pdf'],
+            [$on['name'], $on['email'], showPhone($on['phone']), 'Denver, CO 80219', 'pdf'],
+            ['', '', '', '', 'png'],
+            ['Thatcher Bowen', 'thatcher.bowen@example.net', '(719) 555-0184', 'Centennial, CO 80122', 'pdf'],
+        ];
+        foreach ($docs as $i => [$name, $email, $phone, $city, $ext]) {
+            $lines = [$name, $email . ' | Cell: ' . $phone, $city, 'Experience: ' . ['Retail sales associate, 2 years', 'Server and host, 3 years', 'Call center rep, 1 year', 'Barista, 18 months'][$i % 4], 'Skills: talking with people, early mornings'];
+            $body = match ($ext) { 'pdf' => demoPdf($lines), 'txt' => implode("\n", $lines) . "\n", 'rtf' => '{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}\\f0 ' . implode('\\par ', $lines) . '\\par}', 'png' => demoPng() };
+            $stored = substr(hash('sha256', 'demo-rq-' . $this->seed . '-' . $i), 0, 16) . '.' . $ext; file_put_contents($dir . '/' . $stored, $body); @chmod($dir . '/' . $stored, 0600);
+            $fname = $ext === 'png' ? 'scan-' . ($i + 1) . '.png' : ($name !== '' ? str_replace(' ', '_', $name) . '_resume.' . $ext : 'resume.' . $ext);
+            $text = $ext === 'png' ? '' : resumeText($dir . '/' . $stored, $ext); $g = resumeFields($text, $fname);
+            q('INSERT INTO files (app_id, loc_id, name, stored, mime, size, text, at) VALUES (?,?,?,?,?,?,?,?)', [null, $L['id'], $fname, $stored, RQ_EXT[$ext], strlen($body), $text, $at]);
+            $fid = (int) db()->lastInsertId(); $removed = $i === 6;
+            q('INSERT INTO rqueue (batch_id, loc_id, file_id, status, readst, first, last, email, phone, city, zip, source, job, rating, notes, removed_reason, removed_note, removed_by, removed_at, read_at, by, at, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+                [$bid, $L['id'], $fid, $removed ? 'removed' : 'open', $text !== '' ? 'done' : 'none', $g['first'], $g['last'], $g['email'], $g['phone'], $g['city'], $g['zip'], 'Indeed', $L['set']['jobs'][0], $i === 0 ? 4 : null,
+                 'Met at the made-up job fair; asked about evening shifts.', $removed ? 'Not a fit' : '', $removed ? 'Only looking for remote work' : '', $removed ? 'Priya Lindqvist' : '', $removed ? $at + 600 : null, $at + 30, 'Priya Lindqvist', $at, $at + ($removed ? 600 : 30)]);
+        }
+    }
     private function save(int $li, array $A, array $E): void {
         $L = $this->L[$li];
         if (in_array($A['status'], ['processed', 'contacting', 'noshow', 'react', 'showed', 'booked'], true) && $A['owner'] === '' && $A['status'] !== 'processed') $A['owner'] = $this->pick($L['callers']);
@@ -450,6 +483,12 @@ function demoPdf(array $lines): string {
     $objs = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >>'];
     $o = "%PDF-1.4\n"; foreach ($objs as $i => $b) $o .= ($i + 1) . " 0 obj\n$b\nendobj\n";
     return $o . "4 0 obj\n<< /Length " . strlen($z) . " /Filter /FlateDecode >>\nstream\n" . $z . "\nendstream\nendobj\n5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n";
+}
+/* a small made-up PNG (a grey page with nothing to read), for the demo resume queue */
+function demoPng(): string {
+    $w = 40; $h = 52; $raw = ''; for ($y = 0; $y < $h; $y++) $raw .= "\0" . str_repeat("\xEE", $w);
+    $chunk = fn(string $t, string $d) => pack('N', strlen($d)) . $t . $d . pack('N', crc32($t . $d));
+    return "\x89PNG\r\n\x1A\n" . $chunk('IHDR', pack('NNCCCCC', $w, $h, 8, 0, 0, 0, 0)) . $chunk('IDAT', (string) gzcompress($raw)) . $chunk('IEND', '');
 }
 /* made-up intake samples: name => [mime, bytes]. The emails are our own invented ones in the general shape of job-board notices. */
 function demoSamples(): array {

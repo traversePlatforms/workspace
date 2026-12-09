@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-07.3';
+const HIRE_BUILD = '2026-12-09.1';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -23,7 +23,7 @@ function aiKeyFile(): string { $e = IS_LOCAL ? (string) getenv('HIRE_AI_KEY') : 
 /* the statuses, in order */
 const STATUSES = ['new' => 'New', 'processed' => 'Processed', 'contacting' => 'Contacting', 'react' => 'Reactivation', 'booked' => 'Booked', 'showed' => 'Showed',
     'noshow' => 'No-show', 'hold' => 'On hold', 'hired' => 'Brought on board', 'left' => 'Left', 'removed' => 'Removed'];
-const OUTCOMES = ['noanswer' => 'No answer', 'lm1' => 'Left message 1', 'lm2' => 'Left message 2', 'wrong' => 'Wrong number',
+const OUTCOMES = ['noanswer' => 'No answer', 'lm1' => 'Left message 1', 'lm2' => 'Left message 2', 'lm3' => 'Left message 3', 'wrong' => 'Wrong number',
     'notint' => 'Not interested', 'booked' => 'Booked', 'callback' => 'Call back', 'link' => 'Sent booking link'];
 /* the statuses the Call Hub calls (On hold waits for its date; Reactivation is back on the list) */
 const ON_CALL_LIST = ['processed', 'contacting', 'noshow', 'react'];
@@ -33,8 +33,15 @@ const SELF_BY = 'Applicant (self-booked)';
 const REACT_REASONS = ['Not interested', 'No response'];
 const OPT_OUT_REASON = 'Asked not to be contacted';
 const CONNECTED = ['notint', 'booked', 'callback'];
-const TRIES = ['noanswer', 'lm1', 'lm2'];
+const TRIES = ['noanswer', 'lm1', 'lm2', 'lm3'];
+const LEFT_MSG = ['lm1', 'lm2', 'lm3'];
 const ROLES = ['admin', 'caller', 'interviewer'];
+const CADENCE_STEPS = [
+    ['label' => 'Open / New', 'day' => 0, 'outcome' => '', 'email' => 'outreach', 'text' => 'cad:open'],
+    ['label' => 'Day 1', 'day' => 1, 'outcome' => 'lm1', 'email' => '', 'text' => 'cad:lm1'],
+    ['label' => 'Day 2', 'day' => 2, 'outcome' => 'lm2', 'email' => 'lm2', 'text' => 'cad:lm2'],
+    ['label' => 'Day 3', 'day' => 3, 'outcome' => 'lm3', 'email' => '', 'text' => 'cad:lm3'],
+];
 
 final class HireFail extends Exception {}
 function fail(string $m, int $code = 400): never { throw new HireFail($m, $code); }
@@ -115,11 +122,20 @@ CREATE TABLE IF NOT EXISTS templates (loc_id INTEGER NOT NULL, tkey TEXT NOT NUL
 CREATE TABLE IF NOT EXISTS spend (loc_id INTEGER NOT NULL, month TEXT NOT NULL, source TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY (loc_id, month, source));
 CREATE TABLE IF NOT EXISTS mailin (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, raw TEXT NOT NULL, parsed TEXT NOT NULL, status TEXT NOT NULL, app_id INTEGER);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS rbatches (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, name TEXT NOT NULL, notes TEXT NOT NULL DEFAULT '', source TEXT NOT NULL DEFAULT '', job TEXT NOT NULL DEFAULT '', by TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS rqueue (id INTEGER PRIMARY KEY, batch_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, file_id INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'open', readst TEXT NOT NULL DEFAULT 'wait', claim INTEGER,
+  first TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', email TEXT NOT NULL DEFAULT '', phone TEXT NOT NULL DEFAULT '', city TEXT NOT NULL DEFAULT '', zip TEXT NOT NULL DEFAULT '',
+  source TEXT NOT NULL DEFAULT '', job TEXT NOT NULL DEFAULT '', rating INTEGER, notes TEXT NOT NULL DEFAULT '', send_email INTEGER NOT NULL DEFAULT 1, send_text INTEGER NOT NULL DEFAULT 0,
+  removed_reason TEXT NOT NULL DEFAULT '', removed_note TEXT NOT NULL DEFAULT '', removed_by TEXT NOT NULL DEFAULT '', removed_at INTEGER, app_id INTEGER, saved_by TEXT NOT NULL DEFAULT '', saved_at INTEGER,
+  read_at INTEGER, by TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS rq_loc ON rqueue (loc_id, status, batch_id);
+CREATE INDEX IF NOT EXISTS rq_read ON rqueue (readst);
 SQL);
 }
 /* the additions of 7 Dec 2026 (SPEC, Additions): columns added, nothing dropped or rewritten; settings already saved stay as they are
-   (new keys come from locDefaults() when read); new templates go in with INSERT OR IGNORE so edited ones stay. Runs once per version. */
-const SCHEMA_V = 2;
+   (new keys come from locDefaults() when read); new templates go in with INSERT OR IGNORE so edited ones stay. Runs once per version.
+   Version 3 (9 Dec 2026): the resume batches' two tables (made in schema(), CREATE IF NOT EXISTS) and the "First outreach" template. */
+const SCHEMA_V = 3;
 function migrate(PDO $p): void {
     $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
     if ($ver() >= SCHEMA_V) return;
@@ -187,7 +203,7 @@ function locDefaults(): array {
         /* Matthew, 7 Dec: Indeed, Facebook ads, ZipRecruiter, Instagram ads, then the rest */
         'sources' => ['Indeed', 'Facebook ads', 'ZipRecruiter', 'Instagram ads', 'Apply page', 'Referral', 'Walk-in', 'Import', 'Other'],
         'removal' => ['Not a fit', 'No response', 'Wrong number', 'Not interested', 'Duplicate', 'Asked not to be contacted', 'Other'],
-        'followup' => ['noanswer' => 1, 'lm1' => 1, 'lm2' => 2, 'maxTries' => 4, 'link' => 2],
+        'followup' => ['noanswer' => 1, 'lm1' => 1, 'lm2' => 2, 'lm3' => 2, 'maxTries' => 4, 'link' => 2],
         'dup' => ['days' => 90, 'phone' => true, 'email' => true, 'namejob' => true],
         'reminders' => ['dayBefore' => '18:00', 'hoursBefore' => 2],
         'apply' => [
@@ -207,6 +223,13 @@ function locDefaults(): array {
         'reactivate' => ['on' => false, 'days' => 30],
         'missedCall' => ['on' => false],
         'calendarEmail' => '',
+        /* 9 Dec 2026: parking and how to find the office, for messages ({directions}) */
+        'directions' => '',
+        /* 9 Dec 2026: the call-list sequence (Cai). Off by default; on for Surge – Englewood (surge-templates.php). Each step: its label,
+           its day (0 = the day they come in; 1 = the next work day, …), the call outcome that marks it (none for the first), and the
+           template for its email and for its text ('' = none). workdays: ISO days counted (1 = Monday … 7 = Sunday). After the last step
+           with no reply they go On hold and come back by themselves after reactDays, with the Reactivation template (0 = never). */
+        'cadence' => ['on' => false, 'workdays' => [1, 2, 3, 4, 5], 'reactDays' => 90, 'steps' => CADENCE_STEPS],
     ];
 }
 function locSettings(array $loc): array {
@@ -248,6 +271,13 @@ function tplDefaultList(int $locId): array {
         'bookinglink' => ['Booking link', 'Pick a time for your {round}', "Hi {first_name},\n\nThanks for your interest in the {job} role. Pick a time for your {round} here:\n{booking_link}\n\nQuestions: {phone}.", "Hi {first_name}, pick a time for your {round} with {location} here: {booking_link}"],
         'reactivation' => ['Reactivation', 'Still looking?', "Hi {first_name},\n\nYou applied with {location} a while back for the {job} role. If you're still interested, pick a time here:\n{booking_link}\n\nOr call or text {phone}.", "Hi {first_name}, {location} here about the {job} role you applied for. Still interested? Pick a time: {booking_link}"],
         'missedcall' => ['Missed call (text back)', '', '', "Hi {first_name}, this is {location}. Sorry we missed your call. We'll call you back soon."],
+        /* 9 Dec 2026: written when a resume from a batch is saved to the call list with Send email / Send text ticked */
+        /* 9 Dec 2026: the call-list sequence's texts; placeholders until Cai writes them (texting is phase 2: nothing sends) */
+        'cad:open' => ['Text: Open / New (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, this is {location} about your application."],
+        'cad:lm1' => ['Text: Day 1, left message 1 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, {location} here. We just left you a voicemail."],
+        'cad:lm2' => ['Text: Day 2, left message 2 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, {location} again. We left another voicemail."],
+        'cad:lm3' => ['Text: Day 3, left message 3 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, last try from {location} for now."],
+        'outreach' => ['First outreach', 'Thanks for applying, {first_name}', "Hi {first_name},\n\nThanks for applying with {location}. We'd like to set up an interview. Reply here or call or text {phone}.", "Hi {first_name}, thanks for applying with {location}. Call or text {phone} to set up an interview."],
     ];
     foreach (rounds($locId, true) as $r) {
         $T['booked:' . $r['id']] = ['Booked: ' . $r['name'], 'You\'re booked: {round} on {date}', "Hi {first_name},\n\nYou're booked for {round} on {date} at {time}.\n\nWhere: {office_address}\n\nIf the time stops working, call or text {phone}.", "Hi {first_name}, you're booked for {round} on {date} at {time}, {office_address}. Can't make it? Call or text {phone}."];
@@ -267,16 +297,22 @@ function nextBusinessDay(DateTimeZone $tz, int $now): string {
 }
 function mergeVals(array $app, array $loc, ?array $iv, string $by): array {
     $s = locSettings($loc); $tz = tzOf($loc);
-    $round = ''; $date = ''; $time = '';
+    $round = ''; $date = ''; $time = ''; $when = '';
     if ($iv) {
         $round = (string) (val('SELECT name FROM rounds WHERE id = ?', [$iv['round_id']]) ?? '');
-        $dt = (new DateTimeImmutable('@' . $iv['start']))->setTimezone($tz); $date = $dt->format('l, F j'); $time = $dt->format('g:i a');
+        $dt = (new DateTimeImmutable('@' . $iv['start']))->setTimezone($tz); $date = $dt->format('l, F j'); $time = $dt->format('g:i a'); $when = $dt->format('l, F j, Y g:i A');
         $where = (string) (roundCfg(one('SELECT * FROM rounds WHERE id = ?', [$iv['round_id']]) ?? ['cfg' => '{}'])['where'] ?? '');
     }
     return ['{first_name}' => firstName((string) $app['name']), '{name}' => (string) $app['name'], '{job}' => (string) $app['job'], '{location}' => (string) $loc['name'],
         '{office_address}' => ($where ?? '') !== '' ? $where : (string) $s['address'], '{round}' => $round, '{date}' => $date, '{time}' => $time,
         '{next_business_day}' => nextBusinessDay($tz, time()), '{caller_first_name}' => firstName($by), '{phone}' => showPhone(normPhone((string) $s['phone']) ?: (string) $s['phone']),
-        '{booking_link}' => ''];
+        '{booking_link}' => '',
+        /* 9 Dec 2026 (Cai's templates): the job board they applied through, the date and time written out in full, the parking directions */
+        '{job_board}' => (string) ($app['source'] ?? ''), '{when}' => $when, '{directions}' => (string) ($s['directions'] ?? '')];
+}
+/* a template with its own sign-off (Cai's end "Best Regards," and a signature) gets no "Thanks, <location>" added */
+function hasSignoff(string $body): bool {
+    return (bool) preg_match('/^\s*(thanks|thank you|best regards|best|regards|kind regards|sincerely|cheers|the executive team)[,!.]?\s*$/im', $body);
 }
 function tplRender(array $t, array $app, array $loc, ?array $iv, string $by, array $vars = []): array {
     $v = array_merge(mergeVals($app, $loc, $iv, $by), $vars);
@@ -284,7 +320,7 @@ function tplRender(array $t, array $app, array $loc, ?array $iv, string $by, arr
     if (trim($text) !== '' && stripos($text, 'reply stop') === false) $text = rtrim($text) . ' Reply STOP to opt out.';
     $body = strtr((string) $t['body'], $v);
     $sign = "Thanks,\n" . $loc['name'];
-    if (trim($body) !== '' && !str_ends_with(rtrim($body), $sign)) $body = rtrim($body) . "\n\n" . $sign;
+    if (trim($body) !== '' && !str_ends_with(rtrim($body), $sign) && !hasSignoff($body)) $body = rtrim($body) . "\n\n" . $sign;
     return ['subject' => strtr((string) $t['subject'], $v), 'body' => $body, 'text' => $text];
 }
 /* writes the would-be messages for a trigger; never sends (phase 1). Returns how many rows.
@@ -310,6 +346,51 @@ function queueMsg(array $app, string $tkey, string $by, ?array $iv = null, ?int 
         $n++;
     }
     return $n;
+}
+/* ---- the call-list sequence (9 Dec 2026; Cai) ---- */
+function cadence(array $loc): ?array { $c = locSettings($loc)['cadence']; return !empty($c['on']) && !empty($c['steps']) ? $c : null; }
+/* a day count from a start, counting only the location's work days, in its time zone: the start of that day */
+function cadDay(int $start, int $days, array $workdays, DateTimeZone $tz): int {
+    $d = (new DateTimeImmutable('@' . $start))->setTimezone($tz)->setTime(0, 0); $wd = array_map('intval', $workdays ?: [1, 2, 3, 4, 5, 6, 7]);
+    for ($i = 0; $i < $days; ) { $d = $d->modify('+1 day'); if (in_array((int) $d->format('N'), $wd, true)) $i++; }
+    return $d->getTimestamp();
+}
+/* write one step's email and text (held, as every message) */
+function cadQueue(array $a, array $step, string $by, array $ch = ['email', 'text']): int {
+    $n = 0;
+    if (in_array('email', $ch, true) && ($step['email'] ?? '') !== '') $n += queueMsg($a, (string) $step['email'], $by, null, null, ['channels' => ['email'], 'trig' => 'sequence: ' . $step['label'] . ' (' . $step['email'] . ')']);
+    if (in_array('text', $ch, true) && ($step['text'] ?? '') !== '') $n += queueMsg($a, (string) $step['text'], $by, null, null, ['channels' => ['text'], 'trig' => 'sequence: ' . $step['label'] . ' (' . $step['text'] . ')']);
+    return $n;
+}
+/* where someone is in the sequence: null when they are not in it (it is off; they are not on the call list; they replied, booked or
+   were removed; they have no email or asked not to be contacted). Started when they came in, or again when they were reactivated. */
+function cadInfo(array $a, ?array $loc = null, ?int $now = null): ?array {
+    $loc ??= loc((int) $a['loc_id']); $c = cadence($loc); if (!$c) return null; $now ??= time();
+    if (!in_array($a['status'], ['new', 'processed', 'contacting', 'react'], true) || !empty($a['opted_out']) || !empty($a['no_email'])) return null;
+    $re = (int) ($a['react_at'] ?? 0) > (int) $a['applied_at']; $start = $re ? (int) $a['react_at'] : (int) $a['applied_at'];
+    $outs = array_column(all('SELECT outcome FROM calls WHERE app_id = ? AND at ' . ($re ? '>' : '>=') . ' ?', [$a['id'], $start]), 'outcome');
+    if (array_intersect($outs, CONNECTED)) return null;
+    foreach ($c['steps'] as $i => $st) {
+        if ($i === 0 || ($st['outcome'] ?? '') === '' || in_array($st['outcome'], $outs, true)) continue;
+        $tz = tzOf($loc); $due = cadDay($start, (int) $st['day'], (array) $c['workdays'], $tz); $today = (new DateTimeImmutable('@' . $now))->setTimezone($tz)->setTime(0, 0)->getTimestamp();
+        return ['step' => (string) $st['label'], 'n' => $i, 'outcome' => (string) $st['outcome'], 'due' => $due, 'when' => $due < $today ? 'late' : ($due === $today ? 'today' : 'ahead')];
+    }
+    return null;
+}
+/* a call outcome inside the sequence: that step's messages, then the next step's day as the follow-up; after the last step, On hold
+   until the reactivation date (the sweep brings them back with the Reactivation template). Returns null when the sequence has no step
+   for this outcome (the desk's own rule applies). */
+function cadOutcome(array $a, string $o, string $by, int $now): ?array {
+    $loc = loc((int) $a['loc_id']); $c = cadence($loc); if (!$c || !empty($a['opted_out']) || !empty($a['no_email'])) return null;
+    $idx = null; foreach ($c['steps'] as $i => $st) if ($i > 0 && ($st['outcome'] ?? '') === $o) $idx = $i; if ($idx === null) return null;
+    $start = max((int) $a['applied_at'], (int) ($a['react_at'] ?? 0));
+    $n = cadQueue($a, $c['steps'][$idx], $by);
+    $next = null; foreach ($c['steps'] as $i => $st) if ($i > $idx && ($st['outcome'] ?? '') !== '') { $next = $st; break; }
+    if ($next) return ['set' => ['next_at' => max($now, cadDay($start, (int) $next['day'], (array) $c['workdays'], tzOf($loc)))], 'data' => ['sequence' => $c['steps'][$idx]['label'] . ' done; next ' . $next['label'], 'written' => $n]];
+    $days = (int) $c['reactDays'];
+    if ($days <= 0) return ['set' => ['next_at' => null], 'data' => ['sequence' => 'done', 'written' => $n]];
+    $until = $now + $days * 86400; $x = extra($a); $x['cadReact'] = $until;
+    return ['set' => ['status' => 'hold', 'hold_until' => $until, 'next_at' => null, 'extra' => jenc($x)], 'data' => ['sequence' => 'done; back with the reactivation email in ' . $days . ' days', 'written' => $n]];
 }
 function cancelReminders(int $ivId): void { q("UPDATE outbox SET status = 'cancelled' WHERE iv_id = ? AND trig LIKE 'reminder:%' AND status LIKE 'held%'", [$ivId]); }
 
@@ -366,7 +447,7 @@ function appMergeInto(int $oldId, array $f, string $by, string $via): array {
     return $a;
 }
 /* save with the duplicate check; $choice '' = ask (returns the matches), merge | keep | skip */
-function intakeSave(int $locId, array $f, string $by, string $via, string $choice, int $mergeInto = 0, array $extra = [], ?int $appliedAt = null): array {
+function intakeSave(int $locId, array $f, string $by, string $via, string $choice, int $mergeInto = 0, array $extra = [], ?int $appliedAt = null, bool $noEmail = false): array {
     if ($f['name'] === '' && $f['phone'] === '' && $f['email'] === '') return ['saved' => false, 'error' => 'A name, phone or email is needed.'];
     $dups = dupFind($locId, $f);
     if ($dups && $choice === '') return ['saved' => false, 'dup' => $dups];
@@ -376,6 +457,9 @@ function intakeSave(int $locId, array $f, string $by, string $via, string $choic
         $a = appMergeInto($into, $f, $by, $via); return ['saved' => true, 'merged' => true, 'id' => (int) $a['id'], 'dup' => $dups];
     }
     $a = appCreate($locId, $f, $by, $via, $extra, $appliedAt);
+    if ($noEmail) { q('UPDATE applicants SET no_email = 1 WHERE id = ?', [$a['id']]); $a = app((int) $a['id']); }
+    /* the call-list sequence's first step (Open / New): not for a CSV import (old lists), nor the resume queue (it has its own ticks) */
+    if (!in_array($via, ['CSV import', 'resume batch'], true) && empty($a['no_email']) && ($c = cadence(loc($locId)))) { $n = cadQueue($a, $c['steps'][0], $by); if ($n) hist($a, $by, 'message queued', ['sequence' => $c['steps'][0]['label'], 'written' => $n]); }
     return ['saved' => true, 'id' => (int) $a['id']] + ($dups ? ['dup' => $dups, 'keptBoth' => true] : []);
 }
 function fileStore(int $locId, ?int $appId, string $name, string $tmp, string $mime): array {
@@ -531,6 +615,12 @@ function sweep(bool $force = false): array {
     $now = time(); if (!$force && (int) kvGet('sweep.at', 0) > $now - 300) return ['skipped' => true];
     return tx(function () use ($now) {
         kvSet('sweep.at', $now); $n = ['offHold' => 0, 'reactivated' => 0];
+        /* the call-list sequence's reactivation (9 Dec 2026): after its last step they waited On hold; now back with the Reactivation template */
+        foreach (all("SELECT * FROM applicants WHERE status = 'hold' AND hold_until IS NOT NULL AND hold_until <= ? AND extra LIKE '%cadReact%'", [$now]) as $a) {
+            $x = extra($a); if ((int) ($x['cadReact'] ?? 0) !== (int) $a['hold_until']) continue; unset($x['cadReact']); q('UPDATE applicants SET extra = ? WHERE id = ?', [jenc($x), $a['id']]); $a['extra'] = jenc($x);
+            if (empty($a['opted_out']) && empty($a['no_email'])) { reactivate($a, 'Call-list sequence', $now, 'the sequence ended with no reply; its reactivation date came'); $n['reactivated']++; }
+            else q('UPDATE applicants SET hold_until = NULL WHERE id = ?', [$a['id']]);   /* no email or opted out: never brought back by the sequence; stays On hold for a person to decide */
+        }
         foreach (all("SELECT * FROM applicants WHERE status = 'hold' AND hold_until IS NOT NULL AND hold_until <= ?", [$now]) as $a) {
             appSet((int) $a['id'], ['status' => 'contacting', 'hold_until' => null, 'next_at' => $now], 'Hold date', 'off hold', ['why' => 'the hold date came']); $n['offHold']++; }
         foreach (all('SELECT * FROM locations') as $l) {
@@ -583,3 +673,5 @@ function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool
 }
 /* ---- the resume read ---- */
 require_once __DIR__ . '/resume.php';
+/* ---- resume batches (9 Dec 2026) ---- */
+require_once __DIR__ . '/rqueue.php';

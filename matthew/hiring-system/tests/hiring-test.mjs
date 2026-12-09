@@ -628,6 +628,188 @@ ok(JSON.stringify(rr.rows[0].slice(0, 6)) === JSON.stringify(['2026-11', 1, 0, '
 const csvR = await own.raw('report', { loc: LF, kind: 'activity', from: '2026-11-01', to: '2026-11-30', csv: '1' });
 const csvT = await csvR.text(); ok(/text\/csv/.test(csvR.headers.get('content-type')) && csvT.split('\n')[0].startsWith('Caller,Calls,Connected,"Left messages",Booked,"Their bookings showed",No-show,"Show rate"') && /"Caller A",4,2,1,3,2,1,67%/.test(csvT), 'a report downloads as CSV', csvR.headers.get('content-type') + ' ' + csvT);
 
+section('resume batches (9 Dec): upload, the background read, the queue');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let RQB = 0, RQA2 = 0; const A2id = () => RQA2;
+{
+  const bt = await cl.post('rqbatch', { loc: L1, name: 'Test batch', source: 'Indeed', job: 'Sales representative', notes: 'Met at the test fair' });
+  ok(bt.ok && bt.id > 0, 'a caller makes a batch (name, notes, job board, job)'); RQB = bt.id;
+  ok((await iv.post('rqbatch', { loc: L1, name: 'x' })).status === 403 && (await iv.get('rqbatches', { loc: L1 })).status === 403, 'an interviewer cannot use resume batches');
+  ok((await a2.get('rqbatches', { loc: L1 })).status === 403, 'nor someone from another location');
+  ok((await cl.post('rqbatch', { loc: L1, source: 'Nowhere' })).status === 400, 'the job board comes from the location\'s list');
+  const rtf = '{\\rtf1\\ansi{\\fonttbl{\\f0 Arial;}}{\\*\\generator Test}\\f0 Test Rtfperson\\par test.rtf@example.com\\par Cell: (303) 555-0163\\par}';
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(64)]);
+  const F = [['Test_Pdfperson_resume.pdf', makePdf(['TEST PDFPERSON', 'test.pdf@example.com | Cell: 720-555-0130', 'Englewood, CO 80110'])],
+    ['docx-person.docx', docx(['Test Docxperson', 'test.docx@example.com', '(970) 555-0132'])],
+    ['txt-person.txt', 'Name: Test Txtperson\nPhone: 719.555.0133\nEmail: test.txt@example.com\n'], ['rtf-person.rtf', rtf], ['scan.png', png],
+    ['Jamie_Testcase_Resume.pdf', makePdf(['Objective: steady work', 'Skills: phones and people'])], ['pdf-again.pdf', makePdf(['Test Pdfperson', 'test.pdf@example.com'])],
+    ['three.pdf', makePdf(['Test Threeagain', 'test.three@example.com', '(720) 555-0177'])], ['five.pdf', makePdf(['Test Fiveagain', 'test.five@example.com'])],
+    ['tool.exe', 'MZ'], ['fake.pdf', 'hello'], ['big.pdf', Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(5 * 1024 * 1024 + 10)])]];
+  const fd = new FormData(); fd.append('batch', RQB); for (const [n, d] of F) fd.append('files[]', new Blob([d]), n);
+  const up = await cl.call('rqupload', {}, fd);
+  const errs = Object.fromEntries(up.results.filter((x) => x.error).map((x) => [x.file, x.error]));
+  ok(up.ok && up.results.filter((x) => x.id).length === 9, 'nine resumes in (PDF, DOCX, TXT, RTF, PNG)', JSON.stringify(errs));
+  ok(/Only PDF, DOC, DOCX, TXT, RTF or PNG/.test(errs['tool.exe']) && /not a real PDF/.test(errs['fake.pdf']) && /up to 5 MB/.test(errs['big.pdf']), 'wrong type, a fake PDF and over 5 MB are refused', JSON.stringify(errs));
+  const st = sql('SELECT r.readst, f.app_id, f.stored FROM rqueue r JOIN files f ON f.id = r.file_id WHERE r.batch_id = ?', RQB);
+  ok(st.every((x) => x.app_id === null) && st.every((x) => existsSync(join(DATA, 'files', String(L1), x.stored))) && !existsSync(join(APP, 'files')), 'stored under the data folder, not yet on anyone');
+  let bs; for (let i = 0; i < 30; i++) { bs = (await cl.get('rqbatches', { loc: L1 })).batches.find((x) => x.id === RQB); if (!bs.queued) break; await sleep(200); }
+  ok(bs.files === 9 && bs.queued === 0 && bs.read === 9 && bs.saved === 0 && bs.removed === 0, 'the background read finishes; the summary counts files, read, saved, removed', JSON.stringify(bs));
+  const rows = (await cl.get('rqlist', { loc: L1, batch: RQB })).rows; const by = (n) => rows.find((x) => x.file.name === n);
+  ok(rows.length === 9 && rows.every((x) => x.notes === 'Met at the test fair' && x.source === 'Indeed' && x.job === 'Sales representative'), 'the batch notes, job board and job are on every resume');
+  const f1 = by('Test_Pdfperson_resume.pdf'), f2 = by('docx-person.docx'), f3 = by('txt-person.txt'), f4 = by('rtf-person.rtf'), f5 = by('scan.png'), f6 = by('Jamie_Testcase_Resume.pdf');
+  ok(f1.first === 'Test' && f1.last === 'Pdfperson' && f1.email === 'test.pdf@example.com' && f1.phone === '+17205550130', 'PDF read: an all-capitals name in Title Case, email, the cell number', JSON.stringify([f1.first, f1.last, f1.email, f1.phone]));
+  ok(f2.first === 'Test' && f2.last === 'Docxperson' && f2.phone === '+19705550132', 'DOCX read', JSON.stringify([f2.first, f2.last, f2.phone]));
+  ok(f3.first === 'Test' && f3.last === 'Txtperson' && f3.email === 'test.txt@example.com' && f3.phone === '+17195550133', 'TXT read ("Name:" line)', JSON.stringify([f3.first, f3.last, f3.email, f3.phone]));
+  ok(f4.first === 'Test' && f4.last === 'Rtfperson' && f4.email === 'test.rtf@example.com' && f4.phone === '+13035550163', 'RTF read (our own reader)', JSON.stringify([f4.first, f4.last, f4.email, f4.phone]));
+  ok(f5.readst === 'none' && !f5.first && !f5.last && !f5.email && !f5.phone, 'PNG: into the queue with empty fields (no OCR)');
+  ok(f6.first === 'Jamie' && f6.last === 'Testcase' && f6.readst === 'done', 'no name in the text: from the file name', JSON.stringify([f6.first, f6.last]));
+  const it1 = (await cl.get('rqitem', { id: f1.id })).item;
+  ok(/test\.pdf@example\.com/.test(it1.text) && it1.file.ext === 'pdf' && Array.isArray(it1.dups), 'one resume: its text, file and duplicate check');
+  const inl = await cl.raw('file', { fid: it1.file.id, inline: '1' });
+  ok(inl.status === 200 && /^inline/.test(inl.headers.get('content-disposition') || '') && /application\/pdf/.test(inl.headers.get('content-type')), 'the PDF opens inline (shown large, or in a new tab)');
+  ok((await iv.raw('file', { fid: it1.file.id })).status === 403 && (await a2.get('rqitem', { id: f1.id })).status === 403, 'a resume still in the queue is only for admins and callers of the location');
+  /* edits */
+  ok((await cl.post('rqedit', { id: f5.id, fields: { email: 'not an email' } })).status === 400, 'a bad email is refused');
+  const e5 = await cl.post('rqedit', { id: f5.id, fields: { first: 'Test', last: 'Pngperson', phone: '303.555.0164', rating: 3, notes: 'Typed from the image' } });
+  ok(e5.item.phone === '+13035550164' && e5.item.phoneShow === '(303) 555-0164' && e5.item.rating === 3 && e5.item.notes === 'Typed from the image', 'fields typed in; the phone normalised');
+  ok((await cl.post('rqedit', { id: f5.id, fields: { source: 'Nowhere' } })).status === 400 && (await cl.post('rqedit', { id: f5.id, fields: { source: 'None' } })).item.source === 'None', 'the job board: the list or None');
+  /* Save to the call list: a new person */
+  const s2 = await cl.post('rqsave', { id: f2.id, fields: { rating: 4, notes: 'Good energy', send_email: 1, send_text: 1 } });
+  ok(s2.ok && s2.saved && !s2.merged && s2.queued === 2, 'Save to the call list (email and text ticked: both written)', JSON.stringify(s2));
+  const A2 = (await cl.get('applicant', { id: s2.id })).a; RQA2 = s2.id;
+  ok(A2.status === 'processed' && A2.name === 'Test Docxperson' && A2.phone === '+19705550132' && A2.source === 'Indeed' && A2.source_detail === 'Resume batch: Test batch' && A2.job === 'Sales representative', 'the applicant: processed, on the call list, with the job board and batch', JSON.stringify([A2.status, A2.source, A2.source_detail]));
+  ok(A2.rating === 4 && A2.notes === 'Good energy' && A2.vetted_by === 'Test Caller' && A2.files.length === 1 && /test\.docx@example\.com/.test(A2.files[0].text), 'stars, notes, vetted by and the resume go with them');
+  ok(A2.outbox.length === 2 && A2.outbox.every((m) => m.trig === 'outreach' && /^held/.test(m.status)) && A2.outbox.some((m) => m.channel === 'text' && /phase 2/.test(m.status)), 'the First outreach waits in the outbox (held; text phase 2)');
+  ok(A2.history.some((x) => x.kind === 'applied' && x.data.via === 'resume batch'), 'through the desk\'s normal intake (history: applied via resume batch)');
+  ok((await cl.post('rqsave', { id: f2.id, fields: {} })).status === 400, 'a saved resume is out of the queue');
+  const s3 = await cl.post('rqsave', { id: f3.id, fields: { send_email: 0, send_text: 0 } }); ok(s3.saved && s3.queued === 0, 'neither ticked: nothing written');
+  /* the duplicate check: someone already on the desk */
+  const f8 = by('three.pdf'); const d8 = await cl.post('rqsave', { id: f8.id, fields: {} });
+  ok(!d8.saved && d8.dup?.length >= 1 && d8.dup[0].why.includes('same email'), 'a match on the desk is shown before saving', JSON.stringify(d8));
+  const into = d8.dup[0].id, before = (await cl.get('applicant', { id: into })).a;
+  const m8 = await cl.post('rqsave', { id: f8.id, fields: {}, dupChoice: 'merge', mergeInto: into }); const after = (await cl.get('applicant', { id: into })).a;
+  ok(m8.saved && m8.merged && m8.id === into && after.files.length === before.files.length + 1 && after.status === before.status && after.outbox.length === before.outbox.length, 'Merge: the resume goes on their record; status kept; nothing written to the outbox');
+  ok(after.history.some((x) => x.kind === 'note' && x.data.note === 'Met at the test fair'), 'Merge: the notes go into their history');
+  /* Remove (with a reason), the Removed list, Restore */
+  ok((await cl.post('rqremove', { id: f6.id, reason: 'Made up' })).status === 400, 'Remove needs a reason from the list');
+  const rm6 = await cl.post('rqremove', { id: f6.id, reason: 'Not a fit', note: 'Test note' });
+  ok(rm6.item.status === 'removed' && rm6.item.removed_reason === 'Not a fit' && rm6.item.removed_by === 'Test Caller', 'Remove resume (with a reason)');
+  ok((await cl.get('rqlist', { loc: L1, view: 'removed' })).rows.some((x) => x.id === f6.id) && !(await cl.get('rqlist', { loc: L1 })).rows.some((x) => x.id === f6.id), 'it moves to the Removed list');
+  ok((await cl.post('rqrestore', { id: f6.id })).item.status === 'open', 'Restore brings it back');
+  /* Remove duplicates in the queue */
+  const dd = await cl.post('rqdedupe', { loc: L1, batch: RQB });
+  ok(dd.count === 2 && dd.inQueue === 1 && dd.onDesk === 1 && dd.removed === 0, 'duplicates counted first: one twice in the queue, one already on the desk', JSON.stringify(dd));
+  const dd2 = await cl.post('rqdedupe', { loc: L1, batch: RQB, go: 1 }); const rmv = (await cl.get('rqlist', { loc: L1, view: 'removed', batch: RQB })).rows;
+  ok(dd2.removed === 2 && rmv.some((x) => x.file.name === 'pdf-again.pdf' && x.removed_reason === 'Duplicate' && /in the queue/.test(x.removed_note)) && rmv.some((x) => x.file.name === 'five.pdf' && /on the desk/.test(x.removed_note)), 'then removed as Duplicate, saying what they matched');
+  ok(!rmv.some((x) => x.file.name === 'Test_Pdfperson_resume.pdf'), 'the first of the pair stays in the queue');
+  /* Skip on a match: removed as a duplicate */
+  await cl.post('rqrestore', { id: rmv.find((x) => x.file.name === 'five.pdf').id });
+  const sk = await cl.post('rqsave', { id: rmv.find((x) => x.file.name === 'five.pdf').id, fields: {}, dupChoice: 'skip' }); ok(sk.skipped === true, 'Skip on a match removes the resume as a duplicate');
+  bs = (await cl.get('rqbatches', { loc: L1 })).batches.find((x) => x.id === RQB);
+  ok(bs.files === 9 && bs.saved === 3 && bs.removed === 2 && bs.read === 4 && bs.queued === 0, 'the batch summary adds up', JSON.stringify(bs));
+  /* a batch holds 100 */
+  sql(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 90) INSERT INTO rqueue (batch_id, loc_id, file_id, status, readst, by, at, updated) SELECT ?, ?, 0, 'removed', 'none', 'test', 0, 0 FROM n`, RQB, L1);
+  const fd2 = new FormData(); fd2.append('batch', RQB); fd2.append('files[]', new Blob([makePdf(['Test Hundred'])]), 'hundred.pdf'); fd2.append('files[]', new Blob([makePdf(['Test Hundredone'])]), 'hundredone.pdf');
+  const u2 = await cl.call('rqupload', {}, fd2); ok(u2.results[0].id && /up to 100/.test(u2.results[1].error || ''), 'a batch holds up to 100 files', JSON.stringify(u2.results));
+  sql("DELETE FROM rqueue WHERE batch_id = ? AND file_id = 0", RQB);
+  /* the CLI reader */
+  const bt2 = await cl.post('rqbatch', { loc: L1, name: 'CLI batch', source: 'None' }); const fd3 = new FormData(); fd3.append('batch', bt2.id); fd3.append('files[]', new Blob(['Test Clireader\ntest.cli@example.com\n']), 'cli.txt'); await cl.call('rqupload', {}, fd3);
+  sql("UPDATE rqueue SET readst = 'wait', first = '', last = '' WHERE batch_id = ?", bt2.id);
+  ok(JSON.parse(php(['hire.php', 'readq'])).read >= 1 && sql('SELECT first, readst, source FROM rqueue WHERE batch_id = ?', bt2.id)[0].first === 'Test', '`php hire.php readq` reads what is waiting; job board None');
+  const exq = await own.raw('export', { loc: L1 }); writeFileSync(join(D, 'export-rq.zip'), Buffer.from(await exq.arrayBuffer()));
+  const zq = execFileSync('unzip', ['-l', join(D, 'export-rq.zip')]).toString(), qcsv = execFileSync('unzip', ['-p', join(D, 'export-rq.zip'), 'resume-queue.csv']).toString();
+  ok(/resume-queue\/\d+-scan\.png/.test(zq) && /Test batch/.test(qcsv) && /Pngperson/.test(qcsv), 'the export has the resume queue (list and files)');
+}
+
+section('Cai\'s email templates (9 Dec)');
+{
+  const t0 = Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
+  ok(t0.outreach && t0.outreach.name === 'First outreach', 'every location has a First outreach template');
+  const slug = (await own.get('loc', { loc: L1 })).loc.slug;
+  const ap = JSON.parse(php(['hire.php', 'surgetemplates', '--loc', slug]));
+  ok(ap.ok && JSON.stringify(ap.settingsFilled) === '["cadence","directions"]', 'applied; the call-list sequence on; only the empty directions filled (the address set earlier stays)', JSON.stringify(ap));
+  const L = (await own.get('loc', { loc: L1 })).loc; ok(L.settings.address === '100 Test Street, Englewood' && /Park in either lot/.test(L.settings.directions), 'the address is kept; the directions set');
+  const t1 = Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
+  const want = { ['booked:' + R[0].id]: /^We saved you a seat, \{first_name\}!/, ['booked:' + R[1].id]: /^Round Two \{first_name\}, Let's Do This!/, ['booked:' + R[2].id]: /^One more convo, \{first_name\} \| Meeting/,
+    ['booked:' + R[3].id]: /^Welcome to the Team, \{first_name\}!/, reactivation: /^Knock Knock/, lm2: /^We'll take that as a maybe/, noshow: /^Should we try that again\?/, outreach: /^Your application didn't go unnoticed, \{first_name\}!/,
+    'free:previous-application': /^In regards to your previous application/, 'free:follow-up': /^Following up on your previous application/ };
+  ok(Object.entries(want).every(([k, re]) => re.test(t1[k]?.subject || '')), 'each of her ten emails on its trigger', JSON.stringify(Object.fromEntries(Object.keys(want).map((k) => [k, t1[k]?.subject]))));
+  ok(t1['booked:' + R[0].id].text === t0['booked:' + R[0].id].text && t1.lm1.body === t0.lm1.body, 'email only: the texts and the other templates stay as they were');
+  ok(!Object.values(t1).some((t) => /Out of office|Banner|Surge Logo|\[tel:/.test(t.subject + t.body)), 'no out-of-office, images or link targets');
+  ok(/Wit's our growth, wew are/.test(t1['free:previous-application'].body) && /72—719-5495/.test(t1['booked:' + R[2].id].body), 'her wording kept as written (typos listed for Matthew, not fixed)');
+  const pv1 = (await own.post('tplpreview', { loc: L1, tkey: 'booked:' + R[0].id, id: A4.id })).preview;
+  ok(/^Hi Test,/.test(pv1.body) && /at \w+day, \w+ \d+, 20\d\d \d{1,2}:\d\d (AM|PM)\n/.test(pv1.body) && /Office Address:\n100 Test Street, Englewood\n/.test(pv1.body) && /Parking Instructions:\nPark in either lot/.test(pv1.body), 'merged: first name, the date and time in full, the address and directions settings', pv1.body.slice(0, 600));
+  ok(/Surge Inc\n720-719-5495$/.test(pv1.body) && !/Thanks,\nSurge – Englewood/.test(pv1.body), 'her own sign-off; no "Thanks, <location>" added');
+  const pv2 = (await own.post('tplpreview', { loc: L1, tkey: 'outreach', id: A2id() })).preview;
+  ok(/applied for through Indeed\./.test(pv2.body) && pv2.subject === "Your application didn't go unnoticed, Test!", 'the job board they applied through', pv2.subject);
+  const ap2 = JSON.parse(php(['hire.php', 'surgetemplates', '--loc', slug])); ok(ap2.ok && ap2.settingsFilled.length === 0 && sql("SELECT COUNT(*) AS n FROM kv WHERE k LIKE 'templates.before-surge.%'")[0].n >= 1, 'running it again is harmless; the earlier templates are kept in kv');
+  /* the queue's Send email now writes her outreach */
+  const open = (await cl.get('rqlist', { loc: L1, batch: RQB })).rows.find((x) => x.file.name === 'scan.png');
+  const s5 = await cl.post('rqsave', { id: open.id, fields: { send_email: 1, send_text: 0, source: 'Facebook ads', email: 'test.png@example.com' } }); const A5 = (await cl.get('applicant', { id: s5.id })).a;
+  ok(s5.saved && A5.outbox.length === 1 && A5.outbox[0].channel === 'email' && A5.outbox[0].subject === "Your application didn't go unnoticed, Test!" && /through Facebook ads\./.test(A5.outbox[0].body) && /^held/.test(A5.outbox[0].status), 'saving from the queue writes her outreach email, held');
+}
+
+section('Cai\'s call-list sequence (9 Dec): Open, Day 1-3, then reactivation');
+{
+  const Ls = (await own.get('loc', { loc: L1 })).loc.settings.cadence;
+  ok(Ls.on && Ls.steps.map((x) => [x.label, x.day, x.outcome, x.email, x.text].join('/')).join('|') === 'Open / New/0//outreach/cad:open|Day 1/1/lm1//cad:lm1|Day 2/2/lm2/lm2/cad:lm2|Day 3/3/lm3//cad:lm3' && Ls.reactDays === 90 && Ls.workdays.join() === '1,2,3,4,5', 'on for Englewood: Open email + text, Day 1 text, Day 2 email + text, Day 3 text; Mon-Fri; back after 90 days', JSON.stringify(Ls));
+  const tp = Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
+  ok(['cad:open', 'cad:lm1', 'cad:lm2', 'cad:lm3'].every((k) => /Cai to write/.test(tp[k].name) && /^CAI TO WRITE\./.test(tp[k].text) && tp[k].body === ''), 'the texts are short placeholders marked "Cai to write"');
+  const days = JSON.parse(php(['-r', `require 'lib.php'; $tz = new DateTimeZone('America/Denver'); $f = (new DateTimeImmutable('2026-12-11 10:00', $tz))->getTimestamp(); $d = fn($n, $w) => (new DateTimeImmutable('@' . cadDay($f, $n, $w, $tz)))->setTimezone($tz)->format('D Y-m-d H:i'); echo json_encode([$d(1, [1,2,3,4,5]), $d(3, [1,2,3,4,5]), $d(1, [1,2,3,4,5,6,7]), $d(0, [1,2,3,4,5])]);`]));
+  ok(days.join('|') === 'Mon 2026-12-14 00:00|Wed 2026-12-16 00:00|Sat 2026-12-12 00:00|Fri 2026-12-11 00:00', 'Day 1 is the next work day in the location\'s time zone (in on a Friday: Day 1 Monday, Day 3 Wednesday)', days.join('|'));
+  /* Open / New */
+  const ad = await cl.post('add', { loc: L1, name: 'Test Sequence', phone: '303-555-0165', email: 'test.seq@example.com', source: 'Indeed', job: 'Sales representative' });
+  let A = (await cl.get('applicant', { id: ad.id })).a;
+  ok(A.outbox.length === 2 && A.outbox.some((m) => m.channel === 'email' && m.subject === "Your application didn't go unnoticed, Test!" && /through Indeed\./.test(m.body)) && A.outbox.some((m) => m.channel === 'text' && /^CAI TO WRITE/.test(m.body)) && A.outbox.every((m) => /^held/.test(m.status) && /^sequence: Open \/ New/.test(m.trig)), 'a new applicant: the Open step\'s email and text, held');
+  ok(A.seq && A.seq.step === 'Day 1' && A.seq.outcome === 'lm1' && A.seq.when === 'ahead', 'next: Day 1 (left message 1)', JSON.stringify(A.seq));
+  await cl.post('process', { id: ad.id, fields: {} });
+  sql('UPDATE applicants SET applied_at = ? WHERE id = ?', Math.floor(Date.now() / 1000) - 8 * 86400, ad.id);
+  const dueL = await cl.get('list', { loc: L1, status: 'sequence' }); const mine = dueL.rows.find((x) => x.id === ad.id);
+  ok(mine && mine.seq.step === 'Day 1' && mine.seq.when === 'late' && dueL.rows.every((x) => x.seq && x.seq.when !== 'ahead'), 'the call list: who is due for which step today (or late)', JSON.stringify(mine?.seq));
+  /* Day 1 to Day 3 by the call outcomes; a No answer on the way does not remove them */
+  await cl.post('call', { id: ad.id, outcome: 'noanswer' });
+  let c1 = (await cl.post('call', { id: ad.id, outcome: 'lm1' })).a; const n1 = c1.outbox.filter((m) => /Day 1/.test(m.trig));
+  ok(n1.length === 1 && n1[0].channel === 'text' && c1.seq.step === 'Day 2' && c1.next_at !== null, 'Left message 1: Day 1\'s text only; next Day 2 (the follow-up date)', JSON.stringify(n1.map((m) => m.trig)));
+  let c2 = (await cl.post('call', { id: ad.id, outcome: 'lm2' })).a; const n2 = c2.outbox.filter((m) => /Day 2/.test(m.trig));
+  ok(n2.length === 2 && n2.some((m) => m.channel === 'email' && /^We'll take that as a maybe/.test(m.subject)) && n2.some((m) => m.channel === 'text') && c2.seq.step === 'Day 3', 'Left message 2: Day 2\'s email (her "maybe") and text');
+  let c3 = (await cl.post('call', { id: ad.id, outcome: 'lm3' })).a; const n3 = c3.outbox.filter((m) => /Day 3/.test(m.trig));
+  ok(n3.length === 1 && n3[0].channel === 'text' && c3.status === 'hold' && c3.tries === 4 && c3.hold_until > Date.now() / 1000 + 89 * 86400 && c3.hold_until < Date.now() / 1000 + 91 * 86400 && !c3.seq, 'Left message 3: Day 3\'s text; four tries and not removed; On hold for 90 days', JSON.stringify([c3.status, c3.tries, c3.hold_until]));
+  ok(c3.history.some((x) => x.kind === 'call' && /reactivation email in 90 days/.test(x.data.sequence || '')), 'the history says when they come back');
+  /* 90 days later: back on the call list with the Reactivation template, due */
+  const past = Math.floor(Date.now() / 1000) - 60; sql("UPDATE applicants SET hold_until = ?, extra = json_set(extra, '$.cadReact', ?) WHERE id = ?", past, past, ad.id);
+  ok(JSON.parse(php(['hire.php', 'sweep'])).reactivated >= 1, 'the sweep brings them back');
+  A = (await cl.get('applicant', { id: ad.id })).a; const rx = A.outbox.filter((m) => m.trig === 'reactivation');
+  ok(A.status === 'react' && A.next_at <= Date.now() / 1000 && rx.some((m) => m.channel === 'email' && /^Knock Knock/.test(m.subject) && /^held/.test(m.status)), 'reactivated: her "Knock Knock" email (held), due on the call list', JSON.stringify([A.status, rx.map((m) => m.subject)]));
+  ok(A.seq && A.seq.step === 'Day 1', 'and the sequence starts again from Day 1');
+  /* leaving the sequence: an answer, no email, opted out */
+  await sleep(1100);
+  await cl.post('call', { id: ad.id, outcome: 'callback', at: new Date(Date.now() + 86400e3).toISOString().slice(0, 16) });
+  ok(!(await cl.get('applicant', { id: ad.id })).a.seq, 'an answer (call back) takes them out of the sequence');
+  const ad2 = await cl.post('add', { loc: L1, name: 'Test Noemail', phone: '303-555-0166', noEmail: 1, source: 'Indeed' });
+  const B = (await cl.get('applicant', { id: ad2.id })).a; ok(!B.seq && B.outbox.length === 0, 'No email: not in the sequence, nothing written');
+  for (const o of ['lm1', 'lm2']) await cl.post('call', { id: ad2.id, outcome: o });
+  const B2 = (await cl.get('applicant', { id: ad2.id })).a; ok(B2.status === 'contacting' && !B2.outbox.some((m) => /^sequence/.test(m.trig)), 'their calls follow the desk\'s own rule, no sequence messages');
+  const ad3 = await cl.post('add', { loc: L1, name: 'Test Optout', phone: '303-555-0167', email: 'test.optout@example.com', source: 'Indeed' });
+  for (const o of ['lm1', 'lm2', 'lm3']) await cl.post('call', { id: ad3.id, outcome: o });
+  sql("UPDATE applicants SET opted_out = 1, hold_until = ?, extra = json_set(extra, '$.cadReact', ?) WHERE id = ?", past, past, ad3.id); php(['hire.php', 'sweep']);
+  const C = (await cl.get('applicant', { id: ad3.id })).a; ok(C.status === 'hold' && C.hold_until === null && !C.outbox.some((m) => m.trig === 'reactivation'), 'asked not to be contacted: never brought back; stays On hold for a person', JSON.stringify([C.status, C.hold_until]));
+  /* admins edit it per location */
+  ok((await own.post('locsave', { loc: L1, settings: { cadence: { steps: [{ label: 'Open', day: 0, email: 'nope' }] } } })).status === 400, 'a step must use a real template');
+  ok((await cl.post('locsave', { loc: L1, settings: { cadence: { on: false } } })).status === 403, 'callers cannot change it');
+  ok((await own.post('locsave', { loc: L1, settings: { cadence: { reactDays: 30, workdays: [1, 2, 3, 4, 5, 6], steps: [{ label: 'Open', day: 0, email: 'outreach', text: '' }, { label: 'Call 1', day: 2, outcome: 'lm1', email: 'lm1', text: '' }] } } })).ok, 'an admin changes the steps, days and reactivation days');
+  const L2s = (await own.get('loc', { loc: L1 })).loc.settings.cadence; ok(L2s.steps.length === 2 && L2s.reactDays === 30 && L2s.workdays.length === 6 && L2s.steps[1].email === 'lm1', 'saved');
+  await own.post('locsave', { loc: L1, settings: { cadence: { on: false } } });
+  const ad4 = await cl.post('add', { loc: L1, name: 'Test Seqoff', phone: '303-555-0168', email: 'test.seqoff@example.com', source: 'Indeed' });
+  ok((await cl.get('applicant', { id: ad4.id })).a.outbox.length === 0 && !(await cl.get('applicant', { id: ad4.id })).a.seq, 'off: nothing written at intake, no steps shown');
+  await own.post('locsave', { loc: L1, settings: { cadence: { on: true, reactDays: 90, workdays: [1, 2, 3, 4, 5], steps: Ls.steps } } });
+  /* the resume queue's ticks start from the sequence's first step */
+  const bt3 = await cl.post('rqbatch', { loc: L1, name: 'Seq batch', source: 'ZipRecruiter' }); const fd4 = new FormData(); fd4.append('batch', bt3.id); fd4.append('files[]', new Blob(['Test Queueseq\ntest.queueseq@example.com\n(720) 555-0169\n']), 'q.txt');
+  const u4 = await cl.call('rqupload', {}, fd4); const it4 = (await cl.get('rqitem', { id: u4.results[0].id })).item;
+  ok(it4.send_email === 1 && it4.send_text === 1, 'resume queue: Send email and Send text start ticked (the Open step has both)');
+  const s4 = await cl.post('rqsave', { id: it4.id, fields: {} }); const Q = (await cl.get('applicant', { id: s4.id })).a;
+  ok(s4.queued === 2 && Q.outbox.every((m) => /^sequence: Open/.test(m.trig) && /^held/.test(m.status)) && Q.seq?.step === 'Day 1', 'saved from the queue: the Open step written (held); next Day 1');
+}
+
 section('export');
 const ex = await own.raw('export', { loc: L1 }); const zb = Buffer.from(await ex.arrayBuffer());
 writeFileSync(join(D, 'export.zip'), zb); const zl = execFileSync('unzip', ['-l', join(D, 'export.zip')]).toString();
@@ -677,7 +859,7 @@ section('demo mode (the Demo switch, a separate made-up store)');
   const h0 = realFile(), later = [];
   const nx = (await dA.get('next', { loc: DL1 })).a; ok(nx && (await dA.post('process', { id: nx.id, fields: {} })).a.status === 'processed', 'demo: processing');
   const hn = (await dA.get('hubnext', { loc: DL1 })).a; const c1 = await dA.post('call', { id: hn.id, outcome: 'lm1' });
-  ok(c1.ok && c1.a.outbox.some((o) => o.trig === 'lm1' && /^held/.test(o.status)) && c1.a.next_at > NOW(), 'demo: Call Hub outcome, its template held, the follow-up rule');
+  ok(c1.ok && c1.a.outbox.some((o) => (o.trig === 'lm1' || /^sequence: /.test(o.trig)) && /^held/.test(o.status)) && (c1.a.next_at >= NOW() - 5 || c1.a.status === 'hold'), 'demo: Call Hub outcome, its template held, the follow-up rule (the demo Englewood runs Cai\'s sequence)', JSON.stringify([c1.status, c1.a?.status, c1.a?.next_at, c1.a?.outbox?.slice(0, 3).map((o) => o.trig + ' ' + o.status)]));
   const hn2 = (await dA.get('hubnext', { loc: DL1, skip: String(hn.id) })).a; ok((await dA.post('call', { id: hn2.id, outcome: 'callback', at: new Date(Date.now() + 86400e3).toISOString().slice(0, 13) + ':00' })).ok, 'demo: call back at');
   const hn3 = (await dA.get('hubnext', { loc: DL1, skip: hn.id + ',' + hn2.id })).a; const bl = await dA.post('booklink', { id: hn3.id, fromCall: 1 });
   const ltxt = bl.a.outbox.find((o) => o.trig === 'bookinglink' && o.channel === 'text'); const dtok = (ltxt?.body.match(/book\/\?t=(demo-[a-f0-9]{32})/) || [])[1];
@@ -709,6 +891,9 @@ section('demo mode (the Demo switch, a separate made-up store)');
   { const r = await dA.raw('report', { loc: DL1, kind: 'activity', csv: '1' }); ok(r.status === 200 && /DEMO-hiring-activity\.csv/.test(r.headers.get('content-disposition')), 'demo: report CSV, named DEMO-'); }
   { const r = await dA.raw('export', { loc: DL1 }); const zb = Buffer.from(await r.arrayBuffer()); writeFileSync(join(D, 'demo-export.zip'), zb); const csv = execFileSync('unzip', ['-p', join(D, 'demo-export.zip'), 'applicants.csv']).toString();
     ok(/DEMO-hiring-export/.test(r.headers.get('content-disposition')) && csv.includes('Demo Only Person') && !/Test Applicant/.test(csv), 'demo: the export is the demo store only'); }
+  { const rb = await dA.get('rqbatches', { loc: DL1 }); const b0 = rb.batches[0]; const dd = await dA.post('rqdedupe', { loc: DL1 });
+    ok(rb.batches.length === 1 && b0.files === 7 && b0.read === 6 && b0.removed === 1 && dd.inQueue === 1 && dd.onDesk === 1, 'demo: a made-up resume batch waits in the queue (one twice, one already on the desk, one removed)', JSON.stringify([b0, dd]));
+    const tp = (await dA.get('templates', { loc: DL1 })).templates; ok(tp.some((t) => /^We saved you a seat/.test(t.subject)) && tp.some((t) => t.tkey === 'free:follow-up'), 'demo: Cai\'s templates on the demo Englewood'); }
   const tA = await dA.post('tplsave', { loc: DL1, tkey: 'new', name: 'Demo note', subject: 'Hi', body: 'Hi {first_name}', text: 'Hi {first_name}' }); ok(tA.ok, 'demo: templates');
   ok((await dA.post('locsave', { loc: DL1, settings: { phone: '303-555-0177', stagnantDays: 9 } })).ok, 'demo: settings');
   const fdm = await dA.post('feedmake', {}); ok(/api\/feed\.php\?t=demo-[a-f0-9]{40}$/.test(fdm.url), 'demo: a calendar feed address carries demo-');
@@ -819,7 +1004,7 @@ q("UPDATE applicants SET status = 'removed', removed_reason = 'Asked not to be c
   ok(!('quickNotes' in nr.stored) && nr.stored.phone === '303-555-0199', 'the stored settings are not rewritten');
   ok(nr.tpl.lm1 === 'Edited before the change' && ['cancelled', 'bookinglink', 'reactivation', 'missedcall'].every((k) => k in nr.tpl), 'an edited template is kept; the new templates are added');
   ok(nr.app.opted_out === 1 && nr.app.rating === null && nr.app.no_email === 0 && ['done_by', 'self', 'uid', 'seq'].every((c) => nr.cols.includes(c)), 'the new columns are added; an earlier "Asked not to be contacted" counts as opted out');
-  ok(nr.v === 2 && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 2) and again is harmless');
+  ok(nr.v === 3 && 'outreach' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 3) and again is harmless; the First outreach template is added');
 } catch (e) { ok(false, 'the migration test ran', e.message.slice(0, 500)); }
 
 ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));

@@ -223,3 +223,57 @@ see what it looks like filled out but also so we can test the functionality ... 
   no contact), two resumes and a CSV, for trying intake.
 - **Kept apart.** Demo exports and report CSVs are named `DEMO-…`; the demo feed is called "DEMO interviews (made-up data)". Real exports,
   feeds and reports read only the real store.
+
+## Resume batches (9 Dec 2026)
+
+Cai asked for a way to take in a pile of resumes at once (she showed the resume upload in the other product her friend's office uses;
+reference only: our own design and words, none of its look, names or data). A "Resumes" tab for admins and callers of a location.
+
+- **Upload a batch:** batch name, batch notes (copied onto every resume's notes, editable per resume), job board (the location's sources,
+  or None) and job. Drop zone or click; up to 100 files a batch; PDF, DOC, DOCX, TXT, RTF or PNG, 5 MB each, first bytes checked. The
+  page sends 8 files a request (the server takes 20). Files live under `hiring-data/files/<location>/` (0600, never served); tables
+  `rbatches` and `rqueue` (schema v3).
+- **The read (no AI, Cai 7 Dec):** after the upload, a background job (after the answer has gone, PHP-FPM `fastcgi_finish_request`;
+  otherwise each look at the batches reads for 1.5 s, and opening a resume reads it at once; `php hire.php readq` from the command line)
+  takes the text out (our own PDF reader, DOCX unzip, the old-DOC text runs, TXT, our own RTF reader; the server has no pdftotext,
+  antiword or tesseract) and fills first name, last name, email and phone by plain rules (`resumeFields` in resume.php: a "Name:" line,
+  else the first top line that reads as 2–4 capitalised words, "Last, First" swapped, else the file name; the phone marked cell/mobile/
+  phone first). PNG: no OCR on the server, so the fields stay empty. A field typed in before the read finishes is kept.
+- **Batches:** files, being read, read and in the queue, saved, removed per batch; updates itself while reading.
+- **Queue:** one resume at a time, shown large (PDF inline, PNG as an image, other types as their text), "Open in a new tab"; job board,
+  job, first, last, email, phone (normalised), 1–5 stars, notes; Send email / Send text ticks; Previous / Next (edits kept); a batch
+  filter. **Save to the call list** goes through the desk's intake (`intakeSave`, the duplicate check): a match shows Merge into #,
+  Keep both, Skip (removed as Duplicate). New: Processed, vetted by the saver, with notes, stars and the file; the ticks write the call-list
+  sequence's first step (or the First outreach template where the sequence is off), held. Merge: the file and notes go on their record,
+  nothing is written. **Remove resume** needs a reason from the location's list; **Removed** lists them with Restore. **Remove duplicates
+  in the queue** counts first, then removes as Duplicate the later of two resumes with the same phone or email, and any already on the desk.
+- Export: `resume-queue.csv` and `resume-queue/` (files not yet on an applicant).
+
+## Cai's email templates (9 Dec 2026)
+
+`api/surge-templates.php`, applied by `php hire.php surgetemplates --loc surge-englewood` (also on the demo Englewood by the seed). Her
+wording as written (typos kept and listed for Matthew); blanks become `{first_name}`, `{job_board}` (new: the source), `{when}` (new:
+"Wednesday, December 9, 2026 9:59 AM" style), `{office_address}` and `{directions}` (new location setting). A template with its own
+sign-off gets no "Thanks, <location>" added. Triggers: Preliminary booked = "We saved you a seat"; 2nd interview booked = "Round Two";
+Final Round booked = "One more convo" (location manager); Orientation and Training booked = "Welcome to the Team"; reactivation = "Knock
+Knock"; lm2 = "We'll take that as a maybe"; noshow = "Should we try that again?"; outreach (new, First outreach) = "didn't go unnoticed";
+free:previous-application and free:follow-up by hand. Email only; texts unchanged. The office address, ZIP and directions are filled from
+her emails only where empty. "Out of office" is an auto-reply, not used.
+
+## Call-list sequence (9 Dec 2026)
+
+Cai's sequence for new applicants: Open / New: email + text; Day 1: Left message 1 + text; Day 2: Left message 2 + email + text; Day 3:
+Left message 3 + text; then (Cai via Matthew, 9 Dec: "From day 3 they should go to reactivation to automatically follow up again in 3
+months") On hold and back on the call list after 90 days with the Reactivation template ("Knock Knock"), due, and the sequence starts again.
+
+- Location setting `cadence` (Admin, Location): on/off, the days counted (Mon–Fri to start; the desk had no business-day setting, so this
+  is new), reactivation days (90; 0 = never), and the steps (label, day, the call outcome that marks it, email template, text template).
+  Off by default; on for Surge – Englewood from the first `surgetemplates` run (kv `surge.cadence.<id>`; later runs keep an admin's changes).
+- Day N = the Nth counted day after they came in (or were reactivated), in the location's time zone. The list and the applicant show the
+  step and its day; the list's "Call-list sequence: due today" filter shows who is due today or late.
+- The first step is written at intake (not CSV imports; the resume queue uses its ticks). Left message 1/2/3 (new outcome "Left message 3")
+  write that step's messages instead of the lm1/lm2 templates, and set the follow-up to the next step's day. Inside the sequence the
+  "remove after N tries" rule does not apply.
+- Out of the sequence, never brought back by it: anyone who answers (Not interested, Call back, Booked), is booked or removed, has No email,
+  or asked not to be contacted (their hold stays, with no date, for a person to decide).
+- Day texts are placeholders (`cad:open`, `cad:lm1`–`cad:lm3`, "CAI TO WRITE."). Everything is held: email sending is off, texting phase 2.

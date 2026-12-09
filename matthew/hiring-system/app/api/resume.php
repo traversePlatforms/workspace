@@ -11,7 +11,7 @@ if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__
 
 function resumeText(string $path, string $ext): string {
     try {
-        $t = match ($ext) { 'pdf' => pdfText($path), 'docx' => docxText($path), 'doc' => docText($path), default => '' };
+        $t = match ($ext) { 'pdf' => pdfText($path), 'docx' => docxText($path), 'doc' => docText($path), 'txt' => txtText($path), 'rtf' => rtfText($path), default => '' };
     } catch (Throwable) { $t = ''; }
     $t = preg_replace("/[ \t\x{00A0}]+/u", ' ', $t) ?? ''; $t = preg_replace("/\n{3,}/", "\n\n", $t) ?? '';
     return mb_substr(trim($t), 0, 60000);
@@ -116,6 +116,99 @@ function docText(string $path): string {
     if (is_string($u) && preg_match_all('/[\p{L}\p{N}@.,:;\'()&\/+# -]{4,}/u', $u, $m)) foreach ($m[0] as $r) if (preg_match('/[a-z]{3}/i', $r)) $out[] = trim($r);
     if (count($out) < 3 && preg_match_all('/[\x20-\x7E]{5,}/', $b, $m)) foreach ($m[0] as $r) if (preg_match('/[a-z]{3}/i', $r)) $out[] = trim($r);
     return implode("\n", array_slice($out, 0, 2000));
+}
+
+/* plain text (9 Dec 2026, resume batches): UTF-8, else read as Windows-1252 */
+function txtText(string $path): string {
+    $s = (string) @file_get_contents($path, false, null, 0, 2 * 1024 * 1024);
+    if (str_starts_with($s, "\xEF\xBB\xBF")) $s = substr($s, 3);
+    if (!mb_check_encoding($s, 'UTF-8')) $s = (string) mb_convert_encoding($s, 'UTF-8', 'Windows-1252');
+    return str_replace(["\r\n", "\r"], "\n", $s);
+}
+/* RTF (9 Dec 2026): our own small reader. Groups that hold no text (fonts, colours, styles, pictures, {\* …}) are skipped; \par and
+   \line are line breaks; \'hh is a Windows-1252 byte; \uN a Unicode character (and the fallback after it is dropped). */
+function rtfText(string $path): string {
+    $s = (string) @file_get_contents($path, false, null, 0, 6 * 1024 * 1024); $n = strlen($s); $out = ''; $stack = []; $skip = false; $uc = 1; $drop = 0;
+    $dest = ['fonttbl', 'colortbl', 'stylesheet', 'info', 'pict', 'header', 'footer', 'headerl', 'headerr', 'headerf', 'footerl', 'footerr', 'footerf', 'object', 'datastore',
+        'themedata', 'colorschememapping', 'latentstyles', 'listtable', 'listoverridetable', 'rsidtbl', 'generator', 'xmlnstbl', 'fldinst', 'bkmkstart', 'bkmkend'];
+    for ($i = 0; $i < $n; $i++) {
+        $c = $s[$i];
+        if ($c === '{') { $stack[] = $skip; continue; }
+        if ($c === '}') { $skip = $stack ? array_pop($stack) : false; continue; }
+        if ($c === '\\') {
+            $nx = $s[$i + 1] ?? '';
+            if ($nx === '\\' || $nx === '{' || $nx === '}') { $i++; if ($drop > 0) { $drop--; continue; } if (!$skip) $out .= $nx; continue; }
+            if ($nx === '*') { $skip = true; $i++; continue; }
+            if ($nx === "'") { $hex = substr($s, $i + 2, 2); $i += 3; if ($drop > 0) { $drop--; continue; } if (!$skip && ctype_xdigit($hex)) $out .= (string) mb_convert_encoding(chr((int) hexdec($hex)), 'UTF-8', 'Windows-1252'); continue; }
+            if ($nx === '~') { $i++; if (!$skip) $out .= ' '; continue; }
+            if ($nx === "\n" || $nx === "\r") { $i++; if (!$skip) $out .= "\n"; continue; }
+            if (preg_match('/\G\\\\([a-zA-Z]{1,32})(-?\d{1,10})? ?/', $s, $m, 0, $i)) {
+                $w = $m[1]; $arg = $m[2] ?? ''; $i += strlen($m[0]) - 1;
+                if (in_array($w, $dest, true)) $skip = true;
+                elseif (in_array($w, ['par', 'line', 'row', 'sect', 'page'], true)) { if (!$skip) $out .= "\n"; }
+                elseif ($w === 'tab' || $w === 'cell') { if (!$skip) $out .= "\t"; }
+                elseif ($w === 'uc') $uc = max(0, (int) $arg);
+                elseif ($w === 'u') { $cp = (int) $arg; if ($cp < 0) $cp += 65536; if (!$skip && $cp > 0) $out .= mb_chr($cp, 'UTF-8') ?: ''; $drop = $uc; }
+                continue;
+            }
+            $i++; continue;
+        }
+        if ($c === "\r" || $c === "\n") continue;
+        if ($drop > 0) { $drop--; continue; }
+        if (!$skip) $out .= $c;
+    }
+    return mb_check_encoding($out, 'UTF-8') ? $out : (string) mb_convert_encoding($out, 'UTF-8', 'Windows-1252');
+}
+
+/* resume batches (9 Dec 2026; Cai): first name, last name, email and phone from a resume's text by plain rules, no AI (Cai, 7 Dec).
+   The name: a "Name:" line, else the first of the top lines that reads as two to four capitalised words (all capitals become Title
+   Case; a middle initial is dropped; de, la, van … stay with the last name), else the file's name ("Jordan_Lee_Resume.pdf"). The phone:
+   one marked phone, cell or mobile first, else the first number in the text. The email: the first address in the text. */
+const NAME_NOT = ['resume', 'résumé', 'curriculum', 'vitae', 'cv', 'objective', 'summary', 'profile', 'experience', 'education', 'skills', 'contact', 'phone',
+    'email', 'e-mail', 'address', 'references', 'professional', 'career', 'work', 'history', 'page', 'sales', 'manager', 'representative', 'associate', 'street',
+    'avenue', 'road', 'drive', 'suite', 'apt', 'lane', 'court', 'boulevard', 'colorado', 'denver', 'englewood', 'aurora', 'littleton', 'the', 'and', 'of', 'for',
+    'to', 'with', 'my', 'in', 'at', 'qualifications', 'employment', 'certifications', 'languages', 'about', 'me', 'cover', 'letter', 'dear', 'hiring', 'team', 'inc', 'llc'];
+const NAME_PARTICLES = ['de', 'la', 'del', 'da', 'di', 'van', 'von', 'der', 'le', 'du', 'dos', 'das', 'st.', 'st'];
+function nameWords(string $s): ?array {
+    $s = trim((string) preg_replace('/\s+/u', ' ', $s), " \t-–—:"); if ($s === '' || mb_strlen($s) > 40 || preg_match('/[@\d\/:#&()+]/', $s)) return null;
+    $w = explode(' ', $s); if (count($w) < 2 || count($w) > 4) return null;
+    $parts = [];
+    foreach ($w as $i => $x) {
+        $x = rtrim($x, ','); $lx = mb_strtolower(rtrim($x, '.'));
+        if (in_array($lx, NAME_NOT, true)) return null;
+        if ($i > 0 && $i < count($w) - 1 && in_array($lx, NAME_PARTICLES, true)) { $parts[] = $lx; continue; }
+        if (!preg_match("/^\p{Lu}[\p{L}'’.-]*$/u", $x)) return null;
+        if (mb_strlen($x) >= 2 && mb_strtoupper($x) === $x && preg_match('/\p{Lu}{2}/u', $x)) $x = mb_convert_case(mb_strtolower($x), MB_CASE_TITLE);
+        $parts[] = $x;
+    }
+    $first = $parts[0]; if (preg_match("/^\p{Lu}\.?$/u", $first)) return null;
+    $rest = array_slice($parts, 1); $k = count($rest) - 1;
+    for ($j = 0; $j < $k; $j++) if (in_array($rest[$j], NAME_PARTICLES, true)) return [$first, implode(' ', array_slice($rest, $j))];
+    $last = $rest[$k]; if (preg_match("/^\p{Lu}\.?$/u", $last)) return null;
+    return [$first, $last];
+}
+function nameFromText(string $t): ?array {
+    $lines = array_slice(array_values(array_filter(array_map('trim', preg_split('/\R/u', $t) ?: []), fn($l) => $l !== '')), 0, 15);
+    foreach ($lines as $l) if (preg_match('/^(?:full\s+)?name\s*[:\-–]\s*(.+)$/iu', $l, $m) && ($n = nameWords(preg_split('/\s*[|•·,;\t]\s*/u', $m[1])[0] ?? ''))) return $n;
+    foreach ($lines as $l) {
+        $seg = trim((string) (preg_split('/\s*[|•·;\t]\s*|\s{3,}/u', $l)[0] ?? ''));
+        if (preg_match('/^([^,]+),\s*([^,]+)$/u', $seg, $m) && ($n = nameWords($m[2] . ' ' . $m[1]))) return $n;   /* "Last, First" */
+        if (!str_contains($seg, ',') && ($n = nameWords($seg))) return $n;
+    }
+    return null;
+}
+function nameFromFile(string $file): ?array {
+    $b = pathinfo($file, PATHINFO_FILENAME);
+    $b = (string) preg_replace('/([a-z])([A-Z])/', '$1 $2', $b); $b = (string) preg_replace('/[_\-.+,()\[\]]+/', ' ', $b);
+    $b = (string) preg_replace('/\b(resume|résumé|cv|curriculum|vitae|final|updated|update|new|copy|draft|doc|pdf|\d+)\b/iu', ' ', $b);
+    $b = trim((string) preg_replace('/\s+/', ' ', $b)); if ($b === '') return null;
+    return nameWords(implode(' ', array_map(fn($x) => mb_convert_case($x, MB_CASE_TITLE), explode(' ', $b))));
+}
+function resumeFields(string $t, string $file = ''): array {
+    $c = $t !== '' ? textContacts($t) : ['email' => '', 'phone' => '', 'zip' => '', 'city' => ''];
+    if ($t !== '' && preg_match('/\b(?:cell|mobile|phone|tel|ph|c|m)\b\.?\s*(?:phone|number|#)?\s*[:#\-–]?\s*((?:\+?1[\s.-]?)?\(?\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4})(?!\d)/i', $t, $m)) { $p = normPhone($m[1]); if ($p !== '') $c['phone'] = $p; }
+    $n = ($t !== '' ? nameFromText($t) : null) ?? ($file !== '' ? nameFromFile($file) : null) ?? ['', ''];
+    return ['first' => $n[0], 'last' => $n[1], 'email' => $c['email'], 'phone' => $c['phone'], 'city' => $c['city'], 'zip' => $c['zip']];
 }
 
 /* the contact details in a resume's text; AI fields when it is on */
