@@ -84,7 +84,7 @@ const CT_FIELDS = ['sponsor.legal_name', 'sponsor.address', 'sponsor.signer_name
 const CT_TERMS = ['v' => '2026-12-03', 'date' => '3 December 2026', 'url' => 'links.peakpickleball.us/t/k5zget', 'long' => 'https://links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-03/'];
 const CT_OFF = 'Online signing isn’t switched on yet.';
 const CT_REMOVED = 'This proposal was removed from the desk, so there is nothing to countersign.';   /* 4 Dec 2026: the Brandon test, signed then removed */
-const CT_EARLY = ['Brandon Long'];   /* 3 Dec evening (Matthew): who may Send to sign while Online signing live is off, besides Matthew */
+const CT_EARLY = PEAK_LEADS;   /* 8 Dec: Brandon and Scott */   /* 3 Dec evening (Matthew): who may Send to sign while Online signing live is off, besides Matthew */
 const CT_WFIELDS = ['first', 'company', 'bought', 'term', 'start_date', 'total', 'first_payment', 'logo_line', 'invoice_line', 'perks_line', 'pay_line'];
 const CT_WELCOME_V = 2;   /* 3 Dec 2026: Blake's welcome is the standard; wording saved before it (version 1, the old draft) no longer applies */
 const CT_PEAK_SIG = "Peak Partnerships\nPeak Pickleball\npartnerships@peakpickleball.us\n(719) 377-4725";   /* the automatic emails' signature */
@@ -902,7 +902,8 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
     /* 8 Dec 2026 (Matthew): a proposal someone else made is read only (only its maker, Matthew and Brandon act on it) */
     if (!$look && in_array($action, CT_SELLER, true)) { $cid0 = (string) ($body['cid'] ?? ''); $did0 = (string) ($body['did'] ?? '') ?: (string) (ctAll()['c'][$cid0]['did'] ?? ''); $D0 = $did0 !== '' ? (dlAll()[$did0] ?? null) : null;
-        if ($D0 && !prAll($ME, $ROLE) && !prMaker($D0, $ME)) fail('This proposal is ' . first2((string) ($D0['by'] ?? '')) . '’s: you can see it, not change it.', 403); }
+        if ($D0 && !prAll($ME, $ROLE) && !prMaker($D0, $ME)) fail('This proposal is ' . first2((string) ($D0['by'] ?? '')) . '’s: you can see it, not change it.', 403);
+        if ($D0 && !prAll($ME, $ROLE) && !prMakes($ME, $ROLE)) fail(PR_VIEW_ONLY, 403); }   /* 8 Dec .3 later: view only, even one they made before */
     if (defined('DESK_VIA') && !$look) {   /* 4 Dec 2026: as Matthew, the welcome marked outside, and the welcome or a contract sent on his words for that send */
         $outside = $action === 'ctdealpost' && !empty($body['outside']);
         if (!defined('DESK_PREP') || !in_array($action, ['ctsend', 'ctdealpost', 'cttplsave', 'ctretpl', 'ctviewsours', 'ctvoid'], true) || (!$outside && !defined('DESK_GO'))) fail('Contracts, the welcome package and the agreement stay with the people on the desk.', 403);

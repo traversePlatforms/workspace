@@ -39,6 +39,8 @@ copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB
 /* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
    behaviour, and "Local advertisers private" below turns it off and on again */
 writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 1 }));
+/* 8 Dec .3: by default only Matthew, Brandon and the tour givers make proposals; the older checks' sellers are switched on (Matthew's per-person switch) */
+writeFileSync(join(LD, 'prop-makers.json'), JSON.stringify({ 'test seller': true, 'second seller': true, 'seven seller': true, 'other seven': true }));
 const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_HOME_CONTRACTS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0', PEAK_HANDOFF_KEY: join(LD, 'peak-handoff', 'handoff.key') };   /* 5 Dec night: the view-only handoff's key, made by the desk on first use */   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
 /* tour confirmations (2026-11-19): the Peak email sender's code from the repo, a throwaway mail-data folder "connected" to a stand-in for
    Microsoft that only records what it is given */
@@ -159,7 +161,7 @@ env.DESK_PUSH_ALLOW_HTTP = '1';   /* the Inbox alerts (2026-11-20): the test pus
 /* the look-up after adding (2026-11-24): a stand-in for the web (scan.php scanFakeHit) so no look-up in a run reaches anyone; ABC Family's own
    site is still read for real (the old look-up check below). The 5-minute kick is off except where it is tested. */
 const FAKEWEB = join(LD, 'fakeweb.json'); writeFileSync(FAKEWEB, JSON.stringify({ pass: ['abcfamilychiropractic.com'], pages: {}, json: { 'https://data.colorado.gov/': [], 'https://geocoding.geo.census.gov/': { result: { addressMatches: [] } } } }));
-env.DESK_FAKE_WEB = FAKEWEB; env.DESK_LOOKUP_NOKICK = '1';
+env.DESK_FAKE_WEB = FAKEWEB; env.DESK_LOOKUP_NOKICK = '1'; env.DESK_AUTOCLOSE_NOKICK = '1';   /* 8 Dec: the automatic close runs only where it is tested (php desk.php autoclose) */
 function client(extra = {}) { let ck = ''; const f = async (action, body, hdr = true) => { const r = await fetch(`${API}?action=${action}`, { method: body ? 'POST' : 'GET', headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), ...(body && hdr ? { 'X-Desk': '1' } : {}), ...(ck ? { Cookie: ck } : {}), ...extra }, body: body ? JSON.stringify(body) : undefined }); const sc = r.headers.get('set-cookie'); if (sc) ck = sc.split(';')[0]; const j = await r.json().catch(() => ({})); j._status = r.status; return j; }; f.cookie = () => ck; return f; }
 const lastOf = (d) => d.versions[d.versions.length - 1];   /* a deal's newest version (2026-11-30) */
 const iso = (d) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -2397,10 +2399,10 @@ try {
        name (the default list), then on the server with two stand-in logins (real "Brandon Long" or "Cai Silva" accounts would change the
        Hiring tests that follow) */
     { const g = JSON.parse(execFileSync('php', ['-r', 'require getenv("W")."/desk-store.php"; require getenv("W")."/desk-contracts.php"; $c = ctConf(["set" => [], "tpl" => [], "c" => []]); echo json_encode([ctGate($c, "Brandon Long"), ctGate($c, "Cai Silva"), $c["early"]]);'], { encoding: 'utf8', env: { ...env, W: join(WEB, 'api') } }));
-      ok(g[0] === '' && g[1] === 'Online signing isn’t switched on yet.' && JSON.stringify(g[2]) === '["Brandon Long"]', 'online signing off: by default Brandon Long may Send to sign, Cai Silva may not');
+      ok(g[0] === '' && g[1] === 'Online signing isn’t switched on yet.' && JSON.stringify(g[2]) === '["Brandon Long","Scott Wilson"]', 'online signing off: by default Brandon Long (and Scott Wilson, 8 Dec) may Send to sign, Cai Silva may not');
       const ESC = addAccount('Early Seller', 'seller'), es = client(); await es('signin', { code: ESC }); const LSC = addAccount('Late Seller', 'seller'), ls = client(); await ls('signin', { code: LSC });
       const AK = (await a('data')).ctConf;
-      ok(AK.live === false && JSON.stringify(AK.early) === '["Brandon Long"]' && !('early' in (await b('data')).ctConf), 'the admin sees the list (Brandon Long); a seller does not');
+      ok(AK.live === false && JSON.stringify(AK.early) === '["Brandon Long","Scott Wilson"]' && !('early' in (await b('data')).ctConf), 'the admin sees the list (Brandon Long, Scott Wilson); a seller does not');
       ok((await b('ctset', { early: 'Test Seller' }))._status === 403, 'only an admin changes the list');
       ok((await a('ctset', { early: 'Brandon Long\nEarly Seller' })).ok && (await es('data')).ctConf.block === '' && (await ls('data')).ctConf.block === 'Online signing isn’t switched on yet.', 'on the list: may send; not on it: “Online signing isn’t switched on yet.”');
       { const g1 = GM.sent.length, z = await ls('ctsend', { did: did1, v: 1, fields: { ...P.fields, email: 'pat.self@example.com' } }); ok(z._status === 404 && GM.sent.length === g1, 'and their Send is refused, nothing emailed (7 Dec: not their proposal, so "No such proposal." first)'); }
@@ -2628,8 +2630,8 @@ try {
         ok(q.ok && VT.totals.total === 1750000 && VT.totals.first === 125000 && VT.schedule[1].amount === 125000 && VT.schedule[2].amount === 150000 && VT.schedule[11].amount === 150000 && VT.schedule.reduce((x, p) => x + p.amount, 0) === 1750000 && VT.intro.n === 2 && VT.special === 'Operating in Peak\nSponsor will not sell or serve alcohol.\n\nRight of first refusal on coffee', 'an admin: $1,250 for the first 2 payments then $1,500 = $17,500; the special terms kept as typed');
         ok((await a('dealsave', { id: C5.id, cu: [{ name: 'Coffee', amount: 1500, per: 'month' }], months: 12, plan: 'monthly', introN: 12, introAmt: '1250' })).error && (await a('dealsave', { id: C5.id, cu: [{ name: 'Coffee', amount: 1500, per: 'month' }], months: 12, plan: 'monthly', introN: 2, introAmt: '1600' })).error, 'an intro price for every payment, or above the usual one, is refused');
         q = await b('dealsave', { id: C5.id, did: dT, cu: [{ name: 'Coffee', amount: 1500, per: 'month' }], months: 12, plan: 'monthly', start: '2026-12-01', deposit: false, to: 'Casey' });
-        const VT2 = lastOf(await dOf(dT)); ok(q.ok && VT2.v === 2 && VT2.intro.n === 2 && VT2.special === VT.special && VT2.totals.total === 1750000, 'a seller’s new version keeps the intro price and special terms as they were');
-        const PT = await b('ctprep', { did: dT, fields: F5, note: 'Before you open, please send us:\n- your certificate of insurance' });
+        const VT2 = lastOf(await dOf(dT)); ok(q._status === 403 && /you can see it, not change it/.test(q.error) && VT2.v === 1 && VT2.intro.n === 2 && VT2.special === VT.special && VT2.totals.total === 1750000, 'a seller can’t make a new version of Matthew’s proposal (8 Dec .3: read only); its intro price and special terms stay as they were');
+        const PT = await a('ctprep', { did: dT, fields: F5, note: 'Before you open, please send us:\n- your certificate of insurance' });
         ok(PT.ok && PT.text.includes('- Sponsorship fee: $1,250 per payment for the first 2 payments, then $1,500 per payment, $17,500 in total for the Term.') && PT.text.includes('the next payment of $1,250, then 10 payments of $1,500, are due every 28 days after the first payment (11 payments)') && PT.text.includes('Special terms for this sponsor\nOperating in Peak\nSponsor will not sell or serve alcohol.\n\nRight of first refusal on coffee\n\n6. Renewing and ending'), 'the agreement: the stepped fee, the payments, and the special terms under their own heading before Renewing');
         ok(PT.email.text.includes('to review and sign.\n\nBefore you open, please send us:\n- your certificate of insurance\n\nReview and sign it here:') && !/over 12 months/.test(PT.email.text), 'the note goes in the email above the link; no total in the email');
         await b('dealdel', { did: dT }).catch(() => {}); }
@@ -2870,7 +2872,8 @@ try {
         ok((await asM('dealpayday', { did: didJ, i: pi, day: '2099-01-01' }, ['--go', 'yes fix the date'])).code === 1, 'a day in the future is refused'); }
       { const pd = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ];   /* 4 Dec night: his test proposals with a payment on them, removed on his words */
         if (!(pd.pays || []).some((p) => p.amount > 0)) await asM('dealpaid', { did: didJ, amount: '100', how: 'other', day: '2026-12-04' });
-        ok((await b('dealdel', { did: didJ })).error === 'A proposal with a payment on it stays.', 'a proposal with a payment on it stays (on the page)');
+        ok((await a('dealdel', { did: didJ })).error === 'A proposal with a payment on it stays.', 'a proposal with a payment on it stays (on the page)');
+        ok((await b('dealdel', { did: didJ }))._status === 403, '8 Dec: and a seller who did not make it cannot remove it (read only)');
         z = await asM('dealdel', { did: didJ }); ok(z.code === 3 && /--go/.test(z.out), 'J.A.R.V.I.S. removing it without his words: refused');
         z = await asM('dealdel', { did: didJ }, ['--go', 'remove the two test proposals']); const od = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[didJ];
         ok(z.code === 0 && od.off && od.off.go === 'remove the two test proposals' && od.off.via === 'J.A.R.V.I.S.', 'with his words: hidden (not deleted), his words kept'); }
@@ -2881,6 +2884,145 @@ try {
       await b('dealdel', { did: didJ }).catch(() => {}); }
     for (const dd of [did, didB, didC]) await b('dealdel', { did: dd }).catch(() => {});
     await a('del', { id: co });
+  }
+  /* ---- The welcome and agreement by themselves after the deposit (2026-12-08, Matthew: "build the automatic welcome and agreement after
+     deposit"; desk-auto.php), and J.A.R.V.I.S.'s message to Matthew for a deposit and a signature ("Allow jarvis to send me messages to my
+     phone ... when someone signs a contract or pays a deposit"). Never real mail: the Microsoft and Intuit stand-ins, and jvfake.php for
+     J.A.R.V.I.S. ---- */
+  console.log('The welcome and agreement by themselves after the deposit (2026-12-08)');
+  {
+    /* async: the QuickBooks and Microsoft stand-ins run in this process, so a blocking call would never get their answers */
+    const run = (extra = {}) => new Promise((rs, rj) => execFile('php', [join(WEB, 'api/desk.php'), 'autoclose'], { encoding: 'utf8', env: { ...env, DESK_AC_SLEEP: '0', ...extra } }, (e, so, se) => { try { rs(JSON.parse(String(so).trim().split('\n').pop())); } catch (x) { rj(new Error('autoclose: ' + (se || so || (e && e.message)))); } }));
+    const later2 = () => ({ DESK_NOW: String(Math.floor(Date.now() / 1000) + 130) });
+    const raw = () => JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals;
+    const jvs = () => lines('jv-out.jsonl').map((l) => JSON.parse(l));
+    const alq = () => JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q;
+    const dlog = () => readFileSync(join(LD, 'deals', 'deals.log'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+    const lineOf = { cu: [{ name: 'Sponsorship', amount: 3000, per: 'month' }], months: 12, plan: 'monthly', start: '2027-02-01' };
+    await a('dmset', { on: true }); await a('ctset', { live: true });
+    let r = await b('add', { world: 'sponsor', name: 'Auto Close Smoothies', kind: 'Cafe', cname: 'Robin Auto', cemail: 'robin@autoclose.example' }); const co = r.id;
+    r = await b('dealsave', { id: co, ...lineOf }); const d1 = r.did;
+    ok(!raw()[d1].auto, 'a new proposal: no switch until its deposit link is made');
+    r = await b('dealpay', { did: d1, item: '7', part: 'dep' }); const inv1 = QB.invoices[r.pay && r.pay.inv];
+    let D = raw()[d1]; ok(r.ok && inv1 && D.auto && D.auto.on === true && D.auto.by === 'default', 'its deposit link made: “Send the welcome and agreement by themselves” is on by default');
+    ok((await b('data')).sponsor.deals.find((x) => x.did === d1).auto.on === true, 'and the proposal shows it');
+    /* a proposal from before this build keeps the switch off */
+    r = await b('dealsave', { id: co, ...lineOf }); const dOld = r.did; { const all = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')); all.deals[dOld].versions[0].at = 1796770000; writeFileSync(join(LD, 'deals', 'deals.json'), JSON.stringify(all)); }
+    await b('dealpay', { did: dOld, item: '7', part: 'dep' }); ok(!raw()[dOld].auto, 'a proposal made before this build: its deposit link leaves the switch off (existing deals stay as they are)');
+    /* not paid yet: nothing */
+    let g = GM.sent.length, j0 = jvs().length; let z = await run();
+    ok(z.welcome === 0 && z.agree === 0 && GM.sent.length === g && jvs().length === j0, 'the deposit not paid yet: the run sends nothing');
+    /* paid in QuickBooks: the welcome, then (a minute or more later) the agreement, once each */
+    inv1.Balance = 0; QB.invoices[raw()[dOld].dpay.inv].Balance = 0; await b('dealpaycheck', { did: dOld, part: 'dep' }); z = await run(); D = raw()[d1];
+    const MW = mimeParts(GM.sent[GM.sent.length - 1] || '');
+    ok(z.welcome === 1 && GM.sent.length === g + 1 && MW.subject === 'Welcome to Peak Pickleball, Auto Close Smoothies' && /robin@autoclose\.example/.test(MW.to) && /We’ve received your deposit of \$1,500/.test(MW.text) && /Peak Partnerships/.test(MW.text) && !/Test Seller/.test(MW.text),
+      'deposit paid: the run sees it and sends the welcome (the tap’s words) as Peak Partnerships, once');
+    ok(D.pays.length === 1 && D.auto.sent.welcome.to === 'robin@autoclose.example' && D.post.welcome.state === 'sent' && D.post.welcome.by === 'Peak email', 'the proposal keeps what went and when');
+    ok(raw()[dOld].pays.length === 1 && !raw()[dOld].post, 'the old proposal paid too (seen by the page’s check), and nothing went for it (its switch is off)');
+    const JV = jvs().slice(j0); ok(JV.length === 2 && JV.every((m) => m.argv.join(' ') === 'reply h202611181123486ccb answered') && JV.some((m) => m.text === 'Peak: Auto Close Smoothies paid the $1,500 deposit. Welcome letter and agreement are going out by themselves.') && JV.some((m) => m.text === 'Peak: Auto Close Smoothies paid the $1,500 deposit.'),
+      'J.A.R.V.I.S. tells Matthew of each deposit, on his main thread (pushed to his phone); the switch off: no “going out by themselves”');
+    const AQ = alq().filter((q) => q.k === 'ac-welcome:' + d1); ok(AQ.length === 1 && AQ[0].who === 'Matthew Sharpe' && /^Welcome sent: Auto Close Smoothies/.test(AQ[0].text), 'the alert “Welcome sent” goes to Matthew only (not the card owner)');
+    ok(dlog().some((l) => l.t === 'auto-welcome' && l.did === d1 && l.via === 'automatic after deposit' && /build the automatic welcome and agreement after deposit/.test(l.rule)), 'deals.log: the welcome, via automatic after deposit, with the rule’s words');
+    g = GM.sent.length; z = await run(); ok(z.agree === 0 && GM.sent.length === g, 'right after the welcome: no agreement yet (a minute or more apart, never before it)');
+    z = await run(later2()); D = raw()[d1]; const MA = mimeParts(GM.sent[GM.sent.length - 1] || ''); const C1 = Object.values(JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c).find((c) => c.did === d1);
+    ok(z.agree === 1 && GM.sent.length === g + 1 && MA.subject === 'Your Peak Pickleball sponsorship agreement to sign' && /robin@autoclose\.example/.test(MA.to) && C1 && C1.state === 'sent' && C1.by === 'Peak email' && C1.auto.via === 'automatic after deposit' && D.auto.sent.agree.cid === C1.cid,
+      'a minute later: the agreement to sign, built from the card, once; the contract says it went by itself');
+    ok(alq().some((q) => q.k === 'ac-agree:' + d1 && q.who === 'Matthew Sharpe' && /^Agreement sent to sign/.test(q.text)) && !alq().some((q) => /^ac-/.test(q.k) && q.who !== 'Matthew Sharpe'), 'the alert “Agreement sent to sign”, to Matthew only');
+    ok(dlog().some((l) => l.t === 'auto-agreement' && l.did === d1 && l.via === 'automatic after deposit' && l.rule), 'deals.log: the agreement, via automatic after deposit');
+    g = GM.sent.length; j0 = jvs().length; z = await run(later2()); z = await run(later2()); ok(GM.sent.length === g && z.welcome === 0 && z.agree === 0 && jvs().length === j0, 'running the check twice more sends nothing more');
+    /* they sign: J.A.R.V.I.S. tells Matthew once */
+    { const link = (MA.text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0], html = await (await fetch(link)).text(), ftk = (html.match(/name="ft" value="([0-9a-f]+)"/) || [])[1];
+      const fd = new FormData(); for (const [k, v] of Object.entries({ legal_name: 'Auto Close Smoothies LLC', address: '1 Main St', signer_name: 'Robin Auto', signer_title: 'Owner', email: 'robin@autoclose.example', phone: '719-555-0111', billing_email: 'ap@autoclose.example', website: '', typed: 'Robin Auto', agree: '1', terms: '1', ft: ftk })) fd.append(k, v);
+      const pngS = (() => { const w = 600, h = 180, crc = (bb) => { const c = Buffer.alloc(4); c.writeUInt32BE(zlibCrc(bb) >>> 0); return c; }, chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); return Buffer.concat([l, td, crc(td)]); };
+        const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; const rows = []; for (let y = 0; y < h; y++) { const rr = Buffer.alloc(w + 1, 255); rr[0] = 0; if (Math.abs(y - h / 2) < 2) for (let x = 10; x < w - 10; x++) rr[x + 1] = 0; rows.push(rr); }
+        return 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlibDeflate(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]).toString('base64'); })();
+      fd.append('sig', pngS); j0 = jvs().length; const t = await (await fetch(link, { method: 'POST', body: fd })).text(); const J2 = jvs().slice(j0);
+      ok(/Signed|You have signed/.test(t) && J2.length === 1 && /^Peak: Auto Close Smoothies signed their agreement \(\$36,000, 12 months\)\./.test(J2[0].text), 'they sign online: J.A.R.V.I.S. tells Matthew (“signed their agreement ($36,000, 12 months)”), once'); }
+    /* the switch off: nothing */
+    r = await b('dealsave', { id: co, ...lineOf }); const d2 = r.did; await b('dealpay', { did: d2, item: '7', part: 'dep' });
+    ok((await c2('dealauto', { did: d2, on: false }))._status === 404 || (await c2('dealauto', { did: d2, on: false }))._status === 403, 'someone who did not make it cannot turn the switch off');
+    r = await b('dealauto', { did: d2, on: false }); ok(r.ok && raw()[d2].auto.on === false && raw()[d2].auto.by === 'Test Seller', 'its maker turns the switch off');
+    j0 = jvs().length; await b('dealpaid', { did: d2, amount: '1500', how: 'check', day: today }).catch(() => {});
+    { const t2 = jvs().slice(j0); ok(t2.length === 1 && t2[0].text === 'Peak: Test Seller recorded Auto Close Smoothies’s $1,500 deposit (check).', 'a deposit recorded by hand: J.A.R.V.I.S. tells Matthew, once'); }
+    g = GM.sent.length; z = await run(later2()); ok(GM.sent.length === g && !raw()[d2].post, 'switch off: the deposit is in, nothing is sent');
+    /* missing email: stop and alert Matthew, nothing sent */
+    r = await b('add', { world: 'sponsor', name: 'Auto Close No Email', kind: 'Cafe' }); const co3 = r.id; r = await b('dealsave', { id: co3, ...lineOf }); const d3 = r.did;
+    await b('dealauto', { did: d3, on: true }); await b('dealpaid', { did: d3, amount: '1500', how: 'card', day: today });
+    g = GM.sent.length; z = await run(); D = raw()[d3];
+    ok(z.stop >= 1 && GM.sent.length === g && D.auto.stop && /no valid email/.test(D.auto.stop.why) && alq().some((q) => q.k.startsWith('ac-stop:' + d3) && q.who === 'Matthew Sharpe' && /Auto Close No Email/.test(q.text)), 'no email for the signer: it stops, nothing sent, Matthew is alerted with what is missing');
+    /* the agreement's details saved on the proposal ahead of time */
+    ok((await c2('dealctf', { did: d3, fields: { email: 'x@y.example' } }))._status >= 403, 'someone who did not make it cannot save its agreement details');
+    ok((await b('dealctf', { did: d3, fields: { email: 'not an email' } }))._status === 400, 'a bad email is refused');
+    r = await b('dealctf', { did: d3, fields: { legal_name: 'No Email Cafe LLC', signer_name: 'Sam Saved', email: 'sam@saved.example', phone: '(970) 390-2881', billing_email: 'sam@saved.example' } });
+    const P3 = await b('ctprep', { did: d3 }); ok(r.ok && P3.fields.legal_name === 'No Email Cafe LLC' && P3.fields.email === 'sam@saved.example' && P3.fields.signer_name === 'Sam Saved', 'saved agreement details: Send to sign starts from them');
+    g = GM.sent.length; z = await run(); ok(z.welcome === 1 && GM.sent.length === g + 1 && /sam@saved\.example/.test(mimeParts(GM.sent[GM.sent.length - 1]).to) && /^Hi Sam,/.test(mimeParts(GM.sent[GM.sent.length - 1]).text) && !raw()[d3].auto.stop, 'with the saved email: the welcome goes to the signer by name, the stop cleared');
+    /* a contract already out: nothing */
+    r = await b('dealsave', { id: co, ...lineOf }); const d4 = r.did; await b('dealpaid', { did: d4, amount: '1500', how: 'card', day: today }); await b('ctdealpost', { did: d4, what: 'welcome', to: 'robin@autoclose.example' });
+    await b('dealauto', { did: d3, on: false });   /* d3's agreement would be due now (its welcome a minute ago): out of this count */
+    const P4 = await b('ctprep', { did: d4 }); await b('ctsend', { did: d4, v: 1, fields: P4.fields }); await b('dealauto', { did: d4, on: true });
+    g = GM.sent.length; z = await run(later2()); D = raw()[d4]; ok(GM.sent.length === g && D.auto.stop && /already out to sign/.test(D.auto.stop.why), 'a contract for the proposal already out: nothing is sent (and Matthew is told why)' + ((GM.sent.length === g && D.auto.stop && /already out to sign/.test(D.auto.stop.why)) ? '' : ' ' + JSON.stringify({ z, auto: D.auto, sent: GM.sent.slice(g).map((m) => { const p = mimeParts(m); return p.subject + ' -> ' + p.to; }) })));
+    /* J.A.R.V.I.S. turns it on only with Matthew's words */
+    { const asM = (act, body, args = []) => new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', act, ...args], { env }, (e, so) => rs({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify(body)); });
+      z = await asM('dealauto', { did: d2, on: true }); ok(z.code === 3 && /--go/.test(z.out), 'J.A.R.V.I.S. turning the switch on without his words: refused');
+      z = await asM('dealauto', { did: d2, on: true }, ['--go', 'build the automatic welcome and agreement after deposit']); ok(z.code === 0 && raw()[d2].auto.on && raw()[d2].auto.go.words === 'build the automatic welcome and agreement after deposit', 'with his words: on, his words kept');
+      await b('dealauto', { did: d2, on: false }); }
+    for (const dd of [d1, dOld, d2, d3, d4]) await a('dealdel', { did: dd }).catch(() => {});
+    await a('del', { id: co }); await a('del', { id: co3 });
+  }
+  /* ---- Who makes proposals, who sees them, who changes them (2026-12-08 .3, Matthew: a setting per person; Nneka makes them; a proposal
+     someone else made is read only; Matthew and Brandon see all). Enforced on the server, not only by hiding buttons. ---- */
+  console.log('Who makes proposals (2026-12-08 .3)');
+  {
+    const lineOf = { cu: [{ name: 'Sponsorship', amount: 500, per: 'month' }], months: 6, plan: 'monthly', start: '2027-02-01' };
+    let r = await b('add', { world: 'sponsor', name: 'Proposal Rights Bakery', kind: 'Bakery', cname: 'Pat Rights', cemail: 'pat@rights.example' }); const co = r.id;
+    ok((await a('data')).me.propMake === true && (await b('data')).me.propMake === true, 'an admin makes proposals; a seller Matthew switched on too');
+    /* 8 Dec .3 later (Matthew: "that should be an option for brandon i only or tour givers. As a seller she doesnt need it") */
+    const BRL = client(); await BRL('signin', { code: addAccount('Bria Like', 'seller') }); const HOS = client(); await HOS('signin', { code: addAccount('Host Hana', 'seller') });
+    const NKS = client(); await NKS('signin', { code: addAccount('Nneka', 'expo') });
+    ok((await BRL('data')).me.propMake === false && (await HOS('data')).me.propMake === false && (await NKS('data')).me.propMake === false, 'by default a seller makes none (no tour hosts set yet)');
+    ok((await a('bookset', { hosts: { sponsor: { name: 'Host Hana', email: 'hana@host.example' }, expo: { name: 'Nneka Smith', email: 'nneka@host.example' } } })).ok, '(the tour hosts set under Booking links)');
+    ok((await HOS('data')).me.propMake === true && (await NKS('data')).me.propMake === true && !!(await NKS('data')).propSide && (await BRL('data')).me.propMake === false, 'the tour givers make them (Host Hana; "Nneka" is Nneka Smith, the expo host); Bria Like still does not');
+    { const opn = await a('add', { world: 'sponsor', name: 'Open Court Cafe', kind: 'Cafe' }); await a('owner', { world: 'sponsor', id: opn.id, owner: '' });
+      const rB = await BRL('dealsave', { id: opn.id, ...lineOf }); await a('del', { id: opn.id }); ok(rB._status === 403 && /view only for you/.test(rB.error), 'a seller who makes none: Make a proposal refused on the server (“' + rB.error + '”)'); }
+    const CD0 = await cc('data'), XD0 = await ex('data');
+    ok(CD0.me.propMake === false && XD0.me.propMake === false && !XD0.propSide && !XD0.sponsor, 'Claude Check makes none (it still sees them all); the expo account none by default, and gets nothing of the sponsors');
+    const AD = await a('data'); ok(Array.isArray(AD.propMakers) && AD.propMakers.some((p) => p.name === 'Test Seller' && p.on) && AD.propMakers.some((p) => p.name === 'Test Expo' && !p.on) && !AD.propMakers.some((p) => p.name === 'Claude Check') && !('propMakers' in (await b('data'))), 'More › Settings lists each person with a switch (Claude Check not among them); a seller gets no list');
+    ok((await b('propset', { who: 'Second Seller', on: false }))._status === 403, 'only Matthew changes who makes proposals');
+    r = await a('propset', { who: 'Second Seller', on: false }); ok(r.ok && r.propMakers.find((p) => p.name === 'Second Seller').on === false && (await c2('data')).me.propMake === false, 'Matthew turns one seller off');
+    { const op = await a('add', { world: 'sponsor', name: 'Open Door Yoga', kind: 'Fitness' }); await a('owner', { world: 'sponsor', id: op.id, owner: '' });
+      r = await c2('dealsave', { id: op.id, ...lineOf }); ok(r._status === 403 && /don’t make proposals/.test(r.error), 'off: a new proposal is refused on the server (' + r._status + ' ' + r.error + ')'); await a('del', { id: op.id }); }
+    await a('propset', { who: 'Second Seller', on: true });
+    r = await b('dealsave', { id: co, ...lineOf }); const did = r.did; ok(r.ok && !!did, 'the owner makes a proposal');
+    /* Bria's case: she owns the card, Matthew made the proposal; she sees it, opens it, changes nothing */
+    { await a('owner', { world: 'sponsor', id: co, owner: 'Bria Like' }); const dm = (await a('dealsave', { id: co, ...lineOf })).did;
+      ok((await BRL('data')).sponsor.deals.some((d) => d.did === dm), 'a seller who owns the card sees Matthew’s proposal on it');
+      const acts = [['dealsave', { id: co, did: dm, ...lineOf, depAmt: '400' }], ['dealmail', { did: dm }], ['dealpay', { did: dm, item: '7', part: 'dep' }], ['dealpaid', { did: dm, amount: '100', how: 'card', day: '2026-12-08' }], ['dealauto', { did: dm, on: true }], ['dealctf', { did: dm, fields: { email: 'x@y.example' } }], ['dealdel', { did: dm }], ['ctsend', { did: dm, v: 1, fields: {} }], ['ctdealpost', { did: dm, what: 'welcome' }]];
+      const st = []; for (const [ac, bd] of acts) st.push((await BRL(ac, bd))._status);
+      ok(st.every((x) => x === 403), 'every action on it refused for her (403 on ' + st.filter((x) => x === 403).length + ' of ' + acts.length + ': ' + st.join(',') + ')');
+      ok((await BRL('dealpaycheck', { did: dm, part: 'dep' }))._status !== 403 && (await BRL('ctprep', { did: dm }))._status !== 403, 'looking is fine (is it paid? the agreement’s text)');
+      globalThis.__BRIA = { code: null, dm }; await a('owner', { world: 'sponsor', id: co, owner: 'Test Seller' }); await a('dealdel', { did: dm }); }
+    ok(!(await c2('data')).sponsor.deals.some((d) => d.did === did) && (await c2('dealpaycheck', { did }))._status === 404, 'a seller with no hand in the company does not see it (nor reach it by its id)');
+    ok((await cc('data')).sponsor.deals.some((d) => d.did === did) && (await a('data')).sponsor.deals.some((d) => d.did === did), 'Matthew and Claude Check see it');
+    r = await cc('dealsave', { id: co, did, ...lineOf, depAmt: '400' }); ok(r._status === 403, 'Claude Check cannot change it');
+    await c2('touch', { world: 'sponsor', id: co, m: 'call', out: 'talked', note: 'spoke with Pat' });
+    ok((await c2('data')).sponsor.deals.some((d) => d.did === did), 'a seller who worked the company (a real call logged) sees it');
+    r = await c2('dealsave', { id: co, did, ...lineOf, depAmt: '400' }); ok(r._status === 403 && /you can see it, not change it/.test(r.error), 'but it is read only for them: “This proposal is Test’s: you can see it, not change it.”');
+    { const st = [(await c2('dealmail', { did }))._status, (await c2('dealauto', { did, on: false }))._status, (await c2('ctsend', { did, v: 1, fields: {} }))._status]; ok(st.every((x) => x === 403), 'nothing else on it either (email, the automatic switch, Send to sign): ' + st.join(',')); }
+    r = await a('dealsave', { id: co, did, ...lineOf, depAmt: '400' }); ok(r.ok, 'Matthew may change it');
+    /* the expo account, switched on: the sponsor companies' names to pick one, its own proposals only */
+    r = await a('propset', { who: 'Test Expo', on: true }); let XD = await ex('data');
+    ok(r.ok && XD.me.propMake === true && XD.propSide && XD.propSide.pick.some((p) => p.id === co && p.name === 'Proposal Rights Bakery') && !XD.propSide.recs.some((x) => x.id === co) && !XD.propSide.deals.some((d) => d.did === did) && !XD.sponsor && !!XD.dealConf && Array.isArray(XD.propSide.packages), 'expo on: the companies by name (to pick one), the builder’s settings, nobody else’s proposals or cards');
+    ok(!XD.propSide.pick.some((p) => 'people' in p || 'touches' in p || 'phone' in p), 'the pick list carries names, owners and stages only');
+    r = await ex('dealsave', { id: co, ...lineOf }); ok(r._status === 403 && /owns Proposal Rights Bakery/.test(r.error), 'a company someone owns: theirs to propose on');
+    r = await a('add', { world: 'sponsor', name: 'Expo Made Proposal Gym', kind: 'Gym' }); const co2 = r.id; await a('owner', { world: 'sponsor', id: co2, owner: '' });
+    r = await ex('dealsave', { id: co2, ...lineOf }); const dx = r.did; XD = await ex('data');
+    ok(r.ok && !!dx && XD.propSide.deals.some((d) => d.did === dx) && XD.propSide.recs.some((x) => x.id === co2) && !XD.propSide.deals.some((d) => d.did === did), 'an open company: the expo account makes the proposal and sees it (and its card), still not the others');
+    { const rb = await b('dealsave', { id: co2, did: dx, ...lineOf, depAmt: '300' }); ok(!rb.ok && [403, 404].includes(rb._status), 'a seller cannot change the expo account’s proposal'); }
+    await a('bookset', { hosts: { sponsor: { name: '', email: '' }, expo: { name: '', email: '' } } });
+    await a('propset', { who: 'Test Expo', on: false }); XD = await ex('data'); ok(!XD.propSide && XD.me.propMake === false && (await ex('dealsave', { id: co2, ...lineOf }))._status === 403, 'switched off again: no sponsor side, no new proposal');
+    for (const dd of [did, dx]) await a('dealdel', { did: dd }).catch(() => {});
+    await a('del', { id: co }); await a('del', { id: co2 });
   }
   /* ---- ACH autopay (2026-12-07, Matthew: "I want everything to be automated"; Nathan: invoices with the payment, one screen) ----
      The Payments scope on the connection, the autopay page (bank details to Intuit's token endpoint only; the authorization kept), the daily
@@ -2906,8 +3048,8 @@ try {
     let r = await b('add', { world: 'sponsor', name: 'Autopay Dental', kind: 'Dentist', cname: 'Ana Autopay', cemail: 'ana@autopay.example' }); const co = r.id;
     await a('ctset', { live: true }); await a('dmset', { on: true });
     /* a signed sponsor: deposit $1,500 today, the agreement signed online (QuickBooks invoices the rest at once) */
-    const signDeal = async (extra) => { rmSync(join(DLD, 'ct-tries.json'), { force: true }); const x = await (extra ? a : b)('dealsave', { id: co, ...lineOf, ...(extra || {}) }); const did = x.did; await b('dealpaid', { did, amount: '1500', how: 'card', day: today }); await b('ctdealpost', { did, what: 'welcome', outside: true });
-      const g0 = GM.sent.length; await b('ctsend', { did, v: 1, fields: F }); const link = (mimeParts(GM.sent[g0]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    const signDeal = async (extra) => { rmSync(join(DLD, 'ct-tries.json'), { force: true }); const by = extra ? a : b; const x = await by('dealsave', { id: co, ...lineOf, ...(extra || {}) }); const did = x.did; await by('dealpaid', { did, amount: '1500', how: 'card', day: today }); await by('ctdealpost', { did, what: 'welcome', outside: true });   /* 8 Dec .3: Matthew's proposal is his to work (read only for the seller) */
+      const g0 = GM.sent.length; await by('ctsend', { did, v: 1, fields: F }); const link = (mimeParts(GM.sent[g0]).text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
       const html = await (await fetch(link)).text(); const g1 = GM.sent.length; await post(link, { ...F, typed: 'Ana Autopay', agree: '1', terms: '1', sig: SIGC, ft: ft(html) });
       const copy = GM.sent.slice(g1).map(mimeParts).find((m) => /signed Peak Pickleball/.test(m.subject)); return { did, copy }; };
     /* 1. no Payments scope on the connection yet: autopay is closed, said plainly */
@@ -3654,6 +3796,11 @@ try {
     const BL7 = addAccount('Brandon Long', 'seller'), bl7 = client(); await bl7('signin', { code: BL7 });
     const S7 = addAccount('Seven Seller', 'seller'), s7 = client(); await s7('signin', { code: S7 });
     const O7 = addAccount('Other Seven', 'seller'), o7 = client(); await o7('signin', { code: O7 });
+    /* 8 Dec (Matthew: "Make scotts like brandon and not like mine ... scott and brandons should be the same"): one list, PEAK_LEADS */
+    { const SW7 = client(); await SW7('signin', { code: addAccount('Scott Wilson', 'seller') });
+      const [mB, mS, dB, dS] = [await bl7('me'), await SW7('me'), await bl7('data'), await SW7('data')]; const strip = (m) => { const x = { ...m }; delete x.name; delete x.folds; return x; };
+      ok(JSON.stringify(mB.tiles.map((t) => t.k || t.id || t.app || t.name)) === JSON.stringify(mS.tiles.map((t) => t.k || t.id || t.app || t.name)) && mB.role === mS.role && JSON.stringify(strip(dB.me)) === JSON.stringify(strip(dS.me)) && dS.me.propAll === true && dS.me.propMake === true,
+        'Scott Wilson gets what Brandon gets: the same home tiles, the same desk rights (sees every proposal, makes them)'); }
     const N7 = addAccount('Nneka Seven', 'expo'), n7 = client(); await n7('signin', { code: N7 });
     globalThis.__S7 = { S7, M7, BL7 };
     let D7 = await s7('data');
@@ -3781,7 +3928,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-08.2' && old !== pg, 'the build stamp is 2026-12-08.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-08.3' && old !== pg, 'the build stamp is 2026-12-08.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -3790,7 +3937,7 @@ try {
   const bgS = `(function(){var c=getComputedStyle(document.body).backgroundColor.match(/\\d+/g).map(Number);return c[0]+c[1]+c[2]})()`;
   ok(await jsUntil(`document.documentElement.dataset.theme==='dark'&&!localStorage.getItem('peakdesk.theme')`) && (await js(bgS)) < 120, 'the facelift: dark is the default (nothing chosen on this device, the device itself set to light)');
   ok(await js(`(async()=>{await document.fonts.ready;return getComputedStyle(document.documentElement).getPropertyValue('--acc').trim()==='#17a9cd'&&document.fonts.check('800 20px "Golos Text"')})()`), 'Sponsors glow Peak cyan; the Golos Text and Inter fonts load from the desk itself');
-  ok(await jsUntil(`[...document.querySelectorAll('.world button')].map(b=>b.textContent).join(',')==='Sponsors,Expo leads'&&[...document.querySelectorAll('.tabs .tl')].map(b=>b.textContent).join(',')==='Home,Inbox,Leads,Tours'&&!!document.getElementById('whobtn')`), 'the bar: Sponsors | Expo leads, then Home, Inbox, Leads, Tours (7 Dec: Today is Home)');
+  ok(await jsUntil(`[...document.querySelectorAll('.world button')].map(b=>b.textContent).join(',')==='Sponsors,Expo leads'&&[...document.querySelectorAll('.tabs button:not(.tabprops) .tl')].map(b=>b.textContent).join(',')==='Home,Inbox,Leads,Tours'&&!!document.getElementById('whobtn')`), 'the bar: Sponsors | Expo leads, then Home, Inbox, Leads, Tours (7 Dec: Today is Home)');
   ok(await jsUntil(`document.querySelector('main').dataset.section==='today'&&location.hash==='#sponsor/today'`), 'it opens on Home (#sponsor/today)');
   /* 7 Dec (Matthew: "Home shows only the signed-in person's own work"): the seller's own follow-ups; no Whose chips */
   D = await b('data'); const mineH = (r) => r.owner === 'Test Seller' || (r.touches || []).some((t) => t.by === 'Test Seller');
@@ -3800,22 +3947,16 @@ try {
   const dueRows = await js(`[...document.querySelectorAll('[data-blk="due"] .row')].map(r=>r.dataset.id)`);
   ok(await jsUntil(`+document.querySelector('.kpi[data-k="due"] b').textContent`) >= dueN && dueRows.length === +(await js(`document.querySelector('.kpi[data-k="due"] b').textContent`)) && dueN >= 1 && !dueRows.some((i) => dueOther.includes(i)), `Home: your own follow-ups due (${dueRows.length}), none of other people's (${dueOther.length} of theirs left out)`);
   ok(await js(`!document.querySelector('.ownbar')&&!document.querySelector('[data-owner]')`), 'no Whose chips on Home');
-  ok(await jsUntil(`[...document.querySelectorAll('.homecol > [data-blk]')].map(t=>t.dataset.blk).filter(k=>k!=='linkbooked').join()==='due,tours,wait,week'&&!document.querySelector('.homeside')&&[...document.querySelectorAll('.homewide > [data-blk]')].map(t=>t.dataset.blk).join()==='fresh'`), 'Home: follow-ups due, tours coming up, proposals out, then the by-person line right under Proposals out; To contact full width under them');
+  ok(await jsUntil(`[...document.querySelectorAll('.homecol > [data-blk]')].map(t=>t.dataset.blk).filter(k=>k!=='linkbooked').join()==='due,tours,wait'&&!document.querySelector('.homeside')&&[...document.querySelectorAll('.homewide > [data-blk]')].map(t=>t.dataset.blk).join()==='fresh'`), 'Home: follow-ups due, tours coming up, proposals out; To contact full width under them');
   ok(await js(`!document.querySelector('[data-blk="hot"]')`), 'Hot is no tile of its own on Home (7 Dec night: it is a tab of To contact)');
-  /* 7 Dec night (Matthew: "put the by person numbers back on home"): the team's period by person, beside your own tiles, for everyone */
-  /* 8 Dec (Matthew): "This week by person" is one folded line under Proposals out, closed until opened, kept per person on this device */
-  ok(await js(`(()=>{const t=document.querySelector('.homecol > .bpfold[data-blk="week"]');return /This month|This week/.test(document.querySelector('.kpi[data-k="week"]').textContent)&&!!t&&t.previousElementSibling&&t.previousElementSibling.dataset.blk==='wait'&&t.classList.contains('shut')&&t.querySelector('.bph').getAttribute('aria-expanded')==='false'&&t.querySelector('.bpbody').hidden&&!!t.querySelector('.bpchev')&&/^This (week|month) by person$/.test(t.querySelector('.bph h2').textContent)&&!!t.querySelector('.perseg [data-per="week"]')})()`), 'Home: the by-person line sits right under Proposals out, closed to start, with a chevron and the period in its words, for a seller too');
-  await js(`(()=>{const t=document.querySelector('[data-blk="week"]');t.scrollIntoView({block:'center'});return 1})()`); await sleep(150); await shot('desk-home-byperson-closed.png');
-  await js(`(()=>{const t=document.querySelector('[data-blk="week"]');if(t.classList.contains('shut'))t.querySelector('.bh').click();return 1})()`); await sleep(300);
-  ok(await jsUntil(`(()=>{const t=document.querySelector('[data-blk="week"]');return !t.classList.contains('shut')&&!!t.querySelector('.tw table')&&[...t.querySelectorAll('.tw table td')].some(d=>d.textContent.includes('Test Seller (you)'))&&[...t.querySelectorAll('.tw table td')].some(d=>d.textContent==='Everyone')})()`), 'opened: the bars and the table, everyone on the desk, you marked');
-  await click('[data-blk="week"] .perseg [data-per="week"]', 400);
-  ok(await jsUntil(`/This week by person/.test(document.querySelector('[data-blk="week"] h2').textContent)`), 'the switch: This week by person');
-  await click('[data-blk="week"] .perseg [data-per="month"]', 400);
-  ok(await jsUntil(`(()=>{const t=document.querySelector('.bpfold[data-blk="week"]');return !!t&&!t.classList.contains('shut')&&t.querySelector('.bph h2').textContent==='This month by person'})()`), 'the switch on Month: the line reads This month by person, and it stays open');
-  await js(`(()=>{const t=document.querySelector('[data-blk="week"]');t.scrollIntoView({block:'start'});scrollBy(0,-110);return 1})()`); await sleep(150); await shot('desk-home-byperson-open.png');
-  await send('Page.reload'); await waitFor(`!!document.querySelector('.bpfold')`, 'reload Home');
-  ok(await jsUntil(`!document.querySelector('.bpfold').classList.contains('shut')&&localStorage.getItem('peakdesk.bp.Test Seller')==='1'`), 'open is remembered for this person on this device (after a reload)');
-  await click('.bpfold .bph', 300); ok(await jsUntil(`document.querySelector('.bpfold').classList.contains('shut')&&localStorage.getItem('peakdesk.bp.Test Seller')==='0'`), 'a tap on the line folds it again, and that is kept');
+  /* 8 Dec .3 (Matthew): the by-person line is off Home (it is in More › Report); To contact is closed until opened, kept per person on this device */
+  ok(await js(`!document.querySelector('.bpfold')&&!document.querySelector('[data-blk="week"]')`), 'Home: no by-person line (8 Dec .3)');
+  ok(await jsUntil(`(()=>{const t=document.querySelector('[data-blk="fresh"]');return !!t&&t.classList.contains('shut')&&t.querySelector('.fhead').getAttribute('aria-expanded')==='false'&&localStorage.getItem('peakdesk.fold.Test Seller.tc.sponsor.fresh')===null})()`), 'Home: To contact starts closed');
+  await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');t.scrollIntoView({block:'center'});return 1})()`); await sleep(150); await shot('desk-home-tocontact-closed.png');
+  await click('[data-blk="fresh"] .fhead', 300);
+  ok(await jsUntil(`(()=>{const t=document.querySelector('[data-blk="fresh"]');return !t.classList.contains('shut')&&localStorage.getItem('peakdesk.fold.Test Seller.tc.sponsor.fresh')==='1'})()`), 'a tap opens it, and that is kept for this person on this device');
+  await send('Page.reload'); await waitFor(`!!document.querySelector('[data-blk="fresh"]')`, 'reload Home');
+  ok(await jsUntil(`!document.querySelector('[data-blk="fresh"]').classList.contains('shut')`), 'open is remembered after a reload');
   /* 25 Nov (Matthew): the email numbers are for the admin only; a seller has no emails tile */
   ok(await js(`!document.querySelector('[data-blk="mail"]')`), 'Home: a seller does not see the emails tile (admin only)');
   await shot('desk-today.png');
@@ -3830,6 +3971,14 @@ try {
   ok((await b('jvlist')).tickets.some((t) => /Region column/.test(t.msgs[0].text)), 'J.A.R.V.I.S.: the server has it, as the seller');
   await click('.jvx', 300); ok(await jsUntil(`!document.querySelector('.jvchat')`), 'J.A.R.V.I.S.: closes back to the button');
 
+  console.log('Lead ranking (8 Dec .3: hot-rank.json, id => rank, sent as hotRank)');
+  { const D0 = await b('data'), fr = D0.sponsor.recs.filter((r) => !r.owner && r.stage === 'new' && r.list !== 'renew'), r1 = fr[fr.length - 1], r2 = fr[fr.length - 2];
+    writeFileSync(join(LD, 'hot-rank.json'), JSON.stringify({ [r1.id]: 1, [r2.id]: 2 }));
+    const D1 = await b('data'); ok(D1.sponsor.hotRank && D1.sponsor.hotRank[r1.id] === 1 && D1.sponsor.hotRank[r2.id] === 2 && Object.keys(D1.sponsor.hotRank).length === 2, 'the desk sends the ranks (hotRank)');
+    await send('Page.reload'); await waitFor(`!!document.querySelector('tr.tcr')`, 'reload with the ranks');
+    await js(`(()=>{const s=document.querySelector('.tcsort');s.value='rank:1';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(250);
+    ok(await jsUntil(`(()=>{const r=[...document.querySelectorAll('tr.tcr')];return r.length>=3&&r[0].dataset.id===${JSON.stringify(r1.id)}&&r[1].dataset.id===${JSON.stringify(r2.id)}&&r[0].querySelector('.tc-rank').textContent==='1'&&r[1].querySelector('.tc-rank').textContent==='2'&&r[2].querySelector('.tc-rank').textContent==='–'})()`), 'Rank: best first puts the ranked ones first, in rank order, the Rank column shows the rank; unranked after, with a dash');
+    rmSync(join(LD, 'hot-rank.json')); await send('Page.reload'); await waitFor(`!!document.querySelector('tr.tcr')`, 'reload without the ranks'); }
   console.log('To contact (7 Dec: a table on Home; 7 Dec night: divided, a header bar, filters, Hot and Warm tabs)');
   D = await b('data');
   ok(await jsUntil(`(()=>{const t=document.querySelector('[data-blk="fresh"]');return !!t&&!t.classList.contains('shut')&&!!t.querySelector('tr.tcr')})()`), 'To contact opens by itself (not folded closed)');
@@ -3840,7 +3989,7 @@ try {
   let TC1 = await tcIds();
   ok(TC1.length === Math.min(25, freshAll.length) && TC1.every((i) => freshAll.some((r) => r.id === i)), `To contact: 25 a page, only companies nobody owns (${TC1.length} of ${freshAll.length})`);
   ok(await js(`document.querySelector('.tccount').textContent`) === `Showing ${freshAll.length} of ${freshAll.length}`, 'the count: Showing N of M');
-  ok(await js(`[...document.querySelectorAll('.tct thead .tcs')].map(b=>b.dataset.sort).join()==='name,kind,city,dist,seen,phone,email,rank'`), 'its columns: name, kind, city and distance apart, where seen advertising, phone, email, rank');
+  ok(await js(`[...document.querySelectorAll('.tct thead button.tcs')].map(b=>b.dataset.sort).join()==='name,city,dist,seen,phone,email,rank'&&!!document.querySelector('.tct thead th.tch-kind')&&!document.querySelector('.tct thead th.tch-kind button')&&![...document.querySelectorAll('.tcsort option')].some(o=>/^kind:/.test(o.value))`), 'its columns: name, kind, city and distance apart, where seen advertising, phone, email, rank; Kind is not a sort (8 Dec .3)');
   ok(await js(`(()=>{const th=document.querySelector('.tct thead');return getComputedStyle(th).position==='sticky'})()`), 'the header row stays put (sticky) while the boxes scroll');
   /* 8 Dec (Matthew: "the companies ... don't feel divided"): each company its own box; 8 Dec .2 ("why did the rows disappear in the
      columns?"): the columns back, a header row of names, each box's values in the same grid columns as the header, one line each */
@@ -3856,6 +4005,24 @@ try {
   ok(await js(`[...document.querySelectorAll('tr.tcr .tc-city')].every(t=>!/\\bmi$/.test(t.textContent))&&[...document.querySelectorAll('tr.tcr .tc-dist')].every(t=>/^\\d+(\\.\\d)? mi$/.test(t.textContent)||t.textContent==='–')&&[...document.querySelectorAll('tr.tcr .tc-kind')].every(t=>!!t.querySelector('.tckc')||t.textContent==='–')&&document.querySelectorAll('tr.tcr .tc-dist').length>=1`), 'City never holds a distance; Distance is "N mi" (or –); the kind is a chip');
   await click('.tcpage [data-page="next"]', 300); const T2 = await tcIds();
   ok(freshAll.length <= 25 || (T2.length >= 1 && !T2.some((i) => TC1.includes(i))), 'Next shows the next 25');
+  /* 8 Dec .3 (Matthew: "there is no way to go back to no filter ... add an option in the drop down that say off"; and does a sort only reorder
+     the 25 on the page?): Off first and shown by default; a sort runs over the whole filtered list, page 2 goes on where page 1 stopped */
+  { const selTxt = () => js(`(()=>{const s=document.querySelector('.tcsort');return s.value+'|'+s.options[s.selectedIndex].textContent+'|'+s.options[0].textContent})()`);
+    ok((await selTxt()) === 'rank:1|Off (best first)|Off (best first)', 'Sort: “Off (best first)” is the first choice and shows by default');
+    const allPages = async (col) => { const out = []; const np = Math.ceil(freshAll.length / 25);
+      for (let i = 0; i < np; i++) { out.push(...await js(`[...document.querySelectorAll('tr.tcr')].map(r=>${col === 'dist' ? "(t=>t==='–'?1e9:parseFloat(t))(r.querySelector('.tc-dist').textContent)" : "r.querySelector('td.tc-name b').textContent.toLowerCase()"})`)); if (i < np - 1) await click('.tcpage [data-page="next"]', 250); }
+      return out; };
+    const sorted = (a) => a.every((x, i) => !i || a[i - 1] <= x);   /* the page's own order: plain comparison of the lowercase names, distance as a number */
+    for (const [w, h, mob, dev] of [[1366, 900, false, 'computer'], [390, 844, true, 'phone']]) {
+      await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: mob ? 2 : 1, mobile: mob }); await sleep(300);
+      await tcSet('.tcsort', 'dist:1'); const D1 = await allPages('dist');
+      ok(D1.length === freshAll.length && sorted(D1, true), `${dev}: Distance sorts the whole list, page after page (${D1.length} companies over ${Math.ceil(D1.length / 25)} pages, each page going on from the last)`);
+      await tcSet('.tcsort', 'name:1'); const N1 = await allPages('name');
+      ok(N1.length === freshAll.length && sorted(N1, false), `${dev}: Name, A to Z, over the whole list too`);
+    }
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    await click('.tct thead .tcs[data-sort="name"]', 300); ok((await selTxt()).startsWith('name:'), 'a header tap keeps the Sort box in step');
+    await tcSet('.tcsort', 'rank:1'); ok((await selTxt()) === 'rank:1|Off (best first)|Off (best first)' && await js(`document.querySelector('.tct thead .tcs[data-sort="rank"]').parentNode.getAttribute('aria-sort')==='ascending'`), 'and Off goes back to the desk’s own order (best first)'); }
   await click('.tct thead .tcs[data-sort="name"]', 300); const nm = await js(`[...document.querySelectorAll('tr.tcr td:first-child b')].map(t=>t.textContent.toLowerCase())`);
   ok(nm.length >= 2 && nm.every((x, i) => !i || nm[i - 1].localeCompare(x) <= 0) && await js(`document.querySelector('.tct thead .tcs[data-sort="name"]').parentNode.getAttribute('aria-sort')==='ascending'`), 'a header sorts it (Name, A to Z) and goes back to page 1');
   await click('.tct thead .tcs[data-sort="dist"]', 300);
@@ -3985,6 +4152,38 @@ try {
   ok(await jsUntil(`!!document.querySelector('.paper')&&/sponsorship( proposal)?/.test(document.querySelector('.paper').textContent)`), 'a proposal opens as a page to save as PDF (a deal’s proposal opens the deal)');
   writeFileSync(join(ROOT, 'tests', 'desk-proposal.pdf'), Buffer.from((await send('Page.printToPDF', { printBackground: true })).data, 'base64'));
   await clickText('.printbar button', '/Back/', 300);
+  /* 8 Dec .3: Proposals as a seller who worked a lead: one Matthew made on a company the seller called is listed, opens read only */
+  { let r = await a('add', { world: 'sponsor', name: 'Worked Lead Pilates', kind: 'Fitness', cname: 'Lee Worked', cemail: 'lee@worked.example' }); const wco = r.id;
+    await b('touch', { world: 'sponsor', id: wco, m: 'call', out: 'talked', note: 'spoke with Lee' });
+    r = await a('dealsave', { id: wco, cu: [{ name: 'Sponsorship', amount: 800, per: 'month' }], months: 6, plan: 'monthly', start: '2027-02-01' }); const wdid = r.did;
+    const wq = (await a('dealsave', { id: wco, cu: [{ name: 'Sponsorship', amount: 800, per: 'month' }], months: 6, plan: 'quarterly', start: '2027-02-01' })).did, wf = (await a('dealsave', { id: wco, cu: [{ name: 'Sponsorship', amount: 800, per: 'month' }], months: 6, plan: 'full', start: '2027-02-01' })).did;
+    await send('Page.reload'); await waitFor(`!!document.querySelector('#proplist')`, 'reload for Proposals');
+    await click('#proplist', 500);
+    ok(await jsUntil(`!!document.querySelector('.prow[data-did="${wdid}"]')`), 'Proposals: the seller sees the one Matthew made on a company the seller worked');
+    /* 8 Dec .3 (Matthew: "can you show total and monthly as well") */
+    { const am = await js(`[${JSON.stringify(wdid)},${JSON.stringify(wq)},${JSON.stringify(wf)}].map(i=>(document.querySelector('.prow[data-did="'+i+'"] .pamt')||{}).textContent)`);
+      ok(am[0] === '$4,800 · $800/mo' && am[1] === '$4,800 · $2,400/quarter' && am[2] === '$4,800', 'Proposals list: the total and the monthly amount (' + am.join(' | ') + '); quarterly per quarter; paid in full the total only'); }
+    await js(`document.querySelector('.prow[data-did="${wdid}"] .prowb').click()`);
+    ok(await jsUntil(`(()=>{const w=document.querySelector('.prow[data-did="${wdid}"]'),t=w&&w.querySelector('.rotag');return !!t&&/^Made by \\S+: you can see it, not change it\\.$/.test(t.textContent)&&!w.querySelector('[data-act="dealedit"],[data-act="dealpay"],[data-act="dealdel"]')})()`), 'opened: read only (“Made by …: you can see it, not change it.”), no Change it, no payment, no Remove');
+    ok(await js(`/^\\$4,800 · \\$800\\/mo · 6 months · /.test(document.querySelector('.prow[data-did="${wdid}"] .dbhd b').textContent)`), 'the opened proposal’s header: total and monthly too');
+    await js(`(()=>{const w=document.querySelector('.prow[data-did="${wdid}"]');w.scrollIntoView({block:'start'});scrollBy(0,-90);return 1})()`); await sleep(150); await shot('desk-proposals-seller-worked.png');
+    /* 8 Dec .3 (Matthew: "Bria cant see her proposals in the phone app"; "replace it [with] proposals so she can see her proposal ... dont
+       allow her to make any changes"): a seller who makes no proposals, who owns the card Matthew made one on. Computer, then a phone at 360px. */
+    await a('owner', { world: 'sponsor', id: wco, owner: 'Test Seller' }); await a('propset', { who: 'Test Seller', on: false });
+    await send('Page.reload'); await waitFor(`!!document.querySelector('#propbtn')`, 'reload, view only');
+    ok(await jsUntil(`(()=>{const p=document.getElementById('propbtn');return !p.hidden&&p.classList.contains('view')&&p.querySelector('.pbw').textContent==='Proposals'&&getComputedStyle(p.querySelector('.pbp')).display==='none'&&document.getElementById('proplist').hidden&&!/Make a proposal/.test(document.getElementById('bar').textContent)})()`), 'computer, a seller who makes none: “Proposals” up top, no Make a proposal');
+    await click('#propbtn', 600);
+    ok(await jsUntil(`document.querySelector('main').getAttribute('data-section')==='proposals'&&!!document.querySelector('.prow[data-did="${wdid}"]')&&!document.querySelector('[data-act="propnew"]')`), 'it opens the Proposals list (no Make a proposal there either)');
+    await send('Emulation.setDeviceMetricsOverride', { width: 360, height: 780, deviceScaleFactor: 2, mobile: true }); await send('Page.reload'); await waitFor(`!!document.querySelector('#propbtn')`, 'the phone');
+    ok(await jsUntil(`(()=>{const p=document.getElementById('propbtn'),r=p.getBoundingClientRect(),v=[...p.children].filter(e=>getComputedStyle(e).display!=='none').map(e=>e.textContent).join('');return !p.hidden&&v==='Proposals'&&r.right<=innerWidth&&r.left>=0})()`), 'phone at 360px: the button by the initials reads “Proposals”');
+    await click('#propbtn', 600);
+    ok(await jsUntil(`!!document.querySelector('.prow[data-did="${wdid}"]')`), 'a tap: the Proposals list with the one on their company');
+    await js(`document.querySelector('.prow[data-did="${wdid}"] .prowb').click()`);
+    ok(await jsUntil(`(()=>{const w=document.querySelector('.prow[data-did="${wdid}"]');if(!w||!w.querySelector('.dealblk, .rotag'))return false;const acts=[...w.querySelectorAll('button[data-act]')].map(b=>b.dataset.act);return !!w.querySelector('.rotag')&&acts.every(a=>/^(dealshow|dealprint|dealcopy|ctpdfprev|ctpdf|ctcopy|propcard)$/.test(a))&&[...w.querySelectorAll('input,select,textarea')].every(i=>i.disabled)&&/Close this sponsor/.test(w.textContent)})()`), 'opened on the phone: where it is (the steps, the payments), only buttons that show something; every switch disabled ' + JSON.stringify(await js(`(()=>{const w=document.querySelector('.prow[data-did="${wdid}"]');return w?{acts:[...w.querySelectorAll('button[data-act]')].map(b=>b.dataset.act),en:[...w.querySelectorAll('input,select,textarea')].filter(i=>!i.disabled).map(i=>i.outerHTML.slice(0,80)),blk:!!w.querySelector('.dealblk'),ro:!!w.querySelector('.rotag')}:null})()`)));
+    await js(`(()=>{const w=document.querySelector('.prow[data-did="${wdid}"]');w.scrollIntoView({block:'start'});scrollBy(0,-70);return 1})()`); await sleep(200); await shot('desk-phone-proposal-viewonly.png');
+    await a('propset', { who: 'Test Seller', on: true }); await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await send('Page.reload'); await waitFor(`!!document.querySelector('#propbtn')`, 'back to the computer');
+    ok(await jsUntil(`document.getElementById('propbtn').querySelector('.pbw').textContent==='Make a proposal'&&!document.getElementById('proplist').hidden`), 'switched back on: Make a proposal and the Proposals link again');
+    for (const dd of [wdid, wq, wf]) await a('dealdel', { did: dd }).catch(() => {}); await a('del', { id: wco }); await tab('today'); }
   /* more (2026-11-20): a seller sees My email & booking link, My calendar and Look only; the report and the money pages are the admin's */
   const signAs = async (cd, what) => { await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${cd}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, what); };
@@ -4000,13 +4199,20 @@ try {
   await signAs(ADMIN, 'the admin, for the report'); await world('sponsor');
   /* 25 Nov: the admin's emails tile; This month by person. 7 Dec: both moved from Home to More › Report */
   await tab('more'); await sub('report');
-  ok(await jsUntil(`(()=>{const w=document.querySelector('[data-blk="week"]');return !!w&&w.classList.contains('shut')})()`), 'Report: This month by person starts closed like every tile (2 Dec), and opens on a tap');
-  await js(`(()=>{const w=document.querySelector('[data-blk="week"]');w._setOpen(true);return 1})()`); await sleep(100);
-  ok(await jsUntil(`(()=>{const m=document.querySelector('[data-blk="mail"]');return !!m&&[...m.querySelectorAll('tr td:first-child')].map(t=>t.textContent).join(',')==='Peak email lists,Desk emails,Tour confirmations'})()`), 'Report: the admin sees the emails for the same period (sent, opened, clicked, replied, booked)');
-  await js(`(()=>{const b=document.querySelector('[data-blk="mail"]');b._setOpen&&b._setOpen(true);scrollTo(0,b.getBoundingClientRect().top+scrollY-120)})()`); await sleep(150); await shot('desk-emails-block.png');
+  /* 8 Dec .3 (Matthew): By person (All time, Monthly, Weekly; All time first) and Emails (Yearly, Monthly, Weekly; Monthly first), both open to start */
+  ok(await jsUntil(`(()=>{const w=document.querySelector('[data-blk="byperson"]'),m=document.querySelector('[data-blk="emails"]');return !!w&&!!m&&!w.classList.contains('shut')&&!m.classList.contains('shut')&&w.querySelector('h2,h3').textContent.indexOf('By person: All time')>=0&&[...w.querySelectorAll('[data-per]')].map(b=>b.dataset.per).join()==='all,month,week'&&w.querySelector('[data-per="all"]').getAttribute('aria-pressed')==='true'&&[...m.querySelectorAll('[data-per]')].map(b=>b.dataset.per).join()==='year,month,week'&&m.querySelector('[data-per="month"]').getAttribute('aria-pressed')==='true'})()`), 'Report: By person (All time by default) and Emails (Monthly by default), both open');
+  ok(await js(`!/Who is on the desk/.test(document.querySelector('main').textContent)&&!document.querySelector('[data-blk="week"]')`), 'Report: no "Who is on the desk" block (All time is the same numbers)');
+  ok(await jsUntil(`(()=>{const m=document.querySelector('[data-blk="emails"]');return !!m&&[...m.querySelectorAll('tr td:first-child')].map(t=>t.textContent).join(',')==='Peak email lists,Desk emails,Tour confirmations'})()`), 'Report: the admin sees the emails (sent, opened, clicked, replied, booked)');
+  await js(`(()=>{const b=document.querySelector('[data-blk="byperson"]');scrollTo(0,b.getBoundingClientRect().top+scrollY-120)})()`); await sleep(150); await shot('desk-report-blocks.png');
+  await click('[data-blk="byperson"] [data-per="week"]', 400);
+  ok(await jsUntil(`/By person: This week/.test(document.querySelector('[data-blk="byperson"]').textContent)&&localStorage.getItem('peakdesk.rper')==='week'`), 'By person: Weekly, kept on this device');
+  await click('[data-blk="emails"] [data-per="year"]', 400);
+  ok(await jsUntil(`/Emails: This year/.test(document.querySelector('[data-blk="emails"]').textContent)&&localStorage.getItem('peakdesk.rmper')==='year'`), 'Emails: Yearly');
+  await js(`localStorage.removeItem('peakdesk.rper');localStorage.removeItem('peakdesk.rmper');1`); await sub('report');
+  await js(`(()=>{const b=document.querySelector('[data-blk="emails"]');scrollTo(0,b.getBoundingClientRect().top+scrollY-120)})()`); await sleep(150); await shot('desk-emails-block.png');
   await tab('more'); ok((await chipsNow()) === 'report,pl,pk,offer,better,mine,cal,hiring,training,dealset,look,settings', 'More (the admin): the nine, plus Deals (30 Nov), Hiring (1 Dec) and Training (7 Dec)');
   await sub('report');
-  ok(/Who is on the desk/.test(await text()), 'More \u203a Report with who has done what');
+  ok(/By person: All time/.test(await text()), 'More \u203a Report with who has done what');
   await clickText('main .btn', '/Open the report/', 400);
   ok(await jsUntil(`/Sponsor pipeline/.test(document.querySelector('.paper h1').textContent)&&/This month by person/.test(document.querySelector('.paper').textContent)&&/This month: emails sent/.test(document.querySelector('.paper').textContent)&&document.querySelectorAll('.paper .tb.mt tr').length===4&&/Proposals out/.test(document.querySelector('.paper').textContent)`), 'the report page: stages, the month by person (Month is the default, 24 Nov), the emails table, proposals out');
   writeFileSync(join(ROOT, 'tests', 'desk-report.pdf'), Buffer.from((await send('Page.printToPDF', { printBackground: true })).data, 'base64'));
@@ -4026,7 +4232,7 @@ try {
   await tab('leads');
   ok(await jsUntil(`document.querySelectorAll('.stiles .stile').length===7`), 'expo Leads: its 7 stage tiles');
   await tab('today'); await js(`(()=>{const t=document.querySelector('[data-blk="fresh"]');if(t&&t.classList.contains('shut')){const h=t.querySelector('.bh');h&&h.click()}return 1})()`); await sleep(300);
-  ok(await js(`[...document.querySelectorAll('.tct thead .tcs')].map(b=>b.dataset.sort).join()==='name,kind,city,dist,phone,email,rank'`), 'expo To contact: name, kind, city, distance, phone, email, priority (no where-seen column)');
+  ok(await js(`[...document.querySelectorAll('.tct thead button.tcs')].map(b=>b.dataset.sort).join()==='name,city,dist,phone,email,rank'&&!!document.querySelector('.tct thead th.tch-kind')`), 'expo To contact: name, kind (not a sort, 8 Dec .3), city, distance, phone, email, priority (no where-seen column)');
   await click('tr.tcr', 600);
   ok(await jsUntil(`/Their events/.test(document.querySelector('.detail').textContent)&&document.querySelectorAll('.detail .qb button').length===6`), 'an expo card: their events and the same one-tap buttons');
   const xid = await js(`document.querySelector('.detail').dataset.id`);
@@ -4384,6 +4590,12 @@ try {
     await click('.inrow [data-act="inattach"]', 200);
     ok(await jsUntil(`!!document.querySelector('.inrow .inq')`), 'Attach to a company asks which company');
     await shot('desk-inbox.png');
+    /* 8 Dec .3 (Matthew: Inbox ownership easier to see): a coloured owner tag by the subject, a bold owner bar on an opened email */
+    ok(await jsUntil(`(()=>{const t=[...document.querySelectorAll('.inrow .owntag:not(.big)')];return t.length>=1&&t.every(x=>!!x.querySelector('.owav')&&/^(Yours|Open|\\S+)$/.test(x.querySelector('.owname').textContent)&&(x.classList.contains('open')||!!x.style.getPropertyValue('--oc')))&&t.every(x=>x.nextElementSibling&&x.closest('.inl1, .inhd'))})()`), 'Inbox: each email on a company has its owner tag (initials and name, in the person’s colour; Open when nobody owns it)');
+    await js(`(()=>{const b=document.querySelector('[data-act="inpaneback"]');if(b)b.click();return 1})()`); await sleep(400); await js(`(()=>{const r=[...document.querySelectorAll('.inrow')].find(x=>x.querySelector('.owntag'));r.scrollIntoView({block:'center'});return 1})()`); await sleep(200); await shot('desk-inbox-owner-list.png');
+    await js(`(()=>{const r=[...document.querySelectorAll('.inrow')].find(x=>x.querySelector('.owntag'));r.querySelector('.inhd').click();return 1})()`);
+    ok(await jsUntil(`(()=>{const b=document.querySelector('.inrow .inrhead .owntag.big');return !!b&&/^(Your company|Open: nobody owns it|\\S+’s company)$/.test(b.querySelector('.owname').textContent)&&b===b.parentNode.firstElementChild&&parseInt(getComputedStyle(b).fontWeight)>=700})()`), 'an opened email: the owner bar at the top, bold');
+    await js(`(()=>{const b=document.querySelector('.inrhead .owntag.big');b.closest('.inrow').scrollIntoView({block:'start'});scrollBy(0,-90);return 1})()`); await sleep(150); await shot('desk-inbox-owner.png');
     /* Reply all (2026-11-26): the switch only on an email that had others on it; off until ticked; who would be copied */
     const raRow = (who) => `[...document.querySelectorAll('.inrow')].find(r=>r.querySelector('.inhd')&&/${who}/.test(r.querySelector('.inhd').textContent))`;
     await js(`${raRow('Bea Ra')}.querySelector('.inhd').click()`); await waitFor(`!!${raRow('Bea Ra')}.querySelector('[data-act="inreply"]')`, 'Bea’s email opened');
@@ -4759,7 +4971,7 @@ try {
       const U7D = (await a('data')).sponsor.deals.find((d) => d.id === U7.id).did;
       /* who should see what on the Proposals page: a seller their own companies, open ones and the ones they made; an admin all */
       const expectRows = (D) => { const nm = D.me.name, adm = D.me.role === 'admin', R = {}; D.sponsor.recs.forEach((r) => (R[r.id] = r)); const open = (o) => !o || o === 'Peak email';
-        const okR = (r, by) => adm || by || (r && (r.owner === nm || open(r.owner)));
+        const okR = () => true;   /* 8 Dec .3: the page lists what the server sends (prView already left out the others) */
         return D.sponsor.deals.filter((d) => !d.off && okR(R[d.id], d.versions.some((v) => v.by === nm))).length + (D.sponsor.proposals || []).filter((p) => !p.did && okR(R[p.lead], p.by === nm)).length; };
       const barBtn = `(()=>{const p=document.getElementById('propbtn'),r=p.getBoundingClientRect(),bar=document.getElementById('bar').getBoundingClientRect(),vis=(e)=>!!e&&getComputedStyle(e).display!=='none'&&!!e.offsetParent;
         return {shown:vis(p),words:[...p.children].filter(vis).map(e=>e.textContent).join(''),list:vis(document.getElementById('proplist')),inBar:r.top>=bar.top&&r.bottom<=bar.bottom&&r.right<=innerWidth,top:Math.round(r.top),barH:Math.round(bar.height),
@@ -5127,12 +5339,12 @@ try {
     const FS = addAccount('Fresh Seller', 'seller'), fsc = client(); await fsc('signin', { code: FS });
     await compF(); await goHash('#sponsor/today'); await signF(FS, 'a new seller (facelift)'); await themeF('dark'); await goHash('#sponsor/today'); await sleep(600);
     /* 1: closed to start, kept per account */
-    ok(await jsUntil(`document.querySelectorAll('main .fold').length>=4&&[...document.querySelectorAll('main .fold')].every(f=>f.classList.contains('shut')===(f.dataset.blk!=='fresh'))`), 'a new account: every tile on Home starts closed but To contact (open by itself, 7 Dec night)');
+    ok(await jsUntil(`document.querySelectorAll('main .fold').length>=4&&[...document.querySelectorAll('main .fold')].every(f=>f.classList.contains('shut'))`), 'a new account: every tile on Home starts closed, To contact too (8 Dec .3)');
     ok(await js(`!!document.querySelector('.wnew')&&/A tidier desk/.test(document.querySelector('.wnew').textContent)&&/Your profile/.test(document.querySelector('.wnew').textContent)`), 'What’s new: the facelift note for the sellers');
     await shotF('computer-1440-dark-whats-new.png');
     await click('[data-act="note-seen"]', 200);
     await click('[data-blk="tours"] > .bh', 300); await click('[data-blk="fresh"] > .bh', 300); await sleep(1400);
-    ok((await fsc('data')).me.folds['tile.sponsor.tours'] === 1 && (await fsc('data')).me.folds['tc.sponsor.fresh'] === 0, 'opening a tile (and closing To contact) is saved for the account, on the server');
+    ok((await fsc('data')).me.folds['tile.sponsor.tours'] === 1 && !('local:tc.sponsor.fresh' in (await fsc('data')).me.folds) && await js(`localStorage.getItem('peakdesk.fold.Fresh Seller.tc.sponsor.fresh')==='1'`), 'opening a tile is saved for the account, on the server; To contact (opened here) is kept on this device (8 Dec .3)');
     await js(`(()=>{const t=localStorage.getItem('peakdesk.theme'),n=localStorage.getItem('peakdesk.noteSeen');localStorage.clear();localStorage.setItem('peakdesk.theme',t);localStorage.setItem('peakdesk.noteSeen',n);return 1})()`); await reloadF('reload (folds)');
     ok(await jsUntil(`!!document.querySelector('[data-blk="tours"]')&&!document.querySelector('[data-blk="tours"]').classList.contains('shut')&&document.querySelector('[data-blk="fresh"]').classList.contains('shut')&&document.querySelector('[data-blk="due"]').classList.contains('shut')`), 'after a reload, with this device’s storage cleared, Tours is still open and To contact still closed (the rest closed): kept for the person, not the device');
     await click('[data-blk="fresh"] > .bh', 300);

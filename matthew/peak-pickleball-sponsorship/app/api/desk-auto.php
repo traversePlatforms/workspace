@@ -45,7 +45,7 @@ function acFields(array $D, array $R): array {
 /** may this person change this proposal (8 Dec 2026: its maker, Matthew and Brandon; the admins) */
 function acMay(array $D, string $me, string $role): bool {
     if (prAll($me, $role)) return true;
-    return prMaker($D, $me);
+    return prMaker($D, $me) && prMakes($me, $role);
 }
 /** the switch (dealauto) */
 function acSwitch(array $b, string $me, string $role): array {

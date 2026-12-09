@@ -566,9 +566,10 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, ['qboconnect', 'qbodisconnect', 'dealpayqb'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
     /* 8 Dec 2026 (Matthew): who makes proposals is a per-person setting (prMakes); a proposal someone else made is read only: only its maker,
        Matthew and Brandon (prAll) change it or act on it. Checking whether a deposit is paid (dealpaycheck) is open to everyone who sees it. */
-    if ($action === 'dealsave' && !prMakes($ME, $ROLE)) fail('You don’t make proposals on this desk. Ask Matthew.', 403);
+    if ($action === 'dealsave' && !prMakes($ME, $ROLE)) fail('You don’t make proposals on this desk. ' . PR_VIEW_ONLY, 403);
     if (!in_array($action, ['dealpaycheck'], true)) { $did0 = (string) ($body['did'] ?? ''); $D0 = $did0 !== '' ? (dlAll()[$did0] ?? null) : null;
-        if ($D0 && !prAll($ME, $ROLE) && !prMaker($D0, $ME)) fail('This proposal is ' . first2((string) ($D0['by'] ?? '')) . '’s: you can see it, not change it.', 403); }
+        if ($D0 && !prAll($ME, $ROLE) && !prMaker($D0, $ME)) fail('This proposal is ' . first2((string) ($D0['by'] ?? '')) . '’s: you can see it, not change it.', 403);
+        if ($D0 && !prAll($ME, $ROLE) && !prMakes($ME, $ROLE)) fail(PR_VIEW_ONLY, 403); }   /* 8 Dec .3 later: view only, even one they made before */
     $x = match ($action) {
         'dealauto' => acSwitch($body, $ME, $ROLE), 'dealctf' => acFieldsSave($body, $ME, $ROLE),
         'dealsave' => dlSave($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
@@ -586,7 +587,8 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
    quote only on a company they have a hand in: they own it, logged a touch on it, booked or host its tour, or made one of its proposals
    (or set its quote). Enforced here: the data sent (dataOut), the deals and contracts actions by id (prGate: 404 for one that is not theirs),
    and J.A.R.V.I.S. acting as a person (php desk.php as) comes through the same doors. */
-const PR_ALL = ['Matthew Sharpe', 'Brandon Long'];
+const PR_ALL = ['Matthew Sharpe', ...PEAK_LEADS];   /* 8 Dec: Brandon and Scott (desk-store.php PEAK_LEADS) */
+const PR_VIEW_ONLY = 'Proposals are view only for you: Matthew, Brandon or a tour giver makes the changes.';
 /** 8 Dec 2026 (Matthew): who made this proposal (its first version's maker, or any version's) */
 function prMaker(array $D, string $me): bool {
     if ($me === '') return false; if (strcasecmp((string) ($D['by'] ?? ''), $me) === 0) return true;
@@ -602,7 +604,19 @@ function prMakes(string $me, string $role): bool {
     if ($me === 'Claude Check' || in_array($role, ['research', 'outreach', 'apps'], true)) return false;
     $k = strtolower(trim($me)); $m = prMakers();
     if (array_key_exists($k, $m)) return (bool) $m[$k];
-    return in_array($role, ['admin', 'seller'], true);
+    /* 8 Dec .3 later (Matthew: "that should be an option for brandon i only or tour givers. As a seller she doesnt need it"): by default
+       Matthew (admin), Brandon (PR_ALL) and the tour givers, the hosts set under Booking links (bkConf hosts: sponsor and expo tours);
+       every other seller sees proposals read only. Matthew can still switch one person on or off in More › Settings. */
+    if ($role === 'admin') return true;
+    foreach (PR_ALL as $n) if (strcasecmp(trim($me), $n) === 0) return true;
+    return prTourHost($me);
+}
+/** a tour giver: one of the hosts set under Booking links (a one-word desk name matches the host's first name: "Nneka" is Nneka Smith) */
+function prTourHost(string $me): bool {
+    $me = strtolower(trim($me)); if ($me === '' || !function_exists('bkConf')) return false;
+    foreach ((array) (bkConf()['hosts'] ?? []) as $h) { $n = strtolower(trim((string) ($h['name'] ?? ''))); if ($n === '') continue;
+        if ($n === $me || (!str_contains($me, ' ') && explode(' ', $n)[0] === $me)) return true; }
+    return false;
 }
 function prMakersSet(string $name, bool $on): bool { $m = prMakers(); $m[strtolower(trim($name))] = $on; return jwrite('prop-makers.json', $m); }
 /** More's list (Matthew's login): each desk person and whether they make proposals */

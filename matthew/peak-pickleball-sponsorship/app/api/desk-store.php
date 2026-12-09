@@ -15,6 +15,10 @@
  *
  * The old desk's stages are read into the new ones (SP_LEGACY, XP_LEGACY); its rows are never rewritten. */
 declare(strict_types=1);
+/* 8 Dec 2026 (Matthew: "Make scotts like brandon and not like mine ... scott and brandons should be the same"): Peak's leads, who get
+   Brandon's access by name everywhere on the desk: every proposal (PR_ALL), Send to sign while it is off (CT_EARLY), the home screen's
+   contracts tile (HOME_CONTRACTS_FOR), Hiring (HR_PEOPLE) and making proposals. Matthew alone has everything (he is the owner, not in here). */
+if (!defined('PEAK_LEADS')) define('PEAK_LEADS', ['Brandon Long', 'Scott Wilson']);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }   /* 18 Nov: a code file, never opened on its own */
 date_default_timezone_set('America/Denver');   /* Colorado time: "today" and "this week" are Peak's */
 if (!defined('DATA_DIR')) {

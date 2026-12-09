@@ -144,7 +144,7 @@ function homeTiles(string $me, string $role): array {
      Cancelled tours, removed companies and the two test companies (HOME_TEST_TOURS) left out. Two numbers only, no company or person.
    - Paying members and dues collected in the last 7 days (CourtReserve).
    Each with its own "as of" day; a figure that can't be had is null (the page leaves it out, never 0), and with none the page hides the card. ---- */
-const HOME_CONTRACTS_FOR = ['Matthew Sharpe', 'Brandon Long', 'Bria', 'Nneka'];
+const HOME_CONTRACTS_FOR = ['Matthew Sharpe', ...PEAK_LEADS, 'Bria', 'Nneka'];   /* 8 Dec: PEAK_LEADS (Brandon, Scott) */
 const HOME_TEST_TOURS = ['matt house', 'brandon test'];   /* Matthew's and Brandon's test companies: their tours never count */
 function homeTours(): ?array {
     $today = date('Y-m-d'); $dow = (int) date('N'); $sun = date('Y-m-d', strtotime("$today +" . (7 - $dow) . ' days'));

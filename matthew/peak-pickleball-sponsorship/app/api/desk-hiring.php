@@ -46,7 +46,7 @@ const HR_PLACES = ['peak' => 'At Peak', 'phone' => 'By phone', 'video' => 'By vi
 const HR_ROLE = 'Appointment setter';
 const HR_WHO = 'Brandon Long';   /* who interviews unless someone else is picked */
 const HR_MINS = [15, 20, 30, 45, 60, 90];
-const HR_PEOPLE = ['Matthew Sharpe', 'Brandon Long', 'Cai Silva'];   /* who sees Hiring (Matthew, 1 Dec); desk-settings.json "hiring.people" overrides */
+const HR_PEOPLE = ['Matthew Sharpe', ...PEAK_LEADS, 'Cai Silva'];   /* 8 Dec: PEAK_LEADS (Brandon, Scott) */   /* who sees Hiring (Matthew, 1 Dec); desk-settings.json "hiring.people" overrides */
 /** the people who see Hiring: the setting on the server when there is one, else HR_PEOPLE */
 function hrPeople(): array {
     $s = jread('desk-settings.json', [])['hiring']['people'] ?? null;
