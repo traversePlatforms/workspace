@@ -972,7 +972,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-09.1';
+  var BUILD = '2026-12-09.2';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1322,7 +1322,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   var mySub = function () { var v = S.sub[S.world + 'mine']; return MYSUBS.some(function (x) { return x[0] === v; }) ? v : 'open'; };
   /* the stage picked on Leads, kept per list (a stage picked under New leads does not carry into Local businesses) */
   var leadsKey = function (sub) { return S.world + 'leads' + (sub || subOf('leads')); };
-  var leadsSt = function (sub) { var v = S.st[leadsKey(sub)] || 'all'; return v === 'all' || W().stages.some(function (x) { return x[0] === v; }) ? v : 'all'; };
+  var leadsSt = function (sub) { var v = S.st[leadsKey(sub)] || 'all'; return v === 'all' || !S.data || W().stages.some(function (x) { return x[0] === v; }) ? v : 'all'; };
   function tabCount(t) {
     if (t === 'today') { var n = mineRecs().filter(isDue).length; return n ? [n, 1] : null; }   /* 7 Dec: Home counts your own */
     if (t === 'inbox') { var ni = (inboxOn() ? +S.data.inbox.open || 0 : 0) + (myOn() ? +S.data.myleads.open || 0 : 0); return ni ? [ni, 1] : null; }
@@ -5499,6 +5499,22 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   }
   /* status in words, for the Proposals page and the lines on a card */
   var PST = { wait: ['Needs Matthew’s OK', 'careful'], draft: ['Ready for payment', ''], approved: ['Ready for payment', ''], declined: ['Price declined', 'careful'], signed: ['Signed', 'good'], paid: ['Paid', 'good'] };
+  /* 9 Dec 2026 (Matthew: "It needs to be fixed where it displays what step we are waiting on. If its waiting on deposit it should say that, or
+     waiting on sign etc"): the label names the step the proposal is waiting on, from its closing steps (d.close), the agreement and autopay. */
+  var pstOf = function (d) {
+    if (d.status === 'wait' || d.status === 'declined' || d.status === 'off') return PST[d.status] || ['', ''];
+    var C = (d.close && d.close.steps) || [], st = function (k) { for (var i = 0; i < C.length; i++) if (C[i].k === k) return C[i]; return {}; };
+    var dep = st('deposit'), wel = st('welcome'), sg = st('sign'), rest = st('rest'), A = d.ach;
+    if (d.signed) {
+      if (rest.state === 'next') return ['Invoice the rest of the first payment', 'careful'];
+      if (A && !A.on && !A.closed) return ['Waiting on autopay setup', 'careful'];
+      return A && A.on ? ['Active · autopay on', 'good'] : ['Signed', 'good'];
+    }
+    if (sg.state === 'done') return sg.ct === 'countersign' ? ['Waiting on Peak to countersign', 'careful'] : ['Waiting on their signature', 'careful'];
+    if (dep.state !== 'done') return dep.inv ? ['Waiting on deposit', 'careful'] : ['Deposit link to send', ''];
+    if (wel.state !== 'done') return ['Welcome letter to send', ''];
+    return ['Agreement to send', ''];
+  };
   var pstKey = function (d) { return d.status === 'draft' || d.status === 'approved' ? 'ready' : d.status; };
   /* 8 Dec .3 (Matthew: "can you show total and monthly as well"): "$72,000 · $3,000/mo"; quarterly "/quarter"; pay in full the total only */
   var dealAmt = function (v) { var T = v.totals || {}, pm = +T.perMonth || 0, q = v.plan === 'quarterly';
@@ -5519,7 +5535,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   /* one proposal as a short line; a tap opens its block (kept open on this page until tapped again) */
   function dealLine(r, d) {
     S.dOpen = S.dOpen || {}; if (S.dOpenNew === r.id && dealsOf(r.id).every(function (x) { return (x.at || 0) <= (d.at || 0); })) S.dOpen[d.did] = 1;
-    var w = el('div', 'dline'), v = dealV(d), t = PST[d.status] || ['', ''], on = !!S.dOpen[d.did]; w.setAttribute('data-did', d.did); w.setAttribute('data-pst', pstKey(d));
+    var w = el('div', 'dline'), v = dealV(d), t = pstOf(d), on = !!S.dOpen[d.did]; w.setAttribute('data-did', d.did); w.setAttribute('data-pst', pstKey(d));
     var b = el('button', 'dlt'); b.type = 'button'; b.setAttribute('aria-expanded', String(on)); b.appendChild(el('span', null, dealAmt(v) + ' · ' + v.months + ' months'));
     b.appendChild(el('span', 'tag ' + t[1], t[0])); b.appendChild(el('span', 'dchev', on ? '▾' : '›')); w.appendChild(b);
     if (on) w.appendChild(dealBlock(r, d));
@@ -5606,10 +5622,10 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     S.pOpen = S.pOpen || {};   /* what is open on this page (its own, apart from the card's) */
     L.forEach(function (x) {
       var w = el('div', 'prow'), b = el('button', 'prowb'); b.type = 'button'; w.appendChild(b);
-      var st = x.d ? PST[x.d.status] || ['', ''] : ['Older proposal', ''], key = x.d ? pstKey(x.d) : 'old';
+      var st = x.d ? pstOf(x.d) : ['Older proposal', ''], key = x.d ? pstKey(x.d) : 'old';
       w.setAttribute('data-pst', key); if (x.d) w.setAttribute('data-did', x.d.did); else w.setAttribute('data-pid', x.p.pid);
       b.appendChild(el('b', null, x.company)); b.appendChild(el('span', 'pamt', x.total));
-      b.appendChild(el('small', null, ago(x.at) + (x.d ? ' · ' + first(dealV(x.d).by) : ''))); b.appendChild(el('span', 'tag ' + st[1], st[0]));
+      b.appendChild(el('small', null, ago(x.at) + (x.d ? ' · ' + first(x.d.credit || dealV(x.d).by) : ''))); b.appendChild(el('span', 'tag ' + st[1], st[0]));
       if (x.p) { b.addEventListener('click', function () { S.print = { kind: 'proposal', pid: x.p.pid }; draw(); window.scrollTo(0, 0); }); box.appendChild(w); return; }
       var on = !!S.pOpen[x.d.did] && !!x.r; b.setAttribute('aria-expanded', String(on));
       if (on && expoOnly()) w.appendChild(dealBlock(x.r, x.d));

@@ -179,14 +179,26 @@ function dlStatus(array $D): string {
     $a = dlLast($D)['appr'] ?? null; return $a ? ($a['state'] === 'ok' ? 'approved' : ($a['state'] === 'no' ? 'declined' : 'wait')) : 'draft';
 }
 /** what the page gets (sellers and admins): the deals, without the signature file's name or the copy's token */
+/* 9 Dec 2026 (Matthew: "mark which ever are proposals bria landed it should say her name underneath if she was the one that booked the tour.
+   If it was from brandon or scott put their name under. even if i am the one that adds it in there or you add it in there lets reference the
+   tour sheet and try to determine who is belongs to and if there isnt a clear person just put my name under it"): who landed a proposal.
+   A name set on the proposal ('credit') wins; else whoever booked the company's latest tour (a person, not the booking link's Peak email);
+   else whoever made the proposal (Matthew when he or J.A.R.V.I.S. adds it). */
+function dlCredit(array $D, array $tours): string {
+    if (!empty($D['credit']['name'])) return (string) $D['credit']['name'];
+    usort($tours, fn($a, $b) => ((int) ($b['at'] ?? 0)) <=> ((int) ($a['at'] ?? 0)));
+    foreach ($tours as $t) { $by = trim((string) ($t['by'] ?? '')); if ($by !== '' && $by !== PE_BY && !preg_match('/j\.?a\.?r\.?v\.?i\.?s|automatic/i', $by)) return $by; }
+    return (string) ($D['by'] ?? '') !== '' ? (string) $D['by'] : 'Matthew Sharpe';
+}
 function dlOut(): array {
     $o = []; $cts = function_exists('ctAll') ? ctAll()['c'] : [];
+    $TB = []; if (function_exists('toursOf')) foreach (toursOf('sponsor') as $t) $TB[(string) ($t['id'] ?? '')][] = $t;
     foreach (dlAll() as $D) {
         $x = $D; $x['status'] = dlStatus($D);
         if (!empty($x['signed'])) { unset($x['signed']['sig'], $x['signed']['ua']); $x['signed']['hasSig'] = !empty($D['signed']['sig']) && is_file(dlDir() . '/' . $D['signed']['sig']); }
         if (!empty($x['pay'])) unset($x['pay']['cust']); if (!empty($x['dpay'])) unset($x['dpay']['cust']);
         unset($x['ach']); if (function_exists('achOutOf') && ($ao = achOutOf($D)) !== null) $x['ach'] = $ao;   /* 7 Dec: autopay, without the bank's id, the IP, the device or the words */
-        $x['close'] = dlClose($D, $cts);
+        $x['close'] = dlClose($D, $cts); $x['credit'] = dlCredit($D, $TB[(string) ($D['id'] ?? '')] ?? []);
         $o[] = $x;
     }
     usort($o, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0));
