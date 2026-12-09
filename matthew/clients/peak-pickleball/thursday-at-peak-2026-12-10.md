@@ -4,8 +4,8 @@ Arrive about 10:30. Nothing is sent, switched on or changed live without a go.
 
 ## 1. Tyler (first: his website call was for 10 a.m.)
 - [ ] Give 'Em Heaven website updates: go through his list together.
-- [ ] WordPress: he said yes to a login in your name and to changing the shared peakadmin password. Change it together; share it by hand, not email.
-- [ ] Privacy policy: he said draft it (`texting/privacy-policy-DRAFT.md`). Will Peak's attorney read it first?
+- [x] WordPress: done 9 Dec. Your own admin login (matthewsharpe) and a new peakadmin password; Wes has it, Tyler was told. Anyone else gets their own login.
+- [ ] Privacy policy: PDF emailed to him 9 Dec. Get the blanks (contact email, card processor, texting provider, texts per month) and whether Peak's attorney reads it first.
 - [ ] Ads: he's OK with $500 a week and wants a simple spend-vs-sales report.
 - [ ] Ask him to OK or fix: payment reminders (`failed-payment-reminders-DRAFT-2026-12-09.md`), phone greeting (`phone-greeting-DRAFT-2026-12-09.md`), cancel log options (`cancellation-log-plan-2026-12-09.md`).
 - [ ] Ask for the Spotify plan and the SESAC invoice (`music-licence-2026-12-09.md`: $434 for 2026, due again by 1 Jan at 5% more or higher).
@@ -15,7 +15,9 @@ Arrive about 10:30. Nothing is sent, switched on or changed live without a go.
 - [ ] Automation emails: agenda `cammie-email-review-2026-12-07.pdf`.
 - [ ] Welcome-email price fixes (`welcome-email-price-fixes-2026-12-09.md`): 30 lines, 2 plainly wrong ($399/yr Starter, Platinum "30 days"). Decide senior age (55 or 60) and whether Senior Unlimited's welcome goes off.
 - [ ] Free-class Meta ad at $500 a week (`meta-ad-plan-2026-11-23.md`): pick real photos with consent.
-- [ ] Ask her to add you to Google Analytics and Search Console (she set them up, per Tyler).
+- [ ] Google Analytics and Search Console: asked by email 9 Dec, with a new Facebook group link, LinkedIn, TikTok, website photo OK and Hotel Polaris. Follow up on anything she hasn't answered.
+
+- [ ] Her Master Email & SMS Blueprint (5 Dec): our review is `from-cammie/blueprint-review-2026-12-05.md`. Tell her what is already built and what comes next.
 
 ## 3. Nneka and Cord
 - [ ] Nneka: ask what she needs this week.
@@ -28,3 +30,14 @@ Arrive about 10:30. Nothing is sent, switched on or changed live without a go.
 - [ ] Is the **Self Check-In Kiosk** in Peak's CourtReserve plan? (Organization Settings > Kiosks; check the menu name.)
 - [ ] **Windows version** on the mini PC: Settings > System > About.
 - [ ] **Spare scanner**, or do both stay on the desk computers?
+
+## 6. Still open (ask whoever knows)
+- [ ] **Music:** does Peak also pay for Spotify, and does it hold ASCAP or BMI licences? (SESAC is $434 for 2026.)
+- [ ] **Senior age:** the emails say 55+; Tyler said 60+ for the Unlimited discount. Same rule or two?
+- [ ] **Front desk number** to print in emails: (719) 377-4725 or (302) 235-9517?
+- [ ] **Court rates:** Starter/Play $7 or $6, Student $6 or $7, Flex hours and discounts, Drop In $12 per person or per court.
+- [ ] **Annual plans:** how cancelling an annual plan works.
+- [ ] **CourtReserve:** does it retry failed card payments, and is there a member-notes field for cancel requests?
+- [ ] **Desk phones:** look at the backs (Tyler texted photos you haven't passed on), Wi-Fi or wired.
+- [ ] **5 suspended accounts:** Tyler has the list (emailed 9 Dec). Has he cancelled them?
+- [ ] **Wes:** emailed 9 Dec for hosting access, backups, Avada licence, child theme and plugins. Any answer?
