@@ -698,6 +698,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .inbox2 .inrow.open{border-color:var(--acc);box-shadow:0 4px 16px rgba(0,0,0,.12)}
 .inbox2 .inhd{display:grid;grid-template-columns:38px minmax(0,1fr);gap:12px;padding:11px 12px 10px 12px;grid-column:1}
 .pmlist{display:grid;gap:6px}.pmrow{display:flex;align-items:center;gap:10px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;cursor:pointer}.pmrow small{color:var(--soft);margin-left:auto}
+.actrow{cursor:default}.actw{display:grid;gap:1px;min-width:0}.actw small{margin-left:0;font-size:12px;overflow-wrap:anywhere}.actw .actlast{color:var(--ink)}
 .owntag{display:inline-flex;align-items:center;gap:6px;flex:none;padding:2px 10px 2px 2px;border-radius:999px;font:700 13.5px var(--sans);background:color-mix(in srgb,var(--oc,#1d4ed8) 22%,transparent);color:color-mix(in srgb,var(--oc,#1d4ed8) 45%,#fff);border:1.5px solid var(--oc,#1d4ed8);margin-right:6px;white-space:nowrap}
 :root[data-theme="light"] .owntag{color:color-mix(in srgb,var(--oc,#1d4ed8) 85%,#000);background:color-mix(in srgb,var(--oc,#1d4ed8) 12%,#fff)}
 .owntag .owav{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font:800 10.5px var(--sans);background:var(--oc,#1d4ed8);color:#fff}
@@ -971,7 +972,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-08.3';
+  var BUILD = '2026-12-09.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1285,12 +1286,12 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     sponsor: { inbox: INDESC,
       today: 'Your own: the next company to reach, your follow-ups due, your tours coming up, your proposals out; the team’s numbers by person; then To contact (the companies nobody owns yet, as a table: All, Hot and Warm tabs, search, filters, sort by a column, 25 a page). Log a touch on one and it becomes yours, in your Leads.',
       leads: 'Your own companies (the ones you own or have logged a call, email or visit on), as a row of stages. Pick a stage to see its list; a company opens beside it. Proposal sent and Signed show the proposals and the signed sponsors. New companies to reach are on Home, under To contact.',
-      tours: 'Tours at Peak, a week at a time. Tap a tour to move it, cancel it, add it to your calendar or say how it went. Companies at Meeting / tour booked with no time yet are under No date yet.',
+      tours: 'Tours at Peak, a week at a time. Tap a tour to move it, cancel it, add it to your calendar or say how it went. Companies at Meeting / tour booked whose tour date has passed are under Toured: say how it went; the ones with no tour yet are under No date yet.',
       more: 'The report, profit and loss, packages, what Peak offers sponsors, your calendar link and the look.' },
     expo: { inbox: INDESC,
       today: 'Your own expo leads: the next one to reach, your follow-ups due, your tours coming up, your quotes out, then To contact (the ones nobody owns yet, as a table). Kept apart from the sponsors: nothing here counts there.',
       leads: 'Your own expo leads (organisations that run expos, shows and fairs and could rent Peak), as a row of stages. Pick a stage to see its list; one opens beside it. Quote sent and Booked show the quotes and events booked.',
-      tours: 'Tours of Peak for organisers, a week at a time. Tap a tour to move it, cancel it, add it to your calendar or say how it went.',
+      tours: 'Tours of Peak for organisers, a week at a time. Tap a tour to move it, cancel it, add it to your calendar or say how it went. Leads at Tour booked whose tour date has passed are under Toured: say how it went; the ones with no tour yet are under No date yet.',
       more: 'A report on the expo leads, the questions for Peak and the competing venues, your calendar link and the look.' }
   };
   /* admins only (2026-11-20, Matthew): Settings, and in More the Report, Profit & loss, Packages, What Peak offers and What we could offer.
@@ -3435,12 +3436,16 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var now = today(), T = W().tours.slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
     var up = T.filter(function (t) { return t.date >= now; }), past = T.filter(function (t) { return t.date < now; }).reverse();
     var ask = past.filter(function (t) { return !t.out; }), done = past.filter(function (t) { return t.out; });
-    var need = recs().filter(function (r) { return r.stage === TOURST() && !up.some(function (t) { return t.lead === r.id; }); });
+    /* 9 Dec (Matthew: "yes add the toured split"): at the tour stage with nothing coming up, a company whose tour date has passed is under
+       Toured: say how it went (its last tour), and No date yet keeps only the ones with no tour at all */
+    var atTour = recs().filter(function (r) { return r.stage === TOURST() && !up.some(function (t) { return t.lead === r.id; }); });
+    var lastPast = function (r) { return past.filter(function (t) { return t.lead === r.id; })[0]; };
+    var toured = atTour.filter(function (r) { return !!lastPast(r); }), need = atTour.filter(function (r) { return !lastPast(r); });
     var wk = S.tourWk && /^\d{4}-\d{2}-\d{2}$/.test(S.tourWk) ? S.tourWk : monOf(now), end = plusD(wk, 6), thisWk = monOf(now);
     var sel = S.tourDay && S.tourDay >= wk && S.tourDay <= end ? S.tourDay : (now >= wk && now <= end ? now : wk);
     var again = function (w, day) { S.tourWk = w; S.tourOpen = null; if (day) S.tourDay = day; draw(); if (day) setTimeout(function () { var d = main.querySelector('.tday[data-day="' + day + '"]'); if (d) { d.scrollIntoView({ block: 'center' }); d.classList.add('lit'); setTimeout(function () { d.classList.remove('lit'); }, 2200); } }, 60); };
     var k = el('div', 'kpis kstrip');
-    [[up.length, 'Coming up', 'tours with a date', 'amber', 'up'], [up.filter(function (t) { return daysTo(t.date) <= 7; }).length, 'Next 7 days', 'tours', 'cyan', 'soon'], [need.length, 'No date yet', 'booked, no time', 'slate', 'need'], [ask.length, 'How did it go?', 'waiting on an answer', 'pink', 'ask']].forEach(function (x) {
+    [[up.length, 'Coming up', 'tours with a date', 'amber', 'up'], [up.filter(function (t) { return daysTo(t.date) <= 7; }).length, 'Next 7 days', 'tours', 'cyan', 'soon'], [toured.length, 'Toured', 'say how it went', 'violet', 'toured'], [need.length, 'No date yet', 'no tour yet', 'slate', 'need'], [ask.length, 'How did it go?', 'waiting on an answer', 'pink', 'ask']].forEach(function (x) {
       var c = el('button', 'kpi h-' + x[3]); c.type = 'button'; c.setAttribute('data-k', x[4]); var kl = el('span', 'kl', x[1]); c.appendChild(kl); c.appendChild(el('b', null, String(x[0]))); c.appendChild(el('span', null, x[2]));
       c.addEventListener('click', function () { var t = x[4] === 'up' || x[4] === 'soon' ? main.querySelector('.schedv') : main.querySelector('[data-blk="' + x[4] + '"]'); if (t) { unfold(t); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
       k.appendChild(c);
@@ -3540,8 +3545,20 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (later.length) { var lt = el('div', 'tmore'); lt.appendChild(document.createTextNode(plural(later.length, 'more tour') + ' after this week, the next on ' + fmtDay(later[0].date) + '. ')); var lb = el('button', 'lnk', 'Go to that week ›'); lb.type = 'button'; lb.setAttribute('data-act', 'tnextwk'); lb.addEventListener('click', function () { again(monOf(later[0].date), later[0].date); }); lt.appendChild(lb); box.appendChild(lt); }
     if (before.length) { var bt = el('div', 'tmore'); bt.appendChild(document.createTextNode(plural(before.length, 'tour') + ' coming up before this week. ')); var bb = el('button', 'lnk', '‹ This week'); bb.type = 'button'; bb.addEventListener('click', function () { again(thisWk, now); }); bt.appendChild(bb); box.appendChild(bt); }
     if (!up.length) box.appendChild(el('div', 'tmore', 'No tours with a date. Book one with + Book a tour, from a card, or send your booking link.'));
-    /* booked with no time yet: Pick a time opens the booking form */
-    var nt = tile(main, { key: 'need', fk: 'tours', hue: 'slate', icon: 'clock', title: 'No date yet', n: need.length, note: STN(TOURST()) + ', no time picked', empty: 'Every tour booked has a time.', rows: [] });
+    /* 9 Dec: toured, their tour date passed and nothing booked after it: say how it went (the tour), book another, or open the card to move it on */
+    var tt = tile(main, { key: 'toured', fk: 'tours', hue: 'violet', icon: 'flag', title: 'Toured: say how it went', n: toured.length, note: STN(TOURST()) + ', tour date passed', empty: 'Nobody waiting after a tour.', rows: [] });
+    toured.forEach(function (r) {
+      var t = lastPast(r), c = el('div', 'nrow'); c.setAttribute('data-id', r.id); var nm = el('div', 'nm'); nm.appendChild(el('b', null, r.name));
+      nm.appendChild(el('small', null, ['Tour ' + fmtDay(t.date) + (t.out ? (t.out === 'toured' ? ', they came' : ', did not show') : ''), r.owner && r.owner !== PE ? 'owner ' + r.owner : 'open', r.next && r.next.what ? 'Next: ' + (r.next.date ? fmtDay(r.next.date) + ', ' : '') + r.next.what : ''].filter(Boolean).join(' · '))); c.appendChild(nm);
+      var acts = el('div', 'seg'), op = el('button', null, 'Open the card');
+      if (!t.out) { var hw = el('button', 'btn small', 'How did it go?'); hw.type = 'button'; hw.setAttribute('data-act', 'touredhow'); hw.addEventListener('click', function () { tourOpenSheet(t); }); acts.appendChild(hw); }
+      if (!readOnly() && !research()) { var ag = el('button', t.out ? 'btn small' : null, 'Book another'); ag.type = 'button'; ag.setAttribute('data-act', 'picktime'); ag.addEventListener('click', function () { var sh = sheet('Book a tour: ' + r.name); tourForm(r, sh.box, 'Book it', function () { sh.close(); }); }); acts.appendChild(ag); }
+      op.type = 'button'; op.addEventListener('click', function () { openRec(r); }); acts.appendChild(op); c.appendChild(acts);
+      tt._body.appendChild(c);
+    });
+    if (toured.length) { var em1 = tt._body.querySelector('.empty'); if (em1) em1.remove(); }
+    /* no tour at all yet: Pick a time opens the booking form */
+    var nt = tile(main, { key: 'need', fk: 'tours', hue: 'slate', icon: 'clock', title: 'No date yet', n: need.length, note: STN(TOURST()) + ', no tour booked yet', empty: 'Everyone at ' + STN(TOURST()) + ' has a tour booked.', rows: [] });
     need.forEach(function (r) {
       var c = el('div', 'nrow'); c.setAttribute('data-id', r.id); var nm = el('div', 'nm'); nm.appendChild(el('b', null, r.name));
       nm.appendChild(el('small', null, [isX() ? r.cat : r.kind, r.owner && r.owner !== PE ? 'owner ' + r.owner : 'open', r.next && r.next.what ? 'Next: ' + (r.next.date ? fmtDay(r.next.date) + ', ' : '') + r.next.what : ''].filter(Boolean).join(' · '))); c.appendChild(nm);
@@ -5022,12 +5039,39 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       box.appendChild(row);
     });
   }
+  /* 9 Dec (Matthew: "yeah add the last active time"): when each person last used the desk or the Peak apps, and their first sign-in, Colorado
+     time. Matthew's own login only (the server refuses anyone else); asked for when the card is drawn */
+  var actTime = function (at) {
+    var d = new Date(at * 1000), o = { timeZone: 'America/Denver' };
+    var P = {}; new Intl.DateTimeFormat('en-US', Object.assign({ weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', hour12: true }, o)).formatToParts(d).forEach(function (x) { P[x.type] = x.value; });
+    return P.weekday + ' ' + P.day + ' ' + P.month + ', ' + P.hour + ':' + P.minute + ' ' + String(P.dayPeriod || '').toLowerCase();
+  };
+  function setActive(g) {
+    if (!S.data.me.more || S.data.me.viewer) return;
+    var c = el('div', 'card info'); c.setAttribute('data-set', 'active'); g.appendChild(c);
+    c.appendChild(el('h3', null, 'Last active'));
+    c.appendChild(el('p', 'soft', 'When each person last used the desk or the Peak apps, and what they used. Only you see this.'));
+    var box = el('div', 'pmlist actlist'); box.appendChild(el('div', 'empty', 'Loading…')); c.appendChild(box);
+    api('active').then(function (j) {
+      box.textContent = '';
+      if (!j.ok) { box.appendChild(el('div', 'empty', j.error || 'Could not load it.')); return; }
+      j.people.forEach(function (p) {
+        var row = el('div', 'pmrow actrow'); row.setAttribute('data-who', p.name); row.appendChild(avatar(p.name));
+        var t = el('div', 'actw'); t.appendChild(el('b', null, p.name));
+        t.appendChild(el('small', 'actlast', p.at ? 'Last active ' + actTime(p.at) + (p.what ? ' · ' + p.what : '') : 'Not active yet'));
+        t.appendChild(el('small', 'actfirst', p.first ? 'First sign-in ' + actTime(p.first) : 'First sign-in not known'));
+        row.appendChild(t); row.appendChild(el('small', 'actrole', p.role === 'expo' ? 'expo leads' : p.role)); box.appendChild(row);
+      });
+      if (!j.people.length) box.appendChild(el('div', 'empty', 'Nobody yet.'));
+    });
+  }
   function drawSettings() {
     if (S.data.me.role !== 'admin') { main.appendChild(el('div', 'empty', 'Only an admin sees the settings.')); return; }
     var g = el('div', 'setgrid'); main.appendChild(g);
     setAds(g);
     setDeskMail(g); setBooking(g);   /* 2026-11-19: both OFF until Matthew says go */
     setPropMakers(g);   /* 8 Dec .3 */
+    setActive(g);       /* 9 Dec: last active, Matthew only */
     /* the end-of-day email: OFF until it is turned on here */
     var E = S.data.eod || { on: false, to: [] }, c = el('div', 'card info'); c.setAttribute('data-set', 'eod'); g.appendChild(c);
     c.appendChild(el('h3', null, 'End-of-day email'));

@@ -3928,7 +3928,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-08.3' && old !== pg, 'the build stamp is 2026-12-08.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-09.1' && old !== pg, 'the build stamp is 2026-12-09.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4541,6 +4541,40 @@ try {
     await js(`document.documentElement.dataset.theme='light'`); await sleep(200); await shotV('tours-day-phone-light.png'); await js(`document.documentElement.dataset.theme='dark'`);
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(200);
   }
+  /* 9 Dec (Matthew: "yes add the toured split"): at the tour stage with nothing coming up, a company whose tour date passed is under Toured: say
+     how it went; No date yet is only the ones with no tour at all; the tiles' numbers match the rows; both lists */
+  console.log('Tours: Toured split from No date yet');
+  try {
+    const past = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); }, now = Math.floor(Date.now() / 1000);
+    const mk = async (w, name) => (await b('add', { world: w, name, ...(w === 'expo' ? { cat: 'Home & garden shows' } : { kind: 'Gym' }) })).id;
+    const SPLIT = {};
+    for (const w of ['sponsor', 'expo']) {
+      const st = w === 'sponsor' ? 'meeting' : 'tour', tt = w === 'sponsor' ? 'tour' : 'xtour', log = w === 'sponsor' ? 'events.log' : 'expo-events.log';
+      const P = await mk(w, 'Split Toured ' + w), Q = await mk(w, 'Split Answered ' + w), N = await mk(w, 'Split No Date ' + w), U = await mk(w, 'Split Coming ' + w);
+      for (const id of [P, Q, N]) await b('stage', { world: w, id, stage: st });
+      const tP = 'tsplit' + w + 'p', tQ = 'tsplit' + w + 'q';
+      writeFileSync(join(LD, log), [{ t: tt, tid: tP, id: P, lead: P, date: past(3), time: '10:00', who: 'Pat', by: 'Test Seller', at: now - 400000 }, { t: tt, tid: tQ, id: Q, lead: Q, date: past(5), time: '11:00', who: 'Quinn', by: 'Test Seller', at: now - 500000 }].map((r) => JSON.stringify(r)).join('\n') + '\n', { flag: 'a' });
+      ok((await b('tourout', { world: w, tid: tQ, out: 'toured' })).ok, w + ': (a past tour that says they came)');
+      const ut = await b('tour', { world: w, id: U, date: later(6), time: '09:30' }); ok(ut.ok, w + ': (a tour coming up)');
+      D = await b('data'); ok([P, Q, N, U].every((id) => find(w, id).stage === st), w + ': all four at ' + (w === 'sponsor' ? 'Meeting / tour booked' : 'Tour booked'));
+      SPLIT[w] = { P, Q, N, U, tP };
+    }
+    await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload');
+    for (const w of ['sponsor', 'expo']) {
+      const { P, Q, N, U, tP } = SPLIT[w]; await world(w); await tab('tours'); await sleep(400);
+      const R = await js(`(()=>{const ids=k=>[...document.querySelectorAll('[data-blk="'+k+'"] .nrow')].map(r=>r.getAttribute('data-id'));const n=k=>+document.querySelector('.kpi[data-k="'+k+'"] b').textContent;
+        const tb=document.querySelector('[data-blk="toured"]');return {toured:ids('toured'),need:ids('need'),nT:n('toured'),nN:n('need'),title:tb&&tb.querySelector('.bh').textContent,how:[...document.querySelectorAll('[data-blk="toured"] .nrow')].filter(r=>r.querySelector('[data-act="touredhow"]')).map(r=>r.getAttribute('data-id'))}})()`);
+      ok(R.toured.includes(P) && R.toured.includes(Q) && !R.toured.includes(N) && !R.toured.includes(U), w + ': Toured: say how it went has the two whose tour date passed, not the one with no tour nor the one coming up');
+      ok(R.need.includes(N) && !R.need.includes(P) && !R.need.includes(Q) && !R.need.includes(U), w + ': No date yet has only the one with no tour at all');
+      ok(R.nT === R.toured.length && R.nN === R.need.length && /Toured: say how it went/.test(R.title || ''), w + `: the tiles' numbers match the rows (Toured ${R.nT}, No date yet ${R.nN})`);
+      ok(R.how.includes(P) && !R.how.includes(Q), w + ': How did it go? only where the tour has no answer yet');
+      await click(`[data-blk="toured"] .nrow[data-id="${P}"] [data-act="touredhow"]`, 500);
+      ok(await jsUntil(`!!document.querySelector('.tsheet[data-tid="${tP}"]')`), w + ': How did it go? opens that tour'); await click('.sheet-bg .close', 200);
+      if (w === 'sponsor') { await js(`(()=>{const t=document.querySelector('[data-blk="toured"]');if(t.classList.contains('shut')||!t.querySelector('.nrow').offsetParent)t.querySelector('.bh').click();t.scrollIntoView({block:'start'});return 1})()`); await sleep(250); await shot('tours-toured-split.png'); }
+    }
+    await world('sponsor');
+    for (const w of ['sponsor', 'expo']) for (const id of Object.values(SPLIT[w]).filter((x) => !/^tsplit/.test(x))) await a('del', { world: w, id }).catch(() => {});
+  } catch (e) { failN++; console.log('  FAIL Toured split threw: ' + e.stack); }
   console.log('Desk emails and booking links on the screen');
   {
     const ES = LOC[124]; await world('sponsor');
@@ -4759,6 +4793,9 @@ try {
   await js(`document.querySelector('[data-set="deskmail"]').scrollIntoView()`); await sleep(200); await shot('desk-email-settings.png');
   await clickText('[data-set="booking"] button', '/Show the general link/', 700); ok(await jsUntil(`/book\\.php\\?g=[0-9a-f]{16}$/.test(document.querySelector('.bkgen').value)`), 'and the general link (no host)');
   { const DA = await a('data'); ok(!DA.deskmail.on && !DA.book.on && !DA.tourmail.on, 'desk emails, booking links and tour confirmations are all left Off for Matthew'); }
+  /* 9 Dec: Last active, Matthew only, in More › Settings */
+  ok(await jsUntil(`(()=>{const c=document.querySelector('[data-set="active"]');if(!c)return false;const r=[...c.querySelectorAll('.actrow')];const s=r.find(x=>x.getAttribute('data-who')==='Test Seller');return r.length>=3&&!!s&&/^Last active (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \\d{1,2} [A-Z][a-z]{2}, \\d{1,2}:\\d\\d (am|pm) · Desk$/.test(s.querySelector('.actlast').textContent)&&/^First sign-in (Mon|Tue|Wed|Thu|Fri|Sat|Sun) \\d{1,2} [A-Z][a-z]{2}, \\d{1,2}:\\d\\d (am|pm)$/.test(s.querySelector('.actfirst').textContent)})()`), 'More › Settings: Last active, each person with "Last active Tue 8 Dec, 4:12 pm · Desk" and "First sign-in ..." (Colorado time)');
+  await js(`document.querySelector('[data-set="active"]').scrollIntoView()`); await sleep(200); await shot('desk-last-active.png');
   /* the expo-only account in the browser */
   await js(`document.getElementById('signout').click()`); await waitFor(`!!document.querySelector('.signin input')`, 'signed out');
   await js(`(()=>{const i=document.querySelector('.signin input');i.value='${EXPO}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
@@ -6005,6 +6042,32 @@ try {
     { const L = readFileSync(join(LD, 'home-go.log'), 'utf8'); ok(/"by":"Tyler Test"/.test(L) && /"app":"emails"/.test(L) && !L.includes(g1.h.split('.')[1]), 'each handoff is logged (who, which app, when), never the handoff itself'); }
     php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
     ok((await ht('homego', { app: 'posts' }))._status === 403 && ks(await tiles(ht)) === 'qr,numbers,emails:off,posts:off', 'homeapp off again: Coming soon, no handoff');
+    /* 9 Dec (Matthew: "yeah add the last active time"): people-active.json, at most once a minute a person; Matthew alone reads it */
+    { const AF = join(LD, 'people-active.json'), rd = () => JSON.parse(readFileSync(AF, 'utf8')), now = Math.floor(Date.now() / 1000);
+      let J = rd(); const ty = J['tyler test'];
+      ok(ty && ty.name === 'Tyler Test' && ty.what === 'posts' && Math.abs(ty.at - now) < 60 && ty.first > 0 && ty.first <= ty.at, 'last active: Tyler’s latest moment is the Posts handoff (written at the handoff, even within the minute), with a first sign-in');
+      const at0 = ty.at; await ht('qrlist'); J = rd();
+      ok(J['tyler test'].at === at0 && J['tyler test'].what === 'posts', 'within a minute of the last write nothing is written (QR codes not noted yet)');
+      J['tyler test'].at = now - 120; writeFileSync(AF, JSON.stringify(J)); await ht('qrlist'); J = rd();
+      ok(J['tyler test'].what === 'qr' && J['tyler test'].at >= now && J['tyler test'].first === ty.first, 'a minute on: QR codes, the time moves, the first sign-in stays');
+      J['tyler test'].at = now - 120; writeFileSync(AF, JSON.stringify(J)); await ht('numbers'); ok(rd()['tyler test'].what === 'numbers', 'Peak numbers noted as numbers');
+      J = rd(); J['tyler test'].at = now - 120; writeFileSync(AF, JSON.stringify(J)); await ht('me'); ok(rd()['tyler test'].what === 'home', 'the home screen noted as home');
+      J = rd(); J['home counts seller'].at = now - 120; writeFileSync(AF, JSON.stringify(J)); await hs('data'); ok(rd()['home counts seller'].what === 'desk', 'the desk noted as desk');
+      /* first sign-in seeded from home-go.log for someone never seen since */
+      const SEED = addAccount('Seed Only Person', 'seller'); writeFileSync(join(LD, 'home-go.log'), JSON.stringify({ at: 1790000000, by: 'Seed Only Person', role: 'seller', app: 'posts' }) + '\n', { flag: 'a' });
+      const A1 = await ha('active');
+      const so = A1.people && A1.people.find((p) => p.name === 'Seed Only Person'), tp = A1.people && A1.people.find((p) => p.name === 'Tyler Test');
+      ok(A1.ok && tp && tp.what === 'Home' && tp.at >= now && so && so.at === null && so.first === 1790000000 && !('people-active' in A1), 'Matthew’s list: every account, with its last moment and what (Home), and a first sign-in seeded from home-go.log for someone not seen since');
+      ok(A1.people.every((p, i, L) => i === 0 || (L[i - 1].at || 0) >= (p.at || 0)), 'most recent first');
+      const cS = client(); const sgS = await cS('signin', { code: SEED }); ok(sgS.ok && rd()['seed only person'].first === 1790000000 && !('at' in rd()['seed only person']), 'a sign-in keeps the first sign-in already known (no last moment written by the sign-in itself)');
+      await cS('data'); ok(rd()['seed only person'].what === 'desk' && rd()['seed only person'].first === 1790000000, 'their first request after it notes the desk');
+      const r403 = [(await hs('active'))._status, (await hx('active'))._status, (await ht('active'))._status, (await cS('active'))._status];
+      ok(r403.every((x) => x === 403), 'a seller, an expo account, the apps account cannot read the active list (403: ' + r403.join(',') + ')');
+      ok(!('active' in (await hs('data'))) && !JSON.stringify(await hs('data')).includes('people-active'), 'and a seller’s data carries none of it');
+      { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Test Admin', 'active'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
+        ok(code !== 0 && !/"people"/.test(out), 'php desk.php as "Test Admin" active (J.A.R.V.I.S.): refused'); }
+      const AJ = JSON.parse(readFileSync(join(LD, 'accounts.json'), 'utf8')); for (const k of Object.keys(AJ.codes)) if (AJ.codes[k].name === 'Seed Only Person') delete AJ.codes[k]; writeFileSync(join(LD, 'accounts.json'), JSON.stringify(AJ));
+    }
 
     /* the page */
     const W2 = async (w, h, m) => send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: m ? 2 : 1, mobile: m });

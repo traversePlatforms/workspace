@@ -109,6 +109,7 @@ function homeGo(bool $isPost, array $body, string $me, string $role): array {
     if (empty(homeConf()[$app]['on'])) fail('This app isn’t open yet.', 403);
     $key = handoffKey(); if ($key === null) fail('The app can’t be opened right now. Try again.', 500);
     @file_put_contents(DATA_DIR . '/home-go.log', json_encode(['at' => time(), 'by' => $me, 'role' => $role, 'app' => $app]) . "\n", FILE_APPEND | LOCK_EX);   /* who opened what; never the handoff */
+    if (function_exists('actNote')) actNote($me, $app, true);   /* 9 Dec: last active, the app they opened (Member emails or Posts), at the handoff */
     return ['ok' => true, 'url' => HANDOFF_TO[$app], 'h' => handoffMake($app, $me, $key), 'ttl' => HANDOFF_TTL];
 }
 /* the home screen's tiles for one person (the page draws them; the server decides) */
