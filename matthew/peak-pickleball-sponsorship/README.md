@@ -455,3 +455,26 @@ follow up with and schedule them?" Code: `app/api/desk-hiring.php`; the page's M
   booking link lands on it; the interviewer's calendar feed has it (name and role only). Outcome: Interviewed or Did not show, with a note.
 - Nothing emails, texts or looks up a candidate. Record: `peak-desk-data/hiring/hiring.log` (append-only, 0600), written under the desk lock.
 - Tests: the "Hiring" and "Hiring on the screen" sections of `tests/desk-test.mjs`. Screens: `reviews/2026-12-01-hiring/`.
+
+## Peak numbers: Ads, Cancellations and Costs (built 2026-12-09)
+
+Tyler (GM, 9 Dec, after approving $500 a week of Meta ads): "a simple report showing what we spent and what converted into sales so I can justify the
+expense at our monthly cash flow meetings." Matthew, same day: "Add those metrics to our peak numbers app". Three cards on `numbers/`, after Sponsors,
+carried in `numbers.json` as `ads`, `cancellations` and `costs` (the import already refuses names, emails and phones; nothing new on the server).
+**Print this month's report** (button on the Ads card) prints just that month: spend, campaigns, what joined, with the "not proven" note.
+
+Where each figure comes from (all read-only, nightly, `matthew/clients/peak-pickleball/tools/`):
+
+| Figure | Source | Meaning |
+|---|---|---|
+| Spent, times shown, link clicks | `ads-campaign-pull.mjs` (Meta Graph GET, per campaign per day, both Peak ad accounts) -> `ads-report.mjs` | Summed by Monday-Sunday week and calendar month. Cost per click = spend / link clicks. Recent days can be restated by Meta; the account day totals in `meta-pull.mjs` can differ by cents from the campaign rows. |
+| Budget | $500 a week from the week of Mon 7 Dec (Tyler, 9 Dec) | A month's budget = $500 / 7 a day from 7 Dec to the last full day. Weeks before 7 Dec show none. |
+| Free-class first-timers | `impact.mjs --ads-windows` (CourtReserve registrations) | People whose first-ever Learn to Play class fell in the window and already happened. |
+| New accounts, new paid memberships, their monthly dues | `impact.mjs --ads-windows` (member list, sales) | New = first-ever dues payment (or prepaid annual) in the window. Monthly value = that first payment (an annual counts as a twelfth); a part month can be lower. |
+| Said Facebook or Instagram | member list "How did you hear about us?" | New accounts in the window that named them, out of those that answered at all. Blank on about 95%, so it is a floor, not a count of ad sales. |
+| Golden Ring registrations | `golden-ring-ad.mjs` (public player count on pickleballtournaments.com, 4 at launch 25 Nov) | New players in the window, ad or not. |
+| Leavers, reasons, how soon, plans | `cr-leavers-import.py` from Tyler's CourtReserve membership report (`data/from-tyler-2026-12-09/`), method `matthew/clients/peak-pickleball/cancellation-reasons-2026-12-09.md` | Paid plans only; staff housekeeping, admin/auto cancels and plan switches left out; reasons are staff free text grouped by keyword (approximate). A dated export: drop a newer `MembersReport_*.xlsx` in `data/` and run the importer. |
+| Music licence | `leavers-report.mjs` COSTS, from `music-licence-2026-12-09.md` | SESAC $434 for 2026; due again by 1 Jan 2027 at least $455.70; notice to end by about 2 Aug 2027. |
+
+What the report never claims: that an ad brought a sale. CourtReserve can't say who came from an ad, so the club's figures are "joined in the same days".
+The nightly pull runs `ads-campaign-pull.mjs` before `numbers-export.mjs`; `numbers-export.mjs` calls `impact.mjs --ads-windows` and reads the leavers snapshot.

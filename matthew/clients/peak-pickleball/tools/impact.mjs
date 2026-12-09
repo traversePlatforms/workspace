@@ -422,6 +422,32 @@ function socialNightly() {
 // SERIES MODE (5 Dec 2026, the "Peak numbers" app: tools/numbers-export.mjs): --series-end=YYYY-MM-DD [--series-weeks=12] runs the same
 // scorecard over rolling 7-day windows that end on that day (any weekday, not only Sunday): "this week" is the 7 days to the day, "last
 // week" the 7 before; plus the 30 days to the day and the weekly trend. Prints one JSON line (aggregates only) and writes nothing.
+// ADS MODE (9 Dec 2026, the Peak numbers app's Ads report, Tyler: "what we spent and what converted into sales"): --ads-windows=from..to,from..to,...
+// prints, for each window (any dates, the app sends Monday-Sunday weeks and calendar months), what happened at the club in it, counts only,
+// no names or ids. None of it is tied to an ad: CourtReserve cannot say who came from one. Same definitions as the weekly scorecard:
+//   freeFirstTimers = people whose FIRST Learn to Play class fell in the window (classes that already happened: before today); newAccounts = CourtReserve accounts created in it;
+//   newMembers = first-ever dues payment (or prepaid annual) in it; newMonthlyDues = what those members' first payment is worth a
+//   month (a monthly payment as paid, that day's dues; a prepaid annual as one twelfth); annualNew = how many of the new members prepaid a year;
+//   saidSocial / answered = new accounts in the window whose "How did you hear about us?" says Facebook or Instagram / that answered it at all.
+const adsArg = arg('ads-windows');
+if (adsArg) {
+  const annOn = new Map(); for (const r of annual) { const id = r.OrgMemberId; if (id) annOn.set(id + '|' + d10(r.PaidDate), (annOn.get(id + '|' + d10(r.PaidDate)) || 0) + r.Amount); }
+  const wins = adsArg.split(',').map((x) => { const [from, to] = x.split('..'); return { from, to }; }).filter((w) => /^\d{4}-\d\d-\d\d$/.test(w.from) && /^\d{4}-\d\d-\d\d$/.test(w.to));
+  const out = wins.map((r) => {
+    let newMembers = 0, annualNew = 0, dues = 0;
+    for (const [id, f] of firstPaid) {
+      if (f < '2024-11-01' || !inR(f, r)) continue; newMembers++;
+      const a = annOn.get(id + '|' + f), m = (dayDues.get(id) || new Map()).get(f);
+      if (m) dues += m; else if (a) { annualNew++; dues += a / 12; }
+    }
+    const created = members.filter((m) => m.CreatedDate && inR(d10(m.CreatedDate), r));
+    const ans = created.filter((m) => String(m.HeardAbout || '').trim());
+    return { from: r.from, to: r.to, freeFirstTimers: [...firstFree.values()].filter((d) => inR(d, r) && d < today).length, newAccounts: created.length, newMembers, annualNew,
+      newMonthlyDues: Math.round(dues), answered: ans.length, saidSocial: ans.filter((m) => /facebook|instagram|social/i.test(m.HeardAbout)).length };
+  });
+  console.log(JSON.stringify({ mode: 'ads', dataDay: latestSnap || today, memberSnapshot: latestSnap, windows: out }));
+  process.exit(0);
+}
 const seriesEnd = arg('week-end') ? '' : arg('series-end') || '';
 const weekEnd = arg('week-end') || seriesEnd;
 if (weekEnd) {

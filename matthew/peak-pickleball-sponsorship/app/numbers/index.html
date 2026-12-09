@@ -73,6 +73,12 @@ details.how>summary::after{content:" +";color:var(--soft)}details.how[open]>summ
 .empty{color:var(--soft);padding:30px 0;text-align:center}
 .legend{font-size:13px;color:var(--soft);margin:0 0 10px}
 .mrow .m small.sub{color:var(--ink);opacity:.8}.mrow .m small.note{font-style:italic}
+.adbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:10px 16px}.adbar select,.pbtn{font:600 14px var(--sans);min-height:40px;border-radius:10px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 12px}.pbtn{cursor:pointer}.pbtn:hover{border-color:var(--cyan)}
+.admonthbox{padding:0 0 6px}.printhead{display:none;padding:8px 16px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;padding:6px 16px 10px}.tile{background:var(--chip);border-radius:12px;padding:10px 12px}.tile .big{font:800 24px/1.1 var(--disp)}.tile .lab{color:var(--soft);font-size:13px}.tile .sub{font-size:12.5px;color:var(--soft);margin-top:2px}
+.sec h3{font:700 15px var(--disp);margin:6px 16px 0}.sec h3.sech{margin-top:14px}.foot.plain{border-top:0;font-size:14px;color:var(--ink);opacity:.85}
+table.wk td.first{text-align:left;white-space:normal;min-width:150px}table.wk tr.tot td{font-weight:700;border-top:1px solid var(--line)}table.wk tr.sub td{color:var(--soft)}
+@media print{body.print-ads{background:#fff;color:#000}body.print-ads .top,body.print-ads .srcs,body.print-ads .jump,body.print-ads .legend,body.print-ads h1,body.print-ads main>p,body.print-ads .noprint,body.print-ads .sec:not(#sec-ads),body.print-ads #sec-ads>.sh,body.print-ads #sec-ads>.foot.plain,body.print-ads #sec-ads>h3,body.print-ads #sec-ads>.weeks,body.print-ads #sec-ads>details,body.print-ads #sec-ads>.foot:last-child,body.print-ads #look,body.print-ads #jv-chat,body.print-ads [id^="jv"]{display:none!important}
+  body.print-ads .printhead{display:block;font-size:16px}body.print-ads .sec{border:0}body.print-ads *{color:#000!important;background:transparent!important}body.print-ads .tile{border:1px solid #999}body.print-ads table.wk{font-size:12px}}
 .dim{opacity:.5}table.wk td.g{text-align:left;color:var(--soft);white-space:normal;min-width:180px}
 @media (max-width:720px){
   .cols{display:none}
@@ -181,6 +187,100 @@ details.how>summary::after{content:" +";color:var(--soft)}details.how[open]>summ
     if (f) s.appendChild(el('div', 'foot', f));
     return s;
   }
+  /* ---- Ads, Cancellations and Costs (9 Dec 2026). Tyler: "a simple report showing what we spent and what converted into sales so I can justify the
+     expense at our monthly cash flow meetings"; Matthew: "Add those metrics to our peak numbers app". Plain words; every figure traces to the nightly
+     read-only pull (README in matthew/peak-pickleball-sponsorship/). The ads figures say who JOINED in the same days, never who an ad brought. ---- */
+  var USD = function (v) { return v == null ? '–' : '$' + Number(v).toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }); };
+  var NUM = function (v) { return v == null ? '–' : Number(v).toLocaleString('en-US'); };
+  function tbl(head, rows, cls) {
+    var t = el('table', 'wk ' + (cls || '')), hr = el('tr'); head.forEach(function (h) { hr.appendChild(el('th', null, h)); }); t.appendChild(hr);
+    rows.forEach(function (r) { var tr = el('tr', r.cls || null); r.c.forEach(function (x, i) { var td = el('td', i === 0 ? 'first' : null, x == null ? '–' : x); tr.appendChild(td); }); t.appendChild(tr); });
+    var w = el('div', 'weeks'); w.appendChild(t); return w;
+  }
+  function head(s, title, asof) { var h = el('div', 'sh'); h.appendChild(el('h2', null, title)); h.appendChild(el('span', 'asof', asof || '')); s.appendChild(h); }
+  function para(s, txt, cls) { s.appendChild(el('div', cls || 'foot', txt)); }
+  function winLabel(w, month) { return month ? new Date(w.from + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : day(w.from) + ' to ' + day(w.to); }
+  function clubOf(w) { return w.club || null; }
+  function adsSection(A) {
+    var s = el('section', 'sec adsec'); s.id = 'sec-ads'; s.setAttribute('data-sec', 'ads');
+    head(s, 'Ads: what we spent and who joined', A ? 'Meta spend to ' + day(A.asOf, true) + '; the club to ' + day(A.clubAsOf || A.asOf, true) : '');
+    if (!A) { var u = el('div', 'unav'); u.appendChild(el('b', null, 'Not available. ')); u.appendChild(document.createTextNode('Why: Meta’s ad figures have not been pulled yet.')); s.appendChild(u); return s; }
+    para(s, 'The plain answer for the cash flow meeting. Spend, times shown and clicks are Meta’s. The people who joined are the club’s (CourtReserve) in the same days: they are people who joined in the same week, not people we can prove an ad brought. CourtReserve doesn’t record who came from an ad (the “How did you hear about us?” box is blank on about 95% of accounts), so nothing here claims it.', 'foot plain');
+    var bar = el('div', 'adbar noprint'), sel = el('select'); sel.setAttribute('aria-label', 'Month to show'); sel.id = 'admonth';
+    A.months.slice().reverse().forEach(function (m, i) { var o = el('option', null, winLabel(m, true)); o.value = String(A.months.length - 1 - i); sel.appendChild(o); });
+    var pb = el('button', 'pbtn', 'Print this month’s report'); pb.type = 'button'; pb.id = 'adprint';
+    bar.appendChild(el('label', null, 'Month: ')); bar.appendChild(sel); bar.appendChild(pb); s.appendChild(bar);
+    var box = el('div', 'admonthbox'); box.id = 'adbox'; s.appendChild(box);
+    function paint() {
+      var m = A.months[+sel.value]; box.textContent = '';
+      var pr = el('div', 'printhead'); pr.appendChild(el('b', null, 'Peak Pickleball: Meta ads report, ' + winLabel(m, true))); pr.appendChild(el('div', 'small', 'Spend to ' + day(A.asOf, true) + (m.partial ? ' (the month is not over)' : '') + '. Every figure is from the nightly read-only pull; “joined in the same days” is not “brought by an ad”.')); box.appendChild(pr);
+      var c = clubOf(m), tiles = el('div', 'tiles');
+      function tile(big, small, sub) { var t = el('div', 'tile'); t.appendChild(el('div', 'big', big)); t.appendChild(el('div', 'lab', small)); if (sub) t.appendChild(el('div', 'sub', sub)); tiles.appendChild(t); }
+      tile(USD(m.spend), 'spent' + (m.partial ? ' so far' : ''), m.budget ? 'of ' + USD(m.budget) + ' budget (' + USD(A.weeklyBudget) + ' a week from ' + day(A.budgetFrom) + ')' : 'no weekly budget before ' + day(A.budgetFrom));
+      tile(NUM(m.impressions), 'times shown'); tile(NUM(m.linkClicks), 'link clicks'); tile(m.cpc == null ? '–' : USD(m.cpc), 'cost per click');
+      box.appendChild(tiles);
+      if (m.campaigns.length) {
+        box.appendChild(el('h3', null, 'By campaign'));
+        box.appendChild(tbl(['Campaign', 'Spent', 'Times shown', 'Link clicks', 'Cost per click'], m.campaigns.map(function (x) { return { c: [x.label + (x.live ? ' (running)' : ''), USD(x.spend), NUM(x.impressions), NUM(x.linkClicks), x.cpc == null ? '–' : USD(x.cpc)] }; }).concat([{ cls: 'tot', c: ['All campaigns', USD(m.spend), NUM(m.impressions), NUM(m.linkClicks), m.cpc == null ? '–' : USD(m.cpc)] }])));
+      } else para(box, 'No ads ran in ' + winLabel(m, true) + '.', 'foot');
+      box.appendChild(el('h3', null, 'Joined at the club in the same days'));
+      if (c) {
+        var rows = [
+          { c: ['Free-class first-timers (first-ever Learn to Play class)', NUM(c.freeFirstTimers)] },
+          { c: ['New CourtReserve accounts', NUM(c.newAccounts)] },
+          { c: ['New paid memberships (first-ever dues payment)', NUM(c.newMembers)] },
+          { c: ['Their monthly dues, from the first payment', USD(c.newMonthlyDues)] },
+          { c: ['Said Facebook or Instagram when asked how they heard (a floor)', NUM(c.saidSocial) + ' of ' + NUM(c.answered) + ' who answered'] }];
+        if (m.grRegs != null) rows.push({ c: ['Golden Ring tournament registrations (every new player, ad or not)', NUM(m.grRegs)] });
+        box.appendChild(tbl(['What happened', 'Count'], rows));
+        var ps = []; if (!c.final) ps.push('This month’s club figures are not final yet.'); if (c.annualNew) ps.push(c.annualNew + ' of the new members prepaid a year, counted as a twelfth a month.');
+        ps.push('Spend this period against paid memberships: ' + (c.newMembers && m.spend ? USD(Math.round(100 * m.spend / c.newMembers) / 100) + ' of ad spend per new paid membership if every one were from an ad, which they are not' : 'not worked out (no spend or no new members)') + '.');
+        para(box, ps.join(' '), 'foot');
+      } else para(box, 'The club’s figures are not available for this month yet.', 'foot');
+    }
+    sel.value = String(A.months.length - 1); sel.addEventListener('change', paint); paint();
+    pb.addEventListener('click', function () { document.body.classList.add('print-ads'); setTimeout(function () { window.print(); }, 50); });
+    window.addEventListener('afterprint', function () { document.body.classList.remove('print-ads'); });
+    s.appendChild(el('h3', 'sech', 'By week (Monday to Sunday)'));
+    s.appendChild(tbl(['Week', 'Spent', 'Budget', 'Link clicks', 'Cost per click', 'Free-class first-timers', 'New paid members', 'Their monthly dues', 'Golden Ring registrations'],
+      A.weeks.slice().reverse().map(function (w) { var c = clubOf(w) || {}, nf = !c.final; return { cls: w.partial ? 'dim' : null, c: [day(w.from) + ' to ' + day(w.to) + (w.partial ? ' (so far)' : ''), w.spend ? USD(w.spend) : w.known ? '$0' : '–', w.budget ? USD(w.budget) : '–', NUM(w.linkClicks), w.cpc == null ? '–' : USD(w.cpc), NUM(c.freeFirstTimers), NUM(c.newMembers), USD(c.newMonthlyDues), w.grRegs == null ? '–' : NUM(w.grRegs)] }; })));
+    s.appendChild(el('h3', 'sech', 'By month'));
+    s.appendChild(tbl(['Month', 'Spent', 'Budget so far', 'Link clicks', 'Cost per click', 'Free-class first-timers', 'New paid members', 'Their monthly dues', 'Golden Ring registrations'],
+      A.months.slice().reverse().map(function (w) { var c = clubOf(w) || {}; return { cls: w.partial ? 'dim' : null, c: [winLabel(w, true) + (w.partial ? ' (so far)' : ''), w.spend ? USD(w.spend) : w.known ? '$0' : '–', w.budget ? USD(w.budget) : '–', NUM(w.linkClicks), w.cpc == null ? '–' : USD(w.cpc), NUM(c.freeFirstTimers), NUM(c.newMembers), USD(c.newMonthlyDues), w.grRegs == null ? '–' : NUM(w.grRegs)] }; })));
+    para(s, 'Grey rows are not over yet. A dash means no data, never zero; $0 means no ads ran. Free-class first-timers count classes that already happened. Golden Ring registrations are from 25 Nov, the public player count (4 at launch). Meta can restate recent days. Ads before the report began are in the table only from Dec 2025.');
+    if (A.campaigns && A.campaigns.length) { var d = el('details', 'how'); d.appendChild(el('summary', null, 'Every campaign on Peak’s ad accounts')); d.appendChild(tbl(['Campaign', 'First day', 'Last day', 'Spent in all', 'Now'], A.campaigns.map(function (x) { return { c: [x.label, day(x.firstDay, true), day(x.lastDay, true), USD(x.spend), x.status === 'ACTIVE' ? 'Running' : x.status === 'PAUSED' ? 'Paused' : x.status || '–'] }; }))); s.appendChild(d); }
+    return s;
+  }
+  var GRP = { travel: 'Away for a stretch', injury: 'Injury or health', busy: 'Busy' };
+  function cancelSection(C) {
+    var s = el('section', 'sec'); s.id = 'sec-cancellations'; s.setAttribute('data-sec', 'cancellations');
+    head(s, 'Cancellations: who leaves and why', C ? 'Tyler’s CourtReserve report, to ' + day(C.lastCancel, true) : '');
+    if (!C) { var u = el('div', 'unav'); u.appendChild(el('b', null, 'Not available. ')); u.appendChild(document.createTextNode('Why: no CourtReserve membership report has been dropped in yet.')); s.appendChild(u); return s; }
+    var L = C.leftOut || {};
+    para(s, 'Members who really left a paid plan: ' + NUM(C.total) + ' since ' + day(C.from + '-01', true) + '. Not counted: staff housekeeping (' + NUM(L.staffHousekeeping) + '), admin or automatic cancels (' + NUM(L.adminOrAuto) + '), plan switches such as upgrades (' + NUM(L.planSwitches) + '), and free, Drop In and sponsor plans. Reasons are what staff typed, grouped by keyword: treat every reason count as approximate.', 'foot plain');
+    s.appendChild(el('h3', 'sech', 'Leavers per month'));
+    s.appendChild(tbl(['Month', 'Left', 'Pausing (travel, injury, busy)', 'Moved', 'Price', 'Billing problem', 'Charged after asking', 'No reason on file'],
+      C.months.slice().reverse().map(function (m) { var g = m.groups; return { cls: m.partial ? 'dim' : null, c: [m.label + (m.partial ? ' (so far)' : ''), NUM(m.n), NUM(g.travel + g.injury + g.busy), NUM(g.moved), NUM(g.price), NUM(g.billing), NUM(g.charged), NUM(g.noreason)] }; })));
+    s.appendChild(el('h3', 'sech', 'Why they say they left (approximate)'));
+    var rr = [{ c: ['Pausing: travel, injury or busy', NUM(C.pausing.n), C.pausing.share + '%'] }];
+    C.reasons.forEach(function (x) { if (x.kind === 'pause') rr.push({ cls: 'sub', c: ['   ' + GRP[x.key], NUM(x.n), x.share + '%'] }); else rr.push({ c: [x.label, NUM(x.n), x.share + '%'] }); });
+    s.appendChild(tbl(['Reason (grouped by keyword)', 'Members', 'Share'], rr));
+    s.appendChild(el('h3', 'sech', 'How soon they leave'));
+    function er(l, e) { return { c: [l, NUM(e.n), NUM(e.within30) + ' (' + Math.round(100 * e.within30 / e.n) + '%)', NUM(e.within60) + ' (' + Math.round(100 * e.within60 / e.n) + '%)', NUM(e.within90) + ' (' + Math.round(100 * e.within90 / e.n) + '%)', e.median == null ? '–' : e.median + ' days'] }; }
+    s.appendChild(tbl(['Time on the plan', 'Leavers', 'Within 30 days', 'Within 60 days', 'Within 90 days', 'Middle (median)'], [er('All paid plans', C.early), er('Peak Starter only', C.earlyStarter)]));
+    s.appendChild(el('h3', 'sech', 'The biggest source plans'));
+    s.appendChild(tbl(['Plan they left', 'Leavers', 'Share', 'Middle days on the plan'], C.plans.map(function (x) { return { c: [x.label, NUM(x.n), x.share + '%', x.median == null ? '–' : x.median + ' days'] }; })));
+    para(s, 'The report has no count of current members per plan, so these are numbers of leavers, not a churn rate. Starter is the plan most people join on. A member who changed plans starts a new count of days. Aggregates only: no member names. Details: cancellation-reasons-2026-12-09.md.');
+    return s;
+  }
+  function costsSection(K) {
+    var s = el('section', 'sec'); s.id = 'sec-costs'; s.setAttribute('data-sec', 'costs'); head(s, 'Costs', 'from the agreements Tyler sent');
+    var rows = (K || []).map(function (x) { return { c: [x.label, USD(x.amount) + ' for ' + x.period, 'Due again by ' + day(x.next.due, true) + ': at least ' + USD(x.next.atLeast), 'Notice to end by about ' + day(x.renewalNotice, true)] }; });
+    if (!rows.length) { s.appendChild(el('div', 'unav', 'No costs listed.')); return s; }
+    s.appendChild(tbl(['Cost', 'Paid', '2027', 'Renewal'], rows));
+    (K || []).forEach(function (x) { para(s, x.note + ' (' + x.next.note + '.) Source: ' + x.source + '.'); });
+    return s;
+  }
   function draw(j) {
     var m = $('main'); m.textContent = '';
     var N = j.numbers, secs = [];
@@ -194,11 +294,13 @@ details.how>summary::after{content:" +";color:var(--soft)}details.how[open]>summ
       secs = (N.sections || []).slice();
     } else m.appendChild(el('p', 'unav', 'Not available yet: the figures arrive after the nightly pull. Sponsors below are live.'));
     if (j.sponsors) { var gi = secs.findIndex(function (s) { return s.id === 'golden-ring-ad'; }); secs.splice(gi >= 0 ? gi + 1 : secs.length, 0, j.sponsors); }
+    if (N) { var si = secs.findIndex(function (x) { return x.id === 'sponsors'; }), gj = secs.findIndex(function (x) { return x.id === 'golden-ring-ad'; }), at = si >= 0 ? si + 1 : gj >= 0 ? gj + 1 : secs.length;
+      secs.splice(at, 0, { id: 'ads', title: 'Ads', build: function () { return adsSection(N.ads); } }, { id: 'cancellations', title: 'Cancellations', build: function () { return cancelSection(N.cancellations); } }, { id: 'costs', title: 'Costs', build: function () { return costsSection(N.costs); } }); }
     var jump = el('nav', 'jump'); jump.setAttribute('aria-label', 'Sections');
     secs.forEach(function (s) { var a = el('a', null, s.title.replace(/ \(.*\)$/, '')); a.href = '#sec-' + s.id; jump.appendChild(a); });
     m.appendChild(jump);
     m.appendChild(el('p', 'legend', '▲ ▼ green is better, red is worse. A dash means no data for that window, never zero. Grey: too few people to read, or not final yet.'));
-    secs.forEach(function (s) { m.appendChild(sectionEl(s, N && N.sources ? N.sources[s.source] : null)); });
+    secs.forEach(function (s) { m.appendChild(s.build ? s.build() : sectionEl(s, N && N.sources ? N.sources[s.source] : null)); });
     if (N && (N.notAvailable || []).length) {
       var na = el('section', 'sec'); na.id = 'sec-notyet'; var h = el('div', 'sh'); h.appendChild(el('h2', null, 'Not in these numbers yet')); na.appendChild(h);
       var ul = el('ul', 'list'); N.notAvailable.forEach(function (x) { var li = el('li'); li.appendChild(el('b', null, x.label + ': ')); li.appendChild(document.createTextNode(x.why)); ul.appendChild(li); }); na.appendChild(ul); m.appendChild(na);

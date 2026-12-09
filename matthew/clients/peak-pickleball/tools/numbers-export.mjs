@@ -19,12 +19,14 @@ import { execFileSync } from 'node:child_process';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { TOOLS, PULLS, readStore, addDays, denverDate } from './pull-lib.mjs';
+import { TOOLS, PULLS, STORE, readStore, readGz, addDays, denverDate } from './pull-lib.mjs';
+import { buildAds, adWindows } from './ads-report.mjs';
+import { buildLeavers, COSTS } from './leavers-report.mjs';
 import { inR, GBP_DAILY, GBP_REVIEWS, qrMeasures, readGoldenRing, grWindow, clubSections, unrepliedNow, readCancels, cancelWindow, CANCEL_MEASURES } from './weekly-measures.mjs';
 
 export const WEEKS = 12;
 const LEVEL = new Set(['payingDues', 'listActive', 'listSuspended', 'regulars', 'fbFollowers', 'igFollowers']);
-export const SOURCES = { courtreserve: 'CourtReserve', patch: 'Patch (member emails)', meta: 'Meta (Facebook, Instagram, ads)', gbp: 'Google Business Profile', qr: 'QRCG by Bitly (QR codes)', goldenring: 'Meta ad + pickleballtournaments.com', crexport: 'CourtReserve cancellations (export)' };
+export const SOURCES = { courtreserve: 'CourtReserve', patch: 'Patch (member emails)', meta: 'Meta (Facebook, Instagram, ads)', gbp: 'Google Business Profile', qr: 'QRCG by Bitly (QR codes)', goldenring: 'Meta ad + pickleballtournaments.com', crexport: 'CourtReserve cancellations (export)', crleavers: 'CourtReserve membership report (export)' };
 const EXPORT_OLD_DAYS = 14;   // the cancellations export is dropped in by hand: older than this, it is listed under Not in these numbers yet
 const STALE_DAYS = 2;   // a source more than this many days behind its normal "as of" day is marked stale
 
@@ -116,7 +118,7 @@ export function lastPulls(logText) {
  * @param {object} a  today (Colorado date), pulls (lastPulls), store(sub) -> rows, goldenRing (rows or null), series (impact.mjs --series-end
  *                    output, or null), seriesError (why it is missing), cancels (cr-cancels-import.py's snapshot, or null)
  */
-export function buildNumbers({ today, pulls = {}, store, goldenRing, series, seriesError = '', cancels = null }) {
+export function buildNumbers({ today, pulls = {}, store, goldenRing, series, seriesError = '', cancels = null, adsConv = null, leavers = null }) {
   const yday = addDays(today, -1), sources = {}, sections = [], notAvailable = [], howCounted = [];
   const src = (k, asOf, lastPull, extra = {}) => {
     const s = { label: SOURCES[k], ok: !!asOf, asOf: asOf || '', lastPull: lastPull || '', stale: false, ...extra };
@@ -258,7 +260,29 @@ export function buildNumbers({ today, pulls = {}, store, goldenRing, series, ser
     howCounted.push({ label: 'Golden Ring 2027 ad', note: 'Meta\'s campaign day rows and the public registered-player count on pickleballtournaments.com (4 at launch, 25 Nov), read nightly (tools/golden-ring-ad.mjs). The site can\'t say who came from the ad, so "spend per new registration" divides by every new player in the window, ad or not. Some came without the ad, so the ad\'s own cost per registration is this figure or more: a floor, not proof. The count of new registrations is shown beside it.' });
   }
 
+  // ---- Ads (9 Dec 2026, Tyler: "a simple report showing what we spent and what converted into sales"): ads-report.mjs. Not a section of rows:
+  // its own object, drawn by the page as the Ads card and the printable monthly page.
+  const adRows = store('meta/ads-campaign-daily'), adCamps = store('meta/campaigns');
+  const ads = adRows.length ? buildAds({ today, rows: adRows, camps: adCamps, goldenRing: G, conv: adsConv, crAsOf: cr.asOf, metaAsOf: me.ok ? me.asOf : '' }) : null;
+  if (!ads) notAvailable.push({ label: 'Ads report', why: 'Meta\u2019s campaign figures have not been pulled yet' });
+  howCounted.push({ label: 'Ads report: spend', note: 'Spend, times shown and link clicks: Meta, per campaign per day, read nightly (tools/ads-campaign-pull.mjs, Peak\u2019s two ad accounts), summed by Monday-to-Sunday week and calendar month. Cost per click = spend / link clicks. The budget is $500 a week from the week of 7 Dec (Tyler, 9 Dec); a month\u2019s is $500 \u00f7 7 a day from 7 Dec to the last full day. Recent days can still be restated by Meta.' });
+  howCounted.push({ label: 'Ads report: what joined', note: 'From CourtReserve for the same days (tools/impact.mjs --ads-windows): free-class first-timers (first-ever Learn to Play class that already happened), new accounts, new paid members (first-ever dues payment, or a prepaid annual) and what their first payment is worth a month (an annual counts as a twelfth; a part month can be lower). Said Facebook or Instagram = new accounts that named them under "How did you hear about us?".' });
+  howCounted.push({ label: 'Ads report: what it does not prove', note: 'These are people who joined in the same week, NOT people the ads brought: CourtReserve can\u2019t say who came from an ad ("How did you hear about us?" is blank on about 95% of accounts), so the Facebook or Instagram count is a floor. Golden Ring registrations are the public player count on pickleballtournaments.com (4 at launch, 25 Nov): every new player counts, ad or not.' });
+  // ---- Cancellations and costs (9 Dec 2026, Matthew: "Add those metrics to our peak numbers app"): Tyler's CourtReserve membership report
+  const cancellations = buildLeavers(leavers, today);
+  {
+    const xs = src('crleavers', cancellations ? cancellations.lastCancel : '', cancellations ? cancellations.exported : '');
+    xs.stale = false;
+    if (cancellations) {
+      howCounted.push({ label: 'Cancellations: who counts', note: 'Tyler\u2019s CourtReserve membership report of 9 Dec 2026, read by tools/cr-leavers-import.py with no names kept. A leaver is a paid monthly or annual plan cancelled for a real reason. Left out: staff housekeeping (admin changed, pre-purchased, test, complimentary, expired), plain "canceled by admin", "Auto Cancel", plan switches (upgrades, family plans), and Drop In, free, employee, corporate and sponsor plans. By the month the cancellation was entered.' });
+      howCounted.push({ label: 'Cancellations: reasons and time', note: 'Reasons are what staff typed, grouped by keyword in one pass: every reason count is approximate. Pausing = travel, injury and busy together. Days on the plan = plan start to the cancellation; a member who switched plans starts a new count. The report has no current members per plan, so these are volumes, not churn rates. A dated export: it updates when a newer one is dropped in data/. Method: cancellation-reasons-2026-12-09.md.' });
+    }
+    else notAvailable.push({ label: 'Cancellations (who leaves and why)', why: 'no CourtReserve membership report in data/ yet' });
+    howCounted.push({ label: 'Costs', note: 'The music licence is from the SESAC agreement Tyler sent on 9 Dec (music-licence-2026-12-09.md): $434 for 2026, due again on or before 1 Jan 2027 at $455.70 or more, renewal notice by about 2 Aug 2027.' });
+  }
+
   for (const [k, s] of Object.entries(sources)) {
+    if (k === 'crleavers') continue;
     if (k === 'crexport') {
       if (!s.ok) notAvailable.push({ label: 'Cancelled bookings', why: 'no CourtReserve Cancellations Report export yet: export it from CourtReserve and drop it in data/' });
       else if (s.asOf < addDays(yday, -EXPORT_OLD_DAYS)) notAvailable.push({ label: 'Cancelled bookings', why: `the last CourtReserve export was ${s.asOf}, so those numbers stop there; a newer export dropped in data/ brings them up to date` });
@@ -269,7 +293,7 @@ export function buildNumbers({ today, pulls = {}, store, goldenRing, series, ser
   }
   howCounted.unshift({ label: 'The windows', note: 'Last 7 days = the 7 days to each source\'s "as of" day; the change is against the 7 days before. The trend is 12 such weeks, oldest on the left. Members, followers and regulars are a count on the last day, not a sum. A dash means that source has no data for that window, never zero. Colorado time.' });
   howCounted.push({ label: 'Sponsors', note: 'Counted live from the Sponsors & Expo desk: calls (with voicemails), companies emailed (once each, however many emails), texts, and companies toured, sent a proposal and signed (once each; removed companies left out). Automatic emails are not counted.' });
-  return { v: 1, made: new Date().toISOString(), today, tz: 'America/Denver', sources, sections, notAvailable, howCounted };
+  return { v: 1, made: new Date().toISOString(), today, tz: 'America/Denver', sources, sections, ads, cancellations, costs: COSTS, notAvailable, howCounted };
 }
 
 /** refuses anything that looks like a person's details: an email address, a phone number, or a field that would carry a name or words */
@@ -295,7 +319,10 @@ if (import.meta.url === pathToFileURL(process.argv[1] || '').href) {
   const crDay = pulls.courtreserve ? addDays(pulls.courtreserve, -1) : addDays(today, -1);
   try { series = JSON.parse(execFileSync('node', [join(TOOLS, 'impact.mjs'), `--series-end=${crDay < addDays(today, -1) ? crDay : addDays(today, -1)}`, `--series-weeks=${WEEKS}`], { maxBuffer: 64 << 20, timeout: 600000 }).toString()); }
   catch (e) { seriesError = String(e.stderr || e.message).split('\n')[0].slice(0, 160); }
-  const N = buildNumbers({ today, pulls, store: readStore, goldenRing: readGoldenRing(), series, seriesError, cancels: readCancels() });
+  let adsConv = null;   // what the club did in each Monday-Sunday week and month (impact.mjs --ads-windows), for the Ads report
+  try { const W = adWindows(today); adsConv = JSON.parse(execFileSync('node', [join(TOOLS, 'impact.mjs'), '--ads-windows=' + [...W.weeks, ...W.months].map((w) => w.from + '..' + w.to).join(',')], { maxBuffer: 16 << 20, timeout: 600000 }).toString()); } catch (e) { console.error('numbers-export: club figures for the Ads report: ' + String(e.stderr || e.message).split('\n')[0].slice(0, 160)); }
+  let leavers = null; try { leavers = readGz(join(STORE, 'courtreserve-export', 'leavers.json.gz')); } catch (e) { /* no report dropped in yet */ }
+  const N = buildNumbers({ today, pulls, store: (sub) => { if (sub === 'meta/campaigns') { try { return readGz(join(STORE, 'meta', 'campaigns.json.gz')); } catch (e) { return []; } } return readStore(sub); }, goldenRing: readGoldenRing(), series, seriesError, cancels: readCancels(), adsConv, leavers });
   const bad = personalCheck(N); if (bad.length) { console.error('numbers-export: refused, personal details found: ' + bad.slice(0, 3).join('; ')); process.exit(1); }
   const payload = JSON.stringify(N);
   const said = `${N.sections.length} sections, ${N.sections.reduce((a, s) => a + s.rows.length, 0)} measures; as of: ` + Object.entries(N.sources).map(([k, s]) => `${k} ${s.ok ? s.asOf + (s.stale ? ' (stale)' : '') : 'not available'}`).join(', ');

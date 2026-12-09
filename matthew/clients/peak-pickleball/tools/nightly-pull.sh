@@ -29,6 +29,7 @@ cd "$TOOLS" || exit 1
 "$NODE" patch-pull.mjs >> "$RUNLOG" 2>&1; pa=$?
 # Facebook / Instagram / Meta ads (meta-pull.mjs, GET only). A failure here never stops the other pulls or the exit code: it is logged as meta=fail.
 "$NODE" meta-pull.mjs >> "$RUNLOG" 2>&1; me=$?
+"$NODE" ads-campaign-pull.mjs >> "$RUNLOG" 2>&1 || echo "ads campaign pull failed" >> "$RUNLOG"   # 9 Dec: per-campaign day rows for the Ads report (never stops the pull)
 # Google Business Profile (gbp-pull.mjs: fetched on the server, stored here). Same rule as Meta: logged as gbp=fail, never stops the run.
 "$NODE" gbp-pull.mjs >> "$RUNLOG" 2>&1; gb=$?
 # Peak's QR codes (qr-pull.mjs: QRCG by Bitly, GET only, key in ~/.ssh/peak-qr-key.txt; 5 Dec 2026). Same rule: logged as qr=fail, never stops the run.
@@ -46,6 +47,7 @@ if [ $cr -eq 0 ] && [ $pa -eq 0 ]; then "$NODE" impact.mjs --quiet >> "$RUNLOG" 
 # Cancelled bookings (cr-cancels-import.py, 5 Dec 2026): the newest CourtReserve Cancellations Report export dropped in data/ by hand, kept
 # without names for the numbers below (nothing to do when it is already in). Logged only, never stops the run.
 python3 -I cr-cancels-import.py >> "$RUNLOG" 2>&1 || echo "cancellations import failed" >> "$RUNLOG"
+python3 -I cr-leavers-import.py >> "$RUNLOG" 2>&1 || echo "leavers import failed" >> "$RUNLOG"   # 9 Dec: Tyler's membership report, when a new one is in data/
 nu=ok; PEAK_PULL_TONIGHT="day=$DAY courtreserve=$cr patch=$pa meta=$me gbp=$gb qr=$qr" "$NODE" numbers-export.mjs >> "$RUNLOG" 2>&1 || nu="fail($?)"
 
 secs=$(( $(date +%s) - start ))
