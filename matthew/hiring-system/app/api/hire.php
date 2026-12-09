@@ -169,7 +169,7 @@ function handle(string $action, bool $isPost, array $b): array {
         if (!isset($S[$n])) fail('No such sample.', 404);
         header('Content-Type: ' . ($S[$n][0] === 'message/rfc822' ? 'text/plain; charset=utf-8' : $S[$n][0])); header('Content-Disposition: attachment; filename="' . $n . '"'); echo $S[$n][1]; exit;
     }
-    if (in_array($action, ['list', 'hubnext', 'hubstats', 'calendar', 'next'], true)) sweep();
+    if (in_array($action, ['list', 'hubnext', 'hubstats', 'calendar', 'next', 'calltiles'], true)) sweep();
     if ($action === 'signout') { if ($DM) { demoSessionDrop($tokRaw); setMode('real'); } q('DELETE FROM sessions WHERE tok = ?', [$tokH]); sesCookie('', 1); return []; }
     if ($action === 'me') {
         $locs = []; foreach (myRoles($me) as $lid => $roles) { $l = loc($lid); $locs[] = ['id' => $lid, 'name' => $l['name'], 'slug' => $l['slug'], 'roles' => $roles]; }
@@ -213,12 +213,14 @@ function handle(string $action, bool $isPost, array $b): array {
             $days = min(array_map(fn($l) => max(1, (int) locSettings(loc($l))['stagnantDays']), $ids));
             $w[] = "status IN ('new','processed','contacting','react','booked','showed','noshow') AND updated <= ?"; $a[] = $now - $days * 86400; }
         elseif (isset(STATUSES[$st])) { $w[] = 'status = ?'; $a[] = $st; }
+        elseif (str_starts_with($st, 'c:') && isset(CALL_TILES[substr($st, 2)])) {   /* 9 Dec: Cai's Call Hub tiles (New / Open, No answer, LM1-3, On hold, Came off hold) */
+            $k = substr($st, 2); $w[] = 'id IN (' . inList(array_keys(array_filter(callStates($ids), fn($v) => $v === $k))) . ')'; }
         else $w[] = "status <> 'removed'";
         foreach (['source', 'job', 'owner'] as $k) if (($b[$k] ?? '') !== '') { $w[] = "$k = ?"; $a[] = (string) $b[$k]; }
         if ((int) ($b['minRating'] ?? 0) > 0) { $w[] = 'rating >= ?'; $a[] = min(5, (int) $b['minRating']); }
         if (($b['ids'] ?? '') !== '') { $w = ['loc_id IN (' . inList($ids) . ')', 'id IN (' . inList(array_map('intval', explode(',', (string) $b['ids']))) . ')']; $a = []; }
         $qq = trim((string) ($b['q'] ?? ''));
-        if ($qq !== '') { $w[] = '(name LIKE ? OR email LIKE ? OR phone LIKE ?)'; $like = '%' . str_replace(['%', '_'], '', $qq) . '%'; $d = preg_replace('/\D/', '', $qq); array_push($a, $like, $like, $d !== '' ? '%' . $d . '%' : $like); }
+        if ($qq !== '') { [$qw, $qa] = searchWhere($qq); $w[] = $qw; array_push($a, ...$qa); }
         $order = ($b['sort'] ?? '') === 'rating' ? 'rating IS NULL, rating DESC, applied_at DESC' : (($b['sort'] ?? '') === 'idle' ? 'updated ASC' : 'applied_at DESC');
         $rows = all('SELECT id, loc_id, name, phone, email, job, source, source_detail, status, round_id, owner, next_at, tries, applied_at, removed_reason, rating, qnote, hold_until, updated, vetted_by FROM applicants WHERE ' . implode(' AND ', $w) . ' ORDER BY ' . $order . ' LIMIT 500', $a);
         /* 9 Dec 2026: where each one is in the call-list sequence (step and day) */
@@ -235,11 +237,23 @@ function handle(string $action, bool $isPost, array $b): array {
         header('Content-Type: ' . $f['mime'] . ($f['mime'] === 'text/plain' ? '; charset=utf-8' : '')); header('Content-Disposition: ' . ($inline ? 'inline' : 'attachment') . '; filename="' . preg_replace('/[^A-Za-z0-9._ -]/', '_', $f['name']) . '"');
         header('Content-Length: ' . filesize($p)); readfile($p); exit;
     }
-    if ($action === 'next') {   /* processing: the oldest New first */
+    if ($action === 'next') {   /* processing: the newest New first (Cai, 9 Dec; order=old for the oldest first), with a search */
         $ids = scope($me, $L, 'work'); $skip = array_map('intval', array_filter(explode(',', (string) ($b['skip'] ?? ''))));
-        $a = one("SELECT * FROM applicants WHERE loc_id IN (" . inList($ids) . ") AND status = 'new'" . ($skip ? ' AND id NOT IN (' . inList($skip) . ')' : '') . ' ORDER BY applied_at, id LIMIT 1');
-        return ['a' => $a ? detail($a, $me) : null, 'left' => (int) val("SELECT COUNT(*) FROM applicants WHERE loc_id IN (" . inList($ids) . ") AND status = 'new'")];
+        $ord = ($b['order'] ?? '') === 'old' ? 'applied_at, id' : 'applied_at DESC, id DESC';
+        $w = ['loc_id IN (' . inList($ids) . ')', "status = 'new'"]; $wa = []; $qq = trim((string) ($b['q'] ?? ''));
+        if ($qq !== '') { [$qw, $qa] = searchWhere($qq); $w[] = $qw; $wa = $qa; }
+        $pick = (int) ($b['id'] ?? 0);
+        $a = $pick ? one('SELECT * FROM applicants WHERE id = ? AND ' . implode(' AND ', $w), [$pick, ...$wa]) : null;
+        $a ??= one('SELECT * FROM applicants WHERE ' . implode(' AND ', $w) . ($skip ? ' AND id NOT IN (' . inList($skip) . ')' : '') . " ORDER BY $ord LIMIT 1", $wa);
+        $out = ['a' => $a ? detail($a, $me) : null, 'left' => (int) val("SELECT COUNT(*) FROM applicants WHERE loc_id IN (" . inList($ids) . ") AND status = 'new'")];
+        if ($qq !== '') {   /* the matches among the new ones, and anyone else on the desk who matches (already processed or removed) */
+            $out['matches'] = all('SELECT id, name, phone, email, job, source, city, applied_at FROM applicants WHERE ' . implode(' AND ', $w) . " ORDER BY $ord LIMIT 50", $wa);
+            $out['matchN'] = (int) val('SELECT COUNT(*) FROM applicants WHERE ' . implode(' AND ', $w), $wa);
+            $out['others'] = all('SELECT id, name, phone, email, job, status, applied_at FROM applicants WHERE loc_id IN (' . inList(scope($me, $L)) . ") AND status <> 'new' AND $qw ORDER BY applied_at DESC LIMIT 20", $qa);
+        }
+        return $out;
     }
+    if ($action === 'calltiles') { return ['tiles' => callTiles(scope($me, $L)), 'names' => CALL_TILES]; }
     if ($action === 'hubnext') { $ids = scope($me, $L, 'work'); $n = hubQueue($ids, array_map('intval', array_filter(explode(',', (string) ($b['skip'] ?? ''))))); return ['a' => $n['first'] ? detail(app($n['first']), $me) : null, 'why' => $n['why'], 'waiting' => $n['count']]; }
     if ($action === 'hubstats') { $ids = scope($me, $L, 'work'); return ['stats' => hubStats($ids, ($b['mine'] ?? '') === '1' ? $ME : '')]; }
     if ($action === 'slots') {
@@ -660,6 +674,11 @@ function handle(string $action, bool $isPost, array $b): array {
 
 /* everything the screens show about one applicant (7 Dec, Matthew for Cai: no AI in the screens in phase 1; the resume read's AI part stays
    behind its OFF setting on the server and is not sent to the page) */
+/* the search box (People list, Call Hub list, Process): name, email, phone (by its digits), job, source, ad / detail, city, ZIP */
+function searchWhere(string $qq): array {
+    $like = '%' . str_replace(['%', '_'], '', $qq) . '%'; $d = preg_replace('/\D/', '', $qq);
+    return ['(name LIKE ? OR email LIKE ? OR phone LIKE ? OR job LIKE ? OR source LIKE ? OR source_detail LIKE ? OR city LIKE ? OR zip LIKE ?)', [$like, $like, $d !== '' ? '%' . $d . '%' : $like, $like, $like, $like, $like, $like]];
+}
 function detail(array $a, array $me): array {
     $l = loc((int) $a['loc_id']); $s = locSettings($l); $x = extra($a);
     $miles = $a['zip'] !== '' && $s['zip'] !== '' ? zipMiles($a['zip'], $s['zip']) : null;

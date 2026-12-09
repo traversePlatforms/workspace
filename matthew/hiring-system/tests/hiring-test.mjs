@@ -266,8 +266,9 @@ ok((await cl.post('csvpreview', { loc: L1, csv })).status === 403, 'import is fo
 
 section('processing');
 const n1 = await cl.get('next', { loc: L1 });
-const allNew = (await cl.get('list', { loc: L1, status: 'new' })).rows.sort((x, y) => x.applied_at - y.applied_at || x.id - y.id);
-ok(n1.a && n1.a.id === allNew[0].id && n1.left === allNew.length, 'next: the oldest New first');
+const allNew = (await cl.get('list', { loc: L1, status: 'new' })).rows.sort((x, y) => y.applied_at - x.applied_at || y.id - x.id);
+ok(n1.a && n1.a.id === allNew[0].id && n1.left === allNew.length, 'next: the newest New first (Cai, 9 Dec)');
+ok((await cl.get('next', { loc: L1, order: 'old' })).a.id === allNew[allNew.length - 1].id, 'next: Oldest first is still a choice');
 const sk = await cl.get('next', { loc: L1, skip: n1.a.id });
 ok(sk.a && sk.a.id !== n1.a.id, 'skip for now');
 /* the merged "keep both" pair shows on processing; resolve one by Skip */
@@ -923,6 +924,60 @@ section('Cai\'s texts (9 Dec) and the round questionnaire (9 Dec)');
   ok(sql('SELECT status FROM outbox').every((m) => /^held|^cancelled|^sent/.test(m.status) && !/^sent/.test(m.status)), 'nothing was sent: every message is held');
 }
 
+section('Cai, 9 Dec (round 4): Process newest first with a search; Call Hub status tiles; People merged into the Call Hub');
+{
+  const LT = (await own.post('loccreate', { name: 'Test Tiles', tz: 'America/Denver' })).id, NOWS = Math.floor(Date.now() / 1000), DAY = 86400;
+  const mk = (name, status, at, f = {}) => { sql('INSERT INTO applicants (loc_id, name, phone, email, job, source, source_detail, city, zip, applied_at, status, processed_at, extra, created, updated, react_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+    LT, name, f.phone || '', f.email || '', f.job || 'Sales representative', f.source || 'Indeed', '', f.city || '', f.zip || '', at, status, status === 'new' ? null : at, '{}', at, at, f.react ?? null); return Number(sql('SELECT MAX(id) AS id FROM applicants')[0].id); };
+  const mkCall = (app, at, o) => sql('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', app, LT, at, 'Test Caller', o, '');
+  const mkHist = (app, at, kind, data) => sql('INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?,?,?,?,?,?)', app, LT, at, 'Test', kind, JSON.stringify(data));
+  /* Process: newest first, Oldest first, the search */
+  const n1 = mk('Test Tile Newold', 'new', NOWS - 5 * DAY, { email: 'old.one@example.com', city: 'Littleton', zip: '80120' });
+  const n2 = mk('Test Tile Newmid', 'new', NOWS - 3 * DAY, { phone: '+13035550177', job: 'Team lead', source: 'Facebook ads' });
+  const n3 = mk('Test Tile Newest', 'new', NOWS - 1 * DAY, { city: 'Aurora', zip: '80012' });
+  const nA = await own.get('next', { loc: LT }), nO = await own.get('next', { loc: LT, order: 'old' });
+  ok(nA.a.id === n3 && nA.left === 3 && nO.a.id === n1, 'Process: newest first by default; Oldest first still works');
+  const sE = await own.get('next', { loc: LT, q: 'old.one@' }), sP = await own.get('next', { loc: LT, q: '303-555-0177' }), sC = await own.get('next', { loc: LT, q: 'aurora' }), sZ = await own.get('next', { loc: LT, q: '80120' }), sJ = await own.get('next', { loc: LT, q: 'team lead' });
+  ok(sE.a.id === n1 && sE.matchN === 1 && sP.a.id === n2 && sC.a.id === n3 && sZ.a.id === n1 && sJ.a.id === n2 && sJ.matches.length === 1, 'Process search: by email, phone (any format), city, ZIP and job');
+  const sAll = await own.get('next', { loc: LT, q: 'Test Tile New' }); ok(sAll.matchN === 3 && sAll.matches.map((x) => x.id).join() === [n3, n2, n1].join() && sAll.a.id === n3, 'Process search: every match listed, newest first');
+  ok((await own.get('next', { loc: LT, q: 'Test Tile New', id: n2 })).a.id === n2, 'Process search: tapping a match opens that one');
+  ok((await own.get('next', { loc: LT, q: 'nobody-matches-this' })).a === null && (await own.get('next', { loc: LT })).left === 3, 'Process search: no match shows none (the queue is untouched)');
+  /* the Call Hub tiles */
+  const o1 = mk('Test Tile Open', 'processed', NOWS - 2 * DAY);
+  const o2 = mk('Test Tile Callback', 'contacting', NOWS - 4 * DAY); mkCall(o2, NOWS - 3 * DAY, 'callback');
+  const t1 = mk('Test Tile Noanswer', 'contacting', NOWS - 4 * DAY); mkCall(t1, NOWS - 3 * DAY, 'lm1'); mkCall(t1, NOWS - 2 * DAY, 'noanswer');
+  const t2 = mk('Test Tile Lm1', 'contacting', NOWS - 4 * DAY); mkCall(t2, NOWS - 3 * DAY, 'lm1');
+  const t3 = mk('Test Tile Lm2', 'contacting', NOWS - 4 * DAY); mkCall(t3, NOWS - 3 * DAY, 'lm1'); mkCall(t3, NOWS - 2 * DAY, 'lm2');
+  const t4 = mk('Test Tile Lm3', 'contacting', NOWS - 4 * DAY, { phone: '+13035550178' });
+  const t5 = mk('Test Tile Hold', 'hold', NOWS - 9 * DAY); mkCall(t5, NOWS - 8 * DAY, 'lm2');
+  const t6 = mk('Test Tile Offhold', 'hold', NOWS - 9 * DAY); mkCall(t6, NOWS - 8 * DAY, 'lm3');
+  const t7 = mk('Test Tile Reactfromhold', 'react', NOWS - 99 * DAY, { react: NOWS - DAY }); mkCall(t7, NOWS - 95 * DAY, 'lm3'); mkHist(t7, NOWS - DAY, 'reactivated', { from: 'On hold', why: 'test' });
+  const t8 = mk('Test Tile Reactfromremoved', 'react', NOWS - 99 * DAY, { react: NOWS - DAY }); mkCall(t8, NOWS - 95 * DAY, 'noanswer'); mkHist(t8, NOWS - DAY, 'reactivated', { from: 'Removed: No response', why: 'test' });
+  mk('Test Tile Removed', 'removed', NOWS - 9 * DAY); mk('Test Tile Booked', 'booked', NOWS - 9 * DAY);
+  await own.post('call', { id: t4, outcome: 'lm3' });
+  ok((await own.post('unhold', { id: t6 })).a.status === 'contacting', 'setup: Take off hold');
+  const tl = await own.get('calltiles', { loc: LT });
+  ok(JSON.stringify(tl.tiles) === JSON.stringify({ open: 3, noanswer: 1, lm1: 1, lm2: 1, lm3: 1, hold: 1, offhold: 2 }), 'tiles: New / Open, No answer, LM1, LM2, LM3, On hold, Came off hold counted from the calls and history', JSON.stringify(tl.tiles));
+  ok(tl.names.open === 'New / Open' && tl.names.offhold === 'Came off hold' && tl.names.lm3 === 'LM3', 'tile names in plain words');
+  const ids = async (k) => (await own.get('list', { loc: LT, status: 'c:' + k })).rows.map((x) => x.id).sort((a, b) => a - b).join();
+  const want = { open: [o1, o2, t8], noanswer: [t1], lm1: [t2], lm2: [t3], lm3: [t4], hold: [t5], offhold: [t6, t7] };
+  let allOk = true; for (const [k, v] of Object.entries(want)) if ((await ids(k)) !== v.sort((a, b) => a - b).join()) { allOk = false; ok(false, 'tile list ' + k, await ids(k)); }
+  ok(allOk, 'tapping a tile lists exactly those people (the last call wins; a call back stays Open; reactivated from Removed is Open, from On hold is Came off hold)');
+  ok(!(await ids('open')).split(',').includes(String(n1)), 'new applicants not yet processed are under Process, not in New / Open');
+  await own.post('call', { id: t6, outcome: 'noanswer' });
+  const tl2 = (await own.get('calltiles', { loc: LT })).tiles; ok(tl2.offhold === 1 && tl2.noanswer === 2, 'calling someone who came off hold moves them to their new tile', JSON.stringify(tl2));
+  ok((await own.get('list', { loc: LT, status: 'c:lm2', q: 'Lm2' })).rows.length === 1 && (await own.get('list', { loc: LT, status: 'c:lm2', q: 'Lm1' })).rows.length === 0, 'a tile combines with the search');
+  ok((await own.get('list', { loc: LT, status: 'c:made-up' })).rows.every((x) => x.status !== 'removed'), 'an unknown tile falls back to everyone but removed');
+  ok((await own.get('list', { loc: LT, q: 'Aurora' })).rows.map((x) => x.id).join() === String(n3) && (await own.get('list', { loc: LT, q: '80120' })).rows.length === 1, 'the list search also finds city and ZIP');
+  ok((await iv.get('calltiles', { loc: L1 })).tiles && (await iv.get('list', { loc: L1, status: 'c:open' })).rows, 'an interviewer sees the tiles and the list (what People showed them)');
+  ok((await iv.get('calltiles', { loc: LT })).status === 403, 'only for locations you are on');
+  /* the merged tab, in the page */
+  const pg = readFileSync(join(APP, 'index.html'), 'utf8');
+  ok(!/\['people', 'People'\]/.test(pg) && !/viewPeople/.test(pg) && /S\.view === 'people'\) S\.view = 'hub'/.test(pg) && /hv === 'people' \? 'hub'/.test(pg), 'People is no longer its own tab; old #people links land on the Call Hub');
+  ok(/'New \/ Open'/.test(pg) && /'Came off hold'/.test(pg) && /data-cl="">Everyone</.test(pg) && /api\('calltiles'/.test(pg) && /listPanel\(\$\('#lst'\), \{ status: 'c:'/.test(pg), 'the Call Hub has the status tiles, Everyone, and tapping filters the list');
+  ok(/id="psearch"/.test(pg) && /Newest first<\/option><option value="old"/.test(pg) && /id="stats"/.test(pg.slice(pg.indexOf('async function viewProcess'), pg.indexOf('async function procBody'))), 'Process has the search, Newest/Oldest first, and the Today tiles');
+}
+
 section('export');
 const ex = await own.raw('export', { loc: L1 }); const zb = Buffer.from(await ex.arrayBuffer());
 writeFileSync(join(D, 'export.zip'), zb); const zl = execFileSync('unzip', ['-l', join(D, 'export.zip')]).toString();
@@ -963,6 +1018,8 @@ section('demo mode (the Demo switch, a separate made-up store)');
   ok(all0 >= 200 && all0 <= 300, 'demo holds about 250 made-up applicants', String(all0));
   const cover = {}; for (const st of Object.keys(dm.statuses)) cover[st] = (await dA.get('list', { loc: 'all', status: st })).rows.length;
   ok(Object.values(cover).every((n) => n > 0), 'every status has people in demo', JSON.stringify(cover));
+  { const dt = (await dA.get('calltiles', { loc: DL1 })).tiles; ok(Object.values(dt).length === 7 && Object.values(dt).every((n) => n > 0), 'demo: every Call Hub tile has people (New / Open, No answer, LM1-3, On hold, Came off hold)', JSON.stringify(dt));
+    const dl3 = (await dA.get('list', { loc: DL1, status: 'c:lm3' })).rows; ok(dl3.length === dt.lm3 && (await dA.get('next', { loc: DL1, q: dl3[0].name.split(' ')[1] })).others.some((x) => x.id === dl3[0].id), 'demo: a tile lists its people; the Process search finds them on the desk', String(dl3.length)); }
   const team = (await dA.get('team', { loc: DL1 })).people;
   ok(team.length >= 10 && team.filter((p) => p.roles.includes('caller')).length >= 4 && team.filter((p) => p.roles.includes('admin')).length >= 2 && team.filter((p) => p.roles.includes('interviewer')).length >= 3 && team.every((p) => p.owner || /@example\.net$/.test(p.email)), 'invented staff: 2 admins, 4 callers, 3 interviewers (example.net)', JSON.stringify(team.map((p) => p.roles.join('+'))));
   /* 9 Dec: Cai's texts and the questionnaire are in demo too */

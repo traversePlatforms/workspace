@@ -25,7 +25,8 @@ header button{color:var(--ink)}header nav button{color:#cfe0f0}header .sp{flex:1
 main{padding:14px;max-width:1500px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 .grid2{display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1.2fr);gap:14px}
-.hub{display:grid;grid-template-columns:220px minmax(320px,1fr) minmax(300px,420px);gap:14px;align-items:start}
+.hub{display:grid;grid-template-columns:220px minmax(320px,1fr) minmax(300px,420px);gap:14px;align-items:start}.hub.nowork{grid-template-columns:220px minmax(0,1fr)}.hub.nowork .list .c4,.hub.nowork .list .c5{display:table-cell}.hub.nowork .list .js2{display:none}
+.stat.on{outline:2px solid var(--focus);background:var(--chip)}.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.ptiles .stat{margin:0}.inset{margin-top:10px}tr.on td{font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .mute{color:var(--mute)}.small{font-size:13px}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 6px}
 .chip{display:inline-block;background:var(--chip);border-radius:20px;padding:1px 9px;font-size:12.5px}
@@ -66,7 +67,7 @@ header.demo{background:#4a3500}.demoband{flex:1 0 100%;order:-1;margin:-8px -14p
 .demoband button{color:#3a2a00;background:#fff6d1;border-color:#c99a00;min-height:30px;padding:3px 10px;font-size:13px}
 body.demo .drawer::before,body.demo .modal>.card::before{content:"Demo: made-up data. Nothing here is real.";display:block;background:#ffd54a;color:#3a2a00;font-weight:600;font-size:13.5px;padding:5px 12px;margin:-14px -14px 10px;border-bottom:2px solid #c99a00}
 body.demo .modal>.card{overflow:hidden}
-@media (max-width:1000px){.hub{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.hub .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{margin:0}}
+@media (max-width:1000px){.hub,.hub.nowork{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.hub .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{margin:0}}
 @media (max-width:560px){.stars button{font-size:24px;min-height:34px;padding:0 3px}.list td,.list th{padding:5px 4px}header{position:static}main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
 </style>
 </head>
@@ -114,8 +115,10 @@ async function boot() {
   try { S.me = await api('me'); } catch { return renderSignin(); }
   S.locs = S.me.locations; if (!S.locs.length) { app().innerHTML = '<main><div class="card">Your sign-in has no location yet. Ask an admin to add you to one.</div></main>'; return; }
   const LK = locKey(), saved = +localStorage.getItem(LK); S.L = S.locs.find((l) => l.id === saved) ? saved : (localStorage.getItem(LK) === 'all' && S.locs.length > 1 ? null : S.locs[0].id);
+  const hv = location.hash.slice(1); if (hv) S.view = hv === 'people' ? 'hub' : hv;
   await loadLoc(); shell(); jvMount();
 }
+window.addEventListener('hashchange', () => { const hv = location.hash.slice(1); if (!S.me || !S.loc || !hv || hv === S.view) return; S.view = hv === 'people' ? 'hub' : hv; shell(); });
 /* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the blue chat button for every sign-in. Your own
    conversations; the owner sees everyone's. For everyone but the owner it answers questions and passes any change to Matthew (api/hire.php jv*). */
 let jvOn = false;
@@ -135,10 +138,13 @@ async function demoReset() {
 }
 async function loadLoc() { const id = S.L ?? S.locs[0].id; S.loc = (await api('loc', { loc: id })).loc; S.tz = S.loc.settings.tz; }
 function shell() {
-  const tabs = [['process', 'Process'], ['resumes', 'Resumes'], ['hub', 'Call Hub'], ['calendar', 'Calendar'], ['people', 'People'], ['hired', 'Brought on board'], ['reports', 'Reports'], ['admin', 'Admin']]
-    .filter(([k]) => (k === 'admin' || k === 'reports') ? (S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin'))) : isAdmin()) : (k === 'process' || k === 'hub' || k === 'resumes') ? (S.L === null ? true : canWork()) : true)
+  /* 9 Dec 2026 (Cai): People is part of the Call Hub now (one tab); old #people links land there */
+  if (S.view === 'people') S.view = 'hub';
+  const tabs = [['process', 'Process'], ['resumes', 'Resumes'], ['hub', 'Call Hub'], ['calendar', 'Calendar'], ['hired', 'Brought on board'], ['reports', 'Reports'], ['admin', 'Admin']]
+    .filter(([k]) => (k === 'admin' || k === 'reports') ? (S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin'))) : isAdmin()) : (k === 'process' || k === 'resumes') ? (S.L === null ? true : canWork()) : true)
     .filter(([k]) => !(k === 'admin' && S.L === null));
   if (!tabs.find(([k]) => k === S.view)) S.view = tabs[0][0];
+  if (location.hash.slice(1) !== S.view) history.replaceState(null, '', '#' + S.view);
   const D = S.me.demo; document.body.classList.toggle('demo', !!D);
   app().innerHTML = `<header class="${D ? 'demo' : ''}">${D ? `<div class="demoband" role="note" id="demoband">${h(S.me.band)}${S.me.canReset ? '<button id="demoreset">Reset demo</button>' : ''}</div>` : ''}<b>Hiring desk</b><select id="locsel" aria-label="Location">${S.locs.length > 1 ? `<option value="all" ${S.L === null ? 'selected' : ''}>All locations</option>` : ''}${S.locs.map((l) => `<option value="${l.id}" ${l.id === S.L ? 'selected' : ''}>${h(l.name)}</option>`).join('')}</select>
   <nav>${tabs.map(([k, n]) => `<button data-v="${k}" class="${k === S.view ? 'on' : ''}">${n}</button>`).join('')}</nav><span class="sp"></span>
@@ -150,7 +156,7 @@ function shell() {
   $('#so').onclick = async () => { await tryDo(() => post('signout', {})); location.reload(); };
   if ($('#addbtn')) $('#addbtn').onclick = addModal;
   $('#feedbtn').onclick = feedModal; $('#alertbtn').onclick = alertsModal; alertsPoll();
-  ({ process: viewProcess, resumes: viewResumes, hub: viewHub, calendar: viewCalendar, people: viewPeople, hired: viewHired, reports: viewReports, admin: viewAdmin })[S.view]();
+  ({ process: viewProcess, resumes: viewResumes, hub: viewHub, calendar: viewCalendar, hired: viewHired, reports: viewReports, admin: viewAdmin })[S.view]();
 }
 const main = () => $('#main');
 function needLoc(what) { if (S.L !== null) return false; main().innerHTML = `<div class="card">Pick one location at the top for ${h(what)}.</div>`; return true; }
@@ -234,24 +240,44 @@ function removeControl(a) {
 async function locFor(a) { if (S.loc.id !== a.loc_id) S.loc = (await api('loc', { loc: a.loc_id })).loc; return S.loc; }
 
 /* ---- Process ---- */
+/* 9 Dec 2026 (Cai): newest first (Oldest first still a choice), a search box that filters as you type, and the "Today" tiles that were on the Call Hub */
 async function viewProcess() {
-  const r = await tryDo(() => api('next', { loc: locParam(), skip: S.skip.join(',') })); if (!r) return;
-  const a = r.a;
-  if (!a) { main().innerHTML = `<div class="card"><h2>Process</h2><p>Nothing new to process${S.skip.length ? ' (some were skipped: <button class="s" id="unskip">show them again</button>)' : ''}.</p></div>`; if ($('#unskip')) $('#unskip').onclick = () => { S.skip = []; viewProcess(); }; return; }
+  S.porder = S.porder || localStorage.getItem('hire.porder') || 'new'; S.pq = S.pq || ''; S.hubMine = S.hubMine ?? false;
+  main().innerHTML = `<div class="card ptop"><div class="row" style="gap:8px"><input id="psearch" type="search" placeholder="Search: name, phone, email, job, source, city, ZIP" value="${h(S.pq)}" style="flex:1;min-width:220px" aria-label="Search applicants">
+  <select id="porder" style="width:auto" aria-label="Order"><option value="new" ${S.porder === 'new' ? 'selected' : ''}>Newest first</option><option value="old" ${S.porder === 'old' ? 'selected' : ''}>Oldest first</option></select></div>
+  <div class="row small" style="margin:10px 0 6px"><b>Today</b><label class="row" style="margin:0"><input type="checkbox" id="mine" ${S.hubMine ? 'checked' : ''}> just mine</label><span class="mute">Tap a tile to see who.</span></div><div class="stats ptiles" id="stats"></div><div id="pstatl"></div></div>
+  <div id="psr"></div><div id="pbody">Loading…</div>`;
+  let tmo; $('#psearch').oninput = () => { clearTimeout(tmo); tmo = setTimeout(() => { S.pq = $('#psearch').value.trim(); S.ppick = 0; procBody(); }, 250); };
+  $('#porder').onchange = (e) => { S.porder = e.target.value; localStorage.setItem('hire.porder', S.porder); S.ppick = 0; procBody(); };
+  $('#mine').onchange = (e) => { S.hubMine = e.target.checked; hubStatsLoad(); };
+  hubStatsLoad(); procBody();
+}
+async function procBody() {
+  const r = await tryDo(() => api('next', { loc: locParam(), skip: S.skip.join(','), order: S.porder, q: S.pq, id: S.ppick || '' })); if (!r || !$('#pbody')) return;
+  const a = r.a, sr = $('#psr');
+  sr.innerHTML = S.pq ? `<div class="card"><div class="small"><b>${r.matchN} new applicant${r.matchN === 1 ? '' : 's'}</b> match "${h(S.pq)}"${r.matchN ? ' (tap one to process it)' : ''}</div>
+    ${r.matches.length ? `<div class="list"><table>${r.matches.map((x) => `<tr class="click${a && a.id === x.id ? ' on' : ''}" data-pp="${x.id}"><td>${h(x.name || '(no name)')}</td><td class="small mute">${h(fmtPh(x.phone))}</td><td class="small mute">${h(x.email)}</td><td class="small mute">${h(x.job)}${x.source ? ' · ' + h(x.source) : ''}</td><td class="small mute">applied ${fmtD(x.applied_at)}</td></tr>`).join('')}</table></div>` : ''}
+    ${r.others.length ? `<div class="small" style="margin-top:8px"><b>Also on the desk</b> <span class="mute">(already processed or removed; tap to open)</span></div><div class="list"><table>${r.others.map((x) => `<tr class="click" data-po="${x.id}"><td>${h(x.name || '(no name)')}</td><td class="small mute">${h(fmtPh(x.phone))}</td><td>${chip(x.status)}</td><td class="small mute">applied ${fmtD(x.applied_at)}</td></tr>`).join('')}</table></div>` : ''}
+    <div class="row" style="margin-top:6px"><button class="s" id="pclr">Clear the search</button></div></div>` : '';
+  $$('[data-pp]', sr).forEach((tr) => (tr.onclick = () => { S.ppick = +tr.dataset.pp; procBody(); }));
+  $$('[data-po]', sr).forEach((tr) => (tr.onclick = () => openApp(+tr.dataset.po)));
+  if ($('#pclr')) $('#pclr').onclick = () => { S.pq = ''; S.ppick = 0; $('#psearch').value = ''; procBody(); };
+  const body = $('#pbody');
+  if (!a) { body.innerHTML = `<div class="card"><h2>Process</h2><p>${S.pq ? 'No new applicant matches the search.' : 'Nothing new to process'}${S.skip.length ? ' (some were skipped: <button class="s" id="unskip">show them again</button>)' : ''}.</p></div>`; if ($('#unskip')) $('#unskip').onclick = () => { S.skip = []; procBody(); }; return; }
   await locFor(a);
-  main().innerHTML = `<div class="grid2"><div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Process <span class="mute small">${r.left} new · oldest first</span></h2><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
+  body.innerHTML = `<div class="grid2"><div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Process <span class="mute small">${r.left} new · ${S.porder === 'old' ? 'oldest' : 'newest'} first</span></h2><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
   ${dupBox(a)}${appFieldsForm(a)}<label>Notes</label><textarea id="fnotes">${h(a.notes)}</textarea>${readBox(a)}<label>Rating and quick note</label>${rateBox(a)}
   <div class="row" style="margin-top:12px"><button class="p" id="save">Save (Enter)</button><button id="book">Book now</button><button id="skipb">Skip for now</button>${removeControl(a)}</div>
   <p class="small mute">Save moves them to the call list. Enter saves and opens the next.</p><h3>History</h3>${histHtml(a)}</div><div>${resumePane(a)}</div></div>`;
-  const reload = () => viewProcess();
- wireDup(main(), a, reload); wirePick(main(), a, reload); wireRate(main());
-  const save = () => tryDo(async () => { await post('process', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); toast('Saved to the call list.'); viewProcess(); });
+  const reload = () => { S.ppick = 0; procBody(); hubStatsLoad(); };
+  wireDup(body, a, reload); wirePick(body, a, () => procBody()); wireRate(body);
+  const save = () => tryDo(async () => { await post('process', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); toast('Saved to the call list.'); reload(); });
   $('#save').onclick = save;
-  $('#skipb').onclick = () => { S.skip.push(a.id); viewProcess(); };
-  $('#book').onclick = () => tryDo(async () => { await post('edit', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); bookPanel(a, null, () => viewProcess()); });
+  $('#skipb').onclick = () => { S.skip.push(a.id); S.ppick = 0; procBody(); };
+  $('#book').onclick = () => tryDo(async () => { await post('edit', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); bookPanel(a, null, reload); });
   $('#rmgo').onclick = () => removeGo(a, reload);
-  main().onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') { e.preventDefault(); save(); } };
-  $('#fname').focus();
+  body.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') { e.preventDefault(); save(); } };
+  if (document.activeElement?.id !== 'psearch' && document.activeElement?.id !== 'porder') $('#fname').focus();
 }
 function removeGo(a, after) { const r = $('#rmreason').value; if (!r) return toast('Pick a reason first.'); tryDo(async () => { await post('remove', { id: a.id, reason: r }); toast('Removed: ' + r); after(); }); }
 
@@ -368,17 +394,31 @@ function rqTopWire(b, r, rows) {
 
 /* ---- Call Hub ---- */
 const STATN = [['calls', 'Calls'], ['connected', 'Connected'], ['messages', 'Left message'], ['booked', 'Booked'], ['confirmed', 'Confirmed'], ['showed', 'Showed'], ['noshow', 'No-show'], ['hired', 'Brought on board']];
+/* 9 Dec 2026 (Cai): the left tiles are where each person on the call list stands; tapping one filters the list. The "Today" numbers
+   moved to Process. People is merged in here: the list keeps every People filter, and "Everyone" shows what People showed. */
+const CTILES = [['open', 'New / Open', 'On the call list and not called yet (or the last call was a call back or a booking link)'], ['noanswer', 'No answer', 'Last call: No answer'],
+  ['lm1', 'LM1', 'Last call: Left message 1'], ['lm2', 'LM2', 'Last call: Left message 2'], ['lm3', 'LM3', 'Last call: Left message 3'], ['hold', 'On hold', 'On hold'], ['offhold', 'Came off hold', 'Back on the call list from On hold and not called since']];
+const workAny = () => S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin') || l.roles.includes('caller'))) : canWork();
 async function viewHub() {
-  S.hubMine = S.hubMine ?? false;
-  main().innerHTML = `<div class="hub"><div><div class="row small" style="margin-bottom:6px"><b>Today</b><label class="row" style="margin:0"><input type="checkbox" id="mine" ${S.hubMine ? 'checked' : ''}> just mine</label></div><div class="stats" id="stats"></div></div>
-  <div class="card" id="nextc">Loading…</div><div class="card"><div id="lst"></div></div></div>`;
-  $('#mine').onchange = (e) => { S.hubMine = e.target.checked; hubStatsLoad(); };
-  hubStatsLoad(); hubNext(); listPanel($('#lst'), { status: 'due' });
+  const work = workAny();
+  main().innerHTML = `<div class="hub${work ? '' : ' nowork'}"><div><div class="row small" style="margin-bottom:6px"><b>Call list</b></div><div class="stats" id="ctiles"></div>
+  <div class="row small" style="margin-top:4px"><button class="s" data-cl="due">Follow-up due</button><button class="s" data-cl="">Everyone</button></div></div>
+  ${work ? '<div class="card" id="nextc">Loading…</div>' : ''}<div class="card"><div id="lst"></div></div></div>`;
+  $$('[data-cl]').forEach((b) => (b.onclick = () => { S.ctile = ''; listPanel($('#lst'), { status: b.dataset.cl }); callTilesMark(); }));
+  S.ctile = ''; callTilesLoad(); if (work) hubNext(); listPanel($('#lst'), { status: work ? 'due' : '' });
 }
+async function callTilesLoad() {
+  const r = await tryDo(() => api('calltiles', { loc: locParam() })); if (!r || !$('#ctiles')) return;
+  $('#ctiles').innerHTML = CTILES.map(([k, n, t]) => `<button class="stat ctile" data-c="${k}" title="${h(t)}"><span>${n}</span><b>${r.tiles[k]}</b></button>`).join('');
+  $$('#ctiles .stat').forEach((b) => (b.onclick = () => { S.ctile = b.dataset.c; listPanel($('#lst'), { status: 'c:' + b.dataset.c }); callTilesMark(); }));
+  callTilesMark();
+}
+const callTilesMark = () => $$('#ctiles .stat').forEach((b) => b.classList.toggle('on', b.dataset.c === S.ctile));
 async function hubStatsLoad() {
-  const r = await tryDo(() => api('hubstats', { loc: locParam(), mine: S.hubMine ? '1' : '' })); if (!r) return;
+  if (!$('#stats')) return;
+  const r = await tryDo(() => api('hubstats', { loc: locParam(), mine: S.hubMine ? '1' : '' })); if (!r || !$('#stats')) return;
   $('#stats').innerHTML = STATN.map(([k, n]) => `<button class="stat" data-k="${k}"><span>${n}</span><b>${r.stats[k].n}</b></button>`).join('');
-  $$('#stats .stat').forEach((b) => (b.onclick = () => listPanel($('#lst'), { ids: r.stats[b.dataset.k].ids.join(',') || '0', title: b.querySelector('span').textContent + ' today' })));
+  $$('#stats .stat').forEach((b) => (b.onclick = () => { const el = $('#pstatl'); el.className = 'card inset'; listPanel(el, { ids: r.stats[b.dataset.k].ids.join(',') || '0', title: b.querySelector('span').textContent + ' today', onClear: () => { el.innerHTML = ''; el.className = ''; } }); }));
 }
 async function hubNext() {
   const r = await tryDo(() => api('hubnext', { loc: locParam(), skip: S.hubSkip.join(',') })); if (!r) return;
@@ -395,20 +435,20 @@ async function hubNext() {
   <div class="row"><input type="datetime-local" id="cbat" value="${dflt}" style="width:auto"><button id="cback">Call back at</button><button id="cskip">Skip</button><button id="copen">Open</button></div>
   <div class="row small" style="margin-top:8px">${holdControl()}</div>
   <h3>History</h3>${histHtml(a)}`;
-  $$('[data-o]', c).forEach((b) => (b.onclick = () => tryDo(async () => { await post('call', { id: a.id, outcome: b.dataset.o, note: $('#cnote').value }); toast(S.me.outcomes[b.dataset.o] + ' logged.'); hubStatsLoad(); hubNext(); })));
-  $('#cback').onclick = () => tryDo(async () => { await post('call', { id: a.id, outcome: 'callback', at: $('#cbat').value, note: $('#cnote').value }); toast('Call back set.'); hubStatsLoad(); hubNext(); });
-  $('#cbook').onclick = () => bookPanel(a, null, () => { hubStatsLoad(); hubNext(); }, true);
-  $('#clink').onclick = () => tryDo(async () => { await post('booklink', { id: a.id, fromCall: true, note: $('#cnote').value }); toast('Booking link written to the outbox (not sent).'); hubStatsLoad(); hubNext(); });
-  $('#holdgo').onclick = () => holdGo(a, () => { hubStatsLoad(); hubNext(); });
+  $$('[data-o]', c).forEach((b) => (b.onclick = () => tryDo(async () => { await post('call', { id: a.id, outcome: b.dataset.o, note: $('#cnote').value }); toast(S.me.outcomes[b.dataset.o] + ' logged.'); callTilesLoad(); hubNext(); })));
+  $('#cback').onclick = () => tryDo(async () => { await post('call', { id: a.id, outcome: 'callback', at: $('#cbat').value, note: $('#cnote').value }); toast('Call back set.'); callTilesLoad(); hubNext(); });
+  $('#cbook').onclick = () => bookPanel(a, null, () => { callTilesLoad(); hubNext(); }, true);
+  $('#clink').onclick = () => tryDo(async () => { await post('booklink', { id: a.id, fromCall: true, note: $('#cnote').value }); toast('Booking link written to the outbox (not sent).'); callTilesLoad(); hubNext(); });
+  $('#holdgo').onclick = () => holdGo(a, () => { callTilesLoad(); hubNext(); });
   wireRate(c);
   $('#cskip').onclick = () => { S.hubSkip.push(a.id); hubNext(); };
   $('#copen').onclick = () => openApp(a.id);
 }
 
-/* ---- the list (Call Hub right side, People) ---- */
+/* ---- the list (Call Hub right side; People merged in 9 Dec 2026; Process's Today tiles) ---- */
 async function listPanel(el, init = {}) {
   const s = S.loc.settings, st = init.status ?? '';
-  el.innerHTML = `${init.title ? `<h3 style="margin-top:0">${h(init.title)} <button class="s" id="lclear">Clear</button></h3>` : ''}<div class="f2"><div><select id="lst_s">${[['', 'All but removed'], ['due', 'Follow-up due'], ...(s.cadence?.on ? [['sequence', 'Call-list sequence: due today']] : []), ['open', 'Open'], ['stagnant', `Stagnant (nothing in ${s.stagnantDays} days)`], ...Object.entries(S.me.statuses)].map(([k, n]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></div>
+  el.innerHTML = `${init.title ? `<h3 style="margin-top:0">${h(init.title)} <button class="s" id="lclear">Clear</button></h3>` : ''}<div class="f2"><div><select id="lst_s">${[['', 'All but removed'], ['due', 'Follow-up due'], ...(s.cadence?.on ? [['sequence', 'Call-list sequence: due today']] : []), ['open', 'Open'], ['stagnant', `Stagnant (nothing in ${s.stagnantDays} days)`], ...CTILES.map(([k, n]) => ['c:' + k, 'Call list: ' + n]), ...Object.entries(S.me.statuses)].map(([k, n]) => `<option value="${k}" ${k === st ? 'selected' : ''}>${h(n)}</option>`).join('')}</select></div>
   <div><input id="lst_q" placeholder="Search name, phone, email"></div><div><select id="lst_src">${opts(s.sources, '', 'Any source')}</select></div><div><select id="lst_job">${opts(s.jobs, '', 'Any job')}</select></div></div>
   <div class="row small" style="margin:6px 0"><input id="lst_own" placeholder="Owner (caller)" style="width:160px"><select id="lst_r" style="width:auto"><option value="">Any rating</option>${[5, 4, 3, 2, 1].map((n) => `<option value="${n}">${n === 5 ? '5 stars' : n + '+ stars'}</option>`).join('')}</select><select id="lst_o" style="width:auto"><option value="">Newest first</option><option value="rating">Best rated first</option><option value="idle">Longest idle first</option></select><span class="mute" id="lst_n"></span></div><div class="list" id="lst_rows"></div>`;
   const load = () => tryDo(async () => {
@@ -423,10 +463,10 @@ async function listPanel(el, init = {}) {
   });
   let tmo; ['lst_s', 'lst_src', 'lst_job', 'lst_r', 'lst_o'].forEach((i) => ($('#' + i, el).onchange = () => { el.dataset.free = '1'; load(); }));
   ['lst_q', 'lst_own'].forEach((i) => ($('#' + i, el).oninput = () => { clearTimeout(tmo); el.dataset.free = '1'; tmo = setTimeout(load, 250); }));
-  if ($('#lclear', el)) $('#lclear', el).onclick = () => listPanel(el, { status: 'due' });
+  if ($('#lclear', el)) $('#lclear', el).onclick = () => init.onClear ? init.onClear() : listPanel(el, { status: 'due' });
+  $('#lst_s', el).addEventListener('change', () => { if (el.id === 'lst') { S.ctile = $('#lst_s', el).value.startsWith('c:') ? $('#lst_s', el).value.slice(2) : ''; callTilesMark(); } });
   delete el.dataset.free; load();
 }
-function viewPeople() { main().innerHTML = '<div class="card"><h2>People</h2><div id="pl"></div></div>'; listPanel($('#pl'), { status: '' }); }
 
 /* ---- the applicant (drawer) ---- */
 /* 9 Dec 2026: the call-list sequence step someone is due for (Day 1 = the next work day after they came in, and so on) */

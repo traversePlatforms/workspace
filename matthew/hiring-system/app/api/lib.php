@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-09.3';
+const HIRE_BUILD = '2026-12-09.4';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -402,6 +402,33 @@ function cadOutcome(array $a, string $o, string $by, int $now): ?array {
     if ($days <= 0) return ['set' => ['next_at' => null], 'data' => ['sequence' => 'done', 'written' => $n]];
     $until = $now + $days * 86400; $x = extra($a); $x['cadReact'] = $until;
     return ['set' => ['status' => 'hold', 'hold_until' => $until, 'next_at' => null, 'extra' => jenc($x)], 'data' => ['sequence' => 'done; back with the reactivation email in ' . $days . ' days', 'written' => $n]];
+}
+/* Cai's Call Hub tiles (9 Dec 2026): where each person on the call list stands, from what the desk already keeps.
+   hold = status On hold. offhold = back on the call list from On hold (taken off by hand, by its date, or reactivated from On hold)
+   and not called since. Otherwise the last call since they came back on the list: No answer, LM1, LM2, LM3 (the Left message 1-3
+   buttons). open = not called yet since they came on the list (or reactivated), or the last call was something else (a call back,
+   a booking link sent, a no-show back on the list). New applicants not yet processed are under Process, not here. */
+const CALL_TILES = ['open' => 'New / Open', 'noanswer' => 'No answer', 'lm1' => 'LM1', 'lm2' => 'LM2', 'lm3' => 'LM3', 'hold' => 'On hold', 'offhold' => 'Came off hold'];
+function callStates(array $locIds): array {
+    $in = inList($locIds); $out = [];
+    $rows = all("SELECT id, status, react_at FROM applicants WHERE loc_id IN ($in) AND status IN ('hold','" . implode("','", ON_CALL_LIST) . "')");
+    if (!$rows) return [];
+    $last = []; foreach (all("SELECT c.app_id, c.outcome, c.at FROM calls c JOIN (SELECT app_id, MAX(id) AS mid FROM calls WHERE loc_id IN ($in) GROUP BY app_id) m ON c.id = m.mid") as $c) $last[(int) $c['app_id']] = $c;
+    $off = []; foreach (all("SELECT app_id, MAX(at) AS at FROM history WHERE loc_id IN ($in) AND (kind = 'off hold' OR (kind = 'reactivated' AND data LIKE '%\"from\":\"On hold%')) GROUP BY app_id") as $h) $off[(int) $h['app_id']] = (int) $h['at'];
+    foreach ($rows as $r) {
+        $id = (int) $r['id'];
+        if ($r['status'] === 'hold') { $out[$id] = 'hold'; continue; }
+        $c = $last[$id] ?? null; $cAt = $c ? (int) $c['at'] : 0; $offAt = $off[$id] ?? 0;
+        if ($offAt > 0 && $offAt > $cAt) { $out[$id] = 'offhold'; continue; }
+        if ($c && $cAt > (int) ($r['react_at'] ?? 0) && in_array($c['outcome'], TRIES, true)) { $out[$id] = $c['outcome']; continue; }
+        $out[$id] = 'open';
+    }
+    return $out;
+}
+function callTiles(array $locIds): array {
+    $st = callStates($locIds); $n = array_fill_keys(array_keys(CALL_TILES), 0);
+    foreach ($st as $k) $n[$k]++;
+    return $n;
 }
 function cancelReminders(int $ivId): void { q("UPDATE outbox SET status = 'cancelled' WHERE iv_id = ? AND trig LIKE 'reminder:%' AND status LIKE 'held%'", [$ivId]); }
 

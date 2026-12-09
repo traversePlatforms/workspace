@@ -51,11 +51,15 @@ const run = async (w, hgt, tag) => {
   const has = async (sel) => !!(await page.$(sel));
   const need = async (sel, what) => { if (!(await has(sel))) errors.push(`${tag}: missing ${what} (${sel})`); };
   await view('process'); await need('#fvetted_by', 'vetted by on Process'); await need('#fno_email', 'No email on Process'); await need('.stars', 'stars on Process'); await snap('process');
+  await need('#stats .stat', 'the Today tiles on Process'); await need('#porder', 'Newest / Oldest first'); await page.type('#psearch', 'Test Applicant'); await wait(900); await need('#psr [data-pp]', 'Process search results'); await snap('process-search');
+  await page.evaluate(() => document.querySelector('#stats .stat')?.click()); await wait(600); await need('#pstatl #lst_rows', 'the list from a Today tile'); await page.evaluate(() => document.querySelector('#pclr')?.click()); await wait(1500);
   await view('resumes'); await wait(400); await page.evaluate(() => document.querySelector('[data-rt="upload"]')?.click()); await wait(500); await need('#drop', 'the resume drop zone'); await need('#bs', 'job board on the batch'); await snap('resumes-upload');
   await view('hub'); await wait(600); await need('#clink', 'Send booking link'); await need('#holdgo', 'On hold'); await need('#nextc .stars', 'stars in the Call Hub'); await need('#lst_r', 'rating filter'); await need('#lst_o', 'sort'); await snap('hub');
   await page.select('#lst_s', 'stagnant'); await wait(500); await page.select('#lst_s', 'hold'); await wait(500); await page.select('#lst_o', 'rating'); await wait(500); await snap('hub-list');
   await page.evaluate(() => document.querySelector('#lst_rows .stars button[data-v="5"]')?.click()); await wait(500);
-  await view('people'); await snap('people');
+  /* 9 Dec (Cai): People merged into the Call Hub: status tiles filter the list; Everyone shows what People showed */
+  await need('#ctiles .stat[data-c="lm3"]', 'the LM3 tile'); await need('#ctiles .stat[data-c="offhold"]', 'the Came off hold tile'); await page.evaluate(() => document.querySelector('#ctiles .stat[data-c="open"]').click()); await wait(600); await snap('hub-tile-open');
+  await page.evaluate(() => document.querySelector('[data-cl=""]').click()); await wait(600); await snap('people');
   await page.evaluate(() => document.querySelector('#lst_rows tr.click')?.click()); await wait(800); await need('.drawer .stars', 'stars in the drawer'); await snap('drawer');
   await page.evaluate(() => document.querySelector('#dlink')?.click()); await wait(500); await need('#lgo', 'booking link panel'); await snap('link'); await page.evaluate(() => document.querySelector('#lx')?.click());
   await page.evaluate(() => document.querySelector('#dx')?.click());
@@ -88,7 +92,7 @@ const runDemo = async (w, hgt, tag) => {
     await view('process'); await snap(`demo-${loc}-process`);
     await view('hub'); await wait(500); await snap(`demo-${loc}-hub`);
     for (const st of ['due', 'stagnant', 'booked', 'hold', 'react', 'removed']) { await page.select('#lst_s', st); await wait(500); await wide('the list: ' + st); }
-    await view('people'); await snap(`demo-${loc}-people`);
+    await view('hub'); await wait(600); await snap(`demo-${loc}-hub-tiles`);
     await page.evaluate(() => document.querySelector('#lst_rows tr.click')?.click()); await wait(900); await wide('the applicant drawer'); await snap(`demo-${loc}-drawer`); await page.evaluate(() => document.querySelector('#dx')?.click());
     await view('calendar'); await snap(`demo-${loc}-calendar`);
     await page.evaluate(() => document.querySelector('#cm')?.click()); await wait(700); await wide('the calendar (other view)');

@@ -212,7 +212,9 @@ final class DemoSeed {
         $F = ['new' => [12, [0, 2]], 'newold' => [3, [4, 7]], 'processed' => [10, [0.4, 4]], 'contacting' => [22, [2, 20]], 'stagnant' => [8, [16, 45]], 'callback' => [4, [1, 9]],
             'link' => [5, [2, 10]], 'booked1' => [20, [1, 7]], 'noshow1' => [10, [5, 50]], 'showed1' => [5, [4, 11]], 'booked2' => [8, [6, 16]], 'noshow2' => [3, [10, 30]],
             'bookedT' => [4, [12, 24]], 'bookedF' => [3, [16, 30]], 'hired' => [16, [24, 88]], 'left' => [7, [40, 89]], 'holddate' => [4, [5, 30]], 'holdnone' => [4, [10, 80]],
-            'react' => [4, [45, 85]], 'notint' => [8, [3, 70]], 'noresp' => [10, [8, 85]], 'wrong' => [3, [2, 60]], 'notfit' => [4, [8, 60]], 'optout' => [3, [5, 70]]];
+            'react' => [4, [45, 85]], 'notint' => [8, [3, 70]], 'noresp' => [10, [8, 85]], 'wrong' => [3, [2, 60]], 'notfit' => [4, [8, 60]], 'optout' => [3, [5, 70]],
+            /* 9 Dec 2026: Cai's Call Hub tiles: some on their third message, some back from On hold */
+            'lm3' => [5, [5, 20]], 'offhold' => [4, [12, 40]]];
         $out = [];
         foreach ($F as $k => [$n, $age]) { $n = $li === 0 ? $n : max(1, (int) round($n / 3)); for ($i = 0; $i < $n; $i++) $out[] = [$k, $age]; }
         return $out;
@@ -356,6 +358,17 @@ final class DemoSeed {
                     $A['status'] = 'hold'; $A['next_at'] = null; $A['updated'] = $t + 300;
                     if ($fate === 'holddate') $A['hold_until'] = $this->dt($now + $this->r(2, 20) * 86400)->setTime(8, 0)->getTimestamp();
                     $E['hist'][] = [$t + 300, $A['owner'], 'on hold', array_filter(['until' => $A['hold_until'] ? $this->dt($A['hold_until'])->format('Y-m-d') : '', 'note' => $this->pick(['Finishing a semester', 'Waiting on a car', 'Out of town for two weeks', 'Wants to start after the holidays'])])];
+                }
+                break;
+            case 'lm3': $tries(3); $call('lm3'); break;
+            case 'offhold':
+                $tries($this->r(0, 1));
+                if ($call('callback', $this->work($t + $this->r(16 * 3600, 40 * 3600)))) {
+                    $A['status'] = 'hold'; $A['next_at'] = null; $A['updated'] = $t + 300;
+                    $E['hist'][] = [$t + 300, $A['owner'], 'on hold', ['note' => $this->pick(['Finishing a semester', 'Waiting on a car', 'Out of town for two weeks'])]];
+                    $ot = $this->work($t + $this->r(3, 8) * 86400);
+                    if ($ot < $now - 3600) { $byHand = $this->ch(.5); $A['status'] = 'contacting'; $A['hold_until'] = null; $A['next_at'] = $ot; $A['updated'] = $ot;
+                        $E['hist'][] = [$ot, $byHand ? $A['owner'] : 'Hold date', 'off hold', $byHand ? [] : ['why' => 'the hold date came']]; }
                 }
                 break;
             case 'react':
