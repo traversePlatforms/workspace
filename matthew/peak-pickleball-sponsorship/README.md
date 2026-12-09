@@ -478,3 +478,17 @@ Where each figure comes from (all read-only, nightly, `matthew/clients/peak-pick
 
 What the report never claims: that an ad brought a sale. CourtReserve can't say who came from an ad, so the club's figures are "joined in the same days".
 The nightly pull runs `ads-campaign-pull.mjs` before `numbers-export.mjs`; `numbers-export.mjs` calls `impact.mjs --ads-windows` and reads the leavers snapshot.
+
+## Websites: Claire's "Website needs work" box (built 2026-12-09, BUILD 2026-12-09.6)
+
+Matthew, 9 Dec: Claire ticks "Website needs work" on a Suggested find's **Keep** sheet or **Reject** sheet, or with the switch on a company card. The company
+goes in **Websites**, a list on Leads (under Suggested) for Matthew's OWN website-fixing and landing-page outreach. It is NOT Peak business.
+
+- **Keep + ticked:** the card goes on the desk as always (Local advertisers, Hot leads for everyone who sees them) and is also listed in Websites, with a link to the card.
+- **Reject + ticked:** rejected as always (never suggested again, never a card, never in Hot leads), but saved in Websites with its name, website guess and where it was seen.
+- **Who sees it:** Matthew and Claire only (`webMay()`: the team list Suggested uses), and the Claude Check account, which only looks. Nobody else gets the list, its count or the box:
+  the server leaves `data.websites` out of everyone else's data and answers `weblist` / `webtoggle` with 403.
+- **Columns:** company, website, marked by, when, kept or rejected, and the hot-lead link if kept. Data: `websites.json` in the desk data, own lock. Code: `api/desk-websites.php`;
+  `sgkeep` / `sgreject` take `web: true`; `webtoggle {id, on}` is the card switch; `weblist` is the list.
+- **Automated emails (later):** a marked spot sits in the Websites tile and each record has `mail.state = off`. Nothing sends from here, and nothing may until Matthew approves the
+  wording. They would go from M.Sharpe@TraversePlatforms.com.

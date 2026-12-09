@@ -457,6 +457,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 /* Suggested (4 Dec night facelift, Matthew: "it all kind of just blends"): each find its own card, two columns on a computer, one on a phone */
 .sgbox{--sgc:color-mix(in srgb,var(--ink) 5%,var(--card));--sgb:color-mix(in srgb,var(--ink) 15%,var(--card))}
 :root[data-theme="light"] .sgbox{--sgc:#fff;--sgb:#d5d8dc}
+.webtbl{border-collapse:collapse;font-size:14px;min-width:560px}.webtbl th,.webtbl td{text-align:left;padding:6px 10px 6px 0;vertical-align:top}.webtbl th{color:var(--soft);font-weight:500}.webwrap{overflow-x:auto}.webnote td{color:var(--soft);font-size:13px;padding-top:0}.webmail{font-size:13.5px;border:1px dashed var(--line);border-radius:10px;padding:8px 10px;margin:0 0 10px}.sgweb{display:block;font-weight:600}.sgweb input{width:20px;height:20px;vertical-align:middle;margin-right:4px}.websec{padding:10px 14px}
 .sgbox>.tbody{padding:14px 16px 16px}@media (max-width:640px){.sgbox>.tbody{padding:12px 10px 14px}}
 .sgintro{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px}.sgbox .sgwhy{font-size:14px;margin:0;color:var(--soft)}
 .sgsum{font:700 12.5px var(--sans);padding:3px 10px;border-radius:999px;background:var(--t,var(--chip));color:var(--k,var(--ink))}
@@ -972,7 +973,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-09.5';
+  var BUILD = '2026-12-09.6';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1437,7 +1438,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     main.setAttribute('data-world', S.world); main.setAttribute('data-section', S.tab);
     head();
     whatsNew();
-    if (S.tab === 'leads' && !isX() && S.data.suggest) sgBox();   /* Suggested (4 Dec): Claire's accounts and the admins */
+    if (S.tab === 'leads' && !isX() && S.data.suggest) sgBox();
+    if (S.tab === 'leads' && !isX() && S.data.websites) webBox();   /* Websites (9 Dec): Matthew and Claire only */   /* Suggested (4 Dec): Claire's accounts and the admins */
     var sub = subOf(S.tab);
     var wb = $('whobtn'); if (wb) { if (S.tab === 'me') wb.setAttribute('aria-current', 'page'); else wb.removeAttribute('aria-current'); }
     ({ today: drawToday, inbox: drawInbox, leads: drawLeads, golf: drawGolf, tours: drawToursTab, more: drawMore, me: drawMe })[S.tab](sub);
@@ -2292,6 +2294,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       pn.textContent = (me() === PE_OWNER ? 'You already emailed them' : 'Matthew already emailed them') + ' (automatic email) on ' + when(peT.when) + (sm ? ', “' + sm[1] + '”' : '') + (peT.to ? ', to ' + peT.to : '') + '. Don’t email them again unless they reply; if you call, you can mention it.' + (ownOpen(r.owner) && me() !== PE_OWNER && W().owners.indexOf(me()) >= 0 ? ' Nobody has taken it on: your call, text or tour makes it yours.' : '');
       d.appendChild(pn); }   /* 23 Nov */
     if (isGolf(r)) d.appendChild(golfSec(r)); else if (X) d.appendChild(eventsSec(r));   /* 9 Dec: a golf course's own facts and Move to Expo leads */
+    if (!X && S.data.websites) d.appendChild(webSec(r));   /* Websites (9 Dec): Matthew and Claire only */
     if (!X && ((r.seen || []).length || r.list === 'ads')) d.appendChild(seenSec(r));   /* Local advertisers (2 Dec) */
     if (research()) {   /* the research account (2026-11-21): who to reach, the look-up, what she found and where; nothing that reaches anyone */
       d.appendChild(contactsSec(r));
@@ -3191,6 +3194,51 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var fetch1 = function () { sgFetch(); };
     if (!SG.items || Date.now() - SG.at > 120000 || SG.items.length !== +(S.data.suggest.n || 0)) { if (!t.classList.contains('shut')) fetch1(); else t.querySelector('.bh').addEventListener('click', function () { if (!SG.items) fetch1(); }, { once: true }); }
   }
+  /* ---- Websites (2026-12-09, Matthew: Claire's "Website needs work" box). A tick box on Suggested's Keep and Reject sheets and a switch on a company card
+     put the company in Websites: Matthew's OWN website-fixing and landing-page outreach, not Peak business. Only Matthew and Claire get data.websites
+     from the server (nobody else sees the list, its count or the box); the Claude Check account only looks. Kept + ticked is also on the desk as always;
+     Rejected + ticked is only here. No email is sent from here: the spot for automated emails is marked and off until Matthew approves the wording. ---- */
+  var WB = { items: null };
+  function webTick() {
+    var label = el('label', 'lab sgweb'), box = el('input'); box.type = 'checkbox'; box.setAttribute('data-f', 'web'); label.appendChild(box);
+    label.appendChild(document.createTextNode(' Website needs work'));
+    label.appendChild(el('small', 'soft', ' Keeps it in Websites, for Matthew’s own website outreach. Not Peak business.')); return { label: label, box: box };
+  }
+  function webSec(r) {
+    var W = S.data.websites, on = (W.ids || []).indexOf(r.id) >= 0, s = el('div', 'card websec'); s.setAttribute('data-web', on ? '1' : '0');
+    var label = el('label', 'lab sgweb'), box = el('input'); box.type = 'checkbox'; box.checked = on; box.disabled = !!W.look || readOnly(); box.setAttribute('data-act', 'webtoggle'); label.appendChild(box);
+    label.appendChild(document.createTextNode(' Website needs work')); label.appendChild(el('small', 'soft', ' Listed in Websites (Matthew and Claire only), for Matthew’s own website outreach. Not Peak business.')); s.appendChild(label);
+    box.addEventListener('change', function () { box.disabled = true; var want = box.checked;
+      api('webtoggle', { id: r.id, on: want }).then(function (j) { box.disabled = false; if (!j.ok) { box.checked = !want; toast(j.error || 'Not saved.'); return; }
+        W.ids = (W.ids || []).filter(function (x) { return x !== r.id; }); if (want) W.ids.push(r.id); W.n = j.n; WB.items = null; s.setAttribute('data-web', want ? '1' : '0'); toast(want ? r.name + ' is in Websites' : r.name + ' is out of Websites'); })
+        .catch(function () { box.disabled = false; box.checked = !want; toast('No connection.'); }); });
+    return s;
+  }
+  function webBox() {
+    var W = S.data.websites, t = tile(main, { key: 'websites', title: 'Websites', n: W.n, icon: 'star', hue: 'violet', cls: 'webbox', note: 'Matthew’s own website outreach: not Peak business', rows: [] });
+    var body = t._body, list = el('div', 'weblist');
+    body.appendChild(el('p', 'soft sgwhy', 'Companies Claire marked “Website needs work”. Only Matthew and Claire see this list.'));
+    var mail = el('div', 'webmail'); mail.setAttribute('data-spot', 'automated-emails'); mail.appendChild(el('b', null, 'Automated emails: off. ')); mail.appendChild(document.createTextNode('They will go from M.Sharpe@TraversePlatforms.com once Matthew approves the wording. Nothing is sent from here.')); body.appendChild(mail);
+    body.appendChild(list);
+    var paint = function () {
+      list.textContent = ''; if (!WB.items) { list.appendChild(el('div', 'empty', 'Loading…')); return; }
+      var bn = t.querySelector('.bh .bn'); if (bn) bn.textContent = String(WB.items.length);
+      if (!WB.items.length) { list.appendChild(el('div', 'empty', 'Nothing marked yet. Tick “Website needs work” when you keep or reject a find, or on a company’s card.')); return; }
+      var tb = el('table', 'webtbl'), hr = el('tr'); ['Company', 'Website', 'Marked by', 'When', 'Kept or rejected', 'Hot lead'].forEach(function (h) { hr.appendChild(el('th', null, h)); }); tb.appendChild(hr);
+      WB.items.forEach(function (e) {
+        var tr = el('tr'); tr.setAttribute('data-state', e.state); tr.appendChild(el('td', 'webname', e.name));
+        var ts = el('td'); if (e.site) { var a = el('a', null, e.site.replace(/^https?:\/\/(www\.)?/, '')); a.href = /^https?:\/\//i.test(e.site) ? e.site : 'https://' + e.site; a.target = '_blank'; a.rel = 'noopener noreferrer'; ts.appendChild(a); } else ts.textContent = '–'; tr.appendChild(ts);
+        tr.appendChild(el('td', null, e.by)); tr.appendChild(el('td', null, new Date(e.at * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })));
+        tr.appendChild(el('td', null, e.state === 'kept' ? 'Kept' : e.state === 'rejected' ? 'Rejected' : 'Marked on its card'));
+        var th = el('td'); if (e.hot) { var b = el('button', 'lnk', 'Open the card'); b.type = 'button'; b.setAttribute('data-id', e.hot); b.addEventListener('click', function () { if (!(S.data[S.world] || []).length && false) return; S.sel = e.hot; draw(); }); th.appendChild(b); } else th.textContent = e.state === 'rejected' ? 'Not a lead' : '–'; tr.appendChild(th);
+        tb.appendChild(tr);
+        if (e.note || (e.seen || []).length) { var t2 = el('tr', 'webnote'), td = el('td'); td.colSpan = 6; td.textContent = (e.seen || []).map(function (y) { return adName(y.type) + ' ' + adDay(y.date); }).join(', ') + (e.note ? ' · ' + e.note : ''); t2.appendChild(td); tb.appendChild(t2); }
+      });
+      var w = el('div', 'webwrap'); w.appendChild(tb); list.appendChild(w);
+    };
+    paint();
+    if (!WB.items) api('weblist').then(function (j) { if (!j.ok) { toast(j.error || 'Websites did not load.'); return; } WB.items = j.items || []; W.n = j.n; if (document.querySelector('.webbox')) paint(); }).catch(function () {});
+  }
   /* Hot if kept: listed as a sponsor somewhere, or seen in more than one place (the Local advertisers rule) */
   function sgHot(it) { return (it.seen || []).some(function (y) { return y.type === 'sponsor'; }) || (it.seen || []).length > 1; }
   function sgRow(it, repaint) {
@@ -3240,6 +3288,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     fld('site', 'Website', 'Their own website'); fld('phone', 'Main phone', 'The business phone', 'tel'); fld('email', 'General email', 'info@, office@ … (never a person’s own address)', 'email'); fld('kind', 'Kind', 'e.g. Brewery'); fld('about', 'What they do', 'One line from their site');
     var more = el('div', 'sgfound'); f.appendChild(more);
     var nl = el('label', 'lab', 'Notes (optional, goes on the card as your note)'), nt = el('textarea'); nt.rows = 3; nt.maxLength = 1000; nt.setAttribute('data-f', 'note'); nt.placeholder = 'What you checked, who to ask for, anything Matthew should know'; nl.appendChild(nt); f.appendChild(nl);
+    var wl = webTick(); f.appendChild(wl.label);
     var bar = el('div', 'sgbtns'), add = el('button', 'btn', 'Add to the pipeline'), again = el('button', 'btn ghost', 'Look up again'), leave = el('button', 'lnk', 'Leave it in Suggested');
     add.type = again.type = leave.type = 'button'; add.setAttribute('data-act', 'sgadd'); again.setAttribute('data-act', 'sglookagain'); leave.setAttribute('data-act', 'sgleave');
     bar.appendChild(add); bar.appendChild(again); bar.appendChild(leave); f.appendChild(bar);
@@ -3275,9 +3324,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     };
     again.addEventListener('click', function () { start(I.site.value.trim()); });
     add.addEventListener('click', function () { add.disabled = true;
-      var b = { sid: it0.sid, note: nt.value.trim() }; Object.keys(I).forEach(function (k) { b[k] = I[k].value.trim(); });
+      var b = { sid: it0.sid, note: nt.value.trim(), web: wl.box.checked }; Object.keys(I).forEach(function (k) { b[k] = I[k].value.trim(); });
       api('sgkeep', b).then(function (j) { if (!j.ok) { add.disabled = false; toast(j.error || 'It was not added.'); return; }
-        closeIt(); sgGone(j, it0.sid, j.new ? 'Added: ' + j.name + ' is on Local advertisers' + (j.found ? ' with what the look-up found' : '') : 'Added where it was seen to ' + j.name); load(function () {}, true); })
+        closeIt(); if (wl.box.checked && S.data.websites) { S.data.websites.n = (S.data.websites.n || 0) + 1; if (S.data.websites.ids && j.id) S.data.websites.ids.push(j.id); WB.items = null; } sgGone(j, it0.sid, j.new ? 'Added: ' + j.name + ' is on Local advertisers' + (j.found ? ' with what the look-up found' : '') : 'Added where it was seen to ' + j.name); load(function () {}, true); })
         .catch(function () { add.disabled = false; toast('No connection.'); }); });
     var it = cur(); show();
     if (!it.lk) start(''); else if (it.lk.state === 'running') { clearTimeout(SG.timer); SG.timer = setTimeout(sgFetch, 2500); }
@@ -3287,11 +3336,12 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var sh = sheet('Reject: ' + it.name); sh.box.classList.add('sgsheet', 'sgrejsheet'); var f = el('div', 'form sgrej');
     var rl = el('label', 'lab', 'Why (optional)'), why = el('input'); why.placeholder = 'A chain, not local, closed, not a business…'; why.maxLength = 160; why.setAttribute('data-f', 'why'); rl.appendChild(why); f.appendChild(rl);
     var nl = el('label', 'lab', 'Notes (optional)'), nt = el('textarea'); nt.rows = 3; nt.maxLength = 1000; nt.setAttribute('data-f', 'note'); nt.placeholder = 'Anything worth remembering about it'; nl.appendChild(nt); f.appendChild(nl);
+    var wl = webTick(); f.appendChild(wl.label);
     f.appendChild(el('p', 'soft', 'Rejected businesses never come back from the finders (matched by name and website).'));
     var go = el('button', 'btn small', 'Reject it'); go.type = 'button'; go.setAttribute('data-act', 'sgrejectgo'); f.appendChild(go); sh.box.appendChild(f); why.focus();
     go.addEventListener('click', function () { go.disabled = true;
-      api('sgreject', { sid: it.sid, why: why.value.trim(), note: nt.value.trim() }).then(function (j) { if (!j.ok) { go.disabled = false; toast(j.error || 'Not rejected.'); return; }
-        sh.close(); sgGone(j, it.sid, 'Rejected: ' + it.name + ' will not be suggested again'); })
+      api('sgreject', { sid: it.sid, why: why.value.trim(), note: nt.value.trim(), web: wl.box.checked }).then(function (j) { if (!j.ok) { go.disabled = false; toast(j.error || 'Not rejected.'); return; }
+        sh.close(); if (wl.box.checked && S.data.websites) { S.data.websites.n = (S.data.websites.n || 0) + 1; WB.items = null; } sgGone(j, it.sid, 'Rejected: ' + it.name + ' will not be suggested again' + (wl.box.checked ? ' (kept in Websites)' : '')); })
         .catch(function () { go.disabled = false; toast('No connection.'); }); });
   }
   /* the admins: the recent rejections, with the reason and the note */

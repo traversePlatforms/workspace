@@ -29,7 +29,7 @@ const OT_JV_MAIN = 'h202611181123486ccb';  /* Matthew's main J.A.R.V.I.S. thread
 const OT_TEAM = 'Someone on the team is working this one.';
 const OT_ALONG = 'This one is past first contact, so it is Matthew’s or the team’s now.';
 /* what the outreach account may do: the research account's actions, and these */
-const OUTREACH_OK = ['data', 'note', 'site', 'scan', 'contact', 'contactedit', 'jvlist', 'adseen', 'sglist', 'sglookup', 'sgkeep', 'sgreject', 'touch', 'touchdel', 'next', 'dnc', 'osend', 'opreview', 'owarm', 'trainfile'];
+const OUTREACH_OK = ['data', 'note', 'site', 'scan', 'contact', 'contactedit', 'jvlist', 'adseen', 'sglist', 'sglookup', 'sgkeep', 'sgreject', 'weblist', 'webtoggle', 'touch', 'touchdel', 'next', 'dnc', 'osend', 'opreview', 'owarm', 'trainfile'];
 const OT_OWN = ['touch', 'touchdel', 'next', 'dnc', 'osend', 'opreview', 'owarm'];
 
 /** the templates: k, name, kind (call | vm | email | note), world (sponsor | expo | both), file (its source), subject (emails), text */

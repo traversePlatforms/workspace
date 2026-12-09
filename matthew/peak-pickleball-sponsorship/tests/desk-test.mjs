@@ -3757,6 +3757,43 @@ try {
       'a look-up that takes too long: shown as found nothing; Add still works and says so; no empty note from her');
     ok((await rs('sgkeep', { sid: slow.rows[0].sid }))._status === 409 && (await rs('sglookup', { sid: slow.rows[0].sid }))._status === 409, 'kept once only; no look-up after it is kept');
     ok(/not found|No such/.test((await rs('sgreject', { sid: 'ffffffffff' })).error || '') && (await rs('sgreject', { sid: nw.rows[0].sid }))._status === 409, 'refused: an unknown one, rejecting one already kept');
+    /* Websites (2026-12-09, Matthew: Claire's "Website needs work" box): Keep + tick = on the desk AND in Websites; Reject + tick = rejected, out of
+       Hot leads, still saved in Websites; a switch on a card; only Matthew and Claire (and Claude Check, looking) see any of it */
+    {
+      const wkIn = autoIn([{ name: 'Websitefix Plumbing Co', site: 'https://wfplumb.example', type: 'meta', note: 'Facebook ad, Briargate', date: DAY(2), finder: 'news' }, { name: 'Badsite Roofing Co', site: 'https://badsiteroof.example', type: 'meta', note: 'Facebook ad, Northgate', date: DAY(2), finder: 'news' },
+        { name: 'Plain Rejected Co', type: 'meta', note: 'Nextdoor ad', date: DAY(2), finder: 'news' }, { name: 'Untick Keep Co', site: 'https://untickkeep.example', type: 'meta', note: 'ad', date: DAY(2), finder: 'news' }]);
+      const sidOf = (n) => wkIn.rows[n].sid, n0 = (await rs('sglist')).n;
+      const wb0 = (await rs('data')).websites;
+      ok(wb0 && wb0.n === 0 && Array.isArray(wb0.ids) && (await rs('weblist')).items.length === 0, 'Websites: empty to start, for Claire’s account');
+      for (const i of [0, 3]) { await rs('sglookup', { sid: sidOf(i) }); } php(['sglookups']);
+      const kp = await rs('sgkeep', { sid: sidOf(0), web: true, note: 'Their site is one page and the phone number is wrong.' });
+      const kn = await rs('sgkeep', { sid: sidOf(3), note: 'fine site' });
+      D = await a('data'); const KC = D.sponsor.recs.find((x) => x.name === 'Websitefix Plumbing Co'), KN = D.sponsor.recs.find((x) => x.name === 'Untick Keep Co');
+      let wl = await rs('weblist'), we = wl.items.find((x) => x.name === 'Websitefix Plumbing Co');
+      ok(kp.ok && kn.ok && KC && KC.list === 'ads' && we && we.state === 'kept' && we.hot === KC.id && we.card === KC.id && we.by === 'Ad Research' && we.at > 1e9 && we.site === 'https://wfplumb.example' && we.seen.length === 1 && we.seen[0].type === 'meta' && !wl.items.some((x) => x.name === 'Untick Keep Co') && KN,
+        'Keep + "Website needs work": the card is on the desk (Local advertisers, Hot leads) as always AND listed in Websites with who ticked it, when, kept, the site and the card link; an unticked Keep is not listed');
+      const rj = await rs('sgreject', { sid: sidOf(1), why: 'Not a good fit', web: true }), rp = await rs('sgreject', { sid: sidOf(2), why: 'Chain' });
+      D = await a('data'); wl = await rs('weblist'); const wr = wl.items.find((x) => x.name === 'Badsite Roofing Co');
+      ok(rj.ok && rj.rejected && wr && wr.state === 'rejected' && wr.card === '' && wr.hot === '' && wr.site === 'https://badsiteroof.example' && wr.seen[0].type === 'meta' && wr.by === 'Ad Research' && !wl.items.some((x) => x.name === 'Plain Rejected Co')
+        && !D.sponsor.recs.some((x) => /Badsite Roofing|Plain Rejected/.test(x.name)) && rp.ok && (await rs('sglist')).items.every((x) => !/Badsite|Plain Rejected/.test(x.name)) && json('suggest.json').items[sidOf(1)].state === 'rejected',
+        'Reject + "Website needs work": rejected as always, never a card or a Hot lead, but saved in Websites with its name, site and where it was seen; a plain Reject is not listed');
+      const again = autoIn([{ name: 'Badsite Roofing Co', site: 'https://badsiteroof.example', type: 'meta', note: 'again', date: DAY(1) }]);
+      ok(again.rows[0].why === 'rejected' && (await rs('weblist')).items.filter((x) => x.name === 'Badsite Roofing Co').length === 1, 'a ticked rejection still never comes back from the finders, and is listed once');
+      /* the switch on a card */
+      const tg = await rs('webtoggle', { id: KN.id, on: true }); let wb = (await rs('data')).websites;
+      ok(tg.ok && tg.on && wb.ids.includes(KN.id) && (await rs('weblist')).items.find((x) => x.card === KN.id).state === 'card' && wb.n === 3 && (await rs('webtoggle', { id: KN.id, on: true })).n === 3, 'the switch on a company card: listed (marked on its card, once), the count and the card list follow');
+      const off = await rs('webtoggle', { id: KN.id, on: false }); wb = (await rs('data')).websites;
+      ok(off.ok && !off.on && !wb.ids.includes(KN.id) && wb.n === 2 && !(await rs('weblist')).items.some((x) => x.card === KN.id), 'switched off again: gone from Websites, the card untouched');
+      ok((await rs('webtoggle', { id: 'nosuchcard', on: true }))._status === 404 && (await rs('webtoggle', { on: true }))._status === 404, 'a switch on a company that is not on the desk is refused');
+      /* who sees it: Matthew and Claire only; Claude Check looks; nobody else gets the list, the count or the box */
+      const sdw = await b('data'), cdw = await cc('data'), osw = await os('data'), adw = await a('data');
+      ok((await b('weblist'))._status === 403 && (await b('webtoggle', { id: KC.id, on: true }))._status === 403 && sdw.websites === undefined && !JSON.stringify(sdw).includes('"websites"') && !/Badsite Roofing/.test(JSON.stringify(sdw)),
+        'Websites hidden from a seller: no list, no switch, no count, and the rejected company is nowhere in their data');
+      ok((await cc('weblist')).items.length === 2 && cdw.websites && cdw.websites.look === true && (await cc('webtoggle', { id: KC.id, on: false }))._status === 403 && (await rs('weblist')).items.length === 2, 'Claude Check can look at Websites (for tests) and changes nothing');
+      ok(osw.websites !== undefined === (await os('weblist')).ok, 'Claire’s other account sees Websites exactly when it is on the team list (Suggested’s rule)');
+      ok(adw.websites === undefined === ((await a('weblist'))._status === 403), 'an admin who is not Matthew or Claire: neither the count nor the list unless named on the team');
+      const WJ = json('websites.json'); ok(Object.values(WJ.items).every((x) => x.mail && x.mail.state === 'off') && !/@/.test(JSON.stringify(Object.values(WJ.items).map((x) => ({ ...x, mail: 0 })))), 'Websites sends nothing: the automated-emails spot is off on every record');
+    }
     /* one more waiting, for the screen */
     autoIn([{ name: 'Old Town Bike Shop', site: 'oldtownbike.example', type: 'news', link: 'https://koaa.example/old-town-bike-expands', note: 'KOAA: Old Town Bike Shop expands to Monument', date: DAY(1), why: 'Opening a second shop in Monument', src: 'News: KOAA, "Old Town Bike Shop expands"', finder: 'news' }]);
     { const FW2 = JSON.parse(readFileSync(FAKEWEB, 'utf8')); FW2.pages['https://oldtownbike.example/'] = '<html><head><title>Old Town Bike Shop</title><meta name="description" content="Bike sales, repairs and group rides in Old Colorado City."></head><body><h1>Old Town Bike Shop</h1><p>(719) 634-0177</p><p>hello@oldtownbike.example</p><p>2420 W Colorado Ave, Colorado Springs, CO 80904</p><a href="https://www.instagram.com/oldtownbike">Instagram</a></body></html>'; writeFileSync(FAKEWEB, JSON.stringify(FW2)); }
@@ -4035,7 +4072,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-09.5' && old !== pg, 'the build stamp is 2026-12-09.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-09.6' && old !== pg, 'the build stamp is 2026-12-09.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -5679,9 +5716,10 @@ try {
     await goHash('#sponsor/leads/all'); await sleep(500);
     await js(`(()=>{const b=document.querySelector('.sgbox');if(b&&b.classList.contains('shut'))b.querySelector('.bh').click();return 1})()`);
     ok(await jsUntil(`(()=>{const b=document.querySelector('.sgbox');if(!b)return false;const r=b.querySelector('.sgrow');return !!r&&/Old Town Bike Shop/.test(r.textContent)&&/In local business news/.test(r.textContent)&&/Website guess: oldtownbike.example/.test(r.textContent)&&/Why: Opening a second shop/.test(r.textContent)&&!!r.querySelector('[data-act="sgkeep"]')&&b.querySelector('.bn').textContent==='1'})()`), 'Claire: Suggested on Leads, each find with where it was seen, why, the website guess, Keep and Reject');
+    ok(await jsUntil(`(()=>{const w=document.querySelector('.webbox');return !!w&&/Websites/.test(w.querySelector('h2').textContent)&&/not Peak business/.test(w.textContent)&&!!w.querySelector('[data-spot="automated-emails"]')&&/Automated emails: off/.test(w.textContent)&&/Websitefix Plumbing Co/.test(w.textContent)&&/Badsite Roofing Co/.test(w.textContent)&&/Rejected/.test(w.textContent)&&/Kept/.test(w.textContent)&&!!w.querySelector('button[data-id]')&&w.querySelector('.bn').textContent==='2'})()`), 'Claire: Websites tile on Leads, below Suggested: company, site, who, when, kept or rejected, the hot-lead link for the kept one, and the marked spot for automated emails (off)');
     await js(`document.querySelector('.sgbox').scrollIntoView({block:'start'})`); await sleep(200); await shotF('computer-1440-dark-claire-suggested.png');
     await js(`document.querySelector('.sgrow [data-act="sgreject"]').click()`); await sleep(300);
-    ok(await js(`!!document.querySelector('.sgrejsheet [data-f="why"]')&&!!document.querySelector('.sgrejsheet textarea[data-f="note"]')&&!!document.querySelector('.sgrejsheet [data-act="sgrejectgo"]')`), 'Reject opens a sheet: why and notes (both optional)'); await shotF('computer-1440-dark-claire-suggested-reject.png');
+    ok(await js(`!!document.querySelector('.sgrejsheet [data-f="why"]')&&!!document.querySelector('.sgrejsheet textarea[data-f="note"]')&&!!document.querySelector('.sgrejsheet [data-act="sgrejectgo"]')&&!!document.querySelector('.sgrejsheet input[type=checkbox][data-f="web"]')&&/Website needs work/.test(document.querySelector('.sgrejsheet').textContent)`), 'Reject opens a sheet: why and notes (both optional)'); await shotF('computer-1440-dark-claire-suggested-reject.png');
     await js(`document.querySelector('.sgrejsheet .close').click()`); await sleep(200);
     /* Keep: the sheet starts the look-up; the item stays in Suggested, "Looking up" */
     await js(`document.querySelector('.sgrow [data-act="sgkeep"]').click()`);

@@ -200,13 +200,15 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($ME === 'Claude Check') fail('This account only looks.', 403);
     $sid = (string) ($body['sid'] ?? ''); if (!preg_match('/^[a-f0-9]{10}$/', $sid)) fail('No such suggestion.', 404);
     if ($action === 'sgreject') {
-        $why = clean($body['why'] ?? '', 160); $note = clean($body['note'] ?? '', 1000);
-        return sgLocked(function () use ($sid, $why, $note, $ME) {
+        $why = clean($body['why'] ?? '', 160); $note = clean($body['note'] ?? '', 1000); $web = !empty($body['web']);
+        return sgLocked(function () use ($sid, $why, $note, $ME, $web) {
             $S = sgRead(); $it = $S['items'][$sid] ?? null; if (!$it) fail('No such suggestion.', 404);
             if ($it['state'] !== 'new') fail($it['state'] === 'kept' ? 'Already kept.' : 'Already rejected.', 409);
-            $now = time(); $S['items'][$sid] = ['state' => 'rejected', 'by' => $ME, 'done' => $now, 'reason' => $why, 'note' => $note] + $it; unset($S['items'][$sid]['lk']['scan']);
+            $now = time(); $S['items'][$sid] = ['state' => 'rejected', 'by' => $ME, 'done' => $now, 'reason' => $why, 'note' => $note] + ($web ? ['web' => 1] : []) + $it; unset($S['items'][$sid]['lk']['scan']);
             foreach (sgKeys((string) $it['name'], (string) ($it['site'] ?? '')) as $k) $S['no'][$k] = ['name' => (string) $it['name'], 'why' => $why, 'by' => $ME, 'at' => $now] + ($note !== '' ? ['note' => $note] : []);
-            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'reject', 'sid' => $sid, 'name' => $it['name'], 'why' => $why, 'note' => $note]), FILE_APPEND | LOCK_EX);
+            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'reject', 'sid' => $sid, 'name' => $it['name'], 'why' => $why, 'note' => $note, 'web' => $web]), FILE_APPEND | LOCK_EX);
+            /* "Website needs work" ticked (9 Dec): still rejected, never a card or a Hot lead, but kept in Websites with the name, the website guess and where it was seen */
+            if ($web && function_exists('webPut')) webPut(['name' => (string) $it['name'], 'site' => (string) ($it['site'] ?? ''), 'by' => $ME, 'at' => $now, 'state' => 'rejected', 'card' => '', 'sid' => $sid, 'seen' => $it['seen'] ?? [], 'note' => trim($why . ($note !== '' ? ': ' . $note : ''))]);
             return ['ok' => true, 'sid' => $sid, 'rejected' => true, 'waiting' => sgPending($S)];
         });
     }
@@ -230,12 +232,12 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
        Local advertisers add for each place it was seen (the desk's lock, then the queue's), then the blank fields filled, the look-up's
        note and hers. */
     $in = ['site' => trim((string) ($body['site'] ?? '')), 'phone' => clean($body['phone'] ?? '', 40), 'email' => strtolower(clean($body['email'] ?? '', 120)), 'kind' => clean($body['kind'] ?? '', 60), 'about' => clean($body['about'] ?? '', 300)];
-    $note = clean($body['note'] ?? '', 1000);
+    $note = clean($body['note'] ?? '', 1000); $web = !empty($body['web']);
     if ($in['site'] !== '') { $in['site'] = okSite($in['site']); if ($in['site'] !== '' && !preg_match('#^https?://#i', $in['site'])) $in['site'] = 'https://' . $in['site']; }
     if ($in['phone'] !== '' && digits10($in['phone']) === '') fail('That phone does not look right.');
     if ($in['email'] !== '' && !filter_var($in['email'], FILTER_VALIDATE_EMAIL)) fail('That email does not look right.');
-    $res = withLock(function () use ($sid, $ME, $in, $note) {
-        return sgLocked(function () use ($sid, $ME, $in, $note) {
+    $res = withLock(function () use ($sid, $ME, $in, $note, $web) {
+        return sgLocked(function () use ($sid, $ME, $in, $note, $web) {
             $S = sgRead(); $it = $S['items'][$sid] ?? null; if (!$it) fail('No such suggestion.', 404);
             if ($it['state'] !== 'new') fail($it['state'] === 'kept' ? 'Already kept.' : 'Already rejected.', 409);
             $now = time(); $lk = $it['lk'] ?? null; $v = sgLkView($lk, $now);
@@ -265,8 +267,10 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
             if ($note !== '') $rows[] = ['t' => 'note', 'id' => $id, 'note' => $note, 'by' => $ME, 'at' => $now + 1];
             commit('sponsor', $rows);
             $scan = $v['state'] === 'done' ? ($lk['scan'] ?? null) : null;
-            $S['items'][$sid] = ['state' => 'kept', 'by' => $ME, 'done' => $now, 'card' => $id, 'note' => $note] + $it; unset($S['items'][$sid]['lk']['scan']);
-            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'keep', 'sid' => $sid, 'name' => $it['name'], 'card' => $id, 'new' => $made, 'lk' => $v['state'], 'note' => $note]), FILE_APPEND | LOCK_EX);
+            $S['items'][$sid] = ['state' => 'kept', 'by' => $ME, 'done' => $now, 'card' => $id, 'note' => $note] + ($web ? ['web' => 1] : []) + $it; unset($S['items'][$sid]['lk']['scan']);
+            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'keep', 'sid' => $sid, 'name' => $it['name'], 'card' => $id, 'new' => $made, 'lk' => $v['state'], 'note' => $note, 'web' => $web]), FILE_APPEND | LOCK_EX);
+            /* "Website needs work" ticked (9 Dec): the card is on the desk as always, and also listed in Websites (with its card link) */
+            if ($web && function_exists('webPut')) webPut(['name' => (string) ($res['name'] ?? $it['name']), 'site' => $in['site'] !== '' ? $in['site'] : (string) ($it['site'] ?? ''), 'by' => $ME, 'at' => $now, 'state' => 'kept', 'card' => $id, 'sid' => $sid, 'seen' => $it['seen'] ?? [], 'note' => $note]);
             return ['ok' => true, 'sid' => $sid, 'id' => $id, 'new' => $made, 'found' => $v['state'] === 'done', 'name' => (string) ($res['name'] ?? $it['name']), 'waiting' => sgPending($S), '_scan' => $scan, '_auto' => ['at' => $now, 'site' => $in['site'], 'found' => null, 'how' => (string) ($f['siteHow'] ?? ''), 'tried' => 0, 'hunter' => false, 'before' => 1]];
         });
     });
