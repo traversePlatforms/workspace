@@ -630,7 +630,9 @@ app_prompt() { case "$1" in peak) echo "$WS/traverse/ops/jarvis-peak-prompt.md";
 app_name() { case "$1" in peak) echo "the Peak Sponsor Desk";; posts) echo "the post calendar";; emails) echo "the Emails app";; hire) echo "the Hiring desk";; c-houston-lawn-test) echo "the Houston Lawn (test) install of Traverse";; *) echo "$1";; esac; }
 app_learned() { case "$1" in peak) echo "$WS/traverse/ops/jarvis-learned-peak.md";; posts) echo "$WS/traverse/ops/jarvis-learned-posts.md";; emails) echo "$WS/traverse/ops/jarvis-learned-emails.md";; hire) echo "$WS/traverse/ops/jarvis-learned-hire.md";; c-*) echo "$WS/traverse/ops/jarvis-learned-houston.md";; esac; }
 # 9 Dec (J.A.R.V.I.S. in every app): the ask/act tool session's app part (tool_session); the shared rules are jarvis-app-tool-prompt.md
-tool_prompt() { case "$1" in peak) echo "$WS/traverse/ops/jarvis-peakapps-prompt.md";; posts) echo "$WS/traverse/ops/jarvis-posts-ask-prompt.md";; emails) echo "$WS/traverse/ops/jarvis-emails-prompt.md";; hire) echo "$WS/traverse/ops/jarvis-hire-prompt.md";; *) echo "";; esac; }
+# (the repo copy in $WS when it has the file, else the deployed copy in $OPS: jarvis-cloud.sh deploy / the build copies them there)
+ops_file() { if [ -f "$WS/traverse/ops/$1" ]; then echo "$WS/traverse/ops/$1"; else echo "$OPS/$1"; fi; }
+tool_prompt() { case "$1" in peak) ops_file jarvis-peakapps-prompt.md;; posts) ops_file jarvis-posts-ask-prompt.md;; emails) ops_file jarvis-emails-prompt.md;; hire) ops_file jarvis-hire-prompt.md;; *) echo "";; esac; }
 full_ok() { local x; for x in $FULL; do [ "$1" = "$x" ] && return 0; done; return 1; }
 app_reply() {   # app_reply <queue> <id> <answered|matthew> [refresh] < text: the watcher's own reply (its alert to Matthew through jarvis-status.sh)
   local Q="$1" ID="$2" S="$3" RF="${4:-}" TXT; TXT=$(cat)
@@ -723,7 +725,7 @@ $(cat "$WS/traverse/ops/jarvis-cloud-prompt.md" 2>/dev/null || cat "$OPS/jarvis-
 }
 tool_session() {   # tool_session <app> <ticket> <id> <voice notes> <ask|act>: the ask/act session (9 Dec): ./jv-app.sh is its only tool
   local Q="$1" T="$2" ID="$3" AUD="$4" MD="$5" W OUT STL BODY STS RF="" CONV PR p PICS="" AF SF LF IN JVT='\$HOME/www/traverseplatforms.com/jv-tools/jv.php'
-  AF=$(tool_prompt "$Q"); [ -n "$AF" ] && [ -f "$AF" ] && [ -f "$WS/traverse/ops/jarvis-app-tool-prompt.md" ] || { log "$Q $ID: no tool prompt"; printf "I couldn't look into this one, so I've passed it to Matthew. He'll get back to you here." | app_reply "$Q" "$ID" matthew; return 0; }
+  AF=$(tool_prompt "$Q"); [ -n "$AF" ] && [ -f "$AF" ] && [ -f "$(ops_file jarvis-app-tool-prompt.md)" ] || { log "$Q $ID: no tool prompt"; printf "I couldn't look into this one, so I've passed it to Matthew. He'll get back to you here." | app_reply "$Q" "$ID" matthew; return 0; }
   W="$ST/jvtool/$ID"; rm -rf "$W"; mkdir -p "$W"
   for p in "$ST/photos/$ID"/*; do [ -f "$p" ] && cp "$p" "$W/" && PICS="$PICS
 - $(basename "$p")"; done
@@ -743,7 +745,7 @@ fi
 bash $BIN/sg.sh trav "php $JVT $Q look $ID '\${2:-}'" < /dev/null
 EOF
   SF="$ST/jvtool/$ID.sys.md"; LF=$(app_learned "$Q")
-  { cat "$AF"; echo; cat "$WS/traverse/ops/jarvis-app-tool-prompt.md"; [ -n "$LF" ] && [ -f "$LF" ] && { echo; tail -n 80 "$LF"; }; } > "$SF"
+  { cat "$AF"; echo; cat "$(ops_file jarvis-app-tool-prompt.md)"; [ -n "$LF" ] && [ -f "$LF" ] && { echo; tail -n 80 "$LF"; }; } > "$SF"
   CONV=$(NAMES=1 conversation "$T" "$ID"); IN=$(printf '%s' "$T" | jq -r '.in // ""')
   PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.lastBy // .by) (role \(.lastRole // .role // ""))"'), MODE $MD${IN:+, in ${IN}'s app}
 Where they were: $(printf '%s' "$T" | jq -c '.ctx // {}')
