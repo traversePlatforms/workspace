@@ -1,0 +1,10 @@
+[Unit]
+Description=Documents index, nightly 3:40 am Colorado time
+
+[Timer]
+OnCalendar=*-*-* 03:40:00 America/Denver
+Persistent=true
+RandomizedDelaySec=5m
+
+[Install]
+WantedBy=timers.target

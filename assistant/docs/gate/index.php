@@ -1,0 +1,217 @@
+<?php
+declare(strict_types=1);
+/* Documents (9 Dec 2026, Matthew: "with my homepage for each company we should just have another section that is PDF/Documents. Where I can
+ * review all the pdfs and documents we've made for each company. Organized appropriately and what note." Then: "yes add the personal page").
+ * Matthew only. Lives at public_html/docs-6c1f4e/index.php; .htaccess sends every request in the folder here. Nothing is in public_html but
+ * this gate: the files and the index are beside it, built and uploaded by assistant/docs/docs-index.mjs.
+ *
+ *   ~/www/traverseplatforms.com/docs-private/        0700
+ *       config.php   0600  ['code_hash' => sha256('docs|' . code)]   from ~/.ssh/docs-code.txt (docs-index.mjs --gate), never in git
+ *       index.json   0600  every company's documents: folder, title, note, status, date, files
+ *       files/       0700  the documents as they are in the repo (Markdown as a rendered page, <path>.md.html), and the pictures and styles
+ *                          the pages use
+ *       data/        0700  sessions.json, attempts.json, handoff-used.json
+ *
+ * Two ways in, both Matthew's alone:
+ *   - the sign-in code (10 wrong codes per IP per 15 minutes), a 30-day session for this folder only;
+ *   - from his Peak home screen: the Documents tile asks the desk for a one-use handoff (desk-qr.php homeDocs: Matthew's own login only, signed
+ *     with the Peak handoff key under its own label "docs-handoff|", app docs, 60 seconds, used once) and posts it here; this checks it and
+ *     opens the same session. Peak's staff get no tile and no handoff (the desk refuses them, 403), and nothing here takes anyone else's.
+ * Signed in: ?c=<company> lists that company's documents by folder; f/<path> serves a listed file (PDF in the browser, Word as a download,
+ * Markdown and HTML as pages). Anything not in the index is 404. */
+
+$SITE = getenv('DOCS_SITE') ?: dirname(__DIR__, 2);
+$P = getenv('DOCS_PRIVATE') ?: $SITE . '/docs-private';
+header('Cache-Control: no-store'); header('X-Robots-Tag: noindex, nofollow, noarchive'); header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin'); header('X-Frame-Options: SAMEORIGIN');
+$cfg = is_readable("$P/config.php") ? (array) (require "$P/config.php") : [];
+$hash = (string) ($cfg['code_hash'] ?? '');
+if (strlen($hash) !== 64) { http_response_code(503); exit('Not set up.'); }
+$D = "$P/data"; if (!is_dir($D)) { @mkdir($D, 0700, true); @chmod($D, 0700); }
+$base = '/' . trim(dirname($_SERVER['SCRIPT_NAME'] ?? '/'), '/') . '/';
+$ck = 'dc_s';
+const DOCS_HOMES = ['peak' => '/peak-desk-28d38d/home/', 'traverse' => '/home-bb5624/traverse/', 'sixfold' => '/home-bb5624/sixfold/', 'surge' => '/home-bb5624/surge/', 'personal' => '/home-bb5624/'];
+
+function dcPut(string $f, string $s): void { $t = $f . '.tmp' . bin2hex(random_bytes(3)); file_put_contents($t, $s); @chmod($t, 0600); rename($t, $f); }
+function dcJson(string $f): array { $j = json_decode((string) @file_get_contents($f), true); return is_array($j) ? $j : []; }
+function dcSessions(string $D): array { $now = time(); return array_filter(dcJson("$D/sessions.json"), fn($e) => (int) $e > $now); }
+function dcAttempts(string $D, string $ip, bool $fail): bool {
+    $fp = fopen("$D/att.lock", 'c'); if ($fp) flock($fp, LOCK_EX);
+    $j = dcJson("$D/attempts.json"); $b = intdiv(time(), 900); if (($j['b'] ?? null) !== $b) $j = ['b' => $b, 'c' => []];
+    $k = substr(hash('sha256', 'dc|' . $ip), 0, 16); $n = (int) ($j['c'][$k] ?? 0);
+    if ($fail) { $j['c'][$k] = $n + 1; dcPut("$D/attempts.json", json_encode($j)); }
+    if ($fp) { flock($fp, LOCK_UN); fclose($fp); }
+    return $n < 10;
+}
+function dcStart(string $D, string $ck, string $base, string $to): void {
+    $t = bin2hex(random_bytes(32)); $s = dcSessions($D); $s[hash('sha256', $t)] = time() + 86400 * 30; dcPut("$D/sessions.json", json_encode($s));
+    setcookie($ck, $t, ['expires' => time() + 86400 * 30, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+    header('Location: ' . $to, true, 303); exit;
+}
+function dcB64d(string $s): string { return (string) base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4), true); }
+/** the Peak home's handoff: signed with the Peak handoff key under the label docs-handoff|, for Matthew, app docs, unexpired, never used */
+function dcHandoff(string $SITE, string $D, string $h): bool {
+    if (!preg_match('/^([A-Za-z0-9_-]{20,600})\.([A-Za-z0-9_-]{43})$/', $h, $m)) return false;
+    $key = trim((string) @file_get_contents($SITE . '/peak-handoff/handoff.key')); if (strlen($key) < 64) return false;
+    $want = rtrim(strtr(base64_encode(hash_hmac('sha256', 'docs-handoff|' . $m[1], $key, true)), '+/', '-_'), '=');
+    if (!hash_equals($want, $m[2])) return false;
+    $p = json_decode(dcB64d($m[1]), true); $now = time();
+    if (!is_array($p) || ($p['v'] ?? 0) !== 1 || ($p['app'] ?? '') !== 'docs' || strcasecmp((string) ($p['name'] ?? ''), 'Matthew Sharpe') !== 0) return false;
+    $iat = (int) ($p['iat'] ?? 0); $exp = (int) ($p['exp'] ?? 0); $n = (string) ($p['n'] ?? '');
+    if ($exp < $now || $iat > $now + 5 || $exp - $iat > 60 || !preg_match('/^[a-f0-9]{32}$/', $n)) return false;
+    $fp = fopen("$D/handoff.lock", 'c'); if ($fp) flock($fp, LOCK_EX);
+    $U = array_filter(dcJson("$D/handoff-used.json"), fn($e) => (int) $e > $now); $ok = !isset($U[$n]);
+    if ($ok) { $U[$n] = $exp + 60; dcPut("$D/handoff-used.json", json_encode($U)); }
+    if ($fp) { flock($fp, LOCK_UN); fclose($fp); }
+    return $ok;
+}
+
+$tok = (string) ($_COOKIE[$ck] ?? '');
+$signed = $tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok) && isset(dcSessions($D)[hash('sha256', $tok)]);
+$msg = '';
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+$ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
+if ($method === 'POST' && isset($_POST['out'])) {
+    $s = dcSessions($D); unset($s[hash('sha256', $tok)]); dcPut("$D/sessions.json", json_encode($s));
+    setcookie($ck, '', ['expires' => 1, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+    header('Location: ' . $base, true, 303); exit;
+}
+if ($method === 'POST' && isset($_POST['h'])) {   /* from the Peak home's Documents tile */
+    if (!dcAttempts($D, $ip, false)) $msg = 'Too many tries. Wait 15 minutes.';
+    elseif (dcHandoff($SITE, $D, (string) $_POST['h'])) dcStart($D, $ck, $base, $base . '?c=peak');
+    else { dcAttempts($D, $ip, true); $msg = 'That link has expired. Open Documents again from the Peak home screen, or sign in with your code.'; }
+}
+if (!$signed && $method === 'POST' && isset($_POST['code'])) {
+    $code = trim((string) $_POST['code']);
+    if (!dcAttempts($D, $ip, false)) $msg = 'Too many tries. Wait 15 minutes.';
+    elseif ($code !== '' && hash_equals($hash, hash('sha256', 'docs|' . $code))) {
+        $c = (string) ($_POST['c'] ?? ''); dcStart($D, $ck, $base, $base . (isset(DOCS_HOMES[$c]) ? '?c=' . $c : ''));
+    } else { dcAttempts($D, $ip, true); $msg = 'That code did not work.'; }
+}
+$e = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES);
+
+if (!$signed) {
+    http_response_code($msg ? 401 : 200);
+    header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'self'");
+    $c = (string) ($_GET['c'] ?? ''); $c = isset(DOCS_HOMES[$c]) ? $c : '';
+    $m = $msg ? '<p class="err" role="alert">' . $e($msg) . '</p>' : '';
+    echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
+        . '<meta name="robots" content="noindex,nofollow,noarchive"><title>Documents</title><style>'
+        . 'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef1f5;font:16px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1b2430}'
+        . 'main{background:#fff;border:1px solid #dbe1e8;border-radius:16px;padding:32px;width:min(360px,90vw);box-shadow:0 8px 24px rgba(20,40,70,.08)}'
+        . 'h1{font-size:1.3rem;margin:0 0 6px}p{margin:0 0 18px;color:#5b6673}label{display:block;font-weight:600}'
+        . 'input{display:block;width:100%;box-sizing:border-box;margin:6px 0 16px;padding:12px;font:inherit;border:1.5px solid #b9c2cc;border-radius:10px}'
+        . 'button{width:100%;min-height:48px;border:0;border-radius:999px;background:#17324f;color:#fff;font:700 1rem inherit;cursor:pointer}'
+        . '.err{color:#a3001b;font-weight:600}@media (prefers-color-scheme:dark){body{background:#0f1318;color:#e3e7ec}main{background:#181d24;border-color:#2a323c}p{color:#a5afba}input{background:#0f1318;color:#e3e7ec;border-color:#3a4450}button{background:#3d7bd1}}'
+        . '</style></head><body><main><h1>Documents</h1><p>Matthew only. Enter your Documents code.</p>' . $m
+        . '<form method="post" autocomplete="off"><input type="hidden" name="c" value="' . $e($c) . '"><label>Code<input name="code" type="password" autofocus required></label><button>Open</button></form></main></body></html>';
+    exit;
+}
+
+$IX = dcJson("$P/index.json");
+$items = is_array($IX['items'] ?? null) ? $IX['items'] : [];
+$uri = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
+$rel = substr($uri, strlen($base)); if ($rel === false) $rel = '';
+
+/* ---- a file ---- */
+if (str_starts_with($rel, 'f/')) {
+    $p = substr($rel, 2);
+    $ok = null; foreach ($items as $it) foreach (($it['files'] ?? []) as $f) if (($f['p'] ?? '') === $p) $ok = $f['t'];
+    if ($ok === null && in_array($p, (array) ($IX['assets'] ?? []), true)) $ok = 'asset';
+    $root = realpath("$P/files");
+    $f = $ok === null || $root === false ? false : realpath("$root/" . ($ok === 'md' ? $p . '.html' : $p));
+    if ($f === false || !str_starts_with($f, $root . '/') || !is_file($f)) { http_response_code(404); header('Content-Type: text/plain'); exit('Not found'); }
+    $ext = strtolower(pathinfo($f, PATHINFO_EXTENSION));
+    $types = ['html' => 'text/html; charset=utf-8', 'pdf' => 'application/pdf', 'css' => 'text/css; charset=utf-8', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg',
+        'webp' => 'image/webp', 'gif' => 'image/gif', 'svg' => 'image/svg+xml', 'woff2' => 'font/woff2', 'woff' => 'font/woff', 'ttf' => 'font/ttf', 'otf' => 'font/otf',
+        'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'];
+    header('Content-Type: ' . ($types[$ext] ?? 'application/octet-stream'));
+    $name = basename($p);
+    if ($ext === 'docx') header('Content-Disposition: attachment; filename="' . preg_replace('/[^A-Za-z0-9._ -]/', '_', $name) . '"');
+    elseif ($ext === 'pdf') header('Content-Disposition: inline; filename="' . preg_replace('/[^A-Za-z0-9._ -]/', '_', $name) . '"');
+    /* the pages are Matthew's own documents; still, a page can't send anything anywhere or submit a form, and only loads from here */
+    if ($ext === 'html' || $ext === 'svg') header("Content-Security-Policy: default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; script-src 'self' 'unsafe-inline'; connect-src 'none'; form-action 'none'; frame-ancestors 'self'; base-uri 'none'");
+    header('Content-Length: ' . filesize($f));
+    readfile($f); exit;
+}
+
+if ($rel !== '' && $rel !== 'index.php') { http_response_code(404); header('Content-Type: text/plain'); exit('Not found'); }
+
+/* ---- the pages ---- */
+$nonce = base64_encode(random_bytes(12));
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$nonce'; img-src 'self' data:; form-action 'self'; frame-ancestors 'self'; base-uri 'none'");
+$C = []; foreach ((array) ($IX['companies'] ?? []) as $c) $C[$c['k']] = $c['name'];
+$c = (string) ($_GET['c'] ?? ''); if (!isset($C[$c])) $c = '';
+$months = ['', 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+$day = function (string $d) use ($months): string {
+    if (preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m)) return (int) $m[3] . ' ' . $months[(int) $m[2]] . ' ' . $m[1];
+    if (preg_match('/^(\d{4})-(\d{2})$/', $d, $m)) return $months[(int) $m[2]] . ' ' . $m[1];
+    return '';
+};
+$count = []; foreach ($items as $it) $count[$it['c']] = ($count[$it['c']] ?? 0) + 1;
+$built = (string) ($IX['built'] ?? ''); $bt = strtotime($built);
+$builtTxt = $bt ? (new DateTime('@' . $bt))->setTimezone(new DateTimeZone('America/Denver'))->format('D j M, g:i a') : '';
+
+echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow,noarchive">'
+    . '<title>' . $e($c ? $C[$c] . ' documents' : 'Documents') . '</title><style>
+:root{--bg:#eef1f5;--card:#fff;--ink:#1b2430;--mute:#5b6673;--line:#dbe1e8;--acc:#17324f;--chip:#eef2f7;--link:#1556b8}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#181d24;--ink:#e3e7ec;--mute:#a5afba;--line:#2a323c;--acc:#9cc3ff;--chip:#232a33;--link:#8cb8ff}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{background:#17324f;color:#fff;padding:18px 20px 22px}header .w,main{max-width:1000px;margin:0 auto}
+header a{color:#cfe0f5;text-decoration:none;font-weight:600}h1{margin:8px 0 4px;font-size:26px}header p{margin:0;color:#c3d2e3;font-size:14px}
+nav.co{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}nav.co a{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:14px}nav.co a[aria-current]{background:#fff;color:#17324f}
+main{padding:18px 16px 60px}.bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.bar input{flex:1;min-width:200px;padding:11px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+.bar select{padding:10px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
+details{background:var(--card);border:1px solid var(--line);border-radius:14px;margin:0 0 12px;overflow:hidden}
+summary{cursor:pointer;padding:14px 16px;font-weight:700;font-size:17px;list-style:none;display:flex;justify-content:space-between;gap:10px}summary::-webkit-details-marker{display:none}
+summary::before{content:"\25B8";margin-right:8px;color:var(--mute)}details[open] summary::before{content:"\25BE"}summary span.n{color:var(--mute);font-weight:600;font-size:14px;margin-left:auto}
+ul{list-style:none;margin:0;padding:0}li{padding:12px 16px;border-top:1px solid var(--line)}
+li .t{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}li .t a{color:var(--link);font-weight:700;text-decoration:none;font-size:16px}li .t a:hover{text-decoration:underline}
+.d{color:var(--mute);font-size:13px;white-space:nowrap}.note{margin:4px 0 6px;color:var(--ink);opacity:.86}
+.st{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;border:1px solid}.st-Draft{color:#8a5a00;border-color:#e0b860;background:#fff6df}.st-Sent{color:#0b6b3a;border-color:#7fcca0;background:#e7f7ee}
+.st-Current{color:#0a4f8f;border-color:#8bb9e8;background:#e8f2fc}.st-Superseded{color:#6b6f75;border-color:#c4c8cd;background:#f1f2f4}
+@media (prefers-color-scheme:dark){.st{background:transparent!important}}
+.f{display:flex;flex-wrap:wrap;gap:6px}.f a{font-size:12.5px;padding:3px 9px;border-radius:7px;background:var(--chip);color:var(--ink);text-decoration:none;border:1px solid var(--line)}.f a:hover{border-color:var(--link)}
+.p{color:var(--mute);font-size:12px;word-break:break-all}.hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.hub a{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;color:var(--ink);text-decoration:none}.hub a b{display:block;font-size:18px}.hub a span{color:var(--mute)}
+.foot{color:var(--mute);font-size:13px;margin-top:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.foot button{background:none;border:0;color:var(--link);font:inherit;cursor:pointer;padding:0}
+.none{color:var(--mute);padding:20px 4px}
+</style></head><body><header><div class="w">';
+$back = $c ? DOCS_HOMES[$c] : '/home-bb5624/';
+echo '<a href="' . $e($back) . '">‹ ' . $e($c === 'peak' ? 'Peak home' : ($c && $c !== 'personal' ? $C[$c] . ' home' : 'Traverse home')) . '</a>';
+echo '<h1>' . $e($c ? $C[$c] . ' documents' : 'Documents') . '</h1><p>' . ($c ? $e(($count[$c] ?? 0) . ' documents, newest first in each folder') : 'Every PDF and document made for each company') . '</p>';
+echo '<nav class="co" aria-label="Companies">'; foreach ($C as $k => $n) echo '<a href="' . $e($base . '?c=' . $k) . '"' . ($k === $c ? ' aria-current="page"' : '') . '>' . $e($n) . ' <small>' . ($count[$k] ?? 0) . '</small></a>'; echo '</nav>';
+echo '</div></header><main>';
+if (!$c) {
+    echo '<div class="hub">'; foreach ($C as $k => $n) echo '<a href="' . $e($base . '?c=' . $k) . '"><b>' . $e($n) . '</b><span>' . ($count[$k] ?? 0) . ' documents</span></a>'; echo '</div>';
+} else {
+    $mine = array_values(array_filter($items, fn($it) => ($it['c'] ?? '') === $c));
+    $by = []; foreach ($mine as $it) $by[$it['folder']][] = $it;
+    $order = (array) ($IX['folders'] ?? []); uksort($by, function ($a, $b) use ($order) { $x = array_search($a, $order, true); $y = array_search($b, $order, true); return ($x === false ? 99 : $x) <=> ($y === false ? 99 : $y); });
+    echo '<div class="bar"><input id="q" type="search" placeholder="Find a document (title, note, file name)" aria-label="Find a document">'
+        . '<select id="s" aria-label="Status"><option value="">Any status</option><option>Draft</option><option>Sent</option><option>Current</option><option>Superseded</option></select></div>';
+    if (!$mine) echo '<p class="none">No documents yet.</p>';
+    $lbl = ['pdf' => 'PDF', 'html' => 'Page', 'md' => 'Text', 'docx' => 'Word ↓'];
+    foreach ($by as $folder => $L) {
+        echo '<details' . ($folder === 'Superseded' ? '' : ' open') . ' data-folder><summary>' . $e($folder) . '<span class="n">' . count($L) . '</span></summary><ul>';
+        foreach ($L as $it) {
+            $files = (array) ($it['files'] ?? []); $first = $files[0]['p'] ?? '';
+            $href = fn($p) => $base . 'f/' . implode('/', array_map('rawurlencode', explode('/', $p)));
+            $st = (string) ($it['status'] ?? '');
+            $hay = strtolower(($it['title'] ?? '') . ' ' . ($it['note'] ?? '') . ' ' . ($it['path'] ?? ''));
+            echo '<li data-q="' . $e($hay) . '" data-s="' . $e($st) . '"><div class="t"><a href="' . $e($href($first)) . '" target="_blank" rel="noopener">' . $e($it['title'] ?? '') . '</a>'
+                . ($st ? '<span class="st st-' . $e($st) . '">' . $e($st) . '</span>' : '')
+                . '<span class="d" title="' . $e(($it['changed'] ?? '') ? 'Last changed ' . $day((string) $it['changed']) : '') . '">' . $e($day((string) ($it['date'] ?? ''))) . '</span></div>';
+            if (($it['note'] ?? '') !== '') echo '<p class="note">' . $e($it['note']) . '</p>';
+            echo '<div class="f">'; foreach ($files as $f) echo '<a href="' . $e($href($f['p'])) . '" target="_blank" rel="noopener" title="' . $e(basename($f['p'])) . '">' . $e($lbl[$f['t']] ?? strtoupper((string) $f['t'])) . ' · ' . ((int) $f['kb'] >= 1024 ? round($f['kb'] / 1024, 1) . ' MB' : (int) $f['kb'] . ' KB') . '</a>'; echo '</div>';
+            echo '<div class="p">' . $e($it['path'] ?? '') . '</div></li>';
+        }
+        echo '</ul></details>';
+    }
+    echo '<script nonce="' . $nonce . '">(function(){var q=document.getElementById("q"),s=document.getElementById("s");function f(){var t=q.value.trim().toLowerCase().split(/\s+/).filter(Boolean),v=s.value;'
+        . 'document.querySelectorAll("details[data-folder]").forEach(function(d){var n=0;d.querySelectorAll("li").forEach(function(li){var h=li.getAttribute("data-q"),ok=t.every(function(w){return h.indexOf(w)>=0})&&(!v||li.getAttribute("data-s")===v);li.hidden=!ok;if(ok)n++;});'
+        . 'd.hidden=n===0;d.querySelector(".n").textContent=n;if(t.length||v)d.open=n>0;});}q.addEventListener("input",f);s.addEventListener("change",f);})();</script>';
+}
+echo '<div class="foot"><span>' . ($builtTxt ? 'Index rebuilt ' . $e($builtTxt) . ' (nightly, 3:40 am)' : '') . '</span><form method="post"><button name="out" value="1">Sign out of Documents</button></form></div>';
+echo '</main></body></html>';

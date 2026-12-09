@@ -169,6 +169,27 @@ function homeGo(bool $isPost, array $body, string $me, string $role): array {
     if (function_exists('actNote')) actNote($me, $app, true);   /* 9 Dec: last active, the app they opened (Member emails or Posts), at the handoff */
     return ['ok' => true, 'url' => HANDOFF_TO[$app], 'h' => handoffMake($app, $me, $key, $lv), 'ttl' => HANDOFF_TTL, 'level' => $lv];
 }
+/* ---- Documents (9 Dec 2026, Matthew only): his Peak home's Documents tile asks for a handoff (homedocs, POST) and the page posts it to
+   Documents (/docs-6c1f4e/, assistant/docs/gate/index.php), which opens its own session on Peak's documents. Signed with the same key as
+   the Emails and Posts handoffs but under its own label (docs-handoff|), so neither kind can stand in for the other; names Matthew, app
+   docs, 60 seconds, used once (Documents keeps the used ones). Nobody else gets the tile or a handoff: 403, whatever their role; never
+   while seeing through someone else's eyes, never through J.A.R.V.I.S. (php desk.php as). ---- */
+const DOCS_URL = 'https://traverseplatforms.com/docs-6c1f4e/';
+function docsOwner(string $me): bool {
+    if (strcasecmp(trim($me), 'Matthew Sharpe') === 0) return true;
+    $t = PHP_SAPI === 'cli-server' ? (string) getenv('DESK_DOCS_OWNER') : '';   /* the test server's stand-in for Matthew (its own name, so the other tests' tiles stay as they are) */
+    return $t !== '' && strcasecmp(trim($me), trim($t)) === 0;
+}
+function homeDocs(bool $isPost, string $me): array {
+    if (!$isPost) fail('POST required', 405);
+    if (defined('DESK_VIA')) fail('Only Matthew, from his own home screen.', 403);
+    if (defined('DESK_VIEWER')) fail('Seeing someone else’s home screen: Documents opens only from your own.', 403);
+    if (!docsOwner($me)) fail('Documents is Matthew’s only.', 403);
+    $key = handoffKey(); if ($key === null) fail('Documents can’t be opened right now. Try again.', 500);
+    $now = time(); $p = handoffB64((string) json_encode(['v' => 1, 'app' => 'docs', 'name' => 'Matthew Sharpe', 'iat' => $now, 'exp' => $now + HANDOFF_TTL, 'n' => bin2hex(random_bytes(16))], JSON_UNESCAPED_SLASHES));
+    @file_put_contents(DATA_DIR . '/home-go.log', json_encode(['at' => $now, 'by' => $me, 'app' => 'docs']) . "\n", FILE_APPEND | LOCK_EX);   /* never the handoff itself */
+    return ['ok' => true, 'url' => DOCS_URL, 'h' => $p . '.' . handoffB64(hash_hmac('sha256', 'docs-handoff|' . $p, $key, true)), 'ttl' => HANDOFF_TTL];
+}
 /* the home screen's tiles for one person (the page draws them; the server decides) */
 function homeTiles(string $me, string $role): array {
     $t = $role === APPS_ROLE ? [] : [['k' => 'desk', 'expo' => $role === 'expo']];
@@ -183,6 +204,9 @@ function homeTiles(string $me, string $role): array {
     /* 8 Dec 2026 (Matthew: "add our peak mock website to my peak homepage"): the website mock, Matthew only (he reviews it before Tyler or
        Cammie see it). A plain link; the mock keeps its own sign-in code */
     if (strcasecmp($me, 'Matthew Sharpe') === 0) $t[] = ['k' => 'site', 'href' => '/peak-site-mock-3384b5/'];
+    /* 9 Dec 2026 (Matthew: "another section that is PDF/Documents. Where I can review all the pdfs and documents we've made for each
+       company"): every Peak PDF and document, Matthew only; it opens Documents (assistant/docs) through a one-use handoff (homedocs, below) */
+    if (docsOwner($me)) $t[] = ['k' => 'docs', 'docs' => true];
     /* 5 Dec facelift: each tile's live counts (homeCounts); a tile whose count can't be had gets none */
     $n = homeCounts($me, $role); foreach ($t as &$x) if (($n[$x['k']] ?? null) !== null) $x['n'] = $n[$x['k']]; unset($x);
     return $t;

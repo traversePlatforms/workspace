@@ -60,18 +60,18 @@ try {
     /* 8 Dec: a tile opens inside the Home frame; clicking Home again brings the frame back to the Traverse home */
     const hf = 'document.querySelector("#frames iframe[src=\'/home-bb5624/\']")';
     const tiles = await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".client,.tile")].map(a=>a.getAttribute("href"))})()');
-    ok(JSON.stringify(tiles) === JSON.stringify(['traverse/', '/peak-desk-28d38d/home/?from=traverse', 'sixfold/', 'surge/']), 'the Traverse home lists four companies: Traverse, Peak, Sixfold, Surge (8 Dec evening) (' + JSON.stringify(tiles) + ')');
+    ok(JSON.stringify(tiles) === JSON.stringify(['traverse/', '/peak-desk-28d38d/home/?from=traverse', 'sixfold/', 'surge/', '/docs-6c1f4e/?c=personal']), 'the Traverse home lists four companies: Traverse, Peak, Sixfold, Surge (8 Dec evening), then Personal documents (9 Dec) (' + JSON.stringify(tiles) + ')');
     await ev(hf + '.contentDocument.querySelector("a.client[href=\'traverse/\']").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/traverse/', 'the Traverse card opens Traverse\'s own home in the frame');
-    ok(JSON.stringify(await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".tile")].map(a=>a.getAttribute("href"))})()')) === JSON.stringify(['/prospects-47bfe6/', '/outbox-092b0f/', '/posts-ab8c57/', '/stats-54b859/', '/']), 'Traverse\'s home has the five tools');
+    ok(JSON.stringify(await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".tile")].map(a=>a.getAttribute("href"))})()')) === JSON.stringify(['/prospects-47bfe6/', '/emails-e0c051/', '/posts-b7bd0e/', '/stats-54b859/', '/', '/docs-6c1f4e/?c=traverse']), 'Traverse\'s home has the five tools (Emails and Posts its own since 9 Dec) and Documents (9 Dec)');
     await ev(hf + '.contentDocument.querySelector("[data-app=outbox]").click()'); await sleep(900);
-    ok(await ev(hf + '.contentWindow.location.pathname') === '/outbox-092b0f/', 'a Traverse tile opens inside the Home frame');
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/emails-e0c051/', 'a Traverse tile opens inside the Home frame');
     await ev('document.querySelectorAll(".tab")[0].click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/', 'clicking Home again goes back to the Traverse home');
     await ev(hf + '.contentDocument.querySelector("a.client[href=\'sixfold/\']").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/sixfold/', 'the Sixfold card opens the Sixfold home in the frame');
     await ev(hf + '.contentDocument.querySelector("[data-app=posts]").click()'); await sleep(900);
-    ok(await ev('localStorage.getItem("postcal.client")') === 'sixfold' && await ev(hf + '.contentWindow.location.pathname') === '/posts-ab8c57/', 'Sixfold Posts opens the post calendar on Sixfold');
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/posts-ab8c57/', 'Sixfold Posts opens Sixfold\'s own post calendar (9 Dec: one per company)');
     await ev('document.querySelectorAll(".tab")[0].click()'); await sleep(900);
     await ev(hf + '.contentDocument.querySelector("a.client[href=\'surge/\']").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/surge/', 'the Surge card opens the Surge home in the frame');

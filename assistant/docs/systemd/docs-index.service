@@ -1,0 +1,11 @@
+[Unit]
+Description=Documents: rebuild each company's document index and upload what changed (assistant/docs, Matthew 9 Dec 2026)
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/yard/main
+Environment=PATH=/home/yard/.local/bin:/usr/local/bin:/usr/bin:/bin
+Environment=TZ=America/Denver
+ExecStart=/usr/bin/node /home/yard/main/assistant/docs/docs-index.mjs
+TimeoutStartSec=20min
+Nice=10

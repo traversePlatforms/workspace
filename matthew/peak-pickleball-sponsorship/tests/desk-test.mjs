@@ -41,7 +41,7 @@ copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB
 writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 1 }));
 /* 8 Dec .3: by default only Matthew, Brandon and the tour givers make proposals; the older checks' sellers are switched on (Matthew's per-person switch) */
 writeFileSync(join(LD, 'prop-makers.json'), JSON.stringify({ 'test seller': true, 'second seller': true, 'seven seller': true, 'other seven': true }));
-const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_HOME_CONTRACTS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0', PEAK_HANDOFF_KEY: join(LD, 'peak-handoff', 'handoff.key') };   /* 5 Dec night: the view-only handoff's key, made by the desk on first use */   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
+const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_HOME_CONTRACTS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0', DESK_DOCS_OWNER: 'Docs Owner Test', PEAK_HANDOFF_KEY: join(LD, 'peak-handoff', 'handoff.key') };   /* 5 Dec night: the view-only handoff's key, made by the desk on first use */   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
 /* tour confirmations (2026-11-19): the Peak email sender's code from the repo, a throwaway mail-data folder "connected" to a stand-in for
    Microsoft that only records what it is given */
 const MAILD = mkdtempSync(join(tmpdir(), 'pmtour-')).replace(/\\/g, '/');
@@ -6197,6 +6197,20 @@ try {
       ok((await ha('homego', { app: 'emails' }))._status === 403 && (await tiles(ha)).find((t) => t.k === 'emails').href, 'Matthew (the test stand-in): no handoff, his tiles keep the apps’ own sign-ins'); }
     php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
     ok((await ht('homego', { app: 'posts' }))._status === 403 && ks(await tiles(ht)) === 'qr,numbers,emails:off,posts:off', 'homeapp off again: Coming soon, no handoff');
+    /* ---- 9 Dec 2026 (Matthew: "another section that is PDF/Documents. Where I can review all the pdfs and documents we've made for each
+       company"): the Documents tile, Matthew only (the test stand-in Docs Owner Test); a one-use handoff signed under its own label ---- */
+    { const DO = client(); await DO('signin', { code: addAccount('Docs Owner Test', 'admin') });
+      const DT = await tiles(DO); ok(DT.some((t) => t.k === 'docs' && t.docs === true && !('href' in t)), 'Matthew’s home: a Documents tile (no link of its own; it asks for a handoff)');
+      const d1 = await DO('homedocs', {}), [p, sig] = String(d1.h || '.').split('.'), P = JSON.parse(Buffer.from(p, 'base64url').toString() || '{}'), key = readFileSync(KF, 'utf8').trim(), now = Math.floor(Date.now() / 1000);
+      ok(d1.ok && d1.url === 'https://traverseplatforms.com/docs-6c1f4e/' && d1.ttl === 60, 'homedocs: a handoff for Documents');
+      ok(P.v === 1 && P.app === 'docs' && P.name === 'Matthew Sharpe' && P.exp - P.iat === 60 && Math.abs(P.iat - now) < 5 && /^[a-f0-9]{32}$/.test(P.n) && Object.keys(P).sort().join() === 'app,exp,iat,n,name,v', 'the handoff: Matthew, docs, 60 seconds, a one-use number; nothing else');
+      ok(crypto.createHmac('sha256', key).update('docs-handoff|' + p).digest('base64url') === sig && crypto.createHmac('sha256', key).update('peak-handoff|' + p).digest('base64url') !== sig, 'signed under its own label (docs-handoff|), so it is never an Emails or Posts handoff');
+      for (const [who, f] of [['the Peak apps account (Tyler, Cammie)', ht], ['an admin who isn’t Matthew', ha], ['a seller', hs], ['an expo account', hx], ['Claude Check', cc]]) {
+        ok(!(await tiles(f)).some((t) => t.k === 'docs') && (await f('homedocs', {}))._status === 403, 'no Documents tile and no handoff (403) for ' + who); }
+      ok((await DO('homedocs'))._status === 405 && (await DO('homedocs', {}, false))._status === 400 && (await client()('homedocs', {}))._status === 401, 'homedocs: a POST from the page only (the X-Desk header); signed out 401');
+      { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Docs Owner Test', 'homedocs'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
+        ok(code !== 0 && !/"h":/.test(out), 'php desk.php as … homedocs (J.A.R.V.I.S.): no handoff'); }
+      ok(/"app":"docs"/.test(readFileSync(join(LD, 'home-go.log'), 'utf8')) && !readFileSync(join(LD, 'home-go.log'), 'utf8').includes(sig), 'logged (who, when), never the handoff itself'); }
     /* 9 Dec (Matthew: "yeah add the last active time"): people-active.json, at most once a minute a person; Matthew alone reads it */
     { const AF = join(LD, 'people-active.json'), rd = () => JSON.parse(readFileSync(AF, 'utf8')), now = Math.floor(Date.now() / 1000);
       let J = rd(); const ty = J['tyler test'];

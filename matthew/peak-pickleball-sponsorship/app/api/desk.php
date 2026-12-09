@@ -539,6 +539,7 @@ function handle(string $action, bool $isPost, array $body): array {
     }
     if ($action === 'me') return ['ok' => true, 'name' => $ME, 'role' => $ROLE, 'tiles' => homeTiles($ME, $ROLE), 'summary' => homeSummary($ME), 'build' => BUILD];   /* 5 Dec: the home screen's tiles and (5 Dec night) its summary card */
     if ($action === 'homego') return homeGo($isPost, $body, $ME, $ROLE);   /* 5 Dec night: a view-only handoff to Member emails & texts or Posts (desk-qr.php); the page only, never php desk.php as */
+    if ($action === 'homedocs') return homeDocs($isPost, $ME);   /* 9 Dec: Documents, Matthew only (desk-qr.php homeDocs); the page only, never php desk.php as */
     return handleIn($action, $isPost, $body, $ME, $ROLE);
 }
 /* everything after the sign-in: the page's calls, and (2026-11-21) J.A.R.V.I.S. doing a person's desk work from the server (php desk.php as) */
