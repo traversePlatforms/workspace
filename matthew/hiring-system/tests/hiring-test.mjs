@@ -749,14 +749,14 @@ section('Cai\'s email templates (9 Dec)');
   ok(t0.outreach && t0.outreach.name === 'First outreach', 'every location has a First outreach template');
   const slug = (await own.get('loc', { loc: L1 })).loc.slug;
   const ap = JSON.parse(php(['hire.php', 'surgetemplates', '--loc', slug]));
-  ok(ap.ok && JSON.stringify(ap.settingsFilled) === '["cadence","directions"]', 'applied; the call-list sequence on; only the empty directions filled (the address set earlier stays)', JSON.stringify(ap));
+  ok(ap.ok && JSON.stringify(ap.settingsFilled) === '["cadence","questionnaire","directions"]', 'applied; the call-list sequence on; only the empty directions filled (the address set earlier stays)', JSON.stringify(ap));
   const L = (await own.get('loc', { loc: L1 })).loc; ok(L.settings.address === '100 Test Street, Englewood' && /Park in either lot/.test(L.settings.directions), 'the address is kept; the directions set');
   const t1 = Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
   const want = { ['booked:' + R[0].id]: /^We saved you a seat, \{first_name\}!/, ['booked:' + R[1].id]: /^Round Two \{first_name\}, Let's Do This!/, ['booked:' + R[2].id]: /^One more convo, \{first_name\} \| Meeting/,
     ['booked:' + R[3].id]: /^Welcome to the Team, \{first_name\}!/, reactivation: /^Knock Knock/, lm2: /^We'll take that as a maybe/, noshow: /^Should we try that again\?/, outreach: /^Your application didn't go unnoticed, \{first_name\}!/,
     'free:previous-application': /^In regards to your previous application/, 'free:follow-up': /^Following up on your previous application/ };
   ok(Object.entries(want).every(([k, re]) => re.test(t1[k]?.subject || '')), 'each of her ten emails on its trigger', JSON.stringify(Object.fromEntries(Object.keys(want).map((k) => [k, t1[k]?.subject]))));
-  ok(t1['booked:' + R[0].id].text === t0['booked:' + R[0].id].text && t1.lm1.body === t0.lm1.body, 'email only: the texts and the other templates stay as they were');
+  ok(t1.lm1.body === t0.lm1.body && t1.lm1.text === t0.lm1.text && t1['booked:' + R[1].id].text === t0['booked:' + R[1].id].text && t1['booked:' + R[0].id].text !== t0['booked:' + R[0].id].text, 'the text step changes only where she wrote one (Booked, 1st interview); other texts and the Left message 1 email stay');
   ok(!Object.values(t1).some((t) => /Out of office|Banner|Surge Logo|\[tel:/.test(t.subject + t.body)), 'no out-of-office, images or link targets');
   ok(/Wit's our growth, wew are/.test(t1['free:previous-application'].body) && /72—719-5495/.test(t1['booked:' + R[2].id].body), 'her wording kept as written (typos listed for Matthew, not fixed)');
   const pv1 = (await own.post('tplpreview', { loc: L1, tkey: 'booked:' + R[0].id, id: A4.id })).preview;
@@ -776,13 +776,13 @@ section('Cai\'s call-list sequence (9 Dec): Open, Day 1-3, then reactivation');
   const Ls = (await own.get('loc', { loc: L1 })).loc.settings.cadence;
   ok(Ls.on && Ls.steps.map((x) => [x.label, x.day, x.outcome, x.email, x.text].join('/')).join('|') === 'Open / New/0//outreach/cad:open|Day 1/1/lm1//cad:lm1|Day 2/2/lm2/lm2/cad:lm2|Day 3/3/lm3//cad:lm3' && Ls.reactDays === 90 && Ls.workdays.join() === '1,2,3,4,5', 'on for Englewood: Open email + text, Day 1 text, Day 2 email + text, Day 3 text; Mon-Fri; back after 90 days', JSON.stringify(Ls));
   const tp = Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
-  ok(['cad:open', 'cad:lm1', 'cad:lm2', 'cad:lm3'].every((k) => /Cai to write/.test(tp[k].name) && /^CAI TO WRITE\./.test(tp[k].text) && tp[k].body === ''), 'the texts are short placeholders marked "Cai to write"');
+  ok(/Cai to write/.test(tp['cad:lm2'].name) && /^CAI TO WRITE\./.test(tp['cad:lm2'].text) && ['cad:open', 'cad:lm1', 'cad:lm3'].every((k) => !/CAI TO WRITE/.test(tp[k].text) && tp[k].body === ''), 'Day 2 is still a placeholder (not in her email); Open, Day 1 and Day 3 are her texts');
   const days = JSON.parse(php(['-r', `require 'lib.php'; $tz = new DateTimeZone('America/Denver'); $f = (new DateTimeImmutable('2026-12-11 10:00', $tz))->getTimestamp(); $d = fn($n, $w) => (new DateTimeImmutable('@' . cadDay($f, $n, $w, $tz)))->setTimezone($tz)->format('D Y-m-d H:i'); echo json_encode([$d(1, [1,2,3,4,5]), $d(3, [1,2,3,4,5]), $d(1, [1,2,3,4,5,6,7]), $d(0, [1,2,3,4,5])]);`]));
   ok(days.join('|') === 'Mon 2026-12-14 00:00|Wed 2026-12-16 00:00|Sat 2026-12-12 00:00|Fri 2026-12-11 00:00', 'Day 1 is the next work day in the location\'s time zone (in on a Friday: Day 1 Monday, Day 3 Wednesday)', days.join('|'));
   /* Open / New */
   const ad = await cl.post('add', { loc: L1, name: 'Test Sequence', phone: '303-555-0165', email: 'test.seq@example.com', source: 'Indeed', job: 'Sales representative' });
   let A = (await cl.get('applicant', { id: ad.id })).a;
-  ok(A.outbox.length === 2 && A.outbox.some((m) => m.channel === 'email' && m.subject === "Your application didn't go unnoticed, Test!" && /through Indeed\./.test(m.body)) && A.outbox.some((m) => m.channel === 'text' && /^CAI TO WRITE/.test(m.body)) && A.outbox.every((m) => /^held/.test(m.status) && /^sequence: Open \/ New/.test(m.trig)), 'a new applicant: the Open step\'s email and text, held');
+  ok(A.outbox.length === 2 && A.outbox.some((m) => m.channel === 'email' && m.subject === "Your application didn't go unnoticed, Test!" && /through Indeed\./.test(m.body)) && A.outbox.some((m) => m.channel === 'text' && /^Good morning Test, this is /.test(m.body)) && A.outbox.every((m) => /^held/.test(m.status) && /^sequence: Open \/ New/.test(m.trig)), 'a new applicant: the Open step\'s email and text, held');
   ok(A.seq && A.seq.step === 'Day 1' && A.seq.outcome === 'lm1' && A.seq.when === 'ahead', 'next: Day 1 (left message 1)', JSON.stringify(A.seq));
   await cl.post('process', { id: ad.id, fields: {} });
   sql('UPDATE applicants SET applied_at = ? WHERE id = ?', Math.floor(Date.now() / 1000) - 8 * 86400, ad.id);
@@ -832,6 +832,80 @@ section('Cai\'s call-list sequence (9 Dec): Open, Day 1-3, then reactivation');
   ok(s4.queued === 2 && Q.outbox.every((m) => /^sequence: Open/.test(m.trig) && /^held/.test(m.status)) && Q.seq?.step === 'Day 1', 'saved from the queue: the Open step written (held); next Day 1');
 }
 
+section('Cai\'s texts (9 Dec) and the round questionnaire (9 Dec)');
+{
+  const tp = Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
+  ok(tp['cad:open'].text.startsWith('Good morning {first_name}, this is {caller_first_name} with {location}. You applied for the {job} role through {job_board}') && tp['cad:lm1'].text.includes("reply 'Y'") && tp['cad:lm3'].text.startsWith('Hey {first_name}, I\'m reaching out again'), 'Open, Day 1 and Day 3 texts are hers, with the desk\'s merge fields');
+  ok(tp['booked:' + R[0].id].text.startsWith("You're in, {first_name}! This is a confirmation") && tp['reminder:' + R[0].id].text.startsWith('Hey {first_name}, this is just a friendly reminder') && tp.noshow.text.includes('{date} at {time}') && tp.onboard.text.startsWith('Congratulations {first_name} and welcome') && tp.reactivation.text.startsWith('Hi {first_name}, This is {caller_first_name}'), 'Booked and Reminder (1st interview), No-show, Brought on board and Reactivation carry her texts', JSON.stringify([tp['booked:' + R[0].id]?.text?.slice(0,40), tp['reminder:' + R[0].id]?.text?.slice(0,40), tp.noshow.text.slice(0,30), tp.onboard.text.slice(0,30), tp.reactivation.text.slice(0,40)]));
+  ok(tp['free:interview-calendar-link'].text.includes('{booking_link}') && tp['free:reactivation-day-2'].name === 'Reactivation Day 2' && tp['free:referral-pr-day-1'].name === 'Referral / PR Day 1', 'the calendar link, Reactivation Day 2 and Referral are named templates a caller can pick');
+  const allT = Object.values(tp).map((t) => t.text).join('\n');
+  ok(!/\{\{|ILet|leink|Referal/.test(allT + Object.values(tp).map((t) => t.name).join()) && !/[‘’]/.test(tp['cad:open'].text + tp['cad:lm3'].text) && tp['free:referral-pr-day-1'].text.includes('Let me know') && tp['free:referral-pr-day-1'].text.includes('send you a link'), 'her typos are fixed (ILet, leink, Referal, the missing "!") and no GoHighLevel fields are left');
+  ok(['{position}', '{source}'].every((f) => !allT.includes(f)), 'the desk\'s own {job} and {job_board} are used (no new position/source fields needed)');
+  const pv = (await own.post('tplpreview', { loc: L1, tkey: 'cad:open' })).preview; ok(/Reply STOP to opt out\.$/.test(pv.text) && !/\{[a-z_]+\}/.test(pv.text), 'the text preview fills every field and ends "Reply STOP to opt out."');
+  const T1 = await newApp('Test Applicant Texts', '303-555-0171', 'test.texts@example.com', { source: 'Indeed', job: 'Sales representative' });
+  const sd = await cl.post('send', { id: T1, tkey: 'free:interview-calendar-link' }); const tm = sd.a.outbox.find((m) => m.trig === 'free:interview-calendar-link' && m.channel === 'text');
+  ok(tm && /book\/\?t=[a-f0-9]{32}/.test(tm.body) && /^held/.test(tm.status) && sd.a.outbox.every((m) => /^held/.test(m.status)), 'the calendar-link text carries a private booking link and is held (texting stays off)');
+
+  /* the questionnaire: Admin questions */
+  const S0 = (await own.get('loc', { loc: L1 })).loc.settings.questionnaire;
+  ok(S0.questions.length === 1 && S0.questions[0].example === true && /^EXAMPLE/.test(S0.questions[0].text) && S0.autoRound === R[2].id && S0.days === 7, 'seeded: one marked example question; sends by itself for the 3rd round (here "' + R[2].name + '"); 7 days', JSON.stringify(S0));
+  ok((await cl.post('locsave', { loc: L1, settings: { questionnaire: { questions: [] } } })).status === 403, 'a caller cannot edit the questionnaire');
+  const sv = await own.post('locsave', { loc: L1, settings: { questionnaire: { questions: [S0.questions[0], { text: 'Can you work Saturdays?', type: 'yesno', required: true }, { text: 'Best time to start?', type: 'choice', options: ['This week', 'Next week'], required: true }, { text: 'Anything else?', type: 'short' }, { text: 'Bad', type: 'choice', options: ['Only one'] }].slice(0, 4) } } });
+  const Q = (await own.get('loc', { loc: L1 })).loc.settings.questionnaire.questions;
+  ok(sv.ok && Q.length === 4 && Q.map((x) => x.id).join() === 'q1,q2,q3,q4' && Q[1].required && Q[2].options.length === 2 && !Q[3].required, 'Admin saves questions: short, long, yes/no, multiple choice, required flags, stable ids');
+  ok((await own.post('locsave', { loc: L1, settings: { questionnaire: { questions: [{ text: 'Bad', type: 'choice', options: ['Only one'] }] } } })).status === 400, 'a multiple-choice question needs two choices');
+  /* the interviewer runs round 3; a slot to book */
+  sql('UPDATE rounds SET cfg = ? WHERE id = ?', JSON.stringify({ slots: slots7(5, '11:00'), who: 'Test Interviewer', where: '', closed: [] }), R[2].id);
+  const QA = await newApp('Test Applicant Quest', '303-555-0172', 'test.quest@example.com', { source: 'Indeed', job: 'Sales representative' });
+  const sl3 = (await cl.get('slots', { round: R[2].id, days: 14 })).slots.filter((x) => x.left > 0);
+  const bq = await cl.post('book', { id: QA, round: R[2].id, start: sl3[0].start });
+  const qm = bq.a.outbox.find((m) => m.trig === 'questionnaire' && m.channel === 'email'), qt = bq.a.outbox.find((m) => m.trig === 'questionnaire' && m.channel === 'text');
+  const qtok = (qm?.body.match(/q\/\?t=([a-f0-9]{32})/) || [])[1];
+  ok(qm && qtok && /^held/.test(qm.status) && qt && qt.body.includes('q/?t=' + qtok) && /Reply STOP/.test(qt.body) && bq.a.history.some((x) => x.kind === 'questionnaire sent'), 'booked into the chosen round: the "Round 3 questionnaire" email and text are written, held, and logged in history');
+  ok(Number(sql('SELECT COUNT(*) AS n FROM qlinks WHERE tok_hash = ?', qtok)[0].n) === 0 && Number(sql('SELECT COUNT(*) AS n FROM qlinks WHERE app_id = ?', QA)[0].n) === 1, 'the token is kept only as its hash');
+  const sl3b = sl3.find((x) => x.start !== sl3[0].start); await cl.post('book', { id: QA, round: R[2].id, start: sl3b.start });
+  ok(Number(sql('SELECT COUNT(*) AS n FROM qlinks WHERE app_id = ?', QA)[0].n) === 1, 'moving the booking does not send it again');
+  const QB = await newApp('Test Applicant Other', '303-555-0173', 'test.other@example.com'); const sl1 = (await cl.get('slots', { round: R[0].id, days: 14 })).slots.filter((x) => x.left > 0);
+  ok(Number(sql('SELECT COUNT(*) AS n FROM qlinks WHERE app_id = ?', (await cl.post('book', { id: QB, round: R[0].id, start: sl1[0].start }), QB))[0].n) === 0, 'booked into another round: nothing is sent');
+  /* the public page */
+  const qp = (t) => new URL('q/' + t, BASE); const pg = await fetch(qp('?t=' + qtok)), pgt = await pg.text();
+  ok(pg.status === 200 && /Hi Test</.test(pgt) && /Can you work Saturdays/.test(pgt) && /name="q3"/.test(pgt) && /noindex/.test(pgt) && pg.headers.get('x-frame-options') === 'DENY' && !/Quest|555-0172|test\.quest|example\.com/.test(pgt), 'the page shows their first name and the questions, nothing else about them');
+  ok((await fetch(qp('?t=' + 'ab'.repeat(16)))).status === 404 && (await fetch(qp('?t=nope'))).status === 404 && (await fetch(qp(''))).status === 404, 'a bad token is a 404');
+  const qpost = async (fields) => { const r = await fetch(qp('?t=' + qtok), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(fields) }); return { status: r.status, text: await r.text() }; };
+  const miss = await qpost({ q1: '', q2: 'Yes' }); ok(/Please answer/.test(miss.text) && Number(sql('SELECT COUNT(*) AS n FROM qanswers WHERE app_id = ?', QA)[0].n) === 0, 'a required question left blank: asked again, nothing saved');
+  const tell0 = Number(sql('SELECT COUNT(*) AS n FROM alerts')[0].n);
+  const done = await qpost({ q1: 'I like people.', q2: 'Yes', q3: 'This week', q4: '' }); ok(/Your answers are saved/.test(done.text), 'submitting saves the answers');
+  const A1 = (await own.get('applicant', { id: QA })).a;
+  ok(A1.questionnaire.rows.length === 1 && A1.questionnaire.rows[0].items.map((i) => i.a).join('|') === 'I like people.|Yes|This week|' && A1.questionnaire.rows[0].items[0].q.startsWith('EXAMPLE') && A1.history.some((x) => x.kind === 'questionnaire answered'), 'the profile shows each question with its answer and the date; history says so');
+  const ia = await iv.get('alerts'); ok(ia.unseen === 1 && /Test Applicant Quest answered the questionnaire/.test(ia.alerts[0].text) && ia.alerts[0].app_id === QA, 'the interviewer who runs that round gets an alert in the desk');
+  ok(Number(sql('SELECT COUNT(*) AS n FROM alerts')[0].n) === tell0 + 1 && (await own.get('alerts')).unseen === 0, 'only that interviewer (this round names one person)');
+  const am = sql("SELECT * FROM outbox WHERE trig = 'questionnaire-answers' AND app_id = ?", QA); ok(am.length === 1 && am[0].dest === 'interviewer@example.com' && /^held/.test(am[0].status) && /I like people\./.test(am[0].body) && /Can you work Saturdays/.test(am[0].body), 'and a held email with the answers, ready for when email sending is on');
+  ok((await iv.post('alertseen', { id: ia.alerts[0].id })).unseen === 0, 'alerts can be marked seen');
+  const re = await qpost({ q1: 'I like people a lot.', q2: 'No', q3: 'Next week', q4: 'Thanks' }); const A2 = (await own.get('applicant', { id: QA })).a;
+  ok(/saved/.test(re.text) && A2.questionnaire.rows.length === 1 && A2.questionnaire.rows[0].items[1].a === 'No' && A2.questionnaire.rows[0].versions === 2 && A2.history.some((x) => x.kind === 'questionnaire answers changed'), 'they can change their answers until the link expires (one answer set, history notes it)');
+  sql('UPDATE qlinks SET expires = ? WHERE app_id = ?', NOW() - 1, QA); ok((await fetch(qp('?t=' + qtok))).status === 404 && (await qpost({ q1: 'x', q2: 'Yes', q3: 'This week' })).status === 404, 'an expired link is a 404, for reading and for submitting');
+  /* by hand, and the other recipients */
+  ok((await iv.post('qsend', { id: QB })).status === 403, 'an interviewer cannot send it');
+  const hs = await cl.post('qsend', { id: QB, round: R[2].id }); ok(hs.queued === 2 && hs.a.outbox.filter((m) => m.trig === 'questionnaire').every((m) => /^held/.test(m.status)) && hs.a.history.some((x) => x.kind === 'questionnaire sent'), '"Send questionnaire" on a profile writes the email and text, held');
+  const tokB = (hs.a.outbox.find((m) => m.trig === 'questionnaire' && m.channel === 'email').body.match(/q\/\?t=([a-f0-9]{32})/) || [])[1];
+  sql('UPDATE rounds SET cfg = ? WHERE id = ?', JSON.stringify({ slots: slots7(5, '11:00'), who: 'Nobody Named', where: '', closed: [] }), R[2].id);
+  await own.post('personsave', { loc: L1, name: 'Test Admin One', email: 'admin1@example.com', roles: ['admin'] }); const admins = Number(sql("SELECT COUNT(DISTINCT person_id) AS n FROM roles WHERE loc_id = ? AND role = 'admin'", L1)[0].n), a0 = Number(sql('SELECT COUNT(*) AS n FROM alerts')[0].n);
+  await fetch(qp('?t=' + tokB), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ q1: 'Because.', q2: 'Yes', q3: 'This week' }) });
+  ok(admins > 0 && Number(sql('SELECT COUNT(*) AS n FROM alerts')[0].n) === a0 + admins, 'a round that names nobody: the location\'s admins are told instead (' + admins + ')');
+  sql('UPDATE rounds SET cfg = ? WHERE id = ?', JSON.stringify({ slots: slots7(5, '11:00'), who: 'Test Interviewer', where: '', closed: [] }), R[2].id);
+  /* the setting, per location; off */
+  ok((await own.post('locsave', { loc: L1, settings: { questionnaire: { autoRound: 0 } } })).ok && (await own.get('loc', { loc: L1 })).loc.settings.questionnaire.autoRound === 0, 'the automatic round is a per-location setting (off = by hand only)');
+  const QC = await newApp('Test Applicant Auto Off', '303-555-0174', 'test.autooff@example.com'); const sl3c = (await cl.get('slots', { round: R[2].id, days: 14 })).slots.filter((x) => x.left > 0);
+  await cl.post('book', { id: QC, round: R[2].id, start: sl3c[0].start }); ok(Number(sql('SELECT COUNT(*) AS n FROM qlinks WHERE app_id = ?', QC)[0].n) === 0, 'with it off, booking sends nothing');
+  await own.post('locsave', { loc: L1, settings: { questionnaire: { autoRound: R[2].id } } });
+  /* the Google Form's CSV, the fallback */
+  const csv = 'Timestamp,Email Address,Phone,"EXAMPLE (Cai: replace with your Google Form questions): Why do you want to work in outside sales?",Can you work Saturdays?,Best time to start?,Anything else?\n12/9/2026 10:00:00,TEST.OTHER@example.com,,"Outdoors, and people.",Yes,Next week,\n12/9/2026 10:05:00,,(303) 555-0173,Duplicate,No,This week,\n12/9/2026 10:09:00,nobody@example.org,,x,Yes,This week,\n';
+  const pv2 = await own.post('qcsv', { loc: L1, csv, go: false }); ok(pv2.matched === 2 && pv2.unmatched.join() === 'nobody@example.org' && pv2.questionsFound === 4 && Number(sql("SELECT COUNT(*) AS n FROM qanswers WHERE app_id = ?", QB)[0].n) === 1, 'CSV check: matched by email, then phone; the unknown row listed; nothing saved yet');
+  await own.post('qcsv', { loc: L1, csv, go: true }); const B2 = (await own.get('applicant', { id: QB })).a;
+  ok(B2.questionnaire.rows[0].items[0].a === 'Duplicate' && B2.history.some((x) => x.kind === 'questionnaire answers imported') && (await cl.post('qcsv', { loc: L1, csv })).status === 403, 'CSV import saves the answers on the profile (admins only)');
+  ok(sql('SELECT status FROM outbox').every((m) => /^held|^cancelled|^sent/.test(m.status) && !/^sent/.test(m.status)), 'nothing was sent: every message is held');
+}
+
 section('export');
 const ex = await own.raw('export', { loc: L1 }); const zb = Buffer.from(await ex.arrayBuffer());
 writeFileSync(join(D, 'export.zip'), zb); const zl = execFileSync('unzip', ['-l', join(D, 'export.zip')]).toString();
@@ -874,6 +948,17 @@ section('demo mode (the Demo switch, a separate made-up store)');
   ok(Object.values(cover).every((n) => n > 0), 'every status has people in demo', JSON.stringify(cover));
   const team = (await dA.get('team', { loc: DL1 })).people;
   ok(team.length >= 10 && team.filter((p) => p.roles.includes('caller')).length >= 4 && team.filter((p) => p.roles.includes('admin')).length >= 2 && team.filter((p) => p.roles.includes('interviewer')).length >= 3 && team.every((p) => p.owner || /@example\.net$/.test(p.email)), 'invented staff: 2 admins, 4 callers, 3 interviewers (example.net)', JSON.stringify(team.map((p) => p.roles.join('+'))));
+  /* 9 Dec: Cai's texts and the questionnaire are in demo too */
+  { const dtp = Object.fromEntries((await dA.get('templates', { loc: DL1 })).templates.map((t) => [t.tkey, t])); const dq = (await dA.get('loc', { loc: DL1 })).loc.settings.questionnaire;
+    ok(/^Good morning {first_name}/.test(dtp['cad:open'].text) && dtp['free:referral-pr-day-1'] && dtp['free:interview-calendar-link'] && dtp.questionnaire && /{questionnaire_link}/.test(dtp.questionnaire.body), 'demo: Cai\'s texts and the Round 3 questionnaire template are on the demo Englewood');
+    ok(dq.questions.length >= 3 && dq.questions.some((x) => x.example) && dq.autoRound > 0, 'demo: the questionnaire has made-up questions and an automatic round');
+    const withQ = sqlDemo('SELECT app_id FROM qanswers').map((x) => x.app_id); ok(withQ.length >= 3, 'demo: a few made-up applicants already have answers');
+    const dap = (await dA.get('applicant', { id: withQ[0] })).a; ok(dap.questionnaire.rows.length === 1 && dap.questionnaire.rows[0].items.some((i) => i.a !== '') && /@example\.(com|net)$/.test(dap.email), 'demo: the profile\'s Questionnaire panel shows answers');
+    const dal = await dA.get('alerts'); ok(dal.alerts.length >= 3 && dal.unseen >= 1, 'demo: the owner sees the interviewer alerts');
+    const dsend = await dA.post('qsend', { id: (await dA.get('list', { loc: DL1, status: 'contacting' })).rows.find((r) => r.email)?.id }); const dtok = (dsend.a.outbox.find((m) => m.trig === 'questionnaire' && m.channel === 'email')?.body.match(/q\/\?t=(demo-[a-f0-9]{32})/) || [])[1];
+    ok(dtok, 'demo: a questionnaire link made in demo carries demo- in its token');
+    const dpg = await fetch(new URL('q/?t=' + dtok, BASE)), dpt = await dpg.text(); ok(dpg.status === 200 && /Demo: made-up data\. Nothing here is real\./.test(dpt) && (await fetch(new URL('q/?t=' + dtok.replace('demo-', ''), BASE))).status === 404, 'demo: the page opens in demo with the band; the same token without demo- is a 404 in the real store');
+    const dpost = await fetch(new URL('q/?t=' + dtok, BASE), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ q1: 'Demo answer.', q2: 'Yes', q3: 'This week' }) }); ok(/saved/.test(await dpost.text()), 'demo: an applicant can answer from the link'); }
   const allApps = (await dA.get('list', { loc: 'all', status: 'open' })).rows;
   ok(allApps.every((a) => /^\+1(303|720|719|970)5550[12]\d\d$/.test(a.phone) || a.phone === '') && allApps.every((a) => a.email === '' || /@example\.(com|net)$/.test(a.email)), 'demo phones are 555-01xx, emails example.com / example.net');
   ok((await dB.get('list', { loc: 'all' })).rows.length === realList0, 'the real session still sees only the real applicants');
@@ -964,7 +1049,7 @@ section('demo mode (the Demo switch, a separate made-up store)');
   ok((await dA.post('demo', { on: false })).ok && (await dA.get('me')).demo === false, 'switched off');
   /* the seed: deterministic, every status and source */
   const T = Math.floor(Date.now() / 1000);
-  const dump = () => php(['-r', `require 'lib.php'; setMode('demo'); $o = []; foreach (['people','roles','locations','rounds','applicants','files','history','calls','interviews','outbox','templates','spend','mailin','booklinks'] as $t) $o[$t] = all("SELECT * FROM $t ORDER BY 1"); echo md5(json_encode($o));`]);
+  const dump = () => php(['-r', `require 'lib.php'; setMode('demo'); $o = []; foreach (['people','roles','locations','rounds','applicants','files','history','calls','interviews','outbox','templates','spend','mailin','booklinks','qlinks','qanswers','alerts'] as $t) $o[$t] = all("SELECT * FROM $t ORDER BY 1"); echo md5(json_encode($o));`]);
   const s1 = JSON.parse(php(['hire.php', 'demoreset', '--seed', '11', '--now', String(T)])); const d1 = dump();
   const s2 = JSON.parse(php(['hire.php', 'demoreset', '--seed', '11', '--now', String(T)])); const d2 = dump();
   ok(s1.ok && d1 === d2 && JSON.stringify(s1.status) === JSON.stringify(s2.status), 'the seed is deterministic (same seed and day: the same rows)');
@@ -1026,7 +1111,7 @@ q("UPDATE applicants SET status = 'removed', removed_reason = 'Asked not to be c
   ok(!('quickNotes' in nr.stored) && nr.stored.phone === '303-555-0199', 'the stored settings are not rewritten');
   ok(nr.tpl.lm1 === 'Edited before the change' && ['cancelled', 'bookinglink', 'reactivation', 'missedcall'].every((k) => k in nr.tpl), 'an edited template is kept; the new templates are added');
   ok(nr.app.opted_out === 1 && nr.app.rating === null && nr.app.no_email === 0 && ['done_by', 'self', 'uid', 'seq'].every((c) => nr.cols.includes(c)), 'the new columns are added; an earlier "Asked not to be contacted" counts as opted out');
-  ok(nr.v === 3 && 'outreach' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 3) and again is harmless; the First outreach template is added');
+  ok(nr.v === 4 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 4) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
 } catch (e) { ok(false, 'the migration test ran', e.message.slice(0, 500)); }
 
 ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));

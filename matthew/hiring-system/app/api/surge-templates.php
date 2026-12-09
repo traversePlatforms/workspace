@@ -236,6 +236,34 @@ $cai
 T],
     ];
 }
+
+/* ---- Cai's text (SMS) templates, 9 Dec 2026 (her "SMS Templates" email). Source: templates-source/cai-surge-sms-2026-12-09.txt.
+ * Her merge fields were GoHighLevel's; here they are the desk's own: contact.first_name {first_name}, location.name {location},
+ * appointment.only_start_time {time}, appointment.only_start_date {date}, location.full_address {office_address}, user.first_name
+ * {caller_first_name}, contact.position {job} (the role they applied for), contact.jobsite {job_board} (the source they came through),
+ * "(Insert link here)" {booking_link} (the private self-booking link, made when the text is written).
+ * Typos fixed (listed in the report to Matthew): "ILet" -> "Let", "leink" -> "link", the name "Referal" -> "Referral", "You're in,
+ * {first_name}" got its "!". Her curly apostrophes became straight ones (a curly one turns a text into a longer, costlier message).
+ * The text bodies carry "Reply STOP to opt out" automatically (tplRender). Only the TEXT of a trigger changes; the email stays.
+ * Where each goes: Open -> cad:open; Day 1/LM1 -> cad:lm1; Day 3/LM3 -> cad:lm3 (Day 2 was not in her email: cad:lm2 stays a placeholder);
+ * Preliminary Interview Confirmation -> Booked, 1st interview; Evening Text Reminder -> Reminder, 1st interview; No Show -> noshow;
+ * Welcome/Orientation -> onboard (Brought on board); Reactivation Day 1 -> reactivation; Reactivation Day 2, the calendar link and the
+ * referral text -> named templates a caller picks (free:...). */
+function surgeTextList(): array {
+    return [
+        'cad:open' => ['Text: Open / New', "Good morning {first_name}, this is {caller_first_name} with {location}. You applied for the {job} role through {job_board}, and we'd like to invite you for an in-person interview at our office. This is an onsite position, and our office address is {office_address}. Let me know if you would like me to send you a link to schedule an appointment."],
+        'cad:lm1' => ['Text: Day 1, left message 1', "Hi {first_name}, just following up regarding the onsite interview for the {job} role at {location}. If you have any questions, feel free to give me a call, or reply here. If you'd like to schedule a time via a calendar link, reply 'Y', or if you are no longer interested, reply 'N'."],
+        'cad:lm3' => ['Text: Day 3, left message 3', "Hey {first_name}, I'm reaching out again regarding the on-site interview for the {job} role at {location}. We'd love to connect and discuss your qualifications further before we wrap up our interview process. If you have any questions, feel free to ask. If you're still interested in moving forward, let me know, and we can send you a calendar link to schedule a time. If not, no problem—just let us know!"],
+        'noshow' => ['', "Hey {first_name}, We're following up on your missed interview scheduled {date} at {time}. We're currently gathering quick feedback to help improve our process. Was there a specific reason the hiring team wasn't able to meet with you? We appreciate any insight you're able to share."],
+        'onboard' => ['', "Congratulations {first_name} and welcome to the {location} team! I have emailed over information for your orientation on {date} at {time}. We look forward to working with you!"],
+        'reactivation' => ['', "Hi {first_name}, This is {caller_first_name} with {location}. I'm reaching out regarding your previous application for our {job} role, which you applied for through {job_board}. With our growth, we are looking to fill some positions again and wanted to extend another invitation to meet with us for an interview which will allow us to discuss your background, skills, and aspirations, and provide insights into our company and the role responsibilities. This is an onsite position, and our office address is {office_address}. We look forward to reconnecting!"],
+        'booked:1' => ['', "You're in, {first_name}! This is a confirmation of your in-person interview with {location} on {date} at {time} for the open {job} role. Your interview will be at our office located at {office_address}. Please make sure to read through your confirmation email for additional details, we look forward to meeting with you!"],
+        'reminder:1' => ['', "Hey {first_name}, this is just a friendly reminder of your interview with {location} tomorrow at {time}. See you then!"],
+        'free:interview-calendar-link' => ['Interview calendar link', "Here is your link to book your interview!\n\n{booking_link}"],
+        'free:reactivation-day-2' => ['Reactivation Day 2', "Hey {first_name}, This is {caller_first_name} with {location}. I wanted to follow up with you regarding the open position you previously applied for on {job_board}. Please let me know if you're interested in scheduling an in-person interview."],
+        'free:referral-pr-day-1' => ['Referral / PR Day 1', "Hi {first_name}, this is Cai with Surge. I'm reaching out because one of our team members thought you'd be a good fit for an opportunity here and passed your information along to our leadership team. We'd like to set up a time for you to come in and meet with one of our hiring managers. Let me know if you'd like me to send you a link to schedule an interview. I've also sent an email over if that's easier for you, I look forward to hearing from you!"],
+    ];
+}
 /* the location's rounds in order; each of her four interview emails finds its round by name, else by place (1st, 2nd, 3rd, 4th) */
 function surgeRoundMap(int $locId): array {
     $rs = rounds($locId); $find = function (string $re, int $pos) use ($rs) { foreach ($rs as $r) if (preg_match($re, $r['name'])) return $r; return $rs[$pos] ?? null; };
@@ -247,6 +275,7 @@ function surgeTemplatesApply(int $locId, string $by, bool $place = true): array 
         $l = loc($locId); $T = surgeTemplateList(); $R = surgeRoundMap($locId); $now = time();
         $keys = ['reactivation' => 'reactivation', 'outreach' => 'outreach', 'maybe' => 'lm2', 'noshow' => 'noshow', 'previous' => 'free:previous-application', 'followup' => 'free:follow-up'];
         foreach (['seat', 'round2', 'manager', 'welcome'] as $k) if ($R[$k]) $keys[$k] = 'booked:' . $R[$k]['id'];
+        $T2 = surgeTextList(); $bk = $T2['booked:1']; $rm = $T2['reminder:1']; unset($T2['booked:1'], $T2['reminder:1']); if ($R['seat']) { $T2['booked:' . $R['seat']['id']] = $bk; $T2['reminder:' . $R['seat']['id']] = $rm; }
         $names = ['previous' => 'Previous application (invite back)', 'followup' => 'Follow-up (previous application)'];
         kvSet('templates.before-surge.' . $now, all('SELECT * FROM templates WHERE loc_id = ?', [$locId]));
         tplDefaults($locId); $done = [];
@@ -257,18 +286,35 @@ function surgeTemplatesApply(int $locId, string $by, bool $place = true): array 
             else q('INSERT INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?,?,?,?,?,?)', [$locId, $tkey, $names[$k] ?? $k, $subject, $body, '']);
             $done[$k] = $tkey . ($R[$k]['name'] ?? false ? ' (' . $R[$k]['name'] . ')' : '');
         }
+        /* Cai's texts (9 Dec): only the text column of an existing trigger; the named ones are made (or their text updated) */
+        $textDone = [];
+        foreach ($T2 as $tkey => [$nm, $txt]) {
+            $cur = one('SELECT * FROM templates WHERE loc_id = ? AND tkey = ?', [$locId, $tkey]);
+            if ($cur) { q('UPDATE templates SET text = ?' . ($nm !== '' ? ', name = ?' : '') . ' WHERE loc_id = ? AND tkey = ?', $nm !== '' ? [$txt, $nm, $locId, $tkey] : [$txt, $locId, $tkey]); }
+            else q('INSERT INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?,?,?,?,?,?)', [$locId, $tkey, $nm !== '' ? $nm : $tkey, '', '', $txt]);
+            $textDone[] = $tkey;
+        }
         /* Cai's call-list sequence (9 Dec): on, with the defaults (Open: her outreach email + text; Day 1: text; Day 2: her "maybe"
            email + text; Day 3: text; then On hold and back with her "Knock Knock" reactivation email after 90 days). Only the first time it is
            applied to a location (kv surge.cadence.<id>), so a later run never undoes an admin's changes. */
         $set = []; $s = json_decode((string) $l['settings'], true) ?: [];
         if (!kvGet('surge.cadence.' . $locId, false)) { $s['cadence'] = ['on' => true, 'workdays' => [1, 2, 3, 4, 5], 'reactDays' => 90, 'steps' => CADENCE_STEPS]; $set[] = 'cadence'; kvSet('surge.cadence.' . $locId, $now); }
+        /* the round questionnaire (9 Dec): one clearly marked example question, sent by itself when booked into the 3rd interview (her "Final Round",
+           which her booking email already points to; Training if there is no 3rd round). Only the first time (kv surge.questionnaire.<id>). */
+        if (!kvGet('surge.questionnaire.' . $locId, false)) {
+            $rs = rounds($locId); $third = $R['manager'] && count($rs) >= 3 ? $R['manager'] : null; if (!$third) foreach ($rs as $r) if (preg_match('/training/i', $r['name'])) { $third = $r; break; }
+            $qq = $s['questionnaire'] ?? locDefaults()['questionnaire'];
+            if (!$qq['questions']) $qq['questions'] = [['id' => 'q1', 'text' => 'EXAMPLE (Cai: replace with your Google Form questions): Why do you want to work in outside sales?', 'type' => 'long', 'options' => [], 'required' => false, 'example' => true]];
+            if (!(int) $qq['autoRound'] && $third) $qq['autoRound'] = (int) $third['id'];
+            $s['questionnaire'] = $qq; $set[] = 'questionnaire'; kvSet('surge.questionnaire.' . $locId, $now);
+        }
         if ($place) {
             if (trim((string) ($s['address'] ?? '')) === '') { $s['address'] = SURGE_ADDRESS; $set[] = 'address'; }
             if (trim((string) ($s['zip'] ?? '')) === '') { $s['zip'] = SURGE_ZIP; $set[] = 'zip'; }
             if (trim((string) ($s['directions'] ?? '')) === '') { $s['directions'] = SURGE_DIRECTIONS; $set[] = 'directions'; }
         }
         if ($set) q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $locId]);
-        logLine('audit.log', ['at' => $now, 'by' => $by, 'kind' => 'surge templates', 'loc' => $locId, 'templates' => array_values($keys), 'settings' => $set]);
-        return ['templates' => $done, 'settingsFilled' => $set];
+        logLine('audit.log', ['at' => $now, 'by' => $by, 'kind' => 'surge templates', 'loc' => $locId, 'templates' => array_values($keys), 'texts' => $textDone, 'settings' => $set]);
+        return ['templates' => $done, 'texts' => $textDone, 'settingsFilled' => $set];
     });
 }

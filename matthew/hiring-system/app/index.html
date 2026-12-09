@@ -142,14 +142,14 @@ function shell() {
   const D = S.me.demo; document.body.classList.toggle('demo', !!D);
   app().innerHTML = `<header class="${D ? 'demo' : ''}">${D ? `<div class="demoband" role="note" id="demoband">${h(S.me.band)}${S.me.canReset ? '<button id="demoreset">Reset demo</button>' : ''}</div>` : ''}<b>Hiring desk</b><select id="locsel" aria-label="Location">${S.locs.length > 1 ? `<option value="all" ${S.L === null ? 'selected' : ''}>All locations</option>` : ''}${S.locs.map((l) => `<option value="${l.id}" ${l.id === S.L ? 'selected' : ''}>${h(l.name)}</option>`).join('')}</select>
   <nav>${tabs.map(([k, n]) => `<button data-v="${k}" class="${k === S.view ? 'on' : ''}">${n}</button>`).join('')}</nav><span class="sp"></span>
-  ${canWork() || S.L === null ? '<button class="s" id="addbtn">+ Add applicant</button>' : ''}<label class="demosw" title="Demo: the whole desk on made-up data, to see it filled out and try every button. Off: the real desk."><input type="checkbox" id="demosw" role="switch" ${D ? 'checked' : ''} aria-label="Demo mode"><span class="tr"></span>Demo</label><span class="who">${h(S.me.name)}</span><button class="s" id="feedbtn">My calendar feed</button><button class="s" id="so">Sign out</button></header><main id="main"></main>`;
+  ${canWork() || S.L === null ? '<button class="s" id="addbtn">+ Add applicant</button>' : ''}<label class="demosw" title="Demo: the whole desk on made-up data, to see it filled out and try every button. Off: the real desk."><input type="checkbox" id="demosw" role="switch" ${D ? 'checked' : ''} aria-label="Demo mode"><span class="tr"></span>Demo</label><span class="who">${h(S.me.name)}</span><button class="s" id="alertbtn" title="Alerts">Alerts <span id="alertn"></span></button><button class="s" id="feedbtn">My calendar feed</button><button class="s" id="so">Sign out</button></header><main id="main"></main>`;
   $('#demosw').onchange = (e) => demoSwitch(e.target.checked);
   if ($('#demoreset')) $('#demoreset').onclick = demoReset;
   $('#locsel').onchange = async (e) => { S.L = e.target.value === 'all' ? null : +e.target.value; localStorage.setItem(locKey(), e.target.value); S.skip = []; S.hubSkip = []; await loadLoc(); shell(); };
   $$('nav button').forEach((b) => (b.onclick = () => { S.view = b.dataset.v; shell(); }));
   $('#so').onclick = async () => { await tryDo(() => post('signout', {})); location.reload(); };
   if ($('#addbtn')) $('#addbtn').onclick = addModal;
-  $('#feedbtn').onclick = feedModal;
+  $('#feedbtn').onclick = feedModal; $('#alertbtn').onclick = alertsModal; alertsPoll();
   ({ process: viewProcess, resumes: viewResumes, hub: viewHub, calendar: viewCalendar, people: viewPeople, hired: viewHired, reports: viewReports, admin: viewAdmin })[S.view]();
 }
 const main = () => $('#main');
@@ -203,6 +203,21 @@ function resumePane(a) {
   if (!a.files?.length) return '<div class="card mute">No resume on file.</div>';
   const f = a.files[a.files.length - 1];
   return `<div class="row small" style="margin-bottom:6px">Download: ${a.files.map((x) => `<a href="${A}?action=file&fid=${x.id}">${h(x.name)}</a>`).join(' · ')}</div><div class="rtext">${h(f.text || 'No text could be read from this file. Download it to read it.')}</div>`;
+}
+/* the round questionnaire (9 Dec 2026): what they answered, with the date; or whether a link is out */
+function qPanel(a) {
+  const q = a.questionnaire; if (!q || (!q.rows.length && !q.link)) return '';
+  const rows = q.rows.map((r) => `<div class="okbox" style="margin:6px 0"><div class="small mute">${h(r.round || 'Questionnaire')} · answered ${fmtT(r.at)}${r.versions > 1 ? ' · changed ' + fmtT(r.updated) : ''}</div>${r.items.map((i) => `<div style="margin:6px 0"><b>${h(i.q)}</b><div style="white-space:pre-wrap">${i.a ? h(i.a) : '<span class="mute">(no answer)</span>'}</div></div>`).join('')}</div>`).join('');
+  return `<h3>Questionnaire</h3>${rows}${q.link ? `<div class="small mute">Link sent ${fmtT(q.link.at)}; ${q.link.live ? 'works until ' + fmtT(q.link.expires) : 'expired or replaced'}. ${q.rows.length ? '' : 'Not answered yet.'}</div>` : ''}`;
+}
+let alertTimer = 0;
+async function alertsPoll() { clearTimeout(alertTimer); const r = await api('alerts', {}).catch(() => null); if (r && $('#alertn')) { $('#alertn').textContent = r.unseen ? '(' + r.unseen + ')' : ''; $('#alertbtn').style.fontWeight = r.unseen ? '700' : ''; } alertTimer = setTimeout(alertsPoll, 60000); }
+async function alertsModal() {
+  const r = await tryDo(() => api('alerts', {})); if (!r) return; const m = document.createElement('div'); m.className = 'modal'; document.body.append(m);
+  m.innerHTML = `<div class="card"><button class="x s" id="alx">Close</button><h2>Alerts</h2>${r.alerts.length ? r.alerts.map((x) => `<div class="row" style="padding:6px 0;border-bottom:1px solid var(--line)"><span class="small mute">${fmtT(x.at)}</span><span style="${x.seen ? '' : 'font-weight:700'}">${h(x.text)}</span><button class="s" data-al="${x.id}" data-app="${x.app_id}">Open</button></div>`).join('') : '<p class="mute">Nothing yet.</p>'}${r.unseen ? '<div class="row" style="margin-top:8px"><button class="s" id="alall">Mark all seen</button></div>' : ''}</div>`;
+  $('#alx').onclick = () => m.remove();
+  $$('[data-al]', m).forEach((b) => (b.onclick = async () => { await post('alertseen', { id: +b.dataset.al }).catch(() => 0); m.remove(); alertsPoll(); openApp(+b.dataset.app); }));
+  if ($('#alall')) $('#alall').onclick = async () => { await post('alertseen', { id: 0 }); m.remove(); alertsPoll(); };
 }
 function histHtml(a) {
   const k = (x) => x.data && Object.keys(x.data).length ? ' — ' + h(Object.entries(x.data).map(([kk, v]) => (kk === 'start' ? fmtT(v) : typeof v === 'object' ? JSON.stringify(v) : v)).join(', ')) : '';
@@ -426,7 +441,8 @@ async function openApp(id) {
   ${a.may.mark ? rateBox(a) : ''}${dupBox(a)}${a.may.work ? appFieldsForm(a, 'd') + `<label>Notes</label><textarea id="dnotes">${h(a.notes)}</textarea>` : `<p>${h(a.phoneShow)} · ${h(a.email)} · ${h(a.job)} · ${h(a.source)}</p>`}${readBox(a)}
   <div class="row" style="margin-top:10px">${a.may.work ? '<button class="p" id="dsave">Save changes</button>' : ''}${a.may.mark && !['removed', 'hired', 'left'].includes(a.status) ? '<button id="dbook">Book…</button>' : ''}
   ${a.may.mark && ['showed', 'booked'].includes(a.status) ? '<button id="dhire">Brought on board</button>' : ''}${a.may.mark && ['hired', 'left'].includes(a.status) ? '<button id="dhired">On-board details</button>' : ''}${a.may.work && a.status !== 'removed' ? removeControl(a) : ''}${a.may.work && a.status === 'removed' ? '<button id="drest">Bring back</button>' : ''}</div>
-  ${a.may.work ? `<div class="row small" style="margin-top:8px">${!['removed', 'hired', 'left', 'hold'].includes(a.status) && !a.interviews.some((i) => i.status === 'booked') ? holdControl() : ''}${a.status === 'hold' ? '<button class="s" id="dunhold">Take off hold</button>' : ''}${a.canReact ? '<button class="s" id="dreact">Reactivate</button>' : ''}${!['removed', 'hired', 'left'].includes(a.status) && !a.opted_out ? '<button class="s" id="dlink">Send booking link</button>' : ''}</div>` : ''}
+  ${a.may.work ? `<div class="row small" style="margin-top:8px">${!['removed', 'hired', 'left', 'hold'].includes(a.status) && !a.interviews.some((i) => i.status === 'booked') ? holdControl() : ''}${a.status === 'hold' ? '<button class="s" id="dunhold">Take off hold</button>' : ''}${a.canReact ? '<button class="s" id="dreact">Reactivate</button>' : ''}${!['removed', 'hired', 'left'].includes(a.status) && !a.opted_out ? '<button class="s" id="dlink">Send booking link</button>' : ''}${!['removed', 'hired', 'left'].includes(a.status) && !a.opted_out && a.questionnaire?.configured ? '<button class="s" id="dqsend">Send questionnaire</button>' : ''}</div>` : ''}
+  ${qPanel(a)}
   ${a.may.work ? `<div class="row small" style="margin-top:8px"><label style="margin:0">Add a resume</label><input type="file" id="dfile" accept=".pdf,.doc,.docx" style="width:auto"></div>` : ''}
   ${a.may.work ? `<div class="row small" style="margin-top:8px"><select id="dfree" style="width:auto"></select><button class="s" id="dsend">Write to the outbox</button></div>` : ''}
   <h3>Interviews</h3>${ivs ? `<div style="overflow:auto"><table><tr><th>Round</th><th>When</th><th>Status</th><th>Booked by</th><th>Done by</th><th></th></tr>${ivs}</table></div>` : '<div class="mute small">None yet.</div>'}
@@ -441,6 +457,7 @@ async function openApp(id) {
   if ($('#dunhold')) $('#dunhold').onclick = () => tryDo(async () => { await post('unhold', { id }); toast('Back on the call list.'); again(); });
   if ($('#dreact')) $('#dreact').onclick = () => tryDo(async () => { await post('reactivate', { id }); toast('Reactivated: back on the call list; its template written to the outbox (not sent).'); again(); });
   if ($('#dlink')) $('#dlink').onclick = () => linkModal(a, again);
+  if ($('#dqsend')) $('#dqsend').onclick = () => tryDo(async () => { const r2 = await post('qsend', { id }); toast(r2.queued ? 'Questionnaire invitation written to the outbox (not sent).' : 'Link made, but they have no phone or email to write it to.'); again(); });
   if ($('#doptin')) $('#doptin').onclick = () => { if (confirm('Clear the opt-out? Only if they asked to hear from you again.')) tryDo(async () => { await post('optout', { id, on: 0 }); again(); }); };
   wireRate(d);
   if ($('#rmgo')) $('#rmgo').onclick = () => removeGo(a, again);
@@ -606,7 +623,7 @@ function addModal() {
 
 /* ---- admin ---- */
 let cqRead = () => [];
-const AK = [['loc', 'Location'], ['rounds', 'Rounds'], ['team', 'Team'], ['tpl', 'Templates'], ['apply', 'Apply page'], ['import', 'CSV import'], ['mail', 'Job-board emails'], ['export', 'Export']];
+const AK = [['loc', 'Location'], ['rounds', 'Rounds'], ['team', 'Team'], ['tpl', 'Templates'], ['qn', 'Questionnaire'], ['apply', 'Apply page'], ['import', 'CSV import'], ['mail', 'Job-board emails'], ['export', 'Export']];
 async function viewAdmin() {
   if (needLoc('admin')) return; S.ad ??= 'loc'; await loadLoc(); const s = S.loc.settings;
   const AKs = S.me.demo && S.me.canReset ? [...AK, ['demo', 'Demo']] : AK; if (!AKs.find(([k]) => k === S.ad) && S.ad !== 'newloc') S.ad = 'loc';
@@ -678,7 +695,7 @@ async function viewAdmin() {
   if (S.ad === 'tpl') {
     const r = await tryDo(() => api('templates', { loc: S.L })); if (!r) return; let cur = S.tplKey && r.templates.find((t) => t.tkey === S.tplKey) || r.templates[0];
     const draw = () => { b.innerHTML = `<div class="grid2"><div><table>${r.templates.map((t) => `<tr class="click" data-t="${h(t.tkey)}"><td>${t.tkey === cur?.tkey ? '<b>' + h(t.name) + '</b>' : h(t.name)}</td></tr>`).join('')}</table><button class="s" id="tnew" style="margin-top:8px">+ Free template (sent by hand)</button>
-      <p class="small mute">Merge fields: {first_name} {name} {job} {location} {office_address} {round} {date} {time} {next_business_day} {caller_first_name} {phone} {booking_link} (a private link where they pick their own time; made when the message is written) {job_board} (the job board they applied through) {when} (the interview's date and time written out in full) {directions} (the parking directions in Location). A template that ends with its own sign-off gets nothing added. Texts get "Reply STOP to opt out." added; emails end "Thanks," and the location's name.</p></div>
+      <p class="small mute">Merge fields: {questionnaire_link} (the private page where they answer your questionnaire) {first_name} {name} {job} {location} {office_address} {round} {date} {time} {next_business_day} {caller_first_name} {phone} {booking_link} (a private link where they pick their own time; made when the message is written) {job_board} (the job board they applied through) {when} (the interview's date and time written out in full) {directions} (the parking directions in Location). A template that ends with its own sign-off gets nothing added. Texts get "Reply STOP to opt out." added; emails end "Thanks," and the location's name.</p></div>
       <div>${cur ? `<label>Name</label><input id="tpn" value="${h(cur.name)}"><label>Email subject</label><input id="tps" value="${h(cur.subject)}"><label>Email body</label><textarea id="tpb" style="min-height:170px">${h(cur.body)}</textarea><label>Text (phase 2: not sent)</label><textarea id="tpt">${h(cur.text)}</textarea>
       <div class="row" style="margin-top:8px"><button class="p" id="tpsave">Save</button><button id="tpprev">Preview with a test applicant</button></div><div id="tpout"></div>` : ''}</div></div>`;
       $$('[data-t]', b).forEach((x) => (x.onclick = () => { cur = r.templates.find((t) => t.tkey === x.dataset.t); S.tplKey = cur.tkey; draw(); }));
@@ -696,6 +713,27 @@ async function viewAdmin() {
     <label class="row"><input type="checkbox" id="apo" ${ap.open ? 'checked' : ''}> Taking applications</label><label>Title</label><input id="apt" value="${h(ap.title)}"><label>Intro</label><textarea id="api">${h(ap.intro)}</textarea><label>Consent line (calls, texts, emails)</label><textarea id="apc">${h(ap.consent)}</textarea><label>Thank-you words</label><textarea id="apth">${h(ap.thanks)}</textarea>
     <p class="small mute">{location} becomes the location's name. Job choices and the "how did you hear" list come from the Location tab.</p><button class="p" id="apsave">Save</button>`;
     $('#apsave').onclick = () => saveLoc({ apply: { open: $('#apo').checked, title: $('#apt').value, intro: $('#api').value, consent: $('#apc').value, thanks: $('#apth').value } });
+  }
+  if (S.ad === 'qn') {
+    const qc = s.questionnaire, TY = { short: 'Short text', long: 'Long text', yesno: 'Yes / no', choice: 'Multiple choice' }, qs = JSON.parse(JSON.stringify(qc.questions)), rs = S.loc.rounds.filter((r) => r.active);
+    const draw = () => { b.innerHTML = `<p class="small mute">Type the questions from your Google Form. Applicants answer on a private page (q/?t=…, works ${qc.days} days, they can change answers until then); answers land on their profile under "Questionnaire", and the interviewer for that round gets an alert and a held email with the answers. Nothing is sent yet: email sending is off and texting is phase 2.</p>
+      <table><tr><th>Question</th><th>Type</th><th>Choices (one per line)</th><th>Required</th><th></th></tr>${qs.map((x, i) => `<tr><td><input data-qt="${i}" value="${h(x.text)}" style="min-width:260px"></td><td><select data-qy="${i}" style="width:auto">${Object.entries(TY).map(([k, n]) => `<option value="${k}" ${k === x.type ? 'selected' : ''}>${n}</option>`).join('')}</select></td>
+      <td><textarea data-qo="${i}" style="min-height:50px" ${x.type === 'choice' ? '' : 'disabled'}>${h((x.options || []).join('\n'))}</textarea></td><td><input type="checkbox" data-qr="${i}" ${x.required ? 'checked' : ''}></td><td><button class="s d" data-qx="${i}">Delete</button></td></tr>`).join('')}</table>
+      <div class="row" style="margin:8px 0"><button class="s" id="qadd">+ Question</button></div>
+      <div class="f2"><div><label>Send it by itself when someone is booked into</label><select id="qauto"><option value="0">(nobody: only by the button on a profile)</option>${rs.map((r) => `<option value="${r.id}" ${r.id === qc.autoRound ? 'selected' : ''}>${h(r.name)}</option>`).join('')}</select></div><div><label>The link works for (days)</label><input id="qdays" type="number" min="1" max="60" value="${qc.days}"></div></div>
+      <p class="small mute">The invitation uses the "Round 3 questionnaire" template (Admin, Templates; {questionnaire_link}). The interviewer is whoever runs that round (Admin, Rounds: Who runs it); with no one named, this location's admins.</p>
+      <button class="p" id="qsave">Save</button>
+      <h3>Already answered on the Google Form?</h3><p class="small mute">Fallback: upload the Form's CSV export (Responses, Download .csv). Each column is matched to a question by its exact words, and each row to an applicant by email, then phone. Save the questions above first.</p>
+      <input type="file" id="qcf" accept=".csv,text/csv"><div class="row" style="margin-top:6px"><button class="s" id="qcprev" disabled>Check it</button><button class="s p" id="qcgo" disabled>Import the answers</button></div><div id="qcout" class="small" style="margin-top:6px"></div>`;
+      const sync = () => qs.forEach((x, i) => { x.text = $(`[data-qt="${i}"]`).value; x.type = $(`[data-qy="${i}"]`).value; x.options = unlines($(`[data-qo="${i}"]`).value); x.required = $(`[data-qr="${i}"]`).checked; });
+      $$('[data-qy]').forEach((x) => (x.onchange = () => { sync(); draw(); })); $$('[data-qx]').forEach((x) => (x.onclick = () => { sync(); qs.splice(+x.dataset.qx, 1); draw(); }));
+      $('#qadd').onclick = () => { sync(); qs.push({ id: '', text: '', type: 'short', options: [], required: false }); draw(); };
+      $('#qsave').onclick = () => { sync(); saveLoc({ questionnaire: { questions: qs, autoRound: $('#qauto').value, days: $('#qdays').value } }); };
+      let csv = ''; const run = (go) => tryDo(async () => { const x = await post('qcsv', { loc: S.L, csv, go }); $('#qcout').innerHTML = `<div class="okbox">${go ? 'Imported' : 'Would import'} answers for ${x.matched} applicant(s). Questions found in the file: ${x.questionsFound}.${x.questionsMissing.length ? ' Not in the file: ' + h(x.questionsMissing.join('; ')) + '.' : ''}${x.unmatched.length ? '<br>No applicant matched: ' + h(x.unmatched.join(', ')) : ''}</div>`; });
+      $('#qcf').onchange = async (e) => { csv = await e.target.files[0].text(); $('#qcprev').disabled = $('#qcgo').disabled = false; };
+      $('#qcprev').onclick = () => run(false); $('#qcgo').onclick = () => run(true);
+    };
+    draw();
   }
   if (S.ad === 'import') {
     b.innerHTML = `<p class="small mute">For the ADA export, Facebook or Instagram lead-form downloads, or any list. Upload, match the columns once (saved for this location), preview, import. Each row goes through the duplicate check.</p><input type="file" id="cf" accept=".csv,text/csv"><div id="cmap"></div>`;

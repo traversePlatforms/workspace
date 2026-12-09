@@ -283,6 +283,7 @@ function handle(string $action, bool $isPost, array $b): array {
         return ['item' => rqOut($r, true)];
     }
     /* addition 8: my private calendar feed (only whether it is on; the address is shown once, when made) */
+    if ($action === 'alerts') return alertsFor($me);
     if ($action === 'feed') { $p = one('SELECT feed_hash, feed_at FROM people WHERE id = ?', [$me['id']]); return ['on' => $p['feed_hash'] !== '', 'at' => $p['feed_at'] === null ? null : (int) $p['feed_at']]; }
     /* addition 4: who a resend would reach (a preview; nothing written) */
     if ($action === 'resendplan') { [$r, $day] = resendArgs($me, $b); return resendRun($r, $day, $ME, false); }
@@ -481,7 +482,7 @@ function handle(string $action, bool $isPost, array $b): array {
     if ($action === 'tplsave') {
         $lid = (int) $L; need($me, $lid, 'admin'); $k = (string) ($b['tkey'] ?? '');
         if ($k === 'new') { $k = 'free:' . slugify((string) ($b['name'] ?? 'message')); }
-        if (!preg_match('/^(lm1|lm2|noshow|rescheduled|onboard|cancelled|bookinglink|reactivation|missedcall|outreach|cad:[a-z0-9-]+|(booked|reminder):\d+|free:[a-z0-9-]+)$/', $k)) fail('Unknown template.');
+        if (!preg_match('/^(lm1|lm2|noshow|rescheduled|onboard|cancelled|bookinglink|reactivation|missedcall|outreach|questionnaire|cad:[a-z0-9-]+|(booked|reminder):\d+|free:[a-z0-9-]+)$/', $k)) fail('Unknown template.');
         q('INSERT INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?,?,?,?,?,?) ON CONFLICT (loc_id, tkey) DO UPDATE SET name = excluded.name, subject = excluded.subject, body = excluded.body, text = excluded.text',
             [$lid, $k, oneLine($b['name'] ?? $k, 80), oneLine($b['subject'] ?? '', 200), clean($b['body'] ?? '', 6000), clean($b['text'] ?? '', 1000)]);
         logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'template saved', 'loc' => $lid, 'tkey' => $k]);
@@ -533,6 +534,13 @@ function handle(string $action, bool $isPost, array $b): array {
                 $cur['steps'] = $st;
             }
             $s['cadence'] = $cur;
+        }
+        if (isset($in['questionnaire'])) {   /* the round questionnaire (9 Dec 2026): questions, the round that sends it by itself, days the link works */
+            $qc = (array) $in['questionnaire']; $cur = $s['questionnaire'];
+            if (isset($qc['questions'])) $cur['questions'] = qNormalize((array) $qc['questions'], $cur['questions']);
+            if (isset($qc['autoRound'])) { $ar = (int) $qc['autoRound']; if ($ar && !one('SELECT id FROM rounds WHERE id = ? AND loc_id = ? AND active = 1', [$ar, $lid])) fail('Pick one of this location\'s rounds.'); $cur['autoRound'] = $ar; }
+            if (isset($qc['days'])) $cur['days'] = max(1, min(60, (int) $qc['days']));
+            $s['questionnaire'] = $cur;
         }
         if (isset($in['calendarEmail'])) { $ce = trim((string) $in['calendarEmail']); if ($ce !== '' && normEmail($ce) === '') fail('The calendar email does not look right.'); $s['calendarEmail'] = normEmail($ce); }
         if (isset($in['followup']['link'])) $s['followup']['link'] = max(0, min(60, (int) $in['followup']['link']));
@@ -629,6 +637,15 @@ function handle(string $action, bool $isPost, array $b): array {
         if (!empty($b['fromCall'])) { if (in_array($a['status'], ['removed', 'hired', 'left'], true)) fail('Not on the call list.'); return tx(function () use ($a, $b, $ME, $now, $me) { callOutcome($a, 'link', $ME, $now, $b); return ['a' => detail(app((int) $a['id']), $me)]; }); }
         return tx(function () use ($a, $b, $ME, $me) { $n = sendBookLink($a, (int) ($b['round'] ?? 0), $ME); return ['queued' => $n, 'a' => detail(app((int) $a['id']), $me)]; });
     }
+    if ($action === 'qsend') {   /* the round questionnaire's invitation, written to the outbox (held, never sent) */
+        $a = needApp($me, (int) ($b['id'] ?? 0), 'work');
+        return tx(function () use ($a, $b, $ME, $me) { $n = qSend($a, $ME, (int) ($b['round'] ?? 0)); return ['queued' => $n, 'a' => detail(app((int) $a['id']), $me)]; });
+    }
+    if ($action === 'qcsv') {   /* the fallback: the Google Form's CSV export, matched to applicants by email, then phone */
+        $lid = (int) $L; need($me, $lid, 'admin'); $rows = csvRows((string) ($b['csv'] ?? '')); if (count($rows) < 2) fail('The file needs a header row and at least one row.');
+        return tx(fn() => qImport($lid, $rows, !empty($b['go']), $ME));
+    }
+    if ($action === 'alertseen') { q('UPDATE alerts SET seen = 1 WHERE (person_id = ? OR ?) AND (id = ? OR ? = 0)', [$me['id'], (isDemo() && $me['owner']) ? 1 : 0, (int) ($b['id'] ?? 0), (int) ($b['id'] ?? 0)]); return alertsFor($me); }
     if ($action === 'resend') { [$r, $day] = resendArgs($me, $b); return tx(fn() => resendRun($r, $day, $ME, true)); }
     if ($action === 'missedcall') { $lid = (int) $L; need($me, $lid, 'work'); return missedCall($lid, (string) ($b['number'] ?? ''), $ME); }
     if ($action === 'feedmake') {   /* 8: a new private feed address (the old one stops working); shown once */
@@ -661,7 +678,7 @@ function detail(array $a, array $me): array {
         'calls' => all('SELECT at, by, outcome, note FROM calls WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
         'interviews' => all('SELECT i.id, i.round_id, r.name AS round_name, i.start, i.len, i.status, i.confirmed, i.booked_by, i.booked_at, i.marked_by, i.note, i.done_by, i.self FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start DESC', [$a['id']]),
         'outbox' => all('SELECT at, by, trig, channel, dest, subject, body, due_at, status, attach_name FROM outbox WHERE app_id = ? ORDER BY id DESC', [$a['id']]),
-        'seq' => cadInfo($a, $l), 'may' => ['work' => may($me, (int) $a['loc_id'], 'work'), 'mark' => may($me, (int) $a['loc_id'], 'mark'), 'admin' => may($me, (int) $a['loc_id'], 'admin')]];
+        'questionnaire' => qDetail($a), 'seq' => cadInfo($a, $l), 'may' => ['work' => may($me, (int) $a['loc_id'], 'work'), 'mark' => may($me, (int) $a['loc_id'], 'mark'), 'admin' => may($me, (int) $a['loc_id'], 'admin')]];
 }
 
 /* the Call Hub's order: new today first, then follow-ups due, then the oldest untouched, then the rest that are due */

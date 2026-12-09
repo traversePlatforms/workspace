@@ -47,7 +47,7 @@ function demoReset(int $seed = DEMO_SEED, ?int $now = null, string $base = ''): 
     if (!isDemo() || dataDir() !== demoDir()) throw new LogicException('demoReset outside demo');
     $now ??= time(); $base = $base !== '' ? $base : (string) kvGet('desk.base', '');
     $out = tx(function () use ($seed, $now, $base) {
-        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue'] as $t) q("DELETE FROM $t");
+        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue', 'qlinks', 'qanswers', 'alerts'] as $t) q("DELETE FROM $t");
         q("DELETE FROM kv WHERE k <> 'schema.v'");
         if ($base !== '') kvSet('desk.base', $base);
         rmTree(demoDir() . '/files'); rmTree(demoDir() . '/mail');
@@ -105,11 +105,40 @@ final class DemoSeed {
         /* 9 Dec 2026: Cai's email templates on the demo Englewood too (its own made-up address; made-up directions) */
         $s = json_decode((string) val('SELECT settings FROM locations WHERE id = ?', [$this->L[0]['id']]), true); $s['directions'] = 'Park in any open spot out front and check in at the front desk on the second floor.';
         q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $this->L[0]['id']]); surgeTemplatesApply($this->L[0]['id'], 'demo seed', false);
+        $this->questionnaire();
         q("UPDATE rqueue SET send_text = 1 WHERE loc_id = ? AND status = 'open'", [$this->L[0]['id']]);   /* the sequence's first step has a text too */
         $st = []; foreach (all('SELECT status, COUNT(*) n FROM applicants GROUP BY status') as $r) $st[$r['status']] = (int) $r['n'];
         $src = []; foreach (all('SELECT source, COUNT(*) n FROM applicants GROUP BY source') as $r) $src[$r['source']] = (int) $r['n'];
         return ['seed' => $this->seed, 'status' => $st, 'source' => $src, 'totals' => ['applicants' => (int) val('SELECT COUNT(*) FROM applicants'), 'calls' => (int) val('SELECT COUNT(*) FROM calls'),
             'interviews' => (int) val('SELECT COUNT(*) FROM interviews'), 'outbox' => (int) val('SELECT COUNT(*) FROM outbox'), 'files' => (int) val('SELECT COUNT(*) FROM files'), 'people' => (int) val('SELECT COUNT(*) FROM people')]];
+    }
+
+    /* 9 Dec 2026: the round questionnaire in demo: Englewood's example question plus a few made-up ones, answers on four made-up applicants, an open link on one
+       (demo- token, as booking links), and alerts for the interviewer who runs that round */
+    private function questionnaire(): void {
+        $lid = $this->L[0]['id']; $l = loc($lid); $s = locSettings($l);
+        $s['questionnaire']['questions'] = qNormalize([
+            ['text' => 'EXAMPLE (made up): Why do you want to work in outside sales?', 'type' => 'long', 'required' => true, 'example' => true],
+            ['text' => 'Are you comfortable working outdoors in all weather?', 'type' => 'yesno', 'required' => true],
+            ['text' => 'When could you start?', 'type' => 'choice', 'options' => ['This week', 'In two weeks', 'In a month or more'], 'required' => true],
+            ['text' => 'Anything else we should know?', 'type' => 'short', 'required' => false]]);
+        q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $lid]);
+        $qs = $s['questionnaire']['questions']; $rid = (int) $s['questionnaire']['autoRound'];
+        $A = ['I like talking with people and I want pay that follows effort.', 'Yes', 'This week', 'I can work Saturdays.'];
+        $B = ['My last job was retail; I want to build something of my own.', 'Yes', 'In two weeks', ''];
+        $C = ['A friend on the team told me about it.', 'No', 'In a month or more', 'I have a class on Tuesdays.'];
+        $D = ['I am good at follow-up and I like a clear target.', 'Yes', 'This week', ''];
+        $who = all("SELECT id FROM applicants WHERE loc_id = ? AND status IN ('booked','showed','hired','contacting') AND email <> '' ORDER BY id LIMIT 8", [$lid]);
+        $now = $this->now; $i = 0;
+        foreach ([$A, $B, $C, $D] as $k => $vals) {
+            if (!isset($who[$k * 2])) break; $a = app((int) $who[$k * 2]['id']); $ans = []; foreach ($qs as $j => $q) $ans[$q['id']] = $vals[$j] ?? '';
+            $t = $now - ($k + 1) * 3600 * 7;
+            q('INSERT OR IGNORE INTO qanswers (app_id, loc_id, round_id, questions, answers, at, updated) VALUES (?,?,?,?,?,?,?)', [$a['id'], $lid, $rid, jenc($qs), jenc($ans), $t, $t]);
+            q('INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?,?,?,?,?,?)', [$a['id'], $lid, $t, 'Applicant (questionnaire)', 'questionnaire answered', jenc(['round' => (string) val('SELECT name FROM rounds WHERE id = ?', [$rid])])]);
+            foreach (qWho($a, $rid) as $p) q('INSERT INTO alerts (person_id, loc_id, app_id, at, kind, text, seen) VALUES (?,?,?,?,?,?,?)', [$p['id'], $lid, $a['id'], $t, 'questionnaire', $a['name'] . ' answered the questionnaire.', $k > 1 ? 1 : 0]);
+            $i++;
+        }
+        if (isset($who[1])) { $a = app((int) $who[1]['id']); q('INSERT INTO qlinks (app_id, loc_id, round_id, tok_hash, by, at, expires) VALUES (?,?,?,?,?,?,?)', [$a['id'], $lid, $rid, hash('sha256', 'demo-seed-' . $a['id']), 'demo seed', $now - 86400, $now + 6 * 86400]); }
     }
 
     /* two locations, their rounds with weekly slots and seats, the templates */

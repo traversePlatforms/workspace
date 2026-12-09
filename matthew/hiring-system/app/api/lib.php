@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-09.1';
+const HIRE_BUILD = '2026-12-09.2';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -130,12 +130,18 @@ CREATE TABLE IF NOT EXISTS rqueue (id INTEGER PRIMARY KEY, batch_id INTEGER NOT 
   read_at INTEGER, by TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS rq_loc ON rqueue (loc_id, status, batch_id);
 CREATE INDEX IF NOT EXISTS rq_read ON rqueue (readst);
+CREATE TABLE IF NOT EXISTS qlinks (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL DEFAULT 0, tok_hash TEXT NOT NULL UNIQUE, by TEXT NOT NULL, at INTEGER NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS ql_app ON qlinks (app_id);
+CREATE TABLE IF NOT EXISTS qanswers (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL DEFAULT 0, questions TEXT NOT NULL, answers TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL, versions INTEGER NOT NULL DEFAULT 1, UNIQUE (app_id, round_id));
+CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, app_id INTEGER NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0);
+CREATE INDEX IF NOT EXISTS al_p ON alerts (person_id, seen);
 SQL);
 }
 /* the additions of 7 Dec 2026 (SPEC, Additions): columns added, nothing dropped or rewritten; settings already saved stay as they are
    (new keys come from locDefaults() when read); new templates go in with INSERT OR IGNORE so edited ones stay. Runs once per version.
-   Version 3 (9 Dec 2026): the resume batches' two tables (made in schema(), CREATE IF NOT EXISTS) and the "First outreach" template. */
-const SCHEMA_V = 3;
+   Version 3 (9 Dec 2026): the resume batches' two tables (made in schema(), CREATE IF NOT EXISTS) and the "First outreach" template.
+   Version 4 (9 Dec 2026): the questionnaire's three tables (qlinks, qanswers, alerts; schema()) and the "Round 3 questionnaire" template. */
+const SCHEMA_V = 4;
 function migrate(PDO $p): void {
     $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
     if ($ver() >= SCHEMA_V) return;
@@ -230,6 +236,8 @@ function locDefaults(): array {
            template for its email and for its text ('' = none). workdays: ISO days counted (1 = Monday … 7 = Sunday). After the last step
            with no reply they go On hold and come back by themselves after reactDays, with the Reactivation template (0 = never). */
         'cadence' => ['on' => false, 'workdays' => [1, 2, 3, 4, 5], 'reactDays' => 90, 'steps' => CADENCE_STEPS],
+        /* 9 Dec 2026: the round questionnaire (questionnaire.php). autoRound: the round id that sends it when someone is booked (0 = by hand only) */
+        'questionnaire' => ['autoRound' => 0, 'days' => 7, 'questions' => []],
     ];
 }
 function locSettings(array $loc): array {
@@ -277,6 +285,7 @@ function tplDefaultList(int $locId): array {
         'cad:lm1' => ['Text: Day 1, left message 1 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, {location} here. We just left you a voicemail."],
         'cad:lm2' => ['Text: Day 2, left message 2 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, {location} again. We left another voicemail."],
         'cad:lm3' => ['Text: Day 3, left message 3 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, last try from {location} for now."],
+        'questionnaire' => ['Round 3 questionnaire', 'A few questions before your interview, {first_name}', "Hi {first_name},\n\nBefore your {round}, please take a few minutes to answer some questions:\n{questionnaire_link}\n\nThe link works for a week, and you can change your answers until then. Questions: {phone}.", "Hi {first_name}, {location} here. Before your {round}, please answer a few questions: {questionnaire_link}"],
         'outreach' => ['First outreach', 'Thanks for applying, {first_name}', "Hi {first_name},\n\nThanks for applying with {location}. We'd like to set up an interview. Reply here or call or text {phone}.", "Hi {first_name}, thanks for applying with {location}. Call or text {phone} to set up an interview."],
     ];
     foreach (rounds($locId, true) as $r) {
@@ -306,7 +315,7 @@ function mergeVals(array $app, array $loc, ?array $iv, string $by): array {
     return ['{first_name}' => firstName((string) $app['name']), '{name}' => (string) $app['name'], '{job}' => (string) $app['job'], '{location}' => (string) $loc['name'],
         '{office_address}' => ($where ?? '') !== '' ? $where : (string) $s['address'], '{round}' => $round, '{date}' => $date, '{time}' => $time,
         '{next_business_day}' => nextBusinessDay($tz, time()), '{caller_first_name}' => firstName($by), '{phone}' => showPhone(normPhone((string) $s['phone']) ?: (string) $s['phone']),
-        '{booking_link}' => '',
+        '{booking_link}' => '', '{questionnaire_link}' => '',
         /* 9 Dec 2026 (Cai's templates): the job board they applied through, the date and time written out in full, the parking directions */
         '{job_board}' => (string) ($app['source'] ?? ''), '{when}' => $when, '{directions}' => (string) ($s['directions'] ?? '')];
 }
@@ -665,6 +674,7 @@ function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool
     $cols = implode(', ', array_map(fn($k) => "$k = ?", array_keys($set))); q("UPDATE applicants SET $cols WHERE id = ?", [...array_values($set), $a['id']]);
     $a2 = app((int) $a['id']); hist($a2, $by, $old ? 'rescheduled' : 'booked', ['round' => $r['name'], 'start' => $start] + ($self ? ['by' => 'the applicant, from their link'] : []));
     queueMsg($a2, $old ? 'rescheduled' : 'booked:' . $roundId, $by, $iv, null, ['ics' => icsFor($iv, 'REQUEST')]);
+    qAutoOnBook($a2, $roundId, (bool) $old, $by);
     /* reminders, at the location's times, while still ahead */
     $rem = locSettings($l)['reminders']; $tz = tzOf($l);
     if (($rem['dayBefore'] ?? '') !== '') { $d = (new DateTimeImmutable('@' . $start))->setTimezone($tz)->modify('-1 day'); [$hh, $mm] = array_map('intval', explode(':', $rem['dayBefore'])); $t = $d->setTime($hh, $mm)->getTimestamp(); if ($t > $now) queueMsg($a2, 'reminder:' . $roundId, $by, $iv, $t); }
@@ -675,3 +685,5 @@ function bookSlot(array $a, int $roundId, int $start, string $by, int $now, bool
 require_once __DIR__ . '/resume.php';
 /* ---- resume batches (9 Dec 2026) ---- */
 require_once __DIR__ . '/rqueue.php';
+/* ---- the round questionnaire and alerts (9 Dec 2026) ---- */
+require_once __DIR__ . '/questionnaire.php';

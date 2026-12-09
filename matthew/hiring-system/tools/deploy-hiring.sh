@@ -26,6 +26,7 @@ for f in "$P"/app/api/*.php "$P"/app/api/zips-co.txt; do b=$(basename "$f"); L+=
 L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min" "$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.php|copy")   # J.A.R.V.I.S. (9 Dec)
 L+=("$P/app/apply/index.php|$SRC/apply/index.php|$PUB/apply/index.php|copy")
 L+=("$P/app/book/index.php|$SRC/book/index.php|$PUB/book/index.php|copy")
+L+=("$P/app/q/index.php|$SRC/q/index.php|$PUB/q/index.php|copy")   # the round questionnaire page (9 Dec)
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   n=$(echo "$dst" | tr '/' '_')
   if git cat-file -e "$BASE:$src" 2>/dev/null; then

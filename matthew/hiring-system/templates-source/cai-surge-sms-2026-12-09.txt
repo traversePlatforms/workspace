@@ -1,0 +1,118 @@
+=== SMS Templates
+Text
+
+Template
+
+
+Interview Calendar Link
+
+Here is your link to book your interview!
+
+
+(Insert link here)
+
+
+
+
+
+
+Evening Text Reminder
+
+Hey {{contact.first_name}}, this is just a friendly reminder of your
+interview with {{location.name}} tomorrow at
+{{appointment.only_start_time}}. See you then!
+
+
+Open/New Candidate Text
+
+Good morning {{contact.first_name}}, this is {{user.first_name}} with {{
+location.name}}. You applied for the {{contact.position}} role through
+{{contact.jobsite}}, and we’d like to invite you for an in-person interview
+at our office. This is an onsite position, and our office address is
+{{location.full_address}}. Let me know if you would like me to send you a
+link to schedule an appointment.
+
+
+Day 1/LM1 Text
+
+Hi {{contact.first_name}}, just following up regarding the onsite interview
+for the {{contact.position}} role at {{location.name}}. If you have any
+questions, feel free to give me a call, or reply here. If you’d like to
+schedule a time via a calendar link, reply 'Y', or if you are no longer
+interested, reply 'N'.
+
+
+Day 3/LM3 Text
+
+Hey {{contact.first_name}}, I’m reaching out again regarding the on-site
+interview for the {{contact.position}} role at {{location.name}}. We’d love
+to connect and discuss your qualifications further before we wrap up our
+interview process. If you have any questions, feel free to ask. If you’re
+still interested in moving forward, let me know, and we can send you a
+calendar link to schedule a time. If not, no problem—just let us know!
+
+
+Preliminary Interview Confirmation
+
+You’re in, {{contact.first_name}} This is a confirmation of your in-person
+interview with {{location.name}} on {{appointment.only_start_date}} at
+{{appointment.only_start_time}} for the open {{contact.position}} role.
+Your interview will be at our office located at {{location.full_address}}.
+Please make sure to read through your confirmation email for additional
+details, we look forward to meeting with you!
+
+
+No Show Text
+
+Hey {{contact.first_name}}, We’re following up on your missed interview
+scheduled {{appointment.only_start_date}} at
+{{appointment.only_start_time}}. We’re currently gathering quick feedback
+to help improve our process. Was there a specific reason the hiring team
+wasn’t able to meet with you? We appreciate any insight you’re able to
+share.
+
+
+Welcome/Orientation Confirmation
+
+Congratulations {{contact.first_name}} and welcome to the {{location.name}}
+team! I have emailed over information for your orientation on
+{{appointment.only_start_date}} at {{appointment.only_start_time}}. We look
+forward to working with you!
+
+
+Reactivation Day 1
+
+Hi {{contact.first_name}}, This is {{user.first_name}} with {{location.name}}.
+I'm reaching out regarding your previous application for our
+{{contact.position}} role, which you applied for through
+{{contact.jobsite}}. With our growth, we are looking to fill some positions
+again and wanted to extend another invitation to meet with us for an
+interview which will allow us to discuss your background, skills, and
+aspirations, and provide insights into our company and the role
+responsibilities. This is an onsite position, and our office address is
+{{location.full_address}}. We look forward to reconnecting!
+
+
+Reactivation Day 2
+
+Hey {{contact.first_name}}, This is {{user.first_name}} with {{location.name}}.
+I wanted to follow up with you regarding the open position you previously
+applied for on {{contact.jobsite}}. Please let me know if you're interested
+in scheduling an in-person interview.
+
+
+Referal/PR Day 1 Text
+
+Hi {{contact.first_name}}, this is Cai with Surge. I'm reaching out because
+one of our team members thought you'd be a good fit for an opportunity here
+and passed your information along to our leadership team. We'd like to set
+up a time for you to come in and meet with one of our hiring managers. ILet
+me know if you'd like me to send you a leink to schedule an interview. I've
+also sent an email over if that's easier for you, I look forward to hearing
+from you!
+
+=== Candidate Contact Form
+When I click on a candidate, I'd like something like this to see their
+information, and how to navigate their application. There's an example of
+how I'd like to put them on hold as well.
+
