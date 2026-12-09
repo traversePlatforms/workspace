@@ -128,11 +128,11 @@
     "hold": "Tag players only with permission."
   },
   {
-    "n": 17, "date": "2026-12-25", "time": "09:00", "format": "Single image", "pillar": "Peak Brand", "slug": "17-2026-12-25-merry-christmas",
+    "n": 17, "date": "2026-12-25", "time": "09:00", "format": "Single image (designed card) + Story", "pillar": "Peak Brand", "slug": "17-2026-12-25-merry-christmas",
     "cammie": "Holiday single image (like their Veterans Day post)",
-    "caption": "Merry Christmas from all of us at Peak Pickleball! 🎄❤️\n\nThank you for every game, every laugh and every \"one more\" this year. We hope your day is full of the people you love.\n\n#peakpickleball #merrychristmas #coloradospringspickleball #pickleballcommunity",
-    "sources": ["Tournaments /5th Annual Veteran's Tournament/Day 2 Gender Doubles Content /_MG_0725.JPG"],
-    "why": "Their holidays get a single image; a real moment of two players celebrating instead of a stock graphic.",
+    "caption": "We wish you a Merry Christmas from all of us at Peak Pickleball! 🎄❤️\n\nThank you for every game, every laugh and every \"one more\" this year. We hope your day is full of the people you love.\n\n#peakpickleball #merrychristmas #coloradospringspickleball #pickleballcommunity",
+    "sources": ["Holidays /Labor Day BBQ Bash/IMG_4402.JPG", "Holidays /Labor Day BBQ Bash/IMG_4406.JPG", "Holidays /Labor Day BBQ Bash/IMG_4409.JPG", "Peak white logo (website-mock/img/logo-fit-white.png)"],
+    "why": "Matthew 8 Dec: a card saying 'we wish you a merry christmas from peak pickleball' from Peak's Drive photos. The Drive has no Christmas photos, so real member photos sit over a navy and cyan holiday panel. Built by tools/make-christmas-card.py; the photo-only version is kept as media/17-2026-12-25-merry-christmas-photo-only.jpg.",
     "hold": "Holiday hours left out: add only if Peak confirms them."
   },
   {
