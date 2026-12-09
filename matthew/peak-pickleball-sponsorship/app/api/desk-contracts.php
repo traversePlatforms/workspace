@@ -81,7 +81,7 @@ const CT_FIELDS = ['sponsor.legal_name', 'sponsor.address', 'sponsor.signer_name
     'packages', 'addons', 'lines_table', 'term', 'start_date', 'total', 'first_payment', 'schedule', 'peak.legal_name', 'peak.signer', 'date',
     'end_date', 'fee', 'first_payment_terms', 'next_payments', 'terms_date', 'terms_url', 'special_terms'];
 /* the Sponsorship Terms a new contract is sent with, until an admin sets a newer version (3 Dec 2026: published, the short link pinned to it) */
-const CT_TERMS = ['v' => '2026-12-09', 'date' => '9 December 2026', 'url' => 'links.peakpickleball.us/t/k5zget', 'long' => 'https://links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-09/'];   /* 9 Dec 2026 (Matthew: "yes add both and update all five contracts ... let each contract have these terms going forward"): 11.4, new 11.5 (ending early), 12.2 (attorneys' fees and collection costs) */
+const CT_TERMS = ['v' => '2026-12-09', 'date' => '9 December 2026', 'url' => 'links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-09/', 'long' => 'https://links.peakpickleball.us/sponsorship-terms-rj338pkq272urkq8fgpy/2026-12-09/'];   /* 9 Dec 2026 (Matthew: "yes add both and update all five contracts ... let each contract have these terms going forward"): 11.4, new 11.5 (ending early), 12.2 (attorneys' fees and collection costs) */
 const CT_OFF = 'Online signing isn’t switched on yet.';
 const CT_REMOVED = 'This proposal was removed from the desk, so there is nothing to countersign.';   /* 4 Dec 2026: the Brandon test, signed then removed */
 const CT_EARLY = PEAK_LEADS;   /* 8 Dec: Brandon and Scott */   /* 3 Dec evening (Matthew): who may Send to sign while Online signing live is off, besides Matthew */
