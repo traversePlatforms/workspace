@@ -13,13 +13,17 @@ For sellers learning the desk. It covers what the desk does as of 9 December 202
 
 ## 2. Finding your way around
 
-- **The top bar:** the Peak logo (back to the Peak home screen), **Sponsors / Expo leads** if you work both, **Make a proposal** if you make proposals, and your initials.
+- **The top bar:** the Peak logo and **‹ Home** (back to the Peak home screen), **Sponsors / Expo leads** if you work both, **Make a proposal** and **Proposals** if you make proposals, the moon button (light or dark), and your initials.
 - **The tabs:** **Home**, **Inbox**, **Leads** and **Tours**. On a computer they are at the top; on a phone they sit along the bottom.
+
+![The top bar on a computer: 1 Sponsors / Expo leads, 2 the tabs, 3 Make a proposal and Proposals, 4 your initials (Your profile).](desk-how-to-shots/02-top-bar.png)
 - **Your profile** (tap your initials or picture):
   - **My calendar:** your tours and follow-ups in your own calendar app. The link is private, so never put it in an email.
   - **My booking link & email:** your booking link, your email signature and your alerts.
-  - **Training:** the training packets.
   - **Look:** light or dark.
+  - **Training:** the training packets.
+
+![Your profile: 1 My calendar, 2 My booking link & email, 3 Look, 4 Training.](desk-how-to-shots/02-profile.png)
 - **Alerts:** turn on notifications on each phone or computer you use. You can then get a notice when an email comes in or J.A.R.V.I.S. answers you. You choose which alerts under My booking link & email.
 
 ## 3. Home: what to do now
@@ -32,11 +36,13 @@ Home shows your own work first:
 - **Proposals out:** your proposals still waiting.
 - **Hot:** shown if you have it turned on. It opens the Hot tab of To contact.
 - **To contact:** companies nobody owns yet.
-- **This week:** how many touches you've logged. "This week by person" opens the team's numbers.
+- **This month:** how many touches you've logged (it shows This week if you switch to it).
 
 Tap a number to open its list.
 
-**To contact** is the table of new companies at the bottom of Home.
+![Home: 1 Next to reach, with Call, Text, Email and How it went; 2 Follow-ups due; 3 To contact; 4 your touches this month.](desk-how-to-shots/03-home.png)
+
+**To contact** is the table of new companies at the bottom of Home. It starts closed: tap its heading to open it.
 
 1. Use the **All**, **Hot** and **Warm** tabs, the search box and the filters to find a company. The filters are Has phone, Has email, Hot or Warm, Seen advertising and Within 10 mi.
    - **Hot** means a local advertiser nobody has reached yet that sponsors something local, was seen in 2 or more places, or was seen in the last 7 days.
@@ -45,13 +51,17 @@ Tap a number to open its list.
 3. Tap a company to open its card.
 4. **Log a touch on it and it becomes yours.** It leaves To contact and moves to your Leads.
 
+![To contact, open: 1 the heading that opens and closes it, 2 All, Hot and Warm, 3 search, 4 tap a column heading to sort, 5 tap a company to open its card.](desk-how-to-shots/03-to-contact.png)
+
 ## 4. Leads and the stages
 
 **Leads** holds your own companies: the ones you own or have logged a call, email or visit on.
 
-1. Pick a stage tile to see its list. Tap the same tile again to close it.
-2. **List** or **Board:** a phone opens on List, a computer on Board. The choice is kept.
-3. Tap **+** by the title (on a computer, the words beside it) to add a company the desk doesn't have yet. The desk checks for doubles.
+1. Pick a stage tile to see its companies listed under the tiles: name, owner, last touch, follow-up and value. Tap the same tile again to close it.
+2. Tap a company in the list to open its card.
+3. Tap **+** by the title (on a computer, **+ Add a company**) to add a company the desk doesn't have yet. The desk checks for doubles.
+
+![Leads: 1 the stage tiles (Proposal sent is picked), 2 + Add a company, 3 a company in the list, with its last touch and a late follow-up.](desk-how-to-shots/04-leads.png)
 
 The sponsor stages, in order:
 
@@ -69,16 +79,18 @@ You rarely set a stage by hand: logging a touch, booking a tour and sending a pr
 
 ## 5. A company card
 
-Open any company to see its card. From top to bottom:
+Open any company to see its card. At the top are **Call**, **Text** and **Email**, then its proposals, then **Log a call, email or text**. The sections below that fold: tap a heading to open it.
 
 **The people.** Each contact has their phone and email. Tap a phone number to call, **Text** to text, or the email to write. When you come back, the card asks how it went: tap the answer and it is logged.
 
 **Log a call, email or text.**
 
 1. Type a note if you want one: who you spoke to, what they said.
-2. Pick the follow-up: **Tomorrow**, **In 3 days**, **Next week**, **Pick a day**, or keep the one already set. After a No answer or a voicemail the desk sets two business days out unless you pick another day. A Saturday moves to Monday and a Sunday to Tuesday.
+2. Pick the follow-up: **None**, **Tomorrow**, **In 3 days**, **Next week**, **Pick a day**, or **Keep** the date already set. After a No answer or a voicemail the desk sets two business days out unless you pick another day. A Saturday moves to Monday and a Sunday to Tuesday.
 3. Tap what happened: **No answer**, **Left voicemail**, **Talked**, **Emailed** or **Texted**. **More…** covers anything else, such as a visit, a wrong number or a touch from earlier in the day.
 4. A message confirms it, with **Undo** if you tapped the wrong one.
+
+![The top of a card: 1 Call, Text and Email, 2 the note, 3 the follow-up, 4 what happened.](desk-how-to-shots/05-card-log.png)
 
 **The tries rule.** The card counts no-answer tries in a row ("Try 2 of 3"). After **3 tries in a row with no answer**, the card offers two buttons:
 
@@ -87,9 +99,13 @@ Open any company to see its card. From top to bottom:
 
 Nothing moves until you tap. The scripts for each try are in the Call Center packet, under Follow-up touches.
 
+![After 3 tries in a row with no answer: 1 the two buttons. Nothing moves until you tap one.](desk-how-to-shots/05-card-tries.png)
+
 **Next follow-up.** Type a date and what it's for, such as "call after the board meets", and tap **Save follow-up**. Every company you're working should have one.
 
 **Tour.** **Book a tour** opens the tour form (see section 6).
+
+![Further down the card: 1 Save follow-up under Next follow-up, 2 Book a tour under Tour.](desk-how-to-shots/05-card-followup.png)
 
 **Proposals.** "Proposals: 2 · Make another". Each proposal is one short line that opens to its details (see section 8).
 
@@ -107,12 +123,14 @@ There are three ways to book. Whichever you use, a time booked by anyone is gone
 
 **From a card**
 
-1. Tap **Book a tour**.
+1. In the card's **Tour** section, tap **Book a tour**. The form opens right there in the card.
 2. Pick the day and time, and how long (30 minutes is usual).
 3. Pick who is coming from the people on the card, or pick **Someone else** and type their name and email.
 4. Leave **Send a confirmation email** ticked. They get an email from Peak Partnerships with a calendar invite.
 5. Tap **Book the tour**. The card moves to Meeting / tour booked.
 6. If they want a tour but haven't picked a day, tap **Mark it Meeting / tour booked, no date yet**.
+
+![The tour form in a card: 1 day, time and length, 2 who is coming, 3 the confirmation email, 4 Book the tour, 5 no date yet.](desk-how-to-shots/06-tour-form.png)
 
 **From the Tours tab**
 
@@ -130,9 +148,11 @@ There are three ways to book. Whichever you use, a time booked by anyone is gone
 
 **After a tour**
 
-On Tours, a tour whose date has passed sits under **Toured: say how it went**. Tap **They came: mark Toured**, **Did not show** or **Book again**. Companies at Meeting / tour booked with no tour yet are under **No date yet**.
+On Tours, a tour whose date has passed waits under **How did it go?**. Tap **They came: mark Toured**, **Did not show** or **Book again** (or **Open the card**). **Toured: say how it went** lists companies still at Meeting / tour booked after their tour date. Companies at Meeting / tour booked with no tour yet are under **No date yet**.
 
 Tapping a tour also lets you **Move** it, **Cancel** it, **Add to my calendar** or **Open the card**.
+
+![Tours: 1 + Book a tour, 2 a booked tour (tap it to move or cancel it), 3 a past tour waiting under How did it go?](desk-how-to-shots/06-tours.png)
 
 ## 7. The Inbox
 
@@ -151,12 +171,16 @@ Every email to partnerships@peakpickleball.us lands here within about 5 minutes,
 | Trash | What someone removed. Nothing is deleted |
 | Mine | Replies to the emails you sent yourself, for you alone |
 
+Trash and Mine only show when there is something in them.
+
 **To reply**
 
 1. Open the conversation.
-2. Tap **Claim: I'm answering this** so nobody else answers it too. Replying claims it as well.
+2. Tap the person button at the top of the email (**Claim: I'm answering this**) so nobody else answers it too. Replying claims it as well.
 3. Tap **Reply**. It goes from Peak Partnerships with your signature, in the same thread, and is logged on the company's card.
 4. If you answered outside the desk, tap **Mark as answered**.
+
+![An email in the Inbox: 1 Compose, 2 Claim, 3 Reply, 4 Mark as answered. The company tag opens its card.](desk-how-to-shots/07-inbox.png)
 
 **To write a new email**
 
@@ -173,14 +197,20 @@ Proposals are for the people who make them.
 
 1. Tap **Make a proposal** in the top bar. On a phone it's **+ Proposal** by your initials. You can also use **+ Make a proposal** on a card.
 2. **Who is it for?** Search the companies, or tap **New company**.
+
+   ![Who is it for?: 1 search, or pick from your recent companies, 2 + New company.](desk-how-to-shots/08-who.png)
+
 3. **Step 1, What are they buying?** Tap the packages. Use **2×?** for more than one and **Change price** to change a price. A price below the floor shows the floor, for example "Below $10,800 needs Matthew's OK".
 4. **Step 2, Extras.** Tap any add-ons.
 5. **Step 3, How do they pay?** Pick 12 months (or 6, 24 or Other), then Up front, Monthly or Quarterly. The total and "today" amount show at the bottom. The deposit is half of the first payment by default.
 6. To finish, tap one of:
    - **Show the sponsor**, which saves it and opens a clean screen for them. If the price needs Matthew's OK, the button is **Send to Matthew** instead.
+   - **Save and take the deposit**, which saves it and goes straight to the deposit.
    - **Save for later**.
 
 On a phone or tablet the three steps come one at a time. On a wide computer screen all three show together.
+
+![Make a proposal on a computer: 1 the packages, 2 2× and Change price, 3 Extras, 4 how long and how they pay, 5 Save for later or Show the sponsor.](desk-how-to-shots/08-make-proposal.png)
 
 **Close this sponsor**
 
@@ -189,11 +219,15 @@ Open a proposal on the card or the Proposals page. Its **Close this sponsor** li
 1. **Take the deposit.** **Invoice the deposit** (they can pay online), or **Record the deposit** if they paid another way.
 2. **Send the welcome email.** **Preview and send**. If it already went out another way, tap **Already sent it**.
 3. **Send the agreement to sign.** **Send to sign** fills in the agreement from the proposal and the card. Check every detail, preview it, then send. The link lasts 30 days. Sending again, or changing the proposal, cancels the old link.
-4. **Invoice the rest of the first payment** once they sign. After that, payments come out by bank transfer (autopay). **Copy their autopay link** if they need it again.
+4. **Invoice the rest of the first month** (or quarter) once they sign. After that, payments come out by bank transfer (autopay). **Copy their autopay link** if they need it again.
+
+Tick **Send the welcome and agreement by themselves once the deposit is in** to have the desk send steps 2 and 3 for you when the deposit arrives.
+
+![Close this sponsor: 1 the deposit, done, 2 the welcome email, next, 3 the agreement, 4 the rest of the first quarter.](desk-how-to-shots/08-close-steps.png)
 
 **The Proposals page**
 
-Tap **Proposals** in the top bar for every proposal, newest first: company, total, how they pay and the date. You see your own companies, open ones and the ones you made.
+Tap **Proposals** in the top bar for every proposal, newest first: company, total, how they pay, the date, and who landed it. You see your own companies, open ones and the ones you made.
 
 The label on each says what it's waiting on:
 
@@ -212,6 +246,8 @@ The label on each says what it's waiting on:
 | Signed | Done |
 | Active · autopay on | Done, and paying by autopay |
 
+![The Proposals page: 1 the label says what each one waits on, 2 the date and who landed it.](desk-how-to-shots/08-proposals.png)
+
 Never take bank or card details by phone or email. They go in through the desk's own payment pages only.
 
 ## 9. Expo leads
@@ -219,6 +255,8 @@ Never take bank or card details by phone or email. They go in through the desk's
 Expo leads are organisations that run expos, shows and fairs and could rent Peak. If you work them, switch with **Sponsors / Expo leads** in the top bar. They are kept apart: nothing on one side counts on the other.
 
 Home, Leads, Tours and the Inbox work the same way. Expo leads have their own stages:
+
+![Expo leads: 1 the switch in the top bar (the bar turns orange), 2 the expo stages.](desk-how-to-shots/09-expo.png)
 
 - To contact
 - Contacted
@@ -241,6 +279,8 @@ The round blue button at the bottom right of every screen opens a chat with J.A.
 
 You see only your own chats.
 
+![The chat: 1 add photos or a voice note, 2 type what you need.](desk-how-to-shots/10-chat.png)
+
 ## 11. Phone or computer
 
 The desk works the same on both, and your work is the same on both. What changes is the layout:
@@ -248,7 +288,7 @@ The desk works the same on both, and your work is the same on both. What changes
 | | Phone | Computer |
 |---|---|---|
 | Tabs | Along the bottom | Along the top |
-| Leads | Opens on List | Opens on Board |
+| Leads | Stage tiles wrap, list below | Stage tiles in a row, list below |
 | A company | Opens full screen | Opens beside the list |
 | To contact filters | Behind a Filters button | Shown |
 | Make a proposal | **+ Proposal** by your initials | **Make a proposal** and **Proposals** in the bar |
@@ -256,6 +296,8 @@ The desk works the same on both, and your work is the same on both. What changes
 | Sign out | Your initials, then Sign out | In the top bar |
 
 On a phone, a tap on a phone number calls, and the desk asks how it went when you come back. Every button is sized for a finger.
+
+![Home on a phone: 1 + Proposal, 2 your initials, 3 the tabs along the bottom, 4 the chat button.](desk-how-to-shots/11-phone.png)
 
 ## When something looks wrong
 
