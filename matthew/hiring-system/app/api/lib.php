@@ -344,6 +344,8 @@ function queueMsg(array $app, string $tkey, string $by, ?array $iv = null, ?int 
         if (isset($o['link'])) $vars['{booking_link}'] = (string) $o['link'];
         else { try { $rid = roundForLink($app); $lk = bookLinkMake($app, $rid, $by); $vars['{booking_link}'] = $lk['url']; if (!$iv) $vars['{round}'] ??= (string) val('SELECT name FROM rounds WHERE id = ?', [$rid]); } catch (HireFail) {} }
     }
+    /* 9 Dec (Cai): a message that carries {questionnaire_link} (the Final Round confirmation) gets a private questionnaire link made now, for this person */
+    if (!isset($vars['{questionnaire_link}']) && str_contains($t['subject'] . $t['body'] . $t['text'], '{questionnaire_link}')) { $ql = qLinkForMessage($app, $iv, $by); if ($ql !== null) $vars['{questionnaire_link}'] = $ql; }
     $r = tplRender($t, $app, $loc, $iv, $by, $vars);
     $ch = (array) ($o['channels'] ?? ['email', 'text']); $trig = (string) ($o['trig'] ?? $tkey); $rows = [];
     if (in_array('email', $ch, true) && $app['email'] !== '' && empty($app['no_email']) && trim($r['body']) !== '') $rows[] = ['email', $app['email'], $r['subject'], $r['body'], 'held: email sending is off (phase 1)', $o['ics'] ?? null];

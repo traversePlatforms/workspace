@@ -113,30 +113,35 @@ final class DemoSeed {
             'interviews' => (int) val('SELECT COUNT(*) FROM interviews'), 'outbox' => (int) val('SELECT COUNT(*) FROM outbox'), 'files' => (int) val('SELECT COUNT(*) FROM files'), 'people' => (int) val('SELECT COUNT(*) FROM people')]];
     }
 
-    /* 9 Dec 2026: the round questionnaire in demo: Englewood's example question plus a few made-up ones, answers on four made-up applicants, an open link on one
-       (demo- token, as booking links), and alerts for the interviewer who runs that round */
+    /* 9 Dec 2026: the round questionnaire in demo: Cai's real questions (loaded by surgeTemplatesApply, as live) with MADE-UP answers on four made-up
+       applicants, an open link on one (demo- token, as booking links), and alerts for the interviewer who runs that round */
     private function questionnaire(): void {
         $lid = $this->L[0]['id']; $l = loc($lid); $s = locSettings($l);
-        $s['questionnaire']['questions'] = qNormalize([
-            ['text' => 'EXAMPLE (made up): Why do you want to work in outside sales?', 'type' => 'long', 'required' => true, 'example' => true],
-            ['text' => 'Are you comfortable working outdoors in all weather?', 'type' => 'yesno', 'required' => true],
-            ['text' => 'When could you start?', 'type' => 'choice', 'options' => ['This week', 'In two weeks', 'In a month or more'], 'required' => true],
-            ['text' => 'Anything else we should know?', 'type' => 'short', 'required' => false]]);
-        q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $lid]);
         $qs = $s['questionnaire']['questions']; $rid = (int) $s['questionnaire']['autoRound'];
-        $A = ['I like talking with people and I want pay that follows effort.', 'Yes', 'This week', 'I can work Saturdays.'];
-        $B = ['My last job was retail; I want to build something of my own.', 'Yes', 'In two weeks', ''];
-        $C = ['A friend on the team told me about it.', 'No', 'In a month or more', 'I have a class on Tuesdays.'];
-        $D = ['I am good at follow-up and I like a clear target.', 'Yes', 'This week', ''];
-        $who = all("SELECT id FROM applicants WHERE loc_id = ? AND status IN ('booked','showed','hired','contacting') AND email <> '' ORDER BY id LIMIT 8", [$lid]);
-        $now = $this->now; $i = 0;
-        foreach ([$A, $B, $C, $D] as $k => $vals) {
-            if (!isset($who[$k * 2])) break; $a = app((int) $who[$k * 2]['id']); $ans = []; foreach ($qs as $j => $q) $ans[$q['id']] = $vals[$j] ?? '';
+        $pool = ['I like talking with people and I want pay that follows effort.', 'My last job was retail; I want to build something of my own.', 'A friend on the team told me about it, and the office felt friendly.',
+            'I am good at follow-up and I like a clear target.', 'I coached a youth soccer team, and I learned to stay calm when a plan fell apart.', 'I would stay late or come in early, and give up a weekend if the goal needed it.',
+            'Quiet focus with a clear goal; I bring patience and good listening.', 'Direct and kind; a manager once showed me a better way to open a conversation.', 'Hit my targets and move up to training new people.',
+            'Eye of the Tiger, and "one more door".', 'Large iced americano, cream on the side: steady, a little sweet, never skips a day.', 'A long hike, then a very good sandwich.', 'Not that I can think of; looking forward to the next step.'];
+        $who = all("SELECT id, name, phone FROM applicants WHERE loc_id = ? AND status IN ('booked','showed','hired','contacting') AND email <> '' ORDER BY id LIMIT 8", [$lid]);
+        $now = $this->now;
+        foreach ([0, 1, 2, 3] as $k) {
+            if (!isset($who[$k * 2])) break; $a = app((int) $who[$k * 2]['id']); $ans = []; $n = 0;
+            foreach ($qs as $q) {
+                if ($q['type'] === 'heading') continue; $n++;
+                $ans[$q['id']] = match (true) {
+                    $q['type'] === 'choice' => $q['options'][($k + $n) % count($q['options'])],
+                    $q['type'] === 'date' => gmdate('Y-m-d', $now + (7 + 7 * $k) * 86400),
+                    $q['type'] === 'long' => $pool[($k * 3 + $n) % count($pool)],
+                    stripos($q['text'], 'name') !== false => (string) $a['name'],
+                    stripos($q['text'], 'number') !== false => (string) $a['phone'],
+                    stripos($q['text'], 'interview') !== false => 'Elena Varga',
+                    default => '',
+                };
+            }
             $t = $now - ($k + 1) * 3600 * 7;
             q('INSERT OR IGNORE INTO qanswers (app_id, loc_id, round_id, questions, answers, at, updated) VALUES (?,?,?,?,?,?,?)', [$a['id'], $lid, $rid, jenc($qs), jenc($ans), $t, $t]);
             q('INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?,?,?,?,?,?)', [$a['id'], $lid, $t, 'Applicant (questionnaire)', 'questionnaire answered', jenc(['round' => (string) val('SELECT name FROM rounds WHERE id = ?', [$rid])])]);
             foreach (qWho($a, $rid) as $p) q('INSERT INTO alerts (person_id, loc_id, app_id, at, kind, text, seen) VALUES (?,?,?,?,?,?,?)', [$p['id'], $lid, $a['id'], $t, 'questionnaire', $a['name'] . ' answered the questionnaire.', $k > 1 ? 1 : 0]);
-            $i++;
         }
         if (isset($who[1])) { $a = app((int) $who[1]['id']); q('INSERT INTO qlinks (app_id, loc_id, round_id, tok_hash, by, at, expires) VALUES (?,?,?,?,?,?,?)', [$a['id'], $lid, $rid, hash('sha256', 'demo-seed-' . $a['id']), 'demo seed', $now - 86400, $now + 6 * 86400]); }
     }

@@ -3,7 +3,9 @@
  * please use review those and apply these into the hiring application thing we are building for cai". Source (with the tracking links
  * stripped): matthew/hiring-system/templates-source/cai-surge-templates-2026-12-09.txt. Required by hire.php; never opened on its own (404).
  *
- * Her wording is kept as she wrote it, typos included (they are listed for Matthew to raise with her, not fixed here). Only these change:
+ * Her wording is kept as she wrote it, EXCEPT the corrections she asked for in her 9 Dec 11:03 am email (build 2026-12-09.3, all listed in SPEC "Cai's corrections"):
+ * the office phone 720-719-5495 everywhere a number appears, Lance's address lance@surgeftw.com instead of his personal one, "preliminary" out of the
+ * no-show email, and the typos and grammar slips fixed. Before that only these changed:
  * the blanks become merge fields ({first_name}; {job_board} for "applied for through ."; {when} for her test date "Wednesday, December 9,
  * 2026 9:59 AM"), the office address becomes {office_address} and the parking lines {directions} (the location's settings), the lines
  * her mail program wrapped are joined again, and the images ("Banner", "Surge Logo") and link targets in brackets are left out (the desk
@@ -28,6 +30,7 @@ if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__
 /* her office, from her emails (Surge's own published office): used only where the location's own fields are still empty */
 const SURGE_ADDRESS = 'The Chase Tower, 333 W. Hampden Ave. Ste 300, Englewood, CO 80110';
 const SURGE_ZIP = '80110';
+const SURGE_PHONE = '720-719-5495';   /* Cai, 9 Dec 11:03 am: the number on every template */
 const SURGE_DIRECTIONS = "Park in either lot (the one across the street is free and typically has more spots!)\nEntrance to the building is next to the Chase ATM, go down the hall (elevators are around the corner).\nWe're on the 3rd floor, first door on the left out of the elevator with the glass door.";
 
 function surgeTemplateList(): array {
@@ -40,12 +43,12 @@ Congratulations!
 
 We would like to OFFICIALLY welcome YOU to Surge's Charity Team! We are excited for you to join us. Surge believes you will make an excellent fit and valuable addition to our team!
 
-At Surge, we believe that together we can achieve more. Our collaborative approach is the foundation of our success. We are a tight-knit group of professionals who complement each other's strengths and work together to deliver expected results. We are excited to get you onboarded for your first day! If you have any questions, contact us at Info@surgeftw.com or (720)719-5495.
+At Surge, we believe that together we can achieve more. Our collaborative approach is the foundation of our success. We are a tight-knit group of professionals who complement each other's strengths and work together to deliver expected results. We are excited to get you onboarded for your first day! If you have any questions, contact us at info@surgeftw.com or 720-719-5495.
 
 Here is your pre-first-day checklist:
-1. Foxit E-Sign will send you a packet that includes your Employment Agreement, W2 or 1099, and direct deposit form. Please complete these ASAP so we can complete your onboarding. Your pay details can be found on the Compensation Agreement page. These documents need to be completed before your first day!
-2. If you do not have any of the following, please let us know: Come prepared with a smartphone, notebook, pen/pencil.
-3. A leader will be in touch with you before your start date to answer any question that pops up before your first day.
+1. Foxit E-Sign will send you a packet that includes your Employment Agreement, W-2 or 1099, and direct deposit form. Please complete these ASAP so we can complete your onboarding. Your pay details can be found on the Compensation Agreement page. These documents need to be completed before your first day!
+2. Please come prepared with a smartphone, a notebook, and a pen or pencil. If you do not have any of these, please let us know.
+3. A leader will be in touch with you before your start date to answer any questions that pop up before your first day.
 
 Time for Orientation!
 - WHEN: {when}
@@ -54,8 +57,8 @@ Time for Orientation!
 
 Questions, Comments, Concerns?!
 Taking on a new role and stepping into a new journey can feel a little overwhelming. Don't hesitate to reach out to our HR team or Leadership members.
-Cai Silva - HR Manager (303) 917-1140 info@surgeftw.com
-Lance Jozefkowicz - Operations Manager (720) 390-2703 axonjoz@gmail.com
+Cai Silva - HR Manager 720-719-5495 info@surgeftw.com
+Lance Jozefkowicz - Operations Manager (720) 390-2703 lance@surgeftw.com
 
 We are excited to see you. Let's grow together!
 
@@ -64,7 +67,7 @@ Surge Inc
 Linktree Bio
 Surge HOURS: 7AM - 6PM MST
 T],
-        'reactivation' => ['Knock Knock . . .Still open to new opportunities?', <<<T
+        'reactivation' => ['Knock Knock . . . Still open to new opportunities?', <<<T
 Dear {first_name},
 
 I hope you've been well! I wanted to follow up on your application, which we previously placed on hold. Thanks to our continued growth, we are currently filling a couple of positions and wanted to check in to see if you were still exploring opportunities. If the role is still a good fit, we'd love to revisit next steps with you!
@@ -74,7 +77,7 @@ Below, I've included some logistics to make sure everything still aligns. If you
 Location: We are in Englewood - on W. Hampden, right off Santa Fe. This is a fully in-office role, would that be a comfortable commute for you?
 Availability: Are you available to start within the next 30 days? If so, what would your ideal start date be?
 Interview Availability: If everything aligns, would you be able to come into the office for an in-person interview?
-Schedule: This is a full-time position with hours falling between 7a.m.– 6p.m., depending on the client schedule. Does that time frame align with your availability?
+Schedule: This is a full-time position with hours falling between 7 a.m. and 6 p.m., depending on the client schedule. Does that time frame align with your availability?
 
 If everything aligns, please reply here directly or call us at 720-719-5495 to schedule a preliminary interview. We're actively interviewing and would love to connect.
 
@@ -89,7 +92,7 @@ T],
         'round2' => ["Round Two {first_name}, Let's Do This!", <<<T
 Hi {first_name},
 
-We had a great time speaking with you, and we're excited to move you forward in the interview process! Next is a one-on-one interview with one of our top trainers, which is scheduled for {when}
+We had a great time speaking with you, and we're excited to move you forward in the interview process! Next is a one-on-one interview with one of our top trainers, which is scheduled for {when}.
 
 Office Address:
 {office_address}
@@ -103,14 +106,14 @@ To help us both get the most out of our conversation:
 
 The Executive Team
 Surge Inc
-(720)719-5495
+720-719-5495
 T],
         'outreach' => ["Your application didn't go unnoticed, {first_name}!", <<<T
 Hi {first_name},
 
 This is Cai with Surge—thanks so much for your interest in the role you applied for through {job_board}. Your background stood out, and we'd love to connect further!
 
-We're currently reviewing your application and would like to invite you for an in-person interview at our office {office_address}. This will give us a chance to learn more about your experience and share more about the role, team, and growth opportunities.
+We're currently reviewing your application and would like to invite you for an in-person interview at our office, {office_address}. This will give us a chance to learn more about your experience and share more about the role, team, and growth opportunities.
 
 To help us move forward quickly, we'd like to confirm a few logistics:
 * Would commuting to our Englewood location be comfortable for you, and do you have reliable transportation to get there consistently?
@@ -127,7 +130,7 @@ T],
         'maybe' => ["We'll take that as a maybe - Regarding Your Resume", <<<T
 Hey {first_name},
 
-Our hiring team has tried reaching out to you at the number listed on your resume, but we haven't heard back after multiple follow-ups. We are wrapping up interviews this week and will need to remove your resume from consideration if we don't hear back from you. If you are still actively looking, you can reach out to us directly to move forward with an in person interview.
+Our hiring team has tried reaching out to you at the number listed on your resume, but we haven't heard back after multiple follow-ups. We are wrapping up interviews this week and will need to remove your resume from consideration if we don't hear back from you. If you are still actively looking, you can reach out to us directly to move forward with an in-person interview.
 
 Looking forward to hopefully chatting soon!
 
@@ -148,13 +151,14 @@ Time and Date: {when}
 Office Address:
 {office_address}
 
-Come prepared!  If you have any questions left, please have those ready. This is your opportunity to gain as much information about our careers and culture as possible!
+Come prepared! If you have any questions left, please have those ready. This is your opportunity to gain as much information about our careers and culture as possible!
 
-Please take a few minutes to fill out this questionnaire before your interview, Brandon will be looking over it before your meeting!
+Please take a few minutes to fill out this questionnaire before your interview. Brandon will be looking it over before your meeting!
+{questionnaire_link}
 
 The Executive Team
 Surge Inc
-72—719-5495
+720-719-5495
 T],
         'seat' => ['We saved you a seat, {first_name}! Interview Confirmation for Surge', <<<T
 Hi {first_name},
@@ -190,7 +194,7 @@ T],
         'noshow' => ['Should we try that again?', <<<T
 Hey {first_name},
 
-We noticed you were scheduled for a preliminary interview with our hiring team, but didn't show.
+We noticed you were scheduled for an interview with our hiring team, but didn't show up.
 
 We're always looking to improve our candidate experience and would appreciate any quick feedback you're willing to share. Was there something about the opportunity, timing, or process that didn't align with what you were expecting?
 
@@ -207,7 +211,7 @@ T],
         'previous' => ['In regards to your previous application with Surge', <<<T
 Hi {first_name},
 
-This is Cai with Surge. We are reaching out in regards to your previous application for our role you applied for through {job_board}! Wit's our growth, wew are looking to fill positions again and wanted to extend another invitation to meet with us for an interview.
+This is Cai with Surge. We are reaching out in regards to your previous application for the role you applied for through {job_board}! With our growth, we are looking to fill positions again and wanted to extend another invitation to meet with us for an interview.
 
 The interview will allow us to discuss your background, skills, and aspirations, and provide insights into our company culture and role responsibilities. This is an onsite position, and our office address is {office_address}.
 
@@ -225,7 +229,7 @@ Just a quick check-in. We're still interested in meeting with you for our open p
 
 Would you be up for sitting down for an in-person interview? It's a great chance for us to dive deeper into your skills and background.
 
-Our office is located at {office_address}
+Our office is located at {office_address}.
 
 Feel free to reach out directly if you're interested in moving forward with an in-person interview.
 
@@ -234,6 +238,40 @@ Looking forward to hopefully chatting soon!
 Best Regards,
 $cai
 T],
+    ];
+}
+
+/* ---- Cai's questionnaire (9 Dec 2026, build 2026-12-09.3): her Google Form "Post - Interview Questionnaire", read from the form's public page
+ * (docs.google.com/forms ... viewform; nothing was submitted). 25 items: 20 questions and 4 section headings with their notes, plus the scale
+ * question made a 1-5 choice (labels "Didn't feel it" and "Strong connection" kept on 1 and 5), and the date question a date. Her required flags kept.
+ * Line breaks inside a question became a space. Loaded only where the location has no questions yet or only the EXAMPLE placeholder. */
+function surgeQuestionList(): array {
+    return [
+        ['type' => 'short', 'text' => 'First and Last Name', 'required' => true],
+        ['type' => 'short', 'text' => 'Best Contact Number', 'required' => true],
+        ['type' => 'date', 'text' => 'If offered a position, what would your earliest start date be?', 'required' => true],
+        ['type' => 'long', 'text' => 'Any restrictions or conflicts we should be aware of?', 'required' => false],
+        ['type' => 'short', 'text' => 'Who did your interview today?', 'required' => true],
+        ['type' => 'heading', 'text' => '🧐 Reflections - Where\'s your head at?', 'note' => 'We’d love to hear your honest thoughts about today. There’s no right or wrong answer here — this just helps us understand what stood out to you and how you felt about the experience overall.'],
+        ['type' => 'choice', 'text' => 'After today, how are you feeling about moving forward with us?', 'required' => true, 'options' => ['Fired up - I\'m very interested', 'Good — solid conversation', 'Neutral', 'Not great', 'Confusing or Unclear']],
+        ['type' => 'long', 'text' => 'What stood out most (positively or negatively) about your experience with us so far?', 'required' => true],
+        ['type' => 'long', 'text' => 'Did anything about the role or environment surprise you (in a good or bad way)?', 'required' => true],
+        ['type' => 'choice', 'text' => 'How connected did you feel to the team and culture you met today?', 'required' => true, 'options' => ['1 - Didn\'t feel it', '2', '3', '4', '5 - Strong connection']],
+        ['type' => 'long', 'text' => 'Any hesitations, questions, or “I’m not sure about…” thoughts we should talk through?', 'required' => true],
+        ['type' => 'heading', 'text' => '🚀 Growth & Leadership', 'note' => 'We want to get a better sense of how you think about leadership, growth, and how you navigate challenges.'],
+        ['type' => 'long', 'text' => 'Think of a recent setback or challenge you experienced in life. What happened, and how did you respond?', 'required' => true],
+        ['type' => 'long', 'text' => 'When you\'re behind on a clearly defined goal, how far are you personally willing to stretch your habits, schedule, or comfort zone to make sure you achieve it? List some examples.', 'required' => true],
+        ['type' => 'choice', 'text' => 'Based on your financial goals and comfort with risk, which opportunity would you choose?', 'required' => true, 'options' => ['A guaranteed $80,000 salary with 5% yearly increase, in a role with no growth potential that you don’t find fulfilling', 'An uncapped income opportunity fully tied to performance, with professional and personal growth potential and the possibility of early retirement, but no guaranteed income', 'An average income doing work you enjoy, planning for retirement at 65']],
+        ['type' => 'long', 'text' => 'What factors most influenced your choice?', 'required' => true],
+        ['type' => 'heading', 'text' => '🤝 Personal Style & Team Fit', 'note' => 'Everyone works a little differently. This section helps us understand how you operate in a team, how you adapt, and how we can support you in bringing your best to the table.'],
+        ['type' => 'long', 'text' => 'What kind of work environment brings out your best — and what strengths do you contribute in that kind of setting?', 'required' => true],
+        ['type' => 'long', 'text' => 'How do you like to give and receive feedback? What\'s an example of a time feedback helped you improve?', 'required' => true],
+        ['type' => 'long', 'text' => 'If you joined our team, what would success look like for you in the first 6–12 months — personally and professionally?', 'required' => true],
+        ['type' => 'heading', 'text' => '🌟 Final Vibe Check', 'note' => 'Now for the fun part — we want to get a feel for your personality, style, and what makes you you. Don’t overthink it — just have fun with these!'],
+        ['type' => 'long', 'text' => 'What’s your current go-to hype song, quote, or mantra? (Whatever gets you fired up or keeps you grounded!)', 'required' => true],
+        ['type' => 'long', 'text' => 'If your work style were a coffee order, what would it be — and why? (Get creative! We love a good metaphor.)', 'required' => true],
+        ['type' => 'long', 'text' => 'You get a surprise day off — what are you doing?', 'required' => true],
+        ['type' => 'long', 'text' => 'Is there anything else you\'d like to share with us before we wrap up? (Thoughts, questions, fun facts — we’re all ears.)', 'required' => true]
     ];
 }
 
@@ -254,13 +292,15 @@ function surgeTextList(): array {
         'cad:open' => ['Text: Open / New', "Good morning {first_name}, this is {caller_first_name} with {location}. You applied for the {job} role through {job_board}, and we'd like to invite you for an in-person interview at our office. This is an onsite position, and our office address is {office_address}. Let me know if you would like me to send you a link to schedule an appointment."],
         'cad:lm1' => ['Text: Day 1, left message 1', "Hi {first_name}, just following up regarding the onsite interview for the {job} role at {location}. If you have any questions, feel free to give me a call, or reply here. If you'd like to schedule a time via a calendar link, reply 'Y', or if you are no longer interested, reply 'N'."],
         'cad:lm3' => ['Text: Day 3, left message 3', "Hey {first_name}, I'm reaching out again regarding the on-site interview for the {job} role at {location}. We'd love to connect and discuss your qualifications further before we wrap up our interview process. If you have any questions, feel free to ask. If you're still interested in moving forward, let me know, and we can send you a calendar link to schedule a time. If not, no problem—just let us know!"],
-        'noshow' => ['', "Hey {first_name}, We're following up on your missed interview scheduled {date} at {time}. We're currently gathering quick feedback to help improve our process. Was there a specific reason the hiring team wasn't able to meet with you? We appreciate any insight you're able to share."],
+        'noshow' => ['', "Hey {first_name}, we're following up on your missed interview scheduled {date} at {time}. We're currently gathering quick feedback to help improve our process. Was there a specific reason the hiring team wasn't able to meet with you? We appreciate any insight you're able to share."],
         'onboard' => ['', "Congratulations {first_name} and welcome to the {location} team! I have emailed over information for your orientation on {date} at {time}. We look forward to working with you!"],
-        'reactivation' => ['', "Hi {first_name}, This is {caller_first_name} with {location}. I'm reaching out regarding your previous application for our {job} role, which you applied for through {job_board}. With our growth, we are looking to fill some positions again and wanted to extend another invitation to meet with us for an interview which will allow us to discuss your background, skills, and aspirations, and provide insights into our company and the role responsibilities. This is an onsite position, and our office address is {office_address}. We look forward to reconnecting!"],
+        'reactivation' => ['', "Hi {first_name}, this is {caller_first_name} with {location}. I'm reaching out regarding your previous application for our {job} role, which you applied for through {job_board}. With our growth, we are looking to fill some positions again and wanted to extend another invitation to meet with us for an interview, which will allow us to discuss your background, skills, and aspirations, and provide insights into our company and the role responsibilities. This is an onsite position, and our office address is {office_address}. We look forward to reconnecting!"],
         'booked:1' => ['', "You're in, {first_name}! This is a confirmation of your in-person interview with {location} on {date} at {time} for the open {job} role. Your interview will be at our office located at {office_address}. Please make sure to read through your confirmation email for additional details, we look forward to meeting with you!"],
+        /* 9 Dec (Cai 2): the Final Round confirmation also carries the questionnaire; her text for it is the Round 1 text with that line (not from her email) */
+        'booked:3' => ['', "You're in, {first_name}! This is a confirmation of your in-person interview with {location} on {date} at {time}. Your interview will be at our office located at {office_address}. Please take a few minutes to fill out this questionnaire before you come in: {questionnaire_link}"],
         'reminder:1' => ['', "Hey {first_name}, this is just a friendly reminder of your interview with {location} tomorrow at {time}. See you then!"],
         'free:interview-calendar-link' => ['Interview calendar link', "Here is your link to book your interview!\n\n{booking_link}"],
-        'free:reactivation-day-2' => ['Reactivation Day 2', "Hey {first_name}, This is {caller_first_name} with {location}. I wanted to follow up with you regarding the open position you previously applied for on {job_board}. Please let me know if you're interested in scheduling an in-person interview."],
+        'free:reactivation-day-2' => ['Reactivation Day 2', "Hey {first_name}, this is {caller_first_name} with {location}. I wanted to follow up with you regarding the open position you previously applied for on {job_board}. Please let me know if you're interested in scheduling an in-person interview."],
         'free:referral-pr-day-1' => ['Referral / PR Day 1', "Hi {first_name}, this is Cai with Surge. I'm reaching out because one of our team members thought you'd be a good fit for an opportunity here and passed your information along to our leadership team. We'd like to set up a time for you to come in and meet with one of our hiring managers. Let me know if you'd like me to send you a link to schedule an interview. I've also sent an email over if that's easier for you, I look forward to hearing from you!"],
     ];
 }
@@ -275,7 +315,7 @@ function surgeTemplatesApply(int $locId, string $by, bool $place = true): array 
         $l = loc($locId); $T = surgeTemplateList(); $R = surgeRoundMap($locId); $now = time();
         $keys = ['reactivation' => 'reactivation', 'outreach' => 'outreach', 'maybe' => 'lm2', 'noshow' => 'noshow', 'previous' => 'free:previous-application', 'followup' => 'free:follow-up'];
         foreach (['seat', 'round2', 'manager', 'welcome'] as $k) if ($R[$k]) $keys[$k] = 'booked:' . $R[$k]['id'];
-        $T2 = surgeTextList(); $bk = $T2['booked:1']; $rm = $T2['reminder:1']; unset($T2['booked:1'], $T2['reminder:1']); if ($R['seat']) { $T2['booked:' . $R['seat']['id']] = $bk; $T2['reminder:' . $R['seat']['id']] = $rm; }
+        $T2 = surgeTextList(); $bk = $T2['booked:1']; $rm = $T2['reminder:1']; $b3 = $T2['booked:3']; unset($T2['booked:1'], $T2['reminder:1'], $T2['booked:3']); if ($R['seat']) { $T2['booked:' . $R['seat']['id']] = $bk; $T2['reminder:' . $R['seat']['id']] = $rm; } if ($R['manager']) $T2['booked:' . $R['manager']['id']] = $b3;
         $names = ['previous' => 'Previous application (invite back)', 'followup' => 'Follow-up (previous application)'];
         kvSet('templates.before-surge.' . $now, all('SELECT * FROM templates WHERE loc_id = ?', [$locId]));
         tplDefaults($locId); $done = [];
@@ -304,11 +344,14 @@ function surgeTemplatesApply(int $locId, string $by, bool $place = true): array 
         if (!kvGet('surge.questionnaire.' . $locId, false)) {
             $rs = rounds($locId); $third = $R['manager'] && count($rs) >= 3 ? $R['manager'] : null; if (!$third) foreach ($rs as $r) if (preg_match('/training/i', $r['name'])) { $third = $r; break; }
             $qq = $s['questionnaire'] ?? locDefaults()['questionnaire'];
-            if (!$qq['questions']) $qq['questions'] = [['id' => 'q1', 'text' => 'EXAMPLE (Cai: replace with your Google Form questions): Why do you want to work in outside sales?', 'type' => 'long', 'options' => [], 'required' => false, 'example' => true]];
             if (!(int) $qq['autoRound'] && $third) $qq['autoRound'] = (int) $third['id'];
             $s['questionnaire'] = $qq; $set[] = 'questionnaire'; kvSet('surge.questionnaire.' . $locId, $now);
         }
+        /* her real questions replace the EXAMPLE placeholder (or fill an empty list); once real questions are there, an admin's edits are never overwritten */
+        $qq = $s['questionnaire'] ?? locDefaults()['questionnaire'];
+        if (!$qq['questions'] || !array_filter($qq['questions'], fn($x) => empty($x['example']))) { $qq['questions'] = qNormalize(surgeQuestionList()); $s['questionnaire'] = $qq; if (!in_array('questionnaire', $set, true)) $set[] = 'questionnaire'; }
         if ($place) {
+            if (trim((string) ($s['phone'] ?? '')) === '') { $s['phone'] = SURGE_PHONE; $set[] = 'phone'; }
             if (trim((string) ($s['address'] ?? '')) === '') { $s['address'] = SURGE_ADDRESS; $set[] = 'address'; }
             if (trim((string) ($s['zip'] ?? '')) === '') { $s['zip'] = SURGE_ZIP; $set[] = 'zip'; }
             if (trim((string) ($s['directions'] ?? '')) === '') { $s['directions'] = SURGE_DIRECTIONS; $set[] = 'directions'; }

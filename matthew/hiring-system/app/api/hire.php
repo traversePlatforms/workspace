@@ -496,7 +496,7 @@ function handle(string $action, bool $isPost, array $b): array {
         $r = one('SELECT * FROM rounds WHERE loc_id = ? AND active = 1 ORDER BY pos LIMIT 1', [$lid]);
         if (preg_match('/^(booked|reminder):(\d+)$/', (string) ($b['tkey'] ?? ''), $m)) $r = one('SELECT * FROM rounds WHERE id = ?', [(int) $m[2]]) ?: $r;
         $iv = $r ? ['id' => 0, 'round_id' => $r['id'], 'start' => $now + 2 * 86400] : null;
-        return ['preview' => tplRender($t, $app, $l, $iv, $ME, ['{booking_link}' => deskBase() . 'book/?t=(a private link, made when it is written)'])];
+        return ['preview' => tplRender($t, $app, $l, $iv, $ME, ['{booking_link}' => deskBase() . 'book/?t=(a private link, made when it is written)', '{questionnaire_link}' => deskBase() . 'q/?t=(a private link, made when it is written)'])];
     }
 
     /* ---- admin ---- */

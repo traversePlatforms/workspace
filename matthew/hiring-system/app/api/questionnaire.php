@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const Q_TYPES = ['short' => 'Short text', 'long' => 'Long text', 'yesno' => 'Yes / no', 'choice' => 'Multiple choice'];
+const Q_TYPES = ['short' => 'Short text', 'long' => 'Long text', 'yesno' => 'Yes / no', 'choice' => 'Multiple choice', 'date' => 'Date', 'heading' => 'Section heading (no answer)'];
 const Q_MAX = 40;
 
 /* the questions from a request: ids kept (new ones get the next number), types and choices checked */
@@ -20,10 +20,11 @@ function qNormalize(array $in, array $cur = []): array {
     foreach (array_slice(array_values($in), 0, Q_MAX) as $x) {
         $text = oneLine($x['text'] ?? '', 300); if ($text === '') continue;
         $type = isset(Q_TYPES[$x['type'] ?? '']) ? $x['type'] : 'short';
-        $opts = []; if ($type === 'choice') { $opts = array_slice(array_values(array_unique(array_filter(array_map(fn($o) => oneLine($o, 100), (array) ($x['options'] ?? [])), fn($o) => $o !== ''))), 0, 20); if (count($opts) < 2) fail('"' . $text . '": a multiple-choice question needs at least two choices.'); }
+        $opts = []; if ($type === 'choice') { $opts = array_slice(array_values(array_unique(array_filter(array_map(fn($o) => oneLine($o, 250), (array) ($x['options'] ?? [])), fn($o) => $o !== ''))), 0, 20); if (count($opts) < 2) fail('"' . $text . '": a multiple-choice question needs at least two choices.'); }
+        $note = $type === 'heading' ? trim(mb_substr(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u', ' ', (string) ($x['note'] ?? '')) ?? '', 0, 800)) : '';
         $id = (string) ($x['id'] ?? ''); if (!preg_match('/^q\d+$/', $id) || isset($seen[$id])) { $id = 'q' . (++$maxN); }
         $seen[$id] = 1; if (preg_match('/^q(\d+)$/', $id, $m)) $maxN = max($maxN, (int) $m[1]);
-        $out[] = ['id' => $id, 'text' => $text, 'type' => $type, 'options' => $opts, 'required' => !empty($x['required']), 'example' => !empty($x['example'])];
+        $out[] = ['id' => $id, 'text' => $text, 'type' => $type, 'options' => $opts, 'required' => $type !== 'heading' && !empty($x['required']), 'example' => !empty($x['example'])] + ($type === 'heading' ? ['note' => $note] : []);
     }
     return $out;
 }
@@ -59,10 +60,22 @@ function qSend(array $a, string $by, int $roundId = 0, bool $auto = false): int 
     hist(app((int) $a['id']), $by, 'questionnaire sent', ['round' => $rn, 'messages' => $n, 'by' => $auto ? 'booked into the round (automatic)' : 'by hand']);
     return $n;
 }
+/* the private link for a message that carries {questionnaire_link} (queueMsg): made when the message is written. Nothing is made when the
+   location has no questions or the person cannot be sent one; the field then stays empty. */
+function qLinkForMessage(array $app, ?array $iv, string $by): ?string {
+    if (empty($app['id']) || !qCfg(loc((int) $app['loc_id']))['questions']) return null;
+    try { return qLinkMake($app, qRoundFor($app, (int) ($iv['round_id'] ?? 0)), $by)['url']; } catch (HireFail) { return null; }
+}
+/* 9 Dec (Cai): the questionnaire goes INSIDE the booking confirmation of its round ({questionnaire_link} in that round's booked template),
+   so when that template carries the link the separate "Round 3 questionnaire" message is not sent as well (no double send). */
+function qBookedCarriesLink(int $locId, int $roundId): bool {
+    $t = one('SELECT subject, body, text FROM templates WHERE loc_id = ? AND tkey = ?', [$locId, 'booked:' . $roundId]);
+    return $t && str_contains($t['subject'] . $t['body'] . $t['text'], '{questionnaire_link}');
+}
 /* called when someone is booked: the location's automatic round sends it, once (not on a move, not if it was answered) */
 function qAutoOnBook(array $a, int $roundId, bool $moved, string $by): void {
     $loc = loc((int) $a['loc_id']); $c = qCfg($loc);
-    if ($moved || !$c['questions'] || (int) $c['autoRound'] !== $roundId) return;
+    if ($moved || !$c['questions'] || (int) $c['autoRound'] !== $roundId || qBookedCarriesLink((int) $a['loc_id'], $roundId)) return;
     if (val('SELECT COUNT(*) FROM qanswers WHERE app_id = ? AND round_id = ?', [$a['id'], $roundId])) return;
     if (val('SELECT COUNT(*) FROM qlinks WHERE app_id = ? AND round_id = ? AND revoked = 0 AND expires > ?', [$a['id'], $roundId, time()])) return;
     try { qSend($a, $by, $roundId, true); } catch (HireFail) {}
@@ -72,8 +85,10 @@ function qAutoOnBook(array $a, int $roundId, bool $moved, string $by): void {
 function qClean(array $qs, array $post): array {
     $ans = []; $errs = [];
     foreach ($qs as $q) {
+        if ($q['type'] === 'heading') continue;
         $raw = $post[$q['id']] ?? ''; $v = is_array($raw) ? '' : trim((string) $raw);
-        $v = $q['type'] === 'long' ? mb_substr(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u', ' ', $v) ?? '', 0, 3000) : oneLine($v, $q['type'] === 'short' ? 300 : 100);
+        $v = $q['type'] === 'long' ? mb_substr(preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]+/u', ' ', $v) ?? '', 0, 3000) : oneLine($v, $q['type'] === 'short' ? 300 : ($q['type'] === 'choice' ? 250 : 100));
+        if ($q['type'] === 'date' && !preg_match('/^\d{4}-\d{2}-\d{2}$/', $v)) $v = '';
         if ($q['type'] === 'yesno' && !in_array($v, ['Yes', 'No', ''], true)) $v = '';
         if ($q['type'] === 'choice' && !in_array($v, $q['options'], true)) $v = '';
         if ($v === '' && $q['required']) $errs[] = $q['text'];
@@ -104,7 +119,7 @@ function qWho(array $a, int $rid): array {
     return $adm ?: all('SELECT * FROM people WHERE owner = 1 AND active = 1');   /* no admin named at the location: the owner */
 }
 function qText(array $qs, array $ans): string {
-    $o = ''; foreach ($qs as $q) $o .= $q['text'] . "\n  " . (($ans[$q['id']] ?? '') !== '' ? str_replace("\n", "\n  ", (string) $ans[$q['id']]) : '(no answer)') . "\n\n"; return rtrim($o);
+    $o = ''; foreach ($qs as $q) if ($q['type'] === 'heading') $o .= '== ' . trim($q['text']) . " ==\n\n"; else $o .= $q['text'] . "\n  " . (($ans[$q['id']] ?? '') !== '' ? str_replace("\n", "\n  ", (string) $ans[$q['id']]) : '(no answer)') . "\n\n"; return rtrim($o);
 }
 function qTell(array $a, array $loc, int $rid, string $rn, array $qs, array $ans, bool $again): void {
     $now = time(); $to = qWho($a, $rid);
@@ -137,7 +152,7 @@ function alertsFor(array $me): array {
 
 /* ---- the fallback: the Google Form's CSV export (Admin, Questionnaire). Columns are matched to the questions by their words; people by email, then phone ---- */
 function qImport(int $locId, array $rows, bool $go, string $by): array {
-    $loc = loc($locId); $qs = qCfg($loc)['questions']; if (!$qs) fail('Add the questions first (they are matched by their words).');
+    $loc = loc($locId); $qs = array_values(array_filter(qCfg($loc)['questions'], fn($q) => $q['type'] !== 'heading')); if (!$qs) fail('Add the questions first (they are matched by their words).');
     $head = array_map(fn($h) => normName((string) $h), $rows[0]); $col = [];
     foreach ($qs as $q) { $k = normName($q['text']); foreach ($head as $i => $h) if ($h === $k) { $col[$q['id']] = $i; break; } }
     $ei = null; $pi = null; foreach ($rows[0] as $i => $h) { if ($ei === null && preg_match('/e-?mail/i', (string) $h)) $ei = $i; if ($pi === null && preg_match('/phone|mobile|cell/i', (string) $h)) $pi = $i; }
