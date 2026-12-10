@@ -60,4 +60,14 @@ The changes in section 1 plus points 1-5 in section 2 are the must-haves. Ask Ze
 - 17. Tyler or Scott signs (signature block).
 - 18. No attorney review on Peak's side; attorneys' fees clause added as in the sponsor terms (§16A).
 
-Still open: exit and notice (8), renewal (9), insurance (11), refunds and complaints (13), lien waiver (15), late fee (16), plus the new questions in chat on 10 Dec.
+**Third round (10 Dec), also in v7:**
+- Exit: 60 days' notice. Vendor's convenience exit goes from 30 to 60 days (the $1,500 fee stays); Peak may end on 60 days' notice with no fee (§15).
+- No automatic renewal; year 2 is a new contract (§4).
+- Insurance: whatever they normally carry (general and product liability), certificate before install and on request (§13).
+- Refunds: not needed, the machines are cashless.
+- Lien waiver: struck (§12).
+- Late fee 5% of anything more than 5 days late (§6).
+- Future sponsors: decided per contract; v7 carves out current sponsors only.
+- Ad approval: Peak answers within 3 business days; no answer = not approved (§8). No category list (Peak vets every ad).
+- Screen split confirmed, with Matthew's 3-sponsor example written into §8.
+- Removal on 14 days and Peak picking visible spots: as already drafted (§1, §2).
