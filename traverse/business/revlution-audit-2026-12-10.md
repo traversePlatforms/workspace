@@ -57,7 +57,7 @@ Revlution is an outsourced outbound sales service. For about 90 days their team 
 - **Kate Schnetzer:** Senior Solutions Advisor, a "2x founder, 2 exits". She is the first contact on calls.
 - **Also on the team page:** Michael Seymour, Dana Silverman, Carrie Maldonado and Kyle Gillette.
 - **Contact details:** 1510 N. Argonne Rd., Spokane Valley, WA 99212. support@revlution.io. No phone number on the site. The site and its legal pages date from 2026, so the business is new.
-- **Is this the James Brandon introduced?** That James does solar lead gen and cold calling (task X-23). Check whether it's the same person before the meeting.
+- **Same James (Matthew confirmed 10 Dec):** James Nolle is the James Brandon introduced (solar lead gen, cold calling; task X-23). The site never mentions solar, so ask what his solar work is and whether it runs through Revlution.
 
 ## Site: what's good, what's weak
 
