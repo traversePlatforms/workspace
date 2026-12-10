@@ -10,11 +10,25 @@
  * Who: Matthew's own login (rvOwner: Matthew Sharpe). The read-only Claude Check account may look (rvlist) and nothing else. Everyone else: 403, no tile.
  * Never through J.A.R.V.I.S. (php desk.php as: refused in handleIn) and never while Matthew sees someone else's desk (X-View-As makes him
  * that person, who may not). Approve & post writes a ticket (tickets/<random>.json in the reviews data: who, which review, the SHA-256 of the
- * exact words, when) and hands it to gbp-reviews.php post, which refuses without one, uses it once and only within 2 minutes. */
+ * exact words, when) and hands it to gbp-reviews.php post, which refuses without one, uses it once and only within 2 minutes.
+ * The 5-star batch (10 Dec, Matthew: "yes build the 5 star button"; post many 5-star thank-yous at once after he reads them):
+ *   rvbatch {items: [{id, text}], approve}   his one confirm ("Post 37 replies on Google now?") writes a batch ticket: tickets/batch-<random>.json
+ *                                            (who, the SHA-256 of each exact text by review, when, which are used). Every one must be a
+ *                                            WAITING review with 5 stars (the server tool's list says so). Lasts 10 minutes.
+ *   rvbatchpost {ticket, id, text}           the page sends them one after another: each review once, its words exactly as ticketed, at
+ *                                            most one a second (paced here). Each goes through the same one-use ticket and gbp-reviews.php
+ *                                            post as Approve & post, with --stars=5 (Google is asked again first: replied, gone or not 5
+ *                                            stars any more is skipped, nothing posted). If Google refuses one, the batch ticket is torn up
+ *                                            and the rest stay waiting. Logged in posts.jsonl like a single post.
+ *   rvbatchstop {ticket}                     his Stop: the ticket is torn up.
+ * Same who as Approve & post: his own login, never Claude Check, never php desk.php as, never with X-View-As. */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const RV_ACTIONS = ['rvlist', 'rvsave', 'rvskip', 'rvunskip', 'rvredraft', 'rvpost'];
+const RV_ACTIONS = ['rvlist', 'rvsave', 'rvskip', 'rvunskip', 'rvredraft', 'rvpost', 'rvbatch', 'rvbatchpost', 'rvbatchstop'];
+const RV_BATCH_SECS = 600;   /* a batch ticket lasts 10 minutes */
+const RV_BATCH_MAX = 200;
+const RV_BATCH_GAP = 1.0;    /* seconds between two posts of a batch: polite to Google's API */
 const RV_LOOKER = 'Claude Check';
 function rvLooker(string $me): bool { return strcasecmp(trim($me), RV_LOOKER) === 0; }
 /** Matthew's own login (the test server's stand-in: DESK_RV_OWNER, so the desk's other tests keep their tile lists) */
@@ -42,7 +56,7 @@ function rvId(array $b): string { $id = (string) ($b['id'] ?? ''); if (!preg_mat
 function rvText(array $b): string { $t = trim(str_replace("\r\n", "\n", (string) ($b['text'] ?? ''))); if ($t === '') fail('Write a reply first.'); if (mb_strlen($t) > 4000) fail('That reply is too long for Google (4,000 characters).'); return $t; }
 function rvAnswer(array $r): array {
     if (!empty($r['ok'])) return $r;
-    $code = ['permission' => 409, 'replied' => 409, 'gone' => 410, 'ticket' => 403][(string) ($r['why'] ?? '')] ?? 400;
+    $code = ['permission' => 409, 'replied' => 409, 'stars' => 409, 'gone' => 410, 'ticket' => 403][(string) ($r['why'] ?? '')] ?? 400;
     http_response_code($code);
     return ['ok' => false, 'error' => (string) ($r['error'] ?? 'That didn’t work.')] + (isset($r['why']) ? ['why' => (string) $r['why']] : []);
 }
@@ -52,6 +66,9 @@ function rvAction(string $action, bool $isPost, array $body, string $ME, string 
     if (!$isPost) fail('POST required', 405);
     if (rvLooker($ME) || !rvOwner($ME) || defined('DESK_VIEWER')) fail('This account only looks, so nothing is saved or posted.', 403);
     if (trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '') fail('You are looking at someone else’s desk: review replies are saved and posted only as yourself.', 403);
+    if ($action === 'rvbatch') return rvBatch($body, $ME);
+    if ($action === 'rvbatchpost') return rvBatchPost($body, $ME);
+    if ($action === 'rvbatchstop') { $f = rvBatchFile((string) ($body['ticket'] ?? '')); if ($f !== '') @unlink($f); return ['ok' => true]; }
     $id = rvId($body);
     if ($action === 'rvsave') return rvAnswer(rvRun(['save', $id], rvText($body)));
     if ($action === 'rvskip') return rvAnswer(rvRun(['skip', $id, '--by=' . $ME]));
@@ -60,13 +77,68 @@ function rvAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($action === 'rvpost') {
         $text = rvText($body);
         if (empty($body['approve'])) fail('Tap Approve & post to post it.');
-        $d = rvData() . '/tickets'; if (!is_dir($d)) @mkdir($d, 0700, true);
-        $n = bin2hex(random_bytes(16)); $f = $d . '/' . $n . '.json';
-        $js = json_encode(['hid' => $id, 'sha' => hash('sha256', $text), 'by' => $ME, 'at' => time()]);
-        if (file_put_contents($f, $js) !== strlen($js)) fail('Couldn’t get it ready to post. Try again.', 500);
-        @chmod($f, 0600);
-        $r = rvRun(['post', $id, $n], $text); @unlink($f);
-        return rvAnswer($r);
+        return rvAnswer(rvPostOne($id, $text, $ME));
     }
     fail('Unknown action.', 404);
+}
+function rvTicketDir(): string { $d = rvData() . '/tickets'; if (!is_dir($d)) @mkdir($d, 0700, true); return $d; }
+/** one post through the server tool: a one-use ticket for this review and these exact words, in his name */
+function rvPostOne(string $id, string $text, string $ME, array $more = []): array {
+    $n = bin2hex(random_bytes(16)); $f = rvTicketDir() . '/' . $n . '.json';
+    $js = json_encode(['hid' => $id, 'sha' => hash('sha256', $text), 'by' => $ME, 'at' => time()]);
+    if (file_put_contents($f, $js) !== strlen($js)) fail('Couldn’t get it ready to post. Try again.', 500);
+    @chmod($f, 0600);
+    $r = rvRun(array_merge(['post', $id, $n], $more), $text); @unlink($f);
+    return $r;
+}
+/** the batch ticket's file for a ticket id, or '' */
+function rvBatchFile(string $t): string { return preg_match('/^[a-f0-9]{32}$/', $t) ? rvTicketDir() . '/batch-' . $t . '.json' : ''; }
+/** his one confirm for the 5-star batch: the ticket that lets the page post exactly these words to exactly these reviews, each once */
+function rvBatch(array $body, string $ME): array {
+    if (empty($body['approve'])) fail('Tap Post on the 5-star batch to post them.');
+    $items = is_array($body['items'] ?? null) ? array_values($body['items']) : [];
+    if (!$items) fail('Tick at least one reply first.');
+    if (count($items) > RV_BATCH_MAX) fail('At most ' . RV_BATCH_MAX . ' replies in one batch.');
+    $L = rvRun(['list']); if (empty($L['ok'])) return rvAnswer($L);
+    $W = []; foreach ($L['items'] ?? [] as $x) if (($x['state'] ?? '') === 'waiting') $W[(string) $x['hid']] = (int) $x['stars'];
+    $sha = [];
+    foreach ($items as $it) {
+        $id = rvId(is_array($it) ? $it : []); $text = rvText(is_array($it) ? $it : []);
+        if (isset($sha[$id])) fail('The same review is in the batch twice.');
+        if (!isset($W[$id])) fail('One of them isn’t waiting for a reply any more. Reload the page.', 410);
+        if ($W[$id] !== 5) fail('Only 5-star reviews go in the batch; reply to the others one at a time.');
+        if (preg_match('/\[[^\]]{1,60}\]/u', $text)) fail('Fill in or remove the [bracketed] part first (number ' . (count($sha) + 1) . ' in the list).');
+        $sha[$id] = hash('sha256', $text);
+    }
+    $n = bin2hex(random_bytes(16)); $f = rvBatchFile($n);
+    $js = json_encode(['by' => $ME, 'at' => time(), 'items' => $sha, 'used' => [], 'last' => 0]);
+    if (file_put_contents($f, $js, LOCK_EX) !== strlen($js)) fail('Couldn’t get them ready to post. Try again.', 500);
+    @chmod($f, 0600);
+    return ['ok' => true, 'ticket' => $n, 'n' => count($sha), 'secs' => RV_BATCH_SECS];
+}
+/** one reply of the batch: checked against the batch ticket (his, in date, this review, these exact words, not used), paced, then posted */
+function rvBatchPost(array $body, string $ME): array {
+    $f = rvBatchFile((string) ($body['ticket'] ?? '')); $id = rvId($body); $text = rvText($body);
+    $no = function (string $why = 'ticket') { http_response_code(403); return ['ok' => false, 'why' => $why, 'stop' => true, 'error' => 'This batch isn’t open any more (used, stopped or over 10 minutes old). Nothing more was posted; tap Post again for the rest.']; };
+    if ($f === '' || !is_file($f)) return $no();
+    $h = @fopen($f, 'r+'); if (!$h) return $no();
+    flock($h, LOCK_EX);
+    try {
+        $t = json_decode((string) stream_get_contents($h), true);
+        if (!is_array($t) || (string) ($t['by'] ?? '') !== $ME || (int) ($t['at'] ?? 0) < time() - RV_BATCH_SECS) { @unlink($f); return $no(); }
+        $want = (string) (($t['items'] ?? [])[$id] ?? '');
+        if ($want === '' || in_array($id, (array) ($t['used'] ?? []), true)) { http_response_code(403); return ['ok' => false, 'why' => 'ticket', 'error' => 'That reply isn’t in this batch, or was already sent once.']; }
+        if (!hash_equals($want, hash('sha256', $text))) { http_response_code(403); return ['ok' => false, 'why' => 'ticket', 'error' => 'The words changed after you tapped Post, so this one wasn’t posted. Tap Post again to send the new words.']; }
+        $wait = (float) ($t['last'] ?? 0) + RV_BATCH_GAP - microtime(true); if ($wait > 0) usleep((int) round(min(RV_BATCH_GAP, $wait) * 1000000));
+        $t['used'][] = $id; $t['last'] = microtime(true);
+        $js = json_encode($t);
+        if (count($t['used']) >= count($t['items'])) { @unlink($f); }
+        else { ftruncate($h, 0); rewind($h); fwrite($h, $js); fflush($h); }
+    } finally { flock($h, LOCK_UN); fclose($h); }
+    $r = rvPostOne($id, $text, $ME, ['--stars=5']);
+    if (!empty($r['ok'])) return $r;
+    $why = (string) ($r['why'] ?? '');
+    if (in_array($why, ['replied', 'gone', 'stars'], true)) return ['ok' => false, 'why' => $why, 'skip' => true, 'error' => (string) ($r['error'] ?? 'Skipped.')];   /* nothing posted for this one; the batch goes on */
+    @unlink($f);   /* Google refused (or anything else): stop, the rest stay waiting */
+    return rvAnswer($r) + ['stop' => true];
 }
