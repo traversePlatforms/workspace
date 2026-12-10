@@ -493,9 +493,26 @@ goes in **Websites**, a list on Leads (under Suggested) for Matthew's OWN websit
 - **Automated emails (later):** a marked spot sits in the Websites tile and each record has `mail.state = off`. Nothing sends from here, and nothing may until Matthew approves the
   wording. They would go from M.Sharpe@TraversePlatforms.com.
 
+## Undo and My recent decisions in Suggested (built 2026-12-09, BUILD 2026-12-09.8)
+
+Matthew, 9 Dec, for Claire: make it easy to fix mistakes after Keep or Reject (both were final). `desk-suggest.php` sgmine, sgundo, sgedit; in `RESEARCH_OK` and `OUTREACH_OK`.
+
+- **Undo on the toast:** for 10 seconds after every Keep or Reject (`sgundo` from toast, suggest.log `undo`).
+- **My recent decisions** (under Suggested, folded): your own Keep and Reject of the last 7 days; an admin (Matthew) sees everyone's with who; Claude Check looks (it also sees
+  Suggested now) and changes nothing. A decision is changed only by whoever made it or an admin, and only within 7 days.
+  - **Bring back to Suggested** / **Bring back and keep** (a rejected one; suggest.log `reopen`): the remembered name and website are forgotten, so finders may suggest it again; "and keep" opens the Keep sheet.
+  - **Undo Keep** (`reopen`): the card comes off the desk with the desk's own Remove row (`leaddel`, history kept, never deleted) and a note saying who undid it; the company is back in Suggested
+    with its look-up. Only when Keep made the card (not one already on the desk) and nobody worked it since: any row on the card after Keep that is not Keep's own, the look-up's, a sighting,
+    or ours (`sg` marker) counts as work (touch, note, stage, owner, follow-up, tour, desk email, contact change, rename, Don't contact, website), plus a proposal or an Inbox email on it.
+    Refused with what happened and who. Keeping it again brings the same card back (`leadback`).
+  - **Fix note or Website box** (`edit`): the note (on a kept one her Keep note on the card is replaced), the reject reason (also on the remembered name), "Website needs work" in or out of Websites.
+- Websites: `webtoggle` now refuses ticking a card that is off the desk.
+
+**Change terms is Matthew's own login only** since .8 (Matthew: "only you and i need to be able to change terms"): `moreOk`; any other admin gets 403 and no button; J.A.R.V.I.S. as Matthew with `--go` stays.
+
 ## Change terms, Finder doubles, Inbox auto-filing (built 2026-12-09, BUILD 2026-12-09.7)
 
-**Change terms** (a proposal's **Change terms** button; admins only, and J.A.R.V.I.S. only as Matthew with his words: `php desk.php as "Matthew Sharpe" dealterms --go "<his words>"`).
+**Change terms** (a proposal's **Change terms** button; Matthew's own login only since .8, and J.A.R.V.I.S. only as Matthew with his words: `php desk.php as "Matthew Sharpe" dealterms --go "<his words>"`).
 Changes the price per payment (or each repeating line's price), the months and the start of a proposal or agreement, even with money in or a link out.
 
 - **Why / who asked** is required and kept on the new version (`versions[].change`: why, the line, what it was, how money in was applied); the proposal's history shows it.

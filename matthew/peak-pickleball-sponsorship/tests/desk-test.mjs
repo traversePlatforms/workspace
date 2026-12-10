@@ -3797,6 +3797,84 @@ try {
       ok(adw.websites === undefined === ((await a('weblist'))._status === 403), 'an admin who is not Matthew or Claire: neither the count nor the list unless named on the team');
       const WJ = json('websites.json'); ok(Object.values(WJ.items).every((x) => x.mail && x.mail.state === 'off') && !/@/.test(JSON.stringify(Object.values(WJ.items).map((x) => ({ ...x, mail: 0 })))), 'Websites sends nothing: the automated-emails spot is off on every record');
     }
+    /* Undo and My recent decisions (2026-12-09 .8, Matthew for Claire: fix mistakes after Keep or Reject): Undo on the toast (sgundo from toast),
+       Bring back / Undo Keep / fix the note, the reason and the Website box (sgmine, sgundo, sgedit); a worked card never comes off */
+    {
+      const sgLog = () => readFileSync(join(LD, 'suggest.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+      const uIn = autoIn([{ name: 'Undo Reject Co', site: 'https://undoreject.example', type: 'meta', note: 'Facebook ad, Monument', date: DAY(2), finder: 'news' },
+        { name: 'Undo Keep Co', site: 'https://undokeep.example', type: 'sponsor', link: 'https://example.org/undo-5k', date: DAY(2), finder: 'sponsor' },
+        { name: 'Worked Keep Co', site: 'https://workedkeep.example', type: 'meta', note: 'ad', date: DAY(2), finder: 'news' },
+        { name: 'Outreach Own Co', type: 'meta', note: 'ad', date: DAY(2), finder: 'news' }]);
+      const [sUR, sUK, sWK, sOO] = uIn.rows.map((x) => x.sid);
+      /* a Reject taken back from the toast */
+      const rj = await rs('sgreject', { sid: sUR, why: 'Not local', note: 'Looked like a chain', web: true });
+      ok(rj.ok && (await rs('weblist')).items.some((x) => x.name === 'Undo Reject Co') && autoIn([{ name: 'Undo Reject Co', type: 'meta', note: 'x', date: DAY(1) }], true).rows[0].why === 'rejected', 'setup: rejected with the Website box ticked');
+      const u1 = await rs('sgundo', { sid: sUR, from: 'toast' }), J1 = json('suggest.json');
+      ok(u1.ok && u1.was === 'rejected' && u1.item && u1.item.sid === sUR && J1.items[sUR].state === 'new' && J1.items[sUR].past.length === 1 && J1.items[sUR].past[0].reason === 'Not local' && !Object.values(J1.no).some((x) => x.name === 'Undo Reject Co')
+        && (await rs('sglist')).items.some((x) => x.sid === sUR) && !(await rs('weblist')).items.some((x) => x.name === 'Undo Reject Co') && u1.web === true,
+        'Undo after Reject (the toast): back in Suggested, the name and website no longer remembered as rejected, out of Websites, the old decision kept on the item');
+      ok(autoIn([{ name: 'Undo Reject Co', type: 'meta', note: 'again', date: DAY(1) }], true).rows[0].why === 'waiting', 'after the Undo a finder sees it waiting again, not rejected');
+      ok((await rs('sgundo', { sid: sUR, from: 'toast' }))._status === 409, 'Undo twice: refused (already back in Suggested)');
+      const L1 = sgLog().filter((x) => x.sid === sUR); ok(L1.some((x) => x.do === 'undo' && x.by === 'Ad Research' && x.was === 'rejected' && x.at > 1e9), 'suggest.log: "undo" with who and when');
+      /* a Keep taken back from My recent decisions: the card comes off the Remove way, history kept */
+      for (const s0 of [sUK, sWK]) await rs('sglookup', { sid: s0 }); php(['sglookups']);
+      const kk = await rs('sgkeep', { sid: sUK, note: 'Keep note one', web: true }), kw = await rs('sgkeep', { sid: sWK, note: 'Worked note' });
+      ok(kk.ok && kk.new && kw.ok && kw.new && json('suggest.json').items[sUK].made === 1, 'setup: two kept, each a new card (made by the Keep)');
+      let M = await rs('sgmine'); let mk = M.items.find((x) => x.sid === sUK);
+      ok(M.ok && !M.all && mk && mk.state === 'kept' && mk.card.id === kk.id && mk.web === true && mk.undo.ok && mk.may && M.items.every((x) => x.by === 'Ad Research') && M.items.some((x) => x.sid === sUR) === false,
+        'My recent decisions: her own Keep and Reject (newest first), the card, the Website box, Undo Keep open; one already undone is not listed');
+      const u2 = await rs('sgundo', { sid: sUK, from: 'list' }); let AD2 = await a('data'), RK = json('suggest.json').items[sUK];
+      const offRec = AD2.sponsor.removed ? AD2.sponsor.removed.find((x) => x.id === kk.id) : null;
+      const sl2 = (await rs('sglist')).items.find((x) => x.sid === sUK), wl2 = (await rs('weblist')).items;
+      ok(u2.ok && u2.removed && !AD2.sponsor.recs.some((x) => x.id === kk.id) && RK.state === 'new' && RK.undo && RK.undo.card === kk.id, 'Undo Keep (unworked): the card is off the desk (Removed, not deleted) and the company is back in Suggested' + (u2.ok ? '' : ': ' + JSON.stringify(u2)));
+      ok(sl2 && sl2.lk && ['done', 'failed'].includes(sl2.lk.state) && !wl2.some((x) => x.card === kk.id) && sgLog().some((x) => x.sid === sUK && x.do === 'reopen' && x.removed === true && x.by === 'Ad Research'),
+        'Undo Keep: in Suggested with its look-up, out of Websites; suggest.log "reopen"' + ` (${JSON.stringify(sl2 && sl2.lk && sl2.lk.state)} web ${wl2.some((x) => x.card === kk.id)})`);
+      ok(readFileSync(join(LD, 'events.log'), 'utf8').split('\n').some((l) => l.includes('"t":"leaddel"') && l.includes(kk.id) && l.includes('"sg":"' + sUK + '"')) && (offRec === null || offRec.by === 'Ad Research'), 'the removal is the desk’s own Remove row (leaddel), kept in the log');
+      /* kept again: the same card comes back, one card with its history */
+      const kk2 = await rs('sgkeep', { sid: sUK, note: 'Keep note two' }); AD2 = await a('data'); const KC2 = AD2.sponsor.recs.find((x) => x.id === kk.id);
+      ok(kk2.ok && kk2.id === kk.id && KC2 && KC2.notes.some((n) => /undid Keep from Suggested/.test(n.note)) && KC2.notes.some((n) => n.note === 'Keep note two') && json('suggest.json').items[sUK].made === 1 && !json('suggest.json').items[sUK].undo
+        && (await rs('sgmine')).items.find((x) => x.sid === sUK).undo.ok, 'Keep again after the Undo: the same card is back on the desk (its notes kept, "undid Keep" among them); it can still be undone');
+      /* a worked card: refused, with what happened and who; the note and the box still change */
+      ok((await a('note', { world: 'sponsor', id: kw.id, note: 'Called the front desk.' })).ok, 'setup: an admin adds a note on the other kept card');
+      const u3 = await rs('sgundo', { sid: sWK, from: 'list' }); mk = (await rs('sgmine')).items.find((x) => x.sid === sWK);
+      ok(u3._status === 409 && /worked the card since: a note was added by Test Admin/.test(u3.error || '') && /still change your note/.test(u3.error || '') && (await a('data')).sponsor.recs.some((x) => x.id === kw.id) && json('suggest.json').items[sWK].state === 'kept'
+        && mk.undo.ok === false && /a note was added by Test Admin/.test(mk.undo.why), 'Undo Keep on a worked card: refused in plain words (what and who), the card stays, the list says why');
+      const e1 = await rs('sgedit', { sid: sWK, note: 'Worked note, fixed', web: true }); let KW = (await a('data')).sponsor.recs.find((x) => x.id === kw.id);
+      ok(e1.ok && e1.web === true && KW.notes.some((n) => n.note === 'Worked note, fixed' && n.by === 'Ad Research') && !KW.notes.some((n) => n.note === 'Worked note') && KW.notes.some((n) => n.note === 'Called the front desk.')
+        && json('suggest.json').items[sWK].note === 'Worked note, fixed' && (await rs('weblist')).items.some((x) => x.card === kw.id && x.state === 'kept') && e1.item.web === true,
+        'Fix the note on a worked card: her Keep note on the card is replaced (the admin’s note untouched); Website box ticked: in Websites with the card');
+      ok((await rs('sgundo', { sid: sWK }))._status === 409 && (await rs('sgmine')).items.find((x) => x.sid === sWK).undo.ok === false, 'her own note edit is not "work" by someone else, but the admin’s note still blocks the Undo');
+      const e2 = await rs('sgedit', { sid: sWK, web: false }); ok(e2.ok && e2.web === false && !(await rs('weblist')).items.some((x) => x.card === kw.id) && (await a('data')).sponsor.recs.some((x) => x.id === kw.id), 'untick: out of Websites, the card stays');
+      ok(sgLog().filter((x) => x.sid === sWK && x.do === 'edit' && x.by === 'Ad Research').length === 2, 'suggest.log: each "edit" with who and when');
+      /* her own note edit does not count as work: a fresh kept card with a fixed note can still be undone */
+      const e3 = await rs('sgedit', { sid: sUK, note: 'Keep note two, fixed' }); ok(e3.ok && (await rs('sgmine')).items.find((x) => x.sid === sUK).undo.ok, 'after fixing her own note the Keep can still be undone');
+      /* a card already on the desk before Keep: refused */
+      const u4 = await rs('sgundo', { sid: sBR.sid }); ok(u4._status === 409 && /already on the desk before it was kept/.test(u4.error || ''), 'Undo Keep where Keep only added a sighting to a card already on the desk: refused');
+      /* a rejected one: fix the reason and the note (kept with the remembered name too), bring back and keep */
+      const rj2 = await rs('sgreject', { sid: sUR, why: 'Chain' }); const e4 = await rs('sgedit', { sid: sUR, why: 'Closed', note: 'Shop closed in November', web: true });
+      const J4 = json('suggest.json'); ok(rj2.ok && e4.ok && J4.items[sUR].reason === 'Closed' && J4.items[sUR].note === 'Shop closed in November' && Object.values(J4.no).some((x) => x.name === 'Undo Reject Co' && x.why === 'Closed' && x.note === 'Shop closed in November')
+        && (await rs('weblist')).items.some((x) => x.name === 'Undo Reject Co' && x.state === 'rejected'), 'fix a reject reason and note (also on the remembered name); tick the box on a rejected one: in Websites');
+      const e5 = await rs('sgedit', { sid: sUR, web: false }); ok(e5.ok && e5.web === false && !(await rs('weblist')).items.some((x) => x.name === 'Undo Reject Co'), 'untick on a rejected one: out of Websites, still rejected');
+      /* who may: her own only; Matthew (admin) sees everyone's with who and may change; Claude Check looks; a seller and a non-team admin get nothing */
+      const ro = await os('sgreject', { sid: sOO, why: 'mine' });
+      ok(ro.ok && (await os('sgundo', { sid: sUR }))._status === 403 && /Only Ad Research or Matthew/.test((await os('sgedit', { sid: sUR, note: 'x' })).error || '') && !(await os('sgmine')).items.some((x) => x.by === 'Ad Research') && (await os('sgmine')).items.some((x) => x.sid === sOO),
+        'the outreach account: its own decisions only; another person’s decision can’t be changed');
+      const mm = await msc('sgmine'); ok(mm.all && mm.items.some((x) => x.sid === sOO && x.by === 'Ad Outreach') && mm.items.some((x) => x.sid === sWK && x.by === 'Ad Research'), 'Matthew (admin) sees everyone’s, with who');
+      const cm = await cc('sgmine');
+      ok(cm.ok && cm.items.length > 0 && cm.items.every((x) => !x.may) && (await cc('sgundo', { sid: sOO }))._status === 403 && (await cc('sgedit', { sid: sOO, note: 'x' }))._status === 403 && (await cc('sglist')).ok && json('suggest.json').items[sOO].state === 'rejected',
+        'Claude Check sees the decisions and Suggested, and changes nothing');
+      ok((await b('sgmine'))._status === 403 && (await b('sgundo', { sid: sOO }))._status === 403 && (await b('sgedit', { sid: sOO }))._status === 403 && (await a('sgmine'))._status === 403 && (await a('sgundo', { sid: sOO }))._status === 403, 'a seller and an admin off the team: no decisions, no Undo, no edit');
+      const um = await msc('sgundo', { sid: sOO, from: 'list' }); ok(um.ok && json('suggest.json').items[sOO].state === 'new' && sgLog().some((x) => x.sid === sOO && x.do === 'reopen' && x.by === 'Matthew Sharpe'), 'Matthew may bring back anyone’s; logged as his');
+      /* older than 7 days: no longer changed here */
+      { const J = json('suggest.json'); J.items[sUR].done -= 8 * 86400; writeFileSync(join(LD, 'suggest.json'), JSON.stringify(J)); }
+      ok(/more than 7 days/.test((await rs('sgundo', { sid: sUR })).error || '') && !(await rs('sgmine')).items.some((x) => x.sid === sUR), 'a decision older than 7 days: off the list, and refused');
+      { const J = json('suggest.json'); J.items[sUR].done += 8 * 86400; writeFileSync(join(LD, 'suggest.json'), JSON.stringify(J)); }
+      /* through J.A.R.V.I.S. (php desk.php as): her list, as her */
+      { const o = JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Ad Research', 'sgmine'], { input: '{}', encoding: 'utf8', env })); ok(o.ok && o.items.some((x) => x.sid === sUK), 'php desk.php as "Ad Research" sgmine: the research role’s allow-list has it'); }
+      /* Websites: a removed card can't be ticked */
+      const off = await rs('sgundo', { sid: sUK, from: 'list' }); ok(off.ok && (await rs('webtoggle', { id: kk.id, on: true }))._status === 409, 'Websites: no tick on a card that was taken off the desk');
+      await rs('sglookup', { sid: sUK }); php(['sglookups']); await rs('sgkeep', { sid: sUK, note: 'back again' }); await os('sgreject', { sid: sOO, why: 'mine' });
+    }
     /* one more waiting, for the screen */
     autoIn([{ name: 'Old Town Bike Shop', site: 'oldtownbike.example', type: 'news', link: 'https://koaa.example/old-town-bike-expands', note: 'KOAA: Old Town Bike Shop expands to Monument', date: DAY(1), why: 'Opening a second shop in Monument', src: 'News: KOAA, "Old Town Bike Shop expands"', finder: 'news' }]);
     { const FW2 = JSON.parse(readFileSync(FAKEWEB, 'utf8')); FW2.pages['https://oldtownbike.example/'] = '<html><head><title>Old Town Bike Shop</title><meta name="description" content="Bike sales, repairs and group rides in Old Colorado City."></head><body><h1>Old Town Bike Shop</h1><p>(719) 634-0177</p><p>hello@oldtownbike.example</p><p>2420 W Colorado Ave, Colorado Springs, CO 80904</p><a href="https://www.instagram.com/oldtownbike">Instagram</a></body></html>'; writeFileSync(FAKEWEB, JSON.stringify(FW2)); }
@@ -3933,6 +4011,12 @@ try {
     await fetch(link);
     ok(s1.ok && link && GM.sent.length === g + 1 && CT9()[s1.cid].views.length >= 1, 'setup: a proposal sent to sign, opened once');
     ok([403, 404].includes((await b('dealterms', { did: d1, months: 6, why: 'Client asked' }))._status) && [403, 404].includes((await cc('dealterms', { did: d1, months: 6, why: 'Client asked' }))._status) && lastOf(await dOf(d1)).v === 1, 'Change terms: a seller and Claude Check are refused (admins only; a seller who cannot see the proposal gets 404)');
+    /* 9 Dec .8 (Matthew: "only you and i need to be able to change terms"): Matthew's own login only (the test server's Test Admin stands in for him); another admin is refused, also through J.A.R.V.I.S., and gets no button */
+    { const TOA = addAccount('Terms Other Admin', 'admin'), toa = client(); await toa('signin', { code: TOA });
+      const z1 = await toa('dealterms', { did: d1, months: 6, why: 'Client asked' });
+      let zc = 0, zo = ''; try { zo = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Terms Other Admin', 'dealterms', '--go', 'he said so'], { input: JSON.stringify({ did: d1, months: 6, why: 'Client asked' }), encoding: 'utf8', env }); } catch (e) { zc = e.status; zo = String(e.stdout); }
+      ok(z1._status === 403 && /Only Matthew changes the terms/.test(z1.error || '') && zc !== 0 && /Only Matthew|REFUSED/.test(zo) && lastOf(await dOf(d1)).v === 1, 'Change terms: another admin is refused in plain words, on the page and through J.A.R.V.I.S.; nothing changed');
+      ok(/isAdmin\(\) && moreOn\(\)\) B\('Change terms'/.test(readFileSync(join(WEB, 'index.html'), 'utf8')) || PAGE.startsWith('dist'), 'the Change terms button shows only on Matthew’s own login (me.more)'); }
     ok(/Say why/.test((await a('dealterms', { did: d1, months: 6 })).error || '') && /Nothing changed/.test((await a('dealterms', { did: d1, months: 12, why: 'Client asked' })).error || ''), 'a reason is required, and a change that changes nothing is refused');
     ok((await a('dealterms', { did: d1, v: 9, months: 6, why: 'Client asked' }))._status === 409, 'a stale version is refused (409)');
     { const z = await as9('dealterms', { did: d1, months: 6, why: 'Client asked' }); ok(z.code === 3 && /REFUSED: changing the terms needs Matthew/.test(z.out) && lastOf(await dOf(d1)).v === 1, 'J.A.R.V.I.S. without Matthew’s words for this change: refused, nothing changed'); }
@@ -4199,7 +4283,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-09.7' && old !== pg, 'the build stamp is 2026-12-09.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-09.8' && old !== pg, 'the build stamp is 2026-12-09.8 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -5861,6 +5945,25 @@ try {
     const OT = (await a('data')).sponsor.recs.find((x) => x.name === 'Old Town Bike Shop');
     ok(!!OT && OT.list === 'ads' && OT.seen[0].type === 'news' && OT.seen[0].by === 'Ad Research' && OT.kind === 'Bike shop' && (OT.people || []).some((p) => p.email === 'hello@oldtownbike.example') && OT.notes.some((n) => n.by === 'Ad Research' && /Tuesday group/.test(n.note))
       && await jsUntil(`!document.querySelector('.sgsheet')&&!document.querySelector('.sgbox .sgrow')&&/Nothing waiting/.test(document.querySelector('.sgbox').textContent)`), 'Add to the pipeline from the page: on Local advertisers with the data and her note; the queue empties');
+    /* 9 Dec .8: Undo on the toast (10 seconds) after Keep, and My recent decisions under Suggested */
+    ok(await js(`(()=>{const t=document.getElementById('toast');const b=t&&t.querySelector('button');return !t.hidden&&/Added/.test(t.textContent)&&!!b&&b.textContent==='Undo'})()`), 'after Keep: the toast says what happened, with Undo');
+    await shotF('computer-1440-dark-claire-keep-undo-toast.png');
+    await js(`document.querySelector('#toast button').click()`);
+    ok(await jsUntil(`(()=>{const r=[...document.querySelectorAll('.sgbox .sgrow')].find((x)=>/Old Town Bike Shop/.test(x.textContent));return !!r&&/back in Suggested/.test(document.getElementById('toast').textContent)})()`), 'Undo on the toast: Old Town Bike Shop is back in Suggested');
+    { await sleep(800); const D8 = await a('data'); ok(!D8.sponsor.recs.some((x) => x.name === 'Old Town Bike Shop'), 'and its card is off the desk (nobody had worked it)'); }
+    await js(`(()=>{const d=document.querySelector('.sgbox .sgmine');d.open=true;d.dispatchEvent(new Event('toggle'));return 1})()`);
+    ok(await jsUntil(`(()=>{const d=document.querySelector('.sgbox .sgmine');return !!d&&/My recent decisions/.test(d.querySelector('summary').textContent)&&d.querySelectorAll('.sgdec').length>0&&!!d.querySelector('.sgdec[data-state="rejected"] [data-act="sgreopen"]')&&!!d.querySelector('.sgdec [data-act="sgedit"]')})()`), 'My recent decisions: her Keep and Reject with Bring back, Undo Keep and Fix note or Website box');
+    await js(`document.querySelector('.sgbox .sgmine').scrollIntoView({block:'start'})`); await sleep(200); await shotF('computer-1440-dark-claire-my-recent-decisions.png');
+    ok(await js(`(()=>{const r=[...document.querySelectorAll('.sgdec[data-state="kept"]')].find((x)=>/Worked Keep Co/.test(x.textContent));return !!r&&r.querySelector('[data-act="sgundokeep"]').disabled&&/worked the card since/.test(r.textContent)})()`), 'a worked card: Undo Keep is greyed, with the reason');
+    await js(`[...document.querySelectorAll('.sgdec')].find((x)=>/Worked Keep Co/.test(x.textContent)).querySelector('[data-act="sgedit"]').click()`); await sleep(300);
+    ok(await js(`!!document.querySelector('.sgeditsheet textarea[data-f="note"]')&&!!document.querySelector('.sgeditsheet input[type=checkbox][data-f="web"]')`), 'Fix note or Website box: a sheet with her note and the box');
+    await js(`(()=>{const s=document.querySelector('.sgeditsheet');s.querySelector('textarea').value='Worked note, fixed on the page';s.querySelector('[data-act="sgeditgo"]').click();return 1})()`); await sleep(1200);
+    ok(json('suggest.json').items[Object.keys(json('suggest.json').items).find((k) => json('suggest.json').items[k].name === 'Worked Keep Co')].note === 'Worked note, fixed on the page', 'saved from the page');
+    /* Keep it again, from the page, so the rest of the run sees it on Local advertisers */
+    await js(`[...document.querySelectorAll('.sgbox .sgrow')].find((x)=>/Old Town Bike Shop/.test(x.textContent)).querySelector('[data-act="sgkeep"]').click()`);
+    await jsUntil(`(()=>{const s=document.querySelector('.sgsheet');return !!s&&s.getAttribute('data-lk')==='done'})()`);
+    await js(`document.querySelector('.sgsheet [data-act="sgadd"]').click()`); await sleep(1500);
+    ok((await a('data')).sponsor.recs.some((x) => x.name === 'Old Town Bike Shop' && x.id === OT.id) && await jsUntil(`!document.querySelector('.sgbox .sgrow')`), 'kept again from the page: the same card is back');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
     await goHash('#sponsor/leads/ads'); await sleep(600); await js(`window.scrollTo(0,0)`); await shotA('phone-390-dark-claire-local-advertisers.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });

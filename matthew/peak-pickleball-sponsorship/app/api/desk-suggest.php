@@ -26,7 +26,7 @@
      Reject = with an optional reason and an optional note, both kept with the rejection; admins see the recent ones (sglist: rejected). */
 if (!defined('DESK')) { http_response_code(404); exit; }
 
-const SG_ACTIONS = ['sglist', 'sglookup', 'sgkeep', 'sgreject'];
+const SG_ACTIONS = ['sglist', 'sglookup', 'sgkeep', 'sgreject', 'sgmine', 'sgundo', 'sgedit'];   /* sgmine, sgundo, sgedit: My recent decisions and Undo (9 Dec .8) */
 const SG_MAX_SEEN = 12;
 const SG_LK_WAIT = 180;   /* seconds a look-up may run before it counts as "found nothing" (it may still finish and show what it found) */
 /* a general business address (info@, office@, events@ ...); anything else on a site may be a person's, and is left out */
@@ -34,6 +34,8 @@ const SG_ROLE_MAIL = '/^(info|information|hello|hi|hey|contact|contactus|office|
 
 /* 7 Dec (Matthew: "her and I should be the only people to see the suggested hot leads as they come in"): Matthew and Claire, by name */
 function sgMay(string $role, string $me = ''): bool { return function_exists('inIsTeam') ? inIsTeam($me) : strcasecmp(trim($me), 'Matthew Sharpe') === 0; }
+/* 9 Dec .8: the Claude Check account looks at Suggested and My recent decisions (it changes nothing) */
+function sgSee(string $role, string $me): bool { return sgMay($role, $me) || strcasecmp(trim($me), 'Claude Check') === 0; }
 function sgRead(): array { $s = jread('suggest.json', []); return ['items' => is_array($s['items'] ?? null) ? $s['items'] : [], 'no' => is_array($s['no'] ?? null) ? $s['no'] : []]; }
 function sgKeys(string $name, string $site): array { $o = []; $n = normName($name); if ($n !== '') $o[] = 'n:' . $n; $h = normSite($site); if ($h !== '') $o[] = 's:' . $h; return $o; }
 /* the queue's own lock (a finder's batch and a tap never cross); taken inside the desk's lock when both are needed, never the other way */
@@ -208,8 +210,104 @@ function sgLkNote(?array $lk, string $by): string {
     return mb_substr('Looked up before it was added (kept from Suggested by ' . $by . '): ' . implode(' ', $N), 0, 1000);
 }
 
+/* ---- Undo and My recent decisions (2026-12-09 .8, Matthew for Claire: "make it easy for her to fix mistakes after Keep or Reject") ----
+   Undo on the toast for about 10 seconds after every Keep or Reject (sgundo from: toast, logged "undo"), and My recent decisions under
+   Suggested (sgmine): the decisions of the last SG_UNDO_DAYS days, her own (an admin sees everyone's, with who; Claude Check looks). From it:
+     Bring back  a rejected one to Suggested (sgundo from: list, logged "reopen"): the remembered name and website are forgotten, so it can be
+                 kept or rejected again; "Bring back and keep" is the same, then the Keep sheet (the look-up, then Add to the pipeline).
+     Undo Keep   the card Keep made comes off the desk the desk's own way (the leaddel row: Removed, never deleted, history kept), with a note
+                 saying who undid it, and the company is back in Suggested. Only when nobody has worked the card since (sgWork): no touch,
+                 note, stage, owner, follow-up, tour, desk email, contact change, rename, Don't contact, proposal or Inbox email beyond what
+                 Keep itself wrote (Keep's rows, the look-up's, sightings from the finders), and the card was made by that Keep, not already
+                 on the desk. Otherwise refused, with what happened and who did it; the note and the box still change.
+     Edit       the note (on a kept one, her Keep note on the card is replaced too), the reject reason, and "Website needs work" (in or out
+                 of Websites, desk-websites.php), logged "edit".
+   A decision is changed by whoever made it or an admin, within SG_UNDO_DAYS days. Keeping one again whose card an Undo took off puts that
+   same card back (leadback), so its history stays one card. Rows this writes on a card carry sg: <sid>, so they never count as work. */
+const SG_UNDO_DAYS = 7;
+const SG_KEEP_SECS = 10;   /* Keep's own rows on the card land within this many seconds of its time */
+function sgMayChange(array $it, string $me, string $role): ?string {
+    if (strcasecmp(trim($me), 'Claude Check') === 0) return 'This account only looks.';
+    if (strcasecmp((string) ($it['by'] ?? ''), $me) !== 0 && $role !== 'admin') return 'Only ' . ($it['by'] ?? 'the person who decided') . ' or Matthew can change that one.';
+    if ((int) ($it['done'] ?? 0) < time() - SG_UNDO_DAYS * 86400) return 'That was decided more than ' . SG_UNDO_DAYS . ' days ago, so it can no longer be changed here. Ask Matthew.';
+    return null;
+}
+/* what worked a kept card since its Keep: [sid => ['ok' => may come off, 'made' => Keep made it, 'why' => plain words]]; one read of the
+   desk's log and the Inbox's for every kept one asked about */
+function sgWork(array $items): array {
+    $want = []; $out = [];
+    foreach ($items as $it) { $sid = (string) $it['sid']; $c = (string) ($it['card'] ?? '');
+        if (($it['state'] ?? '') !== 'kept') continue;
+        if ($c === '') { $out[$sid] = ['ok' => false, 'made' => false, 'why' => 'No card was made for it.']; continue; }
+        $want[$c][] = $sid; }
+    if (!$want) return $out;
+    $X = recsAll('sponsor'); $I = []; foreach ($items as $it) $I[(string) $it['sid']] = $it;
+    $hit = []; $madeLog = [];
+    $words = ['touch' => 'a call, email or visit was logged', 'note' => 'a note was added', 'notedel' => 'a note was taken off', 'status' => 'its stage was changed', 'owner' => 'someone took it',
+        'next' => 'a follow-up was set', 'tour' => 'a tour was booked', 'tourdel' => 'a tour was changed', 'tourmove' => 'a tour was changed', 'tourout' => 'a tour was marked', 'dmail' => 'an email went from the desk', 'contact' => 'a contact was added',
+        'contactedit' => 'a contact was changed', 'contactdel' => 'a contact was taken off', 'rename' => 'it was renamed', 'dnc' => 'Don’t contact was marked', 'site' => 'its website was changed', 'proposal' => 'a proposal was made',
+        'signed' => 'it was signed', 'sponsor' => 'it was signed', 'todo' => 'a to-do was added', 'leaddel' => 'it was taken off the desk', 'leadback' => 'it was brought back', 'phonefix' => 'a phone was fixed', 'fill' => 'its details were filled in'];
+    $scan = function (string $file, bool $inbox) use (&$want, &$hit, &$madeLog, $I, $words) {
+        $fh = @fopen(DATA_DIR . '/' . $file, 'rb'); if (!$fh) return;
+        while (($line = fgets($fh)) !== false) {
+            $c = ''; foreach ($want as $cid => $_) if (strpos($line, '"' . $cid . '"') !== false) { $c = (string) $cid; break; }
+            if ($c === '') continue;
+            $r = json_decode($line, true); if (!is_array($r)) continue;
+            if ((string) ($r['id'] ?? $r['lead'] ?? '') !== $c) continue;
+            if ($inbox && ($r['w'] ?? 'sponsor') !== 'sponsor') continue;
+            $at = (int) ($r['at'] ?? 0); $by = (string) ($r['by'] ?? ''); $t = (string) ($r['t'] ?? '');
+            foreach ($want[$c] as $sid) {
+                $it = $I[$sid]; $done = (int) ($it['done'] ?? 0); $keeper = (string) ($it['by'] ?? '');
+                if (!$inbox && $t === 'lead' && $at >= $done - 1 && $at <= $done + SG_KEEP_SECS) $madeLog[$sid] = true;
+                if (isset($hit[$sid]) || $at < $done) continue;
+                if (!$inbox) {
+                    if (!empty($r['sg']) || $by === AUTO_BY || $t === 'seen') continue;               /* ours, the look-up's, a sighting */
+                    if ($at <= $done + SG_KEEP_SECS && strcasecmp($by, $keeper) === 0) continue;      /* what Keep itself wrote (its rows may land a few seconds after its time) */
+                    if ($t === 'note' && (string) ($it['cardNote'] ?? '') !== '' && noteKey($r) === $it['cardNote']) continue;
+                }
+                $hit[$sid] = ['what' => $inbox ? 'an email came in on it' : ($words[$t] ?? 'someone worked it'), 'by' => $inbox ? '' : $by, 'at' => $at];
+            }
+        }
+        fclose($fh);
+    };
+    $scan(W('sponsor')['log'], false); $scan('inbox.log', true);
+    if (function_exists('dlAll')) foreach (dlAll() as $D) { $c = (string) ($D['id'] ?? ''); if (!isset($want[$c]) || !empty($D['off'])) continue;
+        foreach ($want[$c] as $sid) if (!isset($hit[$sid])) $hit[$sid] = ['what' => 'a proposal was made', 'by' => (string) ($D['by'] ?? ''), 'at' => (int) ($D['at'] ?? 0)]; }
+    foreach ($want as $c => $sids) foreach ($sids as $sid) {
+        $it = $I[$sid]; $R = $X[$c] ?? null; $made = array_key_exists('made', $it) ? !empty($it['made']) : !empty($madeLog[$sid]);
+        if (!$R) { $out[$sid] = ['ok' => false, 'made' => $made, 'why' => 'Its card is not on the desk.']; continue; }
+        if (!empty($R['off'])) { $out[$sid] = ['ok' => false, 'made' => $made, 'why' => 'Its card was already taken off the desk' . (!empty($R['off']['by']) ? ' by ' . $R['off']['by'] : '') . '.']; continue; }
+        if (!$made) { $out[$sid] = ['ok' => false, 'made' => false, 'why' => (string) $R['name'] . ' was already on the desk before it was kept, so Undo can’t take the card off.']; continue; }
+        if (isset($hit[$sid])) { $h = $hit[$sid]; $out[$sid] = ['ok' => false, 'made' => true, 'why' => 'Someone has worked the card since: ' . $h['what'] . ($h['by'] !== '' ? ' by ' . $h['by'] : '') . ($h['at'] ? ' on ' . date('M j', $h['at']) : '') . '. The card stays on the desk.']; continue; }
+        $out[$sid] = ['ok' => true, 'made' => true, 'why' => ''];
+    }
+    return $out;
+}
+/* one decision as My recent decisions shows it */
+function sgDecView(array $it, ?array $work, array $W, string $me, string $role): array {
+    $X = recsAll('sponsor'); $c = (string) ($it['card'] ?? ''); $R = $c !== '' ? ($X[$c] ?? null) : null; $web = false;
+    foreach ($W as $e) { if ((string) ($e['sid'] ?? '') === (string) $it['sid'] || ($c !== '' && (string) ($e['card'] ?? '') === $c) || ($c === '' && normName((string) ($e['name'] ?? '')) === normName((string) $it['name']))) { $web = true; break; } }
+    $may = sgMayChange($it, $me, $role);
+    return ['sid' => (string) $it['sid'], 'name' => (string) $it['name'], 'site' => (string) ($it['site'] ?? ''), 'kind' => (string) ($it['kind'] ?? ''), 'state' => (string) $it['state'], 'by' => (string) ($it['by'] ?? ''),
+        'done' => (int) ($it['done'] ?? 0), 'note' => (string) ($it['note'] ?? ''), 'reason' => (string) ($it['reason'] ?? ''), 'web' => $web, 'seen' => $it['seen'] ?? [],
+        'card' => $R ? ['id' => $c, 'name' => (string) $R['name'], 'off' => !empty($R['off'])] : null, 'may' => $may === null, 'mayWhy' => (string) $may,
+        'undo' => $it['state'] === 'rejected' ? ['ok' => $may === null, 'why' => (string) $may] : ['ok' => $may === null && !empty($work['ok']), 'why' => $may ?? (string) ($work['why'] ?? '')]];
+}
+function sgLog(array $r): void { @file_put_contents(DATA_DIR . '/suggest.log', jline($r), FILE_APPEND | LOCK_EX); }
+/* the item as sglist gives it */
+function sgItemView(array $it): array { $it['last'] = $it['seen'] ? max(array_map(fn($y) => (string) $y['date'], $it['seen'])) : ''; $it['lk'] = sgLkView($it['lk'] ?? null, time()); return $it; }
+const SG_DECIDED = ['by', 'done', 'card', 'note', 'reason', 'web', 'made', 'cardNote', 'double'];
+
 function sgAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
-    if (!sgMay($ROLE, $ME)) fail('Suggested is for Claire and Matthew.', 403);
+    if (!sgSee($ROLE, $ME) || (!sgMay($ROLE, $ME) && !in_array($action, ['sglist', 'sgmine'], true))) fail('Suggested is for Claire and Matthew.', 403);
+    /* My recent decisions (9 Dec .8): the last SG_UNDO_DAYS days; your own, or everyone's for an admin and the Claude Check account */
+    if ($action === 'sgmine') {
+        $S = sgRead(); $all = $ROLE === 'admin' || strcasecmp(trim($ME), 'Claude Check') === 0; $cut = time() - SG_UNDO_DAYS * 86400; $L = [];
+        foreach ($S['items'] as $it) if (in_array($it['state'] ?? '', ['kept', 'rejected'], true) && (int) ($it['done'] ?? 0) >= $cut && ($all || strcasecmp((string) ($it['by'] ?? ''), $ME) === 0)) $L[] = $it;
+        usort($L, fn($a, $b) => (int) $b['done'] <=> (int) $a['done']); $L = array_slice($L, 0, 200);
+        $work = sgWork($L); $W = function_exists('webRead') && function_exists('webMay') && webMay($ME) ? webRead()['items'] : [];
+        return ['ok' => true, 'all' => $all, 'days' => SG_UNDO_DAYS, 'items' => array_map(fn($it) => sgDecView($it, $work[(string) $it['sid']] ?? null, $W, $ME, $ROLE), $L)];
+    }
     if ($action === 'sglist') {
         $S = sgRead(); $X = recs('sponsor'); $o = [];
         foreach ($S['items'] as $it) {
@@ -233,6 +331,88 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
     if (!$isPost) fail('POST required', 405);
     if ($ME === 'Claude Check') fail('This account only looks.', 403);
     $sid = (string) ($body['sid'] ?? ''); if (!preg_match('/^[a-f0-9]{10}$/', $sid)) fail('No such suggestion.', 404);
+    /* Undo (the toast, logged "undo") and Bring back / Undo Keep (My recent decisions, logged "reopen"): the decision is taken back and the
+       company waits in Suggested again (9 Dec .8, see above) */
+    if ($action === 'sgundo') {
+        $do = ($body['from'] ?? '') === 'toast' ? 'undo' : 'reopen';
+        return withLock(function () use ($sid, $ME, $ROLE, $do) {
+            return sgLocked(function () use ($sid, $ME, $ROLE, $do) {
+                $S = sgRead(); $it = $S['items'][$sid] ?? null; if (!$it) fail('No such suggestion.', 404);
+                if (($it['state'] ?? '') === 'new') fail('It is already back in Suggested.', 409);
+                if (($m = sgMayChange($it, $ME, $ROLE)) !== null) fail($m, 403);
+                $now = time(); $was = (string) $it['state']; $card = (string) ($it['card'] ?? ''); $removed = false;
+                if ($was === 'kept') {
+                    $wk = sgWork([$it])[$sid] ?? ['ok' => false, 'why' => 'It could not be checked.'];
+                    if (empty($wk['ok'])) fail($wk['why'] . ' You can still change your note and the Website box.', 409);
+                    $T = W('sponsor')['T'];
+                    commit('sponsor', [['t' => $T['note'], 'id' => $card, 'note' => 'Taken off the desk: ' . $ME . ' undid Keep from Suggested, so ' . $it['name'] . ' is back in Suggested.', 'by' => $ME, 'at' => $now, 'sg' => $sid],
+                        ['t' => $T['del'], 'id' => $card, 'by' => $ME, 'at' => $now, 'sg' => $sid]]);
+                    $removed = true;
+                } else {
+                    foreach (sgKeys((string) $it['name'], (string) ($it['site'] ?? '')) as $k) if (isset($S['no'][$k]) && (int) ($S['no'][$k]['at'] ?? 0) === (int) $it['done']) unset($S['no'][$k]);
+                }
+                $past = ['state' => $was] + array_intersect_key($it, array_flip(SG_DECIDED)) + ['undone' => $now, 'undoneBy' => $ME];
+                $n = array_diff_key($it, array_flip(SG_DECIDED)); $n['state'] = 'new'; $n['past'] = array_slice(array_merge((array) ($it['past'] ?? []), [$past]), -10);
+                if ($removed) $n['undo'] = ['card' => $card, 'at' => $now, 'by' => $ME]; else unset($n['undo']);
+                if ($was === 'rejected' && !empty($it['undo']['card'])) $n['undo'] = $it['undo'];
+                $S['items'][$sid] = $n; sgSave($S);
+                /* out of Websites too: the record this decision made (or the card's, now off the desk) */
+                $webOut = false;
+                if (function_exists('webFind') && ($e = webFind($sid, $removed ? $card : '', '')) !== null) $webOut = webDropKey((string) $e['k']);
+                sgLog(['at' => $now, 'by' => $ME, 'do' => $do, 'sid' => $sid, 'name' => $it['name'], 'was' => $was, 'card' => $card, 'removed' => $removed, 'web' => $webOut]);
+                return ['ok' => true, 'sid' => $sid, 'was' => $was, 'removed' => $removed, 'web' => $webOut, 'name' => (string) $it['name'], 'item' => sgItemView($n), 'waiting' => sgPending($S)];
+            });
+        });
+    }
+    /* fix a decision (9 Dec .8, logged "edit"): the note, the reject reason, "Website needs work"; a kept one's card stays as it is, but
+       her Keep note on it is replaced (the old one taken off the card's notes; the log keeps it) */
+    if ($action === 'sgedit') {
+        return withLock(function () use ($sid, $ME, $ROLE, $body) {
+            return sgLocked(function () use ($sid, $ME, $ROLE, $body) {
+                $S = sgRead(); $it = $S['items'][$sid] ?? null; if (!$it) fail('No such suggestion.', 404);
+                if (!in_array($it['state'] ?? '', ['kept', 'rejected'], true)) fail('It is waiting in Suggested: decide it there.', 409);
+                if (($m = sgMayChange($it, $ME, $ROLE)) !== null) fail($m, 403);
+                $now = time(); $chg = []; $kept = $it['state'] === 'kept'; $card = (string) ($it['card'] ?? '');
+                $X = $card !== '' ? recsAll('sponsor') : []; $R = $X[$card] ?? null; $live = $R && empty($R['off']);
+                if (array_key_exists('note', $body)) {
+                    $nt = clean($body['note'] ?? '', 1000); $old = (string) ($it['note'] ?? '');
+                    if ($nt !== $old) {
+                        $chg['note'] = [$old, $nt]; $S['items'][$sid]['note'] = $nt;
+                        if ($kept && $live) {
+                            $rows = []; $T = W('sponsor')['T'];
+                            foreach ($R['notes'] as $x) if (((string) ($it['cardNote'] ?? '') !== '' && $x['k'] === $it['cardNote']) || ($old !== '' && strcasecmp((string) $x['by'], (string) $it['by']) === 0 && (string) $x['note'] === $old && (int) $x['at'] >= (int) $it['done'] && (int) $x['at'] <= (int) $it['done'] + SG_KEEP_SECS)) { $rows[] = ['t' => $T['notedel'], 'id' => $card, 'nk' => $x['k'], 'by' => $ME, 'at' => $now, 'sg' => $sid]; break; }
+                            if ($nt !== '') { $nr = ['t' => $T['note'], 'id' => $card, 'note' => $nt, 'by' => (string) $it['by'], 'at' => $now, 'sg' => $sid] + (strcasecmp((string) $it['by'], $ME) !== 0 ? ['fixedBy' => $ME] : []); $rows[] = $nr; $S['items'][$sid]['cardNote'] = noteKey($nr); }
+                            else unset($S['items'][$sid]['cardNote']);
+                            commit('sponsor', $rows);
+                        }
+                        if (!$kept) foreach ($S['no'] as $k => $x) if ((int) ($x['at'] ?? 0) === (int) $it['done'] && normName((string) ($x['name'] ?? '')) === normName((string) $it['name'])) { if ($nt !== '') $S['no'][$k]['note'] = $nt; else unset($S['no'][$k]['note']); }
+                    }
+                }
+                if (!$kept && array_key_exists('why', $body)) {
+                    $why = clean($body['why'] ?? '', 160); $old = (string) ($it['reason'] ?? '');
+                    if ($why !== $old) { $chg['why'] = [$old, $why]; $S['items'][$sid]['reason'] = $why;
+                        foreach ($S['no'] as $k => $x) if ((int) ($x['at'] ?? 0) === (int) $it['done'] && normName((string) ($x['name'] ?? '')) === normName((string) $it['name'])) $S['no'][$k]['why'] = $why; }
+                }
+                $webNow = null;
+                if (array_key_exists('web', $body) && function_exists('webFind')) {
+                    $on = !empty($body['web']); $e = webFind($sid, $kept ? $card : '', $kept ? '' : (string) $it['name']);
+                    if ($on && !$e) {
+                        $it2 = $S['items'][$sid];
+                        webPut(['name' => $live ? (string) $R['name'] : (string) $it['name'], 'site' => $live && trim((string) ($R['site'] ?? '')) !== '' ? (string) $R['site'] : (string) ($it['site'] ?? ''), 'by' => $ME, 'at' => $now,
+                            'state' => $kept ? 'kept' : 'rejected', 'card' => $kept && $live ? $card : '', 'sid' => $sid, 'seen' => $it['seen'] ?? [], 'note' => $kept ? (string) ($it2['note'] ?? '') : trim((string) ($it2['reason'] ?? '') . (($it2['note'] ?? '') !== '' ? ': ' . $it2['note'] : ''))]);
+                        $chg['web'] = [false, true];
+                    } elseif (!$on && $e) { webDropKey((string) $e['k']); $chg['web'] = [true, false]; }
+                    if ($on) $S['items'][$sid]['web'] = 1; else unset($S['items'][$sid]['web']);
+                    $webNow = $on;
+                }
+                if (!$chg) { $W = function_exists('webRead') ? webRead()['items'] : []; return ['ok' => true, 'same' => true, 'item' => sgDecView($S['items'][$sid], sgWork([$S['items'][$sid]])[$sid] ?? null, $W, $ME, $ROLE)]; }
+                $S['items'][$sid]['edits'][] = ['at' => $now, 'by' => $ME, 'chg' => array_keys($chg)];
+                sgSave($S); sgLog(['at' => $now, 'by' => $ME, 'do' => 'edit', 'sid' => $sid, 'name' => $it['name'], 'was' => $it['state'], 'chg' => $chg]);
+                $W = function_exists('webRead') ? webRead()['items'] : [];
+                return ['ok' => true, 'sid' => $sid, 'changed' => array_keys($chg), 'web' => $webNow, 'item' => sgDecView($S['items'][$sid], sgWork([$S['items'][$sid]])[$sid] ?? null, $W, $ME, $ROLE)];
+            });
+        });
+    }
     if ($action === 'sgreject') {
         $why = clean($body['why'] ?? '', 160); $note = clean($body['note'] ?? '', 1000); $web = !empty($body['web']);
         return sgLocked(function () use ($sid, $why, $note, $ME, $web) {
@@ -279,7 +459,11 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
             if ($v['state'] === 'running') fail('Still looking it up. Give it a minute.', 409);
             $f = ($v['state'] === 'done' ? ($lk['f'] ?? null) : null) ?: ['site' => '', 'phone' => '', 'email' => '', 'kind' => '', 'about' => ''];
             $kind = $in['kind'] !== '' ? $in['kind'] : (string) ($it['kind'] ?? '');
-            $id = ''; $res = null; $made = false;
+            $id = ''; $res = null; $made = false; $restored = false;
+            /* 9 Dec .8: kept again after an Undo took its card off: that same card comes back (leadback), so it stays one card with its history */
+            $uc = (string) ($it['undo']['card'] ?? ''); if ($uc !== '') { $UR = recsAll('sponsor')[$uc] ?? null;
+                if ($UR && !empty($UR['off'])) { commit('sponsor', [['t' => W('sponsor')['T']['back'], 'id' => $uc, 'by' => $ME, 'at' => $now, 'sg' => $sid]]); $id = $uc; $restored = true; }
+                elseif ($UR) $id = $uc; }
             foreach ($it['seen'] as $y) {
                 $b = $y + ['auto' => 1];
                 if ($id !== '') $b['id'] = $id; else $b += ['name' => $it['name'], 'site' => $in['site'], 'phone' => $in['phone'], 'kind' => $kind];
@@ -301,8 +485,8 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
             if ($note !== '') $rows[] = ['t' => 'note', 'id' => $id, 'note' => $note, 'by' => $ME, 'at' => $now + 1];
             commit('sponsor', $rows);
             $scan = $v['state'] === 'done' ? ($lk['scan'] ?? null) : null;
-            $S['items'][$sid] = ['state' => 'kept', 'by' => $ME, 'done' => $now, 'card' => $id, 'note' => $note] + ($web ? ['web' => 1] : []) + $it; unset($S['items'][$sid]['lk']['scan']);
-            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'keep', 'sid' => $sid, 'name' => $it['name'], 'card' => $id, 'new' => $made, 'lk' => $v['state'], 'note' => $note, 'web' => $web]), FILE_APPEND | LOCK_EX);
+            $S['items'][$sid] = ['state' => 'kept', 'by' => $ME, 'done' => $now, 'card' => $id, 'note' => $note, 'made' => ($made || $restored) ? 1 : 0] + ($web ? ['web' => 1] : []) + $it; unset($S['items'][$sid]['lk']['scan'], $S['items'][$sid]['undo']);
+            sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'keep', 'sid' => $sid, 'name' => $it['name'], 'card' => $id, 'new' => $made, 'lk' => $v['state'], 'note' => $note, 'web' => $web] + ($restored ? ['back' => true] : [])), FILE_APPEND | LOCK_EX);
             /* "Website needs work" ticked (9 Dec): the card is on the desk as always, and also listed in Websites (with its card link) */
             if ($web && function_exists('webPut')) webPut(['name' => (string) ($res['name'] ?? $it['name']), 'site' => $in['site'] !== '' ? $in['site'] : (string) ($it['site'] ?? ''), 'by' => $ME, 'at' => $now, 'state' => 'kept', 'card' => $id, 'sid' => $sid, 'seen' => $it['seen'] ?? [], 'note' => $note]);
             return ['ok' => true, 'sid' => $sid, 'id' => $id, 'new' => $made, 'found' => $v['state'] === 'done', 'name' => (string) ($res['name'] ?? $it['name']), 'waiting' => sgPending($S), '_scan' => $scan, '_auto' => ['at' => $now, 'site' => $in['site'], 'found' => null, 'how' => (string) ($f['siteHow'] ?? ''), 'tried' => 0, 'hunter' => false, 'before' => 1]];

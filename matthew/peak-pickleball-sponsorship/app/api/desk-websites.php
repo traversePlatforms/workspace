@@ -35,13 +35,23 @@ function webPut(array $r): void {
         if (!jwrite('websites.json', $W)) throw new RuntimeException('Could not save Websites.');
     });
 }
-function webDrop(string $card): bool {
-    return webLocked(function () use ($card) {
-        $W = webRead(); $k = webKey($card, ''); if (!isset($W['items'][$k])) return false;
+function webDrop(string $card, string $name = ''): bool {
+    return webLocked(function () use ($card, $name) {
+        $W = webRead(); $k = webKey($card, $name); if (!isset($W['items'][$k])) return false;
         unset($W['items'][$k]);
         return jwrite('websites.json', $W);
     });
 }
+/** 9 Dec .8 (Claire's undo): the record a Suggested decision made (by its sid), or the one for this card or name; null when none */
+function webFind(string $sid, string $card, string $name): ?array {
+    foreach (webRead()['items'] as $k => $e) {
+        if ($sid !== '' && (string) ($e['sid'] ?? '') === $sid) return ['k' => $k] + $e;
+        if ($card !== '' && (string) ($e['card'] ?? '') === $card) return ['k' => $k] + $e;
+        if ($name !== '' && normName((string) ($e['name'] ?? '')) === normName($name)) return ['k' => $k] + $e;
+    }
+    return null;
+}
+function webDropKey(string $k): bool { return webLocked(function () use ($k) { $W = webRead(); if (!isset($W['items'][$k])) return false; unset($W['items'][$k]); return jwrite('websites.json', $W); }); }
 /** what the page needs in its data: the count and the cards ticked (Matthew and Claire only) */
 function webBase(string $me): ?array {
     if (!webMay($me)) return null; $W = webRead(); $ids = [];
@@ -65,6 +75,7 @@ function webAction(string $action, bool $isPost, array $body, string $ME, string
     if (strcasecmp(trim($ME), WEB_LOOK) === 0) fail('This account only looks.', 403);
     $id = (string) ($body['id'] ?? ''); $on = !empty($body['on']);
     $R = recs('sponsor')[$id] ?? null; if (!$R) fail('No such company.', 404);
+    if ($on && !empty($R['off'])) fail('That company was taken off the desk. Bring it back first.', 409);   /* 9 Dec .8: never list a removed card */
     $now = time();
     if ($on) webPut(['name' => (string) $R['name'], 'site' => (string) ($R['site'] ?? ''), 'by' => $ME, 'at' => $now, 'state' => 'card', 'card' => $id]);
     else webDrop($id);

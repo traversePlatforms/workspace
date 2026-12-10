@@ -726,6 +726,8 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
         $x = achSwitchSet(!empty($body['on']), $ME); if (isset($x['error'])) fail($x['error'], 500); return $x + ['why' => achWhyNot()]; }
     if (in_array($action, ['achstop', 'achresume', 'achrecoff'], true) && defined('DESK_VIA')) fail('Automatic ACH pulls stay with Matthew.', 403);
     if (in_array($action, DL_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
+    /* 9 Dec 2026 .8 (Matthew: "only you and i need to be able to change terms"): Change terms is Matthew's own login (moreOk), or J.A.R.V.I.S. as him with his words */
+    if ($action === 'dealterms' && !moreOk($ME, $ROLE)) fail('Only Matthew changes the terms of a proposal. Ask him to make the change.', 403);
     if (in_array($action, ['qboconnect', 'qbodisconnect', 'dealpayqb'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
     /* 8 Dec 2026 (Matthew): who makes proposals is a per-person setting (prMakes); a proposal someone else made is read only: only its maker,
        Matthew and Brandon (prAll) change it or act on it. Checking whether a deposit is paid (dealpaycheck) is open to everyone who sees it. */

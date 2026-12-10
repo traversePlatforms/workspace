@@ -494,6 +494,8 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .sgfound .sgfh{font-size:12px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin-bottom:2px}
 .sgfound .sgline{overflow-wrap:anywhere;color:var(--ink);font-size:13.5px;padding:2px 0}.sgfound .sgline b{color:var(--soft);font-weight:650}.sgfound .sgline a{color:var(--accInk)}
 .sgsheet .sgbtns{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px}.sgsheet .sgbtns .lnk{margin-left:auto}
+.sgmine{margin-top:12px;border-top:1px solid var(--sgb);padding-top:10px}.sgmine>summary{cursor:pointer;font-weight:600}.sgmine .sgdec{border:1px solid var(--sgb);background:var(--sgc);border-radius:10px;padding:10px 12px;margin:8px 0}
+.sgdec .sgdh{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}.sgdec .sgdm{color:var(--soft);font-size:13px}.sgdec .sgdbtns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.sgdec .sgdwhy{font-size:13px;color:var(--soft);margin-top:6px}
 .sgrejhist{margin-top:4px;font-size:13px}.sgrejhist summary{cursor:pointer;color:var(--soft)}.sgrejnote{white-space:pre-wrap;margin:2px 0 4px;color:var(--ink)}
 .tag.heat{margin-left:8px;font-size:11.5px;padding:2px 8px;border-radius:999px;font-weight:700}.tag.heat.hot{background:rgba(239,68,68,.18);color:#f87171}.tag.heat.warm{background:rgba(245,158,11,.18);color:#f59e0b}
 html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.light .tag.heat.warm,[data-theme="light"] .tag.heat.warm{color:#92400e}
@@ -976,7 +978,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-09.7';
+  var BUILD = '2026-12-09.8';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1059,10 +1061,10 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     return fetch(API + '?action=' + action, { method: body ? 'POST' : 'GET', credentials: 'same-origin', keepalive: !!keep, headers: H, body: body ? JSON.stringify(body) : undefined })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; }); });
   }
-  var tT; function toast(t, label, fn) {
+  var tT; function toast(t, label, fn, ms) {   /* ms: how long it stays (9 Dec .8: Suggested's Undo stays 10 seconds) */
     var e = $('toast'); e.textContent = ''; e.appendChild(el('span', null, t));
     if (label) { var b = el('button', null, label); b.type = 'button'; b.addEventListener('click', function () { e.hidden = true; fn(); }); e.appendChild(b); }
-    e.hidden = false; clearTimeout(tT); tT = setTimeout(function () { e.hidden = true; }, label ? 7000 : 2600);
+    e.hidden = false; clearTimeout(tT); tT = setTimeout(function () { e.hidden = true; }, ms || (label ? 7000 : 2600));
   }
 
   /* ---- the two lists: everything below reads the one picked ---- */
@@ -3188,10 +3190,11 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       if (!SG.items) { sum.hidden = true; list.appendChild(el('div', 'empty', 'Loading…')); return; }
       var bn = t.querySelector('.bh .bn'); if (bn) bn.textContent = String(SG.items.length);
       var hotN = SG.items.filter(sgHot).length; sum.hidden = !SG.items.length; sum.textContent = SG.items.length + ' waiting' + (hotN ? ' · ' + hotN + ' Hot if kept' : '');
-      if (!SG.items.length) { list.appendChild(el('div', 'empty', 'Nothing waiting. New finds come in each morning.')); return; }
+      if (!SG.items.length) { list.appendChild(el('div', 'empty', 'Nothing waiting. New finds come in each morning.')); sgRejected(list); sgMine(list); return; }
       SG.items.slice(0, SG.show).forEach(function (it) { list.appendChild(sgRow(it, paint)); });
       if (SG.items.length > SG.show) { var m = el('button', 'lnk sgmore', 'Show ' + Math.min(25, SG.items.length - SG.show) + ' more (' + (SG.items.length - SG.show) + ' left)'); m.type = 'button'; m.addEventListener('click', function () { SG.show += 25; paint(); }); list.appendChild(m); }
       sgRejected(list);
+      sgMine(list);
     };
     SG.paint = paint; paint();
     var fetch1 = function () { sgFetch(); };
@@ -3282,7 +3285,73 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       clearTimeout(SG.timer); if (SG.items.some(function (x) { return x.lk && x.lk.state === 'running'; })) SG.timer = setTimeout(sgFetch, 3000);
     }).catch(function () { SG.busy = false; clearTimeout(SG.timer); SG.timer = setTimeout(sgFetch, 6000); });
   }
-  function sgGone(j, sid, msg) { SG.items = (SG.items || []).filter(function (x) { return x.sid !== sid; }); if (S.data.suggest) S.data.suggest.n = j.waiting != null ? j.waiting : SG.items.length; toast(msg); if (SG.paint && document.querySelector('.sgbox')) SG.paint(); }
+  function sgGone(j, sid, msg) { SG.items = (SG.items || []).filter(function (x) { return x.sid !== sid; }); if (S.data.suggest) S.data.suggest.n = j.waiting != null ? j.waiting : SG.items.length; SG.mine = null;
+    /* 9 Dec .8 (Matthew for Claire): Undo on the toast for 10 seconds after every Keep or Reject */
+    toast(msg, 'Undo', function () { sgUndo(sid, 'toast'); }, 10000); if (SG.paint && document.querySelector('.sgbox')) SG.paint(); }
+  /* take a decision back (the toast's Undo, or Bring back / Undo Keep in My recent decisions): the company waits in Suggested again */
+  function sgUndo(sid, from, then) {
+    api('sgundo', { sid: sid, from: from }).then(function (j) {
+      if (!j.ok) { toast(j.error || 'It could not be undone.'); return; }
+      SG.items = (SG.items || []).filter(function (x) { return x.sid !== sid; }); if (j.item) SG.items.unshift(j.item); SG.mine = null;
+      if (S.data.suggest) S.data.suggest.n = j.waiting != null ? j.waiting : SG.items.length;
+      if (j.web && S.data.websites) { WB.items = null; }
+      toast(j.was === 'kept' ? 'Undone: ' + j.name + ' is back in Suggested' + (j.removed ? ' and its card is off the desk' : '') : 'Undone: ' + j.name + ' is back in Suggested');
+      if (SG.paint && document.querySelector('.sgbox')) SG.paint(); load(function () { if (then && j.item) then(j.item); }, true);
+    }).catch(function () { toast('No connection.'); });
+  }
+  /* My recent decisions (9 Dec .8): your Keep and Reject of the last 7 days (an admin: everyone's, with who). Bring back a rejected one
+     (to Suggested, or straight to the Keep sheet), Undo Keep (only while nobody has worked the card), fix the note or the reason, tick or
+     untick Website needs work. The Claude Check account only looks. */
+  function sgMine(list) {
+    var d = el('details', 'sgmine'), sm = el('summary', null, isAdmin() ? 'Recent decisions (everyone, last 7 days)' : 'My recent decisions (last 7 days)'); d.appendChild(sm);
+    var body = el('div', 'sgminebody'); d.appendChild(body); if (SG.mineOpen) d.open = true;
+    var paint = function () {
+      body.textContent = '';
+      if (!SG.mine) { body.appendChild(el('div', 'empty', 'Loading…')); return; }
+      if (!SG.mine.length) { body.appendChild(el('div', 'empty', 'No Keep or Reject in the last 7 days.')); return; }
+      body.appendChild(el('p', 'soft sgwhy', 'Made a mistake? Bring a rejected company back, undo a Keep while nobody has worked the card, or fix your note and the Website box.'));
+      SG.mine.forEach(function (x) { body.appendChild(sgDecRow(x)); });
+    };
+    var get = function () { api('sgmine').then(function (j) { if (!j.ok) { toast(j.error || 'Your decisions did not load.'); return; } SG.mine = j.items || []; paint(); }).catch(function () { toast('No connection.'); }); };
+    d.addEventListener('toggle', function () { SG.mineOpen = d.open; if (d.open && !SG.mine) get(); });
+    paint(); if (d.open && !SG.mine) get();
+    list.appendChild(d);
+  }
+  function sgDecRow(x) {
+    var r = el('div', 'sgdec'); r.setAttribute('data-sid', x.sid); r.setAttribute('data-state', x.state);
+    var h = el('div', 'sgdh'); h.appendChild(el('b', 'sgname', x.name)); h.appendChild(el('span', 'tag ' + (x.state === 'kept' ? 'sgdone ok' : 'sgdone'), x.state === 'kept' ? 'Kept' : 'Rejected'));
+    if (x.web) h.appendChild(el('span', 'tag sgwebtag', 'Website needs work'));
+    h.appendChild(el('span', 'sgdm', (isAdmin() || x.by !== me() ? x.by + ', ' : '') + new Date(x.done * 1000).toLocaleString('en-US', { timeZone: 'America/Denver', weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })));
+    r.appendChild(h);
+    if (x.card) r.appendChild(el('div', 'sgline', 'Card: ' + x.card.name + (x.card.off ? ' (off the desk)' : '')));
+    if (x.reason) r.appendChild(el('div', 'sgline', 'Why: ' + x.reason));
+    if (x.note) r.appendChild(el('div', 'sgrejnote', x.note));
+    if (readOnly() || !x.may) { if (!readOnly() && x.mayWhy) r.appendChild(el('div', 'sgdwhy', x.mayWhy)); return r; }
+    var bar = el('div', 'sgdbtns'), B = function (t, act, cls) { var b = el('button', cls || 'btn small ghost', t); b.type = 'button'; b.setAttribute('data-act', act); bar.appendChild(b); return b; };
+    if (x.state === 'rejected') {
+      B('Bring back to Suggested', 'sgreopen', 'btn small').addEventListener('click', function (e) { e.target.disabled = true; sgUndo(x.sid, 'list'); });
+      B('Bring back and keep', 'sgreopenkeep').addEventListener('click', function (e) { e.target.disabled = true; sgUndo(x.sid, 'list', function (it) { sgKeepSheet(it); }); });
+    } else {
+      var u = B('Undo Keep', 'sgundokeep'); if (!x.undo.ok) u.disabled = true;
+      u.addEventListener('click', function () { u.disabled = true; sgUndo(x.sid, 'list'); });
+    }
+    B('Fix note or Website box', 'sgedit').addEventListener('click', function () { sgEditSheet(x); });
+    r.appendChild(bar);
+    if (x.state === 'kept' && !x.undo.ok && x.undo.why) r.appendChild(el('div', 'sgdwhy', x.undo.why + ' You can still fix the note and the Website box.'));
+    return r;
+  }
+  function sgEditSheet(x) {
+    var sh = sheet((x.state === 'kept' ? 'Kept: ' : 'Rejected: ') + x.name); sh.box.classList.add('sgsheet', 'sgeditsheet'); var f = el('div', 'form');
+    var why = null; if (x.state === 'rejected') { var rl = el('label', 'lab', 'Why'); why = el('input'); why.maxLength = 160; why.value = x.reason || ''; why.setAttribute('data-f', 'why'); rl.appendChild(why); f.appendChild(rl); }
+    var nl = el('label', 'lab', x.state === 'kept' ? 'Your note (replaces your Keep note on the card)' : 'Notes'), nt = el('textarea'); nt.rows = 3; nt.maxLength = 1000; nt.value = x.note || ''; nt.setAttribute('data-f', 'note'); nl.appendChild(nt); f.appendChild(nl);
+    var wl = S.data.websites ? webTick() : null; if (wl) { wl.box.checked = !!x.web; f.appendChild(wl.label); }
+    var go = el('button', 'btn small', 'Save'); go.type = 'button'; go.setAttribute('data-act', 'sgeditgo'); f.appendChild(go); sh.box.appendChild(f);
+    go.addEventListener('click', function () { go.disabled = true; var b = { sid: x.sid, note: nt.value.trim() }; if (why) b.why = why.value.trim(); if (wl) b.web = wl.box.checked;
+      api('sgedit', b).then(function (j) { if (!j.ok) { go.disabled = false; toast(j.error || 'Not saved.'); return; }
+        sh.close(); if (j.web != null && S.data.websites) { WB.items = null; load(function () {}, true); } SG.mine = (SG.mine || []).map(function (y) { return y.sid === x.sid && j.item ? j.item : y; });
+        toast(j.same ? 'Nothing changed' : 'Saved' + (j.web === true ? ': in Websites' : j.web === false ? ': out of Websites' : '')); if (SG.paint && document.querySelector('.sgbox')) SG.paint(); })
+        .catch(function () { go.disabled = false; toast('No connection.'); }); });
+  }
   /* Keep: the look-up first, then the fields as found (she corrects or fills them), her note, and Add to the pipeline */
   function sgKeepSheet(it0) {
     var sh = sheet('Keep: ' + it0.name); sh.box.classList.add('sgsheet'); sh.box.setAttribute('data-sid', it0.sid);
@@ -5775,7 +5844,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     qbHandBox(d, b);
     var row = el('div', 'seg dacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
     var fixed = !!(d.pays && d.pays.length) || !!(d.pay && (d.pay.inv || d.pay.paid));
-    if (isAdmin()) B('Change terms', 'dealterms', function () { termsSheet(r, d); });   /* 9 Dec (Matthew): price, length, start; same agreement link */
+    if (isAdmin() && moreOn()) B('Change terms', 'dealterms', function () { termsSheet(r, d); });   /* 9 Dec (Matthew): price, length, start; same agreement link. 9 Dec .8 (Matthew: "only you and i need to be able to change terms"): his own login only */
     if (!d.signed) {
       B('Show the sponsor', 'dealshow', function () { dealShow(d); });
       if (!fixed) B('Change it', 'dealedit', function () { dealBuilder(r, d); });
