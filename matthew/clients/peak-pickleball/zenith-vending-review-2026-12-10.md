@@ -43,3 +43,11 @@
 ## Before Tyler signs
 
 The changes in section 1 plus points 1-5 in section 2 are the must-haves. Ask Zenith & Sky for a v7 with them, then have Peak's attorney read it.
+
+## Brandon's answers (10 Dec, through Matthew), now in the v7 draft
+
+1. **Machine cap: 4** (§1).
+2. **Screen sponsor money:** split 50/50, and Vendor's half is credited against that month's $1,000 fee. Once Vendor's half has covered the full fee for the month, the rest of that month's screen money goes 100% to Peak (§8).
+3. **5% is on sales, not profit** (§6A, renamed "Sales Share"; Net Sales = everything the machines take, less sales tax and refunds; no costs deducted).
+
+Still open: questions 5-18 (ad approval, exclusivity vs Travelin Toms and Active Nutrition, exit and renewal, service times, insurance, product say, refunds, fee pause, lien waiver, late fee, signer, attorney).
