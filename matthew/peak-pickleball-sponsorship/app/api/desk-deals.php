@@ -232,7 +232,7 @@ function dlSave(array $b, string $me, string $role): array {
     $res = dlLock(function () use ($b, $me, $role, $R, $id, $c) {
         $all = dlJ('deals.json', ['deals' => []]); $now = time(); $did = (string) ($b['did'] ?? '');
         if ($did !== '') { $D = $all['deals'][$did] ?? null; if (!$D || $D['id'] !== $id) return ['error' => 'No such proposal.', 'code' => 404]; if (!empty($D['signed'])) return ['error' => 'That proposal is signed. Make a new proposal to change it.', 'code' => 409];
-            if (dlMoneyIn($D)) return ['error' => 'That proposal has a payment (or an invoice) on it. Make a new proposal to change it.', 'code' => 409]; }
+            if (dlMoneyIn($D)) return ['error' => 'That proposal has a payment (or an invoice) on it. Use Change terms for its price, length or start, or make a new proposal.', 'code' => 409]; }
         else { $did = 'd' . bin2hex(random_bytes(5)); $D = ['did' => $did, 'id' => $id, 'company' => (string) $R['name'], 'by' => $me, 'at' => $now, 'versions' => []]; }
         $v = count($D['versions']) + 1;
         if ($v > 1 && function_exists('ctOnNewVersion')) ctOnNewVersion($did, $me);   /* a contract link out for the old version is voided (2026-11-30, desk-contracts.php) */
@@ -256,6 +256,157 @@ function dlSave(array $b, string $me, string $role): array {
     return $res;
 }
 function dlUsd(int $c): string { return '$' . number_format($c / 100, $c % 100 ? 2 : 0); }
+
+/* ---- Change terms (9 Dec 2026, Matthew: "Let's make it so that we can change prices and duration within the app. Whenever we are changing
+   terms, especially lower, it's usually at the request of the client."). Before this, a proposal with money in could not get a new version
+   ("make a new proposal") and a new version voided the agreement link, so each change took a new link and a new email (Natalie Ball's 6
+   months and Casey's 90 days were done by hand with server scripts on 8 and 9 Dec).
+   An admin (and J.A.R.V.I.S. on Matthew's words, --go) changes the price per payment (each priced line, or one price when there is one),
+   the number of months and the start, with a required "Why / who asked", and says how what they already paid applies: in order (it counts
+   toward the first payment; the rest of the first payment is invoiced as before) or carried over (Casey: $1,250 paid on a $1,000 first
+   payment makes the first payment $1,250 and the next $750). It is a new version like any other (the proposal row, the stage, the
+   Proposals list, Peak numbers, the close steps, the pay links and autopay all read the last version), with 'change' on it: why, the short
+   line, what it was before.
+   The agreement LINK: an open one (sent, not signed) keeps its address and shows the new version from now on; the old version's text, its
+   views and when it was replaced stay on the contract (vhist), and the page says "Updated <date>: <line>." A link the sponsor already signed
+   (signed, or waiting for Peak's countersign) is kept as the record and a new link is needed (Send to sign, or the email option below). A
+   signed proposal may change too: the signature is kept (signedWas) and the new version must be signed again; autopay set up for the old
+   payments is stopped (they set it up again after signing) and QuickBooks invoices made for the old terms are flagged for Matthew.
+   "Email them the updated agreement" (off by default): through the desk's own email path and its rules (dmSend: desk emails on, Don't
+   contact), the same link with a short note, or a new link (ctSend) when none is open. A price under the floor still waits for Matthew's
+   OK (an admin's own change is its own OK, as for proposals); while it waits the link shows nothing to sign and nothing is emailed. ---- */
+const DL_APPLY = ['order' => 'In order: what they paid counts toward the first payment', 'carry' => 'Carry anything paid over the first payment into the next payment'];
+/** what they have paid on this proposal, in cents */
+function dlPaidSum(array $D): int { return array_sum(array_map(fn($p) => max(0, (int) ($p['amount'] ?? 0)), (array) ($D['pays'] ?? []))); }
+/** dlCalc's input from a version and the changes asked for: prices (line index => price, as the line is priced), or price (per payment,
+    when only one line repeats), months, start, intro (kept unless given) */
+function dlTermsIn(array $v0, array $b): array {
+    $M = array_key_exists('months', $b) && $b['months'] !== '' && $b['months'] !== null ? (int) $b['months'] : (int) $v0['months'];
+    $start = okDay((string) ($b['start'] ?? '')) ? (string) $b['start'] : (string) $v0['start'];
+    $P = is_array($b['prices'] ?? null) ? $b['prices'] : [];
+    $rec = array_keys(array_filter($v0['lines'], fn($l) => $l['per'] !== 'once'));
+    if (($b['price'] ?? '') !== '' && ($b['price'] ?? null) !== null) {
+        $pp = dlMoney($b['price']); if (!$pp) return ['error' => 'Type the price per payment.'];
+        if (count($rec) !== 1) return ['error' => 'This proposal has ' . (count($rec) ? 'more than one priced line' : 'no line that repeats') . ': change each line’s price instead.'];
+        if ($v0['plan'] === 'full') return ['error' => 'A pay-in-full proposal has one payment: change the line’s price instead.'];
+        $l = $v0['lines'][$rec[0]]; $mult = ($v0['plan'] === 'quarterly' ? 3 : 1) * max(1, (int) $l['qty']);
+        $P[$rec[0]] = round($pp / $mult * ($l['per'] === 'year' ? 12 : 1), 2);
+    }
+    $in = ['pk' => [], 'ad' => [], 'cu' => [], 'months' => $M, 'plan' => (string) $v0['plan'], 'start' => $start, 'special' => (string) ($v0['special'] ?? ''),
+        'deposit' => !empty($v0['deposit']), 'depAmt' => !empty($v0['depositSet']) ? ((int) $v0['depositAmt']) / 100 : null];
+    $in['introN'] = array_key_exists('introN', $b) ? (int) $b['introN'] : (int) ($v0['intro']['n'] ?? 0);
+    $in['introAmt'] = array_key_exists('introAmt', $b) ? $b['introAmt'] : (isset($v0['intro']) ? $v0['intro']['amount'] / 100 : null);
+    if ($in['introN'] <= 0) { $in['introN'] = 0; $in['introAmt'] = null; }
+    foreach ($v0['lines'] as $i => $l) {
+        $pr = array_key_exists($i, $P) || array_key_exists((string) $i, $P) ? dlMoney($P[$i] ?? $P[(string) $i]) : (float) $l['price'];
+        if ($pr === null || ($pr <= 0 && $l['per'] !== 'once')) return ['error' => 'Type a price for “' . $l['name'] . '”.'];
+        if ($l['kind'] === 'pk') $in['pk'][] = ['k' => $l['k'], 'qty' => $l['qty'], 'price' => $pr];
+        elseif ($l['kind'] === 'ad') $in['ad'][] = ['k' => $l['k'], 'qty' => $l['qty'], 'price' => $pr, 'waive' => !empty($l['waive'])];
+        else $in['cu'][] = ['name' => $l['name'], 'amount' => $pr, 'per' => $l['per']];
+    }
+    return $in;
+}
+/** what was already paid, applied to the new version: in order (toward the first payment), or the extra over the first payment carried into
+    the next payment(s) (the first payment becomes what was paid; the next ones are lowered; the total stays) */
+function dlApplyPaid(array $c, int $paid, string $mode): array {
+    $first = (int) $c['totals']['first']; $c['applied'] = ['mode' => $mode, 'paid' => $paid];
+    if ($paid <= $first) return $c;
+    if ($mode !== 'carry') return ['error' => 'They have paid ' . dlUsd($paid) . ', more than the new first payment of ' . dlUsd($first) . '. Pick “Carry the extra into the next payment”.'];
+    if ($paid > (int) $c['totals']['total']) return ['error' => 'They have paid ' . dlUsd($paid) . ', more than the whole new total of ' . dlUsd((int) $c['totals']['total']) . '.'];
+    $S = $c['schedule']; $extra = $paid - $first; $left = $extra; $cov = [];
+    $S[0]['amount'] = $paid;
+    for ($i = 1; $i < count($S) && $left > 0; $i++) { $t = min($left, (int) $S[$i]['amount']); $S[$i]['amount'] -= $t; $left -= $t; $cov[] = ['n' => (int) $S[$i]['n'], 'amount' => $t];
+        if ($S[$i]['amount'] <= 0) return ['error' => 'What they paid covers a whole later payment too. Ask Matthew how to set that one up.']; }
+    $c['schedule'] = $S; $c['totals']['first'] = $paid; $c['applied'] += ['carry' => $extra, 'covered' => $cov];
+    if (!empty($c['deposit'])) $c['depositAmt'] = min((int) $c['depositAmt'], $paid);
+    return $c;
+}
+/** the short line the signing page and the history show ("term changed to 6 months; $1,000 per payment") */
+function dlTermsLine(array $v0, array $c): string {
+    $o = [];
+    if ((int) $c['months'] !== (int) $v0['months']) $o[] = 'term changed to ' . (int) $c['months'] . ' month' . ((int) $c['months'] === 1 ? '' : 's');
+    $pp = fn(array $v) => $v['plan'] === 'full' ? (int) $v['totals']['total'] : (int) $v['totals']['period'];
+    if ($pp($c) !== $pp($v0)) $o[] = $c['plan'] === 'full' ? 'the price is now ' . dlUsd($pp($c)) : ($o ? '' : 'price changed to ') . dlUsd($pp($c)) . ($c['plan'] === 'quarterly' ? ' per quarter' : ' per payment');
+    if ((string) $c['start'] !== (string) $v0['start']) $o[] = 'start changed to ' . date('F j, Y', (int) strtotime((string) $c['start']));
+    if (!empty($c['applied']['carry'])) { $nx = (array) ($c['applied']['covered'] ?? []);
+        $o[] = 'the ' . dlUsd((int) $c['applied']['paid']) . ' already paid covers the first payment' . ($nx ? ' and ' . dlUsd((int) $nx[0]['amount']) . ' of the ' . ((int) $nx[0]['n'] === 2 ? 'second' : 'next') : '')
+            . (isset($c['schedule'][1]) ? ', so the next payment is ' . dlUsd((int) $c['schedule'][1]['amount']) : ''); }
+    if (!$o && (int) $c['totals']['total'] !== (int) $v0['totals']['total']) $o[] = 'the total is now ' . dlUsd((int) $c['totals']['total']);
+    return implode('; ', array_filter($o));
+}
+function dlTerms(array $b, string $me, string $role): array {
+    $did = (string) ($b['did'] ?? ''); $D0 = dlAll()[$did] ?? null; if (!$D0 || !empty($D0['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+    $why = clean($b['why'] ?? '', 300); if (mb_strlen($why) < 3) return ['error' => 'Say why, and who asked (for example: Client asked for 6 months).'];
+    $v0 = dlLast($D0); if (array_key_exists('v', $b) && (int) $b['v'] !== (int) $v0['v']) return ['error' => 'The proposal changed since this was opened (now version ' . $v0['v'] . '). Look at it again.', 'code' => 409];
+    $R = recs('sponsor')[$D0['id']] ?? null; if (!$R || !empty($R['off'])) return ['error' => 'That company is off the desk.', 'code' => 404];
+    $in = dlTermsIn($v0, $b); if (isset($in['error'])) return $in;
+    $c = dlCalc($in, dlConf(), settingOf('sponsor', 'packages', [])); if (isset($c['error'])) return $c;
+    $mode = ($b['apply'] ?? 'order') === 'carry' ? 'carry' : 'order';
+    $c = dlApplyPaid($c, dlPaidSum($D0), $mode); if (isset($c['error'])) return $c;
+    $same = (int) $c['months'] === (int) $v0['months'] && (string) $c['start'] === (string) $v0['start'] && array_column($c['schedule'], 'amount') === array_map('intval', array_column($v0['schedule'], 'amount'));
+    if ($same) return ['error' => 'Nothing changed: the price, the months and the start are what they were.'];
+    $line = dlTermsLine($v0, $c); if ($line === '') $line = 'the payments changed';
+    $res = dlLock(function () use ($b, $me, $role, $did, $c, $v0, $why, $line, $mode) {
+        $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+        if ((int) dlLast($D)['v'] !== (int) $v0['v']) return ['error' => 'The proposal changed meanwhile. Look at it again.', 'code' => 409];
+        $now = time(); $v = count($D['versions']) + 1; $go = defined('DESK_GO') ? ['go' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : ''] : [];
+        $appr = null; if ($c['below']) $appr = $role === 'admin' && !defined('DESK_VIA') ? ['state' => 'ok', 'by' => $me, 'at' => $now, 'why' => 'Changed by an admin'] : ['state' => 'wait', 'at' => $now];
+        $chg = ['why' => $why, 'line' => $line, 'apply' => $mode, 'paid' => (int) ($c['applied']['paid'] ?? 0), 'from' => ['v' => (int) $v0['v'], 'months' => (int) $v0['months'], 'start' => (string) $v0['start'],
+            'period' => (int) $v0['totals']['period'], 'total' => (int) $v0['totals']['total'], 'first' => (int) $v0['totals']['first']]] + $go;
+        $ver = ['v' => $v, 'by' => $me, 'at' => $now, 'to' => (string) ($v0['to'] ?? ''), 'note' => 'Terms changed: ' . $why, 'pid' => bin2hex(random_bytes(5)), 'appr' => $appr, 'change' => $chg] + $c;
+        $D['versions'][] = $ver; $D['at'] = $now; $notes = [];
+        /* a signed proposal: the signature stays on record; the new version is signed again */
+        if (!empty($D['signed'])) { $D['signedWas'][] = $D['signed'] + ['replacedAt' => $now, 'byV' => $v, 'why' => $why]; unset($D['signed']); $chg['resign'] = 1; $notes[] = 'resign';
+            if (!empty($D['ach']) && empty($D['ach']['stop'])) { $D['ach']['stop'] = ['at' => $now, 'by' => $me, 'why' => 'the terms changed (version ' . $v . '); they set autopay up again once they sign the new version', 'terms' => $v]; $D['ach']['on'] = false; $notes[] = 'ach'; } }
+        /* the first payment is in once what was paid reaches the new first payment */
+        $paid = dlPaidSum($D);
+        if ($paid >= (int) $c['totals']['first'] && $paid > 0) { if (empty($D['pay']['paid'])) $D['pay']['paid'] = $now; } elseif (isset($D['pay']['paid'])) unset($D['pay']['paid']);
+        /* QuickBooks invoices made for the old terms: flagged, never changed from here */
+        $qb = []; if (!empty($D['pay']['inv']) && empty($D['pay']['paid'])) $qb[] = 'the first-payment invoice ' . ($D['pay']['doc'] ?? $D['pay']['inv']);
+        if (!empty($D['pay']['rest']['ok']) && empty($D['pay']['rest']['stopped']) && in_array((string) ($D['pay']['rest']['kind'] ?? ''), ['recurring', 'invoice'], true)) $qb[] = (($D['pay']['rest']['kind'] ?? '') === 'recurring' ? 'the repeating invoice' : 'the balance invoice');
+        if (!empty($D['dpay']['inv']) && empty($D['dpay']['paid'])) $qb[] = 'the deposit invoice ' . ($D['dpay']['doc'] ?? $D['dpay']['inv']);
+        if ($qb) { $D['qbStale'] = ['v' => $v, 'at' => $now, 'what' => $qb]; $notes[] = 'qb'; }
+        $D['versions'][count($D['versions']) - 1]['change'] = $chg; $ver['change'] = $chg;
+        /* the agreement links */
+        $A = function_exists('ctAll') ? ctAll() : null; $kept = []; $closed = 0;
+        if ($A !== null) foreach ($A['c'] as $k => $ct) {
+            if (($ct['did'] ?? '') !== $did) continue; $st = ctState($ct);
+            if ($st === 'sent') {
+                $A['c'][$k]['vhist'][] = ['v' => (int) $ct['v'], 'text' => (string) ($ct['text'] ?? ''), 'views' => (array) ($ct['views'] ?? []), 'replaced' => $now, 'by' => $me, 'why' => $why, 'line' => $line];
+                $A['c'][$k]['v'] = $v; $A['c'][$k]['views'] = []; $A['c'][$k]['updated'] = ['at' => $now, 'by' => $me, 'v' => $v, 'line' => $line, 'why' => $why] + $go;
+                $A['c'][$k]['text'] = ctMerge((string) ctTpl($A, (int) $ct['tv'])['text'], ctVals($D, $ver, (array) ($ct['fields'] ?? []), ctConf($A), $now, $A['c'][$k]));
+                $kept[] = $k;
+            } elseif ($st === 'countersign') { $A['c'][$k]['state'] = 'void'; $A['c'][$k]['void'] = ['by' => $me, 'at' => $now, 'why' => 'they signed the old terms; the terms changed (version ' . $v . '), so a new link is needed']; $closed++; }
+            elseif ($st === 'signed') { $A['c'][$k]['superseded'] = ['v' => $v, 'at' => $now, 'by' => $me, 'why' => $why]; $closed++; }
+        }
+        $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['error' => 'The change could not be saved.', 'code' => 500];
+        if ($A !== null && ($kept || $closed) && !ctSave($A)) return ['error' => 'The proposal changed, but the agreement link was not updated. Tell Matthew.', 'code' => 500];
+        dlLog(['t' => 'terms', 'did' => $did, 'v' => $v, 'from' => (int) $v0['v'], 'by' => $me, 'why' => $why, 'line' => $line, 'total' => $c['totals']['total'], 'apply' => $mode, 'kept' => $kept, 'closed' => $closed, 'below' => $c['below']] + $go);
+        return ['ok' => true, 'did' => $did, 'v' => $v, 'pid' => $ver['pid'], 'wait' => $appr && $appr['state'] === 'wait', 'line' => $line, 'kept' => count($kept), 'cids' => $kept, 'closed' => $closed, 'notes' => $notes, 'ver' => $ver, 'qb' => $qb];
+    });
+    if (empty($res['ok'])) return $res;
+    $ver = $res['ver']; unset($res['ver']); $id = (string) $D0['id'];
+    /* the proposal row and the stage, as a save does (the Proposals list, Proposal sent, the counts) */
+    withLock(function () use ($id, $ver, $res, $me, $R, $why) {
+        $now = time(); $rows = [['t' => 'proposal', 'pid' => $ver['pid'], 'id' => $id, 'lead' => $id, 'company' => $R['name'], 'to' => $ver['to'], 'lines' => dlLegacyLines($ver),
+            'total' => (int) round($ver['totals']['total'] / 100), 'note' => 'Terms changed: ' . $why, 'did' => $res['did'], 'v' => $ver['v'], 'months' => $ver['months'], 'by' => $me, 'at' => $now]];
+        $to = forwardTo('sponsor', (string) recs('sponsor')[$id]['stage'], 'proposal'); if ($to !== '') $rows[] = rowStage('sponsor', $id, $to, $me, $now);
+        commit('sponsor', $rows);
+    });
+    if ($res['wait']) { try { alPush(IN_OWNER, 'Needs your OK: ' . $R['name'] . ' terms changed (v' . $ver['v'] . ', ' . dlUsd($ver['totals']['total']) . ') below the floor on ' . implode(', ', $ver['below']) . '. From ' . $me . '.', './#card/sponsor/' . $id, 'peakdesk-deal-' . $res['did']); } catch (Throwable $e) { error_log('peak desk terms alert: ' . $e->getMessage()); } }
+    if (array_intersect($res['notes'], ['ach', 'qb'])) { try { alPush(IN_OWNER, $R['name'] . ': terms changed (v' . $ver['v'] . '). ' . (in_array('ach', $res['notes'], true) ? 'Autopay for the old payments was stopped. ' : '') . ($res['qb'] ? 'In QuickBooks, change ' . implode(', ', $res['qb']) . ' by hand.' : ''), './#card/sponsor/' . $id, 'peakdesk-terms-' . $res['did']); } catch (Throwable $e) { error_log('peak desk terms alert: ' . $e->getMessage()); } }
+    /* "Email them the updated agreement" (off unless ticked): the same link with a short note, or a new link when none is open */
+    $res['mail'] = null;
+    if (!empty($b['email'])) {
+        if ($res['wait']) $res['mail'] = ['ok' => false, 'why' => 'Not emailed: the new price waits for Matthew’s OK.'];
+        elseif ($res['kept']) $res['mail'] = ctTermsMail($res['cids'][0], $D0, $R, $me);
+        elseif (function_exists('ctSend')) { $A = ctAll(); $f = []; foreach ($A['c'] as $ct) if (($ct['did'] ?? '') === $did && (!$f || $ct['at'] > $f['at'])) $f = $ct; $F = (array) ($f['signed']['fields'] ?? $f['fields'] ?? []);
+            if (!$F && function_exists('acFields')) $F = acFields(dlAll()[$did], $R);
+            $x = ctSend(['did' => $did, 'v' => $ver['v'], 'fields' => $F], $me); $res['mail'] = !empty($x['ok']) ? ['ok' => true, 'state' => (string) ($x['state'] ?? ''), 'to' => (string) ($x['to'] ?? ''), 'newLink' => 1, 'cid' => (string) $x['cid']] : ['ok' => false, 'why' => (string) ($x['error'] ?? 'It did not send.')]; }
+    }
+    unset($res['cids'], $res['notes']);
+    return $res;
+}
 function dlApprove(array $b, string $me): array {
     return dlLock(function () use ($b, $me) {
         $all = dlJ('deals.json', ['deals' => []]); $did = (string) ($b['did'] ?? ''); $D = $all['deals'][$did] ?? null; if (!$D) return ['error' => 'No such proposal.', 'code' => 404];
@@ -481,7 +632,7 @@ function dlClose(array $D, array $cts): array {
     if (!$P && !empty($D['dpay']['inv'])) $s1['inv'] = ['doc' => (string) ($D['dpay']['doc'] ?? $D['dpay']['inv']), 'amount' => (int) $D['dpay']['amount']];
     $w = $D['post']['welcome'] ?? null; if (!is_array($w) || ($w['state'] ?? '') !== 'sent') { $w = null; foreach ($cts as $c) if (($c['did'] ?? '') === $D['did'] && (($c['post']['welcome']['state'] ?? '') === 'sent')) $w = $c['post']['welcome']; }
     $s2 = ['k' => 'welcome'] + ($w ? ['state' => 'done', 'at' => (int) $w['at'], 'by' => (string) ($w['by'] ?? ''), 'outside' => !empty($w['outside'])] : ['state' => $s1['state'] === 'done' ? 'next' : 'wait']);
-    $sent = null; foreach ($cts as $c) { if (($c['did'] ?? '') !== $D['did']) continue; $st = function_exists('ctState') ? ctState($c) : (string) ($c['state'] ?? ''); if (in_array($st, ['sent', 'countersign', 'signed'], true) && (!$sent || $c['at'] > $sent['at'])) $sent = $c + ['st' => $st]; }
+    $sent = null; foreach ($cts as $c) { if (($c['did'] ?? '') !== $D['did'] || !empty($c['superseded'])) continue; $st = function_exists('ctState') ? ctState($c) : (string) ($c['state'] ?? ''); if (in_array($st, ['sent', 'countersign', 'signed'], true) && (!$sent || $c['at'] > $sent['at'])) $sent = $c + ['st' => $st]; }
     $s3 = ['k' => 'sign'];
     if ($sent) $s3 += ['state' => 'done', 'at' => (int) $sent['at'], 'to' => (string) $sent['to'], 'by' => (string) $sent['by'], 'ct' => $sent['st']];
     elseif ($signed) $s3 += ['state' => 'done', 'at' => (int) $D['signed']['at'], 'tablet' => 1];
@@ -556,7 +707,7 @@ function dlMyTick(array $b): array {
 
 /* ---- the actions (desk.php handleIn sends every deal action here, after the role checks there) ---- */
 const DL_SELLER = ['dealsave', 'dealsign', 'dealmail', 'dealpay', 'dealpaycheck', 'dealpaymail', 'dealpaid', 'dealdel', 'dealrestinv', 'dealpayqb', 'dealauto', 'dealctf'];   /* dealauto, dealctf: 8 Dec (desk-auto.php) */
-const DL_ADMIN = ['dealset', 'dealapprove', 'qboconnect', 'qbodisconnect', 'dealpayday', 'achstop', 'achresume', 'achrecoff'];
+const DL_ADMIN = ['dealterms', 'dealset', 'dealapprove', 'qboconnect', 'qbodisconnect', 'dealpayday', 'achstop', 'achresume', 'achrecoff'];
 function dlAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (!in_array($ROLE, ['admin', 'seller'], true) && !prMakes($ME, $ROLE)) fail('Deals are for the sellers and admins.', 403);   /* 8 Dec: and whoever may make proposals (Nneka) */
     if ($action === 'dealsig') { dlSigPng((string) ($_GET['did'] ?? $body['did'] ?? '')); }
@@ -584,7 +735,7 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
         if ($D0 && !prAll($ME, $ROLE) && !prMakes($ME, $ROLE)) fail(PR_VIEW_ONLY, 403); }   /* 8 Dec .3 later: view only, even one they made before */
     $x = match ($action) {
         'dealauto' => acSwitch($body, $ME, $ROLE), 'dealctf' => acFieldsSave($body, $ME, $ROLE),
-        'dealsave' => dlSave($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
+        'dealsave' => dlSave($body, $ME, $ROLE), 'dealterms' => dlTerms($body, $ME, $ROLE), 'dealapprove' => dlApprove($body, $ME), 'dealsign' => dlSign($body, $ME), 'dealmail' => dlMail($body, $ME), 'dealdel' => dlRemove($body, $ME),
         'dealset' => dlSetSave($body, $ME), 'dealpaid' => dlPaid($body, $ME), 'dealpayqb' => qbHandRetry($body, $ME), 'dealpayday' => dlPayDayFix($body, $ME), 'dealrestinv' => dlRestInv($body, $ME),
         'dealpay' => qbTakePay($body, $ME), 'dealpaycheck' => qbCheckPaid((string) ($body['did'] ?? ''), $ME, ($body['part'] ?? '') === 'dep'), 'dealpaymail' => qbPayMail($body, $ME),
         'qboconnect' => qbStart($ME), 'qbodisconnect' => qbDisconnect($ME), 'achstop', 'achresume', 'achrecoff' => achAdmin($action, $body, $ME),

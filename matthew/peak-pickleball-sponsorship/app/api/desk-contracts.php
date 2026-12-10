@@ -484,6 +484,18 @@ function ctVoidOpen(array &$A, string $did, string $by, string $why): int {
 function ctOnNewVersion(string $did, string $by): void {
     $A = ctAll(); if (ctVoidOpen($A, $did, $by, 'the proposal changed (a new version)')) { ctSave($A); dlLog(['t' => 'ct-void', 'did' => $did, 'by' => $by, 'why' => 'new version']); }
 }
+/** Change terms (9 Dec 2026, desk-deals.php dlTerms): "Email them the updated agreement" when the link was kept: the SAME link, a short note
+    of what changed, through the desk's own email path (dmSend: desk emails on, Don't contact). Kept on the contract (updated.mail). */
+function ctTermsMail(string $cid, array $D, array $R, string $me): array {
+    $c = ctAll()['c'][$cid] ?? null; if (!$c || ctState($c) !== 'sent') return ['ok' => false, 'why' => 'The link is no longer open.'];
+    $f = (array) ($c['fields'] ?? []); $line = (string) ($c['updated']['line'] ?? 'the terms changed');
+    $text = 'Hi ' . ctFirst((string) ($f['signer_name'] ?? '')) . ",\n\nAs we talked about, your sponsorship agreement with Peak Pickleball is updated: " . $line . ".\n\nIt is the same link as before. Review and sign it here:\n"
+        . ctUrl($c) . "\n\nThe link works until " . date('F j, Y', (int) $c['exp']) . ".\n\nIf anything looks wrong, reply to this email.\n\nThanks,";
+    $mx = dmSend('sponsor', $R, ['to' => (string) $c['to'], 'name' => (string) ($f['signer_name'] ?? ''), 'subject' => 'Your Peak Pickleball sponsorship agreement is updated', 'text' => $text], $me, ['tx' => 1]);
+    $m = ['ok' => !empty($mx['ok']), 'state' => (string) ($mx['state'] ?? ''), 'ref' => (string) ($mx['ref'] ?? ''), 'why' => (string) ($mx['why'] ?? $mx['error'] ?? ''), 'to' => (string) $c['to'], 'at' => ctNow(), 'by' => $me];
+    dlLock(function () use ($cid, $m) { $A = ctAll(); if (!isset($A['c'][$cid]['updated'])) return; $A['c'][$cid]['updated']['mail'] = $m; ctSave($A); });
+    return $m + ['sameLink' => 1];
+}
 /** Send: ONE email (the seller's one tap), from Peak Partnerships with the seller's signature, with the link. Never without the tap. */
 /** $o (8 Dec 2026, desk-auto.php): auto = sent by the desk itself after the deposit (as Peak Partnerships, PE_BY), gateAs = whose "Online signing live" gate it passes (the proposal's maker, or who turned the switch on) */
 function ctSend(array $b, string $me, array $o = []): array {
@@ -547,6 +559,10 @@ function ctCard(array $c): array {
     if (!empty($c['counter'])) $o['counter'] = ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at'], 'auto' => !empty($c['counter']['auto'])];
     if (!empty($c['csWho'])) $o['csWho'] = (string) $c['csWho']['name'];
     $o['pdf'] = !empty($c['pdf']) && is_file(dlDir() . '/' . $c['pdf']); $o['post'] = $c['post'] ?? new stdClass();
+    /* 9 Dec 2026 (Change terms): the same link showing a newer version; the versions it showed before, their views and when replaced */
+    if (!empty($c['updated'])) $o['updated'] = array_intersect_key($c['updated'], ['at' => 1, 'by' => 1, 'v' => 1, 'line' => 1, 'why' => 1, 'mail' => 1, 'go' => 1]);
+    if (!empty($c['vhist'])) $o['vhist'] = array_map(fn($h) => ['v' => (int) $h['v'], 'replaced' => (int) $h['replaced'], 'views' => count(array_filter((array) $h['views'], fn($x) => empty($x['bot']) && empty($x['ours']))), 'line' => (string) ($h['line'] ?? '')], (array) $c['vhist']);
+    if (!empty($c['superseded'])) $o['superseded'] = $c['superseded'];
     return $o;
 }
 function ctLastSeen(array $c): int { $t = 0; foreach ((array) ($c['views'] ?? []) as $v) if (empty($v['bot']) && empty($v['ours'])) $t = max($t, (int) $v['at']); return $t; }
@@ -621,13 +637,16 @@ function ctSign(string $cid, array $in, string $sig, array $logo): array {
         $st = ctState($c); if ($st !== 'sent') return ['why' => ctClosedWhy($st)];
         $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$c['did']] ?? null;
         if (!$D || !empty($D['off']) || !empty($D['signed']) || (int) dlLast($D)['v'] !== (int) $c['v']) return ['why' => 'This agreement was replaced by a newer one. Use the link in the newest email from Peak, or reply to it.'];
+        /* 9 Dec 2026 (Change terms): the page posts the version it showed; a change since then means reading the new one first */
+        if (isset($in['cv']) && (string) $in['cv'] !== '' && (int) $in['cv'] !== (int) $c['v']) return ['why' => 'This agreement was updated while you had it open. Reload the page, read the new version, then sign.'];
+        if (ctWaitsOk($D)) return ['why' => ctWaitWhy()];
         $conf = ctConf($A); $now = ctNow(); $ver = dlLast($D);
         $f['email'] = (string) $c['to'];   /* the address the link went to: it is who signed */
         $sf = 'csig-' . $cid . '.png'; $t = dlDir() . '/' . $sf . '.tmp'; if (file_put_contents($t, $png) === false) return ['why' => 'The signature could not be saved. Try again.']; @chmod($t, 0600); rename($t, dlDir() . '/' . $sf);
         $lf = ''; if (!empty($logo['raw'])) { $lf = 'clogo-' . $cid . '.' . $logo['ext']; $t = dlDir() . '/' . $lf . '.tmp'; file_put_contents($t, $logo['raw']); @chmod($t, 0600); rename($t, dlDir() . '/' . $lf); }
         $text = ctMerge((string) ctTpl($A, (int) $c['tv'])['text'], ctVals($D, $ver, $f, $conf, $now, $c)); $T = ctTermsOf($c, $conf);
         $c['signed'] = ['fields' => $f, 'typed' => $typed, 'at' => $now, 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice(),
-            'sig' => $sf, 'logo' => $lf, 'logoName' => $lf !== '' ? clean($in['logoName'] ?? '', 120) : '', 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16),
+            'sig' => $sf, 'logo' => $lf, 'logoName' => $lf !== '' ? clean($in['logoName'] ?? '', 120) : '', 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16), 'v' => (int) $c['v'],
             'terms' => ['v' => (string) ($T['v'] ?? ''), 'date' => (string) $T['date'], 'url' => ctTermsHref($T), 'long' => (string) ($T['long'] ?? ''), 'agreed' => 1]];   /* the Terms they ticked (3 Dec 2026) */   /* Traverse's privacy policy: the name as signed, the time, the IP address and the device */
         $mode = ctModeNow($conf); $c['sigMode'] = $mode;   /* Peak's signature (3 Dec): none, a person countersigns, or the adopted signature at once */
         $c['state'] = $mode === 'person' ? 'countersign' : 'signed'; $c['csWho'] = $mode === 'person' ? ['name' => $conf['csName'], 'email' => $conf['csEmail']] : null;
@@ -647,6 +666,9 @@ function ctSign(string $cid, array $in, string $sig, array $logo): array {
     try { acSigned($cid); } catch (Throwable $e) { error_log('peak signed notice: ' . $e->getMessage()); }   /* 8 Dec: J.A.R.V.I.S. tells Matthew (desk-auto.php) */
     return $res;
 }
+/** a changed price under the floor waits for Matthew's OK: the link shows nothing to sign meanwhile (9 Dec 2026) */
+function ctWaitsOk(array $D): bool { $a = dlLast($D)['appr'] ?? null; return is_array($a) && ($a['state'] ?? '') !== 'ok'; }
+function ctWaitWhy(): string { return 'Peak is updating this agreement. You will hear from Peak when it is ready to sign.'; }
 function ctClosedWhy(string $st): string {
     return ['void' => 'This link was withdrawn or replaced. Use the link in the newest email from Peak Pickleball, or reply to that email.', 'expired' => 'This link has expired. Reply to the email it came in, and Peak will send you a new one.',
         'signed' => 'This agreement is already signed. Thank you!', 'countersign' => 'You have signed. Peak countersigns next, and you will get the final copy by email.'][$st] ?? 'That link did not work.';

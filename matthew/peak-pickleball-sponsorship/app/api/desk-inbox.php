@@ -354,6 +354,9 @@ function inApply(?array $R, array $r): ?array {
         case 'toin': $R['toin'][] = ['to' => (string) ($r['to'] ?? ''), 'note' => (string) ($r['note'] ?? ''), 'by' => $by, 'at' => $at, 'ms' => (int) ($r['ms'] ?? $at * 1000)]; break;
         case 'mback': $R['mback'][] = ['by' => $by, 'at' => $at, 'ms' => (int) ($r['ms'] ?? $at * 1000)]; break;
         case 'outcome': $R['outcomes'][] = ['st' => (string) ($r['st'] ?? ''), 'amount' => isset($r['amount']) ? (int) $r['amount'] : null, 'note' => (string) ($r['note'] ?? ''), 'by' => $by, 'at' => $at]; break;
+        /* Inbox auto-filing (9 Dec 2026): filed by itself (inAutoFile), or put back by a person (then never filed again by itself) */
+        case 'afile': if (!empty($r['on'])) $R['afile'] = ['by' => $by, 'at' => $at, 'why' => (string) ($r['why'] ?? ''), 'line' => (string) ($r['line'] ?? ''), 'w' => (string) ($r['w'] ?? ''), 'id' => (string) ($r['id'] ?? '')];
+            else { $R['afile'] = null; $R['afileOff'] = ['by' => $by, 'at' => $at]; } break;
         case 'fwd': $R['fwds'][] = ['ref' => (string) ($r['ref'] ?? ''), 'ok' => !empty($r['ok']), 'to' => (string) ($r['to'] ?? ''), 'by' => $by, 'at' => $at]; break;   /* Forward (2026-12-08) */
         case 'reply': {
             $x = ['ref' => (string) ($r['ref'] ?? ''), 'ok' => !empty($r['ok']), 'why' => (string) ($r['why'] ?? ''), 'to' => (string) ($r['to'] ?? ''), 'by' => $by, 'at' => $at] + (!empty($r['cc']) ? ['cc' => (string) $r['cc']] : []);
@@ -459,6 +462,7 @@ function inStates1(array $all, ?int $now = null): array {
     }
     foreach ($all as $R) {
         $iid = (string) $R['iid'];
+        if (!empty($R['afile'])) { $S[$iid] = ['b' => 'filed', 'how' => (string) $R['afile']['why'], 'at' => (int) $R['afile']['at']]; continue; }   /* 9 Dec: Filed for you */
         /* 3 Dec evening (Matthew, of the "Undeliverable" notices: "they probably should just be gone right?"): one the bounce check took off
            is 'gone': in no list and no count (Removed keeps what a person removed). The bounce stays on the card and the do-not-email list;
            nothing leaves inbox.log. */
@@ -555,7 +559,99 @@ function inSweep(bool $force = false): array {
     }
     $k = 0;
     foreach ($all as $R) if ($k < 6 && inStaff($R) && !is_array($R['rcpt'] ?? null)) { $k++; $n['rcpt']++; if (!inRcpt($R, true)) inRow(['t' => 'rcpt', 'iid' => (string) $R['iid'], 'to' => [], 'cc' => [], 'miss' => 1, 'by' => 'Microsoft']); }
+    try { $n += inAutoFile(); } catch (Throwable $e) { error_log('peak desk auto-file: ' . $e->getMessage() . ' @' . $e->getLine()); }   /* 9 Dec */
     return $n;
+}
+
+/* ---- Inbox auto-filing (9 Dec 2026: a reply about a step the card has already passed, say "Thank you, I will be there tomorrow" to a
+   tour confirmation after the tour happened, should not wait in To answer). Run with the bounce check (inSweep: whenever the
+   Inbox or its counts are read). A reply on a card that has moved past the step the email was about (the tour is over, the deposit is
+   in, the agreement is signed) is filed: an afile row (by J.A.R.V.I.S., the step and why), a note on the card "... was filed
+   automatically", and it leaves To answer for "Filed for you" (the last 30 days; Put back returns it, and it is never filed by itself
+   again). A calendar answer (Accepted / Declined / Tentative) that marked its tour files itself too. Never filed: anything with a
+   question or new information in it (a ?, a file, more than a few words, asking, changing or cancelling), one somebody claimed or put
+   back, one on no card, Matthew's own My leads, our own team's emails. A reply sent from Outlook outside the desk changes nothing here. ---- */
+const IN_AF_BY = 'J.A.R.V.I.S.';
+const IN_AF_NOTE = 'filed automatically';
+/** what their email was about, from the email it answers (via) and the subject: tour | deposit | agreement | welcome | '' */
+function inAfTopic(array $R): string {
+    $v = is_array($R['via'] ?? null) ? $R['via'] : []; $sj = (string) ($v['subject'] ?? '') . ' ' . (string) ($R['subject'] ?? '');
+    if (($v['k'] ?? '') === 'tourmail') return 'tour';
+    if (preg_match('/agreement to sign|sponsorship agreement/i', $sj)) return 'agreement';
+    if (preg_match('/\bdeposit\b|\binvoice\b|\bpayment\b|\breceipt\b|pay link/i', $sj)) return 'deposit';
+    if (preg_match('/your visit to peak|\btour\b/i', $sj)) return 'tour';
+    if (preg_match('/\bwelcome\b/i', $sj)) return 'welcome';
+    return '';
+}
+/** their own words are a short thanks or yes: no question, no file (a small picture in a signature aside), nothing asking, changing or new */
+function inAfPlain(array $R): bool {
+    foreach ((array) ($R['att'] ?? []) as $a) if (!(str_starts_with((string) ($a['type'] ?? ''), 'image/') && (int) ($a['size'] ?? 0) < 40000)) return false;
+    $t = (string) ($R['text'] ?? ''); $t = (string) preg_replace('/^\s*(on\b.{0,200}\bwrote:|from:\s|-{2,}\s*original message|_{8,}).*\z/imsu', '', $t);   /* their words only, not the email quoted under them */
+    $t = (string) preg_replace('/^\s*>.*$/mu', '', $t); $t = (string) preg_replace('/https?:\/\/\S+|<[^>]*>/u', ' ', $t);
+    $t = trim((string) preg_replace('/^\s*(sent from|get outlook for)\b.*$/imu', '', $t));
+    if ($t === '' || str_contains($t, '?')) return false;
+    if (count(preg_split('/\s+/u', $t) ?: []) > 40) return false;
+    if (!preg_match('/\b(thanks?|thank you|thx|got it|received|perfect|great|sounds good|see you|will be there|be there|confirmed|ok|okay|yes|awesome|appreciate)/iu', $t)) return false;   /* an acknowledgement, nothing else */
+    return !preg_match('/\b(can|could|would|will|should|do|does|did|is|are)\s+(we|you|i|it|they|there|he|she)\b|\bplease\b|\bneed|\bchange|\breschedul|\bcancel|\bpostpone|\bmove\b|\binstead\b|\bbut\b|\bhowever\b|\bquestion|\bwonder|\blet me know\b|\bcall\b|\bwhat\b|\bwhen\b|\bwhere\b|\bhow\b|\bwhy\b|\bwho\b|\bif\b|\bprice|\bcost|\bdiscount|\bcontract|\bterms\b|\bupdate|\bunfortunately|\bsorry\b|\bnot\b|n[’\']t\b|\bdifferent\b|\bwant|\badd\b|\balso\b|\binterest|\bmore\b|\bnew\b|\bhope\b|\battach|\binstead\b|\blate\b|\bearl(y|ier)\b/iu', $t);
+}
+/** how far the card has gone past that step: the reason in words, or '' when it has not */
+function inAfPast(string $topic, string $w, array $C, int $at): string {
+    $id = (string) $C['id']; $now = inNow(); $paid = false; $signed = false; $sent = false;
+    if ($w === 'sponsor' && function_exists('dlAll')) foreach (dlAll() as $D) if (($D['id'] ?? '') === $id && empty($D['off'])) { if (!empty($D['pays']) || !empty($D['pay']['paid'])) $paid = true; if (!empty($D['signed'])) $signed = true; }
+    if ($w === 'sponsor' && function_exists('ctAll')) foreach (ctAll()['c'] as $c) if (($c['id'] ?? '') === $id) { $st = ctState($c); if (in_array($st, ['signed', 'countersign'], true)) $signed = true; elseif ($st === 'sent') $sent = true; }
+    if ((string) ($C['stage'] ?? '') === 'signed') $signed = true;
+    if ($topic === 'agreement') return $signed ? 'the agreement is signed' : '';
+    if ($topic === 'deposit') return $signed ? 'the agreement is signed' : ($paid ? 'the payment is in' : '');
+    if ($topic === 'welcome') return $signed ? 'the agreement is signed' : ($sent ? 'the agreement went out to sign' : '');
+    if ($topic === 'tour') {
+        $toured = 0; foreach (toursOf($w) as $t) { if ((string) (($t['lead'] ?? '') ?: ($t['id'] ?? '')) !== $id || !okDay((string) ($t['date'] ?? ''))) continue;
+            $ts = (int) strtotime($t['date'] . ' ' . (preg_match('/^\d\d:\d\d$/', (string) ($t['time'] ?? '')) ? $t['time'] : '12:00'));
+            if ($ts + 3600 <= $now && $ts >= $at - 3 * 86400) $toured = max($toured, $ts); }
+        $more = $signed ? ' and the agreement is signed' : ($paid ? ' and the deposit is in' : '');
+        if ($toured) return 'the tour was on ' . date('M j', $toured) . $more;
+        return $signed ? 'the agreement is signed' : ($paid ? 'the deposit is in' : '');
+    }
+    return '';
+}
+/** file what can be filed; ['filed' => n, 'calendar' => n] */
+function inAutoFile(): array {
+    $n = ['filed' => 0, 'calendar' => 0]; if (!function_exists('recs') || !function_exists('toursOf')) return $n;
+    $all = inAll(); $S = inStates($all); $todo = [];
+    $tourOf = []; if (function_exists('tmToursAll')) foreach (['sponsor', 'expo'] as $w) foreach (tmToursAll($w) as $t) foreach (array_keys((array) ($t['rsvpk'] ?? [])) as $k) $tourOf[(string) $k] = ['w' => $w, 'id' => (string) (($t['lead'] ?? '') ?: ($t['id'] ?? ''))];
+    foreach ($all as $R) {
+        $iid = (string) $R['iid']; $x = $S[$iid] ?? null;
+        if (!$x || !empty($R['afile']) || !empty($R['afileOff']) || ($x['lane'] ?? 'inbox') === 'me' || inStaff($R)) continue;
+        if (function_exists('trRsvpOf') && trRsvpOf((string) ($R['subject'] ?? '')) !== '') {
+            if (isset($tourOf[$iid]) && in_array($x['b'], ['open', 'other'], true) && empty($x['claim'])) $todo[] = ['iid' => $iid, 'why' => 'calendar', 'line' => 'a calendar answer: it marked the tour by itself'] + $tourOf[$iid];
+            continue;
+        }
+        $w = (string) ($R['card']['w'] ?? ''); $id = (string) ($R['card']['id'] ?? '');
+        if ($x['b'] !== 'open' || ($R['cat'] ?? '') !== 'mail' || !empty($x['claim']) || ($x['how'] ?? '') === 'back' || $id === '' || !in_array($w, ['sponsor', 'expo'], true)) continue;
+        $C = recs($w)[$id] ?? null; if (!$C || !empty($C['off'])) continue;
+        $topic = inAfTopic($R); if ($topic === '' || !inAfPlain($R)) continue;
+        $why = inAfPast($topic, $w, $C, (int) $R['at']); if ($why === '') continue;
+        $todo[] = ['iid' => $iid, 'why' => $topic, 'line' => $why, 'w' => $w, 'id' => $id];
+    }
+    if (!$todo) return $n;
+    withLock(function () use ($todo, &$n) {
+        $rows = []; $now = time();
+        foreach ($todo as $t) {
+            $R = inGet($t['iid']); if (!$R || !empty($R['afile']) || !empty($R['afileOff'])) continue;
+            inRow(['t' => 'afile', 'iid' => $t['iid'], 'on' => true, 'by' => IN_AF_BY, 'why' => $t['why'], 'line' => $t['line'], 'w' => $t['w'], 'id' => $t['id'], 'note' => IN_AF_NOTE]);
+            if ($t['why'] !== 'calendar' && $t['id'] !== '') $rows[$t['w']][] = ['t' => W($t['w'])['T']['note'], 'id' => $t['id'], 'note' => 'Their email “' . (string) $R['subject'] . '” (' . date('M j', (int) $R['at']) . ') was ' . IN_AF_NOTE . ' from the Inbox: ' . $t['line'] . '.', 'by' => IN_AF_BY, 'at' => $now];
+            $n[$t['why'] === 'calendar' ? 'calendar' : 'filed']++;
+        }
+        foreach ($rows as $w => $r) commit($w, $r);
+    });
+    return $n;
+}
+/** Put back (a person): out of Filed for you, onto its list as before; never filed by itself again */
+function inUnfile(string $iid, string $me): array {
+    return withLock(function () use ($iid, $me) {
+        $R = inGet($iid); if (!$R) return ['ok' => false, 'error' => 'No such email.', 'code' => 404];
+        if (empty($R['afile'])) return ['ok' => true, 'dup' => true];
+        inRow(['t' => 'afile', 'iid' => $iid, 'on' => false, 'by' => $me]); return ['ok' => true];
+    });
 }
 /** an address on the Peak email sender's do-not-email list as bounced (its own bounce row), unless it is there already; true when added */
 function inSuppress(string $e, int $at, string $iid): bool {
@@ -569,9 +665,10 @@ function inSuppress(string $e, int $at, string $iid): bool {
     newer: their older emails in a conversation, inside it, not rows of their own (2 Dec) */
 const IN_DONE_DAYS = 30;
 function inTally(array $S, ?int $now = null): array {
-    $now ??= inNow(); $n = ['open' => 0, 'wait' => 0, 'done' => 0, 'other' => 0, 'removed' => 0, 'doneOld' => 0];
+    $now ??= inNow(); $n = ['open' => 0, 'wait' => 0, 'done' => 0, 'other' => 0, 'removed' => 0, 'doneOld' => 0, 'filed' => 0];
     foreach ($S as $x) {
         if (($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours' || $x['b'] === 'gone' || ($x['b'] === 'done' && ($x['how'] ?? '') === 'newer')) continue;
+        if ($x['b'] === 'filed') { if ((int) $x['at'] >= $now - IN_DONE_DAYS * 86400) $n['filed']++; continue; }   /* 9 Dec: Filed for you, the last 30 days */
         if ($x['b'] === 'done' && (int) $x['at'] < $now - IN_DONE_DAYS * 86400) $n['doneOld']++; else $n[$x['b']]++;
     }
     return $n;
@@ -637,6 +734,7 @@ function inOut(array $R, array $names, bool $full, ?array $st = null, bool $owne
     if (!empty($st['staff'])) $o['staff'] = $st['staff'];   /* 2 Dec: our own team answered it by email (Nneka's Reply all) */
     if (inStaff($R)) { $o['ours'] = inStaffWho($R); if (($st['how'] ?? '') === 'staff') { $o['cat'] = 'other'; $o['why'] = 'From Peak’s own team'; } }
     if (!empty($R['ndr'])) $o['ndr'] = ['to' => array_values((array) ($R['ndr']['to'] ?? [])), 'at' => (int) ($R['ndr']['at'] ?? 0)];   /* the bounce check (2 Dec) */
+    if (!empty($R['afile'])) $o['afile'] = ['by' => (string) $R['afile']['by'], 'at' => (int) $R['afile']['at'], 'why' => (string) $R['afile']['why'], 'line' => (string) $R['afile']['line']];   /* 9 Dec: Filed for you */
     $o['back'] = $R['back'] ?? null; $o['hide'] = isset($R['hide']) ? ['by' => $R['hide']['by'], 'at' => $R['hide']['at'], 'bounce' => $R['hide']['bounce'] ?? []] : null;
     /* a calendar answer that marked its tour (2026-12-02, tour-mail.php): handled by itself, the Inbox says so */
     if (($R['cat'] ?? '') === 'other' && function_exists('trInboxAns') && ($ta = trInboxAns((string) $R['iid']))) $o['tourAns'] = $ta;
@@ -670,7 +768,7 @@ function inList(string $f, string $me, bool $old = false, string $role = 'seller
        answer or waiting), bounces (the undeliverable notices, the ones the bounce check took off too), expo (on an Expo lead's card or in
        an expo conversation; not for the expo account, whose Inbox is all expo) and sent (emails on no card answered from the desk; the
        page adds every desk email from the cards it can see). Same rules as before: Matthew's own lane never here, the claim lock, expo only. */
-    $f = in_array($f, ['open', 'wait', 'done', 'other', 'removed', 'all', 'taken', 'bounces', 'expo', 'sent'], true) ? $f : 'open';
+    $f = in_array($f, ['open', 'wait', 'done', 'other', 'removed', 'all', 'taken', 'bounces', 'expo', 'sent', 'filed'], true) ? $f : 'open';
     if ($f === 'expo' && $role === 'expo') $f = 'all';
     $XI = $f === 'expo' ? inExpoIids($all) : [];
     $items = array_slice(array_values(array_filter($all, function ($R) use ($S, $f, $old, $cut, $me, $XI) {
@@ -680,7 +778,7 @@ function inList(string $f, string $me, bool $old = false, string $role = 'seller
         if ($f === 'bounces') return inIsNdr($R) && $x['b'] !== 'removed';
         if ($f === 'expo') return isset($XI[(string) $R['iid']]) && $x['b'] !== 'removed' && $x['b'] !== 'gone';
         if ($f === 'sent') return empty($R['card']['id']) && (bool) array_filter($R['replies'] ?? [], fn($y) => !empty($y['ok']));
-        return $x['b'] === $f && ($f !== 'done' || $old || (int) $x['at'] >= $cut);
+        return $x['b'] === $f && (!in_array($f, ['done', 'filed'], true) || $old || (int) $x['at'] >= $cut);
     })), 0, 300);
     if ($f === 'sent') usort($items, fn($a, $b) => inReplyAt($b) <=> inReplyAt($a));
     $mine = 0; foreach ($all as $R) { $x = $S[$R['iid']] ?? null; if (!$x || ($x['lane'] ?? 'inbox') === 'me' || $x['b'] === 'ours') continue;

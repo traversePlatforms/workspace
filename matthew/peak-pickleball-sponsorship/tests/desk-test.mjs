@@ -3402,9 +3402,10 @@ try {
     ok(!D.sponsor.week['Their calendar'] && !D.sponsor.team['Their calendar'] && RAc.stage === 'meeting', 'not counted as anyone’s work; the stage does not move');
     ok(rsvRows('events.log') === 1 && rsvRows('expo-events.log') === 1, 'the other day’s answer and the stranger’s mark nothing (one answer row per world)');
     D = await b('data'); await c2('data'); ok(rsvRows('events.log') === 1 && rsvRows('expo-events.log') === 1 && JSON.parse(php(['tourrsvp'])).written === 0, 'loading again, from another person, or php desk.php tourrsvp: nothing written twice');
-    /* the Inbox keeps them, under Other, and says the ones that marked a tour were handled */
-    const IB = await b('inbox&f=other'), iA = IB.items.find((x) => x.iid === IA), iX = IB.items.find((x) => x.iid === IX), iS = IB.items.find((x) => x.iid === IS);
-    ok(iA && iA.box === 'other' && iA.tourAns && iA.tourAns.r === 'accepted' && iA.tourAns.d === dA && iA.tourAns.tm === '13:00' && iX.tourAns.r === 'declined' && iX.tourAns.w === 'expo' && iS && !iS.tourAns && !(await b('inbox')).items.some((x) => [IA, IX].includes(x.iid)), 'the Inbox keeps the emails under Other (never To answer); the two that marked a tour say so, the other-day one does not');
+    /* the Inbox keeps them and says the ones that marked a tour were handled; since 9 Dec those two are under Filed for you (filed by
+       themselves), the other-day one stays under Other */
+    const IB = await b('inbox&f=filed'), IO = await b('inbox&f=other'), iA = IB.items.find((x) => x.iid === IA), iX = IB.items.find((x) => x.iid === IX), iS = IO.items.find((x) => x.iid === IS);
+    ok(iA && iA.box === 'filed' && iA.afile.why === 'calendar' && iA.tourAns && iA.tourAns.r === 'accepted' && iA.tourAns.d === dA && iA.tourAns.tm === '13:00' && iX && iX.tourAns.r === 'declined' && iX.tourAns.w === 'expo' && iS && !iS.tourAns && !(await b('inbox')).items.some((x) => [IA, IX].includes(x.iid)), 'the Inbox keeps the emails (never To answer): the two that marked a tour are Filed for you and say so (9 Dec); the other-day one stays under Other');
     /* a newer answer replaces an older one; an older one read later does not */
     inT({ from: 'sam.answer@rsvptest.example', name: 'Sam Answer', subject: 'Tentative: Confirmed: your visit to Peak Pickleball, ' + longOf(dA) + ' at 1:00 pm', at: now - 20, text: '', mid: 'AAMkRV5', mb: MBX, imid: '<rv5@rsvptest.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: RA.id });
     D = await b('data'); ok(tourOf('sponsor', tidA).rsv.s === 'maybe' && tourOf('sponsor', tidA).rsv.label === 'Maybe', 'their newer Tentative: Maybe');
@@ -3689,11 +3690,13 @@ try {
     /* Suggested (2026-12-04): php desk.php adseen-auto (the automatic lead finders) files each find in Claire's review queue, never on a card */
     const autoIn = (rows, dry) => JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'adseen-auto'].concat(dry ? ['--dry-run'] : []), { encoding: 'utf8', env, input: JSON.stringify(rows) }));
     const auto = autoIn([{ name: 'Auto Radio Advertiser Co', site: 'https://autoradioadv.example', type: 'radio', note: 'KKFM ad list', date: DAY(5), src: 'Sponsor page: Test 5K', why: 'Listed as a sponsor', finder: 'sponsor' },
-      { name: 'Briargate Smiles Dental', type: 'billboard', note: 'I-25 at Briargate', date: DAY(8), src: 'News: KRDO', finder: 'news' }, { name: 'Bad', type: 'tv', date: DAY(1), note: 'x' },
+      { name: 'Briargate Smiles Dental', type: 'radio', note: 'KRDO radio spot', date: DAY(9), src: 'News: KRDO', finder: 'news' }, { name: 'Bad', type: 'tv', date: DAY(1), note: 'x' },
       { name: 'AUTO RADIO ADVERTISER CO.', type: 'news', link: 'https://krdo.example/story-1', note: 'KRDO: Auto Radio opens a second shop', date: DAY(1), finder: 'news' }]);
     D = await a('data'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
-    ok(auto.ok && auto.rows[0].queued && auto.rows[1].queued && auto.rows[2].ok === false && auto.rows[3].queued === false && auto.rows[3].why === 'waiting' && auto.waiting === 2
-      && !D.sponsor.recs.some((x) => /Auto Radio/i.test(x.name)) && A.seen.length === 2, 'php desk.php adseen-auto: each find waits under Suggested (nothing on a card); a second sighting of one waiting joins it; a bad row is refused');
+    ok(auto.ok && auto.rows[0].queued && auto.rows[1].queued === false && auto.rows[1].why === 'on desk' && auto.rows[1].card === A.id && auto.rows[2].ok === false && auto.rows[3].queued === false && auto.rows[3].why === 'waiting' && auto.waiting === 1
+      && !D.sponsor.recs.some((x) => /Auto Radio/i.test(x.name)) && A.seen.length === 3 && A.seen.some((y) => y.type === 'radio' && y.by === 'J.A.R.V.I.S.'), 'php desk.php adseen-auto: each new find waits under Suggested (nothing on a card); one already on the desk goes onto its card, never Suggested (9 Dec); a second sighting of one waiting joins it; a bad row is refused');
+    /* one that was waiting from before 9 Dec, linked to its card (what sgdoubles closes on live; here it goes through Keep) */
+    { const J = json('suggest.json'); J.items.b1a2c3d4e5 = { sid: 'b1a2c3d4e5', name: 'Briargate Smiles Dental', site: '', kind: '', why: '', src: 'News: KRDO', finder: 'news', seen: [{ type: 'billboard', link: '', note: 'I-25 at Briargate', date: DAY(8) }], at: Math.floor(Date.now() / 1000), state: 'new', desk: { id: A.id, name: A.name } }; writeFileSync(join(LD, 'suggest.json'), JSON.stringify(J)); }
     const dry = autoIn([{ name: 'Dry Run Only Co', type: 'radio', note: 'x', date: DAY(1) }], true);
     ok(dry.dry && dry.rows[0].queued && (await rs('sglist')).n === 2, '--dry-run files nothing');
     /* who sees it: Claire's accounts and the admins; never a seller */
@@ -3709,12 +3712,12 @@ try {
     const lk1 = await rs('sglookup', { sid: sBR.sid }); SL = await rs('sglist');
     const k1 = await rs('sgkeep', { sid: sBR.sid });
     ok(lk1.ok && lk1.lk.state === 'running' && SL.items.find((x) => x.sid === sBR.sid).lk.state === 'running' && SL.n === 2 && k1._status === 409 && /Still looking/.test(k1.error || '')
-      && (await a('data')).sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental').seen.length === 2, 'Looking up: it stays in Suggested, nothing on the card yet, Add waits');
+      && (await a('data')).sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental').seen.length === 3, 'Looking up: it stays in Suggested, nothing on the card yet, Add waits');
     const run1 = JSON.parse(php(['sglookups'])); SL = await rs('sglist'); const bl = SL.items.find((x) => x.sid === sBR.sid).lk;
     ok(run1[sBR.sid] && run1[sBR.sid].state === 'failed' && bl.state === 'failed' && /could not be read|no website/.test(bl.err) && bl.scan === undefined, 'php desk.php sglookups: its website does not answer, so the look-up found nothing (and says why)');
     r = await rs('sgkeep', { sid: sBR.sid, note: 'Front desk said the office manager handles local sponsorships.' }); D = await a('data'); A = D.sponsor.recs.find((x) => x.name === 'Briargate Smiles Dental');
     const bb = A.seen.find((x) => x.type === 'billboard');
-    ok(r.ok && !r.new && r.id === A.id && A.seen.length === 3 && bb && bb.auto === 1 && bb.by === 'Ad Research' && r.waiting === 1, 'Keep on one already on the desk: the sighting goes onto its card (auto, by Claire)');
+    ok(r.ok && !r.new && r.id === A.id && A.seen.length === 4 && bb && bb.auto === 1 && bb.by === 'Ad Research' && r.waiting === 1, 'Keep on one already on the desk: the sighting goes onto its card (auto, by Claire)');
     ok(A.notes.some((n) => n.by === 'Ad Research' && n.note === 'Front desk said the office manager handles local sponsorships.') && A.notes.some((n) => n.by === 'Looked up automatically' && /look-up found nothing/.test(n.note)),
       'the look-up failed: it is added anyway, the card notes "look-up found nothing", and her note is on the card as her own');
     ok(json('suggest.json').items[sBR.sid].note === 'Front desk said the office manager handles local sponsorships.', 'her note is kept with the decision too');
@@ -3905,6 +3908,130 @@ try {
       ok(dz._status === 403 && (await gx('data')).me.propMake === false && !(await gx('data')).propSide, 'and no sponsor proposal: the deal builder answers 403, no sponsor side in its data'); }
     ok((await gx('del', { world: 'expo', id: H.id })).ok, 'the hand-added one removed again (tidy)');
   } catch (e) { failN++; console.log('  FAIL Golf courses threw: ' + e.stack); }
+  /* ---- 9 Dec 2026: Change terms (a proposal's price, months and start, the same link updated), Finder doubles (a sighting of a company
+     already on the desk goes on its card, never Suggested), Inbox auto-filing (Filed for you) ---- */
+  console.log('9 Dec: Change terms, Finder doubles, Inbox auto-filing');
+  try {
+    const png9 = (w, h) => { const crc = (x) => { const c = Buffer.alloc(4); c.writeUInt32BE(zlibCrc(x) >>> 0); return c; }, chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); return Buffer.concat([l, td, crc(td)]); };
+      const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; ih[9] = 0; const rows = []; for (let y = 0; y < h; y++) { const r = Buffer.alloc(w + 1, 255); r[0] = 0; if (Math.abs(y - h / 2) < 2) for (let x = 10; x < w - 10; x++) r[x + 1] = 0; rows.push(r); }
+      return 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlibDeflate(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]).toString('base64'); };
+    const SIG9 = png9(600, 180);
+    const as9 = (act, body, args = []) => new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', act, ...args], { env }, (e, so) => { let j = null; try { j = JSON.parse(so); } catch {} rs({ code: e ? e.code : 0, out: so, j }); }); p.stdin.end(JSON.stringify(body)); });
+    const CT9 = () => JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c;
+    const dOf = async (did) => (await a('data')).sponsor.deals.find((d) => d.did === did);
+    const linkOf = (raw) => (mimeParts(raw || '').text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    const sp9 = async (url, fields) => { const fd = new FormData(); for (const [k, v] of Object.entries(fields)) fd.append(k, v); const x = await fetch(url, { method: 'POST', body: fd, headers: { 'User-Agent': 'Mozilla/5.0' } }); return x.text(); };
+    /* its own five companies (the free cards further down are kept for the screens) */
+    const T9 = []; for (const nm of ['Terms One Test Co', 'Terms Two Test Co', 'Terms Three Test Co', 'Terms Four Test Co', 'Terms Five Doubles Co']) { const r = await a('add', { world: 'sponsor', name: nm, kind: 'Test' }); T9.push({ id: r.id, name: nm }); }
+    const D9 = await a('data'), [T1, T2, T3, T4, T5] = T9;
+    await a('ctset', { live: true });
+    const mk9 = async (C, extra = {}) => (await a('dealsave', { id: C.id, cu: [{ name: 'Sponsorship', amount: 1000, per: 'month' }], months: 12, plan: 'monthly', start: later(30), deposit: false, ...extra })).did;
+    const F9 = { legal_name: 'Terms One LLC', address: '1 Main St, Colorado Springs, CO 80920', signer_name: 'Nat Test', signer_title: 'Owner', email: 'nat@termsone.example', phone: '719-555-0111', billing_email: 'nat@termsone.example', website: 'termsone.example' };
+
+    /* PART 1: Change terms. A link out, nothing paid (Natalie's case): 12 months to 6 */
+    const d1 = await mk9(T1); let g = GM.sent.length; const s1 = await a('ctsend', { did: d1, v: 1, fields: F9 }); const link = linkOf(GM.sent[GM.sent.length - 1]);
+    await fetch(link);
+    ok(s1.ok && link && GM.sent.length === g + 1 && CT9()[s1.cid].views.length >= 1, 'setup: a proposal sent to sign, opened once');
+    ok([403, 404].includes((await b('dealterms', { did: d1, months: 6, why: 'Client asked' }))._status) && [403, 404].includes((await cc('dealterms', { did: d1, months: 6, why: 'Client asked' }))._status) && lastOf(await dOf(d1)).v === 1, 'Change terms: a seller and Claude Check are refused (admins only; a seller who cannot see the proposal gets 404)');
+    ok(/Say why/.test((await a('dealterms', { did: d1, months: 6 })).error || '') && /Nothing changed/.test((await a('dealterms', { did: d1, months: 12, why: 'Client asked' })).error || ''), 'a reason is required, and a change that changes nothing is refused');
+    ok((await a('dealterms', { did: d1, v: 9, months: 6, why: 'Client asked' }))._status === 409, 'a stale version is refused (409)');
+    { const z = await as9('dealterms', { did: d1, months: 6, why: 'Client asked' }); ok(z.code === 3 && /REFUSED: changing the terms needs Matthew/.test(z.out) && lastOf(await dOf(d1)).v === 1, 'J.A.R.V.I.S. without Matthew’s words for this change: refused, nothing changed'); }
+    g = GM.sent.length; const r1 = await a('dealterms', { did: d1, v: 1, months: 6, why: 'Client asked for 6 months' });
+    let D1 = await dOf(d1), V2 = lastOf(D1), C1 = CT9()[s1.cid];
+    ok(r1.ok && r1.v === 2 && r1.kept === 1 && r1.closed === 0 && r1.line === 'term changed to 6 months' && V2.months === 6 && V2.change.why === 'Client asked for 6 months' && V2.change.from.months === 12 && V2.change.from.v === 1 && GM.sent.length === g,
+      'Change terms: version 2 at 6 months, the reason and what it was kept on the version; no email (the option is off by default)');
+    ok(C1.state === 'sent' && C1.v === 2 && C1.vhist.length === 1 && C1.vhist[0].v === 1 && C1.vhist[0].views.length >= 1 && /12 months/.test(C1.vhist[0].text) && /6 months/.test(C1.text) && !/12 months/.test(C1.text) && C1.views.length === 0 && C1.updated.line === 'term changed to 6 months' && C1.updated.why === 'Client asked for 6 months',
+      'the SAME link now carries version 2; the old text, its views and when it was replaced are kept');
+    let h9 = await (await fetch(link)).text();
+    ok(/Updated [A-Z][a-z]+ \d{1,2}, \d{4}:<\/b> term changed to 6 months\./.test(h9) && /name="cv" value="2"/.test(h9) && /6 months/.test(h9), 'the signing page says “Updated <date>: term changed to 6 months.” and signs version 2');
+    { const card = (await a('data')).sponsor.contracts.find((c) => c.cid === s1.cid); ok(card && card.updated && card.updated.v === 2 && card.vhist.length === 1 && card.vhist[0].v === 1, 'the desk shows the link was updated (and the old version, its views)'); }
+    /* the email option: the same link, a short note */
+    g = GM.sent.length; const r1b = await a('dealterms', { did: d1, start: later(45), why: 'Client asked to start later', email: true });
+    { const M = mimeParts(GM.sent[GM.sent.length - 1] || ''); ok(r1b.ok && r1b.v === 3 && r1b.mail && r1b.mail.ok && r1b.mail.sameLink && GM.sent.length === g + 1 && M.subject === 'Your Peak Pickleball sponsorship agreement is updated' && M.text.includes(link) && /start changed to/.test(r1b.line), '“Email them the updated agreement” ticked: one email, the same link'); }
+    /* a page opened on version 2 cannot sign version 3 */
+    const good9 = { ...F9, typed: 'Nat Test', agree: '1', terms: '1', sig: SIG9, ft: (h9.match(/name="ft" value="([0-9a-f]+)"/) || [])[1], cv: '2' };
+    let x9 = await sp9(link, good9); ok(/updated while you had it open/.test(x9) && CT9()[s1.cid].state === 'sent', 'signing a page opened before the change is refused: reload');
+    h9 = await (await fetch(link)).text(); x9 = await sp9(link, { ...good9, ft: (h9.match(/name="ft" value="([0-9a-f]+)"/) || [])[1], cv: '3' });
+    D1 = await dOf(d1); ok(/Signed\./.test(x9) && CT9()[s1.cid].signed.v === 3 && D1.signed && D1.signed.v === 3, 'signed on the same link: the signature records version 3, the one signed');
+    /* a signed agreement changes too: signed again, the old signature on record; the signed link is superseded */
+    const r1c = await a('dealterms', { did: d1, months: 9, why: 'Client called: 9 months instead' });
+    D1 = await dOf(d1); C1 = CT9()[s1.cid];
+    ok(r1c.ok && r1c.v === 4 && r1c.closed === 1 && !D1.signed && D1.signedWas && D1.signedWas.length === 1 && D1.signedWas[0].v === 3 && D1.signedWas[0].byV === 4 && C1.state === 'signed' && C1.superseded && C1.superseded.v === 4,
+      'a signed proposal: version 4 needs signing again; the old signature stays on record; the signed link is marked replaced');
+    g = GM.sent.length; const r1d = await a('dealterms', { did: d1, months: 8, why: 'Client called: 8 months', email: true });
+    ok(r1d.ok && r1d.mail && r1d.mail.ok && r1d.mail.newLink && r1d.mail.cid !== s1.cid && GM.sent.length === g + 1 && linkOf(GM.sent[GM.sent.length - 1]) !== link, 'the link already signed: emailing falls back to a new link');
+    /* money in (Casey's case): $1,250 paid on $1,000 a month */
+    const d2 = await mk9(T2); ok((await a('dealpaid', { did: d2, amount: '1250', how: 'check' })).ok, 'setup: $1,250 paid');
+    ok(/Carry the extra/.test((await a('dealterms', { did: d2, months: 6, why: 'Client asked for 6 months' })).error || ''), 'more paid than the first payment, applied in order: refused, pick Carry');
+    const r2 = await a('dealterms', { did: d2, months: 6, apply: 'carry', why: 'Client asked for 6 months' }), V22 = lastOf(await dOf(d2));
+    ok(r2.ok && V22.schedule[0].amount === 125000 && V22.schedule[1].amount === 75000 && V22.schedule[2].amount === 100000 && V22.totals.first === 125000 && V22.totals.total === 600000 && V22.change.apply === 'carry' && V22.change.paid === 125000
+      && /the \$1,250 already paid covers the first payment and \$250 of the second, so the next payment is \$750/.test(r2.line), 'Carry: the first payment is what was paid, the extra lowers the next; the total stays; the line says so');
+    ok((await a('dealsave', { id: T2.id, did: d2, cu: [{ name: 'Sponsorship', amount: 900, per: 'month' }], months: 12, plan: 'monthly', deposit: false })).error && /Change terms/.test((await a('dealsave', { id: T2.id, did: d2, cu: [{ name: 'Sponsorship', amount: 900, per: 'month' }], months: 12, plan: 'monthly', deposit: false })).error), 'a proposal with money in: the ordinary save points to Change terms');
+    ok((await a('dealterms', { did: d2, price: 1100, apply: 'carry', why: 'Client asked for the bigger package' })).ok && lastOf(await dOf(d2)).totals.period === 110000, 'the price per payment changes (one priced line)');
+    /* a signed deal with autopay: autopay stopped, signed again */
+    const d3 = await mk9(T3); ok((await a('dealsign', { did: d3, v: 1, name: 'Ash Test', title: 'Owner', email: 'ash@termsthree.example', agree: true, sig: SIG9 })).ok, 'setup: a deal signed on the tablet');
+    { const f = join(LD, 'deals', 'deals.json'), J = JSON.parse(readFileSync(f, 'utf8')); J.deals[d3].ach = { on: true, plan: { n: 12, amount: 100000 }, at: 1 }; writeFileSync(f, JSON.stringify(J)); }
+    const r3 = await a('dealterms', { did: d3, months: 6, why: 'Client asked for 6 months' }), D3 = await dOf(d3), DJ3 = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals[d3];
+    ok(r3.ok && !D3.signed && DJ3.signedWas[0].name === 'Ash Test' && DJ3.ach.on === false && DJ3.ach.stop && DJ3.ach.stop.terms === 2, 'a signed deal with autopay: the old autopay stops (they set it up again when they sign); the signature stays on record');
+    ok((await a('dealsign', { did: d3, v: 2, name: 'Ash Test', title: 'Owner', email: 'ash@termsthree.example', agree: true, sig: SIG9 })).ok && (await dOf(d3)).signed.v === 2, 'and version 2 is signed again');
+    /* below the floor through J.A.R.V.I.S.: waits for Matthew's OK, never emailed */
+    const PK9 = D9.sponsor.packages, pk9 = PK9.find((p) => /Court/.test(p.name)) || PK9[0];
+    const d4 = (await a('dealsave', { id: T4.id, pk: [{ k: pk9.k, qty: 1, price: pk9.price }], months: 12, plan: 'monthly', deposit: false })).did;
+    const z4 = await as9('dealterms', { did: d4, price: 1, why: 'Matthew: drop it to a dollar', email: true }, ['--go', 'drop Terms Four to a dollar a month']);
+    const V4 = lastOf(await dOf(d4));
+    ok(z4.code === 0 && z4.j.wait === true && z4.j.mail && z4.j.mail.ok === false && V4.appr.state === 'wait' && V4.change.go === 'drop Terms Four to a dollar a month' && V4.change.via === 'J.A.R.V.I.S.', 'J.A.R.V.I.S. on Matthew’s words: a price below the floor still waits for his OK, nothing emailed, his words kept');
+    ok((await a('dealterms', { did: 'dnope', months: 6, why: 'x y z' }))._status === 404, 'no such proposal: 404');
+
+    /* PART 2: Finder doubles. A sighting of a company on the desk goes on its card, never Suggested */
+    const auto9 = (rows, dry) => JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'adseen-auto'].concat(dry ? ['--dry-run'] : []), { encoding: 'utf8', env, input: JSON.stringify(rows) }));
+    const DAY9 = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return iso(d); };
+    const seen0 = ((await a('data')).sponsor.recs.find((x) => x.id === T5.id).seen || []).length, sg0 = Object.keys(json('suggest.json').items || {}).length;
+    const ad9 = auto9([{ name: T5.name, type: 'radio', note: 'KKFM ad list (9 Dec test)', date: DAY9(2), finder: 'radio' }]);
+    const T5n = (await a('data')).sponsor.recs.find((x) => x.id === T5.id);
+    ok(ad9.ok && ad9.rows[0].queued === false && ad9.rows[0].why === 'on desk' && (T5n.seen || []).length === seen0 + 1 && Object.keys(json('suggest.json').items || {}).length === sg0, 'a finder’s sighting of a company already on the desk: onto its card (seen), never Suggested');
+    /* the one-off cleanup: items already waiting whose company is on the desk */
+    { const f = join(LD, 'suggest.json'), J = JSON.parse(readFileSync(f, 'utf8')); J.items = J.items || {};
+      J.items.d0b1e5a9c7 = { sid: 'd0b1e5a9c7', name: T5.name, state: 'new', at: 1, seen: [{ type: 'billboard', note: 'Old sighting (9 Dec test)', date: DAY9(5), finder: 'news' }], desk: { id: T5.id } };
+      writeFileSync(f, JSON.stringify(J)); }
+    const dd = JSON.parse(php(['sgdoubles'])), stDry = json('suggest.json').items.d0b1e5a9c7.state, ddGo = JSON.parse(php(['sgdoubles', '--go'])), ddAgain = JSON.parse(php(['sgdoubles', '--go'])), it9 = json('suggest.json').items.d0b1e5a9c7;
+    ok(dd.ok && dd.go === false && dd.items.some((x) => x.sid === 'd0b1e5a9c7' && x.card === T5.id && x.sightings === 1) && stDry === 'new', 'php desk.php sgdoubles (no --go): lists them, changes nothing');
+    ok(ddGo.ok && ddGo.closed >= 1 && it9.state === 'kept' && it9.by === 'J.A.R.V.I.S.' && it9.note === 'already on the desk' && ddAgain.closed === 0 && ((await a('data')).sponsor.recs.find((x) => x.id === T5.id).seen || []).some((y) => /Old sighting/.test(y.note)), 'sgdoubles --go: its sighting on the card, closed by J.A.R.V.I.S., “already on the desk”, state kept; a second run finds none');
+
+    /* PART 3: Inbox auto-filing */
+    const MB9 = 'partnerships@peakpickleball.us', now9 = Math.floor(Date.now() / 1000);
+    const inj9 = (code, extra = {}) => execFileSync('php', ['-r', 'require getenv("STORE"); ' + code], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), ...extra } });
+    const in9 = (m) => inj9('echo deskInboxIn(json_decode(getenv("M"), true));', { M: JSON.stringify({ mb: MB9, ...m }) }).trim();
+    const sweep9 = (extra = {}) => JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'inbox-bounces'], { encoding: 'utf8', env: { ...env, ...extra } }));
+    const lst9 = async (f) => (await a('inbox&f=' + f)).items || [];
+    const has9 = async (f, iid) => (await lst9(f)).some((x) => x.iid === iid);
+    /* d2 (T2) has money in: a short thanks for the deposit email files itself; a question does not */
+    const E1 = in9({ from: 'pay@termstwo.example', name: 'Pay Two', subject: 'RE: Your Peak Pickleball deposit', at: now9 - 120, text: 'Got it, thanks!\n\nSent from my iPhone\n\nOn Mon, Dec 7, 2026 Peak wrote:\n> Here is the link to pay, can you?', mid: 'AAMkAF1', imid: '<af1@termstwo.example>', w: 'sponsor', id: T2.id });
+    const E2 = in9({ from: 'ask@termstwo.example', name: 'Ask Two', subject: 'RE: Your Peak Pickleball deposit', at: now9 - 110, text: 'Thanks! When is the next payment due?', mid: 'AAMkAF2', imid: '<af2@termstwo.example>', w: 'sponsor', id: T2.id });
+    const E3 = in9({ from: 'new@termstwo.example', name: 'New Two', subject: 'RE: Your Peak Pickleball deposit', at: now9 - 100, text: 'Thanks, we also want to add a banner by the front desk.', mid: 'AAMkAF3', imid: '<af3@termstwo.example>', w: 'sponsor', id: T2.id });
+    const F1L = await lst9('filed'), f1 = F1L.find((x) => x.iid === E1);
+    ok(f1 && f1.box === 'filed' && f1.afile.by === 'J.A.R.V.I.S.' && /payment is in/.test(f1.afile.line) && !(await has9('open', E1)), 'a short thanks about a step the card has passed (the payment is in): filed by itself, under Filed for you');
+    ok(await has9('open', E2) && await has9('open', E3) && !F1L.some((x) => [E2, E3].includes(x.iid)), 'a question, and new information, stay in To answer');
+    ok((await a('inbox')).counts.filed >= 1 || (await a('data')).inbox.filed >= 1, 'the Filed for you count');
+    ok(((await a('data')).sponsor.recs.find((x) => x.id === T2.id).notes || []).some((n) => n.by === 'J.A.R.V.I.S.' && /was filed automatically from the Inbox: the payment is in/.test(n.note)), 'the card gets a note: “… was filed automatically from the Inbox: the payment is in.”');
+    ok(lines('inbox.log').filter((l) => l.includes('"t":"afile"') && l.includes(E1)).length === 1 && (sweep9(), lines('inbox.log').filter((l) => l.includes('"t":"afile"') && l.includes(E1)).length === 1), 'filed once (one row), however often the Inbox is read');
+    /* Put back: on its list again; never filed by itself again */
+    ok((await b('inboxunfile', { iid: E1 })).ok && await has9('open', E1) && (sweep9(), await has9('open', E1)) && !(await has9('filed', E1)), 'Put back: back on To answer, and never filed by itself again');
+    /* a tour thanks: filed once the tour has happened */
+    ok((await a('tour', { world: 'sponsor', id: T4.id, lead: T4.id, date: later(2), time: '10:00', who: 'Pat' })).ok, 'setup: a tour in two days');
+    const E4 = in9({ from: 'pat@termsfour.example', name: 'Pat Four', subject: 'Re: Confirmed: your visit to Peak Pickleball, ' + later(2), at: now9 - 90, text: 'Thank you. I will be there tomorrow\n\nSent from Yahoo Mail for iPhone<https://mail.example/x>', mid: 'AAMkAF4', imid: '<af4@termsfour.example>', w: 'sponsor', id: T4.id });
+    ok(await has9('open', E4), 'before the tour: it waits in To answer');
+    const sw4 = sweep9({ DESK_NOW: String(now9 + 4 * 86400) });
+    ok(sw4.filed >= 1 && lines('inbox.log').some((l) => l.includes('"t":"afile"') && l.includes(E4) && l.includes('"why":"tour"')), 'once the tour has happened: filed (“the tour was on …”)');
+    /* a calendar answer that marked its tour files itself */
+    const tid4 = inj9('foreach (toursOf("sponsor") as $t) if ((($t["lead"] ?? "") ?: ($t["id"] ?? "")) === getenv("ID")) echo $t["tid"];', { ID: T4.id }).trim();
+    const E5 = in9({ from: 'pat@termsfour.example', name: 'Pat Four', subject: 'Accepted: Confirmed: your visit to Peak Pickleball', at: now9 - 80, text: '', mid: 'AAMkAF5', imid: '<af5@termsfour.example>', cat: 'other', why: 'calendar answer', w: 'sponsor', id: T4.id });
+    inj9('commit("sponsor", [["t" => "tourrsvp", "tid" => getenv("TID"), "iid" => getenv("IID"), "r" => "accepted", "seq" => 0, "from" => "pat@termsfour.example", "by" => "test"]]); echo "ok";', { TID: tid4, IID: E5 });
+    const sw5 = sweep9(), r5 = lines('inbox.log').map((l) => JSON.parse(l)).find((x) => x.t === 'afile' && x.iid === E5);
+    ok(tid4 && sw5.calendar >= 1 && r5 && r5.why === 'calendar' && await has9('filed', E5), 'a calendar answer (Accepted) that marked its tour: filed for you');
+    const E6 = in9({ from: 'cal@nowhere.example', subject: 'Declined: something else', at: now9 - 70, text: '', mid: 'AAMkAF6', imid: '<af6@nowhere.example>', cat: 'other', why: 'calendar answer' });
+    sweep9(); ok(await has9('other', E6), 'a calendar answer that matched no tour stays under Other');
+    ok((await b('inboxunfile', { iid: 'nope00000000' }))._status === 404 || (await b('inboxunfile', { iid: 'nope00000000' })).ok === false, 'Put back on no such email: refused');
+  } catch (e) { failN++; console.log('  FAIL 9 Dec checks threw: ' + e.stack); }
   writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 2 }));   /* open again for the screens, whatever happened above */
   /* ---- Matthew's ten decisions (7 Dec 2026): Home your own, Leads your own, proposals private, the Inbox's folders, See through their
      eyes, a No answer two days on, 3 tries ---- */
@@ -4072,7 +4199,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-09.6' && old !== pg, 'the build stamp is 2026-12-09.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-09.7' && old !== pg, 'the build stamp is 2026-12-09.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4692,8 +4819,8 @@ try {
     await world('expo'); await weekOf(RV.dX);
     ok(await jsUntil(`(()=>{const r=document.querySelector('.trow[data-tid="${RV.tidX}"]');return !!r&&r.querySelector('.tag[data-rsvp="yes"]').textContent==='Confirmed'})()`), 'expo leads: the same on their Tours');
     await world('sponsor');
-    await tab('inbox'); await sub('other'); await sleep(600);
-    ok(await jsUntil(`(()=>{const a=document.querySelector('.inrow[data-iid="${RV.IA}"]'),d=document.querySelector('.inrow[data-iid="${RV.ID}"]');return !!a&&!!d&&/Handled by itself: marked the tour on .* Confirmed/.test(a.querySelector('[data-tourans]').textContent)&&d.querySelector('[data-tourans="declined"]')&&!a.classList.contains('unread')})()`), 'the Inbox keeps the answers under Other, each marked handled by itself (not shown as unread)');
+    await tab('inbox'); await sub('filed'); await sleep(600);   /* 9 Dec: calendar answers that marked a tour file themselves (Filed for you) */
+    ok(await jsUntil(`(()=>{const a=document.querySelector('.inrow[data-iid="${RV.IA}"]'),d=document.querySelector('.inrow[data-iid="${RV.ID}"]');return !!a&&!!d&&/Handled by itself: marked the tour on .* Confirmed/.test(a.querySelector('[data-tourans]').textContent)&&d.querySelector('[data-tourans="declined"]')&&!a.classList.contains('unread')})()`), 'the Inbox keeps the answers under Filed for you (9 Dec), each marked handled by itself (not shown as unread)');
     await shotV('inbox-other-computer-dark.png');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
     await weekOf(RV.dA2); await js(`(()=>{const d=document.querySelector('.trow[data-tid="${RV.tidA}"]');d.scrollIntoView({block:'center'});return 1})()`); await sleep(250); await shotV('tours-day-phone-dark.png');
@@ -4801,7 +4928,7 @@ try {
     await sub('other'); await waitFor(`document.querySelectorAll('.inrow.other').length>=3`, 'Other');
     ok(await jsUntil(`[...document.querySelectorAll('.inrow')].every(r=>r.classList.contains('other'))`), 'Other: the notices, the auto-replies and CourtReserve');
     /* the four lists (2026-11-23) */
-    ok(await js(`(()=>{const c=document.querySelector('.subchips.inrail');const L=[...c.querySelectorAll('button[data-sub]')].map(b=>b.getAttribute('data-sub'));return L.join().replace(',removed','')==='open,sent,wait,taken,done,other,bounces,expo'&&/Waiting on a reply/.test(c.textContent)&&/Trash|Taken by me/.test(c.textContent)&&['open','wait','taken','done','other'].every(k=>{const b=c.querySelector('[data-sub="'+k+'"] b');return b&&/^\\d+$/.test(b.textContent)})})()`), 'the folders (7 Dec, like Gmail): Inbox | Sent | Waiting on a reply | Taken by me | Done | Other | Bounces | Expo (| Trash), the lists with their counts');
+    ok(await js(`(()=>{const c=document.querySelector('.subchips.inrail');const L=[...c.querySelectorAll('button[data-sub]')].map(b=>b.getAttribute('data-sub'));return L.join().replace(',removed','')==='open,sent,wait,taken,done,filed,other,bounces,expo'&&/Waiting on a reply/.test(c.textContent)&&/Trash|Taken by me/.test(c.textContent)&&['open','wait','taken','done','other'].every(k=>{const b=c.querySelector('[data-sub="'+k+'"] b');return b&&/^\\d+$/.test(b.textContent)})})()`), 'the folders (7 Dec, like Gmail): Inbox | Sent | Waiting on a reply | Taken by me | Done | Filed for you (9 Dec) | Other | Bounces | Expo (| Trash), the lists with their counts');
     ok(await js(`/Waiting on them: we answered/.test(document.querySelector('.shead .sdesc').textContent)&&/one row per conversation/.test(document.querySelector('.shead .sdesc').textContent)&&/14 days/.test(document.querySelector('.shead .sdesc').textContent)`), 'the help says what the four lists are');
     await js(`[...document.querySelectorAll('.inrow.other .inhd')].find(h=>/bounce/.test(h.textContent)).click()`); await waitFor(`!!document.querySelector('.inrow [data-act="inhide"]')`, 'an Other one opened');
     ok(await js(`!document.querySelector('.inrow [data-act="indone"]')&&document.querySelector('.inrow [data-act="inhide"]').textContent==='Remove'`), 'Other: Remove, and no Done');
@@ -5693,7 +5820,7 @@ try {
     await click('.tcclear', 300); await heatIds('hot');
     /* a card: Where we saw them */
     await js(`(()=>{const c=document.querySelector('tr.tcr[data-id="${AD.brig}"]');if(c)c.click();return 1})()`); await sleep(700);
-    ok(await jsUntil(`(()=>{const s=document.querySelector('.detail .seensec');return !!s&&s.querySelectorAll('.seenrow').length===3&&/Hot/.test(s.querySelector('h3').textContent)&&/Seen: The Gazette/.test(s.textContent)&&/· auto/.test(s.textContent)})()`), 'the card: Where we saw them (three lines, newest first), Hot');
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.detail .seensec');return !!s&&s.querySelectorAll('.seenrow').length===4&&/Hot/.test(s.querySelector('h3').textContent)&&/Seen: The Gazette/.test(s.textContent)&&/· auto/.test(s.textContent)})()`), 'the card: Where we saw them (four lines since 9 Dec: a finder’s sighting goes straight onto the card; newest first), Hot');
     await js(`document.querySelector('.detail .seensec').scrollIntoView({block:'center'})`); await sleep(200); await shotA('computer-1440-dark-card-where-we-saw-them.png');
     /* reached: it leaves Hot for the seller's own Leads */
     ok((await b('touch', { world: 'sponsor', id: AD.warm, m: 'call', out: 'noanswer' })).ok, 'a seller calls the Warm one');
@@ -6433,7 +6560,7 @@ try {
     await tab('inbox'); await waitFor(`!!document.querySelector('.gmail .inrow')`, 'the Gmail Inbox');
     { const c = client(); await c('signin', { code: K7.M7 }); const DM = await c('data');
       const gm = await js(`(()=>{const r=document.querySelector('.gmail .inrail').getBoundingClientRect(),l=document.querySelector('.gmail .gmain').getBoundingClientRect();return {rail:r.right<=l.left+1,folders:[...document.querySelectorAll('.inrail [data-sub]')].map(b=>b.dataset.sub).join(),icons:[...document.querySelectorAll('.inrail [data-sub]')].every(b=>!!b.querySelector('svg.i')&&!!b.querySelector('.fn')),n:+document.querySelector('.inrail [data-sub="open"] b').textContent}})()`);
-      ok(gm.rail && gm.icons && /^open,sent,wait,taken,done,other,bounces,expo/.test(gm.folders) && /mine$/.test(gm.folders) && gm.n === +DM.inbox.open, 'Inbox: the folders on the left, each an icon, a name and its count (Inbox ' + gm.n + '); Mine last for Matthew (' + gm.folders + ')');
+      ok(gm.rail && gm.icons && /^open,sent,wait,taken,done,filed,other,bounces,expo/.test(gm.folders) && /mine$/.test(gm.folders) && gm.n === +DM.inbox.open, 'Inbox: the folders on the left, each an icon, a name and its count (Inbox ' + gm.n + '); Mine last for Matthew (' + gm.folders + ')');
       ok(await js(`(()=>{const b=document.querySelector('.inrail [data-sub="open"]'),o=document.querySelector('.inrail [data-sub="sent"]'),cs=getComputedStyle(b);return b.getAttribute('aria-pressed')==='true'&&parseFloat(cs.borderTopRightRadius)>=15&&cs.backgroundColor!==getComputedStyle(o).backgroundColor})()`), 'the open folder is a rounded pill');
       ok(await js(`(()=>{const r=document.querySelector('.gmail .inrow');const l=r.querySelector('.inl1');return !!l.querySelector('.insub')&&!!l.querySelector('.inchip')&&!!r.querySelector('.inhd > .inat')&&!!r.querySelector('.inhd > .inwho .infrom')&&getComputedStyle(l).whiteSpace==='nowrap'})()`), 'a row: who, a state chip, subject and the start of it on one line, the date at the right'); }
     const nRows = await js(`document.querySelectorAll('.gmail .inrow').length`);

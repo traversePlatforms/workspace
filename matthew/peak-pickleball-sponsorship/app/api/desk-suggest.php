@@ -48,8 +48,14 @@ function sgSave(array $S): void {
 }
 function sgPending(array $S): int { $n = 0; foreach ($S['items'] as $it) if (($it['state'] ?? '') === 'new') $n++; return $n; }
 
-/* one find from a finder: ['ok', 'queued', 'why' (rejected | removed | waiting | kept | on desk), 'sid'] */
-function sgAddOne(array $x, array &$S, array $X, bool $dry): array {
+/* 9 Dec 2026 (Matthew, finder doubles: Claire "feels she has seen a lot of the leads already"): the news reader re-queued companies that
+   already have a live card each time it heard a new ad. Now a new sighting of a company with a live card goes straight onto that card's
+   `seen` (where we saw them), by SG_BY, and never into Suggested; `php desk.php sgdoubles [--go]` moved the ones already waiting. */
+const SG_BY = 'J.A.R.V.I.S.';
+const SG_DOUBLE_NOTE = 'already on the desk';
+/* one find from a finder: ['ok', 'queued', 'why' (rejected | removed | waiting | kept | on desk), 'sid', 'card' (filed onto a live card)].
+   $rows: the card rows to commit (a sighting onto a live card) */
+function sgAddOne(array $x, array &$S, array $X, bool $dry, array &$rows = []): array {
     $type = (string) ($x['type'] ?? ''); if (!isset(AD_SRC[$type])) return ['ok' => false, 'error' => 'unknown type'];
     $name = clean($x['name'] ?? '', 100); if (mb_strlen($name) < 2) return ['ok' => false, 'error' => 'no name'];
     $date = (string) ($x['date'] ?? ''); if (!okDay($date) || $date > date('Y-m-d') || $date < date('Y-m-d', strtotime('-400 days'))) return ['ok' => false, 'error' => 'bad day'];
@@ -62,7 +68,10 @@ function sgAddOne(array $x, array &$S, array $X, bool $dry): array {
     /* already on the desk: a removed company never comes back this way; one that already has this very sighting needs nothing */
     $d = dupesOf($X, $name, '', $site, ''); $live = array_values(array_filter($d, fn($y) => !$y['removed']));
     if (!$live && $d) return ['ok' => true, 'queued' => false, 'why' => 'removed'];
-    if ($live) { foreach ($X[$live[0]['id']]['seen'] ?? [] as $y) if (adSeenKey($y) === $sk) return ['ok' => true, 'queued' => false, 'why' => 'on desk']; }
+    if ($live) { $cid = (string) $live[0]['id']; foreach ($X[$cid]['seen'] ?? [] as $y) if (adSeenKey($y) === $sk) return ['ok' => true, 'queued' => false, 'why' => 'on desk'];
+        foreach ($rows as $y) if (($y['id'] ?? '') === $cid && adSeenKey($y['seen']) === $sk) return ['ok' => true, 'queued' => false, 'why' => 'on desk'];
+        $rows[] = ['t' => 'seen', 'id' => $cid, 'seen' => $seen + ['auto' => 1], 'by' => SG_BY, 'at' => time()];
+        return ['ok' => true, 'queued' => false, 'why' => 'on desk', 'card' => $cid, 'filed' => true]; }
     foreach ($S['items'] as $sid => $it) {
         if (!array_intersect($keys, sgKeys((string) $it['name'], (string) ($it['site'] ?? '')))) continue;
         $has = false; foreach ($it['seen'] as $y) if (adSeenKey($y) === $sk) $has = true;
@@ -83,10 +92,35 @@ function sgAddMany(array $rows, bool $dry): array {
     return withLock(function () use ($rows, $dry) {
         sync('sponsor', true); $X = recs('sponsor');
         return sgLocked(function () use ($rows, $dry, $X) {
-            $S = sgRead(); $out = [];
-            foreach (array_slice($rows, 0, 500) as $i => $x) $out[] = ['i' => $i] + (is_array($x) ? sgAddOne($x, $S, $X, $dry) : ['ok' => false, 'error' => 'not an object']);
-            if (!$dry) sgSave($S);
-            return ['ok' => true, 'dry' => $dry, 'waiting' => sgPending($S), 'rows' => $out];
+            $S = sgRead(); $out = []; $cr = [];
+            foreach (array_slice($rows, 0, 500) as $i => $x) $out[] = ['i' => $i] + (is_array($x) ? sgAddOne($x, $S, $X, $dry, $cr) : ['ok' => false, 'error' => 'not an object']);
+            if (!$dry) { sgSave($S); if ($cr) commit('sponsor', $cr); }
+            return ['ok' => true, 'dry' => $dry, 'waiting' => sgPending($S), 'onCards' => count($cr), 'rows' => $out];
+        });
+    });
+}
+
+/* php desk.php sgdoubles [--go] (9 Dec 2026, one-off): every waiting suggestion whose company has a live card (the one it was linked to,
+   or one found now by name, website or phone) has its sightings put on that card and is closed as kept by SG_BY with the note
+   SG_DOUBLE_NOTE (kept in suggest.json like any kept one). Without --go: what it would do. */
+function sgDoubles(bool $go): array {
+    return withLock(function () use ($go) {
+        sync('sponsor', true); $X = recs('sponsor');
+        return sgLocked(function () use ($go, $X) {
+            $S = sgRead(); $now = time(); $rows = []; $out = [];
+            foreach ($S['items'] as $sid => $it) {
+                if (($it['state'] ?? '') !== 'new') continue;
+                $cid = (string) ($it['desk']['id'] ?? ''); if ($cid === '' || !isset($X[$cid]) || !empty($X[$cid]['off'])) {
+                    $d = array_values(array_filter(dupesOf($X, (string) $it['name'], '', (string) ($it['site'] ?? ''), ''), fn($y) => !$y['removed'])); $cid = $d ? (string) $d[0]['id'] : ''; }
+                if ($cid === '') continue;
+                $have = array_map('adSeenKey', (array) ($X[$cid]['seen'] ?? [])); $n = 0;
+                foreach ((array) ($it['seen'] ?? []) as $y) { $k = adSeenKey($y); if (in_array($k, $have, true)) continue; $have[] = $k;
+                    $rows[] = ['t' => 'seen', 'id' => $cid, 'seen' => ['type' => (string) ($y['type'] ?? ''), 'link' => (string) ($y['link'] ?? ''), 'note' => (string) ($y['note'] ?? ''), 'date' => (string) ($y['date'] ?? ''), 'auto' => 1], 'by' => SG_BY, 'at' => $now]; $n++; }
+                $out[] = ['sid' => (string) $sid, 'name' => (string) $it['name'], 'card' => $cid, 'cardName' => (string) $X[$cid]['name'], 'sightings' => $n];
+                if ($go) { $S['items'][$sid] = ['state' => 'kept', 'by' => SG_BY, 'done' => $now, 'card' => $cid, 'note' => SG_DOUBLE_NOTE, 'double' => 1] + $it; unset($S['items'][$sid]['lk']['scan']); }
+            }
+            if ($go && $out) { if ($rows) commit('sponsor', $rows); sgSave($S); }
+            return ['ok' => true, 'go' => $go, 'closed' => count($out), 'sightings' => count($rows), 'items' => $out, 'waiting' => sgPending($S)];
         });
     });
 }

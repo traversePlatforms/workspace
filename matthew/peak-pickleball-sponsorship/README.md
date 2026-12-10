@@ -492,3 +492,28 @@ goes in **Websites**, a list on Leads (under Suggested) for Matthew's OWN websit
   `sgkeep` / `sgreject` take `web: true`; `webtoggle {id, on}` is the card switch; `weblist` is the list.
 - **Automated emails (later):** a marked spot sits in the Websites tile and each record has `mail.state = off`. Nothing sends from here, and nothing may until Matthew approves the
   wording. They would go from M.Sharpe@TraversePlatforms.com.
+
+## Change terms, Finder doubles, Inbox auto-filing (built 2026-12-09, BUILD 2026-12-09.7)
+
+**Change terms** (a proposal's **Change terms** button; admins only, and J.A.R.V.I.S. only as Matthew with his words: `php desk.php as "Matthew Sharpe" dealterms --go "<his words>"`).
+Changes the price per payment (or each repeating line's price), the months and the start of a proposal or agreement, even with money in or a link out.
+
+- **Why / who asked** is required and kept on the new version (`versions[].change`: why, the line, what it was, how money in was applied); the proposal's history shows it.
+- **Money already paid:** "In order" (default) counts it toward the new first payment. If more was paid than the new first payment, pick "Carry the extra into the next payment"
+  (Casey's case: the first payment becomes what was paid and the next one is lowered; the total stays). Refused if the extra would cover a whole later payment.
+- **A link out:** the SAME link keeps working and shows the new version, with "Updated <date>: <what changed>." on the page. The old text, its views and when it was replaced stay in
+  the contract's `vhist`. A page opened before the change cannot sign (it asks them to reload); the signature records the version signed (`signed.v`).
+- **Already signed:** it may change too, but must be signed again. The old signature stays in `signedWas`, a signed link is marked `superseded`, and ACH set up for the old terms is stopped.
+  QuickBooks invoices made for the old terms are only flagged (`qbStale`, and an alert to Matthew): change them by hand.
+- **"Email them the updated agreement"** is off by default. Ticked, it emails the same link with a short note, or a new link when the old one is already signed. Nothing emails while a
+  price below the floor waits for Matthew's OK (the link says "being updated" meanwhile). Below-floor prices need his OK as always.
+
+**Finder doubles.** A finder's sighting of a company that already has a live card goes on the card's `seen` and never into Suggested. One-off cleanup: `php desk.php sgdoubles` (lists) /
+`--go` (puts each waiting item's sightings on its card and closes it as kept by J.A.R.V.I.S., note "already on the desk").
+
+**Inbox auto-filing (Filed for you).** Run with the bounce check whenever the Inbox is read. It files a reply on a card that has already passed the step it answers: a tour that
+happened, a payment that is in, an agreement that is signed, the welcome after the agreement went out. Each one gets an `afile` row, a card note ("... was filed automatically from
+the Inbox: <why>") and the **Filed for you** folder (the last 30 days). A calendar answer (Accepted / Declined / Tentative) that marked its tour files itself too. It is only filed
+when their own words are a short thanks or yes. Anything else stays in To answer: a question mark, a file, more than 40 words, or words that ask, change, cancel or add something.
+Never filed: claimed, put back, Mine, our own team's emails. **Put back** (`inboxunfile`) returns one; it is never filed by itself again. A reply sent from Outlook outside the
+desk changes nothing here.

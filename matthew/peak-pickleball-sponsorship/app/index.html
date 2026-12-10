@@ -436,7 +436,10 @@ body:has(.sheet.dealb) .jvfab{display:none}
 }
 .dealblk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;background:var(--bg)}
 .dealblk[data-status=wait],.dealblk[data-status=declined]{border-color:var(--warn)}.dealblk[data-status=signed],.dealblk[data-status=paid]{border-color:color-mix(in srgb,#2bc764 55%,var(--line))}
-.dbhd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}.dealblk small{color:var(--soft)}.dacts{margin-top:6px}
+.dbhd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.dhist{margin:4px 0 0}.dhist summary{cursor:pointer;color:var(--soft);font-size:13px}.dhist ol{margin:4px 0 0;padding-left:18px;display:grid;gap:3px;font-size:13px}.dhist li small{display:block}
+.termsh .form label{display:block;margin:8px 0 2px;font-weight:600}.termsh .form input[type=number],.termsh .form input[type=date],.termsh .form input[type=text]{width:100%;max-width:360px}
+.termsh .tchk{display:flex;gap:8px;align-items:flex-start;font-weight:500 !important}.termsh .tchk input{width:20px;height:20px;flex:none}.termsh .tnew{margin:10px 0;padding:9px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}.dealblk small{color:var(--soft)}.dacts{margin-top:6px}
 .dacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.dsigned{font-size:13.5px}.dealsec>.btn,.dealsec>.secb>.btn{margin-top:6px}
 .dover{position:fixed;inset:0;z-index:2147483000;background:#e9ecef;overflow:auto;padding:12px 12px 40px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 :root:not([data-theme="light"]) .dover{background:#0f0f0e}
@@ -973,7 +976,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-09.6';
+  var BUILD = '2026-12-09.7';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1281,7 +1284,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   var MYDESC = 'Mine: replies to your own emails (the Peak email blasts and the desk emails you sent yourself), for you alone: nobody else on the desk sees them, here, in the Inbox or on a card. Each one says which email it answered and when that went. Reply goes from Peak Partnerships in the same thread. Outcome is your dated record of how it stands. Send to the Inbox hands one to the team (one person, or anyone), with a note; later emails in that thread go there too, and Bring back returns it while nobody has replied to it.';
   /* 7 Dec 2026 (Matthew: "Inbox like Gmail"): the folders down the left. Inbox is the shared one to answer, as before; Sent, Waiting on a
      reply, Taken by me, Done, Other, Bounces, Expo, Trash (the old Removed), and Mine (Matthew's own) */
-  var INSUBS = [['open', 'Inbox'], ['sent', 'Sent'], ['wait', 'Waiting on a reply'], ['taken', 'Taken by me'], ['done', 'Done'], ['other', 'Other'], ['bounces', 'Bounces'], ['expo', 'Expo'], ['removed', 'Trash'], ['mine', 'Mine']];
+  var INSUBS = [['open', 'Inbox'], ['sent', 'Sent'], ['wait', 'Waiting on a reply'], ['taken', 'Taken by me'], ['done', 'Done'], ['filed', 'Filed for you'], ['other', 'Other'], ['bounces', 'Bounces'], ['expo', 'Expo'], ['removed', 'Trash'], ['mine', 'Mine']];
   var SUBS = {
     sponsor: { inbox: INSUBS, leads: [['all', 'All'], ['new', 'New leads'], ['peak', 'Peak sponsors'], ['local', 'Local businesses'], ['batch2', 'Batch 2 (Dec)'], ['ads', 'Local advertisers'], ['added', 'Added'], ['removed', 'Removed']],
       more: [['report', 'Report'], ['pl', 'Profit & loss'], ['pk', 'Packages'], ['offer', 'What Peak offers'], ['better', 'What we could offer'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['training', 'Training'], ['dealset', 'Proposals'], ['mybook', 'My commission'], ['look', 'Look'], ['settings', 'Settings']] },
@@ -3976,7 +3979,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     sent: 'Sent: every email sent from the desk, newest first: from the cards you can see (replies too) and the answers to emails on no card.',
     taken: 'Taken by me: the ones you claimed, still to answer or waiting on a reply.',
     bounces: 'Bounces: the undeliverable notices. The bounce check puts each address it names on the company’s card as Bounced and on the do-not-email list.',
-    expo: 'Expo: emails on an Expo lead’s card or in an expo conversation.' };
+    expo: 'Expo: emails on an Expo lead’s card or in an expo conversation.',
+    /* 9 Dec 2026: Inbox auto-filing */
+    filed: 'Filed for you: replies J.A.R.V.I.S. filed by itself because the company has already moved past what they were answering (a thanks for a tour that has happened, a deposit that is paid, an agreement that is signed), and calendar answers that marked their tour. Each is noted on the card. Questions and new information always stay in the Inbox. Put back returns one; it is never filed by itself again. Shows the last 30 days.' };
   var relAge = function (ts) { var n = Date.now() / 1000 - ts; return n < 3600 ? Math.max(1, Math.round(n / 60)) + 'm' : n < 86400 ? Math.round(n / 3600) + 'h' : n < 7 * 86400 ? Math.round(n / 86400) + 'd' : ago(ts); };
   /* 7 Dec night (Matthew: "Have mine for the inbox build out like the gmail versions. And the inbox also opens up more like outlook and not
      like gmail ... having it open up like gmail will prevent the smaller text boxes"): the folders down the left (an icon, the name and the
@@ -3984,7 +3989,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
      REPLACES the list with the email at full width (the folders stay): a toolbar (Back to the list where it was, the actions as icons with
      their names as tooltips, "N of M" with Newer and Older), the subject large, who and when, their words, and Reply at the bottom with a
      full-width box. A phone: the folders as a strip, then the list; an open email hides both. The desk's own look and icons throughout. */
-  var FOLDIC = { open: 'inbox', sent: 'send', wait: 'clock', taken: 'user', done: 'check', other: 'note', bounces: 'stop', expo: 'cal', removed: 'trash', mine: 'star' };
+  var FOLDIC = { open: 'inbox', sent: 'send', wait: 'clock', taken: 'user', done: 'check', filed: 'check', other: 'note', bounces: 'stop', expo: 'cal', removed: 'trash', mine: 'star' };
   function inFrame() {
     var gm = el('div', 'gmail'); main.appendChild(gm);
     var rail = document.querySelector('.shead .subchips:not(.mychips)');
@@ -4018,7 +4023,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       S.data.inbox = j.counts; inChips(); bar();
       var heads = j.items.filter(function (it) { return it.head !== false; });
       if (sub === 'sent') { composedRows(box, j.composed); heads.forEach(function (it) { list.appendChild(inRow(it)); }); if (!heads.length && !box.querySelector('.sentrow')) list.appendChild(el('div', 'empty', 'Nothing sent from the desk yet.')); return; }
-      if (!heads.length) list.appendChild(el('div', 'empty', sub === 'open' ? 'Nothing to answer. New emails to ' + j.mailbox + ' show here within about 5 minutes.' : sub === 'wait' ? 'Nobody to wait on: when someone here answers an email, it moves here until they write back.' : sub === 'done' ? (old ? 'Nothing Done yet.' : 'Nothing Done in the last ' + (j.doneDays || 30) + ' days.') : sub === 'removed' ? 'Nothing in Trash.' : sub === 'taken' ? 'You have not claimed any.' : sub === 'bounces' ? 'No bounces.' : sub === 'expo' ? 'No expo emails.' : 'Nothing under Other.'));
+      if (!heads.length) list.appendChild(el('div', 'empty', sub === 'open' ? 'Nothing to answer. New emails to ' + j.mailbox + ' show here within about 5 minutes.' : sub === 'wait' ? 'Nobody to wait on: when someone here answers an email, it moves here until they write back.' : sub === 'done' ? (old ? 'Nothing Done yet.' : 'Nothing Done in the last ' + (j.doneDays || 30) + ' days.') : sub === 'removed' ? 'Nothing in Trash.' : sub === 'taken' ? 'You have not claimed any.' : sub === 'bounces' ? 'No bounces.' : sub === 'expo' ? 'No expo emails.' : sub === 'filed' ? 'Nothing filed for you in the last 30 days.' : 'Nothing under Other.'));
       heads.forEach(function (it) { list.appendChild(inRow(it)); });
       if (sub === 'done') {   /* when Done empties (Matthew: "what's the release time, when do they disappear?") */
         var dn = el('div', 'indonefoot'), nOld = +j.counts.doneOld || 0;
@@ -4038,11 +4043,12 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (it.box === 'open') return it.how === 'back' && it.back ? 'To answer · put back by ' + first(it.back.by) : lo ? 'To answer · they wrote again after ' + by(lo) + '’s answer' : 'To answer · nobody here has answered';
     if (it.box === 'wait') return 'Waiting on them' + (lo ? ' · ' + by(lo) + (lo.how === 'email' ? ' answered by email ' : lo.how === 'marked' ? ' answered outside the desk ' : ' answered ') + relDay(lo.at) : '') + ' · Done ' + new Date((it.boxAt + 14 * 86400) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' if no answer';
     if (it.box === 'done') return it.how === 'auto' ? 'Done · no answer in 14 days' : it.how === 'newer' ? 'Done · they wrote again' : 'Done' + (it.done ? ' · by ' + first(it.done.by) + ', ' + relDay(it.done.at) : '');
+    if (it.box === 'filed') return 'Filed for you' + (it.afile ? ' by ' + it.afile.by + ', ' + relDay(it.afile.at) + (it.afile.line ? ': ' + it.afile.line : '') : '');
     if (it.box === 'removed') return 'Removed by ' + (it.hide ? (it.hide.by === 'The bounce check' ? 'the bounce check' : first(it.hide.by)) + ', ' + relDay(it.hide.at) : 'someone');
     return it.why || 'Other';
   }
   /* the state chip on a row: To answer, Waiting on them (and when it closes), Done, Trash, or what kind of Other */
-  var inShort = function (it) { return it.box === 'open' ? 'To answer' : it.box === 'wait' ? 'Waiting on them · closes ' + new Date((it.boxAt + 14 * 86400) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' if no answer' : it.box === 'done' ? 'Done' : it.box === 'removed' ? 'Trash' : (it.why || 'Other'); };
+  var inShort = function (it) { return it.box === 'open' ? 'To answer' : it.box === 'wait' ? 'Waiting on them · closes ' + new Date((it.boxAt + 14 * 86400) * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' if no answer' : it.box === 'done' ? 'Done' : it.box === 'filed' ? 'Filed for you' : it.box === 'removed' ? 'Trash' : (it.why || 'Other'); };
   /* 8 Dec .3 (Matthew: Inbox ownership easier to see): whose company an email is on, as a coloured tag (initials and name) in the list, and a
      bold bar at the top of an opened email ("Bria's company", "Your company", "Open: nobody owns it"). Each person
      gets the colour of their initials elsewhere on the desk (avColor). */
@@ -4093,13 +4099,14 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     /* the actions in reach (2 Dec; 7 Dec night: shown on a row when the pointer is over it): each one opens the conversation and presses its
        own button there, so a row and an open one act the same */
     if (!readOnly()) {
-      var qa = el('div', 'inqa'), oth = it.cat === 'other';
+      var qa = el('div', 'inqa'), oth = it.cat === 'other', fil = it.box === 'filed';
       var q = function (t, act, cls) { var b = el('button', cls || 'qa', t); b.type = 'button'; b.setAttribute('data-qa', act); b.addEventListener('click', function () { d._open(function () { var x = body.querySelector('[data-act="' + act + '"]'); if (x && !x.disabled) x.click(); }); }); qa.appendChild(b); };
-      if (!oth && it.box !== 'done' && it.rp && it.from) q('Reply', 'inreply', 'qa pri');
-      if (!oth && it.box === 'open' && !it.claim) q('Claim', 'inclaim');
-      if (!oth) q(it.box === 'done' ? 'Not done' : 'Done', 'indone');
+      if (fil) q('Put back', 'inunfile', 'qa pri');   /* Filed for you (9 Dec) */
+      if (!fil && !oth && it.box !== 'done' && it.rp && it.from) q('Reply', 'inreply', 'qa pri');
+      if (!fil && !oth && it.box === 'open' && !it.claim) q('Claim', 'inclaim');
+      if (!fil && !oth) q(it.box === 'done' ? 'Not done' : 'Done', 'indone');
       q(it.card ? 'Move to card' : 'Put on a card', 'inattach');
-      if (oth) q(it.hide ? 'Put back' : 'Remove', 'inhide');
+      if (!fil && oth) q(it.hide ? 'Put back' : 'Remove', 'inhide');
       d.appendChild(qa);
     }
     d.appendChild(body);
@@ -4227,7 +4234,11 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       (it.fwds || []).forEach(function (x) { body.appendChild(el('div', 'tmline infwdline', 'Forwarded by ' + x.by + ' to ' + x.to + ', ' + when(x.at))); });
       if (readOnly()) { body.appendChild(el('div', 'fuhint', 'This account only looks: nothing can be answered or changed from it.')); return; }
       var A = tools._acts, bot = el('div', 'inrbot');
-      var oth = it.cat === 'other', mine = it.claim && it.claim.by === me(), theirs = it.claim && !mine;
+      var oth = it.cat === 'other', mine = it.claim && it.claim.by === me(), theirs = it.claim && !mine, fil = it.box === 'filed';
+      /* Filed for you (9 Dec): why it was filed, and Put back (to its list as before; never filed by itself again) */
+      if (fil && it.afile) body.appendChild(el('div', 'tmline infiled', 'Filed automatically by ' + it.afile.by + ', ' + when(it.afile.at) + (it.afile.line ? ': ' + it.afile.line + '.' : '.') + (it.afile.why !== 'calendar' ? ' A note says so on the card.' : '')));
+      var ub = fil ? itb(A, 'Put back', 'inunfile', 'undo') : null;
+      if (ub) ub.addEventListener('click', function () { ub.disabled = true; api('inboxunfile', { iid: it.iid }).then(function (x) { ub.disabled = false; if (!x.ok) { toast(x.error || 'Not saved.'); return; } load(function () { draw(); }, true); toast('Put back: it is on its list again and will not be filed by itself again'); }); });
       var rb = it.rp && it.from && !/^(bounce|Microsoft or system notice|system notice)$/.test(it.why || '') ? botBtn(bot, 'Reply', 'inreply', 'reply', 'btn inrbtn') : null;
       /* Forward (8 Dec): in the toolbar and beside Reply */
       var fwdGo = function () { inComposeView({ fwd: it }); };
@@ -4236,13 +4247,13 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var rel = theirs && isAdmin() ? itb(A, 'Release it', 'inrelease', 'unlock') : null;
       if (theirs && rb && !isAdmin()) { rb.remove(); rb = null; }   /* the claim lock (23 Nov): a seller can't answer someone else's */
       /* the four lists (23 Nov): Other gets Remove (or Put back) and no Done; Waiting gets Back to To answer; a closed one's Not done is Back to To answer */
-      var db = oth ? null : itb(A, it.box === 'done' ? 'Not done' : 'Done', 'indone', it.box === 'done' ? 'undo' : 'check');
+      var db = oth || fil ? null : itb(A, it.box === 'done' ? 'Not done' : 'Done', 'indone', it.box === 'done' ? 'undo' : 'check');
       var bk = it.box === 'wait' ? itb(A, 'Back to To answer', 'inback', 'undo') : null;
       var ab = itb(A, it.card ? 'Move to another company' : 'Attach to a company', 'inattach', 'link');
-      var hb = oth ? itb(A, it.hide ? 'Put back' : 'Remove', 'inhide', it.hide ? 'undo' : 'trash') : null;
+      var hb = oth && !fil ? itb(A, it.hide ? 'Put back' : 'Remove', 'inhide', it.hide ? 'undo' : 'trash') : null;
       /* Mark as answered (24 Nov): on To answer, for the claimer, an admin, or anyone when nobody has it; Undo on one that was marked */
       var mayAns = !theirs || isAdmin();
-      var ma = !oth && it.box === 'open' && mayAns ? botBtn(bot, 'Mark as answered', 'inanswered', 'check') : null;
+      var ma = !oth && !fil && it.box === 'open' && mayAns ? botBtn(bot, 'Mark as answered', 'inanswered', 'check') : null;
       var mu = !oth && it.answered && it.box !== 'open' && mayAns ? botBtn(bot, 'Undo Mark as answered', 'inunanswered', 'undo') : null;
       if (theirs) body.appendChild(el('div', 'fuhint inlock', it.claim.by + ' is answering this. ' + (isAdmin() ? 'Only they can answer it until it is released: Release it, or Take it over to answer it yourself.' : 'Ask ' + (/^matthew\b/i.test(it.claim.by) ? 'Matthew' : it.claim.by + ' or Matthew') + ' to release it.')));
       if (bot.children.length) body.appendChild(bot);
@@ -5750,6 +5761,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     b.appendChild(el('small', null, v.lines.map(function (l) { return (l.qty > 1 ? l.qty + ' × ' : '') + l.name; }).join(', ')));
     b.appendChild(el('small', null, 'Version ' + v.v + ' by ' + first(v.by) + ', ' + ago(v.at) + (d.versions.length > 1 && !d.signed ? ' · ' + plural(d.versions.length - 1, 'earlier version') : '') + ' · first payment ' + cents(v.totals.first)));
     if (v.note) b.appendChild(el('div', 'note', v.note));
+    termsHist(d, b);   /* 9 Dec: Change terms, each version's why and what changed */
+    if (d.qbStale) b.appendChild(el('div', 'warnline', 'QuickBooks still has ' + d.qbStale.what.join(', ') + ' for the old terms (before version ' + d.qbStale.v + '): change ' + (d.qbStale.what.length > 1 ? 'them' : 'it') + ' in QuickBooks by hand.'));
+    if (!d.signed && d.signedWas && d.signedWas.length) { var sw = d.signedWas[d.signedWas.length - 1]; b.appendChild(el('div', 'warnline', 'Signed before by ' + sw.name + ' (version ' + sw.v + ', ' + when(sw.at) + '); the terms changed ' + when(sw.replacedAt) + ', so version ' + sw.byV + ' needs signing again. The signed one stays on record.')); }
     var ap = v.appr; if (ap && ap.state === 'wait' && !d.signed) b.appendChild(el('div', 'warnline', 'Below the floor on ' + v.below.join(', ') + '. Waiting for Matthew’s OK before payment is taken.'));
     if (ap && ap.state === 'no' && !d.signed) b.appendChild(el('div', 'warnline', 'Matthew declined this price' + (ap.why ? ': ' + ap.why : '') + '. Change the proposal.'));
     if (d.signed) b.appendChild(el('div', 'dsigned', (d.signed.online ? 'Signed online by ' : 'Signed by ') + d.signed.name + ', ' + d.signed.title + ' (' + d.signed.email + '), ' + when(d.signed.at) + '. Peak: ' + d.signed.peakBy + '.'));
@@ -5761,6 +5775,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     qbHandBox(d, b);
     var row = el('div', 'seg dacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
     var fixed = !!(d.pays && d.pays.length) || !!(d.pay && (d.pay.inv || d.pay.paid));
+    if (isAdmin()) B('Change terms', 'dealterms', function () { termsSheet(r, d); });   /* 9 Dec (Matthew): price, length, start; same agreement link */
     if (!d.signed) {
       B('Show the sponsor', 'dealshow', function () { dealShow(d); });
       if (!fixed) B('Change it', 'dealedit', function () { dealBuilder(r, d); });
@@ -5778,6 +5793,65 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var byM = first(d.by || lastV(d).by), mine0 = (d.by || lastV(d).by) === me();
       b.insertBefore(el('div', 'rotag', mine0 || !S.data.me.propMake ? 'View only: you can see where it is; Matthew, Brandon or a tour giver makes changes.' + (mine0 ? '' : ' Made by ' + byM + '.') : 'Made by ' + byM + ': you can see it, not change it.'), b.children[1] || null); }
     return b;
+  }
+  /* ---- Change terms (9 Dec 2026, Matthew: "Let's make it so that we can change prices and duration within the app. Whenever we are changing
+     terms, especially lower, it's usually at the request of the client."): the price of each line that repeats, the months, the start, how
+     what they paid applies (in order, or the extra carried into the next payment), a required Why / who asked, and Email them the updated
+     agreement (off). The server does the sums and the rules (desk-deals.php dlTerms); the open agreement link keeps its address. ---- */
+  function termsHist(d, into) {
+    var V = (d.versions || []).filter(function (x) { return x.change; }); if (!V.length) return;
+    var dd = el('details', 'dhist'), sm = el('summary', null, 'Terms changed ' + plural(V.length, 'time') + ' · history'); dd.appendChild(sm); dd.setAttribute('data-act', 'dealhist');
+    var ol = el('ol'); dd.appendChild(ol);
+    V.slice().reverse().forEach(function (x) { var li = el('li'); li.setAttribute('data-v', String(x.v));
+      li.appendChild(el('span', null, 'Version ' + x.v + ', ' + when(x.at) + ' by ' + first(x.by) + ': ' + x.change.line + '.'));
+      li.appendChild(el('small', null, 'Why: ' + x.change.why + (x.change.go ? ' (J.A.R.V.I.S., on Matthew’s words: “' + x.change.go + '”)' : '') + '. Before: ' + x.change.from.months + ' months, ' + cents(x.change.from.period) + ' per payment, ' + cents(x.change.from.total) + ' total.'));
+      ol.appendChild(li); });
+    into.appendChild(dd);
+  }
+  function termsSheet(r, d) {
+    var v = lastV(d), sh = sheet('Change terms: ' + r.name), B = sh.box; B.classList.add('termsh'); B.setAttribute('data-did', d.did);
+    var paid = (d.pays || []).reduce(function (t, p) { return t + Math.max(0, p.amount || 0); }, 0), open = ctOpenOf(d), signed = !!d.signed;
+    B.appendChild(el('p', 'soft', 'For a change the client asked for. It saves version ' + (v.v + 1) + '; the earlier ones stay in the history.' + (open ? ' The agreement link sent to ' + open.to + ' keeps working and shows the new version, so no new email is needed.' : '') + (signed ? ' It is signed: the signature stays on record and they sign the new version again.' : '')));
+    var f = el('div', 'form'); B.appendChild(f); var P = {};
+    v.lines.forEach(function (l, i) { if (l.per === 'once') return;
+      var lab = el('label', null, (l.qty > 1 ? l.qty + ' × ' : '') + l.name + ' ($ a ' + l.per + ')'), inp = el('input'); inp.type = 'text'; inp.inputMode = 'decimal'; inp.value = String(l.price); inp.setAttribute('data-line', String(i)); inp.setAttribute('aria-label', 'Price of ' + l.name);
+      f.appendChild(lab); f.appendChild(inp); P[i] = inp; inp.addEventListener('input', calc); });
+    var lm = el('label', null, 'Months'), mI = el('input'); mI.type = 'number'; mI.min = '1'; mI.max = '60'; mI.value = String(v.months); mI.setAttribute('data-f', 'months'); f.appendChild(lm); f.appendChild(mI);
+    var ls = el('label', null, 'Start'), sI = el('input'); sI.type = 'date'; sI.value = v.start; sI.setAttribute('data-f', 'start'); f.appendChild(ls); f.appendChild(sI);
+    var keepI = null; if (v.intro) { var kl = el('label', 'tchk'); keepI = el('input'); keepI.type = 'checkbox'; keepI.checked = true; kl.appendChild(keepI); kl.appendChild(el('span', null, 'Keep the intro price (the first ' + plural(v.intro.n, 'payment') + ' at ' + cents(v.intro.amount) + ')')); f.appendChild(kl); keepI.addEventListener('change', calc); }
+    var apC = null; if (paid > 0) { f.appendChild(el('label', null, 'They have paid ' + cents(paid) + ' so far. It applies:'));
+      var mk = function (val, txt, on) { var l = el('label', 'tchk'), i = el('input'); i.type = 'radio'; i.name = 'tapply'; i.value = val; i.checked = on; l.appendChild(i); l.appendChild(el('span', null, txt)); f.appendChild(l); i.addEventListener('change', calc); return i; };
+      mk('order', 'In order: it counts toward the first payment', true); apC = mk('carry', 'Carry anything over the first payment into the next payment'); }
+    var lw = el('label', null, 'Why / who asked'), wI = el('input'); wI.type = 'text'; wI.maxLength = 300; wI.placeholder = 'For example: Client asked for 6 months'; wI.setAttribute('data-f', 'why'); f.appendChild(lw); f.appendChild(wI); wI.addEventListener('input', calc);
+    var el2 = el('label', 'tchk'), eI = el('input'); eI.type = 'checkbox'; eI.checked = false; eI.setAttribute('data-f', 'email'); el2.appendChild(eI);
+    el2.appendChild(el('span', null, 'Email them the updated agreement' + (open ? ' (the same link, to ' + open.to + ')' : ' (no link is open, so this sends a new link to sign)'))); f.appendChild(el2);
+    var nw = el('div', 'tnew'); nw.setAttribute('aria-live', 'polite'); B.appendChild(nw);
+    var go = el('button', 'btn', 'Save the change'); go.type = 'button'; go.setAttribute('data-act', 'dealtermsgo'); B.appendChild(go);
+    var body = function () { var o = { did: d.did, v: v.v, prices: {}, months: +mI.value, start: sI.value, why: wI.value.trim(), email: eI.checked, apply: apC && apC.checked ? 'carry' : 'order' };
+      Object.keys(P).forEach(function (i) { o.prices[i] = P[i].value; }); if (keepI && !keepI.checked) o.introN = 0; return o; };
+    function calc() {
+      var o = body(), inp = { pk: [], ad: [], cu: [], months: o.months, plan: v.plan, start: o.start, deposit: v.deposit, depAmt: v.depositSet ? v.depositAmt / 100 : null, introN: v.intro && !(keepI && !keepI.checked) ? v.intro.n : 0, introAmt: v.intro ? v.intro.amount / 100 : null };
+      v.lines.forEach(function (l, i) { var pr = P[i] ? P[i].value : l.price; if (l.kind === 'pk') inp.pk.push({ k: l.k, qty: l.qty, price: pr }); else if (l.kind === 'ad') inp.ad.push({ k: l.k, qty: l.qty, price: pr, waive: l.waive }); else inp.cu.push({ name: l.name, amount: pr, per: l.per }); });
+      var c = dealCalc(inp); nw.textContent = '';
+      if (c.error) { nw.textContent = c.error; go.disabled = true; return; }
+      var first0 = c.totals.first, next = c.schedule[1] ? c.schedule[1].amount : 0, note = '';
+      if (paid > first0) { if (o.apply === 'carry') { next -= paid - first0; first0 = paid; note = ' The ' + cents(paid) + ' paid covers the first payment' + (c.schedule[1] ? ' and ' + cents(paid - c.totals.first) + ' of the next, so the next is ' + cents(next) : '') + '.'; } else note = ' They paid ' + cents(paid) + ', more than the first payment: pick Carry.'; }
+      else if (paid > 0) note = ' The ' + cents(paid) + ' paid counts toward the first payment' + (paid < first0 ? '; the remaining ' + cents(first0 - paid) + ' is invoiced as before.' : '.');
+      nw.appendChild(el('b', null, 'New: ' + c.months + ' months · ' + cents(c.plan === 'full' ? c.totals.total : c.totals.period) + (c.plan === 'full' ? ' in full' : c.plan === 'quarterly' ? ' per quarter' : ' per payment') + ' · ' + cents(c.totals.total) + ' total'));
+      nw.appendChild(el('div', 'soft', 'Was ' + v.months + ' months · ' + cents(v.plan === 'full' ? v.totals.total : v.totals.period) + ' · ' + cents(v.totals.total) + ' total.' + note));
+      if (c.below.length) nw.appendChild(el('div', 'warnline', 'Below the floor on ' + c.below.join(', ') + (isAdmin() ? ': you are an admin, so saving approves it.' : ': it waits for Matthew’s OK.')));
+      go.disabled = !o.why || (paid > c.totals.first && o.apply !== 'carry');
+    }
+    go.addEventListener('click', function () {
+      var o = body(); if (!o.why) { wI.focus(); return toast('Say why, and who asked.'); } go.disabled = true;
+      S.dOpen = S.dOpen || {}; S.dOpen[d.did] = 1;
+      save('dealterms', o, '').then(function (j) { if (!(j && j.ok)) { go.disabled = false; return; } sh.close();
+        var m = j.mail, t = 'Saved as version ' + j.v + ': ' + j.line + '.';
+        if (j.wait) t += ' It waits for Matthew’s OK on the price.'; else if (j.kept) t += ' Their link shows it now.';
+        if (m) t += m.ok ? (m.newLink ? ' A new link went to ' + m.to + '.' : ' Emailed ' + m.to + '.') : ' Not emailed: ' + (m.why || 'it did not send') + '.';
+        toast(t); });
+    });
+    calc();
   }
   /* who may change a proposal (8 Dec 2026): its maker, Matthew and Brandon (propAll), the admins. The server holds the same rule. */
   var dealMine = function (d) { var m = me(); if (m === 'Claude Check') return false; if (S.data.me.propAll) return true; if (!S.data.me.propMake) return false;   /* 8 Dec .3 later: view only for whoever makes no proposals (Claude Check too) */
@@ -5975,6 +6049,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (c.state === 'sent') t += ' · ' + (c.views ? 'opened' + (c.views > 1 ? ' ' + c.views + '×' : '') + (c.seen ? ' (last ' + ago(c.seen) + ')' : '') : 'not opened yet') + ' · works until ' + ago(c.exp);
     if (c.state === 'void' && c.void) t += ' (' + c.void.why + ')';
     if (c.go && c.go.words) t += ' · sent by J.A.R.V.I.S. on Matthew’s word: “' + c.go.words + '”';   /* 4 Dec 2026 */
+    if (c.updated) t += ' · same link, updated ' + when(c.updated.at) + ' to version ' + c.updated.v + (c.vhist && c.vhist.length ? ' (opened ' + c.vhist.reduce(function (n, h) { return n + h.views; }, 0) + '× before)' : '') + (c.updated.mail && c.updated.mail.ok ? ', emailed ' + when(c.updated.mail.at) : '');   /* 9 Dec: Change terms */
+    if (c.superseded) t += ' · replaced by version ' + c.superseded.v + ' (' + when(c.superseded.at) + '): signed on the old terms, kept on record';
     if (c.mail && c.mail.ok && c.mail.state && c.mail.state !== 'sent' && c.mail.state !== 'dup' && c.state === 'sent') t += ' · the email did not go: ' + (c.mail.why || c.mail.state);
     if (c.signed) t = CTST[c.state] + ' by ' + c.signed.name + ', ' + c.signed.title + ' for ' + c.signed.legal + ', ' + when(c.signed.at) + (c.signed.logo ? ' · logo received' : '') + (c.counter ? ' · Peak: ' + c.counter.name + (c.counter.auto ? ' (automatic signature)' : ' (countersigned ' + when(c.counter.at) + ')') : c.csWho ? ' · ' + c.csWho + ' countersigns next' : '');
     w.appendChild(el('small', null, t));
