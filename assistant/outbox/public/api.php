@@ -26,11 +26,11 @@ if ($action === 'signin') {
     if ($all >= 50) fail('Sign-in is paused for a while after too many wrong codes.', 429);
     $code = strtoupper((string) preg_replace('/[^A-Za-z0-9]/', '', (string) ($body['code'] ?? '')));
     /* code.hash: one hash a line (2026-12-09: Matthew's, and Claude Check's on his word "raise Claude Check to admin") */
-    $good = false; if (strlen($code) >= 10) foreach (preg_split('/\R/', trim((string) @file_get_contents(obData() . '/code.hash'))) ?: [] as $hash) if ($hash !== '' && password_verify($code, $hash)) $good = true;
+    $good = false; $line = null; if (strlen($code) >= 10) foreach (preg_split('/\R/', trim((string) @file_get_contents(obData() . '/code.hash'))) ?: [] as $i => $hash) if ($hash !== '' && password_verify($code, $hash)) { $good = true; $line = $i; break; }
     if (!$good) { $mine[] = $now; $tries[$ip] = $mine; obW('tries.json', $tries); fail('That code did not work.', 401); }
     $tok = bin2hex(random_bytes(24)); $ses = obJ('sessions.json', []);
     foreach ($ses as $k => $s) if ((int) ($s['last'] ?? 0) < $now - 365 * OB_DAY) unset($ses[$k]);
-    $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now]; obW('sessions.json', $ses);
+    $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now, 'code' => $line]; obW('sessions.json', $ses);   /* 'code': which line (0 = Matthew's own; obOwnLogin) */
     setcookie(obCookie(), $tok, ['expires' => $now + 365 * OB_DAY, 'path' => OB_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
     out(['ok' => true]);
 }

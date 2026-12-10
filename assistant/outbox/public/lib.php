@@ -83,6 +83,16 @@ function obSignedIn(): bool {
     if ((int) $ses[$h]['last'] < obNow() - 3600) { $ses[$h]['last'] = obNow(); obW('sessions.json', $ses); }   /* a rolling year */
     return $ok = true;
 }
+/** Matthew's own code, not a second code on the same app (10 Dec 2026, peak-email-approve): code.hash's first line is Matthew's, later
+ *  lines (Claude Check's, 9 Dec) are others'. A session keeps the line it signed in with ('code'); one from before the second code was
+ *  added (9 Dec 2026) has no line and was Matthew's, as his was the only code then. Used by the switches only his own login may flip. */
+const OB_SECOND_CODE_AT = 1796799600;   /* 2026-12-09 00:00 America/Denver */
+function obOwnLogin(): bool {
+    if (!obSignedIn()) return false;
+    $s = obJ('sessions.json', [])[hash('sha256', (string) ($_COOKIE[obCookie()] ?? ''))] ?? null; if (!is_array($s)) return false;
+    if (array_key_exists('code', $s)) return $s['code'] === 0;
+    return (int) ($s['at'] ?? PHP_INT_MAX) < OB_SECOND_CODE_AT;
+}
 function obSettings(): array { return obJ('settings.json', []) + ['peakReturn' => 'old']; }
 function obPeakRedirect(): string { return obSettings()['peakReturn'] === 'outbox' ? OB_REDIRECT_NEW : OB_REDIRECT_OLD; }
 

@@ -31,7 +31,7 @@ fs.mkdirSync(path.join(PUB, 'api'), { recursive: true }); fs.writeFileSync(path.
 fs.mkdirSync(path.join(PUB, 'peak-desk-28d38d', 'api'), { recursive: true });
 /* desk-store.php loads desk-inbox.php (X-17, 20 Nov), which loads webpush.php when an alert is due, and desk-hiring.php (since 1 Dec; without
    it the sender could not read the desk here and the run stopped at "Bring the lists in again", 4 Dec): all four, as on the server */
-for (const f of ['desk-store.php', 'desk-inbox.php', 'webpush.php', 'desk-hiring.php']) fs.copyFileSync(path.join(REPO, 'matthew', 'peak-pickleball-sponsorship', 'app', 'api', f), path.join(PUB, 'peak-desk-28d38d', 'api', f));
+for (const f of ['desk-store.php', 'desk-inbox.php', 'webpush.php', 'desk-hiring.php', 'desk-staffmail.php']) fs.copyFileSync(path.join(REPO, 'matthew', 'peak-pickleball-sponsorship', 'app', 'api', f), path.join(PUB, 'peak-desk-28d38d', 'api', f));
 
 /* ---- Outbox's data: a sign-in code ---- */
 const CODE = 'OUTBOXTEST12';

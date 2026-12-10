@@ -508,3 +508,39 @@ table.t tr.grp td{padding:14px 8px 4px;font-size:12px;font-weight:600;border-bot
 .trkt .lnk{list-style:none;margin:0 0 4px 22px;padding:0;font-size:12.5px}
 .trkt .lnk li{display:flex;justify-content:space-between;gap:16px;padding:2px 0;color:var(--soft)}
 .trkt .lnk .u{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:46ch;color:var(--ink2)}
+/* Approvals by email, and old and new side by side (10 Dec 2026, peak-email-approve) */
+.emlist{border-top:1px solid var(--line2)}
+.emlist.sm{border:1px solid var(--line2);border-radius:8px;overflow:hidden}
+.emrow{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px 16px;align-items:center;padding:10px 16px;color:inherit;text-decoration:none;border-top:1px solid var(--line2)}
+.emrow:first-child{border-top:0}
+.emrow:hover{background:var(--hov)}
+.emrow .emn b{display:block;font-size:13.5px;font-weight:600;color:var(--ink)}
+.emrow .emn small{display:block;font-size:12.5px;color:var(--soft);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.emrow .emv{font-size:12px;color:var(--soft);white-space:nowrap}
+.emrow .emgo{font-size:12.5px;font-weight:600;color:var(--ac);white-space:nowrap}
+.emlist.sm .emrow{padding:8px 12px}
+.cmpbar{display:flex;gap:10px 16px;align-items:center;flex-wrap:wrap;margin:4px 0 10px}
+.cmpbar .r{margin-left:auto}
+.cmptabs{display:none;margin-bottom:8px}
+.cmpg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start}
+.cmpp{border:1px solid var(--line);border-radius:10px;background:var(--card);min-width:0}
+.cmpp.old{border-top:3px solid var(--bad)}.cmpp.new{border-top:3px solid var(--ok)}
+.cmph{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:10px 14px 4px;flex-wrap:wrap}
+.cmpl{font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--ink2)}
+.cmpp.old .cmpl{color:var(--bad)}.cmpp.new .cmpl{color:var(--ok)}
+.cmpv{font-size:12.5px;color:var(--soft);display:inline-flex;gap:6px;align-items:center}
+.cmpv select{width:auto;max-width:100%;height:30px;font-size:12.5px}
+.cmpmeta{font-size:12px;color:var(--soft);padding:0 14px;overflow-wrap:anywhere}
+.cmpp .inbox{overflow-x:auto}
+.cmpp .inbox .ih .su,.cmpp .inbox .ih .pre,.cmpp .inbox .ih .cfrom{display:block}
+.cmpp .inbox .ih small{font-weight:500;font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
+.cmpp .pvf{display:block;width:100%;min-width:600px;border:0;background:#fff;height:400px}
+.cmpp .inbox.phone .pvf{min-width:0}
+.cmpf{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);gap:14px;margin-top:14px;align-items:start}
+.cmpf .blockmsg ul{margin:4px 0 0 18px;padding:0}
+.cmpf .blockmsg li.minebl{font-weight:700}
+.cmpf textarea{width:100%}
+.cmpf .l{display:block;font-size:12.5px;font-weight:600;margin:10px 0 4px}
+.cm.here p{border-left:3px solid var(--ac);padding-left:8px}
+@media(max-width:1100px){.cmpf{grid-template-columns:1fr}}
+@media(max-width:900px){.cmptabs{display:inline-flex}.cmpg{grid-template-columns:1fr}.cmpp{display:none}.cmpp.on{display:block}.cmpp .pvf{min-width:0}.cmpv select{max-width:230px}.emrow{grid-template-columns:minmax(0,1fr) auto}.emrow .emv{grid-column:1;grid-row:2}}

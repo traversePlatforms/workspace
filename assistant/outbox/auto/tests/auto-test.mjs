@@ -641,6 +641,81 @@ try {
       ok(!refused.length && files() === fz, 'level full: the Peak settings, the switches, approving and the daily run stay refused' + (refused.length ? ' NOT: ' + refused.join(', ') : ''));
       ok((await call('remove', { w: 'peak', a: cr.j.id }, {}, fc)).j.ok, 'and it can take its own draft away again');
       ok(!fs.readFileSync(path.join(DATA, 'users.json'), 'utf8').includes('Nneka Test'), 'no user record for a full handoff either'); }
+    /* 10 Dec 2026 (peak-email-approve; Matthew: "In the approval sectin for the patch retention show the name of the email. And when it gets
+       clicked have a side by side comparison with the old version against the new version. allow Cammie to approve or decline and then allow
+       her to make notes and changes to the email"; and: everything for Cammie or Tyler stays hidden until he reviews it). The comparison is
+       Matthew's; Cammie (full handoff = editor on Peak) gets it, and approve, only while Matthew's own login has switched it on. */
+    { const gc = await hand(tok({ level: 'full', role: undefined, name: 'Cammie' })), cc = gc.cookie, rtf = path.join(DATA, 'ws', 'peak', 'review-team.json');
+      ok(gc.status === 303 && !fs.existsSync(rtf), 'Cammie signs in from the Peak home screen (full = editor); no switch file: OFF');
+      let cs = (await call('state', null, { w: 'peak' }, cc)).j;
+      ok(cs.ok && cs.me.role === 'editor' && cs.me.can.approve === false && cs.review.ok === false && !('on' in cs.review) && !('team' in cs.review), 'switch off: Cammie has no comparison and cannot approve, and is not told about the switch');
+      ok((await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc)).status === 403, 'switch off: the comparison answers 403 to Cammie');
+      ok((await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, '')).status === 401, 'signed out: 401');
+      ok((await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, hc)).status === 403, 'Tyler (view only): 403');
+      const ms = (await call('state', null, { w: 'peak' })).j;
+      ok(ms.review.ok === true && ms.review.on === false && ms.review.team.join() === 'Cammie' && ms.review.mayFlip === true, 'Matthew: the comparison, and the switch (off, Cammie, his own login may flip it)');
+      ok((await call('reviewteam', { w: 'peak', on: true }, {}, cc)).status === 403 && !fs.existsSync(rtf), 'Cammie cannot switch it on');
+      ok((await call('reviewteam', { w: 'peak', on: 'yes' })).status === 400 && (await call('reviewteam', { w: 'demo', on: true })).status === 404, 'only true or false, and only where a team is named');
+      /* a second code on the same app (Claude Check's, 9 Dec) is not Matthew's own login; a session from before the second code was his */
+      { const ch = path.join(R, 'outbox-data', 'code.hash'), h0 = fs.readFileSync(ch, 'utf8');
+        const h2 = spawnSync('php', ['-r', 'echo password_hash("CLAUDECHECK12", PASSWORD_DEFAULT);']).stdout.toString(); fs.writeFileSync(ch, h0.trim() + '\n' + h2 + '\n');
+        const sc = await fetch('http://127.0.0.1:' + PORT + '/outbox-092b0f/api.php?action=signin', { method: 'POST', headers: { 'X-OB': '1' }, body: JSON.stringify({ code: 'CLAUDECHECK12' }) }), cj = (sc.headers.get('set-cookie') || '').split(';')[0];
+        const ccs = (await call('state', null, { w: 'peak' }, cj)).j;
+        ok(cj.startsWith('outbox=') && ccs.me.super && ccs.review.mayFlip === false && (await call('reviewteam', { w: 'peak', on: true }, {}, cj)).status === 403 && !fs.existsSync(rtf), 'the second code (Claude Check) signs in, sees the comparison, but cannot flip the switch');
+        const sf = path.join(R, 'outbox-data', 'sessions.json'), S = JSON.parse(fs.readFileSync(sf, 'utf8')), hk = k => crypto.createHash('sha256').update(k).digest('hex');
+        S[hk('oldsession1')] = { at: Math.floor(Date.UTC(2026, 10, 20) / 1000), last: now() }; S[hk('newsession1')] = { at: Math.floor(Date.UTC(2026, 11, 9, 12) / 1000), last: now() }; fs.writeFileSync(sf, JSON.stringify(S));
+        ok((await call('state', null, { w: 'peak' }, 'outbox=oldsession1')).j.review.mayFlip === true && (await call('state', null, { w: 'peak' }, 'outbox=newsession1')).j.review.mayFlip === false, 'a session without a code line: Matthew\'s if it began before the second code (9 Dec), else not');
+        fs.writeFileSync(ch, h0); }
+      /* an email ready for approval: Matthew gives payment-failed clean words (v2) and sends it for approval */
+      const pf = ms.automations.find(a => a.id === 'payment-failed'), v1 = pf.steps[0].versions[0];
+      let r = await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Your Peak payment didn’t go through', pre: 'A quick fix at the front desk or online.', blocks: [{ t: 'text', h: true, v: 'Your payment didn’t go through' }, { t: 'text', v: 'Hi {first_name},\n\nPlease update your card in CourtReserve, or call (719) 377-4725.' }] });
+      ok(r.j.ok && r.j.v === v1.v + 1, 'Matthew saves clean words for the payment email (v' + r.j.v + ')');
+      await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Shadow' }); r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Awaiting approval' }); ok(r.j.ok, 'and sends it for approval');
+      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 });
+      ok(r.j.ok && r.j.name === 'Your payment didn\'t go through: ' + pf.steps[0].label && r.j.old.v === v1.v && r.j.new.v === v1.v + 1 && r.j.approvedV === null && r.j.versions.length === 2, 'the comparison: the email\'s name (automation: email), old = the first version, new = the current one');
+      ok(/DRAFT PLACEHOLDER/.test(r.j.old.html) && /CourtReserve/.test(r.j.new.html) && r.j.new.subject === 'Your Peak payment didn’t go through' && r.j.new.pre === 'A quick fix at the front desk or online.' && /Unsubscribe|unsubscribe/.test(r.j.new.html), 'both built as Outbox would send them (footer included), with subject and preview text');
+      ok(!/o\.php|r\.php\?/.test(r.j.old.html + r.j.new.html) && !fs.existsSync(path.join(DATA, 'ws', 'peak', 'track', 'sends.jsonl')), 'nothing tracked or recorded by the comparison');
+      const r2 = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0, o: v1.v + 1, n: v1.v }); ok(r2.j.old.v === v1.v + 1 && r2.j.new.v === v1.v, 'either side can show any version');
+      ok((await call('compare', null, { w: 'peak', a: 'patch-01-not-connected', s: 0 })).status === 409 && (await call('compare', null, { w: 'peak', a: 'payment-failed', s: 9 })).status === 404, 'a text, or an email that is not there: refused');
+      ok((await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved', s: 0 }, {}, cc)).status === 403, 'switch off: Cammie cannot approve');
+      /* Matthew switches it on (his own login) */
+      r = await call('reviewteam', { w: 'peak', on: true }); const rt = JSON.parse(fs.readFileSync(rtf, 'utf8'));
+      ok(r.j.ok && rt.on === true && rt.by === 'Matthew Sharpe' && (fs.statSync(rtf).mode & 0o777) === 0o600, 'Matthew switches it on: review-team.json {on, by, at}, 0600');
+      cs = (await call('state', null, { w: 'peak' }, cc)).j;
+      ok(cs.review.ok === true && cs.me.can.approve === true && cs.me.can.edit === true && cs.me.can.settings === false && cs.me.can.sendswitch === false && !('team' in cs.review), 'on: Cammie has the comparison, approve and edit; never settings or the send switch');
+      const nc = (await hand(tok({ level: 'full', role: undefined, name: 'Nneka Test' }))).cookie, nn = (await call('state', null, { w: 'peak' }, nc)).j; ok(nn.review.ok === false && nn.me.can.approve === false, 'on: someone else with full (Nneka Test) still has neither');
+      ok((await call('compare', null, { w: 'demo', a: 'welcome', s: 0 }, cc)).status === 404, 'on: Peak only (any other workspace is 404)');
+      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); ok(r.j.ok && r.j.can.approve && r.j.can.edit && r.j.can.comment && r.j.blockers.length === 0, 'Cammie opens the comparison');
+      r = await call('comment', { w: 'peak', a: 'payment-failed', s: 0, text: 'Looks good. Can we add the front desk hours?' }, {}, cc);
+      let pa = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'payment-failed');
+      ok(r.j.ok && pa.thread.slice(-1)[0].by === 'Cammie' && pa.thread.slice(-1)[0].s === 0 && pa.thread.slice(-1)[0].step === pf.steps[0].label, 'Cammie leaves a note on that email (kept with the email\'s name)');
+      r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Shadow', s: 0 }, {}, cc); ok(r.status === 400, 'Decline needs a note');
+      r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Shadow', s: 0, note: 'Add the front desk hours, please.' }, {}, cc);
+      pa = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'payment-failed');
+      ok(r.j.ok && pa.state === 'Shadow' && pa.thread.slice(-1)[0].text === 'Add the front desk hours, please.' && pa.thread.slice(-1)[0].step === pf.steps[0].label && /asked for changes/.test(pa.hist.slice(-1)[0].what) && pa.hist.slice(-1)[0].by === 'Cammie', 'Cammie declines with a note: back to Shadow, the note on the thread');
+      r = await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Your Peak payment didn’t go through', pre: 'A quick fix at the front desk or online.', blocks: [{ t: 'text', h: true, v: 'Your payment didn’t go through' }, { t: 'text', v: 'Hi {first_name},\n\nPlease update your card in CourtReserve, or call (719) 377-4725. The front desk is open 6 am to 10 pm.' }] }, {}, cc);
+      ok(r.j.ok && r.j.v === v1.v + 2, 'Cammie changes the email: a new version (v' + r.j.v + ')');
+      r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Awaiting approval' }, {}, cc); ok(r.j.ok, 'and sends it for approval');
+      r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved', s: 0 }, {}, cc);
+      pa = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'payment-failed');
+      const pw = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'workspace.json'), 'utf8'));
+      ok(r.j.ok && pa.state === 'Approved' && pa.approved.by === 'Cammie' && pa.approved.versions[0].v === v1.v + 2, 'Cammie approves it (version ' + (v1.v + 2) + ' recorded)');
+      ok(pw.sending.on === false && pa.state !== 'Live' && (await call('state', null, { w: 'peak' })).j.sending.inBuild === false && (await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Live' }, {}, cc)).status === 409, 'approving turns nothing on: sending stays off, Live is refused, the build sends nothing');
+      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); ok(r.j.approvedV === v1.v + 2 && r.j.old.v === v1.v + 2 && r.j.new.v === v1.v + 2 && r.j.versions.find(x => x.v === v1.v + 2).tag === 'last approved', 'after approval, old defaults to the approved version');
+      await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Your Peak payment didn’t go through (2)', pre: 'x', blocks: [{ t: 'text', v: 'Hi {first_name}, please update your card.' }] });
+      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); pa = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'payment-failed');
+      ok(pa.state === 'Shadow' && r.j.old.v === v1.v + 2 && r.j.new.v === v1.v + 3, 'a change after approval: back to Shadow, compared with the approved version');
+      ok((await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Awaiting approval' }, {}, cc)).j.ok && (await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved' })).status === 403, 'Matthew cannot approve on Peak while "Owner may approve" is off (the workspace\'s own rule, unchanged)');
+      /* blockers: a [FILL ...] placeholder blocks Cammie's approval and says why */
+      await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Shadow', note: 'test' }, {}, cc);
+      await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Payment', pre: '', blocks: [{ t: 'text', v: 'Hi {first_name}, [FILL: the hours]' }] }, {}, cc);
+      r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); ok(r.j.blockers.length >= 1 && r.j.mine.some(b => /bracket/.test(b)), 'the comparison lists what blocks approval, this email\'s own marked');
+      ok((await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Awaiting approval' }, {}, cc)).status === 409, 'and approval stays blocked');
+      /* switched off again: back to nothing */
+      r = await call('reviewteam', { w: 'peak', on: false }); cs = (await call('state', null, { w: 'peak' }, cc)).j;
+      ok(r.j.ok && cs.review.ok === false && cs.me.can.approve === false && (await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc)).status === 403, 'switched off again: Cammie has neither the comparison nor approve');
+      fs.writeFileSync(rtf, '{not json'); ok((await call('state', null, { w: 'peak' }, cc)).j.review.ok === false, 'an unreadable switch file is OFF');
+      fs.rmSync(rtf); }
     { const sf = path.join(DATA, 'sessions.json'), S = JSON.parse(fs.readFileSync(sf, 'utf8')); for (const k of Object.keys(S)) if (S[k].handoff) S[k].at = now() - 13 * 3600; fs.writeFileSync(sf, JSON.stringify(S));
       ok((await call('state', null, { w: 'peak' }, hc)).status === 401, 'a handoff session ends 12 hours after the tap'); }
     fs.rmSync(path.join(R, 'peak-handoff', 'handoff.key')); ok((await hand(tok())).status === 403, 'no key on the server: no handoff works');
@@ -713,6 +788,22 @@ try {
     await ev('location.hash="#/bedit/' + BID + '"'); ok(await until('!!document.querySelector("#pv iframe") && document.querySelector("#pv iframe").srcdoc.includes("1730 Briargate")', 8000), 'the newsletter opens in the block editor with the real preview'); await shot('desktop-newsletter-editor');
     await ev('location.hash="#/status"'); ok(await until('!!document.querySelector("table.stat") && /Nothing has been sent/.test(document.querySelector("#view").textContent)', 8000), 'Status: the shadow day by day, "Nothing has been sent"');
     ok(await ev('/Still needed/.test(document.querySelector("#view").textContent) && /Never emailed/.test(document.querySelector("#view").textContent)'), 'Status: the do-not-contact list and what is still needed'); await shot('desktop-status');
+    /* 10 Dec 2026 (peak-email-approve): Approvals by email name, and old and new side by side */
+    await ev('location.hash="#/approvals"'); ok(await until('[...document.querySelectorAll(".emrow b")].some(b => /^Your payment didn.t go through: /.test(b.textContent))'), 'Approvals lists each email by name (automation: email)');
+    ok(await ev('/Only you see this view/.test(document.querySelector("#view").textContent) && /Cammie/.test(document.querySelector("#view").textContent)'), 'Approvals tells Matthew Cammie does not see it yet'); await shot('desktop-approvals-by-email');
+    await ev('[...document.querySelectorAll(".emrow")].find(a => a.getAttribute("href").endsWith("/payment-failed/0")).click()');
+    ok(await until('location.hash==="#/approvals/payment-failed/0" && document.querySelectorAll(".cmpg iframe").length===2 && [...document.querySelectorAll(".cmpg iframe")].every(f => /1730 Briargate/.test(f.srcdoc))', 10000), 'clicking it opens old and new side by side, both built as sent');
+    ok(await ev('getComputedStyle(document.querySelector(".cmpp.old")).display!=="none" && getComputedStyle(document.querySelector(".cmpp.new")).display!=="none" && document.querySelector(".cmpp.old").getBoundingClientRect().top===document.querySelector(".cmpp.new").getBoundingClientRect().top'), 'desktop: both side by side');
+    ok(await ev('/Subject/.test(document.querySelector(".cmpp.old .ih").textContent) && /Preview text/.test(document.querySelector(".cmpp.new .ih").textContent) && document.querySelectorAll("[data-pick]").length===2'), 'subject and preview text above each, a version picker on each side');
+    ok(await ev('!!document.querySelector(".cmpf .blockmsg li.minebl") && !document.querySelector("#cmpok") && !!document.querySelector("a[href=\'#/edit/payment-failed/0/cmp\']") && !!document.querySelector("#cmpnote")'), 'its blockers (this email\'s marked), Edit and Notes; no Approve while it is not waiting');
+    ok(await ev('document.documentElement.scrollWidth<=1440'), 'no sideways scroll'); await sleep(500); await shot('desktop-compare');
+    await ev('document.querySelector("[data-cv=phone]").click()'); ok(await until('[...document.querySelectorAll(".cmpg .inbox")].every(x => x.classList.contains("phone"))'), 'Phone width for both');
+    await ev('(()=>{const s=document.querySelector("[data-pick=old]");s.value=s.options[s.options.length-2].value;s.dispatchEvent(new Event("change"))})()'); ok(await until('/v\\d+/.test(document.querySelector(".cmptabs [data-ct=old]").textContent) && document.querySelector(".cmptabs [data-ct=old]").textContent!=="Old · v1"', 8000), 'picking another old version redraws');
+    await ev('document.querySelector("[data-cv=desktop]").click()');
+    await size(390, 844, true); await sleep(300); ok(await ev('getComputedStyle(document.querySelector(".cmptabs")).display!=="none" && getComputedStyle(document.querySelector(".cmpp.new")).display!=="none" && getComputedStyle(document.querySelector(".cmpp.old")).display==="none"'), 'phone: Old / New tabs, one at a time');
+    await ev('document.querySelector("[data-ct=old]").click()'); ok(await ev('getComputedStyle(document.querySelector(".cmpp.old")).display!=="none" && getComputedStyle(document.querySelector(".cmpp.new")).display==="none"'), 'phone: the Old tab'); await shot('phone-compare');
+    await size(1440, 950); await ev('location.hash="#/edit/payment-failed/0/cmp"'); ok(await until('/Back to the side-by-side/.test(document.querySelector("#view").textContent) && !!document.querySelector("#pv iframe")', 8000), 'Edit opens the editor with a way back to the comparison');
+    await ev('location.hash="#/settings"'); ok(await until('/Approvals for Cammie/.test(document.querySelector("#view").textContent) && document.querySelector("#s-rt").getAttribute("aria-checked")==="false"'), 'Settings: Matthew\'s switch for Cammie, Off');
     await size(390, 844, true); await ev('location.hash="#/automations"'); await sleep(600); ok(await ev('document.documentElement.scrollWidth<=400'), 'phone: no sideways scroll'); await shot('phone-list');
     ok(errs.length === 0, 'no script errors: ' + errs.slice(0, 3).join(' | '));
     ok(!reqs.some(u => !u.startsWith('http://127.0.0.1:' + PORT) && !u.startsWith('data:') && !u.startsWith('about:')), 'the page asks nothing of any other server: ' + reqs.filter(u => !u.startsWith('http://127.0.0.1')).slice(0, 3).join(' '));

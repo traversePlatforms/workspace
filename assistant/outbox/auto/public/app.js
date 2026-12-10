@@ -1,7 +1,7 @@
 /* Outbox automations (29 Nov 2026): the screens of the approved mock (v2, 24 Nov), wired to api.php. Matthew's own retention product:
    one workspace per client, each with its own brand kit, automations, rules, suppression list and people. NOTHING SENDS: automations run in
    shadow (who they would email), Live is not reachable, and the sending switch is Matthew's alone and refuses until a sender is ready.
-   Routes: #/automations[/<id>[/flow|/rules|/stats]], #/edit/<id>/<step>, #/approvals, #/results[/<day>], #/settings,
+   Routes: #/automations[/<id>[/flow|/rules|/stats]], #/edit/<id>/<step>[/cmp], #/approvals[/<id>/<step>] (the side-by-side, 10 Dec 2026), #/results[/<day>], #/settings,
    #/blasts[/<id>], #/bedit/<id> (newsletters, 1 Dec 2026: approved stays approved, nothing sends), #/status (the shadow, day by day) */
 'use strict';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
@@ -96,7 +96,7 @@ function route() {
   if (r === 'edit') return drawEditor(h[1], +h[2] || 0);
   if (r === 'bedit') return drawEditor(h[1], 0, true);
   drClose(true); window.scrollTo(0, 0);
-  if (r === 'approvals') return drawApprovals();
+  if (r === 'approvals') return h[1] && V.review && V.review.ok ? drawCompare(h[1], +h[2] || 0) : drawApprovals();
   if (r === 'results') return drawResults(h[1]);
   if (r === 'settings') return drawSettings();
   if (r === 'blasts') return h[1] ? drawBlast(h[1]) : drawBlasts();
@@ -375,7 +375,9 @@ function drawEditor(aid, si, isB) {
   const svc = !!(st.service || a.purpose === 'service');
   const ro = can('edit') ? '' : ' disabled', s = E.s;
   const chips = '<div class="chips" aria-label="Insert a merge field">' + Object.keys(V.merge).map(k => '<button type="button" class="chip" data-mf="' + k + '"' + ro + '>{' + k + '}</button>').join('') + '</div>';
-  let h = '<p class="crumb">' + (isB ? '<a href="#/blasts">Newsletters</a> › <a href="#/blasts/' + esc(a.id) + '">' + esc(a.name) + '</a>' : '<a href="#/automations">Automations</a> › <a href="#/automations/' + esc(a.id) + '">' + esc(a.name) + '</a>') + ' › ' + esc(st.label) + '</p>'
+  const fromCmp = !isB && /\/cmp$/.test(location.hash) && V.review && V.review.ok;
+  let h = '<p class="crumb">' + (isB ? '<a href="#/blasts">Newsletters</a> › <a href="#/blasts/' + esc(a.id) + '">' + esc(a.name) + '</a>' : fromCmp ? '<a href="#/approvals">Approvals</a> › <a href="#/approvals/' + esc(a.id) + '/' + si + '">' + esc(a.name + ': ' + st.label) + '</a> › Edit' : '<a href="#/automations">Automations</a> › <a href="#/automations/' + esc(a.id) + '">' + esc(a.name) + '</a>') + (fromCmp ? '' : ' › ' + esc(st.label)) + '</p>'
+    + (fromCmp ? '<p class="wk cmpback">' + (can('edit') ? 'Saving makes a new version of this email' + (['Awaiting approval', 'Approved'].includes(a.state) ? ' and sends the automation back to Shadow: it needs approving again' : '') + '. ' : '') + '<a href="#/approvals/' + esc(a.id) + '/' + si + '">Back to the side-by-side</a></p>' : '')
     + '<div class="edtop"><h1>' + esc(isB ? a.name : st.label) + '</h1>' + pill(statusOf(a)) + '<span class="soft tiny">' + (isB ? nf(a.b.reach.count) + ' would get it' : esc(whenText(st.when))) + (st.service ? ' · service email' : '') + ' · version ' + v.v + '</span>'
     + '<div class="r"><label class="pa">Preview as <select id="pas">' + SAMPLES().map(p => '<option value="' + esc(p.id) + '"' + (p.id === who.id ? ' selected' : '') + '>' + esc(p.label || p.first_name) + '</option>').join('') + '</select></label>'
     + '<button class="btn" disabled title="Nothing sends in this build">Test send</button>' + (can('edit') ? '<button class="btn pri" id="save">Save</button>' : '') + '</div></div>'
@@ -441,7 +443,7 @@ function drawEditor(aid, si, isB) {
     const SS = isB ? STB : ST, i = SS.indexOf(a.state), K = checks(s);
     const step = '<div class="flowp" aria-label="Approval steps">' + SS.map((x, j) => (j ? '<b class="' + (j <= i ? 'done' : '') + '"></b>' : '') + '<span class="' + (j < i ? 'done' : j === i ? 'cur' : '') + '"' + (x === 'Live' || x === 'Sent' ? ' title="Needs a sender: not in this build"' : '') + '><i>' + (j < i ? '✓' : j + 1) + '</i>' + x + '</span>').join('') + '</div>';
     const ap = a.approved ? 'Last approved by ' + esc(a.approved.by) + ', ' + esc(when(a.approved.at)) + '.' : 'Not approved yet.';
-    $('#appr').innerHTML = '<div class="hd"><h2>Approval</h2><span class="r"><a class="tiny" href="' + (isB ? '#/blasts/' + esc(a.id) : '#/approvals') + '">History and comments</a></span></div><div class="bd">' + step + '<p class="soft tiny" style="margin-bottom:12px">' + ap + (isB ? ' Sending is off in this build: an approved newsletter stays approved and nothing goes out.' : ' Live needs a sender, and this build has none.') + '</p><div class="btnrow">' + (isB ? bButtons(a.b) : stateButtons(a)) + '</div>'
+    $('#appr').innerHTML = '<div class="hd"><h2>Approval</h2><span class="r"><a class="tiny" href="' + (isB ? '#/blasts/' + esc(a.id) : V.review && V.review.ok && st.ch !== 'sms' ? '#/approvals/' + esc(a.id) + '/' + si : '#/approvals') + '">' + (!isB && V.review && V.review.ok && st.ch !== 'sms' ? 'Old and new side by side' : 'History and comments') + '</a></span></div><div class="bd">' + step + '<p class="soft tiny" style="margin-bottom:12px">' + ap + (isB ? ' Sending is off in this build: an approved newsletter stays approved and nothing goes out.' : ' Live needs a sender, and this build has none.') + '</p><div class="btnrow">' + (isB ? bButtons(a.b) : stateButtons(a)) + '</div>'
       + (K.C.some(c => c.block && !c.ok) ? '<p class="blockmsg">Approval stays blocked until every [bracket] is filled and the workspace has a postal address.</p>' : '') + '<p class="mailnote">' + I.lock + '<span>The approver gets no email in this build: Approvals shows what waits.</span></p></div>';
     if (isB) wireB(a.b, () => drawEditor(a.id, si, true)); else wireState(a, () => drawEditor(a.id, si));
   };
@@ -497,6 +499,7 @@ function diffHTML(a, k) {
   return h + '</div>';
 }
 function drawApprovals() {
+  if (V.review && V.review.ok) return drawApprovals2();
   const W = V.automations.filter(a => a.state === 'Awaiting approval'), R = V.automations.filter(a => a.state === 'Approved');
   const item = a => '<article class="aitem"><div class="ah"><div><h3>' + esc(a.name) + ' ' + pill(a.state) + '</h3><p class="meta">Sent for approval by <b>' + esc((a.sentForApproval || {}).by || '') + '</b>, ' + esc(when((a.sentForApproval || {}).at)) + ' · ' + a.steps.length + ' email' + (a.steps.length > 1 ? 's' : '') + ' · would match ' + nf(a.week.people) + ' this week</p></div><a class="btn" href="#/automations/' + esc(a.id) + '">Open</a></div>'
     + '<div class="ab"><div>' + a.steps.map((s, k) => '<h4>' + esc(s.label) + ': ' + esc(cur(s).subject) + ' <a class="tiny" href="#/edit/' + esc(a.id) + '/' + k + '">Open in the editor</a></h4>' + diffHTML(a, k)).join('')
@@ -517,6 +520,90 @@ function drawApprovals() {
 }
 
 /* ---------- 5. Results: the shadow readout */
+/* ---------- 4b. Approvals by email, and old and new side by side (10 Dec 2026, peak-email-approve; Matthew: "In the approval sectin for the
+   patch retention show the name of the email. And when it gets clicked have a side by side comparison with the old version against the
+   new version. allow Cammie to approve or decline and then allow her to make notes and changes to the email"). Matthew always; the
+   client's team (Cammie on Peak) only while Matthew's switch in Settings is on (api.php reviewteam; off by default). Approving never
+   turns sending on: nothing sends in this build. */
+const apV = (a, k) => a.approved && a.approved.versions && a.approved.versions[k] ? a.approved.versions[k].v : null;
+const emailName = (a, s) => a.name + ': ' + s.label;
+/** the emails of an automation worth a look: every email of one waiting for approval; otherwise those whose words changed since the last approval (or, never approved, since the first version) */
+function changedEmails(a, all) {
+  return a.steps.map((s, k) => ({s, k})).filter(({s, k}) => s.ch !== 'sms' && !s.unwired && s.versions.length && (all || (apV(a, k) !== null ? apV(a, k) !== cur(s).v : s.versions.length > 1)));
+}
+function emRow(a, s, k) {
+  const ap = apV(a, k), from = ap !== null ? ap : s.versions[0].v, now = cur(s).v, patch = a.origin && a.origin.src === 'patch';
+  const what = from === now ? 'v' + now + (ap !== null ? ', as approved' : ', the only version') : (ap !== null ? 'approved v' + ap : patch ? 'Patch\'s words v' + from : 'first version v' + from) + ' → now v' + now;
+  return '<a class="emrow" href="#/approvals/' + esc(a.id) + '/' + k + '"><span class="emn"><b>' + esc(emailName(a, s)) + '</b><small>' + esc(cur(s).subject) + '</small></span><span class="emv">' + esc(what) + '</span><span class="emgo">Compare ›</span></a>';
+}
+function drawApprovals2() {
+  const W = V.automations.filter(a => a.state === 'Awaiting approval'), R = V.automations.filter(a => a.state === 'Approved');
+  const C = V.automations.filter(a => a.state !== 'Awaiting approval' && a.state !== 'Draft').map(a => ({a, E: changedEmails(a)})).filter(x => x.E.length);
+  const nW = W.reduce((n, a) => n + changedEmails(a, true).length, 0), nC = C.reduce((n, x) => n + x.E.length, 0);
+  const card = (a, E, meta) => '<article class="aitem"><div class="ah"><div><h3>' + esc(a.name) + ' ' + pill(statusOf(a)) + '</h3><p class="meta">' + meta + '</p></div><a class="btn sm" href="#/automations/' + esc(a.id) + '">Open the automation</a></div>'
+    + '<div class="emlist">' + E.map(({s, k}) => emRow(a, s, k)).join('') + '</div>' + (a.blockers.length && a.state === 'Awaiting approval' ? '<p class="blockmsg" style="margin:0 16px 12px">Approve is blocked: ' + esc(a.blockers.join(' ')) + '</p>' : '') + '</article>';
+  let h = '<div class="ph"><h1>Approvals</h1><span class="soft">' + nW + ' email' + (nW === 1 ? '' : 's') + ' waiting</span></div>'
+    + '<p class="intro">Each email by name. Open one to see the old words and the new side by side, exactly as Outbox would send them, then approve, decline with a note, or change it. ' + (can('approve') ? 'You can approve here.' : V.ws.ownerMayApprove ? 'Here the owner may approve.' : 'Here only the client\'s approver approves' + (V.me.super ? ' ("Owner may approve" is off in Settings)' : '') + '.') + ' <b>Approving never turns sending on: nothing sends in this build.</b></p>'
+    + (V.review.team ? '<p class="wk">' + (V.review.on ? '<b>' + esc(V.review.team.join(', ')) + '</b> can see this and approve (your switch in <a href="#/settings">Settings</a> is on).' : 'Only you see this view. <b>' + esc(V.review.team.join(', ')) + '</b> still gets the old Approvals page and cannot approve until you switch it on in <a href="#/settings">Settings</a>.') + '</p>' : '')
+    + '<section class="sec"><h2>Waiting for approval</h2>' + (W.length ? W.map(a => card(a, changedEmails(a, true), 'Sent for approval by <b>' + esc((a.sentForApproval || {}).by || '') + '</b>, ' + esc(when((a.sentForApproval || {}).at)) + ' · approving it approves its ' + changedEmails(a, true).length + ' email' + (changedEmails(a, true).length === 1 ? '' : 's') + ' together')).join('') : '<p class="soft">No automation is waiting for approval.</p>') + '</section>'
+    + '<section class="sec"><h2>Changed since the last approval <span class="soft" style="font-weight:400;font-size:13px">' + nC + ' email' + (nC === 1 ? '' : 's') + '</span></h2><p class="soft tiny" style="margin-bottom:10px">Not sent for approval yet. Never approved: compared with ' + (V.ws.patchList ? 'Patch\'s words or ' : '') + 'the first version.</p>'
+    + (C.length ? C.map(x => card(x.a, x.E, x.a.approved ? 'Approved by <b>' + esc(x.a.approved.by) + '</b>, ' + esc(when(x.a.approved.at)) + '; changed since' : 'Not approved yet')).join('') : '<p class="soft">Nothing changed.</p>') + '</section>'
+    + ((V.blasts || []).some(b => b.state === 'Awaiting approval') ? '<section class="sec"><h2>Newsletters waiting</h2>' + V.blasts.filter(b => b.state === 'Awaiting approval').map(b => '<article class="aitem"><div class="ah"><div><h3>' + esc(b.name) + ' ' + pill(b.state) + '</h3><p class="meta">' + esc(cur(b).subject) + ' · ' + nf(b.reach.count) + ' would get it</p></div><a class="btn" href="#/blasts/' + esc(b.id) + '">Open</a></div></article>').join('') + '</section>' : '')
+    + '<section class="sec"><h2>Approved</h2>' + (R.length ? R.map(a => '<article class="aitem"><div class="ah"><div><h3>' + esc(a.name) + ' ' + pill(a.state) + '</h3><p class="meta">Approved by <b>' + esc(a.approved.by) + '</b>, ' + esc(when(a.approved.at)) + '. Waiting for a sender.</p></div><a class="btn" href="#/automations/' + esc(a.id) + '">Open</a></div></article>').join('') : '<p class="soft">None.</p>') + '</section>';
+  $('#view').innerHTML = h;
+}
+const CMP = {o: 0, n: 0, view: window.matchMedia && matchMedia('(max-width:900px)').matches ? 'phone' : 'desktop', tab: 'new', key: ''};
+async function drawCompare(aid, si) {
+  const a = byId(aid), s = a && a.steps[si];
+  if (!s || s.ch === 'sms') { $('#view').innerHTML = '<p>That email is not here. <a href="#/approvals">Back to Approvals</a></p>'; return }
+  const key = aid + '/' + si, myHash = location.hash; if (CMP.key !== key) { CMP.key = key; CMP.o = 0; CMP.n = 0; CMP.tab = 'new' }
+  $('#view').innerHTML = '<p class="crumb"><a href="#/approvals">Approvals</a> › ' + esc(emailName(a, s)) + '</p><p class="soft">Building both versions…</p>';
+  let r; try { r = await api('compare', null, {w: WS, a: aid, s: si, o: CMP.o || '', n: CMP.n || ''}) } catch (e) { $('#view').innerHTML = '<p class="crumb"><a href="#/approvals">Approvals</a></p><p>' + esc(e.message) + '</p>'; return }
+  if (location.hash !== myHash) return;
+  CMP.o = r.old.v; CMP.n = r.new.v;
+  const vopt = sel => r.versions.map(x => '<option value="' + x.v + '"' + (x.v === sel ? ' selected' : '') + '>v' + x.v + (x.tag ? ' · ' + esc(x.tag) : '') + ' · ' + esc(when(x.at)) + '</option>').join('');
+  const others = a.steps.map((x, k) => ({x, k})).filter(({x, k}) => k !== si && x.ch !== 'sms' && !x.unwired);
+  const waiting = a.state === 'Awaiting approval', mine = r.mine.length ? r.mine : [];
+  const pane = (w, side) => '<section class="cmpp ' + side + (CMP.tab === side ? ' on' : '') + '" data-side="' + side + '"><div class="cmph"><span class="cmpl">' + (side === 'old' ? 'Old' : 'New') + '</span>'
+    + '<label class="cmpv">Version <select data-pick="' + side + '" aria-label="' + (side === 'old' ? 'Old' : 'New') + ' version">' + vopt(w.v) + '</select></label></div>'
+    + '<p class="cmpmeta">' + esc(when(w.at)) + ' · ' + esc(w.by) + ' · ' + (w.design === 'full' ? 'Full design' : 'Light') + (w.note ? ' · ' + esc(w.note) : '') + '</p>'
+    + '<div class="inbox' + (CMP.view === 'phone' ? ' phone' : '') + '"><div class="ih"><span class="cfrom"><small class="soft">From</small> ' + esc(/not-set@invalid/.test(w.from) ? w.from.replace(/<not-set@invalid>/, '(no sending address yet)') : w.from) + '</span><span class="su"><small class="soft">Subject</small> ' + esc(w.subject) + '</span>' + '<span class="pre"><small class="soft">Preview text</small> ' + (w.pre ? esc(w.pre) : '<i>(none)</i>') + '</span></div>'
+    + '<iframe class="pvf" title="' + (side === 'old' ? 'Old' : 'New') + ' version, v' + w.v + '" sandbox="allow-same-origin"></iframe></div></section>';
+  const same = r.old.v === r.new.v;
+  let h = '<p class="crumb"><a href="#/approvals">Approvals</a> › ' + esc(r.name) + '</p>'
+    + '<div class="ph"><h1>' + esc(r.name) + '</h1>' + pill(statusOf(a)) + '<div class="r"><a class="btn" href="#/automations/' + esc(a.id) + '">The automation</a>' + (r.can.edit ? '<a class="btn pri" href="#/edit/' + esc(a.id) + '/' + si + '/cmp">Edit this email</a>' : '<a class="btn" href="#/edit/' + esc(a.id) + '/' + si + '">Open in the editor</a>') + '</div></div>'
+    + '<div class="cmpbar"><span class="soft tiny">Old: ' + (r.approvedV !== null ? 'the last approved version' : r.a.src === 'patch' ? 'Patch\'s words (the first version)' : 'the first version') + ' unless you pick another. New: the current version. Shown as ' + esc(r.person || 'a sample person') + ' would get it; nothing is recorded.</span>'
+    + '<div class="seg r" role="group" aria-label="Preview size"><button type="button" data-cv="phone" aria-pressed="' + (CMP.view === 'phone') + '">' + I.phone + 'Phone</button><button type="button" data-cv="desktop" aria-pressed="' + (CMP.view === 'desktop') + '">' + I.desk + 'Desktop</button></div></div>'
+    + (same ? '<p class="wk">Both sides show version ' + r.old.v + (r.versions.length === 1 ? ': this email has only one version.' : '. Pick another version on one side.') + '</p>' : '')
+    + '<div class="cmptabs seg" role="group" aria-label="Old or new"><button type="button" data-ct="old" aria-pressed="' + (CMP.tab === 'old') + '">Old · v' + r.old.v + '</button><button type="button" data-ct="new" aria-pressed="' + (CMP.tab === 'new') + '">New · v' + r.new.v + '</button></div>'
+    + '<div class="cmpg">' + pane(r.old, 'old') + pane(r.new, 'new') + '</div>'
+    + '<div class="cmpf"><section class="panel"><div class="hd"><h2>Decision</h2><span class="r">' + pill(statusOf(a)) + '</span></div><div class="bd">'
+    + (r.blockers.length ? '<div class="blockmsg"><b>Approve is blocked</b> until these are fixed' + (a.steps.length > 1 ? ' (the whole automation; this email\'s own are marked)' : '') + ':<ul>' + r.blockers.map(b => '<li' + (mine.includes(b) ? ' class="minebl"' : '') + '>' + esc(b) + '</li>').join('') + '</ul></div>' : '')
+    + (waiting ? (r.can.approve
+        ? '<p class="soft tiny">Approving approves the automation "' + esc(a.name) + '"' + (others.length ? ' with all ' + (others.length + 1) + ' of its emails' : '') + '. It does not send anything: sending stays off.</p><div class="btnrow"><button class="btn pri" id="cmpok"' + (r.blockers.length ? ' disabled' : '') + '>Approve</button><button class="btn" id="cmpno">Decline</button></div>'
+          + '<div class="hide" id="cmpdecl"><label class="l" for="cmpdn">What should change? (needed to decline)</label><textarea id="cmpdn" rows="3" placeholder="e.g. Use our winter hours, and drop the second paragraph."></textarea><div class="btnrow" style="margin-top:6px"><button class="btn pri" id="cmpdgo">Decline with this note</button><button class="btn" id="cmpdx">Cancel</button></div><p class="soft tiny">It goes back to Shadow with your note, for changes.</p></div>'
+        : '<p class="soft tiny">Waiting for the workspace\'s approver. ' + (V.ws.ownerMayApprove ? '' : 'The owner can approve here only if "Owner may approve" is on in Settings.') + '</p>')
+      : a.state === 'Approved' ? '<p class="soft tiny">Approved by ' + esc(a.approved.by) + ', ' + esc(when(a.approved.at)) + '. Live needs a sender, and this build has none.</p>'
+      : '<p class="soft tiny">' + esc(a.state) + ': not sent for approval yet.' + (r.can.edit && a.state === 'Shadow' ? '' : '') + '</p>' + (r.can.edit && a.state === 'Shadow' ? '<div class="btnrow"><button class="btn" id="cmpsend"' + (r.blockers.length ? ' disabled title="Fix what blocks it first"' : '') + '>Send for approval</button></div>' : ''))
+    + '</div></section>'
+    + '<section class="panel"><div class="hd"><h2>Notes</h2><span class="r soft tiny">On "' + esc(a.name) + '"</span></div><div class="bd"><div class="thread">' + (a.thread.length ? [...a.thread].reverse().map(c => '<div class="cm' + (c.s === si ? ' here' : '') + '"><span class="av">' + esc(c.by.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</span><div><div class="w"><b>' + esc(c.by) + '</b>' + esc(when(c.at)) + (c.step ? ' · on ' + esc(c.step) : '') + '</div><p>' + esc(c.text) + '</p></div></div>').join('') : '<p class="soft tiny">No notes yet.</p>') + '</div>'
+    + (r.can.comment ? '<div class="reply"><textarea id="cmpnote" rows="2" placeholder="A note on this email" aria-label="Note"></textarea><div><button class="btn sm" id="cmpnb">Add note</button></div></div>' : '') + '</div></section>'
+    + '<section class="panel"><div class="hd"><h2>This automation</h2></div><div class="bd">' + (others.length ? '<p class="soft tiny" style="margin-bottom:6px">Its other emails:</p><div class="emlist sm">' + others.map(({x, k}) => emRow(a, x, k)).join('') + '</div>' : '<p class="soft tiny">This is its only email.</p>')
+    + '<h4 style="margin:12px 0 6px;font-size:12.5px">History</h4><ul class="hist">' + [...a.hist].reverse().slice(0, 8).map(x => '<li class="' + (x.ap ? 'ap' : '') + '"><span><b>' + esc(x.by) + '</b> ' + esc(x.what) + ' · ' + esc(when(x.at)) + '</span></li>').join('') + '</ul></div></section></div>';
+  $('#view').innerHTML = h;
+  for (const [side, w] of [['old', r.old], ['new', r.new]]) { const f = $('.cmpp.' + side + ' iframe'); f.srcdoc = w.html; f.onload = () => { try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 24) + 'px' } catch (e) {} } }
+  const again = () => drawCompare(aid, si);
+  $$('[data-pick]').forEach(x => x.onchange = () => { CMP[x.dataset.pick === 'old' ? 'o' : 'n'] = +x.value; again() });
+  $$('[data-cv]').forEach(b => b.onclick = () => { if (CMP.view === b.dataset.cv) return; CMP.view = b.dataset.cv; again() });   /* drawn again: each frame then sizes itself to its email at the new width */
+  $$('[data-ct]').forEach(b => b.onclick = () => { CMP.tab = b.dataset.ct; $$('[data-ct]').forEach(x => x.setAttribute('aria-pressed', x === b)); $$('.cmpp').forEach(p => p.classList.toggle('on', p.dataset.side === CMP.tab)); const f = $('.cmpp.on iframe'); try { f.style.height = (f.contentDocument.documentElement.scrollHeight + 10) + 'px' } catch (e) {} });
+  const go = async (to, note, msg) => { try { await post('state-to', {a: a.id, to, note, s: si}); await load(true); toast(msg); again() } catch (e) { fail(e) } };
+  if ($('#cmpok')) $('#cmpok').onclick = () => { if (confirm('Approve "' + a.name + '"' + (others.length ? ' (all ' + (others.length + 1) + ' emails)' : '') + '?\n\nApproving does not send anything: sending stays off.')) go('Approved', '', 'Approved. Nothing sends: sending stays off.') };
+  if ($('#cmpno')) $('#cmpno').onclick = () => { $('#cmpdecl').classList.remove('hide'); $('#cmpdn').focus() };
+  if ($('#cmpdx')) $('#cmpdx').onclick = () => $('#cmpdecl').classList.add('hide');
+  if ($('#cmpdgo')) $('#cmpdgo').onclick = () => { const t = $('#cmpdn').value.trim(); if (!t) { $('#cmpdn').focus(); toast('Say what should change first.'); return } go('Shadow', t, 'Declined: back to Shadow with your note.') };
+  if ($('#cmpsend')) $('#cmpsend').onclick = () => go('Awaiting approval', '', 'Sent for approval. (No email goes to the approver in this build.)');
+  if ($('#cmpnb')) $('#cmpnb').onclick = async () => { const t = $('#cmpnote').value.trim(); if (!t) { $('#cmpnote').focus(); return } try { await post('comment', {a: a.id, s: si, text: t}); await load(true); toast('Note added.'); again() } catch (e) { fail(e) } };
+}
 async function drawResults(day) {
   day = day || V.today;
   const days = [...new Set([V.today].concat(V.days))].sort().reverse();
@@ -686,6 +773,10 @@ function drawSettings() {
     + (can('edit') ? '<textarea id="sup" rows="3" placeholder="Paste addresses to add, any separator" style="margin-top:8px"></textarea><div class="btnrow" style="margin-top:6px"><input id="supw" placeholder="Why (e.g. unsubscribed in the old system)"><button class="btn sm" id="supb">Add</button></div>' : '') + '</div></section>'
     + '<section class="panel"><div class="hd"><h2>People and roles</h2></div><div class="bd"><dl class="kvs"><dt>Matthew Sharpe</dt><dd>Owner of every workspace; the only one who can switch sending on</dd>'
     + V.users.map(u => '<dt>' + esc(u.name) + '</dt><dd>' + esc(u.role) + '</dd>').join('') + '</dl><p class="hint">Roles: owner (everything here), editor (words and rules), approver (approves and pauses), viewer (reads). People are added on the server, and their codes are never shown here.</p></div></section>'
+    + (V.review && V.review.team ? '<section class="panel"><div class="hd"><h2>Approvals for ' + esc(V.review.team.join(', ')) + '</h2><span class="r"><b>' + (V.review.on ? 'On' : 'Off') + '</b></span></div><div class="bd">'
+      + '<p class="soft" style="font-size:13px;margin-bottom:8px">Off (the default): only you see the side-by-side Approvals; ' + esc(V.review.team.join(', ')) + ' gets the old page and cannot approve. On: ' + esc(V.review.team.join(', ')) + ' gets the side-by-side view, Approve and Decline, notes and Edit, in ' + esc(V.ws.name) + ' only. Approving never turns sending on.</p>'
+      + '<button class="sw' + (V.review.on ? ' on' : '') + (V.review.mayFlip ? '' : ' ro') + '" role="switch" aria-checked="' + V.review.on + '" id="s-rt" aria-label="Approvals for ' + esc(V.review.team.join(', ')) + '"' + (V.review.mayFlip ? '' : ' disabled') + '><span></span></button>'
+      + (V.review.by ? ' <span class="soft tiny">Last switched by ' + esc(V.review.by) + ', ' + esc(when(V.review.at)) + '</span>' : '') + (V.review.mayFlip ? '' : '<p class="hint">Only your own login changes this: sign out of Outbox and in again with your own code.</p>') + '</div></section>' : '')
     + brandKit(1).replace('panel wide', 'panel') + '<section class="panel wide"><div class="hd"><h2>Activity</h2></div><div class="bd" id="logb"><p class="soft tiny">Loading…</p></div></section></div>';
   $('#view').innerHTML = h;
   const v = id => ($(id) || {}).value;
@@ -694,6 +785,7 @@ function drawSettings() {
     try { await post('settings', {settings: {name: v('#s-name'), publicName: v('#s-pname'), address: v('#s-addr'), phone: v('#s-phone'), tz: v('#s-tz'), ownerMayApprove: $('#s-oma').checked, fallbacks: fb,
       rules: {capOn: $('#s-capon').checked, capN: +v('#s-capn'), capDays: +v('#s-capd'), serviceExempt: $('#s-svc').checked, quietFrom: +v('#s-qf'), quietTo: +v('#s-qt')},
       brand: {logo: v('#s-logo'), colors, fontHeading: v('#s-fh'), fontBody: v('#s-fb'), signoff: v('#s-sign'), tagline: v('#s-tag')}}}); await load(true); drawSettings(); toast('Saved.') } catch (e) { fail(e) } };
+  if ($('#s-rt') && V.review.mayFlip) $('#s-rt').onclick = async () => { const on = !V.review.on; if (!confirm(on ? 'Switch on Approvals for ' + V.review.team.join(', ') + '? They get the side-by-side view, Approve and Decline, notes and Edit. Nothing sends either way.' : 'Switch it off? ' + V.review.team.join(', ') + ' goes back to the old Approvals page and cannot approve.')) return; try { await post('reviewteam', {on}); await load(true); drawSettings(); toast(on ? 'On for ' + V.review.team.join(', ') + '.' : 'Off.') } catch (e) { fail(e) } };
   if ($('#s-on')) $('#s-on').onclick = async () => { try { await post('wson', {on: !W.on}); await load(true); drawSettings(); toast(W.on ? 'Switched off.' : 'Switched on: the shadow runs. Nothing sends.') } catch (e) { fail(e) } };
   if ($('#x-save')) $('#x-save').onclick = async () => { try { await post('settings', {settings: {sending: {adapter: v('#x-ad'), coldAdapter: v('#x-cad'), fromName: v('#x-fn'), fromEmail: v('#x-fe'), replyTo: v('#x-rt'), domain: v('#x-dom'), mailFrom: v('#x-mf'), region: v('#x-rg'), configurationSet: v('#x-cs'), mailbox: v('#x-mb'), coldMailbox: v('#x-cmb')}}}); await load(true); drawSettings(); toast('Saved. Nothing sends.') } catch (e) { fail(e) } };
   if ($('#x-on')) $('#x-on').onclick = async () => { try { await post('sendswitch', {on: !S.on}); await load(true); drawSettings(); toast(S.on ? 'Sending switched off.' : 'Sending switched on (this build still sends nothing).') } catch (e) { fail(e) } };

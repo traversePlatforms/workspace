@@ -47,10 +47,11 @@ if ($action === 'signin') {
     /* Matthew's own Outbox code (5 Dec 2026, Matthew: "saying outbox code doesnt work for me", typed here from the Peak home tile): it signs
        him into Outbox itself, exactly as Outbox's own sign-in does, and Automations then knows him through that (oaUser) */
     if (!$hit && strlen($code) >= 10) {
-        $oh = trim((string) @file_get_contents(obData() . '/code.hash'));
-        if ($oh !== '' && password_verify($code, $oh)) {
+        /* code.hash is one hash a line since 9 Dec 2026 (Matthew's first, then Claude Check's); the session keeps which line (obOwnLogin) */
+        $line = null; foreach (preg_split('/\R/', trim((string) @file_get_contents(obData() . '/code.hash'))) ?: [] as $li => $oh) if ($oh !== '' && password_verify($code, $oh)) { $line = $li; break; }
+        if ($line !== null) {
             $tok = bin2hex(random_bytes(24)); $ses = obJ('sessions.json', []);
-            $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now]; obW('sessions.json', $ses);
+            $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now, 'code' => $line]; obW('sessions.json', $ses);
             setcookie(obCookie(), $tok, ['expires' => $now + 365 * OB_DAY, 'path' => OB_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
             out(['ok' => true]);
         }
@@ -95,6 +96,8 @@ $autoIdx = function () use (&$A, $B): int { $i = oaAutoFind($A, (string) ($B['a'
 $hist = function (array &$a, string $what, bool $ap = false) use ($by, $now) { $a['hist'][] = ['at' => $now, 'by' => $by, 'what' => $what, 'ap' => $ap]; $a['updated'] = $now; };
 /** a change to the words or the rules of something already sent for approval goes back to Shadow and needs approving again */
 $reopen = function (array &$a, string $what) use ($hist) { if (in_array($a['state'], ['Awaiting approval', 'Approved'], true)) { $a['state'] = 'Shadow'; $a['sentForApproval'] = null; $hist($a, $what . ': back to Shadow, it needs approving again'); } else $hist($a, $what); };
+/* a note can name the email it is about (10 Dec 2026, the side-by-side Approvals): s = the email's number; its label is kept with the note */
+$onStep = function (array $a) use ($B): array { if (!isset($B['s']) || !is_numeric($B['s'])) return []; $k = (int) $B['s']; return isset($a['steps'][$k]) ? ['s' => $k, 'step' => (string) $a['steps'][$k]['label']] : []; };
 $save = function () use (&$A, $wid) { if (!oaAutosSave($wid, $A)) fail('Could not save.', 500); };
 $cleanBlocks = function ($blocks, bool $full = false): array {
     $o = [];
@@ -136,7 +139,38 @@ if ($action === 'state') {
         'library' => array_map(fn($t) => ['key' => $t['key'], 'name' => $t['name'], 'desc' => $t['desc']], oaLibrary()), 'triggers' => OA_TRIGGERS, 'exits' => OA_EXITS, 'merge' => OA_MERGE, 'states' => OA_STATES,
         'facts' => ['people' => count((array) ($F['people'] ?? [])), 'at' => (int) ($F['at'] ?? 0), 'source' => (string) ($F['source'] ?? ''), 'compare' => count((array) ($F['compare'] ?? [])), 'counts' => count((array) ($F['counts'] ?? [])), 'rosterAt' => (int) ($F['rosterAt'] ?? 0)],
         'suppressed' => ['ids' => count($S['ids']), 'emails' => count($S['emails']), 'phones' => count($S['phones']), 'smsIds' => count($S['smsIds'])], 'blasts' => $blasts, 'audWho' => OA_AUD_WHO, 'audVisit' => OA_AUD_VISIT, 'sending' => oaSendView($W, $U), 'assets' => $assets(), 'days' => array_slice($days, 0, 30),
-        'users' => array_values(array_map(fn($u) => ['name' => $u['name'], 'role' => $u['roles'][$wid]], array_filter((array) oaJ('users.json', ['users' => []])['users'], fn($u) => isset($u['roles'][$wid]))))]);
+        'users' => array_values(array_map(fn($u) => ['name' => $u['name'], 'role' => $u['roles'][$wid]], array_filter((array) oaJ('users.json', ['users' => []])['users'], fn($u) => isset($u['roles'][$wid])))),
+        /* the side-by-side Approvals (10 Dec 2026): ok = this sign-in has it; the team's switch is told to Matthew only */
+        'review' => ['ok' => oaReviewOk($U, $wid)] + (!empty($U['super']) && isset(OA_REVIEW_TEAM[$wid]) ? ['team' => OA_REVIEW_TEAM[$wid], 'on' => oaReviewTeamOn($wid), 'by' => (string) (oaReviewTeamConf($wid)['by'] ?? ''), 'at' => (int) (oaReviewTeamConf($wid)['at'] ?? 0), 'mayFlip' => obOwnLogin()] : [])]);
+}
+/* ---- the side-by-side comparison of one email (10 Dec 2026, peak-email-approve): two versions, each built exactly as Outbox would send it
+   (oaMessage, the workspace's first sample person, nothing recorded: tracking is added only at delivery), with its subject and preview
+   text. Old = the version last approved, else the first (for an email from Patch, Patch's own words); new = the current one; either can be
+   picked (o, n). Matthew always; the team (OA_REVIEW_TEAM) only while Matthew's switch is on. */
+if ($action === 'compare') {
+    if (!oaReviewOk($U, $wid)) fail('This view is not open to this sign-in yet.', 403);
+    $i = oaAutoFind($A, (string) ($_GET['a'] ?? '')); if ($i === null) fail('No such automation.', 404); $a = $A[$i];
+    $si = (int) ($_GET['s'] ?? -1); $st = $a['steps'][$si] ?? null; if (!$st) fail('No such email.', 404);
+    if (($st['ch'] ?? 'email') === 'sms') fail('That one is a text: texts wait for texting to be set up.', 409);
+    $V = array_values((array) $st['versions']); if (!$V) fail('That email has no words yet.', 409);
+    $byV = []; foreach ($V as $x) $byV[(int) $x['v']] = $x;
+    $apv = isset($a['approved']['versions'][$si]['v']) ? (int) $a['approved']['versions'][$si]['v'] : null; if ($apv !== null && !isset($byV[$apv])) $apv = null;
+    $curV = (int) oaStepCur($st)['v']; $firstV = (int) $V[0]['v'];
+    $o = (int) ($_GET['o'] ?? 0); $n = (int) ($_GET['n'] ?? 0);
+    if (!isset($byV[$o])) $o = $apv ?? $firstV; if (!isset($byV[$n])) $n = $curV;
+    $samples = (array) $W['samples']; $p = $samples[0] ?? ['id' => 'sample', 'first_name' => 'Alex', 'email' => 'alex.sample@example.com'];
+    $patch = (($a['origin']['src'] ?? '') === 'patch');
+    $tag = fn(int $v) => $v === $apv ? 'last approved' : ($v === $firstV ? ($patch ? 'Patch\'s words (the first version)' : 'the first version') : ($v === $curV ? 'current' : ''));
+    $one = function (int $v) use ($W, $a, $st, $byV, $p, $wid, $tag, $curV) {
+        $x = $byV[$v]; $m = oaMessage($W, $a, $st, $x, $p, ['class_time' => (string) ($p['class_time'] ?? ''), 'plan_name' => (string) ($p['plan_name'] ?? '')], 'a.php?w=' . rawurlencode($wid) . '&f=');
+        return ['v' => $v, 'tag' => $tag($v), 'current' => $v === $curV, 'at' => (int) ($x['at'] ?? 0), 'by' => (string) ($x['by'] ?? ''), 'note' => (string) ($x['note'] ?? ''), 'design' => ($x['design'] ?? '') === 'full' ? 'full' : 'light',
+            'subject' => $m['subject'], 'pre' => $m['pre'], 'html' => $m['html'], 'text' => $m['text'], 'from' => (string) ($m['headers']['From'] ?? ''), 'to' => (string) ($m['headers']['To'] ?? '')];
+    };
+    $bl = oaBlockers($W, $a); $lab = (string) $st['label'];
+    out(['ok' => true, 'a' => ['id' => $a['id'], 'name' => $a['name'], 'state' => $a['state'], 'src' => (string) ($a['origin']['src'] ?? '')], 's' => $si, 'label' => $lab, 'name' => $a['name'] . ': ' . $lab,
+        'versions' => array_map(fn($x) => ['v' => (int) $x['v'], 'tag' => $tag((int) $x['v']), 'at' => (int) ($x['at'] ?? 0), 'by' => (string) ($x['by'] ?? '')], $V), 'approvedV' => $apv, 'currentV' => $curV,
+        'old' => $one($o), 'new' => $one($n), 'person' => (string) ($p['label'] ?? $p['first_name'] ?? ''), 'blockers' => $bl, 'mine' => array_values(array_filter($bl, fn($b) => str_starts_with($b, $lab . ':'))),
+        'can' => ['approve' => oaCan($U, $W, 'approve'), 'edit' => oaCan($U, $W, 'edit'), 'comment' => oaCan($U, $W, 'comment')], 'sending' => false]);
 }
 if ($action === 'shadow') {
     $day = (string) ($_GET['day'] ?? oaDay($W)); if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $day)) fail('Which day?');
@@ -232,12 +266,12 @@ if ($action === 'state-to') {
     elseif ($to === 'Approved') { $a['approved'] = ['at' => $now, 'by' => $by, 'versions' => array_map(fn($s) => oaStepCur($s), $a['steps'])]; $hist($a, 'approved it', true); }
     elseif ($from === 'Awaiting approval' && $to === 'Shadow') { $hist($a, 'asked for changes'); }
     else $hist($a, $to === 'Shadow' ? 'started the shadow run (works out who it would email; sends nothing)' : 'moved it to ' . $to);
-    if ($note !== '') $a['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($note, 0, 2000)];
+    if ($note !== '') $a['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($note, 0, 2000)] + $onStep($a);
     unset($a); $save(); oaLog($wid, ['by' => $by, 'what' => "$from -> $to", 'a' => $A[$i]['id']]);
     out(['ok' => true, 'state' => $to]);
 }
 if ($action === 'pause') { $need('pause'); $i = $autoIdx(); $A[$i]['paused'] = !empty($B['paused']); $hist($A[$i], $A[$i]['paused'] ? 'paused it' : 'resumed it'); $save(); out(['ok' => true, 'paused' => $A[$i]['paused']]); }
-if ($action === 'comment') { $need('comment'); $i = $autoIdx(); $t = trim((string) ($B['text'] ?? '')); if ($t === '') fail('Write something first.'); $A[$i]['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($t, 0, 2000)]; $save(); out(['ok' => true]); }
+if ($action === 'comment') { $need('comment'); $i = $autoIdx(); $t = trim((string) ($B['text'] ?? '')); if ($t === '') fail('Write something first.'); $A[$i]['thread'][] = ['at' => $now, 'by' => $by, 'text' => mb_substr($t, 0, 2000)] + $onStep($A[$i]); $save(); out(['ok' => true]); }
 if ($action === 'create') {
     $need('edit'); $t = null; foreach (oaLibrary() as $x) if ($x['key'] === ($B['template'] ?? '')) $t = $x; if (!$t) fail('Which template?');
     $a = oaFromTemplate($t, $by, ['name' => mb_substr(trim((string) ($B['name'] ?? '')), 0, 80) ?: $t['name']]); $a['id'] = oaNewId($A, $a['name']); $A[] = $a; $save();
@@ -269,6 +303,16 @@ if ($action === 'settings') {
         if ($w['sending']['on'] && oaAdapterBlockers($w, (string) $w['sending']['adapter'], 'opted-in')) { $w['sending']['on'] = false; $w['sending']['onBy'] = $by; $w['sending']['onAt'] = $now; }   /* a change that breaks the sender switches sending off */
     }
     if (!oaWsSave($w)) fail('Could not save.', 500); oaLog($wid, ['by' => $by, 'what' => 'settings saved: ' . implode(', ', array_keys($s))]); out(['ok' => true]);
+}
+/* the team's switch for the side-by-side Approvals (10 Dec 2026): Matthew's own login only (the super user signed in with his own code,
+   never Claude Check's: obOwnLogin), only where a team is named, and only a plain true or false. Default and missing file: OFF. */
+if ($action === 'reviewteam') {
+    if (empty($U['super']) || !obOwnLogin()) fail('Only Matthew, on his own login, changes this switch.', 403);
+    if (!isset(OA_REVIEW_TEAM[$wid])) fail('This workspace has no team for Approvals.', 404);
+    if (!array_key_exists('on', $B) || !is_bool($B['on'])) fail('On or off?');
+    if (!oaW('ws/' . $wid . '/review-team.json', ['on' => $B['on'], 'by' => $by, 'at' => $now])) fail('Not saved.', 500);
+    oaLog($wid, ['by' => $by, 'what' => 'Approvals for ' . implode(', ', OA_REVIEW_TEAM[$wid]) . ' switched ' . ($B['on'] ? 'ON (the side-by-side view, approve, notes and edit)' : 'off')]);
+    out(['ok' => true, 'on' => $B['on']]);
 }
 if ($action === 'wson') {
     $need('settings'); $W['on'] = !empty($B['on']); oaWsSave($W); oaLog($wid, ['by' => $by, 'what' => $W['on'] ? 'workspace switched ON (shadow runs; nothing sends)' : 'workspace switched off']); out(['ok' => true, 'on' => $W['on']]);

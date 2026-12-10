@@ -92,7 +92,7 @@ function oaCan(?array $u, array $W, string $what): bool {
         'comment' => $r !== 'viewer',
         'edit' => in_array($r, ['owner', 'editor'], true),
         'pause' => in_array($r, ['owner', 'editor', 'approver'], true),
-        'approve' => $r === 'approver' || ($r === 'owner' && !empty($W['ownerMayApprove'])),
+        'approve' => $r === 'approver' || ($r === 'owner' && !empty($W['ownerMayApprove'])) || ($r === 'editor' && oaReviewTeamMember($u, (string) $W['id']) && oaReviewTeamOn((string) $W['id'])),
         'settings' => $r === 'owner',
         'sendswitch' => !empty($u['super']),   /* only Matthew: never a client user, whatever their role */
         default => false,
@@ -108,6 +108,21 @@ function oaCan(?array $u, array $W, string $what): bool {
    names a level. view = viewer on Peak (as before), full = editor on Peak: automations, newsletters and their words, never the Peak
    workspace's settings, approving or the send switch, and no other workspace (the session holds a role in Peak alone). Any other level,
    or a role that doesn't match it, is refused. ---- */
+/* ---- Approvals, side by side, for the client's own team (10 Dec 2026, peak-email-approve; Matthew: "In the approval sectin for the patch
+   retention show the name of the email. And when it gets clicked have a side by side comparison with the old version against the new
+   version. allow Cammie to approve or decline and then allow her to make notes and changes to the email"). Matthew's standing rule the
+   same day: everything built for Cammie or Tyler stays HIDDEN until he has reviewed it himself. So the team's access sits behind one
+   switch per workspace, ws/<id>/review-team.json ({on, by, at}); missing or unreadable = OFF. Only Matthew's own login flips it (api.php
+   reviewteam: the super user on code line 0, obOwnLogin; never Claude Check's code, never J.A.R.V.I.S., never the command line).
+   Off: the team sees Approvals as before and cannot approve. On: the people named here (exact name, on that workspace only, as editor)
+   get the comparison view and approve as well as edit. Matthew always has the comparison. Approving never turns sending on. */
+const OA_REVIEW_TEAM = ['peak' => ['Cammie']];
+function oaReviewTeamConf(string $ws): array { $j = oaJ('ws/' . $ws . '/review-team.json', []); return is_array($j) ? $j : []; }
+function oaReviewTeamOn(string $ws): bool { return isset(OA_REVIEW_TEAM[$ws]) && (oaReviewTeamConf($ws)['on'] ?? false) === true; }
+function oaReviewTeamMember(?array $u, string $ws): bool { return $u !== null && empty($u['super']) && in_array(trim((string) ($u['name'] ?? '')), OA_REVIEW_TEAM[$ws] ?? [], true) && in_array($u['roles'][$ws] ?? null, ['editor', 'approver'], true); }
+/** may this sign-in open the side-by-side comparison in this workspace */
+function oaReviewOk(?array $u, string $ws): bool { if (!$u) return false; if (!empty($u['super'])) return true; return oaReviewTeamMember($u, $ws) && oaReviewTeamOn($ws); }
+
 const OA_HANDOFF_WS = 'peak';
 const OA_HANDOFF_HOURS = 12;
 const OA_HANDOFF_LEVELS = ['view' => 'viewer', 'full' => 'editor'];
