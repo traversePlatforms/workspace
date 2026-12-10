@@ -24,7 +24,7 @@ SG_DEF="bash /c/Users/SURGEI~1/.ssh/sg.sh trav"; [ -f /c/Users/SURGEI~1/.ssh/sg.
  SITE='$HOME/www/traverseplatforms.com'; PUB="public_html/peak-desk-28d38d"
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; mkdir -p "$T/new" "$T/base/src" "$T/base/out" "$T/basejv"
 # the list: <file as built here> <its source in git (for the base)> <where on the server, under the site> <how: min|copy>
-node shared/tools/minify-public.cjs "$P/app" "$T/new" index.html sw.js home/index.html qr/index.html numbers/index.html > /dev/null && node shared/tools/minify-public.cjs shared/jv-chat "$T/new" jv-chat.js > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
+node shared/tools/minify-public.cjs "$P/app" "$T/new" index.html sw.js home/index.html qr/index.html numbers/index.html reviews/index.html > /dev/null && node shared/tools/minify-public.cjs shared/jv-chat "$T/new" jv-chat.js > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
 L=()
 for f in index.html sw.js; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
 L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min")
@@ -33,7 +33,8 @@ L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.p
 # 5 Dec: the Peak app's home screen and the QR maker (pages minified like the desk; the QR encoder qrcode.js goes as is, its MIT licence kept;
 # the logo pictures and the home screen's manifest as they are). Their API is api/desk-qr.php, api/qr-lib.php and the redirect api/qr-go.php (above).
 # 5 Dec later: Peak numbers (numbers/; its API is api/desk-numbers.php, above)
-for f in home/index.html qr/index.html numbers/index.html; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
+# 9 Dec: Review replies (reviews/; its API is api/desk-reviews.php, above; the server tool assistant-private/gbp-reviews.php goes up by hand, not here)
+for f in home/index.html qr/index.html numbers/index.html reviews/index.html; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
 for f in home/manifest.json qr/qrcode.js qr/peak-mark.png peak-logo.png; do L+=("$P/app/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|copy"); done
 L+=("$P/app/peak-sign/index.php|matthew/peak-pickleball-sponsorship/app/peak-sign/index.php|public_html/peak-sign/index.php|copy")   # 30 Nov: the public contract signing page (it requires api/sign.php)
 L+=("$P/app/peak-autopay/index.php|matthew/peak-pickleball-sponsorship/app/peak-autopay/index.php|public_html/peak-autopay/index.php|copy")   # 7 Dec: the public ACH autopay page (it requires api/autopay.php)

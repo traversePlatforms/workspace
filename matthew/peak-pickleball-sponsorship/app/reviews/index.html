@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* the look: the desk's own setting on this device (localStorage "peakdesk.theme"), so the desk, the home screen and this page match */(function(){var q=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;function a(){var t="";try{t=localStorage.getItem("peakdesk.theme")||""}catch(e){}var m=t==="light"||(t==="auto"&&q&&q.matches)?"light":"dark";document.documentElement.setAttribute("data-theme",m)}a();window.__lookApply=a;if(q&&q.addEventListener)q.addEventListener("change",a);window.addEventListener("storage",function(e){if(!e.key||e.key==="peakdesk.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Review replies</title>
+<meta name="theme-color" content="#1F3D67">
+<link rel="preload" href="../fonts/golos-text.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="../fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="manifest" href="../home/manifest.json"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Peak"><meta name="mobile-web-app-capable" content="yes">
+<style>
+/* Review replies (9 Dec 2026, Matthew: a system for replying to Peak's Google reviews; HE approves every reply, nothing posts by itself, not
+   even a 5-star thank-you). Each review waiting for a reply (1-3 stars at the top, flagged), with J.A.R.V.I.S.'s draft in a box he can edit,
+   and three buttons: Approve & post (the only way a reply reaches Google), Redraft, Skip. Then the skipped ones and the log of every post.
+   Matthew's own login; the read-only Claude Check account looks. The server holds every rule (api/desk-reviews.php,
+   assistant-private/gbp-reviews.php); this page only draws and asks. The review words come from the server and never leave it otherwise. */
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
+:root{--navy:#1F3D67;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--warn:#f4a259;--bad:#f48080;--good:#5fd38d;--star:#f5c542;--field:#121211;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--disp:"Golos Text",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+:root[data-theme="light"]{--bg:#f4f5f6;--card:#fff;--ink:#1d2430;--soft:#555b66;--line:#e3e5e8;--chip:#eef1f4;--accInk:#1F3D67;--warn:#9a4d00;--bad:#b42318;--good:#1d7a3e;--star:#b07800;--field:#fbfcfd;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.45 var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased}
+.top{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:3px solid var(--cyan);position:sticky;top:0;z-index:5}
+.top a.home{color:#fff;text-decoration:none;font:600 14px var(--sans);border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;display:flex;align-items:center}
+.top a.home:hover{background:#ffffff1a}
+.top img{height:18px;width:auto;filter:invert(1);display:block}
+.top .t{font:700 17px var(--disp)}.top .sp{flex:1}
+.top button{font:600 14px var(--sans);color:#fff;background:transparent;border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+@media (max-width:520px){.top img{display:none}}
+main{max-width:860px;margin:0 auto;padding:18px 14px 80px}
+h1{font:800 24px/1.2 var(--disp);margin:4px 0 6px}h2{font:700 18px/1.3 var(--disp);margin:22px 0 10px}
+.soft{color:var(--soft)}.small{font-size:13.5px}
+a{color:var(--accInk)}
+button:focus-visible,a:focus-visible,summary:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.banner{border-radius:14px;padding:14px 16px;margin:12px 0;border:1.5px solid var(--warn);background:var(--card)}
+.banner b{display:block;font:700 16px var(--disp);margin-bottom:4px;color:var(--warn)}
+.banner ol{margin:8px 0 0;padding-left:22px}
+.rv{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px 16px;margin:0 0 14px}
+.rv.low{border-color:var(--bad);border-width:1.5px}
+.rh{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.stars{color:var(--star);font-size:18px;letter-spacing:1px}.stars .off{color:var(--line)}
+.who{font-weight:700}.when{color:var(--soft);font-size:13.5px}
+.flag{font:700 12.5px var(--sans);color:#fff;background:var(--bad);border-radius:999px;padding:3px 9px}
+:root[data-theme="light"] .flag{background:#b42318}
+.chg{font-size:13px;color:var(--warn);font-weight:600}
+.said{margin:10px 0 12px;white-space:pre-wrap;word-wrap:break-word;border-left:3px solid var(--line);padding:2px 0 2px 12px}
+.said.none{color:var(--soft);font-style:italic}
+label.lab{display:block;font-size:13px;color:var(--soft);margin:0 0 4px}
+textarea{width:100%;min-height:110px;resize:vertical;font:15px/1.45 var(--sans);color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+textarea[readonly]{opacity:.8}
+input.note{width:100%;font:14px var(--sans);color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px;margin-top:8px}
+.cnt{font-size:12.5px;color:var(--soft);text-align:right;margin-top:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.btn{font:600 14.5px var(--sans);min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 16px;cursor:pointer}
+.btn:hover:not([disabled]){border-color:var(--cyan)}
+.btn.go{background:var(--navy);border-color:var(--navy);color:#fff}
+:root:not([data-theme="light"]) .btn.go{background:#23C5E2;border-color:#23C5E2;color:#0b1d33}
+.btn[disabled]{opacity:.5;cursor:default}
+.msg{font-size:14px;margin-top:8px;min-height:1em}.msg.bad{color:var(--bad)}.msg.good{color:var(--good)}
+details.sec{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:14px 0}
+details.sec>summary{cursor:pointer;padding:14px 16px;font:700 17px/1.3 var(--disp);list-style:none}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summary::after{content:" −"}
+.inner{padding:0 16px 12px}
+.sk{border-top:1px solid var(--line);padding:10px 0}
+.lg{border-top:1px solid var(--line);padding:10px 0}.lg .t{white-space:pre-wrap;margin-top:4px}
+.ok{color:var(--good);font-weight:700}.no{color:var(--bad);font-weight:700}
+.empty{color:var(--soft);padding:30px 0;text-align:center}
+</style>
+</head>
+<body>
+<header class="top"><a class="home" href="../home/" aria-label="Back to the home screen">‹ Home</a><img src="../peak-logo.png" alt="Peak Pickleball"><span class="t">Review replies</span><span class="sp"></span><button type="button" id="look">Light</button></header>
+<main id="main"><div class="empty" role="status">Loading…</div></main>
+<script>
+(function () {
+  'use strict';
+  var API = '../api/desk.php';
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  var TZ = 'America/Denver', LOOK = false, D = null;
+  var day = function (d) { if (!d) return ''; var x = new Date(d.length === 10 ? d + 'T12:00:00Z' : d); return x.toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric' }); };
+  var when = function (t) { return new Date(t * 1000).toLocaleString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  var low = function (x) { return x.stars > 0 && x.stars <= 3; };
+  function stars(n) { var s = el('span', 'stars'); s.setAttribute('aria-label', n + (n === 1 ? ' star' : ' stars')); for (var i = 1; i <= 5; i++) s.appendChild(el('span', i <= n ? null : 'off', '★')); return s; }
+  function call(action, body) {
+    return fetch(API + '?action=' + action, body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Desk': '1' }, body: JSON.stringify(body) } : { credentials: 'same-origin' })
+      .then(function (r) { if (r.status === 401) { location.replace('../?to=reviews'); return null; } return r.json().then(function (j) { j._status = r.status; return j; }); });
+  }
+  /* "Google needs one more permission": what Matthew clicks (the sign-in J.A.R.V.I.S. reads the reviews with also posts the replies) */
+  function permBanner(p) {
+    var b = el('div', 'banner'); b.id = 'perm'; b.setAttribute('role', 'alert');
+    b.appendChild(el('b', null, 'Google needs one more permission'));
+    b.appendChild(el('div', null, 'Nothing was posted. ' + (p && p.msg ? p.msg + ' ' : '') + 'To let Approve & post reach Google:'));
+    var ol = el('ol');
+    ['Open J.A.R.V.I.S. on your phone or computer, then Calendar.', 'Tap Connect again and sign in as m.sharpe@traverseplatforms.com.', 'On Google’s screen, tick every box, including “See, edit, create and delete your Google Business Profile”, then Continue.', 'Make sure that account is an Owner or Manager of Peak Pickleball’s Business Profile (business.google.com › Peak Pickleball › Business Profile settings › People and access).', 'Come back here and tap Approve & post again.']
+      .forEach(function (t) { ol.appendChild(el('li', null, t)); });
+    b.appendChild(ol); return b;
+  }
+  function card(x) {
+    var c = el('article', 'rv' + (low(x) ? ' low' : '')); c.setAttribute('data-id', x.hid);
+    var h = el('div', 'rh'); h.appendChild(stars(x.stars)); h.appendChild(el('span', 'who', x.first || 'A Google user')); h.appendChild(el('span', 'when', day(x.date)));
+    if (low(x)) h.appendChild(el('span', 'flag', x.stars + (x.stars === 1 ? ' star' : ' stars') + ': read first'));
+    if (x.changed) h.appendChild(el('span', 'chg', 'They changed this review on ' + when(x.changed).replace(/,? \d+:\d+.*$/, '') + (x.edited ? ': check your edit still fits' : '')));
+    c.appendChild(h);
+    c.appendChild(el('div', 'said' + (x.text ? '' : ' none'), x.text || 'No words, stars only.'));
+    var lid = 'd-' + x.hid, lb = el('label', 'lab', x.edited ? 'Your edit (this is what posts)' : x.draftBy === 'template' ? 'Draft from the standard wording (J.A.R.V.I.S. couldn’t write one this time)' : 'J.A.R.V.I.S.’s draft (edit it freely; this box is what posts)'); lb.htmlFor = lid; c.appendChild(lb);
+    var ta = el('textarea'); ta.id = lid; ta.value = x.draft || ''; ta.setAttribute('data-f', 'text'); if (LOOK) ta.readOnly = true; c.appendChild(ta);
+    var cnt = el('div', 'cnt'); var count = function () { cnt.textContent = ta.value.length + ' characters'; }; count(); ta.addEventListener('input', count); c.appendChild(cnt);
+    var note = el('input', 'note'); note.type = 'text'; note.placeholder = 'For Redraft: what should change? (optional)'; note.setAttribute('aria-label', 'What should change in the redraft'); note.setAttribute('data-f', 'note'); note.maxLength = 300; if (LOOK) note.disabled = true; c.appendChild(note);
+    var bs = el('div', 'btns'), msg = el('div', 'msg'); msg.setAttribute('role', 'status');
+    var post = el('button', 'btn go', 'Approve & post'), red = el('button', 'btn', 'Redraft'), skip = el('button', 'btn', x.state === 'skipped' ? 'Put back' : 'Skip');
+    [post, red, skip].forEach(function (b) { b.type = 'button'; if (LOOK) { b.disabled = true; b.title = 'This account only looks'; } bs.appendChild(b); });
+    post.setAttribute('data-act', 'post'); red.setAttribute('data-act', 'redraft'); skip.setAttribute('data-act', x.state === 'skipped' ? 'unskip' : 'skip');
+    c.appendChild(bs); c.appendChild(msg);
+    if (x.lastError) msg.appendChild(el('span', 'bad', 'Last try: ' + x.lastError.msg));
+    var busy = function (on) { [post, red, skip].forEach(function (b) { b.disabled = on || LOOK; }); };
+    var saved = x.draft || '';
+    ta.addEventListener('blur', function () {   /* his edit is kept as he leaves the box */
+      if (LOOK || ta.value.trim() === saved.trim() || !ta.value.trim()) return;
+      call('rvsave', { id: x.hid, text: ta.value }).then(function (j) { if (j && j.ok) { saved = ta.value; lb.textContent = 'Your edit (this is what posts)'; } else if (j) { msg.className = 'msg bad'; msg.textContent = j.error || 'Not saved.'; } });
+    });
+    post.addEventListener('click', function () {
+      var t = ta.value.trim(); if (!t) { msg.className = 'msg bad'; msg.textContent = 'Write a reply first.'; return; }
+      if (/\[[^\]]{1,60}\]/.test(t)) { msg.className = 'msg bad'; msg.textContent = 'Fill in or remove the [bracketed] part first.'; return; }
+      if (!window.confirm('Post this reply on Google now? It shows publicly under Peak Pickleball’s name.\n\n' + t)) return;
+      busy(true); msg.className = 'msg'; msg.textContent = 'Posting to Google…';
+      call('rvpost', { id: x.hid, text: t, approve: true }).then(function (j) {
+        if (!j) return; busy(false);
+        if (j.ok) { msg.className = 'msg good'; msg.textContent = 'Posted on Google.'; setTimeout(load, 900); return; }
+        msg.className = 'msg bad'; msg.textContent = j.error || 'It didn’t post.';
+        if (j.why === 'permission' && !$('perm')) $('main').insertBefore(permBanner({ msg: '' }), $('main').children[2] || null);
+        if (j.why === 'replied' || j.why === 'gone') setTimeout(load, 2500);
+      }).catch(function () { busy(false); msg.className = 'msg bad'; msg.textContent = 'No connection. Nothing was posted.'; });
+    });
+    red.addEventListener('click', function () {
+      busy(true); msg.className = 'msg'; msg.textContent = 'J.A.R.V.I.S. is writing a new draft…';
+      call('rvredraft', { id: x.hid, note: note.value }).then(function (j) {
+        if (!j) return; busy(false);
+        if (j.ok) { ta.value = saved = j.draft || ''; count(); note.value = ''; lb.textContent = j.draftBy === 'template' ? 'Draft from the standard wording (J.A.R.V.I.S. couldn’t write one this time)' : 'J.A.R.V.I.S.’s draft (edit it freely; this box is what posts)'; msg.className = 'msg good'; msg.textContent = 'New draft. Nothing is posted until you tap Approve & post.'; }
+        else { msg.className = 'msg bad'; msg.textContent = j.error || 'No new draft.'; }
+      }).catch(function () { busy(false); msg.className = 'msg bad'; msg.textContent = 'No connection.'; });
+    });
+    skip.addEventListener('click', function () {
+      busy(true);
+      call(x.state === 'skipped' ? 'rvunskip' : 'rvskip', { id: x.hid }).then(function (j) { if (!j) return; busy(false); if (j.ok) load(); else { msg.className = 'msg bad'; msg.textContent = j.error || 'That didn’t work.'; } })
+        .catch(function () { busy(false); msg.className = 'msg bad'; msg.textContent = 'No connection.'; });
+    });
+    return c;
+  }
+  function draw(j) {
+    D = j; LOOK = !!j.look; var m = $('main'); m.textContent = '';
+    var W = (j.items || []).filter(function (x) { return x.state === 'waiting'; }), S = (j.items || []).filter(function (x) { return x.state === 'skipped'; }), L = W.filter(low);
+    m.appendChild(el('h1', null, 'Google review replies'));
+    m.appendChild(el('p', 'soft', 'J.A.R.V.I.S. drafts a reply to each review; nothing reaches Google until you tap Approve & post. ' + (W.length ? W.length + (W.length === 1 ? ' review waits' : ' reviews wait') + (L.length ? ', ' + L.length + ' at 1–3 stars (at the top).' : '.') : 'No reviews are waiting for a reply.') + (LOOK ? ' This account only looks.' : '')));
+    if (j.perm) m.appendChild(permBanner(j.perm));
+    if (j.sync && j.sync.at) m.appendChild(el('p', 'soft small', 'Read from Google ' + when(j.sync.at) + '. Reviews are read again every night.'));
+    var list = el('section'); list.id = 'waiting'; W.forEach(function (x) { list.appendChild(card(x)); }); m.appendChild(list);
+    if (!W.length) m.appendChild(el('div', 'empty', 'All caught up.'));
+    if (S.length) {
+      var ds = el('details', 'sec'); ds.id = 'skipped'; ds.appendChild(el('summary', null, 'Skipped (' + S.length + ')'));
+      var si = el('div', 'inner'); si.appendChild(el('p', 'soft small', 'Left without a reply on Google. Put one back to reply after all.')); S.forEach(function (x) { si.appendChild(card(x)); }); ds.appendChild(si); m.appendChild(ds);
+    }
+    var LG = j.log || [];
+    var dl = el('details', 'sec'); dl.id = 'log'; dl.appendChild(el('summary', null, 'Posted replies (log)'));
+    var li = el('div', 'inner');
+    if (!LG.length) li.appendChild(el('p', 'soft', 'Nothing posted yet.'));
+    LG.forEach(function (r) {
+      var d = el('div', 'lg'), top = el('div');
+      top.appendChild(el('span', r.ok ? 'ok' : 'no', r.ok ? 'Posted' : 'Not posted')); top.appendChild(document.createTextNode(' ' + when(r.at) + ', approved by ' + r.by + ', ' + r.stars + '★' + (r.first ? ' (' + r.first + ')' : '')));
+      if (!r.ok) top.appendChild(el('span', 'soft', ': ' + (r.error || r.why || ('Google ' + r.status))));
+      d.appendChild(top); d.appendChild(el('div', 't', r.text)); li.appendChild(d);
+    });
+    dl.appendChild(li); m.appendChild(dl);
+  }
+  function load() {
+    call('rvlist').then(function (j) {
+      if (!j) return;
+      if (j._status === 403) { var m = $('main'); m.textContent = ''; m.appendChild(el('h1', null, 'Review replies')); m.appendChild(el('p', 'soft', j.error || 'Review replies aren’t part of this account.')); var a = el('a', null, 'Back to the home screen'); a.href = '../home/'; m.appendChild(a); return; }
+      if (!j.ok) { $('main').textContent = j.error || 'Something went wrong. Try again.'; return; }
+      draw(j);
+    }).catch(function () { $('main').textContent = 'No connection. The app needs the internet.'; });
+  }
+  function paintLook() { var l = document.documentElement.getAttribute('data-theme') === 'light'; $('look').textContent = l ? 'Dark' : 'Light'; $('look').setAttribute('aria-label', l ? 'Dark mode' : 'Light mode'); }
+  $('look').addEventListener('click', function () { var l = document.documentElement.getAttribute('data-theme') === 'light'; try { localStorage.setItem('peakdesk.theme', l ? 'dark' : 'light'); } catch (e) {} window.__lookApply(); paintLook(); });
+  paintLook(); load();
+})();
+</script>
+<script src="../jv-chat.js"></script>   <!-- J.A.R.V.I.S. (2026-12-09): the desk's chat on every Peak page (shared/jv-chat/jv-chat.js); here it can talk, never post -->
+<script>
+(function () {
+  if (!window.JVChat) return;
+  fetch('../api/desk.php?action=me', { credentials: 'same-origin' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+    if (!j || !j.ok || !j.name) return;
+    JVChat.mount(JVChat.plain('../api/desk.php', { 'X-Desk': '1' }, { me: function () { return j.name; }, seenKey: 'peakdesk.jvSeen', greeting: 'J.A.R.V.I.S. at your service. I draft the review replies; only your Approve & post sends one to Google.',
+      dark: function () { return document.documentElement.getAttribute('data-theme') !== 'light'; }, ctx: function () { return { screen: 'reviews' }; } }));
+  }).catch(function () {});
+})();
+</script>
+</body>
+</html>

@@ -207,6 +207,9 @@ function homeTiles(string $me, string $role): array {
     /* 9 Dec 2026 (Matthew: "another section that is PDF/Documents. Where I can review all the pdfs and documents we've made for each
        company"): every Peak PDF and document, Matthew only; it opens Documents (assistant/docs) through a one-use handoff (homedocs, below) */
     if (docsOwner($me)) $t[] = ['k' => 'docs', 'docs' => true];
+    /* 9 Dec 2026 (Matthew: Peak's Google review replies, he approves each): Review replies, his own login (Claude Check looks); its count is
+       the drafts waiting (counts.json from the server tool, numbers only) */
+    if (function_exists('rvMay') && rvMay($me)) { $x = ['k' => 'reviews']; $c = rvCountsHome(); if ($c !== null) $x['n'] = $c; $t[] = $x; }
     /* 5 Dec facelift: each tile's live counts (homeCounts); a tile whose count can't be had gets none */
     $n = homeCounts($me, $role); foreach ($t as &$x) if (($n[$x['k']] ?? null) !== null) $x['n'] = $n[$x['k']]; unset($x);
     return $t;

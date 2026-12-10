@@ -32,6 +32,9 @@ cd "$TOOLS" || exit 1
 "$NODE" ads-campaign-pull.mjs >> "$RUNLOG" 2>&1 || echo "ads campaign pull failed" >> "$RUNLOG"   # 9 Dec: per-campaign day rows for the Ads report (never stops the pull)
 # Google Business Profile (gbp-pull.mjs: fetched on the server, stored here). Same rule as Meta: logged as gbp=fail, never stops the run.
 "$NODE" gbp-pull.mjs >> "$RUNLOG" 2>&1; gb=$?
+# Google review replies (9 Dec 2026, Matthew approves every reply): on the server, read every review with its words (kept there only), draft a
+# reply for each one waiting and tell Matthew in J.A.R.V.I.S. when new drafts wait. Nothing is posted from here. Counts only come back. Logged only.
+bash "$HOME/jarvis/bin/sg.sh" trav 'php ~/www/traverseplatforms.com/assistant-private/gbp-reviews.php sync' < /dev/null >> "$RUNLOG" 2>&1 || echo "review replies sync failed" >> "$RUNLOG"
 # Peak's QR codes (qr-pull.mjs: QRCG by Bitly, GET only, key in ~/.ssh/peak-qr-key.txt; 5 Dec 2026). Same rule: logged as qr=fail, never stops the run.
 "$NODE" qr-pull.mjs >> "$RUNLOG" 2>&1; qr=$?
 # Then those codes into Peak's own QR maker on the desk (qr-import.mjs, 5 Dec 2026: "Printed with QRCG" records and their daily counts; QRCG is

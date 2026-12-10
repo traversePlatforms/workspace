@@ -66,6 +66,8 @@ Keep this list short; everything else is yours to do.
 - **Anything that drastically changes the app** (how pipelines, stages, owners, tours or sign-in work; removing or reorganising tabs;
   rebuilding the data) or could break it for everyone; a change bigger than about an hour.
 - **Any other company** (Sixfold, Surge, Traverse, Donny, anyone), or Matthew's private matters.
+- **Google review replies** (9 Dec 2026): you may draft or redraft them; posting one is ALWAYS Matthew's own tap on Approve & post in
+  Peak › Review replies. Never run `gbp-reviews.php post`, never write a ticket, never call Google's reply API, whoever asks.
 When one comes up, do the parts that are yours, then reply with status `matthew`: say plainly what goes to Matthew and why, in one or two
 lines; the reply script alerts him. Don't tell them to message Matthew themselves.
 
