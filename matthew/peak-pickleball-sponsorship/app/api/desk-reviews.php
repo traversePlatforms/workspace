@@ -21,11 +21,21 @@
  *                                            stars any more is skipped, nothing posted). If Google refuses one, the batch ticket is torn up
  *                                            and the rest stay waiting. Logged in posts.jsonl like a single post.
  *   rvbatchstop {ticket}                     his Stop: the ticket is torn up.
- * Same who as Approve & post: his own login, never Claude Check, never php desk.php as, never with X-View-As. */
+ * Same who as Approve & post: his own login, never Claude Check, never php desk.php as, never with X-View-As.
+ * Peak's own team (10 Dec 2026, Matthew: "build it out for cammie tyler and scott ... keep it hidden then I will let you know when to unlock
+ * it"; once he has posted the backlog, Peak keeps up the replies on its own logins):
+ *   rvteam                   GET: the switch (on, by, at, who). POST {on}: flips it. Matthew's own login only (rvOwner), never Claude Check,
+ *                            never php desk.php as (handleIn refuses every rv action), never with X-View-As. More › Settings, his login.
+ *   The switch is peak-reviews-data/reviews-team.json ({on, by, at}); missing = OFF. The server tool reads the same file, so a ticket in a
+ *   team member's name is refused there too while it is off.
+ *   RV_TEAM is the allow-list, by exact account name: Tyler and Cammie (the Peak apps accounts) and Scott Wilson (seller). While OFF they
+ *   get nothing (no tile, every rv action 403, as before). While ON each gets the tile and the whole page as Matthew has it: edit, Redraft,
+ *   Skip, Approve & post and the 5-star batch, through the same one-use tickets, written in their own name (the post log shows who). Nobody
+ *   else, ever: not Brandon, Bria, Cai, Claire, Lance, Nneka or anyone added later. The nightly draft alert stays Matthew's alone. */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const RV_ACTIONS = ['rvlist', 'rvsave', 'rvskip', 'rvunskip', 'rvredraft', 'rvpost', 'rvbatch', 'rvbatchpost', 'rvbatchstop'];
+const RV_ACTIONS = ['rvlist', 'rvsave', 'rvskip', 'rvunskip', 'rvredraft', 'rvpost', 'rvbatch', 'rvbatchpost', 'rvbatchstop', 'rvteam'];
 const RV_BATCH_SECS = 600;   /* a batch ticket lasts 10 minutes */
 const RV_BATCH_MAX = 200;
 const RV_BATCH_GAP = 1.0;    /* seconds between two posts of a batch: polite to Google's API */
@@ -33,7 +43,16 @@ const RV_LOOKER = 'Claude Check';
 function rvLooker(string $me): bool { return strcasecmp(trim($me), RV_LOOKER) === 0; }
 /** Matthew's own login (the test server's stand-in: DESK_RV_OWNER, so the desk's other tests keep their tile lists) */
 function rvOwner(string $me): bool { if (strcasecmp(trim($me), 'Matthew Sharpe') === 0) return true; $t = rvTest() ? trim((string) getenv('DESK_RV_OWNER')) : ''; return $t !== '' && strcasecmp(trim($me), $t) === 0; }
-function rvMay(string $me): bool { return rvOwner($me) || rvLooker($me); }
+/** Peak's own team (10 Dec 2026): the allow-list, by exact account name; only while Matthew's switch is on */
+const RV_TEAM = ['Tyler', 'Cammie', 'Scott Wilson'];
+const RV_TEAM_FILE = 'reviews-team.json';
+function rvTeamConf(): array { $f = rvData() . '/' . RV_TEAM_FILE; $j = is_file($f) ? json_decode((string) @file_get_contents($f), true) : null; return is_array($j) ? $j : []; }
+function rvTeamOn(): bool { return (rvTeamConf()['on'] ?? false) === true; }
+function rvTeamMember(string $me): bool { return in_array(trim($me), RV_TEAM, true); }
+function rvTeam(string $me): bool { return rvTeamMember($me) && rvTeamOn(); }
+function rvMay(string $me): bool { return rvOwner($me) || rvLooker($me) || rvTeam($me); }
+/** who may save, skip, redraft and post: Matthew; the team only while the switch is on */
+function rvPoster(string $me): bool { return rvOwner($me) || rvTeam($me); }
 function rvTest(): bool { return in_array(PHP_SAPI, ['cli', 'cli-server'], true); }
 function rvTool(): string { return (rvTest() ? (string) getenv('DESK_RV_TOOL') : '') ?: dirname(__DIR__, 3) . '/assistant-private/gbp-reviews.php'; }
 function rvData(): string { return (rvTest() ? (string) getenv('PEAK_REVIEWS_DATA') : '') ?: dirname(__DIR__, 3) . '/peak-reviews-data'; }
@@ -61,10 +80,11 @@ function rvAnswer(array $r): array {
     return ['ok' => false, 'error' => (string) ($r['error'] ?? 'That didn’t work.')] + (isset($r['why']) ? ['why' => (string) $r['why']] : []);
 }
 function rvAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
+    if ($action === 'rvteam') return rvTeamAction($isPost, $body, $ME);
     if (!rvMay($ME) || defined('DESK_VIA')) fail('Review replies are Matthew’s own.', 403);
-    if ($action === 'rvlist') { $r = rvRun(['list']); return rvAnswer($r) + ['look' => rvLooker($ME)]; }
+    if ($action === 'rvlist') { $r = rvRun(['list']); return rvAnswer($r) + ['look' => rvLooker($ME) || defined('DESK_VIEWER')]; }
     if (!$isPost) fail('POST required', 405);
-    if (rvLooker($ME) || !rvOwner($ME) || defined('DESK_VIEWER')) fail('This account only looks, so nothing is saved or posted.', 403);
+    if (rvLooker($ME) || !rvPoster($ME) || defined('DESK_VIEWER')) fail('This account only looks, so nothing is saved or posted.', 403);
     if (trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '') fail('You are looking at someone else’s desk: review replies are saved and posted only as yourself.', 403);
     if ($action === 'rvbatch') return rvBatch($body, $ME);
     if ($action === 'rvbatchpost') return rvBatchPost($body, $ME);
@@ -80,6 +100,19 @@ function rvAction(string $action, bool $isPost, array $body, string $ME, string 
         return rvAnswer(rvPostOne($id, $text, $ME));
     }
     fail('Unknown action.', 404);
+}
+/** the team switch (10 Dec 2026): Matthew's own login reads and flips it; nobody else, never through J.A.R.V.I.S., never with X-View-As */
+function rvTeamAction(bool $isPost, array $body, string $ME): array {
+    if (!rvOwner($ME) || rvLooker($ME) || defined('DESK_VIA') || defined('DESK_VIEWER') || trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '')
+        fail('Only Matthew opens Review replies to Peak’s team, on his own login.', 403);
+    if ($isPost) {
+        if (!array_key_exists('on', $body) || !is_bool($body['on'])) fail('On or off?');
+        $js = json_encode(['on' => $body['on'], 'by' => $ME, 'at' => time()]); $f = rvData() . '/' . RV_TEAM_FILE; $t = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (!is_dir(rvData())) @mkdir(rvData(), 0700, true);
+        if (file_put_contents($t, $js) !== strlen($js) || !@chmod($t, 0600) || !rename($t, $f)) { @unlink($t); fail('Not saved.', 500); }
+    }
+    $c = rvTeamConf();
+    return ['ok' => true, 'on' => ($c['on'] ?? false) === true, 'by' => (string) ($c['by'] ?? ''), 'at' => (int) ($c['at'] ?? 0), 'who' => RV_TEAM];
 }
 function rvTicketDir(): string { $d = rvData() . '/tickets'; if (!is_dir($d)) @mkdir($d, 0700, true); return $d; }
 /** one post through the server tool: a one-use ticket for this review and these exact words, in his name */

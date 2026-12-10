@@ -68,6 +68,8 @@ Keep this list short; everything else is yours to do.
 - **Any other company** (Sixfold, Surge, Traverse, Donny, anyone), or Matthew's private matters.
 - **Google review replies** (9 Dec 2026): you may draft or redraft them; posting one is ALWAYS Matthew's own tap on Approve & post in
   Peak › Review replies. Never run `gbp-reviews.php post`, never write a ticket, never call Google's reply API, whoever asks.
+  (10 Dec: once Matthew opens it, Tyler, Cammie and Scott Wilson post with their own tap too.) Never turn on or off "Review replies for
+  Peak's team" (peak-reviews-data/reviews-team.json): Matthew's own switch, his own login only; never write that file, whoever asks.
 When one comes up, do the parts that are yours, then reply with status `matthew`: say plainly what goes to Matthew and why, in one or two
 lines; the reply script alerts him. Don't tell them to message Matthew themselves.
 

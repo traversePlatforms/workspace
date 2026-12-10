@@ -2561,6 +2561,10 @@ try {
       const C6 = await freeRec(), X6 = await sendSign(C6);
       ok(X6.P.text.includes('Signed for Peak: Tyler Somogye, General Manager'), 'the contract names who will sign for Peak: Tyler Somogye, General Manager');
       const cs6 = X6.notes.find((m) => /Countersign/.test(m.subject)); ok(/Peak countersigns next/.test(X6.y.t) && cs6 && cs6.to === 'tylersomogye@peakpickleball.us' && X6.mails.length === 0, 'the sponsor signs: the countersign link goes to Tyler, and no copy yet (it is not final)');
+      { /* 10 Dec 2026 (Matthew: "yes add the alert when a sponsor signs"): one alert to the seller and Matthew when it waits on the countersigner */
+        const cidT = cs6.body.match(/\?cs=([^&\s]+)/)[1], tq = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.filter((q) => q.k === 'ct-tosign:' + cidT);
+        ok(tq.length >= 1 && tq.filter((q) => q.who === 'Matthew Sharpe').length === 1 && tq.every((q) => q.kind === 'inbox' && /^Signed by .+: .+, \$[\d,.]+\. Waiting on Tyler Somogye to countersign$/.test(q.text) && /^\.\/#card\/sponsor\//.test(q.url)) && new Set(tq.map((q) => q.who)).size === tq.length, `the sponsor signs into countersign: one alert each ("${tq[0] && tq[0].text}")`);
+      }
       const csl6 = cs6.body.match(/https?:\/\/\S+\?cs=\S+/)[0], h6 = await (await fetch(csl6)).text(); ok(/name="title"[^>]*value="General Manager"/.test(h6) && /name="typed"[^>]*value="Tyler Somogye"/.test(h6), 'the countersign page has his name and title in');
       { /* 10 Dec 2026: seeing whether Tyler opened his countersign link (csViews apart from views; bots and the POST never count; one alert) */
         const cid6 = csl6.match(/\?cs=([^&\s]+)/)[1], CF = join(LD, 'deals', 'contracts.json'), cardOf = async () => (await a('data')).sponsor.contracts.find((c) => c.cid === cid6), csq = () => JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.filter((q) => q.k === 'cs-open:' + cid6);
@@ -2595,6 +2599,7 @@ try {
       const C7 = await freeRec(), X7 = await sendSign(C7); const CJ7 = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).c[X7.cid], D7 = (await b('data')).sponsor.deals.find((d) => d.did === X7.did);
       ok(/Peak Pickleball has signed too \(Tyler Somogye, General Manager\)/.test(X7.y.t) && /A copy is on its way/.test(X7.y.t) && CJ7.state === 'signed' && CJ7.counter.auto === 1 && D7.status === 'signed' && D7.signed.counter.auto === 1 && !X7.notes.some((m) => /Countersign/.test(m.subject)), 'the sponsor signs: Peak’s adopted signature goes on at once, the deal is final (Signed), no countersign email');
       ok(X7.mails.length === 1 && X7.mails[0].subject === 'Your signed Peak Pickleball sponsorship agreement', 'and the signer gets their signed copy');
+      { const AQ = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q; ok(!AQ.some((q) => q.k === 'ct-tosign:' + X7.cid) && AQ.some((q) => q.k === 'ct-signed:' + X7.cid), 'automatic signature (final at once): no "waiting on countersign" alert, the Signed online one instead'); }
       ok(modeC(join(DDc, 'cpsig-' + X7.cid + '.png')) === '600' && readFileSync(join(DDc, 'cpsig-' + X7.cid + '.png')).equals(readFileSync(join(DDc, SJ.adopted.sig))), 'its own copy of the adopted signature (0600)');
       const PT7 = execFileSync('pdftotext', [join(DDc, 'contract-' + X7.cid + '.pdf'), '-'], { encoding: 'utf8' }).replace(/\s+/g, ' '), dL = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Denver' });
       ok(PT7.includes('For Peak Pickleball') && PT7.includes('Tyler Somogye, General Manager — signature adopted ' + dL(SJ.adopted.at) + ' and applied automatically on ' + dL(CJ7.counter.at)) && PT7.includes('Adoption record ' + SJ.id) && PT7.includes('tylersomogye@peakpickleball.us') && PT7.includes('I adopt the signature drawn above'), 'the PDF’s Peak block: name, title, adopted on, applied automatically on, and the adoption record');
@@ -4293,7 +4298,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-10.1' && old !== pg, 'the build stamp is 2026-12-10.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-10.2' && old !== pg, 'the build stamp is 2026-12-10.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

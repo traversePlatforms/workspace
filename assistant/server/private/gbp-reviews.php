@@ -25,6 +25,11 @@
    posts.jsonl (who approved, when, the exact words, what Google answered). Google is asked again first: a review someone has already
    answered (in Google itself) is never answered twice.
 
+   Peak's own team (10 Dec 2026, Matthew: "build it out for cammie tyler and scott ... keep it hidden then I will let you know when to
+   unlock it"): a ticket may also name Tyler, Cammie or Scott Wilson (RV_TEAM, exact account names, nobody else), and only while Matthew's
+   switch is on: reviews-team.json in the data folder, {"on": true}, written by the desk from his own login (More › Settings). Missing or
+   off: only Matthew's tickets count, as before. posts.jsonl records who posted. The nightly alert still goes to Matthew only.
+
    Tests: GBP_REVIEWS_DATA (the data folder), GBP_API_MOCK (http://127.0.0.1:... stands in for Google, token "mock"), GBP_REVIEWS_JV_TOOL
    (stands in for jvdesk.php), GBP_REVIEWS_TEST_OWNER (one more name a ticket may carry, honoured only with GBP_API_MOCK), ANTHROPIC_MOCK. */
 declare(strict_types=1);
@@ -35,7 +40,8 @@ foreach (['store', 'auth', 'google', 'claude'] as $f) require __DIR__ . '/lib/' 
 
 const RV_ACCOUNT = 'accounts/107280456793948659363';
 const RV_LOCATION = '17233438753133451747';   /* Peak Pickleball */
-const RV_OWNER = 'Matthew Sharpe';            /* the only person whose tap posts */
+const RV_OWNER = 'Matthew Sharpe';            /* the person whose tap posts */
+const RV_TEAM = ['Tyler', 'Cammie', 'Scott Wilson'];   /* 10 Dec: Peak's team, only while reviews-team.json says on (Matthew's switch) */
 const RV_JV_MAIN = 'h202611181123486ccb';     /* Matthew's main J.A.R.V.I.S. thread */
 /* Peak's public front desk, as Peak's own website gives it (research.md, checked 19 Oct 2026): the phone and info@ */
 const RV_CONTACT = 'the front desk at (719) 377-4725 or info@peakpickleball.us';
@@ -52,6 +58,8 @@ function rvDir(): string {
     if (!is_dir($d . '/tickets')) @mkdir($d . '/tickets', 0700, true);
     return $d;
 }
+/** Matthew's switch for Peak's team (10 Dec 2026): reviews-team.json {"on": true}; missing or anything else = off */
+function rvTeamOn(): bool { $f = rvDir() . '/reviews-team.json'; $j = is_file($f) ? json_decode((string) file_get_contents($f), true) : null; return is_array($j) && ($j['on'] ?? false) === true; }
 function rvRead(): array {
     $f = rvDir() . '/reviews.json'; $j = is_file($f) ? json_decode((string) file_get_contents($f), true) : null;
     $j = is_array($j) ? $j : []; $j['items'] = is_array($j['items'] ?? null) ? $j['items'] : []; return $j;
@@ -271,12 +279,13 @@ function rvItemEdit(string $hid, callable $fn): array {
 function rvPost(string $hid, string $ticket, string $text, int $only = 0): array {
     $text = trim(str_replace("\r\n", "\n", $text));
     /* the ticket: written by the desk for Matthew's own tap, for this review and these exact words, 2 minutes, once */
-    if (!preg_match('/^[a-f0-9]{32}$/', $ticket)) return ['ok' => false, 'why' => 'ticket', 'error' => 'Posting needs Matthew’s own tap on Approve & post.'];
+    if (!preg_match('/^[a-f0-9]{32}$/', $ticket)) return ['ok' => false, 'why' => 'ticket', 'error' => 'Posting needs a tap on Approve & post by someone allowed to post.'];
     $tf = rvDir() . '/tickets/' . $ticket . '.json'; $t = is_file($tf) ? json_decode((string) file_get_contents($tf), true) : null; @unlink($tf);
     foreach (glob(rvDir() . '/tickets/*.json') ?: [] as $f) if (filemtime($f) < time() - 600) @unlink($f);
-    $owners = [RV_OWNER]; if (rvMock() !== '' && (string) getenv('GBP_REVIEWS_TEST_OWNER') !== '') $owners[] = (string) getenv('GBP_REVIEWS_TEST_OWNER');
+    $owners = [RV_OWNER]; if (rvTeamOn()) $owners = array_merge($owners, RV_TEAM);
+    if (rvMock() !== '' && (string) getenv('GBP_REVIEWS_TEST_OWNER') !== '') $owners[] = (string) getenv('GBP_REVIEWS_TEST_OWNER');
     if (!is_array($t) || ($t['hid'] ?? '') !== $hid || !hash_equals((string) ($t['sha'] ?? ''), hash('sha256', $text)) || (int) ($t['at'] ?? 0) < time() - RV_TICKET_SECS || !in_array((string) ($t['by'] ?? ''), $owners, true))
-        return ['ok' => false, 'why' => 'ticket', 'error' => 'Posting needs Matthew’s own tap on Approve & post.'];
+        return ['ok' => false, 'why' => 'ticket', 'error' => 'Posting needs a tap on Approve & post by someone allowed to post.'];
     $by = (string) $t['by'];
     if ($text === '' || mb_strlen($text) > 4000) return ['ok' => false, 'error' => 'The reply is empty or too long.'];
     if (preg_match('/\[[^\]]{1,60}\]/u', $text)) return ['ok' => false, 'error' => 'Fill in or remove the [bracketed] part first.'];

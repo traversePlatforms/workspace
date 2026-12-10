@@ -677,7 +677,7 @@ function ctSign(string $cid, array $in, string $sig, array $logo): array {
         return ['ok' => true, 'state' => $c['state']];
     });
     if (empty($res['ok'])) return $res;
-    if ($res['state'] === 'signed') ctAfterFinal($cid); else ctAskCountersign($cid);
+    if ($res['state'] === 'signed') ctAfterFinal($cid); else { ctAskCountersign($cid); ctToSignAlert($cid); }
     try { acSigned($cid); } catch (Throwable $e) { error_log('peak signed notice: ' . $e->getMessage()); }   /* 8 Dec: J.A.R.V.I.S. tells Matthew (desk-auto.php) */
     return $res;
 }
@@ -714,6 +714,18 @@ function ctAfterFinal(string $cid): void {
     try { ctPost(['cid' => $cid, 'what' => 'copy'], PE_BY); } catch (Throwable $e) { error_log('peak contract copy: ' . $e->getMessage()); }
     if (ctConf($A)['auto']) ctPost(['cid' => $cid, 'what' => 'welcome'], PE_BY);
     try { dlAfterSign((string) $c['did'], (string) $c['by']); } catch (Throwable $e) { error_log('peak contract rest: ' . $e->getMessage()); }   /* 3 Dec: Close this sponsor, step 4 */
+}
+/** 10 Dec 2026 (Matthew: "yes add the alert when a sponsor signs"): the sponsor signed and it waits on Peak's countersigner: one alert
+    (key ct-tosign:<cid>, so once) to the seller and Matthew, as ctAfterFinal's. Not when Peak's signature goes on at once (final straight
+    away): the Signed online alert covers that, and it stays as is when Peak countersigns. */
+function ctToSignAlert(string $cid): void {
+    try {
+        $c = ctAll()['c'][$cid] ?? null; if (!$c || ($c['state'] ?? '') !== 'countersign') return;
+        $D = dlAll()[$c['did']] ?? null; if (!$D) return;
+        $who = array_values(array_unique(array_filter([(string) $c['by'], IN_OWNER], fn($n) => $n !== '' && alReach($n)))); if (!$who) return;
+        $cs = trim((string) ($c['csWho']['name'] ?? '')); $v = dlLast($D);
+        alertNew('ct-tosign:' . $cid, 'inbox', 'Signed by ' . $c['signed']['typed'] . ': ' . $c['company'] . ', ' . ctMoney((int) $v['totals']['total']) . '. Waiting on ' . ($cs !== '' ? $cs : 'Peak') . ' to countersign', './#card/sponsor/' . $c['id'], $who);
+    } catch (Throwable $e) { error_log('peak contract to-sign alert: ' . $e->getMessage()); }
 }
 /** the countersign link to Peak's countersigner (the server's own mailbox, as the end-of-day email) */
 function ctAskCountersign(string $cid): void {

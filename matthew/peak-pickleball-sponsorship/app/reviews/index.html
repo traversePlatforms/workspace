@@ -287,7 +287,7 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
     if (!LG.length) li.appendChild(el('p', 'soft', 'Nothing posted yet.'));
     LG.forEach(function (r) {
       var d = el('div', 'lg'), top = el('div');
-      top.appendChild(el('span', r.ok ? 'ok' : 'no', r.ok ? 'Posted' : 'Not posted')); top.appendChild(document.createTextNode(' ' + when(r.at) + ', approved by ' + r.by + ', ' + r.stars + '★' + (r.first ? ' (' + r.first + ')' : '')));
+      top.appendChild(el('span', r.ok ? 'ok' : 'no', r.ok ? 'Posted' : 'Not posted')); top.appendChild(document.createTextNode(' ' + when(r.at) + ', ')); top.appendChild(el('span', 'by', (r.ok ? 'Posted by ' : 'Tried by ') + r.by)); top.appendChild(document.createTextNode(', ' + r.stars + '★' + (r.first ? ' (' + r.first + ')' : '')));   /* 10 Dec: who posted (Matthew, or Tyler, Cammie or Scott once he opens it to them) */
       if (!r.ok) top.appendChild(el('span', 'soft', ': ' + (r.error || r.why || ('Google ' + r.status))));
       d.appendChild(top); d.appendChild(el('div', 't', r.text)); li.appendChild(d);
     });
