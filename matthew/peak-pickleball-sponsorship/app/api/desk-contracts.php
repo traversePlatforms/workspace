@@ -558,6 +558,11 @@ function ctCard(array $c): array {
     if (!empty($c['signed'])) { $s = $c['signed']; $o['signed'] = ['name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'legal' => $s['fields']['legal_name'], 'at' => $s['at'], 'device' => $s['device'], 'ip' => $s['ip'], 'logo' => !empty($s['logo']), 'logoName' => (string) ($s['logoName'] ?? '')]; }
     if (!empty($c['counter'])) $o['counter'] = ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at'], 'auto' => !empty($c['counter']['auto'])];
     if (!empty($c['csWho'])) $o['csWho'] = (string) $c['csWho']['name'];
+    /* 10 Dec 2026 (Matthew: see whether Tyler opened his countersign link): the countersign link's own opens, apart from the sponsor's views */
+    if (!empty($c['csWho']) || !empty($c['csViews']) || !empty($c['csMail'])) {
+        $cv = array_values(array_filter((array) ($c['csViews'] ?? []), fn($v) => empty($v['bot'])));
+        $o['csOpened'] = count($cv); $o['csSeen'] = $cv ? (int) end($cv)['at'] : 0; $o['csSent'] = !empty($c['csMail']['ok']) ? (int) $c['csMail']['at'] : 0;
+    }
     $o['pdf'] = !empty($c['pdf']) && is_file(dlDir() . '/' . $c['pdf']); $o['post'] = $c['post'] ?? new stdClass();
     /* 9 Dec 2026 (Change terms): the same link showing a newer version; the versions it showed before, their views and when replaced */
     if (!empty($c['updated'])) $o['updated'] = array_intersect_key($c['updated'], ['at' => 1, 'by' => 1, 'v' => 1, 'line' => 1, 'why' => 1, 'mail' => 1, 'go' => 1]);
@@ -601,6 +606,16 @@ function ctOpen(string $cid, string $tok, string $what): array {
     $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c || !hash_equals(ctTok($c, $what), $tok)) return ['why' => 'That link did not work.', 'code' => 404];
     $D = dlAll()[$c['did']] ?? null; $R = recs('sponsor')[$c['id']] ?? ['id' => $c['id'], 'name' => $c['company']];
     return ['c' => $c, 'D' => $D, 'R' => $R, 'conf' => ctConf($A)];
+}
+/** 10 Dec 2026: an open of the countersign link (not the POST that signs), kept in csViews, never in views; the first real one alerts Matthew once */
+function ctCsSeen(string $cid, bool $bot): void {
+    $first = false; $co = ''; $who = 'Peak';
+    dlLock(function () use ($cid, $bot, &$first, &$co, &$who) {
+        $A = ctAll(); if (!isset($A['c'][$cid])) return; $c = $A['c'][$cid]; $v = (array) ($c['csViews'] ?? []);
+        $first = !$bot && !array_filter($v, fn($x) => empty($x['bot'])); $co = (string) $c['company']; $who = ctFirst((string) ($c['csWho']['name'] ?? 'Peak'));
+        $v[] = ['at' => ctNow(), 'dv' => ctDevice()] + ($bot ? ['bot' => 1] : []); $A['c'][$cid]['csViews'] = array_slice($v, -50); ctSave($A);
+    });
+    if ($first) { try { if (alReach(IN_OWNER)) { $id = (string) (ctAll()['c'][$cid]['id'] ?? ''); alertNew('cs-open:' . $cid, 'inbox', $who . ' opened the countersign link: ' . $co, './#card/sponsor/' . $id, [IN_OWNER]); } } catch (Throwable $e) { error_log('peak cs-open alert: ' . $e->getMessage()); } }
 }
 function ctSeen(string $cid, bool $bot): void { dlLock(function () use ($cid, $bot) { $A = ctAll(); if (!isset($A['c'][$cid])) return; $v = (array) ($A['c'][$cid]['views'] ?? []); $v[] = ['at' => ctNow(), 'dv' => ctDevice()] + ($bot ? ['bot' => 1] : []); $A['c'][$cid]['views'] = array_slice($v, -50); ctSave($A); }); }
 /** what a signature PNG must be (as the tablet's dlSign checks it) */

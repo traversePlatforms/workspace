@@ -978,7 +978,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-09.10';
+  var BUILD = '2026-12-10.1';
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -6123,6 +6123,10 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (c.mail && c.mail.ok && c.mail.state && c.mail.state !== 'sent' && c.mail.state !== 'dup' && c.state === 'sent') t += ' · the email did not go: ' + (c.mail.why || c.mail.state);
     if (c.signed) t = CTST[c.state] + ' by ' + c.signed.name + ', ' + c.signed.title + ' for ' + c.signed.legal + ', ' + when(c.signed.at) + (c.signed.logo ? ' · logo received' : '') + (c.counter ? ' · Peak: ' + c.counter.name + (c.counter.auto ? ' (automatic signature)' : ' (countersigned ' + when(c.counter.at) + ')') : c.csWho ? ' · ' + c.csWho + ' countersigns next' : '');
     w.appendChild(el('small', null, t));
+    if (c.state === 'countersign' && c.csWho) {   /* 10 Dec 2026 (Matthew): did Tyler open his link */
+      var cn = c.csWho.split(' ')[0];
+      w.appendChild(el('small', null, (c.csSent ? 'Countersign link sent to ' + cn + ' ' + when(c.csSent) : 'Countersign link not sent yet') + ' · ' + (c.csOpened ? 'Opened by ' + cn + ' ' + when(c.csSeen) : 'Not opened yet')));
+    }
     var row = el('div', 'seg ctacts'), B = function (txt, act, fn) { var x = el('button', null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
     if (c.state === 'sent') B('Void the link', 'ctvoid', function () { if (confirm('Void the signing link sent to ' + c.to + '? It stops working at once.')) save('ctvoid', { cid: c.cid }, 'Link voided'); });
     if (c.pdf) { var a = el('a', null, 'Signed PDF'); a.href = API + '?action=ctfile&k=pdf&cid=' + encodeURIComponent(c.cid); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-act', 'ctpdf'); row.appendChild(a); }

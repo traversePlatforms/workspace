@@ -2562,6 +2562,16 @@ try {
       ok(X6.P.text.includes('Signed for Peak: Tyler Somogye, General Manager'), 'the contract names who will sign for Peak: Tyler Somogye, General Manager');
       const cs6 = X6.notes.find((m) => /Countersign/.test(m.subject)); ok(/Peak countersigns next/.test(X6.y.t) && cs6 && cs6.to === 'tylersomogye@peakpickleball.us' && X6.mails.length === 0, 'the sponsor signs: the countersign link goes to Tyler, and no copy yet (it is not final)');
       const csl6 = cs6.body.match(/https?:\/\/\S+\?cs=\S+/)[0], h6 = await (await fetch(csl6)).text(); ok(/name="title"[^>]*value="General Manager"/.test(h6) && /name="typed"[^>]*value="Tyler Somogye"/.test(h6), 'the countersign page has his name and title in');
+      { /* 10 Dec 2026: seeing whether Tyler opened his countersign link (csViews apart from views; bots and the POST never count; one alert) */
+        const cid6 = csl6.match(/\?cs=([^&\s]+)/)[1], CF = join(LD, 'deals', 'contracts.json'), cardOf = async () => (await a('data')).sponsor.contracts.find((c) => c.cid === cid6), csq = () => JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.filter((q) => q.k === 'cs-open:' + cid6);
+        let K6 = JSON.parse(readFileSync(CF, 'utf8')), C6c = K6.c[cid6]; let cd = await cardOf(); const vb = (C6c.views || []).length;
+        ok((C6c.csViews || []).length === 1 && C6c.csViews[0].bot === 1 && !(C6c.views || []).some((v) => v.dv === C6c.csViews[0].dv && !v.bot) && cd.csOpened === 0 && cd.csSeen === 0 && cd.views === 0 && cd.csSent > 0 && csq().length === 0, 'the countersign link fetched the second it was sent is a preview bot: kept in csViews with the bot flag, not in views, not counted, no alert');
+        K6.c[cid6].csMail.at -= 3600; writeFileSync(CF, JSON.stringify(K6));
+        const CH = { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0) Chrome/130' } };
+        await (await fetch(csl6, CH)).text(); await (await fetch(csl6, CH)).text(); cd = await cardOf(); K6 = JSON.parse(readFileSync(CF, 'utf8')); C6c = K6.c[cid6];
+        ok(C6c.csViews.length === 3 && C6c.csViews.filter((v) => !v.bot).length === 2 && /^[0-9a-f]{10}$/.test(C6c.csViews[2].dv) && (C6c.views || []).length === vb && cd.csOpened === 2 && cd.csSeen === C6c.csViews[2].at, 'two real opens: csOpened 2, csSeen the last, the sponsor’s views untouched');
+        ok(csq().length === 1 && csq()[0].who === 'Matthew Sharpe' && /^Tyler opened the countersign link: /.test(csq()[0].text), 'Matthew gets one alert, "Tyler opened the countersign link", once for two opens');
+      }
       const g6 = GM.sent.length, y6 = await post(csl6, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, ft: ft(h6) }); const m6 = GM.sent.slice(g6).map(mimeParts);
       ok(/Countersigned/.test(y6.t) && (await b('data')).sponsor.deals.find((d) => d.did === X6.did).signed.counter.name === 'Tyler Somogye' && m6.length === 1 && m6[0].subject === 'Your signed Peak Pickleball sponsorship agreement', 'Tyler countersigns: final, and the sponsor’s signed copy goes at once');
       /* automatic: refused before adoption */
@@ -4283,7 +4293,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-09.10' && old !== pg, 'the build stamp is 2026-12-09.10 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-10.1' && old !== pg, 'the build stamp is 2026-12-10.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

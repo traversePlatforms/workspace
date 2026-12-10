@@ -87,6 +87,7 @@ if ($cs) {
     if ($st === 'signed') $page('Already countersigned', '<p style="margin:0">' . $h($c['company']) . '’s agreement is final.</p>' . $pdfLink($c));
     if ($st !== 'countersign') $page('Not ready to countersign', '<p style="margin:0">The sponsor has not signed this one.</p>');
     if (!empty($D['off'])) $page('Nothing to countersign', '<p style="margin:0">' . $h(CT_REMOVED) . '</p>');
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') ctCsSeen($c['cid'], bkBot($ua, (int) ($c['csMail']['at'] ?? 0)));   /* 10 Dec 2026: Tyler's open of his link */
     $err = ''; $val = ['typed' => (string) ($c['csWho']['name'] ?? ''), 'title' => strcasecmp((string) ($c['csWho']['name'] ?? ''), $conf['csName']) === 0 ? $conf['peakTitle'] : ''];
     $ftok = substr(hash_hmac('sha256', 'ctform|cs|' . $c['cid'], dlKey()), 0, 24);
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
