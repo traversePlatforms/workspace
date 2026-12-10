@@ -14,6 +14,8 @@
  *   php hire.php owner "Name" email --code-stdin   make or update the owner; the code is read from stdin, never printed
  *   php hire.php check                             counts only (people, locations, applicants), no names
  *   php hire.php sweep                             off-hold dates and the reactivation rule now (also runs with the screens)
+ *   php hire.php tick                              the sweep and the message scheduler's runs that are due (10 Dec 2026; the cloud
+ *                                                  computer's hiring-tick timer runs it every 15 minutes, real and --demo); counts only
  *   php hire.php missedcall --loc <slug> --from <number>
  *                                                  the missed-call text back (phase-2 stub): writes the text to the outbox, held;
  *                                                  prints ids and counts only
@@ -23,7 +25,7 @@
  *   php hire.php readq                             resume batches: read every resume still waiting (prints a count)
  *   php hire.php surgetemplates --loc <slug>       Cai's email templates (surge-templates.php) onto that location's triggers;
  *                                                  fills the office address, ZIP and directions only where they are empty
- *   --demo                                         with check, sweep, missedcall, readq or surgetemplates: the demo store instead
+ *   --demo                                         with check, sweep, tick, missedcall, readq or surgetemplates: the demo store instead
  *
  * Demo mode (SPEC, Demo mode): the Demo switch in the top bar. The store for each request is chosen here from the session (lib.php,
  * demoSession()): Demo on = every action, report, export, file and log uses hiring-data/demo/ and the real hire.sqlite is not opened. */
@@ -33,6 +35,7 @@ require __DIR__ . '/mail.php';
 require __DIR__ . '/reports.php';
 require __DIR__ . '/demo.php';
 require __DIR__ . '/surge-templates.php';
+require __DIR__ . '/dash.php';
 
 /* ---- the command line ---- */
 if (PHP_SAPI === 'cli') {
@@ -65,6 +68,7 @@ if (PHP_SAPI === 'cli') {
         exit(0);
     }
     if ($cmd === 'sweep') { echo jenc(sweep(true)), "\n"; exit(0); }
+    if ($cmd === 'tick') { $sw = sweep(true); $sc = schedTick(true); echo jenc(['store' => isDemo() ? 'demo' : 'real', 'sweep' => $sw, 'scheduler' => array_map(fn($r) => ['id' => $r['id'], 'people' => $r['n'], 'mode' => $r['mode']], $sc['ran'] ?? [])]), "\n"; exit(0); }
     if ($cmd === 'readq') { echo jenc(['read' => rqReadPending(600), 'store' => isDemo() ? 'demo' : 'real']), "\n"; exit(0); }
     if ($cmd === 'surgetemplates') {
         $l = one('SELECT * FROM locations WHERE slug = ?', [$cliOpt('--loc')]); if (!$l) { fwrite(STDERR, "--loc <slug>: no such location\n"); exit(1); }
@@ -77,7 +81,7 @@ if (PHP_SAPI === 'cli') {
         try { echo jenc(['ok' => true] + missedCall((int) $l['id'], $opt('--from'), 'Missed call')), "\n"; exit(0); }
         catch (HireFail $e) { fwrite(STDERR, $e->getMessage() . "\n"); exit(1); }
     }
-    fwrite(STDERR, "usage: php hire.php init | owner \"Name\" email --code-stdin | check | sweep | readq | surgetemplates --loc <slug> | missedcall --loc <slug> --from <number> | demoreset [--seed N] [--now T] [--base URL]  (--demo: the demo store)\n"); exit(1);
+    fwrite(STDERR, "usage: php hire.php init | owner \"Name\" email --code-stdin | check | sweep | tick | readq | surgetemplates --loc <slug> | missedcall --loc <slug> --from <number> | demoreset [--seed N] [--now T] [--base URL]  (--demo: the demo store)\n"); exit(1);
 }
 
 /* ---- the web ---- */
@@ -169,7 +173,7 @@ function handle(string $action, bool $isPost, array $b): array {
         if (!isset($S[$n])) fail('No such sample.', 404);
         header('Content-Type: ' . ($S[$n][0] === 'message/rfc822' ? 'text/plain; charset=utf-8' : $S[$n][0])); header('Content-Disposition: attachment; filename="' . $n . '"'); echo $S[$n][1]; exit;
     }
-    if (in_array($action, ['list', 'hubnext', 'hubstats', 'calendar', 'next', 'calltiles'], true)) sweep();
+    if (in_array($action, ['list', 'hubnext', 'hubstats', 'calendar', 'next', 'calltiles', 'dash', 'schedules'], true)) { sweep(); schedTick(); }
     if ($action === 'signout') { if ($DM) { demoSessionDrop($tokRaw); setMode('real'); } q('DELETE FROM sessions WHERE tok = ?', [$tokH]); sesCookie('', 1); return []; }
     if ($action === 'me') {
         $locs = []; foreach (myRoles($me) as $lid => $roles) { $l = loc($lid); $locs[] = ['id' => $lid, 'name' => $l['name'], 'slug' => $l['slug'], 'roles' => $roles]; }
@@ -252,6 +256,24 @@ function handle(string $action, bool $isPost, array $b): array {
             $out['others'] = all('SELECT id, name, phone, email, job, status, applied_at FROM applicants WHERE loc_id IN (' . inList(scope($me, $L)) . ") AND status <> 'new' AND $qw ORDER BY applied_at DESC LIMIT 20", $qa);
         }
         return $out;
+    }
+    /* 10 Dec 2026 (Cai): the Dashboard (dash.php), one location at a time */
+    if ($action === 'dash') { $lid = (int) $L; need($me, $lid, 'view'); return ['dash' => dashboard($lid, (string) ($b['range'] ?? 'today'), $now)]; }
+    /* the message scheduler (dash.php): admins; the email switch is Matthew's (the owner's) only */
+    if ($action === 'schedules') {
+        $lid = (int) $L; need($me, $lid, 'admin');
+        return ['schedules' => array_map(fn($r) => schedOut($r, $now), all('SELECT * FROM schedules WHERE loc_id = ? AND active >= 0 ORDER BY id', [$lid])), 'emailOn' => schedEmailOn($lid), 'canSwitch' => $me['owner'],
+            'who' => SCHED_WHO, 'days' => SCHED_DAYS, 'tiles' => CALL_TILES, 'tz' => tzOf(loc($lid))->getName()];
+    }
+    if ($action === 'schedruns') {
+        $row = one('SELECT * FROM schedules WHERE id = ?', [(int) ($b['id'] ?? 0)]); if (!$row) fail('No such schedule.', 404); need($me, (int) $row['loc_id'], 'admin');
+        return ['runs' => array_map(fn($r) => ['at' => (int) $r['at'], 'day' => $r['day'], 'mode' => $r['mode'], 'n' => (int) $r['n'], 'items' => json_decode($r['items'], true) ?: []], all('SELECT * FROM schedruns WHERE sched_id = ? ORDER BY id DESC LIMIT 20', [$row['id']]))];
+    }
+    if ($action === 'schedpreview') {   /* who it would go to right now (nothing kept, nothing written); a saved one by id, or the settings being edited */
+        $lid = (int) $L; need($me, $lid, 'admin');
+        $row = !empty($b['id']) ? one('SELECT * FROM schedules WHERE id = ? AND loc_id = ?', [(int) $b['id'], $lid]) : ['id' => 0, 'loc_id' => $lid, 'name' => oneLine($b['name'] ?? 'Preview', 80), 'cfg' => jenc(schedClean($lid, (array) ($b['cfg'] ?? []))), 'last_day' => ''];
+        if (!$row) fail('No such schedule.', 404);
+        return ['preview' => schedRun($row, $now, $ME, false)];
     }
     if ($action === 'calltiles') { return ['tiles' => callTiles(scope($me, $L)), 'names' => CALL_TILES]; }
     if ($action === 'hubnext') { $ids = scope($me, $L, 'work'); $n = hubQueue($ids, array_map('intval', array_filter(explode(',', (string) ($b['skip'] ?? ''))))); return ['a' => $n['first'] ? detail(app($n['first']), $me) : null, 'why' => $n['why'], 'waiting' => $n['count']]; }
@@ -577,7 +599,7 @@ function handle(string $action, bool $isPost, array $b): array {
                 if (!empty($r['id'])) { $ex = one('SELECT * FROM rounds WHERE id = ? AND loc_id = ?', [(int) $r['id'], $lid]); if (!$ex) fail('No such round.'); q('UPDATE rounds SET name = ?, pos = ?, cfg = ?, active = ? WHERE id = ?', [$name, $i, $cfg, empty($r['off']) ? 1 : 0, $ex['id']]); }
                 else q('INSERT INTO rounds (loc_id, name, pos, cfg, active) VALUES (?,?,?,?,1)', [$lid, $name, $i, $cfg]);
             }
-            tplDefaults($lid); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'rounds saved', 'loc' => $lid]);
+            tplDefaults($lid); tplNamesFromRounds($lid); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'rounds saved', 'loc' => $lid]);
         });
         return [];
     }
@@ -628,9 +650,11 @@ function handle(string $action, bool $isPost, array $b): array {
         if (in_array($a['status'], ['removed', 'hired', 'left', 'hold'], true)) fail('Not for someone ' . strtolower(STATUSES[$a['status']]) . '.');
         if (val("SELECT 1 FROM interviews WHERE app_id = ? AND status = 'booked'", [$a['id']])) fail('They have a booking. Cancel it first.');
         $until = null; $d = trim((string) ($b['until'] ?? ''));
-        if ($d !== '') { $dt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? DateTimeImmutable::createFromFormat('!Y-m-d', $d, tzOf(loc((int) $a['loc_id']))) : false; if (!$dt) fail('The date, as YYYY-MM-DD.'); $until = $dt->setTime(8, 0)->getTimestamp(); if ($until <= $now) fail('Pick a date after today.'); }
-        $note = oneLine($b['note'] ?? '', 300);
-        return ['a' => detail(tx(fn() => appSet((int) $a['id'], ['status' => 'hold', 'hold_until' => $until, 'next_at' => null], $ME, 'on hold', array_filter(['until' => $d, 'note' => $note]))), $me)];
+        if ($d !== '') { $dt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? DateTimeImmutable::createFromFormat('!Y-m-d', $d, tzOf(loc((int) $a['loc_id']))) : false; if (!$dt) fail('The date, as YYYY-MM-DD.'); $until = $dt->setTime(0, 0)->getTimestamp(); if ($until <= $now) fail('Pick a date after today.'); }   /* the start of that day (10 Dec: in Came off hold when the day begins) */
+        $note = oneLine($b['note'] ?? '', 300); $set = ['status' => 'hold', 'hold_until' => $until, 'next_at' => null];
+        /* 10 Dec (Cai): On hold straight from Process: it counts as processed (by whoever put them on hold, if no one vetted them yet) */
+        if ($a['status'] === 'new') { $set['processed_at'] = $now; if ($a['vetted_by'] === '') $set['vetted_by'] = $ME; }
+        return ['a' => detail(tx(fn() => appSet((int) $a['id'], $set, $ME, 'on hold', array_filter(['until' => $d, 'note' => $note, 'from' => $a['status'] === 'new' ? 'Process' : '']))), $me)];
     }
     if ($action === 'unhold') {
         $a = needApp($me, (int) ($b['id'] ?? 0), 'work'); if ($a['status'] !== 'hold') fail('Not on hold.');
@@ -668,6 +692,22 @@ function handle(string $action, bool $isPost, array $b): array {
         return ['url' => deskBase() . 'api/feed.php?t=' . tokPrefix() . $tok];
     }
     if ($action === 'feedoff') { tx(function () use ($me, $now, $ME) { q("UPDATE people SET feed_hash = '', feed_at = NULL WHERE id = ?", [$me['id']]); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'calendar feed off']); }); return ['on' => false]; }
+    /* ---- the message scheduler (10 Dec 2026) ---- */
+    if ($action === 'schedsave') { $lid = (int) $L; need($me, $lid, 'admin'); return ['id' => tx(fn() => schedSave($lid, $b, $ME, $now))]; }
+    if ($action === 'schedremove') {   /* kept (with its run log), just gone from the list and never run again */
+        $lid = (int) $L; need($me, $lid, 'admin'); $row = one('SELECT * FROM schedules WHERE id = ? AND loc_id = ?', [(int) ($b['id'] ?? 0), $lid]); if (!$row) fail('No such schedule.', 404);
+        tx(function () use ($row, $ME, $now, $lid) { q('UPDATE schedules SET active = -1, updated = ? WHERE id = ?', [$now, $row['id']]); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'schedule removed', 'loc' => $lid, 'schedule' => (int) $row['id']]); });
+        return [];
+    }
+    if ($action === 'schedrun') {   /* Run now: a run like the timed one (a dry run while the email switch is off), kept in the log */
+        $lid = (int) $L; need($me, $lid, 'admin'); $row = one('SELECT * FROM schedules WHERE id = ? AND loc_id = ? AND active >= 0', [(int) ($b['id'] ?? 0), $lid]); if (!$row) fail('No such schedule.', 404);
+        $r = tx(fn() => schedRun($row, $now, $ME, true, 'run now by ' . $ME)); unset($r['items']); return ['run' => $r];
+    }
+    if ($action === 'schedemail') {   /* Matthew's switch: until he turns it on, every run is a dry run */
+        if (!$me['owner']) fail('Only Matthew turns scheduler email on.', 403);
+        $lid = (int) $L; need($me, $lid, 'admin'); $on = !empty($b['on']); kvSet('sched.email.' . $lid, $on);
+        logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'scheduler email', 'loc' => $lid, 'on' => $on]); return ['emailOn' => schedEmailOn($lid)];
+    }
     if ($action === 'aiset') { if (!$me['owner']) fail('Owner only.', 403); kvSet('ai.on', !empty($b['on'])); logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'ai setting', 'on' => !empty($b['on'])]); return ['aiOn' => aiOn()]; }
     fail('Unknown action.', 404);
 }

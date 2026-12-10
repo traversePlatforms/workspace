@@ -10,3 +10,4 @@ drive-backup
 peak-finders
 peak-radio
 peak-contract-watch
+hiring-tick

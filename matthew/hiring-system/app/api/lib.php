@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-09.4';
+const HIRE_BUILD = '2026-12-10.1';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -135,13 +135,19 @@ CREATE INDEX IF NOT EXISTS ql_app ON qlinks (app_id);
 CREATE TABLE IF NOT EXISTS qanswers (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL DEFAULT 0, questions TEXT NOT NULL, answers TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL, versions INTEGER NOT NULL DEFAULT 1, UNIQUE (app_id, round_id));
 CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY, person_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, app_id INTEGER NOT NULL, at INTEGER NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL, seen INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS al_p ON alerts (person_id, seen);
+CREATE TABLE IF NOT EXISTS schedules (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, name TEXT NOT NULL, active INTEGER NOT NULL DEFAULT 1, cfg TEXT NOT NULL, by TEXT NOT NULL, at INTEGER NOT NULL, updated INTEGER NOT NULL, last_day TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS schedruns (id INTEGER PRIMARY KEY, sched_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, day TEXT NOT NULL, mode TEXT NOT NULL, n INTEGER NOT NULL, items TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS sr_s ON schedruns (sched_id, id);
 SQL);
 }
 /* the additions of 7 Dec 2026 (SPEC, Additions): columns added, nothing dropped or rewritten; settings already saved stay as they are
    (new keys come from locDefaults() when read); new templates go in with INSERT OR IGNORE so edited ones stay. Runs once per version.
    Version 3 (9 Dec 2026): the resume batches' two tables (made in schema(), CREATE IF NOT EXISTS) and the "First outreach" template.
-   Version 4 (9 Dec 2026): the questionnaire's three tables (qlinks, qanswers, alerts; schema()) and the "Round 3 questionnaire" template. */
-const SCHEMA_V = 4;
+   Version 4 (9 Dec 2026): the questionnaire's three tables (qlinks, qanswers, alerts; schema()) and the "Round 3 questionnaire" template.
+   Version 5 (10 Dec 2026, Cai): "Training" is "Orientation" (rounds renamed; interviews keep their round by id, so nothing else moves), a
+   Final round between the 2nd interview and Orientation where a location has none, the booked / reminder templates named after their
+   rounds again, and the message scheduler's two tables (schedules, schedruns; schema()). */
+const SCHEMA_V = 5;
 function migrate(PDO $p): void {
     $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
     if ($ver() >= SCHEMA_V) return;
@@ -162,7 +168,7 @@ function migrate(PDO $p): void {
             by TEXT NOT NULL, at INTEGER NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0)");
         $p->exec('CREATE INDEX IF NOT EXISTS bl_app ON booklinks (app_id)');
         $p->exec("UPDATE applicants SET opted_out = 1 WHERE removed_reason = " . $p->quote(OPT_OUT_REASON) . " OR id IN (SELECT app_id FROM history WHERE kind = 'removed' AND data LIKE " . $p->quote('%' . OPT_OUT_REASON . '%') . ")");
-        foreach ($p->query('SELECT id FROM locations')->fetchAll() as $l) tplDefaults((int) $l['id']);
+        foreach ($p->query('SELECT id FROM locations')->fetchAll() as $l) { roundsV5($p, (int) $l['id']); tplDefaults((int) $l['id']); tplNamesFromRounds((int) $l['id']); }
         $p->exec("INSERT INTO kv (k, v) VALUES ('schema.v', '" . SCHEMA_V . "') ON CONFLICT (k) DO UPDATE SET v = excluded.v");
         $p->exec('COMMIT');
     } catch (Throwable $e) { $p->exec('ROLLBACK'); throw $e; }
@@ -250,7 +256,34 @@ function locSettings(array $loc): array {
 function loc(int $id): array { $l = one('SELECT * FROM locations WHERE id = ?', [$id]); if (!$l) fail('No such location.', 404); return $l; }
 function tzOf(array $loc): DateTimeZone { try { return new DateTimeZone(locSettings($loc)['tz'] ?: 'America/Denver'); } catch (Throwable) { return new DateTimeZone('America/Denver'); } }
 function slugify(string $s): string { $s = strtolower(trim(preg_replace('/[^a-z0-9]+/i', '-', iconv('UTF-8', 'ASCII//TRANSLIT', $s) ?: $s) ?? '', '-')); return $s !== '' ? substr($s, 0, 40) : 'location'; }
-const ROUND_DEFAULTS = ['1st interview', '2nd interview', 'Training', 'First day'];
+/* 10 Dec 2026 (Cai): a third, Final round before Orientation (was "Training") */
+const ROUND_DEFAULTS = ['1st interview', '2nd interview', 'Final round', 'Orientation', 'First day'];
+/* the v5 change for one location (migrate): Training becomes Orientation ("Orientation and Training" too), and a Final round goes in
+   before Orientation when the location has a 2nd round and no final / 3rd one. Interviews point at rounds by id, so every booking,
+   history line and report keeps working. Returns what changed (kept in kv rounds.v5.<location>). */
+function roundsV5(PDO $p, int $locId): array {
+    $rs = $p->query('SELECT * FROM rounds WHERE loc_id = ' . $locId . ' ORDER BY pos, id')->fetchAll(); $done = [];
+    foreach ($rs as &$r) {
+        if (!preg_match('/\btraining\b/i', $r['name'])) continue;
+        $new = preg_match('/orientation/i', $r['name']) ? 'Orientation' : trim(preg_replace('/\btraining\b/i', 'Orientation', $r['name']));
+        $st = $p->prepare('UPDATE rounds SET name = ? WHERE id = ?'); $st->execute([$new, $r['id']]); $done[] = $r['name'] . ' -> ' . $new; $r['name'] = $new;
+    } unset($r);
+    $hasFinal = (bool) array_filter($rs, fn($r) => preg_match('/final|3rd|third/i', $r['name']));
+    $second = null; $orient = null; foreach ($rs as $i => $r) { if ($second === null && preg_match('/2nd|second/i', $r['name'])) $second = $i; if ($orient === null && preg_match('/orientation/i', $r['name'])) $orient = $i; }
+    if (!$hasFinal && $second !== null && $orient !== null && $orient > $second) {
+        $pos = (int) $rs[$orient]['pos'];
+        $p->exec('UPDATE rounds SET pos = pos + 1 WHERE loc_id = ' . $locId . ' AND pos >= ' . $pos);
+        $st = $p->prepare('INSERT INTO rounds (loc_id, name, pos, cfg, active) VALUES (?, ?, ?, ?, 1)'); $st->execute([$locId, 'Final round', $pos, jenc(['slots' => [], 'who' => '', 'where' => '', 'closed' => []])]);
+        $done[] = 'Final round added before ' . $rs[$orient]['name'];
+    }
+    if ($done) { $st = $p->prepare('INSERT INTO kv (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v'); $st->execute(['rounds.v5.' . $locId, json_encode(['at' => time(), 'changed' => $done])]); }
+    return $done;
+}
+/* the booked / reminder templates' names follow their round's name (names only; the words an admin wrote stay) */
+function tplNamesFromRounds(int $locId): void {
+    foreach (rounds($locId, true) as $r) foreach (['booked' => 'Booked: ', 'reminder' => 'Reminder: '] as $k => $pre)
+        q("UPDATE templates SET name = ? WHERE loc_id = ? AND tkey = ? AND name LIKE ?", [$pre . $r['name'], $locId, $k . ':' . $r['id'], $pre . '%']);
+}
 function roundCfg(array $r): array { $c = json_decode((string) $r['cfg'], true) ?: []; return $c + ['slots' => [], 'who' => '', 'where' => '', 'closed' => []]; }
 function rounds(int $locId, bool $all = false): array { return all('SELECT * FROM rounds WHERE loc_id = ?' . ($all ? '' : ' AND active = 1') . ' ORDER BY pos, id', [$locId]); }
 function locCreate(string $name, array $settings, string $by): int {
@@ -260,6 +293,9 @@ function locCreate(string $name, array $settings, string $by): int {
         q('INSERT INTO locations (slug, name, settings, at) VALUES (?, ?, ?, ?)', [$slug, $name, jenc($settings + locDefaults()), time()]);
         $id = (int) db()->lastInsertId();
         foreach (ROUND_DEFAULTS as $i => $rn) q('INSERT INTO rounds (loc_id, name, pos, cfg) VALUES (?, ?, ?, ?)', [$id, $rn, $i, jenc(['slots' => [], 'who' => '', 'where' => '', 'closed' => []])]);
+        /* 10 Dec (Cai): the questionnaire goes with the Final round's booking (once the location has questions) */
+        $fin = val("SELECT id FROM rounds WHERE loc_id = ? AND name = 'Final round'", [$id]);
+        if ($fin) { $s = json_decode((string) val('SELECT settings FROM locations WHERE id = ?', [$id]), true); $s['questionnaire'] = ['autoRound' => (int) $fin] + ($s['questionnaire'] ?? []) + locDefaults()['questionnaire']; q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $id]); }
         tplDefaults($id);
         logLine('audit.log', ['at' => time(), 'by' => $by, 'kind' => 'location', 'loc' => $id, 'name' => $name]);
         return $id;

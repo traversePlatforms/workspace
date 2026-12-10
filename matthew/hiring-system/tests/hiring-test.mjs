@@ -31,7 +31,7 @@ const sql = (s, ...a) => JSON.parse(php(['-r', `require 'lib.php'; $r = q($argv[
 
 /* set up: the first location and the owner (the code from here, never printed) */
 section('command line');
-ok(/location 1 made with 4 rounds/.test(php(['hire.php', 'init'])), 'init makes Surge – Englewood with 4 rounds');
+ok(/location 1 made with 5 rounds/.test(php(['hire.php', 'init'])), 'init makes Surge – Englewood with 5 rounds (10 Dec: a Final round)');
 ok(/already set up/.test(php(['hire.php', 'init'])), 'init runs once');
 const OWNER = { email: 'owner@example.com', code: String(10000000 + Math.floor(Math.random() * 89999999)) };
 const o = php(['hire.php', 'owner', 'Test Owner', OWNER.email, '--code-stdin'], OWNER.code);
@@ -71,7 +71,7 @@ const me = await own.get('me');
 ok(me.ok && me.owner && me.locations.length === 1 && me.locations[0].name === 'Surge – Englewood', 'owner sees Surge – Englewood');
 const L1 = me.locations[0].id;
 const loc1 = (await own.get('loc', { loc: L1 })).loc;
-ok(loc1.rounds.map((r) => r.name).join('|') === '1st interview|2nd interview|Training|First day', 'default rounds');
+ok(loc1.rounds.map((r) => r.name).join('|') === '1st interview|2nd interview|Final round|Orientation|First day', 'default rounds (10 Dec: Final round; Training is Orientation)');
 ok(loc1.settings.sources.slice(0, 4).join('|') === 'Indeed|Facebook ads|ZipRecruiter|Instagram ads', 'default sources start Indeed, Facebook ads, ZipRecruiter, Instagram ads');
 ok(loc1.settings.email.send === false, 'email.send is false');
 /* office ZIP and times, so booking and distance work */
@@ -978,6 +978,108 @@ section('Cai, 9 Dec (round 4): Process newest first with a search; Call Hub stat
   ok(/id="psearch"/.test(pg) && /Newest first<\/option><option value="old"/.test(pg) && /id="stats"/.test(pg.slice(pg.indexOf('async function viewProcess'), pg.indexOf('async function procBody'))), 'Process has the search, Newest/Oldest first, and the Today tiles');
 }
 
+section('Cai, 10 Dec (round 5): On hold from Process, Came off hold by itself, the Dashboard, the Message scheduler, a Final round and Orientation');
+{
+  const LD = (await own.post('loccreate', { name: 'Test Dashboard', tz: 'America/Denver' })).id, DAY = 86400;
+  const T0 = Number(php(['-r', "echo (new DateTimeImmutable('now', new DateTimeZone('America/Denver')))->setTime(0, 0)->getTimestamp();"])), NW = NOW();
+  const ld = (await own.get('loc', { loc: LD })).loc, RD = ld.rounds;
+  await own.post('personsave', { loc: LD, id: caller.id, roles: ['caller'] });   /* the test caller works this location too */
+  /* 5: the Final round and Orientation */
+  ok(RD.map((r) => r.name).join('|') === '1st interview|2nd interview|Final round|Orientation|First day' && ld.settings.questionnaire.autoRound === RD[2].id, 'a new location: 1st, 2nd, Final round, Orientation (was Training), First day; the questionnaire goes with the Final round', RD.map((r) => r.name).join('|'));
+  ok((await own.get('templates', { loc: LD })).templates.some((t) => t.tkey === 'booked:' + RD[3].id && t.name === 'Booked: Orientation'), 'the templates carry the new names');
+  ok(!/Training/.test(readFileSync(join(APP, 'index.html'), 'utf8')) && !/'Training'/.test(readFileSync(join(APP, 'api', 'lib.php'), 'utf8') + readFileSync(join(APP, 'api', 'demo.php'), 'utf8')), 'no "Training" left in the page, the defaults or the demo');
+  { /* a location named like the live one (Preliminary, 2nd, Final Round, Orientation and Training, New Start) and one like the old defaults */
+    const mkL = (nm, rounds) => { sql("INSERT INTO locations (slug, name, settings, at) VALUES (?, ?, '{}', ?)", nm.toLowerCase().replace(/\W+/g, '-'), nm, NW); const id = Number(sql('SELECT MAX(id) AS id FROM locations')[0].id); rounds.forEach((r, i) => sql("INSERT INTO rounds (loc_id, name, pos, cfg) VALUES (?, ?, ?, '{}')", id, r, i)); return id; };
+    const lLive = mkL('Test Live Shape', ['Preliminary', '2nd interview', 'Final Round', 'Orientation and Training', 'New Start - Day 1']), lOld = mkL('Test Old Shape', ['1st interview', '2nd interview', 'Training', 'First day']);
+    const rid = (l, n) => Number(sql('SELECT id FROM rounds WHERE loc_id = ? AND name = ?', l, n)[0].id), trOld = rid(lOld, 'Training');
+    sql("INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, booked_by, booked_at) VALUES (999999, ?, ?, ?, 60, 'showed', 'Test', ?)", lOld, trOld, NW - DAY, NW - 2 * DAY);
+    php(['-r', `require 'lib.php'; echo json_encode([roundsV5(db(), ${lLive}), roundsV5(db(), ${lOld})]);`]);
+    const names = (l) => sql('SELECT name FROM rounds WHERE loc_id = ? ORDER BY pos, id', l).map((r) => r.name).join('|');
+    ok(names(lLive) === 'Preliminary|2nd interview|Final Round|Orientation|New Start - Day 1', 'the live shape: "Orientation and Training" becomes Orientation; it already has a Final Round, so none is added', names(lLive));
+    ok(names(lOld) === '1st interview|2nd interview|Final round|Orientation|First day' && sql('SELECT name FROM rounds WHERE id = ?', trOld)[0].name === 'Orientation' && sql('SELECT round_id FROM interviews WHERE app_id = 999999')[0].round_id === trOld, 'the old shape: Training becomes Orientation and a Final round goes in before it; an interview in Training stays with it (now Orientation)', names(lOld));
+    ok(php(['-r', `require 'lib.php'; echo json_encode(roundsV5(db(), ${lOld}));`]).trim() === '[]', 'running it again changes nothing');
+    sql('DELETE FROM interviews WHERE app_id = 999999');
+  }
+  /* 1: On hold straight from Process, with the day they come off it */
+  const mk = (name, f = {}) => { sql("INSERT INTO applicants (loc_id, name, phone, email, job, source, applied_at, status, processed_at, hired_at, no_email, extra, created, updated) VALUES (?,?,?,?,?,?,?,?,?,?,?,'{}',?,?)",
+    LD, name, f.phone || '', f.email ?? '', f.job || 'Charity', 'Indeed', f.at ?? T0 + 60, f.status || 'new', f.status && f.status !== 'new' ? (f.at ?? T0 + 60) : null, f.hired ?? null, f.noEmail ? 1 : 0, f.at ?? T0 + 60, f.at ?? T0 + 60); return Number(sql('SELECT MAX(id) AS id FROM applicants')[0].id); };
+  const H1 = mk('Test Hold Process', { email: 'test.hold@example.com' }), H2 = mk('Test Hold Later', { email: 'test.later@example.com', at: T0 - 3 * DAY });
+  const tomorrow = new Date((NW + DAY) * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+  const h1 = await cl.post('hold', { id: H1, until: tomorrow }), T1 = Number(php(['-r', `echo (new DateTimeImmutable('${tomorrow}', new DateTimeZone('America/Denver')))->getTimestamp();`]));
+  ok(h1.a.status === 'hold' && h1.a.hold_until === T1 && h1.a.vetted_by === 'Test Caller' && Number(sql('SELECT processed_at FROM applicants WHERE id = ?', H1)[0].processed_at) > 0 && h1.a.history[0].kind === 'on hold' && h1.a.history[0].data.from === 'Process', 'Process: On hold with a date (a new applicant counts as processed, vetted by who put them on hold); they come off at the start of that day', JSON.stringify([h1.status, h1.a?.hold_until, T1]));
+  ok((await cl.post('hold', { id: H2, until: new Date((NW - DAY) * 1000).toISOString().slice(0, 10) })).status === 400 && (await cl.post('hold', { id: H2, until: tomorrow })).ok, 'a date before tomorrow is refused');
+  ok((await cl.get('next', { loc: LD })).left === 0, 'once on hold they are out of Process');
+  /* 2: the day comes: they move to Came off hold by themselves (the cloud computer's tick; no one opens the card) */
+  sql('UPDATE applicants SET hold_until = ? WHERE id = ?', NW - 60, H1);
+  const tk = JSON.parse(php(['hire.php', 'tick']));
+  const a1 = sql('SELECT status, hold_until, next_at FROM applicants WHERE id = ?', H1)[0], hh = sql("SELECT by, kind FROM history WHERE app_id = ? ORDER BY id DESC LIMIT 1", H1)[0];
+  ok(tk.store === 'real' && tk.sweep.offHold >= 1 && a1.status === 'contacting' && a1.hold_until === null && hh.kind === 'off hold' && hh.by === 'Hold date', 'php hire.php tick: the hold date came, back on the call list (by "Hold date")', JSON.stringify([tk, a1, hh]));
+  ok(sql('SELECT status FROM applicants WHERE id = ?', H2)[0].status === 'hold', 'one whose day has not come stays On hold');
+  const ctl = await cl.get('calltiles', { loc: LD }); ok(ctl.tiles.offhold === 1 && ctl.tiles.hold === 1 && (await cl.get('list', { loc: LD, status: 'c:offhold' })).rows.map((x) => x.id).join() === String(H1), 'they are in the Call Hub\'s Came off hold tile and list', JSON.stringify(ctl.tiles));
+  ok((await cl.get('hubnext', { loc: LD })).a?.id === H1, 'and next to call');
+  /* 3: the Dashboard */
+  await own.post('locsave', { loc: LD, settings: { jobs: ['Charity', 'IBRE'] } });
+  const A1 = mk('Test Dash One', { email: 'test.dash1@example.com', status: 'contacting' }), A2 = mk('Test Dash Two', { email: 'test.dash2@example.com', job: 'IBRE', status: 'booked' }), A3 = mk('Test Dash Three', { status: 'hired', hired: T0 + 120 }), A4 = mk('Test Dash Four', { job: 'IBRE', status: 'contacting', at: T0 - DAY + 60 });
+  const A5 = mk('Test Dash Five', { noEmail: true, status: 'booked', at: T0 - 5 * DAY });
+  const mkCall = (app, at, o) => sql('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', app, LD, at, 'Test Caller', o, '');
+  mkCall(A1, T0 + 200, 'lm1'); mkCall(A2, T0 + 210, 'booked'); mkCall(A4, T0 - DAY + 300, 'noanswer');
+  const mkIv = (app, r, start, st, bookedAt, conf = 0) => sql('INSERT INTO interviews (app_id, loc_id, round_id, start, len, status, confirmed, booked_by, booked_at) VALUES (?,?,?,?,?,?,?,?,?)', app, LD, r, start, 60, st, conf, 'Test Caller', bookedAt);
+  mkIv(A2, RD[0].id, T0 + 300, 'showed', T0 + 210, 1); mkIv(A1, RD[2].id, T0 + DAY + 11 * 3600, 'booked', T0 + 400); mkIv(A5, RD[2].id, T0 + DAY + 12 * 3600, 'booked', T0 - 2 * DAY);
+  const dd = (await iv.get('dash', { loc: LD })).status; ok(dd === 403, 'the Dashboard is per location (the interviewer is not on this one)');
+  const D = (await own.get('dash', { loc: LD })).dash, sec = (k) => D.sections.find((x) => x.key === k || x.title === k), tl = (s, k) => sec(s).tiles.find((t) => t.k === k);
+  ok(D.range === 'today' && D.sections.map((x) => x.title).join('|') === 'Leads|Calls|1st interview|2nd interview|Final round|Orientation|First day|Brought on board|Coming up', 'grouped Leads → Calls → each round in order → Brought on board → Coming up', D.sections.map((x) => x.title).join('|'));
+  ok(tl('leads', 'leads').n === 5 - 1 && tl('leads', 'leads').ids.includes(A1) && !tl('leads', 'leads').ids.includes(A4) && tl('leads', 'contacts').n >= 6, 'Leads: today\'s new leads (not yesterday\'s), Contacts = everyone on the desk', JSON.stringify(tl('leads', 'leads')));
+  ok(tl('calls', 'calls').n === 2 && tl('calls', 'connected').n === 1 && tl('calls', 'lm').n === 1 && tl('calls', 'noanswer').n === 0 && tl('calls', 'offhold').ids.includes(H1), 'Calls: made, connected, left message, came off hold', JSON.stringify(sec('calls').tiles.map((t) => t.k + t.n)));
+  ok(tl('1st interview', 'booked').n === 1 && tl('1st interview', 'showed').n === 1 && tl('1st interview', 'confirmed').n === 1 && tl('1st interview', 'booked').label === 'Booked', '1st round: booked, showed, confirmed');
+  ok(tl('Final round', 'booked').n === 1 && tl('Final round', 'booked').label === 'Invited back (booked)' && tl('Final round', 'booked').ids.join() === String(A1), 'Final round: invited back (booked today; the older booking is not counted)');
+  ok(tl('board', 'hired').ids.join() === String(A3), 'Brought on board today');
+  ok(tl('next', 'next' + RD[2].id).n === 2 && tl('next', 'week' + RD[2].id).n === 2 && tl('next', 'next' + RD[0].id).n === 0, 'Coming up: the Final round tomorrow (next day and next 7 days)');
+  ok(D.byJob && tl('leads', 'leads').by.Charity >= 2 && tl('1st interview', 'booked').by.IBRE === 1, 'with more than one job (her tracks, e.g. Charity and IBRE) each number is split per job', JSON.stringify(tl('leads', 'leads').by));
+  const Dy = (await own.get('dash', { loc: LD, range: 'yesterday' })).dash, Dw = (await own.get('dash', { loc: LD, range: 'week' })).dash;
+  ok(Dy.sections[0].tiles[0].ids.join() === String(A4) && Dy.sections[1].tiles.find((t) => t.k === 'noanswer').n === 1 && Dy.label === 'Yesterday', 'Yesterday', JSON.stringify(Dy.sections[0].tiles[0]));
+  ok(Dw.label === 'This week' && Dw.sections[0].tiles[0].n >= 4 && Dw.from <= D.from, 'This week (from Monday)');
+  ok((await cl.get('dash', { loc: LD })).ok && (await cl.get('list', { loc: LD, ids: tl('leads', 'leads').ids.join() })).rows.length === tl('leads', 'leads').n, 'a caller sees it; a tile lists exactly its people');
+  /* 4: the Message scheduler */
+  const C0 = { tkey: 'reminder:' + RD[2].id, time: '23:59', days: [1, 2, 3, 4, 5, 6, 7], email: true, sms: true, who: { kind: 'iv', round: RD[2].id, day: 1 } };
+  ok((await cl.get('schedules', { loc: LD })).status === 403 && (await cl.post('schedsave', { loc: LD, name: 'x', cfg: C0 })).status === 403, 'the scheduler is for admins');
+  ok((await own.post('schedsave', { loc: LD, name: 'No email', cfg: { ...C0, email: false } })).status === 400 && (await own.post('schedsave', { loc: LD, name: 'Bad', cfg: { ...C0, tkey: 'nope' } })).status === 400 && (await own.post('schedsave', { loc: LD, name: 'Bad', cfg: { ...C0, days: [] } })).status === 400 && (await own.post('schedsave', { loc: LD, name: 'Bad', cfg: { ...C0, time: '25:00' } })).status === 400, 'it needs Emails ticked, a real template, a day and a time');
+  const sid = (await own.post('schedsave', { loc: LD, name: "Tomorrow's Final round", cfg: C0 })).id;
+  const sl = await own.get('schedules', { loc: LD }), s1 = sl.schedules.find((x) => x.id === sid);
+  ok(sl.emailOn === false && sl.canSwitch === true && s1.cfg.sms === false && s1.cfg.email === true && s1.who === 'Final round interviews tomorrow (still booked)' && s1.last === null && sl.tz === 'America/Denver', 'saved: SMS stays off (texting is off), email off until Matthew, Mountain time', JSON.stringify(s1));
+  ok(s1.next === T0 + 23 * 3600 + 59 * 60 || s1.next === T0 + DAY + 23 * 3600 + 59 * 60, 'its next run is today (or tomorrow) at 11:59 pm');
+  const pv = (await own.get('schedpreview', { loc: LD, id: sid })).preview;
+  ok(pv.n === 1 && pv.skipped === 1 && pv.items.find((i) => i.id === A1).subject && pv.items.find((i) => i.id === A5).skip === 'no email' && pv.mode === 'dry run', 'Preview: who would get it (the one with no email listed as not sent)', JSON.stringify(pv));
+  const pv2 = (await own.post('schedpreview', { loc: LD, name: 'try', cfg: { ...C0, who: { kind: 'tile', tile: 'offhold' }, tkey: 'lm1' } })).preview; ok(pv2.items.map((i) => i.id).join() === String(H1), 'Preview while editing: a Call Hub list (Came off hold)');
+  const pv3 = (await own.post('schedpreview', { loc: LD, name: 'try', cfg: { ...C0, who: { kind: 'status', status: 'hold' }, tkey: 'lm1' } })).preview; ok(pv3.items.map((i) => i.id).join() === String(H2), 'Preview: everyone in a status (On hold)');
+  const ob0 = Number(sql('SELECT COUNT(*) AS n FROM outbox')[0].n);
+  /* its time comes (set to midnight here): the tick runs it once a day, as a dry run */
+  sql("UPDATE schedules SET cfg = json_set(cfg, '$.time', '00:00'), last_day = '' WHERE id = ?", sid);
+  const tk2 = JSON.parse(php(['hire.php', 'tick'])); const runs = (await own.get('schedruns', { id: sid })).runs;
+  ok(tk2.scheduler.some((x) => x.id === sid && x.people === 1 && x.mode === 'dry run') && runs.length === 1 && runs[0].mode === 'dry run' && runs[0].items.length === 2 && Number(sql('SELECT COUNT(*) AS n FROM outbox')[0].n) === ob0, 'at its time: a dry run, kept in the run log; nothing written to the outbox', JSON.stringify(tk2));
+  ok(JSON.parse(php(['hire.php', 'tick'])).scheduler.length === 0 && (await own.get('schedruns', { id: sid })).runs.length === 1, 'it runs once a day');
+  ok((await own.post('schedsave', { loc: LD, id: sid, name: "Tomorrow's Final round", cfg: { ...C0, time: '00:00' } })).ok && (await own.get('schedules', { loc: LD })).schedules[0].next > NW, 'saving never runs it straight away (time passed: next is its next day)');
+  /* Matthew's switch */
+  ok((await a2.post('schedemail', { loc: L2, on: true })).status === 403 && (await cl.post('schedemail', { loc: LD, on: true })).status === 403, 'only Matthew (the owner) turns scheduler email on');
+  ok((await own.post('schedemail', { loc: LD, on: true })).emailOn === true, 'Matthew turns it on');
+  const rn = (await own.post('schedrun', { loc: LD, id: sid })).run; const ob = sql("SELECT status, channel, trig, app_id FROM outbox WHERE trig LIKE 'scheduler: %'");
+  ok(rn.mode === 'written to the outbox (held)' && rn.written === 1 && ob.length === 1 && ob[0].app_id === A1 && ob[0].channel === 'email' && /^held/.test(ob[0].status), 'with it on, a run writes the emails to the outbox, held (no texts; nothing sent)', JSON.stringify([rn, ob]));
+  ok((await own.post('schedemail', { loc: LD, on: false })).emailOn === false && (await own.post('schedrun', { loc: LD, id: sid })).run.mode === 'dry run' && (await own.get('schedruns', { id: sid })).runs[0].mode === 'dry run (run now by Test Owner)', 'off again: dry runs ("Run now" is logged as such)');
+  ok((await own.post('schedsave', { loc: LD, id: sid, name: 'Off one', cfg: C0, active: 0 })).ok && (await own.get('schedules', { loc: LD })).schedules[0].active === 0, 'Turn off');
+  ok((await own.post('schedremove', { loc: LD, id: sid })).ok && (await own.get('schedules', { loc: LD })).schedules.length === 0 && Number(sql('SELECT COUNT(*) AS n FROM schedruns WHERE sched_id = ?', sid)[0].n) >= 2, 'Remove: gone from the list, its run log kept');
+  sql("UPDATE schedules SET active = -1, last_day = '' WHERE id = ?", sid); ok(JSON.parse(php(['hire.php', 'tick'])).scheduler.length === 0, 'a removed schedule never runs');
+  /* 6: booked into the Final round, the questionnaire goes with the confirmation (Englewood: inside it; a plain location: its own held message) */
+  await own.post('locsave', { loc: LD, settings: { questionnaire: { questions: [{ text: 'Why outside sales?', type: 'long' }] } } });
+  await own.post('roundsave', { loc: LD, rounds: RD.map((r, i) => ({ id: r.id, name: r.name, cfg: { slots: i === 2 ? slots7(3, '13:00') : [], who: '', where: '', closed: [] } })) });
+  const fs3 = (await own.get('slots', { round: RD[2].id, days: 14 })).slots.find((x) => x.left > 0); const A6 = mk('Test Dash Six', { email: 'test.dash6@example.com', phone: '+13035550179', status: 'showed' }), fb = await own.post('book', { id: A6, round: RD[2].id, start: fs3.start });
+  ok(fb.a.outbox.some((m) => m.trig === 'booked:' + RD[2].id) && fb.a.outbox.some((m) => m.trig === 'questionnaire' && /q\/\?t=[a-f0-9]{32}/.test(m.body)) && fb.a.outbox.every((m) => /^held/.test(m.status)), 'booked into the Final round: its confirmation and the questionnaire link (held, as every message)');
+  /* the page */
+  const pg = readFileSync(join(APP, 'index.html'), 'utf8');
+  ok(/\['dash', 'Dashboard'\]/.test(pg) && /api\('dash'/.test(pg) && /3600000/.test(pg) && /'updated '/.test(pg) && /id="drefresh"/.test(pg) && /\['today', 'Today'\], \['yesterday', 'Yesterday'\], \['week', 'This week'\]/.test(pg), 'the page: a Dashboard tab with Today / Yesterday / This week, Refresh, "updated", every hour');
+  ok(/Not sending yet: Matthew turns this on\./.test(pg) && /id="scsms" disabled/.test(pg) && /texting is off/.test(pg) && /id="schedbox"/.test(pg.slice(pg.indexOf('Call-list sequence</h3>'), pg.indexOf('Calendar invites</h3>'))), 'the page: the scheduler under the call-list sequence; the banner; SMS greyed (texting is off)');
+  await own.post('personsave', { loc: LD, id: caller.id, roles: [] });
+  ok(/holdControl\('p'\)/.test(pg.slice(pg.indexOf('async function procBody'), pg.indexOf('function removeGo'))) && /id="\$\{p\}hold_until"/.test(pg), 'the page: On hold with its date on the Process form');
+}
+
 section('export');
 const ex = await own.raw('export', { loc: L1 }); const zb = Buffer.from(await ex.arrayBuffer());
 writeFileSync(join(D, 'export.zip'), zb); const zl = execFileSync('unzip', ['-l', join(D, 'export.zip')]).toString();
@@ -1034,6 +1136,19 @@ section('demo mode (the Demo switch, a separate made-up store)');
     const dpg = await fetch(new URL('q/?t=' + dtok, BASE)), dpt = await dpg.text(); ok(dpg.status === 200 && /Demo: made-up data\. Nothing here is real\./.test(dpt) && (await fetch(new URL('q/?t=' + dtok.replace('demo-', ''), BASE))).status === 404, 'demo: the page opens in demo with the band; the same token without demo- is a 404 in the real store');
     const dpost = await fetch(new URL('q/?t=' + dtok, BASE), { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams(Object.fromEntries(dq.questions.filter((x) => x.type !== 'heading').map((x) => [x.id, x.type === 'choice' ? x.options[0] : x.type === 'date' ? '2026-12-20' : 'Demo answer.']))) }); ok(/saved/.test(await dpost.text()), 'demo: an applicant can answer from the link');
     const dqp = await (await fetch(new URL("q/?t=" + dtok, BASE))).text(); ok((dqp.match(/<h2 class="sec">/g) || []).length === 4 && /type="date"/.test(dqp) && /Fired up/.test(dqp) && /First and Last Name/.test(dqp), 'demo: the page shows her four section headings, the date field and her choices'); }
+  /* 10 Dec (Cai, round 5): the Final round, Orientation, the Dashboard and the scheduler are in demo too */
+  { const dl = (await dA.get('loc', { loc: DL1 })).loc, dr = dl.rounds.map((r) => r.name).join('|');
+    ok(dr === '1st interview|2nd interview|Final round|Orientation|First day' && dl.settings.questionnaire.autoRound === dl.rounds[2].id, 'demo: the rounds are 1st, 2nd, Final round, Orientation, First day; the questionnaire goes with the Final round', dr);
+    ok(sqlDemo("SELECT COUNT(*) AS n FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE r.name = 'Final round'")[0].n > 3 && sqlDemo("SELECT COUNT(*) AS n FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE r.name = 'Orientation'")[0].n > 3, 'demo: made-up people in the Final round and in Orientation');
+    const dd = (await dA.get('dash', { loc: DL1, range: 'week' })).dash; const nums = dd.sections.flatMap((x) => x.tiles.map((t) => t.n));
+    ok(dd.sections.map((x) => x.title).join('|') === 'Leads|Calls|1st interview|2nd interview|Final round|Orientation|First day|Brought on board|Coming up' && nums.filter((n) => n > 0).length >= 10 && dd.byJob, 'demo: the Dashboard is filled in (this week), per job', JSON.stringify(dd.sections.map((x) => x.title + ':' + x.tiles.map((t) => t.n).join(','))));
+    const ds = await dA.get('schedules', { loc: DL1 }); ok(ds.schedules.length === 3 && ds.emailOn === false && ds.schedules.every((x) => x.cfg.sms === false && x.next) && ds.schedules.some((x) => x.last && /dry run/.test(x.last.mode)), 'demo: three made-up schedules, email off (dry runs), with runs in the log', JSON.stringify(ds.schedules.map((x) => [x.name, x.last])));
+    const dlog = (await dA.get('schedruns', { id: ds.schedules[0].id })).runs; ok(dlog.length >= 1 && dlog.every((u) => u.mode === 'dry run'), 'demo: the run log shows who would have got it');
+    const dfin = dl.rounds[2], dslot = (await dA.get('slots', { round: dfin.id, days: 21 })).slots.find((x) => x.left > 0), dwho = (await dA.get('list', { loc: DL1, status: 'showed' })).rows.find((x) => x.email && x.status === 'showed');
+    const dbk = await dA.post('book', { id: dwho.id, round: dfin.id, start: dslot.start }); const dm2 = dbk.a.outbox.find((m) => m.trig === 'booked:' + dfin.id && m.channel === 'email');
+    ok(dm2 && /q\/\?t=demo-[a-f0-9]{32}/.test(dm2.body) && /^held/.test(dm2.status), 'demo: booked into the Final round, the confirmation email carries the questionnaire link (held)', dm2?.body?.slice(0, 200));
+    const dnew = (await dA.get('next', { loc: DL1 })).a; const dh = await dA.post('hold', { id: dnew.id, until: new Date(Date.now() + 3 * 86400e3).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }) });
+    ok(dh.a.status === 'hold' && dh.a.hold_until > NOW(), 'demo: On hold from Process with a date'); }
   const allApps = (await dA.get('list', { loc: 'all', status: 'open' })).rows;
   ok(allApps.every((a) => /^\+1(303|720|719|970)5550[12]\d\d$/.test(a.phone) || a.phone === '') && allApps.every((a) => a.email === '' || /@example\.(com|net)$/.test(a.email)), 'demo phones are 555-01xx, emails example.com / example.net');
   ok((await dB.get('list', { loc: 'all' })).rows.length === realList0, 'the real session still sees only the real applicants');
@@ -1179,14 +1294,16 @@ q("UPDATE applicants SET status = 'removed', removed_reason = 'Asked not to be c
   const chk2 = JSON.parse(run(join(APP, 'api'), ['hire.php', 'check']));
   writeFileSync(join(D, 'new-read.php'), `<?php require 'lib.php'; $l = one('SELECT * FROM locations'); echo json_encode(['eff' => locSettings($l), 'stored' => json_decode($l['settings'], true),
   'tpl' => array_column(all('SELECT tkey, body FROM templates'), 'body', 'tkey'), 'app' => one('SELECT status, removed_reason, opted_out, rating, no_email, vetted_by FROM applicants'), 'v' => kvGet('schema.v'),
-  'cols' => array_column(all('PRAGMA table_info(interviews)'), 'name')]);`);
+  'cols' => array_column(all('PRAGMA table_info(interviews)'), 'name'), 'rounds' => array_column(all('SELECT name FROM rounds ORDER BY pos, id'), 'name'),
+  'tnames' => array_column(all("SELECT t.name FROM templates t JOIN rounds r ON t.tkey = 'booked:' || r.id WHERE r.name = 'Orientation'"), 'name')]);`);
   const nr = JSON.parse(run(join(APP, 'api'), [join(D, 'new-read.php')]));
   ok(chk2.applicants === 1 && chk2.locations.length === 1 && nr.app.status === 'removed', 'the new code opens it: the data is all there');
   ok(nr.eff.phone === '303-555-0199' && nr.eff.jobs.join() === 'Test job kept' && nr.eff.followup.maxTries === 6 && nr.eff.followup.link === 2 && nr.eff.reactivate.on === false && nr.eff.quickNotes.length > 0 && nr.eff.missedCall.on === false, 'settings saved before are kept; the new ones come in as defaults', JSON.stringify(nr.eff).slice(0, 300));
   ok(!('quickNotes' in nr.stored) && nr.stored.phone === '303-555-0199', 'the stored settings are not rewritten');
   ok(nr.tpl.lm1 === 'Edited before the change' && ['cancelled', 'bookinglink', 'reactivation', 'missedcall'].every((k) => k in nr.tpl), 'an edited template is kept; the new templates are added');
   ok(nr.app.opted_out === 1 && nr.app.rating === null && nr.app.no_email === 0 && ['done_by', 'self', 'uid', 'seq'].every((c) => nr.cols.includes(c)), 'the new columns are added; an earlier "Asked not to be contacted" counts as opted out');
-  ok(nr.v === 4 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 4) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
+  ok(nr.rounds.join('|') === '1st interview|2nd interview|Final round|Orientation|First day' && nr.tnames.join() === 'Booked: Orientation', 'version 5 (10 Dec): Training became Orientation, a Final round went in before it, the template names follow', JSON.stringify([nr.rounds, nr.tnames]));
+  ok(nr.v === 5 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 5) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
 } catch (e) { ok(false, 'the migration test ran', e.message.slice(0, 500)); }
 
 ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));

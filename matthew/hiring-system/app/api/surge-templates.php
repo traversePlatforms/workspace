@@ -12,7 +12,7 @@
  * writes plain text). "Out of office" is an auto-reply, not a template, so it is not here.
  *
  * Which trigger each goes on (rounds found by name, else by their place in the order):
- *   welcome / orientation        booked:<round 4: Orientation and Training>   (her "Time for Orientation! WHEN …")
+ *   welcome / orientation        booked:<round 4: Orientation (was "Orientation and Training"; renamed 10 Dec)>   (her "Time for Orientation! WHEN …")
  *   still open (on hold)          reactivation
  *   round two (top trainer)       booked:<round 2: 2nd interview>
  *   didn't go unnoticed           outreach (First outreach: the resume queue's Send email / Send text)
@@ -340,9 +340,9 @@ function surgeTemplatesApply(int $locId, string $by, bool $place = true): array 
         $set = []; $s = json_decode((string) $l['settings'], true) ?: [];
         if (!kvGet('surge.cadence.' . $locId, false)) { $s['cadence'] = ['on' => true, 'workdays' => [1, 2, 3, 4, 5], 'reactDays' => 90, 'steps' => CADENCE_STEPS]; $set[] = 'cadence'; kvSet('surge.cadence.' . $locId, $now); }
         /* the round questionnaire (9 Dec): one clearly marked example question, sent by itself when booked into the 3rd interview (her "Final Round",
-           which her booking email already points to; Training if there is no 3rd round). Only the first time (kv surge.questionnaire.<id>). */
+           which her booking email already points to; Orientation (was Training) if there is no 3rd round). Only the first time (kv surge.questionnaire.<id>). */
         if (!kvGet('surge.questionnaire.' . $locId, false)) {
-            $rs = rounds($locId); $third = $R['manager'] && count($rs) >= 3 ? $R['manager'] : null; if (!$third) foreach ($rs as $r) if (preg_match('/training/i', $r['name'])) { $third = $r; break; }
+            $rs = rounds($locId); $third = $R['manager'] && count($rs) >= 3 ? $R['manager'] : null; if (!$third) foreach ($rs as $r) if (preg_match('/orientation|training/i', $r['name'])) { $third = $r; break; }
             $qq = $s['questionnaire'] ?? locDefaults()['questionnaire'];
             if (!(int) $qq['autoRound'] && $third) $qq['autoRound'] = (int) $third['id'];
             $s['questionnaire'] = $qq; $set[] = 'questionnaire'; kvSet('surge.questionnaire.' . $locId, $now);

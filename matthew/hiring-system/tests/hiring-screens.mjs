@@ -53,8 +53,12 @@ const run = async (w, hgt, tag) => {
   await view('process'); await need('#fvetted_by', 'vetted by on Process'); await need('#fno_email', 'No email on Process'); await need('.stars', 'stars on Process'); await snap('process');
   await need('#stats .stat', 'the Today tiles on Process'); await need('#porder', 'Newest / Oldest first'); await page.type('#psearch', 'Test Applicant'); await wait(900); await need('#psr [data-pp]', 'Process search results'); await snap('process-search');
   await page.evaluate(() => document.querySelector('#stats .stat')?.click()); await wait(600); await need('#pstatl #lst_rows', 'the list from a Today tile'); await page.evaluate(() => document.querySelector('#pclr')?.click()); await wait(1500);
+  /* 10 Dec (Cai): On hold with its date on the Process form; the Dashboard; the Message scheduler */
+  await need('#phold_until', 'the On hold date on Process'); await need('#pholdgo', 'On hold on Process'); await page.evaluate(() => document.querySelector('#pholdgo').scrollIntoView({ block: 'center' })); await snap('process-hold');
+  await view('dash'); await wait(600); await need('#dbody .dtile', 'the Dashboard tiles'); await need('#drefresh', 'Refresh'); await snap('dashboard');
+  await page.evaluate(() => document.querySelector('[data-dr="week"]').click()); await wait(800); await page.evaluate(() => document.querySelector('#dbody .dtile:not([data-none])')?.click()); await wait(800); await need('#dlist #lst_rows', 'the list from a Dashboard tile'); await snap('dashboard-list');
   await view('resumes'); await wait(400); await page.evaluate(() => document.querySelector('[data-rt="upload"]')?.click()); await wait(500); await need('#drop', 'the resume drop zone'); await need('#bs', 'job board on the batch'); await snap('resumes-upload');
-  await view('hub'); await wait(600); await need('#clink', 'Send booking link'); await need('#holdgo', 'On hold'); await need('#nextc .stars', 'stars in the Call Hub'); await need('#lst_r', 'rating filter'); await need('#lst_o', 'sort'); await snap('hub');
+  await view('hub'); await wait(600); await need('#clink', 'Send booking link'); await need('#choldgo', 'On hold'); await need('#nextc .stars', 'stars in the Call Hub'); await need('#lst_r', 'rating filter'); await need('#lst_o', 'sort'); await snap('hub');
   await page.select('#lst_s', 'stagnant'); await wait(500); await page.select('#lst_s', 'hold'); await wait(500); await page.select('#lst_o', 'rating'); await wait(500); await snap('hub-list');
   await page.evaluate(() => document.querySelector('#lst_rows .stars button[data-v="5"]')?.click()); await wait(500);
   /* 9 Dec (Cai): People merged into the Call Hub: status tiles filter the list; Everyone shows what People showed */
@@ -67,6 +71,8 @@ const run = async (w, hgt, tag) => {
   await view('hired'); await snap('hired');
   await view('reports'); await page.evaluate(() => document.querySelector('.tabs2 button[data-k="activity"]').click()); await wait(600); await snap('report-activity');
   await view('admin'); await need('#lqn', 'quick notes setting'); await need('#lre', 'reactivation setting'); await need('#lmc', 'missed-call setting'); await need('#lhr', 'roles setting'); await snap('admin');
+  await wait(600); await need('#schedbanner', 'the scheduler banner'); await page.evaluate(() => document.querySelector('#schednew').click()); await wait(400); await need('#scsms[disabled]', 'SMS greyed'); await page.evaluate(() => document.querySelector('#scprev').click()); await wait(700);
+  await page.evaluate(() => document.querySelector('#schedbox').scrollIntoView({ block: 'start' })); await snap('admin-scheduler');
   await page.click('#feedbtn'); await wait(500); await need('#fmake', 'My calendar feed'); await page.click('#fmake'); await wait(600); await need('#furl', 'the feed address'); await snap('feed'); await page.click('#fx');
   await page.click('#addbtn'); await wait(300); await need('#ano_email', 'No email on hand entry'); await snap('add'); await page.click('#ax');
   /* hire details from the drawer of the booked person (moved into the past first) */
@@ -104,6 +110,10 @@ const runDemo = async (w, hgt, tag) => {
   await view('resumes'); await wait(600); if (!(await page.$('#qfirst'))) errors.push(`${tag}: no resume in the demo queue`); await snap('demo-resumes-queue');
   for (const t of ['batches', 'removed', 'upload']) { await page.evaluate((t) => document.querySelector(`[data-rt="${t}"]`)?.click(), t); await wait(700); await band('resumes ' + t); await wide('resumes ' + t); await snap('demo-resumes-' + t); }
   await view('hub'); await page.select('#lst_s', 'sequence'); await wait(700); await wide('the list: sequence'); await snap('demo-hub-sequence');
+  /* 10 Dec: the Dashboard and the scheduler's made-up schedules in demo */
+  await view('dash'); await wait(700); await page.evaluate(() => document.querySelector('[data-dr="week"]').click()); await wait(900); await band('dashboard'); await wide('dashboard'); await snap('demo-dashboard');
+  await view('admin'); await wait(900); if (!(await page.$('#schedbox [data-sl]'))) errors.push(`${tag}: no demo schedules`); await page.evaluate(() => document.querySelector('#schedbox [data-sl]')?.click()); await wait(700); await page.evaluate(() => document.querySelector('#schedout [data-gi]')?.click()); await wait(600);
+  await page.evaluate(() => document.querySelector('#schedbox').scrollIntoView({ block: 'start' })); await wide('the scheduler'); await snap('demo-scheduler');
   await view('admin'); for (const k of ['loc', 'rounds', 'team', 'tpl', 'apply', 'import', 'mail', 'export', 'demo']) { await page.evaluate((k) => document.querySelector(`.tabs2 button[data-k="${k}"]`)?.click(), k); await wait(700); await band('admin ' + k); await wide('admin ' + k); await snap(`demo-admin-${k}`); }
   if (!(await page.$('#dreset'))) errors.push(`${tag}: no Reset demo in Admin`);
   await page.close();

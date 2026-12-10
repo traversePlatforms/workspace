@@ -47,7 +47,7 @@ function demoReset(int $seed = DEMO_SEED, ?int $now = null, string $base = ''): 
     if (!isDemo() || dataDir() !== demoDir()) throw new LogicException('demoReset outside demo');
     $now ??= time(); $base = $base !== '' ? $base : (string) kvGet('desk.base', '');
     $out = tx(function () use ($seed, $now, $base) {
-        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue', 'qlinks', 'qanswers', 'alerts'] as $t) q("DELETE FROM $t");
+        foreach (['people', 'roles', 'sessions', 'tries', 'locations', 'rounds', 'applicants', 'files', 'history', 'calls', 'interviews', 'outbox', 'templates', 'spend', 'mailin', 'booklinks', 'rbatches', 'rqueue', 'qlinks', 'qanswers', 'alerts', 'schedules', 'schedruns'] as $t) q("DELETE FROM $t");
         q("DELETE FROM kv WHERE k <> 'schema.v'");
         if ($base !== '') kvSet('desk.base', $base);
         rmTree(demoDir() . '/files'); rmTree(demoDir() . '/mail');
@@ -105,7 +105,7 @@ final class DemoSeed {
         /* 9 Dec 2026: Cai's email templates on the demo Englewood too (its own made-up address; made-up directions) */
         $s = json_decode((string) val('SELECT settings FROM locations WHERE id = ?', [$this->L[0]['id']]), true); $s['directions'] = 'Park in any open spot out front and check in at the front desk on the second floor.';
         q('UPDATE locations SET settings = ? WHERE id = ?', [jenc($s), $this->L[0]['id']]); surgeTemplatesApply($this->L[0]['id'], 'demo seed', false);
-        $this->questionnaire();
+        $this->questionnaire(); $this->schedules();
         q("UPDATE rqueue SET send_text = 1 WHERE loc_id = ? AND status = 'open'", [$this->L[0]['id']]);   /* the sequence's first step has a text too */
         $st = []; foreach (all('SELECT status, COUNT(*) n FROM applicants GROUP BY status') as $r) $st[$r['status']] = (int) $r['n'];
         $src = []; foreach (all('SELECT source, COUNT(*) n FROM applicants GROUP BY source') as $r) $src[$r['source']] = (int) $r['n'];
@@ -146,6 +146,25 @@ final class DemoSeed {
         if (isset($who[1])) { $a = app((int) $who[1]['id']); q('INSERT INTO qlinks (app_id, loc_id, round_id, tok_hash, by, at, expires) VALUES (?,?,?,?,?,?,?)', [$a['id'], $lid, $rid, hash('sha256', 'demo-seed-' . $a['id']), 'demo seed', $now - 86400, $now + 6 * 86400]); }
     }
 
+    /* 10 Dec 2026 (Cai): the message scheduler in demo: three made-up schedules on the demo Englewood, with yesterday's run (and today's, once
+       its time has passed) in the log. The demo scheduler email stays off like the real one, so every run is a dry run. */
+    private function schedules(): void {
+        $lid = $this->L[0]['id']; $R = $this->L[0]['rounds']; $tz = $this->tz;
+        $S = [["Tomorrow's 1st interviews: reminder", ['tkey' => 'reminder:' . $R[0]['id'], 'time' => '18:00', 'days' => [1, 2, 3, 4, 5, 7], 'who' => ['kind' => 'iv', 'round' => $R[0]['id'], 'day' => 1]]],
+            ['Came off hold: follow-up email', ['tkey' => 'free:follow-up', 'time' => '09:30', 'days' => [1, 2, 3, 4, 5], 'who' => ['kind' => 'tile', 'tile' => 'offhold']]],
+            ["Tomorrow's Final round: reminder", ['tkey' => 'reminder:' . $R[2]['id'], 'time' => '17:00', 'days' => [1, 2, 3, 4, 5, 6, 7], 'who' => ['kind' => 'iv', 'round' => $R[2]['id'], 'day' => 1]]]];
+        foreach ($S as [$name, $cfg]) {
+            $c = schedClean($lid, $cfg + ['email' => true]);
+            q('INSERT INTO schedules (loc_id, name, active, cfg, by, at, updated, last_day) VALUES (?,?,?,?,?,?,?,?)', [$lid, $name, 1, jenc($c), 'Corinne Abernathy', $this->now - 20 * 86400, $this->now - 20 * 86400, '']);
+            $row = one('SELECT * FROM schedules WHERE id = ?', [(int) db()->lastInsertId()]); [$hh, $mm] = array_map('intval', explode(':', $c['time']));
+            $today = (new DateTimeImmutable('@' . $this->now))->setTimezone($tz)->setTime(0, 0);
+            foreach ([$today->modify('-1 day'), $today] as $d) {
+                $t = $d->setTime($hh, $mm)->getTimestamp(); if ($t > $this->now || !in_array((int) $d->format('N'), $c['days'], true)) continue;
+                schedRun($row, $t, 'Message scheduler', true); q('UPDATE schedules SET last_day = ? WHERE id = ?', [$d->format('Y-m-d'), $row['id']]);
+            }
+        }
+    }
+
     /* two locations, their rounds with weekly slots and seats, the templates */
     private function locations(): void {
         $mk = function (string $name, array $set, array $rounds) {
@@ -168,14 +187,17 @@ final class DemoSeed {
             'jobs' => ['Sales representative', 'Field sales trainee', 'Event booth rep'], 'missedCall' => ['on' => true]], [
             ['1st interview', array_merge($wk([1, 2, 3, 4, 5], '10:00', 45, 6), $wk([1, 2, 3, 4, 5], '14:00', 45, 6), $wk([6], '10:00', 45, 4)), 'Elena Varga'],
             ['2nd interview', array_merge($wk([2, 4], '11:00', 60, 4), $wk([5], '15:00', 60, 4)), 'Theo Lindgren'],
-            ['Training', $wk([1, 3], '09:00', 240, 8), 'Hollis Achebe'],
+            /* 10 Dec 2026 (Cai): a Final round before Orientation (was Training) */
+            ['Final round', array_merge($wk([3], '13:00', 60, 3), $wk([5], '11:00', 60, 3)), 'Rafael Osei'],
+            ['Orientation', $wk([1, 3], '09:00', 240, 8), 'Hollis Achebe'],
             ['First day', $wk([1], '08:30', 480, 10), 'Corinne Abernathy'],
         ]);
         $this->L[1] = $mk('Colorado Springs (demo)', ['address' => '1780 Example Avenue, Colorado Springs, CO 80903', 'zip' => '80903', 'phone' => '719-555-0100', 'intakeAddress' => 'hiring-springs@example.com',
             'jobs' => ['Sales representative', 'Event booth rep']], [
             ['1st interview', array_merge($wk([2, 4], '13:00', 45, 4), $wk([3], '10:00', 45, 4)), 'Theo Lindgren'],
             ['2nd interview', $wk([3], '15:00', 60, 3), 'Hollis Achebe'],
-            ['Training', $wk([1], '09:00', 240, 6), 'Hollis Achebe'],
+            ['Final round', $wk([5], '13:00', 60, 2), 'Corinne Abernathy'],
+            ['Orientation', $wk([1], '09:00', 240, 6), 'Hollis Achebe'],
             ['First day', $wk([1], '08:30', 480, 6), 'Corinne Abernathy'],
         ]);
         $this->L[0]['callers'] = ['Priya Lindqvist', 'Marcus Delacroix', 'Tessa Kowalczyk', 'Jonah Ferreira']; $this->L[1]['callers'] = ['Jonah Ferreira'];
@@ -211,6 +233,7 @@ final class DemoSeed {
     private function fates(int $li): array {
         $F = ['new' => [12, [0, 2]], 'newold' => [3, [4, 7]], 'processed' => [10, [0.4, 4]], 'contacting' => [22, [2, 20]], 'stagnant' => [8, [16, 45]], 'callback' => [4, [1, 9]],
             'link' => [5, [2, 10]], 'booked1' => [20, [1, 7]], 'noshow1' => [10, [5, 50]], 'showed1' => [5, [4, 11]], 'booked2' => [8, [6, 16]], 'noshow2' => [3, [10, 30]],
+            /* bookedT: booked into the Final round (round 3); bookedF: into Orientation (round 4) */
             'bookedT' => [4, [12, 24]], 'bookedF' => [3, [16, 30]], 'hired' => [16, [24, 88]], 'left' => [7, [40, 89]], 'holddate' => [4, [5, 30]], 'holdnone' => [4, [10, 80]],
             'react' => [4, [45, 85]], 'notint' => [8, [3, 70]], 'noresp' => [10, [8, 85]], 'wrong' => [3, [2, 60]], 'notfit' => [4, [8, 60]], 'optout' => [3, [5, 70]],
             /* 9 Dec 2026: Cai's Call Hub tiles: some on their third message, some back from On hold */
