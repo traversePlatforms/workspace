@@ -1,5 +1,7 @@
 <?php
-/* The desk's end-of-day email goes out through the server's own internal mail path (2026-11-18): the Traverse website's mailbox,
+/* Since 2026-12-10 .5 only the booking heads-up to Matthew's own Traverse Gmail (book-lib.php bkNotify, "@notify") comes here: every email
+ * to Peak's own people goes from Peak Partnerships through Microsoft Graph (desk-staffmail.php). Before that: the desk's end-of-day email
+ * went out through the server's own internal mail path (2026-11-18): the Traverse website's mailbox,
  * public_html/demo/_lib.php send_mail(), the same way the Peak email sender's booking heads-up goes. That file has its own out() and
  * fail(), like desk.php, so it is loaded here in a process of its own. Command line only: desk.php runs it with one JSON message on stdin
  * ({"to","subject","body"}) and reads one JSON answer ({"ok","stage"}). Never opened from the web. */

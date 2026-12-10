@@ -55,7 +55,7 @@ const gmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
   const bm = u.pathname.match(/^\/graph\/v1.0\/(me|users\/([^/]+))(\/.*)$/), box = bm ? (bm[2] ? decodeURIComponent(bm[2]).toLowerCase() : 'me') : '', rest = bm ? bm[3] : '';
   /* Scott's calendar (2026-12-02): getSchedule, free/busy, as GM.sched says (status and items); every call counted and kept */
   if (req.method === 'POST' && rest === '/calendar/getSchedule') { (GM.schedCalls ||= []).push({ box, body: JSON.parse(bd || '{}') }); const S = GM.sched || { status: 200, items: [] }; if (S.status !== 200) return j(S.status, { error: { code: S.code || 'ErrorX', message: 'stand-in says no' } }); return j(200, { value: (JSON.parse(bd || '{}').schedules || []).map((e) => S.error ? { scheduleId: e, error: { message: S.error, responseCode: 'ErrorNoFreeBusyAccess' } } : { scheduleId: e, availabilityView: '', scheduleItems: S.items }) }); }
-  if (req.method === 'POST' && rest === '/sendMail') { GM.calls++; if (GM.fail) return j(GM.fail.code, { error: { code: GM.fail.err, message: GM.fail.err } }); GM.sent.push(Buffer.from(bd, 'base64').toString('utf8')); GM.boxes.push(box); res.writeHead(202); return res.end(); }
+  if (req.method === 'POST' && rest === '/sendMail') { GM.calls++; if (GM.fail) return j(GM.fail.code, { error: { code: GM.fail.err, message: GM.fail.err } }); GM.sent.push(Buffer.from(bd, 'base64').toString('utf8')); GM.boxes.push(box); (GM.raw ||= []).push(bd); res.writeHead(202); return res.end(); }
   if (req.method === 'GET' && rest === '/mailFolders/inbox') return j(200, { id: 'inbox' });
   if (req.method === 'GET' && rest === '/mailFolders/sentitems/messages') return j(200, { value: [{ from: { emailAddress: { name: 'Peak Partnerships', address: 'partnerships@peakpickleball.us' } } }] });
   /* Reply all (2026-11-26): who an email went to, as Microsoft gives it (GM.rcpt by message id; 404 for one not set, as for one gone) */
@@ -2624,9 +2624,25 @@ try {
         const TYA = addAccount('Tyler', 'apps'), ty = client(); await ty('signin', { code: TYA });
         const MMA = addAccount('Matthew Sharpe', 'admin'), mc = client(); await mc('signin', { code: MMA });
         const SWA = addAccount('Scott Wilson', 'seller'), sw = client(); await sw('signin', { code: SWA });
-        const X9 = await sendSign(await freeRec()), X10 = await sendSign(await freeRec()), X12 = await sendSign(await freeRec());
+        const BLA = addAccount('Brandon Long', 'seller'), bl = client(); await bl('signin', { code: BLA });
+        /* 10 Dec .5 (Matthew: "all the build that are complete with cammie and tyler keep hidden until I can review it myself"): Contracts for
+           the team waits on Matthew's switch (contracts-team.json, missing = Off) */
+        const CTF = join(LD, 'contracts-team.json'); rmSync(CTF, { force: true });
+        const X9 = await sendSign(await freeRec()), X10 = await sendSign(await freeRec());
         const cs9 = X9.notes.find((m) => /Countersign/.test(m.subject));
-        ok(cs9 && cs9.to === 'tylersomogye@peakpickleball.us' && /\?cs=c[0-9a-f]{10}&token=[0-9a-f]{32}\n\nOr sign in the Peak app: Contracts\.\nhttps:\/\/traverseplatforms\.com\/peak-desk-28d38d\/contracts\/\n/.test(cs9.body), 'the countersign email still goes to Tyler, with "Or sign in the Peak app: Contracts." and the app’s address');
+        ok(cs9 && cs9.to === 'tylersomogye@peakpickleball.us' && /\?cs=c[0-9a-f]{10}&token=[0-9a-f]{32}\n\nThe link works until /.test(cs9.body) && !/Peak app/.test(cs9.body), 'switch Off: the countersign email goes to Tyler without the "sign in the Peak app" line');
+        { const sg0 = Object.values(JSON.parse(readFileSync(CF, 'utf8')).c).find((c) => c.state === 'signed' && c.pdf);
+          const offT = []; for (const [n, f] of [['Tyler', ty], ['Scott Wilson', sw], ['Brandon Long', bl]]) { const L = await f('cclist'), O = await f('ccopen', { cid: X9.cid }), M = await f('me'), P = sg0 ? (await fetch(API + '?action=ccpdf&cid=' + sg0.cid, { headers: { Cookie: f.cookie() } })).status : 403;
+            offT.push(L._status === 403 && O._status === 403 && P === 403 && !M.tiles.some((t) => t.k === 'contracts') && !M.summary.tosign ? '' : n); }
+          ok(offT.every((x) => x === ''), 'switch Off: Tyler, Scott Wilson and Brandon Long get no Contracts tile, no "Contracts for you to sign" line, and 403 from cclist, ccopen and ccpdf' + (offT.join('') ? ' (not: ' + offT.filter(Boolean).join(', ') + ')' : ''));
+          const ML0 = await mc('cclist'), MT0 = (await mc('me')).tiles.find((t) => t.k === 'contracts');
+          ok(ML0.ok && ML0.owner && ML0.toSign.some((x) => x.cid === X9.cid) && MT0 && MT0.n.all >= 1, 'switch Off: Matthew keeps the tile and the whole page');
+          const g0 = await mc('ccteam'); ok(g0.ok && g0.on === false && !existsSync(CTF), 'the switch reads Off with no file');
+          ok((await ty('ccteam', { on: true }))._status === 403 && (await sw('ccteam', { on: true }))._status === 403 && (await a('ccteam', { on: true }))._status === 403 && (await cc('ccteam'))._status === 403 && (await asC('Matthew Sharpe', 'ccteam', { on: true })).code !== 0 && !existsSync(CTF), 'only Matthew’s own login flips it (not Tyler, Scott, another admin, Claude Check or php desk.php as)');
+          { const va = client({ 'X-View-As': 'Scott Wilson' }); await va('signin', { code: MMA }); const z = await va('ccteam', { on: true }), z2 = await va('ccteam'); ok(z._status >= 400 && z2._status === 403 && !existsSync(CTF), 'nor Matthew seeing through someone’s eyes'); }
+          const g1 = await mc('ccteam', { on: true }); ok(g1.ok && g1.on === true && g1.by === 'Matthew Sharpe' && JSON.parse(readFileSync(CTF, 'utf8')).on === true, 'Matthew turns it On (contracts-team.json)'); }
+        const X12 = await sendSign(await freeRec()); const cs12 = X12.notes.find((m) => /Countersign/.test(m.subject));
+        ok(cs12 && cs12.to === 'tylersomogye@peakpickleball.us' && /\?cs=c[0-9a-f]{10}&token=[0-9a-f]{32}\n\nOr sign in the Peak app: Contracts\.\nhttps:\/\/traverseplatforms\.com\/peak-desk-28d38d\/contracts\/\n/.test(cs12.body), 'switch On: the countersign email has "Or sign in the Peak app: Contracts." and the app’s address');
         ok((await b('dealdel', { did: X10.did })).ok, 'one of them is removed (deal off)');
         /* what the server should list, worked out here from the files: waiting on Tyler, not removed, not a test */
         const isTest = (c) => [c.company, c.signed && c.signed.fields && c.signed.fields.legal_name, c.fields && c.fields.legal_name].some((s) => /\b(test|sample)\b/i.test(s || ''));
@@ -2643,6 +2659,9 @@ try {
         { const MK = (await mc('me')).tiles.map((t) => t.k), SK = (await sw('me')).tiles.map((t) => t.k), sh = (await mc('me')).tiles.filter((t) => ['inbox', 'proposals', 'expo', 'hiring'].includes(t.k)).map((t) => t.href).join(' ');
           ok(['desk', 'contracts', 'inbox', 'proposals', 'expo', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/inbox ../#sponsor/proposals ../#expo/today ../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
             `Matthew’s home has a tile for everything (${MK.join(', ')}); the desk shortcuts are his only`); }
+        { const tk = async (f) => (await f('me')).tiles.filter((t) => t.k === 'contracts').map((t) => JSON.stringify(t)).join('');
+          const LL = await bl('cclist'), SLx = await sw('cclist'); const strip = (L) => JSON.stringify({ toSign: L.toSign, signed: L.signed, out: L.out });
+          ok((await tk(bl)) !== '' && (await tk(bl)) === (await tk(sw)) && LL.ok && strip(LL) === strip(SLx), 'switch On: Brandon Long and Scott Wilson get the same Contracts tile and the same lists'); }
         const SL = await sw('cclist'), BL = await b('cclist'), CL = await cc('cclist'), AL = await a('cclist');
         ok(SL.ok && SL.toSign.length === 0 && JSON.stringify(SL.signed.map((x) => x.cid).sort()) === JSON.stringify(W.signed) && SL.out.length === ML.out.length && (await sw('me')).tiles.some((t) => t.k === 'contracts'), 'Scott Wilson: Signed and Out for signature, read only (nothing of Tyler’s to sign)');
         ok(BL._status === 403 && CL._status === 403 && AL._status === 403 && !(await b('me')).tiles.some((t) => t.k === 'contracts') && !(await cc('me')).tiles.some((t) => t.k === 'contracts'), 'everyone else: 403 and no tile (a seller, Claude Check, another admin)');
@@ -2681,6 +2700,34 @@ try {
           ok((await get(X9.cid, sw.cookie())).status === 200 && (await get(X9.cid, '')).status === 401 && (await get(X9.cid, b.cookie())).status === 403 && (await get(X9.cid, cc.cookie())).status === 403, 'Scott too; signed out 401; a seller and Claude Check 403');
           ok((await get(X12.cid, ty.cookie())).status === 404 && (await get('cffffffffff', ty.cookie())).status === 404 && (await get('../key', ty.cookie())).status === 404, 'not signed yet, no such contract, or a path: 404');
         }
+        /* 10 Dec .5: staff email from Peak Partnerships through Microsoft Graph (desk-staffmail.php smSend): the stand-in for Microsoft takes it;
+           a "not now" is tried three times, then queued and retried by php desk.php staffmail, and Matthew is told through J.A.R.V.I.S.;
+           never the Traverse mailbox */
+        { const MSF = join(MAILD, 'ms.json'), ms0 = existsSync(MSF) ? readFileSync(MSF) : null; msConnect('ok'); const QF = join(LD, 'staff-mail-queue.json'), JVF = join(LD, 'jv-out.jsonl'), UNF = join(LD, 'sm-unused.jsonl');
+          const smE = { ...env, DESK_SM_GRAPH: '1', DESK_SM_NOSLEEP: '1', DESK_SM_NOKICK: '1', DESK_MAIL_FILE: UNF };
+          const sm = (to, su, bo, o = {}) => new Promise((res, rej) => execFile('php', ['-r', 'require getenv("DS"); echo json_encode(smSend(getenv("TO"), getenv("SU"), getenv("BO"), json_decode(getenv("O"), true)));'], { encoding: 'utf8', env: { ...smE, DS: join(WEB, 'api/desk-store.php'), TO: to, SU: su, BO: bo, O: JSON.stringify(o) } }, (e, so, se) => e ? rej(new Error(se || e.message)) : res(JSON.parse(so))));
+          const run = (at) => new Promise((res, rej) => execFile('php', [join(WEB, 'api/desk.php'), 'staffmail'], { encoding: 'utf8', env: { ...smE, DESK_NOW: String(at) } }, (e, so, se) => e ? rej(new Error(se || e.message)) : res(JSON.parse(so.trim().split('\n').pop().replace(/^.*staffmail: /, '')))));
+          const Q = () => existsSync(QF) ? JSON.parse(readFileSync(QF, 'utf8')) : {}, jv = () => existsSync(JVF) ? lines('jv-out.jsonl').map((l) => JSON.parse(l)) : [], lastRaw = () => JSON.parse(GM.raw[GM.raw.length - 1]).message;
+          GM.fail = null; const c0 = GM.calls, body = 'Hi Tyler,\n\nA test line.\nhttps://example.com/?cs=c0&token=x\n';
+          const r1 = await sm('TylerSomogye@peakpickleball.us', 'Countersign: Graph test', body, { kind: 'cs' }), m1 = lastRaw();
+          ok(r1.ok && !r1.queued && GM.calls === c0 + 1 && GM.boxes[GM.boxes.length - 1] === 'partnerships@peakpickleball.us' && m1.from.emailAddress.address === 'partnerships@peakpickleball.us' && m1.toRecipients[0].emailAddress.address === 'tylersomogye@peakpickleball.us' && m1.subject === 'Countersign: Graph test' && m1.body.contentType === 'Text' && m1.body.content === body && JSON.parse(GM.raw[GM.raw.length - 1]).saveToSentItems === true && !existsSync(UNF),
+            'staff email: one Graph sendMail as Peak Partnerships (from partnerships@, plain text, the words unchanged, kept in Sent Items), nothing through the Traverse mailbox');
+          GM.fail = { code: 503, err: 'ServiceUnavailable' }; const c1 = GM.calls, j0 = jv().length, t0 = Math.floor(Date.now() / 1000);
+          const r2 = await sm('tylersomogye@peakpickleball.us', 'Countersign: retry test', body, { kind: 'cs', key: 'cs:test' }), q2 = Object.values(Q()), j2 = jv().slice(j0);
+          ok(!r2.ok && r2.queued && GM.calls === c1 + 3 && q2.length === 1 && q2[0].tries === 1 && q2[0].next >= t0 + 300 && q2[0].body === body && !existsSync(UNF), 'Microsoft "not now" (503): tried 3 times at once, then queued for 5 minutes on; never the Traverse mailbox');
+          ok(j2.length === 1 && j2[0].argv[0] === 'reply' && j2[0].argv[1] === 'h202611181123486ccb' && j2[0].argv[2] === 'matthew' && /did not go through Microsoft/.test(j2[0].text) && /Countersign: retry test/.test(j2[0].text), 'Matthew is told through J.A.R.V.I.S. ("needs you", his main thread)');
+          const c2 = GM.calls; let rr = await run(t0 + 60); ok(rr.waiting === 1 && rr.sent === 0 && GM.calls === c2, 'php desk.php staffmail before it is due: waits, no try');
+          rr = await run(t0 + 400); ok(rr.waiting === 1 && GM.calls === c2 + 3 && Object.values(Q())[0].tries === 2 && Object.values(Q())[0].next >= t0 + 400 + 600, 'due and still refused: tried again, next in 10 minutes');
+          GM.fail = null; rr = await run(t0 + 1100); ok(rr.sent === 1 && Object.keys(Q()).length === 0 && lastRaw().subject === 'Countersign: retry test' && lastRaw().from.emailAddress.address === 'partnerships@peakpickleball.us', 'Microsoft back: the queued email goes from Peak Partnerships and leaves the queue');
+          GM.fail = { code: 503, err: 'ServiceUnavailable' }; const j3 = jv().length; await sm('tylersomogye@peakpickleball.us', 'Countersign: give up test', body, { kind: 'cs' });
+          rr = await run(t0 + 86400 + 60); const j4 = jv().slice(j3);
+          ok(rr.gaveup === 1 && Object.keys(Q()).length === 0 && j4.some((x) => /GIVEN UP/.test(x.text) && x.argv[2] === 'matthew'), 'still refused after 24 hours: given up and Matthew told (never silently dropped)');
+          GM.fail = { code: 400, err: 'ErrorInvalidRecipients' }; const c5 = GM.calls, j5 = jv().length; const r5 = await sm('nobody@peakpickleball.us', 'Bad address test', body);
+          ok(!r5.ok && !r5.queued && GM.calls === c5 + 1 && Object.keys(Q()).length === 0 && jv().slice(j5).some((x) => /not retried/.test(x.text)), 'a refused address: not retried, Matthew told at once');
+          GM.fail = { code: 503, err: 'ServiceUnavailable' }; await sm('tylersomogye@peakpickleball.us', 'Countersign: no longer needed', body, { kind: 'cs', key: 'cs:' + X9.cid, on: { t: 'cs', cid: X9.cid } }); GM.fail = null; const c6 = GM.calls;
+          rr = await run(t0 + 86400 * 2); ok(rr.dropped === 1 && GM.calls === c6 && Object.keys(Q()).length === 0, 'a queued countersign email for a contract already countersigned is dropped, not sent');
+          ok(!/RT-|AT-\d|mock-secret/.test(readFileSync(join(LD, 'staff-mail.log'), 'utf8')) && !readFileSync(join(LD, 'staff-mail.log'), 'utf8').includes('A test line'), 'staff-mail.log: no token, no body');
+          GM.fail = null; if (ms0) writeFileSync(MSF, ms0); rmSync(join(LD, 'staff-mail-alert.json'), { force: true }); }
         globalThis.__CC = { TYA, MMA, cid: X12.cid };   /* for the screens: one left waiting on Tyler */
         if (TR0) writeFileSync(TRF, TR0); else rmSync(TRF, { force: true });
       }
@@ -4365,7 +4412,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-10.4' && old !== pg, 'the build stamp is 2026-12-10.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-10.5' && old !== pg, 'the build stamp is 2026-12-10.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

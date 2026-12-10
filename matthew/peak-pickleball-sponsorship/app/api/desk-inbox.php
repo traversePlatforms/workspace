@@ -1454,15 +1454,10 @@ function alPushTo(string $who, string $text, string $url, string $tag, ?array $o
     }
     return ['n' => $n, 'failed' => $failed];
 }
-/** one email through the server's own mailbox (desk-mail.php, its own process); DESK_MAIL_FILE catches it in the tests */
+/** one email heads-up from Peak Partnerships (desk-staffmail.php smSend, 10 Dec .5; was the Traverse website's Gmail). Queued there when
+    Microsoft does not take it, so one queued counts as delivered here (it is never tried twice by both). DESK_MAIL_FILE catches it in the tests */
 function alMail(string $to, string $subject, string $body): array {
-    $f = inTestEnv('DESK_MAIL_FILE');
-    if ($f !== '') { file_put_contents($f, json_encode(['to' => $to, 'subject' => $subject, 'body' => $body], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); return ['ok' => true, 'stage' => 'test file']; }
-    $p = proc_open([deskPhp(), __DIR__ . '/desk-mail.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
-    if (!is_resource($p)) return ['ok' => false, 'stage' => 'the mail helper did not start'];
-    fwrite($pipes[0], (string) json_encode(['to' => $to, 'subject' => $subject, 'body' => $body])); fclose($pipes[0]);
-    $o = (string) stream_get_contents($pipes[1]); fclose($pipes[1]); fclose($pipes[2]); proc_close($p);
-    $j = json_decode(trim($o), true); return is_array($j) ? $j : ['ok' => false, 'stage' => 'no answer from the mail helper'];
+    $r = smSend($to, $subject, $body, ['kind' => 'alert']); if (!empty($r['queued'])) $r['ok'] = true; return $r;
 }
 /** the short heads-up: what happened (a company's name, or "a new email in the Inbox"), never their words or address */
 function alMailText(array $items): array {
@@ -1558,7 +1553,8 @@ function alertsFlush(?int $now = null): array {
     } finally {
         flock($run, LOCK_UN); fclose($run);
         try { if (function_exists('lkKick') && lkKick()) $out['lookups'] = 1; } catch (Throwable $e) { error_log('peak desk look-up kick: ' . $e->getMessage()); }   /* companies just added (2026-11-24) */
-        try { if (function_exists('acKick') && acKick()) $out['autoclose'] = 1; } catch (Throwable $e) { error_log('peak desk autoclose kick: ' . $e->getMessage()); }   /* 8 Dec: the welcome and agreement after the deposit (desk-auto.php) */
+        try { if (function_exists('acKick') && acKick()) $out['autoclose'] = 1; } catch (Throwable $e) { error_log('peak desk autoclose kick: ' . $e->getMessage()); }
+        try { if (function_exists('smKick') && smKick()) $out['staffmail'] = 1; } catch (Throwable $e) { error_log('peak desk staff mail kick: ' . $e->getMessage()); }   /* 10 Dec .5: staff emails waiting to be tried again */   /* 8 Dec: the welcome and agreement after the deposit (desk-auto.php) */
         if ($out['push'] || $out['mail'] || $out['failed']) @file_put_contents(DATA_DIR . '/alerts.log', date('Y-m-d H:i', $now) . ' push ' . $out['push'] . ', email ' . $out['mail'] . ($out['held'] ? ', held ' . $out['held'] : '') . ($out['retry'] ? ', to try again ' . $out['retry'] : '') . ($out['failed'] ? ', gave up ' . $out['failed'] : '') . "\n", FILE_APPEND | LOCK_EX);
     }
     return $out;

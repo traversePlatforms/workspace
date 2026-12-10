@@ -247,8 +247,9 @@ function ctAdoptAsk(string $me): array {
     });
     if (empty($res['ok'])) return $res; $a = $res['a'];
     $r = ctInternalMail($a['email'], 'Adopt your signature for Peak Pickleball sponsorship agreements', 'Hi ' . ctFirst($a['name']) . ",\n\n" . $me . ' asked you to adopt a signature for Peak Pickleball’s sponsorship agreements. '
-        . CT_ADOPT_FOR . "\n\nOpen this link to see what it is for, type your name and title, and draw your signature:\n" . ctAdoptUrl($a) . "\n\nThe link is for you only and works once, until " . date('F j, Y', (int) $a['exp']) . ". If you did not expect this, ignore it.\n");
-    dlLock(function () use ($a, $r) { $A = ctAll(); if (($A['set']['adopt']['id'] ?? '') === $a['id']) { $A['set']['adopt']['mail'] = ['ok' => !empty($r['ok']), 'at' => ctNow(), 'stage' => (string) ($r['stage'] ?? '')]; ctSave($A); } });
+        . CT_ADOPT_FOR . "\n\nOpen this link to see what it is for, type your name and title, and draw your signature:\n" . ctAdoptUrl($a) . "\n\nThe link is for you only and works once, until " . date('F j, Y', (int) $a['exp']) . ". If you did not expect this, ignore it.\n", ['kind' => 'adopt', 'key' => 'adopt', 'on' => ['t' => 'adopt', 'id' => $a['id']]]);
+    dlLock(function () use ($a, $r) { $A = ctAll(); if (($A['set']['adopt']['id'] ?? '') === $a['id']) { $A['set']['adopt']['mail'] = ['ok' => !empty($r['ok']), 'at' => ctNow(), 'stage' => (string) ($r['stage'] ?? '')] + (!empty($r['queued']) ? ['queued' => true] : []); ctSave($A); } });
+    if (!empty($r['queued'])) return ['error' => 'Microsoft did not take the email just now (' . (string) ($r['stage'] ?? '') . '). It tries again by itself and Matthew was told: no need to send it again.', 'code' => 502];
     if (empty($r['ok'])) return ['error' => 'The email did not go (' . ((string) ($r['stage'] ?? '') ?: 'the mail helper') . '). Try again.', 'code' => 502];
     return ['ok' => true, 'to' => $a['email'], 'exp' => (int) $a['exp']];
 }
@@ -728,22 +729,21 @@ function ctToSignAlert(string $cid): void {
         alertNew('ct-tosign:' . $cid, 'inbox', 'Signed by ' . $c['signed']['typed'] . ': ' . $c['company'] . ', ' . ctMoney((int) $v['totals']['total']) . '. Waiting on ' . ($cs !== '' ? $cs : 'Peak') . ' to countersign', './#card/sponsor/' . $c['id'], $who);
     } catch (Throwable $e) { error_log('peak contract to-sign alert: ' . $e->getMessage()); }
 }
-/** the countersign link to Peak's countersigner (the server's own mailbox, as the end-of-day email) */
+/** the countersign link to Peak's countersigner (from Peak Partnerships since 10 Dec .5: ctInternalMail) */
 function ctAskCountersign(string $cid): void {
     $c = ctAll()['c'][$cid] ?? null; if (!$c || empty($c['csWho']['email'])) return;
     $r = ctInternalMail((string) $c['csWho']['email'], 'Countersign: ' . $c['company'] . ' sponsorship agreement', 'Hi ' . ctFirst((string) $c['csWho']['name']) . ",\n\n" . $c['signed']['typed'] . ' signed ' . $c['company']
-        . "'s sponsorship agreement with Peak Pickleball. It is final once Peak countersigns:\n" . ctCsUrl($c) . "\n\nOr sign in the Peak app: Contracts.\n" . (defined('DESK_URL') ? DESK_URL : 'https://traverseplatforms.com/peak-desk-28d38d/') . "contracts/\n\nThe link works until " . date('F j, Y', (int) $c['exp'] + 14 * 86400) . ".\n");   /* 10 Dec .4: the app line (the email landed in Tyler's junk) */
-    dlLock(function () use ($cid, $r) { $A = ctAll(); if (isset($A['c'][$cid])) { $A['c'][$cid]['csMail'] = ['ok' => !empty($r['ok']), 'at' => ctNow(), 'stage' => (string) ($r['stage'] ?? '')]; ctSave($A); } });
+        . "'s sponsorship agreement with Peak Pickleball. It is final once Peak countersigns:\n" . ctCsUrl($c) . ctAppLine() . "\n\nThe link works until " . date('F j, Y', (int) $c['exp'] + 14 * 86400) . ".\n", ['kind' => 'cs', 'key' => 'cs:' . $cid, 'on' => ['t' => 'cs', 'cid' => $cid]]);   /* 10 Dec .4: the app line (the email landed in Tyler's junk); .5: only while Contracts is open to the team, and from Peak Partnerships */
+    dlLock(function () use ($cid, $r) { $A = ctAll(); if (isset($A['c'][$cid])) { $A['c'][$cid]['csMail'] = ['ok' => !empty($r['ok']), 'at' => ctNow(), 'stage' => (string) ($r['stage'] ?? '')] + (!empty($r['queued']) ? ['queued' => true] : []); ctSave($A); } });
 }
-function ctInternalMail(string $to, string $subject, string $body): array {
-    $f = bkTest() ? (string) getenv('DESK_MAIL_FILE') : '';
-    if ($f !== '') { file_put_contents($f, json_encode(['to' => $to, 'subject' => $subject, 'body' => $body], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX); return ['ok' => true, 'stage' => 'test file']; }
-    try {
-        $p = proc_open([deskPhp(), __DIR__ . '/desk-mail.php'], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes); if (!is_resource($p)) return ['ok' => false, 'stage' => 'the mail helper did not start'];
-        fwrite($pipes[0], (string) json_encode(['to' => $to, 'subject' => $subject, 'body' => $body])); fclose($pipes[0]);
-        $o = (string) stream_get_contents($pipes[1]); fclose($pipes[1]); fclose($pipes[2]); proc_close($p);
-        $j = json_decode(trim($o), true); return is_array($j) ? $j : ['ok' => false, 'stage' => 'no answer from the mail helper'];
-    } catch (Throwable $e) { return ['ok' => false, 'stage' => mb_substr($e->getMessage(), 0, 100)]; }
+/** an email to one of Peak's own people (the countersigner, Peak's signer): through Peak Partnerships in Peak's own Microsoft tenant
+    (desk-staffmail.php smSend, 10 Dec .5; it was the Traverse website's Gmail, and Tyler's countersign email landed in Junk). Queued and
+    tried again when Microsoft does not take it; never sent from another mailbox. */
+function ctInternalMail(string $to, string $subject, string $body, array $o = []): array { return smSend($to, $subject, $body, $o); }
+/** "Or sign in the Peak app: Contracts." only while Matthew has opened Contracts to Peak's team (contracts-team.json, desk-cosign.php; 10 Dec .5) */
+function ctAppLine(): string {
+    $j = jread('contracts-team.json', null); if (!is_array($j) || ($j['on'] ?? false) !== true) return '';
+    return "\n\nOr sign in the Peak app: Contracts.\n" . (defined('DESK_URL') ? DESK_URL : 'https://traverseplatforms.com/peak-desk-28d38d/') . "contracts/";
 }
 /** Peak countersigns (only when that setting was on as the sponsor signed) */
 function ctCountersign(string $cid, array $in, string $sig): array {

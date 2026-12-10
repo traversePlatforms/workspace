@@ -25,12 +25,20 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const CC_ACTIONS = ['cclist', 'ccopen', 'ccpdf'];
+const CC_ACTIONS = ['cclist', 'ccopen', 'ccpdf', 'ccteam'];
+/* 10 Dec .5 (Matthew: "all the build that are complete with cammie and tyler keep hidden until I can review it myself"): the team switch,
+   peak-desk-data/contracts-team.json ({on, by, at}); missing = OFF. Off: Matthew alone has the tile, the "Contracts for you to sign" line
+   and the page (Tyler, Brandon and Scott Wilson get no tile, no line and a 403), and the countersign email leaves out "Or sign in the Peak
+   app: Contracts.". On: as built in .4. Only Matthew's own login reads and flips it (More, Settings); never through J.A.R.V.I.S. (php desk.php
+   as), never with X-View-As, never Claude Check. */
+const CC_TEAM_FILE = 'contracts-team.json';
 const CC_WHO = ['Tyler', 'Matthew Sharpe', ...PEAK_LEADS];
 /* the countersigner's email per desk login, where the login's name is not the signer's full name (Tyler's account is "Tyler") */
 const CC_EMAIL = ['tyler' => 'tylersomogye@peakpickleball.us', 'matthew sharpe' => 'matthewsharpe@peakpickleball.us', 'brandon long' => CT_SIGNER_EMAIL];
 
-function ccMay(string $me): bool { $m = strtolower(trim($me)); return $m !== '' && in_array($m, array_map(fn($n) => strtolower((string) $n), CC_WHO), true); }
+function ccTeamConf(): array { $j = jread(CC_TEAM_FILE, null); return is_array($j) ? $j : []; }
+function ccTeamOn(): bool { return (ccTeamConf()['on'] ?? false) === true; }
+function ccMay(string $me): bool { $m = strtolower(trim($me)); return $m !== '' && in_array($m, array_map(fn($n) => strtolower((string) $n), CC_WHO), true) && (ccOwner($me) || ccTeamOn()); }
 function ccOwner(string $me): bool { return function_exists('inIsOwner') && inIsOwner($me); }
 /** is this person the one the contract waits on? (its countersigner, by name or by the email their login stands for) */
 function ccIsMe(array $c, string $me): bool {
@@ -104,6 +112,7 @@ function ccPdf(string $cid): void {
 /** the page's calls (desk.php sends cc* here from the page only; handleIn refuses them through php desk.php as) */
 function ccAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (defined('DESK_VIA')) fail('Contracts in the Peak app are the person’s own, from the page, never through J.A.R.V.I.S.', 403);
+    if ($action === 'ccteam') return ccTeamAction($isPost, $body, $ME);
     if (!ccMay($ME)) fail('Contracts are for Tyler, Matthew, Brandon and Scott Wilson.', 403);
     if ($action === 'ccpdf') ccPdf((string) ($_GET['cid'] ?? ''));
     if ($action === 'cclist') { $L = ccList($ME); if (defined('DESK_VIEWER')) foreach ($L['toSign'] as &$x) $x['mine'] = false; unset($x);
@@ -112,4 +121,17 @@ function ccAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($action === 'ccopen') return ccOpen($body, $ME);
     fail('Unknown action.', 404);
     return [];
+}
+/** the team switch (10 Dec .5): Matthew's own login reads and flips it; nobody else, never through J.A.R.V.I.S., never with X-View-As */
+function ccTeamAction(bool $isPost, array $body, string $ME): array {
+    if (!ccOwner($ME) || $ME === 'Claude Check' || defined('DESK_VIA') || defined('DESK_VIEWER') || trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '')
+        fail('Only Matthew opens Contracts to Peak’s team, on his own login.', 403);
+    if ($isPost) {
+        if (!array_key_exists('on', $body) || !is_bool($body['on'])) fail('On or off?');
+        $js = json_encode(['on' => $body['on'], 'by' => $ME, 'at' => time()]); $f = DATA_DIR . '/' . CC_TEAM_FILE; $t = $f . '.' . bin2hex(random_bytes(4)) . '.tmp';
+        if (file_put_contents($t, $js) !== strlen($js) || !@chmod($t, 0600) || !rename($t, $f)) { @unlink($t); fail('Not saved.', 500); }
+        dlLog(['t' => 'cc-team', 'on' => $body['on'], 'by' => $ME]);
+    }
+    $c = ccTeamConf();
+    return ['ok' => true, 'on' => ($c['on'] ?? false) === true, 'by' => (string) ($c['by'] ?? ''), 'at' => (int) ($c['at'] ?? 0), 'who' => array_values(array_filter(CC_WHO, fn($n) => $n !== IN_OWNER))];
 }

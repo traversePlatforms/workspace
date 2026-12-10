@@ -953,3 +953,5 @@ function acKick(bool $force = false): bool {
 }
 /* the Inbox and reply alerts (2026-11-20): the Peak email sender records Peak Partnerships' Inbox here; desk-inbox.php explains */
 require_once __DIR__ . '/desk-inbox.php';
+/* email to Peak's own people through Peak Partnerships (Microsoft Graph), queued and retried, never the Traverse mailbox (2026-12-10 .5) */
+require_once __DIR__ . '/desk-staffmail.php';

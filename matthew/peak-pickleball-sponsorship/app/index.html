@@ -978,7 +978,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-10.4';   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
+  var BUILD = '2026-12-10.5';   /* 10 Dec .5: Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4 */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -5278,6 +5278,30 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     c.appendChild(seg); c.appendChild(info); paint();
     api('rvteam').then(function (j) { if (!j.ok) { info.textContent = j.error || 'Could not load it.'; return; } show(j); });
   }
+  /* 10 Dec .5 (Matthew: "all the build that are complete with cammie and tyler keep hidden until I can review it myself"): Contracts in the
+     Peak app for Peak's team, one switch, Matthew's own login only (the server refuses anyone else, J.A.R.V.I.S. and See through their
+     eyes). Off: only Matthew has the Contracts tile and page, and the countersign email has no "sign in the Peak app" line. On: Tyler,
+     Brandon and Scott Wilson get them too. */
+  function setCcTeam(g) {
+    if (!S.data.me.more || S.data.me.viewer) return;
+    var c = el('div', 'card info'); c.setAttribute('data-set', 'ccteam'); g.appendChild(c);
+    c.appendChild(el('h3', null, 'Contracts in the Peak app for Peak’s team'));
+    c.appendChild(el('p', 'soft', 'Off: only you have the Contracts tile and page on the Peak home screen, and the countersign email does not mention the app. On: Tyler signs from the app (Open & sign), Brandon and Scott Wilson see Signed and Out for signature, and the countersign email adds “Or sign in the Peak app: Contracts.” Nobody else.'));
+    var seg = el('div', 'seg'), info = el('small', null, 'Loading…'), st = { on: false };
+    var paint = function () { [].forEach.call(seg.children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-ccteam') === 'on') === st.on)); }); };
+    var show = function (j) { st.on = !!j.on; paint(); info.textContent = (j.on ? 'On: ' + (j.who || []).join(', ') + ' have it too.' : 'Off: only you.') + (j.by ? ' Last changed by ' + j.by + (j.at ? ', ' + ago(j.at) : '') + '.' : ''); };
+    [['off', 'Off'], ['on', 'On']].forEach(function (o) {
+      var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-ccteam', o[0]);
+      b.addEventListener('click', function () {
+        var on = o[0] === 'on'; if (on === st.on) return;
+        if (on && !confirm('Open Contracts to Tyler, Brandon and Scott Wilson? Tyler will be able to countersign from the app.')) return;
+        api('ccteam', { on: on }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); return; } show(j); toast(on ? 'Contracts: open to Tyler, Brandon and Scott' : 'Contracts: only you'); });
+      });
+      seg.appendChild(b);
+    });
+    c.appendChild(seg); c.appendChild(info); paint();
+    api('ccteam').then(function (j) { if (!j.ok) { info.textContent = j.error || 'Could not load it.'; return; } show(j); });
+  }
   function drawSettings() {
     if (S.data.me.role !== 'admin') { main.appendChild(el('div', 'empty', 'Only an admin sees the settings.')); return; }
     var g = el('div', 'setgrid'); main.appendChild(g);
@@ -5285,6 +5309,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     setDeskMail(g); setBooking(g);   /* 2026-11-19: both OFF until Matthew says go */
     setPropMakers(g);   /* 8 Dec .3 */
     setActive(g);       /* 9 Dec: last active, Matthew only */
+    setCcTeam(g);       /* 10 Dec .5: Contracts for Peak's team, Matthew only, Off until he says */
     setRvTeam(g);       /* 10 Dec: Review replies for Peak's team, Matthew only, Off until he says */
     /* the end-of-day email: OFF until it is turned on here */
     var E = S.data.eod || { on: false, to: [] }, c = el('div', 'card info'); c.setAttribute('data-set', 'eod'); g.appendChild(c);
