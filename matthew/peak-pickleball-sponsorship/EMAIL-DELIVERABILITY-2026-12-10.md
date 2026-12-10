@@ -177,3 +177,124 @@ it says aeration365.com, do fix 8.
   by this session's permission check and was not retried. Only Matthew's own Peak mailbox was read, headers only.
 - **The DKIM tokens for the SES identities.** Both SES identities have sending OFF.
 - **Whether the Surge website form (G1) is losing mail today.** That needs SiteGround's outbound log on Surge's account.
+
+## 8. Fixes applied 10 Dec (Matthew: "just fix all the problems that need fixing")
+
+Scope of this pass: DNS and sender setup outside the Peak desk code (the desk changes, fix 1, are a separate build). Two test emails
+were sent, both to Matthew's own Traverse Gmail only, subjects marked TEST; only those two messages' headers were read.
+
+### 8.1 traverseplatforms.com DMARC reporting (fix 7): DONE
+
+Route 53, zone Z0483120SUA1WCVPTIZV, `_dmarc.traverseplatforms.com` TXT, TTL 300 (UPSERT, 10 Dec ~19:46 UTC):
+
+- Before: `v=DMARC1; p=none; aspf=r; adkim=r;`
+- After: `v=DMARC1; p=none; rua=mailto:m.sharpe@traverseplatforms.com; aspf=r; adkim=r; fo=1;`
+
+Proof: `dig TXT _dmarc.traverseplatforms.com` at ns-494.awsdns-61.com and at 8.8.8.8 both return the new value. The report address is on
+the same domain, so no extra authorisation record is needed. Aggregate reports (zip/gz XML from Google, Microsoft, Yahoo) arrive daily
+in m.sharpe@'s inbox. **Next step, not before ~24 Dec:** once two weeks of reports show only Google (and SES) sending as
+traverseplatforms.com with dkim/spf pass, change `p=none` to `p=quarantine` (then `p=reject` later). Undo: UPSERT the "before" value.
+
+### 8.2 365 Aeration customer emails (S2, fix 8): FOUND THE FAULT, one DNS delete needed at Squarespace
+
+Test: one message through the live sending path (the deployed `rounds.php` `smtpSend`/`mailMime` with the live `a365-mail.json`:
+login m.sharpe@aeration365.com, From `hello@365aeration.com`) to m.sharpe@traverseplatforms.com. Result, Gmail's own header:
+
+```
+dkim=pass header.i=@aeration365.com header.s=google
+dkim=fail header.i=@365aeration.com header.s=google
+spf=pass smtp.mailfrom=m.sharpe@aeration365.com
+dmarc=fail (p=NONE sp=NONE dis=NONE) header.from=365aeration.com
+```
+
+So **every 365 customer email fails DMARC today** (Gmail still delivered the test to the Inbox because p=none; Outlook/Hotmail
+recipients are where this shows up as Junk). Cause: `google._domainkey.365aeration.com` has **two** TXT records:
+
+- `...MIIBCgKCAQEArA+zMbqvlIC+...fLXP205GDwIDAQAB` : **the right one.** Checked offline against the test message's signature:
+  "Verified OK".
+- `...MIIBCgKCAQEAvoNSsqx2ABjn...7d69+wA/gwIDAQAB` : **wrong.** It is aeration365.com's key copied onto 365aeration.com; the signature
+  does not verify with it. A receiver that picks it fails DKIM, and with SPF unaligned (envelope is aeration365.com) DMARC fails.
+
+365aeration.com's DNS is at **Squarespace** (no API access here), so this is Matthew's step (below, 9.2). After it: send one more test
+and expect `dkim=pass header.i=@365aeration.com` and `dmarc=pass`.
+
+### 8.3 Surge website form (G1, fix 10): TESTED, working, no change made
+
+Test: one PHP `mail()` from the Surge SiteGround account, `From: Surge website <website@surgeftw.com>` (the form's exact sender), to
+m.sharpe@traverseplatforms.com. Gmail:
+
+```
+dkim=pass header.i=@surgeftw.com header.s=default   (SiteGround signs as surgeftw.com)
+spf=pass smtp.mailfrom=u3357-...@giowm1095.siteground.biz
+dmarc=pass (p=NONE sp=NONE dis=NONE) header.from=surgeftw.com
+```
+
+Landed in the Inbox (Promotions tab). Unlike Sixfold in September, the Surge path passes DMARC through SiteGround's DKIM, and
+submissions.log shows 25 real submissions since launch (11 Nov to today). **No Surge mailbox password exists on this machine**, so the
+switch to authenticated Gmail SMTP was not made; it is now optional hardening (steps in 9.4), not a fix for a seen failure. Not checked:
+that each lead reached info@ (that needs info@'s inbox, which was not read).
+
+### 8.4 surgeftw.com SPF and DKIM for Google Workspace (G2, fix 6): NOT editable from here, steps written (9.1)
+
+- surgeftw.com nameservers are **SiteGround** (ns1/ns2.siteground.net). The SPF is SiteGround's managed one
+  (`include:surgeftw.com.spf.auto.dnssmarthost.net`, which expands to `_spf.mailspamprotection.com` only).
+- The Surge SSH key's `site-tools-client` has no DNS or email-authentication API (only domain/cache/logs/apps), the same limit hit in
+  November for the Search Console TXT. So the SPF include must be added by hand in Site Tools.
+- Google DKIM has no public API at all; it is generated in Surge's Google Admin console.
+- SPF lookups after adding Google: 5 of 10 (a, mx, dnssmarthost + its include, _spf.google.com which is now flat IP ranges).
+
+### 8.5 Not done, and why
+
+- Peak's tenant and peakpickleball.us DNS: nothing needed here (Peak DKIM passes; DMARC already reports to postmaster@).
+- Prospect Desk on its own identity (fix 4): costs money, options in 9.5; nothing bought.
+- Google Postmaster Tools: needs Matthew's Google sign-in to issue the TXT token (9.3).
+
+## 9. Still to do by hand (exact steps)
+
+### 9.1 Surge: SPF + Google DKIM for surgeftw.com (Matthew, as Surge's Google admin and SiteGround login)
+
+1. **SPF first.** SiteGround → Site Tools for **surgeftw.com** → Email → Authentication → SPF. Add an include for `_spf.google.com`
+   (in the "Include" / "Add Domain" field) and save. Do **not** add a second SPF TXT in the DNS Zone Editor: two SPF records break
+   both. Result, checked with `dig TXT surgeftw.com.spf.auto.dnssmarthost.net` (or tell me and I check): Google listed alongside
+   mailspamprotection. The visible root TXT line does not change (same as Traverse on 11 Oct).
+2. **DKIM.** admin.google.com (signed in as Surge's super admin) → Apps → Google Workspace → Gmail → **Authenticate email** → domain
+   `surgeftw.com` → **Generate new record**: key length **2048**, prefix selector `google` → Generate. Copy the TXT value.
+3. SiteGround → Site Tools (surgeftw.com) → Domain → **DNS Zone Editor** → TXT: Name `google._domainkey`, Value = the copied
+   `v=DKIM1; k=rsa; p=...` string (SiteGround accepts it in one piece) → Create. Leave `default._domainkey` (SiteGround's own) alone.
+4. Wait about an hour, then back in Google Admin → Authenticate email → **Start authentication**. Status should read "Authenticating email
+   with DKIM".
+5. Test (T-5): any email from Cai or m.sharpe@surgeftw.com to a Peak or Traverse address. Expect `spf=pass smtp.mailfrom=surgeftw.com`,
+   `dkim=pass header.d=surgeftw.com`, `dmarc=pass`. I can read the headers of that one message for you.
+
+No MX change, nothing removed.
+
+### 9.2 365 Aeration: delete the wrong DKIM record (Matthew, Squarespace)
+
+1. Squarespace → Domains → **365aeration.com** → DNS → DNS Settings → Custom records.
+2. There are two TXT records with host `google._domainkey`. **Delete the one whose value contains `AvoNSsqx2ABjn`** (it ends
+   `7d69+wA/gwIDAQAB`). **Keep the one containing `ArA+zMbqvlIC+`** (ends `fLXP205GDwIDAQAB`).
+3. Do **not** touch aeration365.com's own `google._domainkey` (its value legitimately contains `AvoNSsqx2ABjn`).
+4. Tell me when it is done: I re-send one TEST to your Traverse inbox and check for `dmarc=pass header.from=365aeration.com`.
+5. Optional while there: change 365aeration.com's `_dmarc` TXT to
+   `v=DMARC1; p=none; rua=mailto:contact@365aeration.com; aspf=r; adkim=r;` so failures like this show up in reports.
+
+### 9.3 Google Postmaster Tools (optional, free)
+
+postmaster.google.com (signed in as m.sharpe@traverseplatforms.com) → add `traverseplatforms.com` → it shows a
+`google-site-verification=...` TXT. Send me the token and I add it in Route 53 (no other TXT is touched). Shows Gmail's spam rate for
+the domain.
+
+### 9.4 Surge form on authenticated SMTP (optional hardening, not urgent: the test passed DMARC)
+
+Only if you want it off SiteGround's relay: turn on 2-Step Verification for the Surge mailbox that should send (info@surgeftw.com is the
+natural one; From must equal it or a registered alias), create an app password "Surge website" at myaccount.google.com/apppasswords, and
+send it to me. Then the same build as Sixfold (smtp.php + gitignored secrets.php), keeping `mail()` as the fallback, a TEST to your
+inbox, header check. Note: info@ is a shared company login, so 2SV on it affects everyone who uses it.
+
+### 9.5 Prospect Desk on its own identity (fix 4): options and cost, nothing bought
+
+| Option | Cost | Note |
+|---|---|---|
+| SES from `mail.traverseplatforms.com` (already set up) | ~$0.10 per 1,000 emails | Free of new accounts; waits on AWS production approval (requested 3 Dec). Replies need a Reply-To on m.sharpe@. |
+| New Google Workspace user on traverseplatforms.com (e.g. matthew@) | ~$7-8.40 a month (Business Starter) | Same domain, so it splits the mailbox but not the domain reputation. |
+| New look-alike domain (e.g. a `.co` or `trytraverse.com`) at Porkbun + one Workspace user | ~$10-15 a year + ~$7-8.40 a month | Fully separates cold mail from the transactional domain; needs 2-4 weeks of warm-up. |
