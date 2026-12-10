@@ -60,7 +60,7 @@ try {
     /* 8 Dec: a tile opens inside the Home frame; clicking Home again brings the frame back to the Traverse home */
     const hf = 'document.querySelector("#frames iframe[src=\'/home-bb5624/\']")';
     const tiles = await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".client,.tile")].map(a=>a.getAttribute("href"))})()');
-    ok(JSON.stringify(tiles) === JSON.stringify(['traverse/', '/peak-desk-28d38d/home/?from=traverse', 'sixfold/', 'surge/', '/docs-6c1f4e/?c=personal']), 'the Traverse home lists four companies: Traverse, Peak, Sixfold, Surge (8 Dec evening), then Personal documents (9 Dec) (' + JSON.stringify(tiles) + ')');
+    ok(JSON.stringify(tiles) === JSON.stringify(['traverse/', '/peak-desk-28d38d/home/?from=traverse', 'sixfold/', 'surge/', '/', 'https://365aeration.com/', 'https://surgeftw.com/', '/peak-site-mock-3384b5/', '/docs-6c1f4e/?c=personal']), 'the Traverse home lists four companies: Traverse, Peak, Sixfold, Surge (8 Dec evening), then Websites (10 Dec), then Personal documents (9 Dec) (' + JSON.stringify(tiles) + ')');
     await ev(hf + '.contentDocument.querySelector("a.client[href=\'traverse/\']").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/traverse/', 'the Traverse card opens Traverse\'s own home in the frame');
     ok(await ev(hf + '.contentWindow.document.querySelector("a.jvgo[href=\'/a-e018bb82/jarvis/\']") !== null'), 'J.A.R.V.I.S.: the blue button on the Traverse home pages opens his J.A.R.V.I.S. app (9 Dec)');

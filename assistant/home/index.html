@@ -40,6 +40,14 @@ window.HOME = { sections: [
     { name: 'Sixfold', line: 'The Sixfold 365 app, posts, emails, site', href: 'sixfold/', logo: 'sixfold/sixfold-mark.svg', logoH: 46, bg: '#0E1512', acc: '#E4703A' },
     { name: 'Surge', line: 'Hiring desk, posts', href: 'surge/', logo: 'surge/surge-wordmark-white.svg', logoH: 30, bg: '#0a0a0a', acc: '#4abe4a' }
   ] },
+  /* Websites (10 Dec 2026, Matthew: "add a website section that has all the websites I've made"): the sites he built, live first, then the
+     Peak rebuild's private preview (its own code). sixfoldcolorado.com is not a tile: it forwards to 365aeration.com since 23 Oct. */
+  { title: 'Websites', kind: 'tiles', items: [
+    { k: 'site', name: 'Traverse', line: 'traverseplatforms.com', href: '/', ic: 'site' },
+    { k: 'site', name: 'Sixfold 365', line: '365aeration.com (sixfoldcolorado.com forwards here)', href: 'https://365aeration.com/', ic: 'site', ext: true },
+    { k: 'site', name: 'Surge', line: 'surgeftw.com', href: 'https://surgeftw.com/', ic: 'site', ext: true },
+    { k: 'site', name: 'Peak Pickleball (new site)', line: 'Private preview of the rebuild, not live', href: '/peak-site-mock-3384b5/', ic: 'site' }
+  ] },
   { title: 'Personal', kind: 'tiles', items: [
     { k: 'docs', name: 'Personal documents', line: 'Your own papers, yours only', href: '/docs-6c1f4e/?c=personal', ic: 'docs' }
   ] }
