@@ -10,12 +10,14 @@ Arrive about 10:30. Nothing is sent, switched on or changed live without a go.
 - [ ] Ask him to OK or fix: payment reminders (`failed-payment-reminders-DRAFT-2026-12-09.md`), phone greeting (`phone-greeting-DRAFT-2026-12-09.md`), cancel log options (`cancellation-log-plan-2026-12-09.md`).
 - [ ] Ask for the Spotify plan and the SESAC invoice (`music-licence-2026-12-09.md`: $434 for 2026, due again by 1 Jan at 5% more or higher).
 - [ ] Pick the 9 pm evening for phones and scanner.
+- [ ] **Google review replies (show him):** built 9 Dec in the Peak app (Review replies tile). Peak had 584 reviews with no reply; J.A.R.V.I.S. drafted one for each, in Peak's voice, using the person's name and what they wrote. Nothing posts until someone taps Approve & post. 1-3 star reviews sit on top with calm replies pointing to the front desk; 5-star ones can go in batches. New reviews get drafted every night. Plan: Matthew posts the backlog first, then sets it up on Peak's own login so they keep it going.
 - [ ] **Natalie's sponsorship agreement:** ask him to read it through and check that everything Peak needs is in it, so there's no more confusion, then countersign. The countersign link went to his email 9 Dec at 4:31 pm (subject "Countersign: Natalie Ball sponsorship agreement"). She signed it as Lux & Lav Aesthetics; her logo came as ELKE Modern Massage. Confirm with her which business it is first.
 
 ## 2. Cammie
 - [ ] Automation emails: agenda `cammie-email-review-2026-12-07.pdf`.
 - [ ] Welcome-email price fixes (`welcome-email-price-fixes-2026-12-09.md`): 30 lines, 2 plainly wrong ($399/yr Starter, Platinum "30 days"). Decide senior age (55 or 60) and whether Senior Unlimited's welcome goes off.
-- [ ] Free-class Meta ad at $500 a week (`meta-ad-plan-2026-11-23.md`): pick real photos with consent.
+- [ ] **Weekly free-class ads are starting:** Meta ads at $500 a week (Tyler OK'd it), sending people to sign up for a free class (`meta-ad-plan-2026-11-23.md`). Pick real photos with consent, and agree who checks the weekly spend-vs-sign-ups report.
+- [ ] **Google review replies (show her):** built 9 Dec in the Peak app (Review replies tile). Peak had 584 reviews with no reply; J.A.R.V.I.S. drafted one for each, in Peak's voice, using the person's name and what they wrote. Nothing posts until someone taps Approve & post. 1-3 star reviews sit on top with calm replies pointing to the front desk; 5-star ones can go in batches. New reviews get drafted every night. Plan: Matthew posts the backlog first, then sets it up on Peak's own login so they keep it going.
 - [ ] Google Analytics and Search Console: asked by email 9 Dec, with a new Facebook group link, LinkedIn, TikTok, website photo OK and Hotel Polaris. Follow up on anything she hasn't answered.
 
 - [ ] **Meta One for Peak** (Meta's paid subscription): a 1-week free trial started 2 Dec on Matthew's Facebook login; it renews at $39.99 a month from 9 Dec (Visa ending 6333). It gives a verified badge and impersonation protection, not cheaper or better ads. Does she use it or want the badge? If not, cancel it in Facebook billing.
