@@ -34,6 +34,17 @@ function pmAttempts(string $D, string $ip, bool $fail): bool {
 
 $tok = (string) ($_COOKIE[$ck] ?? '');
 $signed = $tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok) && isset(pmSessions($D)[hash('sha256', $tok)]);
+/* 10 Dec 2026 (Matthew: "yes let me straight in when im signed in"): his own Peak app sign-in (the desk's peakdesk cookie, path /) opens the
+   preview with no code. Matthew Sharpe's session only, within its year; nobody else's, Claude Check's included. Read only: the desk's file is
+   never written here. */
+if (!$signed) {
+    $dk = (string) ($_COOKIE['peakdesk'] ?? '');
+    if ($dk !== '' && preg_match('/^[0-9a-f]{48}$/', $dk)) {
+        $ds = json_decode((string) @file_get_contents((getenv('PM_DESK_DATA') ?: dirname(__DIR__, 2) . '/peak-desk-data') . '/sessions.json'), true);
+        $e = is_array($ds) ? ($ds[hash('sha256', $dk)] ?? null) : null;
+        $signed = is_array($e) && ($e['name'] ?? '') === 'Matthew Sharpe' && (int) ($e['at'] ?? 0) > time() - 365 * 86400;
+    }
+}
 $msg = '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'POST' && isset($_POST['out'])) {
