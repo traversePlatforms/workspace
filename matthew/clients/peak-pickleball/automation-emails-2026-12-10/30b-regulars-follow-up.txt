@@ -1,0 +1,20 @@
+A quick follow-up
+
+Hi {first_name},
+
+{saving_line}
+
+Drop In: $12/hr. What you pay now [FILL: per person or per court?]. No monthly fee.
+Peak Play: $39/mo. Then $7 an hour. Book 7 days ahead.
+Peak Flex: $99/mo. No hourly court fees [FILL: at all hours, or only Mon-Sat 12-5 pm and all day Sunday? CourtReserve and the website disagree].
+
+If a membership is not for you, keep playing the way you do now. If you would like help choosing, call us at (719) 377-4725.
+
+Compare memberships: https://app.courtreserve.com/Online/Memberships/Public/11811
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725
+Unsubscribe: {unsubscribe_url}

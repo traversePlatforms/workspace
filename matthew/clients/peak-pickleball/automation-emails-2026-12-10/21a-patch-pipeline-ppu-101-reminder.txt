@@ -1,0 +1,20 @@
+PPU 101 is tomorrow
+
+Hi {first_name},
+
+You are booked for PPU 101: Dinking, Dropping and Resetting tomorrow at {class_time}. You will work on the soft shots that control the kitchen and slow a fast rally down.
+
+When: Tomorrow, {class_time}
+Check in: Show the QR code in your CourtReserve app at the front desk, or a photo ID. The desk will point you to your court.
+Bring: Athletic clothes, court shoes, a water bottle, and your paddle if you have one (loaners available)
+
+Get directions: https://www.google.com/maps/search/?api=1&query=Peak+Pickleball+1730+Briargate+Blvd+Colorado+Springs+CO
+
+If something comes up and you cannot make it, call us at (719) 377-4725. Any other questions, just reply.
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725
+Unsubscribe: {unsubscribe_url}

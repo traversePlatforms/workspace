@@ -1,0 +1,19 @@
+Your court is waiting
+
+Hi {first_name},
+
+We have missed you at Peak. Come back in for a game and see who is playing.
+
+20% OFF your next reservation
+Show this email at the front desk (screenshot or printed). One use. Patch 2025 offer, off since Jul 2025: [FILL: Tyler to confirm Peak still gives it, or delete the offer box]
+
+Book a court: https://app.courtreserve.com/Online/publicbookings/11811/landing
+
+Playing a lot? A membership can cost less than paying each time: compare memberships (https://app.courtreserve.com/Online/Memberships/Public/11811).
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725
+Unsubscribe: {unsubscribe_url}

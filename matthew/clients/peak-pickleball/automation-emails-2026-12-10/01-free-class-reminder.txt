@@ -1,0 +1,30 @@
+See you tomorrow
+
+Hi {first_name},
+
+You are booked for our free Intro to Pickleball class tomorrow at {class_time}. We cannot wait to get you on court.
+
+When: Tomorrow, {class_time}
+Where: Peak Pickleball, 1730 Briargate Blvd, Colorado Springs. Enter off Jamboree Drive, between Dillard's and American Freight (no entrance from the mall).
+Bring: Comfortable athletic clothes, court shoes, a water bottle. Paddles are provided.
+
+WHAT YOU WILL LEARN
+
+- The basic rules and how scoring works
+- Where to stand on court
+- Your first real shots, with a coach beside you
+
+WHEN YOU ARRIVE
+
+Check in at the front desk with the QR code in your CourtReserve app. Set up your CourtReserve profile tonight and check-in takes seconds. Please arrive [FILL: how many minutes early, Cammie].
+
+Get directions: https://www.google.com/maps/search/?api=1&query=Peak+Pickleball+1730+Briargate+Blvd+Colorado+Springs+CO
+
+Something come up? Call us at (719) 377-4725 so we can open your spot to someone else.
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725
+Unsubscribe: {unsubscribe_url}

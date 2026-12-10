@@ -1,0 +1,16 @@
+Your payment did not go through
+
+Hi {first_name},
+
+Your last Peak Pickleball membership payment did not go through, so your membership is on hold for now.
+
+To keep playing, update your card in the CourtReserve app, or stop by the front desk and we will help you sort it out.
+
+If you think this is a mistake, or you meant to cancel, call us at (719) 377-4725 or reply to this email.
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725
+Unsubscribe: {unsubscribe_url}

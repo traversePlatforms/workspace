@@ -1,0 +1,33 @@
+Welcome to Peak Unlimited
+
+Hi {first_name},
+
+Your Peak Unlimited membership is live. No hourly court fees: just book and play.
+
+YOUR PLAN
+
+Price: $159 a month. Players 60 and over get 5% off ($151.05 a month): ask the front desk to apply it.
+Court time: No hourly court fees
+Booking: Up to 10 days ahead
+Guests: 1 guest pass a month (12 a year). Passes expire monthly, are non-transferable and must be used with you there. Not valid Thanksgiving week (Mon-Sun) or Dec 18 - Jan 1.
+Family: Add family members with the Family Plan
+Yearly: Pay yearly and save 5%. Annual plans are non-refundable if cancelled.
+Cancelling: To cancel your membership, call us or stop by the front desk at least 15 days before your next billing date. Cancelling is not available in the app.
+
+GETTING STARTED
+
+- Get the CourtReserve app (search "CourtReserve" in the App Store or Google Play). You book courts, see your reservations and find your check-in code there.
+- Check in at the front desk every time you play: show the QR code in your CourtReserve app, or a photo ID. No check-in, no court.
+- Cancel a court at least 4 hours ahead to avoid a fee.
+- List every player on the reservation. Players who are not listed are still charged. More than four is fine as long as everyone is registered.
+
+Book a court: https://app.courtreserve.com/Online/publicbookings/11811/landing
+
+Questions? Reply to this email or ask a Player Assistant at the front desk.
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725
+Unsubscribe: {unsubscribe_url}

@@ -1,0 +1,29 @@
+Welcome to Peak
+
+Hi {first_name},
+
+Welcome to Peak Drop In. Pay as you play, no monthly fee, and a whole community of players to meet.
+
+Court time: $12 an hour [FILL: per person or per court?]
+Booking: Up to 3 days ahead
+Gear: Balls on every court and free loaner paddles
+
+HOW IT WORKS
+
+- Get the CourtReserve app (search "CourtReserve" in the App Store or Google Play). You book courts, see your reservations and find your check-in code there.
+- Check in at the front desk every time you play: show the QR code in your CourtReserve app, or a photo ID. No check-in, no court.
+- Cancel a court at least 4 hours ahead to avoid a fee.
+- List every player on the reservation. Players who are not listed are still charged. More than four is fine as long as everyone is registered.
+
+Book a court: https://app.courtreserve.com/Online/publicbookings/11811/landing
+
+Want a game without organising one? Open Play (https://app.courtreserve.com/Online/Events/List/11811/WA5NF6FGDO11811) puts you with players at your level, no partner needed. If you start playing a lot, a membership can cost less: compare memberships (https://app.courtreserve.com/Online/Memberships/Public/11811).
+
+See you on the courts.
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725
+Unsubscribe: {unsubscribe_url}

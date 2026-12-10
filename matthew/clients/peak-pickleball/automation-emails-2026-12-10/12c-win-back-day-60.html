@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<!--
+DRAFT, 10 Dec 2026. Not sent, not loaded into Outbox. Peak Pickleball automation email, new version for Cammie and Tyler to review.
+Automation: Lapsed member win-back (Outbox id: win-back), email 3 of 3 in it (Outbox step 3; load with: php cli.php design peak win-back 3 <this file> <.txt> "<note>")
+Trigger and timing (live build): 36, 46 and 60 days after the last dues payment, no paid plan now (Patch 2025; email only)
+Type: PROMOTIONAL (Peak look: ink header, real photo, navy band, offer or tiles, big button)
+Subject: Our last note about your membership
+Alternate subjects: Your spot is still here | One last note from Peak
+Preview text: No more reminders after this one. Here is how to come back if you want to.
+Merge fields: {first_name}
+What changed and why: Kept the honest "last note" framing. Shorter band headline, one button.
+Images are placeholders (https://peakpickleball.us/[IMAGE: ...]): real Peak photos only, Cammie picks; member photo consent is Peak's call. The footer table after the card is dropped by Outbox's loader, which adds the real footer. {unsubscribe_url} is filled by Outbox at send time.
+-->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="x-apple-disable-message-reformatting"><meta name="color-scheme" content="light"><meta name="supported-color-schemes" content="light"><title>Our last note about your membership</title></head>
+<body style="margin:0;padding:0;background:#F3F5F7">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">No more reminders after this one. Here is how to come back if you want to.&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;&#847;&zwnj;&nbsp;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:#F3F5F7"><tr><td align="center" style="padding:24px 10px">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:600px;background:#FFFFFF;border-radius:12px">
+<tr><td align="center" bgcolor="#231F20" style="background:#231F20;padding:22px 20px;border-radius:12px 12px 0 0"><img src="https://peakpickleball.us/[IMAGE: Peak logo, Logo Fit White, on solid navy #1F3D67 (not transparent), 480 x 46 px shown at 240 x 23]" width="240" alt="Peak Pickleball" style="display:block;width:240px;max-width:100%;height:auto;margin:0 auto;border:0;color:#FFFFFF;font:700 20px Inter, 'Segoe UI', Arial, Helvetica, sans-serif"></td></tr>
+<tr><td style="padding:0;line-height:0;font-size:0"><img src="https://peakpickleball.us/[IMAGE: Players laughing between games at Peak, 1200 x 640]" width="600" height="320" alt="Players laughing between games at Peak" style="display:block;width:100%;max-width:600px;height:320px;object-fit:cover;border:0;outline:none;text-decoration:none;background:#DDE3EA;color:#1F3D67;font:600 14px Inter, 'Segoe UI', Arial, Helvetica, sans-serif"></td></tr>
+<tr><td align="center" bgcolor="#1F3D67" style="background:#1F3D67;padding:28px 30px 30px"><p style="margin:0;font:700 13px/1.4 Inter, 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:3px;color:#23C5E2">YOUR SPOT IS STILL HERE</p><h1 style="margin:10px 0 0;font:900 32px/1.12 'Golos Text', 'Segoe UI', Arial, Helvetica, sans-serif;color:#FFFFFF;letter-spacing:.5px">COME BACK ANY TIME</h1></td></tr>
+<tr><td style="background:#FFFFFF;padding:30px 34px 10px">
+<p style="margin:0 0 16px;font:16px/1.6 Inter, 'Segoe UI', Arial, Helvetica, sans-serif;color:#3A3F47">Hi {first_name},</p>
+<p style="margin:0 0 16px;font:16px/1.6 Inter, 'Segoe UI', Arial, Helvetica, sans-serif;color:#3A3F47">This is the last email we will send about coming back. You will still get our regular Peak news unless you unsubscribe below.</p>
+<p style="margin:0 0 16px;font:16px/1.6 Inter, 'Segoe UI', Arial, Helvetica, sans-serif;color:#3A3F47">[FILL: one line on what is new at Peak since they left, from Cammie, or delete this line.]</p>
+<p style="margin:0 0 16px;font:16px/1.6 Inter, 'Segoe UI', Arial, Helvetica, sans-serif;color:#3A3F47">Memberships are month to month with no long-term contract, so you can come back for a month and see how it feels. If you rejoin, it is at today's prices.</p>
+<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:8px 0 22px"><tr><td align="center" bgcolor="#23C5E2" style="background:#23C5E2;border-radius:8px"><a href="https://app.courtreserve.com/Online/Memberships/Public/11811" style="display:inline-block;padding:17px 34px;font:700 17px/1 Inter, 'Segoe UI', Arial, Helvetica, sans-serif;color:#1F3D67;text-decoration:none;border-radius:8px">See memberships</a></td></tr></table>
+<p style="margin:0 0 16px;font:16px/1.6 Inter, 'Segoe UI', Arial, Helvetica, sans-serif;color:#3A3F47">Or try a single visit first: Drop In court time is $12 an hour. <a href="https://app.courtreserve.com/Online/publicbookings/11811/landing" style="color:#1F3D67;text-decoration:underline;font-weight:600">Book a court</a>.</p>
+<p style="margin:16px 0 0;font:700 16px/1.5 Inter, 'Segoe UI', Arial, Helvetica, sans-serif;color:#231F20">The Peak Pickleball Team</p></td></tr>
+<tr><td align="center" bgcolor="#231F20" style="background:#231F20;padding:22px 20px;border-radius:0 0 12px 12px;font:800 16px/1.4 'Golos Text', 'Segoe UI', Arial, Helvetica, sans-serif;letter-spacing:2px;color:#FFFFFF">LEARN. PLAY. CONNECT. <span style="color:#23C5E2">BELONG.</span></td></tr>
+</table>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:600px"><tr><td align="center" style="padding:16px 24px 28px;font:12px/1.6 Arial,Helvetica,sans-serif;color:#5B6472">Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725<br>You are getting this because you have an account with Peak Pickleball. <a href="{unsubscribe_url}" style="color:#5B6472;text-decoration:underline">Unsubscribe</a></td></tr></table>
+</td></tr></table>
+</body></html>

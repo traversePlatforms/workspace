@@ -1,0 +1,18 @@
+10 visits and counting
+
+10 visits and counting
+
+Hi {first_name},
+
+You have now made 10 visits to Peak. Thank you for coming back. We are glad you are part of the community.
+
+[FILL: a reward for this milestone, if Peak decides on one; otherwise delete this line.]
+
+Book your next game: https://app.courtreserve.com/Online/publicbookings/11811/landing
+
+— The Peak Pickleball Team
+
+--
+Learn. Play. Connect. Belong.
+Peak Pickleball · 1730 Briargate Blvd, Colorado Springs, CO 80920 · (719) 377-4725
+Unsubscribe: {unsubscribe_url}
