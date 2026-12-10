@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>/* the look: the desk's own setting on this device (localStorage "peakdesk.theme"), so the desk, the home screen and this page match */(function(){var q=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;function a(){var t="";try{t=localStorage.getItem("peakdesk.theme")||""}catch(e){}var m=t==="light"||(t==="auto"&&q&&q.matches)?"light":"dark";document.documentElement.setAttribute("data-theme",m)}a();window.__lookApply=a;if(q&&q.addEventListener)q.addEventListener("change",a);window.addEventListener("storage",function(e){if(!e.key||e.key==="peakdesk.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<title>Contracts</title>
+<meta name="theme-color" content="#1F3D67">
+<link rel="preload" href="../fonts/golos-text.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="../fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="manifest" href="../home/manifest.json"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="Peak"><meta name="mobile-web-app-capable" content="yes">
+<style>
+/* Contracts (10 Dec 2026, Matthew: "Add to the peak homedesk for tyler a way to view the contracts and whats pending and allow him to sign from
+   the contract section ... Also should be a document section of all the completed contracts that we have signed from our end"). Three lists:
+   To sign (each agreement the sponsor signed that waits on Peak's signature; Open & sign opens the countersign page for the countersigner's
+   own sign-in only, everyone else sees whose signature it waits on), Signed (every final agreement, newest first, View PDF) and Out for
+   signature (sent to the sponsor, not signed yet: read only). The server holds every rule (api/desk-cosign.php); this page only draws and asks. */
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
+:root{--navy:#1F3D67;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--warn:#f4a259;--bad:#f48080;--good:#5fd38d;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--disp:"Golos Text",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+:root[data-theme="light"]{--bg:#f4f5f6;--card:#fff;--ink:#1d2430;--soft:#555b66;--line:#e3e5e8;--chip:#eef1f4;--accInk:#1F3D67;--warn:#9a4d00;--bad:#b42318;--good:#1d7a3e;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.45 var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased}
+.top{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:3px solid var(--cyan);position:sticky;top:0;z-index:5}
+.top a.home{color:#fff;text-decoration:none;font:600 14px var(--sans);border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;display:flex;align-items:center}
+.top a.home:hover{background:#ffffff1a}
+.top img{height:18px;width:auto;filter:invert(1);display:block}
+.top .t{font:700 17px var(--disp)}.top .sp{flex:1}
+.top button{font:600 14px var(--sans);color:#fff;background:transparent;border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
+@media (max-width:520px){.top img{display:none}}
+main{max-width:860px;margin:0 auto;padding:18px 14px 80px}
+h1{font:800 24px/1.2 var(--disp);margin:4px 0 6px}
+h2{font:700 18px/1.3 var(--disp);margin:26px 0 10px;display:flex;align-items:center;gap:8px}
+h2 .n{font:700 13px var(--sans);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--soft)}
+h2 .n.hot{background:var(--warn);border-color:var(--warn);color:#1b1b1b}
+.soft{color:var(--soft)}.small{font-size:13.5px}
+a{color:var(--accInk)}
+button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 12px}
+.card.mine{border:1.5px solid var(--cyan)}
+.card .co{font:700 17px/1.3 var(--disp)}.card .legal{font-size:13.5px;color:var(--soft)}
+.facts{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0;font-size:14px}.facts span b{font-weight:600}
+.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
+.row .main{flex:1 1 260px;min-width:0}.row .co{font:700 16px/1.3 var(--disp)}
+.row .facts{margin-top:4px;font-size:13.5px;color:var(--soft)}
+.btn{font:600 14.5px var(--sans);min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.btn:hover:not([disabled]){border-color:var(--cyan)}
+.btn.go{background:var(--navy);border-color:var(--navy);color:#fff;margin-top:12px}
+:root:not([data-theme="light"]) .btn.go{background:#23C5E2;border-color:#23C5E2;color:#0b1d33}
+.btn[disabled]{opacity:.5;cursor:default}
+.wait{margin-top:10px;font-size:14px;color:var(--warn);font-weight:600}
+.msg{font-size:14px;margin-top:8px;min-height:1em}.msg.bad{color:var(--bad)}
+.tag{font:700 12.5px var(--sans);border-radius:999px;padding:3px 9px;border:1px solid var(--line);color:var(--soft);white-space:nowrap}
+.tag.yes{color:var(--good);border-color:var(--good)}
+.empty{color:var(--soft);padding:14px 0}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--soft);margin:10px 0}
+</style>
+</head>
+<body>
+<header class="top"><a class="home" href="../home/" aria-label="Back to the home screen">‹ Home</a><img src="../peak-logo.png" alt="Peak Pickleball"><span class="t">Contracts</span><span class="sp"></span><button type="button" id="look">Light</button></header>
+<main id="main"><div class="empty" role="status">Loading…</div></main>
+<script>
+(function () {
+  'use strict';
+  var API = '../api/desk.php';
+  var $ = function (id) { return document.getElementById(id); };
+  var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
+  var TZ = 'America/Denver';
+  var day = function (t) { return t ? new Date(t * 1000).toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
+  var sday = function (d) { return d && /^\d{4}-\d\d-\d\d/.test(d) ? new Date(d.slice(0, 10) + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }) : ''; };
+  var usd = function (c) { return '$' + (Number(c) / 100).toLocaleString('en-US', { minimumFractionDigits: c % 100 ? 2 : 0, maximumFractionDigits: 2 }); };
+  var first = function (n) { return String(n || '').trim().split(' ')[0] || 'Peak'; };
+  function call(action, body) {
+    return fetch(API + '?action=' + action, body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Desk': '1' }, body: JSON.stringify(body) } : { credentials: 'same-origin' })
+      .then(function (r) { if (r.status === 401) { location.replace('../?to=contracts'); return null; } return r.json().then(function (j) { j._status = r.status; return j; }); });
+  }
+  /* the money and the term, as the proposal has them */
+  function terms(x) {
+    var o = []; if (x.total) o.push(['Amount', usd(x.total) + (x.each ? ' (' + usd(x.each) + (x.plan === 'quarterly' ? ' a quarter' : ' a payment') + ')' : '')]);
+    if (x.months) o.push(['Term', x.months + ' months' + (x.start ? ' from ' + sday(x.start) : '')]);
+    return o;
+  }
+  function facts(list) { var f = el('div', 'facts'); list.forEach(function (p) { var s = el('span'); s.appendChild(el('b', null, p[0] + ': ')); s.appendChild(document.createTextNode(p[1])); f.appendChild(s); }); return f; }
+  function head(t, n, hot) { var h = el('h2', null, t); var c = el('span', 'n' + (hot && n ? ' hot' : ''), String(n)); h.appendChild(c); return h; }
+  function toSign(x, D) {
+    var c = el('article', 'card' + (x.mine ? ' mine' : '')); c.setAttribute('data-cid', x.cid);
+    c.appendChild(el('div', 'co', x.company)); if (x.legal && x.legal !== x.company) c.appendChild(el('div', 'legal', x.legal));
+    c.appendChild(facts([['Signed by', x.signer + (x.title ? ', ' + x.title : '')], ['Signed', day(x.signedAt)]].concat(terms(x))));
+    if (x.mine && !D.viewing) {
+      var b = el('button', 'btn go', 'Open & sign'); b.type = 'button'; b.setAttribute('data-act', 'open'); var m = el('div', 'msg'); m.setAttribute('role', 'status');
+      b.addEventListener('click', function () {
+        b.disabled = true; b.textContent = 'Opening…'; m.textContent = ''; m.className = 'msg';
+        call('ccopen', { cid: x.cid }).then(function (j) {
+          if (!j) return; if (j.ok && j.url) { location.assign(j.url); return; }
+          b.disabled = false; b.textContent = 'Open & sign'; m.className = 'msg bad'; m.textContent = j.error || 'It did not open. Try again.';
+        }).catch(function () { b.disabled = false; b.textContent = 'Open & sign'; m.className = 'msg bad'; m.textContent = 'No connection. Try again.'; });
+      });
+      c.appendChild(b); c.appendChild(m);
+    } else c.appendChild(el('div', 'wait', 'Waiting on ' + (x.who || 'Peak') + '’s signature' + (x.opened ? ' (opened ' + x.opened + (x.opened === 1 ? ' time)' : ' times)') : ' (not opened yet)')));
+    return c;
+  }
+  function signedRow(x) {
+    var r = el('article', 'row'); r.setAttribute('data-cid', x.cid);
+    var m = el('div', 'main'); m.appendChild(el('div', 'co', x.legal && x.legal !== x.company ? x.company + ' (' + x.legal + ')' : x.company));
+    var peak = x.counter ? x.counter + (x.counterTitle ? ', ' + x.counterTitle : '') + ', ' + day(x.counterAt) + (x.auto ? ' (automatic)' : '') : 'the sponsor’s signature only';
+    m.appendChild(facts([['Sponsor', x.signer + (x.title ? ', ' + x.title : '') + ', ' + day(x.signedAt)], ['For Peak', peak]].concat(terms(x)))); r.appendChild(m);
+    if (x.pdf) { var a = el('a', 'btn', 'View PDF'); a.href = API + '?action=ccpdf&cid=' + encodeURIComponent(x.cid); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-act', 'pdf'); r.appendChild(a); }
+    else r.appendChild(el('span', 'tag', 'No PDF on file'));
+    return r;
+  }
+  function outRow(x) {
+    var r = el('article', 'row'); r.setAttribute('data-cid', x.cid);
+    var m = el('div', 'main'); m.appendChild(el('div', 'co', x.company));
+    m.appendChild(facts([['Sent', day(x.sent) + (x.by ? ' by ' + first(x.by) : '')], ['Link works until', day(x.exp)]].concat(terms(x)))); r.appendChild(m);
+    r.appendChild(el('span', 'tag' + (x.opened ? ' yes' : ''), x.opened ? 'Opened ' + day(x.seen) : 'Not opened yet'));
+    return r;
+  }
+  function draw(D) {
+    var M = $('main'); M.textContent = '';
+    var mine = D.toSign.filter(function (x) { return x.mine; }).length;
+    M.appendChild(el('h1', null, mine ? (mine === 1 ? '1 contract to sign' : mine + ' contracts to sign') : 'Contracts'));
+    M.appendChild(el('p', 'soft small', D.owner ? 'Everything waiting on Peak’s signature, whose it is, every signed agreement and what is out with sponsors.' : mine ? 'Tap Open & sign: you read the agreement, type your name and title and draw your signature, as in the email.' : 'Signed agreements and what is out with sponsors.'));
+    if (D.viewing) M.appendChild(el('div', 'note', 'You are looking through someone else’s eyes: nothing can be signed from here.'));
+    M.appendChild(head('To sign', D.toSign.length, true));
+    if (D.toSign.length) D.toSign.forEach(function (x) { M.appendChild(toSign(x, D)); }); else M.appendChild(el('div', 'empty', 'Nothing waiting on Peak’s signature.'));
+    M.appendChild(head('Signed', D.signed.length));
+    if (D.signed.length) D.signed.forEach(function (x) { M.appendChild(signedRow(x)); }); else M.appendChild(el('div', 'empty', 'No signed agreements yet.'));
+    M.appendChild(head('Out for signature', D.out.length));
+    if (D.out.length) D.out.forEach(function (x) { M.appendChild(outRow(x)); }); else M.appendChild(el('div', 'empty', 'Nothing out with sponsors right now.'));
+  }
+  function load() {
+    call('cclist').then(function (j) { if (!j) return; if (!j.ok) { $('main').textContent = j.error || 'Something went wrong. Try again.'; return; } draw(j); })
+      .catch(function () { $('main').textContent = 'No connection. The app needs the internet.'; });
+  }
+  function isLight() { return document.documentElement.getAttribute('data-theme') === 'light'; }
+  function paint() { $('look').textContent = isLight() ? 'Dark' : 'Light'; }
+  $('look').addEventListener('click', function () { try { localStorage.setItem('peakdesk.theme', isLight() ? 'dark' : 'light'); } catch (e) {} window.__lookApply(); paint(); });
+  window.addEventListener('pageshow', function (e) { if (e.persisted) load(); });   /* back from the signing page: the lists again */
+  paint(); load();
+})();
+</script>
+</body>
+</html>

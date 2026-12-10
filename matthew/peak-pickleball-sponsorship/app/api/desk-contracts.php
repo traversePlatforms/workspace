@@ -607,13 +607,14 @@ function ctOpen(string $cid, string $tok, string $what): array {
     $D = dlAll()[$c['did']] ?? null; $R = recs('sponsor')[$c['id']] ?? ['id' => $c['id'], 'name' => $c['company']];
     return ['c' => $c, 'D' => $D, 'R' => $R, 'conf' => ctConf($A)];
 }
-/** 10 Dec 2026: an open of the countersign link (not the POST that signs), kept in csViews, never in views; the first real one alerts Matthew once */
-function ctCsSeen(string $cid, bool $bot): void {
-    $first = false; $co = ''; $who = 'Peak';
-    dlLock(function () use ($cid, $bot, &$first, &$co, &$who) {
+/** 10 Dec 2026: an open of the countersign link (not the POST that signs), kept in csViews, never in views; the first real one alerts Matthew once.
+    10 Dec .4: $app = opened from Contracts in the Peak app (desk-cosign.php ccOpen adds via=app): marked app, never a bot */
+function ctCsSeen(string $cid, bool $bot, bool $app = false): void {
+    $first = false; $co = ''; $who = 'Peak'; if ($app) $bot = false;
+    dlLock(function () use ($cid, $bot, $app, &$first, &$co, &$who) {
         $A = ctAll(); if (!isset($A['c'][$cid])) return; $c = $A['c'][$cid]; $v = (array) ($c['csViews'] ?? []);
         $first = !$bot && !array_filter($v, fn($x) => empty($x['bot'])); $co = (string) $c['company']; $who = ctFirst((string) ($c['csWho']['name'] ?? 'Peak'));
-        $v[] = ['at' => ctNow(), 'dv' => ctDevice()] + ($bot ? ['bot' => 1] : []); $A['c'][$cid]['csViews'] = array_slice($v, -50); ctSave($A);
+        $v[] = ['at' => ctNow(), 'dv' => ctDevice()] + ($bot ? ['bot' => 1] : []) + ($app ? ['app' => 1] : []); $A['c'][$cid]['csViews'] = array_slice($v, -50); ctSave($A);
     });
     if ($first) { try { if (alReach(IN_OWNER)) { $id = (string) (ctAll()['c'][$cid]['id'] ?? ''); alertNew('cs-open:' . $cid, 'inbox', $who . ' opened the countersign link: ' . $co, './#card/sponsor/' . $id, [IN_OWNER]); } } catch (Throwable $e) { error_log('peak cs-open alert: ' . $e->getMessage()); } }
 }
@@ -731,7 +732,7 @@ function ctToSignAlert(string $cid): void {
 function ctAskCountersign(string $cid): void {
     $c = ctAll()['c'][$cid] ?? null; if (!$c || empty($c['csWho']['email'])) return;
     $r = ctInternalMail((string) $c['csWho']['email'], 'Countersign: ' . $c['company'] . ' sponsorship agreement', 'Hi ' . ctFirst((string) $c['csWho']['name']) . ",\n\n" . $c['signed']['typed'] . ' signed ' . $c['company']
-        . "'s sponsorship agreement with Peak Pickleball. It is final once Peak countersigns:\n" . ctCsUrl($c) . "\n\nThe link works until " . date('F j, Y', (int) $c['exp'] + 14 * 86400) . ".\n");
+        . "'s sponsorship agreement with Peak Pickleball. It is final once Peak countersigns:\n" . ctCsUrl($c) . "\n\nOr sign in the Peak app: Contracts.\n" . (defined('DESK_URL') ? DESK_URL : 'https://traverseplatforms.com/peak-desk-28d38d/') . "contracts/\n\nThe link works until " . date('F j, Y', (int) $c['exp'] + 14 * 86400) . ".\n");   /* 10 Dec .4: the app line (the email landed in Tyler's junk) */
     dlLock(function () use ($cid, $r) { $A = ctAll(); if (isset($A['c'][$cid])) { $A['c'][$cid]['csMail'] = ['ok' => !empty($r['ok']), 'at' => ctNow(), 'stage' => (string) ($r['stage'] ?? '')]; ctSave($A); } });
 }
 function ctInternalMail(string $to, string $subject, string $body): array {

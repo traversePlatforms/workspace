@@ -84,17 +84,19 @@ if (!$D || !$ver) $page('This agreement was replaced', '<p style="margin:0">' . 
 
 /* ---- Peak countersigns ---- */
 if ($cs) {
-    if ($st === 'signed') $page('Already countersigned', '<p style="margin:0">' . $h($c['company']) . '’s agreement is final.</p>' . $pdfLink($c));
-    if ($st !== 'countersign') $page('Not ready to countersign', '<p style="margin:0">The sponsor has not signed this one.</p>');
-    if (!empty($D['off'])) $page('Nothing to countersign', '<p style="margin:0">' . $h(CT_REMOVED) . '</p>');
-    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') ctCsSeen($c['cid'], bkBot($ua, (int) ($c['csMail']['at'] ?? 0)));   /* 10 Dec 2026: Tyler's open of his link */
+    $back = ($q['via'] ?? '') === 'app' ? '<p style="margin:14px 0 0"><a class="btn" href="' . $h(DESK_URL . 'contracts/') . '">Back to Contracts in the Peak app</a></p>' : '';
+    if ($st === 'signed') $page('Already countersigned', '<p style="margin:0">' . $h($c['company']) . '’s agreement is final.</p>' . $pdfLink($c) . $back);
+    if ($st !== 'countersign') $page('Not ready to countersign', '<p style="margin:0">The sponsor has not signed this one.</p>' . $back);
+    if (!empty($D['off'])) $page('Nothing to countersign', '<p style="margin:0">' . $h(CT_REMOVED) . '</p>' . $back);
+    $viaApp = ($q['via'] ?? '') === 'app';   /* 10 Dec .4: opened from Contracts in the Peak app (desk-cosign.php ccOpen) */
+    if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') ctCsSeen($c['cid'], bkBot($ua, (int) ($c['csMail']['at'] ?? 0)), $viaApp);   /* 10 Dec 2026: Tyler's open of his link */
     $err = ''; $val = ['typed' => (string) ($c['csWho']['name'] ?? ''), 'title' => strcasecmp((string) ($c['csWho']['name'] ?? ''), $conf['csName']) === 0 ? $conf['peakTitle'] : ''];
     $ftok = substr(hash_hmac('sha256', 'ctform|cs|' . $c['cid'], dlKey()), 0, 24);
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach ($val as $k => $v) if (isset($_POST[$k])) $val[$k] = (string) $_POST[$k];
         if (!hash_equals($ftok, (string) ($_POST['ft'] ?? ''))) $page('That did not go through', '<p style="margin:0">Go back, reload the page and try again.</p>');
         $r = ctCountersign($c['cid'], $_POST + ['agree' => ''], (string) ($_POST['sig'] ?? ''));
-        if (!empty($r['ok'])) { $c2 = ctAll()['c'][$c['cid']]; $page('Countersigned', '<p class="ok">Done. Thank you!</p><p style="margin:0">' . $h($c['company']) . '’s agreement is final. The desk shows it as Signed.' . (($c2['post']['copy']['state'] ?? '') === 'sent' ? ' Their signed copy is on its way to ' . $h($c2['to']) . '.' : '') . '</p>' . $pdfLink($c2)); }
+        if (!empty($r['ok'])) { $c2 = ctAll()['c'][$c['cid']]; $page('Countersigned', '<p class="ok">Done. Thank you!</p><p style="margin:0">' . $h($c['company']) . '’s agreement is final. The desk shows it as Signed.' . (($c2['post']['copy']['state'] ?? '') === 'sent' ? ' Their signed copy is on its way to ' . $h($c2['to']) . '.' : '') . '</p>' . $pdfLink($c2) . $back); }
         $err = (string) ($r['why'] ?? 'That did not go through.');
     }
     $s = $c['signed'];

@@ -193,6 +193,9 @@ function homeDocs(bool $isPost, string $me): array {
 /* the home screen's tiles for one person (the page draws them; the server decides) */
 function homeTiles(string $me, string $role): array {
     $t = $role === APPS_ROLE ? [] : [['k' => 'desk', 'expo' => $role === 'expo']];
+    /* 10 Dec 2026 (Matthew: "It show on the screen tell him x amount of contracts that he needs to sign"): Contracts (desk-cosign.php), for
+       Tyler, Matthew, Brandon and Scott only; n = how many wait on this person's signature (mine) and, for Matthew, all of them and whose */
+    if (function_exists('ccMay') && ccMay($me)) { $x = ['k' => 'contracts']; try { $x['n'] = ccCount($me) + ['owner' => ccOwner($me)]; } catch (Throwable $e) { error_log('peak home contracts tile: ' . $e->getMessage()); } $t[] = $x; }
     if (qrOk($me, $role)) $t[] = ['k' => 'qr'];
     if (function_exists('numbersOk') && numbersOk($me, $role)) $t[] = ['k' => 'numbers'];   /* Peak numbers: admins, plus anyone given the app */
     /* Member emails & texts and Posts: admins, and the people given the app. While Off it is a Coming soon tile with no link (an admin's still
@@ -204,6 +207,9 @@ function homeTiles(string $me, string $role): array {
     /* 8 Dec 2026 (Matthew: "add our peak mock website to my peak homepage"): the website mock, Matthew only (he reviews it before Tyler or
        Cammie see it). A plain link; the mock keeps its own sign-in code */
     if (strcasecmp($me, 'Matthew Sharpe') === 0) $t[] = ['k' => 'site', 'href' => '/peak-site-mock-3384b5/'];
+    /* 10 Dec 2026 (Matthew: "Id like to have everything I build out on the homepage"): the desk's own sections as tiles of their own, Matthew
+       only (everyone else reaches them inside Sponsors & Expo as before): the Inbox, Proposals, Expo leads and Hiring, each a link into the desk */
+    if (strcasecmp($me, 'Matthew Sharpe') === 0 && $role !== APPS_ROLE) foreach ([['inbox', '../#sponsor/inbox'], ['proposals', '../#sponsor/proposals'], ['expo', '../#expo/today'], ['hiring', '../#sponsor/more/hiring']] as $x) $t[] = ['k' => $x[0], 'href' => $x[1]];
     /* 9 Dec 2026 (Matthew: "another section that is PDF/Documents. Where I can review all the pdfs and documents we've made for each
        company"): every Peak PDF and document, Matthew only; it opens Documents (assistant/docs) through a one-use handoff (homedocs, below) */
     if (docsOwner($me)) $t[] = ['k' => 'docs', 'docs' => true];
@@ -279,6 +285,8 @@ function homeSummary(string $me = ''): array {
         }
     } catch (Throwable $e) { error_log('peak home summary: ' . $e->getMessage()); }
     $o['tours'] = null; try { $o['tours'] = homeTours(); } catch (Throwable $e) { error_log('peak home tours: ' . $e->getMessage()); }
+    /* 10 Dec 2026: the agreements waiting on THIS person's signature (Contracts in the Peak app), only when there are some */
+    if (function_exists('ccMay') && ccMay($me)) { try { $n = ccCount($me)['mine']; if ($n > 0) $o['tosign'] = ['n' => $n, 'asOf' => date('Y-m-d')]; } catch (Throwable $e) { error_log('peak home to sign: ' . $e->getMessage()); } }
     if (homeContractsOk($me)) { $o['contracts'] = null; try { $n = homeContractsOpen(); if ($n !== null) $o['contracts'] = ['n' => $n, 'asOf' => date('Y-m-d')]; } catch (Throwable $e) { error_log('peak home contracts: ' . $e->getMessage()); } }
     return $o;
 }

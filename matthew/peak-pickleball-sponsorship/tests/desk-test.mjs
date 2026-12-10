@@ -33,7 +33,7 @@ for (const f of ['seed.json', 'expo-seed.json', 'peak-records.json', 'accounts.j
 const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(WEB, 'api'), { recursive: true });
 copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'peak-logo.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f));
 /* the Peak app (2026-12-05): the home screen and the QR maker beside the desk, as the deploy puts them */
-cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
+cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/contracts'), join(WEB, 'contracts'), { recursive: true });   /* 10 Dec: Contracts */ cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
 /* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
@@ -2617,6 +2617,73 @@ try {
       ok((await a('ctset', { sigMode: 'auto' })).ok, 're-adopted: Automatic again');
       ok((await a('ctset', { signerName: 'Matthew Sharpe', signerTitle: 'Partner', signerEmail: 'matthewsharpe@peakpickleball.us' })).ok && (K = (await a('data')).ctConf).sigMode === 'none' && K.adopt.state === 'void' && /who signs for Peak changed/.test(K.adopt.void.why) && K.peakSigner === 'Matthew Sharpe', 'changing who signs voids the adoption and Automatic falls back to None');
       ok((await a('ctset', { signerEmail: 'not an email' }))._status === 400, 'a signer email that is not an email is refused');
+      /* 10 Dec .4 (Matthew: "Add to the peak homedesk for tyler a way to view the contracts and whats pending and allow him to sign from the
+         contract section ... Also should be a document section of all the completed contracts"): Contracts in the Peak app (desk-cosign.php) */
+      { const CF = join(LD, 'deals', 'contracts.json'), DF = join(LD, 'deals', 'deals.json'), TRF = join(LD, 'deals', 'ct-tries.json'), TR0 = existsSync(TRF) ? readFileSync(TRF) : null;   /* the signing page's 20 tries an hour: these three signings are given back at the end */
+        ok((await a('ctset', { sigMode: 'person', ...TY })).ok, 'Contracts in the app: Tyler countersigns again (A person countersigns)');
+        const TYA = addAccount('Tyler', 'apps'), ty = client(); await ty('signin', { code: TYA });
+        const MMA = addAccount('Matthew Sharpe', 'admin'), mc = client(); await mc('signin', { code: MMA });
+        const SWA = addAccount('Scott Wilson', 'seller'), sw = client(); await sw('signin', { code: SWA });
+        const X9 = await sendSign(await freeRec()), X10 = await sendSign(await freeRec()), X12 = await sendSign(await freeRec());
+        const cs9 = X9.notes.find((m) => /Countersign/.test(m.subject));
+        ok(cs9 && cs9.to === 'tylersomogye@peakpickleball.us' && /\?cs=c[0-9a-f]{10}&token=[0-9a-f]{32}\n\nOr sign in the Peak app: Contracts\.\nhttps:\/\/traverseplatforms\.com\/peak-desk-28d38d\/contracts\/\n/.test(cs9.body), 'the countersign email still goes to Tyler, with "Or sign in the Peak app: Contracts." and the app’s address');
+        ok((await b('dealdel', { did: X10.did })).ok, 'one of them is removed (deal off)');
+        /* what the server should list, worked out here from the files: waiting on Tyler, not removed, not a test */
+        const isTest = (c) => [c.company, c.signed && c.signed.fields && c.signed.fields.legal_name, c.fields && c.fields.legal_name].some((s) => /\b(test|sample)\b/i.test(s || ''));
+        const files = () => ({ C: JSON.parse(readFileSync(CF, 'utf8')).c, DL: JSON.parse(readFileSync(DF, 'utf8')).deals });
+        const want = () => { const { C, DL } = files(); const L = Object.values(C).filter((c) => DL[c.did] && !DL[c.did].off && !isTest(c)); return { tyler: L.filter((c) => c.state === 'countersign' && c.csWho && c.csWho.email === 'tylersomogye@peakpickleball.us').map((c) => c.cid).sort(), all: L.filter((c) => c.state === 'countersign').map((c) => c.cid).sort(), signed: L.filter((c) => c.state === 'signed').map((c) => c.cid).sort() }; };
+        let W = want(), TL = await ty('cclist');
+        ok(TL.ok && W.tyler.includes(X9.cid) && W.tyler.includes(X12.cid) && !W.tyler.includes(X10.cid) && JSON.stringify(TL.toSign.map((x) => x.cid).sort()) === JSON.stringify(W.tyler) && TL.toSign.every((x) => x.mine && x.who === 'Tyler Somogye' && x.company && x.signer === 'Sam Reed' && x.signedAt > 0 && x.total > 0 && x.months === 12),
+          `Tyler’s To sign: the ${W.tyler.length} waiting on him (company, signer, signed date, amount, term); the removed one left out`);
+        const TM = (await ty('me')), tile = TM.tiles.find((t) => t.k === 'contracts');
+        ok(TM.tiles[0].k === 'contracts' && tile.n.mine === W.tyler.length && TM.summary.tosign && TM.summary.tosign.n === W.tyler.length, `his home: the Contracts tile first, ${W.tyler.length} to sign, and the same count in the summary card`);
+        const ML = await mc('cclist'), MT = (await mc('me')).tiles.find((t) => t.k === 'contracts');
+        ok(ML.ok && ML.owner && JSON.stringify(ML.toSign.map((x) => x.cid).sort()) === JSON.stringify(W.all) && ML.toSign.every((x) => !x.mine && x.who === 'Tyler Somogye') && MT && MT.n.all === W.all.length && MT.n.mine === 0 && MT.n.who['Tyler Somogye'] === W.all.length && !(await mc('me')).summary.tosign,
+          'Matthew sees every one waiting, each labelled with whose signature (Tyler’s), and has none of his own to sign');
+        { const MK = (await mc('me')).tiles.map((t) => t.k), SK = (await sw('me')).tiles.map((t) => t.k), sh = (await mc('me')).tiles.filter((t) => ['inbox', 'proposals', 'expo', 'hiring'].includes(t.k)).map((t) => t.href).join(' ');
+          ok(['desk', 'contracts', 'inbox', 'proposals', 'expo', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/inbox ../#sponsor/proposals ../#expo/today ../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
+            `Matthew’s home has a tile for everything (${MK.join(', ')}); the desk shortcuts are his only`); }
+        const SL = await sw('cclist'), BL = await b('cclist'), CL = await cc('cclist'), AL = await a('cclist');
+        ok(SL.ok && SL.toSign.length === 0 && JSON.stringify(SL.signed.map((x) => x.cid).sort()) === JSON.stringify(W.signed) && SL.out.length === ML.out.length && (await sw('me')).tiles.some((t) => t.k === 'contracts'), 'Scott Wilson: Signed and Out for signature, read only (nothing of Tyler’s to sign)');
+        ok(BL._status === 403 && CL._status === 403 && AL._status === 403 && !(await b('me')).tiles.some((t) => t.k === 'contracts') && !(await cc('me')).tiles.some((t) => t.k === 'contracts'), 'everyone else: 403 and no tile (a seller, Claude Check, another admin)');
+        /* the lists: every signed one final, newest first, nothing removed, void or test; out = sent and open */
+        const { C } = files(); const st = (cid) => C[cid].state;
+        ok(ML.signed.length > 0 && ML.signed.every((x) => st(x.cid) === 'signed' && !/\b(test|sample)\b/i.test(x.company + ' ' + x.legal)) && ML.signed.some((x) => x.counter === 'Tyler Somogye' && x.counterAt > 0) && ML.signed.some((x) => x.auto) && ML.signed.every((x, i, L) => !i || Math.max(L[i - 1].counterAt, L[i - 1].signedAt) >= Math.max(x.counterAt, x.signedAt)), 'Signed: final agreements only, newest first, countersigned by and when (or automatic)');
+        { const K = JSON.parse(readFileSync(CF, 'utf8')), tc = ML.signed[ML.signed.length - 1].cid, was = K.c[tc].company; K.c[tc].company = 'matt test'; writeFileSync(CF, JSON.stringify(K));
+          const r = await fetch(API + '?action=ccpdf&cid=' + tc, { headers: { Cookie: ty.cookie() } });
+          ok(!(await mc('cclist')).signed.some((x) => x.cid === tc) && r.status === 404 && !ML.signed.some((x) => isTest(C[x.cid])), 'a signed test contract (“matt test”) is left out of Signed, and its PDF is 404');
+          const K2 = JSON.parse(readFileSync(CF, 'utf8')); K2.c[tc].company = was; writeFileSync(CF, JSON.stringify(K2)); }
+        ok(ML.out.every((x) => st(x.cid) === 'sent' && C[x.cid].exp * 1000 > Date.now() && typeof x.opened === 'boolean' && x.sent > 0 && x.exp > 0) && Object.values(C).some((c) => c.state === 'void') && ![...ML.toSign, ...ML.signed, ...ML.out].some((x) => st(x.cid) === 'void'), 'Out for signature: sent and open only (opened yes or no, sent, expires); voided links nowhere');
+        ok(!JSON.stringify(ML).includes('token') && !/@/.test(JSON.stringify(ML)) && !JSON.stringify(ML).includes('.pdf'), 'no tokens, no emails, no file names in the answer');
+        /* a test company waiting on Tyler is left out too */
+        { const K = JSON.parse(readFileSync(CF, 'utf8')), was = K.c[X12.cid].company; K.c[X12.cid].company = 'Sample Spa'; writeFileSync(CF, JSON.stringify(K));
+          ok(!(await ty('cclist')).toSign.some((x) => x.cid === X12.cid) && (await ty('me')).tiles.find((t) => t.k === 'contracts').n.mine === W.tyler.length - 1, 'a “Sample” company waiting on him is left out (list and count)');
+          const K2 = JSON.parse(readFileSync(CF, 'utf8')); K2.c[X12.cid].company = was; writeFileSync(CF, JSON.stringify(K2)); }
+        /* Open & sign: his own session only */
+        ok((await mc('ccopen', { cid: X9.cid }))._status === 403 && (await sw('ccopen', { cid: X9.cid }))._status === 403 && (await b('ccopen', { cid: X9.cid }))._status === 403 && (await cc('ccopen', { cid: X9.cid }))._status === 403, 'Open & sign: refused to Matthew (it is Tyler’s), Scott, a seller and Claude Check; no link given');
+        { const va = client({ 'X-View-As': 'Scott Wilson' }); await va('signin', { code: MMA }); const z = await va('ccopen', { cid: X9.cid });
+          ok(!z.url && z._status >= 400, 'and while Matthew sees through someone’s eyes (X-View-As)'); }
+        { const z = await asC('Tyler', 'ccopen', { cid: X9.cid }), z2 = await asC('Matthew Sharpe', 'ccopen', { cid: X9.cid }), z3 = await asC('Tyler', 'cclist', {});
+          ok(z.code !== 0 && !/token=/.test(z.out) && z2.code !== 0 && !/token=/.test(z2.out) && z3.code !== 0, 'and through php desk.php as (J.A.R.V.I.S.): refused'); }
+        ok((await ty('ccopen', { cid: X10.cid }))._status === 409 && (await ty('ccopen', { cid: 'cffffffffff' }))._status === 404, 'a removed one, or no such contract: refused');
+        const vb = (JSON.parse(readFileSync(CF, 'utf8')).c[X9.cid].csViews || []).length;
+        const op = await ty('ccopen', { cid: X9.cid }); ok(op.ok && new RegExp('\\?cs=' + X9.cid + '&token=[0-9a-f]{32}&via=app$').test(op.url), 'Tyler: Open & sign gives him the countersign link of that contract (via=app)');
+        const hp = await (await fetch(op.url, { headers: { 'User-Agent': 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Safari/604.1' } })).text();
+        const vw = JSON.parse(readFileSync(CF, 'utf8')).c[X9.cid].csViews || [];
+        ok(/<canvas id="pad"/.test(hp) && /name="typed"[^>]*value="Tyler Somogye"/.test(hp) && vw.length === vb + 1 && vw[vw.length - 1].app === 1 && !vw[vw.length - 1].bot && (await ty('cclist')).toSign.find((x) => x.cid === X9.cid).opened >= 1, 'the countersign page opens from the app, and his open is kept as Tyler’s (csViews, marked app)');
+        const ys = await post(op.url, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, ft: ft(hp) });
+        ok(/Countersigned/.test(ys.t) && /Back to Contracts in the Peak app/.test(ys.t) && JSON.parse(readFileSync(CF, 'utf8')).c[X9.cid].state === 'signed', 'he signs there: final, with a way back to Contracts');
+        const TL2 = await ty('cclist'); ok(!TL2.toSign.some((x) => x.cid === X9.cid) && TL2.signed[0].cid === X9.cid && TL2.signed[0].counter === 'Tyler Somogye' && TL2.signed[0].pdf && (await ty('me')).tiles.find((t) => t.k === 'contracts').n.mine === W.tyler.length - 1, 'back in Contracts: it moved to Signed, at the top, with its PDF; one fewer to sign');
+        /* View PDF: signed in, the people on the page, signed agreements only */
+        { const pdfU = API + '?action=ccpdf&cid=', get = (cid, ck) => fetch(pdfU + cid, { headers: ck ? { Cookie: ck } : {} });
+          const r1 = await get(X9.cid, ty.cookie()), buf = Buffer.from(await r1.arrayBuffer());
+          ok(r1.status === 200 && r1.headers.get('content-type') === 'application/pdf' && buf.subarray(0, 5).toString() === '%PDF-' && buf.equals(readFileSync(join(DDc, 'contract-' + X9.cid + '.pdf'))) && /private, no-store/.test(r1.headers.get('cache-control') || ''), 'View PDF: the stored signed PDF, for Tyler, never cached');
+          ok((await get(X9.cid, sw.cookie())).status === 200 && (await get(X9.cid, '')).status === 401 && (await get(X9.cid, b.cookie())).status === 403 && (await get(X9.cid, cc.cookie())).status === 403, 'Scott too; signed out 401; a seller and Claude Check 403');
+          ok((await get(X12.cid, ty.cookie())).status === 404 && (await get('cffffffffff', ty.cookie())).status === 404 && (await get('../key', ty.cookie())).status === 404, 'not signed yet, no such contract, or a path: 404');
+        }
+        globalThis.__CC = { TYA, MMA, cid: X12.cid };   /* for the screens: one left waiting on Tyler */
+        if (TR0) writeFileSync(TRF, TR0); else rmSync(TRF, { force: true });
+      }
       ok((await a('ctset', { sigMode: 'none', signerName: 'Brandon Long', signerTitle: 'Partnerships Director', signerEmail: 'brandonlong@peakpickleball.us' })).ok, 'back to None with Brandon (as the rest of these checks expect)');
     }
     /* 3 Dec 2026: Peak's own agreement (contracts/sponsorship-agreement-DESK-TEMPLATE.txt) and a simple deal like Castle Rock's: $3,000 a month for
@@ -4298,7 +4365,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-10.3' && old !== pg, 'the build stamp is 2026-12-10.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-10.4' && old !== pg, 'the build stamp is 2026-12-10.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -6649,6 +6716,28 @@ try {
     php(['homeapp', 'emails', 'off']); php(['homeapp', 'posts', 'off']);
     await W2(1366, 900, false); await js(`localStorage.removeItem('peakdesk.theme');window.__lookApply&&window.__lookApply();1`);
   } catch (e) { failN++; console.log('  FAIL the home screen facelift threw: ' + e.stack); }
+  /* ---- 10 Dec .4 on the screen: Tyler's Contracts tile and the Contracts page (stand-in data from the checks above) ---- */
+  console.log('Contracts in the Peak app on the screen');
+  try {
+    const KC = globalThis.__CC; if (!KC) throw new Error('the Contracts checks did not run');
+    await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`); await js(`sessionStorage.clear();localStorage.removeItem('peakdesk.theme');window.__lookApply&&window.__lookApply();1`);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'signed out, home');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${KC.TYA}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&!!document.querySelector('[data-app="contracts"]')`, 'Tyler’s home with Contracts');
+    ok(await jsUntil(`(()=>{const t=document.querySelector('.tile');return t.getAttribute('data-app')==='contracts'&&/^\\d+ to sign$/.test(t.querySelector('[data-line]').textContent)&&t.querySelector('[data-line]').classList.contains('hot')&&!!document.querySelector('#sum [data-s="tosign"]')&&/Contracts for you to sign/.test(document.querySelector('#sum [data-s="tosign"]').textContent)})()`), 'Tyler’s home: the Contracts tile first ("N to sign") and the line in the summary card');
+    await sleep(400); await shot('peak-contracts-tile-phone.png');
+    await js(`document.querySelector('[data-app="contracts"]').click()`); await waitFor(`location.pathname==='/contracts/'&&!!document.querySelector('h2')`, 'the Contracts page');
+    ok(await jsUntil(`(()=>{const h=[...document.querySelectorAll('h2')].map(x=>x.firstChild.textContent);return h.join(',')==='To sign,Signed,Out for signature'&&!!document.querySelector('.card.mine[data-cid="${KC.cid}"] [data-act="open"]')&&!!document.querySelector('.row [data-act="pdf"]')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()`), 'the page: To sign (Open & sign on his), Signed (View PDF), Out for signature; fits a phone');
+    await shot('peak-contracts-page-phone.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await send('Page.reload'); await waitFor(`!!document.querySelector('h2')`, 'the page on a computer'); await sleep(400);
+    await shot('peak-contracts-page.png');
+    /* Open & sign from the page: the countersign page for that contract (not signed here) */
+    await js(`document.querySelector('.card.mine[data-cid="${KC.cid}"] [data-act="open"]').click()`); await waitFor(`/[?&]cs=${KC.cid}&/.test(location.href)&&!!document.getElementById('pad')`, 'the countersign page');
+    ok(await js(`/via=app/.test(location.search)&&/Countersign/.test(document.title)`), 'Open & sign: the countersign page for that contract opens');
+    await send('Page.navigate', { url: ORIGIN + '/contracts/' }); await waitFor(`!!document.querySelector('h2')`, 'back on Contracts');
+    await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+  } catch (e) { failN++; console.log('  FAIL Contracts on the screen threw: ' + e.stack); }
   /* ---- 7 Dec 2026 on the screen: Leads your own (Matthew's Mine / Everyone), the Inbox like Gmail, See through their eyes, and a card
      opened never moves a follow-up ---- */
   console.log('7 Dec on the screen');
