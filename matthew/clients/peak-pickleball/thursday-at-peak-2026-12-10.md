@@ -17,6 +17,7 @@ Arrive about 10:30. Nothing is sent, switched on or changed live without a go.
 - [ ] Free-class Meta ad at $500 a week (`meta-ad-plan-2026-11-23.md`): pick real photos with consent.
 - [ ] Google Analytics and Search Console: asked by email 9 Dec, with a new Facebook group link, LinkedIn, TikTok, website photo OK and Hotel Polaris. Follow up on anything she hasn't answered.
 
+- [ ] **Meta One for Peak** (Meta's paid subscription): a 1-week free trial started 2 Dec on Matthew's Facebook login; it renews at $39.99 a month from 9 Dec (Visa ending 6333). It gives a verified badge and impersonation protection, not cheaper or better ads. Does she use it or want the badge? If not, cancel it in Facebook billing.
 - [ ] Her Master Email & SMS Blueprint (5 Dec): our review is `from-cammie/blueprint-review-2026-12-05.md`. Tell her what is already built and what comes next.
 
 ## 3. Nneka and Cord
