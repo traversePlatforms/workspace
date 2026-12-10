@@ -69,5 +69,5 @@ The changes in section 1 plus points 1-5 in section 2 are the must-haves. Ask Ze
 - Late fee 5% of anything more than 5 days late (§6).
 - Future sponsors: decided per contract; v7 carves out current sponsors only.
 - Ad approval: Peak answers within 3 business days; no answer = not approved (§8). No category list (Peak vets every ad).
-- Screen split confirmed, with Matthew's 3-sponsor example written into §8.
+- Screen split confirmed (Matthew's 3-sponsor example was for understanding only; not in the contract).
 - Removal on 14 days and Peak picking visible spots: as already drafted (§1, §2).
