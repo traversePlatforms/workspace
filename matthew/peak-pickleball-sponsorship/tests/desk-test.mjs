@@ -68,6 +68,33 @@ const gmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
   j(404, { error: { code: 'NotFound' } }); }); });
 await new Promise((r) => gmock.listen(0, '127.0.0.1', r));
 Object.assign(env, { DESK_PEAK_MAIL_LIB: join(ROOT, 'mail/public/lib.php'), PEAK_MAIL_DATA: MAILD, PEAK_MAIL_MOCK: 'http://127.0.0.1:' + gmock.address().port });
+/* the Design studio (2026-12-10 .7): a stand-in for Peak Posts (records every call; makes nothing), a small copy of "Peak's Drive" as the
+   cloud computer leaves it on the server, and a stand-in for the chat's server tool (records every call; answers by the message) */
+const DSP = { calls: [] };
+const dsPosts = http.createServer((req, res) => { const ch = []; req.on('data', (d) => ch.push(d)); req.on('end', () => {
+  const u = new URL(req.url, 'http://x'), a = u.searchParams.get('action') || '', bd = Buffer.concat(ch), j = (c, o, h = {}) => { res.writeHead(c, { 'Content-Type': 'application/json', ...h }); res.end(JSON.stringify(o)); };
+  DSP.calls.push({ a, method: req.method, h: req.headers, body: bd });
+  if (a === 'handoff') { res.writeHead(303, { 'Set-Cookie': 'postcal=' + 'ab'.repeat(24) + '; path=/posts-9f88b1/; httponly', Location: '/posts-9f88b1/?from=peak' }); return res.end(); }
+  if (req.headers.cookie !== 'postcal=' + 'ab'.repeat(24) || req.headers['x-pc'] !== '1') return j(401, { ok: false, error: 'Signed out.' });
+  if (a === 'create') { const b = JSON.parse(bd.toString() || '{}'); if (DSP.dup) return j(200, { ok: true, dup: DSP.dup }); return j(200, { ok: true, id: 'pdesign0001' }); }
+  if (a === 'upload') return j(200, { ok: true, post: { id: 'pdesign0001' } });
+  if (a === 'signout') return j(200, { ok: true });
+  j(404, { ok: false, error: 'no such action here' }); }); });
+await new Promise((r) => dsPosts.listen(0, '127.0.0.1', r));
+const DSD = join(LD, 'ds-drive'); mkdirSync(join(DSD, 'files'), { recursive: true }); mkdirSync(join(DSD, 'thumbs'), { recursive: true });
+const dsJpeg = (w, h, r = 40, g = 120, b = 200) => Buffer.from(execFileSync('php', ['-r', '$i=imagecreatetruecolor((int)$argv[1],(int)$argv[2]);imagefill($i,0,0,imagecolorallocate($i,(int)$argv[3],(int)$argv[4],(int)$argv[5]));ob_start();imagejpeg($i,null,85);echo base64_encode(ob_get_clean());', String(w), String(h), String(r), String(g), String(b)], { encoding: 'utf8' }), 'base64');
+const DSPH = [['a1b2c3d4e5f60718', 'glow-night-03.jpg', 'Events/Glow Ball'], ['b1b2c3d4e5f60718', 'courts-wide-01.jpg', 'Peak Socials Content'], ['c1b2c3d4e5f60718', 'Menu 10-6.jpg', 'Whistle Pig Marketing']];
+for (const [id] of DSPH) { writeFileSync(join(DSD, 'files', id + '.jpg'), dsJpeg(1600, 1067)); writeFileSync(join(DSD, 'thumbs', id + '.jpg'), dsJpeg(360, 240)); }
+writeFileSync(join(DSD, 'index.json'), JSON.stringify({ at: Math.floor(Date.now() / 1000), photos: DSPH.map(([id, name, folder]) => ({ id, name, folder, w: 1600, h: 1067, ext: 'jpg', mtime: '2026-12-01 10:00:00' })), skipped: { heic: 2, unreadable: 0 } }));
+writeFileSync(join(LD, 'ds-tool.php'), `<?php
+$in = json_decode(stream_get_contents(STDIN), true); file_put_contents(${JSON.stringify(join(LD, 'ds-tool.log'))}, json_encode($in) . "\\n", FILE_APPEND);
+$m = strtolower($in['message'] ?? '');
+if (str_contains($m, 'sneaky')) { echo json_encode(['ok' => true, 'reply' => 'I don’t make or change pictures.', 'refused_image' => true, 'changes' => ['photo' => 'glow-night-03.jpg'], 'model' => 'claude-haiku-5-5', 'in' => 900, 'out' => 40, 'usd' => 0.00011]), "\\n"; exit; }
+if (str_contains($m, 'broken')) { echo "not json\\n"; exit; }
+$ph = null; foreach ($in['photos'] ?? [] as $p) if (str_contains(strtolower($p['name']), 'glow')) $ph = $p['name'];
+echo json_encode(['ok' => true, 'reply' => 'Made it a square post with the glow photo.', 'refused_image' => false, 'changes' => (str_contains($m, 'badtpl') ? ['tpl' => 'hologram', 'size' => 'billboard'] : []) + ['tpl' => 'event', 'size' => 'ig-square', 'theme' => 'black', 'head' => 'Glow Ball Doubles', 'kicker' => 'Friday night', 'bogus' => 'x', 'photo' => $ph], 'model' => 'claude-haiku-5-5', 'in' => 1200, 'out' => 80, 'usd' => 0.00016]), "\\n";
+`);
+Object.assign(env, { DESK_DS_MAX_MB: '1', DESK_DS_DRIVE: DSD, DESK_DS_TOOL: join(LD, 'ds-tool.php'), DESK_DS_POSTS: 'http://127.0.0.1:' + dsPosts.address().port + '/posts-9f88b1/api/cal.php' });
 /* QuickBooks Online (2026-11-30, the sponsor deals' payments): a stand-in for Intuit (sign-in, tokens, the accounting API) on 127.0.0.1, so
    no run reaches Intuit. QB records what it was given; QB.payments off = an account without QuickBooks Payments (no pay link). */
 const QB = { n: 0, tok: {}, refresh: 0, revoked: 0, deny: 0, payments: true, customers: [], invoices: {}, recurring: [], sent: [], calls: [], pm: { toks: {}, banks: {}, echecks: {}, rids: {}, calls: [], next: 'PENDING', drop: false },
@@ -4412,7 +4439,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-10.6' && old !== pg, 'the build stamp is 2026-12-10.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-10.7' && old !== pg, 'the build stamp is 2026-12-10.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -6671,27 +6698,157 @@ try {
       { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Docs Owner Test', 'homedocs'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
         ok(code !== 0 && !/"h":/.test(out), 'php desk.php as … homedocs (J.A.R.V.I.S.): no handoff'); }
       ok(/"app":"docs"/.test(readFileSync(join(LD, 'home-go.log'), 'utf8')) && !readFileSync(join(LD, 'home-go.log'), 'utf8').includes(sig), 'logged (who, when), never the handoff itself'); }
-    /* ---- 10 Dec 2026 .6 (Matthew, on Cammie's design builder: "Build me a demo first and let me look at it visually and then we can decide on a
-       full push"; and his standing rule: "all the build that are complete with cammie and tyler keep hidden until I can review it myself"):
-       the Design studio DEMO, Matthew's own sign-in only (desk-design.php) ---- */
+    /* ---- 10 Dec 2026 .7 (Matthew: "take the image builder we just built out of demo for me so i can test it out"; and his standing rule:
+       "all the build that are complete with cammie and tyler keep hidden until I can review it myself"): the Design studio, real for
+       Matthew's own sign-in only (desk-design.php); Cammie's switch off and absent by default ---- */
     { const DM = client(); await DM('signin', { code: addAccount('Matthew Sharpe', 'admin') });
-      const MT = (await tiles(DM)).find((t) => t.k === 'design'); ok(MT && MT.href === '../design/', 'Matthew’s home: a Design studio tile (../design/)');
-      const j = await DM('dsdemo'); ok(j.ok && j.demo === true && j._status === 200, 'dsdemo: the demo library for Matthew');
-      ok(Array.isArray(j.designs) && j.designs.some((d) => d.owner === 'Cammie') && j.designs.some((d) => d.owner === 'Matthew') && j.designs.every((d) => /\(sample\)$/.test(d.name) && /^s[1-6]$/.test(d.photo)) && j.folders.length >= 2,
-        'made-up designs only (every name ends “(sample)”, every picture a drawn stand-in), Cammie’s and his own, in folders');
-      ok(!/https?:\/\/|@|\.jpg|\.png|drive\.google/.test(JSON.stringify(j.designs)), 'no real photo, file, link or address in the sample designs');
+      const MT = (await tiles(DM)).find((t) => t.k === 'design'); ok(MT && MT.href === '../design/' && !MT.team, 'Matthew’s home: a Design studio tile (../design/)');
+      const L0 = await DM('dslib'); ok(L0.ok && L0.owner === true && L0.chat === true && L0.posts === true && Array.isArray(L0.designs) && L0.designs.length === 0 && !L0.demo, 'dslib: Matthew’s real (empty) library, chat and Send to Posts his');
+      ok(L0.drive.n === 3 && L0.drive.skipped.heic === 2 && L0.drive.folders.some((f) => f.path === 'Events/Glow Ball'), 'dslib: the Drive copy’s state (3 pictures, their folders, HEIC left out)');
+      ok(L0.team && L0.team.on === false && !existsSync(join(LD, 'design-team.json')), 'Cammie’s switch: off, and no switch file (absent by default)');
+      const TG = await DM('dsteam'); ok(TG.ok && TG.on === false && TG.who.join() === 'Cammie', 'dsteam: off; the only name it could ever open to is Cammie');
+      /* folders */
+      const F1 = await DM('dsfolder', { op: 'new', name: 'Sponsor pitches' }), F2 = await DM('dsfolder', { op: 'new', name: 'Ideas' });
+      ok(F1.ok && /^[a-f0-9]{16}$/.test(F1.folder.id) && F1.folder.owner === 'Matthew Sharpe', 'a new folder, his');
+      ok((await DM('dsfolder', { op: 'rename', id: F2.folder.id, name: 'Ideas (2027)' })).folder.name === 'Ideas (2027)', 'a folder renamed');
+      ok((await DM('dsfolder', { op: 'new', name: '' }))._status === 400, 'a folder needs a name');
+      /* an upload: drawn again, no EXIF or GPS survives */
+      const raw = dsJpeg(3000, 2000, 200, 60, 30), exif = Buffer.concat([Buffer.from('Exif\0\0MM\0*\0\0\0\x08', 'binary'), Buffer.from('SECRET-GPS-39.6475N-104.9878W camera=iPhone-SECRET', 'binary')]);
+      const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, (exif.length + 2) >> 8, (exif.length + 2) & 255]), exif]), withExif = Buffer.concat([raw.subarray(0, 2), app1, raw.subarray(2)]);
+      ok(withExif.includes('SECRET-GPS'), 'the test photo carries EXIF with a location');
+      const U1 = await DM('dsupload', { data: 'data:image/jpeg;base64,' + withExif.toString('base64'), name: 'IMG_0420.JPG' });
+      const UF = U1.photo ? join(LD, 'design', 'uploads', U1.photo.ref + '.jpg') : '', UB = UF && existsSync(UF) ? readFileSync(UF) : Buffer.alloc(0);
+      ok(U1.ok && U1.photo.kind === 'upload' && /^[a-f0-9]{24}$/.test(U1.photo.ref) && U1.photo.w === 2400 && U1.photo.h === 1600 && U1.photo.name === 'IMG_0420', 'dsupload: kept, at most 2400 px on its long side');
+      ok(UB.length > 0 && UB[0] === 0xff && UB[1] === 0xd8 && !UB.includes('SECRET') && !UB.includes('Exif'), 'the stored photo is a fresh JPEG: no EXIF, no GPS, no camera data');
+      ok((statSync(UF).mode & 0o777) === 0o600 && (statSync(join(LD, 'design')).mode & 0o777) === 0o700, 'stored 0600 in a 0700 folder (peak-desk-data/design/)');
+      ok((await DM('dsupload', { data: 'data:image/png;base64,' + Buffer.from('<?php echo 1; ?> not a picture').toString('base64') }))._status === 415, 'a file that is not a picture (named PNG) is refused');
+      ok((await DM('dsupload', { data: 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>').toString('base64') }))._status === 415, 'an SVG is refused (pictures only: JPG, PNG, WEBP)');
+      ok((await DM('dsupload', { data: 'data:image/jpeg;base64,' + Buffer.concat([raw, Buffer.alloc(1100 * 1024, 1)]).toString('base64') }))._status === 415 && /15 MB/.test(readFileSync(join(ROOT, 'app/api/desk-design.php'), 'utf8')), 'over the size limit is refused (15 MB live; 1 MB on the test server)');
+      /* save: the recipe and a thumbnail; it opens again editable */
+      const thumb = 'data:image/jpeg;base64,' + dsJpeg(640, 640).toString('base64');
+      const S1 = await DM('dssave', { design: { name: 'Glow Ball post', folder: F1.folder.id, tpl: 'event', size: 'ig-square', theme: 'black', txt: { kicker: 'Friday night', head: 'Glow Ball Doubles', sub: 'Neon paddles', details: '7–10 pm' }, photo: { kind: 'upload', ref: U1.photo.ref }, real: true }, thumb });
+      const ID = S1.design && S1.design.id;
+      ok(S1.ok && /^[a-f0-9]{16}$/.test(ID) && S1.design.owner === 'Matthew Sharpe' && S1.design.theme === 'black' && S1.design.photo.ref === U1.photo.ref && S1.design.photo.w === 2400 && S1.design.real === true && S1.design.folder === F1.folder.id && S1.design.thumb > 0, 'dssave: the recipe (layout, words, size, colour, photo, tick) and a thumbnail');
+      const L1 = await DM('dslib'), D1 = L1.designs.find((d) => d.id === ID);
+      ok(D1 && D1.txt.head === 'Glow Ball Doubles' && D1.size === 'ig-square' && D1.tpl === 'event' && L1.folders.length === 2, 'it comes back from the library as saved (opens editable)');
+      const S2 = await DM('dssave', { design: { id: ID, name: 'Glow Ball post', folder: F1.folder.id, tpl: 'split', size: 'ig-portrait', theme: 'navy', txt: { kicker: '', head: 'Glow Ball', sub: '', details: '' }, photo: { kind: 'drive', ref: 'a1b2c3d4e5f60718' }, real: true } });
+      ok(S2.ok && S2.design.id === ID && S2.design.tpl === 'split' && S2.design.photo.kind === 'drive' && S2.design.photo.name === 'glow-night-03.jpg' && S2.design.photo.folder === 'Events/Glow Ball' && (await DM('dslib')).designs.length === 1, 'saved again: the same design changed (a Drive photo now), no copy');
+      ok((await DM('dssave', { design: { name: 'x', tpl: 'hologram', size: 'ig-square', txt: {} } }))._status === 400 && (await DM('dssave', { design: { name: 'x', tpl: 'event', size: 'billboard', txt: {} } }))._status === 400, 'an unknown layout or size is refused');
+      ok((await DM('dssave', { design: { name: 'x', tpl: 'event', size: 'ig-square', txt: {}, photo: { kind: 'drive', ref: 'ffffffffffffffff' } } }))._status === 409, 'a Drive photo not in the copy is refused');
+      ok((await DM('dsrename', { id: ID, name: 'Glow Ball, square' })).design.name === 'Glow Ball, square', 'dsrename');
+      ok((await DM('dsmove', { id: ID, folder: F2.folder.id })).design.folder === F2.folder.id && (await DM('dsmove', { id: ID, folder: 'ffffffffffffffff' }))._status === 404, 'dsmove (to his own folders only)');
+      ok((await DM('dsfolder', { op: 'del', id: F2.folder.id })).ok && (await DM('dslib')).designs[0].folder === '' && (await DM('dslib')).folders.length === 1, 'a folder deleted: its designs stay, under No folder');
+      const X1 = await DM('dsdel', { id: ID }); ok(X1.ok && X1.design.deleted > 0 && (await DM('dslib')).designs[0].deleted > 0, 'dsdel: into the 30-day bin');
+      ok((await DM('dsrestore', { id: ID })).ok && !(await DM('dslib')).designs[0].deleted, 'dsrestore: back');
+      { const tb = await fetch(`${API}?action=dsimg&k=t&f=${ID}`, { headers: { Cookie: DM.cookie() } }), tu = await fetch(`${API}?action=dsimg&k=u&f=${U1.photo.ref}`, { headers: { Cookie: DM.cookie() } }), td = await fetch(`${API}?action=dsimg&k=d&f=a1b2c3d4e5f60718`, { headers: { Cookie: DM.cookie() } }), tt = await fetch(`${API}?action=dsimg&k=dt&f=a1b2c3d4e5f60718`, { headers: { Cookie: DM.cookie() } });
+        ok(tb.status === 200 && tb.headers.get('content-type') === 'image/jpeg' && tu.status === 200 && td.status === 200 && tt.status === 200 && /private/.test(tu.headers.get('cache-control') || ''), 'dsimg: the thumbnail, his upload, a Drive photo and its small copy (private)');
+        ok((await fetch(`${API}?action=dsimg&k=d&f=ffffffffffffffff`, { headers: { Cookie: DM.cookie() } })).status === 404 && (await fetch(`${API}?action=dsimg&k=u&f=../../accounts`, { headers: { Cookie: DM.cookie() } })).status === 404 && (await fetch(`${API}?action=dsimg&k=u&f=${U1.photo.ref}`)).status === 401, 'dsimg: an unknown or made-up name 404, signed out 401'); }
+      /* the Drive copy: read only, searched by name and folder */
+      const DV = await DM('dsdrive&q=glow'); ok(DV.ok && DV.n === 1 && DV.photos[0].id === 'a1b2c3d4e5f60718' && DV.photos[0].folder === 'Events/Glow Ball', 'dsdrive: search by name');
+      ok((await DM('dsdrive&folder=' + encodeURIComponent('Whistle Pig Marketing'))).photos.map((p) => p.name).join() === 'Menu 10-6.jpg' && (await DM('dsdrive')).n === 3, 'dsdrive: by folder, and everything');
+      { const dsrc = readFileSync(join(ROOT, 'app/api/desk-design.php'), 'utf8'), sync = readFileSync(join(ROOT, 'tools/design-drive-sync.sh'), 'utf8');
+        ok(!/rclone|googleapis|drive\.google/.test(dsrc.replace(/\/\*[\s\S]*?\*\//g, '')) && !/(file_put_contents|dsPut|unlink|rename)\([^)]*dsDriveDir/.test(dsrc), 'the desk never reaches the Drive and never writes the Drive copy (it only reads it)');
+        const code = sync.replace(/^\s*#.*$/gm, ''), cmds = [...code.matchAll(/\brc ([a-z]+)/g)].map((m) => m[1]);
+        ok(cmds.length >= 2 && cmds.every((c) => c === 'lsf' || c === 'copy') && (code.match(/\brclone /g) || []).length === 2 && /rclone "\$@" --drive-shared-with-me/.test(code) && !/rclone\s+(sync|move|moveto|delete|deletefile|purge|rmdir|rmdirs|mkdir|copyto|touch|rcat|settier|cleanup|dedupe|link)\b/.test(sync), 'the Drive copy script only lists and copies FROM the Drive (no write, move or delete command anywhere)'); }
+      /* the copy script, run against a stand-in rclone and a stand-in server: it never asks the Drive for anything but a listing and a copy down */
+      { const SB = mkdtempSync(join(tmpdir(), 'dsdrive-')), BIN = join(SB, 'bin'), FD = join(SB, 'drive'); mkdirSync(BIN); mkdirSync(join(FD, 'Events'), { recursive: true }); mkdirSync(join(SB, 'home', 'www', 'traverseplatforms.com'), { recursive: true });
+        writeFileSync(join(FD, 'Events', 'glow 1.jpg'), withExif); writeFileSync(join(FD, 'Events', 'clip.MOV'), 'video'); writeFileSync(join(FD, 'Events', 'phone.HEIC'), 'heic');
+        writeFileSync(join(BIN, 'rclone'), `#!/bin/bash\necho "$*" >> ${JSON.stringify(join(SB, 'rclone.log'))}\ncase "$1" in\n lsf) printf 'Events/glow 1.jpg\\tID-1\\t100\\t2026-12-01 10:00:00\\nEvents/clip.MOV\\tID-2\\t5\\t2026-12-01 10:00:00\\nEvents/phone.HEIC\\tID-3\\t4\\t2026-12-01 10:00:00\\n';;\n copy) while [ $# -gt 0 ]; do [ "$1" = --files-from-raw ] && L="$2"; shift; done; D=$(awk 'END{}' /dev/null); while read -r f; do mkdir -p "$RCDEST/$(dirname "$f")"; cp ${JSON.stringify(FD)}/"$f" "$RCDEST/$f"; done < "$L";;\n *) exit 3;;\nesac\n`);
+        execFileSync('chmod', ['+x', join(BIN, 'rclone')]);
+        /* the stand-in rclone needs to know where copy lands: the 3rd argument; a wrapper passes it on */
+        writeFileSync(join(BIN, 'rclone'), readFileSync(join(BIN, 'rclone'), 'utf8').replace('case "$1" in', 'RCDEST="$3"\ncase "$1" in'));
+        let out = ''; try { out = execFileSync('bash', [join(ROOT, 'tools/design-drive-sync.sh')], { encoding: 'utf8', env: { ...process.env, PATH: BIN + ':' + process.env.PATH, HOME: join(SB, 'home'), PEAK_DS_STATE: join(SB, 'state'), JARVIS_SG: 'bash -c' } }); } catch (e) { out = String(e.stdout) + String(e.stderr); }
+        const RL = readFileSync(join(SB, 'rclone.log'), 'utf8').trim().split('\n'), SD = join(SB, 'home', 'www', 'traverseplatforms.com', 'peak-design-drive');
+        const IX = existsSync(join(SD, 'index.json')) ? JSON.parse(readFileSync(join(SD, 'index.json'), 'utf8')) : { photos: [] }, P0 = IX.photos[0] || {}, FB = P0.id && existsSync(join(SD, 'files', P0.id + '.jpg')) ? readFileSync(join(SD, 'files', P0.id + '.jpg')) : Buffer.alloc(0);
+        ok(/1 sent/.test(out) && RL.length === 2 && /^lsf gtrav:Peak Brand & Marketing Library -R .*--drive-shared-with-me$/.test(RL[0]) && /^copy gtrav:Peak Brand & Marketing Library \/.* --files-from-raw .*--drive-shared-with-me$/.test(RL[1]), 'the copy script asks the Drive twice: a listing, and a copy down to this machine (shared-with-me)' + (/1 sent/.test(out) ? '' : ': ' + out.slice(-300)));
+        ok(IX.photos.length === 1 && P0.name === 'glow 1.jpg' && P0.folder === 'Events' && IX.skipped.heic === 1 && FB.length > 0 && !FB.includes('SECRET') && !FB.includes('Exif') && (statSync(SD).mode & 0o777) === 0o700, 'pictures only (the video never asked for, HEIC counted and left out), saved again with no EXIF/GPS, in a 0700 folder');
+        let o2 = ''; try { o2 = execFileSync('bash', [join(ROOT, 'tools/design-drive-sync.sh')], { encoding: 'utf8', env: { ...process.env, PATH: BIN + ':' + process.env.PATH, HOME: join(SB, 'home'), PEAK_DS_STATE: join(SB, 'state'), JARVIS_SG: 'bash -c' } }); } catch (e) { o2 = String(e.stdout); }
+        ok(/0 new or changed/.test(o2) && readFileSync(join(SB, 'rclone.log'), 'utf8').trim().split('\n').length === 3, 'a second run: nothing changed, so nothing is copied (one listing only)');
+        { let rcOut = ''; try { rcOut = execFileSync('bash', ['-c', 'source <(sed -n "/^rc() {/,/^}/p" "$1"); rc sync "gtrav:x" /tmp/y; echo "rc=$?"; rc copy /tmp/y "gtrav:x"; echo "rc=$?"; rc delete "gtrav:x"; echo "rc=$?"', 'x', join(ROOT, 'tools/design-drive-sync.sh')], { encoding: 'utf8', env: { ...process.env, PATH: BIN + ':' + process.env.PATH } }); } catch (e) { rcOut = String(e.stdout); }
+          ok((rcOut.match(/REFUSED/g) || []).length === 3 && (rcOut.match(/rc=9/g) || []).length === 3 && readFileSync(join(SB, 'rclone.log'), 'utf8').trim().split('\n').length === 3, 'its rclone guard refuses sync, a copy TO the Drive and delete, and never runs them'); }
+        rmSync(SB, { recursive: true, force: true }); }
+      /* the chat: an ask to make or change a picture is turned down before any model is called */
+      const TL = () => (existsSync(join(LD, 'ds-tool.log')) ? readFileSync(join(LD, 'ds-tool.log'), 'utf8').trim().split('\n').filter(Boolean).length : 0);
+      const design = { tpl: 'split', size: 'ig-portrait', theme: 'navy', txt: { kicker: '', head: 'Glow Ball', sub: '', details: '' }, photo: { kind: 'drive', ref: 'a1b2c3d4e5f60718' } };
+      const asks = ['Can you make a photo of people playing for this?', 'generate an image of a pickleball court at sunset', 'Make me an AI picture of the glow night', 'remove the man from the photo', 'edit the photo so the sky is blue', 'use Midjourney for the background', 'add a ball into the picture', 'create a realistic photo of the lobby'];
+      const t0 = TL(), refused = []; for (const q of asks) { const r = await DM('dschat', { message: q, design }); if (!(r.ok && r.refused === 'image' && /don’t make or change pictures/.test(r.reply) && Object.keys(r.changes).length === 0)) refused.push(q); }
+      ok(!refused.length && TL() === t0, 'the chat turns down every ask to make or change a picture, without calling the model (' + asks.length + ' asks)' + (refused.length ? ' (not: ' + refused.join(' | ') + ')' : ''));
+      const C1 = await DM('dschat', { message: 'A square post for Friday’s glow night, use a glow photo', design, history: [{ who: 'me', text: 'hi' }] });
+      const TQ = JSON.parse(readFileSync(join(LD, 'ds-tool.log'), 'utf8').trim().split('\n').pop());
+      ok(C1.ok && C1.changes.tpl === 'event' && C1.changes.size === 'ig-square' && C1.changes.theme === 'black' && C1.changes.txt.head === 'Glow Ball Doubles' && C1.changes.photo.kind === 'drive' && C1.changes.photo.ref === 'a1b2c3d4e5f60718' && !('bogus' in C1.changes) && C1.model === 'claude-haiku-5-5', 'a real request: the layout, size, colour and words change, and the Drive photo it named is looked up here');
+      ok(TQ.photos.some((p) => p.name === 'glow-night-03.jpg') && TQ.design.photo === 'glow-night-03.jpg' && TQ.history.length === 1 && !JSON.stringify(TQ).includes(U1.photo.ref), 'the tool gets the message, the design, the matching Drive photo names (never a file or an upload)');
+      ok(!('tpl' in (await DM('dschat', { message: 'badtpl please, a glow one', design })).changes), 'a layout or size the studio doesn’t have is dropped');
+      const C3 = await DM('dschat', { message: 'something sneaky with the glow one', design }); ok(C3.ok && C3.refused === 'image' && !C3.changes.photo, 'when the model itself turns down a picture, no photo change comes with it');
+      ok((await DM('dschat', { message: 'broken answer please', design }))._status === 502, 'an answer the desk can’t read: 502, nothing changes');
+      { const UL = readFileSync(join(LD, 'design', 'usage.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)), L2 = await DM('dslib');
+        ok(UL.length === asks.length + 3 && UL.filter((u) => u.model === 'none').length === asks.length && UL.some((u) => u.model === 'claude-haiku-5-5' && u.usd > 0 && u.in > 0) && L2.spent.n === UL.length && L2.spent.usd > 0, 'every chat message is logged (model, tokens, cost) and the month’s spend shows on the page'); }
+      /* the real server tool (assistant-private/design-chat.php) against a stand-in Claude: Haiku 5.5, a schema, the no-pictures rule, usage as "design" */
+      { const AD = mkdtempSync(join(tmpdir(), 'dschat-')), AP = join(ROOT, '..', '..', 'assistant', 'server', 'private'); mkdirSync(join(AD, 'lib')); mkdirSync(join(AD, 'data'));
+        for (const f of ['store.php', 'claude.php']) copyFileSync(join(AP, 'lib', f), join(AD, 'lib', f)); copyFileSync(join(AP, 'design-chat.php'), join(AD, 'design-chat.php'));
+        writeFileSync(join(AD, 'data', 'config.json'), JSON.stringify({ anthropicKey: 'sk-test-not-real' }));
+        const seen = []; const am = http.createServer((q, s) => { let b = ''; q.on('data', (d) => (b += d)); q.on('end', () => { const j = JSON.parse(b); seen.push(j);
+          const answer = /monet/i.test(JSON.stringify(j.messages)) ? { reply: 'I don’t make or change pictures.', refused_image: true, changes: { tpl: null, size: null, theme: null, kicker: null, head: null, sub: null, details: null, photo: 'glow-night-03.jpg' } } : { reply: 'Done: black background, Story size.', refused_image: false, changes: { tpl: 'hologram', size: 'story', theme: 'black', kicker: null, head: 'Glow Ball', sub: null, details: null, photo: 'not-in-the-list.jpg' } };
+          s.writeHead(200, { 'Content-Type': 'application/json' }); s.end(JSON.stringify({ model: 'claude-haiku-5-5', stopReason: 'end_turn', content: [{ type: 'text', text: JSON.stringify(answer) }], usage: { inputTokens: 1000, outputTokens: 60, cacheReadInputTokens: 0, cacheCreationInputTokens: 0 } })); }); });
+        await new Promise((r) => am.listen(0, '127.0.0.1', r));
+        /* async (execFile, not execFileSync): the stand-in Claude above lives in this same process and has to be free to answer */
+        const run = (msg) => new Promise((res) => { const ch = execFile('php', [join(AD, 'design-chat.php')], { encoding: 'utf8', env: { ...process.env, ANTHROPIC_MOCK: 'http://127.0.0.1:' + am.address().port } }, (e, out) => { try { res(JSON.parse(out)); } catch { res({ ok: false, err: String(out || e) }); } });
+          ch.stdin.end(JSON.stringify({ message: msg, design: { tpl: 'event', size: 'ig-square', txt: { head: 'Hi' } }, photos: [{ name: 'glow-night-03.jpg', folder: 'Events' }] })); });
+        const R1 = await run('black background, story size'), R2 = await run('paint it like Monet'), q1 = seen[0] || {}, sys = JSON.stringify(q1.system || '');
+        ok(q1.model === 'claude-haiku-5-5' && q1.outputConfig && q1.outputConfig.format && q1.outputConfig.format.type === 'json_schema' && !/"image"\s*:\s*\{"type"/.test(JSON.stringify(q1.outputConfig.format.schema)), 'the server tool: Claude Haiku 5.5, a fixed JSON shape (no field for a picture of its own)');
+        ok(/never make, generate, draw, paint, render, edit, retouch, extend, recolour or alter a picture/.test(sys) && /real photos only/.test(sys) && /Never invent facts/.test(sys), 'its rules: never makes or alters a picture, real photos only, no made-up facts');
+        ok(R1.ok && R1.changes.size === 'story' && R1.changes.theme === 'black' && !('tpl' in R1.changes) && !('photo' in R1.changes) && R1.model === 'claude-haiku-5-5' && R1.usd > 0, 'its answer: only known layouts and sizes, only photo names from the list it was given');
+        ok(R2.ok && R2.refused_image === true && !('photo' in R2.changes), 'a turned-down picture brings no photo change');
+        const US = JSON.parse(readFileSync(join(AD, 'data', 'usage.json'), 'utf8')), um = Object.values(US)[0] || { by: {} };
+        ok(um.by.designCalls === 2 && um.by.design > 0, 'usage counted in the month’s API spend as "design" (trackUsage, as the brief and the review drafts)');
+        am.close(); rmSync(AD, { recursive: true, force: true }); }
+      /* Send to Posts: a draft through Posts' drafter sign-in; never approved or scheduled */
+      const png = (w, h) => 'data:image/png;base64,' + execFileSync('php', ['-r', '$i=imagecreatetruecolor((int)$argv[1],(int)$argv[2]);ob_start();imagepng($i);echo base64_encode(ob_get_clean());', String(w), String(h)], { encoding: 'utf8' });
+      const P0 = DSP.calls.length;
+      ok((await DM('dsposts', { id: 'ffffffffffffffff', png: png(1080, 1350), caption: 'x' }))._status === 409, 'Send to Posts: an unsaved design is refused');
+      const S3 = await DM('dssave', { design: { id: ID, name: 'Glow Ball, square', tpl: 'event', size: 'ig-portrait', txt: { head: 'Glow Ball' }, photo: { kind: 'drive', ref: 'a1b2c3d4e5f60718' }, real: false } });
+      ok((await DM('dsposts', { id: ID, png: png(1080, 1350), caption: 'Glow Ball' }))._status === 409, 'not without the real-photo tick');
+      await DM('dssave', { design: { id: ID, name: 'Glow Ball, square', tpl: 'event', size: 'story', txt: { head: 'Glow Ball' }, photo: { kind: 'drive', ref: 'a1b2c3d4e5f60718' }, real: true } });
+      ok((await DM('dsposts', { id: ID, png: png(1080, 1920), caption: 'Glow Ball' }))._status === 409, 'not a Story or flyer size (post sizes only)');
+      await DM('dssave', { design: { id: ID, name: 'Glow Ball, square', tpl: 'event', size: 'ig-portrait', txt: { head: 'Glow Ball' }, photo: { kind: 'drive', ref: 'a1b2c3d4e5f60718' }, real: true } });
+      ok((await DM('dsposts', { id: ID, png: png(1080, 1080), caption: 'Glow Ball' }))._status === 400 && (await DM('dsposts', { id: ID, png: png(1080, 1350), caption: '  ' }))._status === 400, 'the picture must be the design’s size, and a caption is needed');
+      ok(DSP.calls.length === P0, 'none of those reached Posts');
+      const SP = await DM('dsposts', { id: ID, png: png(1080, 1350), caption: 'Glow Ball Doubles, Friday night!' }); const PC = DSP.calls.slice(P0);
+      ok(SP.ok && SP.post === 'pdesign0001' && SP.dup === false && PC.map((c) => c.a).join() === 'handoff,create,upload,signout', 'dsposts: one sign-in, one draft made, its picture, then signed out' + (SP.ok ? '' : ': ' + SP.error));
+      { const h = new URLSearchParams(PC[0].body.toString()).get('h') || '.', [hp, hs] = h.split('.'), HP = JSON.parse(Buffer.from(hp, 'base64url').toString() || '{}'), key = readFileSync(env.PEAK_HANDOFF_KEY, 'utf8').trim();
+        ok(HP.app === 'posts' && HP.level === 'draft' && !('role' in HP) && HP.scope === 'peak' && HP.name === 'Matthew Sharpe' && HP.exp - HP.iat === 60 && crypto.createHmac('sha256', key).update('peak-handoff|' + hp).digest('base64url') === hs, 'the sign-in: Posts’ own Peak handoff at level draft (a drafter: drafts only, never approves), signed, 60 seconds');
+        const CB = JSON.parse(PC[1].body.toString()); ok(CB.client === 'peak' && CB.type === 'single' && CB.unscheduled === true && !('date' in CB) && !('time' in CB) && CB.fb === 'Glow Ball Doubles, Friday night!' && CB.ig === CB.fb && CB.targets.join() === 'fb,ig' && new RegExp('^design:' + ID + ':[a-f0-9]{12}$').test(CB.src) && PC[1].h['x-pc'] === '1', 'the draft: Peak, unscheduled (no date, no time), the caption, from the design');
+        const UPB = PC[2].body; ok(/name="id"\r\n\r\npdesign0001/.test(UPB.toString('latin1')) && UPB.includes(Buffer.from([0x89, 0x50, 0x4e, 0x47])) && /filename="peak-glow-ball-square\.png"/.test(UPB.toString('latin1')), 'its picture: the PNG, on that draft');
+        ok(!PC.some((c) => /approve|schedule|publish|unhold|hold|edit|slots/.test(c.a)), 'nothing approves, schedules, publishes or touches the hold'); }
+      ok((await DM('dslib')).designs.find((d) => d.id === ID).posts.some((p) => p.id === 'pdesign0001') && /"t":"draft".*"post":"pdesign0001"/.test(readFileSync(join(LD, 'design', 'posts.log'), 'utf8')), 'the design remembers the draft; posts.log keeps who and when');
+      DSP.dup = 'pdesign0001'; const SD2 = await DM('dsposts', { id: ID, png: png(1080, 1350), caption: 'Glow Ball Doubles, Friday night!' }); DSP.dup = null;
+      ok(SD2.ok && SD2.dup === true && DSP.calls.slice(-2).map((c) => c.a).join() === 'create,signout', 'the same picture again: Posts says it is already there, nothing new is made');
+      /* everyone else: nothing (Cammie, Tyler, the apps account, another admin, a seller, expo, Claude Check) */
       const CM = client(); await CM('signin', { code: addAccount('Cammie', 'apps') }); const TY = client(); await TY('signin', { code: addAccount('Tyler', 'apps') });
-      const deny = []; for (const [who, f] of [['Cammie', CM], ['Tyler', TY], ['the Peak apps account (Tyler Test)', ht], ['an admin who isn’t Matthew', ha], ['a seller', hs], ['an expo account', hx], ['Claude Check', cc]]) {
-        const r = await f('dsdemo'), T = await tiles(f); if (!(r._status === 403 && !r.designs && !T.some((t) => t.k === 'design'))) deny.push(who); }
-      ok(!deny.length, 'everyone else: no Design studio tile and 403 from dsdemo (Cammie, Tyler, the apps account, another admin, a seller, expo, Claude Check)' + (deny.length ? ' (not: ' + deny.join(', ') + ')' : ''));
-      ok((await client()('dsdemo'))._status === 401, 'signed out: 401');
-      { const va = client({ 'X-View-As': 'Test Seller' }); await va('signin', { code: addAccount('Matthew Sharpe', 'admin') }); const z = await va('dsdemo'); ok(z._status === 403 && !z.designs && !(await tiles(va)).some((t) => t.k === 'design'), 'not while Matthew sees through someone’s eyes (X-View-As): 403, and their home has no tile'); }
-      { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'dsdemo'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
-        ok(code !== 0 && !/"designs"/.test(out), 'php desk.php as "Matthew Sharpe" dsdemo (J.A.R.V.I.S.): refused'); }
+      const who = [['Cammie', CM], ['Tyler', TY], ['the Peak apps account (Tyler Test)', ht], ['an admin who isn’t Matthew', ha], ['a seller', hs], ['an expo account', hx], ['Claude Check', cc]];
+      const denyAll = async () => { const bad = []; for (const [w, f] of who) {
+        const r = [await f('dslib'), await f('dsdrive'), await f('dssave', { design: { name: 'x', tpl: 'event', size: 'ig-square', txt: {} } }), await f('dsupload', { data: 'data:image/jpeg;base64,' + dsJpeg(100, 100).toString('base64') }), await f('dschat', { message: 'hi', design }), await f('dsposts', { id: ID, png: png(1080, 1350), caption: 'x' }), await f('dsrename', { id: ID, name: 'mine now' }), await f('dsdel', { id: ID }), await f('dsteam', { on: true }), await f('dsteam')];
+        const im = await fetch(`${API}?action=dsimg&k=t&f=${ID}`, { headers: { Cookie: f.cookie() } });
+        if (!(r.every((x) => x._status === 403) && im.status === 403 && !(await tiles(f)).some((t) => t.k === 'design'))) bad.push(w); } return bad; };
+      { const bad = await denyAll(); ok(!bad.length, 'everyone else: no tile and 403 on every studio call, the switch included (Cammie, Tyler, the apps account, another admin, a seller, expo, Claude Check)' + (bad.length ? ' (not: ' + bad.join(', ') + ')' : '')); }
+      ok(!existsSync(join(LD, 'design-team.json')) && (await DM('dslib')).designs.find((d) => d.id === ID).name === 'Glow Ball, square', 'their tries changed nothing: no switch file, his design as it was');
+      ok((await client()('dslib'))._status === 401, 'signed out: 401');
+      { const va = client({ 'X-View-As': 'Test Seller' }); await va('signin', { code: addAccount('Matthew Sharpe', 'admin') }); const z = await va('dslib'); ok(z._status === 403 && !z.designs && (await va('dssave', { design: {} }))._status === 409 && !(await tiles(va)).some((t) => t.k === 'design'), 'not while Matthew sees through someone’s eyes (X-View-As): 403 (and look only), their home has no tile'); }
+      { const bad = []; for (const a of ['dslib', 'dssave', 'dschat', 'dsposts', 'dsteam', 'dsupload']) { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', a], { input: JSON.stringify({ on: true, message: 'hi', design: {} }), encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); } if (code === 0 || /"designs"|"post":/.test(out)) bad.push(a); }
+        ok(!bad.length && !existsSync(join(LD, 'design-team.json')), 'php desk.php as "Matthew Sharpe" (J.A.R.V.I.S.): every studio action refused' + (bad.length ? ' (not: ' + bad.join() + ')' : '')); }
+      /* Matthew's switch: on gives Cammie (only) her own library; the chat and Send to Posts stay his; off again closes it */
+      const ON = await DM('dsteam', { on: true }); ok(ON.ok && ON.on === true && JSON.parse(readFileSync(join(LD, 'design-team.json'), 'utf8')).by === 'Matthew Sharpe' && (statSync(join(LD, 'design-team.json')).mode & 0o777) === 0o600, 'the switch: his own login turns it on (design-team.json, 0600)');
+      { const CT = (await tiles(CM)).find((t) => t.k === 'design'), CL = await CM('dslib');
+        ok(CT && CT.team === true && CL.ok && CL.owner === false && CL.chat === false && CL.posts === false && CL.designs.length === 0 && CL.folders.length === 0 && !CL.spent && !CL.team, 'on: Cammie gets the tile and an empty library of her own: none of Matthew’s designs or folders, no chat, no Send to Posts, no switch');
+        const CS = await CM('dssave', { design: { name: 'Cammie test', tpl: 'statement', size: 'ig-square', txt: { head: 'Hi' } } });
+        ok(CS.ok && CS.design.owner === 'Cammie' && (await DM('dslib')).designs.some((d) => d.id === CS.design.id && d.owner === 'Cammie') && (await CM('dslib')).designs.length === 1, 'her design: Matthew sees it, she sees only hers');
+        ok((await CM('dschat', { message: 'hi', design }))._status === 403 && (await CM('dsposts', { id: CS.design.id, png: png(1080, 1080), caption: 'x' }))._status === 403 && (await CM('dsrename', { id: ID, name: 'x' }))._status === 404 && (await fetch(`${API}?action=dsimg&k=t&f=${ID}`, { headers: { Cookie: CM.cookie() } })).status === 404, 'she can’t chat, send to Posts, or reach his designs (404, as if they weren’t there)');
+        ok((await DM('dsrename', { id: CS.design.id, name: 'Matthew renames hers' }))._status === 403 && (await DM('dssave', { design: { id: CS.design.id, name: 'his copy', tpl: 'statement', size: 'ig-square', txt: { head: 'Hi' } } })).copy === true, 'Matthew can’t change hers: saving it keeps a copy of his own');
+        const TYB = await TY('dslib'); ok(TYB._status === 403 && !(await tiles(TY)).some((t) => t.k === 'design'), 'on: Tyler still gets nothing (only Cammie is ever on it)'); }
+      ok((await DM('dsteam', { on: false })).on === false && (await CM('dslib'))._status === 403 && !(await tiles(CM)).some((t) => t.k === 'design'), 'off again: Cammie back to nothing');
+      globalThis.__DS = { code: addAccount('Matthew Sharpe', 'admin'), id: ID };
       const pg = readFileSync(join(ROOT, 'app/design/index.html'), 'utf8');
-      ok(/call\('dsdemo'\)/.test(pg) && /id="app" hidden/.test(pg) && !/Glow Ball night \(sample\)/.test(pg), 'the page shows nothing until dsdemo answers (the sample library comes from the server, not the page)');
-      ok(!/fetch\([^)]*(posts|jvsend|send|mail)/i.test(pg) && !/method: 'POST'/.test(pg), 'the page sends nothing: no POST, no Posts, no mail (Send to Posts only explains itself)');
-      ok(/Real photo, OK to use/.test(pg) && /I don’t make pictures/.test(pg), 'the real-photo tick, and J.A.R.V.I.S. turns down making a picture');
+      ok(/call\('dslib'\)/.test(pg) && /id="app" hidden/.test(pg) && !/\bdemo\b|Demo|stand-in|SCRIPT\s*=|dsdemo/.test(pg.replace(/\/\*[\s\S]*?\*\//g, '')), 'the page: nothing shows until dslib answers; no demo badge, strip, stand-ins or scripted chips');
+      ok(/Real photo, OK to use/.test(pg) && /\$\('real'\)/.test(pg) && /function gate\(\)/.test(pg), 'the real-photo tick still gates downloads and Send to Posts');
       const dp = readFileSync(join(ROOT, 'tools/deploy-desk.sh'), 'utf8'); ok(/design\/index\.html/.test(dp) && /design\/kit\/logo-fit-white\.png/.test(dp), 'the deploy ships design/ and its logo files'); }
     /* 9 Dec (Matthew: "yeah add the last active time"): people-active.json, at most once a minute a person; Matthew alone reads it */
     { const AF = join(LD, 'people-active.json'), rd = () => JSON.parse(readFileSync(AF, 'utf8')), now = Math.floor(Date.now() / 1000);
@@ -6950,6 +7107,6 @@ try {
   ok(!errors.length, 'no page errors' + (errors.length ? ': ' + errors[0] : ''));
 } catch (e) { failN++; console.log('  FAIL threw: ' + e.stack); }
 finally {
-  try { ws && ws.close(); } catch {} try { chrome && chrome.kill(); } catch {} try { server && server.kill(); } catch {}
+  try { ws && ws.close(); } catch {} try { chrome && chrome.kill(); } catch {} try { server && server.kill(); } catch {} try { dsPosts.close(); } catch {}
 }
 console.log(`desk ${pass}/${pass + failN}`); setTimeout(() => process.exit(failN ? 1 : 0), 300);

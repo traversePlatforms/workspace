@@ -5,18 +5,20 @@
 <script>/* the look: the desk's own setting on this device (localStorage "peakdesk.theme"), so the desk, the home screen and this page match */(function(){var q=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;function a(){var t="";try{t=localStorage.getItem("peakdesk.theme")||""}catch(e){}var m=t==="light"||(t==="auto"&&q&&q.matches)?"light":"dark";document.documentElement.setAttribute("data-theme",m)}a();window.__lookApply=a;if(q&&q.addEventListener)q.addEventListener("change",a);window.addEventListener("storage",function(e){if(!e.key||e.key==="peakdesk.theme")a()})})();</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Design studio (demo)</title>
+<title>Design studio</title>
 <meta name="theme-color" content="#1F3D67">
 <link rel="preload" href="../fonts/golos-text.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="../fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="manifest" href="../home/manifest.json"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Peak"><meta name="mobile-web-app-capable" content="yes">
 <style>
-/* Design studio DEMO (10 Dec 2026). Cammie (Peak's marketing) asked for a graphic-design builder; Matthew: "Build me a demo first and let me
-   look at it visually and then we can decide on a full push." Matthew only (api/desk-design.php dsdemo; his home tile). Everything here is
-   a demo: made-up designs and folders from the server, stand-in pictures drawn by this page (never a member, never a photo, never AI), a
-   scripted J.A.R.V.I.S., uploads that stay in the browser, exports made in the browser, and a Send to Posts that only explains itself.
-   Nothing is stored, sent or posted. Brand kit: Peak Pickleball Brand Kit (shared Drive, read only): Cyan #23C5E2, Navy #1F3D67, Black
-   #231F20, Dark Gray #5D6670, Medium Gray #BAC1C7, Light Gray #F3F5F7; the logo files as supplied (trimmed and scaled, never recolored). */
+/* Design studio (10 Dec 2026). Cammie (Peak's marketing) asked for a graphic-design builder; build .6 was a demo, and Matthew: "take the
+   image builder we just built out of demo for me so i can test it out" (build .7). Matthew only (api/desk-design.php; his home tile), with
+   his switch for Cammie off. Real: the library on the Peak server (designs, folders, rename, move, delete with a 30-day bin), photo uploads
+   (made smaller here, drawn again on the server: no location or camera data), Peak's Drive photos (a read-only copy the cloud computer
+   keeps), J.A.R.V.I.S. (changes layout, size, colour, words, picks a Drive photo; never makes or changes a picture), downloads made in the
+   browser, and Send to Posts (a draft in Peak Posts, unscheduled, for an approver; Posts is held). Brand kit: Peak Pickleball Brand Kit
+   (shared Drive, read only): Cyan #23C5E2, Navy #1F3D67, Black #231F20, Dark Gray #5D6670, Medium Gray #BAC1C7, Light Gray #F3F5F7; the
+   logo files as supplied (trimmed and scaled, never recolored). */
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
 @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
 :root{--navy:#1F3D67;--navy2:#16304f;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--card2:#212120;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--warn:#f4a259;--bad:#f48080;--good:#5fd38d;--stage:#141413;--shadow:0 10px 30px #0009;
@@ -36,9 +38,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .pill{font:800 11px var(--sans);letter-spacing:.12em;text-transform:uppercase;background:var(--cyan);color:#0b1d33;border-radius:999px;padding:4px 9px;white-space:nowrap}
 .top button{font:600 14px var(--sans);color:#fff;background:transparent;border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
 .top button:hover{background:#ffffff1a}
-.demo{background:var(--card);border-bottom:1px solid var(--line);padding:9px 16px;font-size:13.5px;color:var(--soft);display:flex;gap:10px;align-items:center}
-.demo b{color:var(--ink);font-weight:700}
-.demo .dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}.demo > span:last-child{flex:1;min-width:0}
 .tabs{display:flex;gap:4px;padding:10px 16px 0;max-width:1480px;margin:0 auto}
 .tabs button{border:1px solid transparent;background:transparent;border-radius:10px 10px 0 0;min-height:44px;padding:0 16px;cursor:pointer;font:600 15px var(--sans);color:var(--soft)}
 .tabs button[aria-selected="true"]{color:var(--ink);background:var(--card);border-color:var(--line);border-bottom-color:var(--card)}
@@ -59,9 +58,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .m.jv{align-self:flex-start;background:var(--chip);border:1px solid var(--line);border-bottom-left-radius:4px}
 .m.sys{align-self:center;background:transparent;color:var(--soft);font-size:12.5px;text-align:center;padding:2px 6px}
 .m.typing{color:var(--soft)}
-.chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px}
-.chips button{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:7px 11px;font-size:13px;cursor:pointer;text-align:left;line-height:1.3}
-.chips button:hover{border-color:var(--cyan)}
 .ask{display:flex;gap:8px;padding:10px 12px;border-top:1px solid var(--line)}
 .ask input{flex:1;min-width:0;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 12px}
 .btn{font:600 14.5px var(--sans);min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 14px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px}
@@ -103,6 +99,10 @@ textarea.in{min-height:64px;resize:vertical}
 .tick.ok{border-color:var(--good);background:color-mix(in srgb,var(--good) 8%,transparent)}
 .tick input{width:20px;height:20px;margin:1px 0 0;flex:none;accent-color:var(--cyan)}
 .rule{font-size:12.5px;color:var(--soft);margin:8px 0 0}
+.themes{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.themes button{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--card);border-radius:999px;min-height:38px;padding:0 12px 0 6px;cursor:pointer;font:600 13px var(--sans)}
+.themes button i{width:22px;height:22px;border-radius:50%;display:block;border:2px solid #ffffff44}
+.themes button[aria-pressed="true"]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
 .sw{display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 6px}
 .sw span{display:flex;align-items:center;gap:6px;font:600 12px var(--sans);border:1px solid var(--line);border-radius:999px;padding:3px 9px 3px 4px;background:var(--card)}
 .sw i{width:16px;height:16px;border-radius:50%;display:block;border:1px solid #ffffff33}
@@ -112,7 +112,7 @@ textarea.in{min-height:64px;resize:vertical}
 /* ---- Library ---- */
 .lib{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px;align-items:start}
 .seg{display:flex;background:var(--chip);border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;margin:0 0 12px}
-.seg{flex-wrap:wrap}.seg button[data-v="ascammie"]{flex-basis:100%}.seg button{flex:1;border:0;background:transparent;border-radius:9px;min-height:38px;cursor:pointer;font:600 13px var(--sans);color:var(--soft);padding:0 6px}
+.seg{flex-wrap:wrap}.seg button{flex:1;border:0;background:transparent;border-radius:9px;min-height:38px;cursor:pointer;font:600 13px var(--sans);color:var(--soft);padding:0 6px}
 .seg button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 1px 3px #0003}
 .folders{list-style:none;margin:0;padding:0}
 .folders li{display:flex;align-items:center;gap:6px;border-radius:10px;min-height:42px;padding:0 6px 0 10px;cursor:pointer}
@@ -177,16 +177,14 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   .lib{grid-template-columns:minmax(0,1fr)}.about{grid-template-columns:minmax(0,1fr)}
   .top img{display:none}.tabs{padding:8px 10px 0}.tabs button{padding:0 11px;font-size:14px}.wrap{padding:0 10px 60px}.panel{padding:12px;border-radius:0 12px 12px 12px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dc .ft button{font-size:12px;padding:0 6px}
-  .demo{font-size:12.5px;padding:8px 12px}
   .sizes{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-right:-12px}.sizes button{flex:none}
   .stage{padding:34px 10px 12px}.stage .dims{top:9px;right:12px}.stage .tag{font-size:10.5px;left:8px;bottom:6px}
 }
 </style>
 </head>
 <body>
-<header class="top"><a class="home" href="../home/" aria-label="Back to the home screen">‹ Home</a><img src="kit/logo-fit-white.png" alt="Peak Pickleball"><span class="t">Design studio</span><span class="pill">Demo</span><span class="sp"></span><button type="button" id="look">Light</button></header>
+<header class="top"><a class="home" href="../home/" aria-label="Back to the home screen">‹ Home</a><img src="kit/logo-fit-white.png" alt="Peak Pickleball"><span class="t">Design studio</span><span class="sp"></span><button type="button" id="look">Light</button></header>
 <div id="app" hidden>
-  <div class="demo" role="note"><span class="dot" aria-hidden="true"></span><span><b>Demo for your review.</b> Made-up designs, stand-in pictures, a scripted J.A.R.V.I.S. Nothing is saved, sent or posted. Only you can open this page: Cammie and the team have no tile.</span></div>
   <div class="tabs" role="tablist" aria-label="Design studio">
     <button type="button" role="tab" id="t-create" aria-controls="p-create" aria-selected="true">Create</button>
     <button type="button" role="tab" id="t-lib" aria-controls="p-lib" aria-selected="false">Library</button>
@@ -196,16 +194,15 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     <section class="panel" id="p-create" role="tabpanel" aria-labelledby="t-create">
       <div class="create">
         <aside class="chat" aria-label="Chat with J.A.R.V.I.S.">
-          <div class="hd"><span class="jv" aria-hidden="true"><i></i></span><div><b>J.A.R.V.I.S.</b><small>Scripted for the demo</small></div></div>
+          <div class="hd"><span class="jv" aria-hidden="true"><i></i></span><div><b>J.A.R.V.I.S.</b><small id="jvsub">Edits this design</small></div></div>
           <div class="msgs" id="msgs" aria-live="polite"></div>
-          <div class="chips" id="chips"></div>
-          <form class="ask" id="ask"><input id="askin" autocomplete="off" placeholder="Ask for a post, story, flyer or slide" aria-label="Message J.A.R.V.I.S."><button class="btn go" type="submit">Send</button></form>
+          <form class="ask" id="ask"><input id="askin" autocomplete="off" placeholder="e.g. a square post for Friday’s glow night, use a glow photo" aria-label="Message J.A.R.V.I.S."><button class="btn go" type="submit">Send</button></form>
         </aside>
         <div class="stagebox">
           <div class="stagehd"><h1 id="dname">New design</h1><span class="soft" id="dsrc" style="color:var(--soft);font-size:13px"></span></div>
           <div class="sizes" id="sizes" role="group" aria-label="Size"></div>
           <div class="row2" id="customrow" hidden style="max-width:420px;margin:0 0 10px"><div><label class="f" for="cw">Width (px)</label><input class="in" id="cw" type="number" min="200" max="6000" value="1500"></div><div><label class="f" for="ch">Height (px)</label><input class="in" id="ch" type="number" min="200" max="6000" value="1000"></div></div>
-          <div class="stage" id="stage"><span class="dims" id="dims"></span><div class="art" id="art"></div><span class="tag" id="stag" hidden></span></div>
+          <div class="stage" id="stage"><span class="dims" id="dims"></span><div class="art" id="art"></div></div>
         </div>
         <div class="insp">
           <div class="card"><h3>Layout <span class="n">J.A.R.V.I.S. picks; you can change it</span></h3><div class="tpls" id="tpls"></div></div>
@@ -218,11 +215,13 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
           <div class="card"><h3>Photo <span class="n">Real photos only</span></h3>
             <div class="photo"><div class="th" id="pth"></div><div class="src" id="psrc"></div></div>
             <div class="row2"><button class="btn" type="button" id="up"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Upload</button><button class="btn" type="button" id="drive"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>From Peak Drive</button></div>
-            <input type="file" id="file" accept="image/*" hidden>
+            <button class="btn ghost" type="button" id="nophoto" style="width:100%;margin-top:8px" hidden>Take the photo off</button>
+            <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" hidden>
             <label class="tick" id="tick"><input type="checkbox" id="real"><span><b>Real photo, OK to use.</b> I took it or Peak owns it, and anyone in it agreed to be in Peak's posts.</span></label>
-            <p class="rule">J.A.R.V.I.S. never makes or edits pictures. It lays out your real photo and writes the words.</p>
+            <p class="rule">J.A.R.V.I.S. never makes or changes pictures. It lays out your real photo and writes the words. Uploads keep no location or camera data.</p>
           </div>
-          <div class="card"><h3>Brand kit <span class="n">Locked</span></h3>
+          <div class="card"><h3>Brand kit <span class="n">Kit colours only</span></h3>
+            <label class="f">Background</label><div class="themes" id="themes" role="group" aria-label="Background colour"></div>
             <div class="sw"><span><i style="background:#23C5E2"></i>Cyan #23C5E2</span><span><i style="background:#1F3D67"></i>Navy #1F3D67</span><span><i style="background:#231F20"></i>Black</span><span><i style="background:#F3F5F7"></i>Light gray</span></div>
             <div class="lock"><span aria-hidden="true">🔒</span><span>Logos from the Peak Pickleball Brand Kit, as supplied: never recolored, stretched or redrawn. Colors from the kit only.</span></div>
           </div>
@@ -231,7 +230,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
               <div class="row2"><select class="in" id="xfmt" aria-label="File type"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WEBP</option><option value="pdf">PDF</option><option value="svg">SVG</option></select><button class="btn go" type="button" id="xbtn"><svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Download</button></div>
               <button class="btn" type="button" id="save"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Save to library</button>
               <button class="btn" type="button" id="toposts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Send to Posts (as a draft)</button>
-              <div class="why" id="why" role="status"></div>
+              <div class="why" id="why" role="status"></div><div class="why" id="pwhy" style="color:var(--soft)"></div>
             </div>
           </div>
         </div>
@@ -240,12 +239,12 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     <section class="panel" id="p-lib" role="tabpanel" aria-labelledby="t-lib" hidden>
       <div class="lib">
         <aside>
-          <div class="seg" role="group" aria-label="Whose designs"><button type="button" data-v="cammie" aria-pressed="true">Cammie's</button><button type="button" data-v="mine" aria-pressed="false">Mine</button><button type="button" data-v="ascammie" aria-pressed="false">As Cammie sees it</button></div>
+          <div class="seg" id="seg" role="group" aria-label="Whose designs"><button type="button" data-v="mine" aria-pressed="true">Mine</button><button type="button" data-v="team" aria-pressed="false">Peak team’s</button></div>
           <ul class="folders" id="folders"></ul>
           <button class="btn ghost" type="button" id="newf" style="width:100%;margin-top:8px">+ New folder</button>
         </aside>
         <div>
-          <div class="libhd"><h2 id="libt">Cammie's designs</h2><button class="btn" type="button" id="newd">+ New design</button></div>
+          <div class="libhd"><h2 id="libt">Your designs</h2><button class="btn" type="button" id="newd">+ New design</button></div>
           <div id="libnote"></div>
           <div class="grid" id="grid"></div>
         </div>
@@ -253,35 +252,29 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     </section>
     <section class="panel" id="p-about" role="tabpanel" aria-labelledby="t-about" hidden>
       <div class="about">
-        <div class="card"><h3>What Cammie would do</h3><ol>
-          <li>Tell J.A.R.V.I.S. what she needs: "a square post for Friday's Glow Ball night, use the glow photo from Event photos".</li>
-          <li>Add the photo: upload it from her phone or computer, or name it from the Peak Drive and J.A.R.V.I.S. fetches it.</li>
-          <li>J.A.R.V.I.S. lays it out in Peak's colors and logo and writes the words. She changes any word, layout or size.</li>
-          <li>Ticks "Real photo, OK to use", then downloads it in any size, saves it to her library, or sends it to Posts as a draft.</li></ol></div>
+        <div class="card"><h3>How to use it</h3><ol>
+          <li>Tell J.A.R.V.I.S. what you need: “a square post for Friday’s glow night, use a glow photo”, “make it a Story”, “shorter headline”, “black background”.</li>
+          <li>Add the photo: Upload (phone or computer), or From Peak Drive (search by name or folder), or ask J.A.R.V.I.S. for one by name.</li>
+          <li>Change any word, layout, size or background yourself. Tick “Real photo, OK to use”.</li>
+          <li>Download it (PNG, JPG, WEBP, PDF, SVG), Save to library, or Send to Posts as a draft.</li></ol></div>
         <div class="card"><h3>Rules built in</h3><ul>
-          <li><b>Real photos only.</b> AI does the layout and the words, never the picture. No AI images, no photo editing (Facebook labels AI pictures).</li>
-          <li><b>Brand kit locked.</b> Cyan #23C5E2 and Navy #1F3D67 from the kit; the logo files as supplied, never recolored or stretched.</li>
-          <li><b>Who sees what.</b> You see everything Cammie makes. Cammie never sees your designs.</li>
-          <li><b>Send to Posts makes a draft, never a post.</b> The draft still needs an approver's tap in Peak Posts. Peak Posts is held in DEMO: nothing publishes.</li>
-          <li><b>Hidden until you review.</b> Only your sign-in opens this page. Nobody else has the tile.</li></ul></div>
-        <div class="card wide"><h3>What is real in this demo, and what is pretend</h3>
-          <table class="tb"><thead><tr><th>Part</th><th></th><th>In the demo</th></tr></thead><tbody>
-          <tr><td>Layouts, brand colors, logos</td><td><span class="st real">Real</span></td><td>Drawn live from the Peak Brand Kit's logo files and colors.</td></tr>
-          <tr><td>Sizes and downloads</td><td><span class="st real">Real</span></td><td>PNG, JPG, WEBP, PDF and SVG are made in your browser, in every size listed. Nothing leaves your device.</td></tr>
-          <tr><td>Upload a photo</td><td><span class="st real">Real, local</span></td><td>Your photo goes into the design on this screen only. It is not uploaded anywhere.</td></tr>
-          <tr><td>J.A.R.V.I.S. chat</td><td><span class="st sim">Scripted</span></td><td>Follows the sample requests. The full build would read any request.</td></tr>
-          <tr><td>Photos from Peak Drive</td><td><span class="st sim">Pretend</span></td><td>Folder names and drawn stand-in pictures. Nothing is read from the Drive.</td></tr>
-          <tr><td>Library, folders, rename, move, delete</td><td><span class="st sim">Pretend</span></td><td>Made-up designs. Changes last until you reload the page.</td></tr>
-          <tr><td>Send to Posts</td><td><span class="st sim">Pretend</span></td><td>Shows what the draft would look like. No draft is created.</td></tr>
+          <li><b>Real photos only.</b> J.A.R.V.I.S. does the layout and the words, never the picture: asks to make or change a picture are turned down before any AI is called.</li>
+          <li><b>Brand kit.</b> Backgrounds in Peak Navy, Black or Dark Gray, Cyan accents; the logo files as supplied, never recolored or stretched.</li>
+          <li><b>Who sees what.</b> Only you have this page. Your designs are yours; if Cammie gets it later, you see hers and she never sees yours.</li>
+          <li><b>Send to Posts makes a draft, never a post.</b> Unscheduled, waiting for an approver in Peak Posts. Peak Posts is held: nothing publishes from it.</li></ul></div>
+        <div class="card wide"><h3>What’s real</h3>
+          <table class="tb"><thead><tr><th>Part</th><th></th><th>How</th></tr></thead><tbody>
+          <tr><td>Library, folders, rename, move, delete</td><td><span class="st real">Real</span></td><td>Kept on the Peak server (peak-desk-data/design/, in the nightly server backup) with each design’s recipe, so it opens again ready to change, and a small picture of it. Delete goes to a 30-day bin.</td></tr>
+          <tr><td>Upload a photo</td><td><span class="st real">Real</span></td><td>JPG, PNG or WEBP up to 15 MB. Made smaller on your device, then drawn again on the server, so no location (GPS) or camera data is kept.</td></tr>
+          <tr><td>Photos from Peak Drive</td><td><span class="st real">Read only</span></td><td>The cloud computer copies the pictures in “Peak Brand &amp; Marketing Library” to the server on a timer (smaller copies; videos and HEIC files left out). Nothing here can write to, move or delete anything in Peak’s Drive.</td></tr>
+          <tr><td>J.A.R.V.I.S. chat</td><td><span class="st real">Real</span></td><td>Claude Haiku 5.5 on the J.A.R.V.I.S. key, counted in the monthly API spend as “design” (about a tenth of a cent a message). Changes layout, size, background, words, or picks a Drive photo.</td></tr>
+          <tr><td>Sizes and downloads</td><td><span class="st real">Real</span></td><td>Made in your browser, in every size listed.</td></tr>
+          <tr><td>Send to Posts</td><td><span class="st real">Draft only</span></td><td>Instagram post, Instagram portrait and Facebook post sizes. A draft in Peak Posts with the picture and caption, no date, made through Posts’ drafter sign-in (it can never approve).</td></tr>
           </tbody></table></div>
-        <div class="card wide"><h3>What you'd decide before a full build</h3><ol id="decide">
-          <li>Go or no go, and when Cammie gets the tile (it stays hidden until you say).</li>
-          <li>Real J.A.R.V.I.S. in the chat: it would run on Peak's staff API key, the same as the other Peak apps (a small cost per design).</li>
-          <li>Peak Drive photos: read only from "Peak Brand &amp; Marketing Library", or a new "Photos for posts" folder Cammie fills.</li>
-          <li>Send to Posts: does a draft go to Cammie's approver or yours? Posts stays in DEMO until you open it.</li>
-          <li>Can Cammie edit your designs if you share one? (Now: never sees them.) Can Tyler see Cammie's?</li>
-          <li>Which sizes and layouts to keep, and whether print flyers need bleed marks for a print shop.</li>
-          <li>Where designs are kept: the Peak app's server (backed up nightly) or Peak's Drive.</li></ol></div>
+        <div class="card wide" id="teamsw" hidden><h3>Cammie’s access <span class="n">Your switch</span></h3>
+          <p style="margin:0 0 10px" id="teamst"></p>
+          <p class="rule" style="margin:0 0 10px">On would give Cammie the tile and her own library: layouts, uploads, Peak Drive photos and downloads. The chat and Send to Posts stay yours until you decide. Nobody else is ever on it.</p>
+          <button class="btn" type="button" id="teambtn">Turn on for Cammie</button></div>
       </div>
     </section>
   </div>
@@ -309,17 +302,10 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     'custom': { n: 'Custom', d: 'Any size', w: 1500, h: 1000 }
   };
   var TPLS = [['event', 'Event'], ['split', 'Split'], ['statement', 'Statement'], ['flyer', 'Flyer'], ['slide', 'Slide']];
-  /* ---- stand-in pictures: drawn here, never a photo of anyone, never AI. The full build uses real photos only ---- */
-  var SI = {
-    s1: { n: 'Indoor courts', f: 'courts-wide-01.jpg', svg: '<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2533"/><stop offset="1" stop-color="#4b5d74"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f6da3"/><stop offset="1" stop-color="#0f3f66"/></linearGradient><radialGradient id="c"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient><radialGradient id="v" cx=".5" cy=".45" r=".75"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></radialGradient></defs><rect width="1600" height="1200" fill="url(#a)"/><g fill="url(#c)"><ellipse cx="260" cy="90" rx="150" ry="34"/><ellipse cx="800" cy="70" rx="150" ry="34"/><ellipse cx="1340" cy="90" rx="150" ry="34"/><ellipse cx="480" cy="230" rx="110" ry="24"/><ellipse cx="1120" cy="230" rx="110" ry="24"/></g><rect y="560" width="1600" height="640" fill="url(#b)"/><path d="M0 560h1600v40H0z" fill="#0c2f4d" opacity=".6"/><g fill="none" stroke="#e8f1f7" stroke-width="9"><path d="M250 1200L600 600h400l350 600z"/><path d="M800 600v600" stroke-width="7"/><path d="M455 850h690M520 740h560"/></g><path d="M0 640L1600 640L1600 700L0 700z" fill="#0b1520" opacity=".35"/><g stroke="#cfd8e2" stroke-width="3" opacity=".7"><path d="M340 640h920M340 700h920"/></g><g stroke="#cfd8e2" stroke-width="1.5" opacity=".35">' + (function () { var s = ''; for (var x = 350; x < 1260; x += 22) s += '<path d="M' + x + ' 640v60"/>'; return s; })() + '</g><path d="M330 600v110M1270 600v110" stroke="#0a1018" stroke-width="12"/><circle cx="1040" cy="1010" r="34" fill="#e7f24a"/><g fill="#b9c31d"><circle cx="1030" cy="1000" r="5"/><circle cx="1052" cy="1014" r="5"/><circle cx="1036" cy="1024" r="5"/></g><ellipse cx="1046" cy="1050" rx="40" ry="8" fill="#000" opacity=".3"/><rect width="1600" height="1200" fill="url(#v)"/>' },
-    s2: { n: 'Glow night', f: 'glow-night-03.jpg', svg: '<defs><radialGradient id="a" cx=".5" cy=".55" r=".8"><stop offset="0" stop-color="#2a1d5e"/><stop offset="1" stop-color="#07081a"/></radialGradient><filter id="g" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="18"/></filter><filter id="h" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="5"/></filter></defs><rect width="1600" height="1200" fill="url(#a)"/><g fill="none" stroke-linecap="round"><path d="M-50 900C300 700 600 980 900 760S1400 520 1700 640" stroke="#23C5E2" stroke-width="40" filter="url(#g)" opacity=".85"/><path d="M-50 900C300 700 600 980 900 760S1400 520 1700 640" stroke="#bff6ff" stroke-width="8" filter="url(#h)"/><path d="M-80 420C260 560 560 300 860 430S1350 300 1700 380" stroke="#ff3fb4" stroke-width="34" filter="url(#g)" opacity=".75"/><path d="M-80 420C260 560 560 300 860 430S1350 300 1700 380" stroke="#ffc4ea" stroke-width="7" filter="url(#h)"/></g><g filter="url(#g)"><circle cx="1180" cy="300" r="70" fill="#c6ff3d"/><circle cx="420" cy="760" r="60" fill="#c6ff3d"/><circle cx="980" cy="980" r="46" fill="#23C5E2"/></g><circle cx="1180" cy="300" r="40" fill="#efffc0"/><circle cx="420" cy="760" r="34" fill="#efffc0"/><circle cx="980" cy="980" r="26" fill="#d9fbff"/><g fill="#fff" opacity=".5"><circle cx="200" cy="200" r="3"/><circle cx="700" cy="140" r="2"/><circle cx="1400" cy="900" r="3"/><circle cx="1500" cy="160" r="2"/><circle cx="560" cy="1060" r="2"/></g>' },
-    s3: { n: 'Court from above', f: 'court-overhead-02.jpg', svg: '<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2f7d5b"/><stop offset="1" stop-color="#1d5a40"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a86c4"/><stop offset="1" stop-color="#1b5f94"/></linearGradient></defs><rect width="1600" height="1200" fill="url(#a)"/><g transform="rotate(-8 800 600)"><rect x="330" y="160" width="940" height="880" fill="url(#b)"/><g fill="none" stroke="#f4f8fb" stroke-width="10"><rect x="330" y="160" width="940" height="880"/><path d="M330 600h940"/><path d="M330 470h940M330 730h940"/><path d="M800 160v310M800 730v310"/></g><path d="M300 600h1000" stroke="#0d1a24" stroke-width="16"/><circle cx="640" cy="350" r="18" fill="#e7f24a"/></g><g fill="#000" opacity=".18"><ellipse cx="520" cy="860" rx="60" ry="26"/><ellipse cx="1060" cy="330" rx="60" ry="26"/></g>' },
-    s4: { n: 'Net close-up', f: 'net-detail-07.jpg', svg: '<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0e2238"/><stop offset="1" stop-color="#244d74"/></linearGradient><filter id="g"><feGaussianBlur stdDeviation="22"/></filter><pattern id="p" width="46" height="46" patternUnits="userSpaceOnUse" patternTransform="rotate(8)"><path d="M0 0h46M0 0v46" stroke="#d7e3ee" stroke-width="3" opacity=".55"/></pattern></defs><rect width="1600" height="1200" fill="url(#a)"/><g filter="url(#g)" opacity=".7"><circle cx="260" cy="260" r="90" fill="#23C5E2"/><circle cx="1300" cy="220" r="120" fill="#ffd36e"/><circle cx="1150" cy="900" r="100" fill="#23C5E2"/><circle cx="380" cy="980" r="80" fill="#fff"/></g><rect x="-40" y="380" width="1700" height="620" fill="url(#p)" transform="rotate(-6 800 600)"/><rect x="-40" y="350" width="1700" height="48" fill="#f2f5f8" transform="rotate(-6 800 600)"/><circle cx="1010" cy="300" r="58" fill="#e7f24a"/><g fill="#a9b316"><circle cx="995" cy="285" r="8"/><circle cx="1030" cy="300" r="8"/><circle cx="1002" cy="322" r="8"/></g>' },
-    s5: { n: 'Paddles and balls', f: 'paddles-flatlay-04.jpg', svg: '<defs><linearGradient id="a" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c79a6b"/><stop offset="1" stop-color="#8f6640"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b5d96"/><stop offset="1" stop-color="#1F3D67"/></linearGradient><linearGradient id="c" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5fe0f3"/><stop offset="1" stop-color="#1ba6c0"/></linearGradient></defs><rect width="1600" height="1200" fill="url(#a)"/><g stroke="#7a5534" stroke-width="3" opacity=".35">' + (function () { var s = ''; for (var y = 40; y < 1200; y += 70) s += '<path d="M0 ' + y + 'C400 ' + (y + 20) + ' 1200 ' + (y - 20) + ' 1600 ' + y + '"/>'; return s; })() + '</g><g transform="rotate(-24 560 560)"><rect x="380" y="260" width="380" height="520" rx="150" fill="#000" opacity=".25" transform="translate(18 22)"/><rect x="380" y="260" width="380" height="520" rx="150" fill="url(#b)"/><rect x="530" y="760" width="80" height="260" rx="22" fill="#1a1a1a"/></g><g transform="rotate(18 1080 600)"><rect x="900" y="200" width="380" height="520" rx="150" fill="#000" opacity=".25" transform="translate(18 22)"/><rect x="900" y="200" width="380" height="520" rx="150" fill="url(#c)"/><rect x="1050" y="700" width="80" height="260" rx="22" fill="#1a1a1a"/></g><g><circle cx="760" cy="950" r="62" fill="#e7f24a"/><circle cx="1300" cy="980" r="62" fill="#e7f24a"/><circle cx="300" cy="900" r="62" fill="#e7f24a"/></g><g fill="#a9b316"><circle cx="745" cy="935" r="9"/><circle cx="782" cy="955" r="9"/><circle cx="752" cy="975" r="9"/><circle cx="1285" cy="965" r="9"/><circle cx="1320" cy="985" r="9"/><circle cx="290" cy="885" r="9"/><circle cx="318" cy="910" r="9"/></g>' },
-    s6: { n: 'Courts at sunset', f: 'outdoor-sunset-01.jpg', svg: '<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a6b"/><stop offset=".5" stop-color="#e0716a"/><stop offset="1" stop-color="#ffc677"/></linearGradient><linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c6f9e"/><stop offset="1" stop-color="#173e5e"/></linearGradient></defs><rect width="1600" height="760" fill="url(#a)"/><circle cx="1150" cy="600" r="110" fill="#ffe2a3" opacity=".9"/><path d="M0 700L180 520 300 610 470 410 640 600 760 500 920 640 1080 470 1260 620 1400 540 1600 680V760H0z" fill="#2a2450"/><path d="M0 740L240 620 420 700 600 600 820 720 1000 640 1200 730 1420 650 1600 720V780H0z" fill="#1d1b3a"/><rect y="760" width="1600" height="440" fill="url(#b)"/><g fill="none" stroke="#e8f1f7" stroke-width="8" opacity=".9"><path d="M200 1200L560 790h480l360 410z"/><path d="M800 790v410"/></g><g stroke="#11152a" stroke-width="5">' + (function () { var s = ''; for (var x = 20; x < 1600; x += 120) s += '<path d="M' + x + ' 560v220"/>'; return s; })() + '<path d="M0 580h1600" stroke-width="4"/></g><g stroke="#11152a" stroke-width="1.5" opacity=".5">' + (function () { var s = ''; for (var x = 0; x < 1600; x += 24) s += '<path d="M' + x + ' 580l24 200M' + (x + 24) + ' 580l-24 200"/>'; return s; })() + '</g>' }
-  };
-  var siCache = {};
-  function standin(id) { if (!siCache[id]) siCache[id] = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1200" width="1600" height="1200">' + SI[id].svg + '</svg>'); return siCache[id]; }
+  /* ---- backgrounds: the brand kit's own colours only (Peak Navy, Black, Dark Gray); Peak Cyan is always the accent ---- */
+  var THEMES = { navy: { n: 'Navy', bg: '#1F3D67', deep: '#142a49' }, black: { n: 'Black', bg: '#231F20', deep: '#141213' }, gray: { n: 'Dark gray', bg: '#5D6670', deep: '#3f464d' } };
+  /* ---- photos: real ones only, kept on the Peak server (an upload, or the read-only copy of Peak's Drive) ---- */
+  function photoUrl(p, big) { if (!p || !p.ref) return ''; return API + '?action=dsimg&k=' + (p.kind === 'upload' ? 'u' : big === false ? 'dt' : 'd') + '&f=' + encodeURIComponent(p.ref); }
   /* ---- the logos (the Brand Kit's files, as supplied): URLs on screen, data URIs inside a download ---- */
   var LOGO = { fitW: { u: 'kit/logo-fit-white.png', r: 1200 / 113 }, fitB: { u: 'kit/logo-fit-black.png', r: 1200 / 116 }, swishW: { u: 'kit/swish-white.png', r: 500 / 249 }, sloganW: { u: 'kit/slogan-white.png', r: 1000 / 336 } };
   /* ---- text layout: a rough width per character, wrapped and shrunk to fit ---- */
@@ -335,14 +321,14 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   /* one design at one size, as an SVG (opts.embed: data URIs and the fonts, for a download) */
   function render(d, S, opts) {
     opts = opts || {}; var W = S.w, H = S.h, m = Math.min(W, H), u = 'p' + (++uidN), land = W / H >= 1.25, tall = H / W >= 1.6;
-    var t = d.txt || {}, photo = d.photoUrl || (d.photo ? standin(d.photo) : ''), pad = Math.round(m * 0.075);
+    var t = d.txt || {}, photo = opts.photoData || photoUrl(d.photo), pad = Math.round(m * 0.075), TH = THEMES[d.theme] || THEMES.navy, NV = TH.bg, DP = TH.deep;
     var lg = function (k) { return opts.embed && opts.logos ? opts.logos[k] : LOGO[k].u; };
     var logo = function (k, x, y, w) { var h = w / LOGO[k].r; return '<image href="' + lg(k) + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet"/>'; };
     var defs = '', body = '';
     var pic = function (x, y, w, h, clip) {
       if (!photo) { var ic = Math.min(w, h) * 0.12; return '<g' + (clip ? ' clip-path="url(#' + clip + ')"' : '') + '><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#2a4a77"/><g transform="translate(' + (x + w / 2 - ic / 2) + ' ' + (y + h / 2 - ic * 0.9) + ')" fill="none" stroke="#9fb6d4" stroke-width="' + (ic / 14) + '"><rect width="' + ic + '" height="' + (ic * 0.72) + '" rx="' + (ic * 0.1) + '" y="' + (ic * 0.12) + '"/><circle cx="' + (ic / 2) + '" cy="' + (ic * 0.48) + '" r="' + (ic * 0.2) + '"/></g>' + txt(x + w / 2, y + h / 2 + ic * 0.55, ['Add a real photo'], Math.max(12, ic * 0.32), 1, BODY + ' font-weight="600" fill="#cfe0f2" text-anchor="middle"') + '</g>'; }
       /* cover the box by hand (an SVG drawn into a download ignores preserveAspectRatio on a nested SVG picture) and clip to it */
-      var ar = d.photoUrl ? (d.photoAR || 1.5) : 4 / 3, iw = w, ih = w / ar; if (ih < h) { ih = h; iw = h * ar; }
+      var ar = d.photo && d.photo.w && d.photo.h ? d.photo.w / d.photo.h : 1.5, iw = w, ih = w / ar; if (ih < h) { ih = h; iw = h * ar; }
       if (!clip) { clip = u + 'r' + (++uidN); defs += '<clipPath id="' + clip + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/></clipPath>'; }
       return '<image href="' + photo + '" x="' + (x + (w - iw) / 2).toFixed(1) + '" y="' + (y + (h - ih) / 2).toFixed(1) + '" width="' + iw.toFixed(1) + '" height="' + ih.toFixed(1) + '" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + clip + ')"/>';
     };
@@ -350,7 +336,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     var tpl = d.tpl;
     if (tpl === 'slide' && !land) tpl = 'split';
     if (tpl === 'event' && !land) {
-      defs += '<linearGradient id="' + u + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + B.navy + '" stop-opacity=".55"/><stop offset=".22" stop-color="' + B.navy + '" stop-opacity="0"/><stop offset=".45" stop-color="' + B.navy + '" stop-opacity=".1"/><stop offset=".72" stop-color="' + B.navy + '" stop-opacity=".88"/><stop offset="1" stop-color="' + B.deep + '" stop-opacity=".98"/></linearGradient>';
+      defs += '<linearGradient id="' + u + 'g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + NV + '" stop-opacity=".55"/><stop offset=".22" stop-color="' + NV + '" stop-opacity="0"/><stop offset=".45" stop-color="' + NV + '" stop-opacity=".1"/><stop offset=".72" stop-color="' + NV + '" stop-opacity=".88"/><stop offset="1" stop-color="' + DP + '" stop-opacity=".98"/></linearGradient>';
       body += pic(0, 0, W, H) + '<rect width="' + W + '" height="' + H + '" fill="url(#' + u + 'g)"/>';
       body += logo('fitW', pad, pad, W * (tall ? 0.5 : 0.42));
       var tw = W - pad * 2, ds = m * 0.034, y = H - pad - (tall ? H * 0.06 : 0);
@@ -361,7 +347,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     } else if (tpl === 'event' || tpl === 'slide') {
       var sp = W * (tpl === 'slide' ? 0.47 : 0.5);
       defs += '<clipPath id="' + u + 'c"><path d="M' + (sp - H * 0.12) + ' 0H' + W + 'V' + H + 'H' + (sp + H * 0.06) + 'Z"/></clipPath>';
-      body += '<rect width="' + W + '" height="' + H + '" fill="' + B.navy + '"/>' + pic(0, 0, W, H, u + 'c');
+      body += '<rect width="' + W + '" height="' + H + '" fill="' + NV + '"/>' + pic(0, 0, W, H, u + 'c');
       body += '<path d="M' + (sp - H * 0.12) + ' 0h' + (H * 0.035) + 'L' + (sp + H * 0.095) + ' ' + H + 'h-' + (H * 0.035) + 'Z" fill="' + B.cyan + '"/>';
       var lp = H * 0.1, tw2 = sp - lp - H * 0.2; body += logo('fitW', lp, lp * 0.9, Math.min(tw2 * 0.8, W * 0.26));
       var hd2 = fit(t.head, tw2, H * 0.15, KH, 3, H * 0.07), sb2 = fit(t.sub, tw2, H * 0.048, KB, 3, H * 0.034), ks = H * 0.036;
@@ -371,7 +357,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       body += txt(lp, y2 + sb2.s, sb2.L, sb2.s, 1.3, BODY + ' font-weight="500" fill="#dbe6f2"'); y2 += sb2.h * 1.3 + H * 0.035;
       if (t.details) { var dl2 = String(t.details).split('\n')[0], ds2 = H * 0.034, ph2 = ds2 * 2.3, pw2 = Math.min(tw2, dl2.length * ds2 * 0.56 + ds2 * 2.2); body += '<rect x="' + lp + '" y="' + y2 + '" width="' + pw2 + '" height="' + ph2 + '" rx="' + (ph2 / 2) + '" fill="' + B.cyan + '"/>' + txt(lp + ds2 * 1.1, y2 + ph2 * 0.64, [dl2], ds2, 1, BODY + ' font-weight="700" fill="' + B.navy + '"'); }
     } else if (tpl === 'split') {
-      body += '<rect width="' + W + '" height="' + H + '" fill="' + B.navy + '"/>';
+      body += '<rect width="' + W + '" height="' + H + '" fill="' + NV + '"/>';
       if (land) {
         var sx = W * 0.5; defs += '<clipPath id="' + u + 'c"><path d="M0 0H' + (sx + H * 0.08) + 'L' + sx + ' ' + H + 'H0Z"/></clipPath>';
         body += pic(0, 0, sx + H * 0.08, H, u + 'c') + '<path d="M' + (sx + H * 0.08) + ' 0h' + (H * 0.03) + 'L' + (sx + H * 0.03) + ' ' + H + 'h-' + (H * 0.03) + 'Z" fill="' + B.cyan + '"/>';
@@ -391,8 +377,8 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
         var lw = W * 0.38, ly = H - pad - lw / LOGO.fitW.r; body += logo('fitW', pad, ly, lw);
       }
     } else if (tpl === 'statement') {
-      body += '<rect width="' + W + '" height="' + H + '" fill="' + B.navy + '"/>';
-      body += '<path d="M' + (W * 0.62) + ' ' + H + 'L' + W + ' ' + (H - m * 0.55) + 'V' + H + 'Z" fill="' + B.cyan + '"/><path d="M' + (W * 0.44) + ' ' + H + 'L' + W + ' ' + (H - m * 0.8) + 'v' + (m * 0.05) + 'L' + (W * 0.44 + m * 0.07) + ' ' + H + 'Z" fill="' + B.deep + '"/>';
+      body += '<rect width="' + W + '" height="' + H + '" fill="' + NV + '"/>';
+      body += '<path d="M' + (W * 0.62) + ' ' + H + 'L' + W + ' ' + (H - m * 0.55) + 'V' + H + 'Z" fill="' + B.cyan + '"/><path d="M' + (W * 0.44) + ' ' + H + 'L' + W + ' ' + (H - m * 0.8) + 'v' + (m * 0.05) + 'L' + (W * 0.44 + m * 0.07) + ' ' + H + 'Z" fill="' + DP + '"/>';
       var r = m * (land ? 0.2 : 0.17), cx = W - pad - r, cy = pad + r;
       if (photo) { defs += '<clipPath id="' + u + 'c"><circle cx="' + cx + '" cy="' + cy + '" r="' + r + '"/></clipPath>'; body += '<circle cx="' + cx + '" cy="' + cy + '" r="' + (r + m * 0.012) + '" fill="' + B.cyan + '"/>' + pic(cx - r, cy - r, r * 2, r * 2, u + 'c'); }
       /* bottom up: the logo, then the line under, the headline and the small line above it */
@@ -412,14 +398,14 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
         var sb6 = fit(t.sub, tw6, H * 0.04, KB, 3, H * 0.028); body += txt(x6, y6 + sb6.s, sb6.L, sb6.s, 1.35, BODY + ' fill="' + B.dgray + '"'); y6 += sb6.h * 1.35 + H * 0.05;
         String(t.details || '').split('\n').filter(Boolean).slice(0, 4).forEach(function (l) { var s6 = H * 0.034; body += '<rect x="' + x6 + '" y="' + (y6 - s6 * 0.78) + '" width="' + (s6 * 0.6) + '" height="' + (s6 * 0.6) + '" fill="' + B.cyan + '"/>' + txt(x6 + s6 * 1.2, y6, [l], s6, 1, BODY + ' font-weight="600" fill="' + B.black + '"'); y6 += s6 * 1.9; });
       } else {
-        var bh = H * 0.085, ph7 = H * 0.3; body += '<rect width="' + W + '" height="' + bh + '" fill="' + B.navy + '"/>' + logo('fitW', (W - W * 0.5) / 2, (bh - W * 0.5 / LOGO.fitW.r) / 2, W * 0.5);
+        var bh = H * 0.085, ph7 = H * 0.3; body += '<rect width="' + W + '" height="' + bh + '" fill="' + NV + '"/>' + logo('fitW', (W - W * 0.5) / 2, (bh - W * 0.5 / LOGO.fitW.r) / 2, W * 0.5);
         body += pic(0, bh, W, ph7) + '<rect y="' + (bh + ph7) + '" width="' + W + '" height="' + (m * 0.014) + '" fill="' + B.cyan + '"/>';
         var x7 = W * 0.09, tw7 = W - x7 * 2, y7 = bh + ph7 + H * 0.07, ks7 = W * 0.026;
         body += '<rect x="' + x7 + '" y="' + (y7 - ks7 * 0.85) + '" width="' + (W * 0.05) + '" height="' + (ks7 * 0.18) + '" fill="' + B.cyan + '"/>' + kick(x7 + W * 0.07, y7, ks7, B.navy); y7 += ks7 * 0.9;
         var hd7 = fit(t.head, tw7, W * 0.088, KH, 3, W * 0.05); body += txt(x7, y7 + hd7.s * 0.95, hd7.L, hd7.s, 1.02, HEAD + ' fill="' + B.navy + '"'); y7 += hd7.h * 1.02 + hd7.s * 0.4;
         var sb7 = fit(t.sub, tw7, W * 0.035, KB, 3, W * 0.026); body += txt(x7, y7 + sb7.s, sb7.L, sb7.s, 1.35, BODY + ' fill="' + B.dgray + '"'); y7 += sb7.h * 1.35 + H * 0.04;
         String(t.details || '').split('\n').filter(Boolean).slice(0, 4).forEach(function (l) { var s7 = W * 0.03; body += '<rect x="' + x7 + '" y="' + (y7 - s7 * 0.78) + '" width="' + (s7 * 0.6) + '" height="' + (s7 * 0.6) + '" fill="' + B.cyan + '"/>' + txt(x7 + s7 * 1.25, y7, [l], s7, 1, BODY + ' font-weight="600" fill="' + B.black + '"'); y7 += s7 * 1.85; });
-        var fh = H * 0.11; body += '<rect y="' + (H - fh) + '" width="' + W + '" height="' + fh + '" fill="' + B.navy + '"/>';
+        var fh = H * 0.11; body += '<rect y="' + (H - fh) + '" width="' + W + '" height="' + fh + '" fill="' + NV + '"/>';
         var sw = W * 0.42; body += logo('sloganW', x7, H - fh + (fh - sw / LOGO.sloganW.r) / 2, sw);
         var q = fh * 0.74, qx = W - x7 - q, qy = H - fh + (fh - q) / 2; body += '<rect x="' + qx + '" y="' + qy + '" width="' + q + '" height="' + q + '" rx="' + (q * 0.06) + '" fill="#fff"/>' + txt(qx + q / 2, qy + q * 0.46, ['QR code'], q * 0.13, 1, BODY + ' font-weight="700" fill="' + B.navy + '" text-anchor="middle"') + txt(qx + q / 2, qy + q * 0.64, ['from QR maker'], q * 0.09, 1, BODY + ' fill="' + B.dgray + '" text-anchor="middle"');
       }
@@ -427,119 +413,186 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     var fonts = opts.fonts ? '<style>@font-face{font-family:"Golos Text";font-weight:400 900;src:url(' + opts.fonts.golos + ') format("woff2")}@font-face{font-family:"Inter";font-weight:400 700;src:url(' + opts.fonts.inter + ') format("woff2")}</style>' : '';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '"' + (opts.embed ? ' width="' + W + '" height="' + H + '"' : '') + ' role="img" aria-label="' + esc((d.name || 'Design') + ', ' + (t.head || '')) + '">' + fonts + (defs ? '<defs>' + defs + '</defs>' : '') + body + '</svg>';
   }
-  function sizeOf(k) { var S = SIZES[k] || SIZES['ig-square']; if (k === 'custom') { var w = Math.max(200, Math.min(6000, +$('cw').value || 1500)), h = Math.max(200, Math.min(6000, +$('ch').value || 1000)); return { n: 'Custom', d: w + ' × ' + h, w: w, h: h }; } return S; }
+  function sizeOf(k, d) { var S = SIZES[k] || SIZES['ig-square']; if (k === 'custom') { d = d || cur || {}; var w = Math.max(200, Math.min(6000, +d.cw || 1500)), h = Math.max(200, Math.min(6000, +d.ch || 1000)); return { n: 'Custom', d: w + ' × ' + h, w: w, h: h }; } return S; }
   /* ---- state ---- */
-  var D = null, view = 'cammie', folder = 'all', cur = null;
-  var blank = function () { return { id: null, owner: 'Matthew', folder: '', name: 'New design', tpl: 'event', size: 'ig-square', txt: { kicker: '', head: 'Your headline here', sub: 'Tell J.A.R.V.I.S. what you need, or type the words here', details: '' }, photo: '', photoUrl: '', photoFrom: '', real: false }; };
+  var D = null, view = 'mine', folder = 'all', cur = null, dirty = false, hist = [];
+  var blank = function () { return { id: null, owner: D ? D.me : '', folder: '', name: 'New design', tpl: 'event', size: 'ig-square', theme: 'navy', cw: 1500, ch: 1000, txt: { kicker: '', head: 'Your headline here', sub: 'Tell J.A.R.V.I.S. what you need, or type the words here', details: '' }, photo: null, real: false }; };
   var clone = function (x) { return JSON.parse(JSON.stringify(x)); };
-  function toast(m) { var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3200); }
-  function call(action) {
-    return fetch(API + '?action=' + action, { credentials: 'same-origin' }).then(function (r) { if (r.status === 401) { location.replace('../?to=home'); return null; } return r.json().then(function (j) { j._status = r.status; return j; }); });
+  function toast(m, undo) {
+    var t = $('toast'); t.textContent = m; t.hidden = false; clearTimeout(toast.t);
+    if (undo) { var b = el('button', 'btn ghost', 'Undo'); b.type = 'button'; b.style.cssText = 'min-height:32px;margin-left:10px;color:#fff;border-color:#ffffff55'; b.addEventListener('click', function () { t.hidden = true; undo(); }); t.appendChild(b); }
+    toast.t = setTimeout(function () { t.hidden = true; }, undo ? 8000 : 3600);
   }
+  function call(action, body, q) {
+    var o = { credentials: 'same-origin' };
+    if (body) { o.method = 'POST'; o.headers = { 'Content-Type': 'application/json', 'X-Desk': '1' }; o.body = JSON.stringify(body); }
+    return fetch(API + '?action=' + action + (q || ''), o).then(function (r) { if (r.status === 401) { location.replace('../?to=home'); return new Promise(function () {}); } return r.json().catch(function () { return { ok: false, error: 'The server didn’t answer properly.' }; }).then(function (j) { j._status = r.status; return j; }); });
+  }
+  function mustOk(j) { if (!j.ok) throw new Error(j.error || 'That didn’t work.'); return j; }
+  function changed() { dirty = true; drawStage(); }
   /* ---- Create ---- */
   function photoLabel(d) {
-    if (d.photoUrl) return ['Your upload', 'Stays on this screen in the demo'];
-    if (!d.photo) return ['No photo yet', 'Upload one, or name one from the Peak Drive'];
-    var p = SI[d.photo]; return [p.n + ' (stand-in)', d.photoFrom === 'upload' ? 'Uploaded by Cammie (demo stand-in)' : 'Peak Drive: ' + p.f + ' (demo stand-in)'];
+    var p = d.photo; if (!p) return ['No photo yet', 'Upload one, or pick one from the Peak Drive'];
+    if (p.kind === 'upload') return [p.name || 'Your upload', 'Uploaded; kept on the Peak server (no location or camera data)'];
+    return [p.name || 'Drive photo', 'Peak Drive' + (p.folder ? ': ' + p.folder.replace(/\//g, ' › ') : '') + ' (read only)'];
   }
   function drawStage() {
-    var S = sizeOf(cur.size), art = $('art'), st = $('stage');
+    var S = sizeOf(cur.size, cur), art = $('art'), st = $('stage');
     art.innerHTML = render(cur, S);
     var bw = st.clientWidth - 44, bh = st.clientHeight - 60, small = window.innerWidth <= 760;
     if (small) { art.style.width = '100%'; art.style.height = 'auto'; art.style.aspectRatio = S.w + '/' + S.h; var maxH = window.innerHeight * 0.62; if (st.clientWidth * S.h / S.w > maxH) { art.style.width = (maxH * S.w / S.h) + 'px'; } }
     else { var sc = Math.min(bw / S.w, bh / S.h); art.style.width = Math.floor(S.w * sc) + 'px'; art.style.height = Math.floor(S.h * sc) + 'px'; art.style.aspectRatio = ''; }
     $('dims').textContent = S.n + ' · ' + S.d + (S.print ? ' · print, 300 dpi' : '');
-    var tg = $('stag'); tg.hidden = !(cur.photo && !cur.photoUrl); tg.textContent = window.innerWidth <= 760 ? 'Stand-in picture (demo)' : 'Stand-in picture (demo): the real one would be your photo';
-    $('dname').textContent = cur.name; $('dsrc').textContent = cur.id ? (cur.owner === 'Cammie' ? 'Cammie’s design' : 'Your design') : 'Not saved';
-    var pl = photoLabel(cur), th = $('pth'); th.innerHTML = cur.photoUrl ? '<img alt="" src="' + cur.photoUrl + '">' : cur.photo ? '<svg viewBox="0 0 1600 1200" preserveAspectRatio="xMidYMid slice"><image href="' + standin(cur.photo) + '" width="1600" height="1200"/></svg>' : '';
+    $('dname').textContent = cur.name;
+    $('dsrc').textContent = (cur.id ? (cur.owner && cur.owner !== D.me ? cur.owner + '’s design' : 'Your design') : 'Not saved yet') + (dirty ? ' · changes not saved' : cur.id ? ' · saved' : '');
+    var pl = photoLabel(cur), th = $('pth'); th.innerHTML = cur.photo ? '<img alt="" src="' + esc(photoUrl(cur.photo, cur.photo.kind === 'upload' ? true : false)) + '">' : '';
     $('psrc').innerHTML = '<b>' + esc(pl[0]) + '</b>' + esc(pl[1]);
+    $('nophoto').hidden = !cur.photo;
     $('real').checked = !!cur.real; $('tick').classList.toggle('ok', !!cur.real);
     Array.prototype.forEach.call($('sizes').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === cur.size)); });
     Array.prototype.forEach.call($('tpls').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === cur.tpl)); });
+    Array.prototype.forEach.call($('themes').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === (cur.theme || 'navy'))); });
     $('customrow').hidden = cur.size !== 'custom';
+    if (document.activeElement !== $('cw')) $('cw').value = cur.cw || 1500; if (document.activeElement !== $('ch')) $('ch').value = cur.ch || 1000;
     ['kicker', 'head', 'sub', 'details'].forEach(function (k) { var i = $('w-' + k); if (document.activeElement !== i) i.value = cur.txt[k] || ''; });
-    var why = gate(); $('why').textContent = why; ['xbtn', 'toposts'].forEach(function (k) { $(k).disabled = !!why; });
+    var why = gate(); $('why').textContent = why; $('xbtn').disabled = !!why;
+    var pw = why || postsWhy(); $('toposts').disabled = !!pw || !D.posts; $('pwhy').textContent = D.posts ? (why ? '' : postsWhy()) : 'Send to Posts is Matthew’s for now.';
   }
   /* exports and Send to Posts need a photo (when the layout has one) and the real-photo tick */
-  function gate() { var needs = cur.tpl !== 'statement'; if (needs && !cur.photo && !cur.photoUrl) return 'Add a real photo first.'; if ((cur.photo || cur.photoUrl) && !cur.real) return 'Tick “Real photo, OK to use” to download or send.'; return ''; }
+  function gate() { var needs = cur.tpl !== 'statement'; if (needs && !cur.photo) return 'Add a real photo first.'; if (cur.photo && !cur.real) return 'Tick “Real photo, OK to use” to download or send.'; return ''; }
+  function postsWhy() { return D.postSizes.indexOf(cur.size) < 0 ? 'Send to Posts takes the post sizes: Instagram post, Instagram portrait or Facebook post.' : ''; }
   function buildCreate() {
-    var sz = $('sizes'); Object.keys(SIZES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.appendChild(document.createTextNode(SIZES[k].n)); b.appendChild(el('small', null, SIZES[k].d)); b.addEventListener('click', function () { cur.size = k; drawStage(); }); sz.appendChild(b); });
-    var tp = $('tpls'), demo = { txt: { kicker: 'Peak', head: 'Headline', sub: 'A line under it', details: 'Details' }, photo: 's1' };
-    TPLS.forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', x[0]); b.setAttribute('aria-label', x[1] + ' layout'); var sk = x[0] === 'flyer' ? { w: 850, h: 1100 } : x[0] === 'slide' ? { w: 1920, h: 1080 } : { w: 1080, h: 1080 }; b.innerHTML = render({ tpl: x[0], txt: demo.txt, photo: 's' + (TPLS.indexOf(x) + 1) }, sk); b.appendChild(el('span', null, x[1])); b.addEventListener('click', function () { cur.tpl = x[0]; if (x[0] === 'flyer' && !SIZES[cur.size].print) cur.size = 'letter'; if (x[0] === 'slide') cur.size = 'slide'; drawStage(); }); tp.appendChild(b); });
-    ['kicker', 'head', 'sub', 'details'].forEach(function (k) { $('w-' + k).addEventListener('input', function (e) { cur.txt[k] = e.target.value; drawStage(); }); });
-    ['cw', 'ch'].forEach(function (k) { $(k).addEventListener('input', drawStage); });
-    $('real').addEventListener('change', function (e) { cur.real = e.target.checked; drawStage(); });
+    var sz = $('sizes'); Object.keys(SIZES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.appendChild(document.createTextNode(SIZES[k].n)); b.appendChild(el('small', null, SIZES[k].d)); b.addEventListener('click', function () { cur.size = k; changed(); }); sz.appendChild(b); });
+    var tp = $('tpls'), sample = { txt: { kicker: 'Peak', head: 'Headline', sub: 'A line under it', details: 'Details' }, photo: null, theme: 'navy' };
+    TPLS.forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', x[0]); b.setAttribute('aria-label', x[1] + ' layout'); var sk = x[0] === 'flyer' ? { w: 850, h: 1100 } : x[0] === 'slide' ? { w: 1920, h: 1080 } : { w: 1080, h: 1080 }; b.innerHTML = render({ tpl: x[0], txt: sample.txt, photo: null, theme: 'navy' }, sk); b.appendChild(el('span', null, x[1])); b.addEventListener('click', function () { cur.tpl = x[0]; if (x[0] === 'flyer' && !SIZES[cur.size].print) cur.size = 'letter'; if (x[0] === 'slide') cur.size = 'slide'; changed(); }); tp.appendChild(b); });
+    var th = $('themes'); Object.keys(THEMES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.innerHTML = '<i style="background:' + THEMES[k].bg + '"></i>'; b.appendChild(document.createTextNode(THEMES[k].n)); b.addEventListener('click', function () { cur.theme = k; changed(); }); th.appendChild(b); });
+    ['kicker', 'head', 'sub', 'details'].forEach(function (k) { $('w-' + k).addEventListener('input', function (e) { cur.txt[k] = e.target.value; changed(); }); });
+    ['cw', 'ch'].forEach(function (k) { $(k).addEventListener('input', function (e) { cur[k] = Math.max(200, Math.min(6000, +e.target.value || 0)) || cur[k]; changed(); }); });
+    $('real').addEventListener('change', function (e) { cur.real = e.target.checked; changed(); });
     $('up').addEventListener('click', function () { $('file').click(); });
-    $('file').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; if (!f) return; var r = new FileReader(); r.onload = function () { var im = new Image(); im.onload = function () { cur.photoAR = im.naturalWidth / im.naturalHeight || 1.5; drawStage(); }; im.src = String(r.result); cur.photoUrl = String(r.result); cur.photo = ''; cur.photoFrom = 'upload'; cur.real = false; drawStage(); say('jv', 'Got your photo. I placed it and kept the words where they read best. Tick “Real photo, OK to use” when you’re sure the people in it agreed.'); }; r.readAsDataURL(f); e.target.value = ''; });
-    $('drive').addEventListener('click', drivePicker);
+    $('file').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) uploadPhoto(f); });
+    $('drive').addEventListener('click', function () { drivePicker(''); });
+    $('nophoto').addEventListener('click', function () { cur.photo = null; cur.real = false; changed(); });
     $('xbtn').addEventListener('click', function () { doExport(cur, cur.size, $('xfmt').value); });
     $('save').addEventListener('click', saveDialog);
     $('toposts').addEventListener('click', postsDialog);
     $('ask').addEventListener('submit', function (e) { e.preventDefault(); var v = $('askin').value.trim(); if (!v) return; $('askin').value = ''; ask(v); });
     window.addEventListener('resize', function () { clearTimeout(drawStage.t); drawStage.t = setTimeout(function () { if (!$('p-create').hidden) drawStage(); if (!$('p-lib').hidden) drawLib(); }, 80); });
+    window.addEventListener('beforeunload', function (e) { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
   }
-  /* ---- the scripted J.A.R.V.I.S. ---- */
-  var SCRIPT = {
-    glow: { q: 'Instagram post for Friday’s Glow Ball night. Use the glow photo from Event photos.', run: function () { cur = Object.assign(blank(), { name: 'Glow Ball post', tpl: 'event', size: 'ig-square', photo: 's2', photoFrom: 'drive', txt: { kicker: 'Friday night', head: 'Glow Ball Doubles', sub: 'Neon paddles, glow balls, a DJ on court 6', details: 'Sample date · 7–10 pm · All levels' } }); },
-      a: 'Here it is: a square Instagram post in Peak navy and cyan with the white Peak logo.\nI fetched glow-night-03.jpg from Peak Brand & Marketing Library › Event photos (a drawn stand-in in this demo).\nTick “Real photo, OK to use” when you’re happy.', next: ['story', 'shorter', 'flyer'] },
-    story: { q: 'Make the Story size too.', run: function () { cur.size = 'story'; }, a: 'Done: 1080 × 1920 for Stories and Reels. Same words and photo; I moved the words up so Instagram’s reply bar doesn’t cover them.', next: ['shorter', 'flyer', 'slide'] },
-    shorter: { q: 'Shorter headline.', run: function () { cur.txt.head = cur.txt.head.split(' ').slice(0, 2).join(' '); }, a: 'Shortened it. The size of the type grows to fill the space.', next: ['flyer', 'slide', 'ai'] },
-    flyer: { q: 'Letter flyer for the front desk: winter league sign-ups. Use the overhead court photo.', run: function () { cur = Object.assign(blank(), { name: 'Winter league flyer', tpl: 'flyer', size: 'letter', photo: 's3', photoFrom: 'drive', txt: { kicker: 'Winter league', head: 'Doubles League Sign-ups', sub: 'Eight weeks of matched play, every level welcome.', details: 'Sign up at the front desk\nTeams placed by rating\nSample start date' } }); },
-      a: 'A letter flyer (8.5 × 11 in, print quality). The QR box at the bottom is where a code from the QR maker would go.\nPhoto: court-overhead-02.jpg from Peak Brand & Marketing Library › Courts & facility (stand-in).', next: ['tabloid', 'slide', 'ai'] },
-    tabloid: { q: 'Same thing as a tabloid poster.', run: function () { cur.size = 'tabloid'; }, a: 'Tabloid, 11 × 17 in. Same layout, scaled for the wall.', next: ['slide', 'ai'] },
-    slide: { q: 'A slide for the lobby TV about Tuesday drill night.', run: function () { cur = Object.assign(blank(), { name: 'Drill night slide', tpl: 'slide', size: 'slide', photo: 's4', photoFrom: 'drive', txt: { kicker: 'Every Tuesday', head: 'Drill Night', sub: 'Dinks, drops and resets with a coach', details: 'Sample times · Courts 1–4' } }); },
-      a: 'A 1920 × 1080 slide for the lobby screens. Photo: net-detail-07.jpg from Event photos (stand-in).', next: ['glow', 'ai'] },
-    ai: { q: 'Can you make a photo of people playing for this?', run: function () {}, a: 'I don’t make pictures. Peak’s posts use real photos only, so Facebook never labels them as AI. Upload one from your phone, or tell me which photo in the Peak Drive to use, and I’ll do the layout and the words.', next: ['glow', 'flyer'] }
-  };
+  /* ---- a photo from the phone or computer: made smaller here (a fresh drawing, so the file's location and camera data stay behind),
+     then drawn again on the server, which keeps only the picture ---- */
+  function fileData(f) { return new Promise(function (res, rej) { var r = new FileReader(); r.onload = function () { res(String(r.result)); }; r.onerror = rej; r.readAsDataURL(f); }); }
+  function shrink(f) {
+    return fileData(f).then(function (u) { return new Promise(function (res) {
+      var im = new Image(); im.onload = function () {
+        var k = Math.min(1, 2400 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        var x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(im, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.9));
+      }; im.onerror = function () { res(/^data:image\/(jpeg|png|webp);/.test(u) ? u : ''); }; im.src = u;
+    }); });
+  }
+  function uploadPhoto(f) {
+    if (!/^image\//.test(f.type || 'image/')) { toast('Only pictures: JPG, PNG or WEBP.'); return; }
+    if (f.size > 40 * 1024 * 1024) { toast('That file is over 40 MB. Pick a smaller photo.'); return; }
+    var st = $('stage'), bz = el('div', 'busy', 'Uploading the photo…'); st.appendChild(bz);
+    shrink(f).then(function (data) {
+      if (!data) throw new Error('This browser can’t read that file (an iPhone HEIC on a computer?). Share it from Photos as a JPG.');
+      return call('dsupload', { data: data, name: f.name || 'Upload' }).then(mustOk);
+    }).then(function (j) { cur.photo = j.photo; cur.real = false; changed(); say('jv', 'Got your photo and placed it. Tick “Real photo, OK to use” once you’re sure everyone in it agreed to be in Peak’s posts.'); })
+      .catch(function (e) { toast(e.message || 'The upload didn’t work. Try again.'); }).then(function () { bz.remove(); });
+  }
+  /* ---- J.A.R.V.I.S.: changes the layout, size, colour, words, or picks a Drive photo by name; never makes or changes a picture ---- */
   function say(who, text) { var m = el('div', 'm ' + who, text); $('msgs').appendChild(m); $('msgs').scrollTop = 1e6; return m; }
-  function chips(keys) { var c = $('chips'); c.textContent = ''; keys.forEach(function (k) { var b = el('button', null, SCRIPT[k].q); b.type = 'button'; b.addEventListener('click', function () { ask(SCRIPT[k].q, k); }); c.appendChild(b); }); }
   var thinking = false;
-  function ask(text, key) {
+  function recipe(d) { return { id: d.id, name: d.name, folder: d.folder || '', tpl: d.tpl, size: d.size, theme: d.theme || 'navy', cw: d.cw || 1500, ch: d.ch || 1000, txt: d.txt, photo: d.photo ? { kind: d.photo.kind, ref: d.photo.ref } : null, real: !!d.real }; }
+  function ask(text) {
     if (thinking) return; say('me', text);
-    if (!key) { var l = text.toLowerCase(); key = /\b(ai|generate|make (a|me a)? ?(photo|picture|image))\b/.test(l) ? 'ai' : /story|reel/.test(l) ? 'story' : /tabloid|poster|11 ?x ?17/.test(l) ? 'tabloid' : /flyer|print|letter|league/.test(l) ? 'flyer' : /slide|tv|screen|lobby/.test(l) ? 'slide' : /short/.test(l) ? 'shorter' : /glow|instagram|post/.test(l) ? 'glow' : ''; }
-    thinking = true; var t = say('jv typing', 'J.A.R.V.I.S. is laying it out…');
-    setTimeout(function () {
-      t.remove(); thinking = false;
-      if (!key) { say('jv', 'In this demo I follow the sample requests below. In the full build I’d read anything you write: the event, the size, the photo to use.'); return; }
-      var S = SCRIPT[key]; S.run(); say('jv', S.a); chips(S.next); showTab('create'); drawStage();
-    }, 900);
+    if (!D.chat) { say('jv', 'The chat is Matthew’s for now. Everything else on this screen works.'); return; }
+    thinking = true; var t = say('jv typing', 'J.A.R.V.I.S. is working on it…'), h = hist.slice(-8);
+    hist.push({ who: 'me', text: text });
+    call('dschat', { message: text, design: recipe(cur), history: h }).then(function (j) {
+      t.remove();
+      if (!j.ok) { say('sys', j.error || 'J.A.R.V.I.S. didn’t answer. Try again.'); return; }
+      var c = j.changes || {}, n = 0;
+      ['tpl', 'size', 'theme'].forEach(function (k) { if (c[k]) { cur[k] = c[k]; n++; } });
+      if (c.txt) Object.keys(c.txt).forEach(function (k) { cur.txt[k] = c.txt[k]; n++; });
+      if (c.photo) { cur.photo = c.photo; cur.real = false; n++; }
+      say('jv', j.reply); hist.push({ who: 'jv', text: j.reply });
+      if (n) { dirty = true; showTab('create'); }
+      if (D.spent && !j.refused) { D.spent.n++; paintSpent(); }
+    }).catch(function () { t.remove(); say('sys', 'No connection. Try again.'); }).then(function () { thinking = false; });
   }
+  function paintSpent() { var s = D.spent; $('jvsub').textContent = s ? 'Edits this design · this month ' + s.n + ' message' + (s.n === 1 ? '' : 's') + ', about $' + (s.usd < 0.01 ? s.usd.toFixed(3) : s.usd.toFixed(2)) : 'Edits this design'; }
   /* ---- dialogs ---- */
   function dialog(title, bodyNode, buttons) {
     var d = $('dlg'); $('dlgh').textContent = title; var b = $('dlgb'); b.textContent = ''; b.appendChild(bodyNode); var f = $('dlgf'); f.textContent = '';
-    buttons.forEach(function (x) { var k = el('button', 'btn' + (x.cls ? ' ' + x.cls : ''), x.t); k.type = 'button'; k.addEventListener('click', function () { if (x.fn && x.fn() === false) return; d.close(); }); f.appendChild(k); });
-    if (d.showModal) d.showModal(); else d.setAttribute('open', '');
+    buttons.forEach(function (x) { var k = el('button', 'btn' + (x.cls ? ' ' + x.cls : ''), x.t); k.type = 'button'; if (x.id) k.id = x.id; k.addEventListener('click', function () { var r = x.fn ? x.fn(k) : null; if (r === false) return; if (r && r.then) return; d.close(); }); f.appendChild(k); });
+    if (d.showModal) { if (!d.open) d.showModal(); } else d.setAttribute('open', '');
   }
   function frag(html) { var x = el('div'); x.innerHTML = html; return x; }
-  function drivePicker() {
-    var box = el('div'); box.appendChild(frag('<p style="margin:0 0 6px;color:var(--soft)">In the full build Cammie names a photo ("use glow-night-03 from Event photos") or picks it here, and J.A.R.V.I.S. fetches it from Peak’s shared Drive, read only. <b>Demo:</b> folder names and drawn stand-ins; nothing is read from the Drive.</p>'));
-    D.driveFolders.forEach(function (F) {
-      box.appendChild(el('div', 'ppath', F.path)); var g = el('div', 'pick');
-      F.photos.forEach(function (p) { var b = el('button'); b.type = 'button'; b.setAttribute('aria-label', SI[p].n + ', ' + SI[p].f); b.innerHTML = '<svg viewBox="0 0 1600 1200" preserveAspectRatio="xMidYMid slice"><image href="' + standin(p) + '" width="1600" height="1200"/></svg>'; b.addEventListener('click', function () { $('dlg').close(); cur.photo = p; cur.photoUrl = ''; cur.photoFrom = 'drive'; cur.real = false; drawStage(); say('jv', 'Fetched ' + SI[p].f + ' from ' + F.path.replace(/ > /g, ' › ') + ' (stand-in in the demo) and placed it.'); }); g.appendChild(b); });
-      box.appendChild(g);
-    });
-    dialog('Photos from the Peak Drive', box, [{ t: 'Close' }]);
+  /* Peak's Drive, read only: a copy the cloud computer keeps of "Peak Brand & Marketing Library"'s pictures */
+  function drivePicker(q0) {
+    var box = el('div'), dr = D.drive || { n: 0, folders: [] };
+    if (!dr.n) { box.appendChild(frag('<p style="margin:0">The copy of Peak’s Drive isn’t on the server yet. The cloud computer fills it on a timer; try again later, or upload a photo.</p>')); dialog('Photos from the Peak Drive', box, [{ t: 'Close', cls: 'go' }]); return; }
+    box.appendChild(frag('<p style="margin:0 0 8px;color:var(--soft)">Peak Brand &amp; Marketing Library: ' + dr.n.toLocaleString() + ' pictures, read only (nothing here can change Peak’s Drive). Copied ' + (dr.at ? new Date(dr.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '') + '.</p>'));
+    var row = el('div', 'row2'), q = el('input', 'in'); q.placeholder = 'Search names and folders'; q.value = q0 || ''; q.setAttribute('aria-label', 'Search the Drive photos');
+    var fs = el('select', 'in'); fs.setAttribute('aria-label', 'Folder'); fs.appendChild(new Option('Every folder', '')); dr.folders.forEach(function (f) { fs.appendChild(new Option(f.path.replace(/\//g, ' › ') + ' (' + f.n + ')', f.path)); });
+    row.appendChild(q); row.appendChild(fs); box.appendChild(row);
+    var info = el('div', 'ppath'), g = el('div', 'pick'), more = el('button', 'btn ghost', 'More'); more.type = 'button'; more.hidden = true; more.style.width = '100%';
+    box.appendChild(info); box.appendChild(g); box.appendChild(more);
+    var off = 0, seq = 0;
+    function load(reset) {
+      if (reset) { off = 0; g.textContent = ''; } var my = ++seq; info.textContent = 'Looking…';
+      call('dsdrive', null, '&q=' + encodeURIComponent(q.value.trim()) + '&folder=' + encodeURIComponent(fs.value) + '&off=' + off).then(function (j) {
+        if (my !== seq) return; if (!j.ok) { info.textContent = j.error || 'That didn’t work.'; return; }
+        info.textContent = j.n ? j.n.toLocaleString() + ' picture' + (j.n === 1 ? '' : 's') : 'Nothing matches.';
+        j.photos.forEach(function (p) { var b = el('button'); b.type = 'button'; b.title = p.name + (p.folder ? ' · ' + p.folder : ''); b.setAttribute('aria-label', p.name);
+          b.innerHTML = '<img alt="" loading="lazy" src="' + esc(photoUrl({ kind: 'drive', ref: p.id }, false)) + '" style="width:100%;height:100%;object-fit:cover">';
+          b.addEventListener('click', function () { $('dlg').close(); cur.photo = { kind: 'drive', ref: p.id, name: p.name, folder: p.folder, w: p.w, h: p.h }; cur.real = false; changed(); say('sys', 'Photo: ' + p.name + ' from the Peak Drive'); });
+          g.appendChild(b); });
+        off += j.photos.length; more.hidden = !j.more;
+      });
+    }
+    var tq; q.addEventListener('input', function () { clearTimeout(tq); tq = setTimeout(function () { load(true); }, 250); }); fs.addEventListener('change', function () { load(true); }); more.addEventListener('click', function () { load(false); });
+    dialog('Photos from the Peak Drive', box, [{ t: 'Close' }]); load(true);
   }
-  function captionOf(d) { var t = d.txt; return [t.head, t.sub, String(t.details || '').split('\n')[0]].filter(Boolean).join('\n'); }
-  function postsDialog() {
-    var box = el('div'), p = el('div', 'post'), th = el('div', 'pt'); th.innerHTML = render(cur, sizeOf(cur.size)); p.appendChild(th);
-    var c = el('div'); c.appendChild(el('div', 'cap', captionOf(cur))); c.appendChild(el('span', 'stt', 'Draft · needs an approver')); p.appendChild(c);
-    box.appendChild(frag('<p style="margin:0;color:var(--soft)">In the full build this button puts the picture and a suggested caption into <b>Peak Posts</b> as a draft:</p>'));
-    box.appendChild(p);
-    box.appendChild(frag('<ul style="margin:6px 0 0;padding-left:18px;color:var(--soft)"><li>It is a draft: it still needs an approver’s tap before anything is scheduled.</li><li>Peak Posts is held in <b>DEMO</b> right now, so nothing publishes from it.</li><li>Cammie picks the date and edits the caption in Posts, as she does today.</li></ul><p style="margin:10px 0 0"><b>Demo: nothing was created.</b> No draft, no post, no email.</p>'));
-    dialog('Send to Posts', box, [{ t: 'Close', cls: 'go' }]);
+  function captionOf(d) { var t = d.txt; return [t.head, t.sub, String(t.details || '').split('\n').filter(Boolean).join(' · ')].filter(Boolean).join('\n\n'); }
+  /* the design, saved: its recipe and a small picture of it for the library */
+  function thumbOf(d) { var S = sizeOf(d.size, d), k = Math.min(1, 640 / Math.max(S.w, S.h)); return toCanvas(d, { w: Math.round(S.w * k), h: Math.round(S.h * k), n: S.n, d: S.d }).then(function (c) { return c.toDataURL('image/jpeg', 0.85); }).catch(function () { return ''; }); }
+  function saveNow(name, fold) {
+    var d = clone(cur); if (name != null) d.name = name; if (fold != null) d.folder = fold;
+    return thumbOf(d).then(function (th) { return call('dssave', { design: recipe(d), thumb: th }); }).then(mustOk).then(function (j) {
+      var x = j.design; cur = Object.assign(clone(x), {}); dirty = false;
+      var i = D.designs.findIndex(function (y) { return y.id === x.id; }); if (i >= 0) D.designs[i] = x; else D.designs.unshift(x);
+      drawStage(); return j;
+    });
   }
   function saveDialog() {
     var box = el('div'); box.appendChild(el('label', 'f', 'Name')); var n = el('input', 'in'); n.value = cur.name === 'New design' ? (cur.txt.head || 'New design') : cur.name; box.appendChild(n);
     box.appendChild(el('label', 'f', 'Folder')); var s = el('select', 'in'); s.appendChild(new Option('No folder', ''));
-    D.folders.filter(function (f) { return f.owner === 'Matthew'; }).forEach(function (f) { s.appendChild(new Option(f.name, f.id)); }); box.appendChild(s);
-    if (cur.id && cur.owner === 'Cammie') box.appendChild(frag('<p class="rule">This is Cammie’s design: saving keeps a copy in <b>Mine</b>. Hers stays as it is.</p>'));
-    box.appendChild(frag('<p class="rule">Your designs go in <b>Mine</b>. Cammie never sees them. Demo: kept until you reload.</p>'));
-    dialog('Save to library', box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Save', cls: 'go', fn: function () {
-      var mine = cur.id && cur.owner === 'Matthew' ? D.designs.find(function (x) { return x.id === cur.id; }) : null;
-      cur.name = n.value.trim() || 'Untitled'; cur.folder = s.value; cur.updated = new Date().toISOString().slice(0, 16);
-      if (mine) Object.assign(mine, clone(cur)); else { cur.id = 'n' + Date.now(); cur.owner = 'Matthew'; D.designs.unshift(clone(cur)); }
-      drawStage(); drawLib(); toast('Saved to Mine' + (cur.folder ? ' › ' + D.folders.find(function (f) { return f.id === cur.folder; }).name : '') + ' (demo).');
+    D.folders.filter(function (f) { return f.owner === D.me; }).forEach(function (f) { s.appendChild(new Option(f.name, f.id)); }); s.value = cur.owner === D.me ? (cur.folder || '') : ''; box.appendChild(s);
+    if (cur.id && cur.owner !== D.me) box.appendChild(frag('<p class="rule">This is ' + esc(cur.owner) + '’s design: saving keeps a copy of your own. Theirs stays as it is.</p>'));
+    box.appendChild(frag('<p class="rule">Saved on the Peak server with its layout, words, size and photo, so it opens again ready to change. ' + (D.owner ? 'Only you see your designs.' : 'Matthew can see your designs.') + '</p>'));
+    dialog('Save to library', box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Save', cls: 'go', fn: function (k) {
+      k.disabled = true; return saveNow(n.value.trim() || 'Untitled', s.value).then(function (j) { $('dlg').close(); toast((j.copy ? 'Saved a copy to your library' : 'Saved') + (cur.folder ? ' › ' + ((D.folders.find(function (f) { return f.id === cur.folder; }) || {}).name || '') : '') + '.'); })
+        .catch(function (e) { k.disabled = false; toast(e.message); });
+    } }]);
+  }
+  /* Send to Posts: a draft in Peak Posts with this picture and a caption. Never approved or scheduled from here */
+  function postsDialog() {
+    var box = el('div'), p = el('div', 'post'), th = el('div', 'pt'); th.innerHTML = render(cur, sizeOf(cur.size, cur)); p.appendChild(th);
+    var c = el('div'); c.style.flex = '1'; var cap = el('textarea', 'in'); cap.value = captionOf(cur); cap.rows = 6; cap.setAttribute('aria-label', 'Caption'); c.appendChild(el('label', 'f', 'Caption (Facebook and Instagram)')); c.appendChild(cap); c.appendChild(el('span', 'stt', 'Draft · needs an approver')); p.appendChild(c);
+    box.appendChild(frag('<p style="margin:0;color:var(--soft)">Puts this picture and the caption into <b>Peak Posts</b> as a <b>draft</b>, with no date.</p>'));
+    box.appendChild(p);
+    box.appendChild(frag('<ul style="margin:6px 0 0;padding-left:18px;color:var(--soft)"><li>An approver picks the date and approves it in Peak Posts. Nothing here approves or schedules.</li><li>Peak Posts is held for Facebook and Instagram, so nothing publishes from it, even approved.</li><li>Everyone with Peak Posts sees its drafts (Cammie has Posts).</li>' + (dirty || !cur.id ? '<li>The design is saved first.</li>' : '') + '</ul>'));
+    dialog('Send to Posts', box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Make the draft', cls: 'go', id: 'postgo', fn: function (k) {
+      if (!cap.value.trim()) { toast('Write a caption first.'); return false; }
+      k.disabled = true; k.textContent = 'Making the draft…';
+      return (dirty || !cur.id ? saveNow(null, null) : Promise.resolve()).then(function () { return makeFile(cur, cur.size, 'png'); })
+        .then(function (f) { return dataUrl(URL.createObjectURL(f.blob)); })
+        .then(function (png) { return call('dsposts', { id: cur.id, png: png, caption: cap.value }); }).then(mustOk)
+        .then(function (j) { $('dlg').close(); window.__dsPost = j; dialog('Draft made in Peak Posts', frag('<p style="margin:0">' + (j.dup ? 'This exact picture was already in Peak Posts as draft <b>' + esc(j.post) + '</b>; nothing new was made.' : 'Draft <b>' + esc(j.post) + '</b> is in Peak Posts, unscheduled.') + ' It waits for an approver; Peak Posts is held, so nothing publishes.</p><p style="margin:10px 0 0"><a href="' + esc(j.url) + '" target="_blank" rel="noopener">Open Peak Posts</a> (its own sign-in)</p>'), [{ t: 'Close', cls: 'go' }]); })
+        .catch(function (e) { k.disabled = false; k.textContent = 'Make the draft'; toast(e.message || 'That didn’t work.'); });
     } }]);
   }
   /* ---- exports: made here, in the browser ---- */
@@ -551,7 +604,9 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     return Promise.all(ks.map(function (k) { return dataUrl(LOGO[k].u).then(function (x) { L[k] = x; }); }).concat([dataUrl('../fonts/golos-text.woff2'), dataUrl('../fonts/inter.woff2')]))
       .then(function (r) { assets = { logos: L, fonts: { golos: r[r.length - 2].replace(/^data:[^;]*;/, 'data:font/woff2;'), inter: r[r.length - 1].replace(/^data:[^;]*;/, 'data:font/woff2;') } }; return assets; });
   }
-  function svgFile(d, S) { return loadAssets().then(function (A) { return render(d, S, { embed: true, logos: A.logos, fonts: A.fonts }); }); }
+  var photoCache = {};
+  function photoData(d) { var u = photoUrl(d.photo); if (!u) return Promise.resolve(''); if (!photoCache[u]) photoCache[u] = dataUrl(u).catch(function (e) { delete photoCache[u]; throw e; }); return photoCache[u]; }
+  function svgFile(d, S) { return Promise.all([loadAssets(), photoData(d)]).then(function (r) { var A = r[0]; return render(d, S, { embed: true, logos: A.logos, fonts: A.fonts, photoData: r[1] || '' }); }); }
   function toCanvas(d, S) {
     return svgFile(d, S).then(function (svg) { return new Promise(function (res, rej) {
       var img = new Image(); img.onload = function () {
@@ -581,7 +636,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   function save(blob, name) { var a = el('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000); }
   var exporting = false;
   function makeFile(d, sizeKey, fmt) {
-    var S = sizeOf(sizeKey), base = 'peak-' + slug(d.name) + '-' + S.w + 'x' + S.h;
+    var S = sizeOf(sizeKey, d), base = 'peak-' + slug(d.name) + '-' + S.w + 'x' + S.h;
     if (fmt === 'svg') return svgFile(d, S).then(function (s) { return { blob: new Blob([s], { type: 'image/svg+xml' }), name: base + '.svg' }; });
     return toCanvas(d, S).then(function (c) {
       if (fmt === 'png') return blobOf(c, 'image/png').then(function (b) { return { blob: b, name: base + '.png' }; });
@@ -600,73 +655,98 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   window.__dsMake = function (fmt, sizeKey) { return makeFile(cur, sizeKey || cur.size, fmt).then(function (f) { return f.blob.arrayBuffer().then(function (ab) { var b = new Uint8Array(ab), s = ''; for (var i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return { name: f.name, type: f.blob.type, b64: btoa(s) }; }); }); };
   /* ---- Library ---- */
   var FI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg>';
-  function ownerOf() { return view === 'mine' ? 'Matthew' : 'Cammie'; }
+  function others() { return D.designs.filter(function (x) { return x.owner !== D.me && !x.deleted; }); }
+  function fdate(t) { return new Date(t * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); }
   function drawLib() {
-    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === view)); });
-    var who = ownerOf(), as = view === 'ascammie', mineD = D.designs.filter(function (x) { return x.owner === who; });
-    $('libt').textContent = view === 'mine' ? 'Your designs' : as ? 'Cammie’s library, as she sees it' : 'Cammie’s designs';
+    var seg = $('seg'); seg.hidden = !D.owner;
+    Array.prototype.forEach.call(seg.querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-v') === view)); });
+    var mineView = view === 'mine' || !D.owner, live = D.designs.filter(function (x) { return !x.deleted; });
+    var setD = mineView ? live.filter(function (x) { return x.owner === D.me; }) : others();
+    $('libt').textContent = mineView ? 'Your designs' : 'Peak team’s designs';
     var note = $('libnote'); note.textContent = '';
-    if (view === 'cammie') note.appendChild(frag('<div class="note cyan"><span aria-hidden="true">👁</span><span><b>You see everything Cammie makes.</b> She never sees yours. In the full build her new designs land here as she saves them.</span></div>'));
-    if (view === 'mine') note.appendChild(frag('<div class="note"><span aria-hidden="true">🔒</span><span><b>Only you see these.</b> Cammie’s library never shows your designs or folders.</span></div>'));
-    if (as) note.appendChild(frag('<div class="note cyan"><span aria-hidden="true">👤</span><span><b>Cammie’s view:</b> her own designs and folders only. No “Mine”, no “Cammie’s” switch, nothing of yours. (Cammie has no tile yet: this is a preview.)</span></div>'));
-    var F = $('folders'); F.textContent = ''; var fl = D.folders.filter(function (f) { return f.owner === who; });
+    if (mineView && D.owner) note.appendChild(frag('<div class="note"><span aria-hidden="true">🔒</span><span><b>Only you see these.</b> Saved on the Peak server, in the nightly backup.</span></div>'));
+    if (!mineView) note.appendChild(frag('<div class="note cyan"><span aria-hidden="true">👁</span><span><b>You see every design Peak’s team saves here.</b> ' + (D.team && D.team.on ? 'Cammie has the studio now (How it works).' : 'Nobody else has the studio yet: Cammie’s switch is off (How it works).') + ' They never see yours.</span></div>'));
+    var F = $('folders'); F.textContent = ''; var fl = mineView ? D.folders.filter(function (f) { return f.owner === D.me; }) : [];
+    var bin = D.designs.filter(function (x) { return x.deleted && x.owner === D.me; });
     var li = function (id, name, n, menu) {
-      var l = el('li'); l.setAttribute('aria-current', String(folder === id)); l.tabIndex = 0; l.setAttribute('role', 'button'); l.innerHTML = FI; l.appendChild(el('span', null, name)); l.appendChild(el('em', null, String(n)));
+      var l = el('li'); l.setAttribute('aria-current', String(folder === id)); l.tabIndex = 0; l.setAttribute('role', 'button'); l.innerHTML = id === 'bin' ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>' : FI; l.appendChild(el('span', null, name)); l.appendChild(el('em', null, String(n)));
       var go = function () { folder = id; drawLib(); }; l.addEventListener('click', function (e) { if (e.target.closest('.fx')) return; go(); }); l.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } });
       if (menu) { var r = el('button', 'fx', '✎'); r.type = 'button'; r.title = 'Rename folder'; r.setAttribute('aria-label', 'Rename folder ' + name); r.addEventListener('click', function () { renameFolder(id); }); l.appendChild(r);
         var x = el('button', 'fx', '×'); x.type = 'button'; x.title = 'Delete folder'; x.setAttribute('aria-label', 'Delete folder ' + name); x.addEventListener('click', function () { deleteFolder(id); }); l.appendChild(x); }
       F.appendChild(l);
     };
-    if (folder !== 'all' && folder !== 'none' && !fl.some(function (f) { return f.id === folder; })) folder = 'all';
-    li('all', 'All designs', mineD.length, false);
-    fl.forEach(function (f) { li(f.id, f.name, mineD.filter(function (x) { return x.folder === f.id; }).length, true); });
-    li('none', 'No folder', mineD.filter(function (x) { return !x.folder; }).length, false);
-    var list = mineD.filter(function (x) { return folder === 'all' || (folder === 'none' ? !x.folder : x.folder === folder); });
+    if (folder !== 'all' && folder !== 'none' && folder !== 'bin' && !fl.some(function (f) { return f.id === folder; })) folder = 'all';
+    if (!mineView && folder !== 'all') folder = 'all';
+    li('all', 'All designs', setD.length, false);
+    if (mineView) { fl.forEach(function (f) { li(f.id, f.name, setD.filter(function (x) { return x.folder === f.id; }).length, true); }); li('none', 'No folder', setD.filter(function (x) { return !x.folder; }).length, false); li('bin', 'Bin (30 days)', bin.length, false); }
+    $('newf').hidden = !mineView;
+    var list = folder === 'bin' ? bin : setD.filter(function (x) { return folder === 'all' || (folder === 'none' ? !x.folder : x.folder === folder); });
+    list.sort(function (a, b) { return (b.updated || 0) - (a.updated || 0); });
     var G = $('grid'); G.textContent = '';
-    if (!list.length) { G.appendChild(el('div', 'empty', 'Nothing in here yet.')); return; }
+    if (!list.length) { G.appendChild(el('div', 'empty', folder === 'bin' ? 'The bin is empty.' : mineView ? 'Nothing in here yet. Make a design and tap Save to library.' : 'No designs from the team yet.')); return; }
     list.forEach(function (x) {
-      var c = el('article', 'dc'); c.setAttribute('data-id', x.id);
-      var th = el('div', 'th'); th.innerHTML = render(x, SIZES[x.size] || SIZES['ig-square']); th.title = 'Open'; th.addEventListener('click', function () { openDesign(x); }); c.appendChild(th);
-      var bd = el('div', 'bd'); bd.appendChild(el('div', 'nm', x.name)); var S = SIZES[x.size] || {}; var fo = D.folders.find(function (f) { return f.id === x.folder; });
-      bd.appendChild(el('div', 'mt', S.n + ' · ' + S.d)); bd.appendChild(el('div', 'mt', (fo ? fo.name + ' · ' : '') + 'Edited ' + new Date(x.updated + ':00').toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' · ' + (x.photoFrom === 'drive' ? 'Drive photo' : 'Uploaded photo')));
-      bd.appendChild(el('span', 'who' + (x.owner === 'Cammie' ? ' c' : ''), x.owner === 'Cammie' ? 'Cammie' : 'Only you')); c.appendChild(bd);
-      var ft = el('div', 'ft'); [['Open', function () { openDesign(x); }], ['Rename', function () { renameDesign(x); }], ['Move', function () { moveDesign(x); }], ['PNG', function () { var keep = cur; cur = Object.assign(clone(x), { real: true }); doExport(cur, x.size, 'png'); cur = keep; }], ['Delete', function () { deleteDesign(x); }, 'del']].forEach(function (a) { var b = el('button', a[2] || '', a[0]); b.type = 'button'; b.addEventListener('click', a[1]); ft.appendChild(b); });
+      var c = el('article', 'dc'); c.setAttribute('data-id', x.id); var S = sizeOf(x.size, x);
+      var th = el('div', 'th'); th.title = 'Open';
+      if (x.thumb) th.innerHTML = '<img alt="" loading="lazy" src="' + esc(API + '?action=dsimg&k=t&f=' + x.id + '&v=' + x.thumb) + '" style="max-width:100%;max-height:100%;box-shadow:0 4px 14px #0006;border-radius:2px">';
+      else th.innerHTML = render(x, S);
+      if (!x.deleted) th.addEventListener('click', function () { openDesign(x); }); c.appendChild(th);
+      var bd = el('div', 'bd'); bd.appendChild(el('div', 'nm', x.name)); var fo = D.folders.find(function (f) { return f.id === x.folder; });
+      bd.appendChild(el('div', 'mt', S.n + ' · ' + S.d)); bd.appendChild(el('div', 'mt', (x.deleted ? 'Deleted ' + fdate(x.deleted) : (fo ? fo.name + ' · ' : '') + 'Edited ' + fdate(x.updated || x.created)) + ' · ' + (x.photo ? (x.photo.kind === 'drive' ? 'Drive photo' : 'Uploaded photo') : 'No photo') + (x.posts && x.posts.length ? ' · sent to Posts' : '')));
+      bd.appendChild(el('span', 'who' + (x.owner !== D.me ? ' c' : ''), x.owner !== D.me ? x.owner : 'Only you')); c.appendChild(bd);
+      var ft = el('div', 'ft'), acts = x.deleted ? [['Restore', function () { restoreDesign(x); }]] : x.owner !== D.me ? [['Open', function () { openDesign(x); }], ['PNG', function () { quickPng(x); }, '', !libReady(x)]]
+        : [['Open', function () { openDesign(x); }], ['Rename', function () { renameDesign(x); }], ['Move', function () { moveDesign(x); }], ['PNG', function () { quickPng(x); }, '', !libReady(x)], ['Delete', function () { deleteDesign(x); }, 'del']];
+      acts.forEach(function (a) { var b = el('button', a[2] || '', a[0]); b.type = 'button'; if (a[3]) { b.disabled = true; b.title = 'Needs the real-photo tick'; } b.addEventListener('click', a[1]); ft.appendChild(b); });
       c.appendChild(ft); G.appendChild(c);
-      var bw = th.clientWidth - 24, bh = th.clientHeight - 24, sc = Math.min(bw / S.w, bh / S.h), sv = th.querySelector('svg'); sv.style.width = Math.floor(S.w * sc) + 'px'; sv.style.height = Math.floor(S.h * sc) + 'px';
+      var sv = th.querySelector('svg'); if (sv) { var bw = th.clientWidth - 24, bh = th.clientHeight - 24, sc = Math.min(bw / S.w, bh / S.h); sv.style.width = Math.floor(S.w * sc) + 'px'; sv.style.height = Math.floor(S.h * sc) + 'px'; }
     });
   }
-  function openDesign(x) { cur = Object.assign(clone(x), { real: true }); showTab('create'); drawStage(); say('sys', 'Opened “' + x.name + '”' + (x.owner === 'Cammie' ? ' (Cammie’s)' : '')); }
+  function libReady(x) { return x.tpl === 'statement' && !x.photo || (x.photo && x.real); }
+  function quickPng(x) { doExport(clone(x), x.size, 'png'); }
+  function leaveOk() { return !dirty || confirm('Leave this design without saving your changes?'); }
+  function openDesign(x) { if (!leaveOk()) return; cur = clone(x); dirty = false; hist = []; showTab('create'); say('sys', 'Opened “' + x.name + '”' + (x.owner !== D.me ? ' (' + x.owner + '’s: saving keeps a copy of your own)' : '')); }
   function askName(title, val, fn) { var box = el('div'), i = el('input', 'in'); i.value = val; box.appendChild(el('label', 'f', 'Name')); box.appendChild(i); dialog(title, box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Save', cls: 'go', fn: function () { var v = i.value.trim(); if (!v) return false; fn(v); } }]); setTimeout(function () { i.focus(); i.select(); }, 30); }
-  function renameDesign(x) { askName('Rename design', x.name, function (v) { x.name = v; drawLib(); toast('Renamed (demo).'); }); }
+  function upd(x) { var i = D.designs.findIndex(function (y) { return y.id === x.id; }); if (i >= 0) D.designs[i] = x; if (cur && cur.id === x.id && !dirty) cur = clone(x); drawLib(); }
+  function renameDesign(x) { askName('Rename design', x.name, function (v) { call('dsrename', { id: x.id, name: v }).then(mustOk).then(function (j) { upd(j.design); toast('Renamed.'); }).catch(function (e) { toast(e.message); }); }); }
   function moveDesign(x) {
     var box = el('div'), s = el('select', 'in'); s.appendChild(new Option('No folder', '')); D.folders.filter(function (f) { return f.owner === x.owner; }).forEach(function (f) { s.appendChild(new Option(f.name, f.id)); }); s.value = x.folder || '';
     box.appendChild(el('label', 'f', 'Move “' + x.name + '” to')); box.appendChild(s);
-    dialog('Move to folder', box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Move', cls: 'go', fn: function () { x.folder = s.value; drawLib(); toast('Moved (demo).'); } }]);
+    dialog('Move to folder', box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Move', cls: 'go', fn: function () { call('dsmove', { id: x.id, folder: s.value }).then(mustOk).then(function (j) { upd(j.design); toast('Moved.'); }).catch(function (e) { toast(e.message); }); } }]);
   }
-  function deleteDesign(x) { dialog('Delete “' + x.name + '”?', frag('<p style="margin:0">In the full build a deleted design goes to a 30-day bin first. <b>Demo:</b> it comes back when you reload.</p>'), [{ t: 'Cancel', cls: 'ghost' }, { t: 'Delete', cls: 'bad', fn: function () { D.designs = D.designs.filter(function (y) { return y !== x; }); drawLib(); toast('Deleted (demo).'); } }]); }
-  function renameFolder(id) { var f = D.folders.find(function (z) { return z.id === id; }); askName('Rename folder', f.name, function (v) { f.name = v; drawLib(); }); }
-  function deleteFolder(id) { var f = D.folders.find(function (z) { return z.id === id; }); dialog('Delete the folder “' + f.name + '”?', frag('<p style="margin:0">The designs in it stay, under No folder.</p>'), [{ t: 'Cancel', cls: 'ghost' }, { t: 'Delete folder', cls: 'bad', fn: function () { D.designs.forEach(function (x) { if (x.folder === id) x.folder = ''; }); D.folders = D.folders.filter(function (z) { return z !== f; }); folder = 'all'; drawLib(); } }]); }
+  function deleteDesign(x) { dialog('Delete “' + x.name + '”?', frag('<p style="margin:0">It goes to the bin for 30 days (Restore brings it back), then it is gone.</p>'), [{ t: 'Cancel', cls: 'ghost' }, { t: 'Delete', cls: 'bad', fn: function () { call('dsdel', { id: x.id }).then(mustOk).then(function (j) { upd(j.design); toast('Deleted. In the bin for 30 days.', function () { restoreDesign(j.design); }); }).catch(function (e) { toast(e.message); }); } }]); }
+  function restoreDesign(x) { call('dsrestore', { id: x.id }).then(mustOk).then(function (j) { upd(j.design); toast('Restored.'); }).catch(function (e) { toast(e.message); }); }
+  function renameFolder(id) { var f = D.folders.find(function (z) { return z.id === id; }); askName('Rename folder', f.name, function (v) { call('dsfolder', { op: 'rename', id: id, name: v }).then(mustOk).then(function (j) { f.name = j.folder.name; drawLib(); }).catch(function (e) { toast(e.message); }); }); }
+  function deleteFolder(id) { var f = D.folders.find(function (z) { return z.id === id; }); dialog('Delete the folder “' + f.name + '”?', frag('<p style="margin:0">The designs in it stay, under No folder.</p>'), [{ t: 'Cancel', cls: 'ghost' }, { t: 'Delete folder', cls: 'bad', fn: function () { call('dsfolder', { op: 'del', id: id }).then(mustOk).then(function () { D.designs.forEach(function (x) { if (x.folder === id) x.folder = ''; }); D.folders = D.folders.filter(function (z) { return z !== f; }); folder = 'all'; drawLib(); }).catch(function (e) { toast(e.message); }); } }]); }
+  /* ---- How it works: Matthew's switch for Cammie (off; his own login only) ---- */
+  function drawTeam() {
+    var box = $('teamsw'); if (!box) return; box.hidden = !D.owner; if (!D.owner) return;
+    var on = !!(D.team && D.team.on); $('teamst').textContent = on ? 'On: Cammie has the tile and her own library.' : 'Off: Cammie has no tile and every studio call answers her “not available”.';
+    $('teambtn').textContent = on ? 'Turn off' : 'Turn on for Cammie';
+  }
+  function teamFlip() {
+    var on = !(D.team && D.team.on);
+    dialog(on ? 'Open the Design studio to Cammie?' : 'Close the Design studio to Cammie?', frag(on ? '<p style="margin:0">She gets the Design studio tile on her Peak home and her own library: layouts, uploads, Peak Drive photos and downloads. The chat and Send to Posts stay yours. She never sees your designs; you see hers.</p>' : '<p style="margin:0">Her tile goes and every studio call answers her “not available”. Her saved designs stay, and you still see them.</p>'),
+      [{ t: 'Cancel', cls: 'ghost' }, { t: on ? 'Turn on' : 'Turn off', cls: 'go', fn: function () { call('dsteam', { on: on }).then(mustOk).then(function (j) { D.team = { on: j.on, who: j.who }; drawTeam(); toast(j.on ? 'On for Cammie.' : 'Off.'); }).catch(function (e) { toast(e.message); }); } }]);
+  }
   /* ---- tabs ---- */
-  function showTab(k) { [['create', 't-create', 'p-create'], ['lib', 't-lib', 'p-lib'], ['about', 't-about', 'p-about']].forEach(function (x) { var on = x[0] === k; $(x[1]).setAttribute('aria-selected', String(on)); $(x[2]).hidden = !on; }); if (k === 'create') drawStage(); if (k === 'lib') drawLib(); try { history.replaceState(null, '', '#' + k); } catch (e) {} }
+  function showTab(k) { [['create', 't-create', 'p-create'], ['lib', 't-lib', 'p-lib'], ['about', 't-about', 'p-about']].forEach(function (x) { var on = x[0] === k; $(x[1]).setAttribute('aria-selected', String(on)); $(x[2]).hidden = !on; }); if (k === 'create') drawStage(); if (k === 'lib') drawLib(); if (k === 'about') drawTeam(); try { history.replaceState(null, '', '#' + k); } catch (e) {} }
   function start(j) {
     D = j; $('gate').remove(); $('app').hidden = false; cur = blank();
-    buildCreate();
-    say('jv', 'Hi. Tell me what you need: a post, a Story, a flyer or a slide. Upload a photo or name one from the Peak Drive, and I’ll lay it out in Peak’s colors and logo.');
-    say('sys', 'Demo: J.A.R.V.I.S. follows the sample requests below.');
-    chips(['glow', 'flyer', 'slide', 'ai']);
+    buildCreate(); paintSpent();
+    say('jv', D.chat ? 'Hi. Tell me what you need: a post, a Story, a flyer or a slide, and the words for it. Upload a photo or ask for one from the Peak Drive by name, and I’ll lay it out in Peak’s colours and logo. I don’t make or change pictures.' : 'Upload a photo or pick one from the Peak Drive, pick a layout and type the words.');
     $('t-create').addEventListener('click', function () { showTab('create'); }); $('t-lib').addEventListener('click', function () { showTab('lib'); }); $('t-about').addEventListener('click', function () { showTab('about'); });
-    Array.prototype.forEach.call(document.querySelectorAll('.seg button'), function (b) { b.addEventListener('click', function () { view = b.getAttribute('data-v'); folder = 'all'; drawLib(); }); });
-    $('newf').addEventListener('click', function () { askName('New folder', '', function (v) { var w = ownerOf(); D.folders.push({ id: 'f' + Date.now(), owner: w, name: v }); drawLib(); toast('Folder made (demo).'); }); });
-    $('newd').addEventListener('click', function () { cur = blank(); showTab('create'); });
+    Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function (b) { b.addEventListener('click', function () { view = b.getAttribute('data-v'); folder = 'all'; drawLib(); }); });
+    $('newf').addEventListener('click', function () { askName('New folder', '', function (v) { call('dsfolder', { op: 'new', name: v }).then(mustOk).then(function (r) { D.folders.push(r.folder); drawLib(); toast('Folder made.'); }).catch(function (e) { toast(e.message); }); }); });
+    $('newd').addEventListener('click', function () { if (!leaveOk()) return; cur = blank(); dirty = false; hist = []; showTab('create'); });
+    if ($('teambtn')) $('teambtn').addEventListener('click', teamFlip);
     var h = (location.hash || '').slice(1); showTab(h === 'lib' || h === 'about' ? h : 'create');
   }
   function load() {
-    call('dsdemo').then(function (j) {
-      if (!j) return;
+    call('dslib').then(function (j) {
       if (!j.ok) { $('gate').innerHTML = '<h1 style="font:800 22px var(--disp)">Not available</h1><p style="color:var(--soft)">' + esc(j.error || 'This page is not open to this account.') + '</p><p><a href="../home/">Back to the home screen</a></p>'; return; }
       start(j);
     }).catch(function () { $('gate').textContent = 'No connection. The app needs the internet.'; });
   }
+  window.__ds = { cur: function () { return cur; }, D: function () { return D; }, dirty: function () { return dirty; } };
   function isLight() { return document.documentElement.getAttribute('data-theme') === 'light'; }
   function paint() { $('look').textContent = isLight() ? 'Dark' : 'Light'; }
   $('look').addEventListener('click', function () { try { localStorage.setItem('peakdesk.theme', isLight() ? 'dark' : 'light'); } catch (e) {} window.__lookApply(); paint(); });

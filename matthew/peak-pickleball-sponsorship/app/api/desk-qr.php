@@ -215,7 +215,7 @@ function homeTiles(string $me, string $role): array {
     if (docsOwner($me)) $t[] = ['k' => 'docs', 'docs' => true];
     /* 10 Dec 2026 .6 (Matthew, on Cammie's design builder: "Build me a demo first and let me look at it visually"): the Design studio DEMO,
        Matthew's own sign-in only (desk-design.php dsMay); hidden from Cammie and everyone else until he decides */
-    if (function_exists('dsMay') && dsMay($me) && $role !== APPS_ROLE) $t[] = ['k' => 'design', 'href' => '../design/'];
+    if (function_exists('dsMay') && dsMay($me) && ($role !== APPS_ROLE || dsTeamMember($me))) $t[] = ['k' => 'design', 'href' => '../design/'] + (dsOwner($me) ? [] : ['team' => true]);   /* 10 Dec .7: Cammie (apps) only while Matthew's switch is on */
     /* 9 Dec 2026 (Matthew: Peak's Google review replies, he approves each): Review replies, his own login (Claude Check looks); its count is
        the drafts waiting (counts.json from the server tool, numbers only) */
     if (function_exists('rvMay') && rvMay($me)) { $x = ['k' => 'reviews']; $c = rvCountsHome(); if ($c !== null) $x['n'] = $c; $t[] = $x; }

@@ -35,7 +35,8 @@ L+=("$REPO/shared/jv-chat/jv-lib.php|shared/jv-chat/jv-lib.php|$PUB/api/jv-lib.p
 # 5 Dec later: Peak numbers (numbers/; its API is api/desk-numbers.php, above)
 # 9 Dec: Review replies (reviews/; its API is api/desk-reviews.php, above; the server tool assistant-private/gbp-reviews.php goes up by hand, not here)
 # 10 Dec: Contracts (contracts/; its API is api/desk-cosign.php, above)
-# 10 Dec .6: the Design studio DEMO, Matthew only (design/ and its Brand Kit logo files design/kit/; its API is api/desk-design.php, above)
+# 10 Dec .6/.7: the Design studio (real for Matthew since .7; design/ and its Brand Kit logo files design/kit/; its API is api/desk-design.php, above;
+# its photo copy peak-design-drive/ comes from tools/design-drive-sync.sh on the VM, its chat tool assistant-private/design-chat.php is uploaded by hand)
 for f in home/index.html qr/index.html numbers/index.html reviews/index.html contracts/index.html design/index.html; do L+=("$T/new/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|min"); done
 for f in home/manifest.json qr/qrcode.js qr/peak-mark.png peak-logo.png design/kit/logo-fit-white.png design/kit/logo-fit-black.png design/kit/swish-white.png design/kit/slogan-white.png; do L+=("$P/app/$f|matthew/peak-pickleball-sponsorship/app/$f|$PUB/$f|copy"); done
 L+=("$P/app/peak-sign/index.php|matthew/peak-pickleball-sponsorship/app/peak-sign/index.php|public_html/peak-sign/index.php|copy")   # 30 Nov: the public contract signing page (it requires api/sign.php)
