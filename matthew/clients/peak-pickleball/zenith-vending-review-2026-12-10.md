@@ -65,7 +65,7 @@ The changes in section 1 plus points 1-5 in section 2 are the must-haves. Ask Ze
 - No automatic renewal; year 2 is a new contract (§4).
 - Insurance: whatever they normally carry (general and product liability), certificate before install and on request (§13).
 - Refunds: not needed, the machines are cashless.
-- Lien waiver: struck (§12).
+- Lien waiver: KEPT as Zenith wrote it (§12). Matthew 10 Dec, later: "leave the lein in. since brandon said nothing about the lein we will keep it in".
 - Late fee 5% of anything more than 5 days late (§6).
 - Future sponsors: decided per contract; v7 carves out current sponsors only.
 - Ad approval: Peak answers within 3 business days; no answer = not approved (§8). No category list (Peak vets every ad).

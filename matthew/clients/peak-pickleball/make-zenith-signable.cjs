@@ -35,7 +35,13 @@ const H = 792;
     [3, 'vendor_signature', 312, 315, 238, 18, 13],
     [3, 'vendor_date', 312, 350, 238, 16, 11],
   ];
-  for (const [p, name, x, top, w, h, size, val] of F) {
+  // Page 4 shifts when earlier text changes length: measure where "Initials:" sits now (it was at 81.99 when the positions above were taken).
+  const bbox = require('child_process').execFileSync('pdftotext', ['-bbox', '-f', '4', '-l', '4', IN, '-'], { encoding: 'utf8' });
+  const m = bbox.match(/yMin="([\d.]+)"[^>]*>Initials:</);
+  if (!m) throw new Error('could not find "Initials:" on page 4');
+  const shift4 = parseFloat(m[1]) - 81.99;
+  for (const [p, name, x, top0, w, h, size, val] of F) {
+    const top = p === 3 ? top0 + shift4 : top0;
     const y = H - top - h;
     if (y < 20) throw new Error(name + ' runs off the page');
     const f = form.createTextField(name);
