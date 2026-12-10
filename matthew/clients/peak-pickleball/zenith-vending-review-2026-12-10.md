@@ -50,4 +50,14 @@ The changes in section 1 plus points 1-5 in section 2 are the must-haves. Ask Ze
 2. **Screen sponsor money:** split 50/50, and Vendor's half is credited against that month's $1,000 fee. Once Vendor's half has covered the full fee for the month, the rest of that month's screen money goes 100% to Peak (§8).
 3. **5% is on sales, not profit** (§6A, renamed "Sales Share"; Net Sales = everything the machines take, less sales tax and refunds; no costs deducted).
 
-Still open: questions 5-18 (ad approval, exclusivity vs Travelin Toms and Active Nutrition, exit and renewal, service times, insurance, product say, refunds, fee pause, lien waiver, late fee, signer, attorney).
+**Second round (10 Dec), also in v7:**
+- 5. Peak may vet and approve every ad on their screens and pull any ad; no competitors of Peak, nothing unsuited to a family facility (§8).
+- 6. Their exclusivity stays, except for Peak's current sponsors (and renewals) and any tenant, now or future (§3).
+- 7. No other carve-outs.
+- 10. Restock and repair within 2 business days (§13).
+- 12. Nothing that doesn't suit a family facility; Peak can have a product removed (§13).
+- 14. The fee pause starts after 5 days closed, not 2 (§7).
+- 17. Tyler or Scott signs (signature block).
+- 18. No attorney review on Peak's side; attorneys' fees clause added as in the sponsor terms (§16A).
+
+Still open: exit and notice (8), renewal (9), insurance (11), refunds and complaints (13), lien waiver (15), late fee (16), plus the new questions in chat on 10 Dec.
