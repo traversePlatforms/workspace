@@ -10,6 +10,7 @@ Arrive about 10:30. Nothing is sent, switched on or changed live without a go.
 - [ ] Ask him to OK or fix: payment reminders (`failed-payment-reminders-DRAFT-2026-12-09.md`), phone greeting (`phone-greeting-DRAFT-2026-12-09.md`), cancel log options (`cancellation-log-plan-2026-12-09.md`).
 - [ ] Ask for the Spotify plan and the SESAC invoice (`music-licence-2026-12-09.md`: $434 for 2026, due again by 1 Jan at 5% more or higher).
 - [ ] Pick the 9 pm evening for phones and scanner.
+- [ ] **Natalie's sponsorship agreement:** ask him to read it through and check that everything Peak needs is in it, so there's no more confusion, then countersign. The countersign link went to his email 9 Dec at 4:31 pm (subject "Countersign: Natalie Ball sponsorship agreement"). She signed it as Lux & Lav Aesthetics; her logo came as ELKE Modern Massage. Confirm with her which business it is first.
 
 ## 2. Cammie
 - [ ] Automation emails: agenda `cammie-email-review-2026-12-07.pdf`.
