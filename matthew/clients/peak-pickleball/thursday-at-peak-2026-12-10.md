@@ -19,6 +19,10 @@ Arrive about 10:30. Nothing is sent, switched on or changed live without a go.
 - [ ] Google Analytics and Search Console: asked by email 9 Dec, with a new Facebook group link, LinkedIn, TikTok, website photo OK and Hotel Polaris. Follow up on anything she hasn't answered.
 
 - [ ] **Meta One for Peak** (Meta's paid subscription): a 1-week free trial started 2 Dec on Matthew's Facebook login; it renews at $39.99 a month from 9 Dec (Visa ending 6333). It gives a verified badge and impersonation protection, not cheaper or better ads. Does she use it or want the badge? If not, cancel it in Facebook billing.
+  - **Clickable links in Instagram posts:** Meta One does add them, but only from the Advanced plan ($49.99 a month): 4 linked posts and 4 linked Reels a month, unused ones don't carry over (Expert $149: 8 and 8; Max $499: 12 and 12). Peak's $39.99 matches no current plan, so it most likely has no post links. Check the plan name in Facebook Settings > Billing.
+  - **Free already:** up to 5 links in the bio, and link stickers on Stories. The free-class ads carry their own button (Sign up / Book now) with a link on Instagram, with or without Meta One.
+  - **Ask her:** does she want links in regular posts? If yes, move to Advanced on purpose and track whether those posts bring sign-ups. If not, cancel.
+  - Sources: Meta newsroom (about.fb.com, 15 Sep 2026), Meta help "About Meta One plans", Jon Loomer, TechCrunch, Search Engine Watch, Metricool.
 - [ ] Her Master Email & SMS Blueprint (5 Dec): our review is `from-cammie/blueprint-review-2026-12-05.md`. Tell her what is already built and what comes next.
 
 ## 3. Nneka and Cord
