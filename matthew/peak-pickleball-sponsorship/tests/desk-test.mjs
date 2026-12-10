@@ -33,7 +33,7 @@ for (const f of ['seed.json', 'expo-seed.json', 'peak-records.json', 'accounts.j
 const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(WEB, 'api'), { recursive: true });
 copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'peak-logo.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f));
 /* the Peak app (2026-12-05): the home screen and the QR maker beside the desk, as the deploy puts them */
-cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/contracts'), join(WEB, 'contracts'), { recursive: true });   /* 10 Dec: Contracts */ cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
+cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/contracts'), join(WEB, 'contracts'), { recursive: true }); cpSync(join(ROOT, 'app/design'), join(WEB, 'design'), { recursive: true });   /* 10 Dec .6: the Design studio demo */   /* 10 Dec: Contracts */ cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
 /* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
@@ -2657,7 +2657,7 @@ try {
         ok(ML.ok && ML.owner && JSON.stringify(ML.toSign.map((x) => x.cid).sort()) === JSON.stringify(W.all) && ML.toSign.every((x) => !x.mine && x.who === 'Tyler Somogye') && MT && MT.n.all === W.all.length && MT.n.mine === 0 && MT.n.who['Tyler Somogye'] === W.all.length && !(await mc('me')).summary.tosign,
           'Matthew sees every one waiting, each labelled with whose signature (Tyler’s), and has none of his own to sign');
         { const MK = (await mc('me')).tiles.map((t) => t.k), SK = (await sw('me')).tiles.map((t) => t.k), sh = (await mc('me')).tiles.filter((t) => ['inbox', 'proposals', 'expo', 'hiring'].includes(t.k)).map((t) => t.href).join(' ');
-          ok(['desk', 'contracts', 'inbox', 'proposals', 'expo', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/inbox ../#sponsor/proposals ../#expo/today ../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
+          ok(['desk', 'contracts', 'inbox', 'proposals', 'expo', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'design', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/inbox ../#sponsor/proposals ../#expo/today ../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
             `Matthew’s home has a tile for everything (${MK.join(', ')}); the desk shortcuts are his only`); }
         { const tk = async (f) => (await f('me')).tiles.filter((t) => t.k === 'contracts').map((t) => JSON.stringify(t)).join('');
           const LL = await bl('cclist'), SLx = await sw('cclist'); const strip = (L) => JSON.stringify({ toSign: L.toSign, signed: L.signed, out: L.out });
@@ -4412,7 +4412,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-10.5' && old !== pg, 'the build stamp is 2026-12-10.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-10.6' && old !== pg, 'the build stamp is 2026-12-10.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -6671,6 +6671,28 @@ try {
       { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Docs Owner Test', 'homedocs'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
         ok(code !== 0 && !/"h":/.test(out), 'php desk.php as … homedocs (J.A.R.V.I.S.): no handoff'); }
       ok(/"app":"docs"/.test(readFileSync(join(LD, 'home-go.log'), 'utf8')) && !readFileSync(join(LD, 'home-go.log'), 'utf8').includes(sig), 'logged (who, when), never the handoff itself'); }
+    /* ---- 10 Dec 2026 .6 (Matthew, on Cammie's design builder: "Build me a demo first and let me look at it visually and then we can decide on a
+       full push"; and his standing rule: "all the build that are complete with cammie and tyler keep hidden until I can review it myself"):
+       the Design studio DEMO, Matthew's own sign-in only (desk-design.php) ---- */
+    { const DM = client(); await DM('signin', { code: addAccount('Matthew Sharpe', 'admin') });
+      const MT = (await tiles(DM)).find((t) => t.k === 'design'); ok(MT && MT.href === '../design/', 'Matthew’s home: a Design studio tile (../design/)');
+      const j = await DM('dsdemo'); ok(j.ok && j.demo === true && j._status === 200, 'dsdemo: the demo library for Matthew');
+      ok(Array.isArray(j.designs) && j.designs.some((d) => d.owner === 'Cammie') && j.designs.some((d) => d.owner === 'Matthew') && j.designs.every((d) => /\(sample\)$/.test(d.name) && /^s[1-6]$/.test(d.photo)) && j.folders.length >= 2,
+        'made-up designs only (every name ends “(sample)”, every picture a drawn stand-in), Cammie’s and his own, in folders');
+      ok(!/https?:\/\/|@|\.jpg|\.png|drive\.google/.test(JSON.stringify(j.designs)), 'no real photo, file, link or address in the sample designs');
+      const CM = client(); await CM('signin', { code: addAccount('Cammie', 'apps') }); const TY = client(); await TY('signin', { code: addAccount('Tyler', 'apps') });
+      const deny = []; for (const [who, f] of [['Cammie', CM], ['Tyler', TY], ['the Peak apps account (Tyler Test)', ht], ['an admin who isn’t Matthew', ha], ['a seller', hs], ['an expo account', hx], ['Claude Check', cc]]) {
+        const r = await f('dsdemo'), T = await tiles(f); if (!(r._status === 403 && !r.designs && !T.some((t) => t.k === 'design'))) deny.push(who); }
+      ok(!deny.length, 'everyone else: no Design studio tile and 403 from dsdemo (Cammie, Tyler, the apps account, another admin, a seller, expo, Claude Check)' + (deny.length ? ' (not: ' + deny.join(', ') + ')' : ''));
+      ok((await client()('dsdemo'))._status === 401, 'signed out: 401');
+      { const va = client({ 'X-View-As': 'Test Seller' }); await va('signin', { code: addAccount('Matthew Sharpe', 'admin') }); const z = await va('dsdemo'); ok(z._status === 403 && !z.designs && !(await tiles(va)).some((t) => t.k === 'design'), 'not while Matthew sees through someone’s eyes (X-View-As): 403, and their home has no tile'); }
+      { let code = 0, out = ''; try { out = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'dsdemo'], { input: '{}', encoding: 'utf8', env }); } catch (e) { code = e.status; out = String(e.stdout); }
+        ok(code !== 0 && !/"designs"/.test(out), 'php desk.php as "Matthew Sharpe" dsdemo (J.A.R.V.I.S.): refused'); }
+      const pg = readFileSync(join(ROOT, 'app/design/index.html'), 'utf8');
+      ok(/call\('dsdemo'\)/.test(pg) && /id="app" hidden/.test(pg) && !/Glow Ball night \(sample\)/.test(pg), 'the page shows nothing until dsdemo answers (the sample library comes from the server, not the page)');
+      ok(!/fetch\([^)]*(posts|jvsend|send|mail)/i.test(pg) && !/method: 'POST'/.test(pg), 'the page sends nothing: no POST, no Posts, no mail (Send to Posts only explains itself)');
+      ok(/Real photo, OK to use/.test(pg) && /I don’t make pictures/.test(pg), 'the real-photo tick, and J.A.R.V.I.S. turns down making a picture');
+      const dp = readFileSync(join(ROOT, 'tools/deploy-desk.sh'), 'utf8'); ok(/design\/index\.html/.test(dp) && /design\/kit\/logo-fit-white\.png/.test(dp), 'the deploy ships design/ and its logo files'); }
     /* 9 Dec (Matthew: "yeah add the last active time"): people-active.json, at most once a minute a person; Matthew alone reads it */
     { const AF = join(LD, 'people-active.json'), rd = () => JSON.parse(readFileSync(AF, 'utf8')), now = Math.floor(Date.now() / 1000);
       let J = rd(); const ty = J['tyler test'];

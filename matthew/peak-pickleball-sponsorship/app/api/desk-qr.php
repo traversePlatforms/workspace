@@ -213,6 +213,9 @@ function homeTiles(string $me, string $role): array {
     /* 9 Dec 2026 (Matthew: "another section that is PDF/Documents. Where I can review all the pdfs and documents we've made for each
        company"): every Peak PDF and document, Matthew only; it opens Documents (assistant/docs) through a one-use handoff (homedocs, below) */
     if (docsOwner($me)) $t[] = ['k' => 'docs', 'docs' => true];
+    /* 10 Dec 2026 .6 (Matthew, on Cammie's design builder: "Build me a demo first and let me look at it visually"): the Design studio DEMO,
+       Matthew's own sign-in only (desk-design.php dsMay); hidden from Cammie and everyone else until he decides */
+    if (function_exists('dsMay') && dsMay($me) && $role !== APPS_ROLE) $t[] = ['k' => 'design', 'href' => '../design/'];
     /* 9 Dec 2026 (Matthew: Peak's Google review replies, he approves each): Review replies, his own login (Claude Check looks); its count is
        the drafts waiting (counts.json from the server tool, numbers only) */
     if (function_exists('rvMay') && rvMay($me)) { $x = ['k' => 'reviews']; $c = rvCountsHome(); if ($c !== null) $x['n'] = $c; $t[] = $x; }
