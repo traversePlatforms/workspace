@@ -1,0 +1,41 @@
+SPONSORSHIP AGREEMENT
+
+Date: {date}
+
+Thank you for sponsoring Peak Pickleball. This page sets out what we have agreed. The details that apply to every sponsor are in the Sponsorship Terms (section 7).
+
+Peak: ST4C Holdings LLC, a Colorado limited liability company doing business as Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920 ("Peak"). Contact: Peak Partnerships, partnerships@peakpickleball.us, (719) 377-4725.
+
+Sponsor: {sponsor.legal_name}, {sponsor.address} ("Sponsor"). Contact: {sponsor.signer_name}, {sponsor.email}, {sponsor.phone}. Invoices go to {sponsor.billing_email}.
+
+1. The sponsorship
+Sponsor is entering into a sponsorship agreement with Peak Pickleball for the fee and term below. Sponsorship benefits: as agreed with Peak and confirmed in writing.
+
+2. Term
+Starts {start_date} and runs {term}, to {end_date} (the "Term").
+
+3. Fees and payments
+- Sponsorship fee: {fee}, {total} in total for the Term.
+- First payment: {first_payment_terms}.
+- After that: {next_payments}.
+- ACH autopay: The deposit can be paid any way Peak accepts. Every payment after the deposit is deducted automatically by ACH from Sponsor's bank account every 28 days. Peak sets this up; Sponsor only adds its bank account once through the secure link Peak sends (Peak never asks for bank details by email). By signing, Sponsor authorizes these ACH debits until every payment under this agreement is made. Sponsor can cancel the authorization by emailing partnerships@peakpickleball.us at least 3 business days before a payment date. Cancelling doesn't cancel the payments owed under this agreement.
+
+4. Signs
+If signage is part of the sponsorship, Peak chooses where Sponsor's signs go and prepares the design. No sign is made until Sponsor approves the design in writing; Peak then has final sign-off that it meets Peak's standards. Sponsor pays the actual cost: Peak shares the cost before ordering, Sponsor pays 50% before Peak orders the sign, and Peak invoices the balance once the sign is installed, due within 30 days. The signs belong to Peak.
+
+5. What we need from you
+- Your logo in colour and in black-and-white (PNG or vector file).
+- Your full business name, the email and phone number we should use, and your website and social links.
+
+[Only when the sponsorship is exclusive:] Exclusivity: Sponsor has category exclusivity in {exclusivity_category}, judged by primary business, as Sponsorship Terms sections 8.2 to 8.5 describe. Tournament, league and event sponsorships are offered to Sponsor first (section 8.4).
+
+{special_terms}
+
+6. Renewing and ending
+Before the Term ends we will talk about renewing; nothing renews automatically unless we both agree in writing. Either of us can end this agreement early only as the Sponsorship Terms allow (for example, a missed payment not caught up after notice).
+
+7. Sponsorship Terms
+The Peak Pickleball Sponsorship Terms dated {terms_date} are part of this agreement. Read or print them at {terms_url}. If anything on this page differs from the Terms, this page wins.
+
+For Peak: {peak.legal_name}, by {peak.signer}
+For Sponsor: {sponsor.legal_name}, by {sponsor.signer_name}, {sponsor.signer_title}
