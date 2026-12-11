@@ -135,7 +135,8 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
 <div id="sheet" class="sheet" hidden></div>
 <div id="menu" class="menu" hidden><div class="mbox" id="mbox"></div></div>
 <div id="toast" class="toast" hidden></div>
-<script src="jv-chat.js"></script>   <!-- J.A.R.V.I.S. (2026-11-21): one file shared with the Peak desk (shared/jv-chat/jv-chat.js) -->
+<script src="jv-chat.js"></script>
+<script src="onboard.js"></script>   <!-- the brand guide interview (2026-12-11), behind its switch; onboard.js explains -->   <!-- J.A.R.V.I.S. (2026-11-21): one file shared with the Peak desk (shared/jv-chat/jv-chat.js) -->
 <script>
 (function () {
   'use strict';
@@ -171,7 +172,10 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
   function tLabel(t) { return { fb: 'Facebook', ig: 'Instagram', li: 'LinkedIn', lic: 'LinkedIn first comment' }[t] || t; }
   /* LinkedIn (2026-11-18, one client only) and the Facebook/Instagram hold: c.li is the connection as the server shows it (null = no LinkedIn for
      this client), c.holds the held platforms */
-  function held(c, t) { return !!(c && c.holds && c.holds[t]); }
+  function held(c, t) { return !!(c && c.holds && c.holds[t] && !c.holds[t].practice); }
+  /* practice approvals (2026-12-11, Matthew: Cammie "can approve her own post"; Peak stays unconnected): the hold stays, approving is allowed, the runner sends nothing */
+  function practice(c) { return !!(c && c.holds && ((c.holds.fb && c.holds.fb.practice) || (c.holds.ig && c.holds.ig.practice))); }
+  var PRACTICE = 'Practice for now: approving here sends nothing. Facebook and Instagram are switched off for this calendar until Matthew turns them on.';
   /* LinkedIn's "little" text: the same escaping the server sends, so the count matches what LinkedIn counts */
   function little(t) { return String(t || '').replace(/#(?=[\p{L}\p{N}])/gu, '\u0001').replace(/[\\|{}@\[\]()<>*_~#]/g, '\\$&').replace(/\u0001/g, '#'); }
   function statusOf(p) { return p.status === 'draft' && p.openRequest ? 'changes' : p.status; }
@@ -181,6 +185,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     $('app').hidden = true; $('sheet').hidden = true; $('menu').hidden = true; $('main').innerHTML = ''; $('sheet').innerHTML = ''; $('mbox').innerHTML = ''; $('who').textContent = '';
     D.me = null; D.clients = []; D.client = null; D.posts = []; D.slots = []; D.counts = null; D.pages = null; D.video = null;
     if (window.JVChat) JVChat.unmount(); jvOn = false;
+    if (window.PCOnboard) PCOnboard.reset(); obAsked = false;   /* 2026-12-11: nothing of the interview stays for the next sign-in */
     $('signin').hidden = false; $('code').focus();
   }
   $('sf').addEventListener('submit', function (e) {
@@ -204,13 +209,17 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
         : 'J.A.R.V.I.S. at your service. Tell me which post and what to change, the words, the date or the photo, and I’ll see to it. Approving stays your tap.',
       ctx: function () { return { screen: D.client ? 'client' : 'clients', client: D.client || '' }; } });
   }
+  /* the brand guide interview (2026-12-11): asked once per page load; it opens by itself only for the person the switch names, and adds
+     "Brand guide" to the menu for her and for Matthew (his: her answers and a preview of his own) */
+  var obAsked = false;
+  function obCheck() { if (obAsked || !window.PCOnboard || !D.me || D.me.app !== 'peak') return; obAsked = true; PCOnboard.check(api, function () { load(D.client || '').catch(function () {}); }); }
   function load(cid) {
     if (D.me && D.me.app) cid = D.me.app; else if (scoped() && D.me.clients.indexOf(cid) < 0) cid = home();   /* a client sign-in never asks for another client (a remembered one from Matthew's use of this phone, say) */
     return api('data', null, cid ? '&client=' + encodeURIComponent(cid) : '').then(function (j) {
       D.me = j.me; D.clients = j.clients; D.statuses = j.statuses; D.pages = j.pages; D.client = j.client || null; D.posts = j.posts || []; D.slots = j.slots || []; D.counts = j.counts || null; D.video = j.video || null;
       if (viewer()) $('who').innerHTML = esc(j.me.name) + ' <span class="pill" id="viewonly">View only</span>'; else $('who').textContent = j.me.name + (approver() ? '' : ' (drafts only)');
       if (D.client) store('postcal.client', D.client);
-      render(); jvMount();
+      render(); jvMount(); obCheck();
     });
   }
   /* where we are, kept in the browser's history (2026-10-31, Matthew: no way back to the client list from a client's calendar): the client
@@ -251,6 +260,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
       h += D.clients.filter(function (c) { return !c.archived; }).map(function (c) { return '<button data-c="' + esc(c.id) + '"><i class="dot" style="background:' + esc(c.color) + '"></i>' + esc(c.name) + '</button>'; }).join('');
       h += '<hr><button data-c="">All clients (counts)</button>';
     }
+    if (window.PCOnboard && PCOnboard.menuOk()) h += '<button data-a="brand">Brand guide</button>';
     if (D.me.role === 'admin') h += '<button data-a="clients">Manage clients</button>';
     else if (scoped() && cur() && approver()) h += '<button data-a="days">Posting days</button>';   /* 2026-12-09: an approver's (not a viewer's or a drafter's) */
     h += '<button data-a="look">Look: ' + ({ light: 'Light', dark: 'Dark' }[store('sixfold.theme')] || 'Auto') + '</button><button data-a="out">Sign out</button>';
@@ -262,6 +272,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     if (b.hasAttribute('data-c')) { showClient(b.getAttribute('data-c')); return; }
     var a = b.getAttribute('data-a');
     if (a === 'clients') openClients();
+    if (a === 'brand') PCOnboard.openGuide();
     if (a === 'days') daysForm(cur());
     if (a === 'look') { var t = store('sixfold.theme'), n = t === 'light' ? 'dark' : t === 'dark' ? null : 'light'; try { if (n) localStorage.setItem('sixfold.theme', n); else localStorage.removeItem('sixfold.theme'); } catch (er) {} if (n) document.documentElement.setAttribute('data-theme', n); else document.documentElement.removeAttribute('data-theme'); }
     if (a === 'out') api('signout', {}).then(showSignin).catch(showSignin);
@@ -377,6 +388,7 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
     h += '<div class="seg" role="group" aria-label="Type"><button data-type="single" aria-pressed="' + (p.type === 'single') + '"' + dis + '>One picture or video</button><button data-type="photoset" aria-pressed="' + (p.type === 'photoset') + '"' + dis + '>Photo set (several pictures in one post)</button></div>';
     var tb = function (t, label) { var on = p.targets.indexOf(t) >= 0, hd = held(c, t) && !on; return '<button data-t="' + t + '" aria-pressed="' + on + '"' + (dis || (hd ? ' disabled' : '')) + '>' + label + (held(c, t) ? ' (on hold)' : '') + '</button>'; };
     h += '<label class="f">Where</label><div class="seg" role="group" aria-label="Where">' + tb('fb', 'Facebook') + tb('ig', 'Instagram' + (c.ig_id ? '' : ' (none assigned)')) + (c.li ? tb('li', 'LinkedIn') : '') + '</div>';
+    if (practice(c)) h += '<p class="empty" id="practice">' + esc(PRACTICE) + '</p>';
     if (held(c, 'fb') || held(c, 'ig')) h += '<p class="empty">' + ['fb', 'ig'].filter(function (t) { return held(c, t); }).map(tLabel).join(' and ') + ' on hold for ' + esc(c.name) + ': ' + esc((c.holds.fb || c.holds.ig).why) + '</p>';
     var dv = p.at ? dstr(p.at) : '', tv = p.at ? tstr(p.at) : '';
     h += '<label class="f">When <small>(Mountain time)</small></label><div class="row2"><input type="date" id="fdate" value="' + dv + '"' + dis + ' aria-label="Date"><input type="time" id="ftime" value="' + tv + '"' + dis + ' aria-label="Time"></div>';

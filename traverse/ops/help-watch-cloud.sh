@@ -99,6 +99,7 @@ allowed() {   # allowed '<command>' [mode]: 0 = this script may send it in that 
   [[ "$c" =~ ^"$JV"\ ([a-z]+)\ reply\ $TID\ (answered|matthew)(\ refresh)?$ ]] && app_ok "${BASH_REMATCH[1]}" && return 0
   [[ "$c" =~ ^"$JV"\ ([a-z]+)\ transcript\ $TID\ $RX_AUD(\ --failed)?$ ]] && app_ok "${BASH_REMATCH[1]}" && return 0
   [[ "$c" =~ ^"$JV"\ ([a-z]+)\ final-since\ $TID\ [0-9]{10}$ ]] && app_ok "${BASH_REMATCH[1]}" && return 0
+  [[ "$c" =~ ^"$JV"\ posts\ guide\ $TID(\ helpers)?$ ]] && app_ok posts && return 0   # 11 Dec: the brand guide (read only)
   [[ "$c" =~ ^cat\ \'$RX_APPDIR/$TID/($RX_AUD|$PHO)\'$ ]] && return 0
   [[ "$c" =~ ^grep\ \'\"id\":\"$TID\"\'\ "$SITE"/(c-[a-z0-9-]{1,40})-data/rounds/help\.log$ ]] && inst_ok "${BASH_REMATCH[1]}" && return 0   # an install's final-reply check (21 Nov)
   # live only: take, reply (the watcher's own notes and the install's answers), transcripts, the final-reply check, a ticket's own files
@@ -664,6 +665,8 @@ one_app() {
   # 9 Dec (J.A.R.V.I.S. in every app): a conversation whose last writer is in ask or act mode (a view-only sign-in, the Peak apps accounts,
   # the Emails apps' and the Hiring desk's people) gets the tool session: jv.php <app> look/tool as that person, nothing else
   JVMODE=$(printf '%s' "$T" | jq -r '.mode // ""' 2>/dev/null)
+  # 11 Dec (the brand guide interview): its Finish opens a conversation marked "build": the build session makes the drafts (brand-build.sh)
+  if [ "$Q" = posts ] && [ "$JVMODE" = build ]; then build_session "$T" "$ID"; DID=1; return 0; fi
   if [ "$MM" = 0 ] && { [ "$JVMODE" = ask ] || [ "$JVMODE" = act ] || [ "$Q" = emails ] || [ "$Q" = hire ]; }; then tool_session "$Q" "$T" "$ID" "$AUD" "${JVMODE:-ask}"; DID=1; return 0; fi
   JEN=0; [ "$Q" = posts ] && [ "$MM" = 0 ] && [ "$WRITE" = vm ] && [ "$(only_jen_posts "$T")" = 1 ] && JEN=1
   if [ "$Q" = posts ] && [ "$MM" = 0 ] && [ "$JEN" = 0 ]; then posts_session "$T" "$ID" "$PF" "$AUD"; DID=1; return 0; fi
@@ -761,6 +764,7 @@ Photos in this conversation, in your working folder (open each with Read):$PICS"
 
 Voice notes, turned into text:
 $AUD"
+  [ "$Q" = posts ] && PR="$PR$(brand_guide "$ID")"   # 11 Dec: the company's brand guide, when it has one
   log "$Q $ID: tool session started ($MD, cloud)"
   OUT=$(cd "$W" && printf '%s' "$PR" | timeout 600 "$CLAUDE" -p --restricted --tools "Read,Write,Bash" --allowedTools "Bash(bash jv-app.sh *)" "Bash(bash ./jv-app.sh *)" "Edit(./*.json)" \
         --strict-mcp-config --setting-sources project --permission-mode dontAsk --model "${HELP_MODEL_INSTALL:-sonnet}" --system-prompt-file "$SF" --output-format text 2>>"$ST/jvtool-$ID.err")
@@ -771,6 +775,24 @@ $AUD"
   [ -f "$W/changed" ] && RF=refresh
   printf '%s' "$BODY" | app_reply "$Q" "$ID" "$STS" $RF
   log "$Q $ID: done ($STS${RF:+, changed something})"
+}
+# 11 Dec: the company's brand guide (the interview's answers, onboard.php), read by every post calendar session for that company; '' when none
+brand_guide() { local G; G=$(srv "$JV posts guide $1" < /dev/null 2>>"$LOG") || return 0; [ -n "$(printf '%s' "$G" | tr -d '[:space:]')" ] && printf '\n\nThe company'"'"'s brand guide (their own answers; follow it in every word you write for them):\n\n%s' "$G"; return 0; }
+build_session() {   # build_session <ticket> <id>: the brand guide build (traverse/post-calendar/tools/brand-build.sh), drafts only
+  local T="$1" ID="$2" W OUT STL BODY STS RF="" WHO HELP
+  W="$ST/jvbuild/$ID"; rm -rf "$W"; mkdir -p "$W"; WHO=$(printf '%s' "$T" | jq -r '.lastBy // .by')
+  log "posts $ID: brand guide build started for $WHO (cloud)"
+  HELP=$(srv "$JV posts guide $ID helpers" < /dev/null 2>>"$LOG" | tr -s '\r\n\t ' ' ' | cut -c1-400)
+  [ -n "$(printf '%s' "$HELP" | tr -d '[:space:]')" ] && ( session_env; cd "$WS" && bash assistant/jarvis/tools/jarvis-status.sh alert "Posts brand guide: $WHO answered who else should help make posts on the calendar: $HELP (recorded only; nobody was added)" ) > /dev/null 2>&1
+  OUT=$(cd "$WS" && JV_RUN="bash $BIN/sg.sh trav" CLAUDE="$CLAUDE" bash "$WS/traverse/post-calendar/tools/brand-build.sh" "$ID" "$W" 2>>"$ST/build-$ID.err")
+  printf '%s' "$OUT" > "$ST/build-$ID.out"
+  STL=$(printf '%s\n' "$OUT" | sed -n '1p' | tr -d '\r'); BODY=$(printf '%s\n' "$OUT" | sed '1d' | sed -e '/./,$!d')
+  STS=answered; case "$STL" in *STATUS:*matthew*|*STATUS:*MATTHEW*) STS=matthew;; *STATUS:*) ;; *) BODY="$OUT";; esac
+  if [ -z "$(printf '%s' "$BODY" | tr -d '[:space:]')" ]; then STS=matthew; BODY="I couldn't finish building your calendar, so I've passed it to Matthew. Your answers are saved; nothing is lost."; fi
+  [ -f "$W/changed" ] && RF=refresh
+  printf '%s' "$BODY" | app_reply posts "$ID" "$STS" $RF
+  ( session_env; cd "$WS" && bash assistant/jarvis/tools/jarvis-status.sh alert "Posts brand guide: $WHO finished the interview and J.A.R.V.I.S. built her calendar as drafts ($STS). $(printf '%s' "$BODY" | tr -s '\r\n\t ' ' ' | cut -c1-200)" ) > /dev/null 2>&1
+  log "posts $ID: brand guide build done ($STS${RF:+, drafts made})"
 }
 posts_session() {   # the post calendar's restricted session (help-watch.sh run_posts): ./jv-posts.sh is its only tool
   local T="$1" ID="$2" PF="$3" AUD="$4" W OUT STL BODY STS RF="" CONV PR p PICS="" JVT='\$HOME/www/traverseplatforms.com/jv-tools/jv.php'
@@ -797,6 +819,7 @@ EOF
 The chat so far (answer the last message):
 
 $CONV"
+  PR="$PR$(brand_guide "$ID")"   # 11 Dec
   [ -n "$PICS" ] && PR="$PR
 
 Photos in this conversation, in your working folder (open each with Read; a photo can go on a post with ./jv-posts.sh photo):$PICS"

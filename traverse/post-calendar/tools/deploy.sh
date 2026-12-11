@@ -15,27 +15,32 @@ SG_DEF=(bash /c/Users/SURGEI~1/.ssh/sg.sh trav); [ -f /c/Users/SURGEI~1/.ssh/sg.
 MIN="$REPO/shared/tools/minify-public.cjs"; [ -d "$REPO/node_modules/terser" ] || MIN="$REPO/../../../shared/tools/minify-public.cjs"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 D="$PC/dist"; rm -rf "${D:?}"; mkdir -p "$D/public/api" "$D/public/media" "$D/tools"
-node "$MIN" "$PC/app" "$D/public" index.html sw.js >/dev/null
+node "$MIN" "$PC/app" "$D/public" index.html sw.js onboard.js >/dev/null   # onboard.js: the brand guide interview (2026-12-11)
 node "$MIN" "$REPO/shared/jv-chat" "$D/public" jv-chat.js >/dev/null   # J.A.R.V.I.S. chat (2026-11-21), shared with the Peak desk
 cp "$PC/app/manifest.json" "$PC/app/icon-192.png" "$PC/app/icon-512.png" "$PC/app/icon-maskable-512.png" "$PC/app/apple-touch-icon.png" "$D/public/"
 cp "$PC/app/api/cal.php" "$PC/app/api/linkedin-oauth.php" "$D/public/api/"; cp "$PC/app/media/.htaccess" "$D/public/media/"
-cp "$PC/server/lib.php" "$PC/server/linkedin.php" "$PC/server/runner.php" "$PC/server/public-path.txt" "$PC/server/instances.php" "$D/tools/"
+cp "$PC/server/lib.php" "$PC/server/linkedin.php" "$PC/server/runner.php" "$PC/server/public-path.txt" "$PC/server/instances.php" "$PC/server/onboard.php" "$PC/server/onboard-api.php" "$D/tools/"
+mkdir -p "$D/jvtools"; cp "$REPO/shared/jv-chat/jv.php" "$REPO/shared/jv-chat/jv-look.php" "$D/jvtools/"   # 2026-12-11: jv-tools/ (jv.php posts build|guide); deploy-desk.sh sends the same files
 cp "$REPO/shared/jv-chat/jv-lib.php" "$D/tools/"   # the chat code cal.php and jv-tools/jv.php load (2026-11-21)
 norm() { tr -d '*' | awk '{print $1, $2}' | LC_ALL=C sort -k2; }   # "hash path", whatever md5sum's flavour
 ( cd "$D/public" && find . -type f | sed 's#^\./##' | xargs md5sum ) | norm > "$D/public.md5"
 ( cd "$D/tools" && find . -type f | sed 's#^\./##' | xargs md5sum ) | norm > "$D/tools.md5"
+( cd "$D/jvtools" && find . -type f | sed 's#^\./##' | xargs md5sum ) | norm > "$D/jvtools.md5"
 live() { "${SG[@]}" "cd $SITE/$1 2>/dev/null && md5sum $(awk '{printf "%s ", $2}' "$D/$2.md5") 2>/dev/null" < /dev/null | norm || true; }
 if [ "${1:-}" = "--check" ]; then
   for PUBP in $PUBS; do echo "page $PUBP:"; diff "$D/public.md5" <(live "public_html/$PUBP" public) && echo "  same as live"; done
   echo "tools:"; diff "$D/tools.md5" <(live post-calendar-tools tools) && echo "  same as live"
+  echo "jv-tools:"; diff "$D/jvtools.md5" <(live jv-tools jvtools) && echo "  same as live"
   exit 0
 fi
 # back up what is there (nothing on the first upload)
-BK=""; for PUBP in $PUBS; do BK="$BK public_html/$PUBP/index.html public_html/$PUBP/sw.js public_html/$PUBP/jv-chat.js public_html/$PUBP/manifest.json public_html/$PUBP/api/cal.php public_html/$PUBP/api/linkedin-oauth.php public_html/$PUBP/media/.htaccess"; done
+BK="jv-tools"; for PUBP in $PUBS; do BK="$BK public_html/$PUBP/index.html public_html/$PUBP/sw.js public_html/$PUBP/onboard.js public_html/$PUBP/jv-chat.js public_html/$PUBP/manifest.json public_html/$PUBP/api/cal.php public_html/$PUBP/api/linkedin-oauth.php public_html/$PUBP/media/.htaccess"; done
 "${SG[@]}" "cd $SITE && mkdir -p \$HOME/upload-backups && f=\$(ls -d $BK post-calendar-tools 2>/dev/null || true); if [ -n \"\$f\" ]; then tar czf \$HOME/upload-backups/before-postcal-$STAMP.tgz \$f && echo backed up to upload-backups/before-postcal-$STAMP.tgz; else echo nothing to back up; fi" < /dev/null
 ok=1
 tar -C "$D/tools" -cf - . | "${SG[@]}" "mkdir -p $SITE/post-calendar-tools && \$HOME/bin/safe-extract.sh $SITE/post-calendar-tools -" > "$D/tools.placed"
 diff "$D/tools.md5" <(norm < "$D/tools.placed") >/dev/null || { echo "tools: md5 MISMATCH"; ok=0; }
+tar -C "$D/jvtools" -cf - . | "${SG[@]}" "mkdir -p $SITE/jv-tools && \$HOME/bin/safe-extract.sh $SITE/jv-tools -" > "$D/jvtools.placed"
+diff "$D/jvtools.md5" <(norm < "$D/jvtools.placed") >/dev/null || { echo "jv-tools: md5 MISMATCH"; ok=0; }
 for PUBP in $PUBS; do
   "${SG[@]}" "cd $SITE && mkdir -p public_html/$PUBP/media && chmod 755 public_html/$PUBP public_html/$PUBP/media" < /dev/null
   tar -C "$D/public" -cf - . | "${SG[@]}" "\$HOME/bin/safe-extract.sh $SITE/public_html/$PUBP -" > "$D/public.placed"
@@ -43,4 +48,4 @@ for PUBP in $PUBS; do
   "${SG[@]}" "php -l $SITE/public_html/$PUBP/api/cal.php && php -l $SITE/public_html/$PUBP/api/linkedin-oauth.php" < /dev/null
 done
 [ $ok = 1 ] && echo "uploaded: $(wc -l < "$D/public.md5") page files to each of $PUBS, $(wc -l < "$D/tools.md5") tool files, md5 match"
-"${SG[@]}" "php -l $SITE/post-calendar-tools/lib.php && php -l $SITE/post-calendar-tools/linkedin.php && php -l $SITE/post-calendar-tools/runner.php && php -l $SITE/post-calendar-tools/instances.php" < /dev/null
+"${SG[@]}" "php -l $SITE/post-calendar-tools/lib.php && php -l $SITE/post-calendar-tools/linkedin.php && php -l $SITE/post-calendar-tools/runner.php && php -l $SITE/post-calendar-tools/instances.php && php -l $SITE/post-calendar-tools/onboard.php && php -l $SITE/post-calendar-tools/onboard-api.php && php -l $SITE/jv-tools/jv.php" < /dev/null

@@ -120,6 +120,33 @@ approved posts using it go back to draft, and the runner never sends to it or as
 
 **Roll forward (21 Nov 2026; Matthew: "dont get rid of post that havent been posted yet, instead keep moving the schedule further and further to the next dates until we have the sign ins that we need"):** `php runner.php roll <client> on "why"` / `roll <client> off`. While it is on, every runner pass checks that client. When its earliest unposted dated post (draft or approved) is under a day away, ALL its unposted dated posts move forward by the same whole number of weeks in Colorado time, keeping the weekday, the clock time, the gaps and the order. Approved posts go back to draft. Undated, published, publishing and failed posts are never touched, and nothing is deleted. Each move is written in the post history. **Surge: ON since 21 Nov** (until the Surge Facebook ownership and sign-ins are in). Watch dated wording: countdowns and holiday greetings stay as written when they move. **Pinned posts never move:** `php runner.php pin <post id> on "why"` / `pin <post id> off`. 21 Nov: the 2 Thanksgiving posts (Matthew: "Keep the thanksgiving posts for thanksgivig") and 10 toy-drive posts (the drive ends 23 Dec) are pinned on their own dates. The 3 toy-drive posts whose dates had already passed (the announcement, where to find the boxes, "Thirty-five days left") have no date now and are kept as drafts.
 
+**Practice approvals (11 Dec 2026):** `php runner.php practice <client> on|off` (needs a hold on that client). While on, the client's
+approver may approve posts on the held platforms; the runner leaves them approved and unsent, with one log line ("Not sent: ...
+(practice approvals). Nothing went out."), no failure and no email. Off puts those approvals back to draft. Peak only, as part of
+switching on the brand-guide interview.
+
+## Brand guide interview, Peak only (built 11 Dec 2026, SWITCHED OFF)
+
+A first-run interview (21 questions, chips + "Type my own", uploads at Q13/Q14, series and event rows at Q18) that builds the
+client's brand guide and then a first month of DRAFT posts. Code: `server/onboard.php` (questions, store, plan, guide),
+`server/onboard-api.php` (ob* actions in cal.php), `app/onboard.js` (the screens), `tools/brand-build.sh` + `tools/peak-card/`
+(the build session and designed cards), `traverse/ops/jarvis-posts-build-prompt.md` (its rules), `shared/jv-chat/jv.php posts
+build|guide` (the only tools the build session has). Only `PC_OB_APPS` (peak) has it; every other calendar answers 404.
+
+- **Switch** (`post-calendar-<co>-data/onboarding.json`): `php runner.php onboarding peak on "Cammie"|off|status`. While off,
+  Cammie sees exactly the old calendar. Matthew's own sign-in always has menu > Brand guide > "Preview the interview": answers go
+  to `brand-preview/`, are never built, and never touch the calendar.
+- **Turn it on, all steps together:** `bash traverse/post-calendar/tools/peak-onboarding-on.sh on --matthew-said-go` (status:
+  `... status`; undo the switch: `... off`). It backs up Peak's data and media, removes the demo drafts (`clearposts peak --keep-by
+  Cammie --go`, JSON backup in ~/upload-backups; `restoreposts <backup>` undoes it), turns roll forward off, turns practice
+  approvals on, makes sure Cammie's desk apps include `posts:full`, then switches the interview on for Cammie.
+- **On finish:** `brand/brand-guide.md` + `.json` are saved, the plan is frozen in `brand/first-plan.json`, and a build ticket goes
+  into the J.A.R.V.I.S. chat (mode `build`). The cloud watcher runs `brand-build.sh`: one draft per plan slot, pictures from her
+  good uploads, then real Peak Drive photos, then designed cards; never AI. It writes a summary into her chat and alerts Matthew.
+  Helpers named at Q4 only go to Matthew as an alert; nobody is added.
+- The guide is added to every later posts and tool session's prompt for that company. `php runner.php brandguide peak [--preview]`
+  prints it.
+
 ## Designed cards: Change photo, and photos on a change request (19 Nov 2026)
 
 Matthew, 19 Nov: Jen "wanted to put her own photo as the background of today's designed post card, and couldn't ... Is there a way we can

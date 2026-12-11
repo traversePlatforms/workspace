@@ -173,7 +173,7 @@ function pcProblems(array $S, array $p): array {
     if (!$p['at']) $why[] = 'Pick a date and time.';
     elseif ((int) $p['at'] < pcNow() + 60) $why[] = 'The time has passed. Pick a time in the future.';
     $t = (array) $p['targets']; if (!$t) $why[] = $c && pcLiAllowed((string) $c['id']) ? 'Pick where it goes.' : 'Pick Facebook, Instagram or both.';
-    foreach (['fb', 'ig'] as $w) if (in_array($w, $t, true) && ($h = pcHeld($c, $w))) $why[] = pcPlace($w) . ' is on hold for ' . $c['name'] . ' (' . $h['why'] . '). Untick it.';
+    foreach (['fb', 'ig'] as $w) if (in_array($w, $t, true) && ($h = pcHeld($c, $w)) && empty($h['practice'])) $why[] = pcPlace($w) . ' is on hold for ' . $c['name'] . ' (' . $h['why'] . '). Untick it.';
     $n = count((array) $p['images']); $vid = pcHasVideo($p);
     $liOnly = $t === ['li'];   /* a LinkedIn-only post may be words alone (2026-11-18) */
     if ($p['type'] === 'photoset' && $vid) $why[] = 'A photo set takes pictures only. Make the video its own post.';
@@ -714,3 +714,4 @@ function pcSessionMe(): ?array {
 }
 
 require __DIR__ . '/linkedin.php';   /* LinkedIn company-page posting and the Facebook/Instagram hold (2026-11-18) */
+require __DIR__ . '/onboard.php';   /* the brand guide interview, behind its switch (2026-12-11) */

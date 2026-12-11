@@ -410,6 +410,21 @@ function pcLiStats(callable $say): void {
 
 /* ---- the Facebook / Instagram hold (2026-11-18): a client-level flag; held platforms cannot be approved and the runner never sends to them ---- */
 function pcHeld(?array $c, string $where): ?array { $h = $c['holds'][$where] ?? null; return is_array($h) ? $h : null; }
+/** practice approvals (2026-12-11, Matthew: Cammie "can approve her own post", Peak still unconnected): a held platform marked practice can be
+    approved, and the runner still sends nothing to it: a due approved post whose every target is a practice hold stays approved, unsent, with one
+    history line (no failure, no email). Only on a held platform; lifting the hold (unhold) is still the only way anything goes out. */
+function pcPractice(?array $c, string $where): bool { $h = pcHeld($c, $where); return $h !== null && !empty($h['practice']); }
+function pcSetPractice(string $cid, bool $on, string $by): int {
+    return pcMutate(function (array &$S) use ($cid, $on, $by) {
+        if (!isset($S['clients'][$cid])) return -1;
+        $n = 0; foreach (['fb', 'ig'] as $t) if (isset($S['clients'][$cid]['holds'][$t]) && is_array($S['clients'][$cid]['holds'][$t])) {
+            if ($on) $S['clients'][$cid]['holds'][$t]['practice'] = true; else unset($S['clients'][$cid]['holds'][$t]['practice']); $n++; }
+        if (!$on) foreach ($S['posts'] as &$p) if ($p['client'] === $cid && $p['status'] === 'approved' && array_intersect(['fb', 'ig'], (array) $p['targets'])) { $p['status'] = 'draft'; $p['approval'] = null; pcLog($p, $by, 'Approval dropped: practice approvals switched off'); }
+        unset($p);
+        pcEvent(['t' => 'client', 'id' => $cid, 'by' => $by, 'what' => 'practice approvals ' . ($on ? 'on' : 'off') . ' (' . $n . ' held platform' . ($n === 1 ? '' : 's') . ')']);
+        return $n;
+    });
+}
 function pcSetHold(string $cid, array $targets, ?string $why, string $by): int {
     return pcMutate(function (array &$S) use ($cid, $targets, $why, $by) {
         if (!isset($S['clients'][$cid])) return -1;

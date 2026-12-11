@@ -43,7 +43,7 @@ if ((string) getenv('PC_PUBLIC') === '' && (string) getenv('PC_INSTANCE') === ''
         exit(0);
     }
     $pcC = (string) ($pcArgs[1] ?? '');
-    if (in_array($pcArgs[0], ['hold', 'unhold', 'roll', 'show', 'requests'], true) && isset($pcList[$pcC])) putenv('PC_INSTANCE=' . $pcC);
+    if (in_array($pcArgs[0], ['hold', 'unhold', 'roll', 'show', 'requests', 'clearposts', 'practice', 'onboarding', 'brandguide'], true) && isset($pcList[$pcC])) putenv('PC_INSTANCE=' . $pcC);
     unset($pcList, $pcArgs, $pcC);
 }
 require __DIR__ . '/lib.php';
@@ -128,6 +128,58 @@ if ($cmd === 'pin') {   /* 21 Nov, Matthew: "Keep the thanksgiving posts for tha
     if ($r < 0) { fwrite(STDERR, "no such post\n"); exit(1); }
     echo ($on === 'on' ? 'pinned: ' : 'unpinned: '), $pid, "\n"; exit(0);
 }
+/* ---- the brand guide interview (2026-12-11, onboard.php; Matthew: "build it but keep it HIDDEN from Cammie for now"). Switched on only on
+   his go, by tools/peak-onboarding-on.sh, which runs these in order:
+     php runner.php clearposts <client> --backup <file.json> [--keep-by "Name"] [--go]   every post of that client (but ones the named person
+         made) to Removed (the calendar's own Remove: kept in the state, never deleted); the posts written to <file.json> first. Without --go
+         it only lists. Refuses an approved, publishing or published post.
+     php runner.php practice <client> on|off     practice approvals on its held platforms (linkedin.php pcSetPractice)
+     php runner.php onboarding <client> on "Name"[,"Name"] | off | status    the switch (and who it is for)
+     php runner.php brandguide <client> [--preview]   the finished guide as J.A.R.V.I.S. reads it ---- */
+if ($cmd === 'clearposts') {
+    $cid = (string) ($args[1] ?? ''); $bi = array_search('--backup', $args, true); $bk = $bi !== false ? (string) ($args[$bi + 1] ?? '') : '';
+    $ki = array_search('--keep-by', $args, true); $keep = $ki !== false ? trim((string) ($args[$ki + 1] ?? '')) : ''; $go = in_array('--go', $args, true);
+    if ($cid === '' || $bk === '') { fwrite(STDERR, "usage: php runner.php clearposts <client> --backup <file.json> [--keep-by \"Name\"] [--go]\n"); exit(1); }
+    $S = pcState(); if (!isset($S['clients'][$cid])) { fwrite(STDERR, "no such client\n"); exit(1); }
+    $mine = fn(array $p) => $keep !== '' && strcasecmp((string) ($p['created']['by'] ?? ($p['log'][0]['by'] ?? '')), $keep) === 0;
+    $hit = array_filter($S['posts'], fn($p) => $p['client'] === $cid && $p['status'] !== 'removed' && !$mine($p));
+    $kept = array_filter($S['posts'], fn($p) => $p['client'] === $cid && $p['status'] !== 'removed' && $mine($p));
+    $stuck = array_filter($hit, fn($p) => in_array($p['status'], ['approved', 'publishing', 'published'], true));
+    foreach ($hit as $p) echo ($go ? 'remove ' : 'would remove '), $p['id'], ' ', $p['status'], ' ', $p['at'] ? pcWall((int) $p['at'], 'D j M g:i a') : 'not scheduled', ' ', mb_substr(str_replace("\n", ' ', (string) $p['fb']), 0, 50), "\n";
+    foreach ($kept as $p) echo 'keep ', $p['id'], ' (made by ', $keep, ')', "\n";
+    if ($stuck) { fwrite(STDERR, count($stuck) . " post(s) approved or gone out: unapprove them first; nothing changed\n"); exit(1); }
+    if (!$go) { echo count($hit), " post(s) would go; add --go\n"; exit(0); }
+    if (is_file($bk)) { fwrite(STDERR, "the backup file is already there; pick a new name\n"); exit(1); }
+    $j = json_encode(['client' => $cid, 'at' => pcNow(), 'posts' => array_values($hit)], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    if ($j === false || @file_put_contents($bk, $j) !== strlen($j)) { fwrite(STDERR, "could not write the backup; nothing changed\n"); exit(1); }
+    @chmod($bk, 0600);
+    $ids = array_keys($hit);
+    $n = pcMutate(function (array &$S) use ($ids) { $n = 0; foreach ($ids as $id) { $p = &$S['posts'][$id]; if (in_array($p['status'], ['approved', 'publishing', 'published', 'removed'], true)) { unset($p); continue; } $p['status'] = 'removed'; pcLog($p, 'server (clearposts)', 'Removed: the calendar was cleared for the brand guide build'); unset($p); $n++; } return $n; });
+    echo "removed $n post(s); backup $bk\n"; exit(0);
+}
+if ($cmd === 'restoreposts') {   /* undo clearposts: the posts in that backup that are Removed now go back to what they were (drafts) */
+    $bk = (string) ($args[1] ?? ''); $B = json_decode((string) @file_get_contents($bk), true);
+    if (!is_array($B) || !isset($B['posts'])) { fwrite(STDERR, "usage: php runner.php restoreposts <backup.json from clearposts>\n"); exit(1); }
+    $ids = array_column((array) $B['posts'], 'status', 'id');
+    $n = pcMutate(function (array &$S) use ($ids) { $n = 0; foreach ($ids as $id => $was) { if (($S['posts'][$id]['status'] ?? '') !== 'removed') continue; $S['posts'][$id]['status'] = in_array($was, ['draft', 'failed'], true) ? $was : 'draft'; pcLog($S['posts'][$id], 'server (restoreposts)', 'Brought back from the clearposts backup'); $n++; } return $n; });
+    echo "restored $n post(s)\n"; exit(0);
+}
+if ($cmd === 'practice') {
+    $cid = (string) ($args[1] ?? ''); $on = (string) ($args[2] ?? '');
+    if ($cid === '' || !in_array($on, ['on', 'off'], true)) { fwrite(STDERR, "usage: php runner.php practice <client> on|off\n"); exit(1); }
+    $n = pcSetPractice($cid, $on === 'on', 'server (practice)'); if ($n < 0) { fwrite(STDERR, "no such client\n"); exit(1); }
+    if ($on === 'on' && $n === 0) { fwrite(STDERR, "nothing is on hold for $cid: practice approvals need a hold (php runner.php hold $cid fb,ig \"why\")\n"); exit(1); }
+    echo 'practice approvals ', $on, ': ', $cid, " ($n held platform(s))\n"; exit(0);
+}
+if ($cmd === 'onboarding') {
+    $cid = (string) ($args[1] ?? ''); $on = (string) ($args[2] ?? 'status');
+    if ($cid === '' || !in_array($on, ['on', 'off', 'status'], true) || ($on === 'on' && trim((string) ($args[3] ?? '')) === '')) { fwrite(STDERR, "usage: php runner.php onboarding <client> on \"Name\"[,\"Name\"] | off | status\n"); exit(1); }
+    if (!isset(pcState()['clients'][$cid])) { fwrite(STDERR, "no such client\n"); exit(1); }
+    if ($on !== 'status') pcObSet($on === 'on', $on === 'on' ? array_map('trim', explode(',', (string) $args[3])) : [], 'server (onboarding)');
+    $c = pcObCfg(); $A = pcObRead(false);
+    echo 'onboarding ', $c['on'] ? 'ON' : 'off', ' for ', implode(', ', $c['for']) ?: '(nobody)', '; answers: ', $A['done'] ? 'finished ' . pcWall((int) $A['done']) : ($A['started'] ? 'started, step ' . $A['step'] : 'none'), ', ', count((array) $A['uploads']), ' upload(s)', $A['ticket'] !== '' ? ', build conversation ' . $A['ticket'] : '', "\n"; exit(0);
+}
+if ($cmd === 'brandguide') { $pv = in_array('--preview', $args, true); $f = pcObDir($pv) . '/brand-guide.md'; if (!is_file($f)) { fwrite(STDERR, "no finished brand guide\n"); exit(1); } echo file_get_contents($f); exit(0); }
 if ($cmd === 'linkedin') {   /* what the page shows, never tokens */
     $S = pcState(); echo 'LinkedIn app keys on the server: ', pcLiApp() ? 'yes' : 'no', "\n";
     foreach (PC_LI_CLIENTS as $cid) {
@@ -163,6 +215,11 @@ $legacyLive = is_file(PC_SITE . '/sixfold-private/social-queue.json');
         }
         $c = $S['clients'][$p['client']] ?? null;
         if (!$c || !empty($c['archived'])) { $p['status'] = 'draft'; $p['approval'] = null; pcLog($p, 'runner', 'Not sent: the client is archived. Back to draft.'); continue; }
+        $tg = (array) $p['targets'];   /* practice approvals (2026-12-11): every target a practice hold: stays approved, nothing sent, said once */
+        if ($tg && !array_diff($tg, ['fb', 'ig']) && !array_filter($tg, fn($w) => !pcPractice($c, $w))) {
+            if (empty($p['practiceSeen'])) { $p['practiceSeen'] = 1; pcLog($p, 'runner', 'Not sent: ' . implode(' and ', array_map('pcPlace', $tg)) . ' are switched off for ' . $c['name'] . ' (practice approvals). Nothing went out.'); }
+            continue;
+        }
         if ($now - (int) $p['at'] > PC_LATE) {
             $p['status'] = 'failed'; $p['error'] = 'Missed: more than 6 hours past its time when the runner saw it, so it was not posted.';
             pcLog($p, 'runner', 'Missed (over 6 hours late), not posted'); $mail[] = $id; continue;
