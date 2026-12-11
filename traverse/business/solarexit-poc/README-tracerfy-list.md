@@ -94,3 +94,23 @@ Per Matthew's 11 Dec figures: about $0.02 per match with owner name + address.
   live there. They could come back later by pulling the person's name out of the trust name.
 - Aurora's permit data is CC-BY-SA (share-alike). For an internal call list it doesn't change anything; flag it before any resale.
 - Denver has no solar permit layer, so Denver homes aren't in the pool. Older systems are undercounted where sources start late.
+
+## Scored 5,000 (11 Dec 2026, replaces newest-first for the lookup)
+
+Matthew 11 Dec: pull the 5,000 homes likeliest to want out. Builder: `out/build-solar-score.mjs`; files `out/tracerfy-scored-5000.csv`
+(upload) and `out/solar-homes-scored-5000.csv` (rank, score, the reasons, permit month, last sale month). Facts about the house and the
+install only, never about the person.
+
+| Signal | Points | Source |
+|---|---|---|
+| New owner since the solar permit (last market sale month after the permit month) | 50 | `moved-<town>.json` (county sale records) |
+| Install 6-18 months old / 18-48 / older / under 6 | 20 / 12 / 5 / 0 | permit month |
+| Weak roof: yearly kWh per kW after shade in the bottom quarter of these homes (1,156 or less) / second quarter (to 1,233) | 20 / 8 | `solar-<town>.json` yk x sf (LiDAR + PVWatts) |
+| Recent install (6-18 months) on a weak roof | +10 | both of the above |
+| Hail 1 inch or bigger at the house after the permit | 8 | `hail-<town>.json` |
+| Re-roof permit after the solar permit (panels came off) | 6 | permit `r` |
+| Owner lives elsewhere | -10 | door `occ` |
+
+Ties: plain house, newest permit, town, address. Results: all 2,784 new-owner homes made the 5,000 (2,972 sold after the permit
+before the person/duplicate filters); 2,394 weak roofs, 492 recent-on-weak, 3,780 with hail, 1,591 re-roofed; lowest score kept 33;
+18,507 of the 24,282 homes have roof data. Not used yet: installer out of business (needs a sourced list per company).
