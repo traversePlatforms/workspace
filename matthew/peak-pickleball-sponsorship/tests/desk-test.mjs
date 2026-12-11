@@ -7251,6 +7251,28 @@ try {
         ans(PB, 1797000300); const AN = await DM('dsteam', { arm: true }); ok(AN.on === true && AN.arm === false && await camOpen(), 'armed after she has already finished: it opens at once');
         ok((await DM('dsteam', { on: false })).on === false && TF().arm === false, 'off, not armed: as it was'); rmSync(join(LD, 'pc-peak'), { recursive: true, force: true }); }
       { const pgA = readFileSync(join(ROOT, 'app/design/index.html'), 'utf8'); ok(/id="teamarm"/.test(pgA) && /Open it for Cammie when her interview is finished/.test(pgA) && /call\('dsteam', \{ arm: arm \}\)/.test(pgA), 'the studio, About: the arm beside the switch'); }
+      /* ---- 11 Dec (Matthew: "give me the ability inside my home page to view other people's home pages similar to how I do with other
+         applications"): See someone's home, Matthew only, look only ---- */
+      { const MH = client(); await MH('signin', { code: addAccount('Matthew Sharpe', 'admin') });
+        const ME0 = await MH('me'), CM0 = await CM('me'), TY0 = await TY('me');
+        ok(ME0.canView === true && !ME0.viewing && !CM0.canView && !TY0.canView, 'home: Matthew’s home offers See someone’s home; Cammie’s and Tyler’s don’t');
+        const HL = await MH('viewaslist&home=1'), DL0 = await MH('viewaslist'), nm = (L) => (L.people || []).map((p) => p.name);
+        ok(HL.ok && ['Cammie', 'Tyler', 'Test Seller'].every((n) => nm(HL).includes(n)) && HL.people.find((p) => p.name === 'Cammie').role === 'apps' && !nm(HL).includes('Matthew Sharpe') && !nm(DL0).includes('Cammie') && !nm(DL0).includes('Tyler'), 'the home’s list: everyone with a Peak sign-in, the Peak apps accounts (Cammie, Tyler) included, not Matthew; the desk’s own list as before (no apps accounts)');
+        ok((await CM('viewaslist&home=1'))._status === 403 && (await TY('viewaslist&home=1'))._status === 403 && (await ha('viewaslist&home=1'))._status === 403, 'nobody else gets the list: Cammie, Tyler, another admin 403');
+        const VC = client({ 'X-View-As': 'Cammie' }); await VC('signin', { code: addAccount('Matthew Sharpe', 'admin') });
+        const V1 = await VC('me'), C1 = await CM('me');
+        ok(V1.ok && V1.viewing === true && V1.name === 'Cammie' && V1.role === 'apps' && ks(V1.tiles) === ks(C1.tiles) && JSON.stringify(V1.tiles) === JSON.stringify(C1.tiles) && JSON.stringify(V1.summary) === JSON.stringify(C1.summary), 'as Cammie: her home exactly as hers (name, tiles ' + ks(C1.tiles) + ', counts, summary)');
+        const VT = client({ 'X-View-As': 'Tyler' }); await VT('signin', { code: addAccount('Matthew Sharpe', 'admin') }); const T1 = await VT('me'), T2 = await TY('me');
+        ok(T1.name === 'Tyler' && JSON.stringify(T1.tiles) === JSON.stringify(T2.tiles) && JSON.stringify(T1.summary) === JSON.stringify(T2.summary), 'as Tyler: his tiles and his summary (his 1–3 star review count included when there is one)');
+        const GL = existsSync(join(LD, 'home-go.log')) ? readFileSync(join(LD, 'home-go.log'), 'utf8').length : 0;
+        const w1 = await VC('homego', { app: 'posts' }), w2 = await VC('homedocs', {}), w3 = await VC('data'), w4 = await VC('qrsave', { name: 'x' }), w5 = await VC('dssave', { design: {} });
+        ok([w1, w2, w3, w4, w5].every((r) => !r.ok && r._status >= 400) && (existsSync(join(LD, 'home-go.log')) ? readFileSync(join(LD, 'home-go.log'), 'utf8').length : 0) === GL, 'look only: as Cammie, opening an app, Documents, the desk, a QR save, a design: all refused, nothing in home-go.log');
+        const VS = client({ 'X-View-As': 'Home Counts Seller' }); await VS('signin', { code: addAccount('Matthew Sharpe', 'admin') }); const S1 = await VS('me'), S2 = await hs('me');
+        ok(S1.viewing === true && S1.name === 'Home Counts Seller' && JSON.stringify(S1.tiles) === JSON.stringify(S2.tiles) && JSON.stringify(S1.summary) === JSON.stringify(S2.summary), 'as a desk account (a seller): their home, tiles and counts');
+        const CX = client({ 'X-View-As': 'Tyler' }); await CX('signin', { code: addAccount('Cammie', 'apps') }); const X1 = await CX('me');
+        ok(X1.name === 'Cammie' && !X1.viewing && !X1.canView, 'the header means nothing on anyone else’s sign-in (Cammie stays Cammie)');
+        { let r = ''; try { r = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'viewaslist'], { env, input: '{}', encoding: 'utf8' }); } catch (e) { r = String(e.stdout || '') + 'exit ' + e.status; } ok(!/"people"/.test(r), 'never through J.A.R.V.I.S. (php desk.php as): no list'); }
+        const pgH = readFileSync(join(ROOT, 'app/home/index.html'), 'utf8'); ok(/peakhome\.viewas/.test(pgH) && /sessionStorage/.test(pgH) && /X-View-As/.test(pgH), 'the page keeps the person per tab (sessionStorage) and says so on its one read (X-View-As)'); }
       globalThis.__DS = { code: addAccount('Matthew Sharpe', 'admin'), id: ID };
       const pg = readFileSync(join(ROOT, 'app/design/index.html'), 'utf8');
       ok(/call\('dslib'\)/.test(pg) && /id="app" hidden/.test(pg) && !/\bdemo\b|Demo|stand-in|SCRIPT\s*=|dsdemo/.test(pg.replace(/\/\*[\s\S]*?\*\//g, '')), 'the page: nothing shows until dslib answers; no demo badge, strip, stand-ins or scripted chips');
@@ -7297,7 +7319,7 @@ try {
     /* the header: a theme button and the initial's menu, by keyboard */
     ok(await js(`(()=>{const a=document.getElementById('avatar');return a.textContent==='T'&&a.getAttribute('aria-haspopup')==='menu'&&a.getAttribute('aria-expanded')==='false'&&document.getElementById('menu').hidden&&!!document.querySelector('#look svg')&&document.getElementById('look').getAttribute('aria-label')==='Light mode'&&getComputedStyle(a).borderTopColor==='rgb(35, 197, 226)'})()`), 'the header: a theme icon button (labelled) and a round initial with a cyan ring (a menu button)');
     await js(`(()=>{const a=document.getElementById('avatar');a.focus();a.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));return 1})()`); await sleep(100);
-    ok(await js(`!document.getElementById('menu').hidden&&document.getElementById('avatar').getAttribute('aria-expanded')==='true'&&document.activeElement===document.getElementById('mlook')&&/Test Admin/.test(document.getElementById('mname').textContent)&&/Admin/.test(document.getElementById('mrole').textContent)&&document.querySelectorAll('#menu [role=menuitem]').length===2`), 'the down arrow opens the menu on its first item: the name and role, Light mode, Sign out');
+    ok(await js(`!document.getElementById('menu').hidden&&document.getElementById('avatar').getAttribute('aria-expanded')==='true'&&document.activeElement===document.getElementById('mlook')&&/Test Admin/.test(document.getElementById('mname').textContent)&&/Admin/.test(document.getElementById('mrole').textContent)&&[...document.querySelectorAll('#menu [role=menuitem]')].filter(b=>!b.hidden).length===2`), 'the down arrow opens the menu on its first item: the name and role, Light mode, Sign out');
     await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`); ok(await js(`document.activeElement.id==='signout'`), 'arrows move through the menu');
     await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(50);
     ok(await js(`document.getElementById('menu').hidden&&document.activeElement.id==='avatar'&&document.getElementById('avatar').getAttribute('aria-expanded')==='false'`), 'Escape closes it, focus back on the initial');
@@ -7625,6 +7647,39 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
   } catch (e) { failN++; console.log('  FAIL the canvas editing on the screen threw: ' + e.stack); }
+  /* ---- 11 Dec on the screen: See someone's home (Matthew only) ---- */
+  console.log('The Peak home: See someone’s home, on the screen');
+  try {
+    const DS = globalThis.__DS; if (!DS) throw new Error('the studio checks did not run');
+    const SHOTS = process.env.DS_SHOTS || ''; const shotTo = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')||document.querySelectorAll('.tile').length>0`, 'home');
+    if (await js(`!!document.querySelector('.signin input')`)) { await js(`(()=>{const i=document.querySelector('.signin input');i.value='${DS.code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); }
+    await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'Matthew’s home');
+    ok(await jsUntil(`!document.getElementById('mva').hidden&&document.getElementById('vabar').hidden`), 'home: Matthew’s menu has See someone’s home; no viewing bar on his own');
+    await js(`document.getElementById('avatar').click()`); await sleep(200);
+    ok(await js(`(()=>{const m=document.getElementById('menu'),r=m.getBoundingClientRect();return [[.5,.9],[.5,.6],[.2,.95]].every(([x,y])=>m.contains(document.elementFromPoint(r.left+r.width*x,r.top+r.height*y)))})()`), 'the account menu opens above the summary card and the tiles (nothing covers it)');
+    ok(await js(`(()=>{const top=document.querySelector('.top'),c=document.getElementById('sum').hidden?document.querySelector('.tile'):document.getElementById('sum'),r=c.getBoundingClientRect(),e=document.elementFromPoint(r.left+12,r.top+8);return !!e&&c.contains(e)&&!top.contains(e)})()`), 'and the navy header stays under the card: menu open, the card’s top corner is still the card');
+    await shotTo('home-menu-desktop.png'); await js(`document.getElementById('mva').click()`);
+    ok(await jsUntil(`!document.getElementById('vapick').hidden&&!!document.querySelector('#valist [data-va="Cammie"]')&&!!document.querySelector('#valist [data-va="Tyler"]')`), 'the picker lists everyone, Cammie and Tyler included');
+    execFileSync('php', [join(WEB, 'api/desk.php'), 'setapps', 'Cammie', 'qr,numbers'], { env, encoding: 'utf8' });   /* her apps, so her home has tiles to look at */
+    await js(`document.querySelector('#valist [data-va="Cammie"]').click()`); await sleep(800);
+    await waitFor(`!document.getElementById('vabar').hidden&&document.querySelectorAll('.tile').length>0`, 'Cammie’s home');
+    const own = await js(`fetch('/api/desk.php?action=me',{credentials:'same-origin',headers:{'X-View-As':'Cammie'}}).then(r=>r.json()).then(j=>j.tiles.map(t=>t.k).join())`);
+    ok(await js(`document.getElementById('vatext').textContent==='Viewing Cammie’s home — look only'&&document.getElementById('hello').textContent==='Hi, Cammie'&&sessionStorage.getItem('peakhome.viewas')==='Cammie'`) && await js(`[...document.querySelectorAll('.tile')].map(t=>t.getAttribute('data-app')).join()`) === own, 'picked: “Viewing Cammie’s home — look only”, Hi, Cammie, her tiles (' + own + '), kept for this tab');
+    const at = await js(`location.href`), k0 = await js(`document.querySelector('.tile[data-app]:not([data-app="desk"])').getAttribute('data-app')`); await js(`document.querySelector('.tile[data-app="${k0}"]').click()`); await sleep(400);
+    ok(await js(`location.href`) === at && await js(`(document.querySelector('.tile[data-app="${k0}"] [data-line]')||{}).textContent==='Opens only from Cammie’s own sign-in'`), 'a tap on one of her apps (' + k0 + ') opens nothing: “Opens only from Cammie’s own sign-in”');
+    await shotTo('home-viewas-desktop.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Page.reload'); await sleep(1000);
+    await waitFor(`!document.getElementById('vabar').hidden&&document.querySelectorAll('.tile').length>0`, 'still Cammie’s home after a reload');
+    ok(await js(`document.documentElement.scrollWidth<=390&&document.getElementById('vabar').getBoundingClientRect().width<=390`), 'on a phone (390): the bar fits, still her home after a reload'); await shotTo('home-viewas-phone.png');
+    await js(`document.getElementById('vaexit').click()`); await sleep(800); await waitFor(`document.querySelectorAll('.tile').length>0`, 'his own home');
+    ok(await jsUntil(`document.getElementById('vabar').hidden&&!sessionStorage.getItem('peakhome.viewas')&&/^Hi, Matthew/.test(document.getElementById('hello').textContent)`), 'Exit: back to his own home');
+    await js(`document.getElementById('avatar').click()`); await sleep(250);
+    ok(await js(`(()=>{const m=document.getElementById('menu'),r=m.getBoundingClientRect(),top=document.querySelector('.top'),c=document.getElementById('sum').hidden?document.querySelector('.tile'):document.getElementById('sum'),q=c.getBoundingClientRect(),e=document.elementFromPoint(q.left+12,q.top+8);return m.contains(document.elementFromPoint(r.left+r.width/2,r.bottom-6))&&!!e&&c.contains(e)&&!top.contains(e)})()`), 'on a phone too: the menu over the card, the header under it');
+    await shotTo('home-menu-phone.png'); await js(`document.getElementById('avatar').click()`);
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+  } catch (e) { failN++; console.log('  FAIL the home’s See someone’s home threw: ' + e.stack); }
   /* ---- 7 Dec 2026 on the screen: Leads your own (Matthew's Mine / Everyone), the Inbox like Gmail, See through their eyes, and a card
      opened never moves a follow-up ---- */
   console.log('7 Dec on the screen');

@@ -30,7 +30,7 @@
 *{box-sizing:border-box}html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased}
 .wrap{max-width:1080px;margin:0 auto}
-.top{background:var(--navy);color:#fff;border-radius:0 0 28px 28px;padding:calc(env(safe-area-inset-top) + 18px) 0 64px;position:relative;z-index:10}.top:has(.menu:not([hidden])){z-index:30}/* 11 Dec: the account menu opened behind the summary card and tiles (z-index 11) */
+.top{background:var(--navy);color:#fff;border-radius:0 0 28px 28px;padding:calc(env(safe-area-inset-top) + 18px) 0 64px;position:relative}/* 11 Dec: no z-index here, so the header is no stacking context: its account menu (z-index 20) opens over the summary card and tiles (11), and the header itself stays under them */
 .top .wrap{padding:0 20px}
 .bar{display:flex;align-items:center;gap:10px}
 .bar img.logo{height:18px;width:auto;filter:invert(1);display:block;flex:none}
@@ -77,15 +77,31 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
 .tvback{display:inline-flex;align-items:center;min-height:36px;padding:0 12px;border-radius:999px;border:1px solid #ffffff40;color:#fff;text-decoration:none;font:600 13px var(--sans);flex:none;margin-right:4px}
 .tvback[hidden]{display:none}.tvback:not([hidden]) ~ img.logo{flex:0 1 auto;min-width:0;object-fit:contain;object-position:left center}.tvback:hover{background:#ffffff1a}.tvback:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* 11 Dec 2026: See someone's home (Matthew only): the bar while he looks at someone else's home, and the picker */
+.vabar{display:flex;align-items:center;gap:10px;margin:0 0 14px;padding:8px 8px 8px 14px;border-radius:14px;background:var(--cyan);color:var(--navy);font:700 14px/1.3 var(--sans)}
+.vabar[hidden]{display:none}.vabar span{flex:1;min-width:0}
+.vabar button{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--navy);color:#fff;font:700 14px var(--sans);cursor:pointer}
+.vabar button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.vapick{position:fixed;inset:0;background:#000a;display:grid;place-items:center;z-index:50;padding:16px}.vapick[hidden]{display:none}
+.vapick .box{background:var(--menu);color:var(--ink);border:1px solid var(--line);border-radius:18px;box-shadow:0 12px 32px #0008;width:min(420px,100%);max-height:80vh;display:flex;flex-direction:column;overflow:hidden}
+.vapick h2{margin:0;padding:16px 18px 6px;font:800 19px var(--disp)}.vapick p{margin:0;padding:0 18px 10px;font-size:13px;color:var(--soft)}
+.vapick ul{list-style:none;margin:0;padding:4px 8px 8px;overflow:auto}
+.vapick li button{display:flex;justify-content:space-between;gap:10px;width:100%;min-height:46px;padding:0 12px;border:0;border-radius:10px;background:transparent;color:var(--ink);font:600 15px var(--sans);cursor:pointer;text-align:left;align-items:center}
+.vapick li button:hover,.vapick li button:focus-visible{background:var(--chip);outline:none}.vapick li button small{color:var(--soft);font-weight:500;font-size:13px}
+.vapick .foot{display:flex;justify-content:flex-end;padding:8px 12px 12px;border-top:1px solid var(--line)}
+.vapick .foot button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px var(--sans);cursor:pointer}
+body.viewing .tile{cursor:pointer}
 </style>
 </head>
 <body class="nosum">
 <header class="top"><div class="wrap">
+  <div class="vabar" id="vabar" role="status" hidden><span id="vatext"></span><button type="button" id="vaexit">Exit</button></div>
   <div class="bar"><a class="tvback" id="tvback" href="/home-bb5624/" title="Back to the Traverse home" hidden>‹ Traverse</a><img class="logo" src="../peak-logo.png" alt="Peak Pickleball"><span class="sp"></span>
     <button type="button" class="ib" id="look" aria-label="Light mode"></button>
     <div class="mwrap"><button type="button" class="av" id="avatar" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" aria-label="Your account">·</button>
     <div class="menu" id="menu" role="menu" aria-labelledby="avatar" hidden>
       <div class="who" role="presentation"><b id="mname"></b><span id="mrole"></span></div>
+      <button type="button" role="menuitem" id="mva" hidden><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>See someone’s home</button>
       <button type="button" role="menuitem" id="mlook"></button>
       <button type="button" role="menuitem" id="signout"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>Sign out</button>
     </div></div>
@@ -93,6 +109,7 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
   <p class="date" id="today"></p><h1 id="hello">Peak</h1>
 </div></header>
 <div class="wrap"><section class="sum" id="sum" aria-label="Peak this week" hidden></section></div>
+<div class="vapick" id="vapick" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="vaph"><h2 id="vaph">See someone’s home</h2><p>Their home exactly as they see it. Look only: nothing is changed or opened as them.</p><ul id="valist"><li><p>Loading…</p></li></ul><div class="foot"><button type="button" id="vaclose">Close</button></div></div></div>
 <main class="wrap" id="main"><div class="tiles" id="tiles" role="list"><div class="empty" role="status">Loading…</div></div></main>
 <script>
 (function () {
@@ -100,6 +117,12 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
   var API = '../api/desk.php';
   try { if (/[?&]from=traverse(&|$)/.test(location.search)) sessionStorage.setItem('tv.from', '1'); if (sessionStorage.getItem('tv.from') === '1') document.getElementById('tvback').hidden = false; } catch (e) {}
   var $ = function (id) { return document.getElementById(id); };
+  /* See someone's home (11 Dec 2026, Matthew only, like See through their eyes on the desk): the person picked is kept in this tab
+     (sessionStorage) and the home's one read says so (X-View-As); the server answers as them only on Matthew's own sign-in. Look only: a
+     tap opens the desk as them (its own See through their eyes) where they have one, anything else says it opens only from their sign-in. */
+  var VAK = 'peakhome.viewas', ME = null;
+  var vaGet = function () { try { return sessionStorage.getItem(VAK) || ''; } catch (e) { return ''; } };
+  var vaSet = function (n) { try { if (n) sessionStorage.setItem(VAK, n); else sessionStorage.removeItem(VAK); } catch (e) {} location.reload(); };
   var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
   var IC = {
     desk: '<svg viewBox="0 0 24 24"><path d="M3 7h18v12H3z"/><path d="M8 7V5h8v2"/><path d="M3 12h18"/></svg>',
@@ -193,6 +216,15 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
     if (t.go && t.level === 'full') return [t.k === 'posts' ? 'Write and approve Peak’s posts' : 'Make changes, Peak only'];
     return ['Opens its own sign-in'];
   }
+  /* while looking at someone's home: the desk (and its shortcuts) opens as them, everything else stays shut */
+  function vaTap(e) {
+    var a = e.target.closest && e.target.closest('[data-app], [data-s]'); if (!a || !ME || !ME.viewing) return;
+    e.preventDefault(); e.stopPropagation();
+    var href = a.getAttribute('href') || '', first = String(ME.name || '').split(' ')[0];
+    if (ME.role !== 'apps' && (a.getAttribute('data-app') === 'desk' || /^\.\.\/(#|$)/.test(href))) {
+      try { sessionStorage.setItem('peakdesk.viewas', ME.name); sessionStorage.removeItem('peakdesk.vawrite'); } catch (x) {} location.href = href || '../'; return; }
+    var d = a.querySelector('[data-line]'); if (d) d.textContent = 'Opens only from ' + first + '’s own sign-in'; else a.title = 'Opens only from ' + first + '’s own sign-in';
+  }
   function tileOf(t) {
     var name = t.k === 'desk' && t.expo ? 'Expo leads' : NAMES[t.k], href = { desk: '../', qr: '../qr/', numbers: '../numbers/', reviews: '../reviews/', contracts: '../contracts/' }[t.k] || t.href || '';
     if (!name) return null;
@@ -223,6 +255,8 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
       }).catch(function () { done('No connection. Try again.'); });
   }
   function draw(me) {
+    ME = me; document.body.classList.toggle('viewing', !!me.viewing); $('mva').hidden = !me.canView;
+    $('vabar').hidden = !me.viewing; if (me.viewing) { $('vatext').textContent = 'Viewing ' + me.name + '’s home — look only'; document.title = 'Peak: ' + me.name + '’s home'; }
     $('hello').textContent = 'Hi, ' + (String(me.name || '').trim().split(' ')[0] || 'there');
     $('mname').textContent = me.name || ''; $('mrole').textContent = { admin: 'Admin', seller: 'Sales', expo: 'Expo', research: 'Research', outreach: 'Outreach', apps: 'Peak apps' }[me.role] || '';
     var ini = String(me.name || '?').trim().charAt(0).toUpperCase() || '?'; $('avatar').textContent = ini; $('avatar').setAttribute('aria-label', 'Your account, ' + (me.name || ''));
@@ -233,8 +267,10 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
     if (!g.childNodes.length) g.appendChild(el('div', 'empty', 'No apps on this account yet. Ask Matthew.'));
   }
   function load() {
-    fetch(API + '?action=me', { credentials: 'same-origin' }).then(function (r) {
+    var va = vaGet(), H = va ? { 'X-View-As': va } : {};
+    fetch(API + '?action=me', { credentials: 'same-origin', headers: H }).then(function (r) {
       if (r.status === 401) { location.replace('../?to=home'); return null; }
+      if (va && (r.status === 403 || r.status === 404)) { vaSet(''); return null; }   /* gone, or not Matthew's sign-in any more: back to his own */
       return r.json();
     }).then(function (j) { if (j && j.ok) draw(j); else if (j) $('tiles').textContent = j.error || 'Something went wrong. Try again.'; })
       .catch(function () { $('tiles').textContent = 'No connection. The app needs the internet.'; });
@@ -247,7 +283,7 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
   function flip() { try { localStorage.setItem('peakdesk.theme', isLight() ? 'dark' : 'light'); } catch (e) {} window.__lookApply(); paintLook(); }
   $('look').addEventListener('click', flip);
   /* the menu: Enter, Space or the down arrow opens it on its first item; arrows move; Escape or a tap outside closes it and focus goes back */
-  var items = function () { return [].slice.call($('menu').querySelectorAll('[role="menuitem"]')); };
+  var items = function () { return [].slice.call($('menu').querySelectorAll('[role="menuitem"]')).filter(function (b) { return !b.hidden; }); };
   function openMenu(focusLast) { $('menu').hidden = false; $('avatar').setAttribute('aria-expanded', 'true'); var it = items(); (focusLast ? it[it.length - 1] : it[0]).focus(); }
   function closeMenu(back) { if ($('menu').hidden) return; $('menu').hidden = true; $('avatar').setAttribute('aria-expanded', 'false'); if (back) $('avatar').focus(); }
   $('avatar').addEventListener('click', function () { if ($('menu').hidden) openMenu(); else closeMenu(true); });
@@ -262,7 +298,25 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
   });
   document.addEventListener('click', function (e) { if (!$('menu').hidden && !$('menu').contains(e.target) && e.target !== $('avatar')) closeMenu(false); });
   $('mlook').addEventListener('click', function () { flip(); closeMenu(true); });
+  $('tiles').addEventListener('click', vaTap, true); $('sum').addEventListener('click', vaTap, true);
+  $('vaexit').addEventListener('click', function () { vaSet(''); });
+  function vaClose() { $('vapick').hidden = true; $('avatar').focus(); }
+  $('vaclose').addEventListener('click', vaClose);
+  $('vapick').addEventListener('click', function (e) { if (e.target === $('vapick')) vaClose(); });
+  $('vapick').addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.preventDefault(); vaClose(); } });
+  $('mva').addEventListener('click', function () {
+    closeMenu(false); $('vapick').hidden = false; var ul = $('valist'); ul.textContent = ''; ul.appendChild(el('li', null, 'Loading…'));
+    var RL = { admin: 'Admin', seller: 'Sales', expo: 'Expo', research: 'Research', outreach: 'Outreach', apps: 'Peak apps' };
+    var item = function (label, sub, fn) { var li = el('li'), b = el('button'); b.type = 'button'; b.appendChild(el('span', null, label)); if (sub) b.appendChild(el('small', null, sub)); b.addEventListener('click', fn); li.appendChild(b); ul.appendChild(li); return b; };
+    fetch(API + '?action=viewaslist&home=1', { credentials: 'same-origin' }).then(function (r) { return r.json(); }).then(function (j) {
+      ul.textContent = ''; if (!j || !j.ok) { ul.appendChild(el('li', null, (j && j.error) || 'Couldn’t load the list.')); return; }
+      var first = vaGet() ? item('Your own home', '', function () { vaSet(''); }) : null;
+      (j.people || []).forEach(function (p) { var b = item(p.name, RL[p.role] || p.role, function () { vaSet(p.name); }); b.setAttribute('data-va', p.name); if (!first) first = b; });
+      if (first) first.focus();
+    }).catch(function () { ul.textContent = ''; ul.appendChild(el('li', null, 'No connection. Try again.')); });
+  });
   $('signout').addEventListener('click', function () {
+    try { sessionStorage.removeItem(VAK); } catch (e) {}
     fetch(API + '?action=signout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Desk': '1' }, body: '{}' })
       .then(function () { location.replace('../?to=home'); }, function () { location.replace('../?to=home'); });
   });

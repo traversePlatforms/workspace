@@ -553,23 +553,29 @@ function handle(string $action, bool $isPost, array $body): array {
        answers as that person: their role, their scope, their Home, Leads, Inbox and proposals. Only when the real sign-in is Matthew's; the
        header means nothing on anyone else's. Look only: every POST but the reads below is refused (409, why viewing); "Make changes" on the
        page sends its POSTs without the header, so they run as Matthew himself. Never through J.A.R.V.I.S. (php desk.php as has no header). */
+    /* 11 Dec 2026 (Matthew: "give me the ability inside my home page to view other people's home pages similar to how I do with other
+       applications"): viewaslist?home=1 is the Peak home's picker: everyone with a Peak sign-in, the Peak apps accounts (Tyler, Cammie...)
+       included; and X-View-As on an apps account answers the home screen's own read (me) only, look only, like the desk. */
+    $REAL = $ME;
     if ($action === 'viewaslist') {
-        if (!inIsOwner($ME)) fail('Only Matthew sees through other people\'s eyes.', 403);
+        if (!inIsOwner($ME) || defined('DESK_VIA')) fail('Only Matthew sees through other people\'s eyes.', 403);
+        $home = (string) ($_GET['home'] ?? '') === '1';
         $L = []; foreach ((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []) as $a) { $n = (string) ($a['name'] ?? ''); $r = (string) ($a['role'] ?? '');
-            if ($n === '' || $r === APPS_ROLE || inIsOwner($n)) continue; $L[strtolower($n)] = ['name' => $n, 'role' => $r]; }
+            if ($n === '' || ($r === APPS_ROLE && !$home) || inIsOwner($n)) continue; $L[strtolower($n)] = ['name' => $n, 'role' => $r]; }
         ksort($L); return ['ok' => true, 'people' => array_values($L)];
     }
     $VA = trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? ''));
     if ($VA !== '' && inIsOwner($ME)) {
-        $who = null; foreach ((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []) as $a) if (strcasecmp((string) ($a['name'] ?? ''), $VA) === 0 && ($a['role'] ?? '') !== APPS_ROLE) { $who = $a; break; }
-        if (!$who) fail('There is no desk account called ' . mb_substr($VA, 0, 40) . '.', 404);
+        $who = null; foreach ((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []) as $a) if (strcasecmp((string) ($a['name'] ?? ''), $VA) === 0 && (($a['role'] ?? '') !== APPS_ROLE || $action === 'me')) { $who = $a; break; }
+        if (!$who) fail('There is no desk account called ' . mb_substr($VA, 0, 40) . '.', 404);   /* an apps account (Tyler, Cammie...) has a Peak home, no desk: only its home screen (me) is seen */
         if ($isPost && !in_array($action, VA_READS, true)) {
             if ($action === 'folds') return ['ok' => true, 'saved' => false, 'viewing' => true];   /* what is open on their page is theirs: never saved from here */
             http_response_code(409); return ['ok' => false, 'why' => 'viewing', 'error' => 'You are looking at ' . $who['name'] . '\'s desk: look only. Turn on Make changes to do this as yourself.'];
         }
         define('DESK_VIEWER', $ME); $ME = (string) $who['name']; $ROLE = (string) $who['role'];
     }
-    if ($action === 'me') return ['ok' => true, 'name' => $ME, 'role' => $ROLE, 'tiles' => homeTiles($ME, $ROLE), 'summary' => homeSummary($ME), 'build' => BUILD];   /* 5 Dec: the home screen's tiles and (5 Dec night) its summary card */
+    if ($action === 'me') return ['ok' => true, 'name' => $ME, 'role' => $ROLE, 'tiles' => homeTiles($ME, $ROLE), 'summary' => homeSummary($ME), 'build' => BUILD]
+        + (defined('DESK_VIEWER') ? ['viewing' => true] : []) + (inIsOwner($REAL) && !defined('DESK_VIA') ? ['canView' => true] : []);   /* 11 Dec: the home's See someone's home, Matthew only */   /* 5 Dec: the home screen's tiles and (5 Dec night) its summary card */
     if ($action === 'homego') return homeGo($isPost, $body, $ME, $ROLE);   /* 5 Dec night: a view-only handoff to Member emails & texts or Posts (desk-qr.php); the page only, never php desk.php as */
     if ($action === 'homedocs') return homeDocs($isPost, $ME);   /* 9 Dec: Documents, Matthew only (desk-qr.php homeDocs); the page only, never php desk.php as */
     if (in_array($action, RV_ACTIONS, true)) return rvAction($action, $isPost, $body, $ME, $ROLE);   /* 9 Dec: Review replies (desk-reviews.php); the page only, never php desk.php as */
