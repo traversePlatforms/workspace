@@ -747,7 +747,8 @@ EOF
   SF="$ST/jvtool/$ID.sys.md"; LF=$(app_learned "$Q")
   { cat "$AF"; echo; cat "$(ops_file jarvis-app-tool-prompt.md)"; [ -n "$LF" ] && [ -f "$LF" ] && { echo; tail -n 80 "$LF"; }; } > "$SF"
   CONV=$(NAMES=1 conversation "$T" "$ID"); IN=$(printf '%s' "$T" | jq -r '.in // ""')
-  PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.lastBy // .by) (role \(.lastRole // .role // ""))"'), MODE $MD${IN:+, in ${IN}'s app}
+  INAPP=""; [ -n "$IN" ] && INAPP=", in $IN's app"   # 11 Dec: an apostrophe inside \${IN:+...} broke bash 5.2's parse and crashed the watcher
+  PR="The person writing: $(printf '%s' "$T" | jq -r '"\(.lastBy // .by) (role \(.lastRole // .role // ""))"'), MODE $MD$INAPP
 Where they were: $(printf '%s' "$T" | jq -c '.ctx // {}')
 
 The chat so far (answer the last message):
