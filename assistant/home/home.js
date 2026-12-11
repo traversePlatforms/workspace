@@ -3,7 +3,7 @@
    A section is { title, kind: 'clients' | 'tiles', items: [...] }. An item:
      name, line, href            what it says and where it goes (same site: opens in this window, so inside the hub it stays in the hub's frame)
      ic                          an icon below (tiles) or logo: a picture for a client card (with bg / acc colours)
-     ext: true                   another site: a new window (only for sites that refuse to be shown inside the hub)
+     ext: true                   another site: a new window (only for sites that refuse to be shown inside the hub); on a card, "Open ↗"
      pc: 'sixfold'               the post calendar opens on that client: it remembers the last client in localStorage "postcal.client"
                                  (same site), so this sets it just before the calendar opens; the calendar itself is unchanged
      soon: true                  a dashed Coming soon tile, not a link
@@ -32,11 +32,11 @@
     return function () { if (it.pc) { try { localStorage.setItem('postcal.client', it.pc); } catch (e) {} } };
   }
   function client(it) {
-    var a = el('a', 'client'); a.href = it.href; a.setAttribute('role', 'listitem');
+    var a = el('a', 'client'); a.href = it.href; a.setAttribute('role', 'listitem'); if (it.ext) { a.target = '_blank'; a.rel = 'noopener'; a.title = 'Opens a new window'; }
     a.style.setProperty('--cbg', it.bg); a.style.setProperty('--cacc', it.acc);
     var lg = el('span', 'lg'), im = el('img'); im.src = it.logo; im.alt = ''; if (it.logoH) im.style.height = it.logoH + 'px'; if (it.invert) im.style.filter = 'invert(1)'; lg.appendChild(im); a.appendChild(lg);
     a.appendChild(el('b', null, it.name));
-    var s = el('span', null, it.line), i = el('i', null, 'Open ›'); i.setAttribute('aria-hidden', 'true'); s.appendChild(i); a.appendChild(s);
+    var s = el('span', null, it.line), i = el('i', null, it.ext ? 'Open ↗' : 'Open ›'); i.setAttribute('aria-hidden', 'true'); s.appendChild(i); a.appendChild(s);
     return a;
   }
   function tile(it) {

@@ -38,12 +38,14 @@ window.HOME = { sections: [
     { k: 'docs', name: 'Documents', line: 'Every Traverse PDF and document', href: '/docs-6c1f4e/?c=traverse', ic: 'docs' }
   ] },
   /* Websites (10 Dec 2026; moved here from the main page the same day, Matthew: "It should be in the traverse companies sections homepage". Matthew: "add a website section that has all the websites I've made"): the sites he built, live first, then the
-     Peak rebuild's private preview (its own code). sixfoldcolorado.com is not a tile: it forwards to 365aeration.com since 23 Oct. */
-  { title: 'Websites', kind: 'tiles', items: [
-    { k: 'site', name: 'Traverse', line: 'traverseplatforms.com', href: '/', ic: 'site' },
-    { k: 'site', name: 'Sixfold 365', line: '365aeration.com (sixfoldcolorado.com forwards here)', href: 'https://365aeration.com/', ic: 'site', ext: true },
-    { k: 'site', name: 'Surge', line: 'surgeftw.com', href: 'https://surgeftw.com/', ic: 'site', ext: true },
-    { k: 'site', name: 'Peak Pickleball (new site)', line: 'Private preview of the rebuild, not live', href: '/peak-site-mock-3384b5/', ic: 'site' }
+     Peak rebuild's private preview (its own code). sixfoldcolorado.com is not a tile: it forwards to 365aeration.com since 23 Oct.
+     11 Dec 2026 (Matthew: "can we make the websites graphic bubbles similiar to how we do for the main homepage"): the same cards as the
+     companies on the main page, each with its site's own mark (365 Aeration's badge from sixfold/brand/aeration-365, cut to 128 px). */
+  { title: 'Websites', kind: 'clients', items: [
+    { name: 'Traverse', line: 'traverseplatforms.com', href: '/', logo: '../traverse-mark-reverse.svg', logoH: 40, bg: '#13294b', acc: '#d6400c' },
+    { name: 'Sixfold 365', line: '365aeration.com (sixfoldcolorado.com forwards here)', href: 'https://365aeration.com/', logo: '365-badge.png', logoH: 46, bg: '#11241a', acc: '#7cbf4a', ext: true },
+    { name: 'Surge', line: 'surgeftw.com', href: 'https://surgeftw.com/', logo: '../surge/surge-wordmark-white.svg', logoH: 30, bg: '#0a0a0a', acc: '#4abe4a', ext: true },
+    { name: 'Peak Pickleball (new site)', line: 'Private preview of the rebuild, not live', href: '/peak-site-mock-3384b5/', logo: '/peak-desk-28d38d/peak-logo.png', invert: true, logoH: 22, bg: '#1F3D67', acc: '#23C5E2' }
   ] }
 ] };
 </script>

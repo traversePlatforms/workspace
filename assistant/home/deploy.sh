@@ -13,7 +13,7 @@ SG="${JARVIS_SG:-bash $HOME/jarvis/bin/sg.sh trav}"; SITE='$HOME/www/traversepla
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 MIN=(index.html sixfold/index.html surge/index.html traverse/index.html home.js)
 COPY=(.htaccess home.css manifest.json sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png traverse-mark-color.svg traverse-mark-reverse.svg
-  fonts/FamiljenGrotesk-700-normal.woff2 fonts/AtkinsonHyperlegible-400-normal.woff2 fonts/AtkinsonHyperlegible-700-normal.woff2 sixfold/sixfold-mark.svg surge/surge-wordmark-white.svg)
+  fonts/FamiljenGrotesk-700-normal.woff2 fonts/AtkinsonHyperlegible-400-normal.woff2 fonts/AtkinsonHyperlegible-700-normal.woff2 sixfold/sixfold-mark.svg surge/surge-wordmark-white.svg traverse/365-badge.png)
 node shared/tools/minify-public.cjs "$SRC" "$T/b" "${MIN[@]}" > /dev/null || { echo "deploy: FAILED (the minified build)"; exit 1; }
 for f in "${COPY[@]}"; do mkdir -p "$T/b/$(dirname "$f")"; cp "$SRC/$f" "$T/b/$f"; done
 ALL=("${MIN[@]}" "${COPY[@]}")
