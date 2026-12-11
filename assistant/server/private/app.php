@@ -87,7 +87,7 @@ if ($action === 'ttsplay') { session_write_close(); @set_time_limit(60); ttsPlay
 if ($action === 'tts') { if (!$isPost) out(['ok' => false], 405); session_write_close(); @set_time_limit(60); ttsDirect((string) ($body['text'] ?? '')); }
 if ($action === 'voicetry') { if (!$isPost) out(['ok' => false], 405); @set_time_limit(90); out(voiceTry((string) ($body['text'] ?? ''))); }
 
-if ($action === 'signout') { $_SESSION = []; session_destroy(); out(['ok' => true]); }
+if ($action === 'signout') { aSignOutOwner(); $_SESSION = []; session_destroy(); out(['ok' => true]); }
 if ($action === 'home') {
     $accts = [];
     foreach (jget('accounts.json') as $e => $a) $accts[] = ['email' => $e, 'label' => $a['label'], 'about' => $a['about'], 'signature' => $a['signature'], 'on' => !empty($a['on']),
