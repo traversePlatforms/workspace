@@ -32,7 +32,7 @@ if (isset($q['pdf'])) {
 
 $nonce = base64_encode(random_bytes(12));
 header('Content-Type: text/html; charset=utf-8'); header('X-Frame-Options: DENY');
-header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$nonce'; img-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-$nonce'; img-src data:; font-src data:; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
 $page = function (string $title, string $inner, bool $wide = false) use ($h): void {
     echo '<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Peak Pickleball: ', $h($title), '</title>',
         '<style>body{margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#F3F5F7;color:#231F20;padding:14px}main{max-width:', $wide ? '780' : '560', 'px;margin:3vh auto;background:#fff;border-radius:14px;padding:22px 24px;box-shadow:0 1px 4px rgba(0,0,0,.08)}',
@@ -103,7 +103,7 @@ if ($cs) {
     $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '') . '<p class="soft" style="margin:0">' . $h($s['typed']) . ', ' . $h($s['fields']['signer_title']) . ', signed for ' . $h($s['fields']['legal_name']) . ' on ' . $h(date('F j, Y \a\t g:i a', (int) $s['at'])) . '. It is final once Peak countersigns.</p>'
         . '<h2>The agreement</h2><div class="doc">' . $h($s['text']) . '</div><h2>Countersign for Peak</h2><form method="post" id="sf">'
         . '<div class="two"><div><label for="ty">Your name</label><input id="ty" name="typed" maxlength="100" required value="' . $h($val['typed']) . '"></div><div><label for="ti">Your title</label><input id="ti" name="title" maxlength="100" required value="' . $h($val['title']) . '"></div></div>';
-    $page('Countersign: ' . $c['company'], $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for Peak Pickleball, and that my typed name and drawn signature are my signature.', 'Countersign'), true);
+    $page('Countersign: ' . $c['company'], $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for Peak Pickleball, and that my typed name and the signature above (drawn or typed) are my signature.', 'Countersign'), true);
 }
 
 /* ---- the sponsor ---- */
@@ -160,7 +160,7 @@ $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
     . '<h2>Sign</h2><label for="ty">Type your full name</label><input id="ty" name="typed" maxlength="100" required autocomplete="name" value="' . $h($val['typed']) . '">';
 $co = trim((string) ($val['legal_name'] ?? '')) !== '' ? (string) $val['legal_name'] : (string) $c['company'];
 $tick = '<label class="agree"><input type="checkbox" name="terms" value="1" id="agt" required> <span>I have read and agree to the <a href="' . $h($termsHref) . '" target="_blank" rel="noopener noreferrer">Sponsorship Terms dated ' . $h($T['date']) . '</a></span></label>';
-$page('Sponsorship agreement: ' . $co, $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for ' . $co . ', and that my typed name and drawn signature are my signature.', 'Sign the agreement', $tick)
+$page('Sponsorship agreement: ' . $co, $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for ' . $co . ', and that my typed name and the signature above (drawn or typed) are my signature.', 'Sign the agreement', $tick)
     . '<p class="soft" style="margin:14px 0 0">When you sign, we keep your name and title, the time, your IP address and your device (the kind and the browser) with the agreement.</p>' . $phone, true);
 
 /** the summary over the agreement: what was taken (or the first payment, if nothing was), then what is due each month or quarter */
@@ -179,17 +179,38 @@ function ctSumHtml(callable $h, array $D, array $v): string {
 }
 
 /** the signature box, I agree and the button (ends the form) */
+/* 11 Dec 2026 (Matthew: "allow for them to do an auto sig if they want to rather than signing it. On desktop without touch, signing with the
+   mouse gets weird. Build in the option for an auto e-sign which will use their first and last name"): two ways to sign, picked above the box.
+   "Type it for me" draws the name typed in the name field in a script (Great Vibes, SIL Open Font License, app/fonts/, embedded as data so
+   the page's policy allows it) on the same canvas, live as they type; "Draw it" is the box as before. Default: Type on a computer without
+   touch, Draw on a touch screen; either can be picked. Both send the same PNG (sig), plus how (sigm: drawn|typed) and, typed, the name drawn
+   (sigtext), which the server checks against the name field. */
+function ctSigFont(): string { static $b = null; if ($b === null) { $f = __DIR__ . '/../fonts/great-vibes.woff2'; $b = is_file($f) ? base64_encode((string) file_get_contents($f)) : ''; } return $b; }
 function ctPadHtml(callable $h, string $nonce, string $ftok, string $agree, string $btn, string $before = ''): string {
-    return '<label for="pad">Draw your signature <small>(with a finger or the mouse)</small></label><div class="pad"><canvas id="pad" aria-label="Signature box"></canvas><div class="ln"></div><button type="button" id="clr">Clear</button></div>'
+    $font = ctSigFont();
+    return '<style>@font-face{font-family:"PeakSig";src:url(data:font/woff2;base64,' . $font . ') format("woff2");font-display:block}'
+        . '.sigsw{display:flex;gap:0;margin:14px 0 8px;border:1px solid #c9d3df;border-radius:12px;padding:3px;background:#f3f5f7;max-width:420px}.sigsw button{flex:1;min-height:44px;border:0;border-radius:9px;background:transparent;font-family:inherit;font-weight:600;font-size:15px;color:#1F3D67;cursor:pointer}'
+        . '.sigsw button[aria-checked="true"]{background:#fff;box-shadow:0 1px 4px rgba(31,61,103,.25);color:#122640}.sigsw button:focus-visible{outline:2px solid #23C5E2;outline-offset:1px}.sighint{font-size:13px;color:#5D6670;margin:0 0 6px}'
+        . '.pad.typed canvas{cursor:default}</style>'
+        . '<div class="sigsw" role="radiogroup" aria-label="How to sign"><button type="button" role="radio" id="smT" aria-checked="false">Type it for me</button><button type="button" role="radio" id="smD" aria-checked="false">Draw it</button></div>'
+        . '<label for="pad" id="padlab">Draw your signature <small>(with a finger or the mouse)</small></label><p class="sighint" id="sighint" hidden></p><div class="pad" id="padbox"><canvas id="pad" aria-label="Signature box"></canvas><div class="ln"></div><button type="button" id="clr">Clear</button></div>'
         . $before . '<label class="agree"><input type="checkbox" name="agree" value="1" id="ag" required> <span>' . $h($agree) . '</span></label>'
-        . '<input type="hidden" name="sig" id="sig"><input type="hidden" name="ft" value="' . $h($ftok) . '"><button class="go" type="submit" id="go">' . $h($btn) . '</button><p class="err" id="msg" hidden></p></form>'
-        . '<script nonce="' . $h($nonce) . '">(function(){var cv=document.getElementById("pad"),g=cv.getContext("2d"),n=0,dn=false,last=null,r=Math.min(2,window.devicePixelRatio||1);'
+        . '<input type="hidden" name="sig" id="sig"><input type="hidden" name="sigm" id="sigm" value="drawn"><input type="hidden" name="sigtext" id="sigtext"><input type="hidden" name="ft" value="' . $h($ftok) . '"><button class="go" type="submit" id="go">' . $h($btn) . '</button><p class="err" id="msg" hidden></p></form>'
+        . '<script nonce="' . $h($nonce) . '">(function(){var cv=document.getElementById("pad"),g=cv.getContext("2d"),n=0,dn=false,last=null,r=Math.min(2,window.devicePixelRatio||1),mode="draw",ty=document.getElementById("ty");'
         . 'function size(){var w=cv.clientWidth||600;cv.width=w*r;cv.height=170*r;g.setTransform(r,0,0,r,0,0);g.fillStyle="#fff";g.fillRect(0,0,w,170);g.lineWidth=2.6;g.lineCap=g.lineJoin="round";g.strokeStyle="#111";n=0;}'
         . 'function pos(e){var b=cv.getBoundingClientRect();return[e.clientX-b.left,e.clientY-b.top];}'
-        . 'cv.addEventListener("pointerdown",function(e){e.preventDefault();cv.setPointerCapture(e.pointerId);dn=true;last=pos(e);g.beginPath();g.arc(last[0],last[1],1.2,0,7);g.fillStyle="#111";g.fill();});'
+        . 'function nm(){return ty?ty.value.replace(/\\s+/g," ").trim():"";}'
+        . 'function typed(){size();var w=cv.clientWidth||600,t=nm();if(!t){g.fillStyle="#8a94a0";g.font="15px system-ui,sans-serif";g.fillText("Type your name above and it appears here",16,96);return;}var fs=74;g.font=fs+"px PeakSig";while(fs>26&&g.measureText(t).width>w-40){fs-=2;g.font=fs+"px PeakSig";}g.fillStyle="#111";g.textBaseline="alphabetic";g.fillText(t,20,118);n=1;document.getElementById("sigtext").value=t;}'
+        . 'function setMode(m){mode=m;document.getElementById("sigm").value=m==="type"?"typed":"drawn";document.getElementById("smT").setAttribute("aria-checked",String(m==="type"));document.getElementById("smD").setAttribute("aria-checked",String(m==="draw"));'
+        . 'document.getElementById("padbox").classList.toggle("typed",m==="type");document.getElementById("clr").hidden=m==="type";var hn=document.getElementById("sighint");hn.hidden=m!=="type";hn.textContent="Your name, as typed above, in a signature style. Change the name above to change it.";'
+        . 'document.getElementById("padlab").innerHTML=m==="type"?"Your signature <small>(typed for you from your name)</small>":"Draw your signature <small>(with a finger or the mouse)</small>";document.getElementById("sigtext").value="";if(m==="type"){(document.fonts&&document.fonts.load?document.fonts.load("74px PeakSig"):Promise.resolve()).then(typed,typed);}else size();}'
+        . 'document.getElementById("smT").addEventListener("click",function(){setMode("type");});document.getElementById("smD").addEventListener("click",function(){setMode("draw");});'
+        . 'if(ty)ty.addEventListener("input",function(){if(mode==="type")typed();});'
+        . 'cv.addEventListener("pointerdown",function(e){if(mode!=="draw")return;e.preventDefault();cv.setPointerCapture(e.pointerId);dn=true;last=pos(e);g.beginPath();g.arc(last[0],last[1],1.2,0,7);g.fillStyle="#111";g.fill();});'
         . 'cv.addEventListener("pointermove",function(e){if(!dn)return;e.preventDefault();var p=pos(e);g.beginPath();g.moveTo(last[0],last[1]);g.lineTo(p[0],p[1]);g.stroke();last=p;});'
         . 'function up(){if(dn){dn=false;n++;}}cv.addEventListener("pointerup",up);cv.addEventListener("pointercancel",up);document.getElementById("clr").addEventListener("click",size);'
-        . 'document.getElementById("sf").addEventListener("submit",function(e){var m=document.getElementById("msg");if(!n){e.preventDefault();m.hidden=false;m.textContent="Draw your signature in the box first.";return;}'
+        . 'document.getElementById("sf").addEventListener("submit",function(e){var m=document.getElementById("msg");if(mode==="type"){if(!nm()){e.preventDefault();m.hidden=false;m.textContent="Type your first and last name first: your signature is made from it.";if(ty)ty.focus();return;}typed();}if(!n){e.preventDefault();m.hidden=false;m.textContent="Draw your signature in the box first.";return;}'
         . 'document.getElementById("sig").value=cv.toDataURL("image/png");var b=document.getElementById("go");setTimeout(function(){b.disabled=true;b.textContent="Signing…";},0);});'
-        . 'size();window.__padDraw=function(){var w=cv.clientWidth;g.beginPath();g.moveTo(20,120);g.bezierCurveTo(w*0.3,20,w*0.5,160,w-30,60);g.stroke();n++;};})();</script>';
+        . 'var touch=(window.matchMedia&&matchMedia("(pointer: coarse)").matches)||(navigator.maxTouchPoints||0)>0;size();setMode(touch?"draw":"type");window.__padMode=setMode;'
+        . 'window.__padDraw=function(){if(mode!=="draw")setMode("draw");var w=cv.clientWidth;g.beginPath();g.moveTo(20,120);g.bezierCurveTo(w*0.3,20,w*0.5,160,w-30,60);g.stroke();n++;};})();</script>';
 }

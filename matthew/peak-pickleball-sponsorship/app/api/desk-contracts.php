@@ -46,7 +46,7 @@
       none (the default, as before): only the sponsor signs; the PDF says who sent it for Peak.
       person: after the sponsor signs, Peak's signer gets a one-time countersign link (ctAskCountersign) and the deal is final once they sign.
       auto: Peak's signer has adopted a signature ONCE through their own one-time emailed link (ctAdoptAsk, sign.php ?adopt=): what it is
-         for, name, title, a drawn signature and an authorization tick (CT_ADOPT_WORDS); kept: name, title, time, IP, device, the exact words,
+         for, name, title, a signature (drawn, or typed for them: 11 Dec) and an authorization tick (CT_ADOPT_WORDS); kept: name, title, time, IP, device, the exact words,
          the PNG (psig-<id>.png, 0600). The moment a sponsor signs, a copy of it goes on that contract (cpsig-<cid>.png) and the deal is final
          at once; the PDF says "signature adopted <date> and applied automatically on <date>" with the adoption record. Automatic can only be
          chosen once the signer it is for has adopted; changing the signer (name or email) or switching automatic off voids the adoption.
@@ -73,7 +73,7 @@ const CT_PEAK_PEOPLE = [['name' => 'Tyler Somogye', 'title' => 'General Manager'
 const CT_MODES = ['none', 'person', 'auto'];
 const CT_ADOPT_DAYS = 14;
 const CT_ADOPT_FOR = 'Your signature will be placed on Peak Pickleball sponsorship agreements automatically when a sponsor signs, until an admin turns this off.';
-const CT_ADOPT_WORDS = 'I adopt the signature drawn above as my signature for Peak Pickleball, and I authorize Peak Pickleball’s sponsor desk to place it, with my name and title, on each Peak Pickleball sponsorship agreement automatically when the sponsor signs, until an admin turns automatic signing off or changes who signs for Peak.';
+const CT_ADOPT_WORDS = 'I adopt the signature above (drawn or typed) as my signature for Peak Pickleball, and I authorize Peak Pickleball’s sponsor desk to place it, with my name and title, on each Peak Pickleball sponsorship agreement automatically when the sponsor signs, until an admin turns automatic signing off or changes who signs for Peak.';
 const CT_SP = ['legal_name' => 'Legal business name', 'address' => 'Billing address', 'signer_name' => 'Signer’s name', 'signer_title' => 'Signer’s title',
     'email' => 'Signer’s email', 'phone' => 'Phone', 'billing_email' => 'Billing email', 'website' => 'Website'];
 const CT_MUST = ['legal_name', 'address', 'signer_name', 'signer_title', 'billing_email', 'phone'];   /* the sponsor completes these to sign */
@@ -263,14 +263,15 @@ function ctAdopt(string $id, array $in, string $sig): array {
     $name = clean($in['typed'] ?? '', 100); $title = clean($in['title'] ?? '', 100);
     if ($name === '' || $title === '') return ['why' => 'Type your name and title.'];
     $png = ctSigOk($sig); if ($png === null) return ['why' => 'Draw your signature in the box first.'];
+    $how = ctSigMethod($in, $name, $png); if (is_array($how)) return $how;
     if (empty($in['agree'])) return ['why' => 'Tick the box to authorize it.'];
-    return dlLock(function () use ($id, $name, $title, $png) {
+    return dlLock(function () use ($id, $name, $title, $png, $how) {
         $A = ctAll(); $s = $A['set']; $a = $s['adopt'] ?? null; if (!is_array($a) || $a['id'] !== $id) return ['why' => 'That link no longer works: an admin sent a newer one, or turned this off.'];
         $st = ctAdoptState($a); if ($st === 'adopted') return ['why' => 'You have adopted your signature already. Thank you!'];
         if ($st !== 'asked') return ['why' => $st === 'expired' ? 'This link has expired. Ask an admin to send a new one.' : 'That link no longer works: an admin sent a newer one, or changed who signs for Peak.'];
         $sf = 'psig-' . $id . '.png'; $t = dlDir() . '/' . $sf . '.tmp'; if (file_put_contents($t, $png) === false) return ['why' => 'It could not be saved. Try again.']; @chmod($t, 0600); rename($t, dlDir() . '/' . $sf);
         $s['adopt']['state'] = 'adopted';
-        $s['adopt']['adopted'] = ['typed' => $name, 'title' => $title, 'at' => ctNow(), 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice(), 'sig' => $sf, 'for' => CT_ADOPT_FOR, 'words' => CT_ADOPT_WORDS];
+        $s['adopt']['adopted'] = ['typed' => $name, 'title' => $title, 'at' => ctNow(), 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice(), 'sig' => $sf, 'for' => CT_ADOPT_FOR, 'words' => CT_ADOPT_WORDS, 'method' => $how];
         $A['set'] = $s; if (!ctSave($A)) return ['why' => 'It was not saved. Try again.'];
         dlLog(['t' => 'ct-adopted', 'id' => $id, 'by' => $name]); return ['ok' => true];
     });
@@ -556,8 +557,8 @@ function ctVoid(array $b, string $me): array {
 function ctCard(array $c): array {
     $o = ['cid' => $c['cid'], 'did' => $c['did'], 'v' => $c['v'], 'id' => $c['id'], 'company' => $c['company'], 'tv' => $c['tv'], 'by' => $c['by'], 'at' => $c['at'], 'exp' => $c['exp'], 'to' => $c['to'],
         'state' => ctState($c), 'views' => count(array_filter((array) ($c['views'] ?? []), fn($v) => empty($v['bot']) && empty($v['ours']))), 'seen' => ctLastSeen($c), 'mail' => $c['mail'] ?? null, 'void' => $c['void'] ?? null, 'go' => $c['go'] ?? null];
-    if (!empty($c['signed'])) { $s = $c['signed']; $o['signed'] = ['name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'legal' => $s['fields']['legal_name'], 'at' => $s['at'], 'device' => $s['device'], 'ip' => $s['ip'], 'logo' => !empty($s['logo']), 'logoName' => (string) ($s['logoName'] ?? '')]; }
-    if (!empty($c['counter'])) $o['counter'] = ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at'], 'auto' => !empty($c['counter']['auto'])];
+    if (!empty($c['signed'])) { $s = $c['signed']; $o['signed'] = ['name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'legal' => $s['fields']['legal_name'], 'at' => $s['at'], 'device' => $s['device'], 'ip' => $s['ip'], 'logo' => !empty($s['logo']), 'logoName' => (string) ($s['logoName'] ?? '')] + (!empty($s['method']) ? ['method' => (string) $s['method']] : []); }
+    if (!empty($c['counter'])) $o['counter'] = ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at'], 'auto' => !empty($c['counter']['auto'])] + (!empty($c['counter']['method']) ? ['method' => (string) $c['counter']['method']] : []);
     if (!empty($c['csWho'])) $o['csWho'] = (string) $c['csWho']['name'];
     /* 10 Dec 2026 (Matthew: see whether Tyler opened his countersign link): the countersign link's own opens, apart from the sponsor's views */
     if (!empty($c['csWho']) || !empty($c['csViews']) || !empty($c['csMail'])) {
@@ -621,6 +622,24 @@ function ctCsSeen(string $cid, bool $bot, bool $app = false): void {
 }
 function ctSeen(string $cid, bool $bot): void { dlLock(function () use ($cid, $bot) { $A = ctAll(); if (!isset($A['c'][$cid])) return; $v = (array) ($A['c'][$cid]['views'] ?? []); $v[] = ['at' => ctNow(), 'dv' => ctDevice()] + ($bot ? ['bot' => 1] : []); $A['c'][$cid]['views'] = array_slice($v, -50); ctSave($A); }); }
 /** what a signature PNG must be (as the tablet's dlSign checks it) */
+/** how they signed (11 Dec 2026, sign.php ctPadHtml): drawn, or typed (the name drawn in a script, which must be the name typed, on a canvas
+    that isn't blank). Returns 'drawn' | 'typed', or ['why' => ...] */
+function ctSigMethod(array $in, string $name, string $png) {
+    if ((string) ($in['sigm'] ?? 'drawn') !== 'typed') return 'drawn';
+    $norm = fn($s) => mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) $s)));
+    if ($norm($in['sigtext'] ?? '') === '' || $norm($in['sigtext'] ?? '') !== $norm($name)) return ['why' => 'Your typed signature must be the name you typed. Check your name and sign again.'];
+    if (ctSigBlank($png)) return ['why' => 'Your signature came through blank. Type your name again, or pick Draw it.'];
+    return 'typed';
+}
+/** a signature with (almost) nothing drawn on it */
+function ctSigBlank(string $png): bool {
+    if (!function_exists('imagecreatefromstring')) return false; $im = @imagecreatefromstring($png); if (!$im) return true;
+    $w = imagesx($im); $h = imagesy($im); $dark = 0; $sx = max(1, intdiv($w, 160)); $sy = max(1, intdiv($h, 60));
+    for ($y = 0; $y < $h; $y += $sy) for ($x = 0; $x < $w; $x += $sx) { $c = imagecolorsforindex($im, imagecolorat($im, $x, $y)); if ($c['alpha'] < 100 && $c['red'] + $c['green'] + $c['blue'] < 450) $dark++; }
+    imagedestroy($im); return $dark < 25;
+}
+/** the line on the PDF that says how it was signed */
+function ctSigHow(array $r): string { $m = (string) ($r['method'] ?? ''); return $m === 'typed' ? 'Signed electronically — typed name adopted as signature.' : ($m === 'drawn' ? 'Signed electronically — signature drawn on screen.' : ''); }
 function ctSigOk(string $data): ?string {
     if (!preg_match('#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $data, $m)) return null; $png = (string) base64_decode($m[1], true);
     if (strlen($png) < 200 || strlen($png) > 900000 || substr($png, 0, 8) !== "\x89PNG\r\n\x1a\n" || substr($png, 12, 4) !== 'IHDR') return null;
@@ -649,7 +668,8 @@ function ctSign(string $cid, array $in, string $sig, array $logo): array {
     if (empty($in['agree'])) return ['why' => 'Tick “I agree” to sign.'];
     if (empty($in['terms'])) return ['why' => 'Tick that you have read and agree to the Sponsorship Terms.'];
     $png = ctSigOk($sig); if ($png === null) return ['why' => 'Draw your signature in the box first.'];
-    $res = dlLock(function () use ($cid, $f, $typed, $png, $logo, $in) {
+    $how = ctSigMethod($in, $typed, $png); if (is_array($how)) return $how;
+    $res = dlLock(function () use ($cid, $f, $typed, $png, $logo, $in, $how) {
         $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c) return ['why' => 'That link did not work.'];
         $st = ctState($c); if ($st !== 'sent') return ['why' => ctClosedWhy($st)];
         $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$c['did']] ?? null;
@@ -663,14 +683,14 @@ function ctSign(string $cid, array $in, string $sig, array $logo): array {
         $lf = ''; if (!empty($logo['raw'])) { $lf = 'clogo-' . $cid . '.' . $logo['ext']; $t = dlDir() . '/' . $lf . '.tmp'; file_put_contents($t, $logo['raw']); @chmod($t, 0600); rename($t, dlDir() . '/' . $lf); }
         $text = ctMerge((string) ctTpl($A, (int) $c['tv'])['text'], ctVals($D, $ver, $f, $conf, $now, $c)); $T = ctTermsOf($c, $conf);
         $c['signed'] = ['fields' => $f, 'typed' => $typed, 'at' => $now, 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice(),
-            'sig' => $sf, 'logo' => $lf, 'logoName' => $lf !== '' ? clean($in['logoName'] ?? '', 120) : '', 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16), 'v' => (int) $c['v'],
+            'sig' => $sf, 'method' => $how, 'logo' => $lf, 'logoName' => $lf !== '' ? clean($in['logoName'] ?? '', 120) : '', 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16), 'v' => (int) $c['v'],
             'terms' => ['v' => (string) ($T['v'] ?? ''), 'date' => (string) $T['date'], 'url' => ctTermsHref($T), 'long' => (string) ($T['long'] ?? ''), 'agreed' => 1]];   /* the Terms they ticked (3 Dec 2026) */   /* Traverse's privacy policy: the name as signed, the time, the IP address and the device */
         $mode = ctModeNow($conf); $c['sigMode'] = $mode;   /* Peak's signature (3 Dec): none, a person countersigns, or the adopted signature at once */
         $c['state'] = $mode === 'person' ? 'countersign' : 'signed'; $c['csWho'] = $mode === 'person' ? ['name' => $conf['csName'], 'email' => $conf['csEmail']] : null;
         if ($mode === 'auto') { $ad = ctAdoptOk($conf); $pf = 'cpsig-' . $cid . '.png'; $t = dlDir() . '/' . $pf . '.tmp';
             if (!@copy(dlDir() . '/' . $ad['adopted']['sig'], $t)) return ['why' => 'It was not saved. Try again.']; @chmod($t, 0600); rename($t, dlDir() . '/' . $pf);
             $x = $ad['adopted']; $c['counter'] = ['name' => $x['typed'], 'title' => $x['title'], 'at' => $now, 'auto' => 1, 'sig' => $pf,
-                'adopt' => ['id' => $ad['id'], 'at' => (int) $x['at'], 'email' => (string) $ad['email'], 'ip' => (string) $x['ip'], 'device' => (string) $x['device'], 'ua' => (string) $x['ua'], 'words' => (string) $x['words'], 'by' => (string) ($ad['by'] ?? '')]]; }
+                'adopt' => ['id' => $ad['id'], 'at' => (int) $x['at'], 'email' => (string) $ad['email'], 'ip' => (string) $x['ip'], 'device' => (string) $x['device'], 'ua' => (string) $x['ua'], 'words' => (string) $x['words'], 'by' => (string) ($ad['by'] ?? ''), 'method' => (string) ($x['method'] ?? '')]]; }
         $A['c'][$cid] = $c;
         if ($c['state'] === 'signed') { $x = ctFinalIn($A, $all, $cid); if (isset($x['why'])) return $x; }
         if (!ctSave($A)) return ['why' => 'It was not saved. Try again.'];
@@ -696,8 +716,9 @@ function ctFinalIn(array &$A, array &$all, string $cid): array {
     $c['state'] = 'signed';
     $D['signed'] = ['v' => (int) $c['v'], 'name' => $s['typed'], 'title' => $s['fields']['signer_title'], 'email' => (string) $c['to'], 'billing' => $s['fields']['billing_email'], 'at' => $s['at'], 'peakBy' => (string) $c['by'],
         'terms' => $s['text'], 'th' => $s['th'], 'sig' => $s['sig'], 'ip' => $s['ip'], 'ua' => $s['ua'], 'device' => $s['device'], 'cid' => $cid, 'online' => 1]
+        + (!empty($s['method']) ? ['method' => (string) $s['method']] : [])
         + (!empty($s['terms']) ? ['termsDoc' => $s['terms']] : [])
-        + (!empty($c['counter']) ? ['counter' => ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at']] + (!empty($c['counter']['auto']) ? ['auto' => 1, 'adoptedAt' => (int) $c['counter']['adopt']['at']] : [])] : []);
+        + (!empty($c['counter']) ? ['counter' => ['name' => $c['counter']['name'], 'title' => $c['counter']['title'], 'at' => $c['counter']['at']] + (!empty($c['counter']['method']) ? ['method' => (string) $c['counter']['method']] : []) + (!empty($c['counter']['auto']) ? ['auto' => 1, 'adoptedAt' => (int) $c['counter']['adopt']['at']] : [])] : []);
     $D['at'] = max((int) ($D['at'] ?? 0), (int) $s['at']); $all['deals'][$c['did']] = $D;
     @file_put_contents(dlDir() . '/copy-' . $D['did'] . '.html', dlCopyHtml($D, true)); @chmod(dlDir() . '/copy-' . $D['did'] . '.html', 0600);
     $pf = 'contract-' . $cid . '.pdf'; $t = dlDir() . '/' . $pf . '.tmp';
@@ -751,11 +772,12 @@ function ctCountersign(string $cid, array $in, string $sig): array {
     $name = clean($in['typed'] ?? '', 100); $title = clean($in['title'] ?? '', 100);
     if ($name === '' || $title === '') return ['why' => 'Type your name and title.']; if (empty($in['agree'])) return ['why' => 'Tick “I agree” to countersign.'];
     $png = ctSigOk($sig); if ($png === null) return ['why' => 'Draw your signature in the box first.'];
-    $res = dlLock(function () use ($cid, $name, $title, $png) {
+    $how = ctSigMethod($in, $name, $png); if (is_array($how)) return $how;
+    $res = dlLock(function () use ($cid, $name, $title, $png, $how) {
         $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c || $c['state'] !== 'countersign') return ['why' => $c && $c['state'] === 'signed' ? 'It is already countersigned.' : 'That link did not work.'];
         $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$c['did']] ?? null; if (!$D || !empty($D['signed'])) return ['why' => 'This agreement was replaced.'];
         $sf = 'cpsig-' . $cid . '.png'; $t = dlDir() . '/' . $sf . '.tmp'; file_put_contents($t, $png); @chmod($t, 0600); rename($t, dlDir() . '/' . $sf);
-        $A['c'][$cid]['counter'] = ['name' => $name, 'title' => $title, 'at' => ctNow(), 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice(), 'sig' => $sf];
+        $A['c'][$cid]['counter'] = ['name' => $name, 'title' => $title, 'at' => ctNow(), 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300), 'device' => dlDevice(), 'sig' => $sf, 'method' => $how];
         $x = ctFinalIn($A, $all, $cid); if (isset($x['why'])) return $x;
         if (!ctSave($A) || !dlW('deals.json', $all)) return ['why' => 'It was not saved. Try again.'];
         dlLog(['t' => 'ct-countersigned', 'cid' => $cid, 'by' => $name]); return ['ok' => true];
@@ -992,14 +1014,16 @@ function ctPdfFor(array $c, array $D): string {
     $img = ctPngDecode((string) @file_get_contents(dlDir() . '/' . $s['sig'])); if ($img) $B[] = ['img', $img];
     $B[] = ['p', $s['typed'] . ', ' . $s['fields']['signer_title'] . ' · ' . $c['to']];
     $B[] = ['small', 'Signed online ' . date('F j, Y \a\t g:i a', (int) $s['at']) . ' (Colorado time) from IP address ' . $s['ip'] . ', ' . $s['device'] . '.'];
+    if (ctSigHow($s) !== '') $B[] = ['small', ctSigHow($s)];
     if (!empty($c['counter'])) {
         $k = $c['counter']; $B[] = ['gap', 8]; $B[] = ['b', 'For Peak Pickleball'];
         $im2 = ctPngDecode((string) @file_get_contents(dlDir() . '/' . $k['sig'])); if ($im2) $B[] = ['img', $im2];
         if (!empty($k['auto'])) { $ad = $k['adopt'];
             $B[] = ['p', $k['name'] . ', ' . $k['title'] . ' — signature adopted ' . date('j F Y', (int) $ad['at']) . ' and applied automatically on ' . date('j F Y', (int) $k['at']) . '.'];
             $B[] = ['small', 'Adoption record ' . $ad['id'] . ': adopted ' . date('F j, Y \a\t g:i a', (int) $ad['at']) . ' (Colorado time) through a one-time link sent to ' . $ad['email'] . ($ad['by'] !== '' ? ' at ' . $ad['by'] . '’s request' : '') . ', from IP address ' . $ad['ip'] . ', ' . $ad['device'] . '. Authorized: “' . $ad['words'] . '”'];
-            $B[] = ['small', 'Applied automatically when the sponsor signed, ' . date('F j, Y \a\t g:i a', (int) $k['at']) . ' (Colorado time).']; }
-        else { $B[] = ['p', $k['name'] . ', ' . $k['title']]; $B[] = ['small', 'Countersigned ' . date('F j, Y \a\t g:i a', (int) $k['at']) . ' (Colorado time) from IP address ' . $k['ip'] . ', ' . $k['device'] . '.']; }
+            $B[] = ['small', 'Applied automatically when the sponsor signed, ' . date('F j, Y \a\t g:i a', (int) $k['at']) . ' (Colorado time).'];
+            if (ctSigHow($ad) !== '') $B[] = ['small', ctSigHow($ad)]; }
+        else { $B[] = ['p', $k['name'] . ', ' . $k['title']]; $B[] = ['small', 'Countersigned ' . date('F j, Y \a\t g:i a', (int) $k['at']) . ' (Colorado time) from IP address ' . $k['ip'] . ', ' . $k['device'] . '.']; if (ctSigHow($k) !== '') $B[] = ['small', ctSigHow($k)]; }
     } else { $B[] = ['gap', 8]; $B[] = ['small', 'Sent for Peak Pickleball by ' . $c['by'] . ' on ' . date('F j, Y', (int) $c['at']) . '.']; }
     if (!empty($s['terms']['url'])) { $B[] = ['gap', 6]; $B[] = ['b', 'Sponsorship Terms']; $B[] = ['p', 'The Peak Pickleball Sponsorship Terms dated ' . $s['terms']['date'] . ' are part of this agreement: ' . $s['terms']['url']];
         if (!empty($s['terms']['long'])) $B[] = ['small', 'The same version, by its full address: ' . $s['terms']['long']];

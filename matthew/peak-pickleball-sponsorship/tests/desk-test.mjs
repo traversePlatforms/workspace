@@ -2518,19 +2518,25 @@ try {
     x1 = await post(link1, { ...good, agree: '' }); ok(/Tick “I agree”/.test(x1.t), 'no I agree, no signature');
     x1 = await post(link1, { ...good, terms: '' }); ok(/read and agree to the Sponsorship Terms/.test(x1.t), 'no Terms tick, no signature (3 Dec)');
     x1 = await post(link1, { ...good, sig: 'data:image/png;base64,AAAA' }); ok(/Draw your signature/.test(x1.t), 'no drawn signature, no signature');
+    /* 11 Dec 2026: Type it for me (the name in a script on the same canvas): the name drawn must be the name typed, and not blank */
+    const BLANKSIG = 'data:image/png;base64,' + execFileSync('php', ['-r', '$i=imagecreatetruecolor(600,180);imagefill($i,0,0,imagecolorallocate($i,255,255,255));ob_start();imagepng($i);echo base64_encode(ob_get_clean());'], { encoding: 'utf8' });
+    x1 = await post(link1, { ...good, sigm: 'typed', sigtext: 'Someone Else' }); ok(/must be the name you typed/.test(x1.t), 'typed: a signature made from another name is refused');
+    x1 = await post(link1, { ...good, sigm: 'typed', sigtext: '' }); ok(/must be the name you typed/.test(x1.t), 'typed: no name drawn, refused');
+    x1 = await post(link1, { ...good, sigm: 'typed', sigtext: 'Dana Q. Fox', sig: BLANKSIG }); ok(/came through blank/.test(x1.t), 'typed: a blank signature image is refused');
+    rmSync(join(LD, 'deals', 'ct-tries.json'), { force: true });   /* those three tries don't count toward the page's 20 an hour, for the later signings here */
     x1 = await post(link1, good, { data: Buffer.alloc(5.5 * 1048576, 1), type: 'image/png', name: 'huge.png' }); ok(/too big/.test(x1.t), 'a logo over 5 MB is refused');
     x1 = await post(link1, good, { data: Buffer.from('GIF89a......'), type: 'image/gif', name: 'logo.gif' }); ok(/must be a PNG, SVG or PDF/.test(x1.t), 'a logo that is not PNG, SVG or PDF is refused');
     ok(!(await b('data')).sponsor.deals.find((d) => d.did === did1).signed, 'none of those signed anything');
     g0 = GM.sent.length; const t0 = Math.floor(Date.now() / 1000);
-    x1 = await post(link1, good, { data: Buffer.from('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'), type: 'image/svg+xml', name: 'fox-logo.svg' });
+    x1 = await post(link1, { ...good, sigm: 'typed', sigtext: ' dana  q. FOX ' }, { data: Buffer.from('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'), type: 'image/svg+xml', name: 'fox-logo.svg' });
     ok(/Signed\./.test(x1.t) && /Download the signed agreement \(PDF\)/.test(x1.t) && /A copy is on its way to /.test(x1.t) && !/Peak Pickleball has signed too/.test(x1.t), 'signed: the thank-you page with the signed PDF, and “A copy is on its way” (3 Dec: the signed copy always goes)');
     const CJ = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')), S1 = CJ.c[cid1].signed;
-    ok(CJ.c[cid1].state === 'signed' && S1.typed === 'Dana Q. Fox' && S1.fields.signer_title === 'Owner' && S1.ip === '127.0.0.1' && /iPhone/.test(S1.ua) && S1.device === 'iPhone, Safari' && S1.at >= t0 && S1.fields.address === '44 Oak Ave, Colorado Springs, CO 80918', 'kept: the name as typed, the title, the time, the IP address and the device, and the details they entered');
+    ok(CJ.c[cid1].state === 'signed' && S1.typed === 'Dana Q. Fox' && S1.fields.signer_title === 'Owner' && S1.ip === '127.0.0.1' && /iPhone/.test(S1.ua) && S1.device === 'iPhone, Safari' && S1.at >= t0 && S1.fields.address === '44 Oak Ave, Colorado Springs, CO 80918' && S1.method === 'typed', 'kept (11 Dec: and how they signed, typed): the name as typed, the title, the time, the IP address and the device, and the details they entered');
     ok(S1.text.includes('Fox Dental LLC of 44 Oak Ave, Colorado Springs, CO 80918') && !S1.text.includes('12 Pine St'), 'the contract is filled again with what they entered (their new address)');
     const DDc = join(LD, 'deals'), modeC = (f) => (statSync(f).mode & 0o777).toString(8);
     ok(modeC(join(DDc, 'csig-' + cid1 + '.png')) === '600' && modeC(join(DDc, 'clogo-' + cid1 + '.svg')) === '600' && modeC(join(DDc, 'contract-' + cid1 + '.pdf')) === '600' && modeC(join(DDc, 'contracts.json')) === '600', 'the signature, the logo and the PDF are kept 0600');
     const PDF1 = readFileSync(join(DDc, 'contract-' + cid1 + '.pdf')), PT = execFileSync('pdftotext', ['-layout', join(DDc, 'contract-' + cid1 + '.pdf'), '-'], { encoding: 'utf8' });
-    ok(PDF1.subarray(0, 5).toString() === '%PDF-' && /\/Subtype \/Image/.test(PDF1.toString('latin1')) && PT.includes('Fox Dental LLC') && PT.includes('Dana Q. Fox, Owner') && /IP address 127\.0\.0\.1, iPhone, Safari/.test(PT) && PT.includes('Brandon Long, Partnerships Director') && /Page 1 of \d/.test(PT), 'the signed PDF: the agreement, the drawn signature (an image), the name, title, time, IP and device, page numbers');
+    ok(PDF1.subarray(0, 5).toString() === '%PDF-' && /\/Subtype \/Image/.test(PDF1.toString('latin1')) && PT.includes('Fox Dental LLC') && PT.includes('Dana Q. Fox, Owner') && /IP address 127\.0\.0\.1, iPhone, Safari/.test(PT) && PT.includes('Brandon Long, Partnerships Director') && /Page 1 of \d/.test(PT) && PT.includes('Signed electronically — typed name adopted as signature.') && !PT.includes('signature drawn on screen'), 'the signed PDF (11 Dec: “Signed electronically — typed name adopted as signature”): the agreement, the drawn signature (an image), the name, title, time, IP and device, page numbers');
     DB = await b('data'); const Ds = DB.sponsor.deals.find((d) => d.did === did1), Rs = DB.sponsor.recs.find((x) => x.id === C1.id);
     ok(Ds.status === 'signed' && Ds.signed.online === 1 && Ds.signed.cid === cid1 && Ds.signed.name === 'Dana Q. Fox' && Ds.signed.billing === 'billing@foxdental.example' && Ds.signed.peakBy === 'Test Seller' && Rs.stage === 'signed' && Rs.owner === 'Test Seller', 'the proposal is Signed (the same record the tablet makes) and the card moves to Signed, owned by the seller who sent it');
     const AL = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')); ok(AL.q.some((q) => q.k === 'ct-signed:' + cid1 && q.who === 'Matthew Sharpe' && /Signed online: /.test(q.text)), 'Matthew gets an alert (and the seller, on a device with alerts on)');
@@ -2606,7 +2612,7 @@ try {
     html = await (await fetch(csl)).text();
     x1 = await post(csl, { typed: 'Brandon Long', title: 'Partnerships Director', agree: '1', sig: SIG, ft: ft(html) });
     const D4 = (await b('data')).sponsor.deals.find((d) => d.did === did4);
-    ok(/Countersigned/.test(x1.t) && /signed copy is on its way/.test(x1.t) && D4.status === 'signed' && D4.signed.counter.name === 'Brandon Long' && execFileSync('pdftotext', [join(DDc, 'contract-' + cid4 + '.pdf'), '-'], { encoding: 'utf8' }).includes('For Peak Pickleball'), 'Brandon countersigns: final, Signed, and the PDF carries both signatures');
+    ok(/Countersigned/.test(x1.t) && /signed copy is on its way/.test(x1.t) && D4.status === 'signed' && D4.signed.counter.name === 'Brandon Long' && D4.signed.counter.method === 'drawn' && execFileSync('pdftotext', [join(DDc, 'contract-' + cid4 + '.pdf'), '-'], { encoding: 'utf8' }).replace(/\s+/g, ' ').includes('Signed electronically — signature drawn on screen.') && execFileSync('pdftotext', [join(DDc, 'contract-' + cid4 + '.pdf'), '-'], { encoding: 'utf8' }).includes('For Peak Pickleball'), 'Brandon countersigns: final, Signed, and the PDF carries both signatures');
     ok((await a('ctset', { countersign: false })).ok && !(await b('data')).ctConf.countersign, 'countersign off again (its default)');
     /* 3 Dec 2026: Peak's signature, three choices (None, A person countersigns, Automatic signature adopted once); refusals; void on change */
     {
@@ -2641,8 +2647,8 @@ try {
         ok(C6c.csViews.length === 3 && C6c.csViews.filter((v) => !v.bot).length === 2 && /^[0-9a-f]{10}$/.test(C6c.csViews[2].dv) && (C6c.views || []).length === vb && cd.csOpened === 2 && cd.csSeen === C6c.csViews[2].at, 'two real opens: csOpened 2, csSeen the last, the sponsor’s views untouched');
         ok(csq().length === 1 && csq()[0].who === 'Matthew Sharpe' && /^Tyler opened the countersign link: /.test(csq()[0].text), 'Matthew gets one alert, "Tyler opened the countersign link", once for two opens');
       }
-      const g6 = GM.sent.length, y6 = await post(csl6, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, ft: ft(h6) }); const m6 = GM.sent.slice(g6).map(mimeParts);
-      ok(/Countersigned/.test(y6.t) && (await b('data')).sponsor.deals.find((d) => d.did === X6.did).signed.counter.name === 'Tyler Somogye' && m6.length === 1 && m6[0].subject === 'Your signed Peak Pickleball sponsorship agreement', 'Tyler countersigns: final, and the sponsor’s signed copy goes at once');
+      const g6 = GM.sent.length, y6 = await post(csl6, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, sigm: 'typed', sigtext: 'Tyler Somogye', ft: ft(h6) }); const m6 = GM.sent.slice(g6).map(mimeParts);
+      ok(/Countersigned/.test(y6.t) && (await b('data')).sponsor.deals.find((d) => d.did === X6.did).signed.counter.name === 'Tyler Somogye' && (await b('data')).sponsor.deals.find((d) => d.did === X6.did).signed.counter.method === 'typed' && m6.length === 1 && m6[0].subject === 'Your signed Peak Pickleball sponsorship agreement', 'Tyler countersigns: final, and the sponsor’s signed copy goes at once');
       /* automatic: refused before adoption */
       let z = await a('ctset', { sigMode: 'auto' }); ok(z._status === 400 && /Tyler Somogye has not adopted a signature yet/.test(z.error) && (await a('data')).ctConf.sigMode === 'person', 'Automatic signature is refused until Tyler has adopted a signature (a clear message), and nothing changes');
       ok((await asC('Test Admin', 'ctadopt', {})).code === 3, 'as (J.A.R.V.I.S.): the adoption link is refused');
@@ -2655,9 +2661,11 @@ try {
       ok((await fetch(al.replace(/token=[0-9a-f]+/, 'token=' + '0'.repeat(32)))).status === 404, 'a wrong adoption token: 404');
       let y = await post(al, { typed: 'Tyler Somogye', title: 'General Manager', sig: SIG, ft: ft(aht) }); ok(/Tick the box to authorize/.test(y.t), 'no authorization tick, not adopted');
       y = await post(al, { typed: 'Tyler Somogye', title: '', agree: '1', sig: SIG, ft: ft(aht) }); ok(/Type your name and title/.test(y.t), 'no title, not adopted');
-      y = await post(al, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, ft: ft(aht) }); ok(/Signature adopted/.test(y.t), 'adopted');
+      y = await post(al, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, sigm: 'typed', sigtext: 'Tyler', ft: ft(aht) }); ok(/must be the name you typed/.test(y.t), 'adoption, typed: the name drawn must be the name typed (11 Dec)'); rmSync(join(LD, 'deals', 'ct-tries.json'), { force: true });
+      ok(/Type it for me/.test(aht) && /Draw it/.test(aht) && /\(drawn or typed\)/.test(aht) && /font-src data:/.test(ah.headers.get('content-security-policy') || ''), 'the adoption page has the two ways to sign (11 Dec), and its policy allows the embedded script font');
+      y = await post(al, { typed: 'Tyler Somogye', title: 'General Manager', agree: '1', sig: SIG, sigm: 'typed', sigtext: 'Tyler Somogye', ft: ft(aht) }); ok(/Signature adopted/.test(y.t), 'adopted (typed)');
       let SJ = JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).set.adopt;
-      ok(SJ.state === 'adopted' && SJ.adopted.typed === 'Tyler Somogye' && SJ.adopted.title === 'General Manager' && SJ.adopted.ip === '127.0.0.1' && SJ.adopted.device === 'iPhone, Safari' && SJ.adopted.at > 0 && /^I adopt the signature drawn above/.test(SJ.adopted.words) && /until an admin turns this off/.test(SJ.adopted.for) && modeC(join(DDc, SJ.adopted.sig)) === '600', 'kept: name, title, time, IP, device, the exact authorization words; the signature PNG 0600');
+      ok(SJ.state === 'adopted' && SJ.adopted.typed === 'Tyler Somogye' && SJ.adopted.title === 'General Manager' && SJ.adopted.ip === '127.0.0.1' && SJ.adopted.device === 'iPhone, Safari' && SJ.adopted.at > 0 && /^I adopt the signature above \(drawn or typed\)/.test(SJ.adopted.words) && SJ.adopted.method === 'typed' && /until an admin turns this off/.test(SJ.adopted.for) && modeC(join(DDc, SJ.adopted.sig)) === '600', 'kept: name, title, time, IP, device, the exact authorization words; the signature PNG 0600');
       ok(/already/.test(await (await fetch(al)).text()), 'the link again: adopted already');
       /* automatic on: final the moment the sponsor signs */
       ok((await a('ctset', { sigMode: 'auto' })).ok && (await a('data')).ctConf.sigMode === 'auto' && (await a('data')).ctConf.adoptOk, 'with the adoption in, an admin picks Automatic signature');
@@ -2667,7 +2675,7 @@ try {
       { const AQ = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q; ok(!AQ.some((q) => q.k === 'ct-tosign:' + X7.cid) && AQ.some((q) => q.k === 'ct-signed:' + X7.cid), 'automatic signature (final at once): no "waiting on countersign" alert, the Signed online one instead'); }
       ok(modeC(join(DDc, 'cpsig-' + X7.cid + '.png')) === '600' && readFileSync(join(DDc, 'cpsig-' + X7.cid + '.png')).equals(readFileSync(join(DDc, SJ.adopted.sig))), 'its own copy of the adopted signature (0600)');
       const PT7 = execFileSync('pdftotext', [join(DDc, 'contract-' + X7.cid + '.pdf'), '-'], { encoding: 'utf8' }).replace(/\s+/g, ' '), dL = (t) => new Date(t * 1000).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Denver' });
-      ok(PT7.includes('For Peak Pickleball') && PT7.includes('Tyler Somogye, General Manager — signature adopted ' + dL(SJ.adopted.at) + ' and applied automatically on ' + dL(CJ7.counter.at)) && PT7.includes('Adoption record ' + SJ.id) && PT7.includes('tylersomogye@peakpickleball.us') && PT7.includes('I adopt the signature drawn above'), 'the PDF’s Peak block: name, title, adopted on, applied automatically on, and the adoption record');
+      ok(PT7.includes('For Peak Pickleball') && PT7.includes('Tyler Somogye, General Manager — signature adopted ' + dL(SJ.adopted.at) + ' and applied automatically on ' + dL(CJ7.counter.at)) && PT7.includes('Adoption record ' + SJ.id) && PT7.includes('tylersomogye@peakpickleball.us') && PT7.includes('I adopt the signature above (drawn or typed)') && PT7.includes('Signed electronically — typed name adopted as signature.'), 'the PDF’s Peak block (11 Dec: and that it was typed): name, title, adopted on, applied automatically on, and the adoption record');
       ok((await b('data')).sponsor.contracts.find((c) => c.cid === X7.cid).counter.auto === true, 'the desk shows it signed for Peak automatically');
       /* changing the signer while automatic is on is refused (nothing changes); turning it off voids the adoption */
       z = await a('ctset', { sigMode: 'auto', signerName: 'Brandon Long', signerTitle: '', signerEmail: 'brandonlong@peakpickleball.us' }); K = (await a('data')).ctConf;
@@ -3141,7 +3149,7 @@ try {
         const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; const rows = []; for (let y = 0; y < h; y++) { const rr = Buffer.alloc(w + 1, 255); rr[0] = 0; if (Math.abs(y - h / 2) < 2) for (let x = 10; x < w - 10; x++) rr[x + 1] = 0; rows.push(rr); }
         return 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlibDeflate(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]).toString('base64'); })();
       fd.append('sig', pngS); j0 = jvs().length; const t = await (await fetch(link, { method: 'POST', body: fd })).text(); const J2 = jvs().slice(j0);
-      ok(/Signed|You have signed/.test(t) && J2.length === 1 && /^Peak: Auto Close Smoothies signed their agreement \(\$36,000, 12 months\)\./.test(J2[0].text), 'they sign online: J.A.R.V.I.S. tells Matthew (“signed their agreement ($36,000, 12 months)”), once'); }
+      ok(/Signed|You have signed/.test(t) && J2.length === 1 && /^Peak: Auto Close Smoothies signed their agreement \(\$36,000, 12 months\)\./.test(J2[0].text), 'they sign online: J.A.R.V.I.S. tells Matthew (“signed their agreement ($36,000, 12 months)”), once' + (J2.length === 1 ? '' : ' [' + J2.length + ' notices: ' + J2.map((x) => x.text).join(' / ').slice(0, 200) + ' | page: ' + t.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').slice(0, 300) + ']')); }
     /* the switch off: nothing */
     r = await b('dealsave', { id: co, ...lineOf }); const d2 = r.did; await b('dealpay', { did: d2, item: '7', part: 'dep' });
     ok((await c2('dealauto', { did: d2, on: false }))._status === 404 || (await c2('dealauto', { did: d2, on: false }))._status === 403, 'someone who did not make it cannot turn the switch off');
@@ -5846,6 +5854,31 @@ try {
     ok(await js(`/20 Spruce Rd/.test(document.querySelector('[data-doc]').textContent)&&document.title.startsWith('Peak Pickleball')&&!document.querySelector('.shead')`), 'the signing page: Peak’s, no desk chrome, the contract as sent');
     await shotC('signing-page-computer.png'); await js(`document.getElementById('f-legal_name').scrollIntoView({block:'start'})`); await sleep(200); await shotC('signing-page-computer-details.png');
     await js(`document.getElementById('pad').scrollIntoView({block:'center'})`); await sleep(200); await shotC('signing-page-computer-sign.png');
+    /* 11 Dec 2026: Type it for me / Draw it */
+    { await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await send('Page.reload'); await waitFor(`!!document.getElementById('pad')`, 'the signing page (1440)'); await sleep(500);
+      ok(await js(`document.getElementById('smT').getAttribute('aria-checked')==='true'&&document.getElementById('smD').getAttribute('aria-checked')==='false'&&document.getElementById('sigm').value==='typed'&&document.getElementById('clr').hidden&&/typed for you/.test(document.getElementById('padlab').textContent)`), 'a computer without touch: Type it for me is picked to start');
+      ok(await js(`/and that my typed name and the signature above \\(drawn or typed\\) are my signature/.test(document.body.textContent)`), 'the agree line: the signature above (drawn or typed)');
+      const ink = `(()=>{const c=document.getElementById('pad'),d=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=16)if(d[i+3]>100&&d[i]+d[i+1]+d[i+2]<200)n++;return n})()`;
+      await js(`(()=>{const v=(i,x)=>{document.getElementById(i).value=x};v('f-billing_email','ap@spruce.example');v('f-phone','719-555-0199');const t=document.getElementById('ty');t.value='';t.dispatchEvent(new Event('input'));document.getElementById('ag').checked=true;document.getElementById('agt').checked=true;return 1})()`); await sleep(200);
+      ok((await js(ink)) === 0, 'no name, nothing in the box');
+      await js(`(()=>{const f=document.getElementById('sf');f.noValidate=true;document.getElementById('go').click();return 1})()`); await sleep(400);
+      ok(await js(`!!document.getElementById('pad')&&!document.getElementById('msg').hidden&&/Type your first and last name first/.test(document.getElementById('msg').textContent)`), 'Type it for me with no name: “Type your first and last name first”, nothing sent');
+      await js(`(()=>{const t=document.getElementById('ty');t.value='Dana Fox';t.dispatchEvent(new Event('input'));return 1})()`); await sleep(400);
+      ok((await js(ink)) > 50, 'typing the name writes it in the box as they type');
+      await js(`(()=>{document.getElementById('msg').hidden=true;document.getElementById('smT').scrollIntoView({block:'start'});window.scrollBy(0,-20);return 1})()`); await sleep(300); await shotC('signing-typed-desktop.png');
+      await js(`document.getElementById('smD').click()`); await sleep(300);
+      ok(await js(`document.getElementById('smD').getAttribute('aria-checked')==='true'&&document.getElementById('sigm').value==='drawn'&&!document.getElementById('clr').hidden`) && (await js(ink)) === 0, 'Draw it: the box is empty for drawing, Clear is back');
+      await js(`window.__padDraw()`); await sleep(200); await shotC('signing-drawn-desktop.png');
+      await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }); await send('Emulation.setEmitTouchEventsForMouse', { enabled: true, configuration: 'mobile' });
+      await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Page.reload'); await waitFor(`!!document.getElementById('pad')`, 'the signing page (touch phone)'); await sleep(500);
+      ok(await js(`document.getElementById('smD').getAttribute('aria-checked')==='true'&&document.getElementById('sigm').value==='drawn'`), 'a touch screen: Draw it is picked to start');
+      ok(await js(fits), 'the switch fits a phone (390 px)');
+      await js(`(()=>{const t=document.getElementById('ty');t.value='Dana Fox';window.__padDraw();document.getElementById('smT').scrollIntoView({block:'start'});window.scrollBy(0,-20);return 1})()`); await sleep(300); await shotC('signing-drawn-phone.png');
+      await js(`document.getElementById('smT').click()`); await sleep(500);
+      ok(await js(`document.getElementById('sigm').value==='typed'`) && (await js(ink)) > 50, 'on the phone, Type it for me can be picked too');
+      await shotC('signing-typed-phone.png');
+      await send('Emulation.setTouchEmulationEnabled', { enabled: false }); await send('Emulation.setEmitTouchEventsForMouse', { enabled: false });
+      await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); }
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Page.reload'); await waitFor(`!!document.getElementById('pad')`, 'the signing page (phone)'); await sleep(500);
     ok(await js(fits), 'the signing page fits a phone (390 px), no sideways scroll');
     await shotC('signing-page-phone.png');
@@ -5854,7 +5887,7 @@ try {
     await js(`document.getElementById('go').click()`); await waitFor(`/Signed\\./.test(document.body.textContent)`, 'signed'); await sleep(300);
     await shotC('signed-thank-you-phone.png');
     const cidS = (await b('data')).sponsor.contracts.find((c) => c.did === did3 && c.state === 'signed');
-    ok(!!cidS && /, (Chrome|Safari)$/.test(cidS.signed.device), 'signed from the page in a real browser (its device recorded)');
+    ok(!!cidS && cidS.signed.method === 'drawn' && /, (Chrome|Safari)$/.test(cidS.signed.device), '(11 Dec: drawn, as before) signed from the page in a real browser (its device recorded)');
     { const pdf = join(LD, 'deals', 'contract-' + cidS.cid + '.pdf'); execFileSync('pdftoppm', ['-png', '-r', '80', '-f', '1', '-l', '1', '-singlefile', pdf, join(RC, 'signed-pdf-page1')]); ok(existsSync(join(RC, 'signed-pdf-page1.png')), 'the signed PDF’s first page, as a picture'); }
     /* back on the desk: the signed proposal and the welcome package */
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
