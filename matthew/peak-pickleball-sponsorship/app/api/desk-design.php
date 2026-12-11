@@ -55,7 +55,8 @@ require_once __DIR__ . '/design-lib.php';   /* .10: free designs (sanitizer, siz
 const DS_ACTIONS = ['dslib', 'dssave', 'dsrename', 'dsmove', 'dsdel', 'dsrestore', 'dsfolder', 'dsupload', 'dsimg', 'dsdrive', 'dschat', 'dsposts', 'dsteam', 'dsrender', 'dsrstat', 'dsrget', 'dsversions'];
 const DS_TEAM = ['Cammie'];                 /* who the switch would open it to (exact account names); nobody else, ever */
 const DS_TEAM_FILE = 'design-team.json';
-const DS_TPLS = ['event', 'split', 'statement', 'flyer', 'slide', 'free'];   /* free: J.A.R.V.I.S.'s own HTML design (.10); the others are quick starts */
+const DS_TPLS = ['event', 'split', 'statement', 'flyer', 'slide', 'free'];
+const DS_MV_KEYS = ['logo', 'kicker', 'head', 'sub', 'details', 'slogan', 'qr'];   /* 11 Dec phase 3: the quick-start pieces that can be moved on the canvas */   /* free: J.A.R.V.I.S.'s own HTML design (.10); the others are quick starts */
 const DS_SIZES = ['ig-square' => [1080, 1080], 'ig-portrait' => [1080, 1350], 'story' => [1080, 1920], 'fb' => [1200, 630], 'letter' => [2550, 3300], 'tabloid' => [3300, 5100], 'slide' => [1920, 1080],
     'poster' => [5400, 7200], 'postcard' => [1800, 1200], 'bizcard' => [1050, 600], 'custom' => [0, 0]];
 const DS_POST_SIZES = ['ig-square', 'ig-portrait', 'fb'];   /* what Send to Posts takes: sizes Facebook and Instagram feed posts accept */
@@ -184,6 +185,14 @@ function dsFree(array $d, string $owner, array $L): array {
     if ($html === '') fail('That design is empty.');
     return ['html' => $html, 'css' => $css, 'photos' => $ph];
 }
+/** a quick start's moved pieces (11 Dec phase 3): x, y as fractions of the canvas, s the scale about (ox, oy), hide; anything else dropped */
+function dsMv($m): array {
+    $o = []; if (!is_array($m)) return $o; $n = fn($v, $a, $b, $d) => is_numeric($v) ? max($a, min($b, round((float) $v, 5))) : $d;
+    foreach (DS_MV_KEYS as $k) { $q = $m[$k] ?? null; if (!is_array($q)) continue;
+        $r = ['x' => $n($q['x'] ?? 0, -2, 2, 0), 'y' => $n($q['y'] ?? 0, -2, 2, 0), 's' => $n($q['s'] ?? 1, 0.1, 8, 1), 'ox' => $n($q['ox'] ?? 0.5, -1, 2, 0.5), 'oy' => $n($q['oy'] ?? 0.5, -1, 2, 0.5)];
+        if (!empty($q['hide'])) $r['hide'] = 1; $o[$k] = $r; }
+    return $o;
+}
 function dsRecipe(array $d, string $owner, array $L): array {
     $tpl = (string) ($d['tpl'] ?? ''); if (!in_array($tpl, DS_TPLS, true)) fail('No such layout.');
     $size = (string) ($d['size'] ?? ''); if (!isset(DS_SIZES[$size])) fail('No such size.');
@@ -200,9 +209,9 @@ function dsRecipe(array $d, string $owner, array $L): array {
     return ['name' => dsStr($d['name'] ?? '', 80) ?: 'Untitled', 'folder' => $folder, 'tpl' => $tpl, 'size' => $size, 'theme' => $theme,
         'cw' => max(200, min(6000, (int) ($d['cw'] ?? 1500))), 'ch' => max(200, min(6000, (int) ($d['ch'] ?? 1000))),
         'txt' => ['kicker' => dsStr($t['kicker'] ?? '', 120), 'head' => dsStr($t['head'] ?? '', 200), 'sub' => dsStr($t['sub'] ?? '', 300), 'details' => mb_substr(str_replace("\r", '', dsStr($t['details'] ?? '', 400)), 0, 400)],
-        'photo' => dsPhotoIn($d['photo'] ?? null, $owner, $L), 'real' => !empty($d['real'])];
+        'photo' => dsPhotoIn($d['photo'] ?? null, $owner, $L), 'real' => !empty($d['real'])] + (($mv = dsMv($d['mv'] ?? null)) ? ['mv' => $mv] : []);
 }
-function dsView(array $x): array { return array_intersect_key($x, array_flip(['id', 'owner', 'folder', 'name', 'tpl', 'size', 'theme', 'cw', 'ch', 'txt', 'photo', 'real', 'created', 'updated', 'thumb', 'posts', 'deleted', 'html', 'css', 'photos', 'nver', 'from'])); }
+function dsView(array $x): array { return array_intersect_key($x, array_flip(['id', 'owner', 'folder', 'name', 'tpl', 'size', 'theme', 'cw', 'ch', 'txt', 'photo', 'real', 'created', 'updated', 'thumb', 'posts', 'deleted', 'html', 'css', 'photos', 'nver', 'from', 'mv'])); }
 /** a design's photos, whichever kind it is */
 function dsPhotosOf(array $x): array { return ($x['tpl'] ?? '') === 'free' ? array_values((array) ($x['photos'] ?? [])) : (empty($x['photo']) ? [] : [$x['photo']]); }
 /** drop what the bin has kept past 30 days, and uploads no design uses after 2 days */
@@ -527,8 +536,8 @@ function dsVersions(string $id): array { $v = json_decode((string) @file_get_con
 function dsVersionAdd(array $x, string $note): int {
     $V = dsVersions($x['id']); $last = end($V); $free = $x['tpl'] === 'free';
     $v = ['at' => time(), 'size' => $x['size'], 'name' => $x['name'], 'tpl' => $x['tpl'], 'html' => $free ? $x['html'] : '', 'css' => $free ? $x['css'] : '', 'photos' => $free ? $x['photos'] : [], 'note' => dsStr($note, 200)]
-        + ($free ? [] : ['theme' => $x['theme'], 'txt' => $x['txt'], 'photo' => $x['photo'], 'cw' => $x['cw'], 'ch' => $x['ch']]);
-    $key = fn($a) => json_encode([$a['tpl'] ?? 'free', $a['html'] ?? '', $a['css'] ?? '', $a['size'] ?? '', $a['photos'] ?? [], $a['theme'] ?? null, $a['txt'] ?? null, $a['photo'] ?? null, $a['cw'] ?? null, $a['ch'] ?? null]);
+        + ($free ? [] : ['theme' => $x['theme'], 'txt' => $x['txt'], 'photo' => $x['photo'], 'cw' => $x['cw'], 'ch' => $x['ch']] + (!empty($x['mv']) ? ['mv' => $x['mv']] : []));
+    $key = fn($a) => json_encode([$a['tpl'] ?? 'free', $a['html'] ?? '', $a['css'] ?? '', $a['size'] ?? '', $a['photos'] ?? [], $a['theme'] ?? null, $a['txt'] ?? null, $a['photo'] ?? null, $a['cw'] ?? null, $a['ch'] ?? null, $a['mv'] ?? null]);
     if ($last && $key($last) === $key($v)) return count($V);
     $V[] = $v; $V = array_slice($V, -DS_VERSIONS);
     dsPut(dsDir('versions') . '/' . $x['id'] . '.json', (string) json_encode($V, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); return count($V);

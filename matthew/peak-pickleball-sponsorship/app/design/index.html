@@ -78,10 +78,34 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .hdacts{display:flex;gap:6px;flex-wrap:wrap}.hdacts .btn{min-height:40px;padding:0 12px;font-size:13.5px}
 .choice{display:flex;gap:12px;align-items:flex-start;margin:0 0 6px}.choice .fr{flex:none;box-shadow:0 4px 14px #0006}
 .choice p{margin:0}
-.sizes{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
-.sizes button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px;cursor:pointer;font-size:13px;line-height:1.2;text-align:left;min-height:44px}
+.szwrap{border:1px solid var(--line);border-radius:12px;background:var(--card);margin:0 0 10px}
+.szhd{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:6px 12px;border:0;background:transparent;color:var(--ink);font:inherit;cursor:pointer;text-align:left}
+.szhd .szl{font:700 13px var(--disp)}.szhd .szcur{color:var(--soft);font-size:13px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.szhd .szt{color:var(--cyan);font:600 12.5px var(--sans)}
+.szhd svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;transition:transform .15s}.szhd[aria-expanded="false"] svg{transform:rotate(-90deg)}
+.sizes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:4px 12px;padding:2px 12px 12px}
+.sizes[hidden]{display:none}
+.szg{display:contents}.szg h4{grid-column:1/-1;margin:8px 0 2px;font:700 11.5px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.sizes button{display:flex;align-items:center;gap:10px;border:1px solid var(--line);background:var(--card2,var(--card));border-radius:10px;padding:6px 8px;cursor:pointer;font-size:13px;line-height:1.2;text-align:left;min-height:48px;color:var(--ink)}
 .sizes button small{display:block;color:var(--soft);font-size:11.5px}
-.sizes button[aria-pressed="true"]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
+.sizes .szth{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center}.sizes .szth i{display:block;border:1.5px solid var(--soft);border-radius:2px}
+.sizes button[aria-pressed="true"]{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}.sizes button[aria-pressed="true"] .szth i{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 22%,transparent)}
+.sizes button:disabled{opacity:.45;cursor:not-allowed}
+.edbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 8px;min-height:36px}
+.edbar .eb{display:inline-flex;align-items:center;gap:5px;min-height:34px;padding:0 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--ink);font:600 12.5px var(--sans);cursor:pointer}
+.edbar .eb svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2}.edbar .eb:disabled{opacity:.4;cursor:default}.edbar .eb.del{color:#ff6b6b}
+.edbar .edsel{display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap}.edbar .edsel[hidden]{display:none}.edbar #edname{font:700 12.5px var(--sans);color:var(--cyan);margin:0 2px 0 8px}
+.edbar .edlk{font-size:12.5px;color:var(--soft);display:inline-flex;align-items:center;gap:5px;margin-left:4px}.edbar .edtip{font-size:12.5px;color:var(--soft);margin-left:6px}
+.stage .edl{position:absolute;z-index:4;touch-action:pan-y;outline:none;cursor:default}.stage .edl.on{touch-action:none}
+.stage .edl:focus-visible{box-shadow:0 0 0 2px var(--cyan)}
+.edbox{position:absolute;border:1.5px solid #23C5E2;box-shadow:0 0 0 1px #0006;cursor:move;pointer-events:none}.edbox[hidden]{display:none}
+.edbox i{position:absolute;width:14px;height:14px;background:#fff;border:2px solid #23C5E2;border-radius:3px;pointer-events:auto}
+.edbox i[data-h="nw"]{left:-8px;top:-8px;cursor:nwse-resize}.edbox i[data-h="ne"]{right:-8px;top:-8px;cursor:nesw-resize}.edbox i[data-h="sw"]{left:-8px;bottom:-8px;cursor:nesw-resize}.edbox i[data-h="se"]{right:-8px;bottom:-8px;cursor:nwse-resize}
+@media (pointer:coarse){.edbox i{width:22px;height:22px}.edbox i[data-h="nw"]{left:-12px;top:-12px}.edbox i[data-h="ne"]{right:-12px;top:-12px}.edbox i[data-h="sw"]{left:-12px;bottom:-12px}.edbox i[data-h="se"]{right:-12px;bottom:-12px}}
+.edg{position:absolute;background:#ff4dd2;pointer-events:none;z-index:5}.edg.v{width:1px;top:0;bottom:0}.edg.h{height:1px;left:0;right:0}
+.cardtg{display:flex;align-items:center;gap:8px;width:100%;border:0;background:transparent;color:inherit;font:inherit;padding:0;cursor:pointer;text-align:left;min-height:32px}
+.cardtg .n{margin-left:auto}.cardtg svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;flex:none;transition:transform .15s}.cardtg[aria-expanded="false"] svg{transform:rotate(-90deg)}
+#pbody[hidden]{display:none}
+.tpls .tth{display:flex;align-items:center;justify-content:center;height:58px}.tpls .tth svg{display:block}
 .stage{background:var(--stage);border:1px solid var(--line);border-radius:14px;padding:36px 22px 22px;display:flex;align-items:center;justify-content:center;position:relative;height:calc(100vh - 335px);min-height:440px;overflow:hidden}
 .stage .art{position:relative;box-shadow:var(--shadow);line-height:0;max-width:100%;max-height:100%}
 .stage .art svg{display:block;width:100%;height:100%}
@@ -204,7 +228,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   .lib{grid-template-columns:minmax(0,1fr)}.about{grid-template-columns:minmax(0,1fr)}
   .top img{display:none}.tabs{padding:8px 10px 0}.tabs button{padding:0 11px;font-size:14px}.wrap{padding:0 10px 60px}.panel{padding:12px;border-radius:0 12px 12px 12px}
   .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.dc .ft button{font-size:12px;padding:0 6px}
-  .sizes{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;margin-right:-12px}.sizes button{flex:none}
+  .sizes{grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;padding:2px 8px 10px}.sizes button{min-height:46px;padding:5px 6px;gap:7px}.edbar .edtip{display:none}
   .stage{padding:34px 10px 12px}.stage .dims{top:9px;right:12px}.stage .tag{font-size:10.5px;left:8px;bottom:6px}
 }
 </style>
@@ -228,9 +252,13 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
         <div class="stagebox">
           <div class="stagehd"><h1 id="dname">New design</h1><span class="soft" id="dsrc" style="color:var(--soft);font-size:13px"></span>
             <span class="hdacts"><button class="btn ghost" type="button" id="hvers" hidden><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v5l3 2"/></svg><span id="hversn">Versions</span></button><button class="btn ghost" type="button" id="hsaveas" hidden><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Save as new</button></span></div>
-          <div class="sizes" id="sizes" role="group" aria-label="Size"></div>
+          <div class="szwrap" id="szwrap"><button type="button" class="szhd" id="szhd" aria-expanded="true" aria-controls="sizes"><span class="szl">Size</span><span class="szcur" id="szcur"></span><span class="szt" id="szt">Hide sizes</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
+            <div class="sizes" id="sizes" role="group" aria-label="Size"></div></div>
           <div class="row2" id="customrow" hidden style="max-width:420px;margin:0 0 10px"><div><label class="f" for="cw">Width (px)</label><input class="in" id="cw" type="number" min="200" max="6000" value="1500"></div><div><label class="f" for="ch">Height (px)</label><input class="in" id="ch" type="number" min="200" max="6000" value="1000"></div></div>
-          <div class="stage" id="stage"><span class="hint" id="phint" hidden></span><span class="dims" id="dims"></span><div class="art" id="art"></div></div>
+          <div class="edbar" id="edbar" role="toolbar" aria-label="Edit the design"><button type="button" class="eb" id="edundo" disabled title="Undo (Ctrl+Z)"><svg viewBox="0 0 24 24"><path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/></svg>Undo</button><button type="button" class="eb" id="edredo" disabled title="Redo (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24"><path d="M15 14l5-5-5-5"/><path d="M20 9H10a6 6 0 0 0 0 12h3"/></svg>Redo</button>
+            <span class="edsel" id="edsel" hidden><b id="edname"></b><button type="button" class="eb" id="edfwd" title="Bring forward">Forward</button><button type="button" class="eb" id="edback" title="Send back">Back</button><button type="button" class="eb" id="eddup" title="Duplicate (Ctrl+D)">Duplicate</button><button type="button" class="eb del" id="eddel" title="Delete (Delete key)">Delete</button><label class="edlk"><input type="checkbox" id="edlock"> Keep proportions</label></span>
+            <span class="edtip" id="edtip">Click any piece to move or resize it.</span></div>
+          <div class="stage" id="stage"><span class="hint" id="phint" hidden></span><span class="dims" id="dims"></span><div class="art" id="art"></div><div class="edl" id="edl" tabindex="0" role="application" aria-label="Design canvas: click a piece to select it; arrow keys move it"><div class="edbox" id="edbox" hidden><i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i></div></div></div>
           <label class="guidesw" id="guiderow" hidden><input type="checkbox" id="guides" checked> Show the trim line (pink: where the paper is cut) and the safe area (cyan dashes: keep words inside). Never printed.</label>
         </div>
         <div class="insp">
@@ -244,7 +272,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
             <label class="f" for="w-details">Details (one per line on flyers)</label><textarea class="in" id="w-details"></textarea>
             </div>
           </div>
-          <div class="card"><h3>Photo <span class="n">Real photos only</span></h3>
+          <div class="card" id="pcard"><h3><button type="button" class="cardtg" id="ptg" aria-expanded="true" aria-controls="pbody">Photo <span class="n" id="pnote">Real photos only</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button></h3><div id="pbody">
             <div class="photo" id="pone"><div class="th" id="pth"></div><div class="src" id="psrc"></div></div>
             <div class="plist" id="plist" hidden></div>
             <div class="row2"><button class="btn" type="button" id="up"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Upload</button><button class="btn" type="button" id="drive"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>From Peak Drive</button></div>
@@ -252,7 +280,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
             <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" hidden>
             <label class="tick" id="tick"><input type="checkbox" id="real"><span><b>Real photo, OK to use.</b> I took it or Peak owns it, and anyone in it agreed to be in Peak's posts.</span></label>
             <p class="rule">J.A.R.V.I.S. never makes or changes pictures. It places your real photos (cropped, never altered) and draws only simple shapes: snowflakes, frames, a pickleball. Uploads keep no location or camera data.</p>
-          </div>
+          </div></div>
           <div class="card"><h3>Brand kit <span class="n">Kit colours only</span></h3>
             <div id="themerow"><label class="f">Background</label><div class="themes" id="themes" role="group" aria-label="Background colour"></div></div>
             <div class="sw"><span><i style="background:#23C5E2"></i>Cyan #23C5E2</span><span><i style="background:#1F3D67"></i>Navy #1F3D67</span><span><i style="background:#231F20"></i>Black</span><span><i style="background:#F3F5F7"></i>Light gray</span></div>
@@ -359,20 +387,25 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   function fit(t, maxW, fs, k, maxL, minFs) { var s = fs, L; for (var i = 0; i < 30; i++) { L = wrap(t, maxW, s, k); var longest = Math.max.apply(null, L.map(function (x) { return x.length; }).concat([0])); if (L.length <= maxL && longest * s * k <= maxW * 1.02) break; if (s <= minFs) break; s *= 0.93; } return { s: s, L: L, h: L.length * s }; }
   function txt(x, y, L, fs, lh, a) { if (!L.length) return ''; var s = '<text x="' + x + '" y="' + y.toFixed(1) + '" font-size="' + fs.toFixed(1) + '" ' + a + '>'; L.forEach(function (l, i) { s += '<tspan x="' + x + '" dy="' + (i ? (fs * lh).toFixed(1) : 0) + '">' + esc(l) + '</tspan>'; }); return s + '</text>'; }
   var HEAD = 'font-family="Golos Text, Inter, sans-serif" font-weight="800"', BODY = 'font-family="Inter, sans-serif"', KH = 0.58, KB = 0.52, KK = 0.78;
-  var uidN = 0;
+  var uidN = 0, NAT = {};   /* NAT: a photo's measured width/height when its record has none (11 Dec phase 3) */
   /* one design at one size, as an SVG (opts.embed: data URIs and the fonts, for a download) */
   function render(d, S, opts) {
     opts = opts || {}; var W = S.w, H = S.h, m = Math.min(W, H), u = 'p' + (++uidN), land = W / H >= 1.25, tall = H / W >= 1.6;
     var t = d.txt || {}, photo = opts.photoData || photoUrl(d.photo), pad = Math.round(m * 0.075), TH = THEMES[d.theme] || THEMES.navy, NV = TH.bg, DP = TH.deep;
     var lg = function (k) { return opts.embed && opts.logos ? opts.logos[k] : LOGO[k].u; };
-    var logo = function (k, x, y, w) { var h = w / LOGO[k].r; return '<image href="' + lg(k) + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet"/>'; };
+    /* 11 Dec phase 3: each piece (logo, small line, headline, line under, details, slogan, QR) is its own group, so it can be picked on the
+       canvas; d.mv moves it (x, y: fractions of the width and height), scales it about its middle (s, ox, oy) or hides it, at any size */
+    var MV = d.mv || {}, P = function (k, sv) { if (!sv) return ''; var q = MV[k], tf = ''; if (q && q.hide) return '';
+      if (q) { var ox = (+q.ox || 0) * W, oy = (+q.oy || 0) * H, sc = +q.s || 1; tf = ' transform="translate(' + ((+q.x || 0) * W).toFixed(1) + ' ' + ((+q.y || 0) * H).toFixed(1) + ')' + (sc !== 1 ? ' translate(' + ox.toFixed(1) + ' ' + oy.toFixed(1) + ') scale(' + sc.toFixed(4) + ') translate(' + (-ox).toFixed(1) + ' ' + (-oy).toFixed(1) + ')' : '') + '"'; }
+      return '<g data-p="' + k + '"' + tf + '>' + sv + '</g>'; };
+    var logo = function (k, x, y, w) { var h = w / LOGO[k].r; return P(k === 'sloganW' ? 'slogan' : 'logo', '<image href="' + lg(k) + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet"/>'); };
     var defs = '', body = '';
     var pic = function (x, y, w, h, clip) {
       /* no photo yet: a plain panel only. The "add a photo" hint is beside the picture (#phint), never on it, so it can't cover a word in
          any layout or size and is never in a download (Matthew's screenshot, 10 Dec: it covered "Christmas") */
       if (!photo) return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#2a4a77"' + (clip ? ' clip-path="url(#' + clip + ')"' : '') + '/>';
       /* cover the box by hand (an SVG drawn into a download ignores preserveAspectRatio on a nested SVG picture) and clip to it */
-      var ar = d.photo && d.photo.w && d.photo.h ? d.photo.w / d.photo.h : 1.5, iw = w, ih = w / ar; if (ih < h) { ih = h; iw = h * ar; }
+      var ar = d.photo && d.photo.w && d.photo.h ? d.photo.w / d.photo.h : (NAT[photoUrl(d.photo)] || 1.5), iw = w, ih = w / ar; if (ih < h) { ih = h; iw = h * ar; }
       if (!clip) { clip = u + 'r' + (++uidN); defs += '<clipPath id="' + clip + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/></clipPath>'; }
       return '<image href="' + photo + '" x="' + (x + (w - iw) / 2).toFixed(1) + '" y="' + (y + (h - ih) / 2).toFixed(1) + '" width="' + iw.toFixed(1) + '" height="' + ih.toFixed(1) + '" preserveAspectRatio="xMidYMid slice" clip-path="url(#' + clip + ')"/>';
     };
@@ -384,10 +417,10 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       body += pic(0, 0, W, H) + '<rect width="' + W + '" height="' + H + '" fill="url(#' + u + 'g)"/>';
       body += logo('fitW', pad, pad, W * (tall ? 0.5 : 0.42));
       var tw = W - pad * 2, ds = m * 0.034, y = H - pad - (tall ? H * 0.06 : 0);
-      if (t.details) { var dl = String(t.details).split('\n')[0], pw = Math.min(tw, dl.length * ds * 0.56 + ds * 2.2), ph = ds * 2.3; y -= ph; body += '<rect x="' + pad + '" y="' + y + '" width="' + pw + '" height="' + ph + '" rx="' + (ph / 2) + '" fill="' + B.cyan + '"/>' + txt(pad + ds * 1.1, y + ph * 0.64, [dl], ds, 1, BODY + ' font-weight="700" fill="' + B.navy + '"'); y -= ds * 1.6; }
-      var sb = fit(t.sub, tw, m * 0.042, KB, 3, m * 0.03); y -= sb.h * 1.3 - sb.s * 0.3; body += txt(pad, y + sb.s, sb.L, sb.s, 1.3, BODY + ' font-weight="500" fill="#e8eef6"'); y -= sb.s * 0.9;
-      var hd = fit(t.head, tw, m * (tall ? 0.15 : 0.125), KH, 3, m * 0.06); y -= hd.h * 1.02; body += txt(pad, y + hd.s * 0.86, hd.L, hd.s, 1.02, HEAD + ' fill="#fff"');
-      y -= m * 0.03; body += '<rect x="' + pad + '" y="' + (y - m * 0.012) + '" width="' + (m * 0.07) + '" height="' + (m * 0.008) + '" fill="' + B.cyan + '"/>'; body += kick(pad + m * 0.09, y, m * 0.03, B.cyan);
+      if (t.details) { var dl = String(t.details).split('\n')[0], pw = Math.min(tw, dl.length * ds * 0.56 + ds * 2.2), ph = ds * 2.3; y -= ph; body += P('details', '<rect x="' + pad + '" y="' + y + '" width="' + pw + '" height="' + ph + '" rx="' + (ph / 2) + '" fill="' + B.cyan + '"/>' + txt(pad + ds * 1.1, y + ph * 0.64, [dl], ds, 1, BODY + ' font-weight="700" fill="' + B.navy + '"')); y -= ds * 1.6; }
+      var sb = fit(t.sub, tw, m * 0.042, KB, 3, m * 0.03); y -= sb.h * 1.3 - sb.s * 0.3; body += P('sub', txt(pad, y + sb.s, sb.L, sb.s, 1.3, BODY + ' font-weight="500" fill="#e8eef6"')); y -= sb.s * 0.9;
+      var hd = fit(t.head, tw, m * (tall ? 0.15 : 0.125), KH, 3, m * 0.06); y -= hd.h * 1.02; body += P('head', txt(pad, y + hd.s * 0.86, hd.L, hd.s, 1.02, HEAD + ' fill="#fff"'));
+      y -= m * 0.03; body += P('kicker', '<rect x="' + pad + '" y="' + (y - m * 0.012) + '" width="' + (m * 0.07) + '" height="' + (m * 0.008) + '" fill="' + B.cyan + '"/>' + kick(pad + m * 0.09, y, m * 0.03, B.cyan));
     } else if (tpl === 'event' || tpl === 'slide') {
       var sp = W * (tpl === 'slide' ? 0.47 : 0.5);
       defs += '<clipPath id="' + u + 'c"><path d="M' + (sp - H * 0.12) + ' 0H' + W + 'V' + H + 'H' + (sp + H * 0.06) + 'Z"/></clipPath>';
@@ -396,28 +429,28 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       var lp = H * 0.1, tw2 = sp - lp - H * 0.2; body += logo('fitW', lp, lp * 0.9, Math.min(tw2 * 0.8, W * 0.26));
       var hd2 = fit(t.head, tw2, H * 0.15, KH, 3, H * 0.07), sb2 = fit(t.sub, tw2, H * 0.048, KB, 3, H * 0.034), ks = H * 0.036;
       var blk = ks * 1.9 + hd2.h * 1.02 + sb2.h * 1.3 + (t.details ? H * 0.12 : 0), y2 = (H - blk) / 2 + H * 0.05;
-      body += kick(lp, y2 + ks, ks, B.cyan); y2 += ks * 1.9;
-      body += txt(lp, y2 + hd2.s * 0.86, hd2.L, hd2.s, 1.02, HEAD + ' fill="#fff"'); y2 += hd2.h * 1.02 + hd2.s * 0.25;
-      body += txt(lp, y2 + sb2.s, sb2.L, sb2.s, 1.3, BODY + ' font-weight="500" fill="#dbe6f2"'); y2 += sb2.h * 1.3 + H * 0.035;
-      if (t.details) { var dl2 = String(t.details).split('\n')[0], ds2 = H * 0.034, ph2 = ds2 * 2.3, pw2 = Math.min(tw2, dl2.length * ds2 * 0.56 + ds2 * 2.2); body += '<rect x="' + lp + '" y="' + y2 + '" width="' + pw2 + '" height="' + ph2 + '" rx="' + (ph2 / 2) + '" fill="' + B.cyan + '"/>' + txt(lp + ds2 * 1.1, y2 + ph2 * 0.64, [dl2], ds2, 1, BODY + ' font-weight="700" fill="' + B.navy + '"'); }
+      body += P('kicker', kick(lp, y2 + ks, ks, B.cyan)); y2 += ks * 1.9;
+      body += P('head', txt(lp, y2 + hd2.s * 0.86, hd2.L, hd2.s, 1.02, HEAD + ' fill="#fff"')); y2 += hd2.h * 1.02 + hd2.s * 0.25;
+      body += P('sub', txt(lp, y2 + sb2.s, sb2.L, sb2.s, 1.3, BODY + ' font-weight="500" fill="#dbe6f2"')); y2 += sb2.h * 1.3 + H * 0.035;
+      if (t.details) { var dl2 = String(t.details).split('\n')[0], ds2 = H * 0.034, ph2 = ds2 * 2.3, pw2 = Math.min(tw2, dl2.length * ds2 * 0.56 + ds2 * 2.2); body += P('details', '<rect x="' + lp + '" y="' + y2 + '" width="' + pw2 + '" height="' + ph2 + '" rx="' + (ph2 / 2) + '" fill="' + B.cyan + '"/>' + txt(lp + ds2 * 1.1, y2 + ph2 * 0.64, [dl2], ds2, 1, BODY + ' font-weight="700" fill="' + B.navy + '"')); }
     } else if (tpl === 'split') {
       body += '<rect width="' + W + '" height="' + H + '" fill="' + NV + '"/>';
       if (land) {
         var sx = W * 0.5; defs += '<clipPath id="' + u + 'c"><path d="M0 0H' + (sx + H * 0.08) + 'L' + sx + ' ' + H + 'H0Z"/></clipPath>';
         body += pic(0, 0, sx + H * 0.08, H, u + 'c') + '<path d="M' + (sx + H * 0.08) + ' 0h' + (H * 0.03) + 'L' + (sx + H * 0.03) + ' ' + H + 'h-' + (H * 0.03) + 'Z" fill="' + B.cyan + '"/>';
         var x3 = sx + H * 0.14, tw3 = W - x3 - H * 0.09, hd3 = fit(t.head, tw3, H * 0.13, KH, 3, H * 0.06), sb3 = fit(t.sub, tw3, H * 0.045, KB, 3, H * 0.032), ks3 = H * 0.034, y3 = H * 0.2;
-        body += kick(x3, y3, ks3, B.cyan); y3 += ks3 * 1.2; body += txt(x3, y3 + hd3.s * 0.9, hd3.L, hd3.s, 1.02, HEAD + ' fill="#fff"'); y3 += hd3.h * 1.02 + hd3.s * 0.3;
-        body += txt(x3, y3 + sb3.s, sb3.L, sb3.s, 1.3, BODY + ' font-weight="500" fill="#dbe6f2"'); y3 += sb3.h * 1.3 + H * 0.03;
-        if (t.details) body += txt(x3, y3 + H * 0.04, [String(t.details).split('\n')[0]], H * 0.032, 1, BODY + ' font-weight="700" fill="' + B.cyan + '"');
+        body += P('kicker', kick(x3, y3, ks3, B.cyan)); y3 += ks3 * 1.2; body += P('head', txt(x3, y3 + hd3.s * 0.9, hd3.L, hd3.s, 1.02, HEAD + ' fill="#fff"')); y3 += hd3.h * 1.02 + hd3.s * 0.3;
+        body += P('sub', txt(x3, y3 + sb3.s, sb3.L, sb3.s, 1.3, BODY + ' font-weight="500" fill="#dbe6f2"')); y3 += sb3.h * 1.3 + H * 0.03;
+        if (t.details) body += P('details', txt(x3, y3 + H * 0.04, [String(t.details).split('\n')[0]], H * 0.032, 1, BODY + ' font-weight="700" fill="' + B.cyan + '"'));
         body += logo('fitW', x3, H - H * 0.09 - tw3 * 0.6 / LOGO.fitW.r, tw3 * 0.6);
       } else {
         var ph3 = H * (tall ? 0.52 : 0.55), cut = m * 0.09;
         defs += '<clipPath id="' + u + 'c"><path d="M0 0H' + W + 'V' + (ph3 - cut) + 'L0 ' + ph3 + 'Z"/></clipPath>';
         body += pic(0, 0, W, ph3, u + 'c') + '<path d="M0 ' + ph3 + 'L' + W + ' ' + (ph3 - cut) + 'v' + (m * 0.018) + 'L0 ' + (ph3 + m * 0.018) + 'Z" fill="' + B.cyan + '"/>';
         var tw4 = W - pad * 2, y4 = ph3 + m * 0.1, ks4 = m * 0.03, hd4 = fit(t.head, tw4, m * (tall ? 0.13 : 0.11), KH, 2, m * 0.06), sb4 = fit(t.sub, tw4, m * 0.04, KB, 3, m * 0.03);
-        body += kick(pad, y4, ks4, B.cyan); y4 += ks4 * 1.1; body += txt(pad, y4 + hd4.s * 0.9, hd4.L, hd4.s, 1.02, HEAD + ' fill="#fff"'); y4 += hd4.h * 1.02 + hd4.s * 0.25;
-        body += txt(pad, y4 + sb4.s, sb4.L, sb4.s, 1.3, BODY + ' font-weight="500" fill="#dbe6f2"'); y4 += sb4.h * 1.3 + m * 0.03;
-        if (t.details) body += txt(pad, y4 + m * 0.03, [String(t.details).split('\n')[0]], m * 0.03, 1, BODY + ' font-weight="700" fill="' + B.cyan + '"');
+        body += P('kicker', kick(pad, y4, ks4, B.cyan)); y4 += ks4 * 1.1; body += P('head', txt(pad, y4 + hd4.s * 0.9, hd4.L, hd4.s, 1.02, HEAD + ' fill="#fff"')); y4 += hd4.h * 1.02 + hd4.s * 0.25;
+        body += P('sub', txt(pad, y4 + sb4.s, sb4.L, sb4.s, 1.3, BODY + ' font-weight="500" fill="#dbe6f2"')); y4 += sb4.h * 1.3 + m * 0.03;
+        if (t.details) body += P('details', txt(pad, y4 + m * 0.03, [String(t.details).split('\n')[0]], m * 0.03, 1, BODY + ' font-weight="700" fill="' + B.cyan + '"'));
         var lw = W * 0.38, ly = H - pad - lw / LOGO.fitW.r; body += logo('fitW', pad, ly, lw);
       }
     } else if (tpl === 'statement') {
@@ -428,30 +461,30 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       /* bottom up: the logo, then the line under, the headline and the small line above it */
       var tw5 = (land ? W * 0.6 : W * 0.74), ks5 = m * 0.032, lw5 = W * (land ? 0.26 : 0.36), ly5 = H - pad - lw5 / LOGO.fitW.r;
       var hd5 = fit(t.head, tw5, m * (land ? 0.12 : 0.105), KH, land ? 2 : 3, m * 0.055), sb5 = fit(t.sub, tw5, m * 0.042, KB, 2, m * 0.03);
-      var y5 = ly5 - m * 0.08; if (sb5.L.length) { y5 -= sb5.h * 1.3 - sb5.s * 0.3; body += txt(pad, y5 + sb5.s * 0.9, sb5.L, sb5.s, 1.3, BODY + ' font-weight="600" fill="' + B.cyan + '"'); y5 -= hd5.s * 0.45; }
-      y5 -= hd5.h * 1.04; body += txt(pad, y5 + hd5.s * 0.86, hd5.L, hd5.s, 1.04, HEAD + ' fill="#fff"');
-      y5 -= ks5 * 1.1; body += kick(pad, y5, ks5, B.cyan);
+      var y5 = ly5 - m * 0.08; if (sb5.L.length) { y5 -= sb5.h * 1.3 - sb5.s * 0.3; body += P('sub', txt(pad, y5 + sb5.s * 0.9, sb5.L, sb5.s, 1.3, BODY + ' font-weight="600" fill="' + B.cyan + '"')); y5 -= hd5.s * 0.45; }
+      y5 -= hd5.h * 1.04; body += P('head', txt(pad, y5 + hd5.s * 0.86, hd5.L, hd5.s, 1.04, HEAD + ' fill="#fff"'));
+      y5 -= ks5 * 1.1; body += P('kicker', kick(pad, y5, ks5, B.cyan));
       body += logo('fitW', pad, ly5, lw5);
     } else { /* flyer */
       body += '<rect width="' + W + '" height="' + H + '" fill="#fff"/>';
       if (land) {
         var fx = W * 0.46; body += pic(0, 0, fx, H) + '<rect x="' + fx + '" width="' + (m * 0.014) + '" height="' + H + '" fill="' + B.cyan + '"/>';
         var x6 = fx + H * 0.08, tw6 = W - x6 - H * 0.07, y6 = H * 0.16; body += logo('fitB', x6, H * 0.07, tw6 * 0.55);
-        y6 = H * 0.26; body += kick(x6, y6, H * 0.03, B.navy); y6 += H * 0.03;
-        var hd6 = fit(t.head, tw6, H * 0.1, KH, 3, H * 0.05); body += txt(x6, y6 + hd6.s * 0.92, hd6.L, hd6.s, 1.02, HEAD + ' fill="' + B.navy + '"'); y6 += hd6.h * 1.02 + hd6.s * 0.35;
-        var sb6 = fit(t.sub, tw6, H * 0.04, KB, 3, H * 0.028); body += txt(x6, y6 + sb6.s, sb6.L, sb6.s, 1.35, BODY + ' fill="' + B.dgray + '"'); y6 += sb6.h * 1.35 + H * 0.05;
-        String(t.details || '').split('\n').filter(Boolean).slice(0, 4).forEach(function (l) { var s6 = H * 0.034; body += '<rect x="' + x6 + '" y="' + (y6 - s6 * 0.78) + '" width="' + (s6 * 0.6) + '" height="' + (s6 * 0.6) + '" fill="' + B.cyan + '"/>' + txt(x6 + s6 * 1.2, y6, [l], s6, 1, BODY + ' font-weight="600" fill="' + B.black + '"'); y6 += s6 * 1.9; });
+        y6 = H * 0.26; body += P('kicker', kick(x6, y6, H * 0.03, B.navy)); y6 += H * 0.03;
+        var hd6 = fit(t.head, tw6, H * 0.1, KH, 3, H * 0.05); body += P('head', txt(x6, y6 + hd6.s * 0.92, hd6.L, hd6.s, 1.02, HEAD + ' fill="' + B.navy + '"')); y6 += hd6.h * 1.02 + hd6.s * 0.35;
+        var sb6 = fit(t.sub, tw6, H * 0.04, KB, 3, H * 0.028); body += P('sub', txt(x6, y6 + sb6.s, sb6.L, sb6.s, 1.35, BODY + ' fill="' + B.dgray + '"')); y6 += sb6.h * 1.35 + H * 0.05;
+        var bd6 = body; body = ''; String(t.details || '').split('\n').filter(Boolean).slice(0, 4).forEach(function (l) { var s6 = H * 0.034; body += '<rect x="' + x6 + '" y="' + (y6 - s6 * 0.78) + '" width="' + (s6 * 0.6) + '" height="' + (s6 * 0.6) + '" fill="' + B.cyan + '"/>' + txt(x6 + s6 * 1.2, y6, [l], s6, 1, BODY + ' font-weight="600" fill="' + B.black + '"'); y6 += s6 * 1.9; }); body = bd6 + P('details', body);
       } else {
         var bh = H * 0.085, ph7 = H * 0.3; body += '<rect width="' + W + '" height="' + bh + '" fill="' + NV + '"/>' + logo('fitW', (W - W * 0.5) / 2, (bh - W * 0.5 / LOGO.fitW.r) / 2, W * 0.5);
         body += pic(0, bh, W, ph7) + '<rect y="' + (bh + ph7) + '" width="' + W + '" height="' + (m * 0.014) + '" fill="' + B.cyan + '"/>';
         var x7 = W * 0.09, tw7 = W - x7 * 2, y7 = bh + ph7 + H * 0.07, ks7 = W * 0.026;
-        body += '<rect x="' + x7 + '" y="' + (y7 - ks7 * 0.85) + '" width="' + (W * 0.05) + '" height="' + (ks7 * 0.18) + '" fill="' + B.cyan + '"/>' + kick(x7 + W * 0.07, y7, ks7, B.navy); y7 += ks7 * 0.9;
-        var hd7 = fit(t.head, tw7, W * 0.088, KH, 3, W * 0.05); body += txt(x7, y7 + hd7.s * 0.95, hd7.L, hd7.s, 1.02, HEAD + ' fill="' + B.navy + '"'); y7 += hd7.h * 1.02 + hd7.s * 0.4;
-        var sb7 = fit(t.sub, tw7, W * 0.035, KB, 3, W * 0.026); body += txt(x7, y7 + sb7.s, sb7.L, sb7.s, 1.35, BODY + ' fill="' + B.dgray + '"'); y7 += sb7.h * 1.35 + H * 0.04;
-        String(t.details || '').split('\n').filter(Boolean).slice(0, 4).forEach(function (l) { var s7 = W * 0.03; body += '<rect x="' + x7 + '" y="' + (y7 - s7 * 0.78) + '" width="' + (s7 * 0.6) + '" height="' + (s7 * 0.6) + '" fill="' + B.cyan + '"/>' + txt(x7 + s7 * 1.25, y7, [l], s7, 1, BODY + ' font-weight="600" fill="' + B.black + '"'); y7 += s7 * 1.85; });
+        body += P('kicker', '<rect x="' + x7 + '" y="' + (y7 - ks7 * 0.85) + '" width="' + (W * 0.05) + '" height="' + (ks7 * 0.18) + '" fill="' + B.cyan + '"/>' + kick(x7 + W * 0.07, y7, ks7, B.navy)); y7 += ks7 * 0.9;
+        var hd7 = fit(t.head, tw7, W * 0.088, KH, 3, W * 0.05); body += P('head', txt(x7, y7 + hd7.s * 0.95, hd7.L, hd7.s, 1.02, HEAD + ' fill="' + B.navy + '"')); y7 += hd7.h * 1.02 + hd7.s * 0.4;
+        var sb7 = fit(t.sub, tw7, W * 0.035, KB, 3, W * 0.026); body += P('sub', txt(x7, y7 + sb7.s, sb7.L, sb7.s, 1.35, BODY + ' fill="' + B.dgray + '"')); y7 += sb7.h * 1.35 + H * 0.04;
+        var bd7 = body; body = ''; String(t.details || '').split('\n').filter(Boolean).slice(0, 4).forEach(function (l) { var s7 = W * 0.03; body += '<rect x="' + x7 + '" y="' + (y7 - s7 * 0.78) + '" width="' + (s7 * 0.6) + '" height="' + (s7 * 0.6) + '" fill="' + B.cyan + '"/>' + txt(x7 + s7 * 1.25, y7, [l], s7, 1, BODY + ' font-weight="600" fill="' + B.black + '"'); y7 += s7 * 1.85; }); body = bd7 + P('details', body);
         var fh = H * 0.11; body += '<rect y="' + (H - fh) + '" width="' + W + '" height="' + fh + '" fill="' + NV + '"/>';
         var sw = W * 0.42; body += logo('sloganW', x7, H - fh + (fh - sw / LOGO.sloganW.r) / 2, sw);
-        var q = fh * 0.74, qx = W - x7 - q, qy = H - fh + (fh - q) / 2; body += '<rect x="' + qx + '" y="' + qy + '" width="' + q + '" height="' + q + '" rx="' + (q * 0.06) + '" fill="#fff"/>' + txt(qx + q / 2, qy + q * 0.46, ['QR code'], q * 0.13, 1, BODY + ' font-weight="700" fill="' + B.navy + '" text-anchor="middle"') + txt(qx + q / 2, qy + q * 0.64, ['from QR maker'], q * 0.09, 1, BODY + ' fill="' + B.dgray + '" text-anchor="middle"');
+        var q = fh * 0.74, qx = W - x7 - q, qy = H - fh + (fh - q) / 2; body += P('qr', '<rect x="' + qx + '" y="' + qy + '" width="' + q + '" height="' + q + '" rx="' + (q * 0.06) + '" fill="#fff"/>' + txt(qx + q / 2, qy + q * 0.46, ['QR code'], q * 0.13, 1, BODY + ' font-weight="700" fill="' + B.navy + '" text-anchor="middle"') + txt(qx + q / 2, qy + q * 0.64, ['from QR maker'], q * 0.09, 1, BODY + ' fill="' + B.dgray + '" text-anchor="middle"'));
       }
     }
     var fonts = opts.fonts ? '<style>@font-face{font-family:"Golos Text";font-weight:400 900;src:url(' + opts.fonts.golos + ') format("woff2")}@font-face{font-family:"Inter";font-weight:400 700;src:url(' + opts.fonts.inter + ') format("woff2")}</style>' : '';
@@ -520,14 +553,14 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       /* the frame is drawn at the canvas size and scaled down; the guides are drawn over it here, never inside it (so never exported) */
       var avW = small ? st.clientWidth - 20 : bw, avH = small ? window.innerHeight * 0.62 : bh, k = Math.min(avW / C.W, avH / C.H);
       art.textContent = ''; art.style.aspectRatio = ''; art.style.width = Math.floor(C.W * k) + 'px'; art.style.height = Math.floor(C.H * k) + 'px';
-      var fr = freeFrame(cur, C, k); fr.removeAttribute('loading'); art.appendChild(fr);
+      var fr = freeFrame(cur, C, k); fr.removeAttribute('loading'); fr.addEventListener('load', edPaint); art.appendChild(fr);
       if (C.print && $('guides').checked) {
         var g1 = el('div', 'guide trim'), g2 = el('div', 'guide safe'), b = C.bleed * k, sf = (C.bleed + C.safe) * k;
         g1.style.cssText = 'left:' + b + 'px;top:' + b + 'px;right:' + b + 'px;bottom:' + b + 'px'; g2.style.cssText = 'left:' + sf + 'px;top:' + sf + 'px;right:' + sf + 'px;bottom:' + sf + 'px';
         art.appendChild(g1); art.appendChild(g2);
       }
     } else {
-      art.innerHTML = render(cur, S);
+      natSize(cur.photo); art.innerHTML = render(cur, S);
       if (small) { art.style.width = '100%'; art.style.height = 'auto'; art.style.aspectRatio = S.w + '/' + S.h; var maxH = window.innerHeight * 0.62; if (st.clientWidth * S.h / S.w > maxH) { art.style.width = (maxH * S.w / S.h) + 'px'; } }
       else { var sc = Math.min(bw / S.w, bh / S.h); art.style.width = Math.floor(S.w * sc) + 'px'; art.style.height = Math.floor(S.h * sc) + 'px'; art.style.aspectRatio = ''; }
     }
@@ -547,13 +580,15 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     if (fm.getAttribute('data-k') !== want.map(function (x) { return x[0]; }).join()) { fm.textContent = ''; want.forEach(function (x) { fm.appendChild(new Option(x[1], x[0])); }); fm.setAttribute('data-k', want.map(function (x) { return x[0]; }).join()); }
     $('rstate').textContent = free ? (D.renderer >= 0 && D.renderer < 90 ? 'Downloads are drawn by the cloud computer’s Chrome, exactly as shown.' : 'Downloads are drawn by the cloud computer’s Chrome (it hasn’t checked in lately; a download may wait).') : '';
     $('real').checked = !!cur.real; $('tick').classList.toggle('ok', !!cur.real);
-    Array.prototype.forEach.call($('sizes').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === cur.size)); });
+    Array.prototype.forEach.call($('sizes').querySelectorAll('button[data-k]'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === cur.size)); });
+    $('szcur').textContent = S.n + ' · ' + S.d; tplThumbs();
     Array.prototype.forEach.call($('tpls').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === cur.tpl)); });
-    Array.prototype.forEach.call($('sizes').children, function (b) { var k = b.getAttribute('data-k'), off = !free && /^(poster|postcard|bizcard)$/.test(k); b.disabled = off; b.title = off ? 'Ask J.A.R.V.I.S. to design it at this size' : ''; });
+    Array.prototype.forEach.call($('sizes').querySelectorAll('button[data-k]'), function (b) { var k = b.getAttribute('data-k'), off = !free && /^(poster|postcard|bizcard)$/.test(k); b.disabled = off; b.title = off ? 'Ask J.A.R.V.I.S. to design it at this size' : ''; });
     Array.prototype.forEach.call($('themes').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === (cur.theme || 'navy'))); });
     $('customrow').hidden = cur.size !== 'custom';
     if (document.activeElement !== $('cw')) $('cw').value = cur.cw || 1500; if (document.activeElement !== $('ch')) $('ch').value = cur.ch || 1000;
     ['kicker', 'head', 'sub', 'details'].forEach(function (k) { var i = $('w-' + k); if (document.activeElement !== i) i.value = cur.txt[k] || ''; });
+    edSync(); edPaint();
     var why = gate(); $('why').textContent = why; $('xbtn').disabled = !!why;
     var pw = why || postsWhy(); $('toposts').disabled = !!pw || !D.posts; $('pwhy').textContent = D.posts ? (why ? '' : postsWhy()) : 'Send to Posts is Matthew’s for now.';
   }
@@ -597,9 +632,19 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   }
   function postsWhy() { return D.postSizes.indexOf(cur.size) < 0 ? 'Send to Posts takes the post sizes: Instagram post, Instagram portrait or Facebook post.' : ''; }
   function buildCreate() {
-    var sz = $('sizes'); Object.keys(SIZES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.appendChild(document.createTextNode(SIZES[k].n)); b.appendChild(el('small', null, SIZES[k].d)); b.addEventListener('click', function () { if (cur.size === k) return; var was = cur.size; cur.size = k; changed(); if (isFree(cur) && D.chat) offerRecompose(k, was); }); sz.appendChild(b); });
-    var tp = $('tpls'), sample = { txt: { kicker: 'Peak', head: 'Headline', sub: 'A line under it', details: 'Details' }, photo: null, theme: 'navy' };
-    TPLS.forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', x[0]); b.setAttribute('aria-label', x[1] + ' layout'); var sk = x[0] === 'flyer' ? { w: 850, h: 1100 } : x[0] === 'slide' ? { w: 1920, h: 1080 } : { w: 1080, h: 1080 }; b.innerHTML = render({ tpl: x[0], txt: sample.txt, photo: null, theme: 'navy' }, sk); b.appendChild(el('span', null, x[1])); b.addEventListener('click', function () { quickStart(x[0], x[1]); }); tp.appendChild(b); });
+    /* 11 Dec phase 3: sizes as a picker, grouped Social / Print / Presentation / Custom, each with an outline true to its shape; it folds
+       away (open on a computer, folded on a phone, as last left); a new size is one Undo away, and a free design is fitted to it in proportion */
+    var sz = $('sizes'); SZG.forEach(function (g) { var w = el('div', 'szg'); w.appendChild(el('h4', null, g[0])); g[1].forEach(function (k) {
+      var b = el('button'), th = el('span', 'szth'), o = el('i'), S0 = SIZES[k], r = S0.w / S0.h, ow = r >= 1 ? 30 : Math.max(8, 30 * r), oh = r >= 1 ? Math.max(8, 30 / r) : 30;
+      b.type = 'button'; b.setAttribute('data-k', k); b.setAttribute('aria-pressed', 'false'); o.style.width = ow.toFixed(1) + 'px'; o.style.height = oh.toFixed(1) + 'px'; th.appendChild(o); b.appendChild(th);
+      var tx = el('span'); tx.appendChild(document.createTextNode(S0.n)); tx.appendChild(el('small', null, S0.d)); b.appendChild(tx);
+      b.addEventListener('click', function () { setSize(k); }); w.appendChild(b); }); sz.appendChild(w); });
+    $('szhd').addEventListener('click', function () { var open = $('sizes').hidden; foldSet('sizes', open); });
+    $('ptg').addEventListener('click', function () { var open = $('pbody').hidden; foldSet('photo', open); });
+    foldSet('sizes', foldGet('sizes', window.innerWidth > 760), true); foldSet('photo', foldGet('photo', window.innerWidth > 760), true);
+    edBuild();
+    var tp = $('tpls');
+    TPLS.forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', x[0]); b.setAttribute('aria-label', x[1] + ' layout'); b.appendChild(el('span', 'tth')); b.appendChild(el('span', null, x[1])); b.addEventListener('click', function () { quickStart(x[0], x[1]); }); tp.appendChild(b); });
     var th = $('themes'); Object.keys(THEMES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.innerHTML = '<i style="background:' + THEMES[k].bg + '"></i>'; b.appendChild(document.createTextNode(THEMES[k].n)); b.addEventListener('click', function () { cur.theme = k; changed(); }); th.appendChild(b); });
     ['kicker', 'head', 'sub', 'details'].forEach(function (k) { $('w-' + k).addEventListener('input', function (e) { cur.txt[k] = e.target.value; changed(); }); });
     ['cw', 'ch'].forEach(function (k) { $(k).addEventListener('input', function (e) { cur[k] = Math.max(200, Math.min(6000, +e.target.value || 0)) || cur[k]; changed(); }); });
@@ -644,6 +689,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   var thinking = false;
   function recipe(d) {
     var r = { id: d.id, name: d.name, folder: d.folder || '', tpl: d.tpl, size: d.size, theme: d.theme || 'navy', cw: d.cw || 1500, ch: d.ch || 1000, txt: d.txt, photo: d.photo ? { kind: d.photo.kind, ref: d.photo.ref } : null, real: !!d.real };
+    if (!isFree(d) && d.mv && Object.keys(d.mv).length) r.mv = d.mv;
     if (isFree(d)) { r.html = d.html; r.css = d.css; r.photos = (d.photos || []).map(function (p) { var o = { kind: p.kind, ref: p.ref }; if (p.asset) o.asset = true; return o; }); r.photo = null; }
     return r;
   }
@@ -671,6 +717,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   /* J.A.R.V.I.S.'s design onto the open one (an edit, or Replace this design): saved as its newest version, the old ones kept in Versions */
   function applyDesign(g, text, mode) {
     var was = photoKey(cur), fresh = !isFree(cur), oldName = cur.name;
+    edPush('J.A.R.V.I.S.’s change'); ED.sel = null;   /* phase 3: Undo takes a chat change back too */
     cur.tpl = 'free'; cur.size = g.size; cur.html = g.html; cur.css = g.css; cur.photos = g.photos || []; cur.photo = null;
     if (g.name && (!cur.id || cur.name === 'New design' || fresh)) cur.name = g.name;
     if (photoKey(cur) !== was) cur.real = false;
@@ -684,7 +731,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   /* a quick start on a design: the words and photo carried over into that layout (sizes it can't draw become letter or slide) */
   function asQuickStart(d, k) {
     if (isFree(d)) { d.photo = (d.photos || [])[0] || null; d.txt = { kicker: '', head: d.name || 'Your headline here', sub: '', details: '' }; d.html = ''; d.css = ''; d.photos = []; }
-    d.tpl = k; d.theme = d.theme || 'navy'; d.txt = d.txt || { kicker: '', head: 'Your headline here', sub: '', details: '' };
+    d.tpl = k; d.theme = d.theme || 'navy'; d.txt = d.txt || { kicker: '', head: 'Your headline here', sub: '', details: '' }; delete d.mv;
     if (/^(poster|postcard|bizcard)$/.test(d.size)) d.size = 'letter'; if (k === 'flyer' && !SIZES[d.size].print) d.size = 'letter'; if (k === 'slide') d.size = 'slide';
     return d;
   }
@@ -825,10 +872,13 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   /* the design, saved: its recipe and a small picture of it for the library */
   function thumbOf(d) { var S = sizeOf(d.size, d), k = Math.min(1, 640 / Math.max(S.w, S.h)); return toCanvas(d, { w: Math.round(S.w * k), h: Math.round(S.h * k), n: S.n, d: S.d }).then(function (c) { return c.toDataURL('image/jpeg', 0.85); }).catch(function () { return ''; }); }
   function saveNow(name, fold, note, asNew) {
-    var d = clone(cur); if (name != null) d.name = name; if (fold != null) d.folder = fold;
+    var d = clone(cur), gen0 = ED.gen; if (name != null) d.name = name; if (fold != null) d.folder = fold;
     /* a free design's library picture is drawn by the renderer after the save; a quick start's is drawn here */
     return (isFree(d) ? Promise.resolve('') : thumbOf(d)).then(function (th) { var r = recipe(d); if (note) r.note = note; if (asNew) r.asNew = true; return call('dssave', { design: r, thumb: th }); }).then(mustOk).then(function (j) {
-      var x = j.design; cur = Object.assign(clone(x), {}); dirty = false;
+      var x = j.design;
+      /* phase 3: a canvas change made while this save was on its way stays (saved next), only the record's id and count come back */
+      if (ED.gen !== gen0 && cur && !asNew && (cur.id === x.id || cur.id == null)) { ['id', 'owner', 'nver', 'updated', 'created', 'folder', 'name', 'from'].forEach(function (f) { if (x[f] !== undefined) cur[f] = x[f]; }); dirty = true; ED.keep = true; edVersion('Edited on the canvas'); }
+      else { cur = Object.assign(clone(x), {}); dirty = false; ED.keep = true; }
       var i = D.designs.findIndex(function (y) { return y.id === x.id; }); if (i >= 0) D.designs[i] = x; else D.designs.unshift(x);
       drawStage(); return j;
     });
@@ -949,6 +999,256 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       .catch(function (e) { toast(e.message || 'That download didn’t work. Try again.'); }).then(function () { exporting = false; bz.remove(); });
   }
   /* every saved version of this design; going back to one makes it the design again (saved as the newest version when you save) */
+  /* ---- 11 Dec 2026 phase 3 (Matthew): edit right on the canvas. Click (or tap) any piece: a box with corner handles moves and resizes it
+     (Shift, or Keep proportions, keeps its shape; a picture always keeps its shape, and a logo or Peak graphic only ever scales: never
+     stretched, cropped or recoloured); Forward / Back, Duplicate, Delete; arrow keys nudge it (Shift: 10 px); snap lines to the middle, the
+     edges and the other pieces; Undo / Redo (Ctrl+Z, Ctrl+Shift+Z). A J.A.R.V.I.S. design keeps the change as an inline style on that piece
+     (translate, scale, width, height, z-index), cleaned by the server like the rest, so the download is drawn the same; a quick start keeps
+     it in its own field (mv: as fractions of the canvas, so another size keeps it in proportion). A saved design of your own keeps each
+     finished change as a version (a second after the last one). ---- */
+  var SZG = [['Social', ['ig-square', 'ig-portrait', 'story', 'fb']], ['Print', ['letter', 'tabloid', 'poster', 'postcard', 'bizcard']], ['Presentation', ['slide']], ['Custom', ['custom']]];
+  var ED = { sel: null, undo: [], redo: [], saveT: 0, cur: null, keep: false, drag: null, nudgeAt: 0, gen: 0 };
+  var QPN = { logo: 'Logo', kicker: 'Small line', head: 'Headline', sub: 'Line under it', details: 'Details', slogan: 'Slogan', qr: 'QR code' };
+  function foldGet(k, def) { try { var v = localStorage.getItem('ds.fold.' + k); return v == null ? def : v === '1'; } catch (e) { return def; } }
+  function foldSet(k, open, quiet) {
+    if (k === 'sizes') { $('sizes').hidden = !open; $('szhd').setAttribute('aria-expanded', String(open)); $('szt').textContent = open ? 'Hide sizes' : 'Change size'; }
+    else { $('pbody').hidden = !open; $('ptg').setAttribute('aria-expanded', String(open)); }
+    if (!quiet) try { localStorage.setItem('ds.fold.' + k, open ? '1' : '0'); } catch (e) {}
+  }
+  /* a photo whose record has no width and height: measured once, so the quick start covers its slot without stretching it */
+  function natSize(p) {
+    if (!p || (p.w && p.h)) return; var u = photoUrl(p); if (!u || NAT[u] || natSize[u]) return; natSize[u] = 1;
+    var im = new Image(); im.onload = function () { if (im.naturalWidth && im.naturalHeight) { NAT[u] = im.naturalWidth / im.naturalHeight; if (cur && cur.photo && photoUrl(cur.photo) === u) drawStage(); } }; im.src = u;
+  }
+  /* the quick-start pictures, drawn at the open design's proportions */
+  function tplThumbs() {
+    var S = sizeOf(cur.size, cur), key = S.w + 'x' + S.h, tp = $('tpls'); if (tp.getAttribute('data-s') === key) return; tp.setAttribute('data-s', key);
+    var txt = { kicker: 'Peak', head: 'Headline', sub: 'A line under it', details: 'Details' }, r = S.w / S.h, w = r >= 1 ? 56 : 56 * r, h = r >= 1 ? 56 / r : 56;
+    if (h > 58) { w = w * 58 / h; h = 58; }
+    Array.prototype.forEach.call(tp.children, function (b) { var t = b.querySelector('.tth'); t.innerHTML = render({ tpl: b.getAttribute('data-k'), txt: txt, photo: null, theme: 'navy' }, { w: S.w, h: S.h }); var sv = t.querySelector('svg'); sv.style.width = w.toFixed(1) + 'px'; sv.style.height = h.toFixed(1) + 'px'; });
+  }
+  /* a new size: undoable; a J.A.R.V.I.S. design is fitted to it in proportion (its own size kept inside, scaled to fit and centred) */
+  function setSize(k) {
+    if (cur.size === k) return; edPush('size'); var was = cur.size, C0 = isFree(cur) ? canvasOf(cur) : null; cur.size = k;
+    if (isFree(cur)) edFit(C0, canvasOf(cur));
+    edSelect(null); changed(); edVersion('Size: ' + SIZES[k].n);
+    if (isFree(cur) && D.chat) offerRecompose(k, was);
+  }
+  var FIT_RE = /html body \.dsl-canvas\{[^}]*\}(?:html,body\{[^}]*\})?/;
+  function edFit(C0, C1) {
+    var css = cur.css || '', m = FIT_RE.exec(css), W0 = C0.W, H0 = C0.H;
+    if (m) { var a = /width:(\d+(?:\.\d+)?)px/.exec(m[0]), b = /height:(\d+(?:\.\d+)?)px/.exec(m[0]); if (a && b) { W0 = +a[1]; H0 = +b[1]; } css = css.replace(FIT_RE, ''); }
+    if (Math.abs(W0 - C1.W) < 0.5 && Math.abs(H0 - C1.H) < 0.5) { cur.css = css.trim(); return; }
+    var z = Math.min(C1.W / W0, C1.H / H0), ml = (C1.W - W0 * z) / 2 / z, mt = (C1.H - H0 * z) / 2 / z, bg = edBg() || '#ffffff';
+    cur.css = (css.trim() + 'html body .dsl-canvas{width:' + W0 + 'px!important;height:' + H0 + 'px!important;zoom:' + z.toFixed(5) + ';margin-left:' + ml.toFixed(1) + 'px;margin-top:' + mt.toFixed(1) + 'px}html,body{background:' + bg + '!important}').trim();
+  }
+  function edBg() { var doc = edDoc(); if (!doc) return ''; var v = doc.defaultView, cv = doc.querySelector('.dsl-canvas'), L = [cv].concat(doc.elementsFromPoint(3, 3));
+    for (var i = 0; i < L.length; i++) { var c = v.getComputedStyle(L[i]).backgroundColor; if (c && !/rgba\(.*,\s*0\)$|transparent/.test(c)) return /^rgb/.test(c) ? c : ''; } return ''; }
+  /* ---- the frame, its scale, the pieces ---- */
+  function edDoc() { var f = $('art').querySelector('iframe'); try { return f && f.contentDocument && f.contentDocument.querySelector('.dsl-canvas') ? f.contentDocument : null; } catch (e) { return null; } }
+  function edDims() { if (isFree(cur)) { var C = canvasOf(cur); return { W: C.W, H: C.H }; } var S = sizeOf(cur.size, cur); return { W: S.w, H: S.h }; }
+  function edScale() { var a = $('art'); return (a.clientWidth || 1) / edDims().W; }
+  function edEl(s) {
+    if (!s) return null;
+    if (s.free) { var doc = edDoc(); return doc ? doc.querySelector('.dsl-canvas').querySelectorAll('*')[s.i] || null : null; }
+    var sv = $('art').querySelector('svg'); return sv ? sv.querySelector('g[data-p="' + s.key + '"]') : null;
+  }
+  function edRect(s) {
+    var e = edEl(s); if (!e) return null; var b = e.getBoundingClientRect();
+    if (s.free) return { x: b.left, y: b.top, w: b.width, h: b.height };
+    var sv = $('art').querySelector('svg'), r = sv.getBoundingClientRect(), k = edScale(); return { x: (b.left - r.left) / k, y: (b.top - r.top) / k, w: b.width / k, h: b.height / k };
+  }
+  function edClimb(e, cv) {
+    while (e && e !== cv) {
+      if (e.ownerSVGElement) { var o = e.ownerSVGElement; while (o.ownerSVGElement) o = o.ownerSVGElement; e = o; continue; }
+      var tg = e.tagName.toLowerCase(), cs = e.ownerDocument.defaultView.getComputedStyle(e);
+      if (tg === 'br' || (cs.display === 'inline' && tg !== 'img' && tg !== 'svg')) { e = e.parentElement; continue; }
+      return e;
+    }
+    return null;
+  }
+  function edPieceAt(x, y) {
+    if (isFree(cur)) {
+      var doc = edDoc(); if (!doc) return null; var cv = doc.querySelector('.dsl-canvas'), all = cv.querySelectorAll('*'), L = doc.elementsFromPoint(x, y);
+      for (var i = 0; i < L.length; i++) { if (L[i] === cv || !cv.contains(L[i])) continue; var e = edClimb(L[i], cv); if (e) return { free: true, i: Array.prototype.indexOf.call(all, e) }; }
+      return null;
+    }
+    var sv = $('art').querySelector('svg'); if (!sv) return null; var r = sv.getBoundingClientRect(), k = edScale(), L2 = document.elementsFromPoint(r.left + x * k, r.top + y * k);
+    for (var j = 0; j < L2.length; j++) { var g = L2[j].closest && L2[j].closest('g[data-p]'); if (g && sv.contains(g)) return { free: false, key: g.getAttribute('data-p') }; }
+    return null;
+  }
+  function edName(s) {
+    if (!s) return ''; if (!s.free) return QPN[s.key] || s.key; var e = edEl(s); if (!e) return 'Piece';
+    var tg = e.tagName.toLowerCase(), src = e.getAttribute('src') || '', lab = e.getAttribute('data-edit');
+    if (tg === 'img') return /logo/.test(src) ? 'Logo' : e.classList.contains('dsl-asset') ? 'Peak graphic' : 'Photo';
+    if (lab) return lab; if (tg === 'svg') return 'Shape'; var t = (e.textContent || '').trim(); return t ? '“' + (t.length > 22 ? t.slice(0, 21) + '…' : t) + '”' : 'Box';
+  }
+  /* a picture keeps its shape; a logo or Peak graphic only scales */
+  function edKind(s) { if (!s.free) return s.key === 'logo' || s.key === 'slogan' ? 'logo' : 'text'; var e = edEl(s); if (!e) return 'box'; var tg = e.tagName.toLowerCase(), src = e.getAttribute('src') || '';
+    if (tg === 'img') return /logo/.test(src) || e.classList.contains('dsl-asset') ? 'logo' : 'photo'; return (e.textContent || '').trim() && tg !== 'svg' ? 'text' : 'box'; }
+  /* ---- the inline style of a piece (free designs) ---- */
+  function edSt(e) {
+    var t = (e.style.getPropertyValue('translate') || '').trim().split(/\s+/), sc = (e.style.getPropertyValue('scale') || '').trim().split(/\s+/);
+    return { tx: parseFloat(t[0]) || 0, ty: parseFloat(t[1]) || 0, sx: parseFloat(sc[0]) || 1, sy: parseFloat(sc[1] || sc[0]) || 1, z: e.currentCSSZoom || 1 };
+  }
+  function edApply(e, o) {
+    var I = 'important';
+    if (o.tx != null) { if (Math.abs(o.tx) < 0.05 && Math.abs(o.ty) < 0.05) e.style.removeProperty('translate'); else e.style.setProperty('translate', o.tx.toFixed(1) + 'px ' + o.ty.toFixed(1) + 'px', I); }
+    if (o.sx != null) { if (Math.abs(o.sx - 1) < 0.001 && Math.abs(o.sy - 1) < 0.001) e.style.removeProperty('scale'); else e.style.setProperty('scale', Math.abs(o.sx - o.sy) < 0.0005 ? o.sx.toFixed(4) : o.sx.toFixed(4) + ' ' + o.sy.toFixed(4), I); }
+    if (o.w != null) { e.style.setProperty('width', o.w.toFixed(1) + 'px', I); e.style.setProperty('height', o.h.toFixed(1) + 'px', I); e.style.setProperty('max-width', 'none', I); e.style.setProperty('max-height', 'none', I); }
+  }
+  /* the free design's markup, changed through an inert parse (the same parse the frame used, so piece i is the same element) */
+  function edHtml(i, fn) {
+    var doc = new DOMParser().parseFromString('<div id="r">' + (cur.html || '') + '</div>', 'text/html'), r = doc.getElementById('r'), e = r.querySelectorAll('*')[i]; if (!e) return null;
+    var out = fn(e, r, doc); cur.html = r.innerHTML; return out;
+  }
+  function edCopyStyle(i, live) { edHtml(i, function (e) { var st = live.getAttribute('style'); if (st) e.setAttribute('style', st); else e.removeAttribute('style'); }); }
+  /* ---- quick starts: the group's place and scale ---- */
+  function edQ(key) { return Object.assign({ x: 0, y: 0, s: 1, ox: 0.5, oy: 0.5 }, (cur.mv || {})[key] || {}); }
+  function edQSet(key, q) { cur.mv = cur.mv || {}; var o = { x: +q.x.toFixed(5), y: +q.y.toFixed(5), s: +q.s.toFixed(4), ox: +q.ox.toFixed(4), oy: +q.oy.toFixed(4) }; if (q.hide) o.hide = 1; cur.mv[key] = o; }
+  function edQLive(key, q) { var g = edEl({ key: key }), Dm = edDims(); if (!g) return; var ox = q.ox * Dm.W, oy = q.oy * Dm.H;
+    g.setAttribute('transform', 'translate(' + (q.x * Dm.W).toFixed(1) + ' ' + (q.y * Dm.H).toFixed(1) + ') translate(' + ox.toFixed(1) + ' ' + oy.toFixed(1) + ') scale(' + q.s.toFixed(4) + ') translate(' + (-ox).toFixed(1) + ' ' + (-oy).toFixed(1) + ')'); }
+  /* ---- undo, redo, versions ---- */
+  function edSnap() { return JSON.stringify({ tpl: cur.tpl, html: cur.html || '', css: cur.css || '', photos: cur.photos || [], photo: cur.photo || null, txt: cur.txt || null, theme: cur.theme, size: cur.size, cw: cur.cw, ch: cur.ch, mv: cur.mv || null }); }
+  function edPush(note) { ED.gen++; ED.undo.push({ s: edSnap(), note: note }); if (ED.undo.length > 80) ED.undo.shift(); ED.redo = []; }
+  function edBack(from, to, verb) { var u = from.pop(); if (!u) return; ED.gen++; to.push({ s: edSnap(), note: u.note }); var o = JSON.parse(u.s); ['tpl', 'html', 'css', 'photos', 'photo', 'txt', 'theme', 'size', 'cw', 'ch'].forEach(function (f) { if (o[f] !== undefined && o[f] !== null) cur[f] = o[f]; }); if (o.photo === null) cur.photo = null; if (o.mv) cur.mv = o.mv; else delete cur.mv;
+    changed(); edVersion(verb + ' ' + (u.note || 'a change')); }
+  function edVersion(note) {
+    clearTimeout(ED.saveT); if (!cur.id || (cur.owner && cur.owner !== D.me)) return;
+    ED.saveT = setTimeout(function () { if (!dirty || !cur.id) return; saveNow(null, null, note).catch(function (e) { toast(e.message || 'Not saved. Try Save to library.'); }); }, 1100);
+  }
+  function edDone(note) { dirty = true; drawStage(); edVersion(note); }
+  /* ---- selecting ---- */
+  function edSelect(s) { ED.sel = s; edPaint(); if (s) try { $('edl').focus({ preventScroll: true }); } catch (e) {} }
+  function edSync() {
+    if (cur !== ED.cur) { if (!ED.keep) { ED.sel = null; ED.undo = []; ED.redo = []; clearTimeout(ED.saveT); } ED.keep = false; ED.cur = cur; }
+  }
+  function edPaint() {
+    var L = $('edl'), a = $('art'); if (!L || !cur) return;
+    L.style.left = a.offsetLeft + 'px'; L.style.top = a.offsetTop + 'px'; L.style.width = a.offsetWidth + 'px'; L.style.height = a.offsetHeight + 'px';
+    var bx = $('edbox'), r = ED.sel ? edRect(ED.sel) : null, k = edScale();
+    if (ED.sel && !r && !(isFree(cur) && !edDoc())) ED.sel = null;
+    bx.hidden = !r; L.classList.toggle('on', !!r);
+    if (r) { bx.style.left = (r.x * k - 1) + 'px'; bx.style.top = (r.y * k - 1) + 'px'; bx.style.width = (r.w * k + 2) + 'px'; bx.style.height = (r.h * k + 2) + 'px'; }
+    $('edundo').disabled = !ED.undo.length; $('edredo').disabled = !ED.redo.length;
+    var on = !!ED.sel; $('edsel').hidden = !on; $('edtip').hidden = on;
+    if (on) { $('edname').textContent = edName(ED.sel); var q = !ED.sel.free, kd = edKind(ED.sel); $('edfwd').disabled = q; $('edback').disabled = q; $('eddup').disabled = q;
+      ['edfwd', 'edback', 'eddup'].forEach(function (id) { $(id).title = q ? 'For J.A.R.V.I.S.’s own designs (a quick start keeps its order)' : $(id).getAttribute('data-t') || $(id).title; });
+      var lk = $('edlock'); lk.disabled = kd === 'logo' || kd === 'photo' || !ED.sel.free; lk.checked = lk.disabled ? true : !!ED.lock; lk.parentNode.title = lk.disabled ? (kd === 'logo' ? 'A logo only scales: never stretched' : 'Pictures keep their shape') : ''; }
+  }
+  function edGuides(lines) { var L = $('edl'), k = edScale(); Array.prototype.slice.call(L.querySelectorAll('.edg')).forEach(function (g) { g.remove(); });
+    (lines || []).forEach(function (l) { var g = el('div', 'edg ' + l[0]); if (l[0] === 'v') g.style.left = (l[1] * k) + 'px'; else g.style.top = (l[1] * k) + 'px'; L.appendChild(g); }); }
+  /* the snap targets: the canvas edges and middle, and the other pieces' edges and middles */
+  function edTargets(s) {
+    var Dm = edDims(), X = [0, Dm.W / 2, Dm.W], Y = [0, Dm.H / 2, Dm.H], me = edEl(s);
+    var others = [];
+    if (s.free) { var doc = edDoc(); if (doc) others = Array.prototype.slice.call(doc.querySelector('.dsl-canvas').children); }
+    else { var sv = $('art').querySelector('svg'); if (sv) others = Array.prototype.slice.call(sv.querySelectorAll('g[data-p]')); }
+    others.forEach(function (o) { if (!me || o === me || o.contains(me) || me.contains(o)) return; var r = s.free ? o.getBoundingClientRect() : null;
+      if (!s.free) { var sv2 = $('art').querySelector('svg').getBoundingClientRect(), b = o.getBoundingClientRect(), k = edScale(); r = { left: (b.left - sv2.left) / k, top: (b.top - sv2.top) / k, width: b.width / k, height: b.height / k }; }
+      if (!r || r.width < 2 || r.height < 2 || r.width > Dm.W * 0.96) return; X.push(r.left, r.left + r.width / 2, r.left + r.width); Y.push(r.top, r.top + r.height / 2, r.top + r.height); });
+    return { X: X, Y: Y };
+  }
+  function edSnapMove(r0, dx, dy, T) {
+    var th = 7 / edScale(), lines = [], best = function (vals, d0, list) { var bd = null; vals.forEach(function (v) { list.forEach(function (t) { var d = t - (v + d0); if (Math.abs(d) <= th && (bd == null || Math.abs(d) < Math.abs(bd.d))) bd = { d: d, t: t }; }); }); return bd; };
+    var bx = best([r0.x, r0.x + r0.w / 2, r0.x + r0.w], dx, T.X), by = best([r0.y, r0.y + r0.h / 2, r0.y + r0.h], dy, T.Y);
+    if (bx) { dx += bx.d; lines.push(['v', bx.t]); } if (by) { dy += by.d; lines.push(['h', by.t]); }
+    return { dx: dx, dy: dy, lines: lines };
+  }
+  function edPt(ev) { var b = $('edl').getBoundingClientRect(), k = edScale(); return { x: (ev.clientX - b.left) / k, y: (ev.clientY - b.top) / k }; }
+  /* ---- moving and resizing ---- */
+  function edBegin(s, h, p, shift) {
+    var e = edEl(s); if (!e) return null; var d = { s: s, h: h, x0: p.x, y0: p.y, r0: edRect(s), snap: edSnap(), moved: false, T: h ? null : edTargets(s), kind: edKind(s) };
+    if (s.free) d.st = edSt(e); else d.q = edQ(s.key);
+    if (!s.free && (!(cur.mv || {})[s.key])) { var bb = e.getBBox(), Dm = edDims(); d.q.ox = (bb.x + bb.width / 2) / Dm.W; d.q.oy = (bb.y + bb.height / 2) / Dm.H; }
+    return d;
+  }
+  function edMoveTo(d, dx, dy) {
+    if (d.s.free) { var e = edEl(d.s); if (!e) return; edApply(e, { tx: d.st.tx + dx / d.st.z, ty: d.st.ty + dy / d.st.z }); }
+    else { var Dm = edDims(), q = Object.assign({}, d.q); q.x = d.q.x + dx / Dm.W; q.y = d.q.y + dy / Dm.H; edQLive(d.s.key, q); d.qn = q; }
+  }
+  function edResizeTo(d, p, lockKey) {
+    var r0 = d.r0, h = d.h, ax = h.indexOf('w') >= 0 ? r0.x + r0.w : r0.x, ay = h.indexOf('n') >= 0 ? r0.y + r0.h : r0.y;
+    var nw = Math.max(8, Math.abs(p.x - ax)), nh = Math.max(8, Math.abs(p.y - ay)), lock = d.kind === 'logo' || d.kind === 'photo' || !d.s.free || lockKey || $('edlock').checked;
+    if (lock) { var f = Math.max(nw / r0.w, nh / r0.h); if (!isFinite(f) || f <= 0) f = 1; f = Math.max(f, 12 / Math.max(r0.w, r0.h)); nw = r0.w * f; nh = r0.h * f; }
+    var e = edEl(d.s); if (!e) return;
+    if (d.s.free) {
+      if (lock) { var f2 = nw / r0.w; edApply(e, { sx: d.st.sx * f2, sy: d.st.sy * f2, tx: d.st.tx, ty: d.st.ty }); }
+      else { var bw = (e.offsetWidth || r0.w / d.st.sx / d.st.z), bh = (e.offsetHeight || r0.h / d.st.sy / d.st.z); edApply(e, { w: bw * (nw / r0.w), h: bh * (nh / r0.h), tx: d.st.tx, ty: d.st.ty }); }
+      /* keep the opposite corner where it was */
+      var r1 = edRect(d.s), cx = h.indexOf('w') >= 0 ? r1.x + r1.w : r1.x, cy = h.indexOf('n') >= 0 ? r1.y + r1.h : r1.y, st = edSt(e);
+      edApply(e, { tx: st.tx + (ax - cx) / d.st.z, ty: st.ty + (ay - cy) / d.st.z });
+    } else {
+      var Dm = edDims(), q = Object.assign({}, d.q); q.s = d.q.s * (nw / r0.w); edQLive(d.s.key, q);
+      var r2 = edRect(d.s), cx2 = h.indexOf('w') >= 0 ? r2.x + r2.w : r2.x, cy2 = h.indexOf('n') >= 0 ? r2.y + r2.h : r2.y; q.x += (ax - cx2) / Dm.W; q.y += (ay - cy2) / Dm.H; edQLive(d.s.key, q); d.qn = q;
+    }
+  }
+  function edCommit(d, note) {
+    ED.gen++; ED.undo.push({ s: d.snap, note: note }); if (ED.undo.length > 80) ED.undo.shift(); ED.redo = [];
+    if (d.s.free) { var e = edEl(d.s); if (e) edCopyStyle(d.s.i, e); } else if (d.qn) edQSet(d.s.key, d.qn);
+    edDone(note + ': ' + edName(d.s));
+  }
+  function edNudge(dx, dy) {
+    var s = ED.sel; if (!s) return; var now = Date.now(); if (!(ED.undo.length && ED.undo[ED.undo.length - 1].note === 'nudge' && now - ED.nudgeAt < 1500)) edPush('nudge'); ED.nudgeAt = now;
+    var d = edBegin(s, null, { x: 0, y: 0 }); if (!d) return; edMoveTo(d, dx, dy);
+    if (s.free) edCopyStyle(s.i, edEl(s)); else edQSet(s.key, d.qn);
+    edDone('Moved: ' + edName(s));
+  }
+  /* ---- Forward, Back, Duplicate, Delete ---- */
+  function edZ(dir) {
+    var s = ED.sel; if (!s || !s.free) return; var doc = edDoc(), e = edEl(s); if (!e) return; var v = doc.defaultView, zs = [];
+    Array.prototype.forEach.call(doc.querySelector('.dsl-canvas').querySelectorAll('*'), function (x) { if (x === e) return; var z = parseInt(v.getComputedStyle(x).zIndex, 10); if (!isNaN(z)) zs.push(z); });
+    var z = dir > 0 ? Math.max.apply(null, zs.concat([0])) + 1 : Math.min.apply(null, zs.concat([0])) - 1, stat = v.getComputedStyle(e).position === 'static';
+    edPush(dir > 0 ? 'bring forward' : 'send back');
+    edHtml(s.i, function (x) { x.style.setProperty('z-index', String(z), 'important'); if (stat) x.style.setProperty('position', 'relative', 'important'); });
+    edDone((dir > 0 ? 'Brought forward: ' : 'Sent back: ') + edName(s));
+  }
+  function edDup() {
+    var s = ED.sel; if (!s || !s.free) return; var e = edEl(s); if (!e) return; var st = edSt(e), n = e.querySelectorAll('*').length, nm = edName(s);
+    edPush('duplicate');
+    edHtml(s.i, function (x) { var c = x.cloneNode(true); [c].concat(Array.prototype.slice.call(c.querySelectorAll('[id]'))).forEach(function (y) { y.removeAttribute && y.removeAttribute('id'); });
+      var o = 24 / st.z; c.style.setProperty('translate', (st.tx + o).toFixed(1) + 'px ' + (st.ty + o).toFixed(1) + 'px', 'important'); x.parentNode.insertBefore(c, x.nextSibling); });
+    ED.sel = { free: true, i: s.i + n + 1 }; edDone('Duplicated: ' + nm);
+  }
+  function edDel() {
+    var s = ED.sel; if (!s) return; var nm = edName(s); edPush('delete');
+    if (s.free) edHtml(s.i, function (x) { x.parentNode.removeChild(x); }); else { var q = edQ(s.key); q.hide = 1; edQSet(s.key, q); }
+    ED.sel = null; edDone('Deleted: ' + nm); toast('Deleted ' + nm + '.', function () { edBack(ED.undo, ED.redo, 'Undid'); });
+  }
+  function edBuild() {
+    var L = $('edl'); ['edfwd', 'edback', 'eddup'].forEach(function (id) { $(id).setAttribute('data-t', $(id).title); });
+    L.addEventListener('pointerdown', function (ev) {
+      if (ev.button > 0 || !cur) return; var p = edPt(ev), h = ev.target.getAttribute && ev.target.getAttribute('data-h'), s = ED.sel;
+      if (!h) { var r = s && edRect(s), inside = r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; if (!inside) { s = edPieceAt(p.x, p.y); edSelect(s); if (!s) return; } }
+      ED.drag = edBegin(s, h || null, p, ev.shiftKey); if (!ED.drag) return;
+      if (ev.pointerType !== 'touch' || h || ED.sel) { ev.preventDefault(); try { L.setPointerCapture(ev.pointerId); } catch (e) {} }
+    });
+    L.addEventListener('pointermove', function (ev) {
+      var d = ED.drag; if (!d) return; var p = edPt(ev), k = edScale(), dx = p.x - d.x0, dy = p.y - d.y0;
+      if (!d.moved && Math.abs(dx) * k < 3 && Math.abs(dy) * k < 3) return; d.moved = true; ev.preventDefault();
+      if (d.h) edResizeTo(d, p, ev.shiftKey); else { var sn = ev.altKey ? { dx: dx, dy: dy, lines: [] } : edSnapMove(d.r0, dx, dy, d.T); edGuides(sn.lines); edMoveTo(d, sn.dx, sn.dy); }
+      var r = edRect(d.s), bx = $('edbox'); if (r) { bx.style.left = (r.x * k - 1) + 'px'; bx.style.top = (r.y * k - 1) + 'px'; bx.style.width = (r.w * k + 2) + 'px'; bx.style.height = (r.h * k + 2) + 'px'; }
+    });
+    var end = function () { var d = ED.drag; ED.drag = null; edGuides([]); if (d && d.moved) edCommit(d, d.h ? 'Resized' : 'Moved'); };
+    L.addEventListener('pointerup', end); L.addEventListener('pointercancel', function () { var d = ED.drag; ED.drag = null; edGuides([]); if (d && d.moved) { var o = JSON.parse(d.snap); cur.html = o.html; if (o.mv) cur.mv = o.mv; else delete cur.mv; drawStage(); } });
+    $('edundo').addEventListener('click', function () { edBack(ED.undo, ED.redo, 'Undid'); });
+    $('edredo').addEventListener('click', function () { edBack(ED.redo, ED.undo, 'Redid'); });
+    $('edfwd').addEventListener('click', function () { edZ(1); }); $('edback').addEventListener('click', function () { edZ(-1); });
+    $('eddup').addEventListener('click', edDup); $('eddel').addEventListener('click', edDel);
+    $('edlock').addEventListener('change', function (e) { ED.lock = e.target.checked; });
+    document.addEventListener('keydown', function (ev) {
+      if (!cur || $('p-create').hidden || $('dlg').open) return; var t = ev.target, typing = t && (/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.isContentEditable);
+      var mod = ev.ctrlKey || ev.metaKey, k = ev.key;
+      if (mod && !typing && (k === 'z' || k === 'Z')) { ev.preventDefault(); if (ev.shiftKey) edBack(ED.redo, ED.undo, 'Redid'); else edBack(ED.undo, ED.redo, 'Undid'); return; }
+      if (mod && !typing && (k === 'y' || k === 'Y')) { ev.preventDefault(); edBack(ED.redo, ED.undo, 'Redid'); return; }
+      if (typing || !ED.sel || !(t === $('edl') || t === document.body || t === document.documentElement)) return;
+      var st = ev.shiftKey ? 10 : 1, mv = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[k];
+      if (mv) { ev.preventDefault(); edNudge(mv[0], mv[1]); return; }
+      if (k === 'Delete' || k === 'Backspace') { ev.preventDefault(); edDel(); return; }
+      if (mod && (k === 'd' || k === 'D')) { ev.preventDefault(); edDup(); return; }
+      if (k === 'Escape') { edSelect(null); }
+    });
+  }
   function versionsDialog() {
     if (!cur.id) return; var box = el('div'); box.appendChild(el('p', 'rule', 'Loading…'));
     dialog('Versions of “' + cur.name + '”', box, [{ t: 'Close', cls: 'go' }]);
@@ -959,7 +1259,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
         var li = el('li'), t = el('div', 'vt'), when = new Date(v.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
         t.appendChild(document.createTextNode('Version ' + v.n + ' · ' + (SIZES[v.size] ? SIZES[v.size].n : v.size) + (v.tpl && v.tpl !== 'free' ? ' · ' + ((TPLS.find(function (q) { return q[0] === v.tpl; }) || [0, v.tpl])[1]) + ' quick start' : ''))); t.appendChild(el('small', null, when + (v.note ? ' · “' + v.note + '”' : '')));
         var b = el('button', 'btn ghost', 'Use this one'); b.type = 'button';
-        b.addEventListener('click', function () { if (v.tpl && v.tpl !== 'free') { cur.tpl = v.tpl; cur.size = v.size; cur.theme = v.theme || 'navy'; cur.txt = v.txt || cur.txt; cur.photo = v.photo || null; cur.cw = v.cw || cur.cw; cur.ch = v.ch || cur.ch; cur.html = ''; cur.css = ''; cur.photos = []; } else { cur.tpl = 'free'; cur.size = v.size; cur.html = v.html; cur.css = v.css; cur.photos = v.photos || []; } if (v.name) cur.name = v.name; dirty = true; $('dlg').close(); drawStage(); say('sys', 'Back to version ' + v.n + '. Save to library to keep it as the newest, or Save as new to keep both.'); });
+        b.addEventListener('click', function () { if (v.tpl && v.tpl !== 'free') { cur.tpl = v.tpl; cur.size = v.size; cur.theme = v.theme || 'navy'; cur.txt = v.txt || cur.txt; cur.photo = v.photo || null; cur.cw = v.cw || cur.cw; cur.ch = v.ch || cur.ch; cur.html = ''; cur.css = ''; cur.photos = []; if (v.mv) cur.mv = v.mv; else delete cur.mv; } else { cur.tpl = 'free'; cur.size = v.size; cur.html = v.html; cur.css = v.css; cur.photos = v.photos || []; } if (v.name) cur.name = v.name; dirty = true; $('dlg').close(); drawStage(); say('sys', 'Back to version ' + v.n + '. Save to library to keep it as the newest, or Save as new to keep both.'); });
         li.appendChild(t); li.appendChild(b); ul.appendChild(li);
       });
       box.appendChild(ul);
@@ -1060,7 +1360,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       start(j);
     }).catch(function () { $('gate').textContent = 'No connection. The app needs the internet.'; });
   }
-  window.__ds = { cur: function () { return cur; }, D: function () { return D; }, dirty: function () { return dirty; } };
+  window.__ds = { cur: function () { return cur; }, D: function () { return D; }, dirty: function () { return dirty; }, ed: function () { return ED; }, sel: function (x) { edSelect(x); }, rect: function () { return ED.sel ? edRect(ED.sel) : null; }, k: function () { return edScale(); } };
   function isLight() { return document.documentElement.getAttribute('data-theme') === 'light'; }
   function paint() { $('look').textContent = isLight() ? 'Dark' : 'Light'; }
   $('look').addEventListener('click', function () { try { localStorage.setItem('peakdesk.theme', isLight() ? 'dark' : 'light'); } catch (e) {} window.__lookApply(); paint(); });

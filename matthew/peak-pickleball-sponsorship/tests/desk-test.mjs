@@ -7424,6 +7424,172 @@ try {
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
     await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
   } catch (e) { failN++; console.log('  FAIL the studio choice on the screen threw: ' + e.stack); }
+  /* ---- 11 Dec 2026 phase 3 on the screen: editing on the canvas (select, move, resize, snap, nudge, forward/back, duplicate, delete,
+     undo/redo, each finished change a version, the download drawn the same), the size picker, the photo panel that folds, quick starts
+     (their pieces, their photo covering its slot, their pictures at the open size) ---- */
+  console.log('Design studio: editing on the canvas (phase 3), on the screen');
+  try {
+    const DS = globalThis.__DS; if (!DS) throw new Error('the studio checks did not run');
+    const SHOTS = process.env.DS_SHOTS || ''; const shotTo = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+    const cur = (k) => js(`window.__ds.cur().${k}`), apiP = (a, b) => js(`fetch('/api/desk.php?action=${a}',{method:'POST',credentials:'same-origin',headers:{'X-Desk':'1','Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(b))}}).then(r=>r.json())`);
+    const lib = () => js(`fetch('/api/desk.php?action=dslib',{credentials:'same-origin'}).then(r=>r.json())`);
+    const openCard = async (id) => { await js(`document.getElementById('t-lib').click()`); await waitFor(`!!document.querySelector('.dc[data-id="${id}"]')`, 'the card'); await js(`[...document.querySelectorAll('.dc[data-id="${id}"] .ft button')].find(b=>b.textContent==='Open').click()`); await sleep(300); };
+    const M = (type, x, y, extra) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...(extra || {}) });
+    const drag = async (x0, y0, x1, y1, mod) => { await M('mouseMoved', x0, y0, { buttons: 0 }); await M('mousePressed', x0, y0, mod ? { modifiers: mod } : {}); for (let i = 1; i <= 6; i++) { await M('mouseMoved', x0 + (x1 - x0) * i / 6, y0 + (y1 - y0) * i / 6, mod ? { modifiers: mod } : {}); await sleep(20); } await M('mouseReleased', x1, y1, mod ? { modifiers: mod } : {}); await sleep(250); };
+    /* the screen point of a piece inside the free design's frame (its middle), and of a handle */
+    const freePt = (sel) => js(`(()=>{const f=document.querySelector('#art iframe'),e=f.contentDocument.querySelector(${JSON.stringify(sel)}),r=e.getBoundingClientRect(),L=document.getElementById('edl').getBoundingClientRect(),k=window.__ds.k();return [L.left+(r.left+r.width/2)*k,L.top+(r.top+r.height/2)*k]})()`);
+    const handlePt = (h) => js(`(()=>{const r=document.querySelector('#edbox i[data-h="${h}"]').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
+    const inStyle = (sel) => js(`(()=>{const d=new DOMParser().parseFromString('<div id="r">'+window.__ds.cur().html+'</div>','text/html');const e=d.querySelector(${JSON.stringify(sel)});return e?(e.getAttribute('style')||''):null})()`);
+    const tr = (st) => { const m = /translate:\s*(-?[\d.]+)px\s+(-?[\d.]+)px/.exec(st || ''); return m ? [+m[1], +m[2]] : [0, 0]; };
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'signed out, home');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${DS.code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'Matthew’s home');
+    const EH = '<div class="bg"></div><h1 class="hd" data-edit="Headline">Glow Ball</h1><p class="sub" data-edit="Line">Friday 7 pm, neon paddles</p><img class="lg" src="logo:fit-white" alt="Peak Pickleball"><img class="ph" src="photo:0" alt="Glow night">';
+    const EC = '.bg{position:absolute;inset:0;background:#1F3D67}.hd{position:absolute;top:160px;left:90px;margin:0;color:#fff;font:800 120px "Golos Text"}.sub{position:absolute;top:330px;left:90px;margin:0;color:#23C5E2;font:600 44px Inter}.lg{position:absolute;left:90px;bottom:90px;width:320px}.ph{position:absolute;right:80px;top:520px;width:420px;height:300px;object-fit:cover}';
+    const EID = (await apiP('dssave', { design: { tpl: 'free', size: 'ig-portrait', name: 'Canvas edit test', folder: '', html: EH, css: EC, photos: [{ kind: 'drive', ref: 'a1b2c3d4e5f60718' }], note: 'start' }, thumb: '' })).design.id;
+    await send('Page.navigate', { url: ORIGIN + '/design/#lib' }); await waitFor(`!!window.__ds&&!!window.__ds.D()`, 'the studio');
+    await openCard(EID); await waitFor(`!!document.querySelector('#art iframe')&&!!document.querySelector('#art iframe').contentDocument.querySelector('.hd')`, 'the design in its frame');
+    await js(`document.getElementById('stage').scrollIntoView({block:'center'})`); await sleep(300);
+    const k = await js(`window.__ds.k()`);
+    /* select and move the headline (a real mouse drag) */
+    let [hx, hy] = await freePt('.hd'); await drag(hx, hy, hx + 100 * k, hy + 40 * k, 1);   /* Alt: no snapping, for an exact check */
+    ok(await jsUntil(`!document.getElementById('edbox').hidden&&document.getElementById('edname').textContent==='Headline'&&!document.getElementById('edsel').hidden`), 'phase 3: a click on the headline selects it: a box with four corner handles, its name, Forward, Back, Duplicate, Delete');
+    let st = await inStyle('.hd'), t1 = tr(st);
+    ok(Math.abs(t1[0] - 100) < 3 && Math.abs(t1[1] - 40) < 3 && /translate:[^;]*!important/.test(st), 'dragging it moves it: kept on the piece as an inline style (translate ' + t1.join(', ') + ')');
+    ok(await jsUntil(`window.__ds.cur().nver===2&&!window.__ds.dirty()`, 8000), 'the finished move is saved as a version by itself (version 2)');
+    const vs = (await js(`fetch('/api/desk.php?action=dsversions&id=${EID}',{credentials:'same-origin'}).then(r=>r.json())`)).versions;
+    ok(vs.length === 2 && /Moved: Headline/.test(vs[1].note) && /translate/.test(vs[1].html) && !/translate/.test(vs[0].html), 'Versions: “Moved: Headline”, the one before kept');
+    ok(/translate:\s*[\d.]+px\s+[\d.]+px\s*!important/.test(((await lib()).designs.find((d) => d.id === EID) || {}).html || ''), 'through the server’s cleaner: the move is kept in the saved design');
+    /* the logo: a corner drag only scales it (no stretch), even with Keep proportions off */
+    await js(`window.__ds.sel(null)`); let [lx, ly] = await freePt('.lg'); await M('mouseMoved', lx, ly, { buttons: 0 }); await M('mousePressed', lx, ly); await M('mouseReleased', lx, ly); await sleep(200);
+    ok(await js(`document.getElementById('edname').textContent==='Logo'&&document.getElementById('edlock').checked&&document.getElementById('edlock').disabled`), 'a logo: Keep proportions is on and can’t be turned off');
+    let [sx, sy] = await handlePt('se'); await drag(sx, sy, sx + 120 * k, sy + 10 * k);
+    st = await inStyle('.lg');
+    ok(/scale:\s*1\.\d+\s*!important/.test(st) && !/scale:\s*[\d.]+\s+[\d.]+/.test(st) && !/width:|height:/.test(st), 'a logo only scales: one scale for both sides (never stretched, cropped or recoloured): ' + st);
+    const lr = await js(`(()=>{const e=document.querySelector('#art iframe').contentDocument.querySelector('.lg');const r=e.getBoundingClientRect();return [r.width/r.height,e.naturalWidth/e.naturalHeight]})()`);
+    ok(Math.abs(lr[0] - lr[1]) < 0.03, 'the logo’s shape on the canvas is the file’s own (' + lr.map((x) => x.toFixed(3)).join(' vs ') + ')');
+    /* the photo keeps its shape too */
+    await js(`window.__ds.sel(null)`); let [px, py] = await freePt('.ph'); await M('mouseMoved', px, py, { buttons: 0 }); await M('mousePressed', px, py); await M('mouseReleased', px, py); await sleep(200);
+    [sx, sy] = await handlePt('ne'); await drag(sx, sy, sx + 80 * k, sy - 10 * k); st = await inStyle('.ph');
+    ok(/scale:\s*[\d.]+\s*!important/.test(st) && !/scale:\s*[\d.]+\s+[\d.]+/.test(st), 'a photo keeps its shape (one scale): ' + st);
+    /* a box of words, Keep proportions off: its width and height change (the words re-wrap, never stretched); Shift keeps the shape */
+    await js(`window.__ds.sel(null)`); let [bx2, by2] = await freePt('.sub'); await M('mouseMoved', bx2, by2, { buttons: 0 }); await M('mousePressed', bx2, by2); await M('mouseReleased', bx2, by2); await sleep(200);
+    [sx, sy] = await handlePt('se'); await drag(sx, sy, sx + 60 * k, sy + 30 * k); st = await inStyle('.sub');
+    ok(/width:\s*[\d.]+px\s*!important/.test(st) && /height:\s*[\d.]+px\s*!important/.test(st) && !/scale:/.test(st), 'words, Keep proportions off: the box is resized (width and height), the letters are not stretched');
+    [sx, sy] = await handlePt('se'); await drag(sx, sy, sx + 40 * k, sy + 5 * k, 8); st = await inStyle('.sub');
+    ok(/scale:\s*[\d.]+\s*!important/.test(st) && !/scale:\s*[\d.]+\s+[\d.]+/.test(st), 'with Shift held: it keeps its proportions (one scale)');
+    /* undo and redo */
+    const before = await cur('html'); await js(`document.getElementById('edundo').click()`); await sleep(300);
+    ok(!/scale/.test(await inStyle('.sub')) && /width/.test(await inStyle('.sub')), 'Undo takes the last change back');
+    await js(`document.getElementById('edredo').click()`); await sleep(300); ok((await cur('html')) === before, 'Redo puts it back');
+    await js(`document.getElementById('edundo').click()`); await sleep(200); await js(`document.getElementById('edl').focus()`);
+    await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'z', code: 'KeyZ', windowsVirtualKeyCode: 90, modifiers: 4 | 8 }); await sleep(300);
+    ok(/scale/.test(await inStyle('.sub')), 'and from the keyboard: Ctrl+Shift+Z redoes');
+    /* arrow keys */
+    await js(`window.__ds.sel(null)`); [hx, hy] = await freePt('.hd'); await M('mouseMoved', hx, hy, { buttons: 0 }); await M('mousePressed', hx, hy); await M('mouseReleased', hx, hy); await sleep(200);
+    const tb = tr(await inStyle('.hd'));
+    for (const [key, code, vk, mods] of [['ArrowRight', 'ArrowRight', 39, 8], ['ArrowDown', 'ArrowDown', 40, 0], ['ArrowDown', 'ArrowDown', 40, 0]]) { await send('Input.dispatchKeyEvent', { type: 'rawKeyDown', key, code, windowsVirtualKeyCode: vk, modifiers: mods }); await sleep(120); }
+    const ta = tr(await inStyle('.hd'));
+    ok(Math.abs(ta[0] - tb[0] - 10) < 0.6 && Math.abs(ta[1] - tb[1] - 2) < 0.6, 'arrow keys nudge it 1 px (Shift: 10 px): ' + tb.join(',') + ' → ' + ta.join(','));
+    ok(await js(`window.__ds.ed().undo.filter(u=>u.note==='nudge').length===1`), 'a run of nudges is one Undo');
+    /* snapping: the headline's middle onto the canvas's middle */
+    const C = await js(`(()=>{const f=document.querySelector('#art iframe'),e=f.contentDocument.querySelector('.hd'),r=e.getBoundingClientRect();return [r.left+r.width/2, f.contentDocument.querySelector('.dsl-canvas').getBoundingClientRect().width]})()`);
+    [hx, hy] = await freePt('.hd'); const want = (C[1] / 2 - C[0] - 4) * k;   /* 4 px short of the middle: the middle is the nearest line */ await M('mouseMoved', hx, hy, { buttons: 0 }); await M('mousePressed', hx, hy);
+    for (let i = 1; i <= 5; i++) { await M('mouseMoved', hx + want * i / 5, hy); await sleep(25); }
+    ok(await js(`document.querySelectorAll('#edl .edg.v').length>=1`), 'a snap line shows while it lines up with the middle');
+    await M('mouseReleased', hx + want, hy); await sleep(300);
+    const mid = await js(`(()=>{const f=document.querySelector('#art iframe'),r=f.contentDocument.querySelector('.hd').getBoundingClientRect();return r.left+r.width/2})()`);
+    ok(Math.abs(mid - C[1] / 2) < 0.6, 'it snaps to the exact middle (' + mid.toFixed(1) + ' of ' + C[1] + ')');
+    /* Forward / Back, Duplicate, Delete */
+    await js(`document.getElementById('edback').click()`); await sleep(300); st = await inStyle('.hd');
+    ok(/z-index:\s*-?\d+\s*!important/.test(st), 'Send back: a z-index below the rest');
+    await js(`document.getElementById('edfwd').click()`); await sleep(300); const zf = +(/z-index:\s*(-?\d+)/.exec(await inStyle('.hd')) || [])[1];
+    ok(zf >= 1, 'Bring forward: above the rest (z-index ' + zf + ')');
+    await js(`document.getElementById('eddup').click()`); await sleep(400);
+    ok((await js(`new DOMParser().parseFromString(window.__ds.cur().html,'text/html').querySelectorAll('.hd').length`)) === 2 && (await js(`document.getElementById('edname').textContent`)) === 'Headline', 'Duplicate: a second headline, offset, and it is the one selected');
+    await js(`document.getElementById('eddel').click()`); await sleep(400);
+    ok((await js(`new DOMParser().parseFromString(window.__ds.cur().html,'text/html').querySelectorAll('.hd').length`)) === 1 && (await js(`document.getElementById('edbox').hidden`)), 'Delete: gone, nothing selected');
+    /* the download is drawn from the same markup: the render job carries the inline styles */
+    await jsUntil(`!window.__ds.dirty()`, 8000);
+    const rj = await apiP('dsrender', { design: Object.assign(await js(`window.__ds.cur()`), { real: true }), fmt: 'png' });
+    const RQ = rj.job ? JSON.parse(readFileSync(join(LD, 'design', 'render', 'q', rj.job + '.json'), 'utf8')) : { doc: '' };
+    ok(/translate:\s*[\d.]+px\s+[\d.]+px\s*!important/.test(RQ.doc) && /scale:\s*1\.\d+\s*!important/.test(RQ.doc) && /isolation:isolate/.test(RQ.doc), 'the export is drawn from the same markup (the moves, the logo’s scale) and the same base styles as the page' + (rj.job ? '' : ': ' + JSON.stringify(rj).slice(0, 200)));
+    /* a selected piece, for Matthew to see */
+    await js(`window.__ds.sel(null)`); [lx, ly] = await freePt('.lg'); await M('mouseMoved', lx, ly, { buttons: 0 }); await M('mousePressed', lx, ly); await M('mouseReleased', lx, ly); await sleep(300);
+    await js(`window.scrollBy(0, document.getElementById('edbar').getBoundingClientRect().top - 70)`); await sleep(2500); await shotTo('studio-edit-selected-desktop.png');   /* the bar and the canvas, the toast gone */
+    /* sizes: the picker, its groups and true-to-shape outlines; a new size is one Undo away and fits the design in proportion */
+    ok(await js(`[...document.querySelectorAll('#sizes .szg h4')].map(h=>h.textContent).join()==='Social,Print,Presentation,Custom'&&document.querySelector('#sizes button[data-k="ig-portrait"]').getAttribute('aria-pressed')==='true'`), 'sizes: grouped Social, Print, Presentation and Custom, the current one picked');
+    ok(await js(`(()=>{const o=(k)=>{const i=document.querySelector('#sizes button[data-k="'+k+'"] .szth i').getBoundingClientRect();return i.width/i.height};return Math.abs(o('story')-1080/1920)<0.04&&Math.abs(o('slide')-1920/1080)<0.08&&Math.abs(o('letter')-8.5/11)<0.04&&Math.abs(o('ig-square')-1)<0.04})()`), 'each size has an outline true to its shape (Story tall, slide wide, letter, square)');
+    await js(`document.getElementById('szhd').scrollIntoView({block:'start'})`); await sleep(150); await shotTo('studio-sizes-desktop.png');
+    const css0 = await cur('css'); await js(`document.querySelector('#sizes button[data-k="ig-square"]').click()`); await sleep(500);
+    const fitCss = await cur('css');
+    ok((await cur('size')) === 'ig-square' && /html body \.dsl-canvas\{width:1080px!important;height:1350px!important;zoom:0\.8/.test(fitCss), 'a new size: the design fitted to it in proportion (its own 1080 × 1350 kept, scaled 0.8 and centred)');
+    const fr = await js(`(()=>{const f=document.querySelector('#art iframe'),r=f.contentDocument.querySelector('.dsl-canvas').getBoundingClientRect();return [r.width,r.height,r.left]})()`);
+    ok(Math.abs(fr[0] - 864) < 2 && Math.abs(fr[1] - 1080) < 2 && Math.abs(fr[2] - 108) < 2, 'on the canvas: 864 × 1080, centred (' + fr.map((x) => x.toFixed(0)).join(', ') + ')');
+    await js(`document.getElementById('edundo').click()`); await sleep(400);
+    ok((await cur('size')) === 'ig-portrait' && (await cur('css')) === css0, 'Undo: the old size and styles back');
+    await js(`document.getElementById('szhd').click()`); await sleep(100);
+    ok(await js(`document.getElementById('sizes').hidden&&document.getElementById('szhd').getAttribute('aria-expanded')==='false'&&/Instagram portrait/.test(document.getElementById('szcur').textContent)`), 'the sizes fold away, the current one still named');
+    await js(`document.getElementById('szhd').click()`);
+    await jsUntil(`!window.__ds.dirty()`, 8000);
+    /* a quick start: its pieces move and scale, kept in its own field, drawn the same in the download, in proportion at another size */
+    await js(`document.getElementById('newd').click()`); await sleep(300); if (await js(`!!document.getElementById('lvdrop')`)) { await js(`document.getElementById('lvdrop').click()`); await sleep(300); }
+    await waitFor(`window.__ds.cur().id===null`, 'a new design');
+    await js(`document.querySelector('#tpls button[data-k="statement"]').click()`); await sleep(300);
+    const gPt = (key) => js(`(()=>{const g=document.querySelector('#art svg g[data-p="${key}"]').getBoundingClientRect();return [g.left+g.width/2,g.top+g.height/2]})()`);
+    ok(await js(`['logo','kicker','head','sub'].every(k=>!!document.querySelector('#art svg g[data-p="'+k+'"]'))`), 'quick start: each piece is its own group (logo, small line, headline, line under it)');
+    await js(`document.getElementById('stage').scrollIntoView({block:'center'})`); await sleep(200);
+    const kq = await js(`window.__ds.k()`); let [qx, qy] = await gPt('head'); await drag(qx, qy, qx + 54 * kq, qy - 108 * kq, 1);
+    let mv = await cur('mv');
+    ok(mv && mv.head && Math.abs(mv.head.x - 0.05) < 0.004 && Math.abs(mv.head.y + 0.1) < 0.004, 'moving the headline: kept in the quick start’s own field as fractions of the canvas (' + JSON.stringify(mv && mv.head) + ')');
+    await js(`window.__ds.sel(null)`); [qx, qy] = await gPt('logo'); await M('mouseMoved', qx, qy, { buttons: 0 }); await M('mousePressed', qx, qy); await M('mouseReleased', qx, qy); await sleep(200);
+    [sx, sy] = await handlePt('se'); await drag(sx, sy, sx + 50 * kq, sy + 50 * kq); mv = await cur('mv');
+    ok(mv.logo && mv.logo.s > 1.1 && await js(`(()=>{const i=document.querySelector('#art svg g[data-p="logo"] image');return Math.abs(i.getAttribute('width')/i.getAttribute('height')-1200/113)<0.01})()`), 'the logo scales (' + (mv.logo && mv.logo.s) + '), its picture kept at the file’s shape');
+    const svgF = Buffer.from((await js(`window.__dsMake('svg')`)).b64, 'base64').toString('utf8');
+    const hT = (/<g data-p="head" transform="translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(svgF) || []).slice(1).map(Number), MV = await cur('mv');
+    ok(hT.length === 2 && Math.abs(hT[0] - MV.head.x * 1080) < 0.2 && Math.abs(hT[1] - MV.head.y * 1080) < 0.2 && Math.abs(hT[0] - 54) < 2 && Math.abs(hT[1] + 108) < 2 && Math.abs(Number((/<g data-p="logo" transform="translate\([^)]*\) translate\([^)]*\) scale\(([\d.]+)\)/.exec(svgF) || [])[1]) - MV.logo.s) < 0.001, 'the download draws the moved and scaled pieces the same (' + hT.join(', ') + ')');
+    await js(`document.querySelector('#sizes button[data-k="story"]').click()`); await sleep(300);
+    const sT = (/translate\((-?[\d.]+) (-?[\d.]+)\)/.exec(await js(`document.querySelector('#art svg g[data-p="head"]').getAttribute('transform')`)) || []).slice(1).map(Number);
+    ok(sT.length === 2 && Math.abs(sT[0] - MV.head.x * 1080) < 0.2 && Math.abs(sT[1] - MV.head.y * 1920) < 0.2, 'at another size (Story) the moved headline keeps its place in proportion (' + sT.join(', ') + ')');
+    ok(await js(`(()=>{const s=document.querySelector('#tpls button[data-k="event"] .tth svg').getBoundingClientRect();return s.height>s.width*1.6})()`), 'the quick-start pictures are drawn at the open size’s shape (Story: tall)');
+    await js(`window.__ds.sel(null)`); await js(`window.__ds.sel({ free: false, key: 'sub' })`); await sleep(200);   /* the big logo may sit over it now: picked directly */
+    ok(await js(`document.getElementById('edfwd').disabled&&document.getElementById('eddup').disabled&&!document.getElementById('eddel').disabled`), 'a quick start: Delete works; Forward, Back and Duplicate are for J.A.R.V.I.S.’s own designs');
+    await js(`document.getElementById('eddel').click()`); await sleep(300);
+    ok((await cur('mv')).sub.hide === 1 && !(await js(`!!document.querySelector('#art svg g[data-p="sub"]')`)), 'Delete on a quick start hides that piece');
+    await js(`document.getElementById('edundo').click()`); await sleep(300); ok(await js(`!!document.querySelector('#art svg g[data-p="sub"]')`), 'and Undo brings it back');
+    /* a quick start's photo covers its slot, never stretched */
+    await js(`(()=>{const c=window.__ds.cur();c.tpl='split';delete c.mv;c.photo={kind:'drive',ref:'a1b2c3d4e5f60718',name:'glow-night-03.jpg',w:1600,h:1067};window.__ds.sel(null);return 1})()`);
+    await js(`document.querySelector('#sizes button[data-k="ig-portrait"]').click()`); await sleep(400);
+    ok(await js(`(()=>{const i=[...document.querySelectorAll('#art svg image')].find(x=>/dsimg/.test(x.getAttribute('href')));if(!i)return false;return Math.abs(i.getAttribute('width')/i.getAttribute('height')-1600/1067)<0.01})()`), 'a quick start’s photo covers its slot at its own shape (1600 × 1067: never stretched)');
+    await js(`(()=>{const c=window.__ds.cur();c.photo={kind:'drive',ref:'a1b2c3d4e5f60718',name:'glow-night-03.jpg'};window.__ds.sel(null);return 1})()`); await js(`document.querySelector('#sizes button[data-k="ig-square"]').click()`); await sleep(1200);
+    ok(await js(`(()=>{const i=[...document.querySelectorAll('#art svg image')].find(x=>/dsimg/.test(x.getAttribute('href')));return !!i&&Math.abs(i.getAttribute('width')/i.getAttribute('height')-1600/1067)<0.02})()`), 'a photo whose record has no size: measured, then drawn at its own shape');
+    /* the photo panel folds: open on a computer; on a phone folded at first, and it remembers */
+    ok(await js(`!document.getElementById('pbody').hidden&&document.getElementById('ptg').getAttribute('aria-expanded')==='true'`), 'the photo panel is open on a computer');
+    await js(`localStorage.removeItem('ds.fold.photo');localStorage.removeItem('ds.fold.sizes')`);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Page.navigate', { url: 'about:blank' }); await sleep(300); await send('Page.navigate', { url: ORIGIN + '/design/#lib' }); await waitFor(`!!window.__ds&&!!window.__ds.D()`, 'the studio, phone');   /* a fresh load (a hash change alone would not start the page again) */
+    const FD = await js(`[document.getElementById('pbody').hidden, document.getElementById('ptg').getAttribute('aria-expanded'), document.getElementById('sizes').hidden, innerWidth, localStorage.getItem('ds.fold.photo'), localStorage.getItem('ds.fold.sizes')].join()`);
+    ok(/^true,false,true,/.test(FD), 'on a phone the photo panel (and the sizes) start folded (' + FD + ')');
+    const FC = await js(`document.getElementById('ptg').click(),localStorage.getItem('ds.fold.photo')`); await send('Page.reload'); await sleep(1000); await waitFor(`!!window.__ds&&!!window.__ds.D()`, 'reloaded');
+    ok(await js(`!document.getElementById('pbody').hidden`), 'opened once, it stays open (remembered on this device: ' + FC + ')');
+    await js(`document.getElementById('ptg').click()`);
+    /* a touch drag on a phone */
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await openCard(EID); await waitFor(`!!document.querySelector('#art iframe')&&!!document.querySelector('#art iframe').contentDocument.querySelector('.lg')`, 'the design, phone');
+    await js(`document.getElementById('stage').scrollIntoView({block:'center'})`); await sleep(300);
+    const kp = await js(`window.__ds.k()`), t0 = tr(await inStyle('.lg')); let [tx, ty] = await freePt('.lg');
+    const T = (type, x, y) => send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y, id: 1 }] });
+    await T('touchStart', tx, ty); await T('touchEnd'); await sleep(250); [tx, ty] = await freePt('.lg');
+    await T('touchStart', tx, ty); for (let i = 1; i <= 6; i++) { await T('touchMove', tx - 10 * kp * i, ty - 5 * kp * i); await sleep(25); } await T('touchEnd'); await sleep(400);
+    const t2 = tr(await inStyle('.lg'));
+    ok(Math.abs(t2[0] - t0[0] + 60) < 4 && Math.abs(t2[1] - t0[1] + 30) < 4, 'on a phone a finger moves a piece too (' + t0.join(',') + ' → ' + t2.join(',') + ')');
+    ok(await js(fits), 'the editing bar and the stage fit a phone (390 px)');
+    await js(`document.querySelector('.stagebox').scrollIntoView({block:'start'})`); await sleep(300); await shotTo('studio-edit-selected-phone.png');
+    await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await apiP('dsdel', { id: EID }); const qd = await cur('id'); if (qd) await apiP('dsdel', { id: qd });
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+    await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+  } catch (e) { failN++; console.log('  FAIL the canvas editing on the screen threw: ' + e.stack); }
   /* ---- 7 Dec 2026 on the screen: Leads your own (Matthew's Mine / Everyone), the Inbox like Gmail, See through their eyes, and a card
      opened never moves a follow-up ---- */
   console.log('7 Dec on the screen');
