@@ -2,7 +2,7 @@
 
 **DRAFT for Scott's review. Not adopted and not in use.** Agreements being signed now stay on the version dated 10 December 2026. This draft is for future agreements only, once it is approved and adopted.
 
-*Version dated 11 December 2026, for agreements signed after this version is adopted.* \* Amended 12/11/2026: sections 2.2, 2.6, 3.2, 3.3, 3.4 and 3.5 (signs rewritten; old 3.4 and 3.6 removed and folded in), 3.6 (was 3.5), 4.2 (was 4.3; old 4.2 and 4.4 removed), 5.4, 7.3 to 7.8 (old 7.3 insurance removed; renumbered), 8.2, 8.3, 8.4 and 8.5 (exclusivity rewritten), 9 (old 9.1 removed; renumbered), 11.3, 11.4, 11.6 (new), 17 and 21.5.
+*Version dated 11 December 2026, for agreements signed after this version is adopted.* \* Amended 12/11/2026: sections 2.2, 2.6, 3.2 to 3.5 (signs rewritten; old 3.4 and 3.6 removed and folded in), 3.6 (was 3.5), 4.2 (was 4.3; old 4.2 and 4.4 removed), 5.4, 7.6, 8.2 to 8.5 (exclusivity rewritten), old section 9 (right of first refusal) removed and old sections 10 to 21 renumbered 9 to 20, 10.3, 10.4, 10.6 (new), 16 and 20.5.
 
 These Sponsorship Terms are part of every Peak Pickleball Sponsorship Agreement that refers to them. "Peak" means ST4C Holdings LLC, a Colorado limited liability company doing business as Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920. "Sponsor" means the business named on the agreement page. "Agreement" means the signed agreement page together with these Terms. "Term" means the period on the agreement page.
 
@@ -20,7 +20,7 @@ These Sponsorship Terms are part of every Peak Pickleball Sponsorship Agreement 
 
 2.3 **If a payment fails or is late.** Peak will let Sponsor know by email. Sponsor will pay the amount within 10 days of that notice.
 
-2.4 **Pausing benefits.** If an amount is still unpaid 10 days after Peak's notice, Peak may pause Sponsor's benefits (for example, the logo on the screens and the memberships) until it is paid. If it is still unpaid 30 days after the notice, Peak may end the Agreement under section 11.2. Pausing benefits does not pause or reduce Sponsor's payments, does not change any payment date and does not extend the Term. Benefits restart only once every overdue amount, together with any collection costs under section 12.2, is paid.
+2.4 **Pausing benefits.** If an amount is still unpaid 10 days after Peak's notice, Peak may pause Sponsor's benefits (for example, the logo on the screens and the memberships) until it is paid. If it is still unpaid 30 days after the notice, Peak may end the Agreement under section 10.2. Pausing benefits does not pause or reduce Sponsor's payments, does not change any payment date and does not extend the Term. Benefits restart only once every overdue amount, together with any collection costs under section 11.2, is paid.
 
 2.5 **Taxes.** Fees do not include any tax that may apply. Sponsor is responsible for its own taxes, including sales tax on anything it sells at Peak.
 
@@ -76,17 +76,19 @@ This section applies only if the agreement page says Sponsor will sell products 
 
 7.2 **Licenses, permits and approvals.** Sponsor is solely responsible, at its own cost, for finding out which licenses, permits, registrations and approvals its business needs at Peak, and for getting and keeping them current. Depending on the business these may include: a State of Colorado sales tax license; a City of Colorado Springs sales tax license; retail food licensing and opening approval from El Paso County Public Health for food or drink (for each setup, including any cart or truck; Sponsor contacts El Paso County Public Health directly, and Peak will provide its floor plan on request); and professional licenses for the people providing a service (for example, a Colorado massage therapy license for anyone giving massages). Sponsor collects and pays its own sales tax.
 
-7.3 **Documents.** Before it starts operating, Sponsor gives Peak copies of the licenses, permits and approvals under 7.2. Sponsor sends updated copies whenever one is renewed or replaced, and for each new person who needs a professional license.
+7.3 **Insurance.** For the whole Term Sponsor will carry: commercial general liability insurance of at least $1,000,000 per occurrence and $2,000,000 aggregate, including products liability if it sells food, drink or products; professional liability insurance of at least $1,000,000 per claim if it provides a professional service such as massage; commercial auto insurance for any vehicle it operates at Peak; and workers' compensation as Colorado law requires. ST4C Holdings LLC dba Peak Pickleball must be named as an additional insured by endorsement on the general liability policy. Sponsor will ask its insurer to give Peak notice if the policy is cancelled, where the insurer allows it.
 
-7.4 **If something lapses.** If a required license, permit or approval lapses, or a health or safety authority orders it, Sponsor stops operating at Peak until it is fixed and copies are provided. The fee is still due for that time.
+7.4 **Documents.** Before it starts operating, Sponsor gives Peak copies of the licenses, permits and approvals under 7.2 and the certificate of insurance and the additional insured endorsement under 7.3. Sponsor sends updated copies whenever one is renewed or replaced, and for each new person who needs a professional license.
 
-7.5 **Running the space.** Sponsor provides its own equipment, supplies and staff; keeps its space, cart or truck and the area around it clean; removes its own waste; follows Peak's reasonable rules for vendors, deliveries and parking; and passes any inspection its business requires. Sponsor does not make permanent changes to Peak's building without Peak's written approval, pays for any damage it causes beyond normal wear, and leaves its space as it found it when the Agreement ends, removing its property under section 11.6.
+7.5 **If something lapses.** If a required license, permit, approval or insurance lapses, or a health or safety authority orders it, Sponsor stops operating at Peak until it is fixed and copies are provided. The fee is still due for that time.
 
-7.6 **Safety.** Peak may ask Sponsor to change, pause or stop any activity Peak reasonably believes is unsafe, unlawful or disruptive to Peak's players and events.
+7.6 **Running the space.** Sponsor provides its own equipment, supplies and staff; keeps its space, cart or truck and the area around it clean; removes its own waste; follows Peak's reasonable rules for vendors, deliveries and parking; and passes any inspection its business requires. Sponsor does not make permanent changes to Peak's building without Peak's written approval, pays for any damage it causes beyond normal wear, and leaves its space as it found it when the Agreement ends, removing its property under section 10.6.
 
-7.7 **Alcohol.** Sponsor does not sell, serve or give away alcohol at Peak. Alcohol at Peak is provided under a separate agreement.
+7.7 **Safety.** Peak may ask Sponsor to change, pause or stop any activity Peak reasonably believes is unsafe, unlawful or disruptive to Peak's players and events.
 
-7.8 **Sponsor's products and services.** Sponsor alone is responsible for the quality, safety, labeling, handling and sale of its products and services, and for its own customers, refunds and complaints.
+7.8 **Alcohol.** Sponsor does not sell, serve or give away alcohol at Peak. Alcohol at Peak is provided under a separate agreement.
+
+7.9 **Sponsor's products and services.** Sponsor alone is responsible for the quality, safety, labeling, handling and sale of its products and services, and for its own customers, refunds and complaints.
 
 ## 8. Exclusivity
 
@@ -100,33 +102,23 @@ This section applies only if the agreement page says Sponsor will sell products 
 
 8.5 **While a payment is overdue.** Exclusivity and the first offer under section 8.4 are benefits that Peak may pause under section 2.4. Anything Peak agrees with another business while they are paused stands.
 
-## 9. Right of first refusal
-
-This section applies only if the agreement page gives Sponsor a right of first refusal.
-
-9.1 **Answer.** If Peak sends Sponsor a written offer under this section, Sponsor has 15 days from receiving the offer to accept it in writing. If Sponsor accepts, the parties will sign an agreement on those terms within 15 days after that.
-
-9.2 **If Sponsor says no or does not answer.** Peak may go ahead with the other business on terms no better for that business than those offered to Sponsor, within 180 days. If Peak wants to offer better terms, or does not go ahead within that time, it will offer the opportunity to Sponsor again first.
-
-9.3 **What it does not cover.** The right does not cover one-day event vendors, anything Peak provides free to its members, or any right Peak granted to another business before this Agreement.
-
-## 10. No guaranteed results
+## 9. No guaranteed results
 
 Peak does not guarantee any number of visitors, impressions, leads, customers or sales. Peak's schedule, events and hours may change for operational, safety or business reasons.
 
-## 11. Ending the Agreement early
+## 10. Ending the Agreement early
 
-11.1 **Breach.** Either party may end the Agreement by written notice if the other materially breaches it and does not fix the breach within 30 days after written notice describing it.
+10.1 **Breach.** Either party may end the Agreement by written notice if the other materially breaches it and does not fix the breach within 30 days after written notice describing it.
 
-11.2 **Missed payment.** Peak may end the Agreement by written notice if an amount is still unpaid 30 days after Peak's notice under section 2.3.
+10.2 **Missed payment.** Peak may end the Agreement by written notice if an amount is still unpaid 30 days after Peak's notice under section 2.3.
 
-11.3 **Serious problems.** Either party may end the Agreement by written notice if the other permanently stops operating its business, becomes insolvent, or acts dishonestly toward it (for example, false information given under the Agreement). Peak may also end it by written notice if Sponsor's conduct at Peak seriously breaks Peak's safety rules or seriously harms Peak's reputation, and Sponsor does not fix it after notice where it can be fixed. A sale of Peak Pickleball or of Peak's business, or a change in who owns, controls, operates or manages it, does not end the Agreement, is not a breach or a serious problem under this section, and does not give Sponsor a right to end the Agreement; the Agreement stays in force (section 17). Nor does a temporary closure covered by section 15.
+10.3 **Serious problems.** Either party may end the Agreement by written notice if the other permanently stops operating its business, becomes insolvent, or acts dishonestly toward it (for example, false information given under the Agreement). Peak may also end it by written notice if Sponsor's conduct at Peak seriously breaks Peak's safety rules or seriously harms Peak's reputation, and Sponsor does not fix it after notice where it can be fixed. A sale of Peak Pickleball or of Peak's business, or a change in who owns, controls, operates or manages it, does not end the Agreement, is not a breach or a serious problem under this section, and does not give Sponsor a right to end the Agreement; the Agreement stays in force (section 16). Nor does a temporary closure covered by section 14.
 
-11.4 **After it ends.** Amounts due for the time before the end date are still due, and so is any amount under section 11.5. Benefits, memberships and the name and logo permissions end (section 5.4). Signs stay Peak's (section 3.5). Sponsor removes its own property from Peak under section 11.6.
+10.4 **After it ends.** Amounts due for the time before the end date are still due, and so is any amount under section 10.5. Benefits, memberships and the name and logo permissions end (section 5.4). Signs stay Peak's (section 3.5). Sponsor removes its own property from Peak under section 10.6.
 
-11.5 **If Sponsor ends early.** Sponsor commits to the full fee for the whole Term (section 2.1). Sponsor may end the Agreement early only under section 11.1 or 11.3. If Sponsor stops paying or pulls out before the Term ends, or Peak ends the Agreement under section 11.2, the fees for the rest of the Term become due right away, less anything Peak receives from re-selling the same sponsorship for that time.
+10.5 **If Sponsor ends early.** Sponsor commits to the full fee for the whole Term (section 2.1). Sponsor may end the Agreement early only under section 10.1 or 10.3. If Sponsor stops paying or pulls out before the Term ends, or Peak ends the Agreement under section 10.2, the fees for the rest of the Term become due right away, less anything Peak receives from re-selling the same sponsorship for that time.
 
-11.6 **Sponsor's property left at Peak.** This applies to anything Sponsor, or anyone on its behalf, brings into Peak, such as vending machines, carts, trucks, displays, furniture, equipment, stock and supplies ("Sponsor's property"). It does not apply to signs, which are Peak's (section 3.5).
+10.6 **Sponsor's property left at Peak.** This applies to anything Sponsor, or anyone on its behalf, brings into Peak, such as vending machines, carts, trucks, displays, furniture, equipment, stock and supplies ("Sponsor's property"). It does not apply to signs, which are Peak's (section 3.5).
 
 (a) **Removal.** When the Agreement ends for any reason, Peak sends Sponsor a written notice, by email and by mail to Sponsor's address on the agreement page, giving the removal deadline. Sponsor removes all of Sponsor's property within 14 days after that notice is sent, at its own cost and risk, at a time arranged with Peak during Peak's open hours, and repairs any damage the removal causes.
 
@@ -140,64 +132,64 @@ Peak does not guarantee any number of visitors, impressions, leads, customers or
 
 (f) **Property owned by others.** If any of Sponsor's property belongs to someone else (for example, a leasing company or a supplier), Sponsor is responsible for it under this section as if it were its own, and Peak may also contact that owner.
 
-## 12. Disputes
+## 11. Disputes
 
-12.1 The parties will first try to resolve any dispute by talking directly. If that does not work within 30 days, they will try good-faith mediation in El Paso County, Colorado, before going to court, unless urgent action is needed to protect people or property or to collect an overdue amount.
+11.1 The parties will first try to resolve any dispute by talking directly. If that does not work within 30 days, they will try good-faith mediation in El Paso County, Colorado, before going to court, unless urgent action is needed to protect people or property or to collect an overdue amount.
 
-12.2 **Attorneys' fees and collection costs.** If Peak has to collect an overdue amount or enforce the Agreement against Sponsor, Sponsor will pay Peak's reasonable attorneys' fees, collection costs and court costs, whether or not a lawsuit is filed. In any other dispute that goes to mediation or court, the party that wins may recover its reasonable attorneys' fees and costs from the other.
+11.2 **Attorneys' fees and collection costs.** If Peak has to collect an overdue amount or enforce the Agreement against Sponsor, Sponsor will pay Peak's reasonable attorneys' fees, collection costs and court costs, whether or not a lawsuit is filed. In any other dispute that goes to mediation or court, the party that wins may recover its reasonable attorneys' fees and costs from the other.
 
-## 13. Indemnity
+## 12. Indemnity
 
-13.1 **By Sponsor.** Sponsor will defend and indemnify Peak, its owners, officers, employees and contractors against third-party claims, and the resulting losses and reasonable attorneys' fees, arising from: Sponsor's breach of the Agreement; the negligence or willful misconduct of Sponsor or its staff; Sponsor's products, services or operations at Peak; or Sponsor's logo or materials infringing someone else's rights.
+12.1 **By Sponsor.** Sponsor will defend and indemnify Peak, its owners, officers, employees and contractors against third-party claims, and the resulting losses and reasonable attorneys' fees, arising from: Sponsor's breach of the Agreement; the negligence or willful misconduct of Sponsor or its staff; Sponsor's products, services or operations at Peak; or Sponsor's logo or materials infringing someone else's rights.
 
-13.2 **By Peak.** Peak will defend and indemnify Sponsor, its owners, officers and employees against third-party claims, and the resulting losses and reasonable attorneys' fees, arising from: Peak's breach of the Agreement; the negligence or willful misconduct of Peak or its staff; or Peak's ownership, maintenance or operation of the facility.
+12.2 **By Peak.** Peak will defend and indemnify Sponsor, its owners, officers and employees against third-party claims, and the resulting losses and reasonable attorneys' fees, arising from: Peak's breach of the Agreement; the negligence or willful misconduct of Peak or its staff; or Peak's ownership, maintenance or operation of the facility.
 
-## 14. Limits on liability
+## 13. Limits on liability
 
-14.1 Neither party is liable to the other for indirect, special or consequential damages, or for lost profits, arising from the Agreement.
+13.1 Neither party is liable to the other for indirect, special or consequential damages, or for lost profits, arising from the Agreement.
 
-14.2 Each party's total liability to the other under the Agreement is limited to the fees Sponsor paid in the 3 months before the event that led to the claim.
+13.2 Each party's total liability to the other under the Agreement is limited to the fees Sponsor paid in the 3 months before the event that led to the claim.
 
-14.3 These limits do not apply to unpaid fees, to the indemnities in section 13, to gross negligence or willful misconduct, or to anything the law does not allow to be limited.
+13.3 These limits do not apply to unpaid fees, to the indemnities in section 12, to gross negligence or willful misconduct, or to anything the law does not allow to be limited.
 
-## 15. Events outside our control
+## 14. Events outside our control
 
 Neither party is responsible for a failure or delay (other than paying money owed) caused by events beyond its reasonable control, such as severe weather, fire, flood, power or utility failure, pandemic, government orders, war or labour disputes. The affected party will tell the other within 10 days. If Peak has to close for more than 30 days in a row, Sponsor's fees pause for the rest of the closure, or the parties may agree to extend the Term instead.
 
-## 16. Independent businesses
+## 15. Independent businesses
 
 The parties are independent businesses. The Agreement does not create a partnership, joint venture, employment, franchise or agency relationship, and neither can bind the other. Each is responsible for its own staff, wages, taxes and benefits.
 
-## 17. Transfers
+## 16. Transfers
 
-17.1 **By Sponsor.** Sponsor may not transfer the Agreement without Peak's written consent, which Peak will not unreasonably withhold.
+16.1 **By Sponsor.** Sponsor may not transfer the Agreement without Peak's written consent, which Peak will not unreasonably withhold.
 
-17.2 **By Peak.** Peak may transfer the Agreement, without Sponsor's consent, to any business that takes over Peak Pickleball or its operation, including on a sale of the business, its assets or its ownership, a merger, a change of ownership or control, or a change of the company that manages or operates Peak Pickleball. The Agreement then carries on for the rest of the Term and binds both Sponsor and the new owner or operator, and Sponsor makes its payments to the new owner or operator once Peak or the new owner or operator tells Sponsor in writing. Once the new owner or operator has taken on Peak's obligations under the Agreement, ST4C Holdings LLC is released from them for the time after the transfer.
+16.2 **By Peak.** Peak may transfer the Agreement, without Sponsor's consent, to any business that takes over Peak Pickleball or its operation, including on a sale of the business, its assets or its ownership, a merger, a change of ownership or control, or a change of the company that manages or operates Peak Pickleball. The Agreement then carries on for the rest of the Term and binds both Sponsor and the new owner or operator, and Sponsor makes its payments to the new owner or operator once Peak or the new owner or operator tells Sponsor in writing. Once the new owner or operator has taken on Peak's obligations under the Agreement, ST4C Holdings LLC is released from them for the time after the transfer.
 
-17.3 **No right to end.** A sale, transfer or change under section 17.2 does not end the Agreement and does not give Sponsor a right to end it (section 11.3).
+16.3 **No right to end.** A sale, transfer or change under section 16.2 does not end the Agreement and does not give Sponsor a right to end it (section 10.3).
 
-## 18. Confidential information and member data
+## 17. Confidential information and member data
 
 Each party will keep confidential the other's non-public business information that it learns under the Agreement, such as pricing, sales figures and operations. The terms of a sponsor's own Agreement are confidential, except that Peak may say who its sponsors are. Sponsor receives no access to Peak's member lists or member contact details.
 
-## 19. Notices
+## 18. Notices
 
 Notices under the Agreement may be sent by email to the contact on the agreement page, or to a new address a party gives in writing. A notice of breach or of ending the Agreement should say so clearly in the subject line.
 
-## 20. Colorado law
+## 19. Colorado law
 
 The Agreement is governed by Colorado law. Any court case about it will be brought in the courts for El Paso County, Colorado, unless the law requires otherwise.
 
-## 21. The whole agreement
+## 20. The whole agreement
 
-21.1 The Agreement is the whole agreement on the sponsorship and replaces earlier discussions and proposals about it. Changes must be in writing and agreed by both parties; an email exchange between authorised people counts.
+20.1 The Agreement is the whole agreement on the sponsorship and replaces earlier discussions and proposals about it. Changes must be in writing and agreed by both parties; an email exchange between authorised people counts.
 
-21.2 If any part of the Agreement is found unenforceable, the rest still applies.
+20.2 If any part of the Agreement is found unenforceable, the rest still applies.
 
-21.3 Each person signing confirms they are authorised to sign for their business.
+20.3 Each person signing confirms they are authorised to sign for their business.
 
-21.4 Electronic signatures and signed copies sent electronically are as valid as originals, as Colorado's Uniform Electronic Transactions Act allows.
+20.4 Electronic signatures and signed copies sent electronically are as valid as originals, as Colorado's Uniform Electronic Transactions Act allows.
 
-21.5 Sections that by their nature should continue after the Agreement ends (including payments due, sections 3.5, 5.4, 11.6, 12, 13, 14, 17, 18 and 20) continue.
+20.5 Sections that by their nature should continue after the Agreement ends (including payments due, sections 3.5, 5.4, 10.6, 11, 12, 13, 16, 17 and 19) continue.
 
-21.6 If a party does not enforce a part of the Agreement on one occasion, it keeps the right to enforce it later.
+20.6 If a party does not enforce a part of the Agreement on one occasion, it keeps the right to enforce it later.

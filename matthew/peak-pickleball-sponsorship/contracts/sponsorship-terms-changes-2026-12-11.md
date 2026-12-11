@@ -6,7 +6,9 @@
 - Proposed agreement page: `contracts/sponsorship-agreement-DESK-TEMPLATE-proposed-2026-12-11.txt` (a copy; the live template is unchanged)
 - Comparison with Scott's TOR contract: `contracts/scott-TOR-vs-our-terms-comparison-2026-12-11.md`
 
-> **This is a business draft, not legal advice.** I am not a lawyer. A Colorado attorney should review it before Peak uses it, especially the new 11.6 (property left behind), 8.4 (event first offer) and 17 (transfers). Brandon handles Peak's attorney.
+> **Updated 11 Dec after Matthew's decisions:** the insurance clause stays (7.3, as in the 10 December version), and the whole of section 9 (right of first refusal for concessions) is removed, so old sections 10 to 21 are now 9 to 20. The event first offer stays in the exclusivity section (8.4). Section numbers below are the new ones unless marked "old".
+
+> **This is a business draft, not legal advice.** I am not a lawyer. A Colorado attorney should review it before Peak uses it, especially the new 10.6 (property left behind), 8.4 (event first offer) and 16 (transfers). Brandon handles Peak's attorney.
 
 ## (a) Every change
 
@@ -88,25 +90,11 @@ New wording:
 
 Effect: neither side may keep handing out printed material with the other's logo after the end. That applies to Peak's printed material too.
 
-### 6. Old 7.3 (insurance) removed
+### 6. Insurance (7.3): kept (decided by Matthew, 11 Dec)
 
-**Old 7.3 → removed. Old 7.4 to 7.9 become 7.3 to 7.8.**
+Scott's list removed old 7.3. Matthew decided on 11 December to **keep it**. Sections 7.3 (Insurance), 7.4 (Documents) and 7.5 (If something lapses) read exactly as in the 10 December version, insurance mentions included, and section 7 keeps its 10 December numbering (7.1 to 7.9). The only other change in section 7 is that 7.6 (Running the space) now points to the property clause, 10.6.
 
-Cross-references fixed:
-- New 7.3 (Documents) no longer asks for a certificate of insurance or an additional-insured endorsement.
-- New 7.4 (If something lapses) no longer mentions insurance.
-
-New wording:
-
-> 7.3 **Documents.** Before it starts operating, Sponsor gives Peak copies of the licenses, permits and approvals under 7.2. Sponsor sends updated copies whenever one is renewed or replaced, and for each new person who needs a professional license.
-
-> 7.4 **If something lapses.** If a required license, permit or approval lapses, or a health or safety authority orders it, Sponsor stops operating at Peak until it is fixed and copies are provided. The fee is still due for that time.
-
-**Flag, because this removes protection rather than adding it.**
-- Without 7.3, a coffee cart, massage provider or food seller at Peak has no duty to carry insurance or to name Peak as additional insured.
-- Sponsor's indemnity (13.1) is then only as good as the sponsor's own bank account.
-- Scott's own TOR contract still requires professional and general liability insurance (TOR §15 and §18).
-- Recommendation: keep it off the general Terms if Scott wants, but put an insurance line on the agreement page for any sponsor that operates at Peak (food, drink, massage, a cart or truck).
+Why it protects Peak: a coffee cart, massage provider or food seller must carry insurance and name Peak as additional insured, so Peak is not relying only on the sponsor's own money behind its indemnity (12.1). Scott's TOR contract requires insurance too (TOR §15 and §18).
 
 ### 7. 8.2 rewritten: exclusivity by primary business, events carved out with a first offer
 
@@ -138,58 +126,44 @@ New wording:
 
 > 8.5 **While a payment is overdue.** Exclusivity and the first offer under section 8.4 are benefits that Peak may pause under section 2.4. Anything Peak agrees with another business while they are paused stands.
 
-### 8. Old 9.1 removed; section 9 renumbered
+### 8. Section 9 (right of first refusal for concessions): removed entirely (decided by Matthew, 11 Dec)
 
-**Old 9.1 → removed. Old 9.2, 9.3, 9.4 become 9.1, 9.2, 9.3.**
+Scott's list removed old 9.1 (the offer). Without it, section 9 had no trigger: Peak never had to make an offer, which left a procedure that could mislead a sponsor told it had "a right of first refusal". Matthew decided on 11 December to **remove the whole of section 9**.
 
-New 9.1 now starts "If Peak sends Sponsor a written offer under this section …", because "the offer" no longer has anything to point back to.
+- Old sections 10 to 21 become 9 to 20, and every cross-reference was updated and checked by script (change 12).
+- The event first offer is separate and stays in the exclusivity section (8.4).
+- Agreements already signed on the 10 December version keep their section 9. This draft does not affect them.
+- New agreement pages should no longer offer a concession right of first refusal. The proposed agreement-page copy never mentioned one, so it needs no change for this.
 
-New wording:
+Why it protects Peak: no promise to offer permanent concessions to a sponsor first, and no 180-day "no better terms" limit on Peak's concession deals.
 
-> 9.1 **Answer.** If Peak sends Sponsor a written offer under this section, Sponsor has 15 days from receiving the offer to accept it in writing. If Sponsor accepts, the parties will sign an agreement on those terms within 15 days after that.
+### 9. Old 11.3 → new 10.3: a sale of Peak does not end the Agreement
 
-(9.2 and 9.3 are unchanged apart from their numbers.)
-
-**Flag for Matthew: section 9 no longer does much.**
-- Old 9.1 was the promise itself: *before* Peak lets another business run a permanent concession in the category, Peak must offer it to Sponsor first.
-- Without it, Peak never has to make an offer. 9.1 to 9.3 only apply if Peak chooses to send one.
-- What is left is a procedure with no trigger. It is not meaningless, because once Peak does offer, the 15-day answer window and the "no better terms for 180 days" rule bind Peak. But a sponsor who was "given a right of first refusal" on its agreement page would reasonably think it got more than that. That gap is a dispute waiting to happen.
-
-My recommendation (not applied; the draft does what was asked):
-- **(A) Remove section 9 entirely** and stop offering concession first refusal on agreement pages. The new 8.4 already gives the first offer that matters for events. This is the cleanest option.
-- **(B) Keep a minimal trigger sentence**, e.g. "If the agreement page gives Sponsor a right of first refusal for a permanent concession in a named category, Peak offers that concession to Sponsor before another business."
-
-Check first: any signed agreement whose special terms grant a first refusal (for example the coffee/concession sponsors) stays on the 10 December version, so this draft does not affect them.
-
-### 9. 11.3: a sale of Peak does not end the Agreement
-
-**11.3 → 11.3.**
+**Old 11.3 → 10.3.**
 
 What changed:
 - Added that a sale of Peak, or a change of ownership, control, operator or manager, does not end the Agreement and is not a breach or a "serious problem".
-- "Stops operating" is now "**permanently** stops operating its business". A changeover, or a temporary closure (section 15), cannot be used as an exit.
+- "Stops operating" is now "**permanently** stops operating its business". A changeover, or a temporary closure (section 14), cannot be used as an exit.
 
 Why it protects Peak: when Peak is sold, a sponsor cannot claim "Peak stopped operating" or "this isn't who I signed with" to walk away from the remaining fees.
 
 New wording (the added and changed parts are in the full sentence below):
 
-> 11.3 **Serious problems.** Either party may end the Agreement by written notice if the other permanently stops operating its business, becomes insolvent, or acts dishonestly toward it (for example, false information given under the Agreement). Peak may also end it by written notice if Sponsor's conduct at Peak seriously breaks Peak's safety rules or seriously harms Peak's reputation, and Sponsor does not fix it after notice where it can be fixed. A sale of Peak Pickleball or of Peak's business, or a change in who owns, controls, operates or manages it, does not end the Agreement, is not a breach or a serious problem under this section, and does not give Sponsor a right to end the Agreement; the Agreement stays in force (section 17). Nor does a temporary closure covered by section 15.
+> 10.3 **Serious problems.** Either party may end the Agreement by written notice if the other permanently stops operating its business, becomes insolvent, or acts dishonestly toward it (for example, false information given under the Agreement). Peak may also end it by written notice if Sponsor's conduct at Peak seriously breaks Peak's safety rules or seriously harms Peak's reputation, and Sponsor does not fix it after notice where it can be fixed. A sale of Peak Pickleball or of Peak's business, or a change in who owns, controls, operates or manages it, does not end the Agreement, is not a breach or a serious problem under this section, and does not give Sponsor a right to end the Agreement; the Agreement stays in force (section 16). Nor does a temporary closure covered by section 14.
 
-### 10. 11.4 updated and new 11.6: property left behind
+### 10. Old 11.4 → new 10.4 updated, and new 10.6: property left behind
 
-**11.4 → 11.4 (rewritten). New 11.6 added. 11.5 keeps its number.**
+**Old 11.4 → 10.4 (rewritten). New 10.6 added. Old 11.5 → 10.5.**
 
-The full clause went into a new 11.6, with 11.4 pointing to it. I did it that way because:
-- 11.4 is a one-paragraph summary, and a six-part clause would bury it.
-- Keeping old 11.5 as 11.5 means 2.4, 11.4 and 21.5 keep pointing at the right place without renumbering.
+The full clause went into a new 10.6, with 10.4 pointing to it, because 10.4 is a one-paragraph summary and a six-part clause would bury it.
 
-The old "removes its equipment, cart or truck within 7 days" line is replaced by the new 14-day window. 7.5 now points to 11.6 as well.
+The old "removes its equipment, cart or truck within 7 days" line is replaced by the new 14-day window. 7.6 now points to 10.6 as well.
 
 New wording:
 
-> 11.4 **After it ends.** Amounts due for the time before the end date are still due, and so is any amount under section 11.5. Benefits, memberships and the name and logo permissions end (section 5.4). Signs stay Peak's (section 3.5). Sponsor removes its own property from Peak under section 11.6.
+> 10.4 **After it ends.** Amounts due for the time before the end date are still due, and so is any amount under section 10.5. Benefits, memberships and the name and logo permissions end (section 5.4). Signs stay Peak's (section 3.5). Sponsor removes its own property from Peak under section 10.6.
 
-> 11.6 **Sponsor's property left at Peak.** This applies to anything Sponsor, or anyone on its behalf, brings into Peak, such as vending machines, carts, trucks, displays, furniture, equipment, stock and supplies ("Sponsor's property"). It does not apply to signs, which are Peak's (section 3.5).
+> 10.6 **Sponsor's property left at Peak.** This applies to anything Sponsor, or anyone on its behalf, brings into Peak, such as vending machines, carts, trucks, displays, furniture, equipment, stock and supplies ("Sponsor's property"). It does not apply to signs, which are Peak's (section 3.5).
 >
 > (a) **Removal.** When the Agreement ends for any reason, Peak sends Sponsor a written notice, by email and by mail to Sponsor's address on the agreement page, giving the removal deadline. Sponsor removes all of Sponsor's property within 14 days after that notice is sent, at its own cost and risk, at a time arranged with Peak during Peak's open hours, and repairs any damage the removal causes.
 >
@@ -221,43 +195,47 @@ Why it protects Peak:
 - Sponsor's advance written consent to disposal. That consent is the key defence to a conversion claim (see the research).
 - Sale money is applied to what Sponsor owes Peak, but any surplus goes back to the sponsor. Keeping a surplus is the kind of thing that turns a disposal into a conversion claim.
 - Peak's liability while it holds the property is limited to gross negligence or willful misconduct.
-- One thing deliberately **not** included: a right for Peak to refuse to release the property until fees are paid. Colorado treats refusing to let an owner remove its goods as conversion (Deeb v. Canniff, cited in the research), so the fees are invoiced and collected like any other amount (12.2).
+- One thing deliberately **not** included: a right for Peak to refuse to release the property until fees are paid. Colorado treats refusing to let an owner remove its goods as conversion (Deeb v. Canniff, cited in the research), so the fees are invoiced and collected like any other amount (11.2).
 
-### 11. Section 17: Peak may transfer the Agreement on a sale or change of control
+### 11. Old section 17 → new section 16: Peak may transfer the Agreement on a sale or change of control
 
-**17 → 17.1, 17.2, 17.3.**
+**Old 17 → 16.1, 16.2, 16.3.**
 
 What changed:
 - Peak may transfer the Agreement without Sponsor's consent on a sale of the business, its assets or its ownership, a merger, a change of ownership or control, or a change of the manager or operator.
 - The Agreement carries on and binds both Sponsor and the new owner or operator. Payments go to the new owner once Sponsor is told in writing.
 - Sponsor's own transfer still needs Peak's written consent. The current text says "which Peak will not unreasonably withhold", so I kept that.
 - **Added for Peak's protection:** once the new owner or operator takes on Peak's obligations, ST4C Holdings LLC is released for the time after the transfer. Otherwise the selling company stays on the hook for the buyer's performance. Flag for the attorney.
-- 21.5 now lists 17 among the sections that continue, so the release survives.
+- 20.5 now lists 16 among the sections that continue, so the release survives.
 
 New wording:
 
-> 17.1 **By Sponsor.** Sponsor may not transfer the Agreement without Peak's written consent, which Peak will not unreasonably withhold.
+> 16.1 **By Sponsor.** Sponsor may not transfer the Agreement without Peak's written consent, which Peak will not unreasonably withhold.
 
-> 17.2 **By Peak.** Peak may transfer the Agreement, without Sponsor's consent, to any business that takes over Peak Pickleball or its operation, including on a sale of the business, its assets or its ownership, a merger, a change of ownership or control, or a change of the company that manages or operates Peak Pickleball. The Agreement then carries on for the rest of the Term and binds both Sponsor and the new owner or operator, and Sponsor makes its payments to the new owner or operator once Peak or the new owner or operator tells Sponsor in writing. Once the new owner or operator has taken on Peak's obligations under the Agreement, ST4C Holdings LLC is released from them for the time after the transfer.
+> 16.2 **By Peak.** Peak may transfer the Agreement, without Sponsor's consent, to any business that takes over Peak Pickleball or its operation, including on a sale of the business, its assets or its ownership, a merger, a change of ownership or control, or a change of the company that manages or operates Peak Pickleball. The Agreement then carries on for the rest of the Term and binds both Sponsor and the new owner or operator, and Sponsor makes its payments to the new owner or operator once Peak or the new owner or operator tells Sponsor in writing. Once the new owner or operator has taken on Peak's obligations under the Agreement, ST4C Holdings LLC is released from them for the time after the transfer.
 
-> 17.3 **No right to end.** A sale, transfer or change under section 17.2 does not end the Agreement and does not give Sponsor a right to end it (section 11.3).
+> 16.3 **No right to end.** A sale, transfer or change under section 16.2 does not end the Agreement and does not give Sponsor a right to end it (section 10.3).
 
 ### 12. Renumbering, cross-references and header
 
 - **Header:** "Version dated 11 December 2026, for agreements signed after this version is adopted". The amended-sections line lists every change. A bold DRAFT line sits at the top; remove it when the version is adopted.
-- **Every cross-reference was checked by script against the new numbering.** All of them point to a section that exists. Changed references:
+- **Every cross-reference was checked by script against the new numbering.** All of them point to a section that exists. References after the change:
   - 2.2 → "section 3.3" (sign payments)
+  - 2.4 → "section 10.2" (was 11.2), "section 11.2" (was 12.2)
   - 2.6 → "section 3.3"
   - 3.2 → "section 5.1" (sign standards)
   - 3.5 → "sections 3.2 to 3.4", "section 5.3"
-  - 7.3 → "under 7.2" only (the "under 7.3" insurance reference is gone)
-  - 7.5 → "section 11.6"
+  - 7.4 → "under 7.2", "under 7.3" (as on 10 December)
+  - 7.6 → "section 10.6"
   - 8.3 and 8.5 → "section 8.4", "section 2.4"
-  - 11.3 → "section 17", "section 15"
-  - 11.4 → "section 3.5" (was 3.4), "section 11.6"
-  - 17.3 → "section 11.3"
-  - 21.5 → "sections 3.5, 5.4, 11.6, 12, 13, 14, 17, 18 and 20" (was 3.4, 5.4, 12, 13, 14, 18, 20)
-  - Unchanged and still correct: 2.4 (11.2, 12.2), 11.2 (2.3), 11.5 (2.1, 11.1, 11.3, 11.2), 14.3 (13)
+  - 10.2 → "section 2.3"
+  - 10.3 → "section 16" (transfers), "section 14" (events outside our control)
+  - 10.4 → "section 10.5", "section 5.4", "section 3.5" (was 3.4), "section 10.6"
+  - 10.5 → "section 2.1", "section 10.1 or 10.3", "section 10.2"
+  - 13.3 → "section 12" (indemnity, was 13)
+  - 16.3 → "section 16.2", "section 10.3"
+  - 20.5 → "sections 3.5, 5.4, 10.6, 11, 12, 13, 16, 17 and 19" (was 3.4, 5.4, 12, 13, 14, 18 and 20)
+  - The script found 38 references, all pointing to a section that exists.
 - **Agreement page template:**
   - It cites only its own "section 7", which is the agreement page's own section, not a Terms section, so no section citation breaks.
   - But **its Signs paragraph conflicts with the new rules**: it says invoice after ordering, with no deposit, no approval and no ownership. Under 1.1 the agreement page wins over the Terms, so this must change before the new Terms are used.
@@ -295,51 +273,46 @@ Proposed template changes (in `sponsorship-agreement-DESK-TEMPLATE-proposed-2026
 | 5.1 to 5.3 | same | unchanged |
 | 5.4 | 5.4 | printed-material sentence removed |
 | 6 | 6 | unchanged |
-| 7.1, 7.2 | 7.1, 7.2 | unchanged |
-| 7.3 Insurance | removed | |
-| 7.4 Documents | 7.3 | insurance references removed |
-| 7.5 If something lapses | 7.4 | "insurance" removed |
-| 7.6 Running the space | 7.5 | points to 11.6 |
-| 7.7 Safety | 7.6 | renumbered |
-| 7.8 Alcohol | 7.7 | renumbered |
-| 7.9 Products and services | 7.8 | renumbered |
+| 7.1 to 7.5, 7.7 to 7.9 | same | unchanged (insurance kept) |
+| 7.6 Running the space | 7.6 | points to 10.6 |
 | 8.1 | 8.1 | unchanged |
 | 8.2 | 8.2, 8.3, 8.4, 8.5 | rewritten and expanded |
-| 9.1 The offer | removed | |
-| 9.2 Answer | 9.1 | first words changed |
-| 9.3 | 9.2 | renumbered |
-| 9.4 | 9.3 | renumbered |
-| 10 | 10 | unchanged |
-| 11.1, 11.2 | 11.1, 11.2 | unchanged |
-| 11.3 | 11.3 | sale of Peak added; "permanently" |
-| 11.4 | 11.4 | rewritten |
-| 11.5 | 11.5 | unchanged |
-| — | 11.6 Sponsor's property left at Peak | new |
-| 12 to 16 | 12 to 16 | unchanged |
-| 17 | 17.1, 17.2, 17.3 | rewritten |
-| 18 to 20 | 18 to 20 | unchanged |
-| 21.1 to 21.4, 21.6 | same | unchanged |
-| 21.5 | 21.5 | survival list updated |
+| 9 Right of first refusal (9.1 to 9.4) | removed | whole section |
+| 10 No guaranteed results | 9 | renumbered |
+| 11.1, 11.2 | 10.1, 10.2 | renumbered |
+| 11.3 | 10.3 | sale of Peak added; "permanently" |
+| 11.4 | 10.4 | rewritten |
+| 11.5 | 10.5 | renumbered |
+| — | 10.6 Sponsor's property left at Peak | new |
+| 12 Disputes (12.1, 12.2) | 11 (11.1, 11.2) | renumbered |
+| 13 Indemnity (13.1, 13.2) | 12 (12.1, 12.2) | renumbered |
+| 14 Limits on liability (14.1 to 14.3) | 13 (13.1 to 13.3) | renumbered; 13.3 points to 12 |
+| 15 Events outside our control | 14 | renumbered |
+| 16 Independent businesses | 15 | renumbered |
+| 17 Transfers | 16.1, 16.2, 16.3 | rewritten |
+| 18 Confidential information | 17 | renumbered |
+| 19 Notices | 18 | renumbered |
+| 20 Colorado law | 19 | renumbered |
+| 21.1 to 21.4, 21.6 | 20.1 to 20.4, 20.6 | renumbered |
+| 21.5 | 20.5 | survival list updated |
 
 ## (c) Questions for Scott and Brandon
 
-1. **Storage fee (11.6(b)): what figure?** See the law section. No statute sets a maximum. The fee must be a reasonable estimate of Peak's real cost, or a court can strike it as a penalty.
-   - My suggestion is **$20 to $50 per day** for all of a sponsor's property together. This is a business judgment, not a sourced figure.
-   - Pick one Scott can back up in writing: the floor space it takes, staff time to move it, or the day rate of a local storage unit plus moving.
-   - Write that basis down now and keep it with the contract file.
-2. **Pickup window (11.6(a)): is 14 days right?** The old Terms said 7 days for carts and trucks. 14 days is a middle ground. 30 days would match the closest Colorado statutes (see the law section) and is the safest. It would delay the fee, but not the disposal date, which is already day 30 at the earliest.
-3. **Disposal timing (11.6(c)): earliest day 30. Comfortable, or more cautious?** The residential and lien statute that Peak is *not* bound by (38-20-116) uses 30 days plus 15 days' notice, which is about 45 days. A 45-day version is a one-word change.
-4. **Event first offer (8.4): are 7 days, and 2 business days for events under 21 days away, workable?** TOR gives 7 business days. Should it cover only tournaments and leagues (as TOR does), or events too (as the draft does)?
-5. **Event first offer (8.4): keep the "not better overall" rule?** TOR has no such limit. Without it, the first offer is easy to sidestep. With it, Peak must re-offer before discounting.
-6. **Section 9: remove it entirely (recommended), or keep a one-line trigger?** (See change 8.)
-7. **Insurance (old 7.3): removed from the Terms.** Put it on the agreement page for operating sponsors (food, drink, massage, carts)? Scott's TOR contract still requires it.
-8. **Sign cost overruns (3.3):** if the vendor's final bill is higher than the quote, Sponsor pays the actual cost. Does Scott want a cap, e.g. Peak tells Sponsor first if it will be more than 10% over?
-9. **Sign balance trigger:** the draft invoices the balance after **installation**, as asked. TOR §5 invoices it when the sign **arrives from the vendor**, which is a little earlier and better for cash. Which should be standard?
-10. **Release of ST4C on a sale (17.2):** fine to keep? The attorney should confirm.
-11. **Late fee:** TOR has one ($50 or 1.5% a month, whichever is greater). Our Terms have none. Add one? Colorado limits on late fees were not researched for this draft; the attorney should set the figure.
-12. **Court sponsors (old 4.4 removed):** if a court sponsor ever asks for court priority, add one line to its agreement page saying a court sponsorship gives no exclusive use, priority or control.
+Also as a one-page sheet: `contracts/questions-for-scott-2026-12-11.md` and `.pdf`.
 
-## (d) Colorado law research for 11.6 (property left behind)
+**Decided by Matthew, 11 Dec (no longer open):** insurance stays in the Terms (7.3); section 9 (right of first refusal for concessions) is removed entirely.
+
+1. **Storage fee (10.6(b)): what figure?** No statute sets a maximum. The fee must be a reasonable estimate of Peak's real cost, or a court can strike it as a penalty. My suggestion is **$20 to $50 per day** for all of a sponsor's property together. This is a business judgment, not a sourced figure. Write the basis down (floor space, staff time, a storage unit's day rate plus moving) and keep it with the contract file.
+2. **Pickup window (10.6(a)): 14 days or 30?** The old Terms said 7 days. 30 days would match the closest Colorado statutes and is the safest; it delays the fee but not the earliest disposal date (day 30).
+3. **Disposal timing (10.6(c)): earliest day 30, or about day 45?** The statute Peak is not bound by (38-20-116) works out at about 45 days.
+4. **Event first offer (8.4): are 7 days, and 2 business days for events under 21 days away, workable?** Should it cover events too, or only tournaments and leagues (as TOR does)? Keep the rule that Peak can't sell to another business on better terms without re-offering? TOR has no such limit.
+5. **Sign costs (3.3):** a cap on overruns (e.g. Peak tells Sponsor first if it will be more than 10% over the quote)? Balance due on installation (draft) or on delivery from the vendor (TOR §5, earlier cash)?
+6. **Release of ST4C on a sale (16.2):** keep it? The attorney should confirm.
+7. **Late fee:** TOR has one ($50 or 1.5% a month, whichever is greater). Our Terms have none. Add one? The attorney should set the figure.
+8. **Court sponsors (old 4.4 removed):** if a court sponsor ever asks for court priority, add one line to its agreement page.
+9. **TOR fixes:** the entity name (ST4C Holdings LLC d/b/a Peak Pickleball), the monthly schedule vs the desk's 28 days, sign ownership, and bringing in our Terms (see the comparison).
+
+## (d) Colorado law research for 10.6 (property left behind)
 
 **The question:** how long must Peak give a business to collect its property, and how soon can Peak charge the maximum?
 
@@ -398,7 +371,7 @@ Proposed template changes (in `sponsorship-agreement-DESK-TEMPLATE-proposed-2026
 - The holdings of Carder, Inc. v. Cash (Colo. App. 2003), Martinez v. Steinbaum (Colo. 1981) and Perino v. Jarvis (Colo. 1957). They are known only from secondary summaries; the opinions were not read.
 - Colorado law on the duty of care of an involuntary bailee, meaning someone holding goods they did not ask to hold. No primary source was found.
 - Whether a court would treat Peak as a "warehouse" for a sponsor's equipment. My reading is no; there is no case on point.
-- Colorado limits on late fees (relevant to question 11). Not researched.
+- Colorado limits on late fees (relevant to question 7). Not researched.
 - The $20 to $50 per day storage-fee range is a business judgment, not a sourced figure.
 
 ## (e) Not legal advice
