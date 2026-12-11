@@ -29,6 +29,8 @@
    unlock it"): a ticket may also name Tyler, Cammie or Scott Wilson (RV_TEAM, exact account names, nobody else), and only while Matthew's
    switch is on: reviews-team.json in the data folder, {"on": true}, written by the desk from his own login (More › Settings). Missing or
    off: only Matthew's tickets count, as before. posts.jsonl records who posted. The nightly alert still goes to Matthew only.
+   10 Dec .9 (Matthew: "Open the 1-3 stars for cammie and tyler on the peak homepage."): the team is Tyler and Cammie only (Scott Wilson out),
+   and a ticket in their name posts only to a 1-3 star review (here, and on Google when it is asked again just before posting).
 
    Tests: GBP_REVIEWS_DATA (the data folder), GBP_API_MOCK (http://127.0.0.1:... stands in for Google, token "mock"), GBP_REVIEWS_JV_TOOL
    (stands in for jvdesk.php), GBP_REVIEWS_TEST_OWNER (one more name a ticket may carry, honoured only with GBP_API_MOCK), ANTHROPIC_MOCK. */
@@ -41,7 +43,7 @@ foreach (['store', 'auth', 'google', 'claude'] as $f) require __DIR__ . '/lib/' 
 const RV_ACCOUNT = 'accounts/107280456793948659363';
 const RV_LOCATION = '17233438753133451747';   /* Peak Pickleball */
 const RV_OWNER = 'Matthew Sharpe';            /* the person whose tap posts */
-const RV_TEAM = ['Tyler', 'Cammie', 'Scott Wilson'];   /* 10 Dec: Peak's team, only while reviews-team.json says on (Matthew's switch) */
+const RV_TEAM = ['Tyler', 'Cammie'];   /* 10 Dec: Peak's team, only while reviews-team.json says on (Matthew's switch); .9: 1-3 stars only */
 const RV_JV_MAIN = 'h202611181123486ccb';     /* Matthew's main J.A.R.V.I.S. thread */
 /* Peak's public front desk, as Peak's own website gives it (research.md, checked 19 Oct 2026): the phone and info@ */
 const RV_CONTACT = 'the front desk at (719) 377-4725 or info@peakpickleball.us';
@@ -292,6 +294,9 @@ function rvPost(string $hid, string $ticket, string $text, int $only = 0): array
     $x = rvRead()['items'][$hid] ?? null;
     if (!$x || !in_array($x['state'] ?? '', ['waiting', 'skipped'], true)) { rvLog(['at' => time(), 'by' => $by, 'hid' => $hid, 'stars' => (int) ($x['stars'] ?? 0), 'first' => (string) ($x['first'] ?? ''), 'text' => $text, 'ok' => false, 'why' => 'gone', 'error' => 'not waiting (already posted or removed)']); return ['ok' => false, 'why' => 'gone', 'error' => 'That review isn’t waiting for a reply any more.']; }
     $row = ['at' => time(), 'by' => $by, 'hid' => $hid, 'stars' => (int) $x['stars'], 'first' => (string) $x['first'], 'text' => $text] + ($only ? ['batch' => true] : []);
+    $team = $by !== RV_OWNER && in_array($by, RV_TEAM, true);   /* 10 Dec .9: the team's tickets post to 1-3 star reviews only */
+    $teamNo = fn(int $n) => ['ok' => false, 'why' => 'ticket', 'error' => 'Tyler and Cammie reply to 1–3 star reviews; this one has ' . $n . ($n === 1 ? ' star' : ' stars') . ', so nothing was posted.'];
+    if ($team && ($only || (int) $x['stars'] < 1 || (int) $x['stars'] > 3)) { rvLog($row + ['ok' => false, 'why' => 'ticket', 'error' => 'team: 1-3 stars only']); return $teamNo((int) $x['stars']); }
     $starsNo = fn(int $n) => ['ok' => false, 'why' => 'stars', 'error' => 'That review has ' . $n . ($n === 1 ? ' star' : ' stars') . ' now, so it isn’t part of the 5-star batch. Nothing was posted; reply to it on its own.'];
     if ($only && (int) $x['stars'] !== $only) { rvLog($row + ['ok' => false, 'why' => 'stars', 'error' => 'not ' . $only . ' stars']); return $starsNo((int) $x['stars']); }
     $T = rvToken();
@@ -301,6 +306,7 @@ function rvPost(string $hid, string $ticket, string $text, int $only = 0): array
     $g = rvApi('GET', $url, null, $T['tok']);
     if ($g['_status'] === 404) { rvLog($row + ['ok' => false, 'why' => 'gone', 'error' => 'review not found']); rvEdit(function (&$S) use ($hid) { unset($S['items'][$hid]); }); return ['ok' => false, 'why' => 'gone', 'error' => 'Google no longer has that review (removed by the reviewer?).']; }
     if ($g['_status'] === 200 && !empty($g['reviewReply'])) { rvLog($row + ['ok' => false, 'why' => 'replied', 'error' => 'already replied on Google']); rvEdit(function (&$S) use ($hid) { $o = $S['items'][$hid]; $S['items'][$hid] = array_intersect_key($o, array_flip(['hid', 'stars', 'date', 'updated'])) + ['state' => 'replied']; }); return ['ok' => false, 'why' => 'replied', 'error' => 'Someone already replied to this review on Google, so nothing was posted.']; }
+    if ($team && $g['_status'] === 200 && (($gs = RV_STARS[$g['starRating'] ?? ''] ?? 0) < 1 || $gs > 3)) { rvLog($row + ['ok' => false, 'why' => 'ticket', 'error' => 'team: Google shows ' . $gs . ' stars']); return $teamNo($gs); }
     if ($only && $g['_status'] === 200 && (RV_STARS[$g['starRating'] ?? ''] ?? 0) !== $only) { $n = RV_STARS[$g['starRating'] ?? ''] ?? 0; rvLog($row + ['ok' => false, 'why' => 'stars', 'error' => 'Google shows ' . $n . ' stars']); return $starsNo($n); }
     if ($g['_status'] !== 200 && rvIsPerm($g)) { rvLog($row + ['ok' => false, 'why' => 'permission', 'status' => $g['_status']]); return rvPermFail('Google refused to read the review (' . $g['_status'] . ').'); }
     $r = rvApi('PUT', $url . '/reply', ['comment' => $text], $T['tok']);

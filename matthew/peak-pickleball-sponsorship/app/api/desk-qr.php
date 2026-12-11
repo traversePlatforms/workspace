@@ -222,7 +222,10 @@ function homeTiles(string $me, string $role): array {
     if (function_exists('dsMay') && dsMay($me) && ($role !== APPS_ROLE || dsTeamMember($me))) $t[] = ['k' => 'design', 'href' => '../design/'] + (dsOwner($me) ? [] : ['team' => true]);   /* 10 Dec .7: Cammie (apps) only while Matthew's switch is on */
     /* 9 Dec 2026 (Matthew: Peak's Google review replies, he approves each): Review replies, his own login (Claude Check looks); its count is
        the drafts waiting (counts.json from the server tool, numbers only) */
-    if (function_exists('rvMay') && rvMay($me)) { $x = ['k' => 'reviews']; $c = rvCountsHome(); if ($c !== null) $x['n'] = $c; $t[] = $x; }
+    /* 10 Dec .9 (Matthew: "Open the 1-3 stars for cammie and tyler on the peak homepage."): Tyler and Cammie's tile (while his switch is on)
+       counts the 1-3 star reviews waiting, the only ones they work */
+    if (function_exists('rvMay') && rvMay($me)) { $x = ['k' => 'reviews']; $c = rvCountsHome(); $lo = rvLowOnly($me); if ($lo) $x['team'] = true;
+        if ($c !== null) $x['n'] = $lo ? ['waiting' => $c['low'], 'low' => $c['low'], 'perm' => $c['perm']] : $c; $t[] = $x; }
     /* 5 Dec facelift: each tile's live counts (homeCounts); a tile whose count can't be had gets none */
     $n = homeCounts($me, $role); foreach ($t as &$x) if (($n[$x['k']] ?? null) !== null) $x['n'] = $n[$x['k']]; unset($x);
     return $t;

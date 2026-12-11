@@ -169,6 +169,7 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
     if (t.k === 'site') return ['The new site mock, yours to review'];
     if (t.k === 'reviews') {   /* 9 Dec: Matthew only (Claude Check looks): drafts waiting for his OK, the 1-3 star ones called out */
       if (n && n.perm) return ['Google needs one more permission', true];
+      if (t.team) return n && n.waiting ? [num(n.waiting) + (n.waiting === 1 ? ' review at 1–3 stars waits' : ' reviews at 1–3 stars wait') + ' for a reply', true] : n && n.waiting === 0 ? ['All caught up'] : ['Reply to 1–3 star Google reviews'];   /* 10 Dec .9: Tyler and Cammie, 1-3 stars only */
       if (n && n.waiting != null) return n.waiting ? [num(n.waiting) + (n.waiting === 1 ? ' reply to approve' : ' replies to approve') + (n.low ? ', ' + num(n.low) + ' at 1–3 stars' : ''), n.low > 0] : ['All caught up'];
       return ['Approve Google review replies'];
     }

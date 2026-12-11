@@ -979,7 +979,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-10.8';   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
+  var BUILD = '2026-12-10.9';   /* 10 Dec .9: Review replies daily limit (75), newest first, 1-3 stars for Tyler and Cammie. Before: 2026-12-10.8 */   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -5295,12 +5295,14 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   }
   /* 10 Dec (Matthew: "build it out for cammie tyler and scott ... keep it hidden then I will let you know when to unlock it"): Review replies
      for Peak's team, one switch, Matthew's own login only (the server refuses anyone else, J.A.R.V.I.S. and See through their eyes). Off:
-     only Matthew (Claude Check looks). On: Tyler, Cammie and Scott Wilson get the tile and the whole page, and post in their own name. */
+     only Matthew (Claude Check looks). On: Tyler, Cammie and Scott Wilson get the tile and the whole page, and post in their own name.
+     10 Dec .9 (Matthew: "Open the 1-3 stars for cammie and tyler on the peak homepage."; "yes add the daily cap and newest first."): On means
+     Tyler and Cammie only, 1-3 star reviews only (4-5 stars and the batch stay his); and the daily limit on replies posted (75 to start). */
   function setRvTeam(g) {
     if (!S.data.me.more || S.data.me.viewer) return;
     var c = el('div', 'card info'); c.setAttribute('data-set', 'rvteam'); g.appendChild(c);
     c.appendChild(el('h3', null, 'Review replies for Peak’s team'));
-    c.appendChild(el('p', 'soft', 'Off: only you reply to Peak’s Google reviews. On: Tyler, Cammie and Scott Wilson get the Review replies tile and page too: edit, Redraft, Skip, Approve & post and the 5-star batch, each post in their own name (the post log shows who). Nobody else. The nightly “drafts waiting” alert stays yours.'));
+    c.appendChild(el('p', 'soft', 'Off: only you reply to Peak’s Google reviews. On: Tyler and Cammie get the Review replies tile and page for the 1–3 star reviews only: edit, Redraft, Skip and Approve & post, each post in their own name (the post log shows who). 4–5 star reviews and the 5-star batch stay yours. Nobody else. The nightly “drafts waiting” alert stays yours.'));
     var seg = el('div', 'seg'), info = el('small', null, 'Loading…'), st = { on: false };
     var paint = function () { [].forEach.call(seg.children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-rvteam') === 'on') === st.on)); }); };
     var show = function (j) { st.on = !!j.on; paint(); info.textContent = (j.on ? 'On: ' + (j.who || []).join(', ') + ' reply too.' : 'Off: only you.') + (j.by ? ' Last changed by ' + j.by + (j.at ? ', ' + ago(j.at) : '') + '.' : ''); };
@@ -5308,13 +5310,20 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-rvteam', o[0]);
       b.addEventListener('click', function () {
         var on = o[0] === 'on'; if (on === st.on) return;
-        if (on && !confirm('Open Review replies to Tyler, Cammie and Scott Wilson? They will be able to post replies on Google under Peak’s name.')) return;
-        api('rvteam', { on: on }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); return; } show(j); toast(on ? 'Review replies: open to Tyler, Cammie and Scott' : 'Review replies: only you'); });
+        if (on && !confirm('Open the 1–3 star Review replies to Tyler and Cammie? They will be able to post replies to 1–3 star reviews on Google under Peak’s name.')) return;
+        api('rvteam', { on: on }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); return; } show(j); toast(on ? 'Review replies: 1–3 stars open to Tyler and Cammie' : 'Review replies: only you'); });
       });
       seg.appendChild(b);
     });
     c.appendChild(seg); c.appendChild(info); paint();
-    api('rvteam').then(function (j) { if (!j.ok) { info.textContent = j.error || 'Could not load it.'; return; } show(j); });
+    /* 10 Dec .9: the daily limit (every reply posted in a Colorado day; the batch stops at it, a 1-3 star reply may still go one at a time) */
+    var cr = el('div'), cl = el('label', null, 'Replies posted per day (all of them): '), cap = el('input'), cs = el('button', null, 'Save'), ci = el('small');
+    cr.setAttribute('data-rvcap', ''); cr.style.marginTop = '10px'; cap.type = 'number'; cap.min = 1; cap.max = 500; cap.style.width = '80px'; cap.id = 'rvcapin'; cl.htmlFor = 'rvcapin'; cs.type = 'button';
+    cr.appendChild(cl); cr.appendChild(cap); cr.appendChild(document.createTextNode(' ')); cr.appendChild(cs); cr.appendChild(el('br')); cr.appendChild(ci); c.appendChild(cr);
+    var showCap = function (j) { if (!j.day) return; cap.value = j.day.cap; ci.textContent = 'Today: ' + j.day.posted + ' posted, ' + j.day.left + ' left. At the limit the 5-star batch stops and 4–5 star replies wait for tomorrow; a 1–3 star reply can still go.'; };
+    cs.addEventListener('click', function () { var v = parseInt(cap.value, 10); if (!(v >= 1 && v <= 500)) { toast('A number from 1 to 500.'); return; }
+      api('rvteam', { cap: v }).then(function (j) { if (!j.ok) { toast(j.error || 'Not saved.'); return; } showCap(j); toast('Daily limit: ' + v); }); });
+    api('rvteam').then(function (j) { if (!j.ok) { info.textContent = j.error || 'Could not load it.'; return; } show(j); showCap(j); });
   }
   /* 10 Dec .5 (Matthew: "all the build that are complete with cammie and tyler keep hidden until I can review it myself"): Contracts in the
      Peak app for Peak's team, one switch, Matthew's own login only (the server refuses anyone else, J.A.R.V.I.S. and See through their

@@ -20,7 +20,11 @@
    in a box, a tick box each (ticked to start). One button posts the ticked ones after one confirm ("Post 37 replies on Google now?"): the
    server writes a batch ticket for exactly those words, then the page sends them one by one (the server paces them, about one a second),
    marking each Posted, Skipped (already answered on Google) or stopped. If Google refuses one it stops there and the rest stay waiting.
-   1-4 star reviews stay one at a time. */
+   1-4 star reviews stay one at a time.
+   10 Dec .9 (Matthew: "yes add the daily cap and newest first."; "Open the 1-3 stars for cammie and tyler on the peak homepage."): at most
+   75 replies a Colorado day (all of them; the server counts and says how many are left). The batch shows "N left today", ticks at most that
+   many and stops cleanly at the limit. One at a time at the limit: a 4-5 star reply waits for tomorrow; a 1-3 star reply can still go, with a
+   warning. Newest review first (the server's order). Tyler and Cammie (Matthew's switch) get the 1-3 star reviews only, never the batch. */
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
 @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
 :root{--navy:#1F3D67;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--warn:#f4a259;--bad:#f48080;--good:#5fd38d;--star:#f5c542;--field:#121211;
@@ -100,10 +104,14 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
   var API = '../api/desk.php';
   var $ = function (id) { return document.getElementById(id); };
   var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-  var TZ = 'America/Denver', LOOK = false, D = null, VIEW = location.hash === '#five' ? 'five' : 'one', BUSY = false;
+  var TZ = 'America/Denver', LOOK = false, TEAM = false, D = null, VIEW = location.hash === '#five' ? 'five' : 'one', BUSY = false;
   var day = function (d) { if (!d) return ''; var x = new Date(d.length === 10 ? d + 'T12:00:00Z' : d); return x.toLocaleDateString('en-US', { timeZone: TZ, month: 'short', day: 'numeric', year: 'numeric' }); };
   var when = function (t) { return new Date(t * 1000).toLocaleString('en-US', { timeZone: TZ, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
   var low = function (x) { return x.stars > 0 && x.stars <= 3; };
+  var left = function () { return D && D.day ? D.day.left : Infinity; };   /* replies still allowed today (10 Dec .9) */
+  var capMsg = function () { return 'Daily limit reached (' + (D && D.day ? D.day.cap : 75) + '). The rest stay waiting for tomorrow.'; };
+  var setDay = function (d) { if (d && D) { D.day = d; var b = $('dayleft'); if (b) b.textContent = dayText(); } };
+  var dayText = function () { return D && D.day ? D.day.left + ' left today (limit ' + D.day.cap + ' a day)' : ''; };
   function stars(n) { var s = el('span', 'stars'); s.setAttribute('aria-label', n + (n === 1 ? ' star' : ' stars')); for (var i = 1; i <= 5; i++) s.appendChild(el('span', i <= n ? null : 'off', '★')); return s; }
   function call(action, body) {
     return fetch(API + '?action=' + action, body ? { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Desk': '1' }, body: JSON.stringify(body) } : { credentials: 'same-origin' })
@@ -145,11 +153,13 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
     post.addEventListener('click', function () {
       var t = ta.value.trim(); if (!t) { msg.className = 'msg bad'; msg.textContent = 'Write a reply first.'; return; }
       if (/\[[^\]]{1,60}\]/.test(t)) { msg.className = 'msg bad'; msg.textContent = 'Fill in or remove the [bracketed] part first.'; return; }
-      if (!window.confirm('Post this reply on Google now? It shows publicly under Peak Pickleball’s name.\n\n' + t)) return;
+      var over = left() <= 0;   /* 10 Dec .9: at the daily limit a 4-5 star reply waits; a 1-3 star one may still go, with a warning */
+      if (over && !low(x)) { msg.className = 'msg bad'; msg.textContent = 'Daily limit reached (' + D.day.cap + '). This one stays waiting for tomorrow.'; return; }
+      if (!window.confirm((over ? 'Daily limit reached (' + D.day.cap + ' today). This is a ' + x.stars + '-star review, so it can still go out today.\n\n' : '') + 'Post this reply on Google now? It shows publicly under Peak Pickleball’s name.\n\n' + t)) return;
       busy(true); msg.className = 'msg'; msg.textContent = 'Posting to Google…';
       call('rvpost', { id: x.hid, text: t, approve: true }).then(function (j) {
-        if (!j) return; busy(false);
-        if (j.ok) { msg.className = 'msg good'; msg.textContent = 'Posted on Google.'; setTimeout(load, 900); return; }
+        if (!j) return; busy(false); setDay(j.day);
+        if (j.ok) { msg.className = 'msg good'; msg.textContent = 'Posted on Google.' + (j.over ? ' (Over today’s limit: a 1–3 star reply.)' : ''); setTimeout(load, 900); return; }
         msg.className = 'msg bad'; msg.textContent = j.error || 'It didn’t post.';
         if (j.why === 'permission' && !$('perm')) $('main').insertBefore(permBanner({ msg: '' }), $('main').children[2] || null);
         if (j.why === 'replied' || j.why === 'gone') setTimeout(load, 2500);
@@ -173,14 +183,14 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
   /* the 5-star batch: every waiting 5-star review, ticked to start; one confirm posts the ticked ones, one after another */
   function batch(F) {
     var sec = el('section'); sec.id = 'batch';
-    sec.appendChild(el('p', 'soft small', 'Every 5-star review waiting for a reply, with J.A.R.V.I.S.’s draft. Read them, change any box (it saves as you leave it), untick any you don’t want, then post the ticked ones together. Reviews with 1–4 stars stay one at a time.'));
-    var tools = el('div', 'btools'), untick = el('button', 'btn', 'Untick all'), tick = el('button', 'btn', 'Tick all'), cnt = el('span', 'soft small'); cnt.id = 'bcount';
+    sec.appendChild(el('p', 'soft small', 'Every 5-star review waiting for a reply, newest first, with J.A.R.V.I.S.’s draft. Read them, change any box (it saves as you leave it), untick any you don’t want, then post the ticked ones together. At most ' + (D.day ? D.day.cap : 75) + ' replies go out a day (all of them, one at a time too); the rest wait for tomorrow. Reviews with 1–4 stars stay one at a time.'));
+    var tools = el('div', 'btools'), untick = el('button', 'btn', 'Untick all'), tick = el('button', 'btn', 'Tick all'), cnt = el('span', 'soft small'), dl = el('span', 'small'); cnt.id = 'bcount'; dl.id = 'dayleft'; dl.style.fontWeight = '700'; dl.textContent = dayText();
     untick.type = tick.type = 'button'; untick.id = 'buntick'; tick.id = 'btick';
-    tools.appendChild(untick); tools.appendChild(tick); tools.appendChild(el('span', 'sp')); tools.appendChild(cnt); sec.appendChild(tools);
+    tools.appendChild(untick); tools.appendChild(tick); tools.appendChild(el('span', 'sp')); tools.appendChild(dl); tools.appendChild(cnt); sec.appendChild(tools);
     var rows = [];
     F.forEach(function (x) {
       var r = el('article', 'brow'); r.setAttribute('data-id', x.hid);
-      var cb = el('input'); cb.type = 'checkbox'; cb.checked = !LOOK; cb.disabled = LOOK; cb.id = 'b-' + x.hid; cb.setAttribute('aria-label', 'Post the reply to ' + (x.first || 'this Google user'));
+      var cb = el('input'); cb.type = 'checkbox'; cb.checked = !LOOK && rows.length < left(); cb.disabled = LOOK; cb.id = 'b-' + x.hid; cb.setAttribute('aria-label', 'Post the reply to ' + (x.first || 'this Google user'));   /* 10 Dec .9: ticked up to what is left today, newest first */
       var body = el('div'), h = el('div', 'rh');
       h.appendChild(stars(x.stars)); h.appendChild(el('span', 'who', x.first || 'A Google user')); h.appendChild(el('span', 'when', day(x.date)));
       if (x.changed) h.appendChild(el('span', 'chg', 'They changed this review' + (x.edited ? ': check your edit still fits' : '')));
@@ -193,34 +203,41 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
         if (LOOK || BUSY || ta.value.trim() === row.saved.trim() || !ta.value.trim()) return;
         var v = ta.value; call('rvsave', { id: x.hid, text: v }).then(function (j) { if (j && j.ok) row.saved = v; else if (j) { st.className = 'bst bad'; st.textContent = j.error || 'Not saved.'; } });
       });
-      cb.addEventListener('change', paint);
+      cb.addEventListener('change', function () {   /* never more ticked than what is left today */
+        if (cb.checked && ticked() > left()) { cb.checked = false; msg.className = 'msg bad'; msg.textContent = left() > 0 ? 'Only ' + left() + ' left today. Untick one first; the rest stay waiting for tomorrow.' : capMsg(); }
+        paint();
+      });
       rows.push(row);
     });
     var bar = el('div', 'bbar'), go = el('button', 'btn go'), stop = el('button', 'btn', 'Stop'), msg = el('div', 'msg'); go.id = 'bgo'; stop.id = 'bstop'; msg.id = 'bmsg'; msg.setAttribute('role', 'status');
     go.type = stop.type = 'button'; stop.hidden = true; if (LOOK) { go.title = 'This account only looks'; }
     bar.appendChild(go); bar.appendChild(stop); bar.appendChild(msg); sec.appendChild(bar);
-    var left = function () { return rows.filter(function (w) { return !w.done; }); };
+    var open = function () { return rows.filter(function (w) { return !w.done; }); };
+    var ticked = function () { return open().filter(function (w) { return w.cb.checked; }).length; };
     function paint() {
-      var L = left(), n = L.filter(function (w) { return w.cb.checked; }).length;
+      var L = open(), n = ticked();
       rows.forEach(function (w) { w.r.classList.toggle('off', !w.done && !w.cb.checked); });
       cnt.textContent = n + ' of ' + L.length + ' ticked';
-      go.textContent = 'Post ' + n + ' ticked ' + (n === 1 ? 'reply' : 'replies'); go.disabled = LOOK || BUSY || !n;
+      go.textContent = 'Post ' + n + ' ticked ' + (n === 1 ? 'reply' : 'replies'); go.disabled = LOOK || BUSY || !n || left() <= 0;
+      dl.textContent = dayText(); dl.style.color = left() <= 0 ? 'var(--bad)' : '';
       untick.disabled = tick.disabled = LOOK || BUSY;
     }
-    untick.addEventListener('click', function () { left().forEach(function (w) { w.cb.checked = false; }); paint(); });
-    tick.addEventListener('click', function () { left().forEach(function (w) { w.cb.checked = true; }); paint(); });
+    untick.addEventListener('click', function () { open().forEach(function (w) { w.cb.checked = false; }); paint(); });
+    tick.addEventListener('click', function () { var k = 0; open().forEach(function (w) { w.cb.checked = k < left(); if (w.cb.checked) k++; }); paint(); });   /* up to what is left today, newest first */
     var halt = false;
     stop.addEventListener('click', function () { halt = true; stop.disabled = true; msg.className = 'msg'; msg.textContent = 'Stopping after this one…'; });
     function lock(on) { BUSY = on; rows.forEach(function (w) { w.ta.readOnly = on || LOOK; w.cb.disabled = on || LOOK || w.done; }); stop.hidden = !on; stop.disabled = false; paint(); }
     go.addEventListener('click', function () {
       if (LOOK || BUSY) return;
-      var P = left().filter(function (w) { return w.cb.checked; });
+      var P = open().filter(function (w) { return w.cb.checked; });
+      if (left() <= 0) { msg.className = 'msg bad'; msg.textContent = capMsg(); return; }
+      if (P.length > left()) { msg.className = 'msg bad'; msg.textContent = 'Only ' + left() + ' left today. Untick some; the rest stay waiting for tomorrow.'; return; }
       for (var i = 0; i < P.length; i++) {
         var t = P[i].ta.value.trim();
         if (!t || /\[[^\]]{1,60}\]/.test(t)) { P[i].st.className = 'bst bad'; P[i].st.textContent = t ? 'Fill in or remove the [bracketed] part first.' : 'Write a reply first.'; P[i].ta.focus(); msg.className = 'msg bad'; msg.textContent = 'Nothing was posted. Fix the marked reply, or untick it.'; return; }
       }
       if (!P.length) return;
-      if (!window.confirm('Post ' + P.length + ' ' + (P.length === 1 ? 'reply' : 'replies') + ' on Google now?\n\nEach shows publicly under Peak Pickleball’s name, exactly as written in its box. They go one after another, about one a second.')) return;
+      if (!window.confirm('Post ' + P.length + ' ' + (P.length === 1 ? 'reply' : 'replies') + ' on Google now? (' + dayText() + '.)\n\nEach shows publicly under Peak Pickleball’s name, exactly as written in its box. They go one after another, newest review first, about one a second.')) return;
       var items = P.map(function (w) { return { id: w.x.hid, text: w.ta.value.trim() }; }), posted = 0, skipped = 0;
       lock(true); msg.className = 'msg'; msg.textContent = 'Getting them ready…';
       call('rvbatch', { items: items, approve: true }).then(function (j) {
@@ -239,7 +256,8 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
           w.st.className = 'bst'; w.st.textContent = 'Posting…'; msg.className = 'msg'; msg.textContent = 'Posting ' + (k + 1) + ' of ' + P.length + '…';
           call('rvbatchpost', { ticket: tk, id: it.id, text: it.text }).then(function (r) {
             if (!r) return;
-            k++;
+            k++; setDay(r.day);
+            if (r.why === 'cap') { k--; setDay(r.day || { cap: D.day.cap, posted: D.day.cap, left: 0 }); return finish(false, capMsg().replace(/\.$/, '')); }   /* 10 Dec .9: the limit stops it cleanly */
             if (r.ok) { posted++; w.done = true; w.cb.checked = false; w.r.classList.add('done'); w.st.className = 'bst good'; w.st.textContent = 'Posted on Google.'; return next(); }
             if (r.skip) { skipped++; w.done = true; w.cb.checked = false; w.st.className = 'bst skip'; w.st.textContent = 'Skipped, nothing posted: ' + (r.error || 'not waiting any more.'); return next(); }
             w.r.classList.add('fail'); w.st.className = 'bst bad'; w.st.textContent = 'Not posted: ' + (r.error || 'Google didn’t take it.');
@@ -255,13 +273,15 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
     return sec;
   }
   function draw(j) {
-    D = j; LOOK = !!j.look; var m = $('main'); m.textContent = '';
+    D = j; LOOK = !!j.look; TEAM = !!j.team; var m = $('main'); m.textContent = '';
     var W = (j.items || []).filter(function (x) { return x.state === 'waiting'; }), S = (j.items || []).filter(function (x) { return x.state === 'skipped'; }), L = W.filter(low);
     m.appendChild(el('h1', null, 'Google review replies'));
-    m.appendChild(el('p', 'soft', 'J.A.R.V.I.S. drafts a reply to each review; nothing reaches Google until you tap Approve & post. ' + (W.length ? W.length + (W.length === 1 ? ' review waits' : ' reviews wait') + (L.length ? ', ' + L.length + ' at 1–3 stars (at the top).' : '.') : 'No reviews are waiting for a reply.') + (LOOK ? ' This account only looks.' : '')));
+    if (TEAM) m.appendChild(el('p', 'soft', 'The 1–3 star Google reviews, newest first. J.A.R.V.I.S. drafts a reply to each; nothing reaches Google until you tap Approve & post, and it posts under Peak Pickleball’s name with yours in the log. ' + (W.length ? W.length + (W.length === 1 ? ' review waits.' : ' reviews wait.') : 'No 1–3 star reviews are waiting for a reply.')));   /* 10 Dec .9: Tyler and Cammie */
+    else m.appendChild(el('p', 'soft', 'J.A.R.V.I.S. drafts a reply to each review; nothing reaches Google until you tap Approve & post. ' + (W.length ? W.length + (W.length === 1 ? ' review waits' : ' reviews wait') + (L.length ? ', ' + L.length + ' at 1–3 stars (at the top).' : '.') : 'No reviews are waiting for a reply.') + (LOOK ? ' This account only looks.' : '')));
+    if (j.day && !LOOK) m.appendChild(el('p', 'soft small', j.day.left > 0 ? 'Today: ' + j.day.posted + ' of ' + j.day.cap + ' replies posted, ' + j.day.left + ' left.' : 'Daily limit reached (' + j.day.cap + '). ' + (TEAM ? '1–3 star replies can still go out today.' : '4–5 star replies wait for tomorrow; 1–3 star replies can still go out.')));
     if (j.perm) m.appendChild(permBanner(j.perm));
     if (j.sync && j.sync.at) m.appendChild(el('p', 'soft small', 'Read from Google ' + when(j.sync.at) + '. Reviews are read again every night.'));
-    var F = W.filter(function (x) { return x.stars === 5; });
+    var F = TEAM ? [] : W.filter(function (x) { return x.stars === 5; });   /* newest first (the server's order); never the team's */
     if (!F.length && VIEW === 'five') VIEW = 'one';
     if (F.length) {   /* the two views: one at a time, or the 5-star batch */
       var tb = el('div', 'tabs'); tb.setAttribute('role', 'tablist'); tb.setAttribute('aria-label', 'How to reply');
@@ -287,7 +307,7 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
     if (!LG.length) li.appendChild(el('p', 'soft', 'Nothing posted yet.'));
     LG.forEach(function (r) {
       var d = el('div', 'lg'), top = el('div');
-      top.appendChild(el('span', r.ok ? 'ok' : 'no', r.ok ? 'Posted' : 'Not posted')); top.appendChild(document.createTextNode(' ' + when(r.at) + ', ')); top.appendChild(el('span', 'by', (r.ok ? 'Posted by ' : 'Tried by ') + r.by)); top.appendChild(document.createTextNode(', ' + r.stars + '★' + (r.first ? ' (' + r.first + ')' : '')));   /* 10 Dec: who posted (Matthew, or Tyler, Cammie or Scott once he opens it to them) */
+      top.appendChild(el('span', r.ok ? 'ok' : 'no', r.ok ? 'Posted' : 'Not posted')); top.appendChild(document.createTextNode(' ' + when(r.at) + ', ')); top.appendChild(el('span', 'by', (r.ok ? 'Posted by ' : 'Tried by ') + r.by)); top.appendChild(document.createTextNode(', ' + r.stars + '★' + (r.first ? ' (' + r.first + ')' : '')));   /* 10 Dec: who posted (Matthew, or Tyler or Cammie once he opens it to them) */
       if (!r.ok) top.appendChild(el('span', 'soft', ': ' + (r.error || r.why || ('Google ' + r.status))));
       d.appendChild(top); d.appendChild(el('div', 't', r.text)); li.appendChild(d);
     });

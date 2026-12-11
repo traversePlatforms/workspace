@@ -241,7 +241,7 @@ try {
   const asb = dphp(['as', 'Test Admin', 'rvbatch'], JSON.stringify({ items: items([E1]), approve: true }));
   ok(asb.status !== 0 && /never through J\.A\.R\.V\.I\.S\./.test(asb.stdout), 'php desk.php as (J.A.R.V.I.S.): rvbatch refused');
   ok((await m('rvbatch', { items: items([E1]) }))._status === 400, 'without the confirm tap: refused');
-  ok(/Only 5-star/.test((await m('rvbatch', { items: items([E1, CAT]), approve: true })).error) && /Only 5-star/.test((await m('rvbatch', { items: items([BOB]), approve: true })).error), 'a 4-star or 2-star review in the batch: refused');
+  ok(/Only 5-star/.test((await m('rvbatch', { items: items([E1, CAT]), approve: true })).error) && /Only 5-star/.test((await m('rvbatch', { items: items([DAN]), approve: true })).error), 'a 4-star or 3-star review in the batch: refused');   /* 10 Dec .9: DAN, since newest first puts BOB on top of the page (posted above) */
   ok(/Fill in/.test((await m('rvbatch', { items: [{ id: E1, text: 'Thanks [name]!' }], approve: true })).error), 'a [bracketed] slot: refused');
   const b1 = await m('rvbatch', { items: items([E1, E2]), approve: true });
   ok(b1.ok && /^[a-f0-9]{32}$/.test(b1.ticket) && b1.n === 2 && G.puts.length === p0, 'his confirm: a batch ticket for 2, nothing posted yet');
@@ -286,6 +286,8 @@ try {
   ok(await js(`document.documentElement.scrollWidth<=document.documentElement.clientWidth+1`), 'the batch fits a phone'); await shot('reviews-batch-phone.png');
   await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
   const order = await js(`[...document.querySelectorAll('#batch .brow')].map(x=>x.getAttribute('data-id'))`), rid = (h) => FIVE.find(([id]) => hid(id) === h)[0];
+  ok(order.every((h, i) => i === 0 || store().items[order[i - 1]].date >= store().items[h].date) && store().items[order[0]].date > store().items[order[4]].date, '10 Dec .9 newest first: the batch list (and the order it posts in) goes by review date, newest first');
+  ok(await js(`/\\d+ left today \\(limit 75 a day\\)/.test(document.getElementById('dayleft').textContent)`), '10 Dec .9: the batch shows "N left today"');
   await js(`(()=>{const r=document.querySelectorAll('#batch .brow');const c=r[4].querySelector('input');c.checked=false;c.dispatchEvent(new Event('change'));const t=r[0].querySelector('textarea');t.value='Thank you! We loved having you.';return 1})()`);
   G.refuse = [rid(order[1])]; const n1 = G.puts.length, d0 = dialogs.length;
   await js(`document.getElementById('bgo').click()`);
@@ -300,76 +302,110 @@ try {
   ok(errors.length === errs0, 'no page errors on the batch' + (errors.length > errs0 ? ': ' + errors.slice(errs0).join(' | ') : ''));
 
   /* 10 Dec 2026 (Matthew: "build it out for cammie tyler and scott ... keep it hidden then I will let you know when to unlock it"): one
-     switch, his own login; Off = the three get nothing (as before); On = Tyler, Cammie and Scott Wilson (exact names) reply and post in their
-     own name; nobody else ever */
+     switch, his own login. 10 Dec .9 (Matthew: "Open the 1-3 stars for cammie and tyler on the peak homepage."): On = Tyler and Cammie only
+     (exact names; Scott Wilson out), 1-3 star reviews only, never the batch; nobody else ever */
   console.log('Peak’s team: the switch OFF (hidden)');
   const errs1 = errors.length, TEAMF = join(RVD, 'reviews-team.json');
   const acct = (n, r) => dphp(['addaccount', n, r]).stdout.match(/(\d{6})/)[1];
   const TY = client(), CA = client(), SC = client(), BR = client(), CLR = client();
-  const TYC = acct('Tyler', 'apps');
-  ok((await TY('signin', { code: TYC })).ok && (await CA('signin', { code: acct('Cammie', 'apps') })).ok && (await SC('signin', { code: acct('Scott Wilson', 'seller') })).ok && (await BR('signin', { code: acct('Brandon Long', 'seller') })).ok && (await CLR('signin', { code: acct('Claire', 'seller') })).ok, 'Tyler and Cammie (Peak apps), Scott Wilson, Brandon Long and Claire (sellers) sign in');
-  FIVE.length = 0; [['R-T1', 'FOUR', 'Tyler-test review', 'Mia Sample'], ['R-T2', 'FIVE', 'Cammie-test review', 'Ned Sample'], ['R-T3', 'THREE', 'Scott-test review', 'Ola Sample'], ['R-T4', 'FIVE', '', 'Pat Sample']].forEach(([id, st, w, who]) => G.reviews.push(rv(id, st, w, who, { day: 9 })));
-  const [T1, T2, T3, T4] = ['R-T1', 'R-T2', 'R-T3', 'R-T4'].map(hid);
-  s = await cli(['sync', '--no-alert']); ok(s.j.ok && store().items[T1].state === 'waiting' && store().items[T4].state === 'waiting', 'four more reviews waiting');
-  const TEAM3 = [['Tyler', TY], ['Cammie', CA], ['Scott Wilson', SC]], OTHERS = [['Brandon Long', BR], ['Claire', CLR], ['Test Seller', sl]];
+  const TYC = acct('Tyler', 'apps'), CAC = acct('Cammie', 'apps');
+  ok((await TY('signin', { code: TYC })).ok && (await CA('signin', { code: CAC })).ok && (await SC('signin', { code: acct('Scott Wilson', 'seller') })).ok && (await BR('signin', { code: acct('Brandon Long', 'seller') })).ok && (await CLR('signin', { code: acct('Claire', 'seller') })).ok, 'Tyler and Cammie (Peak apps), Scott Wilson, Brandon Long and Claire (sellers) sign in');
+  FIVE.length = 0; [['R-T1', 'FOUR', 'Tyler-test review', 'Mia Sample', 9], ['R-T2', 'FIVE', 'Cammie-test review', 'Ned Sample', 9], ['R-T3', 'THREE', 'Scott-test review', 'Ola Sample', 9], ['R-T4', 'FIVE', '', 'Pat Sample', 8], ['R-T5', 'TWO', 'Parking was full.', 'Quinn Sample', 8], ['R-T6', 'ONE', 'Court was double booked.', 'Rex Sample', 7]].forEach(([id, st, w, who, day]) => G.reviews.push(rv(id, st, w, who, { day })));
+  const [T1, T2, T3, T4, T5, T6] = ['R-T1', 'R-T2', 'R-T3', 'R-T4', 'R-T5', 'R-T6'].map(hid);
+  s = await cli(['sync', '--no-alert']); ok(s.j.ok && [T1, T3, T4, T5, T6].every((h) => store().items[h].state === 'waiting'), 'six more reviews waiting');
+  const TEAM2 = [['Tyler', TY], ['Cammie', CA]], OTHERS = [['Scott Wilson', SC], ['Brandon Long', BR], ['Claire', CLR], ['Test Seller', sl]];
   ok(!existsSync(TEAMF) && (await m('rvteam')).on === false, 'no switch file: Off');
-  const sumOff = {}; for (const [n, c] of TEAM3) sumOff[n] = JSON.stringify((await c('me')).summary?.reviews ?? null);
-  const allRefused = async (c) => { const R = [await c('rvlist'), await c('rvsave', { id: T1, text: 'x' }), await c('rvskip', { id: T1 }), await c('rvunskip', { id: T1 }), await c('rvredraft', { id: T1 }), await c('rvpost', { id: T1, text: 'Thanks!', approve: true }), await c('rvbatch', { items: [{ id: T2, text: 'Thanks!' }], approve: true }), await c('rvbatchpost', { ticket: 'a'.repeat(32), id: T2, text: 'Thanks!' }), await c('rvbatchstop', { ticket: 'a'.repeat(32) }), await c('rvteam'), await c('rvteam', { on: true })]; return R.every((x) => x._status === 403); };
+  const sumOff = {}; for (const [n, c] of TEAM2) sumOff[n] = JSON.stringify((await c('me')).summary?.reviews ?? null);
+  const allRefused = async (c) => { const R = [await c('rvlist'), await c('rvsave', { id: T3, text: 'x' }), await c('rvskip', { id: T3 }), await c('rvunskip', { id: T3 }), await c('rvredraft', { id: T3 }), await c('rvpost', { id: T3, text: 'Thanks!', approve: true }), await c('rvbatch', { items: [{ id: T2, text: 'Thanks!' }], approve: true }), await c('rvbatchpost', { ticket: 'a'.repeat(32), id: T2, text: 'Thanks!' }), await c('rvbatchstop', { ticket: 'a'.repeat(32) }), await c('rvteam'), await c('rvteam', { on: true }), await c('rvteam', { cap: 5 })]; return R.every((x) => x._status === 403); };
   const pOff = G.puts.length;
-  for (const [n, c] of TEAM3) {
+  for (const [n, c] of [...TEAM2, ['Scott Wilson', SC]]) {
     ok(!(await c('me')).tiles.some((t) => t.k === 'reviews'), `Off: no Review replies tile for ${n}`);
-    ok(await allRefused(c), `Off: ${n} gets 403 on every Review replies action (list, save, skip, unskip, redraft, post, batch, batch post, stop, the switch)`);
+    ok(await allRefused(c), `Off: ${n} gets 403 on every Review replies action (list, save, skip, unskip, redraft, post, batch, batch post, stop, the switch, the limit)`);
   }
   ok(G.puts.length === pOff && !existsSync(TEAMF), 'Off: nothing posted, the switch untouched');
-  ok(/"why":"ticket"/.test((await cli(['post', T1, ticket(T1, 'Thanks, Mia!', 'Tyler')], 'Thanks, Mia!')).out) && G.puts.length === pOff, 'Off: the server tool refuses a ticket in Tyler’s name');
+  ok(/"why":"ticket"/.test((await cli(['post', T3, ticket(T3, 'Thanks, Ola.', 'Tyler')], 'Thanks, Ola.')).out) && G.puts.length === pOff, 'Off: the server tool refuses a ticket in Tyler’s name');
 
   console.log('Peak’s team: only Matthew flips the switch');
-  for (const [n, c] of [...TEAM3, ...OTHERS]) ok((await c('rvteam', { on: true }))._status === 403, `${n} can’t turn it on`);
+  for (const [n, c] of [...TEAM2, ...OTHERS]) ok((await c('rvteam', { on: true }))._status === 403 && (await c('rvteam', { cap: 500 }))._status === 403, `${n} can’t turn it on or change the limit`);
   ok((await cc('rvteam'))._status === 403 && (await cc('rvteam', { on: true }))._status === 403, 'Claude Check can’t read or turn it on');
   const asT = dphp(['as', 'Test Admin', 'rvteam'], JSON.stringify({ on: true }));
   ok(asT.status !== 0 && /never through J\.A\.R\.V\.I\.S\./.test(asT.stdout) && !existsSync(TEAMF), 'php desk.php as (J.A.R.V.I.S.): refused, the switch untouched');
-  ok((await m('rvteam', { on: true }, { 'X-View-As': 'Test Seller' }))._status === 403 && (await m('rvteam', { on: true }, { 'X-View-As': 'Scott Wilson' }))._status === 403 && !existsSync(TEAMF), 'Matthew while seeing someone else’s desk: refused');
-  ok((await m('rvteam', { on: 'yes' }))._status === 400 && !existsSync(TEAMF), 'anything but true or false: refused');
+  ok((await m('rvteam', { on: true }, { 'X-View-As': 'Test Seller' }))._status === 403 && (await m('rvteam', { on: true }, { 'X-View-As': 'Cammie' }))._status === 403 && !existsSync(TEAMF), 'Matthew while seeing someone else’s desk: refused');
+  ok((await m('rvteam', { on: 'yes' }))._status === 400 && (await m('rvteam', { cap: 0 }))._status === 400 && (await m('rvteam', { cap: '9' }))._status === 400 && !existsSync(TEAMF), 'anything but true or false, or a limit outside 1-500: refused');
 
-  console.log('Peak’s team: the switch ON');
+  console.log('Peak’s team: the switch ON (Tyler and Cammie, 1-3 stars)');
   let sw = await m('rvteam', { on: true });
-  ok(sw.ok && sw.on === true && sw.by === 'Test Admin' && sw.who.join('|') === 'Tyler|Cammie|Scott Wilson' && JSON.parse(readFileSync(TEAMF, 'utf8')).on === true, 'Matthew turns it on (reviews-team.json: on, by him)');
-  for (const [n, c] of TEAM3) {
+  ok(sw.ok && sw.on === true && sw.by === 'Test Admin' && sw.who.join('|') === 'Tyler|Cammie' && JSON.parse(readFileSync(TEAMF, 'utf8')).on === true && sw.day && sw.day.cap === 75, 'Matthew turns it on (reviews-team.json: on, by him); who = Tyler and Cammie; the limit is 75');
+  ok(readFileSync(join(RVD, 'reviews-team.log'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)).pop().by === 'Test Admin', 'the change is logged (reviews-team.log)');
+  const lowN = JSON.parse(readFileSync(join(RVD, 'counts.json'), 'utf8')).low;
+  for (const [n, c] of TEAM2) {
     const me = await c('me'), t = me.tiles.find((x) => x.k === 'reviews');
-    ok(t && t.n && t.n.waiting > 0, `On: ${n} has the Review replies tile (${t && t.n && t.n.waiting} waiting)`);
+    ok(t && t.team === true && t.n && t.n.waiting === lowN && t.n.low === lowN, `On: ${n} has the Review replies tile, counting the 1-3 star ones (${t && t.n && t.n.waiting})`);
     ok(JSON.stringify(me.summary?.reviews ?? null) === sumOff[n], `On: ${n}’s summary card is as it was`);
-    const L2 = await c('rvlist'); ok(L2.ok && L2.look === false && L2.items.some((x) => x.hid === T1), `On: ${n} sees the list, not look-only`);
+    const L2 = await c('rvlist');
+    ok(L2.ok && L2.look === false && L2.team === true && L2.items.length > 0 && L2.items.every((x) => x.stars >= 1 && x.stars <= 3) && L2.items.some((x) => x.hid === T3) && !L2.items.some((x) => [T1, T2, T4].includes(x.hid)), `On: ${n} sees the 1-3 star reviews only, not look-only`);
+    ok(L2.log.every((x) => x.stars >= 1 && x.stars <= 3), `On: ${n}’s post log shows the 1-3 star rows only`);
+    const W = L2.items.filter((x) => x.state === 'waiting'); ok(W.every((x, i) => i === 0 || W[i - 1].date >= x.date), `On: ${n}’s list is newest first`);
+    const four = [await c('rvsave', { id: T1, text: 'x' }), await c('rvskip', { id: T1 }), await c('rvunskip', { id: T1 }), await c('rvredraft', { id: T1 }), await c('rvpost', { id: T1, text: 'Thanks, Mia!', approve: true }), await c('rvpost', { id: T2, text: 'Thanks, Ned!', approve: true })];
+    ok(four.every((x) => x._status === 403) && G.puts.length === pOff, `On: ${n}: save, skip, put back, redraft and post on a 4-5 star review answer 403, nothing posted`);
+    const bt = [await c('rvbatch', { items: [{ id: T2, text: 'Thanks!' }], approve: true }), await c('rvbatchpost', { ticket: 'a'.repeat(32), id: T2, text: 'Thanks!' }), await c('rvbatchstop', { ticket: 'a'.repeat(32) })];
+    ok(bt.every((x) => x._status === 403), `On: ${n} never gets the 5-star batch (403)`);
   }
   for (const [n, c] of OTHERS) ok(!(await c('me')).tiles.some((t) => t.k === 'reviews') && await allRefused(c), `On: ${n} still gets nothing (no tile, 403 everywhere)`);
-  ok((await cc('rvlist')).look === true && (await cc('rvpost', { id: T1, text: 'Thanks!', approve: true }))._status === 403, 'On: Claude Check still only looks');
-  ok((await TY('rvsave', { id: T1, text: 'Thanks so much, Mia!' })).ok && (await TY('rvredraft', { id: T3, note: 'shorter' })).ok && (await TY('rvskip', { id: T3 })).ok && (await TY('rvunskip', { id: T3 })).ok, 'Tyler: edit, Redraft, Skip, Put back');
-  ok((await TY('rvpost', { id: T1, text: 'Thanks so much, Mia!', approve: true }, { 'X-View-As': 'Test Seller' }))._status === 403, 'Tyler with an X-View-As header: refused');
-  const asTy = dphp(['as', 'Tyler', 'rvpost'], JSON.stringify({ id: T1, text: 'Thanks so much, Mia!', approve: true }));
+  ok((await cc('rvlist')).look === true && (await cc('rvlist')).items.some((x) => x.stars === 5) && (await cc('rvpost', { id: T3, text: 'Thanks!', approve: true }))._status === 403, 'On: Claude Check still only looks (and sees them all)');
+  ok((await m('rvlist')).items.some((x) => x.hid === T2) && (await m('rvlist')).team === false, 'On: Matthew still has every review');
+  ok((await TY('rvsave', { id: T3, text: 'Thank you, Ola. Please contact the front desk.' })).ok && (await TY('rvredraft', { id: T3, note: 'shorter' })).ok && (await TY('rvskip', { id: T3 })).ok && (await TY('rvunskip', { id: T3 })).ok, 'Tyler: edit, Redraft, Skip, Put back on a 3-star review');
+  ok((await TY('rvpost', { id: T3, text: 'Thank you, Ola.', approve: true }, { 'X-View-As': 'Test Seller' }))._status === 403, 'Tyler with an X-View-As header: refused');
+  const asTy = dphp(['as', 'Tyler', 'rvpost'], JSON.stringify({ id: T3, text: 'Thank you, Ola.', approve: true }));
   ok(asTy.status !== 0 && G.puts.length === pOff, 'php desk.php as Tyler: refused, nothing posted');
-  ok((await m('rvpost', { id: T1, text: 'x', approve: true }, { 'X-View-As': 'Scott Wilson' }))._status === 403, 'Matthew seeing Scott’s desk: no posting');
-  p = await TY('rvpost', { id: T1, text: 'Thanks so much, Mia!', approve: true });
+  ok((await m('rvpost', { id: T3, text: 'x', approve: true }, { 'X-View-As': 'Cammie' }))._status === 403, 'Matthew seeing Cammie’s desk: no posting');
+  ok(/"why":"ticket"/.test((await cli(['post', T1, ticket(T1, 'Thanks, Mia!', 'Tyler')], 'Thanks, Mia!')).out) && /"why":"ticket"/.test((await cli(['post', T3, ticket(T3, 'Thanks, Ola.', 'Scott Wilson')], 'Thanks, Ola.')).out) && G.puts.length === pOff, 'On: the server tool refuses a team ticket on a 4-star review, and any ticket in Scott Wilson’s name');
+  p = await TY('rvpost', { id: T3, text: 'Thank you, Ola. Please contact the front desk.', approve: true });
   let LT = readFileSync(join(RVD, 'posts.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)).pop();
-  ok(p.ok && p.posted.by === 'Tyler' && G.puts.length === pOff + 1 && G.puts[pOff].path.endsWith('/reviews/R-T1/reply') && LT.ok && LT.by === 'Tyler' && LT.text === 'Thanks so much, Mia!', 'Tyler: Approve & post through his own ticket; posts.jsonl says Tyler');
-  p = await SC('rvpost', { id: T3, text: 'Thank you, Ola. Please contact the front desk.', approve: true });
+  ok(p.ok && p.posted.by === 'Tyler' && G.puts.length === pOff + 1 && G.puts[pOff].path.endsWith('/reviews/R-T3/reply') && LT.ok && LT.by === 'Tyler' && LT.stars === 3, 'Tyler: Approve & post on a 3-star review through his own ticket; posts.jsonl says Tyler');
+  p = await CA('rvpost', { id: T5, text: 'Thank you, Quinn. Sorry about the parking; please contact the front desk.', approve: true });
   LT = readFileSync(join(RVD, 'posts.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)).pop();
-  ok(p.ok && G.puts.length === pOff + 2 && LT.by === 'Scott Wilson', 'Scott: Approve & post; posts.jsonl says Scott Wilson');
-  const cb = await CA('rvbatch', { items: [{ id: T2, text: 'Thank you, Ned! See you on the courts!' }, { id: T4, text: 'Thank you, Pat!' }], approve: true });
-  q = await CA('rvbatchpost', { ticket: cb.ticket, id: T2, text: 'Thank you, Ned! See you on the courts!' });
-  LT = readFileSync(join(RVD, 'posts.jsonl'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)).pop();
-  ok(cb.ok && cb.n === 2 && q.ok && G.puts.length === pOff + 3 && LT.by === 'Cammie' && LT.batch === true, 'Cammie: the 5-star batch posts in her name');
-  ok((await TY('rvbatchpost', { ticket: cb.ticket, id: T4, text: 'Thank you, Pat!' }))._status === 403 && G.puts.length === pOff + 3 && store().items[T4].state === 'waiting', 'Cammie’s batch ticket in Tyler’s hands: refused (the ticket is torn up), nothing posted');
-  ok(/"why":"ticket"/.test((await cli(['post', T4, ticket(T4, 'Thanks!', 'Brandon Long')], 'Thanks!')).out) && /"why":"ticket"/.test((await cli(['post', T4, ticket(T4, 'Thanks!', 'Claude Check')], 'Thanks!')).out) && G.puts.length === pOff + 3, 'On: the server tool still refuses a ticket in anyone else’s name (Brandon Long, Claude Check)');
+  ok(p.ok && G.puts.length === pOff + 2 && LT.by === 'Cammie' && LT.stars === 2, 'Cammie: Approve & post on a 2-star review; posts.jsonl says Cammie');
 
-  console.log('Peak’s team: the page');
+  console.log('The daily limit (10 Dec .9: "yes add the daily cap and newest first.")');
+  let day = (await m('rvlist')).day; const pc = G.puts.length;
+  ok(day && day.cap === 75 && day.posted > 0 && day.left === 75 - day.posted, `rvlist: today ${day && day.posted} posted of 75, ${day && day.left} left (every post today counts, Matthew’s, the batch and the team’s)`);
+  sw = await m('rvteam', { cap: day.posted + 1 }); ok(sw.ok && sw.day.left === 1 && JSON.parse(readFileSync(join(RVD, 'reviews-cap.json'), 'utf8')).cap === day.posted + 1, 'Matthew sets the limit (reviews-cap.json): 1 left');
+  q = await m('rvbatch', { items: items([T2, T4]), approve: true });
+  ok(!q.ok && q._status === 429 && /Only 1 left today/.test(q.error) && G.puts.length === pc, 'a batch bigger than what is left: refused, nothing posted');
+  const b6 = await m('rvbatch', { items: items([T2]), approve: true }); ok(b6.ok && b6.n === 1, 'a batch of what is left: its ticket');
+  await m('rvteam', { cap: day.posted });
+  q = await m('rvbatchpost', { ticket: b6.ticket, ...items([T2])[0] });
+  ok(!q.ok && q.why === 'cap' && q.stop && q.error === 'Daily limit reached (' + day.posted + '). The rest stay waiting for tomorrow.' && G.puts.length === pc && store().items[T2].state === 'waiting' && !existsSync(join(RVD, 'tickets', 'batch-' + b6.ticket + '.json')), 'the limit reached mid-batch: stops cleanly ("Daily limit reached (N). The rest stay waiting for tomorrow."), the ticket torn up, the rest waiting');
+  q = await m('rvbatch', { items: items([T2]), approve: true }); ok(!q.ok && q._status === 429 && /Daily limit reached/.test(q.error), 'at the limit: no new batch');
+  q = await m('rvpost', { id: T4, text: 'Thank you, Pat!', approve: true });
+  ok(!q.ok && q.why === 'cap' && q._status === 429 && G.puts.length === pc && store().items[T4].state === 'waiting', 'at the limit: a single 5-star reply waits for tomorrow');
+  q = await m('rvpost', { id: T6, text: 'Thank you, Rex. We are sorry; please contact the front desk.', approve: true });
+  ok(q.ok && q.over === true && G.puts.length === pc + 1, 'at the limit: a single 1-star reply still goes out (marked over the limit)');
+  const lim = day.posted + 1;   /* one more for the page: 1 left */
+  await m('rvteam', { cap: lim + 1 });
+  await send('Page.navigate', { url: ORIGIN + '/reviews/?limit=1#five' });
+  await waitFor(`location.search==='?limit=1'&&!!document.querySelector('#batch .brow')&&!!document.getElementById('dayleft')`, 'the batch view with the limit');
+  ok(await js(`(()=>{const r=[...document.querySelectorAll('#batch .brow')];return r.filter(x=>x.querySelector('input').checked).length===1&&r[0].querySelector('input').checked&&/^1 left today/.test(document.getElementById('dayleft').textContent)&&document.getElementById('bgo').textContent==='Post 1 ticked reply'})()`), 'the page: "1 left today", only the newest one ticked');
+  ok(await js(`(()=>{document.getElementById('btick').click();const n=[...document.querySelectorAll('#batch .brow input')].filter(x=>x.checked).length;const c=document.querySelectorAll('#batch .brow input')[1];c.checked=true;c.dispatchEvent(new Event('change'));return n===1&&!c.checked&&/Only 1 left today/.test(document.getElementById('bmsg').textContent)})()`), 'Tick all and a second tick never go past what is left');
+  await js(`(()=>{document.querySelector('#batch').scrollIntoView();return 1})()`); await sleep(200); await shot('reviews-batch-left-today.png');
+  const d2 = dialogs.length; await js(`document.getElementById('bgo').click()`);
+  await waitFor(`/Done\./.test(document.getElementById('bmsg').textContent)`, 'the one left posted', 20000);
+  ok(/^Post 1 reply on Google now\? \(1 left today/.test(dialogs[d2]) && G.puts.length === pc + 2 && await js(`/^0 left today/.test(document.getElementById('dayleft').textContent)&&document.getElementById('bgo').disabled`), 'the confirm says "1 left today"; after it, 0 left and Post is off');
+  await m('rvteam', { cap: 75 });
+
+  console.log('Peak’s team: the page (Cammie)');
   await send('Network.enable'); await send('Network.clearBrowserCookies');
   await send('Page.navigate', { url: ORIGIN + '/reviews/' });
-  await waitFor(`!!document.querySelector('.signin input')`, 'sent to sign in (Tyler)');
-  await js(`(()=>{const i=document.querySelector('.signin input');i.value='${TYC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
-  await waitFor(`location.pathname==='/reviews/'&&!!document.querySelector('#log')`, 'Tyler on Review replies');
-  ok(await js(`(()=>{const a=document.querySelector('#waiting article.rv');return !!a&&!a.querySelector('[data-act="post"]').disabled&&!a.querySelector('textarea').readOnly})()`), 'Tyler’s page: the boxes and Approve & post work (not look-only)');
-  ok(await js(`[...document.querySelectorAll('#log .by')].some(x=>x.textContent==='Posted by Tyler')&&[...document.querySelectorAll('#log .by')].some(x=>x.textContent==='Posted by Cammie')&&[...document.querySelectorAll('#log .by')].some(x=>x.textContent==='Posted by Scott Wilson')`), 'the post log shows "Posted by Tyler", "Posted by Cammie", "Posted by Scott Wilson"');
-  await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('[data-app="reviews"]')`, 'Tyler’s home tile');
-  ok(await js(`document.querySelector('[data-app="reviews"]').getAttribute('href')==='../reviews/'`), 'Tyler’s home: the Review replies tile');
+  await waitFor(`!!document.querySelector('.signin input')`, 'sent to sign in (Cammie)');
+  await js(`(()=>{const i=document.querySelector('.signin input');i.value='${CAC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+  await waitFor(`location.pathname==='/reviews/'&&!!document.querySelector('#log')`, 'Cammie on Review replies');
+  ok(await js(`(()=>{const a=[...document.querySelectorAll('#waiting article.rv')];return a.length>0&&a.every(x=>x.classList.contains('low'))&&!document.getElementById('tab-five')&&!a[0].querySelector('[data-act="post"]').disabled&&!a[0].querySelector('textarea').readOnly&&/1–3 star Google reviews/.test(document.getElementById('main').textContent)})()`), 'Cammie’s page: the 1-3 star reviews only, no 5-star batch, the boxes and Approve & post work');
+  ok(await js(`[...document.querySelectorAll('#log .by')].some(x=>x.textContent==='Posted by Tyler')&&[...document.querySelectorAll('#log .by')].some(x=>x.textContent==='Posted by Cammie')`), 'the post log shows "Posted by Tyler" and "Posted by Cammie"');
+  await shot('reviews-team-cammie.png');
+  await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('[data-app="reviews"]')`, 'Cammie’s home tile');
+  ok(await js(`(()=>{const t=document.querySelector('[data-app="reviews"]');return t.getAttribute('href')==='../reviews/'&&/reviews? at 1–3 stars wait/.test(t.textContent)})()`), 'Cammie’s home: the Review replies tile, with the 1-3 star ones waiting');
+  await js(`(()=>{document.querySelector('[data-app="reviews"]').scrollIntoView({block:'center'});return 1})()`); await sleep(200); await shot('reviews-team-cammie-home.png');
 
   console.log('Peak’s team: the switch OFF again');
   await send('Network.clearBrowserCookies');
@@ -378,13 +414,14 @@ try {
   await waitFor(`!!document.querySelector('.shead')`, 'Matthew’s desk');
   await waitFor(`(()=>{const s=document.querySelector('.subchips [data-sub="settings"]');if(s){s.click();return true}const e=document.querySelector('.tabs [data-tab="more"], #whobtn');e&&e.click();return false})()`, 'More › Settings');
   await waitFor(`!!document.querySelector('[data-set="rvteam"] [data-rvteam="on"][aria-pressed="true"]')`, 'More › Settings: Review replies for Peak’s team, On');
-  ok(await js(`/Tyler, Cammie and Scott Wilson/.test(document.querySelector('[data-set="rvteam"]').textContent)&&/On: Tyler, Cammie, Scott Wilson reply too/.test(document.querySelector('[data-set="rvteam"]').textContent)`), 'More › Settings (Matthew): the card says who and that it is On');
+  ok(await js(`/Tyler and Cammie get the Review replies tile and page for the 1–3 star reviews only/.test(document.querySelector('[data-set="rvteam"]').textContent)&&/On: Tyler, Cammie reply too/.test(document.querySelector('[data-set="rvteam"]').textContent)&&!/Scott/.test(document.querySelector('[data-set="rvteam"]').textContent)`), 'More › Settings (Matthew): the card says Tyler and Cammie, 1-3 stars, On');
+  await waitFor(`document.getElementById('rvcapin')&&document.getElementById('rvcapin').value==='75'`, 'the daily limit in Settings');
   const d1 = dialogs.length; await js(`document.querySelector('[data-set="rvteam"] [data-rvteam="off"]').click()`);
   await waitFor(`!!document.querySelector('[data-set="rvteam"] [data-rvteam="off"][aria-pressed="true"]')`, 'turned Off from the page');
   ok(dialogs.length === d1 && JSON.parse(readFileSync(TEAMF, 'utf8')).on === false, 'Off from the page (no confirm needed to close it); reviews-team.json says off');
   await js(`(()=>{document.querySelector('[data-set="rvteam"]').scrollIntoView();window.scrollBy(0,-110);return 1})()`); await sleep(200); await shot('reviews-team-settings.png');
-  for (const [n, c] of TEAM3) ok(!(await c('me')).tiles.some((t) => t.k === 'reviews') && await allRefused(c), `Off again: ${n} gets nothing`);
-  ok(/"why":"ticket"/.test((await cli(['post', T4, ticket(T4, 'Thanks!', 'Cammie')], 'Thanks!')).out) && G.puts.length === pOff + 3, 'Off again: the server tool refuses Cammie’s ticket');
+  for (const [n, c] of [...TEAM2, ['Scott Wilson', SC]]) ok(!(await c('me')).tiles.some((t) => t.k === 'reviews') && await allRefused(c), `Off again: ${n} gets nothing`);
+  ok(/"why":"ticket"/.test((await cli(['post', T6, ticket(T6, 'Thanks!', 'Cammie')], 'Thanks!')).out), 'Off again: the server tool refuses Cammie’s ticket');
   ok(errors.length === errs1, 'no page errors for the team' + (errors.length > errs1 ? ': ' + errors.slice(errs1).join(' | ') : ''));
 } catch (e) { failN++; console.log('  FAIL threw: ' + e.stack); }
 finally {
