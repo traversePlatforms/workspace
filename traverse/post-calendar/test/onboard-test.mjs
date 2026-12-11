@@ -236,7 +236,7 @@ try {
     let tg; for (let i = 0; i < 40 && !tg; i++) { await sleep(250); try { tg = (await (await fetch('http://127.0.0.1:' + dport + '/json')).json()).find((x) => x.type === 'page'); } catch {} }
     const ws = new WebSocket(tg.webSocketDebuggerUrl); await new Promise((r) => (ws.onopen = r));
     let mid = 0; const pend = new Map(); const errors = []; let chooser = null;
-    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m.result); pend.delete(m.id); } if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); if (m.method === 'Page.fileChooserOpened') chooser = m.params; };
+    ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m.result); pend.delete(m.id); } if (m.method === 'Runtime.exceptionThrown') errors.push(m.params.exceptionDetails.exception?.description || m.params.exceptionDetails.text); if (m.method === 'Page.fileChooserOpened') chooser = m.params; if (m.method === 'Runtime.consoleAPICalled' && m.params.type === 'error') errors.push('console.error: ' + (m.params.args || []).map((a) => a.value || a.description || '').join(' ')); };
     const send = (m, p = {}) => new Promise((res) => { const i = ++mid; pend.set(i, res); ws.send(JSON.stringify({ id: i, method: m, params: p })); });
     const js = async (e) => { const r = await send('Runtime.evaluate', { expression: e, awaitPromise: true, returnByValue: true }); if (r.exceptionDetails) errors.push(r.exceptionDetails.exception?.description || r.exceptionDetails.text); return r.result?.value; };
     const click = (sel) => js(`(function(){var e=${sel};if(!e)return false;e.click();return true})()`);
@@ -245,6 +245,10 @@ try {
     await send('Network.setCookie', { name: 'postcal', value: jar.c, url: ORIGIN + '/' + INST.peak.public + '/' });
     mkdirSync(SHOTS, { recursive: true });
     const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(join(SHOTS, name + '.png'), Buffer.from(r.data, 'base64')); shotsDone.push(join(SHOTS, name + '.png')); };
+    /* 11 Dec, the globe: is it moving? (two frames of its canvas, apart in time) */
+    const gpix = (where) => js(`(function(){var c=document.querySelector('#ob ${where} .obgl canvas');return c?c.toDataURL():''})()`);
+    const moving = async (where, ms = 260) => { const a = await gpix(where); await sleep(ms); const b = await gpix(where); return !!a && a !== b; };
+    const answerTicket = async () => { const id = (await call('peak', 'obstate', undefined, '', 'c')).ticket; let got = ''; for (let i = 0; i < 12 && got !== id; i++) { const o = (jv(['next']).stdout || '').trim(); if (!o) break; got = JSON.parse(o).id; } return got === id && jv(['reply', id, 'answered'], 'Your drafts are in.').status === 0; };
     const imgF = join(T, 'court.jpg'); if (sharp && existsSync(join(mockImg, 'open-play-action.webp'))) await sharp(join(mockImg, 'open-play-action.webp')).jpeg().toFile(imgF); else writeFileSync(imgF, png(900, 900));
     for (const [w, h, tag, mob] of [[390, 844, 'phone', true], [1440, 900, 'desktop', false]]) {
       writeFileSync(join(SITE, INST.peak.data, 'brand', 'answers.json'), JSON.stringify({ answers: {}, step: 0, uploads: [], done: 0 }));
@@ -252,9 +256,19 @@ try {
       await send('Page.navigate', { url: ORIGIN + '/' + INST.peak.public + '/' }); await sleep(1800);
       ok(await js(`!!document.getElementById('ob') && !document.getElementById('ob').hidden && document.getElementById('obgreet').textContent.indexOf('Hi Cammie')===0`), tag + ': the greeting opens by itself');
       ok(await js(`!!${btn("Let's start")} && !!${btn('Maybe later')}`), tag + ': Let\'s start and Maybe later');
+      ok(await js(`!!document.querySelector('#ob .obhero .obgl[aria-hidden="true"] canvas') && !document.querySelector('#ob .obav')`), tag + ': greeting: the big globe, decorative (aria-hidden)');
+      ok(await moving('.obhero'), tag + ': greeting: the globe is animating');
       await shot(tag + '-1-greeting');
-      await click(btn("Let's start")); await sleep(400);
-      await click(btn('Facebook')); await click(btn('Instagram')); await sleep(200);
+      await click(btn("Let's start")); await sleep(90);
+      ok(await js(`document.getElementById('obw').classList.contains('obinf') && document.getAnimations().some(function(a){return a.animationName==='obinf'&&a.playState==='running'})`), tag + ': the question slides in');
+      ok(await js(`!!document.querySelector('#ob .obav .obgl[aria-hidden="true"]') && document.querySelector('#ob .obav .obgl').classList.contains('k')`), tag + ': the small globe beside the question, kicked by Let\'s start');
+      await shot(tag + '-1b-question-sliding-in');
+      await sleep(400); ok(await moving('.obav'), tag + ': the small globe keeps turning');
+      const g0 = await gpix('.obav');
+      await click(btn('Facebook')); await click(btn('Instagram')); await sleep(60);
+      ok(await js(`!!document.querySelector('#ob .obchips button.pop[aria-pressed="true"]') && document.querySelector('#ob .obav .obgl').classList.contains('k')`), tag + ': a chip tap pops the chip and spins the globe');
+      ok(g0 !== (await gpix('.obav')), tag + ': the same globe kept turning through the redraw');
+      await shot(tag + '-1c-chip-tap-mid-animation'); await sleep(140);
       ok(await js(`document.getElementById('obh').textContent==='Which platforms do you post on?' && document.querySelectorAll('#ob .obchips button[aria-pressed="true"]').length===2`), tag + ': q1 chips pick');
       await click(btn('Next')); await sleep(300);
       ok(await js(`document.querySelectorAll('#ob [data-per]').length===12`), tag + ': q2 one chip row per platform picked');
@@ -276,6 +290,8 @@ try {
       if (chooser) { await send('DOM.setFileInputFiles', { files: [imgF], backendNodeId: chooser.backendNodeId }); }
       for (let i = 0; i < 40 && !(await js(`document.querySelectorAll('#ob .obup').length`)); i++) await sleep(150);
       ok(await js(`document.querySelectorAll('#ob .obup').length===1`), tag + ': a photo uploaded and shown');
+      ok(await js(`!!document.querySelector('#ob .obup.new')`), tag + ': the new photo animates in');
+      await shot(tag + '-3a-upload-swirl');
       await click(btn('Real people having fun')); await sleep(300);
       await shot(tag + '-3-upload');
       for (let g = 0; g < 10 && (await js(`document.getElementById('obh').textContent`)) !== 'Your recurring series and your events'; g++) { await click(btn('Next') + '||' + btn('Skip for now')); await sleep(150); }
@@ -291,7 +307,16 @@ try {
       ok(await js(`document.getElementById('obreview').textContent.indexOf('Tip Tuesday')>=0 && document.getElementById('obreview').textContent.indexOf('Winter Classic on')>=0`), tag + ': review lists her answers');
       await click(btn('Build my calendar') + '||' + btn('Save my brand guide')); await sleep(1500);
       ok(await js(`!!document.getElementById('obdone') && document.querySelectorAll('#ob .obsum .n').length===3`), tag + ': the finished summary');
-      await shot(tag + '-5-finished');
+      /* the build screen: the big globe thinks, status lines in a live region, never "ready" until the conversation is answered */
+      ok(await js(`(function(){var s=document.getElementById('obstat');return !!s&&s.getAttribute('aria-live')==='polite'&&/\u2026$/.test(s.textContent)&&!!document.querySelector('#ob .obhero .obgl[data-state="think"]')})()`), tag + ': build screen: thinking globe, status line in an aria-live region');
+      await sleep(3200); ok(await js(`document.getElementById('obstat').textContent==='Reading your photos\u2026'`), tag + ': build screen: the status lines move on');
+      ok(await moving('.obhero'), tag + ': build screen: the globe is spinning');
+      await shot(tag + '-5-processing');
+      await sleep(4500); ok(await js(`!document.querySelector('#ob .obgl[data-done]') && document.getElementById('obstat').textContent.indexOf('ready')<0`), tag + ': not "ready" while the build is still waiting');
+      ok(await answerTicket(), tag + ': (test) J.A.R.V.I.S. answers the build conversation');
+      for (let i = 0; i < 40 && !(await js(`!!document.querySelector('#ob .obgl[data-done]')`)); i++) await sleep(250);
+      ok(await js(`document.getElementById('obstat').textContent==='Your drafts are ready' && document.querySelector('#ob .obhero .obgl').classList.contains('b')`), tag + ': answered: "Your drafts are ready" and the finish burst');
+      await sleep(250); await shot(tag + '-6-ready-burst');
       await click(btn('Open my calendar')); await sleep(800);
       ok(await js(`document.getElementById('ob').hidden===true && !document.getElementById('app').hidden`), tag + ': back to the calendar');
       /* menu: Brand guide */
@@ -299,6 +324,32 @@ try {
       ok(await js(`[].some.call(document.querySelectorAll('#mbox button'),function(b){return b.textContent==='Brand guide'})`), tag + ': "Brand guide" in her menu');
       await js(`document.getElementById('menu').hidden=true`);
     }
+    /* reduced motion: a still globe, fades instead of slides, no kicks */
+    writeFileSync(join(SITE, INST.peak.data, 'brand', 'answers.json'), JSON.stringify({ answers: {}, step: 0, uploads: [], done: 0 }));
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await send('Page.navigate', { url: ORIGIN + '/' + INST.peak.public + '/' }); await sleep(1800);
+    ok(await js(`!!document.querySelector('#ob .obhero .obgl canvas')`) && !(await moving('.obhero', 400)), 'reduced motion: the globe is drawn and still');
+    await click(btn("Let's start")); await sleep(60);
+    ok(await js(`getComputedStyle(document.getElementById('obw')).animationName==='obfade' && !document.querySelector('#ob .obgl.k')`), 'reduced motion: a plain fade between questions, no spin');
+    await click(btn('Facebook')); await sleep(60);
+    ok(await js(`!document.querySelector('#ob .obgl.k') && getComputedStyle(document.querySelector('#ob .obchips button[aria-pressed="true"]')).animationName==='none'`) && !(await moving('.obav', 400)), 'reduced motion: a chip tap: no pop, no spin, globe still');
+    await shot('desktop-7-reduced-motion');
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+    /* Matthew's preview: the same animations, a simulated build screen marked as a preview, and no build */
+    const tk0 = ((await call('peak', 'jvlist', undefined, '', 'm')).tickets || []).length;
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await send('Network.setCookie', { name: 'postcal', value: jar.m, url: ORIGIN + '/' + INST.peak.public + '/' });
+    await send('Page.navigate', { url: ORIGIN + '/' + INST.peak.public + '/' }); await sleep(1800);
+    await js(`PCOnboard.preview()`); await sleep(800);
+    await click(btn('Review and save') + '||' + btn('Carry on')); await sleep(400);
+    for (let g = 0; g < 25 && !(await js(`!!document.getElementById('obreview')`)); g++) { await click(btn('Next') + '||' + btn('Skip for now') + '||' + btn('Review')); await sleep(120); }
+    await click(btn('Build my calendar')); await sleep(1200);
+    ok(await js(`/Preview/.test(document.querySelector('#ob .obst .pv').textContent) && !!document.querySelector('#ob .obhero .obgl[data-state="think"]')`), 'preview: the build screen plays, marked as a preview');
+    await shot('phone-8-preview-processing');
+    for (let i = 0; i < 80 && !(await js(`!!document.querySelector('#ob .obgl[data-done]')`)); i++) await sleep(250);
+    ok(await js(`document.getElementById('obstat').textContent==='Preview finished' && /Nothing was built/.test(document.getElementById('obstat2').textContent)`), 'preview: the simulation finishes, saying nothing was built');
+    await sleep(250); await shot('phone-9-preview-finished');
+    ok(((await call('peak', 'jvlist', undefined, '', 'm')).tickets || []).length === tk0, 'preview: no J.A.R.V.I.S. conversation opened');
     ok(!errors.length, 'no page errors: ' + errors.slice(0, 3).join(' | '));
     ws.close(); chrome.kill();
   }

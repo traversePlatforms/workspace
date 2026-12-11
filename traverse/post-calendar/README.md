@@ -144,6 +144,13 @@ build|guide` (the only tools the build session has). Only `PC_OB_APPS` (peak) ha
   into the J.A.R.V.I.S. chat (mode `build`). The cloud watcher runs `brand-build.sh`: one draft per plan slot, pictures from her
   good uploads, then real Peak Drive photos, then designed cards; never AI. It writes a summary into her chat and alerts Matthew.
   Helpers named at Q4 only go to Matthew as an alert; nobody is added.
+- **The globe (11 Dec, Matthew: "add jarvis globe in there ... animations ... mainly for fun"):** a trimmed copy of JvGlobe
+  (assistant/jarvis/index.html) inside `app/onboard.js`, Peak cyan on a navy disc, decorative (aria-hidden). Big on the greeting and the
+  build screen, small beside each question; its ring follows the question count. Answers kick it (spin + glow, the chip pops), typing
+  nudges it, each upload swirls in, questions slide in (Back from the left). The build screen spins it up with status lines (aria-live)
+  tied to the real build: the conversation's status from `jvlist` and the `onboard:` drafts made since Finish; "Your drafts are ready" and
+  the burst only once the conversation is answered. The preview plays a simulation marked "Preview: nothing is being built" and asks the
+  server nothing. Reduced motion: a still globe, fades only. Visual only: questions, data, the build and the switch are unchanged.
 - The guide is added to every later posts and tool session's prompt for that company. `php runner.php brandguide peak [--preview]`
   prints it.
 
