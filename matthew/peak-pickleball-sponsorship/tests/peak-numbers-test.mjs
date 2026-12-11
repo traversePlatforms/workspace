@@ -1,0 +1,130 @@
+// Peak contracts at a glance (/peak-numbers-7a33b1/, 11 Dec 2026): who gets in, what it shows, and that it never writes.
+// A throwaway copy of the site's layout (owner-signin/, peak-desk-data/, public_html/peak-numbers-7a33b1/) served by php -S, with stand-in
+// sessions, accounts, proposals and agreements. No real code, cookie or data.
+//   node matthew/peak-pickleball-sponsorship/tests/peak-numbers-test.mjs     (PN_PORT= to move the port; PN_KEEP=1 keeps the server for shots)
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url));
+const REPO = path.resolve(HERE, '..', '..', '..');
+const PORT = +process.env.PN_PORT || 8874;
+const R = fs.mkdtempSync(path.join(os.tmpdir(), 'pnum-'));
+const APP = 'peak-numbers-7a33b1';
+let pass = 0, failN = 0;
+const ok = (c, what) => { if (c) pass++; else { failN++; console.log('FAIL:', what); } };
+const mk = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
+const sha = s => crypto.createHash('sha256').update(s).digest('hex');
+const hex = n => crypto.randomBytes(n).toString('hex');
+const now = Math.floor(Date.now() / 1000), day = 86400;
+
+/* the site's layout */
+fs.mkdirSync(path.join(R, 'owner-signin'), { recursive: true });
+fs.copyFileSync(path.join(REPO, 'shared/owner-signin/owner.php'), path.join(R, 'owner-signin/owner.php'));
+for (const f of ['index.php', 'extra.php']) mk(path.join(R, 'public_html', APP, f), fs.readFileSync(path.join(REPO, 'matthew/peak-pickleball-sponsorship/peak-numbers', f)));
+for (const f of ['fonts/golos-text.woff2', 'fonts/inter.woff2', 'peak-logo.png', 'icon-192.png']) mk(path.join(R, 'public_html/peak-desk-28d38d', f), fs.readFileSync(path.join(REPO, 'matthew/peak-pickleball-sponsorship/app', f)));   /* the desk's look, for the shots */
+
+/* the Peak desk's sign-ins: Matthew, Tyler, and people who must not get in */
+const P = {}, ses = {}, acc = {};
+const person = (k, name, role, at = now - 60, account = true) => { P[k] = hex(24); ses[sha(P[k])] = { name, role, at }; if (account) acc[sha('c' + k)] = { name, role, apps: [] }; };
+person('matthew', 'Matthew Sharpe', 'admin');
+person('tyler', 'Tyler', 'apps');
+person('cammie', 'Cammie', 'apps');
+person('brandon', 'Brandon Long', 'seller');
+person('scott', 'Scott Wilson', 'seller');
+person('claude', 'Claude Check', 'admin');
+person('oldtyler', 'Tyler', 'apps', now - 61 * day, false);   /* past the desk's 60 days for staff */
+P.fakeTyler = hex(24); ses[sha(P.fakeTyler)] = { name: 'Tyler', role: 'admin', at: now };   /* a session whose role is not the account's */
+const DESK = path.join(R, 'peak-desk-data');
+mk(path.join(DESK, 'sessions.json'), JSON.stringify(ses));
+mk(path.join(DESK, 'accounts.json'), JSON.stringify({ codes: acc }));
+/* J.A.R.V.I.S.'s pass (Matthew's other anchor) */
+const JV = hex(32); mk(path.join(R, 'assistant-private/data/owner-pass.json'), JSON.stringify({ [sha(JV)]: { at: now } }));
+
+/* proposals and agreements, shaped as the desk keeps them */
+const ver = (v, total, months, first, extra = {}) => ({ v, at: now - 9 * day, months, plan: 'monthly', start: '2026-12-01', totals: { total, first, period: first, n: months }, schedule: [{ amount: first }, { amount: first }], depOf: 'first', deposit: true, depositAmt: first / 2, ...extra });
+const deals = {
+  dLIVE: { did: 'dLIVE', company: 'Live Co', at: now - 9 * day, versions: [ver(1, 600000, 6, 100000)], pays: [{ amount: 100000, how: 'card', at: now - 7 * day }], pay: { paid: now - 7 * day, cust: 'cus_SECRETCARD' }, signed: undefined },
+  dCS: { did: 'dCS', company: 'Countersign Co', at: now - 8 * day, versions: [ver(1, 1200000, 12, 100000)], pays: [{ amount: 50000, how: 'qbo', at: now - 6 * day }] },
+  dOUT: { did: 'dOUT', company: 'Out Co', at: now - 5 * day, versions: [ver(1, 300000, 6, 50000)] },
+  dEXP: { did: 'dEXP', company: 'Expired Co', at: now - 50 * day, versions: [ver(1, 150000, 3, 50000)] },
+  dDRAFT: { did: 'dDRAFT', company: 'Draft Co', at: now - 2 * day, versions: [ver(1, 240000, 12, 20000)] },
+  dOFF: { did: 'dOFF', company: 'Removed Co', at: now - 3 * day, off: { by: 'Matthew Sharpe', at: now }, versions: [ver(1, 999900, 12, 1000)] },
+  dTEST: { did: 'dTEST', company: 'matt test', at: now - 3 * day, versions: [ver(1, 888800, 12, 1000)] },
+};
+const ct = (cid, did, company, state, at, extra = {}) => ({ cid, did, v: 1, company, state, at, exp: at + 30 * day, to: 'secret-signer@example.com', fields: { signer_name: 'Pat Signer', signer_title: 'Owner', email: 'secret-signer@example.com' }, views: [], ...extra });
+const cts = {
+  c1: ct('c1', 'dLIVE', 'Live Co', 'signed', now - 8 * day, { signed: { typed: 'Lee Live', at: now - 8 * day, fields: { legal_name: 'Live Co LLC', signer_title: 'CEO' } }, counter: { name: 'Tyler Somogye', at: now - 7 * day }, csWho: { name: 'Tyler Somogye', email: 'secret-tyler@example.com' }, token: 'TOKEN-SHOULD-NOT-SHOW', pdf: 'contract-c1.pdf' }),
+  c2: ct('c2', 'dCS', 'Countersign Co', 'countersign', now - 6 * day, { signed: { typed: 'Cass Sign', at: now - 4 * day, fields: { legal_name: 'Countersign Co', signer_title: 'Owner' } }, csWho: { name: 'Tyler Somogye', email: 'secret-tyler@example.com' } }),
+  c3old: ct('c3old', 'dOUT', 'Out Co', 'void', now - 5 * day, { void: { why: 'sent again' } }),
+  c3: ct('c3', 'dOUT', 'Out Co', 'sent', now - 3 * day, { views: [{ at: now - 2 * day }, { at: now - day, ours: 'Matthew Sharpe' }] }),
+  c4: ct('c4', 'dEXP', 'Expired Co', 'sent', now - 45 * day),
+  c5: ct('c5', 'dTEST', 'matt test', 'sent', now - day),
+};
+mk(path.join(DESK, 'deals/deals.json'), JSON.stringify({ deals }));
+mk(path.join(DESK, 'deals/contracts.json'), JSON.stringify({ tpl: [], set: {}, c: cts }));
+const md5dir = d => fs.readdirSync(d, { recursive: true }).filter(f => fs.statSync(path.join(d, f)).isFile()).sort().map(f => f + ':' + crypto.createHash('md5').update(fs.readFileSync(path.join(d, f))).digest('hex')).join('\n');
+const before = md5dir(DESK) + md5dir(path.join(R, 'assistant-private'));
+
+const srv = spawn('php', ['-S', `127.0.0.1:${PORT}`, '-t', path.join(R, 'public_html')], { stdio: 'ignore' });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+const URL0 = `http://127.0.0.1:${PORT}/${APP}/`;
+const get = async (cookie, opt = {}) => { const r = await fetch(opt.url || URL0, { method: opt.method || 'GET', headers: cookie ? { Cookie: cookie } : {}, redirect: 'manual', body: opt.body }); return { s: r.status, b: await r.text(), h: r.headers }; };
+for (let i = 0; i < 50; i++) { try { await fetch(URL0); break; } catch { await wait(100); } }
+
+try {
+  /* who gets in */
+  const M = await get('peakdesk=' + P.matthew);
+  ok(M.s === 200 && M.b.includes('Every contract and where it stands'), 'Matthew (Peak app sign-in): in');
+  const MJ = await get('jvown=' + JV);
+  ok(MJ.s === 200 && MJ.b.includes('Countersign Co'), 'Matthew (J.A.R.V.I.S. sign-in): in');
+  const T = await get('peakdesk=' + P.tyler);
+  ok(T.s === 200 && T.b.includes('Countersign Co') && T.b.includes('Hi Tyler'), 'Tyler (his own Peak app sign-in): in');
+  const noData = r => !/Countersign Co|Live Co|Out Co|Zenith/.test(r.b);
+  for (const k of ['cammie', 'brandon', 'scott', 'claude']) { const r = await get('peakdesk=' + P[k]); ok(r.s === 403 && noData(r) && r.b.includes('Sign in to the Peak app first'), `${k}: 403, no data`); }
+  for (const k of ['oldtyler', 'fakeTyler']) { const r = await get('peakdesk=' + P[k]); ok((r.s === 401 || r.s === 403) && noData(r), `${k} (stale or forged role): refused, no data`); }
+  const N = await get('');
+  ok(N.s === 401 && noData(N) && N.b.includes('Sign in to the Peak app first') && N.b.includes('/peak-desk-28d38d/home/'), 'nobody signed in: 401, the sign-in page with a link, no data');
+  const B = await get('peakdesk=' + 'f'.repeat(48) + '; jvown=' + '0'.repeat(64));
+  ok(B.s === 401 && noData(B), 'made-up cookies: 401, no data');
+  const OUT = await get('peakdesk=' + P.matthew + '; own_out_' + APP + '=1');
+  ok(OUT.s !== 200 || !OUT.b.includes('Hi Matthew'), 'a signed-out mark for this page stops Matthew’s one sign-in');
+
+  /* no write paths */
+  for (const m of ['POST', 'PUT', 'DELETE', 'PATCH']) { const r = await get('peakdesk=' + P.matthew, { method: m, body: m === 'DELETE' ? undefined : '{}' }); ok(r.s === 405 && noData(r), `${m} as Matthew: 405, nothing done`); }
+  const X = await get('peakdesk=' + P.matthew, { url: `http://127.0.0.1:${PORT}/${APP}/extra.php` });
+  ok(X.s === 404 && X.b.trim() === '', 'extra.php opened on its own: 404, empty');
+  const src = fs.readFileSync(path.join(REPO, 'matthew/peak-pickleball-sponsorship/peak-numbers/index.php'), 'utf8');
+  ok(!/file_put_contents|fwrite|fopen|unlink|rename\(|setcookie|mail\(|curl_|<form|method="post"|fetch\(/i.test(src), 'the page has no write, cookie, mail, network or form code');
+  ok(md5dir(DESK) + md5dir(path.join(R, 'assistant-private')) === before, 'every desk file unchanged after all the visits');
+
+  /* what it shows */
+  const b = M.b;
+  const leak = b.replace(/@(font-face|media)/g, '').match(/.{0,40}(@|TOKEN-SHOULD-NOT-SHOW|cus_|contract-c1\.pdf|secret).{0,40}/); if (leak) console.log('leak:', leak[0]);
+  ok(!/@|TOKEN-SHOULD-NOT-SHOW|cus_|contract-c1\.pdf|secret/.test(b.replace(/@(font-face|media)/g, '')), 'no emails, tokens, card ids or file names on the page');
+  ok(!b.includes('Removed Co') && !b.includes('matt test'), 'removed and test proposals left out');
+  const sec = name => { const i = b.indexOf('<h2>' + name); const j = b.indexOf('<h2>', i + 4); return i < 0 ? '' : b.slice(i, j < 0 ? undefined : j); };
+  const needs = sec('Needs Peak'), them = sec('Waiting on the other side'), live = sec('Live');
+  ok(needs.includes('Countersign Co') && needs.includes('Tyler Somogye signs for Peak'), 'they signed: in Needs Peak, waiting on Tyler’s signature');
+  ok(needs.includes('Expired Co') && needs.includes('Signing link ran out'), 'a run-out link: in Needs Peak');
+  ok(needs.includes('Draft Co') && needs.includes('Proposal drafted, not sent'), 'a drafted proposal: in Needs Peak');
+  ok(needs.includes('Zenith') && needs.includes('Waiting on Brandon'), 'Zenith & Sky (kept by hand): waiting on Brandon');
+  ok(them.includes('Out Co') && them.includes('Out for signature') && them.includes('Pat Signer') && them.includes('Deposit ($250) not in yet'), 'sent: waiting on the sponsor, deposit not in');
+  ok(/last opened/.test(them) && !them.includes('not opened yet'), 'opened by the sponsor (our own visits not counted)');
+  ok(live.includes('Live Co') && live.includes('Live Co LLC') && live.includes('Live') && !needs.includes('Live Co'), 'signed both sides and paid: Live');
+  ok(needs.indexOf('Expired Co') < needs.indexOf('Countersign Co') && needs.indexOf('Countersign Co') < needs.indexOf('Draft Co'), 'Needs Peak: oldest first');
+  ok(b.includes('$6,000</b><span>Signed value') && b.includes('$1,500</b><span>Money in') && /<b>5<\/b><span>Open contracts, \$16,500 out to sign/.test(b), 'totals: signed value, money in, open, out to sign');
+  ok(/class="tot hot"><b>4<\/b><span>Waiting on Peak/.test(b), 'waiting on Peak: 4');
+  ok(M.h.get('cache-control')?.includes('no-store') && /noindex/.test(M.h.get('x-robots-tag') || ''), 'not cached, not indexed');
+  if (process.env.PN_KEEP) {   /* for the screenshots: the page as Tyler and the sign-in page, saved as plain files on the test server */
+    mk(path.join(R, 'public_html/shot-tyler.html'), T.b); mk(path.join(R, 'public_html/shot-signin.html'), N.b);
+    console.log('PN_KEEP: serving', `http://127.0.0.1:${PORT}/shot-tyler.html`, 'and', `http://127.0.0.1:${PORT}/shot-signin.html`); await new Promise(() => {});
+  }
+} finally {
+  if (!process.env.PN_KEEP) { srv.kill(); fs.rmSync(R, { recursive: true, force: true }); }
+}
+console.log(`peak-numbers: ${pass} passed, ${failN} failed`);
+process.exit(failN ? 1 : 0);

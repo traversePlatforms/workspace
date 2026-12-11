@@ -217,6 +217,10 @@ function homeTiles(string $me, string $role): array {
     /* 9 Dec 2026 (Matthew: "another section that is PDF/Documents. Where I can review all the pdfs and documents we've made for each
        company"): every Peak PDF and document, Matthew only; it opens Documents (assistant/docs) through a one-use handoff (homedocs, below) */
     if (docsOwner($me)) $t[] = ['k' => 'docs', 'docs' => true];
+    /* 11 Dec 2026 (Matthew: "a different page kinda like a peak numbers page. That has the contracts and where they are at in the process for
+       both tyler and I to look at"): Peak contracts at a glance, its own read-only page /peak-numbers-7a33b1/ (it checks the sign-in itself:
+       Matthew and Tyler only). A plain link on their two homes, nobody else's; the Contracts switch (contracts-team.json) is not involved */
+    if ((strcasecmp($me, 'Matthew Sharpe') === 0 && $role !== APPS_ROLE) || ($me === 'Tyler' && $role === APPS_ROLE)) $t[] = ['k' => 'pnum', 'href' => '/peak-numbers-7a33b1/'];
     /* 10 Dec 2026 .6 (Matthew, on Cammie's design builder: "Build me a demo first and let me look at it visually"): the Design studio DEMO,
        Matthew's own sign-in only (desk-design.php dsMay); hidden from Cammie and everyone else until he decides */
     if (function_exists('dsMay') && dsMay($me) && ($role !== APPS_ROLE || dsTeamMember($me))) $t[] = ['k' => 'design', 'href' => '../design/'] + (dsOwner($me) ? [] : ['team' => true]);   /* 10 Dec .7: Cammie (apps) only while Matthew's switch is on */

@@ -1,0 +1,307 @@
+<?php
+/* Peak contracts at a glance (11 Dec 2026, Matthew: "Can we just build out a different page kinda like a peak numbers page. That has the
+   contracts and where they are at in the process for both tyler and I to look at so neither of us have to load up the peak desk and its just a
+   stand alone with info on it.").
+   One read-only page at /peak-numbers-7a33b1/ on traverseplatforms.com: every Peak contract and where it stands, with a few totals on top and
+   what needs Peak first. It reads the Peak desk's own files live (peak-desk-data/deals/deals.json and contracts.json) and the contracts the
+   desk does not track (extra.php beside this file: Zenith & Sky). It never writes anything: no form, no POST (405), no session of its own.
+   Who: Matthew (owner-signin/owner.php ownAnchor: his Peak app or J.A.R.V.I.S. sign-in in this browser) and Tyler (ownStaffPeak: his own
+   Peak app sign-in, account "Tyler", role apps). Matthew's explicit go for Tyler on THIS page only: the desk's Contracts switch
+   (contracts-team.json) and every other switch stay as they are. Anyone else signed in to the Peak app (staff, Claude Check): 403. Nobody
+   signed in: 401. Both get a plain "Sign in to the Peak app first" page and no data.
+   Never on the page: card or bank details, emails, tokens, signature files, IPs, codes. Test contracts (a company or legal name with the word
+   "test" or "sample") and removed proposals are left out, as the desk's Contracts page leaves them out.
+   Tests: matthew/peak-pickleball-sponsorship/tests/peak-numbers-test.mjs. Upload: peak-numbers/deploy.sh. */
+declare(strict_types=1);
+date_default_timezone_set('America/Denver');
+
+const PN_APP = 'peak-numbers-7a33b1';
+const PN_DESK = '/peak-desk-28d38d/';
+const PN_STEPS = ['Drafted', 'Sent', 'They signed', 'Peak signed', 'Paid'];
+
+header('X-Robots-Tag: noindex, nofollow');
+header('Cache-Control: no-store, private');
+header('X-Content-Type-Options: nosniff');
+header('Referrer-Policy: same-origin');
+header('X-Frame-Options: DENY');
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+
+$TEST = in_array(PHP_SAPI, ['cli', 'cli-server'], true);
+$ownF = ($TEST ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 2) . '/owner-signin/owner.php';
+if (!is_file($ownF)) { http_response_code(503); header('Content-Type: text/plain; charset=utf-8'); echo 'Not available right now.'; exit; }
+require_once $ownF;
+
+$method = strtoupper((string) ($_SERVER['REQUEST_METHOD'] ?? 'GET'));
+if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); header('Allow: GET, HEAD'); header('Content-Type: text/plain; charset=utf-8'); echo 'This page only shows. Nothing can be changed here.'; exit; }
+
+function h($s): string { return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+
+/** who is looking: Matthew, Tyler, or null with the status to answer (401 nobody signed in, 403 someone else) */
+function pnWho(): array {
+    if (ownAnchor(PN_APP) !== null) return ['Matthew Sharpe', 200];
+    $s = ownStaffPeak();
+    if ($s !== null && $s['name'] === 'Tyler' && $s['role'] === 'apps') return ['Tyler', 200];
+    $t = (string) ($_COOKIE['peakdesk'] ?? '');
+    $someone = $s !== null || (preg_match('/^[0-9a-f]{48}$/', $t) && isset(ownJson(ownPeakDir() . '/sessions.json')[hash('sha256', $t)]));
+    return [null, $someone ? 403 : 401];
+}
+
+[$ME, $code] = pnWho();
+
+/* ---- the shared look: the desk's fonts and logo, its colours, and its light/dark setting on this device ---- */
+function pnHead(string $title): void { ?><!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>(function(){var q=window.matchMedia?matchMedia("(prefers-color-scheme: light)"):null;function a(){var t="";try{t=localStorage.getItem("peakdesk.theme")||""}catch(e){}var m=t==="light"||(t==="auto"&&q&&q.matches)?"light":"dark";document.documentElement.setAttribute("data-theme",m)}a();window.__lookApply=a;if(q&&q.addEventListener)q.addEventListener("change",a)})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#1F3D67">
+<title><?= h($title) ?></title>
+<link rel="icon" href="<?= PN_DESK ?>icon-192.png"><link rel="apple-touch-icon" href="<?= PN_DESK ?>apple-touch-icon.png">
+<style>
+@font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(<?= PN_DESK ?>fonts/golos-text.woff2) format("woff2")}
+@font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(<?= PN_DESK ?>fonts/inter.woff2) format("woff2")}
+:root{--navy:#1F3D67;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--acc:#23C5E2;--warn:#f4a259;--bad:#f48080;--good:#5fd38d;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--disp:"Golos Text",Inter,system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark}
+:root[data-theme="light"]{--bg:#f4f5f6;--card:#fff;--ink:#1d2430;--soft:#555b66;--line:#e3e5e8;--chip:#eef1f4;--acc:#1F3D67;--warn:#9a4d00;--bad:#b42318;--good:#1d7a3e;color-scheme:light}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:15.5px/1.45 var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased}
+a{color:var(--acc)}a:focus-visible,button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.top{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:3px solid var(--cyan);position:sticky;top:0;z-index:5}
+.top img{height:18px;width:auto;filter:invert(1);display:block}
+.top .t{font:700 17px var(--disp)}.top .sp{flex:1}
+.top a,.top button{color:#fff;text-decoration:none;font:600 14px var(--sans);border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;background:transparent;cursor:pointer}
+.top a:hover,.top button:hover{background:#ffffff1a}
+@media (max-width:520px){.top img{display:none}}
+main{max-width:980px;margin:0 auto;padding:18px 14px 70px}
+h1{font:800 24px/1.2 var(--disp);margin:4px 0 4px}
+.soft{color:var(--soft)}.small{font-size:13.5px}
+.totals{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 6px}
+@media (max-width:700px){.totals{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tot{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px}
+.tot b{display:block;font:800 24px/1.15 var(--disp);font-variant-numeric:tabular-nums}
+.tot span{display:block;font-size:13px;color:var(--soft);margin-top:2px}
+.tot.hot{border-color:var(--warn)}.tot.hot b{color:var(--warn)}
+h2{font:700 18px/1.3 var(--disp);margin:26px 0 10px;display:flex;align-items:center;gap:8px}
+h2 .n{font:700 13px var(--sans);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--soft)}
+h2 .n.hot{background:var(--warn);border-color:var(--warn);color:#1b1b1b}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 12px}
+.card.peak{border-left:4px solid var(--warn)}
+.card .hd{display:flex;flex-wrap:wrap;align-items:flex-start;gap:6px 12px}
+.card .co{font:700 17px/1.3 var(--disp);flex:1 1 220px;min-width:0}
+.card .co small{display:block;font:400 13.5px var(--sans);color:var(--soft)}
+.stage{font:700 12.5px var(--sans);border-radius:999px;padding:4px 10px;border:1px solid var(--line);white-space:nowrap}
+.stage.peak{color:#1b1b1b;background:var(--warn);border-color:var(--warn)}
+.stage.them{color:var(--acc);border-color:var(--acc)}
+.stage.live{color:var(--good);border-color:var(--good)}
+.what{margin:6px 0 0;font-size:14.5px}
+.what .val{font-weight:700}
+.steps{display:flex;gap:4px;margin:12px 0 4px;list-style:none;padding:0}
+.steps li{flex:1;font-size:11.5px;color:var(--soft);text-align:center;min-width:0}
+.steps li::before{content:"";display:block;height:6px;border-radius:3px;background:var(--line);margin-bottom:5px}
+.steps li.done::before{background:var(--cyan)}
+.steps li.done{color:var(--ink)}
+.steps li.now::before{background:var(--warn)}
+.steps li.now{color:var(--ink);font-weight:600}
+.facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 16px;margin:10px 0 0;font-size:13.5px}
+@media (max-width:620px){.facts{grid-template-columns:1fr}}
+.facts div b{display:block;font-weight:600;color:var(--soft);font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+.next{margin:12px 0 0;padding:10px 12px;border-radius:12px;background:var(--chip);font-size:14.5px}
+.next b{font-weight:700}
+.src{margin:8px 0 0;font-size:12px;color:var(--soft)}
+.empty{color:var(--soft);padding:8px 0 4px}
+.foot{margin-top:30px;font-size:13px;color:var(--soft)}
+.gate{max-width:460px;margin:12vh auto 0;padding:0 18px;text-align:center}
+.gate .card{padding:26px 22px}
+.gate h1{font-size:22px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:12px;background:var(--navy);color:#fff;text-decoration:none;font:600 15px var(--sans);margin-top:14px}
+:root:not([data-theme="light"]) .btn{background:#23C5E2;color:#0b1d33}
+</style>
+</head>
+<body>
+<?php }
+
+if ($ME === null) {
+    http_response_code($code);
+    pnHead('Peak contracts');
+    ?><header class="top"><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span></header>
+<main class="gate"><div class="card">
+<h1>Sign in to the Peak app first</h1>
+<p class="soft"><?= $code === 403 ? 'This page is for Matthew and Tyler. The Peak app in this browser is signed in as someone else.' : 'This page opens for Matthew and Tyler once the Peak app is signed in on this phone or computer.' ?></p>
+<a class="btn" href="<?= PN_DESK ?>home/">Open the Peak app</a>
+</div></main>
+</body></html>
+<?php
+    exit;
+}
+
+/* ---- the desk's files, read only ---- */
+function pnJ(string $f): array { $j = json_decode((string) @file_get_contents($f), true); return is_array($j) ? $j : []; }
+$DD = ownPeakDir() . '/deals';
+$deals = (array) (pnJ($DD . '/deals.json')['deals'] ?? []);
+$cts = (array) (pnJ($DD . '/contracts.json')['c'] ?? []);
+$depPct = (int) (pnJ($DD . '/settings.json')['depositPct'] ?? 50);
+$NOW = time();
+
+function pnUsd(int $c): string { return '$' . number_format($c / 100, $c % 100 ? 2 : 0); }
+function pnDay(int $t): string { return $t > 0 ? date('M j, Y', $t) : ''; }
+function pnDayS(string $d): string { return preg_match('/^\d{4}-\d\d-\d\d$/', $d) ? date('M j, Y', (int) strtotime($d . ' 12:00')) : ''; }
+function pnFirst(string $n): string { $n = trim($n); return $n === '' ? '' : explode(' ', $n)[0]; }
+function pnTest(string ...$names): bool { foreach ($names as $s) if (preg_match('/\b(test|sample)\b/i', $s)) return true; return false; }
+function pnState(array $c, int $now): string { $s = (string) ($c['state'] ?? 'sent'); return $s === 'sent' && (int) ($c['exp'] ?? 0) < $now ? 'expired' : $s; }
+function pnSeen(array $c): int { $t = 0; foreach ((array) ($c['views'] ?? []) as $v) if (is_array($v) && empty($v['bot']) && empty($v['ours'])) $t = max($t, (int) ($v['at'] ?? 0)); return $t; }
+
+$rows = [];
+foreach ($deals as $D) {
+    if (!is_array($D) || !empty($D['off']) || empty($D['versions']) || !is_array($D['versions'])) continue;
+    $did = (string) ($D['did'] ?? '');
+    /* its agreements: the newest one that is not voided or replaced */
+    $c = null; $legal = '';
+    foreach ($cts as $x) {
+        if (!is_array($x) || (string) ($x['did'] ?? '') !== $did) continue;
+        $legal = $legal ?: (string) ($x['signed']['fields']['legal_name'] ?? '');
+        if (in_array((string) ($x['state'] ?? ''), ['void'], true) || !empty($x['superseded'])) continue;
+        if ($c === null || (int) $x['at'] > (int) $c['at']) $c = $x;
+    }
+    $company = (string) ($D['company'] ?? '');
+    if (pnTest($company, $legal, (string) ($c['fields']['legal_name'] ?? ''))) continue;
+    $vs = array_values($D['versions']); $v = $vs[count($vs) - 1];
+    $sv = (int) ($D['signed']['v'] ?? ($c && in_array(pnState($c, $NOW), ['signed', 'countersign'], true) ? (int) ($c['v'] ?? 0) : 0));
+    if ($sv) foreach ($vs as $x) if ((int) ($x['v'] ?? 0) === $sv) $v = $x;
+    $tot = (array) ($v['totals'] ?? []); $total = (int) ($tot['total'] ?? 0); $first = (int) ($tot['first'] ?? 0);
+    $months = (int) ($v['months'] ?? 0); $plan = (string) ($v['plan'] ?? '');
+    $sch = array_values((array) ($v['schedule'] ?? [])); $each = isset($sch[1]['amount']) ? (int) $sch[1]['amount'] : (int) ($tot['period'] ?? 0);
+    $dep = ($v['depOf'] ?? '') === 'first' ? (!empty($v['deposit']) ? max(1, min($first, (int) ($v['depositAmt'] ?? 0))) : $first) : max(1, (int) round($first * $depPct / 100));
+
+    /* money in: payments recorded on the proposal, and autopay pulls that went through (amounts only) */
+    $paid = 0; $paidAt = 0; $lastPay = 0;
+    foreach ((array) ($D['pays'] ?? []) as $p) if (is_array($p) && (int) ($p['amount'] ?? 0) > 0) { $paid += (int) $p['amount']; $lastPay = max($lastPay, (int) ($p['at'] ?? 0)); if (!$paidAt) $paidAt = (int) ($p['at'] ?? 0); }
+    foreach ((array) ($D['ach']['pulls'] ?? []) as $p) if (is_array($p) && ($p['state'] ?? '') === 'paid') { $paid += (int) ($p['amount'] ?? 0); $lastPay = max($lastPay, (int) ($p['at'] ?? 0)); }
+    $firstIn = $paid >= $first && $first > 0 || !empty($D['pay']['paid']);
+    $restInvoiced = !empty($D['pay']['inv']) || !empty($D['restInv']);
+
+    /* where it stands */
+    $st = $c ? pnState($c, $NOW) : 'none';
+    $sponsorSigned = $st === 'countersign' || $st === 'signed' || !empty($D['signed']);
+    $peakSigned = $st === 'signed' || (!empty($D['signed']) && $st !== 'countersign');
+    $signer = (string) ($c['signed']['typed'] ?? '') ?: (string) ($c['fields']['signer_name'] ?? '') ?: (string) ($D['signed']['name'] ?? '');
+    $title = (string) ($c['signed']['fields']['signer_title'] ?? '') ?: (string) ($c['fields']['signer_title'] ?? '');
+    $who = pnFirst($signer) ?: $company;
+    $seen = $c ? pnSeen($c) : 0;
+    $sAt = (int) ($c['signed']['at'] ?? ($D['signed']['at'] ?? 0));
+    $kAt = (int) ($c['counter']['at'] ?? 0);
+    $depLine = $paid > 0 ? pnUsd($paid) . ' in' . ($paidAt ? ' (first on ' . pnDay($paidAt) . ')' : '') : 'Nothing in yet';
+    $last = max((int) ($D['at'] ?? 0), (int) ($v['at'] ?? 0), (int) ($c['at'] ?? 0), $seen, $sAt, $kAt, $lastPay, (int) ($D['dpay']['paid'] ?? 0), (int) ($D['pay']['paid'] ?? 0));
+    $lastWhat = '';
+    $acts = [[(int) ($D['at'] ?? 0), 'Proposal made'], [(int) ($v['at'] ?? 0), 'Proposal updated'], [(int) ($c['at'] ?? 0), 'Agreement sent'], [$seen, 'They opened the agreement'], [$sAt, 'They signed'], [$kAt, 'Peak signed'], [$lastPay, 'Payment recorded']];
+    foreach ($acts as $a) if ($a[0] === $last && $a[0] > 0) $lastWhat = $a[1];
+
+    $steps = $peakSigned && $firstIn ? 5 : ($peakSigned ? 4 : ($sponsorSigned ? 3 : ($c ? 2 : 1)));
+    $peak = false; $kind = 'them';
+    if ($peakSigned && $firstIn) {
+        $label = 'Live'; $kind = 'live'; $waiting = 'Nobody';
+        $auto = is_array($D['ach'] ?? null) && !empty($D['ach']['on']);
+        $next = 'Nothing waiting. ' . ($plan === 'full' ? 'Paid in full.' : ($auto ? 'Monthly payments run on autopay.' : 'No autopay set up in the desk for the payments after the first.'));
+    } elseif ($peakSigned) {
+        $label = 'Signed, first payment not in'; $due = max(0, $first - $paid);
+        if ($restInvoiced) { $waiting = $company; $next = 'Invoiced: ' . $who . ' pays the rest of the first payment (' . pnUsd($due) . ').'; }
+        else { $waiting = 'Peak (Matthew)'; $peak = true; $next = 'Invoice the rest of the first payment (' . pnUsd($due) . ').'; }
+    } elseif ($st === 'countersign') {
+        $cs = trim((string) ($c['csWho']['name'] ?? '')) ?: 'Peak';
+        $label = 'They signed, waiting on Peak'; $waiting = $cs; $peak = true;
+        $next = $cs . ' signs for Peak (the countersign email' . (strcasecmp(pnFirst($cs), 'Tyler') === 0 ? '; it can land in junk' : '') . ').';
+    } elseif ($st === 'expired') {
+        $label = 'Signing link ran out'; $waiting = 'Peak (Matthew)'; $peak = true;
+        $next = 'Send the agreement again from the desk (the link ran out ' . pnDay((int) $c['exp']) . ').';
+    } elseif ($st === 'sent') {
+        $label = 'Out for signature'; $waiting = $company;
+        $next = $who . ' signs the agreement (' . ($seen ? 'last opened ' . pnDay($seen) : 'not opened yet') . ').' . ($paid < $dep ? ' Deposit (' . pnUsd($dep) . ') not in yet.' : '');
+    } else {
+        $a = $v['appr']['state'] ?? null;
+        if ($a === 'wait') { $label = 'Price waiting on Matthew’s OK'; $waiting = 'Matthew'; $peak = true; $next = 'Matthew OKs or changes the price in the desk.'; }
+        elseif ($a === 'no') { $label = 'Price declined'; $waiting = 'Peak (the seller)'; $peak = true; $next = 'Change the proposal, then send it to sign.'; }
+        else { $label = 'Proposal drafted, not sent'; $waiting = 'Peak (the seller)'; $peak = true; $next = 'Take the deposit and send the agreement to sign.'; }
+    }
+    if ($peak) $kind = 'peak';
+
+    $term = $plan === 'full' ? 'paid in full' : ($each ? pnUsd($each) . ($plan === 'quarterly' ? ' a quarter' : ' a month') : '');
+    $rows[] = [
+        'company' => $company, 'legal' => $legal && strcasecmp($legal, $company) !== 0 ? $legal : '',
+        'contact' => $signer !== '' ? $signer . ($title !== '' ? ', ' . $title : '') : '',
+        'what' => 'Sponsorship' . ($months ? ', ' . $months . ' months' : '') . (!empty($v['start']) ? ' from ' . pnDayS((string) $v['start']) : ''),
+        'value' => $total ? pnUsd($total) . ($term ? ' (' . $term . ')' : '') : '', 'cents' => $total,
+        'stage' => $st, 'label' => $label, 'kind' => $kind, 'waiting' => $waiting, 'last' => $last, 'lastWhat' => $lastWhat, 'next' => $next,
+        'steps' => $steps, 'peak' => $peak, 'paid' => $paid, 'money' => $depLine, 'live' => $kind === 'live', 'signedBoth' => $peakSigned,
+        'out' => in_array($st, ['sent', 'countersign', 'expired'], true), 'src' => '',
+    ];
+}
+/* the contracts the desk does not track (extra.php) */
+$extraF = ($TEST ? (string) getenv('PN_EXTRA') : '') ?: __DIR__ . '/extra.php';
+$extra = is_file($extraF) ? (static function (string $f) { return require $f; })($extraF) : [];
+foreach (is_array($extra) ? $extra : [] as $x) {
+    if (!is_array($x) || trim((string) ($x['company'] ?? '')) === '') continue;
+    $live = ($x['stage'] ?? '') === 'live'; $peak = !$live && !empty($x['peak']);
+    $rows[] = [
+        'company' => (string) $x['company'], 'legal' => '', 'contact' => (string) ($x['contact'] ?? ''), 'what' => (string) ($x['what'] ?? ''),
+        'value' => (string) ($x['value'] ?? ''), 'cents' => isset($x['cents']) ? (int) $x['cents'] : 0, 'stage' => (string) ($x['stage'] ?? ''),
+        'label' => (string) ($x['label'] ?? ''), 'kind' => $live ? 'live' : ($peak ? 'peak' : 'them'), 'waiting' => (string) ($x['waiting'] ?? ''),
+        'last' => (int) strtotime((string) ($x['last'] ?? '') . ' 12:00'), 'lastWhat' => (string) ($x['lastWhat'] ?? ''), 'next' => (string) ($x['next'] ?? ''),
+        'steps' => max(0, min(5, (int) ($x['steps'] ?? 0))), 'peak' => $peak, 'paid' => 0, 'money' => '', 'live' => $live,
+        'signedBoth' => in_array($x['stage'] ?? '', ['signed', 'live'], true), 'out' => in_array($x['stage'] ?? '', ['sent', 'countersign'], true), 'src' => (string) ($x['src'] ?? ''),
+    ];
+}
+
+/* what needs Peak first (oldest first), then what waits on the other side (oldest first), then the live ones (newest first) */
+$needs = array_values(array_filter($rows, fn($r) => $r['peak']));
+$them = array_values(array_filter($rows, fn($r) => !$r['peak'] && !$r['live']));
+$live = array_values(array_filter($rows, fn($r) => $r['live']));
+usort($needs, fn($a, $b) => $a['last'] <=> $b['last']);
+usort($them, fn($a, $b) => $a['last'] <=> $b['last']);
+usort($live, fn($a, $b) => $b['last'] <=> $a['last']);
+
+$signedVal = array_sum(array_map(fn($r) => $r['signedBoth'] ? $r['cents'] : 0, $rows));
+$moneyIn = array_sum(array_column($rows, 'paid'));
+$open = count($needs) + count($them);
+$outVal = array_sum(array_map(fn($r) => $r['out'] && !$r['signedBoth'] ? $r['cents'] : 0, $rows));
+
+function pnCard(array $r): void {
+    $cls = $r['kind'] === 'peak' ? 'peak' : ($r['kind'] === 'live' ? 'live' : 'them'); ?>
+<article class="card<?= $r['peak'] ? ' peak' : '' ?>">
+  <div class="hd"><div class="co"><?= h($r['company']) ?><?php if ($r['legal'] !== ''): ?><small><?= h($r['legal']) ?></small><?php endif; ?></div><span class="stage <?= $cls ?>"><?= h($r['label']) ?></span></div>
+  <p class="what"><?= h($r['what']) ?><?php if ($r['value'] !== ''): ?> · <span class="val"><?= h($r['value']) ?></span><?php endif; ?></p>
+  <ol class="steps" aria-label="Where it is"><?php foreach (PN_STEPS as $i => $s): ?><li class="<?= $i < $r['steps'] ? 'done' : ($i === $r['steps'] && !$r['live'] ? 'now' : '') ?>"><?= h($s) ?></li><?php endforeach; ?></ol>
+  <div class="facts">
+    <div><b>Contact</b><?= h($r['contact'] !== '' ? $r['contact'] : '–') ?></div>
+    <div><b>Last activity</b><?= h($r['last'] ? pnDay($r['last']) : '–') ?><?= $r['lastWhat'] !== '' ? '<br><span class="soft">' . h($r['lastWhat']) . '</span>' : '' ?></div>
+    <div><b>Waiting on</b><?= h($r['waiting'] !== '' ? $r['waiting'] : '–') ?><?= $r['money'] !== '' ? '<br><span class="soft">Money: ' . h($r['money']) . '</span>' : '' ?></div>
+  </div>
+  <p class="next"><b>Next:</b> <?= h($r['next']) ?></p>
+  <?php if ($r['src'] !== ''): ?><p class="src">From: <?= h($r['src']) ?> (kept by hand; the desk does not track this one)</p><?php endif; ?>
+</article>
+<?php }
+
+http_response_code(200);
+pnHead('Peak contracts');
+$isM = $ME === 'Matthew Sharpe';
+?><header class="top"><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span><span class="sp"></span><button type="button" id="look">Light</button><a href="<?= $isM ? PN_DESK . '#sponsor/proposals' : PN_DESK . 'home/' ?>"><?= $isM ? 'Open the desk' : 'Peak app' ?></a></header>
+<main>
+<h1>Every contract and where it stands</h1>
+<p class="soft small">Live from the Peak desk, read only. As of <?= h(date('D M j, g:i a')) ?> (Mountain). Hi <?= h(pnFirst($ME)) ?>.</p>
+<section class="totals" aria-label="Totals">
+  <div class="tot"><b><?= h(pnUsd($signedVal)) ?></b><span>Signed value (both sides signed)</span></div>
+  <div class="tot"><b><?= h(pnUsd($moneyIn)) ?></b><span>Money in from sponsors</span></div>
+  <div class="tot"><b><?= h((string) $open) ?></b><span>Open contracts<?= $outVal ? ', ' . h(pnUsd($outVal)) . ' out to sign' : '' ?></span></div>
+  <div class="tot<?= $needs ? ' hot' : '' ?>"><b><?= h((string) count($needs)) ?></b><span>Waiting on Peak</span></div>
+</section>
+<h2>Needs Peak <span class="n<?= $needs ? ' hot' : '' ?>"><?= count($needs) ?></span></h2>
+<?php if ($needs) foreach ($needs as $r) pnCard($r); else echo '<p class="empty">Nothing waiting on Peak.</p>'; ?>
+<h2>Waiting on the other side <span class="n"><?= count($them) ?></span></h2>
+<?php if ($them) foreach ($them as $r) pnCard($r); else echo '<p class="empty">Nothing out with anyone.</p>'; ?>
+<h2>Live <span class="n"><?= count($live) ?></span></h2>
+<?php if ($live) foreach ($live as $r) pnCard($r); else echo '<p class="empty">No live contracts yet.</p>'; ?>
+<p class="foot">Money in counts payments recorded in the desk and autopay that went through. Signed value is each signed agreement’s full term. Test and removed proposals are left out. Nothing on this page can change anything.</p>
+</main>
+<script>(function(){var b=document.getElementById('look');function L(){return document.documentElement.getAttribute('data-theme')==='light'}function p(){b.textContent=L()?'Dark':'Light'}b.addEventListener('click',function(){try{localStorage.setItem('peakdesk.theme',L()?'dark':'light')}catch(e){}window.__lookApply();p()});p()})();</script>
+</body>
+</html>
