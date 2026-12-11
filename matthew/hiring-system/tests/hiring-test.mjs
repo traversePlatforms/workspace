@@ -785,7 +785,9 @@ section('Cai\'s call-list sequence (9 Dec): Open, Day 1-3, then reactivation');
   const Ls = (await own.get('loc', { loc: L1 })).loc.settings.cadence;
   ok(Ls.on && Ls.steps.map((x) => [x.label, x.day, x.outcome, x.email, x.text].join('/')).join('|') === 'Open / New/0//outreach/cad:open|Day 1/1/lm1//cad:lm1|Day 2/2/lm2/lm2/cad:lm2|Day 3/3/lm3//cad:lm3' && Ls.reactDays === 90 && Ls.workdays.join() === '1,2,3,4,5', 'on for Englewood: Open email + text, Day 1 text, Day 2 email + text, Day 3 text; Mon-Fri; back after 90 days', JSON.stringify(Ls));
   const tp = Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
-  ok(/Cai to write/.test(tp['cad:lm2'].name) && /^CAI TO WRITE\./.test(tp['cad:lm2'].text) && ['cad:open', 'cad:lm1', 'cad:lm3'].every((k) => !/CAI TO WRITE/.test(tp[k].text) && tp[k].body === ''), 'Day 2 is still a placeholder (not in her email); Open, Day 1 and Day 3 are her texts');
+  ok(tp['cad:lm2'].name === 'Text: Day 2, left message 2' && tp['cad:lm2'].text === '' && tp['cad:lm2'].text_on === 0 && ['cad:open', 'cad:lm1', 'cad:lm3'].every((k) => !/CAI TO WRITE/.test(tp[k].text) && tp[k].body === '' && tp[k].text_on === 1), 'Day 2 has no text (11 Dec: blank, its text off by default); Open, Day 1 and Day 3 are her texts, on', JSON.stringify(tp['cad:lm2']));
+  const tpL2 = Object.fromEntries((await own.get('templates', { loc: L2 })).templates.map((t) => [t.tkey, t]));
+  ok(tpL2['cad:lm2'].text === '' && tpL2['cad:lm2'].text_on === 0 && tpL2['cad:lm1'].text_on === 1 && tpL2.noshow.text_on === 1, 'a new location: Day 2 text off by default, the others on');
   const days = JSON.parse(php(['-r', `require 'lib.php'; $tz = new DateTimeZone('America/Denver'); $f = (new DateTimeImmutable('2026-12-11 10:00', $tz))->getTimestamp(); $d = fn($n, $w) => (new DateTimeImmutable('@' . cadDay($f, $n, $w, $tz)))->setTimezone($tz)->format('D Y-m-d H:i'); echo json_encode([$d(1, [1,2,3,4,5]), $d(3, [1,2,3,4,5]), $d(1, [1,2,3,4,5,6,7]), $d(0, [1,2,3,4,5])]);`]));
   ok(days.join('|') === 'Mon 2026-12-14 00:00|Wed 2026-12-16 00:00|Sat 2026-12-12 00:00|Fri 2026-12-11 00:00', 'Day 1 is the next work day in the location\'s time zone (in on a Friday: Day 1 Monday, Day 3 Wednesday)', days.join('|'));
   /* Open / New */
@@ -802,7 +804,7 @@ section('Cai\'s call-list sequence (9 Dec): Open, Day 1-3, then reactivation');
   let c1 = (await cl.post('call', { id: ad.id, outcome: 'lm1' })).a; const n1 = c1.outbox.filter((m) => /Day 1/.test(m.trig));
   ok(n1.length === 1 && n1[0].channel === 'text' && c1.seq.step === 'Day 2' && c1.next_at !== null, 'Left message 1: Day 1\'s text only; next Day 2 (the follow-up date)', JSON.stringify(n1.map((m) => m.trig)));
   let c2 = (await cl.post('call', { id: ad.id, outcome: 'lm2' })).a; const n2 = c2.outbox.filter((m) => /Day 2/.test(m.trig));
-  ok(n2.length === 2 && n2.some((m) => m.channel === 'email' && /^We'll take that as a maybe/.test(m.subject)) && n2.some((m) => m.channel === 'text') && c2.seq.step === 'Day 3', 'Left message 2: Day 2\'s email (her "maybe") and text');
+  ok(n2.length === 1 && n2[0].channel === 'email' && /^We'll take that as a maybe/.test(n2[0].subject) && c2.seq.step === 'Day 3', 'Left message 2: Day 2\'s email (her "maybe") only: its text is off, so no text is written', JSON.stringify(n2.map((m) => m.channel)));
   let c3 = (await cl.post('call', { id: ad.id, outcome: 'lm3' })).a; const n3 = c3.outbox.filter((m) => /Day 3/.test(m.trig));
   ok(n3.length === 1 && n3[0].channel === 'text' && c3.status === 'hold' && c3.tries === 4 && c3.hold_until > Date.now() / 1000 + 89 * 86400 && c3.hold_until < Date.now() / 1000 + 91 * 86400 && !c3.seq, 'Left message 3: Day 3\'s text; four tries and not removed; On hold for 90 days', JSON.stringify([c3.status, c3.tries, c3.hold_until]));
   ok(c3.history.some((x) => x.kind === 'call' && /reactivation email in 90 days/.test(x.data.sequence || '')), 'the history says when they come back');
@@ -839,6 +841,32 @@ section('Cai\'s call-list sequence (9 Dec): Open, Day 1-3, then reactivation');
   ok(it4.send_email === 1 && it4.send_text === 1, 'resume queue: Send email and Send text start ticked (the Open step has both)');
   const s4 = await cl.post('rqsave', { id: it4.id, fields: {} }); const Q = (await cl.get('applicant', { id: s4.id })).a;
   ok(s4.queued === 2 && Q.outbox.every((m) => /^sequence: Open/.test(m.trig) && /^held/.test(m.status)) && Q.seq?.step === 'Day 1', 'saved from the queue: the Open step written (held); next Day 1');
+}
+
+section('Per-step text on/off (11 Dec, Cai)');
+{
+  const tget = async () => Object.fromEntries((await own.get('templates', { loc: L1 })).templates.map((t) => [t.tkey, t]));
+  let tp = await tget(); const d1 = tp['cad:lm1'];
+  ok((await cl.post('tplsave', { loc: L1, tkey: 'cad:lm1', name: d1.name, subject: '', body: '', text: d1.text, textOn: false })).status === 403, 'callers cannot switch a text');
+  ok((await own.post('tplsave', { loc: L1, tkey: 'cad:lm1', name: d1.name, subject: '', body: '', text: d1.text, textOn: false })).ok, 'an admin switches Day 1\'s text off');
+  tp = await tget(); ok(tp['cad:lm1'].text_on === 0 && tp['cad:lm1'].text === d1.text, 'off, and her wording is kept for later');
+  const off = await cl.post('add', { loc: L1, name: 'Test Textoff', phone: '303-555-0194', email: 'test.textoff@example.com', source: 'Indeed' });
+  await cl.post('process', { id: off.id, fields: {} });
+  const o1 = (await cl.post('call', { id: off.id, outcome: 'lm1' })).a;
+  ok(!o1.outbox.some((m) => /Day 1/.test(m.trig)) && o1.seq?.step === 'Day 2', 'Day 1 text off: nothing written for that step (no text, nothing missing); the sequence moves on', JSON.stringify(o1.outbox.map((m) => m.trig + ' ' + m.channel)));
+  const pvOff = (await own.post('tplpreview', { loc: L1, tkey: 'cad:lm1' })).preview; ok(pvOff.text === '', 'the preview of a switched-off text is empty');
+  ok((await own.post('tplsave', { loc: L1, tkey: 'cad:lm1', name: d1.name, subject: '', body: '', text: d1.text })).ok && (await tget())['cad:lm1'].text_on === 0, 'a save that leaves the switch out keeps it as it was');
+  ok((await own.post('tplsave', { loc: L1, tkey: 'cad:lm1', name: d1.name, subject: '', body: '', text: d1.text, textOn: true })).ok && (await tget())['cad:lm1'].text_on === 1, 'switched back on');
+  const on = await cl.post('add', { loc: L1, name: 'Test Texton', phone: '303-555-0195', email: 'test.texton@example.com', source: 'Indeed' });
+  await cl.post('process', { id: on.id, fields: {} });
+  const o2 = (await cl.post('call', { id: on.id, outcome: 'lm1' })).a; const t2 = o2.outbox.filter((m) => /Day 1/.test(m.trig));
+  ok(t2.length === 1 && t2[0].channel === 'text' && /^held: texting is phase 2/.test(t2[0].status), 'on again: Day 1\'s text is written, and held (texting as a whole is still off)');
+  const o3 = (await cl.post('call', { id: on.id, outcome: 'lm2' })).a; ok(!o3.outbox.some((m) => /Day 2/.test(m.trig) && m.channel === 'text'), 'Day 2 still writes no text');
+  /* texting as a whole stays off: every text anywhere is held or cancelled, never sent; the scheduler's SMS stays off; email.send stays false */
+  const tx = sql("SELECT status, COUNT(*) AS n FROM outbox WHERE channel = 'text' GROUP BY status");
+  ok(tx.length > 0 && tx.every((r) => /^held/.test(r.status) || r.status === 'cancelled'), 'global texting off: no text in the outbox is anything but held (or cancelled)', JSON.stringify(tx));
+  ok((await own.get('loc', { loc: L1 })).loc.settings.email.send === false && !/sendText|smsSend|twilio/i.test(readFileSync(join(APP, 'api', 'lib.php'), 'utf8')), 'nothing in the desk sends a text; email sending stays off');
+  const pg = readFileSync(join(APP, 'index.html'), 'utf8'); ok(/id="tpton"/.test(pg) && /textOn: \$\('#tpton'\)\.checked/.test(pg), 'the page: a Text on switch in Admin, Templates, saved with the template');
 }
 
 section('Cai\'s texts (9 Dec) and the round questionnaire (9 Dec)');
@@ -1287,13 +1315,14 @@ try {
   writeFileSync(join(D, 'old-setup.php'), `<?php require 'lib.php'; $l = one('SELECT * FROM locations'); $s = json_decode($l['settings'], true);
 $s['phone'] = '303-555-0199'; $s['jobs'] = ['Test job kept']; $s['followup']['maxTries'] = 6; q('UPDATE locations SET settings = ? WHERE id = ?', [json_encode($s), $l['id']]);
 q("UPDATE templates SET body = 'Edited before the change' WHERE tkey = 'lm1'");
+q("INSERT OR REPLACE INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?, 'cad:lm2', 'Text: Day 2, left message 2 (Cai to write)', '', '', 'CAI TO WRITE. Hi {first_name}, {location} again.')", [$l['id']]);
 $a = appCreate((int) $l['id'], ['name' => 'Test Applicant Old', 'phone' => '+13035550198', 'email' => '', 'job' => '', 'source' => 'Other', 'source_detail' => '', 'city' => '', 'zip' => ''], 'test', 'test');
 q("UPDATE applicants SET status = 'removed', removed_reason = 'Asked not to be contacted' WHERE id = ?", [$a['id']]);`);
   run(OLD, [join(D, 'old-setup.php')]);
   ok(!/schema\.v/.test(run(OLD, ['-r', "require 'lib.php'; echo json_encode(all('SELECT k FROM kv'));"])), 'an older database (made by the code before the additions)');
   const chk2 = JSON.parse(run(join(APP, 'api'), ['hire.php', 'check']));
   writeFileSync(join(D, 'new-read.php'), `<?php require 'lib.php'; $l = one('SELECT * FROM locations'); echo json_encode(['eff' => locSettings($l), 'stored' => json_decode($l['settings'], true),
-  'tpl' => array_column(all('SELECT tkey, body FROM templates'), 'body', 'tkey'), 'app' => one('SELECT status, removed_reason, opted_out, rating, no_email, vetted_by FROM applicants'), 'v' => kvGet('schema.v'),
+  'tpl' => array_column(all('SELECT tkey, body FROM templates'), 'body', 'tkey'), 'lm2' => one("SELECT name, text, text_on FROM templates WHERE tkey = 'cad:lm2'"), 'tson' => (int) val("SELECT COUNT(*) FROM templates WHERE text_on = 1"), 'app' => one('SELECT status, removed_reason, opted_out, rating, no_email, vetted_by FROM applicants'), 'v' => kvGet('schema.v'),
   'cols' => array_column(all('PRAGMA table_info(interviews)'), 'name'), 'rounds' => array_column(all('SELECT name FROM rounds ORDER BY pos, id'), 'name'),
   'tnames' => array_column(all("SELECT t.name FROM templates t JOIN rounds r ON t.tkey = 'booked:' || r.id WHERE r.name = 'Orientation'"), 'name')]);`);
   const nr = JSON.parse(run(join(APP, 'api'), [join(D, 'new-read.php')]));
@@ -1303,7 +1332,8 @@ q("UPDATE applicants SET status = 'removed', removed_reason = 'Asked not to be c
   ok(nr.tpl.lm1 === 'Edited before the change' && ['cancelled', 'bookinglink', 'reactivation', 'missedcall'].every((k) => k in nr.tpl), 'an edited template is kept; the new templates are added');
   ok(nr.app.opted_out === 1 && nr.app.rating === null && nr.app.no_email === 0 && ['done_by', 'self', 'uid', 'seq'].every((c) => nr.cols.includes(c)), 'the new columns are added; an earlier "Asked not to be contacted" counts as opted out');
   ok(nr.rounds.join('|') === '1st interview|2nd interview|Final round|Orientation|First day' && nr.tnames.join() === 'Booked: Orientation', 'version 5 (10 Dec): Training became Orientation, a Final round went in before it, the template names follow', JSON.stringify([nr.rounds, nr.tnames]));
-  ok(nr.v === 5 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 5) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
+  ok(nr.lm2 && nr.lm2.text === '' && nr.lm2.text_on === 0 && nr.lm2.name === 'Text: Day 2, left message 2' && nr.tson > 5, 'version 6 (11 Dec): the Day 2 placeholder text is gone and its text is off; the others stay on', JSON.stringify(nr.lm2));
+  ok(nr.v === 6 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 6) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
 } catch (e) { ok(false, 'the migration test ran', e.message.slice(0, 500)); }
 
 ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));

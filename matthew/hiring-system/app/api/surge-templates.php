@@ -283,7 +283,7 @@ function surgeQuestionList(): array {
  * Typos fixed (listed in the report to Matthew): "ILet" -> "Let", "leink" -> "link", the name "Referal" -> "Referral", "You're in,
  * {first_name}" got its "!". Her curly apostrophes became straight ones (a curly one turns a text into a longer, costlier message).
  * The text bodies carry "Reply STOP to opt out" automatically (tplRender). Only the TEXT of a trigger changes; the email stays.
- * Where each goes: Open -> cad:open; Day 1/LM1 -> cad:lm1; Day 3/LM3 -> cad:lm3 (Day 2 was not in her email: cad:lm2 stays a placeholder);
+ * Where each goes: Open -> cad:open; Day 1/LM1 -> cad:lm1; Day 3/LM3 -> cad:lm3 (Day 2 has no text: cad:lm2 is blank with its text off, 11 Dec);
  * Preliminary Interview Confirmation -> Booked, 1st interview; Evening Text Reminder -> Reminder, 1st interview; No Show -> noshow;
  * Welcome/Orientation -> onboard (Brought on board); Reactivation Day 1 -> reactivation; Reactivation Day 2, the calendar link and the
  * referral text -> named templates a caller picks (free:...). */

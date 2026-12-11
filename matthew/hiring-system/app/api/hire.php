@@ -325,7 +325,7 @@ function handle(string $action, bool $isPost, array $b): array {
         foreach ($rows as &$r) $r['rounds'] = all("SELECT r.name, i.start, i.status FROM interviews i JOIN rounds r ON r.id = i.round_id WHERE i.app_id = ? ORDER BY i.start", [$r['id']]);
         return ['rows' => $rows];
     }
-    if ($action === 'templates') { $lid = (int) $L; need($me, $lid, 'view'); return ['templates' => all('SELECT tkey, name, subject, body, text FROM templates WHERE loc_id = ? ORDER BY tkey', [$lid])]; }
+    if ($action === 'templates') { $lid = (int) $L; need($me, $lid, 'view'); return ['templates' => all('SELECT tkey, name, subject, body, text, text_on FROM templates WHERE loc_id = ? ORDER BY tkey', [$lid])]; }
     if ($action === 'report') { $ids = scope($me, $L, 'admin'); $r = report($ids, (string) ($b['kind'] ?? 'show'), $b); if (($b['csv'] ?? '') === '1') csvOut($r, (isDemo() ? 'DEMO-' : '') . 'hiring-' . preg_replace('/[^a-z]/', '', (string) ($b['kind'] ?? 'report')) . '.csv'); return ['report' => $r]; }
     if ($action === 'team') {
         $lid = (int) $L; need($me, $lid, 'admin');
@@ -549,14 +549,16 @@ function handle(string $action, bool $isPost, array $b): array {
         $lid = (int) $L; need($me, $lid, 'admin'); $k = (string) ($b['tkey'] ?? '');
         if ($k === 'new') { $k = 'free:' . slugify((string) ($b['name'] ?? 'message')); }
         if (!preg_match('/^(lm1|lm2|noshow|rescheduled|onboard|cancelled|bookinglink|reactivation|missedcall|outreach|questionnaire|cad:[a-z0-9-]+|(booked|reminder):\d+|free:[a-z0-9-]+)$/', $k)) fail('Unknown template.');
-        q('INSERT INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?,?,?,?,?,?) ON CONFLICT (loc_id, tkey) DO UPDATE SET name = excluded.name, subject = excluded.subject, body = excluded.body, text = excluded.text',
-            [$lid, $k, oneLine($b['name'] ?? $k, 80), oneLine($b['subject'] ?? '', 200), clean($b['body'] ?? '', 6000), clean($b['text'] ?? '', 1000)]);
-        logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'template saved', 'loc' => $lid, 'tkey' => $k]);
+        /* 11 Dec 2026 (Cai): textOn, the template's own text on/off; left out, it stays as it was (a new template starts on) */
+        $on = array_key_exists('textOn', $b) ? (!empty($b['textOn']) ? 1 : 0) : (int) (val('SELECT text_on FROM templates WHERE loc_id = ? AND tkey = ?', [$lid, $k]) ?? 1);
+        q('INSERT INTO templates (loc_id, tkey, name, subject, body, text, text_on) VALUES (?,?,?,?,?,?,?) ON CONFLICT (loc_id, tkey) DO UPDATE SET name = excluded.name, subject = excluded.subject, body = excluded.body, text = excluded.text, text_on = excluded.text_on',
+            [$lid, $k, oneLine($b['name'] ?? $k, 80), oneLine($b['subject'] ?? '', 200), clean($b['body'] ?? '', 6000), clean($b['text'] ?? '', 1000), $on]);
+        logLine('audit.log', ['at' => $now, 'by' => $ME, 'kind' => 'template saved', 'loc' => $lid, 'tkey' => $k, 'textOn' => $on]);
         return ['tkey' => $k];
     }
     if ($action === 'tplpreview') {
         $lid = (int) $L; need($me, $lid, 'view'); $l = loc($lid);
-        $t = ['subject' => (string) ($b['subject'] ?? ''), 'body' => (string) ($b['body'] ?? ''), 'text' => (string) ($b['text'] ?? '')];
+        $t = ['subject' => (string) ($b['subject'] ?? ''), 'body' => (string) ($b['body'] ?? ''), 'text' => (string) ($b['text'] ?? ''), 'text_on' => !array_key_exists('textOn', $b) || !empty($b['textOn']) ? 1 : 0];
         if (($b['tkey'] ?? '') !== '' && !isset($b['body'])) $t = one('SELECT * FROM templates WHERE loc_id = ? AND tkey = ?', [$lid, $b['tkey']]) ?: $t;
         $app = !empty($b['id']) ? needApp($me, (int) $b['id'], 'view') : ['id' => 0, 'loc_id' => $lid, 'name' => 'Test Applicant', 'phone' => '+15550100', 'email' => 'test.applicant@example.com', 'job' => (string) (locSettings($l)['jobs'][0] ?? 'Sales representative')];
         $r = one('SELECT * FROM rounds WHERE loc_id = ? AND active = 1 ORDER BY pos LIMIT 1', [$lid]);

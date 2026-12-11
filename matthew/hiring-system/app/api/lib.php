@@ -118,7 +118,7 @@ CREATE TABLE IF NOT EXISTS interviews (id INTEGER PRIMARY KEY, app_id INTEGER NO
 CREATE INDEX IF NOT EXISTS iv_slot ON interviews (round_id, start, status);
 CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, trig TEXT NOT NULL, channel TEXT NOT NULL,
   dest TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, due_at INTEGER NOT NULL, status TEXT NOT NULL, iv_id INTEGER);
-CREATE TABLE IF NOT EXISTS templates (loc_id INTEGER NOT NULL, tkey TEXT NOT NULL, name TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', PRIMARY KEY (loc_id, tkey));
+CREATE TABLE IF NOT EXISTS templates (loc_id INTEGER NOT NULL, tkey TEXT NOT NULL, name TEXT NOT NULL, subject TEXT NOT NULL DEFAULT '', body TEXT NOT NULL DEFAULT '', text TEXT NOT NULL DEFAULT '', text_on INTEGER NOT NULL DEFAULT 1, PRIMARY KEY (loc_id, tkey));
 CREATE TABLE IF NOT EXISTS spend (loc_id INTEGER NOT NULL, month TEXT NOT NULL, source TEXT NOT NULL, amount REAL NOT NULL, PRIMARY KEY (loc_id, month, source));
 CREATE TABLE IF NOT EXISTS mailin (id INTEGER PRIMARY KEY, loc_id INTEGER NOT NULL, at INTEGER NOT NULL, by TEXT NOT NULL, raw TEXT NOT NULL, parsed TEXT NOT NULL, status TEXT NOT NULL, app_id INTEGER);
 CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT NOT NULL);
@@ -146,8 +146,10 @@ SQL);
    Version 4 (9 Dec 2026): the questionnaire's three tables (qlinks, qanswers, alerts; schema()) and the "Round 3 questionnaire" template.
    Version 5 (10 Dec 2026, Cai): "Training" is "Orientation" (rounds renamed; interviews keep their round by id, so nothing else moves), a
    Final round between the 2nd interview and Orientation where a location has none, the booked / reminder templates named after their
-   rounds again, and the message scheduler's two tables (schedules, schedruns; schema()). */
-const SCHEMA_V = 5;
+   rounds again, and the message scheduler's two tables (schedules, schedruns; schema()).
+   Version 6 (11 Dec 2026, Cai): each template's text has its own on/off (templates.text_on, 1 = on). Day 2's text (cad:lm2) is off and its
+   placeholder wording is gone ("Day 2 doesn't have a text"); a Day 2 text she has written herself is kept, only switched off. */
+const SCHEMA_V = 6;
 function migrate(PDO $p): void {
     $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
     if ($ver() >= SCHEMA_V) return;
@@ -164,11 +166,13 @@ function migrate(PDO $p): void {
         $add('interviews', ['done_by' => "TEXT NOT NULL DEFAULT ''", 'self' => 'INTEGER NOT NULL DEFAULT 0', 'uid' => "TEXT NOT NULL DEFAULT ''", 'seq' => 'INTEGER NOT NULL DEFAULT 0']);
         $add('outbox', ['attach_name' => "TEXT NOT NULL DEFAULT ''", 'attach' => "TEXT NOT NULL DEFAULT ''"]);
         $add('people', ['feed_hash' => "TEXT NOT NULL DEFAULT ''", 'feed_at' => 'INTEGER']);
+        $add('templates', ['text_on' => 'INTEGER NOT NULL DEFAULT 1']);
         $p->exec("CREATE TABLE IF NOT EXISTS booklinks (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL, tok_hash TEXT NOT NULL UNIQUE,
             by TEXT NOT NULL, at INTEGER NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0)");
         $p->exec('CREATE INDEX IF NOT EXISTS bl_app ON booklinks (app_id)');
         $p->exec("UPDATE applicants SET opted_out = 1 WHERE removed_reason = " . $p->quote(OPT_OUT_REASON) . " OR id IN (SELECT app_id FROM history WHERE kind = 'removed' AND data LIKE " . $p->quote('%' . OPT_OUT_REASON . '%') . ")");
         foreach ($p->query('SELECT id FROM locations')->fetchAll() as $l) { roundsV5($p, (int) $l['id']); tplDefaults((int) $l['id']); tplNamesFromRounds((int) $l['id']); }
+        if ($ver() < 6) $p->exec("UPDATE templates SET text_on = 0, text = CASE WHEN text LIKE 'CAI TO WRITE%' THEN '' ELSE text END, name = REPLACE(name, ' (Cai to write)', '') WHERE tkey = 'cad:lm2'");
         $p->exec("INSERT INTO kv (k, v) VALUES ('schema.v', '" . SCHEMA_V . "') ON CONFLICT (k) DO UPDATE SET v = excluded.v");
         $p->exec('COMMIT');
     } catch (Throwable $e) { $p->exec('ROLLBACK'); throw $e; }
@@ -319,7 +323,8 @@ function tplDefaultList(int $locId): array {
         /* 9 Dec 2026: the call-list sequence's texts; placeholders until Cai writes them (texting is phase 2: nothing sends) */
         'cad:open' => ['Text: Open / New (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, this is {location} about your application."],
         'cad:lm1' => ['Text: Day 1, left message 1 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, {location} here. We just left you a voicemail."],
-        'cad:lm2' => ['Text: Day 2, left message 2 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, {location} again. We left another voicemail."],
+        /* 11 Dec 2026 (Cai): "Day 2 doesn't have a text": no wording, and its text is off (tplTextOff) */
+        'cad:lm2' => ['Text: Day 2, left message 2', '', '', ''],
         'cad:lm3' => ['Text: Day 3, left message 3 (Cai to write)', '', '', "CAI TO WRITE. Hi {first_name}, last try from {location} for now."],
         'questionnaire' => ['Round 3 questionnaire', 'A few questions before your interview, {first_name}', "Hi {first_name},\n\nBefore your {round}, please take a few minutes to answer some questions:\n{questionnaire_link}\n\nThe link works for a week, and you can change your answers until then. Questions: {phone}.", "Hi {first_name}, {location} here. Before your {round}, please answer a few questions: {questionnaire_link}"],
         'outreach' => ['First outreach', 'Thanks for applying, {first_name}', "Hi {first_name},\n\nThanks for applying with {location}. We'd like to set up an interview. Reply here or call or text {phone}.", "Hi {first_name}, thanks for applying with {location}. Call or text {phone} to set up an interview."],
@@ -331,9 +336,12 @@ function tplDefaultList(int $locId): array {
     foreach ($T as $k => $t) $T[$k] = ['name' => $t[0], 'subject' => $t[1], 'body' => $t[2] !== '' ? $t[2] . $sign : '', 'text' => $t[3]];
     return $T;
 }
+/* the templates whose text starts off (11 Dec 2026, Cai: no Day 2 text for now; she can turn it on in Admin, Templates) */
+const TPL_TEXT_OFF = ['cad:lm2'];
+function tplTextOn(int $locId, string $tkey): bool { return $tkey !== '' && (bool) val("SELECT 1 FROM templates WHERE loc_id = ? AND tkey = ? AND text_on = 1 AND TRIM(text) <> ''", [$locId, $tkey]); }
 function tplDefaults(int $locId): void {
     foreach (tplDefaultList($locId) as $k => $t)
-        q('INSERT OR IGNORE INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?, ?, ?, ?, ?, ?)', [$locId, $k, $t['name'], $t['subject'], $t['body'], $t['text']]);
+        q('INSERT OR IGNORE INTO templates (loc_id, tkey, name, subject, body, text, text_on) VALUES (?, ?, ?, ?, ?, ?, ?)', [$locId, $k, $t['name'], $t['subject'], $t['body'], $t['text'], in_array($k, TPL_TEXT_OFF, true) ? 0 : 1]);
 }
 function nextBusinessDay(DateTimeZone $tz, int $now): string {
     $d = (new DateTimeImmutable('@' . $now))->setTimezone($tz)->modify('+1 day');
@@ -361,7 +369,8 @@ function hasSignoff(string $body): bool {
 }
 function tplRender(array $t, array $app, array $loc, ?array $iv, string $by, array $vars = []): array {
     $v = array_merge(mergeVals($app, $loc, $iv, $by), $vars);
-    $text = strtr((string) $t['text'], $v);
+    /* 11 Dec 2026 (Cai): a template whose text is switched off has no text at all (nothing written to the outbox, nothing shown as missing) */
+    $text = isset($t['text_on']) && !(int) $t['text_on'] ? '' : strtr((string) $t['text'], $v);
     if (trim($text) !== '' && stripos($text, 'reply stop') === false) $text = rtrim($text) . ' Reply STOP to opt out.';
     $body = strtr((string) $t['body'], $v);
     $sign = "Thanks,\n" . $loc['name'];

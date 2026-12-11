@@ -65,7 +65,7 @@ function rqAddFile(array $batch, string $name, string $tmp, string $by): int {
             [$batch['id'], $lid, $fid, 'open', $ext === 'png' ? 'none' : 'wait', $batch['source'], $batch['job'], $batch['notes'], $by, $now, $now]);
         $rid = (int) db()->lastInsertId();
         /* with the call-list sequence on, the ticks start as its first step has them (Cai: email and text) */
-        if ($c = cadence(loc($lid))) q('UPDATE rqueue SET send_email = ?, send_text = ? WHERE id = ?', [($c['steps'][0]['email'] ?? '') !== '' ? 1 : 0, ($c['steps'][0]['text'] ?? '') !== '' ? 1 : 0, $rid]);
+        if ($c = cadence(loc($lid))) q('UPDATE rqueue SET send_email = ?, send_text = ? WHERE id = ?', [($c['steps'][0]['email'] ?? '') !== '' ? 1 : 0, tplTextOn($lid, (string) ($c['steps'][0]['text'] ?? '')) ? 1 : 0, $rid]);
         return $rid;
     });
 }
