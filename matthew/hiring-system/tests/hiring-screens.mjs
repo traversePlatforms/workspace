@@ -64,7 +64,9 @@ const run = async (w, hgt, tag) => {
   /* 9 Dec (Cai): People merged into the Call Hub: status tiles filter the list; Everyone shows what People showed */
   await need('#ctiles .stat[data-c="lm3"]', 'the LM3 tile'); await need('#ctiles .stat[data-c="offhold"]', 'the Came off hold tile'); await page.evaluate(() => document.querySelector('#ctiles .stat[data-c="open"]').click()); await wait(600); await snap('hub-tile-open');
   await page.evaluate(() => document.querySelector('[data-cl=""]').click()); await wait(600); await snap('people');
-  await page.evaluate(() => document.querySelector('#lst_rows tr.click')?.click()); await wait(800); await need('.drawer .stars', 'stars in the drawer'); await snap('drawer');
+  /* 11 Dec (Cai): a name in the Call Hub list opens in the middle; "Open their page" opens the drawer */
+  await page.evaluate(() => document.querySelector('#lst_rows tr.click td')?.click()); await wait(800); await need('#nextc #cname', 'the person in the middle'); await need('#nextc .stars', 'stars on the middle card');
+  await page.evaluate(() => document.querySelector('#copen')?.click()); await wait(800); await need('.drawer .stars', 'stars in the drawer'); await snap('drawer');
   await page.evaluate(() => document.querySelector('#dlink')?.click()); await wait(500); await need('#lgo', 'booking link panel'); await snap('link'); await page.evaluate(() => document.querySelector('#lx')?.click());
   await page.evaluate(() => document.querySelector('#dx')?.click());
   await view('calendar'); await need('#rsp', 'Resend'); await page.click('#rsp'); await wait(600); await snap('calendar');

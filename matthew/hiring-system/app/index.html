@@ -31,6 +31,8 @@ main{padding:14px;max-width:1500px;margin:0 auto}
 .mute{color:var(--mute)}.small{font-size:13px}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 6px}
 .chip{display:inline-block;background:var(--chip);border-radius:20px;padding:1px 9px;font-size:12.5px}
 .st-new{background:#e3ecf9}.st-booked{background:#e5f3ea}.st-showed{background:#d6efdf}.st-noshow{background:#fbe5d6}.st-removed{background:#eee;color:#666}.st-hired{background:#cfe9d9}.st-left{background:#eee}
+.holdbox{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#faf8fd}.holdbox textarea{flex:1 1 100%;min-height:44px;margin:0}
+.holdnote{background:#efe9f8;border:2px solid #8f6cc4;border-radius:8px;padding:8px 12px;margin:8px 0}.holdnote.waiting{border-width:1px;border-color:#cbbbe3}.hn{white-space:pre-wrap;font-size:15px;margin-top:2px}
 .warn{background:#fff6e5;border:1px solid #f0d29a;border-radius:8px;padding:8px 10px;margin:8px 0}.okbox{background:#eef8f1;border:1px solid #bfe2cb;border-radius:8px;padding:8px 10px;margin:8px 0}
 table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:12.5px;color:var(--mute);font-weight:600;background:#f8fafb}
 tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fb}
@@ -48,7 +50,8 @@ tr.click{cursor:pointer}tr.click:hover td{background:#f5f8fb}
 .stars{display:inline-flex;gap:0;white-space:nowrap}.stars button{border:0;background:none;padding:0 2px;min-height:26px;font-size:19px;line-height:1;color:#c4ccd4}.stars button.on{color:#c98a00}.stars button:hover{color:#8a6100}
 .qn{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}.qn button{padding:2px 8px;min-height:28px;font-size:12.5px;border-radius:14px}.qnin{min-height:30px;padding:3px 7px;font-size:13px}
 .st-hold{background:#efe9f8}.st-react{background:#fff1d6}.feedurl{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.5px;word-break:break-all;background:#f6f8fa;border:1px solid var(--line);border-radius:6px;padding:6px 8px}
-.hub>*,.grid2>*{min-width:0}.qnin{width:100%}
+.hub>*,.grid2>*{min-width:0}.hnl{color:#5b3f8c}
+@media (min-width:1001px) and (max-width:1279px){.hub:not(.nowork){grid-template-columns:minmax(260px,320px) minmax(0,1fr);grid-template-rows:auto 1fr}.hub:not(.nowork) .htiles{grid-column:1;grid-row:1}.hub:not(.nowork) .hmid{grid-column:2;grid-row:1/span 2}.hub:not(.nowork) .hlist{grid-column:1;grid-row:2}.hub:not(.nowork) .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.hub:not(.nowork) .stat{margin:0}.hub:not(.nowork) .hlist .c3{display:none}}.qnin{width:100%}
 /* the list in narrow places (the Call Hub's column, a phone): job, source and next go under the name instead of their own columns */
 .js2{display:none}.hub .list .c4,.hub .list .c5{display:none}.hub .list .js2{display:block}
 @media (max-width:560px){.list .c4,.list .c5{display:none}.list .js2{display:block}}
@@ -188,10 +191,45 @@ function wireRate(root, after) {
   $$('[data-qq]', root).forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const i = $(`[data-qn="${b.dataset.qq}"]`, root); const v = (i.value ? i.value.replace(/[.;,\s]+$/, '') + '; ' : '') + b.dataset.t; i.value = v.slice(0, 160); i.onchange(); }));
 }
 /* On hold with the day they come off it (Process, the Call Hub card, the drawer; 10 Dec: one per screen, so each has its own ids). On that
-   day they move to the Call Hub's "Came off hold" list by themselves. */
+   day they move to the Call Hub's "Came off hold" list by themselves. 11 Dec (Cai): an optional time that day (no time = the start of the
+   day, as before) and a hold note, shown when they come off hold. */
+const todayStr = () => new Date().toLocaleString('sv-SE', { timeZone: S.tz }).slice(0, 10);
 const tomorrowStr = () => new Date(Date.now() + 86400000).toLocaleString('sv-SE', { timeZone: S.tz }).slice(0, 10);
-function holdControl(p = '') { return `<span class="row"><input type="date" id="${p}hold_until" min="${tomorrowStr()}" style="width:auto" title="Comes off hold on this day: they move to Came off hold on the Call Hub (optional)" aria-label="Comes off hold on"><button class="s" id="${p}holdgo">On hold</button></span>`; }
-function holdGo(a, after, p = '') { const u = $('#' + p + 'hold_until').value; tryDo(async () => { await post('hold', { id: a.id, until: u }); toast('On hold' + (u ? ' until ' + u + '; then in Came off hold' : ' (no date)') + '.'); after(); }); }
+function holdControl(p = '') {
+  return `<div class="holdbox"><b>On hold</b><label class="row" style="margin:0">until <input type="date" id="${p}hold_until" min="${todayStr()}" style="width:auto" title="The day they come off hold (optional): they move to Came off hold on the Call Hub" aria-label="Comes off hold on"></label>
+  <label class="row" style="margin:0">at <input type="time" id="${p}hold_time" step="300" style="width:auto" title="Optional: the time that day. With no time they come off when the day begins." aria-label="Time (optional)"> <span class="mute small">(optional)</span></label>
+  <textarea id="${p}hold_note" rows="2" maxlength="1000" placeholder="Hold note: why, and what to say when you call back. Shown when they come off hold." aria-label="Hold note"></textarea><button class="s" id="${p}holdgo">On hold</button></div>`;
+}
+/* "Dec 14" for a day hold, "Dec 14, 2:30 PM" when a time was picked (a hold that starts at midnight is a day hold) */
+const fmtHold = (t) => { if (!t) return ''; const hm = new Date(t * 1000).toLocaleTimeString('en-GB', { timeZone: S.tz, hour: '2-digit', minute: '2-digit' }); return hm === '00:00' ? fmtD(t) : fmtT(t); };
+function holdGo(a, after, p = '') {
+  const u = $('#' + p + 'hold_until').value, t = $('#' + p + 'hold_time').value, n = $('#' + p + 'hold_note').value.trim();
+  if (t && !u) return toast('Pick the day too, for the time.');
+  if (u && !t && u <= todayStr()) return toast('Pick a later day, or a time today.');
+  tryDo(async () => { await post('hold', { id: a.id, until: u, time: t, note: n }); toast('On hold' + (u ? ' until ' + u + (t ? ' ' + t : '') + '; then in Came off hold' : ' (no date)') + (n ? ', with the hold note' : '') + '.'); after(); });
+}
+/* 11 Dec 2026 (Cai): the hold note, shown big when they come off hold (Call Hub card, their page), smaller while they wait on hold */
+function holdNoteBox(a) {
+  const view = `<a href="#" data-vnotes="${a.id}">View notes</a>`, who = a.hold_note_at ? `<span class="mute small"> · ${h(a.hold_note_by)}, ${fmtT(a.hold_note_at)}</span>` : '';
+  if (a.offHold) return `<div class="holdnote"><div class="row" style="justify-content:space-between"><b>Came off hold</b>${view}</div>${a.hold_note ? `<div class="small">Hold note${who}</div><div class="hn">${h(a.hold_note)}</div>` : '<div class="small mute">No hold note was written.</div>'}</div>`;
+  if (a.status === 'hold') return `<div class="holdnote waiting"><div class="row" style="justify-content:space-between"><b>On hold ${a.hold_until ? 'until ' + fmtHold(a.hold_until) : '(no date)'}</b>${view}</div>${a.hold_note ? `<div class="small">Hold note${who}</div><div class="hn">${h(a.hold_note)}</div>` : ''}</div>`;
+  return '';
+}
+function wireViewNotes(root) { $$('[data-vnotes]', root).forEach((x) => (x.onclick = (e) => { e.preventDefault(); e.stopPropagation(); notesModal(+x.dataset.vnotes); })); }
+/* their full notes and history in one place (View notes) */
+async function notesModal(id) {
+  const r = await tryDo(() => api('applicant', { id })); if (!r) return; const a = r.a;
+  const m = document.createElement('div'); m.className = 'modal'; document.body.append(m);
+  const calls = (a.calls || []).filter((c) => c.note), shut = () => m.remove();
+  m.innerHTML = `<div class="card"><button class="x s" id="nmx">Close</button><h2>${h(a.name || '(no name)')}: notes</h2>
+  ${a.hold_note ? `<h3>Hold note <span class="mute small">${h(a.hold_note_by)}${a.hold_note_at ? ', ' + fmtT(a.hold_note_at) : ''}</span></h3><div class="hn">${h(a.hold_note)}</div>` : ''}
+  <h3>Notes</h3>${a.notes ? `<div class="hn">${h(a.notes)}</div>` : '<div class="mute small">None.</div>'}
+  ${a.qnote ? `<h3>Quick note</h3><div>${h(a.qnote)}</div>` : ''}
+  ${calls.length ? `<h3>Call notes</h3><div class="hist">${calls.map((c) => `<div><span class="mute">${fmtT(c.at)} · ${h(c.by)}</span> ${h(S.me.outcomes[c.outcome] || c.outcome)}: ${h(c.note)}</div>`).join('')}</div>` : ''}
+  <h3>History</h3>${histHtml(a)}<div class="row" style="margin-top:10px"><button class="s" id="nmopen">Open their page</button></div></div>`;
+  $('#nmx', m).onclick = shut; m.onclick = (e) => { if (e.target === m) shut(); };
+  $('#nmopen', m).onclick = () => { shut(); openApp(id); };
+}
 function dupBox(a, onDone) {
   if (!a.dups?.length || a.dupKept) return '';
   return `<div class="warn"><b>Possible duplicate</b>${a.dups.map((d) => `<div class="row small" style="margin-top:6px"><span>#${d.id} ${h(d.name)} · ${h(d.phone)} ${h(d.email)} · ${h(d.job)} · ${chip(d.status)} · ${h(d.why.join(', '))}</span>
@@ -232,7 +270,8 @@ async function alertsModal() {
   if ($('#alall')) $('#alall').onclick = async () => { await post('alertseen', { id: 0 }); m.remove(); alertsPoll(); };
 }
 function histHtml(a) {
-  const k = (x) => x.data && Object.keys(x.data).length ? ' — ' + h(Object.entries(x.data).map(([kk, v]) => (kk === 'start' ? fmtT(v) : typeof v === 'object' ? JSON.stringify(v) : v)).join(', ')) : '';
+  const HL = { until: 'until ', time: 'at ', note: 'hold note: ', from: 'from ' };   /* 11 Dec: an "on hold" entry reads "until 2026-12-14, at 14:30, hold note: ..." */
+  const k = (x) => x.data && Object.keys(x.data).length ? ' — ' + h(Object.entries(x.data).map(([kk, v]) => (x.kind === 'on hold' && HL[kk] ? HL[kk] : '') + (kk === 'start' ? fmtT(v) : typeof v === 'object' ? JSON.stringify(v) : v)).join(', ')) : '';
   return `<div class="hist">${a.history.map((x) => `<div><span class="mute">${fmtT(x.at)} · ${h(x.by)}</span> ${h(x.kind)}${k(x)}</div>`).join('') || '<div class="mute">Nothing yet.</div>'}</div>`;
 }
 function outboxHtml(a) {
@@ -300,8 +339,8 @@ async function procBody() {
   await locFor(a);
   body.innerHTML = `<div class="grid2"><div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Process <span class="mute small">${r.left} new · ${S.porder === 'old' ? 'oldest' : 'newest'} first</span></h2><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
   ${dupBox(a)}${appFieldsForm(a)}<label>Notes</label><textarea id="fnotes">${h(a.notes)}</textarea>${readBox(a)}<label>Rating and quick note</label>${rateBox(a)}
-  <div class="row" style="margin-top:12px"><button class="p" id="save">Save (Enter)</button><button id="book">Book now</button><button id="skipb">Skip for now</button>${holdControl('p')}${removeControl(a)}</div>
-  <p class="small mute">Save moves them to the call list. Enter saves and opens the next. On hold: pick the day they come off it; that day they show in the Call Hub's "Came off hold".</p><h3>History</h3>${histHtml(a)}</div><div>${resumePane(a)}</div></div>`;
+  <div class="row" style="margin-top:12px"><button class="p" id="save">Save (Enter)</button><button id="book">Book now</button><button id="skipb">Skip for now</button>${removeControl(a)}${holdControl('p')}</div>
+  <p class="small mute">Save moves them to the call list. Enter saves and opens the next. On hold: pick the day they come off it (and a time, if you like) and write a hold note; then they show in the Call Hub's "Came off hold" with the note.</p><h3>History</h3>${histHtml(a)}</div><div>${resumePane(a)}</div></div>`;
   const reload = () => { S.ppick = 0; procBody(); hubStatsLoad(); };
   wireDup(body, a, reload); wirePick(body, a, () => procBody()); wireRate(body);
   const save = () => tryDo(async () => { await post('process', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); toast('Saved to the call list.'); reload(); });
@@ -309,6 +348,7 @@ async function procBody() {
   $('#skipb').onclick = () => { S.skip.push(a.id); S.ppick = 0; procBody(); };
   $('#book').onclick = () => tryDo(async () => { await post('edit', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); bookPanel(a, null, reload); });
   $('#rmgo').onclick = () => removeGo(a, reload);
+  $('#phold_note').onkeydown = (e) => e.stopPropagation();   /* Enter in the hold note is a new line, not Save */
   $('#pholdgo').onclick = () => tryDo(async () => { await post('edit', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); holdGo(a, reload, 'p'); });
   body.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') { e.preventDefault(); save(); } };
   if (document.activeElement?.id !== 'psearch' && document.activeElement?.id !== 'porder') $('#fname').focus();
@@ -433,18 +473,92 @@ const STATN = [['calls', 'Calls'], ['connected', 'Connected'], ['messages', 'Lef
 const CTILES = [['open', 'New / Open', 'On the call list and not called yet (or the last call was a call back or a booking link)'], ['noanswer', 'No answer', 'Last call: No answer'],
   ['lm1', 'LM1', 'Last call: Left message 1'], ['lm2', 'LM2', 'Last call: Left message 2'], ['lm3', 'LM3', 'Last call: Left message 3'], ['hold', 'On hold', 'On hold'], ['offhold', 'Came off hold', 'Back on the call list from On hold and not called since']];
 const workAny = () => S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin') || l.roles.includes('caller'))) : canWork();
+/* 11 Dec 2026 (Cai): tapping a tile (or Follow-up due / Everyone) opens the FIRST person of that list in the middle, laid out like the
+   Process form; tapping a name opens that one there; after a call is logged the next one in the list opens. With no tile picked the middle
+   is "Next to call" as before. S.hub: mode 'next' | 'list', cur = the open person, order = the list's ids as shown. */
 async function viewHub() {
   const work = workAny();
-  main().innerHTML = `<div class="hub${work ? '' : ' nowork'}"><div><div class="row small" style="margin-bottom:6px"><b>Call list</b></div><div class="stats" id="ctiles"></div>
+  main().innerHTML = `<div class="hub${work ? '' : ' nowork'}"><div class="htiles"><div class="row small" style="margin-bottom:6px"><b>Call list</b></div><div class="stats" id="ctiles"></div>
   <div class="row small" style="margin-top:4px"><button class="s" data-cl="due">Follow-up due</button><button class="s" data-cl="">Everyone</button></div></div>
-  ${work ? '<div class="card" id="nextc">Loading…</div>' : ''}<div class="card"><div id="lst"></div></div></div>`;
-  $$('[data-cl]').forEach((b) => (b.onclick = () => { S.ctile = ''; listPanel($('#lst'), { status: b.dataset.cl }); callTilesMark(); }));
-  S.ctile = ''; callTilesLoad(); if (work) hubNext(); listPanel($('#lst'), { status: work ? 'due' : '' });
+  ${work ? '<div class="card hmid" id="nextc">Loading…</div>' : ''}<div class="card hlist"><div id="lst"></div></div></div>`;
+  $$('[data-cl]').forEach((b) => (b.onclick = () => { S.ctile = ''; hubTab(b.dataset.cl, b.textContent); callTilesMark(); }));
+  S.ctile = ''; S.hub = { mode: 'next', cur: 0, order: [], first: false, advance: null, title: '' };
+  callTilesLoad(); if (work) hubNext(); hubList({ status: work ? 'due' : '' });
+}
+/* the list on the right; in the Call Hub a tap on a name opens it in the middle (people who can't call get their page, as before) */
+function hubList(init) {
+  const work = workAny() && $('#nextc');
+  listPanel($('#lst'), { ...init, onPick: work ? (id) => { S.hub.mode = 'list'; S.hub.title ||= 'Call list'; hubOpen(id); } : null, onRows: (rows) => hubRows(rows) });
+}
+function hubTab(status, title) {
+  if (!$('#nextc')) return hubList({ status });
+  S.hub = { mode: 'list', cur: 0, order: [], first: true, advance: null, title };
+  $('#nextc').innerHTML = 'Loading…'; hubList({ status });
+}
+function hubRows(rows) {
+  const H = S.hub, ids = rows.map((x) => +x.id);
+  if (H.mode !== 'list' || !$('#nextc')) { H.order = ids; return hubMarkRow(); }
+  if (H.first) { H.first = false; H.order = ids; return ids.length ? hubOpen(ids[0]) : hubEmpty(); }
+  if (H.advance) {   /* the one after the person just done, in the order the list had; else the top of the list */
+    const { from, order } = H.advance; H.advance = null; H.order = ids;
+    const i = order.indexOf(from), after = i < 0 ? [] : order.slice(i + 1).filter((x) => ids.includes(x)), before = (i < 0 ? order : order.slice(0, i)).filter((x) => ids.includes(x));
+    const nx = after[0] ?? ids.find((x) => x !== from && !before.includes(x)) ?? before[0] ?? ids.find((x) => x !== from);
+    return nx ? hubOpen(nx) : hubEmpty(ids.length ? 'Nobody else here.' : '');
+  }
+  H.order = ids; hubMarkRow();
+}
+function hubEmpty(msg = '') {
+  const c = $('#nextc'); if (!c) return; S.hub.cur = 0; hubMarkRow();
+  c.innerHTML = `<h2>${h(S.hub.title || 'Call list')}</h2><p class="mute">${h(msg || 'Nobody here.')}</p>`;
+}
+const hubMarkRow = () => $$('#lst tr.click').forEach((tr) => tr.classList.toggle('on', +tr.dataset.id === S.hub.cur));
+async function hubOpen(id, nx = null) {
+  const r = await tryDo(() => api('applicant', { id })); if (!r || !$('#nextc')) return;
+  hubCard(r.a, nx);
+}
+async function hubNext() {
+  const r = await tryDo(() => api('hubnext', { loc: locParam(), skip: S.hubSkip.join(',') })); if (!r) return;
+  const a = r.a, c = $('#nextc'); if (!c) return; S.hub.mode = 'next';
+  if (!a) { S.hub.cur = 0; hubMarkRow(); c.innerHTML = `<h2>Next to call</h2><p class="mute">No one is due right now.</p>${S.hubSkip.length ? '<button class="s" id="unsk">Show the skipped ones again</button>' : ''}`; if ($('#unsk')) $('#unsk').onclick = () => { S.hubSkip = []; hubNext(); }; return; }
+  hubCard(a, r);
+}
+/* the middle card: the Process form's layout (fields, notes, stars and note), with the call buttons, the hold box and the history */
+async function hubCard(a, nx) {
+  const c = $('#nextc'); await locFor(a); S.hub.cur = a.id; hubMarkRow();
+  const H = S.hub, pos = H.mode === 'list' ? H.order.indexOf(a.id) : -1;
+  const now = new Date(Date.now() + 86400000), dflt = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 11) + '10:00';
+  const live = !['removed', 'hired', 'left'].includes(a.status), canHold = live && a.status !== 'hold' && !a.interviews.some((i) => i.status === 'booked');
+  const top = nx ? `Next to call · ${h(nx.why)} · ${nx.waiting} waiting` : `${h(H.title || 'Call list')}${pos >= 0 ? ` · ${pos + 1} of ${H.order.length}` : ''}`;
+  c.innerHTML = `<div class="row" style="justify-content:space-between"><span class="small mute">${top}</span><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
+  <div class="row" style="margin:2px 0 4px"><h2 style="margin:0">${h(a.name || '(no name)')}</h2>${chip(a.status)}<span class="small mute">tries ${a.tries}${a.miles != null ? ` · ${a.miles} mi` : ''}${a.next_at ? ' · next ' + fmtT(a.next_at) : ''}</span></div>
+  ${seqChip(a.seq)}${holdNoteBox(a)}
+  <div class="row">${a.phone ? `<a class="tel" href="tel:${h(a.phone)}">${h(a.phoneShow)}</a>` : '<span class="mute">No phone</span>'}${a.offHold ? '' : `<a href="#" class="small" data-vnotes="${a.id}">View notes</a>`}</div>
+  ${live && a.status !== 'hold' ? `<label>Note on this call (optional)</label><input id="cnote">
+  <div class="outs">${['noanswer', 'lm1', 'lm2', 'lm3', 'wrong', 'notint'].map((o) => `<button data-o="${o}" class="${o === 'wrong' || o === 'notint' ? 'd' : ''}">${S.me.outcomes[o]}</button>`).join('')}${a.opted_out ? '' : '<button id="clink">Send booking link</button>'}<button class="p" id="cbook">Booked…</button></div>
+  <div class="row"><input type="datetime-local" id="cbat" value="${dflt}" style="width:auto"><button id="cback">Call back at</button></div>` : ''}
+  ${appFieldsForm(a, 'c')}<label>Notes</label><textarea id="cnotes">${h(a.notes)}</textarea><label>Rating and quick note</label>${rateBox(a)}
+  <div class="row" style="margin-top:10px"><button id="csave">Save changes</button><button id="cskip">${H.mode === 'list' ? 'Next' : 'Skip'}</button><button id="copen">Open their page</button>${a.status === 'hold' ? '<button class="s" id="cunhold">Take off hold</button>' : ''}${canHold ? holdControl('c') : ''}</div>
+  <h3>History</h3>${histHtml(a)}`;
+  let dirty = false; $$('input,select,textarea', c).forEach((i) => { if (/^c(name|job|phone|email|source|source_detail|city|zip|no_email|vetted_by|notes)$/.test(i.id)) i.addEventListener('input', () => (dirty = true)); });
+  const saveFields = async () => { if (dirty) { await post('edit', { id: a.id, fields: { ...readFields('c'), notes: $('#cnotes').value } }); dirty = false; } };
+  /* done: in a list, the next one in it opens; otherwise the next one to call */
+  const done = () => { callTilesLoad(); if (H.mode === 'list') { H.advance = { from: a.id, order: [...H.order] }; $('#lst')._reload?.(); } else { hubNext(); $('#lst')._reload?.(); } };
+  const stay = () => { callTilesLoad(); $('#lst')._reload?.(); hubOpen(a.id, H.mode === 'list' ? null : nx); };
+  $$('[data-o]', c).forEach((b) => (b.onclick = () => tryDo(async () => { await saveFields(); await post('call', { id: a.id, outcome: b.dataset.o, note: $('#cnote').value }); toast(S.me.outcomes[b.dataset.o] + ' logged.'); done(); })));
+  if ($('#cback')) $('#cback').onclick = () => tryDo(async () => { await saveFields(); await post('call', { id: a.id, outcome: 'callback', at: $('#cbat').value, note: $('#cnote').value }); toast('Call back set.'); done(); });
+  if ($('#cbook')) $('#cbook').onclick = () => tryDo(async () => { await saveFields(); bookPanel(a, null, done, true); });
+  if ($('#clink')) $('#clink').onclick = () => tryDo(async () => { await saveFields(); await post('booklink', { id: a.id, fromCall: true, note: $('#cnote').value }); toast('Booking link written to the outbox (not sent).'); done(); });
+  if ($('#choldgo')) $('#choldgo').onclick = () => tryDo(async () => { await saveFields(); holdGo(a, done, 'c'); });
+  if ($('#cunhold')) $('#cunhold').onclick = () => tryDo(async () => { await post('unhold', { id: a.id }); toast('Back on the call list.'); stay(); });
+  $('#csave').onclick = () => tryDo(async () => { dirty = true; await saveFields(); toast('Saved.'); stay(); });
+  $('#cskip').onclick = () => { if (H.mode === 'list') { const i = H.order.indexOf(a.id), nxt = H.order[i + 1] ?? H.order.find((x) => x !== a.id); return nxt ? hubOpen(nxt) : hubEmpty('Nobody else here.'); } S.hubSkip.push(a.id); hubNext(); };
+  $('#copen').onclick = () => openApp(a.id);
+  wireRate(c); wireViewNotes(c); wirePick(c, a, stay);
 }
 async function callTilesLoad() {
   const r = await tryDo(() => api('calltiles', { loc: locParam() })); if (!r || !$('#ctiles')) return;
   $('#ctiles').innerHTML = CTILES.map(([k, n, t]) => `<button class="stat ctile" data-c="${k}" title="${h(t)}"><span>${n}</span><b>${r.tiles[k]}</b></button>`).join('');
-  $$('#ctiles .stat').forEach((b) => (b.onclick = () => { S.ctile = b.dataset.c; listPanel($('#lst'), { status: 'c:' + b.dataset.c }); callTilesMark(); }));
+  $$('#ctiles .stat').forEach((b) => (b.onclick = () => { S.ctile = b.dataset.c; hubTab('c:' + b.dataset.c, b.querySelector('span').textContent); callTilesMark(); }));
   callTilesMark();
 }
 const callTilesMark = () => $$('#ctiles .stat').forEach((b) => b.classList.toggle('on', b.dataset.c === S.ctile));
@@ -454,31 +568,6 @@ async function hubStatsLoad() {
   $('#stats').innerHTML = STATN.map(([k, n]) => `<button class="stat" data-k="${k}"><span>${n}</span><b>${r.stats[k].n}</b></button>`).join('');
   $$('#stats .stat').forEach((b) => (b.onclick = () => { const el = $('#pstatl'); el.className = 'card inset'; listPanel(el, { ids: r.stats[b.dataset.k].ids.join(',') || '0', title: b.querySelector('span').textContent + ' today', onClear: () => { el.innerHTML = ''; el.className = ''; } }); }));
 }
-async function hubNext() {
-  const r = await tryDo(() => api('hubnext', { loc: locParam(), skip: S.hubSkip.join(',') })); if (!r) return;
-  const a = r.a, c = $('#nextc');
-  if (!a) { c.innerHTML = `<h2>Next to call</h2><p class="mute">No one is due right now.</p>${S.hubSkip.length ? '<button class="s" id="unsk">Show the skipped ones again</button>' : ''}`; if ($('#unsk')) $('#unsk').onclick = () => { S.hubSkip = []; hubNext(); }; return; }
-  await locFor(a);
-  const now = new Date(Date.now() + 86400000), dflt = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 11) + '10:00';
-  c.innerHTML = `<div class="small mute">${h(r.why)} · ${r.waiting} waiting</div><p class="big">${h(a.name || '(no name)')}</p>
-  <div class="row">${a.phone ? `<a class="tel" href="tel:${h(a.phone)}">${h(a.phoneShow)}</a>` : '<span class="mute">No phone</span>'} ${chip(a.status)} <span class="small mute">tries ${a.tries}</span></div>
-  <div class="small">${h(a.job)} · ${h(a.source)}${a.source_detail ? ' / ' + h(a.source_detail) : ''} · applied ${fmtD(a.applied_at)}${a.miles != null ? ` · ${a.miles} mi` : ''}${a.email ? ' · ' + h(a.email) : ''}</div>
-  <div style="margin-top:8px">${rateBox(a)}</div>
-  <label>Note on this call (optional)</label><input id="cnote">
-  <div class="outs">${['noanswer', 'lm1', 'lm2', 'lm3', 'wrong', 'notint'].map((o) => `<button data-o="${o}" class="${o === 'wrong' || o === 'notint' ? 'd' : ''}">${S.me.outcomes[o]}</button>`).join('')}<button id="clink">Send booking link</button><button class="p" id="cbook">Booked…</button></div>
-  <div class="row"><input type="datetime-local" id="cbat" value="${dflt}" style="width:auto"><button id="cback">Call back at</button><button id="cskip">Skip</button><button id="copen">Open</button></div>
-  <div class="row small" style="margin-top:8px">${holdControl('c')}</div>
-  <h3>History</h3>${histHtml(a)}`;
-  $$('[data-o]', c).forEach((b) => (b.onclick = () => tryDo(async () => { await post('call', { id: a.id, outcome: b.dataset.o, note: $('#cnote').value }); toast(S.me.outcomes[b.dataset.o] + ' logged.'); callTilesLoad(); hubNext(); })));
-  $('#cback').onclick = () => tryDo(async () => { await post('call', { id: a.id, outcome: 'callback', at: $('#cbat').value, note: $('#cnote').value }); toast('Call back set.'); callTilesLoad(); hubNext(); });
-  $('#cbook').onclick = () => bookPanel(a, null, () => { callTilesLoad(); hubNext(); }, true);
-  $('#clink').onclick = () => tryDo(async () => { await post('booklink', { id: a.id, fromCall: true, note: $('#cnote').value }); toast('Booking link written to the outbox (not sent).'); callTilesLoad(); hubNext(); });
-  $('#choldgo').onclick = () => holdGo(a, () => { callTilesLoad(); hubNext(); }, 'c');
-  wireRate(c);
-  $('#cskip').onclick = () => { S.hubSkip.push(a.id); hubNext(); };
-  $('#copen').onclick = () => openApp(a.id);
-}
-
 /* ---- the list (Call Hub right side; People merged in 9 Dec 2026; Process's Today tiles) ---- */
 async function listPanel(el, init = {}) {
   const s = S.loc.settings, st = init.status ?? '';
@@ -490,14 +579,15 @@ async function listPanel(el, init = {}) {
     if (init.ids && !el.dataset.free) p.ids = init.ids;
     const r = await api('list', p); $('#lst_n', el).textContent = r.rows.length + (r.rows.length === 500 ? '+ (first 500)' : '') + ' shown';
     const canRate = S.me.owner || S.L === null || roles().length > 0;
-    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th>Rating · note</th><th class="c4">Job · source</th><th class="c5">Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div><div class="small mute js2">${h(x.job)}${x.source ? ' · ' + h(x.source) : ''}${x.next_at ? ' · next ' + fmtT(x.next_at) : ''}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}${x.status === 'hold' && x.hold_until ? `<div class="small mute">until ${fmtD(x.hold_until)}</div>` : ''}${seqChip(x.seq)}</td>
-    <td class="small">${canRate ? stars(x.id, x.rating) : ''}<input class="qnin" data-qn="${x.id}" maxlength="160" value="${h(x.qnote || '')}" placeholder="Note" style="margin-top:2px"></td><td class="small c4">${h(x.job)}<br>${h(x.source)}</td><td class="small c5">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
-    $$('tr.click', el).forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('.stars,.qnin')) return; openApp(+tr.dataset.id); }));
-    wireRate(el);
+    $('#lst_rows', el).innerHTML = `<table><tr><th>Name</th><th>Status</th><th class="c3">Rating · note</th><th class="c4">Job · source</th><th class="c5">Next</th></tr>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div><div class="small mute js2">${h(x.job)}${x.source ? ' · ' + h(x.source) : ''}${x.next_at ? ' · next ' + fmtT(x.next_at) : ''}</div></td><td>${chip(x.status)}${x.removed_reason ? `<div class="small mute">${h(x.removed_reason)}</div>` : ''}${x.status === 'hold' && x.hold_until ? `<div class="small mute">until ${fmtHold(x.hold_until)}</div>` : ''}${seqChip(x.seq)}${x.hold_note && x.status !== 'hold' && p.status === 'c:offhold' ? `<div class="small hnl" title="${h(x.hold_note)}">Hold note: ${h(x.hold_note.slice(0, 80))}${x.hold_note.length > 80 ? '…' : ''}</div>` : ''}</td>
+    <td class="small c3">${canRate ? stars(x.id, x.rating) : ''}<input class="qnin" data-qn="${x.id}" maxlength="160" value="${h(x.qnote || '')}" placeholder="Note" style="margin-top:2px"></td><td class="small c4">${h(x.job)}<br>${h(x.source)}</td><td class="small c5">${x.next_at ? fmtT(x.next_at) : ''}</td></tr>`).join('')}</table>`;
+    $$('tr.click', el).forEach((tr) => (tr.onclick = (e) => { if (e.target.closest('.stars,.qnin')) return; init.onPick ? init.onPick(+tr.dataset.id) : openApp(+tr.dataset.id); }));
+    wireRate(el); init.onRows && init.onRows(r.rows);
   });
+  el._reload = load;   /* 11 Dec: the Call Hub reloads it after a call, keeping the filters typed in */
   let tmo; ['lst_s', 'lst_src', 'lst_job', 'lst_r', 'lst_o'].forEach((i) => ($('#' + i, el).onchange = () => { el.dataset.free = '1'; load(); }));
   ['lst_q', 'lst_own'].forEach((i) => ($('#' + i, el).oninput = () => { clearTimeout(tmo); el.dataset.free = '1'; tmo = setTimeout(load, 250); }));
-  if ($('#lclear', el)) $('#lclear', el).onclick = () => init.onClear ? init.onClear() : listPanel(el, { status: 'due' });
+  if ($('#lclear', el)) $('#lclear', el).onclick = () => init.onClear ? init.onClear() : listPanel(el, { status: 'due', onPick: init.onPick, onRows: init.onRows });
   $('#lst_s', el).addEventListener('change', () => { if (el.id === 'lst') { S.ctile = $('#lst_s', el).value.startsWith('c:') ? $('#lst_s', el).value.slice(2) : ''; callTilesMark(); } });
   delete el.dataset.free; load();
 }
@@ -510,7 +600,8 @@ async function openApp(id) {
   $('.drawer')?.remove(); const d = document.createElement('div'); d.className = 'drawer'; document.body.append(d);
   const close = () => d.remove(), again = () => { close(); openApp(id); };
   const ivs = a.interviews.map((i) => `<tr><td>${h(i.round_name)}</td><td>${fmtT(i.start)}</td><td>${h(i.status)}${i.confirmed ? ' · confirmed' : ''}</td><td class="small">${h(i.booked_by)}</td><td class="small">${h(i.done_by)}</td><td>${i.status === 'booked' && a.may.mark ? `<button class="s" data-iv="${i.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${i.id}" data-st="showed">Showed</button><button class="s" data-iv="${i.id}" data-st="noshow">No-show</button><button class="s" data-iv="${i.id}" data-st="cancelled">Cancel</button>` : ''}</td></tr>`).join('');
-  d.innerHTML = `<button class="x s" id="dx">Close</button><h2>${h(a.name || '(no name)')} ${chip(a.status)}${a.opted_out ? ' <span class="chip st-removed">Opted out</span>' : ''}${a.no_email ? ' <span class="chip">No email</span>' : ''}</h2>${seqChip(a.seq)}<div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}${a.vetted_by ? ' · vetted by ' + h(a.vetted_by) : ''}${a.status === 'hold' ? (a.hold_until ? ' · on hold until ' + fmtD(a.hold_until) : ' · on hold, no date') : ''}${a.react_n ? ' · reactivated ' + fmtD(a.react_at) : ''}${a.hire_role || a.start_date ? ' · ' + h([a.hire_role, a.start_date && 'starts ' + a.start_date, a.onboard_by && 'brought on by ' + a.onboard_by].filter(Boolean).join(', ')) : ''}</div>
+  d.innerHTML = `<button class="x s" id="dx">Close</button><h2>${h(a.name || '(no name)')} ${chip(a.status)}${a.opted_out ? ' <span class="chip st-removed">Opted out</span>' : ''}${a.no_email ? ' <span class="chip">No email</span>' : ''}</h2>${seqChip(a.seq)}<div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}${a.vetted_by ? ' · vetted by ' + h(a.vetted_by) : ''}${a.status === 'hold' ? (a.hold_until ? ' · on hold until ' + fmtHold(a.hold_until) : ' · on hold, no date') : ''}${a.react_n ? ' · reactivated ' + fmtD(a.react_at) : ''}${a.hire_role || a.start_date ? ' · ' + h([a.hire_role, a.start_date && 'starts ' + a.start_date, a.onboard_by && 'brought on by ' + a.onboard_by].filter(Boolean).join(', ')) : ''}</div>
+  ${holdNoteBox(a)}
   ${a.opted_out ? '<div class="warn small">They asked not to be contacted: nothing is written to the outbox for them, and reactivation never picks them.' + (a.may.admin ? ' <button class="s" id="doptin">Clear the opt-out</button>' : '') + '</div>' : ''}
   ${a.may.mark ? rateBox(a) : ''}${dupBox(a)}${a.may.work ? appFieldsForm(a, 'd') + `<label>Notes</label><textarea id="dnotes">${h(a.notes)}</textarea>` : `<p>${h(a.phoneShow)} · ${h(a.email)} · ${h(a.job)} · ${h(a.source)}</p>`}${readBox(a)}
   <div class="row" style="margin-top:10px">${a.may.work ? '<button class="p" id="dsave">Save changes</button>' : ''}${a.may.mark && !['removed', 'hired', 'left'].includes(a.status) ? '<button id="dbook">Book…</button>' : ''}
@@ -522,7 +613,7 @@ async function openApp(id) {
   <h3>Interviews</h3>${ivs ? `<div style="overflow:auto"><table><tr><th>Round</th><th>When</th><th>Status</th><th>Booked by</th><th>Done by</th><th></th></tr>${ivs}</table></div>` : '<div class="mute small">None yet.</div>'}
   <h3>Note</h3><div class="row"><input id="dnote" style="flex:1"><button class="s" id="dnoteb">Add note</button></div>
   ${outboxHtml(a)}<h3>History</h3>${histHtml(a)}<h3>Resume</h3>${resumePane(a)}`;
-  $('#dx').onclick = close; wireDup(d, a, again); wirePick(d, a, again);
+  $('#dx').onclick = close; wireDup(d, a, again); wirePick(d, a, again); wireViewNotes(d);
   if ($('#dsave')) $('#dsave').onclick = () => tryDo(async () => { await post('edit', { id, fields: { ...readFields('d'), notes: $('#dnotes').value } }); toast('Saved.'); again(); });
   if ($('#dbook')) $('#dbook').onclick = () => bookPanel(a, a.status === 'showed' ? nextRound(a) : null, again);
   if ($('#dhire')) $('#dhire').onclick = () => hireModal(a, false, again);

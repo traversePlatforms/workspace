@@ -60,6 +60,12 @@ Built 7 December 2026; ten additions the same evening (below). Your own product;
 - **Questionnaire** (Cai's Google Form, inside the desk): **Admin, Questionnaire**: type the questions (short text, long text, yes/no, multiple choice, required or not), pick the round that sends it by itself (or none) and how many days the link works. The first question there is a marked EXAMPLE: replace it. **Send questionnaire** on a profile writes the invitation (the "Round 3 questionnaire" template) to the outbox; being booked into the chosen round does it automatically. The applicant answers on a private page and can change answers until the link expires. Their answers show on the profile under **Questionnaire**, with the date. The interviewer who runs that round gets an alert (**Alerts** in the top bar) and a held email with the answers; if the round names no one, the location's admins do. Nothing is sent yet. If they already answered the Google Form, **Admin, Questionnaire, CSV** matches its export to applicants by email, then phone.
 - Both are in **Demo** too: a few made-up applicants have answers, and the demo owner sees the alerts.
 
+## Added 11 December: Cai's round 6
+
+- **On hold with a time and a hold note** (Process, the Call Hub card, their page): pick the day, a time if you like, and write a hold note (why, and what to say on the call back). With no time it works as before: they come off when the day begins. With a time they come off at that time (within about 5 minutes: the cloud computer's tick now runs every 5 minutes).
+- **When they come off hold** their card in the Call Hub (Came off hold) and their page show the hold note in a purple box, with who wrote it and when, and **View notes** opens all their notes and history. The note is in their history too.
+- **Call Hub**: tap a tile (or Follow-up due, Everyone) and the first person in that list opens in the middle, laid out like the Process form, ready to call. Tap another name to open that one. Log the call and the next one in the list opens. "Next" skips ahead. An empty tile says "Nobody here." On an iPad the tiles and the list sit on the left, the person on the right.
+
 ## Getting applicants in
 
 - **+ Add applicant**: by hand, or upload resumes (one applicant per file; the resume is read for name, email, phone, city and ZIP).
@@ -73,7 +79,7 @@ Email sending (off until a mailbox is connected), texting (phase 2, after the ca
 
 ## For changes
 
-Code: `matthew/hiring-system/` in the repo. Tests: `node matthew/hiring-system/tests/hiring-test.mjs` (590 checks) and, for the screens in a browser, `tests/hiring-screens.mjs`. Deploy: `bash matthew/hiring-system/tools/deploy-hiring.sh <label>` (must end "deploy: OK"). The data lives beside public_html in `hiring-data/`, never served; the demo copy in `hiring-data/demo/`. `php hire.php demoreset` (in the api folder) refills the demo from the command line; `php hire.php check --demo` counts it.
+Code: `matthew/hiring-system/` in the repo. Tests: `node matthew/hiring-system/tests/hiring-test.mjs` (615 checks) and, for the screens in a browser, `tests/hiring-screens.mjs`. Deploy: `bash matthew/hiring-system/tools/deploy-hiring.sh <label>` (must end "deploy: OK"). The data lives beside public_html in `hiring-data/`, never served; the demo copy in `hiring-data/demo/`. `php hire.php demoreset` (in the api folder) refills the demo from the command line; `php hire.php check --demo` counts it.
 
 ## Added 9 December, evening: Cai's real questions and corrections
 

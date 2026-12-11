@@ -1002,7 +1002,7 @@ section('Cai, 9 Dec (round 4): Process newest first with a search; Call Hub stat
   /* the merged tab, in the page */
   const pg = readFileSync(join(APP, 'index.html'), 'utf8');
   ok(!/\['people', 'People'\]/.test(pg) && !/viewPeople/.test(pg) && /S\.view === 'people'\) S\.view = 'hub'/.test(pg) && /hv === 'people' \? 'hub'/.test(pg), 'People is no longer its own tab; old #people links land on the Call Hub');
-  ok(/'New \/ Open'/.test(pg) && /'Came off hold'/.test(pg) && /data-cl="">Everyone</.test(pg) && /api\('calltiles'/.test(pg) && /listPanel\(\$\('#lst'\), \{ status: 'c:'/.test(pg), 'the Call Hub has the status tiles, Everyone, and tapping filters the list');
+  ok(/'New \/ Open'/.test(pg) && /'Came off hold'/.test(pg) && /data-cl="">Everyone</.test(pg) && /api\('calltiles'/.test(pg) && /hubTab\('c:' \+ b\.dataset\.c/.test(pg), 'the Call Hub has the status tiles, Everyone, and tapping filters the list');
   ok(/id="psearch"/.test(pg) && /Newest first<\/option><option value="old"/.test(pg) && /id="stats"/.test(pg.slice(pg.indexOf('async function viewProcess'), pg.indexOf('async function procBody'))), 'Process has the search, Newest/Oldest first, and the Today tiles');
 }
 
@@ -1106,6 +1106,88 @@ section('Cai, 10 Dec (round 5): On hold from Process, Came off hold by itself, t
   ok(/Not sending yet: Matthew turns this on\./.test(pg) && /id="scsms" disabled/.test(pg) && /texting is off/.test(pg) && /id="schedbox"/.test(pg.slice(pg.indexOf('Call-list sequence</h3>'), pg.indexOf('Calendar invites</h3>'))), 'the page: the scheduler under the call-list sequence; the banner; SMS greyed (texting is off)');
   await own.post('personsave', { loc: LD, id: caller.id, roles: [] });
   ok(/holdControl\('p'\)/.test(pg.slice(pg.indexOf('async function procBody'), pg.indexOf('function removeGo'))) && /id="\$\{p\}hold_until"/.test(pg), 'the page: On hold with its date on the Process form');
+}
+
+section('Cai, 11 Dec (round 6): On hold with a time and a hold note; the Call Hub opens the first person of a tapped tile');
+{
+  const L6 = (await own.post('loccreate', { name: 'Test Round Six', tz: 'America/Denver' })).id, DAY = 86400, NW = NOW();
+  await own.post('personsave', { loc: L6, id: caller.id, roles: ['caller'] }); await own.post('personsave', { loc: L6, id: intv.id, roles: ['interviewer'] });
+  const mk = (name, st = 'contacting', at = NW - DAY) => { sql("INSERT INTO applicants (loc_id, name, phone, email, job, source, applied_at, status, processed_at, extra, created, updated) VALUES (?,?,?,?,?,?,?,?,?,'{}',?,?)",
+    L6, name, '+1303555017' + String(Math.floor(Math.random() * 10)), name.toLowerCase().replace(/\W+/g, '.') + '@example.com', 'Charity', 'Indeed', at, st, st === 'new' ? null : at, at, at); return Number(sql('SELECT MAX(id) AS id FROM applicants')[0].id); };
+  const mkCall = (app, at, o) => sql('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', app, L6, at, 'Test Caller', o, '');
+  const day = (d) => new Date((NW + d * DAY) * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+  const tsAt = (date, hm) => Number(php(['-r', `echo (new DateTimeImmutable('${date} ${hm}', new DateTimeZone('America/Denver')))->getTimestamp();`]));
+  const P1 = mk('Test Six Timed'), P2 = mk('Test Six Day'), P3 = mk('Test Six New', 'new', NW - 3600);
+  /* 1: a time on the hold day, and the hold note */
+  const NOTE = 'Finishing finals.\nCall after 2:30; ask about the IBRE track.';
+  const r1 = await cl.post('hold', { id: P1, until: day(2), time: '14:30', note: NOTE });
+  ok(r1.a?.status === 'hold' && r1.a.hold_until === tsAt(day(2), '14:30') && r1.a.hold_note === NOTE && r1.a.hold_note_by === 'Test Caller' && r1.a.hold_note_at >= NW && r1.a.offHold === false, 'hold with a time: until that time on that day (office time); the hold note is kept with its line break, who wrote it and when', JSON.stringify(r1.a && [r1.a.hold_until, r1.a.hold_note]));
+  ok(r1.a.history[0].kind === 'on hold' && r1.a.history[0].data.time === '14:30' && r1.a.history[0].data.until === day(2) && r1.a.history[0].data.note === NOTE, 'the hold note (and the day and time) go into their history');
+  ok((await cl.post('hold', { id: P2, until: day(0), time: '00:01' })).status === 400, 'a time that has already passed is refused');
+  ok((await cl.post('hold', { id: P2, time: '10:00' })).status === 400 && (await cl.post('hold', { id: P2, until: day(1), time: '25:00' })).status === 400 && (await cl.post('hold', { id: P2, until: day(1), time: '9am' })).status === 400, 'a time needs a day, and HH:MM');
+  /* no time: exactly as round 5 (the start of the day; today refused) */
+  const r2 = await cl.post('hold', { id: P2, until: day(1) });
+  ok(r2.a?.hold_until === tsAt(day(1), '00:00') && r2.a.hold_note === '' && r2.a.hold_note_at === null && !('time' in r2.a.history[0].data), 'hold without a time: they come off when the day begins, as before (round 5); no note, none kept');
+  ok((await cl.post('hold', { id: P3, until: day(0) })).status === 400 && (await cl.post('hold', { id: P3, until: day(1), note: 'Second job interview this week' })).a?.status === 'hold', 'without a time, today is still refused; from Process a hold note goes in too');
+  ok(sql('SELECT hold_note FROM applicants WHERE id = ?', P3)[0].hold_note === 'Second job interview this week' && sql('SELECT processed_at FROM applicants WHERE id = ?', P3)[0].processed_at > 0, 'the Process hold stores its note and still counts as processed');
+  /* who may: callers and admins, as today */
+  ok((await iv.post('hold', { id: P2, until: day(3), time: '09:00', note: 'x' })).status === 403 && (await client().post('hold', { id: P2, until: day(3) })).status === 401, 'an interviewer cannot put anyone on hold; signed out cannot either');
+  ok((await a2.post('hold', { id: P2, until: day(3) })).status === 403, 'an admin of another location cannot');
+  /* 2: the time comes: off hold at that time, not at the start of the day */
+  sql('UPDATE applicants SET hold_until = ? WHERE id = ?', NW + 600, P1); php(['hire.php', 'tick']);
+  ok(sql('SELECT status FROM applicants WHERE id = ?', P1)[0].status === 'hold', 'before its time they stay On hold');
+  sql('UPDATE applicants SET hold_until = ? WHERE id = ?', NW - 60, P1); php(['hire.php', 'tick']);
+  const a1 = (await cl.get('applicant', { id: P1 })).a;
+  ok(a1.status === 'contacting' && a1.hold_until === null && a1.offHold === true && a1.hold_note === NOTE, 'when the time comes they come off hold by themselves; their page has the hold note, marked Came off hold');
+  const lo = await cl.get('list', { loc: L6, status: 'c:offhold' });
+  ok(lo.rows.length === 1 && lo.rows[0].id === P1 && lo.rows[0].hold_note === NOTE && (await cl.get('calltiles', { loc: L6 })).tiles.offhold === 1, 'the Came off hold tile and its list carry the hold note');
+  ok((await cl.get('hubnext', { loc: L6 })).a?.hold_note === NOTE, 'and the Call Hub card has it');
+  /* the browser: the Call Hub's middle opens the first person of a tapped tile; an empty tile says so; a name opens that one; after a call the next one opens */
+  const X1 = mk('Test Six Lmone First', 'contacting', NW - 2 * 3600), X2 = mk('Test Six Lmone Second', 'contacting', NW - 3 * 3600), X3 = mk('Test Six Lmone Third', 'contacting', NW - 4 * 3600);
+  for (const x of [X1, X2, X3]) mkCall(x, NW - 1800, 'lm1');
+  const PC = process.env.PUPPETEER_CORE;
+  if (!PC) ok(false, 'the Call Hub browser checks ran', 'PUPPETEER_CORE is not set (path to a puppeteer-core folder)');
+  else {
+    const { pathToFileURL } = await import('node:url'); const puppeteer = (await import(pathToFileURL(join(PC, 'lib', 'esm', 'puppeteer', 'puppeteer-core.js')).href)).default;
+    const prof = join(D, 'chrome-prof'); mkdirSync(prof);
+    const br = await puppeteer.launch({ executablePath: '/usr/bin/google-chrome', headless: true, args: ['--no-sandbox', '--disable-gpu', '--user-data-dir=' + prof] });
+    const errs = [];
+    try {
+      const pg = await br.newPage(); await pg.setViewport({ width: 1024, height: 1366 }); pg.on('pageerror', (e) => errs.push(e.message)); pg.on('dialog', (d) => d.accept());
+      const wait = (ms = 700) => new Promise((r) => setTimeout(r, ms));
+      await pg.goto(BASE, { waitUntil: 'networkidle0' }); await pg.type('#em', 'caller@example.com'); await pg.type('#cd', caller.code); await pg.click('#si button'); await wait(1200);
+      await pg.select('#locsel', String(L6)); await wait(900);
+      await pg.evaluate(() => document.querySelector('nav button[data-v="hub"]').click()); await wait(1200);
+      const mid = () => pg.evaluate(() => ({ text: document.querySelector('#nextc')?.textContent || '', name: document.querySelector('#cname')?.value ?? null, on: [...document.querySelectorAll('#lst tr.click.on')].map((t) => +t.dataset.id) }));
+      await pg.evaluate(() => document.querySelector('#ctiles .stat[data-c="lm1"]').click()); await wait(1500);
+      let m = await mid(); const order = await pg.evaluate(() => [...document.querySelectorAll('#lst tr.click')].map((t) => +t.dataset.id));
+      ok(order.join() === [X1, X2, X3].join() && m.name === 'Test Six Lmone First' && /LM1 · 1 of 3/.test(m.text) && m.on.join() === String(X1), 'tapping a tile opens the first person of its list in the middle, with the Process form (name field), "1 of 3", and the row marked', JSON.stringify([order, m.name, m.on]));
+      ok(await pg.evaluate(() => ['#cphone', '#cemail', '#cjob', '#csource', '#cnotes', '#choldgo', '#chold_time', '#chold_note', '[data-o="lm2"]'].every((s) => !!document.querySelector('#nextc ' + s))), 'the middle card has the contact form, the call buttons and the hold box (time, note)');
+      await pg.evaluate((id) => document.querySelector(`#lst tr.click[data-id="${id}"] td`).click(), X3); await wait(1200);
+      m = await mid(); ok(m.name === 'Test Six Lmone Third' && /3 of 3/.test(m.text), 'tapping another name opens that one in the middle');
+      await pg.evaluate((id) => document.querySelector(`#lst tr.click[data-id="${id}"] td`).click(), X1); await wait(1000);
+      await pg.evaluate(() => document.querySelector('#nextc [data-o="lm2"]').click()); await wait(2000);
+      m = await mid(); ok(m.name === 'Test Six Lmone Second' && /1 of 2/.test(m.text) && sql('SELECT outcome FROM calls WHERE app_id = ? ORDER BY id DESC LIMIT 1', X1)[0].outcome === 'lm2', 'logging a call opens the next one in the list (the one done has moved to LM2)', m.text.slice(0, 80));
+      await pg.evaluate(() => document.querySelector('#ctiles .stat[data-c="lm3"]').click()); await wait(1500);
+      m = await mid(); ok(/Nobody here\./.test(m.text) && m.name === null, 'an empty tile: "Nobody here."');
+      await pg.evaluate(() => document.querySelector('#ctiles .stat[data-c="offhold"]').click()); await wait(1500);
+      m = await mid(); ok(m.name === 'Test Six Timed' && /Came off hold/.test(m.text) && /Finishing finals\./.test(m.text) && /View notes/.test(m.text), 'Came off hold: the hold note is shown big on the card, with View notes');
+      await pg.evaluate(() => document.querySelector('#nextc [data-vnotes]').click()); await wait(1200);
+      ok(await pg.evaluate(() => /notes/.test(document.querySelector('.modal h2')?.textContent || '') && /Finishing finals/.test(document.querySelector('.modal')?.textContent || '') && /History/.test(document.querySelector('.modal')?.textContent || '')), 'View notes opens their notes and full history');
+      await pg.evaluate(() => document.querySelector('.modal #nmx').click());
+      await pg.evaluate(() => document.querySelector('[data-cl=""]').click()); await wait(1500);
+      m = await mid(); const ev = await pg.evaluate(() => +document.querySelector('#lst tr.click')?.dataset.id);
+      ok(m.on.join() === String(ev) && m.name, 'Everyone opens its first person too');
+      await pg.evaluate((id) => openApp(id), P1); await wait(1200);
+      ok(await pg.evaluate(() => /Came off hold/.test(document.querySelector('.drawer .holdnote')?.textContent || '') && /Finishing finals/.test(document.querySelector('.drawer .holdnote')?.textContent || '')), 'their page shows the hold note when they come off hold');
+      await pg.close();
+    } catch (e) { errs.push(e.message); }
+    await br.close(); ok(errs.length === 0, 'no script errors in the Call Hub checks', errs.join(' | ').slice(0, 500));
+  }
+  /* once called, they leave Came off hold; the note stays in their history */
+  await cl.post('call', { id: P1, outcome: 'noanswer' });
+  const a1c = (await cl.get('applicant', { id: P1 })).a; ok(a1c.offHold === false && a1c.history.some((x) => x.kind === 'on hold' && x.data.note === NOTE), 'once called they leave Came off hold; the hold note stays in their history');
+  for (const p of [caller, intv]) await own.post('personsave', { loc: L6, id: p.id, roles: [] });
 }
 
 section('export');
@@ -1317,12 +1399,13 @@ $s['phone'] = '303-555-0199'; $s['jobs'] = ['Test job kept']; $s['followup']['ma
 q("UPDATE templates SET body = 'Edited before the change' WHERE tkey = 'lm1'");
 q("INSERT OR REPLACE INTO templates (loc_id, tkey, name, subject, body, text) VALUES (?, 'cad:lm2', 'Text: Day 2, left message 2 (Cai to write)', '', '', 'CAI TO WRITE. Hi {first_name}, {location} again.')", [$l['id']]);
 $a = appCreate((int) $l['id'], ['name' => 'Test Applicant Old', 'phone' => '+13035550198', 'email' => '', 'job' => '', 'source' => 'Other', 'source_detail' => '', 'city' => '', 'zip' => ''], 'test', 'test');
-q("UPDATE applicants SET status = 'removed', removed_reason = 'Asked not to be contacted' WHERE id = ?", [$a['id']]);`);
+q("UPDATE applicants SET status = 'removed', removed_reason = 'Asked not to be contacted' WHERE id = ?", [$a['id']]);
+q("INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?, ?, ?, 'Test Caller', 'on hold', ?)", [$a['id'], $l['id'], time() - 60, json_encode(['until' => '', 'note' => 'Old hold note'])]);`);
   run(OLD, [join(D, 'old-setup.php')]);
   ok(!/schema\.v/.test(run(OLD, ['-r', "require 'lib.php'; echo json_encode(all('SELECT k FROM kv'));"])), 'an older database (made by the code before the additions)');
   const chk2 = JSON.parse(run(join(APP, 'api'), ['hire.php', 'check']));
   writeFileSync(join(D, 'new-read.php'), `<?php require 'lib.php'; $l = one('SELECT * FROM locations'); echo json_encode(['eff' => locSettings($l), 'stored' => json_decode($l['settings'], true),
-  'tpl' => array_column(all('SELECT tkey, body FROM templates'), 'body', 'tkey'), 'lm2' => one("SELECT name, text, text_on FROM templates WHERE tkey = 'cad:lm2'"), 'tson' => (int) val("SELECT COUNT(*) FROM templates WHERE text_on = 1"), 'app' => one('SELECT status, removed_reason, opted_out, rating, no_email, vetted_by FROM applicants'), 'v' => kvGet('schema.v'),
+  'tpl' => array_column(all('SELECT tkey, body FROM templates'), 'body', 'tkey'), 'lm2' => one("SELECT name, text, text_on FROM templates WHERE tkey = 'cad:lm2'"), 'tson' => (int) val("SELECT COUNT(*) FROM templates WHERE text_on = 1"), 'app' => one('SELECT status, removed_reason, opted_out, rating, no_email, vetted_by, hold_note, hold_note_by, hold_note_at FROM applicants'), 'v' => kvGet('schema.v'),
   'cols' => array_column(all('PRAGMA table_info(interviews)'), 'name'), 'rounds' => array_column(all('SELECT name FROM rounds ORDER BY pos, id'), 'name'),
   'tnames' => array_column(all("SELECT t.name FROM templates t JOIN rounds r ON t.tkey = 'booked:' || r.id WHERE r.name = 'Orientation'"), 'name')]);`);
   const nr = JSON.parse(run(join(APP, 'api'), [join(D, 'new-read.php')]));
@@ -1333,7 +1416,8 @@ q("UPDATE applicants SET status = 'removed', removed_reason = 'Asked not to be c
   ok(nr.app.opted_out === 1 && nr.app.rating === null && nr.app.no_email === 0 && ['done_by', 'self', 'uid', 'seq'].every((c) => nr.cols.includes(c)), 'the new columns are added; an earlier "Asked not to be contacted" counts as opted out');
   ok(nr.rounds.join('|') === '1st interview|2nd interview|Final round|Orientation|First day' && nr.tnames.join() === 'Booked: Orientation', 'version 5 (10 Dec): Training became Orientation, a Final round went in before it, the template names follow', JSON.stringify([nr.rounds, nr.tnames]));
   ok(nr.lm2 && nr.lm2.text === '' && nr.lm2.text_on === 0 && nr.lm2.name === 'Text: Day 2, left message 2' && nr.tson > 5, 'version 6 (11 Dec): the Day 2 placeholder text is gone and its text is off; the others stay on', JSON.stringify(nr.lm2));
-  ok(nr.v === 6 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 6) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
+  ok(nr.app.hold_note === 'Old hold note' && nr.app.hold_note_by === 'Test Caller' && nr.app.hold_note_at > 0, 'version 7 (11 Dec): the hold note columns, filled from their latest "on hold" entry', JSON.stringify(nr.app));
+  ok(nr.v === 7 && 'outreach' in nr.tpl && 'questionnaire' in nr.tpl && JSON.parse(run(join(APP, 'api'), ['hire.php', 'check'])).applicants === 1, 'it runs once (version 7) and again is harmless; the First outreach and Round 3 questionnaire templates are added');
 } catch (e) { ok(false, 'the migration test ran', e.message.slice(0, 500)); }
 
 ok(srvErr === '', 'no PHP warnings or errors on the server', srvErr.slice(0, 800));

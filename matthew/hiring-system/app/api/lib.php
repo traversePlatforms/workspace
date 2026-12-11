@@ -148,8 +148,10 @@ SQL);
    Final round between the 2nd interview and Orientation where a location has none, the booked / reminder templates named after their
    rounds again, and the message scheduler's two tables (schedules, schedruns; schema()).
    Version 6 (11 Dec 2026, Cai): each template's text has its own on/off (templates.text_on, 1 = on). Day 2's text (cad:lm2) is off and its
-   placeholder wording is gone ("Day 2 doesn't have a text"); a Day 2 text she has written herself is kept, only switched off. */
-const SCHEMA_V = 6;
+   placeholder wording is gone ("Day 2 doesn't have a text"); a Day 2 text she has written herself is kept, only switched off.
+   Version 7 (11 Dec 2026, Cai): the hold note on the applicant (hold_note, hold_note_at, hold_note_by), shown when they come off hold;
+   filled from each one's latest "on hold" history entry, so notes written before stay with them. */
+const SCHEMA_V = 7;
 function migrate(PDO $p): void {
     $ver = fn() => (int) json_decode((string) ($p->query("SELECT v FROM kv WHERE k = 'schema.v'")->fetchColumn() ?: '0'));
     if ($ver() >= SCHEMA_V) return;
@@ -167,11 +169,13 @@ function migrate(PDO $p): void {
         $add('outbox', ['attach_name' => "TEXT NOT NULL DEFAULT ''", 'attach' => "TEXT NOT NULL DEFAULT ''"]);
         $add('people', ['feed_hash' => "TEXT NOT NULL DEFAULT ''", 'feed_at' => 'INTEGER']);
         $add('templates', ['text_on' => 'INTEGER NOT NULL DEFAULT 1']);
+        $add('applicants', ['hold_note' => "TEXT NOT NULL DEFAULT ''", 'hold_note_at' => 'INTEGER', 'hold_note_by' => "TEXT NOT NULL DEFAULT ''"]);
         $p->exec("CREATE TABLE IF NOT EXISTS booklinks (id INTEGER PRIMARY KEY, app_id INTEGER NOT NULL, loc_id INTEGER NOT NULL, round_id INTEGER NOT NULL, tok_hash TEXT NOT NULL UNIQUE,
             by TEXT NOT NULL, at INTEGER NOT NULL, expires INTEGER NOT NULL, uses INTEGER NOT NULL DEFAULT 0, revoked INTEGER NOT NULL DEFAULT 0)");
         $p->exec('CREATE INDEX IF NOT EXISTS bl_app ON booklinks (app_id)');
         $p->exec("UPDATE applicants SET opted_out = 1 WHERE removed_reason = " . $p->quote(OPT_OUT_REASON) . " OR id IN (SELECT app_id FROM history WHERE kind = 'removed' AND data LIKE " . $p->quote('%' . OPT_OUT_REASON . '%') . ")");
         foreach ($p->query('SELECT id FROM locations')->fetchAll() as $l) { roundsV5($p, (int) $l['id']); tplDefaults((int) $l['id']); tplNamesFromRounds((int) $l['id']); }
+        if ($ver() < 7) foreach ($p->query("SELECT DISTINCT app_id FROM history WHERE kind = 'on hold'")->fetchAll() as $h) holdNoteSync((int) $h['app_id']);
         if ($ver() < 6) $p->exec("UPDATE templates SET text_on = 0, text = CASE WHEN text LIKE 'CAI TO WRITE%' THEN '' ELSE text END, name = REPLACE(name, ' (Cai to write)', '') WHERE tkey = 'cad:lm2'");
         $p->exec("INSERT INTO kv (k, v) VALUES ('schema.v', '" . SCHEMA_V . "') ON CONFLICT (k) DO UPDATE SET v = excluded.v");
         $p->exec('COMMIT');
@@ -446,7 +450,7 @@ function cadOutcome(array $a, string $o, string $by, int $now): ?array {
     $days = (int) $c['reactDays'];
     if ($days <= 0) return ['set' => ['next_at' => null], 'data' => ['sequence' => 'done', 'written' => $n]];
     $until = $now + $days * 86400; $x = extra($a); $x['cadReact'] = $until;
-    return ['set' => ['status' => 'hold', 'hold_until' => $until, 'next_at' => null, 'extra' => jenc($x)], 'data' => ['sequence' => 'done; back with the reactivation email in ' . $days . ' days', 'written' => $n]];
+    return ['set' => ['status' => 'hold', 'hold_until' => $until, 'next_at' => null, 'extra' => jenc($x), 'hold_note' => '', 'hold_note_at' => null, 'hold_note_by' => ''], 'data' => ['sequence' => 'done; back with the reactivation email in ' . $days . ' days', 'written' => $n]];
 }
 /* Cai's Call Hub tiles (9 Dec 2026): where each person on the call list stands, from what the desk already keeps.
    hold = status On hold. offhold = back on the call list from On hold (taken off by hand, by its date, or reactivated from On hold)
@@ -691,6 +695,12 @@ function reactivate(array $a, string $by, int $now, string $why): array {
     $a2 = appSet((int) $a['id'], ['status' => 'react', 'prev_status' => '', 'removed_reason' => '', 'hold_until' => null, 'next_at' => $now, 'tries' => 0, 'react_at' => $now, 'react_n' => (int) $a['react_n'] + 1], $by, 'reactivated', ['from' => $from, 'why' => $why]);
     queueMsg($a2, 'reactivation', $by);
     return $a2;
+}
+/* 11 Dec 2026 (Cai): the hold note is the one written with their latest "on hold" (empty when that hold had none) */
+function holdNoteSync(int $appId): void {
+    $h = one("SELECT at, by, data FROM history WHERE app_id = ? AND kind = 'on hold' ORDER BY at DESC, id DESC LIMIT 1", [$appId]); if (!$h) return;
+    $note = (string) (json_decode((string) $h['data'], true)['note'] ?? '');
+    q('UPDATE applicants SET hold_note = ?, hold_note_at = ?, hold_note_by = ? WHERE id = ?', [$note, $note === '' ? null : (int) $h['at'], $note === '' ? '' : $h['by'], $appId]);
 }
 /* off-hold dates that have come, and each location's reactivation rule. Runs with the screens (at most every 5 minutes) and from
    `php hire.php sweep`. */

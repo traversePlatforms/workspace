@@ -472,6 +472,7 @@ final class DemoSeed {
         $id = (int) db()->lastInsertId(); $A['id'] = $id; $A['loc_id'] = $L['id']; $this->made[] = ['id' => $id, 'li' => $li] + $A;
         usort($E['hist'], fn($x, $y) => $x[0] <=> $y[0]);
         foreach ($E['hist'] as [$at, $by, $kind, $data]) q('INSERT INTO history (app_id, loc_id, at, by, kind, data) VALUES (?,?,?,?,?,?)', [$id, $L['id'], $at, $by, $kind, jenc($data)]);
+        holdNoteSync($id);   /* 11 Dec: the hold note from the made-up "on hold" entry */
         foreach ($E['calls'] as [$at, $by, $o, $note]) q('INSERT INTO calls (app_id, loc_id, at, by, outcome, note) VALUES (?,?,?,?,?,?)', [$id, $L['id'], $at, $by, $o, $note]);
         $ivIds = [];
         foreach ($E['ivs'] as $k => $iv) {

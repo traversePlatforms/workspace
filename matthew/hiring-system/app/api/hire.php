@@ -269,7 +269,7 @@ function handle(string $action, bool $isPost, array $b): array {
         $qq = trim((string) ($b['q'] ?? ''));
         if ($qq !== '') { [$qw, $qa] = searchWhere($qq); $w[] = $qw; array_push($a, ...$qa); }
         $order = ($b['sort'] ?? '') === 'rating' ? 'rating IS NULL, rating DESC, applied_at DESC' : (($b['sort'] ?? '') === 'idle' ? 'updated ASC' : 'applied_at DESC');
-        $rows = all('SELECT id, loc_id, name, phone, email, job, source, source_detail, status, round_id, owner, next_at, tries, applied_at, removed_reason, rating, qnote, hold_until, updated, vetted_by FROM applicants WHERE ' . implode(' AND ', $w) . ' ORDER BY ' . $order . ' LIMIT 500', $a);
+        $rows = all('SELECT id, loc_id, name, phone, email, job, source, source_detail, status, round_id, owner, next_at, tries, applied_at, removed_reason, rating, qnote, hold_until, updated, vetted_by, hold_note, hold_note_at FROM applicants WHERE ' . implode(' AND ', $w) . ' ORDER BY ' . $order . ' LIMIT 500', $a);
         /* 9 Dec 2026: where each one is in the call-list sequence (step and day) */
         $LC = []; foreach ($rows as &$r) { $LC[$r['loc_id']] ??= loc((int) $r['loc_id']); $full = one('SELECT * FROM applicants WHERE id = ?', [$r['id']]); $r['seq'] = $full ? cadInfo($full, $LC[$r['loc_id']], $now) : null; } unset($r);
         if ($st === 'sequence') $rows = array_values(array_filter($rows, fn($r) => $r['seq'] && $r['seq']['when'] !== 'ahead'));
@@ -690,16 +690,23 @@ function handle(string $action, bool $isPost, array $b): array {
         if (!$set) fail('A rating or a note.');
         return ['a' => detail(tx(fn() => appSet((int) $a['id'], $set, $ME, 'rated', array_filter(['stars' => $set['rating'] ?? null, 'note' => $set['qnote'] ?? null], fn($v) => $v !== null && $v !== '')) ), $me)];
     }
-    if ($action === 'hold') {   /* 2: On hold, with an optional date they come back on */
+    if ($action === 'hold') {   /* 2: On hold, with an optional date they come back on; 11 Dec (Cai): an optional time that day, and a hold note */
         $a = needApp($me, (int) ($b['id'] ?? 0), 'work');
         if (in_array($a['status'], ['removed', 'hired', 'left', 'hold'], true)) fail('Not for someone ' . strtolower(STATUSES[$a['status']]) . '.');
         if (val("SELECT 1 FROM interviews WHERE app_id = ? AND status = 'booked'", [$a['id']])) fail('They have a booking. Cancel it first.');
-        $until = null; $d = trim((string) ($b['until'] ?? ''));
-        if ($d !== '') { $dt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? DateTimeImmutable::createFromFormat('!Y-m-d', $d, tzOf(loc((int) $a['loc_id']))) : false; if (!$dt) fail('The date, as YYYY-MM-DD.'); $until = $dt->setTime(0, 0)->getTimestamp(); if ($until <= $now) fail('Pick a date after today.'); }   /* the start of that day (10 Dec: in Came off hold when the day begins) */
-        $note = oneLine($b['note'] ?? '', 300); $set = ['status' => 'hold', 'hold_until' => $until, 'next_at' => null];
+        $until = null; $d = trim((string) ($b['until'] ?? '')); $tm = trim((string) ($b['time'] ?? ''));
+        if ($tm !== '' && !preg_match('/^([01]\d|2[0-3]):[0-5]\d$/', $tm)) fail('The time, as HH:MM.');
+        if ($tm !== '' && $d === '') fail('Pick the day too, for the time.');
+        if ($d !== '') {
+            $dt = preg_match('/^\d{4}-\d{2}-\d{2}$/', $d) ? DateTimeImmutable::createFromFormat('!Y-m-d', $d, tzOf(loc((int) $a['loc_id']))) : false; if (!$dt) fail('The date, as YYYY-MM-DD.');
+            if ($tm === '') { $until = $dt->setTime(0, 0)->getTimestamp(); if ($until <= $now) fail('Pick a date after today.'); }   /* no time: the start of that day (10 Dec: in Came off hold when the day begins) */
+            else { [$hh, $mm] = array_map('intval', explode(':', $tm)); $until = $dt->setTime($hh, $mm)->getTimestamp(); if ($until <= $now) fail('Pick a time that has not passed yet.'); }   /* 11 Dec: at that time on that day */
+        }
+        $note = clean($b['note'] ?? '', 1000);
+        $set = ['status' => 'hold', 'hold_until' => $until, 'next_at' => null, 'hold_note' => $note, 'hold_note_at' => $note === '' ? null : $now, 'hold_note_by' => $note === '' ? '' : $ME];
         /* 10 Dec (Cai): On hold straight from Process: it counts as processed (by whoever put them on hold, if no one vetted them yet) */
         if ($a['status'] === 'new') { $set['processed_at'] = $now; if ($a['vetted_by'] === '') $set['vetted_by'] = $ME; }
-        return ['a' => detail(tx(fn() => appSet((int) $a['id'], $set, $ME, 'on hold', array_filter(['until' => $d, 'note' => $note, 'from' => $a['status'] === 'new' ? 'Process' : '']))), $me)];
+        return ['a' => detail(tx(fn() => appSet((int) $a['id'], $set, $ME, 'on hold', array_filter(['until' => $d, 'time' => $tm, 'note' => $note, 'from' => $a['status'] === 'new' ? 'Process' : '']))), $me)];
     }
     if ($action === 'unhold') {
         $a = needApp($me, (int) ($b['id'] ?? 0), 'work'); if ($a['status'] !== 'hold') fail('Not on hold.');
@@ -775,6 +782,7 @@ function detail(array $a, array $me): array {
         'rating' => $a['rating'] === null ? null : (int) $a['rating'], 'qnote' => $a['qnote'], 'hold_until' => $a['hold_until'] === null ? null : (int) $a['hold_until'], 'vetted_by' => $a['vetted_by'],
         'hire_role' => $a['hire_role'], 'start_date' => $a['start_date'], 'onboard_by' => $a['onboard_by'], 'no_email' => (int) $a['no_email'], 'opted_out' => (int) $a['opted_out'],
         'react_at' => $a['react_at'] === null ? null : (int) $a['react_at'], 'react_n' => (int) $a['react_n'], 'updated' => (int) $a['updated'],
+        'hold_note' => $a['hold_note'], 'hold_note_at' => $a['hold_note_at'] === null ? null : (int) $a['hold_note_at'], 'hold_note_by' => $a['hold_note_by'], 'offHold' => cameOffHold($a),
         'canReact' => !(int) $a['opted_out'] && (reactEligible($a, time()) || $a['status'] === 'hold'),
         'dups' => in_array($a['status'], ['removed'], true) ? [] : dupFind((int) $a['loc_id'], $a, (int) $a['id']),
         'files' => array_map(fn($f) => ['id' => (int) $f['id'], 'name' => $f['name'], 'size' => (int) $f['size'], 'mime' => $f['mime'], 'text' => mb_substr($f['text'], 0, 20000)], all('SELECT * FROM files WHERE app_id = ? ORDER BY id', [$a['id']])),
@@ -785,6 +793,12 @@ function detail(array $a, array $me): array {
         'questionnaire' => qDetail($a), 'seq' => cadInfo($a, $l), 'may' => ['work' => may($me, (int) $a['loc_id'], 'work'), 'mark' => may($me, (int) $a['loc_id'], 'mark'), 'admin' => may($me, (int) $a['loc_id'], 'admin')]];
 }
 
+/* 11 Dec 2026 (Cai): back on the call list from On hold and not called since (the Call Hub's "Came off hold"), for one person */
+function cameOffHold(array $a): bool {
+    if (!in_array($a['status'], ON_CALL_LIST, true)) return false;
+    $off = (int) val("SELECT MAX(at) FROM history WHERE app_id = ? AND (kind = 'off hold' OR (kind = 'reactivated' AND data LIKE '%\"from\":\"On hold%'))", [$a['id']]);
+    return $off > 0 && $off > (int) val('SELECT MAX(at) FROM calls WHERE app_id = ?', [$a['id']]);
+}
 /* the Call Hub's order: new today first, then follow-ups due, then the oldest untouched, then the rest that are due */
 function hubQueue(array $locIds, array $skip): array {
     $now = time(); $tz = tzOf(loc($locIds[0])); $today = (new DateTimeImmutable('@' . $now))->setTimezone($tz)->setTime(0, 0)->getTimestamp();
