@@ -1,51 +1,60 @@
-# Email to Cammie: Emails approvals and the Design studio (DRAFT, 11 Dec 2026)
+# Email to Cammie: Posts interview, email approvals, Design studio (DRAFT, 11 Dec 2026)
 
-Not sent. Matthew sends it once everything is in it, so Cammie gets a single email.
-To: Cammie (Peak). From: Matthew's Peak mailbox.
+Not sent. Matthew sends it himself, so Cammie gets one email with everything.
+To: Cammie (Peak). From: Matthew's Peak mailbox (the signature block adds itself; the email ends at "Thanks,").
 
-**Subject:** Your email approvals are open, and the Design studio is coming
+**Subject:** Your Posts calendar, email approvals and Design studio
 
 ---
 
 Hi Cammie,
 
-You can now review and approve Peak's member emails yourself.
+A few things are ready for you on the Peak home screen.
 
-**How to get there**
-Open the Peak home screen, then Member emails & texts, then Approvals. You won't need another code, because your Peak sign-in carries over.
+**1. Start with Posts (about 15 minutes)**
+Open the Peak home screen and tap Posts. J.A.R.V.I.S. will greet you and ask 22 quick questions about how you want Peak to look and sound: where you post, who you're talking to, your voice, your favourite content, and what's coming up at Peak.
 
-**What you'll see**
-- Every email is listed by name.
-- Tap one to see the current version and the new version side by side.
-- Approve it, decline it, or leave a note on it.
-- You can edit the words yourself and save it as a new version. The earlier versions are kept.
+- Most answers are a tap. You can always type your own answer instead.
+- Partway through it asks you to upload your best photos and posts, and any you don't like. That's the most useful part, so have a few ready on your phone or computer.
+- You can stop anytime and pick up where you left off.
+- There's no right answer. If you're not sure, pick the closest one or skip it.
 
-**What's waiting for you**
-We wrote new versions of all the automatic emails, plus designed versions of five that had none: Flex welcome, Student welcome, Payment failed, and the PPU 101 and 102 reminders. They were checked against Peak's brand voice and against what has worked in past emails. Start wherever makes sense to you.
+When you finish, J.A.R.V.I.S. builds your first month of posts as drafts in your calendar.
 
-Approving a version doesn't send anything. Nothing goes out to members until sending is switched on.
+**2. How the calendar works after that**
+- Every post is a draft until you approve it. You can edit, move or delete anything.
+- You can ask J.A.R.V.I.S. in the chat to make a post for a certain day. If there's already a post on that day, it will ask whether to replace it or add a second one.
+- For now, approving a post marks it ready but doesn't publish it. Facebook and Instagram stay on hold until we switch posting on together, so nothing goes out by accident while you get used to it.
+- The old sample posts from the demo are cleared, so the calendar starts with your plan.
 
-**Review replies**
-You can still answer 1-3 star Google reviews from the Reviews tile. The number on your home screen now counts only those. We'll keep handling the 5-star replies.
+**3. Design studio**
+Once you finish the interview, a Design studio tile opens on your home screen. Describe what you need, like a flyer, a social post or something for print, and it designs it in Peak's colours using Peak's real photos and logos from the Drive. It follows your interview answers. You can move and resize pieces, change the size, and save versions. When it's ready you can download it or send it to your Posts calendar.
 
-**Design studio**
-We're also finishing a Design studio for you. You describe what you need, such as a flyer, a social post or something for print, and it designs it using Peak's real photos from the Drive. It gives you social images and print-ready files. I'm testing it first and will open it for you once it's ready.
+**4. Member email approvals**
+Under Member emails & texts, then Approvals, you can review the new versions of Peak's automatic member emails. Each one shows the current version and the new one side by side. Approve it, decline it, leave a note, or edit the words and save it as a new version. Approving doesn't send anything. Nothing goes to members until sending is switched on. Once you've done the interview, we'll also check these emails against your answers and suggest changes.
 
-If anything looks off or you'd like an email to say something different, leave a note on it, or reply here.
+**5. Review replies**
+You can still answer 1-3 star Google reviews from the Reviews tile. The number on your home screen counts only those. We'll keep handling the 5-star replies.
+
+Your Peak sign-in works for all of it. If anything looks off, tell J.A.R.V.I.S. in the chat or reply here.
 
 Thanks,
 
 ---
 
 ## Before sending (for Matthew)
-- **Design studio:** the switch is still off for Cammie. Change the paragraph if you open it before sending.
-- **Review count on her home screen:** being built now (counts 1-3 stars only). Check it's live before sending.
-- **Version count:** 59 new versions from the 10 Dec deep dive, plus the 5 designed emails. The draft says "all the automatic emails" rather than a number.
-- **Anything else to include:** add it here so she gets one email.
+- **Tick the Design studio box first:** in the Design studio, About tab, tick "Open it for Cammie when her interview is finished". Without the tick, the studio stays closed after she finishes and section 3 would be wrong. Untick it, or cut section 3, if you'd rather open it later by hand.
+- **Interview:** switched ON 11 Dec at 4:18 pm. It opens the next time she opens Posts.
+- **"About 15 minutes"** is an estimate for 22 mostly-tap questions plus uploads. Change it if you'd rather not give a time.
 
 ## Fact-check log
-- **Approvals for Cammie:** switched on 11 Dec (review-team.json, logged). The switch gives her the side-by-side view, approve/decline, notes and edit. Verified on the server.
-- **The five designed emails:** loaded 10 Dec (welcome-flex v4, welcome-student v4, payment-failed v3, ppu-101-reminder v3, ppu-102-reminder v3).
-- **Sending:** workspace sending is off. Approving doesn't send.
-- **Reviews:** Cammie and Tyler can answer 1-3 stars (reviews-team.json ON since 10 Dec). The home-count change is in the current build.
-- **Design studio:** desk build .10. The Drive copy holds 1,988 photos, HEIC included. Cammie's switch (design-team.json) is off.
+- **Interview on:** peak-onboarding-on.sh ran 11 Dec. 24 demo posts were moved to Removed (backup posts-peak-demo-cleared-20261211-161804.json on the server). The one post Cammie made was kept. Roll forward is off. Practice approvals are on, with Facebook and Instagram held. Cammie's Posts level is full. The interview switch is on for Cammie with no answers yet.
+- **22 questions** includes the video-or-graphics question added 11 Dec. Chips plus "Type my own" on every question. Uploads are q13 (best content) and q14 (content she dislikes). She can stop and resume.
+- **The chat asks before replacing a post on the same day:** commit 1dcbe63b, live.
+- **The chat is view-only until she finishes:** cal.php, commit 5bd16a76. After she finishes, the chat can draft posts.
+- **Design studio:**
+  - Opens on finish only if Matthew has ticked the box (commit 2c08a961). It isn't ticked as of 11 Dec.
+  - Uses the brand guide, the Drive logos and photos, and Peak's own posts, with no AI pictures.
+  - Canvas move and resize, the size picker, versions, downloads and Send to Posts are live (commits e747270a and da2e144d).
+- **Approvals, reviews:** as in the earlier draft. Email approvals are on for Cammie. Reviews show 1-3 stars only for Tyler and Cammie. Workspace sending is off.
+- **Tile names** checked on the Peak home: Posts, Design studio, Member emails & texts.

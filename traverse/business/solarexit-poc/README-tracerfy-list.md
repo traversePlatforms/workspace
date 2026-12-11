@@ -103,14 +103,14 @@ install only, never about the person.
 
 | Signal | Points | Source |
 |---|---|---|
-| New owner since the solar permit (last market sale month after the permit month) | 50 | `moved-<town>.json` (county sale records) |
-| Install 6-18 months old / 18-48 / older / under 6 | 20 / 12 / 5 / 0 | permit month |
+| New owner since the solar permit (last market sale month after the permit month); 25 if the install is over 5 years old | 50 / 25 | `moved-<town>.json` (county sale records) |
+| Install under 6 months / 6-18 / 18-36 / 3-5 years / older (newer contracts first: contracts run about 10-25 years, Matthew 11 Dec) | 15 / 25 / 18 / 10 / 0 | permit month |
 | Weak roof: yearly kWh per kW after shade in the bottom quarter of these homes (1,156 or less) / second quarter (to 1,233) | 20 / 8 | `solar-<town>.json` yk x sf (LiDAR + PVWatts) |
 | Recent install (6-18 months) on a weak roof | +10 | both of the above |
 | Hail 1 inch or bigger at the house after the permit | 8 | `hail-<town>.json` |
 | Re-roof permit after the solar permit (panels came off) | 6 | permit `r` |
 | Owner lives elsewhere | -10 | door `occ` |
 
-Ties: plain house, newest permit, town, address. Results: all 2,784 new-owner homes made the 5,000 (2,972 sold after the permit
+Reweighted 11 Dec evening for newer contracts: lowest score kept 34; 1,970 new-owner homes in the 5,000 (862 on installs over 5 years old); 3,081 weak roofs; 3,750 of the 5,000 installed 2022 or later. First run's results: all 2,784 new-owner homes made the 5,000 (2,972 sold after the permit
 before the person/duplicate filters); 2,394 weak roofs, 492 recent-on-weak, 3,780 with hail, 1,591 re-roofed; lowest score kept 33;
 18,507 of the 24,282 homes have roof data. Not used yet: installer out of business (needs a sourced list per company).
