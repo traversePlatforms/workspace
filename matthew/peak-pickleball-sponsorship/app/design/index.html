@@ -341,7 +341,10 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
         <div class="card wide" id="teamsw" hidden><h3>Cammie’s access <span class="n">Your switch</span></h3>
           <p style="margin:0 0 10px" id="teamst"></p>
           <p class="rule" style="margin:0 0 10px">On would give Cammie the tile and her own library: layouts, uploads, Peak Drive photos and downloads. The chat and Send to Posts stay yours until you decide. Nobody else is ever on it.</p>
-          <button class="btn" type="button" id="teambtn">Turn on for Cammie</button></div>
+          <button class="btn" type="button" id="teambtn">Turn on for Cammie</button>
+          <div class="teamarm" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line, rgba(127,127,127,.25))">
+            <label style="display:flex;gap:10px;align-items:flex-start;cursor:pointer"><input type="checkbox" id="teamarm" style="margin-top:3px;width:18px;height:18px">
+              <span><b>Open it for Cammie when her interview is finished</b><br><span class="rule" id="teamarmst"></span></span></label></div></div>
       </div>
     </section>
   </div>
@@ -1335,11 +1338,20 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     var box = $('teamsw'); if (!box) return; box.hidden = !D.owner; if (!D.owner) return;
     var on = !!(D.team && D.team.on); $('teamst').textContent = on ? 'On: Cammie has the tile and her own library.' : 'Off: Cammie has no tile and every studio call answers her “not available”.';
     $('teambtn').textContent = on ? 'Turn off' : 'Turn on for Cammie';
+    /* 11 Dec phase 5: his arm; the 5-minute run opens it when Peak's Posts brand guide interview is finished, and tells him */
+    var t = D.team || {}, ab = $('teamarm'), when = function (s) { return s ? new Date(s * 1000).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''; };
+    if (ab) { ab.checked = !!t.arm; ab.disabled = on; $('teamarmst').textContent = on ? (t.unlocked ? 'Done: it opened by itself ' + when(t.unlocked) + ', when she finished the brand guide interview.' : 'It is on already.')
+      : t.arm ? 'Armed. It opens by itself when she finishes the brand guide interview in Peak Posts (' + (t.interview ? 'finished ' + when(t.interview) : 'not finished yet') + '), and J.A.R.V.I.S. tells you.'
+      : 'Off. Tick it and the studio opens to her by itself the moment she finishes the brand guide interview in Peak Posts' + (t.interview ? ' (she has: it would open now)' : ' (not finished yet)') + '. Until then nothing changes.'; }
+  }
+  function teamArm() {
+    var arm = $('teamarm').checked;
+    call('dsteam', { arm: arm }).then(mustOk).then(function (j) { D.team = j; drawTeam(); toast(j.on ? 'On for Cammie: her interview was already finished.' : arm ? 'Armed: it opens when her interview is finished.' : 'Not armed.'); }).catch(function (e) { $('teamarm').checked = !arm; toast(e.message); });
   }
   function teamFlip() {
     var on = !(D.team && D.team.on);
     dialog(on ? 'Open the Design studio to Cammie?' : 'Close the Design studio to Cammie?', frag(on ? '<p style="margin:0">She gets the Design studio tile on her Peak home and her own library: layouts, uploads, Peak Drive photos and downloads. The chat and Send to Posts stay yours. She never sees your designs; you see hers.</p>' : '<p style="margin:0">Her tile goes and every studio call answers her “not available”. Her saved designs stay, and you still see them.</p>'),
-      [{ t: 'Cancel', cls: 'ghost' }, { t: on ? 'Turn on' : 'Turn off', cls: 'go', fn: function () { call('dsteam', { on: on }).then(mustOk).then(function (j) { D.team = { on: j.on, who: j.who }; drawTeam(); toast(j.on ? 'On for Cammie.' : 'Off.'); }).catch(function (e) { toast(e.message); }); } }]);
+      [{ t: 'Cancel', cls: 'ghost' }, { t: on ? 'Turn on' : 'Turn off', cls: 'go', fn: function () { call('dsteam', { on: on }).then(mustOk).then(function (j) { D.team = j; drawTeam(); toast(j.on ? 'On for Cammie.' : 'Off.'); }).catch(function (e) { toast(e.message); }); } }]);
   }
   /* ---- tabs ---- */
   function showTab(k) { [['create', 't-create', 'p-create'], ['lib', 't-lib', 'p-lib'], ['about', 't-about', 'p-about']].forEach(function (x) { var on = x[0] === k; $(x[1]).setAttribute('aria-selected', String(on)); $(x[2]).hidden = !on; }); if (k === 'create') drawStage(); if (k === 'lib') drawLib(); if (k === 'about') drawTeam(); try { history.replaceState(null, '', '#' + k); } catch (e) {} }
@@ -1352,6 +1364,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     $('newf').addEventListener('click', function () { askName('New folder', '', function (v) { call('dsfolder', { op: 'new', name: v }).then(mustOk).then(function (r) { D.folders.push(r.folder); drawLib(); toast('Folder made.'); }).catch(function (e) { toast(e.message); }); }); });
     $('newd').addEventListener('click', function () { leaveThen(function () { cur = blank(); dirty = false; hist = []; showTab('create'); }); });
     if ($('teambtn')) $('teambtn').addEventListener('click', teamFlip);
+    if ($('teamarm')) $('teamarm').addEventListener('change', teamArm);
     var h = (location.hash || '').slice(1); showTab(h === 'lib' || h === 'about' ? h : 'create');
   }
   function load() {

@@ -76,7 +76,35 @@ function dsTeamConf(): array { $j = jread(DS_TEAM_FILE, null); return is_array($
 function dsTeamOn(): bool { return (dsTeamConf()['on'] ?? false) === true; }
 function dsTeamMember(string $me): bool { return in_array(trim($me), DS_TEAM, true); }
 /** who may open the studio: Matthew; Cammie only while his switch is on */
-function dsMay(string $me): bool { return dsOwner($me) || (dsTeamMember($me) && dsTeamOn()); }
+function dsMay(string $me): bool { return dsOwner($me) || (dsTeamMember($me) && (dsTeamOn() || dsUnlock() !== null)); }
+/* 11 Dec 2026 phase 5 (Matthew: Cammie's Design studio should unlock when she finishes the Peak Posts brand guide interview): his arm,
+   "Open it for Cammie when her interview is finished" (the studio, About; his own sign-in only). While it is armed and the switch is off,
+   the first time Peak's interview reads finished (post-calendar-peak-data/brand/answers.json done > 0; the preview copy never counts) the
+   switch turns on by itself, once: the arm is used up, design/posts.log keeps it, and J.A.R.V.I.S. tells Matthew. Unarmed, nothing changes.
+   Checked by the 5-minute run (alertsFlush), whenever Cammie's home or the studio asks, when Matthew opens the studio, and by
+   php desk.php dsunlock. */
+function dsPcData(): string { return (dsTest() ? (string) getenv('DESK_DS_PCDATA') : '') ?: dirname(__DIR__, 3) . '/post-calendar-peak-data'; }
+function dsInterviewDone(): int { $j = json_decode((string) @file_get_contents(dsPcData() . '/brand/answers.json'), true); return is_array($j) ? max(0, (int) ($j['done'] ?? 0)) : 0; }
+function dsUnlock(): ?string {
+    $c = dsTeamConf(); if (($c['arm'] ?? false) !== true || ($c['on'] ?? false) === true) return null;
+    $done = dsInterviewDone(); if ($done <= 0) return null;
+    $lk = @fopen(DATA_DIR . '/' . DS_TEAM_FILE . '.lock', 'c'); if (!$lk || !flock($lk, LOCK_EX)) return null;
+    try {
+        $c = dsTeamConf(); if (($c['arm'] ?? false) !== true || ($c['on'] ?? false) === true) return null;   /* another check got there first */
+        $n = ['on' => true, 'by' => 'J.A.R.V.I.S.', 'at' => time(), 'arm' => false, 'armBy' => (string) ($c['armBy'] ?? ''), 'armAt' => (int) ($c['armAt'] ?? 0), 'unlocked' => ['at' => time(), 'interviewDone' => $done]];
+        if (!dsPut(DATA_DIR . '/' . DS_TEAM_FILE, (string) json_encode($n))) return null;
+    } finally { flock($lk, LOCK_UN); fclose($lk); }
+    dsLog('posts.log', ['t' => 'team', 'on' => true, 'by' => 'J.A.R.V.I.S.', 'why' => 'Cammie finished the Posts brand guide interview (armed by ' . ($n['armBy'] ?: 'Matthew') . ')', 'done' => $done]);
+    $msg = 'Peak: Cammie finished the brand guide interview in Peak Posts, so the Design studio is open to her now, as you set it to: the tile on her Peak home and her own library. The chat and Send to Posts stay yours. To close it again: the studio, About, Turn off.';
+    try { if (function_exists('acNotice')) acNotice('ds-unlock:' . $done, $msg); } catch (Throwable $e) { error_log('peak design unlock notice: ' . $e->getMessage()); }
+    return $msg;
+}
+/** what the studio's About card shows Matthew */
+function dsTeamView(): array {
+    $c = dsTeamConf(); $done = dsInterviewDone();
+    return ['on' => ($c['on'] ?? false) === true, 'by' => (string) ($c['by'] ?? ''), 'at' => (int) ($c['at'] ?? 0), 'who' => DS_TEAM, 'arm' => ($c['arm'] ?? false) === true,
+        'armAt' => (int) ($c['armAt'] ?? 0), 'unlocked' => (int) (($c['unlocked'] ?? [])['at'] ?? 0), 'interview' => $done > 0 ? $done : 0];
+}
 function dsDir(string $sub = ''): string {
     $d = DATA_DIR . '/design'; if (!is_dir($d)) @mkdir($d, 0700, true); @chmod($d, 0700);
     if ($sub !== '') { $d .= '/' . $sub; if (!is_dir($d)) @mkdir($d, 0700, true); }
@@ -253,7 +281,7 @@ function dsAction(string $action, bool $isPost, array $body, string $ME, string 
             'postSizes' => DS_POST_SIZES, 'sizes' => dslSizes(), 'renderer' => dsRendererSeen(), 'logos' => DSL_LOGOS,
             /* the page draws a free design in a sandboxed frame with exactly the renderer's base CSS and fonts (one source: design-lib.php) */
             'base' => DSL_BASE_CSS, 'fontCss' => dslFontCss(fn($f) => '../fonts/' . $f)]
-            + ($own ? ['spent' => dsSpent(), 'team' => ['on' => dsTeamOn(), 'who' => DS_TEAM]] : []);
+            + ($own ? ['spent' => dsSpent(), 'team' => (function () { dsUnlock(); return dsTeamView(); })()] : []);
     }
     if ($action === 'dsrstat') { $j = (string) ($_GET['j'] ?? ''); $m = dsJobMeta($j, $ME); $st = dsJobState($j);
         if ($st['state'] === 'gone' && ($m['purpose'] ?? '') === 'thumb') dsEdit(function (array &$L) { dsThumbsIn($L); });
@@ -297,13 +325,22 @@ function dsAction(string $action, bool $isPost, array $body, string $ME, string 
 function dsTeamAction(bool $isPost, array $body, string $ME): array {
     if (!dsOwner($ME)) fail('Only Matthew opens the Design studio to Peak’s team, on his own login.', 403);
     if ($isPost) {
-        if (!array_key_exists('on', $body) || !is_bool($body['on'])) fail('On or off?');
-        $js = (string) json_encode(['on' => $body['on'], 'by' => $ME, 'at' => time()]);
-        if (!dsPut(DATA_DIR . '/' . DS_TEAM_FILE, $js)) fail('Not saved.', 500);
-        dsLog('posts.log', ['t' => 'team', 'on' => $body['on'], 'by' => $ME]);
-    }
-    $c = dsTeamConf();
-    return ['ok' => true, 'on' => ($c['on'] ?? false) === true, 'by' => (string) ($c['by'] ?? ''), 'at' => (int) ($c['at'] ?? 0), 'who' => DS_TEAM];
+        $c = dsTeamConf();
+        if (array_key_exists('arm', $body)) {   /* 11 Dec phase 5: the arm; the switch itself as it was */
+            if (!is_bool($body['arm'])) fail('Armed or not?');
+            $n = ['on' => ($c['on'] ?? false) === true, 'by' => (string) ($c['by'] ?? ''), 'at' => (int) ($c['at'] ?? 0), 'arm' => $body['arm'], 'armBy' => $ME, 'armAt' => time()] + array_intersect_key($c, ['unlocked' => 1]);
+            if (!dsPut(DATA_DIR . '/' . DS_TEAM_FILE, (string) json_encode($n))) fail('Not saved.', 500);
+            dsLog('posts.log', ['t' => 'team-arm', 'arm' => $body['arm'], 'by' => $ME]);
+            dsUnlock();   /* already finished: it opens now */
+        } else {
+            if (!array_key_exists('on', $body) || !is_bool($body['on'])) fail('On or off?');
+            /* by hand, either way, the arm is used up: on is on; off stays off (it would otherwise open again at once if she has finished) */
+            $js = (string) json_encode(['on' => $body['on'], 'by' => $ME, 'at' => time(), 'arm' => false] + array_intersect_key($c, ['armBy' => 1, 'armAt' => 1, 'unlocked' => 1]));
+            if (!dsPut(DATA_DIR . '/' . DS_TEAM_FILE, $js)) fail('Not saved.', 500);
+            dsLog('posts.log', ['t' => 'team', 'on' => $body['on'], 'by' => $ME]);
+        }
+    } else dsUnlock();
+    return ['ok' => true] + dsTeamView();
 }
 function dsImg(string $ME): void {
     $k = (string) ($_GET['k'] ?? ''); $f = (string) ($_GET['f'] ?? ''); $path = ''; $type = 'image/jpeg';

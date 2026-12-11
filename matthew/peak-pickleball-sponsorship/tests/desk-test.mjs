@@ -100,7 +100,7 @@ $html = '<div class="bg"' . ($g ? ' style="background-image:url(' . $g . ')"' : 
 $css = '.bg{position:absolute;inset:0;background-size:cover;filter:blur(3px)}h1{font:700 120px "Bebas Neue";color:#fff;background:url(https://evil.example/t.png)}@import url(https://evil.example/a.css);@font-face{font-family:x;src:url(https://evil.example/f.woff2)}';
 echo json_encode(['ok' => true, 'reply' => 'Made a glow night post.', 'refused_image' => false, 'design' => ['name' => 'Glow Ball Doubles', 'size' => $size, 'css' => $css, 'html' => $html], 'model' => 'claude-sonnet-5-5', 'in' => 5600, 'out' => 2400, 'usd' => 0.0352, 'secs' => 14.2]), "\\n";
 `);
-Object.assign(env, { DESK_DS_MAX_MB: '1', DESK_DS_DRIVE: DSD, DESK_DS_TOOL: join(LD, 'ds-tool.php'), DESK_DS_POSTS: 'http://127.0.0.1:' + dsPosts.address().port + '/posts-9f88b1/api/cal.php' });
+Object.assign(env, { DESK_DS_PCDATA: join(LD, 'pc-peak'), DESK_DS_MAX_MB: '1', DESK_DS_DRIVE: DSD, DESK_DS_TOOL: join(LD, 'ds-tool.php'), DESK_DS_POSTS: 'http://127.0.0.1:' + dsPosts.address().port + '/posts-9f88b1/api/cal.php' });
 /* QuickBooks Online (2026-11-30, the sponsor deals' payments): a stand-in for Intuit (sign-in, tokens, the accounting API) on 127.0.0.1, so
    no run reaches Intuit. QB records what it was given; QB.payments off = an account without QuickBooks Payments (no pay link). */
 const QB = { n: 0, tok: {}, refresh: 0, revoked: 0, deny: 0, payments: true, customers: [], invoices: {}, recurring: [], sent: [], calls: [], pm: { toks: {}, banks: {}, echecks: {}, rids: {}, calls: [], next: 'PENDING', drop: false },
@@ -7219,6 +7219,38 @@ try {
         ok((await DM('dsrename', { id: CS.design.id, name: 'Matthew renames hers' }))._status === 403 && (await DM('dssave', { design: { id: CS.design.id, name: 'his copy', tpl: 'statement', size: 'ig-square', txt: { head: 'Hi' } } })).copy === true, 'Matthew can’t change hers: saving it keeps a copy of his own');
         const TYB = await TY('dslib'); ok(TYB._status === 403 && !(await tiles(TY)).some((t) => t.k === 'design'), 'on: Tyler still gets nothing (only Cammie is ever on it)'); }
       ok((await DM('dsteam', { on: false })).on === false && (await CM('dslib'))._status === 403 && !(await tiles(CM)).some((t) => t.k === 'design'), 'off again: Cammie back to nothing');
+      /* ---- 11 Dec phase 5 (Matthew: Cammie's studio unlocks when she finishes the Peak Posts brand guide interview): his arm ---- */
+      { const PB = join(LD, 'pc-peak', 'brand'), PV = join(LD, 'pc-peak', 'brand-preview'); mkdirSync(PB, { recursive: true }); mkdirSync(PV, { recursive: true });
+        const ans = (d, done) => writeFileSync(join(d, 'answers.json'), JSON.stringify({ answers: {}, step: 3, uploads: [], done, ...(done ? { finishedBy: 'Cammie' } : {}) }));
+        const TF = () => JSON.parse(readFileSync(join(LD, 'design-team.json'), 'utf8'));
+        const JV = () => existsSync(join(LD, 'jv-out.jsonl')) ? readFileSync(join(LD, 'jv-out.jsonl'), 'utf8').split('\n').filter((l) => /Design studio is open to her/.test(l)).length : 0;
+        const five = () => execFileSync('php', [join(WEB, 'api/desk.php'), 'alerts'], { encoding: 'utf8', env: { ...env, DESK_MAIL_FILE: join(LD, 'alert-mail-p5.jsonl') } });
+        const unl = () => execFileSync('php', [join(WEB, 'api/desk.php'), 'dsunlock'], { encoding: 'utf8', env }).trim();
+        const camOpen = async () => (await CM('dslib')).ok === true && (await tiles(CM)).some((t) => t.k === 'design');
+        const jv0 = JV(); ans(PB, 1797000000);
+        await DM('dslib'); five();
+        ok(TF().on === false && !TF().arm && !(await camOpen()) && JV() === jv0, 'phase 5, not armed: her interview finished changes nothing (the switch stays off, no alert)');
+        ans(PB, 0);
+        ok((await CM('dsteam', { arm: true }))._status === 403 && (await TY('dsteam', { arm: true }))._status === 403 && (await ha('dsteam', { arm: true }))._status === 403 && !TF().arm, 'the arm is Matthew’s own: Cammie, Tyler, another admin refused');
+        { let r = ''; try { r = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'dsteam'], { env, input: JSON.stringify({ arm: true }), encoding: 'utf8' }); } catch (e) { r = String(e.stdout || '') + 'exit ' + e.status; } ok(!/"arm":\s*true/.test(r) && !TF().arm, 'and never through J.A.R.V.I.S. (php desk.php as): refused'); }
+        const AR = await DM('dsteam', { arm: true });
+        ok(AR.ok && AR.arm === true && AR.on === false && AR.interview === 0 && TF().arm === true && TF().armBy === 'Matthew Sharpe' && (statSync(join(LD, 'design-team.json')).mode & 0o777) === 0o600, 'Matthew arms it: armed, still off, the interview not finished');
+        five(); ok(!(await camOpen()) && unl() === 'no change: switch off, armed, interview not finished', 'armed, interview not finished: nothing opens (php desk.php dsunlock: “no change: switch off, armed, interview not finished”)');
+        ans(PV, 1797000100); five(); ok(!(await camOpen()) && TF().on === false, 'the interview’s preview copy finished never counts');
+        ans(PB, 1797000200); const o5 = five();
+        const T1 = TF(), PL = readFileSync(join(LD, 'design', 'posts.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).filter((r) => r.t === 'team').pop();
+        ok(T1.on === true && T1.arm === false && T1.by === 'J.A.R.V.I.S.' && T1.unlocked && T1.unlocked.interviewDone === 1797000200 && PL.on === true && /finished the Posts brand guide interview/.test(PL.why) && PL.done === 1797000200, 'her interview finished: the 5-minute run turns the switch on by itself, once (the arm used up), logged in design/posts.log' + (T1.on ? '' : ': ' + o5.slice(0, 200)));
+        ok(JV() === jv0 + 1 && await camOpen(), 'J.A.R.V.I.S. tells Matthew (one alert), and Cammie has her tile and her library');
+        five(); await DM('dslib'); ok(JV() === jv0 + 1, 'the next runs: no second alert');
+        const TV = await DM('dsteam'); ok(TV.on === true && TV.arm === false && TV.unlocked > 0 && TV.interview === 1797000200, 'Matthew’s About card: on, opened by itself, when');
+        ok((await DM('dsteam', { on: false })).on === false && TF().arm === false && (five(), !(await camOpen())), 'he turns it off by hand: it stays off (the interview still finished, nothing opens it again)');
+        /* armed again with the interview reset; Cammie's own home asking is enough to open it (no wait for the 5-minute run) */
+        ans(PB, 0); await DM('dsteam', { arm: true }); ans(PB, 1797000300);
+        ok(await camOpen() && TF().on === true && JV() === jv0 + 2, 'armed again: the moment her home asks after the interview is finished, it opens (and Matthew is told)');
+        ok((await DM('dsteam', { on: false })).on === false && !(await camOpen()), 'off again');
+        ans(PB, 1797000300); const AN = await DM('dsteam', { arm: true }); ok(AN.on === true && AN.arm === false && await camOpen(), 'armed after she has already finished: it opens at once');
+        ok((await DM('dsteam', { on: false })).on === false && TF().arm === false, 'off, not armed: as it was'); rmSync(join(LD, 'pc-peak'), { recursive: true, force: true }); }
+      { const pgA = readFileSync(join(ROOT, 'app/design/index.html'), 'utf8'); ok(/id="teamarm"/.test(pgA) && /Open it for Cammie when her interview is finished/.test(pgA) && /call\('dsteam', \{ arm: arm \}\)/.test(pgA), 'the studio, About: the arm beside the switch'); }
       globalThis.__DS = { code: addAccount('Matthew Sharpe', 'admin'), id: ID };
       const pg = readFileSync(join(ROOT, 'app/design/index.html'), 'utf8');
       ok(/call\('dslib'\)/.test(pg) && /id="app" hidden/.test(pg) && !/\bdemo\b|Demo|stand-in|SCRIPT\s*=|dsdemo/.test(pg.replace(/\/\*[\s\S]*?\*\//g, '')), 'the page: nothing shows until dslib answers; no demo badge, strip, stand-ins or scripted chips');
@@ -7585,6 +7617,9 @@ try {
     ok(Math.abs(t2[0] - t0[0] + 60) < 4 && Math.abs(t2[1] - t0[1] + 30) < 4, 'on a phone a finger moves a piece too (' + t0.join(',') + ' → ' + t2.join(',') + ')');
     ok(await js(fits), 'the editing bar and the stage fit a phone (390 px)');
     await js(`document.querySelector('.stagebox').scrollIntoView({block:'start'})`); await sleep(300); await shotTo('studio-edit-selected-phone.png');
+    await js(`document.getElementById('t-about').click()`); await sleep(300); await js(`document.getElementById('teamsw').scrollIntoView({block:'start'})`); await sleep(200);
+    ok(await js(`!document.getElementById('teamsw').hidden&&!!document.getElementById('teamarm')&&/not finished yet/.test(document.getElementById('teamarmst').textContent)`), 'phase 5: Matthew’s About card shows the arm (“not finished yet”)');
+    await shotTo('studio-cammie-arm-phone.png'); await js(`document.getElementById('t-create').click()`); await sleep(200);
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
     await apiP('dsdel', { id: EID }); const qd = await cur('id'); if (qd) await apiP('dsdel', { id: qd });
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });

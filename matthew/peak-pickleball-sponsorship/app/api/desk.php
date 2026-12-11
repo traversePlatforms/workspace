@@ -347,6 +347,9 @@ if (PHP_SAPI === 'cli') {
     /* ACH autopay (2026-12-07, desk-ach.php): the daily run. Makes each due payment's QuickBooks invoice, debits the bank on file by eCheck,
        records the payment once Intuit says it succeeded, alerts on returns. Production pulls nothing while Matthew's switch is off. */
     if ($cmd === 'achrun') { $json(achRun()); exit(0); }
+    /* Cammie's Design studio (11 Dec 2026 phase 5, desk-design.php dsUnlock): php desk.php dsunlock   opens it if Matthew armed it and her
+       Posts brand guide interview is finished (the 5-minute run does the same); otherwise says where it stands and changes nothing */
+    if ($cmd === 'dsunlock') { $m = dsUnlock(); $v = dsTeamView(); echo $m !== null ? "opened for Cammie; Matthew told\n" : 'no change: switch ' . ($v['on'] ? 'on' : 'off') . ', ' . ($v['arm'] ? 'armed' : 'not armed') . ', interview ' . ($v['interview'] ? 'finished' : 'not finished') . "\n"; exit(0); }
     /* the welcome and agreement by themselves after the deposit (2026-12-08, desk-auto.php): the 5-minute run starts this in the background
        (acKick); --no-qb skips asking QuickBooks; DESK_AC_SLEEP (the tests: 0) is the wait before the second pass (75 s) */
     if ($cmd === 'autoclose') { $sl = getenv('DESK_AC_SLEEP'); $r = acRun(!in_array('--no-qb', $argv, true), $sl !== false && $sl !== '' ? (int) $sl : 75);
