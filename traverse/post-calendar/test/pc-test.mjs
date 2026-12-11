@@ -1309,8 +1309,12 @@ console.log('view only and the Peak handoff (2026-12-05)');
     ok((await F('unapprove', { id: PK2 })).ok && (await F('approve', { id: PK2 })).ok, 'level full: approves Peak posts (unapprove, approve again)');
     ok((await F('create', { client: 'sixfold', fb: 'x' }))._status === 404 && (await F('edit', { id: SX, fb: 'x' }))._status === 404 && (await F('approve', { id: SX }))._status === 404, 'level full: Sixfold does not exist for it (404)');
     ok((await F('client', { name: 'New Co', slots: [] }))._status === 403 && (await F('clientarchive', { id: 'peak', archived: true }))._status === 403 && (await F('pages'))._status === 403, 'level full: no new client, no archive, no Meta Pages');
-    { const fj = await F('jvsend', { text: 'Approve the Cammie draft for me' }); const fr = readFileSync(join(DATA, 'jarvis', 'help.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((r) => r.t === 'msg' && r.id === (fj.ticket || {}).id);
-      ok(fj.ok && fr && fr.mode === undefined && fr.acct === 'handoff' && fr.role === 'client' && JSON.stringify(fr.scope) === '["peak"]', 'level full (a Peak home sign-in): the chat sends, no longer ask mode: J.A.R.V.I.S. acts as her level (11 Dec)');
+    { const hl0 = () => readFileSync(join(DATA, 'jarvis', 'help.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+      const f0 = await F('jvsend', { text: 'Make me a post before my interview' }); const r0 = hl0().find((r) => r.t === 'msg' && r.id === (f0.ticket || {}).id);
+      ok(f0.ok && r0 && r0.mode === 'ask', 'level full (a Peak home sign-in) BEFORE the brand guide interview is finished: the chat is ask mode (view only) (11 Dec)');
+      mkdirSync(join(DATA, 'brand'), { recursive: true }); writeFileSync(join(DATA, 'brand', 'answers.json'), JSON.stringify({ answers: {}, done: Math.floor(Date.now() / 1000), finishedBy: 'Cammie Test' }));
+      const fj = await F('jvsend', { text: 'Approve the Cammie draft for me' }); const fr = readFileSync(join(DATA, 'jarvis', 'help.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((r) => r.t === 'msg' && r.id === (fj.ticket || {}).id);
+      ok(fj.ok && fr && fr.mode === undefined && fr.acct === 'handoff' && fr.role === 'client' && JSON.stringify(fr.scope) === '["peak"]', 'level full (a Peak home sign-in) once the interview is finished: the chat sends, no longer ask mode: J.A.R.V.I.S. acts as her level (11 Dec)');
       /* J.A.R.V.I.S. acts as her Posts level, read again from the Peak desk's own record each time */
       const jvh = (args, input = '') => new Promise((r) => { const p = execFile('php', [join(SITE, 'jv-tools', 'jv.php'), 'posts', ...args], { env: { ...env, JV_SITE: SITE, PC_LIB: join(SITE, 'post-calendar-tools', 'lib.php') } }, (e, so, se) => r({ code: e ? e.code : 0, out: so, err: se })); p.stdin.end(input); });
       const PDA = join(SITE, 'peak-desk-data', 'accounts.json'); mkdirSync(join(SITE, 'peak-desk-data'), { recursive: true });

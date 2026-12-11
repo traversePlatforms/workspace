@@ -148,7 +148,10 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     /* 2026-12-11 (Matthew: "when cammie talks to jarvis and she asks for a post to be made on x date ..."): a Peak home sign-in at level full
        (role client) or draft (drafter) is no longer ask mode: J.A.R.V.I.S. acts as that level, which jv.php reads again from the Peak desk's own
        record of Posts levels each time (acct "handoff"). View stays ask. */
-    $jvMode = ($VIEWER || ($HANDOFF && !in_array($ROLE, ['client', 'drafter'], true))) ? ['mode' => 'ask'] : [];
+    /* 11 Dec (Matthew: "make it view only until cammie finished her interview"): people from a company home screen (client, drafter)
+       get a J.A.R.V.I.S. that acts only once this calendar's brand guide interview is finished (answers.json done); until then, ask only. */
+    $obDone = function_exists('pcObRead') && !empty(pcObRead(false)['done']);
+    $jvMode = ($VIEWER || ($HANDOFF && (!$obDone || !in_array($ROLE, ['client', 'drafter'], true)))) ? ['mode' => 'ask'] : [];
     $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('JV_LIB') : '';
     $libDir = dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php'));
     require_once ($e !== '' ? $e : (is_file($libDir . '/jv-lib.php') ? $libDir . '/jv-lib.php' : dirname(__DIR__, 4) . '/shared/jv-chat/jv-lib.php'));
