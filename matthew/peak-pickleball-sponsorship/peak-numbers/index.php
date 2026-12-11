@@ -23,8 +23,8 @@ header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
-header('X-Frame-Options: DENY');
-header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'");
+header('X-Frame-Options: SAMEORIGIN');   /* 11 Dec: J.A.R.V.I.S. opens it in its own frame on this site; other sites still can't */
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
 
 $TEST = in_array(PHP_SAPI, ['cli', 'cli-server'], true);
 $ownF = ($TEST ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 2) . '/owner-signin/owner.php';
