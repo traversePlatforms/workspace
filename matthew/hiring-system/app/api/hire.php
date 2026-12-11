@@ -158,7 +158,7 @@ function handle(string $action, bool $isPost, array $b): array {
         setMode('real');
         $s = one('SELECT s.seen, p.* FROM sessions s JOIN people p ON p.id = s.person_id WHERE s.tok = ? AND p.active = 1', [$tokH]);
         if ($s && (int) $s['seen'] < $now - sesDaysFor($s) * 86400) $s = null;
-        if ($action === 'signout') { if (ownerLib()) ownSignedOut(OWNER_APP); }
+        if ($action === 'signout') { if (ownerLib()) ownSignedOut(OWNER_APP, (string) ($s['name'] ?? '')); }   /* 11 Dec: a staff person's sign-out marks them only */
         elseif (!$s && ownerLib() && ownAnchor(OWNER_APP) !== null) {   /* one sign-in: his own sign-in elsewhere in this browser */
             $own = all('SELECT * FROM people WHERE owner = 1 AND active = 1 AND name = ?', ['Matthew Sharpe']);
             if (count($own) === 1) {
@@ -167,6 +167,19 @@ function handle(string $action, bool $isPost, array $b): array {
                 sesCookie($tokRaw, $now + 365 * 86400); $_COOKIE['hiredesk'] = $tokRaw;
                 logLine('audit.log', ['at' => $now, 'by' => $own[0]['name'], 'kind' => 'signed in (his own sign-in elsewhere)']);
                 $s = ['seen' => $now] + $own[0];
+            }
+        }
+        /* one sign-in for the staff (11 Dec 2026, Matthew: "Make sure the one sign in applies across the board for everyone"): a person
+           owner.php links to their OWN account here (ownStaff; Cai, from her Peak app sign-in) gets a session on that account, as their code
+           would make: exactly one active account of that name, never an owner, their usual SES_DAYS, their rights per location unchanged */
+        elseif (!$s && ownerLib() && function_exists('ownStaff') && ($st = ownStaff(OWNER_APP)) !== null && !isset($st['level'])) {
+            $hit = all('SELECT * FROM people WHERE name = ? AND active = 1', [(string) $st['name']]);
+            if (count($hit) === 1 && empty($hit[0]['owner'])) {
+                $tokRaw = bin2hex(random_bytes(24)); $tokH = hash('sha256', $tokRaw); sesSweep($now);
+                q('INSERT INTO sessions (tok, person_id, at, seen) VALUES (?, ?, ?, ?)', [$tokH, $hit[0]['id'], $now, $now]);
+                sesCookie($tokRaw, $now + SES_DAYS * 86400); $_COOKIE['hiredesk'] = $tokRaw;
+                logLine('audit.log', ['at' => $now, 'by' => $hit[0]['name'], 'kind' => 'signed in (their own sign-in elsewhere)']);
+                $s = ['seen' => $now] + $hit[0];
             }
         }
         if (!$s) fail('Signed out.', 401);

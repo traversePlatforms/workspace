@@ -68,19 +68,45 @@ function oaCookie(): string { return 'oauto'; }
 function oaUser(): ?array {
     static $u = false; if ($u !== false) return $u;
     if (obSignedIn()) return $u = ['id' => 'matthew', 'name' => 'Matthew Sharpe', 'super' => true, 'roles' => []];
-    $tok = (string) ($_COOKIE[oaCookie()] ?? ''); if ($tok === '' || !oaReady()) return $u = null;
+    $u = oaUserByCookie();
+    if ($u === null && oaStaffStart()) $u = oaUserByCookie();   /* one sign-in for the staff (11 Dec 2026), below */
+    return $u;
+}
+/** the sign-in this request's own cookie carries here, or null */
+function oaUserByCookie(): ?array {
+    $tok = (string) ($_COOKIE[oaCookie()] ?? ''); if ($tok === '' || !oaReady()) return null;
     $ses = oaJ('sessions.json', []); $h = hash('sha256', $tok); $s = $ses[$h] ?? null;
-    if (!$s || (int) $s['last'] < obNow() - 30 * OB_DAY) return $u = null;
+    if (!$s || (int) $s['last'] < obNow() - 30 * OB_DAY) return null;
     /* a Peak home screen handoff (5 Dec 2026 night): viewer on Peak, nothing else, for OA_HANDOFF_HOURS from the tap; no users.json entry.
        9 Dec 2026: or editor on Peak (the handoff's level full); any other role is no sign-in at all */
     if (isset($s['handoff'])) {
         $n = (string) ($s['handoff']['name'] ?? ''); $r = (string) ($s['handoff']['role'] ?? 'viewer');
-        if ($n === '' || !in_array($r, OA_HANDOFF_ROLES, true) || (int) ($s['at'] ?? 0) < obNow() - OA_HANDOFF_HOURS * 3600) return $u = null;
-        return $u = ['id' => 'peak-home:' . $n, 'name' => $n, 'super' => false, 'roles' => [OA_HANDOFF_WS => $r], 'handoff' => true];
+        if ($n === '' || !in_array($r, OA_HANDOFF_ROLES, true) || (int) ($s['at'] ?? 0) < obNow() - OA_HANDOFF_HOURS * 3600) return null;
+        return ['id' => 'peak-home:' . $n, 'name' => $n, 'super' => false, 'roles' => [OA_HANDOFF_WS => $r], 'handoff' => true];
     }
     if ((int) $s['last'] < obNow() - 3600) { $ses[$h]['last'] = obNow(); oaW('sessions.json', $ses); }
-    foreach ((array) oaJ('users.json', ['users' => []])['users'] as $x) if (($x['id'] ?? '') === $s['user'] && empty($x['disabled'])) return $u = ['id' => $x['id'], 'name' => (string) $x['name'], 'super' => false, 'roles' => (array) ($x['roles'] ?? [])];
-    return $u = null;
+    foreach ((array) oaJ('users.json', ['users' => []])['users'] as $x) if (($x['id'] ?? '') === $s['user'] && empty($x['disabled'])) return ['id' => $x['id'], 'name' => (string) $x['name'], 'super' => false, 'roles' => (array) ($x['roles'] ?? [])];
+    return null;
+}
+/* ---- one sign-in for the staff (11 Dec 2026, Matthew: "Make sure the one sign in applies across the board for everyone"). A Peak person
+   signed in to the Peak app in this browser, whose home screen has the Member emails & texts tile, is signed in here with exactly the
+   session that tile's handoff makes (OA_HANDOFF_LEVELS: view = viewer, full = editor; Peak alone; 12 hours, then made again on the next
+   visit). owner-signin/owner.php ownStaff decides who and at what level, from the Peak desk's own records; only this app's folder
+   (outbox-092b0f, Peak's) is listed there, so Sixfold's and Traverse's Emails never take it. Never Matthew (obSignedIn), never Claude Check.
+   Signing out here leaves their own "signed out here" mark (api.php). Nothing here sends, approves or changes a switch. ---- */
+function oaStaffStart(): bool {
+    if (($_GET['action'] ?? '') === 'signout' || headers_sent() || !oaReady() || !oaWs(OA_HANDOFF_WS) || !obOwnerLib() || !function_exists('ownStaff')) return false;
+    $st = ownStaff(obOwnerApp()); if ($st === null || !isset($st['level'], OA_HANDOFF_LEVELS[$st['level']])) return false;
+    $name = trim((string) $st['name']); if ($name === '' || mb_strlen($name) > 60 || preg_match('/[\x00-\x1F\x7F]/', $name)) return false;
+    $role = OA_HANDOFF_LEVELS[$st['level']]; $now = obNow(); $tok = bin2hex(random_bytes(24)); $S = oaJ('sessions.json', []);
+    foreach ($S as $k => $s) if ((int) ($s['last'] ?? 0) < $now - 30 * OB_DAY || (isset($s['handoff']) && (int) ($s['at'] ?? 0) < $now - OA_HANDOFF_HOURS * 3600)) unset($S[$k]);
+    $S[hash('sha256', $tok)] = ['handoff' => ['name' => $name, 'from' => 'staff-signin', 'role' => $role], 'at' => $now, 'last' => $now];
+    if (!oaW('sessions.json', $S)) return false;
+    $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
+    setcookie(oaCookie(), $tok, ['expires' => $now + OA_HANDOFF_HOURS * 3600, 'path' => OA_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+    $_COOKIE[oaCookie()] = $tok;
+    oaLog(OA_HANDOFF_WS, ['by' => $name, 'what' => ($role === 'viewer' ? 'opened view only' : 'opened as ' . $role) . ' from their own Peak app sign-in']);
+    return true;
 }
 function oaRole(?array $u, string $ws): ?string { if (!$u) return null; if (!empty($u['super'])) return 'owner'; $r = $u['roles'][$ws] ?? null; return in_array($r, OA_ROLES, true) ? $r : null; }
 /** can: view, edit (words, rules, new automation, shadow on/off), approve, pause, comment, settings, sendswitch.

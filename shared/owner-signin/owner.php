@@ -5,7 +5,8 @@ declare(strict_types=1);
  *
  * Lives beside public_html at ~/www/traverseplatforms.com/owner-signin/owner.php (outside the web root; shared/owner-signin/deploy.sh puts it
  * there). Each of Matthew's own apps requires it on its sign-in check: when that app has no sign-in of its own in this browser, a valid sign-in
- * of Matthew's in one of the two anchors lets him in as himself, at his normal rights in that app. Nobody else is ever let in by this.
+ * of Matthew's in one of the two anchors lets him in as himself, at his normal rights in that app. Nobody else is ever let in by ownAnchor;
+ * the staff have their own, narrower check at the end of this file (ownStaff, 11 Dec 2026).
  *
  * The anchors (read only; nothing here writes their files or copies their tokens):
  *   peak-desk  the Peak app's own sign-in: cookie peakdesk (path /, 48 hex), its sha256 in peak-desk-data/sessions.json, the entry's name
@@ -53,13 +54,126 @@ function ownAnchor(string $app, array $skip = []): ?string {
     if (!in_array('jarvis', $skip, true) && ownJarvis()) return 'jarvis';
     return null;
 }
-/** he signed out of $app: no anchor sign-in there from this browser for OWN_OUT_HOURS, or until he signs in there with its code */
-function ownSignedOut(string $app): void {
+/** someone signed out of $app: no anchor sign-in there from this browser for OWN_OUT_HOURS, or until a code sign-in there. $who: the name
+    of the sign-in that ended. Matthew's (or an unknown one) leaves '1', which stops everyone's; a staff person's adds only their own mark
+    (11 Dec 2026), so it stops them and Matthew (any mark stops him, as before) but not a colleague who shares the browser */
+function ownSignedOut(string $app, string $who = ''): void {
     if (headers_sent()) return;
-    setcookie('own_out_' . ownApp($app), '1', ['expires' => time() + OWN_OUT_HOURS * 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => ownHttps()]);
+    $n = 'own_out_' . ownApp($app); $cur = (string) ($_COOKIE[$n] ?? '');
+    if ($who === '' || strcasecmp(trim($who), OWN_NAME) === 0 || $cur === '1') $v = '1';
+    else { $k = preg_match('/^[0-9a-f]{12}(\.[0-9a-f]{12})*$/', $cur) ? explode('.', $cur) : []; $k[] = ownStaffKey($who); $v = implode('.', array_slice(array_values(array_unique($k)), -8)); }
+    setcookie($n, $v, ['expires' => time() + OWN_OUT_HOURS * 3600, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => ownHttps()]);
+    $_COOKIE[$n] = $v;
 }
 function ownClearOut(string $app): void {
     $n = 'own_out_' . ownApp($app);
     if (!isset($_COOKIE[$n]) || headers_sent()) return;
     setcookie($n, '', ['expires' => 1, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => ownHttps()]);
+}
+
+/* ==== One sign-in for the staff (11 Dec 2026, Matthew: "Make sure the one sign in applies across the board for everyone") ====
+ * A staff person signed in to their HOME app in this browser is let into the other apps they ALREADY have, at exactly the level they
+ * already have there, with no second code. Nothing here gives anyone an app or a level they did not have: each app below says where the
+ * level comes from, and the app itself still applies every rule it applies to a code sign-in. Matthew never matches here (his own path is
+ * above, unchanged), nor does Claude Check, nor the Sixfold super line. No other company's app is ever reached: each app names the one home
+ * it takes. Customer installs (tr-, ty-, tx-, ts-, tg-, tq-, hl-, summit-, practice-) never call this. Read only: nothing here writes a
+ * home's files. See STAFF-SIGNIN.md beside this file for who gets what.
+ *
+ * Homes:
+ *   peak-desk  the Peak app (cookie peakdesk): the session's name and role, used within OWN_STAFF_PEAK_DAYS (the desk's own limit for
+ *              everyone but Matthew), and an account of that name and role still in peak-desk-data/accounts.json (one only).
+ *   sixfold    the Sixfold 365 app (cookie sfr, api/rounds.php): the cookie checked as the app checks it (signed with the app's session key
+ *              from sixfold-private/rounds-codes.php, not run out, its sign-in still on the signed-in list rounds-sessions.json, not ended by
+ *              an admin's Sign out), and the person's CURRENT name and role from the merged list (codes file + rounds-accounts.json).
+ * Apps (OWN_STAFF_APPS, keyed by the app's folder, the same name its "signed out here" mark uses):
+ *   desk:  the level the Peak home screen's tile gives (desk-qr.php homeLevel: the person's apps list, view/full/draft; the app switched on
+ *          in home-apps.json). The app turns it into exactly the session its 60-second handoff makes (Peak only, 12 hours, then again).
+ *   link:  home name => the person's OWN account name in that app. The app signs in that one account (refused if there are two, or if it
+ *          is an admin), so the role and scope are the account's own, as if its code had been typed.
+ * Signing out of one of these apps leaves the person's own mark (ownSignedOut with their name): no silent sign-in there for them from this
+ * browser for OWN_OUT_HOURS or until they sign in there with a code. OWNER_SIXFOLD_PRIVATE: the tests' stand-in for sixfold-private. */
+const OWN_STAFF_PEAK_DAYS = 60;
+const OWN_STAFF_APPS = [
+    'outbox-092b0f' => ['home' => 'peak-desk', 'desk' => 'emails'],   /* Peak's Member emails & texts (/outbox-092b0f/auto/) */
+    'posts-9f88b1'  => ['home' => 'peak-desk', 'desk' => 'posts'],    /* Peak's Posts */
+    'posts-ab8c57'  => ['home' => 'sixfold', 'link' => ['Jen McPherson' => 'Jen McPherson']],   /* Sixfold's Posts: Jen's own approver account */
+    'hire-d219d7'   => ['home' => 'peak-desk', 'link' => ['Cai Silva' => 'Cai Silva']],         /* Surge's Hiring desk: Cai's own account */
+];
+const OWN_STAFF_LEVELS = ['emails' => ['view', 'full'], 'posts' => ['view', 'full', 'draft']];
+
+function ownStaffKey(string $name): string { return substr(hash('sha256', 'own-out|' . strtolower(trim($name))), 0, 12); }
+/** this person signed out of $app in this browser (their own mark, or the everyone mark '1', or a mark this code can't read) */
+function ownStaffOut(string $app, string $name): bool {
+    $v = (string) ($_COOKIE['own_out_' . ownApp($app)] ?? ''); if ($v === '') return false;
+    if (!preg_match('/^[0-9a-f]{12}(\.[0-9a-f]{12})*$/', $v)) return true;
+    return in_array(ownStaffKey($name), explode('.', $v), true);
+}
+function ownNotStaff(string $name): bool { $n = strtolower(trim($name)); return $n === '' || $n === strtolower(OWN_NAME) || str_starts_with($n, 'claude'); }
+function ownPeakDir(): string { return (ownTest() ? (string) getenv('OWNER_PEAK_DESK_DATA') : '') ?: ownSite() . '/peak-desk-data'; }
+/** the Peak app's sign-in in this browser, a staff person's only: [name, role, apps] or null */
+function ownStaffPeak(): ?array {
+    $t = (string) ($_COOKIE['peakdesk'] ?? '');
+    if (!preg_match('/^[0-9a-f]{48}$/', $t)) return null;
+    $e = ownJson(ownPeakDir() . '/sessions.json')[hash('sha256', $t)] ?? null;
+    if (!is_array($e) || (int) ($e['at'] ?? 0) <= time() - OWN_STAFF_PEAK_DAYS * 86400) return null;
+    $name = trim((string) ($e['name'] ?? '')); $role = (string) ($e['role'] ?? '');
+    if (ownNotStaff($name) || $role === '') return null;
+    $hit = null;
+    foreach ((array) (ownJson(ownPeakDir() . '/accounts.json')['codes'] ?? []) as $a) if (is_array($a) && strcasecmp(trim((string) ($a['name'] ?? '')), $name) === 0) {
+        if ($hit !== null) return null;   /* two accounts by that name: never guess */
+        $hit = $a;
+    }
+    if ($hit === null || (string) ($hit['role'] ?? '') !== $role) return null;
+    return ['name' => $name, 'role' => $role, 'apps' => array_values(array_map('strval', is_array($hit['apps'] ?? null) ? $hit['apps'] : []))];
+}
+/** the level the Peak home screen's tile gives this person for emails or posts (desk-qr.php homeLevel + homeConf), or null */
+function ownPeakLevel(array $p, string $app): ?string {
+    if (!isset(OWN_STAFF_LEVELS[$app]) || empty(ownJson(ownPeakDir() . '/home-apps.json')['apps'][$app]['on'])) return null;
+    $lv = null;
+    foreach ($p['apps'] as $x) { [$k, $l] = array_pad(explode(':', strtolower(trim($x)), 2), 2, ''); if ($k === $app) $lv = in_array($l, OWN_STAFF_LEVELS[$app], true) ? $l : 'view'; }
+    return $p['role'] === 'admin' ? ($lv ?? 'view') : $lv;
+}
+function ownB64d(string $s): string { return (string) base64_decode(strtr($s, '-_', '+/') . str_repeat('=', (4 - strlen($s) % 4) % 4), true); }
+/** the Sixfold 365 app's sign-in in this browser, a staff person's only: [name, role] or null */
+function ownStaffSixfold(): ?array {
+    $t = (string) ($_COOKIE['sfr'] ?? '');
+    if ($t === '' || strlen($t) > 2000 || substr_count($t, '.') !== 1) return null;
+    $priv = (ownTest() ? (string) getenv('OWNER_SIXFOLD_PRIVATE') : '') ?: ownSite() . '/sixfold-private';
+    $f = $priv . '/rounds-codes.php'; if (!is_file($f) || !is_readable($f)) return null;
+    $cfg = (static function (string $f) { return require $f; })($f); if (!is_array($cfg)) return null;
+    $key = (string) ($cfg['session_key'] ?? ''); if (strlen($key) < 32 || $key === 'REPLACE-WITH-64-RANDOM-HEX-CHARACTERS') return null;
+    [$body, $mac] = explode('.', $t, 2);
+    if (!hash_equals(rtrim(strtr(base64_encode(hash_hmac('sha256', $body, $key, true)), '+/', '-_'), '='), $mac)) return null;
+    $p = json_decode(ownB64d($body), true); $now = time();
+    if (!is_array($p) || (int) ($p['exp'] ?? 0) < $now) return null;
+    $c = (string) ($p['c'] ?? ''); if (!preg_match('/^[0-9a-f]{20}$/', $c)) return null;
+    $acct = json_decode((string) @file_get_contents($priv . '/rounds-accounts.json'), true); if (!is_array($acct)) return null;
+    $id = fn(string $code): string => substr(hash_hmac('sha256', 'code|' . $code, $key), 0, 20);
+    /* the merged list, as rounds.php makes it: the codes file less the lines turned off, renamed or re-roled ones, then the app's own */
+    $base = (array) ($cfg['people'] ?? []); $people = $base;
+    foreach ($base as $code => $who) { $i = $id((string) $code);
+        if (isset($acct['off'][$i])) { unset($people[$code]); continue; }
+        if (isset($acct['over'][$i]) && is_array($acct['over'][$i])) $people[$code] = [(string) ($acct['over'][$i][0] ?? ''), (string) ($acct['over'][$i][1] ?? '')]; }
+    foreach ((array) ($acct['people'] ?? []) as $code => $x) if (is_array($x) && !isset($base[$code])) $people[(string) $code] = [(string) ($x[0] ?? ''), (string) ($x[1] ?? 'crew')];
+    $line = null; foreach ($people as $code => $who) if (is_array($who) && hash_equals($id((string) $code), $c)) $line = $who;
+    if ($line === null) return null;
+    $days = isset($p['d']) ? (int) $p['d'] : (int) ($cfg['session_days'] ?? 45);
+    $kick = (int) ($acct['kick'][$c] ?? 0); if ($kick && (int) $p['exp'] - $days * 86400 <= $kick) return null;   /* signed out by an admin */
+    $tag = preg_match('/^[0-9a-f]{20}$/', (string) ($p['t'] ?? '')) ? (string) $p['t'] : substr(hash('sha256', 'sid|' . $t), 0, 20);
+    $l = (json_decode((string) @file_get_contents($priv . '/rounds-sessions.json'), true)['s'] ?? [])[$tag] ?? null;   /* signed out on the phone: its line is gone */
+    if (!is_array($l) || (string) ($l[0] ?? '') !== $c || (int) ($l[1] ?? 0) < $now) return null;
+    $name = trim((string) ($line[0] ?? '')); $role = (string) ($line[1] ?? '');
+    if (ownNotStaff($name) || $role === '' || $role === 'super') return null;
+    return ['name' => $name, 'role' => $role];
+}
+/** what a staff person signed in to their home in this browser gets in $app: ['name' => their name there, 'level' => view|full|draft]
+    (desk apps) or ['name' => their own account's name there] (linked apps); null: nothing (not staff, not theirs, signed out here) */
+function ownStaff(string $app): ?array {
+    $app = ownApp($app); $cfg = OWN_STAFF_APPS[$app] ?? null; if ($cfg === null) return null;
+    $who = match ($cfg['home']) { 'peak-desk' => ownStaffPeak(), 'sixfold' => ownStaffSixfold(), default => null };
+    if ($who === null) return null;
+    if (isset($cfg['desk'])) { $lv = ownPeakLevel($who, $cfg['desk']); if ($lv === null) return null; $o = ['name' => $who['name'], 'level' => $lv]; }
+    else { $to = $cfg['link'][$who['name']] ?? null; if (!is_string($to) || $to === '') return null; $o = ['name' => $to]; }
+    if (ownStaffOut($app, $o['name'])) return null;
+    return $o + ['home' => $cfg['home']];
 }

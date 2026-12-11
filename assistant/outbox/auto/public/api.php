@@ -68,7 +68,8 @@ if ($action === 'signin') {
 }
 $U = oaUser(); if (!$U) fail('Sign in first.', 401, ['signin' => true]);
 if ($action === 'signout') {
-    if (empty($U['super'])) { $S = oaJ('sessions.json', []); unset($S[hash('sha256', (string) ($_COOKIE[oaCookie()] ?? ''))]); oaW('sessions.json', $S); setcookie(oaCookie(), '', ['expires' => 1, 'path' => OA_PATH . '/']); }
+    if (empty($U['super'])) { $S = oaJ('sessions.json', []); unset($S[hash('sha256', (string) ($_COOKIE[oaCookie()] ?? ''))]); oaW('sessions.json', $S); setcookie(oaCookie(), '', ['expires' => 1, 'path' => OA_PATH . '/']);
+        if (obOwnerLib()) ownSignedOut(obOwnerApp(), (string) $U['name']); }   /* 11 Dec 2026: their own "signed out here" mark, so the one sign-in does not open it straight back up */
     out(['ok' => true, 'outbox' => !empty($U['super'])]);
 }
 $mine = array_values(array_filter(oaWsIds(), fn($id) => oaRole($U, $id) !== null));

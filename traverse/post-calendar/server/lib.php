@@ -684,6 +684,28 @@ function pcOwnerAcct(): ?string {
     return $acct;
 }
 
+/* ---- one sign-in for the staff (11 Dec 2026, Matthew: "Make sure the one sign in applies across the board for everyone"). owner.php's
+   ownStaff says whether a staff person signed in to their home app in this browser already has this calendar, and at what: Peak's calendar
+   gets exactly the session the Peak home screen's Posts tile makes (pcHandoffTake's: the Peak client only, the tile's level, 12 hours, then
+   made again on the next visit); any other calendar signs in the person's OWN account here (exactly one of that name, never admin or
+   editor), so the role and scope are the account's, as if their code had been typed. Never Matthew (pcOwnerAcct), never Claude Check. ---- */
+/** the session api/cal.php should make for this browser's staff sign-in, or null */
+function pcStaffSession(): ?array {
+    if (!pcOwnerLib() || !function_exists('ownStaff')) return null;
+    $st = ownStaff(PC_PUBLIC); if ($st === null) return null;
+    if (isset($st['level'])) {
+        if (!pcMine(PC_HANDOFF_CLIENT) || !isset(PC_HANDOFF_LEVELS[$st['level']]) || !isset(pcState()['clients'][PC_HANDOFF_CLIENT])) return null;
+        return ['name' => (string) $st['name'], 'role' => PC_HANDOFF_LEVELS[$st['level']], 'clients' => [PC_HANDOFF_CLIENT], 'handoff' => 'peak-home', 'via' => 'staff'];
+    }
+    $hit = null;
+    foreach ((array) (pcJread('accounts.json', ['codes' => []])['codes'] ?? []) as $h => $a) if (is_array($a) && ($a['name'] ?? '') === $st['name']) {
+        if ($hit !== null) return null;   /* two accounts by that name: never guess */
+        $hit = [(string) $h, $a];
+    }
+    if ($hit === null || !in_array((string) ($hit[1]['role'] ?? ''), ['client', 'viewer', 'drafter'], true)) return null;
+    return ['name' => (string) $hit[1]['name'], 'role' => (string) $hit[1]['role'], 'acct' => $hit[0], 'via' => 'staff'];
+}
+
 /** the signed-in account behind this request's cookie, read the same way as api/cal.php (for pages beside it, such as linkedin-oauth.php) */
 function pcSessionMe(): ?array {
     $ses = pcJread('sessions.json', []); $me = $ses[hash('sha256', (string) ($_COOKIE['postcal'] ?? ''))] ?? null; if (!$me) return null;

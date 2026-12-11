@@ -30,6 +30,18 @@ function pcOwnerStart(string $acct, string $cookiePath, string $old): string {
     pcEvent(['t' => 'signin', 'by' => OWN_NAME, 'what' => 'from his own sign-in (Peak app or J.A.R.V.I.S.)']);
     return $tok;
 }
+/** one sign-in for the staff (11 Dec 2026, lib.php pcStaffSession): the session as given; $old: an expired session of theirs it replaces */
+function pcStaffStart(array $sn, string $cookiePath, string $old): string {
+    $now = time(); $tok = bin2hex(random_bytes(24)); $sn['at'] = $now; $hours = !empty($sn['handoff']) ? PC_HANDOFF_HOURS : 365 * 24;
+    pcJedit('sessions.json', function (&$ses) use ($now, $tok, $sn, $old) {
+        foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 365 * 86400 || (!empty($s['handoff']) && ($s['at'] ?? 0) < $now - PC_HANDOFF_HOURS * 3600)) unset($ses[$k]);
+        if ($old !== '') unset($ses[$old]);
+        $ses[hash('sha256', $tok)] = $sn; }, 0600);
+    setcookie('postcal', $tok, ['expires' => $now + $hours * 3600, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+    $_COOKIE['postcal'] = $tok;
+    pcEvent(['t' => 'signin', 'by' => (string) $sn['name'], 'what' => 'from their own sign-in (' . (!empty($sn['handoff']) ? ['viewer' => 'view only', 'client' => 'Peak approver', 'drafter' => 'Peak drafts'][$sn['role']] ?? $sn['role'] : 'their account') . ')']);
+    return $tok;
+}
 /* ---- the Peak home screen's handoff (2026-12-05 night, Matthew: "let them have view and read only access to the post and emails"): a plain
    form POST from the Peak home page with a one-use, 60-second handoff signed by the Peak desk (lib.php pcHandoffTake). A good one becomes a
    viewer session on the Peak client only (12 hours) and opens the page; anything else changes nothing. No X-PC header here: a form can't
@@ -83,9 +95,14 @@ if ($action === 'signin') {
 }
 $ses = pcJread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['postcal'] ?? '')); $me = $ses[$tokH] ?? null;
 /* one sign-in (10 Dec 2026): no session here, or only a Peak home screen handoff's, and his own sign-in is in this browser: his full session */
-if ($action === 'signout') { if (pcOwnerLib()) ownSignedOut(PC_PUBLIC); }
+if ($action === 'signout') { if (pcOwnerLib()) ownSignedOut(PC_PUBLIC, (string) ($me['name'] ?? '')); }   /* 11 Dec: a staff person's sign-out marks them only */
 elseif ((!$me || !empty($me['handoff'])) && ($oa = pcOwnerAcct()) !== null) {
     $tokH = hash('sha256', pcOwnerStart($oa, $cookiePath, $me ? $tokH : '')); $me = pcJread('sessions.json', [])[$tokH] ?? null;
+}
+/* one sign-in for the staff (11 Dec 2026): no session here (or a Peak tile session that has run out) and their home app's sign-in is in
+   this browser: the session they already have the right to (lib.php pcStaffSession) */
+elseif ((!$me || (!empty($me['handoff']) && (int) ($me['at'] ?? 0) < time() - PC_HANDOFF_HOURS * 3600)) && ($sn = pcStaffSession()) !== null) {
+    $tokH = hash('sha256', pcStaffStart($sn, $cookiePath, $me ? $tokH : '')); $me = pcJread('sessions.json', [])[$tokH] ?? null;
 }
 if (!$me) fail('Signed out.', 401);
 if (isset($me['acct'])) {   /* sessions since 2026-11-16 point at their account: gone means signed out, and the role and scope are the account's now */
