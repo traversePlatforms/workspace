@@ -134,6 +134,7 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 .sec{border-top:1px solid var(--line);padding:14px 0 4px;margin-top:12px}.sec h3{margin:0 0 9px;font:800 11px var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--soft)}
 .seg{display:flex;flex-wrap:wrap;gap:6px}.seg button{border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;gap:6px}
 .seg button[aria-pressed="true"]{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}
+.tqkind{margin:0 0 12px}.tqkind button{min-width:96px;justify-content:center}   /* 10 Dec .8: Tour / Interview on the Tours calendar's Book form */
 .stagesec .seg button[class*="h-"] i{width:7px;height:7px;border-radius:50%;background:var(--c)}
 .stagesec .seg button[class*="h-"][aria-pressed="true"]{background:var(--d);border-color:var(--d);color:#fff}
 .stagesec .seg button[class*="h-"][aria-pressed="true"] i{background:#fff}
@@ -978,7 +979,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-10.7';   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
+  var BUILD = '2026-12-10.8';   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -3656,7 +3657,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var di = el('input'); di.type = 'date'; di.value = sel; di.setAttribute('aria-label', 'Pick a day to go to its week'); di.setAttribute('data-wk', 'pick');
     di.addEventListener('change', function () { if (/^\d{4}-\d{2}-\d{2}$/.test(di.value)) again(monOf(di.value), di.value); });
     lab.appendChild(di); jr.appendChild(lab);
-    if (!readOnly() && !research()) { var qa = el('button', 'btn small tquick', '+ Book a tour'); qa.type = 'button'; qa.setAttribute('data-act', 'tquick'); qa.addEventListener('click', function () { tourQuick(sel >= now ? sel : now, ''); }); jr.appendChild(qa); }
+    if (!readOnly() && !research()) { var qa = el('button', 'btn small tquick', '+ ' + bookWord()); qa.type = 'button'; qa.setAttribute('data-act', 'tquick'); qa.addEventListener('click', function () { tourQuick(sel >= now ? sel : now, ''); }); jr.appendChild(qa); }
     top.appendChild(jr); box.appendChild(top);
     var lg = el('div', 'tlegend'); [['yes'], ['wait'], ['maybe'], ['no'], ['ask'], ['done', 'Past']].concat(hrOk() ? [['iv']] : []).forEach(function (x) { var t = el('span', 'h-' + TONE[x[0]][0]); t.appendChild(el('i')); t.appendChild(document.createTextNode(x[1] || TONE[x[0]][1])); lg.appendChild(t); });
     var ob = el('span', 'tlopen'); ob.appendChild(el('i')); ob.appendChild(document.createTextNode('Open for booking links')); lg.appendChild(ob); box.appendChild(lg);
@@ -3687,7 +3688,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
         h.appendChild(el('span', 'tgdw', dOf(D.d).toLocaleDateString('en-US', { weekday: 'short' }))); h.appendChild(el('b', 'tgdn', String(dOf(D.d).getDate())));
         var cnt = D.L.length + D.IV.length; h.appendChild(el('span', 'tgdc', cnt ? plural(D.L.length, 'tour') + (D.IV.length ? ' · ' + plural(D.IV.length, 'interview') : '') : (D.d < now ? '' : 'free')));
         h.addEventListener('click', function () { if (!readOnly() && !research() && D.d >= now) tourQuick(D.d, ''); });
-        h.title = D.d >= now ? 'Book a tour on ' + dayLong(D.d) : dayLong(D.d);
+        h.title = D.d >= now ? bookWord() + ' on ' + dayLong(D.d) : dayLong(D.d);
         hd.appendChild(h);
         var col = el('div', 'tday tgcol' + (D.d === now ? ' now' : '') + (D.d < now ? ' past' : '') + (D.L.length || D.IV.length ? '' : ' free')); col.setAttribute('data-day', D.d); col.style.height = ((hi - lo) / 60 * TG_H) + 'px';
         D.bands.forEach(function (b) { if (D.d < now) return; var z = el('div', 'tband'); z.style.top = ((Math.max(b[0], lo) - lo) / 60 * TG_H) + 'px'; z.style.height = ((Math.min(b[1], hi) - Math.max(b[0], lo)) / 60 * TG_H) + 'px'; z.title = 'Open for booking links: ' + fmtTime(hmTxt(b[0])) + ' to ' + fmtTime(hmTxt(b[1])); col.appendChild(z); });
@@ -3720,7 +3721,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       if (!nowPut && D0.items.length) lst.appendChild(el('div', 'tnowl', 'Now · ' + fmtTime(hmTxt(nowM))));
       if (!D0.items.length) lst.appendChild(el('div', 'tdempty', sel < now ? 'No tours that day.' : 'Nothing booked yet.'));
       day.appendChild(lst);
-      if (!readOnly() && !research() && sel >= now) { var qb = el('button', 'lnk tqday', '+ Book a tour on ' + fmtDay(sel)); qb.type = 'button'; qb.addEventListener('click', function () { tourQuick(sel, ''); }); day.appendChild(qb); }
+      if (!readOnly() && !research() && sel >= now) { var qb = el('button', 'lnk tqday', '+ ' + bookWord() + ' on ' + fmtDay(sel)); qb.type = 'button'; qb.addEventListener('click', function () { tourQuick(sel, ''); }); day.appendChild(qb); }
       box.appendChild(day);
     }
     var later = up.filter(function (t) { return t.date > end; }), before = up.filter(function (t) { return t.date < wk; });
@@ -3778,18 +3779,34 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var tn = TONE[tourTone(t)], tg = sh.box.appendChild(el('span', 'tag tonetag h-' + tn[0], tn[1])); tg.setAttribute('data-tone', tourTone(t));
     sh.box.appendChild(tourCard(t, mode));
   }
-  /* + Book a tour (2 Dec): pick the company (search), then the usual form, with the day (and the time tapped) filled in */
+  /* + Book a tour (2 Dec): pick the company (search), then the usual form, with the day (and the time tapped) filled in.
+     10 Dec .8 (Matthew: "under tours calendar where theres book a tour, make it also book and interview. and send confirmation to whoever i
+     book too."): for the Hiring people (hrOk) it is Book a tour or interview, with Tour / Interview at the top. Tour is the same as before;
+     Interview takes the person (name, email, phone, role) and the interview (ivForm, quick), makes or reuses their Hiring candidate and books
+     it as Hiring does, with the interview confirmation. Both say on screen whether the confirmation went (bkToast) */
+  var bookWord = function () { return hrOk() ? 'Book a tour or interview' : 'Book a tour'; };
   function tourQuick(d, tm) {
-    var sh = sheet('Book a tour' + (d ? ': ' + fmtDay(d) + (tm ? ', ' + fmtTime(tm) : '') : '')); sh.box.classList.add('tquicksheet');
-    sh.box.appendChild(el('label', 'lab', isX() ? 'Which expo lead?' : 'Which company?'));
-    var q = el('input', 'tqq'); q.type = 'search'; q.placeholder = 'Type part of the name'; q.setAttribute('aria-label', 'Company'); sh.box.appendChild(q);
-    var list = el('div', 'inpick'), form = el('div'); sh.box.appendChild(list); sh.box.appendChild(form);
+    var ivOk = hrOk(), when = d ? ': ' + fmtDay(d) + (tm ? ', ' + fmtTime(tm) : '') : '';
+    var sh = sheet(bookWord() + when); sh.box.classList.add('tquicksheet');
+    var tbox = el('div', 'tqtour'), ibox = el('div', 'tqiv'); ibox.hidden = true;
+    if (ivOk) {
+      var tg = el('div', 'seg tqkind'), bT = el('button', null, 'Tour'), bI = el('button', null, 'Interview'); bT.type = bI.type = 'button'; bT.setAttribute('data-bk', 'tour'); bI.setAttribute('data-bk', 'iv'); tg.appendChild(bT); tg.appendChild(bI); sh.box.appendChild(tg);
+      var kind = function (k) { bT.setAttribute('aria-pressed', String(k === 'tour')); bI.setAttribute('aria-pressed', String(k === 'iv')); tbox.hidden = k !== 'tour'; ibox.hidden = k !== 'iv';
+        if (k === 'iv' && !ibox.firstChild) ivForm(null, null, { into: ibox, quick: true, pre: { date: d, time: tm }, done: function () { sh.close(); } });
+        if (k === 'tour') q.focus(); };
+      bT.addEventListener('click', function () { kind('tour'); }); bI.addEventListener('click', function () { kind('iv'); });
+    }
+    sh.box.appendChild(tbox); sh.box.appendChild(ibox);
+    tbox.appendChild(el('label', 'lab', isX() ? 'Which expo lead?' : 'Which company?'));
+    var q = el('input', 'tqq'); q.type = 'search'; q.placeholder = 'Type part of the name'; q.setAttribute('aria-label', 'Company'); tbox.appendChild(q);
+    var list = el('div', 'inpick'), form = el('div'); tbox.appendChild(list); tbox.appendChild(form);
+    if (ivOk) kind('tour');
     var paint = function () {
       list.textContent = ''; var t = normName(q.value), R = recs().filter(function (r) { return DONE().indexOf(r.stage) < 0 || r.stage === WIN(); });
       var L = t ? R.filter(function (r) { return normName(r.name).indexOf(t) >= 0; }) : R.filter(function (r) { return r.stage === TOURST() || r.owner === me(); }).sort(function (a, b) { return actAt(b) - actAt(a); });
       if (!t) list.appendChild(el('div', 'fuhint', L.length ? 'Yours and the ones at ' + STN(TOURST()) + ', newest first. Or type a name:' : 'Type part of the name.'));
       L.slice(0, 10).forEach(function (r) { var b = el('button', 'lnk', r.name + ' · ' + STN(r.stage) + (r.owner ? ' · ' + who(r.owner) : '')); b.type = 'button'; b.setAttribute('data-pick', r.id);
-        b.addEventListener('click', function () { list.textContent = ''; q.value = r.name; form.textContent = ''; form.appendChild(el('h3', null, r.name)); tourForm(r, form, 'Book the tour', function () { sh.close(); }, { date: d, time: tm }); }); list.appendChild(el('div')).appendChild(b); });
+        b.addEventListener('click', function () { list.textContent = ''; q.value = r.name; form.textContent = ''; form.appendChild(el('h3', null, r.name)); tourForm(r, form, 'Book the tour', function () { sh.close(); }, { date: d, time: tm, full: true }); }); list.appendChild(el('div')).appendChild(b); });
       if (t && !L.length) list.appendChild(el('div', 'fuhint', 'Nobody by that name. Add the company first (Leads, + Add a company).'));
     };
     q.addEventListener('input', paint); paint(); setTimeout(function () { q.focus(); }, 30);
@@ -3805,6 +3822,17 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     else if (m.state === 'failed') t += (t ? '. ' : '') + 'Email not sent: ' + m.why;
     else if (m.state === 'blocked') t += (t ? '. ' : '') + 'No email sent: ' + m.why;
     if (t) toast(t);
+  };
+  /* 10 Dec .8: the Tours calendar's booking says what happened to the confirmation every time: sent, why not, or off in Settings */
+  var bkToast = function (head, j) {
+    if (!j || !j.ok) return; var m = j.mail || {}, t;
+    if (m.state === 'sent') t = 'Confirmation sent to ' + m.to;
+    else if (m.state === 'dup') t = 'That confirmation had already gone';
+    else if (m.state === 'off') t = 'Confirmation is off in Settings: nothing was sent';
+    else if (m.state === 'failed') t = 'Confirmation not sent: ' + m.why + '. It shows on the booking with a Retry';
+    else if (m.state === 'blocked') t = 'No confirmation sent: ' + m.why;
+    else t = m.to ? 'No confirmation sent (not ticked)' : 'No email given, so no confirmation went out';
+    toast(head + '. ' + t);
   };
   /* the tick: "Send a confirmation email to <address>", ticked when it can go; a Preview of the words and the invite (nothing is sent) */
   function tmTick(r, read, opt) {
@@ -3863,7 +3891,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var tick = tmTick(r, function () { return { date: d.value, time: h.value, mins: +ln.value, who: who.value, email: em.value }; }); f.appendChild(tick.node);
     em.addEventListener('input', function () { tick.paint(); });
     if (P.length) pickP();
-    var go = el('button', 'btn small', label || 'Book the tour'); go.type = 'button'; go.addEventListener('click', function () { save('tour', { id: r.id, lead: r.id, date: d.value, time: h.value, mins: +ln.value, who: who.value, email: em.value.trim(), mail: tick.want(), note: nt.value }).then(function (j) { tmToast('Tour booked', j); if (j && j.ok && done) done(); }); }); f.appendChild(go);
+    var go = el('button', 'btn small', label || 'Book the tour'); go.type = 'button'; go.addEventListener('click', function () { save('tour', { id: r.id, lead: r.id, date: d.value, time: h.value, mins: +ln.value, who: who.value, email: em.value.trim(), mail: tick.want(), note: nt.value }).then(function (j) { (pre && pre.full ? bkToast : tmToast)('Tour booked', j); if (j && j.ok && done) done(); }); }); f.appendChild(go);
     into.appendChild(f); return f;
   }
   function tourCard(t, mode) {
@@ -5012,11 +5040,17 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     });
     f.appendChild(go); sh.box.appendChild(f); nm.focus();
   }
-  /* book (or move) an interview */
-  function ivForm(c, iv) {
-    var H = HR(), sh = sheet((iv ? 'Move the interview: ' : 'Book an interview: ') + c.name); sh.box.classList.add('ivform'); var f = el('div', 'form');
+  /* book (or move) an interview. 10 Dec .8: opt.quick (the Tours calendar's Interview, tourQuick): no candidate yet, so the form takes the
+     person (name, email, phone, role) first, sits in opt.into, starts on the day and time tapped (opt.pre) and books with ivquick */
+  function ivForm(c, iv, opt) {
+    opt = opt || {}; var Q = !!opt.quick; c = c || {};
+    var H = HR(), sh = opt.into ? { box: opt.into, close: opt.done || function () {} } : sheet((iv ? 'Move the interview: ' : 'Book an interview: ') + c.name); sh.box.classList.add(Q ? 'ivquick' : 'ivform'); var f = el('div', 'form');
+    var pin = function (lab, type, k) { var i = el('input'); i.placeholder = lab; i.setAttribute('aria-label', lab); if (type) i.type = type; i.setAttribute('data-ivq', k); f.appendChild(i); return i; };
+    if (Q) { f.appendChild(el('label', 'lab', 'Who is it with?')); var qn = pin('Their name', '', 'name'), qtw = el('div', 'two'); f.appendChild(qtw); var qe = pin('Their email (for the confirmation)', 'email', 'email'), qp = pin('Phone (optional)', 'tel', 'phone'); qtw.appendChild(qe); qtw.appendChild(qp);
+      f.appendChild(el('label', 'lab', 'Applied for')); var qr = pin('Role', '', 'role'); qr.value = H.role || ''; f.appendChild(el('label', 'lab', 'When')); }
+    var nameV = function () { return Q ? qn.value.trim() : c.name; }, emV = function () { return Q ? qe.value.trim() : (c.email || '').trim(); };
     var tw = el('div', 'two'), d = el('input'), h = el('input'); d.type = 'date'; d.min = today(); h.type = 'time'; h.step = 900; d.setAttribute('aria-label', 'Interview day'); h.setAttribute('aria-label', 'Interview time'); d.setAttribute('data-iv', 'date'); h.setAttribute('data-iv', 'time');
-    d.value = iv ? iv.date : ''; h.value = iv ? iv.time : ''; tw.appendChild(d); tw.appendChild(h); f.appendChild(tw);
+    d.value = iv ? iv.date : (opt.pre && opt.pre.date) || ''; h.value = iv ? iv.time : (opt.pre && opt.pre.time) || ''; tw.appendChild(d); tw.appendChild(h); f.appendChild(tw);
     var sel = function (lab, opts, val, k) { f.appendChild(el('label', 'lab', lab)); var s = el('select'); s.setAttribute('aria-label', lab); s.setAttribute('data-iv', k); opts.forEach(function (o) { var x = el('option', null, o[1]); x.value = o[0]; s.appendChild(x); }); s.value = String(val); f.appendChild(s); return s; };
     var ln = sel('How long', H.mins.map(function (m) { return [String(m), minsTxt(m) + (m === 30 ? ' (usual)' : '')]; }), iv ? iv.mins : 30, 'mins');
     var wl = H.whoList.slice(); if (iv && wl.indexOf(iv.who) < 0) wl.push(iv.who);
@@ -5025,22 +5059,25 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var lk = el('input'); lk.type = 'url'; lk.className = 'ivlink'; lk.placeholder = 'Video link (optional: it goes in their email)'; lk.setAttribute('aria-label', 'Video link'); lk.setAttribute('data-iv', 'link'); lk.value = iv ? iv.link || '' : ''; f.appendChild(lk);
     var nt = el('input'); nt.placeholder = 'Note (optional, only on the desk)'; nt.setAttribute('data-iv', 'note'); nt.value = iv ? iv.note || '' : ''; f.appendChild(nt);
     /* 1 Dec night: Email them a confirmation (ticked when they have an email); Preview the email (nothing is sent) */
-    var MC = H.mail || { on: false }, em = (c.email || '').trim(), box = el('div', 'tmtick'), lab = el('label'), cb = el('input'), tx = el('span'), hint = el('small'); cb.type = 'checkbox'; cb.setAttribute('data-iv', 'mail');
-    lab.appendChild(cb); lab.appendChild(tx); box.appendChild(lab); box.appendChild(hint);
+    var MC = H.mail || { on: false }, box = el('div', 'tmtick'), lab = el('label'), cb = el('input'), tx = el('span'), hint = el('small'), touched = false; cb.type = 'checkbox'; cb.setAttribute('data-iv', 'mail');
+    lab.appendChild(cb); lab.appendChild(tx); box.appendChild(lab); box.appendChild(hint); cb.addEventListener('change', function () { touched = true; });
     var verb = iv && iv.sent ? 'Email them the new details' : 'Email them a confirmation';
-    if (!MC.on) { cb.disabled = true; lab.className = 'off'; tx.textContent = verb; hint.textContent = 'Interview emails are turned off.'; }
-    else if (!em) { cb.disabled = true; lab.className = 'off'; tx.textContent = verb; hint.textContent = 'No email for ' + first(c.name) + ': add one with Edit to send a confirmation.'; }
-    else { cb.checked = iv ? !!(iv.mail || iv.sent) : true; tx.textContent = verb + ' to ' + em;
-      hint.textContent = MC.ready === false ? 'Peak email can’t send right now (' + (MC.why || 'not connected') + '): it would show as not sent, with a Retry.' : 'From ' + (MC.from || 'Peak Partnerships') + ', signed Peak Pickleball, with a calendar invite. ' + (MC.replyTo ? 'Their replies go to ' + MC.replyTo + '.' : 'Their replies show on the candidate, only for the Hiring people.'); }
+    var mpaint = function () { var em = emV();
+      if (!MC.on) { cb.disabled = true; cb.checked = false; lab.className = 'off'; tx.textContent = verb; hint.textContent = Q ? 'Confirmation is off in Settings: nothing is sent.' : 'Interview emails are turned off.'; }
+      else if (!em) { cb.disabled = true; cb.checked = false; lab.className = 'off'; tx.textContent = verb; hint.textContent = Q ? 'No email given, so no confirmation goes out.' : 'No email for ' + first(c.name) + ': add one with Edit to send a confirmation.'; }
+      else { cb.disabled = false; lab.className = ''; if (!touched) cb.checked = iv ? !!(iv.mail || iv.sent) : true; tx.textContent = verb + ' to ' + em;
+        hint.textContent = MC.ready === false ? 'Peak email can’t send right now (' + (MC.why || 'not connected') + '): it would show as not sent, with a Retry.' : 'From ' + (MC.from || 'Peak Partnerships') + ', signed Peak Pickleball, with a calendar invite. ' + (MC.replyTo ? 'Their replies go to ' + MC.replyTo + '.' : 'Their replies show on the candidate, only for the Hiring people.'); } };
+    mpaint();
     var prow = el('div', 'seg'), pv = el('button', 'lnk', 'Preview the email'), pre = el('pre', 'eodpre'); pv.type = 'button'; pv.setAttribute('data-iv', 'preview'); pre.hidden = true; prow.appendChild(pv); box.appendChild(prow); box.appendChild(pre);
     f.appendChild(box);
     var nobody = el('small', 'soft'); f.appendChild(nobody);
-    var paint = function () { lk.hidden = pl.value !== 'video'; nobody.textContent = 'It goes on the Tours calendar, marked Interview, and booking links can’t take that time.' + (cb.checked && !cb.disabled ? '' : ' Nothing is sent to ' + first(c.name) + ': tell them yourself.'); };
+    var paint = function () { lk.hidden = pl.value !== 'video'; nobody.textContent = 'It goes on the Tours calendar, marked Interview, and booking links can’t take that time.' + (Q ? ' They go on Hiring as a candidate (the one already there with that email, if there is one).' : '') + (cb.checked && !cb.disabled ? '' : ' Nothing is sent to ' + (nameV() ? first(nameV()) : 'them') + ': tell them yourself.'); };
     pl.addEventListener('change', paint); cb.addEventListener('change', paint); paint();
+    if (Q) { qe.addEventListener('input', function () { mpaint(); paint(); }); qn.addEventListener('input', paint); }
     var form = function () { var b = { date: d.value, time: h.value, mins: +ln.value, who: wh.value, place: pl.value, link: pl.value === 'video' ? lk.value.trim() : '', note: nt.value }; if (iv) b.iid = iv.iid; return b; };
     pv.addEventListener('click', function () {
       if (!d.value || !h.value) { toast('Pick the day and the time first.'); return; }
-      var b = form(); b.id = c.id; api('ivpreview', b).then(function (j) {
+      var b = form(); if (Q) { b.id = ''; b.name = qn.value.trim(); b.email = qe.value.trim(); b.phone = qp.value.trim(); b.role = qr.value.trim(); } else b.id = c.id; api('ivpreview', b).then(function (j) {
         if (!j.ok) { toast(j.error || 'No preview.'); return; }
         pre.hidden = false; pre.textContent = 'To: ' + (j.to || '(no email)') + '\nFrom: ' + j.from + (j.replyTo ? '\nReply-To: ' + j.replyTo : '') + '\nSubject: ' + j.subject + '\n\n' + j.text + '\n\nAttached: a calendar invite (invite.ics) they can add to their calendar.'
           + (j.can ? '\n\n(This one would not go: ' + j.can + '.)' : '') + (!j.on ? '\n\n(Interview emails are off: nothing is sent.)' : '');
@@ -5049,10 +5086,11 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var go = el('button', 'btn small', iv ? 'Move it' : 'Book the interview'); go.type = 'button'; go.setAttribute('data-act', 'ivgo');
     go.addEventListener('click', function () {
       if (!d.value || !h.value) { toast('Pick the day and the time.'); return; }
-      var body = form(); body.mail = !cb.disabled && cb.checked; if (!iv) body.id = c.id;
-      go.disabled = true; save(iv ? 'ivmove' : 'ivbook', body, '').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); tmToast(iv ? 'Interview moved' : 'Interview booked', j); if (j.warn) setTimeout(function () { toast(j.warn); }, 2700); } });
+      var body = form(); body.mail = !cb.disabled && cb.checked; if (!iv && !Q) body.id = c.id;
+      if (Q) { if (!qn.value.trim()) { toast('Give their name.'); qn.focus(); return; } body.name = qn.value.trim(); body.email = qe.value.trim(); body.phone = qp.value.trim(); body.role = qr.value.trim(); }
+      go.disabled = true; save(iv ? 'ivmove' : Q ? 'ivquick' : 'ivbook', body, '').then(function (j) { go.disabled = false; if (j && j.ok) { sh.close(); (Q ? bkToast : tmToast)(iv ? 'Interview moved' : 'Interview booked', j); if (j.warn) setTimeout(function () { toast(j.warn); }, 2700); } });
     });
-    f.appendChild(go); sh.box.appendChild(f);
+    f.appendChild(go); sh.box.appendChild(f); if (Q) qn.focus();
   }
   /* one interview on the Tours calendar: marked Interview (violet); a tap opens the candidate in Hiring */
   function ivRow(i) {

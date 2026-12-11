@@ -210,6 +210,10 @@ function homeTiles(string $me, string $role): array {
     /* 10 Dec 2026 (Matthew: "Id like to have everything I build out on the homepage"): the desk's own sections as tiles of their own, Matthew
        only (everyone else reaches them inside Sponsors & Expo as before): the Inbox, Proposals, Expo leads and Hiring, each a link into the desk */
     if (strcasecmp($me, 'Matthew Sharpe') === 0 && $role !== APPS_ROLE) foreach ([['inbox', '../#sponsor/inbox'], ['proposals', '../#sponsor/proposals'], ['expo', '../#expo/today'], ['hiring', '../#sponsor/more/hiring']] as $x) $t[] = ['k' => $x[0], 'href' => $x[1]];
+    /* 10 Dec .8 (Matthew: "cai also i think got her hiring access removed after all the updates we did so I think she might need that back."):
+       the Hiring tile for everyone Hiring lets in (hrMay: the Hiring people, sellers and admins), not just Matthew; theirs opens Hiring under
+       Your profile (More is Matthew's alone) */
+    elseif (function_exists('hrMay') && hrMay($me, $role)) $t[] = ['k' => 'hiring', 'href' => '../#sponsor/me/hiring'];
     /* 9 Dec 2026 (Matthew: "another section that is PDF/Documents. Where I can review all the pdfs and documents we've made for each
        company"): every Peak PDF and document, Matthew only; it opens Documents (assistant/docs) through a one-use handoff (homedocs, below) */
     if (docsOwner($me)) $t[] = ['k' => 'docs', 'docs' => true];

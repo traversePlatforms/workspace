@@ -55,7 +55,7 @@ function hrPeople(): array {
 }
 /** may this person see and work Hiring: named in the setting, a seller or an admin, never the read-only check account */
 function hrMay(string $me, string $role): bool { return $me !== 'Claude Check' && in_array($role, ['admin', 'seller'], true) && in_array($me, hrPeople(), true); }
-const HR_ACTIONS = ['hireadd', 'hireedit', 'hirest', 'hiredel', 'ivbook', 'ivmove', 'ivoff', 'ivout', 'ivmail', 'ivpreview'];
+const HR_ACTIONS = ['hireadd', 'hireedit', 'hirest', 'hiredel', 'ivbook', 'ivquick', 'ivmove', 'ivoff', 'ivout', 'ivmail', 'ivpreview'];   /* ivquick: 10 Dec .8, below */
 const HR_SEEN = ['date', 'time', 'mins', 'who', 'place', 'link'];   /* what the candidate sees: a change to one is a new version of the invite */
 
 function hrDir(): string { $d = DATA_DIR . '/hiring'; if (!is_dir($d)) { @mkdir($d, 0700, true); @chmod($d, 0700); } return $d; }
@@ -193,6 +193,14 @@ function hrAction(string $action, bool $isPost, array $body, string $ME, string 
                 /* removing someone cancels their interviews still to come, so the time is free again */
                 if ($on) foreach ($S['iv'] as $i) if ($i['id'] === $id && empty($i['off']) && $i['out'] === '' && $i['date'] >= date('Y-m-d')) { $rows[] = ['t' => 'ivoff', 'iid' => $i['iid'], 'id' => $id, 'by' => $ME, 'at' => $now]; $out['offs'][] = $i['iid']; }
                 break;
+            case 'ivquick':   /* 10 Dec .8 (Matthew: "under tours calendar where theres book a tour, make it also book and interview. and send
+                                 confirmation to whoever i book too."): the Tours calendar's Interview form. The person typed in becomes a Hiring
+                                 candidate (or, by email, the one already there and not removed), then the interview is booked exactly as ivbook */
+                $p = hrFields(['name' => $body['name'] ?? '', 'phone' => $body['phone'] ?? '', 'email' => $body['email'] ?? '', 'role' => $body['role'] ?? '', 'src' => '', 'next' => '', 'notes' => ''], false);
+                $id = ''; if ($p['email'] !== '') foreach ($S['c'] as $k => $x) if (empty($x['off']) && strtolower(trim((string) ($x['email'] ?? ''))) === $p['email'] && ($id === '' || $x['at'] > $S['c'][$id]['at'])) $id = (string) $k;
+                if ($id === '') { $id = 'h' . bin2hex(random_bytes(5)); $rows[] = ['t' => 'hire', 'id' => $id, 'c' => $p, 'by' => $ME, 'at' => $now] + $via; $S['c'][$id] = $p + ['id' => $id, 'st' => 'new', 'off' => null, 'at' => $now]; $out['new'] = true; }
+                $out['id'] = $id; $out['name'] = (string) $S['c'][$id]['name'];
+                /* fall through: the booking itself */
             case 'ivbook':
                 $c = hrNeed($S, $id); if (!empty($c['off'])) fail('That candidate was removed. Bring them back first.', 409);
                 $f = hrIvFields($body); if ($f['date'] < date('Y-m-d')) fail('That day has passed.');
@@ -230,6 +238,11 @@ function hrAction(string $action, bool $isPost, array $body, string $ME, string 
     });
     /* the email, after the save and outside the desk's lock (as tour confirmations): only for the person's own booking, move or cancel */
     if ($action === 'ivbook') $res['mail'] = !empty($body['mail']) ? hrMailAfter((string) $res['iid'], false, $ME) : ['state' => 'none', 'why' => 'not ticked', 'to' => ''];
+    elseif ($action === 'ivquick') {   /* 10 Dec .8: the switch off is said, never overridden; no email given is said */
+        $em = strtolower(trim((string) (hrState()['c'][(string) $res['id']]['email'] ?? '')));
+        $res['mail'] = !hrMailOn() ? ['state' => 'off', 'why' => 'interview confirmation emails are off in Settings', 'to' => ''] : ($em === '' ? ['state' => 'none', 'why' => 'no email given', 'to' => '']
+            : (!empty($body['mail']) ? hrMailAfter((string) $res['iid'], false, $ME) : ['state' => 'none', 'why' => 'not ticked', 'to' => $em]));
+    }
     elseif ($action === 'ivmove') {
         $i = hrState()['iv'][(string) $res['iid']] ?? null;
         if ($i && $i['seq'] !== (int) $res['seq0'] && (array_key_exists('mail', $body) ? !empty($body['mail']) : ($i['mail'] || isset($i['imSent'])))) $res['mail'] = hrMailAfter($i['iid'], false, $ME);
@@ -376,7 +389,9 @@ function hrSendOut(array $m): array {
 }
 /** Preview the email (nothing is sent): the candidate and the interview as typed in the form */
 function hrPreview(array $b, string $me): array {
-    $S = hrState(); $c = $S['c'][(string) ($b['id'] ?? '')] ?? null; if (!$c) fail('No such candidate.', 404);
+    $S = hrState(); $c = $S['c'][(string) ($b['id'] ?? '')] ?? null;
+    if (!$c && (string) ($b['id'] ?? '') === '' && array_key_exists('name', $b)) $c = hrFields(['name' => (string) $b['name'] !== '' ? $b['name'] : 'them', 'email' => $b['email'] ?? '', 'phone' => $b['phone'] ?? '', 'role' => $b['role'] ?? ''], true);   /* 10 Dec .8: the Tours calendar's Interview form, before the candidate exists */
+    if (!$c) fail('No such candidate.', 404);
     $cur = isset($b['iid']) ? ($S['iv'][(string) $b['iid']] ?? null) : null; $f = hrIvFields($b, $cur);
     $i = ['iid' => (string) ($cur['iid'] ?? 'preview'), 'seq' => $cur ? (int) $cur['seq'] + (isset($cur['imSent']) ? 1 : 0) : 0] + $f;
     $from = TM_ORGANIZER_HR; if (function_exists('tmLoad') && tmLoad() === '') { $x = tmMailbox(); if ($x['email'] !== '') $from = $x['email']; }

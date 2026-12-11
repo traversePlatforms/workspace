@@ -183,7 +183,7 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
     if (t.k === 'proposals') return ['Every proposal and where it stands'];
     if (t.k === 'expo') return ['The expo leads'];
     if (t.k === 'design') return [t.team ? 'Your designs' : 'Posts, flyers, slides. Only you see it'];   /* 10 Dec .7: real for Matthew; Cammie only if his switch is on */
-    if (t.k === 'hiring') return ['Candidates and interviews'];   /* 9 Dec: Matthew only (the server gives the tile to no one else) */
+    if (t.k === 'hiring') return ['Candidates and interviews'];   /* 9 Dec: Matthew only; 10 Dec .8: everyone Hiring lets in (the server decides) */
     if (t.on === false) return ['Coming soon'];
     if (t.view) return ['View only'];   /* 5 Dec night: opened view only, straight in (go) */
     if (t.go && t.level === 'draft') return ['Write drafts for approval'];   /* 9 Dec: the level each person has (view, full, draft) */

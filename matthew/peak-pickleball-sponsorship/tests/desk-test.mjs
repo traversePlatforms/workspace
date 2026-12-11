@@ -2685,7 +2685,11 @@ try {
           'Matthew sees every one waiting, each labelled with whose signature (Tyler’s), and has none of his own to sign');
         { const MK = (await mc('me')).tiles.map((t) => t.k), SK = (await sw('me')).tiles.map((t) => t.k), sh = (await mc('me')).tiles.filter((t) => ['inbox', 'proposals', 'expo', 'hiring'].includes(t.k)).map((t) => t.href).join(' ');
           ok(['desk', 'contracts', 'inbox', 'proposals', 'expo', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'design', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/inbox ../#sponsor/proposals ../#expo/today ../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
-            `Matthew’s home has a tile for everything (${MK.join(', ')}); the desk shortcuts are his only`); }
+            `Matthew’s home has a tile for everything (${MK.join(', ')}); the desk shortcuts are his only`);
+          /* 10 Dec .8 (Matthew: "cai also i think got her hiring access removed after all the updates we did so I think she might need that back."): the Hiring tile for everyone Hiring lets in, theirs under Your profile */
+          const BT = (await bl('me')).tiles, BH = BT.filter((t) => t.k === 'hiring');
+          ok(BH.length === 1 && BH[0].href === '../#sponsor/me/hiring' && !['inbox', 'proposals', 'expo'].some((k) => BT.some((t) => t.k === k)) && !!(await bl('data')).hiring && !(await b('me')).tiles.some((t) => t.k === 'hiring'),
+            'a Hiring person who is not Matthew (Brandon Long) has the Hiring tile, opening Hiring under Your profile; someone off Hiring has none'); }
         { const tk = async (f) => (await f('me')).tiles.filter((t) => t.k === 'contracts').map((t) => JSON.stringify(t)).join('');
           const LL = await bl('cclist'), SLx = await sw('cclist'); const strip = (L) => JSON.stringify({ toSign: L.toSign, signed: L.signed, out: L.out });
           ok((await tk(bl)) !== '' && (await tk(bl)) === (await tk(sw)) && LL.ok && strip(LL) === strip(SLx), 'switch On: Brandon Long and Scott Wilson get the same Contracts tile and the same lists'); }
@@ -3519,6 +3523,29 @@ try {
     hset({ mail: false }); r = await b('hireadd', { name: 'Switched Off', email: 'off@hiretest3.example' });
     r = await b('ivbook', { id: r.id, date: THU, time: '19:00', who: 'Test Seller', mail: true }); ok(r.mail.state === 'off' && GM.sent.length === n0m + 6 && (await b('data')).hiring.mail.on === false, 'hiring.mail off on the server: nothing sends'); hset({ mail: undefined });
     ok(!GM.sent.slice(n0m).some((x) => /sms|text message/i.test(x)) && GM.sent.slice(n0m).every((x) => /hiretest2\.example/.test(mimeParts(x).to)), 'every email went to the candidate only (6 in all)');
+    /* 10 Dec .8 (Matthew: "under tours calendar where theres book a tour, make it also book and interview. and send confirmation to whoever i
+       book too."): ivquick, the Tours calendar's Interview: the person typed in becomes a candidate (or the one with that email), booked as ivbook */
+    {
+      const n1 = GM.sent.length, nC = (await b('data')).hiring.cands.length;
+      ok((await b('ivquick', { name: 'Late Day', email: 'late@hiretest4.example', date: '2020-01-07', time: '07:00', who: 'Test Admin', mail: true }))._status === 400 && (await b('data')).hiring.cands.length === nC && GM.sent.length === n1, 'Interview from the Tours calendar: a day gone is refused, and no candidate is left behind');
+      ok((await b('ivquick', { name: '', email: 'x@hiretest4.example', date: THU, time: '07:00', who: 'Test Admin' }))._status === 400, 'a name is needed');
+      ok((await c2('ivquick', { name: 'Nope', email: 'nope@hiretest4.example', date: THU, time: '07:00', who: 'Test Admin', mail: true }))._status === 403 && GM.sent.length === n1, 'someone Hiring does not let in: refused, nothing sent');
+      const pv = await b('ivpreview', { id: '', name: 'Robin Quickbook', email: 'Robin@HireTest4.example', phone: '719-555-0144', role: '', date: THU, time: '07:00', mins: 30, who: 'Test Admin', place: 'phone' });
+      ok(pv.ok && pv.to === 'robin@hiretest4.example' && /Robin/.test(pv.text) && /719-555-0144/.test(pv.text) && GM.sent.length === n1, 'Preview before the candidate exists: their words, to their email, nothing sent');
+      let q = await b('ivquick', { name: 'Robin Quickbook', email: 'Robin@HireTest4.example', phone: '719-555-0144', role: '', date: THU, time: '07:00', mins: 30, who: 'Test Admin', place: 'phone', mail: true });
+      let D = (await b('data')).hiring, qc = D.cands.find((x) => x.id === q.id), qi = D.ivs.find((x) => x.iid === q.iid);
+      ok(q.ok && q.new === true && qc && qc.name === 'Robin Quickbook' && qc.email === 'robin@hiretest4.example' && qc.role === 'Appointment setter' && qc.st === 'booked' && qi && qi.date === THU && qi.place === 'phone', 'a new person: a Hiring candidate (Appointment setter), Interview booked, the interview on the calendar');
+      ok(q.mail.state === 'sent' && q.mail.to === 'robin@hiretest4.example' && GM.sent.length === n1 + 1 && /robin@hiretest4\.example/i.test(lastMail().to) && /Interview at Peak Pickleball/.test(lastMail().subject) && qi.ims.s === 'sent', 'and the interview confirmation goes to them, once');
+      const q2 = await b('ivquick', { name: 'Robin Q.', email: 'robin@hiretest4.example', date: THU, time: '07:30', mins: 30, who: 'Test Admin', place: 'peak', mail: true });
+      ok(q2.ok && !q2.new && q2.id === q.id && q2.mail.state === 'sent' && GM.sent.length === n1 + 2 && (await b('data')).hiring.cands.filter((x) => x.email === 'robin@hiretest4.example').length === 1, 'the same email again: the candidate already there, a second interview, its own confirmation');
+      const q3 = await b('ivquick', { name: 'Walk In', email: '', phone: '719-555-0177', date: THU, time: '08:00', mins: 30, who: 'Test Admin', place: 'peak', mail: true });
+      ok(q3.ok && q3.new && q3.mail.state === 'none' && q3.mail.why === 'no email given' && GM.sent.length === n1 + 2, 'no email given: booked, nothing sent, and it says why');
+      hset({ mail: false });
+      const q4 = await b('ivquick', { name: 'Off Switch', email: 'offq@hiretest4.example', date: THU, time: '08:30', mins: 30, who: 'Test Admin', place: 'peak', mail: true });
+      ok(q4.ok && q4.mail.state === 'off' && /off in Settings/.test(q4.mail.why) && GM.sent.length === n1 + 2, 'the interview emails off in Settings: booked, nothing sent, never overridden');
+      hset({ mail: undefined });
+      ok((await asH('Test Seller', 'ivquick', { name: 'Via Jarvis', email: 'via@hiretest4.example', date: THU, time: '06:30', mins: 30, who: 'Test Admin', place: 'peak', mail: true })).j?.mail?.state === 'none' && GM.sent.length === n1 + 2, 'through J.A.R.V.I.S. it books but never emails');
+    }
     if (ps0 === null) rmSync(psf, { force: true }); else writeFileSync(psf, ps0);
     globalThis.__HR = { J, TUE };
   }
@@ -4439,7 +4466,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-10.7' && old !== pg, 'the build stamp is 2026-12-10.7 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-10.8' && old !== pg, 'the build stamp is 2026-12-10.8 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -5828,6 +5855,33 @@ try {
     await js(`document.querySelector('.tday[data-day="${TMR}"]').scrollIntoView({block:'center'})`); await sleep(200); await shotH('computer-tours-week-with-interview.png');
     await click(`.tday[data-day="${TMR}"] .trow.iv .trh`, 800);
     ok(await jsUntil(`location.hash==='#sponsor/me/hiring'&&!!document.querySelector('.hrow.open[data-hid="${TB}"]')`), 'tapping it opens the candidate in Hiring (Your profile, 2 Dec)');
+    /* 10 Dec .8 (Matthew: "under tours calendar where theres book a tour, make it also book and interview. and send confirmation to whoever i
+       book too."; "cai also i think got her hiring access removed ... she might need that back."): Book a tour or interview on the Tours
+       calendar, and the Hiring tile on a seller's home. Pictures into tests/ */
+    {
+      const T8 = join(ROOT, 'tests'), shot8 = async (n) => writeFileSync(join(T8, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+      await theme('light'); await goHash('#sponsor/tours'); await sleep(300);
+      ok(await jsUntil(`/Book a tour or interview/.test(document.querySelector('[data-act="tquick"]').textContent)`), 'Tours, a Hiring person: + Book a tour or interview');
+      await click('[data-act="tquick"]', 400);
+      ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.tquicksheet');return !!s&&s.querySelector('[data-bk="tour"]').getAttribute('aria-pressed')==='true'&&!s.querySelector('.tqtour').hidden&&s.querySelector('.tqiv').hidden&&!!s.querySelector('.tqq')})()`), 'the form opens on Tour (as before), Interview beside it');
+      await js(`(()=>{const b=document.querySelector('.sheet.tquicksheet [data-pick]');if(b)b.click();return 1})()`); await sleep(300); await shot8('tours-book-tour-or-interview-tour.png');
+      await click('.sheet.tquicksheet [data-bk="iv"]', 300);
+      ok(await js(`(()=>{const s=document.querySelector('.sheet.tquicksheet .tqiv');return !s.hidden&&!!s.querySelector('[data-ivq="name"]')&&!!s.querySelector('[data-ivq="email"]')&&!!s.querySelector('[data-ivq="phone"]')&&s.querySelector('[data-ivq="role"]').value==='Appointment setter'&&!!s.querySelector('[data-iv="date"]').value&&s.querySelector('[data-iv="mins"]').value==='30'&&s.querySelector('[data-iv="place"]').value==='peak'&&s.querySelector('[data-iv="mail"]').disabled})()`), 'Interview: name, email, phone, role (Appointment setter), the day filled in, 30 minutes, at Peak; no email yet so no confirmation');
+      const n8 = GM.sent.length, E8 = 'casey.quinn@hiretest5.example';
+      await setV('.sheet.tquicksheet [data-ivq="name"]', 'Casey Quinn'); await setV('.sheet.tquicksheet [data-ivq="email"]', E8); await setV('.sheet.tquicksheet [data-ivq="phone"]', '(719) 555-0188');
+      await setV('.sheet.tquicksheet .tqiv [data-iv="date"]', TMR); await setV('.sheet.tquicksheet .tqiv [data-iv="time"]', '08:15'); await js(`(()=>{const s=document.querySelector('.sheet.tquicksheet .tqiv [data-iv="who"]');s.value='Test Admin';return 1})()`);
+      ok(await js(`(()=>{const c=document.querySelector('.sheet.tquicksheet [data-iv="mail"]');return !c.disabled&&c.checked&&/Email them a confirmation to casey\.quinn@hiretest5\.example/.test(document.querySelector('.sheet.tquicksheet .tqiv .tmtick').textContent)})()`), 'their email typed: Email them a confirmation, ticked');
+      await shot8('tours-book-tour-or-interview-interview.png');
+      await click('.sheet.tquicksheet [data-act="ivgo"]', 1500);
+      ok(GM.sent.length === n8 + 1 && /casey\.quinn@hiretest5\.example/.test(mimeParts(GM.sent[GM.sent.length - 1]).to) && await jsUntil(`/Interview booked\. Confirmation sent to casey\.quinn@hiretest5\.example/.test(document.getElementById('toast').textContent)`), 'Book the interview: the confirmation goes to them, and the screen says so');
+      const C8 = (await b('data')).hiring.cands.find((x) => x.email === E8); ok(!!C8 && C8.st === 'booked' && (await b('data')).hiring.ivs.some((i) => i.id === C8.id && i.date === TMR && i.time === '08:15'), 'they are on Hiring, Interview booked, the interview on the calendar');
+      /* a seller's home: the Hiring tile, opening Hiring under Your profile */
+      await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`location.pathname==='/home/'&&!!document.querySelector('[data-app="hiring"]')`, 'home with the Hiring tile');
+      ok(await js(`document.querySelector('[data-app="hiring"]').getAttribute('href')==='../#sponsor/me/hiring'&&!document.querySelector('[data-app="inbox"]')`), 'a seller on Hiring: the Hiring tile on home (not Matthew’s desk shortcuts)');
+      await sleep(400); await shot8('home-seller-hiring-tile.png');
+      await js(`document.querySelector('[data-app="hiring"]').click()`); await waitFor(`location.pathname==='/'&&location.hash==='#sponsor/me/hiring'&&!!document.querySelector('.hrtop [data-act="hireadd"]')`, 'the tile opens Hiring');
+      ok(true, 'the Hiring tile opens Hiring for a seller'); await theme('dark');
+    }
     /* What's new */
     ok(await js(`(()=>{const n=document.querySelector('.wnew');return (!n&&localStorage.getItem('peakdesk.noteSeen')==='facelift-2026-12-02')||(!!n&&n.getAttribute('data-note')==='facelift-2026-12-02'&&/Hiring is there too/.test(n.textContent))})()`), 'What’s new for a Hiring person: the facelift note, saying Hiring is in Your profile too');
     ok(await js(fits), 'Hiring fits a computer');
@@ -6151,6 +6205,9 @@ try {
      generator so they can just keep that in house"): the home screen's tiles per person, the QR maker's rules, the redirect and its counts,
      the QRCG import, and the two pages on the screen (the codes they draw are read back with jsQR) ---- */
   console.log('The Peak app: home screen and QR codes');
+  /* 10 Dec .8: the Hiring tile now goes to everyone Hiring lets in; from here on Hiring is back on its default people (as live), so the test
+     seller and admin (Hiring people for the Hiring checks above) are not, and their home screens are the ones these checks know */
+  { const f = join(LD, 'desk-settings.json'); if (existsSync(f)) { const j = JSON.parse(readFileSync(f, 'utf8')); if (j.hiring) { delete j.hiring.people; writeFileSync(f, JSON.stringify(j)); } } }
   try {
     const qa = client(), qs = client(), qx = client(), qs2 = client();
     await qa('signin', { code: ADMIN }); await qs('signin', { code: SELLER });
