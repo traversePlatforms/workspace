@@ -103,6 +103,11 @@ function deskInboxIn(array $m): string {
     /* My leads (2026-11-24): who it answers, decided now from what had been sent before it came (kept on the row) */
     if ($cat === 'mail') { try { $S = inSends(); if ($S !== null) $row['via'] = inViaOf($row + ['card' => $id !== '' ? ['w' => $w, 'id' => $id] : null], $S); } catch (Throwable $e) { error_log('peak desk via: ' . $e->getMessage()); } }
     if (!logAdd($row, IN_LOG)) return '';
+    /* 11 Dec: matched by its domain to a send on a card (or to a card on that domain): on that card too, as Attach to a company does it
+       (inAttach: their email on the card as a reply, no alert; the alerts below go as for an email on no card) */
+    $v = is_array($row['via'] ?? null) ? $row['via'] : null;
+    if ($id === '' && $v && in_array($v['how'] ?? '', ['domain', 'site'], true) && in_array($v['w'] ?? '', ['sponsor', 'expo'], true) && (string) ($v['org'] ?? '') !== '')
+        try { inAttach($iid, (string) $v['w'], (string) $v['org'], IN_AF_BY); } catch (Throwable $e) { error_log('peak desk domain attach: ' . $e->getMessage()); }
     /* quiet: the one-time fill of emails already in the mailbox (`cron.php inbox-backfill`) alerts nobody; read: one already read in
        Outlook before the Inbox began goes to Done */
     if (!empty($m['read']) && $cat === 'mail') logAdd(['t' => 'done', 'iid' => $iid, 'on' => true, 'by' => 'Outlook', 'at' => inNow()], IN_LOG);
@@ -148,19 +153,54 @@ function inSends(): ?array {
     }
     $c = $o; $sz = $n; return $o;
 }
-/** the send an email answers: the newest one to their address before it came, else the newest one to the card it is on; own: me | inbox */
-function inViaOf(array $R, array $S): array {
+/* 11 Dec (Matthew: "we cant afford to miss stuff like this"): the blast went to events@overdriveraceway.com on 8 Dec; on 10 Dec their COO
+   wrote a new email (new subject, no thread) from james@overdriveraceway.com. Only the exact address was matched, so it went to the shared
+   Inbox and a seller answered it. Since then an email from nobody we wrote to is matched by its domain too: the newest earlier send to the same
+   domain (how 'domain'), else a card whose website or contact email is on that domain and that got an automated send (how 'site'). Free and
+   shared mail domains, and Peak's own, never match by domain (a gmail.com address says nothing about the company). Decided on arrival and
+   kept on the row, as before: emails already in the log are not moved. */
+const IN_FREE_DOMAINS = ['gmail.com', 'googlemail.com', 'yahoo.com', 'ymail.com', 'rocketmail.com', 'hotmail.com', 'outlook.com', 'live.com', 'msn.com', 'aol.com',
+    'icloud.com', 'me.com', 'mac.com', 'comcast.net', 'protonmail.com', 'proton.me', 'att.net', 'sbcglobal.net', 'gmx.com', 'zoho.com', 'peakpickleball.us'];
+/** an address's domain, '' when it has none or it is a free / shared mail domain (IN_FREE_DOMAINS) */
+function inDomOf(string $e): string {
+    $d = strtolower(trim((string) substr((string) strrchr(trim($e), '@'), 1)));
+    return $d === '' || !str_contains($d, '.') || in_array($d, IN_FREE_DOMAINS, true) ? '' : $d;
+}
+/** an automated send: a blast (all Matthew's) or a desk email sent by "Peak email" itself */
+function inAutoSend(array $x): bool { return $x['k'] === 'sent' || ($x['k'] === 'deskmail' && $x['by'] === PE_BY); }
+/** the card on the sender's domain (its website or a contact's email) that got an automated send before $t: its newest send before $t, or null */
+function inSiteSend(string $dom, int $t, array $S): ?array {
+    if ($dom === '' || !function_exists('recsAll')) return null;
+    $got = []; foreach ($S as $x) if ($x['org'] !== '' && in_array($x['w'], ['sponsor', 'expo'], true) && $x['at'] < $t && inAutoSend($x)) $got[$x['w']][$x['org']] = 1;
+    $best = null;
+    foreach ($got as $w => $ids) {
+        $C = recsAll($w);
+        foreach (array_keys($ids) as $id) {
+            $R = $C[(string) $id] ?? null; if (!$R || !empty($R['off'])) continue;
+            $hit = normSite((string) ($R['site'] ?? '')) === $dom; if (!$hit) foreach (recEmails($R) as $e) if (inDomOf($e) === $dom) { $hit = true; break; }
+            if (!$hit) continue;
+            foreach ($S as $x) if ($x['w'] === $w && $x['org'] === (string) $id && $x['at'] < $t && (!$best || $x['at'] >= $best['at'])) $best = $x;
+        }
+    }
+    return $best;
+}
+/** the send an email answers: the newest one to their address before it came, else the newest one to the card it is on, else (11 Dec, $dom)
+    the newest one to their domain, else the newest one to a card on their domain that got an automated send; own: me | inbox */
+function inViaOf(array $R, array $S, bool $dom = true): array {
     $from = strtolower(trim((string) ($R['from'] ?? ''))); $t = (int) ($R['at'] ?? 0); $best = null; $how = 'address';
     foreach ($S as $x) if ($from !== '' && $x['to'] === $from && $x['at'] < $t && (!$best || $x['at'] >= $best['at'])) $best = $x;
     $cw = (string) ($R['card']['w'] ?? ''); $cid = (string) ($R['card']['id'] ?? '');
     if (!$best && $cid !== '') { $how = 'card'; foreach ($S as $x) if ($x['w'] === $cw && $x['org'] === $cid && $x['at'] < $t && (!$best || $x['at'] >= $best['at'])) $best = $x; }
+    $d = $dom ? inDomOf($from) : '';
+    if (!$best && $d !== '') { $how = 'domain'; foreach ($S as $x) if (inDomOf($x['to']) === $d && $x['at'] < $t && (!$best || $x['at'] >= $best['at'])) $best = $x; }
+    if (!$best && $d !== '') { $how = 'site'; $best = inSiteSend($d, $t, $S); }
     if (!$best) return ['k' => 'none', 'own' => 'inbox', 'how' => '', 'by' => '', 'at' => 0, 'subject' => '', 'l' => '', 'to' => '', 'set' => inNow()];
     $by = $best['k'] === 'sent' ? ($best['by'] !== '' ? $best['by'] : IN_OWNER) : $best['by'];
     /* a desk email Claire sent for Matthew (2026-11-24, desk-outreach.php) is his: for, from outreach.log by the send's ref */
     $for = $best['k'] === 'deskmail' && !inIsTeam($best['by']) ? otForRef((string) ($best['ref'] ?? '')) : '';
     /* 30 Nov: a desk email sent automatically (by "Peak email": a signed contract's copy and the welcome package) is Matthew's, as his blasts are */
     return ['k' => $best['k'], 'own' => $best['k'] === 'sent' || inIsTeam($best['by']) || inIsTeam($for) || ($best['k'] === 'deskmail' && $best['by'] === PE_BY) ? 'me' : 'inbox', 'how' => $how, 'by' => $by, 'at' => $best['at'], 'subject' => $best['subject'], 'l' => $best['l'], 'to' => $best['to'], 'set' => inNow()]
-        + ($for !== '' ? ['for' => $for] : []);
+        + ($for !== '' ? ['for' => $for] : []) + (($how === 'domain' || $how === 'site') && $best['org'] !== '' ? ['w' => $best['w'], 'org' => $best['org']] : []);
 }
 /** who a desk email was sent for (2026-11-24): '' unless the outreach account (Claire) sent it on Matthew's behalf; outreach.log, read here
     without the desk's lock (the Peak email sender calls deskInboxIn) */
@@ -405,7 +445,7 @@ function inAll(): array {
     /* My leads (2026-11-24): an email from before the via was kept on its row gets a via row, once, from the sender's log as it stood */
     if ($fill) {
         $need = array_filter($A, fn($R) => ($R['cat'] ?? '') === 'mail' && empty($R['via']));
-        if ($need) { $fill = false; $S = inSends(); if ($S !== null) { foreach ($need as $R) logAdd(['t' => 'via', 'iid' => (string) $R['iid'], 'via' => inViaOf($R, $S), 'at' => inNow()], IN_LOG); return inAll(); } }
+        if ($need) { $fill = false; $S = inSends(); if ($S !== null) { foreach ($need as $R) logAdd(['t' => 'via', 'iid' => (string) $R['iid'], 'via' => inViaOf($R, $S, false), 'at' => inNow()], IN_LOG); return inAll(); } }
     }
     return $A;
 }
@@ -672,6 +712,26 @@ function inTally(array $S, ?int $now = null): array {
         if ($x['b'] === 'done' && (int) $x['at'] < $now - IN_DONE_DAYS * 86400) $n['doneOld']++; else $n[$x['b']]++;
     }
     return $n;
+}
+/** the daily check for a missed lead (11 Dec, `php desk.php inboxmisses`, read only): emails in the shared Inbox (not My leads, not ones
+    Matthew sent there himself) that answered no send we knew of, from a domain an automated send went to before they came (free and shared
+    mail domains left out). Only the
+    date, sender, subject and who claimed or replied; never their words. Newest first. */
+function inMisses(): array {
+    $S = inSends(); if ($S === null) return ['ok' => false, 'error' => 'The Peak email sender\'s log could not be read here.'];
+    $auto = []; foreach ($S as $x) { $d = inDomOf($x['to']); if ($d !== '' && inAutoSend($x)) $auto[$d] = min($auto[$d] ?? PHP_INT_MAX, $x['at']); }
+    $all = inAll(); $L = inLanes($all); $o = [];
+    foreach ($all as $R) {
+        $iid = (string) $R['iid']; $l = $L[$iid] ?? ['lane' => 'inbox', 'why' => ''];
+        if (($R['cat'] ?? '') !== 'mail' || $l['lane'] === 'me' || ($l['why'] ?? '') === 'sent' || inStaff($R)) continue;
+        /* an answer to a send of its own (their address, or the card it is on, or the domain where a seller's email was the newest) was routed
+           knowing what it answered: not a miss. A miss answered nothing we knew of (via none). */
+        $v = is_array($R['via'] ?? null) ? $R['via'] : (is_array($l['via'] ?? null) ? $l['via'] : null); if ($v && ($v['k'] ?? 'none') !== 'none') continue;
+        $d = inDomOf((string) ($R['from'] ?? '')); if ($d === '' || !isset($auto[$d]) || $auto[$d] >= (int) $R['at']) continue;
+        $rep = []; foreach ($R['replies'] ?? [] as $y) if (!empty($y['ok'])) $rep[(string) $y['by']] = 1;
+        $o[] = ['date' => date('Y-m-d H:i', (int) $R['at']), 'from' => (string) $R['from'], 'subject' => (string) $R['subject'], 'claimed' => (string) ($R['claim']['by'] ?? ''), 'replied' => array_keys($rep)];
+    }
+    return ['ok' => true, 'misses' => $o];
 }
 function inCounts(): array { try { inSweep(); } catch (Throwable $e) { error_log('peak desk sweep: ' . $e->getMessage()); } return inTally(inStates(inAll())); }
 /** My leads' lists: To answer, Waiting on them, Done, and Sent to the Inbox (read only, with Bring back) */

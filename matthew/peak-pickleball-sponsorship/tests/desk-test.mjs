@@ -1666,19 +1666,19 @@ try {
           { t: 'sent', l: 'sponsors', to: 'dana@mltest.com', from: MB, subject: 'Hosting your next event at Peak Pickleball', by: 'Matthew Sharpe', sid: 'pm-ml1', at: t0 - 5000, w: 'sponsor', org: CD.id, dref: 'pm-ml1' },
           { t: 'deskmail', ref: 'dmml00000001', to: 'sam@mltest.com', from: MB, w: '', org: '', by: 'Test Seller', subject: 'Hello Sam', ok: true, at: t0 - 5000 },
           { t: 'deskmail', ref: 'dmml00000002', to: 'mo@mltest.com', from: MB, w: '', org: '', by: 'Matthew Sharpe', subject: 'Hello Mo', ok: true, at: t0 - 5000 },
-          { t: 'deskmail', ref: 'dmml00000003', to: 'nope@mltest.com', from: MB, w: '', org: '', by: 'Matthew Sharpe', subject: 'Failed', ok: false, at: t0 - 5000 },
+          { t: 'deskmail', ref: 'dmml00000003', to: 'nope@nopetest.com', from: MB, w: '', org: '', by: 'Matthew Sharpe', subject: 'Failed', ok: false, at: t0 - 5000 },
           { t: 'sent', l: 'sponsors', to: 'info@cardml.com', from: MB, subject: 'Peak sponsors', by: 'Matthew Sharpe', sid: 'pm-ml2', at: t0 - 5000, w: 'sponsor', org: CP.id, dref: 'pm-ml2' },
           { t: 'sent', l: 'sponsors', to: 'held@mltest.com', from: MB, subject: 'Peak sponsors', by: 'Matthew Sharpe', sid: 'pm-ml3', at: t0 - 5000 },
-          { t: 'sent', l: 'sponsors', to: 'late@mltest.com', from: MB, subject: 'Peak sponsors', by: 'Matthew Sharpe', sid: 'pm-ml4', at: t0 - 100 } ]);
+          { t: 'sent', l: 'sponsors', to: 'late@latetest.com', from: MB, subject: 'Peak sponsors', by: 'Matthew Sharpe', sid: 'pm-ml4', at: t0 - 100 } ]);
         inject('echo json_encode(deskEmailed("sponsor", getenv("ID"), "dana@mltest.com", "Hosting your next event at Peak Pickleball", "Peak email", "pm-ml1"));', { ID: CD.id });   /* the blast on her card, as the sender puts it */
         /* in as the sender does it (its code loaded: the via is decided on arrival) */
         const DANA = inL({ from: 'dana@mltest.com', name: 'Dana Test', subject: 'Re: Hosting your next event at Peak Pickleball', at: t0 - 4000, text: 'Yes please, ZZDANA words', mid: 'AAMkML1', mb: MB, imid: '<ml1@mltest.com>', w: 'sponsor', id: CD.id,
           att: [{ name: 'floorplan.pdf', id: 'MLATT1', size: 1000, type: 'application/pdf', kind: '#microsoft.graph.fileAttachment' }] });
         const MO = inL({ from: 'mo@mltest.com', name: 'Mo Test', subject: 'RE: Hello Mo', at: t0 - 4000, text: 'ZZMO interested', mid: 'AAMkML2', mb: MB, imid: '<ml2@mltest.com>' });
         const SAM = inL({ from: 'sam@mltest.com', name: 'Sam Test', subject: 'RE: Hello Sam', at: t0 - 4000, text: 'ZZSAM hi', mid: 'AAMkML3', mb: MB, imid: '<ml3@mltest.com>' });
-        const NOPE = inL({ from: 'nope@mltest.com', subject: 'Hi', at: t0 - 4000, text: 'a failed send is no send', mid: 'AAMkML4', mb: MB, imid: '<ml4@mltest.com>' });
+        const NOPE = inL({ from: 'nope@nopetest.com', subject: 'Hi', at: t0 - 4000, text: 'a failed send is no send', mid: 'AAMkML4', mb: MB, imid: '<ml4@mltest.com>' });
         const PER = inL({ from: 'person@cardml.com', name: 'Per Son', subject: 'RE: Peak sponsors', at: t0 - 4000, text: 'ZZPER we are in', mid: 'AAMkML5', mb: MB, imid: '<ml5@mltest.com>', w: 'sponsor', id: CP.id });
-        const LATE = inL({ from: 'late@mltest.com', subject: 'Question', at: t0 - 200, text: 'came before the blast', mid: 'AAMkML6', mb: MB, imid: '<ml6@mltest.com>' });
+        const LATE = inL({ from: 'late@latetest.com', subject: 'Question', at: t0 - 200, text: 'came before the blast', mid: 'AAMkML6', mb: MB, imid: '<ml6@mltest.com>' });
         /* and one without the sender's code (an email from before 24 Nov): its via is worked out when the desk first reads it */
         const HELD = inIn({ from: 'held@mltest.com', name: 'Held Test', subject: 'RE: Peak sponsors', at: t0 - 4000, text: 'ZZHELD', mid: 'AAMkML7', mb: MB, imid: '<ml7@mltest.com>' });
         const raw = lines('inbox.log').map((l) => JSON.parse(l));
@@ -1775,6 +1775,40 @@ try {
         ok((await mm('myback', { iid: SAM }))._status === 400, 'Bring back only works on one he sent');
         const IC = JSON.parse(php(['inboxcount']));
         ok(IC.myleads && IC.myleads.open === (await mm('myleads')).counts.open && IC.open === (await b('inbox')).counts.open, 'php desk.php inboxcount: the Inbox’s counts and My leads’ apart');
+        /* ---- by domain (11 Dec, Matthew: "we cant afford to miss stuff like this"): the blast went to events@, their COO wrote a new email
+           from his own address, no thread; it went to the shared Inbox. Now a colleague on the same domain is matched too. ---- */
+        {
+          const CO = LOC[129], CS = LOC[130];
+          const viaOf = (iid) => lines('inbox.log').map((l) => JSON.parse(l)).find((r) => r.t === 'in' && r.iid === iid).via;
+          /* first, one that came before the domain match existed: no send to its domain then, so the Inbox; a seller claims it */
+          const OLD = inL({ from: 'old@oldroutetest.com', name: 'Old Route', subject: 'Sponsorship', at: t0 - 2500, text: 'ZZOLD words', mid: 'AAMkDM0', mb: MB, imid: '<dm0@oldroutetest.com>' });
+          inject('logAdd(["t" => "claim", "iid" => getenv("I"), "on" => true, "by" => "Test Seller", "at" => time()], IN_LOG); echo "ok";', { I: OLD });
+          pmlog([
+            { t: 'sent', l: 'sponsors', to: 'events@overdrivetest.com', from: MB, subject: 'Partnering with Peak Pickleball', by: 'Matthew Sharpe', sid: 'pm-dm1', at: t0 - 3000, w: 'sponsor', org: CO.id, dref: 'pm-dm1' },
+            { t: 'sent', l: 'sponsors', to: 'info@oldroutetest.com', from: MB, subject: 'Partnering with Peak Pickleball', by: 'Matthew Sharpe', sid: 'pm-dm2', at: t0 - 3000 },
+            { t: 'sent', l: 'sponsors', to: 'pat.owner@gmail.com', from: MB, subject: 'Partnering with Peak Pickleball', by: 'Matthew Sharpe', sid: 'pm-dm3', at: t0 - 3000, w: 'sponsor', org: CS.id, dref: 'pm-dm3' } ]);
+          inject('commit("sponsor", [["t" => "site", "id" => getenv("ID"), "site" => "https://www.sitematchtest.com/about", "by" => "Test Seller", "at" => time()]]); echo "ok";', { ID: CS.id });
+          const JAMES = inL({ from: 'james@overdrivetest.com', name: 'James COO', subject: 'Overdrive Raceway', at: t0 - 2000, text: 'ZZJAMES let us talk', mid: 'AAMkDM1', mb: MB, imid: '<dm1@overdrivetest.com>' });
+          const GM2 = inL({ from: 'someone.else@gmail.com', name: 'Some One', subject: 'Question', at: t0 - 2000, text: 'ZZGMAIL hi', mid: 'AAMkDM2', mb: MB, imid: '<dm2@gmail.com>' });
+          const EVT = inL({ from: 'events@overdrivetest.com', name: 'Events', subject: 'RE: Partnering with Peak Pickleball', at: t0 - 1900, text: 'ZZEVT yes', mid: 'AAMkDM3', mb: MB, imid: '<dm3@overdrivetest.com>' });
+          const MIA = inL({ from: 'mia@sitematchtest.com', name: 'Mia Site', subject: 'Saw your email', at: t0 - 1800, text: 'ZZMIA hello', mid: 'AAMkDM4', mb: MB, imid: '<dm4@sitematchtest.com>' });
+          const vJ = viaOf(JAMES), vG = viaOf(GM2), vE = viaOf(EVT), vM = viaOf(MIA);
+          const MYD = await mm('myleads'), BID = await b('inbox');
+          ok(vJ.how === 'domain' && vJ.own === 'me' && vJ.to === 'events@overdrivetest.com' && vJ.k === 'sent' && ids(MYD).includes(JAMES) && !ids(BID).includes(JAMES), 'a new email from a colleague on the domain the blast went to (new subject, no thread): matched by domain, in My leads, not the shared Inbox');
+          ok(cardOf(await mm('data'), CO.id).touches.some((t) => t.mail && t.mail.from === 'james@overdrivetest.com') && lines('inbox.log').some((l) => l.includes('"t":"attach"') && l.includes(JAMES) && l.includes(CO.id)) && !JSON.stringify(cardOf(await b('data'), CO.id)).includes('ZZJAMES'), 'and it goes on the card the blast was on (Attach to a company’s way), hidden from the sellers');
+          ok(vG.k === 'none' && vG.own === 'inbox' && ids(await b('inbox')).includes(GM2) && !ids(MYD).includes(GM2), 'a gmail.com sender after a blast to another gmail.com address: no match, the shared Inbox');
+          ok(vE.how === 'address' && vE.own === 'me' && ids(MYD).includes(EVT), 'the address the blast went to: matched by address, as before');
+          ok(vM.how === 'site' && vM.own === 'me' && vM.org === CS.id && ids(MYD).includes(MIA) && cardOf(await mm('data'), CS.id).touches.some((t) => t.mail && t.mail.from === 'mia@sitematchtest.com'), 'a sender on a card’s website domain, the card’s blast went to a gmail address: matched by the card (site), in My leads, on the card');
+          ok(viaOf(OLD).k === 'none' && ids(await b('inbox')).includes(OLD) && !ids(MYD).includes(OLD), 'an email already in the log stays where it is (its via was kept on arrival)');
+          inject('metaSet("inbox:v", "0"); echo "ok";');
+          ok(ids(await b('inbox')).includes(OLD) && !ids(await mm('myleads')).includes(OLD) && ids(await mm('myleads')).includes(JAMES), 'and after a rebuild from inbox.log, still the shared Inbox');
+          /* the daily check */
+          const MJ = JSON.parse(php(['inboxmisses', '--json'])), MT = php(['inboxmisses']);
+          const mo = MJ.find((x) => x.from === 'old@oldroutetest.com');
+          ok(mo && mo.subject === 'Sponsorship' && mo.claimed === 'Test Seller' && Array.isArray(mo.replied) && Object.keys(mo).join() === 'date,from,subject,claimed,replied' && !MJ.some((x) => ['james@overdrivetest.com', 'someone.else@gmail.com', 'events@overdrivetest.com', 'mia@sitematchtest.com', 'sam@mltest.com'].includes(x.from)), 'php desk.php inboxmisses: the shared-Inbox email from a domain a blast went to; not the My-leads ones, not gmail.com, not a reply to a seller’s own email');
+          ok(MT.split('\n').some((l) => /^\d{4}-\d\d-\d\d \d\d:\d\d \| old@oldroutetest\.com \| Sponsorship \| claimed: Test Seller \| replied: nobody$/.test(l)) && !/ZZOLD|ZZJAMES|AAMk/.test(MT), 'its lines: date, from, subject, who claimed and replied; never their words');
+          ok((await b('inboxdone', { iid: OLD, on: true })).ok && (await b('inboxdone', { iid: GM2, on: true })).ok, 'Done on the two left in the Inbox (this check tidies up)');
+        }
         /* the expo-only Inbox (2026-12-04, Matthew: "yes build her an expo only inbox", Nneka) */
         const XE = inIn({ from: 'sam@expoinbox.com', name: 'Sam Expo', subject: 'Booth for the expo', at: now - 90, text: 'What size is a booth?', mid: 'AAMkInboxX1', mb: MB, imid: '<x1@expoinbox.com>', w: 'expo', id: XA.id });
         const XI = await ex('inbox&f=all'), XD = await ex('data');

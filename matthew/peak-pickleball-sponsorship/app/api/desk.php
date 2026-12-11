@@ -389,6 +389,14 @@ if (PHP_SAPI === 'cli') {
     if ($cmd === 'sgdedupe') { $json(sgDedupeQueue(in_array('--go', $argv, true))); exit(0); }
     if ($cmd === 'sglookups') { $q = in_array('--quiet', $argv, true); $r = sgRun($q); if (!in_array('--quiet', $argv, true)) $json($r); exit(0); }
     if ($cmd === 'calcheck') { $x = bkCalState(); $json(['on' => $x['on'], 'host' => $x['name'], 'state' => $x['state'], 'why' => $x['why'], 'busyBlocks' => count($x['busy'])]); exit(0); }
+    /* the daily missed-lead check (11 Dec, desk-inbox.php inMisses): shared-Inbox emails from a domain an automated email went to; read only */
+    if ($cmd === 'inboxmisses') {
+        $m = inMisses(); if (empty($m['ok'])) { fwrite(STDERR, $m['error'] . "\n"); exit(1); }
+        if (in_array('--json', $argv, true)) { $json($m['misses']); exit(0); }
+        if (!$m['misses']) { echo "No misses: no shared-Inbox email from a domain an automated email went to.\n"; exit(0); }
+        foreach ($m['misses'] as $x) echo $x['date'], ' | ', $x['from'], ' | ', $x['subject'], ' | claimed: ', $x['claimed'] !== '' ? $x['claimed'] : 'nobody', ' | replied: ', $x['replied'] ? implode(', ', $x['replied']) : 'nobody', "\n";
+        exit(0);
+    }
     if ($cmd === 'inboxcount') { $json(inCounts() + ['myleads' => inMyCounts()]); exit(0); }
     /* the bounce check (2026-12-02, desk-inbox.php inSweep): every undeliverable notice not checked yet, now (the Inbox runs it when read) */
     if ($cmd === 'inbox-bounces') { $json(['ok' => true] + inSweep(true)); exit(0); }
