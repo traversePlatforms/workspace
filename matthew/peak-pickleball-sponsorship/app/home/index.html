@@ -30,7 +30,7 @@
 *{box-sizing:border-box}html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);min-height:100vh;-webkit-font-smoothing:antialiased}
 .wrap{max-width:1080px;margin:0 auto}
-.top{background:var(--navy);color:#fff;border-radius:0 0 28px 28px;padding:calc(env(safe-area-inset-top) + 18px) 0 64px;position:relative;z-index:10}
+.top{background:var(--navy);color:#fff;border-radius:0 0 28px 28px;padding:calc(env(safe-area-inset-top) + 18px) 0 64px;position:relative;z-index:10}.top:has(.menu:not([hidden])){z-index:30}/* 11 Dec: the account menu opened behind the summary card and tiles (z-index 11) */
 .top .wrap{padding:0 20px}
 .bar{display:flex;align-items:center;gap:10px}
 .bar img.logo{height:18px;width:auto;filter:invert(1);display:block;flex:none}
