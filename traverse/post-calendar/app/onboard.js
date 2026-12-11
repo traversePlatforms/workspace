@@ -1,5 +1,5 @@
 /* The brand guide interview (2026-12-11; Matthew approved the design 11 Dec): the first time the named person opens Posts (Cammie, on Peak's
- * calendar), J.A.R.V.I.S. greets her and asks about 21 questions, one at a time: tap-to-pick chips plus "Type my own" on every one, two upload
+ * calendar), J.A.R.V.I.S. greets her and asks about 22 questions, one at a time: tap-to-pick chips plus "Type my own" on every one, two upload
  * questions, and a rows question for series and events. Back, Maybe later, a progress bar; it saves as she goes and picks up where she left off.
  * Her answers become Peak's brand guide; Finish asks J.A.R.V.I.S. to build her calendar as drafts. A "Brand guide" item in the menu reopens it.
  * HIDDEN until Matthew switches it on (server: onboarding.json); his own sign-in gets "Brand guide" to read her answers and a full preview of

@@ -2,7 +2,7 @@
 declare(strict_types=1);
 /* The brand guide interview (2026-12-11; Matthew approved the design 11 Dec: "the calendar builds itself from her answers"). Loaded by lib.php.
  *
- * The first time the named person (Cammie, on Peak's calendar) opens Posts, J.A.R.V.I.S. asks about 21 questions, one at a time (chips to tap
+ * The first time the named person (Cammie, on Peak's calendar) opens Posts, J.A.R.V.I.S. asks about 22 questions, one at a time (chips to tap
  * plus "Type my own" on every one, two upload questions, a rows question for series and events). Her answers are kept as the company's brand
  * guide in this calendar's data folder; on Finish J.A.R.V.I.S. gets a "build" conversation that makes DRAFT posts from it (jv.php posts build).
  *
@@ -58,6 +58,7 @@ function pcObQuestions(): array {
             ['key' => 'files', 'kind' => 'upload', 'up' => 'bad'],
             ['key' => 'note', 'label' => 'What\'s wrong with it?', 'kind' => 'chips', 'multi' => true, 'chips' => ['Too busy', 'Looks like an ad', 'Stock photos', 'Off-brand colours', 'Too much text', 'Nothing to add']]]],
         ['id' => 'q15', 'sec' => 'Creative', 'q' => 'Style preference', 'parts' => [['key' => 'a', 'kind' => 'chips', 'multi' => true, 'chips' => ['Real photos of people', 'Action shots', 'Designed graphics', 'Video / reels', 'A mix']]]],
+        ['id' => 'q15v', 'sec' => 'Creative', 'q' => 'Should J.A.R.V.I.S. make video content for your calendar, or just graphics?', 'hint' => 'Graphics are designed posts and photo posts; video means short clips and reels. Either way it uses real photos and clips, never AI-made ones.', 'parts' => [['key' => 'a', 'kind' => 'chips', 'multi' => false, 'chips' => ['Both: graphics and video', 'Graphics only', 'Video only']]]],
         ['id' => 'q16', 'sec' => 'Creative', 'q' => 'Brand look', 'hint' => 'The logo, colours, fonts, Canva templates you stick to.', 'parts' => [
             ['key' => 'logo', 'label' => 'Always use the logo?', 'kind' => 'chips', 'multi' => false, 'chips' => ['Always', 'On designed graphics only', 'Not needed']],
             ['key' => 'look', 'label' => 'Colours, fonts, templates', 'kind' => 'chips', 'multi' => true, 'chips' => ['Navy and cyan', 'White space', 'Bold headlines', 'I use Canva templates']]]],
@@ -111,7 +112,7 @@ function pcObEdit(bool $preview, callable $fn) {
         @chmod($t, 0600); rename($t, $d . '/answers.json'); return $r;
     } finally { flock($lk, LOCK_UN); fclose($lk); }
 }
-/** answers from the page, cleaned: q1..q21 only, keys short, strings capped, lists capped, nothing deeper than the shapes the page sends */
+/** answers from the page, cleaned: q1..q21 and q15v only, keys short, strings capped, lists capped, nothing deeper than the shapes the page sends */
 function pcObCleanAnswers($in): array {
     $ids = array_column(pcObQuestions(), 'id'); $out = [];
     $clean = function ($v, int $depth) use (&$clean) {

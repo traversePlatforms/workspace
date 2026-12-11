@@ -104,7 +104,7 @@ try {
   ok((await call('peak', 'obsave', { step: 1, answers: {} }, '', 'c'))._status === 404, 'OFF: Cammie cannot save answers');
   ok((await call('peak', 'obstate', undefined, '', 't'))._status === 404, 'OFF: a viewer gets nothing');
   const ms = await call('peak', 'obstate', undefined, '', 'm');
-  ok(ms.ok && ms.on === false && ms.admin === true && ms.auto === false && ms.questions.length === 21, 'OFF: Matthew reads the state (off, 21 questions, never auto-opens)');
+  ok(ms.ok && ms.on === false && ms.admin === true && ms.auto === false && ms.questions.length === 22, 'OFF: Matthew reads the state (off, 22 questions, never auto-opens)');
   ok((await call('peak', 'obsave', { step: 2, answers: ANS }, '', 'm'))._status >= 403, 'Matthew never writes Cammie\'s answers');
   ok((await call('sixfold', 'obstate', undefined, '', 'm6'))._status === 404, 'Sixfold\'s calendar has no interview at all (404)');
   ok(!existsSync(join(SITE, INST.sixfold.data, 'brand')), 'Sixfold\'s data folder untouched (no brand folder)');
