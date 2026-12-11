@@ -1,6 +1,6 @@
 # Email to Cammie: Posts interview, email approvals, Design studio (DRAFT, 11 Dec 2026)
 
-Not sent. Matthew sends it himself, so Cammie gets one email with everything.
+SENT 11 Dec 2026 4:32 pm MT to cammiewilson@peakpickleball.us from the Peak mailbox, on Matthew's word ("Go ahead and give it to cammie"). In Sent Items.
 To: Cammie (Peak). From: Matthew's Peak mailbox (the signature block adds itself; the email ends at "Thanks,").
 
 **Subject:** Your Posts calendar, email approvals and Design studio
