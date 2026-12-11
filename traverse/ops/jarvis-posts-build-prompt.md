@@ -39,7 +39,8 @@ skip that slot and say so in your note.
    - a designed card: words (and, if you like, one real photo you looked at) in Peak's colours. Good for tips, "This week at Peak",
      countdowns, holidays and closures. LOOK at the card after drawing it; redraw if anything is wrong.
    Never an AI-made picture of any kind: no AI people, courts or scenes. Only their photos, Peak's own photos, or a designed card.
-5. `create` the slot. Use the note field for anything they must fill in or check (e.g. "Add the league's start time").
+5. `create` the slot. A regular slot whose day got another post on the calendar since the plan was made is REFUSED ("already has a post"):
+   skip it and say so in your note; never ask about it per post. Use the note field for anything they must fill in or check (e.g. "Add the league's start time").
 
 ## Facts
 

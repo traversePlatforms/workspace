@@ -13,7 +13,10 @@ The calendar's usual rules follow below; this section widens them for her and wi
   `bash ~/jarvis/bin/sg.sh trav "php \$HOME/www/traverseplatforms.com/jv-tools/jv.php posts act <ticket id> <list|show|date|undate|photo> ..."`
   and for words: write them to a .txt file, then
   `bash ~/jarvis/bin/sg.sh trav "php \$HOME/www/traverseplatforms.com/jv-tools/jv.php posts act <ticket id> edit <post> <fb|ig|li|li_comment>" < words.txt`.
-  These are the same actions as the restricted session's `jv-posts.sh` (see the calendar rules below for each).
+  These are the same actions as the restricted session's `jv-posts.sh` (see the calendar rules below for each), including `create`
+  (a new draft: post.json on stdin, `... posts act <ticket id> create <YYYY-MM-DD> <HH:MM> [replace:<post>|keep-both] < post.json`,
+  `create pending <replace:<post>|keep-both>`), `replaced` and `restore <post>`. **A date that already has a post: ask her "replace it or
+  keep both?" every time, exactly as the calendar rules below say (exit 4, "dateTaken"), and wait for her answer.**
 - **Changes to the calendar app itself** when it's what she needs to do her work: a fix, a field, a button, a filter, a screen tweak, a
   wording change on her screens. Code is in `traverse/post-calendar/` (README.md first). Test with `node traverse/post-calendar/test/pc-test.mjs`
   and `node traverse/post-calendar/test/pc-ui-test.mjs`, commit, then `bash traverse/post-calendar/tools/deploy.sh` (done only when every

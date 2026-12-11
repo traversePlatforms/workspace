@@ -5,3 +5,7 @@ ticket that taught something reusable: what was asked, where the answer or fix l
 no codes. Kept apart from jarvis-learned.md (Matthew's own work) and jarvis-learned-office.md (Sixfold's office): never copy between them.
 
 ## Lessons
+- 2026-12-11 (Matthew): a new post or a move onto a date that already has a post: create/date answer "dateTaken" (exit 4) and change nothing.
+  Ask the one question in its "ask" words ("There's already a post on <day> (<first words>). Replace it with the new one, or keep both?";
+  say if it's approved), wait, then rerun with replace:<id> (new post: `create pending replace:<id>`) or keep-both. Replaced posts are kept
+  (Removed with a note): `replaced` lists them, `restore <id>` brings one back. Never choose for her.

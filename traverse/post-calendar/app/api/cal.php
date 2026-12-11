@@ -145,7 +145,10 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     /* 2026-12-09 (Matthew: "Every application should have access to jarvis"): every sign-in has the chat now. A viewer, and a Peak home
        sign-in (no account here for J.A.R.V.I.S. to act as), are ASK mode: J.A.R.V.I.S. answers and passes any change to Matthew, and
        jv.php posts act refuses their conversations whatever the session tries. Drafters with an account: drafts' words, dates and photos. */
-    $jvMode = ($VIEWER || $HANDOFF) ? ['mode' => 'ask'] : [];
+    /* 2026-12-11 (Matthew: "when cammie talks to jarvis and she asks for a post to be made on x date ..."): a Peak home sign-in at level full
+       (role client) or draft (drafter) is no longer ask mode: J.A.R.V.I.S. acts as that level, which jv.php reads again from the Peak desk's own
+       record of Posts levels each time (acct "handoff"). View stays ask. */
+    $jvMode = ($VIEWER || ($HANDOFF && !in_array($ROLE, ['client', 'drafter'], true))) ? ['mode' => 'ask'] : [];
     $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('JV_LIB') : '';
     $libDir = dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php'));
     require_once ($e !== '' ? $e : (is_file($libDir . '/jv-lib.php') ? $libDir . '/jv-lib.php' : dirname(__DIR__, 4) . '/shared/jv-chat/jv-lib.php'));
@@ -155,7 +158,7 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     if ($action === 'jvlist') out(['ok' => true, 'admin' => $jvAll, 'tickets' => jvList($ME, $jvAll)]);
     if (!$isPost) fail('POST required', 405);
     if ($action === 'jvclose') { $x = jvClose($ME, $jvAll, (string) ($body['id'] ?? '')); if (isset($x['error'])) fail($x['error'], (int) $x['code']); out(['ok' => true]); }
-    $x = jvSend($ME, $jvAll, (array) $body, ['role' => $ROLE, 'scope' => $SCOPE, 'acct' => $HANDOFF ? '' : (string) ($me['acct'] ?? '')] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + $jvMode); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
+    $x = jvSend($ME, $jvAll, (array) $body, ['role' => $ROLE, 'scope' => $SCOPE, 'acct' => $HANDOFF ? ($jvMode ? '' : 'handoff') : (string) ($me['acct'] ?? '')] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + $jvMode); if (isset($x['error'])) fail($x['error'], (int) $x['code']);
     out($x);
 }
 /* the brand guide interview (2026-12-11, post-calendar-tools/onboard-api.php): hidden behind the calendar's onboarding switch; Matthew's preview */

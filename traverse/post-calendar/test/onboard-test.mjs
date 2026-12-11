@@ -225,6 +225,20 @@ try {
   ok(pl.counts.series >= 6 && pl.items.filter((i) => i.title === 'Member Spotlight').every((i) => new Date(i.date + 'T12:00:00').getDay() === 5), 'monthly series on its weekday; ' + pl.counts.series + ' series slots');
   ok(pl.items.filter((i) => i.title === 'Coach\'s Corner').length >= 4 && pl.notes.some((n) => /no end date/.test(n)), 'no end date: 8 weeks, said in the notes');
   ok(pl.perWeek === 3 && pl.days.join() === 'Tue,Thu,Sat', 'no frequency given: 3 a week, Tue Thu Sat');
+  /* 11 Dec (Matthew: no double posts on a date): the plan skips days the calendar already has a post on, and moves that regular post to the
+     next free day of her chosen days, so she still gets her number; series and event posts keep their dates (said in the notes) */
+  {
+    const planPhp = (answers, taken) => JSON.parse(spawnSync('php', ['-r', `define('PC',1); require getenv('PC_SITE').'/post-calendar-tools/lib.php'; $t=json_decode($argv[2],true); echo json_encode(pcObPlan(['answers'=>json_decode($argv[1],true)], null, is_array($t) ? array_fill_keys($t, 1) : null));`, JSON.stringify(answers), JSON.stringify(taken)], { env: { ...env, PC_INSTANCE: 'peak' }, encoding: 'utf8' }).stdout);
+    const A = { q18: { rows: { series: [{ name: 'Tip Tuesday', often: 'Every week', day: 'Tue', start: day(1), end: day(30) }] } } };
+    const free = planPhp(A, []); const reg = (p) => p.items.filter((i) => i.kind === 'regular');
+    const takeDays = reg(free).slice(0, 2).map((i) => i.date); const serDay = free.items.find((i) => i.kind === 'series').date;
+    const tk = planPhp(A, [...takeDays, serDay]);
+    ok(reg(tk).length === reg(free).length && !reg(tk).some((i) => takeDays.includes(i.date)), 'brand build plan: regular posts skip days the calendar already has a post on, same number made (' + reg(tk).length + ')');
+    ok(reg(tk).every((i) => [2, 4, 6].includes(new Date(i.date + 'T12:00:00').getDay())) && reg(tk).at(-1).date > reg(free).at(-1).date, 'brand build plan: the moved ones go to the next free day of her chosen days');
+    ok(tk.notes.some((n) => /2 regular post days already had a post/.test(n)) && tk.notes.some((n) => /keep their own dates/.test(n) && n.includes(tk.items.find((i) => i.date === serDay).day)), 'brand build plan: the notes say what moved, and which series day sits beside a post');
+    const live = planPhp(A, null); const st = state(); const busy = new Set(Object.values(st.posts).filter((p) => p.client === 'peak' && p.status !== 'removed' && p.at).map((p) => new Date(p.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' })));
+    ok(busy.size > 0 && !reg(live).some((i) => busy.has(i.date)), 'brand build plan (from the live calendar): no regular post on a day that already has one (' + busy.size + ' busy days)');
+  }
 
   /* ---- 6. the page: screenshots at 390 and 1440 ---- */
   if (SHOTS) {

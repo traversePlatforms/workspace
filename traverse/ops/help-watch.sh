@@ -439,13 +439,16 @@ run_posts() {
 #   | undate <post> | photo <post> <p....jpg|png from this chat> [picture number from 0]
 set -u
 cd "\$(dirname "\$0")"
-case "\${1:-}" in list|show|edit|date|undate|photo) ;; *) echo "use: list [client] | show <post> | edit <post> <fb|ig|li|li_comment> <words.txt> | date <post> <YYYY-MM-DD> <HH:MM> | undate <post> | photo <post> <photo> [index]"; exit 2;; esac
+case "\${1:-}" in list|show|edit|date|undate|photo|create|replaced|restore) ;; *) echo "use: list [client] | show <post> | edit <post> <fb|ig|li|li_comment> <words.txt> | date <post> <YYYY-MM-DD> <HH:MM> [replace:<post>|keep-both] | undate <post> | photo <post> <photo> [index] | create <post.json> <YYYY-MM-DD> <HH:MM> [replace:<post>|keep-both] | create <post.json> undated | create pending <replace:<post>|keep-both> | replaced | restore <post>"; exit 2;; esac
 for a in "\$@"; do [[ "\$a" =~ ^[A-Za-z0-9._:-]{0,60}\$ ]] || { echo "bad argument: \$a"; exit 2; }; done
 if [ "\$1" = edit ]; then
   F="\${4:-}"; [[ "\$F" =~ ^[A-Za-z0-9._-]+\.txt\$ ]] && [ -f "\$F" ] || { echo "write the words to a .txt file in this folder first, then: edit <post> <fb|ig|li|li_comment> <file.txt>"; exit 2; }
   $SG "php $JVT posts act $ID edit '\$2' '\$3'" < "\$F"; RC=\$?
+elif [ "\$1" = create ] && [ "\${2:-}" != pending ]; then   # 11 Dec: a new draft; its words and photos in a .json file written here first
+  F="\${2:-}"; [[ "\$F" =~ ^[A-Za-z0-9._-]+\.json\$ ]] && [ -f "\$F" ] || { echo "write the post to a .json file in this folder first, then: create <post.json> <YYYY-MM-DD> <HH:MM> | create <post.json> undated"; exit 2; }
+  shift 2; $SG "php $JVT posts act $ID create \$*" < "\$F"; RC=\$?
 else $SG "php $JVT posts act $ID \$*" < /dev/null; RC=\$?; fi
-case "\$1" in edit|date|undate|photo) [ "\$RC" = 0 ] && touch changed;; esac
+case "\$1" in edit|date|undate|photo|create|restore) [ "\$RC" = 0 ] && touch changed;; esac
 exit \$RC
 EOF
   CONV=$(printf '%s' "$T" | node -e "let s='';process.stdin.on('data',d=>s+=d).on('end',()=>{try{const t=JSON.parse(s);console.log(t.conversation.map(m=>m.from+' ('+m.when+'): '+(m.text||'')+((m.photos||[]).length?' [sent '+m.photos.length+' photo(s): '+m.photos.join(', ')+']':'')+((m.audio||[]).length?' [voice note]':'')).join('\n\n'))}catch(e){}})")
@@ -462,7 +465,7 @@ Photos in this conversation, in your working folder (open each with Read; a phot
 Voice notes, turned into text:
 $AUD"
   log "posts $ID: session started (restricted)"
-  OUT=$(cd "$W" && printf '%s' "$PR" | timeout 600 "$CLAUDE" -p --restricted --tools "Read,Write,Bash" --allowedTools "Bash(bash jv-posts.sh *)" "Bash(bash ./jv-posts.sh *)" "Edit(./*.txt)" \
+  OUT=$(cd "$W" && printf '%s' "$PR" | timeout 600 "$CLAUDE" -p --restricted --tools "Read,Write,Bash" --allowedTools "Bash(bash jv-posts.sh *)" "Bash(bash ./jv-posts.sh *)" "Edit(./*.txt)" "Edit(./*.json)" \
         --strict-mcp-config --setting-sources project --permission-mode dontAsk --model "${HELP_MODEL_INSTALL:-sonnet}" --system-prompt-file "$PF" --output-format text 2>>"$ST/posts-$ID.err")
   printf '%s' "$OUT" > "$ST/posts-$ID.out"
   STL=$(printf '%s\n' "$OUT" | sed -n '1p' | tr -d '\r'); BODY=$(printf '%s\n' "$OUT" | sed '1d' | sed -e '/./,$!d')

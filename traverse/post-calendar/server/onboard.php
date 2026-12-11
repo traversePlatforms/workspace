@@ -214,7 +214,13 @@ function pcObDate(string $s): ?int { if (!preg_match('/^\d{4}-\d{2}-\d{2}$/', $s
 
 /** the dated slots the first build fills: 4 weeks of regular posts at her frequency, every series date in her ranges, every event's promotion.
     Deterministic, Colorado time, at most PC_OB_PLAN_MAX; a regular slot on a day that already has a series or event post is left out. */
-function pcObPlan(array $A, ?int $from = null): array {
+/** the dates (Colorado, Y-m-d) the calendar already has a post on that goes to one of these places (2026-12-11: the plan never stacks on them) */
+function pcObTakenDays(array $tg): array {
+    if (PC_COMPANY === '') return [];
+    $o = []; foreach (pcState()['posts'] as $p) if ($p['client'] === PC_COMPANY && $p['status'] !== 'removed' && !empty($p['at']) && (!(array) $p['targets'] || array_intersect((array) $p['targets'], $tg))) $o[pcWall((int) $p['at'], 'Y-m-d')] = 1;
+    return $o;
+}
+function pcObPlan(array $A, ?int $from = null, ?array $takenDays = null): array {
     $tz = new DateTimeZone(PC_TZ); $now = $from ?? pcNow();
     $today = (new DateTime('@' . $now))->setTimezone($tz)->setTime(12, 0);
     $times = pcObTimes($A); $tm = $times[0]; $tg = pcObTargets($A); $items = []; $notes = [];
@@ -251,11 +257,21 @@ function pcObPlan(array $A, ?int $from = null): array {
     $n = pcObPerWeek($A); $days = []; foreach (pcObPicks($A, 'q3', 'days') as $p) if (isset(PC_OB_DAYS[$p])) $days[] = PC_OB_DAYS[$p];
     foreach ([2, 4, 6, 1, 3, 5, 0] as $dflt) if (count($days) < $n && !in_array($dflt, $days, true)) $days[] = $dflt;
     $days = array_slice($days, 0, $n); sort($days);
-    for ($i = 1; $i <= 28; $i++) {
-        $x = (clone $today)->modify('+' . $i . ' days'); if (!in_array((int) $x->format('w'), $days, true)) continue;
-        if (isset($busy[$x->format('Y-m-d')])) continue;
-        $add('regular', $x, $times[$i % count($times)], 'Regular post', 'Regular, ' . $n . ' a week');
+    /* 11 Dec (Matthew: no double posts on a date): a day the calendar already has a post on is skipped, and that regular post goes to the next
+       free day of her chosen days instead (so she still gets her number a week); series and event posts keep their own dates */
+    $held = $takenDays ?? pcObTakenDays($tg); $want = 0; $cand = []; $moved = 0;
+    for ($i = 1; $i <= 42; $i++) {
+        $x = (clone $today)->modify('+' . $i . ' days'); if (!in_array((int) $x->format('w'), $days, true) || isset($busy[$x->format('Y-m-d')])) continue;
+        if ($i <= 28) $want++; $cand[] = [$i, $x];
     }
+    $k = 0; foreach ($cand as [$i, $x]) {
+        if ($k >= $want) break;
+        if (isset($held[$x->format('Y-m-d')])) { $moved++; continue; }
+        $add('regular', $x, $times[$i % count($times)], 'Regular post', 'Regular, ' . $n . ' a week'); $k++;
+    }
+    if ($moved) $notes[] = $moved . ' regular post day' . ($moved === 1 ? '' : 's') . ' already had a post on the calendar, so ' . ($moved === 1 ? 'it moved' : 'they moved') . ' to the next free day of her chosen days';
+    $stack = array_values(array_unique(array_map(fn($it) => $it['day'], array_filter($items, fn($it) => $it['kind'] !== 'regular' && isset($held[$it['date']])))));
+    if ($stack) $notes[] = 'series or event posts keep their own dates, so these days get a second post beside one already on the calendar: ' . implode(', ', $stack);
     usort($items, fn($a, $b) => [$a['date'], $a['time'], $a['kind']] <=> [$b['date'], $b['time'], $b['kind']]);
     if (count($items) > PC_OB_PLAN_MAX) { $notes[] = 'only the first ' . PC_OB_PLAN_MAX . ' posts are planned; the rest wait for the next build'; $items = array_slice($items, 0, PC_OB_PLAN_MAX); }
     foreach ($items as $i => &$it) $it['n'] = $i + 1; unset($it);

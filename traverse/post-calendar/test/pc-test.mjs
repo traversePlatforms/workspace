@@ -1116,6 +1116,46 @@ console.log('J.A.R.V.I.S. chat (2026-11-21)');
   const raw3 = state(); delete raw3.posts[six.id].pinned; raw3.posts[six.id].status = 'published'; writeFileSync(join(SITE, 'post-calendar-data', 'state.json'), JSON.stringify(raw3));
   ok((await jv(['act', TJ, 'edit', six.id, 'fb'], 'late')).code === 3, 'act: a published post is refused');
   const raw4 = state(); raw4.posts[six.id].status = 'draft'; writeFileSync(join(SITE, 'post-calendar-data', 'state.json'), JSON.stringify(raw4));
+  /* 11 Dec (Matthew: "when cammie talks to jarvis and she asks for a post to be made on x date and there's already a post there, ask her if she
+     wants to replace the current post on that date"): create and date ask first; replace keeps the old one (Removed, can come back); keep both */
+  {
+    const live = () => Object.values(state().posts).filter((p) => p.status !== 'removed');
+    const onDay = (d) => live().filter((p) => p.client === 'sixfold' && p.at && new Date(p.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' }) === d);
+    const n0 = Object.keys(state().posts).length; const body = JSON.stringify({ fb: 'Holiday hours from the chat', ig: 'Holiday hours from the chat #sixfold', photos: [pn] });
+    ok(onDay('2027-12-07').map((p) => p.id).join() === six.id, 'date clash setup: one Sixfold post on Tue 7 Dec 2027');
+    r = await jv(['act', TJ, 'create', '2027-12-07', '10:00'], body); let q = JSON.parse(r.out || '{}');
+    ok(r.code === 4 && q.dateTaken === true && q.existing.length === 1 && q.existing[0].id === six.id && q.existing[0].time === '3:00 pm' && /Facebook \+ Instagram/.test(q.existing[0].places) && q.existing[0].status === 'draft', 'create on a taken date: no post made, "date taken" with the post there (time, places, first words, status)');
+    ok(/^There's already a post on Tue 7 Dec \(3:00 pm, "New words from the chat"\)\. Replace it with the new one, or keep both\?$/.test(q.ask) && Object.keys(state().posts).length === n0, 'the question reads: ' + q.ask);
+    ok((await jv(['act', TJ, 'create', 'pending', 'maybe'])).code === 3 && (await jv(['act', TJ, 'create', 'pending'])).code === 3, 'pending needs replace:<post> or keep-both');
+    r = await jv(['act', TJ, 'create', 'pending', 'keep-both']); q = JSON.parse(r.out || '{}');
+    ok(r.code === 0 && q.keptBoth && onDay('2027-12-07').length === 2 && state().posts[q.id].fb === 'Holiday hours from the chat' && state().posts[q.id].images.length === 1 && state().posts[q.id].status === 'draft', 'keep both: two posts on that date (the new one as written, with the chat photo, a draft)');
+    ok(/keep both: their choice/.test(state().posts[q.id].log.at(-1).what) && (await jv(['act', TJ, 'create', 'pending', 'keep-both'])).code === 3, 'keep both is in the history; the pending post is used once');
+    const KB = q.id;
+    r = await jv(['act', TJ, 'create', '2027-12-07', '18:00'], JSON.stringify({ fb: 'Replacement words', ig: 'Replacement words' })); q = JSON.parse(r.out || '{}');
+    ok(r.code === 4 && q.existing.length === 2 && /^There's already 2 posts on Tue 7 Dec .*Replace one of them with the new one, or keep both\?$/.test(q.ask), 'two posts there: both listed, "Replace one of them"');
+    ok((await jv(['act', TJ, 'create', 'pending', 'replace:p0000000000'])).code === 3, 'replace: only a post that is on that date');
+    r = await jv(['act', TJ, 'create', 'pending', 'replace:' + six.id]); q = JSON.parse(r.out || '{}'); let old = state().posts[six.id];
+    ok(r.code === 0 && q.replaced && q.replaced.id === six.id && q.replaced.canBringBack && old.status === 'removed' && old.replaced.with === q.id && old.replaced.was === 'draft' && state().posts[q.id].fb === 'Replacement words', 'replace: the new post is there, the old one taken off as Removed, kept with what replaced it');
+    ok(onDay('2027-12-07').map((p) => p.id).sort().join() === [KB, q.id].sort().join() && /replaced by another post.*brought back/i.test(old.log.at(-1).what), 'replace: never deleted, the history says it can be brought back');
+    let rl = JSON.parse((await jv(['act', TJ, 'replaced'])).out); ok(rl.replaced[0].id === six.id && rl.replaced[0].replacedWith === q.id, 'replaced: lists the post that was replaced');
+    r = await jv(['act', TJ, 'restore', six.id]); let rs = JSON.parse(r.out || '{}');
+    ok(r.code === 0 && state().posts[six.id].status === 'draft' && state().posts[six.id].at === ts('2027-12-07T15:00:00-07:00') && rs.sameDay.length === 2 && !state().posts[six.id].replaced, 'restore: back as a draft on its own date (the others on that day listed)');
+    ok((await jv(['act', TJ, 'restore', six.id])).code === 3, 'restore: only a post that was replaced');
+    /* moving onto a date that has an APPROVED post: the question says so, and only an explicit replace takes it off */
+    const ap = state(); ap.posts[KB].at = ts('2027-12-14T11:00:00-07:00'); ap.posts[KB].status = 'approved'; ap.posts[KB].approval = { by: 'Jen Chat', at: 1, hash: 'x' }; writeFileSync(join(SITE, 'post-calendar-data', 'state.json'), JSON.stringify(ap));
+    r = await jv(['act', TJ, 'date', six.id, '2027-12-14', '15:00']); q = JSON.parse(r.out || '{}');
+    ok(r.code === 4 && q.existing[0].approved === true && /already APPROVED by Jen Chat/.test(q.ask) && state().posts[six.id].at === ts('2027-12-07T15:00:00-07:00') && state().posts[KB].status === 'approved', 'move onto a date with an approved post: asks (says it is approved), changes nothing');
+    r = await jv(['act', TJ, 'date', six.id, '2027-12-14', '15:00', 'keep-both']);
+    ok(r.code === 0 && JSON.parse(r.out).keptBoth && state().posts[six.id].at === ts('2027-12-14T15:00:00-07:00') && state().posts[KB].status === 'approved', 'move + keep both: a double post, the approved one untouched');
+    r = await jv(['act', TJ, 'date', six.id, '2027-12-14', '16:00', 'replace:' + KB]); q = JSON.parse(r.out || '{}'); old = state().posts[KB];
+    ok(r.code === 0 && q.replaced.wasApproved === true && old.status === 'removed' && old.approval === null && old.replaced.was === 'approved' && old.replaced.approvedBy === 'Jen Chat', 'move + replace an approved post: only with the explicit replace; kept as Removed, its approval noted, never sent');
+    r = await jv(['act', TJ, 'restore', KB]); ok(r.code === 0 && state().posts[KB].status === 'draft' && state().posts[KB].approval === null, 'bringing back a replaced approved post: a draft (approve it again)');
+    ok((await jv(['act', TJ, 'date', six.id, '2027-12-21', '15:00', 'replace:nope'])).code === 3, 'a last word that is neither replace:<post> nor keep-both is refused');
+    r = await jv(['act', TJ, 'create', 'undated'], JSON.stringify({ fb: 'No date yet', ig: 'No date yet' })); ok(r.code === 0 && state().posts[JSON.parse(r.out).id].at === null, 'create undated: a draft with no date');
+    ok((await jv(['act', TJ, 'create', '2027-12-22', '10:00'], JSON.stringify({ fb: 'x', ig: 'x', client: 'surge' }))).code === 3, "create: never in another client's calendar");
+    ok((await jv(['act', TJ, 'create', '2027-12-22', '10:00'], JSON.stringify({ fb: 'only fb' }))).code === 3, 'create: words for every place it goes');
+    ok(!Object.values(state().posts).some((p) => p.status === 'approved' && /Jen Chat \(by J\.A\.R\.V\.I\.S\.\)/.test((p.approval || {}).by || '')), 'J.A.R.V.I.S. never approved anything');
+  }
   /* the reply */
   const t0 = Math.floor(Date.now() / 1000);
   r = await jv(['reply', TJ, 'answered', 'refresh'], 'Done. Refresh the page.');
@@ -1130,7 +1170,15 @@ console.log('J.A.R.V.I.S. chat (2026-11-21)');
   const sd = Object.values(state().posts).find((p) => p.client === 'surge' && p.status === 'draft');
   const hs = state(); hs.clients.surge.holds = { fb: { why: 'test' } }; writeFileSync(join(SITE, 'post-calendar-data', 'state.json'), JSON.stringify(hs));
   ok(!sd || (await jv(['act', TA, 'date', sd.id, '2027-12-09', '15:00'])).code === 3, "act date: a held client's dates are refused even for Matthew's sign-in");
+  { const hp = state(); hp.clients.surge.holds = { fb: { why: 'test', practice: true } }; writeFileSync(join(SITE, 'post-calendar-data', 'state.json'), JSON.stringify(hp));
+    ok(!sd || (await jv(['act', TA, 'date', sd.id, '2027-12-09', '15:00', 'keep-both'])).code === 0, 'act date: a practice hold (Peak after the interview) is no hold on dates (11 Dec)'); }
   const hs2 = state(); delete hs2.clients.surge.holds; writeFileSync(join(SITE, 'post-calendar-data', 'state.json'), JSON.stringify(hs2));
+  /* 11 Dec: replacing takes a post off the calendar, so it is an approver's: the editor gets keep both or Matthew */
+  { const tk = JSON.parse((await jv(['act', TE, 'create', '2027-12-14', '09:00'], JSON.stringify({ client: 'sixfold', fb: 'Editor post', ig: 'Editor post' }))).out || '{}');
+    ok(tk.dateTaken && tk.existing.length >= 1, 'editor: the date taken asks first too');
+    const rr = await jv(['act', TE, 'create', 'pending', 'replace:' + tk.existing[0].id]);
+    ok(rr.code === 3 && /approver/.test(rr.out) && state().posts[tk.existing[0].id].status !== 'removed', 'editor: replace is REFUSED (an approver\'s), nothing taken off');
+    ok((await jv(['act', TE, 'create', 'pending', 'keep-both'])).code === 0, 'editor: keep both works'); }
 }
 
 console.log('review 29 Nov: the state file is never emptied, a failed post emails again, the loader signs out');
@@ -1262,7 +1310,24 @@ console.log('view only and the Peak handoff (2026-12-05)');
     ok((await F('create', { client: 'sixfold', fb: 'x' }))._status === 404 && (await F('edit', { id: SX, fb: 'x' }))._status === 404 && (await F('approve', { id: SX }))._status === 404, 'level full: Sixfold does not exist for it (404)');
     ok((await F('client', { name: 'New Co', slots: [] }))._status === 403 && (await F('clientarchive', { id: 'peak', archived: true }))._status === 403 && (await F('pages'))._status === 403, 'level full: no new client, no archive, no Meta Pages');
     { const fj = await F('jvsend', { text: 'Approve the Cammie draft for me' }); const fr = readFileSync(join(DATA, 'jarvis', 'help.log'), 'utf8').trim().split('\n').map((l) => JSON.parse(l)).find((r) => r.t === 'msg' && r.id === (fj.ticket || {}).id);
-      ok(fj.ok && fr && fr.mode === 'ask' && fr.acct === undefined, 'level full (a Peak home sign-in): the chat sends, ASK mode, no account for J.A.R.V.I.S. to act as (9 Dec)'); }
+      ok(fj.ok && fr && fr.mode === undefined && fr.acct === 'handoff' && fr.role === 'client' && JSON.stringify(fr.scope) === '["peak"]', 'level full (a Peak home sign-in): the chat sends, no longer ask mode: J.A.R.V.I.S. acts as her level (11 Dec)');
+      /* J.A.R.V.I.S. acts as her Posts level, read again from the Peak desk's own record each time */
+      const jvh = (args, input = '') => new Promise((r) => { const p = execFile('php', [join(SITE, 'jv-tools', 'jv.php'), 'posts', ...args], { env: { ...env, JV_SITE: SITE, PC_LIB: join(SITE, 'post-calendar-tools', 'lib.php') } }, (e, so, se) => r({ code: e ? e.code : 0, out: so, err: se })); p.stdin.end(input); });
+      const PDA = join(SITE, 'peak-desk-data', 'accounts.json'); mkdirSync(join(SITE, 'peak-desk-data'), { recursive: true });
+      const level = (lv) => writeFileSync(PDA, JSON.stringify({ codes: { a: { name: 'Cammie Test', role: 'apps', apps: ['posts:' + lv] }, b: { name: 'Someone Else', role: 'apps', apps: ['posts:full'] } } }));
+      level('full'); let tk = ''; for (let i = 0; i < 12 && tk !== fj.ticket.id; i++) { const o = (await jvh(['next'])).out.trim(); if (!o) break; tk = JSON.parse(o).id; }
+      const hl = JSON.parse((await jvh(['act', tk, 'list'])).out || '{}');
+      ok(tk === fj.ticket.id && hl.person === 'Cammie Test' && hl.role === 'client' && hl.posts.length > 0 && hl.posts.every((p) => p.client === 'peak'), 'level full: J.A.R.V.I.S. lists her Peak posts as her (client role, Peak only)');
+      const pkp = Object.values(state().posts).find((p) => p.client === 'peak' && !['removed', 'published', 'publishing'].includes(p.status) && !p.pinned && p.at > now() + 2 * 86400); const pkd = new Date(pkp.at * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+      const hc = await jvh(['act', tk, 'create', pkd, '06:30'], JSON.stringify({ fb: 'Pre-Season Social', ig: 'Pre-Season Social' })); const hq = JSON.parse(hc.out || '{}');
+      ok(hc.code === 4 && hq.dateTaken && hq.existing.some((e) => e.id === pkp.id), "level full: her new post on a taken Peak date asks first: " + (hq.ask || hc.out));
+      level('view'); const hvw = await jvh(['act', tk, 'create', 'pending', 'keep-both']);
+      ok(hvw.code === 3 && /not full now/.test(hvw.out), 'her level changed to view on the Peak desk: J.A.R.V.I.S. stops acting for her at once');
+      rmSync(PDA); ok((await jvh(['act', tk, 'list'])).code === 3, 'no Peak desk record: refused');
+      level('full'); const hk = await jvh(['act', tk, 'create', 'pending', 'replace:' + pkp.id]);
+      ok(hk.code === 0 && state().posts[pkp.id].status === 'removed' && state().posts[pkp.id].replaced.by === 'Cammie Test (by J.A.R.V.I.S.)', 'level full: replace on her answer (the old one kept, by her through J.A.R.V.I.S.)');
+      ok((await jvh(['act', tk, 'restore', pkp.id])).code === 0 && state().posts[pkp.id].status !== 'removed', 'level full: and brought back');
+      ok((await jvh(['act', tk, 'approve', pkp.id])).code === 3, 'level full: J.A.R.V.I.S. still never approves'); }
     const gd = await hand(lv('draft', { name: 'Bria Test' })), D2 = as(gd.cookie);
     let dm = await D2('me'); ok(gd.status === 303 && dm.ok && dm.role === 'drafter' && JSON.stringify(dm.clients) === '["peak"]', 'level draft: role drafter, Peak only');
     const DP = (await D2('create', { client: 'peak', fb: 'Bria draft', date: '2028-03-02', time: '12:00' })).id; const dp = state().posts[DP];

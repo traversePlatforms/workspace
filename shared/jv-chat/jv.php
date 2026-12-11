@@ -149,6 +149,9 @@ if ($cmd === 'build') {
     $n = (int) $arg; $item = null; foreach ((array) ($FP['plan']['items'] ?? []) as $it) if ((int) $it['n'] === $n) $item = $it;
     if (!$item) jvRefuse('no plan slot ' . $arg);
     if (isset($made()[$n])) jvRefuse('slot ' . $n . ' already has its draft (' . $made()[$n] . ')');
+    /* 11 Dec: the plan skipped days that had a post at Finish; a regular slot whose day got one since is skipped, never stacked (no question per post) */
+    if (($item['kind'] ?? '') === 'regular' && ($sat = pcAt((string) $item['date'], (string) $item['time'])) !== null && array_filter(pcSameDay(pcState(), $CO, $sat, (array) $item['targets']), fn($q) => strncmp((string) $q['src'], 'onboard:', 8) !== 0))
+        jvRefuse('slot ' . $n . '\'s day (' . $item['day'] . ') already has a post on the calendar now: skip this slot and say so in your note');
     $B = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($B)) jvRefuse('post.json is not JSON');
     $fb = pcText($B['fb'] ?? '', 5000); $ig = pcText($B['ig'] ?? '', PC_IG_MAX); $note = pcText($B['note'] ?? '', 1000);
     $tg = array_values(array_intersect(['fb', 'ig'], (array) $item['targets']));
@@ -180,7 +183,18 @@ $W = jvWorking($a3); if (!$W) jvRefuse('that conversation is not being worked on
 /* 2026-12-09: a view-only writer (a viewer, or a Peak home sign-in with no account here) is ask mode: J.A.R.V.I.S. never changes a post for them */
 if (($LAST['mode'] ?? '') === 'ask') jvRefuse('this person\'s sign-in is view only here: J.A.R.V.I.S. answers, and any change goes to Matthew');
 $acct = (string) ($LAST['acct'] ?? ''); $codes = (array) (pcJread('accounts.json', ['codes' => []])['codes'] ?? []);
-$A = $acct !== '' ? ($codes[$acct] ?? null) : null;
+$A = $acct !== '' && $acct !== 'handoff' ? ($codes[$acct] ?? null) : null;
+if ($acct === 'handoff') {
+    /* 2026-12-11 (Matthew: "when cammie talks to jarvis and she asks for a post to be made on x date ..."): a Peak home sign-in at level full
+       (role client, Peak's own approver) or draft (drafter) has no account here; J.A.R.V.I.S. acts as that level, read again NOW from the Peak
+       desk's own record of who has which Posts level (peak-desk-data/accounts.json, what the handoff was signed from). View stays ask mode. */
+    $lv = ['client' => 'full', 'drafter' => 'draft'][(string) ($LAST['role'] ?? '')] ?? '';
+    if ($lv === '' || (array) ($LAST['scope'] ?? []) !== ['peak'] || !in_array(PC_COMPANY, ['', 'peak'], true)) jvRefuse('this person\'s sign-in is view only here: J.A.R.V.I.S. answers, and any change goes to Matthew');
+    $pa = json_decode((string) @file_get_contents((string) (getenv('JV_PEAK_ACCOUNTS') ?: $SITE . '/peak-desk-data/accounts.json')), true);
+    $m = array_values(array_filter((array) ($pa['codes'] ?? []), fn($a) => is_array($a) && strcasecmp((string) ($a['name'] ?? ''), (string) $LAST['from']) === 0));
+    if (count($m) !== 1 || (string) $m[0]['name'] === 'Claude Check' || !in_array('posts:' . $lv, array_map('strval', (array) ($m[0]['apps'] ?? [])), true)) jvRefuse('this person\'s Posts level on the Peak home screen is not ' . $lv . ' now, so J.A.R.V.I.S. cannot change posts for them');
+    $A = ['name' => (string) $LAST['from'], 'role' => (string) $LAST['role'], 'clients' => ['peak']];
+}
 if ($acct === '') {   /* a sign-in from before 16 Nov carries no account key: the one account with that name and role, if there is exactly one */
     $m = array_values(array_filter($codes, fn($a) => strcasecmp((string) ($a['name'] ?? ''), (string) $LAST['from']) === 0 && (string) ($a['role'] ?? '') === (string) ($LAST['role'] ?? '')));
     $A = count($m) === 1 ? $m[0] : null;
@@ -214,16 +228,107 @@ if ($op === 'show') {
         'approvedBy' => $p['approval']['by'] ?? null, 'holds' => array_keys((array) ($c['holds'] ?? [])), 'rollForward' => !empty($c['roll']), 'requests' => array_map(fn($r) => ['text' => $r['text'], 'by' => $r['by'], 'answered' => !empty($r['answered'])], (array) ($p['requests'] ?? [])),
         'history' => array_slice(array_map(fn($l) => pcWall((int) $l['at'], 'j M g:i a') . ' ' . $l['by'] . ': ' . $l['what'], (array) ($p['log'] ?? [])), -8)]); exit(0);
 }
-if (!in_array($op, ['edit', 'date', 'undate', 'photo'], true)) jvRefuse('J.A.R.V.I.S. can only change a draft\'s words, date and photos here (' . $op . ' goes to Matthew)');
+/* ---- the date is taken (2026-12-11, lib.php pcSameDay): create and date never just add a second post to a date that already has one.
+   Without a choice they print the "date taken" answer (the posts there and the one question to ask) and exit 4, changing nothing; the person's
+   answer comes back as the last word: replace:<post id> (that post is taken off, kept as Removed so it can be brought back) or keep-both. ---- */
+$APPROVER = in_array($ROLE, ['admin', 'client'], true);
+$choice = function (string $s): array {
+    if ($s === '') return [null, false];
+    if ($s === 'keep-both') return [null, true];
+    if (preg_match('/^replace:(p[0-9a-f]{10})$/D', $s, $m)) return [$m[1], false];
+    jvRefuse('the last word is replace:<post id> or keep-both');
+};
+/* inside pcMutate: null = go ahead; ['taken' => answer] = ask first; ['error' => why] = refused */
+$clash = function (array &$S, string $cid, int $at, array $tg, string $self, ?string $rep, bool $both, string $newId) use ($APPROVER, $BY): ?array {
+    $taken = pcSameDay($S, $cid, $at, $tg, $self); if (!$taken) return null;
+    if ($rep === null && !$both) return ['taken' => pcDateTaken($S, $cid, $at, $taken)];
+    if ($rep === null) return null;   /* keep both: a double post, their choice */
+    $q = null; foreach ($taken as $t) if ($t['id'] === $rep) $q = $t;
+    if (!$q) return ['error' => 'that post is not one of the posts on that date'];
+    if (in_array($q['status'], ['publishing', 'published'], true)) return ['error' => 'that post has gone (or is going) out, so it cannot be replaced: keep both, or pick another date'];
+    if (!empty($q['pinned'])) return ['error' => 'that post is pinned to its date (Matthew\'s rule), so it cannot be replaced: keep both, or pick another date'];
+    if (!$APPROVER) return ['error' => 'replacing takes a post off the calendar, which is an approver\'s to do: keep both, or Matthew can replace it'];
+    $p = $S['posts'][$rep]; pcReplaceOut($p, $newId, $BY); $S['posts'][$rep] = $p;
+    return ['replaced' => ['id' => $rep, 'firstWords' => pcSameDayBrief($q)['firstWords'], 'time' => pcWall((int) $q['at'], 'g:i a'), 'wasApproved' => $q['status'] === 'approved', 'canBringBack' => true]];
+};
+$realHold = fn(array $c): bool => (bool) array_filter((array) ($c['holds'] ?? []), fn($h) => !is_array($h) || empty($h['practice']));   /* practice holds (Peak after the interview) are no hold on dates */
+$dateRules = function (array $c, ?array $p = null) use ($realHold): void {
+    if ($p && !empty($p['pinned'])) jvRefuse('this post is pinned to its date (Matthew\'s rule), so its date stays');
+    if (!empty($c['roll'])) jvRefuse('this client\'s schedule is rolling forward until its sign-ins are in, so dates are Matthew\'s');
+    if ($realHold($c)) jvRefuse('this client\'s posting is on hold, so dates are Matthew\'s');
+};
+if ($op === 'replaced') {   /* the posts replaced on a date (newest first), so one can be brought back */
+    $o = []; foreach ($S['posts'] as $p) if ($p['status'] === 'removed' && is_array($p['replaced'] ?? null) && $inScope((string) $p['client']) && pcMine((string) $p['client']))
+        $o[] = ['id' => $p['id'], 'when' => $p['at'] ? pcWall((int) $p['at']) : 'not scheduled', 'fb' => mb_substr((string) $p['fb'], 0, 160), 'wasApproved' => $p['replaced']['was'] === 'approved', 'replacedAt' => pcWall((int) $p['replaced']['at'], 'D j M g:i a'), 'replacedBy' => $p['replaced']['by'], 'replacedWith' => $p['replaced']['with']];
+    usort($o, fn($a, $b) => strcmp($b['replacedAt'], $a['replacedAt'])); jvOut(['replaced' => array_slice($o, 0, 30)]); exit(0);
+}
+if ($op === 'restore') {
+    if (!$APPROVER) jvRefuse('bringing a post back is an approver\'s to do (goes to Matthew)');
+    $res = pcMutate(function (array &$S) use ($pid, $BY, $inScope) {
+        $p = $S['posts'][$pid] ?? null; if (!$p || !$inScope((string) $p['client']) || !pcMine((string) $p['client'])) return ['error' => 'no such post for this person'];
+        if (($e = pcReplaceBack($p, $BY)) !== null) return ['error' => $e];
+        $S['posts'][$pid] = $p; $same = $p['at'] ? array_map('pcSameDayBrief', pcSameDay($S, (string) $p['client'], (int) $p['at'], (array) $p['targets'], $pid)) : [];
+        return ['ok' => true, 'what' => 'Brought back as a draft', 'when' => $p['at'] ? pcWall((int) $p['at']) : 'not scheduled', 'status' => 'draft', 'sameDay' => $same];
+    });
+    if (isset($res['error'])) jvRefuse($res['error']); jvOut($res); exit(0);
+}
+if ($op === 'create') {
+    /*   act <id> create <YYYY-MM-DD> <HH:MM> [replace:<post>|keep-both] < post.json      a new DRAFT on that date
+     *   act <id> create undated < post.json                                             a new draft with no date
+     *   act <id> create pending <replace:<post>|keep-both>                              the one that found its date taken, with their answer
+     * post.json: {"client"?, "targets"?: ["fb","ig"(,"li")], "fb", "ig", "li"?, "li_comment"?, "note"?, "photos"?: [photo files sent in this chat]} */
+    $PEND = pcDir('jarvis-pending') . '/' . $a3 . '.json';
+    if ($pid === 'pending') {
+        $P = json_decode((string) @file_get_contents($PEND), true); if (!is_array($P)) jvRefuse('there is no post waiting on a taken date in this conversation');
+        [$rep, $both] = $choice((string) ($argv[6] ?? '')); if ($rep === null && !$both) jvRefuse('pending needs their answer: replace:<post id> or keep-both');
+        [$B, $date, $time] = [(array) $P['body'], (string) $P['date'], (string) $P['time']];
+    } else {
+        $B = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($B)) jvRefuse('post.json is not JSON');
+        [$date, $time] = $pid === 'undated' ? ['', ''] : [$pid, (string) ($argv[6] ?? '')];
+        [$rep, $both] = $choice((string) ($argv[$pid === 'undated' ? 6 : 7] ?? ''));
+    }
+    $cid = (string) ($B['client'] ?? ''); if ($cid === '') { $mine = array_values(array_filter(array_keys($S['clients']), fn($c) => $inScope((string) $c) && pcMine((string) $c) && empty($S['clients'][$c]['archived']))); if (count($mine) === 1) $cid = (string) $mine[0]; }
+    $c = $S['clients'][$cid] ?? null; if (!$c || !$inScope($cid) || !pcMine($cid)) jvRefuse('which client: "client" in post.json, one this person can see');
+    if (!empty($c['archived'])) jvRefuse('this client is archived');
+    $at = null; if ($date !== '') { $at = pcAt($date, $time); if ($at === null) jvRefuse('that date or time does not look right (YYYY-MM-DD HH:MM, Colorado time)'); if ($at < pcNow() + 600) jvRefuse('pick a time at least 10 minutes from now'); $dateRules($c); }
+    $liOk = function_exists('pcLiAllowed') && pcLiAllowed($cid);
+    $tg = array_values(array_intersect($liOk ? ['fb', 'ig', 'li'] : ['fb', 'ig'], (array) ($B['targets'] ?? ['fb', 'ig']))); if (!$tg) jvRefuse('targets: fb, ig' . ($liOk ? ' or li' : ''));
+    $f = []; foreach (['fb' => 5000, 'ig' => PC_IG_MAX, 'li' => defined('PC_LI_MAX') ? PC_LI_MAX : 3000, 'li_comment' => defined('PC_LI_COMMENT_MAX') ? PC_LI_COMMENT_MAX : 1250, 'note' => 1000] as $k => $max) {
+        $t = pcText($B[$k] ?? '', $max + 1); if (mb_strlen($t) > $max) jvRefuse($k . ' is over the ' . $max . '-character limit'); $f[$k] = $t; }
+    if (!$liOk && ($f['li'] !== '' || $f['li_comment'] !== '')) jvRefuse('LinkedIn is not set up for this client');
+    foreach ($tg as $t) if ($t !== 'li' && trim($f[$t]) === '') jvRefuse('write the words for ' . pcPlace($t) . ' (' . $t . ')');
+    if (in_array('li', $tg, true) && trim($f['li']) === '') jvRefuse('write the words for LinkedIn (li)');
+    $ph = array_values(array_map('strval', (array) ($B['photos'] ?? []))); if (count($ph) > 10) jvRefuse('a photo set holds at most 10 pictures');
+    foreach ($ph as $x) if (!preg_match('/^p[0-9]{10}[0-9a-f]{6}\.(jpg|png)$/D', $x) || !is_file(jvFilesDir() . '/' . $a3 . '/' . $x)) jvRefuse('a photo is not one sent in this conversation (JPEG or PNG): ' . $x);
+    /* the date taken, before anything is kept: the question first */
+    if ($at !== null && $rep === null && !$both && ($tk = pcSameDay($S, $cid, $at, $tg))) {
+        @file_put_contents($PEND, json_encode(['body' => $B + ['client' => $cid], 'date' => $date, 'time' => $time, 'at' => pcNow()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); @chmod($PEND, 0600);
+        jvOut(pcDateTaken($S, $cid, $at, $tk) + ['pending' => 'nothing was made yet: after their answer run  create pending replace:<post id>  or  create pending keep-both']); exit(4);
+    }
+    $imgs = [];
+    foreach ($ph as $x) { $tmp = sys_get_temp_dir() . '/jv-' . bin2hex(random_bytes(6)) . '.' . pathinfo($x, PATHINFO_EXTENSION); copy(jvFilesDir() . '/' . $a3 . '/' . $x, $tmp); if (function_exists('pcStripMeta')) pcStripMeta($tmp);
+        $im = pcStoreImage($tmp, 'chat-photo.' . pathinfo($x, PATHINFO_EXTENSION)); @unlink($tmp); if (isset($im['error'])) { foreach ($imgs as $i) @unlink(PC_MEDIA_DIR . '/' . $i['file']); jvRefuse($im['error']); } $imgs[] = $im; }
+    $res = pcMutate(function (array &$S) use ($cid, $at, $tg, $f, $imgs, $BY, $rep, $both, $clash) {
+        $p = pcNewPost($cid, ['at' => $at, 'targets' => $tg, 'type' => count($imgs) > 1 ? 'photoset' : 'single', 'images' => $imgs] + $f, $BY);
+        $r = $at !== null ? $clash($S, $cid, $at, $tg, '', $rep, $both, $p['id']) : null;
+        if (isset($r['taken'])) return $r; if (isset($r['error'])) return $r;
+        pcLog($p, $BY, 'Made as a draft in the J.A.R.V.I.S. chat' . (isset($r['replaced']) ? ', replacing the post that was on that date' : ($both && $at !== null && pcSameDay($S, $cid, $at, $tg) ? ', beside the post already on that date (keep both: their choice)' : '')));
+        $S['posts'][$p['id']] = $p;
+        return ['ok' => true, 'id' => $p['id'], 'what' => 'Made as a draft', 'status' => 'draft', 'when' => $at !== null ? pcWall($at) : 'not scheduled', 'pictures' => count($imgs)] + ($r ?? []) + ($both ? ['keptBoth' => true] : []);
+    });
+    if (isset($res['taken']) || isset($res['error'])) { foreach ($imgs as $i) @unlink(PC_MEDIA_DIR . '/' . $i['file']); }
+    if (isset($res['taken'])) { jvOut($res['taken']); exit(4); }
+    if (isset($res['error'])) jvRefuse($res['error']);
+    if ($pid === 'pending') @unlink($PEND);
+    jvOut($res); exit(0);
+}
+if (!in_array($op, ['edit', 'date', 'undate', 'photo'], true)) jvRefuse('J.A.R.V.I.S. can only make drafts and change a draft\'s words, date and photos here (' . $op . ' goes to Matthew)');
 $p0 = $need(); $c0 = $S['clients'][$p0['client']] ?? [];
 if (in_array($p0['status'], ['publishing', 'published'], true)) jvRefuse('this post has gone (or is going) out, so it cannot change');
 if ($p0['status'] === 'failed') jvRefuse('this post failed to go out; only an approver can move it back to draft');
 if (!empty($c0['archived'])) jvRefuse('this client is archived');
-if (in_array($op, ['date', 'undate'], true)) {
-    if (!empty($p0['pinned'])) jvRefuse('this post is pinned to its date (Matthew\'s rule), so its date stays');
-    if (!empty($c0['roll'])) jvRefuse('this client\'s schedule is rolling forward until its sign-ins are in, so dates are Matthew\'s');
-    if (!empty($c0['holds'])) jvRefuse('this client\'s posting is on hold, so dates are Matthew\'s');
-}
+if (in_array($op, ['date', 'undate'], true)) $dateRules($c0, $p0);
+[$REP, $BOTH] = $op === 'date' ? $choice((string) ($argv[8] ?? '')) : [null, false];
 $photoTmp = null;
 if ($op === 'photo') {
     $f = (string) ($argv[6] ?? '');
@@ -236,7 +341,7 @@ if ($op === 'photo') {
     if (isset($img['error'])) jvRefuse($img['error']);
 }
 $val = $op === 'edit' ? (string) stream_get_contents(STDIN) : '';
-$res = pcMutate(function (array &$S) use ($op, $pid, $argv, $val, $BY, &$img, $inScope) {
+$res = pcMutate(function (array &$S) use ($op, $pid, $argv, $val, $BY, &$img, $inScope, $clash, $REP, $BOTH) {
     $p = $S['posts'][$pid] ?? null; if (!$p || $p['status'] === 'removed' || !$inScope((string) $p['client'])) return ['error' => 'no such post for this person'];
     if (in_array($p['status'], ['publishing', 'published', 'failed'], true)) return ['error' => 'this post can no longer change'];
     $before = pcFingerprint($p); $old = null; $what = '';
@@ -250,7 +355,9 @@ $res = pcMutate(function (array &$S) use ($op, $pid, $argv, $val, $BY, &$img, $i
     } elseif ($op === 'date') {
         $at = pcAt((string) ($argv[6] ?? ''), (string) ($argv[7] ?? '')); if ($at === null) return ['error' => 'that date or time does not look right (YYYY-MM-DD HH:MM, Colorado time)'];
         if ($at < pcNow() + 600) return ['error' => 'pick a time at least 10 minutes from now'];
-        $p['at'] = $at; $what = 'Date set to ' . pcWall($at);
+        $cl = $clash($S, (string) $p['client'], $at, (array) $p['targets'], $pid, $REP, $BOTH, $pid);   /* 11 Dec: the date taken: ask first */
+        if (isset($cl['taken']) || isset($cl['error'])) return $cl;
+        $p['at'] = $at; $what = 'Date set to ' . pcWall($at) . (isset($cl['replaced']) ? ', replacing the post that was on that date' : ($BOTH && pcSameDay($S, (string) $p['client'], $at, (array) $p['targets'], $pid) ? ', beside the post already on that date (keep both: their choice)' : ''));
     } elseif ($op === 'undate') { $p['at'] = null; $what = 'Date taken off (not scheduled)'; }
     else {
         $rep = isset($argv[7]) && $argv[7] !== '' ? (int) $argv[7] : null;
@@ -264,7 +371,8 @@ $res = pcMutate(function (array &$S) use ($op, $pid, $argv, $val, $BY, &$img, $i
     if ($p['status'] === 'approved' && pcFingerprint($p) !== $before) { $p['status'] = 'draft'; $p['approval'] = null; pcLog($p, $BY, 'Approval dropped: edited after it was approved'); $dropped = true; }
     $S['posts'][$pid] = $p;
     if ($old && function_exists('pcDropUnused')) pcDropUnused($S, $p, $old);
-    return ['ok' => true, 'what' => $what, 'status' => $p['status'], 'approvalDropped' => $dropped, 'when' => $p['at'] ? pcWall((int) $p['at']) : 'not scheduled'];
+    return ['ok' => true, 'what' => $what, 'status' => $p['status'], 'approvalDropped' => $dropped, 'when' => $p['at'] ? pcWall((int) $p['at']) : 'not scheduled'] + (isset($cl['replaced']) ? ['replaced' => $cl['replaced']] : []) + ($BOTH ? ['keptBoth' => true] : []);
 });
+if (isset($res['taken'])) { jvOut($res['taken']); exit(4); }
 if (isset($res['error'])) { if ($op === 'photo' && !empty($img['file'])) @unlink(PC_MEDIA_DIR . '/' . $img['file']); jvRefuse($res['error']); }
 jvOut($res); exit(0);

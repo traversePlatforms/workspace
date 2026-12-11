@@ -166,6 +166,55 @@ function pcFreeSlot(array $S, string $client, int $from, string $type = 'single'
     return null;
 }
 
+/* ---- the date is taken (2026-12-11, Matthew: "when cammie talks to jarvis and she asks for a post to be made on x date and there's already a
+   post there, ask her if she wants to replace the current post on that date, rather than having a double post for that date"). The calendar
+   holds any number of posts a day, so "taken" means: a post of the same client (not removed) on the same Colorado date that goes to at least one
+   of the same places (a post with no places yet counts for every place). What J.A.R.V.I.S. lists and asks about before adding or moving a post
+   there; replacing one marks it Removed with a note of what replaced it (pcReplaceOut), so it can always be brought back. ---- */
+function pcSameDay(array $S, string $client, int $at, array $targets, string $except = ''): array {
+    $day = pcWall($at, 'Y-m-d'); $o = [];
+    foreach ($S['posts'] as $p) {
+        if ($p['client'] !== $client || $p['status'] === 'removed' || empty($p['at']) || $p['id'] === $except || pcWall((int) $p['at'], 'Y-m-d') !== $day) continue;
+        $t = (array) ($p['targets'] ?? []);
+        if ($t && $targets && !array_intersect($t, $targets)) continue;
+        $o[] = $p;
+    }
+    usort($o, fn($a, $b) => (int) $a['at'] <=> (int) $b['at']);
+    return $o;
+}
+/** one taken-date post as J.A.R.V.I.S. describes it: time, places, first words, status */
+function pcSameDayBrief(array $p): array {
+    $w = trim(preg_replace('/\s+/u', ' ', (string) ($p['fb'] !== '' ? $p['fb'] : ($p['ig'] !== '' ? $p['ig'] : ($p['li'] ?? '')))) ?? '');
+    $first = mb_strlen($w) > 60 ? rtrim(mb_substr($w, 0, 60)) . '...' : $w;
+    $st = $p['status'] === 'draft' && pcOpenRequest($p) ? 'changes' : (string) $p['status'];
+    return ['id' => $p['id'], 'time' => pcWall((int) $p['at'], 'g:i a'), 'places' => implode(' + ', array_map('pcPlace', (array) $p['targets'])) ?: 'no places yet',
+        'firstWords' => $first !== '' ? $first : '(no words yet)', 'status' => $st, 'approved' => $p['status'] === 'approved', 'approvedBy' => $p['approval']['by'] ?? null,
+        'canReplace' => !in_array($p['status'], ['publishing', 'published'], true) && empty($p['pinned'])] + (!empty($p['pinned']) ? ['pinned' => true] : []);
+}
+/** the "date taken" answer: the posts already there and the one question to ask, in plain words */
+function pcDateTaken(array $S, string $client, int $at, array $taken): array {
+    $L = array_map('pcSameDayBrief', $taken); $day = pcWall($at, 'D j M');
+    $desc = implode('; ', array_map(fn($b) => $b['time'] . ', "' . $b['firstWords'] . '"' . ($b['approved'] ? ', already APPROVED' . ($b['approvedBy'] ? ' by ' . $b['approvedBy'] : '') : ''), $L));
+    $one = count($L) === 1;
+    $ask = 'There\'s already ' . ($one ? 'a post' : count($L) . ' posts') . ' on ' . $day . ' (' . $desc . '). ' . ($one ? 'Replace it' : 'Replace one of them') . ' with the new one, or keep both?';
+    if (array_filter($L, fn($b) => !$b['canReplace'])) $ask .= ' (' . implode('; ', array_map(fn($b) => '"' . $b['firstWords'] . '" ' . (!empty($b['pinned']) ? 'is pinned to its date' : 'has gone out'), array_filter($L, fn($b) => !$b['canReplace']))) . ', so it can\'t be replaced: keep both, or pick another date.)';
+    return ['dateTaken' => true, 'date' => pcWall($at, 'Y-m-d'), 'day' => $day, 'existing' => $L, 'ask' => $ask,
+        'next' => 'Ask that question, in those plain words, and wait for the answer. Then run the same command again with replace:<id of the post to replace> or keep-both. Never choose for them.'];
+}
+/** take a post off the calendar because another replaced it (never deleted: status Removed, with what it was and what replaced it) */
+function pcReplaceOut(array &$p, string $newId, string $by): void {
+    $p['replaced'] = ['by' => $by, 'at' => pcNow(), 'with' => $newId, 'was' => (string) $p['status'], 'approvedBy' => $p['approval']['by'] ?? null];
+    $was = $p['status']; $p['status'] = 'removed'; $p['approval'] = null; $p['claimed'] = 0;
+    pcLog($p, $by, 'Removed: replaced by another post on its date' . ($was === 'approved' ? ' (it was approved)' : '') . '. Kept, so it can be brought back');
+}
+/** bring a replaced post back, as a draft on its own date (its approval is not restored: an approver taps Approve again) */
+function pcReplaceBack(array &$p, string $by): ?string {
+    if ($p['status'] !== 'removed' || !is_array($p['replaced'] ?? null)) return 'that post was not replaced, so there is nothing to bring back';
+    $p['status'] = 'draft'; $p['approval'] = null; $p['restored'] = ['by' => $by, 'at' => pcNow()] + $p['replaced']; unset($p['replaced']);
+    pcLog($p, $by, 'Brought back after it was replaced (a draft again; approve it again if it should go out)');
+    return null;
+}
+
 /* ---- checks before Approve: every reason a post could not go out as shown ---- */
 function pcProblems(array $S, array $p): array {
     $c = $S['clients'][$p['client']] ?? null; $why = [];

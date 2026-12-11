@@ -250,3 +250,35 @@ time, or take the date off; put a photo from the chat on a post. Never: approve 
 own tap), publish, remove, change a pinned post's date or the dates of a client that is rolling forward or held (Surge), touch holds,
 roll forward, pins or the Meta/LinkedIn connections, act on a client the person can't see, a designed card's photo (Change photo is
 theirs), video. Those go to Matthew. History lines read "<name> (by J.A.R.V.I.S.)".
+
+**New posts, and a date that already has one (11 Dec 2026, Matthew: "when cammie talks to jarvis and she asks for a post to be made on x date
+and there's already a post there, ask her if she wants to replace the current post on that date, rather than having a double post for that
+date. If she says no then it will be a double post for that date but if she says yes it will replace the current post with the new one."):**
+
+- `jv.php posts act <id> create <YYYY-MM-DD> <HH:MM> [replace:<post>|keep-both] < post.json` makes a DRAFT as the writer (`create <file>
+  undated`, no date); post.json: fb, ig (li, li_comment where LinkedIn is set up), targets (default fb+ig), note, photos (files sent in that
+  chat). Same limits as the rest of act: never approves, never on a held (non-practice) or rolling-forward client's dates, never another company.
+- **Taken** = a post of the same client, not Removed, on the same Colorado date, sharing at least one place (the calendar holds any number of
+  posts a day, so it is decided per date + platform, not per slot; lib.php `pcSameDay`). `create` and `date` then change nothing, exit 4 and
+  print `dateTaken`: each post there (time, places, first words, status, approved and by whom, id) and `ask`, the question as J.A.R.V.I.S.
+  asks it: "There's already a post on Fri 18 Dec (11:00 am, "Want competitive games that count?"). Replace it with the new one, or keep
+  both?" (says "already APPROVED by ..." when it is; names each when there are several). A new post waiting on the answer is kept in
+  `<data>/jarvis-pending/<ticket>.json`; `create pending replace:<post>|keep-both` makes it.
+- **replace:<post>** (approvers only: Matthew, a client's approver such as Jen or Cammie; the editor and drafters are REFUSED and offered keep
+  both): the old post goes to Removed with `replaced` (what replaced it, who, when, its status before, who had approved it); its approval is
+  cleared, so it can never go out. An approved post is replaced only with that explicit word. Published, publishing and pinned posts can't be
+  replaced. **keep-both**: both stay (a double post, written in the history). Bring one back: `act <id> replaced` lists them, `act <id>
+  restore <post>` (approvers) or `PC_INSTANCE=<co> php runner.php replaced` / `restorepost <post>`: a draft again on its own date.
+- **Cammie and the Peak home levels:** a Peak home sign-in at level full (role client) or draft (drafter) is no longer ask mode: the chat row
+  carries acct `handoff`, and `act` checks the person's Posts level again each time in the Peak desk's own `peak-desk-data/accounts.json`
+  (exactly one account by that name with `posts:full` / `posts:draft`), Peak only. View stays ask. Peak's `holds` are real holds (no
+  practice) and roll forward is on until the interview is switched on, so until then her date changes still go to Matthew.
+- **Practice holds** (Peak after `peak-onboarding-on.sh`) are no hold on dates; a real hold still is.
+- The prompt (traverse/ops/jarvis-posts-prompt.md) makes J.A.R.V.I.S. ask that one question every time and wait; jarvis-learned-posts.md
+  has the lesson; Jen's working session uses the same act commands.
+- **The brand guide build never stacks:** the plan (onboard.php `pcObPlan`) skips days the calendar already has a post on (same places) and
+  moves that regular post to the next free day of her chosen days (her number a week kept; said in the plan's notes); series and event
+  posts keep their own dates (the notes name any day that gets a second post that way). `jv.php posts build create` refuses a regular slot
+  whose day got a post since Finish ("skip it and say so").
+- Tests: pc-test 517 (the date clash, replace, keep both, approved, restore, the editor, the handoff level read live), onboard-test (the plan
+  skips taken days).

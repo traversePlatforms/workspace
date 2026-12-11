@@ -128,6 +128,15 @@ if ($cmd === 'pin') {   /* 21 Nov, Matthew: "Keep the thanksgiving posts for tha
     if ($r < 0) { fwrite(STDERR, "no such post\n"); exit(1); }
     echo ($on === 'on' ? 'pinned: ' : 'unpinned: '), $pid, "\n"; exit(0);
 }
+/* ---- a post J.A.R.V.I.S. replaced on its date (2026-12-11, lib.php pcReplaceOut): `PC_INSTANCE=<co> php runner.php replaced` lists them,
+   `PC_INSTANCE=<co> php runner.php restorepost <post id>` brings one back as a draft on its own date ---- */
+if ($cmd === 'replaced') { foreach (pcState()['posts'] as $p) if ($p['status'] === 'removed' && is_array($p['replaced'] ?? null) && pcMine((string) $p['client'])) echo $p['id'], ' | ', $p['client'], ' | ', $p['at'] ? pcWall((int) $p['at']) : 'not scheduled', ' | was ', $p['replaced']['was'], ' | replaced ', pcWall((int) $p['replaced']['at'], 'j M g:i a'), ' by ', $p['replaced']['by'], ' with ', $p['replaced']['with'], ' | ', mb_substr(str_replace("\n", ' ', (string) $p['fb']), 0, 50), "\n"; exit(0); }
+if ($cmd === 'restorepost') {
+    $pid = (string) ($args[1] ?? '');
+    $r = pcMutate(function (array &$S) use ($pid) { $p = $S['posts'][$pid] ?? null; if (!$p || !pcMine((string) $p['client'])) return 'no such post'; if (($e = pcReplaceBack($p, 'server (restorepost)')) !== null) return $e; $S['posts'][$pid] = $p; return null; });
+    if ($r !== null) { fwrite(STDERR, $r . "\n"); exit(1); }
+    echo "brought back as a draft: $pid\n"; exit(0);
+}
 /* ---- the brand guide interview (2026-12-11, onboard.php; Matthew: "build it but keep it HIDDEN from Cammie for now"). Switched on only on
    his go, by tools/peak-onboarding-on.sh, which runs these in order:
      php runner.php clearposts <client> --backup <file.json> [--keep-by "Name"] [--go]   every post of that client (but ones the named person
