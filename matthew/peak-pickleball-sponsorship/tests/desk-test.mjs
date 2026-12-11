@@ -7033,6 +7033,29 @@ try {
         const VL = await DM('dsversions', null, false); const VV = await (async () => { const r = await fetch(`${API}?action=dsversions&id=${V1.design.id}`, { headers: { Cookie: DM.cookie() } }); return r.json(); })();
         ok(V2.design.nver === 2 && V3.design.nver === 2 && VV.ok && VV.versions.length === 2 && VV.versions[1].note === 'make it mixed' && /Mixed/.test(VV.versions[1].html) && /Doubles/.test(VV.versions[0].html), 'each change is a new version with what was asked; saving the same design again adds none; Versions lists them all');
         { const CMv = client(); await CMv('signin', { code: addAccount('Version Stranger', 'seller') }); const r = await fetch(`${API}?action=dsversions&id=${V1.design.id}`, { headers: { Cookie: CMv.cookie() } }); ok(r.status === 403 || r.status === 404, 'nobody else can read a design’s versions'); }
+        /* ---- 11 Dec (Matthew's "Valentine's Day" became a Christmas tournament flyer when he asked the chat for another image: "Should we add an
+           option that save new image? and then ask if it wants to save the one thats open and then to what folder"): the scope check, the chat's
+           scope, Save as new ---- */
+        { const SC = (m, o, n) => JSON.parse(execFileSync('php', ['-r', 'require getenv("L"); echo json_encode(dslScope(getenv("M"), json_decode(getenv("O"), true), json_decode(getenv("N"), true)));'], { encoding: 'utf8', env: { ...process.env, L: join(ROOT, 'app/api/design-lib.php'), M: m, O: JSON.stringify(o), N: JSON.stringify(n) } }));
+          const VAL = { id: 'aaaaaaaaaaaaaaaa', tpl: 'free', html: '<div class="bg"></div><h1 class="hd" data-edit="Headline">Valentine’s Day</h1><p class="sub" data-edit="Line">Bring your sweetheart to Peak: couples round robin, roses and chocolate</p>' };
+          const XMAS = { html: '<div class="snow"></div><h1 class="title">Christmas Cup</h1><p class="when">Holiday tournament December 20, brackets and prizes</p>' }, BIG = { html: VAL.html.replace('class="hd"', 'class="hd big"') };
+          const R = [SC('Alright cool, can you create something for this upcoming christman tournament we have planned', VAL, XMAS), SC('show me the christmas one', VAL, XMAS), SC('make the headline bigger', VAL, BIG),
+            SC('make the headline bigger', { ...VAL, id: '' }, XMAS), SC('redo the layout', VAL, { html: '<section class="x"><h2 class="y">Valentine’s Day</h2><p class="z">Bring your sweetheart to Peak: couples round robin, roses and chocolate</p></section>' }),
+            SC('make it pop', { id: VAL.id, tpl: 'event', txt: { kicker: 'Friday night', head: 'Glow Ball Doubles', sub: 'Neon paddles' } }, { html: '<h1 class="h">Glow Ball Doubles</h1><p class="s">Neon paddles Friday night</p>' }),
+            SC('a new flyer for league night please', VAL, BIG), SC('hi', VAL, null), SC('change the date to the 14th', VAL, { html: VAL.html.replace('chocolate', 'chocolate, February 14th') })];
+          ok(R.map((r) => r.kind).join() === 'new,new,edit,edit,unsure,unsure,new,none,edit', '11 Dec: the scope check: Matthew’s ask word for word and a design with none of the old words are new; a bigger headline or a date is an edit; a design never saved is always an edit; a layout swap (or a quick start redrawn) with the same words is unsure (the page asks); an ask for a new flyer is new (' + R.map((r) => r.kind).join() + ')');
+          const VS = await DM('dssave', { design: { tpl: 'free', size: 'ig-portrait', name: 'Valentine’s Day', folder: F1.folder.id, html: VAL.html, css: 'h1{color:#fff}', photos: [], note: 'valentine' }, thumb: '' });
+          const CN = await DM('dschat', { message: 'Can you create something for the Christmas tournament', design: { ...VS.design } }), CE = await DM('dschat', { message: 'make the headline bigger', design: { ...V1.design } }), CU = await DM('dschat', { message: 'make the headline bigger', design: { ...VS.design, id: null } });
+          ok(CN.ok && CN.design && CN.scope.kind === 'new' && CE.ok && CE.scope.kind === 'edit' && CU.scope.kind === 'edit', 'the chat says which: a different design for the open Valentine’s Day is new; the same design back is an edit; an unsaved one is an edit');
+          ok((await DM('dslib')).designs.find((d) => d.id === VS.design.id).nver === 1, 'the chat itself changes nothing (the page saves, after the choice)');
+          const FN = await DM('dsfolder', { op: 'new', name: 'Christmas' });
+          const SN = await DM('dssave', { design: { ...VS.design, name: 'Galentine’s Day', folder: FN.folder.id, html: VS.design.html.replace('Valentine', 'Galentine'), asNew: true, note: 'Saved as new from “Valentine’s Day”' }, thumb: '' });
+          const LS = await DM('dslib'), VO = LS.designs.find((d) => d.id === VS.design.id), VN = LS.designs.find((d) => d.id === SN.design.id);
+          const vOf = async (id) => (await (await fetch(`${API}?action=dsversions&id=${id}`, { headers: { Cookie: DM.cookie() } })).json()).versions;
+          const VVO = await vOf(VS.design.id), VVN = await vOf(SN.design.id);
+          ok(SN.ok && SN.design.id !== VS.design.id && SN.design.from === VS.design.id && SN.design.folder === FN.folder.id && SN.design.nver === 1 && SN.design.name === 'Galentine’s Day', 'Save as new: a new design (new id, “from” the one it came from) in the folder asked, its own version 1');
+          ok(VO && VO.nver === 1 && /Valentine/.test(VO.html) && !/Galentine/.test(VO.html) && VO.folder === F1.folder.id && VO.name === 'Valentine’s Day' && VN && VVO.length === 1 && VVN.length === 1 && /Galentine/.test(VVN[0].html) && /Saved as new/.test(VVN[0].note), 'the original is left exactly as it was (words, folder, name, one version); each has its own Versions');
+          await DM('dsdel', { id: VS.design.id }); await DM('dsdel', { id: SN.design.id }); }
         /* the render queue, drawn by the real renderer (tools/design-render.mjs serve) over a stand-in for the SSH session: a sandbox laid out like the server */
         const RS = mkdtempSync(join(tmpdir(), 'dsrender-')), RSITE = join(RS, 'www', 'traverseplatforms.com'); mkdirSync(join(RSITE, 'public_html'), { recursive: true });
         symlinkSync(LD, join(RSITE, 'peak-desk-data')); symlinkSync(WEB, join(RSITE, 'public_html', 'peak-desk-28d38d')); symlinkSync(DSD, join(RSITE, 'peak-design-drive'));
@@ -7230,6 +7253,92 @@ try {
     await send('Page.navigate', { url: ORIGIN + '/contracts/' }); await waitFor(`!!document.querySelector('h2')`, 'back on Contracts');
     await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
   } catch (e) { failN++; console.log('  FAIL Contracts on the screen threw: ' + e.stack); }
+  /* ---- 11 Dec on the screen: the Design studio's new-or-replace choice, Save as new, "Save this one first?", Versions beside the name ---- */
+  console.log('Design studio: Save as new and the choice, on the screen');
+  try {
+    const DS = globalThis.__DS; if (!DS) throw new Error('the studio checks did not run');
+    const SHOTS = process.env.DS_SHOTS || ''; const shotTo = async (n) => { if (SHOTS) writeFileSync(join(SHOTS, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); };
+    const cur = (k) => js(`window.__ds.cur().${k}`), apiP = (a, b) => js(`fetch('/api/desk.php?action=${a}',{method:'POST',credentials:'same-origin',headers:{'X-Desk':'1','Content-Type':'application/json'},body:${JSON.stringify(JSON.stringify(b))}}).then(r=>r.json())`);
+    const lib = () => js(`fetch('/api/desk.php?action=dslib',{credentials:'same-origin'}).then(r=>r.json())`);
+    const askIt = (m) => js(`(()=>{document.getElementById('askin').value=${JSON.stringify(m)};document.getElementById('ask').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    const openCard = async (id) => { await js(`document.getElementById('t-lib').click()`); await waitFor(`!!document.querySelector('.dc[data-id="${id}"]')`, 'the card'); await js(`[...document.querySelectorAll('.dc[data-id="${id}"] .ft button')].find(b=>b.textContent==='Open').click()`); await sleep(300); };
+    await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'signed out, home');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${DS.code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&document.querySelectorAll('.tile').length>0`, 'Matthew’s home');
+    const FT = await apiP('dsfolder', { op: 'new', name: 'Test samples' });
+    const VH = '<div class="bg"></div><h1 class="hd" data-edit="Headline">Valentine’s Day</h1><p class="sub" data-edit="Line">Bring your sweetheart to Peak: couples round robin, roses and chocolate</p>';
+    const VC = '.bg{position:absolute;inset:0;background:#1F3D67}h1{position:absolute;top:220px;left:80px;margin:0;color:#fff;font:400 150px "Great Vibes"}p{position:absolute;top:480px;left:80px;right:80px;margin:0;color:#23C5E2;font:600 44px Inter}';
+    const VID = (await apiP('dssave', { design: { tpl: 'free', size: 'ig-portrait', name: 'Valentine’s Day', folder: FT.folder.id, html: VH, css: VC, photos: [], note: 'valentine' }, thumb: '' })).design.id;
+    await send('Page.navigate', { url: ORIGIN + '/design/#lib' }); await waitFor(`!!window.__ds&&!!window.__ds.D()`, 'the studio');
+    await openCard(VID);
+    ok(await jsUntil(`window.__ds.cur().id==='${VID}'&&!document.getElementById('hvers').hidden&&/Versions \\(1\\)/.test(document.getElementById('hvers').textContent)&&!document.getElementById('hsaveas').hidden&&!!document.getElementById('hvers').closest('.stagehd')`), '11 Dec: an open design shows Versions (1) and Save as new beside its name');
+    await askIt('Can you create something for the Christmas tournament');
+    await waitFor(`document.getElementById('dlg').open&&!!document.getElementById('chnew')`, 'the choice');
+    ok(await js(`(()=>{const d=document.getElementById('dlg'),f=document.getElementById('fpick');return /Make it a new design\\?/.test(d.textContent)&&f.value==='${FT.folder.id}'&&[...f.options].some(o=>o.value==='__new')&&!!document.getElementById('chreplace')&&document.activeElement===document.getElementById('chnew')&&window.__ds.cur().html.indexOf('Valentine')>=0&&!!d.querySelector('.choice iframe')})()`), 'a different design: the choice opens before anything changes (a preview; Make it a new design, the default, in the open design’s folder, or New folder…; Replace this design)');
+    await sleep(600); await shotTo('studio-choice-desktop.png');
+    await js(`document.getElementById('chnew').click()`);
+    await waitFor(`window.__ds.cur().id&&window.__ds.cur().id!=='${VID}'&&!window.__ds.dirty()`, 'the new design saved');
+    const NID = await cur('id'); let L = await lib(), V = L.designs.find((d) => d.id === VID), N = L.designs.find((d) => d.id === NID);
+    ok(V.nver === 1 && /Valentine/.test(V.html) && V.folder === FT.folder.id && N && N.folder === FT.folder.id && /Glow Ball/.test(N.html) && N.nver === 1 && /Valentine’s Day” is unchanged/.test(await js(`[...document.querySelectorAll('.m.sys')].pop().textContent`)), 'Make it a new design: a new design in that folder (its own version 1); Valentine’s Day exactly as it was');
+    { const nSys = await js(`document.querySelectorAll('.m.sys').length`); await askIt('make the headline bigger');
+      await waitFor(`document.querySelectorAll('.m.sys').length>${nSys}&&!document.querySelector('.m.typing')&&!window.__ds.dirty()`, 'the edit saved');
+      ok(!(await js(`document.getElementById('dlg').open`)) && (await cur('id')) === NID && /Saved to your library/.test(await js(`[...document.querySelectorAll('.m.sys')].pop().textContent`)), 'a small edit goes straight onto the open design (no question), as before'); }
+    await openCard(VID); await askIt('a different flyer please'); await waitFor(`document.getElementById('dlg').open&&!!document.getElementById('chreplace')`, 'the choice again');
+    await js(`document.getElementById('chreplace').click()`); await waitFor(`window.__ds.cur().id==='${VID}'&&window.__ds.cur().nver===2&&!window.__ds.dirty()`, 'replaced');
+    { const vv = (await js(`fetch('/api/desk.php?action=dsversions&id=${VID}',{credentials:'same-origin'}).then(r=>r.json())`)).versions;
+      ok(vv.length === 2 && /Valentine/.test(vv[0].html) && /Glow Ball/.test(vv[1].html) && await js(`(()=>{const m=[...document.querySelectorAll('.m.sys')].pop();return /kept in Versions/.test(m.textContent)&&[...m.querySelectorAll('button')].some(b=>b.textContent==='Open Versions')})()`), 'Replace this design: the old behaviour, the old one kept as version 1 (and the chat offers Open Versions)'); }
+    await js(`document.getElementById('hvers').click()`); await waitFor(`document.querySelectorAll('.vlist li').length===2`, 'versions');
+    await js(`[...document.querySelectorAll('.vlist li')].pop().querySelector('button').click()`); await sleep(300);
+    ok(await js(`window.__ds.dirty()&&window.__ds.cur().html.indexOf('Valentine')>=0&&window.__ds.cur().name==='Valentine’s Day'`), 'Versions › Use this one brings version 1 back (not saved yet)');
+    await js(`document.getElementById('t-lib').click()`); await sleep(200); await js(`document.getElementById('newd').click()`); await waitFor(`document.getElementById('dlg').open&&!!document.getElementById('lvsave')`, 'Save this one first?');
+    ok(await js(`/Save this one first\\?/.test(document.getElementById('dlgh').textContent)&&!!document.getElementById('lvdrop')&&!!document.getElementById('lvcancel')`), 'a new design with unsaved changes open: “Save this one first?” (Save / Don’t save / Cancel)');
+    await shotTo('studio-save-first-desktop.png');
+    await js(`document.getElementById('lvcancel').click()`); await sleep(200);
+    ok(await js(`!document.getElementById('dlg').open&&window.__ds.dirty()&&window.__ds.cur().id==='${VID}'`), 'Cancel: still on it, changes still there');
+    await js(`document.getElementById('newd').click()`); await waitFor(`!!document.getElementById('lvsave')`, 'asked again'); await js(`document.getElementById('lvsave').click()`);
+    await waitFor(`!window.__ds.cur().id&&!window.__ds.dirty()`, 'saved, then a new design');
+    L = await lib(); ok(/Valentine/.test(L.designs.find((d) => d.id === VID).html) && L.designs.find((d) => d.id === VID).nver === 3, 'Save: Valentine’s Day saved first (version 3, the words back), then a new blank design');
+    await openCard(NID); await js(`(()=>{const i=document.getElementById('wf-0');i.value='Changed but not kept';i.dispatchEvent(new Event('input'));return 1})()`); await sleep(300);
+    await openCard(VID); await waitFor(`!!document.getElementById('lvdrop')`, 'asked'); await js(`document.getElementById('lvdrop').click()`); await waitFor(`window.__ds.cur().id==='${VID}'`, 'opened');
+    L = await lib(); ok(!/Changed but not kept/.test(L.designs.find((d) => d.id === NID).html) && L.designs.find((d) => d.id === NID).nver === 1, 'Don’t save: the other design opens and the changes are dropped');
+    await js(`document.getElementById('hsaveas').click()`); await waitFor(`document.getElementById('dlg').open&&!!document.getElementById('sago')`, 'Save as new');
+    ok(await js(`document.getElementById('saname').value==='Valentine’s Day copy'&&document.getElementById('fpick').value==='${FT.folder.id}'&&/stays as it is/.test(document.getElementById('dlgb').textContent)`), 'Save as new: a name, the folder (the open design’s by default) and what happens to the original');
+    await js(`(()=>{const f=document.getElementById('fpick');f.value='__new';f.dispatchEvent(new Event('change'));document.getElementById('fpnew').value='Copies';return 1})()`); await sleep(150);
+    await shotTo('studio-save-as-new-desktop.png');
+    await js(`document.getElementById('sago').click()`); await waitFor(`window.__ds.cur().id&&window.__ds.cur().id!=='${VID}'&&!document.getElementById('dlg').open`, 'saved as new');
+    { const CID = await cur('id'); L = await lib(); const C = L.designs.find((d) => d.id === CID), CF = L.folders.find((f) => f.name === 'Copies');
+      ok(C && CF && C.folder === CF.id && C.from === VID && C.name === 'Valentine’s Day copy' && C.nver === 1 && L.designs.find((d) => d.id === VID).nver === 3, 'Save as new into a New folder…: the folder made, the copy in it (its own version 1), the original unchanged'); }
+    /* a quick start on a saved design: Open as a new design (the default, in a folder) or Apply to this design (kept in Versions) */
+    { const CID = await cur('id'), CF = (await lib()).folders.find((f) => f.name === 'Copies').id;
+      await js(`document.querySelector('#tpls button[data-k="statement"]').click()`); await waitFor(`document.getElementById('dlg').open&&!!document.getElementById('qsnew')`, 'the quick start choice');
+      ok(await jsUntil(`document.getElementById('fpick').value==='${CF}'&&!!document.getElementById('qsapply')&&document.activeElement===document.getElementById('qsnew')&&window.__ds.cur().tpl==='free'`), '11 Dec: a quick start on a saved design asks first: Open as a new design (the default, its folder) or Apply to this design; nothing changed yet');
+      await shotTo('studio-quickstart-choice-desktop.png');
+      await js(`document.getElementById('qsnew').click()`); await waitFor(`window.__ds.cur().id&&window.__ds.cur().id!=='${CID}'&&!window.__ds.dirty()`, 'quick start saved as new');
+      const QID = await cur('id'); let LQ = await lib(), Q = LQ.designs.find((d) => d.id === QID), C0 = LQ.designs.find((d) => d.id === CID);
+      ok(Q && Q.tpl === 'statement' && Q.folder === CF && Q.nver === 1 && C0.tpl === 'free' && C0.nver === 1, 'Open as a new design: a new Statement design in that folder; the free design untouched');
+      await js(`document.querySelector('#tpls button[data-k="split"]').click()`); await waitFor(`!!document.getElementById('qsapply')`, 'asked again'); await js(`document.getElementById('qsapply').click()`);
+      await waitFor(`window.__ds.cur().tpl==='split'&&window.__ds.cur().nver===2&&!window.__ds.dirty()`, 'applied');
+      const vq = (await js(`fetch('/api/desk.php?action=dsversions&id=${QID}',{credentials:'same-origin'}).then(r=>r.json())`)).versions;
+      ok((await cur('id')) === QID && vq.length === 2 && vq[0].tpl === 'statement' && vq[1].tpl === 'split', 'Apply to this design: the same design, the old layout kept as version 1');
+      await js(`document.getElementById('hvers').click()`); await waitFor(`document.querySelectorAll('.vlist li').length===2`, 'versions'); await js(`[...document.querySelectorAll('.vlist li')].pop().querySelector('button').click()`); await sleep(200);
+      ok(await js(`window.__ds.cur().tpl==='statement'&&window.__ds.dirty()`), 'and Versions brings the Statement layout back');
+      await js(`document.querySelector('#tpls button[data-k="event"]').click()`); await waitFor(`!!document.getElementById('lvdrop')`, 'Save first?');
+      ok(true, 'a quick start with unsaved changes open: “Save this one first?” comes first');
+      await js(`document.getElementById('lvdrop').click()`); await waitFor(`!!document.getElementById('qsnew')`, 'then the quick start choice'); await js(`document.getElementById('dlg').close()`); await sleep(100); }
+    /* on a phone */
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await send('Page.navigate', { url: ORIGIN + '/design/#lib' }); await waitFor(`!!window.__ds&&!!window.__ds.D()`, 'the studio, phone');
+    await openCard(VID); await js(`document.getElementById('hsaveas').scrollIntoView();document.getElementById('hsaveas').click()`); await waitFor(`!!document.getElementById('sago')`, 'Save as new, phone');
+    const fitsP = `(()=>{const r=document.getElementById('dlg').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&document.documentElement.scrollWidth<=innerWidth+1})()`;
+    ok(await js(fitsP), 'on a phone: Save as new fits'); await sleep(300); await shotTo('studio-save-as-new-phone.png'); await js(`document.getElementById('dlg').close()`); await sleep(100);
+    await askIt('Can you create something for the Christmas tournament'); await waitFor(`!!document.getElementById('chnew')&&document.getElementById('dlg').open`, 'the choice, phone');
+    ok(await js(fitsP), 'on a phone: the choice fits'); await sleep(600); await shotTo('studio-choice-phone.png');
+    await js(`document.getElementById('dlg').close()`); await sleep(200);
+    ok(await js(`(()=>{const m=[...document.querySelectorAll('.m.sys')].pop();return /Nothing changed/.test(m.textContent)&&[...m.querySelectorAll('button')].some(b=>b.textContent==='Choose again')&&window.__ds.cur().id==='${VID}'&&window.__ds.cur().html.indexOf('Valentine')>=0})()`), 'closed without choosing: nothing changes, and Choose again brings the choice back');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+    await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+  } catch (e) { failN++; console.log('  FAIL the studio choice on the screen threw: ' + e.stack); }
   /* ---- 7 Dec 2026 on the screen: Leads your own (Matthew's Mine / Everyone), the Inbox like Gmail, See through their eyes, and a card
      opened never moves a follow-up ---- */
   console.log('7 Dec on the screen');

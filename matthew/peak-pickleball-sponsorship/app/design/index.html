@@ -75,6 +75,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .btn svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .stagehd{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}
 .stagehd h1{font:800 20px/1.2 var(--disp);margin:0;flex:1;min-width:180px}
+.hdacts{display:flex;gap:6px;flex-wrap:wrap}.hdacts .btn{min-height:40px;padding:0 12px;font-size:13.5px}
+.choice{display:flex;gap:12px;align-items:flex-start;margin:0 0 6px}.choice .fr{flex:none;box-shadow:0 4px 14px #0006}
+.choice p{margin:0}
 .sizes{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
 .sizes button{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:6px 10px;cursor:pointer;font-size:13px;line-height:1.2;text-align:left;min-height:44px}
 .sizes button small{display:block;color:var(--soft);font-size:11.5px}
@@ -223,7 +226,8 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
           <form class="ask" id="ask"><input id="askin" autocomplete="off" placeholder="e.g. a square post for Friday’s glow night, use a glow photo" aria-label="Message J.A.R.V.I.S."><button class="btn go" type="submit">Send</button></form>
         </aside>
         <div class="stagebox">
-          <div class="stagehd"><h1 id="dname">New design</h1><span class="soft" id="dsrc" style="color:var(--soft);font-size:13px"></span></div>
+          <div class="stagehd"><h1 id="dname">New design</h1><span class="soft" id="dsrc" style="color:var(--soft);font-size:13px"></span>
+            <span class="hdacts"><button class="btn ghost" type="button" id="hvers" hidden><svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5M12 8v5l3 2"/></svg><span id="hversn">Versions</span></button><button class="btn ghost" type="button" id="hsaveas" hidden><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Save as new</button></span></div>
           <div class="sizes" id="sizes" role="group" aria-label="Size"></div>
           <div class="row2" id="customrow" hidden style="max-width:420px;margin:0 0 10px"><div><label class="f" for="cw">Width (px)</label><input class="in" id="cw" type="number" min="200" max="6000" value="1500"></div><div><label class="f" for="ch">Height (px)</label><input class="in" id="ch" type="number" min="200" max="6000" value="1000"></div></div>
           <div class="stage" id="stage"><span class="hint" id="phint" hidden></span><span class="dims" id="dims"></span><div class="art" id="art"></div></div>
@@ -258,6 +262,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
             <div class="acts">
               <div class="row2"><select class="in" id="xfmt" aria-label="File type"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WEBP</option><option value="pdf">PDF</option><option value="svg">SVG</option></select><button class="btn go" type="button" id="xbtn"><svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Download</button></div>
               <button class="btn" type="button" id="save"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Save to library</button>
+              <button class="btn" type="button" id="saveas" hidden><svg viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>Save as new (keeps this one)</button>
               <button class="btn" type="button" id="toposts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Send to Posts (as a draft)</button>
               <button class="btn ghost" type="button" id="vers" hidden><svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>Versions</button>
               <div class="rule" id="rstate"></div>
@@ -285,7 +290,8 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       <div class="about">
         <div class="card"><h3>How to use it</h3><ol>
           <li>Tell J.A.R.V.I.S. what you need, any kind of piece: “a Christmas card for December 25th”, “a letter flyer for league night”, “a tabloid poster for the open house”, “a business card for Tyler”. He designs it from scratch in Peak’s colors, fonts and logos.</li>
-          <li>Ask for changes the same way (“bigger headline”, “make it a Story”, “use a glow night photo”), or change any word in the fields under the picture. Every change is kept as a version (Versions).</li>
+          <li>Ask for changes the same way (“bigger headline”, “make it a Story”, “use a glow night photo”), or change any word in the fields under the picture. Every change is kept as a version (Versions, at the top of the design).</li>
+          <li>Ask for something different while a saved design is open (“a new flyer for the tournament”) and J.A.R.V.I.S. asks first: <b>Make it a new design</b> (the open one stays as it is; pick the folder) or <b>Replace this design</b> (the old one stays in Versions). Small changes go straight onto the open design. <b>Save as new</b> makes a copy of the open design in any folder.</li>
           <li>Add photos: Upload, From Peak Drive, or ask J.A.R.V.I.S. for one by name. If there are any photos, tick “Real photo, OK to use”.</li>
           <li>Download it (social sizes as PNG; print sizes as a print-ready PDF with bleed, or a 300 dpi PNG), Save to library, or Send to Posts as a draft.</li>
           <li>The five layouts under Quick starts still work as before, made in your browser.</li></ol></div>
@@ -532,7 +538,9 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     var pl = photoLabel(cur), th = $('pth'); th.innerHTML = cur.photo ? '<img alt="" src="' + esc(photoUrl(cur.photo, cur.photo.kind === 'upload' ? true : false)) + '">' : '';
     $('psrc').innerHTML = '<b>' + esc(pl[0]) + '</b>' + esc(pl[1]);
     $('nophoto').hidden = free || !cur.photo; $('pone').hidden = free; $('plist').hidden = !free; $('themerow').hidden = free; $('wfree').hidden = !free; $('wtpl').hidden = free;
-    $('up').lastChild.textContent = free ? 'Add a photo' : 'Upload'; $('vers').hidden = !(free && cur.id);
+    $('up').lastChild.textContent = free ? 'Add a photo' : 'Upload'; $('vers').hidden = !cur.id;
+    /* 11 Dec: Versions and Save as new sit beside the design's name, so going back (or keeping a copy) is easy to find */
+    $('hvers').hidden = !cur.id; $('hversn').textContent = 'Versions' + (cur.nver ? ' (' + cur.nver + ')' : ''); $('hsaveas').hidden = !cur.id; $('saveas').hidden = !cur.id;
     if (free) { drawPhotoList(); drawFields(); }
     var fm = $('xfmt'), want = free ? (C.print ? [['pdf', 'PDF, print-ready (bleed)'], ['png300', 'PNG, 300 dpi']] : [['png', 'PNG']]) : [['png', 'PNG'], ['jpg', 'JPG'], ['webp', 'WEBP'], ['pdf', 'PDF'], ['svg', 'SVG']];
     if (fm.getAttribute('data-k') !== want.map(function (x) { return x[0]; }).join()) { fm.textContent = ''; want.forEach(function (x) { fm.appendChild(new Option(x[1], x[0])); }); fm.setAttribute('data-k', want.map(function (x) { return x[0]; }).join()); }
@@ -590,10 +598,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   function buildCreate() {
     var sz = $('sizes'); Object.keys(SIZES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.appendChild(document.createTextNode(SIZES[k].n)); b.appendChild(el('small', null, SIZES[k].d)); b.addEventListener('click', function () { if (cur.size === k) return; var was = cur.size; cur.size = k; changed(); if (isFree(cur) && D.chat) offerRecompose(k, was); }); sz.appendChild(b); });
     var tp = $('tpls'), sample = { txt: { kicker: 'Peak', head: 'Headline', sub: 'A line under it', details: 'Details' }, photo: null, theme: 'navy' };
-    TPLS.forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', x[0]); b.setAttribute('aria-label', x[1] + ' layout'); var sk = x[0] === 'flyer' ? { w: 850, h: 1100 } : x[0] === 'slide' ? { w: 1920, h: 1080 } : { w: 1080, h: 1080 }; b.innerHTML = render({ tpl: x[0], txt: sample.txt, photo: null, theme: 'navy' }, sk); b.appendChild(el('span', null, x[1])); b.addEventListener('click', function () {
-      if (isFree(cur) && !confirm('Switch to the ' + x[1] + ' quick start? J.A.R.V.I.S.’s design stays in its saved versions' + (cur.id ? '' : ' only if you save it first') + '.')) return;
-      if (isFree(cur)) { cur.photo = (cur.photos || [])[0] || null; cur.txt = { kicker: '', head: cur.name || 'Your headline here', sub: '', details: '' }; }
-      cur.tpl = x[0]; if (/^(poster|postcard|bizcard)$/.test(cur.size)) cur.size = 'letter'; if (x[0] === 'flyer' && !SIZES[cur.size].print) cur.size = 'letter'; if (x[0] === 'slide') cur.size = 'slide'; changed(); }); tp.appendChild(b); });
+    TPLS.forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', x[0]); b.setAttribute('aria-label', x[1] + ' layout'); var sk = x[0] === 'flyer' ? { w: 850, h: 1100 } : x[0] === 'slide' ? { w: 1920, h: 1080 } : { w: 1080, h: 1080 }; b.innerHTML = render({ tpl: x[0], txt: sample.txt, photo: null, theme: 'navy' }, sk); b.appendChild(el('span', null, x[1])); b.addEventListener('click', function () { quickStart(x[0], x[1]); }); tp.appendChild(b); });
     var th = $('themes'); Object.keys(THEMES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.innerHTML = '<i style="background:' + THEMES[k].bg + '"></i>'; b.appendChild(document.createTextNode(THEMES[k].n)); b.addEventListener('click', function () { cur.theme = k; changed(); }); th.appendChild(b); });
     ['kicker', 'head', 'sub', 'details'].forEach(function (k) { $('w-' + k).addEventListener('input', function (e) { cur.txt[k] = e.target.value; changed(); }); });
     ['cw', 'ch'].forEach(function (k) { $(k).addEventListener('input', function (e) { cur[k] = Math.max(200, Math.min(6000, +e.target.value || 0)) || cur[k]; changed(); }); });
@@ -604,7 +609,8 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     $('nophoto').addEventListener('click', function () { cur.photo = null; cur.real = false; changed(); });
     $('xbtn').addEventListener('click', function () { if (isFree(cur)) freeExport(cur, $('xfmt').value); else doExport(cur, cur.size, $('xfmt').value); });
     $('guides').addEventListener('change', drawStage);
-    $('vers').addEventListener('click', versionsDialog);
+    $('vers').addEventListener('click', versionsDialog); $('hvers').addEventListener('click', versionsDialog);
+    $('saveas').addEventListener('click', saveAsDialog); $('hsaveas').addEventListener('click', saveAsDialog);
     $('save').addEventListener('click', saveDialog);
     $('toposts').addEventListener('click', postsDialog);
     $('ask').addEventListener('submit', function (e) { e.preventDefault(); var v = $('askin').value.trim(); if (!v) return; $('askin').value = ''; ask(v); });
@@ -655,16 +661,122 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       if (j.spent) { D.spent = j.spent; paintSpent(); }
       var g = j.design;
       if (g && g.html) {
-        var was = photoKey(cur), fresh = !isFree(cur);
-        cur.tpl = 'free'; cur.size = g.size; cur.html = g.html; cur.css = g.css; cur.photos = g.photos || []; cur.photo = null;
-        if (g.name && (!cur.id || cur.name === 'New design' || fresh)) cur.name = g.name;
-        if (photoKey(cur) !== was) cur.real = false;
-        dirty = true; showTab('create');
-        /* every J.A.R.V.I.S. change is kept: saved as a version of this design */
-        saveNow(null, null, text).then(function () { say('sys', 'Saved to your library (version ' + (cur.nver || 1) + ').' + ((cur.photos || []).length && !cur.real ? ' Tick “Real photo, OK to use” once you’ve checked the photos.' : '')); })
-          .catch(function (e) { say('sys', 'Not saved yet: ' + (e.message || 'try Save to library.')); });
+        /* 11 Dec: a different design never silently replaces a saved one (the server's scope: edit, new or unsure); small edits apply as before */
+        var sc = j.scope || { kind: 'edit' };
+        if (cur.id && (sc.kind === 'new' || sc.kind === 'unsure')) choiceDialog(g, text, sc); else applyDesign(g, text, 'edit');
       }
     }).catch(function () { clearInterval(tick); t.remove(); say('sys', 'No connection. Try again.'); }).then(function () { thinking = false; });
+  }
+  /* J.A.R.V.I.S.'s design onto the open one (an edit, or Replace this design): saved as its newest version, the old ones kept in Versions */
+  function applyDesign(g, text, mode) {
+    var was = photoKey(cur), fresh = !isFree(cur), oldName = cur.name;
+    cur.tpl = 'free'; cur.size = g.size; cur.html = g.html; cur.css = g.css; cur.photos = g.photos || []; cur.photo = null;
+    if (g.name && (!cur.id || cur.name === 'New design' || fresh)) cur.name = g.name;
+    if (photoKey(cur) !== was) cur.real = false;
+    dirty = true; showTab('create');
+    /* every J.A.R.V.I.S. change is kept: saved as a version of this design */
+    return saveNow(null, null, text).then(function () {
+      var m = say('sys', (mode === 'replace' ? 'Replaced “' + oldName + '”: the old one is kept in Versions. ' : '') + 'Saved to your library (version ' + (cur.nver || 1) + ').' + ((cur.photos || []).length && !cur.real ? ' Tick “Real photo, OK to use” once you’ve checked the photos.' : ''));
+      if (mode === 'replace') { var b = el('button', 'btn go2', 'Open Versions'); b.type = 'button'; b.addEventListener('click', versionsDialog); m.appendChild(el('br')); m.appendChild(b); }
+    }).catch(function (e) { say('sys', 'Not saved yet: ' + (e.message || 'try Save to library.')); });
+  }
+  /* a quick start on a design: the words and photo carried over into that layout (sizes it can't draw become letter or slide) */
+  function asQuickStart(d, k) {
+    if (isFree(d)) { d.photo = (d.photos || [])[0] || null; d.txt = { kicker: '', head: d.name || 'Your headline here', sub: '', details: '' }; d.html = ''; d.css = ''; d.photos = []; }
+    d.tpl = k; d.theme = d.theme || 'navy'; d.txt = d.txt || { kicker: '', head: 'Your headline here', sub: '', details: '' };
+    if (/^(poster|postcard|bizcard)$/.test(d.size)) d.size = 'letter'; if (k === 'flyer' && !SIZES[d.size].print) d.size = 'letter'; if (k === 'slide') d.size = 'slide';
+    return d;
+  }
+  /* 11 Dec: a quick start never silently replaces a saved design: Open as a new design (the default, asks the folder) or Apply to this
+     design (the old one kept in Versions); unsaved changes get "Save this one first?" before either. A design never saved and untouched just
+     changes layout, as before. */
+  function quickStart(k, label) {
+    if (cur.tpl === k && !isFree(cur)) return;
+    if (!cur.id && !dirty) { asQuickStart(cur, k); changed(); return; }
+    leaveThen(function () {
+      if (!cur.id) { asQuickStart(cur, k); changed(); return; }
+      var box = el('div'), nm0 = cur.name, nm = el('input', 'in'); nm.id = 'qsname'; nm.value = nm0 + ' (' + label + ')';
+      box.appendChild(frag('<p style="margin:0">Open the ' + esc(label) + ' quick start as a new design, or apply it to “' + esc(nm0) + '”?</p><p class="rule">A new design leaves “' + esc(nm0) + '” as it is, with its words and photo carried over. Applying it keeps the old one in Versions, so you can go back.</p>'));
+      box.appendChild(el('label', 'f', 'Name of the new design')); box.appendChild(nm);
+      var fp = folderPicker(cur.owner === D.me ? cur.folder : ''); box.appendChild(fp.node);
+      dialog(label + ' quick start', box, [
+        { t: 'Apply to this design', cls: 'ghost', id: 'qsapply', fn: function () { asQuickStart(cur, k); dirty = true; saveNow(null, null, 'Quick start: ' + label).then(function () { var m = say('sys', 'Applied the ' + label + ' quick start to “' + cur.name + '”. The old one is kept in Versions (version ' + ((cur.nver || 2) - 1) + ').'), b = el('button', 'btn go2', 'Open Versions'); b.type = 'button'; b.addEventListener('click', versionsDialog); m.appendChild(el('br')); m.appendChild(b); }).catch(function (e) { say('sys', 'Not saved yet: ' + (e.message || 'try Save to library.')); }); } },
+        { t: 'Open as a new design', cls: 'go', id: 'qsnew', fn: function (kb) { kb.disabled = true; return fp.get().then(function (f) {
+          var d = asQuickStart(clone(cur), k); d.id = null; d.owner = D.me; d.folder = f; d.name = nm.value.trim() || label; delete d.nver; delete d.from; d.posts = [];
+          $('dlg').close(); cur = d; dirty = true; hist = [];
+          return saveNow(null, null, 'Quick start: ' + label).then(function () { say('sys', 'Opened the ' + label + ' quick start as a new design, “' + cur.name + '”' + (f ? ' in ' + folderName(f) : '') + '. “' + nm0 + '” is unchanged.'); });
+        }).catch(function (e) { kb.disabled = false; toast(e.message); }); } }]);
+      setTimeout(function () { if ($('qsnew')) $('qsnew').focus(); }, 30);
+    });
+  }
+  /* "Make it a new design": the open one is saved first if it has changes, then left as it is; J.A.R.V.I.S.'s design becomes a new one */
+  function makeNew(g, text, name, fold) {
+    var wasKey = photoKey(cur), wasReal = !!cur.real;
+    return (dirty ? saveNow(null, null) : Promise.resolve()).then(function () {
+      var oldName = cur.name;
+      cur = { id: null, owner: D.me, folder: fold, name: name, tpl: 'free', size: g.size, theme: 'navy', cw: cur.cw || 1500, ch: cur.ch || 1000, txt: { kicker: '', head: '', sub: '', details: '' }, html: g.html, css: g.css, photos: g.photos || [], photo: null, real: false };
+      if (wasReal && photoKey(cur) === wasKey) cur.real = true;
+      dirty = true; showTab('create');
+      return saveNow(null, null, text).then(function () { say('sys', 'Made a new design, “' + cur.name + '”' + (fold ? ' in ' + folderName(fold) : '') + ' (version 1). “' + oldName + '” is unchanged.' + ((cur.photos || []).length && !cur.real ? ' Tick “Real photo, OK to use” once you’ve checked the photos.' : '')); });
+    }).catch(function (e) { say('sys', 'Not saved yet: ' + (e.message || 'try Save to library.')); });
+  }
+  function folderName(id) { return ((D.folders.find(function (f) { return f.id === id; }) || {}).name) || ''; }
+  /* a folder picker: your folders, No folder, and New folder… (made when the dialog's button is pressed) */
+  function folderPicker(def) {
+    var w = el('div'), s = el('select', 'in'), n = el('input', 'in'); s.id = 'fpick'; n.id = 'fpnew'; s.setAttribute('aria-label', 'Folder');
+    w.appendChild(el('label', 'f', 'Folder')); s.appendChild(new Option('No folder', ''));
+    D.folders.filter(function (f) { return f.owner === D.me; }).forEach(function (f) { s.appendChild(new Option(f.name, f.id)); });
+    s.appendChild(new Option('New folder…', '__new'));
+    s.value = def && D.folders.some(function (f) { return f.id === def && f.owner === D.me; }) ? def : '';
+    n.placeholder = 'New folder name'; n.hidden = true; n.style.marginTop = '6px'; n.setAttribute('aria-label', 'New folder name');
+    s.addEventListener('change', function () { n.hidden = s.value !== '__new'; if (!n.hidden) n.focus(); });
+    w.appendChild(s); w.appendChild(n);
+    return { node: w, get: function () {
+      if (s.value !== '__new') return Promise.resolve(s.value);
+      var v = n.value.trim(); if (!v) { n.focus(); return Promise.reject(new Error('Give the new folder a name.')); }
+      return call('dsfolder', { op: 'new', name: v }).then(mustOk).then(function (r) { D.folders.push(r.folder); s.insertBefore(new Option(r.folder.name, r.folder.id), s.lastChild); s.value = r.folder.id; n.hidden = true; return r.folder.id; });
+    } };
+  }
+  /* the choice, before a different design replaces a saved one: Make it a new design (the default) or Replace this design */
+  function choiceDialog(g, text, sc) {
+    var chosen = false, box = el('div'), top = el('div', 'choice'), nm0 = cur.name;
+    var C = canvasOf({ size: g.size, cw: cur.cw, ch: cur.ch }), kk = Math.min(110 / C.W, 140 / C.H), fw = el('div', 'fr');
+    fw.style.cssText = 'position:relative;overflow:hidden;width:' + Math.round(C.W * kk) + 'px;height:' + Math.round(C.H * kk) + 'px'; fw.appendChild(freeFrame({ html: g.html, css: g.css, photos: g.photos || [] }, C, kk)); top.appendChild(fw);
+    top.appendChild(frag('<p>' + (sc.kind === 'new' ? 'J.A.R.V.I.S. made a different design from “' + esc(nm0) + '”.' : 'J.A.R.V.I.S. changed most of “' + esc(nm0) + '”.') + ' Make it a new design, or replace this one?</p><p class="rule">A new design leaves “' + esc(nm0) + '” as it is' + (dirty ? ' (its unsaved changes are saved first)' : '') + '. Replacing keeps the old one in Versions, so you can go back.</p>'));
+    box.appendChild(top);
+    var nm = el('input', 'in'); nm.id = 'chname'; nm.value = g.name && g.name !== nm0 ? g.name : (g.name || 'New design') + ' (new)';
+    box.appendChild(el('label', 'f', 'Name of the new design')); box.appendChild(nm);
+    var fp = folderPicker(cur.owner === D.me ? cur.folder : ''); box.appendChild(fp.node);
+    dialog('Make it a new design?', box, [
+      { t: 'Replace this design', cls: 'ghost', id: 'chreplace', fn: function () { chosen = true; applyDesign(g, text, 'replace'); } },
+      { t: 'Make it a new design', cls: 'go', id: 'chnew', fn: function (k) { k.disabled = true; return fp.get().then(function (f) { chosen = true; $('dlg').close(); return makeNew(g, text, nm.value.trim() || g.name || 'New design', f); }).catch(function (e) { k.disabled = false; toast(e.message); }); } }]);
+    setTimeout(function () { if ($('chnew')) $('chnew').focus(); }, 30);
+    $('dlg').addEventListener('close', function onc() { $('dlg').removeEventListener('close', onc); if (chosen) return;
+      var m = say('sys', 'Nothing changed: “' + nm0 + '” is as it was, and J.A.R.V.I.S.’s new design wasn’t kept.'), b = el('button', 'btn go2', 'Choose again'); b.type = 'button';
+      b.addEventListener('click', function () { b.disabled = true; choiceDialog(g, text, sc); }); m.appendChild(el('br')); m.appendChild(b); });
+  }
+  /* Save as new: a copy of the open design (with any unsaved changes) as a new design in any folder; the open one stays as saved */
+  function saveAsDialog() {
+    if (!cur.id) { saveDialog(); return; }
+    var box = el('div'), n = el('input', 'in'), was = cur.name; n.id = 'saname'; n.value = cur.name + ' copy';
+    box.appendChild(el('label', 'f', 'Name of the new design')); box.appendChild(n);
+    var fp = folderPicker(cur.owner === D.me ? cur.folder : ''); box.appendChild(fp.node);
+    box.appendChild(frag('<p class="rule">A new design with its own Versions. “' + esc(was) + '” stays as it ' + (dirty ? 'was last saved; the changes you haven’t saved go into the new one.' : 'is.') + '</p>'));
+    dialog('Save as new', box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Save as new', cls: 'go', id: 'sago', fn: function (k) {
+      k.disabled = true;
+      return fp.get().then(function (f) { return saveNow(n.value.trim() || 'Untitled', f, 'Saved as new from “' + was + '”', true); })
+        .then(function () { $('dlg').close(); toast('Saved as a new design' + (cur.folder ? ' in ' + folderName(cur.folder) : '') + '. “' + was + '” is unchanged.'); say('sys', 'Now on “' + cur.name + '”, a new design. “' + was + '” is unchanged in your library.'); })
+        .catch(function (e) { k.disabled = false; toast(e.message); });
+    } }]);
+    setTimeout(function () { n.focus(); n.select(); }, 30);
+  }
+  /* before opening another design or starting a new one: "Save this one first?" (Save / Don't save / Cancel) when there are unsaved changes */
+  function leaveThen(fn) {
+    if (!dirty) { fn(); return; }
+    dialog('Save this one first?', frag('<p style="margin:0">“' + esc(cur.name) + '” has changes that aren’t saved.</p>'), [
+      { t: 'Cancel', cls: 'ghost', id: 'lvcancel' },
+      { t: 'Don’t save', cls: 'ghost', id: 'lvdrop', fn: function () { var sv = cur.id && D.designs.find(function (y) { return y.id === cur.id; }); if (sv) cur = clone(sv); dirty = false; drawStage(); setTimeout(fn, 0); } },
+      { t: 'Save', cls: 'go', id: 'lvsave', fn: function (k) { k.disabled = true; return saveNow(cur.id ? null : (cur.name || 'Untitled'), null).then(function () { $('dlg').close(); toast('Saved “' + cur.name + '”.'); fn(); }).catch(function (e) { k.disabled = false; toast(e.message); }); } }]);
   }
   /* the cost on the page: today against the daily cap, and the month (10 Dec fix: small sums say "under $0.01", never "about $0.000") */
   function paintSpent() { var s = D.spent; $('jvsub').textContent = s ? 'Designs with you · today ' + money(s.todayUsd) + ' of $' + Number(s.capUsd || 0).toFixed(0) + ' · this month ' + money(s.usd) + ', ' + s.n + ' message' + (s.n === 1 ? '' : 's') : 'Designs with you'; }
@@ -711,10 +823,10 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   }
   /* the design, saved: its recipe and a small picture of it for the library */
   function thumbOf(d) { var S = sizeOf(d.size, d), k = Math.min(1, 640 / Math.max(S.w, S.h)); return toCanvas(d, { w: Math.round(S.w * k), h: Math.round(S.h * k), n: S.n, d: S.d }).then(function (c) { return c.toDataURL('image/jpeg', 0.85); }).catch(function () { return ''; }); }
-  function saveNow(name, fold, note) {
+  function saveNow(name, fold, note, asNew) {
     var d = clone(cur); if (name != null) d.name = name; if (fold != null) d.folder = fold;
     /* a free design's library picture is drawn by the renderer after the save; a quick start's is drawn here */
-    return (isFree(d) ? Promise.resolve('') : thumbOf(d)).then(function (th) { var r = recipe(d); if (note) r.note = note; return call('dssave', { design: r, thumb: th }); }).then(mustOk).then(function (j) {
+    return (isFree(d) ? Promise.resolve('') : thumbOf(d)).then(function (th) { var r = recipe(d); if (note) r.note = note; if (asNew) r.asNew = true; return call('dssave', { design: r, thumb: th }); }).then(mustOk).then(function (j) {
       var x = j.design; cur = Object.assign(clone(x), {}); dirty = false;
       var i = D.designs.findIndex(function (y) { return y.id === x.id; }); if (i >= 0) D.designs[i] = x; else D.designs.unshift(x);
       drawStage(); return j;
@@ -844,9 +956,9 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       var ul = el('ul', 'vlist');
       j.versions.slice().reverse().forEach(function (v) {
         var li = el('li'), t = el('div', 'vt'), when = new Date(v.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-        t.appendChild(document.createTextNode('Version ' + v.n + ' · ' + (SIZES[v.size] ? SIZES[v.size].n : v.size))); t.appendChild(el('small', null, when + (v.note ? ' · “' + v.note + '”' : '')));
+        t.appendChild(document.createTextNode('Version ' + v.n + ' · ' + (SIZES[v.size] ? SIZES[v.size].n : v.size) + (v.tpl && v.tpl !== 'free' ? ' · ' + ((TPLS.find(function (q) { return q[0] === v.tpl; }) || [0, v.tpl])[1]) + ' quick start' : ''))); t.appendChild(el('small', null, when + (v.note ? ' · “' + v.note + '”' : '')));
         var b = el('button', 'btn ghost', 'Use this one'); b.type = 'button';
-        b.addEventListener('click', function () { cur.tpl = 'free'; cur.size = v.size; cur.html = v.html; cur.css = v.css; cur.photos = v.photos || []; dirty = true; $('dlg').close(); drawStage(); say('sys', 'Back to version ' + v.n + '. Save to library to keep it as the newest.'); });
+        b.addEventListener('click', function () { if (v.tpl && v.tpl !== 'free') { cur.tpl = v.tpl; cur.size = v.size; cur.theme = v.theme || 'navy'; cur.txt = v.txt || cur.txt; cur.photo = v.photo || null; cur.cw = v.cw || cur.cw; cur.ch = v.ch || cur.ch; cur.html = ''; cur.css = ''; cur.photos = []; } else { cur.tpl = 'free'; cur.size = v.size; cur.html = v.html; cur.css = v.css; cur.photos = v.photos || []; } if (v.name) cur.name = v.name; dirty = true; $('dlg').close(); drawStage(); say('sys', 'Back to version ' + v.n + '. Save to library to keep it as the newest, or Save as new to keep both.'); });
         li.appendChild(t); li.appendChild(b); ul.appendChild(li);
       });
       box.appendChild(ul);
@@ -904,8 +1016,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   }
   function libReady(x) { if (isFree(x)) return !(x.photos || []).length || !!x.real; return x.tpl === 'statement' && !x.photo || (x.photo && x.real); }
   function quickPng(x) { if (isFree(x)) freeExport(clone(x), canvasOf(x).print ? 'pdf' : 'png'); else doExport(clone(x), x.size, 'png'); }
-  function leaveOk() { return !dirty || confirm('Leave this design without saving your changes?'); }
-  function openDesign(x) { if (!leaveOk()) return; cur = clone(x); dirty = false; hist = []; showTab('create'); say('sys', 'Opened “' + x.name + '”' + (x.owner !== D.me ? ' (' + x.owner + '’s: saving keeps a copy of your own)' : '')); }
+  function openDesign(x) { leaveThen(function () { cur = clone(x); dirty = false; hist = []; showTab('create'); say('sys', 'Opened “' + x.name + '”' + (x.owner !== D.me ? ' (' + x.owner + '’s: saving keeps a copy of your own)' : '')); }); }
   function askName(title, val, fn) { var box = el('div'), i = el('input', 'in'); i.value = val; box.appendChild(el('label', 'f', 'Name')); box.appendChild(i); dialog(title, box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Save', cls: 'go', fn: function () { var v = i.value.trim(); if (!v) return false; fn(v); } }]); setTimeout(function () { i.focus(); i.select(); }, 30); }
   function upd(x) { var i = D.designs.findIndex(function (y) { return y.id === x.id; }); if (i >= 0) D.designs[i] = x; if (cur && cur.id === x.id && !dirty) cur = clone(x); drawLib(); }
   function renameDesign(x) { askName('Rename design', x.name, function (v) { call('dsrename', { id: x.id, name: v }).then(mustOk).then(function (j) { upd(j.design); toast('Renamed.'); }).catch(function (e) { toast(e.message); }); }); }
@@ -938,7 +1049,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     $('t-create').addEventListener('click', function () { showTab('create'); }); $('t-lib').addEventListener('click', function () { showTab('lib'); }); $('t-about').addEventListener('click', function () { showTab('about'); });
     Array.prototype.forEach.call(document.querySelectorAll('#seg button'), function (b) { b.addEventListener('click', function () { view = b.getAttribute('data-v'); folder = 'all'; drawLib(); }); });
     $('newf').addEventListener('click', function () { askName('New folder', '', function (v) { call('dsfolder', { op: 'new', name: v }).then(mustOk).then(function (r) { D.folders.push(r.folder); drawLib(); toast('Folder made.'); }).catch(function (e) { toast(e.message); }); }); });
-    $('newd').addEventListener('click', function () { if (!leaveOk()) return; cur = blank(); dirty = false; hist = []; showTab('create'); });
+    $('newd').addEventListener('click', function () { leaveThen(function () { cur = blank(); dirty = false; hist = []; showTab('create'); }); });
     if ($('teambtn')) $('teambtn').addEventListener('click', teamFlip);
     var h = (location.hash || '').slice(1); showTab(h === 'lib' || h === 'about' ? h : 'create');
   }

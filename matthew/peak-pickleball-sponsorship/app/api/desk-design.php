@@ -31,6 +31,12 @@
      dsrstat ?j=            where that export is (queued, drawing, done, failed), and whether the renderer is there (render/hb)
      dsrget ?j=             the finished file (yours only)
      dsversions ?id=        every saved version of a design (each J.A.R.V.I.S. change is saved as one), to go back to
+   11 Dec (Matthew's "Valentine's Day" design became a Christmas tournament flyer when he asked the chat for a different image: "Should we
+   add an option that save new image? and then ask if it wants to save the one thats open and then to what folder"):
+     dssave {design: {asNew: true, ...}}   Save as new: a new design (new id, its own versions, "from" the one it came from), in the folder
+                            asked; the open one is left as it was
+     dschat answers with scope {kind: edit|new|unsure} (dslScope, design-lib.php): the page applies an edit to the open design as before,
+                            and for new or unsure asks first: "Make it a new design" (the default) or "Replace this design" (kept in Versions)
    The chat costs a few cents a design: a daily cap (DS_DAY_USD) beside the 150 messages a day.
    Who: Matthew alone (his own sign-in, IN_OWNER), by his standing rule of 10 Dec ("all the build that are complete with cammie and tyler keep
    hidden until I can review it myself"). The switch (his own login only) would give Cammie the tile and her own library, uploads, the Drive
@@ -192,7 +198,7 @@ function dsRecipe(array $d, string $owner, array $L): array {
         'txt' => ['kicker' => dsStr($t['kicker'] ?? '', 120), 'head' => dsStr($t['head'] ?? '', 200), 'sub' => dsStr($t['sub'] ?? '', 300), 'details' => mb_substr(str_replace("\r", '', dsStr($t['details'] ?? '', 400)), 0, 400)],
         'photo' => dsPhotoIn($d['photo'] ?? null, $owner, $L), 'real' => !empty($d['real'])];
 }
-function dsView(array $x): array { return array_intersect_key($x, array_flip(['id', 'owner', 'folder', 'name', 'tpl', 'size', 'theme', 'cw', 'ch', 'txt', 'photo', 'real', 'created', 'updated', 'thumb', 'posts', 'deleted', 'html', 'css', 'photos', 'nver'])); }
+function dsView(array $x): array { return array_intersect_key($x, array_flip(['id', 'owner', 'folder', 'name', 'tpl', 'size', 'theme', 'cw', 'ch', 'txt', 'photo', 'real', 'created', 'updated', 'thumb', 'posts', 'deleted', 'html', 'css', 'photos', 'nver', 'from'])); }
 /** a design's photos, whichever kind it is */
 function dsPhotosOf(array $x): array { return ($x['tpl'] ?? '') === 'free' ? array_values((array) ($x['photos'] ?? [])) : (empty($x['photo']) ? [] : [$x['photo']]); }
 /** drop what the bin has kept past 30 days, and uploads no design uses after 2 days */
@@ -201,7 +207,7 @@ function dsSweep(array &$L): void {
     foreach ($L['designs'] as $d) { if (!empty($d['deleted']) && (int) $d['deleted'] < $now - DS_BIN_DAYS * 86400) { @unlink(dsDir('thumbs') . '/' . $d['id'] . '.jpg'); continue; } $keep[] = $d; }
     $L['designs'] = $keep; $used = [];
     foreach ($L['designs'] as $d) foreach (dsPhotosOf($d) as $p) if (($p['kind'] ?? '') === 'upload') $used[$p['ref']] = 1;
-    foreach (glob(dsDir('versions') . '/*.json') ?: [] as $vf) { $V = json_decode((string) @file_get_contents($vf), true); foreach ((array) $V as $v) foreach ((array) ($v['photos'] ?? []) as $p) if (($p['kind'] ?? '') === 'upload') $used[(string) $p['ref']] = 1; }
+    foreach (glob(dsDir('versions') . '/*.json') ?: [] as $vf) { $V = json_decode((string) @file_get_contents($vf), true); foreach ((array) $V as $v) { foreach (array_merge((array) ($v['photos'] ?? []), empty($v['photo']) ? [] : [$v['photo']]) as $p) if (is_array($p) && ($p['kind'] ?? '') === 'upload') $used[(string) $p['ref']] = 1; } }
     /* finished exports go after a day; drawn thumbnails are taken in first */
     dsThumbsIn($L);
     foreach (glob(dsRenderDir('out') . '/*') ?: [] as $f) if (filemtime($f) < $now - 86400) @unlink($f);
@@ -315,11 +321,15 @@ function dsSave(array $body, string $ME): array {
     $d = (array) ($body['design'] ?? []); $id = (string) ($d['id'] ?? '');
     return dsEdit(function (array &$L) use ($d, $id, $ME, $thumb) {
         $rec = dsRecipe($d, $ME, $L); $i = $id !== '' && preg_match('/^[a-f0-9]{16}$/', $id) ? dsFind($L, $id) : null; $now = time(); $copy = false;
-        if ($i !== null && dsSees($ME, $L['designs'][$i]) && dsMine($ME, $L['designs'][$i]) && empty($L['designs'][$i]['deleted'])) { $L['designs'][$i] = $rec + ['id' => $id, 'owner' => $L['designs'][$i]['owner'], 'created' => $L['designs'][$i]['created'], 'posts' => $L['designs'][$i]['posts'] ?? [], 'updated' => $now]; $x = &$L['designs'][$i]; }
+        /* 11 Dec: Save as new (asNew): always a new design with its own versions; the one it came from is left exactly as it was */
+        $asNew = !empty($d['asNew']); $from = $asNew && $i !== null && dsSees($ME, $L['designs'][$i]) ? $id : '';
+        if ($asNew) { $L['designs'][] = $rec + ['id' => dsId(), 'owner' => $ME, 'created' => $now, 'updated' => $now, 'posts' => []] + ($from !== '' ? ['from' => $from] : []); $x = &$L['designs'][count($L['designs']) - 1]; }
+        elseif ($i !== null && dsSees($ME, $L['designs'][$i]) && dsMine($ME, $L['designs'][$i]) && empty($L['designs'][$i]['deleted'])) { $L['designs'][$i] = $rec + ['id' => $id, 'owner' => $L['designs'][$i]['owner'], 'created' => $L['designs'][$i]['created'], 'posts' => $L['designs'][$i]['posts'] ?? [], 'updated' => $now]; $x = &$L['designs'][$i]; }
         else { $copy = $i !== null; $L['designs'][] = $rec + ['id' => dsId(), 'owner' => $ME, 'created' => $now, 'updated' => $now, 'posts' => []]; $x = &$L['designs'][count($L['designs']) - 1]; }
         if ($thumb !== null && dsPut(dsDir('thumbs') . '/' . $x['id'] . '.jpg', $thumb)) $x['thumb'] = $now;
-        if ($x['tpl'] === 'free') {   /* .10: every saved version is kept, and the renderer draws its library picture */
-            $x['nver'] = dsVersionAdd($x, (string) ($d['note'] ?? ''));
+        /* .10: every saved version is kept (11 Dec: quick starts too, so "Apply to this design" can always go back) */
+        $x['nver'] = dsVersionAdd($x, (string) ($d['note'] ?? ''));
+        if ($x['tpl'] === 'free') {   /* the renderer draws a free design's library picture */
             try { dsQueue($x, 'thumb', $ME, 'thumb', $x['id']); } catch (\Throwable $e) { /* the picture comes with the next save */ }
         }
         return ['ok' => true, 'design' => dsView($x), 'copy' => $copy];
@@ -422,7 +432,9 @@ function dsChat(array $body, string $ME): array {
         $html = dslSwap($html, fn($t) => $re[$t] ?? $t); $css = dslSwap($css, fn($t) => $re[$t] ?? $t);
         if ($html !== '') $des = ['tpl' => 'free', 'size' => $jsize, 'name' => dsStr($jd['name'] ?? '', 80), 'html' => $html, 'css' => $css, 'photos' => $ph2];
     }
-    return ['ok' => true, 'reply' => dsStr($j['reply'] ?? '', 900) ?: 'Done.', 'design' => $des, 'changes' => (object) []] + (!empty($j['refused_image']) ? ['refused' => 'image'] : [])
+    /* 11 Dec: a small edit, or a different design? The page asks before replacing a saved design unless this says edit (design-lib.php) */
+    $scope = dslScope($msg, ['id' => (string) ($d['id'] ?? ''), 'tpl' => (string) ($d['tpl'] ?? ''), 'html' => (string) ($cur['html'] ?? ''), 'txt' => (array) ($cur['words'] ?? [])], $des);
+    return ['ok' => true, 'reply' => dsStr($j['reply'] ?? '', 900) ?: 'Done.', 'design' => $des, 'scope' => $scope, 'changes' => (object) []] + (!empty($j['refused_image']) ? ['refused' => 'image'] : [])
         + ['model' => (string) ($j['model'] ?? ''), 'usd' => (float) ($j['usd'] ?? 0), 'secs' => (float) ($j['secs'] ?? 0), 'spent' => dsSpent()];
 }
 
@@ -471,9 +483,11 @@ function dsThumbsIn(array &$L): void {
 /* every saved version of a free design, newest last (versions/<id>.json) */
 function dsVersions(string $id): array { $v = json_decode((string) @file_get_contents(dsDir('versions') . '/' . $id . '.json'), true); return is_array($v) ? $v : []; }
 function dsVersionAdd(array $x, string $note): int {
-    $V = dsVersions($x['id']); $last = end($V);
-    $v = ['at' => time(), 'size' => $x['size'], 'name' => $x['name'], 'html' => $x['html'], 'css' => $x['css'], 'photos' => $x['photos'], 'note' => dsStr($note, 200)];
-    if ($last && $last['html'] === $v['html'] && $last['css'] === $v['css'] && $last['size'] === $v['size'] && $last['photos'] == $v['photos']) return count($V);
+    $V = dsVersions($x['id']); $last = end($V); $free = $x['tpl'] === 'free';
+    $v = ['at' => time(), 'size' => $x['size'], 'name' => $x['name'], 'tpl' => $x['tpl'], 'html' => $free ? $x['html'] : '', 'css' => $free ? $x['css'] : '', 'photos' => $free ? $x['photos'] : [], 'note' => dsStr($note, 200)]
+        + ($free ? [] : ['theme' => $x['theme'], 'txt' => $x['txt'], 'photo' => $x['photo'], 'cw' => $x['cw'], 'ch' => $x['ch']]);
+    $key = fn($a) => json_encode([$a['tpl'] ?? 'free', $a['html'] ?? '', $a['css'] ?? '', $a['size'] ?? '', $a['photos'] ?? [], $a['theme'] ?? null, $a['txt'] ?? null, $a['photo'] ?? null, $a['cw'] ?? null, $a['ch'] ?? null]);
+    if ($last && $key($last) === $key($v)) return count($V);
     $V[] = $v; $V = array_slice($V, -DS_VERSIONS);
     dsPut(dsDir('versions') . '/' . $x['id'] . '.json', (string) json_encode($V, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); return count($V);
 }

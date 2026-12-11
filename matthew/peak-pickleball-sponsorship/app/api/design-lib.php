@@ -166,3 +166,57 @@ function dslJob(string $id, array $S, string $css, string $html, array $photos, 
     return ['v' => 1, 'job' => $id, 'fmt' => $fmt, 'W' => $S['W'], 'H' => $S['H'], 'bleed' => $S['bleed'], 'scale' => $fmt === 'png' ? $S['scale'] : 1,
         'dpi' => $S['print'] && $fmt === 'png' ? DSL_PRINT_DPI : 0, 'doc' => $doc, 'assets' => $assets];
 }
+
+/* ---- 11 Dec: is J.A.R.V.I.S.'s answer a small edit of the open design, or a different design? (Matthew, 11 Dec: his "Valentine's Day"
+   design became a Christmas tournament flyer when he asked the chat for something else: "Should we add an option that save new image? and
+   then ask if it wants to save the one thats open and then to what folder".) The page asks before replacing a saved design unless this
+   says "edit". Simple on purpose:
+     the ask names a new or different piece ("a new flyer", "something else", "create something for the tournament", "start over") -> new
+     otherwise the words: the share of the open design's words still in the answer (3+ letters, common words left out)
+       60% or more kept, same layout (or a small ask: colour, size, a word, bigger...)  -> edit
+       under 30% kept                                                                    -> new
+       anything between, a layout swap (a quick start redrawn, most class names gone), too few words to tell  -> unsure (the page asks)
+   A design that was never saved has nothing to lose: always edit. */
+const DSL_NEW_ASK = [
+    '/\b(new|different|another|separate|fresh|second|other)\s+(image|design|flyer|post|poster|card|graphic|story|slide|piece|one|banner|ad|invite|invitation|sign)s?\b/i',
+    '/\b(create|make|design|build|draw up|whip up|put together|come up with|do|give)\s+(me\s+|us\s+)?(something|a|an|another|one)\b[^.?!]{0,60}\b(for|about)\b/i',
+    '/\b(something|anything)\s+(else|different|new)\b/i',
+    '/\b(start over|start again|from scratch|start fresh|scrap (this|it|that)|instead of this)\b/i',
+];
+const DSL_SMALL_ASK = '/\b(colou?rs?|bigger|smaller|larger|size|resize|re-?compose|font|bold|italic|move|shift|align|cent(er|re)|spacing|space|darker|lighter|brighter|typo|spelling|words?|date|time|title|headline|logo|shadow|border|tweak|fix|swap|photo|picture|background|story|portrait|square|landscape|letter|tabloid|postcard|poster size|padding|margin|higher|lower|left|right|up|down)\b/i';
+const DSL_STOP = ['the', 'and', 'for', 'with', 'from', 'your', 'you', 'our', 'this', 'that', 'are', 'will', 'all', 'peak', 'pickleball', 'www', 'com', 'peakpickleball', 'join', 'get', 'its', 'not', 'but', 'have', 'has', 'can', 'more', 'out', 'now', 'here'];
+/** the words of a design's HTML (what a person reads), lower case, 3+ letters, common words out, each once */
+function dslWords(string $s): array {
+    $w = preg_split('/[^\p{L}\p{N}]+/u', mb_strtolower($s)) ?: [];
+    return array_values(array_unique(array_filter($w, fn($t) => mb_strlen($t) >= 3 && !in_array($t, DSL_STOP, true))));
+}
+function dslText(string $html): string {
+    $h = preg_replace('#<(br|/p|/div|/h[1-6]|/li|/span|/text|/tspan)\b[^>]*>#i', ' ', $html) ?? $html;
+    return html_entity_decode(strip_tags($h), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+}
+function dslClasses(string $html): array {
+    preg_match_all('/\bclass\s*=\s*"([^"]*)"/i', $html, $m); $c = [];
+    foreach ($m[1] as $v) foreach (preg_split('/\s+/', trim($v)) ?: [] as $k) if ($k !== '') $c[$k] = 1;
+    return array_keys($c);
+}
+/** $old: the open design as the page sent it (id, tpl, html or txt); $new: J.A.R.V.I.S.'s design (html) or null.
+    Returns kind (none|edit|new|unsure), why, and kept (the share of words kept, or null) */
+function dslScope(string $msg, array $old, ?array $new): array {
+    if (!$new) return ['kind' => 'none', 'why' => '', 'kept' => null];
+    if (!preg_match('/^[a-f0-9]{16}$/', (string) ($old['id'] ?? ''))) return ['kind' => 'edit', 'why' => 'not saved yet', 'kept' => null];
+    foreach (DSL_NEW_ASK as $rx) if (preg_match($rx, $msg)) return ['kind' => 'new', 'why' => 'ask', 'kept' => null];
+    $free = ($old['tpl'] ?? '') === 'free';
+    $ot = $free ? dslText((string) ($old['html'] ?? '')) : implode(' ', array_map('strval', array_values((array) ($old['txt'] ?? []))));
+    $ow = dslWords($ot); $nw = dslWords(dslText((string) ($new['html'] ?? '')));
+    $kept = count($ow) >= 3 ? round(count(array_intersect($ow, $nw)) / count($ow), 2) : null;
+    $small = (bool) preg_match(DSL_SMALL_ASK, $msg);
+    $same = false;
+    if ($free) {
+        $a = dslClasses((string) ($old['html'] ?? '')); $b = dslClasses((string) ($new['html'] ?? ''));
+        $u = count(array_unique(array_merge($a, $b))); $same = $u === 0 || count(array_intersect($a, $b)) / $u >= 0.3;
+    }
+    if ($kept === null) return ['kind' => $small ? 'edit' : 'unsure', 'why' => 'few words', 'kept' => null];
+    if ($kept >= 0.6) return ['kind' => ($same || $small) ? 'edit' : 'unsure', 'why' => $same ? 'words kept' : 'layout', 'kept' => $kept];
+    if ($kept < 0.3) return ['kind' => 'new', 'why' => 'words', 'kept' => $kept];
+    return ['kind' => ($small && $same) ? 'edit' : 'unsure', 'why' => 'some words', 'kept' => $kept];
+}
