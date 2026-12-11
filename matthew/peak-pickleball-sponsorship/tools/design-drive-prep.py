@@ -7,8 +7,14 @@ list.tsv: one line per picture: <hid>\t<path in the Drive>\t<modtime>. Each <raw
 upright, made at most 2000 px on its long side and saved again as <out>/files/<hid>.jpg (or .png when it has see-through parts), with
 a 360 px <out>/thumbs/<hid>.jpg. Saving again keeps the picture only: no EXIF, no GPS, no camera data. One JSON line per picture on
 stdout (hid, name, folder, w, h, ext, mtime, bytes) or {"hid", "skip": why}. Never touches the Drive: it only reads <raw dir>."""
-import json, os, sys
+import json, os, subprocess, sys, tempfile
 from PIL import Image, ImageOps
+try:  # the newer reader (pillow-heif, libheif 1.23, in ~/jarvis/venv-heif): opens iPhone portrait HEICs the system libheif 1.17 refuses
+    import pillow_heif
+    pillow_heif.register_heif_opener()
+    HEIF_PIL = True
+except ImportError:
+    HEIF_PIL = False
 
 Image.MAX_IMAGE_PIXELS = 120_000_000
 raw, out = sys.argv[1], sys.argv[2]
@@ -21,7 +27,17 @@ for line in sys.stdin:
         continue
     hid, path, mtime = (line.split('\t') + ['', '', ''])[:3]
     src = os.path.join(raw, path)
+    tmp = None
     try:
+        # iPhone HEIC/HEIF (11 Dec 2026, Matthew: "You have my permission to add the heic reader"): Ubuntu's heif-convert (libheif-examples +
+        # libheif-plugin-libde265) turns it into a JPEG first, rotation applied; then the same path as any picture (EXIF/GPS dropped on save)
+        if not HEIF_PIL and path.lower().endswith(('.heic', '.heif')):
+            fd, tmp = tempfile.mkstemp(suffix='.jpg'); os.close(fd)
+            r = subprocess.run(['heif-convert', '-q', '92', src, tmp], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
+            if r.returncode == 0 and os.path.getsize(tmp) > 0:
+                src = tmp
+            else:  # a ".heic" that is really a JPEG (some phones and apps do this): PIL reads it as it is; the reason goes to stderr
+                print('heif-convert: ' + os.path.basename(path) + ': ' + r.stderr.decode('utf-8', 'replace').strip()[:200], file=sys.stderr)
         with Image.open(src) as im:
             im.load()
             try:
@@ -53,3 +69,8 @@ for line in sys.stdin:
         print(json.dumps({'hid': hid, 'name': name, 'folder': folder.strip(), 'w': w, 'h': h, 'ext': ext, 'mtime': mtime, 'bytes': os.path.getsize(dst)}), flush=True)
     except Exception as e:  # a picture PIL can't read is left out and counted
         print(json.dumps({'hid': hid, 'skip': type(e).__name__, 'name': os.path.basename(path)}), flush=True)
+    finally:
+        if tmp:
+            for f in [tmp] + [os.path.join(os.path.dirname(tmp), x) for x in os.listdir(os.path.dirname(tmp)) if x.startswith(os.path.basename(tmp)[:-4] + '-')]:
+                try: os.remove(f)
+                except OSError: pass
