@@ -36,7 +36,12 @@ PREP_PY=python3; [ -x "$HOME/jarvis/venv-heif/bin/python" ] && PREP_PY="$HOME/ja
 rc lsf "$REMOTE" -R --files-only --format pist --separator $'\t' > "$T/all.tsv" 2> "$T/lsf.err" || { echo "design drive: Drive list FAILED: $(tail -1 "$T/lsf.err")"; exit 1; }
 # pictures only: <hid> <path> <size> <mtime>; hid = the first 16 of sha1(Drive file id)
 DS_HEIC="${DS_HEIC:-}" python3 -I - "$T/all.tsv" > "$T/pics.tsv" 2> "$T/heic.txt" <<'PY'
-import sys, hashlib, os
+import sys, hashlib, os, re
+# 11 Dec 2026 (phase 2): Peak's own finished artwork kept as PDF or SVG comes too, drawn to a picture (a PDF's first page): only a PDF
+# whose name says it is artwork (flyer, poster, invitation, logo...), never one that could hold people's details (reports, members,
+# labels, sheets, agreements...); SVG unless its name says private. Adobe .ai/.eps stay out (nothing here can draw them safely).
+ART = re.compile(r'flyer|poster|invitation|invatation|letter[ _-]?size|logo|badge|brochure|11x17|wall[ _-]sponsorship|banner|rack[ _-]?card', re.I)
+PRIV = re.compile(r'report|member|status|roster|invoice|agreement|contract|waiver|statement|payroll|tax|w-?9|bank|receipt|private|confidential|budget|financ|label|sheet|site ?map|sign[ _-]?in', re.I)
 for l in open(sys.argv[1], encoding='utf-8'):
     p = l.rstrip('\n').split('\t')
     if len(p) < 4: continue
@@ -45,7 +50,9 @@ for l in open(sys.argv[1], encoding='utf-8'):
     if base.startswith('.') or base.startswith('._'): continue
     ext = base.rsplit('.', 1)[-1].lower() if '.' in base else ''
     if ext in ('heic', 'heif') and not os.environ.get('DS_HEIC'): print(path, file=sys.stderr); continue
-    if ext not in ('jpg', 'jpeg', 'png', 'webp', 'heic', 'heif'): continue
+    if ext == 'pdf' and (not ART.search(base) or PRIV.search(path)): continue
+    if ext == 'svg' and PRIV.search(path): continue
+    if ext not in ('jpg', 'jpeg', 'png', 'webp', 'heic', 'heif', 'pdf', 'svg'): continue
     print('\t'.join([hashlib.sha1(fid.encode()).hexdigest()[:16], path, size, mt]))
 PY
 HEIC=$(grep -c . "$T/heic.txt" || true); NPIC=$(grep -c . "$T/pics.tsv" || true)

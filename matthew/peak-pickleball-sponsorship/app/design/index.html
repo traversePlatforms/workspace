@@ -510,6 +510,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   function photoLabel(d) {
     var p = d.photo; if (!p) return ['No photo yet', 'Upload one, or pick one from the Peak Drive'];
     if (p.kind === 'upload') return [p.name || 'Your upload', 'Uploaded; kept on the Peak server (no location or camera data)'];
+    if (p.asset) return [p.name || 'Peak graphic', 'Peak’s own graphic from the Peak Drive' + (p.folder ? ': ' + p.folder.replace(/\//g, ' › ') : '') + ' (shown whole, never cropped)'];
     return [p.name || 'Drive photo', 'Peak Drive' + (p.folder ? ': ' + p.folder.replace(/\//g, ' › ') : '') + ' (read only)'];
   }
   function drawStage() {
@@ -643,7 +644,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   var thinking = false;
   function recipe(d) {
     var r = { id: d.id, name: d.name, folder: d.folder || '', tpl: d.tpl, size: d.size, theme: d.theme || 'navy', cw: d.cw || 1500, ch: d.ch || 1000, txt: d.txt, photo: d.photo ? { kind: d.photo.kind, ref: d.photo.ref } : null, real: !!d.real };
-    if (isFree(d)) { r.html = d.html; r.css = d.css; r.photos = (d.photos || []).map(function (p) { return { kind: p.kind, ref: p.ref }; }); r.photo = null; }
+    if (isFree(d)) { r.html = d.html; r.css = d.css; r.photos = (d.photos || []).map(function (p) { var o = { kind: p.kind, ref: p.ref }; if (p.asset) o.asset = true; return o; }); r.photo = null; }
     return r;
   }
   function photoKey(d) { return (d.photos || []).map(function (p) { return p.kind + ':' + p.ref; }).sort().join(); }

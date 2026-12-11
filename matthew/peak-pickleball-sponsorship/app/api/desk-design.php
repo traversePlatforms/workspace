@@ -21,6 +21,10 @@
      dsposts {id, png, caption}   Send to Posts: a DRAFT in Peak Posts (/posts-9f88b1/), made through Posts' own drafter sign-in (the Peak home
                             handoff at level draft: drafts only, never approves). Unscheduled, so it waits for an approver; Peak Posts is
                             held (Facebook and Instagram), so nothing publishes even when approved.
+     (11 Dec, phase 2) the chat also gets Peak's own event and brand graphics from the Drive copy (dsChatAssets: logos, badges, finished
+                            event artwork, matched to the ask by name and folder) as asset:N; one it uses joins the design's photos as photo:N
+                            marked asset, and its <img> gets class dsl-asset (design-lib.php's base CSS: shown whole, never cropped, rotated
+                            or masked). Peak's brand guide and the reference posts are read by the chat tool itself (design-chat.php).
      dsteam                 Matthew's switch for Cammie (design-team.json, missing = Off). Off: Cammie gets nothing, as before.
    Build .10 (Matthew, 10 Dec: "Make the design studio have the same ability to create content as the post calendar. Essentially it needs to
    do what the post calendar does but just for images that cammie can use to things like flyers print etc"): J.A.R.V.I.S. designs freely.
@@ -166,7 +170,7 @@ function dsPhotoIn($p, string $owner, array $L): ?array {
     }
     if ($kind === 'drive') {
         $d = preg_match('/^[a-f0-9]{16}$/', $ref) ? dsDrivePhoto($ref) : null; if (!$d) fail('That Drive photo isn’t in the studio’s copy of the Drive.', 409);
-        return ['kind' => 'drive', 'ref' => $ref, 'name' => dsStr($d['name'] ?? '', 160), 'folder' => dsStr($d['folder'] ?? '', 200), 'w' => (int) ($d['w'] ?? 0), 'h' => (int) ($d['h'] ?? 0), 'ext' => ($d['ext'] ?? 'jpg') === 'png' ? 'png' : 'jpg'];
+        return ['kind' => 'drive', 'ref' => $ref, 'name' => dsStr($d['name'] ?? '', 160), 'folder' => dsStr($d['folder'] ?? '', 200), 'w' => (int) ($d['w'] ?? 0), 'h' => (int) ($d['h'] ?? 0), 'ext' => ($d['ext'] ?? 'jpg') === 'png' ? 'png' : 'jpg'] + (!empty($p['asset']) ? ['asset' => true] : []);
     }
     return null;
 }
@@ -375,6 +379,25 @@ function dsChatPhotos(string $words, int $max = 14): array {
     if ($ppl) { $seed = crc32($words); $step = max(1, intdiv(count($ppl), $max)); for ($k = 0; count($out) < $max && $k < $max * 2; $k++) { $p = $ppl[($seed + $k * $step * 7 + $k) % count($ppl)]; $out[$p['id']] = $p; } }
     return array_values($out);
 }
+/* 11 Dec: Peak's own graphics in the Drive copy (logos, badges, marks, finished event artwork), told apart from photos by name and folder */
+const DS_GRAPHIC = '/logo|badge|emblem|crest|wordmark|\\bmark\\b|icon|transparent|poster|flyer|letter ?size|rack card|banner|graphic|sign\\b|signage|invitation|brand|qr/i';
+const DS_ASSET_STOP = ['the', 'and', 'for', 'with', 'use', 'make', 'from', 'photo', 'picture', 'image', 'post', 'that', 'this', 'one', 'please', 'can', 'you', 'our', 'peak', 'pickleball', 'jpg', 'png', 'new', 'put', 'add',
+    'flyer', 'poster', 'logo', 'design', 'something', 'create', 'upcoming', 'have', 'planned', 'want', 'need', 'some', 'about', 'cool', 'alright', 'tournament', 'tournaments', 'league', 'leagues', 'event', 'events', 'night', '2026', '2027', 'story', 'square', 'letter', 'size', 'print'];
+function dsIsGraphic(array $p): bool { return (bool) preg_match(DS_GRAPHIC, (string) ($p['name'] ?? '') . ' ' . (string) ($p['folder'] ?? '')) || ($p['ext'] ?? '') === 'png'; }
+/** graphics for the chat: every message word (3+ letters, common words out) scored against name and folder; logos and badges first */
+function dsChatAssets(string $words, int $max = 8): array {
+    $w = array_values(array_diff(array_filter(preg_split('/[^a-z0-9]+/', mb_strtolower($words)) ?: [], fn($t) => strlen($t) >= 3), DS_ASSET_STOP)); if (!$w) return [];
+    $sc = [];
+    foreach (dsDriveIndex()['photos'] as $p) {
+        if (!dsIsGraphic($p)) continue; $nm = mb_strtolower((string) $p['name']); $hay = $nm . ' ' . mb_strtolower((string) ($p['folder'] ?? '')); $n = 0;
+        foreach ($w as $t) if (str_contains($hay, $t) || (strlen($t) >= 7 && str_contains($hay, substr($t, 0, 6)))) $n++; if (!$n) continue;   /* a typo past the sixth letter still finds it ("christman") */
+        $logo = preg_match('/logo|badge|emblem|crest|wordmark|mark|icon|transparent/', $nm) ? 1 : 0;
+        $sc[] = [$n, $logo, ($p['ext'] ?? '') === 'png' ? 1 : 0, $p];
+    }
+    usort($sc, fn($a, $b) => [$b[0], $b[1], $b[2]] <=> [$a[0], $a[1], $a[2]]);
+    $top = $sc ? $sc[0][0] : 0; $sc = array_filter($sc, fn($x) => $x[0] >= max(1, $top - 1));   /* the best-matching event first; loose matches left out */
+    return array_map(fn($x) => $x[3], array_slice(array_values($sc), 0, $max));
+}
 /** a small copy of a photo for J.A.R.V.I.S. to look at: the Drive copy's own small picture, or one made here for an upload (look/) */
 function dsLookPath(array $p): string {
     if (($p['kind'] ?? 'drive') === 'drive') { $f = dsDriveDir() . '/thumbs/' . $p['ref'] . '.jpg'; return is_file($f) ? $f : ''; }
@@ -398,14 +421,17 @@ function dsChat(array $body, string $ME): array {
     if ($free && trim((string) ($d['html'] ?? '')) !== '') { $F = dsFree($d, $ME, $L); $photos = $F['photos']; $cur += ['css' => $F['css'], 'html' => $F['html']]; }
     else { $p = dsPhotoIn($d['photo'] ?? null, $ME, $L); if ($p) $photos[] = $p; $cur['words'] = array_map(fn($v) => dsStr($v, 300), (array) ($d['txt'] ?? [])); }
     $recent = implode(' ', array_map(fn($h) => is_array($h) && ($h['who'] ?? '') === 'me' ? (string) ($h['text'] ?? '') : '', array_slice((array) ($body['history'] ?? []), -2)));
-    $drive = dsChatPhotos($msg . ' ' . $recent);
+    $assets = dsChatAssets($msg . ' ' . $recent); $aid = array_flip(array_map(fn($p) => $p['id'], $assets));
+    $drive = array_values(array_filter(dsChatPhotos($msg . ' ' . $recent), fn($p) => !isset($aid[$p['id']])));
     $look = [];
     foreach ($photos as $i => $p) { $f = dsLookPath($p); if ($f !== '') $look[] = ['token' => 'photo:' . $i, 'path' => $f]; }
     foreach ($drive as $i => $p) { $f = dsLookPath(['kind' => 'drive', 'ref' => $p['id']]); if ($f !== '') $look[] = ['token' => 'drive:' . $i, 'path' => $f]; }
+    foreach ($assets as $i => $p) { $f = dsLookPath(['kind' => 'drive', 'ref' => $p['id']]); if ($f !== '') $look[] = ['token' => 'asset:' . $i, 'path' => $f]; }
     $req = ['message' => $msg, 'history' => array_slice(array_values(array_filter((array) ($body['history'] ?? []), 'is_array')), -10), 'design' => $cur,
-        'photos' => array_map(fn($p, $i) => ['token' => 'photo:' . $i, 'name' => (string) $p['name'], 'folder' => (string) ($p['folder'] ?? ''), 'w' => (int) $p['w'], 'h' => (int) $p['h']], $photos, array_keys($photos)),
+        'photos' => array_map(fn($p, $i) => ['token' => 'photo:' . $i, 'name' => (string) $p['name'] . (!empty($p['asset']) ? ' (Peak graphic: keep whole)' : ''), 'folder' => (string) ($p['folder'] ?? ''), 'w' => (int) $p['w'], 'h' => (int) $p['h']], $photos, array_keys($photos)),
+        'assets' => array_map(fn($p, $i) => ['token' => 'asset:' . $i, 'name' => (string) $p['name'], 'folder' => (string) ($p['folder'] ?? ''), 'w' => (int) ($p['w'] ?? 0), 'h' => (int) ($p['h'] ?? 0)], $assets, array_keys($assets)),
         'drive' => array_map(fn($p, $i) => ['token' => 'drive:' . $i, 'name' => (string) $p['name'], 'folder' => (string) ($p['folder'] ?? ''), 'w' => (int) ($p['w'] ?? 0), 'h' => (int) ($p['h'] ?? 0)], $drive, array_keys($drive)),
-        'look' => array_slice($look, 0, 16), 'sizes' => dslSizes()];
+        'look' => array_slice($look, 0, 22), 'sizes' => dslSizes()];
     $tool = dsTool(); if (!is_file($tool)) fail('J.A.R.V.I.S. isn’t set up for the studio on this server yet.', 503);
     @set_time_limit(240);
     $pr = @proc_open([deskPhp(), $tool], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes); if (!is_resource($pr)) fail('J.A.R.V.I.S. couldn’t start. Try again.', 500);
@@ -420,6 +446,12 @@ function dsChat(array $body, string $ME): array {
     if ($jd && isset(DS_SIZES[$jsize])) {
         /* through the sanitizer; Drive photos it chose (drive:N) join the design's photos as photo:N; any token it wasn't given goes */
         $html = dslCleanHtml((string) ($jd['html'] ?? '')); $css = dslCleanCss((string) ($jd['css'] ?? '')); $ph = $photos; $map = [];
+        $css = dslSwap($css, fn($t) => str_starts_with($t, 'asset:') ? '' : $t);   /* a graphic is placed whole, never as a background */
+        foreach (dslTokens($html, '') as $t) if (preg_match('/^asset:(\d+)$/', $t, $m) && isset($assets[(int) $m[1]]) && count($ph) < DSL_PHOTOS_MAX) {
+            $ap = $assets[(int) $m[1]]; $map[$t] = 'photo:' . count($ph);
+            $ph[] = ['kind' => 'drive', 'ref' => $ap['id'], 'name' => (string) $ap['name'], 'folder' => (string) ($ap['folder'] ?? ''), 'w' => (int) ($ap['w'] ?? 0), 'h' => (int) ($ap['h'] ?? 0), 'ext' => ($ap['ext'] ?? 'jpg') === 'png' ? 'png' : 'jpg', 'asset' => true];
+        }
+        $html = dsAssetClass($html, array_keys($map));
         foreach (dslTokens($html, $css) as $t) if (preg_match('/^drive:(\d+)$/', $t, $m) && isset($drive[(int) $m[1]]) && count($ph) < DSL_PHOTOS_MAX) {
             $dp = $drive[(int) $m[1]]; $map[$t] = 'photo:' . count($ph);
             $ph[] = ['kind' => 'drive', 'ref' => $dp['id'], 'name' => (string) $dp['name'], 'folder' => (string) ($dp['folder'] ?? ''), 'w' => (int) ($dp['w'] ?? 0), 'h' => (int) ($dp['h'] ?? 0), 'ext' => ($dp['ext'] ?? 'jpg') === 'png' ? 'png' : 'jpg'];
@@ -430,14 +462,24 @@ function dsChat(array $body, string $ME): array {
         $used = []; foreach (dslTokens($html, $css) as $t) if (preg_match('/^photo:(\d+)$/', $t, $m)) $used[(int) $m[1]] = 1; ksort($used);
         $re = []; $ph2 = []; foreach (array_keys($used) as $k) { $re['photo:' . $k] = 'photo:' . count($ph2); $ph2[] = $ph[$k]; }
         $html = dslSwap($html, fn($t) => $re[$t] ?? $t); $css = dslSwap($css, fn($t) => $re[$t] ?? $t);
+        $html = dsAssetClass($html, array_map(fn($k) => 'photo:' . $k, array_keys(array_filter($ph2, fn($p) => !empty($p['asset'])))));
+        $usedA = array_values(array_map(fn($p) => (string) $p['name'], array_filter($ph2, fn($p) => !empty($p['asset']))));
         if ($html !== '') $des = ['tpl' => 'free', 'size' => $jsize, 'name' => dsStr($jd['name'] ?? '', 80), 'html' => $html, 'css' => $css, 'photos' => $ph2];
     }
     /* 11 Dec: a small edit, or a different design? The page asks before replacing a saved design unless this says edit (design-lib.php) */
     $scope = dslScope($msg, ['id' => (string) ($d['id'] ?? ''), 'tpl' => (string) ($d['tpl'] ?? ''), 'html' => (string) ($cur['html'] ?? ''), 'txt' => (array) ($cur['words'] ?? [])], $des);
-    return ['ok' => true, 'reply' => dsStr($j['reply'] ?? '', 900) ?: 'Done.', 'design' => $des, 'scope' => $scope, 'changes' => (object) []] + (!empty($j['refused_image']) ? ['refused' => 'image'] : [])
+    return ['ok' => true, 'reply' => dsStr($j['reply'] ?? '', 900) ?: 'Done.', 'design' => $des, 'scope' => $scope, 'assets' => ['offered' => array_map(fn($p) => (string) $p['name'], $assets), 'used' => $usedA ?? []], 'changes' => (object) []] + (!empty($j['refused_image']) ? ['refused' => 'image'] : [])
         + ['model' => (string) ($j['model'] ?? ''), 'usd' => (float) ($j['usd'] ?? 0), 'secs' => (float) ($j['secs'] ?? 0), 'spent' => dsSpent()];
 }
 
+/** every <img> whose src is one of these tokens gets class dsl-asset (kept whole by the base CSS); classes it had stay */
+function dsAssetClass(string $html, array $toks): string {
+    if (!$toks) return $html;
+    return preg_replace_callback('/<img\b[^>]*>/i', function ($m) use ($toks) {
+        $tag = $m[0]; if (!preg_match('/\ssrc="([^"]+)"/', $tag, $s) || !in_array($s[1], $toks, true) || preg_match('/class="[^"]*\bdsl-asset\b/', $tag)) return $tag;
+        return preg_match('/\sclass="/', $tag) ? preg_replace('/\sclass="/', ' class="dsl-asset ', $tag, 1) : preg_replace('/^<img\b/i', '<img class="dsl-asset"', $tag);
+    }, $html) ?? $html;
+}
 /* ---- .10: exports drawn by the cloud renderer (tools/design-render.mjs, headless Chrome on the VM) through a queue in render/ ----
    q/<job>.json waits, work/<job>.json is being drawn, out/<job>.<png|pdf> is done (out/<job>.err failed); jobs/<job>.json says whose it
    is and what for. The VM writes render/hb every few seconds while it waits. */

@@ -37,7 +37,7 @@ const DSL_FONTS = [
     'Cormorant Garamond' => [['cormorant-garamond.woff2', 'normal', '400 700'], ['cormorant-garamond-italic.woff2', 'italic', '400 700']],
 ];
 /* the base CSS of the page a design is drawn in: the editor's preview (design/index.html, DSL_BASE) is the same string */
-const DSL_BASE_CSS = '*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}body{width:{W}px;height:{H}px;overflow:hidden;-webkit-font-smoothing:antialiased;font-family:Inter,system-ui,sans-serif;color:#231F20}.dsl-canvas{position:relative;width:{W}px;height:{H}px;overflow:hidden}img{display:block;max-width:none}@page{size:{W}px {H}px;margin:0}';
+const DSL_BASE_CSS = '*{box-sizing:border-box}html,body{margin:0;padding:0;background:#fff}body{width:{W}px;height:{H}px;overflow:hidden;-webkit-font-smoothing:antialiased;font-family:Inter,system-ui,sans-serif;color:#231F20}.dsl-canvas{position:relative;width:{W}px;height:{H}px;overflow:hidden}img{display:block;max-width:none}.dsl-canvas img.dsl-asset{object-fit:contain!important;object-position:center!important;transform:none!important;clip-path:none!important;-webkit-mask:none!important;mask:none!important;border-radius:0!important;opacity:1!important}@page{size:{W}px {H}px;margin:0}';
 const DSL_HTML_MAX = 120000;
 const DSL_CSS_MAX = 60000;
 const DSL_PHOTOS_MAX = 8;
@@ -69,7 +69,7 @@ const DSL_ATTRS = ['class', 'id', 'style', 'data-edit', 'aria-hidden', 'aria-lab
     'patterncontentunits', 'patterntransform', 'clippathunits', 'maskunits', 'maskcontentunits', 'clip-path', 'mask', 'filter', 'filterunits', 'primitiveunits',
     'stddeviation', 'in', 'in2', 'result', 'operator', 'k1', 'k2', 'k3', 'k4', 'flood-color', 'flood-opacity', 'mode', 'radius', 'font-size', 'font-family', 'font-weight',
     'font-style', 'text-anchor', 'letter-spacing', 'dominant-baseline', 'alignment-baseline', 'textlength', 'lengthadjust', 'vector-effect', 'pathlength', 'visibility', 'display'];
-const DSL_TOKEN = '(?:photo:\d{1,2}|drive:\d{1,2}|logo:[a-z]+(?:-[a-z]+)?)';
+const DSL_TOKEN = '(?:photo:\d{1,2}|drive:\d{1,2}|asset:\d{1,2}|logo:[a-z]+(?:-[a-z]+)?)';   /* asset:N (11 Dec): a Drive graphic J.A.R.V.I.S. picked, mapped to photo:N by the desk */
 
 /** a CSS stylesheet (or a style attribute's declarations) with nothing that reaches out, runs or alters a photo */
 function dslCleanCss(string $css): string {

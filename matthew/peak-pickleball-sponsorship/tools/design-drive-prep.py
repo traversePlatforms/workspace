@@ -38,6 +38,18 @@ for line in sys.stdin:
                 src = tmp
             else:  # a ".heic" that is really a JPEG (some phones and apps do this): PIL reads it as it is; the reason goes to stderr
                 print('heif-convert: ' + os.path.basename(path) + ': ' + r.stderr.decode('utf-8', 'replace').strip()[:200], file=sys.stderr)
+        # 11 Dec 2026 (phase 2): artwork kept as PDF (its first page, pdftoppm at 150 dpi) or SVG (cairosvg, which loads nothing from outside
+        # the file) is drawn to a PNG first; the sync only sends PDFs whose names say they are artwork
+        if path.lower().endswith('.pdf'):
+            fd, tmp = tempfile.mkstemp(suffix='.png'); os.close(fd)
+            r = subprocess.run(['pdftoppm', '-png', '-r', '150', '-f', '1', '-l', '1', '-singlefile', src, tmp[:-4]], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, timeout=120)
+            if r.returncode != 0: raise ValueError('pdf')
+            src = tmp
+        elif path.lower().endswith('.svg'):
+            import cairosvg
+            fd, tmp = tempfile.mkstemp(suffix='.png'); os.close(fd)
+            cairosvg.svg2png(url=src, write_to=tmp, output_width=1600)
+            src = tmp
         with Image.open(src) as im:
             im.load()
             try:
