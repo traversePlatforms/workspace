@@ -114,3 +114,25 @@ install only, never about the person.
 Reweighted 11 Dec evening for newer contracts: lowest score kept 34; 1,970 new-owner homes in the 5,000 (862 on installs over 5 years old); 3,081 weak roofs; 3,750 of the 5,000 installed 2022 or later. First run's results: all 2,784 new-owner homes made the 5,000 (2,972 sold after the permit
 before the person/duplicate filters); 2,394 weak roofs, 492 recent-on-weak, 3,780 with hail, 1,591 re-roofed; lowest score kept 33;
 18,507 of the 24,282 homes have roof data. Not used yet: installer out of business (needs a sourced list per company).
+
+## Call list in the app (11 Dec 2026)
+
+The 5,000 scored homes are the **Call list** in the solarexit edition (traverseplatforms.com/tx-5e1f0a3c/), for Revlution's callers. Code:
+`traverse/editions/solarexit/` (calls-api.php, calls-page.js, calls.css), put into this edition's build only by `editions/solarexit.cjs`;
+the other editions build as before. Data on the server, in `traverse-solarexit-private/calllist/` (never served, not in git):
+`homes.json` and `phones.json` (replaced whole by an import) and `calls.log` (every call, append-only; never touched by an import).
+
+- Who: admins, managers, sales reps and **setters** (the role for callers: no prices, quotes, customers or payments). Not technicians.
+- Outcomes: no answer, left voicemail, talked (interested / not interested), call back on a date (needs the day), appointment set, wrong
+  number (that number is struck for everyone), do not call (the home's numbers are hidden from everyone, for good; no more calls logged).
+  Who and when come from the sign-in. Each call also shows on the door card under "Call list".
+- A number the lookup flags Do Not Call (registry or litigator column) is never shown and never a Call link; the row says one is held back.
+- Nothing is sent: no texts, no emails, no dialer. A call is the caller's own phone (tel: link).
+
+Commands (print counts only):
+- `node traverse/editions/solarexit-calls.mjs homes`: after `out/build-solar-score.mjs` (its Door Id column) and a build of the edition
+  (`node traverse/editions/build-editions.cjs solarexit`, from traverse/app); then `node traverse/editions/solarexit-calls.mjs upload homes`.
+- When the phone lookup comes back: `node traverse/editions/solarexit-calls.mjs phones <results.csv>` (any CSV: matched by street address +
+  ZIP, then address + city; every phone column with its type and DNC flags), read the counts it prints, then
+  `node traverse/editions/solarexit-calls.mjs upload phones`. Re-running either replaces that file; calls stay.
+- Test: `node traverse/app/review-solarexit-calls-1211/tests/calllist-test.mjs` (throwaway install, made-up numbers).

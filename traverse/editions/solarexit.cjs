@@ -15,6 +15,14 @@
 //             (solar-utilities.json left out), nothing about leases, loans, contracts, credit or money. No people-search ("Look up
 //             number" opens TruePeopleSearch / FastPeopleSearch: taken out), no Google imagery (the Google satellite links taken out).
 'use strict';
+const fs = require('fs');
+const path = require('path');
+/* the call list (2026-12-11, Matthew: the call center works the scored solar homes inside the app, every call logged on the house): its
+   page code, styles and API live in ./solarexit/ as plain files (lintable), put in below on this edition's build only */
+const CALLS_DIR = path.join(__dirname, 'solarexit');
+const CALLS_JS = fs.readFileSync(path.join(CALLS_DIR, 'calls-page.js'), 'utf8');
+const CALLS_CSS = fs.readFileSync(path.join(CALLS_DIR, 'calls.css'), 'utf8');
+const CALLS_PHP = (() => { const t = fs.readFileSync(path.join(CALLS_DIR, 'calls-api.php'), 'utf8'); const a = t.indexOf('/* SOLAREXIT-CALLS-BEGIN'); if (a < 0) throw new Error('calls-api.php: no BEGIN mark'); return t.slice(a); })();
 
 /* the towns whose permit source records solar (permit-index.json kinds), filled in by build-editions from the data */
 const BANDS = [['2016-2019', '2016 to 2019', 2016, 2019], ['2020-2021', '2020 to 2021', 2020, 2021], ['2022-2023', '2022 to 2023', 2022, 2023], ['2024-', '2024 on', 2024, 9999]];
@@ -117,7 +125,7 @@ function pageSwaps(html, rep) {
   /* 5. the edition's code, after ORDER and FILT exist; PLAN_MORE comes later in the page, so its entries go in at the plan */
   const planBit = SX_JS.slice(SX_JS.indexOf('  SX_BANDS.forEach(function (bd) { PLAN_MORE'));
   html = rep(html, "  var ORDER = [['street', 'Street order', 'list'], ['best', 'Best first', 'chart'], ['near', 'Nearest', 'near'], ['bestnear', 'Best near me', 'near'], ['route', 'Route', 'route']];\n",
-    "  var ORDER = [['street', 'Street order', 'list'], ['best', 'Best first', 'chart'], ['near', 'Nearest', 'near'], ['bestnear', 'Best near me', 'near'], ['route', 'Route', 'route']];\n" + SX_JS.replace(planBit, ''), 1, 'sx code');
+    "  var ORDER = [['street', 'Street order', 'list'], ['best', 'Best first', 'chart'], ['near', 'Nearest', 'near'], ['bestnear', 'Best near me', 'near'], ['route', 'Route', 'route']];\n" + SX_JS.replace(planBit, '') + CALLS_JS, 1, 'sx code');
   html = rep(html, "    ['nosol', 'No solar on record', function () { return false; }, { nosol: true }]   /* 2026-10-29: no solar permit (or panels removed) */\n  ];\n",
     "    ['nosol', 'No solar on record', function () { return false; }, { nosol: true }]   /* 2026-10-29: no solar permit (or panels removed) */\n  ];\n" + planBit, 1, 'sx plan filters');
   /* 6. orders: Newest / Oldest install first, and the list opens on Newest */
@@ -132,8 +140,12 @@ function pageSwaps(html, rep) {
   html = rep(html, "    if (t === 'roof') {\n      if (cardOn('hail'))", "    sxCols(c);\n    if (t === 'roof') {\n      if (cardOn('hail'))", 1, 'sx plan cols');
   html = rep(html, "      if (F.kwh && !(d.solar && d.solar.kwh >= F.kwh)) return false;\n",
     "      if (F.kwh && !(d.solar && d.solar.kwh >= F.kwh)) return false;\n      if (F.psy && !sxBandOk(d, F.psy)) return false;\n", 1, 'sx plan filter');
-  /* 9. its styles, after the page's own */
-  html = rep(html, '\n</head>', '\n<style id="sx-styles">' + SX_CSS + '</style>\n</head>', 1, 'sx css');
+  /* 9. the call list (2026-12-11): a tile on the home (phone and computer), its block on the door card (the home's calls) */
+  html = rep(html, "    box.appendChild(hero);\n    var sc0 = startCard();", "    box.appendChild(hero);\n    if (sxcOn()) box.appendChild(sxcTile());\n    var sc0 = startCard();", 1, 'sx calls tile');
+  html = rep(html, "    page.appendChild(hero);\n    var sc1 = startCard();", "    page.appendChild(hero);\n    if (sxcOn()) page.appendChild(sxcTile());\n    var sc1 = startCard();", 1, 'sx calls desk tile');
+  html = rep(html, "    if (d.note && S.editNote !== d.id) wrap.appendChild(noteBlock(d));\n", "    var sxcb = sxcDoorBlock(d); if (sxcb) wrap.appendChild(sxcb);\n    if (d.note && S.editNote !== d.id) wrap.appendChild(noteBlock(d));\n", 1, 'sx calls door');
+  /* 10. its styles, after the page's own */
+  html = rep(html, '\n</head>', '\n<style id="sx-styles">' + SX_CSS + CALLS_CSS + '</style>\n</head>', 1, 'sx css');
   return html;
 }
 
@@ -141,6 +153,8 @@ function pageSwaps(html, rep) {
 function apiSwaps(r, rep) {
   /* the installer company (si) rides with the solar permit keys; every other edition's API keeps s and so only */
   r = rep(r, "const PERMIT_KEY = ['roof' => ['r', 'm'], 'solar' => ['s', 'so'],", "const PERMIT_KEY = ['roof' => ['r', 'm'], 'solar' => ['s', 'so', 'si'],", 1, 'sx api permit key');
+  /* the call list's two actions (2026-12-11), after the sign-in, the roles' gates and the view-as rules have run */
+  r = rep(r, "if ($action === 'mark') {\n", CALLS_PHP + "\nif ($action === 'mark') {\n", 1, 'sx api calls');
   return r;
 }
 

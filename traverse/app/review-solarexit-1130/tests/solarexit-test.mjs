@@ -29,7 +29,7 @@ console.log('The built data');
   const idx = JSON.parse(readFileSync(join(SRC, 'index.json'), 'utf8'));
   const sum = idx.regions.reduce((a, r) => a + r.doors, 0);
   t(idx.regions.length === 20, '20 towns (' + idx.regions.length + ')');
-  t(sum === 27890, 'index counts 27,890 doors (' + sum + ')');
+  t(sum >= 27890, 'index counts the solar-permit doors (' + sum + '; 27,890 on 30 Nov, 28,141 after the 1 Dec permit refresh)');
   let n = 0, withS = 0, val = 0, inst = 0, persons = 0;
   for (const r of idx.regions) {
     const town = JSON.parse(readFileSync(join(SRC, r.key + '.json'), 'utf8'));
@@ -42,7 +42,7 @@ console.log('The built data');
     }
     if (tn !== r.doors) t(false, r.key + ': index says ' + r.doors + ', file holds ' + tn);
   }
-  t(n === 27890 && withS === n, 'every door in the town files has a solar permit (' + withS + ' of ' + n + ')');
+  t(n === sum && withS === n, 'every door in the town files has a solar permit (' + withS + ' of ' + n + ')');
   t(val === 0, 'no county value on any door');
   t(inst > 14000, 'installer company on ' + inst + ' doors');
   t(persons === 0, 'no installer name that reads as a person or the owner (' + persons + ')');
