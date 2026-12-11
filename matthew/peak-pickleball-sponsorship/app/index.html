@@ -465,7 +465,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .sgbox>.tbody{padding:14px 16px 16px}@media (max-width:640px){.sgbox>.tbody{padding:12px 10px 14px}}
 .sgintro{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;margin:0 0 12px}.sgbox .sgwhy{font-size:14px;margin:0;color:var(--soft)}
 .sgsum{font:700 12.5px var(--sans);padding:3px 10px;border-radius:999px;background:var(--t,var(--chip));color:var(--k,var(--ink))}
-.sglist{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}@media (min-width:860px){.sglist{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.sgauto{margin:2px 0 0;font-size:12.5px}.sglist{display:grid;grid-template-columns:minmax(0,1fr);gap:12px}@media (min-width:860px){.sglist{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .sglist>.empty,.sglist>.sgmore,.sglist>.sgrejhist{grid-column:1/-1}
 .sgrow{display:flex;flex-direction:column;gap:9px;padding:14px 16px;background:var(--sgc);border:1px solid var(--sgb);border-left:5px solid var(--sgb);border-radius:12px;min-width:0;overflow:hidden}
 :root[data-theme="light"] .sgrow{box-shadow:0 1px 3px rgba(20,24,30,.07)}
@@ -835,7 +835,7 @@ table.tct.tcx{--tccols:minmax(0,2.4fr) minmax(0,1.5fr) minmax(0,1.1fr) 82px 58px
 .tct tr.tcg th{display:block;padding:0;border:0;background:none;text-align:left;font:800 15px var(--disp,var(--sans));color:var(--ink)}.tct tr.tcg th b{margin-left:8px;font:700 12px var(--sans);color:var(--soft);background:color-mix(in srgb,var(--ink) 9%,transparent);border-radius:999px;padding:1px 8px}
 .tct tr.tcempty{display:block}.tct tr.tcempty td{padding:16px;text-align:center;white-space:normal}
 .tckc{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--ink) 8%,transparent);color:var(--ink);box-sizing:border-box}
-.tcheat{display:inline-block;font:700 11px var(--sans);padding:1px 7px;border-radius:999px;vertical-align:1px}.tcheat.hot{background:#dc2626;color:#fff}.tcheat.warm{background:#f59e0b;color:#1f1300}
+.tcheat{display:inline-block;font:700 11px var(--sans);padding:1px 7px;border-radius:999px;vertical-align:1px}.rptb{display:inline-block;flex:none;font:700 11px var(--sans);padding:1px 7px;border-radius:999px;vertical-align:2px;background:#6d28d9;color:#fff;margin-left:6px;white-space:nowrap;letter-spacing:0}h2 .rptb{font-size:12px;padding:2px 9px;margin-left:10px;vertical-align:3px}.tcheat.hot{background:#dc2626;color:#fff}.tcheat.warm{background:#f59e0b;color:#1f1300}
 @media (max-width:640px){.tcfbtn{display:inline-flex;align-items:center;gap:4px}.tcwrap:not(.fopen) .tcfilters{display:none}.tcfl,.tcfl select,.tckind summary{width:100%;max-width:none}.tcfilters>*{flex:1 1 100%}.tckl{width:100%}
   .tcscroll{max-height:none;overflow:visible;padding:0 6px 6px}
   /* the phone: the two-line card of 8 Dec .1. Line 1 the name, Hot or Warm and the kind, the phone, email and rank at the right; line 2 the
@@ -979,7 +979,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-10.10';   /* 10 Dec .10: the Design studio designs anything (J.A.R.V.I.S. on Sonnet 5.5, drawn by the cloud renderer), print PDFs with bleed. Before: 10 Dec .9: Review replies daily limit (75), newest first, 1-3 stars for Tyler and Cammie. Before: 2026-12-10.8 */   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
+  var BUILD = '2026-12-11.1';   /* 11 Dec .1: Repeat advertiser ×N on the card, To contact and the Leads board. Before: 2026-12-10.10 */ /* 10 Dec .10: the Design studio designs anything (J.A.R.V.I.S. on Sonnet 5.5, drawn by the cloud renderer), print PDFs with bleed. Before: 10 Dec .9: Review replies daily limit (75), newest first, 1-3 stars for Tyler and Cammie. Before: 2026-12-10.8 */   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -1164,6 +1164,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     L.forEach(function (x) { types[x.type] = 1; });
     return types.sponsor || Object.keys(types).length >= 2 || L.some(function (x) { return x.date >= wk; }) ? 'hot' : 'warm';
   };
+  /* 11 Dec (Matthew: those advertising many times a day or a week "are willing to spend money into advertising"): Repeat advertiser ×N,
+     from the server's count of the card's ad sightings (rpt: n times, d days, line = the card's note) */
+  var rptBadge = function (r) { if (!r || !r.rpt || !(r.rpt.n >= 2)) return null; var s = el('span', 'rptb', 'Repeat advertiser ×' + r.rpt.n); s.title = r.rpt.line || ''; s.setAttribute('data-rpt', String(r.rpt.n)); return s; };
   var adWhy = function (r) { var L = r.seen || [], t = {}; L.forEach(function (x) { t[x.type] = 1; }); return t.sponsor ? 'sponsors something local' : Object.keys(t).length >= 2 ? 'seen in ' + Object.keys(t).length + ' places' : 'seen in the last 7 days'; };
   var secOf = function (r) { return r.list === 'renew' ? 'peak' : r.list || 'local'; };
   /* who a call reaches first (2026-10-21): direct to a good person, a small organisation's main line, a front desk, then email only */
@@ -1846,6 +1849,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var cell = function (k, txt, title) { var td = el('td', 'tc-' + k + (txt ? '' : ' blank'), txt || '–'); if (txt && title) td.title = title; tr.appendChild(td); return td; };
       var nm = el('td', 'tc-name'), nb = el('b', null, r.name); nb.title = r.name; nm.appendChild(nb); tr.appendChild(nm);
       if (h) { var hc = el('span', 'tcheat ' + h, h === 'hot' ? 'Hot' : 'Warm'); hc.title = h === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; nm.appendChild(hc); }
+      var rb0 = X ? null : rptBadge(r); if (rb0) nm.appendChild(rb0);   /* 11 Dec: Repeat advertiser ×N */
       var kv = kindOf(r), kc = el('td', 'tc-kind' + (kv ? '' : ' blank')); if (kv) { var kk = el('span', 'tckc', kv); kk.title = kv; kc.appendChild(kk); } else kc.textContent = '–'; tr.appendChild(kc);
       var mi = milesOf(r);
       cell('city', cityOf(r), cityOf(r));
@@ -2054,7 +2058,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
           if (!L.length) { lst.appendChild(el('div', 'bempty', 'Nobody here matches.')); return; }
           L.slice(0, F.n).forEach(function (r) {
             var c = el('div', 'bcard bc2' + (S.sel === r.id ? ' on' : '') + (isLate(r) ? ' late' : isDue(r) ? ' due' : '')); c.tabIndex = 0; c.setAttribute('role', 'button'); c.setAttribute('data-id', r.id);
-            var l1 = el('div', 'bl1'); l1.appendChild(el('b', null, r.name)); l1.appendChild(avatar(r.owner)); c.appendChild(l1);
+            var l1 = el('div', 'bl1'); l1.appendChild(el('b', null, r.name)); var rb1 = rptBadge(r); if (rb1) l1.appendChild(rb1); l1.appendChild(avatar(r.owner)); c.appendChild(l1);
             var de = dueEl(r), l2 = el('div', 'bl2'); if (de) l2.appendChild(de); l2.appendChild(el('small', 'lc', r.last ? lastShort(r.last) : 'Not contacted yet')); c.appendChild(l2);
             if (hk) (r.seen || []).slice().sort(function (a, c2) { return c2.date.localeCompare(a.date); }).slice(0, 3).forEach(function (x) { c.appendChild(el('small', 'bseen', adLine(x))); });
             var open = function () { if (!S.sel) S.listY = window.scrollY; S.sel = r.id; draw(); };
@@ -2289,7 +2293,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function card(r) {
     var X = isX(), d = el('aside', 'detail'); d.setAttribute('data-id', r.id);
     var cx = el('button', 'lnk close', 'Close ×'); cx.type = 'button'; cx.addEventListener('click', function () { S.sel = null; draw(); window.scrollTo(0, S.listY || 0); }); d.appendChild(cx);
-    d.appendChild(el('h2', null, r.name));
+    var h2n = el('h2', null, r.name), rb2 = X ? null : rptBadge(r); if (rb2) h2n.appendChild(rb2); d.appendChild(h2n);   /* 11 Dec: Repeat advertiser ×N */
     d.appendChild(el('div', 'sub', (isGolf(r) ? ['Golf course', golfAcc(r), r.miles != null ? r.miles + ' mi from Peak' : ''] : X ? ['Priority ' + r.pri, r.cat, r.mine ? 'added on the desk by ' + r.by : ''] : [LISTNAME[r.list], r.kind, r.score != null ? 'score ' + r.score + (r.list === 'local' ? '' : r.list === 'batch2' ? '/10' : '/9') : '', milesOf(r) != null ? milesOf(r) + ' mi from Peak' : '']).filter(Boolean).join(' · ')));
     var qb = quickBar(r, d); if (qb) d.appendChild(qb);   /* Call, Text, Email: pinned at the top (2026-11-25) */
     if (r.why) { var w = el('div'); w.style.fontSize = '14px'; if (X) w.appendChild(el('b', null, 'Why Peak: ')); w.appendChild(document.createTextNode(r.why)); d.appendChild(w); }
@@ -3184,12 +3188,14 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     /* 4 Dec night facelift (Matthew: "it all kind of just blends"): one short line and the count up top, each find its own card below */
     var body = t._body, info = el('div', 'sgintro'), sum = el('span', 'sgsum'); sum.hidden = true;
     info.appendChild(el('p', 'soft sgwhy', 'New finds each morning. Keep looks it up first; Reject removes it for good.')); info.appendChild(sum);
+    var autoL = el('p', 'soft sgauto'); autoL.hidden = true; info.appendChild(autoL);   /* 11 Dec: duplicates the server took out before they got here */
     body.appendChild(info);
     var list = el('div', 'sglist'); body.appendChild(list);
     var paint = function () {
       list.textContent = '';
       if (!SG.items) { sum.hidden = true; list.appendChild(el('div', 'empty', 'Loading…')); return; }
       var bn = t.querySelector('.bh .bn'); if (bn) bn.textContent = String(SG.items.length);
+      autoL.hidden = !SG.auto; autoL.textContent = SG.auto ? SG.auto + (SG.auto === 1 ? ' duplicate' : ' duplicates') + ' removed automatically today (each counted on its company’s card)' : '';
       var hotN = SG.items.filter(sgHot).length; sum.hidden = !SG.items.length; sum.textContent = SG.items.length + ' waiting' + (hotN ? ' · ' + hotN + ' Hot if kept' : '');
       if (!SG.items.length) { list.appendChild(el('div', 'empty', 'Nothing waiting. New finds come in each morning.')); sgRejected(list); sgMine(list); return; }
       SG.items.slice(0, SG.show).forEach(function (it) { list.appendChild(sgRow(it, paint)); });
@@ -3280,7 +3286,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function sgFetch() {
     if (SG.busy) return; SG.busy = true;
     api('sglist').then(function (j) { SG.busy = false; if (!j.ok) { toast(j.error || 'Suggested did not load.'); return; }
-      SG.items = j.items || []; SG.rej = j.rejectedList || null; SG.at = Date.now(); if (S.data.suggest) S.data.suggest.n = j.n;
+      SG.items = j.items || []; SG.rej = j.rejectedList || null; SG.auto = +j.autoToday || 0; SG.at = Date.now(); if (S.data.suggest) S.data.suggest.n = j.n;
       if (SG.paint && document.querySelector('.sgbox')) SG.paint();
       if (SG.sheet) SG.sheet();
       clearTimeout(SG.timer); if (SG.items.some(function (x) { return x.lk && x.lk.state === 'running'; })) SG.timer = setTimeout(sgFetch, 3000);
@@ -3433,6 +3439,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function seenSec(r) {
     var s = el('div', 'card seensec'); s.setAttribute('data-seen', String((r.seen || []).length)); var ht = adHeat(r);
     var h = el('h3', null, 'Where we saw them'); if (ht) { var hb = el('span', 'tag heat ' + ht, ht === 'hot' ? 'Hot' : 'Warm'); hb.title = ht === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; h.appendChild(hb); } s.appendChild(h);
+    if (r.rpt) s.appendChild(el('div', 'fuhint rptline', r.rpt.line));   /* 11 Dec: the repeat advertiser line */
     (r.seen || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).forEach(function (x) {
       var row = el('div', 'seenrow'); row.appendChild(el('b', null, adLine(x)));
       if (x.link) { var a = el('a', null, x.link.replace(/^https?:\/\/(www\.)?/, '').slice(0, 60)); a.href = x.link; a.target = '_blank'; a.rel = 'noopener noreferrer'; row.appendChild(document.createTextNode(' · ')); row.appendChild(a); }

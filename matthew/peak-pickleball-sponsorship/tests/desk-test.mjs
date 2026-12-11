@@ -2688,8 +2688,9 @@ try {
         ok(ML.ok && ML.owner && JSON.stringify(ML.toSign.map((x) => x.cid).sort()) === JSON.stringify(W.all) && ML.toSign.every((x) => !x.mine && x.who === 'Tyler Somogye') && MT && MT.n.all === W.all.length && MT.n.mine === 0 && MT.n.who['Tyler Somogye'] === W.all.length && !(await mc('me')).summary.tosign,
           'Matthew sees every one waiting, each labelled with whose signature (Tyler’s), and has none of his own to sign');
         { const MK = (await mc('me')).tiles.map((t) => t.k), SK = (await sw('me')).tiles.map((t) => t.k), sh = (await mc('me')).tiles.filter((t) => ['inbox', 'proposals', 'expo', 'hiring'].includes(t.k)).map((t) => t.href).join(' ');
-          ok(['desk', 'contracts', 'inbox', 'proposals', 'expo', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'design', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/inbox ../#sponsor/proposals ../#expo/today ../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
+          ok(['desk', 'contracts', 'inbox', 'expo', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'design', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/inbox ../#expo/today ../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
             `Matthew’s home has a tile for everything (${MK.join(', ')}); the desk shortcuts are his only`);
+          ok(!MK.includes('proposals') && !SK.includes('proposals'), '11 Dec: no Proposals tile on any home (Contracts took its place); Make a proposal stays in the desk');
           /* 10 Dec .8 (Matthew: "cai also i think got her hiring access removed after all the updates we did so I think she might need that back."): the Hiring tile for everyone Hiring lets in, theirs under Your profile */
           const BT = (await bl('me')).tiles, BH = BT.filter((t) => t.k === 'hiring');
           ok(BH.length === 1 && BH[0].href === '../#sponsor/me/hiring' && !['inbox', 'proposals', 'expo'].some((k) => BT.some((t) => t.k === k)) && !!(await bl('data')).hiring && !(await b('me')).tiles.some((t) => t.k === 'hiring'),
@@ -4173,6 +4174,7 @@ try {
       ok(dz._status === 403 && (await gx('data')).me.propMake === false && !(await gx('data')).propSide, 'and no sponsor proposal: the deal builder answers 403, no sponsor side in its data'); }
     ok((await gx('del', { world: 'expo', id: H.id })).ok, 'the hand-added one removed again (tidy)');
   } catch (e) { failN++; console.log('  FAIL Golf courses threw: ' + e.stack); }
+  const RPT = {};   /* 11 Dec: the repeat-advertiser cards, for the screens */
   /* ---- 9 Dec 2026: Change terms (a proposal's price, months and start, the same link updated), Finder doubles (a sighting of a company
      already on the desk goes on its card, never Suggested), Inbox auto-filing (Filed for you) ---- */
   console.log('9 Dec: Change terms, Finder doubles, Inbox auto-filing');
@@ -4304,6 +4306,93 @@ try {
     ok((await b('inboxunfile', { iid: 'nope00000000' }))._status === 404 || (await b('inboxunfile', { iid: 'nope00000000' })).ok === false, 'Put back on no such email: refused');
   } catch (e) { failN++; console.log('  FAIL 9 Dec checks threw: ' + e.stack); }
   writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 2 }));   /* open again for the screens, whatever happened above */
+  /* ---- 11 Dec 2026: Repeat advertisers (Matthew: Claire's duplicate rejects show companies "advertising multiples times a day or multiples
+     times a week ... can you move their rating up. or leave some sort or notation"), and the finders' duplicates kept out of Suggested
+     ("we are already scanning for dupes before we give it to her ... and remove them automatically") ---- */
+  console.log('11 Dec: Repeat advertisers, duplicates kept out of Suggested');
+  try {
+    const DAYr = (n) => later(-n), radio = (st, n, t, words, heard) => ({ type: 'radio', note: `${st}, day ${n}, ${t}: '${words}'` + (heard ? ` (heard ${heard} times)` : ''), date: DAYr(n) });
+    const autoR = (rows) => JSON.parse(execFileSync('php', [join(WEB, 'api/desk.php'), 'adseen-auto'], { encoding: 'utf8', env, input: JSON.stringify(rows) }));
+    const recR = async (id) => (await a('data')).sponsor.recs.find((x) => x.id === id);
+    const rptNotes = (R) => (R.notes || []).filter((n) => n.by === 'J.A.R.V.I.S.' && /^Repeat advertiser:/.test(n.note));
+    const mk = async (name, seen) => (await a('adseen', { name, ...seen })).id;
+    RPT.A = await mk('Olsen Quartzwick Plumbing and Heating', radio('94.3 KILO', 3, '7:00 am', 'Call Olsen', 2));
+    RPT.B = await mk('Scales and Tails Zebrafin', radio('94.3 KILO', 1, '4:41 pm', 'Stop by'));
+    RPT.C = await mk('Kratos Vimbly Health', radio('94.3 KILO', 4, '5:56 pm', 'Kratos'));
+    RPT.CH = await mk('Chainly Burgerhaus', radio('KRDO NewsRadio', 2, '9:00 am', 'Burgers'));
+    await a('note', { world: 'sponsor', id: RPT.CH, note: 'Removed from hot leads 11 Dec: a national chain (chain)' });
+    RPT.OFF = await mk('Gonewell Roofing Rpt', radio('KRDO NewsRadio', 2, '9:30 am', 'Roofs')); await a('del', { id: RPT.OFF });
+    RPT.ONE = await mk('Onceonly Bakery Rpt', radio('KRXP 103.9', 2, '10:00 am', 'Bread'));
+    RPT.S1 = (await a('add', { world: 'sponsor', name: 'Stork Quillon Remodel', kind: 'Test' })).id; RPT.S2 = (await a('add', { world: 'sponsor', name: 'Stortry Quillon Remodel', kind: 'Test' })).id;
+    const R0 = await recR(RPT.A); ok(R0.rpt && R0.rpt.n === 2 && R0.rpt.d === 1 && rptNotes(R0).length === 1 && /heard 2 times in one day \(94\.3 KILO\)/.test(rptNotes(R0)[0].note) && /more than once a day/.test(rptNotes(R0)[0].note),
+      'one sighting heard twice in a day: already a repeat advertiser (×2, “more than once a day”), one note by J.A.R.V.I.S.');
+    ok(!(await recR(RPT.ONE)).rpt && !rptNotes(await recR(RPT.ONE)).length, 'heard once: no badge, no note');
+    /* Claire's duplicate rejects from before (as they sit in suggest.json live) */
+    { const f = join(LD, 'suggest.json'), J = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : { items: {}, no: {} }; J.items = J.items || {}; J.no = J.no || {};
+      const rj = (sid, name, seen, reason = 'duplicate', desk = null) => { J.items[sid] = { sid, name, site: '', state: 'rejected', by: 'Claire', done: Math.floor(Date.now() / 1000) - 3600, reason, note: '', seen, at: 1, finder: 'radio', desk }; };
+      rj('a11d000001', 'Olson Quartzwick Plumbing & Heating', [radio('KRDO NewsRadio', 2, '8:15 am', 'Olson'), radio('KRDO NewsRadio', 2, '5:10 pm', 'Olson', 3)]);
+      rj('a11d000002', 'Scales & Tales Zebrafin', [radio('94.3 KILO', 1, '6:02 pm', 'Scales')]);
+      rj('a11d000003', 'Kratos Vimbly', [radio('94.3 KILO', 3, '8:00 am', 'Kratos'), radio('94.3 KILO', 2, '8:00 am', 'Kratos')]);
+      rj('a11d000004', 'Chainly Burgerhaus', [radio('KRDO NewsRadio', 1, '9:00 am', 'Burgers')]);
+      rj('a11d000005', 'Gonewell Roofing Rpt', [radio('KRDO NewsRadio', 1, '9:30 am', 'Roofs')]);
+      rj('a11d000006', 'Stort Quillon Remodel', [radio('KRDO NewsRadio', 1, '7:30 am', 'Remodel')]);
+      rj('a11d000007', 'Megamart Nationwide Rpt', [radio('KRXP 103.9', 1, '10:00 am', 'Megamart')], 'national chain');
+      writeFileSync(f, JSON.stringify(J)); }
+    const D0 = await a('data'), fr = D0.sponsor.recs.filter((r) => !r.owner && r.stage === 'new' && r.list !== 'renew' && !r.rpt && ![RPT.CH, RPT.ONE].includes(r.id));
+    const X1 = fr[0].id, X2 = fr[1].id; writeFileSync(join(LD, 'hot-rank.json'), JSON.stringify({ [X1]: 1, [X2]: 2, [RPT.B]: 3 }));
+    const L0 = lines('events.log').length, dry = JSON.parse(php(['repeatads']));
+    const mOf = (n) => dry.matched.find((x) => x.name === n);
+    ok(dry.ok && !dry.go && lines('events.log').length === L0 && mOf('Olson Quartzwick Plumbing & Heating')?.id === RPT.A && mOf('Olson Quartzwick Plumbing & Heating').how === 'spelling' && mOf('Scales & Tales Zebrafin')?.id === RPT.B && mOf('Kratos Vimbly')?.id === RPT.C,
+      'repeatads (dry): Olson → Olsen, Scales & Tales → Scales and Tails, Kratos → Kratos Health matched; nothing written');
+    ok(dry.unsure.some((x) => x.name === 'Stort Quillon Remodel' && x.how === 'unsure' && x.cands.length >= 2) && !mOf('Stort Quillon Remodel'), 'two cards fit about as well (Stork / Stortry): unsure, listed, not matched');
+    ok(dry.skipped.some((x) => x.name === 'Chainly Burgerhaus' && /hot leads/.test(x.why)) && dry.skipped.some((x) => x.name === 'Gonewell Roofing Rpt' && /removed/.test(x.why)) && !mOf('Megamart Nationwide Rpt'), 'a card taken out of hot leads (chain) or removed: skipped; a chain reject is not a duplicate');
+    const go = JSON.parse(php(['repeatads', '--go'])), again = JSON.parse(php(['repeatads', '--go']));
+    const A = await recR(RPT.A), B = await recR(RPT.B), C = await recR(RPT.C), CH = await recR(RPT.CH), HR = json('hot-rank.json');
+    ok(go.ok && A.rpt.n === 6 && A.rpt.d === 2 && rptNotes(A).length === 1 && rptNotes(A)[0].note.startsWith('Repeat advertiser: heard 6 times on 2 days (KRDO NewsRadio, 94.3 KILO), ') && /They pay for advertising regularly\.$/.test(rptNotes(A)[0].note),
+      'Olsen: heard 6 times on 2 days (KRDO NewsRadio, 94.3 KILO): one note, “They pay for advertising regularly.” (' + (rptNotes(A)[0] || {}).note + ')');
+    ok(B.rpt.n === 2 && B.rpt.d === 1 && C.rpt.n === 3 && C.rpt.d === 3 && rptNotes(C).length === 1, 'Scales and Tails ×2 in a day; Kratos Health ×3 on 3 days');
+    ok(!CH.rpt && !rptNotes(CH).length && !(CH.seen || []).some((y) => /day 1/.test(y.note)) && !(HR[RPT.CH]) && !(HR[RPT.OFF]), 'the chain card and the removed card: no sighting added, no note, not ranked');
+    ok(HR[RPT.C] < HR[RPT.A] && HR[RPT.A] < HR[RPT.B] && HR[RPT.B] < HR[X1] && HR[X1] < HR[X2] && Object.keys(HR).filter((id) => HR[id] < HR[RPT.B]).every((id) => (go.repeat || []).some((y) => y.id === id)),
+      `hot-rank: repeat advertisers first (more days, then more times: Kratos ${HR[RPT.C]}, Olsen ${HR[RPT.A]}, Scales ${HR[RPT.B]}), the others after in their old order (${HR[X1]}, ${HR[X2]})`);
+    ok(again.sightings === 0 && (await recR(RPT.A)).notes.length === A.notes.length, 'run again: nothing new (no second note, no doubled sightings)');
+    const ids0 = [RPT.A, RPT.B, RPT.C].map((x) => "'" + x + "'").join(',');
+    const S0 = JSON.parse(execFileSync('php', ['-r', 'require getenv("STORE"); echo db()->query("SELECT COUNT(*) FROM act WHERE who = \'J.A.R.V.I.S.\' AND id IN (' + ids0 + ')")->fetchColumn();'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php') } }));
+    ok(S0 === 0, 'the notes are nobody’s work: no J.A.R.V.I.S. rows in the by-person counts for these cards (' + S0 + ')');
+    ok((await b('data')).sponsor.recs.find((x) => x.id === RPT.A).rpt.n === 6, 'a seller gets the same count (no access change)');
+    /* going forward: a finder's sighting of a company on the desk */
+    const f1 = autoR([{ name: 'Kratos Vimbly Health', ...radio('KRDO NewsRadio', 1, '6:00 am', 'Kratos'), finder: 'radio' }]);
+    const C2 = await recR(RPT.C);
+    ok(f1.rows[0].why === 'on desk' && C2.rpt.n === 4 && C2.rpt.d === 4 && rptNotes(C2).length === 1 && /heard 4 times on 4 days \(94\.3 KILO, KRDO NewsRadio\)/.test(rptNotes(C2)[0].note), 'a finder hears Kratos Health again: ×4 on 4 days, the one note rewritten in place');
+    /* the finders' duplicates never reach Suggested: a spelling of a card, a spelling of a chain Claire rejected */
+    const sg0 = Object.values(json('suggest.json').items).filter((x) => x.state === 'new').length, lg0 = lines('suggest.log').length;
+    const f2 = autoR([{ name: 'Olson Quartzwick Plumbing', ...radio('KRDO NewsRadio', 1, '8:20 am', 'Olson'), finder: 'radio' }, { name: 'Megamart Nationwyde Rpt', ...radio('KRXP 103.9', 0, '11:00 am', 'Megamart'), finder: 'radio' }]);
+    const A2 = await recR(RPT.A), LG = lines('suggest.log').slice(lg0).map((l) => JSON.parse(l));
+    ok(f2.rows[0].queued === false && f2.rows[0].card === RPT.A && A2.rpt.n === 7 && A2.rpt.d === 3 && rptNotes(A2).length === 1, '“Olson Quartzwick Plumbing” from a finder: not suggested, a sighting on Olsen’s card (×7 on 3 days)');
+    ok(f2.rows[1].queued === false && f2.rows[1].why === 'rejected' && Object.values(json('suggest.json').items).filter((x) => x.state === 'new').length === sg0, 'a spelling of a company Claire rejected as a chain: dropped, not re-suggested');
+    ok(LG.some((x) => x.do === 'autodup' && x.card === RPT.A) && LG.some((x) => x.do === 'autodrop' && /rejected before \(national chain\)/.test(x.how)), 'each one logged in suggest.log (autodup, autodrop)');
+    /* Claire's Reject "duplicate" from now on */
+    const CL = addAccount('Rpt Claire', 'outreach'), cl = client(); await cl('signin', { code: CL });
+    { const f = join(LD, 'myleads-team.json'), T = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : { who: [] }; T.who = [...new Set([...(T.who || ['Matthew Sharpe']), 'Rpt Claire'])]; writeFileSync(f, JSON.stringify(T)); }
+    { const f = join(LD, 'suggest.json'), J = JSON.parse(readFileSync(f, 'utf8'));
+      J.items.a11d000010 = { sid: 'a11d000010', name: 'Scales n Tails Zebra Fin', site: '', state: 'new', at: 2, seen: [radio('KRXP 103.9', 0, '1:00 pm', 'Scales')], finder: 'radio' };
+      J.items.a11d000011 = { sid: 'a11d000011', name: 'Brandnew Gizmo Shop Rpt', site: '', state: 'new', at: 3, seen: [radio('KRXP 103.9', 0, '2:00 pm', 'Gizmo')], finder: 'radio' };
+      writeFileSync(f, JSON.stringify(J)); }
+    const SL = await cl('sglist'); ok(SL.ok && typeof SL.autoToday === 'number' && SL.autoToday >= 2, `Suggested says how many were removed automatically today (${SL.autoToday})`);
+    const rj = await cl('sgreject', { sid: 'a11d000010', why: 'Duplicate' }), B2 = await recR(RPT.B);
+    ok(rj.ok && rj.rejected && rj.dupCard === RPT.B && json('suggest.json').items.a11d000010.state === 'rejected' && json('suggest.json').items.a11d000010.dupCard === RPT.B && B2.rpt.n === 3 && B2.rpt.d === 2 && rptNotes(B2).length === 1,
+      'Claire rejects a find as “Duplicate”: rejected as before, and its sighting goes onto the card it doubles (Scales and Tails ×3 on 2 days, one note)');
+    ok(Object.values(json('suggest.json').no).some((x) => x.why === 'Duplicate' && /Scales n Tails/.test(x.name)), 'the reject is remembered as always');
+    const rk = json('hot-rank.json'); ok(rk[RPT.B] < rk[X1], 'the rank is recomputed (Scales and Tails above the single sightings)');
+    /* the queue cleaned the same way */
+    { const f = join(LD, 'suggest.json'), J = JSON.parse(readFileSync(f, 'utf8'));
+      J.items.a11d000012 = { sid: 'a11d000012', name: 'Kratos Vimbley', site: '', state: 'new', at: 4, seen: [radio('KDZA/KQSC Classic Hits', 0, '3:00 pm', 'Kratos')], finder: 'radio' }; writeFileSync(f, JSON.stringify(J)); }
+    const qd = JSON.parse(php(['sgdedupe'])), qg = JSON.parse(php(['sgdedupe', '--go'])), I = json('suggest.json').items;
+    ok(qd.removed.some((x) => x.sid === 'a11d000012' && x.card === RPT.C) && !qd.removed.some((x) => x.sid === 'a11d000011') && I.a11d000012.state === 'kept' && I.a11d000012.by === 'J.A.R.V.I.S.' && I.a11d000011.state === 'new' && (await recR(RPT.C)).rpt.n === 5,
+      'sgdedupe --go: a waiting spelling of Kratos Health closed (its sighting on the card, ×5); a new company stays for Claire' + ` [${JSON.stringify(qd.removed)} | ${I.a11d000012.state} ${I.a11d000012.by} | ${I.a11d000011.state} ${I.a11d000011.note || ''} | ${(await recR(RPT.C)).rpt.n}]`);
+    ok(qg.ok && (await cl('sglist')).items.every((x) => x.sid !== 'a11d000012'), 'Claire’s Suggested no longer shows it');
+    const rn = await cl('sgreject', { sid: 'a11d000011', why: 'Not local' }); ok(rn.ok && !rn.dupCard, 'a reject for another reason adds nothing to any card' + (rn.ok ? '' : ' ' + JSON.stringify(rn)));
+    php(['removeaccount', 'Rpt Claire', '--go']);   /* the later checks count the outreach callers */
+  } catch (e) { failN++; console.log('  FAIL 11 Dec repeat advertisers threw: ' + e.stack); }
   /* ---- Matthew's ten decisions (7 Dec 2026): Home your own, Leads your own, proposals private, the Inbox's folders, See through their
      eyes, a No answer two days on, 3 tries ---- */
   console.log('7 Dec: your own Home and Leads, proposals private, the Inbox folders, See through their eyes, follow-ups');
@@ -4470,7 +4559,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-10.10' && old !== pg, 'the build stamp is 2026-12-10.10 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-11.1' && old !== pg, 'the build stamp is 2026-12-11.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4521,6 +4610,17 @@ try {
     await js(`(()=>{const s=document.querySelector('.tcsort');s.value='rank:1';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(250);
     ok(await jsUntil(`(()=>{const r=[...document.querySelectorAll('tr.tcr')];return r.length>=3&&r[0].dataset.id===${JSON.stringify(r1.id)}&&r[1].dataset.id===${JSON.stringify(r2.id)}&&r[0].querySelector('.tc-rank').textContent==='1'&&r[1].querySelector('.tc-rank').textContent==='2'&&r[2].querySelector('.tc-rank').textContent==='–'})()`), 'Rank: best first puts the ranked ones first, in rank order, the Rank column shows the rank; unranked after, with a dash');
     rmSync(join(LD, 'hot-rank.json')); await send('Page.reload'); await waitFor(`!!document.querySelector('tr.tcr')`, 'reload without the ranks'); }
+  console.log('Repeat advertiser on the screen (11 Dec)');
+  if (RPT.A) { try {
+    writeFileSync(join(LD, 'hot-rank.json'), JSON.stringify({ [RPT.A]: 1 })); await send('Page.reload'); await waitFor(`!!document.querySelector('tr.tcr')`, 'reload with Olsen ranked first');
+    await js(`(()=>{const s=document.querySelector('.tcsort');s.value='rank:1';s.dispatchEvent(new Event('change'));return 1})()`); await sleep(300);
+    ok(await jsUntil(`(()=>{const r=document.querySelector('tr.tcr');const b=r&&r.querySelector('.tc-name .rptb');return !!b&&r.dataset.id===${JSON.stringify(RPT.A)}&&/^Repeat advertiser ×\\d+$/.test(b.textContent)&&/^Repeat advertiser: heard/.test(b.title)})()`), 'To contact: Olsen’s row carries “Repeat advertiser ×N” (its line on hover)');
+    ok(await js(`!document.querySelector('tr.tcr[data-id=${JSON.stringify(RPT.ONE)}] .rptb')`), 'a single sighting has no badge');
+    await openCard(RPT.A);
+    ok(await jsUntil(`(()=>{const d=document.querySelector('.detail');const b=d&&d.querySelector('h2 .rptb');return !!b&&/^Repeat advertiser ×\\d+$/.test(b.textContent)&&/Repeat advertiser: heard \\d+ times on \\d+ days/.test(d.querySelector('.seensec .rptline').textContent)&&[...d.querySelectorAll('*')].some((x)=>x.children.length===0&&/^Repeat advertiser: heard/.test(x.textContent))})()`), 'the card: the badge by its name, the line under Where we saw them, and the note');
+    await shot('desk-repeat-advertiser-card.png');
+  } catch (e) { failN++; console.log('  FAIL 11 Dec on the screen threw: ' + e.stack); }
+    try { rmSync(join(LD, 'hot-rank.json'), { force: true }); await goHash('#sponsor/today'); await send('Page.reload'); await waitFor(`!!document.querySelector('tr.tcr')`, 'reload without the ranks'); } catch (e) { failN++; console.log('  FAIL 11 Dec back to Home threw: ' + e.stack); } }
   console.log('To contact (7 Dec: a table on Home; 7 Dec night: divided, a header bar, filters, Hot and Warm tabs)');
   D = await b('data');
   ok(await jsUntil(`(()=>{const t=document.querySelector('[data-blk="fresh"]');return !!t&&!t.classList.contains('shut')&&!!t.querySelector('tr.tcr')})()`), 'To contact opens by itself (not folded closed)');
@@ -6142,7 +6242,8 @@ try {
     await js(`(()=>{const b=document.querySelector('.sgbox');if(b&&b.classList.contains('shut'))b.querySelector('.bh').click();return 1})()`);
     ok(await jsUntil(`(()=>{const b=document.querySelector('.sgbox');if(!b)return false;const r=b.querySelector('.sgrow');return !!r&&/Old Town Bike Shop/.test(r.textContent)&&/In local business news/.test(r.textContent)&&/Website guess: oldtownbike.example/.test(r.textContent)&&/Why: Opening a second shop/.test(r.textContent)&&!!r.querySelector('[data-act="sgkeep"]')&&b.querySelector('.bn').textContent==='1'})()`), 'Claire: Suggested on Leads, each find with where it was seen, why, the website guess, Keep and Reject');
     ok(await jsUntil(`(()=>{const w=document.querySelector('.webbox');return !!w&&/Websites/.test(w.querySelector('h2').textContent)&&/not Peak business/.test(w.textContent)&&!!w.querySelector('[data-spot="automated-emails"]')&&/Automated emails: off/.test(w.textContent)&&/Websitefix Plumbing Co/.test(w.textContent)&&/Badsite Roofing Co/.test(w.textContent)&&/Rejected/.test(w.textContent)&&/Kept/.test(w.textContent)&&!!w.querySelector('button[data-id]')&&w.querySelector('.bn').textContent==='2'})()`), 'Claire: Websites tile on Leads, below Suggested: company, site, who, when, kept or rejected, the hot-lead link for the kept one, and the marked spot for automated emails (off)');
-    await js(`document.querySelector('.sgbox').scrollIntoView({block:'start'})`); await sleep(200); await shotF('computer-1440-dark-claire-suggested.png');
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.sgbox .sgauto');return !!l&&!l.hidden&&/duplicates? removed automatically today/.test(l.textContent)})()`), '11 Dec: Suggested says quietly how many duplicates were removed automatically today');
+    await js(`document.querySelector('.sgbox').scrollIntoView({block:'start'})`); await sleep(200); await shotF('computer-1440-dark-claire-suggested.png'); await shot('desk-suggested-auto-removed.png');
     await js(`document.querySelector('.sgrow [data-act="sgreject"]').click()`); await sleep(300);
     ok(await js(`!!document.querySelector('.sgrejsheet [data-f="why"]')&&!!document.querySelector('.sgrejsheet textarea[data-f="note"]')&&!!document.querySelector('.sgrejsheet [data-act="sgrejectgo"]')&&!!document.querySelector('.sgrejsheet input[type=checkbox][data-f="web"]')&&/Website needs work/.test(document.querySelector('.sgrejsheet').textContent)`), 'Reject opens a sheet: why and notes (both optional)'); await shotF('computer-1440-dark-claire-suggested-reject.png');
     await js(`document.querySelector('.sgrejsheet .close').click()`); await sleep(200);

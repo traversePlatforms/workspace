@@ -315,7 +315,14 @@ try {
   s = await cli(['sync', '--no-alert']); ok(s.j.ok && [T1, T3, T4, T5, T6].every((h) => store().items[h].state === 'waiting'), 'six more reviews waiting');
   const TEAM2 = [['Tyler', TY], ['Cammie', CA]], OTHERS = [['Scott Wilson', SC], ['Brandon Long', BR], ['Claire', CLR], ['Test Seller', sl]];
   ok(!existsSync(TEAMF) && (await m('rvteam')).on === false, 'no switch file: Off');
-  const sumOff = {}; for (const [n, c] of TEAM2) sumOff[n] = JSON.stringify((await c('me')).summary?.reviews ?? null);
+  /* 11 Dec (Matthew: Cammie and Tyler's "number on their homepage to reflect the 1-3 star reviews. Dont give them access to the 5 stars"):
+     the summary card's reviews line, with a backlog of every star waiting (582), counts only the 1-3 star ones for them; Matthew's stays all */
+  mkdirSync(join(LD, 'numbers'), { recursive: true });
+  writeFileSync(join(LD, 'numbers', 'numbers.json'), JSON.stringify({ sections: [{ asOf: '2026-12-10', rows: [{ key: 'rUnreplied', asOf: '2026-12-10', w: [580, 582] }] }] }));
+  const lowH = JSON.parse(readFileSync(join(RVD, 'counts.json'), 'utf8')).low;
+  ok((await m('me')).summary.reviews.n === 582 && !(await m('me')).summary.reviews.low, 'Matthew’s home: every review waiting (582, all stars)');
+  const sumOff = {}; for (const [n, c] of TEAM2) { const R = (await c('me')).summary?.reviews ?? null; sumOff[n] = JSON.stringify(R);
+    ok(R && R.low === true && R.n === lowH && R.n !== 582, `${n}’s home summary: only the 1-3 star reviews waiting (${R && R.n}), never the all-star 582`); }
   const allRefused = async (c) => { const R = [await c('rvlist'), await c('rvsave', { id: T3, text: 'x' }), await c('rvskip', { id: T3 }), await c('rvunskip', { id: T3 }), await c('rvredraft', { id: T3 }), await c('rvpost', { id: T3, text: 'Thanks!', approve: true }), await c('rvbatch', { items: [{ id: T2, text: 'Thanks!' }], approve: true }), await c('rvbatchpost', { ticket: 'a'.repeat(32), id: T2, text: 'Thanks!' }), await c('rvbatchstop', { ticket: 'a'.repeat(32) }), await c('rvteam'), await c('rvteam', { on: true }), await c('rvteam', { cap: 5 })]; return R.every((x) => x._status === 403); };
   const pOff = G.puts.length;
   for (const [n, c] of [...TEAM2, ['Scott Wilson', SC]]) {
@@ -341,7 +348,7 @@ try {
   for (const [n, c] of TEAM2) {
     const me = await c('me'), t = me.tiles.find((x) => x.k === 'reviews');
     ok(t && t.team === true && t.n && t.n.waiting === lowN && t.n.low === lowN, `On: ${n} has the Review replies tile, counting the 1-3 star ones (${t && t.n && t.n.waiting})`);
-    ok(JSON.stringify(me.summary?.reviews ?? null) === sumOff[n], `On: ${n}’s summary card is as it was`);
+    ok(JSON.stringify(me.summary?.reviews ?? null) === sumOff[n] && me.summary.reviews.n === lowN && me.summary.reviews.low === true, `On: ${n}’s summary card counts the 1-3 star ones (${lowN})`);
     const L2 = await c('rvlist');
     ok(L2.ok && L2.look === false && L2.team === true && L2.items.length > 0 && L2.items.every((x) => x.stars >= 1 && x.stars <= 3) && L2.items.some((x) => x.hid === T3) && !L2.items.some((x) => [T1, T2, T4].includes(x.hid)), `On: ${n} sees the 1-3 star reviews only, not look-only`);
     ok(L2.log.every((x) => x.stars >= 1 && x.stars <= 3), `On: ${n}’s post log shows the 1-3 star rows only`);
@@ -405,6 +412,9 @@ try {
   await shot('reviews-team-cammie.png');
   await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('[data-app="reviews"]')`, 'Cammie’s home tile');
   ok(await js(`(()=>{const t=document.querySelector('[data-app="reviews"]');return t.getAttribute('href')==='../reviews/'&&/reviews? at 1–3 stars wait/.test(t.textContent)})()`), 'Cammie’s home: the Review replies tile, with the 1-3 star ones waiting');
+  { const lowNow = JSON.parse(readFileSync(join(RVD, 'counts.json'), 'utf8')).low;
+    ok(await js(`(()=>{const l=document.querySelector('#sum li[data-s="reviews"]');return !!l&&/1–3 star Google reviews waiting/.test(l.textContent)&&l.querySelector('b').textContent===String(${lowNow})&&!/582/.test(document.getElementById('sum').textContent)})()`), `Cammie’s home summary: "1–3 star Google reviews waiting for a reply", her number (${lowNow}), not the 582`); }
+  ok(await js(`!document.querySelector('[data-app="proposals"]')`), 'Cammie’s home: no Proposals tile');
   await js(`(()=>{document.querySelector('[data-app="reviews"]').scrollIntoView({block:'center'});return 1})()`); await sleep(200); await shot('reviews-team-cammie-home.png');
 
   console.log('Peak’s team: the switch OFF again');

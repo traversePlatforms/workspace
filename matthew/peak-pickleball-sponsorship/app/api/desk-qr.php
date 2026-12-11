@@ -209,7 +209,7 @@ function homeTiles(string $me, string $role): array {
     if (strcasecmp($me, 'Matthew Sharpe') === 0) $t[] = ['k' => 'site', 'href' => '/peak-site-mock-3384b5/'];
     /* 10 Dec 2026 (Matthew: "Id like to have everything I build out on the homepage"): the desk's own sections as tiles of their own, Matthew
        only (everyone else reaches them inside Sponsors & Expo as before): the Inbox, Proposals, Expo leads and Hiring, each a link into the desk */
-    if (strcasecmp($me, 'Matthew Sharpe') === 0 && $role !== APPS_ROLE) foreach ([['inbox', '../#sponsor/inbox'], ['proposals', '../#sponsor/proposals'], ['expo', '../#expo/today'], ['hiring', '../#sponsor/more/hiring']] as $x) $t[] = ['k' => $x[0], 'href' => $x[1]];
+    if (strcasecmp($me, 'Matthew Sharpe') === 0 && $role !== APPS_ROLE) foreach ([['inbox', '../#sponsor/inbox'], ['expo', '../#expo/today'], ['hiring', '../#sponsor/more/hiring']] as $x)   /* 11 Dec (Matthew: "Now that contract page is live go ahead and remove the proposal page from the homepages that have it"): no Proposals tile; Make a proposal and a card's Proposals stay in the desk */ $t[] = ['k' => $x[0], 'href' => $x[1]];
     /* 10 Dec .8 (Matthew: "cai also i think got her hiring access removed after all the updates we did so I think she might need that back."):
        the Hiring tile for everyone Hiring lets in (hrMay: the Hiring people, sellers and admins), not just Matthew; theirs opens Hiring under
        Your profile (More is Matthew's alone) */
@@ -298,6 +298,9 @@ function homeSummary(string $me = ''): array {
             }
         }
     } catch (Throwable $e) { error_log('peak home summary: ' . $e->getMessage()); }
+    /* 11 Dec (Matthew: Cammie and Tyler's "number on their homepage to reflect the 1-3 star reviews. Dont give them access to the 5 stars"): for
+       the review team (rvLowOnly) the line counts only the 1-3 star reviews waiting (what they can reply to), never all stars; Matthew's stays all */
+    if ($o['reviews'] !== null && function_exists('rvTeamMember') && rvTeamMember($me) && !rvOwner($me)) { $c = function_exists('rvCountsHome') ? rvCountsHome() : null; $o['reviews'] = $c !== null ? ['n' => (int) $c['low'], 'asOf' => date('Y-m-d'), 'low' => true] : null; }
     $o['tours'] = null; try { $o['tours'] = homeTours(); } catch (Throwable $e) { error_log('peak home tours: ' . $e->getMessage()); }
     /* 10 Dec 2026: the agreements waiting on THIS person's signature (Contracts in the Peak app), only when there are some */
     if (function_exists('ccMay') && ccMay($me)) { try { $n = ccCount($me)['mine']; if ($n > 0) $o['tosign'] = ['n' => $n, 'asOf' => date('Y-m-d')]; } catch (Throwable $e) { error_log('peak home to sign: ' . $e->getMessage()); } }

@@ -66,14 +66,34 @@ function sgAddOne(array $x, array &$S, array $X, bool $dry, array &$rows = []): 
     $site = clean($x['site'] ?? '', 160); if ($site !== '' && !preg_match('#^(https?://)?[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}(/\S*)?$#i', $site)) $site = '';
     $seen = ['type' => $type, 'link' => $link, 'note' => $note, 'date' => $date]; $sk = adSeenKey($seen);
     $keys = sgKeys($name, $site);
-    foreach ($keys as $k) if (isset($S['no'][$k])) return ['ok' => true, 'queued' => false, 'why' => 'rejected'];
+    $live0 = array_filter($X, fn($R) => !rpOut($R));
+    /* onto a live card as a sighting (by J.A.R.V.I.S.), never into Suggested; logged (11 Dec: duplicates removed automatically) */
+    $onCard = function (string $cid, string $how) use (&$rows, $X, $seen, $sk, $name, $dry): array {
+        foreach ($X[$cid]['seen'] ?? [] as $y) if (adSeenKey($y) === $sk) return ['ok' => true, 'queued' => false, 'why' => 'on desk'];
+        foreach ($rows as $y) if (($y['id'] ?? '') === $cid && adSeenKey($y['seen']) === $sk) return ['ok' => true, 'queued' => false, 'why' => 'on desk'];
+        $rows[] = ['t' => 'seen', 'id' => $cid, 'seen' => $seen + ['auto' => 1], 'by' => SG_BY, 'at' => time()];
+        if (!$dry) sgLog(['at' => time(), 'by' => SG_BY, 'do' => 'autodup', 'name' => $name, 'card' => $cid, 'cardName' => (string) $X[$cid]['name'], 'how' => $how]);
+        return ['ok' => true, 'queued' => false, 'why' => 'on desk', 'card' => $cid, 'filed' => true, 'how' => $how];
+    };
+    $drop = function (string $how, string $why = 'rejected') use ($name, $dry): array {
+        if (!$dry) sgLog(['at' => time(), 'by' => SG_BY, 'do' => 'autodrop', 'name' => $name, 'how' => $how]);
+        return ['ok' => true, 'queued' => false, 'why' => $why, 'how' => $how];
+    };
+    /* a rejected one (11 Dec): rejected as a duplicate = a sighting for the card it doubles; any other reason (a chain, not local) = dropped */
+    $rejected = function (array $it, string $how) use ($S, $live0, $onCard, $drop): array {
+        if (rpIsDupWhy((string) ($it['reason'] ?? ''))) {
+            $m = rpMatch($live0, (string) $it['name'], (string) ($it['site'] ?? ''), (string) ($it['dupCard'] ?? $it['desk']['id'] ?? ''));
+            if ($m['id'] !== '' && isset($live0[$m['id']])) return $onCard($m['id'], $how . ', rejected before as a duplicate');
+        }
+        return $drop($how . ': rejected before' . ((string) ($it['reason'] ?? '') !== '' ? ' (' . $it['reason'] . ')' : ''));
+    };
+    foreach ($keys as $k) if (isset($S['no'][$k])) { $no = $S['no'][$k]; $ri = null;
+        foreach ($S['items'] as $it) if (($it['state'] ?? '') === 'rejected' && array_intersect($keys, sgKeys((string) $it['name'], (string) ($it['site'] ?? '')))) $ri = $it;
+        return $rejected($ri ?? ['name' => (string) ($no['name'] ?? $name), 'reason' => (string) ($no['why'] ?? '')], 'same name'); }
     /* already on the desk: a removed company never comes back this way; one that already has this very sighting needs nothing */
     $d = dupesOf($X, $name, '', $site, ''); $live = array_values(array_filter($d, fn($y) => !$y['removed']));
     if (!$live && $d) return ['ok' => true, 'queued' => false, 'why' => 'removed'];
-    if ($live) { $cid = (string) $live[0]['id']; foreach ($X[$cid]['seen'] ?? [] as $y) if (adSeenKey($y) === $sk) return ['ok' => true, 'queued' => false, 'why' => 'on desk'];
-        foreach ($rows as $y) if (($y['id'] ?? '') === $cid && adSeenKey($y['seen']) === $sk) return ['ok' => true, 'queued' => false, 'why' => 'on desk'];
-        $rows[] = ['t' => 'seen', 'id' => $cid, 'seen' => $seen + ['auto' => 1], 'by' => SG_BY, 'at' => time()];
-        return ['ok' => true, 'queued' => false, 'why' => 'on desk', 'card' => $cid, 'filed' => true]; }
+    if ($live) { $cid = (string) $live[0]['id']; if (rpOut($X[$cid])) return $drop('same name as a card out of the hot leads', 'removed'); return $onCard($cid, 'same name'); }
     foreach ($S['items'] as $sid => $it) {
         if (!array_intersect($keys, sgKeys((string) $it['name'], (string) ($it['site'] ?? '')))) continue;
         $has = false; foreach ($it['seen'] as $y) if (adSeenKey($y) === $sk) $has = true;
@@ -83,11 +103,62 @@ function sgAddOne(array $x, array &$S, array $X, bool $dry, array &$rows = []): 
         }
         if ($has) return ['ok' => true, 'queued' => false, 'why' => 'kept'];
     }
+    /* 11 Dec (Matthew: "we are already scanning for dupes before we give it to her"): the spelling match (rpMatch), first against the cards,
+       then against the finds already decided or waiting; a confident one never reaches Suggested */
+    $m = rpMatch($live0, $name, $site, '', true);
+    if ($m['id'] !== '' && in_array($m['how'], ['exact', 'spelling'], true)) return $onCard($m['id'], 'spelling: ' . (string) $X[$m['id']]['name']);
+    $fs = sgFuzzyItem($S, $name);
+    if ($fs !== '') { $it = $S['items'][$fs]; $st = (string) ($it['state'] ?? '');
+        if ($st === 'new') { $has = false; foreach ($it['seen'] as $y) if (adSeenKey($y) === $sk) $has = true;
+            if (!$has && count($it['seen']) < SG_MAX_SEEN) $S['items'][$fs]['seen'][] = $seen;
+            if (!$dry) sgLog(['at' => time(), 'by' => SG_BY, 'do' => 'autodup', 'name' => $name, 'sid' => $fs, 'into' => (string) $it['name'], 'how' => 'spelling, waiting in Suggested']);
+            return ['ok' => true, 'queued' => false, 'why' => 'waiting', 'sid' => $fs, 'how' => 'spelling']; }
+        if ($st === 'kept' && ($c = (string) ($it['card'] ?? '')) !== '' && isset($live0[$c])) return $onCard($c, 'spelling: kept before as ' . (string) $it['name']);
+        if ($st === 'rejected') return $rejected($it, 'spelling: ' . (string) $it['name']);
+    }
     $sid = substr(sha1('sg|' . $name . '|' . $sk . '|' . microtime()), 0, 10);
     if (!$dry) $S['items'][$sid] = ['sid' => $sid, 'name' => $name, 'site' => $site, 'kind' => clean($x['kind'] ?? '', 60), 'why' => clean($x['why'] ?? '', 160),
         'src' => clean($x['src'] ?? '', 240), 'finder' => clean($x['finder'] ?? '', 20), 'seen' => [$seen], 'at' => time(), 'state' => 'new',
-        'desk' => $live ? ['id' => $live[0]['id'], 'name' => $live[0]['name']] : null];
+        'desk' => null];
     return ['ok' => true, 'queued' => true, 'sid' => $sid];
+}
+/* the one find (waiting, kept or rejected) a name confidently matches by spelling (rpScore); '' when none or two different ones fit */
+function sgFuzzyItem(array $S, string $name, string $skip = ''): string {
+    $sc = []; foreach ($S['items'] as $sid => $it) { if ((string) $sid === $skip) continue; $v = rpScore($name, (string) ($it['name'] ?? ''), true); if ($v !== null) $sc[] = [(string) $sid, $v, implode('', rpCore((string) $it['name']))]; }
+    if (!$sc) return ''; usort($sc, fn($p, $q) => $p[1] <=> $q[1]); $b = $sc[0];
+    foreach ($sc as $x) if ($x[2] !== $b[2] && $x[1] <= $b[1] + 1 && $b[1] > 0) return '';
+    /* among several finds of the same company, a waiting one first, then kept, then rejected */
+    $same = array_filter($sc, fn($x) => $x[2] === $b[2] && $x[1] <= $b[1] + 0.5); $pick = $b[0]; $rk = ['new' => 0, 'kept' => 1, 'rejected' => 2];
+    foreach ($same as $x) if (($rk[$S['items'][$x[0]]['state'] ?? 'rejected'] ?? 3) < ($rk[$S['items'][$pick]['state'] ?? 'rejected'] ?? 3)) $pick = $x[0];
+    return $pick;
+}
+/* how many finds were taken out automatically today (suggest.log autodup + autodrop), for the quiet line on Suggested */
+function sgAutoToday(): int {
+    $fh = @fopen(DATA_DIR . '/suggest.log', 'rb'); if (!$fh) return 0; $t0 = strtotime('today'); $n = 0;
+    while (($l = fgets($fh)) !== false) { if (strpos($l, '"autod') === false) continue; $r = json_decode($l, true); if (is_array($r) && in_array($r['do'] ?? '', ['autodup', 'autodrop'], true) && (int) ($r['at'] ?? 0) >= $t0) $n++; }
+    fclose($fh); return $n;
+}
+/* the waiting queue cleaned the same way (11 Dec one-off and php desk.php sgdedupe [--go]): each waiting find that is a duplicate of a card,
+   of a decided find, or of an older waiting one, is closed (its sightings onto the card, or into the older waiting one); logged */
+function sgDedupeQueue(bool $go): array {
+    return withLock(function () use ($go) {
+        sync('sponsor', true); $X = recsAll('sponsor');
+        return sgLocked(function () use ($go, $X) {
+            $S = sgRead(); $out = []; $rows = []; $now = time();
+            $wait = array_filter($S['items'], fn($it) => ($it['state'] ?? '') === 'new'); uasort($wait, fn($p, $q) => (int) $p['at'] <=> (int) $q['at']);
+            foreach ($wait as $sid => $it) {
+                $sid = (string) $sid; $T = $S; unset($T['items'][$sid]); $r = []; $res = null;
+                foreach ((array) $it['seen'] as $y) { $res = sgAddOne(['name' => $it['name'], 'site' => $it['site'] ?? '', 'type' => $y['type'] ?? '', 'link' => $y['link'] ?? '', 'note' => $y['note'] ?? '', 'date' => $y['date'] ?? '', 'kind' => $it['kind'] ?? ''], $T, $X, !$go, $r);
+                    if (!empty($res['queued'])) break; }
+                if (!$res || !empty($res['queued']) || empty($res['ok'])) continue;   /* not a duplicate: stays waiting */
+                $out[] = ['sid' => $sid, 'name' => (string) $it['name'], 'why' => (string) $res['why'], 'how' => (string) ($res['how'] ?? ''), 'card' => (string) ($res['card'] ?? ''), 'into' => (string) ($res['sid'] ?? '')];
+                if ($go) { $S = $T; $rows = array_merge($rows, $r);
+                    $S['items'][$sid] = ['state' => $res['why'] === 'rejected' || $res['why'] === 'removed' ? 'rejected' : 'kept', 'by' => SG_BY, 'done' => $now, 'card' => (string) ($res['card'] ?? ''), 'note' => 'duplicate, removed automatically', 'reason' => $res['why'] === 'rejected' ? 'duplicate (removed automatically)' : '', 'double' => 1] + $it; }
+            }
+            if ($go && $out) { sgSave($S); if ($rows) { commit('sponsor', $rows); rpRefresh(array_column($rows, 'id')); } }
+            return ['ok' => true, 'go' => $go, 'removed' => $out, 'waiting' => sgPending($go ? $S : sgRead())];
+        });
+    });
 }
 /* php desk.php adseen-auto: a finder's whole batch */
 function sgAddMany(array $rows, bool $dry): array {
@@ -96,8 +167,8 @@ function sgAddMany(array $rows, bool $dry): array {
         return sgLocked(function () use ($rows, $dry, $X) {
             $S = sgRead(); $out = []; $cr = [];
             foreach (array_slice($rows, 0, 500) as $i => $x) $out[] = ['i' => $i] + (is_array($x) ? sgAddOne($x, $S, $X, $dry, $cr) : ['ok' => false, 'error' => 'not an object']);
-            if (!$dry) { sgSave($S); if ($cr) commit('sponsor', $cr); }
-            return ['ok' => true, 'dry' => $dry, 'waiting' => sgPending($S), 'onCards' => count($cr), 'rows' => $out];
+            $rp = null; if (!$dry) { sgSave($S); if ($cr) { commit('sponsor', $cr); $rp = rpRefresh(array_column($cr, 'id')); } }   /* 11 Dec: the repeat count, note and rank */
+            return ['ok' => true, 'dry' => $dry, 'waiting' => sgPending($S), 'onCards' => count($cr), 'rows' => $out] + ($rp ? ['repeat' => $rp] : []);
         });
     });
 }
@@ -121,7 +192,7 @@ function sgDoubles(bool $go): array {
                 $out[] = ['sid' => (string) $sid, 'name' => (string) $it['name'], 'card' => $cid, 'cardName' => (string) $X[$cid]['name'], 'sightings' => $n];
                 if ($go) { $S['items'][$sid] = ['state' => 'kept', 'by' => SG_BY, 'done' => $now, 'card' => $cid, 'note' => SG_DOUBLE_NOTE, 'double' => 1] + $it; unset($S['items'][$sid]['lk']['scan']); }
             }
-            if ($go && $out) { if ($rows) commit('sponsor', $rows); sgSave($S); }
+            if ($go && $out) { if ($rows) { commit('sponsor', $rows); rpRefresh(array_column($rows, 'id')); } sgSave($S); }
             return ['ok' => true, 'go' => $go, 'closed' => count($out), 'sightings' => count($rows), 'items' => $out, 'waiting' => sgPending($S)];
         });
     });
@@ -261,7 +332,7 @@ function sgWork(array $items): array {
                 if (!$inbox && $t === 'lead' && $at >= $done - 1 && $at <= $done + SG_KEEP_SECS) $madeLog[$sid] = true;
                 if (isset($hit[$sid]) || $at < $done) continue;
                 if (!$inbox) {
-                    if (!empty($r['sg']) || $by === AUTO_BY || $t === 'seen') continue;               /* ours, the look-up's, a sighting */
+                    if (!empty($r['sg']) || !empty($r['rpt']) || $by === AUTO_BY || $t === 'seen') continue;   /* ours, the look-up's, a sighting, the repeat-advertiser note (11 Dec) */
                     if ($at <= $done + SG_KEEP_SECS && strcasecmp($by, $keeper) === 0) continue;      /* what Keep itself wrote (its rows may land a few seconds after its time) */
                     if ($t === 'note' && (string) ($it['cardNote'] ?? '') !== '' && noteKey($r) === $it['cardNote']) continue;
                 }
@@ -320,7 +391,7 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
         /* a business seen in more places first, then the newest */
         usort($o, fn($a, $b) => [count($b['seen']), $b['last'], $b['at']] <=> [count($a['seen']), $a['last'], $a['at']]);
         $k = 0; $r = 0; foreach ($S['items'] as $it) { if (($it['state'] ?? '') === 'kept') $k++; elseif (($it['state'] ?? '') === 'rejected') $r++; }
-        $out = ['ok' => true, 'items' => array_slice($o, 0, 400), 'n' => count($o), 'kept' => $k, 'rejected' => $r, 'types' => AD_SRC];
+        $out = ['ok' => true, 'items' => array_slice($o, 0, 400), 'n' => count($o), 'kept' => $k, 'rejected' => $r, 'types' => AD_SRC, 'autoToday' => sgAutoToday()];   /* 11 Dec: duplicates removed automatically today */
         /* the admins: the recent rejections, with the reason and the note (4 Dec later) */
         if ($ROLE === 'admin') {
             $rj = array_values(array_filter($S['items'], fn($it) => ($it['state'] ?? '') === 'rejected')); usort($rj, fn($a, $b) => (int) $b['done'] <=> (int) $a['done']);
@@ -415,16 +486,20 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
     }
     if ($action === 'sgreject') {
         $why = clean($body['why'] ?? '', 160); $note = clean($body['note'] ?? '', 1000); $web = !empty($body['web']);
-        return sgLocked(function () use ($sid, $why, $note, $ME, $web) {
+        /* 11 Dec: the desk's lock too (a duplicate's sightings go onto the card it doubles: Repeat advertisers above) */
+        return withLock(fn() => sgLocked(function () use ($sid, $why, $note, $ME, $web) {
             $S = sgRead(); $it = $S['items'][$sid] ?? null; if (!$it) fail('No such suggestion.', 404);
             if ($it['state'] !== 'new') fail($it['state'] === 'kept' ? 'Already kept.' : 'Already rejected.', 409);
             $now = time(); $S['items'][$sid] = ['state' => 'rejected', 'by' => $ME, 'done' => $now, 'reason' => $why, 'note' => $note] + ($web ? ['web' => 1] : []) + $it; unset($S['items'][$sid]['lk']['scan']);
+            $dupCard = ''; $rp = null;
+            if (rpIsDupWhy($why)) { sync('sponsor', true); [$dupCard, $dr] = rpDupRows($it + ['sid' => $sid], recsAll('sponsor'), $now);
+                if ($dupCard !== '') { $S['items'][$sid]['dupCard'] = $dupCard; if ($dr) commit('sponsor', $dr); $rp = rpRefresh([$dupCard]); } }
             foreach (sgKeys((string) $it['name'], (string) ($it['site'] ?? '')) as $k) $S['no'][$k] = ['name' => (string) $it['name'], 'why' => $why, 'by' => $ME, 'at' => $now] + ($note !== '' ? ['note' => $note] : []);
             sgSave($S); @file_put_contents(DATA_DIR . '/suggest.log', jline(['at' => $now, 'by' => $ME, 'do' => 'reject', 'sid' => $sid, 'name' => $it['name'], 'why' => $why, 'note' => $note, 'web' => $web]), FILE_APPEND | LOCK_EX);
             /* "Website needs work" ticked (9 Dec): still rejected, never a card or a Hot lead, but kept in Websites with the name, the website guess and where it was seen */
             if ($web && function_exists('webPut')) webPut(['name' => (string) $it['name'], 'site' => (string) ($it['site'] ?? ''), 'by' => $ME, 'at' => $now, 'state' => 'rejected', 'card' => '', 'sid' => $sid, 'seen' => $it['seen'] ?? [], 'note' => trim($why . ($note !== '' ? ': ' . $note : ''))]);
-            return ['ok' => true, 'sid' => $sid, 'rejected' => true, 'waiting' => sgPending($S)];
-        });
+            return ['ok' => true, 'sid' => $sid, 'rejected' => true, 'waiting' => sgPending($S)] + ($dupCard !== '' ? ['dupCard' => $dupCard, 'repeat' => $rp] : []);
+        }));
     }
     /* sglookup: Keep's first step, the look-up; the item stays in Suggested ("Looking up") until Claire adds it. A website typed in the
        sheet ("Look up again") replaces the guess. */
@@ -498,4 +573,188 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
     $fh = $res['new'] ? @fopen(DATA_DIR . '/lookup-queue.lock', 'c') : null;
     if ($fh) { flock($fh, LOCK_EX); try { $q = jread('lookup-queue.json', []); if (isset($q['sponsor:' . $res['id']])) { unset($q['sponsor:' . $res['id']]); jwrite('lookup-queue.json', $q); } } finally { flock($fh, LOCK_UN); fclose($fh); } }
     unset($res['_scan'], $res['_auto']); return $res;
+}
+
+/* ---- Repeat advertisers (11 Dec 2026, Matthew: "Shes rejected some stuff based on duplicates. But what that tells me is that those people
+   are advertising multiples times a day or multiples times a week which means they are willing to spend money into advertising so in those
+   particular leads can you move their rating up. or leave some sort or notation that they are marketing multiple times a day or both").
+   A card's ad sightings (its `seen`, the paid kinds only: radio, print, mailers, billboards, online ads, local news; a sponsor page or a
+   chamber listing is not an ad) are counted: each sighting once (the radio finder's "(heard 3 times)" counts 3), on how many days, where.
+   Seen 2+ times = a repeat advertiser: one note on the card by J.A.R.V.I.S. ("Repeat advertiser: heard 6 times on 4 days (...)"), rewritten
+   in place when the count changes (the old one taken off, never a second one), a "Repeat advertiser ×N" badge on the card and in To contact /
+   Hot leads (shape() in desk.php sends `rpt`), and hot-rank.json re-sorted: repeat advertisers first (more days, then more times), the rest
+   in the order they had. It updates whenever a sighting lands on a card (a finder's sighting of a company already on the desk, Keep, a
+   sighting added by hand) and when Claire rejects a find as a duplicate: that find's sightings go onto the card it doubles (the one it was
+   linked to, the same name, or a confident spelling match: rpMatch), then the count. A removed card, or one Matthew took out of the hot
+   leads (a note saying so), gets nothing and is never brought back. The note row carries rpt: 1 so it is nobody's work (no by-person count,
+   no "someone worked it" for Undo Keep). Nothing is emailed; the Outbox's Hot list follows hot-rank.json as it always has. ---- */
+const RP_TYPES = ['radio', 'gazette', 'indy', 'mag', 'mailer', 'nextdoor', 'billboard', 'meta', 'google', 'news'];
+const RP_HEAD = 'Repeat advertiser:';
+const RP_LABEL = ['gazette' => 'The Gazette', 'indy' => 'The Indy', 'mag' => 'a local magazine', 'mailer' => 'a mailer', 'nextdoor' => 'Nextdoor', 'billboard' => 'a billboard', 'meta' => 'Meta ads', 'google' => 'Google ads', 'radio' => 'radio', 'news' => 'local news'];
+/* a card Matthew took out of the hot leads (a chain, a national brand): never ranked or noted again */
+function rpOut(array $R): bool {
+    if (!empty($R['off'])) return true;
+    foreach ((array) ($R['notes'] ?? []) as $n) if (preg_match('/removed from (the )?hot leads/i', (string) ($n['note'] ?? ''))) return true;
+    return false;
+}
+function rpTimes(array $y): int { return preg_match('/\((?:heard|seen|aired|played) (\d{1,3}) times?\)/i', (string) ($y['note'] ?? ''), $m) ? max(1, (int) $m[1]) : 1; }
+function rpSource(array $y): string {
+    $t = (string) ($y['type'] ?? ''); $n = trim((string) ($y['note'] ?? ''));
+    if (in_array($t, ['radio', 'news'], true) && preg_match('/^([^,:]{2,40})[,:]/', $n, $m)) return trim($m[1]);
+    return RP_LABEL[$t] ?? $t;
+}
+/* one play once: the radio finder's line is "<station>, <day>, <time>: '<words>'" (the same play written twice counts once) */
+function rpKey(array $y): string {
+    $n = trim((string) ($y['note'] ?? '')); if (preg_match('/^(.{0,60}?\d{1,2}:\d{2}\s*[ap]\.?m\.?)/i', $n, $m)) $n = $m[1];
+    return strtolower((string) ($y['type'] ?? '') . '|' . (string) ($y['date'] ?? '') . '|' . trim((string) ($y['link'] ?? '')) . '|' . $n);
+}
+/* the count on a card's own sightings (plus $more not on it yet): null when under 2 or the card is out */
+function rpStats(array $R, array $more = []): ?array {
+    if (rpOut($R)) return null;
+    $k = []; foreach (array_merge((array) ($R['seen'] ?? []), $more) as $y) {
+        if (!is_array($y) || !in_array((string) ($y['type'] ?? ''), RP_TYPES, true) || !okDay((string) ($y['date'] ?? ''))) continue;
+        $kk = rpKey($y); $k[$kk] = ['n' => max($k[$kk]['n'] ?? 0, rpTimes($y)), 'd' => (string) $y['date'], 's' => rpSource($y), 'r' => ($y['type'] ?? '') === 'radio'];
+    }
+    $n = array_sum(array_column($k, 'n')); if ($n < 2) return null;
+    $days = array_values(array_unique(array_column($k, 'd'))); sort($days);
+    $src = []; foreach ($k as $x) $src[$x['s']] = ($src[$x['s']] ?? 0) + $x['n']; arsort($src);
+    $radio = count(array_filter($k, fn($x) => $x['r']));
+    return ['n' => $n, 'd' => count($days), 'src' => array_keys($src), 'first' => $days[0], 'last' => end($days), 'verb' => $radio === count($k) ? 'heard' : ($radio ? 'seen or heard' : 'seen')];
+}
+function rpDays(string $a, string $b): string {
+    $A = strtotime($a); $B = strtotime($b);
+    if ($a === $b) return date('j M', $A);
+    return date('M', $A) === date('M', $B) ? date('j', $A) . '-' . date('j M', $B) : date('j M', $A) . ' - ' . date('j M', $B);
+}
+function rpNote(array $st): string {
+    $src = array_slice($st['src'], 0, 4); $more = count($st['src']) - count($src);
+    $where = implode(', ', $src) . ($more > 0 ? ' and ' . $more . ' more' : '');
+    return RP_HEAD . ' ' . $st['verb'] . ' ' . $st['n'] . ' times ' . ($st['d'] === 1 ? 'in one day' : 'on ' . $st['d'] . ' days') . ' (' . $where . '), ' . rpDays($st['first'], $st['last']) . '. '
+        . ($st['d'] === 1 ? 'They pay to advertise more than once a day.' : 'They pay for advertising regularly.');
+}
+/* the card's own repeat note(s), by J.A.R.V.I.S. */
+function rpNotesOf(array $R): array { return array_values(array_filter((array) ($R['notes'] ?? []), fn($n) => (string) ($n['by'] ?? '') === SG_BY && str_starts_with((string) ($n['note'] ?? ''), RP_HEAD))); }
+/* the rows that bring one card's note up to date ([] when it already is) */
+function rpRows(string $id, array $R, int $now): array {
+    $T = W('sponsor')['T']; $st = rpStats($R); $want = $st ? rpNote($st) : ''; $have = rpNotesOf($R);
+    if (rpOut($R)) return [];   /* a removed or chain card keeps whatever it had; nothing new */
+    if (count($have) === 1 && (string) $have[0]['note'] === $want) return [];
+    if (!$have && $want === '') return [];
+    $rows = []; foreach ($have as $n) $rows[] = ['t' => $T['notedel'], 'id' => $id, 'nk' => (string) $n['k'], 'by' => SG_BY, 'at' => $now, 'rpt' => 1];
+    if ($want !== '') $rows[] = ['t' => $T['note'], 'id' => $id, 'note' => $want, 'by' => SG_BY, 'at' => $now, 'rpt' => 1];
+    return $rows;
+}
+/* hot-rank.json re-sorted (inside the desk's lock): repeat advertisers first, more days then more times, then the order they had; a card
+   joins the ranking when it is a repeat advertiser at To contact. Returns [changed, rank]. */
+function rpRank(?array $X = null, bool $write = true): array {
+    $X = $X ?? recsAll('sponsor');
+    $H0 = jread('hot-rank.json', []); $H = [];
+    foreach ((is_array($H0) ? $H0 : []) as $id => $v) { $r = is_numeric($v) ? (int) $v : (is_array($v) && is_numeric($v['rank'] ?? null) ? (int) $v['rank'] : 0); if ($r > 0) $H[(string) $id] = $r; }
+    $ids = array_keys($H); $st = [];
+    foreach ($X as $id => $R) { $id = (string) $id; $s = rpStats($R); if (!$s) continue; $st[$id] = $s; if (!isset($H[$id]) && (string) ($R['stage'] ?? '') === 'new' && (string) ($R['list'] ?? '') !== 'renew') $ids[] = $id; }
+    $ids = array_values(array_unique($ids));
+    $key = fn(string $id) => isset($st[$id]) ? [0, -$st[$id]['d'], -$st[$id]['n'], $H[$id] ?? PHP_INT_MAX, (string) ($X[$id]['name'] ?? '')] : [1, 0, 0, $H[$id] ?? PHP_INT_MAX, (string) ($X[$id]['name'] ?? '')];
+    usort($ids, fn($a, $b) => $key($a) <=> $key($b));
+    $out = []; foreach ($ids as $i => $id) $out[$id] = $i + 1;
+    $changed = $out !== $H;
+    if ($changed && $write && !jwrite('hot-rank.json', $out)) throw new RuntimeException('Could not save the lead ranking.');
+    return [$changed, $out];
+}
+/* bring the notes of these cards (all of them with null) and the ranking up to date; inside the desk's lock. Returns what changed. */
+function rpRefresh(?array $ids = null): array {
+    sync('sponsor', true); $X = recsAll('sponsor'); $now = time(); $rows = []; $noted = [];
+    foreach ($ids === null ? array_keys($X) : array_unique(array_map('strval', $ids)) as $id) { $R = $X[$id] ?? null; if (!$R) continue; $r = rpRows((string) $id, $R, $now); if ($r) { $rows = array_merge($rows, $r); $noted[] = (string) $id; } }
+    if ($rows) { commit('sponsor', $rows); $X = recsAll('sponsor'); }
+    [$ch] = rpRank($X);
+    return ['notes' => $noted, 'rankChanged' => $ch];
+}
+/* the badge and the line for the page (shape() in desk.php) */
+function rpOf(array $R): ?array { $s = rpStats($R); return $s ? ['n' => $s['n'], 'd' => $s['d'], 'src' => array_slice($s['src'], 0, 4), 'first' => $s['first'], 'last' => $s['last'], 'line' => rpNote($s)] : null; }
+
+/* which live card a find doubles, by its name: the same name (dupesOf), else one confident spelling match. Radio names come through a
+   transcription ("Olson" / "Olsen", "Scales and Tales" / "Scales & Tails", "Kratos" / "Kratos Health"): the words that name the business are
+   compared (the endings Firm, LLC, Health, Law ... set aside), letters only, allowing one slip in a short name and two in a long one, or the
+   shorter name being the start of the longer. Two different cards that fit about as well = unsure: nothing is matched. */
+const RP_GEN = ['and', 'of', 'the', 'firm', 'health', 'group', 'services', 'service', 'center', 'centre', 'law', 'lawyer', 'lawyers', 'attorney', 'attorneys', 'office', 'offices', 'agency', 'studio', 'shop', 'store', 'clinic', 'colorado', 'springs', 'cos', 'plumbing', 'heating', 'cooling', 'restaurant', 'bar', 'grill', 'coffee', 'dental', 'insurance', 'realty', 'real', 'estate', 'auto', 'automotive', 'team', 'inc', 'llc', 'co', 'corp', 'company', 'calculated', 'radio'];
+const RP_FILL = ['and', 'of', 'the', 'inc', 'llc', 'co', 'corp', 'company', 'colorado', 'springs', 'cos', 'calculated', 'radio', 'team'];
+function rpToks(string $n): array {
+    $n = strtolower(str_replace(['&', '+'], ' and ', $n)); $n = preg_replace('/\.(com|org|net|us)\b/', ' ', $n) ?? '';
+    $n = preg_replace(['/\brealty\b/', '/\bautomotive\b/', '/\bcentre\b/', '/\blawyers?\b|\battorneys?\b/'], ['real estate', 'auto', 'center', 'law'], $n) ?? $n;
+    $n = preg_replace("/['’`]s?\b/u", '', $n) ?? ''; $n = preg_replace('/[^a-z0-9]+/', ' ', $n) ?? '';
+    return array_map(fn($w) => strlen($w) > 3 && str_ends_with($w, 's') && !str_ends_with($w, 'ss') ? substr($w, 0, -1) : $w, array_values(array_filter(explode(' ', $n), 'strlen')));
+}
+function rpCore(string $n): array { static $memo = []; if (isset($memo[$n])) return $memo[$n]; if (count($memo) > 5000) $memo = []; return $memo[$n] = rpCore0($n); }
+function rpCore0(string $n): array { $t = rpToks($n); $c = array_values(array_filter($t, fn($w) => !in_array($w, RP_GEN, true))); return $c ?: $t; }
+/* how far apart two names are (0 the same .. 2), null = not the same business */
+/* $strict (the finders' own finds, no person looking): no "start of the longer name" matches, fewer slips allowed */
+function rpScore(string $x, string $y, bool $strict = false): ?float {
+    $a = rpCore($x); $b = rpCore($y); $A = implode('', $a); $B = implode('', $b);
+    if ($A === '' || $B === '') return null;
+    /* the trade words set aside must not disagree: "Premier Auto" is not "Premier Insurance" (one name's may add to the other's) */
+    $ga = array_diff(array_intersect(rpToks($x), RP_GEN), RP_FILL); $gb = array_diff(array_intersect(rpToks($y), RP_GEN), RP_FILL);
+    if (array_diff($ga, $gb) && array_diff($gb, $ga)) return null;
+    if (implode('', rpToks($x)) === implode('', rpToks($y))) return 0.0;
+    if ($A === $B) return $strict && $ga != $gb && strlen($A) < 6 ? null : 0.0;
+    if ($strict) { $e = levenshtein($A, $B); $m = min(strlen($A), strlen($B)); return ($m >= 14 && $e <= 2) || ($m >= 8 && $e <= 1) || ($m >= 5 && $e <= 1 && $ga && !array_diff($ga, $gb) && !array_diff($gb, $ga)) ? (float) $e : null; }   /* the same trade words (Plumbing and Heating) back up a short name's one slip */
+    [$sh, $lo] = strlen($A) <= strlen($B) ? [$a, $b] : [$b, $a]; $S = implode('', $sh);
+    for ($k = 1; $k <= count($lo); $k++) {
+        $L = implode('', array_slice($lo, 0, $k)); if (strlen($L) >= strlen($S) + 3) break;
+        if ($L === $S && strlen($S) >= 6) return 0.5;
+        $tol = strlen($S) >= 10 ? 2 : (strlen($S) >= 6 ? 1 : 0);
+        if ($tol && $k < count($lo) && abs(strlen($L) - strlen($S)) <= $tol && levenshtein($L, $S) <= $tol) return 1 + levenshtein($L, $S) * 0.5;
+    }
+    $e = levenshtein($A, $B); $m = min(strlen($A), strlen($B)); $tol = $m >= 10 ? 2 : ($m >= 5 ? 1 : 0);
+    return $e <= $tol ? (float) $e : null;
+}
+/* ['id' => card or '', 'how' => exact|linked|spelling|unsure|none, 'cands' => [[id, name, score] ...]]; $X = every sponsor card */
+function rpMatch(array $X, string $name, string $site = '', string $linked = '', bool $strict = false): array {
+    if ($linked !== '' && isset($X[$linked])) return ['id' => $linked, 'how' => 'linked', 'cands' => []];
+    $d = dupesOf($X, $name, '', $site, ''); if ($d) return ['id' => (string) $d[0]['id'], 'how' => 'exact', 'cands' => []];
+    $sc = []; foreach ($X as $id => $R) { $s = rpScore($name, (string) ($R['name'] ?? ''), $strict); if ($s !== null) $sc[] = [(string) $id, (string) $R['name'], $s]; }
+    if (!$sc) return ['id' => '', 'how' => 'none', 'cands' => []];
+    usort($sc, fn($p, $q) => $p[2] <=> $q[2] ?: strcmp($p[1], $q[1]));
+    $b = $sc[0]; $bc = implode('', rpCore($b[1]));
+    $rivals = array_filter(array_slice($sc, 1), fn($x) => $x[2] <= $b[2] + 1 && implode('', rpCore($x[1])) !== $bc);
+    if ($b[2] > 0 && $rivals) return ['id' => '', 'how' => 'unsure', 'cands' => array_slice($sc, 0, 4)];
+    return ['id' => $b[0], 'how' => $b[2] == 0 ? 'exact' : 'spelling', 'cands' => array_slice($sc, 0, 4)];
+}
+/* a find Claire rejected as a duplicate: its sightings onto the card it doubles (inside both locks). Returns [card, rows] or ['', []]. */
+function rpDupRows(array $it, array $X, int $now): array {
+    $m = rpMatch($X, (string) ($it['name'] ?? ''), (string) ($it['site'] ?? ''), (string) ($it['desk']['id'] ?? ''));
+    $cid = $m['id']; if ($cid === '' || !isset($X[$cid]) || rpOut($X[$cid])) return ['', [], $m];
+    $have = array_map('adSeenKey', (array) ($X[$cid]['seen'] ?? [])); $rows = [];
+    foreach ((array) ($it['seen'] ?? []) as $y) { if (!is_array($y)) continue; $s = ['type' => (string) ($y['type'] ?? ''), 'link' => (string) ($y['link'] ?? ''), 'note' => (string) ($y['note'] ?? ''), 'date' => (string) ($y['date'] ?? ''), 'auto' => 1];
+        if (!isset(AD_SRC[$s['type']]) || in_array(adSeenKey($s), $have, true)) continue; $have[] = adSeenKey($s);
+        $rows[] = ['t' => 'seen', 'id' => $cid, 'seen' => $s, 'by' => SG_BY, 'at' => $now, 'dup' => (string) ($it['sid'] ?? '')]; }
+    return [$cid, $rows, $m];
+}
+function rpIsDupWhy(string $why): bool { return (bool) preg_match('/d+up|dupl|doubl|already (on|in)|same as/i', $why); }   /* "dduplicate" (a typo on live) counts */
+
+/* php desk.php repeatads [--go] (11 Dec 2026, one-off): every find Claire rejected as a duplicate has its sightings put on the card it
+   doubles (rpDupRows), then every card's note and the ranking brought up to date (rpRefresh). Without --go: what it would do. */
+function rpOneOff(bool $go): array {
+    return withLock(function () use ($go) {
+        sync('sponsor', true); $X = recsAll('sponsor');
+        return sgLocked(function () use ($go, $X) {
+            $S = sgRead(); $now = time(); $rows = []; $matched = []; $unsure = []; $skipped = []; $more = [];
+            foreach ($S['items'] as $sid => $it) {
+                if (($it['state'] ?? '') !== 'rejected' || !rpIsDupWhy((string) ($it['reason'] ?? ''))) continue;
+                [$cid, $r, $m] = rpDupRows($it + ['sid' => (string) $sid], $X, $now);
+                if ($cid === '') {
+                    $c = $m['id'] !== '' && isset($X[$m['id']]) ? $X[$m['id']] : null;
+                    if ($c) $skipped[] = ['name' => (string) $it['name'], 'card' => (string) $c['name'], 'why' => !empty($c['off']) ? 'card removed' : 'taken out of hot leads'];
+                    else $unsure[] = ['name' => (string) $it['name'], 'how' => $m['how'], 'cands' => array_map(fn($x) => $x[1], $m['cands'])];
+                    continue;
+                }
+                $matched[] = ['name' => (string) $it['name'], 'card' => (string) $X[$cid]['name'], 'id' => $cid, 'how' => $m['how'], 'new' => count($r)];
+                foreach ($r as $x) { $dup = false; foreach ($rows as $y) if ($y['id'] === $x['id'] && adSeenKey($y['seen']) === adSeenKey($x['seen'])) $dup = true; if (!$dup) { $rows[] = $x; $more[$cid][] = $x['seen']; } }
+            }
+            $top = [];
+            foreach ($X as $id => $R) { $st = rpStats($R, $more[$id] ?? []); if ($st) $top[] = ['id' => (string) $id, 'name' => (string) $R['name'], 'stage' => (string) $R['stage'], 'line' => rpNote($st), 'n' => $st['n'], 'd' => $st['d']]; }
+            usort($top, fn($a, $b) => [$b['d'], $b['n'], $a['name']] <=> [$a['d'], $a['n'], $b['name']]);
+            $res = ['ok' => true, 'go' => $go, 'sightings' => count($rows), 'matched' => $matched, 'unsure' => $unsure, 'skipped' => $skipped, 'repeat' => $top];
+            if ($go) { if ($rows) commit('sponsor', $rows); $res['refresh'] = rpRefresh(null); }
+            return $res;
+        });
+    });
 }

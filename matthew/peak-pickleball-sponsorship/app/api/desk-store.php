@@ -261,7 +261,7 @@ function apply(array &$M, string $w, array $r): void {
             if ($st === $C['tourSt']) $act('tour', $id, $at); elseif ($st === $C['propSt']) $act('proposal', $id, $at); elseif ($st === $C['winSt']) $act('signed', $id, $at);
             return;
         }
-        case 'note': if (!$has) return; $M['recs'][$id]['notes'][] = ['k' => noteKey($r), 'at' => $at, 'by' => $by, 'note' => (string) ($r['note'] ?? '')]; $dirty($id); $act('note', $id, $at); return;
+        case 'note': if (!$has) return; $M['recs'][$id]['notes'][] = ['k' => noteKey($r), 'at' => $at, 'by' => $by, 'note' => (string) ($r['note'] ?? '')]; $dirty($id); if (empty($r['rpt'])) $act('note', $id, $at); return;   /* rpt: the repeat-advertiser note (11 Dec), nobody's work */
         case 'notedel': if (!$has) return; $M['recs'][$id]['notes'] = array_values(array_filter($M['recs'][$id]['notes'], fn($n) => $n['k'] !== ($r['nk'] ?? ''))); $dirty($id); return;
         case 'next': if (!$has) return; $n = $r['next'] ?? null; $M['recs'][$id]['next'] = is_array($n) ? ['date' => (string) ($n['date'] ?? ''), 'what' => (string) ($n['what'] ?? ''), 'by' => $by, 'at' => $at] : null; $dirty($id); return;
         case 'contact': if (!$has || !is_array($r['contact'] ?? null)) return; $M['recs'][$id]['added'][] = $r['contact'] + ['by' => $by, 'at' => $at]; $dirty($id); return;
