@@ -663,6 +663,27 @@ function pcHandoffTake(string $tok): ?array {
     return $ok ? [$name, PC_HANDOFF_LEVELS[$lv]] : null;
 }
 
+/* ---- one sign-in for Matthew (10 Dec 2026, Matthew: "automaticcaly sign me into the post calendar too i noticed im logged out. logged me
+   in to everything that I should be logged into"). owner-signin/owner.php beside public_html says whether his Peak app or J.A.R.V.I.S.
+   sign-in is in this browser; if so, api/cal.php opens a session on his own admin account here (the one account named Matthew Sharpe with
+   role admin), exactly as his code would. Nobody else's sign-in changes. OWNER_SIGNIN points the tests at the repo's copy. ---- */
+function pcOwnerLib(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    $f = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('OWNER_SIGNIN') : '') ?: PC_SITE . '/owner-signin/owner.php';
+    if (is_file($f)) require_once $f;
+    return $ok = function_exists('ownAnchor');
+}
+/** Matthew's own admin account's key in accounts.json when an anchor says this browser is his (and he has not signed out here); else null */
+function pcOwnerAcct(): ?string {
+    if (!pcOwnerLib() || ownAnchor(PC_PUBLIC) === null) return null;
+    $acct = null;
+    foreach ((array) (pcJread('accounts.json', ['codes' => []])['codes'] ?? []) as $h => $a) if (is_array($a) && ($a['name'] ?? '') === OWN_NAME && ($a['role'] ?? '') === 'admin') {
+        if ($acct !== null) return null;   /* two accounts by that name: never guess */
+        $acct = (string) $h;
+    }
+    return $acct;
+}
+
 /** the signed-in account behind this request's cookie, read the same way as api/cal.php (for pages beside it, such as linkedin-oauth.php) */
 function pcSessionMe(): ?array {
     $ses = pcJread('sessions.json', []); $me = $ses[hash('sha256', (string) ($_COOKIE['postcal'] ?? ''))] ?? null; if (!$me) return null;

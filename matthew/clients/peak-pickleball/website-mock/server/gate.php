@@ -36,20 +36,16 @@ $tok = (string) ($_COOKIE[$ck] ?? '');
 $signed = $tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok) && isset(pmSessions($D)[hash('sha256', $tok)]);
 /* 10 Dec 2026 (Matthew: "yes let me straight in when im signed in"): his own Peak app sign-in (the desk's peakdesk cookie, path /) opens the
    preview with no code. Matthew Sharpe's session only, within its year; nobody else's, Claude Check's included. Read only: the desk's file is
-   never written here. */
-if (!$signed) {
-    $dk = (string) ($_COOKIE['peakdesk'] ?? '');
-    if ($dk !== '' && preg_match('/^[0-9a-f]{48}$/', $dk)) {
-        $ds = json_decode((string) @file_get_contents((getenv('PM_DESK_DATA') ?: dirname(__DIR__, 2) . '/peak-desk-data') . '/sessions.json'), true);
-        $e = is_array($ds) ? ($ds[hash('sha256', $dk)] ?? null) : null;
-        $signed = is_array($e) && ($e['name'] ?? '') === 'Matthew Sharpe' && (int) ($e['at'] ?? 0) > time() - 365 * 86400;
-    }
-}
+   never written here. Later the same day (one sign-in) the check moved to owner-signin/owner.php, which also takes his J.A.R.V.I.S. sign-in. */
+$ownF = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 2) . '/owner-signin/owner.php';
+if (is_file($ownF)) require_once $ownF;
+if (!$signed && function_exists('ownAnchor') && !isset($_POST['out'])) $signed = ownAnchor(trim($base, '/')) !== null;
 $msg = '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 if ($method === 'POST' && isset($_POST['out'])) {
     $s = pmSessions($D); unset($s[hash('sha256', $tok)]); pmPut("$D/sessions.json", json_encode($s));
     setcookie($ck, '', ['expires' => 1, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+    if (function_exists('ownSignedOut')) ownSignedOut(trim($base, '/'));
     header('Location: ' . $base, true, 303); exit;
 }
 if (!$signed && $method === 'POST') {
@@ -59,6 +55,7 @@ if (!$signed && $method === 'POST') {
     elseif ($code !== '' && hash_equals($hash, hash('sha256', 'pm|' . $code))) {
         $t = bin2hex(random_bytes(32)); $s = pmSessions($D); $s[hash('sha256', $t)] = time() + 86400 * 30; pmPut("$D/sessions.json", json_encode($s));
         setcookie($ck, $t, ['expires' => time() + 86400 * 30, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+        if (function_exists('ownClearOut')) ownClearOut(trim($base, '/'));
         header('Location: ' . $base, true, 303); exit;
     } else { pmAttempts($D, $ip, true); $msg = 'That code did not work.'; }
 }

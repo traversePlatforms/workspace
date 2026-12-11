@@ -18,6 +18,18 @@ $action = (string) ($_GET['action'] ?? '');
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $multipart = $isPost && stripos((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data') === 0;
 $cookiePath = '/' . PC_PUBLIC . '/';
+/** one sign-in (10 Dec 2026, lib.php pcOwnerAcct): a session on Matthew's own admin account, as his code makes; $old: a Peak handoff session it replaces */
+function pcOwnerStart(string $acct, string $cookiePath, string $old): string {
+    $now = time(); $tok = bin2hex(random_bytes(24));
+    pcJedit('sessions.json', function (&$ses) use ($now, $tok, $acct, $old) {
+        foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 365 * 86400 || (!empty($s['handoff']) && ($s['at'] ?? 0) < $now - PC_HANDOFF_HOURS * 3600)) unset($ses[$k]);
+        if ($old !== '') unset($ses[$old]);
+        $ses[hash('sha256', $tok)] = ['name' => OWN_NAME, 'role' => 'admin', 'at' => $now, 'acct' => $acct, 'via' => 'owner']; }, 0600);
+    setcookie('postcal', $tok, ['expires' => $now + 365 * 86400, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+    $_COOKIE['postcal'] = $tok;
+    pcEvent(['t' => 'signin', 'by' => OWN_NAME, 'what' => 'from his own sign-in (Peak app or J.A.R.V.I.S.)']);
+    return $tok;
+}
 /* ---- the Peak home screen's handoff (2026-12-05 night, Matthew: "let them have view and read only access to the post and emails"): a plain
    form POST from the Peak home page with a one-use, 60-second handoff signed by the Peak desk (lib.php pcHandoffTake). A good one becomes a
    viewer session on the Peak client only (12 hours) and opens the page; anything else changes nothing. No X-PC header here: a form can't
@@ -31,6 +43,9 @@ if ($action === 'handoff') {
             . '<p><a href="https://traverseplatforms.com/peak-desk-28d38d/home/">Back to the Peak home screen</a></p></body>'; exit;
     };
     if (!$isPost) $page(405, 'Open this from the Peak home screen.');
+    /* 10 Dec 2026 (one sign-in): Matthew, signed in to his Peak app or J.A.R.V.I.S. in this browser, opens his full calendar from the tile
+       instead of the 12-hour Peak-only session; the handoff is left unused */
+    if (($oa = pcOwnerAcct()) !== null) { pcOwnerStart($oa, $cookiePath, ''); header('Cache-Control: no-store'); header('Location: ' . $cookiePath . '?from=peak', true, 303); exit; }
     $got = pcHandoffTake((string) ($_POST['h'] ?? ''));   /* 2026-12-09: [name, viewer|client|drafter], always the Peak client only */
     if ($got === null || !isset(pcState()['clients'][PC_HANDOFF_CLIENT])) $page(403, 'This link has run out or was already used. Go back to the Peak home screen and tap Posts again.');
     [$name, $hrole] = $got; $now = time(); $tok = bin2hex(random_bytes(24));
@@ -62,10 +77,16 @@ if ($action === 'signin') {
     foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 365 * 86400) unset($ses[$k]);   /* a year (2026-11-10, Matthew: 'stays logged in'); was 60 days */
     $ses[hash('sha256', $tok)] = ['name' => $a['name'], 'role' => $a['role'], 'at' => $now, 'acct' => pcCodeHash($code)]; }, 0600);   /* acct: the account is read again on every call, so a removed account or a changed scope counts at once */
     setcookie('postcal', $tok, ['expires' => $now + 365 * 86400, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+    if (pcOwnerLib()) ownClearOut(PC_PUBLIC);   /* signed in here with a code: the "signed out here" mark goes */
     pcEvent(['t' => 'signin', 'by' => $a['name']]);
     out(['ok' => true, 'name' => $a['name'], 'role' => $a['role']] + (isset($a['clients']) ? ['clients' => array_values((array) $a['clients'])] : []));
 }
 $ses = pcJread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['postcal'] ?? '')); $me = $ses[$tokH] ?? null;
+/* one sign-in (10 Dec 2026): no session here, or only a Peak home screen handoff's, and his own sign-in is in this browser: his full session */
+if ($action === 'signout') { if (pcOwnerLib()) ownSignedOut(PC_PUBLIC); }
+elseif ((!$me || !empty($me['handoff'])) && ($oa = pcOwnerAcct()) !== null) {
+    $tokH = hash('sha256', pcOwnerStart($oa, $cookiePath, $me ? $tokH : '')); $me = pcJread('sessions.json', [])[$tokH] ?? null;
+}
 if (!$me) fail('Signed out.', 401);
 if (isset($me['acct'])) {   /* sessions since 2026-11-16 point at their account: gone means signed out, and the role and scope are the account's now */
     $a = pcJread('accounts.json', ['codes' => []])['codes'][$me['acct']] ?? null;
@@ -77,6 +98,11 @@ $ROLE = (string) ($me['role'] ?? ''); if (!in_array($ROLE, PC_ROLES, true)) fail
    again; it is never more than viewer, client or drafter on the Peak client */
 $HANDOFF = !empty($me['handoff']);
 if ($HANDOFF && (!in_array($ROLE, PC_HANDOFF_LEVELS, true) || (array) ($me['clients'] ?? []) !== [PC_HANDOFF_CLIENT] || (int) ($me['at'] ?? 0) < time() - PC_HANDOFF_HOURS * 3600)) { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); fail('Signed out.', 401); }
+/* Matthew's own admin sign-in stays a rolling year: renewed at most once a day (10 Dec 2026); everyone else's is unchanged */
+if (!$HANDOFF && $ROLE === 'admin' && (string) $me['name'] === 'Matthew Sharpe' && (int) ($me['at'] ?? 0) < time() - 86400) {
+    $now = time(); pcJedit('sessions.json', function (&$ses) use ($tokH, $now) { if (isset($ses[$tokH])) $ses[$tokH]['at'] = $now; }, 0600);
+    setcookie('postcal', (string) ($_COOKIE['postcal'] ?? ''), ['expires' => $now + 365 * 86400, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+}
 $ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client'; $VIEWER = $ROLE === 'viewer'; $DRAFTER = $ROLE === 'drafter';
 $SCOPE = in_array($ROLE, PC_SCOPED, true) ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client, viewer or drafter sign-in with none sees nothing */
 $MEVIEW = ['name' => $ME, 'role' => $ROLE] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []);

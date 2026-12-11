@@ -44,6 +44,7 @@ function dcAttempts(string $D, string $ip, bool $fail): bool {
     return $n < 10;
 }
 function dcStart(string $D, string $ck, string $base, string $to): void {
+    if (function_exists('ownClearOut')) ownClearOut(trim($base, '/'));   /* one sign-in: signed in here, the "signed out here" mark goes */
     $t = bin2hex(random_bytes(32)); $s = dcSessions($D); $s[hash('sha256', $t)] = time() + 86400 * 30; dcPut("$D/sessions.json", json_encode($s));
     setcookie($ck, $t, ['expires' => time() + 86400 * 30, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
     header('Location: ' . $to, true, 303); exit;
@@ -68,12 +69,19 @@ function dcHandoff(string $SITE, string $D, string $h): bool {
 
 $tok = (string) ($_COOKIE[$ck] ?? '');
 $signed = $tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok) && isset(dcSessions($D)[hash('sha256', $tok)]);
+/* One sign-in (10 Dec 2026, Matthew: "logged me in to everything that I should be logged into"): his own Peak app or J.A.R.V.I.S. sign-in in
+   this browser opens Documents with no code (owner-signin/owner.php beside public_html, read only; Matthew alone, never Claude Check or
+   staff), unless he signed out of Documents here. OWNER_SIGNIN points the tests at the repo's copy. */
+$ownF = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('OWNER_SIGNIN') : '') ?: $SITE . '/owner-signin/owner.php';
+if (is_file($ownF)) require_once $ownF;
+if (!$signed && function_exists('ownAnchor') && !isset($_POST['out'])) $signed = ownAnchor(trim($base, '/')) !== null;
 $msg = '';
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
 if ($method === 'POST' && isset($_POST['out'])) {
     $s = dcSessions($D); unset($s[hash('sha256', $tok)]); dcPut("$D/sessions.json", json_encode($s));
     setcookie($ck, '', ['expires' => 1, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']);
+    if (function_exists('ownSignedOut')) ownSignedOut(trim($base, '/'));
     header('Location: ' . $base, true, 303); exit;
 }
 if ($method === 'POST' && isset($_POST['h'])) {   /* from the Peak home's Documents tile */

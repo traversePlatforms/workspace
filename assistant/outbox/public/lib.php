@@ -76,12 +76,34 @@ function obMtime(string $rel): int { return (int) @filemtime(obRoot() . '/' . $r
 function obCookie(): string { return 'outbox'; }
 function obSignedIn(): bool {
     static $ok = null; if ($ok !== null) return $ok;
-    $tok = (string) ($_COOKIE[obCookie()] ?? ''); if ($tok === '' || !obReady()) return $ok = false;
+    if (!obReady()) return $ok = false;
+    $tok = (string) ($_COOKIE[obCookie()] ?? '');
     $ses = obJ('sessions.json', []); $h = hash('sha256', $tok);
-    if (!isset($ses[$h])) return $ok = false;
-    if ((int) ($ses[$h]['last'] ?? 0) < obNow() - 365 * OB_DAY) return $ok = false;
+    if ($tok === '' || !isset($ses[$h]) || (int) ($ses[$h]['last'] ?? 0) < obNow() - 365 * OB_DAY) return $ok = obOwnerStart();
     if ((int) $ses[$h]['last'] < obNow() - 3600) { $ses[$h]['last'] = obNow(); obW('sessions.json', $ses); }   /* a rolling year */
     return $ok = true;
+}
+/* One sign-in for Matthew (10 Dec 2026, Matthew: "automaticcaly sign me into the post calendar too i noticed im logged out. logged me in to
+   everything that I should be logged into"). owner-signin/owner.php beside public_html says whether his Peak app or J.A.R.V.I.S. sign-in is in
+   this browser; if so, and he has not signed out of this app here, this opens an Outbox session on his own code's line (0), exactly as his code
+   would: his normal rights in this app, no more (Traverse stays read only). OWNER_SIGNIN points the tests at the repo's copy. */
+function obOwnerLib(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    $f = obTestOk() ? (string) getenv('OWNER_SIGNIN') : ''; if ($f === '') $f = obRoot() . '/owner-signin/owner.php';
+    if (is_file($f)) require_once $f;
+    return $ok = function_exists('ownAnchor');
+}
+function obOwnerApp(): string { return trim(OB_PATH, '/'); }
+function obOwnerStart(): bool {
+    if (($_GET['action'] ?? '') === 'signout' || headers_sent() || !obOwnerLib() || ownAnchor(obOwnerApp()) === null) return false;
+    $tok = bin2hex(random_bytes(24)); $now = obNow(); $ses = obJ('sessions.json', []);
+    foreach ($ses as $k => $s) if ((int) ($s['last'] ?? 0) < $now - 365 * OB_DAY) unset($ses[$k]);
+    $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now, 'code' => 0, 'via' => 'owner'];
+    if (!obW('sessions.json', $ses)) return false;
+    $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
+    setcookie(obCookie(), $tok, ['expires' => $now + 365 * OB_DAY, 'path' => OB_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+    $_COOKIE[obCookie()] = $tok;
+    return true;
 }
 /** Matthew's own code, not a second code on the same app (10 Dec 2026, peak-email-approve): code.hash's first line is Matthew's, later
  *  lines (Claude Check's, 9 Dec) are others'. A session keeps the line it signed in with ('code'); one from before the second code was

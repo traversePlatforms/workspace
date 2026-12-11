@@ -561,6 +561,17 @@ $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $body = $isPost ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
 if ($isPost && ($_SERVER['HTTP_X_DESK'] ?? '') !== '1') fail('Bad request.', 400);   /* a plain form post from another site cannot set this header */
 
+/* One sign-in for Matthew (10 Dec 2026, Matthew: "automaticcaly sign me into the post calendar too i noticed im logged out. logged me in to
+   everything that I should be logged into"). owner-signin/owner.php beside public_html says whether his Peak app or J.A.R.V.I.S. sign-in is in
+   this browser; if so, and he has not signed out of the desk here, this opens a session on his own admin account (the one named Matthew Sharpe,
+   role admin), as his code would. Claire's outreach account and anyone else are untouched. OWNER_SIGNIN points the tests at the repo's copy. */
+const OWNER_APP = 'prospects-47bfe6';
+function ownerLib(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    $f = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 3) . '/owner-signin/owner.php';
+    if (is_file($f)) require_once $f;
+    return $ok = function_exists('ownAnchor');
+}
 /* ---- sign-in ---- */
 $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
 if ($action === 'signin') {
@@ -574,13 +585,30 @@ if ($action === 'signin') {
     $acc = jread('accounts.json', ['codes' => []]); $a = $acc['codes'][codeHash($code)] ?? null;
     if (!$a || strlen($code) !== 6) { $mine[] = $now; $tries[$ip] = $mine; jwrite('tries.json', $tries); fail('That code did not work.', 401); }
     $tok = bin2hex(random_bytes(24)); $ses = jread('sessions.json', []);
-    foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 60 * 86400) unset($ses[$k]);
+    foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 60 * 86400 && strcasecmp((string) ($s['name'] ?? ''), 'Matthew Sharpe') !== 0 || ($s['at'] ?? 0) < $now - 365 * 86400) unset($ses[$k]);   /* Matthew's: a rolling year (10 Dec 2026) */
     $ses[hash('sha256', $tok)] = ['name' => $a['name'], 'role' => $a['role'], 'at' => $now]; jwrite('sessions.json', $ses);
-    setcookie('prospectdesk', $tok, ['expires' => $now + 60 * 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+    setcookie('prospectdesk', $tok, ['expires' => $now + ($a['name'] === 'Matthew Sharpe' ? 365 : 60) * 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+    if (ownerLib()) ownClearOut(OWNER_APP);   /* one sign-in: signed in here with a code, the "signed out here" mark goes */
     out(['ok' => true, 'name' => $a['name'], 'role' => $a['role']]);
 }
 $ses = jread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['prospectdesk'] ?? '')); $me = $ses[$tokH] ?? null;
+if ($action === 'signout') { if (ownerLib()) ownSignedOut(OWNER_APP); }
+elseif (!$me && ownerLib() && ownAnchor(OWNER_APP) !== null) {
+    $mine = array_values(array_filter((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []), fn($a) => is_array($a) && ($a['name'] ?? '') === OWN_NAME && ($a['role'] ?? '') === 'admin'));
+    if (count($mine) === 1) {
+        $now = time(); $tok = bin2hex(random_bytes(24));
+        foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 60 * 86400 && strcasecmp((string) ($s['name'] ?? ''), 'Matthew Sharpe') !== 0 || ($s['at'] ?? 0) < $now - 365 * 86400) unset($ses[$k]);
+        $tokH = hash('sha256', $tok); $me = $ses[$tokH] = ['name' => OWN_NAME, 'role' => 'admin', 'at' => $now, 'via' => 'owner']; jwrite('sessions.json', $ses);
+        setcookie('prospectdesk', $tok, ['expires' => $now + 365 * 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+        $_COOKIE['prospectdesk'] = $tok;
+    }
+}
 if (!$me) fail('Signed out.', 401);
+/* Matthew's own admin sign-in is a rolling year (10 Dec 2026), renewed at most once a day; everyone else's stays 60 days from sign-in */
+if (($me['role'] ?? '') === 'admin' && (string) $me['name'] === 'Matthew Sharpe' && (int) ($me['at'] ?? 0) < time() - 86400) {
+    $ses[$tokH]['at'] = time(); jwrite('sessions.json', $ses);
+    setcookie('prospectdesk', (string) $_COOKIE['prospectdesk'], ['expires' => time() + 365 * 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
+}
 $ME = (string) $me['name'];
 if ($action === 'signout') { unset($ses[$tokH]); jwrite('sessions.json', $ses); setcookie('prospectdesk', '', ['expires' => 1, 'path' => '/']); out(['ok' => true]); }
 if ($action === 'me') out(['ok' => true, 'name' => $ME, 'role' => $me['role']]);

@@ -95,6 +95,20 @@ $body = $isPost ? (str_starts_with($ct, 'multipart/form-data') ? $_POST : (json_
 function cookiePath(): string { $d = dirname(dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/api/hire.php'))); return rtrim($d, '/') . '/'; }
 function sesCookie(string $tok, int $exp): void { setcookie('hiredesk', $tok, ['expires' => $exp, 'path' => cookiePath(), 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']); }
 const SES_DAYS = 60;
+/* One sign-in for Matthew (10 Dec 2026, Matthew: "automaticcaly sign me into the post calendar too i noticed im logged out. logged me in to
+   everything that I should be logged into"). owner-signin/owner.php beside public_html says whether his Peak app or J.A.R.V.I.S. sign-in is in
+   this browser; if so, and he has not signed out of the desk here, handle() opens a session on the owner (the one active owner named Matthew
+   Sharpe), as his code would. His sessions are a rolling year; everyone else's stay SES_DAYS. OWNER_SIGNIN points the tests at the repo's copy. */
+const OWNER_APP = 'hire-d219d7';
+function ownerLib(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    $f = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 3) . '/owner-signin/owner.php';
+    if (is_file($f)) require_once $f;
+    return $ok = function_exists('ownAnchor');
+}
+function isMatthew(array $p): bool { return !empty($p['owner']) && (string) ($p['name'] ?? '') === 'Matthew Sharpe'; }
+function sesDaysFor(array $p): int { return isMatthew($p) ? 365 : SES_DAYS; }
+function sesSweep(int $now): void { q('DELETE FROM sessions WHERE seen < ? OR (seen < ? AND person_id NOT IN (SELECT id FROM people WHERE owner = 1 AND name = ?))', [$now - 365 * 86400, $now - SES_DAYS * 86400, 'Matthew Sharpe']); }
 function newCode(): string { return (string) random_int(10000000, 99999999); }
 
 /* who may do what, per location */
@@ -127,9 +141,10 @@ function handle(string $action, bool $isPost, array $b): array {
         $p = $email !== '' ? one('SELECT * FROM people WHERE email = ? AND active = 1', [$email]) : null;
         if (!$p || strlen($code) !== 8 || $p['code_hash'] === '' || !password_verify($code, $p['code_hash'])) { q('INSERT INTO tries (k, at) VALUES (?, ?)', [$ip, $now]); fail('That email and code did not work.', 401); }
         $tok = bin2hex(random_bytes(24));
-        q('DELETE FROM sessions WHERE seen < ?', [$now - SES_DAYS * 86400]);
+        sesSweep($now);
         q('INSERT INTO sessions (tok, person_id, at, seen) VALUES (?, ?, ?, ?)', [hash('sha256', $tok), $p['id'], $now, $now]);
-        sesCookie($tok, $now + SES_DAYS * 86400);
+        sesCookie($tok, $now + sesDaysFor($p) * 86400);
+        if (ownerLib()) ownClearOut(OWNER_APP);   /* signed in here with a code: the "signed out here" mark goes */
         logLine('audit.log', ['at' => $now, 'by' => $p['name'], 'kind' => 'signed in']);
         return ['name' => $p['name']];
     }
@@ -142,8 +157,23 @@ function handle(string $action, bool $isPost, array $b): array {
     } else {
         setMode('real');
         $s = one('SELECT s.seen, p.* FROM sessions s JOIN people p ON p.id = s.person_id WHERE s.tok = ? AND p.active = 1', [$tokH]);
-        if (!$s || (int) $s['seen'] < $now - SES_DAYS * 86400) fail('Signed out.', 401);
-        if ((int) $s['seen'] < $now - 3600) q('UPDATE sessions SET seen = ? WHERE tok = ?', [$now, $tokH]);
+        if ($s && (int) $s['seen'] < $now - sesDaysFor($s) * 86400) $s = null;
+        if ($action === 'signout') { if (ownerLib()) ownSignedOut(OWNER_APP); }
+        elseif (!$s && ownerLib() && ownAnchor(OWNER_APP) !== null) {   /* one sign-in: his own sign-in elsewhere in this browser */
+            $own = all('SELECT * FROM people WHERE owner = 1 AND active = 1 AND name = ?', ['Matthew Sharpe']);
+            if (count($own) === 1) {
+                $tokRaw = bin2hex(random_bytes(24)); $tokH = hash('sha256', $tokRaw); sesSweep($now);
+                q('INSERT INTO sessions (tok, person_id, at, seen) VALUES (?, ?, ?, ?)', [$tokH, $own[0]['id'], $now, $now]);
+                sesCookie($tokRaw, $now + 365 * 86400); $_COOKIE['hiredesk'] = $tokRaw;
+                logLine('audit.log', ['at' => $now, 'by' => $own[0]['name'], 'kind' => 'signed in (his own sign-in elsewhere)']);
+                $s = ['seen' => $now] + $own[0];
+            }
+        }
+        if (!$s) fail('Signed out.', 401);
+        if ((int) $s['seen'] < $now - 3600) {
+            q('UPDATE sessions SET seen = ? WHERE tok = ?', [$now, $tokH]);
+            if (isMatthew($s) && (int) $s['seen'] < $now - 86400) sesCookie($tokRaw, $now + 365 * 86400);   /* his: a rolling year */
+        }
     }
     $me = ['id' => (int) $s['id'], 'name' => (string) $s['name'], 'email' => (string) $s['email'], 'owner' => (bool) $s['owner']]; $ME = $me['name'];
     deskBase(true);

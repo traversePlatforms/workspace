@@ -18,10 +18,17 @@ $h = fn($s) => htmlspecialchars((string) $s, ENT_QUOTES, 'UTF-8');
 function svSessions(string $f): array { $j = json_decode((string) @file_get_contents($f), true); $j = is_array($j) ? $j : []; $now = time(); return array_filter($j, fn($e) => (int) $e > $now); }
 $signed = false; $tok = (string) ($_COOKIE[$ck] ?? '');
 if ($tok !== '' && preg_match('/^[0-9a-f]{64}$/', $tok)) { $s = svSessions($sessF); $signed = isset($s[hash('sha256', $tok)]); }
+/* One sign-in (10 Dec 2026, Matthew: "logged me in to everything that I should be logged into"): his own Peak app or J.A.R.V.I.S. sign-in in
+   this browser opens this with no code (owner-signin/owner.php beside public_html, read only; Matthew alone, never Claude Check or staff),
+   unless he signed out of it here. OWNER_SIGNIN points the tests at the repo's copy. */
+$ownF = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 2) . '/owner-signin/owner.php';
+if (is_file($ownF)) require_once $ownF;
+if (!$signed && function_exists('ownAnchor') && !isset($_POST['out'])) $signed = ownAnchor(trim($base, '/')) !== null;
 $msg = '';
 if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST' && isset($_POST['out'])) {
     $s = svSessions($sessF); unset($s[hash('sha256', $tok)]); svPut($sessF, json_encode($s));
     setcookie($ck, '', ['expires' => 1, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
+    if (function_exists('ownSignedOut')) ownSignedOut(trim($base, '/'));
     header('Location: ' . $base, true, 303); exit;
 }
 if (!$signed && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
@@ -30,6 +37,7 @@ if (!$signed && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     elseif (strlen((string) $C['code_hash']) === 64 && $code !== '' && hash_equals((string) $C['code_hash'], hash('sha256', 'sv|' . $code))) {
         $t = bin2hex(random_bytes(32)); $s = svSessions($sessF); $s[hash('sha256', $t)] = time() + 86400 * 60; svPut($sessF, json_encode($s));
         setcookie($ck, $t, ['expires' => time() + 86400 * 60, 'path' => $base, 'secure' => true, 'httponly' => true, 'samesite' => 'Strict']);
+        if (function_exists('ownClearOut')) ownClearOut(trim($base, '/'));
         header('Location: ' . $base, true, 303); exit;
     } else { svAttempts('login', $ipk, true); $msg = 'That code did not work.'; }
 }

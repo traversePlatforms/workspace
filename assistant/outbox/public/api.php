@@ -32,8 +32,10 @@ if ($action === 'signin') {
     foreach ($ses as $k => $s) if ((int) ($s['last'] ?? 0) < $now - 365 * OB_DAY) unset($ses[$k]);
     $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now, 'code' => $line]; obW('sessions.json', $ses);   /* 'code': which line (0 = Matthew's own; obOwnLogin) */
     setcookie(obCookie(), $tok, ['expires' => $now + 365 * OB_DAY, 'path' => OB_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
+    if (obOwnerLib()) ownClearOut(obOwnerApp());   /* one sign-in (10 Dec 2026): signed in here with a code, the "signed out here" mark goes */
     out(['ok' => true]);
 }
+if ($action === 'signout' && obOwnerLib()) ownSignedOut(obOwnerApp());   /* one sign-in: not straight back in from his other sign-ins, in this browser */
 if (!obSignedIn()) fail('Sign in first.', 401, ['signin' => true]);
 if ($action === 'signout') {
     $ses = obJ('sessions.json', []); unset($ses[hash('sha256', (string) $_COOKIE[obCookie()])]); obW('sessions.json', $ses);
