@@ -16,12 +16,22 @@
      dsdrive ?q=&folder=   Peak's Drive photos ("Peak Brand & Marketing Library"), READ ONLY: a copy the cloud computer makes on a timer
                             (tools/design-drive-sync.sh) into peak-design-drive/ beside public_html; nothing here can reach the Drive itself
      dschat {message, design, history}   J.A.R.V.I.S. changes the layout, size, colour (brand kit only), words, or picks a Drive photo by
-                            name (assistant-private/design-chat.php: Claude Haiku 5.5 on the J.A.R.V.I.S. key, usage counted as "design").
+                            name, or designs anything freely (assistant-private/design-chat.php: Claude Sonnet 5.5 on the J.A.R.V.I.S. key, "design").
                             It never makes or changes a picture: an ask for one is turned down here before any model is called.
      dsposts {id, png, caption}   Send to Posts: a DRAFT in Peak Posts (/posts-9f88b1/), made through Posts' own drafter sign-in (the Peak home
                             handoff at level draft: drafts only, never approves). Unscheduled, so it waits for an approver; Peak Posts is
                             held (Facebook and Instagram), so nothing publishes even when approved.
      dsteam                 Matthew's switch for Cammie (design-team.json, missing = Off). Off: Cammie gets nothing, as before.
+   Build .10 (Matthew, 10 Dec: "Make the design studio have the same ability to create content as the post calendar. Essentially it needs to
+   do what the post calendar does but just for images that cammie can use to things like flyers print etc"): J.A.R.V.I.S. designs freely.
+   A design can now be "free" (tpl free): HTML and CSS J.A.R.V.I.S. wrote (Claude Sonnet 5.5), kept to an allowlist by design-lib.php, with
+   its real photos by token (photo:N) and Peak's logo files (logo:NAME). The five layouts stay as quick starts.
+     dsrender {design, fmt}  queue an export for the cloud renderer (tools/design-render.mjs on the VM: headless Chrome): PNG for social
+                            sizes, a print-ready PDF (0.125 in bleed, TrimBox/BleedBox) or a 300 dpi PNG for print sizes
+     dsrstat ?j=            where that export is (queued, drawing, done, failed), and whether the renderer is there (render/hb)
+     dsrget ?j=             the finished file (yours only)
+     dsversions ?id=        every saved version of a design (each J.A.R.V.I.S. change is saved as one), to go back to
+   The chat costs a few cents a design: a daily cap (DS_DAY_USD) beside the 150 messages a day.
    Who: Matthew alone (his own sign-in, IN_OWNER), by his standing rule of 10 Dec ("all the build that are complete with cammie and tyler keep
    hidden until I can review it myself"). The switch (his own login only) would give Cammie the tile and her own library, uploads, the Drive
    photos and downloads; the chat and Send to Posts stay his until he decides. Never through J.A.R.V.I.S. (php desk.php as), never while
@@ -30,18 +40,23 @@
    the rest of peak-desk-data. The Drive copy is not (it comes back from the Drive). */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
+require_once __DIR__ . '/design-lib.php';   /* .10: free designs (sanitizer, sizes, render jobs) */
 
-const DS_ACTIONS = ['dslib', 'dssave', 'dsrename', 'dsmove', 'dsdel', 'dsrestore', 'dsfolder', 'dsupload', 'dsimg', 'dsdrive', 'dschat', 'dsposts', 'dsteam'];
+const DS_ACTIONS = ['dslib', 'dssave', 'dsrename', 'dsmove', 'dsdel', 'dsrestore', 'dsfolder', 'dsupload', 'dsimg', 'dsdrive', 'dschat', 'dsposts', 'dsteam', 'dsrender', 'dsrstat', 'dsrget', 'dsversions'];
 const DS_TEAM = ['Cammie'];                 /* who the switch would open it to (exact account names); nobody else, ever */
 const DS_TEAM_FILE = 'design-team.json';
-const DS_TPLS = ['event', 'split', 'statement', 'flyer', 'slide'];
-const DS_SIZES = ['ig-square' => [1080, 1080], 'ig-portrait' => [1080, 1350], 'story' => [1080, 1920], 'fb' => [1200, 630], 'letter' => [2550, 3300], 'tabloid' => [3300, 5100], 'slide' => [1920, 1080], 'custom' => [0, 0]];
+const DS_TPLS = ['event', 'split', 'statement', 'flyer', 'slide', 'free'];   /* free: J.A.R.V.I.S.'s own HTML design (.10); the others are quick starts */
+const DS_SIZES = ['ig-square' => [1080, 1080], 'ig-portrait' => [1080, 1350], 'story' => [1080, 1920], 'fb' => [1200, 630], 'letter' => [2550, 3300], 'tabloid' => [3300, 5100], 'slide' => [1920, 1080],
+    'poster' => [5400, 7200], 'postcard' => [1800, 1200], 'bizcard' => [1050, 600], 'custom' => [0, 0]];
 const DS_POST_SIZES = ['ig-square', 'ig-portrait', 'fb'];   /* what Send to Posts takes: sizes Facebook and Instagram feed posts accept */
 const DS_THEMES = ['navy', 'black', 'gray'];
 const DS_UPLOAD_MAX = 15 * 1024 * 1024;
 const DS_PHOTO_EDGE = 2400;                 /* an upload is kept at most this long on its long side */
 const DS_BIN_DAYS = 30;
 const DS_CHAT_DAY = 150;                    /* chat messages a day (a runaway guard, not a budget) */
+const DS_DAY_USD = 5.0;                     /* .10: the chat's daily cap in dollars (a design costs about 3 to 8 cents on Sonnet 5.5) */
+const DS_RENDER_HOUR = 80;                  /* .10: exports a person may queue in an hour (a runaway guard) */
+const DS_VERSIONS = 60;                     /* .10: versions kept per design */
 const DS_POSTS_URL = 'https://traverseplatforms.com/posts-9f88b1/api/cal.php';
 
 function dsTest(): bool { return in_array(PHP_SAPI, ['cli', 'cli-server'], true); }
@@ -145,14 +160,30 @@ function dsPhotoIn($p, string $owner, array $L): ?array {
     }
     if ($kind === 'drive') {
         $d = preg_match('/^[a-f0-9]{16}$/', $ref) ? dsDrivePhoto($ref) : null; if (!$d) fail('That Drive photo isn’t in the studio’s copy of the Drive.', 409);
-        return ['kind' => 'drive', 'ref' => $ref, 'name' => dsStr($d['name'] ?? '', 160), 'folder' => dsStr($d['folder'] ?? '', 200), 'w' => (int) ($d['w'] ?? 0), 'h' => (int) ($d['h'] ?? 0)];
+        return ['kind' => 'drive', 'ref' => $ref, 'name' => dsStr($d['name'] ?? '', 160), 'folder' => dsStr($d['folder'] ?? '', 200), 'w' => (int) ($d['w'] ?? 0), 'h' => (int) ($d['h'] ?? 0), 'ext' => ($d['ext'] ?? 'jpg') === 'png' ? 'png' : 'jpg'];
     }
     return null;
 }
 /** a design's recipe as sent by the page, checked and trimmed */
+/** a free design's own part: its HTML and CSS through the sanitizer, its photos checked, and any photo token it has no photo for dropped */
+function dsFree(array $d, string $owner, array $L): array {
+    $ph = []; foreach (array_slice(array_values((array) ($d['photos'] ?? [])), 0, DSL_PHOTOS_MAX) as $p) { $x = dsPhotoIn($p, $owner, $L); if ($x) $ph[] = $x; }
+    $html = dslCleanHtml((string) ($d['html'] ?? '')); $css = dslCleanCss((string) ($d['css'] ?? ''));
+    $keep = fn($t) => preg_match('/^photo:(\d+)$/', $t, $m) ? ((int) $m[1] < count($ph) ? $t : '') : (preg_match('/^logo:(.+)$/', $t, $m) && isset(DSL_LOGOS[$m[1]]) ? $t : '');
+    $html = dslSwap($html, $keep); $css = dslSwap($css, $keep);
+    if ($html === '') fail('That design is empty.');
+    return ['html' => $html, 'css' => $css, 'photos' => $ph];
+}
 function dsRecipe(array $d, string $owner, array $L): array {
     $tpl = (string) ($d['tpl'] ?? ''); if (!in_array($tpl, DS_TPLS, true)) fail('No such layout.');
     $size = (string) ($d['size'] ?? ''); if (!isset(DS_SIZES[$size])) fail('No such size.');
+    if ($tpl === 'free') {
+        $folder = (string) ($d['folder'] ?? ''); if ($folder !== '' && !array_filter($L['folders'], fn($f) => $f['id'] === $folder && dsMine($owner, $f))) $folder = '';
+        $F = dsFree($d, $owner, $L);
+        return ['name' => dsStr($d['name'] ?? '', 80) ?: 'Untitled', 'folder' => $folder, 'tpl' => 'free', 'size' => $size, 'theme' => 'navy',
+            'cw' => max(200, min(6000, (int) ($d['cw'] ?? 1500))), 'ch' => max(200, min(6000, (int) ($d['ch'] ?? 1000))), 'txt' => ['kicker' => '', 'head' => '', 'sub' => '', 'details' => ''],
+            'photo' => $F['photos'][0] ?? null, 'real' => !empty($d['real'])] + $F;
+    }
     $theme = (string) ($d['theme'] ?? 'navy'); if (!in_array($theme, DS_THEMES, true)) $theme = 'navy';
     $t = (array) ($d['txt'] ?? []);
     $folder = (string) ($d['folder'] ?? ''); if ($folder !== '' && !array_filter($L['folders'], fn($f) => $f['id'] === $folder && dsMine($owner, $f))) $folder = '';
@@ -161,19 +192,26 @@ function dsRecipe(array $d, string $owner, array $L): array {
         'txt' => ['kicker' => dsStr($t['kicker'] ?? '', 120), 'head' => dsStr($t['head'] ?? '', 200), 'sub' => dsStr($t['sub'] ?? '', 300), 'details' => mb_substr(str_replace("\r", '', dsStr($t['details'] ?? '', 400)), 0, 400)],
         'photo' => dsPhotoIn($d['photo'] ?? null, $owner, $L), 'real' => !empty($d['real'])];
 }
-function dsView(array $x): array { return array_intersect_key($x, array_flip(['id', 'owner', 'folder', 'name', 'tpl', 'size', 'theme', 'cw', 'ch', 'txt', 'photo', 'real', 'created', 'updated', 'thumb', 'posts', 'deleted'])); }
+function dsView(array $x): array { return array_intersect_key($x, array_flip(['id', 'owner', 'folder', 'name', 'tpl', 'size', 'theme', 'cw', 'ch', 'txt', 'photo', 'real', 'created', 'updated', 'thumb', 'posts', 'deleted', 'html', 'css', 'photos', 'nver'])); }
+/** a design's photos, whichever kind it is */
+function dsPhotosOf(array $x): array { return ($x['tpl'] ?? '') === 'free' ? array_values((array) ($x['photos'] ?? [])) : (empty($x['photo']) ? [] : [$x['photo']]); }
 /** drop what the bin has kept past 30 days, and uploads no design uses after 2 days */
 function dsSweep(array &$L): void {
     $now = time(); $keep = [];
     foreach ($L['designs'] as $d) { if (!empty($d['deleted']) && (int) $d['deleted'] < $now - DS_BIN_DAYS * 86400) { @unlink(dsDir('thumbs') . '/' . $d['id'] . '.jpg'); continue; } $keep[] = $d; }
     $L['designs'] = $keep; $used = [];
-    foreach ($L['designs'] as $d) if (($d['photo']['kind'] ?? '') === 'upload') $used[$d['photo']['ref']] = 1;
+    foreach ($L['designs'] as $d) foreach (dsPhotosOf($d) as $p) if (($p['kind'] ?? '') === 'upload') $used[$p['ref']] = 1;
+    foreach (glob(dsDir('versions') . '/*.json') ?: [] as $vf) { $V = json_decode((string) @file_get_contents($vf), true); foreach ((array) $V as $v) foreach ((array) ($v['photos'] ?? []) as $p) if (($p['kind'] ?? '') === 'upload') $used[(string) $p['ref']] = 1; }
+    /* finished exports go after a day; drawn thumbnails are taken in first */
+    dsThumbsIn($L);
+    foreach (glob(dsRenderDir('out') . '/*') ?: [] as $f) if (filemtime($f) < $now - 86400) @unlink($f);
+    foreach (glob(dsRenderDir('jobs') . '/*.json') ?: [] as $f) if (filemtime($f) < $now - 86400) @unlink($f);
     foreach ($L['uploads'] as $ref => $u) if (!isset($used[$ref]) && (int) ($u['at'] ?? 0) < $now - 2 * 86400) { @unlink(dsDir('uploads') . '/' . $ref . '.jpg'); unset($L['uploads'][$ref]); }
 }
 function dsSpent(): array {
-    $m = date('Y-m'); $usd = 0.0; $n = 0; $today = 0; $d0 = strtotime('today');
-    foreach (logRows('design/usage.log') as $r) { if (date('Y-m', (int) ($r['at'] ?? 0)) === $m) { $usd += (float) ($r['usd'] ?? 0); $n++; } if ((int) ($r['at'] ?? 0) >= $d0) $today++; }
-    return ['usd' => round($usd, 4), 'n' => $n, 'today' => $today];
+    $m = date('Y-m'); $usd = 0.0; $n = 0; $today = 0; $tusd = 0.0; $d0 = strtotime('today');
+    foreach (logRows('design/usage.log') as $r) { if (date('Y-m', (int) ($r['at'] ?? 0)) === $m) { $usd += (float) ($r['usd'] ?? 0); $n++; } if ((int) ($r['at'] ?? 0) >= $d0) { $today++; $tusd += (float) ($r['usd'] ?? 0); } }
+    return ['usd' => round($usd, 4), 'n' => $n, 'today' => $today, 'todayUsd' => round($tusd, 4), 'capUsd' => DS_DAY_USD, 'capN' => DS_CHAT_DAY];
 }
 
 /* ---- the page's calls (desk.php sends ds* here from the page only; handleIn refuses them through php desk.php as) ---- */
@@ -193,7 +231,25 @@ function dsAction(string $action, bool $isPost, array $body, string $ME, string 
             'designs' => array_values(array_map('dsView', array_filter($L['designs'], fn($d) => dsSees($ME, $d)))),
             'folders' => array_values(array_filter($L['folders'], fn($f) => dsSees($ME, $f))),
             'drive' => ['at' => (int) $ix['at'], 'n' => count($ix['photos']), 'folders' => array_map(fn($k, $v) => ['path' => (string) $k, 'n' => $v], array_keys($folders), $folders), 'skipped' => (array) ($ix['skipped'] ?? [])],
-            'postSizes' => DS_POST_SIZES] + ($own ? ['spent' => dsSpent(), 'team' => ['on' => dsTeamOn(), 'who' => DS_TEAM]] : []);
+            'postSizes' => DS_POST_SIZES, 'sizes' => dslSizes(), 'renderer' => dsRendererSeen(), 'logos' => DSL_LOGOS,
+            /* the page draws a free design in a sandboxed frame with exactly the renderer's base CSS and fonts (one source: design-lib.php) */
+            'base' => DSL_BASE_CSS, 'fontCss' => dslFontCss(fn($f) => '../fonts/' . $f)]
+            + ($own ? ['spent' => dsSpent(), 'team' => ['on' => dsTeamOn(), 'who' => DS_TEAM]] : []);
+    }
+    if ($action === 'dsrstat') { $j = (string) ($_GET['j'] ?? ''); $m = dsJobMeta($j, $ME); $st = dsJobState($j);
+        if ($st['state'] === 'gone' && ($m['purpose'] ?? '') === 'thumb') dsEdit(function (array &$L) { dsThumbsIn($L); });
+        return ['ok' => true, 'job' => $j, 'seen' => dsRendererSeen(), 'name' => $m['name'], 'fmt' => $m['fmt']] + $st; }
+    if ($action === 'dsrget') {
+        $j = (string) ($_GET['j'] ?? ''); $m = dsJobMeta($j, $ME); $st = dsJobState($j); if ($st['state'] !== 'done') fail('Not ready yet.', 409);
+        $f = dsRenderDir('out') . '/' . $j . '.' . $st['ext']; $S = dslSize((string) $m['size']) ?: ['px' => [0, 0], 'W' => 0, 'H' => 0];
+        $nm = 'peak-' . (trim((string) preg_replace('/[^a-z0-9]+/', '-', mb_strtolower((string) $m['name'])), '-') ?: 'design') . ($st['ext'] === 'pdf' ? '-print' : '') . '.' . $st['ext'];
+        header_remove('Content-Type'); header('Content-Type: ' . ($st['ext'] === 'pdf' ? 'application/pdf' : 'image/png')); header('Content-Length: ' . filesize($f));
+        header('Content-Disposition: attachment; filename="' . $nm . '"'); header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff'); readfile($f); exit;
+    }
+    if ($action === 'dsversions') {
+        $id = (string) ($_GET['id'] ?? ''); $L = dsRead(); $i = preg_match('/^[a-f0-9]{16}$/', $id) ? dsFind($L, $id) : null;
+        if ($i === null || !dsSees($ME, $L['designs'][$i])) fail('No such design.', 404);
+        return ['ok' => true, 'versions' => array_map(fn($v, $k) => $v + ['n' => $k + 1], dsVersions($id), array_keys(dsVersions($id)))];
     }
     if ($action === 'dsdrive') {
         $q = dsStr($_GET['q'] ?? '', 100); $f = dsStr($_GET['folder'] ?? '', 300);
@@ -206,6 +262,7 @@ function dsAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($action === 'dsfolder') return dsFolder($body, $ME);
     if ($action === 'dschat') { if (!$own) fail('The chat is Matthew’s for now.', 403); return dsChat($body, $ME); }
     if ($action === 'dsposts') { if (!$own) fail('Send to Posts is Matthew’s for now.', 403); return dsPosts($body, $ME); }
+    if ($action === 'dsrender') return dsRender($body, $ME);
     $id = (string) ($body['id'] ?? ''); if (!preg_match('/^[a-f0-9]{16}$/', $id)) fail('No such design.', 404);
     return dsEdit(function (array &$L) use ($action, $id, $body, $ME) {
         $i = dsFind($L, $id); if ($i === null || !dsSees($ME, $L['designs'][$i])) fail('No such design.', 404);
@@ -261,6 +318,10 @@ function dsSave(array $body, string $ME): array {
         if ($i !== null && dsSees($ME, $L['designs'][$i]) && dsMine($ME, $L['designs'][$i]) && empty($L['designs'][$i]['deleted'])) { $L['designs'][$i] = $rec + ['id' => $id, 'owner' => $L['designs'][$i]['owner'], 'created' => $L['designs'][$i]['created'], 'posts' => $L['designs'][$i]['posts'] ?? [], 'updated' => $now]; $x = &$L['designs'][$i]; }
         else { $copy = $i !== null; $L['designs'][] = $rec + ['id' => dsId(), 'owner' => $ME, 'created' => $now, 'updated' => $now, 'posts' => []]; $x = &$L['designs'][count($L['designs']) - 1]; }
         if ($thumb !== null && dsPut(dsDir('thumbs') . '/' . $x['id'] . '.jpg', $thumb)) $x['thumb'] = $now;
+        if ($x['tpl'] === 'free') {   /* .10: every saved version is kept, and the renderer draws its library picture */
+            $x['nver'] = dsVersionAdd($x, (string) ($d['note'] ?? ''));
+            try { dsQueue($x, 'thumb', $ME, 'thumb', $x['id']); } catch (\Throwable $e) { /* the picture comes with the next save */ }
+        }
         return ['ok' => true, 'design' => dsView($x), 'copy' => $copy];
     });
 }
@@ -275,40 +336,159 @@ function dsFolder(array $body, string $ME): array {
         fail('Unknown folder change.'); return [];
     });
 }
-/* the chat: an ask to make or change a picture is turned down here, before any model is called */
+/* the chat: an ask to make or change a picture is turned down here, before any model is called. Since .10 "image", "picture" and "graphic"
+   also mean the design itself ("make me a Christmas card style image"), so those words alone are fine; a photo, an AI picture, a picture OF
+   something, or a change to a photo is not. */
 const DS_IMG_ASK = [
-    '/\b(generate|create|make|draw|paint|render|produce|imagine|fake|design)\s+(me\s+|us\s+)?(a\s+|an\s+|some\s+|the\s+|another\s+|new\s+)*(ai\s+|new\s+|fake\s+|realistic\s+)*(photo|picture|image|pic|illustration|drawing|painting|artwork|photograph)s?\b/i',
-    '/\b(edit|retouch|photoshop|airbrush|erase|upscale|enhance|recolou?r|extend|expand|outpaint|inpaint|alter|manipulate|brighten|sharpen|blur|filter)\b[^.?!]{0,30}\b(photo|picture|image|pic|background|face|faces|sky|people|person)\b/i',
-    '/\b(remove|erase|add|insert|put|paste)\b[^.?!]{0,30}\b(from|to|into|in|onto)\s+(the\s+|this\s+|that\s+)?(photo|picture|image|pic)\b/i',
-    '/\b(ai[- ]?(generated|made|photo|picture|image|art)|midjourney|dall-?e|stable diffusion|text[- ]to[- ]image|nano banana|imagen)\b/i',
+    '/\b(generate|create|make|draw|paint|render|produce|imagine|fake|design|take)\s+(me\s+|us\s+)?(a\s+|an\s+|some\s+|the\s+|another\s+|new\s+)*(ai\s+|new\s+|fake\s+|realistic\s+|photo-?realistic\s+)*(photo|photograph|illustration|drawing|painting|artwork|portrait)s?\b/i',
+    '/\b(generate|create|make|draw|paint|render|produce|imagine|fake)\s+(me\s+|us\s+)?(a\s+|an\s+|some\s+|the\s+|another\s+|new\s+)*(image|picture|pic)s?\s+(of|showing|that shows)\b/i',
+    '/\b(ai|realistic|photo-?realistic|fake|generated)\s+(image|picture|pic|photo|photograph|art)s?\b/i',
+    '/\b(edit|retouch|photoshop|airbrush|erase|upscale|enhance|recolou?r|extend|expand|outpaint|inpaint|alter|manipulate|brighten|sharpen|blur|filter)\b[^.?!]{0,30}\b(photo|picture|image|pic|face|faces|sky|people|person)\b/i',
+    '/\b(remove|erase|cut out|paste|photoshop)\b[^.?!]{0,30}\b(from|out of|into|onto|in)\s+(the\s+|this\s+|that\s+)?(photo|picture|image|pic)\b/i',
+    '/\b(add|insert|put)\b[^.?!]{0,30}\b(into|onto)\s+(the\s+|this\s+|that\s+)?(photo|picture|pic)\b/i',
+    '/\b(ai[- ]?(generated|made|photo|picture|image|art)|midjourney|dall-?e|stable diffusion|text[- ]to[- ]image|nano banana|imagen|firefly)\b/i',
 ];
 function dsImageAsk(string $m): bool { foreach (DS_IMG_ASK as $rx) if (preg_match($rx, $m)) return true; return false; }
+/* folders of Peak's Drive that hold finished graphics (signs, logos, other people's designs), not photos: offered only when asked for by name */
+const DS_HINT_SKIP = '/sign|digital asset|logo|design concept|brand|menu|invitation|flyer|graphic|vendor|qr|sponsor|whistle pig|valpak/i';
+/* folders of people playing and together, offered when the words match nothing better */
+const DS_HINT_PEOPLE = '/labor day|random peak|neon nights|youth clinic|women|veterans play|friendsgiving|chamber after hours|mayor|breakfast club|day [123] /i';
+/** Drive photos for the chat: the ones whose names or folders share words with the message, then people photos, at most $max */
+function dsChatPhotos(string $words, int $max = 14): array {
+    $all = dsDriveIndex()['photos']; $hits = dsDriveHints($words, 200); $w = mb_strtolower($words); $out = [];
+    foreach ($hits as $p) {
+        $fold = mb_strtolower((string) ($p['folder'] ?? ''));
+        if (preg_match(DS_HINT_SKIP, $fold) && !preg_match(DS_HINT_SKIP, $w)) continue;   /* graphics only when the message asks for signs, logos, sponsors... */
+        $out[$p['id']] = $p; if (count($out) >= (int) ceil($max / 2)) break;
+    }
+    $ppl = array_values(array_filter($all, fn($p) => preg_match(DS_HINT_PEOPLE, (string) ($p['folder'] ?? '') . ' ') && !isset($out[$p['id']])));
+    if ($ppl) { $seed = crc32($words); $step = max(1, intdiv(count($ppl), $max)); for ($k = 0; count($out) < $max && $k < $max * 2; $k++) { $p = $ppl[($seed + $k * $step * 7 + $k) % count($ppl)]; $out[$p['id']] = $p; } }
+    return array_values($out);
+}
+/** a small copy of a photo for J.A.R.V.I.S. to look at: the Drive copy's own small picture, or one made here for an upload (look/) */
+function dsLookPath(array $p): string {
+    if (($p['kind'] ?? 'drive') === 'drive') { $f = dsDriveDir() . '/thumbs/' . $p['ref'] . '.jpg'; return is_file($f) ? $f : ''; }
+    $f = dsDir('look') . '/' . $p['ref'] . '.jpg'; if (is_file($f)) return $f;
+    $src = dsDir('uploads') . '/' . $p['ref'] . '.jpg'; if (!is_file($src)) return '';
+    $im = dsGd((string) file_get_contents($src)); if (!$im || is_string($im)) return '';
+    $im = dsScaled($im, 400); $ok = dsPut($f, dsJpeg($im, 78)); imagedestroy($im); return $ok ? $f : '';
+}
 function dsChat(array $body, string $ME): array {
-    $msg = dsStr($body['message'] ?? '', 1200); if ($msg === '') fail('Write a message first.');
-    $no = 'I don’t make or change pictures. Peak’s posts use real photos only, so Facebook never labels them as AI. Upload a real photo, or tell me which one in the Peak Drive to use, and I’ll do the layout and the words.';
-    if (dsImageAsk($msg)) { dsLog('usage.log', ['by' => $ME, 'model' => 'none', 'refused' => 'image', 'usd' => 0]); return ['ok' => true, 'reply' => $no, 'refused' => 'image', 'changes' => (object) []]; }
-    if (dsSpent()['today'] >= DS_CHAT_DAY) fail('That’s ' . DS_CHAT_DAY . ' chat messages today. The chat opens again tomorrow; everything else still works.', 429);
-    $d = (array) ($body['design'] ?? []); $cur = '';
-    if (is_array($d['photo'] ?? null) && ($d['photo']['kind'] ?? '') === 'drive' && ($p = dsDrivePhoto((string) ($d['photo']['ref'] ?? '')))) $cur = (string) $p['name'];
-    $hints = dsDriveHints($msg . ' ' . implode(' ', array_map(fn($h) => is_array($h) && ($h['who'] ?? '') === 'me' ? (string) ($h['text'] ?? '') : '', array_slice((array) ($body['history'] ?? []), -2))));
-    $req = ['message' => $msg, 'history' => array_slice(array_values(array_filter((array) ($body['history'] ?? []), 'is_array')), -8),
-        'design' => ['tpl' => (string) ($d['tpl'] ?? ''), 'size' => (string) ($d['size'] ?? ''), 'theme' => (string) ($d['theme'] ?? 'navy'), 'txt' => (array) ($d['txt'] ?? []), 'photo' => $cur],
-        'photos' => array_map(fn($p) => ['name' => (string) $p['name'], 'folder' => (string) ($p['folder'] ?? '')], $hints)];
+    $msg = dsStr($body['message'] ?? '', 1500); if ($msg === '') fail('Write a message first.');
+    $no = 'I don’t make or change pictures. Peak’s posts use real photos only, so Facebook never labels them as AI. Upload a real photo, or tell me which one in the Peak Drive to use, and I’ll design around it.';
+    if (dsImageAsk($msg)) { dsLog('usage.log', ['by' => $ME, 'model' => 'none', 'refused' => 'image', 'usd' => 0]); return ['ok' => true, 'reply' => $no, 'refused' => 'image', 'changes' => (object) [], 'design' => null, 'usd' => 0]; }
+    $sp = dsSpent();
+    if ($sp['today'] >= DS_CHAT_DAY) fail('That’s ' . DS_CHAT_DAY . ' chat messages today. The chat opens again tomorrow; everything else still works.', 429);
+    if ($sp['todayUsd'] >= DS_DAY_USD) fail('That’s the chat’s daily limit ($' . number_format(DS_DAY_USD, 2) . ' today). It opens again tomorrow; everything else still works.', 429);
+    $L = dsRead(); $d = (array) ($body['design'] ?? []); $free = ($d['tpl'] ?? '') === 'free';
+    $size = (string) ($d['size'] ?? 'ig-portrait'); if (!isset(DS_SIZES[$size])) $size = 'ig-portrait';
+    $S = dslSize($size, (int) ($d['cw'] ?? 1500), (int) ($d['ch'] ?? 1000));
+    /* the design as it is now: a free design's sanitized HTML and CSS, or a quick start's words; its photos as photo:N */
+    $photos = []; $cur = ['size' => $size, 'W' => $S['W'], 'H' => $S['H'], 'bleed' => $S['bleed'], 'safe' => $S['safe'], 'print' => $S['print'], 'name' => dsStr($d['name'] ?? '', 80)];
+    if ($free && trim((string) ($d['html'] ?? '')) !== '') { $F = dsFree($d, $ME, $L); $photos = $F['photos']; $cur += ['css' => $F['css'], 'html' => $F['html']]; }
+    else { $p = dsPhotoIn($d['photo'] ?? null, $ME, $L); if ($p) $photos[] = $p; $cur['words'] = array_map(fn($v) => dsStr($v, 300), (array) ($d['txt'] ?? [])); }
+    $recent = implode(' ', array_map(fn($h) => is_array($h) && ($h['who'] ?? '') === 'me' ? (string) ($h['text'] ?? '') : '', array_slice((array) ($body['history'] ?? []), -2)));
+    $drive = dsChatPhotos($msg . ' ' . $recent);
+    $look = [];
+    foreach ($photos as $i => $p) { $f = dsLookPath($p); if ($f !== '') $look[] = ['token' => 'photo:' . $i, 'path' => $f]; }
+    foreach ($drive as $i => $p) { $f = dsLookPath(['kind' => 'drive', 'ref' => $p['id']]); if ($f !== '') $look[] = ['token' => 'drive:' . $i, 'path' => $f]; }
+    $req = ['message' => $msg, 'history' => array_slice(array_values(array_filter((array) ($body['history'] ?? []), 'is_array')), -10), 'design' => $cur,
+        'photos' => array_map(fn($p, $i) => ['token' => 'photo:' . $i, 'name' => (string) $p['name'], 'folder' => (string) ($p['folder'] ?? ''), 'w' => (int) $p['w'], 'h' => (int) $p['h']], $photos, array_keys($photos)),
+        'drive' => array_map(fn($p, $i) => ['token' => 'drive:' . $i, 'name' => (string) $p['name'], 'folder' => (string) ($p['folder'] ?? ''), 'w' => (int) ($p['w'] ?? 0), 'h' => (int) ($p['h'] ?? 0)], $drive, array_keys($drive)),
+        'look' => array_slice($look, 0, 16), 'sizes' => dslSizes()];
     $tool = dsTool(); if (!is_file($tool)) fail('J.A.R.V.I.S. isn’t set up for the studio on this server yet.', 503);
+    @set_time_limit(240);
     $pr = @proc_open([deskPhp(), $tool], [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes); if (!is_resource($pr)) fail('J.A.R.V.I.S. couldn’t start. Try again.', 500);
     fwrite($pipes[0], (string) json_encode($req, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); fclose($pipes[0]);
     $out = (string) stream_get_contents($pipes[1]); $err = (string) stream_get_contents($pipes[2]); fclose($pipes[1]); fclose($pipes[2]); proc_close($pr);
     $lines = array_values(array_filter(explode("\n", trim($out)), 'strlen')); $j = $lines ? json_decode((string) end($lines), true) : null;
     if (!is_array($j)) { error_log('peak design chat: ' . mb_substr($err . ' ' . $out, 0, 300)); fail('J.A.R.V.I.S. hit a problem. Try again.', 502); }
+    if (isset($j['usd'])) dsLog('usage.log', ['by' => $ME, 'model' => (string) ($j['model'] ?? ''), 'in' => (int) ($j['in'] ?? 0), 'out' => (int) ($j['out'] ?? 0), 'usd' => (float) ($j['usd'] ?? 0), 'secs' => (float) ($j['secs'] ?? 0)] + (!empty($j['refused_image']) ? ['refused' => 'image'] : []));
     if (empty($j['ok'])) fail((string) ($j['error'] ?? 'J.A.R.V.I.S. didn’t answer. Try again.'), 502);
-    dsLog('usage.log', ['by' => $ME, 'model' => (string) ($j['model'] ?? ''), 'in' => (int) ($j['in'] ?? 0), 'out' => (int) ($j['out'] ?? 0), 'usd' => (float) ($j['usd'] ?? 0)] + (!empty($j['refused_image']) ? ['refused' => 'image'] : []));
-    $ch = []; $c = (array) ($j['changes'] ?? []);
-    if (isset($c['tpl']) && in_array($c['tpl'], DS_TPLS, true)) $ch['tpl'] = $c['tpl'];
-    if (isset($c['size']) && isset(DS_SIZES[$c['size']])) $ch['size'] = $c['size'];
-    if (isset($c['theme']) && in_array($c['theme'], DS_THEMES, true)) $ch['theme'] = $c['theme'];
-    foreach (['kicker' => 120, 'head' => 200, 'sub' => 300, 'details' => 400] as $k => $max) if (isset($c[$k]) && is_string($c[$k])) $ch['txt'][$k] = mb_substr(str_replace("\r", '', (string) $c[$k]), 0, $max);
-    if (empty($j['refused_image']) && isset($c['photo']) && is_string($c['photo'])) foreach ($hints as $p) if ($p['name'] === $c['photo']) { $ch['photo'] = ['kind' => 'drive', 'ref' => $p['id'], 'name' => (string) $p['name'], 'folder' => (string) ($p['folder'] ?? ''), 'w' => (int) ($p['w'] ?? 0), 'h' => (int) ($p['h'] ?? 0)]; break; }
-    return ['ok' => true, 'reply' => dsStr($j['reply'] ?? '', 800) ?: 'Done.', 'changes' => (object) $ch] + (!empty($j['refused_image']) ? ['refused' => 'image'] : []) + ['model' => (string) ($j['model'] ?? '')];
+    $des = null; $jd = is_array($j['design'] ?? null) && empty($j['refused_image']) ? $j['design'] : null;
+    $jsize = (string) ($jd['size'] ?? ''); if ($jsize === 'custom' && $size !== 'custom') $jsize = $size;
+    if ($jd && isset(DS_SIZES[$jsize])) {
+        /* through the sanitizer; Drive photos it chose (drive:N) join the design's photos as photo:N; any token it wasn't given goes */
+        $html = dslCleanHtml((string) ($jd['html'] ?? '')); $css = dslCleanCss((string) ($jd['css'] ?? '')); $ph = $photos; $map = [];
+        foreach (dslTokens($html, $css) as $t) if (preg_match('/^drive:(\d+)$/', $t, $m) && isset($drive[(int) $m[1]]) && count($ph) < DSL_PHOTOS_MAX) {
+            $dp = $drive[(int) $m[1]]; $map[$t] = 'photo:' . count($ph);
+            $ph[] = ['kind' => 'drive', 'ref' => $dp['id'], 'name' => (string) $dp['name'], 'folder' => (string) ($dp['folder'] ?? ''), 'w' => (int) ($dp['w'] ?? 0), 'h' => (int) ($dp['h'] ?? 0), 'ext' => ($dp['ext'] ?? 'jpg') === 'png' ? 'png' : 'jpg'];
+        }
+        $sw = function ($t) use ($map, $ph) { if (isset($map[$t])) return $map[$t]; if (preg_match('/^photo:(\d+)$/', $t, $m)) return (int) $m[1] < count($ph) ? $t : ''; if (preg_match('/^logo:(.+)$/', $t, $m)) return isset(DSL_LOGOS[$m[1]]) ? $t : ''; return ''; };
+        $html = dslSwap($html, $sw); $css = dslSwap($css, $sw);
+        /* only the photos it used stay (renumbered) */
+        $used = []; foreach (dslTokens($html, $css) as $t) if (preg_match('/^photo:(\d+)$/', $t, $m)) $used[(int) $m[1]] = 1; ksort($used);
+        $re = []; $ph2 = []; foreach (array_keys($used) as $k) { $re['photo:' . $k] = 'photo:' . count($ph2); $ph2[] = $ph[$k]; }
+        $html = dslSwap($html, fn($t) => $re[$t] ?? $t); $css = dslSwap($css, fn($t) => $re[$t] ?? $t);
+        if ($html !== '') $des = ['tpl' => 'free', 'size' => $jsize, 'name' => dsStr($jd['name'] ?? '', 80), 'html' => $html, 'css' => $css, 'photos' => $ph2];
+    }
+    return ['ok' => true, 'reply' => dsStr($j['reply'] ?? '', 900) ?: 'Done.', 'design' => $des, 'changes' => (object) []] + (!empty($j['refused_image']) ? ['refused' => 'image'] : [])
+        + ['model' => (string) ($j['model'] ?? ''), 'usd' => (float) ($j['usd'] ?? 0), 'secs' => (float) ($j['secs'] ?? 0), 'spent' => dsSpent()];
+}
+
+/* ---- .10: exports drawn by the cloud renderer (tools/design-render.mjs, headless Chrome on the VM) through a queue in render/ ----
+   q/<job>.json waits, work/<job>.json is being drawn, out/<job>.<png|pdf> is done (out/<job>.err failed); jobs/<job>.json says whose it
+   is and what for. The VM writes render/hb every few seconds while it waits. */
+function dsRenderDir(string $sub = ''): string { $d = dsDir('render'); @chmod($d, 0700); if ($sub !== '') { $d .= '/' . $sub; if (!is_dir($d)) @mkdir($d, 0700, true); } return $d; }
+function dsRendererSeen(): int { $t = (int) trim((string) @file_get_contents(dsRenderDir() . '/hb')); return $t > 0 ? max(0, time() - $t) : -1; }
+/** queue one export; returns the job id */
+function dsQueue(array $rec, string $fmt, string $ME, string $purpose, string $design = ''): string {
+    $S = dslSize($rec['size'], (int) $rec['cw'], (int) $rec['ch']); if (!$S) fail('No such size.');
+    $id = dsId(); $job = dslJob($id, $S, (string) $rec['css'], (string) $rec['html'], dsPhotosOf($rec), $fmt);
+    $meta = ['job' => $id, 'by' => $ME, 'fmt' => $fmt, 'purpose' => $purpose, 'design' => $design, 'size' => $rec['size'], 'name' => (string) $rec['name'], 'at' => time(), 'px' => $fmt === 'thumb' ? null : ($fmt === 'png' ? $S['px'] : [$S['W'], $S['H']])];
+    if (!dsPut(dsRenderDir('jobs') . '/' . $id . '.json', (string) json_encode($meta, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))) fail('Not queued. Try again.', 500);
+    dsRenderDir('out'); dsRenderDir('work');
+    if (!dsPut(dsRenderDir('q') . '/' . $id . '.json', (string) json_encode($job, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))) fail('Not queued. Try again.', 500);
+    return $id;
+}
+function dsJobMeta(string $j, string $ME): array {
+    if (!preg_match('/^[a-f0-9]{16}$/', $j)) fail('No such export.', 404);
+    $m = json_decode((string) @file_get_contents(dsRenderDir('jobs') . '/' . $j . '.json'), true);
+    if (!is_array($m) || strcasecmp((string) $m['by'], $ME) !== 0) fail('No such export.', 404);
+    return $m;
+}
+function dsJobState(string $j): array {
+    $o = dsRenderDir('out') . '/' . $j;
+    foreach (['png', 'pdf'] as $e) if (is_file("$o.$e")) return ['state' => 'done', 'ext' => $e, 'bytes' => filesize("$o.$e")];
+    if (is_file("$o.err")) return ['state' => 'error', 'error' => 'The renderer couldn’t draw it: ' . dsStr(@file_get_contents("$o.err"), 200)];
+    if (is_file(dsRenderDir('work') . '/' . $j . '.json')) return ['state' => 'drawing'];
+    if (is_file(dsRenderDir('q') . '/' . $j . '.json')) return ['state' => 'queued'];
+    return ['state' => 'gone'];
+}
+/** drawn thumbnails become the library's small pictures (GD, 640 px JPEG) */
+function dsThumbsIn(array &$L): void {
+    foreach (glob(dsRenderDir('jobs') . '/*.json') ?: [] as $mf) {
+        $m = json_decode((string) @file_get_contents($mf), true); if (!is_array($m) || ($m['purpose'] ?? '') !== 'thumb') continue;
+        $png = dsRenderDir('out') . '/' . $m['job'] . '.png'; if (!is_file($png)) continue;
+        $i = dsFind($L, (string) $m['design']);
+        if ($i !== null && (int) ($L['designs'][$i]['updated'] ?? 0) <= (int) $m['at']) {
+            $im = dsGd((string) file_get_contents($png));
+            if ($im && !is_string($im)) { $im = dsScaled($im, 640); if (dsPut(dsDir('thumbs') . '/' . $m['design'] . '.jpg', dsJpeg($im, 84))) $L['designs'][$i]['thumb'] = time(); imagedestroy($im); }
+        }
+        @unlink($png); @unlink($mf);
+    }
+}
+/* every saved version of a free design, newest last (versions/<id>.json) */
+function dsVersions(string $id): array { $v = json_decode((string) @file_get_contents(dsDir('versions') . '/' . $id . '.json'), true); return is_array($v) ? $v : []; }
+function dsVersionAdd(array $x, string $note): int {
+    $V = dsVersions($x['id']); $last = end($V);
+    $v = ['at' => time(), 'size' => $x['size'], 'name' => $x['name'], 'html' => $x['html'], 'css' => $x['css'], 'photos' => $x['photos'], 'note' => dsStr($note, 200)];
+    if ($last && $last['html'] === $v['html'] && $last['css'] === $v['css'] && $last['size'] === $v['size'] && $last['photos'] == $v['photos']) return count($V);
+    $V[] = $v; $V = array_slice($V, -DS_VERSIONS);
+    dsPut(dsDir('versions') . '/' . $x['id'] . '.json', (string) json_encode($V, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)); return count($V);
+}
+function dsRender(array $body, string $ME): array {
+    $fmt = (string) ($body['fmt'] ?? ''); if (!in_array($fmt, ['png', 'pdf'], true)) fail('PNG or PDF.');
+    $n = 0; foreach (glob(dsRenderDir('jobs') . '/*.json') ?: [] as $mf) { $m = json_decode((string) @file_get_contents($mf), true); if (is_array($m) && strcasecmp((string) $m['by'], $ME) === 0 && (int) $m['at'] > time() - 3600 && ($m['purpose'] ?? '') !== 'thumb') $n++; }
+    if ($n >= DS_RENDER_HOUR) fail('That’s ' . DS_RENDER_HOUR . ' exports this hour. Try again in a little while.', 429);
+    $L = dsRead(); $rec = dsRecipe((array) ($body['design'] ?? []), $ME, $L);
+    if ($rec['tpl'] !== 'free') fail('Quick-start layouts are drawn on your device. Ask J.A.R.V.I.S. to design it for the print sizes.', 409);
+    $S = dslSize($rec['size'], (int) $rec['cw'], (int) $rec['ch']);
+    if ($fmt === 'pdf' && !$S['print']) fail('PDF is for the print sizes. Social sizes download as PNG.', 409);
+    if (dsPhotosOf($rec) && !$rec['real']) fail('Tick “Real photo, OK to use” to download or send.', 409);
+    $purpose = ($body['purpose'] ?? '') === 'posts' ? 'posts' : 'download';
+    $j = dsQueue($rec, $fmt, $ME, $purpose, preg_match('/^[a-f0-9]{16}$/', (string) ($body['design']['id'] ?? '')) ? (string) $body['design']['id'] : '');
+    return ['ok' => true, 'job' => $j, 'seen' => dsRendererSeen()];
 }
 
 /* ---- Send to Posts: a draft in Peak Posts, through Posts' own drafter sign-in ---- */
@@ -353,8 +533,8 @@ function dsPosts(array $body, string $ME): array {
     $L = dsRead(); $i = dsFind($L, $id); if ($i === null || !dsMine($ME, $L['designs'][$i]) || !empty($L['designs'][$i]['deleted'])) fail('Save the design first.', 409);
     $x = $L['designs'][$i];
     if (!in_array($x['size'], DS_POST_SIZES, true)) fail('Send to Posts takes the post sizes: Instagram post, Instagram portrait or Facebook post.', 409);
-    if ($x['tpl'] !== 'statement' && empty($x['photo'])) fail('Add a real photo first.', 409);
-    if (!empty($x['photo']) && empty($x['real'])) fail('Tick “Real photo, OK to use” and save before sending.', 409);
+    if (!in_array($x['tpl'], ['statement', 'free'], true) && empty($x['photo'])) fail('Add a real photo first.', 409);
+    if (dsPhotosOf($x) && empty($x['real'])) fail('Tick “Real photo, OK to use” and save before sending.', 409);
     $png = dsDecodeData((string) ($body['png'] ?? ''), 12 * 1024 * 1024); $info = $png === null ? null : @getimagesizefromstring($png);
     [$W, $H] = DS_SIZES[$x['size']];
     if (!$info || ($info[2] ?? 0) !== IMAGETYPE_PNG || abs($info[0] - $W) > 2 || abs($info[1] - $H) > 2) fail('The picture didn’t arrive as the design’s size. Try again.', 400);

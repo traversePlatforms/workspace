@@ -18,7 +18,12 @@
    keeps), J.A.R.V.I.S. (changes layout, size, colour, words, picks a Drive photo; never makes or changes a picture), downloads made in the
    browser, and Send to Posts (a draft in Peak Posts, unscheduled, for an approver; Posts is held). Brand kit: Peak Pickleball Brand Kit
    (shared Drive, read only): Cyan #23C5E2, Navy #1F3D67, Black #231F20, Dark Gray #5D6670, Medium Gray #BAC1C7, Light Gray #F3F5F7; the
-   logo files as supplied (trimmed and scaled, never recolored). */
+   logo files as supplied (trimmed and scaled, never recolored).
+   Build .10 (Matthew, 10 Dec: "Make the design studio have the same ability to create content as the post calendar ... images that cammie
+   can use to things like flyers print etc"): J.A.R.V.I.S. designs anything asked, as HTML and CSS (a "free" design), shown here in a
+   sandboxed frame (no scripts, our own fonts, logos and photos only) and exported by the cloud computer's Chrome: PNG for social sizes, a
+   print-ready PDF with 0.125 in bleed (and a 300 dpi PNG) for print sizes. Each J.A.R.V.I.S. change is saved as a version. The five layouts
+   stay as quick starts. The no-photo hint sits beside the picture, never on it, and never in a download; small costs say "under $0.01". */
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
 @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
 :root{--navy:#1F3D67;--navy2:#16304f;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--card2:#212120;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--warn:#f4a259;--bad:#f48080;--good:#5fd38d;--stage:#141413;--shadow:0 10px 30px #0009;
@@ -77,6 +82,25 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .stage{background:var(--stage);border:1px solid var(--line);border-radius:14px;padding:36px 22px 22px;display:flex;align-items:center;justify-content:center;position:relative;height:calc(100vh - 335px);min-height:440px;overflow:hidden}
 .stage .art{position:relative;box-shadow:var(--shadow);line-height:0;max-width:100%;max-height:100%}
 .stage .art svg{display:block;width:100%;height:100%}
+.stage .art{overflow:hidden}
+.stage .art iframe{position:absolute;left:0;top:0;border:0;transform-origin:0 0;pointer-events:none;background:#fff;display:block}
+.stage .art .guide{position:absolute;pointer-events:none;z-index:2}
+.stage .art .guide.trim{border:1.5px solid #ff4d7a;box-shadow:0 0 0 2000px rgba(255,77,122,.12)}
+.stage .art .guide.safe{border:1.5px dashed #23C5E2}
+.stage .hint{position:absolute;left:12px;top:9px;max-width:52%;font:600 12px/1.3 var(--sans);color:var(--warn);pointer-events:none}
+.guidesw{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--soft);margin:8px 0 0}
+.guidesw input{width:18px;height:18px;accent-color:var(--cyan)}
+.plist{display:grid;gap:8px;margin:0 0 10px}
+.plist .photo{margin:0}
+.plist .photo .btn{min-height:34px;padding:0 10px;font-size:13px;margin-left:auto}
+.jvcost{display:block;font-size:11.5px;color:var(--soft);margin-top:5px}
+.m .go2{margin-top:6px;min-height:34px;font-size:13px}
+.vlist{list-style:none;margin:0;padding:0;max-height:52vh;overflow:auto}
+.vlist li{display:flex;gap:10px;align-items:center;border-top:1px solid var(--line);padding:8px 2px}
+.vlist li:first-child{border-top:0}
+.vlist .vt{flex:1;font-size:13.5px}.vlist .vt small{display:block;color:var(--soft)}
+.dc .th iframe{border:0;pointer-events:none;transform-origin:0 0;position:absolute;left:0;top:0;background:#fff}
+.dc .th .fr{position:relative;overflow:hidden;box-shadow:0 4px 14px #0006;border-radius:2px}
 .stage .tag{position:absolute;left:10px;bottom:10px;background:#000a;color:#fff;font:600 11.5px var(--sans);padding:4px 8px;border-radius:999px;line-height:1.3;pointer-events:none}
 .stage .dims{position:absolute;right:12px;top:10px;font:600 12px var(--sans);color:var(--soft)}
 .card{background:var(--card2);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px}
@@ -202,34 +226,41 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
           <div class="stagehd"><h1 id="dname">New design</h1><span class="soft" id="dsrc" style="color:var(--soft);font-size:13px"></span></div>
           <div class="sizes" id="sizes" role="group" aria-label="Size"></div>
           <div class="row2" id="customrow" hidden style="max-width:420px;margin:0 0 10px"><div><label class="f" for="cw">Width (px)</label><input class="in" id="cw" type="number" min="200" max="6000" value="1500"></div><div><label class="f" for="ch">Height (px)</label><input class="in" id="ch" type="number" min="200" max="6000" value="1000"></div></div>
-          <div class="stage" id="stage"><span class="dims" id="dims"></span><div class="art" id="art"></div></div>
+          <div class="stage" id="stage"><span class="hint" id="phint" hidden></span><span class="dims" id="dims"></span><div class="art" id="art"></div></div>
+          <label class="guidesw" id="guiderow" hidden><input type="checkbox" id="guides" checked> Show the trim line (pink: where the paper is cut) and the safe area (cyan dashes: keep words inside). Never printed.</label>
         </div>
         <div class="insp">
-          <div class="card"><h3>Layout <span class="n">J.A.R.V.I.S. picks; you can change it</span></h3><div class="tpls" id="tpls"></div></div>
+          <div class="card"><h3>Quick starts <span class="n">or ask J.A.R.V.I.S. for anything</span></h3><div class="tpls" id="tpls"></div></div>
           <div class="card"><h3>Words</h3>
+            <div id="wfree" hidden></div>
+            <div id="wtpl">
             <label class="f" for="w-kicker">Small line on top</label><input class="in" id="w-kicker">
             <label class="f" for="w-head">Headline</label><input class="in" id="w-head">
             <label class="f" for="w-sub">Line under it</label><input class="in" id="w-sub">
             <label class="f" for="w-details">Details (one per line on flyers)</label><textarea class="in" id="w-details"></textarea>
+            </div>
           </div>
           <div class="card"><h3>Photo <span class="n">Real photos only</span></h3>
-            <div class="photo"><div class="th" id="pth"></div><div class="src" id="psrc"></div></div>
+            <div class="photo" id="pone"><div class="th" id="pth"></div><div class="src" id="psrc"></div></div>
+            <div class="plist" id="plist" hidden></div>
             <div class="row2"><button class="btn" type="button" id="up"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 20h16"/></svg>Upload</button><button class="btn" type="button" id="drive"><svg viewBox="0 0 24 24"><path d="M3 7h6l2 2h10v10H3z"/></svg>From Peak Drive</button></div>
             <button class="btn ghost" type="button" id="nophoto" style="width:100%;margin-top:8px" hidden>Take the photo off</button>
             <input type="file" id="file" accept="image/jpeg,image/png,image/webp,image/heic,image/heif,image/*" hidden>
             <label class="tick" id="tick"><input type="checkbox" id="real"><span><b>Real photo, OK to use.</b> I took it or Peak owns it, and anyone in it agreed to be in Peak's posts.</span></label>
-            <p class="rule">J.A.R.V.I.S. never makes or changes pictures. It lays out your real photo and writes the words. Uploads keep no location or camera data.</p>
+            <p class="rule">J.A.R.V.I.S. never makes or changes pictures. It places your real photos (cropped, never altered) and draws only simple shapes: snowflakes, frames, a pickleball. Uploads keep no location or camera data.</p>
           </div>
           <div class="card"><h3>Brand kit <span class="n">Kit colours only</span></h3>
-            <label class="f">Background</label><div class="themes" id="themes" role="group" aria-label="Background colour"></div>
+            <div id="themerow"><label class="f">Background</label><div class="themes" id="themes" role="group" aria-label="Background colour"></div></div>
             <div class="sw"><span><i style="background:#23C5E2"></i>Cyan #23C5E2</span><span><i style="background:#1F3D67"></i>Navy #1F3D67</span><span><i style="background:#231F20"></i>Black</span><span><i style="background:#F3F5F7"></i>Light gray</span></div>
-            <div class="lock"><span aria-hidden="true">🔒</span><span>Logos from the Peak Pickleball Brand Kit, as supplied: never recolored, stretched or redrawn. Colors from the kit only.</span></div>
+            <div class="lock"><span aria-hidden="true">🔒</span><span>Logos from the Peak Pickleball Brand Kit, as supplied: never recolored, stretched or redrawn. Colors from the kit only. Fonts: Golos Text and Inter (Peak's), Montserrat, Bebas Neue, Great Vibes, Cormorant Garamond.</span></div>
           </div>
           <div class="card"><h3>Save and export</h3>
             <div class="acts">
               <div class="row2"><select class="in" id="xfmt" aria-label="File type"><option value="png">PNG</option><option value="jpg">JPG</option><option value="webp">WEBP</option><option value="pdf">PDF</option><option value="svg">SVG</option></select><button class="btn go" type="button" id="xbtn"><svg viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M4 20h16"/></svg>Download</button></div>
               <button class="btn" type="button" id="save"><svg viewBox="0 0 24 24"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg>Save to library</button>
               <button class="btn" type="button" id="toposts"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>Send to Posts (as a draft)</button>
+              <button class="btn ghost" type="button" id="vers" hidden><svg viewBox="0 0 24 24"><path d="M12 8v5l3 2"/><circle cx="12" cy="12" r="9"/></svg>Versions</button>
+              <div class="rule" id="rstate"></div>
               <div class="why" id="why" role="status"></div><div class="why" id="pwhy" style="color:var(--soft)"></div>
             </div>
           </div>
@@ -253,13 +284,15 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     <section class="panel" id="p-about" role="tabpanel" aria-labelledby="t-about" hidden>
       <div class="about">
         <div class="card"><h3>How to use it</h3><ol>
-          <li>Tell J.A.R.V.I.S. what you need: “a square post for Friday’s glow night, use a glow photo”, “make it a Story”, “shorter headline”, “black background”.</li>
-          <li>Add the photo: Upload (phone or computer), or From Peak Drive (search by name or folder), or ask J.A.R.V.I.S. for one by name.</li>
-          <li>Change any word, layout, size or background yourself. Tick “Real photo, OK to use”.</li>
-          <li>Download it (PNG, JPG, WEBP, PDF, SVG), Save to library, or Send to Posts as a draft.</li></ol></div>
+          <li>Tell J.A.R.V.I.S. what you need, any kind of piece: “a Christmas card for December 25th”, “a letter flyer for league night”, “a tabloid poster for the open house”, “a business card for Tyler”. He designs it from scratch in Peak’s colors, fonts and logos.</li>
+          <li>Ask for changes the same way (“bigger headline”, “make it a Story”, “use a glow night photo”), or change any word in the fields under the picture. Every change is kept as a version (Versions).</li>
+          <li>Add photos: Upload, From Peak Drive, or ask J.A.R.V.I.S. for one by name. If there are any photos, tick “Real photo, OK to use”.</li>
+          <li>Download it (social sizes as PNG; print sizes as a print-ready PDF with bleed, or a 300 dpi PNG), Save to library, or Send to Posts as a draft.</li>
+          <li>The five layouts under Quick starts still work as before, made in your browser.</li></ol></div>
         <div class="card"><h3>Rules built in</h3><ul>
           <li><b>Real photos only.</b> J.A.R.V.I.S. does the layout and the words, never the picture: asks to make or change a picture are turned down before any AI is called.</li>
-          <li><b>Brand kit.</b> Backgrounds in Peak Navy, Black or Dark Gray, Cyan accents; the logo files as supplied, never recolored or stretched.</li>
+          <li><b>Brand kit.</b> Peak Navy #1F3D67, Cyan #23C5E2, Ink #231F20 and white; Peak’s fonts plus a script and a serif for cards (all free-licence fonts kept on our server); the logo files as supplied, never recolored or stretched. Decorations (snowflakes, ornaments, lines) are drawn shapes, never pictures.</li>
+          <li><b>Locked down.</b> What J.A.R.V.I.S. writes is cleaned on the server: no scripts, no outside links or files, only our fonts, photos and logos. It is shown in a sealed frame.</li>
           <li><b>Who sees what.</b> Only you have this page. Your designs are yours; if Cammie gets it later, you see hers and she never sees yours.</li>
           <li><b>Send to Posts makes a draft, never a post.</b> Unscheduled, waiting for an approver in Peak Posts. Peak Posts is held: nothing publishes from it.</li></ul></div>
         <div class="card wide"><h3>What’s real</h3>
@@ -267,8 +300,8 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
           <tr><td>Library, folders, rename, move, delete</td><td><span class="st real">Real</span></td><td>Kept on the Peak server (peak-desk-data/design/, in the nightly server backup) with each design’s recipe, so it opens again ready to change, and a small picture of it. Delete goes to a 30-day bin.</td></tr>
           <tr><td>Upload a photo</td><td><span class="st real">Real</span></td><td>JPG, PNG or WEBP up to 15 MB. Made smaller on your device, then drawn again on the server, so no location (GPS) or camera data is kept.</td></tr>
           <tr><td>Photos from Peak Drive</td><td><span class="st real">Read only</span></td><td>The cloud computer copies the pictures in “Peak Brand &amp; Marketing Library” to the server on a timer (smaller copies; videos and HEIC files left out). Nothing here can write to, move or delete anything in Peak’s Drive.</td></tr>
-          <tr><td>J.A.R.V.I.S. chat</td><td><span class="st real">Real</span></td><td>Claude Haiku 5.5 on the J.A.R.V.I.S. key, counted in the monthly API spend as “design” (about a tenth of a cent a message). Changes layout, size, background, words, or picks a Drive photo.</td></tr>
-          <tr><td>Sizes and downloads</td><td><span class="st real">Real</span></td><td>Made in your browser, in every size listed.</td></tr>
+          <tr><td>J.A.R.V.I.S. chat</td><td><span class="st real">Real</span></td><td>Claude Sonnet 5.5 on the J.A.R.V.I.S. key, counted in the monthly API spend as “design”: about 3 to 8 cents a new design, less for small changes. The cost shows under each answer and at the top (today and this month). Capped at $5 and 150 messages a day.</td></tr>
+          <tr><td>Sizes and downloads</td><td><span class="st real">Real</span></td><td>Social: Instagram post, portrait, Story, Facebook, screen slide (PNG). Print: letter, tabloid, 18×24 poster, 4×6 postcard, 3.5×2 business card, each with 0.125 in bleed; the pink line (trim) and dashed cyan line (keep words inside) show in the editor only, never in the file. J.A.R.V.I.S.’s designs are drawn by Chrome on the cloud computer (the Peak server can’t run Chrome), so the file matches the screen and print PDFs keep sharp type. Quick starts are made in your browser.</td></tr>
           <tr><td>Send to Posts</td><td><span class="st real">Draft only</span></td><td>Instagram post, Instagram portrait and Facebook post sizes. A draft in Peak Posts with the picture and caption, no date, made through Posts’ drafter sign-in (it can never approve).</td></tr>
           </tbody></table></div>
         <div class="card wide" id="teamsw" hidden><h3>Cammie’s access <span class="n">Your switch</span></h3>
@@ -296,9 +329,12 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     'ig-portrait': { n: 'Instagram portrait', d: '1080 × 1350', w: 1080, h: 1350 },
     'story': { n: 'Story / Reel', d: '1080 × 1920', w: 1080, h: 1920 },
     'fb': { n: 'Facebook post', d: '1200 × 630', w: 1200, h: 630 },
+    'slide': { n: 'Screen slide', d: '1920 × 1080', w: 1920, h: 1080 },
     'letter': { n: 'Flyer, letter', d: '8.5 × 11 in', w: 2550, h: 3300, pt: [612, 792], print: true },
     'tabloid': { n: 'Flyer, tabloid', d: '11 × 17 in', w: 3300, h: 5100, pt: [792, 1224], print: true },
-    'slide': { n: 'Screen slide', d: '1920 × 1080', w: 1920, h: 1080 },
+    'poster': { n: 'Poster', d: '18 × 24 in', w: 5400, h: 7200, pt: [1296, 1728], print: true },
+    'postcard': { n: 'Postcard', d: '6 × 4 in', w: 1800, h: 1200, pt: [432, 288], print: true },
+    'bizcard': { n: 'Business card', d: '3.5 × 2 in', w: 1050, h: 600, pt: [252, 144], print: true },
     'custom': { n: 'Custom', d: 'Any size', w: 1500, h: 1000 }
   };
   var TPLS = [['event', 'Event'], ['split', 'Split'], ['statement', 'Statement'], ['flyer', 'Flyer'], ['slide', 'Slide']];
@@ -326,7 +362,9 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     var logo = function (k, x, y, w) { var h = w / LOGO[k].r; return '<image href="' + lg(k) + '" x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" width="' + w.toFixed(1) + '" height="' + h.toFixed(1) + '" preserveAspectRatio="xMidYMid meet"/>'; };
     var defs = '', body = '';
     var pic = function (x, y, w, h, clip) {
-      if (!photo) { var ic = Math.min(w, h) * 0.12; return '<g' + (clip ? ' clip-path="url(#' + clip + ')"' : '') + '><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#2a4a77"/><g transform="translate(' + (x + w / 2 - ic / 2) + ' ' + (y + h / 2 - ic * 0.9) + ')" fill="none" stroke="#9fb6d4" stroke-width="' + (ic / 14) + '"><rect width="' + ic + '" height="' + (ic * 0.72) + '" rx="' + (ic * 0.1) + '" y="' + (ic * 0.12) + '"/><circle cx="' + (ic / 2) + '" cy="' + (ic * 0.48) + '" r="' + (ic * 0.2) + '"/></g>' + txt(x + w / 2, y + h / 2 + ic * 0.55, ['Add a real photo'], Math.max(12, ic * 0.32), 1, BODY + ' font-weight="600" fill="#cfe0f2" text-anchor="middle"') + '</g>'; }
+      /* no photo yet: a plain panel only. The "add a photo" hint is beside the picture (#phint), never on it, so it can't cover a word in
+         any layout or size and is never in a download (Matthew's screenshot, 10 Dec: it covered "Christmas") */
+      if (!photo) return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="#2a4a77"' + (clip ? ' clip-path="url(#' + clip + ')"' : '') + '/>';
       /* cover the box by hand (an SVG drawn into a download ignores preserveAspectRatio on a nested SVG picture) and clip to it */
       var ar = d.photo && d.photo.w && d.photo.h ? d.photo.w / d.photo.h : 1.5, iw = w, ih = w / ar; if (ih < h) { ih = h; iw = h * ar; }
       if (!clip) { clip = u + 'r' + (++uidN); defs += '<clipPath id="' + clip + '"><rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '"/></clipPath>'; }
@@ -413,6 +451,38 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     var fonts = opts.fonts ? '<style>@font-face{font-family:"Golos Text";font-weight:400 900;src:url(' + opts.fonts.golos + ') format("woff2")}@font-face{font-family:"Inter";font-weight:400 700;src:url(' + opts.fonts.inter + ') format("woff2")}</style>' : '';
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '"' + (opts.embed ? ' width="' + W + '" height="' + H + '"' : '') + ' role="img" aria-label="' + esc((d.name || 'Design') + ', ' + (t.head || '')) + '">' + fonts + (defs ? '<defs>' + defs + '</defs>' : '') + body + '</svg>';
   }
+  /* ---- .10: free designs (J.A.R.V.I.S.'s own HTML and CSS, already through the server's sanitizer): drawn in a sandboxed frame with the
+     renderer's own base CSS and fonts (D.base, D.fontCss from design-lib.php), photos and logos from our own server only ---- */
+  var isFree = function (d) { return !!d && d.tpl === 'free'; };
+  function canvasOf(d) { if (d.size === 'custom') { var w = Math.max(200, Math.min(6000, +d.cw || 1500)), h = Math.max(200, Math.min(6000, +d.ch || 1000)); return { W: w, H: h, bleed: 0, safe: 0, print: false, px: [w, h] }; } return D.sizes[d.size] || D.sizes['ig-portrait']; }
+  function tokenUrl(d, t) {
+    var m = /^photo:(\d{1,2})$/.exec(t); if (m) { var p = (d.photos || [])[+m[1]]; return p ? photoUrl(p) : ''; }
+    m = /^logo:([a-z]+(?:-[a-z]+)?)$/.exec(t); if (m && D.logos[m[1]]) return '../' + D.logos[m[1]];
+    return '';
+  }
+  var TOK = /photo:\d{1,2}|drive:\d{1,2}|logo:[a-z]+(?:-[a-z]+)?/g;
+  function freeDoc(d, C) {
+    var sw = function (x) { return String(x || '').replace(TOK, function (t) { return tokenUrl(d, t); }); };
+    return '<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src \'self\'; font-src \'self\'; style-src \'unsafe-inline\'"><style>' + D.fontCss + D.base.replace(/\{W\}/g, C.W).replace(/\{H\}/g, C.H) + '</style><style>' + sw(d.css) + '</style></head><body><div class="dsl-canvas">' + sw(d.html) + '</div></body></html>';
+  }
+  /* a sandboxed frame (allow-same-origin only: no script can run in it) showing the design at scale k */
+  function freeFrame(d, C, k) { var f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-same-origin'); f.setAttribute('title', 'Design preview'); f.setAttribute('tabindex', '-1'); f.setAttribute('loading', 'lazy'); f.width = C.W; f.height = C.H; f.style.width = C.W + 'px'; f.style.height = C.H + 'px'; f.style.transform = 'scale(' + k + ')'; f.style.transformOrigin = '0 0'; f.style.position = 'absolute'; f.style.left = '0'; f.style.top = '0'; f.style.border = '0'; f.style.pointerEvents = 'none'; f.srcdoc = freeDoc(d, C); return f; }
+  /* the words J.A.R.V.I.S. marked (data-edit) become fields; read and written through an inert parse (DOMParser runs and loads nothing) */
+  function fieldsOf(d) {
+    var doc = new DOMParser().parseFromString('<div id="r">' + (d.html || '') + '</div>', 'text/html'), r = doc.getElementById('r'), list = [];
+    Array.prototype.forEach.call(r.querySelectorAll('[data-edit]'), function (e, i) {
+      if (!Array.prototype.every.call(e.childNodes, function (n) { return n.nodeType === 3 || n.nodeName === 'BR'; })) return;
+      list.push({ i: i, label: e.getAttribute('data-edit'), value: Array.prototype.map.call(e.childNodes, function (n) { return n.nodeType === 3 ? n.data.replace(/\s+/g, ' ') : '\n'; }).join('').split('\n').map(function (x) { return x.trim(); }).join('\n').trim() });
+    });
+    return { doc: doc, root: r, list: list };
+  }
+  function setField(i, v) {
+    var f = fieldsOf(cur), e = f.root.querySelectorAll('[data-edit]')[i]; if (!e) return;
+    while (e.firstChild) e.removeChild(e.firstChild);
+    String(v).split('\n').forEach(function (t, k) { if (k) e.appendChild(f.doc.createElement('br')); e.appendChild(f.doc.createTextNode(t)); });
+    cur.html = f.root.innerHTML; dirty = true; clearTimeout(setField.t); setField.t = setTimeout(drawStage, 160);
+  }
+  var money = function (u) { u = +u || 0; return u <= 0 ? '$0.00' : u < 0.01 ? 'under $0.01' : '$' + u.toFixed(2); };
   function sizeOf(k, d) { var S = SIZES[k] || SIZES['ig-square']; if (k === 'custom') { d = d || cur || {}; var w = Math.max(200, Math.min(6000, +d.cw || 1500)), h = Math.max(200, Math.min(6000, +d.ch || 1000)); return { n: 'Custom', d: w + ' × ' + h, w: w, h: h }; } return S; }
   /* ---- state ---- */
   var D = null, view = 'mine', folder = 'all', cur = null, dirty = false, hist = [];
@@ -437,20 +507,40 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     return [p.name || 'Drive photo', 'Peak Drive' + (p.folder ? ': ' + p.folder.replace(/\//g, ' › ') : '') + ' (read only)'];
   }
   function drawStage() {
-    var S = sizeOf(cur.size, cur), art = $('art'), st = $('stage');
-    art.innerHTML = render(cur, S);
+    var S = sizeOf(cur.size, cur), art = $('art'), st = $('stage'), free = isFree(cur), C = free ? canvasOf(cur) : null;
     var bw = st.clientWidth - 44, bh = st.clientHeight - 60, small = window.innerWidth <= 760;
-    if (small) { art.style.width = '100%'; art.style.height = 'auto'; art.style.aspectRatio = S.w + '/' + S.h; var maxH = window.innerHeight * 0.62; if (st.clientWidth * S.h / S.w > maxH) { art.style.width = (maxH * S.w / S.h) + 'px'; } }
-    else { var sc = Math.min(bw / S.w, bh / S.h); art.style.width = Math.floor(S.w * sc) + 'px'; art.style.height = Math.floor(S.h * sc) + 'px'; art.style.aspectRatio = ''; }
-    $('dims').textContent = S.n + ' · ' + S.d + (S.print ? ' · print, 300 dpi' : '');
+    if (free) {
+      /* the frame is drawn at the canvas size and scaled down; the guides are drawn over it here, never inside it (so never exported) */
+      var avW = small ? st.clientWidth - 20 : bw, avH = small ? window.innerHeight * 0.62 : bh, k = Math.min(avW / C.W, avH / C.H);
+      art.textContent = ''; art.style.aspectRatio = ''; art.style.width = Math.floor(C.W * k) + 'px'; art.style.height = Math.floor(C.H * k) + 'px';
+      var fr = freeFrame(cur, C, k); fr.removeAttribute('loading'); art.appendChild(fr);
+      if (C.print && $('guides').checked) {
+        var g1 = el('div', 'guide trim'), g2 = el('div', 'guide safe'), b = C.bleed * k, sf = (C.bleed + C.safe) * k;
+        g1.style.cssText = 'left:' + b + 'px;top:' + b + 'px;right:' + b + 'px;bottom:' + b + 'px'; g2.style.cssText = 'left:' + sf + 'px;top:' + sf + 'px;right:' + sf + 'px;bottom:' + sf + 'px';
+        art.appendChild(g1); art.appendChild(g2);
+      }
+    } else {
+      art.innerHTML = render(cur, S);
+      if (small) { art.style.width = '100%'; art.style.height = 'auto'; art.style.aspectRatio = S.w + '/' + S.h; var maxH = window.innerHeight * 0.62; if (st.clientWidth * S.h / S.w > maxH) { art.style.width = (maxH * S.w / S.h) + 'px'; } }
+      else { var sc = Math.min(bw / S.w, bh / S.h); art.style.width = Math.floor(S.w * sc) + 'px'; art.style.height = Math.floor(S.h * sc) + 'px'; art.style.aspectRatio = ''; }
+    }
+    $('guiderow').hidden = !(free && C.print);
+    var needPhoto = !free && cur.tpl !== 'statement' && !cur.photo; $('phint').hidden = !needPhoto; $('phint').textContent = needPhoto ? 'No photo yet: Upload one, or pick one From Peak Drive.' : '';
+    $('dims').textContent = free ? S.n + ' · ' + S.d + (C.print ? ' · print: PDF with 0.125 in bleed, or 300 dpi PNG' : '') : S.n + ' · ' + S.d + (S.print ? ' · print, 300 dpi' : '');
     $('dname').textContent = cur.name;
     $('dsrc').textContent = (cur.id ? (cur.owner && cur.owner !== D.me ? cur.owner + '’s design' : 'Your design') : 'Not saved yet') + (dirty ? ' · changes not saved' : cur.id ? ' · saved' : '');
     var pl = photoLabel(cur), th = $('pth'); th.innerHTML = cur.photo ? '<img alt="" src="' + esc(photoUrl(cur.photo, cur.photo.kind === 'upload' ? true : false)) + '">' : '';
     $('psrc').innerHTML = '<b>' + esc(pl[0]) + '</b>' + esc(pl[1]);
-    $('nophoto').hidden = !cur.photo;
+    $('nophoto').hidden = free || !cur.photo; $('pone').hidden = free; $('plist').hidden = !free; $('themerow').hidden = free; $('wfree').hidden = !free; $('wtpl').hidden = free;
+    $('up').lastChild.textContent = free ? 'Add a photo' : 'Upload'; $('vers').hidden = !(free && cur.id);
+    if (free) { drawPhotoList(); drawFields(); }
+    var fm = $('xfmt'), want = free ? (C.print ? [['pdf', 'PDF, print-ready (bleed)'], ['png300', 'PNG, 300 dpi']] : [['png', 'PNG']]) : [['png', 'PNG'], ['jpg', 'JPG'], ['webp', 'WEBP'], ['pdf', 'PDF'], ['svg', 'SVG']];
+    if (fm.getAttribute('data-k') !== want.map(function (x) { return x[0]; }).join()) { fm.textContent = ''; want.forEach(function (x) { fm.appendChild(new Option(x[1], x[0])); }); fm.setAttribute('data-k', want.map(function (x) { return x[0]; }).join()); }
+    $('rstate').textContent = free ? (D.renderer >= 0 && D.renderer < 90 ? 'Downloads are drawn by the cloud computer’s Chrome, exactly as shown.' : 'Downloads are drawn by the cloud computer’s Chrome (it hasn’t checked in lately; a download may wait).') : '';
     $('real').checked = !!cur.real; $('tick').classList.toggle('ok', !!cur.real);
     Array.prototype.forEach.call($('sizes').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === cur.size)); });
     Array.prototype.forEach.call($('tpls').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === cur.tpl)); });
+    Array.prototype.forEach.call($('sizes').children, function (b) { var k = b.getAttribute('data-k'), off = !free && /^(poster|postcard|bizcard)$/.test(k); b.disabled = off; b.title = off ? 'Ask J.A.R.V.I.S. to design it at this size' : ''; });
     Array.prototype.forEach.call($('themes').children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-k') === (cur.theme || 'navy'))); });
     $('customrow').hidden = cur.size !== 'custom';
     if (document.activeElement !== $('cw')) $('cw').value = cur.cw || 1500; if (document.activeElement !== $('ch')) $('ch').value = cur.ch || 1000;
@@ -459,21 +549,62 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     var pw = why || postsWhy(); $('toposts').disabled = !!pw || !D.posts; $('pwhy').textContent = D.posts ? (why ? '' : postsWhy()) : 'Send to Posts is Matthew’s for now.';
   }
   /* exports and Send to Posts need a photo (when the layout has one) and the real-photo tick */
-  function gate() { var needs = cur.tpl !== 'statement'; if (needs && !cur.photo) return 'Add a real photo first.'; if (cur.photo && !cur.real) return 'Tick “Real photo, OK to use” to download or send.'; return ''; }
+  function gate() {
+    if (isFree(cur)) return (cur.photos || []).length && !cur.real ? 'Tick “Real photo, OK to use” to download or send.' : '';
+    var needs = cur.tpl !== 'statement'; if (needs && !cur.photo) return 'Add a real photo first.'; if (cur.photo && !cur.real) return 'Tick “Real photo, OK to use” to download or send.'; return '';
+  }
+  /* the photos a free design uses, each replaceable (Upload or From Peak Drive puts the new one in its place) */
+  var photoTarget = null;
+  function drawPhotoList() {
+    var L = $('plist'); L.textContent = '';
+    if (!(cur.photos || []).length) { L.appendChild(el('div', 'rule', 'No photo in this design. Add one and ask J.A.R.V.I.S. to use it, or ask for one from the Peak Drive by name.')); return; }
+    cur.photos.forEach(function (p, i) {
+      var row = el('div', 'photo'), th = el('div', 'th'), src = el('div', 'src'), pl = photoLabel({ photo: p }), b = el('button', 'btn ghost', 'Replace'); b.type = 'button';
+      th.innerHTML = '<img alt="" src="' + esc(photoUrl(p, p.kind === 'upload')) + '">'; src.innerHTML = '<b>' + esc(pl[0]) + '</b>' + esc(pl[1]);
+      b.setAttribute('aria-label', 'Replace photo ' + (i + 1)); b.addEventListener('click', function () { replaceDialog(i); });
+      row.appendChild(th); row.appendChild(src); row.appendChild(b); L.appendChild(row);
+    });
+  }
+  function replaceDialog(i) {
+    dialog('Replace photo ' + (i + 1), frag('<p style="margin:0">The new photo takes its place in the design, cropped the same way. Real photos only.</p>'), [{ t: 'Cancel', cls: 'ghost', fn: function () { photoTarget = null; } },
+      { t: 'Upload', fn: function () { photoTarget = i; $('file').click(); } }, { t: 'From Peak Drive', cls: 'go', fn: function () { photoTarget = i; setTimeout(function () { drivePicker(''); }, 0); } }]);
+  }
+  /* a photo picked or uploaded: into the template's one place, into the free design's chosen place, or added to its photos */
+  function putPhoto(p) {
+    if (!isFree(cur)) { cur.photo = p; cur.real = false; return; }
+    cur.photos = cur.photos || [];
+    if (photoTarget != null && photoTarget < cur.photos.length) cur.photos[photoTarget] = p; else cur.photos.push(p);
+    var added = photoTarget == null; photoTarget = null; cur.real = false;
+    if (added) say('sys', 'Photo added to this design’s photos. Tell J.A.R.V.I.S. how to use it, e.g. “use the photo I just added as the background”.');
+  }
+  function drawFields() {
+    var W = $('wfree'); if (document.activeElement && W.contains(document.activeElement)) return;
+    W.textContent = ''; var F = fieldsOf(cur).list;
+    if (!F.length) { W.appendChild(el('p', 'rule', 'Ask J.A.R.V.I.S. to change the words, or to make them editable here.')); return; }
+    F.forEach(function (f) {
+      var id = 'wf-' + f.i, lb = el('label', 'f', f.label); lb.htmlFor = id; var ta = f.value.indexOf('\n') >= 0 || f.value.length > 40, inp = el(ta ? 'textarea' : 'input', 'in'); inp.id = id; inp.value = f.value; if (ta) inp.rows = Math.min(5, f.value.split('\n').length + 1);
+      inp.addEventListener('input', function () { setField(f.i, inp.value); }); W.appendChild(lb); W.appendChild(inp);
+    });
+  }
   function postsWhy() { return D.postSizes.indexOf(cur.size) < 0 ? 'Send to Posts takes the post sizes: Instagram post, Instagram portrait or Facebook post.' : ''; }
   function buildCreate() {
-    var sz = $('sizes'); Object.keys(SIZES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.appendChild(document.createTextNode(SIZES[k].n)); b.appendChild(el('small', null, SIZES[k].d)); b.addEventListener('click', function () { cur.size = k; changed(); }); sz.appendChild(b); });
+    var sz = $('sizes'); Object.keys(SIZES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.appendChild(document.createTextNode(SIZES[k].n)); b.appendChild(el('small', null, SIZES[k].d)); b.addEventListener('click', function () { if (cur.size === k) return; var was = cur.size; cur.size = k; changed(); if (isFree(cur) && D.chat) offerRecompose(k, was); }); sz.appendChild(b); });
     var tp = $('tpls'), sample = { txt: { kicker: 'Peak', head: 'Headline', sub: 'A line under it', details: 'Details' }, photo: null, theme: 'navy' };
-    TPLS.forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', x[0]); b.setAttribute('aria-label', x[1] + ' layout'); var sk = x[0] === 'flyer' ? { w: 850, h: 1100 } : x[0] === 'slide' ? { w: 1920, h: 1080 } : { w: 1080, h: 1080 }; b.innerHTML = render({ tpl: x[0], txt: sample.txt, photo: null, theme: 'navy' }, sk); b.appendChild(el('span', null, x[1])); b.addEventListener('click', function () { cur.tpl = x[0]; if (x[0] === 'flyer' && !SIZES[cur.size].print) cur.size = 'letter'; if (x[0] === 'slide') cur.size = 'slide'; changed(); }); tp.appendChild(b); });
+    TPLS.forEach(function (x) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', x[0]); b.setAttribute('aria-label', x[1] + ' layout'); var sk = x[0] === 'flyer' ? { w: 850, h: 1100 } : x[0] === 'slide' ? { w: 1920, h: 1080 } : { w: 1080, h: 1080 }; b.innerHTML = render({ tpl: x[0], txt: sample.txt, photo: null, theme: 'navy' }, sk); b.appendChild(el('span', null, x[1])); b.addEventListener('click', function () {
+      if (isFree(cur) && !confirm('Switch to the ' + x[1] + ' quick start? J.A.R.V.I.S.’s design stays in its saved versions' + (cur.id ? '' : ' only if you save it first') + '.')) return;
+      if (isFree(cur)) { cur.photo = (cur.photos || [])[0] || null; cur.txt = { kicker: '', head: cur.name || 'Your headline here', sub: '', details: '' }; }
+      cur.tpl = x[0]; if (/^(poster|postcard|bizcard)$/.test(cur.size)) cur.size = 'letter'; if (x[0] === 'flyer' && !SIZES[cur.size].print) cur.size = 'letter'; if (x[0] === 'slide') cur.size = 'slide'; changed(); }); tp.appendChild(b); });
     var th = $('themes'); Object.keys(THEMES).forEach(function (k) { var b = el('button'); b.type = 'button'; b.setAttribute('data-k', k); b.innerHTML = '<i style="background:' + THEMES[k].bg + '"></i>'; b.appendChild(document.createTextNode(THEMES[k].n)); b.addEventListener('click', function () { cur.theme = k; changed(); }); th.appendChild(b); });
     ['kicker', 'head', 'sub', 'details'].forEach(function (k) { $('w-' + k).addEventListener('input', function (e) { cur.txt[k] = e.target.value; changed(); }); });
     ['cw', 'ch'].forEach(function (k) { $(k).addEventListener('input', function (e) { cur[k] = Math.max(200, Math.min(6000, +e.target.value || 0)) || cur[k]; changed(); }); });
     $('real').addEventListener('change', function (e) { cur.real = e.target.checked; changed(); });
-    $('up').addEventListener('click', function () { $('file').click(); });
+    $('up').addEventListener('click', function () { photoTarget = null; $('file').click(); });
     $('file').addEventListener('change', function (e) { var f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) uploadPhoto(f); });
-    $('drive').addEventListener('click', function () { drivePicker(''); });
+    $('drive').addEventListener('click', function () { photoTarget = null; drivePicker(''); });
     $('nophoto').addEventListener('click', function () { cur.photo = null; cur.real = false; changed(); });
-    $('xbtn').addEventListener('click', function () { doExport(cur, cur.size, $('xfmt').value); });
+    $('xbtn').addEventListener('click', function () { if (isFree(cur)) freeExport(cur, $('xfmt').value); else doExport(cur, cur.size, $('xfmt').value); });
+    $('guides').addEventListener('change', drawStage);
+    $('vers').addEventListener('click', versionsDialog);
     $('save').addEventListener('click', saveDialog);
     $('toposts').addEventListener('click', postsDialog);
     $('ask').addEventListener('submit', function (e) { e.preventDefault(); var v = $('askin').value.trim(); if (!v) return; $('askin').value = ''; ask(v); });
@@ -498,31 +629,49 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     shrink(f).then(function (data) {
       if (!data) throw new Error('This browser can’t read that file (an iPhone HEIC on a computer?). Share it from Photos as a JPG.');
       return call('dsupload', { data: data, name: f.name || 'Upload' }).then(mustOk);
-    }).then(function (j) { cur.photo = j.photo; cur.real = false; changed(); say('jv', 'Got your photo and placed it. Tick “Real photo, OK to use” once you’re sure everyone in it agreed to be in Peak’s posts.'); })
+    }).then(function (j) { var free = isFree(cur), was = photoTarget; putPhoto(j.photo); changed(); say('jv', (free && was == null ? 'Got your photo.' : 'Got your photo and placed it.') + ' Tick “Real photo, OK to use” once you’re sure everyone in it agreed to be in Peak’s posts.'); })
       .catch(function (e) { toast(e.message || 'The upload didn’t work. Try again.'); }).then(function () { bz.remove(); });
   }
   /* ---- J.A.R.V.I.S.: changes the layout, size, colour, words, or picks a Drive photo by name; never makes or changes a picture ---- */
   function say(who, text) { var m = el('div', 'm ' + who, text); $('msgs').appendChild(m); $('msgs').scrollTop = 1e6; return m; }
   var thinking = false;
-  function recipe(d) { return { id: d.id, name: d.name, folder: d.folder || '', tpl: d.tpl, size: d.size, theme: d.theme || 'navy', cw: d.cw || 1500, ch: d.ch || 1000, txt: d.txt, photo: d.photo ? { kind: d.photo.kind, ref: d.photo.ref } : null, real: !!d.real }; }
+  function recipe(d) {
+    var r = { id: d.id, name: d.name, folder: d.folder || '', tpl: d.tpl, size: d.size, theme: d.theme || 'navy', cw: d.cw || 1500, ch: d.ch || 1000, txt: d.txt, photo: d.photo ? { kind: d.photo.kind, ref: d.photo.ref } : null, real: !!d.real };
+    if (isFree(d)) { r.html = d.html; r.css = d.css; r.photos = (d.photos || []).map(function (p) { return { kind: p.kind, ref: p.ref }; }); r.photo = null; }
+    return r;
+  }
+  function photoKey(d) { return (d.photos || []).map(function (p) { return p.kind + ':' + p.ref; }).sort().join(); }
   function ask(text) {
     if (thinking) return; say('me', text);
     if (!D.chat) { say('jv', 'The chat is Matthew’s for now. Everything else on this screen works.'); return; }
     thinking = true; var t = say('jv typing', 'J.A.R.V.I.S. is working on it…'), h = hist.slice(-8);
     hist.push({ who: 'me', text: text });
+    var t0 = Date.now(), tick = setInterval(function () { var s = Math.round((Date.now() - t0) / 1000); t.textContent = 'J.A.R.V.I.S. is designing it… ' + s + ' s'; }, 1000);
     call('dschat', { message: text, design: recipe(cur), history: h }).then(function (j) {
-      t.remove();
+      clearInterval(tick); t.remove();
       if (!j.ok) { say('sys', j.error || 'J.A.R.V.I.S. didn’t answer. Try again.'); return; }
-      var c = j.changes || {}, n = 0;
-      ['tpl', 'size', 'theme'].forEach(function (k) { if (c[k]) { cur[k] = c[k]; n++; } });
-      if (c.txt) Object.keys(c.txt).forEach(function (k) { cur.txt[k] = c.txt[k]; n++; });
-      if (c.photo) { cur.photo = c.photo; cur.real = false; n++; }
-      say('jv', j.reply); hist.push({ who: 'jv', text: j.reply });
-      if (n) { dirty = true; showTab('create'); }
-      if (D.spent && !j.refused) { D.spent.n++; paintSpent(); }
-    }).catch(function () { t.remove(); say('sys', 'No connection. Try again.'); }).then(function () { thinking = false; });
+      var m = say('jv', j.reply); hist.push({ who: 'jv', text: j.reply });
+      if (j.model) m.appendChild(el('span', 'jvcost', (/sonnet/.test(j.model) ? 'Sonnet 5.5' : j.model) + ' · ' + money(j.usd) + (j.secs ? ' · ' + Math.round(j.secs) + ' s' : '')));
+      if (j.spent) { D.spent = j.spent; paintSpent(); }
+      var g = j.design;
+      if (g && g.html) {
+        var was = photoKey(cur), fresh = !isFree(cur);
+        cur.tpl = 'free'; cur.size = g.size; cur.html = g.html; cur.css = g.css; cur.photos = g.photos || []; cur.photo = null;
+        if (g.name && (!cur.id || cur.name === 'New design' || fresh)) cur.name = g.name;
+        if (photoKey(cur) !== was) cur.real = false;
+        dirty = true; showTab('create');
+        /* every J.A.R.V.I.S. change is kept: saved as a version of this design */
+        saveNow(null, null, text).then(function () { say('sys', 'Saved to your library (version ' + (cur.nver || 1) + ').' + ((cur.photos || []).length && !cur.real ? ' Tick “Real photo, OK to use” once you’ve checked the photos.' : '')); })
+          .catch(function (e) { say('sys', 'Not saved yet: ' + (e.message || 'try Save to library.')); });
+      }
+    }).catch(function () { clearInterval(tick); t.remove(); say('sys', 'No connection. Try again.'); }).then(function () { thinking = false; });
   }
-  function paintSpent() { var s = D.spent; $('jvsub').textContent = s ? 'Edits this design · this month ' + s.n + ' message' + (s.n === 1 ? '' : 's') + ', about $' + (s.usd < 0.01 ? s.usd.toFixed(3) : s.usd.toFixed(2)) : 'Edits this design'; }
+  /* the cost on the page: today against the daily cap, and the month (10 Dec fix: small sums say "under $0.01", never "about $0.000") */
+  function paintSpent() { var s = D.spent; $('jvsub').textContent = s ? 'Designs with you · today ' + money(s.todayUsd) + ' of $' + Number(s.capUsd || 0).toFixed(0) + ' · this month ' + money(s.usd) + ', ' + s.n + ' message' + (s.n === 1 ? '' : 's') : 'Designs with you'; }
+  function offerRecompose(k, was) {
+    var m = say('sys', 'The design is the same at the new size, so some parts may not fit. J.A.R.V.I.S. can lay it out again for ' + SIZES[k].n + '.'), b = el('button', 'btn go2', 'Re-compose for ' + SIZES[k].n); b.type = 'button';
+    b.addEventListener('click', function () { b.disabled = true; ask('Re-compose this design for the ' + SIZES[k].n + ' size (' + SIZES[k].d + '), keeping its words, photos and look.'); }); m.appendChild(el('br')); m.appendChild(b);
+  }
   /* ---- dialogs ---- */
   function dialog(title, bodyNode, buttons) {
     var d = $('dlg'); $('dlgh').textContent = title; var b = $('dlgb'); b.textContent = ''; b.appendChild(bodyNode); var f = $('dlgf'); f.textContent = '';
@@ -548,27 +697,31 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
         info.textContent = j.n ? j.n.toLocaleString() + ' picture' + (j.n === 1 ? '' : 's') : 'Nothing matches.';
         j.photos.forEach(function (p) { var b = el('button'); b.type = 'button'; b.title = p.name + (p.folder ? ' · ' + p.folder : ''); b.setAttribute('aria-label', p.name);
           b.innerHTML = '<img alt="" loading="lazy" src="' + esc(photoUrl({ kind: 'drive', ref: p.id }, false)) + '" style="width:100%;height:100%;object-fit:cover">';
-          b.addEventListener('click', function () { $('dlg').close(); cur.photo = { kind: 'drive', ref: p.id, name: p.name, folder: p.folder, w: p.w, h: p.h }; cur.real = false; changed(); say('sys', 'Photo: ' + p.name + ' from the Peak Drive'); });
+          b.addEventListener('click', function () { $('dlg').close(); putPhoto({ kind: 'drive', ref: p.id, name: p.name, folder: p.folder, w: p.w, h: p.h }); changed(); say('sys', 'Photo: ' + p.name + ' from the Peak Drive'); });
           g.appendChild(b); });
         off += j.photos.length; more.hidden = !j.more;
       });
     }
     var tq; q.addEventListener('input', function () { clearTimeout(tq); tq = setTimeout(function () { load(true); }, 250); }); fs.addEventListener('change', function () { load(true); }); more.addEventListener('click', function () { load(false); });
-    dialog('Photos from the Peak Drive', box, [{ t: 'Close' }]); load(true);
+    dialog('Photos from the Peak Drive', box, [{ t: 'Close', fn: function () { photoTarget = null; } }]); load(true);
   }
-  function captionOf(d) { var t = d.txt; return [t.head, t.sub, String(t.details || '').split('\n').filter(Boolean).join(' · ')].filter(Boolean).join('\n\n'); }
+  function captionOf(d) {
+    if (isFree(d)) return fieldsOf(d).list.map(function (f) { return f.value.replace(/\n/g, ' '); }).filter(function (v) { return v && !/^\[.*\]$/.test(v); }).slice(0, 4).join('\n\n');
+    var t = d.txt; return [t.head, t.sub, String(t.details || '').split('\n').filter(Boolean).join(' · ')].filter(Boolean).join('\n\n');
+  }
   /* the design, saved: its recipe and a small picture of it for the library */
   function thumbOf(d) { var S = sizeOf(d.size, d), k = Math.min(1, 640 / Math.max(S.w, S.h)); return toCanvas(d, { w: Math.round(S.w * k), h: Math.round(S.h * k), n: S.n, d: S.d }).then(function (c) { return c.toDataURL('image/jpeg', 0.85); }).catch(function () { return ''; }); }
-  function saveNow(name, fold) {
+  function saveNow(name, fold, note) {
     var d = clone(cur); if (name != null) d.name = name; if (fold != null) d.folder = fold;
-    return thumbOf(d).then(function (th) { return call('dssave', { design: recipe(d), thumb: th }); }).then(mustOk).then(function (j) {
+    /* a free design's library picture is drawn by the renderer after the save; a quick start's is drawn here */
+    return (isFree(d) ? Promise.resolve('') : thumbOf(d)).then(function (th) { var r = recipe(d); if (note) r.note = note; return call('dssave', { design: r, thumb: th }); }).then(mustOk).then(function (j) {
       var x = j.design; cur = Object.assign(clone(x), {}); dirty = false;
       var i = D.designs.findIndex(function (y) { return y.id === x.id; }); if (i >= 0) D.designs[i] = x; else D.designs.unshift(x);
       drawStage(); return j;
     });
   }
   function saveDialog() {
-    var box = el('div'); box.appendChild(el('label', 'f', 'Name')); var n = el('input', 'in'); n.value = cur.name === 'New design' ? (cur.txt.head || 'New design') : cur.name; box.appendChild(n);
+    var box = el('div'); box.appendChild(el('label', 'f', 'Name')); var n = el('input', 'in'); n.value = cur.name === 'New design' ? ((isFree(cur) ? ((fieldsOf(cur).list[0] || {}).value || '').replace(/\n/g, ' ') : cur.txt && cur.txt.head) || 'New design') : cur.name; box.appendChild(n);
     box.appendChild(el('label', 'f', 'Folder')); var s = el('select', 'in'); s.appendChild(new Option('No folder', ''));
     D.folders.filter(function (f) { return f.owner === D.me; }).forEach(function (f) { s.appendChild(new Option(f.name, f.id)); }); s.value = cur.owner === D.me ? (cur.folder || '') : ''; box.appendChild(s);
     if (cur.id && cur.owner !== D.me) box.appendChild(frag('<p class="rule">This is ' + esc(cur.owner) + '’s design: saving keeps a copy of your own. Theirs stays as it is.</p>'));
@@ -580,7 +733,10 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
   }
   /* Send to Posts: a draft in Peak Posts with this picture and a caption. Never approved or scheduled from here */
   function postsDialog() {
-    var box = el('div'), p = el('div', 'post'), th = el('div', 'pt'); th.innerHTML = render(cur, sizeOf(cur.size, cur)); p.appendChild(th);
+    var box = el('div'), p = el('div', 'post'), th = el('div', 'pt');
+    if (isFree(cur)) { var C = canvasOf(cur), kk = 110 / C.W, fw = el('div', 'fr'); fw.style.cssText = 'position:relative;overflow:hidden;width:110px;height:' + Math.round(C.H * kk) + 'px'; fw.appendChild(freeFrame(cur, C, kk)); th.appendChild(fw); }
+    else th.innerHTML = render(cur, sizeOf(cur.size, cur));
+    p.appendChild(th);
     var c = el('div'); c.style.flex = '1'; var cap = el('textarea', 'in'); cap.value = captionOf(cur); cap.rows = 6; cap.setAttribute('aria-label', 'Caption'); c.appendChild(el('label', 'f', 'Caption (Facebook and Instagram)')); c.appendChild(cap); c.appendChild(el('span', 'stt', 'Draft · needs an approver')); p.appendChild(c);
     box.appendChild(frag('<p style="margin:0;color:var(--soft)">Puts this picture and the caption into <b>Peak Posts</b> as a <b>draft</b>, with no date.</p>'));
     box.appendChild(p);
@@ -588,7 +744,7 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     dialog('Send to Posts', box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Make the draft', cls: 'go', id: 'postgo', fn: function (k) {
       if (!cap.value.trim()) { toast('Write a caption first.'); return false; }
       k.disabled = true; k.textContent = 'Making the draft…';
-      return (dirty || !cur.id ? saveNow(null, null) : Promise.resolve()).then(function () { return makeFile(cur, cur.size, 'png'); })
+      return (dirty || !cur.id ? saveNow(null, null) : Promise.resolve()).then(function () { return isFree(cur) ? renderFree(cur, 'png', 'posts', function (m) { k.textContent = m; }) : makeFile(cur, cur.size, 'png'); })
         .then(function (f) { return dataUrl(URL.createObjectURL(f.blob)); })
         .then(function (png) { return call('dsposts', { id: cur.id, png: png, caption: cap.value }); }).then(mustOk)
         .then(function (j) { $('dlg').close(); window.__dsPost = j; dialog('Draft made in Peak Posts', frag('<p style="margin:0">' + (j.dup ? 'This exact picture was already in Peak Posts as draft <b>' + esc(j.post) + '</b>; nothing new was made.' : 'Draft <b>' + esc(j.post) + '</b> is in Peak Posts, unscheduled.') + ' It waits for an approver; Peak Posts is held, so nothing publishes.</p><p style="margin:10px 0 0"><a href="' + esc(j.url) + '" target="_blank" rel="noopener">Open Peak Posts</a> (its own sign-in)</p>'), [{ t: 'Close', cls: 'go' }]); })
@@ -652,6 +808,50 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
     makeFile(d, sizeKey, fmt).then(function (f) { save(f.blob, f.name); window.__dsLast = { name: f.name, size: f.blob.size, type: f.blob.type }; toast('Downloaded ' + f.name + ' (made on this device; nothing sent).'); })
       .catch(function () { toast('That download didn’t work. Try PNG.'); }).then(function () { exporting = false; bz.remove(); });
   }
+  /* ---- .10: a free design's files, drawn by the cloud computer's Chrome through the queue (dsrender, then dsrstat until done, then dsrget) ---- */
+  function renderFree(d, fmt, purpose, onStep) {
+    onStep = onStep || function () {};
+    return call('dsrender', { design: recipe(d), fmt: fmt, purpose: purpose || 'download' }).then(mustOk).then(function (j) {
+      var t0 = Date.now();
+      return new Promise(function (res, rej) {
+        (function poll() {
+          call('dsrstat', null, '&j=' + j.job).then(function (st) {
+            if (!st.ok) return rej(new Error(st.error || 'That export went missing.'));
+            if (st.state === 'done') return fetch(API + '?action=dsrget&j=' + j.job, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error('The file didn’t come back. Try again.'); return r.blob(); })
+              .then(function (b) { res({ blob: b, name: 'peak-' + slug(d.name) + (fmt === 'pdf' ? '-print.pdf' : (canvasOf(d).print ? '-300dpi.png' : '.png')), job: j.job }); }, rej);
+            if (st.state === 'error' || st.state === 'gone') return rej(new Error(st.error || 'That export went missing. Try again.'));
+            var s = Math.round((Date.now() - t0) / 1000);
+            if (s > 150) return rej(new Error('The cloud computer hasn’t drawn it after 2½ minutes. It may be restarting: try again in a few minutes.'));
+            onStep(st.state === 'drawing' ? 'Drawing it… ' + s + ' s' : (st.seen >= 0 && st.seen < 90 ? 'Waiting for the renderer… ' : 'Waiting (the renderer hasn’t checked in lately)… ') + s + ' s');
+            setTimeout(poll, 1200);
+          }).catch(rej);
+        })();
+      });
+    });
+  }
+  function freeExport(d, fmt) {
+    if (exporting) return; exporting = true; var st = $('stage'), bz = el('div', 'busy', 'Sending it to the renderer…'); st.appendChild(bz);
+    renderFree(d, fmt === 'png300' ? 'png' : fmt, 'download', function (m) { bz.textContent = m; })
+      .then(function (f) { save(f.blob, f.name); window.__dsLast = { name: f.name, size: f.blob.size, type: f.blob.type, job: f.job }; toast('Downloaded ' + f.name + ' (drawn by the cloud computer; nothing posted).'); })
+      .catch(function (e) { toast(e.message || 'That download didn’t work. Try again.'); }).then(function () { exporting = false; bz.remove(); });
+  }
+  /* every saved version of this design; going back to one makes it the design again (saved as the newest version when you save) */
+  function versionsDialog() {
+    if (!cur.id) return; var box = el('div'); box.appendChild(el('p', 'rule', 'Loading…'));
+    dialog('Versions of “' + cur.name + '”', box, [{ t: 'Close', cls: 'go' }]);
+    call('dsversions', null, '&id=' + cur.id).then(mustOk).then(function (j) {
+      box.textContent = ''; if (!j.versions.length) { box.appendChild(el('p', 'rule', 'No versions yet.')); return; }
+      var ul = el('ul', 'vlist');
+      j.versions.slice().reverse().forEach(function (v) {
+        var li = el('li'), t = el('div', 'vt'), when = new Date(v.at * 1000).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+        t.appendChild(document.createTextNode('Version ' + v.n + ' · ' + (SIZES[v.size] ? SIZES[v.size].n : v.size))); t.appendChild(el('small', null, when + (v.note ? ' · “' + v.note + '”' : '')));
+        var b = el('button', 'btn ghost', 'Use this one'); b.type = 'button';
+        b.addEventListener('click', function () { cur.tpl = 'free'; cur.size = v.size; cur.html = v.html; cur.css = v.css; cur.photos = v.photos || []; dirty = true; $('dlg').close(); drawStage(); say('sys', 'Back to version ' + v.n + '. Save to library to keep it as the newest.'); });
+        li.appendChild(t); li.appendChild(b); ul.appendChild(li);
+      });
+      box.appendChild(ul);
+    }).catch(function (e) { box.textContent = e.message; });
+  }
   window.__dsMake = function (fmt, sizeKey) { return makeFile(cur, sizeKey || cur.size, fmt).then(function (f) { return f.blob.arrayBuffer().then(function (ab) { var b = new Uint8Array(ab), s = ''; for (var i = 0; i < b.length; i += 32768) s += String.fromCharCode.apply(null, b.subarray(i, i + 32768)); return { name: f.name, type: f.blob.type, b64: btoa(s) }; }); }); };
   /* ---- Library ---- */
   var FI = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h6l2 2h10v10H3z"/></svg>';
@@ -688,20 +888,22 @@ dialog .df{padding:12px 16px;border-top:1px solid var(--line);display:flex;gap:8
       var c = el('article', 'dc'); c.setAttribute('data-id', x.id); var S = sizeOf(x.size, x);
       var th = el('div', 'th'); th.title = 'Open';
       if (x.thumb) th.innerHTML = '<img alt="" loading="lazy" src="' + esc(API + '?action=dsimg&k=t&f=' + x.id + '&v=' + x.thumb) + '" style="max-width:100%;max-height:100%;box-shadow:0 4px 14px #0006;border-radius:2px">';
+      else if (isFree(x)) { var C = canvasOf(x), kk = Math.min(200 / C.W, 150 / C.H), fw = el('div'); fw.style.cssText = 'position:relative;overflow:hidden;box-shadow:0 4px 14px #0006;width:' + Math.round(C.W * kk) + 'px;height:' + Math.round(C.H * kk) + 'px'; fw.appendChild(freeFrame(x, C, kk)); th.appendChild(fw); }
       else th.innerHTML = render(x, S);
       if (!x.deleted) th.addEventListener('click', function () { openDesign(x); }); c.appendChild(th);
       var bd = el('div', 'bd'); bd.appendChild(el('div', 'nm', x.name)); var fo = D.folders.find(function (f) { return f.id === x.folder; });
-      bd.appendChild(el('div', 'mt', S.n + ' · ' + S.d)); bd.appendChild(el('div', 'mt', (x.deleted ? 'Deleted ' + fdate(x.deleted) : (fo ? fo.name + ' · ' : '') + 'Edited ' + fdate(x.updated || x.created)) + ' · ' + (x.photo ? (x.photo.kind === 'drive' ? 'Drive photo' : 'Uploaded photo') : 'No photo') + (x.posts && x.posts.length ? ' · sent to Posts' : '')));
+      bd.appendChild(el('div', 'mt', S.n + ' · ' + S.d)); bd.appendChild(el('div', 'mt', (x.deleted ? 'Deleted ' + fdate(x.deleted) : (fo ? fo.name + ' · ' : '') + 'Edited ' + fdate(x.updated || x.created)) + ' · ' + (isFree(x) ? ((x.photos || []).length ? (x.photos.length === 1 ? '1 photo' : x.photos.length + ' photos') : 'No photo') + (x.nver ? ' · ' + x.nver + (x.nver === 1 ? ' version' : ' versions') : '') : x.photo ? (x.photo.kind === 'drive' ? 'Drive photo' : 'Uploaded photo') : 'No photo') + (x.posts && x.posts.length ? ' · sent to Posts' : '')));
       bd.appendChild(el('span', 'who' + (x.owner !== D.me ? ' c' : ''), x.owner !== D.me ? x.owner : 'Only you')); c.appendChild(bd);
-      var ft = el('div', 'ft'), acts = x.deleted ? [['Restore', function () { restoreDesign(x); }]] : x.owner !== D.me ? [['Open', function () { openDesign(x); }], ['PNG', function () { quickPng(x); }, '', !libReady(x)]]
-        : [['Open', function () { openDesign(x); }], ['Rename', function () { renameDesign(x); }], ['Move', function () { moveDesign(x); }], ['PNG', function () { quickPng(x); }, '', !libReady(x)], ['Delete', function () { deleteDesign(x); }, 'del']];
+      var dl = isFree(x) && canvasOf(x).print ? 'PDF' : 'PNG';
+      var ft = el('div', 'ft'), acts = x.deleted ? [['Restore', function () { restoreDesign(x); }]] : x.owner !== D.me ? [['Open', function () { openDesign(x); }], [dl, function () { quickPng(x); }, '', !libReady(x)]]
+        : [['Open', function () { openDesign(x); }], ['Rename', function () { renameDesign(x); }], ['Move', function () { moveDesign(x); }], [dl, function () { quickPng(x); }, '', !libReady(x)], ['Delete', function () { deleteDesign(x); }, 'del']];
       acts.forEach(function (a) { var b = el('button', a[2] || '', a[0]); b.type = 'button'; if (a[3]) { b.disabled = true; b.title = 'Needs the real-photo tick'; } b.addEventListener('click', a[1]); ft.appendChild(b); });
       c.appendChild(ft); G.appendChild(c);
       var sv = th.querySelector('svg'); if (sv) { var bw = th.clientWidth - 24, bh = th.clientHeight - 24, sc = Math.min(bw / S.w, bh / S.h); sv.style.width = Math.floor(S.w * sc) + 'px'; sv.style.height = Math.floor(S.h * sc) + 'px'; }
     });
   }
-  function libReady(x) { return x.tpl === 'statement' && !x.photo || (x.photo && x.real); }
-  function quickPng(x) { doExport(clone(x), x.size, 'png'); }
+  function libReady(x) { if (isFree(x)) return !(x.photos || []).length || !!x.real; return x.tpl === 'statement' && !x.photo || (x.photo && x.real); }
+  function quickPng(x) { if (isFree(x)) freeExport(clone(x), canvasOf(x).print ? 'pdf' : 'png'); else doExport(clone(x), x.size, 'png'); }
   function leaveOk() { return !dirty || confirm('Leave this design without saving your changes?'); }
   function openDesign(x) { if (!leaveOk()) return; cur = clone(x); dirty = false; hist = []; showTab('create'); say('sys', 'Opened “' + x.name + '”' + (x.owner !== D.me ? ' (' + x.owner + '’s: saving keeps a copy of your own)' : '')); }
   function askName(title, val, fn) { var box = el('div'), i = el('input', 'in'); i.value = val; box.appendChild(el('label', 'f', 'Name')); box.appendChild(i); dialog(title, box, [{ t: 'Cancel', cls: 'ghost' }, { t: 'Save', cls: 'go', fn: function () { var v = i.value.trim(); if (!v) return false; fn(v); } }]); setTimeout(function () { i.focus(); i.select(); }, 30); }

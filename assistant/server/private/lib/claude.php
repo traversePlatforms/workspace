@@ -15,7 +15,9 @@ const C_BETAS = ['server-side-fallback-2026-07-01'];
 const C_SORT_MODEL = 'claude-haiku-5-5';
 /* what each call costs, dollars per million tokens (Anthropic's prices as of 2026-10-22; Haiku's rate is for prompts of 100K tokens or fewer,
    which every email here is): in, out, cache read, cache write (5 minutes) */
-const C_PRICES = ['claude-opus-5-5' => [4.0, 20.0, 0.20, 5.0], 'claude-haiku-5-5' => [0.10, 0.50, 0.01, 0.125]];
+/* 10 Dec 2026 (Peak Design studio build .10): Claude Sonnet 5.5 for the studio's designs ($2 in, $10 out, $0.10 cache read, $2.50 cache write) */
+const C_DESIGN_MODEL = 'claude-sonnet-5-5';
+const C_PRICES = ['claude-opus-5-5' => [4.0, 20.0, 0.20, 5.0], 'claude-haiku-5-5' => [0.10, 0.50, 0.01, 0.125], 'claude-sonnet-5-5' => [2.0, 10.0, 0.10, 2.5]];
 /** add one call's cost to this month's total (data/usage.json), by kind: sort, draft, chat */
 function trackUsage(string $kind, $r): void {
     if (!is_object($r) || !isset($r->usage)) return;
