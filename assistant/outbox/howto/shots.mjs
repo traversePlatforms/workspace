@@ -91,5 +91,16 @@ def('e-sending-list.png', async () => { await open('#/sending', 2500);
 def('e-phone.png', async () => { await signIn(APPR); await c.size(390, 844, true); await open('#/approvals');
   await c.shot('e-phone.png', { maxW: 780 }); await c.size(1280, 860); });
 
+if (process.argv.includes('--visible')) {   /* 12 Dec 2026: How to use in the header without opening anything, 1366 and 390, for Matthew's Outbox code and for each workspace role */
+  copyFileSync(join(HERE, 'peak-emails-how-to.pdf'), join(R, 'outbox-data', 'how-to-use.pdf'));
+  const { checkVisible } = await import('../../../shared/howto/visible.mjs'); let bad = 0;
+  try {
+    for (const [who, code] of [['Matthew (Outbox code)', OWNER], ['approver', APPR], ['viewer', VIEW], ['editor', EDIT]]) {
+      await signIn(code); await open('#/automations'); await sleep(500);
+      bad += await checkVisible(c, { name: 'Peak Emails, ' + who, sel: '#howto', pdf: 'auto/howto.php', shotName: 'vis-' + who.split(' ')[0] });
+    }
+  } finally { await c.close(); stop(); }
+  process.exit(bad ? 1 : 0);
+}
 try { const failed = await runShots(S, ONLY); console.log(c.made.length + ' pictures' + (failed ? ', ' + failed + ' failed' : '')); if (c.errors.length) console.log('page errors: ' + c.errors.slice(0, 3).join(' | ')); }
 finally { await c.close(); stop(); }

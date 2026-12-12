@@ -25,7 +25,9 @@ $e = fn(string $s) => htmlspecialchars($s, ENT_QUOTES);
 <title>Emails<?= $name !== '' ? ' · ' . $e($name) : '' ?></title>
 <script>/* the page's own Light/Dark, else the hub's (sixfold.theme), else the device */try{var t=localStorage.getItem("om-theme")||localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="app.css?v=<?= $v ?>">
-<style>/* 11 Dec 2026: the Peak Home button, the same at the top left of every page a Peak home tile opens; shown in Peak's app (and on the Peak workspace) */
+<style>/* 12 Dec 2026: How to use in the header, 40 px tall on a phone (the book alone when narrow) */
+.btn.howto{font-weight:650}@media (max-width:640px){.btn.sm.howto{height:40px;min-width:40px;padding:0 10px}}@media (max-width:480px){.btn.sm.howto span{display:none}}
+/* 11 Dec 2026: the Peak Home button, the same at the top left of every page a Peak home tile opens; shown in Peak's app (and on the Peak workspace) */
 /* peak-home-btn */
 a.pk-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#1F3D67;color:#fff;border:1.5px solid #23C5E2;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
 a.pk-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -56,7 +58,7 @@ a.tv-home[hidden]{display:none!important}
   <a class="logo" href="./"><i aria-hidden="true"></i>Emails<?= $name !== '' ? '<span class="lco">' . $e($name) . '</span>' : '' ?></a>
   <label class="ws<?= $auto ? '' : ' hide' ?>" title="Client workspace"><small>Workspace</small><select id="wsel" class="wsel" aria-label="Workspace"></select></label>
   <span class="hsp"></span>
-<?php $hf = obData() . '/how-to-use.pdf'; if (is_file($hf)): /* 12 Dec 2026: the app's how-to (assistant/outbox/howto/), in this app's data folder (Peak's only for now), served by howto.php to signed-in people */ ?>  <a class="btn sm howto" id="howto" href="howto.php?v=<?= (string) @filemtime($hf) ?>" target="_blank" rel="noopener" title="How to use this app (PDF)">How to use</a>
+<?php $hf = obData() . '/how-to-use.pdf'; if (is_file($hf)): /* 12 Dec 2026: the app's how-to (assistant/outbox/howto/), in this app's data folder (Peak's only for now), served by howto.php to signed-in people */ ?>  <a class="btn sm howto" id="howto" href="auto/howto.php?v=<?= (string) @filemtime($hf) ?>" target="_blank" rel="noopener" title="How to use this app (PDF)" aria-label="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a>
 <?php endif; ?>  <span class="thm" role="group" aria-label="Theme"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></span>
   <span class="who" id="who"><?php if (!$auto && $ob): ?><span>Matthew Sharpe<small>Owner</small></span><button type="button" class="btn sm ghost" id="sxout">Sign out</button><?php endif; ?></span>
 </header>
