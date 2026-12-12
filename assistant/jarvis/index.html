@@ -3703,6 +3703,11 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
       var go = btn('Sign in', null, 'btn pri'); go.type = 'submit'; go.style.justifyContent = 'center'; var err = el('div', 'err');
       add(f, pw, go, err); w.appendChild(f);
       f.addEventListener('submit', function (e) { e.preventDefault(); go.disabled = true; apost('signin', { password: pw.value }).then(function (j) { go.disabled = false; if (j.ok) { app.textContent = ''; start(); } else err.textContent = j.error || 'That did not work.'; }, function () { go.disabled = false; err.textContent = 'No connection.'; }); });
+      /* 12 Dec 2026 (Matthew: "being able to sign into the homepage should make it so no codes are needed"): Face ID / fingerprint, his
+         passkey from the Traverse home's Sign-in page (/home-bb5624/pk.js; shown only once one is set up) */
+      var pkb = el('div'); pkb.style.width = 'min(360px,100%)'; w.appendChild(pkb);
+      var pkGo = function () { window.TVPasskey.mount(pkb, function () { app.textContent = ''; start(); }, { always: true }); };
+      if (window.TVPasskey) pkGo(); else { var sc = document.createElement('script'); sc.src = '/home-bb5624/pk.js'; sc.onload = pkGo; document.head.appendChild(sc); }
       setTimeout(function () { pw.focus(); }, 50);
     });
     app.appendChild(w);

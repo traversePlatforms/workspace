@@ -15,6 +15,8 @@ declare(strict_types=1);
  *   jarvis     his J.A.R.V.I.S. sign-in: J.A.R.V.I.S. (assistant-private/lib/auth.php) gives a browser that signed in there with his password a
  *              cookie jvown (path /, 64 hex) and keeps only its sha256 in assistant-private/data/owner-pass.json, used within a year;
  *              signing out of J.A.R.V.I.S. drops it. J.A.R.V.I.S. is Matthew's alone, so any live entry is his.
+ *   passkey    (12 Dec 2026) his Face ID / fingerprint sign-in on the Traverse home: cookie tvpk, checked by passkey.php beside this file
+ *              (signed with the server's key, its line still in passkey-data/sessions.json). Tried first. Sign out everywhere ends them all.
  *
  * Signing out of one app: that app calls ownSignedOut(app), which leaves a cookie own_out_<app> (path /, 12 hours) so the anchor does not sign
  * him straight back in there; signing in to that app with its code clears it (ownClearOut). The marker only ever turns this off.
@@ -37,7 +39,8 @@ function ownPeakDesk(): bool {
     if (!preg_match('/^[0-9a-f]{48}$/', $t)) return false;
     $dir = (ownTest() ? (string) getenv('OWNER_PEAK_DESK_DATA') : '') ?: ownSite() . '/peak-desk-data';
     $e = ownJson($dir . '/sessions.json')[hash('sha256', $t)] ?? null;
-    return is_array($e) && ($e['name'] ?? '') === OWN_NAME && ($e['role'] ?? '') === 'admin' && (int) ($e['at'] ?? 0) > time() - OWN_DAYS * 86400;
+    return is_array($e) && ($e['name'] ?? '') === OWN_NAME && ($e['role'] ?? '') === 'admin' && (int) ($e['at'] ?? 0) > time() - OWN_DAYS * 86400
+        && !isset($e['pk']);   /* 12 Dec 2026: a Peak sign-in the Peak app made from his passkey is not an anchor of its own (it ends with the passkey's) */
 }
 /** J.A.R.V.I.S.'s pass for this browser */
 function ownJvDir(): string { return (ownTest() ? (string) getenv('OWNER_JV_DATA') : '') ?: ownSite() . '/assistant-private/data'; }
@@ -47,12 +50,43 @@ function ownJarvis(): bool {
     $e = ownJson(ownJvDir() . '/owner-pass.json')[hash('sha256', $t)] ?? null;
     return is_array($e) && (int) ($e['at'] ?? 0) > time() - OWN_DAYS * 86400;
 }
+/* passkey (12 Dec 2026, Matthew: "being able to sign into the homepage should make it so no codes are needed"): his Face ID / fingerprint
+   sign-in on the Traverse home (/home-bb5624/signin/) leaves cookie tvpk (path /, 30 days from last use); passkey.php beside this file checks
+   it (signature with the server's own key, and its line still in passkey-data/sessions.json: "Sign out everywhere" empties that). Loaded only
+   when the cookie is there. OWNER_PASSKEY: the tests' copy of passkey.php. */
+function ownPasskeyLib(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    $f = (ownTest() ? (string) getenv('OWNER_PASSKEY') : '') ?: __DIR__ . '/passkey.php';
+    if (!function_exists('pkSession') && is_file($f)) require_once $f;
+    return $ok = function_exists('pkSession');
+}
+/** this browser's passkey sign-in (its session id), or null */
+function ownPasskey(): ?string {
+    if ((string) ($_COOKIE['tvpk'] ?? '') === '' || !ownPasskeyLib()) return null;
+    return pkSession();
+}
 /** which anchor lets Matthew into $app now (null: none, or he signed out of $app in this browser). $skip: anchors this app must not use */
 function ownAnchor(string $app, array $skip = []): ?string {
     if (isset($_COOKIE['own_out_' . ownApp($app)])) return null;
+    if (!in_array('passkey', $skip, true) && ownPasskey() !== null) return 'passkey';
     if (!in_array('peak-desk', $skip, true) && ownPeakDesk()) return 'peak-desk';
     if (!in_array('jarvis', $skip, true) && ownJarvis()) return 'jarvis';
     return null;
+}
+/* An app that makes a session of its own from ownAnchor (Posts, Emails, Prospects, Hiring, J.A.R.V.I.S., the Peak app) adds ownMintTag() to
+   that session, and checks ownMintOk(session) each time it reads it: a session made from a passkey sign-in ends when that passkey sign-in
+   ends (Sign out here, Sign out everywhere, the passkey removed, 30 days unused). A session made any other way is untouched. */
+function ownMintTag(): array { $s = ownPasskey(); return $s !== null ? ['pk' => $s] : []; }   /* ownAnchor tries the passkey first */
+function ownMintOk(array $session): bool {
+    $pk = (string) ($session['pk'] ?? ''); if ($pk === '') return true;
+    if (!ownPasskeyLib()) return false;
+    return ownPasskeyAlive($pk);
+}
+/** is passkey sign-in $sid still on the list (any browser: the session that was made from it may be read with another cookie set) */
+function ownPasskeyAlive(string $sid): bool {
+    if (!preg_match('/^[0-9a-f]{32}$/', $sid) || !ownPasskeyLib()) return false;
+    $l = pkRead('sessions.json')[$sid] ?? null;
+    return is_array($l) && (int) ($l['seen'] ?? 0) >= time() - PK_DAYS * 86400 && isset(pkRead('creds.json')[(string) ($l['cred'] ?? '')]);
 }
 /** someone signed out of $app: no anchor sign-in there from this browser for OWN_OUT_HOURS, or until a code sign-in there. $who: the name
     of the sign-in that ended. Matthew's (or an unknown one) leaves '1', which stops everyone's; a staff person's adds only their own mark

@@ -660,13 +660,15 @@ if ($action === 'signin') {
     out(['ok' => true, 'name' => $a['name'], 'role' => $a['role']]);
 }
 $ses = jread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['prospectdesk'] ?? '')); $me = $ses[$tokH] ?? null;
+/* 12 Dec 2026: a session made from his passkey sign-in (Face ID / fingerprint on the Traverse home) ends when that sign-in ends */
+if ($me && !empty($me['pk']) && !(ownerLib() && function_exists('ownMintOk') && ownMintOk($me))) { unset($ses[$tokH]); jwrite('sessions.json', $ses); $me = null; }
 if ($action === 'signout') { if (ownerLib()) ownSignedOut(OWNER_APP); }
 elseif (!$me && ownerLib() && ownAnchor(OWNER_APP) !== null) {
     $mine = array_values(array_filter((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []), fn($a) => is_array($a) && ($a['name'] ?? '') === OWN_NAME && ($a['role'] ?? '') === 'admin'));
     if (count($mine) === 1) {
         $now = time(); $tok = bin2hex(random_bytes(24));
         foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 60 * 86400 && strcasecmp((string) ($s['name'] ?? ''), 'Matthew Sharpe') !== 0 || ($s['at'] ?? 0) < $now - 365 * 86400) unset($ses[$k]);
-        $tokH = hash('sha256', $tok); $me = $ses[$tokH] = ['name' => OWN_NAME, 'role' => 'admin', 'at' => $now, 'via' => 'owner']; jwrite('sessions.json', $ses);
+        $tokH = hash('sha256', $tok); $me = $ses[$tokH] = ['name' => OWN_NAME, 'role' => 'admin', 'at' => $now, 'via' => 'owner'] + (function_exists('ownMintTag') ? ownMintTag() : []); jwrite('sessions.json', $ses);
         setcookie('prospectdesk', $tok, ['expires' => $now + 365 * 86400, 'path' => '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
         $_COOKIE['prospectdesk'] = $tok;
     }

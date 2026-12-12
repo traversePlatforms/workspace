@@ -16,10 +16,16 @@ function aSessionStart(): void {
 function signedIn(): bool {
     aSessionStart();
     $ok = !empty($_SESSION['ok']) && ($_SESSION['at'] ?? 0) > time() - 365 * 86400;
-    /* one sign-in (10 Dec 2026): his own Peak app sign-in in this browser signs him in here too, unless he signed out of J.A.R.V.I.S. here */
-    if (!$ok && ($_GET['action'] ?? '') !== 'signout' && !headers_sent() && aOwnerLib() && ownAnchor('jarvis', ['jarvis']) === 'peak-desk') {
-        session_regenerate_id(true); $_SESSION['ok'] = 1; $_SESSION['at'] = time(); $_SESSION['via'] = 'peak-desk';
-        alog('signin', ['ip' => ip(), 'via' => 'his Peak app sign-in']);
+    /* 12 Dec 2026: a session made from his passkey sign-in ends when that passkey sign-in ends (Sign out everywhere, the passkey removed) */
+    if ($ok && !empty($_SESSION['pk']) && !(aOwnerLib() && function_exists('ownMintOk') && ownMintOk(['pk' => (string) $_SESSION['pk']]))) {
+        $_SESSION = []; $ok = false;
+    }
+    /* one sign-in (10 Dec 2026): his own Peak app sign-in in this browser signs him in here too, unless he signed out of J.A.R.V.I.S. here;
+       12 Dec 2026: and his passkey sign-in (Face ID / fingerprint on the Traverse home) */
+    if (!$ok && ($_GET['action'] ?? '') !== 'signout' && !headers_sent() && aOwnerLib() && in_array($via = ownAnchor('jarvis', ['jarvis']), ['peak-desk', 'passkey'], true)) {
+        session_regenerate_id(true); $_SESSION['ok'] = 1; $_SESSION['at'] = time(); $_SESSION['via'] = $via;
+        if ($via === 'passkey') $_SESSION['pk'] = (string) (ownMintTag()['pk'] ?? ''); else unset($_SESSION['pk']);
+        alog('signin', ['ip' => ip(), 'via' => $via === 'passkey' ? 'his passkey (Face ID / fingerprint)' : 'his Peak app sign-in']);
         $ok = true;
     }
     if ($ok) aKeep();
@@ -45,7 +51,7 @@ function aKeep(): void {
         $_SESSION['at'] = $now; $p = session_get_cookie_params();
         setcookie(session_name(), session_id(), ['expires' => $now + 365 * 86400, 'path' => $p['path'], 'secure' => $p['secure'], 'httponly' => true, 'samesite' => 'Lax']);
     }
-    if (($_SESSION['via'] ?? '') === 'peak-desk') return;   /* no pass from a borrowed sign-in */
+    if (in_array($_SESSION['via'] ?? '', ['peak-desk', 'passkey'], true)) return;   /* no pass from a borrowed sign-in */
     $t = (string) ($_COOKIE['jvown'] ?? ''); $h = preg_match('/^[0-9a-f]{64}$/', $t) ? hash('sha256', $t) : '';
     $cur = $h !== '' ? (jget('owner-pass.json')[$h] ?? null) : null;
     if (is_array($cur) && (int) ($cur['at'] ?? 0) > $now - 86400) return;   /* fresh: nothing to write */
@@ -73,7 +79,7 @@ function signIn(string $password): bool {
     if (tooManyTries()) return false;
     $h = (string) (cfg()['passwordHash'] ?? '');
     if ($h === '' || !password_verify($password, $h)) { noteTry(); alog('signin failed', ['ip' => ip()]); return false; }
-    aSessionStart(); session_regenerate_id(true); $_SESSION['ok'] = 1; $_SESSION['at'] = time(); unset($_SESSION['via']);
+    aSessionStart(); session_regenerate_id(true); $_SESSION['ok'] = 1; $_SESSION['at'] = time(); unset($_SESSION['via'], $_SESSION['pk']);
     if (aOwnerLib()) ownClearOut('jarvis');   /* signed in here with the password: the "signed out here" mark goes */
     alog('signin', ['ip' => ip()]);
     return true;

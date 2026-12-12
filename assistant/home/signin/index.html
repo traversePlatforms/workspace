@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script>(function(){function a(){try{var t=localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme")}catch(e){}}a();window.addEventListener("storage",function(e){if(!e.key||e.key==="sixfold.theme")a()})})();</script>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="same-origin">
+<title>Sign-in · Traverse</title>
+<meta name="theme-color" content="#13294b">
+<link rel="stylesheet" href="../home.css">
+<link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
+<!-- Passkey sign-in (12 Dec 2026, Matthew: "I want to minimize sign in efforts across the board. So being able to sign into the homepage should
+     make it so no codes are needed" ... "yes build the passkey"). Sign in once here with Face ID, a fingerprint or Windows Hello and every one
+     of his own apps on this site opens with no code (owner-signin/owner.php: the passkey anchor). Set up one passkey per device while signed
+     in the usual way; remove them; sign out here or everywhere. ?back=/path/ (this site only) goes back to the app that sent him here.
+     Server side: api/passkey.php and owner-signin/passkey.php beside public_html. -->
+<style>
+.pk{max-width:640px;margin:-14px auto 40px;padding:0 16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:var(--shadow);margin-bottom:16px}
+.card h2{font:700 19px/1.25 var(--disp);margin:0 0 6px}
+.card p{margin:6px 0;color:var(--soft)}
+.st{display:flex;align-items:center;gap:10px;font-weight:700}
+.st i{width:12px;height:12px;border-radius:50%;background:#9aa5b5;flex:none}.st.on i{background:#22a55b}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:12px;border:0;background:var(--acc);color:#fff;font:700 16px var(--sans);cursor:pointer;text-decoration:none}
+.btn.big{width:100%;min-height:56px;font-size:17px}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn.warn{background:transparent;color:#c0392b;border:1px solid #c0392b66}
+.btn:disabled{opacity:.6;cursor:default}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+label.nm{display:block;margin-top:10px;font-weight:700}
+label.nm input{display:block;width:100%;margin-top:6px;min-height:46px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:16px var(--sans)}
+ul.keys{list-style:none;margin:10px 0 0;padding:0}
+ul.keys li{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+ul.keys li b{display:block}ul.keys li small{color:var(--soft)}ul.keys li div{flex:1}
+ul.keys .btn{min-height:40px;padding:0 14px;font-size:14px}
+.msg{margin-top:12px;font-weight:700}.msg.bad{color:#c0392b}.msg.good{color:#1e8e4f}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <div class="bar">
+    <a class="back" href="../"><img src="../traverse-mark-reverse.svg" alt="">Home</a>
+    <span class="sp"></span>
+  </div>
+  <h1>Sign-in</h1>
+  <p class="sub">Face ID, fingerprint or Windows Hello: sign in once, and your apps open with no code.</p>
+</div></header>
+<main class="pk">
+  <section class="card" id="now"><div class="st" id="st"><i></i><span>Checking…</span></div><p id="stl"></p>
+    <div class="row" id="inrow" hidden><button class="btn big" id="signin" type="button">Sign in with Face ID / fingerprint</button></div>
+    <div class="msg" id="m1" role="status"></div></section>
+  <section class="card" id="setup" hidden>
+    <h2>Set up Face ID / fingerprint on this device</h2>
+    <p>Do this once on each phone, tablet or computer you use. Your face or fingerprint never leaves the device; the server keeps only a lock that only this device can open.</p>
+    <label class="nm">Name this device<input id="dname" maxlength="40" autocomplete="off"></label>
+    <div class="row"><button class="btn" id="add" type="button">Set up on this device</button></div>
+    <div class="msg" id="m2" role="status"></div>
+  </section>
+  <section class="card" id="keys" hidden>
+    <h2>Your devices</h2>
+    <p>Each one can sign you in. Remove a device you no longer have.</p>
+    <ul class="keys" id="klist"></ul>
+  </section>
+  <section class="card" id="outs" hidden>
+    <h2>Sign out</h2>
+    <p id="outl">“Sign out everywhere” ends every Face ID / fingerprint sign-in on every device at once. Use it if a phone or laptop is lost. A sign-in made with a code or your J.A.R.V.I.S. password is separate: sign out of it in that app.</p>
+    <div class="row"><button class="btn ghost" id="outhere" type="button" hidden>Sign out on this device</button><button class="btn warn" id="outall" type="button">Sign out everywhere</button></div>
+    <div class="msg" id="m3" role="status"></div>
+  </section>
+  <section class="card" id="first" hidden>
+    <h2>First time</h2>
+    <p>Sign in once the usual way (your J.A.R.V.I.S. password, or your code in the Peak app), then come back to this page and tap “Set up on this device”.</p>
+    <div class="row"><a class="btn ghost" href="/a-e018bb82/jarvis/">Open J.A.R.V.I.S.</a><a class="btn ghost" href="/peak-desk-28d38d/">Open the Peak app</a></div>
+  </section>
+</main>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var API = '../api/passkey.php';
+  var back = (function () { var b = new URLSearchParams(location.search).get('back') || ''; return /^\/(?![\/\\])[^\s\\]*$/.test(b) ? b : ''; })();
+  var ok = !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create);
+  var framed = (function () { try { return window.top !== window.self; } catch (e) { return true; } })();
+  function b2u(buf) { var s = '', a = new Uint8Array(buf); for (var i = 0; i < a.length; i++) s += String.fromCharCode(a[i]); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+  function u2b(s) { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; var r = atob(s), a = new Uint8Array(r.length); for (var i = 0; i < r.length; i++) a[i] = r.charCodeAt(i); return a.buffer; }
+  function call(a, body) {
+    var o = body === undefined ? { credentials: 'same-origin', cache: 'no-store' } : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'Content-Type': 'application/json', 'X-PK': '1' }, body: JSON.stringify(body) };
+    return fetch(API + '?a=' + a, o).then(function (r) { return r.json().catch(function () { return { ok: false, error: 'No answer (' + r.status + ').' }; }); });
+  }
+  function say(id, t, good) { var m = $(id); m.textContent = t || ''; m.className = 'msg' + (t ? (good ? ' good' : ' bad') : ''); }
+  function why(e) {
+    var n = e && e.name;
+    if (n === 'NotAllowedError') return framed ? 'It was cancelled, or this window cannot ask for it. Open this page in its own window and try again.' : 'It was cancelled or timed out. Try again.';
+    if (n === 'InvalidStateError') return 'This device is already set up.';
+    if (n === 'SecurityError') return 'This page cannot ask for it here. Open it in its own window.';
+    return 'That did not work' + (n ? ' (' + n + ')' : '') + '.';
+  }
+  function guess() {
+    var u = navigator.userAgent;
+    if (/iPhone/.test(u)) return 'iPhone'; if (/iPad/.test(u) || (/Macintosh/.test(u) && navigator.maxTouchPoints > 1)) return 'iPad';
+    if (/Android/.test(u)) return /Mobile/.test(u) ? 'Android phone' : 'Android tablet';
+    if (/Macintosh/.test(u)) return 'Mac'; if (/Windows/.test(u)) return 'Windows computer'; return 'This device';
+  }
+  function when(t) { return t ? new Date(t * 1000).toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric', year: 'numeric' }) : 'not yet'; }
+  function goBack() { if (back) location.replace(back); }
+  var S = {};
+  function draw() {
+    var st = $('st'); st.className = 'st' + (S.signedIn ? ' on' : '');
+    st.lastChild.textContent = S.passkey ? 'Signed in on this device with Face ID / fingerprint' : S.signedIn ? 'Signed in (the usual way)' : 'Not signed in on this device';
+    $('stl').textContent = S.passkey ? 'Your apps on this site open with no code here, for 30 days from when you last used one.'
+      : S.signedIn ? (S.any ? 'Sign in with Face ID / fingerprint below to make it last, or set this device up.' : 'Set this device up below, then you can sign in with Face ID / fingerprint.')
+      : S.any ? 'Sign in with Face ID / fingerprint and your apps open with no code.' : '';
+    if (!ok) $('stl').textContent = 'This browser cannot use Face ID / fingerprint sign-in. Your codes still work.';
+    $('inrow').hidden = !ok || !S.any || S.passkey;
+    $('setup').hidden = !ok || !S.signedIn;
+    $('first').hidden = S.signedIn || S.any;
+    var L = S.list || []; $('keys').hidden = !S.signedIn || !L.length;
+    var ul = $('klist'); ul.textContent = '';
+    L.forEach(function (k) {
+      var li = document.createElement('li'), d = document.createElement('div'), b = document.createElement('b'), sm = document.createElement('small');
+      b.textContent = k.name; sm.textContent = 'Added ' + when(k.at) + ' · last used ' + when(k.last) + (k.browsers ? ' · signed in on ' + k.browsers + ' browser' + (k.browsers === 1 ? '' : 's') : '');
+      d.appendChild(b); d.appendChild(sm); li.appendChild(d);
+      var rm = document.createElement('button'); rm.type = 'button'; rm.className = 'btn warn'; rm.textContent = 'Remove';
+      rm.addEventListener('click', function () { if (!confirm('Remove “' + k.name + '”? It will no longer sign you in, and anywhere it is signed in now is signed out.')) return; call('remove', { id: k.id }).then(function (j) { if (!j.ok) alert(j.error || 'Not removed.'); load(); }); });
+      li.appendChild(rm); ul.appendChild(li);
+    });
+    $('outs').hidden = !S.passkey && !S.signedIn;
+    $('outhere').hidden = !S.passkey; $('outall').hidden = !S.signedIn;
+  }
+  function load() { return call('state').then(function (j) { if (!j.ok) { say('m1', j.error || 'Could not check.'); return; } S = j; draw(); if (S.passkey && back) goBack(); }).catch(function () { say('m1', 'No connection.'); }); }
+  $('dname').value = guess();
+  $('signin').addEventListener('click', function () {
+    var b = this; b.disabled = true; say('m1', '');
+    call('authopts', {}).then(function (j) {
+      if (!j.ok) throw { msg: j.error };
+      var o = j.options; o.challenge = u2b(o.challenge); o.allowCredentials = (o.allowCredentials || []).map(function (c) { return { type: c.type, id: u2b(c.id) }; });
+      return navigator.credentials.get({ publicKey: o });
+    }).then(function (c) {
+      var r = c.response;
+      return call('authdone', { id: c.id, clientDataJSON: b2u(r.clientDataJSON), authenticatorData: b2u(r.authenticatorData), signature: b2u(r.signature) });
+    }).then(function (j) {
+      b.disabled = false; if (!j.ok) { say('m1', j.error); return; }
+      try { localStorage.setItem('tv.pk', '1'); } catch (e) {}   /* this browser is his: the apps' sign-in screens show the Face ID button (pk.js) */
+      say('m1', 'Signed in' + (j.name ? ' with ' + j.name : '') + '.', true);
+      if (back) goBack(); else load();
+    }).catch(function (e) { b.disabled = false; say('m1', e && e.msg ? e.msg : why(e)); });
+  });
+  $('add').addEventListener('click', function () {
+    var b = this, nm = $('dname').value.trim() || guess(); b.disabled = true; say('m2', '');
+    call('regopts', {}).then(function (j) {
+      if (!j.ok) throw { msg: j.error };
+      var o = j.options; o.challenge = u2b(o.challenge); o.user.id = u2b(o.user.id);
+      o.excludeCredentials = (o.excludeCredentials || []).map(function (c) { return { type: c.type, id: u2b(c.id) }; });
+      return navigator.credentials.create({ publicKey: o });
+    }).then(function (c) {
+      var r = c.response;
+      return call('regdone', { id: c.id, name: nm, clientDataJSON: b2u(r.clientDataJSON), attestationObject: b2u(r.attestationObject) });
+    }).then(function (j) {
+      b.disabled = false; if (!j.ok) { say('m2', j.error); return; }
+      try { localStorage.setItem('tv.pk', '1'); } catch (e) {}
+      say('m2', '“' + nm + '” is set up. Now tap “Sign in with Face ID / fingerprint” above to sign in with it.', true); load();
+    }).catch(function (e) { b.disabled = false; say('m2', e && e.msg ? e.msg : why(e)); });
+  });
+  $('outhere').addEventListener('click', function () { call('signout', {}).then(function () { say('m3', 'Signed out on this device (Face ID / fingerprint sign-in).', true); load(); }); });
+  $('outall').addEventListener('click', function () {
+    if (!confirm('Sign out everywhere? Every Face ID / fingerprint sign-in, on every device, ends now. You can sign in again with Face ID / fingerprint.')) return;
+    call('signoutall', {}).then(function (j) { say('m3', j.ok ? 'Signed out everywhere (' + j.ended + ' sign-in' + (j.ended === 1 ? '' : 's') + ' ended).' : (j.error || 'Not done.'), j.ok); load(); });
+  });
+  load();
+})();
+</script>
+</body>
+</html>

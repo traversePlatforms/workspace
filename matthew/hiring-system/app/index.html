@@ -136,6 +136,10 @@ function renderSignin(msg = '') {
   <form id="si"><label>Email</label><input id="em" type="email" autocomplete="username" required><label>Code</label><input id="cd" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
   <p class="err small" id="se">${h(msg)}</p><button class="p" style="width:100%">Sign in</button></form></div>`;
   $('#si').onsubmit = async (e) => { e.preventDefault(); try { await post('signin', { email: $('#em').value, code: $('#cd').value }); boot(); } catch (er) { $('#se').textContent = er.message; } };
+  /* 12 Dec 2026: Face ID / fingerprint (Matthew's passkey from the Traverse home, /home-bb5624/pk.js); only on a browser where he has used one */
+  const pkb = document.createElement('div'); document.querySelector('.signin').appendChild(pkb);
+  const pkGo = () => window.TVPasskey.mount(pkb, () => boot());
+  if (window.TVPasskey) pkGo(); else { const sc = document.createElement('script'); sc.src = '/home-bb5624/pk.js'; sc.onload = pkGo; document.head.appendChild(sc); }
 }
 async function boot() {
   try { S.me = await api('me'); } catch { return renderSignin(); }

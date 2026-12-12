@@ -11,10 +11,11 @@ LABEL="${1:?label}"; CHECK=0; [ "${2:-}" = --check ] && CHECK=1
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"; cd "$REPO" || exit 1; SRC=assistant/home
 SG="${JARVIS_SG:-bash $HOME/jarvis/bin/sg.sh trav}"; SITE='$HOME/www/traverseplatforms.com'; PUB=public_html/home-bb5624
 T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-MIN=(index.html sixfold/index.html surge/index.html traverse/index.html home.js)
+# 12 Dec 2026: passkey sign-in: signin/ (the Sign-in page), pk.js (the Face ID button other apps load), api/passkey.php (the page's server)
+MIN=(index.html sixfold/index.html surge/index.html traverse/index.html home.js signin/index.html pk.js)
 COPY=(.htaccess home.css manifest.json sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png traverse-mark-color.svg traverse-mark-reverse.svg
   fonts/FamiljenGrotesk-700-normal.woff2 fonts/AtkinsonHyperlegible-400-normal.woff2 fonts/AtkinsonHyperlegible-700-normal.woff2 sixfold/sixfold-mark.svg surge/surge-wordmark-white.svg traverse/365-badge.png
-  api/todo.php connections/index.php)
+  api/todo.php api/passkey.php connections/index.php)
 # 12 Dec 2026: the Connections list (assistant/connections/, names only) goes BESIDE public_html, in home-private/ (0700, files 0600); only
 # connections/index.php reads it, for Matthew's one sign-in. Sent the same way (backup, .new, md5), under the names below.
 PRIV_SRC=(assistant/connections/connections.html assistant/connections/connections.pdf); PRIV=(connections.html connections.pdf); PDIR=home-private
@@ -32,7 +33,7 @@ for f in "${PRIV[@]}"; do l=$(printf '%s\n' "$LIVEP" | awk -v d="$f" '$2==d {pri
   [ "$(md5sum < "$T/p_$f" | cut -c1-32)" = "$l" ] || { SENDP+=("$f"); echo "  $PDIR/$f: to send ($([ "$l" = none ] && echo new || echo changed))"; }; done
 [ $(( ${#SEND[@]} + ${#SENDP[@]} )) = 0 ] && { echo "nothing to send: live is the same"; echo "deploy: OK"; exit 0; }
 [ "$CHECK" = 1 ] && { echo "check only: $(( ${#SEND[@]} + ${#SENDP[@]} )) file(s) would go"; exit 0; }
-for f in "${SEND[@]}"; do d=$(dirname "$f"); b=$(basename "$f"); mode=644; case "$b" in manifest.json|sw.js|home.css|home.js) mode=600;; esac
+for f in "${SEND[@]}"; do d=$(dirname "$f"); b=$(basename "$f"); mode=644; case "$b" in manifest.json|sw.js|home.css|home.js|pk.js) mode=600;; esac
   $SG "cd $SITE && mkdir -p $PUB/$d && cd $PUB/$d && mkdir -p \$HOME/upload-backups && { [ ! -f $b ] || cp -p $b \$HOME/upload-backups/home-bb5624_$(echo "$f" | tr '/' '_').before-$LABEL; } && cat > $b.new && { [ -f $b ] && chmod --reference=$b $b.new || chmod $mode $b.new; } && mv $b.new $b" < "$T/b/$f" \
     || { echo "deploy: FAILED at $f"; exit 1; }
 done

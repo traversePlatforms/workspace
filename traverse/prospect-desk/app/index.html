@@ -285,6 +285,10 @@ a.tv-home[hidden]{display:none!important}
     var er = el('div', 'err', msg || ''); b.appendChild(er);
     b.addEventListener('submit', function (ev) { ev.preventDefault(); go.disabled = true; api('signin', { code: i.value }).then(function (j) { go.disabled = false; if (!j.ok) { er.textContent = j.error || 'That did not work.'; return; } load(); }).catch(function () { go.disabled = false; er.textContent = 'No connection.'; }); });
     main.appendChild(b); setTimeout(function () { i.focus(); }, 30);
+    /* 12 Dec 2026: Face ID / fingerprint (Matthew's passkey from the Traverse home, /home-bb5624/pk.js); only on a browser where he has used one */
+    var pkb = el('div'); b.appendChild(pkb);
+    var pkGo = function () { window.TVPasskey.mount(pkb, function () { load(); }); };
+    if (window.TVPasskey) pkGo(); else { var sc = document.createElement('script'); sc.src = '/home-bb5624/pk.js'; sc.onload = pkGo; document.head.appendChild(sc); }
   }
   $('signout').addEventListener('click', function () { api('signout', {}).then(function () { S.data = null; signin(); }); });
   function load(then) {

@@ -920,6 +920,7 @@ function pcStaffSession(): ?array {
 /** the signed-in account behind this request's cookie, read the same way as api/cal.php (for pages beside it, such as linkedin-oauth.php) */
 function pcSessionMe(): ?array {
     $ses = pcJread('sessions.json', []); $me = $ses[hash('sha256', (string) ($_COOKIE['postcal'] ?? ''))] ?? null; if (!$me) return null;
+    if (!empty($me['pk']) && !(pcOwnerLib() && function_exists('ownMintOk') && ownMintOk($me))) return null;   /* 12 Dec 2026: its passkey sign-in ended */
     if (isset($me['acct'])) { $a = pcJread('accounts.json', ['codes' => []])['codes'][$me['acct']] ?? null; if (!$a) return null; $me = ['name' => (string) $a['name'], 'role' => (string) $a['role'], 'clients' => $a['clients'] ?? null]; }
     return in_array((string) ($me['role'] ?? ''), PC_ROLES, true) ? $me : null;
 }

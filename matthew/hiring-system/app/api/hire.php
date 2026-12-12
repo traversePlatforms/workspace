@@ -106,6 +106,17 @@ function ownerLib(): bool {
     if (is_file($f)) require_once $f;
     return $ok = function_exists('ownAnchor');
 }
+/** owner-pk.json (12 Dec 2026): which of Matthew's sessions here came from his passkey sign-in. hirePk(): the map; hirePk(h, pk): note one;
+    hirePk(h, null): drop one */
+function hirePk(?string $h = null, ?string $pk = '') : array {
+    $f = dataDir() . '/owner-pk.json'; $m = json_decode((string) @file_get_contents($f), true); $m = is_array($m) ? $m : [];
+    if ($h === null || $pk === '') return $m;
+    if ($pk === null) unset($m[$h]); else $m[$h] = $pk;
+    foreach ($m as $k => $v) if (!one('SELECT tok FROM sessions WHERE tok = ?', [$k])) unset($m[$k]);   /* only live sessions */
+    if ($pk !== null) $m[$h] = $pk;
+    ensureDir(dataDir()); $t = $f . '.tmp' . bin2hex(random_bytes(3)); file_put_contents($t, json_encode($m)); @chmod($t, 0600); rename($t, $f);
+    return $m;
+}
 function isMatthew(array $p): bool { return !empty($p['owner']) && (string) ($p['name'] ?? '') === 'Matthew Sharpe'; }
 function sesDaysFor(array $p): int { return isMatthew($p) ? 365 : SES_DAYS; }
 function sesSweep(int $now): void { q('DELETE FROM sessions WHERE seen < ? OR (seen < ? AND person_id NOT IN (SELECT id FROM people WHERE owner = 1 AND name = ?))', [$now - 365 * 86400, $now - SES_DAYS * 86400, 'Matthew Sharpe']); }
@@ -158,12 +169,18 @@ function handle(string $action, bool $isPost, array $b): array {
         setMode('real');
         $s = one('SELECT s.seen, p.* FROM sessions s JOIN people p ON p.id = s.person_id WHERE s.tok = ? AND p.active = 1', [$tokH]);
         if ($s && (int) $s['seen'] < $now - sesDaysFor($s) * 86400) $s = null;
+        /* 12 Dec 2026: a session made from his passkey sign-in (Face ID / fingerprint on the Traverse home) ends when that sign-in ends
+           (owner-pk.json in the data folder: session hash -> the passkey sign-in it came from) */
+        if ($s && ($pk = (string) (hirePk()[$tokH] ?? '')) !== '' && !(ownerLib() && function_exists('ownMintOk') && ownMintOk(['pk' => $pk]))) {
+            q('DELETE FROM sessions WHERE tok = ?', [$tokH]); hirePk($tokH, null); $s = null;
+        }
         if ($action === 'signout') { if (ownerLib()) ownSignedOut(OWNER_APP, (string) ($s['name'] ?? '')); }   /* 11 Dec: a staff person's sign-out marks them only */
         elseif (!$s && ownerLib() && ownAnchor(OWNER_APP) !== null) {   /* one sign-in: his own sign-in elsewhere in this browser */
             $own = all('SELECT * FROM people WHERE owner = 1 AND active = 1 AND name = ?', ['Matthew Sharpe']);
             if (count($own) === 1) {
                 $tokRaw = bin2hex(random_bytes(24)); $tokH = hash('sha256', $tokRaw); sesSweep($now);
                 q('INSERT INTO sessions (tok, person_id, at, seen) VALUES (?, ?, ?, ?)', [$tokH, $own[0]['id'], $now, $now]);
+                if (function_exists('ownMintTag') && ($tg = ownMintTag())) hirePk($tokH, (string) $tg['pk']);
                 sesCookie($tokRaw, $now + 365 * 86400); $_COOKIE['hiredesk'] = $tokRaw;
                 logLine('audit.log', ['at' => $now, 'by' => $own[0]['name'], 'kind' => 'signed in (his own sign-in elsewhere)']);
                 $s = ['seen' => $now] + $own[0];

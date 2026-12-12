@@ -112,6 +112,8 @@ if (!$signed) {
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Site stats</title>' . $LOOK . $CSS . '</head><body>';
     echo '<header>' . $HOME . '<b>Site stats</b></header><main class="login"><h1>Site stats</h1><form method="post" autocomplete="off"><label>Sign-in code<input name="code" type="password" inputmode="numeric" autofocus></label><button>Open</button></form>';
     if ($msg) echo '<p class="err">' . $h($msg) . '</p>';
+    /* 12 Dec 2026: Face ID / fingerprint, his passkey on the Traverse home's Sign-in page, which brings him back here signed in */
+    echo '<p><a href="/home-bb5624/signin/?back=' . $h(rawurlencode($base)) . '">Sign in with Face ID / fingerprint</a></p>';
     echo '</main></body></html>'; exit;
 }
 

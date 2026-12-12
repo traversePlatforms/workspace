@@ -24,7 +24,7 @@ function pcOwnerStart(string $acct, string $cookiePath, string $old): string {
     pcJedit('sessions.json', function (&$ses) use ($now, $tok, $acct, $old) {
         foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - 365 * 86400 || (!empty($s['handoff']) && ($s['at'] ?? 0) < $now - PC_HANDOFF_HOURS * 3600)) unset($ses[$k]);
         if ($old !== '') unset($ses[$old]);
-        $ses[hash('sha256', $tok)] = ['name' => OWN_NAME, 'role' => 'admin', 'at' => $now, 'acct' => $acct, 'via' => 'owner']; }, 0600);
+        $ses[hash('sha256', $tok)] = ['name' => OWN_NAME, 'role' => 'admin', 'at' => $now, 'acct' => $acct, 'via' => 'owner'] + (function_exists('ownMintTag') ? ownMintTag() : []); }, 0600);   /* 12 Dec 2026: pk = the passkey sign-in it came from */
     setcookie('postcal', $tok, ['expires' => $now + 365 * 86400, 'path' => $cookiePath, 'httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off']);
     $_COOKIE['postcal'] = $tok;
     pcEvent(['t' => 'signin', 'by' => OWN_NAME, 'what' => 'from his own sign-in (Peak app or J.A.R.V.I.S.)']);
@@ -94,6 +94,8 @@ if ($action === 'signin') {
     out(['ok' => true, 'name' => $a['name'], 'role' => $a['role']] + (isset($a['clients']) ? ['clients' => array_values((array) $a['clients'])] : []));
 }
 $ses = pcJread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['postcal'] ?? '')); $me = $ses[$tokH] ?? null;
+/* 12 Dec 2026: a session made from his passkey sign-in (Face ID / fingerprint on the Traverse home) ends when that sign-in ends */
+if ($me && !empty($me['pk']) && !(pcOwnerLib() && function_exists('ownMintOk') && ownMintOk($me))) { $dead = $tokH; pcJedit('sessions.json', function (&$ses) use ($dead) { unset($ses[$dead]); }, 0600); $me = null; }
 /* one sign-in (10 Dec 2026): no session here, or only a Peak home screen handoff's, and his own sign-in is in this browser: his full session */
 if ($action === 'signout') { if (pcOwnerLib()) ownSignedOut(PC_PUBLIC, (string) ($me['name'] ?? '')); }   /* 11 Dec: a staff person's sign-out marks them only */
 elseif ((!$me || !empty($me['handoff'])) && ($oa = pcOwnerAcct()) !== null) {

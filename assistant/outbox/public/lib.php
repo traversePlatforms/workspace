@@ -80,6 +80,8 @@ function obSignedIn(): bool {
     $tok = (string) ($_COOKIE[obCookie()] ?? '');
     $ses = obJ('sessions.json', []); $h = hash('sha256', $tok);
     if ($tok === '' || !isset($ses[$h]) || (int) ($ses[$h]['last'] ?? 0) < obNow() - 365 * OB_DAY) return $ok = obOwnerStart();
+    /* 12 Dec 2026: a session made from his passkey sign-in (Face ID / fingerprint on the Traverse home) ends when that sign-in ends */
+    if (!empty($ses[$h]['pk']) && !(obOwnerLib() && function_exists('ownMintOk') && ownMintOk($ses[$h]))) { unset($ses[$h]); obW('sessions.json', $ses); return $ok = obOwnerStart(); }
     if ((int) $ses[$h]['last'] < obNow() - 3600) { $ses[$h]['last'] = obNow(); obW('sessions.json', $ses); }   /* a rolling year */
     return $ok = true;
 }
@@ -98,7 +100,7 @@ function obOwnerStart(): bool {
     if (($_GET['action'] ?? '') === 'signout' || headers_sent() || !obOwnerLib() || ownAnchor(obOwnerApp()) === null) return false;
     $tok = bin2hex(random_bytes(24)); $now = obNow(); $ses = obJ('sessions.json', []);
     foreach ($ses as $k => $s) if ((int) ($s['last'] ?? 0) < $now - 365 * OB_DAY) unset($ses[$k]);
-    $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now, 'code' => 0, 'via' => 'owner'];
+    $ses[hash('sha256', $tok)] = ['at' => $now, 'last' => $now, 'code' => 0, 'via' => 'owner'] + (function_exists('ownMintTag') ? ownMintTag() : []);   /* 12 Dec 2026: pk = the passkey sign-in it came from */
     if (!obW('sessions.json', $ses)) return false;
     $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
     setcookie(obCookie(), $tok, ['expires' => $now + 365 * OB_DAY, 'path' => OB_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
