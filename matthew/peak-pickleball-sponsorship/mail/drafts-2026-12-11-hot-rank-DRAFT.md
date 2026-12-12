@@ -1,10 +1,10 @@
 # Hot leads by rank: email DRAFT (11 Dec 2026)
 
-**Status: DRAFT. Nothing is queued or sent.** Once Matthew OKs the words, this becomes a paused "Hot leads by rank" list in the Peak sender, #1 first, and it goes only when he presses Start.
+**Status: APPROVED 11 Dec ("I think the email looks fine"), loaded as the hot list's template. The hot list is PAUSED: it goes only when Matthew presses Start.** It sends #1 first (the hot list already works down hot-rank.json).
 
 **Who it goes to:** ranked hot leads (hot-rank.json) with an address the company publishes on its own site. It skips any lead that is owned on the desk, signed, lost, emailed in the last 14 days, unsubscribed (STOP) or bounced. The 147 unchecked sites were queued for the desk's lookup on 11 Dec (ranks #65 to #355). The list is built once that run finishes.
 
-**From:** partnerships@peakpickleball.us, as Matthew. This is the same sender the 22 Nov hot-leads blast used (58 sent, 52% opened). **Pace:** 6 an hour, weekdays 9–5, as before. Opens and clicks are tracked, and the sign-off is "Thanks," followed by the signature block.
+**From:** Matthew's own mailbox, matthewsharpe@peakpickleball.us (11 Dec: "make it my sig and my work number and make sure email responses go to me"). Replies go to him, and the hourly read of his mailbox still logs replies, STOP and bounces on the desk. It is signed Matthew Sharpe / Peak Pickleball / (303) 596-9515 | matthewsharpe@peakpickleball.us / peakpickleball.us. Every other Peak email stays on partnerships@. **Schedule:** 7 days a week, 9 am to 6 pm Colorado time (11 Dec: "7 days a week but keep the same business hour perimeters"), up to 12 an hour with the ramp, skipping Dec 24, Dec 25, Dec 31 and Jan 1. Opens and clicks are tracked.
 
 ---
 
