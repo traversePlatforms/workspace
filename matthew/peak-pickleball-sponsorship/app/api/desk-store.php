@@ -111,6 +111,9 @@ function deskPhp(): string { return in_array(PHP_SAPI, ['cli', 'cli-server'], tr
 function jread(string $f, $def) { $s = @file_get_contents(DATA_DIR . '/' . $f); if ($s === false) return $def; $j = json_decode($s, true); return $j === null ? $def : $j; }
 function jwrite(string $f, $v): bool { $t = DATA_DIR . '/' . $f . '.tmp' . bin2hex(random_bytes(3)); if (file_put_contents($t, json_encode($v, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)) === false) return false; return rename($t, DATA_DIR . '/' . $f); }
 function jline(array $r): string { return json_encode($r, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n"; }
+/** who ran it and Matthew's words (12 Dec 2026, access review): a row written through php desk.php as carries via ("J.A.R.V.I.S."), and
+    one sent on Matthew's go (--go) carries go, his words for that send; nothing for a person's own press */
+function deskGoMark(): array { return (defined('DESK_VIA') ? ['via' => DESK_VIA] : []) + (defined('DESK_VIA') && defined('DESK_GO') ? ['go' => DESK_GO] : []); }
 function logAdd(array $row, string $f = 'events.log'): bool { return (bool) file_put_contents(DATA_DIR . '/' . $f, jline($row), FILE_APPEND | LOCK_EX); }
 function logRows(string $f = 'events.log'): array { $out = []; $fh = @fopen(DATA_DIR . '/' . $f, 'r'); if (!$fh) return $out; while (($l = fgets($fh)) !== false) { $r = json_decode($l, true); if (is_array($r)) $out[] = $r; } fclose($fh); return $out; }
 function clean($v, int $max): string { $t = trim(preg_replace('/[\x00-\x1F\x7F]+/u', ' ', (string) $v) ?? ''); return mb_substr($t, 0, $max); }
@@ -321,7 +324,7 @@ function apply(array &$M, string $w, array $r): void {
            is written only once it went. */
         case 'dmail': {
             if (!$has) return; $ref = (string) ($r['ref'] ?? ''); if ($ref === '') return;
-            $x = []; foreach (['to', 'name', 'subject', 'text', 'sig', 'replyto', 'tpl', 'fu', 'fuWhat', 'book', 're', 'for', 'otpl', 'oh', 'cc', 'tx', 'quote', 'fwd', 'fatt', 'files'] as $f) if (isset($r[$f])) $x[$f] = $r[$f];
+            $x = []; foreach (['to', 'name', 'subject', 'text', 'sig', 'replyto', 'tpl', 'fu', 'fuWhat', 'book', 're', 'for', 'otpl', 'oh', 'cc', 'tx', 'quote', 'fwd', 'fatt', 'files', 'via', 'go'] as $f) if (isset($r[$f])) $x[$f] = $r[$f];
             $M['recs'][$id]['dmails'][$ref] = $x + ['ref' => $ref, 'by' => $by, 'at' => $at, 'state' => 'sending', 'tries' => 0, 'why' => ''];
             $dirty($id); return;
         }
@@ -493,7 +496,7 @@ function rebuild(string $w): int { return withLock(function () use ($w) { metaSe
 /* write rows to a world's log in one append, then read them in (call inside withLock) */
 function commit(string $w, array $rows): void {
     if (!$rows) return;
-    $s = ''; foreach ($rows as $r) $s .= jline($r + ['v' => 2] + (defined('DESK_VIA') ? ['via' => DESK_VIA] : []));   /* via: J.A.R.V.I.S. did it for that person (desk.php as, 2026-11-21) */
+    $s = ''; foreach ($rows as $r) $s .= jline($r + ['v' => 2] + deskGoMark());   /* 12 Dec 2026: and go, Matthew's words for a send (deskGoMark) */   /* via: J.A.R.V.I.S. did it for that person (desk.php as, 2026-11-21) */
     if (file_put_contents(DATA_DIR . '/' . W($w)['log'], $s, FILE_APPEND | LOCK_EX) === false) throw new RuntimeException('The log could not be written.');
     sync($w, true);
 }

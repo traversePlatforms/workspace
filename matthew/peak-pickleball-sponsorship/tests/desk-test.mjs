@@ -1202,6 +1202,25 @@ try {
         && /Friday is fine\.[\s\S]*Test Seller[\s\S]*Their email, quoted/.test(RP.body.content) && find('sponsor', EO.id).touches.some((x) => x.dm === rr.ref && /^Replied “RE: Sponsoring” to jo@inboxtest\.com from the desk, answering their email/.test(x.note) && x.by === 'Test Seller'), 'Reply from the Inbox: Microsoft’s own reply on her message in Peak Partnerships, signed by the seller, logged on the card');
       IB = await c2('inbox&f=wait'); const iKI2 = IB.items.find((x) => x.iid === KI);
       ok(iKI2.replies.length === 1 && iKI2.replies[0].ok && iKI2.replies[0].by === 'Test Seller' && iKI2.claim && iKI2.claim.by === 'Test Seller', 'the Inbox shows who replied, and the one who replied has it claimed; replied, it is under Waiting on them');
+      /* 12 Dec 2026 (access review): an Inbox reply as a seller through J.A.R.V.I.S. (php desk.php as "<seller>" inboxreply) goes only with
+         --matthew-said-go and Matthew's words for that send (--go); the reply's rows record who ran it (via) and his words (go), and the card's
+         Activity shows them */
+      {
+        const asS = (args, body) => new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Test Seller', 'inboxreply', ...args], { env }, (e, so) => { let j = null; try { j = JSON.parse(so); } catch {} rs({ code: e ? e.code : 0, out: so, j }); }); p.stdin.end(JSON.stringify(body)); });
+        const RB = { iid: KI, subject: 'RE: Sponsoring', text: 'Sent for her on Matthew’s word.' }; let g0 = GM.calls;
+        let z = await asS([], RB); ok(z.code === 3 && /^REFUSED: /.test(z.out) && GM.calls === g0, 'as a seller, inboxreply without --matthew-said-go: refused, nothing sent');
+        z = await asS(['--matthew-said-go'], RB); ok(z.code === 3 && GM.calls === g0, 'with --matthew-said-go but no words: refused');
+        z = await asS(['--matthew-said-go', '--go', 'ok'], RB); ok(z.code === 3 && GM.calls === g0, 'with words too short (under 3 letters): refused');
+        z = await asS(['--go', 'yes send it as her'], RB); ok(z.code === 3 && GM.calls === g0, 'with his words but no --matthew-said-go: refused');
+        z = await asS(['--matthew-said-go', '--go', 'yes send it as her'], RB);
+        const row = lines('inbox.log').map((l) => JSON.parse(l)).filter((r) => r.t === 'reply' && r.ref === (z.j && z.j.ref)).pop() || {};
+        D = await b('data'); const dmg = (find('sponsor', EO.id).dmails || []).find((d) => d.ref === (z.j && z.j.ref)) || {};
+        ok(z.code === 0 && z.j.ok && z.j.state === 'sent' && GM.calls === g0 + 1, 'with --matthew-said-go and his words: sent', z.out.slice(0, 300));
+        ok(row.by === 'Test Seller' && row.via === 'J.A.R.V.I.S.' && row.go === 'Matthew: yes send it as her', 'the Inbox log row records who ran it (via) and his words (go)', JSON.stringify(row));
+        ok(dmg.via === 'J.A.R.V.I.S.' && dmg.go === 'Matthew: yes send it as her' && dmg.by === 'Test Seller', 'the card\'s desk email carries via and go for its Activity', JSON.stringify(dmg).slice(0, 300));
+        const lastRow = lines('inbox.log').map((l) => JSON.parse(l)).filter((r) => r.t === 'reply').slice(-2, -1)[0] || {};
+        ok(!('via' in lastRow) && !('go' in lastRow), 'a person\'s own reply (from the page) carries neither');
+      }
       /* Reply on an email on no card: same thread, on the Inbox only; {book} needs a card */
       ok(/needs a company/.test((await c2('inboxreply', { iid: ST, subject: 'RE: x', text: 'Thanks for writing back about sponsoring Peak. Pick a time that suits you: {book}' })).error || ''), 'a booking link needs a company first');
       const tc0 = JSON.stringify(D.sponsor.recs.map((r) => r.touches.length));
@@ -4799,7 +4818,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-12.1' && old !== pg, 'the build stamp is 2026-12-12.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-12.2' && old !== pg, 'the build stamp is 2026-12-12.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

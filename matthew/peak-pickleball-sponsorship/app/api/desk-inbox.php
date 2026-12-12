@@ -449,7 +449,7 @@ function inAll(): array {
     }
     return $A;
 }
-function inRow(array $row): void { if (!logAdd($row + ['at' => time()], IN_LOG)) throw new RuntimeException('The Inbox log could not be written.'); }
+function inRow(array $row): void { if (!logAdd($row + ['at' => time()] + deskGoMark(), IN_LOG)) throw new RuntimeException('The Inbox log could not be written.'); }
 /* ---- the four lists (2026-11-23, Matthew): To answer | Waiting on them | Done | Other. Worked out when the list is read, from the rows; no
    job runs. The thread an email is in: the same sender and the same subject without "Re:" / "Fw:" (the Peak email sender keeps no thread
    id for an incoming email, and a reply from the desk goes in the same thread, so their answer comes back as "RE: <subject>").
@@ -1235,7 +1235,7 @@ function inCompose(array $b, string $me, string $role = 'seller'): array {
         'w' => '', 'org' => '', 'company' => '', 'by' => $me] + ($ccOk ? ['cc' => $ccOk] : []) + ($fz['files'] ? ['files' => $fz['files']] : []));
     $ok = !empty($x['ok']); $sentCc = $ok ? (array) ($x['cc'] ?? []) : [];
     foreach ((array) ($x['ccOff'] ?? []) as $y) $ccOff[] = ['email' => (string) ($y['address'] ?? ''), 'why' => (string) ($y['why'] ?? '')];
-    if (!logAdd($row + ['ok' => $ok, 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send')] + ($sentCc ? ['cc' => implode(', ', $sentCc)] : []) + ($ccOff ? ['ccOff' => implode(', ', array_column($ccOff, 'email'))] : []) + ['at' => time()], IN_COMPOSE_LOG))
+    if (!logAdd($row + ['ok' => $ok, 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send')] + ($sentCc ? ['cc' => implode(', ', $sentCc)] : []) + ($ccOff ? ['ccOff' => implode(', ', array_column($ccOff, 'email'))] : []) + ['at' => time()] + deskGoMark(), IN_COMPOSE_LOG))
         error_log('peak desk compose: compose.log could not be written');
     if ($F) inRow(['t' => 'fwd', 'iid' => $fiid, 'ref' => $ref, 'ok' => $ok, 'to' => $d['to'], 'by' => $me]);
     return ['ok' => true, 'ref' => $ref, 'card' => null, 'state' => $ok ? (!empty($x['dup']) ? 'dup' : 'sent') : 'failed', 'why' => $ok ? '' : (string) ($x['why'] ?? 'it did not send'), 'to' => $d['to'], 'cc' => $sentCc, 'ccOff' => $ccOff, 'files' => $fz['names'], 'notAtt' => $notAtt()];
@@ -1248,7 +1248,8 @@ function inComposed(string $me, string $role): array {
         if (!empty($r['priv']) && !inIsTeam($me)) continue;
         if ($role === 'expo' && (string) ($r['by'] ?? '') !== $me) continue;
         $o[] = ['ref' => (string) $r['ref'], 'to' => (string) $r['to'], 'name' => (string) ($r['name'] ?? ''), 'subject' => (string) $r['subject'], 'text' => (string) ($r['text'] ?? ''), 'quote' => (string) ($r['quote'] ?? ''),
-            'fwd' => (string) ($r['fwd'] ?? ''), 'files' => (string) ($r['files'] ?? ''), 'by' => (string) $r['by'], 'at' => (int) $r['at'], 'ok' => !empty($r['ok']), 'why' => (string) ($r['why'] ?? ''), 'cc' => (string) ($r['cc'] ?? '')];
+            'fwd' => (string) ($r['fwd'] ?? ''), 'files' => (string) ($r['files'] ?? ''), 'by' => (string) $r['by'], 'at' => (int) $r['at'], 'ok' => !empty($r['ok']), 'why' => (string) ($r['why'] ?? ''), 'cc' => (string) ($r['cc'] ?? '')]
+            + (isset($r['via']) ? ['via' => (string) $r['via'], 'go' => (string) ($r['go'] ?? '')] : []);   /* 12 Dec 2026: sent by J.A.R.V.I.S., on Matthew's words */
     }
     usort($o, fn($a, $b) => $b['at'] <=> $a['at']);
     return array_slice($o, 0, 150);
