@@ -91,6 +91,11 @@ const caller = await own.post('personsave', { loc: L1, name: 'Test Caller', emai
 const intv = await own.post('personsave', { loc: L1, name: 'Test Interviewer', email: 'interviewer@example.com', roles: ['interviewer'] });
 const adm2 = await own.post('personsave', { loc: L2, name: 'Test Admin Two', email: 'admin2@example.com', roles: ['admin'] });
 ok(/^\d{8}$/.test(caller.code || '') && /^\d{8}$/.test(intv.code || '') && /^\d{8}$/.test(adm2.code || ''), 'new people get an 8-digit code once');
+/* 12 Dec 2026 (access review): an admin may not add someone named as Matthew, a "Claude..." or J.A.R.V.I.S., or a second person with a team member's name */
+{ const a2c = client(); await a2c.post('signin', { email: 'admin2@example.com', code: adm2.code }); const bad = [];
+  for (const n of ['Matthew Sharpe', '  matthew   SHARPE ', 'Claude', 'Claude Check', 'claude bot', 'J.A.R.V.I.S.', 'Jarvis', 'Test Admin Two', 'test  admin two']) { const r = await a2c.post('personsave', { loc: L2, name: n, email: 'x' + bad.length + Math.random().toString(36).slice(2, 7) + '@example.com', roles: ['caller'] }); if (r.status !== 400 || r.code) bad.push(n); }
+  ok(!bad.length, 'personsave refuses Matthew\'s name, Claude..., J.A.R.V.I.S. and a duplicate name on the location, case and spaces ignored (' + bad.join('|') + ')');
+}
 const cl = client(), iv = client(), a2 = client();
 ok((await cl.post('signin', { email: 'caller@example.com', code: caller.code })).ok, 'caller signs in');
 ok((await iv.post('signin', { email: 'interviewer@example.com', code: intv.code })).ok, 'interviewer signs in');
@@ -155,6 +160,10 @@ await own.post('locsave', { loc: L1, settings: { dup: { phone: true, email: true
 
 section('apply page');
 const ap = (q = '') => new URL('apply/' + q, BASE);
+/* 12 Dec 2026 (access review): the apply page is closed until an admin opens it (SPEC: not live until Matthew's go) */
+{ const c0 = await (await fetch(ap('?l=surge-englewood'))).text(); ok(/not taking applications here right now/.test(c0) && !/<form/i.test(c0), 'a new location\'s apply page is closed by default');
+  ok((await own.get('loc', { loc: L1 })).loc.settings.apply.open === false, 'and its setting says closed');
+  ok((await own.post('locsave', { loc: L1, settings: { apply: { open: true } } })).ok, 'the owner opens it (for the tests below)'); }
 const g1 = await fetch(ap('?l=surge-englewood')); const gh = await g1.text();
 ok(g1.status === 200 && /Apply to Surge – Englewood/.test(gh) && /noindex/.test(gh) && !/criminal|felony|convicted/i.test(gh), 'the apply page loads; no criminal-history question');
 ok((await fetch(ap('?l=nowhere'))).status === 404, 'an unknown location is 404');
@@ -1313,6 +1322,7 @@ section('demo mode (the Demo switch, a separate made-up store)');
   { const ph = allApps.find((a) => a.phone && a.loc_id === DL1 && !['removed'].includes(a.status)).phone; const r = await dA.post('missedcall', { loc: DL1, number: ph }); ok(r.on === true && r.found === true && r.queued === 1, 'demo: the missed-call stub (on in demo Englewood) writes a held text', JSON.stringify(r)); }
   { const r = await fetch(new URL('apply/?l=surge-englewood', BASE), { headers: { cookie: dA.cookie } }); const t = await r.text(); ok(/Demo: made-up data/.test(t), 'the apply page preview in demo carries the band');
     later.push(async () => { const r2 = await fetch(new URL('apply/?l=surge-englewood', BASE)); ok(!/Demo: made-up data/.test(await r2.text()), 'the apply page without a demo session is the real one'); });
+    await dA.post('locsave', { loc: DL1, settings: { apply: { open: true } } });   /* closed by default since 12 Dec 2026, in demo too */
     const fd = new FormData(); for (const [k, v] of Object.entries({ name: 'Demo Apply Person', phone: '303-555-0187', email: '', job: 'Sales representative', heard: 'Indeed', consent: '1' })) fd.append(k, v);
     await fetch(new URL('apply/?l=surge-englewood', BASE), { method: 'POST', body: fd, headers: { cookie: dA.cookie } });
     ok((await dA.get('list', { loc: DL1, q: 'Demo Apply Person' })).rows.length === 1, 'an application from the demo preview lands in demo'); }

@@ -658,6 +658,12 @@ function handle(string $action, bool $isPost, array $b): array {
             else {
                 $email = normEmail((string) ($b['email'] ?? '')); $name = oneLine($b['name'] ?? '', 80); if ($email === '' || $name === '') fail('A name and an email.');
                 $p = one('SELECT * FROM people WHERE email = ?', [$email]);
+                /* 12 Dec 2026 (the week's access review): a new person may not carry Matthew's name, a "Claude..." or "J.A.R.V.I.S." name (the
+                   chat watcher reads names), or the name of someone already on this location's team (spaces and case ignored) */
+                if (!$p) { $nk = fn(string $s): string => mb_strtolower((string) preg_replace('/\s+/u', ' ', trim($s)));
+                    $k = $nk($name); $kd = (string) preg_replace('/[^a-z]/', '', $k);
+                    if ($k === 'matthew sharpe' || str_starts_with($kd, 'claude') || str_starts_with($kd, 'jarvis')) fail('That name is kept for the owner and J.A.R.V.I.S.. Use the person\'s own name.');
+                    foreach (all('SELECT DISTINCT p.name FROM people p JOIN roles r ON r.person_id = p.id WHERE r.loc_id = ?', [$lid]) as $x) if ($nk((string) $x['name']) === $k) fail('Someone on this location\'s team already has that name.'); }
                 /* in demo a new person has no code (sign-in is always the real one) */
                 if (!$p) { $code = isDemo() ? null : newCode(); q('INSERT INTO people (name, email, code_hash, at) VALUES (?,?,?,?)', [$name, $email, $code === null ? '' : password_hash($code, PASSWORD_DEFAULT), $now]); $p = one('SELECT * FROM people WHERE id = ?', [(int) db()->lastInsertId()]); }
             }

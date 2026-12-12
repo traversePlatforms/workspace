@@ -227,7 +227,7 @@ function locDefaults(): array {
         'dup' => ['days' => 90, 'phone' => true, 'email' => true, 'namejob' => true],
         'reminders' => ['dayBefore' => '18:00', 'hoursBefore' => 2],
         'apply' => [
-            'open' => true,
+            'open' => false,   /* 12 Dec 2026 (access review): closed until Matthew says go (SPEC: not live until his go); an admin opens it per location */
             'title' => 'Apply to {location}',
             'intro' => 'Fill this in and someone from the office will reach out.',
             'consent' => 'By sending this, you agree that {location} may call, text or email you about your application. Message and data rates may apply. Reply STOP to any text to opt out.',
