@@ -188,7 +188,10 @@
     var w = q('div', 'jvchat jvw'); HC.el = w; w.setAttribute('role', 'dialog'); w.setAttribute('aria-label', NAME); theme(w);
     var hd = q('div', 'jvhd'); hd.appendChild(q('div', 'jvttl', NAME));
     var nw = q('button', 'jvbtn', 'Clear'), er = q('button', 'jvbtn', 'Earlier'), cx = q('button', 'jvbtn jvx', '✕'); [nw, er, cx].forEach(function (x) { x.type = 'button'; }); cx.setAttribute('aria-label', 'Close');
-    nw.title = 'Close this conversation; start fresh'; hd.appendChild(nw); hd.appendChild(er); hd.appendChild(cx); w.appendChild(hd);
+    /* 12 Dec 2026 (Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): ? opens the chat's own guide */
+    var hp = q('button', 'jvbtn jvx', '?'); hp.type = 'button'; hp.setAttribute('aria-label', 'How to use the chat'); hp.title = 'How to use the chat';
+    hp.addEventListener('click', function () { window.open('/jv-help-5e1c2a/jarvis-chat-how-to.pdf', '_blank', 'noopener'); });
+    nw.title = 'Close this conversation; start fresh'; hd.appendChild(hp); hd.appendChild(nw); hd.appendChild(er); hd.appendChild(cx); w.appendChild(hd);
     var body = q('div', 'jvbody'); w.appendChild(body);
     var bar = q('div', 'jvbar'), ta = q('textarea'), sb = q('button', 'jvsend'); ta.rows = 1; ta.maxLength = 2000; ta.placeholder = 'Message ' + NAME + '…'; ta.setAttribute('aria-label', 'Message ' + NAME); sb.type = 'button'; sb.setAttribute('aria-label', 'Send');
     sb.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z"/></svg>';
