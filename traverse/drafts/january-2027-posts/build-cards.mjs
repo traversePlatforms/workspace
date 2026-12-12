@@ -48,10 +48,12 @@ const wide = (k, l, f, top) => page(head(k, l) + `<div class="stage wide"><div c
 const list = (k, l, items, foot) => page(head(k, l) + `<div class="list">${items.map((t) => `<div class="li"><span class="dot"></span>${t}</div>`).join('')}</div>` + (foot ? `<div class="foot">${foot}</div>` : ''));
 
 const CARDS = [
-  ['01-traverse-intro.png', desk('Territory sales platform', 'Stop guessing.<br>Work the real territory.', 'desk-map-card.png')],
+  /* 12 Dec rework (Matthew: rotate across everything he offers): 01 is now the list of what Traverse builds; the old map card is kept as 01-traverse-intro-map.png */
+  ['01-traverse-intro-map.png', desk('Territory sales platform', 'Stop guessing.<br>Work the real territory.', 'desk-map-card.png')],
+  ['01-traverse-intro.png', list('What we build', 'The sales side of a small business.', ['The field sales app, by trade', 'Websites and landing pages', 'Email that lands in inboxes', 'CRMs and hiring desks', 'Lead lists and outreach'])],
   ['02-roofing-best-doors.png', phone('TraverseRoofing', 'Best doors first.<br>Each one says why.', 'phone-roof-list.png', 640)],
   ['03-lawn-size.png', phone('Lawn &amp; Landscape', 'The lawn’s size,<br>before you knock.', 'phone-lawn.png', 600)],
-  ['04-websites.png', list('Websites', 'Websites, email and Google setup for small businesses.', ['Landing pages', 'Small business websites', 'Email that lands in inboxes', 'Google Business Profile'])],
+  ['04-websites.png', list('Websites', 'Your main site, written and set up for you.', ['Home, services and contact', 'Your domain connected', 'Google linked', 'Basic SEO'])],
   ['05-quote-at-the-door.png', phone('At the door', 'Quote from the house’s own size, at your prices.', 'phone-quote.png', 600)],
   ['06-sign-and-deposit.png', two('At the door', 'They sign on their phone.<br>The deposit goes on the job.', 'phone-sign.png', 'phone-deposit.png')],
   ['07-google-profile.png', list('Google Business Profile', 'Your Google profile, set up right.', ['Services and service area', 'Hours and photos', 'A review link for your customers'])],
@@ -61,7 +63,11 @@ const CARDS = [
   ['11-hiring-desk.png', wide('Hiring desk', 'Every applicant, from the first call to the first day.', 'desk-hiring.png')],
   ['12-end-of-day.png', wide('End of day', 'A picture of the day,<br>by email, every night.', 'desk-eod.png')],
   ['13-one-pipeline.png', desk('The office', 'Every lead<br>in one pipeline.', 'desk-pipeline.png')],
-  ['14-relaunch.png', list('New site', 'The new Traverse site is up.', ['The field app, by trade', 'Websites and email', 'Google setup', 'Built for small crews'])],
+  ['14-relaunch.png', list('New site', 'The new Traverse site is up.', ['The field sales app, by trade', 'Websites, email and Google setup', 'CRMs and hiring desks', 'Lead lists and outreach'])],
+  ['15-landing-page.png', list('Landing page', 'One page for one offer.', ['Built for phones first', 'Made from the words you send', 'One offer or campaign'])],
+  ['16-email-setup.png', list('Email setup', 'Email that lands in inboxes.', ['SPF', 'DKIM', 'DMARC', 'A test send and a pass report'])],
+  ['17-crm.png', wide('CRM building', 'A CRM built around how you sell.', 'crm-board.png')],
+  ['18-lead-lists.png', list('Lead generation', 'The businesses you sell to, and a way to reach them.', ['Picked by trade and town', 'A checked email for each', 'Outreach sent from your own address', 'Replies and bookings logged'])],
 ];
 const only = process.argv[2];
 const TMP = join(HERE, '.render'); mkdirSync(TMP, { recursive: true });

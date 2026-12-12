@@ -1,114 +1,182 @@
 [
   {
     "key": "trav-2027-01-01-intro",
-    "brand": "traverse", "type": "single", "date": "2027-01-01", "time": "10:00", "targets": ["fb", "ig"],
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-01",
+    "time": "10:00",
+    "targets": [
+      "fb"
+    ],
     "image": "out/01-traverse-intro.png",
-    "fb_caption": "Traverse is a territory sales app for field-service companies. Every property in your area comes with the facts that matter to your trade, and the best ones come up first. Reps work them on their phones, and the office sees every lead, quote and job in one place.\n\nWe also build websites and set up business email and Google profiles for small businesses.\n\nSend us a message if you want to see it on your own area.",
-    "ig_caption": "Traverse is a territory sales app for field-service companies. Every property in your area comes with the facts that matter to your trade, and the best ones come up first. Reps work them on their phones, and the office sees every lead, quote and job in one place.\n\nWe also build websites and set up business email and Google profiles for small businesses.\n\nSend us a DM if you want to see it on your own area.\n\n#fieldsales #doortodoorsales #roofing #lawncare",
-    "note": "January push, post 1 of 13. No link (site paused). After the relaunch: add traverseplatforms.com added to the Facebook caption (the calendar has no first-comment option for Facebook). Draft file: traverse/drafts/january-2027-posts-draft.md"
+    "fb_caption": "Traverse builds the sales side of a small business.\n\nThe field sales app, TraverseRoofing and Traverse Lawn & Landscape, puts the best doors in your area first and keeps every lead, quote and job in one place. We also build websites and landing pages, set up business email so it lands in inboxes, set up Google Business Profiles, build CRMs and hiring desks around how you work, and put together lead lists with the outreach to go with them.\n\nSend us a message, or call (303) 596-9515.",
+    "note": "Post 1 of 13, 1 Jan: everything Traverse offers (reworked 12 Dec so January rotates across every offer). Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
   },
   {
     "key": "trav-2027-01-05-roofing",
-    "brand": "traverse", "type": "single", "date": "2027-01-05", "time": "15:00", "targets": ["fb", "ig"],
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-05",
+    "time": "15:00",
+    "targets": [
+      "fb"
+    ],
     "image": "out/02-roofing-best-doors.png",
     "fb_caption": "TraverseRoofing puts the doors worth knocking at the top of the list, and each one says why: the hail size and date, the wind, the year it was built, the roof's size in squares, and whether it has been re-roofed since.\n\nSend us a message to see it on your own area.",
-    "ig_caption": "TraverseRoofing puts the doors worth knocking at the top of the list, and each one says why: the hail size and date, the wind, the year it was built, the roof's size in squares, and whether it has been re-roofed since.\n\nSend us a DM to see it on your own area.\n\n#roofing #roofingcontractor #roofingsales #doortodoorsales",
-    "note": "Post 2 of 13. Roofing edition. If it goes out after the relaunch: add the roofing edition page link added to the Facebook caption (the calendar has no first-comment option for Facebook)."
-  },
-  {
-    "key": "trav-2027-01-07-lawn",
-    "brand": "traverse", "type": "single", "date": "2027-01-07", "time": "15:00", "targets": ["fb", "ig"],
-    "image": "out/03-lawn-size.png",
-    "fb_caption": "Traverse Lawn & Landscape shows each lawn's size in square feet, shaded on the photo inside the property line. The card also flags trees close to the house.\n\nSend us a message to see it on your own area.",
-    "ig_caption": "Traverse Lawn & Landscape shows each lawn's size in square feet, shaded on the photo inside the property line. The card also flags trees close to the house.\n\nSend us a DM to see it on your own area.\n\n#lawncare #lawncarebusiness #landscaping #fieldsales",
-    "note": "Post 3 of 13. Lawn & Landscape edition. If it goes out after the relaunch: add the lawn edition page link added to the Facebook caption (the calendar has no first-comment option for Facebook)."
+    "note": "Post 2 of 13: field sales app, TraverseRoofing. Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
   },
   {
     "key": "trav-2027-01-09-websites",
-    "brand": "traverse", "type": "single", "date": "2027-01-09", "time": "14:00", "targets": ["fb", "ig"],
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-07",
+    "time": "15:00",
+    "targets": [
+      "fb"
+    ],
     "image": "out/04-websites.png",
-    "fb_caption": "We build websites for small businesses: a landing page for one offer, or your main site with the words written for you, your domain connected and Google linked.\n\nWe also set up business email so it lands in inboxes, and your Google Business Profile.\n\nYou get a fixed price before any work starts. Send us a message with what you need.",
-    "ig_caption": "We build websites for small businesses: a landing page for one offer, or your main site with the words written for you, your domain connected and Google linked.\n\nWe also set up business email so it lands in inboxes, and your Google Business Profile.\n\nYou get a fixed price before any work starts. Send us a DM with what you need.\n\n#smallbusiness #websitedesign #smallbusinessmarketing",
-    "note": "Post 4 of 13. Services. NEEDS A LINK after the relaunch: the services page added to the Facebook caption (the calendar has no first-comment option for Facebook). No prices in the post (they may change with the relaunch)."
+    "fb_caption": "We build websites for small businesses: your main site with home, services and contact, the words written for you, your domain connected, Google linked and basic SEO set up.\n\nYou get a fixed price before any work starts, and you keep the files. Send us a message with what you need.",
+    "note": "Post 3 of 13: websites (moved from Sat 9 Jan; email and Google now have their own posts). After the relaunch: the services page link in the caption. Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
+  },
+  {
+    "key": "trav-2027-01-09-email",
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-09",
+    "time": "14:00",
+    "targets": [
+      "fb"
+    ],
+    "image": "out/16-email-setup.png",
+    "fb_caption": "Since February 2024, Gmail has asked every sender to set up SPF or DKIM on their domain, and bulk senders to set up all three: SPF, DKIM and DMARC. Yahoo asks the same.\n\nWe set all three up on your domain, then do a test send and give you the pass report. No passwords needed. It works with Google Workspace, Microsoft 365, Zoho and most email tools.\n\nSend us a message to get your email set up.",
+    "note": "Post 4 of 13: email setup (SPF, DKIM, DMARC). Gmail/Yahoo rules from Google's and Yahoo's own sender pages (fact-check log). Picture is a words-only card: a real screen of a pass report would be better if you want one. Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
+  },
+  {
+    "key": "trav-2027-01-07-lawn",
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-12",
+    "time": "15:00",
+    "targets": [
+      "fb"
+    ],
+    "image": "out/03-lawn-size.png",
+    "fb_caption": "Traverse Lawn & Landscape shows each lawn's size in square feet, shaded on the photo inside the property line. The card also flags trees close to the house.\n\nSend us a message to see it on your own area.",
+    "note": "Post 5 of 13: field sales app, Lawn & Landscape (moved from Thu 7 Jan). Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
+  },
+  {
+    "key": "trav-2027-01-14-crm",
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-14",
+    "time": "15:00",
+    "targets": [
+      "fb"
+    ],
+    "image": "out/17-crm.png",
+    "fb_caption": "We build CRMs around how your business sells: your stages, your leads, every call, email and text logged on the lead, and the day to follow up, on phone and desktop.\n\nOne we built runs sponsorship sales from the first call to a signed contract, with tours booked and payments tracked.\n\nSend us a message with how you sell today.",
+    "note": "Post 6 of 13: CRM building. Picture: the sponsor desk's board on INVENTED sample data (the same sample shots as the services page), cropped below the top bar so no client name shows; sample dates painted out. Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
+  },
+  {
+    "key": "trav-2027-01-16-leads",
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-16",
+    "time": "14:00",
+    "targets": [
+      "fb"
+    ],
+    "image": "out/18-lead-lists.png",
+    "fb_caption": "We build lead lists of the businesses you want to sell to, in the trades and towns you pick, with a checked email for each.\n\nThen we write the outreach with you and send it from your own address, spaced out through the day, with every reply, bounce and booking logged.\n\nSend us a message with who you want to reach.",
+    "note": "Post 7 of 13: lead generation. Words-only card: no real prospect screen can be shown (real company names). Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
   },
   {
     "key": "trav-2027-01-12-quote",
-    "brand": "traverse", "type": "single", "date": "2027-01-12", "time": "15:00", "targets": ["fb", "ig"],
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-19",
+    "time": "15:00",
+    "targets": [
+      "fb"
+    ],
     "image": "out/05-quote-at-the-door.png",
     "fb_caption": "At the door, build the quote from the house's own size at your own prices. Good, Better and Best side by side, with add-ons ticked or left off. Text or email it from your phone, or save it for the office.",
-    "ig_caption": "At the door, build the quote from the house's own size at your own prices. Good, Better and Best side by side, with add-ons ticked or left off. Text or email it from your phone, or save it for the office.\n\n#roofing #roofingsales #fieldsales #doortodoorsales",
-    "note": "Post 5 of 13. Field app, quoting. After the relaunch: demo booking link added to the Facebook caption (the calendar has no first-comment option for Facebook)."
-  },
-  {
-    "key": "trav-2027-01-14-sign-deposit",
-    "brand": "traverse", "type": "single", "date": "2027-01-14", "time": "15:00", "targets": ["fb", "ig"],
-    "image": "out/06-sign-and-deposit.png",
-    "fb_caption": "When they say yes, the homeowner reads the agreement and signs on their phone. Mark the deposit taken by card, cash, check or the app they pay with, and send the form. Or leave it for the office to finish.",
-    "ig_caption": "When they say yes, the homeowner reads the agreement and signs on their phone. Mark the deposit taken by card, cash, check or the app they pay with, and send the form. Or leave it for the office to finish.\n\n#fieldsales #doortodoorsales #roofing #lawncare",
-    "note": "Post 6 of 13. Field app, signing and deposit. After the relaunch: demo booking link added to the Facebook caption (the calendar has no first-comment option for Facebook)."
-  },
-  {
-    "key": "trav-2027-01-16-google-profile",
-    "brand": "traverse", "type": "single", "date": "2027-01-16", "time": "14:00", "targets": ["fb", "ig"],
-    "image": "out/07-google-profile.png",
-    "fb_caption": "We set up your Google Business Profile, or clean up the one you have: your services, service area, hours, photos and a review link to send customers.\n\nSend us a message to get started.",
-    "ig_caption": "We set up your Google Business Profile, or clean up the one you have: your services, service area, hours, photos and a review link to send customers.\n\nSend us a DM to get started.\n\n#googlebusinessprofile #smallbusiness #localbusiness",
-    "note": "Post 7 of 13. Services. NEEDS A LINK after the relaunch: the services page added to the Facebook caption (the calendar has no first-comment option for Facebook)."
-  },
-  {
-    "key": "trav-2027-01-19-plan",
-    "brand": "traverse", "type": "single", "date": "2027-01-19", "time": "15:00", "targets": ["fb", "ig"],
-    "image": "out/08-plan-to-phone.png",
-    "fb_caption": "In the office, tick the streets you want worked and assign them to a rep. The houses are on the rep's phone, tagged for them, before they leave the lot.",
-    "ig_caption": "In the office, tick the streets you want worked and assign them to a rep. The houses are on the rep's phone, tagged for them, before they leave the lot.\n\n#fieldsales #doortodoorsales #salesteam #roofing",
-    "note": "Post 8 of 13. Field app, planning. After the relaunch: demo booking link added to the Facebook caption (the calendar has no first-comment option for Facebook)."
-  },
-  {
-    "key": "trav-2027-01-21-aftercare",
-    "brand": "traverse", "type": "single", "date": "2027-01-21", "time": "15:00", "targets": ["fb", "ig"],
-    "image": "out/09-aftercare-email.png",
-    "fb_caption": "Mark a job done and your aftercare email goes to the customer at the time you set, with a line asking for a Google review if you want one. Write the words once for each service.",
-    "ig_caption": "Mark a job done and your aftercare email goes to the customer at the time you set, with a line asking for a Google review if you want one. Write the words once for each service.\n\n#smallbusiness #fieldservice #customerservice #lawncare",
-    "note": "Post 9 of 13. Field app, customer emails (aftercare). After the relaunch: link added to the Facebook caption (the calendar has no first-comment option for Facebook)."
-  },
-  {
-    "key": "trav-2027-01-23-post-calendar",
-    "brand": "traverse", "type": "single", "date": "2027-01-23", "time": "14:00", "targets": ["fb", "ig"],
-    "image": "out/10-post-calendar.png",
-    "fb_caption": "Our post calendar holds your Facebook and Instagram posts as drafts. Each one goes out only after you tap Approve. Change a post and it needs approving again.",
-    "ig_caption": "Our post calendar holds your Facebook and Instagram posts as drafts. Each one goes out only after you tap Approve. Change a post and it needs approving again.\n\n#smallbusinessmarketing #socialmediamarketing #smallbusiness",
-    "note": "Post 10 of 13. New product: post calendar (public label and price still Matthew's call, RELAUNCH-2027-01.md 1). After the relaunch: a link in the Facebook caption if it has a page."
+    "note": "Post 8 of 13: field sales app, quote at the door (moved from Tue 12 Jan). Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
   },
   {
     "key": "trav-2027-01-26-hiring-desk",
-    "brand": "traverse", "type": "single", "date": "2027-01-26", "time": "15:00", "targets": ["fb", "ig"],
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-21",
+    "time": "15:00",
+    "targets": [
+      "fb"
+    ],
     "image": "out/11-hiring-desk.png",
-    "fb_caption": "Our hiring desk keeps every applicant in one place: a queue to process, a call list with follow-ups, interview rounds with set seats, and reports by job board. Applicants pick their own interview time from a booking link.",
-    "ig_caption": "Our hiring desk keeps every applicant in one place: a queue to process, a call list with follow-ups, interview rounds with set seats, and reports by job board. Applicants pick their own interview time from a booking link.\n\n#hiring #recruiting #smallbusiness",
-    "note": "Post 11 of 13. New product: hiring desk (public or not is still Matthew's call, RELAUNCH-2027-01.md 1). After the relaunch: a link in the Facebook caption if it has a page."
+    "fb_caption": "We build hiring desks: applicant tracking for companies that hire often. Every applicant in one place, a queue to process, a call list with follow-ups, interview rounds with set seats, and reports by job board. Applicants pick their own interview time from a booking link.\n\nSend us a message if you're hiring.",
+    "note": "Post 9 of 13: hiring desk (moved from Tue 26 Jan; caption now says plainly that we build it for you). Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
   },
   {
-    "key": "trav-2027-01-28-end-of-day",
-    "brand": "traverse", "type": "single", "date": "2027-01-28", "time": "15:00", "targets": ["fb", "ig"],
-    "image": "out/12-end-of-day.png",
-    "fb_caption": "Every night the app emails a picture of the day: money in, jobs booked, jobs done and estimates sent, with the week and the month below.",
-    "ig_caption": "Every night the app emails a picture of the day: money in, jobs booked, jobs done and estimates sent, with the week and the month below.\n\n#smallbusiness #fieldservice #roofing #lawncare",
-    "note": "Post 12 of 13. Field app, end-of-day email. After the relaunch: demo booking link added to the Facebook caption (the calendar has no first-comment option for Facebook)."
+    "key": "trav-2027-01-16-google-profile",
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-23",
+    "time": "14:00",
+    "targets": [
+      "fb"
+    ],
+    "image": "out/07-google-profile.png",
+    "fb_caption": "We set up your Google Business Profile, or clean up the one you have: your services, service area, hours, photos and a review link to send customers.\n\nSend us a message to get started.",
+    "note": "Post 10 of 13: Google Business Profile (moved from Sat 16 Jan). After the relaunch: services page link. Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
   },
   {
-    "key": "trav-2027-01-30-pipeline",
-    "brand": "traverse", "type": "single", "date": "2027-01-30", "time": "14:00", "targets": ["fb", "ig"],
-    "image": "out/13-one-pipeline.png",
-    "fb_caption": "Every lead goes into one pipeline, whether it came from the door, a phone call, your website or a Facebook lead ad. Log each call, set the day to call back, and see which ones turn into jobs.",
-    "ig_caption": "Every lead goes into one pipeline, whether it came from the door, a phone call, your website or a Facebook lead ad. Log each call, set the day to call back, and see which ones turn into jobs.\n\n#fieldsales #salespipeline #roofing #lawncare",
-    "note": "Post 13 of 13. Field app, pipeline. After the relaunch: demo booking link added to the Facebook caption (the calendar has no first-comment option for Facebook)."
+    "key": "trav-2027-01-19-plan",
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-26",
+    "time": "15:00",
+    "targets": [
+      "fb"
+    ],
+    "image": "out/08-plan-to-phone.png",
+    "fb_caption": "In the office, tick the streets you want worked and assign them to a rep. The houses are on the rep's phone, tagged for them, before they leave the lot.",
+    "note": "Post 11 of 13: field sales app, plan to phone (moved from Tue 19 Jan). Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
+  },
+  {
+    "key": "trav-2027-01-23-post-calendar",
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-28",
+    "time": "15:00",
+    "targets": [
+      "fb"
+    ],
+    "image": "out/10-post-calendar.png",
+    "fb_caption": "Our post calendar holds your Facebook and Instagram posts as drafts. Each one goes out only after you tap Approve. Change a post and it needs approving again.",
+    "note": "Post 12 of 13: post calendar (moved from Sat 23 Jan). Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
+  },
+  {
+    "key": "trav-2027-01-30-landing",
+    "brand": "traverse",
+    "type": "single",
+    "date": "2027-01-30",
+    "time": "14:00",
+    "targets": [
+      "fb"
+    ],
+    "image": "out/15-landing-page.png",
+    "fb_caption": "A landing page is one page for one offer: a seasonal deal, an ad campaign or a new service. We build it for phones first, from the words you send.\n\nSend us a message with the offer.",
+    "note": "Post 13 of 13: landing pages. Words-only card. Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
   },
   {
     "key": "trav-2027-01-relaunch",
-    "brand": "traverse", "type": "single", "targets": ["fb", "ig"],
+    "brand": "traverse",
+    "type": "single",
+    "targets": [
+      "fb"
+    ],
     "image": "out/14-relaunch.png",
-    "fb_caption": "Our new site is up. It covers the field app by trade, and the websites, email and Google setup we build for small businesses. [ADD: the other products going public, once decided.]\n\nLink added to the Facebook caption (the calendar has no first-comment option for Facebook).",
-    "ig_caption": "Our new site is up. It covers the field app by trade, and the websites, email and Google setup we build for small businesses. [ADD: the other products going public, once decided.]\n\nLink in bio.\n\n#smallbusiness #fieldsales #websitedesign",
-    "note": "RELAUNCH PLACEHOLDER: no date until Matthew picks the relaunch day. Before approving: fill the [ADD] line, set the date, put traverseplatforms.com to the Facebook caption where marked (this calendar has no first comment for Facebook) and to the Instagram bio. Picture lists only what was already public before the pause."
+    "fb_caption": "Our new site is up. It covers the field sales app by trade, websites and landing pages, business email and Google setup, the CRMs and hiring desks we build, and lead generation.\n\nHave a look: [ADD LINK: traverseplatforms.com, on relaunch day only]",
+    "note": "RELAUNCH PLACEHOLDER: no date until Matthew picks the relaunch day. Before approving: set the date, put the link where marked, and take out anything that did not go on the site. Draft file: traverse/drafts/january-2027-posts-draft.md. Facebook only. No link (site paused till the relaunch)."
   }
 ]

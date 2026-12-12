@@ -1,5 +1,168 @@
 # Traverse posts, January 2027 (draft)
 
+## 12 Dec 2026 afternoon rework: every offer gets its turn
+
+Matthew, 12 Dec 2026: "In the post calendar for traverse make sure it shifts between the field sales app, website, but also include the other stuff I offer like CRM building, Hiring tool building (what ever you wanna call it) lead generation, dkim email setups. Anything that I offer should have a post and be split between the posts." Also 12 Dec: Traverse posts are **Facebook only** (no Instagram). Later he may post as himself on his personal LinkedIn (not built, not now).
+
+- **Where:** the Traverse Posts app, https://traverseplatforms.com/posts-b7bd0e/ (client "Traverse"), loaded with the editor code. **All drafts, none approved, none scheduled to go out:** approving is Matthew's tap, and nothing can go out anyway until the Traverse Facebook Page is assigned to the Traverse client (the Meta token can't see a Traverse Page yet).
+- **Backup before the change:** ~/upload-backups/post-calendar-traverse-state-before-mix-20261212-122351.json (on the server).
+- **Slots:** Traverse has no posting days of its own in the app, so the morning's pattern stays: Fri 1 Jan 10:00 am, then Tue / Thu 3:00 pm and Sat 2:00 pm, Mountain, to Sat 30 Jan. 13 dated posts plus the undated relaunch placeholder.
+- **Links:** none. The site is paused until the January relaunch (day not set), so every post ends "Send us a message"; the 1 Jan post also gives Traverse's phone, (303) 596-9515.
+- **Facebook only:** the manifest now targets `fb` only and carries no Instagram words (the Instagram captions and hashtags below in the history section are no longer used).
+
+### What Traverse offers (only what he really offers; where each came from)
+
+| Offer | What it is | Source |
+|---|---|---|
+| **Field sales app** (TraverseRoofing, Traverse Lawn & Landscape; also Solar, Pest, Security editions) | Territory sales app: best doors first, quote, sign, deposit, office plan, pipeline | traverse/README.md; traverse/editions/build-editions.cjs; the demo copy's screens; TR-33 quote and agreement kit (memory tr33-quote-agreement-kit) |
+| **Websites** | Main site, up to 3/5/7 pages, words written, domain and hosting connected, Google linked, basic SEO | traverse/marketing-site/services-page/src/index.html (public /services/ since 6 Dec) |
+| **Landing pages** | One page for one offer or campaign, built from a template with the words you send, phones first | same services page |
+| **Email setup** | SPF, DKIM and DMARC on your domain, test send and pass report; no passwords; Google Workspace, Microsoft 365, Zoho and most email tools | same services page; Matthew's "dkim email setups" |
+| **Google Business Profile** | New profile or cleanup: services, service area, hours, photos, review link | same services page |
+| **CRM building** | A sales desk built around how a business sells: pipeline stages, call/email/text log, follow-ups, tours, contracts signed online, payments | Matthew 12 Dec; built examples: the Peak sponsor desk (shown on /services/ with sample data only) and the Sixfold 365 app |
+| **Hiring desk** (applicant tracking built for you) | Applicant queue, call list with follow-ups, interview rounds with seats, source report, self-booking link | Matthew 12 Dec; matthew/hiring-system/HOW-TO.md (memory hiring-desk) |
+| **Lead generation** | Lead lists of the businesses you sell to by trade and town with a checked email, outreach written with you and sent from your own address in spaced batches, replies/bounces/bookings logged | Matthew 12 Dec; built examples: the Traverse Prospect Desk (memory traverse-prospect-desk) and the Peak outreach in Outbox (memory peak-outreach-email) |
+| **Post calendar** (social posts drafted, you approve each) | Facebook/Instagram drafts, nothing goes out until Approve, any change needs approval again | traverse/post-calendar/README.md; RELAUNCH-2027-01.md section 1 |
+
+### January calendar (Facebook only)
+
+Field sales app 4 posts (+ the 1 Jan overview), websites 2 (main site, landing page), and one each for email setup, CRM building, lead generation, hiring desk, Google Business Profile and the post calendar.
+
+| # | Date (MT) | Offer | First line | Picture | Post id | Change |
+|---|---|---|---|---|---|---|
+| 1 | Fri 1 Jan, 10:00 am | Everything (overview) | "Traverse builds the sales side of a small business." | 01-traverse-intro: list card "What we build" | pe16bbc61a8 | words + picture new |
+| 2 | Tue 5 Jan, 3:00 pm | Field app: TraverseRoofing | "TraverseRoofing puts the doors worth knocking at the top of the list..." | 02-roofing-best-doors (app screen) | p5623178801 | unchanged |
+| 3 | Thu 7 Jan, 3:00 pm | Websites | "We build websites for small businesses: your main site..." | 04-websites: list card, websites only | p0814c9c226 | moved from Sat 9; words + picture now websites only |
+| 4 | Sat 9 Jan, 2:00 pm | Email setup (SPF, DKIM, DMARC) | "Since February 2024, Gmail has asked every sender to set up SPF or DKIM..." | 16-email-setup: list card | p92287a4b4d | **new** |
+| 5 | Tue 12 Jan, 3:00 pm | Field app: Lawn & Landscape | "Traverse Lawn & Landscape shows each lawn's size in square feet..." | 03-lawn-size (app screen) | p3099aa70ad | moved from Thu 7 |
+| 6 | Thu 14 Jan, 3:00 pm | CRM building | "We build CRMs around how your business sells..." | 17-crm: sponsor desk board, sample data | p26d45d8ca4 | **new** |
+| 7 | Sat 16 Jan, 2:00 pm | Lead generation | "We build lead lists of the businesses you want to sell to..." | 18-lead-lists: list card | p5af0659123 | **new** |
+| 8 | Tue 19 Jan, 3:00 pm | Field app: quote at the door | "At the door, build the quote from the house's own size..." | 05-quote-at-the-door (app screen) | p1531dd5d7e | moved from Tue 12 |
+| 9 | Thu 21 Jan, 3:00 pm | Hiring desk | "We build hiring desks: applicant tracking for companies that hire often." | 11-hiring-desk (demo mode screen) | p80d2abdce6 | moved from Tue 26; first line now says we build it |
+| 10 | Sat 23 Jan, 2:00 pm | Google Business Profile | "We set up your Google Business Profile, or clean up the one you have..." | 07-google-profile: list card | p720dd45b19 | moved from Sat 16 |
+| 11 | Tue 26 Jan, 3:00 pm | Field app: plan to phone | "In the office, tick the streets you want worked..." | 08-plan-to-phone (app screens) | p89361efe6d | moved from Tue 19 |
+| 12 | Thu 28 Jan, 3:00 pm | Post calendar | "Our post calendar holds your Facebook and Instagram posts as drafts." | 10-post-calendar (app screen) | pdeb8fa7711 | moved from Sat 23 |
+| 13 | Sat 30 Jan, 2:00 pm | Landing pages | "A landing page is one page for one offer..." | 15-landing-page: list card | p1265edd0bf | **new** |
+| - | No date | Relaunch placeholder | "Our new site is up." | 14-relaunch: list card, new list | p0226055436 | words + picture list updated |
+
+**Removed from January (status Removed, not deleted; "Bring back" on the calendar restores each, e.g. for February):** p08bd76b503 signing and deposit (was Thu 14), pe8cd4640ae aftercare email (was Thu 21), pf9ef4629e2 end-of-day email (was Thu 28), p55d8003d7e one pipeline (was Sat 30). All four are field-app features; they made way for the new offers. Their words, pictures and fact-check stay in the history section below.
+
+### The new and changed posts (Facebook words, exactly as loaded)
+
+**1. Fri 1 Jan: overview** (picture: WHAT WE BUILD / The sales side of a small business. · The field sales app, by trade · Websites and landing pages · Email that lands in inboxes · CRMs and hiring desks · Lead lists and outreach)
+
+> Traverse builds the sales side of a small business.
+>
+> The field sales app, TraverseRoofing and Traverse Lawn & Landscape, puts the best doors in your area first and keeps every lead, quote and job in one place. We also build websites and landing pages, set up business email so it lands in inboxes, set up Google Business Profiles, build CRMs and hiring desks around how you work, and put together lead lists with the outreach to go with them.
+>
+> Send us a message, or call (303) 596-9515.
+
+- Alternate hook: "One shop for the app your reps use and everything around it."
+- Cut: the old 1 Jan words (field app + "we also build websites..."), now covered by the list. The old map card is kept as out/01-traverse-intro-map.png. Cut "and draft your Facebook posts for you to approve" for length (post 12 covers it).
+- Flag: the phone number is here because the brief allowed it; Matthew prefers digital first (8 Nov). Take it out if he'd rather not get calls.
+
+**3. Thu 7 Jan: websites** (picture: WEBSITES / Your main site, written and set up for you. · Home, services and contact · Your domain connected · Google linked · Basic SEO)
+
+> We build websites for small businesses: your main site with home, services and contact, the words written for you, your domain connected, Google linked and basic SEO set up.
+>
+> You get a fixed price before any work starts, and you keep the files. Send us a message with what you need.
+
+- Cut: "We also set up business email so it lands in inboxes, and your Google Business Profile." (each has its own post now). "Up to 3 pages" (a limit). Prices (may change with the relaunch).
+
+**4. Sat 9 Jan: email setup** (picture: EMAIL SETUP / Email that lands in inboxes. · SPF · DKIM · DMARC · A test send and a pass report)
+
+> Since February 2024, Gmail has asked every sender to set up SPF or DKIM on their domain, and bulk senders to set up all three: SPF, DKIM and DMARC. Yahoo asks the same.
+>
+> We set all three up on your domain, then do a test send and give you the pass report. No passwords needed. It works with Google Workspace, Microsoft 365, Zoho and most email tools.
+>
+> Send us a message to get your email set up.
+
+- Alternate hook: "Are your quotes landing in spam?" (a question about the reader's inbox; not used: no evidence for any one reader).
+- Cut: "Bulk senders are those sending more than 5,000 a day to Gmail" (true, Google's page; too much detail for the post). Microsoft's Outlook rules for high-volume senders (not checked against a primary source this time, so left out).
+
+**6. Thu 14 Jan: CRM building** (picture: CRM BUILDING / A CRM built around how you sell. + the sponsor desk's board on invented sample data)
+
+> We build CRMs around how your business sells: your stages, your leads, every call, email and text logged on the lead, and the day to follow up, on phone and desktop.
+>
+> One we built runs sponsorship sales from the first call to a signed contract, with tours booked and payments tracked.
+>
+> Send us a message with how you sell today.
+
+- Alternate hook: "If your leads live in a spreadsheet and three inboxes, we can build the place they go."
+- Cut: "A client has had success with it." (no evidence of results to point to yet; add back only if Matthew says so). Naming the client (never). "Payments every 28 days" (detail of one client's setup).
+
+**7. Sat 16 Jan: lead generation** (picture: LEAD GENERATION / The businesses you sell to, and a way to reach them. · Picked by trade and town · A checked email for each · Outreach sent from your own address · Replies and bookings logged)
+
+> We build lead lists of the businesses you want to sell to, in the trades and towns you pick, with a checked email for each.
+>
+> Then we write the outreach with you and send it from your own address, spaced out through the day, with every reply, bounce and booking logged.
+>
+> Send us a message with who you want to reach.
+
+- Alternate hook: "Who should you be emailing this month?"
+- Cut: how many companies are on our own list (a headcount; and it would read as self-credit). Where the lists come from (never name data sources). Any reply rate or result (none we can stand behind).
+
+**9. Thu 21 Jan: hiring desk** (picture unchanged: HIRING DESK / Every applicant, from the first call to the first day.)
+
+> We build hiring desks: applicant tracking for companies that hire often. Every applicant in one place, a queue to process, a call list with follow-ups, interview rounds with set seats, and reports by job board. Applicants pick their own interview time from a booking link.
+>
+> Send us a message if you're hiring.
+
+- Changed from the morning: opens with "We build hiring desks: applicant tracking..." so it reads as something we build for them; a message line added.
+
+**13. Sat 30 Jan: landing pages** (picture: LANDING PAGE / One page for one offer. · Built for phones first · Made from the words you send · One offer or campaign)
+
+> A landing page is one page for one offer: a seasonal deal, an ad campaign or a new service. We build it for phones first, from the words you send.
+>
+> Send us a message with the offer.
+
+- Cut: "Ready in about 2 days" (a time promise; on the services page, but it's a limit-style claim). "Connected to your domain" (not stated for landing pages on the services page).
+
+**Relaunch placeholder (no date)** (picture: NEW SITE / The new Traverse site is up. · The field sales app, by trade · Websites, email and Google setup · CRMs and hiring desks · Lead lists and outreach)
+
+> Our new site is up. It covers the field sales app by trade, websites and landing pages, business email and Google setup, the CRMs and hiring desks we build, and lead generation.
+>
+> Have a look: [ADD LINK: traverseplatforms.com, on relaunch day only]
+
+- Fixed: the Facebook words had a stray line ("Link added to the Facebook caption...") where the link should go. "Built for small crews" taken off the picture (close to a headcount). Before approving: set the date, put the link in, take out anything that didn't make the site.
+
+Unchanged words (posts 2, 5, 8, 10, 11, 12): as in the history section below, Facebook version.
+
+### Pictures
+
+- No AI pictures. Real app screens on made-up data (posts 2, 5, 8, 9, 11, 12, and the CRM board on post 6), or words-only cards in the Traverse look (1, 3, 4, 7, 10, 13, relaunch).
+- **Would be better with a real picture (his call, none needed to approve):** 4 email setup (a real pass report screen from a test domain), 7 lead generation (no real prospect screen can be used: it shows real company names), 13 landing page (a sample landing page on made-up content). The other list cards follow the 04/07 cards he already has.
+- Post 6's board: `src/crm-board.png`, cropped from the services page's sponsor desk sample shot (traverse/marketing-site/services-page/src/img/peak-desk-desktop.webp, made by matthew/peak-pickleball-sponsorship/tests/portfolio-shots.mjs on invented data). Cropped below the top bar so the desk's name and the client's name don't show; the "Called" column dropped (its card said "no answer"); four sample dates (late Nov / 1 Dec) painted out so the picture doesn't date.
+- Cards: `node traverse/drafts/january-2027-posts/build-cards.mjs [name-prefix]` -> out/.
+
+### Fact-check log (rework)
+
+**Verified:**
+- Gmail: "Starting February 1, 2024, all email senders who send email to Gmail accounts must meet the requirements"; all senders "SPF or DKIM"; bulk senders (more than 5,000 messages a day to Gmail accounts) "SPF, DKIM, and DMARC". Google Workspace Admin Help, Email sender guidelines, https://support.google.com/a/answer/81126 (read 12 Dec 2026).
+- Yahoo: all senders "Implement SPF or DKIM at a minimum"; bulk senders "Implement both SPF & DKIM" and "Publish a valid DMARC policy with at least p=none". Yahoo Sender Hub best practices, https://senders.yahooinc.com/best-practices/ (read 12 Dec 2026). Yahoo's page gives no start date, so the post dates only Gmail's rule and says "Yahoo asks the same" without a date.
+- Email setup: SPF, DKIM, DMARC, test send and pass report, no passwords, Google Workspace / Microsoft 365 / Zoho / most email tools: services page.
+- Websites: home, services, contact; words written; domain connected; Google linked; basic SEO; fixed price before work; you keep the files: services page.
+- Landing page: one page for one offer or campaign, from the words you send, phones first: services page.
+- CRM: stages, call / email / text / LinkedIn / meeting logged on each lead, follow-up day, tours, phone and desktop: the sponsor desk's sample screens; signed contracts and payments: RELAUNCH-2027-01.md section 1 ("leads, proposals, online contracts and signing, payments every 28 days, ACH").
+- Lead generation: lists by trade and town with checked emails, sends from the client's own address in spaced hourly batches, replies / bounces / bookings logged: memory traverse-prospect-desk (per-trade templates, verified addresses, bounce log) and peak-outreach-email (sends from the client's own shared mailbox, hourly batches in business hours, stop on reply / bounce, bookings on the desk).
+- Hiring desk: as in the morning log (HOW-TO.md).
+
+**Corrected while drafting:**
+- CRM post: "A client has had success with it" taken out; no evidence of an outcome.
+- Websites post: email and Google split into their own posts.
+
+**Unresolved (his call):**
+- Whether the CRM, hiring desk, lead generation and post calendar get prices or pages on the relaunched site (RELAUNCH-2027-01.md section 1). The posts name no price and no sign-up.
+- Google review replies, automated customer emails ("coming soon" on the services page), the design studio and site stats: left out of January. Review replies and automated customer emails are built but their public status is still open; the other two aren't offered on any page. Add a post for any he says is on sale.
+- The Traverse Facebook Page still has to be assigned to the Traverse client before anything can be approved.
+
+---
+
+## History: the 12 Dec morning version (superseded where the rework above differs)
+
+Kept for the unchanged posts' words, the removed posts' words, the cut lines and the original fact-check log. Instagram lines no longer apply (Facebook only).
+
+
 Matthew, 12 Dec 2026: "Lets go ahead and create a posts for the post calendar starting with Janurary 1st as the start date. We will start pushing traverse again this month."
 
 - **Where:** the Traverse Posts app, https://traverseplatforms.com/posts-b7bd0e/ (client "Traverse"). 14 drafts loaded 12 Dec 2026 with the editor code: 13 dated (Fri 1 Jan, then Tue / Thu / Sat to Sat 30 Jan) and 1 relaunch placeholder with no date. **None approved. Approving is Matthew's tap.**
