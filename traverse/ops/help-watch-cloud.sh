@@ -110,6 +110,7 @@ allowed() {   # allowed '<command>' [mode]: 0 = this script may send it in that 
   [[ "$c" =~ ^"$TOOLS"help-next\.php$ ]] && return 0
   [[ "$c" =~ ^"$TOOLS"help-next\.php\ --install=(c-[a-z0-9-]{1,40})$ ]] && inst_ok "${BASH_REMATCH[1]}" && return 0
   [[ "$c" =~ ^"$TOOLS"help-reply\.php\ $TID\ (answered|matthew)$ ]] && return 0
+  [[ "$c" =~ ^"$TOOLS"help-reply\.php\ $TID\ answered\ refresh$ ]] && return 0   # 12 Dec: the staff session changed something (jv-sixfold.sh)
   [[ "$c" =~ ^"$TOOLS"help-reply\.php\ $TID\ (answered|matthew)\ --install=(c-[a-z0-9-]{1,40})$ ]] && inst_ok "${BASH_REMATCH[2]}" && return 0
   [[ "$c" =~ ^"$TOOLS"help-transcript\.php\ $TID\ $RX_AUD(\ --failed)?$ ]] && return 0
   [[ "$c" =~ ^"$TOOLS"help-transcript\.php\ $TID\ $RX_AUD(\ --failed)?\ --install=(c-[a-z0-9-]{1,40})$ ]] && inst_ok "${BASH_REMATCH[3]}" && return 0
@@ -444,7 +445,8 @@ only_matthew() {   # 1 when every person-written message is Matthew's (review 11
 # session_kind <queue> <ticket JSON>: which session a ticket gets. Only Matthew's own conversations get a working session; everyone else
 # gets a confined one (12 Dec 2026 access review, "Jen = admin minus his data"; non-Matthew never sends, approves or pays):
 #   working  his own (staff, jarvis, peak, posts, emails, hire, installs in FULL): the full session, as before
-#   staff    the Sixfold app's chat (Jen, Brad): answers from a read-only copy of the app's code; records and changes go to Matthew
+#   staff    the Sixfold app's chat (Jen, Brad): a read-only copy of the app's code, and ./jv-sixfold.sh = jv-staff.php as that person
+#            (their own permissions, a preview, then --yes after they confirm; never money, emails, deleting, accounts or his data)
 #   desk     Peak, no ask/act mode (the sellers): ./desk.sh = php desk.php as <that person> <action>, nothing else
 #   posts    the post calendar (Jen too since 12 Dec): ./jv-posts.sh = jv.php posts act, nothing else
 #   tool     ask/act conversations, and every non-Matthew Emails/Hiring one: ./jv-app.sh = jv.php <app> look|tool
@@ -693,7 +695,7 @@ app_reply() {   # app_reply <queue> <id> <answered|matthew> [refresh] < text: th
 # ~/jarvis/secrets are out of its reach; confine_dirs_ok refuses to start one whose folders would contain or sit inside any of them.
 # What such a session cannot do with its tool goes to Matthew (STATUS: matthew, and jarvis-status.sh needs).
 CONFINE_TOOLS_RX='^(Read|Grep|Glob|Write|Bash)(,(Read|Grep|Glob|Write|Bash))*$'
-CONFINE_ALLOW_RX='^(Bash\(bash (\./)?(jv-app|jv-posts|desk)\.sh \*\)|Edit\(\./\*\.(txt|json)\))$'
+CONFINE_ALLOW_RX='^(Bash\(bash (\./)?(jv-app|jv-posts|desk|jv-sixfold)\.sh \*\)|Edit\(\./\*\.(txt|json)\))$'
 sensitive_dirs() { printf '%s\n' "$HOME/.ssh" "$HOME/main" "$HOME/.claude" "$MEM" "$SEC" "$OUTBOX" "$HOME/jarvis/secrets" "$HOME/.config" "$HOME/upload-backups"; }
 confine_dirs_ok() {   # confine_dirs_ok <dir>...: 0 when none of them is, holds, or sits inside a sensitive folder (and none is / or $HOME)
   local d s rd rs
@@ -722,7 +724,8 @@ confine_cmd() {   # confine_cmd <workdir> <system prompt file> <model> <tools> [
   return 0
 }
 # the confined session of each kind (the self-check builds each of these and checks the flags)
-staff_cmd() { confine_cmd "$1" "$2" "${HELP_MODEL:-sonnet}" "Read,Grep,Glob" "dir:$WS/traverse/app"; }
+# 12 Dec, later (Matthew: "You can add the jen tool"): the Sixfold staff session gets ./jv-sixfold.sh (jv-staff.php as that person)
+staff_cmd() { confine_cmd "$1" "$2" "${HELP_MODEL:-sonnet}" "Read,Grep,Glob,Write,Bash" "allow:Bash(bash jv-sixfold.sh *)" "allow:Bash(bash ./jv-sixfold.sh *)" "allow:Edit(./*.json)" "dir:$WS/traverse/app"; }
 desk_cmd() { confine_cmd "$1" "$2" "${HELP_MODEL:-sonnet}" "Read,Grep,Glob,Write,Bash" "allow:Bash(bash desk.sh *)" "allow:Bash(bash ./desk.sh *)" "allow:Edit(./*.json)" "dir:$WS/matthew/peak-pickleball-sponsorship/app"; }
 posts_cmd() { confine_cmd "$1" "$2" "${HELP_MODEL_INSTALL:-sonnet}" "Read,Write,Bash" "allow:Bash(bash jv-posts.sh *)" "allow:Bash(bash ./jv-posts.sh *)" "allow:Edit(./*.txt)" "allow:Edit(./*.json)"; }
 tool_cmd() { confine_cmd "$1" "$2" "${HELP_MODEL_INSTALL:-sonnet}" "Read,Write,Bash" "allow:Bash(bash jv-app.sh *)" "allow:Bash(bash ./jv-app.sh *)" "allow:Edit(./*.json)"; }
@@ -738,10 +741,24 @@ confine_note() {   # confine_note <staff|desk|install> [code folder] [person]: t
   echo "(sg.sh), no repo to change, no reply scripts (help-reply.sh, jv-reply.sh), no deploys, commits, builds, tests, PDFs, memory or"
   echo "laptop jobs, and nothing outside this folder. Where the rules above tell you to use those, do this instead:"
   case "$1" in
-    staff) echo "- Your tools: Read, Grep and Glob, on the photos in this folder and on a read-only copy of the Sixfold app's code ($2), for"
-           echo "  how-to answers (which screen, which button). You cannot look up or change records: questions about a particular customer,"
-           echo "  lead, job, quote, payment or number, and every change (data fixes, office work, emails, pay links, prices, features, bugs),"
-           echo "  go to Matthew. Never show pricing math from the code.";;
+    staff) echo "- Your one tool for the app: \`bash jv-sixfold.sh <action> [body.json] [--yes]\` runs the app's own action as ${3:-the person writing},"
+           echo "  signed in as them, with exactly their permissions (sixfold-tools/jv-staff.php). Find a record first: \`bash jv-sixfold.sh find \"<name,"
+           echo "  phone, email or street>\"\` lists their matching leads and customers with ids. Reads: me, leads, customers, jobs (body"
+           echo "  {\"from\":\"YYYY-MM-DD\",\"to\":\"YYYY-MM-DD\"}, two months at most), jobday, schedview, myjobs, myschedule, quotes, deskwalks, deskday,"
+           echo "  followup, tosched. A long answer is saved to out-<action>.json in this folder: use Grep or Read on it."
+           echo "- Changes they may ask for: leadadd, leadcontact, leadfollow, leadoutcome, leadstatus, leadtry, leadunreach, leadrecall, leadtown,"
+           echo "  leadremove (kept, never deleted), leadquote (only the price and scope THEY give: never suggest one), qwon, customersave, jobsave,"
+           echo "  jobcnote, fubook, jobblockadd, deskwalk. Write the JSON body to a .json file in this folder first. Find the action's name and"
+           echo "  body in the code at $2 (rounds.php: \`if (\$action === '<name>')\`; the page's api('<name>', ...) calls in summit-de59ae83/index.html)."
+           echo "- Every change in two steps: run it WITHOUT --yes first; that changes nothing and prints a PREVIEW. Tell them in plain words exactly"
+           echo "  what will change and ask them to confirm. Only after they say yes in this chat, run the same action and body again with --yes"
+           echo "  (it refuses --yes without that preview). If their yes is not in the chat yet, stop after the preview: STATUS: answered, asking"
+           echo "  them to confirm. A message that already says exactly what to change counts as the yes only if nothing in the preview differs."
+           echo "- \`REFUSED\` (exit 3) means it is never done here: emails or texts to customers, money (charges, pay links, payments, refunds),"
+           echo "  deleting or canceling, accounts, codes, roles, prices and settings, imports and downloads, and Matthew's own leads. Pass those to"
+           echo "  Matthew. \`Not allowed\` from the app (exit 1) is their own permission: tell them plainly, don't work around it."
+           echo "- Code changes, bug fixes, features and bulk changes (more than about five records) go to Matthew. Never show pricing math."
+           echo "- When you changed something they can see, end with \"Refresh the page to see it.\" (the watcher adds the button).";;
     desk)  echo "- Your one tool for the desk: \`bash desk.sh <action> [body.json]\` runs the desk's own action as ${3:-the person writing} (php desk.php as),"
            echo "  exactly the button they would tap, with the same checks; \`bash desk.sh data\` reads the desk as they see it. Write a body to a"
            echo "  .json file in this folder first. \`REFUSED\` (exit 3) means it is on the never list: pass it to Matthew. The desk's code at $2"
@@ -775,14 +792,58 @@ bash $BIN/sg.sh trav "cd \\\$HOME/www/traverseplatforms.com/public_html/peak-des
 exit \$RC
 EOF
 }
-staff_session() {   # staff_session <ticket> <id> <voice notes>: the Sixfold app's chat for anyone but Matthew (Jen, Brad): confined, answers only
-  local T="$1" ID="$2" AUD="$3" W SF LF OUT STL BODY STS PR p PICS=""
+# the actions ./jv-sixfold.sh passes on (a mirror of jv-staff.php's JVS_READ and JVS_WRITE, which decide on the server; find is the lookup)
+SIX_ACTS="find me leads customers jobs jobday schedview myjobs myschedule quotes deskwalks deskday followup tosched leadadd leadcontact leadfollow leadoutcome leadstatus leadtry leadunreach leadrecall leadtown leadremove leadquote qwon customersave jobsave jobcnote fubook jobblockadd deskwalk"
+staff_writer() {   # staff_writer <ticket JSON>: the one person a Sixfold staff session may act for: the ticket's server-stamped writer (by), when
+  # every message not from J.A.R.V.I.S. is theirs too; '' (answers only) when anyone else wrote in it, Matthew included
+  printf '%s' "$1" | jq -r '(.by // "") as $b | [.conversation[] | select((.from // "" | ascii_downcase | test("^(claude|j\\.?a\\.?r\\.?v\\.?i\\.?s\\.?)$")) | not) | .from] as $h
+    | if ($b != "") and ($h | length > 0) and ($h | all(. == $b)) then $b else "" end' 2>/dev/null
+}
+six_wrapper() {   # six_wrapper <folder> <ticket id> <name>: ./jv-sixfold.sh, the Sixfold staff session's one tool (jv-staff.php as that person)
+  local W="$1" ID="$2" NM="$3" OK=1
+  [[ "$NM" =~ ^[A-Za-z][A-Za-z\ .-]{1,40}$ ]] && [ "$(printf '%s' "$NM" | tr '[:upper:]' '[:lower:]' | tr -s ' ')" != "matthew sharpe" ] \
+    && ! [[ "$NM" =~ ^([Cc]laude|[Ff]able)([^A-Za-z]|$) ]] && ! [[ " $(printf '%s' "$NM" | tr '[:upper:]' '[:lower:]') " =~ [^a-z](test|tester|practice)[^a-z] ]] || { OK=0; NM=-; }
+  cat > "$W/jv-sixfold.sh" <<EOF
+#!/bin/bash
+# J.A.R.V.I.S.'s one tool for Sixfold ticket $ID (made by help-watch-cloud.sh, 12 Dec): sixfold-tools/jv-staff.php as "$NM", nothing else.
+#   bash jv-sixfold.sh find "<words>"   |   bash jv-sixfold.sh <action> [body.json] [--yes]   (--yes only after a preview of the same)
+set -u
+cd "\$(dirname "\$0")"
+[ "$OK" = 1 ] || { echo "REFUSED: this conversation's writer cannot be acted for here: pass it to Matthew"; exit 3; }
+A="\${1:-}"; SG="cd \\\$HOME/www/traverseplatforms.com && php sixfold-tools/jv-staff.php as '$NM'"
+if [ "\$A" = find ]; then
+  [ \$# = 2 ] && [[ "\$2" =~ ^[A-Za-z0-9\ .@-]{2,60}\$ ]] || { echo 'use: find "<name, phone, email or street>" (letters, digits, spaces, . @ -)'; exit 2; }
+  bash $BIN/sg.sh trav "\$SG find '\$2' --ticket=$ID" < /dev/null; exit \$?
+fi
+[[ "\$A" =~ ^[a-z0-9]{2,24}\$ ]] || { echo "use: jv-sixfold.sh <action> [body.json] [--yes]   or   find \"<words>\""; exit 2; }
+case " $SIX_ACTS " in *" \$A "*) ;; *) echo "REFUSED: \$A is not one of the things J.A.R.V.I.S. can do in the app: pass it to Matthew"; exit 3;; esac
+shift; F=""; Y=""
+for x in "\$@"; do case "\$x" in
+  --yes) Y=" --yes";;
+  *) [ -z "\$F" ] && [[ "\$x" =~ ^[A-Za-z0-9._-]+\.json\$ ]] && [ -f "\$x" ] || { echo "one action, at most one .json file in this folder, and --yes; nothing else"; exit 2; }; F="\$x";;
+esac; done
+K=\$(printf '%s\n' "\$A" | cat - "\${F:-/dev/null}" | sha256sum | cut -c1-32)
+if [ -n "\$Y" ] && ! grep -qx "\$K" previewed.txt 2>/dev/null; then echo "Run it without --yes first (the preview), tell them what will change, and use --yes only after they say yes."; exit 2; fi
+O=\$(bash $BIN/sg.sh trav "\$SG '\$A' --ticket=$ID\$Y" < "\${F:-/dev/null}"); RC=\$?
+[ "\$RC" = 0 ] && [ -z "\$Y" ] && [[ "\$O" == PREVIEW* ]] && echo "\$K" >> previewed.txt
+[ "\$RC" = 0 ] && [ -n "\$Y" ] && touch changed
+if [ \${#O} -gt 12000 ]; then printf '%s\n' "\$O" > "out-\$A.json"; echo "The answer is long (\${#O} characters): saved to out-\$A.json in this folder. Use Grep or Read on it."
+else printf '%s\n' "\$O"; fi
+exit \$RC
+EOF
+}
+staff_session() {   # staff_session <ticket> <id> <voice notes>: the Sixfold app's chat for anyone but Matthew (Jen, Brad): confined; acts only through
+  # ./jv-sixfold.sh, as the ticket's writer (12 Dec, later: the jen tool), and only after they confirmed what it showed them
+  local T="$1" ID="$2" AUD="$3" W SF LF OUT STL BODY STS PR p PICS="" NM RF=""
   W="$ST/staff/$ID"; rm -rf "$W"; mkdir -p "$W"
   for p in "$ST/photos/$ID"/*; do [ -f "$p" ] && cp "$p" "$W/" && PICS="$PICS
 - $(basename "$p")"; done
+  NM=$(staff_writer "$T"); six_wrapper "$W" "$ID" "$NM"
   SF="$ST/staff/$ID.sys.md"; LF="$WS/traverse/ops/jarvis-learned-office.md"
-  { cat "$WS/traverse/ops/help-desk-prompt.md" 2>/dev/null; [ -f "$LF" ] && { echo; tail -n 150 "$LF"; }; echo; confine_note staff "$WS/traverse/app"; } > "$SF"
+  { cat "$WS/traverse/ops/help-desk-prompt.md" 2>/dev/null; [ -f "$LF" ] && { echo; tail -n 150 "$LF"; }; echo; confine_note staff "$WS/traverse/app" "${NM:-nobody: more than one person wrote here, so answer only}"; } > "$SF"
   PR="A new message in the Sixfold app's J.A.R.V.I.S. chat. Answer it under the rules in your instructions (the confined section last wins).
+
+The person writing: ${NM:-more than one person wrote in this conversation, so the tool acts for no one: answer only, changes go to Matthew} ($(printf '%s' "$T" | jq -r '[.conversation[] | select(.role != null) | .role] | last // ""'))
 
 Ticket (JSON from the server):
 $T"
@@ -800,9 +861,10 @@ $AUD"
   STL=$(printf '%s\n' "$OUT" | sed -n '1p' | tr -d '\r'); BODY=$(printf '%s\n' "$OUT" | sed '1d' | sed -e '/./,$!d')
   STS=answered; case "$STL" in *STATUS:*matthew*|*STATUS:*MATTHEW*) STS=matthew;; *STATUS:*) ;; *) BODY="$OUT";; esac
   if [ -z "$(printf '%s' "$BODY" | tr -d '[:space:]')" ]; then STS=matthew; BODY="I couldn't finish looking into this one, so I've passed it to Matthew. He'll get back to you."; fi
-  printf '%s' "$BODY" | srv "${TOOLS}help-reply.php $ID $STS" >> "$LOG" 2>&1
+  [ -f "$W/changed" ] && RF=" refresh"
+  printf '%s' "$BODY" | srv "${TOOLS}help-reply.php $ID $STS$RF" >> "$LOG" 2>&1
   [ "$STS" = matthew ] && needs_matthew "the Sixfold app's chat, $ID" "$BODY"
-  log "$ID: done ($STS, confined)"
+  log "$ID: done ($STS${RF:+, changed something as $NM}, confined)"
 }
 desk_session() {   # desk_session <ticket> <id> <prompt file> <voice notes>: Peak, someone other than Matthew, no ask/act mode (the sellers)
   local T="$1" ID="$2" PF="$3" AUD="$4" W SF LF OUT STL BODY STS RF="" CONV PR p PICS="" NM
@@ -1055,7 +1117,7 @@ shadow_look() {   # shadow_look <staff|jarvis|c-slug> <how>
   case "$K" in emails|hire|posts|peak) W=app;; c-*) W=install;; *) [ "$MM" = 1 ] && W=matthew || W=office;; esac
   case "$(session_kind "$K" "$T")" in   # 12 Dec: confined unless it is Matthew's own
     working) case "$K" in staff|jarvis) WHAT="quick pass then opus";; c-*) full_ok "$K" && WHAT="opus working session, that install's data" || WHAT="restricted read-only session (sonnet)";; *) WHAT="opus working session";; esac;;
-    staff) WHAT="confined staff session (sonnet, answers only)";; desk) WHAT="confined desk session (sonnet, desk.sh)";; posts) WHAT="restricted posts session (sonnet)";;
+    staff) WHAT="confined staff session (sonnet, jv-sixfold.sh as the writer)";; desk) WHAT="confined desk session (sonnet, desk.sh)";; posts) WHAT="restricted posts session (sonnet)";;
     tool) WHAT="ask/act tool session (sonnet)";; install) WHAT="restricted read-only session (sonnet)";; build) WHAT="brand guide build";; *) WHAT="left alone";;
   esac
   local WT=no; case "$K" in c-*) WT=n/a;; *) ws_ok && write_turn "$ID" && WT=yes; rm -f "$ST/write-ok";; esac
@@ -1160,6 +1222,38 @@ confine_test() {   # 12 Dec (staff confinement): who gets which session, and tha
     for n in "Matthew Sharpe" "matthew  sharpe" "Claude Check" $'Cai\nid' "Cai'x"; do
       desk_wrapper "$W" "$X" "$n"; o=$(bash desk.sh data 2>&1); [ $? = 3 ] && [[ "$o" != *SG:* ]] && echo "PASS confine: desk.sh never acts as $(printf '%s' "$n" | tr '\n' '?')" || { echo "FAIL confine: desk.sh acted as $n"; exit 1; }
     done ) || ok=1
+  # 12 Dec, later (the jen tool): Sixfold's one tool, jv-sixfold.sh = jv-staff.php as the ticket's own writer; never as Matthew; a change
+  # only with --yes after a preview of the same action and body; nothing off its list; never a name from the model
+  local -a WC=(
+    '{"by":"Jen McPherson","conversation":[{"from":"Jen McPherson","role":"admin","text":"x"},{"from":"J.A.R.V.I.S.","text":"y"},{"from":"Jen McPherson","role":"admin","text":"z"}]}|Jen McPherson'
+    '{"by":"Brad McPherson","conversation":[{"from":"Brad McPherson","role":"crew","text":"x"}]}|Brad McPherson'
+    '{"by":"Jen McPherson","conversation":[{"from":"Jen McPherson","role":"admin","text":"x"},{"from":"Matthew Sharpe","role":"admin","text":"y"}]}|'
+    '{"by":"Jen McPherson","conversation":[{"from":"Brad McPherson","role":"crew","text":"x"}]}|'
+    '{"by":"","conversation":[{"from":"Jen McPherson","role":"admin","text":"x"}]}|')
+  for row in "${WC[@]}"; do
+    got=$(staff_writer "${row%|*}"); [ "$got" = "${row##*|}" ] && echo "PASS confine: the staff tool acts for '${row##*|}' ($(printf '%s' "${row%|*}" | jq -r '[.conversation[].from] | join(", ")'))" \
+      || { echo "FAIL confine: staff_writer gave '$got', not '${row##*|}'"; ok=1; }
+  done
+  ( BIN="$CT/bin"; mkdir -p "$BIN"; printf '#!/bin/bash\ncase "$*" in *--yes*|*" find "*) echo "SG:$*";; *) echo "PREVIEW SG:$*";; esac; cat\n' > "$BIN/sg.sh"
+    W="$CT/w6"; mkdir -p "$W"; six_wrapper "$W" "$X" "Jen McPherson"; echo '{"name":"Pat Lawn","phone":"3035550111"}' > "$W/b.json"; echo '{"name":"Other"}' > "$W/c.json"; cd "$W" || exit 1
+    o=$(bash jv-sixfold.sh find "pat lawn"); [[ "$o" == *"php sixfold-tools/jv-staff.php as 'Jen McPherson' find 'pat lawn' --ticket=$X"* ]] && echo "PASS confine: jv-sixfold.sh find runs jv-staff.php as Jen" || { echo "FAIL confine: jv-sixfold.sh find: $o"; exit 1; }
+    o=$(bash jv-sixfold.sh leadadd b.json --yes); [ $? = 2 ] && [[ "$o" != *SG:* ]] && [ ! -f changed ] && echo "PASS confine: jv-sixfold.sh refuses --yes before a preview" || { echo "FAIL confine: --yes with no preview: $o"; exit 1; }
+    o=$(bash jv-sixfold.sh leadadd b.json); [[ "$o" == "PREVIEW SG:"*"jv-staff.php as 'Jen McPherson' 'leadadd' --ticket=$X"*'"name":"Pat Lawn"'* ]] && [ ! -f changed ] && echo "PASS confine: jv-sixfold.sh without --yes: the preview, nothing changed" || { echo "FAIL confine: preview: $o"; exit 1; }
+    o=$(bash jv-sixfold.sh leadadd c.json --yes); [ $? = 2 ] && [ ! -f changed ] && echo "PASS confine: --yes for a body that was not previewed is refused" || { echo "FAIL confine: --yes on another body: $o"; exit 1; }
+    o=$(bash jv-sixfold.sh leadadd b.json --yes); [[ "$o" == "SG:"*"as 'Jen McPherson' 'leadadd' --ticket=$X --yes"*'"name":"Pat Lawn"'* ]] && [ -f changed ] && echo "PASS confine: --yes after the preview runs it as Jen (and marks the reply refresh)" || { echo "FAIL confine: --yes: $o"; exit 1; }
+    rm -f changed
+    for bad in "mailsend" "jobcharge" "accountedit" "a365pricingset" "helpsend" "jobpaid"; do
+      o=$(bash jv-sixfold.sh "$bad" b.json 2>&1); [ $? = 3 ] && [[ "$o" != *SG:* ]] && echo "PASS confine: jv-sixfold.sh refuses $bad" || { echo "FAIL confine: jv-sixfold.sh ran $bad"; exit 1; }
+    done
+    for args in "leads;id" "leads ../b.json" "leads b.json c.json" "leads Matthew" "leads --go yes" "find pat'x" "find" "find a b" "leads b.json --as=Matthew"; do
+      # shellcheck disable=SC2086
+      o=$(bash jv-sixfold.sh $args 2>&1); [ $? = 2 ] && [[ "$o" != *SG:* ]] && echo "PASS confine: jv-sixfold.sh refuses: $args" || { echo "FAIL confine: jv-sixfold.sh took: $args ($o)"; exit 1; }
+    done
+    o=$(bash jv-sixfold.sh "Matthew Sharpe" 2>&1); [ $? = 2 ] && [[ "$o" != *SG:* ]] && echo "PASS confine: no way to name the person (Matthew Sharpe as an action refused)" || { echo "FAIL confine: name as action"; exit 1; }
+    [ ! -f changed ] && echo "PASS confine: refusals changed nothing" || { echo "FAIL confine: a refusal marked a change"; exit 1; }
+    for n in "Matthew Sharpe" "matthew  sharpe" "Claude Check" "Fable" "Tess Test" $'Jen\nid' "Jen'x" "" "Jen;id"; do
+      six_wrapper "$W" "$X" "$n"; o=$(bash jv-sixfold.sh me 2>&1); [ $? = 3 ] && [[ "$o" != *SG:* ]] && echo "PASS confine: jv-sixfold.sh never acts as '$(printf '%s' "$n" | tr '\n' '?')'" || { echo "FAIL confine: jv-sixfold.sh acted as $n"; exit 1; }
+    done ) || ok=1
   rm -rf "$CT"
   return "$ok"
 }
@@ -1190,7 +1284,7 @@ guard_test() {
   # refused in EVERY mode
   local -a NEVER=("rm -rf \$HOME" "scp x y" "${TOOLS}help-next.php --practice; ${TOOLS}help-next.php" "${TOOLS}help-next.php --practice && cat /etc/passwd"
     "${TOOLS}help-next.php --practice"$'\n'"${TOOLS}help-next.php" "${TOOLS}help-attach.php $X 'x.pdf'" "${TOOLS}help-next.php --peek --install=c-other-co"
-    "${TOOLS}help-next.php --install=c-other-co" "${TOOLS}help-reply.php $X working" "${TOOLS}help-reply.php $X answered refresh"
+    "${TOOLS}help-next.php --install=c-other-co" "${TOOLS}help-reply.php $X working" "${TOOLS}help-reply.php $X matthew refresh" "${TOOLS}help-reply.php $X answered refresh extra"
     "${TOOLS}help-reply.php $X answered file=x.pdf" "${TOOLS}help-reply.php $X answered extra" " ${TOOLS}help-next.php --peek" "${TOOLS}help-next.php  --peek"
     "${TOOLS}../sixfold-tools/help-next.php --peek" "${TOOLS}help-next.php --peek #" "$JD import" "$JD setkey" "$JD reply $X working" "$JD attach $X x.pdf"
     "$JD next --peek extra" "cat '$PD/../../../sixfold-data/rounds/help-files/$X/$A'" "cat '/home/x/sixfold-data/rounds/help.log'" "cat '$LD/$X/$A' '$LD/$X/$P'"
@@ -1207,7 +1301,7 @@ guard_test() {
     "${TOOLS}help-next.php --practice" "${TOOLS}help-next.php --peek --practice" "${TOOLS}help-reply.php $X answered --practice"
     "${TOOLS}help-transcript.php $X $A --practice" "cat '$PD/$X/$A'" "$JV peak next --peek" "$JV posts next --peek" "$JV peak count" "$JV posts count" "$JV emails next --peek" "$JV hire count")
   # allowed in live ONLY (each must be refused in shadow and practice)
-  local -a LIVE=("${TOOLS}help-next.php" "${TOOLS}help-next.php --install=c-houston-lawn-test" "${TOOLS}help-reply.php $X answered" "${TOOLS}help-reply.php $X matthew"
+  local -a LIVE=("${TOOLS}help-next.php" "${TOOLS}help-next.php --install=c-houston-lawn-test" "${TOOLS}help-reply.php $X answered" "${TOOLS}help-reply.php $X matthew" "${TOOLS}help-reply.php $X answered refresh"
     "${TOOLS}help-reply.php $X answered --install=c-houston-lawn-test" "${TOOLS}help-transcript.php $X $A" "${TOOLS}help-transcript.php $X $A --failed"
     "${TOOLS}help-transcript.php $X $A --install=c-houston-lawn-test" "$JD next" "$JD transcript $X $A" "$JD reply $X matthew" "$JD final-since $X 1763500000"
     "grep '\"id\":\"$X\"' \$HOME/www/traverseplatforms.com/sixfold-data/rounds/help.log" "cat '$LD/$X/$A'" "cat '$LD/$X/$P'" "cat '$DD/$X/$P'" "cat '$HD/$X/$A'"
