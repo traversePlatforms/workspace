@@ -149,6 +149,15 @@ a.tv-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shad
 a.tv-home[hidden]{display:none!important}
 /* /tv-home-btn */
 .bar:has(#tvhome:not([hidden])) .picker{min-width:0;flex:0 1 auto}.bar:has(#tvhome:not([hidden])) .brand{min-width:0}
+/* 12 Dec 2026 (Matthew: "make sure everything runs smooth" on phones and tablets): on a touch screen every button, link and toggle is at
+   least 40px tall, so a thumb lands on it; the look is the same, only the tap area grows */
+@media (pointer:coarse){
+  .btn.small,.picker,.seg button{min-height:44px}
+  .quick button,.pic .pa button{min-height:40px;padding-top:6px;padding-bottom:6px}
+  details>summary{min-height:40px;display:flex;align-items:center;gap:6px}details>summary::-webkit-details-marker{display:none}
+  details:not([open])>summary::before{content:'\25B8'}details[open]>summary::before{content:'\25BE'}
+  .keep{min-height:44px}
+}
 </style>
 <script>/* tv-home-js */window.tvHomeShow=function(){var a=document.getElementById("tvhome");if(!a)return false;var h="";try{h=sessionStorage.getItem("tv.home")||""}catch(e){}var m=/^\/home-bb5624\/(?:(traverse|sixfold|surge)\/)?$/.exec(h);if(!m){a.hidden=true;return false}a.href=h;a.setAttribute("data-co",m[1]||"traverse");a.hidden=false;return true};/* /tv-home-js */</script>
 </head>

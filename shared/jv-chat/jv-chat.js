@@ -22,6 +22,7 @@
       '.jvfab .jvdot{position:absolute;top:6px;right:6px;width:13px;height:13px;border-radius:50%;background:#E4703A;border:2px solid #fff}.jvchat-on .jvfab{display:none}',
       '.jvchat{position:fixed;right:18px;bottom:18px;z-index:950;width:390px;height:min(620px,calc(100vh - 36px));display:flex;flex-direction:column;background:var(--jvbg);color:var(--jvink);border:1px solid var(--jvline);border-radius:18px;box-shadow:0 12px 36px rgba(0,0,0,.35);overflow:hidden;font:15px/1.45 var(--sans,system-ui,sans-serif)}',
       '@media (max-width:760px){.jvchat{inset:0;width:auto;height:auto;border-radius:0;border:0}}',
+      '@media (pointer:coarse){.jvbtn{min-height:40px;padding:8px 13px}.jvbtn.jvx{width:40px;padding:8px 0}}',   /* 12 Dec: a thumb-sized Clear, Earlier and close on touch screens */
       '.jvhd{display:flex;align-items:center;gap:6px;padding:10px 10px 10px 14px;background:var(--jv);color:var(--on-jv);cursor:pointer}.jvttl{flex:1;font:800 16px var(--sans,system-ui,sans-serif);letter-spacing:.02em}',
       '.jvbtn{background:rgba(255,255,255,.18);color:inherit;border:0;border-radius:999px;padding:6px 10px;font:700 12.5px var(--sans,system-ui,sans-serif);cursor:pointer}.jvw.jvdark .jvbtn{background:rgba(0,0,0,.16)}.jvx{width:32px;padding:6px 0}',
       '.jvbody{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px;background:var(--jvsunk)}',
@@ -266,7 +267,18 @@
     HC.id = openId || null; HC.load = load; draw(null); load();
     clearInterval(HC.tick); HC.tick = setInterval(function () { if (!document.hidden) load(); }, 15000);   /* 29 Nov: no reads while the tab is hidden; coming back reads at once (below) */
     setTimeout(function () { try { ta.focus(); } catch (e) {} }, 50);
+    fitKb();
   }
+  /* 12 Dec 2026: on a phone the chat fills the screen; when the keyboard opens (iPhone Safari keeps the page's height) the chat shrinks to the
+     part of the screen left above it, so the box you type in and the newest message stay in view */
+  function fitKb() {
+    var vv = window.visualViewport, w = HC.el; if (!vv || !w) return;
+    if (window.innerWidth > 760) { w.style.top = ''; w.style.height = ''; w.style.bottom = ''; return; }
+    var full = Math.abs(vv.height - window.innerHeight) < 2 && vv.offsetTop === 0;
+    w.style.top = full ? '' : vv.offsetTop + 'px'; w.style.height = full ? '' : vv.height + 'px'; w.style.bottom = full ? '' : 'auto';
+    if (!full) { var bd = w.querySelector('.jvbody'); if (bd) bd.scrollTop = bd.scrollHeight; }
+  }
+  if (window.visualViewport && !window.__jvKb) { window.__jvKb = 1; window.visualViewport.addEventListener('resize', fitKb); window.visualViewport.addEventListener('scroll', fitKb); }
   function fromHash() { var m = /^#jarvis(?:\/(h[0-9]{14}[0-9a-f]{4}))?$/.exec(location.hash || ''); if (m) chat(m[1] || null); }
   window.JVChat = {
     mount: function (opts) { O = opts; O.seenKey = O.seenKey || 'jvSeen'; css(); fab(); fromHash(); if (!window.__jvHash) { window.__jvHash = 1; window.addEventListener('hashchange', fromHash); document.addEventListener('visibilitychange', function () { if (!document.hidden && HC.el && HC.load) HC.load(); }); } },
