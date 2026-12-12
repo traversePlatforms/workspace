@@ -174,7 +174,10 @@ if ($action === 'data') {
     if ($cid !== '' && isset($vis[$cid])) {   /* one client at a time: the page never gets two clients' posts in one answer */
         $posts = []; foreach ($S['posts'] as $p) if ($p['client'] === $cid && $p['status'] !== 'removed') $posts[] = pcPostView($S, $p);
         usort($posts, fn($a, $b) => [$a['at'] === null, $a['at']] <=> [$b['at'] === null, $b['at']]);
-        $o += ['client' => $cid, 'posts' => $posts, 'slots' => pcSlots($S['clients'][$cid], pcNow(), 16)];
+        /* 2026-12-12: the removed posts (newest removal first, to bring back) and the skipped days (to undo) */
+        $rem = []; foreach ($S['posts'] as $p) if ($p['client'] === $cid && $p['status'] === 'removed') $rem[] = pcPostView($S, $p);
+        usort($rem, fn($a, $b) => (int) ($b['removed']['at'] ?? $b['replaced']['at'] ?? 0) <=> (int) ($a['removed']['at'] ?? $a['replaced']['at'] ?? 0));
+        $o += ['client' => $cid, 'posts' => $posts, 'slots' => pcSlots($S['clients'][$cid], pcNow(), 16), 'removed' => array_slice($rem, 0, 40), 'skips' => pcSkipsView($S, $cid)];
     } else {   /* the overview: counts only */
         $cnt = []; foreach ($S['posts'] as $p) if ($p['status'] !== 'removed' && inScope((string) $p['client'])) { $k = $p['status']; if ($k === 'draft' && pcOpenRequest($p)) $k = 'changes'; $cnt[$p['client']][$k] = ($cnt[$p['client']][$k] ?? 0) + 1; }
         $o['counts'] = $cnt;
@@ -259,6 +262,9 @@ function afterChange(array &$p, string $before, string $ME, $answer): void {
 /** 30 Nov: a "Waiting on Matthew" line is about the open request: it goes when the request is answered or closed */
 function pcNoticeDone(array &$p): void { if (($p['notice']['kind'] ?? '') === 'waiting') $p['notice'] = null; }
 function needEditorOrMatthew(string $what): void { global $SCOPE, $ROLE; if ($SCOPE !== null || !in_array($ROLE, ['admin', 'editor'], true)) fail('Only the editor or Matthew ' . $what . '.', 403); }
+/** Remove, Bring back, Keep on its date, Skip this day (2026-12-12): whoever writes drafts here (Matthew, a client's approver, the editor, a
+    drafter); never a viewer (refused above) and never Claude Check, whose sign-in only reads */
+function needWriter(): void { global $ME, $VIEWER; if ($VIEWER || $ME === 'Claude Check') fail('This sign-in only reads. Removing, skipping a day and Keep on its date are for the people who write the posts.', 403); }
 function editable(array $p): void {
     if (in_array($p['status'], ['publishing', 'published'], true)) fail('This post has gone (or is going) out, so it cannot change. Facebook and Instagram posts cannot be edited from here.', 409);
     if ($p['status'] === 'failed') fail('Move it back to draft first.', 409);
@@ -495,10 +501,53 @@ switch ($action) {
         });
         out(['ok' => true, 'post' => $p]);
     }
-    case 'remove': {
-        needApprover();
-        pcMutate(function (array &$S) use ($id, $ME) { $p = needPost($S, $id); if (in_array($p['status'], ['publishing', 'published', 'approved'], true)) fail($p['status'] === 'approved' ? 'Unapprove it first.' : 'It has gone out.', 409); $p['status'] = 'removed'; pcLog($p, $ME, 'Removed'); $S['posts'][$id] = $p; });
-        out(['ok' => true]);
+    case 'remove': {   /* 2026-12-12: any post that has not gone out (an approved one too: its approval goes with it); kept as Removed, never deleted */
+        needWriter();
+        $r = pcMutate(function (array &$S) use ($id, $ME) {
+            $p = needPost($S, $id); if (in_array($p['status'], ['publishing', 'published'], true)) fail('It has gone out (or is going out now), so it stays.', 409);
+            pcRemoveOut($p, $ME); $S['posts'][$id] = $p; return pcPostView($S, $p);
+        });
+        out(['ok' => true, 'post' => $r]);
+    }
+    case 'restore': {   /* "Bring back": a removed post becomes a draft on its own date, needing approval again */
+        needWriter();
+        $r = pcMutate(function (array &$S) use ($id, $ME) {
+            $p = $S['posts'][$id] ?? null; if (!$p || $p['status'] !== 'removed' || !inScope((string) $p['client'])) fail('No such removed post.', 404);
+            if (($e = pcBringBack($p, $ME)) !== null) fail($e, 409);
+            $S['posts'][$id] = $p; return pcPostView($S, $p);
+        });
+        out(['ok' => true, 'post' => $r]);
+    }
+    case 'pin': {   /* "Keep on its date" (tournaments, events, holidays): Skip this day and roll forward never move it. Not part of the fingerprint. */
+        needWriter(); $on = !empty($body['on']); $why = pcClean($body['why'] ?? '', 120);
+        $r = pcMutate(function (array &$S) use ($id, $on, $why, $ME) {
+            $p = needPost($S, $id);
+            if ($on) { $p['pinned'] = ['why' => $why, 'at' => pcNow(), 'by' => $ME]; pcLog($p, $ME, 'Keep on its date: on' . ($why !== '' ? ' (' . $why . ')' : '') . '. Skip this day never moves it'); }
+            elseif (!empty($p['pinned'])) { unset($p['pinned']); pcLog($p, $ME, 'Keep on its date: off. It moves with the schedule again'); }
+            $S['posts'][$id] = $p; return pcPostView($S, $p);
+        });
+        out(['ok' => true, 'post' => $r]);
+    }
+    case 'skip': {   /* "Skip this day": {client, day, [go: true, hash]}; without go only the preview, with go the moves (the hash of the preview looked at) */
+        needWriter(); $cid = (string) ($body['client'] ?? ''); $day = (string) ($body['day'] ?? '');
+        if (empty($body['go'])) { $S = pcState(); needClient($S, $cid); $plan = pcSkipPlan($S, $cid, $day); if (isset($plan['error'])) fail($plan['error']); out(['ok' => true, 'plan' => $plan]); }
+        $r = pcMutate(function (array &$S) use ($cid, $day, $body, $ME) {
+            $c = needClient($S, $cid); if (!empty($c['archived'])) fail('This client is archived.', 409);
+            $x = pcSkipDo($S, $cid, $day, (string) ($body['hash'] ?? ''), $ME);
+            if (isset($x['error'])) { http_response_code((int) ($x['code'] ?? 400)); out(['ok' => false, 'error' => $x['error']] + (isset($x['plan']) ? ['plan' => $x['plan']] : [])); }
+            return $x;
+        });
+        out(['ok' => true, 'skip' => $r]);
+    }
+    case 'skipundo': {   /* Undo a skip (from the Skipped days list), until something of that client has gone out */
+        needWriter(); $sid = (string) ($body['skip'] ?? '');
+        $r = pcMutate(function (array &$S) use ($sid, $ME) {
+            $k = null; foreach ((array) ($S['skips'] ?? []) as $x) if ($x['id'] === $sid) $k = $x;
+            if (!$k || !inScope((string) $k['client'])) fail('No such skip.', 404);
+            $x = pcSkipUndo($S, $sid, $ME); if (isset($x['error'])) fail($x['error'], (int) ($x['code'] ?? 409));
+            return $x;
+        });
+        out($r);
     }
 
     /* ---- clients (Matthew only): name, colour, the Page and Instagram account, the default days and times, the rules note.

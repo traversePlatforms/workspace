@@ -217,6 +217,165 @@ function pcReplaceBack(array &$p, string $by): ?string {
     return null;
 }
 
+/* ---- Remove, Keep on its date, Skip this day (2026-12-12, Matthew: "give me the option also to remove posts from the post calendars in case
+   we dont want something to post or want to skip a day, also an optoin maybe like skip this day, and everything will go down a date. with the
+   exceptions of holidays, or post we said we want schedule like for peak for exmaple tournaments events etc."). Nothing is ever deleted: a
+   removed post is status Removed with who/when and can be brought back as a draft; a skip is kept (S['skips']) with every move, so it can be
+   undone until something of that client has gone out. A moved post's date is part of its fingerprint, so an approved post that moves is a
+   draft again and needs its approver's tap. ---- */
+/** the first words of a post, as a confirm question or a preview names it */
+function pcFirstWords(array $p, int $n = 60): string {
+    if (pcIsNl($p)) $w = (string) ($p['nl']['subject'] ?? '');
+    else { $fb = (string) ($p['fb'] ?? ''); $ig = (string) ($p['ig'] ?? ''); $w = $fb !== '' ? $fb : ($ig !== '' ? $ig : (string) ($p['li'] ?? '')); }
+    $w = trim(preg_replace('/\s+/u', ' ', $w) ?? '');
+    return $w === '' ? '(no words yet)' : (mb_strlen($w) > $n ? rtrim(mb_substr($w, 0, $n)) . '...' : $w);
+}
+/** the US federal holiday on a Colorado date (Y-m-d), or null: the dates themselves (not the Friday/Monday days off) */
+function pcHoliday(string $ymd): ?string {
+    static $memo = [];
+    $y = (int) substr($ymd, 0, 4); if ($y < 2000 || $y > 2100) return null;
+    if (!isset($memo[$y])) {
+        $nth = function (int $m, int $dow, int $n) use ($y): string {   /* the nth weekday of a month; n = -1: the last */
+            if ($n > 0) { $d = new DateTime(sprintf('%04d-%02d-01', $y, $m)); while ((int) $d->format('w') !== $dow) $d->modify('+1 day'); $d->modify('+' . (7 * ($n - 1)) . ' days'); }
+            else { $d = new DateTime(sprintf('%04d-%02d-01', $y, $m)); $d->modify('last day of this month'); while ((int) $d->format('w') !== $dow) $d->modify('-1 day'); }
+            return $d->format('Y-m-d');
+        };
+        $memo[$y] = [sprintf('%04d-01-01', $y) => "New Year's Day", $nth(1, 1, 3) => 'Martin Luther King Jr. Day', $nth(2, 1, 3) => "Washington's Birthday (Presidents' Day)",
+            $nth(5, 1, -1) => 'Memorial Day', sprintf('%04d-06-19', $y) => 'Juneteenth', sprintf('%04d-07-04', $y) => 'Independence Day', $nth(9, 1, 1) => 'Labor Day',
+            $nth(10, 1, 2) => 'Columbus Day', sprintf('%04d-11-11', $y) => 'Veterans Day', $nth(11, 4, 4) => 'Thanksgiving', sprintf('%04d-12-25', $y) => 'Christmas Day'];
+    }
+    return $memo[$y][$ymd] ?? null;
+}
+/** take a post off the calendar by hand (never deleted: status Removed, with who, when and what it was) */
+function pcRemoveOut(array &$p, string $by): void {
+    $was = (string) $p['status']; $ab = $p['approval']['by'] ?? null;
+    $p['removed'] = ['by' => $by, 'at' => pcNow(), 'was' => $was, 'approvedBy' => $ab];
+    $p['status'] = 'removed'; $p['approval'] = null; $p['claimed'] = 0;
+    pcLog($p, $by, 'Removed' . ($was === 'approved' ? ' (it was approved' . ($ab ? ' by ' . $ab : '') . '; the approval is gone)' : '') . '. Kept, so it can be brought back');
+}
+/** bring back a removed post (by hand or replaced): a draft on its own date, needing an approver's tap again */
+function pcBringBack(array &$p, string $by): ?string {
+    if ($p['status'] !== 'removed') return 'That post is not removed.';
+    if (is_array($p['replaced'] ?? null)) return pcReplaceBack($p, $by);
+    $p['status'] = 'draft'; $p['approval'] = null; $p['restored'] = ['by' => $by, 'at' => pcNow()] + (is_array($p['removed'] ?? null) ? $p['removed'] : []); unset($p['removed']);
+    pcLog($p, $by, 'Brought back (a draft again; approve it again if it should go out)');
+    return null;
+}
+/** why a post stays where it is when a day is skipped, or null when it moves with the run */
+function pcSkipStays(array $p): ?string {
+    if (in_array($p['status'], ['publishing', 'published'], true)) return 'has gone out';
+    if ($p['status'] === 'failed') return 'did not go out (back to draft first)';
+    if (pcIsNl($p)) return 'a newsletter keeps its date';
+    if (!empty($p['pinned'])) return 'kept on its date' . (is_array($p['pinned']) && ($p['pinned']['why'] ?? '') !== '' ? ': ' . $p['pinned']['why'] : '');
+    if (($h = pcHoliday(pcWall((int) $p['at'], 'Y-m-d'))) !== null) return 'on ' . $h;
+    return null;
+}
+/** what "Skip this day" would do for a client from $day (Y-m-d, Colorado): every unsent post on that day and after it moves, in order, to the
+    client's next posting slot (its posting days and times, of its own type when the client has slots of that type; none at all: the next day at
+    the same time); never onto the skipped day, a US federal holiday, or a day where a post that stays goes to one of the same places. Posts
+    that stay: Keep on its date, holiday-dated, newsletters, gone out or failed. Undated posts are not touched. */
+function pcSkipPlan(array $S, string $cid, string $day): array {
+    $c = $S['clients'][$cid] ?? null;
+    if (!$c || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $day) || pcAt($day, '12:00') === null) return ['error' => 'That day does not look right.'];
+    $move = []; $stay = [];
+    foreach ($S['posts'] as $p) {
+        if ($p['client'] !== $cid || $p['status'] === 'removed' || empty($p['at']) || pcWall((int) $p['at'], 'Y-m-d') < $day) continue;
+        if (($why = pcSkipStays($p)) !== null) $stay[] = [$p, $why]; else $move[] = $p;
+    }
+    usort($move, fn($a, $b) => [(int) $a['at'], $a['id']] <=> [(int) $b['at'], $b['id']]);
+    usort($stay, fn($a, $b) => (int) $a[0]['at'] <=> (int) $b[0]['at']);
+    $slots = (array) ($c['slots'] ?? []); $types = array_unique(array_map(fn($s) => $s['type'] ?? 'single', $slots));
+    $ok = function (int $at, array $targets) use ($day, $stay): bool {
+        $d = pcWall($at, 'Y-m-d');
+        if ($d === $day || pcHoliday($d) !== null) return false;
+        foreach ($stay as [$q]) { if (pcWall((int) $q['at'], 'Y-m-d') !== $d) continue; $t = (array) ($q['targets'] ?? []); if (!$t || !$targets || array_intersect($t, $targets)) return false; }
+        return true;
+    };
+    $moves = []; $prev = 0; $tz = new DateTimeZone(PC_TZ);
+    foreach ($move as $p) {
+        $from = (int) $p['at']; $bound = max($from, $prev); $to = null; $tg = (array) ($p['targets'] ?? []);
+        if ($slots) {
+            $type = in_array($p['type'], $types, true) ? (string) $p['type'] : '';
+            foreach (pcSlots($c, $bound, 200, $type) as $s) if ($ok((int) $s['at'], $tg)) { $to = (int) $s['at']; break; }
+        } else {
+            $d = (new DateTime('@' . $from))->setTimezone($tz); $hm = $d->format('H:i');
+            for ($i = 0; $i < 400 && $to === null; $i++) { $d->modify('+1 day'); $at = pcAt($d->format('Y-m-d'), $hm); if ($at !== null && $at > $bound && $ok($at, $tg)) $to = $at; }
+        }
+        if ($to === null) return ['error' => 'No free posting day was found for "' . pcFirstWords($p, 40) . '" in the next months. Check the posting days.'];
+        $moves[] = ['id' => $p['id'], 'from' => $from, 'to' => $to, 'fromLabel' => pcWall($from, 'D j M, g:i a'), 'toLabel' => pcWall($to, 'D j M, g:i a'),
+            'words' => pcFirstWords($p), 'type' => (string) $p['type'], 'status' => $p['status'] === 'draft' && pcOpenRequest($p) ? 'changes' : (string) $p['status'], 'approved' => $p['status'] === 'approved'];
+        $prev = $to;
+    }
+    $stays = array_map(fn($x) => ['id' => $x[0]['id'], 'at' => (int) $x[0]['at'], 'label' => pcWall((int) $x[0]['at'], 'D j M, g:i a'), 'words' => pcFirstWords($x[0]), 'why' => $x[1]], $stay);
+    $kept = count(array_filter($stay, fn($x) => !in_array($x[0]['status'], ['publishing', 'published', 'failed'], true)));
+    $appr = count(array_filter($moves, fn($m) => $m['approved']));
+    $hash = hash('sha256', json_encode([$cid, $day, array_map(fn($m) => [$m['id'], $m['from'], $m['to'], $m['status']], $moves)]));
+    $hol = pcHoliday($day);
+    return ['client' => $cid, 'day' => $day, 'dayLabel' => pcWall((int) pcAt($day, '12:00'), 'D j M Y'), 'moves' => $moves, 'stays' => $stays, 'moving' => count($moves), 'staying' => $kept,
+        'reapprove' => $appr, 'hash' => $hash, 'noSlots' => !$slots,
+        'summary' => count($moves) . ' post' . (count($moves) === 1 ? '' : 's') . ' move, ' . $kept . ' stay (kept on their date)' . ($appr ? '. ' . $appr . ' approved post' . ($appr === 1 ? '' : 's') . ' will need approval again' : '') . '.'] + ($hol ? ['holiday' => $hol] : []);
+}
+/** carry out a skip whose plan the person looked at ($hash); returns the skip record. Under pcMutate. */
+function pcSkipDo(array &$S, string $cid, string $day, string $hash, string $by): array {
+    $plan = pcSkipPlan($S, $cid, $day); if (isset($plan['error'])) return $plan;
+    if ($plan['hash'] !== $hash) return ['error' => 'The calendar changed since the preview. Look at it again.', 'code' => 409, 'plan' => $plan];
+    if (!$plan['moves']) return ['error' => 'Nothing moves: there are no posts on or after that day to slide down.', 'code' => 409];
+    $sid = pcId('k'); $label = $plan['dayLabel'];
+    foreach ($plan['moves'] as $m) {
+        $p = &$S['posts'][$m['id']]; $was = (string) $p['status'];
+        $p['at'] = $m['to'];
+        if ($was === 'approved') { $p['status'] = 'draft'; $p['approval'] = null; pcLog($p, $by, 'Approval dropped: its date moved (Skip this day)'); }
+        pcLog($p, $by, 'Moved from ' . $m['fromLabel'] . ' to ' . $m['toLabel'] . ': ' . $label . ' was skipped (' . $sid . ')');
+        unset($p);
+    }
+    $rec = ['id' => $sid, 'client' => $cid, 'day' => $day, 'by' => $by, 'at' => pcNow(), 'moves' => array_map(fn($m) => ['id' => $m['id'], 'from' => $m['from'], 'to' => $m['to'], 'was' => $m['status']], $plan['moves']),
+        'stays' => array_column($plan['stays'], 'id'), 'sent' => pcSentCount($S, $cid), 'undone' => null];
+    $S['skips'] = array_slice(array_merge((array) ($S['skips'] ?? []), [$rec]), -100);
+    pcEvent(['t' => 'client', 'id' => $cid, 'by' => $by, 'what' => 'skipped ' . $day . ': ' . count($plan['moves']) . ' post(s) moved down one slot (' . $sid . ')']);
+    return $rec + ['summary' => $plan['summary'], 'reapprove' => $plan['reapprove']];
+}
+/** how many places this client's posts have gone to so far (each post's done entries): a skip remembers it, so "something went out since" is a count, not a clock */
+function pcSentCount(array $S, string $cid): int { $n = 0; foreach ($S['posts'] as $p) if ($p['client'] === $cid) $n += count((array) ($p['done'] ?? [])); return $n; }
+/** whether a skip can still be undone: not already, and nothing of that client has gone out (or is going) since it was made */
+function pcSkipUndoable(array $S, array $k): ?string {
+    if (!empty($k['undone'])) return 'already undone';
+    foreach ($S['posts'] as $p) if ($p['client'] === $k['client'] && $p['status'] === 'publishing') return 'a post is going out now';
+    if (pcSentCount($S, (string) $k['client']) !== (int) ($k['sent'] ?? -1)) return 'a post has gone out since';
+    return null;
+}
+/** undo a skip: each post it moved goes back to its old date and time, unless it has been moved, removed or sent since (those stay as they are). Under pcMutate. */
+function pcSkipUndo(array &$S, string $sid, string $by): array {
+    $i = null; foreach ((array) ($S['skips'] ?? []) as $n => $k) if ($k['id'] === $sid) $i = $n;
+    if ($i === null) return ['error' => 'No such skip.', 'code' => 404];
+    $k = $S['skips'][$i];
+    if (($why = pcSkipUndoable($S, $k)) !== null) return ['error' => 'This skip can\'t be undone: ' . $why . '. Move posts by hand instead.', 'code' => 409];
+    $back = 0; $left = [];
+    foreach ($k['moves'] as $m) {
+        if (!isset($S['posts'][$m['id']])) { $left[] = $m['id']; continue; }
+        $p = &$S['posts'][$m['id']];
+        if (!in_array($p['status'], ['draft', 'changes', 'approved'], true) || (int) $p['at'] !== (int) $m['to']) { $left[] = $m['id']; unset($p); continue; }
+        $p['at'] = (int) $m['from'];
+        if ($p['status'] === 'approved') { $p['status'] = 'draft'; $p['approval'] = null; pcLog($p, $by, 'Approval dropped: its date moved (skip undone)'); }
+        pcLog($p, $by, 'Back to ' . pcWall((int) $m['from'], 'D j M, g:i a') . ': the skip of ' . pcWall((int) pcAt($k['day'], '12:00'), 'D j M') . ' was undone (' . $sid . ')');
+        unset($p); $back++;
+    }
+    $S['skips'][$i]['undone'] = ['by' => $by, 'at' => pcNow(), 'back' => $back, 'left' => $left];
+    pcEvent(['t' => 'client', 'id' => $k['client'], 'by' => $by, 'what' => 'skip ' . $sid . ' undone: ' . $back . ' post(s) back' . ($left ? ', ' . count($left) . ' left as they are' : '')]);
+    return ['ok' => true, 'back' => $back, 'left' => $left];
+}
+/** the skips of a client as the page lists them (newest first), with whether each can still be undone */
+function pcSkipsView(array $S, string $cid): array {
+    $o = [];
+    foreach (array_reverse((array) ($S['skips'] ?? [])) as $k) {
+        if ($k['client'] !== $cid) continue;
+        $why = pcSkipUndoable($S, $k);
+        $o[] = ['id' => $k['id'], 'day' => $k['day'], 'dayLabel' => pcWall((int) pcAt($k['day'], '12:00'), 'D j M Y'), 'by' => $k['by'], 'at' => $k['at'], 'moved' => count($k['moves']),
+            'undone' => $k['undone'], 'canUndo' => $why === null, 'why' => $why];
+        if (count($o) >= 10) break;
+    }
+    return $o;
+}
+
 /* ---- checks before Approve: every reason a post could not go out as shown ---- */
 function pcProblems(array $S, array $p): array {
     if (($p['type'] ?? '') === 'newsletter') return pcNlProblems($S, $p);   /* 2026-12-12: newsletter.php */

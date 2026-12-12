@@ -326,15 +326,17 @@ await shot('13-client-post');
   sp = (await call('data&client=sixfold')).posts.find((p) => p.id === s3.id);
   ok(sp.images[0].file === sp.card.orig.file && !sp.card.bg && await js(`!document.getElementById('corig') && !document.getElementById('cmove')`), 'Put the original card back: the first card again');
   /* a change request with photos */
-  ok(await pickFiles(`document.getElementById('rqadd')`, [PHOTO, PHOTO]), 'Attach photos opens the picker'); await sleep(1500);
+  ok(await pickFiles(`document.getElementById('rqadd')`, [PHOTO, PHOTO]), 'Attach photos opens the picker');
+  for (let i = 0; i < 100 && !(await js(`document.querySelectorAll('#rqph img').length===2`)); i++) await sleep(100);   /* 12 Dec: the phone-size JPEGs take longer on a busy machine; a fixed 1.5 s sent the request without them */
   ok(await js(`document.querySelectorAll('#rqph img').length===2`), 'two photos wait with the request');
   await click(`document.querySelector('[data-rqx="1"]')`); await sleep(200);
   ok(await js(`document.querySelectorAll('#rqph img').length===1`), 'she can take one off again');
-  await js(`document.getElementById('rq').value='Use this photo on the card please.'`); await click(`document.getElementById('rqgo')`); await sleep(1200);
+  await js(`document.getElementById('rq').value='Use this photo on the card please.'`); await click(`document.getElementById('rqgo')`);
+  for (let i = 0; i < 80 && !(await js(`!!document.querySelector('.req .rqph img')`)); i++) await sleep(100);
   ok(await js(`!!document.querySelector('.req .rqph img') && document.querySelector('.req .rqph img').src.indexOf('action=reqphoto')>0`), 'the open request shows her photo');
   await js(`document.querySelector('.req').scrollIntoView()`); for (let i = 0; i < 40 && !(await js(`document.querySelector('.req .rqph img').naturalWidth>0`)); i++) await sleep(100); ok(await js(`document.querySelector('.req .rqph img').naturalWidth>0`), 'and it loads (through the sign-in, not a public address)');
   sp = (await call('data&client=sixfold')).posts.find((p) => p.id === s3.id);
-  ok(sp.status === 'changes' && sp.openRequest.photos.length === 1 && sp.openRequest.photos[0].w === 1600, 'the server has the request and its photo (made a JPEG at full size, under 2160 px)');
+  ok(sp.status === 'changes' && ((sp.openRequest || {}).photos || []).length === 1 && sp.openRequest.photos[0].w === 1600, 'the server has the request and its photo (made a JPEG at full size, under 2160 px)');
   await shot('16-request-photo');
   /* 30 Nov: the notice line the request helper puts on a post it can't change ("Waiting on Matthew: ..."), on its card and at the top of the post */
   const nt = await call('notice', { id: s3.id, text: 'Waiting on Matthew: the new words need him.', kind: 'waiting' }); ok(nt.ok, 'the editor puts a Waiting on Matthew line on the post');
@@ -346,6 +348,52 @@ await shot('13-client-post');
   await call('notice', { id: s3.id, text: '' }); await send('Page.reload'); await sleep(1800);
   ok(await js(`!document.getElementById('notice') && !document.querySelector('.card[data-p="${s3.id}"] .ntc')`), 'taken off: gone from the post and the card');
 }
+/* Remove, Keep on its date, Skip this day (2026-12-12), as Jen on a phone */
+{
+  ck = ''; await call('signin', { code: EDITOR });
+  const x1 = await call('create', { client: 'sixfold', fb: 'Alpha UI post words', ig: 'Alpha UI', targets: ['fb', 'ig'], date: '2029-11-13', time: '15:00' });
+  const x2 = await call('create', { client: 'sixfold', fb: 'Bravo UI post words', ig: 'Bravo UI', targets: ['fb', 'ig'], date: '2029-11-15', time: '15:00' });
+  const x3 = await call('create', { client: 'sixfold', fb: 'Tournament UI day', ig: 'Tournament UI', targets: ['fb', 'ig'], date: '2029-11-14', time: '10:00' });
+  const post = async (id) => (await call('data&client=sixfold')).posts.find((p) => p.id === id);
+  const waitFor = async (e, n = 60) => { for (let i = 0; i < n && !(await js(e)); i++) await sleep(100); return js(e); };
+  await js(`window.confirm=function(m){window.__cm=m;return true}`);
+  await send('Page.reload'); await sleep(1800); await js(`window.confirm=function(m){window.__cm=m;return true}`);
+  ok(await js(`!!document.getElementById('skipday')`), 'the calendar has Skip a day');
+  await click(`document.querySelector('.card[data-p="${x3.id}"]')`); await waitFor(`!!document.getElementById('ptools')`);
+  ok(await js(`!!document.getElementById('pkeep') && !document.getElementById('pkeep').checked && !!document.getElementById('premove') && !!document.getElementById('pskip')`), 'a post shows Keep on its date (off), Skip and Remove');
+  await click(`document.getElementById('pkeep')`); await sleep(900);
+  ok(!!(await post(x3.id)).pinned && await js(`document.getElementById('pkeep').checked && document.getElementById('savebar').hidden`), 'Keep on its date: one tap, kept on the server, nothing left unsaved');
+  await shot('20-keep-on-date');
+  await click(`document.getElementById('back')`); await sleep(900);
+  ok(await js(`/Keeps its date/.test(document.querySelector('.card[data-p="${x3.id}"] .tags').textContent)`), 'its card shows "Keeps its date"');
+  /* Skip this day from a post: the preview, then the move */
+  await click(`document.querySelector('.card[data-p="${x1.id}"]')`); await waitFor(`!!document.getElementById('pskip')`);
+  ok(await js(`document.getElementById('pskip').textContent==='Skip Tue, Nov 13...'`), 'the post offers Skip with its day ("Skip Tue, Nov 13...")');
+  await click(`document.getElementById('pskip')`); await waitFor(`!!document.getElementById('ksum')`);
+  ok(await js(`document.getElementById('kday').value==='2029-11-13' && document.getElementById('ksum').textContent==='2 posts move, 1 stay (kept on their date).'`), 'preview: "2 posts move, 1 stay (kept on their date)."');
+  ok(await js(`(function(){var t=document.getElementById('kprev').textContent;return t.indexOf('Tue 13 Nov, 3:00 pm →')>=0 && t.indexOf('Alpha UI post words')>=0 && t.indexOf('Tournament UI day')>=0 && /kept on its date/.test(t)})()`), 'preview lists old -> new and the post that stays, with why');
+  ok((await post(x1.id)).at === Math.floor(Date.parse('2029-11-13T22:00:00Z') / 1000), 'nothing moved by the preview');
+  await shot('21-skip-preview');
+  await click(`document.getElementById('kgo')`); await waitFor(`document.getElementById('sheet').hidden`);
+  const m1 = await post(x1.id);
+  ok(m1.at > Math.floor(Date.parse('2029-11-13T22:00:00Z') / 1000) && m1.log.some((l) => l.by === 'Jen Test' && /was skipped/.test(l.what)), 'skipped: the post moved to a later slot, logged as Jen');
+  ok((await post(x3.id)).at === Math.floor(Date.parse('2029-11-14T17:00:00Z') / 1000), 'the kept post stayed');
+  await waitFor(`!!document.querySelector('[data-undo]')`);
+  ok(await js(`!!document.querySelector('[data-undo]') && document.body.textContent.indexOf('Skipped days')>=0`), 'Skipped days lists it with Undo');
+  await shot('22-skipped-days');
+  await click(`document.querySelector('[data-undo]')`); await sleep(1200);
+  ok((await post(x1.id)).at === Math.floor(Date.parse('2029-11-13T22:00:00Z') / 1000) && /Undo the skip of Tue 13 Nov 2029/.test(await js(`window.__cm`)), 'Undo (after a confirm) puts the dates back');
+  /* Remove: the confirm names the first words and the date; Removed lists it; Bring back */
+  await click(`document.querySelector('.card[data-p="${x2.id}"]')`); await waitFor(`!!document.getElementById('premove')`);
+  await click(`document.getElementById('premove')`); await waitFor(`document.getElementById('sheet').hidden`);
+  ok(/^Remove "Bravo UI post words" \(Thu, Nov 15/.test(await js(`window.__cm`)), 'Remove asks first, naming the post\'s first words and date');
+  ok(!(await post(x2.id)) && (await call('data&client=sixfold')).removed.some((p) => p.id === x2.id), 'removed: off the calendar, kept as Removed');
+  await waitFor(`!!document.querySelector('[data-back="${x2.id}"]')`);
+  ok(await js(`!document.querySelector('.card[data-p="${x2.id}"]') && !!document.querySelector('[data-back="${x2.id}"]')`), 'the page lists it under Removed with Bring back');
+  await js(`document.querySelector('details.rmlist').open=true`); await shot('23-removed');
+  await click(`document.querySelector('[data-back="${x2.id}"]')`); await sleep(1200);
+  const b2 = await post(x2.id); ok(b2 && b2.status === 'draft' && await js(`!!document.querySelector('.card[data-p="${x2.id}"]')`), 'Bring back: a draft on the calendar again');
+}
 /* view only (2026-12-05 night, Matthew: "let them have view and read only access to the post and emails"): a viewer sign-in sees the
    calendar and its posts with a small "View only" label, and no button that changes anything */
 {
@@ -354,13 +402,13 @@ await shot('13-client-post');
   await send('Page.navigate', { url: ORIGIN + '/' + PUB + '/' }); await sleep(1200);
   await js(`document.getElementById('code').value=${JSON.stringify(VW)};document.getElementById('sf').requestSubmit()`); await sleep(1500);
   ok(await js(`!!document.querySelector('.band h1') && document.querySelector('.band h1').textContent.indexOf('Sixfold 365')>=0 && document.getElementById('viewonly') && document.getElementById('viewonly').textContent==='View only' && document.querySelectorAll('.card').length>0`), 'viewer: its client\'s calendar and posts, a "View only" label by the name');
-  ok(await js(`!document.getElementById('newp') && !document.getElementById('news') && !document.getElementById('days') && !document.querySelector('[data-slot]') `), 'viewer: no + New post, + New photo set, Posting days, + Add on an open slot'); await sleep(800); ok(await js(`!!document.getElementById('jvfab')`), 'viewer: the J.A.R.V.I.S. button (9 Dec: every sign-in; ask mode)');
+  ok(await js(`!document.getElementById('newp') && !document.getElementById('news') && !document.getElementById('days') && !document.querySelector('[data-slot]') && !document.getElementById('skipday') && !document.querySelector('[data-undo],[data-back]')`), 'viewer: no + New post, + New photo set, Posting days, + Add on an open slot'); await sleep(800); ok(await js(`!!document.getElementById('jvfab')`), 'viewer: the J.A.R.V.I.S. button (9 Dec: every sign-in; ask mode)');
   await click(`document.getElementById('pick')`); await sleep(200);
   ok(await js(`(function(){var t=[].map.call(document.querySelectorAll('#mbox button'),function(b){return b.textContent});return t.indexOf('Posting days')<0 && t.indexOf('Manage clients')<0 && t.indexOf('Sign out')>=0})()`), 'viewer menu: no Posting days, no client setup; Sign out');
   await js(`document.getElementById('menu').hidden=true`);
   await shot('18-viewer');
   await click(`document.querySelector('.card')`); await sleep(700);
-  ok(await js(`!document.getElementById('sheet').hidden && !document.getElementById('approve') && !document.getElementById('unapprove') && !document.getElementById('rqgo') && !document.getElementById('withdraw') && !document.getElementById('todraft') && !document.getElementById('addpic') && !document.querySelector('[data-rep],[data-rm],#cphoto,#copyfb') && document.getElementById('ffb').disabled && document.getElementById('fdate').disabled && document.querySelectorAll('.pic img, .pic video').length>=0 && !!document.querySelector('[data-pv]')`), 'viewer post: words, date, pictures and preview shown, every field disabled, no approve, request, picture or save buttons');
+  ok(await js(`!document.getElementById('sheet').hidden && !document.getElementById('approve') && !document.getElementById('unapprove') && !document.getElementById('rqgo') && !document.getElementById('withdraw') && !document.getElementById('todraft') && !document.getElementById('addpic') && !document.querySelector('[data-rep],[data-rm],#cphoto,#copyfb,#ptools,#premove,#pkeep,#pskip') && document.getElementById('ffb').disabled && document.getElementById('fdate').disabled && document.querySelectorAll('.pic img, .pic video').length>=0 && !!document.querySelector('[data-pv]')`), 'viewer post: words, date, pictures and preview shown, every field disabled, no approve, request, picture or save buttons');
   await shot('19-viewer-post');
 }
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));

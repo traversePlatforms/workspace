@@ -81,9 +81,42 @@ Matthew's approval calendar for the clients' Facebook and Instagram posts, with 
   **Levels (2026-12-09, Matthew: per person "view" or "full", a "draft" level to give later; nobody but Matthew sees Surge, Sixfold or
   Traverse):** the handoff names a `level`: `view` = viewer, `full` = `client` (the Peak client's own approver, as Jen is Sixfold's),
   `draft` = `drafter` (a new role: writes and edits drafts, pictures and answers to change requests for its clients only; never approves,
-  unapproves, requests changes, withdraws, removes, moves back to draft, changes the posting days, card recipes or notices). Every level
+  unapproves, requests changes, withdraws, moves back to draft, changes the posting days, card recipes or notices; since 12 Dec it may
+  Remove / Bring back, Keep on its date and Skip this day, like everyone who writes the posts). Every level
   is the Peak client only; a handoff session whose role or clients are anything else is signed out. Handoff sessions get no J.A.R.V.I.S.
   chat (no post calendar account for it to act as). Who has which level is set on the Peak desk (`php desk.php setapps "Name" posts:view|full|draft`).
+
+## Remove, Keep on its date, Skip this day (12 Dec 2026)
+
+Matthew, 12 Dec: "give me the option also to remove posts from the post calendars in case we dont want something to post or want to skip a
+day, also an optoin maybe like skip this day, and everything will go down a date. with the exceptions of holidays, or post we said we want
+schedule like for peak for exmaple tournaments events etc." Code: lib.php (`pcRemoveOut`, `pcBringBack`, `pcHoliday`, `pcSkipPlan`,
+`pcSkipDo`, `pcSkipUndo`), api/cal.php (`remove`, `restore`, `pin`, `skip`, `skipundo`), the page (`toolsBox`, `skipForm`).
+
+- **Who:** everyone who writes posts in that calendar: Matthew, a client's approver (Jen, Cammie), the editor, a drafter. Never a viewer and
+  never the account named Claude Check (read only): 403 before anything is read or changed. Approving is unchanged.
+- **Remove** (post sheet, "On the calendar" box): any post not publishing/published, an approved one too (its approval goes with it). Asks
+  first, naming the post's first words and date. Never deleted: status Removed + `removed` (by, at, was, approvedBy), logged. Listed under
+  **Removed** at the bottom of the calendar with **Bring back** (a draft on its own date, needing approval again; a post J.A.R.V.I.S.
+  replaced comes back the same way). The runner only ever sends `approved` posts, so a Removed one never goes (tested with a stale approval
+  record left on it).
+- **Keep on its date** (a tick box on the post, badge "Keeps its date" on its card): the old `pinned` flag, now settable from the page
+  (`pinned` = why, at, by). For tournaments, events, holidays. Not part of the fingerprint, so it never drops an approval. Roll forward and
+  J.A.R.V.I.S. already respect it.
+- **Skip this day** ("Skip a day" on the calendar, or "Skip <day>..." on a post): every post of that client on that day or later that has not
+  gone out (draft, changes, approved) moves, in date order, to the client's next posting slot after its own time (and after the post before
+  it), using slots of its own type when the client has any of that type; a client with no posting days: the next day at the same time.
+  **Stay where they are:** Keep on its date, posts dated on a US federal holiday (`pcHoliday`: the 11 federal dates themselves, not the
+  observed Friday/Monday), newsletters, failed/published/publishing posts, undated posts, posts before the day. **Never lands on:** the
+  skipped day, a federal holiday, or a day where a post that stays goes to one of the same places (so a Facebook post may share a day with a
+  newsletter). Preview first: "N posts move, M stay (kept on their date). K approved posts will need approval again", each old -> new date
+  and each stay with why; the go sends the preview's hash and is refused if the calendar changed. Moved approved posts become drafts
+  (their date is in the fingerprint); open change requests stay open. Each move logged on the post with the skip's id.
+- **Undo:** "Skipped days" on the calendar (last 10, `S['skips']`, last 100 kept) has Undo until something of that client has gone out
+  since (a count of sent places, not a clock) or is going out now: each post it moved goes back to its old date and time unless it was
+  moved, removed or sent since (those are left and listed). Undo never re-approves.
+- Tests: pc-test "remove, keep on its date, skip this day" (+ the viewer and drafter lists), pc-ui (Keep, Skip preview and go, Undo,
+  Remove with its question, Bring back).
 
 ## Newsletters (12 Dec 2026)
 
@@ -262,9 +295,9 @@ blocks its approval; `pc.mjs requests` (or `php runner.php requests` on the serv
 - `bash traverse/post-calendar/tools/deploy.sh` (backup to `~/upload-backups/before-postcal-<stamp>.tgz`, rename-into-place, md5 of every
   file); `--check` compares with live and sends nothing. `tools/token.sh compare|push` handles the token without printing it.
 - `node traverse/post-calendar/test/pc-test.mjs`: API and runner against a local stand-in for graph.facebook.com (nothing reaches Meta):
-  477 checks on 9 Dec (the handoff levels), 465 on 5 Dec (440 on 30 Nov, 336 on 19 Nov), LinkedIn against a local stand-in for linkedin.com included (the client sign-in and phone-video sections need ffmpeg +
+  566 checks on 12 Dec (Remove, Keep on its date, Skip this day), 477 on 9 Dec (the handoff levels), 465 on 5 Dec (440 on 30 Nov, 336 on 19 Nov), LinkedIn against a local stand-in for linkedin.com included (the client sign-in and phone-video sections need ffmpeg +
   ffprobe on PATH, else the video part is skipped).
-  `node traverse/post-calendar/test/pc-ui-test.mjs [shots-folder]`: the page in headless Chrome at phone size, 102 checks on 5 Dec (98 on 30 Nov) (87 on 19 Nov) (Change photo and request photos included; 68 on 18 Nov).
+  `node traverse/post-calendar/test/pc-ui-test.mjs [shots-folder]`: the page in headless Chrome at phone size, 121 checks on 12 Dec (102 on 5 Dec, 98 on 30 Nov) (87 on 19 Nov) (Change photo and request photos included; 68 on 18 Nov).
 - The old runner (`sixfold-tools/social-queue.php`, queue `sixfold-private/social-queue.json`) is folded in with `php runner.php
   migrate-queue <file>`: approvals kept; the new runner leaves migrated posts alone until the old queue file is retired.
 

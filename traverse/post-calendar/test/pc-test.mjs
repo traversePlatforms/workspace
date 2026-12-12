@@ -1265,7 +1265,7 @@ console.log('view only and the Peak handoff (2026-12-05)');
   const before = JSON.stringify(state()), media0 = readdirSync(join(SITE, 'public_html', PUB, 'media')).length, ev0 = readFileSync(join(DATA, 'events.log'), 'utf8').length;
   const W403 = [];
   for (const [a, b] of [['create', { client: 'peak', fb: 'x' }], ['edit', { id: PK, fb: 'hacked' }], ['edit', { id: PK, date: '2028-02-09', time: '09:00' }], ['approve', { id: PK }], ['unapprove', { id: PK2 }], ['request', { id: PK2, text: 'x' }],
-    ['withdraw', { id: PK }], ['todraft', { id: PK }], ['remove', { id: PK }], ['cardorig', { id: PK }], ['cardset', { id: PK, card: {} }], ['cardwords', { id: PK }], ['notice', { id: PK, text: 'x' }],
+    ['withdraw', { id: PK }], ['todraft', { id: PK }], ['remove', { id: PK }], ['cardorig', { id: PK }], ['cardset', { id: PK, card: {} }], ['cardwords', { id: PK }], ['notice', { id: PK, text: 'x' }], ['restore', { id: PK }], ['pin', { id: PK, on: true }], ['skip', { client: 'peak', day: '2028-03-02' }], ['skipundo', { skip: 'k1' }],
     ['client', { id: 'peak', slots: [{ d: 1, t: '09:00', type: 'single' }] }], ['client', { name: 'New Co', slots: [] }], ['clientarchive', { id: 'peak', archived: true }], ['liconnect', { id: 'surge' }], ['lipick', { id: 'surge', org: '1' }], ['lidisconnect', { id: 'surge' }],
     ['signin', null], ['edit', { id: SX, fb: 'x' }], ['approve', { id: SX }], ['nosuchaction', {}]]) {
     if (a === 'signin') continue;
@@ -1336,9 +1336,11 @@ console.log('view only and the Peak handoff (2026-12-05)');
     let dm = await D2('me'); ok(gd.status === 303 && dm.ok && dm.role === 'drafter' && JSON.stringify(dm.clients) === '["peak"]', 'level draft: role drafter, Peak only');
     const DP = (await D2('create', { client: 'peak', fb: 'Bria draft', date: '2028-03-02', time: '12:00' })).id; const dp = state().posts[DP];
     ok(!!DP && dp.status === 'draft' && dp.client === 'peak' && (await D2('edit', { id: DP, fb: 'Bria draft, edited' })).ok, 'level draft: writes and edits a Peak draft');
-    const D403 = []; for (const [a, b] of [['approve', { id: DP }], ['unapprove', { id: PK2 }], ['request', { id: PK2, text: 'x' }], ['withdraw', { id: PK }], ['todraft', { id: PK }], ['remove', { id: DP }], ['client', { id: 'peak', slots: [{ d: 1, t: '09:00', type: 'single' }] }], ['cardset', { id: DP }], ['cardwords', { id: DP }], ['notice', { id: DP, text: 'x' }], ['pages', null]]) {
+    const D403 = []; for (const [a, b] of [['approve', { id: DP }], ['unapprove', { id: PK2 }], ['request', { id: PK2, text: 'x' }], ['withdraw', { id: PK }], ['todraft', { id: PK }], ['client', { id: 'peak', slots: [{ d: 1, t: '09:00', type: 'single' }] }], ['cardset', { id: DP }], ['cardwords', { id: DP }], ['notice', { id: DP, text: 'x' }], ['pages', null]]) {
       const x = await D2(a, b); if (x._status !== 403) D403.push(a + ' ' + x._status); }
-    ok(!D403.length && state().posts[DP].status === 'draft', 'level draft: never approves, unapproves, requests changes, withdraws, moves back, removes, changes the posting days, the cards, notices' + (D403.length ? ' NOT: ' + D403.join(', ') : ''));
+    ok(!D403.length && state().posts[DP].status === 'draft', 'level draft: never approves, unapproves, requests changes, withdraws, moves back, changes the posting days, the cards, notices (Remove is a writer\'s since 12 Dec)' + (D403.length ? ' NOT: ' + D403.join(', ') : ''));
+    { const a1 = await D2('pin', { id: DP, on: true }), a2 = await D2('remove', { id: DP }), a3 = await D2('restore', { id: DP });
+      ok(a1.ok && a1.post.pinned.by === 'Bria Test' && a2.ok && a3.ok && state().posts[DP].status === 'draft', 'level draft: Keep on its date, Remove and Bring back (a writer\'s, 12 Dec)'); }
     ok((await D2('create', { client: 'sixfold', fb: 'x' }))._status === 404 && (await D2('edit', { id: SX, fb: 'x' }))._status === 404 && !JSON.stringify(await D2('data')).includes('Sixfold'), 'level draft: Sixfold does not exist for it');
     { const sf = join(DATA, 'sessions.json'), S = JSON.parse(readFileSync(sf, 'utf8')); for (const k of Object.keys(S)) if (S[k].handoff && S[k].name === 'Bria Test') S[k].clients = ['peak', 'sixfold']; writeFileSync(sf, JSON.stringify(S));
       ok((await D2('data'))._status === 401, 'a handoff session whose clients were widened by hand is signed out, never more than Peak'); }
@@ -1354,6 +1356,114 @@ console.log('view only and the Peak handoff (2026-12-05)');
   let j = await V2.call('signin', { code: VC }); ok(j.ok && j.role === 'viewer' && JSON.stringify(j.clients) === '["peak"]', 'addaccount viewer --clients peak: signs in as a Peak viewer');
   ok((await V2.call('approve', { id: PK }))._status === 403 && (await V2.call('edit', { id: SX, fb: 'x' }))._status === 403 && (await V2.call('data', null, '&client=peak')).posts.length >= 2, 'it reads Peak and every write is 403');
   await runPhp(['removeaccount', 'Code Viewer']);
+}
+
+/* ---- Remove, Keep on its date, Skip this day (2026-12-12, Matthew: "give me the option also to remove posts from the post calendars in case we
+   dont want something to post or want to skip a day, also an optoin maybe like skip this day, and everything will go down a date. with the
+   exceptions of holidays, or post we said we want schedule like for peak for exmaple tournaments events etc.") ---- */
+console.log('remove, keep on its date, skip this day');
+{
+  const DATA = join(SITE, 'post-calendar-data'), SF = join(DATA, 'state.json');
+  const pcDay = (t) => new Date(t * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+  const edit = (fn) => { const S = state(); fn(S); writeFileSync(SF, JSON.stringify(S)); };
+  let slots0; edit((S) => { slots0 = S.clients.sixfold.slots; S.clients.sixfold.slots = [{ d: 2, t: '15:00', type: 'single' }, { d: 4, t: '15:00', type: 'single' }, { d: 6, t: '14:00', type: 'photoset' }]; });
+  const W = (iso) => ts(iso);   /* Nov-Dec 2029 is MST: 15:00 = 22:00 UTC */
+  const mkd = (words, date, time, extra = {}) => mk('sixfold', { fb: words, ig: words, targets: ['fb', 'ig'], date, time, ...extra });
+  const Z = await mkd('Before the day', '2029-11-08', '15:00');
+  const PA = await mkd('Alpha post words', '2029-11-13', '15:00'); ok((await A.call('approve', { id: PA })).ok, 'skip setup: Alpha approved');
+  const PB2 = await mkd('Bravo post', '2029-11-15', '15:00');
+  const PC2 = await mkd('Charlie post', '2029-11-20', '15:00'); await A.call('request', { id: PC2, text: 'brighter please' });
+  const PH2 = await mkd('Happy Thanksgiving from all of us', '2029-11-22', '15:00');
+  const NL = (await E.call('create', { client: 'sixfold', type: 'newsletter', subject: 'November notes', body: '# Hi\n\nWords.', date: '2029-11-27', time: '09:00' })).id;
+  const PD2 = await mkd('Delta post', '2029-11-27', '15:00'); ok((await A.call('approve', { id: PD2 })).ok, 'skip setup: Delta approved');
+  const PK2 = await mkd('Tournament day: come play', '2029-11-29', '10:00');
+  const PE2 = await mkd('Echo post', '2029-11-29', '15:00');
+  const PU = (await E.call('create', { client: 'sixfold', fb: 'Undated', ig: 'Undated', unscheduled: true })).id;
+  ok(state().posts[PU].at === null && !!NL, 'skip setup: an undated draft and a newsletter');
+  /* Keep on its date: a visible toggle (pin), not part of the fingerprint */
+  const fpK = state().posts[PK2]; let j = await E.call('pin', { id: PK2, on: true });
+  ok(j.ok && j.post.pinned && j.post.pinned.by === 'Claude drafts' && j.post.fingerprint === (await A.call('data', null, '&client=sixfold')).posts.find((p) => p.id === PK2).fingerprint && state().posts[PK2].log.some((l) => /Keep on its date: on/.test(l.what)), 'Keep on its date: on, logged, who');
+  j = await A.call('pin', { id: PA, on: true }); ok(j.ok && j.post.status === 'approved' && j.post.approvedNow, 'Keep on its date on an approved post: still approved (not part of what was approved)');
+  j = await A.call('pin', { id: PA, on: false }); ok(j.ok && !j.post.pinned && j.post.status === 'approved' && state().posts[PA].log.some((l) => /Keep on its date: off/.test(l.what)), 'and off again');
+  /* the preview */
+  const before = JSON.stringify(state());
+  j = await E.call('skip', { client: 'sixfold', day: '2029-11-13' }); const pl = j.plan;
+  ok(j.ok && JSON.stringify(state()) === before, 'skip preview changes nothing');
+  ok(pl && pl.moving === 5 && pl.staying === 3 && pl.reapprove === 2 && pl.summary === '5 posts move, 3 stay (kept on their date). 2 approved posts will need approval again.', 'preview: "5 posts move, 3 stay (kept on their date). 2 approved posts will need approval again." (' + (pl && pl.summary) + ')');
+  const mv = Object.fromEntries((pl ? pl.moves : []).map((m) => [m.id, m.to]));
+  ok(mv[PA] === W('2029-11-15T22:00:00Z') && mv[PB2] === W('2029-11-20T22:00:00Z'), 'Tue 13 -> Thu 15, Thu 15 -> Tue 20 (the next posting slot, in order)');
+  ok(mv[PC2] === W('2029-11-27T22:00:00Z'), 'Tue 20 -> Tue 27: Thanksgiving (Thu 22) is stepped over, and the newsletter on Tue 27 does not block a Facebook post');
+  ok(mv[PD2] === W('2029-12-04T22:00:00Z') && mv[PE2] === W('2029-12-06T22:00:00Z'), 'Tue 27 -> Tue 4 Dec (Thu 29 has a Keep on its date post), Thu 29 -> Thu 6 Dec');
+  ok(!(PK2 in mv) && !(PH2 in mv) && !(NL in mv) && !(Z in mv) && !(PU in mv), 'the kept post, the Thanksgiving post, the newsletter, the earlier post and the undated post do not move');
+  const why = Object.fromEntries(pl.stays.map((s) => [s.id, s.why]));
+  ok(/kept on its date/.test(why[PK2]) && why[PH2] === 'on Thanksgiving' && /newsletter/.test(why[NL]), 'preview says why each stays (kept on its date, on Thanksgiving, a newsletter)');
+  ok(pl.moves.every((m) => m.fromLabel && m.toLabel && m.words) && pl.moves.find((m) => m.id === PA).fromLabel === 'Tue 13 Nov, 3:00 pm' && pl.moves.find((m) => m.id === PA).toLabel === 'Thu 15 Nov, 3:00 pm', 'preview lists old -> new date for each (Tue 13 Nov, 3:00 pm -> Thu 15 Nov, 3:00 pm)');
+  /* go: a stale preview is refused, the right one moves them */
+  j = await E.call('skip', { client: 'sixfold', day: '2029-11-13', go: true, hash: 'nope' }); ok(j._status === 409 && /changed since the preview/.test(j.error) && JSON.stringify(state()) === before, 'go with a preview that no longer matches: refused, nothing moved');
+  j = await E.call('skip', { client: 'sixfold', day: '2029-11-13', go: true, hash: pl.hash }); let S2 = state().posts;
+  ok(j.ok && j.skip.moves.length === 5 && j.skip.reapprove === 2, 'Skip this day: 5 posts moved');
+  ok(Object.entries(mv).every(([id, to]) => S2[id].at === to), 'every post is where the preview said');
+  ok(S2[PA].status === 'draft' && S2[PA].approval === null && S2[PD2].status === 'draft' && S2[PA].log.some((l) => /Approval dropped: its date moved/.test(l.what)), 'the two approved posts lost their approval (their date is in the fingerprint)');
+  ok(S2[PC2].status === 'changes' && S2[PK2].at === W('2029-11-29T17:00:00Z') && S2[PH2].at === W('2029-11-22T22:00:00Z') && S2[NL].at === W('2029-11-27T16:00:00Z') && S2[Z].at === W('2029-11-08T22:00:00Z'), 'the open change request stays open; the kept, holiday, newsletter and earlier posts kept their dates');
+  ok(S2[PB2].log.some((l) => l.by === 'Claude drafts' && /^Moved from Thu 15 Nov, 3:00 pm to Tue 20 Nov, 3:00 pm: Tue 13 Nov 2029 was skipped/.test(l.what)), 'each move is logged with who and from/to');
+  ok(readFileSync(join(DATA, 'events.log'), 'utf8').includes('skipped 2029-11-13'), 'the skip is in the events log');
+  let d = await A.call('data', null, '&client=sixfold'); let sk = d.skips.find((k) => k.id === j.skip.id);
+  ok(sk && sk.canUndo && sk.moved === 5 && sk.by === 'Claude drafts', 'the page lists the skip with Undo');
+  /* undo: back to the old dates (not re-approved); a post moved by hand since stays where it is */
+  await E.call('edit', { id: PE2, date: '2029-12-07', time: '15:00' });
+  j = await E.call('skipundo', { skip: sk.id }); S2 = state().posts;
+  ok(j.ok && j.back === 4 && j.left.length === 1 && j.left[0] === PE2, 'Undo: 4 back, the one moved by hand since left where it is');
+  ok(S2[PA].at === W('2029-11-13T22:00:00Z') && S2[PB2].at === W('2029-11-15T22:00:00Z') && S2[PC2].at === W('2029-11-20T22:00:00Z') && S2[PD2].at === W('2029-11-27T22:00:00Z') && S2[PE2].at === W('2029-12-07T22:00:00Z'), 'Undo puts the dates back');
+  ok(S2[PA].status === 'draft' && S2[PA].approval === null && S2[PA].log.some((l) => /skip of Tue 13 Nov was undone/.test(l.what)), 'Undo never approves: Alpha is a draft until its approver taps again');
+  ok((await E.call('skipundo', { skip: sk.id }))._status === 409, 'Undo twice: refused');
+  /* once something of the client has gone out, a skip can't be undone */
+  const pl2 = (await A.call('skip', { client: 'sixfold', day: '2029-12-04' })).plan; j = await A.call('skip', { client: 'sixfold', day: '2029-12-04', go: true, hash: pl2.hash });
+  ok(j.ok && j.skip.moves.length === pl2.moves.length && pl2.moves.length >= 1, 'a second skip');
+  edit((S) => { S.posts[Z].status = 'published'; S.posts[Z].done = { fb: { id: 'x', at: Math.floor(Date.now() / 1000) + 5 } }; });
+  d = await A.call('data', null, '&client=sixfold'); sk = d.skips.find((k) => k.id === j.skip.id);
+  ok(sk && !sk.canUndo && /gone out/.test(sk.why) && (await A.call('skipundo', { skip: j.skip.id }))._status === 409, 'something went out since: Undo refused (move by hand)');
+  /* no posting days: the next day at the same time */
+  edit((S) => { S.clients.sixfold.slots = []; });
+  const pl3 = (await A.call('skip', { client: 'sixfold', day: '2029-11-15' })).plan;
+  ok(pl3 && pl3.noSlots && pl3.moves[0].id === PB2 && pl3.moves[0].to === W('2029-11-16T22:00:00Z') && pl3.moves.find((m) => m.id === PC2).to === W('2029-11-21T22:00:00Z'), 'no posting days: each moves to the next day at its own time (Thu 15 -> Fri 16)');
+  ok(!pl3.moves.some((m) => pcDay(m.to) === '2029-11-22'), 'no posting days: still never onto Thanksgiving');
+  edit((S) => { S.clients.sixfold.slots = [{ d: 2, t: '15:00', type: 'single' }, { d: 4, t: '15:00', type: 'single' }]; });
+  /* Remove: any post not gone out, an approved one too; kept, listed, brought back as a draft */
+  ok((await A.call('approve', { id: PB2 })).ok, 'remove setup: Bravo approved');
+  j = await E.call('remove', { id: PB2 }); S2 = state().posts;
+  ok(j.ok && S2[PB2].status === 'removed' && S2[PB2].approval === null && S2[PB2].removed.by === 'Claude drafts' && S2[PB2].removed.was === 'approved' && S2[PB2].removed.approvedBy === 'Matthew Sharpe', 'Remove an approved post: Removed, its approval gone, who/when/what it was kept');
+  ok(S2[PB2].log.some((l) => l.by === 'Claude drafts' && /^Removed \(it was approved by Matthew Sharpe/.test(l.what)), 'the removal is logged');
+  d = await A.call('data', null, '&client=sixfold');
+  ok(!d.posts.some((p) => p.id === PB2) && d.removed.some((p) => p.id === PB2 && p.status === 'removed'), 'off the calendar, listed under Removed');
+  ok((await A.call('edit', { id: PB2, fb: 'x' }))._status === 404 && (await A.call('approve', { id: PB2 }))._status === 404, 'a removed post can\'t be edited or approved');
+  edit((S) => { S.posts[PH2].status = 'published'; });
+  ok((await A.call('remove', { id: PH2 }))._status === 409, 'a published post can\'t be removed');
+  edit((S) => { S.posts[PH2].status = 'publishing'; });
+  ok((await A.call('remove', { id: PH2 }))._status === 409, 'nor one going out now');
+  edit((S) => { S.posts[PH2].status = 'draft'; });
+  j = await E.call('restore', { id: PB2 }); S2 = state().posts;
+  ok(j.ok && S2[PB2].status === 'draft' && S2[PB2].approval === null && !S2[PB2].removed && S2[PB2].restored.by === 'Claude drafts' && S2[PB2].at === W('2029-11-15T22:00:00Z'), 'Bring back: a draft on its own date, needing approval again');
+  ok((await E.call('restore', { id: PB2 }))._status === 404, 'Bring back a post that is not removed: no such removed post');
+  /* who: Claude Check (read only), a viewer: refused; Jen-style client and a drafter: allowed, own client only */
+  const CCC = (await runPhp(['addaccount', 'Claude Check', 'admin', '--code-only'])).out.trim(); const CC = client(); await CC.call('signin', { code: CCC });
+  const snap = JSON.stringify(state()); const cc403 = [];
+  for (const [a, b] of [['remove', { id: PD2 }], ['restore', { id: PB2 }], ['pin', { id: PD2, on: true }], ['skip', { client: 'sixfold', day: '2029-11-13' }], ['skip', { client: 'sixfold', day: '2029-11-13', go: true, hash: 'x' }], ['skipundo', { skip: 'k1' }]]) { const x = await CC.call(a, b); if (x._status !== 403) cc403.push(a + ' ' + x._status); }
+  ok(!cc403.length && JSON.stringify(state()) === snap, 'Claude Check: remove, bring back, keep, skip and undo all 403, nothing changed' + (cc403.length ? ' NOT: ' + cc403.join(', ') : ''));
+  const VWC = (await runPhp(['addaccount', 'Skip Viewer', 'viewer', '--clients', 'sixfold', '--code-only'])).out.trim(); const VV = client(); await VV.call('signin', { code: VWC }); const v403 = [];
+  for (const [a, b] of [['remove', { id: PD2 }], ['restore', { id: PB2 }], ['pin', { id: PD2, on: true }], ['skip', { client: 'sixfold', day: '2029-11-13' }], ['skipundo', { skip: 'k1' }]]) { const x = await VV.call(a, b); if (x._status !== 403) v403.push(a + ' ' + x._status); }
+  ok(!v403.length && JSON.stringify(state()) === snap, 'a viewer: all 403' + (v403.length ? ' NOT: ' + v403.join(', ') : ''));
+  const JSC = (await runPhp(['addaccount', 'Jen Skip', 'client', '--clients', 'sixfold', '--code-only'])).out.trim(); const JS = client(); await JS.call('signin', { code: JSC });
+  ok((await JS.call('skip', { client: 'sixfold', day: '2029-11-13' })).ok && (await JS.call('skip', { client: 'surge', day: '2029-11-13' }))._status === 404, 'a client approver previews a skip of her own client; Surge: no such client');
+  const SGP = await mk('surge', { fb: 'Surge skip test', targets: ['fb'], date: '2029-11-13', time: '15:00' });
+  ok((await JS.call('remove', { id: SGP }))._status === 404 && (await JS.call('pin', { id: SGP, on: true }))._status === 404 && state().posts[SGP].status === 'draft', 'she can\'t remove or keep another client\'s post (404)');
+  j = await JS.call('remove', { id: PU }); ok(j.ok && state().posts[PU].removed.by === 'Jen Skip' && (await JS.call('restore', { id: PU })).ok, 'she removes and brings back her own');
+  /* the runner never publishes a Removed post, even one whose approval record was left on it by hand */
+  const PR = await mkd('Removed must never go', '2029-12-11', '15:00'); ok((await A.call('approve', { id: PR })).ok, 'runner setup: approved');
+  ok((await A.call('remove', { id: PR })).ok, 'runner setup: removed');
+  edit((S) => { const p = S.posts[PR]; p.approval = { by: 'Matthew Sharpe', at: 1, hash: 'stale' }; });   /* the worst case: an approval record still on it */
+  calls = []; await runner('2029-12-11T22:01:00Z'); S2 = state().posts;
+  ok(S2[PR].status === 'removed' && !Object.keys(S2[PR].done || {}).length && !calls.some((x) => JSON.stringify(x.q).includes('Removed must never go')), 'the runner at its time: a Removed post is never published (no Meta call carries it, nothing done)');
+  edit((S) => { S.clients.sixfold.slots = slots0; S.posts[Z].status = 'draft'; S.posts[Z].done = {}; });
 }
 
 console.log('check (read-only)');
