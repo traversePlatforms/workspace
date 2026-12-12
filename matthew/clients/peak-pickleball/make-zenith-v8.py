@@ -14,11 +14,11 @@ E = [
 
     # 1: "4 machines to start / more can be added with consent based on necessity"
     ('Vendor will place no more than four (4) Machines at the Premises (the "Machine Limit"). Vendor shall not add any Machine beyond the Machine Limit.',
-     'Vendor will start with four (4) Machines at the Premises. More Machines may be added only where there is a need for them, and only with both Parties\' prior written consent (email is enough).'),
+     'Vendor will start with four (4) Machines at the Premises. More Machines may be added only where there is a need for them, and only with both Parties\' prior written consent.'),
 
     # 2: "2 machines will be in the pro shop 1 next to golf sim and 1 next to exit downstairs / we wont move machines unless mutual agreement and someone from zen has to move them"
     ('Location decides where each Machine is placed in the facility and may move a Machine when Location chooses, giving Vendor reasonable notice where it can. Location agrees in good faith to place the Machines in highly visible, high-traffic areas with direct customer access.',
-     'The four (4) starting Machines will be placed as follows: two (2) in the pro shop, one (1) next to the golf simulator, and one (1) next to the downstairs exit. The Parties will agree in writing where any added Machine goes. No Machine will be moved except by mutual agreement of the Parties, and any move will be done by Vendor\'s personnel. Location agrees in good faith to place the Machines in highly visible, high-traffic areas with direct customer access.'),
+     'The four (4) starting Machines will be placed as follows: two (2) in the pro shop, one (1) next to the golf simulator, and one (1) next to the downstairs exit. No Machine will be moved except by mutual agreement of the Parties, and any move will be done by Vendor\'s personnel. Location agrees in good faith to place the Machines in highly visible, high-traffic areas with direct customer access.'),
 
     # 3: "they exclusivity for vending machines and grab and go outside of the bar we have"
     ('During the Term, Vendor holds the exclusive right to operate unattended retail, vending, smart cooler, and micro-market services on the Premises. Location shall not permit any other competing vending operator, third-party snack or beverage vendor, micro-market, kiosk, or competing grab-and-go food or drink business to operate anywhere within the facility without Vendor\'s prior written consent. Existing non-vending hospitality offerings operated directly by Location\'s staff are not restricted.',
@@ -28,15 +28,15 @@ E = [
     # 6: "month 4 will be 1000 for the remainder of 12 months"
     ('Starting in Month 4 following the Launch Period, Vendor shall pay Location a flat monthly fee of One Thousand Dollars ($1,000.00) (the "Monthly Placement Fee"),',
      'Starting in Month 4 following the Launch Period and for the rest of the twelve (12) month Initial Term, Vendor shall pay Location a flat monthly fee of One Thousand Dollars ($1,000.00) (the "Monthly Placement Fee"),'),
-    ('(including the Monthly Placement Fee and the Sales Share)', '(including the Monthly Placement Fee, the Profit Share and Location\'s share of MediaLink revenue)'),
+    ('(including the Monthly Placement Fee and the Sales Share)', '(including the Monthly Placement Fee and the Profit Share)'),
 
     # 6A: "starting in month 4 a 5% profit share will start for any profit over $4000 per month"
     ('<b>6A. Sales Share.</b> In addition to the fees in Sections 5 and 6, Vendor shall pay Location five percent (5%) of Net Sales (sales, not profit; no costs may be deducted) from all Machines at the Premises, starting on the Operational Start Date. "Net Sales" means all money taken by the Machines at the Premises (cash, card and app), less sales tax collected and customer refunds. The Sales Share for each calendar month is due by the fifteenth (15th) day of the next month, together with a written sales report showing Net Sales for each Machine.',
-     '<b>6A. Profit Share.</b> Starting in Month 4, in addition to the Monthly Placement Fee, Vendor shall pay Location a profit share of five percent (5%) of any profit over Four Thousand Dollars ($4,000.00) per month from the Machines at the Premises (the "Profit Share"). The Profit Share for each calendar month is due by the fifteenth (15th) day of the next month, together with a written report showing that month\'s sales and profit for each Machine, whether or not a Profit Share is owed that month.'),
+     '<b>6A. Profit Share.</b> In addition to the fees in Sections 5 and 6, starting in Month 4, Vendor shall pay Location a profit share of five percent (5%) of any profit over Four Thousand Dollars ($4,000.00) per month from the Machines at the Premises (the "Profit Share").'),
 
     # 8: "we will go 50/50 on all media link sponsors"
     ('is shared as follows each calendar month. Until Vendor\'s share for the month equals that month\'s Monthly Placement Fee, the revenue is split fifty percent (50%) to Location and fifty percent (50%) to Vendor, and Vendor\'s share is credited against that month\'s Monthly Placement Fee. Once Vendor\'s share for the month has covered the full Monthly Placement Fee, all further MediaLink revenue for that month is paid one hundred percent (100%) to Location. Location\'s share is paid to Location with that month\'s Monthly Placement Fee. Vendor shall give Location a monthly statement of all MediaLink advertising and sponsorship revenue from the Premises.',
-     'is split fifty percent (50%) to Location and fifty percent (50%) to Vendor. Vendor shall pay Location\'s share for each calendar month by the fifteenth (15th) day of the next month, together with a statement of all MediaLink advertising and sponsorship revenue from the Premises for that month. Location\'s share is in addition to, and does not reduce, the Monthly Placement Fee.'),
+     'is split fifty percent (50%) to Location and fifty percent (50%) to Vendor. Vendor shall give Location a monthly statement of all MediaLink advertising and sponsorship revenue from the Premises.'),
 
     # 13: "Change flex with repair times ... cant hold them to 2 day turn around"
     ('Vendor shall restock an empty or low Machine, and repair or replace a Machine that is not working, within two (2) business days of learning of it or of Location\'s notice.',
