@@ -901,7 +901,7 @@ try {
     ok(D.deskmail && D.deskmail.on === false && D.book && D.book.on === false && D.book.hours === 'Mon, Wed, Fri 2:30-4:00 pm · Tue, Thu 8:30 am-4:00 pm' && D.book.xhours === 'Mon, Tue 1:00-4:00 pm · Wed, Thu, Fri 8:30 am-4:00 pm' && D.book.mins === 30 && D.book.notice === 24 && D.book.ahead === 14 && !D.book.blocked.length, 'both off by default; two schedules: sponsor Mon, Wed, Fri 2:30-4:00 pm · Tue, Thu 8:30 am-4:00 pm, expo Mon, Tue 1:00-4:00 pm · Wed, Thu, Fri 8:30 am-4:00 pm; 30 minutes, 24 hours notice, 14 days');
     ok(!('pixel' in D.deskmail) && D.deskmail.mine.sig === 'Test Seller\nPeak Pickleball' && (await a('data')).book.week === 'Mon 14:30-16:00\nTue 08:30-16:00\nWed 14:30-16:00\nThu 08:30-16:00\nFri 14:30-16:00', 'a seller’s signature starts as their desk name and Peak Pickleball; admins see the hours to edit');
     ok((await b('contact', { world: 'sponsor', id: E1.id, name: 'Robin Field', email: 'robin@example.com' })).ok && (await b('contact', { world: 'sponsor', id: E2.id, name: 'Avery Stone', email: 'avery@example.com' })).ok && (await b('contact', { world: 'expo', id: XE.id, name: 'Lee Show', email: 'lee@example.com' })).ok, 'contacts with emails (for below)');
-    const msg = { world: 'sponsor', id: E1.id, to: 'robin@example.com', name: 'Robin Field', subject: 'Following up from today', text: 'Hi Robin,\n\nGood to talk today. Pick a time that suits you: {book}\n\nThanks,' };
+    const msg = { world: 'sponsor', id: E1.id, to: 'robin@example.com', name: 'Robin Field', subject: 'Following up from today', text: 'Hi Robin,\n\nGood to talk today about sponsoring at Peak. Pick a time that suits you: {book}\n\nThanks,' };
     let n0 = GM.calls;
     let pv = await cc('dmpreview', msg);
     ok(pv.ok && pv.on === false && pv.book === 'off' && pv.text.startsWith('Hi Robin,') && /Thanks,\nClaude Check\nPeak Pickleball\n\nPeak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920\nIf you'd rather not get emails from Peak, reply and let me know\.$/.test(pv.text) && /book\.php\?m=dm0000000000-/.test(pv.text) && GM.calls === n0, 'Preview (while off; Claude Check may look): the words, the booking link, "Thanks," right above the signature, Peak’s address and an opt-out line; nothing sent');
@@ -919,6 +919,7 @@ try {
     msConnect('reconnect'); ok(/can.t go on yet: the Microsoft sign-in for Peak email needs connecting again/.test((await a('dmset', { on: true })).error), 'desk emails will not go on while the Microsoft sign-in needs connecting again'); msConnect();
     r = await a('dmset', { on: true }); ok(r.ok && r.deskmail.on && (await b('data')).deskmail.on, 'the admin turns desk emails on (the test does it here; live it stays off for Matthew)');
     r = await b('dmsend', msg); ok(r._status === 400 && /Booking links are off/.test(r.error) && GM.calls === n0, 'an email with {book} is refused while booking links are off');
+    { const bare = await b('dmsend', { ...msg, text: 'Hi Robin,\n\nPick a time that suits you: {book}' }); ok(bare._status === 400 && /before the booking link/.test(bare.error) && GM.calls === n0, 'a booking link with no words of its own is refused (12 Dec)'); }
     r = await a('bookset', { on: true }); ok(r.ok && r.book.on && r.book.open > 20, 'the admin turns booking links on: ' + r.book.open + ' times open');
     /* the page: only the shared hours, Mountain time, nothing of the desk */
     pg = await page(pq); let SL = slotsOf(pg.text);
@@ -1003,7 +1004,7 @@ try {
     m = mimeParts(GM.sent[GM.sent.length - 1]); const ref1 = r.ref;
     ok(r.ok && r.state === 'sent' && r.to === 'robin@example.com' && GM.calls === n0 + 1 && /^dm[0-9a-f]{10}$/.test(ref1), 'Send: it goes, once');
     const link1 = (m.text.match(/(http:\/\/127\.0\.0\.1:\d+\/api\/book\.php\?m=dm[0-9a-f]{10}-[0-9a-f]{12})/) || [])[1] || '';
-    ok(/^Robin Field <robin@example.com>$/.test(m.to) && m.subject === 'Following up from today' && /multipart\/alternative/.test(m.top) && m.text.startsWith('Hi Robin,\r\n\r\nGood to talk today. Pick a time that suits you: http') && /Thanks,\r\nTest Seller\r\nPeak Pickleball\r\n\r\nPeak Pickleball, 1730 Briargate Blvd/.test(m.text) && link1, 'to Robin, the subject as typed, the words as typed with the booking link for this email, signed by the seller, Peak’s address under it');
+    ok(/^Robin Field <robin@example.com>$/.test(m.to) && m.subject === 'Following up from today' && /multipart\/alternative/.test(m.top) && m.text.startsWith('Hi Robin,\r\n\r\nGood to talk today about sponsoring at Peak. Pick a time that suits you: http') && /Thanks,\r\nTest Seller\r\nPeak Pickleball\r\n\r\nPeak Pickleball, 1730 Briargate Blvd/.test(m.text) && link1, 'to Robin, the subject as typed, the words as typed with the booking link for this email, signed by the seller, Peak’s address under it');
     ok(m.html.includes('<a href="' + link1 + '">') && !/width="1" height="1"/.test(m.html) && !/^Reply-To:/m.test(GM.sent[GM.sent.length - 1]) && !m.parts.some((p) => p.type === 'text/calendar'), 'the HTML part is the same words with the link clickable; no open image (off), no Reply-To (replies come to Matthew), no invite');
     ok(/<img src="[^"]*peak-logo\.png" width="220"/.test(m.html) && /border-top:2px solid #1f5b46/.test(m.html) && /<span style="font-weight:bold;font-size:11pt;color:#1f5b46">Test Seller<\/span>/.test(m.html) && /Peak Pickleball, 1730 Briargate/.test(m.html) && /Thanks,\r\nTest Seller/.test(m.text) && !/peak-logo/.test(m.text), 'signature (21 Nov): the HTML has Peak\'s logo, the green line and the name in bold green, then the address footer; the plain text keeps the typed signature');
     ok(m.html.includes('<a href="' + link1 + '">Pick a time that suits you</a>') && !/>https?:\/\/[^<]*book\.php/.test(m.html), 'HTML link text (20 Nov): "Pick a time that suits you" is the link; the long booking address never shows in the HTML');
@@ -1202,7 +1203,7 @@ try {
       IB = await c2('inbox&f=wait'); const iKI2 = IB.items.find((x) => x.iid === KI);
       ok(iKI2.replies.length === 1 && iKI2.replies[0].ok && iKI2.replies[0].by === 'Test Seller' && iKI2.claim && iKI2.claim.by === 'Test Seller', 'the Inbox shows who replied, and the one who replied has it claimed; replied, it is under Waiting on them');
       /* Reply on an email on no card: same thread, on the Inbox only; {book} needs a card */
-      ok(/needs a company/.test((await c2('inboxreply', { iid: ST, subject: 'RE: x', text: 'Pick a time that suits you: {book}' })).error || ''), 'a booking link needs a company first');
+      ok(/needs a company/.test((await c2('inboxreply', { iid: ST, subject: 'RE: x', text: 'Thanks for writing back about sponsoring Peak. Pick a time that suits you: {book}' })).error || ''), 'a booking link needs a company first');
       const tc0 = JSON.stringify(D.sponsor.recs.map((r) => r.touches.length));
       n0 = GM.calls; rr = await c2('inboxreply', { iid: ST, subject: 'RE: Sponsorship question', text: 'Hello Pat, happy to help.', to: 'elsewhere@example.com' }); RP = GM.replies[GM.replies.length - 1] || {}; D = await b('data');
       ok(rr.ok && !JSON.stringify(RP).includes('elsewhere@example.com') && !lines('inbox.log').slice(-3).join('').includes('elsewhere@example.com'), 'a reply always goes to the person who wrote: an address in the request is ignored (29 Nov review)');
@@ -1230,7 +1231,7 @@ try {
         g0 = GM.calls; s0 = GM.sent.length; const tn0 = touchN(D);
         cx = await b('inboxcompose', { to: 'Friend@Elsewhere-Compose.com', subject: 'Just checking in', text: 'A note to someone on no card.' }); D = await b('data');
         ok(cx.ok && cx.state === 'sent' && !cx.card && GM.sent.length === s0 + 1 && mimeParts(GM.sent[GM.sent.length - 1]).to.toLowerCase().includes('friend@elsewhere-compose.com') && touchN(D) === tn0, 'Compose to an address on no card: sent, and no touch on any card');
-        ok(/needs a company/.test((await b('inboxcompose', { to: 'friend@elsewhere-compose.com', subject: 'x', text: 'Pick a time that suits you: {book}' })).error || ''), 'on no card a booking link needs a company (as a Reply)');
+        ok(/needs a company/.test((await b('inboxcompose', { to: 'friend@elsewhere-compose.com', subject: 'x', text: 'Thanks for writing back about sponsoring Peak. Pick a time that suits you: {book}' })).error || ''), 'on no card a booking link needs a company (as a Reply)');
         let SN = await c2('inbox&f=sent');
         ok(SN.ok && (SN.composed || []).some((x) => x.ref === cx.ref && x.to === 'friend@elsewhere-compose.com' && x.by === 'Test Seller' && x.ok) && !((await ex('inbox&f=sent')).composed || []).some((x) => x.ref === cx.ref), 'it shows under Sent (for the team; the expo account sees only its own)');
         /* Forward: Pat's email (on EA's card since Attach, with three files) to a colleague: quoted, files named, not a touch */
@@ -5493,9 +5494,9 @@ try {
     await js(`document.querySelector('.detail .dmbox').scrollIntoView({block:'center'})`); await sleep(150); await shot('desk-email-calendar-link-warning.png');
     await js(`(()=>{const t=document.querySelector('.detail .dmbody');t.value='Hello';t.dispatchEvent(new Event('input'));return 1})()`);
     ok(await js(`document.querySelector('.detail .dmbox .callinkwarn').hidden`), 'taken out: the warning goes');
-    await js(`(()=>{const t=document.querySelector('.detail .dmbody');t.value='Hi Morgan,\\n\\nThanks for the chat today. ';t.selectionStart=t.selectionEnd=t.value.length;t.dispatchEvent(new Event('input'));return 1})()`);
+    await js(`(()=>{const t=document.querySelector('.detail .dmbody');t.value='Hi Morgan,\\n\\nThanks for the chat today about sponsoring Peak. ';t.selectionStart=t.selectionEnd=t.value.length;t.dispatchEvent(new Event('input'));return 1})()`);
     await click('.detail [data-act="dmbook"]', 150);
-    ok(await jsUntil(`/Thanks for the chat today\\. Pick a time that suits you: \\{book\\}/.test(document.querySelector('.detail .dmbody').value)`), 'Insert my booking link puts it where the cursor is');
+    ok(await jsUntil(`/Thanks for the chat today about sponsoring Peak\\. Pick a time that suits you: \\{book\\}/.test(document.querySelector('.detail .dmbody').value)`), 'Insert my booking link puts it where the cursor is');
     await click('.detail [data-act="dmpreview"]', 900);
     ok(await js(`(()=>{const p=document.querySelector('.detail .dmbox pre');return !p.hidden&&/^To: Morgan Lane <morgan@example.com>/.test(p.textContent)&&/Reply-To: seller@example.com/.test(p.textContent)&&/\\[your booking link for this email\\]/.test(p.textContent)&&/Test Seller\\nPeak Pickleball\\n\\(719\\) 555-0100/.test(p.textContent)})()`), 'Preview: to Morgan, Reply-To the seller, the booking link marked, the seller’s signature');
     await js(`document.querySelector('.detail .dmbox').scrollIntoView({block:'center'})`); await sleep(200); await shot('desk-email-box.png');
