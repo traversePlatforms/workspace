@@ -84,6 +84,16 @@ try {
   ok((await H({ ...P0(), iat: now() - 120, exp: now() - 60 })).s === 401, 'expired: refused');
   ok((await H({ ...P0(), exp: now() + 3600 })).s === 401, 'longer than 60 seconds: refused');
   ok((await H(P0(), 'docs-handoff|', randomBytes(32).toString('hex'))).s === 401, 'signed with another key: refused');
+  /* ---- 12 Dec 2026: every app's guide is a How-to guide; and How to use sits in the header (top right), no scrolling, at 1366 and 390 ---- */
+  ok(IX.items.filter((i) => i.files.some((f) => /(^|\/)howto\/[^/]+\.pdf$/.test(f.p))).every((i) => i.folder === 'How-to guides'), 'every howto/ guide is filed under How-to guides (' + IX.items.filter((i) => i.files.some((f) => /(^|\/)howto\/[^/]+\.pdf$/.test(f.p)) && i.folder !== 'How-to guides').map((i) => i.path).join(', ') + ')');
+  ok(IX.items.some((i) => i.folder === 'How-to guides' && /post-calendar\/howto\/posts-how-to/.test(i.path || i.files[0].p)), 'the Posts guide is under How-to guides');
+  { copyFileSync(join(DOCS, 'howto', readdirSync(join(DOCS, 'howto')).find((f) => f.endsWith('.pdf'))), join(P, 'how-to-use.pdf'));
+    const { chrome } = await import(join(REPO, 'shared/howto/kit.mjs')), { checkVisible } = await import(join(REPO, 'shared/howto/visible.mjs'));
+    const c = await chrome({ out: join(T, 'shots') });
+    try { await c.setCookie({ name: 'dc_s', value: ck.replace('dc_s=', ''), domain: '127.0.0.1', path: '/' }); await c.go(B, 'document.readyState==="complete"', 500);
+      const bad = await checkVisible(c, { name: 'Documents', sel: 'a.howto-top', pdf: 'how-to-use.pdf' }); ok(bad === 0, 'Documents: How to use in the header, 1366 and 390 wide');
+      const hp = await req('how-to-use.pdf', { cookie: ck }); ok(hp.s === 200 && /pdf/.test(hp.h.get('content-type')) && !/pdf/.test((await req('how-to-use.pdf')).h.get('content-type') || ''), 'Documents: the guide is served to the session only'); }
+    finally { await c.close(); } }
   /* ---- sign out ---- */
   const out = await req('', { cookie: ck, form: { out: '1' } }); ok(out.s === 303, 'sign out');
   ok(/Enter your Documents code/.test((await req('?c=peak', { cookie: ck })).body), 'the old session no longer opens anything');

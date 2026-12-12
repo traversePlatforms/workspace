@@ -175,7 +175,8 @@ echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="vie
 @media (prefers-color-scheme:dark){:root{--bg:#0f1318;--card:#181d24;--ink:#e3e7ec;--mute:#a5afba;--line:#2a323c;--acc:#9cc3ff;--chip:#232a33;--link:#8cb8ff}}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif}
 header{background:#17324f;color:#fff;padding:18px 20px 22px}header .w,main{max-width:1000px;margin:0 auto}
-header a{color:#cfe0f5;text-decoration:none;font-weight:600}h1{margin:8px 0 4px;font-size:26px}header p{margin:0;color:#c3d2e3;font-size:14px}
+header a{color:#cfe0f5;text-decoration:none;font-weight:600}
+header .w{position:relative}header a.howto-top{position:absolute;top:0;right:0;display:inline-flex;align-items:center;gap:6px;min-height:44px;min-width:44px;justify-content:center;padding:0 14px;border:1.5px solid rgba(255,255,255,.45);border-radius:999px;color:#fff}header a.howto-top:hover{background:rgba(255,255,255,.14)}@media (max-width:520px){header a.howto-top{padding:0;width:44px}header a.howto-top span{display:none}}   /* 12 Dec 2026: How to use at the top right */h1{margin:8px 0 4px;font-size:26px}header p{margin:0;color:#c3d2e3;font-size:14px}
 nav.co{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}nav.co a{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.12);color:#fff;font-size:14px}nav.co a[aria-current]{background:#fff;color:#17324f}
 main{padding:18px 16px 60px}.bar{display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
 .bar input{flex:1;min-width:200px;padding:11px 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
@@ -225,6 +226,7 @@ if ($c === 'peak') echo '<a class="pk-home" href="/peak-desk-28d38d/home/" aria-
 /* 12 Dec 2026: anywhere else, the Traverse homes' Home button (shared/tools/home-btn.mjs), in the same spot, back to the home that holds this
    company's Documents tile (Personal and the list of companies: the Traverse home), in that home's colours */
 else echo '<a class="tv-home" href="' . $e($back) . '" data-co="' . ($c === 'sixfold' || $c === 'surge' ? $c : 'traverse') . '" aria-label="Back to the home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>';
+if (is_file("$P/how-to-use.pdf")) echo '<a class="howto-top" href="' . $e($base . 'how-to-use.pdf') . '" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a>';   /* 12 Dec 2026: in the header, top right, not only the footer link */
 echo '<h1>' . $e($c ? $C[$c] . ' documents' : 'Documents') . '</h1><p>' . ($c ? $e(($count[$c] ?? 0) . ' documents, newest first in each folder') : 'Every PDF and document made for each company') . '</p>';
 echo '<nav class="co" aria-label="Companies">'; foreach ($C as $k => $n) echo '<a href="' . $e($base . '?c=' . $k) . '"' . ($k === $c ? ' aria-current="page"' : '') . '>' . $e($n) . ' <small>' . ($count[$k] ?? 0) . '</small></a>'; echo '</nav>';
 echo '</div></header><main>';

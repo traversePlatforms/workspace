@@ -7,7 +7,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../.
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'home-test-')), PUB = path.join(T, 'public_html', 'home-bb5624');
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) pass++; else { fail++; console.log('FAIL ' + m); } };
 const w = (f, s) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, s); };
-for (const f of ['api/todo.php', 'api/numbers.php', 'connections/index.php']) w(path.join(PUB, f), fs.readFileSync(path.join(REPO, 'assistant/home', f)));
+for (const f of ['api/todo.php', 'api/numbers.php', 'api/howto.php', 'connections/index.php']) w(path.join(PUB, f), fs.readFileSync(path.join(REPO, 'assistant/home', f)));
 w(path.join(T, 'owner-signin/owner.php'), fs.readFileSync(path.join(REPO, 'shared/owner-signin/owner.php')));
 const tok = crypto.randomBytes(32).toString('hex');
 w(path.join(T, 'jv/owner-pass.json'), JSON.stringify({ [crypto.createHash('sha256').update(tok).digest('hex')]: { at: Math.floor(Date.now() / 1000) } }));
@@ -170,6 +170,14 @@ echo json_encode(['ok' => true, 'today' => '2026-12-12', 'last' => ['from' => '2
       await pg.deleteCookie({ name: 'jvown', domain: '127.0.0.1', path: '/' }); await pg.reload({ waitUntil: 'networkidle0' }); await new Promise(r => setTimeout(r, 400));
       N = await pg.evaluate(() => [...document.querySelectorAll('.nbg .nbs')].map(a => a.textContent));
       ok(N.length && N.every(t => !/^Posts|^Newsletter/.test(t)), 'Sixfold numbers: without Matthew\'s sign-in only the app\'s own numbers ' + JSON.stringify(N));
+      /* 12 Dec 2026: How to use in the top bar of every home, without opening anything, at 1366 and 390 */
+      for (const [vp, tag] of [[{ width: 1366, height: 900 }, 1366], [{ width: 390, height: 844, isMobile: true, hasTouch: true }, 390]]) for (const pgn of ['', 'sixfold/', 'surge/', 'traverse/']) {
+        await pg.setViewport(vp); await pg.goto(base + pgn, { waitUntil: 'domcontentloaded' }); await new Promise(r => setTimeout(r, 900));
+        const H = await pg.evaluate(() => { const a = document.getElementById('howto'); if (!a) return null; const r = a.getBoundingClientRect(); return { w: r.width, h: r.height, x: r.x, vis: !!a.getClientRects().length && getComputedStyle(a).visibility !== 'hidden', inBar: !!a.closest('.bar'), href: a.getAttribute('href'), label: a.getAttribute('aria-label'), words: !!a.querySelector('span').getClientRects().length }; });
+        ok(H && H.vis && H.inBar && H.x >= 0 && H.x + H.w <= vp.width && H.w >= 40 && H.h >= 40 && H.label && /api\/howto\.php$/.test(H.href) && (tag === 390 || H.words), 'How to use in the top bar of /' + pgn + ' at ' + tag + ' ' + JSON.stringify(H));
+      }
+      { const hr = await get('api/howto.php'); ok(hr.s === 401, 'howto: the guide still needs Matthew\'s sign-in'); }
+      if (process.env.HOME_SHOTS) { await pg.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true }); await pg.goto(base + 'surge/', { waitUntil: 'networkidle0' }); await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'howto-bar-390.png') }); }
       ok(!errs.length, 'no page errors ' + errs.join(' '));
     } finally { await br.close(); }
   }

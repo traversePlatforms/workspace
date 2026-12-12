@@ -251,7 +251,8 @@ function main() {
     else {
       const rel = primary.p.slice(g.c.roots.find((r) => primary.p.startsWith(r)).length).toLowerCase(), dir = posix.dirname(rel) + '/', base = posix.basename(rel);
       const d = DIR_FIRST.find(([, re]) => re.test(dir));
-      if (d) folder = d[0];
+      if (HOWTO.test(primary.p)) folder = 'How-to guides';   /* 12 Dec 2026: every app's howto/ guide goes here, whatever its file or folder is called (the Posts guide was filed under Marketing & social) */
+      else if (d) folder = d[0];
       else if (SOCIAL.test(base)) folder = 'Marketing & social';
       else { const f = FOLDERS.find(([n, re]) => n !== 'Superseded' && re.test(base)) || FOLDERS.find(([n, re]) => n !== 'Superseded' && re.test(dir)); if (f) folder = f[0]; }
     }
