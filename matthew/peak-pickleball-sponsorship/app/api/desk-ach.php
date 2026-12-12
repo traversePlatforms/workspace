@@ -25,7 +25,19 @@
    company) works without it, for testing.
    Kept on the deal (deals.json, 0600): ach = {on, cust, bank (Intuit's id), last4, acct, auth {name, title, email, at, ip, device, ua, v,
    words, th}, plan [{k, due, amount, inv?, skip?}], pulls {k: {state, inv, doc, amount, tries, echeck, status, retryOn, qpay, ...}}, paused?,
-   stop?}. Every step is a line in deals.log (no bank data: Intuit's ids, amounts, states). */
+   stop?, prev?}. Every step is a line in deals.log (no bank data: Intuit's ids, amounts, states).
+
+   12 Dec 2026 (Matthew: "fix the three bugs", from a code review):
+   1. Set up again: after a cancel (an admin's Stop, or Change terms) the sponsor's link offers the form again (achRedo). The earlier setup is
+      kept whole in ach.prev (its authorization and every pull), never overwritten. Before any pull, every setup's history is checked: a
+      payment already paid, processing or paid another way under ANY setup (a series payment by its contract month, any other by its due
+      day) is never pulled again (achDoneBefore), and the new plan marks it skipped. Not while an earlier eCheck is still processing.
+   2. No catch-up pulls: a payment is pulled only on or after the day autopay was set up (for a monthly series also the day the series was
+      authorized and the day the Operational Start Date was set), and within ACH_LATE_DAYS of its date. Anything earlier is marked owed
+      (state 'owed', achOwedMark): the desk shows it for a person to collect, the seller and Matthew are told, and it is never pulled. A run
+      sends at most one eCheck per sponsor.
+   3. Config: the daily run tells Matthew loudly (J.A.R.V.I.S., his phone, and a desk alert), once a day, when autopay can't run because of
+      the settings (achConfigProblem) or a sponsor is paused; tools/qbo-keys.sh merges the keys instead of replacing qbo-app.json. */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
@@ -34,6 +46,8 @@ const ACH_AUTH_V = 'ach-2026-12-07';
 const ACH_RETRY_DAYS = 3;          /* a returned debit is tried once more, this many days later */
 const ACH_BASE = 'https://traverseplatforms.com/peak-autopay/';
 const ACH_CANCEL_EMAIL = 'partnerships@peakpickleball.us';
+const ACH_LATE_DAYS = 10;          /* 12 Dec 2026: a payment not taken within this many days of its date is owed, never pulled late */
+const ACH_DONE = ['paid', 'sent', 'skip'];   /* a pull in one of these: the money is in, on its way, or was paid another way */
 
 function achNow(): int { $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('DESK_NOW') : ''; return ctype_digit($e) ? (int) $e : time(); }
 function achToday(): string { return date('Y-m-d', achNow()); }
@@ -117,12 +131,87 @@ function achPlan(array $D, string $today): array {
         $out[] = $x;
     }
     foreach (achSeries($D) as $x) $out[] = $x;   /* 11 Dec 2026, late: an agreement of its own's monthly series, once its start date is set */
+    /* 12 Dec 2026 (bug fix 1 and 2): a payment an earlier setup already took is skipped; one whose day is before today is owed (collected by a
+       person, never pulled); an earlier setup's open QuickBooks invoice for the same payment is used again (no second invoice) */
+    foreach ($out as $i => $x) {
+        if (!empty($x['skip'])) continue;
+        if (achDoneBefore($D, $x, null) !== '') { $out[$i]['skip'] = 'paid under an earlier autopay setup'; continue; }
+        if ((int) $x['k'] > 0 && (string) $x['due'] < $today) $out[$i]['owed'] = 'due before autopay was set up';
+        if (empty($x['inv']) && ($pi = achPrevInv($D, $x)) !== null) { $out[$i]['inv'] = $pi['inv']; if ($pi['doc'] !== '') $out[$i]['doc'] = $pi['doc']; }
+    }
     return $out;
+}
+/* ---- 12 Dec 2026 (bug fix 1): every setup's history ---- */
+/** every setup of this deal, oldest first: the earlier ones (ach.prev) and the current one (cancelled or not) */
+function achSetups(array $D): array {
+    $A = $D['ach'] ?? null; if (!is_array($A)) return [];
+    $o = array_values(array_filter((array) ($A['prev'] ?? []), 'is_array')); $cur = $A; unset($cur['prev']); $cur['cur'] = true; $o[] = $cur; return $o;
+}
+/** the same payment: a monthly series payment by its contract month, any other by its due day */
+function achSame(array $a, array $b): bool {
+    if (((int) ($a['k'] ?? -1) === 0) !== ((int) ($b['k'] ?? -1) === 0)) return false;   /* the rest of the first payment is never the same as a later one */
+    if (isset($a['m']) || isset($b['m'])) return isset($a['m'], $b['m']) && (int) $a['m'] === (int) $b['m'];
+    return (string) ($a['due'] ?? '') !== '' && (string) ($a['due'] ?? '') === (string) ($b['due'] ?? '');
+}
+/** this payment was already paid, is processing, or was paid another way, under any setup: why, else ''. $curK: the current setup's own
+    item to leave out (the one about to be pulled); null when planning a new setup (the current one is then history too) */
+function achDoneBefore(array $D, array $p, ?int $curK): string {
+    foreach (achSetups($D) as $S) foreach ((array) ($S['plan'] ?? []) as $q) {
+        if (!is_array($q) || !isset($q['k'])) continue;
+        if (!empty($S['cur']) && $curK !== null && (int) $q['k'] === $curK) continue;
+        $P = $S['pulls'][(string) $q['k']] ?? null; $st = (string) ($P['state'] ?? '');
+        if (in_array($st, ACH_DONE, true) && achSame($p, $q)) return ($st === 'sent' ? 'processing' : 'paid') . ' under ' . (!empty($S['cur']) && $curK !== null ? 'this setup' : 'an earlier autopay setup') . ' (set up ' . date('Y-m-d', (int) ($S['at'] ?? 0)) . ', ' . $st . ')';
+    }
+    return '';
+}
+/** an earlier setup's QuickBooks invoice for the same payment, still open (invoiced, returned or owed, not paid) */
+function achPrevInv(array $D, array $p): ?array {
+    foreach (array_reverse(achSetups($D)) as $S) foreach ((array) ($S['plan'] ?? []) as $q) {
+        if (!is_array($q) || !isset($q['k']) || !achSame($p, $q)) continue; $P = $S['pulls'][(string) $q['k']] ?? null;
+        if (is_array($P) && !empty($P['inv']) && in_array((string) ($P['state'] ?? ''), ['inv', 'retry', 'failed', 'owed'], true)) return ['inv' => (string) $P['inv'], 'doc' => (string) ($P['doc'] ?? '')];
+    }
+    return null;
+}
+/** an eCheck from this deal's current setup is still processing (Intuit has not said yet) */
+function achInFlight(array $D): bool { foreach ((array) ($D['ach']['pulls'] ?? []) as $P) if (is_array($P) && ($P['state'] ?? '') === 'sent') return true; return false; }
+/** the sponsor may set autopay up again from their link: it was cancelled (Stop, or the terms changed and they signed again) */
+function achRedo(array $D): bool { return !empty($D['ach']) && empty($D['ach']['on']) && !empty($D['ach']['stop']) && !empty($D['signed']) && empty($D['off']); }
+/* ---- 12 Dec 2026 (bug fix 2): no catch-up pulls ---- */
+/** the first day this payment may be pulled: the day autopay was set up; for a monthly series payment also the day the series was
+    authorized and the day the Operational Start Date was set (a back-dated start never pulls the months before it) */
+function achFloor(array $D, array $p): string {
+    $A = (array) ($D['ach'] ?? []); $f = date('Y-m-d', (int) ($A['at'] ?? 0));
+    if (isset($p['m'])) { foreach ([(int) ($A['auth2']['at'] ?? 0), (int) ($D['opStart']['at'] ?? 0)] as $t) if ($t > 0 && date('Y-m-d', $t) > $f) $f = date('Y-m-d', $t); }
+    return $f;
+}
+/** mark owed (inside the lock, on the deal read fresh): every payment never tried whose day is before its floor, or more than ACH_LATE_DAYS
+    ago. Returns the ones newly marked. Owed is never pulled; the desk shows it for a person to collect. */
+function achOwedMark(array &$D, string $today): array {
+    $A = $D['ach'] ?? null; if (!is_array($A) || empty($A['on']) || !empty($A['stop'])) return [];
+    $late = date('Y-m-d', (int) strtotime($today . ' 12:00 -' . ACH_LATE_DAYS . ' days')); $new = [];
+    foreach ((array) ($A['plan'] ?? []) as $p) {
+        if (!is_array($p) || !isset($p['k'], $p['due'])) continue; $k = (string) $p['k']; $P = $A['pulls'][$k] ?? null;
+        if (is_array($P) && !(($P['state'] ?? '') === 'inv' && (int) ($P['tries'] ?? 0) === 0)) continue;   /* tried, paid, skipped or owed already */
+        $due = (string) $p['due']; if ($due > $today) continue;
+        $floor = achFloor($D, $p); $st = (int) ($D['opStart']['at'] ?? 0);
+        $why = $due < $floor ? (isset($p['m']) && $st > 0 && date('Y-m-d', $st) === $floor ? 'due before the start date was set' : (isset($p['m']) && $floor !== date('Y-m-d', (int) ($A['at'] ?? 0)) ? 'due before the monthly payments were authorized' : 'due before autopay was set up'))
+            : ($due < $late ? 'not taken within ' . ACH_LATE_DAYS . ' days of its date' : '');
+        if ($why === '') continue;
+        $D['ach']['pulls'][$k] = ['state' => 'owed', 'why' => $why, 'amount' => (int) $p['amount'], 'due' => $due, 'at' => time()] + (is_array($P) ? array_intersect_key($P, ['inv' => 1, 'doc' => 1, 'invAt' => 1]) : []);
+        $new[] = $p + ['why' => $why];
+    }
+    return $new;
+}
+/** tell the seller and Matthew about payments newly marked owed (once each) */
+function achOwedAlert(string $did, array $items): void {
+    if (!$items) return; $D = dlAll()[$did] ?? null; if (!$D) return;
+    foreach ($items as $p) { dlLog(['t' => 'ach-owed', 'did' => $did, 'k' => (int) $p['k'], 'due' => (string) $p['due'], 'amount' => (int) $p['amount']]);
+        achAlert($did, 'ach-owed:' . $did . ':' . $p['k'] . ':' . $p['due'], 'Autopay will NOT take ' . $D['company'] . '’s ' . dlUsd((int) $p['amount']) . ' due ' . date('M j, Y', (int) strtotime((string) $p['due'] . ' 12:00')) . ' (' . $p['why'] . '). It is owed: collect it by hand (invoice them or ask them).'); }
 }
 /** the authorization the sponsor accepts, word for word (kept with their name, the time, IP, device and the version) */
 function achWords(array $D, array $plan, string $company): string {
     $conf = function_exists('ctConf') ? ctConf() : ['peakLegal' => '']; $peak = trim((string) $conf['peakLegal']) !== '' ? (string) $conf['peakLegal'] . ' ("Peak")' : 'Peak Pickleball ("Peak")';
-    $L = []; foreach ($plan as $p) if (empty($p['skip'])) $L[] = '- ' . ctDay((string) $p['due']) . ': ' . dlUsd((int) $p['amount']) . ($p['k'] === 0 ? ' (' . (dlCustom($D) ? (string) $p['what'] : 'the rest of the first payment') . ')' : '');
+    $L = []; foreach ($plan as $p) if (empty($p['skip']) && empty($p['owed'])) $L[] ='- ' . ctDay((string) $p['due']) . ': ' . dlUsd((int) $p['amount']) . ($p['k'] === 0 ? ' (' . (dlCustom($D) ? (string) $p['what'] : 'the rest of the first payment') . ')' : '');
     if (dlCustomMonthly($D)) return achWordsMonthly($D, array_values(array_filter($plan, fn($p) => empty($p['skip']) && $p['k'] === 0))[0] ?? null, $company, 'the bank account I entered above');   /* 11 Dec 2026, late */
     if ($cu = dlCustom($D))   /* 11 Dec 2026: an agreement of its own: this one payment only */
         return 'I authorize ' . $peak . ' to debit the bank account I entered above by ACH for this payment under ' . $company . '’s ' . $cu['title'] . ' with Peak, signed on '
@@ -207,10 +296,20 @@ function achSeriesNeeds(array $D): bool { return dlCustomMonthly($D) !== null &&
 /** the deal's stored plan with the series as the start date now makes it: series items that have a pull record keep their day; the rest move (inside the lock) */
 function achSyncPlan(array &$D): void {
     if (empty($D['ach']['series'])) return;
+    /* 12 Dec 2026: a series payment marked owed (never tried) moves with the date like any not started, and is checked again below */
+    $mk = []; foreach ((array) $D['ach']['plan'] as $p) if (is_array($p) && isset($p['m'], $p['k'])) $mk[(string) $p['k']] = true;
+    foreach ((array) ($D['ach']['pulls'] ?? []) as $k => $P) if (isset($mk[(string) $k]) && is_array($P) && ($P['state'] ?? '') === 'owed' && empty($P['inv'])) unset($D['ach']['pulls'][$k]);
     $pulls = (array) ($D['ach']['pulls'] ?? []); $keep = []; $have = [];
     foreach ((array) $D['ach']['plan'] as $p) if ((int) $p['k'] === 0 || isset($pulls[(string) $p['k']])) { $keep[] = $p; $have[(int) $p['k']] = true; }
     foreach (achSeries($D) as $x) if (!isset($have[$x['k']])) $keep[] = $x;
     usort($keep, fn($a, $b) => (int) $a['k'] <=> (int) $b['k']); $D['ach']['plan'] = $keep;
+    $D['ach']['owedNew'] = achOwedMark($D, achToday());   /* 12 Dec 2026 (bug fix 2): a back-dated start pulls none of the months before; the caller alerts and drops this */
+}
+/** after achSyncPlan saved: the alert for what it marked owed (kept on the deal only until here) */
+function achSyncAlert(string $did): void {
+    $items = dlLock(function () use ($did) { $all = dlJ('deals.json', ['deals' => []]); $n = (array) ($all['deals'][$did]['ach']['owedNew'] ?? []);
+        if (isset($all['deals'][$did]['ach']['owedNew'])) { unset($all['deals'][$did]['ach']['owedNew']); dlW('deals.json', $all); } return $n; });
+    achOwedAlert($did, (array) $items);
 }
 /** the vendor authorizes the series from the bank on file (api/autopay.php, the same link): $in typed, title, agree, th */
 function achSeriesAuth(string $did, array $in, string $ip, string $ua, string $device): array {
@@ -228,7 +327,7 @@ function achSeriesAuth(string $did, array $in, string $ip, string $ua, string $d
         return ['ok' => true, 'n' => count(achSeries($D))];
     });
     if (empty($res['ok'])) return $res;
-    dlLog(['t' => 'ach-series-on', 'did' => $did, 'name' => $typed, 'v' => ACH_AUTH_V2, 'n' => (int) $res['n']]);
+    dlLog(['t' => 'ach-series-on', 'did' => $did, 'name' => $typed, 'v' => ACH_AUTH_V2, 'n' => (int) $res['n']]); achSyncAlert($did);
     achAlert($did, 'ach-series:' . $did, 'Autopay: ' . $D['company'] . ' (' . $typed . ') authorized the monthly payments by ACH.');
     return ['ok' => true, 'last4' => (string) ($D['ach']['last4'] ?? '')];
 }
@@ -251,7 +350,7 @@ function achStartSet(string $did, string $day, string $me): array {
         return ['ok' => true];
     });
     if (empty($res['ok'])) return $res;
-    dlLog(['t' => 'op-start', 'did' => $did, 'day' => $day, 'was' => $was, 'by' => $me] + (defined('DESK_VIA') ? ['via' => DESK_VIA] : []) + (defined('DESK_GO') ? ['go' => DESK_GO] : []));
+    dlLog(['t' => 'op-start', 'did' => $did, 'day' => $day, 'was' => $was, 'by' => $me] + (defined('DESK_VIA') ? ['via' => DESK_VIA] : []) + (defined('DESK_GO') ? ['go' => DESK_GO] : [])); achSyncAlert($did);
     $m = achStartMail($did, $was);
     dlLock(function () use ($did, $m) { $all = dlJ('deals.json', ['deals' => []]); if (!isset($all['deals'][$did]['opStart'])) return; $all['deals'][$did]['opStart']['mail'] = $m + ['at' => time()]; dlW('deals.json', $all); });
     return ['ok' => true, 'mail' => $m, 'monthly' => achMonthlyOut(dlAll()[$did])];
@@ -305,12 +404,14 @@ function achSetup(string $did, array $in, string $ip, string $ua, string $device
     $D = dlAll()[$did] ?? null; if (!$D || empty($D['signed'])) return ['why' => 'This agreement isn’t signed.'];
     if (!achLive()) return ['why' => 'Autopay isn’t open yet. Peak will send your invoices by email.'];
     if (!empty($D['ach']['on'])) return ['why' => 'Autopay is already on.'];
+    if (!empty($D['ach']) && !achRedo($D)) return ['why' => 'Autopay can’t be set up from this link now. Email ' . ACH_CANCEL_EMAIL . '.'];
+    if (!empty($D['ach']) && achInFlight($D)) return ['why' => 'A payment from your earlier autopay is still processing. Try again in a few days, once it clears.'];   /* 12 Dec 2026 (bug fix 1) */
     $typed = clean($in['typed'] ?? '', 100); $title = clean($in['title'] ?? '', 100); $tok = trim((string) ($in['qbtok'] ?? ''));
     if (mb_strlen($typed) < 3) return ['why' => 'Type your full name.'];
     if (empty($in['agree'])) return ['why' => 'Tick the box to authorize the debits.'];
     if ($tok === '' || strlen($tok) > 200 || !preg_match('#^[A-Za-z0-9+/=_.:-]+$#', $tok)) return ['why' => 'Your bank details did not reach Intuit. Check them and try again.'];
     $acct = in_array($in['acct'] ?? '', ['BUSINESS_CHECKING', 'BUSINESS_SAVINGS', 'PERSONAL_CHECKING', 'PERSONAL_SAVINGS'], true) ? (string) $in['acct'] : 'BUSINESS_CHECKING';
-    $plan = achPlan($D, achToday()); if (!array_filter($plan, fn($p) => empty($p['skip'])) && !dlCustomMonthly($D)) return ['why' => 'Nothing is left to pay under this agreement. Thank you!'];
+    $plan = achPlan($D, achToday()); if (!array_filter($plan, fn($p) => empty($p['skip']) && empty($p['owed'])) && !dlCustomMonthly($D)) return ['why' => array_filter($plan, fn($p) => !empty($p['owed'])) ? 'Nothing is left for autopay to take. Peak will be in touch about what is still owed.' : 'Nothing is left to pay under this agreement. Thank you!'];
     $company = achCompany($D); $words = achWords($D, $plan, $company);
     if (isset($in['th']) && !hash_equals(hash('sha256', $words), (string) $in['th'])) return ['why' => 'The payments changed while the page was open. Reload it and check them again.'];
     /* the QuickBooks customer: the one Take payment used, else found or added by name */
@@ -325,16 +426,23 @@ function achSetup(string $did, array $in, string $ip, string $ua, string $device
     $res = dlLock(function () use ($did, $cust, $bank, $last4, $acct, $auth, $plan) {
         $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did] ?? null; if (!$D) return ['why' => 'This agreement was replaced.'];
         if (!empty($D['ach']['on'])) return ['why' => 'Autopay is already on.'];
+        if (!empty($D['ach']) && (!achRedo($D) || achInFlight($D))) return ['why' => 'A payment from your earlier autopay is still processing. Try again in a few days, once it clears.'];
+        /* 12 Dec 2026 (bug fix 1): set up again: the earlier setup is kept whole (its authorization and every pull), never overwritten */
+        $prev = []; if (!empty($D['ach'])) { $prev = array_values(array_filter((array) ($D['ach']['prev'] ?? []), 'is_array')); $old = $D['ach']; unset($old['prev'], $old['owedNew']); $prev[] = $old; }
         $D['ach'] = ['on' => true, 'cust' => $cust, 'bank' => $bank, 'last4' => $last4, 'acct' => $acct, 'auth' => $auth, 'plan' => $plan, 'pulls' => [], 'env' => achEnv(), 'at' => $auth['at']]
-            + (dlCustomMonthly($D) ? ['series' => true] : []);   /* 11 Dec 2026, late: these words covered the monthly series too */
-        foreach ($plan as $p) if (!empty($p['skip'])) $D['ach']['pulls'][(string) $p['k']] = ['state' => 'skip', 'why' => (string) $p['skip'], 'amount' => (int) $p['amount']];
+            + (dlCustomMonthly($D) ? ['series' => true] : []) + ($prev ? ['prev' => $prev] : []);   /* 11 Dec 2026, late: these words covered the monthly series too */
+        foreach ($plan as $p) { if (!empty($p['skip'])) $D['ach']['pulls'][(string) $p['k']] = ['state' => 'skip', 'why' => (string) $p['skip'], 'amount' => (int) $p['amount']];
+            elseif (!empty($p['owed'])) $D['ach']['pulls'][(string) $p['k']] = ['state' => 'owed', 'why' => (string) $p['owed'], 'amount' => (int) $p['amount'], 'due' => (string) $p['due'], 'at' => $auth['at']] + (!empty($p['inv']) ? ['inv' => (string) $p['inv'], 'doc' => (string) ($p['doc'] ?? '')] : []); }
         $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['why' => 'It could not be saved. Try again.'];
-        return ['ok' => true];
+        return ['ok' => true, 'again' => count($prev), 'qpayLeft' => $prev ? array_values(array_filter((array) ($prev[count($prev) - 1]['pulls'] ?? []), fn($P) => is_array($P) && ($P['state'] ?? '') === 'paid' && empty($P['qpay']))) : []];
     });
     if (empty($res['ok'])) return $res;
-    dlLog(['t' => 'ach-on', 'did' => $did, 'name' => $typed, 'v' => ACH_AUTH_V, 'n' => count(array_filter($plan, fn($p) => empty($p['skip']))), 'env' => achEnv()]);
+    $n = count(array_filter($plan, fn($p) => empty($p['skip']) && empty($p['owed']))); $owed = array_values(array_filter($plan, fn($p) => empty($p['skip']) && !empty($p['owed'])));
+    dlLog(['t' => 'ach-on', 'did' => $did, 'name' => $typed, 'v' => ACH_AUTH_V, 'n' => $n, 'env' => achEnv()] + ($res['again'] ? ['again' => (int) $res['again']] : []) + ($owed ? ['owed' => count($owed)] : []));
     achStopRecurring($did);
-    achAlert($did, 'ach-on:' . $did, 'Autopay on: ' . $D['company'] . ' (' . $typed . ') set up ACH for ' . count(array_filter($plan, fn($p) => empty($p['skip']))) . ' payments.');
+    achAlert($did, 'ach-on:' . $did . ($res['again'] ? ':' . $auth['at'] : ''), 'Autopay ' . ($res['again'] ? 'on again' : 'on') . ': ' . $D['company'] . ' (' . $typed . ') set up ACH for ' . $n . ' payments.' . ($res['again'] ? ' The earlier setup and its payments are kept; nothing it took is taken again.' : ''));
+    achOwedAlert($did, array_map(fn($p) => $p + ['why' => (string) $p['owed']], $owed));
+    foreach ($res['qpayLeft'] as $P) achAlert($did, 'ach-qpay-prev:' . $did . ':' . (string) ($P['echeck'] ?? ''), 'Autopay: ' . $D['company'] . '’s ' . dlUsd((int) ($P['amount'] ?? 0)) . ' came in by ACH under their earlier setup, but QuickBooks never took the payment record. Receive it against invoice ' . (string) ($P['doc'] ?? $P['inv'] ?? '') . ' by hand.', true);
     return ['ok' => true, 'last4' => $last4];
 }
 /** a repeating invoice from Take payment, made before autopay: deleted in QuickBooks (no double billing); if QuickBooks refuses, Matthew is
@@ -377,31 +485,69 @@ function achPullSave(string $did, string $k, array $P, ?callable $more = null): 
 }
 /** one run: every sponsor on autopay, every payment due today or before; eChecks sent earlier checked. Returns counts. */
 function achRun(): array {
-    $o = ['pulled' => 0, 'paid' => 0, 'declined' => 0, 'held' => 0, 'waiting' => 0, 'errors' => 0, 'why' => ''];
+    $o = ['pulled' => 0, 'paid' => 0, 'declined' => 0, 'held' => 0, 'waiting' => 0, 'errors' => 0, 'owed' => 0, 'capped' => 0, 'blocked' => 0, 'why' => ''];
+    $today = achToday();
+    try { achConfigAlert($today); } catch (Throwable $e) { error_log('peak ach config alert: ' . $e->getMessage()); }   /* 12 Dec 2026 (bug fix 3): said loudly, once a day */
     if (empty(qbOut(false)['on'])) { $o['why'] = 'QuickBooks is not connected.'; return $o; }
     if (!achScope()) { $o['why'] = 'The connection has no Payments scope.'; return $o; }
     $can = achLive(); if (!$can) $o['why'] = 'Automatic ACH pulls are off (production): nothing new is pulled; eChecks already sent are still checked.';
-    $today = achToday();
     foreach (dlAll() as $did => $D) {
         if (empty($D['ach'])) { if (empty($D['off'])) try { achHeldRecurring($D, $today); } catch (Throwable $e) { $o['errors']++; error_log('peak ach fallback: ' . $e->getMessage()); } continue; }
+        /* 12 Dec 2026 (bug fix 2): payments due before autopay could take them (or long missed) are owed, never pulled as a catch-up */
+        if (!empty($D['ach']['on']) && empty($D['ach']['stop']) && empty($D['off'])) {
+            $nw = dlLock(function () use ($did, $today) { $all = dlJ('deals.json', ['deals' => []]); if (!isset($all['deals'][$did])) return []; $X = $all['deals'][$did]; $n = achOwedMark($X, $today);
+                if ($n) { $all['deals'][$did] = $X; dlW('deals.json', $all); } return $n; });
+            if ($nw) { $o['owed'] += count($nw); achOwedAlert($did, $nw); }
+        }
+        $sent = 0;   /* 12 Dec 2026: at most one eCheck per sponsor in a run */
         foreach ((array) $D['ach']['plan'] as $p) {
+            if (!is_array($p) || !isset($p['k'])) continue;
             $k = (string) $p['k']; $D = dlAll()[$did]; $P = $D['ach']['pulls'][$k] ?? null; $st = (string) ($P['state'] ?? '');
             try {
                 if ($st === 'sent') { $r = achCheck($D, $p, $P); $o[$r] = ($o[$r] ?? 0) + 1; continue; }
                 if ($st === 'paid' && !empty($P['qpayErr'])) { achRecordPay($did, $k); continue; }
-                if (in_array($st, ['paid', 'skip', 'failed', 'stopped'], true)) continue;
+                if (in_array($st, ['paid', 'skip', 'failed', 'stopped', 'owed'], true)) continue;
                 if (empty($D['ach']['on']) || !empty($D['ach']['paused']) || !empty($D['ach']['stop']) || !empty($D['off'])) continue;   /* stopped or paused: eChecks already out are still checked above */
                 if ($st === 'retry' && (string) ($P['retryOn'] ?? '') > $today) { $o['waiting']++; continue; }
                 if ((string) $p['due'] > $today) continue;
                 if (!$can) { $o['held']++; continue; }
+                if ($sent >= 1) { $o['capped']++; continue; }
+                /* 12 Dec 2026 (bug fix 1): never a payment that any setup of this deal already took */
+                if (($why = achDoneBefore($D, $p, (int) $k)) !== '') { $o['blocked']++; achPullSave($did, $k, ['state' => 'skip', 'why' => 'already ' . $why, 'amount' => (int) $p['amount'], 'at' => time()] + (is_array($P) ? $P : []) + ['due' => (string) $p['due']]);
+                    dlLog(['t' => 'ach-dup-blocked', 'did' => $did, 'k' => (int) $k, 'why' => $why]); achAlert($did, 'ach-dup:' . $did . ':' . $k, 'Autopay did not pull ' . $D['company'] . '’s ' . dlUsd((int) $p['amount']) . ' due ' . (string) $p['due'] . ': it was already ' . $why . '.', true); continue; }
                 $rest = $D['pay']['rest'] ?? null;
                 if (is_array($rest) && ($rest['kind'] ?? '') === 'recurring' && empty($rest['stopped'])) { $o['held']++; achAlert($did, 'ach-rec:' . $did, 'Autopay waits: delete the repeating QuickBooks invoice for ' . $D['company'] . ' by hand, then mark it gone on the proposal (no double billing).', true); continue; }
-                $r = achPull($D, $p, $P ?? []); $o[$r] = ($o[$r] ?? 0) + 1;
+                $r = achPull($D, $p, $P ?? []); $o[$r] = ($o[$r] ?? 0) + 1; if (in_array($r, ['pulled', 'paid', 'declined'], true)) $sent++;
             } catch (Throwable $e) { $o['errors']++; $o['why'] = mb_substr('Error: ' . $e->getMessage(), 0, 300); error_log('peak ach run: ' . $e->getMessage() . ' @' . $e->getLine()); dlLog(['t' => 'ach-error', 'did' => $did, 'k' => $k, 'err' => mb_substr($e->getMessage() . ' @' . $e->getLine(), 0, 200)]); }
         }
     }
-    dlLog(['t' => 'ach-run', 'pulled' => $o['pulled'], 'paid' => $o['paid'], 'declined' => $o['declined'], 'held' => $o['held'], 'errors' => $o['errors']]);
+    dlLog(['t' => 'ach-run', 'pulled' => $o['pulled'], 'paid' => $o['paid'], 'declined' => $o['declined'], 'held' => $o['held'], 'errors' => $o['errors']] + ($o['owed'] ? ['owed' => $o['owed']] : []) + ($o['capped'] ? ['capped' => $o['capped']] : []) + ($o['blocked'] ? ['blocked' => $o['blocked']] : []));
     return $o;
+}
+/* ---- 12 Dec 2026 (bug fix 3): autopay that can't run because of the settings, said loudly ---- */
+/** sponsors whose autopay is on (not cancelled, proposal not removed) */
+function achActive(): array { $o = []; foreach (dlAll() as $did => $D) if (!empty($D['ach']['on']) && empty($D['ach']['stop']) && empty($D['off'])) $o[$did] = $D; return $o; }
+/** why autopay can't run because of the settings, in words; '' when it can (or nobody uses it: no sponsor on it and the switch off) */
+function achConfigProblem(): string {
+    $act = achActive(); $sw = achSwitch()['on']; if (!$act && !$sw) return '';
+    $p = [];
+    $app = qbApp(); if (!$app) $p[] = 'qbo-app.json is missing the QuickBooks app keys (client_id, client_secret, redirect_uri)';
+    elseif (empty($app['payments'])) $p[] = 'qbo-app.json lost "payments": true, so the next QuickBooks connect link would drop Payments';
+    $w = achWhyNot(); if ($w !== '') $p[] = rtrim($w, '.');   /* not connected, no Payments scope, the switch off in production, or no reCAPTCHA keys */
+    return $p ? implode('; ', $p) . '.' : '';
+}
+/** once a day: J.A.R.V.I.S. tells Matthew (his phone) and the desk alerts him, when the settings stop autopay or a sponsor is paused */
+function achConfigAlert(string $today): void {
+    $act = achActive(); $why = achConfigProblem();
+    $paused = array_values(array_map(fn($D) => (string) $D['company'], array_filter($act, fn($D) => !empty($D['ach']['paused']))));
+    $msg = [];
+    if ($why !== '') $msg[] = 'AUTOPAY CAN’T RUN: ' . $why . ' ' . ($act ? count($act) . ' sponsor' . (count($act) === 1 ? ' is' : 's are') . ' on autopay and nothing new is pulled for them until it is fixed.' : 'No sponsor is on autopay yet, but new ones can’t set it up.');
+    if ($paused) $msg[] = 'Autopay is PAUSED for ' . implode(', ', $paused) . ' (a payment was returned twice): nothing is pulled until an admin resumes it on the proposal.';
+    if (!$msg) return;
+    $text = 'Peak: ' . implode(' ', $msg); $key = 'ach-config:' . $today . ':' . substr(hash('sha256', $text), 0, 12);
+    dlLog(['t' => 'ach-config', 'why' => mb_substr($why, 0, 300), 'paused' => count($paused)]);
+    try { alertNew($key, 'inbox', $text, './#inbox', array_values(array_filter([IN_OWNER], fn($n) => alReach($n)))); } catch (Throwable $e) { error_log('peak ach config desk alert: ' . $e->getMessage()); }
+    if (function_exists('acNotice')) acNotice($key, $text);
 }
 /** once a day, from 6 am Colorado time, from the hourly rescan (so no new cron line is needed); null when it already ran today */
 function achRunDaily(int $now): ?array {
@@ -503,6 +649,7 @@ function achDeclined(array $D, array $p, array $P): string {
     achAlert($did, 'ach-ret:' . $did . ':' . $k . ':' . (int) $P['tries'], $again
         ? 'ACH returned: ' . $D['company'] . '’s ' . dlUsd((int) $P['amount']) . ' (' . $p['what'] . ') came back. Autopay tries it once more on ' . date('M j', (int) strtotime($P['retryOn'])) . '.'
         : 'ACH failed again: ' . $D['company'] . '’s ' . dlUsd((int) $P['amount']) . ' (' . $p['what'] . '). Autopay is paused for them; nothing more is pulled until an admin resumes it.');
+    if (!$again && function_exists('acNotice')) acNotice('ach-paused:' . $did . ':' . $k, 'Peak: autopay is PAUSED for ' . $D['company'] . ': their ' . dlUsd((int) $P['amount']) . ' (' . $p['what'] . ') was returned twice. Nothing more is pulled until an admin resumes it on the proposal.');   /* 12 Dec 2026: said loudly */
     return 'declined';
 }
 
@@ -512,9 +659,14 @@ function achOutOf(array $D): ?array {
     $A = $D['ach'] ?? null; $live = achLive();
     if (!is_array($A)) return !empty($D['signed']) && $live ? ['on' => false, 'url' => achUrl($D)] : (!empty($D['signed']) ? ['on' => false, 'closed' => achWhyNot()] : null);
     $o = ['on' => !empty($A['on']), 'last4' => (string) ($A['last4'] ?? ''), 'acct' => (string) ($A['acct'] ?? ''), 'by' => (string) ($A['auth']['name'] ?? ''), 'at' => (int) ($A['at'] ?? 0), 'env' => (string) ($A['env'] ?? ''),
-        'paused' => $A['paused'] ?? null, 'stop' => $A['stop'] ?? null, 'held' => (($D['pay']['rest']['kind'] ?? '') === 'recurring' && empty($D['pay']['rest']['stopped'])), 'url' => achUrl($D), 'closed' => $live ? '' : achWhyNot(), 'pays' => []];
-    foreach ((array) ($A['plan'] ?? []) as $p) { $P = $A['pulls'][(string) $p['k']] ?? [];
-        $o['pays'][] = ['k' => (int) $p['k'], 'due' => (string) $p['due'], 'amount' => (int) ($P['amount'] ?? $p['amount']), 'state' => (string) ($P['state'] ?? 'due'), 'doc' => (string) ($P['doc'] ?? ''), 'retryOn' => (string) ($P['retryOn'] ?? ''), 'tries' => (int) ($P['tries'] ?? 0), 'what' => (string) $p['what']]; }
+        'paused' => $A['paused'] ?? null, 'stop' => $A['stop'] ?? null, 'held' => (($D['pay']['rest']['kind'] ?? '') === 'recurring' && empty($D['pay']['rest']['stopped'])), 'url' => achUrl($D), 'closed' => $live ? '' : achWhyNot(), 'pays' => [],
+        'redo' => achRedo($D) && $live, 'owed' => 0, 'prev' => []];   /* 12 Dec 2026: set up again from the same link; payments owed (never pulled); earlier setups */
+    foreach ((array) ($A['plan'] ?? []) as $p) { if (!is_array($p) || !isset($p['k'])) continue; $P = $A['pulls'][(string) $p['k']] ?? [];
+        $o['pays'][] = ['k' => (int) $p['k'], 'due' => (string) $p['due'], 'amount' => (int) ($P['amount'] ?? $p['amount']), 'state' => (string) ($P['state'] ?? 'due'), 'doc' => (string) ($P['doc'] ?? ''), 'retryOn' => (string) ($P['retryOn'] ?? ''), 'tries' => (int) ($P['tries'] ?? 0), 'what' => (string) $p['what']]
+            + (($P['state'] ?? '') === 'owed' || ($P['state'] ?? '') === 'skip' ? ['why' => (string) ($P['why'] ?? '')] : []);
+        if (($P['state'] ?? '') === 'owed') $o['owed']++; }
+    foreach ((array) ($A['prev'] ?? []) as $S) { if (!is_array($S)) continue; $paid = 0; $n = 0; foreach ((array) ($S['pulls'] ?? []) as $P) if (is_array($P) && ($P['state'] ?? '') === 'paid') { $paid += (int) ($P['amount'] ?? 0); $n++; }
+        $o['prev'][] = ['at' => (int) ($S['at'] ?? 0), 'by' => (string) ($S['auth']['name'] ?? ''), 'last4' => (string) ($S['last4'] ?? ''), 'stop' => isset($S['stop']['at']) ? ['at' => (int) $S['stop']['at'], 'why' => (string) ($S['stop']['why'] ?? '')] : null, 'paidN' => $n, 'paid' => $paid]; }
     return $o;
 }
 function achAdmin(string $action, array $b, string $me): array {

@@ -465,6 +465,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dpaybox .seg{justify-content:center}.dpaybox .seg button{min-height:48px}.dpaybox select{min-height:48px;width:100%;margin:6px 0 12px;background:#fff;color:#111;border:1px solid #999;border-radius:9px;padding:8px;font-size:16px}.dpaybox .lab{color:#444;text-align:left}
 .dsigbox img{max-width:340px;max-height:130px;display:block;border-bottom:1px solid #999;margin-bottom:6px;background:#fff}
 .dwaits{border-color:var(--warn);margin-bottom:12px}.dwaits h3{color:var(--warn)}.dwaits .nrow{flex-wrap:wrap}
+.seensec>summary{list-style:none;cursor:pointer;display:flex;align-items:center;min-height:32px}.seensec>summary::-webkit-details-marker{display:none}.seensec>summary h3{margin:0;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.seensec>summary h3::before{content:'\25B8';color:var(--soft);font-size:12px}.seensec[open]>summary h3::before{content:'\25BE'}.seensec .seencount{font-weight:400;color:var(--soft);font-size:13px}.seensec[open]>summary{margin-bottom:6px}@media (pointer:coarse),(max-width:640px){.seensec>summary{min-height:44px}.seensec .lnk,.seensec .seenform button{min-height:40px}}
 .seensec .seenrow{font-size:13.5px;margin:4px 0;line-height:1.45}.seensec .seenrow small{color:var(--soft)}.seensec .seenform{margin-top:8px}.seensec .seenform .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 /* Suggested (4 Dec night facelift, Matthew: "it all kind of just blends"): each find its own card, two columns on a computer, one on a phone */
 .sgbox{--sgc:color-mix(in srgb,var(--ink) 5%,var(--card));--sgb:color-mix(in srgb,var(--ink) 15%,var(--card))}
@@ -2325,13 +2326,14 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       d.appendChild(pn); }   /* 23 Nov */
     if (isGolf(r)) d.appendChild(golfSec(r)); else if (X) d.appendChild(eventsSec(r));   /* 9 Dec: a golf course's own facts and Move to Expo leads */
     if (!X && S.data.websites) d.appendChild(webSec(r));   /* Websites (9 Dec): Matthew and Claire only */
-    if (!X && ((r.seen || []).length || r.list === 'ads')) d.appendChild(seenSec(r));   /* Local advertisers (2 Dec) */
+    var seenAtEnd = !X && ((r.seen || []).length || r.list === 'ads');   /* Local advertisers (2 Dec); 12 Dec (Matthew: "This needs to be collapsable and put to the bottom of the company card"): last on the card, closed */
     if (research()) {   /* the research account (2026-11-21): who to reach, the look-up, what she found and where; nothing that reaches anyone */
       d.appendChild(contactsSec(r));
       if (outreach()) { d.appendChild(outreachSec(r)); if (!r.olock) d.appendChild(fsec(followSec(r), 'follow', false)); }
       if (!X) d.appendChild(scanSec(r));
       d.appendChild(lookedSec(r));
       d.appendChild(fsec(activitySec(r), 'activity', false, (r.touches || []).length + (r.notes || []).length || null));
+      if (seenAtEnd) d.appendChild(seenSec(r));
       return d;
     }
     /* 30 Nov (Matthew: "it just needs to be a make proposal section as a standalone and not a part of a tour"): Proposal sits high on a
@@ -2354,6 +2356,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       rnb.addEventListener('click', function () { var nw = prompt('New name for ' + r.name, r.name); if (nw == null || !nw.trim() || nw.trim() === r.name) return; save('rename', { id: r.id, name: nw.trim() }, 'Renamed: ' + nw.trim()); }); d.appendChild(rnb); }
     var rmv = el('button', 'lnk', X ? 'Remove this lead from the Expo leads' : 'Remove this company from the desk'); rmv.type = 'button'; rmv.style.cssText = 'color:var(--warn);margin-top:14px;display:block';
     rmv.addEventListener('click', function () { removeRec(r); }); d.appendChild(rmv);
+    if (seenAtEnd) d.appendChild(seenSec(r));
     return d;
   }
   /* Reach out for Matthew (2026-11-24, the outreach account, Claire): her scripts, a touch, a desk email from an approved template, a warm
@@ -3493,9 +3496,14 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     list.appendChild(d);
   }
   /* ---- Local advertisers (2026-12-02): where we saw them, on the card, and the form that adds one ---- */
+  /* 12 Dec 2026 (Matthew: "This needs to be collapsable and put to the bottom of the company card"): the last section on the card, closed to
+     start; closed it is one line (Where we saw them, Hot or Warm, how many times on how many days); a tap opens the list and Add. Open or
+     closed is kept only while the card is open. */
   function seenSec(r) {
-    var s = el('div', 'card seensec'); s.setAttribute('data-seen', String((r.seen || []).length)); var ht = adHeat(r);
-    var h = el('h3', null, 'Where we saw them'); if (ht) { var hb = el('span', 'tag heat ' + ht, ht === 'hot' ? 'Hot' : 'Warm'); hb.title = ht === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; h.appendChild(hb); } s.appendChild(h);
+    var s = el('details', 'card seensec'); s.setAttribute('data-seen', String((r.seen || []).length)); var ht = adHeat(r);
+    var sm = el('summary', 'seensum'), h = el('h3', null, 'Where we saw them'); if (ht) { var hb = el('span', 'tag heat ' + ht, ht === 'hot' ? 'Hot' : 'Warm'); hb.title = ht === 'hot' ? 'Hot: ' + adWhy(r) : 'Warm: seen in one place'; h.appendChild(hb); }
+    var nS = (r.seen || []).length, nD = {}; (r.seen || []).forEach(function (x) { nD[x.date] = 1; }); var rm = r.rpt && String(r.rpt.line || '').match(/(\d+) times on (\d+) days?/);
+    h.appendChild(el('small', 'seencount', rm ? rm[1] + ' times on ' + rm[2] + ' day' + (rm[2] === '1' ? '' : 's') : nS ? plural(nS, 'time') + ' on ' + plural(Object.keys(nD).length, 'day') : 'none yet')); sm.appendChild(h); s.appendChild(sm);
     if (r.rpt) s.appendChild(el('div', 'fuhint rptline', r.rpt.line));   /* 11 Dec: the repeat advertiser line */
     (r.seen || []).slice().sort(function (a, b) { return b.date.localeCompare(a.date); }).forEach(function (x) {
       var row = el('div', 'seenrow'); row.appendChild(el('b', null, adLine(x)));
@@ -6136,7 +6144,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   /* ACH autopay (7 Dec 2026, Matthew: "I want everything to be automated"; desk-ach.php): on a signed proposal, whether the sponsor has turned
      on autopay (their link, to copy), the bank's last 4, each payment after the deposit with its day and state; an admin stops or resumes it,
      and marks QuickBooks' old repeating invoice gone when QuickBooks would not delete it. The desk never shows bank numbers. */
-  var ACHST = { due: ['Scheduled', ''], inv: ['Invoiced', ''], sent: ['Processing', 'cnext'], paid: ['Paid', 'good'], skip: ['Paid another way', 'good'], retry: ['Returned: trying again', 'careful'], failed: ['Returned twice', 'careful'] };
+  var ACHST = { due: ['Scheduled', ''], inv: ['Invoiced', ''], sent: ['Processing', 'cnext'], paid: ['Paid', 'good'], skip: ['Paid another way', 'good'], retry: ['Returned: trying again', 'careful'], failed: ['Returned twice', 'careful'], owed: ['Owed: collect by hand', 'careful'] };
   /* 7 Dec 2026 (Matthew: "add cash/check invoices"): a payment recorded by hand goes into QuickBooks (an invoice with the payment on it);
      when QuickBooks didn't get it, the proposal says so, with a Retry */
   function qbHandBox(d, into) {
@@ -6151,15 +6159,19 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function achBox(d, into) {
     var A = d.ach, box = el('div', 'closebox achbox'); box.setAttribute('data-ach', A.on ? 'on' : A.stop ? 'stopped' : 'off'); into.appendChild(box);
     var hb = el('div', 'closehd'); hb.appendChild(el('b', null, 'Autopay (ACH)')); hb.appendChild(el('small', null, A.on ? (A.paused ? 'Paused' : 'On') + (A.last4 ? ', account ending ' + A.last4 : '') + (A.by ? ', set up by ' + A.by + ' ' + when(A.at) : '') : A.stop ? 'Cancelled ' + when(A.stop.at) + ' by ' + first(A.stop.by) : 'Not set up')); box.appendChild(hb);
-    if (A.closed) box.appendChild(el('small', null, 'Autopay isn’t open: ' + A.closed));
+    if (A.closed) box.appendChild(el(A.on ? 'div' : 'small', A.on ? 'warnline' : null, (A.on ? 'Autopay can’t run: ' : 'Autopay isn’t open: ') + A.closed));
+    /* 12 Dec 2026 (bug fixes): payments due before autopay could take them are owed, never pulled; earlier setups are kept */
+    if (A.owed) box.appendChild(el('div', 'warnline', (A.owed === 1 ? 'One payment is' : A.owed + ' payments are') + ' owed from before autopay started (or missed by more than 10 days). Autopay never takes them: collect them by hand.'));
+    if (A.redo) box.appendChild(el('small', null, 'They can set autopay up again from their link. Nothing already paid is taken again.'));
+    (A.prev || []).forEach(function (P) { box.appendChild(el('small', null, 'Earlier setup: ' + (P.by ? P.by + ', ' : '') + when(P.at) + (P.last4 ? ', account ending ' + P.last4 : '') + (P.stop ? ', cancelled ' + when(P.stop.at) + (P.stop.why ? ' (' + P.stop.why + ')' : '') : '') + ', ' + (P.paidN ? plural(P.paidN, 'payment') + ' paid (' + cents(P.paid) + ')' : 'nothing paid') + '. Kept on record.')); });
     if (A.paused) box.appendChild(el('div', 'warnline', 'Paused: ' + A.paused.why + '. Nothing more is pulled until an admin resumes it.'));
     if (A.held) box.appendChild(el('div', 'warnline', 'Waiting: QuickBooks still has the old repeating invoice for this sponsor. Delete it in QuickBooks, then tap “It’s gone in QuickBooks” (no double billing).'));
     if (A.pays && A.pays.length) { var ol = el('ol', 'csteps'); ol.setAttribute('aria-label', 'Autopay payments'); box.appendChild(ol);
       A.pays.forEach(function (p) { var li = el('li', 'cstep'); li.setAttribute('data-k', String(p.k)); li.setAttribute('data-state', p.state); var t = ACHST[p.state] || ['Scheduled', ''];
         var hd = el('div', 'csh'); hd.appendChild(el('b', null, fmtYear(p.due) + ' · ' + cents(p.amount))); hd.appendChild(el('span', 'tag ' + t[1], t[0])); li.appendChild(hd);
-        li.appendChild(el('small', null, (d.custom ? p.what.charAt(0).toUpperCase() + p.what.slice(1) : p.k === 0 ? 'The rest of the first payment' : 'Payment ' + p.what.replace(/^payment /, '')) + (p.doc ? ', QuickBooks invoice ' + p.doc : '') + (p.retryOn ? ', next try ' + fmtYear(p.retryOn) : ''))); ol.appendChild(li); }); }
+        li.appendChild(el('small', null, (d.custom ? p.what.charAt(0).toUpperCase() + p.what.slice(1) : p.k === 0 ? 'The rest of the first payment' : 'Payment ' + p.what.replace(/^payment /, '')) + (p.doc ? ', QuickBooks invoice ' + p.doc : '') + (p.retryOn ? ', next try ' + fmtYear(p.retryOn) : '') + (p.why && p.state === 'owed' ? ' (' + p.why + ')' : ''))); ol.appendChild(li); }); }
     var row = el('div', 'seg csacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; }; box.appendChild(row);
-    if (A.url && !A.on && !A.stop) B('Copy their autopay link', 'achcopy', function () { var u = A.url; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Copied. It is also in their signed-copy email.'); }).catch(function () { prompt('Their autopay link:', u); }); }, 'dprimary');
+    if (A.url && !A.on && (!A.stop || A.redo)) B('Copy their autopay link', 'achcopy', function () { var u = A.url; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Copied. It is also in their signed-copy email.'); }).catch(function () { prompt('Their autopay link:', u); }); }, 'dprimary');
     if (S.data.me.role === 'admin') {
       if (A.held) B('It’s gone in QuickBooks', 'achrecoff', function () { if (confirm('The repeating invoice for ' + d.company + ' is deleted in QuickBooks?')) save('achrecoff', { did: d.did }, 'Marked: autopay goes ahead'); });
       if (A.on && A.paused) B('Resume autopay', 'achresume', function () { if (confirm('Resume autopay for ' + d.company + '? A returned payment is tried once more tomorrow.')) save('achresume', { did: d.did }, 'Autopay resumed'); });

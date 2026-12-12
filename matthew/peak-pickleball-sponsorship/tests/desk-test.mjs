@@ -13,7 +13,7 @@
    Profit & loss, Packages, What Peak offers and What we could offer are the admin's, and a seller's data has none of their figures. */
 import { spawn, execFileSync, execFile } from 'node:child_process';
 import crypto from 'node:crypto';
-import { readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync, cpSync, mkdirSync, copyFileSync, statSync, renameSync, symlinkSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, rmSync, mkdtempSync, cpSync, mkdirSync, copyFileSync, statSync, renameSync, symlinkSync, readdirSync } from 'node:fs';
 import { crc32 as zlibCrc, deflateSync as zlibDeflate, deflateRawSync as zlibDeflateRaw } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import jsQR from 'jsqr';   /* 5 Dec: reads back the QR codes the maker draws (Apache-2.0, a dev dependency) */
@@ -3381,6 +3381,7 @@ try {
     ok(R0.pulled === 1 && P1.tries === 2 && P1.state === 'sent' && P1.inv === inv1.Id && Object.keys(QB.invoices).length === nInv2 + 1 && new Set(rids1).size === 2, 'the retry: a second eCheck (its own Request-Id) against the same invoice');
     ec1b.status = 'DECLINED'; R0 = await run(plusDays(due1, 4)); RD = dealsRaw()[did]; P1 = RD.ach.pulls['1'];
     ok(P1.state === 'failed' && RD.ach.paused && /returned twice/.test(RD.ach.paused.why) && JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k === 'ach-ret:' + did + ':1:2' && /failed again/.test(q.text) && /paused/.test(q.text)), 'returned again: never a third try; autopay paused for them, and an alert');
+    ok(lines('jv-out.jsonl').map((l) => JSON.parse(l)).some((m) => /^Peak: autopay is PAUSED for Autopay Dental: their \$3,000 \(payment 1 of 11\) was returned twice/.test(m.text)), '12 Dec (bug fix 3): J.A.R.V.I.S. tells Matthew loudly that autopay is paused for them');
     const nEc3 = Object.keys(QB.pm.echecks).length; R0 = await run(plusDays(today, 56)); ok(Object.keys(QB.pm.echecks).length === nEc3 && !dealsRaw()[did].ach.pulls['2'], 'paused: the next payment day pulls nothing');
     D = await dealOf(did); ok(D.ach.paused && D.ach.pays[1].state === 'failed' && D.ach.pays[0].state === 'paid', 'the proposal shows it paused, payment 1 returned twice, the first paid');
     /* 6. stop and resume: an admin's, never a seller's or J.A.R.V.I.S.'s */
@@ -3389,7 +3390,53 @@ try {
     r = await a('achresume', { did }); RD = dealsRaw()[did]; ok(r.ok && !RD.ach.paused && RD.ach.pulls['1'].state === 'retry' && RD.ach.pulls['1'].retryOn === plusDays(today, 1), 'an admin resumes: the returned payment is tried once more tomorrow');
     r = await a('achstop', { did, why: 'they emailed to cancel' }); RD = dealsRaw()[did]; const nEc4 = Object.keys(QB.pm.echecks).length; R0 = await run(plusDays(today, 60));
     ok(r.ok && RD.ach.on === false && RD.ach.stop.why === 'they emailed to cancel' && Object.keys(QB.pm.echecks).length === nEc4, 'an admin stops it (the sponsor cancelled): nothing more is pulled');
-    html = await (await fetch(aurl)).text(); ok(/Autopay is cancelled/.test(html), 'their link says it is cancelled');
+    /* ---- 12 Dec 2026 (Matthew: "fix the three bugs"), bug 1: set up again after a cancel. The earlier setup is kept whole (its authorization
+       and every pull); nothing any setup already took is pulled again; not while an eCheck from it is still processing ---- */
+    console.log('  set up again after a cancel; no catch-up pulls (2026-12-12)');
+    const dj = () => JSON.parse(readFileSync(join(DLD, 'deals.json'), 'utf8')), dw = (J) => writeFileSync(join(DLD, 'deals.json'), JSON.stringify(J));
+    const ecPosts = (from, re) => QB.pm.calls.slice(from).filter((c) => c.p === '/quickbooks/v4/payments/echecks' && c.m === 'POST' && re.test(String(c.body && c.body.description)));
+    { const J = dj(); J.deals[did].ach.pulls['1'].state = 'sent'; dw(J); }
+    html = await (await fetch(aurl)).text(); ok(/Autopay is cancelled/.test(html) && /still processing/.test(html) && !/b-ac/.test(html), 'cancelled, but an eCheck from it is still processing: their link says so, no form until it clears');
+    const inv1Old = dealsRaw()[did].ach.pulls['1'].inv, due2 = plusDays(today, 56), due3 = plusDays(today, 84);
+    { const J = dj(); J.deals[did].ach.pulls['1'].state = 'retry'; J.deals[did].ach.pulls['2'] = { state: 'paid', amount: 300000, inv: 'TESTPAID2', tries: 1, echeck: 'ec-test-2', qpay: 'qp-test-2' }; dw(J); }   /* as if payment 2 was taken under the first setup */
+    html = await (await fetch(aurl)).text(); const wordsOf = (h) => (h.match(/<div class="auth" id="words">([\s\S]*?)<\/div>/) || [, ''])[1];
+    ok(/was cancelled on/.test(html) && /set it up again below/.test(html) && /b-ac/.test(html) && !/the rest of the first payment\)<\/td>/.test(html) && !wordsOf(html).includes('- ' + dayTxt(due2) + ':') && wordsOf(html).includes('- ' + dayTxt(due1) + ': $3,000') && wordsOf(html).includes('- ' + dayTxt(due3) + ': $3,000'),
+      'their link after a cancel: it says so and offers the form again; the payments already taken (the first, and payment 2) are not in the new authorization');
+    rmSync(join(DLD, 'ach-tries.json'), { force: true });
+    x = await post(aurl, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000999888777') }); RD = dealsRaw()[did]; A = RD.ach;
+    ok(/Autopay is on/.test(x.t) && A.on && !A.stop && A.last4 === '8777' && A.prev && A.prev.length === 1 && A.prev[0].auth.name === 'Ana Autopay' && A.prev[0].last4 === '6789' && A.prev[0].stop.why === 'they emailed to cancel' && A.prev[0].pulls['0'].state === 'paid' && A.prev[0].pulls['1'].state === 'retry' && A.prev[0].pulls['2'].state === 'paid' && A.prev[0].auth.words,
+      'set up again: a new bank and authorization; the first setup kept whole in its history (its authorization, the cancel, every pull)');
+    ok(A.pulls['2'] && A.pulls['2'].state === 'skip' && /earlier autopay setup/.test(A.pulls['2'].why) && !A.plan.some((p) => p.k === 0) && A.plan.find((p) => p.k === 1).inv === inv1Old, 'the new plan: payment 2 (taken under the first setup) skipped; the first payment (paid) not on it; payment 1 uses its open QuickBooks invoice (no second invoice)');
+    ok(JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k.startsWith('ach-on:' + did + ':') && /Autopay on again: Autopay Dental/.test(q.text)), 'Matthew is told it is on again');
+    D = await dealOf(did); ok(D.ach.on && D.ach.prev.length === 1 && D.ach.prev[0].paidN === 2 && !JSON.stringify(D.ach).includes(A.prev[0].bank) && !JSON.stringify(D.ach).includes('I authorize') && !JSON.stringify(D.ach).includes('"127.0.0.1"'), 'the desk shows the earlier setup (who, when, cancelled, what it took), never its bank id, words or IP');
+    let m0 = QB.pm.calls.length; QB.pm.next = 'PENDING'; R0 = await run(due1); RD = dealsRaw()[did];
+    ok(ecPosts(m0, /payment 1 of 11/).length === 1 && RD.ach.pulls['1'].state === 'sent' && RD.ach.pulls['1'].inv === inv1Old, 'payment 1 (returned under the first setup, not paid) is pulled once, on its day, against its old invoice');
+    QB.pm.echecks[RD.ach.pulls['1'].echeck].status = 'SUCCEEDED'; await run(due1);
+    m0 = QB.pm.calls.length; R0 = await run(due2); ok(ecPosts(m0, /payment 2 of 11/).length === 0 && dealsRaw()[did].ach.pulls['2'].state === 'skip', 'payment 2’s day: nothing pulled (the first setup took it)');
+    /* the guard at the pull itself: a payment that shows up as taken in an earlier setup is never pulled, even if the plan still has it */
+    { const J = dj(); J.deals[did].ach.prev[0].pulls['3'] = { state: 'sent', amount: 300000, inv: 'TESTSENT3', tries: 1 }; dw(J); }
+    m0 = QB.pm.calls.length; R0 = await run(due3); RD = dealsRaw()[did];
+    ok(ecPosts(m0, /payment 3 of 11/).length === 0 && R0.blocked === 1 && RD.ach.pulls['3'].state === 'skip' && /already processing under an earlier autopay setup/.test(RD.ach.pulls['3'].why) && JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k === 'ach-dup:' + did + ':3'), 'before every pull the history of every setup is checked: payment 3, already processing under the first setup, is not pulled again; Matthew is told');
+    await a('achstop', { did, why: 'test: done' }); html = await (await fetch(aurl)).text(); ok(/was cancelled on/.test(html) && /b-ac/.test(html), 'stopped again: the link again offers to set it up');
+    /* ---- bug 2: no catch-up pulls. A sponsor whose deposit was 56 days ago sets autopay up today: payment 1 (28 days ago) is owed, never
+       pulled; payment 2 (today) and the rest of the first payment are both due today, and a run sends one eCheck per sponsor ---- */
+    { const S8 = await signDeal(), did8 = S8.did, url8 = (S8.copy.text.match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+      { const J = dj(); J.deals[did8].pays[0].day = plusDays(today, -56); dw(J); }
+      const o1 = plusDays(today, -28); let h8 = await (await fetch(url8)).text();
+      ok(h8.includes('<td>' + dayTxt(o1) + ' (owed from before autopay: not taken automatically, Peak will be in touch)</td><td>$3,000</td>') && !wordsOf(h8).includes(dayTxt(o1)) && wordsOf(h8).includes('- ' + dayTxt(today) + ': $3,000') && wordsOf(h8).includes('- ' + dayTxt(plusDays(today, 28)) + ': $3,000'),
+        'set up late: the payment due before today shows as owed and is not in the authorization; the ones from today on are');
+      rmSync(join(DLD, 'ach-tries.json'), { force: true });
+      x = await post(url8, { ft: ft(h8), th: thOf(h8), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000121212121') }); let R8 = dealsRaw()[did8];
+      ok(/Autopay is on/.test(x.t) && R8.ach.pulls['1'] && R8.ach.pulls['1'].state === 'owed' && /before autopay was set up/.test(R8.ach.pulls['1'].why) && JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k === 'ach-owed:' + did8 + ':1:' + o1 && /NOT take/.test(q.text)), 'on: payment 1 marked owed at once, the seller and Matthew told to collect it by hand');
+      m0 = QB.pm.calls.length; R0 = await run(today); R8 = dealsRaw()[did8];
+      ok(ecPosts(m0, /payment 1 of 11/).length === 0 && ecPosts(m0, /the rest of the first payment|payment 2 of 11/).length === 1 && R0.capped >= 1 && R8.ach.pulls['0'].state === 'sent' && !R8.ach.pulls['2'], 'the run: nothing for the owed payment; the rest of the first payment and payment 2 are both due, ONE eCheck per sponsor per run');
+      m0 = QB.pm.calls.length; R0 = await run(plusDays(today, 1)); R8 = dealsRaw()[did8];
+      ok(ecPosts(m0, /payment 2 of 11/).length === 1 && ecPosts(m0, /payment 1 of 11/).length === 0 && R8.ach.pulls['1'].state === 'owed', 'the next day: payment 2; payment 1 is still owed, never pulled');
+      D = await dealOf(did8); ok(D.ach.owed === 1 && D.ach.pays.find((p) => p.k === 1).state === 'owed', 'the desk shows it owed');
+      /* missed by more than 10 days (the run did not reach it): owed, not pulled late */
+      m0 = QB.pm.calls.length; R0 = await run(plusDays(today, 28 + 11)); R8 = dealsRaw()[did8];
+      ok(ecPosts(m0, /payment 3 of 11/).length === 0 && R8.ach.pulls['3'].state === 'owed' && /within 10 days/.test(R8.ach.pulls['3'].why), 'a payment the run missed by more than 10 days is owed, not pulled late');
+      await a('achstop', { did: did8, why: 'test: done' }); }
     /* 7. a dropped connection: the same Request-Id again, so Intuit answers with the first eCheck; never a second debit */
     const S2 = await signDeal(), did2 = S2.did, url2 = (S2.copy.text.match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
     html = await (await fetch(url2)).text(); x = await post(url2, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000222333444') });
@@ -3419,6 +3466,11 @@ try {
     html = await (await fetch(u4)).text(); ok(/Autopay isn’t open yet/.test(html) && !/b-ac/.test(html), 'production, switch off: the autopay page is closed');
     const dueP = plusDays(today, 28); const nEc8 = Object.keys(QB.pm.echecks).length; R0 = await run(dueP);
     ok(R0.held >= 1 && Object.keys(QB.pm.echecks).length === nEc8 && /off \(production\)/.test(R0.why), 'production, switch off: the run pulls nothing (held) and says so');
+    /* 12 Dec 2026, bug 3: autopay that can't run because of the settings is said loudly: J.A.R.V.I.S. (his phone) and a desk alert, once a day */
+    { const jvC = () => lines('jv-out.jsonl').map((l) => JSON.parse(l)).filter((m) => /AUTOPAY CAN’T RUN/.test(m.text)); const n0 = jvC().length;
+      await run(plusDays(dueP, 1)); await run(plusDays(dueP, 1)); const jc = jvC().slice(n0);
+      ok(jc.length === 1 && /^Peak: AUTOPAY CAN’T RUN: Automatic ACH pulls are off \(Matthew’s switch, More, Proposals\)\. \d+ sponsors? (is|are) on autopay and nothing new is pulled for them until it is fixed\./.test(jc[0].text)
+        && JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k.startsWith('ach-config:' + plusDays(dueP, 1)) && q.who === 'Matthew Sharpe' && /AUTOPAY CAN’T RUN/.test(q.text)), 'sponsors on autopay but the switch off in production: J.A.R.V.I.S. tells Matthew loudly, and the desk alerts him, once that day'); }
     r = await a('achswitch', { on: true }); ok(r.ok && r.ach.on && /reCAPTCHA/.test(r.why) && JSON.parse(readFileSync(join(DLD, 'ach-switch.json'), 'utf8')).by === 'Test Admin', 'Matthew turns it on; production still waits for reCAPTCHA keys (Intuit’s rule), said plainly');
     html = await (await fetch(u4)).text(); ok(/Autopay isn’t open yet/.test(html), 'no reCAPTCHA keys: still closed');
     writeFileSync(APPF, JSON.stringify({ ...app, payments: true, recaptcha_site: 'site-key-test', recaptcha_secret: 'secret-test' }), { mode: 0o600 });
@@ -3443,6 +3495,26 @@ try {
     /* back to the sandbox, switch off, no reCAPTCHA keys, for what follows */
     writeFileSync(QF, JSON.stringify({ ...JSON.parse(readFileSync(QF, 'utf8')), env: 'sandbox' })); await a('achswitch', { on: false }); writeFileSync(APPF, JSON.stringify({ ...app, payments: true }), { mode: 0o600 });
     ok(!(await a('data')).dealConf.ach.on, 'switched off again');
+    /* 12 Dec 2026, bug 3: qbo-app.json loses "payments" (what the old qbo-keys.sh did): said loudly, though the connection still works today */
+    { writeFileSync(APPF, JSON.stringify({ ...app }), { mode: 0o600 }); const n0 = lines('jv-out.jsonl').length; await run(today);
+      ok(lines('jv-out.jsonl').slice(n0).map((l) => JSON.parse(l)).some((m) => /AUTOPAY CAN’T RUN: qbo-app\.json lost "payments": true, so the next QuickBooks connect link would drop Payments/.test(m.text)), 'qbo-app.json without "payments": J.A.R.V.I.S. tells Matthew');
+      writeFileSync(APPF, JSON.stringify({ ...app, payments: true }), { mode: 0o600 }); }
+    /* 12 Dec 2026, bug 3: tools/qbo-keys.sh merges the keys into qbo-app.json (it used to replace the file and wipe "payments" and the
+       reCAPTCHA keys), backs the file up first, and refuses a result autopay can't run on. Run here against a stand-in server folder. */
+    { const QH = mkdtempSync(join(tmpdir(), 'qbokeys-')), QD = join(QH, 'www/traverseplatforms.com/peak-desk-data/deals'), RU = 'https://traverseplatforms.com/peak-desk-28d38d/api/qbo-callback.php'; mkdirSync(QD, { recursive: true });
+      const QA = join(QD, 'qbo-app.json'), KF = join(QH, 'intuit-qbo.json');
+      writeFileSync(QA, JSON.stringify({ client_id: 'OLD-ID', client_secret: 'OLD-SECRET', env: 'production', redirect_uri: RU, payments: true, recaptcha_site: 'site-x', recaptcha_secret: 'secret-x', later: 'kept' }));
+      writeFileSync(join(QD, 'ach-switch.json'), JSON.stringify({ on: true, by: 'Matthew Sharpe', at: 1 }));
+      writeFileSync(KF, JSON.stringify({ client_id: 'NEW-ID', client_secret: 'NEW-SECRET', env: 'production', redirect_uri: RU }));
+      const qk = () => { try { return { code: 0, out: execFileSync('bash', [join(ROOT, 'tools/qbo-keys.sh')], { encoding: 'utf8', env: { ...process.env, HOME: QH, INTUIT_QBO_FILE: KF, JARVIS_SG: 'bash -c' } }) }; } catch (e) { return { code: e.status, out: String(e.stdout || '') }; } };
+      let q = qk(); const J = JSON.parse(readFileSync(QA, 'utf8')), baks = readdirSync(QD).filter((f) => f.startsWith('qbo-app.json.bak-'));
+      ok(q.code === 0 && J.client_id === 'NEW-ID' && J.client_secret === 'NEW-SECRET' && J.payments === true && J.recaptcha_site === 'site-x' && J.recaptcha_secret === 'secret-x' && J.later === 'kept' && /kept: payments, recaptcha_site, recaptcha_secret, later/.test(q.out),
+        'qbo-keys.sh: the new keys in, "payments", the reCAPTCHA keys and every other field kept');
+      ok(baks.length === 1 && JSON.parse(readFileSync(join(QD, baks[0]), 'utf8')).client_id === 'OLD-ID' && (statSync(QA).mode & 0o777) === 0o600 && (statSync(join(QD, baks[0])).mode & 0o777) === 0o600 && !/NEW-SECRET|OLD-SECRET|secret-x|site-x|NEW-ID|OLD-ID/.test(q.out),
+        'qbo-keys.sh: the old file backed up first (0600); it prints field names only, never a key');
+      writeFileSync(QA, JSON.stringify({ client_id: 'OLD-ID', client_secret: 'OLD-SECRET', env: 'production', redirect_uri: RU })); const before = readFileSync(QA, 'utf8');
+      q = qk(); ok(q.code === 1 && /REFUSED, nothing written: the result would be missing payments, recaptcha_site, recaptcha_secret/.test(q.out) && readFileSync(QA, 'utf8') === before, 'qbo-keys.sh: autopay switched on and the result would lack "payments" and the reCAPTCHA keys: refused, the file untouched');
+      rmSync(QH, { recursive: true, force: true }); }
     /* ---- the intro price on the repeating invoice (7 Dec 2026, Matthew: "yes fix the intro price"): one repeating invoice per price, chained
        every 28 days; autopay pulls the same amounts and deletes every one of them ---- */
     const nRec7 = QB.recurring.length, nInv7 = Object.keys(QB.invoices).length, nQp7 = (QB.qpays || []).length; const S7 = await signDeal({ introN: 3, introAmt: '2000' }), did7 = S7.did; RD = dealsRaw()[did7];
@@ -3633,6 +3705,35 @@ try {
         const t5 = nl(mimeParts(GM.sent[GM.sent.length - 1]).text);
         ok(meOk && so.ok && Z2.ach.plan.length === 10 && JSON.stringify(Z2.ach.plan.slice(1).map((p) => p.due)) === JSON.stringify(D9) && /is taken by ACH from your bank account ending \d{4} on its date/.test(t5) && !/authorize them here/.test(t5), 'the start date set: the nine $1,000 go straight onto autopay (already authorized); the email says so, no link to authorize');
         for (const dd of [zd2]) await a('dealdel', { did: dd }).catch(() => {}); await a('del', { id: zco2 }).catch(() => {}); void t4;
+        /* 12 Dec 2026, bug 2: a back-dated Operational Start Date never pulls the months before it. A vendor whose series counts from month 1,
+           on autopay, and Brandon sets a start 100 days back: every date before today is owed (collect by hand), none is pulled */
+        {
+          r = await a('add', { world: 'sponsor', name: 'Zenith Three Test LLC', kind: 'Vendor', phone: '(719) 555-8612', cname: 'Bo Test', cemail: 'bo@zenith3-test.example', cphone: '(719) 555-8612', cpos: 'Owner' }); const zco3 = r.id;
+          const zd3 = (await a('dealsave', { id: zco3, cu: [{ name: 'Launch Period fee', amount: 2400, per: 'once' }], months: 12, plan: 'full', deposit: false })).did;
+          await php(['dealcustom', zd3, '--go', 'Matthew 12 Dec: test'], ZB); await php(['dealmonthly', zd3, '--go', 'Matthew 12 Dec: test, from month 1'], { ...MJ, from: 1 });
+          const F3 = { legal_name: 'Zenith Three Test LLC', address: '3 Test Dr, Colorado Springs, CO 80920', signer_name: 'Bo Test', signer_title: 'Owner', email: 'bo@zenith3-test.example', phone: '(719) 555-8612', billing_email: 'bo@zenith3-test.example' };
+          await a('dealctf', { did: zd3, fields: F3 }); const P3 = await a('ctprep', { did: zd3 });
+          g0 = GM.sent.length; await php(['as', 'Matthew Sharpe', 'ctsend', '--go', 'Matthew 12 Dec: test send'], { did: zd3, v: 1, fields: { ...P3.fields } });
+          const l3 = (nl(mimeParts(GM.sent[g0]).text).match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0]; const h3a = await (await fetch(l3)).text();
+          const nf3 = lines('notify-out.jsonl').length; await post(l3, { ...P3.fields, typed: 'Bo Test', agree: '1', sig: SIGC, ft: ft(h3a) });
+          const cs3 = lines('notify-out.jsonl').slice(nf3).map((l) => JSON.parse(l)).find((m) => /Countersign/.test(m.subject)); const csl3 = cs3.body.match(/https?:\/\/\S+\?cs=\S+/)[0]; const hc3 = await (await fetch(csl3)).text();
+          g0 = GM.sent.length; await post(csl3, { typed: 'Casey Counter', title: 'Ops Lead', agree: '1', sig: SIGC, ft: ft(hc3) });
+          const cp3 = GM.sent.slice(g0).map(mimeParts).find((m) => /signed Machine Placement Agreement/.test(m.subject)), au3 = (nl(cp3 && cp3.text).match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+          const h3b = await (await fetch(au3)).text(); rmSync(join(DLD, 'ach-tries.json'), { force: true });
+          await post(au3, { ft: ft(h3b), th: thOf(h3b), typed: 'Bo Test', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000333222111') }); let Z3 = dealsRaw()[zd3];
+          ok(Z3.ach && Z3.ach.on && Z3.ach.series && Z3.ach.plan.length === 1, 'setup for the back-dated test: on autopay, the series authorized, no start date yet');
+          const back = plusDays(today, -100); so = await blz('dealopstart', { did: zd3, day: back }); Z3 = dealsRaw()[zd3];
+          const ser = Z3.ach.plan.filter((p) => p.k > 0), past = ser.filter((p) => p.due < today), fut = ser.filter((p) => p.due >= today);
+          ok(so.ok && ser.length === 9 && past.length >= 3 && past.every((p) => Z3.ach.pulls[String(p.k)] && Z3.ach.pulls[String(p.k)].state === 'owed' && /before the start date was set/.test(Z3.ach.pulls[String(p.k)].why)) && fut.every((p) => !Z3.ach.pulls[String(p.k)]) && !Z3.ach.owedNew,
+            'Brandon sets a start 100 days back: the ' + past.length + ' dates before today are owed at once (never pulled); the dates from today on stay scheduled');
+          const AL3 = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.filter((q) => q.k.startsWith('ach-owed:' + zd3 + ':'));
+          ok(new Set(AL3.map((q) => q.k)).size === past.length && AL3.every((q) => /NOT take Zenith Three Test LLC’s \$1,000/.test(q.text)), 'the seller and Matthew are told each one is owed, to collect by hand');
+          const m3 = QB.pm.calls.length; await run(today); await run(plusDays(today, 1)); Z3 = dealsRaw()[zd3];
+          const pastWhat = past.map((p) => p.what); const posted = ecPosts(m3, /Monthly Placement Fee/).map((c) => String(c.body.description));
+          ok(pastWhat.every((w) => !posted.some((d) => d.includes(w))) && past.every((p) => Z3.ach.pulls[String(p.k)].state === 'owed') && ecPosts(m3, /Launch Period fee/).filter((c) => String(c.body.description).endsWith('QuickBooks invoice ' + (Z3.ach.pulls['0'].doc || Z3.ach.pulls['0'].inv))).length === 1, 'the runs: the $2,400 is pulled; not one of the back-dated months');
+          D = (await a('data')).sponsor.deals.find((x) => x.did === zd3); ok(D.ach.owed === past.length && D.monthly.dates.filter((x) => x.state === 'owed').length === past.length, 'the desk shows them owed');
+          await a('achstop', { did: zd3, why: 'test: done' }); await a('dealdel', { did: zd3 }).catch(() => {}); await a('del', { id: zco3 }).catch(() => {});
+        }
       }
       z = await php(['dealcustom', zd, '--go', 'yes'], ZB); ok(z.code === 1, 'dealcustom on a signed proposal: refused');
       /* a sponsorship proposal on the same desk: as before */
@@ -6522,6 +6623,11 @@ try {
     /* a card: Where we saw them */
     await js(`(()=>{const c=document.querySelector('tr.tcr[data-id="${AD.brig}"]');if(c)c.click();return 1})()`); await sleep(700);
     ok(await jsUntil(`(()=>{const s=document.querySelector('.detail .seensec');return !!s&&s.querySelectorAll('.seenrow').length===4&&/Hot/.test(s.querySelector('h3').textContent)&&/Seen: The Gazette/.test(s.textContent)&&/· auto/.test(s.textContent)})()`), 'the card: Where we saw them (four lines since 9 Dec: a finder’s sighting goes straight onto the card; newest first), Hot');
+    /* 12 Dec 2026 (Matthew: "This needs to be collapsable and put to the bottom of the company card"): closed to start, the last thing on the card, one line; a tap opens it */
+    { const why = await js(`(()=>{const d=document.querySelector('.detail');const s=d&&d.querySelector('.seensec');if(!s)return 'no section';const sm=s.querySelector(':scope > summary');const o=[];if(s.tagName!=='DETAILS')o.push('tag '+s.tagName);if(s.open)o.push('open');if(d.lastElementChild!==s)o.push('last is '+d.lastElementChild.tagName+'.'+d.lastElementChild.className);if(!sm)o.push('no summary');else{if(!/^Where we saw them/.test(sm.textContent))o.push('summary '+sm.textContent);if(!/Hot/.test(sm.textContent))o.push('no Hot');if(!/\\d+ times? on \\d+ days?/.test(sm.textContent))o.push('count: '+sm.textContent);}const rw=s.querySelector('.seenrow');if(rw&&rw.checkVisibility&&rw.checkVisibility())o.push('rows show');return o.length?o.join('; '):'ok'})()`);
+      ok(why === 'ok', 'Where we saw them: closed to start, the LAST section on the company card; closed it is one line (the name, Hot, how many times on how many days)' + (why === 'ok' ? '' : ' [' + why + ']')); }
+    await js(`document.querySelector('.detail .seensec > summary').click()`); await sleep(250);
+    ok(await js(`(()=>{const s=document.querySelector('.detail .seensec');const v=(e)=>e.checkVisibility?e.checkVisibility():e.offsetHeight>0;return s.open&&v(s.querySelector('.seenrow'))&&(!s.querySelector('[data-act="seenadd"]')||v(s.querySelector('[data-act="seenadd"]')))})()`), 'a tap opens it: every sighting and the add-a-sighting link show');
     await js(`document.querySelector('.detail .seensec').scrollIntoView({block:'center'})`); await sleep(200); await shotA('computer-1440-dark-card-where-we-saw-them.png');
     /* reached: it leaves Hot for the seller's own Leads */
     ok((await b('touch', { world: 'sponsor', id: AD.warm, m: 'call', out: 'noanswer' })).ok, 'a seller calls the Warm one');
