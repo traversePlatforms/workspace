@@ -168,6 +168,9 @@ for (const width of [390, 1280]) {
   await click(`[].find.call(document.querySelectorAll('.ovc'),function(b){return b.textContent.indexOf('Sixfold 365')===0})`); await sleep(800);
   const r = await js(`(function(){var b=document.getElementById('toall');if(!b)return null;var r=b.getBoundingClientRect();return {top:r.top,vis:r.width>0&&r.height>=40,text:b.textContent}})()`);
   ok(r && r.vis && r.top < 140 && /All clients/.test(r.text), width + ' px: "All clients" at the top of the client view, 44 px tall');
+  /* 12 Dec 2026: How to use in the bar, no menu opened, 40 px or more, inside the screen, opening the guide */
+  const hb = await js(`(function(){var a=document.getElementById('howtobar');if(!a||!a.offsetParent)return null;var r=a.getBoundingClientRect();return {w:r.width,h:r.height,r:r.right,l:r.left,words:!!a.querySelector('span').offsetParent,bar:!!a.closest('.bar'),href:a.getAttribute('href'),lab:a.getAttribute('aria-label')}})()`);
+  ok(hb && hb.bar && hb.w >= 40 && hb.h >= 40 && hb.l >= 0 && hb.r <= width && hb.lab && /action=howto$/.test(hb.href) && (width === 390 ? !hb.words : hb.words), width + ' px: How to use is in the bar without opening the menu ' + JSON.stringify(hb));
   ok(await js(`document.documentElement.scrollWidth<=${width}`), width + ' px: no sideways scroll');
   await shot('10-back-' + width);
   await click(`document.getElementById('toall')`); await sleep(700);

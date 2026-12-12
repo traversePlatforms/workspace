@@ -34,6 +34,8 @@ a.pk-home[hidden]{display:none!important}
 /* /peak-home-btn */
 .picker{margin-left:auto;display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:6px 12px;font-weight:700;max-width:60vw}
 .picker span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.howto-bar{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:40px;min-width:40px;padding:0 10px;border:1px solid var(--line);border-radius:999px;background:var(--bg);color:inherit;text-decoration:none;font-weight:700}   /* 12 Dec 2026: How to use in the bar, every sign-in */
+@media (max-width:640px){.howto-bar{padding:0;width:40px}.howto-bar span{display:none}}
 .bar:has(#pkhome:not([hidden])) .picker{min-width:0;flex:0 1 auto}.bar:has(#pkhome:not([hidden])) .brand{min-width:0}   /* 11 Dec: beside the Peak Home button on a phone the client name shortens, nothing goes off the side */
 .dot{width:12px;height:12px;border-radius:50%;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.15)}
 main{max-width:860px;margin:0 auto;padding:16px}
@@ -175,7 +177,7 @@ a.tv-home[hidden]{display:none!important}
   <form id="sf"><input id="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" aria-label="Sign-in code"><div class="err" id="serr"></div><button class="btn flag wide" style="margin-top:10px">Sign in</button></form>
 </div>
 <div id="app" hidden>
-  <div class="bar"><a class="pk-home" id="pkhome" href="https://traverseplatforms.com/peak-desk-28d38d/home/" aria-label="Back to the Peak home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><a class="tv-home" id="tvhome" href="/home-bb5624/" aria-label="Back to the home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><div class="brand">Post calendar<small id="who"></small></div><button class="picker" id="pick" aria-haspopup="true"><i class="dot" id="pdot"></i><span id="pname">Clients</span> &#9662;</button></div>
+  <div class="bar"><a class="pk-home" id="pkhome" href="https://traverseplatforms.com/peak-desk-28d38d/home/" aria-label="Back to the Peak home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><a class="tv-home" id="tvhome" href="/home-bb5624/" aria-label="Back to the home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><div class="brand">Post calendar<small id="who"></small></div><button class="picker" id="pick" aria-haspopup="true"><i class="dot" id="pdot"></i><span id="pname">Clients</span> &#9662;</button><a class="howto-bar" id="howtobar" href="api/cal.php?action=howto" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a></div>
   <main id="main"></main>
 </div>
 <div id="sheet" class="sheet" hidden></div>
