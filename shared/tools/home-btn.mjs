@@ -56,6 +56,7 @@ export const PAGES = [
   { file: 'assistant/home/traverse/index.html', css: 'assistant/home/home.css' },   // the three company homes: back to the main Traverse home
   { file: 'assistant/home/sixfold/index.html', css: 'assistant/home/home.css' },
   { file: 'assistant/home/surge/index.html', css: 'assistant/home/home.css' },
+  { file: 'assistant/home/connections/index.php', css: 'assistant/home/home.css' },   // Connections (12 Dec): back to the main Traverse home
 ];
 export const CSS_FILES = ['assistant/home/home.css'];
 const RX = /\/\* tv-home-btn \*\/[\s\S]*?\/\* \/tv-home-btn \*\//g;

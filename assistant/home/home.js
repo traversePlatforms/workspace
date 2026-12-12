@@ -27,6 +27,7 @@
     site: S('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>'),
     docs: S('<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8z"/><path d="M14 3v5h5M8.5 13h7M8.5 17h5"/>'),
     hire: S('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 11h6M19 8v6"/>'),
+    link: S('<path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L11.6 6"/><path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4l1.6-1.6"/>'),
     ext: S('<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/>')
   };
   function go(it) {
@@ -72,6 +73,8 @@
       var j = x[1];
       if (x[0] === 401) { say('Open Site stats to see the numbers (its own sign-in).'); return; }
       if (!j || !j.ok) { say('Could not load the numbers just now. Open Site stats to try again.'); return; }
+      /* a site whose counting has only just started (surgeftw.com, 12 Dec 2026) says so, rather than a row of zeros */
+      if (j.month && !j.month.views && !j.month.visitors) { say('No visits counted yet. The numbers start with the first visit.'); return; }
       body.className = 'svb'; body.textContent = '';
       var figs = el('div', 'svf');
       [[j.today.visitors, 'Visitors today'], [j.week.visitors, 'Visitors, last 7 days'], [j.week.views, 'Page views, last 7 days'], [j.week.conv, 'Converted, last 7 days']].forEach(function (f) {
@@ -87,10 +90,73 @@
     }, function () { say('Could not load the numbers just now. Open Site stats to try again.'); });
     return a;
   }
+  /* The to-do card (12 Dec 2026, Matthew: "add some stats like we do for peak, that has like to do I need to do for each company etc."):
+     a section { title, kind: 'todo' } on the main home. A short list per company of what waits on Matthew, each line a number and what to
+     do, tapping through to where he does it. Nothing is kept on this page: the counts come to a browser signed in as Matthew, from
+       Peak       the Peak app's own home answer (api/desk.php ?action=me, his Peak sign-in in this browser, the same counts as his Peak
+                  home: today's 5-star batch, contracts for him to sign, review replies to approve, follow-ups due, Inbox emails nobody has
+                  taken) and My leads (?action=myleads: emails to answer)
+       the rest   api/todo.php beside this page (his one sign-in): Posts drafts waiting for his OK (Peak, Surge, Traverse; Sixfold's
+                  newsletter only, as Jen approves Sixfold's posts), the Prospect Desk's follow-ups due and warm replies
+     A count that can't be had is left out, never shown as 0. Tours are left out on purpose (Matthew doesn't handle Peak tours). */
+  var TD_CO = [['peak', 'Peak Pickleball'], ['sixfold', 'Sixfold'], ['traverse', 'Traverse'], ['surge', 'Surge']];
+  function todoCard() {
+    var box = el('div', 'td'); box.setAttribute('aria-live', 'polite');
+    var L = { peak: [], sixfold: [], traverse: [], surge: [] }, left = 3, out = false, peakOff = false;
+    var add = function (co, o, x, text, href, sub) { if (!x || typeof x.n !== 'number') return; L[co].push({ o: o, n: x.n, t: text, h: href, s: sub || '' }); };
+    function draw() {
+      box.textContent = '';
+      if (out && left === 0 && !TD_CO.some(function (c) { return L[c[0]].length; })) {
+        box.appendChild(el('p', 'tdm', 'Your to-do list shows here once you are signed in to J.A.R.V.I.S. or the Peak app in this browser.')); return;
+      }
+      var g = el('div', 'tdg');
+      TD_CO.forEach(function (c) {
+        var rows = L[c[0]].slice().sort(function (a, b) { return a.o - b.o; });
+        var col = el('div', 'tdc'); col.setAttribute('data-co', c[0]); col.appendChild(el('h3', null, c[1]));
+        if (!rows.length) col.appendChild(el('p', 'tdm', left > 0 ? 'Loading…' : c[0] === 'peak' && peakOff ? 'Open the Peak app once in this browser to see Peak’s.' : 'Nothing to count here yet.'));
+        var ul = el('ul'); rows.forEach(function (r) {
+          var li = el('li'), a = el('a', r.n > 0 ? 'hot' : 'zero'); a.href = r.h;
+          a.appendChild(el('b', null, fmt(r.n))); var sp = el('span', null, r.t); if (r.s) sp.appendChild(el('small', null, r.s)); a.appendChild(sp);
+          var i = el('i', null, '›'); i.setAttribute('aria-hidden', 'true'); a.appendChild(i); li.appendChild(a); ul.appendChild(li);
+        });
+        if (rows.length) col.appendChild(ul); g.appendChild(col);
+      });
+      box.appendChild(g);
+    }
+    var get = function (u) { return fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.status === 401 ? { signin: true } : r.json(); }); };
+    var done = function () { left--; draw(); };
+    draw();
+    if (!window.fetch) { out = true; left = 0; draw(); return box; }
+    get('api/todo.php').then(function (j) {
+      if (!j || j.signin || !j.ok) { out = true; return; }
+      var P = j.posts || {}, X = j.prospects || {};
+      add('peak', 7, P.peak, 'Posts waiting for your OK', '/posts-9f88b1/');
+      add('sixfold', 1, P.sixfold_nl, 'Newsletter issues waiting for your OK', '/posts-ab8c57/', 'Jen approves Sixfold’s posts; the newsletter is yours');
+      if (X.due) add('traverse', 1, X.due, 'Prospect follow-ups due', '/prospects-47bfe6/#due', X.due.late ? fmt(X.due.late) + ' late' : '');
+      add('traverse', 2, X.warm, 'Warm prospect replies to answer', '/prospects-47bfe6/');
+      add('traverse', 3, P.traverse, 'Posts waiting for your OK', '/posts-b7bd0e/');
+      add('surge', 1, P.surge, 'Posts waiting for your OK', '/posts-5b27dc/');
+    }).catch(function () {}).then(done);
+    var PK = '/peak-desk-28d38d/';
+    get(PK + 'api/desk.php?action=me').then(function (j) {
+      if (!j || j.signin || !j.ok || j.name !== 'Matthew Sharpe') { peakOff = true; return; }   /* only his own Peak sign-in */
+      var S = j.summary || {}, T = {}; (j.tiles || []).forEach(function (t) { T[t.k] = t.n; });
+      if (S.five) add('peak', 1, S.five, 'Post today’s 5-star review replies', PK + 'reviews/#five', typeof S.five.waiting === 'number' ? fmt(S.five.waiting) + ' five-star waiting in all' : '');
+      add('peak', 2, S.tosign, 'Contracts for you to sign', '/peak-numbers-7a33b1/');
+      var rv = T.reviews; if (rv && typeof rv.waiting === 'number') add('peak', 3, { n: rv.waiting }, 'Review replies to approve', PK + 'reviews/', rv.low ? fmt(rv.low) + ' at 1–3 stars' : '');
+      var dk = T.desk; if (dk && typeof dk.due === 'number') add('peak', 5, { n: dk.due }, 'Sponsor follow-ups due', PK, dk.late ? fmt(dk.late) + ' late' : '');
+      if (dk && typeof dk.inbox === 'number') add('peak', 6, { n: dk.inbox }, 'Inbox emails nobody has taken', PK + '#inbox');
+    }).catch(function () { peakOff = true; }).then(done);
+    get(PK + 'api/desk.php?action=myleads&f=open').then(function (j) {
+      if (j && j.ok && j.counts && typeof j.counts.open === 'number') add('peak', 4, { n: j.counts.open }, 'My leads emails to answer', PK + '#myleads');
+    }).catch(function () {}).then(done);
+    return box;
+  }
   var main = $('main');
   H.sections.forEach(function (s) {
     var sec = el('section'); sec.setAttribute('aria-label', s.title);
     sec.appendChild(el('h2', null, s.title));
+    if (s.kind === 'todo') { sec.appendChild(todoCard()); main.appendChild(sec); return; }
     var g = el('div', s.kind === 'clients' ? 'clients' : s.kind === 'stats' ? 'svs' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
     s.items.forEach(function (it) { g.appendChild(s.kind === 'clients' ? client(it) : s.kind === 'stats' ? statsCard(it) : tile(it)); });
     sec.appendChild(g); main.appendChild(sec);
