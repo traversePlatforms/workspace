@@ -37,9 +37,11 @@ const SITE = '$HOME/www/traverseplatforms.com';
 
 /* ---- the companies ---- */
 const COMPANIES = [
-  { k: 'peak', name: 'Peak Pickleball', roots: ['matthew/clients/peak-pickleball/', 'matthew/peak-pickleball-sponsorship/', 'surge/clients/peak-pickleball/'] },
-  { k: 'traverse', name: 'Traverse', roots: ['traverse/', 'matthew/hiring-system/'] },
-  { k: 'sixfold', name: 'Sixfold', roots: ['sixfold/'] },
+  /* 12 Dec 2026: the apps' How to use guides that live outside a company's folder (Peak's Emails; the chat, Documents and home guides are Traverse's;
+     the Sixfold 365 guides sit in traverse/app/howto/ but are Sixfold's) */
+  { k: 'peak', name: 'Peak Pickleball', roots: ['matthew/clients/peak-pickleball/', 'matthew/peak-pickleball-sponsorship/', 'surge/clients/peak-pickleball/', 'assistant/outbox/howto/'] },
+  { k: 'traverse', name: 'Traverse', roots: ['traverse/', 'matthew/hiring-system/', 'shared/jv-chat/howto/', 'assistant/docs/howto/', 'assistant/home/howto/'], not: ['traverse/app/howto/sixfold-'] },
+  { k: 'sixfold', name: 'Sixfold', roots: ['sixfold/', 'traverse/app/howto/sixfold-'] },
   { k: 'surge', name: 'Surge', roots: ['surge/'], not: ['surge/clients/peak-pickleball/'] },
   { k: 'personal', name: 'Personal', roots: ['personal/'] }
 ];
@@ -69,6 +71,8 @@ const NOT_DOCS = [
   [/\.(pre-|before-)|\.bak|-bak\./i, 'backup copy of another file'],
   [/(^|[-_/])prompt\.md$|jarvis-learned/i, 'J.A.R.V.I.S. instructions (not a document)']
 ];
+/* an app's How to use guide (<app>/howto/x.pdf) is a document even inside an app folder; its pictures and scripts are not */
+const HOWTO = /(^|\/)howto\/[^/]+\.(pdf|md|html)$/;
 const EXT_OK = new Set(['.pdf', '.docx', '.html', '.md']);
 
 /* ---- folders, first match wins (lowercased path) ---- */
@@ -177,14 +181,14 @@ function main() {
     const c = companyOf(p); if (!c) continue;
     const ext = extname(p).toLowerCase(); if (!EXT_OK.has(ext)) continue;
     const nv = NEVER.find(([re]) => re.test(p)); if (nv) { skipped.push([p, nv[1]]); continue; }
-    const nd = NOT_DOCS.find(([re]) => re.test(p)); if (nd) { skipped.push([p, nd[1]]); continue; }
+    const nd = !HOWTO.test(p) && NOT_DOCS.find(([re]) => re.test(p)); if (nd) { skipped.push([p, nd[1]]); continue; }
     if (!existsSync(join(REPO, p))) { skipped.push([p, 'in git but not on disk']); continue; }
     cand.push({ p, c, ext });
   }
   /* group */
   const groups = new Map();
   for (const f of cand) { const key = f.c.k + '|' + dirname(f.p) + '/' + stemOf(f.p).toLowerCase(); if (!groups.has(key)) groups.set(key, { c: f.c, files: [] }); groups.get(key).files.push(f); }
-  const dates = gitDates([...new Set(COMPANIES.flatMap((c) => c.roots))]);
+  const dates = gitDates([...new Set(COMPANIES.flatMap((c) => c.roots).map((r) => (r.endsWith('/') ? r : posix.dirname(r) + '/')))]);
   const secretVals = sshValues();
   const items = [];
   for (const [, g] of groups) {
@@ -202,7 +206,7 @@ function main() {
     const htmlOne = html || src;
     if (htmlOne && !pdf && !md && !docx && !(isPrintableHtml(raw[htmlOne.p]) || (DOC_NAME.test(basename(htmlOne.p)) && !NOT_DOC_NAME.test(basename(htmlOne.p))))) { for (const f of g.files) skipped.push([f.p, 'web page, not a printable document']); continue; }
     /* secrets: any file of the group with one keeps the whole group out */
-    const leak = g.files.find((f) => { const s = raw[f.p] || ''; if (SECRET_PATTERNS.some((re) => re.test(s))) return true; for (const v of secretVals) if (s.includes(v)) return true; return false; });
+    const leak = g.files.find((f) => { const s = (raw[f.p] || '').replace(/data:[a-z]+\/[a-z0-9.+-]+;base64,[A-Za-z0-9+\/=]+/gi, '');   /* inlined pictures: base64 can spell a token's shape by chance */ if (SECRET_PATTERNS.some((re) => re.test(s))) return true; for (const v of secretVals) if (s.includes(v)) return true; return false; });
     if (leak) { for (const f of g.files) skipped.push([f.p, 'its text looks like it holds a code, password, token or key']); continue; }
     /* the files we serve: the PDF, the printable page (not its .src), the Word file, the Markdown */
     const serve = [pdf, html || (src && !html ? src : null), docx, md].filter(Boolean);
