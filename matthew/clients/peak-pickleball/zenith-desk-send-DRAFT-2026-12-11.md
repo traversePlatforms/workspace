@@ -223,3 +223,16 @@ Each $1,000 gets its own invoice on its due day (made by the daily ACH run, not 
 - Verified against v8 §6 (as quoted in Matthew's brief): $1,000 flat, the 7th of each calendar month, months 4 to 12 of the Initial Term, via ACH; the Initial Term counted from the Operational Start Date. "Prorated for any partial month" is in the agreement; Matthew chose a fixed $1,000 (no proration) and it is built that way. Flag: the agreement's proration wording and the fixed $1,000 differ for a partial month; it is his call.
 - Date rule checked in code and tests: 15 Jan 2027 → 7 May 2027 … 7 Jan 2028; 1 Jan 2027 → 7 Apr … 7 Dec 2027; 31 Oct 2026 → 7 Feb … 7 Oct 2027.
 - Not changed: the agreement text, the contract already sent (ca22ba0c5ba), the ACH switch, sigMode, online signing.
+
+## 12 December 2026: Akash's revisions (HELD until Brandon gives the sponsor discount)
+
+Akash, Sat 12 Dec 8:18 am (desk Inbox): (1) 5% of Net profit, not sales; Net profit = total sales - cost of goods sold - all vending operating costs - monthly placement fee. (2) A discount on the monthly placement fee if Zenith finds Peak a sponsor (no amount). "After these changes are made, we are ready to sign."
+
+Matthew, 12 Dec: profit share = **net profit over $4,000**, Akash's definition; the sponsor discount waits for Brandon's amount; then both go into the SAME contract (same signing link, not a new agreement) and it goes back to Zenith.
+
+**6A as it will read** (only the profit wording changes; the rest of 6A as in v8):
+> **6A. Profit Share.** In addition to the fees in Sections 5 and 6, starting in Month 4, Vendor shall pay Location a profit share of five percent (5%) of any Net Profit over Four Thousand Dollars ($4,000.00) per month from the Machines at the Premises (the "Profit Share"). "Net Profit" means total sales from the Machines at the Premises, less cost of goods sold, all vending operating costs, and the monthly placement fee.
+
+**Sponsor discount:** [AMOUNT FROM BRANDON: $ or % off the monthly placement fee, from when, for how long, and what counts as a sponsor Zenith finds].
+
+Before sending: Matthew's OK on the final wording; the open link (contract ca22ba0c5ba) moves to the new text at the same address with his words; the email back to Akash goes on his go.
