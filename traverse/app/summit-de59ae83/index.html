@@ -5177,7 +5177,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
         S.role === 'admin' ? tile('button', 'home', 'Rented and second homes', occOn() ? pw('On the door lists, each marked: owner lives here or owner lives elsewhere.') : pw('Off: the door lists keep homes where the owner lives there, as before.'), 'Admin only', whoSetView) : null,   /* 2026-11-08 */
         S.role === 'admin' && CO.hkShow ? tile('button', 'home', CO.a365 ? 'Mobile homes' : 'Mobile homes and buildings', (CO.hkShow.mh ? 'Mobile homes on the property lists' : 'Mobile homes off') + (CO.a365 ? '' : ' \u00b7 ' + (CO.hkShow.b ? 'apartment and condo buildings on' : 'apartment and condo buildings off')) + '.', 'Admin only', hkSetView) : null,   /* 2026-11-15; Sixfold 365: the mobile home switch only (Matthew 15 Nov) */
         kitOnC() ? tile('button', 'check', 'Setup checklist', 'What to set before your first quote: prices, terms, payments, people.', 'Admin only', kitSetupView) : null,   /* next to Accounts (2026-10-30, Matthew: the rest of Setup is on it); the quote and agreement kit (2026-10-27) */
-        CO.a365 && wdOn() ? tile('button', 'mail', 'Newsletter', 'The monthly email to customers: issues, preview, approve for the 1st.', 'Admin only', function () { newsletterView(); }) : null,   /* 2026-10-28 */
+        CO.a365 && wdOn() ? tile('button', 'mail', 'Newsletter', 'Written and approved in Posts now; here: the mailing address, add-backs, issues sent.', 'Admin only', function () { newsletterView(); }) : null,   /* 2026-10-28 */
         CO.a365 && wdOn() ? tile('button', 'mail', 'Follow-up email', 'The email two days after each job: on or off, a preview, a test to yourself.', 'Admin only', followupMailView) : null,   /* 2026-10-27 */
         CO.a365 && wdOn() ? tile('button', 'mail', 'Deposit reminders', 'Emails to customers whose deposit is unpaid: one, 24 hours before the job, when booked 5+ days ahead. Who is due one, Don’t send, preview.', 'Admin only', depremView) : null,   /* 2026-11-01 */
         CO.a365 && wdOn() ? tile('button', 'clip', 'Agreement terms', 'What the 365 form says under the price: each line yours to change. Signed forms keep theirs.', 'Admin only', a365TermsView) : null,   /* 2026-10-30 */
@@ -7849,29 +7849,30 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
      every email must carry; nothing goes without approval, the address and the 365 mailbox */
   function newsletterView(openId) {
     hideToast(); S.signin = null; S.screen = 'newsletter'; foot.hidden = true; setDock(null);
-    setBar('back', offBack({ title: 'Newsletter', sub: 'The 1st of each month, to customers' }));
+    setBar('back', offBack({ title: 'Newsletter', sub: 'Approved in Posts now' }));
     view.textContent = ''; var w = q('div', 'card jnform nlview'); w.appendChild(q('div', 'skel')); view.appendChild(w);
     var fmtAt = function (t) { return new Date(t * 1000).toLocaleString(LOCALE, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
     api('nlist').then(function (j) {
       w.textContent = '';
       if (!j || !j.ok) { w.appendChild(q('div', 'msg bad', (j && j.error) || 'Could not load it.')); return; }
-      w.appendChild(q('div', 'sub2', 'Goes to ' + j.recipients + (j.recipients === 1 ? ' customer' : ' customers') + ' with an email (never leads), less ' + j.unsubs + ' who unsubscribed. Only an approved issue goes, on its day, about one email a second.'));
+      /* 2026-12-12 (Matthew: "All newletters should be into the post calendars that way we can approve it similiarly to a post"): one place to write and approve them, Posts; this screen keeps the sender's settings and the issues that went */
+      var mv = q('div', 'msg soft', 'Newsletters are written, previewed and approved in Posts now, like a post (Matthew approves each one). This screen keeps the mailing address, the add-back list and the issues already sent.'); w.appendChild(mv);
+      if (j.posts) { var pl = q('a', 'addlead', 'Open Posts'); pl.href = j.posts; w.appendChild(pl); }
+      w.appendChild(q('div', 'sub2', 'Goes to ' + j.recipients + (j.recipients === 1 ? ' person' : ' people') + ' with an email (customers and leads), less ' + j.unsubs + ' who unsubscribed, about one email a second.'));
       if (!j.mail) w.appendChild(q('div', 'msg bad', 'The 365 mailbox is not set up on the server yet, so nothing can be sent. Previews work.'));
       if (!j.address) w.appendChild(q('div', 'msg bad', 'No mailing address yet. The law (CAN-SPAM) needs the business’s postal address in every newsletter, so nothing is approved or sent until it is saved below.'));
       w.appendChild(q('h2', 'tgrp', 'Mailing address'));
       var ad = q('textarea'); ad.rows = 2; ad.maxLength = 300; ad.value = j.address || ''; ad.placeholder = 'Street, city, state, ZIP (or a PO box)'; ad.setAttribute('aria-label', 'Mailing address'); w.appendChild(ad);
       var adS = q('button', 'lnk', 'Save the address'); adS.type = 'button'; adS.addEventListener('click', function () { api('nlsettings', { body: { address: ad.value.trim() } }).then(function (k) { if (!k.ok) { toast('Not saved', k.error || '', null); return; } toast('Saved', 'The mailing address', null); newsletterView(); }).catch(function () { toast('No signal', 'Not saved.', null); }); }); w.appendChild(adS);
       w.appendChild(q('h2', 'tgrp', 'Issues'));
-      var nw = q('button', 'addlead', '+ New issue'); nw.type = 'button'; nw.addEventListener('click', function () { nw.hidden = true; w.insertBefore(nlForm(null), nw.nextSibling); }); w.appendChild(nw);
-      if (!j.issues.length) w.appendChild(q('div', 'msg soft', 'No issues yet. Start one, or a draft dropped on the server shows up here within five minutes.'));
+      if (!j.issues.length) w.appendChild(q('div', 'msg soft', 'No issues here yet.'));
       j.issues.forEach(function (x) {
         var c = q('div', 'door lead nlrow'); c.appendChild(q('div', 'addr', x.subject || '(no subject)'));
-        var si = x.sentInfo, st = si ? (si.done ? 'Sent ' + fmtAt(si.end) + ': ' + si.ok + ' sent' + (si.bad ? ', ' + si.bad + ' not sent' : '') : 'Sending: ' + si.n + ' of ' + si.of) : x.approved ? 'Approved for ' + fmtAt(x.approved.for) + ' by ' + strtokName(x.approved.by) : 'Draft' + (x.by ? ' by ' + x.by : '');
+        var si = x.sentInfo, st = si ? (si.done ? 'Sent ' + fmtAt(si.end) + ': ' + si.ok + ' sent' + (si.bad ? ', ' + si.bad + ' not sent' : '') : 'Sending: ' + si.n + ' of ' + si.of) : x.moved ? 'Moved to Posts (a draft there)' : x.approved ? 'Approved in Posts for ' + fmtAt(x.approved.for) + ' by ' + strtokName(x.approved.by) : 'Draft (not in Posts)' + (x.by ? ' by ' + x.by : '');
         c.appendChild(q('div', 'meta', st)); if (x.pre) c.appendChild(q('div', 'sub2', x.pre));
         var acts = q('div', 'aacts'), pv = q('div', 'fupv'); var b = function (t, fn, cls) { var bt = q('button', 'lnk' + (cls ? ' ' + cls : ''), t); bt.type = 'button'; bt.addEventListener('click', fn); acts.appendChild(bt); return bt; };
         b('Preview', function () { pv.textContent = ''; api('nlpreview', { params: { id: x.id } }).then(function (p) { if (!p.ok) { pv.appendChild(q('div', 'msg bad', p.error || '')); return; } pv.appendChild(q('div', 'sub2', 'Subject: ' + p.subject + ' · to ' + p.recipients + ' customers')); var fr = document.createElement('iframe'); fr.className = 'fuframe'; fr.setAttribute('sandbox', ''); fr.title = 'The newsletter as it would look'; fr.srcdoc = p.html; pv.appendChild(fr); }).catch(function () {}); });
-        b('Send me a test', function () { api('nltest', { body: { id: x.id } }).then(function (k) { toast(k.ok ? 'Test sent' : 'Not sent', k.ok ? k.to : (k.error || ''), null); }).catch(function () {}); });
-        if (!si) {
+        if (!si && false) {   /* 2026-12-12: changing, approving and deleting issues moved to Posts */
           if (!x.approved) {
             b('Change', function () { c.appendChild(nlForm(x)); });
             b('Approve for ' + new Date(j.nextFirst * 1000).toLocaleDateString(LOCALE, { month: 'short', day: 'numeric' }) + ', 9 am', function () { if (!window.confirm('Approve “' + x.subject + '”? It goes to ' + j.recipients + ' customers on ' + fmtAt(j.nextFirst) + '.')) return; api('nlapprove', { body: { id: x.id, on: true } }).then(function (k) { if (!k.ok) { toast('Not approved', k.error || '', null); return; } toast('Approved', 'Goes ' + fmtAt(j.nextFirst), null); newsletterView(); }).catch(function () {}); });

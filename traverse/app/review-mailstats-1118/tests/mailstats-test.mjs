@@ -44,7 +44,10 @@ mk('sixfold-data/rounds/emails2.json', JSON.stringify({ on: true, from: 0 }));
 mk('sixfold-data/rounds/followup.json', JSON.stringify({ on: true, at: NOW - 30 * DAY, from: 0 }));
 mk('sixfold-data/rounds/deprem.json', JSON.stringify({ on: true, at: NOW - 30 * DAY, from: 0, no: {}, sent: {} }));
 const ISSUE = 'ntest00001';
-mk('sixfold-data/rounds/newsletter.json', JSON.stringify({ address: '333 Test Ave, Englewood, CO 80110', issues: [{ id: ISSUE, subject: 'Test lawn notes', pre: 'Hi', body: '# Test notes\n\nHello. See [our site](https://365aeration.com/) for more.\n\n## Watering\n\nWater [deeply](https://extension.colostate.edu/topic-areas/yard-garden/).', by: 'test', at: NOW - DAY, approved: { for: NOW - 60, by: 'test', at: NOW - 3600 }, sent: null }] }));
+mk('sixfold-data/rounds/newsletter.json', JSON.stringify({ address: '333 Test Ave, Englewood, CO 80110', issues: [{ id: ISSUE, subject: 'Test lawn notes', pre: 'Hi', body: '# Test notes\n\nHello. See [our site](https://365aeration.com/) for more.\n\n## Watering\n\nWater [deeply](https://extension.colostate.edu/topic-areas/yard-garden/).', by: 'test', at: NOW - DAY, approved: { for: NOW - 60, by: 'test', at: NOW - 3600, via: 'posts', post: 'p0000000001', fp: 'c'.repeat(64) }, sent: null }] }));
+/* 12 Dec 2026: an issue sends only while Posts stands behind it (rounds.php nlPostsCheck): the post going out, same approval, time and words */
+mk('post-calendar-data/state.json', JSON.stringify({ clients: {}, posts: { p0000000001: { id: 'p0000000001', client: 'sixfold', type: 'newsletter', status: 'publishing', at: NOW - 60, approval: { by: 'test', hash: 'c'.repeat(64) },
+  nl: { subject: 'Test lawn notes', pre: 'Hi', body: '# Test notes\n\nHello. See [our site](https://365aeration.com/) for more.\n\n## Watering\n\nWater [deeply](https://extension.colostate.edu/topic-areas/yard-garden/).', list: 'everyone' } } } }));
 const L = (n) => 'w2026111800000' + n + 'abc00' + n;   /* leadOk: w + 14 digits + 6 hex */
 const NAMES = ['', 'Alex Alpha', 'Bea Bravo', 'Cal Charlie', 'Dee Delta', 'Eve Echo', 'Fay Foxtrot', 'Gus Golf'];
 mk('sixfold-data/leads/leads.log', jl([1, 2, 3, 4, 5, 6, 7].map((n) => ({ id: L(n), name: NAMES[n], phone: '555010010' + n, email: NAMES[n].split(' ')[0].toLowerCase() + n + '@example.com', src: 'a365web', town: 'Testville', at: NOW - 40 * DAY, by: 'test' }))));

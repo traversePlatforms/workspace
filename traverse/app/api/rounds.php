@@ -2673,7 +2673,7 @@ if ($action === 'signout') {
 /* the morning email runs this file from the server's own command line (sixfold-tools/morning-email.php,
    started by cron) and asks for one thing: the digest. A web request is never 'cli', so this can't be
    reached from a browser. */
-if (PHP_SAPI === 'cli' && defined('SIXFOLD_CLI') && in_array($action, ['digest', 'skiptrace', 'skiplist', 'skipexport', 'pushcron', 'stormcron', 'jnsync', 'metapoll', 'metasetup', 'clickuppoll', 'squarenightly', 'squaresweep', 'followupsweep', 'remindcron', 'nlsweep', 'eodcron', 'syncpoll'], true)) {   /* + syncpoll: Sync from another system (2026-10-30) */   /* + eodcron: the editions' end-of-day email (2026-10-30) */
+if (PHP_SAPI === 'cli' && defined('SIXFOLD_CLI') && in_array($action, ['digest', 'skiptrace', 'skiplist', 'skipexport', 'pushcron', 'stormcron', 'jnsync', 'metapoll', 'metasetup', 'clickuppoll', 'squarenightly', 'squaresweep', 'followupsweep', 'remindcron', 'nlsweep', 'nlpost', 'eodcron', 'syncpoll'], true)) {   /* + nlpost: the post calendar's newsletter bridge (2026-12-12) */   /* + syncpoll: Sync from another system (2026-10-30) */   /* + eodcron: the editions' end-of-day email (2026-10-30) */
     /* skiptrace / skiplist / skipexport: tools/skip-trace.php, the same way (2026-10-04) */
     $session = ['n' => $action === 'digest' ? 'Morning email' : 'Command line', 'r' => 'admin', 'c' => ''];
 }
@@ -4323,6 +4323,36 @@ function nlClean(array $in): array {
     $c = fn($v, $n) => mb_substr(trim((string) preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/u', '', str_replace("\r\n", "\n", (string) $v))), 0, $n);
     return ['subject' => $c($in['subject'] ?? '', 150), 'pre' => $c($in['pre'] ?? ($in['preheader'] ?? ''), 200), 'body' => $c($in['body'] ?? '', 20000)];
 }
+/* ---- newsletters through the post calendar (2026-12-12, Matthew: "can we move news letters to the post calendar instead of in the sixfold
+ * app. All newletters should be into the post calendars that way we can approve it similiarly to a post since it is going to likely go into the
+ * promotions inbox"). The issue is written, previewed and approved in Posts (Sixfold 365's calendar, /posts-ab8c57/), Matthew's tap only. At its
+ * time the Posts runner hands it to this sender (action nlpost, command line only, through post-calendar-tools/nl-bridge.php): the words, the
+ * time, who approved and the approval's fingerprint become an issue here (id n + the post's id) and nlSweep sends it as before (same list,
+ * unsubscribes, 365 mailbox, postal address, once-only log). Before every run nlSweep reads Posts' own state again (nlPostsCheck): it sends
+ * only while that post is going out with the same approval, time and words. ---- */
+function nlPostsFile(): string { $e = in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('NL_POSTS_STATE') : ''; return $e !== '' ? $e : dirname(DATA_DIR, 2) . '/post-calendar-data/state.json'; }   /* NL_POSTS_STATE: the tests only */
+/** null when Posts still stands behind this issue going out now; else the reason it is held */
+function nlPostsCheck(array $is): ?string {
+    $ap = (array) ($is['approved'] ?? []);
+    if (($ap['via'] ?? '') !== 'posts' || (string) ($ap['post'] ?? '') === '') return 'not approved in Posts (newsletters are approved in Posts since 12 Dec 2026)';
+    $S = json_decode((string) @file_get_contents(nlPostsFile()), true);
+    $p = is_array($S) ? ($S['posts'][(string) $ap['post']] ?? null) : null;
+    if (!is_array($p)) return 'its post could not be read in Posts';
+    if (($p['client'] ?? '') !== 'sixfold' || ($p['type'] ?? '') !== 'newsletter') return 'its post is not a Sixfold 365 newsletter';
+    if (($p['status'] ?? '') !== 'publishing') return 'its post is ' . (string) ($p['status'] ?? '?') . ' in Posts, not going out';
+    $h = (string) ($p['approval']['hash'] ?? '');
+    if ($h === '' || !hash_equals($h, (string) ($ap['fp'] ?? ''))) return 'its approval in Posts is not the one it was handed over with';
+    if ((int) ($p['at'] ?? 0) !== (int) ($ap['for'] ?? -1)) return 'its time changed in Posts';
+    $c = nlClean((array) ($p['nl'] ?? []));
+    foreach (['subject', 'pre', 'body'] as $k) if ($c[$k] !== (string) ($is[$k] ?? '')) return 'its words changed in Posts';
+    return null;
+}
+/** what Posts shows beside a newsletter: who it goes to, from which mailbox, and whether it can be sent at all (never the mailbox password) */
+function nlSenderInfo(): array {
+    $m = a365MailCfg(); $co = company()['a365'] ?? [];
+    return ['recipients' => count(nlRecipients()), 'unsubs' => count(nlUnsubs()), 'address' => nlAddress(), 'mail' => (bool) $m,
+            'from' => $m ? (string) ($m['from'] ?? $m['user'] ?? '') : '', 'fromName' => (string) (($co['name'] ?? '') ?: (company()['name'] ?? '')), 'replyTo' => $m ? (string) ($m['reply_to'] ?? '') : ''];
+}
 /** the 5-minute job's part (metapoll): drafts dropped in newsletter-inbox/, then approved issues whose time has come, about one a second for 45 seconds a run */
 function nlSweep(?int $now = null, int $budget = 45): array {
     if (!feature('walkdesk') || empty(company()['a365'])) return ['skipped' => 'not here'];
@@ -4338,6 +4368,13 @@ function nlSweep(?int $now = null, int $budget = 45): array {
     foreach ($d['issues'] as $is) {
         $ap = $is['approved'] ?? null; $sent = $is['sent'] ?? null;
         if (!is_array($ap) || (int) ($ap['for'] ?? 0) > $now || (is_array($sent) && !empty($sent['done']))) continue;
+        /* 2026-12-12 (Matthew: "All newletters should be into the post calendars that way we can approve it similiarly to a post"): an issue goes
+           only when Posts handed it over (approved.via posts) and Posts still says so at every run: the post going out, the same approval
+           fingerprint, time and words (nlPostsCheck). An approval made on this app's own Newsletter screen never sends any more. */
+        if (($why = nlPostsCheck($is)) !== null) {
+            if ((string) ($is['held']['why'] ?? '') !== $why) { $hid = (string) $is['id']; nlEdit(function ($dd) use ($hid, $why, $now) { foreach ($dd['issues'] as &$x) if (($x['id'] ?? '') === $hid) $x['held'] = ['why' => $why, 'at' => $now]; unset($x); return $dd; }); }
+            continue;
+        }
         if (!a365MailCfg()) return $out + ['skipped' => 'no 365 mailbox'];
         if (nlAddress() === '') return $out + ['skipped' => 'no mailing address'];
         $id = (string) $is['id']; $logf = DATA_DIR . '/newsletter-sent-' . preg_replace('/[^a-z0-9]/', '', $id) . '.log';
@@ -9264,13 +9301,14 @@ if (in_array($action, ['nlist', 'nlsave', 'nldel', 'nlpreview', 'nltest', 'nlapp
     $view = function () use ($myMail) {
         $d = nlLoad(); $n = count(nlRecipients());
         return ['ok' => true, 'issues' => array_reverse(array_map(fn($x) => $x + ['sentInfo' => is_array($x['sent'] ?? null) ? array_diff_key($x['sent'], ['queue' => 1]) + ['of' => count((array) ($x['sent']['queue'] ?? []))] : null], $d['issues'])),
-                'address' => nlAddress(), 'recipients' => $n, 'unsubs' => count(nlUnsubs()), 'mail' => (bool) a365MailCfg(), 'email' => $myMail, 'nextFirst' => nlNextFirst()];
+                'address' => nlAddress(), 'recipients' => $n, 'unsubs' => count(nlUnsubs()), 'mail' => (bool) a365MailCfg(), 'email' => $myMail, 'nextFirst' => nlNextFirst(), 'posts' => '/posts-ab8c57/'];   /* + posts: where issues are written and approved (2026-12-12) */
     };
     if ($action === 'nlist') out($view());
     if ($action === 'nlpreview') { [$s, $t, $h] = nlRender($issue((string) ($_GET['id'] ?? '')), $myMail ?: 'you@example.com'); out(['ok' => true, 'subject' => $s, 'text' => $t, 'html' => $h, 'recipients' => count(nlRecipients())]); }
     if (!$isPost) fail('POST required', 405);
     $id = (string) ($body['id'] ?? '');
     if ($action === 'nlsave') {   /* new, or a change to a draft; an approved issue is unapproved first */
+        fail('Newsletters are written and approved in Posts now (Sixfold 365\'s post calendar), so there is one place to approve them.', 409);   /* 2026-12-12 */
         $in = nlClean($body); if ($in['subject'] === '') fail('Give the issue a subject.'); if ($in['body'] === '') fail('Write the body.');
         if ($id !== '') { $x = $issue($id); if (!empty($x['approved'])) fail('Unapprove it before changing it.'); if (!empty($x['sent'])) fail('This issue has gone out.'); }
         $nid = $id !== '' ? $id : 'n' . bin2hex(random_bytes(5));
@@ -9296,6 +9334,7 @@ if (in_array($action, ['nlist', 'nlsave', 'nldel', 'nlpreview', 'nltest', 'nlapp
     if ($action === 'nlapprove') {
         if (!empty($x['sent'])) fail('This issue has gone out.');
         if (!empty($body['on'])) {
+            fail('Newsletters are approved in Posts now (Sixfold 365\'s post calendar), like a post. This screen no longer approves or sends.', 409);   /* 2026-12-12: the old path can never send on its own */
             if (nlAddress() === '') fail('Add the business mailing address first: the law (CAN-SPAM) needs one in every newsletter, so nothing is approved or sent without it.');
             if (trim((string) $x['subject']) === '' || trim((string) $x['body']) === '') fail('The issue needs a subject and a body.');
             $for = nlNextFirst(); foreach (nlLoad()['issues'] as $y) if ($y['id'] !== $id && (int) ($y['approved']['for'] ?? 0) === $for && empty($y['sent'])) fail('Another issue is already approved for that day. Unapprove it first.');
@@ -9309,6 +9348,54 @@ if (in_array($action, ['nlist', 'nlsave', 'nldel', 'nlpreview', 'nltest', 'nlapp
 if ($action === 'nlsweep') {   /* the newsletter by hand from the command line (2026-10-28); now= a time, for the tests */
     if (!(PHP_SAPI === 'cli' && defined('SIXFOLD_CLI'))) fail('Not here.', 404);
     out(['ok' => true] + nlSweep(isset($_GET['now']) ? (int) $_GET['now'] : null));
+}
+/* the post calendar's newsletter bridge (2026-12-12; post-calendar-tools/nl-bridge.php, command line only, never a web request):
+ *   info      who it goes to now, the mailbox, the postal address
+ *   preview   {subject, pre, body}: the email exactly as nlRender makes it (a sample address in the unsubscribe link)
+ *   handoff   {post, fp, at, by, subject, pre, body}: Posts' runner, at the time, for an approved newsletter it has just re-checked; becomes the
+ *             issue n<post> approved via Posts (once only: an issue that started sending is never changed), then the first sending run
+ *   status    {post}: how far its issue has gone */
+if ($action === 'nlpost') {
+    if (!(PHP_SAPI === 'cli' && defined('SIXFOLD_CLI'))) fail('Not here.', 404);
+    if (!feature('walkdesk') || empty(company()['a365'])) fail('This install has no newsletter sender.', 404);
+    $op = (string) ($_GET['op'] ?? ''); $in = json_decode((string) ($_GET['json'] ?? ''), true); if (!is_array($in)) $in = [];
+    $post = (string) ($in['post'] ?? ''); $iid = 'n' . substr($post, 1);
+    $st = function () use ($iid) {
+        foreach (nlLoad()['issues'] as $x) if (($x['id'] ?? '') === $iid) return ['issue' => $iid, 'sent' => is_array($x['sent'] ?? null) ? array_diff_key($x['sent'], ['queue' => 1]) + ['of' => count((array) ($x['sent']['queue'] ?? []))] : null, 'held' => $x['held'] ?? null];
+        return ['issue' => null, 'sent' => null, 'held' => null];
+    };
+    if ($op === 'info') out(['ok' => true] + nlSenderInfo());
+    if ($op === 'preview') { $is = nlClean($in); [$s, $t, $h] = nlRender($is, 'you@example.com'); out(['ok' => true, 'subject' => $s, 'pre' => $is['pre'], 'text' => $t, 'html' => $h] + nlSenderInfo()); }
+    if (!preg_match('/^p[0-9a-f]{10}$/D', $post)) fail('No such post.');
+    if ($op === 'status') out(['ok' => true] + $st());
+    if ($op !== 'handoff') fail('Unknown op.');
+    $fp = (string) ($in['fp'] ?? ''); $at = (int) ($in['at'] ?? 0);
+    if (!preg_match('/^[0-9a-f]{64}$/D', $fp) || $at <= 0) fail('The handoff is missing its approval.');
+    if (!a365MailCfg()) fail('The 365 mailbox is not set up on the server, so nothing was sent.');
+    if (nlAddress() === '') fail('No mailing address is saved: the law (CAN-SPAM) needs one in every newsletter, so nothing was sent.');
+    $is = nlClean($in); if ($is['subject'] === '' || $is['body'] === '') fail('The newsletter needs a subject and a body.');
+    $cand = $is + ['id' => $iid, 'approved' => ['for' => $at, 'by' => mb_substr(trim((string) ($in['by'] ?? '')), 0, 80), 'at' => time(), 'via' => 'posts', 'post' => $post, 'fp' => $fp]];
+    if (($why = nlPostsCheck($cand)) !== null) fail('Posts does not stand behind it: ' . $why . '. Nothing was sent.');
+    $was = null;
+    nlEdit(function ($d) use ($cand, $iid, &$was) {
+        $hit = false;
+        foreach ($d['issues'] as &$x) {
+            if (($x['id'] ?? '') !== $iid) continue;
+            $hit = true; $was = !empty($x['sent']) ? 'sending' : 'draft';
+            if ($was === 'draft') { $x = array_merge($x, $cand); unset($x['held']); }
+            /* once only: an issue that started sending keeps its words and its list; approved again in Posts with the same words (Back to draft,
+               a new time, Approve), it goes on to the people not reached yet, never to anyone twice (the sent log) */
+            elseif ($x['subject'] === $cand['subject'] && $x['pre'] === $cand['pre'] && $x['body'] === $cand['body']) { $x['approved'] = $cand['approved']; unset($x['held']); }
+            else $was = 'changed';
+        }
+        unset($x);
+        if (!$hit) { $d['issues'][] = $cand + ['by' => 'Posts', 'at' => time(), 'sent' => null]; $was = 'new'; }
+        return $d;
+    });
+    accountLog(['by' => 'Posts (' . $cand['approved']['by'] . ')', 'what' => 'newsletter handed over from Posts', 'issue' => $iid, 'post' => $post]);
+    if ($was === 'changed') fail('This newsletter already started going out with other words, so it cannot change now. Make a new newsletter in Posts.');
+    $run = nlSweep(null, (int) ($in['budget'] ?? 45));
+    out(['ok' => true, 'handed' => $was, 'run' => $run] + $st() + ['recipients' => count(nlRecipients())]);
 }
 /* Brad's two lines on a job (2026-10-27): Work they want done, Work I'd suggest. The crew on the job, the office, or Jen on a job she
    manages; about 500 characters each; Matthew's phones hear about a new line from the crew, as with a job note */
