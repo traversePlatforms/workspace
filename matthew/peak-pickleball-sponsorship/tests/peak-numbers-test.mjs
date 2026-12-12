@@ -68,7 +68,10 @@ const deals = {
 const ct = (cid, did, company, state, at, extra = {}) => ({ cid, did, v: 1, company, state, at, exp: at + 30 * day, to: 'secret-signer@example.com', fields: { signer_name: 'Pat Signer', signer_title: 'Owner', email: 'secret-signer@example.com' }, views: [], ...extra });
 const cts = {
   c1: ct('c00000000a1', 'dLIVE', 'Live Co', 'signed', now - 8 * day, { signed: { typed: 'Lee Live', at: now - 8 * day, fields: { legal_name: 'Live Co LLC', signer_title: 'CEO' } }, counter: { name: 'Tyler Somogye', at: now - 7 * day }, csWho: { name: 'Tyler Somogye', email: 'secret-tyler@example.com' }, token: 'TOKEN-SHOULD-NOT-SHOW', pdf: 'contract-c1.pdf' }),
-  c1a: ct('c1a', 'dAUTO', 'Auto Co', 'signed', now - 8 * day, { signed: { typed: 'Ana Auto', at: now - 8 * day, fields: { legal_name: 'Auto Co', signer_title: 'Owner' } }, counter: { name: 'Tyler Somogye', at: now - 7 * day } }),
+  c1a: ct('c00000000b2', 'dAUTO', 'Auto Co', 'signed', now - 8 * day, { signed: { typed: 'Ana Auto', at: now - 8 * day, fields: { legal_name: 'Auto Co', signer_title: 'Owner' } }, counter: { name: 'Tyler Somogye', at: now - 2 * day }, pdf: 'contract-c00000000b2.pdf' }),
+  /* 12 Dec: final with a PDF on file but removed (deal off) or a test: never in Completed contracts */
+  cOFF: ct('c00000000c3', 'dOFF', 'Removed Co', 'signed', now - 3 * day, { signed: { typed: 'Rae Removed', at: now - 3 * day, fields: { legal_name: 'Removed Co', signer_title: 'Owner' } }, counter: { name: 'Tyler Somogye', at: now - day }, pdf: 'contract-c00000000c3.pdf' }),
+  cTS: ct('c00000000d4', 'dTEST', 'matt test', 'signed', now - 2 * day, { signed: { typed: 'Matt Test', at: now - 2 * day, fields: { legal_name: 'matt test', signer_title: 'Owner' } }, counter: { name: 'Tyler Somogye', at: now - 2 * day }, pdf: 'contract-c00000000d4.pdf' }),
   c2: ct('c2', 'dCS', 'Countersign Co', 'countersign', now - 6 * day, { signed: { typed: 'Cass Sign', at: now - 4 * day, fields: { legal_name: 'Countersign Co', signer_title: 'Owner' } }, csWho: { name: 'Tyler Somogye', email: 'tylersomogye@peakpickleball.us' } }),
   c3old: ct('c3old', 'dOUT', 'Out Co', 'void', now - 5 * day, { void: { why: 'sent again' } }),
   c3: ct('c3', 'dOUT', 'Out Co', 'sent', now - 3 * day, { views: [{ at: now - 2 * day }, { at: now - day, ours: 'Matthew Sharpe' }] }),
@@ -79,6 +82,7 @@ const cts = {
 mk(path.join(DESK, 'deals/deals.json'), JSON.stringify({ deals }));
 mk(path.join(DESK, 'deals/contracts.json'), JSON.stringify({ tpl: [], set: {}, c: cts }));
 mk(path.join(DESK, 'deals/contract-c1.pdf'), '%PDF-1.4 stand-in');   /* Live Co's signed PDF on file (11 Dec: View PDF) */
+for (const f of ['c00000000b2', 'c00000000c3', 'c00000000d4']) mk(path.join(DESK, 'deals/contract-' + f + '.pdf'), '%PDF-1.4 stand-in');   /* 12 Dec: Completed contracts */
 const md5dir = d => fs.readdirSync(d, { recursive: true }).filter(f => fs.statSync(path.join(d, f)).isFile()).sort().map(f => f + ':' + crypto.createHash('md5').update(fs.readFileSync(path.join(d, f))).digest('hex')).join('\n');
 const before = md5dir(DESK) + md5dir(path.join(R, 'assistant-private'));
 
@@ -107,7 +111,18 @@ try {
   const pdfL = (r) => /data-act="pdf" href="\/peak-desk-28d38d\/api\/desk\.php\?action=ccpdf&amp;cid=c00000000a1"/.test(r.b);
   ok(pdfL(M) && pdfL(T) && pdfL(BR) && pdfL(SC), 'View PDF on the signed one (Live Co) for Matthew, Tyler, Brandon and Scott, a link to the desk’s ccpdf by contract id');
   ok(!/ccpdf|View PDF|data-act="pdf"/.test(BRIA.b) && !/data-act="sign" data-cid/.test(BRIA.b) && !/<h2[^>]*>To sign/.test(BRIA.b), 'Bria: no PDF link, no sign button, no To sign');
-  ok(!/action=ccpdf[^"]*cid=c[0-9a-f]{10}"[^>]*>View PDF/.test(M.b.replace(/<details[^>]*>(?:(?!<\/details>)[\s\S])*?Live Co[\s\S]*?<\/details>/, '')), 'View PDF only on a signed agreement with a PDF on file');
+  { const rest = M.b.replace(/<details class="card folder"[\s\S]*?<\/details>/, '').replace(/<details class="card ct[^>]*>(?:(?!<\/details>)[\s\S])*?(?:Live Co|Auto Co)[\s\S]*?<\/details>/g, '');
+    ok(/data-act="pdf"[^>]*cid=c00000000b2/.test(M.b.replace(/&amp;/g, '&')) && !/action=ccpdf[^"]*cid=c[0-9a-f]{10}"[^>]*>View PDF/.test(rest), 'View PDF only on a signed agreement with a PDF on file'); }
+  { /* 12 Dec 2026 (Matthew: "lets have a folder section in contract that have complete contracts ... that have the company name and when you
+       click it it opens the pdf up"): one folder, closed to start; only the final ones with their PDF, newest first; never Bria */
+    const fold = (r) => (/<details class="card folder" id="completed">[\s\S]*?<\/details>/.exec(r.b) || [''])[0];
+    const F = fold(M), rowsF = F.match(/<li><a data-act="cpdf"[^>]*>[\s\S]*?<\/a><\/li>/g) || [];
+    const d = t => new Date(t * 1000).toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric', year: 'numeric' });
+    ok(F !== '' && !/<details class="card folder"[^>]*\sopen/.test(M.b) && /Completed contracts <span class="n">2<\/span>/.test(F), 'Completed contracts: one folder, closed to start, 2 in it');
+    ok(rowsF.length === 2 && rowsF[0].includes('<span>Auto Co</span>') && rowsF[1].includes('<span>Live Co</span>') && rowsF[0].includes('Signed ' + d(now - 2 * day)) && rowsF[1].includes('Signed ' + d(now - 7 * day)), 'the company and the day it became final, newest first (Auto Co, then Live Co)');
+    ok(rowsF[0].includes('href="/peak-desk-28d38d/api/desk.php?action=ccpdf&amp;cid=c00000000b2" target="_blank" rel="noopener"') && rowsF[1].includes('cid=c00000000a1"'), 'a row opens that contract’s signed PDF (the desk’s ccpdf, by contract id) in a new tab');
+    ok(!/Countersign Co|Out Co|Expired Co|Draft Co|Removed Co|matt test|Zenith/.test(F), 'never one waiting on Peak, out to sign, ran out, a draft, removed, a test, or final without a PDF on file');
+    ok([T, BR, SC].every((r) => fold(r) === F) && fold(BRIA) === '' && !/id="completed"|data-act="cpdf"/.test(BRIA.b), 'the same folder for Tyler, Brandon and Scott; none at all for Bria'); }
   /* To sign: Tyler's own (the countersigner by email), Matthew sees all with whose; the button only for the countersigner while the switch is On */
   const h2At = (t, name) => { const m = new RegExp('<h2( id="[a-z]+")?>' + name).exec(t); return m ? m.index : -1; };
   const sec0 = (r, name) => { const i = h2At(r.b, name); const j = r.b.indexOf('<h2', i + 4); return i < 0 ? '' : r.b.slice(i, j < 0 ? undefined : j); };
@@ -127,7 +142,7 @@ try {
   const X = await get('peakdesk=' + P.matthew, { url: `http://127.0.0.1:${PORT}/${APP}/extra.php` });
   ok(X.s === 404 && X.b.trim() === '', 'extra.php opened on its own: 404, empty');
   const src = fs.readFileSync(path.join(REPO, 'matthew/peak-pickleball-sponsorship/peak-numbers/index.php'), 'utf8');
-  ok(!/file_put_contents|fwrite|fopen|unlink|rename\(|setcookie|mail\(|curl_|<form|method="post"/i.test(src) && src.split('fetch(').length === 3 && src.includes("fetch('<?= PN_DESK ?>api/desk.php?action=ccopen'") && src.includes("fetch('<?= PN_DESK ?>api/desk.php?action=ccstart'"), 'the page has no write, cookie, mail or form code; its two fetches are the desk’s ccopen (Open & sign) and ccstart (the start date, 11 Dec late)');
+  ok(!/file_put_contents|fwrite|fopen|unlink|rename\(|setcookie|mail\(|curl_|<form|method="post"/i.test(src) && src.split('fetch(').length === 4 && src.includes("fetch('<?= PN_DESK ?>api/desk.php?action=ccopen'") && src.includes("fetch('<?= PN_DESK ?>api/desk.php?action=ccstart'") && /href="<\?= PN_DESK \?>api\/desk\.php\?action=howto&k=admin"[\s\S]*fetch\(u,\{credentials:"same-origin"\}\)/.test(src), 'the page has no write, cookie, mail or form code; its three fetches are the desk’s ccopen (Open & sign), ccstart (the start date, 11 Dec late) and the How to use guide check (a GET, 12 Dec)');
   ok(md5dir(DESK) + md5dir(path.join(R, 'assistant-private')) === before, 'every desk file unchanged after all the visits');
 
   /* what it shows */
@@ -150,7 +165,7 @@ try {
   ok(them.includes('Out Co') && them.includes('Out for signature') && them.includes('Pat Signer') && them.includes('Deposit ($250) not in yet'), 'sent: waiting on the sponsor, deposit not in');
   ok(/last opened/.test(them) && !them.includes('not opened yet'), 'opened by the sponsor (our own visits not counted)');
   ok(signedG.includes('Live Co LLC') && live.includes('Auto Co') && !live.includes('Live Co LLC') && !needs.includes('Live Co'), 'signed both sides and paid, bank not connected: with the signed ones; paid and on autopay: Live');
-  { const card = n => { const i = b.indexOf('<article', b.indexOf(n) - 400); return b.slice(b.lastIndexOf('<details', b.indexOf(n)), b.indexOf('</details>', b.indexOf(n))); };
+  { const card = n => { const at = b.indexOf(n, b.indexOf('id="foldall"')); return b.slice(b.lastIndexOf('<details', at), b.indexOf('</details>', at)); };
     ok(card('Live Co LLC').includes('Waiting on ACH autopay') && card('Live Co LLC').includes('connects their bank'), 'signed and paying monthly, bank not connected: Waiting on ACH autopay');
     ok(card('Auto Co').includes('Monthly payments run on autopay') && !card('Auto Co').includes('Waiting on ACH autopay'), 'autopay connected: no autopay flag');
     ok(!card('Countersign Co').includes('Waiting on ACH autopay'), 'not countersigned yet: no autopay flag'); }

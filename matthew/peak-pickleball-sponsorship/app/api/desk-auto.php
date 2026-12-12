@@ -114,6 +114,13 @@ function acSigned(string $cid): void {
     $cs = ($c['state'] ?? '') === 'countersign' ? ' Waiting on ' . ctFirst((string) ($c['csWho']['name'] ?? 'Peak')) . '’s countersignature.' : '';
     acNotice('sign:' . $cid, 'Peak: ' . $c['company'] . ' signed their agreement (' . dlUsd((int) $v['totals']['total']) . ', ' . (int) $v['months'] . ' months).' . $cs);
 }
+/** 12 Dec 2026 (Matthew: "Just having jarvis alert me when the counter sign happens is good enough"): Peak's countersigner signed, so the
+    agreement is final. Only from the countersign itself (ctCountersign), never when Peak's adopted signature makes it final at once. */
+function acCountersigned(string $cid): void {
+    $c = ctAll()['c'][$cid] ?? null; if (!$c || ($c['state'] ?? '') !== 'signed' || empty($c['counter']['name']) || !empty($c['counter']['auto'])) return;
+    $to = trim((string) ($c['signed']['typed'] ?? ''));
+    acNotice('cs:' . $cid, 'Peak: ' . $c['counter']['name'] . ' countersigned ' . $c['company'] . '’s agreement. It is final; the signed copy went to ' . ($to !== '' ? $to : 'the signer') . '.');
+}
 
 /* ---- the run ---- */
 /** stop: kept on the proposal, in the log, and Matthew is told once per reason */

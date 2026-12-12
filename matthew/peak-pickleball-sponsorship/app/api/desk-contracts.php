@@ -871,7 +871,8 @@ function ctCountersign(string $cid, array $in, string $sig): array {
         if (!ctSave($A) || !dlW('deals.json', $all)) return ['why' => 'It was not saved. Try again.'];
         dlLog(['t' => 'ct-countersigned', 'cid' => $cid, 'by' => $name]); return ['ok' => true];
     });
-    if (!empty($res['ok'])) ctAfterFinal($cid);
+    if (!empty($res['ok'])) { ctAfterFinal($cid);
+        try { acCountersigned($cid); } catch (Throwable $e) { error_log('peak countersigned notice: ' . $e->getMessage()); } }   /* 12 Dec: J.A.R.V.I.S. tells Matthew (desk-auto.php) */
     return $res;
 }
 

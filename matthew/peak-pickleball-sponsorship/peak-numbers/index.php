@@ -159,6 +159,14 @@ details.ct[open] .chev{transform:rotate(-135deg);top:25px}
 .sline li.done{color:var(--ink);border-color:var(--cyan)}.sline li.done::before{content:"\2713  ";color:var(--cyan)}.sline li time{font-weight:400;color:var(--soft)}
 .sline li.todo{color:var(--soft);border-style:dashed;opacity:.8}.sline li.dep{border-color:var(--good)}.sline li.dep::before{color:var(--good)}
 .folds{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 -8px}.sub{margin:-4px 0 10px}
+/* 12 Dec: Completed contracts, one folder (closed until tapped): the company and its signed date; a row opens the signed PDF */
+details.folder{padding:0;margin-top:18px}details.folder>summary{list-style:none;cursor:pointer;padding:12px 40px 12px 16px;min-height:48px;border-radius:16px;display:flex;align-items:center;gap:8px;position:relative;font:700 17px/1.3 var(--disp)}
+details.folder>summary::-webkit-details-marker{display:none}details.folder>summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+details.folder>summary .n{font:700 13px var(--sans);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--soft)}
+details.folder[open]>summary{border-bottom:1px solid var(--line);border-radius:16px 16px 0 0}details.folder[open] .chev{transform:rotate(-135deg);top:25px}
+.done-list{list-style:none;margin:0;padding:6px 8px 8px}.done-list li+li{border-top:1px solid var(--line)}
+.done-list a{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;padding:6px 8px;border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600}
+.done-list a:hover{background:var(--chip)}.done-list a:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}.done-list time{font:400 13px var(--sans);color:var(--soft);white-space:nowrap}
 .acts{margin:10px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .pbtn{font:600 14.5px var(--sans);min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .pbtn:hover:not([disabled]){border-color:var(--cyan)}
@@ -369,6 +377,13 @@ $them = array_values(array_filter($rows, fn($r) => !$r['peak'] && !$r['signedBot
 $live = array_values(array_filter($rows, fn($r) => !$r['peak'] && $r['live'] && empty($r['ach'])));
 usort($needs, $byStage); usort($signedG, $byStage); usort($them, $byStage);
 usort($live, fn($a, $b) => $b['last'] <=> $a['last']);
+/* 12 Dec 2026 (Matthew: "lets have a folder section in contract that have complete contracts, do [not] add the not yet signed just completely
+   contract that have the company name and when you click it it opens the pdf up"): only agreements final on both sides (state signed, the signed
+   PDF on file), from the rows above, so removed, voided, replaced and test ones are already out; never one still out or waiting on Peak. The
+   company and the day it became final, newest first; only for the people who may see the PDFs (PN_PDF), through the same ccpdf link. */
+$completed = $mayPdf ? array_values(array_filter($rows, fn($r) => $r['stage'] === 'signed' && !empty($r['pdf']) && preg_match('/^c[0-9a-f]{10}$/', (string) $r['cid']))) : [];
+foreach ($completed as &$r) $r['final'] = max((int) ($r['dates']['Signed'] ?? 0), (int) ($r['dates']['Countersigned'] ?? 0)); unset($r);
+usort($completed, fn($a, $b) => $b['final'] <=> $a['final']);
 
 $signedVal = array_sum(array_map(fn($r) => $r['signedBoth'] ? $r['cents'] : 0, $rows));
 $moneyIn = array_sum(array_column($rows, 'paid'));
@@ -432,6 +447,13 @@ foreach ($toSign as $x): ?>
   <?php elseif ($x['mine']): ?><p class="src">Sign it from the countersign email for now.</p><?php endif; ?>
 </article>
 <?php endforeach; endif; ?>
+<?php if ($mayPdf): ?>
+<details class="card folder" id="completed">
+  <summary>Completed contracts <span class="n"><?= count($completed) ?></span><span class="chev" aria-hidden="true"></span></summary>
+  <?php if ($completed): ?><ul class="done-list"><?php foreach ($completed as $r): ?><li><a data-act="cpdf" href="<?= h(PN_DESK . 'api/desk.php?action=ccpdf&cid=' . $r['cid']) ?>" target="_blank" rel="noopener"><span><?= h($r['company']) ?></span><?php if ($r['final']): ?><time>Signed <?= h(pnDay($r['final'])) ?></time><?php endif; ?></a></li><?php endforeach; ?></ul>
+  <?php else: ?><p class="empty" style="margin:0 16px 12px">No completed contracts yet.</p><?php endif; ?>
+</details>
+<?php endif; ?>
 <p class="folds"><button type="button" class="pbtn" id="foldall" aria-pressed="false">Open all</button><span class="soft small">Tap a contract to open it.</span></p>
 <h2 id="needs">Needs Peak <span class="n<?= $needs ? ' hot' : '' ?>"><?= count($needs) ?></span></h2>
 <?php if ($needs) foreach ($needs as $r) pnCard($r, $mayPdf); else echo '<p class="empty">Nothing waiting on Peak.</p>'; ?>
