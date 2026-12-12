@@ -91,6 +91,8 @@ a.tile:hover{background:var(--tileH);border-color:var(--cyan)}
 .vapick .foot{display:flex;justify-content:flex-end;padding:8px 12px 12px;border-top:1px solid var(--line)}
 .vapick .foot button{min-height:40px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font:600 14px var(--sans);cursor:pointer}
 body.viewing .tile{cursor:pointer}
+/* 12 Dec 2026 (Matthew: phones and tablets run smooth): on a touch screen every control is at least 40-44px to tap; same look */
+@media (pointer:coarse){.ib,.av{width:44px;height:44px}}
 </style>
 </head>
 <body class="nosum">

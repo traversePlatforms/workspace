@@ -971,6 +971,17 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 .vabar .vamode{opacity:.9;font-size:13px}.vabar .btn{color:#fff;border-color:rgba(255,255,255,.6)}.vabar .btn[aria-pressed="true"]{background:#fff;color:#5b21b6}
 .vapick{position:fixed;inset:0;z-index:95;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;padding:60px 14px;overflow:auto}
 .vapick .card{max-width:460px;width:100%}.vapick .valist{display:flex;flex-direction:column;gap:4px;margin:10px 0}.vapick .mitem{text-align:left}
+/* 12 Dec 2026 (Matthew: "a lot of people like bria use the mobile version so we need to make sure that everything runs smooth"): on a
+   touch screen (a phone, or a tablet that shows the computer layout) every control is at least 40-44px to tap, and the Inbox's quick
+   actions (Take it, Done, ...), shown on hover with a mouse, stay on each row, since a finger cannot hover. The look stays the same. */
+@media (pointer:coarse){
+  .propbtn,.whobtn{min-height:44px}.nxname{min-height:44px}.tqday{min-height:40px}main input[type=date],main input[type=time]{min-height:40px}
+  .gmail .chips.subchips.inrail button{min-height:44px}
+}
+@media (min-width:900px) and (hover:none){
+  .gmail .inbox2 .inrow:not(.open) .inqa{display:flex;position:static;flex-wrap:wrap;gap:6px;padding:0 14px 10px 52px;background:none}
+  .gmail .inqa .qa{min-height:40px;padding:6px 14px}
+}
 </style>
 </head>
 <body>

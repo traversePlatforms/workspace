@@ -93,6 +93,8 @@ table.wk td.first{text-align:left;white-space:normal;min-width:150px}table.wk tr
   .mrow .c::before{content:"vs 7 days before: ";color:var(--soft);font-weight:400;font-size:13px}
   .mrow .d::before{content:"30 days: "}.mrow .d:empty::before{content:none}
 }
+/* 12 Dec 2026 (Matthew: phones and tablets run smooth): on a touch screen every control is at least 40-44px to tap; same look */
+@media (pointer:coarse){.jump a{min-height:40px;display:inline-flex;align-items:center}}
 </style>
 </head>
 <body>

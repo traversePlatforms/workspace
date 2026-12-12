@@ -99,6 +99,8 @@ details.sec>summary::after{content:" +";color:var(--soft)}details.sec[open]>summ
 .bst{font-size:14px;font-weight:600;margin-top:6px;min-height:1em}.bst.good{color:var(--good)}.bst.bad{color:var(--bad)}.bst.skip{color:var(--warn)}
 .bbar{position:sticky;bottom:0;z-index:4;background:var(--bg);border-top:1px solid var(--line);margin:8px -14px 0;padding:10px 14px calc(env(safe-area-inset-bottom) + 10px);display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .bbar .msg{margin:0;flex-basis:100%}
+/* 12 Dec 2026 (Matthew: phones and tablets run smooth): on a touch screen every control is at least 40-44px to tap; same look */
+@media (pointer:coarse){main>p a,.soft a{display:inline-block;padding:10px 0}}
 </style>
 </head>
 <body>

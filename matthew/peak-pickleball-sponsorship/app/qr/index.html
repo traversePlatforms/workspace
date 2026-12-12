@@ -93,6 +93,8 @@ input:focus,select:focus,button:focus-visible,a:focus-visible{outline:2px solid 
 a{color:var(--accInk)}
 details summary{cursor:pointer;color:var(--soft);font-size:14px;margin-top:8px}
 table.days{border-collapse:collapse;font-size:13.5px;margin-top:6px}table.days td{padding:2px 12px 2px 0}
+/* 12 Dec 2026 (Matthew: phones and tablets run smooth): on a touch screen every control is at least 40-44px to tap; same look */
+@media (pointer:coarse){.chips button{min-height:40px}}
 </style>
 </head>
 <body>
