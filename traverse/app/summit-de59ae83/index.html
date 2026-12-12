@@ -1834,6 +1834,8 @@ try{var FRW={'1':430,'tablet':820,'tabletw':1180}[localStorage.getItem('doorapp.
   .pipefind{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}.pipefind input{flex:1 1 200px;min-width:0;min-height:42px;box-sizing:border-box}.pipefind select{flex:0 1 auto;min-width:0;max-width:100%;min-height:42px}.pipefind .pfn{flex:1 1 100%;font-size:13px;color:var(--soft)}.lctag{display:block;font-size:12.5px;color:var(--soft);margin:2px 0 4px}   /* the Pipeline's search and Last contacted (2026-10-29) */
   .pipemode{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}.pipemode button{min-height:42px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:700 14.5px var(--sans);cursor:pointer}.pipemode button[aria-pressed=true]{background:var(--go);color:var(--on-go);border-color:var(--go)}   /* To contact / Full pipeline (2026-10-26) */
   .jnotes{display:grid;gap:8px;margin-top:12px}.jnlist{display:grid;gap:6px}.jnrow{padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card)}.jntext{white-space:pre-wrap;font-size:15px}.jnin{width:100%;box-sizing:border-box;font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:inherit}   /* job notes (2026-10-26) */
+  .howtobar{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:40px;min-width:40px;padding:0 10px;border-radius:20px;color:inherit;text-decoration:none;font-weight:650;font-size:14px;white-space:nowrap}.howtobar .ic{width:20px;height:20px}.howtobar:hover{background:rgba(127,127,127,.18)}
+  @media (max-width:640px){.howtobar{padding:0;width:40px}.howtobar span{display:none}}
   .bellbtn{position:relative;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}.bellbtn .ic{width:22px;height:22px}.bellbtn .bcount{position:absolute;top:2px;right:0;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:#c0392b;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}.bellbtn .bcount[hidden]{display:none}
   .alerts{display:grid;gap:10px}.alist{display:grid;gap:8px}.arow{display:flex;align-items:flex-start;gap:6px;border:1px solid var(--line);border-radius:12px;background:var(--card)}.arow.unread{border-left:4px solid var(--accent,#2e5e2c)}.arow .abody{flex:1;display:grid;gap:2px;text-align:left;padding:10px 12px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}.arow .abody span{color:var(--ink)}.arow .abody small{color:var(--soft)}.arow:not(.unread) .abody b{font-weight:600}.arow .ax{border:0;background:transparent;color:var(--soft);padding:10px;cursor:pointer}
   .pnudge{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;padding:8px 14px;border-radius:10px;background:var(--sunk);font-size:14px}.pnudge[hidden]{display:none}.pnudge.bar{border-radius:0;margin:0}body:not(.dnav-on) .pnudge.bar{display:none}   /* the in-app alerts (2026-10-27) */
@@ -3996,6 +3998,16 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
   /* ---- the bell (2026-10-27, Matthew: alerts "into the website application for those who dont have it on the phone or dont have it as a
      desktop app"): every alert the app pushes, and the follow-ups that come due, in a list in any browser; the number is what is unread ---- */
   var BELL_N = 0;
+  /* How to use in the bar (12 Dec 2026, Matthew: "make sure the pdfs are all in visible and easy to access spots"): a book and the words (the book alone on a phone),
+     beside the bell on every screen, for every signed-in person; the server (rounds.php howto) hands the PDF to the right sign-ins only. Sixfold 365's office,
+     manager and admin sign-ins get the office guide here (the profile card keeps both). */
+  function howtoBtn() {
+    var six = !!(CO && CO.a365 && !CO.practice), k = (six && (S.role === 'admin' || S.role === 'manager' || S.role === 'office')) ? 'office' : 'field';
+    var a = q('a', 'howtobar'); a.href = API + '?action=howto&k=' + k; a.target = '_blank'; a.rel = 'noopener';
+    a.setAttribute('aria-label', 'How to use (PDF guide)'); a.setAttribute('title', 'How to use (PDF guide)'); a.setAttribute('data-act', 'howto-bar');
+    a.appendChild(ico('book', 2.2)); a.appendChild(q('span', null, 'How to use'));
+    return a;
+  }
   function bellBtn() {
     var b = q('button', 'bellbtn'); b.type = 'button'; b.setAttribute('aria-label', 'Alerts' + (BELL_N ? ': ' + BELL_N + ' new' : ''));
     b.appendChild(ico('bell', 2.2)); var n = q('span', 'bcount', BELL_N > 99 ? '99+' : String(BELL_N)); n.hidden = !BELL_N; b.appendChild(n);
@@ -4087,7 +4099,8 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
       var sb = q('button', 'srchbtn'); sb.type = 'button'; sb.setAttribute('aria-label', 'Find an address');
       sb.appendChild(ico('search', 2.4)); sb.addEventListener('click', function () { searchView(renderAreas); });
       b.appendChild(sb);
-      if (S.me && !dnavOn() && !mView()) b.appendChild(bellBtn());   /* the in-app alerts (2026-10-27) */
+      if (S.me && !dnavOn() && !mView()) b.appendChild(howtoBtn());   /* How to use, in the bar (12 Dec 2026) */
+    if (S.me && !dnavOn() && !mView()) b.appendChild(bellBtn());   /* the in-app alerts (2026-10-27) */
       b.appendChild(avatarBtn(chooseView, 'Field tools' + (S.me ? ' — signed in as ' + S.me : '')));
       return;
     }
@@ -4102,6 +4115,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     t.appendChild(brandName(o.title || ''));
     if (o.sub) t.appendChild(q('span', null, o.sub));
     b.appendChild(t);
+    if (S.me && !dnavOn() && !mView()) b.appendChild(howtoBtn());   /* How to use, in the bar (12 Dec 2026) */
     if (S.me && !dnavOn() && !mView()) b.appendChild(bellBtn());   /* the in-app alerts (2026-10-27); a computer has it in the top bar; never a measure-only account */
     if (o.avatar) b.appendChild(avatarBtn(profileView, 'Your profile: photo, alerts, look and sign out'));
     if (typeof o.count === 'number') {
@@ -12409,6 +12423,7 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
       if (findMulti()) dnav.appendChild(findSel(function (k) { inp.placeholder = FIND_PH[k]; inp.setAttribute('aria-label', FIND_PH[k]); try { inp.focus(); } catch (e) {} }));   /* Address, Customer, Person (2026-10-15) */
       inp.addEventListener('keydown', function (e) { if (e.key === 'Enter' && inp.value.trim()) { var v = inp.value.trim(); inp.value = ''; inp.blur(); findGo(v, chooseView); } });   /* the office: its House lookup, rented homes too (2026-10-14) */
       lab.appendChild(inp); dnav.appendChild(lab);
+      dnav.appendChild(howtoBtn());   /* How to use, in the top bar (12 Dec 2026) */
       dnav.appendChild(bellBtn());   /* the in-app alerts (2026-10-27) */
       dnav.appendChild(avatarBtn(profileView, 'Your profile: photo, alerts, look and sign out'));
       if (!dnav._nudge) { dnav._nudge = pushNudge('bar'); dnav.parentNode.insertBefore(dnav._nudge, dnav.nextSibling); }   /* Get alerts in this browser, once (2026-10-27) */

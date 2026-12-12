@@ -46,6 +46,13 @@ const signIn = async (name, w, h, mob) => {
 const PHONE = [390, 844, true], DESK = [1280, 860, false];
 const L = [];
 const def = (n, f) => L.push([n, f]);
+if (process.argv.includes('--visible')) {   /* 12 Dec 2026: the How to use button is in the bar without opening a menu (visible.mjs) */
+  const { mkdirSync, copyFileSync } = await import('node:fs');
+  mkdirSync(join(T, 'c/traverse-shared/howto'), { recursive: true });
+  for (const f of ['sixfold-365-field-how-to.pdf', 'sixfold-365-office-how-to.pdf', 'traverse-app-how-to.pdf']) copyFileSync(join(HERE, f), join(T, 'c/traverse-shared/howto', f));
+  const bad = await (await import('./visible.mjs')).default({ signIn, js, size, shot, sleep, go, c, API, KIND, BASE, T });
+  try { await c.close(); } catch {} stop(); process.exit(bad ? 1 : 0);
+}
 const shots = (await import(join(HERE, 'shots-' + KIND + '.mjs'))).default;
 shots({ def, signIn, js, tap, shot, size, go, sleep, PHONE, DESK, KIND });
 const failed = await runShots(L, ONLY);
