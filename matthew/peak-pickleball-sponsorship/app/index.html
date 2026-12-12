@@ -438,6 +438,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dealblk{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;display:grid;gap:4px;background:var(--bg)}
 .dealblk[data-status=wait],.dealblk[data-status=declined]{border-color:var(--warn)}.dealblk[data-status=signed],.dealblk[data-status=paid]{border-color:color-mix(in srgb,#2bc764 55%,var(--line))}
 .dbhd{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center}
+.resnotes{margin-top:14px;border-top:1px solid var(--line);padding-top:10px}.resnotes>summary{cursor:pointer;font-weight:600;min-height:40px;display:flex;align-items:center}
 .dhist{margin:4px 0 0}.dhist summary{cursor:pointer;color:var(--soft);font-size:13px}.dhist ol{margin:4px 0 0;padding-left:18px;display:grid;gap:3px;font-size:13px}.dhist li small{display:block}
 .termsh .form label{display:block;margin:8px 0 2px;font-weight:600}.termsh .form input[type=number],.termsh .form input[type=date],.termsh .form input[type=text]{width:100%;max-width:360px}
 .termsh .tchk{display:flex;gap:8px;align-items:flex-start;font-weight:500 !important}.termsh .tchk input{width:20px;height:20px;flex:none}.termsh .tnew{margin:10px 0;padding:9px 12px;border-radius:10px;background:var(--bg);border:1px solid var(--line)}.dealblk small{color:var(--soft)}.dacts{margin-top:6px}
@@ -979,7 +980,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-11.1';   /* 11 Dec .1: Repeat advertiser ×N on the card, To contact and the Leads board. Before: 2026-12-10.10 */ /* 10 Dec .10: the Design studio designs anything (J.A.R.V.I.S. on Sonnet 5.5, drawn by the cloud renderer), print PDFs with bleed. Before: 10 Dec .9: Review replies daily limit (75), newest first, 1-3 stars for Tyler and Cammie. Before: 2026-12-10.8 */   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
+  var BUILD = '2026-12-11.2';   /* 11 Dec .2: research notes (look-ups, Research, Repeat advertiser) fold into Research and ads found at the bottom of Activity. Before: 2026-12-11.1 */ /* 11 Dec .1: Repeat advertiser ×N on the card, To contact and the Leads board. Before: 2026-12-10.10 */ /* 10 Dec .10: the Design studio designs anything (J.A.R.V.I.S. on Sonnet 5.5, drawn by the cloud renderer), print PDFs with bleed. Before: 10 Dec .9: Review replies daily limit (75), newest first, 1-3 stars for Tyler and Cammie. Before: 2026-12-10.8 */   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };
@@ -3019,7 +3020,10 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     s.appendChild(ta); s.appendChild(nb);
     var items = [];
     (r.touches || []).forEach(function (t) { items.push({ at: t.when, k: 't', t: t }); });
-    (r.notes || []).forEach(function (n) { items.push({ at: n.at, k: 'n', n: n }); });
+    /* 11 Dec (Matthew: the companies found on radio, articles etc. "can we move these to the bottom and make them collaspable"): the look-ups,
+       the research and the Repeat advertiser notes go in a folded Research list under the activity, newest first */
+    var resN = [];
+    (r.notes || []).forEach(function (n) { if (isResNote(n)) resN.push(n); else items.push({ at: n.at, k: 'n', n: n }); });
     (r.hist || []).forEach(function (h) { items.push({ at: h.at, k: 's', h: h }); });
     (r.cedits || []).forEach(function (c) { items.push({ at: c.at, k: 'c', c: c }); });
     items.sort(function (a, b) { return b.at - a.at; });
@@ -3056,9 +3060,28 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       }
       tl.appendChild(it);
     });
-    if (!items.length) tl.appendChild(el('div', 'note', 'Nothing yet. Log a call, email or text above.'));
+    if (!items.length) tl.appendChild(el('div', 'note', resN.length ? 'No calls, emails or notes yet. The research is below.' : 'Nothing yet. Log a call, email or text above.'));
     if (items.length > lim) { var mb = el('button', 'lnk', 'Show all ' + items.length); mb.type = 'button'; mb.addEventListener('click', function () { S.more['act' + r.id] = 1; draw(); }); s.appendChild(mb); }
+    if (resN.length) {
+      resN.sort(function (a, b) { return b.at - a.at; });
+      var rd = el('details', 'resnotes'), rsm = el('summary', null, 'Research and ads found (' + resN.length + ')'); rd.appendChild(rsm);
+      if (S.more['res' + r.id]) rd.open = true;
+      rd.addEventListener('toggle', function () { if (rd.open) S.more['res' + r.id] = 1; else delete S.more['res' + r.id]; });
+      var rtl = el('div', 'tl'); rtl.style.marginTop = '8px'; rd.appendChild(rtl);
+      resN.forEach(function (n) {
+        var it = el('div', 'tli n h-stone'), body = el('div', 'tx'), dot = el('i'); dot.appendChild(ic('note')); it.appendChild(dot); it.appendChild(body);
+        body.appendChild(el('div', null, n.note));
+        var sm3 = el('small', null, 'Note · ' + whoFull(n.by) + ', ' + when(n.at) + ' · '), rm3 = el('button', 'lnk', 'Remove'); rm3.type = 'button'; rm3.style.fontSize = '12px'; rm3.addEventListener('click', function () { if (confirm('Remove this note?')) save('notedel', { id: r.id, nk: n.k }, 'Note removed'); }); if (!research()) sm3.appendChild(rm3); body.appendChild(sm3);
+        rtl.appendChild(it);
+      });
+      s.appendChild(rd);
+    }
     return s;
+  }
+  /* a note the desk or J.A.R.V.I.S. wrote from research: the look-ups, "Research 7 Dec: …", "Already sponsors locally: …", Repeat advertiser */
+  function isResNote(n) {
+    var t = String(n && n.note || ''), by = String(n && n.by || '');
+    return by === 'Looked up automatically' || /^Repeat advertiser:/.test(t) || /^Research \d/.test(t) || /^Already sponsors locally:/.test(t) || /^Looked up (automatically|before it was added)/.test(t);
   }
   function signedSec(r) {
     var sg = el('div', 'sec'); sg.appendChild(el('h3', null, 'Signed'));

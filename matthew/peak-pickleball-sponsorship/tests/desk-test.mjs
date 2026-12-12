@@ -4603,7 +4603,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-11.1' && old !== pg, 'the build stamp is 2026-12-11.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-11.2' && old !== pg, 'the build stamp is 2026-12-11.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -4663,6 +4663,10 @@ try {
     await openCard(RPT.A);
     ok(await jsUntil(`(()=>{const d=document.querySelector('.detail');const b=d&&d.querySelector('h2 .rptb');return !!b&&/^Repeat advertiser ×\\d+$/.test(b.textContent)&&/Repeat advertiser: heard \\d+ times on \\d+ days/.test(d.querySelector('.seensec .rptline').textContent)&&[...d.querySelectorAll('*')].some((x)=>x.children.length===0&&/^Repeat advertiser: heard/.test(x.textContent))})()`), 'the card: the badge by its name, the line under Where we saw them, and the note');
     await shot('desk-repeat-advertiser-card.png');
+    { const why = await js(`(()=>{const d=document.querySelector('.detail');const f=d&&d.querySelector('details.resnotes');if(!f)return 'no fold';if(f.open)return 'open';const sec=f.closest('.sec');const tl=sec&&sec.querySelector(':scope > .tl');const out=[];if(!/^Research and ads found \\(\\d+\\)$/.test(f.querySelector('summary').textContent))out.push('summary='+f.querySelector('summary').textContent);if(![...f.querySelectorAll('.tli .tx > div')].some((x)=>/^Repeat advertiser: heard/.test(x.textContent)))out.push('note not in fold: '+[...f.querySelectorAll('.tli .tx > div')].map(x=>x.textContent.slice(0,40)).join(' | '));if(tl&&[...tl.querySelectorAll('.tx > div')].some((x)=>/^Repeat advertiser:/.test(x.textContent)))out.push('note still in timeline');if(f.parentElement.lastElementChild!==f)out.push('last child is '+f.parentElement.lastElementChild.tagName+'.'+f.parentElement.lastElementChild.className);return out.join('; ')||'ok'})()`);
+      ok(why === 'ok', 'the Repeat advertiser note sits in Research and ads found, folded, at the bottom of Activity (11 Dec .2)' + (why === 'ok' ? '' : ' [' + why + ']')); }
+    await js(`document.querySelector('.detail details.resnotes summary').click()`); await sleep(150);
+    ok(await js(`document.querySelector('.detail details.resnotes').open`), 'Research and ads found opens on a tap');
   } catch (e) { failN++; console.log('  FAIL 11 Dec on the screen threw: ' + e.stack); }
     try { rmSync(join(LD, 'hot-rank.json'), { force: true }); await goHash('#sponsor/today'); await send('Page.reload'); await waitFor(`!!document.querySelector('tr.tcr')`, 'reload without the ranks'); } catch (e) { failN++; console.log('  FAIL 11 Dec back to Home threw: ' + e.stack); } }
   console.log('To contact (7 Dec: a table on Home; 7 Dec night: divided, a header bar, filters, Hot and Warm tabs)');
