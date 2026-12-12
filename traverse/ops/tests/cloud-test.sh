@@ -23,7 +23,8 @@ cat > "$W/stub-srv.sh" <<EOF
 C="\$*"; [ "\$1" = trav ] && { shift; C="\$*"; }; echo "\$C" >> "$W/srv/calls.log"; IN=\$(cat)
 case "\$C" in
   *"help-next.php --peek --practice"*|*"help-next.php --practice"*) : ;;
-  *"help-next.php --peek --install="*|*"help-next.php --install="*) : ;;
+  *"help-next.php --peek --install="*) : ;;
+  *"help-next.php --install="*) [ -f "$W/srv/inst.json" ] && { cat "$W/srv/inst.json"; mv "$W/srv/inst.json" "$W/srv/inst.taken"; } ;;   # 12 Dec
   *"help-next.php --peek") cat "$W/srv/staff.json" 2>/dev/null ;;
   *"help-next.php") [ -f "$W/srv/staff.json" ] && { cat "$W/srv/staff.json"; mv "$W/srv/staff.json" "$W/srv/staff.taken"; } ;;
   *"help-reply.php "*) set -- \$C; echo "\$3 \$4 \$IN" >> "$W/srv/staff-replies.log"; echo "{\"id\":\"\$3\",\"t\":\"reply\",\"status\":\"\$4\",\"at\":\$(date +%s)}" >> "$W/srv/helplog"; echo "replied (\$4)" ;;
@@ -39,6 +40,7 @@ case "\$C" in
   *"jv.php "*" reply "*) set -- \$C; echo "\$3 \$5 \$6 \$7 \$IN" >> "$W/srv/app-replies.log"; echo "replied (\$6)" ;;
   *"jv.php "*" final-since "*) set -- \$C; grep -q "^\$3 \$5 \(answered\|matthew\)" "$W/srv/app-replies.log" 2>/dev/null ;;
   *"jv.php posts act "*) echo "\$C" >> "$W/srv/acts.log"; echo '{"ok":true}' ;;
+  *"desk.php as "*) echo "\$C \$IN" >> "$W/srv/acts.log"; echo '{"ok":true}' ;;   # 12 Dec: the confined Peak session's desk.sh
   *"jv.php "*" look "*|*"jv.php "*" tool "*) echo "\$C \$IN" >> "$W/srv/acts.log"; echo '{"ok":true}' ;;   # 9 Dec: the ask/act tool session
   *"jarvis-cloud/laptop.txt") cat "$W/srv/laptop.txt" 2>/dev/null ;;
   *"jarvis-cloud/beat.txt") printf '%s' "\$IN" > "$W/srv/beat.txt" ;;
@@ -49,7 +51,9 @@ cp "$W/stub-srv.sh" "$W/jarvis/bin/sg.sh"
 # the stand-in Claude: STUB=reply|edit|queue|none; the quick pass (--tools Read,Grep,Glob) says HANDOFF
 cat > "$W/stub-claude.sh" <<'EOF'
 #!/bin/bash
-P=$(cat); echo "$*" >> "$STUBLOG"; echo "JARVIS_CLOUD=${JARVIS_CLOUD:-} SG=${JARVIS_SG:-}" >> "$STUBLOG"
+P=$(cat); echo "$*" >> "$STUBLOG"; echo "JARVIS_CLOUD=${JARVIS_CLOUD:-} SG=${JARVIS_SG:-} MDS=${CLAUDE_CODE_DISABLE_CLAUDE_MDS:-}" >> "$STUBLOG"
+case " $* " in *" --restricted --tools Read,Grep,Glob "*) printf 'STATUS: matthew\n\nPassed to Matthew: record the check.\n'; exit 0;; esac   # 12 Dec: the confined staff session
+case " $* " in *" --restricted "*) [ -f desk.sh ] && { echo '{"world":"sponsor","id":"c1","note":"hi"}' > b.json; bash desk.sh note b.json >> "$STUBLOG" 2>&1; printf 'STATUS: answered\n\nNoted.\n'; exit 0; }; esac   # 12 Dec: the confined Peak session
 case " $* " in *" --tools Read,Grep,Glob "*) printf 'HANDOFF\nOn it, sir.\n'; exit 0;; esac
 case " $* " in *" --restricted "*) [ -f jv-app.sh ] && { bash jv-app.sh look qr >> "$STUBLOG" 2>&1; if printf '%s' "$P" | grep -q "MODE act"; then echo '{"title":"Open play","url":"https://example.com/x"}' > b.json; bash jv-app.sh tool qrnew b.json >> "$STUBLOG" 2>&1; printf 'STATUS: answered\nMade it.\n'; else printf 'STATUS: matthew\nPassed it to Matthew: move the post.\n'; fi; exit 0; }; esac   # 9 Dec: the ask/act session
 case " $* " in *" --restricted "*) [ -f jv-posts.sh ] && { bash jv-posts.sh date p0123456789 2027-12-07 15:00 >> "$STUBLOG" 2>&1; printf 'STATUS: answered\nMoved it to Tuesday.\n'; exit 0; }; printf 'STATUS: matthew\nPassed it on.\n'; exit 0;; esac   # the post calendar / install sessions (21 Nov)
@@ -72,7 +76,7 @@ EOF
 chmod +x "$W/stub-srv.sh" "$W/stub-claude.sh" "$W/jarvis/bin/"*.sh; export STUBLOG="$W/stub.log"
 LD="/home/x/www/traverseplatforms.com/sixfold-data/rounds/help-files"; DD="/home/x/www/traverseplatforms.com/assistant-private/data/jarvis/desk/files"
 STAFF=h20261119120000ab12; MINE=h20261119120100cd34; OTHER=h20261119120200ef56
-staff() { echo "{\"id\":\"$STAFF\",\"by\":\"Jen McPherson\",\"conversation\":[{\"from\":\"Jen McPherson\",\"when\":\"x\",\"text\":\"fix the button\"}],\"photoDir\":\"$LD/$STAFF\",\"audioDir\":\"$LD/$STAFF\"}" > "$W/srv/staff.json"; }
+staff() { local B="${1:-Matthew Sharpe}"; echo "{\"id\":\"$STAFF\",\"by\":\"$B\",\"conversation\":[{\"from\":\"$B\",\"role\":\"admin\",\"when\":\"x\",\"text\":\"fix the button\"}],\"photoDir\":\"$LD/$STAFF\",\"audioDir\":\"$LD/$STAFF\"}" > "$W/srv/staff.json"; }   # 12 Dec: Matthew's own (working session) unless named
 desk() { echo "{\"id\":\"$1\",\"by\":\"Matthew Sharpe\",\"desk\":\"jarvis\",\"conversation\":[{\"from\":\"$2\",\"when\":\"x\",\"text\":\"hello\"}],\"photoDir\":\"$DD/$1\",\"audioDir\":\"$DD/$1\"}" > "$W/srv/desk.json"; }
 run() { JARVIS_MODE="$1" JARVIS_TEST_COUNTS="$2" timeout 120 bash "$H" --once > /dev/null 2>&1; }
 F0=$(git -C "$W/bare.git" rev-parse main); LAP=0123456789abcdef0123456789abcdef01234567
@@ -84,7 +88,7 @@ echo "--- 1. the guard"
 ok 'bash "$H" --guard-test | tail -1 | grep -q "all PASS"' "guard test"
 
 echo "--- 2. shadow: looks, takes nothing, answers nothing"
-staff; desk "$MINE" "Matthew Sharpe"; laptop_on; : > "$W/srv/calls.log"
+staff "Jen McPherson"; desk "$MINE" "Matthew Sharpe"; laptop_on; : > "$W/srv/calls.log"
 run shadow "L=1 J=1 P=0"
 ok 'grep -q "	staff	$STAFF	1	office	" "$W/jarvis/state/shadow/shadow.tsv"' "shadow row for the staff ticket"
 ok 'grep -q "	jarvis	$MINE	1	matthew	" "$W/jarvis/state/shadow/shadow.tsv"' "shadow row for his desk thread"
@@ -97,7 +101,7 @@ ok '[ "$(grep -c "$STAFF" "$W/jarvis/state/shadow/shadow.tsv")" = 1 ]' "shadow l
 rm -f "$W/srv/desk.json"
 
 echo "--- 3. live, laptop on: answers, may not change the repo"
-: > "$STUBLOG"; STUB=reply run live "L=1"
+staff; : > "$STUBLOG"; STUB=reply run live "L=1"   # 12 Dec: Matthew's own Sixfold chat (Jen's from section 2 is confined: 11d)
 ok 'grep -q "^$STAFF answered Done" "$W/srv/staff-replies.log"' "staff ticket answered through help-reply.sh"
 ok 'grep -q "WRITE=no" "$STUBLOG"' "session told: no write turn"
 ok 'grep -q "JARVIS_CLOUD=1 SG=bash $W/jarvis/bin/sg.sh trav" "$STUBLOG"' "session runs with the cloud switch and its own server wrapper"
@@ -165,9 +169,10 @@ echo "--- 11b. the apps (21 Nov): Peak gets a working session that replies with 
 KD="/home/x/www/traverseplatforms.com/peak-desk-data/jarvis/help-files"; OD="/home/x/www/traverseplatforms.com/post-calendar-data/jarvis/help-files"
 PK=h20261121120000aa11; PO=h20261121120100bb22
 echo "{\"id\":\"$PK\",\"app\":\"peak\",\"by\":\"Cai Test\",\"role\":\"seller\",\"conversation\":[{\"from\":\"Cai Test\",\"when\":\"x\",\"text\":\"add a note\"}],\"photoDir\":\"$KD/$PK\",\"audioDir\":\"$KD/$PK\"}" > "$W/srv/peak.json"
-laptop_on; : > "$STUBLOG"; STUB=reply run live "L=0 peak=1"
-ok 'grep -q "^peak $PK answered" "$W/srv/app-replies.log"' "a Peak ticket is answered through jv-reply.sh peak"
-ok 'grep -q "peak $PK: done" "$W/jarvis/state/help-watch.log"' "the watcher saw the Peak reply"
+laptop_on; : > "$STUBLOG"; : > "$W/srv/acts.log"; STUB=reply run live "L=0 peak=1"
+ok 'grep -q "php desk.php as .Cai Test. .note. {\"world\":\"sponsor\"" "$W/srv/acts.log"' "12 Dec: a seller's Peak ticket acts only through desk.sh (desk.php as that seller)"
+ok 'grep -q "^peak $PK answered refresh Noted" "$W/srv/app-replies.log"' "its text is the reply, with Refresh now after a change"
+ok 'grep -q -- "-p --restricted --tools Read,Grep,Glob,Write,Bash --allowedTools Bash(bash desk.sh \*) Bash(bash ./desk.sh \*) Edit(./\*.json) --add-dir $W/ws/matthew/peak-pickleball-sponsorship/app --strict-mcp-config --setting-sources project --permission-mode dontAsk" "$STUBLOG" && ! grep -q -- "--permission-mode auto" "$STUBLOG" && grep -q "MDS=1" "$STUBLOG"' "the seller's session is confined (no working session, no memory, no CLAUDE.md)"
 echo "{\"id\":\"$PO\",\"app\":\"posts\",\"by\":\"Jen Test\",\"role\":\"client\",\"conversation\":[{\"from\":\"Jen Test\",\"when\":\"x\",\"text\":\"move it to Tuesday\"}],\"photoDir\":\"$OD/$PO\",\"audioDir\":\"$OD/$PO\"}" > "$W/srv/posts.json"
 STUB=reply run live "L=0 posts=1"
 ok 'grep -q "posts act $PO date p0123456789 2027-12-07 15:00" "$W/srv/acts.log"' "the post calendar session acts only through jv-posts.sh (jv.php posts act, its own ticket)"
@@ -194,6 +199,22 @@ echo "{\"id\":\"$VA\",\"app\":\"emails\",\"by\":\"Vera Viewer\",\"role\":\"viewe
 run live "L=0 emails=1"
 ok 'grep -q "GUARD: ticket $VA is not from emails" "$W/jarvis/state/help-watch.log"' "a ticket from another app's folder is left untouched (Emails)"
 rm -f "$W/srv/emails.json" "$W/srv/hire.json" "$W/srv/peak.json"
+
+echo "--- 11d. 12 Dec (access review): everyone but Matthew gets a confined session, never the working one"
+staff "Jen McPherson"; laptop_on; : > "$STUBLOG"; run live "L=1"
+ok 'grep -q -- "-p --restricted --tools Read,Grep,Glob --add-dir $W/ws/traverse/app --strict-mcp-config --setting-sources project --permission-mode dontAsk" "$STUBLOG"' "Jen's Sixfold chat: the confined staff session (read-only app code, dontAsk)"
+ok '! grep -qE -- "--permission-mode auto|--add-dir $W/mem|--add-dir $HOME/main" "$STUBLOG" && ! grep -q "SG=bash" "$STUBLOG"' "no working session, no memory, no ~/main, no server wrapper for her"
+ok 'grep -q "^$STAFF matthew Passed to Matthew: record the check" "$W/srv/staff-replies.log"' "what it cannot do goes to Matthew (its STATUS line, posted by the watcher)"
+ok 'grep -q "$STAFF: done (matthew, confined)" "$W/jarvis/state/help-watch.log"' "the watcher logged it confined"
+JP=h20261212120000ff66
+echo "{\"id\":\"$JP\",\"app\":\"posts\",\"by\":\"Jen McPherson\",\"role\":\"client\",\"conversation\":[{\"from\":\"Jen McPherson\",\"role\":\"client\",\"scope\":[\"sixfold\"],\"when\":\"x\",\"text\":\"move it to Tuesday\"}],\"photoDir\":\"$OD/$JP\",\"audioDir\":\"$OD/$JP\"}" > "$W/srv/posts.json"
+: > "$STUBLOG"; JARVIS_WRITE=vm run live "L=0 posts=1"
+ok 'grep -q "posts act $JP date p0123456789 2027-12-07 15:00" "$W/srv/acts.log" && grep -q -- "--restricted --tools Read,Write,Bash" "$STUBLOG" && ! grep -q -- "--permission-mode auto" "$STUBLOG"' "Jen's post calendar chat (her working session until 12 Dec): the restricted posts session"
+HDIR="/home/x/www/traverseplatforms.com/c-houston-lawn-test-data/rounds/help-files"; HJ=h20261212120100aa77
+echo "{\"id\":\"$HJ\",\"by\":\"Bryce Test\",\"conversation\":[{\"from\":\"Bryce Test\",\"role\":\"admin\",\"when\":\"x\",\"text\":\"fix my lead\"}],\"photoDir\":\"$HDIR/$HJ\",\"audioDir\":\"$HDIR/$HJ\"}" > "$W/srv/inst.json"
+: > "$STUBLOG"; run live "L=0 c-houston-lawn-test=1"
+ok 'grep -q -- "-p --restricted --tools Read --strict-mcp-config --setting-sources project --permission-mode dontAsk" "$STUBLOG" && ! grep -q -- "--permission-mode auto" "$STUBLOG"' "the Houston install (FULL) for someone else: the read-only restricted session"
+ok 'grep -q "^$HJ matthew Passed it on" "$W/srv/staff-replies.log"' "and its hand-off reaches the install's chat"
 
 echo "--- 11. beat"
 echo 1 > "$W/jarvis/state/ready"; ( JARVIS_MODE=shadow bash -c ". <(sed -n '1,/^# ---- test modes/p' '$H'); beat_loop \$\$" & BP=$!; sleep 3; kill $BP 2>/dev/null ) > /dev/null 2>&1
