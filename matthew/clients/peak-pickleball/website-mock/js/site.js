@@ -60,3 +60,72 @@
     if (items.length && !left) wrap.classList.add("all-past");
   });
 })();
+
+/* 11 Dec 2026: motion. Reveal on scroll, hero stat count-up, header shadow once scrolled. Skipped entirely under reduced motion. */
+(function () {
+  var root = document.documentElement;
+  if (!window.matchMedia || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var header = document.querySelector(".site-header");
+  if (header) {
+    var onScroll = function () { header.classList.toggle("scrolled", window.scrollY > 8); };
+    window.addEventListener("scroll", onScroll, { passive: true }); onScroll();
+  }
+  if (!("IntersectionObserver" in window)) return;
+  root.classList.add("anim");
+
+  // Things that rise in: section headings, and every card-like block (staggered within its row).
+  var groups = "main .section .sec-head, main .section-tight .sec-head, main .section h2, main .split > *, main .facts";
+  var items = ".card, .path, .program, .feat-event, .plan, .tier, .faq details";
+  var seen = [];
+  Array.prototype.forEach.call(document.querySelectorAll(groups + "," + items), function (el) {
+    if (el.closest(".hero") || el.closest(".rv")) return;
+    el.classList.add("rv"); seen.push(el);
+  });
+  // Stagger: siblings that share a parent come in 90 ms apart.
+  seen.forEach(function (el) {
+    if (!el.matches(items)) return;
+    var sibs = Array.prototype.filter.call(el.parentElement.children, function (c) { return c.classList.contains("rv"); });
+    var i = sibs.indexOf(el); if (i > 0) el.style.setProperty("--d", Math.min(i, 6) * 0.09 + "s");
+  });
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); } });
+  }, { rootMargin: "0px 0px -8% 0px", threshold: 0.08 });
+  seen.forEach(function (el) {
+    // Anything already on screen at load shows at once rather than waiting.
+    var r = el.getBoundingClientRect(); if (r.top < window.innerHeight && r.bottom > 0) el.classList.add("in"); else io.observe(el);
+  });
+
+  // Hero stats count up from zero (whole numbers count, 4.9 counts in tenths).
+  Array.prototype.forEach.call(document.querySelectorAll(".hero-stats dt"), function (dt) {
+    var node = dt.firstChild; if (!node || node.nodeType !== 3) return;
+    var target = parseFloat(node.nodeValue); if (isNaN(target)) return;
+    var dec = (node.nodeValue.split(".")[1] || "").length, start = null, dur = 1100, delay = 450;
+    node.nodeValue = (0).toFixed(dec);
+    setTimeout(function () {
+      var t0 = Date.now(), tick = setInterval(function () {
+        var p = Math.min(1, (Date.now() - t0) / dur), v = target * (1 - Math.pow(1 - p, 3));
+        node.nodeValue = v.toFixed(dec);
+        if (p >= 1) { clearInterval(tick); node.nodeValue = target.toFixed(dec); }
+      }, 30);
+    }, delay);
+  });
+})();
+
+/* 11 Dec 2026: memberships filter. Without script the bar stays hidden and every plan shows. */
+(function () {
+  var bar = document.querySelector(".plan-filter"); if (!bar) return;
+  var plans = document.querySelectorAll(".plans .plan[data-group]"), note = document.querySelector(".plan-count");
+  var still = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  bar.hidden = false;
+  bar.addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-show]"); if (!b) return;
+    var show = b.getAttribute("data-show"), n = 0;
+    Array.prototype.forEach.call(bar.querySelectorAll("button"), function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+    Array.prototype.forEach.call(plans, function (p, i) {
+      var on = show === "all" || p.getAttribute("data-group") === show;
+      p.hidden = !on; p.classList.remove("pop-in", "rv"); p.style.removeProperty("--d");
+      if (on) { n++; if (!still) { void p.offsetWidth; p.style.animationDelay = (n - 1) * 0.06 + "s"; p.classList.add("pop-in"); } }
+    });
+    if (note) { note.hidden = show === "all"; note.textContent = n + (n === 1 ? " plan" : " plans") + " shown. Choose All plans to see every one."; }
+  });
+})();

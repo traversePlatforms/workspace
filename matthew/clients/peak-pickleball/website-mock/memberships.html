@@ -111,8 +111,15 @@
       <h2>Compare memberships</h2>
       <p class="lead">Prices as listed on peakpickleball.us on 23 Nov 2026. <span class="tbc">[every price and rule: Tyler signs off before launch]</span></p>
     </div>
+    <div class="plan-filter" role="group" aria-label="Show plans" hidden>
+    <button type="button" aria-pressed="true" data-show="all">All plans</button>
+    <button type="button" aria-pressed="false" data-show="start">New or now and then</button>
+    <button type="button" aria-pressed="false" data-show="monthly">Play every week</button>
+    <button type="button" aria-pressed="false" data-show="family">Students and families</button>
+    </div>
+    <p class="plan-count small muted" aria-live="polite" hidden></p>
     <div class="plans">
-      <div class="plan plan-free">
+      <div class="plan plan-free" data-group="start">
         <h3>Learn to Play</h3>
         <div class="price">Free</div>
         <p class="for">Your first class. The best place to start if you're new.</p>
@@ -123,7 +130,7 @@
         </ul>
         <a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">Try a free class</a>
       </div>
-      <div class="plan">
+      <div class="plan" data-group="start">
         <h3>Peak Drop-In</h3>
         <div class="price">$12 <small>/ hour court fee</small></div>
         <p class="for">Pay as you play, with no monthly dues.</p>
@@ -135,7 +142,7 @@
         </ul>
         <a class="btn btn-ghost" href="https://app.courtreserve.com/Online/Memberships/Public/11811" target="_blank" rel="noopener" data-event="join_click">Set up Drop-In</a>
       </div>
-      <div class="plan">
+      <div class="plan" data-group="monthly">
         <h3>Peak Play</h3>
         <div class="price">$39 <small>/ month</small></div>
         <p class="for">Lower court fees for regular players.</p>
@@ -147,7 +154,7 @@
         </ul>
         <a class="btn btn-ghost" href="https://app.courtreserve.com/Online/Memberships/Public/11811" target="_blank" rel="noopener" data-event="join_click">Join Peak Play</a>
       </div>
-      <div class="plan">
+      <div class="plan" data-group="monthly">
         <h3>Peak Flex</h3>
         <div class="price">$99 <small>/ month</small></div>
         <p class="for">No court fees in off-peak hours.</p>
@@ -159,7 +166,7 @@
         </ul>
         <a class="btn btn-ghost" href="https://app.courtreserve.com/Online/Memberships/Public/11811" target="_blank" rel="noopener" data-event="join_click">Join Peak Flex</a>
       </div>
-      <div class="plan plan-pop">
+      <div class="plan plan-pop" data-group="monthly">
         <span class="tag tag-pop">Most popular</span>
         <h3>Peak Unlimited</h3>
         <div class="price">$159 <small>/ month</small></div>
@@ -173,7 +180,7 @@
         </ul>
         <a class="btn btn-navy" href="https://app.courtreserve.com/Online/Memberships/Public/11811" target="_blank" rel="noopener" data-event="join_click">Join Peak Unlimited</a>
       </div>
-      <div class="plan">
+      <div class="plan" data-group="monthly">
         <h3>Peak Platinum</h3>
         <div class="price">$199 <small>/ month</small></div>
         <p class="for">Everything in Unlimited, plus more.</p>
@@ -187,16 +194,13 @@
         </ul>
         <a class="btn btn-ghost" href="https://app.courtreserve.com/Online/Memberships/Public/11811" target="_blank" rel="noopener" data-event="join_click">Join Peak Platinum</a>
       </div>
-    </div>
-
-    <div class="grid g2" style="margin-top:22px">
-      <div class="plan">
+      <div class="plan" data-group="family">
         <h3>Peak Student</h3>
         <div class="price">$9 <small>/ month</small></div>
         <p class="for">For ages 14-22. $7 an hour court fee; book courts 7 days in advance. Age re-checked each 1 October.</p>
         <a class="btn btn-ghost" href="https://app.courtreserve.com/Online/Memberships/Public/11811" target="_blank" rel="noopener" data-event="join_click">Join Peak Student</a>
       </div>
-      <div class="plan">
+      <div class="plan" data-group="family">
         <h3>Family Plan</h3>
         <div class="price">$0 <small>/ month per child</small></div>
         <p class="for">Under-18s on a parent's eligible monthly plan pay no dues, only the court fee when they play: <span class="tbc">[$7 or $6 an hour? The site says both: Tyler]</span></p>
