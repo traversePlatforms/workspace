@@ -134,7 +134,15 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
 .ced canvas{display:block;width:100%;height:auto;border-radius:10px;touch-action:none;cursor:grab;background:#222;box-shadow:0 2px 12px rgba(0,0,0,.2)}
 .ced label{display:flex;align-items:center;gap:10px;font-weight:650;font-size:14px;margin:14px 0 0}.ced label span{width:64px}.ced input[type=range]{flex:1;min-height:36px}
 .nlpv iframe{display:block;width:100%;height:680px;border:1px solid var(--line);border-radius:10px;background:#f3efe4}.nlinbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--bg)}.nlinbox b{display:block}.nlinbox small{color:var(--soft)}
-.thumb.nlth{background:var(--client);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;text-align:center}
+.thumb.nlth{background:var(--client);color:#fff;display:grid;place-items:center;font-weight:800;font-size:10px;line-height:1.25;text-align:center;overflow:hidden;padding:2px;box-sizing:border-box;overflow-wrap:anywhere}
+/* 12 Dec 2026: Published folds away (closed by default), one fold per month */
+details.pubs>summary,details.pubm>summary{cursor:pointer;list-style:none;min-height:40px;display:flex;align-items:center;gap:8px}
+details.pubs>summary::-webkit-details-marker,details.pubm>summary::-webkit-details-marker{display:none}
+details.pubs>summary::before,details.pubm>summary::before{content:'\25B8';display:inline-block;transition:transform .15s}
+details.pubs[open]>summary::before,details.pubm[open]>summary::before{transform:rotate(90deg)}
+details.pubs>summary h2{margin:0}
+details.pubm{margin-left:4px}
+details.pubm>summary{font-size:13px;font-weight:700;color:var(--soft)}
 .rqph{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.rqph span{position:relative;display:block}.rqph img{width:76px;height:76px;object-fit:cover;border-radius:8px;display:block;background:var(--chip);cursor:zoom-in}
 .rqph button{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-weight:800;line-height:26px;padding:0}
 /* 12 Dec 2026: the Traverse homes' Home button (shared/tools/home-btn.mjs): not on Peak, only in a tab that came from a home */
@@ -203,6 +211,9 @@ a.tv-home[hidden]{display:none!important}
   function when(ts) { return ts ? fmtW.format(new Date(ts * 1000)) : 'No time yet'; }
   function dstr(ts) { return fmtD.format(new Date(ts * 1000)); }
   function tstr(ts) { return fmtT.format(new Date(ts * 1000)); }
+  /* 12 Dec 2026: which Published folds are open stays the same while the page is open (a refresh of the list keeps them); closed on every new visit */
+  var pubFold = {};
+  document.addEventListener('toggle', function (e) { var t = e.target; if (t && t.getAttribute && t.getAttribute('data-fold')) pubFold[t.getAttribute('data-fold')] = t.open; }, true);
   function weekOf(ts) { var d = new Date(dstr(ts) + 'T12:00:00Z'), dow = d.getUTCDay(), m = new Date(d.getTime() - ((dow + 6) % 7) * 864e5); return m.toISOString().slice(0, 10); }
   function weekLabel(k) { var d = new Date(k + 'T12:00:00Z'); return 'Week of ' + d.toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' }); }
   function cur() { return D.clients.filter(function (c) { return c.id === D.client; })[0] || null; }
@@ -373,7 +384,17 @@ a.tv-home[hidden]{display:none!important}
     });
     if (!items.length) h += '<p class="empty">Nothing coming up.</p>';
     if (uns.length) h += '<h2>Not scheduled yet</h2>' + uns.map(card).join('');
-    if (pub.length) h += '<h2>Published</h2>' + pub.slice().reverse().slice(0, 20).map(card).join('');
+    if (pub.length) {   /* 12 Dec 2026 (Matthew): Published folds away, closed by default; inside, one fold per month, newest first */
+      var mons = [], byM = {};
+      pub.slice().sort(function (x, y) { return (y.at || 0) - (x.at || 0); }).forEach(function (p) {
+        var k = p.at ? dstr(p.at).slice(0, 7) : 'none', d = new Date(k + '-15T12:00:00Z');
+        if (!byM[k]) { byM[k] = []; mons.push({ k: k, label: p.at ? d.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' }) : 'No date' }); }
+        byM[k].push(p);
+      });
+      h += '<details class="pubs" data-fold="pub"' + (pubFold.pub ? ' open' : '') + '><summary><h2>Published (' + pub.length + ')</h2></summary>'
+        + mons.map(function (m) { return '<details class="pubm" data-fold="m' + m.k + '"' + (pubFold['m' + m.k] ? ' open' : '') + '><summary>' + esc(m.label) + ' (' + byM[m.k].length + ')</summary>' + byM[m.k].map(card).join('') + '</details>'; }).join('')
+        + '</details>';
+    }
     /* 2026-12-12: skipped days (Undo) and removed posts (Bring back); nothing is ever deleted */
     var sk = D.skips || [], rm = D.removed || [];
     if (sk.length) h += '<h2>Skipped days</h2>' + sk.map(function (k) {

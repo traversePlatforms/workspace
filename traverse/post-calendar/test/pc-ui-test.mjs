@@ -411,6 +411,20 @@ await shot('13-client-post');
   ok(await js(`!document.getElementById('sheet').hidden && !document.getElementById('approve') && !document.getElementById('unapprove') && !document.getElementById('rqgo') && !document.getElementById('withdraw') && !document.getElementById('todraft') && !document.getElementById('addpic') && !document.querySelector('[data-rep],[data-rm],#cphoto,#copyfb,#ptools,#premove,#pkeep,#pskip') && document.getElementById('ffb').disabled && document.getElementById('fdate').disabled && document.querySelectorAll('.pic img, .pic video').length>=0 && !!document.querySelector('[data-pv]')`), 'viewer post: words, date, pictures and preview shown, every field disabled, no approve, request, picture or save buttons');
   await shot('19-viewer-post');
 }
+{ /* 12 Dec 2026: Published folds away, closed by default, one fold per month; the newsletter tile keeps its word inside the box */
+  const SF = join(SITE, 'post-calendar-data', 'state.json'); const St = JSON.parse(readFileSync(SF, 'utf8'));
+  const PV = Object.values(St.posts); const base = PV.find((p) => p.client === 'sixfold' && p.type !== 'newsletter') || PV[0];
+  const mk = (id, at) => Object.assign(JSON.parse(JSON.stringify(base)), { id, status: 'published', at, client: base.client });
+  for (const q of [mk('ppubnov1', Date.UTC(2026, 10, 17, 22) / 1000), mk('ppubnov2', Date.UTC(2026, 10, 19, 22) / 1000), mk('ppubdec1', Date.UTC(2026, 11, 1, 22) / 1000)]) St.posts[q.id] = q;
+  St.posts.pnltile = Object.assign(JSON.parse(JSON.stringify(base)), { id: 'pnltile', type: 'newsletter', status: 'draft', at: 0, nl: { subject: '' } });
+  writeFileSync(SF, JSON.stringify(St));
+  await send('Page.navigate', { url: ORIGIN + '/' + PUB + '/' }); await sleep(1800);
+  ok(await js(`(function(){var d=document.querySelector('details.pubs');return !!d && !d.open && /Published \\(3\\)/.test(d.querySelector('summary').textContent)})()`), 'Published: one fold, closed by default, with the count');
+  ok(await js(`(function(){var m=[].map.call(document.querySelectorAll('details.pubs details.pubm>summary'),function(s){return s.textContent});return m.join('|')==='December 2026 (1)|November 2026 (2)'})()`), 'Published: a fold per month, newest month first, each with its count');
+  await click(`document.querySelector('details.pubs>summary')`); await sleep(300);
+  ok(await js(`document.querySelector('details.pubs').open && !document.querySelector('details.pubm').open`), 'Published opens; the months stay closed until tapped');
+  ok(await js(`(function(){var t=[].filter.call(document.querySelectorAll('.thumb.nlth'),function(x){return x.offsetParent});return t.length>0 && t.every(function(x){return x.scrollWidth<=x.clientWidth+1})})()`), 'the newsletter tile: the word stays inside the box (390px)');
+}
 ok(errors.length === 0, 'no page errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
 ws.close(); chrome.kill(); php.kill(); lisrv.close();
 setTimeout(() => { try { rmSync(prof, { recursive: true, force: true }); rmSync(T, { recursive: true, force: true }); } catch {} }, 500);
