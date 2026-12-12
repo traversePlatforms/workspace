@@ -36,6 +36,8 @@ person('cammie', 'Cammie', 'apps');
 person('brandon', 'Brandon Long', 'seller');
 person('scott', 'Scott Wilson', 'seller');
 person('claude', 'Claude Check', 'admin');
+person('bria', 'Bria', 'seller');   /* 11 Dec: the page, never a PDF */
+person('claire', 'Claire', 'seller');
 person('oldtyler', 'Tyler', 'apps', now - 61 * day, false);   /* past the desk's 60 days for staff */
 P.fakeTyler = hex(24); ses[sha(P.fakeTyler)] = { name: 'Tyler', role: 'admin', at: now };   /* a session whose role is not the account's */
 const DESK = path.join(R, 'peak-desk-data');
@@ -58,9 +60,9 @@ const deals = {
 };
 const ct = (cid, did, company, state, at, extra = {}) => ({ cid, did, v: 1, company, state, at, exp: at + 30 * day, to: 'secret-signer@example.com', fields: { signer_name: 'Pat Signer', signer_title: 'Owner', email: 'secret-signer@example.com' }, views: [], ...extra });
 const cts = {
-  c1: ct('c1', 'dLIVE', 'Live Co', 'signed', now - 8 * day, { signed: { typed: 'Lee Live', at: now - 8 * day, fields: { legal_name: 'Live Co LLC', signer_title: 'CEO' } }, counter: { name: 'Tyler Somogye', at: now - 7 * day }, csWho: { name: 'Tyler Somogye', email: 'secret-tyler@example.com' }, token: 'TOKEN-SHOULD-NOT-SHOW', pdf: 'contract-c1.pdf' }),
+  c1: ct('c00000000a1', 'dLIVE', 'Live Co', 'signed', now - 8 * day, { signed: { typed: 'Lee Live', at: now - 8 * day, fields: { legal_name: 'Live Co LLC', signer_title: 'CEO' } }, counter: { name: 'Tyler Somogye', at: now - 7 * day }, csWho: { name: 'Tyler Somogye', email: 'secret-tyler@example.com' }, token: 'TOKEN-SHOULD-NOT-SHOW', pdf: 'contract-c1.pdf' }),
   c1a: ct('c1a', 'dAUTO', 'Auto Co', 'signed', now - 8 * day, { signed: { typed: 'Ana Auto', at: now - 8 * day, fields: { legal_name: 'Auto Co', signer_title: 'Owner' } }, counter: { name: 'Tyler Somogye', at: now - 7 * day } }),
-  c2: ct('c2', 'dCS', 'Countersign Co', 'countersign', now - 6 * day, { signed: { typed: 'Cass Sign', at: now - 4 * day, fields: { legal_name: 'Countersign Co', signer_title: 'Owner' } }, csWho: { name: 'Tyler Somogye', email: 'secret-tyler@example.com' } }),
+  c2: ct('c2', 'dCS', 'Countersign Co', 'countersign', now - 6 * day, { signed: { typed: 'Cass Sign', at: now - 4 * day, fields: { legal_name: 'Countersign Co', signer_title: 'Owner' } }, csWho: { name: 'Tyler Somogye', email: 'tylersomogye@peakpickleball.us' } }),
   c3old: ct('c3old', 'dOUT', 'Out Co', 'void', now - 5 * day, { void: { why: 'sent again' } }),
   c3: ct('c3', 'dOUT', 'Out Co', 'sent', now - 3 * day, { views: [{ at: now - 2 * day }, { at: now - day, ours: 'Matthew Sharpe' }] }),
   c4: ct('c4', 'dEXP', 'Expired Co', 'sent', now - 45 * day),
@@ -68,6 +70,7 @@ const cts = {
 };
 mk(path.join(DESK, 'deals/deals.json'), JSON.stringify({ deals }));
 mk(path.join(DESK, 'deals/contracts.json'), JSON.stringify({ tpl: [], set: {}, c: cts }));
+mk(path.join(DESK, 'deals/contract-c1.pdf'), '%PDF-1.4 stand-in');   /* Live Co's signed PDF on file (11 Dec: View PDF) */
 const md5dir = d => fs.readdirSync(d, { recursive: true }).filter(f => fs.statSync(path.join(d, f)).isFile()).sort().map(f => f + ':' + crypto.createHash('md5').update(fs.readFileSync(path.join(d, f))).digest('hex')).join('\n');
 const before = md5dir(DESK) + md5dir(path.join(R, 'assistant-private'));
 
@@ -86,7 +89,22 @@ try {
   const T = await get('peakdesk=' + P.tyler);
   ok(T.s === 200 && T.b.includes('Countersign Co') && T.b.includes('Hi Tyler'), 'Tyler (his own Peak app sign-in): in');
   const noData = r => !/Countersign Co|Live Co|Out Co|Zenith/.test(r.b);
-  for (const k of ['cammie', 'brandon', 'scott', 'claude']) { const r = await get('peakdesk=' + P[k]); ok(r.s === 403 && noData(r) && r.b.includes('Sign in to the Peak app first'), `${k}: 403, no data`); }
+  for (const k of ['cammie', 'claude', 'claire']) { const r = await get('peakdesk=' + P[k]); ok(r.s === 403 && noData(r) && r.b.includes('Sign in to the Peak app first'), `${k}: 403, no data`); }
+  /* 11 Dec (Matthew: "Give brandon Contracts at a glance. Give bria contracts at a glance. Give scott contracts at a glance"): they get in */
+  const BR = await get('peakdesk=' + P.brandon), SC = await get('peakdesk=' + P.scott), BRIA = await get('peakdesk=' + P.bria);
+  ok(BR.s === 200 && BR.b.includes('Hi Brandon') && BR.b.includes('Countersign Co'), 'Brandon Long (his own Peak app sign-in): in');
+  ok(SC.s === 200 && SC.b.includes('Hi Scott') && SC.b.includes('Countersign Co'), 'Scott Wilson (his own Peak app sign-in): in');
+  ok(BRIA.s === 200 && BRIA.b.includes('Hi Bria') && BRIA.b.includes('Countersign Co') && BRIA.b.includes('Live Co'), 'Bria (her own Peak app sign-in): in, every contract and where it stands');
+  /* the PDFs: Matthew, Tyler, Brandon and Scott; never Bria (no link, no sign button, no To sign) */
+  const pdfL = (r) => /data-act="pdf" href="\/peak-desk-28d38d\/api\/desk\.php\?action=ccpdf&amp;cid=c00000000a1"/.test(r.b);
+  ok(pdfL(M) && pdfL(T) && pdfL(BR) && pdfL(SC), 'View PDF on the signed one (Live Co) for Matthew, Tyler, Brandon and Scott, a link to the desk’s ccpdf by contract id');
+  ok(!/ccpdf|View PDF|data-act="pdf"/.test(BRIA.b) && !/data-act="sign" data-cid/.test(BRIA.b) && !BRIA.b.includes('<h2>To sign'), 'Bria: no PDF link, no sign button, no To sign');
+  ok(!/action=ccpdf[^"]*cid=c[0-9a-f]{10}"[^>]*>View PDF/.test(M.b.replace(/<article[\s\S]*?Live Co[\s\S]*?<\/article>/, '')), 'View PDF only on a signed agreement with a PDF on file');
+  /* To sign: Tyler's own (the countersigner by email), Matthew sees all with whose; the button only for the countersigner while the switch is On */
+  const sec0 = (r, name) => { const i = r.b.indexOf('<h2>' + name); const j = r.b.indexOf('<h2>', i + 4); return i < 0 ? '' : r.b.slice(i, j < 0 ? undefined : j); };
+  ok(sec0(T, 'To sign').includes('Countersign Co') && sec0(T, 'To sign').includes('Waiting on your signature') && !/data-act="sign" data-cid/.test(T.b) && sec0(T, 'To sign').includes('countersign email'), 'Tyler’s To sign: Countersign Co waits on him; switch Off: no Open & sign, sign from the email');
+  ok(sec0(M, 'To sign').includes('Countersign Co') && sec0(M, 'To sign').includes('Waiting on Tyler Somogye’s signature') && !/data-act="sign" data-cid/.test(M.b), 'Matthew’s To sign: every one waiting, with whose signature; no button on one that is not his');
+  ok(sec0(BR, 'To sign').includes('Nothing waiting on your signature') && sec0(SC, 'To sign').includes('Nothing waiting on your signature'), 'Brandon and Scott: nothing of Tyler’s to sign');
   for (const k of ['oldtyler', 'fakeTyler']) { const r = await get('peakdesk=' + P[k]); ok((r.s === 401 || r.s === 403) && noData(r), `${k} (stale or forged role): refused, no data`); }
   const N = await get('');
   ok(N.s === 401 && noData(N) && N.b.includes('Sign in to the Peak app first') && N.b.includes('/peak-desk-28d38d/home/'), 'nobody signed in: 401, the sign-in page with a link, no data');
@@ -100,7 +118,7 @@ try {
   const X = await get('peakdesk=' + P.matthew, { url: `http://127.0.0.1:${PORT}/${APP}/extra.php` });
   ok(X.s === 404 && X.b.trim() === '', 'extra.php opened on its own: 404, empty');
   const src = fs.readFileSync(path.join(REPO, 'matthew/peak-pickleball-sponsorship/peak-numbers/index.php'), 'utf8');
-  ok(!/file_put_contents|fwrite|fopen|unlink|rename\(|setcookie|mail\(|curl_|<form|method="post"|fetch\(/i.test(src), 'the page has no write, cookie, mail, network or form code');
+  ok(!/file_put_contents|fwrite|fopen|unlink|rename\(|setcookie|mail\(|curl_|<form|method="post"/i.test(src) && src.split('fetch(').length === 2 && src.includes("fetch('<?= PN_DESK ?>api/desk.php?action=ccopen'"), 'the page has no write, cookie, mail or form code; its one fetch is the desk’s ccopen (Open & sign)');
   ok(md5dir(DESK) + md5dir(path.join(R, 'assistant-private')) === before, 'every desk file unchanged after all the visits');
 
   /* what it shows */
@@ -124,6 +142,10 @@ try {
   ok(needs.indexOf('Expired Co') < needs.indexOf('Countersign Co') && needs.indexOf('Countersign Co') < needs.indexOf('Draft Co'), 'Needs Peak: oldest first');
   ok(b.includes('$9,000</b><span>Signed value') && b.includes('$2,500</b><span>Money in') && /<b>5<\/b><span>Open contracts, \$16,500 out to sign/.test(b), 'totals: signed value, money in, open, out to sign');
   ok(/class="tot hot"><b>4<\/b><span>Waiting on Peak/.test(b), 'waiting on Peak: 4');
+  /* switch On (contracts-team.json): Tyler gets Open & sign on his; Matthew still none on Tyler's; Bria still nothing */
+  mk(path.join(DESK, 'contracts-team.json'), JSON.stringify({ on: true, by: 'Matthew Sharpe', at: now }));
+  { const T2 = await get('peakdesk=' + P.tyler), M2 = await get('peakdesk=' + P.matthew), B2 = await get('peakdesk=' + P.bria);
+    ok(/data-act="sign" data-cid="c2"/.test(T2.b) && !/data-act="sign" data-cid/.test(M2.b) && !/data-act="sign" data-cid|ccpdf/.test(B2.b), 'switch On: Open & sign for Tyler on his own; none for Matthew on Tyler’s; Bria still no button and no PDF'); }
   ok(M.h.get('cache-control')?.includes('no-store') && /noindex/.test(M.h.get('x-robots-tag') || ''), 'not cached, not indexed');
   if (process.env.PN_KEEP) {   /* for the screenshots: the page as Tyler and the sign-in page, saved as plain files on the test server */
     mk(path.join(R, 'public_html/shot-tyler.html'), T.b); mk(path.join(R, 'public_html/shot-signin.html'), N.b);

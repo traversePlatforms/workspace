@@ -33,12 +33,25 @@ const CC_ACTIONS = ['cclist', 'ccopen', 'ccpdf', 'ccteam'];
    as), never with X-View-As, never Claude Check. */
 const CC_TEAM_FILE = 'contracts-team.json';
 const CC_WHO = ['Tyler', 'Matthew Sharpe', ...PEAK_LEADS];
+/* 11 Dec 2026 (Matthew: "Give brandon Contracts at a glance. Give bria contracts at a glance. Give scott contracts at a glance ... I think
+   contract and contracts at a glance should be combined. Dont give bria access to the pdfs though only brandon scott me and tyler should be
+   able to see them"): ONE Contracts tile and page. The page is Peak contracts at a glance (/peak-numbers-7a33b1/, peak-numbers/index.php)
+   with this file's To sign on top: every contract and where it stands, and the ones waiting on the viewer's own signature. The desk's own
+   contracts/ page now only sends people there (the countersign email and the signing page's "Back to Contracts" still link to it).
+   - CC_PAGE: who gets the tile and the page: Matthew, Tyler, Brandon Long, Scott Wilson and Bria, whatever the team switch says (his go today).
+   - The signed PDFs (ccpdf): CC_WHO only (Matthew, Tyler, Brandon Long, Scott Wilson), also whatever the switch says; Bria gets 403 here and
+     no View PDF on the page. Claude Check never.
+   - Signing in the app (cclist, ccopen) is unchanged: CC_WHO, and for everyone but Matthew only while the team switch is On. */
+const CC_PAGE = [...CC_WHO, 'Bria'];
+const CC_PAGE_URL = '/peak-numbers-7a33b1/';
 /* the countersigner's email per desk login, where the login's name is not the signer's full name (Tyler's account is "Tyler") */
 const CC_EMAIL = ['tyler' => 'tylersomogye@peakpickleball.us', 'matthew sharpe' => 'matthewsharpe@peakpickleball.us', 'brandon long' => CT_SIGNER_EMAIL];
 
 function ccTeamConf(): array { $j = jread(CC_TEAM_FILE, null); return is_array($j) ? $j : []; }
 function ccTeamOn(): bool { return (ccTeamConf()['on'] ?? false) === true; }
 function ccMay(string $me): bool { $m = strtolower(trim($me)); return $m !== '' && in_array($m, array_map(fn($n) => strtolower((string) $n), CC_WHO), true) && (ccOwner($me) || ccTeamOn()); }
+function ccPage(string $me): bool { $m = strtolower(trim($me)); return $m !== '' && in_array($m, array_map(fn($n) => strtolower((string) $n), CC_PAGE), true); }
+function ccPdfMay(string $me): bool { $m = strtolower(trim($me)); return $m !== '' && $me !== 'Claude Check' && in_array($m, array_map(fn($n) => strtolower((string) $n), CC_WHO), true); }
 function ccOwner(string $me): bool { return function_exists('inIsOwner') && inIsOwner($me); }
 /** is this person the one the contract waits on? (its countersigner, by name or by the email their login stands for) */
 function ccIsMe(array $c, string $me): bool {
@@ -113,8 +126,9 @@ function ccPdf(string $cid): void {
 function ccAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (defined('DESK_VIA')) fail('Contracts in the Peak app are the person’s own, from the page, never through J.A.R.V.I.S.', 403);
     if ($action === 'ccteam') return ccTeamAction($isPost, $body, $ME);
+    /* 11 Dec: the signed PDFs for Matthew, Tyler, Brandon and Scott Wilson, switch or not; never Bria (she sees where each one stands only) */
+    if ($action === 'ccpdf') { if (!ccPdfMay($ME)) fail('The signed agreements are for Matthew, Tyler, Brandon and Scott Wilson.', 403); ccPdf((string) ($_GET['cid'] ?? '')); }
     if (!ccMay($ME)) fail('Contracts are for Tyler, Matthew, Brandon and Scott Wilson.', 403);
-    if ($action === 'ccpdf') ccPdf((string) ($_GET['cid'] ?? ''));
     if ($action === 'cclist') { $L = ccList($ME); if (defined('DESK_VIEWER')) foreach ($L['toSign'] as &$x) $x['mine'] = false; unset($x);
         return ['ok' => true, 'me' => $ME, 'owner' => ccOwner($ME), 'viewing' => defined('DESK_VIEWER')] + $L; }
     if (!$isPost) fail('POST required', 405);

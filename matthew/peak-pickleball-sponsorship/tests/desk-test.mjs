@@ -33,7 +33,7 @@ for (const f of ['seed.json', 'expo-seed.json', 'peak-records.json', 'accounts.j
 const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(WEB, 'api'), { recursive: true });
 copyFileSync(join(ROOT, PAGE), join(WEB, 'index.html')); for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'peak-logo.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f));
 /* the Peak app (2026-12-05): the home screen and the QR maker beside the desk, as the deploy puts them */
-cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/contracts'), join(WEB, 'contracts'), { recursive: true }); cpSync(join(ROOT, 'app/design'), join(WEB, 'design'), { recursive: true });   /* 10 Dec .6: the Design studio demo */   /* 10 Dec: Contracts */ cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
+cpSync(join(ROOT, 'app/home'), join(WEB, 'home'), { recursive: true }); cpSync(join(ROOT, 'app/qr'), join(WEB, 'qr'), { recursive: true }); cpSync(join(ROOT, 'app/numbers'), join(WEB, 'numbers'), { recursive: true }); cpSync(join(ROOT, 'app/contracts'), join(WEB, 'contracts'), { recursive: true }); cpSync(join(ROOT, 'app/tours'), join(WEB, 'tours'), { recursive: true });   /* 11 Dec: Tours on the home */ cpSync(join(ROOT, 'app/design'), join(WEB, 'design'), { recursive: true });   /* 10 Dec .6: the Design studio demo */   /* 10 Dec: Contracts */ cpSync(join(ROOT, 'app/fonts'), join(WEB, 'fonts'), { recursive: true });
 /* J.A.R.V.I.S. (2026-11-21): the chat's code beside the api and its page script, as the deploy puts them (one source: shared/jv-chat/) */
 copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB, 'api', 'jv-lib.php')); copyFileSync(PAGE.startsWith('dist') ? join(ROOT, 'dist', 'jv-chat.js') : join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-chat.js'), join(WEB, 'jv-chat.js'));
 /* Local advertisers private (2026-12-04): OFF by default on the live desk; the run opens them to the team so the earlier checks see today's
@@ -2707,9 +2707,10 @@ try {
         const cs9 = X9.notes.find((m) => /Countersign/.test(m.subject));
         ok(cs9 && cs9.to === 'tylersomogye@peakpickleball.us' && /\?cs=c[0-9a-f]{10}&token=[0-9a-f]{32}\n\nThe link works until /.test(cs9.body) && !/Peak app/.test(cs9.body), 'switch Off: the countersign email goes to Tyler without the "sign in the Peak app" line');
         { const sg0 = Object.values(JSON.parse(readFileSync(CF, 'utf8')).c).find((c) => c.state === 'signed' && c.pdf);
-          const offT = []; for (const [n, f] of [['Tyler', ty], ['Scott Wilson', sw], ['Brandon Long', bl]]) { const L = await f('cclist'), O = await f('ccopen', { cid: X9.cid }), M = await f('me'), P = sg0 ? (await fetch(API + '?action=ccpdf&cid=' + sg0.cid, { headers: { Cookie: f.cookie() } })).status : 403;
-            offT.push(L._status === 403 && O._status === 403 && P === 403 && !M.tiles.some((t) => t.k === 'contracts') && !M.summary.tosign ? '' : n); }
-          ok(offT.every((x) => x === ''), 'switch Off: Tyler, Scott Wilson and Brandon Long get no Contracts tile, no "Contracts for you to sign" line, and 403 from cclist, ccopen and ccpdf' + (offT.join('') ? ' (not: ' + offT.filter(Boolean).join(', ') + ')' : ''));
+          const offT = []; for (const [n, f] of [['Tyler', ty], ['Scott Wilson', sw], ['Brandon Long', bl]]) { const L = await f('cclist'), O = await f('ccopen', { cid: X9.cid }), M = await f('me'), P = sg0 ? (await fetch(API + '?action=ccpdf&cid=' + sg0.cid, { headers: { Cookie: f.cookie() } })).status : 200;
+            offT.push(L._status === 403 && O._status === 403 && P === 200 && M.tiles.some((t) => t.k === 'contracts' && t.href === '/peak-numbers-7a33b1/' && !t.n) && !M.tiles.some((t) => t.k === 'pnum') && !M.summary.tosign ? '' : n); }
+          /* 11 Dec (Matthew: "contract and contracts at a glance should be combined ... only brandon scott me and tyler should be able to see [the pdfs]"): the one Contracts tile and the PDFs, switch or not; signing in the app still waits on the switch */
+          ok(offT.every((x) => x === ''), 'switch Off: Tyler, Scott Wilson and Brandon Long have the one Contracts tile (to /peak-numbers-7a33b1/, no count) and the signed PDFs; no "Contracts for you to sign" line, and 403 from cclist and ccopen' + (offT.join('') ? ' (not: ' + offT.filter(Boolean).join(', ') + ')' : ''));
           const ML0 = await mc('cclist'), MT0 = (await mc('me')).tiles.find((t) => t.k === 'contracts');
           ok(ML0.ok && ML0.owner && ML0.toSign.some((x) => x.cid === X9.cid) && MT0 && MT0.n.all >= 1, 'switch Off: Matthew keeps the tile and the whole page');
           const g0 = await mc('ccteam'); ok(g0.ok && g0.on === false && !existsSync(CTF), 'the switch reads Off with no file');
@@ -2732,8 +2733,10 @@ try {
         ok(ML.ok && ML.owner && JSON.stringify(ML.toSign.map((x) => x.cid).sort()) === JSON.stringify(W.all) && ML.toSign.every((x) => !x.mine && x.who === 'Tyler Somogye') && MT && MT.n.all === W.all.length && MT.n.mine === 0 && MT.n.who['Tyler Somogye'] === W.all.length && !(await mc('me')).summary.tosign,
           'Matthew sees every one waiting, each labelled with whose signature (Tyler’s), and has none of his own to sign');
         { const MK = (await mc('me')).tiles.map((t) => t.k), SK = (await sw('me')).tiles.map((t) => t.k), sh = (await mc('me')).tiles.filter((t) => ['inbox', 'proposals', 'expo', 'hiring'].includes(t.k)).map((t) => t.href).join(' ');
-          ok(['desk', 'contracts', 'inbox', 'expo', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'design', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/inbox ../#expo/today ../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
-            `Matthew’s home has a tile for everything (${MK.join(', ')}); the desk shortcuts are his only`);
+          ok(['desk', 'contracts', 'tours', 'hiring', 'qr', 'numbers', 'site', 'docs', 'reviews', 'design', 'emails', 'posts'].every((k) => MK.includes(k)) && sh === '../#sponsor/more/hiring' && !['inbox', 'proposals', 'expo', 'hiring'].some((k) => SK.includes(k)),
+            `Matthew’s home has a tile for everything (${MK.join(', ')}); the desk shortcut (Hiring) is his only`);
+          /* 11 Dec (Matthew: "I dont need the inbox tab on the peak homepage, same with expo leads i will just open the peak desk up"; "contract and contracts at a glance should be combined") */
+          ok(!['inbox', 'expo', 'pnum'].some((k) => MK.includes(k)) && MK.filter((k) => k === 'contracts').length === 1 && (await mc('me')).tiles.find((t) => t.k === 'contracts').href === '/peak-numbers-7a33b1/', 'Matthew’s home: no Inbox and no Expo leads tile, and one Contracts tile (no separate Contracts at a glance) opening /peak-numbers-7a33b1/');
           ok(!MK.includes('proposals') && !SK.includes('proposals'), '11 Dec: no Proposals tile on any home (Contracts took its place); Make a proposal stays in the desk');
           /* 10 Dec .8 (Matthew: "cai also i think got her hiring access removed after all the updates we did so I think she might need that back."): the Hiring tile for everyone Hiring lets in, theirs under Your profile */
           const BT = (await bl('me')).tiles, BH = BT.filter((t) => t.k === 'hiring');
@@ -2742,6 +2745,37 @@ try {
         { const tk = async (f) => (await f('me')).tiles.filter((t) => t.k === 'contracts').map((t) => JSON.stringify(t)).join('');
           const LL = await bl('cclist'), SLx = await sw('cclist'); const strip = (L) => JSON.stringify({ toSign: L.toSign, signed: L.signed, out: L.out });
           ok((await tk(bl)) !== '' && (await tk(bl)) === (await tk(sw)) && LL.ok && strip(LL) === strip(SLx), 'switch On: Brandon Long and Scott Wilson get the same Contracts tile and the same lists'); }
+        /* 11 Dec (Matthew: "Give bria contracts at a glance ... Dont give bria access to the pdfs though"; "Maybe we should make a tour spots just
+           like we have for every other bubble. Give that to scott me bria and brandon"): Bria's Contracts tile, no PDFs, no signing; Tours */
+        { const BRA = addAccount('Bria', 'seller'), bri = client(); await bri('signin', { code: BRA }); globalThis.__TH = { code: BRA };
+          const sgP = Object.values(JSON.parse(readFileSync(CF, 'utf8')).c).find((c) => c.state === 'signed' && c.pdf && existsSync(join(LD, 'deals', c.pdf)));
+          const BM = await bri('me'), bt = BM.tiles.find((t) => t.k === 'contracts');
+          ok(bt && bt.href === '/peak-numbers-7a33b1/' && !bt.n && !BM.tiles.some((t) => t.k === 'pnum'), 'Bria: the one Contracts tile (to the contracts page, no count to sign)');
+          const pB = sgP ? await fetch(API + '?action=ccpdf&cid=' + sgP.cid, { headers: { Cookie: bri.cookie() } }) : null, pBt = pB ? await pB.text() : '';
+          const pT = sgP ? (await fetch(API + '?action=ccpdf&cid=' + sgP.cid, { headers: { Cookie: ty.cookie() } })).status : 0;
+          ok(sgP && pB.status === 403 && !pBt.startsWith('%PDF') && pT === 200, 'Bria asks the desk for a signed PDF directly: 403, no PDF (Tyler: 200)');
+          ok((await bri('cclist'))._status === 403 && (await bri('ccopen', { cid: X9.cid }))._status === 403, 'Bria: no signing (cclist and ccopen 403); who countersigns is unchanged');
+          /* Tours: Matthew, Scott, Bria and Brandon; nobody else */
+          const T1 = await mc('tour', { world: 'sponsor', id: (await freeRec()).id, date: later(0), time: '23:30', who: 'Visitor Today', mail: false });
+          const T2r = await freeRec(), T2 = await mc('tour', { world: 'sponsor', id: T2r.id, date: later(3), time: '09:00', who: 'Visitor Later', mail: false });
+          ok(T1.ok && T2.ok, 'Tours: two tours booked on the desk (today and in 3 days)');
+          const tl = async (f) => (await f('me')).tiles.find((t) => t.k === 'tours');
+          const hasT = []; for (const [n, f] of [['Matthew', mc], ['Scott Wilson', sw], ['Brandon Long', bl], ['Bria', bri]]) { const x = await tl(f), L = await f('thlist'); if (!(x && x.href === '../tours/' && x.n && x.n.today >= 1 && L.ok)) hasT.push(n); }
+          ok(!hasT.length, 'Tours tile (../tours/, with today’s count) and the list for Matthew, Scott Wilson, Brandon Long and Bria' + (hasT.length ? ' (not: ' + hasT.join(', ') + ')' : ''));
+          const noT = []; for (const [n, f] of [['Tyler', ty], ['a seller', b], ['Claude Check', cc], ['another admin', a]]) { if ((await tl(f)) || (await f('thlist'))._status !== 403) noT.push(n); }
+          ok(!noT.length, 'no Tours tile and 403 for Tyler, another seller, Claude Check and another admin' + (noT.length ? ' (not: ' + noT.join(', ') + ')' : ''));
+          const D = await bri('thlist'), u1 = D.up.find((t) => t.who === 'Visitor Today'), u2 = D.up.find((t) => t.who === 'Visitor Later');
+          ok(u1 && u2 && u1.date === D.today && u1.time === '23:30' && u1.company && u1.by === 'Matthew Sharpe' && u1.world === 'sponsor' && D.up.indexOf(u1) < D.up.indexOf(u2) && D.up.every((t, i, L) => !i || [L[i - 1].date, L[i - 1].time].join(' ') <= [t.date, t.time].join(' ')) && D.up.every((t) => t.date >= D.today && t.date <= D.to),
+            'the list: today first, then by date and time, through the next 14 days; date, time, company, the visitor’s name, who booked it');
+          ok(!/@|"email"|"note"|token|calfeed/.test(JSON.stringify(D)), 'no emails, notes, tokens or calendar links in the answer');
+          ok(D.slotsOk === true && Array.isArray(D.slots.sponsor) && Array.isArray(D.slots.expo) && [...D.slots.sponsor, ...D.slots.expo].every((x) => x.date >= D.today && x.date <= D.slotsTo && /^\d\d:\d\d$/.test(x.time)), `the open tour times for the next 7 days, sponsors (${D.slots.sponsor.length}) and expo (${D.slots.expo.length})`);
+          const nT = JSON.stringify((await mc('data')).sponsor.tours.map((t) => [t.tid, t.date, t.time, t.out]));
+          ok((await bri('thlist', { x: 1 }))._status === 405 && (await mc('thlist', { date: later(1) }))._status === 405 && JSON.stringify((await mc('data')).sponsor.tours.map((t) => [t.tid, t.date, t.time, t.out])) === nT, 'read only: a POST is 405 and no tour changes');
+          ok((await mc('tourout', { world: 'sponsor', tid: T2.tid, out: 'toured' })).ok, 'the later tour is marked toured in the desk');
+          const fut = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'thlist'], { env: { ...env, DESK_NOW: String(Math.floor(Date.now() / 1000) + 6 * 86400) }, input: '{}', encoding: 'utf8' }), F = JSON.parse(fut);
+          const p2 = F.past.find((t) => t.who === 'Visitor Later');
+          ok(F.ok && p2 && p2.out === 'toured' && !F.up.some((t) => t.who === 'Visitor Later') && F.past.every((t, i, L) => !i || [L[i - 1].date, L[i - 1].time].join(' ') >= [t.date, t.time].join(' ')), 'six days on: it is under Recent, newest first, marked toured');
+          ok((await mc('tourdel', { world: 'sponsor', tid: T1.tid })).ok && (await mc('tourdel', { world: 'sponsor', tid: T2.tid })).ok && !(await bri('thlist')).up.some((t) => /Visitor (Today|Later)/.test(t.who)), 'a cancelled tour leaves the list (the two test tours cancelled again)'); }
         const SL = await sw('cclist'), BL = await b('cclist'), CL = await cc('cclist'), AL = await a('cclist');
         ok(SL.ok && SL.toSign.length === 0 && JSON.stringify(SL.signed.map((x) => x.cid).sort()) === JSON.stringify(W.signed) && SL.out.length === ML.out.length && (await sw('me')).tiles.some((t) => t.k === 'contracts'), 'Scott Wilson: Signed and Out for signature, read only (nothing of Tyler’s to sign)');
         ok(BL._status === 403 && CL._status === 403 && AL._status === 403 && !(await b('me')).tiles.some((t) => t.k === 'contracts') && !(await cc('me')).tiles.some((t) => t.k === 'contracts'), 'everyone else: 403 and no tile (a seller, Claude Check, another admin)');
@@ -4603,7 +4637,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-11.2' && old !== pg, 'the build stamp is 2026-12-11.2 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-11.3' && old !== pg, 'the build stamp is 2026-12-11.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -7385,15 +7419,23 @@ try {
     await waitFor(`location.pathname==='/home/'&&!!document.querySelector('[data-app="contracts"]')`, 'Tyler’s home with Contracts');
     ok(await jsUntil(`(()=>{const t=document.querySelector('.tile');return t.getAttribute('data-app')==='contracts'&&/^\\d+ to sign$/.test(t.querySelector('[data-line]').textContent)&&t.querySelector('[data-line]').classList.contains('hot')&&!!document.querySelector('#sum [data-s="tosign"]')&&/Contracts for you to sign/.test(document.querySelector('#sum [data-s="tosign"]').textContent)})()`), 'Tyler’s home: the Contracts tile first ("N to sign") and the line in the summary card');
     await sleep(400); await shot('peak-contracts-tile-phone.png');
-    await js(`document.querySelector('[data-app="contracts"]').click()`); await waitFor(`location.pathname==='/contracts/'&&!!document.querySelector('h2')`, 'the Contracts page');
-    ok(await jsUntil(`(()=>{const h=[...document.querySelectorAll('h2')].map(x=>x.firstChild.textContent);return h.join(',')==='To sign,Signed,Out for signature'&&!!document.querySelector('.card.mine[data-cid="${KC.cid}"] [data-act="open"]')&&!!document.querySelector('.row [data-act="pdf"]')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()`), 'the page: To sign (Open & sign on his), Signed (View PDF), Out for signature; fits a phone');
-    await shot('peak-contracts-page-phone.png');
-    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await send('Page.reload'); await waitFor(`!!document.querySelector('h2')`, 'the page on a computer'); await sleep(400);
-    await shot('peak-contracts-page.png');
-    /* Open & sign from the page: the countersign page for that contract (not signed here) */
-    await js(`document.querySelector('.card.mine[data-cid="${KC.cid}"] [data-act="open"]').click()`); await waitFor(`/[?&]cs=${KC.cid}&/.test(location.href)&&!!document.getElementById('pad')`, 'the countersign page');
-    ok(await js(`/via=app/.test(location.search)&&/Countersign/.test(document.title)`), 'Open & sign: the countersign page for that contract opens');
-    await send('Page.navigate', { url: ORIGIN + '/contracts/' }); await waitFor(`!!document.querySelector('h2')`, 'back on Contracts');
+    /* 11 Dec (Matthew: "contract and contracts at a glance should be combined"): the tile opens the one Contracts page, /peak-numbers-7a33b1/
+       (tests/peak-numbers-test.mjs checks that page: To sign with Open & sign, View PDF, Bria's view); the old contracts/ address sends people there */
+    ok(await js(`document.querySelector('[data-app="contracts"]').getAttribute('href')==='/peak-numbers-7a33b1/'&&!document.querySelector('[data-app="pnum"]')`), 'Tyler’s Contracts tile opens the one Contracts page (/peak-numbers-7a33b1/), no separate Contracts at a glance tile');
+    await send('Page.navigate', { url: ORIGIN + '/contracts/' }); await waitFor(`location.pathname==='/peak-numbers-7a33b1/'`, 'contracts/ sends on to the one Contracts page');
+    ok(await js(`location.pathname==='/peak-numbers-7a33b1/'`), 'the old contracts/ address (the countersign email, Back to Contracts) lands on the one Contracts page');
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'home again');
+    await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
+    /* 11 Dec: Bria's home: Contracts and Tours; the Tours page, read only */
+    const TH = globalThis.__TH; if (!TH) throw new Error('the Tours checks did not run');
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'signed out, home');
+    await js(`(()=>{const i=document.querySelector('.signin input');i.value='${TH.code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
+    await waitFor(`location.pathname==='/home/'&&!!document.querySelector('[data-app="tours"]')`, 'Bria’s home with Tours');
+    ok(await js(`document.querySelector('[data-app="tours"]').getAttribute('href')==='../tours/'&&document.querySelector('[data-app="contracts"]').getAttribute('href')==='/peak-numbers-7a33b1/'&&document.querySelector('[data-app="tours"] .nm').textContent==='Tours'`), 'Bria’s home: a Contracts tile and a Tours tile');
+    await sleep(300); await shot('peak-tours-tile-phone.png');
+    await js(`document.querySelector('[data-app="tours"]').click()`); await waitFor(`location.pathname==='/tours/'&&!!document.querySelector('h2')`, 'the Tours page');
+    ok(await jsUntil(`(()=>{const h=[...document.querySelectorAll('h2')].map(x=>x.firstChild.textContent);return h.join(',')==='Coming up,Open tour times,Recent'&&!document.querySelector('form,input,textarea,select')&&[...document.querySelectorAll('main button')].length===0&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()`), 'the Tours page: Coming up, Open tour times, Recent; nothing to type or press (read only), fits a phone');
+    await shot('peak-tours-page-phone.png');
     await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
   } catch (e) { failN++; console.log('  FAIL Contracts on the screen threw: ' + e.stack); }
   /* ---- 11 Dec on the screen: the Design studio's new-or-replace choice, Save as new, "Save this one first?", Versions beside the name ---- */

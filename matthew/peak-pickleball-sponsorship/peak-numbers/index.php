@@ -11,6 +11,18 @@
    signed in: 401. Both get a plain "Sign in to the Peak app first" page and no data.
    Never on the page: card or bank details, emails, tokens, signature files, IPs, codes. Test contracts (a company or legal name with the word
    "test" or "sample") and removed proposals are left out, as the desk's Contracts page leaves them out.
+   11 Dec, later (Matthew: "Give brandon Contracts at a glance. Give bria contracts at a glance. Give scott contracts at a glance ... I think
+   contract and contracts at a glance should be combined. Dont give bria access to the pdfs though only brandon scott me and tyler should be
+   able to see them"): this is now THE Contracts page, the one tile on the Peak home (desk-qr.php homeTiles, desk-cosign.php CC_PAGE); the
+   desk's own contracts/ page only sends people here.
+   - Who: Matthew, Tyler, Brandon Long, Scott Wilson and Bria (PN_WHO, each by their own Peak app sign-in; Matthew also by J.A.R.V.I.S.).
+   - To sign, on top: the agreements the sponsor signed that wait on Peak's countersigner, the viewer's own (Matthew: all of them, with
+     whose). Open & sign is the desk's own (api/desk.php ccopen: the countersign link for the countersigner's own session only); the button
+     shows only for the countersigner, and for everyone but Matthew only while the desk's Contracts switch (contracts-team.json) is On, as
+     signing in the app was before. Who countersigns does not change here.
+   - View PDF on each signed agreement: Matthew, Tyler, Brandon and Scott only (PN_PDF), a link to the desk's ccpdf, which checks the
+     sign-in itself and refuses Bria (403). Bria sees where everything stands, never a PDF link, never a sign button.
+   The page still writes nothing; its one script asks the desk for a signing link when the countersigner taps Open & sign.
    Tests: matthew/peak-pickleball-sponsorship/tests/peak-numbers-test.mjs. Upload: peak-numbers/deploy.sh. */
 declare(strict_types=1);
 date_default_timezone_set('America/Denver');
@@ -18,13 +30,17 @@ date_default_timezone_set('America/Denver');
 const PN_APP = 'peak-numbers-7a33b1';
 const PN_DESK = '/peak-desk-28d38d/';
 const PN_STEPS = ['Drafted', 'Sent', 'They signed', 'Peak signed', 'Paid'];
+const PN_WHO = ['Tyler', 'Brandon Long', 'Scott Wilson', 'Bria'];   /* 11 Dec: besides Matthew, by their own Peak app sign-in */
+const PN_PDF = ['Matthew Sharpe', 'Tyler', 'Brandon Long', 'Scott Wilson'];   /* 11 Dec: the signed PDFs; never Bria */
+/* the countersigner's email per sign-in, where the sign-in's name is not the signer's full name (desk-cosign.php CC_EMAIL) */
+const PN_CS_EMAIL = ['tyler' => 'tylersomogye@peakpickleball.us', 'matthew sharpe' => 'matthewsharpe@peakpickleball.us', 'brandon long' => 'brandonlong@peakpickleball.us'];
 
 header('X-Robots-Tag: noindex, nofollow');
 header('Cache-Control: no-store, private');
 header('X-Content-Type-Options: nosniff');
 header('Referrer-Policy: same-origin');
 header('X-Frame-Options: SAMEORIGIN');   /* 11 Dec: J.A.R.V.I.S. opens it in its own frame on this site; other sites still can't */
-header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");
+header("Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'");   /* 11 Dec: connect-src for Open & sign (the desk's ccopen) */
 
 $TEST = in_array(PHP_SAPI, ['cli', 'cli-server'], true);
 $ownF = ($TEST ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 2) . '/owner-signin/owner.php';
@@ -36,11 +52,12 @@ if ($method !== 'GET' && $method !== 'HEAD') { http_response_code(405); header('
 
 function h($s): string { return htmlspecialchars((string) $s, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 
-/** who is looking: Matthew, Tyler, or null with the status to answer (401 nobody signed in, 403 someone else) */
+/** who is looking: Matthew, one of PN_WHO, or null with the status to answer (401 nobody signed in, 403 someone else) */
 function pnWho(): array {
     if (ownAnchor(PN_APP) !== null) return ['Matthew Sharpe', 200];
-    $s = ownStaffPeak();
+    $s = ownStaffPeak();   /* the session's role must match the account's (owner.php), so a forged role gets nothing */
     if ($s !== null && $s['name'] === 'Tyler' && $s['role'] === 'apps') return ['Tyler', 200];
+    if ($s !== null && $s['name'] !== 'Tyler' && in_array($s['name'], PN_WHO, true) && $s['role'] !== 'apps') return [$s['name'], 200];
     $t = (string) ($_COOKIE['peakdesk'] ?? '');
     $someone = $s !== null || (preg_match('/^[0-9a-f]{48}$/', $t) && isset(ownJson(ownPeakDir() . '/sessions.json')[hash('sha256', $t)]));
     return [null, $someone ? 403 : 401];
@@ -117,6 +134,14 @@ h2 .n.hot{background:var(--warn);border-color:var(--warn);color:#1b1b1b}
 .gate{max-width:460px;margin:12vh auto 0;padding:0 18px;text-align:center}
 .gate .card{padding:26px 22px}
 .gate h1{font-size:22px}
+.card.mine{border:1.5px solid var(--cyan)}
+.acts{margin:10px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.pbtn{font:600 14.5px var(--sans);min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+.pbtn:hover:not([disabled]){border-color:var(--cyan)}
+.pbtn.go{background:var(--navy);border-color:var(--navy);color:#fff}
+:root:not([data-theme="light"]) .pbtn.go{background:#23C5E2;border-color:#23C5E2;color:#0b1d33}
+.pbtn[disabled]{opacity:.5;cursor:default}
+.msg{font-size:14px}.msg.bad{color:var(--bad)}
 .btn{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 18px;border-radius:12px;background:var(--navy);color:#fff;text-decoration:none;font:600 15px var(--sans);margin-top:14px}
 :root:not([data-theme="light"]) .btn{background:#23C5E2;color:#0b1d33}
 </style>
@@ -130,7 +155,7 @@ if ($ME === null) {
     ?><header class="top"><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span></header>
 <main class="gate"><div class="card">
 <h1>Sign in to the Peak app first</h1>
-<p class="soft"><?= $code === 403 ? 'This page is for Matthew and Tyler. The Peak app in this browser is signed in as someone else.' : 'This page opens for Matthew and Tyler once the Peak app is signed in on this phone or computer.' ?></p>
+<p class="soft"><?= $code === 403 ? 'This page is for Matthew, Tyler, Brandon, Scott and Bria. The Peak app in this browser is signed in as someone else.' : 'This page opens for Matthew, Tyler, Brandon, Scott and Bria once the Peak app is signed in on this phone or computer.' ?></p>
 <a class="btn" href="<?= PN_DESK ?>home/">Open the Peak app</a>
 </div></main>
 </body></html>
@@ -239,8 +264,30 @@ foreach ($deals as $D) {
         'stage' => $st, 'label' => $label, 'kind' => $kind, 'waiting' => $waiting, 'last' => $last, 'lastWhat' => $lastWhat, 'next' => $next,
         'steps' => $steps, 'peak' => $peak, 'paid' => $paid, 'money' => $depLine, 'live' => $kind === 'live', 'signedBoth' => $peakSigned, 'ach' => $achWait,
         'out' => in_array($st, ['sent', 'countersign', 'expired'], true), 'src' => '',
+        /* 11 Dec: the signed PDF (a link to the desk's ccpdf by contract id, never the file name) and who signed for Peak */
+        'cid' => $c ? (string) ($c['cid'] ?? '') : '', 'pdf' => $c && $st === 'signed' && !empty($c['pdf']) && is_file($DD . '/' . basename((string) $c['pdf'])),
+        'counter' => $c && $st === 'signed' && !empty($c['counter']['name']) ? (string) $c['counter']['name'] . ($kAt ? ', ' . pnDay($kAt) : '') . (!empty($c['counter']['auto']) ? ' (automatic)' : '') : '',
     ];
 }
+/* ---- To sign (11 Dec): the agreements the sponsor signed that wait on Peak's countersigner; the viewer's own, or for Matthew all of them ---- */
+function pnIsMe(array $c, string $me): bool {   /* desk-cosign.php ccIsMe: the countersigner by name, or by the email the sign-in stands for */
+    $w = is_array($c['csWho'] ?? null) ? $c['csWho'] : []; $n = trim((string) ($w['name'] ?? '')); $e = strtolower(trim((string) ($w['email'] ?? '')));
+    if ($n !== '' && strcasecmp($n, trim($me)) === 0) return true;
+    $mine = PN_CS_EMAIL[strtolower(trim($me))] ?? ''; return $mine !== '' && $e !== '' && $e === $mine;
+}
+$isM = $ME === 'Matthew Sharpe';
+$teamOn = (pnJ(ownPeakDir() . '/contracts-team.json')['on'] ?? false) === true;   /* the desk's Contracts switch: signing in the app for the team */
+$toSign = [];
+foreach ($cts as $x) {
+    if (!is_array($x) || ($x['state'] ?? '') !== 'countersign') continue;
+    $D = $deals[(string) ($x['did'] ?? '')] ?? null; if (!is_array($D) || !empty($D['off'])) continue;
+    if (pnTest((string) ($x['company'] ?? ''), (string) ($x['signed']['fields']['legal_name'] ?? ''), (string) ($x['fields']['legal_name'] ?? ''))) continue;
+    $mine = pnIsMe($x, $ME); if (!$mine && !$isM) continue;
+    $toSign[] = ['cid' => (string) ($x['cid'] ?? ''), 'company' => (string) ($x['company'] ?? ''), 'signer' => (string) ($x['signed']['typed'] ?? ''), 'title' => (string) ($x['signed']['fields']['signer_title'] ?? ''),
+        'at' => (int) ($x['signed']['at'] ?? 0), 'who' => trim((string) ($x['csWho']['name'] ?? '')) ?: 'Peak', 'mine' => $mine, 'canSign' => $mine && ($isM || $teamOn)];
+}
+usort($toSign, fn($a, $b) => $a['at'] <=> $b['at']);
+$mayPdf = in_array($ME, PN_PDF, true);
 /* the contracts the desk does not track (extra.php) */
 $extraF = ($TEST ? (string) getenv('PN_EXTRA') : '') ?: __DIR__ . '/extra.php';
 $extra = is_file($extraF) ? (static function (string $f) { return require $f; })($extraF) : [];
@@ -270,7 +317,7 @@ $moneyIn = array_sum(array_column($rows, 'paid'));
 $open = count($needs) + count($them);
 $outVal = array_sum(array_map(fn($r) => $r['out'] && !$r['signedBoth'] ? $r['cents'] : 0, $rows));
 
-function pnCard(array $r): void {
+function pnCard(array $r, bool $mayPdf = false): void {
     $cls = $r['kind'] === 'peak' ? 'peak' : ($r['kind'] === 'live' ? 'live' : 'them'); ?>
 <article class="card<?= $r['peak'] ? ' peak' : '' ?>">
   <div class="hd"><div class="co"><?= h($r['company']) ?><?php if ($r['legal'] !== ''): ?><small><?= h($r['legal']) ?></small><?php endif; ?></div><span class="pills"><span class="stage <?= $cls ?>"><?= h($r['label']) ?></span><?php if (!empty($r['ach'])): ?><span class="stage ach">Waiting on ACH autopay</span><?php endif; ?></span></div>
@@ -282,13 +329,14 @@ function pnCard(array $r): void {
     <div><b>Waiting on</b><?= h($r['waiting'] !== '' ? $r['waiting'] : '–') ?><?= $r['money'] !== '' ? '<br><span class="soft">Money: ' . h($r['money']) . '</span>' : '' ?></div>
   </div>
   <p class="next"><b>Next:</b> <?= h($r['next']) ?></p>
+  <?php if (!empty($r['counter'])): ?><p class="src">Signed for Peak by <?= h($r['counter']) ?></p><?php endif; ?>
+  <?php if ($mayPdf && !empty($r['pdf']) && preg_match('/^c[0-9a-f]{10}$/', (string) $r['cid'])): ?><p class="acts"><a class="pbtn" data-act="pdf" href="<?= h(PN_DESK . 'api/desk.php?action=ccpdf&cid=' . $r['cid']) ?>" target="_blank" rel="noopener">View PDF</a></p><?php endif; ?>
   <?php if ($r['src'] !== ''): ?><p class="src">From: <?= h($r['src']) ?> (kept by hand; the desk does not track this one)</p><?php endif; ?>
 </article>
 <?php }
 
 http_response_code(200);
 pnHead('Peak contracts');
-$isM = $ME === 'Matthew Sharpe';
 ?><header class="top"><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span><span class="sp"></span><button type="button" id="look">Light</button><a href="<?= $isM ? PN_DESK . '#sponsor/proposals' : PN_DESK . 'home/' ?>"><?= $isM ? 'Open the desk' : 'Peak app' ?></a></header>
 <main>
 <h1>Every contract and where it stands</h1>
@@ -299,14 +347,31 @@ $isM = $ME === 'Matthew Sharpe';
   <div class="tot"><b><?= h((string) $open) ?></b><span>Open contracts<?= $outVal ? ', ' . h(pnUsd($outVal)) . ' out to sign' : '' ?></span></div>
   <div class="tot<?= $needs ? ' hot' : '' ?>"><b><?= h((string) count($needs)) ?></b><span>Waiting on Peak</span></div>
 </section>
+<?php if (in_array($ME, PN_PDF, true)): /* the four who countersign (Bria never signs, so no To sign for her) */ ?>
+<h2>To sign <span class="n<?= array_filter($toSign, fn($x) => $x['mine']) ? ' hot' : '' ?>"><?= count($toSign) ?></span></h2>
+<?php if (!$toSign) echo '<p class="empty">' . ($isM ? 'Nothing waiting on Peak’s signature.' : 'Nothing waiting on your signature.') . '</p>';
+foreach ($toSign as $x): ?>
+<article class="card sign<?= $x['mine'] ? ' mine' : '' ?>" data-cid="<?= h($x['cid']) ?>">
+  <div class="hd"><div class="co"><?= h($x['company']) ?></div><span class="pills"><span class="stage peak"><?= h($x['mine'] ? 'Waiting on your signature' : 'Waiting on ' . $x['who'] . '’s signature') ?></span></span></div>
+  <p class="what">Signed by <?= h($x['signer'] . ($x['title'] !== '' ? ', ' . $x['title'] : '')) ?><?= $x['at'] ? ' on ' . h(pnDay($x['at'])) : '' ?></p>
+  <?php if ($x['canSign']): ?><p class="acts"><button type="button" class="pbtn go" data-act="sign" data-cid="<?= h($x['cid']) ?>">Open &amp; sign</button><span class="msg" role="status"></span></p>
+  <?php elseif ($x['mine']): ?><p class="src">Sign it from the countersign email for now.</p><?php endif; ?>
+</article>
+<?php endforeach; endif; ?>
 <h2>Needs Peak <span class="n<?= $needs ? ' hot' : '' ?>"><?= count($needs) ?></span></h2>
-<?php if ($needs) foreach ($needs as $r) pnCard($r); else echo '<p class="empty">Nothing waiting on Peak.</p>'; ?>
+<?php if ($needs) foreach ($needs as $r) pnCard($r, $mayPdf); else echo '<p class="empty">Nothing waiting on Peak.</p>'; ?>
 <h2>Waiting on the other side <span class="n"><?= count($them) ?></span></h2>
-<?php if ($them) foreach ($them as $r) pnCard($r); else echo '<p class="empty">Nothing out with anyone.</p>'; ?>
+<?php if ($them) foreach ($them as $r) pnCard($r, $mayPdf); else echo '<p class="empty">Nothing out with anyone.</p>'; ?>
 <h2>Live <span class="n"><?= count($live) ?></span></h2>
-<?php if ($live) foreach ($live as $r) pnCard($r); else echo '<p class="empty">No live contracts yet.</p>'; ?>
+<?php if ($live) foreach ($live as $r) pnCard($r, $mayPdf); else echo '<p class="empty">No live contracts yet.</p>'; ?>
 <p class="foot">Money in counts payments recorded in the desk and autopay that went through. Signed value is each signed agreement’s full term. Test and removed proposals are left out. Nothing on this page can change anything.</p>
 </main>
+<script>/* 11 Dec: Open & sign asks the desk (ccopen) for this one contract's countersign link; the desk gives it to the countersigner's own sign-in only */
+(function(){document.querySelectorAll('[data-act="sign"]').forEach(function(b){var m=b.nextElementSibling;b.addEventListener('click',function(){b.disabled=true;b.textContent='Opening…';m.textContent='';m.className='msg';
+var bad=function(t){b.disabled=false;b.textContent='Open & sign';m.className='msg bad';m.textContent=t};
+fetch('<?= PN_DESK ?>api/desk.php?action=ccopen',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Desk':'1'},body:JSON.stringify({cid:b.getAttribute('data-cid')})})
+.then(function(r){if(r.status===401){bad('Sign in to the Peak app on this device first.');return null}return r.json()}).then(function(j){if(!j)return;if(j.ok&&j.url){location.assign(j.url);return}bad(j.error||'It did not open. Try again.')})
+.catch(function(){bad('No connection. Try again.')})})})})();</script>
 <script>(function(){var b=document.getElementById('look');function L(){return document.documentElement.getAttribute('data-theme')==='light'}function p(){b.textContent=L()?'Dark':'Light'}b.addEventListener('click',function(){try{localStorage.setItem('peakdesk.theme',L()?'dark':'light')}catch(e){}window.__lookApply();p()});p()})();</script>
 </body>
 </html>

@@ -195,7 +195,14 @@ function homeTiles(string $me, string $role): array {
     $t = $role === APPS_ROLE ? [] : [['k' => 'desk', 'expo' => $role === 'expo']];
     /* 10 Dec 2026 (Matthew: "It show on the screen tell him x amount of contracts that he needs to sign"): Contracts (desk-cosign.php), for
        Tyler, Matthew, Brandon and Scott only; n = how many wait on this person's signature (mine) and, for Matthew, all of them and whose */
-    if (function_exists('ccMay') && ccMay($me)) { $x = ['k' => 'contracts']; try { $x['n'] = ccCount($me) + ['owner' => ccOwner($me)]; } catch (Throwable $e) { error_log('peak home contracts tile: ' . $e->getMessage()); } $t[] = $x; }
+    /* 11 Dec 2026 (Matthew: "I think contract and contracts at a glance should be combined"): ONE Contracts tile for Matthew, Tyler, Brandon,
+       Scott and Bria (desk-cosign.php CC_PAGE), opening the combined page (CC_PAGE_URL: every contract and where it stands, with To sign on
+       top). The count still only for the people who sign in the app (ccMay: the team switch as before) */
+    if (function_exists('ccPage') && ccPage($me) && ($role !== APPS_ROLE || $me === 'Tyler')) { $x = ['k' => 'contracts', 'href' => CC_PAGE_URL];
+        if (ccMay($me)) try { $x['n'] = ccCount($me) + ['owner' => ccOwner($me)]; } catch (Throwable $e) { error_log('peak home contracts tile: ' . $e->getMessage()); } $t[] = $x; }
+    /* 11 Dec 2026 (Matthew: "Maybe we should make a tour spots just like we have for every other bubble. Give that to scott me bria and
+       brandon"): Tours, read only (desk-tours-home.php), for Matthew, Scott, Bria and Brandon; its count is today's and this week's tours */
+    if (function_exists('thMay') && thMay($me, $role)) { $x = ['k' => 'tours', 'href' => '../tours/']; try { $h = homeTours(); if ($h) $x['n'] = ['today' => $h['today'], 'week' => $h['week']]; } catch (Throwable $e) { error_log('peak home tours tile: ' . $e->getMessage()); } $t[] = $x; }
     if (qrOk($me, $role)) $t[] = ['k' => 'qr'];
     if (function_exists('numbersOk') && numbersOk($me, $role)) $t[] = ['k' => 'numbers'];   /* Peak numbers: admins, plus anyone given the app */
     /* Member emails & texts and Posts: admins, and the people given the app. While Off it is a Coming soon tile with no link (an admin's still
@@ -209,7 +216,8 @@ function homeTiles(string $me, string $role): array {
     if (strcasecmp($me, 'Matthew Sharpe') === 0) $t[] = ['k' => 'site', 'href' => '/peak-site-mock-3384b5/'];
     /* 10 Dec 2026 (Matthew: "Id like to have everything I build out on the homepage"): the desk's own sections as tiles of their own, Matthew
        only (everyone else reaches them inside Sponsors & Expo as before): the Inbox, Proposals, Expo leads and Hiring, each a link into the desk */
-    if (strcasecmp($me, 'Matthew Sharpe') === 0 && $role !== APPS_ROLE) foreach ([['inbox', '../#sponsor/inbox'], ['expo', '../#expo/today'], ['hiring', '../#sponsor/more/hiring']] as $x)   /* 11 Dec (Matthew: "Now that contract page is live go ahead and remove the proposal page from the homepages that have it"): no Proposals tile; Make a proposal and a card's Proposals stay in the desk */ $t[] = ['k' => $x[0], 'href' => $x[1]];
+    /* 11 Dec (Matthew: "I dont need the inbox tab on the peak homepage, same with expo leads i will just open the peak desk up"): Hiring only */
+    if (strcasecmp($me, 'Matthew Sharpe') === 0 && $role !== APPS_ROLE) foreach ([['hiring', '../#sponsor/more/hiring']] as $x)   /* 11 Dec (Matthew: "Now that contract page is live go ahead and remove the proposal page from the homepages that have it"): no Proposals tile; Make a proposal and a card's Proposals stay in the desk */ $t[] = ['k' => $x[0], 'href' => $x[1]];
     /* 10 Dec .8 (Matthew: "cai also i think got her hiring access removed after all the updates we did so I think she might need that back."):
        the Hiring tile for everyone Hiring lets in (hrMay: the Hiring people, sellers and admins), not just Matthew; theirs opens Hiring under
        Your profile (More is Matthew's alone) */
@@ -220,7 +228,7 @@ function homeTiles(string $me, string $role): array {
     /* 11 Dec 2026 (Matthew: "a different page kinda like a peak numbers page. That has the contracts and where they are at in the process for
        both tyler and I to look at"): Peak contracts at a glance, its own read-only page /peak-numbers-7a33b1/ (it checks the sign-in itself:
        Matthew and Tyler only). A plain link on their two homes, nobody else's; the Contracts switch (contracts-team.json) is not involved */
-    if ((strcasecmp($me, 'Matthew Sharpe') === 0 && $role !== APPS_ROLE) || ($me === 'Tyler' && $role === APPS_ROLE)) $t[] = ['k' => 'pnum', 'href' => '/peak-numbers-7a33b1/'];
+    /* 11 Dec, later: no tile of its own any more; it is the Contracts tile (above) */
     /* 10 Dec 2026 .6 (Matthew, on Cammie's design builder: "Build me a demo first and let me look at it visually"): the Design studio DEMO,
        Matthew's own sign-in only (desk-design.php dsMay); hidden from Cammie and everyone else until he decides */
     if (function_exists('dsMay') && dsMay($me) && ($role !== APPS_ROLE || dsTeamMember($me))) $t[] = ['k' => 'design', 'href' => '../design/'] + (dsOwner($me) ? [] : ['team' => true]);   /* 10 Dec .7: Cammie (apps) only while Matthew's switch is on */
