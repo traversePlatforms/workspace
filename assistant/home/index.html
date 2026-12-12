@@ -45,7 +45,10 @@ window.HOME = { sections: [
   /* 12 Dec 2026 (Matthew: "include that connectivity pdf we made, so i know what all traverse is connected to. Make it a separate page and
      bubble."): connections/ shows assistant/connections/connections.html and its PDF, his one sign-in only */
   { title: 'Reference', kind: 'tiles', items: [
-    { k: 'connections', name: 'Connections', line: 'Everything Traverse and Claude are connected to', href: 'connections/', ic: 'link' }
+    { k: 'connections', name: 'Connections', line: 'Everything Traverse and Claude are connected to', href: 'connections/', ic: 'link' },
+    /* 12 Dec 2026 (Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the homes' how-to
+       (assistant/home/howto/), kept in home-private/ and served by api/howto.php to his one sign-in only */
+    { k: 'howto', name: 'How to use', line: 'A guide to these home pages (PDF)', href: 'api/howto.php', ic: 'docs', ext: true }
   ] },
   { title: 'Personal', kind: 'tiles', items: [
     { k: 'docs', name: 'Personal documents', line: 'Your own papers, yours only', href: '/docs-6c1f4e/?c=personal', ic: 'docs' }
