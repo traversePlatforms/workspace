@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>End of day: Friday, 11 December 2026</title>
+<!-- Matthew's daily changes report for 2026-12-11. Made by shared/tools/eod (README.md there). Fonts: Outfit + DM Sans from traverse/app/tools/eod-assets (Open Font License). -->
+<style>
+@font-face{font-family:Outfit;font-weight:800;src:url('../traverse/app/tools/eod-assets/Outfit-ExtraBold.ttf')}
+@font-face{font-family:Outfit;font-weight:600;src:url('../traverse/app/tools/eod-assets/Outfit-SemiBold.ttf')}
+@font-face{font-family:'DM Sans';font-weight:400;src:url('../traverse/app/tools/eod-assets/DMSans-Regular.ttf')}
+@font-face{font-family:'DM Sans';font-weight:600;src:url('../traverse/app/tools/eod-assets/DMSans-SemiBold.ttf')}
+@font-face{font-family:'DM Sans';font-weight:700;src:url('../traverse/app/tools/eod-assets/DMSans-Bold.ttf')}
+:root{--navy:#13294b;--navyd:#0d1d36;--ink:#16202e;--soft:#56627a;--line:#e3e7ee;--bg:#f4f6f9;--card:#fff;--orange:#d6400c;--good:#2f7a3a;--goodbg:#e4f2e3;--warn:#a85d00;--warnbg:#fff2dc}
+@page{size:Letter;margin:0.45in}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'DM Sans',system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+.head{background:var(--navy);color:#fff;border-radius:16px;padding:26px 28px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.head h1{font:800 30px/1.1 Outfit,sans-serif;margin:0}
+.head .d{color:#c9d5e6;margin-top:6px;font-size:15px}
+.head .tag{font:600 13px Outfit,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffb38f}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0 8px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi b{display:block;font:800 40px/1 Outfit,sans-serif;color:var(--navy)}
+.kpi span{display:block;font-weight:600;margin-top:6px}
+.kpi small{color:var(--soft);font-size:13px}
+.kpi.warn b{color:var(--orange)}
+h2{font:600 20px Outfit,sans-serif;margin:26px 0 10px;color:var(--navy);display:flex;align-items:center;gap:10px}
+h2 .n{font:700 12px 'DM Sans',sans-serif;background:var(--navy);color:#fff;border-radius:999px;padding:2px 9px}
+h3{font:600 14px 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sec{break-inside:avoid;page-break-inside:avoid}
+.row{break-inside:avoid}h2{break-after:avoid}
+.row{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:11px 18px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .k{font-weight:700;color:var(--ink)}
+.row .k i{display:block;font-style:normal;font-weight:400;color:var(--soft);font-size:12px}
+.row .v{color:#2a3446}
+.row .v em{font-style:normal;color:var(--soft)}
+.pill{display:inline-block;font:700 11px 'DM Sans',sans-serif;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 8px;margin-right:6px;vertical-align:1px}
+.live{background:var(--goodbg);color:var(--good)}
+.off{background:#eef0f4;color:var(--soft)}
+.posted{background:#e6ecfb;color:#2b4fa8}
+.run{background:var(--warnbg);color:var(--warn)}
+.wait .row .k{color:var(--orange)}
+.mrow{display:grid;grid-template-columns:1fr 120px 120px 110px;gap:12px;padding:10px 18px;border-top:1px solid var(--line);align-items:baseline}
+.mrow:first-child{border-top:0}
+.mrow.th{background:#f8f9fb;font:700 11.5px 'DM Sans',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);padding-top:7px;padding-bottom:7px}
+.mrow .m{font-weight:700}
+.mrow .m i{display:block;font-style:normal;font-weight:400;color:var(--soft);font-size:12px;line-height:1.35}
+.mrow .n{text-align:right;font-variant-numeric:tabular-nums}
+.mrow .n.this{font-weight:700;color:var(--navy)}
+.mrow .na{grid-column:2 / 5;color:var(--soft);font-style:italic;text-align:right}
+.mrow .txt{grid-column:2 / 5;text-align:right;color:#2a3446}
+.mrow.c5{grid-template-columns:1fr 92px 92px 100px 100px}
+.mrow.c5 .na,.mrow.c5 .txt{grid-column:2 / 6}
+.mrow .n.ly{color:var(--soft)}
+.mrow .m i.norm{color:var(--navy);font-weight:600;margin-top:1px}
+.chg{white-space:nowrap;display:inline-block;font:700 12.5px 'DM Sans',sans-serif;border-radius:999px;padding:1px 9px;background:#eef0f4;color:var(--soft)}
+.chg.up{background:var(--goodbg);color:var(--good)}
+.chg.down{background:var(--warnbg);color:var(--warn)}
+.dash{color:#9aa3b2}
+.nstrip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.nc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.nc .co{font:700 12px 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.nc .st{display:flex;gap:18px;margin-top:6px;color:var(--soft);font-size:12.5px;line-height:1.25}
+.nc .st span{display:flex;flex-direction:column}
+.nc .st b{font:800 26px/1.05 Outfit,sans-serif;color:var(--navy)}
+.nc small{display:block;color:var(--soft);font-size:11.5px;margin-top:4px}
+.row .v b{font-weight:700;color:var(--ink)}
+.tmrw .row.dl .k{color:var(--warn)}
+.foot{color:var(--soft);font-size:12.5px;margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
+@media print{body{font-size:12px;line-height:1.36}.page{padding:0 4px 8px}.head{padding:14px 22px}.head h1{font-size:26px}.kpis{margin:12px 0 4px;gap:10px}.kpi{padding:8px 14px}.kpi b{font-size:28px}.kpi small{font-size:11.5px}h2{font-size:16px;margin:10px 0 5px}h3{margin:8px 0 4px}.row{padding:4px 14px;grid-template-columns:140px 1fr}.mrow{padding:4px 14px}.mrow .m i{font-size:10.5px}.foot{margin-top:6px;padding-top:6px;font-size:11px}.nc{padding:6px 12px}.nc .st b{font-size:20px}.sec{break-inside:auto;page-break-inside:auto}}
+@media (max-width:620px){.row{grid-template-columns:1fr;gap:2px}.head{flex-direction:column;align-items:flex-start}.mrow{grid-template-columns:1fr 70px 70px 70px}.mrow.c5{grid-template-columns:1fr 60px 60px 70px 60px}.nstrip{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="head">
+  <div><div class="tag">End of day · changes</div><h1>Friday, 11 December 2026</h1><div class="d">Zenith &amp; Sky's v8 went out through the desk, one sign-in across the Peak apps, and the hot list moved to your mailbox</div></div>
+  <div class="d">Traverse · Peak · J.A.R.V.I.S.</div>
+</div>
+<div class="kpis">
+  <div class="kpi"><b>20</b><span>Changes today</span><small>across 3 companies and the workspace</small></div>
+  <div class="kpi"><b>3</b><span>Areas touched</span><small>Traverse · Peak Pickleball · J.A.R.V.I.S. and workspace</small></div>
+  <div class="kpi"><b>2</b><span>Running tonight</span><small>Hot list · Zenith &amp; Sky</small></div>
+  <div class="kpi warn"><b>3</b><span>Waiting on you</span><small>Listed at the bottom</small></div>
+</div>
+
+<div class="sec"><h2>The day's numbers <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">counts only; the weekly report has the rest</small></h2>
+<div class="nstrip"><div class="nc"><div class="co">Sixfold 365</div><div class="st"><span><b>1</b> leads</span><span><b>0</b> quotes sent</span><span><b>0</b> jobs booked</span></div><small>Sixfold 365 app</small></div><div class="nc"><div class="co">Peak Pickleball</div><div class="st"><span><b>0</b> emails sent</span><span><b>0</b> replies</span><span><b>3</b> tours booked</span></div><small>outreach sender and desk logs</small></div><div class="nc"><div class="co">Traverse</div><div class="st"><span><b>0</b> site visitors</span><span><b>0</b> demos booked</span></div><small>cookie-free site counting</small></div></div></div>
+
+<div class="sec">
+<h2>Traverse <span class="n">4</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">the field app, editions, website</small></h2>
+<div class="card">
+  <div class="row"><div class="k">Solar exit for Revlution</div><div class="v"><span class="pill off">Built, off</span>5,000 solar homes scored (new owner since solar, install age, roof, hail) for the phone lookup; Solar Exit call list built for Revlution's callers. Lists stay out of git; delivery Monday.</div></div>
+  <div class="row"><div class="k">National Solar Resolutions</div><div class="v"><span class="pill off">Built, off</span>Deep dive and a key-points one-pager for James (public facts only); TR-67 steps for Monday.</div></div>
+  <div class="row"><div class="k">Home page</div><div class="v"><span class="pill live">Live</span>Websites show as card bubbles with each site's mark.</div></div>
+  <div class="row"><div class="k">Hiring desk</div><div class="v"><span class="pill live">Live</span>Cai's round 6: On hold takes a time and a note; Day 2 text off and blank; per-step Text on/off in Admin.</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Peak Pickleball <span class="n">15</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">sponsor desk, Outbox and email, data work</small></h2>
+<div class="card">
+  <div class="row"><div class="k">Zenith &amp; Sky v8</div><div class="v"><span class="pill live">Live</span>Built from v7 with only your changes, then sent through the desk on your go (contract signing link; no deposit, no welcome). Tyler countersigns, then the $2,400 ACH goes out.</div></div>
+  <div class="row"><div class="k">Zenith monthly ACH</div><div class="v"><span class="pill live">Live</span>Nine $1,000 payments on the 7th, months 4 to 12, counted from the Operational Start Date set on the deal.</div></div>
+  <div class="row"><div class="k">One sign-in</div><div class="v"><span class="pill live">Live</span>Staff signed in to their home app open the other apps they already have, at their level, with no second code.</div></div>
+  <div class="row"><div class="k">Home button</div><div class="v"><span class="pill live">Live</span>A Home button sits top left on every page a home tile opens.</div></div>
+  <div class="row"><div class="k">Contracts and Tours</div><div class="v"><span class="pill live">Live</span>One Contracts page (contracts at a glance, To sign, Waiting on ACH flag) and a read-only Tours tile.</div></div>
+  <div class="row"><div class="k">Signing page</div><div class="v"><span class="pill live">Live</span>Type it for me or Draw it; a typed signature must match the name.</div></div>
+  <div class="row"><div class="k">Hot list</div><div class="v"><span class="pill run">Starting</span>Goes from your own mailbox with your signature, every ranked card, rank order, 7-day schedule. 34 ready.</div></div>
+  <div class="row"><div class="k">Design studio</div><div class="v"><span class="pill live">Live</span>Phase 2 (brand guide and Peak's own posts with every chat) and phase 3 (edit on the canvas); iPhone HEIC photos read; sizes fold.</div></div>
+  <div class="row"><div class="k">Posts interview</div><div class="v"><span class="pill off">Built, off</span>Brand guide interview for Cammie built and switched off; video-or-graphics question added.</div></div>
+  <div class="row"><div class="k">Sponsorship Terms</div><div class="v"><span class="pill off">Built, off</span>11 Dec draft from Scott's changes and your decisions (insurance kept, first refusal removed); one-page sponsorship agreement draft for Brandon.</div></div>
+  <div class="row"><div class="k">Desk</div><div class="v"><span class="pill live">Live</span>Replies matched by sender domain (the Overdrive miss); repeat advertisers counted and ranked first; research notes fold into one block.</div></div>
+  <div class="row"><div class="k">Review replies</div><div class="v"><span class="pill live">Live</span>Closing line varies so replies don't read as a template.</div></div>
+  <div class="row"><div class="k">Website mock</div><div class="v"><span class="pill off">Built, off</span>Plain Peak wordmark, motion, memberships filter, more colour and a cyan band; slots filled where we had the facts. Still private.</div></div>
+  <div class="row"><div class="k">Sponsor perks</div><div class="v"><span class="pill off">Built, off</span>Perks list by tier with an owner column (PK-47).</div></div>
+  <div class="row"><div class="k">Cammie email</div><div class="v"><span class="pill live">Live</span>Sent: Posts interview, calendar, studio, approvals and reviews.</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>J.A.R.V.I.S. and workspace <span class="n">1</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">cloud computer, backups, automations</small></h2>
+<div class="card">
+  <div class="row"><div class="k">Cloud watcher</div><div class="v"><span class="pill live">Live</span>Fixed the quote that crashed it on app chats (Cammie's Posts request).</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Team activity <span class="n">2</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">J.A.R.V.I.S. in the Sixfold app, post calendar and Peak desk</small></h2>
+<div class="card">
+  <div class="row"><div class="k">Cammie<i>Post calendar</i></div><div class="v"><b>1 request:</b> I need to create an announcement for our Peak Premier League Pre-Season Social can you p… (waiting on Matthew)</div></div>
+  <div class="row"><div class="k">Jen McPherson<i>Sixfold app help desk</i></div><div class="v"><b>1 request:</b> Can we check if aftercare emails are set up to send to jobs that are fall cleanup only? (waiting on Matthew)</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Running tonight <span class="n">2</span></h2>
+<div class="card">
+  <div class="row"><div class="k">Hot list</div><div class="v"><span class="pill run">Running</span>Sends from Saturday 9 am on the 7-day schedule.</div></div>
+  <div class="row"><div class="k">Zenith &amp; Sky</div><div class="v"><span class="pill run">Running</span>Contract sent Friday night, viewed, not signed yet.</div></div>
+</div>
+</div>
+
+<div class="sec tmrw">
+<h2>Tomorrow <span class="n">3</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">Traverse calendar, as the Assistant last read it (Dec 12, 7:47 AM MT)</small></h2>
+<div class="card">
+  <div class="row"><div class="k">9:00 am to 9:30 am<i>Sat 12 Dec</i></div><div class="v">Reminder: Peak reviews: post the next batch of 5-star replies (up to 75). Drafts now end in their own words.</div></div>
+  <div class="row dl"><div class="k">Tue 15 Dec<i>due</i></div><div class="v">Sixfold posts for Jen: the next month, produced mid-month (Matthew 16 Nov: &quot;the middle of each month produce the next months content&quot;;…</div></div>
+  <div class="row dl"><div class="k">Wed 16 Dec<i>due</i></div><div class="v">Surge: 1 dated item (see the laptop)</div></div>
+</div>
+</div>
+
+<div class="sec wait">
+<h2>Waiting on you <span class="n">3</span></h2>
+<div class="card">
+  <div class="row"><div class="k">Zenith prorating</div><div class="v">Section 6 says prorated for a partial month; the ACH charges a flat $1,000. Which one?</div></div>
+  <div class="row"><div class="k">PK-47</div><div class="v">Assign an owner to each sponsor perk.</div></div>
+  <div class="row"><div class="k">Bicycle Experience</div><div class="v">Email bounced (address looks misspelled: bicylexperience).</div></div>
+</div>
+</div>
+
+<div class="foot">Written 12 Dec for Friday 11 Dec (late).</div>
+</div>
+</body>
+</html>
