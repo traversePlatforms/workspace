@@ -118,7 +118,7 @@ try {
     const OD = await call('data');
     t(OD.ok && OD.leads.length === seed.leads.length + 1 && !Object.keys(OD.templates).length && !Object.keys(OD.settings).length && OD.queue.waiting === 0 && !OD.clickStats.length && OD.touchWays.facebook,
       'outreach: it sees every company, and none of the templates, settings, queue or click numbers');
-    t(!('webLeads' in OD) && !('wlStatuses' in OD), 'outreach: no Website leads in its data (Matthew\u2019s own website work)');
+    t(Array.isArray(OD.webLeads) && !!OD.wlStatuses && OD.wlStatuses.talking === 'Talking', 'outreach: sees the Website leads (12 Dec, Matthew: "give claire access to website leads too")');
     const OL = OD.leads.find((l) => l.id === L0.id), OL2 = OD.leads.find((l) => l.id !== L0.id && l.id !== add.id && l.status === 'new' && l.phone);
     let r = await call('touch', { id: OL2.id, way: 'call', out: 'voicemail', note: 'Left the approved voicemail' });
     t(r.ok, 'outreach: logs a call (left voicemail)');
@@ -143,11 +143,10 @@ try {
     const NO = [['status', { id: OL2.id, status: 'talking' }], ['status', { id: OL.id, status: 'new' }], ['status', { id: OL2.id, status: 'customer' }], ['reach', { id: OL2.id, way: 'called', on: true }], ['ndbad', { id: OL2.id, on: true }],
       ['notedel', { id: OL2.id, nk: 'x' }], ['next', { id: OL2.id, date: '2030-01-01', what: 'x' }], ['edit', { id: OL2.id, phone: '7205550199' }], ['lead', { name: 'Outreach Added Co', trade: 'roofing', city: 'Denver' }],
       ['template', { trade: 'roofing', subject: 'x', body: 'x' }], ['settings', { address: 'x' }], ['settings', { cap: 360 }], ['preview', { ids: [OL2.id] }], ['queue', { ids: [OL2.id] }], ['sendtest', { to: 'x@example.com', trade: 'roofing' }],
-      ['queueclear', {}], ['sendafter', {}], ['reseed', {}], ['nothing', {}],
-      ['wlstatus', { nk: 'x', status: 'talking' }], ['wlnote', { nk: 'x', note: 'x' }], ['wladd', { name: 'Outreach Site Co' }], ['wltouch', { nk: 'x', way: 'call', out: 'talked' }], ['wlhide', { nk: 'x', on: true }]];
+      ['queueclear', {}], ['sendafter', {}], ['reseed', {}], ['nothing', {}]];
     let n = 0; const bad = [];
     for (const [a, b] of NO) { const z = await call(a, b); if (z._status === 403) n++; else bad.push(a + ':' + z._status); }
-    t(n === NO.length, `outreach: the server refuses the rest (403 on ${n} of ${NO.length}: other stages, ticks, Nextdoor removal, removing notes, next steps, editing, adding, templates, settings, preview, queue, test send, clearing the queue, Website leads)` + (bad.length ? ' ' + bad.join(' ') : ''));
+    t(n === NO.length, `outreach: the server refuses the rest (403 on ${n} of ${NO.length}: other stages, ticks, Nextdoor removal, removing notes, next steps, editing, adding, templates, settings, preview, queue, test send, clearing the queue)` + (bad.length ? ' ' + bad.join(' ') : ''));
     const rows = readFileSync(join(DATA, 'events.log'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)).filter((x) => x.by === 'Test Outreach');
     t(rows.every((x) => ['touch', 'note', 'warm', 'status', 'unsub'].includes(x.t)) && rows.filter((x) => x.t === 'status').every((x) => x.status === 'no'), 'outreach: and nothing else was written');
     t(!existsSync(join(DATA, 'queue.json')) || JSON.parse(readFileSync(join(DATA, 'queue.json'), 'utf8')).length === 0, 'outreach: the queue is untouched');
@@ -534,9 +533,9 @@ try {
   await js(`document.getElementById('signout').click()`); await until(`!!document.querySelector('.signin input')`);
   await js(`(function(){var i=document.querySelector('.signin input');i.value='${globalThis.__OCODE}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));})()`);
   await until(`!!document.querySelector('[data-blk="fresh"]')`, 20000);
-  t(await js(`!document.querySelector('[data-tab="web"]') && !document.querySelector('.kpi[data-k="web"]')`), 'outreach in the browser: no Website leads');
+  t(await js(`!!document.querySelector('[data-tab="web"]')`), 'outreach in the browser: the Website leads tab is there');
   await js(`document.querySelector('[data-tab="list"]').click()`); await until(`!!document.querySelector('.row')`, 20000);
-  t(await js(`[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()==='home,list' && ![...document.querySelectorAll('.shead button')].some(b=>/Email these|Add a company/.test(b.textContent))`), 'outreach in the browser: Home and Companies only, no Email these or Add a company');
+  t(await js(`[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()==='home,list,web' && ![...document.querySelectorAll('.shead button')].some(b=>/Email these|Add a company/.test(b.textContent))`), 'outreach in the browser: Home and Companies only, no Email these or Add a company');
   await js(`(function(){var q=document.querySelector('.search');q.value=${JSON.stringify(globalThis.__OL2)};q.dispatchEvent(new Event('input'));})()`); await sleep(300);
   await js(`document.querySelector('.row').click()`); await until(`!!document.querySelector('.detail .touchsec')`);
   const oc = await js(`(function(){var d=document.querySelector('.detail');return {st:!!d.querySelector('[data-st]'),edit:/Edit the contact details/.test(d.textContent),mail:/Write the email/.test(d.textContent),warm:!!d.querySelector('[data-act="warm"]'),no:!!d.querySelector('[data-act="no"]'),fb:!!d.querySelector('[data-way="facebook"]'),rm:[...d.querySelectorAll('button')].some(b=>b.textContent==='Remove'),nd:/take it off the Nextdoor list/.test(d.textContent)}})()`);

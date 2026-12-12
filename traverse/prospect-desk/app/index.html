@@ -319,7 +319,7 @@ a.tv-home[hidden]{display:none!important}
   function tabs() {
     var t = $('tabs'); t.textContent = '';
     SECS.forEach(function (x) {
-      if (outreach() && x[0] !== 'list' && x[0] !== 'home') return;   /* Claire's outreach account: Home and Companies, as before (her rights are unchanged) */
+      if (outreach() && x[0] !== 'list' && x[0] !== 'home' && x[0] !== 'web') return;   /* Claire's outreach account: Home, Companies and (12 Dec, Matthew: "give claire access to website leads too") Website leads */
       var b = el('button'); b.type = 'button'; b.setAttribute('data-tab', x[0]); b.appendChild(el('span', null, x[1]));
       var n = tabCount(x[0]); if (n != null) b.appendChild(el('b', 'tn' + (x[0] === 'home' && S.data.leads.some(function (l) { return isMine(l) && isLate(l); }) ? ' hot' : ''), String(n)));
       if (S.tab === x[0]) b.setAttribute('aria-current', 'page');
@@ -329,7 +329,7 @@ a.tv-home[hidden]{display:none!important}
   function go(t) { if (t === 'due') t = 'home'; S.tab = t; S.sel = null; S.wsel = null; try { history.replaceState(null, '', '#' + t); } catch (e) {} tabs(); draw(); window.scrollTo(0, 0); }
   function draw() {
     main.textContent = ''; document.documentElement.classList.remove('lock');
-    if (outreach() && S.tab !== 'list' && S.tab !== 'home') S.tab = 'home';
+    if (outreach() && S.tab !== 'list' && S.tab !== 'home' && S.tab !== 'web') S.tab = 'home';
     if (S.tab === 'due') S.tab = 'home';
     main.setAttribute('data-section', S.tab);
     ({ home: drawHome, leads: drawLeads, list: drawList, web: drawWeb, due: drawDue, email: drawEmail, settings: drawSettings })[S.tab]();
@@ -473,7 +473,7 @@ a.tv-home[hidden]{display:none!important}
       var k = el('div', 'kpis kstrip');
       var KP = [[due.length, 'Follow-ups due', late ? late + ' late · ' + (due.length - late) + ' today' : 'due today', 'red', 'due', 'clock'], [soon.length, 'Coming up', 'the next two weeks', 'amber', 'soon', 'cal'],
         [play.length, 'In play', 'talking, demo, pilot', 'violet', 'play', 'play'], [hot.length, 'Hot', 'in To contact: the Hot tab', 'red', 'hot', 'star'], [tcl.length, 'To contact', 'nobody has worked them', 'orange', 'fresh', 'target'], [wkN, 'This week', 'your calls and messages', 'green', 'week', 'chart']];
-      if (isAdmin()) { var wn = (S.data.webLeads || []).filter(function (x) { return !x.hidden && x.status === 'new'; }).length; KP.push([wn, 'Website leads', 'not contacted yet', 'teal', 'web', 'wrench']); }
+      if (isAdmin() || outreach()) { var wn = (S.data.webLeads || []).filter(function (x) { return !x.hidden && x.status === 'new'; }).length; KP.push([wn, 'Website leads', 'not contacted yet', 'teal', 'web', 'wrench']); }
       KP.forEach(function (x) {
         var b = el('button', 'kpi h-' + x[3]); b.type = 'button'; b.setAttribute('data-k', x[4]); var kl = el('span', 'kl'); kl.appendChild(ic(x[5])); kl.appendChild(document.createTextNode(x[1])); b.appendChild(el('b', null, String(x[0]))); b.appendChild(kl); b.appendChild(el('span', null, x[2]));
         b.addEventListener('click', function () {

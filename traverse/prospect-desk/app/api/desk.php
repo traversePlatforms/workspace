@@ -65,7 +65,7 @@ const TOUCH_OUTS = ['noanswer' => 'No answer', 'voicemail' => 'Left voicemail', 
 const TOUCH_OK = ['call' => ['noanswer', 'voicemail', 'talked', 'wrong'], 'nextdoor' => ['sent', 'replied'], 'facebook' => ['sent', 'replied'], 'email' => ['sent', 'replied']];
 const TOUCH_TICK = ['call' => 'called', 'nextdoor' => 'nextdoor', 'email' => 'emailed'];
 /* what the outreach account may do; everything else answers 403 */
-const OUTREACH_OK = ['data', 'history', 'note', 'touch', 'warm', 'status', 'unsubmark'];
+const OUTREACH_OK = ['data', 'history', 'note', 'touch', 'warm', 'status', 'unsubmark', 'wlstatus', 'wlnote', 'wlnotedel', 'wlnext', 'wledit', 'wladd', 'wlhide', 'wltouch'];   /* 12 Dec: Website leads too (Matthew: "give claire access to website leads too") */
 /* 12 Dec: the rows that are a person's own work on a company (Home and Leads show a person's own); next only when it sets a date by hand */
 const HAND_T = ['status' => 1, 'reach' => 1, 'touch' => 1, 'warm' => 1, 'note' => 1, 'next' => 1, 'lead' => 1];
 /* Website leads (12 Dec): Matthew's own website-service leads, handed over from the Peak desk (see the header) */
@@ -722,8 +722,8 @@ function webFor(array $l): ?array {
 if ($action === 'data') {
     $S = state(); $queued = array_flip(array_column(jread('queue.json', []), 'id'));
     $leads = []; foreach ($S['leads'] as $l) { $l['queued'] = isset($queued[$l['id']]); $l['nomail'] = noMail($l); unset($l['log']); $w = webFor($l); if ($w) $l['web'] = $w; $l['hands'] = array_keys($l['hands']); if (!$l['hands']) unset($l['hands']); if (!$l['last']) unset($l['last']); $leads[] = $l; }
-    $WL = []; if (!$OUTREACH) foreach (webLeads() as $x) { $x['log'] = array_slice(array_reverse($x['log']), 0, 40); $WL[] = $x; }   /* 12 Dec: Website leads, admins only */
-    if ($OUTREACH) out(['ok' => true, 'me' => ['name' => $ME, 'role' => $me['role']], 'statuses' => STATUSES, 'trades' => TRADES, 'leads' => $leads, 'templates' => [], 'settings' => [],
+    $WL = []; foreach (webLeads() as $x) { $x['log'] = array_slice(array_reverse($x['log']), 0, 40); $WL[] = $x; }   /* 12 Dec: Website leads, admins and Claire's outreach account */
+    if ($OUTREACH) out(['ok' => true, 'me' => ['name' => $ME, 'role' => $me['role']], 'statuses' => STATUSES, 'trades' => TRADES, 'webLeads' => $WL, 'wlStatuses' => WL_STATUSES, 'leads' => $leads, 'templates' => [], 'settings' => [],
         'queue' => ['waiting' => 0, 'next' => [], 'sentToday' => 0, 'recent' => [], 'mailbox' => ''], 'capMax' => 0, 'clickStats' => [], 'touchWays' => TOUCH_WAYS, 'touchOuts' => TOUCH_OUTS, 'touchOk' => TOUCH_OK, 'today' => date('Y-m-d')]);
     out(['ok' => true, 'me' => ['name' => $ME, 'role' => $me['role']], 'touchWays' => TOUCH_WAYS, 'touchOuts' => TOUCH_OUTS, 'touchOk' => TOUCH_OK, 'statuses' => STATUSES, 'trades' => TRADES, 'leads' => $leads, 'templates' => $S['templates'], 'settings' => $S['settings'], 'queue' => queueView($S), 'capMax' => CAP_MAX, 'clickStats' => clickStats(), 'today' => date('Y-m-d'), 'webLeads' => $WL, 'wlStatuses' => WL_STATUSES]);
 }
@@ -731,7 +731,7 @@ if ($action === 'history') { $S = state(); $L = needLead($S, (string) ($_GET['id
 if ($ME === 'Claude Check') fail('This account only looks, so nothing is saved.', 403);
 if (!$isPost) fail('POST required', 405);
 if (in_array($action, WL_ACTIONS, true)) {   /* Website leads (12 Dec): Matthew's admin account; the outreach account was refused above */
-    if (($me['role'] ?? '') !== 'admin') fail('Website leads are Matthew\'s.', 403);
+    if (!in_array(($me['role'] ?? ''), ['admin', 'outreach'], true)) fail('Website leads are Matthew\'s and Claire\'s.', 403);
     $WLs = webLeads(); $nk = (string) ($body['nk'] ?? ''); $now = time();
     $need = function () use ($WLs, $nk) { if ($nk === '' || !isset($WLs[$nk])) fail('No such website lead.', 404); return $WLs[$nk]; };
     switch ($action) {
