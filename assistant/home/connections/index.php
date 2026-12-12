@@ -41,7 +41,51 @@ if ($signed) {
             if (strncmp($frag, '<!-- jobs:start -->', 19) === 0 && str_ends_with(rtrim($frag), '<!-- jobs:end -->'))
                 $body = substr($body, 0, $ja) . $frag . substr($body, $jb + strlen('<!-- jobs:end -->'));
         }
+        $body = cxGroup($body);
     }
+}
+/* By company (12 Dec 2026, Matthew: "For the connections portion of my homepage can we group those by company, and if its a system that handles
+   multiple companies call it like universal or something along those lines"). Every row of the list carries data-co (connections.html for the
+   accounts and services; jobs.mjs for the scheduled jobs, with data-bad on a job that failed, is late or flagged a problem). The page shows one
+   foldable group a company: Universal (serves more than one company) first, then Peak, Sixfold, Traverse, Surge, Personal; on the group line
+   how many connections and jobs it holds and how many need a look. Inside, the connections (with the kind they are, e.g. Money) and then the
+   jobs (with Backups / Pulls / Scans and checks / On the laptop). The "How to read this" note, the jobs' live "as of" note and "Scans we still
+   need" stay outside the groups. A row with no data-co goes under Universal. The PDF keeps its own order (by kind). */
+function cxGroup(string $b): string {
+    $G = ['universal' => ['Universal', 'Serves more than one company: the cloud computer, backups, J.A.R.V.I.S., Posts, email'], 'peak' => ['Peak Pickleball', ''],
+        'sixfold' => ['Sixfold', ''], 'traverse' => ['Traverse', ''], 'surge' => ['Surge', ''], 'personal' => ['Personal', 'Yours, not a company’s']];
+    $ja = strpos($b, '<!-- jobs:start -->'); $jb = strpos($b, '<!-- jobs:end -->');
+    $stat = $ja === false ? $b : substr($b, 0, $ja); $jobs = ($ja !== false && $jb !== false && $jb > $ja) ? substr($b, $ja, $jb - $ja) : '';
+    $rows = []; foreach (array_keys($G) as $k) $rows[$k] = ['c' => [], 'j' => [], 'bad' => 0];
+    $co = function (string $tr) use ($G): string { return preg_match('/data-co="([a-z]+)"/', $tr, $m) && isset($G[$m[1]]) ? $m[1] : 'universal'; };
+    /* the accounts and services: <h2>Kind</h2> <table> rows </table> */
+    $intro = ''; if (preg_match('#^(.*?)(?=<h2)#s', $stat, $m)) $intro = $m[1];
+    if (!preg_match_all('#<h2[^>]*>(.*?)</h2>\s*<table[^>]*>(.*?)</table>#s', $stat, $S, PREG_SET_ORDER)) return $b;
+    foreach ($S as $sec) if (preg_match_all('#<tr\b[^>]*>.*?</tr>#s', $sec[2], $R)) foreach ($R[0] as $tr) {
+        $k = $co($tr); $rows[$k]['c'][] = preg_replace('#^(<tr\b[^>]*><td>)(.*?)</td>#s', '$1$2<span class="cx-kind">' . str_replace('$', '\\$', strip_tags($sec[1])) . '</span></td>', $tr, 1);
+    }
+    /* the jobs: <h3>Kind</h3> ... <table class="jobs"> rows </table>; the note above them and "Scans we still need" kept as they are */
+    $jIntro = ''; $gaps = '';
+    if ($jobs !== '') {
+        if (preg_match('#<div class="tv-callout">.*?</div>(?=\s*<h3)#s', $jobs, $m)) $jIntro = $m[0];
+        if (preg_match('#<h2 id="gaps">.*$#s', $jobs, $m)) $gaps = $m[0];
+        if (preg_match_all('#<h3>(.*?)</h3>.*?<table class="jobs">(.*?)</table>#s', $jobs, $J, PREG_SET_ORDER)) foreach ($J as $sec) if (preg_match_all('#<tr\b[^>]*>.*?</tr>#s', $sec[2], $R)) foreach ($R[0] as $tr) {
+            $k = $co($tr); if (strpos($tr, 'data-bad="1"') !== false || strpos($tr, 'jobs-st jobs-bad') !== false) $rows[$k]['bad']++;
+            $rows[$k]['j'][] = preg_replace('#^(<tr\b[^>]*><td>)#s', '$1<span class="cx-kind cx-kind-j">' . str_replace('$', '\\$', strip_tags($sec[1])) . '</span>', $tr, 1);
+        }
+    }
+    $n = fn(int $x, string $one, string $many) => $x . ' ' . ($x === 1 ? $one : $many);
+    $o = $intro . '<h2 id="groups">By company</h2>' . $jIntro . '<p class="cg-tools"><button type="button" class="cgall" data-open="1">Open all</button> · <button type="button" class="cgall" data-open="0">Close all</button></p><div class="cgs">';
+    foreach ($G as $k => [$name, $sub]) {
+        $r = $rows[$k]; if (!$r['c'] && !$r['j']) continue;
+        $cnt = []; if ($r['c']) $cnt[] = $n(count($r['c']), 'connection', 'connections'); if ($r['j']) $cnt[] = $n(count($r['j']), 'job', 'jobs');
+        $o .= '<details class="cg" data-co="' . $k . '"' . ($r['bad'] ? ' data-bad="' . $r['bad'] . '"' : '') . '><summary><span class="cg-dot"></span><b>' . $name . '</b><span class="cg-n">' . implode(' · ', $cnt) . '</span>'
+            . ($r['bad'] ? '<em class="cg-bad">' . $n($r['bad'], 'job needs a look', 'jobs need a look') . '</em>' : '<em class="cg-ok">No problems</em>') . '<i aria-hidden="true">⌄</i></summary>'
+            . ($sub !== '' ? '<p class="cg-sub">' . $sub . '</p>' : '')
+            . ($r['c'] ? '<h3>Connections</h3><table class="cxc">' . implode("\n", $r['c']) . '</table>' : '')
+            . ($r['j'] ? '<h3>Scheduled jobs</h3><table class="jobs">' . implode("\n", $r['j']) . '</table>' : '') . '</details>';
+    }
+    return $o . '</div>' . $gaps;
 }
 $LOOK = '<script>(function(){function a(){try{var t=localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme")}catch(e){}}a();window.__lookApply=a;window.addEventListener("storage",function(e){if(!e.key||e.key==="sixfold.theme")a()})})();</script>';
 ?><!doctype html>
@@ -81,6 +125,27 @@ $LOOK = '<script>(function(){function a(){try{var t=localStorage.getItem("sixfol
 .cx .jobs-st{font-weight:700;color:var(--ink)}
 .cx .jobs-ok{color:#1d7a43}.cx .jobs-bad{color:#c4321f}
 .cx .jobs-t{font-size:14px}
+/* 12 Dec 2026: the groups by company (cxGroup) */
+.cgs{margin:14px 0 6px;display:flex;flex-direction:column;gap:10px}
+.cg{border:1px solid var(--line);border-radius:14px;background:var(--bg);overflow:hidden}
+.cg>summary{list-style:none;cursor:pointer;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:12px 14px;min-height:52px}
+.cg>summary::-webkit-details-marker{display:none}.cg>summary:hover{background:var(--tileH)}
+.cg>summary:focus-visible{outline:3px solid var(--acc);outline-offset:-3px}
+.cg>summary b{font:700 17px/1.2 var(--disp);color:var(--ink)}
+.cg-dot{width:11px;height:11px;border-radius:4px;background:var(--acc);flex:none}
+.cg[data-co=universal] .cg-dot{background:#6b7a90}.cg[data-co=peak] .cg-dot{background:#23C5E2}.cg[data-co=sixfold] .cg-dot{background:#E4703A}.cg[data-co=surge] .cg-dot{background:#4abe4a}.cg[data-co=personal] .cg-dot{background:#9b6bd6}
+.cg-n{color:var(--soft);font-size:14px}
+.cg em{font-style:normal;font-size:13px;font-weight:700;padding:2px 9px;border-radius:999px;margin-left:auto}
+.cg-ok{color:#1d7a43;background:#1d7a4314}.cg-bad{color:#c4321f;background:#c4321f17}
+.cg>summary i{font-style:normal;color:var(--soft);transition:transform .15s}.cg[open]>summary i{transform:rotate(180deg)}
+.cg[open]>summary{border-bottom:1px solid var(--line)}
+.cg>:not(summary){margin-left:14px;margin-right:14px}.cg>table{width:calc(100% - 28px);margin-bottom:10px}
+.cg-sub{margin:10px 14px 0;color:var(--soft);font-size:14px}
+.cx .cg h3{margin:14px 14px 2px;font:700 13px var(--sans);letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
+.cx .cx-kind{display:block;font-weight:400;font-size:12.5px;color:var(--soft)}.cx .cx-kind-j{margin-bottom:1px}
+.cx table.cxc td:first-child{width:30%}
+.cgall{all:unset;cursor:pointer;font-size:14px;font-weight:700;color:var(--acc);padding:6px 2px}
+.cgall:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 @media (max-width:520px){.cx td{display:block;width:auto!important;padding:2px 0!important}.cx td:first-child{padding-top:10px}.cx td + td{border-top:0;padding-bottom:10px}}
 </style>
 </head>
@@ -106,6 +171,12 @@ $LOOK = '<script>(function(){function a(){try{var t=localStorage.getItem("sixfol
   </div>
   <div class="cx"><?= $body ?></div>
   <p class="note">Kept in assistant/connections/ and updated when a connection is added, removed or changes. Job times refresh every 30 minutes.</p>
+  <script>/* the groups by company: Open all / Close all, and which groups are open is remembered on this device (localStorage "home.cx.open") */
+  (function () { var K = 'home.cx.open', D = [].slice.call(document.querySelectorAll('details.cg')), o = {};
+    try { o = JSON.parse(localStorage.getItem(K) || '{}') || {}; } catch (e) {}
+    D.forEach(function (d) { if (o[d.getAttribute('data-co')]) d.open = true; d.addEventListener('toggle', function () { o[d.getAttribute('data-co')] = d.open ? 1 : 0; try { localStorage.setItem(K, JSON.stringify(o)); } catch (e) {} }); });
+    [].forEach.call(document.querySelectorAll('.cgall'), function (b) { b.addEventListener('click', function () { var on = b.getAttribute('data-open') === '1'; D.forEach(function (d) { d.open = on; }); }); });
+  })();</script>
 <?php endif; ?>
 </main>
 <footer class="foot"><img class="mk-l" src="../traverse-mark-color.svg" alt=""><img class="mk-d" src="../traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>

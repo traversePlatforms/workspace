@@ -140,6 +140,18 @@ const JOBS = [
   { g: 'l', id: 'lap-wifi', name: 'Wi-Fi queue', co: 'Traverse',
     what: 'Big uploads and downloads held until the laptop is on a home network, not the phone hotspot.', how: 'When on a home network', where: 'laptop' },
 ];
+/* Which company each job is for (12 Dec 2026, Matthew: "For the connections portion of my homepage can we group those by company, and if its
+   a system that handles multiple companies call it like universal"): the Connections page groups its rows by this (data-co on each row).
+   universal = serves more than one company (the cloud computer, backups, J.A.R.V.I.S. across inboxes, Posts, site counting). A job not listed
+   here goes under Universal. */
+const GRP = {
+  'job-photos': 'sixfold', 'fb-leads': 'sixfold', square: 'sixfold', fuel: 'sixfold', 'post-req': 'sixfold',
+  'peak-nightly': 'peak', 'outbox-roster': 'peak', 'peak-inbox': 'peak', 'peak-lookups': 'peak', 'peak-contract': 'peak', 'peak-drive': 'peak',
+  'peak-ref': 'peak', 'peak-finders': 'peak', 'peak-radio': 'peak', 'peak-weekly': 'peak',
+  bounces: 'traverse', visitors: 'traverse', hiring: 'traverse', 'refresh-weekly': 'traverse', 'refresh-permits': 'traverse', 'refresh-new-homes': 'traverse',
+  'trial-sweep': 'traverse', 'ses-watch': 'traverse', 'lap-srv': 'traverse', 'lap-wifi': 'traverse',
+  'jv-money': 'personal', 'jv-brief': 'personal',
+};
 
 // ---------- reading
 const sh = (cmd, args, input) => { const r = spawnSync(cmd, args, { encoding: 'utf8', input: input ?? '', timeout: 90000 }); return r.status === 0 ? r.stdout : ''; };
@@ -288,7 +300,7 @@ function render(S, asOf, live) {
     for (const { j, o } of rows.filter(r => r.j.g === g)) {
       const lastS = o.last ? fmt(o.last, o.dateOnly) : (o.res === 'laptop' || o.res === 'deploy' ? '' : 'none yet');
       const st = o.res === 'ok' ? 'ok' : ['failed', 'late', 'part', 'off'].includes(o.res) ? 'bad' : 'other';
-      h += `<tr data-job="${j.id}"><td>${esc(j.name)}<span class="jobs-co">${esc(j.co)}</span></td>`
+      h += `<tr data-job="${j.id}" data-co="${GRP[j.id] || 'universal'}"${st === 'bad' || o.res === 'flag' ? ' data-bad="1"' : ''}><td>${esc(j.name)}<span class="jobs-co">${esc(j.co)}</span></td>`
         + `<td>${esc(j.what)}<span class="jobs-how"><b>${esc(j.how)}</b> · ${esc(WHERE[j.where])}</span></td>`
         + `<td><span class="jobs-st jobs-${st}">${esc(RES[o.res])}</span>${lastS ? `<span class="jobs-t">Last: ${esc(lastS)}</span>` : ''}${o.next ? `<span class="jobs-t">Next: ${esc(fmt(o.next))}</span>` : ''}${o.note ? `<span class="jobs-n">${esc(o.note)}</span>` : ''}</td></tr>\n`;
     }

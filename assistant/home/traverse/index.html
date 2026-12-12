@@ -37,6 +37,9 @@ window.HOME = { sections: [
        larger website bubble. lets get rid of the smaller one"): the Site stats and Website tiles are gone; the cards below do both */
     { k: 'docs', name: 'Documents', line: 'Every Traverse PDF and document', href: '/docs-6c1f4e/?c=traverse', ic: 'docs' }
   ] },
+  /* Numbers (12 Dec 2026, Matthew: "can we make a number bubble for all of the business, and include all the number we pull from data just like
+     we do with peak"): home.js numbersCard; every number with its source and as-of time; only numbers we already pull or hold */
+  { title: 'Numbers', kind: 'numbers', co: 'traverse', name: 'Traverse', left: 'Not pulled, so not here: Stripe’s own figures (payments, refunds); the client list counts sign-ups only. Website visits are in Site stats below.' },
   /* Site stats (12 Dec 2026, Matthew: "can we get site stats on every homepage we have webssites and analytics from"): the Traverse website's
      numbers, from Site stats (only for a browser signed in to it) */
   { title: 'Site stats', kind: 'stats', items: [
@@ -46,7 +49,7 @@ window.HOME = { sections: [
      Peak rebuild's private preview (its own code). sixfoldcolorado.com is not a tile: it forwards to 365aeration.com since 23 Oct.
      11 Dec 2026 (Matthew: "can we make the websites graphic bubbles similiar to how we do for the main homepage"): the same cards as the
      companies on the main page, each with its site's own mark (365 Aeration's badge from sixfold/brand/aeration-365, cut to 128 px). */
-  { title: 'Websites', kind: 'clients', items: [
+  { title: 'Websites', kind: 'clients', small: true, items: [   /* small (12 Dec 2026, Matthew: "make those widget a little bit smaller ... so that all 4 can fit on the line") */
     { name: 'Traverse', line: 'traverseplatforms.com', href: '/', logo: '../traverse-mark-reverse.svg', logoH: 40, bg: '#13294b', acc: '#d6400c' },
     { name: 'Sixfold 365', line: '365aeration.com (sixfoldcolorado.com forwards here)', href: 'https://365aeration.com/', logo: '365-badge.png', logoH: 46, bg: '#11241a', acc: '#7cbf4a', ext: true },
     { name: 'Surge', line: 'surgeftw.com', href: 'https://surgeftw.com/', logo: '../surge/surge-wordmark-white.svg', logoH: 30, bg: '#0a0a0a', acc: '#4abe4a', ext: true },

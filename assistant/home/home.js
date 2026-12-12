@@ -38,6 +38,7 @@
     a.style.setProperty('--cbg', it.bg); a.style.setProperty('--cacc', it.acc);
     var lg = el('span', 'lg'), im = el('img'); im.src = it.logo; im.alt = ''; if (it.logoH) im.style.height = it.logoH + 'px'; if (it.invert) im.style.filter = 'invert(1)'; lg.appendChild(im); a.appendChild(lg);
     a.appendChild(el('b', null, it.name));
+    if (it.nums) { var nm = el('small', 'cnum'); nm.hidden = true; a.appendChild(nm); cardNums(it, nm); }   /* 12 Dec 2026: one line of numbers */
     var s = el('span', null, it.line), i = el('i', null, it.ext ? 'Open ↗' : 'Open ›'); i.setAttribute('aria-hidden', 'true'); s.appendChild(i); a.appendChild(s);
     return a;
   }
@@ -175,6 +176,118 @@
     }).catch(function () {}).then(done);
     return box;
   }
+  /* The numbers bubbles (12 Dec 2026, Matthew: "Same with the peak numbers bubble we have, can we make a number bubble for all of the business,
+     and include all the number we pull from data just like we do with peak"). A section { title, kind: 'numbers', co: 'sixfold' | 'traverse' |
+     'surge' } on that company's home: every number we already pull or hold, grouped by where it comes from, each group with its as-of time and
+     a link to the place it is from. Nothing is kept on this page and nothing is estimated here; a number that can't be had is left out.
+       api/numbers.php   Matthew's one sign-in only: Posts (each company), the Prospect Desk, Traverse's client list, the paused-site note
+       the Sixfold app   the viewer's own Sixfold 365 sign-in in this browser, the same answers its Stats and Square pages get (so Jen, or
+                         anyone else, sees only what the app already lets them see): last week, this week, close rate, the app's six-week
+                         projection, plans, doors, the website and QR codes, the Meta ads' typed-in spend, Square money in
+     The company cards on the main home ({ nums: 'peak' | ... }) carry one short line of the same numbers (Peak: paying members, from the Peak
+     app's own home answer, his Peak sign-in only). */
+  var MEMO = {};
+  function getJ(u) {
+    if (!MEMO[u]) MEMO[u] = !window.fetch ? Promise.resolve({ s: 0, j: null }) : fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      return r.json().then(function (j) { return { s: r.status, j: j }; }, function () { return { s: r.status, j: null }; });
+    }, function () { return { s: 0, j: null }; });
+    return MEMO[u];
+  }
+  var NUM_API = '/home-bb5624/api/numbers.php', SIX_API = '/api/rounds.php', SIX_APP = '/summit-de59ae83/', PEAK_ME = '/peak-desk-28d38d/api/desk.php?action=me';
+  function money(n) { n = Number(n || 0); return '$' + (Math.abs(n) >= 1000 ? Math.round(n).toLocaleString('en-US') : (Math.round(n * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 })); }
+  function shortDay(ymd) { var d = new Date(ymd + 'T12:00:00'); return isNaN(d) ? ymd : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }); }
+  function asOfText(a) {
+    if (!a) return ''; if (a === 'live') return 'Live';
+    var m = /^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}):(\d{2}))?/.exec(a); if (!m) return 'As of ' + a;
+    var d = new Date(m[1] + 'T12:00:00'), s = d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    if (m[2]) { var h = +m[2], ap = h < 12 ? 'am' : 'pm'; h = h % 12 || 12; s += ', ' + h + ':' + m[3] + ' ' + ap; }
+    return 'As of ' + s;
+  }
+  var sum = function (a, f) { return (a || []).reduce(function (t, x) { return t + (f ? f(x) : x); }, 0); };
+  /* the Sixfold app's own figures, under the viewer's own sign-in: { groups } or { signin } or { none } */
+  function sixAppGroups() {
+    return getJ(SIX_API + '?action=statspage').then(function (x) {
+      if (x.s === 401) return { signin: true };
+      var j = x.j; if (!j || !j.ok) return { none: true };
+      var G = [], L = j.last || {}, W = j['this'] || {}, P = j.proj || {}, lw = shortDay(L.from) + ' – ' + shortDay(L.to);
+      var f = [];
+      f.push({ n: (L.jobs || []).length, l: 'Jobs last week' }, { v: money(sum(L.jobs, function (r) { return r.price || 0; })), l: 'Work last week (job prices)' });
+      f.push({ n: sum(Object.keys(L.leads || {}).map(function (k) { return L.leads[k]; })), l: 'New leads last week' }, { n: L.quotes, l: 'Of those, quoted so far' }, { n: L.booked, l: 'Jobs booked last week' });
+      f.push({ n: (W.jobs || []).length, l: 'Jobs this week' }, { v: money(sum(W.jobs, function (r) { return r.price || 0; })), l: 'Work this week (job prices)' });
+      if (typeof P.close === 'number') f.push({ v: Math.round(P.close * 100) + '%', l: 'Close rate (quotes 1–8 weeks old: ' + (P.won || 0) + ' of ' + (P.quoted || 0) + ')' });
+      if (P.weeks && P.weeks.length) f.push({ v: money(sum(P.weeks, function (w) { return w.total || 0; })), l: 'The app’s six-week projection (booked + quotes × close rate + plans)' });
+      if (j.plans) f.push({ n: (j.plans.list || []).length, l: 'Customers on a plan' }, { v: money(j.plans.mrr), l: 'A month from plans' });
+      if (j.doors && j.doors.last) f.push({ n: j.doors.last.doors, l: 'Doors knocked last week' }, { n: j.doors.last.talked, l: 'Talked to at the door, last week' });
+      G.push({ src: 'Sixfold 365 app, Stats page', href: SIX_APP, asOf: 'live', sub: 'Last week = ' + lw, figs: f });
+      var ads = (j.ads || []).filter(function (a) { return a.spend || a.leads || a.jobs; });
+      if (ads.length) {
+        var af = [], aso = ''; ads.forEach(function (a) {
+          if (a.asof > aso) aso = a.asof;
+          af.push({ v: money(a.spend), l: a.label + ': spend in all' }, { n: a.leads, l: a.label + ': leads in the app' }, { n: a.jobs, l: a.label + ': jobs' });
+          if (a.perJob != null) af.push({ v: money(a.perJob), l: a.label + ': spend per job' });
+        });
+        G.push({ src: 'Meta ads', href: SIX_APP, asOf: aso, figs: af, note: 'Spend is typed in by hand from Ads Manager (as of the date above); leads and jobs are counted by each lead’s own source in the app.' });
+      }
+      var wf = []; if (j.web) wf.push({ n: j.web.n, l: '365aeration.com quote forms (leads)' });
+      if (j.qr && j.qr.answer !== false) wf.push({ n: sum(j.qr.pieces, function (p) { return p.scans || 0; }), l: 'Printed QR code scans in all' }, { n: sum(j.qr.pieces, function (p) { return p.leads || 0; }), l: 'Leads from QR codes' }, { n: sum(j.qr.pieces, function (p) { return p.jobs || 0; }), l: 'Jobs from QR codes' });
+      if (wf.length) G.push({ src: 'Website and QR codes (the app)', href: SIX_APP, asOf: 'live', figs: wf });
+      return getJ(SIX_API + '?action=squarepage').then(function (q) {
+        var s = q.j; if (s && s.ok && s.connected && s.answer && s.totals) G.push({ src: 'Square (payments, read only)', href: SIX_APP, asOf: 'live', figs: [{ v: money(s.totals.today), l: 'Money in today' }, { v: money(s.totals.week), l: 'Money in, last 7 days' }, { v: money(s.totals.all), l: 'Money in, last 14 days' }], note: 'Completed payments less refunds.' });
+        return { groups: G, stats: j };
+      });
+    });
+  }
+  function numbersCard(s) {
+    var box = el('div', 'nb'); box.setAttribute('aria-live', 'polite');
+    var msg = el('p', 'nbm', 'Loading the numbers…'); box.appendChild(msg);
+    var group = function (g) {
+      var d = el('div', 'nbg'), h = el('div', 'nbh');
+      var t = g.href ? el('a', 'nbs', g.src) : el('b', 'nbs', g.src); if (g.href) { t.href = g.href; t.title = 'Open ' + g.src; }
+      h.appendChild(t); var a = asOfText(g.asOf); if (a) h.appendChild(el('span', 'nba', a)); d.appendChild(h);
+      if (g.sub) d.appendChild(el('p', 'nbn', g.sub));
+      var fg = el('div', 'nbf'); (g.figs || []).forEach(function (f) {
+        if (f.v == null && typeof f.n !== 'number') return;   /* a number we don't have is left out, never 0 */
+        var c = el('div'); c.appendChild(el('b', null, f.v != null ? f.v : fmt(f.n))); c.appendChild(el('span', null, f.l)); fg.appendChild(c);
+      });
+      d.appendChild(fg); if (g.note) d.appendChild(el('p', 'nbn', g.note));
+      return d;
+    };
+    var parts = [getJ(NUM_API)]; if (s.co === 'sixfold') parts.push(sixAppGroups());
+    Promise.all(parts).then(function (r) {
+      var N = r[0], six = r[1], G = [], notes = [];
+      if (six && six.groups) G = G.concat(six.groups);
+      if (N.j && N.j.ok) { G = G.concat((N.j.co || {})[s.co] || []); var st = (N.j.site || {})[s.co]; if (st && st.note) notes.push(st.note); }
+      box.textContent = '';
+      if (s.co === 'sixfold' && six && six.signin) notes.push('The Sixfold 365 app’s numbers (jobs, leads, ads, Square) show here once you are signed in to the app in this browser.');
+      if (N.s === 401 && !G.length) notes.push('Sign in to J.A.R.V.I.S. (or the Peak app) in this browser to see the numbers we hold for ' + (s.name || 'this company') + '.');
+      if (s.left) notes.push(s.left);
+      G.forEach(function (g) { box.appendChild(group(g)); });
+      notes.forEach(function (t) { box.appendChild(el('p', 'nbm', t)); });
+      if (!G.length && !notes.length) box.appendChild(el('p', 'nbm', 'No numbers to show yet.'));
+    });
+    return box;
+  }
+  /* one short line of numbers on a company card on the main home */
+  function cardNums(it, slot) {
+    var put = function (t, title) { if (!t) return; slot.textContent = t; slot.title = title || ''; slot.hidden = false; };
+    if (it.nums === 'peak') getJ(PEAK_ME).then(function (x) {
+      var j = x.j; if (!j || !j.ok || j.name !== 'Matthew Sharpe') return; var T = null; (j.tiles || []).forEach(function (t) { if (t.k === 'numbers') T = t.n; });
+      if (!T || T.now == null) return; var d = T.before != null ? T.now - T.before : null;
+      put(fmt(T.now) + ' paying members' + (d != null ? ' (' + (d > 0 ? '+' : '') + fmt(d) + ' on last week)' : ''), 'Peak numbers, ' + asOfText(T.asOf).toLowerCase());
+    });
+    if (it.nums === 'sixfold') getJ(SIX_API + '?action=statspage').then(function (x) {
+      var j = x.j; if (!j || !j.ok || !j.last) return;
+      put('Last week: ' + fmt((j.last.jobs || []).length) + ' jobs · ' + money(sum(j.last.jobs, function (r) { return r.price || 0; })), 'The Sixfold 365 app’s Stats page, live');
+    });
+    if (it.nums === 'traverse' || it.nums === 'surge') getJ(NUM_API).then(function (x) {
+      var j = x.j; if (!j || !j.ok) return; var G = (j.co || {})[it.nums] || [], F = {};
+      G.forEach(function (g) { (g.figs || []).forEach(function (f) { F[g.src + '|' + f.l] = f.n; }); });
+      if (it.nums === 'traverse') { var e = F['Prospect Desk|Emails sent in all'], c = F['Traverse client list (website sign-ups and Stripe checkout)|Clients signed up through the website'];
+        put([e != null ? fmt(e) + ' prospect emails sent' : '', c != null ? fmt(c) + ' website sign-ups' : ''].filter(Boolean).join(' · '), 'Prospect Desk and the client list'); }
+      else { var dr = F['Posts (Surge)|Drafts waiting for an OK'], pb = F['Posts (Surge)|Published in all'];
+        put([dr != null ? fmt(dr) + ' post drafts' : '', pb != null ? fmt(pb) + ' published' : ''].filter(Boolean).join(' · '), 'Surge’s Posts app'); }
+    });
+  }
   var main = $('main');
   H.sections.forEach(function (s) {
     var sec = el('section'); sec.setAttribute('aria-label', s.title);
@@ -190,7 +303,10 @@
       set(openNow()); bt.addEventListener('click', function () { set(body.hidden); });
       sec.appendChild(body); main.appendChild(sec); return;
     }
-    var g = el('div', s.kind === 'clients' ? 'clients' : s.kind === 'stats' ? 'svs' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
+    if (s.kind === 'numbers') { sec.setAttribute('data-co', s.co); sec.appendChild(numbersCard(s)); main.appendChild(sec); return; }
+    /* small: true (12 Dec 2026, Matthew: "make those widget a little bit smaller still keep the graphic and url just maybe small so that all 4
+       can fit on the line"): four to a row on a computer, two by two on a phone */
+    var g = el('div', s.kind === 'clients' ? 'clients' + (s.small ? ' sm' : '') : s.kind === 'stats' ? 'svs' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
     s.items.forEach(function (it) { g.appendChild(s.kind === 'clients' ? client(it) : s.kind === 'stats' ? statsCard(it) : tile(it)); });
     sec.appendChild(g); main.appendChild(sec);
   });

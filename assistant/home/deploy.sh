@@ -15,7 +15,7 @@ T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
 MIN=(index.html sixfold/index.html surge/index.html traverse/index.html home.js signin/index.html pk.js)
 COPY=(.htaccess home.css manifest.json sw.js icon-192.png icon-512.png icon-maskable-512.png apple-touch-icon.png traverse-mark-color.svg traverse-mark-reverse.svg
   fonts/FamiljenGrotesk-700-normal.woff2 fonts/AtkinsonHyperlegible-400-normal.woff2 fonts/AtkinsonHyperlegible-700-normal.woff2 sixfold/sixfold-mark.svg surge/surge-wordmark-white.svg traverse/365-badge.png
-  api/todo.php api/passkey.php connections/index.php)
+  api/todo.php api/passkey.php api/numbers.php connections/index.php)
 # 12 Dec 2026: the Connections list (assistant/connections/, names only) goes BESIDE public_html, in home-private/ (0700, files 0600); only
 # connections/index.php reads it, for Matthew's one sign-in. Sent the same way (backup, .new, md5), under the names below.
 PRIV_SRC=(assistant/connections/connections.html assistant/connections/connections.pdf); PRIV=(connections.html connections.pdf); PDIR=home-private
