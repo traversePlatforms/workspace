@@ -224,7 +224,7 @@ Each $1,000 gets its own invoice on its due day (made by the daily ACH run, not 
 - Date rule checked in code and tests: 15 Jan 2027 → 7 May 2027 … 7 Jan 2028; 1 Jan 2027 → 7 Apr … 7 Dec 2027; 31 Oct 2026 → 7 Feb … 7 Oct 2027.
 - Not changed: the agreement text, the contract already sent (ca22ba0c5ba), the ACH switch, sigMode, online signing.
 
-## 12 December 2026: Akash's revisions (HELD until Brandon gives the sponsor discount)
+## 12 December 2026: Akash's revisions (Brandon answered 12 Dec; HELD for Matthew's answers on 6B)
 
 Akash, Sat 12 Dec 8:18 am (desk Inbox): (1) 5% of Net profit, not sales; Net profit = total sales - cost of goods sold - all vending operating costs - monthly placement fee. (2) A discount on the monthly placement fee if Zenith finds Peak a sponsor (no amount). "After these changes are made, we are ready to sign."
 
@@ -233,6 +233,16 @@ Matthew, 12 Dec: profit share = **net profit over $4,000**, Akash's definition; 
 **6A as it will read** (only the profit wording changes; the rest of 6A as in v8):
 > **6A. Profit Share.** In addition to the fees in Sections 5 and 6, starting in Month 4, Vendor shall pay Location a profit share of five percent (5%) of any Net Profit over Four Thousand Dollars ($4,000.00) per month from the Machines at the Premises (the "Profit Share"). "Net Profit" means total sales from the Machines at the Premises, less cost of goods sold, all vending operating costs, and the monthly placement fee.
 
-**Sponsor discount:** [AMOUNT FROM BRANDON: $ or % off the monthly placement fee, from when, for how long, and what counts as a sponsor Zenith finds].
+**Sponsor discount (Brandon, via Matthew 12 Dec: "It will be 100 per month for every sponsor they refer thats on a 2 year contract"):**
+
+**6B as it would read** (new section after 6A; bracketed parts wait on Matthew's answers, nothing added beyond Brandon's words until he picks):
+> **6B. Sponsor Referral Credit.** For each sponsor Vendor refers to Location that signs a two (2) year sponsorship agreement with Location, the Monthly Placement Fee shall be reduced by One Hundred Dollars ($100.00) per month[, starting with the first Monthly Placement Fee due after that sponsor signs] [, for as long as that sponsor's agreement remains in effect] [. The Monthly Placement Fee shall not be reduced below zero ($0.00)]. [A sponsor counts as referred by Vendor only if Vendor introduced it to Location in writing before Location was already in contact with it.]
+
+Open for Matthew (each bracket above):
+1. Starts: the first fee after the sponsor signs, or after the sponsor's first payment to Peak?
+2. Lasts: while that sponsor's 2-year agreement is in effect, or for the rest of Zenith's agreement?
+3. Floor: the fee never goes below $0 (more than 10 referred sponsors), or a cap on the number of credits?
+4. What counts as their referral: Zenith introduces them in writing first (so a sponsor Peak already talks to doesn't count)?
+Also still open: Section 6 says $1,000 "prorated for any partial month": keep prorating, or flat $1,000 (asked earlier).
 
 Before sending: Matthew's OK on the final wording; the open link (contract ca22ba0c5ba) moves to the new text at the same address with his words; the email back to Akash goes on his go.
