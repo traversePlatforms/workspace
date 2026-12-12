@@ -252,6 +252,10 @@ foreach ($claimed as $id) {
     };
     if (pcIsNl($p)) {   /* a newsletter (2026-12-12): handed to the company's own sender, which re-reads this post before every run; nothing is emailed from here */
         $nl = (array) ($p['nl'] ?? []);
+        if ((string) ($p['approval']['by'] ?? '') !== 'Matthew Sharpe') {   /* 12 Dec 2026 (access review): a newsletter goes only on Matthew's own approval */
+            pcMutate(function (array &$S) use ($id) { $q = &$S['posts'][$id]; $q['status'] = 'failed'; $q['error'] = 'Email: not approved by Matthew'; $q['errors'] = ['email' => 'not approved by Matthew']; pcLog($q, 'runner', 'Failed: a newsletter goes only on Matthew\'s own approval. Nothing was sent.'); });
+            $say("$id {$p['client']} email REFUSED: not approved by Matthew"); pcFailMail($id); continue;
+        }
         $r = pcNlCall((string) $p['client'], 'handoff', ['post' => $id, 'fp' => (string) ($p['approval']['hash'] ?? ''), 'at' => (int) $p['at'], 'by' => (string) ($p['approval']['by'] ?? ''),
             'subject' => (string) ($nl['subject'] ?? ''), 'pre' => (string) ($nl['pre'] ?? ''), 'body' => (string) ($nl['body'] ?? ''), 'list' => (string) ($nl['list'] ?? '')], 150);
         if (empty($r['ok'])) {

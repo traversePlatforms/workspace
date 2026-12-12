@@ -172,6 +172,20 @@ renameSync(sf + '.away', sf);
 sweep(); ok(nlMails('Second issue').length === 5 && iss2().sent.done === true, 'all in order again: sent to the 5');
 b = bridge('status', { post: N2 }); ok(b.ok && b.sent.done && b.sent.ok === 5 && b.sent.of === 5, 'status: done, 5 of 5');
 
+console.log('only Matthew\'s approval sends (12 Dec, access review)');
+r = await M.call('create', { client: 'sixfold', type: 'newsletter', subject: 'Not his issue', pre: '', body: '# X\n\nNot his.', date: W.date, time: W.time }); const N5 = r.id;
+pv = await M.call('nlpreview', null, '&id=' + N5); await M.call('approve', { id: N5, fingerprint: pv.fingerprint, seen: pv.fingerprint });
+setState((S) => { S.posts[N5].approval.by = 'Jen McPherson'; });
+await runner(AT + 45); p = state().posts[N5];
+ok(p.status === 'failed' && /not approved by Matthew/.test(p.error || '') && nlMails('Not his issue').length === 0, 'the runner: an approval that is not Matthew\'s is refused, nothing handed over or sent');
+r = await M.call('create', { client: 'sixfold', type: 'newsletter', subject: 'Swapped approver', pre: '', body: '# Y\n\nSwap.', date: W.date, time: W.time }); const N6 = r.id;
+pv = await M.call('nlpreview', null, '&id=' + N6); await M.call('approve', { id: N6, fingerprint: pv.fingerprint, seen: pv.fingerprint });
+setState((S) => { S.posts[N6].status = 'publishing'; S.posts[N6].claimed = AT; S.posts[N6].approval.by = 'Claude Check'; });
+p = state().posts[N6];
+b = bridge('handoff', { post: N6, fp: p.approval.hash, at: AT, by: 'Matthew Sharpe', subject: 'Swapped approver', pre: '', body: '# Y\n\nSwap.' });
+ok(!b.ok && /not Matthew/.test(b.error || '') && nlMails('Swapped approver').length === 0, 'the Sixfold sender: Posts\' approval by someone else is refused at the handover, whatever "by" says');
+setState((S) => { for (const k of [N5, N6]) { S.posts[k].status = 'removed'; S.posts[k].approval = null; } });   /* out of the way of the page checks below */
+
 console.log('a failure is never silent');
 r = await M.call('create', { client: 'sixfold', type: 'newsletter', subject: 'Third issue', pre: '', body: '# Three\n\nThird.', date: W.date, time: W.time }); const N3 = r.id;
 pv = await M.call('nlpreview', null, '&id=' + N3); await M.call('approve', { id: N3, fingerprint: pv.fingerprint, seen: pv.fingerprint });

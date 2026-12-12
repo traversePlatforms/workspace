@@ -4342,6 +4342,7 @@ function nlPostsCheck(array $is): ?string {
     if (($p['status'] ?? '') !== 'publishing') return 'its post is ' . (string) ($p['status'] ?? '?') . ' in Posts, not going out';
     $h = (string) ($p['approval']['hash'] ?? '');
     if ($h === '' || !hash_equals($h, (string) ($ap['fp'] ?? ''))) return 'its approval in Posts is not the one it was handed over with';
+    if ((string) ($p['approval']['by'] ?? '') !== 'Matthew Sharpe') return 'its approval in Posts is not Matthew\'s';   /* 12 Dec 2026 (access review): newsletters are his approval only */
     if ((int) ($p['at'] ?? 0) !== (int) ($ap['for'] ?? -1)) return 'its time changed in Posts';
     $c = nlClean((array) ($p['nl'] ?? []));
     foreach (['subject', 'pre', 'body'] as $k) if ($c[$k] !== (string) ($is[$k] ?? '')) return 'its words changed in Posts';
