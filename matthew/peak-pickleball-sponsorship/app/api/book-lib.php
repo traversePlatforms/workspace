@@ -198,7 +198,8 @@ function bkCalState(?array $c = null): array {
     $f = DATA_DIR . '/cal-busy.json'; $j = json_decode((string) @file_get_contents($f), true);
     if (is_array($j) && ($j['k'] ?? '') === $k && time() - (int) ($j['at'] ?? 0) < bkCalTtl(($j['state'] ?? '') === 'ok'))
         return $memo[$k] = ['state' => (string) $j['state'], 'why' => (string) ($j['why'] ?? ''), 'busy' => (array) ($j['busy'] ?? []), 'at' => (int) $j['at']] + $base;
-    $l = function_exists('tmLoad') ? tmLoad() : 'the Peak email sender is not loaded';
+    /* 12 Dec: inside the Peak email sender itself (pmBookReady) tour-mail.php isn't loaded but the sender's pmCalBusy is: read with that */
+    $l = function_exists('tmLoad') ? tmLoad() : (function_exists('pmCalBusy') ? '' : 'the Peak email sender is not loaded');
     if ($l !== '') $r = ['ok' => false, 'code' => 'failed', 'why' => $l];
     elseif (!function_exists('pmCalBusy')) $r = ['ok' => false, 'code' => 'failed', 'why' => 'the Peak email sender is an older copy that can’t read calendars'];
     else $r = pmCalBusy($cl['email'], $from, $to);
