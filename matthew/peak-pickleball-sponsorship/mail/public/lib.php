@@ -341,6 +341,16 @@ function pmFrom(?array $set = null): array {
     $f = pmJ('from.json', []);
     return ['email' => PM_SHARED, 'name' => (string) (($f['name'] ?? '') ?: PM_SHARED_NAME), 'shared' => true, 'base' => '/v1.0/users/' . rawurlencode(PM_SHARED), 'mine' => $me, 'choice' => PM_SHARED];
 }
+/* 11 Dec 2026 (Matthew, on the hot leads by rank: "make it my sig and my work number and make sure email responses go to me. You can send
+   from my main email instead of peak if that helps"): the hot list alone goes out from his own connected mailbox, signed as him, so replies
+   land in his inbox (the hourly read of his mailbox still puts replies, STOP and bounces on the desk: pmWho sees the 'from'). Every other
+   Peak email (the other lists, desk emails, tour confirmations) stays on Peak Partnerships. */
+const PM_HOT_AS_ME = true;
+const PM_ME_SIG = "Matthew Sharpe\nPeak Pickleball\n(303) 596-9515 | matthewsharpe@peakpickleball.us\npeakpickleball.us";
+/** the connected mailbox (Matthew's own), in pmFrom's shape */
+function pmFromMe(): array { $c = pmJ('ms.json', null); $me = strtolower((string) ($c['email'] ?? '')); return ['email' => $me, 'name' => (string) ($c['name'] ?? ''), 'shared' => false, 'base' => '/v1.0/me', 'mine' => $me, 'choice' => 'me']; }
+/** does this list go out as Matthew? */
+function pmAsMe(string $k): bool { return PM_HOT_AS_ME && $k === PM_HOT; }
 /** a From: line for a MIME email sent as the shared mailbox ('' for the connected mailbox: Microsoft fills it in) */
 function pmFromHead(array $F): string {
     if (empty($F['shared'])) return '';
@@ -1702,14 +1712,14 @@ function pmCronRun(): int {
         if ($p === null) { $i--; if (!$turn) break; continue; }
         /* the desk again, just before this email: someone may have taken the company on since the run started */
         if (($k === PM_FOLLOW ? pmFollowNow($S, $p['to']) : pmSkipNow($p, $S['settings'])) !== '') { $skipped++; $i--; if (!$turn) break; continue; }
-        $m = pmRender($p, $S['templates'][$k], $S['settings'], true);
+        $m = pmRender($p, $S['templates'][$k], pmAsMe($k) ? ['signature' => PM_ME_SIG] + $S['settings'] : $S['settings'], true);   /* 11 Dec: the hot list signed as Matthew */
         if (isset($m['badph'])) { pmLog(['t' => 'fail', 'l' => $k, 'to' => $p['to'], 'why' => 'the template has ' . $m['badph'] . ' in it', 'final' => false]); $stopWhy = 'the ' . $k . ' template has ' . $m['badph'] . ' in it'; pmLog(['t' => 'pause', 'l' => $k, 'by' => 'the hourly run', 'why' => $stopWhy]); break; }
         $sid = 'pm-' . bin2hex(random_bytes(6));   /* this send's own id: the desk keeps it, so telling the desk twice is harmless */
         /* 29 Nov review: "already emailed" and the hour's count come only from the log's 'sent' rows. If the log cannot be written (a full
            disk, a permission lost in a restore) a send would leave no trace and the same people would get the email again every hour.
            So a 'try' row is written first (the replay ignores it); when that fails nothing is sent and the run stops. */
         if (!pmLog(['t' => 'try', 'l' => $k, 'to' => $p['to'], 'sid' => $sid])) { $stopWhy = 'the log cannot be written, so nothing more is sent (check the disk space and peak-mail-data/events.log)'; break; }
-        $r = $k === PM_FOLLOW ? pmFollowSend($p, $m, $S) : pmSendOne($m, $S['settings']); $tried = true;
+        $r = $k === PM_FOLLOW ? pmFollowSend($p, $m, $S) : pmSendOne($m, $S['settings'], pmAsMe($k) ? pmFromMe() : null); $tried = true;   /* 11 Dec: the hot list from his own mailbox */
         if ($r['ok']) {
             /* the send is logged first; the desk is told after, and a desk failure only leaves a row for the next run to retry */
             $row = ['t' => 'sent', 'l' => $k, 'to' => $p['to'], 'from' => (string) ($r['from'] ?? ''), 'subject' => $m['subject'], 'by' => $S['lists'][$k]['by'], 'sid' => $sid, 'html' => isset($m['html']), 'at' => pmNow()] + pmDeskTag($p, $sid)

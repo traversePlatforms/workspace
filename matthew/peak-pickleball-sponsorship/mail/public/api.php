@@ -120,7 +120,7 @@ if ($action === 'people') {
 }
 if ($action === 'preview') {
     $l = $needList(); $S = pmState(); $q = array_slice(pmQueue($S, $l), 0, $l === PM_FOLLOW ? 60 : 3); $o = [];   /* the follow-up: every email it would send */
-    foreach ($q as $p) { $m = pmRender($p, $S['templates'][$l], $S['settings'], false); $o[] = $m + ['flags' => $p['flags'], 'company' => $p['company']]; }
+    foreach ($q as $p) { $m = pmRender($p, $S['templates'][$l], pmAsMe($l) ? ['signature' => PM_ME_SIG] + $S['settings'] : $S['settings'], false);   /* 11 Dec: the hot list signed as Matthew */ $o[] = $m + ['flags' => $p['flags'], 'company' => $p['company']]; }
     out(['ok' => true, 'messages' => $o, 'draft' => pmIsDraft($S['templates'][$l])]);
 }
 
