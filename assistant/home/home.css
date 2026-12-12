@@ -96,4 +96,14 @@ a.tv-home[hidden]{display:none!important}
 .tdc li span{flex:1;min-width:0;font-size:15px;line-height:1.3}.tdc li small{display:block;font-size:12.5px;color:var(--soft)}
 .tdc li i{font-style:normal;font-weight:700;color:var(--soft)}
 .tdm{margin:4px 0 8px;font-size:14px;color:var(--soft)}
+/* 12 Dec: the To do heading opens and closes the card; the Full to-do list widget */
+.tdtog{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;margin:0 -4px;border-radius:10px;font:inherit;color:inherit}
+.tdtog:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.tdtog i{font-style:normal;font-size:.9em;color:var(--soft);transition:transform .15s}
+.shut .tdtog i{transform:rotate(-90deg)}
+.tdhs{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
+.reg{display:block;margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--tileH);text-decoration:none;color:var(--ink)}
+.reg:hover{border-color:var(--acc)}.reg:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.regt{display:flex;align-items:center;gap:12px;min-height:44px}.regt b{font:700 30px/1 var(--disp);color:var(--acc);font-variant-numeric:tabular-nums;min-width:1.6em}
+.regt span{flex:1;font-weight:700;font-size:16px}.regt small{display:block;font-weight:400;font-size:12.5px;color:var(--soft)}.regt i{font-style:normal;font-weight:700;color:var(--soft)}
+.regl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.regc{font-size:13px;padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--soft)}.regc b{color:var(--ink)}
 @media (min-width:700px){.tdg{grid-template-columns:repeat(2,minmax(0,1fr))}.tdc:nth-child(2){border-top:0}}

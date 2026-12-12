@@ -64,4 +64,6 @@ $o['posts'] = [
     'sixfold_nl' => tdPosts($SITE . '/post-calendar-data', 'sixfold', true),
 ];
 $o['prospects'] = tdProspects($SITE . '/traverse-prospects-data');
+/* 12 Dec: the Full to-do list widget: open items per lane in TASKS.md, counts only, sent by register-counts.mjs from the VM every 30 min */
+$R = tdJson($SITE . '/home-private/register.json'); $o['register'] = is_array($R) && isset($R['open']) ? $R : null;
 echo json_encode($o);

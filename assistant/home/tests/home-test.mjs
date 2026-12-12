@@ -21,6 +21,7 @@ const ev = [{ t: 'next', id: 'a', next: { date: day(-2), what: '' } }, { t: 'nex
 w(path.join(T, 'traverse-prospects-data/events.log'), ev.map(e => JSON.stringify(e)).join('\n') + '\n');
 w(path.join(T, 'home-private/connections.html'), fs.readFileSync(path.join(REPO, 'assistant/connections/connections.html')));
 w(path.join(T, 'home-private/connections.pdf'), '%PDF-1.4 test');
+w(path.join(T, 'home-private/register.json'), JSON.stringify({ open: 7, done: 3, lanes: { peak: 4, traverse: 3 }, changed: '2026-12-11T18:20:51-07:00' }));
 const port = 18000 + Math.floor(Math.random() * 1000);
 const srv = spawn('php', ['-S', '127.0.0.1:' + port, '-t', path.join(T, 'public_html')], { env: { ...process.env, HOME_SITE: T, OWNER_JV_DATA: path.join(T, 'jv'), OWNER_PEAK_DESK_DATA: path.join(T, 'nopeak') }, stdio: 'ignore' });
 await new Promise(r => setTimeout(r, 700));
@@ -34,6 +35,7 @@ try {
   ok(j.posts.traverse.n === 0, 'Traverse: a calendar with no posts yet counts 0');
   ok(j.posts.peak === null, 'Peak: no data folder = null (left out, never 0)');
   ok(j.prospects.due.n === 2 && j.prospects.due.late === 1, 'prospects: due today and late, not future or knocked off');
+  ok(j.register && j.register.open === 7 && j.register.lanes.peak === 4, 'register: the Full to-do list counts come through');
   ok(j.prospects.warm.n === 1, 'prospects: warm reply counted until the company moves on');
   r = await get('connections/'); ok(r.s === 200 && !r.b.includes('<table') && r.b.includes('yours only'), 'connections: signed out sees no list');
   r = await get('connections/?pdf=1'); ok(!r.t.includes('pdf'), 'connections: signed out gets no PDF');

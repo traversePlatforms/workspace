@@ -100,15 +100,32 @@
                   newsletter only, as Jen approves Sixfold's posts), the Prospect Desk's follow-ups due and warm replies
      A count that can't be had is left out, never shown as 0. Tours are left out on purpose (Matthew doesn't handle Peak tours). */
   var TD_CO = [['peak', 'Peak Pickleball'], ['sixfold', 'Sixfold'], ['traverse', 'Traverse'], ['surge', 'Surge']];
+  /* 12 Dec 2026 (Matthew: "have a bubble in there that links to my full to-do list make it a widget that displays numbers on it as well as
+     being click able to link into my main to-do list"): open items in the register (TASKS.md, counted by register-counts.mjs on the VM every
+     30 min; counts only), per lane; the whole widget opens The Working Register. */
+  var REG_URL = 'https://claude.ai/artifact/4FqL6tzjLiZmxTt57eRs97';
+  var REG_LANES = [['peak', 'Peak'], ['traverse', 'Traverse'], ['cross', 'Across'], ['personal', 'Personal'], ['sixfold', 'Sixfold'], ['surge', 'Surge']];
+  function regWidget(R) {
+    var a = el('a', 'reg'); a.href = REG_URL; a.target = '_blank'; a.rel = 'noopener';
+    a.setAttribute('aria-label', 'Full to-do list: ' + R.open + ' open. Opens the Working Register');
+    var top = el('div', 'regt'); top.appendChild(el('b', null, fmt(R.open)));
+    var tt = el('span', null, 'Full to-do list'); tt.appendChild(el('small', null, 'open items · tap to open the register')); top.appendChild(tt);
+    var i = el('i', null, '›'); i.setAttribute('aria-hidden', 'true'); top.appendChild(i); a.appendChild(top);
+    var ln = el('div', 'regl');
+    REG_LANES.forEach(function (x) { var n = (R.lanes || {})[x[0]]; if (typeof n !== 'number') return; var c = el('span', 'regc'); c.appendChild(el('b', null, fmt(n))); c.appendChild(document.createTextNode(' ' + x[1])); ln.appendChild(c); });
+    a.appendChild(ln);
+    return a;
+  }
   function todoCard() {
     var box = el('div', 'td'); box.setAttribute('aria-live', 'polite');
-    var L = { peak: [], sixfold: [], traverse: [], surge: [] }, left = 3, out = false, peakOff = false;
+    var L = { peak: [], sixfold: [], traverse: [], surge: [] }, left = 3, out = false, peakOff = false, REG = null;
     var add = function (co, o, x, text, href, sub) { if (!x || typeof x.n !== 'number') return; L[co].push({ o: o, n: x.n, t: text, h: href, s: sub || '' }); };
     function draw() {
       box.textContent = '';
       if (out && left === 0 && !TD_CO.some(function (c) { return L[c[0]].length; })) {
         box.appendChild(el('p', 'tdm', 'Your to-do list shows here once you are signed in to J.A.R.V.I.S. or the Peak app in this browser.')); return;
       }
+      if (REG) box.appendChild(regWidget(REG));
       var g = el('div', 'tdg');
       TD_CO.forEach(function (c) {
         var rows = L[c[0]].slice().sort(function (a, b) { return a.o - b.o; });
@@ -129,7 +146,7 @@
     if (!window.fetch) { out = true; left = 0; draw(); return box; }
     get('api/todo.php').then(function (j) {
       if (!j || j.signin || !j.ok) { out = true; return; }
-      var P = j.posts || {}, X = j.prospects || {};
+      var P = j.posts || {}, X = j.prospects || {}; if (j.register && typeof j.register.open === 'number') REG = j.register;
       add('peak', 7, P.peak, 'Posts waiting for your OK', '/posts-9f88b1/');
       add('sixfold', 1, P.sixfold_nl, 'Newsletter issues waiting for your OK', '/posts-ab8c57/', 'Jen approves Sixfold’s posts; the newsletter is yours');
       if (X.due) add('traverse', 1, X.due, 'Prospect follow-ups due', '/prospects-47bfe6/#due', X.due.late ? fmt(X.due.late) + ' late' : '');
@@ -156,7 +173,17 @@
   H.sections.forEach(function (s) {
     var sec = el('section'); sec.setAttribute('aria-label', s.title);
     sec.appendChild(el('h2', null, s.title));
-    if (s.kind === 'todo') { sec.appendChild(todoCard()); main.appendChild(sec); return; }
+    if (s.kind === 'todo') {
+      /* 12 Dec 2026 (Matthew: "Make the to do list in my main screen collapseable"): the heading opens and closes it; remembered on this device */
+      var h2 = sec.querySelector('h2'), bt = el('button', 'tdtog'); bt.type = 'button'; bt.setAttribute('aria-controls', 'todo-body');
+      bt.appendChild(el('span', null, s.title)); var hs = el('em', 'tdhs'); bt.appendChild(hs); var ch = el('i', null, '⌄'); ch.setAttribute('aria-hidden', 'true'); bt.appendChild(ch);
+      h2.textContent = ''; h2.appendChild(bt);
+      var body = todoCard(); body.id = 'todo-body';
+      var openNow = function () { var v = null; try { v = localStorage.getItem('home.todo.open'); } catch (e) {} return v !== '0'; };
+      var set = function (o) { hs.textContent = o ? 'Hide' : 'Show'; bt.setAttribute('aria-expanded', o ? 'true' : 'false'); body.hidden = !o; sec.classList.toggle('shut', !o); try { localStorage.setItem('home.todo.open', o ? '1' : '0'); } catch (e) {} };
+      set(openNow()); bt.addEventListener('click', function () { set(body.hidden); });
+      sec.appendChild(body); main.appendChild(sec); return;
+    }
     var g = el('div', s.kind === 'clients' ? 'clients' : s.kind === 'stats' ? 'svs' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
     s.items.forEach(function (it) { g.appendChild(s.kind === 'clients' ? client(it) : s.kind === 'stats' ? statsCard(it) : tile(it)); });
     sec.appendChild(g); main.appendChild(sec);
