@@ -21,7 +21,7 @@ Built since the site went up. **Matthew 12 Dec: all of these go on the site** ("
 - [ ] (M) **Posts approval calendar** (drafts, approve-to-publish, Facebook/Instagram, newsletters now too).
 - [ ] (M) **Google review replies** (drafts, a person approves each).
 - [ ] (M) **Design studio** (graphics from a brand kit).
-- [ ] (M) **The in-app assistant** (J.A.R.V.I.S. inside each app). **Needs a new name for outside sales** (Matthew 12 Dec). J.A.R.V.I.S. is a Marvel character name, so a public product needs its own name, cleared with a trademark search before it goes on the site. Internally it can stay J.A.R.V.I.S.
+- [ ] (M) **The in-app assistant** (J.A.R.V.I.S. inside each app). **Needs a new name for outside sales** (Matthew 12 Dec). J.A.R.V.I.S. is a Marvel character name, so a public product needs its own name, cleared with a trademark search before it goes on the site. Internally it can stay J.A.R.V.I.S. **Picked: Waypost** (Matthew 12 Dec, after asking about Waypoint, which is crowded: 217 results, 16 live in software). Still to do before it goes public: a trademark attorney's clearance, and check the domain and app-store names.
 - [ ] (M) **Site stats** (cookie-free visitor numbers) as part of the website service.
 - [ ] (M) **Editions:** which trades are public (Roofing, Yards/lawn, Solar, Pest, Security, Solar exit). Go-to-market note says lawn and roofing first.
 
@@ -72,6 +72,8 @@ Open questions for Matthew are every (M) above. Started 12 Dec 2026.
 
 ## Assistant name shortlist (USPTO search, 12 Dec 2026)
 
+**Matthew picked Waypost (12 Dec).**
+
 Searched tmsearch.uspto.gov (federal register only) for each word; counted LIVE marks containing it, and those in software classes 9 or 42.
 
 | Name | What it is | Live marks with the word | In software (9/42) |
@@ -82,6 +84,6 @@ Searched tmsearch.uspto.gov (federal register only) for each word; counted LIVE 
 | Trailmark | the blaze that marks the trail | 7 | 1 (TRAILMARK BANK, a bank) |
 | Waypost | a signpost on the way | 3 | 1 (0xBF, Inc., class 9) |
 
-Ruled out (crowded in software): Scout, Waypoint, Wayfinder, Lookout, Datum, Cairn, Lodestar, Waymark, Benchmark, Bearing, Sextant, Outrider, Plumbline, Backsight, Fieldnote, Fieldmate.
+Ruled out (crowded in software): Scout, Waypoint (217 results; 16 live in classes 9/42, rechecked 12 Dec), Wayfinder, Lookout, Datum, Cairn, Lodestar, Waymark, Benchmark, Bearing, Sextant, Outrider, Plumbline, Backsight, Fieldnote, Fieldmate.
 
 Not covered: state registrations, unregistered (common-law) use, domains, app-store names. A trademark attorney's clearance before it goes on the site.
