@@ -504,6 +504,10 @@ if (PHP_SAPI === 'cli') {
             if ($act === 'dealterms' && mb_strlen($go) < 3) $refuse('changing the terms needs Matthew\'s own words for this change: --go "<what he said>"');
             if ($sends && mb_strlen($go) < 3) $refuse(($act === 'cttplsave' ? 'changing the agreement' : ($act === 'dealdel' ? 'removing a proposal' : ($act === 'dealpayday' ? 'correcting a payment day' : ($act === 'ctretpl' ? 'changing an open link' : ($act === 'ctvoid' ? 'voiding a link' : ($act === 'dealauto' ? 'the automatic welcome and agreement' : 'sending')))))) . ' needs Matthew\'s own words for this ' . ($act === 'send' ? 'send' : ($act === 'ctsend' || $act === 'ctdealpost' ? 'send' : 'change')) . ': --go "<what he said>"');
             define('DESK_PREP', true); if ($sends) define('DESK_GO', mb_substr($go, 0, 300));
+        } elseif ($act === 'inboxreply' && in_array('--matthew-said-go', $argv, true) && mb_strlen($go) >= 3) {
+            /* 12 Dec 2026 (Matthew: "yes send it as bria", then "allow the change"; Bria asked him to send her Dart Wars reply as her): an Inbox
+               reply as a named seller, with that seller's signature, only with Matthew's words for THAT send (--go) and --matthew-said-go */
+            define('DESK_PREP', true); define('DESK_GO', mb_substr('Matthew: ' . $go, 0, 300));
         } elseif (isset($NO[$act])) $refuse($NO[$act] . ' stays with Matthew');
         if ($act === 'scan' && !empty($body['hunter'])) $refuse('paid look-ups (Hunter) stay with Matthew');
         if (in_array($act, ['tour', 'tourmove', 'tourdel'], true)) $body['mail'] = false;   /* never an email from here */
