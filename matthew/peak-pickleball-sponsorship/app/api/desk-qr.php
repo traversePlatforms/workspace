@@ -309,6 +309,13 @@ function homeSummary(string $me = ''): array {
     /* 11 Dec (Matthew: Cammie and Tyler's "number on their homepage to reflect the 1-3 star reviews. Dont give them access to the 5 stars"): for
        the review team (rvLowOnly) the line counts only the 1-3 star reviews waiting (what they can reply to), never all stars; Matthew's stays all */
     if ($o['reviews'] !== null && function_exists('rvTeamMember') && rvTeamMember($me) && !rvOwner($me)) { $c = function_exists('rvCountsHome') ? rvCountsHome() : null; $o['reviews'] = $c !== null ? ['n' => (int) $c['low'], 'asOf' => date('Y-m-d'), 'low' => true] : null; }
+    /* 12 Dec (Matthew: "lets add the 75 reviews to my daily todo list until all the 5 stars are gone"): his own line, today's 5-star batch,
+       while 5-star reviews wait and today's cap has room; gone once today's batch is posted, and for good when no 5-star review waits */
+    if (function_exists('rvOwner') && function_exists('rvDay') && function_exists('rvData') && rvOwner($me)) {
+        try { $cj = json_decode((string) @file_get_contents(rvData() . '/counts.json'), true); $w5 = (int) ($cj['stars']['5'] ?? 0);
+            if ($w5 > 0) { $d = rvDay(); if ($d['left'] > 0) $o['five'] = ['n' => min($d['left'], $w5), 'waiting' => $w5, 'asOf' => date('Y-m-d')]; } }
+        catch (Throwable $e) { error_log('peak home five-star: ' . $e->getMessage()); }
+    }
     $o['tours'] = null; try { $o['tours'] = homeTours(); } catch (Throwable $e) { error_log('peak home tours: ' . $e->getMessage()); }
     /* 10 Dec 2026: the agreements waiting on THIS person's signature (Contracts in the Peak app), only when there are some */
     if (function_exists('ccMay') && ccMay($me)) { try { $n = ccCount($me)['mine']; if ($n > 0) $o['tosign'] = ['n' => $n, 'asOf' => date('Y-m-d')]; } catch (Throwable $e) { error_log('peak home to sign: ' . $e->getMessage()); } }
