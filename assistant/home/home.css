@@ -82,28 +82,23 @@ a.tv-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shad
 a.tv-home[hidden]{display:none!important}
 /* /tv-home-btn */
 /* 12 Dec 2026: the to-do card on the main home (home.js todoCard): one column a company, each line a count and what to do */
-.td{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:6px 18px 14px;box-shadow:var(--shadow)}
-.tdg{display:grid;grid-template-columns:1fr;gap:0 26px}
-.tdc{padding:12px 0 4px;border-top:1px solid var(--line)}.tdc:first-child{border-top:0}
-.tdc h3{margin:0 0 6px;font:700 13px var(--sans);letter-spacing:.1em;text-transform:uppercase;color:var(--soft);display:flex;align-items:center;gap:8px}
-.tdc h3::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--acc)}
-.tdc[data-co=peak] h3::before{background:#23C5E2}.tdc[data-co=sixfold] h3::before{background:#E4703A}.tdc[data-co=surge] h3::before{background:#4abe4a}
-.tdc ul{list-style:none;margin:0;padding:0}
-.tdc li a{display:flex;align-items:center;gap:12px;min-height:48px;padding:6px 6px;margin:0 -6px;border-radius:10px;text-decoration:none;color:var(--ink)}
-.tdc li a:hover{background:var(--tileH)}.tdc li a:focus-visible{outline:3px solid var(--acc);outline-offset:1px}
-.tdc li b{flex:none;min-width:2.2em;text-align:right;font:700 22px/1 var(--disp);font-variant-numeric:tabular-nums}
-.tdc li a.hot b{color:var(--acc)}.tdc li a.zero{color:var(--soft)}.tdc li a.zero b{color:var(--soft);font-weight:400}
-.tdc li span{flex:1;min-width:0;font-size:15px;line-height:1.3}.tdc li small{display:block;font-size:12.5px;color:var(--soft)}
-.tdc li i{font-style:normal;font-weight:700;color:var(--soft)}
+.td{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:8px 16px;box-shadow:var(--shadow)}
+.tdl{display:flex;align-items:baseline;gap:4px 12px;padding:5px 0;border-top:1px solid var(--line);font-size:15px;line-height:1.35}
+.tdn{flex:none;width:7.2em;display:flex;align-items:center;gap:7px;font:700 13px var(--sans);letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.tdn::before{content:"";width:9px;height:9px;border-radius:3px;background:var(--acc);flex:none}
+.tdl[data-co=peak] .tdn::before{background:#23C5E2}.tdl[data-co=sixfold] .tdn::before{background:#E4703A}.tdl[data-co=surge] .tdn::before{background:#4abe4a}
+.tdw{flex:1;min-width:0}.tdsep{color:var(--soft)}
+.tdi{color:var(--ink);text-decoration:none;border-radius:6px;padding:2px 2px;white-space:nowrap}.tdi:hover{background:var(--tileH);text-decoration:underline}
+.tdi:focus-visible{outline:3px solid var(--acc);outline-offset:1px}.tdi b{color:var(--acc);font-variant-numeric:tabular-nums}.tdi small{color:var(--soft);font-size:12.5px}
+.tdl .tdm{margin:0;font-size:14px}.td>:first-child{border-top:0}
+.reg{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 2px;padding:7px 0;text-decoration:none;color:var(--soft);font-size:14px}
+.reg b{color:var(--acc);font-size:16px;font-variant-numeric:tabular-nums}.reg i{font-style:normal;font-weight:700;margin-left:auto;padding-left:10px}
+.reg:hover{color:var(--ink)}.reg:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (max-width:560px){.tdl{flex-wrap:wrap}.tdn{width:100%}}
+@media (pointer:coarse){.tdi{display:inline-block;padding:8px 2px}.reg{min-height:40px;align-items:center}}
 .tdm{margin:4px 0 8px;font-size:14px;color:var(--soft)}
 /* 12 Dec: the To do heading opens and closes the card; the Full to-do list widget */
 .tdtog{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 4px;margin:0 -4px;border-radius:10px;font:inherit;color:inherit}
 .tdtog:focus-visible{outline:3px solid var(--acc);outline-offset:2px}.tdtog i{font-style:normal;font-size:.9em;color:var(--soft);transition:transform .15s}
 .shut .tdtog i{transform:rotate(-90deg)}
 .tdhs{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;font-size:12.5px;padding:2px 9px;border-radius:999px;border:1px solid var(--line);color:var(--soft)}
-.reg{display:block;margin:12px 0 4px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--tileH);text-decoration:none;color:var(--ink)}
-.reg:hover{border-color:var(--acc)}.reg:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
-.regt{display:flex;align-items:center;gap:12px;min-height:44px}.regt b{font:700 30px/1 var(--disp);color:var(--acc);font-variant-numeric:tabular-nums;min-width:1.6em}
-.regt span{flex:1;font-weight:700;font-size:16px}.regt small{display:block;font-weight:400;font-size:12.5px;color:var(--soft)}.regt i{font-style:normal;font-weight:700;color:var(--soft)}
-.regl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.regc{font-size:13px;padding:3px 9px;border-radius:999px;background:var(--card);border:1px solid var(--line);color:var(--soft)}.regc b{color:var(--ink)}
-@media (min-width:700px){.tdg{grid-template-columns:repeat(2,minmax(0,1fr))}.tdc:nth-child(2){border-top:0}}

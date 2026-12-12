@@ -105,15 +105,20 @@
      30 min; counts only), per lane; the whole widget opens The Working Register. */
   var REG_URL = 'https://claude.ai/artifact/4FqL6tzjLiZmxTt57eRs97';
   var REG_LANES = [['peak', 'Peak'], ['traverse', 'Traverse'], ['cross', 'Across'], ['personal', 'Personal'], ['sixfold', 'Sixfold'], ['surge', 'Surge']];
+  /* 12 Dec 2026 (Matthew: "go ahead with the compact to do strip"): the card is a strip, about a quarter of its old height. The register is
+     one line ("88 open · 34 Peak · 25 Traverse ... ›", the whole line opens it); each company is one line of tappable counts ("Peak  435
+     reviews · 4 leads · 7 follow-ups"), each going where its old row went; a sub-note (e.g. "7 at 1–3 stars") is the count's tooltip and,
+     when short, a small grey suffix. Zero counts are hidden; a company with nothing waiting says "all clear" in grey. On a phone a line may wrap. */
+  var TD_SHORT = { 'Post today’s 5-star review replies': '5-star replies', 'Contracts for you to sign': 'to sign', 'Review replies to approve': 'reviews',
+    'Sponsor follow-ups due': 'follow-ups', 'Inbox emails nobody has taken': 'inbox', 'My leads emails to answer': 'leads', 'Posts waiting for your OK': 'posts',
+    'Newsletter issues waiting for your OK': 'newsletters', 'Prospect follow-ups due': 'follow-ups', 'Warm prospect replies to answer': 'warm replies' };
+  var TD_NAME = { peak: 'Peak', sixfold: 'Sixfold', traverse: 'Traverse', surge: 'Surge' };
   function regWidget(R) {
     var a = el('a', 'reg'); a.href = REG_URL; a.target = '_blank'; a.rel = 'noopener';
-    a.setAttribute('aria-label', 'Full to-do list: ' + R.open + ' open. Opens the Working Register');
-    var top = el('div', 'regt'); top.appendChild(el('b', null, fmt(R.open)));
-    var tt = el('span', null, 'Full to-do list'); tt.appendChild(el('small', null, 'open items · tap to open the register')); top.appendChild(tt);
-    var i = el('i', null, '›'); i.setAttribute('aria-hidden', 'true'); top.appendChild(i); a.appendChild(top);
-    var ln = el('div', 'regl');
-    REG_LANES.forEach(function (x) { var n = (R.lanes || {})[x[0]]; if (typeof n !== 'number') return; var c = el('span', 'regc'); c.appendChild(el('b', null, fmt(n))); c.appendChild(document.createTextNode(' ' + x[1])); ln.appendChild(c); });
-    a.appendChild(ln);
+    a.setAttribute('aria-label', 'Full to-do list: ' + R.open + ' open. Opens the Working Register'); a.title = 'Full to-do list: opens the Working Register';
+    var b = el('b', null, fmt(R.open)); a.appendChild(b); a.appendChild(el('span', null, '\u00a0open'));
+    REG_LANES.forEach(function (x) { var n = (R.lanes || {})[x[0]]; if (typeof n !== 'number' || !n) return; a.appendChild(el('span', 'regc', '\u00a0· ' + fmt(n) + ' ' + x[1])); });
+    var i = el('i', null, '›'); i.setAttribute('aria-hidden', 'true'); a.appendChild(i);
     return a;
   }
   function todoCard() {
@@ -126,19 +131,20 @@
         box.appendChild(el('p', 'tdm', 'Your to-do list shows here once you are signed in to J.A.R.V.I.S. or the Peak app in this browser.')); return;
       }
       if (REG) box.appendChild(regWidget(REG));
-      var g = el('div', 'tdg');
       TD_CO.forEach(function (c) {
-        var rows = L[c[0]].slice().sort(function (a, b) { return a.o - b.o; });
-        var col = el('div', 'tdc'); col.setAttribute('data-co', c[0]); col.appendChild(el('h3', null, c[1]));
-        if (!rows.length) col.appendChild(el('p', 'tdm', left > 0 ? 'Loading…' : c[0] === 'peak' && peakOff ? 'Open the Peak app once in this browser to see Peak’s.' : 'Nothing to count here yet.'));
-        var ul = el('ul'); rows.forEach(function (r) {
-          var li = el('li'), a = el('a', r.n > 0 ? 'hot' : 'zero'); a.href = r.h;
-          a.appendChild(el('b', null, fmt(r.n))); var sp = el('span', null, r.t); if (r.s) sp.appendChild(el('small', null, r.s)); a.appendChild(sp);
-          var i = el('i', null, '›'); i.setAttribute('aria-hidden', 'true'); a.appendChild(i); li.appendChild(a); ul.appendChild(li);
+        var rows = L[c[0]].slice().sort(function (a, b) { return a.o - b.o; }), hot = rows.filter(function (r) { return r.n > 0; });
+        var line = el('div', 'tdl'); line.setAttribute('data-co', c[0]); line.appendChild(el('b', 'tdn', TD_NAME[c[0]]));
+        var w = el('span', 'tdw');
+        if (!hot.length) w.appendChild(el('span', 'tdm', left > 0 && !rows.length ? 'Loading…' : c[0] === 'peak' && peakOff && !rows.length ? 'open the Peak app once in this browser' : 'all clear'));
+        hot.forEach(function (r, k) {
+          if (k) w.appendChild(el('span', 'tdsep', ' · '));
+          var a = el('a', 'tdi'); a.href = r.h; a.title = r.t + (r.s ? ' (' + r.s + ')' : '');
+          a.appendChild(el('b', null, fmt(r.n))); var lb = TD_SHORT[r.t] || r.t; if (r.n === 1 && TD_SHORT[r.t]) lb = lb.replace(/ies$/, 'y').replace(/s$/, ''); a.appendChild(document.createTextNode(' ' + lb));
+          if (r.s && r.s.length <= 16) a.appendChild(el('small', null, ' ' + r.s));   /* a longer note stays in the tooltip only */
+          w.appendChild(a);
         });
-        if (rows.length) col.appendChild(ul); g.appendChild(col);
+        line.appendChild(w); box.appendChild(line);
       });
-      box.appendChild(g);
     }
     var get = function (u) { return fetch(u, { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.status === 401 ? { signin: true } : r.json(); }); };
     var done = function () { left--; draw(); };
@@ -194,6 +200,18 @@
     dark: ['Look: Dark', '<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>'] };
   function now() { var t = null; try { t = localStorage.getItem('sixfold.theme'); } catch (e) {} return t === 'light' || t === 'dark' ? t : 'auto'; }
   var lk = $('look');
+  /* Sign-in (12 Dec 2026, Matthew: "being able to sign into the homepage should make it so no codes are needed"): a key button beside the
+     look button opens /home-bb5624/signin/ (Face ID / fingerprint: set up, sign in, sign out everywhere). Filled when this browser is signed
+     in with a passkey (api/passkey.php?a=state; the page holds nothing else) */
+  if (lk && lk.parentNode) {
+    var kb = el('a', 'ib'); kb.href = '/home-bb5624/signin/'; kb.title = 'Sign-in: Face ID / fingerprint'; kb.setAttribute('aria-label', kb.title);
+    kb.style.display = 'inline-grid'; kb.style.placeItems = 'center'; kb.style.color = '#fff'; kb.style.textDecoration = 'none';
+    kb.innerHTML = S('<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2L20 3M16 7l3 3M14 9l2 2"/>');
+    lk.parentNode.insertBefore(kb, lk);
+    fetch('/home-bb5624/api/passkey.php?a=state', { credentials: 'same-origin', cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.passkey) { kb.title = 'Signed in with Face ID / fingerprint'; kb.setAttribute('aria-label', kb.title); kb.style.background = '#ffffff26'; }
+    }).catch(function () {});
+  }
   function paint() { if (!lk) return; var t = now(); lk.innerHTML = S(LOOKS[t][1]); lk.title = LOOKS[t][0] + '. Click to change'; lk.setAttribute('aria-label', lk.title); }
   if (lk) lk.addEventListener('click', function () {
     var n = { auto: 'light', light: 'dark', dark: 'auto' }[now()];
