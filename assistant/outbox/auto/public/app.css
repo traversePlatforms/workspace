@@ -544,3 +544,57 @@ table.t tr.grp td{padding:14px 8px 4px;font-size:12px;font-weight:600;border-bot
 .cm.here p{border-left:3px solid var(--ac);padding-left:8px}
 @media(max-width:1100px){.cmpf{grid-template-columns:1fr}}
 @media(max-width:900px){.cmptabs{display:inline-flex}.cmpg{grid-template-columns:1fr}.cmpp{display:none}.cmpp.on{display:block}.cmpp .pvf{min-width:0}.cmpv select{max-width:230px}.emrow{grid-template-columns:minmax(0,1fr) auto}.emrow .emv{grid-column:1;grid-row:2}}
+/* ---------- 12 Dec 2026: the one Emails page (../index.php). The Sending tab (../sending.js: was Outbox) in this same look, and the header
+   that both share (Matthew: "make look like and operate like peaks version of patch retention"; "merge the two") */
+.logo .lco{font-weight:600;color:var(--soft);margin-left:2px}.logo .lco::before{content:"·";margin:0 7px 0 2px;color:var(--faint)}
+.mockbar.live{background:var(--okbg);color:var(--ok);border-bottom-color:var(--line)}
+.mockbar:empty{display:none}
+.sxnums>div{padding-right:22px;margin-right:22px}
+.sxnums .badc b{color:var(--bad)}
+.sxnums small{display:block;margin:0}
+ul.att{list-style:none;margin:-10px 0 20px;padding:0;font-size:13px}
+ul.att li{padding:7px 12px;border-radius:var(--r);margin-top:6px;border:1px solid var(--line2);background:var(--bg2);color:var(--ink2)}
+ul.att li.bad{background:var(--badbg);color:var(--bad);border-color:transparent}
+ul.att li.warn{background:var(--warnbg);color:var(--warn);border-color:transparent}
+ul.att li.info{color:var(--soft)}
+ul.att li.more{background:none;border:0;padding:4px 0}ul.att li.more summary{cursor:pointer;color:var(--soft);font-weight:550}
+ul.att ul.att{margin:4px 0 0}
+.sxlead{margin:0 0 18px}
+.sxsecs{margin:0 0 14px}
+.sxpk{margin:-6px 0 14px}
+.sxlt td .soft.wrap{white-space:normal;display:inline-block;min-width:140px;max-width:220px;font-size:12.5px}
+.sxlt td small.pc{display:block;margin:0}
+.rol{font-size:11.5px;color:var(--soft);margin-left:6px}
+.stc .rol{margin-left:0}
+.pillk.ch{border-color:var(--acl);color:var(--actx);background:var(--act)}
+.badn{color:var(--bad)}
+.rb{display:block;width:48px;height:3px;border-radius:2px;background:var(--line2);margin:3px 0 0 auto}.rb u{display:block;height:3px;border-radius:2px;background:var(--ac)}
+.dmeta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;color:var(--soft)}
+pre.pvt{white-space:pre-wrap;font:12.5px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--bg2);border:1px solid var(--line2);border-radius:var(--r);padding:10px 12px;margin:8px 0 0;max-height:360px;overflow:auto}
+.sxmsg{display:block}.sxmsg .facts{border:0;padding:8px 0 0}
+details.sxd{margin-top:12px;font-size:13px}details.sxd summary{cursor:pointer;font-weight:600;color:var(--ink2)}
+details.sxd table.t{margin-top:8px}
+.sxflow{display:grid;gap:0}.sxflow .fn p{font-size:13px;color:var(--ink2);margin-top:2px}
+.sxsg{margin-bottom:12px}
+.sxsg .br{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;font-size:12.5px;padding:2px 0}
+.sxsg .br span{color:var(--soft)}.sxsg .br b{font-weight:600;font-variant-numeric:tabular-nums;min-width:56px;text-align:right}.sxsg .br small{color:var(--soft);font-weight:400}
+.sxsg .bt{height:6px;border-radius:3px;background:var(--line2);overflow:hidden}.sxsg .bt i{display:block;height:6px;background:var(--ac)}
+.sxsg .br-failed .bt i,.sxsg .br-bounces .bt i{background:var(--bad)}.sxsg .br-opened .bt i{background:var(--blue)}.sxsg .br-clicked .bt i{background:var(--vio)}
+.nums.sxn{margin:10px 0 6px}.nums.sxn>div{padding:8px 18px 8px 0;margin-right:18px}.nums.sxn b{font-size:16px}
+.yes{color:var(--ok);font-weight:600}.no{color:var(--soft)}
+.tiny{font-size:11.5px}
+iframe.sxpf{width:100%;min-height:600px;border:1px solid var(--line2);border-radius:var(--r);background:#fff}
+#sxpeak .hd .soft{font-size:12.5px}
+#ed{position:fixed;inset:30px 0 0 0;z-index:70;background:rgba(17,24,39,.28);overflow-y:auto;padding:24px 16px}
+#ed .box{max-width:1180px;margin:0 auto;background:var(--card);border-radius:12px;box-shadow:var(--shl);padding:20px 24px 26px}
+.edgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;margin-top:6px}
+.edgrid .ln{padding:10px 0;border-bottom:1px solid var(--line2)}
+.edgrid .ln .w{font-size:11px;font-weight:600;color:var(--soft);background:var(--bg2);border-radius:99px;padding:0 7px;margin-left:8px}
+.edgrid textarea{width:100%;margin-top:4px}.edgrid textarea.chg{border-color:var(--warn);background:var(--warnbg)}
+iframe.edfr{width:100%;height:520px;border:1px solid var(--line);border-radius:var(--r);background:#fff;margin-top:6px}
+@media(max-width:860px){.edgrid{grid-template-columns:minmax(0,1fr)}#ed .box{padding:16px}.sxnums>div{padding-right:14px;margin-right:14px}}
+.sxtw{position:relative}
+.sxlead b{font-size:inherit}
+@media (max-width:520px){html[data-ob] .logo i{display:inline-grid}html[data-ob] .logo::before{content:none}.logo .lco{font-size:15px}}
+@media (max-width:520px){header:has(#pkhome:not([hidden])) .logo .lco{display:none}}
+@media (max-width:760px){.sxnums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.sxnums>div{margin:0;padding:8px 6px 8px 0;border-right:0}.sxnums b{font-size:17px}.sxhead .ph .r{margin-left:0}}

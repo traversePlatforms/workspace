@@ -1,3 +1,14 @@
+# Emails: one page per company, Sending + Automations (12 Dec 2026)
+
+Matthew, 12 Dec 2026: "I guess I still dont really know the difference between outbox and automations. If one isn't needed get rid of it or merge the two", and "make look like and operate like peaks version of patch retention since thats our more refined build (make this the same for sixfolds email version as well)". Both jobs are needed, so they are now **tabs of one page** per company (one header, one Home button, one sign-in box), in the Automations (Patch Retention replica) look:
+
+- **Sending** (was Outbox): every email that goes out by itself now. Peak: the list blasts (the Peak sender's own Start/Pause, same question first), tour confirmations, desk emails, the Peak controls frame and the Microsoft redirect switch. Sixfold: the app's own emails, read only except Change the words. Traverse: read only. Surge: nothing yet. Source `public/sending.js` (Outbox's old page script, same API calls and checks, drawn with the Automations classes); `public/index.php` is the page.
+- **Automations, Approvals, Newsletters, Results, Status, Settings**: the follow-up journeys, shadow only, nothing sends (`auto/public/app.js`, its API stays at `auto/api.php`; the page sets `data-oa="auto/"`).
+- **Addresses unchanged:** Peak `/outbox-092b0f/`, Sixfold `/emails-946ea2/`, Traverse `/emails-e0c051/`, Surge `/emails-edef7a/`. The old Automations address `<app>/auto/` now forwards to `<app>/#/automations` (keeps `?w=` and any `#/route`); the Peak home handoff lands on `<app>/?w=peak#/automations`. `auto/u.php`, `o.php`, `r.php`, `a.php`, `ses-events.php` and `api.php` stay where they were.
+- **Who sees what is unchanged:** Sending needs Outbox's own sign-in (Matthew, Claude Check; `data-ob`), the automations tabs take that or a workspace user's sign-in (Peak staff see no Sending tab). The bar above the header says which kind the open tab is ("these really go out" / "shadow only").
+- **Nothing was switched by the move:** every send switch and hold was read before and after the upload and is identical (workspaces on/sending, automation states, review switch, Peak lists and sender settings).
+- `assemble.mjs` copies `sending.js` and `auto/public/app.css` beside every company's `index.php` (Surge's too). The Home-button checkers (`shared/tools/home-btn.mjs`, `peak-home-btn.mjs`) now check `public/index.php`.
+
 # Emails: one app per company (9 Dec 2026)
 
 Matthew, 9 Dec 2026: "pull surge sixfold traverse and peak apart in terms of the emails and post calendars ... build out one post app for each company and one email app for each company. Rather than having the ability to switch between them inside the app itself." The Outbox code below now goes up once per company; each copy shows, reads and changes only its own company's emails and automations, whoever signs in (Matthew included). There is no company picker.

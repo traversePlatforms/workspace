@@ -21,9 +21,13 @@ const I = {
   desk: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>'};
 
 let V = null, WS = '', ME = null;
+/* 12 Dec 2026: this code runs inside the one Emails page (../index.php, data-oa="auto/"), beside the Sending tab (../sending.js); its API
+   and files stay here in auto/ */
+const OA = document.documentElement.dataset.oa || '';
+const HAS_SENDING = () => !!window.SV && document.documentElement.dataset.ob === '1';
 async function api(action, body, get) {
   const q = new URLSearchParams(Object.assign({action}, get || {}));
-  const r = await fetch('api.php?' + q, body ? {method: 'POST', headers: {'Content-Type': 'application/json', 'X-OB': '1'}, body: JSON.stringify(body)} : {cache: 'no-store'});
+  const r = await fetch(OA + 'api.php?' + q, body ? {method: 'POST', headers: {'Content-Type': 'application/json', 'X-OB': '1'}, body: JSON.stringify(body)} : {cache: 'no-store'});
   const j = await r.json().catch(() => ({ok: false, error: 'The server did not answer.'}));
   if (r.status === 401 && j.signin) { signin(); throw new Error('signin') }
   if (!j.ok) { const e = new Error(j.error || 'That did not work.'); e.j = j; throw e }
@@ -40,11 +44,20 @@ const cur = s => s.versions[s.versions.length - 1] || {v: 0, subject: '', pre: '
 
 /* ---------- sign-in (workspace users; Matthew comes in through Outbox) */
 function signin() {
-  $('#nav').classList.add('hide'); $('#wsel').closest('.ws').classList.add('hide');
-  $('#view').innerHTML = '<div class="signin"><h1>Outbox automations</h1><p class="soft">Sign in with the code you were given.</p><input id="code" type="password" autocomplete="current-password" aria-label="Code"><div class="err" id="serr"></div><button class="btn pri" id="go">Sign in</button>'
-    + '<p class="soft tiny" style="margin-top:18px">Matthew: <a href="../">open Outbox</a> and sign in there.</p></div>';
+  $('#nav').classList.add('hide'); $('#wsel').closest('.ws').classList.add('hide'); mock('');
+  /* one sign-in box for the whole Emails page (12 Dec 2026): a workspace user's code, or Matthew's own code (which signs him in to Sending too) */
+  $('#view').innerHTML = '<div class="signin"><h1>' + (OA ? 'Emails' : 'Outbox automations') + '</h1><p class="soft">Sign in with your code.</p><input id="code" type="password" autocomplete="current-password" aria-label="Code"><div class="err" id="serr"></div><button class="btn pri" id="go">Sign in</button></div>';
   const go = async () => { try { await api('signin', {code: $('#code').value}); location.reload() } catch (e) { $('#serr').textContent = e.message } };
   $('#go').onclick = go; $('#code').onkeydown = e => { if (e.key === 'Enter') go() }; $('#code').focus();
+}
+/* the bar above the header says which kind of email the open tab is about */
+function mock(r) {
+  const b = $('#mockbar') || $('.mockbar'); if (!b) return;
+  if (r === 'sending') { const co = document.documentElement.dataset.co;
+    b.innerHTML = co === 'traverse' ? '<b>Sending: read only here.</b> These are the emails Traverse\'s own tools send by themselves. The Automations tabs are shadow only: nothing sends there.'
+      : co === 'sixfold' ? '<b>Sending:</b> the Sixfold app\'s own emails to Jen\'s customers (read only here, except Change the words). The Automations tabs are shadow only: nothing sends there.'
+      : '<b>Sending: these really go out.</b> Peak\'s list blasts, tour confirmations and desk emails. The Automations tabs are shadow only: nothing sends there.'; b.className = 'mockbar live'; return }
+  b.className = 'mockbar'; b.innerHTML = r === '' ? '' : '<b>Shadow only: nothing sends.</b> Automations work out who they would email. Sending is switched off in this build and for every workspace.';
 }
 
 /* ---------- J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the blue chat button for every sign-in.
@@ -53,7 +66,7 @@ let jvOn = false;
 function jvMount() {
   if (jvOn || !window.JVChat || !ME) return; jvOn = true;
   const view = !ME.me.super && ME.workspaces.every(w => w.role === 'viewer');
-  JVChat.mount(JVChat.plain('api.php', {'X-OB': '1'}, {me: () => ME.me.super ? 'Matthew Sharpe' : ME.me.name, seenKey: 'oa.jvSeen',
+  JVChat.mount(JVChat.plain(OA + 'api.php', {'X-OB': '1'}, {me: () => ME.me.super ? 'Matthew Sharpe' : ME.me.name, seenKey: 'oa.jvSeen',
     dark: () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) },
     greeting: view ? 'J.A.R.V.I.S. at your service. Ask me anything about these automations and newsletters. This sign-in is view only, so any change you want I pass to Matthew.'
       : 'J.A.R.V.I.S. at your service. Ask me about these automations and newsletters, or what you want changed. Approving, sending and the on/off switches stay with Matthew.',
@@ -63,16 +76,16 @@ function jvMount() {
 /* ---------- loading */
 async function load(keepView) {
   try {
-    if (!ME) { ME = await api('me'); if (!ME.workspaces.length) { $('#view').innerHTML = '<p>No workspace is shared with you yet.</p>'; return } }
+    if (!ME) { ME = await api('me'); if (!ME.workspaces.length) { if (HAS_SENDING()) { V = null; return route() } $('#view').innerHTML = '<p>No workspace is shared with you yet.</p>'; return } }
     if (!WS) { const h = new URLSearchParams(location.search).get('w'); let s = ''; try { s = localStorage.getItem('oa.ws') || '' } catch (e) {} WS = [h, s].find(x => x && ME.workspaces.some(w => w.id === x)) || ME.workspaces[0].id }
     V = await api('state', null, {w: WS});
     $('#wsel').innerHTML = V.workspaces.map(w => '<option value="' + esc(w.id) + '"' + (w.id === WS ? ' selected' : '') + '>' + esc(w.name) + (w.on ? '' : ' (off)') + '</option>').join('');
     $('#who').innerHTML = '<span>' + esc(V.me.name) + '<small>' + esc(V.me.super ? 'Owner (all workspaces)' : V.me.role === 'viewer' ? 'View only' : V.me.role) + '</small></span><b aria-hidden="true">' + esc(V.me.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</b>';
     /* 5 Dec 2026: on the Peak workspace there is a way back to the Peak home screen (a view-only Peak sign-in has no Outbox to go back to) */
-    { const pk = WS === 'peak', vw = V.me.role === 'viewer' && !V.me.super; $('#pkhome').hidden = !pk; if (pk) $('#tvhome').hidden = true; else if (window.tvHomeShow) window.tvHomeShow(); $('#obback').hidden = pk && vw; const lg = document.querySelector('header a.logo'); if (lg) lg.setAttribute('href', pk && vw ? 'https://traverseplatforms.com/peak-desk-28d38d/home/' : '../') }
+    { const pk = WS === 'peak', vw = V.me.role === 'viewer' && !V.me.super; $('#pkhome').hidden = !pk; if (pk) $('#tvhome').hidden = true; else if (window.tvHomeShow) window.tvHomeShow(); const ob = $('#obback'); if (ob) ob.hidden = pk && vw; const lg = document.querySelector('header a.logo'); if (lg) lg.setAttribute('href', pk && vw ? 'https://traverseplatforms.com/peak-desk-28d38d/home/' : OA ? './' : '../') }
     jvMount();
     if (!keepView) route(); else { badge(); if (drId) drDraw() }
-  } catch (e) { fail(e) }
+  } catch (e) { fail(e); if (!V && HAS_SENDING() && e.message !== 'signin') route() }   /* the Sending tab works even when the automations cannot load */
 }
 $('#wsel').onchange = e => { WS = e.target.value; try { localStorage.setItem('oa.ws', WS) } catch (x) {} location.hash = '#/automations'; load() };
 
@@ -82,17 +95,23 @@ const sCls = s => 'st st-' + ({Draft: 'draft', Shadow: 'shadow', 'Awaiting appro
 const pill = s => '<span class="' + sCls(s) + '">' + esc(s) + '</span>';
 const statusOf = a => a.paused && a.state !== 'Draft' ? 'Paused' : a.state;
 const kindPill = a => '<span class="pillk' + (a.kind === 'cold' ? ' cold' : '') + '">' + (a.kind === 'cold' ? 'Cold outreach' : 'Opted-in') + '</span>';
-function badge() { const n = V.automations.filter(a => a.state === 'Awaiting approval').length + (V.blasts || []).filter(b => b.state === 'Awaiting approval').length; $('#nbA').textContent = n || '' }
+function badge() { if (!V) return; const n = V.automations.filter(a => a.state === 'Awaiting approval').length + (V.blasts || []).filter(b => b.state === 'Awaiting approval').length; $('#nbA').textContent = n || '' }
 
 /* ---------- routing */
 let drId = null, drTab = 'messages';
 function route() {
-  if (!V) return;
-  $('#nav').classList.remove('hide'); $('#wsel').closest('.ws').classList.remove('hide');
-  const h = (location.hash || '#/automations').slice(2).split('/'), r = h[0] || 'automations';
+  if (!V && !HAS_SENDING()) return;
+  $('#nav').classList.remove('hide');
+  /* 12 Dec 2026: the Sending tab (../sending.js) is the first tab of the same page; it opens first for whoever has it (Outbox's sign-in) */
+  const h = (location.hash || (HAS_SENDING() ? '#/sending' : '#/automations')).slice(2).split('/'), r = h[0] === 'sending' && !HAS_SENDING() ? 'automations' : (h[0] || 'automations');
+  $('#wsel').closest('.ws').classList.toggle('hide', r === 'sending');
+  if (!V && r !== 'sending') return route.go('#/sending');
+  mock(r); document.body.dataset.page = r;
   $$('#nav a').forEach(a => a.removeAttribute('aria-current'));
   const c = $('#nav a[data-r="' + (r === 'edit' ? 'automations' : r === 'bedit' ? 'blasts' : r) + '"]'); if (c) c.setAttribute('aria-current', 'page');
   badge();
+  if (r === 'sending') { drClose(true); return window.SV.show() }
+  if (window.SV) window.SV.hide();
   if (r === 'edit') return drawEditor(h[1], +h[2] || 0);
   if (r === 'bedit') return drawEditor(h[1], 0, true);
   drClose(true); window.scrollTo(0, 0);
@@ -103,6 +122,7 @@ function route() {
   if (r === 'status') return drawStatus();
   drawList(); if (h[1]) drOpen(h[1], h[2]);
 }
+route.go = h => { history.replaceState(null, '', h); route() };
 window.addEventListener('hashchange', route);
 
 /* ---------- 1. the Automations list */
@@ -482,7 +502,7 @@ function drawEditor(aid, si, isB) {
 function brandKit(inSettings) {
   const B = V.ws.brand, C = B.colors;
   return '<section class="panel' + (inSettings ? ' wide' : '') + '"><div class="hd"><h2>Brand kit</h2><span class="r"><span class="lock">' + I.lock + (inSettings ? 'Owner edits' : 'Locked') + '</span></span></div><div class="bd"><div class="bk">'
-    + '<div class="rw"><span>Logo</span><span class="lg">' + (B.logo ? '<img src="a.php?w=' + encodeURIComponent(WS) + '&f=' + encodeURIComponent(B.logo) + '" alt="' + esc(B.logoAlt) + '">' : '<span class="soft">No logo file: the name is used.</span>') + '</span></div>'
+    + '<div class="rw"><span>Logo</span><span class="lg">' + (B.logo ? '<img src="' + OA + 'a.php?w=' + encodeURIComponent(WS) + '&f=' + encodeURIComponent(B.logo) + '" alt="' + esc(B.logoAlt) + '">' : '<span class="soft">No logo file: the name is used.</span>') + '</span></div>'
     + '<div class="rw"><span>Colours</span><span class="sw3">' + [['button', 'Button'], ['buttonText', 'Button text'], ['heading', 'Headings'], ['text', 'Text'], ['bg', 'Background']].map(([k, l]) => '<span title="' + l + '"><i style="background:' + esc(C[k]) + '"></i>' + esc(C[k]) + '</span>').join('') + '</span></div>'
     + '<div class="rw fo"><span>Fonts</span><span>' + esc(B.fontHeading) + ' headings, ' + esc(B.fontBody) + ' body. Arial where an inbox blocks web fonts.</span></div>'
     + '<div class="rw"><span>Footer</span><span>' + esc(V.ws.name) + (V.ws.address ? ', ' + esc(V.ws.address) : ' <b>(no postal address yet)</b>') + '. Unsubscribe link. Sign-off: ' + esc(B.signoff || '(none)') + '</span></div>'

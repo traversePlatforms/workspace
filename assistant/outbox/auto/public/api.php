@@ -32,7 +32,7 @@ if ($action === 'handoff') {
     if (!oaW('sessions.json', $S)) $page(500, 'Couldn’t open it right now. Try again.');
     setcookie(oaCookie(), $tok, ['expires' => $now + OA_HANDOFF_HOURS * 3600, 'path' => OA_PATH . '/', 'httponly' => true, 'samesite' => 'Lax', 'secure' => $https]);
     oaLog(OA_HANDOFF_WS, ['by' => $name, 'what' => ($hrole === 'viewer' ? 'opened view only' : 'opened as ' . $hrole) . ' from the Peak home screen']);
-    header('Cache-Control: no-store'); header('Location: ' . OA_PATH . '/?w=' . OA_HANDOFF_WS . '#/automations', true, 303); exit;
+    header('Cache-Control: no-store'); header('Location: ' . OB_PATH . '/?w=' . OA_HANDOFF_WS . '#/automations', true, 303); exit;   /* 12 Dec 2026: the one Emails page, its Automations tab */
 }
 $B = $isPost ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
 if ($isPost && ($_SERVER['HTTP_X_OB'] ?? '') !== '1') fail('Bad request.');

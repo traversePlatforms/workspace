@@ -48,8 +48,7 @@ export const PAGES = [
   { file: 'shared/site-analytics/stats.php' },                          // Site stats: the server picks the home (Traverse site or Sixfold 365)
   { file: 'assistant/docs/gate/index.php' },                            // Documents: by company (Personal = the Traverse home); Peak keeps its own
   { file: 'traverse/prospect-desk/app/index.html', js: true },          // Prospects
-  { file: 'assistant/outbox/public/index.php', js: true },              // Emails (Traverse, Sixfold, Surge apps; not Peak's Outbox)
-  { file: 'assistant/outbox/auto/public/index.php', js: true },         // Emails > Automations (not on the Peak workspace)
+  { file: 'assistant/outbox/public/index.php', js: true },              // Emails, one page with Sending and Automations (12 Dec; Traverse, Sixfold, Surge apps; not Peak's)
   { file: 'traverse/post-calendar/app/index.html', js: true },          // Posts (not when the Peak button shows)
   { file: 'matthew/hiring-system/app/index.html', js: true },           // Surge's Hiring desk
   { file: 'traverse/app/summit-de59ae83/index.html', js: true },        // the Sixfold 365 app: in its top bar on every screen, Sixfold's page only

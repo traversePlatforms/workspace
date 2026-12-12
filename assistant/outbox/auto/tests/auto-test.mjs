@@ -612,7 +612,7 @@ try {
     ok(!bad.length && sesN() === s0, 'a bad handoff opens nothing (403, no sign-in): tampered, another key, expired, too long, role owner/editor, scope demo, app posts, no name, empty, junk' + (bad.length ? ' NOT: ' + bad.join(', ') : ''));
     ok((await hand('', 'GET')).status === 405, 'a handoff only comes as a form POST (GET: 405)');
     const H1 = tok(), g1 = await hand(H1);
-    ok(g1.status === 303 && g1.loc === '/outbox-092b0f/auto/?w=peak#/automations' && g1.cookie.startsWith('oauto='), 'a good handoff: signed in, straight to Peak\'s automations (303)');
+    ok(g1.status === 303 && g1.loc === '/outbox-092b0f/?w=peak#/automations' && g1.cookie.startsWith('oauto='), 'a good handoff: signed in, straight to Peak\'s automations on the one Emails page (303)');
     const g2 = await hand(H1); ok(g2.status === 403 && !g2.cookie && /already used/.test(g2.text), 'the same handoff again: refused (used once)');
     const hc = g1.cookie, hm = (await call('me', null, {}, hc)).j;
     ok(hm.ok && hm.me.name === 'Tyler Test' && !hm.me.super && hm.workspaces.length === 1 && hm.workspaces[0].id === 'peak' && hm.workspaces[0].role === 'viewer', 'the handoff session: Tyler Test, viewer on Peak, no other workspace');
@@ -746,6 +746,9 @@ try {
     ok(await until('document.querySelectorAll(".lt tbody tr").length>=7'), 'the Automations list draws');
     ok(await ev('!document.querySelector("#pkhome").offsetParent'), 'another workspace (demo): no Peak Home button');
     ok(/nothing sends/i.test(await ev('document.querySelector(".mockbar").textContent')), 'the bar says nothing sends');
+    /* 12 Dec 2026: Automations are tabs of the one Emails page; the old auto/ address forwards there with its ?w= and #/route */
+    ok(await ev('location.pathname') === '/outbox-092b0f/' && await ev('location.search') === '?w=demo' && await ev('location.hash') === '#/automations', 'the old Automations address forwards to the one Emails page (?w= and #/automations kept)');
+    ok(await ev('!!document.querySelector("#nav a[data-r=sending]") && document.querySelector("#nav a[aria-current=page]").dataset.r === "automations"'), 'the Sending tab sits beside them; Automations is the open tab');
     ok(await ev('document.documentElement.scrollWidth<=1440'), 'no sideways scroll at 1440 px');
     await shot('desktop-list');
     await ev('location.hash="#/automations/class-reminder"'); ok(await until('/would match/i.test(document.querySelector("#dr").textContent)'), 'the drawer: "would match N people this week"');

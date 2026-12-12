@@ -42,7 +42,7 @@ export const PAGES = [
   { file: P + 'app/design/index.html', href: '../home/' },
   { file: P + 'peak-numbers/index.php', href: '<?= PN_DESK ?>home/', count: 2 },   // the sign-in gate and the page
   { file: 'assistant/docs/gate/index.php', href: '/peak-desk-28d38d/home/' },
-  { file: 'assistant/outbox/auto/public/index.php', href: 'https://traverseplatforms.com/peak-desk-28d38d/home/' },
+  { file: 'assistant/outbox/public/index.php', href: 'https://traverseplatforms.com/peak-desk-28d38d/home/' },   // Emails: one page, Sending + Automations (12 Dec)
   { file: 'traverse/post-calendar/app/index.html', href: 'https://traverseplatforms.com/peak-desk-28d38d/home/' },
 ];
 const RX = /\/\* peak-home-btn \*\/[\s\S]*?\/\* \/peak-home-btn \*\//g;

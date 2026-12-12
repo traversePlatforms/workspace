@@ -105,8 +105,21 @@ try {
     ok(jv(['reply', v.ticket.id, 'matthew'], 'Passed to Matthew.').status === 0, 'jv.php emails reply');
     const n2 = JSON.parse(jv(['next']).stdout); const t2 = jv(['tool', n2.id, 'save'], '{}');
     ok(n2.id === e.ticket.id && t2.status === 3 && /goes to Matthew/.test(t2.stdout), 'jv.php emails tool (editor, act mode): no act path into Automations yet, REFUSED: it goes to Matthew');
-    ok(readFileSync(path.join(PUB, 'outbox-092b0f', 'index.php'), 'utf8').includes('<script src="jv-chat.js"></script>') && existsSync(path.join(PUB, 'emails-edef7a', 'jv-chat.js')) && readFileSync(path.join(PUB, 'outbox-092b0f', 'auto', 'index.php'), 'utf8').includes('../jv-chat.js'), 'chat: every Emails app carries the chat (jv-chat.js, jv-lib.php), Outbox and Automations pages load it');
+    ok(readFileSync(path.join(PUB, 'outbox-092b0f', 'index.php'), 'utf8').includes('<script src="jv-chat.js"></script>') && existsSync(path.join(PUB, 'emails-edef7a', 'jv-chat.js')) && readFileSync(path.join(PUB, 'outbox-092b0f', 'auto', 'app.js'), 'utf8').includes('JVChat.mount'), 'chat: every Emails app carries the chat (jv-chat.js, jv-lib.php), Outbox and Automations pages load it');
   }
+  /* 12 Dec 2026: one Emails page per company (Matthew: "merge the two"): Sending first, the automations tabs beside it where there are
+     automations; the old auto/ address forwards to it; each page still shows only its own company */
+  for (const co of Object.keys(APPS)) {
+    const p = await fetch(O + '/' + APPS[co].dir + '/', { headers: { cookie: Object.entries(jar[co] || {}).map(([k, v]) => k + '=' + v).join('; ') } }); const t = await p.text();
+    const tabs = [...t.matchAll(/data-r="([a-z]+)"(?![^>]*hidden)/g)].map((m) => m[1]).join();
+    ok(p.status === 200 && tabs === (co === 'surge' ? 'sending' : 'sending,automations,approvals,blasts,results,status,settings') && t.includes('sending.js') && (co === 'surge') === !t.includes('auto/app.js') && existsSync(path.join(PUB, APPS[co].dir, 'app.css')), co + ': one Emails page, tabs ' + tabs);
+    ok(new RegExp('<title>Emails · ' + { peak: 'Peak Pickleball', sixfold: 'Sixfold 365', traverse: 'Traverse', surge: 'Surge' }[co] + '</title>').test(t) && (t.match(/<header>/g) || []).length === 1, co + ': its own name in the one header');
+    if (co === 'surge') continue;
+    const fw = await (await fetch(O + '/' + APPS[co].dir + '/auto/?w=x')).text();
+    ok(/location\.replace\("\.\.\/\?w=x" \+/.test(fw) && fw.includes("'#/automations'"), co + ': the old Automations address forwards to the one page, #/automations');
+  }
+  const signedOut = await (await fetch(O + '/emails-e0c051/')).text();
+  ok(/data-r="sending" hidden/.test(signedOut) && signedOut.includes('data-ob="0"'), 'signed out: no Sending tab until Outbox\'s own sign-in');
 } finally { srv.kill(); }
 console.log(`\n${pass} passed, ${fail} failed  (throwaway site: ${R})`);
 process.exit(fail ? 1 : 0);

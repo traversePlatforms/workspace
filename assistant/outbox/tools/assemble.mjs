@@ -29,6 +29,9 @@ for (const [k, how] of Object.entries(APPS)) {
   /* J.A.R.V.I.S. (2026-12-09): the chat's code beside Outbox's (shared/jv-chat: jv-lib.php as it is, jv-chat.js minified like every public page) */
   fs.copyFileSync(path.join(OB, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), path.join(D, 'jv-lib.php'));
   execFileSync(process.execPath, [path.join(OB, '..', '..', 'shared', 'tools', 'minify-public.cjs'), path.join(OB, '..', '..', 'shared', 'jv-chat'), D, 'jv-chat.js'], { stdio: 'ignore' });
+  /* the one Emails page (12 Dec 2026): the Sending tab's code and the Automations stylesheet, beside index.php in every company's folder (Surge's too) */
+  fs.copyFileSync(path.join(OB, 'public', 'sending.js'), path.join(D, 'sending.js'));
+  fs.copyFileSync(path.join(OB, 'auto', 'public', 'app.css'), path.join(D, 'app.css'));
   if (!how.auto) continue;
   /* Outbox automations: the whole folder, as it is (php, js, css, json, the seeds and their brand files) */
   fs.cpSync(path.join(OB, 'auto', 'public'), path.join(D, 'auto'), { recursive: true });

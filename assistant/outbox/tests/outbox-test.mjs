@@ -389,7 +389,10 @@ try {
       ok(JSON.parse(await ev(rowsOf)).length === 10, 'Sixfold: one row per automatic email (10)');
       const heads = await ev('[...document.querySelectorAll("#secList thead th")].map(t=>t.textContent.replace(/[▲▼↕]/g,"").trim()).join("|")');
       ok(heads === 'Name|Channels|Enabled|Status|Type|Last run|Next run|Sent|Delivered|Opened|Clicked|Replies|Booked|Opt-outs|Bounces|Failed|View', 'the columns, as Patch has them: ' + heads);
-      ok(await ev('document.querySelectorAll("#strip .sc").length') === 7 && /Sent today/.test(await ev('document.querySelector("#strip").textContent')) && /Open rate/.test(await ev('document.querySelector("#strip").textContent')), 'a summary strip over the list: today, 7 and 30 days, open and click rates, replies, bounces');
+      ok(await ev('document.querySelectorAll("#tiles > div").length') === 10 && /Sent today/.test(await ev('document.querySelector("#tiles").textContent')) && /Open rate/.test(await ev('document.querySelector("#tiles").textContent')) && /Needs attention/.test(await ev('document.querySelector("#tiles").textContent')), 'a summary row over the list: today, waiting, failed, attention, 7 and 30 days, open and click rates, replies, bounces');
+      /* 12 Dec 2026: one Emails page: Sending is the first tab, the automations tabs beside it, one header (Matthew: "merge the two") */
+      ok(await ev('[...document.querySelectorAll("#nav a")].map(a=>a.textContent.replace(/\\d/g,"").trim()).join("|")') === 'Sending|Automations|Approvals|Newsletters|Results|Status|Settings' && await ev('document.querySelector("#nav a[aria-current=page]").dataset.r') === 'sending' && await ev('document.querySelectorAll("header").length') === 1, 'one page: Sending first and open, then the automations tabs, one header');
+      ok(/really go out/.test(await ev('document.querySelector("#mockbar").textContent')), 'the bar on Sending says these really go out');
       ok(await ev('document.querySelector("[data-row=sx-newsletter] [data-c=status]").textContent') === 'Scheduled' && await ev('document.querySelector("[data-row=sx-deposit] [data-c=status]").textContent') === 'Paused' && await ev('document.querySelector("[data-row=sx-morning] [data-c=type]").textContent') === 'Recurring', 'status and type pills: newsletter Scheduled, deposit reminder Paused, morning email Recurring');
 
       /* filters, search, sort */
@@ -408,7 +411,7 @@ try {
       const desc = JSON.parse(await ev('JSON.stringify([...document.querySelectorAll("#secList tbody td[data-c=sent]")].map(t=>parseInt(t.firstChild.textContent)))'));
       ok(asc.every((x, i) => !i || asc[i - 1] <= x) && desc.every((x, i) => !i || desc[i - 1] >= x) && desc[0] === 3 && await ev('document.querySelector("[data-sort=sent]").getAttribute("aria-sort")') === 'descending', 'sort by a column header, both ways, with aria-sort (' + desc + ')');
       await ev('document.querySelector("[data-sort=name]").click()');
-      const names = JSON.parse(await ev('JSON.stringify([...document.querySelectorAll("#secList tbody .lnk")].map(t=>t.textContent.toLowerCase()))'));
+      const names = JSON.parse(await ev('JSON.stringify([...document.querySelectorAll("#secList tbody td.nm button")].map(t=>t.textContent.toLowerCase()))'));
       ok(names.every((x, i) => !i || names[i - 1] <= x), 'sort by name');
 
       /* the column chooser, remembered in this browser only */
@@ -499,7 +502,7 @@ try {
       await ev('localStorage.setItem("sixfold.theme","dark")'); ok(await open('sixfold', 390, 844, true), 'opens on a phone-sized screen');
       const PH = JSON.parse(await ev('JSON.stringify({page:document.documentElement.scrollWidth,win:innerWidth,tw:(t=>t.scrollWidth>=t.clientWidth)(document.querySelector(".tw")),theme:document.documentElement.dataset.theme,bg:getComputedStyle(document.body).backgroundColor,cols:document.querySelectorAll("#secList thead th").length})'));
       ok(PH.page <= PH.win + 1 && PH.tw && PH.cols < 17, 'phone: the page does not scroll sideways; the list scrolls inside its box, with fewer columns (' + JSON.stringify(PH) + ')');
-      ok(PH.theme === 'dark' && PH.bg === 'rgb(16, 20, 26)', 'dark when the hub says so (sixfold.theme)');
+      ok(PH.theme === 'dark' && PH.bg === 'rgb(14, 17, 22)', 'dark when the hub says so (sixfold.theme)');
       await ev('document.querySelector(".eye[data-view=sx-followup]").click()'); await sleep(300);
       ok(await ev('Math.round(document.querySelector("#dr").getBoundingClientRect().width)') === 390, 'phone: the drawer takes the whole width');
       await shot('phone-dark-drawer'); await ev('localStorage.setItem("sixfold.theme","light")');
