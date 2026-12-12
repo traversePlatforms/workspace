@@ -434,7 +434,9 @@ only_jen_posts() {   # 23 Nov (Matthew: Jen makes "the changes she needs to the 
   printf '%s' "$1" | jq -r '[.conversation[] | select((.from // "" | ascii_downcase | test("^(claude|j\\.?a\\.?r\\.?v\\.?i\\.?s\\.?)$")) | not)] | if length > 0 and all(.from == "Jen McPherson" and .role == "client" and (.scope == ["sixfold"])) then 1 else 0 end' 2>/dev/null || echo 0
 }
 only_matthew() {   # 1 when every person-written message is Matthew's (review 11 Nov: not just the ticket's `by`)
-  printf '%s' "$1" | jq -r '[.conversation[] | select((.from // "" | ascii_downcase | test("^(claude|j\\.?a\\.?r\\.?v\\.?i\\.?s\\.?)$")) | not)] | if length > 0 and all(.from == "Matthew Sharpe") then 1 else 0 end' 2>/dev/null || echo 0
+  # 12 Dec (access review): in the Hiring desk and the Emails apps a name is not proof (a location admin names the people it adds; the Emails
+  # apps' second code is not his): there every message must also carry the role "owner", which only the server stamps, for his own sign-in
+  printf '%s' "$1" | jq -r '(.app // "") as $a | [.conversation[] | select((.from // "" | ascii_downcase | test("^(claude|j\\.?a\\.?r\\.?v\\.?i\\.?s\\.?)$")) | not)] | if length > 0 and all(.from == "Matthew Sharpe" and (if ($a == "hire" or $a == "emails") then (.role // "") == "owner" else true end)) then 1 else 0 end' 2>/dev/null || echo 0
 }
 
 # ---- the practice copy (every mode but off; as the 12 Nov trial) -----------------------------------------------------------------------
@@ -967,6 +969,13 @@ guard_test() {
   is_queue_ticket "$HR" peak && { echo "FAIL: Hiring ticket taken as Peak"; ok=1; } || echo "PASS Hiring ticket not Peak"
   is_queue_ticket "$K" posts && { echo "FAIL: Peak ticket taken as posts"; ok=1; } || echo "PASS Peak ticket not posts"
   is_queue_ticket "$L" peak && { echo "FAIL: staff ticket taken as Peak"; ok=1; } || echo "PASS staff ticket not Peak"
+  # 12 Dec (access review): Matthew's name alone is not Matthew in the Hiring desk or the Emails apps; the server's owner role is
+  local MO='{"app":"hire","conversation":[{"from":"Matthew Sharpe","role":"owner","text":"x"},{"from":"J.A.R.V.I.S.","text":"y"}]}' MA='{"app":"hire","conversation":[{"from":"Matthew Sharpe","role":"admin","mode":"ask","text":"x"}]}'
+  local ME2='{"app":"emails","conversation":[{"from":"Matthew Sharpe","text":"x"}]}' MP='{"app":"peak","conversation":[{"from":"Matthew Sharpe","role":"admin","text":"x"}]}'
+  [ "$(only_matthew "$MO")" = 1 ] && echo "PASS hire: owner-stamped Matthew is Matthew" || { echo "FAIL: hire owner not Matthew"; ok=1; }
+  [ "$(only_matthew "$MA")" = 0 ] && echo "PASS hire: an admin named Matthew Sharpe is not Matthew" || { echo "FAIL: hire name taken as Matthew"; ok=1; }
+  [ "$(only_matthew "$ME2")" = 0 ] && echo "PASS emails: no owner role, not Matthew" || { echo "FAIL: emails name taken as Matthew"; ok=1; }
+  [ "$(only_matthew "$MP")" = 1 ] && echo "PASS peak: unchanged (desk names are set by Matthew)" || { echo "FAIL: peak Matthew lost"; ok=1; }
   [ "$ok" = 0 ] && echo "guard: all PASS" || echo "guard: FAILURES above"
   return "$ok"
 }
