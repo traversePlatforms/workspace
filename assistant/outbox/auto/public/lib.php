@@ -67,7 +67,9 @@ function oaLog(string $ws, array $row): void {
 function oaCookie(): string { return 'oauto'; }
 function oaUser(): ?array {
     static $u = false; if ($u !== false) return $u;
-    if (obSignedIn()) return $u = ['id' => 'matthew', 'name' => 'Matthew Sharpe', 'super' => true, 'roles' => []];
+    /* 12 Dec 2026 (access review): Outbox's second code (Claude Check's) is still the super view, but logged as itself and never 'own':
+       the switches and approving are his own code's only (oaCan) */
+    if (obSignedIn()) return $u = obOwnLogin() ? ['id' => 'matthew', 'name' => 'Matthew Sharpe', 'super' => true, 'own' => true, 'roles' => []] : ['id' => 'claude-check', 'name' => 'Claude Check', 'super' => true, 'own' => false, 'roles' => []];
     $u = oaUserByCookie();
     if ($u === null && oaStaffStart()) $u = oaUserByCookie();   /* one sign-in for the staff (11 Dec 2026), below */
     return $u;
@@ -113,6 +115,7 @@ function oaRole(?array $u, string $ws): ?string { if (!$u) return null; if (!emp
  *  A viewer only looks (5 Dec 2026 night, Matthew: "view and read only access"): no comments either, and api.php refuses it every change. */
 function oaCan(?array $u, array $W, string $what): bool {
     $r = oaRole($u, (string) $W['id']); if ($r === null) return false;
+    if (!empty($u['super']) && empty($u['own']) && in_array($what, ['pause', 'approve', 'settings', 'sendswitch'], true)) return false;   /* the second code: never a switch or an approval (12 Dec 2026) */
     return match ($what) {
         'view' => true,
         'comment' => $r !== 'viewer',

@@ -82,7 +82,8 @@ if ($action === 'me') out(['ok' => true, 'me' => ['name' => $U['name'], 'super' 
 if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
     $sup = !empty($U['super']); $roles = []; foreach ($mine as $w) $roles[$w] = (string) oaRole($U, $w);
     $view = !$sup && !array_filter($roles, fn($r) => $r !== 'viewer');
-    $x = obJv($action, $isPost, $B, $sup ? 'Matthew Sharpe' : (string) $U['name'], $sup, $sup ? ['role' => 'owner'] : ['role' => $view ? 'viewer' : implode(',', array_unique($roles)), 'scope' => array_keys($roles), 'mode' => $view ? 'ask' : 'act']);
+    $own = $sup && !empty($U['own']);   /* 12 Dec 2026: the second code is not the owner in the chat either (ask mode, its own conversations) */
+    $x = obJv($action, $isPost, $B, $own ? 'Matthew Sharpe' : (string) $U['name'], $own, $own ? ['role' => 'owner'] : ($sup ? ['role' => 'viewer', 'scope' => array_keys($roles), 'mode' => 'ask'] : ['role' => $view ? 'viewer' : implode(',', array_unique($roles)), 'scope' => array_keys($roles), 'mode' => $view ? 'ask' : 'act']));
     if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400)); out($x);
 }
 $wid = (string) ($isPost ? ($B['w'] ?? '') : ($_GET['w'] ?? '')); $W = in_array($wid, $mine, true) ? oaWs($wid) : null;

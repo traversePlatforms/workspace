@@ -335,6 +335,9 @@ try {
       r = await req('GET', '/outbox-092b0f/peak/o.php?r=0000000000&s=0'); ok(r.status === 200 && /image\/gif/.test(r.headers['content-type']), 'the open image answers inside Outbox');
       r = await req('GET', '/outbox-092b0f/peak/b.php?r=0000000000&s=0'); ok(r.status === 200 && /did not work/.test(r.text), 'the book-a-time page answers inside Outbox (a bad link says so)');
       r = await api('state'); ok(r.json.peak.from && r.json.peak.from.email === 'partnerships@peakpickleball.us' && r.json.peak.from.shared && !r.json.peak.from.warn, 'Outbox says who the Peak emails go out as');
+      { const HL = r.json.peak.lists.find(l => l.id === 'hot'), SL = r.json.peak.lists.find(l => l.id === 'sponsors');   /* 12 Dec 2026: each list's own sender */
+        ok(HL && HL.from && HL.from.email && HL.from.email !== 'partnerships@peakpickleball.us' && !HL.from.shared && SL.from.email === 'partnerships@peakpickleball.us', 'Hot leads names Matthew\'s own mailbox as its sender; the sponsors list Peak Partnerships (' + (HL && HL.from && HL.from.email) + ')');
+        const HS = r.json.streams.peak.find(x => x.id === 'peak-hot'); ok(HS && HS.messages[0].from.includes(HL.from.email) && !HS.messages[0].from.includes('partnerships@'), 'and the Hot leads row\'s email shows that sender'); }
       /* a Send As refusal (2026-11-19) is said plainly in Outbox */
       fs.writeFileSync(path.join(R, 'peak-mail-data', 'from.json'), JSON.stringify({ sendas: { ok: false, why: '403 ErrorSendAsDenied: no right to send', at: RUN } }));
       r = await api('state'); ok(r.json.summary.attention.some(a => a.level === 'bad' && /^Peak email: Microsoft hasn't finished giving Send As yet, or it was removed: 403 ErrorSendAsDenied/.test(a.text)), 'a Send As refusal is flagged in Outbox in plain words');

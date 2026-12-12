@@ -115,6 +115,8 @@ function obOwnLogin(): bool {
     if (array_key_exists('code', $s)) return $s['code'] === 0;
     return (int) ($s['at'] ?? PHP_INT_MAX) < OB_SECOND_CODE_AT;
 }
+/** who this sign-in is, for the logs (12 Dec 2026, access review): Matthew on his own code; the second code is Claude Check's (read only) */
+function obSigner(): string { return obOwnLogin() ? 'Matthew Sharpe' : 'Claude Check'; }
 function obSettings(): array { return obJ('settings.json', []) + ['peakReturn' => 'old']; }
 function obPeakRedirect(): string { return obSettings()['peakReturn'] === 'outbox' ? OB_REDIRECT_NEW : OB_REDIRECT_OLD; }
 
@@ -622,6 +624,9 @@ function obPeak(): array {
     elseif ($c['connected']) {}
     elseif (($c['status'] ?? '') === 'reconnect') $att[] = ['bad', 'Peak email: the Microsoft sign-in for ' . $c['email'] . ' stopped working. Reconnect it in the Peak section.'];
     else $att[] = ['bad', 'Peak email: Microsoft is not connected yet (Connect Microsoft in the Peak section; Peak\'s admin may need to approve the app).'];
+    /* who each list really goes out as (12 Dec 2026): the Hot leads list from Matthew's own connected mailbox (pmAsMe), the rest as the setting */
+    $fromAll = function_exists('pmFromStatus') ? pmFromStatus($S['settings']) : ['email' => (string) ($c['email'] ?? ''), 'name' => '', 'shared' => false, 'warn' => ''];
+    $listFrom = function (string $k) use ($fromAll): array { $F = function_exists('pmAsMe') && function_exists('pmFromMe') && pmAsMe($k) ? pmFromMe() : $fromAll; return ['email' => (string) ($F['email'] ?? ''), 'name' => (string) ($F['name'] ?? ''), 'shared' => !empty($F['shared'])]; };
     foreach (PM_LISTS as $k => $nm) {
         $L = $st[$k] + ['status' => $S['lists'][$k]['status']]; $pn = 'Peak email, ' . $nm . ' list';
         $draft = pmIsDraft($S['templates'][$k]);
@@ -629,7 +634,7 @@ function obPeak(): array {
         $why = (string) ($L['pausedWhy'] ?? '');
         if ($L['status'] === 'paused') $att[] = [$why !== '' && !str_starts_with($why, 'the email changed') ? 'bad' : 'info', $pn . ': paused' . ($why !== '' ? ' (' . $why . ')' : ($S['lists'][$k]['started'] ? '' : ', not started yet')) . ($draft ? '; the email is still a DRAFT' : '') . '.'];
         if ((int) $L['sent'] >= 20 && (int) $L['bounced'] / max(1, (int) $L['sent']) > 0.08) $att[] = ['bad', $pn . ': bounces over 8% (' . $L['bounced'] . ' of ' . $L['sent'] . ').'];
-        $items[] = ['id' => $k, 'name' => $nm, 'status' => $L['status'], 'draft' => $draft, 'queued' => (int) $L['queued'], 'sent' => (int) $L['sent'], 'replied' => (int) $L['replied'], 'bounced' => (int) $L['bounced'],
+        $items[] = ['id' => $k, 'name' => $nm, 'from' => $listFrom($k), 'status' => $L['status'], 'draft' => $draft, 'queued' => (int) $L['queued'], 'sent' => (int) $L['sent'], 'replied' => (int) $L['replied'], 'bounced' => (int) $L['bounced'],
             'unsubscribed' => (int) $L['unsubscribed'], 'clicked' => (int) $L['clicked'], 'failed' => (int) $L['failed'], 'pausedWhy' => $why,
             /* 2026-11-18: list size, opens, bookings, rates, and who the Peak desk link leaves out */
             'people' => (int) $L['people'], 'orgs' => (int) ($L['orgs'] ?? 0), 'opened' => (int) ($L['opened'] ?? 0), 'booked' => (int) ($L['booked'] ?? 0), 'rates' => (array) ($L['rates'] ?? []), 'skips' => (array) ($L['skips'] ?? []),
@@ -645,7 +650,7 @@ function obPeak(): array {
         if (!empty($L['deskError'])) $att[] = ['bad', $pn . ': ' . $L['deskError']];
     }
     /* who the emails go out as (2026-11-19): a Send As refusal or a shared mailbox that will not open is said plainly here */
-    $from = function_exists('pmFromStatus') ? pmFromStatus($S['settings']) : ['email' => (string) ($c['email'] ?? ''), 'name' => '', 'shared' => false, 'warn' => ''];
+    $from = $fromAll;
     if ($c['connected'] && $from['warn'] !== '') $att[] = ['bad', 'Peak email: ' . $from['warn']];
     $dp = (int) ($st['sponsors']['deskPending'] ?? 0);
     if ($dp) $att[] = ['bad', 'Peak email: ' . $dp . ' updates have not reached the Peak desk yet (the next hourly run tries again).'];
@@ -771,7 +776,9 @@ function obStreams(array $P, array $X, array $T): array {
     if (!empty($P['ready'])) {
         $from = trim(($P['from']['name'] ?? '') . ' <' . ($P['from']['email'] ?? '') . '>');
         $win = (string) $P['window']; $rate = (int) $P['rate'];
+        $from0 = $from;
         foreach ($P['lists'] as $L) {
+            $from = is_array($L['from'] ?? null) && (string) $L['from']['email'] !== '' ? trim($L['from']['name'] . ' <' . $L['from']['email'] . '>') : $from0;   /* the list's own sender (12 Dec 2026) */
             $st = $L['status'] === 'running' ? 'Running' : ($L['status'] === 'done' ? 'Done' : ($L['draft'] ? 'Draft' : 'Paused'));
             if (!empty($L['follow'])) { $out['peak'][] = obPeakFollowStream($L, $P, $from, $st); continue; }
             $w = fn(array $x) => ['sent' => $x['sent'], 'opened' => $x['opened'], 'clicked' => $x['clicked'], 'replies' => $x['replies'], 'conv' => $x['booked'], 'optouts' => $x['optouts'], 'bounces' => $x['bounces'], 'failed' => $x['failed']];
@@ -787,6 +794,7 @@ function obStreams(array $P, array $X, array $T): array {
                 'messages' => [['label' => 'The email' . ($L['draft'] ? ' (still a DRAFT: it cannot be sent)' : ''), 'from' => $from, 'subject' => $L['template']['subject'], 'preview' => $L['template']['body'],
                     'note' => 'Merge fields {first}, {company}, {town} and {book} are filled in for each person. Matthew\'s signature, Peak\'s postal address and the unsubscribe line are added under it.']]]);
         }
+        $from = $from0;
         $TC = $P['tours']; $tw = $TC['words'];
         $out['peak'][] = obStream(['id' => 'peak-tours', 'ref' => 'tours', 'name' => 'Tour confirmations', 'desc' => 'The confirmation, change or cancellation of a tour booked on the Peak desk, with a calendar invite.', 'who' => 'The visitor whose tour it is',
             'enabled' => (bool) $TC['on'], 'status' => $TC['on'] ? 'Running' : 'Paused', 'statusWhy' => $TC['on'] ? 'on' : 'off until the wording is approved in the Peak desk (More, Settings)', 'last' => 0, 'updated' => $TC['updated'], 'nextText' => 'when a tour is booked, moved or cancelled',

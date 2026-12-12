@@ -59,6 +59,23 @@ try {
   }
   ok((await call('peak', 'api.php', 'signin', { code: 'CHECKCODE1234' }, 'chk')).ok && (await call('peak', 'api.php', 'state', undefined, 'chk')).company === 'peak', 'the second code signs in to Peak\'s app');
   ok((await call('sixfold', 'api.php', 'signin', { code: 'CHECKCODE1234' }, 'chk2'))._status === 401, 'and is not a code anywhere it was not added');
+  /* 12 Dec 2026 (access review): the second code (Claude Check's, read only by design) presses nothing in the Peak sender, flips no
+     automation switch, approves nothing, and is not the owner in the chat; Matthew's own code still does */
+  {
+    mkdirSync(path.join(R, 'peak-mail-data'), { recursive: true });   /* the Peak sender answers only with its data folder there */
+    const pm = async (action, body, who) => { const r = await fetch(O + '/' + APPS.peak.dir + '/peak/api.php?action=' + action, { method: 'POST', headers: { cookie: Object.entries(jar[who] || {}).map(([k, v]) => k + '=' + v).join('; '), 'Content-Type': 'application/json', 'X-PM': '1' }, body: JSON.stringify(body) }); let j = {}; try { j = JSON.parse(await r.text()); } catch {} j._status = r.status; return j; };
+    const bad = []; for (const [a, b] of [['start', { list: 'x' }], ['pause', { list: 'x' }], ['template', { list: 'x', subject: 's', body: 'b' }], ['settings', { s: { rate: 5 } }], ['connect', {}], ['disconnect', {}], ['unsuppress', { address: 'a@b.co' }], ['import', {}]]) { const r = await pm(a, b, 'chk'); if (r._status !== 403) bad.push(a + ':' + r._status); }
+    ok(!bad.length, 'Peak sender: the second code is refused Start, Pause, the email, settings, Connect, Disconnect, un-suppress and import (' + bad.join() + ')');
+    ok((await pm('pause', { list: 'nosuchlist' }, 'peak'))._status === 400, 'Peak sender: Matthew\'s own code still gets past that check (to "Which list?")');
+    const me = await call('peak', 'auto/api.php', 'me', undefined, 'chk'); ok(me._status === 200 && me.me.name === 'Claude Check', 'automations: the second code is logged as Claude Check, not Matthew (' + (me.me && me.me.name) + ')');
+    const cs = await call('peak', 'auto/api.php', 'state', undefined, 'chk', '&w=peak'); ok(cs.me && cs.me.can && !cs.me.can.approve && !cs.me.can.settings && !cs.me.can.sendswitch && !cs.me.can.pause, 'automations: the second code may not approve, pause or change settings or the send switch');
+    ok((await call('peak', 'auto/api.php', 'sendswitch', { w: 'peak', on: false }, 'chk'))._status === 403 && (await call('peak', 'auto/api.php', 'wson', { w: 'peak', on: false }, 'chk'))._status === 403, 'automations: the second code is refused the send switch and the workspace switch');
+    const ms = await call('peak', 'auto/api.php', 'state', undefined, 'peak', '&w=peak'); ok(ms.me && ms.me.name === 'Matthew Sharpe' && ms.me.can.settings && ms.me.can.sendswitch, 'automations: Matthew\'s own code keeps settings and the send switch');
+    ok((await call('peak', 'api.php', 'jvlist', undefined, 'chk')).admin === false && (await call('peak', 'api.php', 'jvlist', undefined, 'peak')).admin === true, 'the chat: the second code sees only its own conversations; Matthew\'s code sees everyone\'s');
+    ok((await call('peak', 'api.php', 'peakreturn', { to: 'old' }, 'chk'))._status === 403, 'Peak\'s Microsoft return switch: not for the second code');
+    ok(spawnSync('php', [path.join(PUB, APPS.sixfold.dir, 'cli.php'), 'addcode'], { input: 'CHECKCODE5678', env }).status === 0 && (await call('sixfold', 'api.php', 'signin', { code: 'CHECKCODE5678' }, 'chk6')).ok, 'a second code on Sixfold\'s app signs in');
+    ok((await call('sixfold', 'api.php', 'sxsave', { kind: 'aftercare', lines: {} }, 'chk6'))._status === 403 && (await call('sixfold', 'api.php', 'sxrestore', { kind: 'aftercare', v: '1' }, 'chk6'))._status === 403, 'Sixfold\'s Change the words: save and put back refused for the second code');
+  }
   ok((await call('peak', 'api.php', 'sxwords'))._status === 404 && (await call('traverse', 'api.php', 'sxsave', { kind: 'aftercare', lines: {} }))._status === 404, 'Sixfold\'s Change the words answers 404 outside Sixfold\'s app');
   ok((await call('sixfold', 'api.php', 'peakreturn', { to: 'old' }))._status === 404, 'Peak\'s redirect switch answers 404 outside Peak\'s app');
   /* automations: each app's own workspaces, Matthew included */

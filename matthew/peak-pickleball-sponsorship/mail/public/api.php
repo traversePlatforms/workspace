@@ -43,7 +43,11 @@ if (!function_exists('pmSiteSignedIn')) {
     if ((int) $ses[$tokH]['last'] < $now - 3600) { $ses[$tokH]['last'] = $now; pmW('sessions.json', $ses); }   /* a rolling year */
     if ($action === 'signout') { unset($ses[$tokH]); pmW('sessions.json', $ses); setcookie('peakmail', '', ['expires' => 1, 'path' => $path]); out(['ok' => true]); }
 }
-$BY = 'Matthew Sharpe';
+/* who pressed it (12 Dec 2026, access review): inside Outbox its second code (Claude Check's, read only by design) is logged as itself and
+   may not press Start or Pause, save an email or the settings, connect or disconnect Microsoft, or take an address off do-not-email */
+$OWN = !function_exists('pmSiteSignedIn') || !function_exists('obOwnLogin') || obOwnLogin();
+$BY = $OWN ? 'Matthew Sharpe' : 'Claude Check';
+if ($isPost && !$OWN && in_array($action, ['start', 'pause', 'template', 'settings', 'connect', 'disconnect', 'unsuppress', 'import'], true)) fail('Only Matthew, on his own code, does this. This sign-in looks only.', 403);
 $needList = function () use ($body): string { $l = (string) ($body['list'] ?? $_GET['list'] ?? ''); if (!isset(PM_LISTS[$l])) fail('Which list?'); return $l; };
 
 /* ---- what the page shows ---- */

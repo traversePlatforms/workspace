@@ -131,7 +131,7 @@ function attHtml() {
   return '<ul class="att sxatt" id="att">' + (A.length ? A.slice(0, F4).map(li).join('') + (A.length > F4 ? '<li class="more"><details><summary>' + (A.length - F4) + ' more to know</summary><ul class="att">' + A.slice(F4).map(li).join('') + '</ul></details></li>' : '') : '<li class="info">Nothing needs you right now.</li>') + '</ul>';
 }
 const LEADS = {
-  peak: () => 'Every Peak email here goes out as ' + esc((V.peak.from && V.peak.from.name) || 'Peak Partnerships') + ' &lt;' + esc((V.peak.from && V.peak.from.email) || 'partnerships@peakpickleball.us') + '&gt;; replies are read from there onto the Peak desk. The list blasts switch here or in the Peak controls below; tour confirmations and desk emails switch in the Peak desk.',
+  peak: () => 'Every Peak email here goes out as ' + esc((V.peak.from && V.peak.from.name) || 'Peak Partnerships') + ' &lt;' + esc((V.peak.from && V.peak.from.email) || 'partnerships@peakpickleball.us') + '&gt;' + (V.peak.lists || []).filter(L => L.from && L.from.email && V.peak.from && L.from.email !== V.peak.from.email).map(L => ', except the ' + esc(L.name) + ' list, which goes as ' + esc(L.from.name ? L.from.name + ' <' + L.from.email + '>' : L.from.email)).join('') + '; replies are read from there onto the Peak desk. The list blasts switch here or in the Peak controls below; tour confirmations and desk emails switch in the Peak desk.',
   sixfold: () => 'These come from the Sixfold app (Brandon\'s company, run by Jen); nothing here turns one on or off or changes who gets it. <b>One thing you can change here:</b> the words of the four customer emails (Change the words, in each one\'s drawer), which go to Jen\'s customers.',
   traverse: () => 'The Prospect Desk, the website, sign-ups and the client apps. <b>Read only</b> here.',
   surge: () => 'No email is sent automatically for Surge. When one is, it shows here.',
@@ -187,7 +187,7 @@ async function peakApi(action, body, get) {
   if (!j.ok) throw new Error(j.error || 'Something went wrong.'); return j;
 }
 async function peakSwitch(k) {
-  const L = (V.peak.lists || []).find(x => x.id === k); if (!L) return; const F0 = V.peak.from || {};
+  const L = (V.peak.lists || []).find(x => x.id === k); if (!L) return; const F0 = (L.from && L.from.email) ? L.from : (V.peak.from || {});   /* the list's own sender (12 Dec: Hot leads go from Matthew's own mailbox) */
   let msg = '', cls = 'ok';
   try {
     if (L.status === 'running') { await peakApi('pause', {list: k}); msg = esc(L.name) + ' paused. Nothing more goes out from this list until you press Start.' }
