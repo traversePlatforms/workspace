@@ -682,6 +682,14 @@ if (($me['role'] ?? '') === 'admin' && (string) $me['name'] === 'Matthew Sharpe'
 $ME = (string) $me['name'];
 if ($action === 'signout') { unset($ses[$tokH]); jwrite('sessions.json', $ses); setcookie('prospectdesk', '', ['expires' => 1, 'path' => '/']); out(['ok' => true]); }
 if ($action === 'me') out(['ok' => true, 'name' => $ME, 'role' => $me['role']]);
+/* How to use (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the guides as PDFs from
+   the data folder (howto/, never public). 'all' for every sign-in; 'admin' (Leads, Email, Settings) for an admin only */
+if ($action === 'howto') {
+    $k = (string) ($_GET['k'] ?? 'all'); $f = ['all' => 'prospect-desk-how-to.pdf', 'admin' => 'prospect-desk-admin-how-to.pdf'][$k] ?? '';
+    if ($k === 'admin' && (string) ($me['role'] ?? '') !== 'admin') fail('That guide is Matthew\'s.', 403);
+    $p = DATA_DIR . '/howto/' . $f; if ($f === '' || !is_file($p)) fail('Not found.', 404);
+    header_remove('Content-Type'); header('Content-Type: application/pdf'); header('Cache-Control: private, no-store'); header('Content-Disposition: inline; filename="' . $f . '"'); header('Content-Length: ' . filesize($p)); readfile($p); exit;
+}
 $OUTREACH = (string) ($me['role'] ?? '') === 'outreach';
 if ($OUTREACH) {   /* 2026-11-21: the outreach account (the header says what it may do) */
     if (!in_array($action, OUTREACH_OK, true)) fail('This account logs calls and messages and adds notes. That part of the desk is Matthew\'s.', 403);

@@ -30,6 +30,13 @@ tick (put: name, site, her note, who, when, where seen, the card's phone / email
 edits, take off). Unticked before anyone worked it: gone; after: kept, marked. They are kept apart from the prospects, so the queue
 and the templates can never reach them. Nothing here sends an email.
 
+## How to use (12 Dec 2026)
+
+**How to use** in the top bar opens `api/desk.php?action=howto&k=all` (every sign-in); **Matthew's tabs** opens `k=admin` (admins only,
+403 for outreach). The PDFs live in the data folder, `traverse-prospects-data/howto/` (0700, never public). Sources in `howto/`:
+`prospect-desk-how-to.md` and `prospect-desk-admin-how-to.md`, the pictures from `howto/shots.mjs` (a throwaway desk with an invented
+seed; the real seed is never read), `bash howto/build.sh` rebuilds, then upload the two PDFs to `traverse-prospects-data/howto/`.
+
 ## Email to many
 
 One message per company, written from the trade's template (Settings; merge fields {company}, {city}, {first}, {trade}), each to one
