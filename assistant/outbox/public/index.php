@@ -56,7 +56,8 @@ a.tv-home[hidden]{display:none!important}
   <a class="logo" href="./"><i aria-hidden="true"></i>Emails<?= $name !== '' ? '<span class="lco">' . $e($name) . '</span>' : '' ?></a>
   <label class="ws<?= $auto ? '' : ' hide' ?>" title="Client workspace"><small>Workspace</small><select id="wsel" class="wsel" aria-label="Workspace"></select></label>
   <span class="hsp"></span>
-  <span class="thm" role="group" aria-label="Theme"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></span>
+<?php $hf = obData() . '/how-to-use.pdf'; if (is_file($hf)): /* 12 Dec 2026: the app's how-to (assistant/outbox/howto/), in this app's data folder (Peak's only for now), served by howto.php to signed-in people */ ?>  <a class="btn sm howto" id="howto" href="howto.php?v=<?= (string) @filemtime($hf) ?>" target="_blank" rel="noopener" title="How to use this app (PDF)">How to use</a>
+<?php endif; ?>  <span class="thm" role="group" aria-label="Theme"><button type="button" data-t="auto">Auto</button><button type="button" data-t="light">Light</button><button type="button" data-t="dark">Dark</button></span>
   <span class="who" id="who"><?php if (!$auto && $ob): ?><span>Matthew Sharpe<small>Owner</small></span><button type="button" class="btn sm ghost" id="sxout">Sign out</button><?php endif; ?></span>
 </header>
 <div class="navw"><nav class="tabs" id="nav" aria-label="Sections">
