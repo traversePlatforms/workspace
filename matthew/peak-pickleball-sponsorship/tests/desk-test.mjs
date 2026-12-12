@@ -1507,14 +1507,15 @@ try {
       let g1 = GM.calls, rq = await b('inboxreply', { iid: FA, subject: 'RE: Venue question', text: 'Yes, happy to.' });
       let W1 = await lst('wait');
       ok(rq.ok && rq.state === 'sent' && GM.calls === g1 + 1 && W1.items.some((x) => x.iid === FA && x.box === 'wait') && !(await has('open', FA)), 'a reply moves it to Waiting on them by itself (no Done pressed)');
-      ok(W1.items.find((x) => x.iid === FA).claim.by === 'Test Seller', 'Waiting: the claim shows there too (the one who replied)');
+      ok(W1.items.find((x) => x.iid === FA)?.claim?.by === 'Test Seller', 'Waiting: the claim shows there too (the one who replied)');
       g1 = GM.calls; let lk = await c2('inboxreply', { iid: FA, subject: 'RE: Venue question', text: 'Me too' }), lk2 = await c2('dmsend', { world: 'sponsor', id: EA.id, to: 'sam@fourlists.com', subject: 'Hi', text: 'Hi Sam' });
       ok(lk._status === 409 && lk2._status === 409 && /Test Seller is answering this/.test(lk2.error) && GM.calls === g1, 'and in Waiting it is still locked: the second seller can’t answer it, from the Inbox or a card (nothing sent)');
       /* they write back: the new email is its own row on To answer; the older one leaves Waiting (superseded) */
-      const FB = inIn({ from: 'Sam@FourLists.com', name: 'Sam Four', subject: 'RE: Venue question', at: now - 40, text: 'Great, what about Saturday?', mid: 'AAMkFour2', mb: MB, imid: '<four2@fourlists.com>' });
+      /* 12 Dec: it comes after our reply in time (a reply that went after their email answers it, wherever in the conversation it went) */
+      const FB = inIn({ from: 'Sam@FourLists.com', name: 'Sam Four', subject: 'RE: Venue question', at: (await new Promise((r) => setTimeout(r, 1100)), Math.floor(Date.now() / 1000)), text: 'Great, what about Saturday?', mid: 'AAMkFour2', mb: MB, imid: '<four2@fourlists.com>' });
       let D4 = await lst('done'), fa = D4.items.find((x) => x.iid === FA);
       ok(FB !== FA && await has('open', FB) && !(await has('wait', FA)) && fa && fa.how === 'newer' && fa.newer === FB, 'they write back (same sender, same subject without “RE:”): the new email is on To answer; the older one leaves Waiting (Done: they wrote again)');
-      ok((await lst('open')).items.find((x) => x.iid === FB).claim.by === 'Test Seller' && (await lst('all')).items.filter((x) => [FA, FB].includes(x.iid)).length === 2, 'the new email carries over the claim (24 Nov), and nothing is listed twice');
+      ok((await lst('open')).items.find((x) => x.iid === FB)?.claim?.by === 'Test Seller' && (await lst('all')).items.filter((x) => [FA, FB].includes(x.iid)).length === 2, 'the new email carries over the claim (24 Nov), and nothing is listed twice');
       const FC = inIn({ from: 'sam@fourlists.com', subject: 'A different thing', at: now - 30, mid: 'AAMkFour3', mb: MB, imid: '<four3@fourlists.com>' });
       ok(await has('open', FC) && await has('open', FB), 'another subject from the same sender is its own conversation');
       /* Back to To answer */
@@ -1599,11 +1600,11 @@ try {
       ok(lk._status === 409 && lk.claim.by === 'Second Seller' && lk2._status === 409 && /Second Seller is answering this/.test(lk2.error) && GM.calls === g1, 'the carried-over claim locks: another seller’s reply and card send are refused (nothing sent)');
       ok((await b('inboxclaim', { iid: CB, on: true }))._status === 409 && (await b('inboxclaim', { iid: CB, on: false }))._status === 409 && (await b('inboxanswered', { iid: CB, on: true }))._status === 409, 'and they can’t claim it, release it or mark it answered');
       g1 = GM.calls; rq = await c2('inboxreply', { iid: CB, subject: 'RE: Sponsor pack', text: 'Pack attached.' });
-      ok(rq.ok && rq.state === 'sent' && GM.calls === g1 + 1 && (await lst('wait')).items.find((x) => x.iid === CB).claim.by === 'Second Seller', 'the claimer replies to the newer email: sent, Waiting on them, still theirs');
-      const CC = thr(3, 'RE: RE: Sponsor pack', now - 85);
-      ok((await lst('open')).items.find((x) => x.iid === CC).claim.by === 'Second Seller', 'a third email carries it along the chain');
-      ok((await a('inboxclaim', { iid: CC, on: false })).ok && !(await lst('open')).items.find((x) => x.iid === CC).claim && (await lst('done')).items.find((x) => x.iid === CB).claim.by === 'Second Seller', 'an admin releases the carried-over claim on the newer email (its own unclaim row wins); the older one keeps its claim');
-      ok((await b('inboxclaim', { iid: CC, on: true })).ok && (await lst('open')).items.find((x) => x.iid === CC).claim.by === 'Test Seller', 'then anyone may claim it');
+      ok(rq.ok && rq.state === 'sent' && GM.calls === g1 + 1 && (await lst('wait')).items.find((x) => x.iid === CB)?.claim?.by === 'Second Seller', 'the claimer replies to the newer email: sent, Waiting on them, still theirs');
+      const CC = thr(3, 'RE: RE: Sponsor pack', (await new Promise((r) => setTimeout(r, 1100)), Math.floor(Date.now() / 1000)));   /* 12 Dec: it comes after the reply (an earlier one would be answered by it) */
+      ok((await lst('open')).items.find((x) => x.iid === CC)?.claim?.by === 'Second Seller', 'a third email carries it along the chain');
+      ok((await a('inboxclaim', { iid: CC, on: false })).ok && !(await lst('open')).items.find((x) => x.iid === CC).claim && (await lst('done')).items.find((x) => x.iid === CB)?.claim?.by === 'Second Seller', 'an admin releases the carried-over claim on the newer email (its own unclaim row wins); the older one keeps its claim');
+      ok((await b('inboxclaim', { iid: CC, on: true })).ok && (await lst('open')).items.find((x) => x.iid === CC)?.claim?.by === 'Test Seller', 'then anyone may claim it');
       /* ---- Mark as answered (2026-11-24): answered outside the desk ---- */
       const ans = (n, subj, at, from = 'ann@answered.com') => inIn({ from, name: 'Ann Swered', subject: subj, at, text: 'Question ' + n, mid: 'AAMkAns' + n, mb: MB, imid: '<ans' + n + '@answered.com>' });
       const MA = ans(1, 'Tour times', now - 80);
@@ -1614,20 +1615,20 @@ try {
       ok(ma15.box === 'done' && ma15.how === 'auto', 'and closes after 14 days with no answer, like a reply');
       ok((await b('inboxanswered', { iid: MA, on: false })).ok && await has('open', MA) && !(await lst('open')).items.find((x) => x.iid === MA).claim && !(await lst('open')).items.find((x) => x.iid === MA).answered, 'Undo: back on To answer, and the claim it took is released');
       ok((await b('inboxanswered', { iid: MA, on: true })).ok && await has('wait', MA), 'marked again');
-      const MA2 = ans(2, 'RE: Tour times', now - 70);
-      ok(await has('open', MA2) && (await lst('done')).items.find((x) => x.iid === MA).how === 'newer' && (await lst('open')).items.find((x) => x.iid === MA2).claim.by === 'Test Seller', 'they write again: the new email is on To answer (Test Seller’s through the carried-over claim), the marked one is Done');
+      const MA2 = ans(2, 'RE: Tour times', (await new Promise((r) => setTimeout(r, 1100)), Math.floor(Date.now() / 1000)));   /* 12 Dec: after the mark in time */
+      ok(await has('open', MA2) && (await lst('done')).items.find((x) => x.iid === MA).how === 'newer' && (await lst('open')).items.find((x) => x.iid === MA2)?.claim?.by === 'Test Seller', 'they write again: the new email is on To answer (Test Seller’s through the carried-over claim), the marked one is Done');
       /* after a back row */
       const MB1 = ans(3, 'Banner sizes', now - 60, 'bo@answered.com');
       await b('inboxreply', { iid: MB1, subject: 'RE: Banner sizes', text: 'Sizes attached.' });
       ok(await has('wait', MB1) && (await b('inboxback', { iid: MB1 })).ok && (await lst('open')).items.find((x) => x.iid === MB1).how === 'back', 'replied, then Back to To answer');
       ok((await b('inboxanswered', { iid: MB1, on: true })).ok && (await lst('wait')).items.some((x) => x.iid === MB1 && x.how === '' && !x.back && x.answered.by === 'Test Seller'), 'Mark as answered after the back row cancels it: Waiting on them');
-      ok((await b('inboxanswered', { iid: MB1, on: false })).ok && (await lst('open')).items.find((x) => x.iid === MB1).how === 'back' && (await lst('open')).items.find((x) => x.iid === MB1).claim.by === 'Test Seller', 'Undo puts the back row back (To answer), and the claim from the reply stays');
+      ok((await b('inboxanswered', { iid: MB1, on: false })).ok && (await lst('open')).items.find((x) => x.iid === MB1).how === 'back' && (await lst('open')).items.find((x) => x.iid === MB1)?.claim?.by === 'Test Seller', 'Undo puts the back row back (To answer), and the claim from the reply stays');
       ok((await b('inboxanswered', { iid: FC, on: false })).same && (await b('inboxanswered', { iid: B3, on: true }))._status === 400 && (await b('inboxanswered', { iid: MA, on: true }))._status === 400, 'Undo on one never marked: nothing; Other or Done ones can’t be marked');
       /* the lock */
       const ML = ans(4, 'Invoice', now - 50, 'cy@answered.com');
       ok((await c2('inboxclaim', { iid: ML, on: true })).ok && (await b('inboxanswered', { iid: ML, on: true }))._status === 409 && /Second Seller is answering this/.test((await b('inboxanswered', { iid: ML, on: true })).error) && await has('open', ML), 'someone else’s claim: a seller can’t mark it answered');
       ok((await a('inboxanswered', { iid: ML, on: true })).ok && (await lst('wait')).items.some((x) => x.iid === ML && x.claim.by === 'Second Seller' && x.answered.by === 'Test Admin'), 'an admin can (the claim stays the claimer’s)');
-      ok((await b('inboxanswered', { iid: ML, on: false }))._status === 409 && (await c2('inboxanswered', { iid: ML, on: false })).ok && await has('open', ML) && (await lst('open')).items.find((x) => x.iid === ML).claim.by === 'Second Seller', 'Undo: refused for another seller; the claimer undoes it and keeps the claim');
+      ok((await b('inboxanswered', { iid: ML, on: false }))._status === 409 && (await c2('inboxanswered', { iid: ML, on: false })).ok && await has('open', ML) && (await lst('open')).items.find((x) => x.iid === ML)?.claim?.by === 'Second Seller', 'Undo: refused for another seller; the claimer undoes it and keeps the claim');
       ok((await cc('inboxanswered', { iid: ML, on: true }))._status === 403, 'Claude Check marks nothing');
       /* ---- Reply all (2026-11-26, Matthew: "add the reply all option to the desk just in case more people do it"). Who else an email went to
          is looked up from the stand-in for Microsoft (GM.rcpt) and kept; nothing reaches Microsoft. ---- */
@@ -1764,8 +1765,9 @@ try {
         let oD = (await mm('inboxone&iid=' + DANA)).item;
         ok(oD.outcomes.length === 2 && oD.outcomes[0].st === 'Talking' && oD.outcomes[0].amount === null && oD.outcomes[1].amount === 2400 && oD.outcomes[1].at >= t0 && lines('inbox.log').filter((l) => /"t":"outcome"/.test(l)).length === 2, 'both kept, dated, in order (the log has both rows)');
         /* a later email in the thread follows it, even after someone else wrote to them */
-        pmlog([{ t: 'deskmail', ref: 'dmml00000009', to: 'dana@mltest.com', from: MB, w: 'sponsor', org: CD.id, by: 'Test Seller', subject: 'Something else', ok: true, at: t0 - 60 }]);
-        const DANA2 = inL({ from: 'dana@mltest.com', name: 'Dana Test', subject: 'RE: Hosting your next event at Peak Pickleball', at: t0 - 30, text: 'ZZDANA2 Thursday works', mid: 'AAMkML8', mb: MB, imid: '<ml8@mltest.com>', w: 'sponsor', id: CD.id });
+        await new Promise((r) => setTimeout(r, 1100));   /* 12 Dec: Test Seller's email goes after Matthew's reply, and their newer one after both */
+        pmlog([{ t: 'deskmail', ref: 'dmml00000009', to: 'dana@mltest.com', from: MB, w: 'sponsor', org: CD.id, by: 'Test Seller', subject: 'Something else', ok: true, at: Math.floor(Date.now() / 1000) }]);
+        const DANA2 = inL({ from: 'dana@mltest.com', name: 'Dana Test', subject: 'RE: Hosting your next event at Peak Pickleball', at: (await new Promise((r) => setTimeout(r, 1100)), Math.floor(Date.now() / 1000)), text: 'ZZDANA2 Thursday works', mid: 'AAMkML8', mb: MB, imid: '<ml8@mltest.com>', w: 'sponsor', id: CD.id });
         MY = await mm('myleads');
         ok(lines('inbox.log').map((l) => JSON.parse(l)).find((r) => r.t === 'in' && r.iid === DANA2).via.by === 'Test Seller' && ids(MY).includes(DANA2) && !ids(await b('inbox')).includes(DANA2), 'their newer email in the thread goes where the thread is (My leads), even though Test Seller emailed her since');
         ok(ids(await mm('myleads&f=done')).includes(DANA) && oD.outcomes.length === 2 && (await mm('inboxone&iid=' + DANA2)).item.outcomes.length === 2, 'the older one counts as Done; the Outcome belongs to the thread');
@@ -1782,7 +1784,7 @@ try {
         MY = await mm('myleads&f=sent'); const s2 = MY.items.find((x) => x.iid === DANA2);
         ok(MY.counts.sent === 2 && s2 && s2.sentIn.to === 'Cai Test' && s2.ev.length === 1 && s2.ev[0].note === 'Please book her a tour' && !ids(await mm('myleads')).includes(DANA2), 'My leads keeps a line for it under Sent to the Inbox (read only there)');
         /* a later email follows it to the Inbox, to Cai Test */
-        const DANA3 = inL({ from: 'dana@mltest.com', name: 'Dana Test', subject: 'Re: Hosting your next event at Peak Pickleball', at: t0 - 10, text: 'ZZDANA3 also Friday', mid: 'AAMkML9', mb: MB, imid: '<ml9@mltest.com>' });
+        const DANA3 = inL({ from: 'dana@mltest.com', name: 'Dana Test', subject: 'Re: Hosting your next event at Peak Pickleball', at: (await new Promise((r) => setTimeout(r, 1100)), Math.floor(Date.now() / 1000)), text: 'ZZDANA3 also Friday', mid: 'AAMkML9', mb: MB, imid: '<ml9@mltest.com>' });
         CI2 = await cai('inbox'); ok(CI2.items.find((x) => x.iid === DANA3).claim.by === 'Cai Test' && ids(await mm('myleads&f=sent')).includes(DANA3), 'their next email follows: in the Inbox with Cai Test’s claim; Matthew still sees it, read only');
         /* Bring back */
         ok((await mm('myback', { iid: DANA3 })).ok, 'Bring back (nobody has replied since)');
@@ -2796,7 +2798,50 @@ try {
           const fut = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', 'thlist'], { env: { ...env, DESK_NOW: String(Math.floor(Date.now() / 1000) + 6 * 86400) }, input: '{}', encoding: 'utf8' }), F = JSON.parse(fut);
           const p2 = F.past.find((t) => t.who === 'Visitor Later');
           ok(F.ok && p2 && p2.out === 'toured' && !F.up.some((t) => t.who === 'Visitor Later') && F.past.every((t, i, L) => !i || [L[i - 1].date, L[i - 1].time].join(' ') >= [t.date, t.time].join(' ')), 'six days on: it is under Recent, newest first, marked toured');
-          ok((await mc('tourdel', { world: 'sponsor', tid: T1.tid })).ok && (await mc('tourdel', { world: 'sponsor', tid: T2.tid })).ok && !(await bri('thlist')).up.some((t) => /Visitor (Today|Later)/.test(t.who)), 'a cancelled tour leaves the list (the two test tours cancelled again)'); }
+          ok((await mc('tourdel', { world: 'sponsor', tid: T1.tid })).ok && (await mc('tourdel', { world: 'sponsor', tid: T2.tid })).ok && !(await bri('thlist')).up.some((t) => /Visitor (Today|Later)/.test(t.who)), 'a cancelled tour leaves the list (the two test tours cancelled again)');
+          /* 12 Dec (Matthew: "make the actual tours look like the calendar system we have and when they click them it should just open the company
+             card"): each tour carries its company's id and the calendar's answer; one tour today stays for the screen check, cancelled there */
+          const T3r = await freeRec(), T3 = await mc('tour', { world: 'sponsor', id: T3r.id, date: later(0), time: '10:00', who: 'Visitor Screen', mail: false });
+          const u3 = (await bri('thlist')).up.find((t) => t.who === 'Visitor Screen');
+          ok(T3.ok && u3 && u3.lead === T3r.id && u3.world === 'sponsor' && typeof u3.rsv === 'string' && !/@/.test(JSON.stringify(u3)), '12 Dec: each tour on the Tours list carries its company id (lead) and the calendar’s answer (rsv), never an email');
+          globalThis.__TH.tour = { id: T3r.id, del: () => mc('tourdel', { world: 'sponsor', tid: T3.tid }) }; }
+        /* 12 Dec (Matthew: My leads "emails to answer" counted emails he had already answered): an email counts as answered when anything went to
+           them after it came: a desk reply on another email of the same conversation, or a send to their address in his Outlook's or Peak
+           Partnerships' Sent Items; their quick automatic reply to our own email waits on them. A throwaway data folder, its own Sent Items file. */
+        { const UD = mkdtempSync(join(tmpdir(), 'pdans-')), UM = mkdtempSync(join(tmpdir(), 'pdansm-')), N0 = 1797000000;
+          const ux = (code, extra = {}) => execFileSync('php', ['-r', 'require getenv("STORE"); require getenv("TM"); require getenv("BL"); tmLoad(); ' + code], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), TM: join(WEB, 'api/tour-mail.php'), BL: join(WEB, 'api/book-lib.php'), DESK_DATA: UD, PEAK_MAIL_DATA: UM, ...extra } });
+          writeFileSync(join(UD, 'sent-items.json'), JSON.stringify({ last: { me: N0, shared: N0 }, sends: [
+            { id: 's1', b: 'shared', at: N0 - 100, to: ['mind@answertest.example'] },   /* sent from Outlook as Peak Partnerships after their email */
+            { id: 's2', b: 'me', at: N0 - 5000, to: ['blake@answertest.example'] },     /* his own Outlook, before their email: not an answer */
+            { id: 's3', b: 'shared', at: N0 - 2008, to: ['info@mash.example', 'info2@mash.example'] },   /* our email, 8 seconds before their mail */
+            { id: 's4', b: 'shared', at: N0 - 100, to: ['back@answertest.example'] }] }));
+          /* the blast that went to Mash (the email sender's own log), so their quick automatic reply is known as one */
+          writeFileSync(join(UM, 'events.log'), JSON.stringify({ t: 'sent', to: 'info@mash.example', at: N0 - 2008, by: 'Matthew Sharpe', l: 'sponsors', subject: 'Partnering with Peak' }) + '\n' + JSON.stringify({ t: 'sent', to: 'info2@mash.example', at: N0 - 2008, by: 'Matthew Sharpe', l: 'sponsors', subject: 'Partnering with Peak' }) + '\n');
+          const R = (iid, from, subject, at, text, x = {}) => ({ iid, from, name: '', subject, at, text, cat: 'mail', ...x });
+          const ALL = [
+            R('z1', 'akash@zenith.example', 'Re: Agreement', N0 - 9000, 'first question', { replies: [{ ok: true, at: N0 - 6000, by: 'Matthew Sharpe', why: '' }] }),
+            R('z2', 'akash@zenith.example', 'Re: Agreement', N0 - 7000, 'second question, before the reply that went on the first email'),
+            R('y1', 'kim@zenith2.example', 'Re: Tour', N0 - 9000, 'a question', { replies: [{ ok: true, at: N0 - 8000, by: 'Bria', why: '' }] }),
+            R('y2', 'kim@zenith2.example', 'Re: Tour', N0 - 1000, 'a new question after the reply'),
+            R('m1', 'mind@answertest.example', 'Re: Peak tour', N0 - 3000, 'Can we move it?'),
+            R('b1', 'blake@answertest.example', 'Re: agreement', N0 - 3000, 'We need changes to the agreement before we sign. '.repeat(3)),
+            R('a1', 'info@mash.example', 'Inquiry', N0 - 2000, 'Thank you for your inquiry, we will try and respond within 24hrs. Cheers!'),
+            R('a2', 'info2@mash.example', 'Inquiry', N0 - 2000, 'A real long answer. '.repeat(30)),
+            R('k1', 'back@answertest.example', 'Hello', N0 - 3000, 'hi', { back: { by: 'Matthew Sharpe', at: N0 - 50 } })];
+          const ST = JSON.parse(ux('echo json_encode(inStates1(json_decode(getenv("A"), true), (int) getenv("N")));', { A: JSON.stringify(ALL), N: String(N0) }));
+          const bx = (i) => ST[i].b + (ST[i].out ? ':' + ST[i].out.how + (ST[i].out.box ? '/' + ST[i].out.box : '') + (ST[i].out.auto ? '/auto' : '') : '');
+          ok(bx('z2') === 'wait:thread' && ST.z2.out.by === 'Matthew Sharpe' && bx('y2') === 'open', `a desk reply on another email of the conversation answers the one before it (Zenith's 9:49 email: ${bx('z2')}); their newer email after it still waits (${bx('y2')})`);
+          ok(bx('m1') === 'wait:outlook/shared' && bx('b1') === 'open', `a send to their address from Peak Partnerships' Sent Items after their email answers it (${bx('m1')}); one from before it does not (${bx('b1')})`);
+          ok(bx('a1') === 'wait:blast/shared/auto' && bx('a2') === 'open', `their short automatic reply 8 seconds after our blast waits on them (${bx('a1')}); a long real email does not (${bx('a2')})`);
+          ok(bx('k1') === 'open', 'Back to To answer after the Outlook send still puts it back');
+          /* the look at both Sent Items (read only): the tests' stand-in for Microsoft; off in the tests unless DESK_SENTLOOK is set */
+          ok(JSON.parse(ux('echo json_encode(inSentLook(true));')).skip === 'test', 'the Sent Items look is off in the tests unless asked for');
+          const MSF = join(MAILD, 'ms.json'), ms0 = existsSync(MSF) ? readFileSync(MSF) : null; msConnect('ok');   /* the Peak email sender connected for this look, as it was after */
+          /* 12 Dec: run without blocking, so the stand-in for Microsoft in this same process can answer it */
+          const SL = JSON.parse(await new Promise((res, rej) => execFile('php', ['-r', 'require getenv("STORE"); require getenv("TM"); require getenv("BL"); tmLoad(); echo json_encode(inSentLook(true));'], { encoding: 'utf8', env: { ...env, STORE: join(WEB, 'api/desk-store.php'), TM: join(WEB, 'api/tour-mail.php'), BL: join(WEB, 'api/book-lib.php'), DESK_DATA: UD, PEAK_MAIL_DATA: MAILD, DESK_SENTLOOK: '1' } }, (e, out) => (e ? rej(e) : res(out))))); if (ms0) writeFileSync(MSF, ms0); else rmSync(MSF, { force: true });
+          const SF = JSON.parse(readFileSync(join(UD, 'sent-items.json'), 'utf8'));
+          ok(SL.ok && SL.boxes.me === 'read' && SL.boxes.shared === 'read' && SF.last.me > N0 && SF.sends.length === 4 && !/subject|"text"/.test(JSON.stringify(SF)), `php desk.php sentlook: both Sent Items read (his and Peak Partnerships’), only when and to whom kept (${JSON.stringify(SL).slice(0, 200)}, ${SF.sends.length} kept)`);
+          rmSync(UD, { recursive: true, force: true }); rmSync(UM, { recursive: true, force: true }); }
         const SL = await sw('cclist'), BL = await b('cclist'), CL = await cc('cclist'), AL = await a('cclist');
         ok(SL.ok && SL.toSign.length === 0 && JSON.stringify(SL.signed.map((x) => x.cid).sort()) === JSON.stringify(W.signed) && SL.out.length === ML.out.length && (await sw('me')).tiles.some((t) => t.k === 'contracts'), 'Scott Wilson: Signed and Out for signature, read only (nothing of Tyler’s to sign)');
         ok(BL._status === 403 && CL._status === 403 && AL._status === 403 && !(await b('me')).tiles.some((t) => t.k === 'contracts') && !(await cc('me')).tiles.some((t) => t.k === 'contracts'), 'everyone else: 403 and no tile (a seller, Claude Check, another admin)');
@@ -4572,13 +4617,14 @@ try {
 
     /* PART 1: Change terms. A link out, nothing paid (Natalie's case): 12 months to 6 */
     const d1 = await mk9(T1); let g = GM.sent.length; const s1 = await a('ctsend', { did: d1, v: 1, fields: F9 }); const link = linkOf(GM.sent[GM.sent.length - 1]);
-    await fetch(link);
+    await (await fetch(link)).text();   /* 12 Dec: read the page, so Node's fetch never trips on an unread body when the connection ends */
     ok(s1.ok && link && GM.sent.length === g + 1 && CT9()[s1.cid].views.length >= 1, 'setup: a proposal sent to sign, opened once');
     ok([403, 404].includes((await b('dealterms', { did: d1, months: 6, why: 'Client asked' }))._status) && [403, 404].includes((await cc('dealterms', { did: d1, months: 6, why: 'Client asked' }))._status) && lastOf(await dOf(d1)).v === 1, 'Change terms: a seller and Claude Check are refused (admins only; a seller who cannot see the proposal gets 404)');
     /* 9 Dec .8 (Matthew: "only you and i need to be able to change terms"): Matthew's own login only (the test server's Test Admin stands in for him); another admin is refused, also through J.A.R.V.I.S., and gets no button */
     { const TOA = addAccount('Terms Other Admin', 'admin'), toa = client(); await toa('signin', { code: TOA });
       const z1 = await toa('dealterms', { did: d1, months: 6, why: 'Client asked' });
-      let zc = 0, zo = ''; try { zo = execFileSync('php', [join(WEB, 'api/desk.php'), 'as', 'Terms Other Admin', 'dealterms', '--go', 'he said so'], { input: JSON.stringify({ did: d1, months: 6, why: 'Client asked' }), encoding: 'utf8', env }); } catch (e) { zc = e.status; zo = String(e.stdout); }
+      let zc = 0, zo = '';   /* 12 Dec: not blocking (a blocked event loop tripped Node's fetch while a response was still being read) */
+      await new Promise((res) => { const cp = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Terms Other Admin', 'dealterms', '--go', 'he said so'], { encoding: 'utf8', env }, (e, out) => { zc = e ? (e.code ?? 1) : 0; zo = String(out || ''); res(); }); cp.stdin.end(JSON.stringify({ did: d1, months: 6, why: 'Client asked' })); });
       ok(z1._status === 403 && /Only Matthew changes the terms/.test(z1.error || '') && zc !== 0 && /Only Matthew|REFUSED/.test(zo) && lastOf(await dOf(d1)).v === 1, 'Change terms: another admin is refused in plain words, on the page and through J.A.R.V.I.S.; nothing changed');
       ok(/isAdmin\(\) && moreOn\(\)\) B\('Change terms'/.test(readFileSync(join(WEB, 'index.html'), 'utf8')) || PAGE.startsWith('dist'), 'the Change terms button shows only on Matthew’s own login (me.more)'); }
     ok(/Say why/.test((await a('dealterms', { did: d1, months: 6 })).error || '') && /Nothing changed/.test((await a('dealterms', { did: d1, months: 12, why: 'Client asked' })).error || ''), 'a reason is required, and a change that changes nothing is refused');
@@ -4975,7 +5021,7 @@ try {
   ok(await jsUntil(`[...document.querySelectorAll('.jvmsg.me')].some(m=>/Region column/.test(m.textContent))&&!!document.querySelector('.jvwork')`), 'J.A.R.V.I.S.: the message is sent and waits for the watcher');
   await shot('desk-jarvis.png');
   ok((await b('jvlist')).tickets.some((t) => /Region column/.test(t.msgs[0].text)), 'J.A.R.V.I.S.: the server has it, as the seller');
-  await click('.jvx', 300); ok(await jsUntil(`!document.querySelector('.jvchat')`), 'J.A.R.V.I.S.: closes back to the button');
+  await click('.jvx[aria-label="Close"]', 300); ok(await jsUntil(`!document.querySelector('.jvchat')`), 'J.A.R.V.I.S.: closes back to the button');
 
   console.log('Lead ranking (8 Dec .3: hot-rank.json, id => rank, sent as hotRank)');
   { const D0 = await b('data'), fr = D0.sponsor.recs.filter((r) => !r.owner && r.stage === 'new' && r.list !== 'renew'), r1 = fr[fr.length - 1], r2 = fr[fr.length - 2];
@@ -5216,7 +5262,7 @@ try {
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${cd}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`); await waitFor(`!!document.querySelector('.shead')`, what); };
   const chipsNow = () => js(`[...document.querySelectorAll('.subchips [data-sub]')].map(b=>b.dataset.sub).join()`);
   await tab('more');
-  ok((await chipsNow()) === 'cal,mine,look,hiring,training' && await js(`!document.querySelector('.tabs [data-tab="more"]')&&/^Your own things: your calendar link, your booking link with your email signature and alerts, and the look of the desk, and Hiring/.test(document.querySelector('.sdesc').textContent)`), 'a seller who is a Hiring person: no More (2 Dec); Your profile has My calendar, My booking link & email, Look and Hiring, and the description says so (with the alerts)');
+  ok((await chipsNow()) === 'cal,mine,look,hiring,training,howto' && await js(`!document.querySelector('.tabs [data-tab="more"]')&&/^Your own things: your calendar link, your booking link with your email signature and alerts, and the look of the desk, and Hiring/.test(document.querySelector('.sdesc').textContent)`), 'a seller who is a Hiring person: no More (2 Dec); Your profile has My calendar, My booking link & email, Look and Hiring, and the description says so (with the alerts)');
   let byUrl = 0;
   for (const s of ['report', 'pl', 'pk', 'offer', 'better']) {
     await send('Page.navigate', { url: ORIGIN + '/?u=' + s + '#sponsor/more/' + s }); await waitFor(`!!document.querySelector('.shead')`, 'opened by address');
@@ -5278,7 +5324,7 @@ try {
   await click('.detail .close');
   await goHash('#expo/deals/quotes'); ok(/Quotes waiting on an answer/.test(await text()) && /Booked/.test(await text()) && new RegExp(XA.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).test(await text()), 'Tours & quotes \u203a Quotes and bookings');
   await tab('more'); await sub('ref'); ok(await jsUntil(`document.querySelectorAll('main .xq li').length===10`), 'Questions and venues kept');
-  ok((await chipsNow()) === 'cal,mine,look,ref,hiring,training' && await js(`/^Your own things/.test(document.querySelector('.sdesc').textContent)`), 'Your profile on the Expo leads (a seller): My calendar, My booking link & email, Look, Questions and venues, Hiring; no Report');
+  ok((await chipsNow()) === 'cal,mine,look,ref,hiring,training,howto' && await js(`/^Your own things/.test(document.querySelector('.sdesc').textContent)`), 'Your profile on the Expo leads (a seller): My calendar, My booking link & email, Look, Questions and venues, Hiring; no Report');
   /* kept from the earlier desk: the lists, Peak's tracker, the reading pages, P&L, add / remove / bring back, the expo details */
   console.log('What the desk already did');
   await world('sponsor'); await openCard(K.id);
@@ -6480,14 +6526,14 @@ try {
     /* 6: More is Matthew's; Your profile for everyone */
     ok(await js(`!document.querySelector('.tabs [data-tab="more"]')&&!!document.getElementById('whobtn')`), 'a seller: no More tab; their name and picture open Your profile');
     await click('#whobtn', 600);
-    ok(await jsUntil(`location.hash.indexOf('#sponsor/me')===0&&[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look,training'`), 'Your profile: My calendar, My booking link & email, Look, Training');
+    ok(await jsUntil(`location.hash.indexOf('#sponsor/me')===0&&[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look,training,howto'`), 'Your profile: My calendar, My booking link & email, Look, Training, How to use (12 Dec)');
     await click('.moremenu [data-sub="cal"]', 400); ok(await jsUntil(`!!document.querySelector('[data-act="callink"]')`), 'My calendar is there');
     await click('.moremenu [data-sub="mine"]', 400); ok(await jsUntil(`!!document.querySelector('[data-act="booklink"]')&&!!document.querySelector('.mysig')`), 'My booking link and my email signature (and alerts) are there');
     await click('.moremenu [data-sub="look"]', 400); ok(await jsUntil(`!!document.querySelector('[data-look="light"]')`), 'Look is there');
     await goHash('#sponsor/more/report'); await sleep(400);
     ok(await jsUntil(`location.hash.indexOf('#sponsor/me')===0&&!document.querySelector('.tabs [data-tab="more"]')`), 'an old More address takes a seller to Your profile, never More');
     await signF(SELLER, 'the seller (profile)'); await goHash('#sponsor/me'); await sleep(400);
-    ok(await jsUntil(`[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look,hiring,training'`), 'a Hiring person (Brandon, Cai): Hiring is in Your profile');
+    ok(await jsUntil(`[...document.querySelectorAll('.moremenu [data-sub]')].map(b=>b.dataset.sub).join()==='cal,mine,look,hiring,training,howto'`), 'a Hiring person (Brandon, Cai): Hiring is in Your profile');
     await goHash('#sponsor/more/hiring'); ok(await jsUntil(`location.hash==='#sponsor/me/hiring'&&!!document.querySelector('.hrtop')`), 'and Hiring’s old address (the alerts) opens it there');
     /* 2: the Inbox as conversations */
     const FL = globalThis.__FL || {};
@@ -7679,15 +7725,24 @@ try {
     await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.signin input')`, 'home signed out');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${ADMIN}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
     await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile [data-line]')`, 'home with its tiles');
-    ok(await js(`(()=>{const t=document.querySelector('.top');return getComputedStyle(t).backgroundColor==='rgb(31, 61, 103)'&&parseFloat(getComputedStyle(t).borderBottomLeftRadius)>=20&&document.getElementById('hello').textContent==='Hi, Test'&&document.getElementById('today').textContent===new Date().toLocaleDateString('en-US',{timeZone:'America/Denver',weekday:'long',month:'long',day:'numeric'})&&getComputedStyle(document.getElementById('today')).textTransform==='uppercase'&&!!t.querySelector('img.logo')})()`), 'the rounded navy top: the Peak logo, today’s date in Colorado in small capitals, “Hi, Test”');
+    ok(await js(`(()=>{const t=document.querySelector('.top');return getComputedStyle(t).backgroundColor==='rgb(31, 61, 103)'&&parseFloat(getComputedStyle(t).borderBottomLeftRadius)>=20&&document.getElementById('hello').textContent===document.getElementById('hello').getAttribute('data-opener')+', Test'&&window.__peakOpeners().indexOf(document.getElementById('hello').getAttribute('data-opener'))>=0&&document.getElementById('today').textContent===new Date().toLocaleDateString('en-US',{timeZone:'America/Denver',weekday:'long',month:'long',day:'numeric'})&&getComputedStyle(document.getElementById('today')).textTransform==='uppercase'&&!!t.querySelector('img.logo')})()`), 'the rounded navy top: the Peak logo, today’s date in Colorado in small capitals, one of the openers with “, Test”');
+    /* 12 Dec (Matthew: "Does it always say hi matthew, maybe we should have like multiple openers"): a different one each visit, never twice running */
+    { const seen = new Set(); let twice = false, prev = await js(`document.getElementById('hello').getAttribute('data-opener')`);
+      for (let i = 0; i < 6; i++) { await send('Page.reload', {}); await waitFor(`!!document.querySelector('.tile [data-line]')&&!!document.getElementById('hello').getAttribute('data-opener')`, 'home again'); const o = await js(`document.getElementById('hello').getAttribute('data-opener')`); if (o === prev) twice = true; seen.add(o); prev = o; }
+      ok(seen.size >= 3 && !twice && await js(`(()=>{const L=window.__peakOpeners();return L.length>=10&&L.every(x=>/^[A-Z][^,]*$/.test(x))&&/, Test$/.test(document.getElementById('hello').textContent)})()`), `the openers change visit to visit (${seen.size} different in 7 visits, never the same twice running), straight and light, always “…, Test”`); }
+    /* 12 Dec (Matthew: "The notes below the hi, matthew — can we make those clickable to link to the spot they need to go to?") */
+    ok(await js(`(()=>{const g=k=>document.querySelector('#sum [data-s="'+k+'"]');const h=k=>g(k)&&g(k).getAttribute('data-href');return h('tours')==='../#sponsor/tours'&&h('reviews')==='../numbers/'&&h('cancels')==='../numbers/'&&h('contracts')==='../#sponsor/proposals'&&h('members')==='../numbers/'&&g('members').tagName==='A'&&[...document.querySelectorAll('#sum .todo li')].every(li=>li.getAttribute('role')==='link'&&li.tabIndex===0&&li.getBoundingClientRect().height>=44&&!!li.querySelector('.chv'))})()`), 'every summary line is a link to its place (tours: the desk’s Tours; reviews, cancels, members, dues: Peak numbers; contracts: the desk’s proposals), whole line 44px+, with a chevron');
+    await js(`document.querySelector('#sum [data-s="tours"]').click()`); await waitFor(`location.pathname==='/'&&!!document.querySelector('.schednav')`, 'the desk’s Tours from the summary line');
+    ok(await js(`location.hash.indexOf('tours')>=0&&!!document.querySelector('.schednav')`), 'a tap on “Tours today” opens the desk’s Tours calendar');
+    await send('Page.navigate', { url: ORIGIN + '/home/' }); await waitFor(`!!document.querySelector('.tile [data-line]')`, 'home again');
     ok(await js(`(()=>{const s=document.getElementById('sum'),f=[...s.querySelectorAll('[data-s]')];return !s.hidden&&f.map(x=>x.getAttribute('data-s')).join(',')==='tours,reviews,cancels,contracts,members,dues'&&s.querySelectorAll('.todo li').length===4&&/Tours today/.test(f[0].textContent)&&/this week, today to Sunday/.test(f[0].textContent)&&f[1].querySelector('b').textContent==='582'&&/Google reviews waiting for a reply/.test(f[1].textContent)&&f[2].querySelector('b').textContent==='1'&&/Sessions cancelled on players this week/.test(f[2].textContent)&&/Sponsor contracts waiting to be signed/.test(f[3].textContent)&&f[4].querySelector('b').textContent==='711'&&f[5].querySelector('b').textContent==='$10.8k'&&!!s.querySelector('.figs [data-s="members"]')&&parseFloat(getComputedStyle(f[4].querySelector('b')).fontSize)<parseFloat(getComputedStyle(f[1].querySelector('b')).fontSize)&&!/follow|Inbox|late/i.test(s.textContent)&&s.getBoundingClientRect().top<document.querySelector('.top').getBoundingClientRect().bottom})()`), 'the summary card over the navy (5 Dec night): the to-do lines (tours today and this week, 582 Google reviews waiting for a reply, 1 session cancelled on players, the contracts waiting to be signed), paying members and dues smaller under them; no leads numbers');
     ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')];return t.map(x=>x.getAttribute('data-app')).join(',')==='desk,qr,numbers,emails,posts'&&document.querySelector('[data-line="desk"]').textContent==='${aN.due + (aN.due === 1 ? ' follow-up due' : ' follow-ups due')}'&&document.querySelector('[data-line="qr"]').textContent==='6 scans yesterday'&&document.querySelector('[data-line="numbers"]').textContent==='+1 members on last week'&&[...document.querySelectorAll('.tile.soon')].map(x=>x.getAttribute('data-app')).join(',')==='emails,posts'&&[...document.querySelectorAll('.tile.soon [data-line]')].every(x=>x.textContent==='Coming soon')&&getComputedStyle(document.querySelector('.tile.soon')).borderTopStyle==='dashed'&&t.every(x=>x.querySelectorAll('.ic svg').length===1&&x.querySelectorAll('b.nm').length===1)})()`), 'the tiles: icon, name and one line each (follow-ups due, 6 scans yesterday, +1 members on last week); Member emails & texts and Posts as dashed Coming soon tiles');
     ok(await js(`(()=>{const t=[...document.querySelectorAll('.tile')].map(x=>x.getBoundingClientRect());return Math.abs(t[0].top-t[1].top)<2&&t[2].top>t[0].bottom&&Math.abs(t[0].width-t[1].width)<2&&t[0].height>=140&&document.documentElement.getAttribute('data-theme')==='dark'&&${fits}})()`), 'phone, 390 px: two columns of square tiles, dark by default, fits'); await shot('home-phone-dark.png');
     /* the header: a theme button and the initial's menu, by keyboard */
     ok(await js(`(()=>{const a=document.getElementById('avatar');return a.textContent==='T'&&a.getAttribute('aria-haspopup')==='menu'&&a.getAttribute('aria-expanded')==='false'&&document.getElementById('menu').hidden&&!!document.querySelector('#look svg')&&document.getElementById('look').getAttribute('aria-label')==='Light mode'&&getComputedStyle(a).borderTopColor==='rgb(35, 197, 226)'})()`), 'the header: a theme icon button (labelled) and a round initial with a cyan ring (a menu button)');
     await js(`(()=>{const a=document.getElementById('avatar');a.focus();a.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}));return 1})()`); await sleep(100);
-    ok(await js(`!document.getElementById('menu').hidden&&document.getElementById('avatar').getAttribute('aria-expanded')==='true'&&document.activeElement===document.getElementById('mlook')&&/Test Admin/.test(document.getElementById('mname').textContent)&&/Admin/.test(document.getElementById('mrole').textContent)&&[...document.querySelectorAll('#menu [role=menuitem]')].filter(b=>!b.hidden).length===2`), 'the down arrow opens the menu on its first item: the name and role, Light mode, Sign out');
-    await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`); ok(await js(`document.activeElement.id==='signout'`), 'arrows move through the menu');
+    ok(await js(`!document.getElementById('menu').hidden&&document.getElementById('avatar').getAttribute('aria-expanded')==='true'&&document.activeElement===document.getElementById('mlook')&&/Test Admin/.test(document.getElementById('mname').textContent)&&/Admin/.test(document.getElementById('mrole').textContent)&&[...document.querySelectorAll('#menu [role=menuitem]')].filter(b=>!b.hidden).length===3`), 'the down arrow opens the menu on its first item: the name and role, Light mode, How to use (12 Dec), Sign out');
+    await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true}))`); ok(await js(`document.activeElement.id==='mhowto'`), 'arrows move through the menu');
     await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(50);
     ok(await js(`document.getElementById('menu').hidden&&document.activeElement.id==='avatar'&&document.getElementById('avatar').getAttribute('aria-expanded')==='false'`), 'Escape closes it, focus back on the initial');
     await js(`document.getElementById('avatar').click()`); await sleep(50); await js(`document.getElementById('mlook').click()`); await sleep(150);
@@ -7707,7 +7762,7 @@ try {
     await waitFor(`!!document.querySelector('.signin input')`, 'signed out from the menu'); ok(await js(`/[?&]to=home/.test(location.search)`), 'Sign out in the menu: back to the sign-in, then home');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${HSC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
     await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'home, the seller');
-    ok(await jsUntil(`document.querySelectorAll('.tile').length===1&&document.querySelector('[data-line="desk"]').textContent==='2 follow-ups due'&&[...document.querySelectorAll('#sum [data-s]')].map(x=>x.getAttribute('data-s')).join(',')==='tours,reviews,cancels,members,dues'&&document.getElementById('hello').textContent==='Hi, Home'&&document.getElementById('avatar').textContent==='H'`), 'a seller: the Sponsors & Expo tile with their own “2 follow-ups due”, the same summary card');
+    ok(await jsUntil(`document.querySelectorAll('.tile').length===1&&document.querySelector('[data-line="desk"]').textContent==='2 follow-ups due'&&[...document.querySelectorAll('#sum [data-s]')].map(x=>x.getAttribute('data-s')).join(',')==='tours,reviews,cancels,members,dues'&&/, Home$/.test(document.getElementById('hello').textContent)&&!!document.querySelector('#sum [data-s="tours"][data-href="../#sponsor/tours"]')&&!document.querySelector('#sum [data-s="reviews"][data-href]')&&document.getElementById('avatar').textContent==='H'`), 'a seller: the Sponsors & Expo tile with their own “2 follow-ups due”, the same summary card');
     await shot('home-seller-phone-dark.png');
     /* the expo account: Expo leads */
     await js(`fetch('../api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
@@ -7720,7 +7775,8 @@ try {
     await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.signin input')`, 'the desk’s sign-in');
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${TYC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
     await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'the apps account lands on home');
-    ok(await jsUntil(`[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')).join(',')==='qr,numbers,emails,posts'&&!document.querySelector('[data-app="desk"]')&&document.querySelectorAll('div.tile.soon').length===2&&!document.querySelector('a.tile.soon')&&document.getElementById('hello').textContent==='Hi, Tyler'&&document.getElementById('mrole').textContent==='Peak apps'&&[...document.querySelectorAll('#sum [data-s]')].map(x=>x.getAttribute('data-s')).join(',')==='tours,reviews,cancels,members,dues'`), 'the Peak apps account signs in on the desk page and lands on home: QR codes, Peak numbers, two Coming soon tiles (not links), no Sponsors & Expo, the summary card');
+    ok(await jsUntil(`[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')).join(',')==='qr,numbers,emails,posts'&&!document.querySelector('[data-app="desk"]')&&document.querySelectorAll('div.tile.soon').length===2&&!document.querySelector('a.tile.soon')&&/, Tyler$/.test(document.getElementById('hello').textContent)&&document.getElementById('mrole').textContent==='Peak apps'&&[...document.querySelectorAll('#sum [data-s]')].map(x=>x.getAttribute('data-s')).join(',')==='tours,reviews,cancels,members,dues'`), 'the Peak apps account signs in on the desk page and lands on home: QR codes, Peak numbers, two Coming soon tiles (not links), no Sponsors & Expo, the summary card');
+    console.log('DBG-APPS', await js(`JSON.stringify({tiles:[...document.querySelectorAll('.tile')].map(x=>x.tagName+':'+x.getAttribute('data-app')+':'+x.className),hello:document.getElementById('hello').textContent,role:document.getElementById('mrole').textContent,sum:[...document.querySelectorAll('#sum [data-s]')].map(x=>x.getAttribute('data-s'))})`));   /* DBG-TEMP */
     await shot('home-apps-phone-dark.png');
     await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'the desk page sends it home');
     ok(await js(`!document.querySelector('.shead')`) && await jsUntil(`location.pathname==='/home/'&&!!document.querySelector('.jv-fab,#jvfab')`), 'the desk page, the Peak apps account: sent to its home screen (no desk; the home screen\'s own chat, 9 Dec)');
@@ -7763,8 +7819,21 @@ try {
     ok(await js(`document.querySelector('[data-app="tours"]').getAttribute('href')==='../tours/'&&document.querySelector('[data-app="contracts"]').getAttribute('href')==='/peak-numbers-7a33b1/'&&document.querySelector('[data-app="tours"] .nm').textContent==='Tours'`), 'Bria’s home: a Contracts tile and a Tours tile');
     await sleep(300); await shot('peak-tours-tile-phone.png');
     await js(`document.querySelector('[data-app="tours"]').click()`); await waitFor(`location.pathname==='/tours/'&&!!document.querySelector('h2')`, 'the Tours page');
-    ok(await jsUntil(`(()=>{const h=[...document.querySelectorAll('h2')].map(x=>x.firstChild.textContent);return h.join(',')==='Coming up,Open tour times,Recent'&&!document.querySelector('form,input,textarea,select')&&[...document.querySelectorAll('main button')].length===0&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()`), 'the Tours page: Coming up, Open tour times, Recent; nothing to type or press (read only), fits a phone');
+    /* 12 Dec (Matthew: "make the recent tours collapsible; display the open times better; and make the actual tours look like the calendar
+       system we have and when they click them it should just open the company card") */
+    ok(await jsUntil(`(()=>{const h=[...document.querySelectorAll('h2')].map(x=>x.firstChild.textContent);const r=document.querySelector('details.recent');return h.join(',')==='Open tour times'&&!!r&&!r.open&&/Recent tours/.test(r.querySelector('summary').textContent)&&!!document.querySelector('.schednav')&&document.querySelectorAll('.tstrip .tsd').length===7&&!!document.querySelector('.tagenda')&&!document.querySelector('form,input,textarea,select')&&document.documentElement.scrollWidth<=document.documentElement.clientWidth+1})()`), '12 Dec: the Tours page on a phone: the desk’s calendar (the week, its day strip, the day’s list), Open tour times, Recent tours folded; nothing to type (read only); fits a phone');
+    ok(await js(`[...document.querySelectorAll('.tsd,.trow,.schednav button,.schedjump button,details.recent>summary')].every(b=>b.getBoundingClientRect().height>=40)`), 'phone: every tap target on the Tours page 40px or more');
+    ok(await js(`[...document.querySelectorAll('.oday')].every(r=>r.querySelectorAll('.olist .r').length>0&&[...r.querySelectorAll('.olist .r')].every(c=>/\\d( am| pm) – \\d/.test(c.textContent)))`), 'the open times: one row a day, each list’s times as ranges (9 am – 11:30 am)');
+    const TT = TH.tour; if (!TT) throw new Error('the Tours list checks did not leave a tour');
+    ok(await jsUntil(`(()=>{const b=document.querySelector('.tdb [data-card="sponsor/${TT.id}"]');return !!b&&/\\bh-(blue|green|cyan|amber|red|pink|stone)\\b/.test(b.className)&&/Visitor Screen/.test(b.textContent)})()`), 'today’s tour on the day’s list, in the desk’s colours');
+    await js(`document.querySelector('details.recent>summary').click()`); ok(await js(`document.querySelector('details.recent').open`), 'Recent tours opens with a tap');
     await shot('peak-tours-page-phone.png');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    ok(await jsUntil(`!!document.querySelector('.tgrid .tgcol [data-card="sponsor/${TT.id}"]')&&document.querySelectorAll('.tghead .tgday').length===7&&!document.querySelector('.tstrip')`), 'on a computer: the week as the desk’s time grid, the tour in its day');
+    await shot('peak-tours-page-desktop.png');
+    await js(`document.querySelector('.tgrid [data-card="sponsor/${TT.id}"]').click()`); await waitFor(`location.pathname==='/'&&!!document.querySelector('.detail')`, 'the company card from the Tours page');
+    ok(await jsUntil(`document.querySelector('.detail')&&document.querySelector('.detail').dataset.id===${JSON.stringify(TT.id)}`), 'a tap on a tour opens that company’s card in the desk');
+    await TT.del();
     await js(`fetch('/api/desk.php?action=signout',{method:'POST',headers:{'X-Desk':'1','Content-Type':'application/json'},body:'{}'}).then(()=>1)`);
   } catch (e) { failN++; console.log('  FAIL Contracts on the screen threw: ' + e.stack); }
   /* ---- 11 Dec on the screen: the Design studio's new-or-replace choice, Save as new, "Save this one first?", Versions beside the name ---- */
@@ -8044,7 +8113,7 @@ try {
     await js(`document.querySelector('#valist [data-va="Cammie"]').click()`); await sleep(800);
     await waitFor(`!document.getElementById('vabar').hidden&&document.querySelectorAll('.tile').length>0`, 'Cammie’s home');
     const own = await js(`fetch('/api/desk.php?action=me',{credentials:'same-origin',headers:{'X-View-As':'Cammie'}}).then(r=>r.json()).then(j=>j.tiles.map(t=>t.k).join())`);
-    ok(await js(`document.getElementById('vatext').textContent==='Viewing Cammie’s home — look only'&&document.getElementById('hello').textContent==='Hi, Cammie'&&sessionStorage.getItem('peakhome.viewas')==='Cammie'`) && await js(`[...document.querySelectorAll('.tile')].map(t=>t.getAttribute('data-app')).join()`) === own, 'picked: “Viewing Cammie’s home — look only”, Hi, Cammie, her tiles (' + own + '), kept for this tab');
+    ok(await js(`document.getElementById('vatext').textContent==='Viewing Cammie’s home — look only'&&/, Cammie$/.test(document.getElementById('hello').textContent)&&sessionStorage.getItem('peakhome.viewas')==='Cammie'`) && await js(`[...document.querySelectorAll('.tile')].map(t=>t.getAttribute('data-app')).join()`) === own, 'picked: “Viewing Cammie’s home — look only”, Hi, Cammie, her tiles (' + own + '), kept for this tab');
     const at = await js(`location.href`), k0 = await js(`document.querySelector('.tile[data-app]:not([data-app="desk"])').getAttribute('data-app')`); await js(`document.querySelector('.tile[data-app="${k0}"]').click()`); await sleep(400);
     ok(await js(`location.href`) === at && await js(`(document.querySelector('.tile[data-app="${k0}"] [data-line]')||{}).textContent==='Opens only from Cammie’s own sign-in'`), 'a tap on one of her apps (' + k0 + ') opens nothing: “Opens only from Cammie’s own sign-in”');
     await shotTo('home-viewas-desktop.png');
@@ -8052,7 +8121,7 @@ try {
     await waitFor(`!document.getElementById('vabar').hidden&&document.querySelectorAll('.tile').length>0`, 'still Cammie’s home after a reload');
     ok(await js(`document.documentElement.scrollWidth<=390&&document.getElementById('vabar').getBoundingClientRect().width<=390`), 'on a phone (390): the bar fits, still her home after a reload'); await shotTo('home-viewas-phone.png');
     await js(`document.getElementById('vaexit').click()`); await sleep(800); await waitFor(`document.querySelectorAll('.tile').length>0`, 'his own home');
-    ok(await jsUntil(`document.getElementById('vabar').hidden&&!sessionStorage.getItem('peakhome.viewas')&&/^Hi, Matthew/.test(document.getElementById('hello').textContent)`), 'Exit: back to his own home');
+    ok(await jsUntil(`document.getElementById('vabar').hidden&&!sessionStorage.getItem('peakhome.viewas')&&/, Matthew$/.test(document.getElementById('hello').textContent)`), 'Exit: back to his own home');
     await js(`document.getElementById('avatar').click()`); await sleep(250);
     ok(await js(`(()=>{const m=document.getElementById('menu'),r=m.getBoundingClientRect(),top=document.querySelector('.top'),c=document.getElementById('sum').hidden?document.querySelector('.tile'):document.getElementById('sum'),q=c.getBoundingClientRect(),e=document.elementFromPoint(q.left+12,q.top+8);return m.contains(document.elementFromPoint(r.left+r.width/2,r.bottom-6))&&!!e&&c.contains(e)&&!top.contains(e)})()`), 'on a phone too: the menu over the card, the header under it');
     await shotTo('home-menu-phone.png'); await js(`document.getElementById('avatar').click()`);

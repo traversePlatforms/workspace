@@ -465,6 +465,79 @@ function inSubj(string $s): string { return trim((string) preg_replace('/\s+/u',
 function inThread(array $R): string { $f = strtolower(trim((string) ($R['from'] ?? ''))); return $f === '' || ($R['cat'] ?? '') === 'other' ? '' : $f . '|' . inSubj((string) ($R['subject'] ?? '')); }
 /** the last answer on our side: a desk reply that went, or Mark as answered (2026-11-24) */
 function inReplyAt(array $R): int { $t = (int) ($R['answered']['at'] ?? 0); foreach ($R['replies'] ?? [] as $x) if (!empty($x['ok'])) $t = max($t, (int) $x['at']); return $t; }
+/** who gave that last answer */
+function inReplyBy(array $R): string { $t = (int) ($R['answered']['at'] ?? 0); $b = (string) ($R['answered']['by'] ?? ''); foreach ($R['replies'] ?? [] as $x) if (!empty($x['ok']) && (int) $x['at'] >= $t) { $t = (int) $x['at']; $b = (string) $x['by']; } return $b; }
+
+/* ---- Answered from Outlook (12 Dec 2026, Matthew: "emails to answer" showed Mind Quest, CR Hormone Health and Mash Mechanix, which he had
+   answered from Outlook as Peak Partnerships, and Zenith) ----
+   The 7 Dec look (mail/public/lib.php pmOutlookAnswered) reads only his own mailbox's Sent Items. An answer sent from Outlook as Peak
+   Partnerships lands in the shared mailbox's Sent Items, so the desk never heard of it. inSentLook() reads both Sent Items (read only: never
+   sends, moves or marks anything) at most every IN_SENT_GAP seconds, from the 5-minute run (alertsFlush) or `php desk.php sentlook`, and keeps
+   only when and to whom (sent-items.json, IN_SENT_KEEP days; never a subject or words). inStates1 then counts an email answered when a send to
+   its sender's address came after it. */
+const IN_SENT_FILE = 'sent-items.json';
+const IN_SENT_KEEP = 60 * 86400;
+const IN_SENT_GAP = 240;
+const IN_AUTO_GAP = 120;        /* their "thanks for your inquiry" within 2 minutes of our email to them */
+const IN_AUTO_LEN = 400;        /* ... and short */
+function inSentLook(bool $force = false): array {
+    $o = ['ok' => true, 'read' => 0, 'kept' => 0, 'boxes' => []];
+    if (in_array(PHP_SAPI, ['cli', 'cli-server'], true) && (string) getenv('PEAK_MAIL_MOCK') !== '' && inTestEnv('DESK_SENTLOOK') === '') return $o + ['skip' => 'test'];   /* the tests turn it on where it is tested */
+    if (!function_exists('tmLoad') || tmLoad() !== '' || !function_exists('pmConn') || empty(pmConn()['connected'])) return ['ok' => false, 'error' => 'the Peak email sender is not connected here'] + $o;
+    $J = jread(IN_SENT_FILE, []); $J = is_array($J) ? $J : []; $L = is_array($J['sends'] ?? null) ? $J['sends'] : []; $last = is_array($J['last'] ?? null) ? $J['last'] : [];
+    $now = inNow(); $seen = []; foreach ($L as $x) $seen[(string) ($x['id'] ?? '')] = 1; $changed = false;
+    $boxes = ['me' => '/v1.0/me', 'shared' => '/v1.0/users/' . rawurlencode(defined('PM_SHARED') ? PM_SHARED : 'partnerships@peakpickleball.us')];
+    foreach ($boxes as $b => $base) {
+        $lt = (int) ($last[$b] ?? 0); if (!$force && $lt > 0 && $now - $lt < IN_SENT_GAP) continue;
+        $since = $lt > 0 ? $lt - 600 : $now - 14 * 86400; $ok = true; $n = 0;
+        $path = $base . '/mailFolders/sentitems/messages?$select=id,internetMessageId,sentDateTime,toRecipients,ccRecipients&$top=50&$filter=' . rawurlencode('sentDateTime ge ' . gmdate('Y-m-d\TH:i:s\Z', $since)) . '&$orderby=' . rawurlencode('sentDateTime desc');
+        for ($p = 0; $p < 10 && $path !== ''; $p++) {
+            [$s, $j] = pmGraph('GET', $path);
+            if ($s !== 200) { $ok = false; $o['boxes'][$b] = 'not read (' . $s . ')'; break; }
+            foreach ((array) ($j['value'] ?? []) as $m) {
+                $at = (int) strtotime((string) ($m['sentDateTime'] ?? '')); if ($at <= 0) continue; $n++;
+                $to = []; foreach (array_merge((array) ($m['toRecipients'] ?? []), (array) ($m['ccRecipients'] ?? [])) as $r) { $e = strtolower(trim((string) ($r['emailAddress']['address'] ?? ''))); if (filter_var($e, FILTER_VALIDATE_EMAIL)) $to[] = $e; }
+                $id = substr(sha1($b . '|' . (string) (($m['internetMessageId'] ?? '') ?: ($m['id'] ?? $at))), 0, 16);
+                if (!$to || isset($seen[$id])) continue; $seen[$id] = 1; $L[] = ['id' => $id, 'b' => $b, 'at' => $at, 'to' => array_values(array_unique(array_slice($to, 0, 40)))]; $changed = true;
+            }
+            $nx = (string) ($j['@odata.nextLink'] ?? ''); $path = $nx !== '' ? (string) preg_replace('#^https?://[^/]+(/graph)?#', '', $nx) : '';
+        }
+        $o['read'] += $n; if ($ok) { $last[$b] = $now; $changed = true; $o['boxes'][$b] = $o['boxes'][$b] ?? 'read'; } else $o['ok'] = false;
+    }
+    $L = array_values(array_filter($L, fn($x) => (int) ($x['at'] ?? 0) >= $now - IN_SENT_KEEP)); usort($L, fn($a, $b) => (int) $a['at'] <=> (int) $b['at']);
+    if ($changed && !jwrite(IN_SENT_FILE, ['last' => $last, 'sends' => $L])) return ['ok' => false, 'error' => 'sent-items.json could not be written'] + $o;
+    $o['kept'] = count($L); return $o;
+}
+/** every send to an address we know of, address => [[at, how, box] ...]: the two Sent Items (inSentLook) and the desk's own email log
+    (desk emails, Inbox replies and tour confirmations). A blast (and its Sent Items copy: the same address within 10 minutes) is 'blast': it
+    answers nothing, it only explains their automatic reply that came within two minutes of it */
+function inOutSends(): array {
+    static $c = null, $sig = '';
+    $f = DATA_DIR . '/' . IN_SENT_FILE; clearstatcache(true, $f); $S = inSends() ?? [];
+    $g = (is_file($f) ? filemtime($f) . ':' . filesize($f) : '-') . '|' . count($S); if ($c !== null && $g === $sig) return $c;
+    $o = []; $blast = []; $desk = [];
+    foreach ($S as $x) { if (inAutoSend($x)) { $blast[$x['to']][] = (int) $x['at']; $o[$x['to']][] = [(int) $x['at'], 'blast', 'shared', '']; continue; } $desk[$x['to']][] = (int) $x['at']; $o[$x['to']][] = [(int) $x['at'], 'desk', 'shared', (string) $x['ref']]; }
+    $J = jread(IN_SENT_FILE, []);
+    foreach ((array) ($J['sends'] ?? []) as $x) {
+        $at = (int) ($x['at'] ?? 0); $b = (string) ($x['b'] ?? '');
+        foreach ((array) ($x['to'] ?? []) as $e) {
+            $e = strtolower((string) $e); $isB = false; foreach ($blast[$e] ?? [] as $t) if (abs($t - $at) <= 600) { $isB = true; break; }
+            $isD = false; foreach ($desk[$e] ?? [] as $t) if (abs($t - $at) <= 600) { $isD = true; break; }
+            if (!$isD) $o[$e][] = [$at, $isB ? 'blast' : 'outlook', $b, ''];   /* the Sent Items copy of a desk email: the desk's own log row counts instead */
+        }
+    }
+    $c = $o; $sig = $g; return $o;
+}
+/** the newest send to this email's sender after it came (or, for a short one just after a blast of ours: their automatic reply to it) */
+function inOutAfter(array $OUT, array $R, array $skip = []): ?array {
+    $f = strtolower(trim((string) ($R['from'] ?? ''))); if ($f === '' || empty($OUT[$f])) return null;
+    $at = (int) $R['at']; $short = mb_strlen(trim((string) ($R['text'] ?? ''))) <= IN_AUTO_LEN; $best = null;
+    foreach ($OUT[$f] as [$t, $how, $b, $ref]) {
+        if ($ref !== '' && isset($skip[$ref])) continue;   /* an Inbox reply: it answers its own conversation (the thread rule), not their other emails */
+        if ($how === 'blast' ? ($short && $t < $at && $t >= $at - IN_AUTO_GAP) : $t >= $at) {   /* 12 Dec: the two-minute auto-reply window is for our automatic emails only: a person's quick short answer to a person's email is To answer */ if (!$best || $t > $best['at']) $best = ['at' => $t, 'how' => $how, 'box' => $b] + ($t < $at ? ['auto' => true] : []); }
+    }
+    return $best;
+}
 /** who holds the claim on each email (2026-11-24): its own claim row, else the one carried over from the email before it in the same thread
     (oldest first, so it carries along a chain). iid => [claim or null, the iid it came from or ''] */
 function inClaims(array $all): array {
@@ -494,12 +567,15 @@ function inStates(array $all, ?int $now = null): array {
     return $S;
 }
 function inStates1(array $all, ?int $now = null): array {
-    $now ??= inNow(); $newest = []; $S = []; $K = inKeys($all); $staff = [];
+    $now ??= inNow(); $newest = []; $S = []; $K = inKeys($all); $staff = []; $tmax = [];
     foreach ($all as $R) {
         $k = $K[(string) $R['iid']] ?? ''; if ($k === '') continue;
         if (inStaff($R)) { $staff[$k][] = $R; continue; }   /* 2 Dec: our own team's email is our answer, never their newer email */
         if (!isset($newest[$k]) || (int) $R['at'] > (int) $newest[$k]['at']) $newest[$k] = $R;
+        /* 12 Dec: the newest desk answer anywhere in the conversation (a reply or Mark as answered on any of its emails) */
+        $ra = inReplyAt($R); if ($ra > ($tmax[$k][0] ?? 0)) $tmax[$k] = [$ra, inReplyBy($R)];
     }
+    $OUT = inOutSends(); $RR = []; foreach ($all as $R) foreach ($R['replies'] ?? [] as $x) if ((string) ($x['ref'] ?? '') !== '') $RR[(string) $x['ref']] = 1;
     foreach ($all as $R) {
         $iid = (string) $R['iid'];
         if (!empty($R['afile'])) { $S[$iid] = ['b' => 'filed', 'how' => (string) $R['afile']['why'], 'at' => (int) $R['afile']['at']]; continue; }   /* 9 Dec: Filed for you */
@@ -519,11 +595,20 @@ function inStates1(array $all, ?int $now = null): array {
         /* the newest email from our own team after theirs (2 Dec): it counts as a reply that went, credited to whoever wrote it */
         $sr = null; foreach ($staff[$k] ?? [] as $Y) if ((int) $Y['at'] >= (int) $R['at'] && (!$sr || (int) $Y['at'] > (int) $sr['at'])) $sr = $Y;
         $srAt = $sr ? (int) $sr['at'] : 0; if ($srAt > $rep) $rep = $srAt;
-        if ($back > 0 && $back >= $newerAt && $back >= $srAt) $S[$iid] = ['b' => 'open', 'how' => 'back', 'at' => $back];
+        /* 12 Dec 2026 (Matthew: My leads "emails to answer" counted emails he had already answered): an email is answered when anything went
+           to them after it came: a desk reply on another email of the same conversation, or a send to their address from his Outlook or
+           Peak Partnerships' Sent Items (inSentLook) or the desk's own email log (not a blast). A short automatic "thanks for your inquiry"
+           that came within two minutes of a blast to them answers nothing: it waits on them. */
+        $out = null; $T = $k !== '' ? ($tmax[$k] ?? null) : null;
+        if ($T && $T[0] >= (int) $R['at'] && $T[0] > $rep) $out = ['at' => $T[0], 'how' => 'thread', 'by' => $T[1]];
+        $os = inOutAfter($OUT, $R, $RR); if ($os && $os['at'] > max($rep, $out['at'] ?? 0)) $out = $os;
+        $oAt = $out ? (int) $out['at'] : 0; if ($oAt > $rep) $rep = $oAt;
+        if ($back > 0 && $back >= $newerAt && $back >= $srAt && $back >= $oAt) $S[$iid] = ['b' => 'open', 'how' => 'back', 'at' => $back];
         elseif ($newerAt) $S[$iid] = ['b' => 'done', 'how' => 'newer', 'at' => $newerAt, 'newer' => (string) $N['iid']];
         elseif ($rep) $S[$iid] = $now - $rep >= IN_WAIT_DAYS * 86400 ? ['b' => 'done', 'how' => 'auto', 'at' => $rep + IN_WAIT_DAYS * 86400] : ['b' => 'wait', 'how' => '', 'at' => $rep];
         else $S[$iid] = ['b' => 'open', 'how' => '', 'at' => (int) $R['at']];
         if ($sr) $S[$iid]['staff'] = ['by' => inStaffWho($sr), 'at' => $srAt, 'iid' => (string) $sr['iid']];
+        if ($out && $oAt === $rep && ($S[$iid]['b'] ?? '') !== 'open') $S[$iid]['out'] = $out;
     }
     return $S;
 }
@@ -791,6 +876,7 @@ function inOut(array $R, array $names, bool $full, ?array $st = null, bool $owne
     $o['box'] = $st['b']; $o['how'] = $st['how']; $o['boxAt'] = (int) $st['at']; if (!empty($st['newer'])) $o['newer'] = $st['newer'];
     $o['claim'] = array_key_exists('claim', $st) ? $st['claim'] : ($R['claim'] ?? null); if (!empty($st['cfrom'])) $o['claimFrom'] = $st['cfrom'];   /* carried over from their earlier email */
     $o['answered'] = !empty($R['answered']) ? ['by' => (string) $R['answered']['by'], 'at' => (int) $R['answered']['at']] : null;
+    if (!empty($st['out'])) $o['out'] = $st['out'];   /* 12 Dec: answered later in the conversation, or from Outlook */
     if (!empty($st['staff'])) $o['staff'] = $st['staff'];   /* 2 Dec: our own team answered it by email (Nneka's Reply all) */
     if (inStaff($R)) { $o['ours'] = inStaffWho($R); if (($st['how'] ?? '') === 'staff') { $o['cat'] = 'other'; $o['why'] = 'From Peak’s own team'; } }
     if (!empty($R['ndr'])) $o['ndr'] = ['to' => array_values((array) ($R['ndr']['to'] ?? [])), 'at' => (int) ($R['ndr']['at'] ?? 0)];   /* the bounce check (2 Dec) */
@@ -1533,6 +1619,7 @@ function alMailText(array $items): array {
     Three steps (30 Nov): pick under alerts.lock, deliver with no lock held, write the outcome under alerts.lock. An alert queued while a
     delivery is under way waits for the next run; the queue is matched by key and person, never by position. */
 function alertsFlush(?int $now = null): array {
+    if (PHP_SAPI === 'cli') try { inSentLook(); } catch (Throwable $e) { error_log('peak desk sent items: ' . $e->getMessage()); }   /* 12 Dec: the 5-minute run reads the two Sent Items (at most every 4 minutes) */
     $now ??= inNow(); $out = ['push' => 0, 'mail' => 0, 'held' => 0, 'dropped' => 0, 'retry' => 0, 'failed' => 0];
     $run = fopen(DATA_DIR . '/alerts-run.lock', 'c'); if (!$run || !flock($run, LOCK_EX | LOCK_NB)) return $out + ['busy' => 1];
     $id = fn(array $x) => $x['k'] . "\x1f" . $x['who'];

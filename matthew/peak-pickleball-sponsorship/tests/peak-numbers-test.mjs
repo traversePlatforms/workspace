@@ -106,10 +106,11 @@ try {
   /* the PDFs: Matthew, Tyler, Brandon and Scott; never Bria (no link, no sign button, no To sign) */
   const pdfL = (r) => /data-act="pdf" href="\/peak-desk-28d38d\/api\/desk\.php\?action=ccpdf&amp;cid=c00000000a1"/.test(r.b);
   ok(pdfL(M) && pdfL(T) && pdfL(BR) && pdfL(SC), 'View PDF on the signed one (Live Co) for Matthew, Tyler, Brandon and Scott, a link to the desk’s ccpdf by contract id');
-  ok(!/ccpdf|View PDF|data-act="pdf"/.test(BRIA.b) && !/data-act="sign" data-cid/.test(BRIA.b) && !BRIA.b.includes('<h2>To sign'), 'Bria: no PDF link, no sign button, no To sign');
-  ok(!/action=ccpdf[^"]*cid=c[0-9a-f]{10}"[^>]*>View PDF/.test(M.b.replace(/<article[\s\S]*?Live Co[\s\S]*?<\/article>/, '')), 'View PDF only on a signed agreement with a PDF on file');
+  ok(!/ccpdf|View PDF|data-act="pdf"/.test(BRIA.b) && !/data-act="sign" data-cid/.test(BRIA.b) && !/<h2[^>]*>To sign/.test(BRIA.b), 'Bria: no PDF link, no sign button, no To sign');
+  ok(!/action=ccpdf[^"]*cid=c[0-9a-f]{10}"[^>]*>View PDF/.test(M.b.replace(/<details[^>]*>(?:(?!<\/details>)[\s\S])*?Live Co[\s\S]*?<\/details>/, '')), 'View PDF only on a signed agreement with a PDF on file');
   /* To sign: Tyler's own (the countersigner by email), Matthew sees all with whose; the button only for the countersigner while the switch is On */
-  const sec0 = (r, name) => { const i = r.b.indexOf('<h2>' + name); const j = r.b.indexOf('<h2>', i + 4); return i < 0 ? '' : r.b.slice(i, j < 0 ? undefined : j); };
+  const h2At = (t, name) => { const m = new RegExp('<h2( id="[a-z]+")?>' + name).exec(t); return m ? m.index : -1; };
+  const sec0 = (r, name) => { const i = h2At(r.b, name); const j = r.b.indexOf('<h2', i + 4); return i < 0 ? '' : r.b.slice(i, j < 0 ? undefined : j); };
   ok(sec0(T, 'To sign').includes('Countersign Co') && sec0(T, 'To sign').includes('Waiting on your signature') && !/data-act="sign" data-cid/.test(T.b) && sec0(T, 'To sign').includes('countersign email'), 'Tyler’s To sign: Countersign Co waits on him; switch Off: no Open & sign, sign from the email');
   ok(sec0(M, 'To sign').includes('Countersign Co') && sec0(M, 'To sign').includes('Waiting on Tyler Somogye’s signature') && !/data-act="sign" data-cid/.test(M.b), 'Matthew’s To sign: every one waiting, with whose signature; no button on one that is not his');
   ok(sec0(BR, 'To sign').includes('Nothing waiting on your signature') && sec0(SC, 'To sign').includes('Nothing waiting on your signature'), 'Brandon and Scott: nothing of Tyler’s to sign');
@@ -134,25 +135,36 @@ try {
   const leak = b.replace(/@(font-face|media)/g, '').match(/.{0,40}(@|TOKEN-SHOULD-NOT-SHOW|cus_|contract-c1\.pdf|secret).{0,40}/); if (leak) console.log('leak:', leak[0]);
   ok(!/@|TOKEN-SHOULD-NOT-SHOW|cus_|contract-c1\.pdf|secret/.test(b.replace(/@(font-face|media)/g, '')), 'no emails, tokens, card ids or file names on the page');
   ok(!b.includes('Removed Co') && !b.includes('matt test'), 'removed and test proposals left out');
-  const sec = name => { const i = b.indexOf('<h2>' + name); const j = b.indexOf('<h2>', i + 4); return i < 0 ? '' : b.slice(i, j < 0 ? undefined : j); };
-  const needs = sec('Needs Peak'), them = sec('Waiting on the other side'), live = sec('Live');
+  const sec = name => sec0(M, name);
+  /* 12 Dec: grouped by stage: Needs Peak, Signed by both sides (still finishing), Out for signature, Live (nothing waiting) */
+  const needs = sec('Needs Peak'), signedG = sec('Signed by both sides'), them = sec('Out for signature'), live = sec('Live');
   ok(needs.includes('Countersign Co') && needs.includes('Tyler Somogye signs for Peak'), 'they signed: in Needs Peak, waiting on Tyler’s signature');
   ok(needs.includes('Expired Co') && needs.includes('Signing link ran out'), 'a run-out link: in Needs Peak');
   ok(needs.includes('Draft Co') && needs.includes('Proposal drafted, not sent'), 'a drafted proposal: in Needs Peak');
   ok(!b.includes('Waiting on Brandon') && !b.includes('kept by hand'), 'the hand-kept Zenith v7 entry is gone (the desk tracks it now)');
-  { const zc = b.slice(b.lastIndexOf('<article', b.indexOf('Zenith Fixture Vending')), b.indexOf('</article>', b.indexOf('Zenith Fixture Vending')));
-    ok(!needs.includes('Zenith Fixture') && them.includes('Zenith Fixture') && zc.includes('Machine Placement Agreement, 12 months from the Operational Start Date') && zc.includes('$11,400 ($2,400 up front, then $1,000 a month for months 4 to 12)') && !/Sponsorship|Paid in full/.test(zc), 'an agreement of its own: its title and its money ($2,400, then $1,000 a month for months 4 to 12), not "Sponsorship" or "Paid in full"');
+  { const zc = b.slice(b.lastIndexOf('<details', b.indexOf('Zenith Fixture Vending')), b.indexOf('</details>', b.indexOf('Zenith Fixture Vending')));
+    ok(!needs.includes('Zenith Fixture') && signedG.includes('Zenith Fixture') && !them.includes('Zenith Fixture') && zc.includes('Machine Placement Agreement, 12 months from the Operational Start Date') && zc.includes('$11,400 ($2,400 up front, then $1,000 a month for months 4 to 12)') && !/Sponsorship|Paid in full/.test(zc), 'an agreement of its own: its title and its money ($2,400, then $1,000 a month for months 4 to 12), not "Sponsorship" or "Paid in full"');
     ok(zc.includes('<b>Waiting on</b>Zenith Fixture Vending (monthly authorization)') && zc.includes('Live, monthly ACH not authorized yet') && zc.includes('to authorize the monthly $1,000 payments') && zc.includes('Operational Start Date:</b> Jan 15, 2027 (set by Tyler)') && zc.includes('May 7, 2027, Jun 7, 2027') && zc.includes('Jan 7, 2028'), 'the start date and its nine dates; waiting on the vendor’s monthly authorization');
     const setB = (r) => /data-act="opstart" data-did="dZEN"/.test(r.b);
     ok(setB(M) && setB(T) && setB(BR) && !setB(SC) && !setB(BRIA), 'Set/Change the start date: Matthew, Tyler and Brandon; not Scott or Bria'); }
   ok(them.includes('Out Co') && them.includes('Out for signature') && them.includes('Pat Signer') && them.includes('Deposit ($250) not in yet'), 'sent: waiting on the sponsor, deposit not in');
   ok(/last opened/.test(them) && !them.includes('not opened yet'), 'opened by the sponsor (our own visits not counted)');
-  ok(live.includes('Live Co') && live.includes('Live Co LLC') && live.includes('Live') && !needs.includes('Live Co'), 'signed both sides and paid: Live');
-  { const card = n => { const i = b.indexOf('<article', b.indexOf(n) - 400); return b.slice(b.lastIndexOf('<article', b.indexOf(n)), b.indexOf('</article>', b.indexOf(n))); };
+  ok(signedG.includes('Live Co LLC') && live.includes('Auto Co') && !live.includes('Live Co LLC') && !needs.includes('Live Co'), 'signed both sides and paid, bank not connected: with the signed ones; paid and on autopay: Live');
+  { const card = n => { const i = b.indexOf('<article', b.indexOf(n) - 400); return b.slice(b.lastIndexOf('<details', b.indexOf(n)), b.indexOf('</details>', b.indexOf(n))); };
     ok(card('Live Co LLC').includes('Waiting on ACH autopay') && card('Live Co LLC').includes('connects their bank'), 'signed and paying monthly, bank not connected: Waiting on ACH autopay');
     ok(card('Auto Co').includes('Monthly payments run on autopay') && !card('Auto Co').includes('Waiting on ACH autopay'), 'autopay connected: no autopay flag');
     ok(!card('Countersign Co').includes('Waiting on ACH autopay'), 'not countersigned yet: no autopay flag'); }
-  ok(needs.indexOf('Expired Co') < needs.indexOf('Countersign Co') && needs.indexOf('Countersign Co') < needs.indexOf('Draft Co'), 'Needs Peak: oldest first');
+  ok(needs.indexOf('Countersign Co') < needs.indexOf('Expired Co') && needs.indexOf('Expired Co') < needs.indexOf('Draft Co'), 'Needs Peak: the furthest along first (they signed, then a sent link that ran out, then a draft)');
+  { /* 12 Dec (Matthew: "make all the contracts collapsible ... show the lines ... drafted, sent, signed etc ... include deposit taken"): every
+       contract folded, its summary the company, stage and the stage line with dates; Deposit taken only where a payment is recorded */
+    const cards = b.match(/<details class="card ct[^"]*" id="ct-[^"]+">[\s\S]*?<\/details>/g) || [];
+    ok(cards.length === 7 && !/<details class="card ct[^>]*\sopen/.test(b) && !/<article class="card(?! sign)/.test(b), 'every contract is a folded card (7), none open to start; the To sign cards stay as they are');
+    const sum = n => { const c = cards.find(x => x.includes(n)) || ''; return (/<summary>([\s\S]*?)<\/summary>/.exec(c) || [])[1] || ''; };
+    const d = t => new Date(t * 1000).toLocaleDateString('en-US', { timeZone: 'America/Denver', month: 'short', day: 'numeric' });
+    ok(sum('Countersign Co').includes('data-step="Signed">Signed <time>' + d(now - 4 * day) + '</time>') && /class="todo" data-step="Countersigned">Countersigned<\/li>/.test(sum('Countersign Co')) && sum('Countersign Co').includes('Deposit taken <time>' + d(now - 6 * day)), 'folded: the stage line with dates (signed), what is still to come faded, Deposit taken where a payment is in');
+    ok(!sum('Out Co').includes('Deposit taken') && sum('Out Co').includes('data-step="Sent">Sent <time>' + d(now - 3 * day)) && sum('Draft Co').includes('class="todo" data-step="Sent"'), 'no payment: no Deposit taken; sent and drafted lines');
+    ok(sum('Live Co').includes('data-step="Countersigned">Countersigned <time>' + d(now - 7 * day)) && sum('Live Co').includes('They') === false, 'countersigned date on a signed one');
+    ok(/<h2 id="needs">[\s\S]*<h2 id="signed">[\s\S]*<h2 id="out">[\s\S]*<h2 id="live">/.test(b) && b.includes('id="foldall"'), 'the groups in order (Needs Peak, Signed by both sides, Out for signature, Live) and Open all'); }
   ok(b.includes('$20,400</b><span>Signed value') && b.includes('$4,900</b><span>Money in') && /<b>5<\/b><span>Open contracts, \$16,500 out to sign/.test(b), 'totals: signed value, money in (an ACH pull counted once), open, out to sign');
   ok(/class="tot hot"><b>3<\/b><span>Waiting on Peak/.test(b), 'waiting on Peak: 3');
   /* switch On (contracts-team.json): Tyler gets Open & sign on his; Matthew still none on Tyler's; Bria still nothing */

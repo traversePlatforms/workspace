@@ -1023,6 +1023,11 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   var fmtTime = function (t) { if (!t) return ''; var h = +t.slice(0, 2), m = t.slice(3); return ((h + 11) % 12 + 1) + ':' + m + (h < 12 ? ' am' : ' pm'); };
   var ago = function (ts) { return new Date(ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }); };
   var when = function (ts) { var d = new Date(ts * 1000); return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ', ' + d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }); };
+  /* 12 Dec: how an email counts as answered without a reply on it (inStates1 'out'): a reply on another email of the conversation, an email from
+     Outlook (his own or Peak Partnerships' Sent Items), the desk's own email, or our email they answered at once with an automatic reply */
+  var outWords = function (o) { if (!o) return ''; if (o.auto) return 'Automatic reply to our email: waiting on them';
+    if (o.how === 'thread') return 'Answered in this conversation' + (o.by ? ' by ' + first(o.by) : '') + ', ' + when(o.at);
+    return (o.how === 'outlook' ? 'Answered from Outlook' + (o.box === 'shared' ? ' (Peak Partnerships)' : '') : 'Emailed from the desk') + ', ' + when(o.at); };
   var daysTo = function (s) { var t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((dOf(s) - t) / 86400000); };
   var daysSince = function (ts) { return Math.floor((Date.now() / 1000 - ts) / 86400); };
   var relDay = function (ts) { var n = daysSince(ts); var d = new Date(ts * 1000), t = new Date(); if (iso(d) === iso(t)) return 'today'; if (n <= 1) return 'yesterday'; if (n < 7) return n + ' days ago'; return ago(ts); };
@@ -4255,6 +4260,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (it.answered) tg.appendChild(el('span', 'tag', 'Answered outside the desk by ' + first(it.answered.by) + ', ' + when(it.answered.at)));
     var rp = (it.replies || []).filter(function (x) { return x.ok; }).slice(-1)[0]; if (rp && !lo) tg.appendChild(el('span', 'tag', 'Replied by ' + first(rp.by) + ', ' + when(rp.at)));
     if (it.staff) { var sx = tg.appendChild(el('span', 'tag good', first(it.staff.by) + ' answered by email, ' + when(it.staff.at))); sx.setAttribute('data-staff', it.staff.by); }
+    if (it.out && !it.staff) { var ox = tg.appendChild(el('span', 'tag good', outWords(it.out))); ox.setAttribute('data-out', it.out.how); }   /* 12 Dec: answered later in the conversation, or from Outlook */
     if (it.files && it.files.length) tg.appendChild(el('span', 'tag', plural(it.files.length, 'attachment')));
     if (it.ndr) { var bt = tg.appendChild(el('span', 'tag rsv-no', it.ndr.to.length ? 'Bounced: ' + it.ndr.to.join(', ') : 'Undeliverable: names none of ours')); bt.setAttribute('data-ndr', String(it.ndr.to.length)); }
     if (it.tourAns) { var ta = it.tourAns, tw = { accepted: 'Confirmed', declined: 'Declined', tentative: 'Maybe' }[ta.r] || 'answered'; var tat = tg.appendChild(el('span', 'tag ' + (ta.r === 'accepted' ? 'good' : ta.r === 'declined' ? 'rsv-no' : 'careful'), 'Handled by itself: marked the tour' + (ta.d ? ' on ' + fmtDay(ta.d) + (ta.tm ? ', ' + fmtTime(ta.tm) : '') : '') + ' ' + tw)); tat.setAttribute('data-tourans', ta.r); }   /* 2 Dec: a calendar answer marks its tour */
@@ -4388,6 +4394,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       body.appendChild(it.text ? linkify(it.text, el('div', 'mt intext')) : el('div', 'mt intext', '(no words: it may be a picture or a file only; it is in the mailbox)'));   /* 23 Nov: links in an email open (Matthew: the Snooze email's link wasn't clickable) */
       if (it.ndr) body.appendChild(el('div', 'tmline' + (it.ndr.to.length ? ' bad' : ''), it.ndr.to.length ? 'The bounce check: ' + it.ndr.to.join(', ') + ' marked Bounced on the card and put on the do-not-email list, so nobody emails it again.' : 'The bounce check found no address of ours in it: look at it, then Remove it.'));
       if (it.staff) body.appendChild(el('div', 'tmline', it.staff.by + ' answered them by email from a Peak address, ' + when(it.staff.at) + ': it counts as our answer.'));
+      if (it.out && !it.staff) body.appendChild(el('div', 'tmline', outWords(it.out) + ': it counts as our answer.'));
       if (it.files.length) {
         var fl = el('div', 'infiles'); fl.appendChild(el('b', null, 'Attached: '));
         it.files.forEach(function (f, i) {

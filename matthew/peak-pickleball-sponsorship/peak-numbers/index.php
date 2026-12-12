@@ -146,6 +146,18 @@ h2 .n.hot{background:var(--warn);border-color:var(--warn);color:#1b1b1b}
 .gate .card{padding:26px 22px}
 .gate h1{font-size:22px}
 .card.mine{border:1.5px solid var(--cyan)}
+/* 12 Dec: each contract folds; folded it shows the company, its stage and the stage line with dates */
+details.ct{padding:0}details.ct>summary{list-style:none;cursor:pointer;padding:12px 40px 12px 16px;min-height:48px;border-radius:16px;display:block;position:relative}
+details.ct>summary::-webkit-details-marker{display:none}details.ct>summary:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+details.ct[open]>summary{border-bottom:1px solid var(--line);border-radius:16px 16px 0 0}
+details.ct>:not(summary){margin-left:16px;margin-right:16px}details.ct>:last-child{margin-bottom:14px}
+.chev{position:absolute;right:18px;top:20px;width:10px;height:10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);transition:transform .15s}
+details.ct[open] .chev{transform:rotate(-135deg);top:25px}
+.sline{display:flex;flex-wrap:wrap;gap:6px;list-style:none;margin:8px 0 0;padding:0}
+.sline li{font:600 12.5px var(--sans);border-radius:999px;padding:3px 10px;border:1px solid var(--line);white-space:nowrap}
+.sline li.done{color:var(--ink);border-color:var(--cyan)}.sline li.done::before{content:"\2713  ";color:var(--cyan)}.sline li time{font-weight:400;color:var(--soft)}
+.sline li.todo{color:var(--soft);border-style:dashed;opacity:.8}.sline li.dep{border-color:var(--good)}.sline li.dep::before{color:var(--good)}
+.folds{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:18px 0 -8px}.sub{margin:-4px 0 10px}
 .acts{margin:10px 0 0;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
 .pbtn{font:600 14.5px var(--sans);min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--chip);color:var(--ink);padding:0 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
 .pbtn:hover:not([disabled]){border-color:var(--cyan)}
@@ -300,7 +312,9 @@ foreach ($deals as $D) {
         'value' => $total ? pnUsd($total) . ($term ? ' (' . $term . ')' : '') : '', 'cents' => $total,
         'stage' => $st, 'label' => $label, 'kind' => $kind, 'waiting' => $waiting, 'last' => $last, 'lastWhat' => $lastWhat, 'next' => $next,
         'steps' => $steps, 'peak' => $peak, 'paid' => $paid, 'money' => $depLine, 'live' => $kind === 'live', 'signedBoth' => $peakSigned, 'ach' => $achWait,
-        'out' => in_array($st, ['sent', 'countersign', 'expired'], true), 'src' => '',
+        'out' => in_array($st, ['sent', 'countersign', 'expired'], true), 'src' => '', 'did' => $did,
+        /* 12 Dec: the dates of each step for the stage line on the folded card; Deposit taken only once a payment is recorded */
+        'dates' => ['Drafted' => min(array_filter([(int) ($D['at'] ?? 0), (int) ($vs[0]['at'] ?? 0)]) ?: [0]), 'Sent' => $c ? (int) ($c['at'] ?? 0) : 0, 'Signed' => $sAt, 'Countersigned' => $kAt, 'Deposit taken' => $paid > 0 ? ($paidAt ?: $lastPay) : 0],
         /* 11 Dec: the signed PDF (a link to the desk's ccpdf by contract id, never the file name) and who signed for Peak */
         'cid' => $c ? (string) ($c['cid'] ?? '') : '', 'pdf' => $c && $st === 'signed' && !empty($c['pdf']) && is_file($DD . '/' . basename((string) $c['pdf'])),
         'counter' => $c && $st === 'signed' && !empty($c['counter']['name']) ? (string) $c['counter']['name'] . ($kAt ? ', ' . pnDay($kAt) : '') . (!empty($c['counter']['auto']) ? ' (automatic)' : '') : '',
@@ -339,26 +353,42 @@ foreach (is_array($extra) ? $extra : [] as $x) {
         'last' => (int) strtotime((string) ($x['last'] ?? '') . ' 12:00'), 'lastWhat' => (string) ($x['lastWhat'] ?? ''), 'next' => (string) ($x['next'] ?? ''),
         'steps' => max(0, min(5, (int) ($x['steps'] ?? 0))), 'peak' => $peak, 'paid' => 0, 'money' => '', 'live' => $live,
         'signedBoth' => in_array($x['stage'] ?? '', ['signed', 'live'], true), 'out' => in_array($x['stage'] ?? '', ['sent', 'countersign'], true), 'src' => (string) ($x['src'] ?? ''),
+        'did' => 'x' . substr(sha1((string) $x['company']), 0, 10), 'dates' => [],
     ];
 }
 
-/* what needs Peak first (oldest first), then what waits on the other side (oldest first), then the live ones (newest first) */
+/* 12 Dec 2026 (Matthew: "we should order it differently perhaps? Like Active Nutrition and Natalie have both done their final signature done
+   but in between them is Zenith who haven't yet"): grouped by stage, the most to do first. Needs Peak; then Signed by both sides (still
+   finishing: the first payment or the bank for autopay); then Out for signature (waiting on them to sign); then Live with nothing waiting.
+   Inside a group the furthest along first, then the oldest first (Live: the newest first). */
+$byStage = fn($a, $b) => [$b['steps'], $a['last']] <=> [$a['steps'], $b['last']];
 $needs = array_values(array_filter($rows, fn($r) => $r['peak']));
-$them = array_values(array_filter($rows, fn($r) => !$r['peak'] && !$r['live']));
-$live = array_values(array_filter($rows, fn($r) => $r['live']));
-usort($needs, fn($a, $b) => $a['last'] <=> $b['last']);
-usort($them, fn($a, $b) => $a['last'] <=> $b['last']);
+$signedG = array_values(array_filter($rows, fn($r) => !$r['peak'] && $r['signedBoth'] && (!$r['live'] || !empty($r['ach']))));
+$them = array_values(array_filter($rows, fn($r) => !$r['peak'] && !$r['signedBoth'] && !$r['live']));
+$live = array_values(array_filter($rows, fn($r) => !$r['peak'] && $r['live'] && empty($r['ach'])));
+usort($needs, $byStage); usort($signedG, $byStage); usort($them, $byStage);
 usort($live, fn($a, $b) => $b['last'] <=> $a['last']);
 
 $signedVal = array_sum(array_map(fn($r) => $r['signedBoth'] ? $r['cents'] : 0, $rows));
 $moneyIn = array_sum(array_column($rows, 'paid'));
-$open = count($needs) + count($them);
+$open = count($needs) + count($them) + count(array_filter($signedG, fn($r) => !$r['live']));
 $outVal = array_sum(array_map(fn($r) => $r['out'] && !$r['signedBoth'] ? $r['cents'] : 0, $rows));
 
+/** the stage line (12 Dec, Matthew: "when they are in their collapse state maybe we can show the lines that you created that says drafted, sent,
+    signed etc. Also to those lines I think we should include deposit taken when there is a deposit taken"): each step reached with its date,
+    the ones still to come faded, and Deposit taken only once a payment is recorded */
+function pnLine(array $r): string {
+    $L = ['Drafted' => 1, 'Sent' => 2, 'Signed' => 3, 'Countersigned' => 4]; $D = (array) ($r['dates'] ?? []); $o = '';
+    foreach ($L as $k => $n) { $done = $r['steps'] >= $n; $t = (int) ($D[$k] ?? 0);
+        $o .= '<li class="' . ($done ? 'done' : 'todo') . '" data-step="' . h($k) . '">' . h($k) . ($done && $t > 0 ? ' <time>' . h(date('M j', $t)) . '</time>' : '') . '</li>'; }
+    if ((int) ($D['Deposit taken'] ?? 0) > 0) $o .= '<li class="done dep" data-step="Deposit taken">Deposit taken <time>' . h(date('M j', (int) $D['Deposit taken'])) . '</time></li>';
+    return '<ol class="sline" aria-label="Where it is">' . $o . '</ol>';
+}
 function pnCard(array $r, bool $mayPdf = false): void {
     $cls = $r['kind'] === 'peak' ? 'peak' : ($r['kind'] === 'live' ? 'live' : 'them'); ?>
-<article class="card<?= $r['peak'] ? ' peak' : '' ?>">
-  <div class="hd"><div class="co"><?= h($r['company']) ?><?php if ($r['legal'] !== ''): ?><small><?= h($r['legal']) ?></small><?php endif; ?></div><span class="pills"><span class="stage <?= $cls ?>"><?= h($r['label']) ?></span><?php if (!empty($r['ach'])): ?><span class="stage ach">Waiting on ACH autopay</span><?php endif; ?></span></div>
+<details class="card ct<?= $r['peak'] ? ' peak' : '' ?>" id="ct-<?= h($r['did']) ?>">
+  <summary><div class="hd"><div class="co"><?= h($r['company']) ?><?php if ($r['legal'] !== ''): ?><small><?= h($r['legal']) ?></small><?php endif; ?></div><span class="pills"><span class="stage <?= $cls ?>"><?= h($r['label']) ?></span><?php if (!empty($r['ach'])): ?><span class="stage ach">Waiting on ACH autopay</span><?php endif; ?></span><span class="chev" aria-hidden="true"></span></div>
+  <?= pnLine($r) ?></summary>
   <p class="what"><?= h($r['what']) ?><?php if ($r['value'] !== ''): ?> · <span class="val"><?= h($r['value']) ?></span><?php endif; ?></p>
   <ol class="steps" aria-label="Where it is"><?php foreach (PN_STEPS as $i => $s): ?><li class="<?= $i < $r['steps'] ? 'done' : ($i === $r['steps'] && !$r['live'] ? 'now' : '') ?>"><?= h($s) ?></li><?php endforeach; ?></ol>
   <div class="facts">
@@ -375,7 +405,7 @@ function pnCard(array $r, bool $mayPdf = false): void {
   <?php endif; ?>
   <?php if ($mayPdf && !empty($r['pdf']) && preg_match('/^c[0-9a-f]{10}$/', (string) $r['cid'])): ?><p class="acts"><a class="pbtn" data-act="pdf" href="<?= h(PN_DESK . 'api/desk.php?action=ccpdf&cid=' . $r['cid']) ?>" target="_blank" rel="noopener">View PDF</a></p><?php endif; ?>
   <?php if ($r['src'] !== ''): ?><p class="src">From: <?= h($r['src']) ?> (kept by hand; the desk does not track this one)</p><?php endif; ?>
-</article>
+</details>
 <?php }
 
 http_response_code(200);
@@ -391,7 +421,7 @@ pnHead('Peak contracts');
   <div class="tot<?= $needs ? ' hot' : '' ?>"><b><?= h((string) count($needs)) ?></b><span>Waiting on Peak</span></div>
 </section>
 <?php if (in_array($ME, PN_PDF, true)): /* the four who countersign (Bria never signs, so no To sign for her) */ ?>
-<h2>To sign <span class="n<?= array_filter($toSign, fn($x) => $x['mine']) ? ' hot' : '' ?>"><?= count($toSign) ?></span></h2>
+<h2 id="tosign">To sign <span class="n<?= array_filter($toSign, fn($x) => $x['mine']) ? ' hot' : '' ?>"><?= count($toSign) ?></span></h2>
 <?php if (!$toSign) echo '<p class="empty">' . ($isM ? 'Nothing waiting on Peak’s signature.' : 'Nothing waiting on your signature.') . '</p>';
 foreach ($toSign as $x): ?>
 <article class="card sign<?= $x['mine'] ? ' mine' : '' ?>" data-cid="<?= h($x['cid']) ?>">
@@ -401,11 +431,15 @@ foreach ($toSign as $x): ?>
   <?php elseif ($x['mine']): ?><p class="src">Sign it from the countersign email for now.</p><?php endif; ?>
 </article>
 <?php endforeach; endif; ?>
-<h2>Needs Peak <span class="n<?= $needs ? ' hot' : '' ?>"><?= count($needs) ?></span></h2>
+<p class="folds"><button type="button" class="pbtn" id="foldall" aria-pressed="false">Open all</button><span class="soft small">Tap a contract to open it.</span></p>
+<h2 id="needs">Needs Peak <span class="n<?= $needs ? ' hot' : '' ?>"><?= count($needs) ?></span></h2>
 <?php if ($needs) foreach ($needs as $r) pnCard($r, $mayPdf); else echo '<p class="empty">Nothing waiting on Peak.</p>'; ?>
-<h2>Waiting on the other side <span class="n"><?= count($them) ?></span></h2>
+<h2 id="signed">Signed by both sides <span class="n"><?= count($signedG) ?></span></h2>
+<p class="soft small sub">Signed by them and by Peak; the first payment or the bank for autopay still to come.</p>
+<?php if ($signedG) foreach ($signedG as $r) pnCard($r, $mayPdf); else echo '<p class="empty">Nothing here.</p>'; ?>
+<h2 id="out">Out for signature <span class="n"><?= count($them) ?></span></h2>
 <?php if ($them) foreach ($them as $r) pnCard($r, $mayPdf); else echo '<p class="empty">Nothing out with anyone.</p>'; ?>
-<h2>Live <span class="n"><?= count($live) ?></span></h2>
+<h2 id="live">Live <span class="n"><?= count($live) ?></span></h2>
 <?php if ($live) foreach ($live as $r) pnCard($r, $mayPdf); else echo '<p class="empty">No live contracts yet.</p>'; ?>
 <p class="foot">Money in counts payments recorded in the desk and autopay that went through. Signed value is each signed agreement’s full term. Test and removed proposals are left out. Nothing on this page can change anything.</p>
 </main>
@@ -422,6 +456,9 @@ if(!confirm('Save '+v+' as the Operational Start Date? The monthly dates follow 
 fetch('<?= PN_DESK ?>api/desk.php?action=ccstart',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Desk':'1'},body:JSON.stringify({did:b.getAttribute('data-did'),day:v})})
 .then(function(r){return r.json()}).then(function(j){b.disabled=false;if(j&&j.ok){m.textContent='Saved.';location.reload();return}m.className='msg bad';m.textContent=(j&&j.error)||'Not saved. Try again.'})
 .catch(function(){b.disabled=false;m.className='msg bad';m.textContent='No connection. Try again.'})})})})();</script>
+<script>/* 12 Dec: Open all / Close all, and an address with #ct-<id> opens that contract */
+(function(){var D=function(){return [].slice.call(document.querySelectorAll('details.ct'))},b=document.getElementById('foldall');if(b)b.addEventListener('click',function(){var o=b.getAttribute('aria-pressed')!=='true';D().forEach(function(d){d.open=o});b.setAttribute('aria-pressed',String(o));b.textContent=o?'Close all':'Open all'});
+var h=location.hash.slice(1);if(/^ct-[A-Za-z0-9]+$/.test(h)){var d=document.getElementById(h);if(d&&d.tagName==='DETAILS'){d.open=true;d.scrollIntoView({block:'start'})}}})();</script>
 <script>(function(){var b=document.getElementById('look');function L(){return document.documentElement.getAttribute('data-theme')==='light'}function p(){b.textContent=L()?'Dark':'Light'}b.addEventListener('click',function(){try{localStorage.setItem('peakdesk.theme',L()?'dark':'light')}catch(e){}window.__lookApply();p()});p()})();</script>
 </body>
 </html>

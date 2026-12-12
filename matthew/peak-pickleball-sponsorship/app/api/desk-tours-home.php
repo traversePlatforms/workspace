@@ -27,7 +27,7 @@ function thTours(string $from, string $to, string $me, string $role): array {
     foreach (['sponsor', 'expo'] as $w) {
         sync($w);
         $H = $w === 'sponsor' && function_exists('adsSees') && !adsSees($me, $role) ? adsHiddenIds($me) : [];
-        $q = db()->prepare("SELECT t.rec, c.name FROM tour t JOIN company c ON c.world = t.world AND c.id = t.id WHERE t.world = ? AND t.off = 0 AND c.off = 0 AND substr(t.date, 1, 10) >= ? AND substr(t.date, 1, 10) <= ? AND lower(trim(c.name)) NOT IN ($tx)");
+        $q = db()->prepare("SELECT t.rec, t.id cid, c.name FROM tour t JOIN company c ON c.world = t.world AND c.id = t.id WHERE t.world = ? AND t.off = 0 AND c.off = 0 AND substr(t.date, 1, 10) >= ? AND substr(t.date, 1, 10) <= ? AND lower(trim(c.name)) NOT IN ($tx)");
         $q->execute(array_merge([$w, $from, $to], HOME_TEST_TOURS));
         foreach ($q->fetchAll() as $r) {
             $t = json_decode((string) $r['rec'], true); if (!is_array($t) || !empty($t['off'])) continue;
@@ -36,7 +36,11 @@ function thTours(string $from, string $to, string $me, string $role): array {
             $out = (string) ($t['out'] ?? '');
             $o[] = ['world' => $w, 'date' => substr((string) ($t['date'] ?? ''), 0, 10), 'time' => (string) ($t['time'] ?? ''), 'mins' => (int) ($t['mins'] ?? 0),
                 'company' => (string) $r['name'], 'who' => (string) ($t['who'] ?? ''), 'by' => (string) ($t['by'] ?? ''), 'host' => $ch !== '' ? $ch : (string) ($t['host'] ?? ''),
-                'out' => $out === 'toured' ? 'toured' : ($out !== '' ? 'noshow' : '')];
+                'out' => $out === 'toured' ? 'toured' : ($out !== '' ? 'noshow' : ''),
+                /* 12 Dec (Matthew: "make the actual tours look like the calendar system we have and when they click them it should just open the
+                   company card"): the company's id (the page opens ../#card/<list>/<id>; the desk shows it only to who may see it) and the
+                   calendar's answer (yes, no, maybe, wait or ''), for the desk's own colours */
+                'lead' => (string) $r['cid'], 'rsv' => function_exists('trRsvpState') && $out === '' ? (string) (trRsvpState($t)['s'] ?? '') : ''];
         }
     }
     return $o;

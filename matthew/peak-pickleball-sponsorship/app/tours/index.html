@@ -11,10 +11,6 @@
 <link rel="manifest" href="../home/manifest.json"><link rel="icon" href="../icon-192.png"><link rel="apple-touch-icon" href="../apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Peak"><meta name="mobile-web-app-capable" content="yes">
 <style>
-/* Tours (11 Dec 2026, Matthew: "Maybe we should make a tour spots just like we have for every other bubble. Give that to scott me bria and
-   brandon"). Read only: Coming up (today first, then the next 14 days), Recent (the last 14 days, toured or not) and the open tour times of
-   the next 7 days for sponsors and for the expo. Booking, moving and cancelling stay in the desk. The server holds every rule
-   (api/desk-tours-home.php thlist); this page only draws. */
 @font-face{font-family:"Golos Text";font-style:normal;font-weight:400 900;font-display:swap;src:url(../fonts/golos-text.woff2) format("woff2")}
 @font-face{font-family:"Inter";font-style:normal;font-weight:400 700;font-display:swap;src:url(../fonts/inter.woff2) format("woff2")}
 :root{--navy:#1F3D67;--cyan:#23C5E2;--bg:#0f0f0e;--card:#1a1a18;--ink:#f3f3ef;--soft:#a9a9a3;--line:#2c2c29;--chip:#22221f;--accInk:#23C5E2;--warn:#f4a259;--bad:#f48080;--good:#5fd38d;
@@ -31,31 +27,84 @@ a.pk-home[href]:hover{background:#2a5286;color:#fff;text-decoration:none}
 a.pk-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #23C5E2}
 a.pk-home[hidden]{display:none!important}
 /* /peak-home-btn */
+/* 12 Dec 2026 (Matthew: "make the recent tours collapsible; display the open times better; and make the actual tours look like the calendar
+   system we have and when they click them it should just open the company card"): the tours as the desk's Tours calendar draws them (a week:
+   on a computer the time grid, on a phone the day strip and that day's list; the desk's colours for the calendar's answer), the open times
+   shaded on it and listed per day as time ranges, and Recent folded. A tap on a tour opens its company's card in the desk (../#card/...). */
 .top img{height:18px;width:auto;filter:invert(1);display:block}
 .top .t{font:700 17px var(--disp)}.top .sp{flex:1}
 .top button{font:600 14px var(--sans);color:#fff;background:transparent;border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;cursor:pointer}
 @media (max-width:520px){.top img{display:none}}
-main{max-width:860px;margin:0 auto;padding:18px 14px 80px}
+main{max-width:1100px;margin:0 auto;padding:18px 14px 80px}
 h1{font:800 24px/1.2 var(--disp);margin:4px 0 6px}
 h2{font:700 18px/1.3 var(--disp);margin:26px 0 10px;display:flex;align-items:center;gap:8px}
-h2 .n{font:700 13px var(--sans);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--soft)}
-h3{font:700 14px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
+h2 .n,summary .n{font:700 13px var(--sans);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:2px 9px;color:var(--soft)}
 .soft{color:var(--soft)}.small{font-size:13.5px}
 a{color:var(--accInk)}
-button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
-.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px}
-.row.today{border:1.5px solid var(--cyan)}
-.row .when{font:700 15px var(--disp);min-width:120px}
-.row .main{flex:1 1 260px;min-width:0}.row .co{font:700 16px/1.3 var(--disp)}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--cyan);outline-offset:1px}
+.empty{color:var(--soft);padding:10px 0}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--soft);margin:10px 0}
+/* the desk's tones: --c the edge, --t the fill, --k text on the fill */
+.h-green{--c:#22c55e;--t:#1c4027;--k:#2bc764}.h-cyan{--c:#17a9cd;--t:#193940;--k:#3cb7d5}.h-amber{--c:#f59e0b;--t:#4a3715;--k:#f59e0b}.h-red{--c:#ef4444;--t:#492322;--k:#f48080}
+.h-pink{--c:#ec4899;--t:#482434;--k:#f17bb6}.h-stone{--c:#a8a29e;--t:#393835;--k:#b2adaa}.h-blue{--c:#3b82f6;--t:#213149;--k:#72a5f9}
+:root[data-theme="light"] .h-green{--t:#e0f7e8;--k:#147237}:root[data-theme="light"] .h-cyan{--t:#dff3f8;--k:#0f6c83}:root[data-theme="light"] .h-amber{--t:#fef1dd;--k:#895806}:root[data-theme="light"] .h-red{--t:#fde5e5;--k:#ac3131}
+:root[data-theme="light"] .h-pink{--t:#fce5f1;--k:#a5326b}:root[data-theme="light"] .h-stone{--t:#f3f2f1;--k:#686462}:root[data-theme="light"] .h-blue{--t:#e4eefe;--k:#2a5eb1}
+/* the week */
+.sched{display:grid;gap:10px}
+.schednav{display:flex;justify-content:space-between;align-items:center;gap:8px}.schednav b{font:800 16px var(--disp);text-align:center}
+.schednav button,.schedjump button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:8px 12px;font:700 13.5px var(--sans);white-space:nowrap;min-height:44px;cursor:pointer}
+.schednav button[disabled],.schedjump button[disabled]{opacity:.45;cursor:default}
+.schedjump{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.tlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--soft)}.tlegend span{display:inline-flex;align-items:center;gap:6px}
+.tlegend i{width:11px;height:11px;border-radius:3px;background:var(--c)}
+.tlegend .tlopen i{background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--good) 35%,transparent) 0 3px,transparent 3px 6px);border:1px dashed color-mix(in srgb,var(--good) 60%,transparent)}
+.tgrid{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.tghead,.tgbody{display:grid;grid-template-columns:58px repeat(7,minmax(0,1fr))}
+.tghead{border-bottom:1px solid var(--line);background:var(--chip)}.tgcorner{border-right:1px solid var(--line)}
+.tgday{display:grid;justify-items:center;padding:7px 4px;border-left:1px solid var(--line)}
+.tgdw{font-size:11.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--soft)}.tgdn{font:800 20px var(--disp);line-height:1.2}.tgdc{font-size:11.5px;color:var(--soft)}
+.tgday.today .tgdn{background:var(--cyan);color:#0b1d33;border-radius:999px;min-width:32px;text-align:center}.tgday.today .tgdw{color:var(--accInk);font-weight:700}.tgday.past{opacity:.65}
+.tgtimes{position:relative;border-right:1px solid var(--line)}.tgtimes span{position:absolute;right:7px;transform:translateY(-50%);font-size:11px;color:var(--soft);white-space:nowrap}.tgtimes span:first-child{transform:none;top:2px!important}
+.tgcol{position:relative;border-left:1px solid var(--line);background-image:linear-gradient(to bottom,var(--line) 1px,transparent 1px);background-size:100% var(--hh)}
+.tgcol.past{background-color:color-mix(in srgb,var(--chip) 60%,transparent)}.tgcol.now{background-color:color-mix(in srgb,var(--cyan) 5%,transparent)}
+.tband{position:absolute;left:0;right:0;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--good) 13%,transparent) 0 6px,transparent 6px 12px);border-top:1px dashed color-mix(in srgb,var(--good) 45%,transparent);border-bottom:1px dashed color-mix(in srgb,var(--good) 45%,transparent)}
+.tnow{position:absolute;left:-4px;right:0;height:2px;background:var(--bad);z-index:3;pointer-events:none}.tnow::before{content:"";position:absolute;left:0;top:-4px;width:10px;height:10px;border-radius:50%;background:var(--bad)}
+.trow{border:0;border-left:4px solid var(--c);border-radius:8px;background:var(--t);color:var(--ink);text-align:left;font:inherit;cursor:pointer;display:block;width:100%;padding:0}
+.trow:hover{background:color-mix(in srgb,var(--c) 22%,var(--t))}
+.tgcol>.trow{position:absolute;z-index:2;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.18);padding:4px 7px}
+.trow .ttime{display:block;font:700 11.5px var(--sans);color:var(--k)}.trow b{display:block;font:700 12.5px/1.2 var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow small{display:block;font-size:11px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--soft)}
+.tgcol>.trow.short small{display:none}
+.trow.tone-no b,.trow.tone-no .ttime{text-decoration:line-through}.tgcol>.trow.tone-done,.tgcol>.trow.tone-noshow{opacity:.75}
+.tstrip{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.tsd{display:grid;justify-items:center;gap:1px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);padding:6px 2px;min-height:58px;cursor:pointer;font:inherit}
+.tsd span{font-size:11px;color:var(--soft);text-transform:uppercase}.tsd b{font:800 17px var(--disp)}.tsd small{font-size:11px;color:var(--soft)}.tsd small.has{color:var(--accInk);font-weight:800}
+.tsd.today span{color:var(--accInk);font-weight:700}.tsd.sel{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 11%,var(--card))}.tsd.past{opacity:.7}
+.tagenda{border:1px solid var(--line);border-radius:14px;background:var(--card);overflow:hidden}
+.tdh{display:flex;align-items:center;gap:8px;padding:9px 14px;background:var(--chip)}.tdh b{font:700 14px var(--disp)}.tdn{margin-left:auto;font-size:12.5px;color:var(--soft)}
+.tdb{display:grid;gap:8px;padding:10px}.tdb .trow{border-radius:10px;padding:10px 12px;min-height:48px}.tdb .trow small{white-space:normal}
+.tbandl{font-size:12.5px;color:var(--good);padding:8px 14px 0}.tdempty{padding:4px 4px;color:var(--soft);font-size:13px}
+.tmore{font-size:13.5px;color:var(--soft)}
+/* the open times: one row a day, each list's times as ranges */
+.otimes{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.oday{display:grid;grid-template-columns:120px minmax(0,1fr);gap:4px 14px;padding:10px 14px;align-items:start}.oday + .oday{border-top:1px solid var(--line)}
+.oday .d{font:700 14.5px var(--disp);padding-top:3px}.oday .d small{display:block;font:400 12px var(--sans);color:var(--soft)}
+.olist{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0}.olist .w{font:700 12px var(--sans);color:var(--soft);text-transform:uppercase;letter-spacing:.04em;min-width:66px}
+.olist .r{font:600 13px var(--sans);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:4px 11px;white-space:nowrap}
+.olist .r small{font-weight:400;color:var(--soft)}
+@media (max-width:560px){.oday{grid-template-columns:1fr}.olist .w{min-width:0;width:100%}}
+/* Recent, folded */
+details.recent{margin-top:26px}
+details.recent>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;font:700 18px/1.3 var(--disp);min-height:44px}
+details.recent>summary::-webkit-details-marker{display:none}
+details.recent>summary .chev{width:10px;height:10px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(-45deg);margin:0 4px}
+details.recent[open]>summary .chev{transform:rotate(45deg)}
+.row{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 10px;display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;width:100%;text-align:left;color:var(--ink);font:inherit;cursor:pointer;min-height:48px}
+.row:hover{border-color:var(--cyan)}
+.row .when{font:700 15px var(--disp);min-width:120px}.row .main{flex:1 1 260px;min-width:0}.row .co{font:700 16px/1.3 var(--disp)}
 .facts{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:4px;font-size:13.5px;color:var(--soft)}.facts b{font-weight:600;color:var(--ink)}
 .tag{font:700 12.5px var(--sans);border-radius:999px;padding:3px 9px;border:1px solid var(--line);color:var(--soft);white-space:nowrap}
 .tag.yes{color:var(--good);border-color:var(--good)}.tag.no{color:var(--bad);border-color:var(--bad)}.tag.ask{color:var(--warn);border-color:var(--warn)}
-.slots{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 14px;margin:0 0 10px}
-.slots .d{font:700 14.5px var(--disp);margin:6px 0 4px}
-.slots .ts{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
-.slots .ts span{font:600 13px var(--sans);background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:3px 10px}
-.empty{color:var(--soft);padding:10px 0}
-.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:14px;color:var(--soft);margin:10px 0}
 </style>
 </head>
 <body>
@@ -67,54 +116,169 @@ button:focus-visible,a:focus-visible{outline:2px solid var(--cyan);outline-offse
   var API = '../api/desk.php';
   var $ = function (id) { return document.getElementById(id); };
   var el = function (t, c, x) { var e = document.createElement(t); if (c) e.className = c; if (x != null) e.textContent = x; return e; };
-  var sday = function (d) { return d ? new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }) : ''; };
+  var dOf = function (d) { return new Date(d + 'T12:00:00Z'); };
+  var sday = function (d) { return d ? dOf(d).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' }) : ''; };
+  var wday = function (d) { return dOf(d).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short' }); };
+  var dnum = function (d) { return String(+d.slice(8, 10)); };
+  var plusD = function (d, n) { var x = dOf(d); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+  var monOf = function (d) { return plusD(d, -((dOf(d).getUTCDay() + 6) % 7)); };
   var tm = function (t) { if (!/^\d\d:\d\d$/.test(t || '')) return t || ''; var h = +t.slice(0, 2), m = t.slice(3); return (h % 12 || 12) + (m === '00' ? '' : ':' + m) + (h < 12 ? ' am' : ' pm'); };
+  var hmOf = function (t) { var p = String(t || '0:0').split(':'); return +p[0] * 60 + +(p[1] || 0); };
+  var hmTxt = function (m) { var p = function (n) { return (n < 10 ? '0' : '') + n; }; return p(Math.floor(m / 60)) + ':' + p(m % 60); };
+  var first = function (n) { return String(n || '').split(' ')[0]; };
+  var plural = function (n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); };
   var LIST = { sponsor: 'Sponsor', expo: 'Expo' };
-  function head(t, n) { var h = el('h2', null, t); if (n != null) h.appendChild(el('span', 'n', String(n))); return h; }
-  function facts(list) { var f = el('div', 'facts'); list.forEach(function (p) { if (!p[1]) return; var s = el('span'); s.appendChild(el('b', null, p[0] + ': ')); s.appendChild(document.createTextNode(p[1])); f.appendChild(s); }); return f; }
-  function tourRow(t, D, past) {
-    var r = el('article', 'row' + (!past && t.date === D.today ? ' today' : '')); r.setAttribute('data-tour', t.date + ' ' + t.time);
-    r.appendChild(el('div', 'when', (t.date === D.today ? 'Today' : sday(t.date)) + ', ' + tm(t.time)));
-    var m = el('div', 'main'); m.appendChild(el('div', 'co', t.company));
-    m.appendChild(facts([['Visitor', t.who], ['Booked by', t.by], ['Host', t.host], ['List', LIST[t.world] || t.world], ['Length', t.mins ? t.mins + ' min' : '']])); r.appendChild(m);
-    if (past) r.appendChild(el('span', 'tag ' + (t.out === 'toured' ? 'yes' : t.out === 'noshow' ? 'no' : 'ask'), t.out === 'toured' ? 'Toured' : t.out === 'noshow' ? 'Did not show' : 'Not marked yet'));
-    else r.appendChild(el('span', 'tag', LIST[t.world] || t.world));
-    return r;
-  }
-  function slotBox(L, D) {
-    var b = el('div', 'slots'); var by = {};
-    L.forEach(function (s) { (by[s.date] = by[s.date] || []).push(s); });
-    Object.keys(by).sort().forEach(function (d) {
-      b.appendChild(el('div', 'd', d === D.today ? 'Today' : sday(d)));
-      var ts = el('div', 'ts'); by[d].forEach(function (s) { var x = el('span', null, tm(s.time)); if (s.host) x.title = s.host + '’s time'; x.setAttribute('data-slot', s.date + ' ' + s.time); ts.appendChild(x); }); b.appendChild(ts);
-      var hosts = by[d].map(function (s) { return s.host; }).filter(function (h, i, a) { return h && a.indexOf(h) === i; });
-      if (hosts.length) b.appendChild(el('div', 'soft small', 'With ' + hosts.join(' or ')));
-    });
+  var TG_H = 52;   /* px an hour on the grid, as the desk */
+  /* the desk's colours (index.html TONE): the calendar's answer while it is coming up; how it went once it is past */
+  var TONE = { yes: ['green', 'Confirmed'], wait: ['cyan', 'Waiting for a reply'], maybe: ['amber', 'Maybe'], no: ['red', 'Declined'], booked: ['blue', 'Booked'], ask: ['pink', 'Not marked yet'], done: ['stone', 'Toured'], noshow: ['stone', 'Did not show'] };
+  var phone = window.matchMedia ? matchMedia('(max-width: 699px)') : { matches: false };
+  var D = null, WK = null, SEL = null;
+  var toneOf = function (t) { if (t.date < D.today) return t.out === 'toured' ? 'done' : t.out ? 'noshow' : 'ask'; return TONE[t.rsv] ? t.rsv : 'booked'; };
+  /* a tap on a tour: its company's card in the desk */
+  var cardHref = function (t) { return t.lead ? '../#card/' + encodeURIComponent(t.world) + '/' + encodeURIComponent(t.lead) : '../'; };
+  var openCard = function (t) { location.href = cardHref(t); };
+  function tourBtn(t, cls) {
+    var tone = toneOf(t), b = el('button', 'trow h-' + TONE[tone][0] + ' tone-' + tone + (cls ? ' ' + cls : '')); b.type = 'button';
+    b.setAttribute('data-tour', t.date + ' ' + t.time); b.setAttribute('data-card', t.world + '/' + t.lead);
+    b.setAttribute('aria-label', 'Tour: ' + t.company + ', ' + sday(t.date) + ' ' + tm(t.time) + ', ' + TONE[tone][1] + '. Opens the company card');
+    b.appendChild(el('span', 'ttime', tm(t.time) + (t.mins ? ' · ' + t.mins + ' min' : '')));
+    b.appendChild(el('b', null, t.company));
+    b.appendChild(el('small', null, [t.who || 'Who is coming: not given', t.host ? 'meets: ' + first(t.host) : t.by ? 'booked by ' + first(t.by) : '', LIST[t.world] || t.world, TONE[tone][1]].filter(Boolean).join(' · ')));
+    b.addEventListener('click', function () { openCard(t); });
     return b;
   }
-  function draw(D) {
+  /* the open times of a day as [from, to] minute ranges (back-to-back times joined), per list */
+  function ranges(L) {
+    var o = [], m = D.mins || 30;
+    L.slice().sort(function (a, b) { return a.time < b.time ? -1 : 1; }).forEach(function (s) {
+      var a = hmOf(s.time), last = o[o.length - 1];
+      if (last && a <= last[1] && last[2] === (s.host || '')) last[1] = Math.max(last[1], a + m); else o.push([a, a + m, s.host || '', 0]);
+      o[o.length - 1][3]++;
+    });
+    return o;
+  }
+  var slotsOn = function (w, d) { return ((D.slots || {})[w] || []).filter(function (s) { return s.date === d; }); };
+  function bands(d) {   /* both lists together, for the shading on the calendar */
+    var all = ranges(slotsOn('sponsor', d).concat(slotsOn('expo', d)).map(function (s) { return { date: s.date, time: s.time, host: '' }; })); return all;
+  }
+  var tlist = function () { return D.up.concat(D.past); };
+  function draw() {
     var M = $('main'); M.textContent = '';
     var today = D.up.filter(function (t) { return t.date === D.today; });
     M.appendChild(el('h1', null, today.length ? (today.length === 1 ? '1 tour today' : today.length + ' tours today') : 'Tours'));
-    M.appendChild(el('p', 'soft small', 'Read only. Tours for sponsors and the expo, today through ' + sday(D.to) + ', the last two weeks, and the open times. Book, move or cancel a tour in the desk.'));
-    M.appendChild(head('Coming up', D.up.length));
-    if (D.up.length) D.up.forEach(function (t) { M.appendChild(tourRow(t, D, false)); }); else M.appendChild(el('div', 'empty', 'No tours in the next two weeks.'));
-    M.appendChild(head('Open tour times'));
-    M.appendChild(el('p', 'soft small', 'The times the booking links offer, through ' + sday(D.slotsTo) + ' (' + D.mins + ' minutes each).'));
+    M.appendChild(el('p', 'soft small', 'Read only. Tours for sponsors and the expo, the last two weeks through ' + sday(D.to) + ', and the open times. Tap a tour to open its company card in the desk; book, move or cancel a tour there.'));
+    /* the week */
+    var minWk = monOf(plusD(D.today, -14)), maxWk = monOf(D.to), thisWk = monOf(D.today);
+    if (!WK) WK = thisWk; if (WK < minWk) WK = minWk; if (WK > maxWk) WK = maxWk;
+    var end = plusD(WK, 6), sel = SEL && SEL >= WK && SEL <= end ? SEL : (D.today >= WK && D.today <= end ? D.today : WK);
+    var box = el('section', 'sched'); box.setAttribute('aria-label', 'The tours calendar'); M.appendChild(box);
+    var nav = el('div', 'schednav'), pv = el('button', null, '‹ Week before'), nx = el('button', null, 'Week after ›'); pv.type = nx.type = 'button'; pv.setAttribute('data-wk', 'prev'); nx.setAttribute('data-wk', 'next');
+    pv.disabled = WK <= minWk; nx.disabled = WK >= maxWk;
+    pv.addEventListener('click', function () { WK = plusD(WK, -7); SEL = null; draw(); }); nx.addEventListener('click', function () { WK = plusD(WK, 7); SEL = null; draw(); });
+    nav.appendChild(pv); nav.appendChild(el('b', 'wkname', sday(WK).replace(/^\w+, /, '') + ' – ' + sday(end).replace(/^\w+, /, ''))); nav.appendChild(nx); box.appendChild(nav);
+    var jr = el('div', 'schedjump'), tw = el('button', null, 'This week'); tw.type = 'button'; tw.setAttribute('data-wk', 'this'); tw.disabled = WK === thisWk;
+    tw.addEventListener('click', function () { WK = thisWk; SEL = D.today; draw(); }); jr.appendChild(tw);
+    var lg = el('div', 'tlegend'); ['yes', 'wait', 'maybe', 'no', 'booked', 'ask', 'done'].forEach(function (k) { var s = el('span', 'h-' + TONE[k][0]); s.appendChild(el('i')); s.appendChild(document.createTextNode(k === 'done' ? 'Past' : TONE[k][1])); lg.appendChild(s); });
+    var ob = el('span', 'tlopen'); ob.appendChild(el('i')); ob.appendChild(document.createTextNode('Open for booking links')); lg.appendChild(ob); jr.appendChild(lg); box.appendChild(jr);
+    var T = tlist(), DAYS = [], lo = 8 * 60, hi = 17 * 60;
+    for (var i = 0; i < 7; i++) {
+      var d = plusD(WK, i), L = T.filter(function (t) { return t.date === d; }).sort(function (a, b) { return a.time < b.time ? -1 : 1; }), bd = d >= D.today ? bands(d) : [];
+      var items = L.map(function (t) { var s0 = hmOf(t.time); return { s: s0, e: s0 + (+t.mins || 30), t: t }; });
+      items.forEach(function (x) { lo = Math.min(lo, Math.floor(x.s / 60) * 60); hi = Math.max(hi, Math.ceil(x.e / 60) * 60); });
+      bd.forEach(function (b) { lo = Math.min(lo, Math.floor(b[0] / 60) * 60); hi = Math.max(hi, Math.ceil(b[1] / 60) * 60); });
+      DAYS.push({ d: d, L: L, items: lanes(items), bands: bd });
+    }
+    lo = Math.max(0, lo); hi = Math.min(24 * 60, Math.max(hi, lo + 60));
+    var nowD = new Date(), nowM = nowD.getHours() * 60 + nowD.getMinutes();
+    if (!phone.matches) {
+      var grid = el('div', 'tgrid'), hd = el('div', 'tghead'), body = el('div', 'tgbody'); grid.style.setProperty('--hh', TG_H + 'px');
+      hd.appendChild(el('div', 'tgcorner'));
+      var tc = el('div', 'tgtimes'); tc.style.height = ((hi - lo) / 60 * TG_H) + 'px';
+      for (var m = lo; m < hi; m += 60) { var tl = el('span', null, tm(hmTxt(m))); tl.style.top = ((m - lo) / 60 * TG_H) + 'px'; tc.appendChild(tl); }
+      body.appendChild(tc);
+      DAYS.forEach(function (X) {
+        var h = el('div', 'tgday' + (X.d === D.today ? ' today' : '') + (X.d < D.today ? ' past' : '')); h.setAttribute('data-dayh', X.d);
+        h.appendChild(el('span', 'tgdw', wday(X.d))); h.appendChild(el('b', 'tgdn', dnum(X.d))); h.appendChild(el('span', 'tgdc', X.L.length ? plural(X.L.length, 'tour') : (X.d < D.today ? '' : 'free'))); hd.appendChild(h);
+        var col = el('div', 'tgcol' + (X.d === D.today ? ' now' : '') + (X.d < D.today ? ' past' : '')); col.setAttribute('data-day', X.d); col.style.height = ((hi - lo) / 60 * TG_H) + 'px';
+        X.bands.forEach(function (b) { var z = el('div', 'tband'); z.style.top = ((Math.max(b[0], lo) - lo) / 60 * TG_H) + 'px'; z.style.height = ((Math.min(b[1], hi) - Math.max(b[0], lo)) / 60 * TG_H) + 'px'; z.title = 'Open for booking links: ' + tm(hmTxt(b[0])) + ' to ' + tm(hmTxt(b[1])); col.appendChild(z); });
+        X.items.forEach(function (x) { var n = tourBtn(x.t); n.style.top = ((x.s - lo) / 60 * TG_H) + 'px'; n.style.height = Math.max(24, (x.e - x.s) / 60 * TG_H - 3) + 'px'; n.style.left = 'calc(' + (x.lane / x.lanes * 100) + '% + 3px)'; n.style.width = 'calc(' + (100 / x.lanes) + '% - 6px)'; if (x.e - x.s < 45) n.classList.add('short'); col.appendChild(n); });
+        if (X.d === D.today && nowM >= lo && nowM <= hi) { var nl = el('div', 'tnow'); nl.style.top = ((nowM - lo) / 60 * TG_H) + 'px'; col.appendChild(nl); }
+        body.appendChild(col);
+      });
+      grid.appendChild(hd); grid.appendChild(body); box.appendChild(grid);
+    } else {
+      /* a phone: the seven days in a strip, then the day picked (as the desk) */
+      var strip = el('div', 'tstrip');
+      DAYS.forEach(function (X) {
+        var b = el('button', 'tsd' + (X.d === D.today ? ' today' : '') + (X.d === sel ? ' sel' : '') + (X.d < D.today ? ' past' : '')); b.type = 'button'; b.setAttribute('data-sday', X.d); b.setAttribute('aria-pressed', String(X.d === sel));
+        b.appendChild(el('span', null, wday(X.d))); b.appendChild(el('b', null, dnum(X.d))); b.appendChild(el('small', X.L.length ? 'has' : '', X.L.length ? String(X.L.length) : '·'));
+        b.addEventListener('click', function () { SEL = X.d; draw(); }); strip.appendChild(b);
+      });
+      box.appendChild(strip);
+      var X0 = DAYS.filter(function (X) { return X.d === sel; })[0], day = el('div', 'tagenda'); day.setAttribute('data-day', sel);
+      var dh = el('div', 'tdh'); dh.appendChild(el('b', null, sel === D.today ? 'Today, ' + sday(sel) : sday(sel))); dh.appendChild(el('span', 'tdn', X0.L.length ? plural(X0.L.length, 'tour') : 'No tours')); day.appendChild(dh);
+      if (X0.bands.length) day.appendChild(el('div', 'tbandl', 'Open for booking links ' + X0.bands.map(function (b) { return tm(hmTxt(b[0])) + ' to ' + tm(hmTxt(b[1])); }).join(', ')));
+      var lst = el('div', 'tdb'); X0.L.forEach(function (t) { lst.appendChild(tourBtn(t)); });
+      if (!X0.L.length) lst.appendChild(el('div', 'tdempty', sel < D.today ? 'No tours that day.' : 'Nothing booked yet.'));
+      day.appendChild(lst); box.appendChild(day);
+    }
+    var later = D.up.filter(function (t) { return t.date > end; });
+    if (later.length) { var lt = el('div', 'tmore'); lt.appendChild(document.createTextNode(plural(later.length, 'more tour') + ' after this week, the next on ' + sday(later[0].date) + '.')); box.appendChild(lt); }
+    /* the open times, per day, as ranges */
+    M.appendChild(el('h2', null, 'Open tour times'));
+    M.appendChild(el('p', 'soft small', 'What the booking links offer, through ' + sday(D.slotsTo) + '. Each range is back-to-back ' + (D.mins || 30) + '-minute times.'));
     if (!D.slotsOk) M.appendChild(el('div', 'note', 'The open times could not be worked out right now. Try again in a minute.'));
-    else ['sponsor', 'expo'].forEach(function (w) {
-      var L = (D.slots || {})[w] || []; M.appendChild(el('h3', null, (w === 'expo' ? 'Expo' : 'Sponsors') + ' (' + L.length + ')'));
-      if (L.length) M.appendChild(slotBox(L, D)); else M.appendChild(el('div', 'empty', 'No open times in the next 7 days.'));
-    });
-    M.appendChild(head('Recent', D.past.length));
-    if (D.past.length) D.past.forEach(function (t) { M.appendChild(tourRow(t, D, true)); }); else M.appendChild(el('div', 'empty', 'No tours in the last two weeks.'));
+    else {
+      var days = {}; ['sponsor', 'expo'].forEach(function (w) { ((D.slots || {})[w] || []).forEach(function (s) { days[s.date] = 1; }); });
+      var dk = Object.keys(days).sort();
+      if (!dk.length) M.appendChild(el('div', 'empty', 'No open times in the next 7 days.'));
+      else { var ot = el('div', 'otimes'); ot.id = 'otimes';
+        dk.forEach(function (d) {
+          var row = el('div', 'oday'); row.setAttribute('data-oday', d);
+          var dd = el('div', 'd', d === D.today ? 'Today' : sday(d)); var n = slotsOn('sponsor', d).length + slotsOn('expo', d).length; dd.appendChild(el('small', null, plural(n, 'open time'))); row.appendChild(dd);
+          var right = el('div');
+          ['sponsor', 'expo'].forEach(function (w) {
+            var R = ranges(slotsOn(w, d)); if (!R.length) return;
+            var l = el('div', 'olist'); l.setAttribute('data-olist', w); l.appendChild(el('span', 'w', w === 'expo' ? 'Expo' : 'Sponsors'));
+            R.forEach(function (r) { var c = el('span', 'r', tm(hmTxt(r[0])) + ' – ' + tm(hmTxt(r[1]))); if (r[2]) c.appendChild(el('small', null, ' · ' + first(r[2]))); c.title = plural(r[3], 'time') + (r[2] ? ', ' + r[2] + '’s' : ''); l.appendChild(c); });
+            right.appendChild(l);
+          });
+          row.appendChild(right); ot.appendChild(row);
+        });
+        M.appendChild(ot); }
+    }
+    /* Recent, folded to start */
+    var det = el('details', 'recent'); det.id = 'recent'; var sm = el('summary'); sm.appendChild(el('span', 'chev')); sm.appendChild(document.createTextNode('Recent tours ')); sm.appendChild(el('span', 'n', String(D.past.length))); det.appendChild(sm);
+    if (RECENT_OPEN) det.open = true; det.addEventListener('toggle', function () { RECENT_OPEN = det.open; });
+    var rb = el('div'); rb.style.marginTop = '10px';
+    if (D.past.length) D.past.forEach(function (t) { rb.appendChild(pastRow(t)); }); else rb.appendChild(el('div', 'empty', 'No tours in the last two weeks.'));
+    det.appendChild(rb); M.appendChild(det);
+  }
+  var RECENT_OPEN = false;
+  function pastRow(t) {
+    var r = el('button', 'row'); r.type = 'button'; r.setAttribute('data-tour', t.date + ' ' + t.time); r.setAttribute('data-card', t.world + '/' + t.lead);
+    r.appendChild(el('span', 'when', sday(t.date) + ', ' + tm(t.time)));
+    var m = el('span', 'main'); m.appendChild(el('span', 'co', t.company)); var f = el('span', 'facts');
+    [['Visitor', t.who], ['Booked by', t.by], ['Host', t.host], ['List', LIST[t.world] || t.world]].forEach(function (p) { if (!p[1]) return; var s = el('span'); s.appendChild(el('b', null, p[0] + ': ')); s.appendChild(document.createTextNode(p[1])); f.appendChild(s); });
+    m.appendChild(f); r.appendChild(m);
+    r.appendChild(el('span', 'tag ' + (t.out === 'toured' ? 'yes' : t.out === 'noshow' ? 'no' : 'ask'), t.out === 'toured' ? 'Toured' : t.out === 'noshow' ? 'Did not show' : 'Not marked yet'));
+    r.addEventListener('click', function () { openCard(t); });
+    return r;
+  }
+  /* side by side when they overlap (the desk's tgLanes) */
+  function lanes(items) {
+    items.sort(function (a, b) { return a.s - b.s || b.e - a.e; }); var grp = [], end = -1;
+    var close = function () { var ln = []; grp.forEach(function (x) { var k = 0; while (ln[k] != null && ln[k] > x.s) k++; ln[k] = x.e; x.lane = k; }); grp.forEach(function (x) { x.lanes = ln.length; }); grp = []; };
+    items.forEach(function (x) { if (grp.length && x.s >= end) close(); grp.push(x); end = Math.max(end, x.e); }); if (grp.length) close();
+    return items;
   }
   function load() {
     fetch(API + '?action=thlist', { credentials: 'same-origin' }).then(function (r) {
       if (r.status === 401) { location.replace('../?to=home'); return null; } return r.json();
-    }).then(function (j) { if (!j) return; if (!j.ok) { $('main').textContent = j.error || 'Something went wrong. Try again.'; return; } draw(j); })
+    }).then(function (j) { if (!j) return; if (!j.ok) { $('main').textContent = j.error || 'Something went wrong. Try again.'; return; } D = j; draw(); })
       .catch(function () { $('main').textContent = 'No connection. The app needs the internet.'; });
   }
+  if (phone.addEventListener) phone.addEventListener('change', function () { if (D) draw(); });
   function isLight() { return document.documentElement.getAttribute('data-theme') === 'light'; }
   function paint() { $('look').textContent = isLight() ? 'Dark' : 'Light'; }
   $('look').addEventListener('click', function () { try { localStorage.setItem('peakdesk.theme', isLight() ? 'dark' : 'light'); } catch (e) {} window.__lookApply(); paint(); });

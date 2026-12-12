@@ -454,6 +454,7 @@ if (PHP_SAPI === 'cli') {
         foreach ($m['misses'] as $x) echo $x['date'], ' | ', $x['from'], ' | ', $x['subject'], ' | claimed: ', $x['claimed'] !== '' ? $x['claimed'] : 'nobody', ' | replied: ', $x['replied'] ? implode(', ', $x['replied']) : 'nobody', "\n";
         exit(0);
     }
+    if ($cmd === 'sentlook') { $r = inSentLook(true); $json($r); exit(empty($r['ok']) ? 1 : 0); }   /* 12 Dec: read both Sent Items now (read only) */
     if ($cmd === 'inboxcount') { $json(inCounts() + ['myleads' => inMyCounts()]); exit(0); }
     /* the bounce check (2026-12-02, desk-inbox.php inSweep): every undeliverable notice not checked yet, now (the Inbox runs it when read) */
     if ($cmd === 'inbox-bounces') { $json(['ok' => true] + inSweep(true)); exit(0); }
