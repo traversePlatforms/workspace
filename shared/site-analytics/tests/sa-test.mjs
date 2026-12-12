@@ -153,6 +153,14 @@ try {
   r = await req('GET', '/stats-x/?s=r&r=today', undefined, { Cookie: ck, 'X-Test-Time': String(DAY1) });
   ok(r.status === 200 && /Remote/.test(r.body) && /Visitors per day/.test(r.body), 'the remote site report loads through its key');
   ok(!r.body.includes(KEY) && !r.body.includes(sha('sv|' + CODE)), 'the page never shows the key or the code hash');
+  /* 12 Dec 2026: the Home button, and the homes' summary (signed in only) */
+  ok(/<header><a class="tv-home" href="\/home-bb5624\/traverse\/" data-co="traverse" aria-label="Back to the home screen">/.test(r.body) && r.body.includes('a.tv-home[href]{'), 'the Home button is first in the header');
+  r = await req('GET', '/stats-x/?a=summary&s=r', undefined, { 'X-Test-Time': String(DAY1) });
+  ok(r.status === 401 && !/visitors/.test(r.body), 'summary: signed out gets 401 and no numbers');
+  r = await req('GET', '/stats-x/?a=summary&s=r', undefined, { Cookie: ck, 'X-Test-Time': String(DAY1) });
+  { let j = null; try { j = JSON.parse(r.body); } catch (e) {} ok(r.status === 200 && j && j.ok && j.label === 'Remote' && typeof j.week.visitors === 'number' && j.days.length === 7 && !r.body.includes(KEY), 'summary: the remote site, signed in (' + r.status + ')'); }
+  r = await req('GET', '/stats-x/?a=summary&s=nope', undefined, { Cookie: ck, 'X-Test-Time': String(DAY1) });
+  ok(r.status === 404, 'summary: an unknown site is 404');
   const sess = fs.readFileSync(path.join(PRIV, 'data', 'sessions.json'), 'utf8'); ok(!sess.includes(ck.slice(5)), 'sessions file keeps only a hash of the token');
   const modes = dataFiles().filter(([f]) => !f.endsWith('.lock')).map(([f]) => f);
   if (process.platform !== 'win32') ok(modes.every(f => (fs.statSync(path.join(PRIV, 'data', f)).mode & 0o077) === 0), 'data files are 0600');

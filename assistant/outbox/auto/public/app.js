@@ -69,7 +69,7 @@ async function load(keepView) {
     $('#wsel').innerHTML = V.workspaces.map(w => '<option value="' + esc(w.id) + '"' + (w.id === WS ? ' selected' : '') + '>' + esc(w.name) + (w.on ? '' : ' (off)') + '</option>').join('');
     $('#who').innerHTML = '<span>' + esc(V.me.name) + '<small>' + esc(V.me.super ? 'Owner (all workspaces)' : V.me.role === 'viewer' ? 'View only' : V.me.role) + '</small></span><b aria-hidden="true">' + esc(V.me.name.split(/\s+/).map(x => x[0]).join('').slice(0, 2)) + '</b>';
     /* 5 Dec 2026: on the Peak workspace there is a way back to the Peak home screen (a view-only Peak sign-in has no Outbox to go back to) */
-    { const pk = WS === 'peak', vw = V.me.role === 'viewer' && !V.me.super; $('#pkhome').hidden = !pk; $('#obback').hidden = pk && vw; const lg = document.querySelector('header a.logo'); if (lg) lg.setAttribute('href', pk && vw ? 'https://traverseplatforms.com/peak-desk-28d38d/home/' : '../') }
+    { const pk = WS === 'peak', vw = V.me.role === 'viewer' && !V.me.super; $('#pkhome').hidden = !pk; if (pk) $('#tvhome').hidden = true; else if (window.tvHomeShow) window.tvHomeShow(); $('#obback').hidden = pk && vw; const lg = document.querySelector('header a.logo'); if (lg) lg.setAttribute('href', pk && vw ? 'https://traverseplatforms.com/peak-desk-28d38d/home/' : '../') }
     jvMount();
     if (!keepView) route(); else { badge(); if (drId) drDraw() }
   } catch (e) { fail(e) }

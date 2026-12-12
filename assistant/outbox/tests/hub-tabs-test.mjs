@@ -64,7 +64,7 @@ try {
     await ev(hf + '.contentDocument.querySelector("a.client[href=\'traverse/\']").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/traverse/', 'the Traverse card opens Traverse\'s own home in the frame');
     ok(await ev(hf + '.contentWindow.document.querySelector("a.jvgo[href=\'/a-e018bb82/jarvis/\']") !== null'), 'J.A.R.V.I.S.: the blue button on the Traverse home pages opens his J.A.R.V.I.S. app (9 Dec)');
-    ok(JSON.stringify(await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".tile")].map(a=>a.getAttribute("href"))})()')) === JSON.stringify(['/prospects-47bfe6/', '/emails-e0c051/', '/posts-b7bd0e/', '/stats-54b859/', '/', '/docs-6c1f4e/?c=traverse', '/', 'https://365aeration.com/', 'https://surgeftw.com/', '/peak-site-mock-3384b5/']), 'Traverse\'s home has the five tools (Emails and Posts its own since 9 Dec) and Documents (9 Dec)');
+    ok(JSON.stringify(await ev('(()=>{const d=' + hf + '.contentDocument;return [...d.querySelectorAll(".tile")].map(a=>a.getAttribute("href"))})()')) === JSON.stringify(['/prospects-47bfe6/', '/emails-e0c051/', '/posts-b7bd0e/', '/stats-54b859/', '/', '/docs-6c1f4e/?c=traverse']), 'Traverse\'s home has the five tools (Emails and Posts its own since 9 Dec) and Documents (9 Dec)');
     await ev(hf + '.contentDocument.querySelector("[data-app=outbox]").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/emails-e0c051/', 'a Traverse tile opens inside the Home frame');
     await ev('document.querySelectorAll(".tab")[0].click()'); await sleep(900);
@@ -76,8 +76,9 @@ try {
     await ev('document.querySelectorAll(".tab")[0].click()'); await sleep(900);
     await ev(hf + '.contentDocument.querySelector("a.client[href=\'surge/\']").click()'); await sleep(900);
     ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/surge/', 'the Surge card opens the Surge home in the frame');
-    await ev(hf + '.contentDocument.querySelector("a.back").click()'); await sleep(900);
-    ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/', '‹ Traverse goes back to the Traverse home');
+    ok(await ev(hf + '.contentWindow.sessionStorage.getItem("tv.home")') === '/home-bb5624/surge/', 'the Surge home remembers itself for the apps\' Home button (12 Dec)');
+    await ev(hf + '.contentDocument.querySelector("a.tv-home").click()'); await sleep(900);
+    ok(await ev(hf + '.contentWindow.location.pathname') === '/home-bb5624/', 'the Home button goes back to the Traverse home, in the frame (12 Dec)');
     ok((await ev('document.querySelectorAll("#frames iframe").length')) === WANT.length, 'every opened tab stays loaded');
     /* 29 Nov: the bar's right-hand buttons were cut off below 1,506 px (eight tabs): all of it fits at 1440, and narrower it slides sideways */
     for (const [w, mobile] of [[1440, false], [820, true], [390, true]]) {

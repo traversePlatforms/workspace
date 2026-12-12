@@ -41,6 +41,33 @@ if (!$signed && ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         header('Location: ' . $base, true, 303); exit;
     } else { svAttempts('login', $ipk, true); $msg = 'That code did not work.'; }
 }
+/* the remote site's report (365aeration.com's collector, with the shared key): [report or null, error text] */
+function svRemote(array $r): array {
+    if (!function_exists('curl_init')) return [null, 'This server cannot fetch the other site.'];
+    $ch = curl_init((string) $r['url'] . '?a=report');
+    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_HTTPHEADER => ['X-SV-Key: ' . (string) $r['key'], 'User-Agent: site-stats']]);
+    $body = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+    $j = is_string($body) ? json_decode($body, true) : null;
+    if ($code === 200 && is_array($j) && !empty($j['ok'])) return [$j, ''];
+    return [null, 'Could not reach ' . $r['label'] . ' just now (' . ($code ?: 'no answer') . '). Reload to try again.'];
+}
+/* 12 Dec 2026 (Matthew: "can we get site stats on every homepage we have webssites and analytics from"): the short summary the homes show
+   (assistant/home/home.js, a "stats" card): ?a=summary&s=<site id>. Only for a signed-in browser (this page's own sign-in or Matthew's one
+   sign-in), the same people who can open this page; anyone else gets 401 and the card says to open Site stats. Numbers only, no pages,
+   referrers or devices. */
+if (($_GET['a'] ?? '') === 'summary') {
+    header('Content-Type: application/json; charset=utf-8');
+    if (!$signed) { http_response_code(401); exit('{"ok":false,"signin":true}'); }
+    $want = (string) ($_GET['s'] ?? (string) $C['site']); $rep = null; $err = ''; $label = '';
+    if ($want === (string) $C['site']) { $rep = svReport(); $label = (string) $C['label']; }
+    else foreach ((array) $C['remotes'] as $r) if ((string) $r['id'] === $want) { [$rep, $err] = svRemote($r); $label = (string) $r['label']; }
+    if ($label === '') { http_response_code(404); exit('{"ok":false}'); }
+    if (!$rep) { http_response_code(502); exit(json_encode(['ok' => false, 'label' => $label, 'err' => $err])); }
+    $pick = fn($k) => ['visitors' => (int) ($rep['ranges'][$k]['visitors'] ?? 0), 'views' => (int) ($rep['ranges'][$k]['views'] ?? 0), 'conv' => (int) ($rep['ranges'][$k]['conv_visitors'] ?? 0)];
+    echo json_encode(['ok' => true, 'id' => $want, 'label' => $label, 'today' => $pick('today'), 'week' => $pick('7'), 'month' => $pick('30'),
+        'days' => array_map(fn($d) => [(string) $d[0], (int) $d[1]], array_slice((array) ($rep['series'] ?? []), -7))]);
+    exit;
+}
 $LOOK = '<script>(function(){try{var t=localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t)}catch(e){}})();</script>';
 $CSS = '<style>
 :root{--bg:#f4f6f9;--card:#fcfcfb;--ink:#0b0b0b;--ink2:#52514e;--line:#dfe3ea;--bar:#13294b;--flag:#d6400c;--s1:#2a78d6;--good:#0b7a0b;color-scheme:light}
@@ -65,10 +92,25 @@ details summary{cursor:pointer;color:var(--ink2);font-size:12.5px;margin-top:6px
 .login{max-width:360px;margin:60px auto}.login input{width:100%;font:inherit;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:8px 0}
 .login button{font:inherit;padding:10px 16px;border-radius:8px;border:0;background:var(--s1);color:#fff;cursor:pointer}.err{color:#c0392b}
 .warn{border-left:3px solid var(--flag);padding:8px 12px;background:var(--card);margin:0 0 12px}
+/* tv-home-btn */
+a.tv-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#13294b;color:#fff;border:1.5px solid #d6400c;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
+a.tv-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+a.tv-home[href] span{display:inline;color:inherit;font:inherit}
+a.tv-home[href]:hover{background:#1d3a66;color:#fff;text-decoration:none}
+a.tv-home[href][data-co=sixfold]{background:#0E1512;border-color:#E4703A}a.tv-home[href][data-co=sixfold]:hover{background:#1F2A25}
+a.tv-home[href][data-co=surge]{background:#0a0a0a;border-color:#4abe4a}a.tv-home[href][data-co=surge]:hover{background:#1f1f1f}
+a.tv-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #d6400c}
+a.tv-home[hidden]{display:none!important}
+/* /tv-home-btn */
 </style>';
+/* 12 Dec 2026 (Matthew: "No ability to go back on traverse-site stats"): the Traverse homes' Home button (shared/tools/home-btn.mjs), top left,
+   back to the home whose tile opened this site: Sixfold 365 = Sixfold's home, the Traverse site = Traverse's tools. A plain link, so inside
+   J.A.R.V.I.S.'s panel it stays in the panel. */
+$hco = (string) ($_GET['s'] ?? '') === 'sixfold365' ? 'sixfold' : 'traverse';
+$HOME = '<a class="tv-home" href="/home-bb5624/' . $hco . '/" data-co="' . $hco . '" aria-label="Back to the home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>';
 if (!$signed) {
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Site stats</title>' . $LOOK . $CSS . '</head><body>';
-    echo '<main class="login"><h1>Site stats</h1><form method="post" autocomplete="off"><label>Sign-in code<input name="code" type="password" inputmode="numeric" autofocus></label><button>Open</button></form>';
+    echo '<header>' . $HOME . '<b>Site stats</b></header><main class="login"><h1>Site stats</h1><form method="post" autocomplete="off"><label>Sign-in code<input name="code" type="password" inputmode="numeric" autofocus></label><button>Open</button></form>';
     if ($msg) echo '<p class="err">' . $h($msg) . '</p>';
     echo '</main></body></html>'; exit;
 }
@@ -76,14 +118,7 @@ if (!$signed) {
 /* the reports: this site from its own files, each other site from its collector */
 $sites = [['id' => (string) $C['site'], 'label' => (string) $C['label'], 'host' => (string) (((array) $C['hosts'])[0] ?? ''), 'rep' => svReport(), 'err' => '']];
 foreach ((array) $C['remotes'] as $r) {
-    $rep = null; $err = '';
-    if (function_exists('curl_init')) {
-        $ch = curl_init((string) $r['url'] . '?a=report');
-        curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => '', CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 12, CURLOPT_CONNECTTIMEOUT => 6, CURLOPT_HTTPHEADER => ['X-SV-Key: ' . (string) $r['key'], 'User-Agent: site-stats']]);
-        $body = curl_exec($ch); $code = (int) curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
-        $j = is_string($body) ? json_decode($body, true) : null;
-        if ($code === 200 && is_array($j) && !empty($j['ok'])) $rep = $j; else $err = 'Could not reach ' . $r['label'] . ' just now (' . ($code ?: 'no answer') . '). Reload to try again.';
-    } else $err = 'This server cannot fetch the other site.';
+    [$rep, $err] = svRemote($r);
     $sites[] = ['id' => (string) $r['id'], 'label' => (string) $r['label'], 'host' => (string) ($r['host'] ?? ''), 'rep' => $rep, 'err' => $err];
 }
 $sid = (string) ($_GET['s'] ?? $sites[0]['id']); $S = $sites[0]; foreach ($sites as $x) if ($x['id'] === $sid) $S = $x;
@@ -100,7 +135,7 @@ $link = fn($s, $r) => $base . '?s=' . rawurlencode((string) $s) . '&r=' . rawurl
 echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Site stats</title>' . $LOOK . $CSS . '</head><body>';
 /* this device is Matthew's: never count it on this site (the opt-out flag the page script reads) */
 echo '<script>try{localStorage.setItem("sv_ignore","1")}catch(e){}</script>';
-echo '<header><b>Site stats</b><span class="muted" style="color:#c9d5e6">Our own counting: no cookies, no IP addresses kept, bots and Do Not Track left out</span><form method="post"><button name="out" value="1">Sign out</button></form></header><main>';
+echo '<header>' . $HOME . '<b>Site stats</b><span class="muted" style="color:#c9d5e6">Our own counting: no cookies, no IP addresses kept, bots and Do Not Track left out</span><form method="post"><button name="out" value="1">Sign out</button></form></header><main>';
 echo '<nav aria-label="Site">'; foreach ($sites as $x) echo '<a href="' . $h($link($x['id'], $rid)) . '"' . ($x['id'] === $S['id'] ? ' aria-current="page"' : '') . '>' . $h($x['label']) . '</a>'; echo '</nav>';
 echo '<nav aria-label="Range">'; foreach ($RANGES as $k => $v) echo '<a href="' . $h($link($S['id'], $k)) . '"' . ((string) $k === $rid ? ' aria-current="page"' : '') . '>' . $h($v) . '</a>'; echo '</nav>';
 if ($S['err'] !== '' || !$S['rep']) { echo '<p class="warn">' . $h($S['err'] ?: 'No report.') . '</p></main></body></html>'; exit; }

@@ -183,10 +183,21 @@ ol.how li{align-items:center}
 .sbx{border-top:3px solid var(--sec)}
 @media(max-width:700px){.secc>h2{padding:10px 12px}.secc>*:not(h2){margin-left:12px;margin-right:12px}.tile b{font-size:26px}.sc b{font-size:23px}.dh{margin:0 -18px 12px}.tabs button{padding:6px 10px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+/* 12 Dec 2026: the Traverse homes' Home button (shared/tools/home-btn.mjs), shown only in a tab that came from a home; not in Peak's app */
+/* tv-home-btn */
+a.tv-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#13294b;color:#fff;border:1.5px solid #d6400c;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
+a.tv-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+a.tv-home[href] span{display:inline;color:inherit;font:inherit}
+a.tv-home[href]:hover{background:#1d3a66;color:#fff;text-decoration:none}
+a.tv-home[href][data-co=sixfold]{background:#0E1512;border-color:#E4703A}a.tv-home[href][data-co=sixfold]:hover{background:#1F2A25}
+a.tv-home[href][data-co=surge]{background:#0a0a0a;border-color:#4abe4a}a.tv-home[href][data-co=surge]:hover{background:#1f1f1f}
+a.tv-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #d6400c}
+a.tv-home[hidden]{display:none!important}
+/* /tv-home-btn */
 </style>
 </head>
 <body>
-<header><h1 id="apph">Emails</h1><span class="note" style="color:#dfe6ef" id="asof"></span><a href="auto/" id="autol" style="color:#fff;font:600 14px system-ui,sans-serif;border:1px solid rgba(255,255,255,.4);border-radius:9px;padding:9px 13px;text-decoration:none" title="Automations for client workspaces (29 Nov 2026): shadow only, nothing sends">Automations</a><button id="reload" class="hide">Reload</button><button id="out" class="hide">Sign out</button></header>
+<header><?php if (basename(__DIR__) !== 'outbox-092b0f'): ?><a class="tv-home" id="tvhome" href="/home-bb5624/" aria-label="Back to the home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><script>/* tv-home-js */window.tvHomeShow=function(){var a=document.getElementById("tvhome");if(!a)return false;var h="";try{h=sessionStorage.getItem("tv.home")||""}catch(e){}var m=/^\/home-bb5624\/(?:(traverse|sixfold|surge)\/)?$/.exec(h);if(!m){a.hidden=true;return false}a.href=h;a.setAttribute("data-co",m[1]||"traverse");a.hidden=false;return true};/* /tv-home-js */tvHomeShow();</script><?php endif; ?><h1 id="apph">Emails</h1><span class="note" style="color:#dfe6ef" id="asof"></span><a href="auto/" id="autol" style="color:#fff;font:600 14px system-ui,sans-serif;border:1px solid rgba(255,255,255,.4);border-radius:9px;padding:9px 13px;text-decoration:none" title="Automations for client workspaces (29 Nov 2026): shadow only, nothing sends">Automations</a><button id="reload" class="hide">Reload</button><button id="out" class="hide">Sign out</button></header>
 <div id="signin" class="card hide">
   <h2>Sign in</h2>
   <label for="code">Sign-in code</label><input id="code" autocomplete="off" autocapitalize="characters" spellcheck="false">

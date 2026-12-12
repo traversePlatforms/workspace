@@ -7,6 +7,7 @@
      pc: 'sixfold'               the post calendar opens on that client: it remembers the last client in localStorage "postcal.client"
                                  (same site), so this sets it just before the calendar opens; the calendar itself is unchanged
      soon: true                  a dashed Coming soon tile, not a link
+   kind: 'stats' (12 Dec 2026): a website's numbers from Site stats; an item is { site: 'traverse' | 'sixfold365', name, line, href }
    Documents (9 Dec 2026, Matthew: "another section that is PDF/Documents"): a tile on each company page and a Personal one here, to
    /docs-6c1f4e/?c=<company> (Matthew only, its own sign-in: assistant/docs)
    The look is the field app's own setting (localStorage "sixfold.theme": light, dark, absent = auto), the one the hub and the other
@@ -48,12 +49,50 @@
     var d = el('span', 'd', it.soon ? 'Coming soon' : it.line); if (it.ext && !it.soon) { var x = el('em', null, 'Opens a new window ↗'); d.appendChild(x); } a.appendChild(d);
     return a;
   }
+  /* 12 Dec 2026 (Matthew: "No ability to go back on traverse-site stats or prospects or any of the traverse home page buttons"): this tab
+     remembers which home it is on, so the Home button on the page a tile opens (shared/tools/home-btn.mjs) comes back here, also inside
+     J.A.R.V.I.S.'s panel. Only the address of this home; nothing else. */
+  try { var hp = location.pathname.replace(/index\.html$/, ''); if (/^\/home-bb5624\/(?:(traverse|sixfold|surge)\/)?$/.test(hp)) sessionStorage.setItem('tv.home', hp); } catch (e) {}
+  /* Site stats on the home (12 Dec 2026, Matthew: "can we get site stats on every homepage we have webssites and analytics from"): a section
+     { title, kind: 'stats', items: [{ site, name, line, href }] } shows that website's numbers from our own cookie-free counting (Site stats,
+     /stats-54b859/, ?a=summary). The numbers come only to a browser signed in to Site stats (its own sign-in, or Matthew's one sign-in); this
+     page holds none of them. Anyone else sees "Open Site stats to see the numbers". The card opens Site stats on that site. */
+  function fmt(n) { return Number(n || 0).toLocaleString('en-US'); }
+  function statsCard(it) {
+    var a = el('a', 'sv'); a.href = it.href; a.setAttribute('role', 'listitem');
+    var hd = el('div', 'svh'), ic = el('span', 'ic'); ic.innerHTML = IC.stats; hd.appendChild(ic);
+    var tx = el('div'); tx.appendChild(el('b', 'nm', it.name)); tx.appendChild(el('span', 'd', it.line)); hd.appendChild(tx);
+    var op = el('i', null, 'Open ›'); op.setAttribute('aria-hidden', 'true'); hd.appendChild(op); a.appendChild(hd);
+    var body = el('div', 'svb', 'Loading the numbers…'); body.setAttribute('aria-live', 'polite'); a.appendChild(body);
+    var say = function (t) { body.className = 'svb msg'; body.textContent = t; };
+    if (!window.fetch) { say('Open Site stats to see the numbers.'); return a; }
+    fetch('/stats-54b859/?a=summary&s=' + encodeURIComponent(it.site), { credentials: 'same-origin', cache: 'no-store' }).then(function (r) {
+      return r.json().then(function (j) { return [r.status, j]; }, function () { return [r.status, null]; });
+    }).then(function (x) {
+      var j = x[1];
+      if (x[0] === 401) { say('Open Site stats to see the numbers (its own sign-in).'); return; }
+      if (!j || !j.ok) { say('Could not load the numbers just now. Open Site stats to try again.'); return; }
+      body.className = 'svb'; body.textContent = '';
+      var figs = el('div', 'svf');
+      [[j.today.visitors, 'Visitors today'], [j.week.visitors, 'Visitors, last 7 days'], [j.week.views, 'Page views, last 7 days'], [j.week.conv, 'Converted, last 7 days']].forEach(function (f) {
+        var d = el('div'); d.appendChild(el('b', null, fmt(f[0]))); d.appendChild(el('span', null, f[1])); figs.appendChild(d);
+      });
+      body.appendChild(figs);
+      /* the last 7 days, one bar a day (visitors); the numbers above say the same in words */
+      var days = j.days || [], mx = 1; days.forEach(function (d) { if (d[1] > mx) mx = d[1]; });
+      var ch = el('div', 'svc'); ch.setAttribute('aria-hidden', 'true');
+      days.forEach(function (d) { var c = el('span'); c.title = d[0] + ': ' + d[1] + ' visitors'; var bar = el('i'); bar.style.height = Math.max(d[1] ? 8 : 2, Math.round(d[1] / mx * 100)) + '%'; c.appendChild(bar);
+        c.appendChild(el('small', null, new Date(d[0] + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'narrow' }))); ch.appendChild(c); });
+      body.appendChild(ch);
+    }, function () { say('Could not load the numbers just now. Open Site stats to try again.'); });
+    return a;
+  }
   var main = $('main');
   H.sections.forEach(function (s) {
     var sec = el('section'); sec.setAttribute('aria-label', s.title);
     sec.appendChild(el('h2', null, s.title));
-    var g = el('div', s.kind === 'clients' ? 'clients' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
-    s.items.forEach(function (it) { g.appendChild(s.kind === 'clients' ? client(it) : tile(it)); });
+    var g = el('div', s.kind === 'clients' ? 'clients' : s.kind === 'stats' ? 'svs' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
+    s.items.forEach(function (it) { g.appendChild(s.kind === 'clients' ? client(it) : s.kind === 'stats' ? statsCard(it) : tile(it)); });
     sec.appendChild(g); main.appendChild(sec);
   });
   var d = $('today'); if (d) d.textContent = new Date().toLocaleDateString('en-US', { timeZone: 'America/Denver', weekday: 'long', month: 'long', day: 'numeric' });

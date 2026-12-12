@@ -193,11 +193,23 @@ a.pk-home[href]:hover{background:#2a5286;color:#fff;text-decoration:none}
 a.pk-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #23C5E2}
 a.pk-home[hidden]{display:none!important}
 /* /peak-home-btn */
+/* tv-home-btn */
+a.tv-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#13294b;color:#fff;border:1.5px solid #d6400c;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
+a.tv-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+a.tv-home[href] span{display:inline;color:inherit;font:inherit}
+a.tv-home[href]:hover{background:#1d3a66;color:#fff;text-decoration:none}
+a.tv-home[href][data-co=sixfold]{background:#0E1512;border-color:#E4703A}a.tv-home[href][data-co=sixfold]:hover{background:#1F2A25}
+a.tv-home[href][data-co=surge]{background:#0a0a0a;border-color:#4abe4a}a.tv-home[href][data-co=surge]:hover{background:#1f1f1f}
+a.tv-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #d6400c}
+a.tv-home[hidden]{display:none!important}
+/* /tv-home-btn */
 </style></head><body><header><div class="w">';
 $back = $c ? DOCS_HOMES[$c] : '/home-bb5624/';
 /* 11 Dec 2026: opened on Peak, the way back is the Peak Home button, the same one at the top left of every page a Peak home tile opens (shared/tools/peak-home-btn.mjs) */
 if ($c === 'peak') echo '<a class="pk-home" href="/peak-desk-28d38d/home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>';
-else echo '<a href="' . $e($back) . '">‹ ' . $e($c && $c !== 'personal' ? $C[$c] . ' home' : 'Traverse home') . '</a>';
+/* 12 Dec 2026: anywhere else, the Traverse homes' Home button (shared/tools/home-btn.mjs), in the same spot, back to the home that holds this
+   company's Documents tile (Personal and the list of companies: the Traverse home), in that home's colours */
+else echo '<a class="tv-home" href="' . $e($back) . '" data-co="' . ($c === 'sixfold' || $c === 'surge' ? $c : 'traverse') . '" aria-label="Back to the home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>';
 echo '<h1>' . $e($c ? $C[$c] . ' documents' : 'Documents') . '</h1><p>' . ($c ? $e(($count[$c] ?? 0) . ' documents, newest first in each folder') : 'Every PDF and document made for each company') . '</p>';
 echo '<nav class="co" aria-label="Companies">'; foreach ($C as $k => $n) echo '<a href="' . $e($base . '?c=' . $k) . '"' . ($k === $c ? ' aria-current="page"' : '') . '>' . $e($n) . ' <small>' . ($count[$k] ?? 0) . '</small></a>'; echo '</nav>';
 echo '</div></header><main>';
@@ -212,7 +224,9 @@ if (!$c) {
     if (!$mine) echo '<p class="none">No documents yet.</p>';
     $lbl = ['pdf' => 'PDF', 'html' => 'Page', 'md' => 'Text', 'docx' => 'Word ↓'];
     foreach ($by as $folder => $L) {
-        echo '<details' . ($folder === 'Superseded' ? '' : ' open') . ' data-folder><summary>' . $e($folder) . '<span class="n">' . count($L) . '</span></summary><ul>';
+        /* 12 Dec 2026 (Matthew: "make it so all the documents in the document sections of the homepages are collapsed by default"): every folder
+           starts closed; a tap opens it, and a search or status filter still opens the folders that match */
+        echo '<details data-folder><summary>' . $e($folder) . '<span class="n">' . count($L) . '</span></summary><ul>';
         foreach ($L as $it) {
             $files = (array) ($it['files'] ?? []); $first = $files[0]['p'] ?? '';
             $href = fn($p) => $base . 'f/' . implode('/', array_map('rawurlencode', explode('/', $p)));

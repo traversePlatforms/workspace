@@ -26,7 +26,7 @@ h1{font-family:"Palatino Linotype","Book Antiqua",Palatino,"URW Palladio L",Geor
 <body>
 <header class="top"><div class="wrap">
   <div class="bar">
-    <a class="back" href="../" title="Back to the Traverse home"><span aria-hidden="true">‹</span><img src="../traverse-mark-reverse.svg" alt="">Traverse</a>
+    <a class="tv-home" href="../" data-co="traverse" aria-label="Back to the home screen" title="Back to the Traverse home"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>
     <span class="sp"></span>
     <button type="button" class="ib" id="look"></button>
   </div>
@@ -45,6 +45,10 @@ window.HOME = { sections: [
     { k: 'site', name: 'Website', line: '365aeration.com', href: 'https://365aeration.com/', ic: 'site' },
     { k: 'stats', name: 'Site stats', line: 'Visits to 365aeration.com', href: '/stats-54b859/?s=sixfold365', ic: 'stats' },
     { k: 'docs', name: 'Documents', line: 'Every Sixfold PDF and document', href: '/docs-6c1f4e/?c=sixfold', ic: 'docs' }
+  ] },
+  /* Site stats (12 Dec 2026): 365aeration.com's numbers, from Site stats (only for a browser signed in to it) */
+  { title: 'Site stats', kind: 'stats', items: [
+    { site: 'sixfold365', name: '365aeration.com', line: 'Visits to the Sixfold 365 website', href: '/stats-54b859/?s=sixfold365' }
   ] }
 ] };
 </script>
