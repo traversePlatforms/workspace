@@ -18,6 +18,16 @@
  * and nothing can be queued until a postal address is set (the law wants one in every commercial email). Each message carries an
  * unsubscribe link this file answers without a sign-in; an unsubscribed company is never emailed again.
  *   php desk.php sendqueue [max]     (the cron job: sends up to max, default 10, if it is time)
+ * 12 Dec 2026 (Matthew: "Lets remake this out to look and feel like we did for the peak desk ... should probably just function the same"):
+ * the page became Home (your own work, To contact as a table with Hot and Warm), Leads (stage tiles), Companies (the old Prospects list),
+ * Website leads, Email and Settings. Here: each company carries who worked it by hand ('hands') and its last hand-made touch ('last'), so
+ * Home and Leads can show a person's own; a call or message logged by an admin may set the follow-up in the same tap ('fu').
+ * Website leads (12 Dec, Matthew: "all the email people that claire writes down as having a bad email move them over to my traverse prospects
+ * section and out of the peak desk. So make a new section for website leads"): companies Claire marks "Website needs work" on the Peak desk
+ * are Matthew's own website-service leads. The Peak desk appends them to handoff/peak-website-leads.jsonl in this data folder (its webHand);
+ * this desk only reads that file and keeps its own work on them as wl* rows in events.log, by the company's normalised name. They are never
+ * companies on the prospect list, so no queue, template or send can reach them. Matthew's admin account only; Claire's outreach account and
+ * anyone else get none of it. Nothing about them is emailed.
  * Test hooks (the harness only): DESK_DATA (data folder), DESK_MAIL_MOCK (a file: messages are written there, none are sent),
  * DESK_HOURS=1 (only weekdays 8 am to 5 pm, as before 30 Oct), DESK_GAP (seconds between messages; default 120). */
 declare(strict_types=1);
@@ -56,6 +66,62 @@ const TOUCH_OK = ['call' => ['noanswer', 'voicemail', 'talked', 'wrong'], 'nextd
 const TOUCH_TICK = ['call' => 'called', 'nextdoor' => 'nextdoor', 'email' => 'emailed'];
 /* what the outreach account may do; everything else answers 403 */
 const OUTREACH_OK = ['data', 'history', 'note', 'touch', 'warm', 'status', 'unsubmark'];
+/* 12 Dec: the rows that are a person's own work on a company (Home and Leads show a person's own); next only when it sets a date by hand */
+const HAND_T = ['status' => 1, 'reach' => 1, 'touch' => 1, 'warm' => 1, 'note' => 1, 'next' => 1, 'lead' => 1];
+/* Website leads (12 Dec): Matthew's own website-service leads, handed over from the Peak desk (see the header) */
+const WL_STATUSES = ['new' => 'Not contacted', 'contacted' => 'Contacted', 'talking' => 'Talking', 'quote' => 'Quote sent', 'won' => 'Customer', 'no' => 'Not interested'];
+const WL_ACTIONS = ['wlstatus', 'wlnote', 'wlnotedel', 'wlnext', 'wledit', 'wladd', 'wlhide', 'wltouch'];
+function wlNorm(string $n): string {   /* the Peak desk's normName, so both sides key a company the same way */
+    $n = strtolower(str_replace(['&', '+'], ' and ', $n));
+    $n = preg_replace('/[^a-z0-9]+/', ' ', $n) ?? '';
+    $n = preg_replace('/\b(the|inc|incorporated|llc|l l c|ltd|limited|co|corp|corporation|company|pllc|pc|lp|llp)\b/', ' ', $n) ?? '';
+    return trim(preg_replace('/\s+/', ' ', $n) ?? '');
+}
+function wlFile(): string { return DATA_DIR . '/handoff/peak-website-leads.jsonl'; }
+/** every website lead: the Peak hand-off lines (put / drop), then this desk's own wl* rows. Keyed by the normalised name */
+function webLeads(): array {
+    $W = []; $base = ['status' => 'new', 'notes' => [], 'next' => null, 'log' => [], 'touches' => [], 'worked' => false, 'withdrawn' => null, 'hidden' => false, 'mine' => []];
+    $fh = @fopen(wlFile(), 'r');
+    if ($fh) { while (($l = fgets($fh)) !== false) {
+        $r = json_decode($l, true); if (!is_array($r) || ($r['from'] ?? '') !== 'peak') continue; $k = wlNorm((string) ($r['nk'] ?? ($r['name'] ?? ''))); if ($k === '') continue;
+        if (($r['do'] ?? '') === 'put') {
+            $old = $W[$k] ?? $base; $p = [];
+            foreach (['name' => 120, 'site' => 200, 'note' => 1000, 'by' => 60, 'state' => 12, 'card' => 24, 'phone' => 40, 'email' => 120, 'addr' => 200, 'kind' => 80, 'town' => 60] as $f => $n) $p[$f] = clean($r[$f] ?? '', $n);
+            $p['socials'] = array_values(array_filter(array_map(fn($u) => clean($u, 300), (array) ($r['socials'] ?? [])), fn($u) => preg_match('#^https?://\S+$#i', $u)));
+            $p['people'] = array_values(array_map(fn($c) => array_map(fn($v) => clean($v, 120), array_intersect_key((array) $c, array_flip(['name', 'role', 'phone', 'email']))), array_slice((array) ($r['people'] ?? []), 0, 3)));
+            $p['seen'] = array_values(array_map(fn($y) => ['type' => clean($y['type'] ?? '', 20), 'date' => clean($y['date'] ?? '', 10)] + (!empty($y['link']) && preg_match('#^https?://#i', (string) $y['link']) ? ['link' => clean($y['link'], 300)] : []), array_slice((array) ($r['seen'] ?? []), 0, 6)));
+            $p['marked'] = (int) ($r['marked'] ?? $r['at'] ?? 0); $p['from'] = 'peak';
+            foreach (['site', 'phone', 'email', 'addr', 'kind', 'town', 'note'] as $f) if ($p[$f] === '' && !empty($old[$f])) $p[$f] = $old[$f];   /* a later line with less keeps what was known */
+            if (!isset($W[$k])) $p['log'] = [['at' => (int) ($r['at'] ?? 0), 'by' => $p['by'], 'what' => 'Marked “Website needs work” on the Peak desk']];
+            $W[$k] = array_merge($old, $p, ['nk' => $k, 'withdrawn' => null, 'in' => (int) ($old['in'] ?? 0) ?: (int) ($r['at'] ?? 0)]);
+        } elseif (($r['do'] ?? '') === 'drop' && isset($W[$k])) {
+            $W[$k]['withdrawn'] = ['at' => (int) ($r['at'] ?? 0), 'by' => clean($r['by'] ?? '', 60)];
+            $W[$k]['log'][] = ['at' => (int) ($r['at'] ?? 0), 'by' => clean($r['by'] ?? '', 60) ?: 'The Peak desk', 'what' => 'Unticked on the Peak desk'];
+        }
+    } fclose($fh); }
+    foreach (logRows() as $r) {
+        $t = (string) ($r['t'] ?? ''); if (strncmp($t, 'wl', 2) !== 0) continue; $k = (string) ($r['nk'] ?? ''); $by = (string) ($r['by'] ?? ''); $at = (int) ($r['at'] ?? 0);
+        if ($t === 'wladd') { if (!isset($W[$k])) $W[$k] = $base + ['nk' => $k, 'from' => 'desk', 'in' => $at, 'marked' => $at, 'state' => 'desk', 'card' => '', 'socials' => [], 'people' => [], 'seen' => [], 'note' => '', 'kind' => '', 'town' => '', 'addr' => '', 'log' => [['at' => $at, 'by' => $by, 'what' => 'Added on this desk']]];
+            foreach ((array) ($r['f'] ?? []) as $f => $v) if (in_array($f, ['name', 'site', 'phone', 'email', 'person', 'town', 'note', 'kind'], true)) $W[$k][$f] = (string) $v; $W[$k]['by'] = $W[$k]['by'] ?? $by; continue; }
+        if (!isset($W[$k])) continue;
+        $X = &$W[$k];
+        if ($t !== 'wlhide') { $X['worked'] = true; if ($by !== '') $X['mine'][$by] = 1; }
+        switch ($t) {
+            case 'wlstatus': if (isset(WL_STATUSES[$r['status'] ?? ''])) { $X['status'] = $r['status']; $X['log'][] = ['at' => $at, 'by' => $by, 'what' => 'Status: ' . WL_STATUSES[$r['status']]]; } break;
+            case 'wlnote': $X['notes'][] = ['k' => noteKey($r), 'at' => $at, 'by' => $by, 'note' => (string) ($r['note'] ?? '')]; break;
+            case 'wlnotedel': $X['notes'] = array_values(array_filter($X['notes'], fn($n) => $n['k'] !== ($r['k'] ?? ''))); break;
+            case 'wlnext': $X['next'] = $r['next'] ?? null; if ($X['next']) $X['log'][] = ['at' => $at, 'by' => $by, 'what' => 'Next step: ' . ($X['next']['what'] ?: 'follow up') . ($X['next']['date'] ? ' on ' . $X['next']['date'] : '')]; break;
+            case 'wledit': foreach ((array) ($r['f'] ?? []) as $f => $v) if (in_array($f, ['site', 'phone', 'email', 'person'], true)) $X[$f] = (string) $v; $X['log'][] = ['at' => $at, 'by' => $by, 'what' => 'Details changed: ' . implode(', ', array_keys((array) ($r['f'] ?? [])))]; break;
+            case 'wltouch': $X['touches'][] = ['at' => $at, 'by' => $by, 'way' => (string) ($r['way'] ?? ''), 'out' => (string) ($r['out'] ?? ''), 'note' => (string) ($r['note'] ?? '')]; $X['last'] = ['at' => $at, 'by' => $by, 't' => 'touch', 'way' => (string) ($r['way'] ?? ''), 'out' => (string) ($r['out'] ?? '')];
+                if ($X['status'] === 'new') $X['status'] = 'contacted'; $X['log'][] = ['at' => $at, 'by' => $by, 'what' => (TOUCH_WAYS[$r['way'] ?? ''] ?? 'Touch') . ': ' . (TOUCH_OUTS[$r['out'] ?? ''] ?? '') . (($r['note'] ?? '') !== '' ? ' (' . $r['note'] . ')' : '')]; break;
+            case 'wlhide': $X['hidden'] = !empty($r['on']); $X['log'][] = ['at' => $at, 'by' => $by, 'what' => !empty($r['on']) ? 'Taken off Website leads' : 'Put back on Website leads']; break;
+        }
+        unset($X);
+    }
+    $o = [];
+    foreach ($W as $k => $x) { if ($x['withdrawn'] && !$x['worked']) continue; $x['mine'] = array_keys($x['mine']); $o[$k] = $x; }   /* unticked on Peak before anyone worked it: gone; worked: kept, marked */
+    return $o;
+}
 /* Matthew's main J.A.R.V.I.S. thread: a warm reply is said there, and his phone gets the alert */
 const JV_MAIN = 'h202611181123486ccb';
 const CAP_MAX = 360;   /* 15 an hour around the clock (Matthew 1 Nov: "up the email amount" to make up the days the picture emails lost to spam; was 10 an hour, 240) */
@@ -80,12 +146,14 @@ function defaultSettings(): array { return ['address' => '', 'signature' => "Mat
 function noteKey(array $r): string { return substr(sha1($r['at'] . '|' . $r['by'] . '|' . (string) ($r['note'] ?? '')), 0, 8); }   /* a bounce row has no 'note' (its key is at|by|, the same as before; 2026-11-06: it warned on every replay) */
 function state(): array {
     $seed = jread('seed.json', ['leads' => []]);
-    $base = ['status' => 'new', 'reached' => [], 'notes' => [], 'next' => null, 'log' => [], 'person' => '', 'unsub' => false, 'sent' => [], 'touches' => []];
+    $base = ['status' => 'new', 'reached' => [], 'notes' => [], 'next' => null, 'log' => [], 'person' => '', 'unsub' => false, 'sent' => [], 'touches' => [], 'hands' => [], 'last' => null];
     $L = []; foreach ($seed['leads'] as $l) $L[$l['id']] = $l + $base;
     $tpl = defaultTemplates(); $set = defaultSettings(); $team = [];
     foreach (logRows() as $r) {
         $id = (string) ($r['id'] ?? ''); $t = (string) ($r['t'] ?? '');
         if (!empty($r['by'])) { $b = (string) $r['by']; $team[$b][$t] = ($team[$b][$t] ?? 0) + 1; }
+        /* 12 Dec: work done by a person on the desk (not a send, a click, a bounce or a script's edit) makes the company theirs too */
+        if (isset(HAND_T[$t], $L[$id]) && !empty($r['by']) && !preg_match('/\(|Bounce log|J\.A\.R\.V\.I\.S/', (string) $r['by'])) { $L[$id]['hands'][(string) $r['by']] = 1; $L[$id]['last'] = ['at' => (int) $r['at'], 'by' => (string) $r['by'], 't' => $t, 'way' => (string) ($r['way'] ?? ($r['status'] ?? '')), 'out' => (string) ($r['out'] ?? '')]; }
         switch ($t) {
             case 'lead': $L[$id] = $r['lead'] + $base; break;
             case 'status': if (isset($L[$id])) { $L[$id]['status'] = $r['status']; if ($r['status'] === 'new') $L[$id]['reached'] = []; elseif (in_array($r['status'], WAYS, true) && !in_array($r['status'], $L[$id]['reached'], true)) $L[$id]['reached'][] = $r['status']; $L[$id]['log'][] = ['at' => $r['at'], 'by' => $r['by'], 'what' => 'Status: ' . (STATUSES[$r['status']] ?? $r['status'])]; } break;
@@ -653,14 +721,45 @@ function webFor(array $l): ?array {
 }
 if ($action === 'data') {
     $S = state(); $queued = array_flip(array_column(jread('queue.json', []), 'id'));
-    $leads = []; foreach ($S['leads'] as $l) { $l['queued'] = isset($queued[$l['id']]); $l['nomail'] = noMail($l); unset($l['log']); $w = webFor($l); if ($w) $l['web'] = $w; $leads[] = $l; }
+    $leads = []; foreach ($S['leads'] as $l) { $l['queued'] = isset($queued[$l['id']]); $l['nomail'] = noMail($l); unset($l['log']); $w = webFor($l); if ($w) $l['web'] = $w; $l['hands'] = array_keys($l['hands']); if (!$l['hands']) unset($l['hands']); if (!$l['last']) unset($l['last']); $leads[] = $l; }
+    $WL = []; if (!$OUTREACH) foreach (webLeads() as $x) { $x['log'] = array_slice(array_reverse($x['log']), 0, 40); $WL[] = $x; }   /* 12 Dec: Website leads, admins only */
     if ($OUTREACH) out(['ok' => true, 'me' => ['name' => $ME, 'role' => $me['role']], 'statuses' => STATUSES, 'trades' => TRADES, 'leads' => $leads, 'templates' => [], 'settings' => [],
-        'queue' => ['waiting' => 0, 'next' => [], 'sentToday' => 0, 'recent' => [], 'mailbox' => ''], 'capMax' => 0, 'clickStats' => [], 'touchWays' => TOUCH_WAYS, 'touchOuts' => TOUCH_OUTS, 'touchOk' => TOUCH_OK]);
-    out(['ok' => true, 'me' => ['name' => $ME, 'role' => $me['role']], 'touchWays' => TOUCH_WAYS, 'touchOuts' => TOUCH_OUTS, 'touchOk' => TOUCH_OK, 'statuses' => STATUSES, 'trades' => TRADES, 'leads' => $leads, 'templates' => $S['templates'], 'settings' => $S['settings'], 'queue' => queueView($S), 'capMax' => CAP_MAX, 'clickStats' => clickStats()]);
+        'queue' => ['waiting' => 0, 'next' => [], 'sentToday' => 0, 'recent' => [], 'mailbox' => ''], 'capMax' => 0, 'clickStats' => [], 'touchWays' => TOUCH_WAYS, 'touchOuts' => TOUCH_OUTS, 'touchOk' => TOUCH_OK, 'today' => date('Y-m-d')]);
+    out(['ok' => true, 'me' => ['name' => $ME, 'role' => $me['role']], 'touchWays' => TOUCH_WAYS, 'touchOuts' => TOUCH_OUTS, 'touchOk' => TOUCH_OK, 'statuses' => STATUSES, 'trades' => TRADES, 'leads' => $leads, 'templates' => $S['templates'], 'settings' => $S['settings'], 'queue' => queueView($S), 'capMax' => CAP_MAX, 'clickStats' => clickStats(), 'today' => date('Y-m-d'), 'webLeads' => $WL, 'wlStatuses' => WL_STATUSES]);
 }
 if ($action === 'history') { $S = state(); $L = needLead($S, (string) ($_GET['id'] ?? '')); out(['ok' => true, 'log' => array_slice(array_reverse($L['log']), 0, 30)]); }
 if ($ME === 'Claude Check') fail('This account only looks, so nothing is saved.', 403);
 if (!$isPost) fail('POST required', 405);
+if (in_array($action, WL_ACTIONS, true)) {   /* Website leads (12 Dec): Matthew's admin account; the outreach account was refused above */
+    if (($me['role'] ?? '') !== 'admin') fail('Website leads are Matthew\'s.', 403);
+    $WLs = webLeads(); $nk = (string) ($body['nk'] ?? ''); $now = time();
+    $need = function () use ($WLs, $nk) { if ($nk === '' || !isset($WLs[$nk])) fail('No such website lead.', 404); return $WLs[$nk]; };
+    switch ($action) {
+        case 'wlstatus': { $need(); $st = (string) ($body['status'] ?? ''); if (!isset(WL_STATUSES[$st])) fail('Pick a status.'); logAdd(['t' => 'wlstatus', 'nk' => $nk, 'status' => $st, 'by' => $ME, 'at' => $now]); out(['ok' => true]); }
+        case 'wlnote': { $need(); $n = clean($body['note'] ?? '', 1000); if ($n === '') fail('Write the note first.'); logAdd(['t' => 'wlnote', 'nk' => $nk, 'note' => $n, 'by' => $ME, 'at' => $now]); out(['ok' => true]); }
+        case 'wlnotedel': { $X = $need(); $k = (string) ($body['k'] ?? ''); if (!in_array($k, array_column($X['notes'], 'k'), true)) fail('No such note.', 404); logAdd(['t' => 'wlnotedel', 'nk' => $nk, 'k' => $k, 'by' => $ME, 'at' => $now]); out(['ok' => true]); }
+        case 'wlnext': { $need(); $d = (string) ($body['date'] ?? ''); $w = clean($body['what'] ?? '', 160); if ($d !== '' && !okDay($d)) fail('Pick a date.');
+            logAdd(['t' => 'wlnext', 'nk' => $nk, 'next' => $d === '' && $w === '' ? null : ['date' => $d, 'what' => $w], 'by' => $ME, 'at' => $now]); out(['ok' => true]); }
+        case 'wledit': { $X = $need(); $f = [];
+            if (array_key_exists('person', $body)) $f['person'] = clean($body['person'], 80);
+            if (array_key_exists('phone', $body)) $f['phone'] = okPhone(clean($body['phone'], 40));
+            if (array_key_exists('email', $body)) { $e = strtolower(clean($body['email'], 120)); if ($e !== '' && !filter_var($e, FILTER_VALIDATE_EMAIL)) fail('That email does not look right.'); $f['email'] = $e; }
+            if (array_key_exists('site', $body)) $f['site'] = okSite(clean($body['site'], 200));
+            foreach ($f as $k => $v) if ((string) ($X[$k] ?? '') === $v) unset($f[$k]);
+            if (!$f) out(['ok' => true, 'same' => true]);
+            logAdd(['t' => 'wledit', 'nk' => $nk, 'f' => $f, 'by' => $ME, 'at' => $now]); out(['ok' => true]); }
+        case 'wltouch': { $need(); $w = (string) ($body['way'] ?? ''); $o = (string) ($body['out'] ?? '');
+            if (!isset(TOUCH_WAYS[$w])) fail('Pick how you reached them.'); if (!in_array($o, TOUCH_OK[$w], true)) fail('Pick how it went.');
+            logAdd(['t' => 'wltouch', 'nk' => $nk, 'way' => $w, 'out' => $o, 'note' => clean($body['note'] ?? '', 600), 'by' => $ME, 'at' => $now]);
+            $fu = (string) ($body['fu'] ?? ''); if ($fu !== '' && okDay($fu)) logAdd(['t' => 'wlnext', 'nk' => $nk, 'next' => ['date' => $fu, 'what' => 'Follow up (' . strtolower(TOUCH_OUTS[$o]) . ')'], 'by' => $ME, 'at' => $now]);
+            out(['ok' => true]); }
+        case 'wlhide': { $need(); logAdd(['t' => 'wlhide', 'nk' => $nk, 'on' => !empty($body['on']), 'by' => $ME, 'at' => $now]); out(['ok' => true]); }
+        case 'wladd': { $n = clean($body['name'] ?? '', 120); $k = wlNorm($n); if ($k === '') fail('Give the company name.'); if (isset($WLs[$k])) fail('That company is already in Website leads.');
+            $e = strtolower(clean($body['email'] ?? '', 120)); if ($e !== '' && !filter_var($e, FILTER_VALIDATE_EMAIL)) fail('That email does not look right.');
+            $f = ['name' => $n, 'site' => okSite(clean($body['site'] ?? '', 200)), 'phone' => okPhone(clean($body['phone'] ?? '', 40)), 'email' => $e, 'town' => clean($body['town'] ?? '', 60), 'note' => clean($body['note'] ?? '', 1000), 'kind' => clean($body['kind'] ?? '', 80)];
+            logAdd(['t' => 'wladd', 'nk' => $k, 'f' => $f, 'by' => $ME, 'at' => $now]); out(['ok' => true, 'nk' => $k]); }
+    }
+}
 $S = state();
 switch ($action) {
     case 'status': {
@@ -683,7 +782,10 @@ switch ($action) {
         $id = (string) ($body['id'] ?? ''); needLead($S, $id); $w = (string) ($body['way'] ?? ''); $o = (string) ($body['out'] ?? '');
         if (!isset(TOUCH_WAYS[$w])) fail('Pick how you reached them: a call, Nextdoor, Facebook or an email you sent.');
         if (!in_array($o, TOUCH_OK[$w], true)) fail('Pick how it went.');
-        logAdd(['t' => 'touch', 'id' => $id, 'way' => $w, 'out' => $o, 'note' => clean($body['note'] ?? '', 600), 'by' => $ME, 'at' => time()]); out(['ok' => true]);
+        logAdd(['t' => 'touch', 'id' => $id, 'way' => $w, 'out' => $o, 'note' => clean($body['note'] ?? '', 600), 'by' => $ME, 'at' => time()]);
+        /* 12 Dec: the follow-up in the same tap, as on the Peak desk (No answer or a voicemail: two working days on; the page suggests, the person picks). Not for the outreach account (its access is unchanged) */
+        $fu = (string) ($body['fu'] ?? ''); if (!$OUTREACH && $fu !== '' && okDay($fu)) logAdd(['t' => 'next', 'id' => $id, 'next' => ['date' => $fu, 'what' => clean($body['fuwhat'] ?? '', 160) ?: 'Follow up (' . strtolower(TOUCH_OUTS[$o]) . ')'], 'by' => $ME, 'at' => time()]);
+        out(['ok' => true]);
     }
     case 'warm': {   /* a warm reply: a note on the company, and J.A.R.V.I.S. tells Matthew at once (2026-11-21) */
         $id = (string) ($body['id'] ?? ''); $L = needLead($S, $id); $n = clean($body['note'] ?? '', 600);

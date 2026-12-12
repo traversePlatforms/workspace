@@ -23,13 +23,15 @@ a{color:var(--accent)}
 button,a,.row{-webkit-tap-highlight-color:rgba(0,0,0,.08)}
 button{cursor:pointer}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--flag);outline-offset:2px}
-.bar{position:sticky;top:0;z-index:5;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:14px;padding:10px 18px;flex-wrap:wrap}
-.brand{font-weight:800;letter-spacing:.01em}.brand small{display:block;font-weight:500;color:var(--soft);font-size:12px}
-.tabs{display:flex;gap:4px;flex-wrap:wrap}.tabs button{border:0;background:none;padding:7px 12px;border-radius:9px;color:var(--soft);font-weight:650}
-.tabs button[aria-current="page"]{background:var(--accent2);color:var(--accent)}
-.tabs button .tn{font-weight:700;font-size:11.5px;margin-left:6px;padding:1px 7px;border-radius:999px;background:var(--chip);color:var(--soft)}
-.tabs button[aria-current="page"] .tn{background:var(--card);color:var(--accent)}
-.who{margin-left:auto;color:var(--soft);font-size:13px;display:flex;gap:10px;align-items:center}
+.bar{position:sticky;top:0;z-index:15;background:#13294b;color:#fff;box-shadow:inset 0 -4px 0 #d6400c;display:flex;align-items:center;gap:8px 18px;padding:0 22px 4px;min-height:64px;flex-wrap:wrap}
+:root[data-theme="dark"] .bar{background:#0a1220;box-shadow:inset 0 -3px 0 #ff7a45}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .bar{background:#0a1220;box-shadow:inset 0 -3px 0 #ff7a45}}
+.brand{display:flex;align-items:center;gap:10px;font-weight:800;font-size:16px;letter-spacing:.01em;white-space:nowrap}.brand small{display:block;font-weight:500;color:#c9d4e4;font-size:11.5px}
+.brand .mark{width:30px;height:30px;border-radius:9px;background:#d6400c;display:grid;place-items:center;flex:none}.brand .mark svg{width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.tabs{display:flex;gap:2px;flex-wrap:wrap;align-self:stretch}.tabs button{border:0;background:none;padding:0 13px;color:#c9d4e4;font-weight:650;font-size:14px;display:flex;align-items:center;min-height:60px}
+.tabs button:hover{color:#fff}.tabs button[aria-current="page"]{color:#fff;box-shadow:inset 0 -4px 0 #ff7a45}
+.tabs button .tn{font-weight:700;font-size:11px;margin-left:6px;padding:1px 7px;border-radius:9px;background:#ffffff24;color:#eef2f8}.tabs button .tn.hot{background:#d6400c;color:#fff}
+.who{margin-left:auto;color:#c9d4e4;font-size:13px;display:flex;gap:10px;align-items:center}.who .lnk{color:#fff}
 .lnk{border:0;background:none;color:var(--accent);font-weight:650;padding:2px 0}
 main{max-width:1180px;margin:0 auto;padding:18px}
 .signin{max-width:360px;margin:12vh auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;text-align:center}
@@ -60,6 +62,8 @@ main{max-width:1180px;margin:0 auto;padding:18px}
 .pill.s-customer,.pill.s-pilot{background:#ddf3e7;color:#1f7a4d}.pill.s-talking,.pill.s-demo{background:#e6ecf5;color:#13294b}.pill.s-emailed,.pill.s-called,.pill.s-nextdoor{background:#fde6dc;color:#9a3008}.pill.s-no,.pill.s-notnow{color:var(--soft)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .pill.s-customer,:root:not([data-theme="light"]) .pill.s-pilot{background:#123323;color:#5cc98f}:root:not([data-theme="light"]) .pill.s-talking,:root:not([data-theme="light"]) .pill.s-demo{background:#1c2838;color:#9fbbe6}:root:not([data-theme="light"]) .pill.s-emailed,:root:not([data-theme="light"]) .pill.s-called,:root:not([data-theme="light"]) .pill.s-nextdoor{background:#3a1a0c;color:#ff9a6b}}:root[data-theme="dark"] .pill.s-customer,:root[data-theme="dark"] .pill.s-pilot{background:#123323;color:#5cc98f}:root[data-theme="dark"] .pill.s-talking,:root[data-theme="dark"] .pill.s-demo{background:#1c2838;color:#9fbbe6}:root[data-theme="dark"] .pill.s-emailed,:root[data-theme="dark"] .pill.s-called,:root[data-theme="dark"] .pill.s-nextdoor{background:#3a1a0c;color:#ff9a6b}
 .reach{font-size:13px;color:var(--accent);margin-right:8px;letter-spacing:.05em}
+.pill.wl-won{background:#ddf3e7;color:#1f7a4d}.pill.wl-talking,.pill.wl-quote{background:#e6ecf5;color:#13294b}.pill.wl-contacted{background:#fde6dc;color:#9a3008}.pill.wl-no{color:var(--soft)}
+:root[data-theme="dark"] .pill.wl-won{background:#123323;color:#5cc98f}:root[data-theme="dark"] .pill.wl-talking,:root[data-theme="dark"] .pill.wl-quote{background:#1c2838;color:#9fbbe6}:root[data-theme="dark"] .pill.wl-contacted{background:#3a1a0c;color:#ff9a6b}
 /* the fit rank (2026-10-26): A navy-filled, B outlined, C quiet */
 .grade{display:inline-block;min-width:22px;text-align:center;font-size:12px;font-weight:800;padding:2px 6px;border-radius:7px;margin-right:6px;border:1px solid var(--accent);color:var(--accent)}
 .grade.g-A{background:var(--accent);color:var(--onaccent)}.grade.g-C{border-color:var(--line);color:var(--soft)}
@@ -89,7 +93,86 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 .warnbox{background:#fde6dc;color:#7a2606;border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:14.5px}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .warnbox{background:#3a1a0c;color:#ffb38f}}:root[data-theme="dark"] .warnbox{background:#3a1a0c;color:#ffb38f}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin:0 0 12px}
-.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}.kpi b{display:block;font-size:22px}.kpi span{color:var(--soft);font-size:13px}
+.kpi{position:relative;overflow:hidden;background:var(--card);border:1px solid var(--line);border-top:4px solid var(--c,var(--accent));border-radius:12px;padding:11px 14px;text-align:left;color:var(--ink);display:block;width:100%}
+.kpi b{display:block;font-size:26px;font-weight:800;line-height:1.1;color:var(--k,var(--accent))}.kpi span{display:block;color:var(--soft);font-size:12.5px}
+.kpi .kl{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--k,var(--soft))}
+button.kpi{cursor:pointer}button.kpi:hover{border-color:var(--c,var(--accent))}
+/* the Peak desk's visual system in Traverse colours (12 Dec 2026, Matthew: "remake this out to look and feel like we did for the peak desk"):
+   one colour a stage or tile (--c the edge, --t a tint, --k text), tiles with a tinted head, the numbers strip, stage tiles, To contact as a table */
+.h-slate{--c:#64748b}.h-blue{--c:#2563eb}.h-indigo{--c:#4f46e5}.h-violet{--c:#7c3aed}.h-teal{--c:#0d9488}.h-amber{--c:#d97706}.h-pink{--c:#db2777}
+.h-green{--c:#16a34a}.h-stone{--c:#78716c}.h-red{--c:#dc2626}.h-orange{--c:#d6400c}.h-navy{--c:#13294b}
+[class*="h-"]{--t:color-mix(in srgb,var(--c) 13%,var(--card));--k:color-mix(in srgb,var(--c) 78%,var(--ink))}
+:root[data-theme="dark"] .h-navy{--c:#7fa2d8}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .h-navy{--c:#7fa2d8}}
+svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle}
+.blk{background:var(--card);border:1px solid var(--line);border-radius:12px;margin:0 0 16px;overflow:hidden}
+.blk>.bh{display:flex;align-items:center;gap:9px;padding:11px 16px;border-bottom:1px solid var(--line);background:var(--t,var(--accent2));flex-wrap:wrap;cursor:pointer;user-select:none}
+.blk>.bh h2{margin:0;font-size:15.5px;color:var(--k,var(--accent))}.blk>.bh .bi{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:var(--c,var(--accent));color:#fff;flex:none}
+.blk>.bh .bn{font-size:12px;font-weight:700;padding:2px 8px;border-radius:9px;background:var(--c,var(--accent));color:#fff}.blk>.bh .bs{color:var(--ink);font-size:12.5px;opacity:.8}
+.blk>.bh .chev{margin-left:auto;width:9px;height:9px;border-right:2px solid var(--soft);border-bottom:2px solid var(--soft);transform:rotate(45deg);flex:none;margin-top:-4px;transition:transform .15s}
+.blk.shut>.bh{border-bottom:0}.blk.shut>.bh .chev{transform:rotate(-45deg);margin-top:0}.blk.shut>.tbody{display:none}
+.blk>.bh:focus-visible{outline:2px solid var(--flag);outline-offset:-2px}.blk .empty{padding:16px}.blk .row:last-child{border-bottom:0}
+.blk .tbody>.tw,.blk .tbody>.tcwrap{padding:10px 12px}
+.kstrip .kpi{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:10px;align-items:center;padding:9px 12px}
+.kstrip .kpi b{grid-row:1/span 2;font-size:26px;min-width:30px;text-align:center}.kstrip .kpi .kl{grid-column:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.kstrip .kpi>span:last-child{grid-column:2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nextc{background:linear-gradient(135deg,color-mix(in srgb,var(--c,var(--flag)) 14%,var(--card)) 0%,var(--card) 70%);border:1px solid var(--line);border-left:5px solid var(--c,var(--flag));border-radius:14px;padding:14px 16px;margin:0 0 14px}
+.nxtop{display:flex;gap:6px 10px;align-items:center;flex-wrap:wrap}.nxk{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.08em;color:var(--k,var(--flag))}
+.nxw{font-size:12px;font-weight:700;padding:2px 9px;border-radius:999px;background:var(--t);color:var(--k)}
+.nxname{display:block;border:0;background:none;padding:4px 0 0;color:var(--ink);font-size:24px;font-weight:800;line-height:1.2;text-align:left;cursor:pointer}.nxname:hover{color:var(--flag)}
+.nxsub{color:var(--soft);font-size:13px;margin:2px 0 10px}
+.qcall{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.detail .qcall{position:sticky;top:-16px;z-index:2;background:var(--card);padding:10px 0;margin:6px 0 2px;border-bottom:1px solid var(--line)}
+.qc{display:flex;align-items:center;gap:9px;min-height:48px;padding:8px 12px;border-radius:12px;text-decoration:none;background:var(--flag);color:var(--onflag);min-width:0}
+.qc svg.i{width:20px;height:20px}.qc .qt{display:grid;min-width:0}.qc b{font-size:15px;line-height:1.15}.qc small{font-size:11.5px;opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.qc.qc-email,.qc.qc-site{background:var(--chip);color:var(--ink);border:1px solid var(--line)}.qc.off{background:var(--chip);color:var(--soft);border:1px dashed var(--line);pointer-events:none}
+.stiles{display:flex;gap:8px;overflow-x:auto;margin:0 0 12px;padding-bottom:2px}
+.stile{flex:1 1 0;min-width:104px;display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:10px 12px;border:1px solid var(--line);border-left:4px solid var(--c);border-radius:12px;background:var(--card);color:inherit;cursor:pointer;text-align:left;font:inherit}
+.stile .stn{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;white-space:nowrap}.stile .stn i{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.stile .stc{font-size:22px;font-weight:800}.stile .stv{font-size:12px;color:var(--soft);min-height:15px}.stile.on{background:var(--t);border-color:var(--c)}.stile.side{opacity:.85}
+.seg2{display:inline-flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}.seg2 button{border:0;background:var(--card);padding:7px 14px;font-weight:650;font-size:13.5px}.seg2 button[aria-pressed="true"]{background:var(--accent);color:var(--onaccent)}
+.tb{width:100%;border-collapse:collapse;font-size:14px}.tb th,.tb td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:middle}.tb th{color:var(--soft);font-weight:650}.tb td.n,.tb th.n{text-align:right;white-space:nowrap}
+.tw{overflow-x:auto}
+.tcs{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:3px;font-size:11.5px;font-weight:700;color:var(--soft);text-transform:uppercase;letter-spacing:.04em;white-space:nowrap}
+th[aria-sort="ascending"] .tcs,th[aria-sort="descending"] .tcs{color:var(--ink)}.tcs:focus-visible{outline:2px solid var(--flag);border-radius:4px}.tcarr{font-size:9px}
+.ptt tbody tr{cursor:pointer}.ptt tbody tr:hover,.ptt tr.on{background:var(--accent2)}.ptt td small{display:block;color:var(--soft);font-size:12px}.ptt tr.late{box-shadow:inset 3px 0 0 var(--warn)}
+.duec{display:inline-block;font-size:12px;font-weight:700;padding:1px 8px;border-radius:999px;background:var(--chip);color:var(--soft);white-space:nowrap}.duec.due{background:#fdf0d5;color:#8a5300}.duec.late{background:#fde4e1;color:#a3180d}
+:root[data-theme="dark"] .duec.due{background:#45330f;color:#ffd27a}:root[data-theme="dark"] .duec.late{background:#4a1d1a;color:#ffb4a9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .duec.due{background:#45330f;color:#ffd27a}:root:not([data-theme="light"]) .duec.late{background:#4a1d1a;color:#ffb4a9}}
+/* To contact (the Peak desk's table): a header bar, Hot and Warm tabs, quick chips, then a box a company with its values in columns */
+.tcbar{border:1px solid var(--line);border-radius:12px;background:var(--bg);padding:10px 12px;margin:0 0 10px}
+.tctop{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}.tctop .search{flex:1 1 240px;min-width:0}
+.tccount{font-size:13px;color:var(--soft);white-space:nowrap}
+.tctabs{display:flex;gap:4px;margin:0 0 10px;border-bottom:1px solid var(--line)}.tctab{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:7px 14px;font-weight:700;font-size:13.5px;color:var(--soft);border-bottom:3px solid transparent;margin-bottom:-1px}
+.tctab b{font-size:11.5px;border-radius:999px;padding:0 7px;background:var(--chip);color:var(--ink)}.tctab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.tctab.h-hot[aria-selected="true"]{border-bottom-color:#dc2626}.tctab.h-hot b{background:#dc2626;color:#fff}.tctab.h-warm[aria-selected="true"]{border-bottom-color:#f59e0b}.tctab.h-warm b{background:#f59e0b;color:#1f1300}.tctab:focus-visible{outline:2px solid var(--flag)}
+.tchelp{font-size:12.5px;color:var(--soft);margin:-4px 0 10px}
+.tcchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.tcchip{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;padding:4px 11px;font-size:12.5px;font-weight:600;cursor:pointer}.tcchip.on{background:var(--accent);border-color:var(--accent);color:var(--onaccent)}
+.tcfilters{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:flex-end;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)}
+.tcfl{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--soft);font-weight:650}.tcfl select{min-width:140px;max-width:230px;height:34px;padding:0 8px;border:1px solid var(--line);border-radius:8px;background:var(--card)}
+table.tct{display:block;width:100%;font-size:13.5px;--tccols:minmax(0,2.4fr) 70px minmax(0,1fr) 44px minmax(0,1.2fr) 40px 40px 66px 50px}
+.tct thead{display:block;padding:4px 0 6px}.tct thead tr,.tct tr.tcr{display:grid;grid-template-columns:var(--tccols);align-items:center;column-gap:10px;padding:0 14px;border-left:4px solid transparent}
+.tct thead th{display:block;padding:0;border:0;min-width:0}.tct thead th.n{text-align:right}.tct thead th.c{text-align:center}
+.tct tbody{display:flex;flex-direction:column;gap:7px}
+.tct tr.tcr{padding:11px 14px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--line);border-radius:12px;cursor:pointer}
+.tct tr.tcr:hover,.tct tr.tcr:focus-visible{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));outline:0}.tct tr.tcr.on{border-color:var(--flag)}
+.tct tr.tcr.heat-hot{border-left-color:#dc2626}.tct tr.tcr.heat-warm{border-left-color:#f59e0b}
+.tct td{display:block;border:0;padding:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tct td.tc-name{display:flex;align-items:center;gap:6px 8px}.tct td.tc-name b{font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.tct td.c{text-align:center;color:var(--ok)}.tct td.nil{color:var(--soft)}.tct td.n{text-align:right;font-variant-numeric:tabular-nums}.tct td.blank{color:var(--soft)}
+.tct td.tc-rank{color:var(--soft);font-weight:700}.tct td.tc-rank::before{content:"#"}
+.tct tr.tcg{display:flex;align-items:baseline;gap:8px;margin:12px 2px 0;padding:0 0 6px;border-bottom:2px solid color-mix(in srgb,var(--accent) 40%,var(--line))}.tct tr.tcg th{border:0;padding:0;font-size:15px;color:var(--ink)}.tct tr.tcg th b{margin-left:8px;font-size:12px;color:var(--soft)}
+.tct tr.tcempty{display:block}.tct tr.tcempty td{white-space:normal;text-align:center;padding:16px}
+.tcheat{display:inline-block;flex:none;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px}.tcheat.hot{background:#dc2626;color:#fff}.tcheat.warm{background:#f59e0b;color:#1f1300}
+.tcpage{display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:10px 2px 0}.tcpage .tcn{margin-right:auto;font-size:13px;color:var(--soft)}
+.trc{display:inline-block;font-size:11px;font-weight:800;letter-spacing:.04em;padding:2px 7px;border-radius:7px;background:var(--chip);color:var(--accent)}
+.wlnote{background:var(--chip);border-radius:10px;padding:9px 12px;font-size:14px;overflow-wrap:anywhere}.wlnote small{display:block;color:var(--soft);margin-top:3px}
+.withdrawn{background:#fdf0d5;color:#6b4300;border-radius:10px;padding:9px 12px;font-size:13.5px;margin:8px 0}
+:root[data-theme="dark"] .withdrawn{background:#45330f;color:#ffd27a}@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .withdrawn{background:#45330f;color:#ffd27a}}
+.fuline{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:6px;font-size:13px;color:var(--soft)}.fuline input{padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+@media (max-width:760px){
+  .tct thead{display:none}.tct tr.tcr{display:flex;flex-wrap:wrap;column-gap:8px;row-gap:3px}.tct td.tc-name{flex:1 1 100%}.tct td{font-size:12.5px;color:var(--soft)}.tct td.tc-name b{font-size:15px;color:var(--ink);white-space:normal}
+  .tct td.nil,.tct td.blank{display:none}.tct td.c{color:var(--ok)}
+  table.ptt thead{display:none}table.ptt tr{display:block;padding:8px 4px;border-bottom:1px solid var(--line)}table.ptt td{display:block;border:0;padding:1px 4px}
+}
 .pick{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:8px;align-items:center;padding:8px 12px;border-bottom:1px solid var(--line);font-size:14px}
 .pick:last-child{border-bottom:0}.pick input{width:18px;height:18px}.pick small{color:var(--soft);display:block;overflow-wrap:anywhere}
 .msg{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin:0 0 10px;background:var(--card)}
@@ -105,8 +188,9 @@ html.lock,html.lock body{overflow:hidden;overscroll-behavior:none}
 .help{font-size:12.5px;color:var(--soft);margin:2px 0 0}
 .warnline{color:var(--warn);font-weight:650}
 @media (max-width:640px){
-  .bar{padding:8px 12px;gap:4px 10px}.brand small{display:none}.who{font-size:12px}
-  .tabs{order:3;width:100%}.tabs button{flex:1 1 auto;padding:6px 6px;font-size:13px;white-space:nowrap;text-align:center}.tabs button .tn{margin-left:4px;padding:0 6px}
+  .bar{padding:8px 12px 6px;gap:4px 10px;min-height:0}.brand small{display:none}.who{font-size:12px}
+  .tabs{order:3;width:100%;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.tabs::-webkit-scrollbar{display:none}.tabs button{flex:1 0 auto;padding:6px 8px;font-size:13px;white-space:nowrap;justify-content:center;min-height:40px}.tabs button .tn{margin-left:4px;padding:0 6px}
+  .qcall{grid-template-columns:repeat(3,minmax(0,1fr))}.qc{padding:8px;gap:6px}.qc small{display:none}.kpis.kstrip{grid-template-columns:repeat(2,minmax(0,1fr))}
   main{padding:12px 16px}
   .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips::-webkit-scrollbar{display:none}.chips button{flex:none}
   .controls{gap:8px}.controls .search{flex:1 1 150px;min-width:0}.sortby span{display:none}.sortby select{max-width:44vw}
@@ -142,7 +226,7 @@ a.tv-home[hidden]{display:none!important}
 <div class="bar" id="bar" hidden>
   <a class="tv-home" id="tvhome" href="/home-bb5624/traverse/" aria-label="Back to the home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>
   <script>/* tv-home-js */window.tvHomeShow=function(){var a=document.getElementById("tvhome");if(!a)return false;var h="";try{h=sessionStorage.getItem("tv.home")||""}catch(e){}var m=/^\/home-bb5624\/(?:(traverse|sixfold|surge)\/)?$/.exec(h);if(!m){a.hidden=true;return false}a.href=h;a.setAttribute("data-co",m[1]||"traverse");a.hidden=false;return true};/* /tv-home-js */tvHomeShow();</script>
-  <div class="brand">Traverse Prospects<small>Companies that could buy Traverse</small></div>
+  <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18 10 6l4 8 2-4 4 8"/></svg></span><span>Traverse Prospects<small>Companies that could buy Traverse</small></span></div>
   <nav class="tabs" id="tabs"></nav>
   <div class="who"><span id="whoName"></span><button class="lnk" id="signout" type="button">Sign out</button></div>
 </div>
@@ -152,7 +236,7 @@ a.tv-home[hidden]{display:none!important}
 (function () {
   'use strict';
   var API = 'api/desk.php';
-  var S = { data: null, tab: 'list', f: { trade: 'all', where: 'all', reach: 'any', st: 'open', grade: 'all', web: 'all' }, q: '', sort: 'fit', sel: null, shown: 150,
+  var S = { data: null, tab: 'home', st: {}, wst: 'open', wsel: null, wq: '', leadsQ: '', f: { trade: 'all', where: 'all', reach: 'any', st: 'open', grade: 'all', web: 'all' }, q: '', sort: 'fit', sel: null, shown: 150,
             em: { trade: 'all', where: 'all', fresh: true, ticks: null, tpl: 'auto', style: 'map', shown: 200, preview: null } };
   try { var st0 = localStorage.getItem('desk.style'); if (st0 === 'map' || st0 === 'plain') S.em.style = st0; } catch (e) {}   /* With map by default (Matthew 2026-10-30); this device's own pick wins */
   var $ = function (id) { return document.getElementById(id); };
@@ -214,12 +298,19 @@ a.tv-home[hidden]{display:none!important}
   }
 
   /* ---- sections ---- */
-  var SECS = [['list', 'Prospects'], ['due', 'Follow-ups'], ['email', 'Email'], ['settings', 'Settings']];
+  /* 12 Dec 2026 (Matthew: "Lets remake this out to look and feel like we did for the peak desk. Its the same concept but should probably just
+     function the same"): Home (your own work, To contact as a table with Hot and Warm), Leads (stage tiles, a list, the company beside it),
+     Companies (the full list with every filter, as Prospects was), Website leads (from Claire's "Website needs work" on the Peak desk), Email,
+     Settings. Follow-ups live on Home now (#due still opens Home). */
+  var SECS = [['home', 'Home'], ['leads', 'Leads'], ['list', 'Companies'], ['web', 'Website leads'], ['email', 'Email'], ['settings', 'Settings']];
   /* the outreach account (2026-11-21, Claire): Prospects only; on a company, log a call or message, notes, Not interested, a warm reply for
      Matthew. The server refuses everything else (desk.php OUTREACH_OK). */
   var outreach = function () { return !!(S.data && S.data.me && S.data.me.role === 'outreach'); };
   function tabCount(t) {
     var L = S.data.leads;
+    if (t === 'home') { var n = L.filter(function (l) { return isMine(l) && isDue(l); }).length; return n || null; }
+    if (t === 'web') { var w = (S.data.webLeads || []).filter(function (x) { return !x.hidden && x.status === 'new'; }).length; return w || null; }
+    if (t === 'leads') return null;
     if (t === 'list') return L.filter(function (l) { return !isOff(l) && (reachN(l) || hasSoc(l)); }).length;
     if (t === 'due') return L.filter(isDue).length;
     if (t === 'email') return S.data.queue.waiting || null;
@@ -228,19 +319,20 @@ a.tv-home[hidden]{display:none!important}
   function tabs() {
     var t = $('tabs'); t.textContent = '';
     SECS.forEach(function (x) {
-      if (outreach() && x[0] !== 'list') return;
+      if (outreach() && x[0] !== 'list' && x[0] !== 'home') return;   /* Claire's outreach account: Home and Companies, as before (her rights are unchanged) */
       var b = el('button'); b.type = 'button'; b.setAttribute('data-tab', x[0]); b.appendChild(el('span', null, x[1]));
-      var n = tabCount(x[0]); if (n != null) b.appendChild(el('b', 'tn', String(n)));
+      var n = tabCount(x[0]); if (n != null) b.appendChild(el('b', 'tn' + (x[0] === 'home' && S.data.leads.some(function (l) { return isMine(l) && isLate(l); }) ? ' hot' : ''), String(n)));
       if (S.tab === x[0]) b.setAttribute('aria-current', 'page');
       b.addEventListener('click', function () { go(x[0]); }); t.appendChild(b);
     });
   }
-  function go(t) { S.tab = t; S.sel = null; try { history.replaceState(null, '', '#' + t); } catch (e) {} tabs(); draw(); window.scrollTo(0, 0); }
+  function go(t) { if (t === 'due') t = 'home'; S.tab = t; S.sel = null; S.wsel = null; try { history.replaceState(null, '', '#' + t); } catch (e) {} tabs(); draw(); window.scrollTo(0, 0); }
   function draw() {
     main.textContent = ''; document.documentElement.classList.remove('lock');
-    if (outreach() && S.tab !== 'list') S.tab = 'list';
+    if (outreach() && S.tab !== 'list' && S.tab !== 'home') S.tab = 'home';
+    if (S.tab === 'due') S.tab = 'home';
     main.setAttribute('data-section', S.tab);
-    ({ list: drawList, due: drawDue, email: drawEmail, settings: drawSettings })[S.tab]();
+    ({ home: drawHome, leads: drawLeads, list: drawList, web: drawWeb, due: drawDue, email: drawEmail, settings: drawSettings })[S.tab]();
   }
   function head(title, desc, btns) {
     var h = el('div', 'shead'), top = el('div', 'shtop'); top.appendChild(el('h1', null, title)); (btns || []).forEach(function (b) { top.appendChild(b); });
@@ -288,13 +380,250 @@ a.tv-home[hidden]{display:none!important}
   function matchReach(l, r) { return r === 'all' ? true : r === 'any' ? (reachN(l) > 0 || hasSoc(l)) : r === 'phone' ? !!l.phone : r === 'email' ? !!l.email : r === 'social' ? hasSoc(l) : r === 'nextdoor' ? hasNd(l) : (reachN(l) === 0 && !hasSoc(l)); }
   function matchSt(l, st) { return st === 'open' ? !isOff(l) : st === 'off' ? isOff(l) : WAYS.indexOf(st) >= 0 ? reached(l).indexOf(st) >= 0 && !isOff(l) : l.status === st; }
 
+  /* ---- the Peak desk's way of working, for Traverse (12 Dec 2026) ---- */
+  var ICONS = { clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', target: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+    star: '<path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>', chart: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>', ph: '<path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A17 17 0 0 1 3 5a2 2 0 0 1 2-2z"/>',
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>', globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/>',
+    list: '<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>', cal: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>', flag: '<path d="M5 21V4h11l-2 4 2 4H5"/>',
+    play: '<path d="M6 4l14 8-14 8z"/>', wrench: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/>' };
+  function ic(n) { var w = document.createElement('span'); w.innerHTML = '<svg class="i" viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[n] || ICONS.list) + '</svg>'; return w.firstChild; }
+  var me = function () { return S.data && S.data.me ? S.data.me.name : ''; };
+  var isAdmin = function () { return !!(S.data && S.data.me && S.data.me.role === 'admin'); };
+  var hands = function (l) { return l.hands || []; };
+  var isMine = function (l) { return hands(l).indexOf(me()) >= 0; };
+  var worked = function (l) { return hands(l).length > 0; };
+  var isLate = function (l) { return isDue(l) && l.next.date < today(); };
+  var PLAY = ['talking', 'demo', 'pilot'];
+  /* Hot and Warm (the Peak desk's two tabs, Traverse's meaning): Hot = someone clicked a link in our email, or the best fit (A); Warm = fit B.
+     Only companies nobody has worked by hand, still on the list */
+  var heat = function (l) { if (isOff(l) || l.status === 'customer') return ''; return (l.clicks || 0) > 0 || l.grade === 'A' ? 'hot' : l.grade === 'B' ? 'warm' : ''; };
+  var heatWhy = function (l) { return (l.clicks || 0) > 0 ? 'clicked a link in our email' + (l.grade === 'A' ? ', and best fit (A)' : '') : l.grade === 'A' ? 'best fit (A): ' + (l.why || []).slice(0, 3).join(', ') : 'fit B'; };
+  var toContact = function () { return S.data.leads.filter(function (l) { return !worked(l) && !isOff(l) && (l.status === 'new' || l.status === 'emailed') && (reachN(l) > 0 || hasSoc(l)); }); };
+  var tcBest = function (a, b) { var ha = { hot: 0, warm: 1 }[heat(a)], hb = { hot: 0, warm: 1 }[heat(b)]; ha = ha == null ? 2 : ha; hb = hb == null ? 2 : hb;
+    return ha - hb || (b.clicks || 0) - (a.clicks || 0) || (b.score || 0) - (a.score || 0) || whereRank(a) - whereRank(b) || reachN(b) - reachN(a) || a.name.localeCompare(b.name); };
+  var addBiz = function (n) { var d = new Date(); while (n > 0) { d.setDate(d.getDate() + 1); if (d.getDay() !== 0 && d.getDay() !== 6) n--; } return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+  var lastLine = function (l) { var x = l.last; if (!x) return (l.sent || []).length ? 'Emailed ' + ago(l.sent[l.sent.length - 1].at) + ' (automatic)' : 'Not contacted yet';
+    var w = x.t === 'touch' ? ((S.data.touchWays || {})[x.way] || 'Touch') + (x.out ? ': ' + ((S.data.touchOuts || {})[x.out] || x.out) : '') : x.t === 'status' ? 'Status: ' + stName(x.way) : x.t === 'reach' ? 'Ticked ' + ((S.data.statuses || {})[x.way] || x.way) : x.t === 'note' ? 'Note' : x.t === 'next' ? 'Next step set' : x.t === 'warm' ? 'Warm reply flagged' : x.t === 'lead' ? 'Added' : x.t;
+    return w + ' · ' + ago(x.at) + (x.by && x.by !== me() ? ' · ' + x.by.split(' ')[0] : ''); };
+  function dueEl(next) { if (!next || !next.date) return null; var late = next.date < today(), due = next.date === today(); return el('span', 'duec' + (late ? ' late' : due ? ' due' : ''), late ? 'Late: ' + fmtDay(next.date) : due ? 'Due today' : fmtDay(next.date)); }
+  var foldKey = function (k) { return 'pdesk.fold.' + me() + '.' + k; };
+  function tile(into, o) {
+    var b = el('div', 'blk h-' + (o.hue || 'navy') + (o.cls ? ' ' + o.cls : '')); b.setAttribute('data-blk', o.key);
+    var h = el('div', 'bh'); h.tabIndex = 0; h.setAttribute('role', 'button'); var bi = el('span', 'bi'); bi.appendChild(ic(o.icon || 'list')); h.appendChild(bi); h.appendChild(el('h2', null, o.title));
+    if (o.n != null) h.appendChild(el('b', 'bn', String(o.n))); if (o.note) h.appendChild(el('span', 'bs', o.note)); h.appendChild(el('span', 'chev'));
+    var body = el('div', 'tbody'); b.appendChild(h); b.appendChild(body);
+    (o.rows || []).forEach(function (x) { body.appendChild(x); }); if (o.rows && !o.rows.length && o.empty) body.appendChild(el('div', 'empty', o.empty));
+    var open = o.open !== false; try { var v = localStorage.getItem(foldKey(o.key)); if (v === '0') open = false; else if (v === '1') open = true; } catch (e) {}
+    var set = function (v, keep) { b.classList.toggle('shut', !v); h.setAttribute('aria-expanded', String(v)); if (!keep) try { localStorage.setItem(foldKey(o.key), v ? '1' : '0'); } catch (e) {} };
+    set(open, true); h.addEventListener('click', function () { set(b.classList.contains('shut')); }); h.addEventListener('keydown', function (e) { if ((e.key === 'Enter' || e.key === ' ') && e.target === h) { e.preventDefault(); set(b.classList.contains('shut')); } });
+    b._body = body; b._open = function () { set(true); }; into.appendChild(b); return b;
+  }
+  function rowFor(l, extra) {
+    var r = el('button', 'row' + (S.sel === l.id ? ' on' : '')); r.type = 'button'; r.setAttribute('data-id', l.id);
+    r.appendChild(el('div', 'tr', SHORT[l.trade] || '•'));
+    var nm = el('div', 'nm'); nm.appendChild(el('b', null, l.name)); nm.appendChild(el('small', null, extra || [l.city, lastLine(l)].filter(Boolean).join(' · '))); r.appendChild(nm);
+    var right = el('div'); right.style.textAlign = 'right'; right.appendChild(el('span', 'pill s-' + l.status, stLabel(l))); var de = dueEl(l.next); if (de) { var dw = el('div'); dw.style.marginTop = '3px'; dw.appendChild(de); right.appendChild(dw); } r.appendChild(right);
+    r.addEventListener('click', function () { if (!S.sel) S.listY = window.scrollY; S.sel = l.id; draw(); });
+    return r;
+  }
+  /* the list on the left and the open company beside it (the Peak desk's split) */
+  function splitView(fill) {
+    var split = el('div', 'split' + (S.sel ? ' open' : '')), left = el('div'); left.style.minWidth = '0'; split.appendChild(left); main.appendChild(split);
+    fill(left);
+    if (S.sel && lead(S.sel)) { split.appendChild(detail(lead(S.sel))); if (window.matchMedia('(max-width: 999px)').matches) document.documentElement.classList.add('lock'); }
+    else if (S.sel) { S.sel = null; split.classList.remove('open'); }
+  }
+  /* Call, Email, Website: three big buttons (the Peak desk's quick contacting) */
+  function quickBar(l) {
+    var q = el('div', 'qcall'); q.setAttribute('data-qc', l.id || l.nk);
+    var mk = function (k, icon, label, href, sub, blank) { var a = el('a', 'qc qc-' + k + (href ? '' : ' off')); a.setAttribute('data-qc', k); a.appendChild(ic(icon)); var t = el('span', 'qt'); t.appendChild(el('b', null, label)); t.appendChild(el('small', null, sub)); a.appendChild(t);
+      if (href) { a.href = href; if (blank) { a.target = '_blank'; a.rel = 'noopener'; } } else a.setAttribute('aria-disabled', 'true'); q.appendChild(a); };
+    var em = l.email && !l.unsub && l.emailOk !== 'no' ? l.email : '';
+    mk('call', 'ph', 'Call', l.phone ? 'tel:' + l.phone.replace(/[^\d+]/g, '') : '', l.phone || 'No phone');
+    mk('email', 'mail', 'Email', em ? 'mailto:' + em : '', em || (l.email ? 'Don’t email' : 'No email'));
+    mk('site', 'globe', 'Website', l.site ? (/^https?:/.test(l.site) ? l.site : 'https://' + l.site) : '', l.site ? l.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : 'No website', true);
+    return q;
+  }
+
+  /* ---- Home: your own work (12 Dec 2026). The companies you worked by hand (a call or message logged, a status, a note, a next step):
+     the next one to reach, your numbers, follow-ups due, coming up, in play; then To contact, the companies nobody has worked yet ---- */
+  function nextPick() {
+    var M = S.data.leads.filter(isMine), due = M.filter(isDue).sort(function (a, b) { return a.next.date.localeCompare(b.next.date) || tcBest(a, b); });
+    if (due.length) return { l: due[0], why: isLate(due[0]) ? 'Late follow-up' : 'Follow-up due today', hue: isLate(due[0]) ? 'red' : 'amber' };
+    var T = toContact().filter(function (l) { return heat(l) === 'hot' && l.phone; }).sort(tcBest);
+    return T.length ? { l: T[0], why: 'Hot: ' + heatWhy(T[0]), hue: 'orange' } : null;
+  }
+  function drawHome() {
+    head('Home', outreach() ? 'Your own work first, then the companies nobody has reached by hand yet. Log every call and message on the company.' : 'Your own work: follow-ups, what is in play, then the companies nobody has worked by hand yet.');
+    splitView(function (left) {
+      var L = S.data.leads, M = L.filter(isMine), due = M.filter(isDue).sort(function (a, b) { return a.next.date.localeCompare(b.next.date) || a.name.localeCompare(b.name); });
+      var late = due.filter(isLate).length, lim = (function () { var d = new Date(); d.setDate(d.getDate() + 14); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+      var soon = M.filter(function (l) { return l.next && l.next.date && !isDue(l) && l.next.date <= lim && !isOff(l); }).sort(function (a, b) { return a.next.date.localeCompare(b.next.date); });
+      var play = M.filter(function (l) { return PLAY.indexOf(l.status) >= 0; }).sort(function (a, b) { return PLAY.indexOf(b.status) - PLAY.indexOf(a.status) || a.name.localeCompare(b.name); });
+      var tcl = toContact().sort(tcBest), hot = tcl.filter(function (l) { return heat(l) === 'hot'; });
+      var wk = Date.now() / 1000 - 7 * 86400, wkN = 0; M.forEach(function (l) { (l.touches || []).forEach(function (t) { if (t.by === me() && t.at >= wk) wkN++; }); });
+      var nx = nextPick();
+      if (nx) {
+        var l0 = nx.l, c = el('div', 'nextc h-' + nx.hue); c.setAttribute('data-blk', 'next'); c.setAttribute('data-id', l0.id);
+        var top = el('div', 'nxtop'); top.appendChild(el('span', 'nxk', 'Next to reach')); top.appendChild(el('span', 'nxw', nx.why)); c.appendChild(top);
+        var nb = el('button', 'nxname', l0.name); nb.type = 'button'; nb.setAttribute('data-act', 'nextopen'); nb.addEventListener('click', function () { S.sel = l0.id; draw(); }); c.appendChild(nb);
+        c.appendChild(el('div', 'nxsub', [trName(l0.trade), l0.city, l0.next && l0.next.what ? l0.next.what : '', lastLine(l0)].filter(Boolean).join(' · ')));
+        c.appendChild(quickBar(l0)); left.appendChild(c);
+      }
+      var k = el('div', 'kpis kstrip');
+      var KP = [[due.length, 'Follow-ups due', late ? late + ' late · ' + (due.length - late) + ' today' : 'due today', 'red', 'due', 'clock'], [soon.length, 'Coming up', 'the next two weeks', 'amber', 'soon', 'cal'],
+        [play.length, 'In play', 'talking, demo, pilot', 'violet', 'play', 'play'], [hot.length, 'Hot', 'in To contact: the Hot tab', 'red', 'hot', 'star'], [tcl.length, 'To contact', 'nobody has worked them', 'orange', 'fresh', 'target'], [wkN, 'This week', 'your calls and messages', 'green', 'week', 'chart']];
+      if (isAdmin()) { var wn = (S.data.webLeads || []).filter(function (x) { return !x.hidden && x.status === 'new'; }).length; KP.push([wn, 'Website leads', 'not contacted yet', 'teal', 'web', 'wrench']); }
+      KP.forEach(function (x) {
+        var b = el('button', 'kpi h-' + x[3]); b.type = 'button'; b.setAttribute('data-k', x[4]); var kl = el('span', 'kl'); kl.appendChild(ic(x[5])); kl.appendChild(document.createTextNode(x[1])); b.appendChild(el('b', null, String(x[0]))); b.appendChild(kl); b.appendChild(el('span', null, x[2]));
+        b.addEventListener('click', function () {
+          if (x[4] === 'web') { go('web'); return; }
+          if (x[4] === 'hot') { var F = tcState(); F.heat = 'hot'; F.p = 0; tcSave(F); draw(); setTimeout(function () { var t2 = document.querySelector('[data-blk="fresh"]'); if (t2) { t2._open && t2._open(); t2.scrollIntoView({ block: 'start' }); } }, 30); return; }
+          var t = left.querySelector('[data-blk="' + x[4] + '"]'); if (t) { if (t._open) t._open(); t.scrollIntoView({ behavior: 'smooth', block: 'start' }); } });
+        k.appendChild(b);
+      });
+      left.appendChild(k);
+      tile(left, { key: 'due', hue: 'red', icon: 'clock', title: 'Follow-ups due', n: due.length || null, note: due.length ? (late ? late + ' late, late ones first' : 'due today') : '', rows: due.map(function (l) { return rowFor(l, (isLate(l) ? 'Late: ' : 'Today: ') + (l.next.what || 'follow up') + ' · ' + lastLine(l)); }), empty: 'Nothing due. A follow-up set when you log a call or message shows here on its day.' });
+      tile(left, { key: 'soon', hue: 'amber', icon: 'cal', title: 'Coming up', n: soon.length || null, note: 'the next two weeks', open: soon.length > 0, rows: soon.map(function (l) { return rowFor(l, fmtDay(l.next.date) + ': ' + (l.next.what || 'follow up')); }), empty: 'Nothing in the next two weeks.' });
+      tile(left, { key: 'play', hue: 'violet', icon: 'play', title: 'In play', n: play.length || null, note: 'talking, demo booked, pilot', rows: play.map(function (l) { return rowFor(l); }), empty: 'Nothing of yours is talking, at a demo or in a pilot yet.' });
+      var ft = tile(left, { key: 'fresh', hue: 'orange', icon: 'target', title: 'To contact', n: tcl.length || null, note: 'nobody has worked them by hand yet', cls: 'tctile' });
+      if (tcl.length) toContactTable(ft._body, tcl); else ft._body.appendChild(el('div', 'empty', 'Everyone has been reached by hand.'));
+    });
+  }
+  /* To contact as a table (the Peak desk's, 7-8 Dec): Hot / Warm tabs, a search, quick chips, trade and city, group by, sort, 25 a page; what a
+     person picks is kept for them on this device (localStorage pdesk.tc.<name>). A row opens the company; once anyone logs a touch, a note or
+     a status on it, it leaves this table (it is theirs, on their Home and Leads) */
+  var TC_N = 25;
+  var TC0 = function () { return { q: '', s: 'rank', d: 1, p: 0, heat: 'all', trade: '', city: '', phone: 0, email: 0, nd: 0, web: 0, ours: 0, grp: 'none' }; };
+  var tcKey = function () { return 'pdesk.tc.' + me(); };
+  function tcState() { S.tc = S.tc || {}; var k = tcKey(); if (S.tc[k]) return S.tc[k]; var F = TC0(); try { var x = JSON.parse(localStorage.getItem(k) || 'null'); if (x && typeof x === 'object') Object.keys(F).forEach(function (f) { if (x[f] != null && typeof x[f] === typeof F[f]) F[f] = x[f]; }); } catch (e) {} F.q = ''; return (S.tc[k] = F); }
+  var tcSave = function (F) { try { var o = {}; Object.keys(TC0()).forEach(function (f) { if (f !== 'q') o[f] = F[f]; }); localStorage.setItem(tcKey(), JSON.stringify(o)); } catch (e) {} };
+  function toContactTable(into, L) {
+    var F = tcState(), rank = {}; L.forEach(function (l, i) { rank[l.id] = i + 1; });
+    var wrap = el('div', 'tcwrap'); wrap.setAttribute('data-tc', 'fresh'); into.appendChild(wrap);
+    var redo = function (keep) { if (keep !== 'page') F.p = 0; tcSave(F); var ae = document.activeElement, fq = ae && ae.getAttribute && ae.getAttribute('data-tcf') === 'q', pos = fq ? ae.selectionStart : null; var p = wrap.parentNode, nx = wrap.nextSibling; wrap.remove(); var n = toContactTable(el('div'), L); p.insertBefore(n, nx); if (fq) { var qi = n.querySelector('[data-tcf="q"]'); qi.focus(); try { qi.setSelectionRange(pos, pos); } catch (e) {} } };
+    var hn = { all: L.length, hot: 0, warm: 0 }; L.forEach(function (l) { var h = heat(l); if (h) hn[h]++; });
+    var tabs = el('div', 'tctabs'); tabs.setAttribute('role', 'tablist'); tabs.setAttribute('aria-label', 'Hot and Warm');
+    [['all', 'All'], ['hot', 'Hot'], ['warm', 'Warm']].forEach(function (x) { var b = el('button', 'tctab h-' + x[0]); b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('data-heat', x[0]); b.setAttribute('aria-selected', String(F.heat === x[0])); b.appendChild(document.createTextNode(x[1])); b.appendChild(el('b', null, String(hn[x[0]]))); b.addEventListener('click', function () { F.heat = x[0]; redo(); }); tabs.appendChild(b); });
+    wrap.appendChild(tabs); wrap.appendChild(el('p', 'tchelp', 'Hot: clicked a link in our email, or the best fit (A). Warm: fit B. Everyone here has a phone, an email or a social page, is still on the list, and nobody has worked them by hand (automatic emails don’t count).'));
+    var bar = el('div', 'tcbar'), top = el('div', 'tctop');
+    var q = el('input', 'search tcq'); q.type = 'search'; q.placeholder = 'Search name, town, person'; q.setAttribute('aria-label', 'Search To contact'); q.setAttribute('data-tcf', 'q'); q.value = F.q; top.appendChild(q);
+    var cnt = el('span', 'tccount'); top.appendChild(cnt);
+    var active = F.q || F.trade || F.city || F.phone || F.email || F.nd || F.web || F.ours || F.heat !== 'all';
+    if (active) { var clr = el('button', 'lnk', 'Clear filters'); clr.type = 'button'; clr.setAttribute('data-tcf', 'clear'); clr.addEventListener('click', function () { var s0 = F.s, d0 = F.d, g0 = F.grp; Object.assign(F, TC0(), { s: s0, d: d0, grp: g0 }); redo(); }); top.appendChild(clr); }
+    bar.appendChild(top);
+    var chips = el('div', 'tcchips');
+    [['phone', 'Has phone'], ['email', 'Has email'], ['nd', 'On Nextdoor'], ['web', 'Needs a website'], ['ours', 'In our towns']].forEach(function (c) { var b = el('button', 'tcchip' + (F[c[0]] ? ' on' : '')); b.type = 'button'; b.setAttribute('data-chip', c[0]); b.setAttribute('aria-pressed', String(!!F[c[0]])); b.textContent = c[1]; b.addEventListener('click', function () { F[c[0]] = F[c[0]] ? 0 : 1; redo(); }); chips.appendChild(b); });
+    bar.appendChild(chips);
+    var fl = el('div', 'tcfilters'), fld = function (lab, node) { var w = el('label', 'tcfl'); w.appendChild(el('span', null, lab)); w.appendChild(node); fl.appendChild(w); return node; };
+    var ts = el('select'); ts.setAttribute('data-tcf', 'trade'); var o0 = el('option', null, 'Any trade'); o0.value = ''; ts.appendChild(o0); Object.keys(S.data.trades).forEach(function (t) { var n = L.filter(function (l) { return l.trade === t; }).length; if (!n) return; var o = el('option', null, trName(t) + ' (' + n + ')'); o.value = t; ts.appendChild(o); }); ts.value = F.trade; ts.addEventListener('change', function () { F.trade = ts.value; redo(); }); fld('Trade', ts);
+    var cities = {}; L.forEach(function (l) { if (l.city) cities[l.city] = (cities[l.city] || 0) + 1; });
+    var cs = el('select'); cs.setAttribute('data-tcf', 'city'); var c0 = el('option', null, 'Any town'); c0.value = ''; cs.appendChild(c0); Object.keys(cities).sort().forEach(function (c) { var o = el('option', null, c + ' (' + cities[c] + ')'); o.value = c; cs.appendChild(o); }); cs.value = cities[F.city] ? F.city : ''; cs.addEventListener('change', function () { F.city = cs.value; redo(); }); fld('Town', cs);
+    var gs = el('select'); gs.setAttribute('data-tcf', 'grp'); [['none', 'None'], ['trade', 'Trade'], ['city', 'Town']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; gs.appendChild(o); }); gs.value = F.grp; gs.addEventListener('change', function () { F.grp = gs.value; redo(); }); fld('Group by', gs);
+    var COLS = [['name', 'Name'], ['trade', 'Trade'], ['city', 'Town'], ['fit', 'Fit', 'n'], ['web', 'Website'], ['phone', 'Phone', 'c'], ['email', 'Email', 'c'], ['sent', 'Emailed', 'n'], ['rank', 'Rank', 'n']];
+    var V = { name: function (l) { return l.name.toLowerCase(); }, trade: function (l) { return trName(l.trade).toLowerCase(); }, city: function (l) { return (l.city || '~').toLowerCase(); }, fit: function (l) { return -(l.score || 0); }, web: function (l) { return -webInfo(l).rank; },
+      phone: function (l) { return l.phone ? 0 : 1; }, email: function (l) { return l.email && !l.nomail ? 0 : 1; }, sent: function (l) { return (l.sent || []).length; }, rank: function (l) { return rank[l.id]; } };
+    var ss = el('select'); ss.setAttribute('data-tcf', 'sort'); var off = el('option', null, 'Off (best first)'); off.value = 'rank:1'; ss.appendChild(off);
+    COLS.forEach(function (c) { if (c[0] === 'rank') return; [[1, c[0] === 'fit' || c[0] === 'web' ? 'best first' : c[2] === 'c' ? 'yes first' : c[0] === 'sent' ? 'fewest first' : 'A to Z'], [-1, c[0] === 'fit' || c[0] === 'web' ? 'lowest first' : c[2] === 'c' ? 'no first' : c[0] === 'sent' ? 'most first' : 'Z to A']].forEach(function (d) { var o = el('option', null, c[1] + ': ' + d[1]); o.value = c[0] + ':' + d[0]; ss.appendChild(o); }); });
+    ss.value = F.s + ':' + F.d; if (!ss.value) ss.value = 'rank:1'; ss.addEventListener('change', function () { var v = ss.value.split(':'); F.s = v[0]; F.d = +v[1]; redo(); }); fld('Sort', ss);
+    bar.appendChild(fl); wrap.appendChild(bar);
+    var t = F.q.trim().toLowerCase();
+    var M = L.filter(function (l) {
+      if (t && (l.name + ' ' + (l.city || '') + ' ' + (l.person || '')).toLowerCase().indexOf(t) < 0) return false;
+      if (F.heat !== 'all' && heat(l) !== F.heat) return false; if (F.trade && l.trade !== F.trade) return false; if (F.city && l.city !== F.city) return false;
+      if (F.phone && !l.phone) return false; if (F.email && !(l.email && !l.nomail)) return false; if (F.nd && !hasNd(l)) return false;
+      if (F.web && ['need', 'none', 'down', 'parked'].indexOf(webInfo(l).k) < 0) return false; if (F.ours && l.where !== 'in our towns') return false; return true;
+    });
+    var f = V[F.s] || V.rank, gk = F.grp === 'trade' ? function (l) { return trName(l.trade); } : F.grp === 'city' ? function (l) { return l.city || '(no town)'; } : null, gn = {};
+    if (gk) M.forEach(function (l) { var g = gk(l); gn[g] = (gn[g] || 0) + 1; });
+    M.sort(function (a, b) { if (gk) { var ga = gk(a), gb = gk(b); if (ga !== gb) return gn[gb] - gn[ga] || ga.localeCompare(gb); } var x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * F.d || rank[a.id] - rank[b.id]; });
+    cnt.textContent = 'Showing ' + M.length + ' of ' + L.length; cnt.setAttribute('data-shown', String(M.length));
+    var tb = el('table', 'tct'), th = el('thead'), hr = el('tr'), body = el('tbody'); th.appendChild(hr); tb.appendChild(th); tb.appendChild(body);
+    COLS.forEach(function (c) { var h = el('th', c[2] || ''); var b = el('button', 'tcs', c[1]); b.type = 'button'; b.setAttribute('data-sort', c[0]); h.setAttribute('aria-sort', F.s === c[0] ? (F.d > 0 ? 'ascending' : 'descending') : 'none'); if (F.s === c[0]) b.appendChild(el('span', 'tcarr', F.d > 0 ? ' ▲' : ' ▼')); b.addEventListener('click', function () { if (F.s === c[0]) F.d = -F.d; else { F.s = c[0]; F.d = 1; } redo(); }); h.appendChild(b); hr.appendChild(h); });
+    var tw = el('div', 'tw'); tw.appendChild(tb); wrap.appendChild(tw);
+    var pages = Math.max(1, Math.ceil(M.length / TC_N)); if (F.p >= pages) F.p = pages - 1; var lastG = null;
+    M.slice(F.p * TC_N, F.p * TC_N + TC_N).forEach(function (l) {
+      if (gk) { var g = gk(l); if (g !== lastG) { lastG = g; var gr = el('tr', 'tcg'), gd = el('th'); gd.appendChild(el('span', null, g)); gd.appendChild(el('b', null, String(gn[g]))); gr.appendChild(gd); body.appendChild(gr); } }
+      var h = heat(l), tr = el('tr', 'tcr' + (h ? ' heat-' + h : '') + (S.sel === l.id ? ' on' : '')); tr.setAttribute('data-id', l.id); tr.tabIndex = 0; tr.setAttribute('role', 'button');
+      var nm = el('td', 'tc-name'), nb = el('b', null, l.name); nb.title = l.name; nm.appendChild(nb); if (h) { var hc = el('span', 'tcheat ' + h, h === 'hot' ? 'Hot' : 'Warm'); hc.title = heatWhy(l); nm.appendChild(hc); } tr.appendChild(nm);
+      var td = function (cls, txt, title) { var x = el('td', cls + (txt ? '' : ' blank'), txt || '–'); if (title) x.title = title; tr.appendChild(x); return x; };
+      var tt = el('td'); tt.appendChild(el('span', 'trc', SHORT[l.trade] || '•')); tt.title = trName(l.trade); tr.appendChild(tt);
+      td('tc-city', l.city, l.city + (l.where && l.where !== 'in our towns' ? ' (' + l.where + ')' : ''));
+      var fg = el('td', 'n'); if (l.grade) { var gb = el('span', 'grade g-' + l.grade, l.grade); gb.title = 'Fit ' + (l.score || 0) + ' of 100'; fg.appendChild(gb); } tr.appendChild(fg);
+      var wc = webChip(l), wd = el('td'); if (wc) { wc.style.marginTop = '0'; wd.appendChild(wc); } else { wd.textContent = l.site ? l.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '') : '–'; wd.className = l.site ? '' : 'blank'; } tr.appendChild(wd);
+      [[!!l.phone, 'ph', l.phone || 'No phone'], [!!(l.email && !l.nomail), 'mail', l.email ? (l.nomail ? 'Can’t email: ' + l.nomail : l.email) : 'No email']].forEach(function (x) { var c = el('td', x[0] ? 'c' : 'c nil'); if (x[0]) c.appendChild(ic(x[1])); else c.textContent = '–'; c.title = x[2]; tr.appendChild(c); });
+      td('n', (l.sent || []).length ? String(l.sent.length) + '×' : '', (l.sent || []).length ? 'Last emailed ' + ago(l.sent[l.sent.length - 1].at) : 'Never emailed');
+      tr.appendChild(el('td', 'n tc-rank', String(rank[l.id])));
+      var open = function () { if (!S.sel) S.listY = window.scrollY; S.sel = l.id; draw(); };
+      tr.addEventListener('click', open); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') open(); }); body.appendChild(tr);
+    });
+    if (!M.length) { var er = el('tr', 'tcempty'), ed = el('td', 'empty', 'Nobody here matches these filters.'); er.appendChild(ed); body.appendChild(er); }
+    var pager = el('div', 'tcpage'); pager.appendChild(el('span', 'tcn', M.length ? (F.p * TC_N + 1) + '–' + Math.min(M.length, F.p * TC_N + TC_N) + ' of ' + M.length : '0 of 0'));
+    [['prev', '‹ Previous', F.p > 0, -1], ['next', 'Next ›', F.p < pages - 1, 1]].forEach(function (x) { var b = el('button', 'btn ghost small', x[1]); b.type = 'button'; b.setAttribute('data-page', x[0]); b.disabled = !x[2]; b.addEventListener('click', function () { F.p += x[3]; redo('page'); var w = document.querySelector('[data-tc="fresh"]'); if (w) w.scrollIntoView({ block: 'start' }); }); pager.appendChild(b); });
+    wrap.appendChild(pager);
+    q.addEventListener('input', function () { F.q = q.value; redo(); });
+    return wrap;
+  }
+
+  /* ---- Leads (12 Dec 2026): the companies you worked by hand, by stage. One row of stage tiles (how many, how many due), nothing picked to
+     start; a stage shows its companies as a list (name, who worked it, last touch, follow-up, emails) with its own search, and the company
+     opens beside it. Matthew alone (an admin) has Mine / Everyone. ---- */
+  var STHUE = { 'new': 'slate', emailed: 'blue', called: 'teal', nextdoor: 'indigo', talking: 'violet', demo: 'amber', pilot: 'orange', customer: 'green', notnow: 'stone', no: 'red' };
+  var leadsWho = function () { try { return isAdmin() && localStorage.getItem('pdesk.leadswho') === 'all' ? 'all' : 'mine'; } catch (e) { return 'mine'; } };
+  function drawLeads() {
+    head('Leads', leadsWho() === 'all' ? 'Every company anyone has worked by hand, by stage.' : 'The companies you worked by hand (a call or message logged, a status, a note, a next step), by stage.');
+    splitView(function (left) {
+      var base = S.data.leads.filter(function (l) { return leadsWho() === 'all' ? worked(l) || ['new', 'emailed'].indexOf(l.status) < 0 : isMine(l); });
+      var st = S.st.leads || 'all';
+      if (isAdmin()) { var g = el('div', 'seg2'); g.setAttribute('role', 'group'); g.setAttribute('aria-label', 'Whose leads'); [['mine', 'Mine'], ['all', 'Everyone']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('data-leadswho', o[0]); b.setAttribute('aria-pressed', String(leadsWho() === o[0])); b.addEventListener('click', function () { try { localStorage.setItem('pdesk.leadswho', o[0]); } catch (e) {} S.sel = null; draw(); }); g.appendChild(b); }); var cw = el('div', 'controls'); cw.appendChild(g); left.appendChild(cw); }
+      var tl = el('div', 'stiles'); tl.setAttribute('role', 'group'); tl.setAttribute('aria-label', 'Stages');
+      Object.keys(S.data.statuses).forEach(function (k) {
+        var ls = base.filter(function (l) { return l.status === k; }), du = ls.filter(isDue).length, lt = ls.filter(isLate).length;
+        var b = el('button', 'stile h-' + (STHUE[k] || 'slate') + (st === k ? ' on' : '') + (OFF.indexOf(k) >= 0 ? ' side' : '')); b.type = 'button'; b.setAttribute('data-st', k); b.setAttribute('aria-pressed', String(st === k));
+        var nm = el('span', 'stn'); nm.appendChild(el('i')); nm.appendChild(document.createTextNode(stName(k))); b.appendChild(nm); b.appendChild(el('b', 'stc', String(ls.length))); b.appendChild(el('span', 'stv', lt ? lt + ' late' : du ? du + ' due' : ''));
+        b.addEventListener('click', function () { S.st.leads = st === k ? 'all' : k; S.sel = null; draw(); }); tl.appendChild(b);
+      });
+      left.appendChild(tl);
+      if (st === 'all') { left.appendChild(el('div', 'empty pickst', base.length ? 'Pick a stage to see its companies.' : 'Nothing of yours yet. A company becomes yours when you log a call or message, set its status, a note or a next step: start from To contact on Home.')); return; }
+      pipeTable(left, base.filter(function (l) { return l.status === st; }));
+    });
+  }
+  function pipeTable(into, L) {
+    S.pt = S.pt || { s: 'need', d: 1 }; var F = S.pt;
+    var wrap = el('div', 'ptwrap'); into.appendChild(wrap);
+    var q = el('input', 'search ptq'); q.type = 'search'; q.placeholder = 'Search ' + L.length + (L.length === 1 ? ' company' : ' companies'); q.setAttribute('aria-label', 'Search this stage'); q.value = S.leadsQ; q.style.margin = '0 0 10px'; q.style.width = '100%'; wrap.appendChild(q);
+    var COLS = [['name', 'Name'], ['who', 'Worked by'], ['last', 'Last touch'], ['fu', 'Follow-up'], ['sent', 'Emails', 'n']];
+    var tb = el('table', 'tb ptt'), th = el('thead'), hr = el('tr'), body = el('tbody'); th.appendChild(hr); tb.appendChild(th); tb.appendChild(body);
+    var V = { name: function (l) { return l.name.toLowerCase(); }, who: function (l) { return hands(l).join(', ').toLowerCase() || '~'; }, last: function (l) { return -(l.last ? l.last.at : 0); }, fu: function (l) { return (l.next && l.next.date) || '9999'; }, sent: function (l) { return -(l.sent || []).length; } };
+    var need = function (a, b) { var ad = isDue(a) ? a.next.date : '', bd = isDue(b) ? b.next.date : ''; if (ad || bd) { if (!ad) return 1; if (!bd) return -1; return ad.localeCompare(bd); } return (b.last ? b.last.at : 0) - (a.last ? a.last.at : 0) || a.name.localeCompare(b.name); };
+    var paint = function () {
+      hr.textContent = ''; body.textContent = '';
+      COLS.forEach(function (c) { var h = el('th', c[2] || null), b = el('button', 'tcs', c[1]); b.type = 'button'; b.setAttribute('data-sort', c[0]); h.setAttribute('aria-sort', F.s === c[0] ? (F.d > 0 ? 'ascending' : 'descending') : 'none'); if (F.s === c[0]) b.appendChild(el('span', 'tcarr', F.d > 0 ? ' ▲' : ' ▼')); b.addEventListener('click', function () { if (F.s === c[0]) F.d = -F.d; else { F.s = c[0]; F.d = 1; } paint(); }); h.appendChild(b); hr.appendChild(h); });
+      var t = S.leadsQ.trim().toLowerCase(), M = L.filter(function (l) { return !t || (l.name + ' ' + (l.city || '') + ' ' + (l.person || '')).toLowerCase().indexOf(t) >= 0; }), f = V[F.s];
+      M.sort(function (a, b) { if (!f) return need(a, b) * F.d; var x = f(a), y = f(b); return (x < y ? -1 : x > y ? 1 : 0) * F.d || a.name.localeCompare(b.name); });
+      if (!M.length) { var er = el('tr'), ed = el('td', 'empty', t ? 'Nobody here matches “' + t + '”.' : 'Nobody at this stage.'); ed.colSpan = COLS.length; er.appendChild(ed); body.appendChild(er); }
+      M.forEach(function (l) {
+        var tr = el('tr', 'ptr' + (S.sel === l.id ? ' on' : '') + (isLate(l) ? ' late' : '')); tr.setAttribute('data-id', l.id); tr.tabIndex = 0; tr.setAttribute('role', 'button');
+        var n = el('td'); n.appendChild(el('b', null, l.name)); n.appendChild(el('small', null, [trName(l.trade), l.city].filter(Boolean).join(' · '))); tr.appendChild(n);
+        tr.appendChild(el('td', null, hands(l).map(function (x) { return x === me() ? 'You' : x.split(' ')[0]; }).join(', ') || '–'));
+        tr.appendChild(el('td', null, lastLine(l)));
+        var fd = el('td'); var de = dueEl(l.next); if (de) { fd.appendChild(de); if (l.next.what) fd.appendChild(el('small', null, l.next.what)); } else fd.textContent = '–'; tr.appendChild(fd);
+        tr.appendChild(el('td', 'n', (l.sent || []).length ? String(l.sent.length) : '–'));
+        var open = function () { if (!S.sel) S.listY = window.scrollY; S.sel = l.id; draw(); };
+        tr.addEventListener('click', open); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') open(); }); body.appendChild(tr);
+      });
+    };
+    q.addEventListener('input', function () { S.leadsQ = q.value; paint(); });
+    var tw = el('div', 'tw'); tw.appendChild(tb); wrap.appendChild(tw); paint();
+  }
+
   /* ---- Prospects ---- */
   function drawList() {
     var D = S.data, f = S.f, L = D.leads;
     var add = el('button', 'btn ghost small', '+ Add a company'); add.type = 'button'; add.addEventListener('click', addForm);
     var mail = el('button', 'btn ghost small', 'Email these'); mail.type = 'button';
-    if (outreach()) head('Prospects', 'Colorado companies by trade, the best fit first. Open one, reach them with an approved script, and log every call and message here.', []);
-    else head('Prospects', 'Colorado companies by trade, the ones in our towns first. Tap one to work it; No and Not now take it off the list.', [add, mail]);
+    if (outreach()) head('Companies', 'Colorado companies by trade, the best fit first. Open one, reach them with an approved script, and log every call and message here.', []);
+    else head('Companies', 'Every Colorado company by trade, the ones in our towns first, with every filter. Tap one to work it; No and Not now take it off the list.', [add, mail]);
     var cnt = function (pred) { return L.filter(pred).length; };
     main.appendChild(chipRow('Trade', [['all', 'All']].concat(Object.keys(D.trades).map(function (k) { return [k, D.trades[k], cnt(function (l) { return l.trade === k && matchReach(l, f.reach) && matchSt(l, f.st); })]; })), f.trade, function (k) { f.trade = k; S.sel = null; S.shown = 150; draw(); }));
     main.appendChild(chipRow('Where', [['all', 'All']].concat(WHERE.map(function (w) { return [w[0], w[1], cnt(function (l) { return l.where === w[0] && (f.trade === 'all' || l.trade === f.trade) && matchReach(l, f.reach) && matchSt(l, f.st); })]; })), f.where, function (k) { f.where = k; S.sel = null; S.shown = 150; draw(); }));
@@ -352,13 +681,15 @@ a.tv-home[hidden]{display:none!important}
     var ws = el('div', 'seg'), os = el('div', 'seg'); os.style.marginTop = '6px';
     var nt = el('input'); nt.placeholder = 'Note (optional): who you spoke to, what they said'; nt.setAttribute('aria-label', 'Note'); nt.style.cssText = 'width:100%;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg)';
     var go = el('button', 'btn small', 'Log it'); go.type = 'button'; go.setAttribute('data-act', 'touch'); go.style.marginTop = '6px';
+    /* 12 Dec: the follow-up in the same tap (admins; the Peak desk's rule: No answer or a voicemail, two working days on) */
+    var fu = null, fw = null; if (!outreach()) { fw = el('label', 'fuline'); fw.appendChild(document.createTextNode('Follow up on')); fu = el('input'); fu.type = 'date'; fu.setAttribute('data-f', 'fu'); fu.setAttribute('aria-label', 'Follow up on'); fw.appendChild(fu); fw.appendChild(el('span', null, '(leave empty for none)')); }
     var paint = function () {
       [].forEach.call(ws.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-way') === way)); });
-      os.textContent = ''; (D.touchOk[way] || []).forEach(function (k) { var b = el('button', null, D.touchOuts[k]); b.type = 'button'; b.setAttribute('data-out', k); b.setAttribute('aria-pressed', String(out === k)); b.addEventListener('click', function () { out = k; paint(); }); os.appendChild(b); });
+      os.textContent = ''; (D.touchOk[way] || []).forEach(function (k) { var b = el('button', null, D.touchOuts[k]); b.type = 'button'; b.setAttribute('data-out', k); b.setAttribute('aria-pressed', String(out === k)); b.addEventListener('click', function () { out = k; if (fu) fu.value = k === 'noanswer' || k === 'voicemail' || k === 'sent' ? addBiz(2) : ''; paint(); }); os.appendChild(b); });
     };
     Object.keys(D.touchWays).forEach(function (k) { var b = el('button', null, D.touchWays[k]); b.type = 'button'; b.setAttribute('data-way', k); b.addEventListener('click', function () { way = k; out = ''; paint(); }); ws.appendChild(b); });
-    go.addEventListener('click', function () { if (!out) { toast('Pick how it went.'); return; } go.disabled = true; save('touch', { id: l.id, way: way, out: out, note: nt.value }, 'Logged: ' + D.touchWays[way] + ', ' + D.touchOuts[out]).then(function (j) { if (!j || !j.ok) go.disabled = false; }); });
-    paint(); s.appendChild(ws); s.appendChild(os); s.appendChild(nt); s.appendChild(go);
+    go.addEventListener('click', function () { if (!out) { toast('Pick how it went.'); return; } go.disabled = true; var b = { id: l.id, way: way, out: out, note: nt.value }; if (fu && fu.value) b.fu = fu.value; save('touch', b, 'Logged: ' + D.touchWays[way] + ', ' + D.touchOuts[out] + (b.fu ? '. Follow up ' + fmtDay(b.fu) : '')).then(function (j) { if (!j || !j.ok) go.disabled = false; }); });
+    paint(); s.appendChild(ws); s.appendChild(os); s.appendChild(nt); if (fw) s.appendChild(fw); s.appendChild(go);
     (l.touches || []).slice().reverse().slice(0, 8).forEach(function (x) { s.appendChild(el('div', 'note', D.touchWays[x.way] + ': ' + D.touchOuts[x.out] + (x.note ? ' · ' + x.note : ''))).appendChild(el('small', null, x.by + ', ' + agoT(x.at))); });
     return s;
   }
@@ -379,6 +710,7 @@ a.tv-home[hidden]{display:none!important}
     if (l.grade) { var fw = el('div', 'fitwhy'); fw.appendChild(el('span', 'grade g-' + l.grade, l.grade)); fw.appendChild(el('span', null, 'Fit ' + (l.score || 0) + ' of 100' + ((l.why || []).length ? ': ' + l.why.join(', ') : ''))); d.appendChild(fw); }
     var wi = webInfo(l);
     if (wi.why) { var ww = el('div', 'webwhy'); ww.setAttribute('data-webwhy', wi.k || 'low'); var wch = webChip(l); if (wch) ww.appendChild(wch); ww.appendChild(el('span', null, (wi.k ? '' : 'Site score ' + (wi.s || 0) + ' of 100: ') + wi.why + (l.web && l.web.d ? ' (checked ' + fmtDay(l.web.d) + ')' : ''))); d.appendChild(ww); }
+    d.appendChild(quickBar(l));   /* 12 Dec: Call, Email, Website, as on the Peak desk */
     if (outreach()) return outreachCard(l, d);
     /* status: the working stages, then the two that knock it off the list */
     var s1 = el('div', 'sec'); s1.appendChild(el('h3', null, 'Status')); s1.appendChild(el('small', 'sub', 'Emailed, Called and Messaged on Nextdoor can all be ticked at once.'));
@@ -445,7 +777,7 @@ a.tv-home[hidden]{display:none!important}
     s5.appendChild(ta); s5.appendChild(nb);
     l.notes.slice().reverse().forEach(function (n) { var x = el('div', 'note', n.note), sm = el('small', null, n.by + ', ' + ago(n.at) + ' · '), rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.style.fontSize = '12px'; rm.addEventListener('click', function () { if (confirm('Remove this note?')) save('notedel', { id: l.id, nk: n.k }, 'Note removed'); }); sm.appendChild(rm); x.appendChild(sm); s5.appendChild(x); });
     d.appendChild(s5);
-    var s6 = el('div', 'sec'); s6.appendChild(el('h3', null, 'History')); var hb = el('div', 'soft', 'Loading…'); s6.appendChild(hb); d.appendChild(s6);
+    var s6 = el('div', 'sec actsec'); s6.appendChild(el('h3', null, 'Activity')); var hb = el('div', 'soft', 'Loading…'); s6.appendChild(hb); d.appendChild(s6);
     api('history', null, '&id=' + l.id).then(function (j) { hb.textContent = ''; if (!j.ok || !j.log.length) { hb.appendChild(el('span', 'soft', 'Nothing yet.')); return; } j.log.forEach(function (n) { var x = el('div', 'note', n.what); x.appendChild(el('small', null, n.by + ', ' + agoT(n.at))); hb.appendChild(x); }); }).catch(function () { hb.textContent = ''; });
     return d;
   }
@@ -478,7 +810,7 @@ a.tv-home[hidden]{display:none!important}
     s5.appendChild(ta); s5.appendChild(nb);
     l.notes.slice().reverse().forEach(function (n) { var x = el('div', 'note', n.note); x.appendChild(el('small', null, n.by + ', ' + ago(n.at))); s5.appendChild(x); });
     d.appendChild(s5);
-    var s6 = el('div', 'sec'); s6.appendChild(el('h3', null, 'History')); var hb = el('div', 'soft', 'Loading\u2026'); s6.appendChild(hb); d.appendChild(s6);
+    var s6 = el('div', 'sec actsec'); s6.appendChild(el('h3', null, 'Activity')); var hb = el('div', 'soft', 'Loading\u2026'); s6.appendChild(hb); d.appendChild(s6);
     api('history', null, '&id=' + l.id).then(function (j) { hb.textContent = ''; if (!j.ok || !j.log.length) { hb.appendChild(el('span', 'soft', 'Nothing yet.')); return; } j.log.forEach(function (n) { var x = el('div', 'note', n.what); x.appendChild(el('small', null, n.by + ', ' + agoT(n.at))); hb.appendChild(x); }); }).catch(function () { hb.textContent = ''; });
     return d;
   }
@@ -517,6 +849,132 @@ a.tv-home[hidden]{display:none!important}
       });
     });
     if (S.sel && lead(S.sel)) { split.appendChild(detail(lead(S.sel))); if (window.matchMedia('(max-width: 999px)').matches) document.documentElement.classList.add('lock'); }
+  }
+
+  /* ---- Website leads (12 Dec 2026, Matthew: "all the email people that claire writes down as having a bad email move them over to my
+     traverse prospects section and out of the peak desk. So make a new section for website leads"). Companies Claire marked "Website needs
+     work" on the Peak desk come here (the Peak desk hands them over; it no longer lists them): Matthew's own website-service leads, not Peak
+     business. What she noted, the site, the company's contact facts from the Peak card, where it was seen. Work them like a lead: status,
+     calls and messages with a follow-up, a next step, notes. Nothing here sends an email. Admins only. ---- */
+  var WLHUE = { 'new': 'slate', contacted: 'blue', talking: 'violet', quote: 'amber', won: 'green', no: 'red' };
+  var wlById = function (k) { return (S.data.webLeads || []).filter(function (x) { return x.nk === k; })[0] || null; };
+  var wlDue = function (x) { return x.next && x.next.date && x.next.date <= today() && x.status !== 'won' && x.status !== 'no'; };
+  var SEEN = { sponsor: 'Sponsors something local', news: 'In local business news', meta: 'Facebook or Instagram ad', gazette: 'The Gazette', indy: 'The Indy', radio: 'Radio ad', tv: 'TV ad', print: 'Print ad', billboard: 'Billboard', nextdoor: 'Nextdoor ad', google: 'Google ad', event: 'At an event', other: 'Seen elsewhere' };
+  var seenName = function (t) { return SEEN[t] || (t ? t.charAt(0).toUpperCase() + t.slice(1) : 'Seen'); };
+  function drawWeb() {
+    var D = S.data, W = (D.webLeads || []).slice(), st = S.wst;
+    var add = el('button', 'btn ghost small', '+ Add a website lead'); add.type = 'button'; add.addEventListener('click', wlAddForm);
+    head('Website leads', 'Companies Claire marked “Website needs work” on the Peak desk: your own website-service leads (Traverse), not Peak business. Her note, their site, the contact facts from the Peak card and where she saw them. Nothing here sends an email.', [add]);
+    var shown = W.filter(function (x) { return !x.hidden; }), hid = W.length - shown.length;
+    var split = el('div', 'split' + (S.wsel ? ' open' : '')), left = el('div'); left.style.minWidth = '0'; split.appendChild(left); main.appendChild(split);
+    var k = el('div', 'kpis kstrip');
+    [[shown.filter(function (x) { return x.status === 'new'; }).length, 'Not contacted', 'waiting for you', 'slate', 'new'], [shown.filter(function (x) { return x.status === 'contacted' || x.status === 'talking'; }).length, 'In touch', 'contacted or talking', 'violet', 'touch'],
+      [shown.filter(function (x) { return x.status === 'quote'; }).length, 'Quote sent', 'waiting on them', 'amber', 'quote'], [shown.filter(wlDue).length, 'Follow-ups due', 'today or late', 'red', 'due'], [shown.filter(function (x) { return x.status === 'won'; }).length, 'Customers', 'won', 'green', 'won']].forEach(function (x) {
+      var b = el('button', 'kpi h-' + x[3]); b.type = 'button'; b.setAttribute('data-k', x[4]); b.appendChild(el('b', null, String(x[0]))); b.appendChild(el('span', 'kl', x[1])); b.appendChild(el('span', null, x[2]));
+      b.addEventListener('click', function () { S.wst = x[4] === 'touch' ? 'contacted' : x[4] === 'due' ? 'due' : x[4]; S.wsel = null; draw(); }); k.appendChild(b); });
+    left.appendChild(k);
+    var tl = el('div', 'stiles'); tl.setAttribute('role', 'group'); tl.setAttribute('aria-label', 'Stages');
+    [['open', 'All open']].concat(Object.keys(D.wlStatuses || {}).map(function (k2) { return [k2, D.wlStatuses[k2]]; })).forEach(function (x) {
+      var ls = shown.filter(function (y) { return x[0] === 'open' ? y.status !== 'won' && y.status !== 'no' : y.status === x[0]; });
+      var b = el('button', 'stile h-' + (WLHUE[x[0]] || 'navy') + (st === x[0] ? ' on' : '')); b.type = 'button'; b.setAttribute('data-wst', x[0]); b.setAttribute('aria-pressed', String(st === x[0]));
+      var nm = el('span', 'stn'); nm.appendChild(el('i')); nm.appendChild(document.createTextNode(x[1])); b.appendChild(nm); b.appendChild(el('b', 'stc', String(ls.length))); var du = ls.filter(wlDue).length; b.appendChild(el('span', 'stv', du ? du + ' due' : ''));
+      b.addEventListener('click', function () { S.wst = x[0]; S.wsel = null; draw(); }); tl.appendChild(b);
+    });
+    left.appendChild(tl);
+    var q = el('input', 'search'); q.type = 'search'; q.placeholder = 'Search name, site, note'; q.setAttribute('aria-label', 'Search website leads'); q.value = S.wq; q.style.cssText = 'width:100%;margin:0 0 10px'; left.appendChild(q);
+    var list = el('div'); left.appendChild(list);
+    var paint = function () {
+      list.textContent = ''; var t = S.wq.trim().toLowerCase();
+      var M = (st === 'hidden' ? W.filter(function (x) { return x.hidden; }) : shown.filter(function (x) { return st === 'open' ? x.status !== 'won' && x.status !== 'no' : st === 'due' ? wlDue(x) : x.status === st; }))
+        .filter(function (x) { return !t || (x.name + ' ' + (x.site || '') + ' ' + (x.note || '') + ' ' + (x.kind || '') + ' ' + (x.town || '')).toLowerCase().indexOf(t) >= 0; })
+        .sort(function (a, b) { var ad = wlDue(a) ? a.next.date : '', bd = wlDue(b) ? b.next.date : ''; if (ad || bd) { if (!ad) return 1; if (!bd) return -1; return ad.localeCompare(bd); } return (b.in || 0) - (a.in || 0); });
+      if (!W.length) { list.appendChild(el('div', 'empty', 'Nothing here yet. When Claire ticks “Website needs work” on the Peak desk (on Keep, Reject or a company’s card), the company lands here.')); return; }
+      if (!M.length) { list.appendChild(el('div', 'empty', t ? 'Nothing here matches “' + t + '”.' : 'Nothing at this stage.')); return; }
+      var tb = el('table', 'tb ptt wlt'), hr = el('tr'); ['Company', 'Website', 'What Claire noted', 'Seen', 'Phone', 'Email', 'Marked', 'Status', 'Follow-up'].forEach(function (h, i) { hr.appendChild(el('th', i === 4 || i === 5 ? 'n' : null, h)); }); var th = el('thead'); th.appendChild(hr); tb.appendChild(th); var body = el('tbody'); tb.appendChild(body);
+      M.forEach(function (x) {
+        var tr = el('tr', (S.wsel === x.nk ? 'on' : '') + (x.next && x.next.date && x.next.date < today() && wlDue(x) ? ' late' : '')); tr.setAttribute('data-nk', x.nk); tr.tabIndex = 0; tr.setAttribute('role', 'button');
+        var n = el('td'); n.appendChild(el('b', null, x.name)); var sm = [x.kind, x.town].filter(Boolean).join(' · '); if (sm || x.withdrawn) n.appendChild(el('small', null, sm + (x.withdrawn ? (sm ? ' · ' : '') + 'unticked on Peak' : ''))); tr.appendChild(n);
+        tr.appendChild(el('td', x.site ? null : 'soft', x.site ? x.site.replace(/^https?:\/\/(www\.)?/, '').replace(/\/.*$/, '') : 'none found'));
+        var nt = el('td'); nt.textContent = x.note ? (x.note.length > 90 ? x.note.slice(0, 88) + '…' : x.note) : '–'; nt.title = x.note || ''; tr.appendChild(nt);
+        tr.appendChild(el('td', null, (x.seen || []).length ? seenName(x.seen[0].type) + (x.seen.length > 1 ? ' +' + (x.seen.length - 1) : '') : '–'));
+        tr.appendChild(el('td', 'n', x.phone ? '☎' : '–')); tr.appendChild(el('td', 'n', x.email || (x.people || []).some(function (p) { return p.email; }) ? '✉' : '–'));
+        tr.appendChild(el('td', null, (x.by ? x.by.split(' ')[0] + ', ' : '') + (x.marked ? ago(x.marked) : '')));
+        var sp = el('td'); sp.appendChild(el('span', 'pill wl-' + x.status, (D.wlStatuses || {})[x.status] || x.status)); tr.appendChild(sp);
+        var fd = el('td'); var de = dueEl(x.next); if (de) fd.appendChild(de); else fd.textContent = '–'; tr.appendChild(fd);
+        var open = function () { S.wsel = x.nk; draw(); };
+        tr.addEventListener('click', open); tr.addEventListener('keydown', function (e) { if (e.key === 'Enter') open(); }); body.appendChild(tr);
+      });
+      var tw = el('div', 'tw'); tw.appendChild(tb); list.appendChild(tw);
+    };
+    q.addEventListener('input', function () { S.wq = q.value; paint(); });
+    paint();
+    if (hid || st === 'hidden') { var hl = el('button', 'lnk', st === 'hidden' ? '‹ Back to the open ones' : 'Taken off (' + hid + ')'); hl.type = 'button'; hl.setAttribute('data-act', 'wlhidden'); hl.style.marginTop = '10px'; hl.addEventListener('click', function () { S.wst = st === 'hidden' ? 'open' : 'hidden'; S.wsel = null; draw(); }); left.appendChild(hl); }
+    var x0 = S.wsel && wlById(S.wsel);
+    if (x0) { split.appendChild(wlCard(x0)); if (window.matchMedia('(max-width: 999px)').matches) document.documentElement.classList.add('lock'); } else if (S.wsel) { S.wsel = null; split.classList.remove('open'); }
+  }
+  function wlCard(x) {
+    var D = S.data, d = el('aside', 'detail wlcard'); d.setAttribute('data-nk', x.nk);
+    var cx = el('button', 'lnk close', 'Close ×'); cx.type = 'button'; cx.addEventListener('click', function () { S.wsel = null; draw(); }); d.appendChild(cx);
+    d.appendChild(el('h2', null, x.name));
+    d.appendChild(el('div', 'sub', [x.kind, x.town, x.from === 'peak' ? 'from the Peak desk' : 'added here', x.by ? 'marked by ' + x.by + (x.marked ? ' on ' + new Date(x.marked * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '') : '', x.state === 'rejected' ? 'not a Peak lead' : x.state === 'kept' || x.state === 'card' ? 'also a Peak card' : ''].filter(Boolean).join(' · ')));
+    if (x.withdrawn) d.appendChild(el('div', 'withdrawn', (x.withdrawn.by || 'Someone') + ' unticked “Website needs work” on the Peak desk on ' + new Date(x.withdrawn.at * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + '. It stays here because you have worked it.'));
+    d.appendChild(quickBar(x));
+    var s1 = el('div', 'sec'); s1.appendChild(el('h3', null, 'Status')); var seg = el('div', 'seg');
+    Object.keys(D.wlStatuses).forEach(function (k) { var b = el('button', null, D.wlStatuses[k]); b.type = 'button'; b.setAttribute('data-wls', k); b.setAttribute('aria-pressed', String(x.status === k)); b.addEventListener('click', function () { if (x.status === k) return; var prev = x.status; save('wlstatus', { nk: x.nk, status: k }, 'Marked ' + D.wlStatuses[k], function () { save('wlstatus', { nk: x.nk, status: prev }, 'Put back'); }); }); seg.appendChild(b); });
+    s1.appendChild(seg); d.appendChild(s1);
+    var s2 = el('div', 'sec'); s2.appendChild(el('h3', null, 'What Claire noted'));
+    var nb = el('div', 'wlnote', x.note || 'No note.'); nb.appendChild(el('small', null, x.state === 'rejected' ? 'Rejected as a Peak lead, kept for the website work' : x.state === 'kept' ? 'Kept as a Peak lead too' : x.state === 'card' ? 'Ticked on its Peak card' : 'Added on this desk')); s2.appendChild(nb); d.appendChild(s2);
+    var s3 = el('div', 'sec'); s3.appendChild(el('h3', null, 'How to reach them')); var ct = el('div', 'ct');
+    if (x.person) ct.appendChild(el('b', null, 'Ask for ' + x.person));
+    if (x.phone) { var pa = el('a', null, x.phone); pa.href = 'tel:' + x.phone.replace(/[^\d+]/g, ''); ct.appendChild(pa); }
+    if (x.email) { var ea = el('a', null, x.email); ea.href = 'mailto:' + x.email; ct.appendChild(ea); }
+    if (x.site) { var sa = el('a', null, x.site.replace(/^https?:\/\//, '').replace(/\/$/, '')); sa.href = /^https?:/.test(x.site) ? x.site : 'https://' + x.site; sa.target = '_blank'; sa.rel = 'noopener'; ct.appendChild(sa); } else ct.appendChild(el('small', null, 'No website found: that may be the pitch.'));
+    if (x.addr) ct.appendChild(el('span', null, x.addr));
+    (x.people || []).forEach(function (p) { ct.appendChild(el('small', null, [p.name, p.role, p.phone, p.email].filter(Boolean).join(' · '))); });
+    if ((x.socials || []).length) { var so = el('div', 'socials'); x.socials.forEach(function (u) { var a = el('a', 'soc', (/facebook/i.test(u) ? 'Facebook' : /instagram/i.test(u) ? 'Instagram' : /linkedin/i.test(u) ? 'LinkedIn' : /yelp/i.test(u) ? 'Yelp' : 'Page') + ' ›'); a.href = u; a.target = '_blank'; a.rel = 'noopener'; so.appendChild(a); }); ct.appendChild(so); }
+    if (!x.phone && !x.email && !(x.people || []).length) ct.appendChild(el('small', null, 'No phone or email yet. Add one below when you find it.'));
+    s3.appendChild(ct);
+    var eb = el('button', 'lnk', 'Edit the contact details'); eb.type = 'button'; eb.style.cssText = 'display:block;margin-top:6px'; s3.appendChild(eb);
+    var ef = el('div', 'form'); ef.hidden = true; ef.style.marginTop = '6px'; s3.appendChild(ef);
+    var mkIn = function (lab, v, type) { var w = el('label', null, lab), i = el('input'); i.value = v || ''; if (type) i.type = type; w.appendChild(i); ef.appendChild(w); return i; };
+    var iP = mkIn('Who to ask for', x.person), iT = mkIn('Phone', x.phone, 'tel'), iE = mkIn('Email', x.email, 'email'), iW = mkIn('Website', x.site);
+    var es = el('button', 'btn small', 'Save the details'); es.type = 'button'; ef.appendChild(es); eb.addEventListener('click', function () { ef.hidden = !ef.hidden; });
+    es.addEventListener('click', function () { save('wledit', { nk: x.nk, person: iP.value, phone: iT.value, email: iE.value, site: iW.value }, 'Details saved'); });
+    d.appendChild(s3);
+    if ((x.seen || []).length) { var s4 = el('div', 'sec'); s4.appendChild(el('h3', null, 'Where Claire saw them')); x.seen.forEach(function (y) { var r = el('div', 'note', seenName(y.type) + (y.date ? ', ' + fmtDay(y.date) : '')); if (y.link) { var a = el('a', null, ' open ›'); a.href = y.link; a.target = '_blank'; a.rel = 'noopener'; r.appendChild(a); } s4.appendChild(r); }); d.appendChild(s4); }
+    /* a call or message, with the follow-up */
+    var s5 = el('div', 'sec'); s5.appendChild(el('h3', null, 'Log a call or message')); var way = 'call', out = '';
+    var ws = el('div', 'seg'), os = el('div', 'seg'); os.style.marginTop = '6px';
+    var nt = el('input'); nt.placeholder = 'Note (optional)'; nt.setAttribute('aria-label', 'Note'); nt.style.cssText = 'width:100%;margin-top:6px;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg)';
+    var fw = el('label', 'fuline'); fw.appendChild(document.createTextNode('Follow up on')); var fu = el('input'); fu.type = 'date'; fu.setAttribute('data-f', 'fu'); fw.appendChild(fu);
+    var gb = el('button', 'btn small', 'Log it'); gb.type = 'button'; gb.setAttribute('data-act', 'wltouch'); gb.style.marginTop = '6px';
+    var paint = function () { [].forEach.call(ws.children, function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-way') === way)); });
+      os.textContent = ''; (D.touchOk[way] || []).forEach(function (k) { var b = el('button', null, D.touchOuts[k]); b.type = 'button'; b.setAttribute('data-out', k); b.setAttribute('aria-pressed', String(out === k)); b.addEventListener('click', function () { out = k; fu.value = k === 'noanswer' || k === 'voicemail' || k === 'sent' ? addBiz(2) : ''; paint(); }); os.appendChild(b); }); };
+    Object.keys(D.touchWays).forEach(function (k) { var b = el('button', null, D.touchWays[k]); b.type = 'button'; b.setAttribute('data-way', k); b.addEventListener('click', function () { way = k; out = ''; paint(); }); ws.appendChild(b); });
+    gb.addEventListener('click', function () { if (!out) { toast('Pick how it went.'); return; } gb.disabled = true; save('wltouch', { nk: x.nk, way: way, out: out, note: nt.value, fu: fu.value }, 'Logged: ' + D.touchWays[way] + ', ' + D.touchOuts[out]).then(function (j) { if (!j || !j.ok) gb.disabled = false; }); });
+    paint(); s5.appendChild(ws); s5.appendChild(os); s5.appendChild(nt); s5.appendChild(fw); s5.appendChild(gb);
+    (x.touches || []).slice().reverse().slice(0, 6).forEach(function (t) { s5.appendChild(el('div', 'note', D.touchWays[t.way] + ': ' + D.touchOuts[t.out] + (t.note ? ' · ' + t.note : ''))).appendChild(el('small', null, t.by + ', ' + agoT(t.at))); });
+    d.appendChild(s5);
+    var s6 = el('div', 'sec'); s6.appendChild(el('h3', null, 'Next step')); var nf = el('div', 'form'), two = el('div', 'two');
+    var nD = el('input'); nD.type = 'date'; nD.value = x.next ? x.next.date : ''; nD.setAttribute('aria-label', 'Next step date'); var nW = el('input'); nW.placeholder = 'e.g. send the mock-up'; nW.value = x.next ? x.next.what : ''; nW.setAttribute('aria-label', 'Next step');
+    two.appendChild(nD); two.appendChild(nW); nf.appendChild(two); var nS = el('button', 'btn small', 'Save next step'); nS.type = 'button'; nS.addEventListener('click', function () { save('wlnext', { nk: x.nk, date: nD.value, what: nW.value }, 'Next step saved'); }); nf.appendChild(nS); s6.appendChild(nf); d.appendChild(s6);
+    var s7 = el('div', 'sec'); s7.appendChild(el('h3', null, 'Notes')); var ta = el('textarea'); ta.rows = 2; ta.placeholder = 'What happened, what they need'; ta.setAttribute('aria-label', 'Note'); ta.style.cssText = 'width:100%;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--bg)';
+    var sb = el('button', 'btn small', 'Save note'); sb.type = 'button'; sb.style.marginTop = '6px'; sb.addEventListener('click', function () { if (ta.value.trim()) save('wlnote', { nk: x.nk, note: ta.value }, 'Note saved'); }); s7.appendChild(ta); s7.appendChild(sb);
+    (x.notes || []).slice().reverse().forEach(function (n) { var r = el('div', 'note', n.note), sm = el('small', null, n.by + ', ' + ago(n.at) + ' · '), rm = el('button', 'lnk', 'Remove'); rm.type = 'button'; rm.style.fontSize = '12px'; rm.addEventListener('click', function () { if (confirm('Remove this note?')) save('wlnotedel', { nk: x.nk, k: n.k }, 'Note removed'); }); sm.appendChild(rm); r.appendChild(sm); s7.appendChild(r); });
+    d.appendChild(s7);
+    var s8 = el('div', 'sec'); var hb = el('button', 'btn ghost small', x.hidden ? 'Put it back on Website leads' : 'Take it off Website leads'); hb.type = 'button'; hb.setAttribute('data-act', 'wlhide');
+    hb.addEventListener('click', function () { var on = !x.hidden; save('wlhide', { nk: x.nk, on: on }, on ? x.name + ' taken off' : 'Put back', function () { save('wlhide', { nk: x.nk, on: !on }, 'Put back'); }); }); s8.appendChild(hb); d.appendChild(s8);
+    var s9 = el('div', 'sec actsec'); s9.appendChild(el('h3', null, 'Activity')); (x.log || []).forEach(function (n) { var r = el('div', 'note', n.what); r.appendChild(el('small', null, (n.by || '') + ', ' + agoT(n.at))); s9.appendChild(r); }); if (!(x.log || []).length) s9.appendChild(el('div', 'soft', 'Nothing yet.')); d.appendChild(s9);
+    return d;
+  }
+  function wlAddForm() {
+    var old = main.querySelector('.addcard'); if (old) { old.remove(); return; }
+    var c = el('div', 'card addcard'); c.appendChild(el('h3', null, 'Add a website lead')); var f = el('div', 'form');
+    var mk = function (ph, type) { var i = el('input'); i.placeholder = ph; i.setAttribute('aria-label', ph); if (type) i.type = type; f.appendChild(i); return i; };
+    var n = mk('Company name'), si = mk('Website (if any)'), ph = mk('Phone', 'tel'), em = mk('Email', 'email'), tw = mk('Town'), nt = mk('What needs work on their site');
+    var b = el('button', 'btn small', 'Add'); b.type = 'button'; f.appendChild(b); c.appendChild(f);
+    b.addEventListener('click', function () { save('wladd', { name: n.value, site: si.value, phone: ph.value, email: em.value, town: tw.value, note: nt.value }, 'Added').then(function (j) { if (j && j.ok) { S.wsel = j.nk; S.wst = 'open'; draw(); } }); });
+    var hd = main.querySelector('.shead'); main.insertBefore(c, hd ? hd.nextSibling : main.firstChild); n.focus();
   }
 
   /* Plain or With map (2026-10-30, Matthew: plain text "reads as a phishing scam ... I am fine with trying out a halfway") */
@@ -693,7 +1151,7 @@ a.tv-home[hidden]{display:none!important}
     });
   }
 
-  var h0 = (location.hash || '').replace('#', ''); if (['list', 'due', 'email', 'settings'].indexOf(h0) >= 0) S.tab = h0;
+  var h0 = (location.hash || '').replace('#', ''); if (['home', 'leads', 'list', 'web', 'due', 'email', 'settings'].indexOf(h0) >= 0) S.tab = h0 === 'due' ? 'home' : h0;
   load();
 })();
 </script>

@@ -15,6 +15,21 @@ add a company by hand, knock a company off (No / Not now, one tap to undo), and 
   git or a public folder), events.log (everything done on the desk, append-only, replayed over the seed), queue.json, accounts,
   sessions. A new seed never drops desk history: ids are the state register's record numbers.
 
+## Layout and Website leads (12 Dec 2026)
+
+Remade to work like the Peak Sponsor Desk (Matthew: "look and feel like we did for the peak desk"): **Home** (the next company to
+reach, the numbers, follow-ups due, coming up, in play, and **To contact** as a sortable table with All / Hot / Warm; Hot = a click on a
+desk email or an A fit, Warm = a B fit), **Leads** (a tile per stage), **Companies** (the old list), **Website leads**, Email,
+Settings. Company cards have Call / Email / Website up top, a follow-up date in the same tap as a logged call (admins), and Activity.
+The outreach account (Claire) sees Home and Companies only; her server access is unchanged. No Inbox: replies go to Gmail.
+
+**Website leads** (admins only) are Matthew's own website-service leads: companies Claire marks "Website needs work" on the Peak desk.
+The Peak desk (`desk-websites.php`, same server) appends a line to `traverse-prospects-data/handoff/peak-website-leads.jsonl` on each
+tick (put: name, site, her note, who, when, where seen, the card's phone / email / address / socials / up to 3 people) and each untick
+(drop). This desk reads that file; its own work on them is `wl*` rows in events.log (stage, notes, calls with a follow-up, next step,
+edits, take off). Unticked before anyone worked it: gone; after: kept, marked. They are kept apart from the prospects, so the queue
+and the templates can never reach them. Nothing here sends an email.
+
 ## Email to many
 
 One message per company, written from the trade's template (Settings; merge fields {company}, {city}, {first}, {trade}), each to one

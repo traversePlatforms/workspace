@@ -118,6 +118,7 @@ try {
     const OD = await call('data');
     t(OD.ok && OD.leads.length === seed.leads.length + 1 && !Object.keys(OD.templates).length && !Object.keys(OD.settings).length && OD.queue.waiting === 0 && !OD.clickStats.length && OD.touchWays.facebook,
       'outreach: it sees every company, and none of the templates, settings, queue or click numbers');
+    t(!('webLeads' in OD) && !('wlStatuses' in OD), 'outreach: no Website leads in its data (Matthew\u2019s own website work)');
     const OL = OD.leads.find((l) => l.id === L0.id), OL2 = OD.leads.find((l) => l.id !== L0.id && l.id !== add.id && l.status === 'new' && l.phone);
     let r = await call('touch', { id: OL2.id, way: 'call', out: 'voicemail', note: 'Left the approved voicemail' });
     t(r.ok, 'outreach: logs a call (left voicemail)');
@@ -142,10 +143,11 @@ try {
     const NO = [['status', { id: OL2.id, status: 'talking' }], ['status', { id: OL.id, status: 'new' }], ['status', { id: OL2.id, status: 'customer' }], ['reach', { id: OL2.id, way: 'called', on: true }], ['ndbad', { id: OL2.id, on: true }],
       ['notedel', { id: OL2.id, nk: 'x' }], ['next', { id: OL2.id, date: '2030-01-01', what: 'x' }], ['edit', { id: OL2.id, phone: '7205550199' }], ['lead', { name: 'Outreach Added Co', trade: 'roofing', city: 'Denver' }],
       ['template', { trade: 'roofing', subject: 'x', body: 'x' }], ['settings', { address: 'x' }], ['settings', { cap: 360 }], ['preview', { ids: [OL2.id] }], ['queue', { ids: [OL2.id] }], ['sendtest', { to: 'x@example.com', trade: 'roofing' }],
-      ['queueclear', {}], ['sendafter', {}], ['reseed', {}], ['nothing', {}]];
+      ['queueclear', {}], ['sendafter', {}], ['reseed', {}], ['nothing', {}],
+      ['wlstatus', { nk: 'x', status: 'talking' }], ['wlnote', { nk: 'x', note: 'x' }], ['wladd', { name: 'Outreach Site Co' }], ['wltouch', { nk: 'x', way: 'call', out: 'talked' }], ['wlhide', { nk: 'x', on: true }]];
     let n = 0; const bad = [];
     for (const [a, b] of NO) { const z = await call(a, b); if (z._status === 403) n++; else bad.push(a + ':' + z._status); }
-    t(n === NO.length, `outreach: the server refuses the rest (403 on ${n} of ${NO.length}: other stages, ticks, Nextdoor removal, removing notes, next steps, editing, adding, templates, settings, preview, queue, test send, clearing the queue)` + (bad.length ? ' ' + bad.join(' ') : ''));
+    t(n === NO.length, `outreach: the server refuses the rest (403 on ${n} of ${NO.length}: other stages, ticks, Nextdoor removal, removing notes, next steps, editing, adding, templates, settings, preview, queue, test send, clearing the queue, Website leads)` + (bad.length ? ' ' + bad.join(' ') : ''));
     const rows = readFileSync(join(DATA, 'events.log'), 'utf8').trim().split('\n').map((x) => JSON.parse(x)).filter((x) => x.by === 'Test Outreach');
     t(rows.every((x) => ['touch', 'note', 'warm', 'status', 'unsub'].includes(x.t)) && rows.filter((x) => x.t === 'status').every((x) => x.status === 'no'), 'outreach: and nothing else was written');
     t(!existsSync(join(DATA, 'queue.json')) || JSON.parse(readFileSync(join(DATA, 'queue.json'), 'utf8')).length === 0, 'outreach: the queue is untouched');
@@ -153,6 +155,44 @@ try {
     /* Matthew puts the Not interested one back (the test below uses it) */
     await call('status', { id: L0.id, status: 'new' }); D = await call('data');
     globalThis.__OCODE = OCODE; globalThis.__OL2 = OL2.name;
+  }
+  /* ---- Website leads (12 Dec): Claire's "Website needs work" ticks on the Peak desk land here as a hand-off file; Matthew's admin account works them ---- */
+  {
+    const wf2 = (L, k) => (L || []).find((x) => x.nk === k);
+    const HD = join(DATA, 'handoff'); mkdirSync(HD, { recursive: true });
+    const now = Math.floor(Date.now() / 1000);
+    const put = (name, x = {}) => JSON.stringify({ v: 1, from: 'peak', do: 'put', at: now, nk: name, name, site: 'https://example.com/' + name.length, note: 'Site is broken on phones', by: 'Ad Research', marked: now, state: 'kept', card: 'c:' + name.length, seen: [{ type: 'facebook', date: '2026-12-10', link: 'https://facebook.com/x' }], phone: '7205550100', email: 'owner@example.com', town: 'Pueblo', ...x });
+    const drop = (name) => JSON.stringify({ v: 1, from: 'peak', do: 'drop', at: now, nk: name, name, by: 'Ad Research' });
+    writeFileSync(join(HD, 'peak-website-leads.jsonl'), [put('Websitefix Plumbing Co'), put('Rejected Jewelry', { state: 'rejected', card: '', phone: '' }), put('Dropped Early LLC'), drop('Dropped Early LLC'), put('Worked Then Dropped Inc'),
+      JSON.stringify({ from: 'elsewhere', do: 'put', nk: 'Not From Peak', name: 'Not From Peak' }), 'not json'].join('\n') + '\n');
+    let W = (await call('data')).webLeads || [];
+    const wf = (n) => W.find((x) => x.name === n);
+    t(W.length === 3 && wf('Websitefix Plumbing Co') && wf('Rejected Jewelry') && wf('Worked Then Dropped Inc') && !wf('Dropped Early LLC') && !wf('Not From Peak'),
+      'Website leads: the hand-off lines show (3), an untick before anyone worked it removes it, other lines are ignored: ' + W.map((x) => x.name).join(', '));
+    const A = wf('Websitefix Plumbing Co');
+    t(A.status === 'new' && A.note === 'Site is broken on phones' && A.by === 'Ad Research' && A.phone === '7205550100' && A.seen.length === 1 && A.state === 'kept' && A.log.some((l) => /Website needs work/.test(l.what)), 'Website leads: Claire’s note, the contact facts, where she saw it, and the start of its activity');
+    t((await call('data')).wlStatuses?.talking === 'Talking', 'Website leads: the stages come with the data');
+    const WK = wf('Worked Then Dropped Inc').nk;
+    t((await call('wlnote', { nk: WK, note: 'Called, wants a quote' })).ok, 'Website leads: a note saved');
+    writeFileSync(join(HD, 'peak-website-leads.jsonl'), readFileSync(join(HD, 'peak-website-leads.jsonl'), 'utf8') + drop('Worked Then Dropped Inc') + '\n');
+    W = (await call('data')).webLeads; const B = wf('Worked Then Dropped Inc');
+    t(B && B.withdrawn && B.withdrawn.by === 'Ad Research' && B.notes.length === 1 && B.log.some((l) => /Unticked on the Peak desk/.test(l.what)), 'Website leads: unticked on Peak after it was worked: kept, marked as taken back');
+    const AK = A.nk; let r;
+    t((await call('wlstatus', { nk: AK, status: 'talking' })).ok && (await call('wlstatus', { nk: AK, status: 'bogus' }))._status === 400 && (await call('wlstatus', { nk: 'nobody here', status: 'talking' }))._status === 404, 'Website leads: a stage is set; a wrong stage or an unknown company is refused');
+    r = await call('wltouch', { nk: AK, way: 'call', out: 'voicemail', note: 'Left a message', fu: '2030-01-02' });
+    W = (await call('data')).webLeads; let X = wf('Websitefix Plumbing Co');
+    t(r.ok && X.touches.length === 1 && X.next && X.next.date === '2030-01-02' && /Follow up \(left voicemail\)/.test(X.next.what) && X.status === 'talking', 'Website leads: a call logged with a follow-up date sets the next step');
+    t((await call('wledit', { nk: AK, phone: '7205550111', email: 'new@example.com' })).ok && wf2((await call('data')).webLeads, AK).phone.replace(/\D/g, '').endsWith('7205550111'), 'Website leads: the contact details edit');
+    t((await call('wlhide', { nk: AK, on: true })).ok && wf2((await call('data')).webLeads, AK).hidden === true && (await call('wlhide', { nk: AK, on: false })).ok, 'Website leads: taken off and put back');
+    r = await call('wladd', { name: 'Desk Added Signs', site: 'deskaddedsigns.com', town: 'Denver', note: 'Saw the truck' });
+    t(r.ok && wf2((await call('data')).webLeads, r.nk)?.from === 'desk' && (await call('wladd', { name: 'Desk Added Signs' }))._status === 400, 'Website leads: one added on this desk; the same name twice is refused');
+    const S0 = (await call('data')).leads.length;
+    t(S0 === seed.leads.length + 1 && !(await call('data')).leads.some((l) => /Websitefix|Desk Added Signs/.test(l.name)), 'Website leads stay apart from the prospects (nothing the queue or the templates can reach)');
+    t(!existsSync(join(DATA, 'queue.json')) || JSON.parse(readFileSync(join(DATA, 'queue.json'), 'utf8')).length === 0, 'Website leads: nothing queued');
+    /* the prospect card's follow-up date (12 Dec, Peak-style): a call logged with a date sets the next step */
+    const FL = (await call('data')).leads.find((l) => l.id !== L0.id && l.id !== add.id && l.status === 'new' && l.phone && !l.next);
+    t((await call('touch', { id: FL.id, way: 'call', out: 'noanswer', fu: '2030-02-03' })).ok && (await call('data')).leads.find((l) => l.id === FL.id).next?.date === '2030-02-03', 'prospects: a call logged with a follow-up date sets the next step');
+    globalThis.__FL = FL.id;
   }
   /* the page, before an address is set */
   const CH = process.env.CHROME || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : 'google-chrome'), CP = 9481;   /* 29 Nov: the cloud computer is Linux */ prof = mkdtempSync(join(tmpdir(), 'pd-'));
@@ -171,6 +211,19 @@ try {
   await until(`!!document.querySelector('.signin input')`);
   t(true, 'the sign-in screen shows');
   await js(`(function(){var i=document.querySelector('.signin input');i.value='${code}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));})()`);
+  await until(`!!document.querySelector('[data-blk="fresh"]')`, 20000);
+  /* 12 Dec: the Peak-desk layout. Home first (the next company, the numbers, To contact as a table), then Leads by stage, Companies, Website leads */
+  t(await js(`[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()==='home,leads,list,web,email,settings'`), 'tabs: Home, Leads, Companies, Website leads, Email, Settings');
+  t(await js(`document.querySelectorAll('.kpi').length>=3 && document.querySelectorAll('[data-blk="fresh"] table.tct tbody tr').length>0 && document.querySelectorAll('[data-blk="fresh"] [data-heat]').length===3`), 'Home: the numbers, and To contact as a table with All / Hot / Warm');
+  await shot('pd-0-home.png');
+  await js(`document.querySelector('[data-tab="leads"]').click()`); await until(`document.querySelector('main').dataset.section==='leads' && !!document.querySelector('[data-st]')`);
+  t(await js(`document.querySelectorAll('.stile[data-st]').length>=5`), 'Leads: a tile per stage');
+  await js(`document.querySelector('[data-tab="web"]').click()`); await until(`document.querySelector('main').dataset.section==='web' && !!document.querySelector('.wlt tr[data-nk]')`);
+  t(await js(`document.querySelectorAll('.wlt tr[data-nk]').length===4 && /unticked on Peak/i.test(document.querySelector('main').innerText)`), 'Website leads: the four open ones listed (the one unticked before anyone worked it is gone)');
+  await js(`document.querySelector('.wlt tr[data-nk]').click()`); await until(`!!document.querySelector('.wlcard [data-wls]')`);
+  t(await js(`!!document.querySelector('.wlcard .wlnote') && !!document.querySelector('.wlcard [data-act="wltouch"]') && /Activity/i.test(document.querySelector('.wlcard').textContent)`), 'Website leads: the card has Claire\u2019s note, Log a call, Activity');
+  await shot('pd-9-website-leads.png');
+  await js(`document.querySelector('[data-tab="list"]').click()`);
   await until(`!!document.querySelector('.row')`, 20000);
   const firstTxt = await js(`document.querySelector('.row').innerText`);
   const listN = await js(`document.querySelectorAll('.row').length`);
@@ -263,7 +316,7 @@ try {
   await shot('pd-3-email.png');
   /* phone width: no sideways scroll on any section */
   await send('Emulation.setDeviceMetricsOverride', { width: 400, height: 860, deviceScaleFactor: 2, mobile: true });
-  for (const tab of ['list', 'due', 'email', 'settings']) {
+  for (const tab of ['home', 'leads', 'web', 'list', 'email', 'settings']) {
     await js(`document.querySelector('[data-tab="${tab}"]').click()`); await sleep(500);
     const sw = await js(`document.documentElement.scrollWidth`), wide = await js(`[...document.querySelectorAll('main *')].filter(e=>e.getBoundingClientRect().right>401&&!e.closest('.chips')).slice(0,2).map(e=>e.className||e.tagName).join(', ')`);
     t(sw <= 400, `phone 400 px, ${tab}: no sideways scroll (${sw}${wide ? '; wide: ' + wide : ''})`);
@@ -480,8 +533,10 @@ try {
   /* the outreach account in the browser (2026-11-21) */
   await js(`document.getElementById('signout').click()`); await until(`!!document.querySelector('.signin input')`);
   await js(`(function(){var i=document.querySelector('.signin input');i.value='${globalThis.__OCODE}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));})()`);
-  await until(`!!document.querySelector('.row')`, 20000);
-  t(await js(`[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()==='list' && ![...document.querySelectorAll('.shead button')].some(b=>/Email these|Add a company/.test(b.textContent))`), 'outreach in the browser: Prospects only, no Email these or Add a company');
+  await until(`!!document.querySelector('[data-blk="fresh"]')`, 20000);
+  t(await js(`!document.querySelector('[data-tab="web"]') && !document.querySelector('.kpi[data-k="web"]')`), 'outreach in the browser: no Website leads');
+  await js(`document.querySelector('[data-tab="list"]').click()`); await until(`!!document.querySelector('.row')`, 20000);
+  t(await js(`[...document.querySelectorAll('#tabs [data-tab]')].map(b=>b.dataset.tab).join()==='home,list' && ![...document.querySelectorAll('.shead button')].some(b=>/Email these|Add a company/.test(b.textContent))`), 'outreach in the browser: Home and Companies only, no Email these or Add a company');
   await js(`(function(){var q=document.querySelector('.search');q.value=${JSON.stringify(globalThis.__OL2)};q.dispatchEvent(new Event('input'));})()`); await sleep(300);
   await js(`document.querySelector('.row').click()`); await until(`!!document.querySelector('.detail .touchsec')`);
   const oc = await js(`(function(){var d=document.querySelector('.detail');return {st:!!d.querySelector('[data-st]'),edit:/Edit the contact details/.test(d.textContent),mail:/Write the email/.test(d.textContent),warm:!!d.querySelector('[data-act="warm"]'),no:!!d.querySelector('[data-act="no"]'),fb:!!d.querySelector('[data-way="facebook"]'),rm:[...d.querySelectorAll('button')].some(b=>b.textContent==='Remove'),nd:/take it off the Nextdoor list/.test(d.textContent)}})()`);
