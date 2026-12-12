@@ -321,6 +321,11 @@ if (PHP_SAPI === 'cli') {
         });
         $json($r); exit(empty($r['ok']) ? 1 : 0);
     }
+    if ($cmd === 'ctcustomtext' && $name !== '') {   /* 12 Dec 2026: new words on an open custom link, same link (desk-contracts.php ctCustomText) */
+        $p = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($p)) { fwrite(STDERR, "No {text, line} on stdin.\n"); exit(1); }
+        $gi = array_search('--go', $argv, true); $go = $gi !== false ? trim((string) ($argv[$gi + 1] ?? '')) : '';
+        $r = ctCustomText($name, $p, 'Matthew Sharpe', $go); $json($r); exit(empty($r['ok']) ? 1 : 0);
+    }
     if ($cmd === 'dealcustom' && $name !== '') {
         $p = json_decode((string) stream_get_contents(STDIN), true); if (!is_array($p)) { fwrite(STDERR, "No agreement on stdin.\n"); exit(1); }
         $gi = array_search('--go', $argv, true); $go = $gi !== false ? trim((string) ($argv[$gi + 1] ?? '')) : '';

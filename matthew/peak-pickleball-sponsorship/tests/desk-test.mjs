@@ -3515,6 +3515,21 @@ try {
       ok(words(dec(docZ)) === words(ZJ.text), 'the signing page shows every word of v8, in order, nothing added');
       const outsideDoc = hz.replace(/<div class="doc fmt" data-doc="1">[\s\S]*?<\/div>/, '');
       ok(!/name="terms"/.test(hz) && !/name="logo"/.test(hz) && !/sponsor/i.test(outsideDoc) && /\$2,400<\/b><span>one-time Launch Period fee \(Section 5\), paid to Peak Pickleball/.test(hz) && /Operational Start Date: ______________________, 20___/.test(docZ), 'no Terms tick, no logo, no sponsorship words outside the agreement; the one-time fee up top; the start date line left blank');
+      /* 12 Dec 2026: new words on the SAME open link (Matthew: "we should be able to adjust the current contract in the link theyve been sent") */
+      {
+        const NT = ZJ.text + '\n\n6B. Sponsor Referral Credit. Test words.', g1 = GM.sent.length;
+        let q = await php(['ctcustomtext', zcid], { text: NT, line: 'Section 6B added' }); ok(q.code === 1 && /Matthew's words/.test(q.out), 'ctcustomtext without his words: refused');
+        q = await php(['ctcustomtext', zcid, '--go', 'Matthew 12 Dec: adjust the current contract in the link'], { text: NT, line: 'Section 6B added' });
+        const C2 = JSON.parse(readFileSync(join(DLD, 'contracts.json'), 'utf8')).c[zcid];
+        ok(q.code === 0 && C2.state === 'sent' && C2.text === NT && C2.vhist.length === 1 && C2.vhist[0].text === ZJ.text && C2.updated.line === 'Section 6B added' && /adjust the current/.test(C2.updated.go) && dealsRaw()[zd].custom.text === NT && GM.sent.length === g1, 'ctcustomtext with his words: same link, new words, old words kept, proposal matches, no email');
+        const h2 = await (await fetch(zlink)).text();
+        ok(/6B\. Sponsor Referral Credit/.test(h2) && /Updated [A-Z][a-z]+ \d{1,2}, \d{4}/.test(h2) && /name="cth"/.test(h2), 'the same link shows the new words and says Updated');
+        const stale = (hz.match(/name="cth" value="([0-9a-f]{16})"/) || [])[1] || 'x';
+        const yS = await post(zlink, { ...FZ, typed: 'Akira Test', agree: '1', sig: SIGC, ft: ft(hz), cth: stale }); const C3 = JSON.parse(readFileSync(join(DLD, 'contracts.json'), 'utf8')).c[zcid];
+        ok(/updated while you had it open/.test(yS.t) && C3.state === 'sent', 'a page opened before the change cannot sign the new words');
+        q = await php(['ctcustomtext', zcid, '--go', 'Matthew 12 Dec: test, back to v8'], { text: ZJ.text, line: 'back to v8 (test)' });
+        hz = await (await fetch(zlink)).text(); ok(q.code === 0 && JSON.parse(readFileSync(join(DLD, 'contracts.json'), 'utf8')).c[zcid].text === ZJ.text, 'and back to the v8 words for the rest of this test');
+      }
       /* signs: no Terms tick needed; goes to ITS countersigner, whatever sigMode says */
       const nf0 = lines('notify-out.jsonl').length; g0 = GM.sent.length;
       let y = await post(zlink, { ...FZ, typed: 'Akira Test', agree: '1', sig: SIGC, ft: ft(hz) }); CZ = JSON.parse(readFileSync(join(DLD, 'contracts.json'), 'utf8')).c[zcid];

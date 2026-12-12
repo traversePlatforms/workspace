@@ -224,7 +224,7 @@ Each $1,000 gets its own invoice on its due day (made by the daily ACH run, not 
 - Date rule checked in code and tests: 15 Jan 2027 → 7 May 2027 … 7 Jan 2028; 1 Jan 2027 → 7 Apr … 7 Dec 2027; 31 Oct 2026 → 7 Feb … 7 Oct 2027.
 - Not changed: the agreement text, the contract already sent (ca22ba0c5ba), the ACH switch, sigMode, online signing.
 
-## 12 December 2026: Akash's revisions (Brandon answered 12 Dec; HELD for Matthew's answers on 6B)
+## 12 December 2026: Akash's revisions (wording FINAL per Matthew 12 Dec; goes onto the SAME open link on his go)
 
 Akash, Sat 12 Dec 8:18 am (desk Inbox): (1) 5% of Net profit, not sales; Net profit = total sales - cost of goods sold - all vending operating costs - monthly placement fee. (2) A discount on the monthly placement fee if Zenith finds Peak a sponsor (no amount). "After these changes are made, we are ready to sign."
 
@@ -246,3 +246,31 @@ Open for Matthew (each bracket above):
 Also still open: Section 6 says $1,000 "prorated for any partial month": keep prorating, or flat $1,000 (asked earlier).
 
 Before sending: Matthew's OK on the final wording; the open link (contract ca22ba0c5ba) moves to the new text at the same address with his words; the email back to Akash goes on his go.
+
+
+### Final (Matthew 12 Dec, after Brandon)
+
+Matthew: "Start it when our contract with zenith starts. Its last the duration of our agreement with zenith. and dont put anyhting about stacking in there ... And leave off what counts as referral that can be decided between tehm." Then: "do not make a new contract to and email it to them we should be able to adjust the current contract in the link theyve been sent". Proration: not answered, so Section 6 stays as sent.
+
+> **6A. Profit Share.** In addition to the fees in Sections 5 and 6, starting in Month 4, Vendor shall pay Location a profit share of five percent (5%) of any Net Profit over Four Thousand Dollars ($4,000.00) per month from the Machines at the Premises (the "Profit Share"). "Net Profit" means total sales from the Machines at the Premises, less cost of goods sold, all vending operating costs, and the Monthly Placement Fee. [the rest of 6A unchanged]
+
+> **6B. Sponsor Referral Credit.** For each sponsor Vendor refers to Location that signs a two (2) year sponsorship agreement with Location, the Monthly Placement Fee shall be reduced by One Hundred Dollars ($100.00) per month, starting on the Operational Start Date and continuing for the Term.
+
+Word check against the live text: only these words change (diff run 12 Dec: 6A gains "Net" and the Net Profit sentence; 6B is new; 2,010 -> 2,082 words).
+
+**How it goes on the same link:** new desk command `php desk.php ctcustomtext c25... ` (desk-contracts.php ctCustomText, 12 Dec): only Matthew, only an open link with an agreement of its own; the link keeps its address, the old words and their views stay in its history, the page shows "Updated <date>: <line>", the proposal's agreement takes the same words, nothing is emailed. Signing now also checks the words on the page are the current words (a page opened before the change must reload).
+
+**Reply to Akash** (in his desk Inbox thread, from partnerships@ as Matthew, only on Matthew's go):
+
+Subject: Re: Your Machine Placement Agreement with Peak Pickleball to sign
+
+Hi Akash,
+
+Both changes are now in the agreement, at the same link we sent you:
+
+- Section 6A: the profit share is 5% of Net Profit over $4,000 a month. Net Profit is total sales less cost of goods sold, all vending operating costs, and the monthly placement fee.
+- Section 6B (new): for each sponsor you refer to Peak that signs a two-year sponsorship agreement, the monthly placement fee goes down $100 a month, starting on the Operational Start Date and for the term of the agreement.
+
+The page shows "Updated" at the top. Please read it through again before you sign.
+
+Thanks,

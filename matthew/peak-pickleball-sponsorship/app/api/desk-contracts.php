@@ -135,6 +135,32 @@ function ctCustomSet(string $did, array $in, string $me, string $go): array {
         return ['ok' => true, 'did' => $did, 'th' => substr(hash('sha256', $text), 0, 16), 'chars' => mb_strlen($text), 'voided' => $n];
     });
 }
+/** New words on an OPEN link with an agreement of its own, the SAME link (12 Dec 2026, Matthew: "do not make a new contract ... we should be able
+    to adjust the current contract in the link theyve been sent"). php desk.php ctcustomtext <cid> --go "<Matthew's words>" < {text, line}.
+    Only while the link is sent and not signed. The words it showed before, their views and when they were replaced stay on the contract (vhist),
+    the page says "Updated <date>: <line>", the proposal's own agreement takes the same words (a later send or PDF matches). Nothing is emailed. */
+function ctCustomText(string $cid, array $in, string $me, string $go): array {
+    $text = trim(str_replace(["\r\n", "\r"], "\n", (string) ($in['text'] ?? ''))); if ($text === '' || mb_strlen($text) > 80000) return ['error' => 'the text is empty or over 80,000 characters'];
+    if (preg_match('/\[[^\]\n]{3,}\]/', $text, $m)) return ['error' => 'the text still has ' . $m[0] . ' in it'];
+    $line = clean($in['line'] ?? '', 200); if ($line === '') return ['error' => 'line is needed: what changed, one line, shown on the page'];
+    if (mb_strlen($go) < 3) return ['error' => 'needs Matthew\'s words: --go "<what he said>"'];
+    return dlLock(function () use ($cid, $text, $line, $me, $go) {
+        $A = ctAll(); $c = $A['c'][$cid] ?? null; if (!$c) return ['error' => 'No such contract.'];
+        if (!ctCu($c)) return ['error' => 'This link carries the sponsorship template, not an agreement of its own: use Change terms.'];
+        if (ctState($c) !== 'sent') return ['error' => 'Only a link that is still open (sent, not signed, not expired) can take new words.'];
+        $th = substr(hash('sha256', $text), 0, 16); if ($th === (string) ($c['custom']['th'] ?? '')) return ['ok' => true, 'same' => true, 'cid' => $cid];
+        $now = ctNow(); $g = mb_substr($go, 0, 300);
+        $A['c'][$cid]['vhist'][] = ['v' => (int) $c['v'], 'text' => (string) ($c['text'] ?? ''), 'th' => (string) ($c['custom']['th'] ?? ''), 'views' => (array) ($c['views'] ?? []), 'replaced' => $now, 'by' => $me, 'why' => 'new words', 'line' => $line];
+        $A['c'][$cid]['text'] = $text; $A['c'][$cid]['custom']['th'] = $th; $A['c'][$cid]['views'] = [];
+        $A['c'][$cid]['updated'] = ['at' => $now, 'by' => $me, 'v' => (int) $c['v'], 'line' => $line, 'why' => 'new words', 'go' => $g];
+        $all = dlJ('deals.json', ['deals' => []]); $did = (string) $c['did'];
+        if (isset($all['deals'][$did]['custom'])) { $all['deals'][$did]['custom']['text'] = $text; $all['deals'][$did]['custom']['th'] = $th; $all['deals'][$did]['custom']['at'] = time(); $all['deals'][$did]['custom']['go'] = $g; }
+        if (!ctSave($A)) return ['error' => 'Not saved.'];
+        if (isset($all['deals'][$did]['custom']) && !dlW('deals.json', $all)) return ['error' => 'The link has the new words, but the proposal did not save them. Tell Matthew.'];
+        dlLog(['t' => 'ct-custom-text', 'cid' => $cid, 'did' => $did, 'th' => $th, 'line' => $line, 'by' => $me, 'go' => $g]);
+        return ['ok' => true, 'cid' => $cid, 'th' => $th, 'chars' => mb_strlen($text)];
+    });
+}
 /** the agreement's text as the signing page shows it (11 Dec 2026): a line in capitals is a heading; "1. Machine Placement." (and 6A., 16A.)
     starting a paragraph is bold; every word as written */
 function ctDocHtml(callable $h, string $text): string {
@@ -735,6 +761,8 @@ function ctSign(string $cid, array $in, string $sig, array $logo): array {
         if (!$D || !empty($D['off']) || !empty($D['signed']) || (int) dlLast($D)['v'] !== (int) $c['v']) return ['why' => 'This agreement was replaced by a newer one. Use the link in the newest email from Peak, or reply to it.'];
         /* 9 Dec 2026 (Change terms): the page posts the version it showed; a change since then means reading the new one first */
         if (isset($in['cv']) && (string) $in['cv'] !== '' && (int) $in['cv'] !== (int) $c['v']) return ['why' => 'This agreement was updated while you had it open. Reload the page, read the new version, then sign.'];
+        /* 12 Dec 2026: an agreement of its own can take new words on the same link (ctCustomText): the words the page showed must be the words now */
+        if (isset($in['cth']) && (string) $in['cth'] !== '' && !hash_equals(substr(hash('sha256', (string) ($c['text'] ?? '')), 0, 16), (string) $in['cth'])) return ['why' => 'This agreement was updated while you had it open. Reload the page, read the new version, then sign.'];
         if (ctWaitsOk($D)) return ['why' => ctWaitWhy()];
         $conf = ctConf($A); $now = ctNow(); $ver = dlLast($D);
         $f['email'] = (string) $c['to'];   /* the address the link went to: it is who signed */
