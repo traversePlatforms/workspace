@@ -48,6 +48,7 @@ const JV = hex(32); mk(path.join(R, 'assistant-private/data/owner-pass.json'), J
 const ver = (v, total, months, first, extra = {}) => ({ v, at: now - 9 * day, months, plan: 'monthly', start: '2026-12-01', totals: { total, first, period: first, n: months }, schedule: [{ amount: first }, { amount: first }], depOf: 'first', deposit: true, depositAmt: first / 2, ...extra });
 const deals = {
   dLIVE: { did: 'dLIVE', company: 'Live Co', at: now - 9 * day, versions: [ver(1, 600000, 6, 100000)], pays: [{ amount: 100000, how: 'card', at: now - 7 * day }], pay: { paid: now - 7 * day, cust: 'cus_SECRETCARD' }, signed: undefined },
+  dAUTO: { did: 'dAUTO', company: 'Auto Co', at: now - 9 * day, versions: [ver(1, 300000, 3, 100000)], pays: [{ amount: 100000, how: 'card', at: now - 7 * day }], pay: { paid: now - 7 * day }, ach: { on: true, last4: '9999', pulls: [] } },
   dCS: { did: 'dCS', company: 'Countersign Co', at: now - 8 * day, versions: [ver(1, 1200000, 12, 100000)], pays: [{ amount: 50000, how: 'qbo', at: now - 6 * day }] },
   dOUT: { did: 'dOUT', company: 'Out Co', at: now - 5 * day, versions: [ver(1, 300000, 6, 50000)] },
   dEXP: { did: 'dEXP', company: 'Expired Co', at: now - 50 * day, versions: [ver(1, 150000, 3, 50000)] },
@@ -58,6 +59,7 @@ const deals = {
 const ct = (cid, did, company, state, at, extra = {}) => ({ cid, did, v: 1, company, state, at, exp: at + 30 * day, to: 'secret-signer@example.com', fields: { signer_name: 'Pat Signer', signer_title: 'Owner', email: 'secret-signer@example.com' }, views: [], ...extra });
 const cts = {
   c1: ct('c1', 'dLIVE', 'Live Co', 'signed', now - 8 * day, { signed: { typed: 'Lee Live', at: now - 8 * day, fields: { legal_name: 'Live Co LLC', signer_title: 'CEO' } }, counter: { name: 'Tyler Somogye', at: now - 7 * day }, csWho: { name: 'Tyler Somogye', email: 'secret-tyler@example.com' }, token: 'TOKEN-SHOULD-NOT-SHOW', pdf: 'contract-c1.pdf' }),
+  c1a: ct('c1a', 'dAUTO', 'Auto Co', 'signed', now - 8 * day, { signed: { typed: 'Ana Auto', at: now - 8 * day, fields: { legal_name: 'Auto Co', signer_title: 'Owner' } }, counter: { name: 'Tyler Somogye', at: now - 7 * day } }),
   c2: ct('c2', 'dCS', 'Countersign Co', 'countersign', now - 6 * day, { signed: { typed: 'Cass Sign', at: now - 4 * day, fields: { legal_name: 'Countersign Co', signer_title: 'Owner' } }, csWho: { name: 'Tyler Somogye', email: 'secret-tyler@example.com' } }),
   c3old: ct('c3old', 'dOUT', 'Out Co', 'void', now - 5 * day, { void: { why: 'sent again' } }),
   c3: ct('c3', 'dOUT', 'Out Co', 'sent', now - 3 * day, { views: [{ at: now - 2 * day }, { at: now - day, ours: 'Matthew Sharpe' }] }),
@@ -115,8 +117,12 @@ try {
   ok(them.includes('Out Co') && them.includes('Out for signature') && them.includes('Pat Signer') && them.includes('Deposit ($250) not in yet'), 'sent: waiting on the sponsor, deposit not in');
   ok(/last opened/.test(them) && !them.includes('not opened yet'), 'opened by the sponsor (our own visits not counted)');
   ok(live.includes('Live Co') && live.includes('Live Co LLC') && live.includes('Live') && !needs.includes('Live Co'), 'signed both sides and paid: Live');
+  { const card = n => { const i = b.indexOf('<article', b.indexOf(n) - 400); return b.slice(b.lastIndexOf('<article', b.indexOf(n)), b.indexOf('</article>', b.indexOf(n))); };
+    ok(card('Live Co LLC').includes('Waiting on ACH autopay') && card('Live Co LLC').includes('connects their bank'), 'signed and paying monthly, bank not connected: Waiting on ACH autopay');
+    ok(card('Auto Co').includes('Monthly payments run on autopay') && !card('Auto Co').includes('Waiting on ACH autopay'), 'autopay connected: no autopay flag');
+    ok(!card('Countersign Co').includes('Waiting on ACH autopay'), 'not countersigned yet: no autopay flag'); }
   ok(needs.indexOf('Expired Co') < needs.indexOf('Countersign Co') && needs.indexOf('Countersign Co') < needs.indexOf('Draft Co'), 'Needs Peak: oldest first');
-  ok(b.includes('$6,000</b><span>Signed value') && b.includes('$1,500</b><span>Money in') && /<b>5<\/b><span>Open contracts, \$16,500 out to sign/.test(b), 'totals: signed value, money in, open, out to sign');
+  ok(b.includes('$9,000</b><span>Signed value') && b.includes('$2,500</b><span>Money in') && /<b>5<\/b><span>Open contracts, \$16,500 out to sign/.test(b), 'totals: signed value, money in, open, out to sign');
   ok(/class="tot hot"><b>4<\/b><span>Waiting on Peak/.test(b), 'waiting on Peak: 4');
   ok(M.h.get('cache-control')?.includes('no-store') && /noindex/.test(M.h.get('x-robots-tag') || ''), 'not cached, not indexed');
   if (process.env.PN_KEEP) {   /* for the screenshots: the page as Tyler and the sign-in page, saved as plain files on the test server */
