@@ -94,6 +94,16 @@ await js(`(function(){var t=document.querySelector('.jvbar textarea');t.value='M
 ok(await js(`[].some.call(document.querySelectorAll('.jvmsg.me'),function(m){return m.textContent.indexOf('Matthew test message')>=0}) && document.querySelector('.jvwork')!==null`), 'J.A.R.V.I.S.: the message shows on the right, with the waiting line');
 await shot('20-jarvis-chat');
 await click(`document.querySelector('.jvx')`); await sleep(200); ok(await js(`!document.querySelector('.jvchat') && !!document.getElementById('jvfab')`), 'J.A.R.V.I.S.: closes back to the button');
+/* 11 Dec (Matthew: "make sure each tab in the homepage has a button to bring them back to the home page ... in the same spot"): opened from the
+   Peak home (?from=peak) on Peak's calendar, the shared Peak Home button is the first thing at the top left of the bar; no other client shows it */
+await send('Page.navigate', { url: ORIGIN + '/' + PUB + '/?from=peak' }); await sleep(1200);
+if (await js(`[].some.call(document.querySelectorAll('#mbox button'),function(b){return b.textContent==='Peak Pickleball'})`)) {
+  await click(`document.getElementById('pick')`); await sleep(200); await click(`[].find.call(document.querySelectorAll('#mbox button'),function(b){return b.textContent==='Peak Pickleball'})`); await sleep(800);
+  ok(await js(`(function(){var a=document.getElementById('pkhome');if(!a||!a.offsetParent)return false;var r=a.getBoundingClientRect(),b=document.querySelector('.bar');return b.firstElementChild===a&&a.className==='pk-home'&&a.textContent.trim()==='Home'&&!!a.querySelector('svg')&&r.height>=44&&r.left<=20&&getComputedStyle(a).backgroundColor==='rgb(31, 61, 103)'&&document.documentElement.scrollWidth<=390})()`), 'from the Peak home, Peak’s calendar: the Peak Home button (house, Home, 44px) at the top left of the bar, nothing off the side');
+  await shot('21-peak-home-button');
+} else ok(await js(`document.getElementById('pkhome').hidden`), 'no Peak client here: the Peak Home button stays hidden');
+await click(`document.getElementById('pick')`); await sleep(200); await click(`[].find.call(document.querySelectorAll('#mbox button'),function(b){return b.textContent==='Sixfold 365'})`); await sleep(800);
+ok(await js(`!document.getElementById('pkhome').offsetParent`), 'another client (Sixfold), even after opening from Peak: no Peak Home button');
 await click(`document.getElementById('pick')`); await sleep(200);
 await click(`[].find.call(document.querySelectorAll('#mbox button'),function(b){return b.textContent==='Sixfold 365'})`); await sleep(800);
 ok(await js(`document.querySelector('.band h1').textContent.indexOf('Sixfold 365')>=0`), 'Sixfold 365 lane');

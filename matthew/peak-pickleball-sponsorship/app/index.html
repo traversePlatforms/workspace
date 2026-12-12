@@ -54,8 +54,15 @@ svg.i{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-widt
 .bar{position:sticky;top:0;z-index:15;background:var(--hdr);color:var(--hdrInk);border-bottom:1px solid #ffffff12;display:flex;align-items:center;gap:8px 18px;padding:0 22px;min-height:64px;flex-wrap:wrap}
 :root[data-theme="light"] .bar{border-bottom:0;box-shadow:inset 0 -4px 0 var(--acc);padding-bottom:4px}
 .brand{display:flex;align-items:center;gap:10px;font-weight:700;font-family:var(--disp);font-size:16px;white-space:nowrap}.brand small{display:block;font:500 11.5px var(--sans);opacity:.75}
-.hlink{color:inherit;text-decoration:none;font:600 13px var(--sans);border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:9px;min-height:34px;padding:0 10px;display:inline-flex;align-items:center;white-space:nowrap;flex:none}.hlink:hover{background:color-mix(in srgb,currentColor 10%,transparent)}
-@media (max-width:640px){.hlink{display:none}#brandHome{gap:1px}#brandHome::before{content:'\2039';font:600 20px/1 var(--sans);opacity:.85;margin-left:-3px}} /* 6 Dec: on a phone the Peak mark (already the way home) carries the arrow, so Sponsors / Expo leads keep their full words */
+/* peak-home-btn */
+a.pk-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#1F3D67;color:#fff;border:1.5px solid #23C5E2;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
+a.pk-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+a.pk-home[href] span{display:inline;color:inherit;font:inherit}
+a.pk-home[href]:hover{background:#2a5286;color:#fff;text-decoration:none}
+a.pk-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #23C5E2}
+a.pk-home[hidden]{display:none!important}
+/* /peak-home-btn */
+@media (max-width:640px){#brandHome{display:none}} /* 11 Dec: the Home button (top left, the same on every Peak page) is the way home; on a phone the Peak mark makes room for it, so Sponsors / Expo leads keep their words */
 .brand .mk{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;border:2px solid var(--acc);color:var(--acc);box-shadow:0 0 18px color-mix(in srgb,var(--acc) 45%,transparent);flex:none}
 :root[data-theme="light"] .brand .mk{background:var(--acc);color:#fff;border-color:var(--acc);box-shadow:none}
 .brand .mk svg{width:22px;height:22px;fill:currentColor;stroke:none}
@@ -662,10 +669,11 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 @media (min-width:641px){.moremenu .msignout{display:none}}
 .btn.addbtn{gap:0}.addbtn .addt{white-space:pre}
 @media (max-width:640px){
-  /* P1: the bar in one row: the mark, Sponsors / Expo leads, your initials. The sun or moon is Look in More; Sign out is a line in More */
-  .bar{flex-wrap:nowrap;padding:8px 12px;gap:8px}
+  /* P1: the sun or moon is Look in More; Sign out is a line in More. 11 Dec: the bar is the Home button (top left, as on every Peak page) and
+     your initials on one row, Sponsors / Expo leads under them across the width (the three no longer fit one phone row with their words) */
+  .bar{flex-wrap:wrap;padding:8px 12px;gap:8px}
   .bar:has(.world:not([hidden])) #brandName{display:none}
-  .world{order:0;width:auto;flex:1;min-width:0}.world button{padding:6px 4px;font-size:13px;min-width:0}
+  .world{order:3;width:100%;flex:none;min-width:0}.world button{flex:1;justify-content:center;padding:6px 4px;font-size:13px;min-width:0}
   .who .lookbtn,.who #signout{display:none}
   /* P2: Leads opens on the list: search, List / Board and Filters on one line; the list and stage chips and Stages at a glance are in Filters; + by the title */
   .shtop .addbtn{width:44px;height:44px;padding:0;display:inline-grid;place-items:center;align-self:center}.addbtn .addt{display:none}.addbtn .addp{font-size:24px;line-height:1}
@@ -679,7 +687,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
    (sellers and admins); a computer has the words and a Proposals link beside it, a phone a compact "+ Proposal" by the initials */
 .propbtn{padding:8px 14px;font-size:14px;border-radius:10px;gap:5px;white-space:nowrap;min-height:38px}.propbtn[hidden],.proplist[hidden]{display:none}
 .propbtn .pbp{font-size:17px;line-height:1;font-weight:700}.propbtn .pbm{display:none}.propbtn.view .pbp{display:none}
-@media (min-width:641px) and (max-width:1599px){.bar:has(#propbtn:not([hidden])) .brand small,.bar:has(#propbtn:not([hidden])) #whoName{display:none}}   /* room for the button: the brand's second line and the name go (the initials stay, the name on hover) */
+@media (min-width:641px) and (max-width:1599px){.bar:has(#propbtn:not([hidden])) .brand small,.bar:has(#propbtn:not([hidden])) #whoName{display:none}.bar:has(.world:not([hidden])) .brand small,.bar:has(.world:not([hidden])) #brandName{display:none}}   /* 11 Dec: with Sponsors / Expo leads showing, the desk's name (which they already say) makes room for the Home button, so the bar stays one row */   /* room for the button: the brand's second line and the name go (the initials stay, the name on hover) */
 .bar .proplist{font-weight:600;white-space:nowrap}.bar .proplist[aria-current="page"]{opacity:1;text-decoration:underline;text-underline-offset:5px}
 @media (max-width:640px){.who{gap:8px}.propbtn{padding:0 11px;min-height:40px;height:40px;font-size:14px;gap:3px}.propbtn .pbw,.bar .proplist{display:none}.propbtn .pbm{display:inline}}
 /* Who is it for? (the first step of a proposal from the top), the Proposals page, and the small Proposals line on a card */
@@ -968,8 +976,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <body>
 <div class="ubar" id="ubar" hidden>The desk was updated.<button class="btn small" type="button" onclick="location.reload()">Reload</button></div>
 <div class="bar" id="bar" hidden>
+  <a class="pk-home" id="homeLink" href="home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>
   <div class="brand" id="brandHome" role="link" tabindex="0" title="All Peak apps" aria-label="Back to the Peak home screen" style="cursor:pointer"><span class="mk" id="brandMk"></span><span><span id="brandName">Peak Sponsor Desk</span><small id="brandSub">Peak Pickleball · sponsors and expo leads</small></span></div>
-  <a class="hlink" id="homeLink" href="home/" aria-label="Back to the Peak home screen">&#8249; Home</a>
   <div class="world" id="world" role="group" aria-label="Which list"></div>
   <nav class="tabs" id="tabs"></nav>
   <div class="who"><button class="btn propbtn" id="propbtn" type="button" data-act="proptop" aria-label="Make a proposal" hidden><span class="pbp">+</span><span class="pbw">Make a proposal</span><span class="pbm">Proposal</span></button><button class="lnk proplist" id="proplist" type="button" data-act="proplist" hidden>Proposals</button><button class="lookbtn" id="lookbtn" type="button"></button><button class="whobtn" id="whobtn" type="button" title="Your profile: My calendar, My booking link, Look" aria-label="Your profile"><span id="whoAv"></span><span id="whoName"></span></button><button class="lnk" id="signout" type="button">Sign out</button></div>
@@ -980,7 +988,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
 <script>
 (function () {
   'use strict';
-  var BUILD = '2026-12-11.3';   /* 11 Dec .3: one Contracts tile and page on the Peak home (contracts at a glance with To sign), Tours on the home, no Inbox or Expo leads tile on Matthew's home. Before: 2026-12-11.2 */ /* 11 Dec .2: research notes (look-ups, Research, Repeat advertiser) fold into Research and ads found at the bottom of Activity. Before: 2026-12-11.1 */ /* 11 Dec .1: Repeat advertiser ×N on the card, To contact and the Leads board. Before: 2026-12-10.10 */ /* 10 Dec .10: the Design studio designs anything (J.A.R.V.I.S. on Sonnet 5.5, drawn by the cloud renderer), print PDFs with bleed. Before: 10 Dec .9: Review replies daily limit (75), newest first, 1-3 stars for Tyler and Cammie. Before: 2026-12-10.8 */   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
+  var BUILD = '2026-12-11.4';   /* 11 Dec .4: one Home button (house and the word Home) at the top left of every page a home tile opens, the same everywhere (shared/tools/peak-home-btn.mjs). Before: 2026-12-11.3 */ /* 11 Dec .3: one Contracts tile and page on the Peak home (contracts at a glance with To sign), Tours on the home, no Inbox or Expo leads tile on Matthew's home. Before: 2026-12-11.2 */ /* 11 Dec .2: research notes (look-ups, Research, Repeat advertiser) fold into Research and ads found at the bottom of Activity. Before: 2026-12-11.1 */ /* 11 Dec .1: Repeat advertiser ×N on the card, To contact and the Leads board. Before: 2026-12-10.10 */ /* 10 Dec .10: the Design studio designs anything (J.A.R.V.I.S. on Sonnet 5.5, drawn by the cloud renderer), print PDFs with bleed. Before: 10 Dec .9: Review replies daily limit (75), newest first, 1-3 stars for Tyler and Cammie. Before: 2026-12-10.8 */   /* 10 Dec .8: Book a tour or interview on the Tours calendar (Tour / Interview), the confirmation said on screen. Before: 2026-12-10.7 */   /* 10 Dec .7: the Design studio made real for Matthew (design/). Before: 2026-12-10.6 */   /* 10 Dec .6: the Design studio demo on Matthew's home (design/). Before: 2026-12-10.5 (Contracts for Peak's team behind Matthew's switch (More, Settings); staff emails from Peak Partnerships. Before: 2026-12-10.4) */   /* 10 Dec .4: Contracts in the Peak app (contracts/, api/desk-cosign.php); here only ?to=contracts after the sign-in. Before: 2026-12-10.3 */
   var API = 'api/desk.php';
   /* the place: which list (sponsors or expo), which tab, the chip under it; filters kept per list and tab */
   var S = { data: null, world: 'sponsor', tab: 'today', sub: {}, st: {}, qs: {}, sort: {}, lc: {}, list: 'all', sel: null, print: null, view: {}, xpri: 'all', xcat: 'all', more: {} };

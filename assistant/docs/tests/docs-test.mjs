@@ -61,6 +61,9 @@ try {
   const ck = good.cookie;
   const pk = await req('?c=peak', { cookie: ck }); ok(pk.s === 200 && pk.body.includes('Peak Pickleball documents') && pk.body.includes('How to use the Peak Sponsor Desk') && /<details open data-folder><summary>Agreements &amp; contracts/.test(pk.body), 'Peak documents: by folder, titles listed');
   ok(/<details data-folder><summary>Superseded/.test(pk.body), 'Superseded folder closed, at the bottom');
+  /* 11 Dec: opened on Peak, the way back is the shared Peak Home button (shared/tools/peak-home-btn.mjs), first in the header; other companies keep their own link */
+  ok(/<header><div class="w"><a class="pk-home" href="\/peak-desk-28d38d\/home\/" aria-label="Back to the Peak home screen"><svg[^>]*>[\s\S]*?<\/svg><span>Home<\/span><\/a>/.test(pk.body) && pk.body.includes('a.pk-home[href]{'), 'Peak documents: the Peak Home button at the top left');
+  { const sx = await req('?c=sixfold', { cookie: ck }); ok(!sx.body.includes('<a class="pk-home"') && sx.body.includes('href="/home-bb5624/sixfold/">‹ Sixfold'), 'Sixfold documents: no Peak button, its own way home'); }
   ok(/script-src 'nonce-/.test(pk.h.get('content-security-policy')), 'the page runs only its own script');
   const hub = await req('', { cookie: ck }); ok(hub.s === 200 && ['Peak Pickleball', 'Traverse', 'Sixfold', 'Surge', 'Personal'].every((n) => hub.body.includes(n)), 'the hub lists all five');
   ok(hub.body.includes('href="/a-e018bb82/jarvis/"') && hub.body.includes('aria-label="Open J.A.R.V.I.S."'), 'J.A.R.V.I.S.: the blue button opens his own J.A.R.V.I.S. app (9 Dec, "Every application should have access to jarvis")');

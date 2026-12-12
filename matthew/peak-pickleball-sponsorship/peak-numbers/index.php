@@ -91,6 +91,14 @@ a{color:var(--acc)}a:focus-visible,button:focus-visible{outline:2px solid var(--
 .top a,.top button{color:#fff;text-decoration:none;font:600 14px var(--sans);border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;background:transparent;cursor:pointer}
 .top a:hover,.top button:hover{background:#ffffff1a}
 @media (max-width:520px){.top img{display:none}}
+/* peak-home-btn */
+a.pk-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#1F3D67;color:#fff;border:1.5px solid #23C5E2;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
+a.pk-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+a.pk-home[href] span{display:inline;color:inherit;font:inherit}
+a.pk-home[href]:hover{background:#2a5286;color:#fff;text-decoration:none}
+a.pk-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #23C5E2}
+a.pk-home[hidden]{display:none!important}
+/* /peak-home-btn */
 main{max-width:980px;margin:0 auto;padding:18px 14px 70px}
 h1{font:800 24px/1.2 var(--disp);margin:4px 0 4px}
 .soft{color:var(--soft)}.small{font-size:13.5px}
@@ -152,7 +160,7 @@ h2 .n.hot{background:var(--warn);border-color:var(--warn);color:#1b1b1b}
 if ($ME === null) {
     http_response_code($code);
     pnHead('Peak contracts');
-    ?><header class="top"><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span></header>
+    ?><header class="top"><a class="pk-home" href="<?= PN_DESK ?>home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span></header>
 <main class="gate"><div class="card">
 <h1>Sign in to the Peak app first</h1>
 <p class="soft"><?= $code === 403 ? 'This page is for Matthew, Tyler, Brandon, Scott and Bria. The Peak app in this browser is signed in as someone else.' : 'This page opens for Matthew, Tyler, Brandon, Scott and Bria once the Peak app is signed in on this phone or computer.' ?></p>
@@ -337,7 +345,7 @@ function pnCard(array $r, bool $mayPdf = false): void {
 
 http_response_code(200);
 pnHead('Peak contracts');
-?><header class="top"><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span><span class="sp"></span><button type="button" id="look">Light</button><a href="<?= $isM ? PN_DESK . '#sponsor/proposals' : PN_DESK . 'home/' ?>"><?= $isM ? 'Open the desk' : 'Peak app' ?></a></header>
+?><header class="top"><a class="pk-home" href="<?= PN_DESK ?>home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span><span class="sp"></span><button type="button" id="look">Light</button><?php if ($isM) { ?><a href="<?= PN_DESK ?>#sponsor/proposals">Open the desk</a><?php } ?></header>
 <main>
 <h1>Every contract and where it stands</h1>
 <p class="soft small">Live from the Peak desk, read only. As of <?= h(date('D M j, g:i a')) ?> (Mountain). Hi <?= h(pnFirst($ME)) ?>.</p>

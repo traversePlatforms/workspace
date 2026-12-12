@@ -4637,7 +4637,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-11.3' && old !== pg, 'the build stamp is 2026-12-11.3 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-11.4' && old !== pg, 'the build stamp is 2026-12-11.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -5174,8 +5174,8 @@ try {
      the title; P3: a louder Next to reach. Nothing lost: every control still reachable, still working, and a computer's Leads unchanged. */
   {
     await world('sponsor'); await tab('today'); await sleep(300); const D0 = await b('data');
-    const bar = await js(`(()=>{const v=(e)=>!!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none';const t=(s)=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().top+e.getBoundingClientRect().height/2):-99};const m=[t('#brandMk'),t('#world'),t('#whoAv')];return {h:Math.round(document.getElementById('bar').getBoundingClientRect().height),row:Math.max(...m)-Math.min(...m)<=6,look:v(document.getElementById('lookbtn')),so:v(document.getElementById('signout')),name:v(document.getElementById('brandName'))}})()`);
-    ok(bar.h <= 80 && bar.row && !bar.look && !bar.so && !bar.name, 'P1 phone: the bar is one row (the mark, Sponsors / Expo leads, the initials); the sun or moon and Sign out are not in it' + (bar.h <= 80 && bar.row && !bar.look && !bar.so && !bar.name ? '' : ' ' + JSON.stringify(bar)));
+    const bar = await js(`(()=>{const v=(e)=>!!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none';const t=(s)=>{const e=document.querySelector(s);return e?Math.round(e.getBoundingClientRect().top+e.getBoundingClientRect().height/2):-99};const m=[t('#homeLink'),t('#whoAv')],wr=document.getElementById('world').getBoundingClientRect();return {h:Math.round(document.getElementById('bar').getBoundingClientRect().height),row:Math.max(...m)-Math.min(...m)<=6&&wr.top>=document.getElementById('homeLink').getBoundingClientRect().bottom&&wr.width>=innerWidth-30&&[...document.querySelectorAll('#world button')].every(x=>x.scrollWidth<=x.clientWidth+1),mark:v(document.getElementById('brandHome')),look:v(document.getElementById('lookbtn')),so:v(document.getElementById('signout')),name:v(document.getElementById('brandName'))}})()`);
+    ok(bar.h <= 130 && bar.row && !bar.mark && !bar.look && !bar.so && !bar.name, 'P1 phone (11 Dec): the Home button and the initials on one row, Sponsors / Expo leads with their full words across the width under them; the sun or moon and Sign out are not in it' + (bar.h <= 130 && bar.row && !bar.mark && !bar.look && !bar.so && !bar.name ? '' : ' ' + JSON.stringify(bar)));
     const nx = await js(`(()=>{const c=document.querySelector('.nextc');if(!c)return null;const s=getComputedStyle(c);return {bw:s.borderTopWidth,bc:s.borderTopColor===s.borderLeftColor,fs:getComputedStyle(c.querySelector('.nxname')).fontSize,bg:s.backgroundImage}})()`);
     ok(nx && nx.bw === '2px' && nx.bc && nx.fs === '24px' && /gradient/.test(nx.bg), 'P3 phone: Next to reach is tinted, outlined all round, its name bigger (24px)' + (nx && nx.bw === '2px' && nx.fs === '24px' ? '' : ' ' + JSON.stringify(nx)));
     /* More: Look (the sun or moon) and a Sign out line, both finger-sized */
@@ -5209,8 +5209,8 @@ try {
     /* a computer: unchanged Leads, the sun or moon and Sign out in the bar, no Sign out line in More, P3 at 28px */
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
     await world('sponsor'); await tab('leads'); await sleep(300);
-    const dk = await js(`(()=>{const v=(e)=>!!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none';const a=document.querySelector('.shtop .addbtn');return {look:v(document.getElementById('lookbtn')),so:v(document.getElementById('signout')),name:v(document.getElementById('brandName')),head:!document.querySelector('.shead .subchips [data-sub="local"]'),fpChips:!!document.querySelector('.fpanel .subchips,.fpanel .xstagechips'),words:!!a&&a.textContent==='+ Add a company'&&getComputedStyle(a.querySelector('.addt')).display!=='none',vt:[...document.querySelectorAll('.viewseg .vt')].every(s=>getComputedStyle(s).display!=='none'),bar:Math.round(document.getElementById('bar').getBoundingClientRect().height)}})()`);
-    ok(dk.look && dk.so && dk.name && dk.head && !dk.fpChips && dk.words && dk.vt && dk.bar === 64, 'a computer (1440): the bar as before (sun or moon, Sign out, the name), no List chips under the title (8 Dec), "+ Add a company" in words, List / Board with words' + (dk.look && dk.so && dk.head && dk.words ? '' : ' ' + JSON.stringify(dk)));
+    const dk = await js(`(()=>{const v=(e)=>!!e&&!!e.offsetParent&&getComputedStyle(e).display!=='none';const a=document.querySelector('.shtop .addbtn');return {look:v(document.getElementById('lookbtn')),so:v(document.getElementById('signout')),name:!v(document.getElementById('brandName'))&&v(document.getElementById('world')),head:!document.querySelector('.shead .subchips [data-sub="local"]'),fpChips:!!document.querySelector('.fpanel .subchips,.fpanel .xstagechips'),words:!!a&&a.textContent==='+ Add a company'&&getComputedStyle(a.querySelector('.addt')).display!=='none',vt:[...document.querySelectorAll('.viewseg .vt')].every(s=>getComputedStyle(s).display!=='none'),bar:Math.round(document.getElementById('bar').getBoundingClientRect().height)}})()`);
+    ok(dk.look && dk.so && dk.name && dk.head && !dk.fpChips && dk.words && dk.vt && dk.bar === 64, 'a computer (1440): the bar as before (sun or moon, Sign out, the name; 11 Dec: below 1600px Sponsors / Expo leads stand for the desk’s name, which makes room for the Home button), no List chips under the title (8 Dec), "+ Add a company" in words, List / Board with words' + (dk.look && dk.so && dk.head && dk.words ? '' : ' ' + JSON.stringify(dk)));
     await tab('more'); ok(await js(`!document.querySelector('.moremenu .msignout').offsetParent`), 'a computer: no Sign out line in More (it is in the bar)');
     await tab('today'); ok(await js(`getComputedStyle(document.querySelector('.nextc .nxname')).fontSize==='28px'&&getComputedStyle(document.querySelector('.nextc')).borderTopWidth==='2px'`), 'P3 computer: Next to reach outlined, its name 28px');
     await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
@@ -6624,6 +6624,33 @@ try {
     await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'the desk');
     await js(`document.getElementById('brandHome').click()`); await waitFor(`location.pathname==='/home/'`, 'the desk logo to home');
     ok(true, 'the Peak logo on the desk opens the home screen');
+    /* 11 Dec .4 (Matthew: "Make sure each tab in the homepage has a button to bring them back to the home page and make sure its in the same
+       spot across the board"): one Home button, the same look, label and spot (top left of the header) on every page a home tile opens */
+    {
+      const { checkAll } = await import(pathToFileURL(join(ROOT, '..', '..', 'shared', 'tools', 'peak-home-btn.mjs')).href);
+      const bad = checkAll().filter((r) => r.bad.length);
+      ok(!bad.length, 'the Home button: the same CSS, house icon, the word Home and the right link in every page’s source (desk, QR, numbers, reviews, tours, design, contracts at a glance, Documents, Emails, Posts)' + (bad.length ? ' ' + JSON.stringify(bad) : ''));
+      const HB = `(()=>{const a=document.querySelector('a.pk-home');if(!a||!a.offsetParent)return null;const r=a.getBoundingClientRect(),s=getComputedStyle(a);a.focus();
+        return {href:a.href,label:a.getAttribute('aria-label'),text:a.textContent.trim(),svg:!!a.querySelector('svg'),l:Math.round(r.left),t:Math.round(r.top),w:Math.round(r.width),h:Math.round(r.height),bg:s.backgroundColor,c:s.color,focus:document.activeElement===a,fits:document.documentElement.scrollWidth<=innerWidth+1}})()`;
+      for (const [w, h, sc, mob, th] of [[1366, 900, 1, false, 'dark'], [390, 844, 2, true, 'light']]) {
+        await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: sc, mobile: mob });
+        for (const p of ['/', '/qr/', '/numbers/', '/tours/', '/design/', '/reviews/']) {
+          await send('Page.navigate', { url: ORIGIN + p }); await sleep(250); await js(`localStorage.setItem('peakdesk.theme','${th}')`); await send('Page.reload'); await sleep(250);
+          if (p === '/reviews/') {   /* Review replies is not on this test server: its page as written starts its header with the button */
+            const src = readFileSync(join(ROOT, 'app/reviews/index.html'), 'utf8'); const m = /<header class="top">(<a class="pk-home" href="\.\.\/home\/" aria-label="Back to the Peak home screen">)/.exec(src);
+            ok(!!m, `the Home button on ${p} (${w}px, ${th}): the page starts its header with the Home button`); continue; }
+          const v = await jsUntil(HB, 8000);
+          const good = v && v.href === ORIGIN + '/home/' && v.label === 'Back to the Peak home screen' && v.text === 'Home' && v.svg && v.l <= 26 && v.t <= 24 && v.h >= 44 && v.w >= 44 && v.bg === 'rgb(31, 61, 103)' && v.c === 'rgb(255, 255, 255)' && v.focus && v.fits;
+          ok(good, `the Home button on ${p} (${w}px, ${th}): top left, 44px or more, Peak navy, focusable, opens the home` + (good ? '' : ' ' + JSON.stringify(v)));
+        }
+        if (mob) { await send('Page.navigate', { url: ORIGIN + '/qr/' }); await sleep(600); await shot('home-button-phone-qr.png'); }
+      }
+      await js(`localStorage.removeItem('peakdesk.theme')`);
+      await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false });
+      await send('Page.navigate', { url: ORIGIN + '/tours/' }); await waitFor(`!!document.querySelector('a.pk-home')`, 'tours');
+      await js(`document.querySelector('a.pk-home').click()`); await waitFor(`location.pathname==='/home/'`, 'the Home button to home');
+      ok(true, 'a tap on the Home button opens the Peak home');
+    }
   } catch (e) { failN++; console.log('  FAIL the Peak app threw: ' + e.stack); }
   /* ---- Peak numbers (2026-12-05, Matthew: "yes build peak numbers first"): the export (aggregates only; a missing source is "not
      available", never 0), the server (admins by default, setapps numbers, the import refuses personal details) and the page ---- */

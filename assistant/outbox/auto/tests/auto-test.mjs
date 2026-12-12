@@ -744,6 +744,7 @@ try {
     await size(1440, 950);
     await cdp('Page.navigate', { url: BASE + '?w=demo#/automations' });
     ok(await until('document.querySelectorAll(".lt tbody tr").length>=7'), 'the Automations list draws');
+    ok(await ev('!document.querySelector("#pkhome").offsetParent'), 'another workspace (demo): no Peak Home button');
     ok(/nothing sends/i.test(await ev('document.querySelector(".mockbar").textContent')), 'the bar says nothing sends');
     ok(await ev('document.documentElement.scrollWidth<=1440'), 'no sideways scroll at 1440 px');
     await shot('desktop-list');
@@ -772,6 +773,7 @@ try {
     await ev('location.hash="#/settings"'); ok(await until('/Cold outreach can never go through Amazon SES/.test(document.querySelector("#view").textContent)'), 'Settings: the cold-outreach rule is said plainly'); await shot('desktop-settings');
     ok(await ev('!!document.querySelector("#x-on") && document.querySelector("#x-on").disabled'), 'Settings: the sending switch is there for Matthew, and disabled while not ready');
     await ev('(()=>{const s=document.querySelector("#wsel");s.value="peak";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr:not(.grp)").length===39 && document.querySelectorAll(".lt tbody tr.grp").length===18 && /Shadow only: nothing sends/.test(document.body.textContent)', 10000), 'switching to Peak: 39 automations under Patch\'s 16, "Cammie-blueprint additions" and "Added by us", "Shadow only: nothing sends"');
+    ok(await until('(()=>{const a=document.querySelector("#pkhome");if(!a||!a.offsetParent)return false;const r=a.getBoundingClientRect(),h=document.querySelector("header");return h.firstElementChild===a&&a.classList.contains("pk-home")&&a.textContent.trim()==="Home"&&!!a.querySelector("svg")&&a.getAttribute("href")==="https://traverseplatforms.com/peak-desk-28d38d/home/"&&r.height>=44&&r.left-h.getBoundingClientRect().left<=30&&getComputedStyle(a).backgroundColor==="rgb(31, 61, 103)"})()'), 'the Peak workspace: the shared Peak Home button (house, Home, 44px) first at the top left of the header (11 Dec)');
     ok(await ev('(()=>{const g=[...document.querySelectorAll(".lt tbody tr.grp")].map(x=>x.textContent);return /^01 Birthday Email/.test(g[0])&&/^16 Instructor Reminders/.test(g[15])&&/^Cammie-blueprint additions/.test(g[16])&&/^Added by us \\(not in Patch\\)/.test(g[17])})()'), 'Peak\'s list reads like Patch\'s screen: 01 to 16, then Cammie-blueprint additions, then Added by us');
     await ev('(()=>{const s=document.querySelector("#fgrp");s.value="plain";s.dispatchEvent(new Event("change"))})()'); ok(await until('document.querySelectorAll(".lt tbody tr.grp").length===0 && document.querySelectorAll(".lt tbody tr").length===39'), 'One list: no Patch headers');
     await ev('(()=>{const s=document.querySelector("#fgrp");s.value="patch";s.dispatchEvent(new Event("change"))})()');

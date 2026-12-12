@@ -185,9 +185,19 @@ li .t{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}li .t a{colo
 .hub a{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;color:var(--ink);text-decoration:none}.hub a b{display:block;font-size:18px}.hub a span{color:var(--mute)}
 .foot{color:var(--mute);font-size:13px;margin-top:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.foot button{background:none;border:0;color:var(--link);font:inherit;cursor:pointer;padding:0}
 .none{color:var(--mute);padding:20px 4px}
+/* peak-home-btn */
+a.pk-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#1F3D67;color:#fff;border:1.5px solid #23C5E2;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
+a.pk-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+a.pk-home[href] span{display:inline;color:inherit;font:inherit}
+a.pk-home[href]:hover{background:#2a5286;color:#fff;text-decoration:none}
+a.pk-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #23C5E2}
+a.pk-home[hidden]{display:none!important}
+/* /peak-home-btn */
 </style></head><body><header><div class="w">';
 $back = $c ? DOCS_HOMES[$c] : '/home-bb5624/';
-echo '<a href="' . $e($back) . '">‹ ' . $e($c === 'peak' ? 'Peak home' : ($c && $c !== 'personal' ? $C[$c] . ' home' : 'Traverse home')) . '</a>';
+/* 11 Dec 2026: opened on Peak, the way back is the Peak Home button, the same one at the top left of every page a Peak home tile opens (shared/tools/peak-home-btn.mjs) */
+if ($c === 'peak') echo '<a class="pk-home" href="/peak-desk-28d38d/home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>';
+else echo '<a href="' . $e($back) . '">‹ ' . $e($c && $c !== 'personal' ? $C[$c] . ' home' : 'Traverse home') . '</a>';
 echo '<h1>' . $e($c ? $C[$c] . ' documents' : 'Documents') . '</h1><p>' . ($c ? $e(($count[$c] ?? 0) . ' documents, newest first in each folder') : 'Every PDF and document made for each company') . '</p>';
 echo '<nav class="co" aria-label="Companies">'; foreach ($C as $k => $n) echo '<a href="' . $e($base . '?c=' . $k) . '"' . ($k === $c ? ' aria-current="page"' : '') . '>' . $e($n) . ' <small>' . ($count[$k] ?? 0) . '</small></a>'; echo '</nav>';
 echo '</div></header><main>';

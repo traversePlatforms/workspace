@@ -146,6 +146,10 @@ try {
   mk(path.join(DESK, 'contracts-team.json'), JSON.stringify({ on: true, by: 'Matthew Sharpe', at: now }));
   { const T2 = await get('peakdesk=' + P.tyler), M2 = await get('peakdesk=' + P.matthew), B2 = await get('peakdesk=' + P.bria);
     ok(/data-act="sign" data-cid="c2"/.test(T2.b) && !/data-act="sign" data-cid/.test(M2.b) && !/data-act="sign" data-cid|ccpdf/.test(B2.b), 'switch On: Open & sign for Tyler on his own; none for Matthew on Tyler’s; Bria still no button and no PDF'); }
+  { /* 11 Dec (Matthew: "make sure each tab in the homepage has a button to bring them back to the home page ... in the same spot"): the shared Home button first in the header, for everyone and on the sign-in page */
+    const hb = (r) => { const h = /<header class="top">([\s\S]*?)<\/header>/.exec(r.b); return !!h && /^<a class="pk-home" href="\/peak-desk-28d38d\/home\/" aria-label="Back to the Peak home screen"><svg[^>]*>[\s\S]*?<\/svg><span>Home<\/span><\/a>/.test(h[1]) && r.b.includes('a.pk-home[href]{'); };
+    ok([M, T, BR, SC, BRIA, N].every(hb), 'the Home button (house, Home, to /peak-desk-28d38d/home/) first in the header for Matthew, Tyler, Brandon, Scott, Bria and on the sign-in page');
+    ok(M.b.includes('>Open the desk</a></header>') && !/>Peak app<\/a>/.test(T.b + BR.b + SC.b + BRIA.b), 'Matthew keeps Open the desk on the right; the others’ second way home (Peak app) is gone'); }
   ok(M.h.get('cache-control')?.includes('no-store') && /noindex/.test(M.h.get('x-robots-tag') || ''), 'not cached, not indexed');
   if (process.env.PN_KEEP) {   /* for the screenshots: the page as Tyler and the sign-in page, saved as plain files on the test server */
     mk(path.join(R, 'public_html/shot-tyler.html'), T.b); mk(path.join(R, 'public_html/shot-signin.html'), N.b);

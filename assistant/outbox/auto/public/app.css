@@ -481,8 +481,8 @@ table.t tr.grp td{padding:14px 8px 4px;font-size:12px;font-weight:600;border-bot
 .msg.unw,.msg.sms{border-style:dashed}
 .msg .smsb{white-space:pre-line;font-size:13px;color:var(--soft)}
 
-/* 5 Dec 2026: Peak home link stays visible on a phone */
-.backob.pk{display:inline-block}@media (max-width:520px){.backob.pk{display:inline-block;padding:5px 7px;font-size:12px}header .wsel{max-width:30vw}header{gap:6px}.backob.pk .lg{display:none}}
+/* 5 Dec 2026: room on a phone for the Peak Home button (its look is in index.php, shared/tools/peak-home-btn.mjs, 11 Dec) */
+@media (max-width:520px){header .wsel{max-width:30vw}header{gap:6px}header:has(#pkhome:not([hidden])) .logo{font-size:0;gap:0;min-width:28px;min-height:44px}header:has(#pkhome:not([hidden])) .logo::before{font-size:18px}}   /* with the Home button on a phone, the Outbox link is its arrow only */
 .backob[hidden]{display:none!important}
 /* full design (7 Dec 2026) */
 .blk.full .bb input,.blk.full .bb textarea{margin-top:0}
