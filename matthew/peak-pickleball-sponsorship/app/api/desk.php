@@ -682,6 +682,16 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* 2026-12-09 (Matthew: "yes add jarvis to the peak homepage for everyone"): and the J.A.R.V.I.S. chat, from the page only (never through
        php desk.php as). Its conversations are marked act: the session may use only the QR maker's own buttons as them (jv-tools/jv-look.php) */
     if (in_array($ROLE, [APPS_ROLE, 'research', 'outreach'], true) && in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true) && !defined('DESK_VIA')) return jvAction($action, $isPost, $body, $ME, $ROLE);   /* research and outreach (Claire, Bria): ask mode */
+    /* How to use (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the guides as PDFs from
+       the desk data (howto/, never served on their own). seller: every sign-in; admin (the Peak home and its tools): admins and the Peak apps account */
+    if ($action === 'howto') {
+        $k = (string) ($_GET['k'] ?? 'seller'); $f = ['seller' => 'peak-desk-how-to.pdf', 'admin' => 'peak-admin-how-to.pdf'][$k] ?? '';
+        if ($k === 'admin' && !in_array($ROLE, ['admin', APPS_ROLE], true)) fail('That guide is for Peak admins.', 403);
+        $path = DATA_DIR . '/howto/' . $f;
+        if ($f === '' || !is_file($path)) { http_response_code(404); header_remove('Content-Type'); header('Content-Type: text/plain; charset=utf-8'); echo 'Not found.'; exit; }
+        header_remove('Content-Type'); header('Content-Type: application/pdf'); header('Cache-Control: private, no-store'); header('X-Content-Type-Options: nosniff');
+        header('Content-Disposition: inline; filename="' . $f . '"'); header('Content-Length: ' . filesize($path)); readfile($path); exit;
+    }
     if ($ROLE === APPS_ROLE && !in_array($action, NUMBERS_ACTIONS, true)) fail('This account has the Peak apps only, not the sponsor desk.', 403);
     /* who makes proposals (2026-12-08, Matthew): a switch per person in More, his own login only (never through J.A.R.V.I.S.) */
     if ($action === 'propset') {

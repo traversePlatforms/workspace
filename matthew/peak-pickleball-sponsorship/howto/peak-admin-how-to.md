@@ -1,6 +1,6 @@
 # How to use the Peak home and admin tools
 
-For Peak admins. The seller guide covers the desk itself (cards, tours, the Inbox, proposals). This one covers the Peak home and the tools on it. You only see the tiles you have: if a tile below isn't on your home, you don't need it, or ask Matthew. This guide opens from **More › How to use (admins)** in the desk.
+For Peak admins. The seller guide covers the desk itself (cards, tours, the Inbox, proposals). This one covers the Peak home and the tools on it. You only see the tiles you have: if a tile below isn't on your home, you don't need it, or ask Matthew. This guide opens from **How to use** in the menu under your initial on the Peak home, and from **Your profile › How to use** in the desk.
 
 ## 1. The Peak home
 

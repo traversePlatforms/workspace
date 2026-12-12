@@ -105,6 +105,7 @@ body.viewing .tile{cursor:pointer}
       <div class="who" role="presentation"><b id="mname"></b><span id="mrole"></span></div>
       <button type="button" role="menuitem" id="mva" hidden><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>See someone’s home</button>
       <button type="button" role="menuitem" id="mlook"></button>
+      <button type="button" role="menuitem" id="mhowto"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>How to use</button>
       <button type="button" role="menuitem" id="signout"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>Sign out</button>
     </div></div>
   </div>
@@ -321,6 +322,11 @@ body.viewing .tile{cursor:pointer}
       (j.people || []).forEach(function (p) { var b = item(p.name, RL[p.role] || p.role, function () { vaSet(p.name); }); b.setAttribute('data-va', p.name); if (!first) first = b; });
       if (first) first.focus();
     }).catch(function () { ul.textContent = ''; ul.appendChild(el('li', null, 'No connection. Try again.')); });
+  });
+  /* How to use (12 Dec 2026): admins get the Peak home and admin tools guide, everyone else the desk guide; both are PDFs from desk.php */
+  $('mhowto').addEventListener('click', function () {
+    closeMenu(false); var adm = ME && (ME.role === 'admin' || ME.role === 'apps');
+    window.open(API + '?action=howto&k=' + (adm ? 'admin' : 'seller'), '_blank', 'noopener');
   });
   $('signout').addEventListener('click', function () {
     try { sessionStorage.removeItem(VAK); } catch (e) {}

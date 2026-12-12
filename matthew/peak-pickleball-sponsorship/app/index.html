@@ -1317,8 +1317,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     expo: { inbox: INSUBS, leads: [['all', 'All'], ['removed', 'Removed']],
       more: [['report', 'Report'], ['ref', 'Questions and venues'], ['mine', 'My email & booking link'], ['cal', 'My calendar'], ['hiring', 'Hiring'], ['scripts', 'Outreach scripts'], ['training', 'Training'], ['look', 'Look'], ['settings', 'Settings']] }
   };
-  SUBS.sponsor.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['hiring', 'Hiring'], ['scripts', 'My scripts'], ['training', 'Training']];
-  SUBS.expo.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['ref', 'Questions and venues'], ['hiring', 'Hiring'], ['scripts', 'My scripts'], ['training', 'Training']];
+  SUBS.sponsor.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['hiring', 'Hiring'], ['scripts', 'My scripts'], ['training', 'Training'], ['howto', 'How to use']];
+  SUBS.expo.me = [['cal', 'My calendar'], ['mine', 'My booking link & email'], ['look', 'Look'], ['ref', 'Questions and venues'], ['hiring', 'Hiring'], ['scripts', 'My scripts'], ['training', 'Training'], ['howto', 'How to use']];
   var XINDESC = 'The emails from your Expo leads: every email to partnerships@peakpickleball.us that is on an Expo lead\u2019s card, one row per conversation. Open one to read it all. Reply answers from Peak Partnerships with your signature, in the same thread. An email from a company not on the Expo leads yet shows here once someone puts it on its card.';   /* 4 Dec: the expo-only Inbox */
   var INDESC = 'Every email that comes to partnerships@peakpickleball.us, within about 5 minutes, one row per conversation (their emails, ours and the desk’s answers inside it). Open one to read it all. Reply answers from Peak Partnerships with your signature, in the same thread. An email from anyone at Peak (a Reply all from your own Peak address included) counts as our answer: it never sits under To answer. Claim locks it to you until you or Matthew release it; replying claims it too. To answer: nobody here has answered, or they wrote again. Waiting on them: we answered; after 14 days with no answer it moves to Done. Done: the last 30 days (Show older for the rest; nothing is deleted). Other: notices, auto-replies, calendar answers. Undeliverable notices are handled by themselves: the address shows Bounced on its card, goes on the do-not-email list, and the notice goes to Removed. Alerts: Your profile, My booking link & email.';
   var DESC = {
@@ -1349,7 +1349,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   var subList = function (t) {
     var L = SUBS[S.world][t];
     if (t === 'more' && !moreOn()) return [];   /* 2 Dec: More is Matthew's alone */
-    if (L && t === 'me') return L.filter(function (x) { return x[0] === 'look' || (x[0] === 'scripts' ? outreach() : x[0] === 'hiring' ? hrOk() : x[0] === 'training' ? (!research() || outreach()) : !research()); });   /* 7 Dec: Training for every sign-in but research-only */
+    if (L && t === 'me') return L.filter(function (x) { return x[0] === 'look' || x[0] === 'howto' || (x[0] === 'scripts' ? outreach() : x[0] === 'hiring' ? hrOk() : x[0] === 'training' ? (!research() || outreach()) : !research()); });   /* 7 Dec: Training for every sign-in but research-only */
     if (L && t === 'inbox' && !myOn()) L = L.filter(function (x) { return x[0] !== 'mine'; });   /* Mine (the old My leads): Matthew's own login only */
     if (L && t === 'inbox' && expoOnly()) L = L.filter(function (x) { return x[0] !== 'other' && x[0] !== 'expo'; });   /* 4 Dec: the expo-only Inbox has its expo leads' emails only, never Other */
     if (L && research()) return L.filter(function (x) { return t === 'more' ? x[0] === 'look' || (x[0] === 'scripts' && outreach()) || (x[0] === 'training' && outreach()) : x[0] !== 'removed'; });
@@ -2409,6 +2409,20 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   /* the outreach scripts (2026-11-24, Claire and Bria): for each of them, every one with where it stands; for Matthew (his login only), the approve switch */
   /* Training (7 Dec 2026, Matthew): the Surge training packets as PDFs; the server gives them only to a signed-in desk account (desk.php trainfile) */
   var TRAINING = [['call', 'Peak Call Center Training Packet', 'The pitch, voicemail, objections and the close'], ['tour', 'Peak Tour & Closing Packet', 'The tour route, the close, prices and signing']];
+  /* How to use (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the guides as PDFs (desk.php
+     howto): the desk guide for everyone, the Peak home and admin tools guide for admins */
+  function drawHowto() {
+    var c = el('div', 'card info'); c.appendChild(el('h3', null, 'How to use'));
+    c.appendChild(el('p', 'soft', 'Step-by-step guides with pictures. Each opens as a PDF in a new tab, to read or print.'));
+    var L = [['seller', 'How to use the Peak Sponsor Desk', 'Cards, calls, tours, the Inbox and proposals']];
+    if (S.data.me.role === 'admin') L.push(['admin', 'How to use the Peak home and admin tools', 'Home, More, review replies, QR codes, Peak numbers, Design studio']);
+    L.forEach(function (t) {
+      var a = el('a', 'mitem'); a.href = API + '?action=howto&k=' + t[0]; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-howto', t[0]);
+      a.appendChild(icBox('doc', 'ico mic')); var tx = el('span', 'mt'); tx.appendChild(el('b', null, t[1])); tx.appendChild(el('small', null, t[2])); a.appendChild(tx); a.appendChild(el('span', 'mgo', '›'));
+      c.appendChild(a);
+    });
+    main.appendChild(c);
+  }
   function drawTraining() {
     var c = el('div', 'card info'); c.appendChild(el('h3', null, 'Training'));
     c.appendChild(el('p', 'soft', 'The training packets. Each opens as a PDF in a new tab, to read or print.'));
@@ -4888,7 +4902,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (menuOnly) return;
     if (isPhone()) { var bk = el('button', 'lnk moreback', tb === 'me' ? '‹ Your profile' : '‹ More'); bk.type = 'button'; bk.setAttribute('data-act', 'moreback'); bk.addEventListener('click', function () { S.moreMenu = true; draw(); window.scrollTo(0, 0); }); main.appendChild(bk); }
     if ((ADMIN_SUBS[sub] && !isAdmin()) || !L.some(function (x) { return x[0] === sub; })) return;   /* never drawn for a seller (subOf already keeps them off it) */
-    ({ report: drawReport, pl: drawPl, pk: drawPk, offer: function () { drawInfo('What Peak offers sponsors now', S.data.sponsor.offer); }, better: function () { drawInfo('What we could offer or do better', S.data.sponsor.better); }, look: drawLook, ref: drawExpoRef, cal: drawCal, mine: drawMine, scripts: drawScripts, settings: drawSettings, dealset: drawDealSet, mybook: drawMyBook, hiring: drawHiring, training: drawTraining })[sub]();
+    ({ report: drawReport, pl: drawPl, pk: drawPk, offer: function () { drawInfo('What Peak offers sponsors now', S.data.sponsor.offer); }, better: function () { drawInfo('What we could offer or do better', S.data.sponsor.better); }, look: drawLook, ref: drawExpoRef, cal: drawCal, mine: drawMine, scripts: drawScripts, settings: drawSettings, dealset: drawDealSet, mybook: drawMyBook, hiring: drawHiring, training: drawTraining, howto: drawHowto })[sub]();
   }
   /* the look (2026-11-18): Dark is the default; Light is the Clubhouse look; or match this device. Kept on this device only. */
   function drawLook() {
