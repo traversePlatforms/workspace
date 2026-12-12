@@ -172,6 +172,10 @@ function dlSpecialIn($t): string { $t = trim(str_replace(["\r\n", "\r"], "\n", (
 
 /* ---- the deals ---- */
 function dlAll(): array { return dlJ('deals.json', ['deals' => []])['deals'] ?? []; }
+/** 11 Dec 2026 (Zenith and Sky Vending): a proposal with an agreement of its own (desk-contracts.php ctCustomSet explains), else null */
+function dlCustom(?array $D): ?array { $x = $D['custom'] ?? null; return is_array($x) && trim((string) ($x['text'] ?? '')) !== '' ? $x : null; }
+/** what its one payment is called on the emails, the autopay page, QuickBooks and the eCheck ("the Launch Period fee (Section 5)") */
+function dlCustomFee(array $cu): string { $f = trim((string) ($cu['fee'] ?? '')); $r = trim((string) ($cu['feeRef'] ?? '')); return ($f !== '' ? $f : 'payment') . ($r !== '' ? ' (' . $r . ')' : ''); }
 function dlLast(array $D): array { return $D['versions'][count($D['versions']) - 1]; }
 function dlStatus(array $D): string {
     if (!empty($D['off'])) return 'off';
@@ -336,6 +340,7 @@ function dlTermsLine(array $v0, array $c): string {
 }
 function dlTerms(array $b, string $me, string $role): array {
     $did = (string) ($b['did'] ?? ''); $D0 = dlAll()[$did] ?? null; if (!$D0 || !empty($D0['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+    if (dlCustom($D0)) return ['error' => 'This proposal has an agreement of its own: its words are set from the server, not by Change terms.', 'code' => 409];   /* 11 Dec 2026 */
     $why = clean($b['why'] ?? '', 300); if (mb_strlen($why) < 3) return ['error' => 'Say why, and who asked (for example: Client asked for 6 months).'];
     $v0 = dlLast($D0); if (array_key_exists('v', $b) && (int) $b['v'] !== (int) $v0['v']) return ['error' => 'The proposal changed since this was opened (now version ' . $v0['v'] . '). Look at it again.', 'code' => 409];
     $R = recs('sponsor')[$D0['id']] ?? null; if (!$R || !empty($R['off'])) return ['error' => 'That company is off the desk.', 'code' => 404];
@@ -431,6 +436,7 @@ function dlRemove(array $b, string $me): array {
 
 /* ---- signing ---- */
 function dlSign(array $b, string $me): array {
+    if (dlCustom(dlAll()[(string) ($b['did'] ?? '')] ?? null)) return ['error' => 'This proposal has an agreement of its own: it is signed online (Send to sign), not on the tablet.', 'code' => 409];   /* 11 Dec 2026 */
     $conf = dlConf(); if ($conf['placeholder']) return ['error' => 'The agreement terms are still the placeholder. An admin puts Peak’s wording in More, Proposals before anyone signs.', 'code' => 409];
     $name = clean($b['name'] ?? '', 100); $title = clean($b['title'] ?? '', 100); $email = strtolower(clean($b['email'] ?? '', 160));
     if ($name === '') return ['error' => 'Type the signer’s name.']; if ($title === '') return ['error' => 'Type the signer’s title.'];

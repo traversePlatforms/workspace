@@ -26,7 +26,7 @@ $q = $_GET; $ua = (string) ($_SERVER['HTTP_USER_AGENT'] ?? '');
 /* the signed PDF */
 if (isset($q['pdf'])) {
     $o = ctOpen((string) $q['pdf'], (string) ($q['token'] ?? ''), 'pdf');
-    if (isset($o['c']) && !empty($o['c']['pdf']) && is_file(dlDir() . '/' . $o['c']['pdf'])) ctStream(dlDir() . '/' . $o['c']['pdf'], 'Peak-sponsorship-agreement-' . preg_replace('/[^a-z0-9]+/i', '-', (string) $o['c']['company']));
+    if (isset($o['c']) && !empty($o['c']['pdf']) && is_file(dlDir() . '/' . $o['c']['pdf'])) ctStream(dlDir() . '/' . $o['c']['pdf'], (ctCu($o['c']) ? 'Peak-agreement-' : 'Peak-sponsorship-agreement-') . preg_replace('/[^a-z0-9]+/i', '-', (string) $o['c']['company']));
     http_response_code(404); header('Content-Type: text/plain; charset=utf-8'); echo 'Not found. Reply to the email this link came in, and Peak will send it again.'; exit;
 }
 
@@ -39,6 +39,7 @@ $page = function (string $title, string $inner, bool $wide = false) use ($h): vo
         '.brand{margin:0 0 14px;padding-bottom:12px;border-bottom:4px solid #23C5E2}.brand img{display:block;height:26px;width:auto;max-width:100%}main{border-top:6px solid #23C5E2}h1{font-size:22px;margin:0 0 6px;line-height:1.25}h2{font-size:17px;margin:22px 0 8px;padding-bottom:4px;border-bottom:2px solid #1F3D67}',
         '.sum{display:flex;flex-wrap:wrap;gap:8px 18px;background:#F3F5F7;border-radius:10px;padding:10px 14px;margin:10px 0}.sum b{display:block;font-size:18px}.sum span{font-size:13px;color:#5D6670}',
         '.doc{white-space:pre-wrap;font:14px/1.55 Georgia,"Times New Roman",serif;border:1px solid #BAC1C7;border-radius:10px;padding:14px 16px;max-height:60vh;overflow:auto;background:#FFFFFF}',
+        '.doc.fmt{white-space:normal}.doc.fmt h3{font:700 14px/1.3 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;letter-spacing:.02em;color:#1F3D67;margin:16px 0 6px;padding-bottom:3px;border-bottom:1px solid #BAC1C7}.doc.fmt h3:first-child{margin-top:0;font-size:16px;border:0}.doc.fmt p{margin:0 0 9px}',
         'label{display:block;margin:12px 0 4px;font-weight:600}input,textarea{width:100%;box-sizing:border-box;font:inherit;padding:9px;border:1px solid #BAC1C7;border-radius:8px;background:#fff;color:#231F20}',
         '.two{display:grid;grid-template-columns:1fr 1fr;gap:0 12px}@media(max-width:560px){.two{grid-template-columns:1fr}main{padding:18px 16px}}small,.soft{color:#5D6670;font-size:13px}',
         '.pad{position:relative;border:1px solid #5D6670;border-radius:10px;background:#fff;touch-action:none;margin-top:4px}.pad canvas{display:block;width:100%;height:170px;border-radius:10px}',
@@ -80,6 +81,8 @@ if (!isset($o['c'])) { http_response_code(404); $page('That link did not work', 
 $c = $o['c']; $D = $o['D']; $conf = $o['conf']; $st = ctState($c);
 $ver = $D ? dlLast($D) : null; if ($D) foreach ($D['versions'] as $x) if ($x['v'] === $c['v']) $ver = $x;
 $pdfLink = fn(array $c2) => '<p style="margin:14px 0 0"><a class="btn" href="?pdf=' . $h($c2['cid']) . '&amp;token=' . $h(ctTok($c2, 'pdf')) . '">Download the signed agreement (PDF)</a></p>';
+$cu = ctCu($c);   /* 11 Dec 2026: an agreement of its own (desk-contracts.php item 8): its words, its title, no Terms tick, no logo, its own countersigner */
+$docHtml = fn(string $t) => $cu ? '<div class="doc fmt" data-doc="1">' . ctDocHtml($h, $t) . '</div>' : '<div class="doc" data-doc="1">' . $h($t) . '</div>';
 if (!$D || !$ver) $page('This agreement was replaced', '<p style="margin:0">' . $h(ctClosedWhy('void')) . '</p>' . $phone);
 
 /* ---- Peak countersigns ---- */
@@ -90,7 +93,7 @@ if ($cs) {
     if (!empty($D['off'])) $page('Nothing to countersign', '<p style="margin:0">' . $h(CT_REMOVED) . '</p>' . $back);
     $viaApp = ($q['via'] ?? '') === 'app';   /* 10 Dec .4: opened from Contracts in the Peak app (desk-cosign.php ccOpen) */
     if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') ctCsSeen($c['cid'], bkBot($ua, (int) ($c['csMail']['at'] ?? 0)), $viaApp);   /* 10 Dec 2026: Tyler's open of his link */
-    $err = ''; $val = ['typed' => (string) ($c['csWho']['name'] ?? ''), 'title' => strcasecmp((string) ($c['csWho']['name'] ?? ''), $conf['csName']) === 0 ? $conf['peakTitle'] : ''];
+    $err = ''; $val = ['typed' => (string) ($c['csWho']['name'] ?? ''), 'title' => (string) ($c['csWho']['title'] ?? '') !== '' ? (string) $c['csWho']['title'] : (strcasecmp((string) ($c['csWho']['name'] ?? ''), $conf['csName']) === 0 ? $conf['peakTitle'] : '')];
     $ftok = substr(hash_hmac('sha256', 'ctform|cs|' . $c['cid'], dlKey()), 0, 24);
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         foreach ($val as $k => $v) if (isset($_POST[$k])) $val[$k] = (string) $_POST[$k];
@@ -101,7 +104,7 @@ if ($cs) {
     }
     $s = $c['signed'];
     $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '') . '<p class="soft" style="margin:0">' . $h($s['typed']) . ', ' . $h($s['fields']['signer_title']) . ', signed for ' . $h($s['fields']['legal_name']) . ' on ' . $h(date('F j, Y \a\t g:i a', (int) $s['at'])) . '. It is final once Peak countersigns.</p>'
-        . '<h2>The agreement</h2><div class="doc">' . $h($s['text']) . '</div><h2>Countersign for Peak</h2><form method="post" id="sf">'
+        . '<h2>The agreement</h2>' . $docHtml((string) $s['text']) . '<h2>Countersign for Peak</h2><form method="post" id="sf">'
         . '<div class="two"><div><label for="ty">Your name</label><input id="ty" name="typed" maxlength="100" required value="' . $h($val['typed']) . '"></div><div><label for="ti">Your title</label><input id="ti" name="title" maxlength="100" required value="' . $h($val['title']) . '"></div></div>';
     $page('Countersign: ' . $c['company'], $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for Peak Pickleball, and that my typed name and the signature above (drawn or typed) are my signature.', 'Countersign'), true);
 }
@@ -128,7 +131,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         if (!empty($r['ok'])) {
             $c2 = ctAll()['c'][$c['cid']];
             if ($r['state'] === 'countersign') $page('Signed. Thank you!', '<p class="ok">Signed.</p><p style="margin:0">' . $h(ctClosedWhy('countersign')) . '</p>' . $phone);
-            $page('Signed. Thank you!', '<p class="ok">Signed.</p><p style="margin:0">' . $h($c2['signed']['fields']['legal_name']) . '’s sponsorship agreement with Peak Pickleball is signed. Keep a copy:</p>' . $pdfLink($c2)
+            $page('Signed. Thank you!', '<p class="ok">Signed.</p><p style="margin:0">' . $h($c2['signed']['fields']['legal_name']) . '’s ' . $h(ctTitleOf($cu)) . ' with Peak Pickleball is signed. Keep a copy:</p>' . $pdfLink($c2)
                 . (!empty($c2['counter']['auto']) ? '<p style="margin:14px 0 0">Peak Pickleball has signed too (' . $h($c2['counter']['name']) . ', ' . $h($c2['counter']['title']) . '), so it is final.</p>' : '')
                 . '<p style="margin:14px 0 0">' . (($c2['post']['copy']['state'] ?? '') === 'sent' ? 'A copy is on its way to ' . $h($c2['to']) . '.' : 'Your copy could not be emailed just now, so download it above. Peak Pickleball will send it again.') . '</p>' . $phone);
         }
@@ -136,7 +139,7 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     }
 } else ctSeen($c['cid'], bkBot($ua, (int) $c['at']));
 
-$v = $ver; $draft = ctMerge((string) ctTpl(null, (int) $c['tv'])['text'], ctVals($D, $v, ctFieldsIn($val), $conf, ctNow(), $c));
+$v = $ver; $draft = $cu ? (string) $c['text'] : ctMerge((string) ctTpl(null, (int) $c['tv'])['text'], ctVals($D, $v, ctFieldsIn($val), $conf, ctNow(), $c));
 $T = ctTermsOf($c, $conf); $termsHref = ctTermsHref($T);
 $in = function (string $k, string $label, string $type = 'text', string $ac = '') use ($h, $val) {
     $req = in_array($k, CT_MUST, true) ? ' required' : '';
@@ -146,21 +149,21 @@ $in = function (string $k, string $label, string $type = 'text', string $ac = ''
 };
 $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
     . '<p class="soft" style="margin:0">Sent by ' . $h($c['by']) . ' at Peak Pickleball on ' . $h(date('F j, Y', (int) $c['at'])) . '. This link works until ' . $h(date('F j, Y', (int) $c['exp'])) . '.</p>'
-    . ctSumHtml($h, $D, $v)   /* 4 Dec 2026 (Matthew): the deposit taken, then the monthly amount; no total (the agreement says it), no Terms box up top (the tick at the bottom links them) */
+    . ($cu ? '<div class="sum"><div><b>' . $h(ctMoney((int) $v['totals']['first'])) . '</b><span>one-time ' . $h(dlCustomFee($cu)) . ', paid to Peak Pickleball</span></div></div>' : ctSumHtml($h, $D, $v))   /* 11 Dec: an agreement of its own: its one payment */   /* 4 Dec 2026 (Matthew): the deposit taken, then the monthly amount; no total (the agreement says it), no Terms box up top (the tick at the bottom links them) */
     . (!empty($c['updated']['line']) ? '<p class="upd" role="note" style="margin:0 0 10px;padding:9px 12px;border-radius:9px;background:#E6F7FB;color:#1F3D67"><b>Updated ' . $h(date('F j, Y', (int) $c['updated']['at'])) . ':</b> ' . $h((string) $c['updated']['line']) . '.</p>' : '')   /* 9 Dec 2026 (Change terms): the same link, the new version */
     . (!empty($c['amended']) ? '<p class="err" role="note" style="margin:0 0 10px">* Amended ' . $h((string) $c['amended']) . ': the Sponsorship Terms were updated. Please reread them before you sign.</p>' : '')   /* 9 Dec 2026 (Matthew: "add a little * at the top of everyones link saying it has been amended") */
-    . '<h2>The agreement</h2><div class="doc" data-doc="1">' . $h($draft) . '</div><p class="soft">The blanks fill in with your company’s details below when you sign.</p>'
+    . '<h2>The agreement</h2>' . $docHtml($draft) . ($cu ? '' : '<p class="soft">The blanks fill in with your company’s details below when you sign.</p>')
     . '<form method="post" enctype="multipart/form-data" id="sf"><input type="hidden" name="cv" value="' . (int) $c['v'] . '"><h2>Your company’s details</h2><p class="soft" style="margin:0">Check them, and fill in anything missing.</p>'
     . '<div class="two">' . $in('legal_name', 'Legal business name', 'text', 'organization') . $in('website', 'Website', 'text', 'url') . '</div>'
     . $in('address', 'Billing address')
     . '<div class="two">' . $in('signer_name', 'Signer’s name', 'text', 'name') . $in('signer_title', 'Signer’s title', 'text', 'organization-title') . '</div>'
     . '<div class="two">' . $in('billing_email', 'Billing email (invoices go here)', 'email', 'email') . $in('phone', 'Phone', 'tel', 'tel') . '</div>'
-    . '<div><label for="f-logo">Your logo for signage <small>(optional: PNG, SVG or PDF, up to ' . (int) (CT_LOGO_MAX / 1048576) . ' MB)</small></label><input id="f-logo" name="logo" type="file" accept=".png,.svg,.pdf,image/png,image/svg+xml,application/pdf"></div>'
+    . ($cu ? '' : '<div><label for="f-logo">Your logo for signage <small>(optional: PNG, SVG or PDF, up to ' . (int) (CT_LOGO_MAX / 1048576) . ' MB)</small></label><input id="f-logo" name="logo" type="file" accept=".png,.svg,.pdf,image/png,image/svg+xml,application/pdf"></div>')
     . '<div style="position:absolute;left:-9999px" aria-hidden="true"><label>Leave this empty <input name="website2" tabindex="-1" autocomplete="off"></label></div>'
     . '<h2>Sign</h2><label for="ty">Type your full name</label><input id="ty" name="typed" maxlength="100" required autocomplete="name" value="' . $h($val['typed']) . '">';
 $co = trim((string) ($val['legal_name'] ?? '')) !== '' ? (string) $val['legal_name'] : (string) $c['company'];
-$tick = '<label class="agree"><input type="checkbox" name="terms" value="1" id="agt" required> <span>I have read and agree to the <a href="' . $h($termsHref) . '" target="_blank" rel="noopener noreferrer">Sponsorship Terms dated ' . $h($T['date']) . '</a></span></label>';
-$page('Sponsorship agreement: ' . $co, $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for ' . $co . ', and that my typed name and the signature above (drawn or typed) are my signature.', 'Sign the agreement', $tick)
+$tick = $cu ? '' : '<label class="agree"><input type="checkbox" name="terms" value="1" id="agt" required> <span>I have read and agree to the <a href="' . $h($termsHref) . '" target="_blank" rel="noopener noreferrer">Sponsorship Terms dated ' . $h($T['date']) . '</a></span></label>';
+$page(($cu ? (string) $cu['title'] : 'Sponsorship agreement') . ': ' . $co, $f . ctPadHtml($h, $nonce, $ftok, 'I agree to this agreement for ' . $co . ', and that my typed name and the signature above (drawn or typed) are my signature.', 'Sign the agreement', $tick)
     . '<p class="soft" style="margin:14px 0 0">When you sign, we keep your name and title, the time, your IP address and your device (the kind and the browser) with the agreement.</p>' . $phone, true);
 
 /** the summary over the agreement: what was taken (or the first payment, if nothing was), then what is due each month or quarter */

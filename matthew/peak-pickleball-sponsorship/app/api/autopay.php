@@ -42,13 +42,14 @@ $phone = '<p style="margin:14px 0 0">Questions? Email ' . ACH_CANCEL_EMAIL . ' o
 $D = achOpen((string) ($q['d'] ?? ''), (string) ($q['token'] ?? ''));
 if (!$D) { http_response_code(404); $page('That link did not work', '<p style="margin:0">Reply to the email it came in, and Peak will send you a new one.</p>' . $phone); }
 $company = achCompany($D);
+$cu = dlCustom($D);   /* 11 Dec 2026: an agreement of its own (desk-contracts.php item 8): its one payment, its title */
 $payRows = function (array $rows) use ($h): string { $o = '<table class="pays">'; foreach ($rows as $r) $o .= '<tr><td>' . $h($r[0]) . '</td><td>' . $h($r[1]) . '</td></tr>'; return $o . '</table>'; };
 $STATE = ['due' => 'Scheduled', 'inv' => 'Scheduled', 'sent' => 'Processing', 'paid' => 'Paid', 'skip' => 'Paid', 'retry' => 'Returned: trying once more', 'failed' => 'Returned', 'stopped' => 'Cancelled'];
 
 /* autopay already on (or cancelled): what happens next */
 if (!empty($D['ach'])) {
     $A = $D['ach']; $rows = [];
-    foreach ((array) $A['plan'] as $p) { $P = $A['pulls'][(string) $p['k']] ?? []; $rows[] = [ctDay((string) $p['due']) . ($p['k'] === 0 ? ' (rest of the first payment)' : ''), dlUsd((int) ($P['amount'] ?? $p['amount'])) . ' · ' . ($STATE[$P['state'] ?? 'due'] ?? 'Scheduled')]; }
+    foreach ((array) $A['plan'] as $p) { $P = $A['pulls'][(string) $p['k']] ?? []; $rows[] = [ctDay((string) $p['due']) . ($p['k'] === 0 ? ' (' . ($cu ? (string) $p['what'] : 'rest of the first payment') . ')' : ''), dlUsd((int) ($P['amount'] ?? $p['amount'])) . ' · ' . ($STATE[$P['state'] ?? 'due'] ?? 'Scheduled')]; }
     if (!empty($A['stop'])) $page('Autopay is cancelled', '<p style="margin:0">Autopay for ' . $h($company) . ' was cancelled on ' . $h(date('F j, Y', (int) $A['stop']['at'])) . '. Peak will invoice the remaining payments by email.</p>' . $phone);
     $page('Autopay is on', '<p class="ok">Autopay is on.</p><p style="margin:0">' . $h($company) . '’s payments come from the ' . $h(strtolower(str_replace('_', ' ', (string) $A['acct']))) . ' account ending ' . $h($A['last4'] ?: '····') . ', authorized by ' . $h($A['auth']['name']) . ' on ' . $h(date('F j, Y', (int) $A['auth']['at'])) . '.</p>'
         . (!empty($A['paused']) ? '<p class="err" style="margin-top:12px">Autopay is paused because a payment was returned. Peak will be in touch.</p>' : '')
@@ -74,16 +75,17 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
     if (!achCaptchaOk((string) ($_POST['g-recaptcha-response'] ?? ''), $ip)) $err = 'Tick “I’m not a robot” and try again.';
     else {
         $r = achSetup((string) $D['did'], $_POST + ['agree' => ''], $ip, $ua, dlDevice());
-        if (!empty($r['ok'])) $page('Autopay is on', '<p class="ok">Done. Thank you!</p><p style="margin:0">Autopay is on for ' . $h($company) . ' from the account ending ' . $h($r['last4'] ?: '····') . '. Each payment is debited on its day; QuickBooks keeps the invoice and the payment together for Peak.</p>'
+        if (!empty($r['ok'])) $page('Autopay is on', '<p class="ok">Done. Thank you!</p><p style="margin:0">Autopay is on for ' . $h($company) . ' from the account ending ' . $h($r['last4'] ?: '····') . '. ' . ($cu ? 'The payment is debited once, on or after its date' : 'Each payment is debited on its day') . '; QuickBooks keeps the invoice and the payment together for Peak.</p>'
             . '<h2>Your authorization</h2><div class="auth">' . $h($words) . '</div><p class="soft">Keep a copy: print this page or save it. This link shows your payments and this authorization any time.</p>'
             . '<p style="margin:14px 0 0">To cancel, email ' . ACH_CANCEL_EMAIL . ' at least 3 business days before a payment date.</p>' . $phone);
         $err = (string) ($r['why'] ?? 'That did not go through. Try again.');
     }
 }
-$rows = []; foreach ($todo as $p) $rows[] = [ctDay((string) $p['due']) . ($p['k'] === 0 ? ' (the rest of the first payment)' : ''), dlUsd((int) $p['amount'])];
+$rows = []; foreach ($todo as $p) $rows[] = [ctDay((string) $p['due']) . ($p['k'] === 0 ? ' (' . ($cu ? (string) $p['what'] : 'the rest of the first payment') . ')' : ''), dlUsd((int) $p['amount'])];
 $opt = function (string $k, string $label) use ($h, $val) { return '<option value="' . $k . '"' . ($val['acct'] === $k ? ' selected' : '') . '>' . $h($label) . '</option>'; };
 $f = ($err !== '' ? '<p class="err" role="alert">' . $h($err) . '</p>' : '')
-    . '<p style="margin:0">Set up automatic bank payments (ACH) for ' . $h($company) . '’s Peak Pickleball sponsorship. Each payment is taken from your bank account on its day, and you get no invoices to pay by hand.</p>'
+    . ($cu ? '<p style="margin:0">Pay the ' . $h(dlCustomFee($cu)) . ' under ' . $h($company) . '’s ' . $h($cu['title']) . ' with Peak Pickleball by bank payment (ACH). It is taken from your bank account once, and you get no invoice to pay by hand.</p>'
+        : '<p style="margin:0">Set up automatic bank payments (ACH) for ' . $h($company) . '’s Peak Pickleball sponsorship. Each payment is taken from your bank account on its day, and you get no invoices to pay by hand.</p>')
     . '<h2>The payments</h2>' . $payRows($rows)
     . '<form method="post" id="af"><h2>Your bank account</h2>'
     . '<p class="lock">&#128274; <span>Your bank details go straight to Intuit (QuickBooks Payments), Peak’s payment processor. Peak never sees or keeps your account number.</span></p>'

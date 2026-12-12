@@ -180,7 +180,7 @@ function qbTakePay(array $b, string $me): array {
     $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines'])); $first = (int) $v['totals']['first'];
     $had = dlHad($D); if ($had > 0 && $had < $first) $first -= $had;   /* 3 Dec: a deposit recorded (or invoiced) already: the invoice is for the rest of the first payment */
     $inv = ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => date('Y-m-d'), 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => false,
-        'Line' => [$line($first, 'Peak Pickleball sponsorship, first payment: ' . $what . ' (' . $v['months'] . ' months from ' . date('M j, Y', strtotime($v['start'])) . ')')],
+        'Line' => [$line($first, ($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] . ', the ' . dlCustomFee($cu) : 'Peak Pickleball sponsorship, first payment: ' . $what . ' (' . $v['months'] . ' months from ' . date('M j, Y', strtotime($v['start'])) . ')')],   /* 11 Dec 2026: an agreement of its own */
         'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v']];   /* to QuickBooks: the customer's business name and email, the invoice lines, a deal reference (Traverse's privacy policy) */
     $x = qbApi('POST', '/invoice', $inv); if (isset($x['error'])) return $x;
     $I = $x['j']['Invoice'] ?? []; $iid = (string) ($I['Id'] ?? ''); if ($iid === '') return ['error' => 'QuickBooks did not make the invoice.'];

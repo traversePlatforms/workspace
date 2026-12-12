@@ -1,0 +1,129 @@
+# Zenith and Sky Vending: the desk send (DRAFT, nothing sent)
+
+11 December 2026. Matthew: "send this out in our desk system. So create a company for them add their info and start the process. However how I want this to work is I want to by pass the depost, by pass the welcome email and immediately send them the contract. And then once they sign it will send to tyler and he will counter sign then we will send an ach for the 2400."
+
+**Status: staged on the live Peak desk, NOT sent.** One command sends the contract email (below). Nothing has gone to Zenith, Tyler or anyone else.
+
+- Card: **Zenith and Sky Vending LLC** (kind: Vendor), card id `9b7e349a2f`
+- Proposal: `d12b4b55a8e`, one line "Launch Period fee", $2,400 once, pay in full, no deposit
+- Agreement: the v8 text word for word (`zenith-and-sky-placement-agreement-v8.html`, converted by `make-zenith-desk-agreement.cjs`, which checks all 2,009 words against the HTML). Only the signature block's blank lines and labels (PRINT NAME, TITLE, SIGNATURE, DATE, and the pre-typed "PRINT NAME: Akash Mainali" / "TITLE: Owner-Operator") are left to the signing page, which takes both parties' names, titles, dates and signatures and prints them on the PDF.
+- Countersigner for this deal only: Tyler Somogye, General Manager, tylersomogye@peakpickleball.us
+
+## The send command (run on the server, only on Matthew's go)
+
+```
+bash ~/jarvis/bin/sg.sh trav 'cd ~/www/traverseplatforms.com/public_html/peak-desk-28d38d/api && php desk.php as "Matthew Sharpe" ctsend --go "<Matthew'"'"'s words for this send>" < ~/zf/ctsend.json'
+```
+
+`~/zf/ctsend.json` on the server holds the proposal id, its version and Zenith's details (legal name, address, Akash Mainali, Owner-Operator, zenithandskyvending@gmail.com, (719) 355-8610, billing email the same Gmail). His words are kept on the contract and in the deals log.
+
+## 1. What Zenith gets when it is sent
+
+From: partnerships@peakpickleball.us (the desk email, as Matthew Sharpe)
+To: zenithandskyvending@gmail.com
+Subject: **Your Machine Placement Agreement with Peak Pickleball to sign**
+
+```
+Hi Akash,
+
+Here is the Machine Placement Agreement between Zenith and Sky Vending LLC and Peak Pickleball to review and sign.
+
+Review and sign it here:
+https://links.peakpickleball.us/sign/?c=<contract>&token=<token>
+
+On that page you can fill in or correct your company’s details before you sign. The link works until January 10, 2027.
+
+If anything looks wrong, reply to this email.
+
+Thanks,
+Matthew Sharpe
+Peak Pickleball Partnerships
+(303) 596-9515
+partnerships@peakpickleball.us
+
+Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920
+```
+
+(The expiry date is 30 days from the day it is sent; January 10, 2027 if it goes today.) The link is made at the moment of sending (links.peakpickleball.us/sign/?c=...&token=...), lasts 30 days, and is never an attachment.
+
+**The signing page** (screenshot: `/tmp/claude-1000/s/112285916551/scratchpad/zenith-sign.png`): Peak's logo; "Machine Placement Agreement: Zenith and Sky Vending LLC"; "Sent by Matthew Sharpe at Peak Pickleball on <date>. This link works until <date>."; a box "$2,400 one-time Launch Period fee (Section 5), paid to Peak Pickleball"; the full v8 text with its headings in capitals and every numbered section (incl. 6A and 16A) with its bold lead-in; the "entered into as of the ___ day" blank and the "Operational Start Date ___ / Vendor Initials ___ / Location Initials ___" line left blank as written; then their details (legal name, website (optional), billing address, signer's name and title, billing email, phone), prefilled; type your full name; "Type it for me" or "Draw it"; "I agree to this agreement for Zenith and Sky Vending LLC, and that my typed name and the signature above (drawn or typed) are my signature."; Sign the agreement. No Sponsorship Terms tick, no logo upload, no package or sponsorship wording outside the agreement's own text.
+
+After they sign, the page says: "Signed. You have signed. Peak countersigns next, and you will get the final copy by email."
+
+**PDF preview** (from the live desk, not signed): `/tmp/claude-1000/s/112285916551/scratchpad/zenith-preview.pdf`, 5 pages: the full v8 text, then the Vendor and Peak details, then Signatures (For the Vendor: Akash Mainali, Owner-Operator; For Peak Pickleball: Tyler Somogye, General Manager).
+
+## 2. What Tyler gets once Zenith signs
+
+From: Peak Partnerships (Peak's own Microsoft mailbox, as for Angelica and Natalie)
+To: tylersomogye@peakpickleball.us
+Subject: **Countersign: Zenith and Sky Vending LLC Machine Placement Agreement**
+
+```
+Hi Tyler,
+
+Akash Mainali signed Zenith and Sky Vending LLC's Machine Placement Agreement with Peak Pickleball. It is final once Peak countersigns:
+https://links.peakpickleball.us/sign/?cs=<contract>&token=<token>
+
+The link works until <44 days after sending>.
+```
+
+(The "Or sign in the Peak app: Contracts." line is left out while Contracts in the Peak app is switched off, as it is now.) This goes to Tyler for this deal whatever the desk's own Peak's-signature setting says. Matthew also gets the desk alert "Signed by Akash Mainali: Zenith and Sky Vending LLC, $2,400. Waiting on Tyler Somogye to countersign".
+
+Tyler's page has his name and "General Manager" filled in, the agreement as Zenith signed it, a signature box and "I agree to this agreement for Peak Pickleball ...", Countersign.
+
+## 3. What Zenith gets once Tyler countersigns
+
+At that moment the desk makes one QuickBooks invoice for $2,400 (line: "Peak Pickleball Machine Placement Agreement, the Launch Period fee (Section 5)"; not emailed by QuickBooks) and sends the signed copy. No welcome email, no receipt.
+
+From: partnerships@peakpickleball.us (Peak Partnerships)
+To: zenithandskyvending@gmail.com
+Subject: **Your signed Machine Placement Agreement with Peak Pickleball**
+
+```
+Hi Akash,
+
+Thank you for signing. Here is the signed Machine Placement Agreement between Zenith and Sky Vending LLC and Peak Pickleball (PDF):
+https://links.peakpickleball.us/sign/?pdf=<contract>&token=<token>
+
+Under the agreement, Zenith and Sky Vending LLC pays Peak Pickleball the one-time Launch Period fee (Section 5) of $2,400. You can pay it by ACH from your bank account. Set it up here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):
+https://traverseplatforms.com/peak-autopay/?d=d12b4b55a8e&token=<token>
+
+The $2,400 is taken from your bank account once, after you set it up.
+
+Signed <date> by Akash Mainali, and countersigned <date> by Tyler Somogye for Peak Pickleball.
+
+Thanks,
+Peak Partnerships
+Peak Pickleball
+partnerships@peakpickleball.us
+(719) 377-4725
+
+Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920
+```
+
+**The signed PDF:** Peak's logo, "MACHINE PLACEMENT AGREEMENT", Zenith and Sky Vending LLC, the reference; the full v8 text; Signatures: "For the Vendor: Zenith and Sky Vending LLC", Akash's signature, "Akash Mainali, Owner-Operator · zenithandskyvending@gmail.com", signed online <date and time> with IP and device; "For Peak Pickleball", Tyler's signature, "Tyler Somogye, General Manager", countersigned <date and time> with IP and device.
+
+**The ACH page** (traverseplatforms.com/peak-autopay/): "Autopay for Zenith and Sky Vending LLC"; "Pay the Launch Period fee (Section 5) under Zenith and Sky Vending LLC's Machine Placement Agreement with Peak Pickleball by bank payment (ACH). It is taken from your bank account once, and you get no invoice to pay by hand."; one row: "<the day they set it up> (the Launch Period fee (Section 5)) $2,400"; bank details (straight to Intuit); the authorization they tick:
+
+```
+I authorize ST4C Holdings LLC dba Peak Pickleball ("Peak") to debit the bank account I entered above by ACH for this payment under Zenith and Sky Vending LLC's Machine Placement Agreement with Peak, signed on <date>:
+- <the day they set it up>: $2,400 (the Launch Period fee (Section 5))
+The debit is made on or after the date above (a weekend or bank holiday moves it to the next business day). This authorization covers only the payment listed above. I can cancel it by emailing partnerships@peakpickleball.us at least 3 business days before the payment date. Cancelling doesn't cancel what is owed under the agreement. If the debit is returned, Peak may try it once more, 3 days later, and will tell me. I confirm that I may approve debits from this account for Zenith and Sky Vending LLC.
+```
+
+The daily ACH run then pulls the $2,400 once by eCheck against that invoice and records the payment in QuickBooks.
+
+## For Matthew to decide
+
+1. **When the $2,400 is pulled.** Section 5 says it is "due within seven (7) business days after the Operational Start Date". The ACH as built is pulled at the next daily run after Akash sets it up, which may be before the machines are in. If you want it to wait for the start date, say so and it can be held until a date you give.
+2. **The QuickBooks product.** The desk has no product set for invoices, so it uses the one whose name has "sponsor" in it. The line's description names the Machine Placement Agreement and the fee, but the product name on the invoice may say sponsorship. If you want a "Vending placement" product, add it in QuickBooks and say which.
+3. **Billing email.** The agreement gives one email; billing email is set to the same Gmail. Akash can change it on the signing page.
+4. **The blanks.** The "entered into as of the ___ day of ___, 20__" line and the Operational Start Date / initials line stay blank, as written; the dated signatures carry when each party signed.
+5. **The $1,000 a month from month 4 and the profit share** are not on the desk; only the $2,400 is.
+
+## Fact-check log
+
+- Verified against `zenith-and-sky-placement-agreement-v8.html`: every word of the agreement in order (script check, 2,009 words); party names, addresses, phones and emails as in its signature block; $2,400 Launch Period fee (Section 5).
+- Verified on the live server (11 Dec): ACH master switch on (Matthew, 7 Dec), QuickBooks connected in production with the Payments scope, reCAPTCHA keys present, so autopay is open; Peak's signature setting is "a person countersigns" with Tyler; Online signing live is off (only Matthew's own login and the early list may send, so the send goes as Matthew with his words); desk emails on; Matthew's desk signature as quoted.
+- Live setup run 11 Dec ~8:46 pm MT: data backed up first (~/upload-backups/peak-desk-data-before-zenith-flow-20261211.tgz); the desk's prep of the send matched the agreement text exactly (sameText true); PDF preview printed (5 pages).
+- Not verified: Akash's billing email (assumed the agreement's Gmail).

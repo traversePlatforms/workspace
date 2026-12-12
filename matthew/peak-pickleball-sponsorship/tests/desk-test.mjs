@@ -3453,6 +3453,85 @@ try {
       ok(z.code === 0 && H.pays.length === 3 && H.pays[2].qb && H.pays[2].qb.via && QB.qpays.length === nQ3, 'recorded through J.A.R.V.I.S.: saved on the desk, nothing sent to QuickBooks until a tap');
       await b('dealdel', { did: didH }).catch(() => {}); }
     for (const dd of [S0.did, did, did2, did3, did4, did5, did6, did7]) await b('dealdel', { did: dd }).catch(() => {});
+    /* ---- an agreement of its own on one proposal (11 Dec 2026, Matthew: Zenith and Sky Vending's placement agreement v8, "by pass the depost,
+       by pass the welcome email and immediately send them the contract ... tyler ... will counter sign then we will send an ach for the 2400").
+       The real v8 text (make-zenith-desk-agreement.cjs), word for word; its own countersigner whatever sigMode says; no Terms tick, no logo,
+       no welcome or receipt; the signed copy carries the autopay link for one $2,400 payment. Sponsorship proposals unchanged. */
+    console.log('An agreement of its own (2026-12-11, Zenith)');
+    {
+      const { inflateSync } = await import('node:zlib');
+      const ZJ = JSON.parse(readFileSync(join(ROOT, '../clients/peak-pickleball/zenith-and-sky-placement-agreement-v8-desk.json'), 'utf8'));
+      const CSX = { name: 'Casey Counter', title: 'Ops Lead', email: 'casey.counter@example.com' }, ZB = { ...ZJ, cs: CSX };   /* a countersigner the settings don't name */
+      const php = (args, body) => new Promise((res) => { const p = execFile('php', [join(WEB, 'api/desk.php'), ...args], { env, maxBuffer: 64 * 1024 * 1024 }, (e, so) => res({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify(body)); });
+      const words = (t) => t.replace(/\s+/g, ' ').trim();
+      const dec = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&amp;/g, '&').replace(/&#039;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+      const sigMode0 = (await a('data')).ctConf.sigMode;
+      r = await a('add', { world: 'sponsor', name: 'Zenith Test Vending LLC', kind: 'Vendor', phone: '(719) 555-8610', cname: 'Akira Test', cemail: 'akira@zenith-test.example', cphone: '(719) 555-8610', cpos: 'Owner-Operator' }); const zco = r.id;
+      r = await a('dealsave', { id: zco, cu: [{ name: 'Launch Period fee', amount: 2400, per: 'once' }], months: 12, plan: 'full', deposit: false }); const zd = r.did;
+      let ZD = dealsRaw()[zd]; ok(r.ok && ZD.versions[0].totals.total === 240000 && ZD.versions[0].totals.first === 240000 && ZD.versions[0].schedule.length === 1 && !ZD.versions[0].deposit, 'the proposal: one $2,400 payment, no deposit');
+      let z = await php(['dealcustom', zd], ZB); ok(z.code === 1 && /Matthew's words/.test(z.out) && !dealsRaw()[zd].custom, 'dealcustom without Matthew’s words: refused, nothing saved');
+      z = await php(['dealcustom', zd, '--go', 'yes'], { ...ZB, text: ZB.text + '\n\n[PLACEHOLDER]' }); ok(z.code === 1 && !dealsRaw()[zd].custom, 'a [bracketed] hole in the text: refused');
+      z = await php(['dealcustom', zd, '--go', 'Matthew 11 Dec: send this out in our desk system'], ZB); ZD = dealsRaw()[zd];
+      ok(z.code === 0 && ZD.custom && ZD.custom.text === ZJ.text && ZD.custom.title === 'Machine Placement Agreement' && ZD.custom.cs.email === CSX.email && /send this out/.test(ZD.custom.go), 'dealcustom with his words: the v8 text kept on the proposal word for word, with its countersigner and his words');
+      await a('dealctf', { did: zd, fields: { legal_name: 'Zenith Test Vending LLC', address: '1 Test Dr, Colorado Springs, CO 80920', signer_name: 'Akira Test', signer_title: 'Owner-Operator', email: 'akira@zenith-test.example', phone: '(719) 555-8610', billing_email: 'akira@zenith-test.example' } });
+      let P = await a('ctprep', { did: zd });
+      ok(P.ok && P.text === ZJ.text && P.tv === 0 && !P.placeholder && P.block === '' && P.custom && P.custom.party === 'Vendor' && P.custom.fee === 'Launch Period fee (Section 5)' && P.fields.address === '1 Test Dr, Colorado Springs, CO 80920', 'Send to sign’s preview: the v8 text exactly, no template, nothing blocking, the saved details');
+      ok(P.email.subject === 'Your Machine Placement Agreement with Peak Pickleball to sign' && /^Hi Akira,\n\nHere is the Machine Placement Agreement between Zenith Test Vending LLC and Peak Pickleball to review and sign\./.test(P.email.text) && !/sponsor/i.test(P.email.text), 'the email: its title, no sponsorship words');
+      ok((await a('ctdealpost', { did: zd, what: 'welcome', preview: true }))._status === 409 && (await a('ctdealpost', { did: zd, what: 'receipt', preview: true }))._status === 409 && (await a('ctdealpost', { did: zd, what: 'welcome', outside: true }))._status === 409, 'no welcome email and no receipt from this proposal (not even marked outside)');
+      { const pv = await fetch(ORIGIN + '/api/desk.php?action=ctpdfprev&did=' + zd, { headers: { Cookie: a.cookie() } }), raw = Buffer.from(await pv.arrayBuffer()).toString('latin1'); let txt = '';
+        for (const m of raw.matchAll(/stream\n([\s\S]*?)\nendstream/g)) { try { txt += inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1'); } catch {} }
+        ok(pv.status === 200 && /\(MACHINE PLACEMENT AGREEMENT\)/.test(txt) && /\(For the Vendor: Zenith Test Vending LLC\)/.test(txt) && /\(Casey Counter, Ops Lead\)/.test(txt) && /PREVIEW/.test(txt) && !/For the sponsor|SPONSORSHIP AGREEMENT/.test(txt), 'Preview the contract: the PDF has its title, For the Vendor, its countersigner, PREVIEW'); }
+      const FZ = { ...P.fields };
+      z = await php(['as', 'Matthew Sharpe', 'ctsend'], { did: zd, v: 1, fields: FZ }); ok(z.code === 3 && /^REFUSED: /.test(z.out), 'as Matthew without his words: the send is refused');
+      let g0 = GM.sent.length; z = await php(['as', 'Matthew Sharpe', 'ctsend', '--go', 'Matthew 11 Dec: immediately send them the contract'], { did: zd, v: 1, fields: FZ });
+      const zm = GM.sent.slice(g0).map(mimeParts); const zlink = ((zm[0] || {}).text || '').match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/)?.[0] || '';
+      const zcid = JSON.parse(z.out).cid; let CZ = JSON.parse(readFileSync(join(DLD, 'contracts.json'), 'utf8')).c[zcid];
+      ok(z.code === 0 && zm.length === 1 && zm[0].subject === 'Your Machine Placement Agreement with Peak Pickleball to sign' && zlink && !/sponsor/i.test(zm[0].text), 'as Matthew with his words: ONE email to the vendor, the link in it, no sponsorship words');
+      ok(CZ.custom && CZ.custom.title === 'Machine Placement Agreement' && CZ.text === ZJ.text && !CZ.terms && CZ.tv === 0 && CZ.go && /immediately send/.test(CZ.go.words), 'the contract keeps the v8 text as sent, no Sponsorship Terms, his words');
+      /* the signing page as the vendor sees it */
+      let hz = await (await fetch(zlink)).text(); const docZ = (hz.match(/<div class="doc fmt" data-doc="1">([\s\S]*?)<\/div>/) || [])[1] || '';
+      ok(/<title>Peak Pickleball: Machine Placement Agreement: Zenith Test Vending LLC<\/title>/.test(hz) && /<h3>PLACEMENT, EXCLUSIVITY, TERM &amp; COMPENSATION<\/h3>/.test(docZ) && /<b>6A\. Profit Share\.<\/b>/.test(docZ) && /<b>16A\. Attorneys&#039; Fees and Collection Costs\.<\/b>/.test(docZ), 'the signing page: its title, headings, numbered sections (6A, 16A) in bold');
+      ok(words(dec(docZ)) === words(ZJ.text), 'the signing page shows every word of v8, in order, nothing added');
+      const outsideDoc = hz.replace(/<div class="doc fmt" data-doc="1">[\s\S]*?<\/div>/, '');
+      ok(!/name="terms"/.test(hz) && !/name="logo"/.test(hz) && !/sponsor/i.test(outsideDoc) && /\$2,400<\/b><span>one-time Launch Period fee \(Section 5\), paid to Peak Pickleball/.test(hz) && /Operational Start Date: ______________________, 20___/.test(docZ), 'no Terms tick, no logo, no sponsorship words outside the agreement; the one-time fee up top; the start date line left blank');
+      /* signs: no Terms tick needed; goes to ITS countersigner, whatever sigMode says */
+      const nf0 = lines('notify-out.jsonl').length; g0 = GM.sent.length;
+      let y = await post(zlink, { ...FZ, typed: 'Akira Test', agree: '1', sig: SIGC, ft: ft(hz) }); CZ = JSON.parse(readFileSync(join(DLD, 'contracts.json'), 'utf8')).c[zcid];
+      const csN = lines('notify-out.jsonl').slice(nf0).map((l) => JSON.parse(l)).find((m) => /Countersign/.test(m.subject));
+      ok(/Peak countersigns next/.test(y.t) && CZ.state === 'countersign' && CZ.sigMode === 'person' && CZ.csWho.email === CSX.email && !CZ.signed.terms && CZ.signed.text === ZJ.text && !CZ.signed.logo, 'signed without a Terms tick: waits on ITS countersigner (sigMode is ' + sigMode0 + ' for everyone else)');
+      ok(csN && csN.to === CSX.email && csN.subject === 'Countersign: Zenith Test Vending LLC Machine Placement Agreement' && /signed Zenith Test Vending LLC's Machine Placement Agreement with Peak Pickleball/.test(csN.body) && !/sponsor/i.test(csN.body), 'the countersign email: to its countersigner, its title');
+      ok(GM.sent.slice(g0).map(mimeParts).every((m) => !/welcome/i.test(m.subject)) && !dealsRaw()[zd].signed, 'nothing to the vendor yet, no welcome; not final');
+      /* the countersign */
+      const csl = csN.body.match(/https?:\/\/\S+\?cs=\S+/)[0]; const hc = await (await fetch(csl)).text();
+      ok(/name="typed"[^>]*value="Casey Counter"/.test(hc) && /name="title"[^>]*value="Ops Lead"/.test(hc) && /<h3>EXECUTION &amp; SIGNATURES<\/h3>/.test(hc), 'the countersign page: its countersigner’s name and title in, the agreement formatted');
+      g0 = GM.sent.length; const nInv = Object.keys(QB.invoices).length;
+      y = await post(csl, { typed: 'Casey Counter', title: 'Ops Lead', agree: '1', sig: SIGC, ft: ft(hc) }); ZD = dealsRaw()[zd]; CZ = JSON.parse(readFileSync(join(DLD, 'contracts.json'), 'utf8')).c[zcid];
+      const after = GM.sent.slice(g0).map(mimeParts), copyZ = after.find((m) => /signed Machine Placement Agreement/.test(m.subject));
+      ok(/Done\. Thank you!/.test(y.t) && CZ.state === 'signed' && ZD.signed && ZD.signed.counter.name === 'Casey Counter' && after.length === 1 && copyZ && !after.some((m) => /welcome/i.test(m.subject)), 'countersigned: final; ONE email to the vendor (the signed copy), no welcome');
+      const azurl = (copyZ.text.match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+      ok(copyZ.subject === 'Your signed Machine Placement Agreement with Peak Pickleball' && /Under the agreement, Zenith Test Vending LLC pays Peak Pickleball the one-time Launch Period fee \(Section 5\) of \$2,400\./.test(copyZ.text) && azurl && /The \$2,400 is taken from your bank account once, after you set it up\./.test(copyZ.text) && /countersigned .+ by Casey Counter for Peak Pickleball/.test(copyZ.text) && !/sponsor/i.test(copyZ.text), 'the signed copy: who pays whom, $2,400, the autopay link, no sponsorship words');
+      const inv = QB.invoices[ZD.pay.inv]; ok(Object.keys(QB.invoices).length === nInv + 1 && inv && inv.Line[0].Amount === 2400 && /^Peak Pickleball Machine Placement Agreement, the Launch Period fee \(Section 5\)/.test(inv.Line[0].Description) && !ZD.pay.rest, 'QuickBooks: one $2,400 invoice named for the agreement and the fee, nothing repeating');
+      { const pdfL = copyZ.text.match(/https?:\/\/\S+\?pdf=c[0-9a-f]{10}&token=[0-9a-f]{32}/)[0], buf = Buffer.from(await (await fetch(pdfL)).arrayBuffer()), raw = buf.toString('latin1'); let txt = '';
+        for (const m of raw.matchAll(/stream\n([\s\S]*?)\nendstream/g)) { try { txt += inflateSync(Buffer.from(m[1], 'latin1')).toString('latin1'); } catch {} }
+        ok(raw.startsWith('%PDF-') && /\(MACHINE PLACEMENT AGREEMENT\)/.test(txt) && /\(6A\. Profit Share\.\)/.test(txt) && /\(For the Vendor: Zenith Test Vending LLC\)/.test(txt) && /\(Akira Test, Owner-Operator/.test(txt) && /\(Casey Counter, Ops Lead\)/.test(txt) && /Countersigned /.test(txt) && !/Sponsorship Terms/.test(txt) && !/For the sponsor/.test(txt), 'the signed PDF: its title, its sections, For the Vendor and For Peak with names, titles, dates and both signatures; no Sponsorship Terms'); }
+      /* the autopay page: one payment of $2,400 */
+      let ha = await (await fetch(azurl)).text();
+      ok((ha.match(/<tr>/g) || []).length === 1 && /\(the Launch Period fee \(Section 5\)\)<\/td><td>\$2,400<\/td>/.test(ha) && /This authorization covers only the payment listed above\./.test(ha) && /Machine Placement Agreement with Peak/.test(ha) && !/sponsor/i.test(ha), 'the autopay page: ONE payment, $2,400, the Launch Period fee; the authorization covers only it; no sponsorship words');
+      rmSync(join(DLD, 'ach-tries.json'), { force: true });   /* the page allows 10 tries an hour from one address; the tests above used them */
+      let x = await post(azurl, { ft: ft(ha), th: thOf(ha), typed: 'Akira Test', title: 'Owner-Operator', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000555444333') }); ZD = dealsRaw()[zd];
+      if (!ZD.ach) console.log('    (autopay page said: ' + (x.t.match(/<p class="err"[^>]*>([^<]*)/) || x.t.match(/<h1>([^<]*)/) || [, x.t.slice(0, 200)])[1] + ')');
+      ok(ZD.ach && /Autopay is on/.test(x.t) && /debited once/.test(x.t) && ZD.ach.on && ZD.ach.plan.length === 1 && ZD.ach.plan[0].amount === 240000 && ZD.ach.plan[0].inv === ZD.pay.inv, 'set up: a one-item plan, $2,400, on the invoice already made');
+      QB.pm.next = 'PENDING'; const nE = QB.pm.calls.filter((c) => /echecks$/.test(c.p) && c.m === 'POST').length; const RZ = await run(today); ZD = dealsRaw()[zd]; const ec = QB.pm.calls.filter((c) => /echecks$/.test(c.p) && c.m === 'POST');
+      if (!(ZD.ach && ZD.ach.pulls['0'])) console.log('    (run: ' + JSON.stringify(RZ) + '; plan ' + JSON.stringify(ZD.ach && ZD.ach.plan) + '; pulls ' + JSON.stringify(ZD.ach && ZD.ach.pulls) + '; today ' + today + '; eChecks ' + (ec.length - nE) + ')');
+      const ecZ = ec.slice(nE).filter((c) => /^Peak Pickleball Machine Placement Agreement, the Launch Period fee/.test(String(c.body.description)));   /* the run may also pull another test deal that is due today */
+      ok(ZD.ach && ZD.ach.pulls['0'] && Object.keys(ZD.ach.pulls).length === 1 && ['sent', 'paid'].includes(ZD.ach.pulls['0'].state) && ZD.ach.pulls['0'].amount === 240000 && ecZ.length === 1 && ecZ[0].body.amount === '2400.00', 'the run: one eCheck for $2,400, named for the agreement');
+      z = await php(['dealcustom', zd, '--go', 'yes'], ZB); ok(z.code === 1, 'dealcustom on a signed proposal: refused');
+      /* a sponsorship proposal on the same desk: as before */
+      const dN = (await a('dealsave', { id: zco, ...lineOf })).did; P = await a('ctprep', { did: dN });
+      ok(P.ok && P.custom === null && P.text !== ZJ.text && P.email.subject === 'Your Peak Pickleball sponsorship agreement to sign' && (await a('data')).ctConf.sigMode === sigMode0, 'a sponsorship proposal: the template and its email as before; sigMode untouched');
+      for (const dd of [zd, dN]) await a('dealdel', { did: dd }).catch(() => {});
+      await a('del', { id: zco }).catch(() => {});
+    }
   }
   /* ---- Hiring (2026-12-01, Cai: "so we aren't using multiple calendars"; Matthew: only Matthew Sharpe, Brandon Long and Cai Silva see it) ----
      Candidates and interviews; interviews on the Tours calendar and busy on the booking schedule; nobody else gets any of it from the server;
@@ -4637,7 +4716,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-11.4' && old !== pg, 'the build stamp is 2026-12-11.4 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-11.5' && old !== pg, 'the build stamp is 2026-12-11.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

@@ -105,7 +105,7 @@ function achPlan(array $D, string $today): array {
     $v = dlCloseVer($D); $first = (int) $v['totals']['first']; $rest = array_slice((array) $v['schedule'], 1);
     $paid = array_sum(array_map(fn($p) => (int) ($p['amount'] ?? 0), (array) ($D['pays'] ?? [])));
     $out = []; $owed0 = max(0, $first - $paid);
-    if ($owed0 > 0) { $x = ['k' => 0, 'due' => $today, 'amount' => $owed0, 'what' => 'the rest of the first payment'];
+    if ($owed0 > 0) { $x = ['k' => 0, 'due' => $today, 'amount' => $owed0, 'what' => ($cu = dlCustom($D)) ? 'the ' . dlCustomFee($cu) : 'the rest of the first payment'];   /* 11 Dec 2026: an agreement of its own names its one payment */
         if (!empty($D['pay']['inv']) && empty($D['pay']['paid']) && (int) ($D['pay']['amount'] ?? 0) === $owed0) $x['inv'] = (string) $D['pay']['inv'];
         $out[] = $x; }
     $extra = max(0, $paid - $first); $d0 = achDay0($D, $today); $n = count($rest);
@@ -121,7 +121,13 @@ function achPlan(array $D, string $today): array {
 /** the authorization the sponsor accepts, word for word (kept with their name, the time, IP, device and the version) */
 function achWords(array $D, array $plan, string $company): string {
     $conf = function_exists('ctConf') ? ctConf() : ['peakLegal' => '']; $peak = trim((string) $conf['peakLegal']) !== '' ? (string) $conf['peakLegal'] . ' ("Peak")' : 'Peak Pickleball ("Peak")';
-    $L = []; foreach ($plan as $p) if (empty($p['skip'])) $L[] = '- ' . ctDay((string) $p['due']) . ': ' . dlUsd((int) $p['amount']) . ($p['k'] === 0 ? ' (the rest of the first payment)' : '');
+    $L = []; foreach ($plan as $p) if (empty($p['skip'])) $L[] = '- ' . ctDay((string) $p['due']) . ': ' . dlUsd((int) $p['amount']) . ($p['k'] === 0 ? ' (' . (dlCustom($D) ? (string) $p['what'] : 'the rest of the first payment') . ')' : '');
+    if ($cu = dlCustom($D))   /* 11 Dec 2026: an agreement of its own: this one payment only */
+        return 'I authorize ' . $peak . ' to debit the bank account I entered above by ACH for this payment under ' . $company . '’s ' . $cu['title'] . ' with Peak, signed on '
+            . date('F j, Y', (int) $D['signed']['at']) . ":\n" . implode("\n", $L) . "\n"
+            . 'The debit is made on or after the date above (a weekend or bank holiday moves it to the next business day). This authorization covers only the payment listed above. '
+            . 'I can cancel it by emailing ' . ACH_CANCEL_EMAIL . ' at least 3 business days before the payment date. Cancelling doesn’t cancel what is owed under the agreement. '
+            . 'If the debit is returned, Peak may try it once more, 3 days later, and will tell me. I confirm that I may approve debits from this account for ' . $company . '.';
     return 'I authorize ' . $peak . ' to debit the bank account I entered above by ACH for the payments under ' . $company . '’s sponsorship agreement with Peak, signed on '
         . date('F j, Y', (int) $D['signed']['at']) . ":\n" . implode("\n", $L) . "\n"
         . 'Each debit is made on or after its due date (a weekend or bank holiday moves it to the next business day). This authorization lasts until every payment under the agreement is made. '
@@ -264,7 +270,7 @@ function achPull(array $D, array $p, array $P): string {
         $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
         $email = (string) ($A['auth']['email'] ?? '') ?: (string) ($D['pay']['email'] ?? '');
         $body = ['CustomerRef' => ['value' => (string) $A['cust']], 'TxnDate' => achToday(), 'DueDate' => (string) $p['due'], 'AllowOnlineACHPayment' => false, 'AllowOnlineCreditCardPayment' => false, 'EmailStatus' => 'NotSet',
-            'Line' => [['Amount' => round($amt / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr('Peak Pickleball sponsorship, ' . $p['what'] . ' (autopay by ACH): ' . $what, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($amt / 100, 2)]]],
+            'Line' => [['Amount' => round($amt / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ' (autopay by ACH): ' . $what, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($amt / 100, 2)]]],
             'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', autopay ' . $k];
         if (filter_var($email, FILTER_VALIDATE_EMAIL)) $body['BillEmail'] = ['Address' => $email];
         $x = qbApi('POST', '/invoice', $body); if (isset($x['error'])) { dlLog(['t' => 'ach-invoice-error', 'did' => $did, 'k' => $k]); return 'errors'; }
@@ -280,7 +286,7 @@ function achPull(array $D, array $p, array $P): string {
     $P['tries'] = (int) $P['tries'] + 1; $P['amount'] = $amt;
     $rid = achRid('echeck', $did, $k, (string) $P['tries'], (string) $A['bank']);
     $x = achApi('POST', '/quickbooks/v4/payments/echecks', ['amount' => number_format($amt / 100, 2, '.', ''), 'bankAccountOnFile' => (string) $A['bank'], 'paymentMode' => 'WEB',
-        'description' => mb_substr('Peak Pickleball sponsorship, ' . $p['what'] . ', QuickBooks invoice ' . ($P['doc'] ?? $inv), 0, 4000)], $rid);
+        'description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ', QuickBooks invoice ' . ($P['doc'] ?? $inv), 0, 4000)], $rid);
     if (isset($x['error'])) {
         $s = (int) ($x['s'] ?? 0);
         if ($s === 0 || $s >= 500 || $s === 401) { $P['tries']--; $P['lastErr'] = ['at' => time(), 's' => $s]; achPullSave($did, $k, $P); return 'errors'; }   /* no answer: tried again next run, same Request-Id */
