@@ -97,7 +97,7 @@
                   home: today's 5-star batch, contracts for him to sign, review replies to approve, follow-ups due, Inbox emails nobody has
                   taken) and My leads (?action=myleads: emails to answer)
        the rest   api/todo.php beside this page (his one sign-in): Posts drafts waiting for his OK (Peak, Surge, Traverse; Sixfold's
-                  newsletter only, as Jen approves Sixfold's posts), the Prospect Desk's follow-ups due and warm replies
+                  newsletter only: this count leaves Sixfold's social posts out), the Prospect Desk's follow-ups due and warm replies
      A count that can't be had is left out, never shown as 0. Tours are left out on purpose (Matthew doesn't handle Peak tours). */
   var TD_CO = [['peak', 'Peak Pickleball'], ['sixfold', 'Sixfold'], ['traverse', 'Traverse'], ['surge', 'Surge']];
   /* 12 Dec 2026 (Matthew: "have a bubble in there that links to my full to-do list make it a widget that displays numbers on it as well as
@@ -148,7 +148,7 @@
       if (!j || j.signin || !j.ok) { out = true; return; }
       var P = j.posts || {}, X = j.prospects || {}; if (j.register && typeof j.register.open === 'number') REG = j.register;
       add('peak', 7, P.peak, 'Posts waiting for your OK', '/posts-9f88b1/');
-      add('sixfold', 1, P.sixfold_nl, 'Newsletter issues waiting for your OK', '/posts-ab8c57/', 'Jen approves Sixfold’s posts; the newsletter is yours');
+      add('sixfold', 1, P.sixfold_nl, 'Newsletter issues waiting for your OK', '/posts-ab8c57/', 'Counts Sixfold’s newsletter issues only, not its social posts');
       if (X.due) add('traverse', 1, X.due, 'Prospect follow-ups due', '/prospects-47bfe6/#due', X.due.late ? fmt(X.due.late) + ' late' : '');
       add('traverse', 2, X.warm, 'Warm prospect replies to answer', '/prospects-47bfe6/');
       add('traverse', 3, P.traverse, 'Posts waiting for your OK', '/posts-b7bd0e/');

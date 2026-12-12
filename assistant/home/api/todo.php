@@ -3,8 +3,8 @@ declare(strict_types=1);
 /* The to-do card on the main Traverse home (12 Dec 2026, Matthew: "add some stats like we do for peak, that has like to do I need to do for
    each company etc."). Matthew's own counts from files this server already holds, read only (nothing here writes any app's data):
      posts      drafts waiting for an approver's OK in each company's Posts app (state.json; a draft with an open change request waits on the
-                editor, so it is left out, as the app itself counts it). Sixfold: newsletters only (Jen approves Sixfold's social posts;
-                every newsletter issue is Matthew's own approval).
+                editor, so it is left out, as the app itself counts it). Sixfold: newsletters only (this count leaves Sixfold's social posts
+                out; every newsletter issue is Matthew's own approval. 12 Dec 2026: Jen no longer approves Sixfold's posts).
      prospects  the Traverse Prospect Desk (events.log replayed for status, next step and warm-reply flags only): follow-ups due today or
                 late, and warm replies flagged for him on companies not yet moved on from the first stages.
    Peak's lines come to the page from the Peak app itself (its own sign-in), not from here.
