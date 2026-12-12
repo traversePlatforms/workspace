@@ -24,7 +24,7 @@ if (!process.env.TZ) process.env.TZ = 'America/Denver';
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const REPO = join(ROOT, '..', '..');
 const sharp = createRequire(join(REPO, 'package.json'))('sharp');
-const OUT = join(ROOT, 'desk-how-to-shots');
+const OUT = join(ROOT, 'howto', 'shots');
 const SERVE = process.argv.includes('--serve');
 const ONLY = (process.argv.find((a) => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -98,7 +98,7 @@ writeFileSync(join(LD, 'prop-makers.json'), JSON.stringify({ [S1.toLowerCase()]:
 const WEB = join(LD, 'web'); mkdirSync(WEB); cpSync(join(ROOT, 'app/api'), join(WEB, 'api'), { recursive: true });
 copyFileSync(join(ROOT, 'app/index.html'), join(WEB, 'index.html'));
 for (const f of ['manifest.json', 'sw.js', 'icon-192.png', 'peak-logo.png']) copyFileSync(join(ROOT, 'app', f), join(WEB, f));
-for (const d of ['home', 'qr', 'numbers', 'fonts']) cpSync(join(ROOT, 'app', d), join(WEB, d), { recursive: true });
+for (const d of ['home', 'qr', 'numbers', 'fonts', 'reviews', 'design', 'tours', 'contracts']) if (existsSync(join(ROOT, 'app', d))) cpSync(join(ROOT, 'app', d), join(WEB, d), { recursive: true });
 copyFileSync(join(REPO, 'shared/jv-chat/jv-lib.php'), join(WEB, 'api/jv-lib.php')); copyFileSync(join(REPO, 'shared/jv-chat/jv-chat.js'), join(WEB, 'jv-chat.js'));
 
 /* a stand-in for Microsoft: takes any send and keeps nothing */
@@ -118,7 +118,11 @@ const PORT = 8400 + Math.floor(Math.random() * 300), ORIGIN = `http://127.0.0.1:
 const env = { ...process.env, DESK_DATA: LD, DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0', PEAK_HANDOFF_KEY: join(LD, 'peak-handoff', 'handoff.key'),
   DESK_PEAK_MAIL_LIB: join(ROOT, 'mail/public/lib.php'), PEAK_MAIL_DATA: MAILD, PEAK_MAIL_MOCK: 'http://127.0.0.1:' + gmock.address().port,
   DESK_BOOK_BASE: ORIGIN + '/api/book.php', DESK_SIGN_BASE: ORIGIN + '/api/sign.php', DESK_AUTOPAY_BASE: ORIGIN + '/api/autopay.php', DESK_QR_BASE: ORIGIN + '/api/qr-go.php?c=',
-  DESK_UID_SINCE: '0', DESK_LOOKUP_NOKICK: '1', DESK_AUTOCLOSE_NOKICK: '1', DESK_PUSH_ALLOW_HTTP: '1', DESK_FAKE_WEB: join(LD, 'fakeweb.json'), DESK_JV_TOOL: join(LD, 'jvfake.php') };
+  DESK_UID_SINCE: '0', DESK_LOOKUP_NOKICK: '1', DESK_AUTOCLOSE_NOKICK: '1', DESK_PUSH_ALLOW_HTTP: '1', DESK_FAKE_WEB: join(LD, 'fakeweb.json'), DESK_JV_TOOL: join(LD, 'jvfake.php'), DESK_RV_TOOL: join(LD, 'rvfake.php'), PEAK_REVIEWS_DATA: join(LD, 'rvdata') };
+/* Review replies: a stand-in for the server tool that answers list with three invented reviews (nothing reaches Google) */
+mkdirSync(env.PEAK_REVIEWS_DATA, { recursive: true });
+writeFileSync(env.DESK_RV_TOOL, '<?php $a = $argv[1] ?? ""; if ($a !== "list") { echo json_encode(["ok" => false, "error" => "stand-in"]), "\\n"; exit; } $d = fn($n) => date("Y-m-d", time() - $n * 86400); echo json_encode(["ok" => true, "items" => [["hid" => "a1b2c3d4e5f60718", "stars" => 2, "first" => "Jamie", "text" => "Courts were great but the front desk line was long on Saturday morning.", "draft" => "Thank you, Jamie. Saturday mornings are busy and we are adding a second person at the desk. We hope to see you back soon.", "draftBy" => "claude", "state" => "waiting", "date" => $d(1)], ["hid" => "b1b2c3d4e5f60718", "stars" => 5, "first" => "Robin", "text" => "Love the open play nights!", "draft" => "Thanks, Robin! See you at open play.", "draftBy" => "claude", "state" => "waiting", "date" => $d(2)], ["hid" => "c1b2c3d4e5f60718", "stars" => 4, "first" => "", "text" => "", "draft" => "Thank you for the stars!", "draftBy" => "claude", "state" => "waiting", "date" => $d(3)]], "log" => [], "counts" => ["waiting" => 3, "low" => 1, "perm" => false], "sync" => ["at" => time() - 3600]]), "\\n";');
+writeFileSync(join(env.PEAK_REVIEWS_DATA, 'counts.json'), JSON.stringify({ waiting: 3, low: 1, perm: false }));
 writeFileSync(env.DESK_FAKE_WEB, JSON.stringify({ pass: [], pages: {}, json: {} }));
 writeFileSync(env.DESK_JV_TOOL, '<?php exit(0);');
 execFileSync('php', ['-r', 'require getenv("LIB"); pmW("ms.json", ["email" => "partnerships@example.com", "name" => "Peak Partnerships", "status" => "ok", "tok" => pmSeal(["r" => "RT-1", "a" => "AT-1", "x" => time() + 3600]), "at" => time(), "refreshed" => time()]);'], { env: { ...env, LIB: env.DESK_PEAK_MAIL_LIB } });
@@ -354,7 +358,7 @@ def('06-tour-form.png', async () => {
 def('06-tours.png', async () => {
   await goHash('#sponsor/tours'); await openFold('main', /How did it go/);
   await shot('06-tours.png', { area: `[document.querySelector('main h1, main h2'), $q('main .fold',/How did it go/)]`, marks: [
-    { el: `$q('main button',/Book a tour/)`, n: 1, pad: 2 }, { el: `$q('main .trow, main [data-tid]',/Granite/)`, n: 2, pad: 2 },
+    { el: `$q('main button',/Book a tour/)`, n: 1, pad: 2 }, { el: `$q('main .trow, main [data-tid]',/Granite/)||[...document.querySelectorAll('main *')].find(e=>/Granite|Mesa Lantern/.test(e.textContent)&&e.children.length<4&&e.getBoundingClientRect().height>0&&e.getBoundingClientRect().height<60)`, n: 2, pad: 2 },
     { el: `[...document.querySelectorAll('main button')].filter(b=>/They came|Did not show|Book again/.test(b.textContent))`, n: 3 }] });
 });
 /* ---- section 7: the Inbox ---- */
@@ -414,14 +418,24 @@ def('11-phone.png', async () => {
   await DESK();
 });
 
+/* ---- the admin guide (12 Dec 2026): the Peak home and its tools, signed in as the admin ---- */
+const page = async (path) => { await send('Page.navigate', { url: ORIGIN + path }); await sleep(2500); await help(); };
+def('a1-home.png', async () => { await signIn(ADMIN); await DESK(); await page('/home/'); await shot('a1-home.png', { maxW: 1400, pad: 0, area: `[document.querySelector('.top'), document.querySelector('#tiles')]` }); });
+def('a1-home-phone.png', async () => { await size(390, 844, true); await page('/home/'); await shot('a1-home-phone.png', { maxW: 780 }); await DESK(); });
+def('a2-reviews.png', async () => { await page('/reviews/'); await shot('a2-reviews.png', { area: `[document.querySelector('main h1, main h2, h1'), ...[...document.querySelectorAll('main > *, #main > *')].slice(0, 0), ...[...document.querySelectorAll('button')].filter(b=>/Approve & post/.test(b.textContent)).slice(0,1)]`, pad: 16 }); });
+def('a3-qr.png', async () => { await page('/qr/'); await tap(`$q('button',/New code/)`, 1000); await shot('a3-qr.png', { area: `[...document.querySelectorAll('body *')].filter(e=>/^New QR code/.test(e.textContent.trim())&&e.getClientRects().length&&e.getBoundingClientRect().width<700).sort((a,b)=>b.getBoundingClientRect().height-a.getBoundingClientRect().height)[0]`, pad: 6 }); });
+def('a4-numbers.png', async () => { await page('/numbers/'); await shot('a4-numbers.png', { area: `[$q('h1',/Peak numbers/), ...[...document.querySelectorAll('.card, section')].filter(e=>/Sponsors/.test(e.textContent)&&e.getClientRects().length).slice(-1)]`, pad: 14 }); });
+def('a5-design.png', async () => { await page('/design/'); await shot('a5-design.png', {}); });
+def('a6-more.png', async () => { await page('/'); await goHash('#sponsor/more'); await shot('a6-more.png', {}); });
+
 /* ---------------- run ---------------- */
 mkdirSync(OUT, { recursive: true });
 await signIn(S1); await DESK();
 let failed = 0;
 for (const [name, fn] of SHOTS) {
   if (ONLY.length && !ONLY.some((o) => name.includes(o))) continue;
-  try { if (!name.startsWith('11')) await DESK(); await fn(); } catch (e) { failed++; console.log('  FAILED ' + name + ': ' + e.message.split('\n')[0]); try { writeFileSync(join(tmpdir(), 'howto-fail-' + name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); } catch {} }
+  try { if (!name.startsWith('11') && !name.startsWith('a')) await DESK(); await fn(); } catch (e) { failed++; console.log('  FAILED ' + name + ': ' + e.message.split('\n')[0]); try { writeFileSync(join(tmpdir(), 'howto-fail-' + name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); } catch {} }
 }
 if (errors.length) console.log('page errors: ' + errors.slice(0, 5).join(' | '));
-console.log(made.length + ' pictures in desk-how-to-shots/' + (failed ? ', ' + failed + ' failed' : ''));
+console.log(made.length + ' pictures in howto/shots/' + (failed ? ', ' + failed + ' failed' : ''));
 try { chrome.kill(); } catch {} await sleep(800); stop(); process.exit(failed ? 1 : 0);
