@@ -16,7 +16,7 @@ export default function ({ def, signIn, js, tap, shot, size, sleep, PHONE, DESK 
   });
   def('f-town.png', async () => {
     await signIn(F, ...PHONE); await tab('/^Routes/'); await tap(`$q('#view button',/Monument/)`, 1800);
-    await shot('f-town.png', { marks: [{ el: `$q('#view button',/ESTRELLA LN|STEINBECK LN/)`, n: 1, pad: 2 }] });
+    await shot('f-town.png', { marks: [{ el: `$q('#view button',/to knock/i)`, n: 1, pad: 2 }] });
   });
   def('f-door.png', async () => {
     await signIn(F, ...PHONE); await toStreet();
@@ -34,7 +34,7 @@ export default function ({ def, signIn, js, tap, shot, size, sleep, PHONE, DESK 
   });
   def('f-quote.png', async () => {
     await signIn(F, ...PHONE); await tab('/^Quote$/');
-    await js(`(()=>{const i=document.querySelector('#view input');i.value='15170 Steinbeck';i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await sleep(2500);
+    await js(`(()=>{const i=document.querySelector('#view input');i.value='15170 Steinbeck Ln';i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await sleep(2500);
     await tap(`$q('#view button',/STEINBECK/)`, 3000);
     await shot('f-quote.png', { area: V, hide: ['#tabnav'], marks: [{ el: `$q('#view input[inputmode], #view input[type=number]')||$q('#view label',/Lawn size/)`, n: 1, pad: 2 }, { el: `$q('#view div',/^\\$\\d+/)||$q('#view *',/Aerate, seed & feed/)`, n: 2, pad: 2 }, { el: `$q('#view button',/Send to office/)`, n: 3, pad: 2 }] });
   });

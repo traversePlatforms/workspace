@@ -28,7 +28,10 @@ await seed(ORIGIN, API, CODE['Matthew Sharpe'], 'Alex Rivera');
 if (SERVE) { console.log('serving ' + BASE + ' (codes in ' + join(T, 'c/codes.txt') + '); Ctrl+C stops'); await new Promise(() => {}); }
 
 const c = await chrome({ out: join(HERE, 'shots-' + KIND) });
-const { js, tap, shot, size, go } = c;
+const { js, tap, size, go } = c;
+/* real street addresses never reach a picture: mask.js swaps them for invented ones before every shot */
+const MASK = readFileSync(join(HERE, 'mask.js'), 'utf8');
+const shot = async (n, o) => { await js(MASK); await sleep(150); await js(MASK); return c.shot(n, o); };
 let who = '';
 const signIn = async (name, w, h, mob) => {
   await size(w, h, mob);

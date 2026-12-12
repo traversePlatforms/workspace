@@ -20,7 +20,7 @@ export default function ({ def, signIn, js, tap, shot, sleep, PHONE, DESK }) {
   });
   def('t-town.png', async () => {
     await signIn(F, ...PHONE); await tab('/^Properties$/'); await tap(`$q('#view button',/Monument/)`, 1800);
-    await shot('t-town.png', { marks: [{ el: `$q('#view button',/FOREST VIEW WAY/)`, n: 1, pad: 2 }] });
+    await shot('t-town.png', { marks: [{ el: `$q('#view button',/to knock/i)`, n: 1, pad: 2 }] });
   });
   def('t-street.png', async () => {
     await signIn(F, ...PHONE); await toStreet();
