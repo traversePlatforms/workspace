@@ -8,4 +8,5 @@ node --input-type=module -e '
 const k = await import(process.argv[1]);
 await k.buildGuide({ md: "hiring-desk-how-to.md", out: "hiring-desk-how-to.pdf", kicker: "Traverse · Hiring desk", forWho: "For Surge’s hiring team", brand: { mark: "traverse", name: "Traverse", color: "#13294b", accent: "#d6400c" } });
 ' "$H/../../../shared/howto/kit.mjs"
-cp hiring-desk-how-to.pdf ../app/api/howto/hiring-desk-how-to.pdf   # the copy the desk gives out
+# hire.php action=howto gives out the copy in the data folder: upload it there (0600)
+[ "${UPLOAD:-}" = 1 ] && bash "$HOME/jarvis/bin/sg.sh" trav 'cd ~/www/traverseplatforms.com/hiring-data && mkdir -p howto && chmod 700 howto && cat > howto/hiring-desk-how-to.pdf && chmod 600 howto/hiring-desk-how-to.pdf && md5sum howto/hiring-desk-how-to.pdf' < hiring-desk-how-to.pdf || true

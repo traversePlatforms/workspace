@@ -27,7 +27,6 @@ L+=("$T/new/jv-chat.js|shared/jv-chat/jv-chat.js|$PUB/jv-chat.js|min" "$REPO/sha
 L+=("$P/app/apply/index.php|$SRC/apply/index.php|$PUB/apply/index.php|copy")
 L+=("$P/app/book/index.php|$SRC/book/index.php|$PUB/book/index.php|copy")
 L+=("$P/app/q/index.php|$SRC/q/index.php|$PUB/q/index.php|copy")   # the round questionnaire page (9 Dec)
-L+=("$P/app/api/howto/.htaccess|$SRC/api/howto/.htaccess|$PUB/api/howto/.htaccess|copy" "$P/app/api/howto/hiring-desk-how-to.pdf|$SRC/api/howto/hiring-desk-how-to.pdf|$PUB/api/howto/hiring-desk-how-to.pdf|copy")   # 12 Dec: the How to use PDF (hire.php action=howto; the web is refused it)
 for e in "${L[@]}"; do IFS='|' read -r loc src dst how <<< "$e"
   n=$(echo "$dst" | tr '/' '_')
   if git cat-file -e "$BASE:$src" 2>/dev/null; then
