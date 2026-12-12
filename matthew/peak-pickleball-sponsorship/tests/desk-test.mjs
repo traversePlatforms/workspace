@@ -7573,6 +7573,8 @@ try {
     await js(`window.__ds.sel(null)`); [lx, ly] = await freePt('.lg'); await M('mouseMoved', lx, ly, { buttons: 0 }); await M('mousePressed', lx, ly); await M('mouseReleased', lx, ly); await sleep(300);
     await js(`window.scrollBy(0, document.getElementById('edbar').getBoundingClientRect().top - 70)`); await sleep(2500); await shotTo('studio-edit-selected-desktop.png');   /* the bar and the canvas, the toast gone */
     /* sizes: the picker, its groups and true-to-shape outlines; a new size is one Undo away and fits the design in proportion */
+    ok(await js(`document.getElementById('sizes').hidden&&document.getElementById('szhd').getAttribute('aria-expanded')==='false'&&document.getElementById('szt').textContent==='Change size'`), 'the sizes start folded, so the design is in view (11 Dec)');
+    await js(`document.getElementById('szhd').click()`); await sleep(100);
     ok(await js(`[...document.querySelectorAll('#sizes .szg h4')].map(h=>h.textContent).join()==='Social,Print,Presentation,Custom'&&document.querySelector('#sizes button[data-k="ig-portrait"]').getAttribute('aria-pressed')==='true'`), 'sizes: grouped Social, Print, Presentation and Custom, the current one picked');
     ok(await js(`(()=>{const o=(k)=>{const i=document.querySelector('#sizes button[data-k="'+k+'"] .szth i').getBoundingClientRect();return i.width/i.height};return Math.abs(o('story')-1080/1920)<0.04&&Math.abs(o('slide')-1920/1080)<0.08&&Math.abs(o('letter')-8.5/11)<0.04&&Math.abs(o('ig-square')-1)<0.04})()`), 'each size has an outline true to its shape (Story tall, slide wide, letter, square)');
     await js(`document.getElementById('szhd').scrollIntoView({block:'start'})`); await sleep(150); await shotTo('studio-sizes-desktop.png');
@@ -7583,8 +7585,9 @@ try {
     ok(Math.abs(fr[0] - 864) < 2 && Math.abs(fr[1] - 1080) < 2 && Math.abs(fr[2] - 108) < 2, 'on the canvas: 864 × 1080, centred (' + fr.map((x) => x.toFixed(0)).join(', ') + ')');
     await js(`document.getElementById('edundo').click()`); await sleep(400);
     ok((await cur('size')) === 'ig-portrait' && (await cur('css')) === css0, 'Undo: the old size and styles back');
+    ok(await js(`document.getElementById('sizes').hidden&&document.getElementById('szhd').getAttribute('aria-expanded')==='false'&&/Instagram portrait/.test(document.getElementById('szcur').textContent)`), 'the sizes folded again after a size was picked, the current one still named');
     await js(`document.getElementById('szhd').click()`); await sleep(100);
-    ok(await js(`document.getElementById('sizes').hidden&&document.getElementById('szhd').getAttribute('aria-expanded')==='false'&&/Instagram portrait/.test(document.getElementById('szcur').textContent)`), 'the sizes fold away, the current one still named');
+    ok(await js(`!document.getElementById('sizes').hidden&&document.getElementById('szhd').getAttribute('aria-expanded')==='true'`), 'Change size opens them again');
     await js(`document.getElementById('szhd').click()`);
     await jsUntil(`!window.__ds.dirty()`, 8000);
     /* a quick start: its pieces move and scale, kept in its own field, drawn the same in the download, in proportion at another size */
