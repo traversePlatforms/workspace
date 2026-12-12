@@ -73,6 +73,14 @@ function dmIn(array $b): array {
     if ($subject === '') return ['error' => 'Give it a subject.'];
     if ($text === '') return ['error' => 'Write the message first.'];
     if (mb_strlen($text) > 6000) return ['error' => 'Keep the message under 6,000 characters.'];
+    /* 12 Dec (Matthew: "yes add the check"; Bria's email to Dart Wars on 9 Dec was the booking link and nothing else, and the owner wrote back
+       asking what it was for): an email with a booking link must also say why, at least 6 words of its own besides the link and a greeting */
+    if (str_contains($text, '{book}')) {
+        $own = preg_replace('/Pick a time that suits you:?|\{book\}/i', ' ', $text);
+        $own = preg_replace('/^\s*(hi|hello|hey|dear|good (morning|afternoon|evening))\b[^\n]*\n?/i', ' ', (string) $own);
+        if (count(preg_split('/\s+/u', trim((string) $own), -1, PREG_SPLIT_NO_EMPTY)) < 6)
+            return ['error' => 'Say why you’re writing before the booking link: who you are, that it’s about sponsoring or partnering with Peak, and why a tour. A link on its own leaves them guessing.', 'bare' => true];
+    }
     if (deskCalLink($subject, $text)) return ['error' => DESK_CALLINK_WHY, 'callink' => true];   /* 4 Dec: never a private calendar link */
     if (preg_match('/\{(?!book\})[a-z_]+\}/i', $subject . "\n" . $text, $m)) return ['error' => 'The message still has ' . $m[0] . ' in it: fill it in or take it out.'];
     $fu = (string) ($b['fu'] ?? ''); if ($fu !== '' && (!okDay($fu) || $fu < date('Y-m-d'))) return ['error' => 'Pick a follow-up day from today on.'];
