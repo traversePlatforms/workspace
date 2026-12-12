@@ -139,6 +139,14 @@ function slotsFrom($raw): array {
 
 /* ---- reading ---- */
 if ($action === 'me') out(['ok' => true] + $MEVIEW);
+/* the how-to (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): made in
+   traverse/post-calendar/howto/, kept in post-calendar-tools/ beside public_html (never in the web root), for anyone signed in here */
+if ($action === 'howto') {
+    $f = dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php')) . '/how-to-use.pdf';
+    if (!is_file($f)) fail('No guide here yet.', 404);
+    header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="posts-how-to.pdf"'); header('Content-Length: ' . (string) filesize($f));
+    readfile($f); exit;
+}
 /* J.A.R.V.I.S. (2026-11-21, Matthew: "I need Jarvis built into the post application ... everyone has access to a version of Jarvis they can use
    to make changes that they need"): the chat, kept in post-calendar-data/jarvis/ (shared/jv-chat/jv-lib.php). Your own conversations; Matthew's
    admin sign-in sees everyone's. Each message records the account it came from (its key, role and clients), so the J.A.R.V.I.S. session can

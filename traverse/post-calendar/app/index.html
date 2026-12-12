@@ -317,6 +317,7 @@ a.tv-home[hidden]{display:none!important}
     if (window.PCOnboard && PCOnboard.menuOk()) h += '<button data-a="brand">Brand guide</button>';
     if (D.me.role === 'admin') h += '<button data-a="clients">Manage clients</button>';
     else if (scoped() && cur() && approver()) h += '<button data-a="days">Posting days</button>';   /* 2026-12-09: an approver's (not a viewer's or a drafter's) */
+    h += '<button data-a="howto">How to use (PDF)</button>';   /* 12 Dec 2026: the how-to (traverse/post-calendar/howto/), every sign-in */
     h += '<button data-a="look">Look: ' + ({ light: 'Light', dark: 'Dark' }[store('sixfold.theme')] || 'Auto') + '</button><button data-a="out">Sign out</button>';
     $('mbox').innerHTML = h; $('menu').hidden = false;
   });
@@ -325,6 +326,7 @@ a.tv-home[hidden]{display:none!important}
     $('menu').hidden = true;
     if (b.hasAttribute('data-c')) { showClient(b.getAttribute('data-c')); return; }
     var a = b.getAttribute('data-a');
+    if (a === 'howto') { window.open('api/cal.php?action=howto', '_blank', 'noopener'); return; }
     if (a === 'clients') openClients();
     if (a === 'brand') PCOnboard.openGuide();
     if (a === 'days') daysForm(cur());

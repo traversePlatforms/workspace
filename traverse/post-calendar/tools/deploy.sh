@@ -20,6 +20,7 @@ node "$MIN" "$REPO/shared/jv-chat" "$D/public" jv-chat.js >/dev/null   # J.A.R.V
 # 11 Dec: the host caches scripts for a year (max-age=31536000), so the page asks for each by its own content stamp (?v=) and a change is seen at once
 for JS in onboard.js jv-chat.js; do V="$(md5sum "$D/public/$JS" | cut -c1-10)"; sed -i "s#src=\"$JS\"#src=\"$JS?v=$V\"#; s#src=\"$JS?v=[0-9a-f]*\"#src=\"$JS?v=$V\"#" "$D/public/index.html"; grep -q "src=\"$JS?v=$V\"" "$D/public/index.html" || { echo "deploy: could not stamp $JS in index.html"; exit 1; }; done
 cp "$PC/app/manifest.json" "$PC/app/icon-192.png" "$PC/app/icon-512.png" "$PC/app/icon-maskable-512.png" "$PC/app/apple-touch-icon.png" "$D/public/"
+cp "$PC/howto/posts-how-to.pdf" "$D/tools/how-to-use.pdf"   # 12 Dec 2026: the how-to, beside public_html; api/cal.php?action=howto serves it to a signed-in person
 cp "$PC/app/api/cal.php" "$PC/app/api/linkedin-oauth.php" "$D/public/api/"; cp "$PC/app/media/.htaccess" "$D/public/media/"
 cp "$PC/server/lib.php" "$PC/server/linkedin.php" "$PC/server/runner.php" "$PC/server/public-path.txt" "$PC/server/instances.php" "$PC/server/onboard.php" "$PC/server/onboard-api.php" "$PC/server/newsletter.php" "$PC/server/nl-bridge.php" "$D/tools/"   # + newsletters (2026-12-12)
 mkdir -p "$D/jvtools"; cp "$REPO/shared/jv-chat/jv.php" "$REPO/shared/jv-chat/jv-look.php" "$D/jvtools/"   # 2026-12-11: jv-tools/ (jv.php posts build|guide); deploy-desk.sh sends the same files
