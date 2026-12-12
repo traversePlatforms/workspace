@@ -59,7 +59,11 @@ try {
     await call('status',{id:ids[0],status:'called'}).catch(()=>0);await call('note',{id:ids[0],text:'Spoke to the office manager. Call back Monday.'}).catch(()=>0);
     await call('status',{id:ids[1],status:'interested'}).catch(()=>0);await call('status',{id:ids[3],status:'demo'}).catch(()=>0);return 1})()`);
   await sleep(500);
-  if (PROBE) {
+  if (process.argv.includes('--visible')) {   /* 12 Dec 2026: How to use sits in the top bar without opening anything, 1366 and 390, admin and outreach */
+    const { checkVisible } = await import('../../../shared/howto/visible.mjs'); let bad = 0;
+    for (const who of ['admin', 'outreach']) { await signIn(who); bad += await checkVisible(c, { name: 'Prospect Desk (' + who + ')', sel: '#howto', pdf: 'api/desk.php?action=howto&k=all', shotName: 'vis-' + who }); }
+    process.exitCode = bad ? 1 : 0;
+  } else if (PROBE) {
     const tabs = await c.js(`[...document.querySelectorAll('.tabs button, nav button')].filter(b=>b.getClientRects().length).map(b=>b.textContent.trim())`); console.log('admin tabs:', tabs.join(' / '));
     for (const t of tabs) { await tab(new RegExp('^' + t.replace(/[^\w ]/g, '.').slice(0, 12))); await c.shot('probe-admin-' + t.replace(/\W+/g, '') + '.png', {}); }
     await signIn('outreach'); const t2 = await c.js(`[...document.querySelectorAll('.tabs button, nav button')].filter(b=>b.getClientRects().length).map(b=>b.textContent.trim())`); console.log('outreach tabs:', t2.join(' / '));

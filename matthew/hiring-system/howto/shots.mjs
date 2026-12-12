@@ -46,7 +46,9 @@ const signIn = async () => { await c.clearCookies(); await c.go(BASE, `!!documen
 const view = async (v) => { await c.tap(`document.querySelector('nav button[data-v="${v}"]')`, 1300); };
 try {
   await signIn();
-  if (PROBE) { const vs = await c.js(`[...document.querySelectorAll('nav button[data-v]')].map(x=>x.dataset.v+'='+x.textContent.trim())`); console.log(vs.join(' / '));
+  if (process.argv.includes('--visible')) {   /* 12 Dec 2026: How to use sits in the top bar without opening anything, 1366 and 390 */
+    const { checkVisible } = await import('../../../shared/howto/visible.mjs'); process.exitCode = await checkVisible(c, { name: 'Hiring desk', sel: '#howtobtn', pdf: 'api/hire.php?action=howto', shotName: 'vis' });
+  } else if (PROBE) { const vs = await c.js(`[...document.querySelectorAll('nav button[data-v]')].map(x=>x.dataset.v+'='+x.textContent.trim())`); console.log(vs.join(' / '));
     for (const v of vs) { await view(v.split('=')[0]); await c.shot('probe-' + v.split('=')[0] + '.png', {}); } }
   else { const S = (await import('./shot-list.mjs')).default({ c, view, signIn, sleep }); const f = await runShots(S, ONLY); console.log(c.made.length + ' pictures' + (f ? ', ' + f + ' failed' : '')); }
 } finally { await stop(); }

@@ -32,7 +32,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .tabs button:hover{color:#fff}.tabs button[aria-current="page"]{color:#fff;box-shadow:inset 0 -4px 0 #ff7a45}
 .tabs button .tn{font-weight:700;font-size:11px;margin-left:6px;padding:1px 7px;border-radius:9px;background:#ffffff24;color:#eef2f8}.tabs button .tn.hot{background:#d6400c;color:#fff}
 .who{margin-left:auto;color:#c9d4e4;font-size:13px;display:flex;gap:10px;align-items:center}.who .lnk{color:#fff}
-.lnk{border:0;background:none;color:var(--accent);font-weight:650;padding:2px 0}
+.lnk{border:0;background:none;color:var(--accent);font-weight:650;padding:2px 0}.howto-lnk,#howto{display:inline-flex;align-items:center;gap:6px}.who .lnk{white-space:nowrap}@media (max-width:480px){#howto{justify-content:center;min-width:40px}#howto span{display:none}}
 main{max-width:1180px;margin:0 auto;padding:18px}
 .signin{max-width:360px;margin:12vh auto;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:26px;text-align:center}
 .signin h1{margin:0 0 4px;font-size:22px}.signin p{color:var(--soft);margin:0 0 16px}
@@ -235,7 +235,7 @@ a.tv-home[hidden]{display:none!important}
   <script>/* tv-home-js */window.tvHomeShow=function(){var a=document.getElementById("tvhome");if(!a)return false;var h="";try{h=sessionStorage.getItem("tv.home")||""}catch(e){}var m=/^\/home-bb5624\/(?:(traverse|sixfold|surge)\/)?$/.exec(h);if(!m){a.hidden=true;return false}a.href=h;a.setAttribute("data-co",m[1]||"traverse");a.hidden=false;return true};/* /tv-home-js */tvHomeShow();</script>
   <div class="brand"><span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 18 10 6l4 8 2-4 4 8"/></svg></span><span>Traverse Prospects<small>Companies that could buy Traverse</small></span></div>
   <nav class="tabs" id="tabs"></nav>
-  <div class="who"><span id="whoName"></span><a class="lnk" id="howto" href="api/desk.php?action=howto&amp;k=all" target="_blank" rel="noopener">How to use</a><a class="lnk" id="howtoA" href="api/desk.php?action=howto&amp;k=admin" target="_blank" rel="noopener" hidden>Matthew's tabs</a><button class="lnk" id="signout" type="button">Sign out</button></div>
+  <div class="who"><span id="whoName"></span><a class="lnk" id="howto" href="api/desk.php?action=howto&amp;k=all" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a><a class="lnk" id="howtoA" href="api/desk.php?action=howto&amp;k=admin" target="_blank" rel="noopener" hidden>Matthew's tabs</a><button class="lnk" id="signout" type="button">Sign out</button></div>
 </div>
 <main id="main"></main>
 <div class="toast" id="toast" hidden></div>
