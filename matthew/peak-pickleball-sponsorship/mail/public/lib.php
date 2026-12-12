@@ -642,10 +642,13 @@ function pmImport(array $set): array {
     $scans = pmDeskJ('scans.json', []); $picks = pmPicks();
     /* the hot leads (7 Dec): Local advertisers cards go on their own list, ranked ones first by rank; the rest keep the desk's order */
     $rank = pmDeskJ('hot-rank.json', []); $pos = 0; $ord = [];
-    foreach ($SP as $id => $R) $ord[(string) $id] = [($R['list'] ?? '') === 'ads' ? 1 : 0, ($R['list'] ?? '') === 'ads' && isset($rank[(string) $id]) ? (int) $rank[(string) $id] : PHP_INT_MAX, $pos++];
+    /* 11 Dec (Matthew: "email all the hot leads that we have starting with the ranking system we have going from #1 down"): a ranked card is a
+       hot lead whatever desk list it sits on, so it goes on the hot list (from Matthew, his email) in rank order, never on the sponsors list */
+    $isHot = fn(array $R, string $id): bool => ($R['list'] ?? '') === 'ads' || isset($rank[$id]);
+    foreach ($SP as $id => $R) $ord[(string) $id] = [$isHot($R, (string) $id) ? 1 : 0, $isHot($R, (string) $id) && isset($rank[(string) $id]) ? (int) $rank[(string) $id] : PHP_INT_MAX, $pos++];
     uksort($SP, fn($a, $b) => $ord[(string) $a] <=> $ord[(string) $b]);
     foreach ($SP as $id => $R) {
-        $id = (string) $id; $name = (string) ($R['name'] ?? ''); $code = pmCompanySkip('sponsor', $R, $set, $now); $sl = ($R['list'] ?? '') === 'ads' ? PM_HOT : 'sponsors';
+        $id = (string) $id; $name = (string) ($R['name'] ?? ''); $code = pmCompanySkip('sponsor', $R, $set, $now); $sl = $isHot($R, $id) ? PM_HOT : 'sponsors';
         $c = [];
         foreach ((array) ($R['contacts'] ?? []) as $x) if (!empty($x['email'])) $c[] = ['email' => $x['email'], 'name' => (string) ($x['name'] ?? ''), 'role' => (string) ($x['pos'] ?? ''), 'pick' => !empty($x['pick']), 'conf' => $x['conf'] ?? null, 'src' => 'desk research', 'guess' => is_numeric($x['conf'] ?? null) && (int) $x['conf'] < 80];
         foreach ((array) ($R['added'] ?? []) as $x) if (!empty($x['email'])) $c[] = ['email' => $x['email'], 'name' => (string) ($x['name'] ?? ''), 'role' => (string) ($x['pos'] ?? $x['role'] ?? ''), 'pick' => true, 'conf' => 100, 'src' => 'added on the desk', 'guess' => false];
