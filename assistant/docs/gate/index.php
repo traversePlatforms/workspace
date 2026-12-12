@@ -106,7 +106,7 @@ if (!$signed) {
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
         . '<meta name="robots" content="noindex,nofollow,noarchive"><title>Documents</title><style>'
         . 'body{margin:0;min-height:100vh;display:grid;place-items:center;background:#eef1f5;font:16px/1.5 -apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:#1b2430}'
-        . 'main{background:#fff;border:1px solid #dbe1e8;border-radius:16px;padding:32px;width:min(360px,90vw);box-shadow:0 8px 24px rgba(20,40,70,.08)}'
+        . 'main{box-sizing:border-box;background:#fff;border:1px solid #dbe1e8;border-radius:16px;padding:32px;width:min(360px,92vw);box-shadow:0 8px 24px rgba(20,40,70,.08)}'
         . 'h1{font-size:1.3rem;margin:0 0 6px}p{margin:0 0 18px;color:#5b6673}label{display:block;font-weight:600}'
         . 'input{display:block;width:100%;box-sizing:border-box;margin:6px 0 16px;padding:12px;font:inherit;border:1.5px solid #b9c2cc;border-radius:10px}'
         . 'button{width:100%;min-height:48px;border:0;border-radius:999px;background:#17324f;color:#fff;font:700 1rem inherit;cursor:pointer}'
@@ -185,6 +185,10 @@ li .t{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}li .t a{colo
 .hub a{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;color:var(--ink);text-decoration:none}.hub a b{display:block;font-size:18px}.hub a span{color:var(--mute)}
 .foot{color:var(--mute);font-size:13px;margin-top:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.foot button{background:none;border:0;color:var(--link);font:inherit;cursor:pointer;padding:0}
 .none{color:var(--mute);padding:20px 4px}
+/* 12 Dec 2026 (Matthew: phones and tablets run smooth): on a touch screen the company tabs, the file buttons (PDF, Page, Word) and the
+   titles get a thumb-sized tap area (40px); the look stays the same */
+@media (pointer:coarse){nav.co a,.f a{min-height:40px;display:inline-flex;align-items:center}.f a{padding:6px 12px}.f{gap:8px}
+li .t a{display:inline-block;padding:8px 0}.foot button{min-height:40px}.bar select{min-height:44px}}
 /* peak-home-btn */
 a.pk-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#1F3D67;color:#fff;border:1.5px solid #23C5E2;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
 a.pk-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}

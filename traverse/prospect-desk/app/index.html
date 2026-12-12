@@ -220,6 +220,13 @@ a.tv-home[href][data-co=surge]{background:#0a0a0a;border-color:#4abe4a}a.tv-home
 a.tv-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #d6400c}
 a.tv-home[hidden]{display:none!important}
 /* /tv-home-btn */
+/* 12 Dec 2026 (Matthew: "make sure everything runs smooth" on phones and tablets): on a touch screen the filter tabs, chips, the sort
+   headings, the lists and the small text buttons get a thumb-sized tap area (40-44px); the look stays the same */
+@media (pointer:coarse){
+  .tctab,.seg button,.seg2 button,.tcs{min-height:44px}.tcs{min-width:40px}
+  .tcchip,.nxname,.lnk{min-height:40px}
+  select,input:not([type=checkbox]):not([type=radio]){min-height:44px}
+}
 </style>
 </head>
 <body>
