@@ -253,6 +253,7 @@ try{var FRW={'1':430,'tablet':820,'tabletw':1180}[localStorage.getItem('doorapp.
   .hrh{font-size:11.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--soft)}
   .hrsum{margin:6px 0 12px;font-weight:600;color:var(--ink)}
   .hrbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  a.hrbtn{text-decoration:none}   /* How to use (12 Dec 2026): the guides are links */
   .hrbtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:700 15px var(--sans);cursor:pointer}
   .hrbtn .ic{width:20px;height:20px}.hrbtn.hrmain{background:var(--accent);border-color:var(--accent);color:#fff}
   .pwcard .pwin{width:100%;box-sizing:border-box;margin:0 0 10px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font:16px var(--sans)}
@@ -4918,6 +4919,15 @@ try { paintCompany(JSON.parse(localStorage.getItem('doorapp.company') || 'null')
     if (S.super && edOn()) box.appendChild(clientsRow());   /* the client installs (2026-10-29), from the editions (Sixfold's screen unchanged) */
     if (S.super || (S.viewing && S.viewing.preview)) box.appendChild(roleRow());
     box.appendChild(q('div', 'sub2', 'The app records which screens and buttons you use, so the company can see what helps. Never what you type. ' + (edOn() ? 'Your code works on one phone, one tablet and one computer at a time; signing in on another phone signs this one out.' : 'Your code works on one phone and one computer at a time; signing in on another phone signs this one out.')));   /* the tap log (2026-10-12); the editions count a tablet too (2026-10-29) */
+    /* How to use (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the guide as a PDF
+       from the server (rounds.php howto); Sixfold 365's office guide only for office, manager and admin sign-ins */
+    var ht = q('div', 'hrcard howto'); ht.appendChild(q('div', 'hrh', 'How to use'));
+    var hbx = q('div', 'hrbtns');
+    var hlink = function (k, label) { var a = q('a', 'hrbtn' + (k === 'field' ? ' hrmain' : '')); a.href = API + '?action=howto&k=' + k; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-act', 'howto-' + k); a.appendChild(ico('book')); a.appendChild(q('span', null, label)); hbx.appendChild(a); };
+    var six = !!(CO && CO.a365 && !CO.practice);
+    hlink('field', six ? 'Field guide (PDF)' : 'How to use the app (PDF)');
+    if (six && (S.role === 'admin' || S.role === 'manager' || S.role === 'office')) hlink('office', 'Office guide (PDF)');
+    ht.appendChild(hbx); box.appendChild(ht);
     box.appendChild(q('h2', 'tgrp', 'This device'));
     box.appendChild(pushRow());
     box.appendChild(lk);

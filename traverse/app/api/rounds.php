@@ -4502,7 +4502,7 @@ if ($isSuper && $vaId !== '' && $action !== 'viewaslist') {
    can only take rights away. Page loads from this list, plus loading doors and signing out; everything else is refused. */
 if (!$viewing && $realMe === 'Claude Check') {
     $roOk = ['me', 'signout', 'regions', 'regionsig', 'regionareas', 'area', 'streets', 'search', 'hoursall', 'leads', 'myleads', 'jobs', 'schedview', 'jobday', 'myjobs', 'myschedule',
-        'statspage', 'adreport', 'board', 'stats', 'mydoors', 'mystats', 'customers', 'calendar', 'calpeople', 'teams', 'training', 'guidepdf',
+        'statspage', 'adreport', 'board', 'stats', 'mydoors', 'mystats', 'customers', 'calendar', 'calpeople', 'teams', 'training', 'guidepdf', 'howto',
         'climate', 'alerts', 'aroundjobs', 'deskwalks', 'deskday', 'walks', 'results', 'quotes', 'others', 'photoget', 'avatarget', 'jobphotoget',
         'accounts', 'flags', 'goals', 'territories', 'terrlist', 'payments', 'a365pricing', 'secmap', 'pestseason', 'stormdays', 'kit', 'billing', 'plantemplates', 'followup', 'followuppreview', 'hours', 'alertlist', 'alertcount', 'tosched', 'nlist', 'nlpreview', 'prc', 'prcfeedback', 'prcimportget', 'prcfuel', 'eodget', 'eodpreview', 'fbleads', 'fbforms', 'perms', 'payways', 'a365terms', 'pwmine'];   /* + Sixfold 365's permissions, pay ways, terms library and email sign-in, read only (2026-10-30) */   /* + the end-of-day email screen, read only (2026-10-30) */   /* kit: the quote kit's prices and setup, read only (2026-10-27); billing: the plan screen, read only (device QA F7, 2026-10-27; checkout and portal stay refused); plantemplates: saved customer plans, read only (2026-10-27) */
     $roOk = array_merge($roOk, ['leadmatch', 'careplans', 'carecust', 'caredue', 'carecfg', 'carenews', 'carelog']);   /* plans and customer emails, read only (2026-10-30) */
@@ -4883,7 +4883,7 @@ const BILL_ADMIN_OK = ['me', 'signout', 'termsaccept', 'company', 'companyset', 
     'fbleads', 'fbleadsset', 'fbforms', 'fboauth', 'fbleadsoff', 'fbleadstoken', 'fbpollnow',   /* + Setup › Facebook leads (2026-10-30) */
     /* review 2026-10-31: the rest of the Setup checklist's rows, which answered 'locked' and bounced the admin back to Setup: the Zelle QR code
        (Payments), Your service area (client installs), Training, and the end-of-day email */
-    'zelleqrset', 'svcarea', 'svcareaset', 'training', 'eodget', 'eodset', 'eodpreview', 'eodtest',
+    'zelleqrset', 'svcarea', 'svcareaset', 'training', 'howto', 'eodget', 'eodset', 'eodpreview', 'eodtest',
     'cohide', 'cohideset'];   /* + Counties in the town list (TR-47, 2026-10-31) */
 const BILL_TEAM_OK = ['me', 'signout', 'termsaccept'];
 /* what a lock for payment shuts: Traverse's own data, for everyone but the super admin (2026-10-29) */
@@ -10332,6 +10332,24 @@ if ($action === 'guidepdf') {
     header('Content-Type: application/pdf');
     header('Content-Disposition: ' . (!empty($_GET['dl']) ? 'attachment' : 'inline') . '; filename="' . preg_replace('/[^A-Za-z0-9 -]/', '', (string) company()['short']) . ' Field Guide.pdf"');
     header('Cache-Control: private, max-age=3600');
+    header('Content-Length: ' . filesize($gf));
+    readfile($gf);
+    exit;
+}
+/* How to use (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the how-to PDFs sit in
+   traverse-shared/howto/ beside every install (never in public_html; traverse/app/howto/deploy-howto.sh puts them there). Sixfold 365 has two:
+   the field guide for everyone and the office guide for office, manager and admin sign-ins only (refused to crew, setters, techs and quote
+   accounts); the practice copy, the editions and the client installs all get the one Traverse guide. */
+if ($action === 'howto') {
+    $six = !empty(company()['a365']) && !PRACTICE;
+    $k = (string) ($_GET['k'] ?? 'field');
+    if ($six && $k === 'office' && !in_array($role, ['admin', 'manager', 'office'], true)) fail('Not for this account.', 403);
+    $f = $six ? ($k === 'office' ? 'sixfold-365-office-how-to.pdf' : 'sixfold-365-field-how-to.pdf') : 'traverse-app-how-to.pdf';
+    $gf = hopDir() . '/howto/' . $f;
+    if (!is_file($gf)) fail('No guide here yet.', 404);
+    header('Content-Type: application/pdf');
+    header('Content-Disposition: inline; filename="' . $f . '"');
+    header('Cache-Control: private, max-age=600');
     header('Content-Length: ' . filesize($gf));
     readfile($gf);
     exit;
