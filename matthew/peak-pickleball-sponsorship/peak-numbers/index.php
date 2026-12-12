@@ -102,6 +102,7 @@ a.pk-home[href]:hover{background:#2a5286;color:#fff;text-decoration:none}
 a.pk-home[href]:focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #23C5E2}
 a.pk-home[hidden]{display:none!important}
 /* /peak-home-btn */
+a.hwtop{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;min-height:40px;min-width:40px;padding:0 12px;border:1px solid #ffffff40;border-radius:999px;color:#fff;text-decoration:none;font-weight:650;font-size:14px}a.hwtop:hover{background:#ffffff1a}a.hwtop svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}@media (max-width:640px){a.hwtop{padding:0;width:40px}a.hwtop span{display:none}}   /* 12 Dec 2026: How to use in the header */
 main{max-width:980px;margin:0 auto;padding:18px 14px 70px}
 h1{font:800 24px/1.2 var(--disp);margin:4px 0 4px}
 .soft{color:var(--soft)}.small{font-size:13.5px}
@@ -410,7 +411,7 @@ function pnCard(array $r, bool $mayPdf = false): void {
 
 http_response_code(200);
 pnHead('Peak contracts');
-?><header class="top"><a class="pk-home" href="<?= PN_DESK ?>home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span><span class="sp"></span><button type="button" id="look">Light</button><?php if ($isM) { ?><a href="<?= PN_DESK ?>#sponsor/proposals">Open the desk</a><?php } ?></header>
+?><header class="top"><a class="pk-home" href="<?= PN_DESK ?>home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span><span class="sp"></span><a class="hwtop" id="hwtop" href="<?= PN_DESK ?>api/desk.php?action=howto&k=admin" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a><button type="button" id="look">Light</button><?php if ($isM) { ?><a href="<?= PN_DESK ?>#sponsor/proposals">Open the desk</a><?php } ?></header><script>(function(){var a=document.getElementById("hwtop");if(!a)return;a.addEventListener("click",function(e){e.preventDefault();var u=a.getAttribute("href"),s=u.replace("k=admin","k=seller"),w=window.open("","_blank");if(!w){location.href=u;return}fetch(u,{credentials:"same-origin"}).then(function(r){w.location.href=r.ok?u:s}).catch(function(){w.location.href=s})})})();</script>
 <main>
 <h1>Every contract and where it stands</h1>
 <p class="soft small">Live from the Peak desk, read only. As of <?= h(date('D M j, g:i a')) ?> (Mountain). Hi <?= h(pnFirst($ME)) ?>.</p>

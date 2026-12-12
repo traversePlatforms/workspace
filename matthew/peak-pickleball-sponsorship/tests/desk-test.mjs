@@ -5095,6 +5095,8 @@ try {
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
     await click('.tct thead .tcs[data-sort="name"]', 300); ok((await selTxt()).startsWith('name:'), 'a header tap keeps the Sort box in step');
+      /* 12 Dec 2026: How to use in the desk's top bar, no menu opened, 40 px or more on a phone, inside the screen, opening the guide */
+      ok(await js(`(()=>{const a=document.getElementById('howtoTop');if(!a||!a.getClientRects().length||a.closest('[hidden]'))return false;const r=a.getBoundingClientRect(),sp=a.querySelector('span');return r.height>=40&&r.width>=40&&r.left>=0&&r.right<=innerWidth&&/How to use/.test(a.getAttribute('aria-label'))&&/api\\/desk\\.php\\?action=howto&k=seller$/.test(a.getAttribute('href'))&&(${mob}?!sp.getClientRects().length:!!sp.getClientRects().length)})()`), `${dev}: How to use is in the desk's top bar without opening a menu`);
     await tcSet('.tcsort', 'rank:1'); ok((await selTxt()) === 'rank:1|Off (best first)|Off (best first)' && await js(`document.querySelector('.tct thead .tcs[data-sort="rank"]').parentNode.getAttribute('aria-sort')==='ascending'`), 'and Off goes back to the desk’s own order (best first)'); }
   await click('.tct thead .tcs[data-sort="name"]', 300); const nm = await js(`[...document.querySelectorAll('tr.tcr td:first-child b')].map(t=>t.textContent.toLowerCase())`);
   ok(nm.length >= 2 && nm.every((x, i) => !i || nm[i - 1].localeCompare(x) <= 0) && await js(`document.querySelector('.tct thead .tcs[data-sort="name"]').parentNode.getAttribute('aria-sort')==='ascending'`), 'a header sorts it (Name, A to Z) and goes back to page 1');
@@ -7752,6 +7754,8 @@ try {
     await js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(50);
     ok(await js(`document.getElementById('menu').hidden&&document.activeElement.id==='avatar'&&document.getElementById('avatar').getAttribute('aria-expanded')==='false'`), 'Escape closes it, focus back on the initial');
     await js(`document.getElementById('avatar').click()`); await sleep(50); await js(`document.getElementById('mlook').click()`); await sleep(150);
+    /* 12 Dec 2026: How to use in the home's top bar (admins: the Peak home and admin tools guide, through the menu's own handler) */
+    ok(await js(`(()=>{const a=document.getElementById('howtotop');if(!a||!a.getClientRects().length)return false;const r=a.getBoundingClientRect();return r.height>=40&&r.width>=40&&r.left>=0&&r.right<=innerWidth&&!a.closest('#menu')&&/How to use/.test(a.getAttribute('aria-label'))&&/api\\/desk\\.php\\?action=howto/.test(a.getAttribute('href'))})()`), 'home: How to use is in the top bar without opening the menu');
     ok(await js(`document.documentElement.getAttribute('data-theme')==='light'&&document.getElementById('menu').hidden&&document.getElementById('look').getAttribute('aria-label')==='Dark mode'&&getComputedStyle(document.body).backgroundColor==='rgb(238, 241, 245)'&&getComputedStyle(document.getElementById('sum')).backgroundColor==='rgb(255, 255, 255)'`), 'Light mode from the menu: the mock-up’s light page, the white summary card; the theme button now offers Dark');
     ok(await js(`${fits}`), 'phone, light: fits'); await shot('home-phone-light.png');
     await W2(1440, 900, false); await sleep(300);
