@@ -69,3 +69,19 @@ Built since the site went up. **Matthew 12 Dec: all of these go on the site** ("
 ---
 
 Open questions for Matthew are every (M) above. Started 12 Dec 2026.
+
+## Assistant name shortlist (USPTO search, 12 Dec 2026)
+
+Searched tmsearch.uspto.gov (federal register only) for each word; counted LIVE marks containing it, and those in software classes 9 or 42.
+
+| Name | What it is | Live marks with the word | In software (9/42) |
+|---|---|---|---|
+| Trigpoint | the survey marker on high ground you take bearings from | 0 | 0 |
+| Rangepole | the striped pole a surveyor holds up to sight on | 0 | 0 |
+| Flagline | the line of flags that marks a boundary in the field | 1 | 0 |
+| Trailmark | the blaze that marks the trail | 7 | 1 (TRAILMARK BANK, a bank) |
+| Waypost | a signpost on the way | 3 | 1 (0xBF, Inc., class 9) |
+
+Ruled out (crowded in software): Scout, Waypoint, Wayfinder, Lookout, Datum, Cairn, Lodestar, Waymark, Benchmark, Bearing, Sextant, Outrider, Plumbline, Backsight, Fieldnote, Fieldmate.
+
+Not covered: state registrations, unregistered (common-law) use, domains, app-store names. A trademark attorney's clearance before it goes on the site.
