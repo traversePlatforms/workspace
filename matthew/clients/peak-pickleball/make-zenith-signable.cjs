@@ -5,7 +5,9 @@
 const fs = require('fs'), path = require('path');
 const { PDFDocument, StandardFonts, PDFName, PDFBool } = require(path.join(__dirname, '../../../node_modules/pdf-lib'));
 
-const dir = __dirname, IN = path.join(dir, 'zenith-and-sky-placement-agreement-v7.pdf'), OUT = path.join(dir, 'zenith-and-sky-placement-agreement-v7-signable.pdf');
+// 11 Dec 2026: version as an argument (default v7), e.g. node make-zenith-signable.cjs v8
+const V = /^v\d+$/.test(process.argv[2] || '') ? process.argv[2] : 'v7';
+const dir = __dirname, IN = path.join(dir, `zenith-and-sky-placement-agreement-${V}.pdf`), OUT = path.join(dir, `zenith-and-sky-placement-agreement-${V}-signable.pdf`);
 const H = 792;
 
 (async () => {
@@ -51,7 +53,7 @@ const H = 792;
   }
   form.acroForm.dict.set(PDFName.of('NeedAppearances'), PDFBool.True);
   form.updateFieldAppearances(helv);
-  doc.setTitle('Machine Placement Agreement, Zenith and Sky Vending LLC and Peak Pickleball (v7)');
+  doc.setTitle('Machine Placement Agreement, Zenith and Sky Vending LLC and Peak Pickleball (' + V + ')');
   fs.writeFileSync(OUT, await doc.save({ updateFieldAppearances: false }));
   console.log('wrote', path.relative(process.cwd(), OUT), F.length, 'fields');
 })();
