@@ -121,6 +121,15 @@ $items = is_array($IX['items'] ?? null) ? $IX['items'] : [];
 $uri = rawurldecode((string) parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH));
 $rel = substr($uri, strlen($base)); if ($rel === false) $rel = '';
 
+/* ---- the how-to (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): made in
+   assistant/docs/howto/, kept beside the index as docs-private/how-to-use.pdf (0600), served to Matthew's session only ---- */
+if ($rel === 'how-to-use.pdf') {
+    $f = "$P/how-to-use.pdf";
+    if (!is_file($f)) { http_response_code(404); header('Content-Type: text/plain'); exit('Not found'); }
+    header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="documents-how-to.pdf"'); header('Content-Length: ' . filesize($f));
+    readfile($f); exit;
+}
+
 /* ---- a file ---- */
 if (str_starts_with($rel, 'f/')) {
     $p = substr($rel, 2);
@@ -183,12 +192,14 @@ li .t{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:baseline}li .t a{colo
 .f{display:flex;flex-wrap:wrap;gap:6px}.f a{font-size:12.5px;padding:3px 9px;border-radius:7px;background:var(--chip);color:var(--ink);text-decoration:none;border:1px solid var(--line)}.f a:hover{border-color:var(--link)}
 .p{color:var(--mute);font-size:12px;word-break:break-all}.hub{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
 .hub a{display:block;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;color:var(--ink);text-decoration:none}.hub a b{display:block;font-size:18px}.hub a span{color:var(--mute)}
-.foot{color:var(--mute);font-size:13px;margin-top:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.foot button{background:none;border:0;color:var(--link);font:inherit;cursor:pointer;padding:0}
+.foot{color:var(--mute);font-size:13px;margin-top:18px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.foot button{background:none;border:0;color:var(--link);font:inherit;cursor:pointer;padding:0}.foot a.howto{color:var(--link);font-weight:600;text-decoration:none}
+/* 12 Dec 2026: room on the right for the round J.A.R.V.I.S. button, which sat over "Sign out of Documents" below 1100px wide */
+.foot{padding-right:72px}
 .none{color:var(--mute);padding:20px 4px}
 /* 12 Dec 2026 (Matthew: phones and tablets run smooth): on a touch screen the company tabs, the file buttons (PDF, Page, Word) and the
    titles get a thumb-sized tap area (40px); the look stays the same */
 @media (pointer:coarse){nav.co a,.f a{min-height:40px;display:inline-flex;align-items:center}.f a{padding:6px 12px}.f{gap:8px}
-li .t a{display:inline-block;padding:8px 0}.foot button{min-height:40px}.bar select{min-height:44px}}
+li .t a{display:inline-block;padding:8px 0}.foot button{min-height:40px}.foot a.howto{min-height:40px;display:inline-flex;align-items:center}.bar select{min-height:44px}}
 /* peak-home-btn */
 a.pk-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#1F3D67;color:#fff;border:1.5px solid #23C5E2;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
 a.pk-home[href] svg{width:20px;height:20px;flex:none;display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
@@ -249,7 +260,9 @@ if (!$c) {
         . 'document.querySelectorAll("details[data-folder]").forEach(function(d){var n=0;d.querySelectorAll("li").forEach(function(li){var h=li.getAttribute("data-q"),ok=t.every(function(w){return h.indexOf(w)>=0})&&(!v||li.getAttribute("data-s")===v);li.hidden=!ok;if(ok)n++;});'
         . 'd.hidden=n===0;d.querySelector(".n").textContent=n;if(t.length||v)d.open=n>0;});}q.addEventListener("input",f);s.addEventListener("change",f);})();</script>';
 }
-echo '<div class="foot"><span>' . ($builtTxt ? 'Index rebuilt ' . $e($builtTxt) . ' (nightly, 3:40 am)' : '') . '</span><form method="post"><button name="out" value="1">Sign out of Documents</button></form></div>';
+echo '<div class="foot"><span>' . ($builtTxt ? 'Index rebuilt ' . $e($builtTxt) . ' (nightly, 3:40 am)' : '') . '</span>'
+    . (is_file("$P/how-to-use.pdf") ? '<a class="howto" href="' . $e($base . 'how-to-use.pdf') . '" target="_blank" rel="noopener">How to use (PDF)</a>' : '')
+    . '<form method="post"><button name="out" value="1">Sign out of Documents</button></form></div>';
 /* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): Documents is Matthew's only, so its button opens his own J.A.R.V.I.S. app (its own sign-in) */
 echo '<a href="/a-e018bb82/jarvis/" title="J.A.R.V.I.S." aria-label="Open J.A.R.V.I.S." style="position:fixed;right:18px;bottom:18px;z-index:900;width:56px;height:56px;border-radius:50%;background:#1F5FAD;color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(0,0,0,.3)">'
     . '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg></a>';
