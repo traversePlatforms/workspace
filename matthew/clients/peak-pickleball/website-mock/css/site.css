@@ -568,3 +568,6 @@ th { font-family: var(--head); color: var(--navy); background: var(--lgray); }
 .site-footer { border-top: 6px solid var(--cyan); }
 .hero .slogan { width: 340px; }
 @media (max-width: 700px) { .hero .slogan { width: 250px; } }
+.bg-cyan .program { box-shadow: 0 14px 30px rgba(22,48,79,.28); }
+.bg-cyan .program .pg-body a, .bg-cyan .program .go { color: var(--cyan); }
+.bg-cyan .program h3 { color: #fff; } .bg-cyan .program p { color: #e8eef5; }
