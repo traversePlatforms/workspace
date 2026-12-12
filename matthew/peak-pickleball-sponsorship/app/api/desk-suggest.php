@@ -429,7 +429,7 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
                 $S['items'][$sid] = $n; sgSave($S);
                 /* out of Websites too: the record this decision made (or the card's, now off the desk) */
                 $webOut = false;
-                if (function_exists('webFind') && ($e = webFind($sid, $removed ? $card : '', '')) !== null) $webOut = webDropKey((string) $e['k']);
+                if (function_exists('webFind') && ($e = webFind($sid, $removed ? $card : '', '')) !== null) $webOut = webDropKey((string) $e['k'], $ME);
                 sgLog(['at' => $now, 'by' => $ME, 'do' => $do, 'sid' => $sid, 'name' => $it['name'], 'was' => $was, 'card' => $card, 'removed' => $removed, 'web' => $webOut]);
                 return ['ok' => true, 'sid' => $sid, 'was' => $was, 'removed' => $removed, 'web' => $webOut, 'name' => (string) $it['name'], 'item' => sgItemView($n), 'waiting' => sgPending($S)];
             });
@@ -472,7 +472,7 @@ function sgAction(string $action, bool $isPost, array $body, string $ME, string 
                         webPut(['name' => $live ? (string) $R['name'] : (string) $it['name'], 'site' => $live && trim((string) ($R['site'] ?? '')) !== '' ? (string) $R['site'] : (string) ($it['site'] ?? ''), 'by' => $ME, 'at' => $now,
                             'state' => $kept ? 'kept' : 'rejected', 'card' => $kept && $live ? $card : '', 'sid' => $sid, 'seen' => $it['seen'] ?? [], 'note' => $kept ? (string) ($it2['note'] ?? '') : trim((string) ($it2['reason'] ?? '') . (($it2['note'] ?? '') !== '' ? ': ' . $it2['note'] : ''))]);
                         $chg['web'] = [false, true];
-                    } elseif (!$on && $e) { webDropKey((string) $e['k']); $chg['web'] = [true, false]; }
+                    } elseif (!$on && $e) { webDropKey((string) $e['k'], $ME); $chg['web'] = [true, false]; }
                     if ($on) $S['items'][$sid]['web'] = 1; else unset($S['items'][$sid]['web']);
                     $webNow = $on;
                 }

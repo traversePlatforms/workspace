@@ -41,7 +41,8 @@ copyFileSync(join(ROOT, '..', '..', 'shared', 'jv-chat', 'jv-lib.php'), join(WEB
 writeFileSync(join(LD, 'ads-team.json'), JSON.stringify({ on: true, by: 'test', at: 1 }));
 /* 8 Dec .3: by default only Matthew, Brandon and the tour givers make proposals; the older checks' sellers are switched on (Matthew's per-person switch) */
 writeFileSync(join(LD, 'prop-makers.json'), JSON.stringify({ 'test seller': true, 'second seller': true, 'seven seller': true, 'other seven': true }));
-const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_HOME_CONTRACTS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0', DESK_DOCS_OWNER: 'Docs Owner Test', PEAK_HANDOFF_KEY: join(LD, 'peak-handoff', 'handoff.key') };   /* 5 Dec night: the view-only handoff's key, made by the desk on first use */   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
+const env = { ...process.env, DESK_DATA: LD, DESK_MORE_OWNERS: 'Test Admin', DESK_HOME_CONTRACTS: 'Test Admin', DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0', DESK_DOCS_OWNER: 'Docs Owner Test', PEAK_HANDOFF_KEY: join(LD, 'peak-handoff', 'handoff.key'), TRAVERSE_HANDOFF: join(LD, 'trav-prospects', 'handoff') };   /* 12 Dec: the Website leads hand-off to the Traverse desk lands in the run's own copy */
+mkdirSync(join(LD, 'trav-prospects'));   /* 5 Dec night: the view-only handoff's key, made by the desk on first use */   /* 2 Dec: Scott's calendar starts off here (on live), and is never kept between calls but where that is tested */   /* 2 Dec: More is Matthew's alone; the test admin stands in for him (moreOk) */
 /* tour confirmations (2026-11-19): the Peak email sender's code from the repo, a throwaway mail-data folder "connected" to a stand-in for
    Microsoft that only records what it is given */
 const MAILD = mkdtempSync(join(tmpdir(), 'pmtour-')).replace(/\\/g, '/');
@@ -4214,6 +4215,13 @@ try {
       ok((await cc('weblist')).items.length === 2 && cdw.websites && cdw.websites.look === true && (await cc('webtoggle', { id: KC.id, on: false }))._status === 403 && (await rs('weblist')).items.length === 2, 'Claude Check can look at Websites (for tests) and changes nothing');
       ok(osw.websites !== undefined === (await os('weblist')).ok, 'Claire’s other account sees Websites exactly when it is on the team list (Suggested’s rule)');
       ok(adw.websites === undefined === ((await a('weblist'))._status === 403), 'an admin who is not Matthew or Claire: neither the count nor the list unless named on the team');
+      /* 12 Dec (Matthew): each tick and untick is handed to the Traverse Prospect Desk's Website leads, one line each, only what the card or find has */
+      { const HF = join(LD, 'trav-prospects', 'handoff', 'peak-website-leads.jsonl'), HL = existsSync(HF) ? readFileSync(HF, 'utf8').trim().split('\n').map((x) => JSON.parse(x)) : [];
+        const put = (n) => HL.filter((x) => x.do === 'put' && x.name === n), drop = (n) => HL.filter((x) => x.do === 'drop' && x.name === n);
+        const pk = put('Websitefix Plumbing Co')[0], pr = put('Badsite Roofing Co')[0];
+        ok(HL.length >= 4 && HL.every((x) => x.v === 1 && x.from === 'peak' && x.nk && x.at > 1e9) && pk && pk.state === 'kept' && pk.card === KC.id && pk.site === 'https://wfplumb.example' && /phone number is wrong/.test(pk.note) && pk.by === 'Ad Research' && pk.seen[0].type === 'meta'
+          && pr && pr.state === 'rejected' && pr.card === '' && pr.site === 'https://badsiteroof.example' && put('Untick Keep Co').length >= 1 && drop('Untick Keep Co').length === 1 && drop('Untick Keep Co')[0].by === 'Ad Research' && !put('Plain Rejected Co').length
+          && !HL.some((x) => JSON.stringify(x.people || []).includes('dnc')), 'Website leads hand-off (12 Dec): Keep, Reject and the card switch each write a put line for the Traverse desk (name, site, note, where seen, who); unticking writes a drop; a plain Reject sends nothing'); }
       const WJ = json('websites.json'); ok(Object.values(WJ.items).every((x) => x.mail && x.mail.state === 'off') && !/@/.test(JSON.stringify(Object.values(WJ.items).map((x) => ({ ...x, mail: 0 })))), 'Websites sends nothing: the automated-emails spot is off on every record');
     }
     /* Undo and My recent decisions (2026-12-09 .8, Matthew for Claire: fix mistakes after Keep or Reject): Undo on the toast (sgundo from toast),
@@ -4790,7 +4798,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-11.6' && old !== pg, 'the build stamp is 2026-12-11.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-12.1' && old !== pg, 'the build stamp is 2026-12-12.1 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));
@@ -6501,7 +6509,7 @@ try {
     await goHash('#sponsor/leads/all'); await sleep(500);
     await js(`(()=>{const b=document.querySelector('.sgbox');if(b&&b.classList.contains('shut'))b.querySelector('.bh').click();return 1})()`);
     ok(await jsUntil(`(()=>{const b=document.querySelector('.sgbox');if(!b)return false;const r=b.querySelector('.sgrow');return !!r&&/Old Town Bike Shop/.test(r.textContent)&&/In local business news/.test(r.textContent)&&/Website guess: oldtownbike.example/.test(r.textContent)&&/Why: Opening a second shop/.test(r.textContent)&&!!r.querySelector('[data-act="sgkeep"]')&&b.querySelector('.bn').textContent==='1'})()`), 'Claire: Suggested on Leads, each find with where it was seen, why, the website guess, Keep and Reject');
-    ok(await jsUntil(`(()=>{const w=document.querySelector('.webbox');return !!w&&/Websites/.test(w.querySelector('h2').textContent)&&/not Peak business/.test(w.textContent)&&!!w.querySelector('[data-spot="automated-emails"]')&&/Automated emails: off/.test(w.textContent)&&/Websitefix Plumbing Co/.test(w.textContent)&&/Badsite Roofing Co/.test(w.textContent)&&/Rejected/.test(w.textContent)&&/Kept/.test(w.textContent)&&!!w.querySelector('button[data-id]')&&w.querySelector('.bn').textContent==='2'})()`), 'Claire: Websites tile on Leads, below Suggested: company, site, who, when, kept or rejected, the hot-lead link for the kept one, and the marked spot for automated emails (off)');
+    ok(await jsUntil(`!document.querySelector('.webbox') && !!document.querySelector('.sgbox')`), '12 Dec: the Websites box is gone from the Peak desk (Website leads live on the Traverse desk now)');
     ok(await jsUntil(`(()=>{const l=document.querySelector('.sgbox .sgauto');return !!l&&!l.hidden&&/duplicates? removed automatically today/.test(l.textContent)})()`), '11 Dec: Suggested says quietly how many duplicates were removed automatically today');
     await js(`document.querySelector('.sgbox').scrollIntoView({block:'start'})`); await sleep(200); await shotF('computer-1440-dark-claire-suggested.png'); await shot('desk-suggested-auto-removed.png');
     await js(`document.querySelector('.sgrow [data-act="sgreject"]').click()`); await sleep(300);
