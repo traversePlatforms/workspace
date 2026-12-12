@@ -3525,10 +3525,84 @@ try {
       if (!(ZD.ach && ZD.ach.pulls['0'])) console.log('    (run: ' + JSON.stringify(RZ) + '; plan ' + JSON.stringify(ZD.ach && ZD.ach.plan) + '; pulls ' + JSON.stringify(ZD.ach && ZD.ach.pulls) + '; today ' + today + '; eChecks ' + (ec.length - nE) + ')');
       const ecZ = ec.slice(nE).filter((c) => /^Peak Pickleball Machine Placement Agreement, the Launch Period fee/.test(String(c.body.description)));   /* the run may also pull another test deal that is due today */
       ok(ZD.ach && ZD.ach.pulls['0'] && Object.keys(ZD.ach.pulls).length === 1 && ['sent', 'paid'].includes(ZD.ach.pulls['0'].state) && ZD.ach.pulls['0'].amount === 240000 && ecZ.length === 1 && ecZ[0].body.amount === '2400.00', 'the run: one eCheck for $2,400, named for the agreement');
+      /* ---- 11 Dec .6 (Matthew: "make sure its an ach payment that will automatically withdrawl starting on the 4th month date at the fixed rate
+         $1000"; month 1 counts from the Operational Start Date): the monthly series. Here autopay was set up for the $2,400 only (before the series
+         was on the proposal), so the series needs its own authorization from the same link; then a vendor that signs with the series on. */
+      console.log('  the monthly series (2026-12-11 .6)');
+      const nl = (t) => String(t || '').replace(/\r\n/g, '\n');
+      const tyz = client(); await tyz('signin', { code: addAccount('Tyler', 'apps') }); const blz = client(); await blz('signin', { code: addAccount('Brandon Long', 'seller') });
+      ok((await tyz('ccstart', { did: zd, day: '2027-01-15' }))._status === 409 && !dealsRaw()[zd].opStart, 'no series on the proposal yet: the start date is refused');
+      const MJ = { amount: 100000, n: 9, day: 7, from: 4, fee: 'Monthly Placement Fee', feeRef: 'Section 6' };
+      z = await php(['dealmonthly', zd], MJ); ok(z.code === 1 && !dealsRaw()[zd].custom.monthly, 'dealmonthly without Matthew’s words: refused, nothing saved');
+      z = await php(['dealmonthly', zd, '--go', 'Matthew 11 Dec: starting on the 4th month date at the fixed rate $1000'], MJ); ZD = dealsRaw()[zd];
+      ok(z.code === 0 && ZD.custom.monthly.amount === 100000 && ZD.custom.monthly.n === 9 && ZD.custom.text === ZJ.text && /4th month/.test(ZD.custom.monthly.go) && ZD.ach.plan.length === 1, 'dealmonthly with his words: the series on the proposal; the agreement’s words and autopay’s plan untouched');
+      let MO = (await a('data')).sponsor.deals.find((x) => x.did === zd).monthly;
+      ok(MO && MO.start === '' && MO.needs && MO.achOn && !MO.series && MO.dates.length === 0 && MO.fee === 'Monthly Placement Fee (Section 6)', 'the desk shows it: no start date yet, and the $2,400-only authorization does not cover the series');
+      ha = await (await fetch(azurl)).text();
+      ok(/Authorize the monthly payments/.test(ha) && new RegExp('the bank account ending ' + ZD.ach.last4 + ' that Peak already has on file').test(ha) && /\$1,000 on the 7th of each month for months 4 to 12 of the Initial Term, counted from the Operational Start Date: 9 payments of the Monthly Placement Fee \(Section 6\)\. Peak emails me the exact dates once the start date is set\./.test(dec(ha)) && !/name="qbtok"/.test(ha) && /Cancelling doesn’t cancel what is owed under the agreement\./.test(ha) && /If a debit is returned, Peak may try it once more, 3 days later/.test(ha), 'the same autopay link now asks to authorize the series from the bank on file (no bank details again); cancel and returned-debit words kept');
+      /* who sets the start date */
+      ok([403, 404].includes((await b('dealopstart', { did: zd, day: '2027-01-15' }))._status) && [403, 404].includes((await c2('dealopstart', { did: zd, day: '2027-01-15' }))._status) && !dealsRaw()[zd].opStart, 'a seller who is not Brandon: refused (403, or 404 for a proposal not theirs), nothing saved');
+      z = await php(['as', 'Brandon Long', 'dealopstart'], { did: zd, day: '2027-01-15' }); const z2 = await php(['as', 'Matthew Sharpe', 'dealopstart'], { did: zd, day: '2027-01-15' });
+      ok(z.code === 3 && z2.code === 3 && !dealsRaw()[zd].opStart, 'J.A.R.V.I.S.: refused as Brandon, and as Matthew without his words');
+      ok((await tyz('ccstart', { did: zd, day: 'soon' }))._status === 400 && (await tyz('ccstart', { did: zd, day: '2031-01-01' }))._status === 400, 'a bad or far-off date: refused');
+      /* Tyler sets it from Contracts: nine dates on the 7th from month 4; one email to the vendor with the link to authorize them */
+      g0 = GM.sent.length; let so = await tyz('ccstart', { did: zd, day: '2027-01-15' }); ZD = dealsRaw()[zd];
+      const D9 = ['2027-05-07', '2027-06-07', '2027-07-07', '2027-08-07', '2027-09-07', '2027-10-07', '2027-11-07', '2027-12-07', '2028-01-07'];
+      ok(so.ok && ZD.opStart.day === '2027-01-15' && ZD.opStart.by === 'Tyler' && JSON.stringify(ZD.opStart.dates) === JSON.stringify(D9) && ZD.ach.plan.length === 1 && JSON.stringify(so.monthly.dates.map((x) => x.due)) === JSON.stringify(D9), 'Tyler sets 15 Jan 2027: nine dates, 7 May 2027 to 7 Jan 2028 (months 4 to 12); nothing pulled until they authorize');
+      let sm = GM.sent.slice(g0).map(mimeParts), st = nl(sm[0] && sm[0].text);
+      ok(sm.length === 1 && sm[0].subject === 'Your monthly payment dates: Machine Placement Agreement with Peak Pickleball' && /^Hi Akira,\n\nThe Operational Start Date under the Machine Placement Agreement between Zenith Test Vending LLC and Peak Pickleball is January 15, 2027\./.test(st)
+        && st.includes('- May 7, 2027\n- June 7, 2027\n- July 7, 2027\n- August 7, 2027\n- September 7, 2027\n- October 7, 2027\n- November 7, 2027\n- December 7, 2027\n- January 7, 2028\n') && /Under Section 6, the Monthly Placement Fee of \$1,000 is due on the 7th of each month for months 4 to 12 of the Initial Term\. These are the nine dates:/.test(st)
+        && /Your ACH authorization so far covers the Launch Period fee \(Section 5\) only\. To have these taken by ACH from the same bank account, authorize them here:\n/.test(st) && st.includes(azurl) && /Thanks,\nPeak Partnerships/.test(st) && !/sponsor/i.test(st), 'ONE email to the vendor: the start date, the nine dates, and the link to authorize them (from Peak Partnerships, Thanks,)');
+      ok((await tyz('ccstart', { did: zd, day: '2027-01-15' })).dup && GM.sent.length === g0 + 1, 'the same date again: nothing changes, no second email');
+      ha = await (await fetch(azurl)).text();
+      ok(/<td>May 7, 2027 \(Monthly Placement Fee \(Section 6\), May 2027\)<\/td><td>\$1,000<\/td>/.test(ha) && /The Operational Start Date is January 15, 2027, so the dates are: May 7, 2027; June 7, 2027;.*January 7, 2028\./.test(dec(ha)), 'the form lists the nine dates, and so do the words');
+      rmSync(join(DLD, 'ach-tries.json'), { force: true });
+      const bank0 = ZD.ach.bank; x = await post(azurl, { ft: ft(ha), th: thOf(ha), typed: 'Akira Test', title: 'Owner-Operator', agree: '1' }); ZD = dealsRaw()[zd];
+      ok(/Monthly payments authorized/.test(x.t) && ZD.ach.series && ZD.ach.auth2.v === 'ach-2026-12-11-monthly' && ZD.ach.auth.v === 'ach-2026-12-07' && ZD.ach.bank === bank0 && ZD.ach.plan.length === 10 && ZD.ach.plan.slice(1).every((p, i) => p.k === i + 1 && p.due === D9[i] && p.amount === 100000), 'authorized: the plan has the $2,400 and the nine $1,000 on their dates, the same bank, both authorizations kept');
+      ok(!/Authorize the monthly payments/.test(await (await fetch(azurl)).text()), 'the link then shows autopay as on, not the form again');
+      /* a payment already made never moves; Brandon changes the date from the desk; the rest move and the vendor gets the new dates */
+      { const all = JSON.parse(readFileSync(join(DLD, 'deals.json'), 'utf8')); all.deals[zd].ach.pulls['1'] = { state: 'paid', amount: 100000, inv: 'TESTPAID1', tries: 1 }; writeFileSync(join(DLD, 'deals.json'), JSON.stringify(all)); }
+      g0 = GM.sent.length; so = await blz('dealopstart', { did: zd, day: '2027-01-05' }); ZD = dealsRaw()[zd];
+      const D9b = ['2027-05-07', '2027-05-07', '2027-06-07', '2027-07-07', '2027-08-07', '2027-09-07', '2027-10-07', '2027-11-07', '2027-12-07'];
+      ok(so.ok && ZD.opStart.day === '2027-01-05' && ZD.opStart.by === 'Brandon Long' && ZD.opStart.hist[0].day === '2027-01-15' && JSON.stringify(ZD.ach.plan.slice(1).map((p) => p.due)) === JSON.stringify(D9b), 'Brandon moves it to 5 Jan 2027 (desk): the paid May 7 stays; the eight not paid move to 7 May to 7 Dec 2027');
+      sm = GM.sent.slice(g0).map(mimeParts); st = nl(sm[0] && sm[0].text);
+      ok(sm.length === 1 && /^Your new monthly payment dates/.test(sm[0].subject) && /is now January 5, 2027 \(it was January 15, 2027\), so the dates below replace the ones we sent before\./.test(st) && st.includes('- May 7, 2027 (paid)\n- May 7, 2027\n- June 7, 2027') && new RegExp('Each \\$1,000 is taken by ACH from your bank account ending ' + ZD.ach.last4 + ' on its date').test(st), 'the vendor gets the new dates (the paid one marked), on autopay');
+      /* the run on 7 May 2027: the $1,000 due that day, invoiced for its month */
+      QB.pm.next = 'PENDING'; const nE2 = QB.pm.calls.filter((c) => /echecks$/.test(c.p) && c.m === 'POST').length, nI2 = Object.keys(QB.invoices).length; await run('2027-05-07'); ZD = dealsRaw()[zd];
+      const ec2 = QB.pm.calls.filter((c) => /echecks$/.test(c.p) && c.m === 'POST').slice(nE2).filter((c) => /Machine Placement Agreement, Monthly Placement Fee/.test(String(c.body.description)));
+      const inv2 = Object.values(QB.invoices).slice(nI2).find((v) => /Monthly Placement Fee/.test(v.Line[0].Description));
+      ok(ec2.length === 1 && ec2[0].body.amount === '1000.00' && ZD.ach.pulls['2'] && ['sent', 'paid'].includes(ZD.ach.pulls['2'].state) && !ZD.ach.pulls['3'] && inv2 && inv2.Line[0].Amount === 1000 && inv2.Line[0].Description === 'Peak Pickleball Machine Placement Agreement, Monthly Placement Fee (Section 6), May 2027 (autopay by ACH)', 'the run on 7 May 2027: one $1,000 eCheck, its QuickBooks invoice "Machine Placement Agreement, Monthly Placement Fee (Section 6), May 2027"; June not yet');
+      /* a vendor that signs with the series on the proposal from the start: the signed copy and the authorization cover both */
+      {
+        r = await a('add', { world: 'sponsor', name: 'Zenith Two Test LLC', kind: 'Vendor', phone: '(719) 555-8611', cname: 'Ana Test', cemail: 'ana@zenith2-test.example', cphone: '(719) 555-8611', cpos: 'Owner' }); const zco2 = r.id;
+        const zd2 = (await a('dealsave', { id: zco2, cu: [{ name: 'Launch Period fee', amount: 2400, per: 'once' }], months: 12, plan: 'full', deposit: false })).did;
+        await php(['dealcustom', zd2, '--go', 'Matthew 11 Dec: send this out'], ZB); await php(['dealmonthly', zd2, '--go', 'Matthew 11 Dec: the $1000 from month 4'], MJ);
+        const F2 = { legal_name: 'Zenith Two Test LLC', address: '2 Test Dr, Colorado Springs, CO 80920', signer_name: 'Ana Test', signer_title: 'Owner', email: 'ana@zenith2-test.example', phone: '(719) 555-8611', billing_email: 'ana@zenith2-test.example' };
+        await a('dealctf', { did: zd2, fields: F2 }); const P2 = await a('ctprep', { did: zd2 });
+        g0 = GM.sent.length; z = await php(['as', 'Matthew Sharpe', 'ctsend', '--go', 'Matthew 11 Dec: send it'], { did: zd2, v: 1, fields: { ...P2.fields } });
+        const l2 = (nl(mimeParts(GM.sent[g0]).text).match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0]; const h2 = await (await fetch(l2)).text();
+        const nf2 = lines('notify-out.jsonl').length; await post(l2, { ...P2.fields, typed: 'Ana Test', agree: '1', sig: SIGC, ft: ft(h2) });
+        const cs2 = lines('notify-out.jsonl').slice(nf2).map((l) => JSON.parse(l)).find((m) => /Countersign/.test(m.subject)); const csl2 = cs2.body.match(/https?:\/\/\S+\?cs=\S+/)[0]; const hc2 = await (await fetch(csl2)).text();
+        g0 = GM.sent.length; await post(csl2, { typed: 'Casey Counter', title: 'Ops Lead', agree: '1', sig: SIGC, ft: ft(hc2) });
+        const cp2 = GM.sent.slice(g0).map(mimeParts).find((m) => /signed Machine Placement Agreement/.test(m.subject)), ct2 = nl(cp2 && cp2.text), au2 = (ct2.match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+        ok(cp2 && /pays Peak Pickleball the one-time Launch Period fee \(Section 5\) of \$2,400, and then the Monthly Placement Fee \(Section 6\): \$1,000 on the 7th of each month for months 4 to 12 of the Initial Term, counted from the Operational Start Date\. You can pay both by ACH/.test(ct2) && /Each \$1,000 is taken on its date; Peak emails you the exact dates once the Operational Start Date is set\./.test(ct2) && au2, 'signed with the series on: the signed copy names the $2,400 and the $1,000 a month from month 4, and the one autopay link');
+        let h3 = await (await fetch(au2)).text(); const w3 = dec(h3);
+        ok(/\(the Launch Period fee \(Section 5\)\), once/.test(w3) && /\$1,000 on the 7th of each month for months 4 to 12 of the Initial Term, counted from the Operational Start Date: 9 payments of the Monthly Placement Fee \(Section 6\)\. Peak emails me the exact dates once the start date is set\./.test(w3) && /This authorization lasts until these payments are made\./.test(w3) && /Cancelling doesn’t cancel what is owed/.test(w3) && /Then \$1,000 on the 7th of each month/.test(w3) && !/covers only the payment listed above/.test(w3), 'the autopay page: the words authorize BOTH the $2,400 once and the nine $1,000 (dates to follow by email)');
+        rmSync(join(DLD, 'ach-tries.json'), { force: true });
+        await post(au2, { ft: ft(h3), th: thOf(h3), typed: 'Ana Test', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000555444999') }); let Z2 = dealsRaw()[zd2];
+        ok(Z2.ach && Z2.ach.on && Z2.ach.series && Z2.ach.plan.length === 1 && Z2.ach.auth.v === 'ach-2026-12-07', 'set up: the $2,400 now, the series authorized and waiting on the start date');
+        g0 = GM.sent.length; so = await a('dealopstart', { did: zd2, day: '2027-01-15' }); Z2 = dealsRaw()[zd2]; const t4 = nl(mimeParts(GM.sent[g0] || '').text);
+        const meOk = so.ok || so._status === 403;   /* the test admin may not be named Matthew Sharpe */
+        if (!so.ok) { so = await blz('dealopstart', { did: zd2, day: '2027-01-15' }); Z2 = dealsRaw()[zd2]; }
+        const t5 = nl(mimeParts(GM.sent[GM.sent.length - 1]).text);
+        ok(meOk && so.ok && Z2.ach.plan.length === 10 && JSON.stringify(Z2.ach.plan.slice(1).map((p) => p.due)) === JSON.stringify(D9) && /is taken by ACH from your bank account ending \d{4} on its date/.test(t5) && !/authorize them here/.test(t5), 'the start date set: the nine $1,000 go straight onto autopay (already authorized); the email says so, no link to authorize');
+        for (const dd of [zd2]) await a('dealdel', { did: dd }).catch(() => {}); await a('del', { id: zco2 }).catch(() => {}); void t4;
+      }
       z = await php(['dealcustom', zd, '--go', 'yes'], ZB); ok(z.code === 1, 'dealcustom on a signed proposal: refused');
       /* a sponsorship proposal on the same desk: as before */
       const dN = (await a('dealsave', { id: zco, ...lineOf })).did; P = await a('ctprep', { did: dN });
       ok(P.ok && P.custom === null && P.text !== ZJ.text && P.email.subject === 'Your Peak Pickleball sponsorship agreement to sign' && (await a('data')).ctConf.sigMode === sigMode0, 'a sponsorship proposal: the template and its email as before; sigMode untouched');
+      ok(!(await a('data')).sponsor.deals.find((x) => x.did === dN).monthly && (await blz('dealopstart', { did: dN, day: '2027-01-15' }))._status === 409, 'a sponsorship proposal: no monthly series, no start date (409)');
       for (const dd of [zd, dN]) await a('dealdel', { did: dd }).catch(() => {});
       await a('del', { id: zco }).catch(() => {});
     }
@@ -4716,7 +4790,7 @@ try {
   /* 30 Nov: the build stamp changed with the look changes, so a page still open from before shows "The desk was updated. Reload" */
   ok(await js(`document.getElementById('ubar').hidden`), 'the page and the server carry the same build: no Reload bar');
   { const CUR = (await b('data')).build, pg = readFileSync(join(WEB, 'index.html'), 'utf8'), old = pg.split("'" + CUR + "'").join("'2026-11-30.3'").split('"' + CUR + '"').join('"2026-11-30.3"');
-    ok(CUR === '2026-12-11.5' && old !== pg, 'the build stamp is 2026-12-11.5 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
+    ok(CUR === '2026-12-11.6' && old !== pg, 'the build stamp is 2026-12-11.6 on the server and in the page'); writeFileSync(join(WEB, 'old.html'), old); }
   await send('Page.navigate', { url: ORIGIN + '/old.html' }); await waitFor(`!!document.querySelector('.shead')`, 'the old page');
   ok(await jsUntil(`!document.getElementById('ubar').hidden&&/The desk was updated/.test(document.getElementById('ubar').textContent)`), 'a page from the build before (2026-11-30.3) shows "The desk was updated. Reload"');
   await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`!!document.querySelector('.shead')`, 'back to the page'); rmSync(join(WEB, 'old.html'));

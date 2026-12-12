@@ -116,12 +116,14 @@ function achPlan(array $D, string $today): array {
         if ($extra >= $x['amount']) { $x['skip'] = 'paid before autopay'; $extra -= $x['amount']; }
         $out[] = $x;
     }
+    foreach (achSeries($D) as $x) $out[] = $x;   /* 11 Dec 2026, late: an agreement of its own's monthly series, once its start date is set */
     return $out;
 }
 /** the authorization the sponsor accepts, word for word (kept with their name, the time, IP, device and the version) */
 function achWords(array $D, array $plan, string $company): string {
     $conf = function_exists('ctConf') ? ctConf() : ['peakLegal' => '']; $peak = trim((string) $conf['peakLegal']) !== '' ? (string) $conf['peakLegal'] . ' ("Peak")' : 'Peak Pickleball ("Peak")';
     $L = []; foreach ($plan as $p) if (empty($p['skip'])) $L[] = '- ' . ctDay((string) $p['due']) . ': ' . dlUsd((int) $p['amount']) . ($p['k'] === 0 ? ' (' . (dlCustom($D) ? (string) $p['what'] : 'the rest of the first payment') . ')' : '');
+    if (dlCustomMonthly($D)) return achWordsMonthly($D, array_values(array_filter($plan, fn($p) => empty($p['skip']) && $p['k'] === 0))[0] ?? null, $company, 'the bank account I entered above');   /* 11 Dec 2026, late */
     if ($cu = dlCustom($D))   /* 11 Dec 2026: an agreement of its own: this one payment only */
         return 'I authorize ' . $peak . ' to debit the bank account I entered above by ACH for this payment under ' . $company . '’s ' . $cu['title'] . ' with Peak, signed on '
             . date('F j, Y', (int) $D['signed']['at']) . ":\n" . implode("\n", $L) . "\n"
@@ -140,6 +142,163 @@ function achCompany(array $D): string {
     return (string) $D['company'];
 }
 
+/* ---- a monthly series under an agreement of its own (11 Dec 2026, late) ----
+   Matthew: "make sure its an ach payment that will automatically withdrawl starting on the 4th month date at the fixed rate $1000 if thats
+   possible"; asked what month 1 counts from, he chose the Operational Start Date ("if the contract says that then thats what they agreed to").
+   Zenith and Sky Vending's v8 §6: "Starting in Month 4 following the Launch Period and for the rest of the twelve (12) month Initial Term ...
+   a flat monthly fee of One Thousand Dollars ($1,000.00) ... due on the seventh (7th) day of each calendar month via ACH". Fixed $1,000, no
+   proration (Matthew). custom.monthly (dlCustomMonthly) says amount, n, day and from; the deal's Operational Start Date (D['opStart'], set
+   by Matthew, Tyler or Brandon Long once the machines are running: achStartSet) makes the dates: the first day-th on or after the first day
+   of month `from` (start + from-1 months), then one each calendar month, n in all. Plan keys 1..n (0 stays the one-time fee).
+   - The autopay page's words cover the one-time fee AND the series (achWordsMonthly); with no start date yet they say how the dates are
+     counted and that Peak emails them. The authorization is then marked series (D['ach']['series']).
+   - Autopay set up before this build (the one-time fee only): the same autopay link shows a form to authorize the series from the bank
+     account already on file (achSeriesAuth; kept as ach.auth2), and the start-date email carries that link.
+   - Setting or changing the start date recomputes the dates of every series payment not yet started (no pull record); one that was invoiced,
+     sent, paid or returned never moves. Then one email to the vendor (achStartMail) with the dates. */
+const ACH_AUTH_V2 = 'ach-2026-12-11-monthly';
+const ACH_START_WHO = ['Matthew Sharpe', 'Tyler', 'Brandon Long'];   /* who sets the Operational Start Date (Matthew, 11 Dec) */
+function achStartMay(string $me): bool { foreach (ACH_START_WHO as $n) if (strcasecmp(trim($me), $n) === 0) return true; return false; }
+function achOrd(int $n): string { return $n . (in_array($n % 100, [11, 12, 13], true) ? 'th' : (['th', 'st', 'nd', 'rd'][$n % 10] ?? 'th')); }
+/** $day plus $n calendar months, on the same day of the month or the month's last day (Jan 31 + 1 month = Feb 28) */
+function achAddMonths(string $day, int $n): string {
+    $y = (int) substr($day, 0, 4); $m = (int) substr($day, 5, 2) + $n; $d = (int) substr($day, 8, 2);
+    $y += intdiv($m - 1, 12); $m = ($m - 1) % 12 + 1; $last = (int) date('t', mktime(12, 0, 0, $m, 1, $y));
+    return sprintf('%04d-%02d-%02d', $y, $m, min($d, $last));
+}
+/** the series' days for a start date: the first $dom-th on or after the first day of month $from, then each calendar month, $n in all */
+function achSeriesDays(string $start, int $from, int $dom, int $n): array {
+    $f = achAddMonths($start, $from - 1); $y = (int) substr($f, 0, 4); $m = (int) substr($f, 5, 2);
+    if ((int) substr($f, 8, 2) > $dom) { $m++; if ($m > 12) { $m = 1; $y++; } }
+    $o = []; for ($i = 0; $i < $n; $i++) { $o[] = sprintf('%04d-%02d-%02d', $y, $m, $dom); $m++; if ($m > 12) { $m = 1; $y++; } }
+    return $o;
+}
+/** "Monthly Placement Fee (Section 6)" */
+function achSeriesFee(array $M): string { return trim($M['fee']) . (trim($M['feeRef']) !== '' ? ' (' . trim($M['feeRef']) . ')' : ''); }
+/** the series' plan items for the deal's start date (none until it is set) */
+function achSeries(array $D): array {
+    $M = dlCustomMonthly($D); $st = (string) ($D['opStart']['day'] ?? ''); if (!$M || !okDay($st)) return [];
+    $o = []; foreach (achSeriesDays($st, $M['from'], $M['day'], $M['n']) as $i => $due)
+        $o[] = ['k' => $i + 1, 'due' => $due, 'amount' => $M['amount'], 'what' => achSeriesFee($M) . ', ' . date('F Y', (int) strtotime($due . ' 12:00')), 'm' => $M['from'] + $i];
+    return $o;
+}
+/** "$1,000 on the 7th of each month for months 4 to 12 of the Initial Term, counted from the Operational Start Date" */
+function achSeriesRule(array $M): string { return dlUsd($M['amount']) . ' on the ' . achOrd($M['day']) . ' of each month for months ' . $M['from'] . ' to ' . ($M['from'] + $M['n'] - 1) . ' of the Initial Term, counted from the Operational Start Date'; }
+/** the authorization for an agreement with a monthly series: the one-time fee ($k0, if still owed) and the series, word for word.
+    $acct: "the bank account I entered above" (the setup page) or "the bank account ending 1234 that Peak already has on file" (series only) */
+function achWordsMonthly(array $D, ?array $k0, string $company, string $acct): string {
+    $M = dlCustomMonthly($D); $cu = dlCustom($D); $conf = function_exists('ctConf') ? ctConf() : ['peakLegal' => ''];
+    $peak = trim((string) $conf['peakLegal']) !== '' ? (string) $conf['peakLegal'] . ' ("Peak")' : 'Peak Pickleball ("Peak")';
+    $days = array_map(fn($x) => ctDay((string) $x['due']), achSeries($D)); $st = (string) ($D['opStart']['day'] ?? '');
+    $L = [];
+    if ($k0) $L[] = '- ' . ctDay((string) $k0['due']) . ': ' . dlUsd((int) $k0['amount']) . ' (' . (string) $k0['what'] . '), once';
+    $L[] = '- ' . achSeriesRule($M) . ': ' . $M['n'] . ' payments of the ' . achSeriesFee($M) . '. '
+        . ($days ? 'The Operational Start Date is ' . ctDay($st) . ', so the dates are: ' . implode('; ', $days) . '.' : 'Peak emails me the exact dates once the start date is set.');
+    return 'I authorize ' . $peak . ' to debit ' . $acct . ' by ACH for ' . ($k0 ? 'these payments' : 'the monthly payments') . ' under ' . $company . '’s ' . $cu['title'] . ' with Peak, signed on '
+        . date('F j, Y', (int) $D['signed']['at']) . ":\n" . implode("\n", $L) . "\n"
+        . 'Each debit is made on or after its date (a weekend or bank holiday moves it to the next business day). This authorization lasts until these payments are made. If the Operational Start Date is changed, the dates not yet paid move with it, and Peak emails me the new dates. '
+        . 'I can cancel it by emailing ' . ACH_CANCEL_EMAIL . ' at least 3 business days before a payment date. Cancelling doesn’t cancel what is owed under the agreement. '
+        . 'If a debit is returned, Peak may try it once more, 3 days later, and will tell me. I confirm that I may approve debits from this account for ' . $company . '.';
+}
+/** the series-only authorization's words (autopay set up for the one-time fee before the series was on the desk) */
+function achSeriesWords(array $D, string $company): string { return achWordsMonthly($D, null, $company, 'the bank account ending ' . ((string) ($D['ach']['last4'] ?? '') ?: '····') . ' that Peak already has on file'); }
+/** autopay is on for the one-time fee only and the series still needs its own authorization */
+function achSeriesNeeds(array $D): bool { return dlCustomMonthly($D) !== null && !empty($D['ach']['on']) && empty($D['ach']['series']) && empty($D['ach']['stop']); }
+/** the deal's stored plan with the series as the start date now makes it: series items that have a pull record keep their day; the rest move (inside the lock) */
+function achSyncPlan(array &$D): void {
+    if (empty($D['ach']['series'])) return;
+    $pulls = (array) ($D['ach']['pulls'] ?? []); $keep = []; $have = [];
+    foreach ((array) $D['ach']['plan'] as $p) if ((int) $p['k'] === 0 || isset($pulls[(string) $p['k']])) { $keep[] = $p; $have[(int) $p['k']] = true; }
+    foreach (achSeries($D) as $x) if (!isset($have[$x['k']])) $keep[] = $x;
+    usort($keep, fn($a, $b) => (int) $a['k'] <=> (int) $b['k']); $D['ach']['plan'] = $keep;
+}
+/** the vendor authorizes the series from the bank on file (api/autopay.php, the same link): $in typed, title, agree, th */
+function achSeriesAuth(string $did, array $in, string $ip, string $ua, string $device): array {
+    $D = dlAll()[$did] ?? null; if (!$D || empty($D['signed'])) return ['why' => 'This agreement isn’t signed.'];
+    if (!achSeriesNeeds($D)) return ['why' => !empty($D['ach']['series']) ? 'The monthly payments are already authorized.' : 'There is nothing to authorize here.'];
+    $typed = clean($in['typed'] ?? '', 100); $title = clean($in['title'] ?? '', 100);
+    if (mb_strlen($typed) < 3) return ['why' => 'Type your full name.']; if (empty($in['agree'])) return ['why' => 'Tick the box to authorize the debits.'];
+    $company = achCompany($D); $words = achSeriesWords($D, $company);
+    if (isset($in['th']) && !hash_equals(hash('sha256', $words), (string) $in['th'])) return ['why' => 'The payments changed while the page was open. Reload it and check them again.'];
+    $auth = ['name' => $typed, 'title' => $title, 'email' => (string) ($D['signed']['billing'] ?? $D['signed']['email'] ?? ''), 'at' => time(), 'ip' => $ip, 'ua' => mb_substr($ua, 0, 300), 'device' => $device, 'v' => ACH_AUTH_V2, 'words' => $words, 'th' => hash('sha256', $words), 'company' => $company];
+    $res = dlLock(function () use ($did, $auth) {
+        $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did] ?? null; if (!$D || !achSeriesNeeds($D)) return ['why' => 'The monthly payments are already authorized.'];
+        $D['ach']['series'] = true; $D['ach']['auth2'] = $auth; achSyncPlan($D);
+        $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['why' => 'It could not be saved. Try again.'];
+        return ['ok' => true, 'n' => count(achSeries($D))];
+    });
+    if (empty($res['ok'])) return $res;
+    dlLog(['t' => 'ach-series-on', 'did' => $did, 'name' => $typed, 'v' => ACH_AUTH_V2, 'n' => (int) $res['n']]);
+    achAlert($did, 'ach-series:' . $did, 'Autopay: ' . $D['company'] . ' (' . $typed . ') authorized the monthly payments by ACH.');
+    return ['ok' => true, 'last4' => (string) ($D['ach']['last4'] ?? '')];
+}
+/** set or change the Operational Start Date (Matthew, Tyler or Brandon Long: desk dealopstart, Contracts ccstart; J.A.R.V.I.S. only as
+    Matthew with his words). The series' dates follow; then one email to the vendor with them. $day '' is refused (it is never unset). */
+function achStartSet(string $did, string $day, string $me): array {
+    if (!achStartMay($me)) return ['error' => 'Matthew, Tyler or Brandon sets the Operational Start Date.', 'code' => 403];
+    $D = dlAll()[$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
+    $M = dlCustomMonthly($D); if (!$M) return ['error' => 'This proposal has no monthly payments that count from a start date.', 'code' => 409];
+    if (empty($D['signed'])) return ['error' => 'Set it once the agreement is signed by both sides.', 'code' => 409];
+    $day = trim($day); if (!okDay($day)) return ['error' => 'Pick a date.', 'code' => 400];
+    $today = achToday(); if ($day < date('Y-m-d', (int) strtotime($today . ' -120 days')) || $day > date('Y-m-d', (int) strtotime($today . ' +730 days'))) return ['error' => 'That date is too far from today.', 'code' => 400];
+    $was = (string) ($D['opStart']['day'] ?? ''); if ($was === $day) return ['ok' => true, 'dup' => true, 'monthly' => achMonthlyOut($D)];
+    $res = dlLock(function () use ($did, $day, $me, $was) {
+        $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did] ?? null; if (!$D) return ['error' => 'No such proposal.', 'code' => 404];
+        $hist = (array) ($D['opStart']['hist'] ?? []); if ($was !== '') $hist[] = ['day' => $was, 'by' => (string) ($D['opStart']['by'] ?? ''), 'at' => (int) ($D['opStart']['at'] ?? 0)];
+        $D['opStart'] = ['day' => $day, 'by' => $me, 'at' => time()] + ($hist ? ['hist' => array_slice($hist, -20)] : []) + (defined('DESK_GO') ? ['go' => DESK_GO] : []);
+        achSyncPlan($D); $D['opStart']['dates'] = array_column((array) (achMonthlyOut($D)['dates'] ?? []), 'due');   /* for Contracts at a glance, which reads the file */
+        $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['error' => 'Not saved.', 'code' => 500];
+        return ['ok' => true];
+    });
+    if (empty($res['ok'])) return $res;
+    dlLog(['t' => 'op-start', 'did' => $did, 'day' => $day, 'was' => $was, 'by' => $me] + (defined('DESK_VIA') ? ['via' => DESK_VIA] : []) + (defined('DESK_GO') ? ['go' => DESK_GO] : []));
+    $m = achStartMail($did, $was);
+    dlLock(function () use ($did, $m) { $all = dlJ('deals.json', ['deals' => []]); if (!isset($all['deals'][$did]['opStart'])) return; $all['deals'][$did]['opStart']['mail'] = $m + ['at' => time()]; dlW('deals.json', $all); });
+    return ['ok' => true, 'mail' => $m, 'monthly' => achMonthlyOut(dlAll()[$did])];
+}
+/** the start-date email's words (subject, text without the signature): the start date, the dates, and how they are paid */
+function achStartWords(array $D, string $was): array {
+    $M = dlCustomMonthly($D); $cu = dlCustom($D); $A = (array) ($D['ach'] ?? []); $co = achCompany($D); $st = (string) $D['opStart']['day'];
+    $L = []; foreach (achSeries($D) as $x) { $P = $A['pulls'][(string) $x['k']] ?? null; $L[] = '- ' . ctDay($x['due']) . ($P && in_array($P['state'] ?? '', ['paid', 'skip'], true) ? ' (paid)' : ''); }
+    foreach ((array) ($A['plan'] ?? []) as $p) if ((int) $p['k'] > 0 && isset($A['pulls'][(string) $p['k']])) { $P = $A['pulls'][(string) $p['k']]; $i = (int) $p['k'] - 1; if (isset($L[$i])) $L[$i] = '- ' . ctDay((string) $p['due']) . (in_array($P['state'] ?? '', ['paid', 'skip'], true) ? ' (paid)' : ''); }
+    $t = 'Hi ' . ctFirst((string) $D['signed']['name']) . ",\n\n";
+    $t .= $was === '' ? 'The Operational Start Date under the ' . $cu['title'] . ' between ' . $co . ' and Peak Pickleball is ' . ctDay($st) . ".\n\n"
+        : 'The Operational Start Date under the ' . $cu['title'] . ' between ' . $co . ' and Peak Pickleball is now ' . ctDay($st) . ' (it was ' . ctDay($was) . "), so the dates below replace the ones we sent before.\n\n";
+    $t .= 'Under ' . ($M['feeRef'] !== '' ? $M['feeRef'] : 'the agreement') . ', the ' . $M['fee'] . ' of ' . dlUsd($M['amount']) . ' is due on the ' . achOrd($M['day']) . ' of each month for months ' . $M['from'] . ' to ' . ($M['from'] + $M['n'] - 1) . ' of the Initial Term. These are the ' . ($M['n'] === 9 ? 'nine' : (string) $M['n']) . " dates:\n" . implode("\n", $L) . "\n\n";
+    if (!empty($A['on']) && !empty($A['series']) && empty($A['stop']))
+        $t .= 'Each ' . dlUsd($M['amount']) . ' is taken by ACH from your bank account ending ' . ((string) ($A['last4'] ?? '') ?: '····') . ' on its date (a weekend or bank holiday moves it to the next business day), as you authorized.';
+    elseif (achSeriesNeeds($D))
+        $t .= 'Your ACH authorization so far covers the ' . dlCustomFee($cu) . ' only. To have these taken by ACH from the same bank account, authorize them here:' . "\n" . achUrl($D);
+    elseif (empty($A) && function_exists('achLive') && achLive())
+        $t .= "You can pay them by ACH from your bank account. Set it up here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):\n" . achUrl($D);
+    else $t .= 'Peak will send an invoice for each one.';
+    return ['subject' => ($was === '' ? 'Your monthly payment dates' : 'Your new monthly payment dates') . ': ' . $cu['title'] . ' with Peak Pickleball', 'text' => $t . "\n\nIf anything looks wrong, reply to this email.\n\nThanks,"];
+}
+/** send it (Peak Partnerships, as the signed copy; Matthew copied when the contract settings say so); never throws */
+function achStartMail(string $did, string $was): array {
+    try {
+        $D = dlAll()[$did] ?? null; $R = $D ? (recs('sponsor')[$D['id']] ?? null) : null; if (!$D || !$R) return ['state' => 'failed', 'why' => 'no card'];
+        $to = (string) ($D['signed']['email'] ?? ''); if (!filter_var($to, FILTER_VALIDATE_EMAIL)) return ['state' => 'failed', 'why' => 'no email'];
+        $m = achStartWords($D, $was); $cc = [];
+        $cm = function_exists('ctConf') ? (string) (ctConf()['ccMatthew'] ?? '') : ''; if ($cm !== '' && filter_var($cm, FILTER_VALIDATE_EMAIL) && strcasecmp($cm, $to) !== 0) $cc[] = ['address' => strtolower($cm), 'name' => ''];
+        $x = dmSend('sponsor', $R, ['to' => $to, 'name' => (string) $D['signed']['name'], 'subject' => $m['subject'], 'text' => $m['text']], PE_BY, ['tx' => 1, 'sig' => CT_PEAK_SIG, 'replyto' => ''] + ($cc ? ['cc' => $cc] : []));
+        $r = ['state' => !empty($x['ok']) ? (string) ($x['state'] ?? 'failed') : 'failed', 'why' => (string) ($x['why'] ?? $x['error'] ?? ''), 'ref' => (string) ($x['ref'] ?? '')];
+        dlLog(['t' => 'op-start-mail', 'did' => $did, 'state' => $r['state']]);
+        if ($r['state'] === 'failed') achAlert($did, 'op-start-mail:' . $did . ':' . time(), 'The start-date email to ' . $D['company'] . ' did not go: ' . ($r['why'] ?: 'unknown') . '.', true);
+        return $r;
+    } catch (Throwable $e) { error_log('peak op-start mail: ' . $e->getMessage()); return ['state' => 'failed', 'why' => 'error']; }
+}
+/** what the desk and Contracts show: the start date, the dates and their state, whether the series is authorized (no bank id, no words) */
+function achMonthlyOut(array $D): ?array {
+    $M = dlCustomMonthly($D); if (!$M) return null; $A = (array) ($D['ach'] ?? []); $S = (array) ($D['opStart'] ?? []);
+    $plan = []; foreach ((array) ($A['plan'] ?? []) as $p) if ((int) $p['k'] > 0) $plan[(int) $p['k']] = $p;
+    $dates = []; foreach (achSeries($D) as $x) { $p = $plan[$x['k']] ?? $x; $P = $A['pulls'][(string) $x['k']] ?? [];
+        $dates[] = ['k' => $x['k'], 'due' => (string) $p['due'], 'amount' => (int) ($P['amount'] ?? $p['amount']), 'state' => (string) ($P['state'] ?? 'due'), 'doc' => (string) ($P['doc'] ?? ''), 'm' => (int) $x['m']]; }
+    return ['fee' => achSeriesFee($M), 'amount' => $M['amount'], 'n' => $M['n'], 'day' => $M['day'], 'from' => $M['from'], 'rule' => achSeriesRule($M),
+        'start' => (string) ($S['day'] ?? ''), 'by' => (string) ($S['by'] ?? ''), 'at' => (int) ($S['at'] ?? 0), 'mail' => isset($S['mail']) ? ['state' => (string) $S['mail']['state'], 'at' => (int) $S['mail']['at']] : null,
+        'signed' => !empty($D['signed']), 'achOn' => !empty($A['on']), 'stop' => !empty($A['stop']), 'series' => !empty($A['series']), 'needs' => achSeriesNeeds($D), 'dates' => $dates];
+}
+
 /* ---- the sponsor turns autopay on (api/autopay.php) ---- */
 /** $in: typed, title, agree, acct, qbtok (Intuit's token from the browser), words (the text shown, checked against ours) */
 function achSetup(string $did, array $in, string $ip, string $ua, string $device): array {
@@ -151,7 +310,7 @@ function achSetup(string $did, array $in, string $ip, string $ua, string $device
     if (empty($in['agree'])) return ['why' => 'Tick the box to authorize the debits.'];
     if ($tok === '' || strlen($tok) > 200 || !preg_match('#^[A-Za-z0-9+/=_.:-]+$#', $tok)) return ['why' => 'Your bank details did not reach Intuit. Check them and try again.'];
     $acct = in_array($in['acct'] ?? '', ['BUSINESS_CHECKING', 'BUSINESS_SAVINGS', 'PERSONAL_CHECKING', 'PERSONAL_SAVINGS'], true) ? (string) $in['acct'] : 'BUSINESS_CHECKING';
-    $plan = achPlan($D, achToday()); if (!array_filter($plan, fn($p) => empty($p['skip']))) return ['why' => 'Nothing is left to pay under this agreement. Thank you!'];
+    $plan = achPlan($D, achToday()); if (!array_filter($plan, fn($p) => empty($p['skip'])) && !dlCustomMonthly($D)) return ['why' => 'Nothing is left to pay under this agreement. Thank you!'];
     $company = achCompany($D); $words = achWords($D, $plan, $company);
     if (isset($in['th']) && !hash_equals(hash('sha256', $words), (string) $in['th'])) return ['why' => 'The payments changed while the page was open. Reload it and check them again.'];
     /* the QuickBooks customer: the one Take payment used, else found or added by name */
@@ -166,7 +325,8 @@ function achSetup(string $did, array $in, string $ip, string $ua, string $device
     $res = dlLock(function () use ($did, $cust, $bank, $last4, $acct, $auth, $plan) {
         $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did] ?? null; if (!$D) return ['why' => 'This agreement was replaced.'];
         if (!empty($D['ach']['on'])) return ['why' => 'Autopay is already on.'];
-        $D['ach'] = ['on' => true, 'cust' => $cust, 'bank' => $bank, 'last4' => $last4, 'acct' => $acct, 'auth' => $auth, 'plan' => $plan, 'pulls' => [], 'env' => achEnv(), 'at' => $auth['at']];
+        $D['ach'] = ['on' => true, 'cust' => $cust, 'bank' => $bank, 'last4' => $last4, 'acct' => $acct, 'auth' => $auth, 'plan' => $plan, 'pulls' => [], 'env' => achEnv(), 'at' => $auth['at']]
+            + (dlCustomMonthly($D) ? ['series' => true] : []);   /* 11 Dec 2026, late: these words covered the monthly series too */
         foreach ($plan as $p) if (!empty($p['skip'])) $D['ach']['pulls'][(string) $p['k']] = ['state' => 'skip', 'why' => (string) $p['skip'], 'amount' => (int) $p['amount']];
         $all['deals'][$did] = $D; if (!dlW('deals.json', $all)) return ['why' => 'It could not be saved. Try again.'];
         return ['ok' => true];
@@ -270,7 +430,7 @@ function achPull(array $D, array $p, array $P): string {
         $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
         $email = (string) ($A['auth']['email'] ?? '') ?: (string) ($D['pay']['email'] ?? '');
         $body = ['CustomerRef' => ['value' => (string) $A['cust']], 'TxnDate' => achToday(), 'DueDate' => (string) $p['due'], 'AllowOnlineACHPayment' => false, 'AllowOnlineCreditCardPayment' => false, 'EmailStatus' => 'NotSet',
-            'Line' => [['Amount' => round($amt / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ' (autopay by ACH): ' . $what, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($amt / 100, 2)]]],
+            'Line' => [['Amount' => round($amt / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ' (autopay by ACH)' . (!empty($p['m']) ? '' : ': ' . $what), 0, 4000),   /* 11 Dec, late: a monthly series item names its month, not the proposal's lines */ 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($amt / 100, 2)]]],
             'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', autopay ' . $k];
         if (filter_var($email, FILTER_VALIDATE_EMAIL)) $body['BillEmail'] = ['Address' => $email];
         $x = qbApi('POST', '/invoice', $body); if (isset($x['error'])) { dlLog(['t' => 'ach-invoice-error', 'did' => $did, 'k' => $k]); return 'errors'; }

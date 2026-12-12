@@ -57,6 +57,13 @@ const deals = {
   dDRAFT: { did: 'dDRAFT', company: 'Draft Co', at: now - 2 * day, versions: [ver(1, 240000, 12, 20000)] },
   dOFF: { did: 'dOFF', company: 'Removed Co', at: now - 3 * day, off: { by: 'Matthew Sharpe', at: now }, versions: [ver(1, 999900, 12, 1000)] },
   dTEST: { did: 'dTEST', company: 'matt test', at: now - 3 * day, versions: [ver(1, 888800, 12, 1000)] },
+  /* 11 Dec, late: an agreement of its own with a monthly series (Zenith and Sky Vending through the desk): signed both sides, the $2,400 in by
+     ACH (on pays AND as a pull: counted once), the start date set, the monthly authorization not given yet */
+  dZEN: { did: 'dZEN', company: 'Zenith Fixture Vending', at: now - 5 * day, versions: [{ v: 1, at: now - 5 * day, months: 12, plan: 'full', start: '', totals: { total: 240000, first: 240000, period: 0, n: 1 }, schedule: [{ amount: 240000 }], deposit: false }],
+    custom: { kind: 'vendor', title: 'Machine Placement Agreement', party: 'Vendor', fee: 'Launch Period fee', feeRef: 'Section 5', text: 'THE AGREEMENT', monthly: { amount: 100000, n: 9, day: 7, from: 4, fee: 'Monthly Placement Fee', feeRef: 'Section 6' } },
+    signed: { v: 1, name: 'Akira Fix', at: now - 4 * day }, pays: [{ amount: 240000, how: 'ach', inv: 'INV9', at: now - 2 * day }], pay: { inv: 'INV9', paid: now - 2 * day },
+    ach: { on: true, series: false, last4: '4321', plan: [{ k: 0, due: '2026-12-01', amount: 240000 }], pulls: { 0: { state: 'paid', amount: 240000, inv: 'INV9', paidAt: now - 2 * day } } },
+    opStart: { day: '2027-01-15', by: 'Tyler', at: now - day, dates: ['2027-05-07', '2027-06-07', '2027-07-07', '2027-08-07', '2027-09-07', '2027-10-07', '2027-11-07', '2027-12-07', '2028-01-07'] } },
 };
 const ct = (cid, did, company, state, at, extra = {}) => ({ cid, did, v: 1, company, state, at, exp: at + 30 * day, to: 'secret-signer@example.com', fields: { signer_name: 'Pat Signer', signer_title: 'Owner', email: 'secret-signer@example.com' }, views: [], ...extra });
 const cts = {
@@ -67,6 +74,7 @@ const cts = {
   c3: ct('c3', 'dOUT', 'Out Co', 'sent', now - 3 * day, { views: [{ at: now - 2 * day }, { at: now - day, ours: 'Matthew Sharpe' }] }),
   c4: ct('c4', 'dEXP', 'Expired Co', 'sent', now - 45 * day),
   c5: ct('c5', 'dTEST', 'matt test', 'sent', now - day),
+  cZ: ct('c00000000z1', 'dZEN', 'Zenith Fixture Vending', 'signed', now - 4 * day, { signed: { typed: 'Akira Fix', at: now - 4 * day, fields: { legal_name: 'Zenith Fixture Vending LLC', signer_title: 'Owner' } }, counter: { name: 'Tyler Somogye', at: now - 3 * day } }),
 };
 mk(path.join(DESK, 'deals/deals.json'), JSON.stringify({ deals }));
 mk(path.join(DESK, 'deals/contracts.json'), JSON.stringify({ tpl: [], set: {}, c: cts }));
@@ -118,7 +126,7 @@ try {
   const X = await get('peakdesk=' + P.matthew, { url: `http://127.0.0.1:${PORT}/${APP}/extra.php` });
   ok(X.s === 404 && X.b.trim() === '', 'extra.php opened on its own: 404, empty');
   const src = fs.readFileSync(path.join(REPO, 'matthew/peak-pickleball-sponsorship/peak-numbers/index.php'), 'utf8');
-  ok(!/file_put_contents|fwrite|fopen|unlink|rename\(|setcookie|mail\(|curl_|<form|method="post"/i.test(src) && src.split('fetch(').length === 2 && src.includes("fetch('<?= PN_DESK ?>api/desk.php?action=ccopen'"), 'the page has no write, cookie, mail or form code; its one fetch is the desk’s ccopen (Open & sign)');
+  ok(!/file_put_contents|fwrite|fopen|unlink|rename\(|setcookie|mail\(|curl_|<form|method="post"/i.test(src) && src.split('fetch(').length === 3 && src.includes("fetch('<?= PN_DESK ?>api/desk.php?action=ccopen'") && src.includes("fetch('<?= PN_DESK ?>api/desk.php?action=ccstart'"), 'the page has no write, cookie, mail or form code; its two fetches are the desk’s ccopen (Open & sign) and ccstart (the start date, 11 Dec late)');
   ok(md5dir(DESK) + md5dir(path.join(R, 'assistant-private')) === before, 'every desk file unchanged after all the visits');
 
   /* what it shows */
@@ -131,7 +139,12 @@ try {
   ok(needs.includes('Countersign Co') && needs.includes('Tyler Somogye signs for Peak'), 'they signed: in Needs Peak, waiting on Tyler’s signature');
   ok(needs.includes('Expired Co') && needs.includes('Signing link ran out'), 'a run-out link: in Needs Peak');
   ok(needs.includes('Draft Co') && needs.includes('Proposal drafted, not sent'), 'a drafted proposal: in Needs Peak');
-  ok(needs.includes('Zenith') && needs.includes('Waiting on Brandon'), 'Zenith & Sky (kept by hand): waiting on Brandon');
+  ok(!b.includes('Waiting on Brandon') && !b.includes('kept by hand'), 'the hand-kept Zenith v7 entry is gone (the desk tracks it now)');
+  { const zc = b.slice(b.lastIndexOf('<article', b.indexOf('Zenith Fixture Vending')), b.indexOf('</article>', b.indexOf('Zenith Fixture Vending')));
+    ok(!needs.includes('Zenith Fixture') && them.includes('Zenith Fixture') && zc.includes('Machine Placement Agreement, 12 months from the Operational Start Date') && zc.includes('$11,400 ($2,400 up front, then $1,000 a month for months 4 to 12)') && !/Sponsorship|Paid in full/.test(zc), 'an agreement of its own: its title and its money ($2,400, then $1,000 a month for months 4 to 12), not "Sponsorship" or "Paid in full"');
+    ok(zc.includes('<b>Waiting on</b>Zenith Fixture Vending (monthly authorization)') && zc.includes('Live, monthly ACH not authorized yet') && zc.includes('to authorize the monthly $1,000 payments') && zc.includes('Operational Start Date:</b> Jan 15, 2027 (set by Tyler)') && zc.includes('May 7, 2027, Jun 7, 2027') && zc.includes('Jan 7, 2028'), 'the start date and its nine dates; waiting on the vendor’s monthly authorization');
+    const setB = (r) => /data-act="opstart" data-did="dZEN"/.test(r.b);
+    ok(setB(M) && setB(T) && setB(BR) && !setB(SC) && !setB(BRIA), 'Set/Change the start date: Matthew, Tyler and Brandon; not Scott or Bria'); }
   ok(them.includes('Out Co') && them.includes('Out for signature') && them.includes('Pat Signer') && them.includes('Deposit ($250) not in yet'), 'sent: waiting on the sponsor, deposit not in');
   ok(/last opened/.test(them) && !them.includes('not opened yet'), 'opened by the sponsor (our own visits not counted)');
   ok(live.includes('Live Co') && live.includes('Live Co LLC') && live.includes('Live') && !needs.includes('Live Co'), 'signed both sides and paid: Live');
@@ -140,8 +153,8 @@ try {
     ok(card('Auto Co').includes('Monthly payments run on autopay') && !card('Auto Co').includes('Waiting on ACH autopay'), 'autopay connected: no autopay flag');
     ok(!card('Countersign Co').includes('Waiting on ACH autopay'), 'not countersigned yet: no autopay flag'); }
   ok(needs.indexOf('Expired Co') < needs.indexOf('Countersign Co') && needs.indexOf('Countersign Co') < needs.indexOf('Draft Co'), 'Needs Peak: oldest first');
-  ok(b.includes('$9,000</b><span>Signed value') && b.includes('$2,500</b><span>Money in') && /<b>5<\/b><span>Open contracts, \$16,500 out to sign/.test(b), 'totals: signed value, money in, open, out to sign');
-  ok(/class="tot hot"><b>4<\/b><span>Waiting on Peak/.test(b), 'waiting on Peak: 4');
+  ok(b.includes('$20,400</b><span>Signed value') && b.includes('$4,900</b><span>Money in') && /<b>5<\/b><span>Open contracts, \$16,500 out to sign/.test(b), 'totals: signed value, money in (an ACH pull counted once), open, out to sign');
+  ok(/class="tot hot"><b>3<\/b><span>Waiting on Peak/.test(b), 'waiting on Peak: 3');
   /* switch On (contracts-team.json): Tyler gets Open & sign on his; Matthew still none on Tyler's; Bria still nothing */
   mk(path.join(DESK, 'contracts-team.json'), JSON.stringify({ on: true, by: 'Matthew Sharpe', at: now }));
   { const T2 = await get('peakdesk=' + P.tyler), M2 = await get('peakdesk=' + P.matthew), B2 = await get('peakdesk=' + P.bria);

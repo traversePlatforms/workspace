@@ -25,7 +25,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
-const CC_ACTIONS = ['cclist', 'ccopen', 'ccpdf', 'ccteam'];
+const CC_ACTIONS = ['cclist', 'ccopen', 'ccpdf', 'ccteam', 'ccstart'];   /* ccstart: 11 Dec, late (the Operational Start Date, desk-ach.php achStartSet) */
 /* 10 Dec .5 (Matthew: "all the build that are complete with cammie and tyler keep hidden until I can review it myself"): the team switch,
    peak-desk-data/contracts-team.json ({on, by, at}); missing = OFF. Off: Matthew alone has the tile, the "Contracts for you to sign" line
    and the page (Tyler, Brandon and Scott Wilson get no tile, no line and a 403), and the countersign email leaves out "Or sign in the Peak
@@ -126,6 +126,9 @@ function ccPdf(string $cid): void {
 function ccAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (defined('DESK_VIA')) fail('Contracts in the Peak app are the person’s own, from the page, never through J.A.R.V.I.S.', 403);
     if ($action === 'ccteam') return ccTeamAction($isPost, $body, $ME);
+    /* 11 Dec 2026, late: the Operational Start Date from Contracts (Tyler has no desk): Matthew, Tyler or Brandon Long, their own sign-in, whatever the team switch says */
+    if ($action === 'ccstart') { if (!$isPost) fail('POST required', 405); if (defined('DESK_VIEWER') || $ME === 'Claude Check') fail('Set it from your own sign-in.', 403);
+        $x = achStartSet((string) ($body['did'] ?? ''), (string) ($body['day'] ?? ''), $ME); if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400)); return $x; }
     /* 11 Dec: the signed PDFs for Matthew, Tyler, Brandon and Scott Wilson, switch or not; never Bria (she sees where each one stands only) */
     if ($action === 'ccpdf') { if (!ccPdfMay($ME)) fail('The signed agreements are for Matthew, Tyler, Brandon and Scott Wilson.', 403); ccPdf((string) ($_GET['cid'] ?? '')); }
     if (!ccMay($ME)) fail('Contracts are for Tyler, Matthew, Brandon and Scott Wilson.', 403);

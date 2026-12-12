@@ -176,6 +176,15 @@ function dlAll(): array { return dlJ('deals.json', ['deals' => []])['deals'] ?? 
 function dlCustom(?array $D): ?array { $x = $D['custom'] ?? null; return is_array($x) && trim((string) ($x['text'] ?? '')) !== '' ? $x : null; }
 /** what its one payment is called on the emails, the autopay page, QuickBooks and the eCheck ("the Launch Period fee (Section 5)") */
 function dlCustomFee(array $cu): string { $f = trim((string) ($cu['fee'] ?? '')); $r = trim((string) ($cu['feeRef'] ?? '')); return ($f !== '' ? $f : 'payment') . ($r !== '' ? ' (' . $r . ')' : ''); }
+/** 11 Dec 2026, late (Matthew: "make sure its an ach payment that will automatically withdrawl starting on the 4th month date at the fixed rate
+    $1000"; month 1 counts from the Operational Start Date: "if the contract says that then thats what they agreed to"): an agreement of its own
+    may carry a monthly series (custom.monthly, set from the server: php desk.php dealmonthly): amount (cents), n payments, on the day-th of each
+    calendar month, the first in month `from` of the term counted from the Operational Start Date; fee and feeRef name it. Else null. */
+function dlCustomMonthly(?array $D): ?array {
+    $cu = dlCustom($D); $m = is_array($cu['monthly'] ?? null) ? $cu['monthly'] : null; if (!$m) return null;
+    $a = (int) ($m['amount'] ?? 0); $n = (int) ($m['n'] ?? 0); $d = (int) ($m['day'] ?? 0); $f = (int) ($m['from'] ?? 0);
+    return $a > 0 && $n >= 1 && $n <= 36 && $d >= 1 && $d <= 28 && $f >= 1 && $f <= 24 ? ['amount' => $a, 'n' => $n, 'day' => $d, 'from' => $f, 'fee' => (string) ($m['fee'] ?? 'Monthly fee'), 'feeRef' => (string) ($m['feeRef'] ?? '')] : null;
+}
 function dlLast(array $D): array { return $D['versions'][count($D['versions']) - 1]; }
 function dlStatus(array $D): string {
     if (!empty($D['off'])) return 'off';
@@ -202,6 +211,7 @@ function dlOut(): array {
         if (!empty($x['signed'])) { unset($x['signed']['sig'], $x['signed']['ua']); $x['signed']['hasSig'] = !empty($D['signed']['sig']) && is_file(dlDir() . '/' . $D['signed']['sig']); }
         if (!empty($x['pay'])) unset($x['pay']['cust']); if (!empty($x['dpay'])) unset($x['dpay']['cust']);
         unset($x['ach']); if (function_exists('achOutOf') && ($ao = achOutOf($D)) !== null) $x['ach'] = $ao;   /* 7 Dec: autopay, without the bank's id, the IP, the device or the words */
+        if (function_exists('achMonthlyOut') && ($mo = achMonthlyOut($D)) !== null) $x['monthly'] = $mo; unset($x['opStart']);   /* 11 Dec, late: the Operational Start Date and the monthly series */
         $x['close'] = dlClose($D, $cts); $x['credit'] = dlCredit($D, $TB[(string) ($D['id'] ?? '')] ?? []);
         $o[] = $x;
     }
@@ -731,6 +741,11 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($action === 'achswitch') { if (!moreOk($ME, $ROLE) || defined('DESK_VIA')) fail('Only Matthew turns automatic ACH pulls on or off, on his own desk login.', 403);
         $x = achSwitchSet(!empty($body['on']), $ME); if (isset($x['error'])) fail($x['error'], 500); return $x + ['why' => achWhyNot()]; }
     if (in_array($action, ['achstop', 'achresume', 'achrecoff'], true) && defined('DESK_VIA')) fail('Automatic ACH pulls stay with Matthew.', 403);
+    /* 11 Dec 2026, late: the Operational Start Date (desk-ach.php achStartSet): Matthew, Tyler or Brandon Long on their own login (Tyler from
+       Contracts: ccstart); J.A.R.V.I.S. only as Matthew with his words (php desk.php as, --go); never while seeing someone's desk */
+    if ($action === 'dealopstart') { if (defined('DESK_VIEWER')) fail('You are looking through someone else’s eyes: set it from your own sign-in.', 403);
+        if (!achStartMay($ME)) fail('Matthew, Tyler or Brandon sets the Operational Start Date.', 403);
+        $x = achStartSet((string) ($body['did'] ?? ''), (string) ($body['day'] ?? ''), $ME); if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400)); return $x; }
     if (in_array($action, DL_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
     /* 9 Dec 2026 .8 (Matthew: "only you and i need to be able to change terms"): Change terms is Matthew's own login (moreOk), or J.A.R.V.I.S. as him with his words */
     if ($action === 'dealterms' && !moreOk($ME, $ROLE)) fail('Only Matthew changes the terms of a proposal. Ask him to make the change.', 403);

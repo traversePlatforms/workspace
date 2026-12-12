@@ -127,3 +127,99 @@ The daily ACH run then pulls the $2,400 once by eCheck against that invoice and 
 - Verified on the live server (11 Dec): ACH master switch on (Matthew, 7 Dec), QuickBooks connected in production with the Payments scope, reCAPTCHA keys present, so autopay is open; Peak's signature setting is "a person countersigns" with Tyler; Online signing live is off (only Matthew's own login and the early list may send, so the send goes as Matthew with his words); desk emails on; Matthew's desk signature as quoted.
 - Live setup run 11 Dec ~8:46 pm MT: data backed up first (~/upload-backups/peak-desk-data-before-zenith-flow-20261211.tgz); the desk's prep of the send matched the agreement text exactly (sameText true); PDF preview printed (5 pages).
 - Not verified: Akash's billing email (assumed the agreement's Gmail).
+
+---
+
+## 11 December 2026, late: the $1,000 a month by ACH from month 4 (build 2026-12-11.6)
+
+Matthew: "make sure its an ach payment that will automatically withdrawl starting on the 4th month date at the fixed rate $1000 if thats possible". Asked what month 1 counts from, he chose the Operational Start Date: "if the contract says that then thats what they agreed to".
+
+v8 §6: "Starting in Month 4 following the Launch Period and for the rest of the twelve (12) month Initial Term, Vendor shall pay Location a flat monthly fee of One Thousand Dollars ($1,000.00) ... due on the seventh (7th) day of each calendar month via ACH ... (prorated for any partial month)." Matthew: a fixed $1,000, no proration.
+
+**How the dates are counted:** month 4 begins 3 months after the Operational Start Date; the first payment is the first 7th on or after that day, then the 7th of each calendar month, nine in all (months 4 to 12). Example: start date 15 January 2027 → 7 May 2027, 7 June, 7 July, 7 August, 7 September, 7 October, 7 November, 7 December 2027, 7 January 2028. Start date 1 January 2027 → 7 April to 7 December 2027.
+
+**Who sets the start date:** Matthew, Tyler or Brandon, once every machine is installed, powered, connected, stocked and operational: on Contracts (the Peak app's Contracts tile, the Zenith card: "Set the start date") or on the proposal in the desk (the Monthly Placement Fee box). Changing it later moves every date not yet paid; a paid (or invoiced, sent, returned) one never moves. Each set or change sends Zenith one email (below).
+
+### The authorization words on the ACH page (Zenith signs, then Tyler countersigns, then this)
+
+The signed-copy email's payment paragraph becomes:
+
+```
+Under the agreement, Zenith and Sky Vending LLC pays Peak Pickleball the one-time Launch Period fee (Section 5) of $2,400, and then the Monthly Placement Fee (Section 6): $1,000 on the 7th of each month for months 4 to 12 of the Initial Term, counted from the Operational Start Date. You can pay both by ACH from your bank account. Set it up here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):
+https://traverseplatforms.com/peak-autopay/?d=d12b4b55a8e&token=<token>
+
+The $2,400 is taken from your bank account once, after you set it up. Each $1,000 is taken on its date; Peak emails you the exact dates once the Operational Start Date is set.
+```
+
+The ACH page lists "<the day they set it up> (the Launch Period fee (Section 5)) $2,400" and "Then $1,000 on the 7th of each month for months 4 to 12 of the Initial Term, counted from the Operational Start Date (9 payments; Peak emails you the dates once the start date is set) $1,000 each", and the words they tick:
+
+```
+I authorize ST4C Holdings LLC dba Peak Pickleball ("Peak") to debit the bank account I entered above by ACH for these payments under Zenith and Sky Vending LLC's Machine Placement Agreement with Peak, signed on <date>:
+- <the day they set it up>: $2,400 (the Launch Period fee (Section 5)), once
+- $1,000 on the 7th of each month for months 4 to 12 of the Initial Term, counted from the Operational Start Date: 9 payments of the Monthly Placement Fee (Section 6). Peak emails me the exact dates once the start date is set.
+Each debit is made on or after its date (a weekend or bank holiday moves it to the next business day). This authorization lasts until these payments are made. If the Operational Start Date is changed, the dates not yet paid move with it, and Peak emails me the new dates. I can cancel it by emailing partnerships@peakpickleball.us at least 3 business days before a payment date. Cancelling doesn't cancel what is owed under the agreement. If a debit is returned, Peak may try it once more, 3 days later, and will tell me. I confirm that I may approve debits from this account for Zenith and Sky Vending LLC.
+```
+
+(If the start date is already set when they open the page, the second line instead ends "The Operational Start Date is <date>, so the dates are: <the nine dates>.")
+
+**If Zenith set up ACH for the $2,400 before this build went live** (authorization for the $2,400 only): the same autopay link then shows "Authorize the monthly payments": what is on autopay so far, the nine payments, and these words (no bank details again; the bank on file is used):
+
+```
+I authorize ST4C Holdings LLC dba Peak Pickleball ("Peak") to debit the bank account ending <last 4> that Peak already has on file by ACH for the monthly payments under Zenith and Sky Vending LLC's Machine Placement Agreement with Peak, signed on <date>:
+- $1,000 on the 7th of each month for months 4 to 12 of the Initial Term, counted from the Operational Start Date: 9 payments of the Monthly Placement Fee (Section 6). <the dates, or: Peak emails me the exact dates once the start date is set.>
+Each debit is made on or after its date ... (the same cancel and returned-debit words as above)
+```
+
+Nothing is pulled for the monthly payments until they tick that. Both authorizations are kept (name, title, time, IP, device, exact words).
+
+### The start-date email (automatic, when the start date is set)
+
+From: partnerships@peakpickleball.us (Peak Partnerships), Matthew copied when the contract settings copy him
+To: zenithandskyvending@gmail.com
+Subject: **Your monthly payment dates: Machine Placement Agreement with Peak Pickleball**
+
+```
+Hi Akash,
+
+The Operational Start Date under the Machine Placement Agreement between Zenith and Sky Vending LLC and Peak Pickleball is January 15, 2027.
+
+Under Section 6, the Monthly Placement Fee of $1,000 is due on the 7th of each month for months 4 to 12 of the Initial Term. These are the nine dates:
+- May 7, 2027
+- June 7, 2027
+- July 7, 2027
+- August 7, 2027
+- September 7, 2027
+- October 7, 2027
+- November 7, 2027
+- December 7, 2027
+- January 7, 2028
+
+Each $1,000 is taken by ACH from your bank account ending <last 4> on its date (a weekend or bank holiday moves it to the next business day), as you authorized.
+
+If anything looks wrong, reply to this email.
+
+Thanks,
+Peak Partnerships
+Peak Pickleball
+partnerships@peakpickleball.us
+(719) 377-4725
+
+Peak Pickleball, 1730 Briargate Blvd, Colorado Springs, CO 80920
+```
+
+The paragraph before "If anything looks wrong" depends on where ACH stands:
+- authorization covers the $2,400 only: "Your ACH authorization so far covers the Launch Period fee (Section 5) only. To have these taken by ACH from the same bank account, authorize them here:" + the autopay link;
+- no ACH set up yet: "You can pay them by ACH from your bank account. Set it up here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):" + the autopay link;
+- ACH cancelled: "Peak will send an invoice for each one."
+
+If the start date is changed: subject "Your new monthly payment dates: ...", first paragraph "... is now <new date> (it was <old date>), so the dates below replace the ones we sent before.", paid dates marked "(paid)".
+
+### QuickBooks
+
+Each $1,000 gets its own invoice on its due day (made by the daily ACH run, not emailed by QuickBooks), line: "Peak Pickleball Machine Placement Agreement, Monthly Placement Fee (Section 6), May 2027 (autopay by ACH)", then the eCheck against it and the QuickBooks payment, as for every autopay payment.
+
+### Fact-check log (this section)
+
+- Verified against v8 §6 (as quoted in Matthew's brief): $1,000 flat, the 7th of each calendar month, months 4 to 12 of the Initial Term, via ACH; the Initial Term counted from the Operational Start Date. "Prorated for any partial month" is in the agreement; Matthew chose a fixed $1,000 (no proration) and it is built that way. Flag: the agreement's proration wording and the fixed $1,000 differ for a partial month; it is his call.
+- Date rule checked in code and tests: 15 Jan 2027 → 7 May 2027 … 7 Jan 2028; 1 Jan 2027 → 7 Apr … 7 Dec 2027; 31 Oct 2026 → 7 Feb … 7 Oct 2027.
+- Not changed: the agreement text, the contract already sent (ca22ba0c5ba), the ACH switch, sigMode, online signing.

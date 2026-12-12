@@ -9,21 +9,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
+/* 11 Dec 2026, late: Zenith & Sky Vending's v8 now runs through the desk (proposal d12b4b55a8e, its agreement of its own), so the page shows it
+   from the desk's own files; the hand-kept v7 entry that stood here ("Waiting on Brandon") is gone, so it is not listed twice. */
 return [
-    [
-        'company' => 'Zenith & Sky Vending',
-        'contact' => 'Akash',
-        'what' => 'Vending placement agreement: up to 4 machines plus their MediaLink screens, 1 year',
-        'value' => 'They pay Peak $2,400 up front for months 1-3, then $1,000 a month, plus a 5% share (how the 5% works is in dispute)',
-        'cents' => null,
-        'stage' => 'waiting',
-        'label' => 'Waiting on Brandon',
-        'waiting' => 'Brandon',
-        'last' => '2026-12-10',
-        'lastWhat' => 'Zenith pushed back on v7 (sent to them 10 Dec, 2:42 pm). They say it differs from what they agreed with Brandon and will not sign it as written.',
-        'next' => 'Brandon answers the open points: the 5% (sales from day 1, or their profit version), screen money (50/50 or theirs), the cap of 4 machines, notice and placement, tenants, service times, early exit. Then Matthew makes v8 for Akash. Tyler or Scott signs for Peak at the end.',
-        'steps' => 2,
-        'peak' => true,
-        'src' => 'v7 sent 10 Dec; Akash’s reply 10 Dec, 8:13 pm',
-    ],
 ];

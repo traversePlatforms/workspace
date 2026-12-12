@@ -23,6 +23,9 @@
    - View PDF on each signed agreement: Matthew, Tyler, Brandon and Scott only (PN_PDF), a link to the desk's ccpdf, which checks the
      sign-in itself and refuses Bria (403). Bria sees where everything stands, never a PDF link, never a sign button.
    The page still writes nothing; its one script asks the desk for a signing link when the countersigner taps Open & sign.
+   11 Dec, late: an agreement of its own (Zenith and Sky Vending) shows its title, its one-time fee and its monthly series, and is not shown as
+   waiting while autopay runs it. Its Operational Start Date is set here by Matthew, Tyler or Brandon Long: the page's script sends it to the
+   desk (api/desk.php ccstart, desk-ach.php achStartSet), which checks the sign-in itself; this page still writes no file.
    Tests: matthew/peak-pickleball-sponsorship/tests/peak-numbers-test.mjs. Upload: peak-numbers/deploy.sh. */
 declare(strict_types=1);
 date_default_timezone_set('America/Denver');
@@ -212,7 +215,8 @@ foreach ($deals as $D) {
     /* money in: payments recorded on the proposal, and autopay pulls that went through (amounts only) */
     $paid = 0; $paidAt = 0; $lastPay = 0;
     foreach ((array) ($D['pays'] ?? []) as $p) if (is_array($p) && (int) ($p['amount'] ?? 0) > 0) { $paid += (int) $p['amount']; $lastPay = max($lastPay, (int) ($p['at'] ?? 0)); if (!$paidAt) $paidAt = (int) ($p['at'] ?? 0); }
-    foreach ((array) ($D['ach']['pulls'] ?? []) as $p) if (is_array($p) && ($p['state'] ?? '') === 'paid') { $paid += (int) ($p['amount'] ?? 0); $lastPay = max($lastPay, (int) ($p['at'] ?? 0)); }
+    $achInv = []; foreach ((array) ($D['pays'] ?? []) as $p) if (is_array($p) && ($p['how'] ?? '') === 'ach') $achInv[(string) ($p['inv'] ?? '')] = true;   /* 11 Dec, late: a pull that went through is also on pays (desk-ach.php achSucceeded): counted once */
+    foreach ((array) ($D['ach']['pulls'] ?? []) as $p) if (is_array($p) && ($p['state'] ?? '') === 'paid' && !isset($achInv[(string) ($p['inv'] ?? '')])) { $paid += (int) ($p['amount'] ?? 0); $lastPay = max($lastPay, (int) ($p['paidAt'] ?? $p['at'] ?? 0)); }
     $firstIn = $paid >= $first && $first > 0 || !empty($D['pay']['paid']);
     $restInvoiced = !empty($D['pay']['inv']) || !empty($D['restInv']);
 
@@ -233,11 +237,33 @@ foreach ($deals as $D) {
     foreach ($acts as $a) if ($a[0] === $last && $a[0] > 0) $lastWhat = $a[1];
 
     $steps = $peakSigned && $firstIn ? 5 : ($peakSigned ? 4 : ($sponsorSigned ? 3 : ($c ? 2 : 1)));
+    /* 11 Dec 2026, late: an agreement of its own (Zenith and Sky Vending): its title, its one-time fee, and its monthly series counted from the
+       Operational Start Date (desk-ach.php). Once signed both sides it is not "waiting" while autopay runs it. */
+    $cu = is_array($D['custom'] ?? null) && trim((string) ($D['custom']['text'] ?? '')) !== '' ? $D['custom'] : null;
+    $cuM = $cu && is_array($cu['monthly'] ?? null) && (int) ($cu['monthly']['amount'] ?? 0) > 0 && (int) ($cu['monthly']['n'] ?? 0) > 0 ? $cu['monthly'] : null;
+    $mo = null;
     $peak = false; $kind = 'them';
     /* 11 Dec (Matthew: "add that we are also waiting on ach auto pay if they havent connected it yet"): signed both sides, paying over time, bank not connected */
     $auto = is_array($D['ach'] ?? null) && !empty($D['ach']['on']) && empty($D['ach']['stop']);
     $achWait = $peakSigned && $plan !== 'full' && !$auto;
-    if ($peakSigned && $firstIn) {
+    if ($cu && $peakSigned) {
+        $A = is_array($D['ach'] ?? null) ? $D['ach'] : []; $achOn = !empty($A['on']) && empty($A['stop']); $stopped = !empty($A['stop']);
+        $fee = trim((string) ($cu['fee'] ?? 'fee')) . (trim((string) ($cu['feeRef'] ?? '')) !== '' ? ' (' . trim((string) $cu['feeRef']) . ')' : '');
+        $st0 = (string) ($D['opStart']['day'] ?? ''); $seriesOk = !empty($A['series']); $parts = []; $waiting = 'Nobody (autopay)'; $achWait = false;
+        if (!$firstIn) $parts[] = $achOn ? 'The ' . pnUsd($first) . ' ' . $fee . ' is pulled by ACH at the next daily run.' : ($stopped ? 'Autopay was cancelled: Peak invoices the ' . pnUsd(max(0, $first - $paid)) . ' ' . $fee . ' by hand.' : 'Waiting on ACH autopay: ' . $who . ' connects their bank from the link sent with the signed copy.');
+        if (!$achOn && !$stopped) { $waiting = $company . ' (autopay)'; $achWait = true; } elseif ($stopped) { $waiting = 'Peak (invoices by hand)'; $peak = true; }
+        if ($cuM) {
+            $amt = (int) $cuM['amount']; $nM = (int) $cuM['n']; $fromM = (int) ($cuM['from'] ?? 4); $nextDue = '';
+            foreach ((array) ($A['plan'] ?? []) as $p) if ((int) ($p['k'] ?? 0) > 0 && !in_array((string) ($A['pulls'][(string) $p['k']]['state'] ?? ''), ['paid', 'skip'], true)) { $nextDue = (string) $p['due']; break; }
+            if ($st0 === '') $parts[] = 'Peak sets the Operational Start Date once the machines are running (on this page or the desk); the ' . $nM . ' monthly ' . pnUsd($amt) . ' dates follow from it.';
+            elseif ($achOn && !$seriesOk) { $parts[] = 'Waiting on ' . $who . ' to authorize the monthly ' . pnUsd($amt) . ' payments (the link is in the start-date email).'; $waiting = $company . ' (monthly authorization)'; $achWait = true; }
+            elseif ($achOn) $parts[] = 'Monthly ' . pnUsd($amt) . ' on autopay' . ($nextDue !== '' ? ', next on ' . pnDayS($nextDue) : '') . '.';
+            elseif (!$stopped) $parts[] = 'The monthly ' . pnUsd($amt) . ' payments start once autopay is set up.';
+            $mo = ['start' => $st0, 'by' => (string) ($D['opStart']['by'] ?? ''), 'dates' => array_values(array_filter(array_map('strval', (array) ($D['opStart']['dates'] ?? [])))), 'rule' => pnUsd($amt) . ' on the ' . (int) ($cuM['day'] ?? 7) . 'th of each month, months ' . $fromM . ' to ' . ($fromM + $nM - 1) . ', from the Operational Start Date', 'did' => $did];
+        }
+        $label = $firstIn ? ($cuM && $st0 !== '' && $achOn && !$seriesOk ? 'Live, monthly ACH not authorized yet' : 'Live') : ($achOn ? 'Signed, on autopay' : 'Signed, waiting on ACH');
+        $kind = $achWait ? 'them' : 'live'; $next = $parts ? implode(' ', $parts) : 'Nothing waiting. Paid in full.';
+    } elseif ($peakSigned && $firstIn) {
         $label = 'Live'; $kind = 'live'; $waiting = $achWait ? $company . ' (autopay)' : 'Nobody';
         $next = $plan === 'full' ? 'Nothing waiting. Paid in full.' : ($auto ? 'Nothing waiting. Monthly payments run on autopay.' : 'Waiting on ACH autopay: ' . $who . ' connects their bank from the autopay link sent with the signed copy.');
     } elseif ($peakSigned) {
@@ -264,10 +290,13 @@ foreach ($deals as $D) {
     if ($peak) $kind = 'peak';
 
     $term = $plan === 'full' ? 'paid in full' : ($each ? pnUsd($each) . ($plan === 'quarterly' ? ' a quarter' : ' a month') : '');
+    $what = 'Sponsorship' . ($months ? ', ' . $months . ' months' : '') . (!empty($v['start']) ? ' from ' . pnDayS((string) $v['start']) : '');
+    if ($cu) { $what = (string) ($cu['title'] ?? 'Agreement') . ($cuM ? ', ' . ($months ?: 12) . ' months from the Operational Start Date' : '');
+        $term = ''; if ($cuM) { $total = $first + (int) $cuM['amount'] * (int) $cuM['n']; $term = pnUsd($first) . ' up front, then ' . pnUsd((int) $cuM['amount']) . ' a month for months ' . (int) ($cuM['from'] ?? 4) . ' to ' . ((int) ($cuM['from'] ?? 4) + (int) $cuM['n'] - 1); } }
     $rows[] = [
         'company' => $company, 'legal' => $legal && strcasecmp($legal, $company) !== 0 ? $legal : '',
         'contact' => $signer !== '' ? $signer . ($title !== '' ? ', ' . $title : '') : '',
-        'what' => 'Sponsorship' . ($months ? ', ' . $months . ' months' : '') . (!empty($v['start']) ? ' from ' . pnDayS((string) $v['start']) : ''),
+        'what' => $what, 'monthly' => $mo,
         'value' => $total ? pnUsd($total) . ($term ? ' (' . $term . ')' : '') : '', 'cents' => $total,
         'stage' => $st, 'label' => $label, 'kind' => $kind, 'waiting' => $waiting, 'last' => $last, 'lastWhat' => $lastWhat, 'next' => $next,
         'steps' => $steps, 'peak' => $peak, 'paid' => $paid, 'money' => $depLine, 'live' => $kind === 'live', 'signedBoth' => $peakSigned, 'ach' => $achWait,
@@ -296,6 +325,7 @@ foreach ($cts as $x) {
 }
 usort($toSign, fn($a, $b) => $a['at'] <=> $b['at']);
 $mayPdf = in_array($ME, PN_PDF, true);
+$mayStart = in_array($ME, ['Matthew Sharpe', 'Tyler', 'Brandon Long'], true);   /* 11 Dec, late: who sets the Operational Start Date (desk-ach.php ACH_START_WHO) */
 /* the contracts the desk does not track (extra.php) */
 $extraF = ($TEST ? (string) getenv('PN_EXTRA') : '') ?: __DIR__ . '/extra.php';
 $extra = is_file($extraF) ? (static function (string $f) { return require $f; })($extraF) : [];
@@ -338,6 +368,11 @@ function pnCard(array $r, bool $mayPdf = false): void {
   </div>
   <p class="next"><b>Next:</b> <?= h($r['next']) ?></p>
   <?php if (!empty($r['counter'])): ?><p class="src">Signed for Peak by <?= h($r['counter']) ?></p><?php endif; ?>
+  <?php if (!empty($r['monthly'])): $M = $r['monthly']; /* 11 Dec, late: the Operational Start Date and the dates it makes; Matthew, Tyler and Brandon set it here */ ?>
+  <div class="next opstart" data-did="<?= h($M['did']) ?>"><b>Operational Start Date:</b> <?= h($M['start'] !== '' ? pnDayS($M['start']) . ($M['by'] !== '' ? ' (set by ' . pnFirst($M['by']) . ')' : '') : 'not set yet') ?><br><span class="soft"><?= h($M['rule']) ?><?= $M['dates'] ? ': ' . h(implode(', ', array_map('pnDayS', $M['dates']))) : '' ?></span>
+  <?php if ($GLOBALS['mayStart']): ?><p class="acts"><input type="date" class="pbtn" aria-label="Operational Start Date" value="<?= h($M['start']) ?>"><button type="button" class="pbtn go" data-act="opstart" data-did="<?= h($M['did']) ?>"><?= $M['start'] !== '' ? 'Change the start date' : 'Set the start date' ?></button><span class="msg" role="status"></span></p>
+  <p class="src">Set it once every machine is installed, powered, connected, stocked and operational. The vendor gets an email with the monthly dates; changing it moves the dates not yet paid.</p><?php endif; ?></div>
+  <?php endif; ?>
   <?php if ($mayPdf && !empty($r['pdf']) && preg_match('/^c[0-9a-f]{10}$/', (string) $r['cid'])): ?><p class="acts"><a class="pbtn" data-act="pdf" href="<?= h(PN_DESK . 'api/desk.php?action=ccpdf&cid=' . $r['cid']) ?>" target="_blank" rel="noopener">View PDF</a></p><?php endif; ?>
   <?php if ($r['src'] !== ''): ?><p class="src">From: <?= h($r['src']) ?> (kept by hand; the desk does not track this one)</p><?php endif; ?>
 </article>
@@ -380,6 +415,13 @@ var bad=function(t){b.disabled=false;b.textContent='Open & sign';m.className='ms
 fetch('<?= PN_DESK ?>api/desk.php?action=ccopen',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Desk':'1'},body:JSON.stringify({cid:b.getAttribute('data-cid')})})
 .then(function(r){if(r.status===401){bad('Sign in to the Peak app on this device first.');return null}return r.json()}).then(function(j){if(!j)return;if(j.ok&&j.url){location.assign(j.url);return}bad(j.error||'It did not open. Try again.')})
 .catch(function(){bad('No connection. Try again.')})})})})();</script>
+<script>/* 11 Dec, late: the Operational Start Date goes to the desk (ccstart), which checks who is signed in; then the page reloads */
+(function(){document.querySelectorAll('[data-act="opstart"]').forEach(function(b){var i=b.previousElementSibling,m=b.nextElementSibling;b.addEventListener('click',function(){var v=i.value;m.className='msg';m.textContent='';
+if(!/^\d{4}-\d\d-\d\d$/.test(v)){m.className='msg bad';m.textContent='Pick the date first.';return}
+if(!confirm('Save '+v+' as the Operational Start Date? The monthly dates follow from it, and the vendor gets an email with them.'))return;b.disabled=true;
+fetch('<?= PN_DESK ?>api/desk.php?action=ccstart',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Desk':'1'},body:JSON.stringify({did:b.getAttribute('data-did'),day:v})})
+.then(function(r){return r.json()}).then(function(j){b.disabled=false;if(j&&j.ok){m.textContent='Saved.';location.reload();return}m.className='msg bad';m.textContent=(j&&j.error)||'Not saved. Try again.'})
+.catch(function(){b.disabled=false;m.className='msg bad';m.textContent='No connection. Try again.'})})})})();</script>
 <script>(function(){var b=document.getElementById('look');function L(){return document.documentElement.getAttribute('data-theme')==='light'}function p(){b.textContent=L()?'Dark':'Light'}b.addEventListener('click',function(){try{localStorage.setItem('peakdesk.theme',L()?'dark':'light')}catch(e){}window.__lookApply();p()});p()})();</script>
 </body>
 </html>
