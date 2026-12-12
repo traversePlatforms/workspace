@@ -31,6 +31,16 @@ if ($signed) {
         /* the list itself: the "how to read" note and the sections with their tables, without the PDF's own header and footer */
         $a = strpos($src, '<div class="tv-bar"></div>'); $b = strpos($src, '<div class="tv-foot">');
         if ($a !== false && $b !== false && $b > $a) $body = substr($src, $a + strlen('<div class="tv-bar"></div>'), $b - $a - strlen('<div class="tv-bar"></div>'));
+        /* 12 Dec 2026 (Matthew: "what type of pulls we do like backups ... dates frequency of pulls"): the scheduled jobs part. The PDF's copy is
+           as of its build; connections-jobs.html, sent every 30 minutes by assistant/connections/jobs.mjs --push (connections-jobs.timer on the
+           cloud computer), has the live last and next runs and goes in its place when it is there and under a day old. */
+        $live = $PRIV . '/connections-jobs.html';
+        $ja = strpos($body, '<!-- jobs:start -->'); $jb = strpos($body, '<!-- jobs:end -->');
+        if ($ja !== false && $jb !== false && $jb > $ja && is_file($live) && time() - (int) filemtime($live) < 86400) {
+            $frag = (string) @file_get_contents($live);
+            if (strncmp($frag, '<!-- jobs:start -->', 19) === 0 && str_ends_with(rtrim($frag), '<!-- jobs:end -->'))
+                $body = substr($body, 0, $ja) . $frag . substr($body, $jb + strlen('<!-- jobs:end -->'));
+        }
     }
 }
 $LOOK = '<script>(function(){function a(){try{var t=localStorage.getItem("sixfold.theme");if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);else document.documentElement.removeAttribute("data-theme")}catch(e){}}a();window.__lookApply=a;window.addEventListener("storage",function(e){if(!e.key||e.key==="sixfold.theme")a()})})();</script>';
@@ -60,7 +70,18 @@ $LOOK = '<script>(function(){function a(){try{var t=localStorage.getItem("sixfol
 .acts svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .note{color:var(--soft);font-size:14px;margin:14px 2px 0}
 .msg{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px 20px}
-@media (max-width:520px){.cx td{display:block;width:auto!important;padding:2px 0}.cx td:first-child{padding-top:10px}.cx td + td{border-top:0;padding-bottom:10px}}
+.cx h3{margin:18px 0 2px;color:var(--ink);font:700 16px/1.2 var(--disp)}
+.cx .jobs-sub{margin:0 0 6px;color:var(--soft);font-size:14px}
+.cx table.jobs td:first-child{width:26%}
+.cx table.jobs td:nth-child(2){width:44%;padding-right:14px}
+.cx table.jobs span{display:block}
+.cx .jobs-co,.cx .jobs-n{font-weight:400;font-size:13px;color:var(--soft)}
+.cx .jobs-how{margin-top:4px;font-size:14px}
+.cx .jobs-how b{color:var(--ink)}
+.cx .jobs-st{font-weight:700;color:var(--ink)}
+.cx .jobs-ok{color:#1d7a43}.cx .jobs-bad{color:#c4321f}
+.cx .jobs-t{font-size:14px}
+@media (max-width:520px){.cx td{display:block;width:auto!important;padding:2px 0!important}.cx td:first-child{padding-top:10px}.cx td + td{border-top:0;padding-bottom:10px}}
 </style>
 </head>
 <body>
@@ -71,7 +92,7 @@ $LOOK = '<script>(function(){function a(){try{var t=localStorage.getItem("sixfol
   </div>
   <p class="date"><?= $upd !== '' ? 'Updated ' . $h($upd) : 'Your own reference' ?></p>
   <h1>Connections</h1>
-  <p class="sub">Everything Claude can reach from the cloud computer. Names only: no codes or passwords.</p>
+  <p class="sub">Everything Claude can reach from the cloud computer, and every job that backs up, pulls or checks on a clock. Names only: no codes or passwords.</p>
 </div></header>
 <main class="wrap">
 <?php if (!$signed): ?>
@@ -84,7 +105,7 @@ $LOOK = '<script>(function(){function a(){try{var t=localStorage.getItem("sixfol
     <a href="?pdf=1&amp;save=1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/></svg>Save the PDF</a>
   </div>
   <div class="cx"><?= $body ?></div>
-  <p class="note">Kept in assistant/connections/ and updated when a connection is added, removed or changes.</p>
+  <p class="note">Kept in assistant/connections/ and updated when a connection is added, removed or changes. Job times refresh every 30 minutes.</p>
 <?php endif; ?>
 </main>
 <footer class="foot"><img class="mk-l" src="../traverse-mark-color.svg" alt=""><img class="mk-d" src="../traverse-mark-reverse.svg" alt=""><b>Traverse</b></footer>
