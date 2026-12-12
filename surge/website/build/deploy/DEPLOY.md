@@ -1,5 +1,16 @@
 # Surge site — deploying to SiteGround
 
+**2026-12-12: our own cookie-free visit counting is on** (Matthew: "we should and create a site stat widget").
+Every page but 404 carries `<script src="/sv/v.js" defer>`; `sv/v.js` (minified copy of
+`shared/site-analytics/v.js`) and `sv/c.php` ship in the bundle. The private side is beside
+public_html: `~/www/surgeftw.com/site-analytics/` (0700: lib.php, config.php 0600, data/), never in
+the bundle. Conversions: `apply_sent`, `inquiry_sent`, `consult_request` (site.js on a sent form),
+`form_sent` (no-JS `/thank-you/`), call/email taps. The numbers show on the Traverse stats page
+(`/stats-54b859/?s=surge`, remote key `~/.ssh/site-stats-surge-key.txt`) and the Surge home's Site
+stats card. `/privacy/` says what is kept. Upload that day: changed files only (26), md5 76/76,
+backup `~/upload-backups/surge-public_html-before-analytics-20261212.tgz`, cache id=1 flushed.
+On Linux, make-bundle.mjs needs a `powershell` stand-in for its zip step (or run it on the laptop).
+
 **LAUNCHED 2026-11-11 ~10:06 MT on Matthew's go** ("go ahead and replace the current site
 with the new staging"). Bundle `surge-site-2026-11-11.zip` (commit 7341b749), 72/72 files
 md5-identical on live, cache id=1 flushed. Backups: `~/upload-backups/surge-wp-db-before-launch-20261111-launch.sql`

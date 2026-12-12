@@ -27,6 +27,8 @@
 <link rel="manifest" href="/site.webmanifest">
 <meta name="theme-color" content="#0a0a0a">
 <script defer src="/assets/site.js"></script>
+<!-- our own cookie-free visit counting (2026-12-12, Matthew: "we should and create a site stat widget"): shared/site-analytics, served from /sv/ -->
+<script src="/sv/v.js" defer></script>
 
 <!-- SEO:SCHEMA -->
 <script type="application/ld+json">
@@ -94,7 +96,7 @@
   <div class="wrap narrow">
     <p class="eyebrow">Privacy</p>
     <h1>Privacy policy.</h1>
-    <p class="lede">How Surge handles the information you send through this site. Last updated November 2026.</p>
+    <p class="lede">How Surge handles the information you send through this site. Last updated December 2026.</p>
   </div>
 </section>
 
@@ -109,9 +111,19 @@
     feedback form takes the subject you pick from its list. When a form is submitted, our server
     records the date, the page it came from, and the sending IP address, which we use to spot
     abuse.</p>
-    <p>We do not run analytics or advertising trackers on this site. Pages load fonts from Google
-    Fonts, which means Google receives the request and your IP address as part of serving the font
-    files &mdash; that is the only third party involved in a normal page view.</p>
+    <!-- 2026-12-12: the "no analytics" sentence became false when our own visit counting went on (Matthew: "we should and create a
+         site stat widget"); rewritten to say exactly what shared/site-analytics/lib.php keeps and never keeps. -->
+    <p>We do not run advertising trackers or third-party analytics on this site. We count visits
+    ourselves, on our own server, without cookies: for each page view we record the page, the site
+    that linked you here, any campaign tags in the link and whether it came from an ad, your device
+    type and browser family, your time zone, how long the page was open, and which form was sent
+    (never what you typed in it). To tell one visit from the next we use a code made from your IP
+    address and browser that changes every day and cannot be turned back into them; neither your IP
+    address nor your full browser details are stored. If your browser sends Do Not Track or Global Privacy Control, the
+    visit is not counted at all.</p>
+    <p>Pages load fonts from Google Fonts, which means Google receives the request and your IP
+    address as part of serving the font files &mdash; that is the only third party involved in a
+    normal page view.</p>
 
     <h2>How we use it</h2>
     <p>Form submissions are used only to respond to you: to answer an inquiry, arrange a

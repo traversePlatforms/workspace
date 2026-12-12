@@ -142,6 +142,8 @@
         return r.json().catch(function () { return { ok: true }; });
       }).then(function (d) {
         if (d && d.ok === false) throw new Error('rejected');
+        /* counted (2026-12-12, our own cookie-free visit counting, /sv/v.js): which form was sent, never anything typed in it */
+        if (window.sa) window.sa({ 'form-job': 'apply_sent', 'form-client': 'inquiry_sent', 'form-book': 'consult_request', 'form-feedback': 'feedback_sent' }[f.id] || 'form_sent');
         f.reset();
         if (ok) ok.hidden = false;
         if (ok && ok.scrollIntoView) ok.scrollIntoView({ block: 'nearest', behavior: 'smooth' });

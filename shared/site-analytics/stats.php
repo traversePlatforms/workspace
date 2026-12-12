@@ -104,9 +104,9 @@ a.tv-home[hidden]{display:none!important}
 /* /tv-home-btn */
 </style>';
 /* 12 Dec 2026 (Matthew: "No ability to go back on traverse-site stats"): the Traverse homes' Home button (shared/tools/home-btn.mjs), top left,
-   back to the home whose tile opened this site: Sixfold 365 = Sixfold's home, the Traverse site = Traverse's tools. A plain link, so inside
+   back to the home whose tile opened this site: Sixfold 365 = Sixfold's home, surgeftw.com = Surge's home, the Traverse site = Traverse's tools. A plain link, so inside
    J.A.R.V.I.S.'s panel it stays in the panel. */
-$hco = (string) ($_GET['s'] ?? '') === 'sixfold365' ? 'sixfold' : 'traverse';
+$hco = ['sixfold365' => 'sixfold', 'surge' => 'surge'][(string) ($_GET['s'] ?? '')] ?? 'traverse';   /* + Surge's site (12 Dec 2026): back to Surge's home */
 $HOME = '<a class="tv-home" href="/home-bb5624/' . $hco . '/" data-co="' . $hco . '" aria-label="Back to the home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a>';
 if (!$signed) {
     echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>Site stats</title>' . $LOOK . $CSS . '</head><body>';
