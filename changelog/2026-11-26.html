@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>End of day: Thursday 26 to Thursday, 10 December 2026</title>
+<!-- Matthew's daily changes report for 2026-11-26 to 2026-12-10. Made by shared/tools/eod (README.md there). Fonts: Outfit + DM Sans from traverse/app/tools/eod-assets (Open Font License). -->
+<style>
+@font-face{font-family:Outfit;font-weight:800;src:url('../traverse/app/tools/eod-assets/Outfit-ExtraBold.ttf')}
+@font-face{font-family:Outfit;font-weight:600;src:url('../traverse/app/tools/eod-assets/Outfit-SemiBold.ttf')}
+@font-face{font-family:'DM Sans';font-weight:400;src:url('../traverse/app/tools/eod-assets/DMSans-Regular.ttf')}
+@font-face{font-family:'DM Sans';font-weight:600;src:url('../traverse/app/tools/eod-assets/DMSans-SemiBold.ttf')}
+@font-face{font-family:'DM Sans';font-weight:700;src:url('../traverse/app/tools/eod-assets/DMSans-Bold.ttf')}
+:root{--navy:#13294b;--navyd:#0d1d36;--ink:#16202e;--soft:#56627a;--line:#e3e7ee;--bg:#f4f6f9;--card:#fff;--orange:#d6400c;--good:#2f7a3a;--goodbg:#e4f2e3;--warn:#a85d00;--warnbg:#fff2dc}
+@page{size:Letter;margin:0.45in}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 'DM Sans',system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{max-width:860px;margin:0 auto;padding:24px 16px 48px}
+.head{background:var(--navy);color:#fff;border-radius:16px;padding:26px 28px;display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+.head h1{font:800 30px/1.1 Outfit,sans-serif;margin:0}
+.head .d{color:#c9d5e6;margin-top:6px;font-size:15px}
+.head .tag{font:600 13px Outfit,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:#ffb38f}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:18px 0 8px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+.kpi b{display:block;font:800 40px/1 Outfit,sans-serif;color:var(--navy)}
+.kpi span{display:block;font-weight:600;margin-top:6px}
+.kpi small{color:var(--soft);font-size:13px}
+.kpi.warn b{color:var(--orange)}
+h2{font:600 20px Outfit,sans-serif;margin:26px 0 10px;color:var(--navy);display:flex;align-items:center;gap:10px}
+h2 .n{font:700 12px 'DM Sans',sans-serif;background:var(--navy);color:#fff;border-radius:999px;padding:2px 9px}
+h3{font:600 14px 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft);margin:14px 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sec{break-inside:avoid;page-break-inside:avoid}
+.row{break-inside:avoid}h2{break-after:avoid}
+.row{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:11px 18px;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .k{font-weight:700;color:var(--ink)}
+.row .k i{display:block;font-style:normal;font-weight:400;color:var(--soft);font-size:12px}
+.row .v{color:#2a3446}
+.row .v em{font-style:normal;color:var(--soft)}
+.pill{display:inline-block;font:700 11px 'DM Sans',sans-serif;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 8px;margin-right:6px;vertical-align:1px}
+.live{background:var(--goodbg);color:var(--good)}
+.off{background:#eef0f4;color:var(--soft)}
+.posted{background:#e6ecfb;color:#2b4fa8}
+.run{background:var(--warnbg);color:var(--warn)}
+.wait .row .k{color:var(--orange)}
+.mrow{display:grid;grid-template-columns:1fr 120px 120px 110px;gap:12px;padding:10px 18px;border-top:1px solid var(--line);align-items:baseline}
+.mrow:first-child{border-top:0}
+.mrow.th{background:#f8f9fb;font:700 11.5px 'DM Sans',sans-serif;letter-spacing:.05em;text-transform:uppercase;color:var(--soft);padding-top:7px;padding-bottom:7px}
+.mrow .m{font-weight:700}
+.mrow .m i{display:block;font-style:normal;font-weight:400;color:var(--soft);font-size:12px;line-height:1.35}
+.mrow .n{text-align:right;font-variant-numeric:tabular-nums}
+.mrow .n.this{font-weight:700;color:var(--navy)}
+.mrow .na{grid-column:2 / 5;color:var(--soft);font-style:italic;text-align:right}
+.mrow .txt{grid-column:2 / 5;text-align:right;color:#2a3446}
+.mrow.c5{grid-template-columns:1fr 92px 92px 100px 100px}
+.mrow.c5 .na,.mrow.c5 .txt{grid-column:2 / 6}
+.mrow .n.ly{color:var(--soft)}
+.mrow .m i.norm{color:var(--navy);font-weight:600;margin-top:1px}
+.chg{white-space:nowrap;display:inline-block;font:700 12.5px 'DM Sans',sans-serif;border-radius:999px;padding:1px 9px;background:#eef0f4;color:var(--soft)}
+.chg.up{background:var(--goodbg);color:var(--good)}
+.chg.down{background:var(--warnbg);color:var(--warn)}
+.dash{color:#9aa3b2}
+.nstrip{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.nc{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.nc .co{font:700 12px 'DM Sans',sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--soft)}
+.nc .st{display:flex;gap:18px;margin-top:6px;color:var(--soft);font-size:12.5px;line-height:1.25}
+.nc .st span{display:flex;flex-direction:column}
+.nc .st b{font:800 26px/1.05 Outfit,sans-serif;color:var(--navy)}
+.nc small{display:block;color:var(--soft);font-size:11.5px;margin-top:4px}
+.row .v b{font-weight:700;color:var(--ink)}
+.tmrw .row.dl .k{color:var(--warn)}
+.foot{color:var(--soft);font-size:12.5px;margin-top:28px;border-top:1px solid var(--line);padding-top:12px}
+@media print{body{font-size:12px;line-height:1.36}.page{padding:0 4px 8px}.head{padding:14px 22px}.head h1{font-size:26px}.kpis{margin:12px 0 4px;gap:10px}.kpi{padding:8px 14px}.kpi b{font-size:28px}.kpi small{font-size:11.5px}h2{font-size:16px;margin:10px 0 5px}h3{margin:8px 0 4px}.row{padding:4px 14px;grid-template-columns:140px 1fr}.mrow{padding:4px 14px}.mrow .m i{font-size:10.5px}.foot{margin-top:6px;padding-top:6px;font-size:11px}.nc{padding:6px 12px}.nc .st b{font-size:20px}.sec{break-inside:auto;page-break-inside:auto}}
+@media (max-width:620px){.row{grid-template-columns:1fr;gap:2px}.head{flex-direction:column;align-items:flex-start}.mrow{grid-template-columns:1fr 70px 70px 70px}.mrow.c5{grid-template-columns:1fr 60px 60px 70px 60px}.nstrip{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+<div class="head">
+  <div><div class="tag">End of day · catch-up</div><h1>Thursday 26 to Thursday, 10 December 2026</h1><div class="d">Two weeks in one: the Peak app and its desk grew contracts, payments and a home screen; the Hiring desk, one sign-in and per-company apps arrived</div></div>
+  <div class="d">Traverse · Sixfold · Peak · J.A.R.V.I.S.</div>
+</div>
+<div class="kpis">
+  <div class="kpi"><b>35</b><span>Changes today</span><small>across 5 companies and the workspace</small></div>
+  <div class="kpi"><b>5</b><span>Areas touched</span><small>Traverse · Sixfold 365 · Peak Pickleball · J.A.R.V.I.S. and workspace · Surge</small></div>
+  <div class="kpi"><b>2</b><span>Running tonight</span><small>Hot list · Outbox automations</small></div>
+  <div class="kpi"><b>0</b><span>Waiting on you</span><small>Listed at the bottom</small></div>
+</div>
+
+
+
+<div class="sec">
+<h2>Traverse <span class="n">13</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">the field app, editions, website</small></h2>
+<div class="card">
+  <div class="row"><div class="k">Traverse home<i>8-10 Dec</i></div><div class="v"><span class="pill live">Live</span>Traverse home with Sixfold and Surge homes; the hub down to two tabs; Traverse has its own company card; Websites section on the Traverse page.</div></div>
+  <div class="row"><div class="k">Per-company apps<i>9 Dec</i></div><div class="v"><span class="pill live">Live</span>One Emails app and one Posts app per company (Peak, Sixfold, Traverse, Surge).</div></div>
+  <div class="row"><div class="k">Documents<i>9 Dec</i></div><div class="v"><span class="pill live">Live</span>Every PDF and document per company in one place, Matthew only; door-territory sheets, the Hiring desk folder and Peak's signed agreements included.</div></div>
+  <div class="row"><div class="k">One sign-in<i>10 Dec</i></div><div class="v"><span class="pill live">Live</span>Your Peak app or J.A.R.V.I.S. sign-in opens Posts, Emails, Documents, Site stats and the Prospect Desk with no second code.</div></div>
+  <div class="row"><div class="k">Hiring desk<i>7-10 Dec</i></div><div class="v"><span class="pill live">Live</span>Your own product, built for Surge first: candidates, Call Hub, On hold, demo mode, resume batches, Cai's 11 text templates and 25-question questionnaire. Not linked; nothing sends.</div></div>
+  <div class="row"><div class="k">Outbox automations<i>29 Nov-7 Dec</i></div><div class="v"><span class="pill off">Built, off</span>Your own retention product inside Outbox: Peak's Patch flows replicated, Cammie's four journeys, full-design emails, opens and clicks, SES bounces. Shadow only.</div></div>
+  <div class="row"><div class="k">Services page<i>30 Nov-6 Dec</i></div><div class="v"><span class="pill live">Live</span>Websites and growth services page, public at /services/ since 6 Dec (Surge site and a Peak desk sample in the portfolio).</div></div>
+  <div class="row"><div class="k">Prospect Desk<i>30 Nov</i></div><div class="v"><span class="pill live">Live</span>Site score (0-100, needs a new site) and its filter on the desk.</div></div>
+  <div class="row"><div class="k">Solar exit<i>30 Nov</i></div><div class="v"><span class="pill off">Built, off</span>Proof of concept edition for contract exits; Revlution audit and meeting prep (10 Dec).</div></div>
+  <div class="row"><div class="k">Code review<i>29 Nov, 4 Dec</i></div><div class="v"><span class="pill live">Live</span>Two full reviews of every app, site and script; the bugs found were fixed (field app payments, backups, deploy guards, fonts served from our own sites).</div></div>
+  <div class="row"><div class="k">Search fixes<i>29 Nov</i></div><div class="v"><span class="pill live">Live</span>Traverse and Surge favicons; Surge 301s for the pages Search Console reported missing.</div></div>
+  <div class="row"><div class="k">PDFs<i>8-9 Dec</i></div><div class="v"><span class="pill live">Live</span>Every PDF on the Traverse look; Sixfold and Surge keep their own with a small Documentation by Traverse credit.</div></div>
+  <div class="row"><div class="k">Email health<i>10 Dec</i></div><div class="v"><span class="pill live">Live</span>Deliverability review; Traverse DMARC reports on.</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Sixfold 365 <span class="n">3</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">app, websites, email</small></h2>
+<div class="card">
+  <div class="row"><div class="k">December newsletter<i>5 Dec</i></div><div class="v"><span class="pill off">Built, off</span>Draft for Jen (winter watering, snow, spring list).</div></div>
+  <div class="row"><div class="k">Claire's lawns<i>2 Dec</i></div><div class="v"><span class="pill live">Live</span>Second lawn batch and My lawns to measure in her app; notes on hand measures.</div></div>
+  <div class="row"><div class="k">Old form handler<i>29 Nov</i></div><div class="v"><span class="pill live">Live</span>sixfoldcolorado.com's form now forwards to 365aeration; door payments never charged to the card again.</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Peak Pickleball <span class="n">13</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">sponsor desk, Outbox and email, data work</small></h2>
+<div class="card">
+  <div class="row"><div class="k">Peak app<i>5 Dec</i></div><div class="v"><span class="pill live">Live</span>A home screen with a tile per app each person may use, live counts, Peak numbers, QR codes, Website preview; one sign-in per person (9 Dec).</div></div>
+  <div class="row"><div class="k">Proposals and contracts<i>30 Nov-4 Dec</i></div><div class="v"><span class="pill live">Live</span>Make a proposal, sign online on Peak's own link, countersign, signed PDF emailed; Close this sponsor checklist; Peak's look on the agreement.</div></div>
+  <div class="row"><div class="k">Payments<i>4-7 Dec</i></div><div class="v"><span class="pill live">Live</span>QuickBooks payments; every 28 days after the deposit; ACH only after the deposit; Change terms on a deal (9 Dec).</div></div>
+  <div class="row"><div class="k">Agreements sent<i>3-4 Dec</i></div><div class="v"><span class="pill live">Live</span>Castle Rock, Travelin Toms and Natalie Ball agreements; Sponsorship Terms page dated 3, 9 and 10 Dec.</div></div>
+  <div class="row"><div class="k">Zenith &amp; Sky v7<i>10 Dec</i></div><div class="v"><span class="pill live">Live</span>Built over three rounds of Brandon's answers, signable PDF, sent to Akash.</div></div>
+  <div class="row"><div class="k">Desk<i>2-8 Dec</i></div><div class="v"><span class="pill live">Live</span>Facelift, Home of your own, Inbox like Gmail with Compose and Forward, reply alerts, Scott's calendar drives the booking links, Batch 2 (194 companies), golf courses for expo.</div></div>
+  <div class="row"><div class="k">Claire's local advertisers<i>2-4 Dec</i></div><div class="v"><span class="pill live">Live</span>Lead finders, Suggested review queue with Undo, Websites list; her how-to; private to you and her.</div></div>
+  <div class="row"><div class="k">Hot leads<i>7 Dec</i></div><div class="v"><span class="pill live">Live</span>Own Outbox list; best person per company, customer-service inboxes never emailed; re-rank from outcomes (8 Dec).</div></div>
+  <div class="row"><div class="k">Review replies<i>9-10 Dec</i></div><div class="v"><span class="pill live">Live</span>J.A.R.V.I.S. drafts Google review replies; a person posts; Tyler and Cammie on 1-3 stars; 75 a day.</div></div>
+  <div class="row"><div class="k">Design studio<i>10 Dec</i></div><div class="v"><span class="pill live">Live</span>Live for you: designs anything like the Posts cards.</div></div>
+  <div class="row"><div class="k">Member emails<i>10 Dec</i></div><div class="v"><span class="pill off">Built, off</span>New versions of all 59 Patch templates and HTML welcomes in Outbox, drafts for approval.</div></div>
+  <div class="row"><div class="k">Training packets<i>7-9 Dec</i></div><div class="v"><span class="pill live">Live</span>Call center and tour packets (Surge x Peak), seller how-to with pictures, Brandon's ROI playbook.</div></div>
+  <div class="row"><div class="k">Radio and posts<i>4 Dec</i></div><div class="v"><span class="pill off">Built, off</span>Drive-time radio recorder for the ad pilot; a month of 23 FB+IG posts from Peak's own photos (held).</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>J.A.R.V.I.S. and workspace <span class="n">5</span> <small style="font:400 13px 'DM Sans',sans-serif;color:var(--soft)">cloud computer, backups, automations</small></h2>
+<div class="card">
+  <div class="row"><div class="k">In every app<i>9 Dec</i></div><div class="v"><span class="pill live">Live</span>J.A.R.V.I.S. chat in every app, ask or act per sign-in; others never send, approve or pay.</div></div>
+  <div class="row"><div class="k">Write-offs<i>30 Nov</i></div><div class="v"><span class="pill live">Live</span>The Spend Ledger opens inside J.A.R.V.I.S.; build progress ring fixed.</div></div>
+  <div class="row"><div class="k">Calendar and drafts<i>26-29 Nov</i></div><div class="v"><span class="pill live">Live</span>Adds appointments; keeps what you typed and didn't send.</div></div>
+  <div class="row"><div class="k">Backups<i>29 Nov</i></div><div class="v"><span class="pill live">Live</span>The workspace backup failed 25-29 Nov (disk full); fixed, desk data backed up whole, failed nights clean up after themselves.</div></div>
+  <div class="row"><div class="k">Weekly numbers<i>29 Nov</i></div><div class="v"><span class="pill live">Live</span>Google Business Profile numbers for Traverse, Sixfold 365 and Surge in the weekly report.</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Surge <span class="n">1</span></h2>
+<div class="card">
+  <div class="row"><div class="k">Surge</div><div class="v">Surge: 1 change (see the laptop)</div></div>
+</div>
+</div>
+
+<div class="sec">
+<h2>Running tonight <span class="n">2</span></h2>
+<div class="card">
+  <div class="row"><div class="k">Hot list</div><div class="v"><span class="pill run">Running</span>From your mailbox on the 7-day schedule.</div></div>
+  <div class="row"><div class="k">Outbox automations</div><div class="v"><span class="pill run">Running</span>Shadow runs only; nothing sends.</div></div>
+</div>
+</div>
+
+<div class="foot">Catch-up written 12 Dec 2026 from 440 commits.</div>
+</div>
+</body>
+</html>
