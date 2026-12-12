@@ -44,7 +44,7 @@ define('PC_LI_API', (string) (getenv('PC_LI_API') ?: 'https://api.linkedin.com/r
 define('PC_LI_OAUTH', (string) (getenv('PC_LI_OAUTH') ?: 'https://www.linkedin.com/oauth/v2/'));
 
 function pcLiAllowed(string $cid): bool { return in_array($cid, PC_LI_CLIENTS, true); }
-function pcPlace(string $k): string { return ['fb' => 'Facebook', 'ig' => 'Instagram', 'li' => 'LinkedIn', 'lic' => 'LinkedIn first comment'][$k] ?? $k; }
+function pcPlace(string $k): string { return ['fb' => 'Facebook', 'ig' => 'Instagram', 'li' => 'LinkedIn', 'lic' => 'LinkedIn first comment', 'email' => 'Email (newsletter)'][$k] ?? $k; }
 function pcLiRedirect(): string { return PC_ORIGIN . '/' . PC_PUBLIC . '/api/linkedin-oauth.php'; }
 function pcLiPostUrl(string $urn): string { return 'https://www.linkedin.com/feed/update/' . $urn . '/'; }
 

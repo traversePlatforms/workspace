@@ -85,6 +85,40 @@ Matthew's approval calendar for the clients' Facebook and Instagram posts, with 
   is the Peak client only; a handoff session whose role or clients are anything else is signed out. Handoff sessions get no J.A.R.V.I.S.
   chat (no post calendar account for it to act as). Who has which level is set on the Peak desk (`php desk.php setapps "Name" posts:view|full|draft`).
 
+## Newsletters (12 Dec 2026)
+
+Matthew, 12 Dec: "can we move news letters to the post calendar instead of in the sixfold app. All newletters should be into the post
+calendars that way we can approve it similiarly to a post since it is going to likely go into the promotions inbox. I may move it into email
+automation section but from now lets just put it there." Code: `server/newsletter.php`, `server/nl-bridge.php`, the field app's
+`api/rounds.php` (action `nlpost`, `nlPostsCheck` in `nlSweep`).
+
+- **The item:** a post of type `newsletter`, targets `["email"]`, with `nl` = subject, pre (preheader), body (the newsletter markup: # headline,
+  ## section, ## ! call-to-action band, - list, [text](https://link), **bold**, ![alt](https://image)), list (`everyone`: customers and leads
+  with an email, less unsubscribes). "+ New newsletter" on every company's calendar; it sits on its send date and time like a post.
+- **Preview:** `api/cal.php?action=nlpreview&id=` asks the company's own sender to draw the SAVED version (subject, preheader, the email with
+  its footer, unsubscribe link and postal address, the mailbox it comes from, how many people it goes to now). The page shows it in a
+  sandboxed frame; Approve stays off until the preview of the saved version is on screen, and sends that version's fingerprint (`seen`).
+- **Approve: Matthew's own sign-in only** (admin named Matthew Sharpe, not a Peak home session, not Claude Check). Jen and other client
+  approvers may write, change, request changes and unapprove, never approve. The fingerprint covers subject, preheader, body, list, date and
+  time: any change drops it to draft (a note does not).
+- **Sending is the company's own sender, never Posts:** `instances.php` `'newsletter' => ['api' => ..., 'label' => ...]`; only Sixfold 365 has
+  one (the field app's newsletter code: same list, unsubscribes, 365 mailbox, CAN-SPAM address, once-only `newsletter-sent-<issue>.log`,
+  opens/clicks). At its time the runner re-checks the fingerprint, marks it publishing and hands it over (`nl-bridge.php <api> handoff`); the
+  field app makes issue `n<post id>` approved `via: posts` and sends about one a second, in its 5-minute job too. **Before every sending run it
+  reads this calendar's state again** and sends only while the post is publishing with the same approval fingerprint, time and words (else it
+  holds the issue with the reason). An approval made on the field app's old Newsletter screen never sends; that screen no longer approves or
+  writes issues (it keeps the mailing address, add-backs and the sent issues, and links here).
+- **Progress:** each runner pass asks the sender (`status`); done = Published with the counts; not finished 6 hours after the handover =
+  failed + one email to Matthew (the sender stops at its next run). Over 6 hours late at its time = missed, as posts. A failure Back to draft
+  + Approve with the same words goes on to the people not reached (nobody twice).
+- **No sender** (Surge, Peak, Traverse): "No newsletter sender connected": a draft can be written, never approved, previewed or sent.
+- **Loader:** `pc.mjs import` takes `{ "brand": "sixfold", "type": "newsletter", "subject", "pre", "body", "date", "time", "note" }` (a draft).
+- **12 Dec 2026:** the December issue (n3c2951fb0d, never approved) moved here as a DRAFT on Fri 1 Jan 2027 9:00 am, words unchanged, with a
+  notice (December's issue as is in January, or a rewritten January issue: Matthew's call). The November issue that went stays in the field
+  app's history.
+- **Tests:** `node test/newsletter-test.mjs [shots]`: the real field app `rounds.php` with a dry-run 365 mailbox beside the calendar, end to end
+  (63 checks on 12 Dec, page included).
+
 ## LinkedIn (Surge only, built 18 Nov 2026)
 
 Matthew, 18 Nov: "I want this connected to my posts app under the surge section. We are going to schedule posts similiar to how we do with

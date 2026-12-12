@@ -27,6 +27,9 @@
  *     "fb_caption": "...", "ig_caption": "...", "album": "Facebook album name (photoset)", "note": "shown on the draft only", "key": "optional id",
  *     "li_caption": "...", "li_comment": "first comment, the place for links" (LinkedIn, Surge only; "targets": ["li"]; a LinkedIn-only post may have no image),
  *     "card": "<name>.card.json" (a designed card's recipe, so Change photo works on the calendar; 19 Nov) }
+ *   A newsletter (2026-12-12): { "brand": "sixfold", "type": "newsletter", "subject": "...", "pre": "the preheader", "body": "the newsletter's
+ *     markup (# headline, ## section, ## ! call to action, - list, [text](https://link), **bold**, ![alt](https://image))", "date", "time", "note" }.
+ *     A draft like any other; only Matthew's own sign-in approves it, and the company's own newsletter sender sends it at its time.
  * Relative image paths are read from the manifest's folder. An item already loaded (same key, or same client, time, pictures and caption)
  * is skipped, so a manifest can be imported again after it grows. Env for tests: PC_BASE (the api address), PC_CODE_FILE. */
 import { readFileSync, existsSync, appendFileSync, mkdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
@@ -77,10 +80,10 @@ async function importManifest(file, dry, refresh = false) {
   if (!Array.isArray(items)) throw new Error('The manifest must be a JSON array.');
   const plan = items.map((m, n) => {
     const client = BRANDS[String(m.brand || m.client || '').toLowerCase()] || String(m.client || m.brand || '');
-    const type = m.type === 'photoset' ? 'photoset' : 'single';
-    const pics = (type === 'photoset' ? (m.images || []) : [m.image]).filter(Boolean).map((x) => (typeof x === 'string' ? { path: x } : x)).map((x) => ({ ...x, path: isAbsolute(x.path) ? x.path : join(dir, x.path) }));
+    const type = m.type === 'photoset' ? 'photoset' : m.type === 'newsletter' ? 'newsletter' : 'single';   /* + newsletter (2026-12-12): subject, pre, body; no pictures */
+    const pics = (type === 'photoset' ? (m.images || []) : type === 'newsletter' ? [] : [m.image]).filter(Boolean).map((x) => (typeof x === 'string' ? { path: x } : x)).map((x) => ({ ...x, path: isAbsolute(x.path) ? x.path : join(dir, x.path) }));
     const missing = pics.filter((x) => !existsSync(x.path)).map((x) => x.path);
-    const src = m.key ? 'key:' + m.key : 'manifest:' + createHash('sha1').update([client, m.date || '', m.time || '', type, pics.map((x) => basename(x.path)).join(','), m.fb_caption || m.ig_caption || m.li_caption || ''].join('|')).digest('hex').slice(0, 16);
+    const src = m.key ? 'key:' + m.key : 'manifest:' + createHash('sha1').update([client, m.date || '', m.time || '', type, pics.map((x) => basename(x.path)).join(','), m.fb_caption || m.ig_caption || m.li_caption || m.subject || ''].join('|')).digest('hex').slice(0, 16);
     const card = m.card ? (isAbsolute(m.card) ? m.card : join(dir, m.card)) : null; if (card && !existsSync(card)) missing.push(card);   /* 19 Nov: a designed card's recipe */
     return { n: n + 1, m, client, type, pics, missing, src, card };
   });
@@ -90,6 +93,16 @@ async function importManifest(file, dry, refresh = false) {
     if (!it.client) { console.log(label + ': no brand/client, skipped'); bad++; continue; }
     if (it.missing.length) { console.log(label + ': picture not found (' + it.missing.join(', ') + '), skipped'); bad++; continue; }
     if (it.type === 'single' && it.pics.length !== 1 && !(it.pics.length === 0 && JSON.stringify(it.m.targets || []) === '["li"]')) { console.log(label + ': a single post needs one image, skipped'); bad++; continue; }
+    if (it.type === 'newsletter') {   /* 2026-12-12: a newsletter, as a draft; only Matthew approves it on the calendar */
+      if (!String(it.m.subject || '').trim() || !String(it.m.body || '').trim()) { console.log(label + ': a newsletter needs a subject and a body, skipped'); bad++; continue; }
+      if (dry) { console.log(label + ': would load (newsletter, "' + it.m.subject + '")'); continue; }
+      const nb = { client: it.client, type: 'newsletter', subject: it.m.subject, pre: it.m.pre || it.m.preheader || '', body: it.m.body, note: it.m.note || '', src: it.src };
+      if (it.m.date && it.m.time) { nb.date = it.m.date; nb.time = it.m.time; } else nb.unscheduled = true;
+      const jn = await call('create', nb);
+      if (jn.dup && refresh) { await call('edit', { id: jn.dup, subject: nb.subject, pre: nb.pre, body: nb.body, note: nb.note }); console.log(label + ': refreshed on ' + jn.dup + ' (still a draft)'); refreshed++; continue; }
+      if (jn.dup) { console.log(label + ': already loaded (' + jn.dup + '), skipped'); skipped++; continue; }
+      console.log(label + ': newsletter loaded as draft ' + jn.id); made++; continue;
+    }
     if (dry) { console.log(label + `: would load (${it.type}, ${it.pics.length} picture${it.pics.length === 1 ? '' : 's'}, ${(it.m.targets || []).join('+')})`); continue; }
     const body = { client: it.client, type: it.type, targets: it.m.targets || ['fb', 'ig'], fb: it.m.fb_caption || '', ig: it.m.ig_caption || '', li: it.m.li_caption || '', li_comment: it.m.li_comment || '', album: it.m.album || '', note: it.m.note || '', src: it.src };
     if (it.m.date && it.m.time) { body.date = it.m.date; body.time = it.m.time; } else body.unscheduled = true;

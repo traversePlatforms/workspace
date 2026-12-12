@@ -122,7 +122,7 @@ if (!$HANDOFF && $ROLE === 'admin' && (string) $me['name'] === 'Matthew Sharpe' 
 }
 $ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client'; $VIEWER = $ROLE === 'viewer'; $DRAFTER = $ROLE === 'drafter';
 $SCOPE = in_array($ROLE, PC_SCOPED, true) ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client, viewer or drafter sign-in with none sees nothing */
-$MEVIEW = ['name' => $ME, 'role' => $ROLE] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []);
+$MEVIEW = ['name' => $ME, 'role' => $ROLE, 'nlApprove' => $ADMIN && !$HANDOFF && $ME === 'Matthew Sharpe'] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []);
 if ($action === 'signout') { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); setcookie('postcal', '', ['expires' => 1, 'path' => $cookiePath]); out(['ok' => true]); }
 function needAdmin(): void { global $ADMIN; if (!$ADMIN) fail('Only Matthew\'s sign-in can do that.', 403); }
 function needApprover(): void { global $APPROVER; if (!$APPROVER) fail('Only an approver\'s sign-in can do that. This one adds drafts and answers change requests.', 403); }
@@ -189,6 +189,16 @@ if ($action === 'requests') out(['ok' => true, 'requests' => array_values(array_
 if ($action === 'pages') { needAdmin(); out(pcPagesView(pcState())); }   /* read-only call to Meta: which Pages and Instagram accounts the token sees */
 /* LinkedIn (2026-11-18): the connection as the page shows it, read from the server's own file; never calls LinkedIn, never a token */
 if ($action === 'listatus') { needAdmin(); $c = needClient(pcState(), (string) ($_GET['client'] ?? '')); if (!pcLiAllowed((string) $c['id'])) fail('LinkedIn is only set up for Surge.', 404); out(['ok' => true, 'li' => pcLiView($c)]); }
+/* a newsletter as the recipient sees it (2026-12-12): rendered by the company's own sender from the post's SAVED words, with who it goes to now.
+   Approve sends the fingerprint shown here ('seen'), so what Matthew approves is the version he looked at. */
+if ($action === 'nlpreview') {
+    $S = pcState(); $p = needPost($S, (string) ($_GET['id'] ?? '')); if (!pcIsNl($p)) fail('Not a newsletter.', 404);
+    if (!pcNlSender((string) $p['client'])) out(['ok' => false, 'connected' => false, 'error' => 'No newsletter sender connected for ' . ($S['clients'][$p['client']]['name'] ?? $p['client']) . '.']);
+    $nl = (array) ($p['nl'] ?? []);
+    $r = pcNlCall((string) $p['client'], 'preview', ['subject' => (string) ($nl['subject'] ?? ''), 'pre' => (string) ($nl['pre'] ?? ''), 'body' => (string) ($nl['body'] ?? '')], 30);
+    if (empty($r['ok'])) out(['ok' => false, 'connected' => true, 'error' => (string) ($r['error'] ?? 'The preview did not come back.')]);
+    out(['ok' => true, 'connected' => true, 'fingerprint' => pcFingerprint($p), 'list' => PC_NL_LISTS[(string) ($nl['list'] ?? '')] ?? ''] + array_intersect_key($r, array_flip(['subject', 'pre', 'html', 'text', 'recipients', 'unsubs', 'address', 'mail', 'from', 'fromName', 'replyTo'])));
+}
 /* a photo attached to a change request (2026-11-19): only to a sign-in that can see the post, and only a photo of one of its requests */
 if ($action === 'reqphoto') {
     $S = pcState(); $p = needPost($S, (string) ($_GET['post'] ?? '')); $f = (string) ($_GET['f'] ?? ''); $mine = false;
@@ -205,7 +215,20 @@ if ($VIEWER) fail('This sign-in is view only.', 403);
 $id = (string) ($body['id'] ?? '');
 
 /* ---- posts: fields a draft can change; anything that changes what was approved drops the approval ---- */
-function applyFields(array &$p, array $b, array $S): ?string {
+function applyFields(array &$p, array $b, array $S, bool $new = false): ?string {
+    /* a newsletter (2026-12-12, newsletter.php): made as one and stays one; its own fields, email only, no pictures */
+    if (array_key_exists('type', $b) && (((string) $b['type'] === 'newsletter') !== pcIsNl($p)) && !($new && (string) $b['type'] === 'newsletter')) return pcIsNl($p) ? 'A newsletter stays a newsletter. Make a new post instead.' : 'A post can\'t become a newsletter. Make a new newsletter instead.';
+    if (pcIsNl($p) || ($new && (string) ($b['type'] ?? '') === 'newsletter')) {
+        $p['type'] = 'newsletter'; $p['targets'] = ['email']; $p['images'] = [];
+        if (array_key_exists('date', $b) || array_key_exists('time', $b)) {
+            $d = (string) ($b['date'] ?? ''); $tm = (string) ($b['time'] ?? '');
+            if ($d === '' && $tm === '') $p['at'] = null;
+            else { $at = pcAt($d, $tm); if ($at === null) return 'That date or time does not look right.'; $p['at'] = $at; }
+        }
+        $p['nl'] = pcNlFields($b, (array) ($p['nl'] ?? []));
+        if (array_key_exists('note', $b)) $p['note'] = pcText($b['note'], 1000);
+        return null;
+    }
     if (array_key_exists('type', $b)) { $t = (string) $b['type']; if (!in_array($t, ['single', 'photoset'], true)) return 'Unknown post type.'; $p['type'] = $t; }
     if (array_key_exists('date', $b) || array_key_exists('time', $b)) {
         $d = (string) ($b['date'] ?? ''); $tm = (string) ($b['time'] ?? '');
@@ -241,6 +264,11 @@ function editable(array $p): void {
     if ($p['status'] === 'failed') fail('Move it back to draft first.', 409);
 }
 
+/** who may approve a newsletter: Matthew's own admin sign-in (not Claude Check, not a client's approver, not a Peak home session) */
+function pcNlApprover(): bool { global $ADMIN, $ME, $HANDOFF; return $ADMIN && !$HANDOFF && $ME === 'Matthew Sharpe'; }
+/* a newsletter has no pictures here (its images are addresses in its words) */
+if (in_array($action, ['upload', 'cardorig', 'cardset', 'cardwords'], true) && $id !== '' && pcIsNl(pcState()['posts'][$id] ?? [])) fail('A newsletter has no pictures here: put an image in its words as ![what it shows](https://address).', 409);
+
 switch ($action) {
     case 'create': {
         $cid = (string) ($body['client'] ?? '');
@@ -249,9 +277,9 @@ switch ($action) {
             $src = pcClean($body['src'] ?? '', 120);
             if ($src !== '') foreach ($S['posts'] as $q) if ($q['client'] === $cid && $q['src'] === $src && $q['status'] !== 'removed') return ['dup' => $q['id']];
             $p = pcNewPost($cid, ['src' => $src], $ME);
-            if (($e = applyFields($p, $body, $S)) !== null) fail($e);
-            if (!array_key_exists('date', $body) && empty($body['unscheduled'])) { $s = pcFreeSlot($S, $cid, pcNow(), $p['type']); if ($s) $p['at'] = $s['at']; }
-            pcLog($p, $ME, 'Made as a draft' . ($src !== '' ? ' (' . $src . ')' : ''));
+            if (($e = applyFields($p, $body, $S, true)) !== null) fail($e);
+            if (!array_key_exists('date', $body) && empty($body['unscheduled']) && !pcIsNl($p)) { $s = pcFreeSlot($S, $cid, pcNow(), $p['type']); if ($s) $p['at'] = $s['at']; }   /* a newsletter takes no post slot */
+            pcLog($p, $ME, (pcIsNl($p) ? 'Newsletter made as a draft' : 'Made as a draft') . ($src !== '' ? ' (' . $src . ')' : ''));
             $S['posts'][$p['id']] = $p; return ['id' => $p['id']];
         });
         out(['ok' => true] + $r);
@@ -404,8 +432,10 @@ switch ($action) {
         needApprover();
         $p = pcMutate(function (array &$S) use ($id, $ME) {
             $p = needPost($S, $id);
+            if (pcIsNl($p) && !pcNlApprover()) fail('Only Matthew\'s own sign-in approves a newsletter.', 403);   /* 2026-12-12: newsletters were always his approval */
             if ($p['status'] !== 'draft') fail($p['status'] === 'changes' ? 'A change request is still open.' : 'Only a draft can be approved.', 409);
             if (($fp = (string) ($GLOBALS['body']['fingerprint'] ?? '')) !== '' && $fp !== pcFingerprint($p)) fail('This post changed since you opened it. Look at it again before approving.', 409);
+            if (pcIsNl($p) && ($fp === '' || ($GLOBALS['body']['seen'] ?? '') !== $fp)) fail('Open the newsletter\'s preview before approving it, so what you approve is what you saw.', 409);
             if ($why = pcProblems($S, $p)) fail(implode(' ', $why), 409);
             $p['status'] = 'approved'; $p['approval'] = ['by' => $ME, 'at' => pcNow(), 'hash' => pcFingerprint($p)];
             pcLog($p, $ME, 'Approved for ' . pcWall((int) $p['at']));

@@ -9,7 +9,9 @@
  * it was written in and each app shows only its own (jv-lib.php jvTicketApp). Goes up beside lib.php; returns the list, never a page. */
 if (!defined('PC')) { http_response_code(404); exit; }
 return [
-    'sixfold'  => ['public' => 'posts-ab8c57', 'data' => 'post-calendar-data',          'name' => 'Sixfold 365'],
+    'sixfold'  => ['public' => 'posts-ab8c57', 'data' => 'post-calendar-data',          'name' => 'Sixfold 365',
+                   /* 2026-12-12: its newsletter is approved here and sent by the field app's own newsletter code (newsletter.php, nl-bridge.php) */
+                   'newsletter' => ['api' => 'public_html/api/rounds.php', 'label' => 'the Sixfold 365 newsletter (the 365 mailbox, hello@365aeration.com)']],
     'surge'    => ['public' => 'posts-5b27dc', 'data' => 'post-calendar-surge-data',    'name' => 'Surge'],
     'peak'     => ['public' => 'posts-9f88b1', 'data' => 'post-calendar-peak-data',     'name' => 'Peak Pickleball'],
     'traverse' => ['public' => 'posts-b7bd0e', 'data' => 'post-calendar-traverse-data', 'name' => 'Traverse'],

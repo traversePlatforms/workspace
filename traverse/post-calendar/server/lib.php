@@ -127,6 +127,8 @@ function pcFingerprint(array $p): string {
     $a = [(string) $p['client'], (int) ($p['at'] ?? 0), (string) ($p['type'] ?? 'single'), $t, (string) ($p['fb'] ?? ''), (string) ($p['ig'] ?? ''), (string) ($p['album'] ?? ''), $imgs];
     /* LinkedIn (2026-11-18): its words and first comment count too, added only when there are any, so every post made before keeps its fingerprint */
     if (in_array('li', $t, true) || (string) ($p['li'] ?? '') !== '' || (string) ($p['li_comment'] ?? '') !== '') $a[] = ['li', (string) ($p['li'] ?? ''), (string) ($p['li_comment'] ?? '')];
+    /* a newsletter (2026-12-12): its subject, preheader, body and list too, added only for newsletters, so every other post keeps its fingerprint */
+    if (($p['type'] ?? '') === 'newsletter') { $nl = (array) ($p['nl'] ?? []); $a[] = ['nl', (string) ($nl['subject'] ?? ''), (string) ($nl['pre'] ?? ''), (string) ($nl['body'] ?? ''), (string) ($nl['list'] ?? '')]; }
     return hash('sha256', json_encode($a, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
 }
 function pcNewPost(string $client, array $f, string $by): array {
@@ -217,6 +219,7 @@ function pcReplaceBack(array &$p, string $by): ?string {
 
 /* ---- checks before Approve: every reason a post could not go out as shown ---- */
 function pcProblems(array $S, array $p): array {
+    if (($p['type'] ?? '') === 'newsletter') return pcNlProblems($S, $p);   /* 2026-12-12: newsletter.php */
     $c = $S['clients'][$p['client']] ?? null; $why = [];
     if (!$c || !empty($c['archived'])) $why[] = 'This client is archived.';
     if (!$p['at']) $why[] = 'Pick a date and time.';
@@ -664,7 +667,7 @@ function pcPostView(array $S, array $p): array {
     $p['approvedNow'] = $p['status'] === 'approved' && ($p['approval']['hash'] ?? '') === pcFingerprint($p);
     return $p;
 }
-function pcClientView(array $c): array { $c['ownToken'] = ($c['conn'] ?? '') === 'own' && pcClientToken((string) $c['id']) !== ''; $c['li'] = pcLiView($c); $c['holds'] = (object) ($c['holds'] ?? []); return $c; }
+function pcClientView(array $c): array { $c['ownToken'] = ($c['conn'] ?? '') === 'own' && pcClientToken((string) $c['id']) !== ''; $c['li'] = pcLiView($c); $c['nl'] = pcNlView((string) $c['id']); $c['holds'] = (object) ($c['holds'] ?? []); return $c; }
 function pcRequestsOpen(array $S, string $client = ''): array {
     $out = [];
     foreach ($S['posts'] as $p) {
@@ -763,4 +766,5 @@ function pcSessionMe(): ?array {
 }
 
 require __DIR__ . '/linkedin.php';   /* LinkedIn company-page posting and the Facebook/Instagram hold (2026-11-18) */
+require __DIR__ . '/newsletter.php';   /* newsletters on the calendar, sent by the company's own sender (2026-12-12) */
 require __DIR__ . '/onboard.php';   /* the brand guide interview, behind its switch (2026-12-11) */

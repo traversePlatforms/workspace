@@ -213,6 +213,7 @@ $legacyLive = is_file(PC_SITE . '/sixfold-private/social-queue.json');
     $claim = []; $mail = [];
     foreach ($S['posts'] as $id => &$p) {
         if (!pcMine((string) $p['client'])) continue;   /* 2026-12-09: a company's calendar sends only its own company's posts */
+        if ($p['status'] === 'publishing' && pcIsNl($p)) continue;   /* a newsletter going out: its sender's progress is read below (2026-12-12) */
         if ($p['status'] === 'publishing' && $now - (int) $p['claimed'] > PC_STUCK) {
             $p['status'] = 'failed'; $p['error'] = 'The runner stopped part way through this post. Check Facebook and Instagram before trying again: what went is listed below.';
             pcLog($p, 'runner', 'Failed: the runner stopped part way'); $mail[] = $id; continue;
@@ -229,6 +230,7 @@ $legacyLive = is_file(PC_SITE . '/sixfold-private/social-queue.json');
             if (empty($p['practiceSeen'])) { $p['practiceSeen'] = 1; pcLog($p, 'runner', 'Not sent: ' . implode(' and ', array_map('pcPlace', $tg)) . ' are switched off for ' . $c['name'] . ' (practice approvals). Nothing went out.'); }
             continue;
         }
+        if (pcIsNl($p) && !pcNlSender((string) $p['client'])) { $p['status'] = 'failed'; $p['error'] = 'No newsletter sender connected, so nothing was sent.'; pcLog($p, 'runner', 'Failed: no newsletter sender connected'); $mail[] = $id; continue; }
         if ($now - (int) $p['at'] > PC_LATE) {
             $p['status'] = 'failed'; $p['error'] = 'Missed: more than 6 hours past its time when the runner saw it, so it was not posted.';
             pcLog($p, 'runner', 'Missed (over 6 hours late), not posted'); $mail[] = $id; continue;
@@ -248,6 +250,20 @@ foreach ($claimed as $id) {
         pcMutate(function (array &$S) use ($id, $key, $d) { $q = &$S['posts'][$id]; $q['done'][$key] = $d + ['at' => pcNow()]; pcLog($q, 'runner', pcPlace($key) . ' posted: ' . ($d['link'] ?? $d['id'])); });
         $say("$id {$p['client']} $key posted " . ($d['link'] ?? $d['id']));
     };
+    if (pcIsNl($p)) {   /* a newsletter (2026-12-12): handed to the company's own sender, which re-reads this post before every run; nothing is emailed from here */
+        $nl = (array) ($p['nl'] ?? []);
+        $r = pcNlCall((string) $p['client'], 'handoff', ['post' => $id, 'fp' => (string) ($p['approval']['hash'] ?? ''), 'at' => (int) $p['at'], 'by' => (string) ($p['approval']['by'] ?? ''),
+            'subject' => (string) ($nl['subject'] ?? ''), 'pre' => (string) ($nl['pre'] ?? ''), 'body' => (string) ($nl['body'] ?? ''), 'list' => (string) ($nl['list'] ?? '')], 150);
+        if (empty($r['ok'])) {
+            $err = (string) ($r['error'] ?? 'the sender did not answer');
+            pcMutate(function (array &$S) use ($id, $err) { $q = &$S['posts'][$id]; $q['status'] = 'failed'; $q['error'] = 'Email: ' . $err; $q['errors'] = ['email' => $err]; pcLog($q, 'runner', 'Failed: the newsletter sender refused it: ' . $err); });
+            $say("$id {$p['client']} email FAILED " . $err); pcFailMail($id); continue;
+        }
+        pcMutate(function (array &$S) use ($id, $r) { $q = &$S['posts'][$id]; $q['nlSend'] = ['issue' => (string) ($r['issue'] ?? ''), 'handed' => pcNow(), 'recipients' => (int) ($r['recipients'] ?? 0)] + (array) ($r['sent'] ?? []);
+            pcLog($q, 'runner', 'Handed to the newsletter sender (' . (int) ($r['recipients'] ?? 0) . ' people); sending about one a second'); });
+        $say("$id {$p['client']} email handed over (" . ($r['handed'] ?? '?') . ')');
+        continue;
+    }
     foreach (['fb', 'ig', 'li'] as $where) {
         if (!in_array($where, (array) $p['targets'], true)) continue;
         if ($where === 'li') {   /* LinkedIn: the post once, then the first comment once (see linkedin.php) */
@@ -280,6 +296,7 @@ foreach ($claimed as $id) {
     });
     if ($failed) pcFailMail($id);
 }
+pcNlProgress($say);   /* newsletters going out: read the sender's progress; published when the last email went (2026-12-12) */
 pcLiChores($say);   /* LinkedIn: keep the sign-in fresh, say once when it cannot be, read the numbers of recent posts (2026-11-18) */
 flock($lk, LOCK_UN);
 exit(0);
@@ -357,6 +374,30 @@ function pcSendInstagram(array $p, array $tg): array {
     $l = pcGraph('GET', (string) $r['id'], ['fields' => 'permalink', 'access_token' => $tok]);
     return ['done' => ['id' => (string) $r['id'], 'link' => (string) ($l['permalink'] ?? '')]];
 }
+/* ---- newsletters going out (2026-12-12): each pass asks the sender how far its issue has gone. Done: published, with the counts. Not done
+   after PC_NL_STUCK since the handover: failed and emailed (and, no longer "publishing", the sender stops at its next run). ---- */
+function pcNlProgress(callable $say): void {
+    foreach (pcState()['posts'] as $id => $p) {
+        if (!pcMine((string) $p['client']) || !pcIsNl($p) || $p['status'] !== 'publishing') continue;
+        $r = pcNlCall((string) $p['client'], 'status', ['post' => $id], 60);
+        $sent = is_array($r['sent'] ?? null) ? $r['sent'] : null; $held = (string) ($r['held']['why'] ?? '');
+        $res = pcMutate(function (array &$S) use ($id, $r, $sent, $held) {
+            $q = &$S['posts'][$id]; if ($q['status'] !== 'publishing') return null;
+            if ($sent) $q['nlSend'] = array_merge((array) ($q['nlSend'] ?? []), array_intersect_key($sent, array_flip(['start', 'end', 'n', 'ok', 'bad', 'of', 'done'])));
+            if ($sent && !empty($sent['done'])) {
+                $q['status'] = 'published'; $q['error'] = ''; $q['done']['email'] = ['id' => (string) ($r['issue'] ?? ''), 'ok' => (int) ($sent['ok'] ?? 0), 'bad' => (int) ($sent['bad'] ?? 0), 'at' => (int) ($sent['end'] ?? pcNow())];
+                pcLog($q, 'runner', 'Sent: ' . (int) ($sent['ok'] ?? 0) . ' emailed' . (!empty($sent['bad']) ? ', ' . (int) $sent['bad'] . ' not sent' : '')); return 'done';
+            }
+            if (pcNow() - (int) ($q['nlSend']['handed'] ?? $q['claimed'] ?? 0) > PC_NL_STUCK) {
+                $q['status'] = 'failed'; $q['error'] = 'The newsletter did not finish within 6 hours of going out' . ($sent ? ' (' . (int) ($sent['n'] ?? 0) . ' of ' . (int) ($sent['of'] ?? 0) . ' done)' : '') . ($held !== '' ? '. The sender held it: ' . $held : '') . '. Nobody is emailed twice: Back to draft and Approve again sends only to those not reached.';
+                pcLog($q, 'runner', 'Failed: ' . $q['error']); return 'failed';
+            }
+            return null;
+        });
+        if ($res === 'done') $say("$id {$p['client']} email sent");
+        if ($res === 'failed') { $say("$id {$p['client']} email FAILED: not finished"); pcFailMail($id); }
+    }
+}
 /* ---- one email per failure ---- */
 function pcFailMail(string $id): void {
     $S = pcState(); $p = $S['posts'][$id] ?? null; if (!$p || !empty($p['emailed'])) return;
@@ -365,7 +406,7 @@ function pcFailMail(string $id): void {
     $text = "A post on the post calendar did not go out as approved.\n\n"
           . 'Client: ' . $c['name'] . "\n" . 'Time: ' . ($p['at'] ? pcWall((int) $p['at']) : '-') . "\n"
           . 'Where: ' . implode(' and ', array_map('pcPlace', (array) $p['targets'])) . "\n"
-          . 'First line: ' . (strtok((string) ($p['fb'] ?: ($p['ig'] ?: ($p['li'] ?? ''))), "\n") ?: '-') . "\n\n"
+          . (pcIsNl($p) ? 'Newsletter: ' . (string) ($p['nl']['subject'] ?? '') : 'First line: ' . (strtok((string) ($p['fb'] ?: ($p['ig'] ?: ($p['li'] ?? ''))), "\n") ?: '-')) . "\n\n"
           . 'What happened: ' . $p['error'] . "\n" . ($went ? implode("\n", $went) . "\n" : '') . "\n"
           . "Nothing is retried by itself. To try again: open the post, Back to draft, fix it if needed, Approve. Anything that already went is not sent twice.\n\n"
           . PC_ORIGIN . '/' . PC_PUBLIC . "/\n";

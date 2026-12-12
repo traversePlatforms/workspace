@@ -128,6 +128,8 @@ textarea{min-height:120px;resize:vertical;line-height:1.45}
 .ced .cedb{max-width:520px;margin:0 auto;padding:12px 16px 120px}
 .ced canvas{display:block;width:100%;height:auto;border-radius:10px;touch-action:none;cursor:grab;background:#222;box-shadow:0 2px 12px rgba(0,0,0,.2)}
 .ced label{display:flex;align-items:center;gap:10px;font-weight:650;font-size:14px;margin:14px 0 0}.ced label span{width:64px}.ced input[type=range]{flex:1;min-height:36px}
+.nlpv iframe{display:block;width:100%;height:680px;border:1px solid var(--line);border-radius:10px;background:#f3efe4}.nlinbox{border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:0 0 10px;background:var(--bg)}.nlinbox b{display:block}.nlinbox small{color:var(--soft)}
+.thumb.nlth{background:var(--client);color:#fff;display:grid;place-items:center;font-weight:800;font-size:13px;text-align:center}
 .rqph{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}.rqph span{position:relative;display:block}.rqph img{width:76px;height:76px;object-fit:cover;border-radius:8px;display:block;background:var(--chip);cursor:zoom-in}
 .rqph button{position:absolute;top:-7px;right:-7px;width:26px;height:26px;border-radius:50%;border:0;background:var(--ink);color:var(--bg);font-weight:800;line-height:26px;padding:0}
 /* 12 Dec 2026: the Traverse homes' Home button (shared/tools/home-btn.mjs): not on Peak, only in a tab that came from a home */
@@ -312,6 +314,7 @@ a.tv-home[hidden]{display:none!important}
 
   /* ---- one client's calendar ---- */
   function card(p) {
+    if (isNl(p)) return nlCard(p);   /* a newsletter (2026-12-12) */
     var im = p.images[0], st = statusOf(p);
     var th = im && isVid(im) ? '<div class="thumb" style="background:#111;color:#fff;display:grid;place-items:center;font-weight:700">&#9654; Video</div>'   /* + video (2026-11-05) */
       : '<div class="thumb"' + (im ? ' style="background-image:url(\'' + esc(im.url) + '\')"' : '') + '>' + (im ? '' : 'No picture') + (p.images.length > 1 ? '<b>' + p.images.length + '</b>' : '') + '</div>';
@@ -328,7 +331,7 @@ a.tv-home[hidden]{display:none!important}
       + (c.li ? ' &middot; LinkedIn: ' + (c.li.state === 'ok' ? esc(c.li.org_name) : c.li.state === 'reconnect' ? 'needs reconnecting' : c.li.state === 'pick' ? 'pick the Page' : 'not connected') : '');
     var h = (home() ? '' : '<button class="backlink" id="toall">&#8249; All clients</button>') + '<section class="band"><h1><i class="dot" style="background:' + esc(c.color) + '"></i>' + esc(c.name) + (c.archived ? ' <span class="pill">archived</span>' : '') + '</h1><div class="where">' + where + '</div>'
       + (c.rules ? '<details class="rules"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>' : '')
-      + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button>' + (scoped() && approver() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + '</div>') + '</section>';
+      + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button><button class="btn small ghost" id="newnl">+ New newsletter</button>' + (scoped() && approver() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + '</div>') + '</section>';
     var att = [], up = [], uns = [], pub = [];
     D.posts.forEach(function (p) {
       var st = statusOf(p);
@@ -359,6 +362,7 @@ a.tv-home[hidden]{display:none!important}
     if ($('days')) $('days').onclick = function () { daysForm(c); };
     if ($('newp')) $('newp').onclick = function () { newPost('single'); };
     if ($('news')) $('news').onclick = function () { newPost('photoset'); };
+    if ($('newnl')) $('newnl').onclick = function () { api('create', { client: D.client, type: 'newsletter', unscheduled: true }).then(function (j) { return load(D.client).then(function () { openPost(j.id || j.dup); }); }).catch(function (e) { toast(e.message); }); };
   }
   function linkify(t) { return esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
   function newPost(type, at) {
@@ -385,6 +389,7 @@ a.tv-home[hidden]{display:none!important}
   }
   function canEdit(p) { return !viewer() && ['draft', 'approved', 'changes'].indexOf(p.status) >= 0; }
   function drawPost() {
+    if (isNl(P)) return drawNl();   /* a newsletter (2026-12-12) */
     var c = cur(), p = W, admin = approver(), st = statusOf(P), ed = canEdit(P);   /* admin here = may approve: Matthew, or the client's own approver */
     var h = '<div class="sheethead"><button class="btn small ghost" id="back" aria-label="Back">&#8592; Back</button><b>' + esc(c.name) + ' &middot; ' + (p.type === 'photoset' ? 'Photo set' : 'Post') + '</b><span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span></div><div class="sheetbody">';
     if (c.rules) h += '<details class="rules" style="margin:0 0 12px"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>';
@@ -447,10 +452,72 @@ a.tv-home[hidden]{display:none!important}
     h += '</div><div class="savebar" id="savebar" hidden><button class="btn ghost" id="undo">Undo changes</button><button class="btn" id="save">Save' + (P.status === 'approved' ? ' (drops the approval)' : '') + '</button></div>';
     $('sheet').innerHTML = h; wire(); drawPreview(); igCount(); $('savebar').hidden = !dirty; if (dirty && $('approve')) $('approve').disabled = true;
   }
+  /* ---- newsletters (2026-12-12, Matthew: "All newletters should be into the post calendars that way we can approve it similiarly to a
+     post"). Written here, previewed as the recipient sees it (the company's own sender draws it), approved by Matthew's own sign-in only;
+     at its time the runner hands it to that sender. Any change to the words, subject, date or list drops the approval. ---- */
+  function isNl(p) { return !!p && p.type === 'newsletter'; }
+  var NLPV = null;   /* the preview last drawn: { id, r } */
+  function nlCard(p) {
+    var st = statusOf(p), nl = p.nl || {};
+    var tags = '<span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span><span class="pill">Newsletter</span><span class="pill">Email</span>' + (p.notice && p.notice.text ? '<span class="pill s-publishing">Note</span>' : '');
+    var by = p.approval && p.approval.by && ['approved', 'publishing', 'published', 'failed'].indexOf(st) >= 0 ? '<div class="line">Approved by ' + esc(p.approval.by) + '</div>' : '';
+    var sent = p.done && p.done.email ? '<div class="line">' + p.done.email.ok + ' emailed' + (p.done.email.bad ? ', ' + p.done.email.bad + ' not sent' : '') + '</div>' : (st === 'publishing' && p.nlSend ? '<div class="line">Sending: ' + (p.nlSend.n || 0) + ' of ' + (p.nlSend.of || p.nlSend.recipients || '?') + '</div>' : '');
+    var nt = p.notice && p.notice.text ? '<div class="line ntc">' + esc(p.notice.text) + '</div>' : '';
+    return '<button class="card" data-p="' + esc(p.id) + '"><div class="thumb nlth">&#9993;<br>Newsletter</div><div><div class="when">' + esc(when(p.at)) + '</div><div class="tags">' + tags + '</div>' + nt + '<div class="line">' + esc(nl.subject || '(no subject yet)') + '</div>' + sent + by + '</div></button>';
+  }
+  function drawNl() {
+    var c = cur(), p = W, nl = p.nl || {}, st = statusOf(P), ed = canEdit(P), dis = ed ? '' : ' disabled', admin = approver(), mine = !!(D.me && D.me.nlApprove), conn = !!(c.nl && c.nl.connected);
+    var h = '<div class="sheethead"><button class="btn small ghost" id="back" aria-label="Back">&#8592; Back</button><b>' + esc(c.name) + ' &middot; Newsletter</b><span class="pill s-' + st + '">' + esc(D.statuses[st] || st) + '</span></div><div class="sheetbody">';
+    if (!conn) h += '<div class="bad"><b>No newsletter sender connected</b> for ' + esc(c.name) + '. A newsletter can be written here but not approved or sent.</div>';
+    if (P.notice && P.notice.text) h += '<div class="req" id="notice"><p>' + esc(P.notice.text) + '</p><small>' + esc(when(P.notice.at)) + '</small></div>';
+    var orq = P.openRequest;
+    if (orq) h += '<div class="req"><b>Change requested</b><p>' + esc(orq.text) + '</p>' + rqThumbs(orq) + '<small>' + esc(orq.by) + ', ' + esc(when(orq.at)) + '</small>' + (admin ? '<div class="acts"><button class="btn small ghost" id="withdraw">Close the request (no new version needed)</button></div>' : '') + '</div>';
+    if (P.status === 'approved') h += '<div class="good"><b>Approved</b> by ' + esc(P.approval.by) + ', ' + esc(when(P.approval.at)) + '. It goes out ' + esc(when(P.at)) + ', by email, about one a second.' + (admin ? '<div class="acts"><button class="btn small ghost" id="unapprove">Unapprove</button></div>' : '') + '</div>';
+    if (P.status === 'publishing') h += '<div class="req"><b>Going out now.</b> ' + (P.nlSend ? esc((P.nlSend.n || 0) + ' of ' + (P.nlSend.of || P.nlSend.recipients || '?') + ' done so far.') : '') + '</div>';
+    if (P.status === 'published' && P.done && P.done.email) h += '<div class="good"><b>Sent</b> ' + esc(when(P.done.email.at)) + ': ' + P.done.email.ok + ' emailed' + (P.done.email.bad ? ', ' + P.done.email.bad + ' not sent' : '') + '.</div>';
+    if (P.status === 'failed') h += '<div class="bad"><b>Did not go out.</b> ' + esc(P.error) + (admin ? '<div class="acts"><button class="btn small" id="todraft">Back to draft</button></div>' : '') + '</div>';
+    if (P.status === 'draft' && !orq) {
+      if (P.problems.length) h += '<div class="bad"><b>Before it can be approved:</b><ul>' + P.problems.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>';
+      else if (mine) h += '<div class="box"><button class="btn flag wide" id="approve" disabled>Open the preview below first</button><p class="empty" style="margin-top:8px">Goes by email to the list below, as shown in the preview. Nothing else is approved by this tap.</p></div>';
+      else h += '<div class="box empty">' + (viewer() ? 'Waiting for Matthew. View only: this sign-in can look, not change.' : 'Waiting for Matthew. Newsletters are approved from Matthew\'s own sign-in.') + '</div>';
+    }
+    h += '<div class="box"><h3>Newsletter</h3>';
+    var dv = p.at ? dstr(p.at) : '', tv = p.at ? tstr(p.at) : '';
+    h += '<label class="f">Send on <small>(Mountain time)</small></label><div class="row2"><input type="date" id="fdate" value="' + dv + '"' + dis + ' aria-label="Date"><input type="time" id="ftime" value="' + tv + '"' + dis + ' aria-label="Time"></div>';
+    h += '<label class="f" for="nsub">Subject line</label><input type="text" id="nsub" maxlength="150" value="' + esc(nl.subject || '') + '"' + dis + '>';
+    h += '<label class="f" for="npre">Preheader <small>(the grey line after the subject in the inbox)</small></label><input type="text" id="npre" maxlength="200" value="' + esc(nl.pre || '') + '"' + dis + '>';
+    h += '<label class="f" for="nbody">The newsletter</label><textarea id="nbody" style="min-height:320px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px"' + dis + '>' + esc(nl.body || '') + '</textarea>';
+    h += '<p class="empty">Formatting: # headline (once, at the top), ## a section, ## ! the green call-to-action band, a blank line between paragraphs, lines starting "- " for a list, [words](https://link), **bold**, and an image on its own line as ![what it shows](https://image-address) (the first is the photo under the header).</p>';
+    h += '<label class="f">Goes to</label><p class="empty" style="margin:4px 0 0" id="nllist">' + esc(nl.list === 'everyone' ? 'Everyone who got in touch: customers and leads with an email, less anyone who unsubscribed.' : (nl.list || '')) + '</p>';
+    h += '<label class="f" for="fnote">Note <small>(only here; never sent)</small></label><textarea id="fnote" style="min-height:60px"' + dis + '>' + esc(p.note || '') + '</textarea></div>';
+    if (admin && ['draft', 'approved', 'changes', 'failed'].indexOf(P.status) >= 0) h += '<div class="box"><h3>Request changes</h3><textarea id="rq" placeholder="What should change in the newsletter?" style="min-height:80px"></textarea>'
+      + '<div class="acts"><button class="btn small" id="rqgo">Send request</button></div><p class="empty">It cannot be approved until the change comes back.</p></div>';
+    var past = (P.requests || []).filter(function (r) { return r.answered; });
+    if (past.length) h += '<div class="box"><h3>Earlier requests</h3><ul class="log">' + past.map(function (r) { return '<li>' + esc(r.text) + ' <small>(' + esc(r.by) + ', ' + esc(when(r.at)) + '; ' + (r.answered.how === 'closed' ? 'closed' : 'answered') + ' by ' + esc(r.answered.by) + ')</small></li>'; }).join('') + '</ul></div>';
+    h += '<div class="box nlpv"><h3>Preview: the email as it arrives</h3><p class="empty" id="nlstale" hidden>You have changes that are not saved. Save to see them here; the preview shows the saved version, which is what Approve approves.</p><div id="nlpv"><p class="empty">' + (conn ? 'Loading the preview...' : 'No newsletter sender connected, so there is no preview.') + '</p></div></div>';
+    h += '<div class="box"><h3>Log</h3><ul class="log">' + (P.log || []).slice().reverse().slice(0, 20).map(function (l) { return '<li>' + esc(when(l.at)) + ', ' + esc(l.by) + ': ' + esc(l.what) + '</li>'; }).join('') + '</ul></div>';
+    h += '</div><div class="savebar" id="savebar" hidden><button class="btn ghost" id="undo">Undo changes</button><button class="btn" id="save">Save' + (P.status === 'approved' ? ' (drops the approval)' : '') + '</button></div>';
+    $('sheet').innerHTML = h; wire(); $('savebar').hidden = !dirty; if ($('nlstale')) $('nlstale').hidden = !dirty;
+    if (conn) nlPreview();
+  }
+  function nlPreview() {
+    var id = P.id, fp = P.fingerprint;
+    var show = function (r) {
+      var el = $('nlpv'); if (!el || !P || P.id !== id) return;
+      if (!r.ok) { el.innerHTML = '<div class="bad">' + esc(r.error || 'The preview did not come back.') + '</div>'; return; }
+      el.innerHTML = '<div class="nlinbox"><small>From ' + esc(r.fromName || '') + (r.from ? ' &lt;' + esc(r.from) + '&gt;' : '') + (r.replyTo ? ' &middot; replies to ' + esc(r.replyTo) : '') + '</small><b>' + esc(r.subject || '') + '</b><small>' + esc(r.pre || '') + '</small></div>'
+        + '<p class="empty" style="margin:0 0 8px">Goes to <b>' + esc(String(r.recipients)) + '</b> ' + (r.recipients === 1 ? 'person' : 'people') + ' now (' + esc(String(r.unsubs || 0)) + ' unsubscribed are left out; the list is read again when it sends).' + (r.mail ? '' : ' <b>The mailbox is not set up, so it could not send.</b>') + (r.address ? '' : ' <b>No postal address is saved, so it could not send.</b>') + '</p>';
+      var fr = document.createElement('iframe'); fr.setAttribute('sandbox', ''); fr.title = 'The newsletter as it arrives'; fr.srcdoc = r.html; el.appendChild(fr);
+      var ap = $('approve'); if (ap && !dirty && r.fingerprint === P.fingerprint) { ap.disabled = false; ap.textContent = 'Approve for ' + when(P.at); }
+    };
+    if (NLPV && NLPV.id === id && NLPV.r.ok && NLPV.r.fingerprint === fp) { show(NLPV.r); return; }
+    api('nlpreview', null, '&id=' + encodeURIComponent(id)).then(function (r) { NLPV = { id: id, r: r }; show(r); }).catch(function (e) { show({ ok: false, error: e.message }); });
+  }
   var pvWhich = 'fb';
   function mark() { dirty = true; $('savebar').hidden = false; if ($('approve')) { $('approve').disabled = true; $('approve').textContent = 'Save first, then approve'; } drawPreview(); }
   function readFields() {
     if (!canEdit(P)) return;
+    if (isNl(P)) { W._date = $('fdate').value; W._time = $('ftime').value; W.nl = Object.assign({}, W.nl, { subject: $('nsub').value, pre: $('npre').value, body: $('nbody').value }); W.note = $('fnote').value; return; }
     var d = $('fdate').value, t = $('ftime').value;
     W.fb = $('ffb').value; W.ig = $('fig').value; W.note = $('fnote').value; if ($('fli')) W.li = $('fli').value; if ($('flic')) W.li_comment = $('flic').value;
     W._date = d; W._time = t;
@@ -599,6 +666,7 @@ a.tv-home[hidden]{display:none!important}
   }
   function body() {
     readFields();
+    if (isNl(P)) return { id: P.id, subject: W.nl.subject, pre: W.nl.pre, body: W.nl.body, note: W.note, date: $('fdate').value, time: $('ftime').value };
     return { id: P.id, type: W.type, targets: W.targets, fb: W.fb, ig: W.ig, li: W.li || '', li_comment: W.li_comment || '', album: W.album, note: W.note, date: $('fdate').value, time: $('ftime').value,
       images: W.images.map(function (im) { return { file: im.file || im.url, caption: im.caption || '' }; }) };
   }
@@ -611,6 +679,7 @@ a.tv-home[hidden]{display:none!important}
   function act(a, extra) {
     var b = Object.assign({ id: P.id }, extra);
     if (a === 'approve') b.fingerprint = P.fingerprint || '';
+    if (a === 'approve' && isNl(P)) b.seen = NLPV && NLPV.id === P.id && NLPV.r.ok ? NLPV.r.fingerprint : '';   /* the newsletter version he looked at (2026-12-12) */
     api(a, b).then(function (j) { swap(j.post); toast({ approve: 'Approved', unapprove: 'Unapproved: back to draft', todraft: 'Back to draft', withdraw: 'Request closed', request: 'Change requested' }[a] || 'Done'); }).catch(function (e) { toast(e.message); });
   }
   function swap(p) { if (!p) return; D.posts = D.posts.map(function (q) { return q.id === p.id ? p : q; }); P = p; W = JSON.parse(JSON.stringify(p)); dirty = false; drawPost(); }
@@ -685,6 +754,7 @@ a.tv-home[hidden]{display:none!important}
   function isVid(im) { return !!im && im.kind === 'video'; }   /* a one-post video (2026-11-05) */
   function clip(t, n) { t = t || ''; return t.length > n ? esc(t.slice(0, n)) + '... <span class="more">See more</span>' : esc(t); }
   function drawPreview() {
+    if (P && isNl(P)) { var nb = $('nlstale'); if (nb) nb.hidden = !dirty; return; }
     var el = $('pv'); if (!el || !W) return; var c = cur(), p = W, ims = p.images, at = W._date && W._time ? W._date + ' ' + W._time : (p.at ? when(p.at) : '');
     var ini = esc((c.name || '?').charAt(0));
     if (pvWhich === 'li') {   /* close to LinkedIn's card, not a copy of it */
