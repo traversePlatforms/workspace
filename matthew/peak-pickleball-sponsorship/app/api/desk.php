@@ -122,6 +122,14 @@ require_once __DIR__ . '/desk-cosign.php';    /* Contracts in the Peak app: To s
 require_once __DIR__ . '/desk-tours-home.php'; /* Tours on the Peak home screen, read only (2026-12-11) */
 require_once __DIR__ . '/desk-design.php';    /* Design studio, Matthew only (2026-12-10 .6 demo, real from .7) */
 
+/* owner-signin/owner.php beside public_html (12 Dec 2026): his passkey sign-in on the Traverse home opens this app as him (handle()).
+   OWNER_SIGNIN: the tests' copy (command line and php's test server only) */
+function deskOwnerLib(): bool {
+    static $ok = null; if ($ok !== null) return $ok;
+    $f = (in_array(PHP_SAPI, ['cli', 'cli-server'], true) ? (string) getenv('OWNER_SIGNIN') : '') ?: dirname(__DIR__, 3) . '/owner-signin/owner.php';
+    if (is_file($f)) require_once $f;
+    return $ok = function_exists('ownAnchor') && function_exists('ownMintOk');
+}
 function codeHash(string $c): string { return hash('sha256', 'peakdesk|' . $c); }
 function keyHash(string $c): string { return hash('sha256', 'peakdesk-service|' . $c); }
 /* how long a sign-in lasts: 60 days, a rolling year for Matthew (2026-11-13, his account only) */
@@ -587,10 +595,26 @@ function handle(string $action, bool $isPost, array $body): array {
         foreach ($ses as $k => $s) if (($s['at'] ?? 0) < $now - sesDays((string) ($s['name'] ?? '')) * 86400) unset($ses[$k]);
         $ses[hash('sha256', $tok)] = ['name' => $a['name'], 'role' => $a['role'], 'at' => $now]; jwrite('sessions.json', $ses);
         sesCookie($tok, (string) $a['name'], $now);
+        if (deskOwnerLib()) ownClearOut('peak-desk');   /* 12 Dec 2026: signed in here with a code, the "signed out here" mark goes */
         actNote((string) $a['name'], '');   /* 9 Dec: first sign-in, if not known yet */
         return ['ok' => true, 'name' => $a['name'], 'role' => $a['role']];
     }
     $ses = jread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['peakdesk'] ?? '')); $me = $ses[$tokH] ?? null;
+    /* Passkey (12 Dec 2026, Matthew: "being able to sign into the homepage should make it so no codes are needed"): his Face ID / fingerprint
+       sign-in on the Traverse home (owner-signin/owner.php, anchor passkey) opens the Peak app as his own account with no code: a session on
+       his one admin account here, tagged with that passkey sign-in, which ends when it ends (Sign out everywhere, the passkey removed). Only
+       Matthew Sharpe's own account; nobody else's sign-in changes. Signing out here leaves the "signed out here" mark, so he is not signed
+       straight back in from this browser for 12 hours or until he signs in here with his code. */
+    if ($me && !empty($me['pk']) && !(deskOwnerLib() && ownMintOk($me))) { unset($ses[$tokH]); jwrite('sessions.json', $ses); $me = null; }
+    if (!$me && $action !== 'signout' && deskOwnerLib() && ownAnchor('peak-desk', ['peak-desk', 'jarvis']) === 'passkey') {
+        $mine = array_values(array_filter((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []), fn($a) => is_array($a) && ($a['name'] ?? '') === 'Matthew Sharpe' && ($a['role'] ?? '') === 'admin'));
+        $tag = ownMintTag();
+        if (count($mine) === 1 && $tag) {
+            $now = time(); $tok = bin2hex(random_bytes(24)); $tokH = hash('sha256', $tok);
+            $me = $ses[$tokH] = ['name' => 'Matthew Sharpe', 'role' => 'admin', 'at' => $now] + $tag; jwrite('sessions.json', $ses);
+            sesCookie($tok, 'Matthew Sharpe', $now); $_COOKIE['peakdesk'] = $tok;
+        }
+    }
     if (!$me) fail('Signed out.', 401);
     /* 30 Nov (review item 5): a session ends on time (60 days, Matthew a year from his last use), not only at someone's next sign-in */
     if ((int) ($me['at'] ?? 0) < time() - sesDays((string) ($me['name'] ?? '')) * 86400) {
@@ -602,7 +626,9 @@ function handle(string $action, bool $isPost, array $body): array {
     }
     $ME = (string) $me['name']; $ROLE = (string) ($me['role'] ?? '');
     if ($action !== 'signout' && $action !== 'homego') actNote($ME, actWhat($action));   /* 9 Dec: last active (the real sign-in, before See through their eyes); homeGo notes its app */
-    if ($action === 'signout') { unset($ses[$tokH]); jwrite('sessions.json', $ses); setcookie('peakdesk', '', ['expires' => 1, 'path' => '/']); return ['ok' => true]; }
+    if ($action === 'signout') { unset($ses[$tokH]); jwrite('sessions.json', $ses); setcookie('peakdesk', '', ['expires' => 1, 'path' => '/']);
+        if (inIsOwner($ME) && deskOwnerLib()) ownSignedOut('peak-desk');   /* 12 Dec 2026: his passkey does not sign him straight back in here */
+        return ['ok' => true]; }
     /* See through their eyes (7 Dec 2026, Matthew: "See through their eyes", Matthew only). His page sends X-View-As: <account> and the desk
        answers as that person: their role, their scope, their Home, Leads, Inbox and proposals. Only when the real sign-in is Matthew's; the
        header means nothing on anyone else's. Look only: every POST but the reads below is refused (409, why viewing); "Make changes" on the
