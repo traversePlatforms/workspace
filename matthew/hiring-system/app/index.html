@@ -75,6 +75,14 @@ body.demo .drawer::before,body.demo .modal>.card::before{content:"Demo: made-up 
 body.demo .modal>.card{overflow:hidden}
 @media (max-width:1000px){.hub,.hub.nowork{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}.hub .stats{display:grid;grid-template-columns:1fr 1fr;gap:6px}.stat{margin:0}}
 @media (max-width:560px){.stars button{font-size:24px;min-height:34px;padding:0 3px}.list td,.list th{padding:5px 4px}header{position:static}main{padding:8px}.f2{grid-template-columns:1fr}.outs{grid-template-columns:1fr 1fr}.outs button{min-height:56px;font-size:16px}header{padding:8px}}
+/* 12 Dec 2026 (Matthew: "make sure that everything runs smooth" on phones and tablets): a row of buttons inside a row wraps instead of
+   pushing the page sideways on a phone (the Dashboard's Today / Refresh line, a booked interview's buttons on the Calendar); on a touch
+   screen every button, tab and box is at least 40px to tap (44px for the top tabs); the look is the same */
+.row>.row{flex-shrink:1;min-width:0}
+@media (pointer:coarse){nav button{min-height:44px}button.s,.tabs2 button{min-height:40px;min-width:40px;padding-left:12px;padding-right:12px}
+input:not([type=checkbox]):not([type=radio]),select,header select{min-height:42px}a.tel{display:inline-flex;align-items:center;min-height:40px}a.small{display:inline-block;padding:10px 0}
+.qn button{min-height:40px;padding:4px 12px}.qn{gap:6px}.stars button{min-height:40px;min-width:36px}a[data-open]{display:inline-block;padding:10px 0}}
+@media (max-width:560px){.row>span:not(.row){flex-shrink:1;min-width:0}}
 /* 12 Dec 2026: the Traverse homes' Home button (shared/tools/home-btn.mjs) */
 /* tv-home-btn */
 a.tv-home[href]{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;order:-1;margin:0;min-height:44px;min-width:44px;padding:0 15px 0 12px;border-radius:12px;background:#13294b;color:#fff;border:1.5px solid #d6400c;font:700 15px/1 Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;letter-spacing:0;text-decoration:none;text-transform:none;white-space:nowrap;cursor:pointer;opacity:1;box-shadow:none;-webkit-tap-highlight-color:transparent}
