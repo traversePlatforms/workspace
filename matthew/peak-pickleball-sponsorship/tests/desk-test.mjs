@@ -2816,7 +2816,8 @@ try {
             { id: 's3', b: 'shared', at: N0 - 2008, to: ['info@mash.example', 'info2@mash.example'] },   /* our email, 8 seconds before their mail */
             { id: 's4', b: 'shared', at: N0 - 100, to: ['back@answertest.example'] }] }));
           /* the blast that went to Mash (the email sender's own log), so their quick automatic reply is known as one */
-          writeFileSync(join(UM, 'events.log'), JSON.stringify({ t: 'sent', to: 'info@mash.example', at: N0 - 2008, by: 'Matthew Sharpe', l: 'sponsors', subject: 'Partnering with Peak' }) + '\n' + JSON.stringify({ t: 'sent', to: 'info2@mash.example', at: N0 - 2008, by: 'Matthew Sharpe', l: 'sponsors', subject: 'Partnering with Peak' }) + '\n');
+          writeFileSync(join(UM, 'events.log'), JSON.stringify({ t: 'sent', to: 'info@mash.example', at: N0 - 2008, by: 'Matthew Sharpe', l: 'sponsors', subject: 'Partnering with Peak' }) + '\n' + JSON.stringify({ t: 'sent', to: 'info2@mash.example', at: N0 - 2008, by: 'Matthew Sharpe', l: 'sponsors', subject: 'Partnering with Peak' }) + '\n'
+            + JSON.stringify({ t: 'deskmail', ref: 'dmans0000001', to: 'info3@mash.example', at: N0 - 40, by: 'Matthew Sharpe', ok: true, subject: 'Re: Inquiry' }) + '\n' + JSON.stringify({ t: 'deskmail', ref: 'dmans0000002', to: 'quick@answertest.example', at: N0 - 40, by: 'Matthew Sharpe', ok: true, subject: 'Tour' }) + '\n');
           const R = (iid, from, subject, at, text, x = {}) => ({ iid, from, name: '', subject, at, text, cat: 'mail', ...x });
           const ALL = [
             R('z1', 'akash@zenith.example', 'Re: Agreement', N0 - 9000, 'first question', { replies: [{ ok: true, at: N0 - 6000, by: 'Matthew Sharpe', why: '' }] }),
@@ -2827,13 +2828,18 @@ try {
             R('b1', 'blake@answertest.example', 'Re: agreement', N0 - 3000, 'We need changes to the agreement before we sign. '.repeat(3)),
             R('a1', 'info@mash.example', 'Inquiry', N0 - 2000, 'Thank you for your inquiry, we will try and respond within 24hrs. Cheers!'),
             R('a2', 'info2@mash.example', 'Inquiry', N0 - 2000, 'A real long answer. '.repeat(30)),
-            R('k1', 'back@answertest.example', 'Hello', N0 - 3000, 'hi', { back: { by: 'Matthew Sharpe', at: N0 - 50 } })];
+            R('k1', 'back@answertest.example', 'Hello', N0 - 3000, 'hi', { back: { by: 'Matthew Sharpe', at: N0 - 50 } }),
+            /* 12 Dec later: the same automatic words again 7 seconds after a person's desk email (Mash Mechanix); a short new answer just after one is To answer */
+            R('a0', 'info3@mash.example', 'Inquiry', N0 - 6000, 'Thank you for your inquiry, we will try and respond within 24hrs. Cheers!'),
+            R('a3', 'info3@mash.example', 'Re: Our reply', N0 - 33, 'Thank you for your inquiry,  we will try and respond within 24hrs. Cheers!'),
+            R('q0', 'quick@answertest.example', 'Tour', N0 - 4000, 'Thanks!'), R('q1', 'quick@answertest.example', 'Tour', N0 - 30, 'Thursday at 3 works')];
           const ST = JSON.parse(ux('echo json_encode(inStates1(json_decode(getenv("A"), true), (int) getenv("N")));', { A: JSON.stringify(ALL), N: String(N0) }));
           const bx = (i) => ST[i].b + (ST[i].out ? ':' + ST[i].out.how + (ST[i].out.box ? '/' + ST[i].out.box : '') + (ST[i].out.auto ? '/auto' : '') : '');
           ok(bx('z2') === 'wait:thread' && ST.z2.out.by === 'Matthew Sharpe' && bx('y2') === 'open', `a desk reply on another email of the conversation answers the one before it (Zenith's 9:49 email: ${bx('z2')}); their newer email after it still waits (${bx('y2')})`);
           ok(bx('m1') === 'wait:outlook/shared' && bx('b1') === 'open', `a send to their address from Peak Partnerships' Sent Items after their email answers it (${bx('m1')}); one from before it does not (${bx('b1')})`);
           ok(bx('a1') === 'wait:blast/shared/auto' && bx('a2') === 'open', `their short automatic reply 8 seconds after our blast waits on them (${bx('a1')}); a long real email does not (${bx('a2')})`);
           ok(bx('k1') === 'open', 'Back to To answer after the Outlook send still puts it back');
+          ok(bx('a3') === 'wait:desk/shared/auto' && bx('q1') === 'open', `their autoresponder's same words again seconds after a desk email wait on them (${bx('a3')}); a short new answer seconds after one is To answer (${bx('q1')})`);
           /* the look at both Sent Items (read only): the tests' stand-in for Microsoft; off in the tests unless DESK_SENTLOOK is set */
           ok(JSON.parse(ux('echo json_encode(inSentLook(true));')).skip === 'test', 'the Sent Items look is off in the tests unless asked for');
           const MSF = join(MAILD, 'ms.json'), ms0 = existsSync(MSF) ? readFileSync(MSF) : null; msConnect('ok');   /* the Peak email sender connected for this look, as it was after */
@@ -7776,7 +7782,6 @@ try {
     await js(`(()=>{const i=document.querySelector('.signin input');i.value='${TYC}';document.querySelector('.signin').dispatchEvent(new Event('submit',{cancelable:true}));return 1})()`);
     await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'the apps account lands on home');
     ok(await jsUntil(`[...document.querySelectorAll('.tile')].map(x=>x.getAttribute('data-app')).join(',')==='qr,numbers,emails,posts'&&!document.querySelector('[data-app="desk"]')&&document.querySelectorAll('div.tile.soon').length===2&&!document.querySelector('a.tile.soon')&&/, Tyler$/.test(document.getElementById('hello').textContent)&&document.getElementById('mrole').textContent==='Peak apps'&&[...document.querySelectorAll('#sum [data-s]')].map(x=>x.getAttribute('data-s')).join(',')==='tours,reviews,cancels,members,dues'`), 'the Peak apps account signs in on the desk page and lands on home: QR codes, Peak numbers, two Coming soon tiles (not links), no Sponsors & Expo, the summary card');
-    console.log('DBG-APPS', await js(`JSON.stringify({tiles:[...document.querySelectorAll('.tile')].map(x=>x.tagName+':'+x.getAttribute('data-app')+':'+x.className),hello:document.getElementById('hello').textContent,role:document.getElementById('mrole').textContent,sum:[...document.querySelectorAll('#sum [data-s]')].map(x=>x.getAttribute('data-s'))})`));   /* DBG-TEMP */
     await shot('home-apps-phone-dark.png');
     await send('Page.navigate', { url: ORIGIN + '/' }); await waitFor(`location.pathname==='/home/'&&!!document.querySelector('.tile')`, 'the desk page sends it home');
     ok(await js(`!document.querySelector('.shead')`) && await jsUntil(`location.pathname==='/home/'&&!!document.querySelector('.jv-fab,#jvfab')`), 'the desk page, the Peak apps account: sent to its home screen (no desk; the home screen\'s own chat, 9 Dec)');

@@ -529,12 +529,15 @@ function inOutSends(): array {
     $c = $o; $sig = $g; return $o;
 }
 /** the newest send to this email's sender after it came (or, for a short one just after a blast of ours: their automatic reply to it) */
-function inOutAfter(array $OUT, array $R, array $skip = []): ?array {
+function inOutAfter(array $OUT, array $R, array $skip = [], bool $again = false): ?array {
     $f = strtolower(trim((string) ($R['from'] ?? ''))); if ($f === '' || empty($OUT[$f])) return null;
     $at = (int) $R['at']; $short = mb_strlen(trim((string) ($R['text'] ?? ''))) <= IN_AUTO_LEN; $best = null;
     foreach ($OUT[$f] as [$t, $how, $b, $ref]) {
         if ($ref !== '' && isset($skip[$ref])) continue;   /* an Inbox reply: it answers its own conversation (the thread rule), not their other emails */
-        if ($how === 'blast' ? ($short && $t < $at && $t >= $at - IN_AUTO_GAP) : $t >= $at) {   /* 12 Dec: the two-minute auto-reply window is for our automatic emails only: a person's quick short answer to a person's email is To answer */ if (!$best || $t > $best['at']) $best = ['at' => $t, 'how' => $how, 'box' => $b] + ($t < $at ? ['auto' => true] : []); }
+        /* 12 Dec later (Mash Mechanix: Matthew's desk email at 1:01:34 pm, their same "Thank you for your inquiry" again 7 seconds later):
+           after a person's email the two-minute window counts only for a short email word for word the same as one they sent before ($again):
+           an autoresponder repeats itself, a person answering quickly does not */
+        if (($how === 'blast' || $again) ? ($short && $t < $at && $t >= $at - IN_AUTO_GAP) || ($how !== 'blast' && $t >= $at) : $t >= $at) {   /* 12 Dec: the two-minute auto-reply window is for our automatic emails only: a person's quick short answer to a person's email is To answer */ if (!$best || $t > $best['at']) $best = ['at' => $t, 'how' => $how, 'box' => $b] + ($t < $at ? ['auto' => true] : []); }
     }
     return $best;
 }
@@ -576,6 +579,9 @@ function inStates1(array $all, ?int $now = null): array {
         $ra = inReplyAt($R); if ($ra > ($tmax[$k][0] ?? 0)) $tmax[$k] = [$ra, inReplyBy($R)];
     }
     $OUT = inOutSends(); $RR = []; foreach ($all as $R) foreach ($R['replies'] ?? [] as $x) if ((string) ($x['ref'] ?? '') !== '') $RR[(string) $x['ref']] = 1;
+    $nt = fn(array $R) => mb_substr(mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', (string) ($R['text'] ?? '')))), 0, IN_AUTO_LEN + 1);
+    $TX = []; foreach ($all as $R) { $f = strtolower(trim((string) ($R['from'] ?? ''))); $x = $nt($R); if ($f !== '' && $x !== '') $TX[$f][$x][] = (int) $R['at']; }
+    $again = function (array $R) use ($TX, $nt): bool { $f = strtolower(trim((string) ($R['from'] ?? ''))); foreach ($TX[$f][$nt($R)] ?? [] as $t) if ($t < (int) $R['at']) return true; return false; };
     foreach ($all as $R) {
         $iid = (string) $R['iid'];
         if (!empty($R['afile'])) { $S[$iid] = ['b' => 'filed', 'how' => (string) $R['afile']['why'], 'at' => (int) $R['afile']['at']]; continue; }   /* 9 Dec: Filed for you */
@@ -601,7 +607,7 @@ function inStates1(array $all, ?int $now = null): array {
            that came within two minutes of a blast to them answers nothing: it waits on them. */
         $out = null; $T = $k !== '' ? ($tmax[$k] ?? null) : null;
         if ($T && $T[0] >= (int) $R['at'] && $T[0] > $rep) $out = ['at' => $T[0], 'how' => 'thread', 'by' => $T[1]];
-        $os = inOutAfter($OUT, $R, $RR); if ($os && $os['at'] > max($rep, $out['at'] ?? 0)) $out = $os;
+        $os = inOutAfter($OUT, $R, $RR, $again($R)); if ($os && $os['at'] > max($rep, $out['at'] ?? 0)) $out = $os;
         $oAt = $out ? (int) $out['at'] : 0; if ($oAt > $rep) $rep = $oAt;
         if ($back > 0 && $back >= $newerAt && $back >= $srAt && $back >= $oAt) $S[$iid] = ['b' => 'open', 'how' => 'back', 'at' => $back];
         elseif ($newerAt) $S[$iid] = ['b' => 'done', 'how' => 'newer', 'at' => $newerAt, 'newer' => (string) $N['iid']];
