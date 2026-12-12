@@ -13,3 +13,4 @@ peak-contract-watch
 hiring-tick
 peak-design-render
 home-register
+peak-golive-watch
