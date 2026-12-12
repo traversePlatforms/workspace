@@ -235,6 +235,12 @@ function handle(string $action, bool $isPost, array $b): array {
     }
     if (in_array($action, ['list', 'hubnext', 'hubstats', 'calendar', 'next', 'calltiles', 'dash', 'schedules'], true)) { sweep(); schedTick(); }
     if ($action === 'signout') { if ($DM) { demoSessionDrop($tokRaw); setMode('real'); } q('DELETE FROM sessions WHERE tok = ?', [$tokH]); sesCookie('', 1); return []; }
+    /* How to use (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the guide as a PDF, for
+       any signed-in person; it sits in api/howto/ (an .htaccess there refuses it to the web) and is only given out here */
+    if ($action === 'howto') {
+        $p = __DIR__ . '/howto/hiring-desk-how-to.pdf'; if (!is_file($p)) fail('Not found.', 404);
+        header_remove('Content-Type'); header('Content-Type: application/pdf'); header('Cache-Control: private, no-store'); header('Content-Disposition: inline; filename="hiring-desk-how-to.pdf"'); header('Content-Length: ' . filesize($p)); readfile($p); exit;
+    }
     if ($action === 'me') {
         $locs = []; foreach (myRoles($me) as $lid => $roles) { $l = loc($lid); $locs[] = ['id' => $lid, 'name' => $l['name'], 'slug' => $l['slug'], 'roles' => $roles]; }
         return ['name' => $ME, 'owner' => $me['owner'], 'locations' => $locs, 'build' => HIRE_BUILD, 'statuses' => STATUSES, 'outcomes' => OUTCOMES, 'demo' => isDemo(), 'band' => isDemo() ? DEMO_BAND : '',
