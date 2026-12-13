@@ -6329,9 +6329,9 @@ try {
           return t('wait').every(x=>x==='Needs Matthew’s OK')&&t('ready').every(x=>pre.includes(x))&&t('paid').every(x=>x!=='Deposit link to send'&&x!=='Waiting on deposit')&&t('signed').every(x=>/^(Signed|Active|Waiting on autopay|Invoice the rest)/.test(x))
             &&P.every(p=>!/Ready for payment|^Paid$/.test(p.querySelector('.tag').textContent))&&t('ready').length>0&&P.find(p=>p.querySelector('b').textContent===${JSON.stringify(NEWN)}).querySelector('.tag').textContent==='Deposit link to send'})()`), 'statuses name the step it waits on (Matthew 9 Dec): the new one says Deposit link to send; a paid one never says Paid before it is signed; nothing says Ready for payment'
           + ' [' + await js(`[...document.querySelectorAll('.plist .prow')].map(p=>p.dataset.pst+':'+p.querySelector('b').textContent+'='+p.querySelector('.tag').textContent).join(' | ')`) + ']');
-        await click('.plist .prow .prowb', 400);
-        ok(await jsUntil(`(()=>{const p=document.querySelector('.plist .prow');return !!p.querySelector('.dealblk [data-act="dealshow"]')&&!!p.querySelector('[data-act="propcard"]')})()`), 'a tap opens it on the page (Show the sponsor, Change it ...) with Open the company');
-        await click('.plist .prow [data-act="propcard"]', 600);
+        await js(`[...document.querySelectorAll('.plist .prow')].find(p=>p.querySelector('b').textContent===${JSON.stringify(NEWN)}).querySelector('.prowb').click()`); await sleep(400);   /* 13 Dec: the page is in step order, so tap the new one by name */
+        ok(await jsUntil(`(()=>{const p=[...document.querySelectorAll('.plist .prow')].find(p=>p.querySelector('b').textContent===${JSON.stringify(NEWN)});return !!p.querySelector('.dealblk [data-act="dealshow"]')&&!!p.querySelector('[data-act="propcard"]')})()`), 'a tap opens it on the page (Show the sponsor, Change it ...) with Open the company');
+        await js(`[...document.querySelectorAll('.plist .prow')].find(p=>p.querySelector('b').textContent===${JSON.stringify(NEWN)}).querySelector('[data-act="propcard"]').click()`); await sleep(600);
         ok(await jsUntil(`!!document.querySelector('.detail')&&document.querySelector('.detail h2').textContent===${JSON.stringify(NEWN)}&&!document.getElementById('proplist').hasAttribute('aria-current')`), 'Open the company goes to its card');
       }
       /* the card: one small line */
