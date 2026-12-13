@@ -726,22 +726,24 @@ $sub = '';
 if ($session && edition() && in_array($session['r'], ['setter', 'tech'], true)) { $sub = $session['r']; $session['r'] = 'crew'; }
 /** every download that leaves the app (2026-10-11, Matthew): who, what, how many, when; admins read it on the Accounts screen */
 function exportLog(array $row): void {
-    global $me;
-    @file_put_contents(dirname(accountsFile()) . '/rounds-exports.log', json_encode(['by' => (string) $me] + $row + ['at' => time()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
+    global $me, $viewing, $realMe;   /* 13 Dec 2026 (see-through-their-eyes review): a download made while looking through someone's eyes is the super admin's, not theirs */
+    $by = is_array($viewing ?? null) ? ['by' => (string) $realMe, 'seeing' => (string) ($viewing['name'] ?? '')] : ['by' => (string) $me];
+    @file_put_contents(dirname(accountsFile()) . '/rounds-exports.log', json_encode($by + $row + ['at' => time()], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) . "\n", FILE_APPEND | LOCK_EX);
 }
 const EXPORT_MAX = 500;   /* doors in one download of the door list */
 /* review 2026-10-11: doors shown to each person today; every VIEW_STEP crossed goes in the download log as heavy viewing. The Plan of
    one big town is about 3,000 doors; 20,000 in a day is a whole metro read through. It logs, it never blocks. */
 const VIEW_STEP = 20000;
 function viewCount(int $n): void {
-    global $me;
-    if ($n < 1 || (string) $me === '') return;
+    global $me, $viewing, $realMe;
+    $who = is_array($viewing ?? null) ? (string) $realMe : (string) $me;   /* 13 Dec 2026: doors shown while looking through someone's eyes count as the super admin's */
+    if ($n < 1 || $who === '') return;
     $f = dirname(accountsFile()) . '/rounds-views.json';
     $fh = @fopen($f, 'c+'); if (!$fh) return;
     if (!flock($fh, LOCK_EX)) { fclose($fh); return; }
     $v = json_decode((string) stream_get_contents($fh), true); $day = date('Y-m-d');
     if (!is_array($v) || ($v['day'] ?? '') !== $day) $v = ['day' => $day, 'n' => []];
-    $was = (int) ($v['n'][$me] ?? 0); $now = $was + $n; $v['n'][$me] = $now;
+    $was = (int) ($v['n'][$who] ?? 0); $now = $was + $n; $v['n'][$who] = $now;
     ftruncate($fh, 0); rewind($fh); fwrite($fh, json_encode($v)); fflush($fh); flock($fh, LOCK_UN); fclose($fh);
     if (intdiv($now, VIEW_STEP) > intdiv($was, VIEW_STEP)) exportLog(['what' => 'heavy viewing', 'n' => intdiv($now, VIEW_STEP) * VIEW_STEP]);
 }

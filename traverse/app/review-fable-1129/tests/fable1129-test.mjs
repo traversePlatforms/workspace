@@ -52,6 +52,21 @@ function php(code) {
   t(L[1] && L[1][0] === true && L[1][1] === '{"key":"new"}', 'writeJsonAtomic: a good save still replaces the file');
   t(/\$t === false \|\| @file_put_contents\(\$tmp, \$t, LOCK_EX\) !== strlen\(\$t\)/.test(cut(PHP, 'saveAccounts')), 'saveAccounts: a failed encode or a short write never replaces the accounts');
 
+  /* 13 Dec 2026 (see-through-their-eyes review): a download or door count while looking through someone's eyes is logged as the super admin's */
+  {
+    const ed = join(TMP, 'eyes'); mkdirSync(ed);
+    const ov = php(`function accountsFile() { return ${JSON.stringify(join(ed, 'rounds-accounts.json'))}; } const VIEW_STEP = 2;\n` + cut(PHP, 'exportLog') + '\n' + cut(PHP, 'viewCount') + `
+      $me = 'Jen McPherson'; $realMe = 'Traverse'; $viewing = ['by' => 'Traverse', 'name' => 'Jen McPherson', 'role' => 'admin'];
+      exportLog(['what' => 'customers']); viewCount(3);
+      $viewing = null; $me = 'Jen McPherson'; exportLog(['what' => 'mine']);
+      echo json_encode([$me, file(${JSON.stringify(join(ed, 'rounds-exports.log'))}, FILE_IGNORE_NEW_LINES), json_decode(file_get_contents(${JSON.stringify(join(ed, 'rounds-views.json'))}), true)['n']]);`);
+    let E = null; try { E = JSON.parse(ov.trim()); } catch { E = null; }
+    const rows = E ? E[1].map((x) => JSON.parse(x)) : [];
+    t(!!E && rows[0].by === 'Traverse' && rows[0].seeing === 'Jen McPherson', 'exportLog: a download while seeing Jen\'s screen names the super admin, and whose screen' + (E ? '' : ' ' + ov));
+    t(!!E && E[2] && E[2]['Traverse'] === 3 && !('Jen McPherson' in E[2]) && rows.some((r) => r.what === 'heavy viewing' && r.by === 'Traverse'), 'viewCount: doors shown while seeing Jen\'s screen count as the super admin\'s');
+    t(!!E && E[0] === 'Jen McPherson' && rows[rows.length - 1].by === 'Jen McPherson' && !('seeing' in rows[rows.length - 1]), 'exportLog / viewCount: the request stays as Jen, and her own downloads stay hers');
+  }
+
   /* 2. Square: a payment another job already counted is not this job's balance */
   o = php(cut(PHP, 'jobKnownPays') + '\n' + cut(PHP, 'squareBalancePaid') + `
     function jobOwed($j) { return (int) $j['price']; } function squareCfg() { return ['x' => 1]; } function squareConfirmed() { return []; }
