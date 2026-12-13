@@ -8008,6 +8008,8 @@ try {
     await js(`document.getElementById('avatar').click()`); await sleep(50); await js(`document.getElementById('mlook').click()`); await sleep(150);
     /* 13 Dec 2026 (Matthew: no how-to for home pages): no How to use on the Peak home, bar or menu */
     ok(await js(`!document.getElementById('howtotop')&&!document.getElementById('mhowto')&&![...document.querySelectorAll('a,button')].some(b=>/how to use/i.test(b.textContent+' '+(b.getAttribute('aria-label')||'')))`), 'home: no How to use (13 Dec)');
+    /* 13 Dec 2026: QR codes, Review replies and the Design studio each open their own guide; desk.php howto knows all three */
+    ok(['qr', 'reviews', 'design'].every((k) => readFileSync(join(ROOT, 'app', k, 'index.html'), 'utf8').includes('href="../api/desk.php?action=howto&k=' + k + '"')) && ['qr', 'reviews', 'design'].every((k) => readFileSync(join(ROOT, 'app/api/desk.php'), 'utf8').includes(`'${k}' => 'peak-${k}-how-to.pdf'`)), 'QR codes, Review replies and the Design studio: How to use opens each one\u2019s own guide');
     ok(await js(`document.documentElement.getAttribute('data-theme')==='light'&&document.getElementById('menu').hidden&&document.getElementById('look').getAttribute('aria-label')==='Dark mode'&&getComputedStyle(document.body).backgroundColor==='rgb(238, 241, 245)'&&getComputedStyle(document.getElementById('sum')).backgroundColor==='rgb(255, 255, 255)'`), 'Light mode from the menu: the mock-up’s light page, the white summary card; the theme button now offers Dark');
     ok(await js(`${fits}`), 'phone, light: fits'); await shot('home-phone-light.png');
     await W2(1440, 900, false); await sleep(300);

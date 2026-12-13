@@ -36,7 +36,6 @@ body{background:var(--bg);color:var(--ink);font:16px/1.45 var(--sans);min-height
 .bar img.logo{height:18px;width:auto;filter:invert(1);display:block;flex:none}
 .bar .sp{flex:1}
 .ib{width:38px;height:38px;border-radius:50%;border:1px solid #ffffff40;background:transparent;color:#fff;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}
-.ib.hw{width:auto;min-width:40px;min-height:40px;padding:0 14px;gap:7px;display:inline-flex;align-items:center;justify-content:center;border-radius:999px;text-decoration:none;font-weight:650;font-size:14px}@media (max-width:520px){.ib.hw{width:40px;padding:0}.ib.hw span{display:none}}   /* 12 Dec 2026: How to use in the top bar */
 .ib:hover{background:#ffffff1a}.ib svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .av{width:38px;height:38px;border-radius:50%;border:2px solid var(--cyan);background:var(--navy2);color:#fff;font:700 15px var(--disp);cursor:pointer;flex:none;padding:0}
 .av:hover,.av[aria-expanded="true"]{background:var(--cyan);color:var(--navy)}
@@ -106,14 +105,12 @@ body.viewing .tile{cursor:pointer}
 <header class="top"><div class="wrap">
   <div class="vabar" id="vabar" role="status" hidden><span id="vatext"></span><button type="button" id="vaexit">Exit</button></div>
   <div class="bar"><a class="tvback" id="tvback" href="/home-bb5624/" title="Back to the Traverse home" hidden>‹ Traverse</a><img class="logo" src="../peak-logo.png" alt="Peak Pickleball"><span class="sp"></span>
-    <a class="ib hw" id="howtotop" href="../api/desk.php?action=howto&k=seller" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a>
     <button type="button" class="ib" id="look" aria-label="Light mode"></button>
     <div class="mwrap"><button type="button" class="av" id="avatar" aria-haspopup="menu" aria-expanded="false" aria-controls="menu" aria-label="Your account">·</button>
     <div class="menu" id="menu" role="menu" aria-labelledby="avatar" hidden>
       <div class="who" role="presentation"><b id="mname"></b><span id="mrole"></span></div>
       <button type="button" role="menuitem" id="mva" hidden><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>See someone’s home</button>
       <button type="button" role="menuitem" id="mlook"></button>
-      <button type="button" role="menuitem" id="mhowto"><svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>How to use</button>
       <button type="button" role="menuitem" id="signout"><svg viewBox="0 0 24 24"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>Sign out</button>
     </div></div>
   </div>
@@ -365,12 +362,7 @@ body.viewing .tile{cursor:pointer}
       if (first) first.focus();
     }).catch(function () { ul.textContent = ''; ul.appendChild(el('li', null, 'No connection. Try again.')); });
   });
-  /* How to use (12 Dec 2026): admins get the Peak home and admin tools guide, everyone else the desk guide; both are PDFs from desk.php */
-  $('howtotop').addEventListener('click', function (e) { e.preventDefault(); $('mhowto').click(); });   /* the bar's How to use: the same guide as the menu's (admins: the Peak home and admin tools guide) */
-  $('mhowto').addEventListener('click', function () {
-    closeMenu(false); var adm = ME && (ME.role === 'admin' || ME.role === 'apps');
-    window.open(API + '?action=howto&k=' + (adm ? 'admin' : 'seller'), '_blank', 'noopener');
-  });
+  /* 13 Dec 2026 (Matthew: "I dont think there needs to be a how to use pdf for homepages"): no How to use on the Peak home; each app has its own */
   $('signout').addEventListener('click', function () {
     try { sessionStorage.removeItem(VAK); } catch (e) {}
     fetch(API + '?action=signout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json', 'X-Desk': '1' }, body: '{}' })

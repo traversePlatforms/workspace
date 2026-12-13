@@ -653,8 +653,12 @@ function handle(string $action, bool $isPost, array $body): array {
     }
     $VA = trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? ''));
     if ($VA !== '' && inIsOwner($ME)) {
-        $who = null; foreach ((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []) as $a) if (strcasecmp((string) ($a['name'] ?? ''), $VA) === 0 && (($a['role'] ?? '') !== APPS_ROLE || $action === 'me')) { $who = $a; break; }
-        if (!$who) fail('There is no desk account called ' . mb_substr($VA, 0, 40) . '.', 404);   /* an apps account (Tyler, Cammie...) has a Peak home, no desk: only its home screen (me) is seen */
+        /* 13 Dec 2026 (Matthew: "build in an options so that I can click on apps in their homepage so i can see what they see inside the apps"):
+           an apps account (Tyler, Cammie) is seen in its apps too (QR codes, Peak numbers, Review replies, Contracts, Tours, the Design
+           studio); the desk itself still answers it 403 (handleIn), as it does them. Look only as before: every POST but VA_READS is 409 */
+        $who = null; foreach ((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []) as $a) if (strcasecmp((string) ($a['name'] ?? ''), $VA) === 0 && (($a['role'] ?? '') !== APPS_ROLE || $action === 'me' || in_array($action, VA_APPS, true))) { $who = $a; break; }
+        if (!$who) fail('There is no desk account called ' . mb_substr($VA, 0, 40) . '.', 404);   /* an apps account (Tyler, Cammie...) has a Peak home and its apps, no desk */
+        if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile', 'homego', 'homedocs', 'signout'], true)) { http_response_code(409); return ['ok' => false, 'why' => 'viewing', 'error' => 'You are looking through ' . $who['name'] . '\'s eyes: the chat and their other sign-ins stay theirs.']; }
         if ($isPost && !in_array($action, VA_READS, true)) {
             if ($action === 'folds') return ['ok' => true, 'saved' => false, 'viewing' => true];   /* what is open on their page is theirs: never saved from here */
             http_response_code(409); return ['ok' => false, 'why' => 'viewing', 'error' => 'You are looking at ' . $who['name'] . '\'s desk: look only. Turn on Make changes to do this as yourself.'];
@@ -692,7 +696,8 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     /* How to use (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the guides as PDFs from
        the desk data (howto/, never served on their own). seller: every sign-in; admin (the Peak home and its tools): admins and the Peak apps account */
     if ($action === 'howto') {
-        $k = (string) ($_GET['k'] ?? 'seller'); $f = ['seller' => 'peak-desk-how-to.pdf', 'admin' => 'peak-admin-how-to.pdf'][$k] ?? '';
+        /* 13 Dec 2026 (Matthew: QR codes, Review replies and the Design studio each get their own guide): qr, reviews, design, for any sign-in */
+        $k = (string) ($_GET['k'] ?? 'seller'); $f = ['seller' => 'peak-desk-how-to.pdf', 'admin' => 'peak-admin-how-to.pdf', 'qr' => 'peak-qr-how-to.pdf', 'reviews' => 'peak-reviews-how-to.pdf', 'design' => 'peak-design-how-to.pdf'][$k] ?? '';
         if ($k === 'admin' && !in_array($ROLE, ['admin', APPS_ROLE], true)) fail('That guide is for Peak admins.', 403);
         $path = DATA_DIR . '/howto/' . $f;
         if ($f === '' || !is_file($path)) { http_response_code(404); header_remove('Content-Type'); header('Content-Type: text/plain; charset=utf-8'); echo 'Not found.'; exit; }

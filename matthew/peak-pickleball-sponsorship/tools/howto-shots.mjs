@@ -117,7 +117,7 @@ writeFileSync(join(MAILD, 'app.json'), JSON.stringify({ client_id: '11111111-222
 const PORT = 8400 + Math.floor(Math.random() * 300), ORIGIN = `http://127.0.0.1:${PORT}`, API = ORIGIN + '/api/desk.php';
 const env = { ...process.env, DESK_DATA: LD, DESK_CAL_DEFAULT: 'off', DESK_CAL_TTL: '0', PEAK_HANDOFF_KEY: join(LD, 'peak-handoff', 'handoff.key'),
   DESK_PEAK_MAIL_LIB: join(ROOT, 'mail/public/lib.php'), PEAK_MAIL_DATA: MAILD, PEAK_MAIL_MOCK: 'http://127.0.0.1:' + gmock.address().port,
-  DESK_BOOK_BASE: ORIGIN + '/api/book.php', DESK_SIGN_BASE: ORIGIN + '/api/sign.php', DESK_AUTOPAY_BASE: ORIGIN + '/api/autopay.php', DESK_QR_BASE: ORIGIN + '/api/qr-go.php?c=',
+  DESK_BOOK_BASE: ORIGIN + '/api/book.php', DESK_SIGN_BASE: ORIGIN + '/api/sign.php', DESK_AUTOPAY_BASE: ORIGIN + '/api/autopay.php', DESK_QR_BASE: 'https://qr.example.com/c/',
   DESK_UID_SINCE: '0', DESK_LOOKUP_NOKICK: '1', DESK_AUTOCLOSE_NOKICK: '1', DESK_PUSH_ALLOW_HTTP: '1', DESK_FAKE_WEB: join(LD, 'fakeweb.json'), DESK_JV_TOOL: join(LD, 'jvfake.php'), DESK_RV_TOOL: join(LD, 'rvfake.php'), PEAK_REVIEWS_DATA: join(LD, 'rvdata') };
 /* Review replies: a stand-in for the server tool that answers list with three invented reviews (nothing reaches Google) */
 mkdirSync(env.PEAK_REVIEWS_DATA, { recursive: true });
@@ -219,6 +219,13 @@ must(await J('touch', ex(XORGS[2].id, { m: 'call', out: 'talked', note: 'Wren wa
 must(await J('touch', ex(XORGS[5].id, { m: 'call', out: 'talked', note: 'Paula: no budget for a new venue this year.', fu: '' })), 'expo touch');
 must(await J('stage', ex(XORGS[5].id, { stage: 'notnow', back: dayAt(90), why: 'Venue set for this year' })), 'expo not now');
 must(await J('stage', ex(XORGS[2].id, { stage: 'quote', quote: { amount: 4800, what: 'Two-day market, whole floor' } })), 'expo quote');
+/* 13 Dec 2026, the new close: Scott's full agreement and the approved short form loaded as the server would (sample text from contracts/),
+   Close flow New, and one proposal on it (Granite Arch, made by Jordan) with Section 1 gone over, so the In person bubbles show a step done */
+deskPhp(['cfload', 'full', join(ROOT, 'contracts', 'sponsorship-agreement-FULL-TEMPLATE-scott-2026-12-11.txt'), '--go', 'This needs to replace the final agreement that we currently use']);
+deskPhp(['cfload', 'sf', join(ROOT, 'contracts', 'sponsorship-short-form-2026-12-13.txt'), '--go', 'the short form wording is approved']);
+must(await A('ctset', { flow: 'new' }), 'close flow new');
+const dGran = must(await J('dealsave', { id: L.granite.id, simple: { type: 'Insurance agency', amount: 850, tier: 2, perks: 'A table at the spring open house', notes: 'Logo files due within 30 days of signing.' }, excl: { on: false, cat: '' }, months: 24, plan: 'monthly', start: workDay(10) }), 'new-close proposal').did;
+must(await J('cfstep', { did: dGran, what: 'over', do: 'tick', n: 1 }), 'section 1 gone over');
 console.log('desk seeded at ' + ORIGIN + ' (temp data, invented)');
 
 /* ---------------- Chrome ---------------- */
@@ -361,24 +368,64 @@ def('06-tours.png', async () => {
     { el: `$q('main button',/Book a tour/)`, n: 1, pad: 2 }, { el: `$q('main .trow, main [data-tid]',/Granite/)||[...document.querySelectorAll('main *')].find(e=>/Granite|Mesa Lantern/.test(e.textContent)&&e.children.length<4&&e.getBoundingClientRect().height>0&&e.getBoundingClientRect().height<60)`, n: 2, pad: 2 },
     { el: `[...document.querySelectorAll('main button')].filter(b=>/They came|Did not show|Book again/.test(b.textContent))`, n: 3 }] });
 });
+/* 13 Dec 2026: a tapped tour opens the side panel: Make a proposal at the top, who is coming, the tiers, Mark toured */
+def('06-tour-panel.png', async () => {
+  await goHash('#sponsor/tours');
+  await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');if(i){i.value=${JSON.stringify(workDay(1))};i.dispatchEvent(new Event('change'))}return 1})()`); await sleep(700);
+  await tap(`[...document.querySelectorAll('.trow[data-tid]')].find(e=>/Granite/.test(e.textContent)).querySelector('.trh')`, 1200); await waitFor(`!!document.querySelector('.tpanel')`, 'tour panel');
+  await js(`(()=>{const p=document.querySelector('.tpanel');p.style.bottom='auto';p.style.maxHeight='none';p.style.overflow='visible';return 1})()`); await sleep(300);
+  await shot('06-tour-panel.png', { area: `document.querySelector('.tpanel')`, pad: 6, marks: [
+    { el: `document.querySelector('.tpanel [data-act="tpmaketop"]')`, n: 1, pad: 2 },
+    { el: `[...document.querySelectorAll('.tpanel .tpsec')].find(s=>/coming/i.test(s.textContent))`, n: 2, pad: 2 },
+    { el: `[...document.querySelectorAll('.tpanel .tpsec')].find(s=>/Tier 1/.test(s.textContent))`, n: 3, pad: 2 },
+    { el: `[...document.querySelectorAll('.tpanel button')].filter(b=>/^(Add to my calendar|Move|Cancel the tour)$/.test(b.textContent.trim()))`, n: 4, pad: 2 }] });
+});
 /* ---- section 7: the Inbox ---- */
 def('07-inbox.png', async () => {
   await goHash('#sponsor/inbox');
-  await tap(`[...document.querySelectorAll('main *')].filter(e=>/Priya Natarajan/.test(e.textContent)&&e.children.length<6).pop()`, 1200);
+  await tap(`[...document.querySelectorAll('main *')].filter(e=>/Theo Langley/.test(e.textContent)&&e.children.length<6).pop()`, 1200);
   await shot('07-inbox.png', { area: `[...document.querySelector('main').children]`, marks: [
     { el: `$q('main button',/Compose/)`, n: 1, pad: 2 }, { el: `[...document.querySelectorAll('main button[title], main button[aria-label]')].find(b=>/Claim/i.test(b.title+b.getAttribute('aria-label')))`, n: 2, pad: 2 },
     { el: `[...document.querySelectorAll('main button')].filter(b=>/^(Reply)$/.test(b.textContent.trim())&&b.getBoundingClientRect().width>60).pop()`, n: 3, pad: 2 }, { el: `$q('main button',/Mark as answered/)`, n: 4, pad: 2 }] });
 });
 /* ---- section 8: proposals ---- */
-def('08-make-proposal.png', async () => {
+def('08-new-proposal.png', async () => {
   await goHash('#sponsor/today'); await tap(`document.querySelector('#propbtn')`, 900);
   await shot('08-who.png', { area: `document.querySelector('.sheet')`, pad: 2, marks: [{ el: `document.querySelector('.sheet input')`, n: 1 }, { el: `$q('.sheet button',/New company/)`, n: 2 }] });
-  await tap(`$q('.sheet button',/Granite Arch/)`, 1000);
+  await tap(`$q('.sheet button',/Tall Aspen/)`, 1000); await waitFor(`!!document.querySelector('.sheet.dsimp')`, 'the simplified form');
+  await tap(`document.querySelector('.dsimp .dtier[data-tier="3"]')`, 400);
+  await js(`(()=>{const s=document.querySelector('.dsimp'),set=(f,v)=>{const i=s.querySelector('[data-f="'+f+'"]');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))};set('type','Orthodontist');set('amount','1500');set('excat','Orthodontics');set('perks','Logo on the spring league shirts');set('notes','Banner goes up within 30 days of signing.');return 1})()`); await sleep(500);
+  await shot('08-new-proposal.png', { area: `document.querySelector('.sheet')`, pad: 2, marks: [
+    { el: `[...document.querySelectorAll('.dsimp .dtier')]`, n: 1 }, { el: `[document.querySelector('.dsimp [data-f="type"]'),document.querySelector('.dsimp [data-f="amount"]'),document.querySelector('.dsimp .dchips [data-term="24"]')]`, n: 2 },
+    { el: `[...document.querySelectorAll('.dsimp [data-excl], .dsimp [data-f="excat"]')]`, n: 3 }, { el: `[document.querySelector('.dsimp [data-f="perks"]'),document.querySelector('.dsimp [data-f="notes"]')]`, n: 4 },
+    { el: `[$q('.sheet button',/Save for later/),$q('.sheet button',/Next: deposit, explain, sign/)]`, n: 5 }] });
+  await tap(`document.querySelector('.sheet .close')`, 400).catch(() => {});
+});
+def('08-in-person.png', async () => {
+  await card(L.granite.id); await tap(`document.querySelector('.detail .dlt')`, 900); await waitFor(`!!document.querySelector('.detail .ipbox')`, 'in person');
+  await shot('08-in-person.png', { area: `document.querySelector('.detail .ipbox')`, pad: 8, marks: [
+    { el: `document.querySelector('.detail .ipb[data-ip="dep"]')`, n: 1, pad: 1 }, { el: `document.querySelector('.detail .ipb[data-ip="over"]')`, n: 2, pad: 1 },
+    { el: `document.querySelector('.detail .ipb[data-ip="sf"]')`, n: 3, pad: 1 }, { el: `document.querySelector('.detail .ipb[data-ip="sf"] [data-act="ipskip"]')`, n: 4, pad: 2, side: 'tr' }] });
+});
+def('08-go-over.png', async () => {
+  await card(L.granite.id); await tap(`document.querySelector('.detail .dlt')`, 900); await tap(`document.querySelector('.detail [data-act="ipover"]')`, 1500);
+  await waitFor(`document.querySelectorAll('.cfover .cftick').length===3`, 'go over');
+  await js(`(()=>{const t=document.querySelector('.cfover [data-tick="2"]').closest('.cftick');t.scrollIntoView({block:'center'});return 1})()`); await sleep(300);
+  await shot('08-go-over.png', { maxW: 1400, area: `document.querySelector('.cfover [data-tick="2"]').closest('.cftick')`, pad: 150, marks: [
+    { el: `document.querySelector('.cfover [data-tick="2"]').closest('.cftick')`, n: 1, pad: 2 }] });
+  await tap(`document.querySelector('.cfover [data-act="overback"]')`, 800).catch(() => {});
+});
+def('08-make-proposal.png', async () => {
+  must(await A('ctset', { flow: 'classic' }), 'classic for the builder picture');
+  await goHash('#sponsor/today'); await tap(`document.querySelector('#propbtn')`, 900);
+  await tap(`$q('.sheet button',/Copper Hollow/)`, 1000);
   await tap(`$q('.sheet button',/Court sponsor/)`, 500); await tap(`$q('.sheet button',/Starter pack/)`, 800);
   await shot('08-make-proposal.png', { area: `document.querySelector('.sheet')`, pad: 2, marks: [
     { el: `[$q('.sheet button',/Court sponsor/),$q('.sheet button',/Title sponsor/)]`, n: 1 }, { el: `[$q('.sheet button',/^\\s*2×/),$q('.sheet button',/Change price/)]`, n: 2, pad: 2 },
     { el: `$q('.sheet h2, .sheet h3, .sheet .bh',/^\\s*Extras/)`, n: 3, pad: 2 }, { el: `[$q('.sheet button',/^\\s*12 months/),$q('.sheet button',/Quarterly/)]`, n: 4 },
     { el: `[$q('.sheet button',/Save for later/),$q('.sheet button',/Show the sponsor/)]`, n: 5 }] });
+  await tap(`document.querySelector('.sheet .close')`, 400).catch(() => {});
+  must(await A('ctset', { flow: 'new' }), 'back to the new close');
 });
 def('08-close-steps.png', async () => {
   await card(L.pinyon.id); await tap(`document.querySelector('.detail .dlt')`, 900);
@@ -391,7 +438,7 @@ def('08-close-steps.png', async () => {
 def('08-proposals.png', async () => {
   await goHash('#sponsor/proposals');
   await shot('08-proposals.png', { area: `[...document.querySelector('main').children]`, marks: [
-    { el: `$q('main .tag',/Waiting on deposit/)`, n: 1, pad: 3 }, { el: `$q('main .tag',/Waiting on their signature/)`, n: 1, pad: 3 }, { el: `[...document.querySelectorAll('main *')].filter(e=>!e.children.length&&/^[A-Z][a-z]{2} \\d+ · Jordan$/.test(e.textContent.trim())&&/Foothill/.test(e.parentElement.parentElement.textContent)).pop()`, n: 2, pad: 3 }] });
+    { el: `document.querySelector('main h3.pstep')`, n: 1, pad: 3 }, { el: `$q('main .tag',/In person/)`, n: 2, pad: 3 }, { el: `[...document.querySelectorAll('main *')].filter(e=>!e.children.length&&/^[A-Z][a-z]{2} \\d+ · Jordan$/.test(e.textContent.trim())&&/Foothill/.test(e.parentElement.parentElement.textContent)).pop()`, n: 3, pad: 3 }] });
 });
 /* ---- section 9: Expo ---- */
 def('09-expo.png', async () => {
@@ -418,15 +465,70 @@ def('11-phone.png', async () => {
   await DESK();
 });
 
-/* ---- the admin guide (12 Dec 2026): the Peak home and its tools, signed in as the admin ---- */
+/* ---- the admin guide (12 Dec 2026; 13 Dec: More and Peak numbers only), signed in as the admin ---- */
 const page = async (path) => { await send('Page.navigate', { url: ORIGIN + path }); await sleep(2500); await help(); };
-def('a1-home.png', async () => { await signIn(ADMIN); await DESK(); await page('/home/'); await shot('a1-home.png', { maxW: 1400, pad: 0, area: `[document.querySelector('.top'), document.querySelector('#tiles')]` }); });
-def('a1-home-phone.png', async () => { await size(390, 844, true); await page('/home/'); await shot('a1-home-phone.png', { maxW: 780 }); await DESK(); });
-def('a2-reviews.png', async () => { await page('/reviews/'); await shot('a2-reviews.png', { area: `[document.querySelector('main h1, main h2, h1'), ...[...document.querySelectorAll('main > *, #main > *')].slice(0, 0), ...[...document.querySelectorAll('button')].filter(b=>/Approve & post/.test(b.textContent)).slice(0,1)]`, pad: 16 }); });
-def('a3-qr.png', async () => { await page('/qr/'); await tap(`$q('button',/New code/)`, 1000); await shot('a3-qr.png', { area: `[...document.querySelectorAll('body *')].filter(e=>/^New QR code/.test(e.textContent.trim())&&e.getClientRects().length&&e.getBoundingClientRect().width<700).sort((a,b)=>b.getBoundingClientRect().height-a.getBoundingClientRect().height)[0]`, pad: 6 }); });
-def('a4-numbers.png', async () => { await page('/numbers/'); await shot('a4-numbers.png', { area: `[$q('h1',/Peak numbers/), ...[...document.querySelectorAll('.card, section')].filter(e=>/Sponsors/.test(e.textContent)&&e.getClientRects().length).slice(-1)]`, pad: 14 }); });
-def('a5-design.png', async () => { await page('/design/'); await shot('a5-design.png', {}); });
+/* 13 Dec 2026: the home, review, QR and design pictures moved to their own guides (q*, r*, d* below); the admin guide keeps More and Peak numbers */
+def('a4-numbers.png', async () => { await signIn(ADMIN); await DESK(); await page('/numbers/'); await shot('a4-numbers.png', { area: `[$q('h1',/Peak numbers/), ...[...document.querySelectorAll('.card, section')].filter(e=>/Sponsors/.test(e.textContent)&&e.getClientRects().length).slice(-1)]`, pad: 14 }); });
 def('a6-more.png', async () => { await page('/'); await goHash('#sponsor/more'); await shot('a6-more.png', {}); });
+
+/* ---- 13 Dec 2026: one guide per Peak app (Matthew: QR codes, Review replies and the Design studio each get their own), as the admin ---- */
+const QRS = [['Front desk sign', 'Signs', 'https://peakpickleball.example.com/memberships'], ['Court 4 banner', 'Signs', 'https://peakpickleball.example.com/open-play'],
+  ['Spring league flyer', 'Flyers', 'https://peakpickleball.example.com/leagues'], ['Lobby table tent', 'Flyers', 'https://peakpickleball.example.com/lessons']];
+let asAdmin = false; const admin = async () => { if (asAdmin) return; asAdmin = true; await signIn(ADMIN); await DESK(); for (const [title, folder, url] of QRS) must(await A('qrnew', { title, folder, url }), 'qr ' + title); };
+def('q1-list.png', async () => {
+  await admin(); await page('/qr/'); await shot('q1-list.png', { area: `[document.querySelector('.top'), ...document.querySelector('#main').children]`, pad: 0, marks: [
+    { el: `$q('button',/New code/)`, n: 1, pad: 2 }, { el: `[...document.querySelectorAll('#main input, #main select')].slice(0,3)`, n: 2, pad: 2 },
+    { el: `[...document.querySelectorAll('#main button')].filter(b=>/^(All|Ours|Printed with QRCG|Needs our version|Paused|Removed)$/.test(b.textContent.trim()))`, n: 3, pad: 2 },
+    { el: `[...document.querySelectorAll('#main *')].filter(e=>/^ *0 *total/.test(e.textContent)&&e.getClientRects().length).sort((x,y)=>x.textContent.length-y.textContent.length)[0]?.parentElement`, n: 4, pad: 2, side: 'tr' }] });
+});
+def('q2-new.png', async () => {
+  await admin(); await page('/qr/'); await tap(`$q('button',/New code/)`, 1000);
+  await js(`(()=>{const I=[...document.querySelectorAll('input')].filter(i=>i.getClientRects().length&&i.closest('[role=dialog],dialog,.modal,.sheet,.dlg')),set=(i,v)=>{i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))};if(I.length>=3){set(I[0],'Summer camp poster');set(I[1],'Flyers');set(I[2],'https://peakpickleball.example.com/camps')}return I.length})()`); await sleep(400);
+  await shot('q2-new.png', { area: `[...document.querySelectorAll('body *')].filter(e=>/^New QR code/.test(e.textContent.trim())&&e.getClientRects().length&&e.getBoundingClientRect().width<700).sort((a,b)=>b.getBoundingClientRect().height-a.getBoundingClientRect().height)[0]`, pad: 10, marks: [
+    { el: `$q('button',/Make the code/)`, n: 4, pad: 2 }] });
+});
+def('q3-one.png', async () => {
+  await admin(); await page('/qr/'); await tap(`[...document.querySelectorAll('#main *')].filter(e=>/^Front desk sign$/.test(e.textContent.trim())&&e.getClientRects().length).pop()`, 1500);
+  await shot('q3-one.png', { maxW: 1400, area: `[...document.querySelector('#main').children]`, pad: 8, marks: [
+    { el: `[...document.querySelectorAll('#main button')].filter(b=>/^(Copy link|Edit|Pause|Remove)$/.test(b.textContent.trim()))`, n: 1, pad: 2 },
+    { el: `$q('#main h2, #main h3',/^Scans$/)?.parentElement`, n: 2, pad: 2 },
+    { el: `[...document.querySelectorAll('#main button')].filter(b=>/^Peak style/.test(b.textContent.trim()))`, n: 3, pad: 2 },
+    { el: `[...document.querySelectorAll('#main button')].filter(b=>/^Download (PNG|SVG)$/.test(b.textContent.trim()))`, n: 4, pad: 2 }] });
+});
+def('q4-edit.png', async () => {
+  await admin(); await page('/qr/'); await tap(`[...document.querySelectorAll('#main *')].filter(e=>/^Front desk sign$/.test(e.textContent.trim())&&e.getClientRects().length).pop()`, 1500);
+  await tap(`[...document.querySelectorAll('#main button')].find(b=>b.textContent.trim()==='Edit')`, 900);
+  await shot('q4-edit.png', { maxW: 1400, area: `[...document.querySelectorAll('body *')].filter(e=>/^Edit this code/.test(e.textContent.trim())&&e.getClientRects().length&&e.getBoundingClientRect().width<700).sort((a,b)=>b.getBoundingClientRect().height-a.getBoundingClientRect().height)[0]`, pad: 10, marks: [
+    { el: `[...document.querySelectorAll('input')].filter(i=>i.getClientRects().length&&/^https?:/.test(i.value)).pop()`, n: 1, pad: 2 }, { el: `[...document.querySelectorAll('button')].find(b=>b.textContent.trim()==='Save')`, n: 2, pad: 2 }] });
+});
+def('r1-list.png', async () => {
+  await admin(); await page('/reviews/');
+  await shot('r1-list.png', { area: `[document.querySelector('main h1, main h2'), [...document.querySelectorAll('main *')].filter(e=>/Jamie/.test(e.textContent)&&/Approve & post/.test(e.textContent)&&!/Robin/.test(e.textContent)).sort((x,y)=>x.textContent.length-y.textContent.length).pop()]`, pad: 10, marks: [
+    { el: `[...document.querySelectorAll('main button')].filter(b=>/^(One at a time|5-star batch)/.test(b.textContent.trim()))`, n: 1, pad: 2 },
+    { el: `document.querySelector('main textarea')`, n: 2, pad: 2 }, { el: `document.querySelector('main input[type=text], main input:not([type])')`, n: 3, pad: 2 },
+    { el: `$q('main button',/Approve & post/)`, n: 4, pad: 2, side: 'bl' }, { el: `[$q('main button',/^Redraft$/),$q('main button',/^Skip$/)]`, n: 5, pad: 2, side: 'bl' }] });
+});
+def('r2-batch.png', async () => {
+  await admin(); await page('/reviews/'); await tap(`[...document.querySelectorAll('main button')].find(b=>/^5-star batch/.test(b.textContent.trim()))`, 1200);
+  await shot('r2-batch.png', { area: `[...document.querySelector('main').children].filter(e=>!/Posted replies/.test(e.textContent)||/Robin/.test(e.textContent))`, pad: 10, marks: [
+    { el: `[...document.querySelectorAll('main button')].filter(b=>/^(Untick all|Tick all)$/.test(b.textContent.trim()))`, n: 1, pad: 2 },
+    { el: `document.querySelector('main input[type=checkbox]')`, n: 2, pad: 3 }, { el: `$q('button',/Post [0-9]+ ticked/)`, n: 3, pad: 2 }] });
+});
+def('d1-create.png', async () => {
+  await admin(); await page('/design/'); await tap(`[...document.querySelectorAll('#tpls button, #tpls > *')][0]`, 900).catch(() => {});
+  await js(`(()=>{const set=(id,v)=>{const i=document.getElementById(id);i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))};set('w-kicker','This Friday');set('w-head','Open play night');set('w-sub','7 to 10 pm, all levels welcome');return 1})()`); await sleep(800);
+  await shot('d1-create.png', { maxW: 1400, marks: [
+    { el: `document.querySelector('.chat, .jv, #chat')||$q('h3, b, strong',/^J\.A\.R\.V\.I\.S\.$/)?.closest('div')`, n: 1, pad: 2 },
+    { el: `document.querySelector('#tpls').closest('.card')`, n: 2, pad: 1, side: 'tr' }, { el: `$q('.insp .card h3',/^Words/).closest('.card')`, n: 3, pad: 1, side: 'tr' },
+    { el: `document.querySelector('#pcard')`, n: 4, pad: 1, side: 'tr' }, { el: `$q('.insp .card h3',/^Brand kit/).closest('.card')`, n: 5, pad: 1, side: 'tr' }] });
+});
+def('d2-export.png', async () => {
+  await admin(); await page('/design/');
+  await shot('d2-export.png', { area: `$q('.insp .card h3',/^Save and export/).closest('.card')`, pad: 10, marks: [
+    { el: `[document.querySelector('#xfmt'), document.querySelector('#xfmt').parentElement.querySelector('button')]`, n: 1, pad: 2 }, { el: `document.querySelector('#save')`, n: 2, pad: 2 },
+    { el: `document.querySelector('#toposts')`, n: 3, pad: 2 }] });
+});
+def('d3-library.png', async () => { await admin(); await page('/design/'); await tap(`[...document.querySelectorAll('button, a')].find(b=>b.textContent.trim()==='Library')`, 1500); await shot('d3-library.png', { maxW: 1400, area: `[...document.querySelectorAll('body *')].filter(e=>/Your designs/.test(e.textContent)&&/New folder/.test(e.textContent)&&e.getClientRects().length).sort((a,b)=>a.textContent.length-b.textContent.length)[0]`, pad: 10 }); });
 
 /* ---------------- run ---------------- */
 mkdirSync(OUT, { recursive: true });
@@ -434,7 +536,7 @@ await signIn(S1); await DESK();
 let failed = 0;
 for (const [name, fn] of SHOTS) {
   if (ONLY.length && !ONLY.some((o) => name.includes(o))) continue;
-  try { if (!name.startsWith('11') && !name.startsWith('a')) await DESK(); await fn(); } catch (e) { failed++; console.log('  FAILED ' + name + ': ' + e.message.split('\n')[0]); try { writeFileSync(join(tmpdir(), 'howto-fail-' + name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); } catch {} }
+  try { if (!name.startsWith('11') && !/^[aqrd]\d/.test(name)) await DESK(); await fn(); } catch (e) { failed++; console.log('  FAILED ' + name + ': ' + e.message.split('\n')[0]); try { writeFileSync(join(tmpdir(), 'howto-fail-' + name), Buffer.from((await send('Page.captureScreenshot', { format: 'png' })).data, 'base64')); } catch {} }
 }
 if (errors.length) console.log('page errors: ' + errors.slice(0, 5).join(' | '));
 console.log(made.length + ' pictures in howto/shots/' + (failed ? ', ' + failed + ' failed' : ''));

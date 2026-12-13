@@ -1,6 +1,6 @@
 # How to use the Peak Sponsor Desk
 
-For sellers. Some buttons only show for the people who use them: if you don't see one, you don't need it, or ask Matthew. This guide opens from **Your profile › How to use**.
+For sellers. Some buttons only show for the people who use them: if you don't see one, you don't need it, or ask Matthew. This guide opens from **How to use** in the desk's top bar, and from **Your profile › How to use**.
 
 > **The desk in one line:** every company you call lives on a card. Log every call, email and text on that card, keep a follow-up date on it, and book the tour from it. Everything else builds on that.
 
@@ -150,9 +150,21 @@ There are three ways to book. Whichever you use, a time booked by anyone is gone
 
 On Tours, a tour whose date has passed waits under **How did it go?**. Tap **They came: mark Toured**, **Did not show** or **Book again** (or **Open the card**). **Toured: say how it went** lists companies still at Meeting / tour booked after their tour date. Companies at Meeting / tour booked with no tour yet are under **No date yet**.
 
-Tapping a tour also lets you **Move** it, **Cancel** it, **Add to my calendar** or **Open the card**.
+![Tours: 1 + Book a tour, 2 a booked tour (tap it to open its panel), 3 a past tour waiting under How did it go?](shots/06-tours.png)
 
-![Tours: 1 + Book a tour, 2 a booked tour (tap it to move or cancel it), 3 a past tour waiting under How did it go?](shots/06-tours.png)
+**The tour panel**
+
+Tap a tour on the calendar. On a computer a panel opens on the right and the calendar stays on the left. On a phone it fills the screen, with **Close** at the top. It has what you need to give the tour and to close it:
+
+1. **Make a proposal**, the big button at the top, under the company name and the tour time.
+2. **Who is coming**: name, title, email and phone. Tap to call or email.
+3. **About them**: what kind of business, their website, why they're on the list and the last few things that happened on the card.
+4. **To close it**: their proposal and where it stands (**Open the proposal** or **Make another**), and the four perk tiers with their recommended values. The price is what you agree.
+5. **This tour**: the note, the confirmation and their answer, **Add to my calendar**, **Move** and **Cancel the tour**. Once the tour time has passed, **Mark toured** and **Did not show** show here.
+
+**Open the full card** opens the company's card. **Close** or Esc shuts the panel.
+
+![The tour panel: 1 Make a proposal, 2 who is coming, 3 the proposal and the tiers, 4 Add to my calendar, Move, Cancel the tour.](shots/06-tour-panel.png)
 
 ## 7. The Inbox
 
@@ -195,15 +207,22 @@ Proposals are for the people who make them.
 
 **Make a proposal**
 
-1. Tap **Make a proposal** in the top bar. On a phone it's **+ Proposal** by your initials. You can also use **+ Make a proposal** on a card.
+1. Tap **Make a proposal** in the top bar. On a phone it's **+ Proposal** by your initials. You can also use **+ Make a proposal** on a card, or **Make a proposal** at the top of a tour's panel.
 2. **Who is it for?** Search the companies, or tap **New company**.
 
    ![Who is it for?: 1 search, or pick from your recent companies, 2 + New company.](shots/08-who.png)
 
-3. **Pick a tier.** The four tiers from Peak's flyer sit side by side, each with its perks: $650, $850, $1,650 and $2,000 a month. Picking one fills in how much (its price a month), how long (24 months, a 2-year term) and Category exclusivity (Yes on the $1,650 and $2,000 tiers). You can change any of them. All prices are per month, and the sponsor pays for signage on every tier.
-4. Fill in **Type of sponsor**, **How much ($ a month)** and **How long** (6, 12 or 24 months, or Other for 1 to 60). Set **Category exclusivity** to Yes or No; for Yes, type their business category.
+3. **Pick a tier.** Tier 1 to Tier 4 from Peak's flyer sit side by side, each with its perks and a **Recommended value** ($650, $850, $1,650 and $2,000 a month). The recommended value is a guide, not the price: picking a tier never types the price in. It sets how long (24 months, a 2-year term) and Category exclusivity (Yes on Tiers 3 and 4). You can change either. The sponsor pays for signage on every tier.
+4. Fill in **Type of sponsor** and **Price agreed ($ a month)**: the monthly price you agreed with the sponsor. Pick **How long** (6, 12 or 24 months, or Other for 1 to 60). Set **Category exclusivity** to Yes or No; for Yes, type their business category.
 5. **Additional perks** is for anything on top of the tier. **Additional notes** go on the agreement (section 1.2, Additional Responsibilities or Special Terms).
-6. The total shows at the bottom. There is no deposit switch on this form: you set or skip the deposit in person, in the **Take deposit** bubble. To finish, tap **Show the sponsor** or **Save for later**.
+6. The total shows at the bottom, with "Deposit: taken in person". There is no deposit switch on this form: you set or skip the deposit in person, in the **Take deposit** bubble.
+7. To finish, tap **Next: deposit, explain, sign**. It saves the proposal and opens the company's card at the three **In person** steps (below). **Save for later** saves it and closes the form.
+
+![The new proposal form: 1 the four tiers with their recommended values, 2 type of sponsor, the price you agreed and how long, 3 category exclusivity, 4 additional perks and notes, 5 Save for later or Next: deposit, explain, sign.](shots/08-new-proposal.png)
+
+On the new close, **Show the sponsor** on a saved proposal is a clean screen to look at together, with no signing on it. Its button is the same **Next: deposit, explain, sign**. The sponsor signs the short form in the **Sign simplified version** step, and the full agreement by email.
+
+**More options** (under the total) holds **Prepared for**, a note for the team, and for admins, Brandon and Scott, **Special terms** that go on the agreement.
 
 This is the new close, the way proposals are made since 13 December. When Matthew switches the desk to the Classic close, or for a proposal made the old way, the builder below is used instead.
 
@@ -223,13 +242,17 @@ On a phone or tablet the three steps come one at a time. On a wide computer scre
 
 **Close this sponsor: the new close**
 
-Open a proposal on the card or the Proposals page. Under it, **In person** has three bubbles side by side. Do them in any order while the sponsor is with you:
+**Next: deposit, explain, sign** brings you here. You can also open a proposal on the card or the Proposals page. Under it, **In person** has three bubbles side by side. Do them in any order while the sponsor is with you:
 
-- **Take deposit.** The amount box starts at half the first month; type another amount if you agreed one. Then **Take deposit** (an invoice and pay code for that amount) or **Paid another way** / **Record the deposit**. **Skip** means no deposit today.
+- **Take deposit.** The **Deposit ($)** box starts at half the first month; type another amount if you agreed one (at most the first payment). Then **Take deposit** (a QuickBooks invoice and pay code for that amount) or **Paid another way**. If online payment isn't on, the button is **Record the deposit**. **Skip** means no deposit today.
 - **Go over full contract.** **Go over it** opens Scott's full agreement, filled in from the proposal, one section at a time. After Sections 1, 2 and 3 the sponsor taps the box "We went over Section ...". The desk keeps the time, who was signed in and the device. All three ticked means this bubble is done.
 - **Sign simplified version.** **Sign it** opens the short form. The sponsor checks their details, signs with a finger and ticks I agree. Its PDF stays on the proposal (**Short form PDF**).
 
 Each bubble has **Skip** (the desk keeps who skipped it and when) and **Undo skip** until all three are through. Once all three are done or skipped, the welcome email goes out by itself. Scott's full agreement follows by email 30 minutes later (the desk checks every 15 minutes, 7 am to 7 pm, so allow up to 45 minutes). They sign online, Peak countersigns, and the signed copy goes out with the autopay link, as before. Taking the deposit alone sends nothing.
+
+![In person: 1 Take deposit with its amount box, 2 Go over full contract (here 1 of 3 sections ticked, so it says Carry on), 3 Sign simplified version, 4 Skip.](shots/08-in-person.png)
+
+![Going over the full contract: the sponsor taps the box after each section.](shots/08-go-over.png)
 
 Tick **Use the classic close** on a proposal to close that one the old way.
 
@@ -248,7 +271,7 @@ Tick **Send the welcome and agreement by themselves once the deposit is in** to 
 
 **The Proposals page**
 
-Tap **Proposals** in the top bar for every proposal, newest first: company, total, how they pay, the date, and who landed it. You see your own companies, open ones and the ones you made.
+Tap **Proposals** in the top bar for every proposal, in step order: the first step first, with a heading for each step and how many are in it (for example "In person: 0 of 3 (2)"). Inside a step the newest is first. Each row shows the company, the total, how they pay, the date and who landed it. Tap a row to open the proposal under it. You see your own companies, open ones and the ones you made.
 
 The label on each says what it's waiting on:
 
@@ -270,7 +293,7 @@ The label on each says what it's waiting on:
 | Signed | Done |
 | Active · autopay on | Done, and paying by autopay |
 
-![The Proposals page: 1 the label says what each one waits on, 2 the date and who landed it.](shots/08-proposals.png)
+![The Proposals page: 1 a step heading and its count, 2 the label says what each one waits on, 3 the date and who landed it.](shots/08-proposals.png)
 
 Never take bank or card details by phone or email. They go in through the desk's own payment pages only.
 
