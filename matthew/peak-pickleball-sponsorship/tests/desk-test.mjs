@@ -2457,7 +2457,7 @@ try {
     const DOCX = zip([['[Content_Types].xml', Buffer.from('<Types/>')], ['word/document.xml', Buffer.from('<?xml version="1.0"?><w:document><w:body><w:p><w:r><w:t>PEAK SPONSORSHIP AGREEMENT</w:t></w:r></w:p><w:p><w:r><w:t>Between Peak &amp; the Sponsor.</w:t><w:tab/><w:t>Clause 1.</w:t></w:r></w:p></w:body></w:document>')]]);
     await a('dmset', { on: true });
     let DA = await a('data'), DB = await b('data');
-    ok(DA.ctConf && DA.ctConf.placeholder && DA.ctConf.tv === 0 && DA.ctConf.block === 'Waiting on Peak’s contract from Tyler.' && DA.ctConf.fields.length === 26 && DA.ctConf.live === false && /\[PLACEHOLDER/.test(DA.ctConf.text) && DA.ctConf.auto === false && DA.ctConf.countersign === false, 'the agreement starts as the built-in PLACEHOLDER (version 0), sending blocked; automatic welcome and countersign both off');
+    ok(DA.ctConf && DA.ctConf.placeholder && DA.ctConf.tv === 0 && DA.ctConf.block === 'Waiting on Peak’s contract from Tyler.' && DA.ctConf.fields.length === 33 && DA.ctConf.live === false && /\[PLACEHOLDER/.test(DA.ctConf.text) && DA.ctConf.auto === false && DA.ctConf.countersign === false, 'the agreement starts as the built-in PLACEHOLDER (version 0), sending blocked; automatic welcome and countersign both off');   /* 13 Dec: 33 fields, with the new close's 7 (desk-closeflow.php) */
     ok(DA.ctConf.peakSigner === 'Brandon Long' && DA.ctConf.csName === 'Brandon Long' && DA.ctConf.csEmail === 'brandonlong@peakpickleball.us' && DA.ctConf.peakTitle === '', 'Brandon signs for Peak by default (and gets the countersign link if that is turned on); his title is blank until an admin types it');
     ok(DB.ctConf && !('text' in DB.ctConf) && !('welcome' in DB.ctConf) && Array.isArray(DB.sponsor.contracts) && !(await drs('data')).ctConf && !(await dex('data')).ctConf, 'a seller gets the switches but not the agreement or the wording; research and expo get nothing');
     const PKS = DB.sponsor.packages, court = PKS.find((p) => /Court/.test(p.name)) || PKS[0];
@@ -3296,6 +3296,124 @@ try {
     for (const dd of [d1, dOld, d2, d3, d4]) await a('dealdel', { did: dd }).catch(() => {});
     await a('del', { id: co }); await a('del', { id: co3 });
   }
+  /* ---- The new close (13 Dec 2026, Matthew: "give tour - make proposal - Brandon goes over the final version of the contract with them in
+     person ... 3 bubbles that says, take deposit, go over full contract, sign simplified version. and each button also needs a skip option.
+     - Welcome email goes out - Shortly after full agreement to sign goes out - they sign - tyler signs - Then ACH payment goes out ... I need
+     to have the old infrasture just stored somewhere and not deleted"; desk-closeflow.php). Scott's full agreement as its own template kind,
+     the short form, the simplified proposal form with Peak's tiers, Classic one switch away. Never real mail: the Microsoft stand-in. ---- */
+  console.log('The new close (2026-12-13)');
+  try {
+    const run = (extra = {}) => new Promise((rs, rj) => execFile('php', [join(WEB, 'api/desk.php'), 'autoclose'], { encoding: 'utf8', env: { ...env, DESK_AC_SLEEP: '0', ...extra } }, (e, so, se) => { try { rs(JSON.parse(String(so).trim().split('\n').pop())); } catch (x) { rj(new Error('autoclose: ' + (se || so || (e && e.message)))); } }));
+    const cfload = (what, file, go) => new Promise((rs) => execFile('php', [join(WEB, 'api/desk.php'), 'cfload', what, join(ROOT, 'contracts', file), '--go', go], { encoding: 'utf8', env }, (e, so) => { try { rs(JSON.parse(String(so).trim().split('\n').pop())); } catch { rs({ error: String(so) }); } }));
+    const asM = (act, body, args = []) => new Promise((rs) => { const p = execFile('php', [join(WEB, 'api/desk.php'), 'as', 'Matthew Sharpe', act, ...args], { env }, (e, so) => rs({ code: e ? e.code : 0, out: so })); p.stdin.end(JSON.stringify(body)); });
+    const raw = () => JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals;
+    const CJ = () => JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8'));
+    const dlog = () => readFileSync(join(LD, 'deals', 'deals.log'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    const later = (s) => ({ DESK_NOW: String(Math.floor(Date.now() / 1000) + s) });
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Denver' });
+    const dealOf = async (did, cl = b) => (await cl('data')).sponsor.deals.find((x) => x.did === did);
+    const pngSig = (() => { const w = 600, h = 180, crc = (bb) => { const c = Buffer.alloc(4); c.writeUInt32BE(zlibCrc(bb) >>> 0); return c; }, chunk = (t, d) => { const l = Buffer.alloc(4); l.writeUInt32BE(d.length); const td = Buffer.concat([Buffer.from(t), d]); return Buffer.concat([l, td, crc(td)]); };
+      const ih = Buffer.alloc(13); ih.writeUInt32BE(w, 0); ih.writeUInt32BE(h, 4); ih[8] = 8; const rows = []; for (let y = 0; y < h; y++) { const rr = Buffer.alloc(w + 1, 255); rr[0] = 0; if (Math.abs(y - h / 2) < 2) for (let x = 10; x < w - 10; x++) rr[x + 1] = 0; rows.push(rr); }
+      return 'data:image/png;base64,' + Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ih), chunk('IDAT', zlibDeflate(Buffer.concat(rows))), chunk('IEND', Buffer.alloc(0))]).toString('base64'); })();
+    await a('dmset', { on: true }); await a('ctset', { live: true });
+    let r = await b('add', { world: 'sponsor', name: 'New Close Wellness', kind: 'Med spa', cname: 'Jo Close', cemail: 'jo@newclose.example' }); const co = r.id;
+    const classicLine = { cu: [{ name: 'Sponsorship', amount: 1000, per: 'month' }], months: 12, plan: 'monthly', start: '2027-02-01' };
+    /* a Classic contract out before the switch: it keeps its version and its Terms tick */
+    r = await b('dealsave', { id: co, ...classicLine }); const dOut = r.did; { const P = await b('ctprep', { did: dOut }); r = await b('ctsend', { did: dOut, v: 1, fields: { ...P.fields, email: 'jo@newclose.example', signer_name: 'Jo Close' } }); }
+    const cOut = r.cid; const cOut0 = JSON.stringify(CJ().c[cOut]); const tv0 = CJ().c[cOut].tv;
+    ok(r.ok && cOut && CJ().c[cOut].kind !== 'full' && CJ().c[cOut].terms, 'a Classic agreement out to sign before the switch: the one-page agreement with its Sponsorship Terms');
+    /* the setting: Classic until an admin turns New on; a seller and J.A.R.V.I.S. cannot */
+    ok((await a('data')).ctConf.flow === 'classic' && (await b('data')).sponsor.deals.find((x) => x.did === dOut).close.flow === 'classic', 'Close flow is Classic until it is set (every check before this one ran on Classic)');
+    ok((await b('ctset', { flow: 'new' }))._status === 403, 'a seller cannot change the Close flow');
+    let z = await asM('ctset', { flow: 'new' }, ['--go', 'turn the new close on']); ok(z.code !== 0 && (await a('data')).ctConf.flow === 'classic', 'J.A.R.V.I.S. cannot change it either, even with words');
+    /* Scott's agreement and the short form go in from the server only */
+    const tpl0 = CJ().tpl.map((t) => JSON.stringify(t));
+    let L = await cfload('full', 'sponsorship-agreement-FULL-TEMPLATE-scott-2026-12-11.txt', 'This needs to replace the final agreement that we currently use');
+    const T = CJ().tpl; const TF = T[T.length - 1];
+    ok(L.ok && TF.kind === 'full' && TF.v === Math.max(...T.slice(0, -1).map((t) => t.v)) + 1 && T.slice(0, -1).every((t, i) => JSON.stringify(t) === tpl0[i]) && /STANDARD SPONSORSHIP TERMS/.test(TF.text) && /\{benefits\}/.test(TF.text), 'cfload full: Scott’s agreement is a new version of kind “full”; every older version stays as it was');
+    { const n0 = CJ().tpl.length; ok((await asM('cttplsave', { text: 'Sponsor {sponsor.legal_name} agrees.', kind: 'full' }, ['--go', 'x'])).code !== 0 && CJ().tpl.length === n0, 'J.A.R.V.I.S. cannot add a full agreement'); }
+    L = await cfload('sf', 'sponsorship-short-form-DRAFT-2026-12-13.txt', 'draft for Matthew and Scott'); ok(L.ok && L.draft === true && CJ().sf.length === 1, 'cfload sf: the draft short form goes in, marked a draft');
+    r = await a('ctset', { flow: 'new' }); const C0 = (await a('data')).ctConf; ok(r.ok && C0.flow === 'new' && C0.flowBy === 'Test Admin' && C0.full && C0.full.v === TF.v && C0.sf && C0.sf.draft === true, 'an admin turns New on (who and when kept); the setting shows the full agreement and the draft short form');
+    ok(JSON.stringify(CJ().c[cOut]) === cOut0 && (await dealOf(dOut)).close.flow === 'classic', 'the agreement already out is unchanged and its proposal stays Classic (a contract before the switch)');
+    /* the simplified proposal: type, how much, how long, a tier, more perks, notes, exclusivity */
+    const DC = (await b('data')).dealConf; const TI = (DC.tiers || {}).tiers || [];
+    ok(TI.length === 4 && TI.map((t) => t.price).join() === '650,850,1650,2000' && TI[0].name === '$650 / month' && TI[0].label === 'Tier 1' && TI[2].excl === true && TI[1].excl === false && DC.tiers.months === 24 && /signage costs/.test(DC.tiers.foot.join(' ')) && TI[3].perks.includes('Up to 10 additional monthly memberships for employees'), 'the four tiers from Peak’s flyer, in one place: prices a month, names by price, Tier 1-4 as labels, exclusivity on 3 and 4, 24 months, the footer');
+    const simple = { type: 'Med spa', amount: 1650, tier: 3, perks: 'One extra lobby banner in March', notes: 'Logo goes up within 30 days of signing.' };
+    r = await b('dealsave', { id: co, simple, excl: { on: true, cat: 'Med spa and aesthetics' }, months: 24, plan: 'monthly', start: '2027-01-01' }); const d1 = r.did;
+    let V = raw()[d1].versions[0];
+    ok(r.ok && V.simple && V.simple.tier === 3 && V.simple.type === 'Med spa' && V.simple.notes === 'Logo goes up within 30 days of signing.' && V.simple.perks === 'One extra lobby banner in March' && V.excl.on === true && V.excl.cat === 'Med spa and aesthetics' && V.lines.length === 1 && V.lines[0].name === 'Med spa' && V.lines[0].per === 'month' && V.totals.total === 1650 * 24 * 100 && V.months === 24,
+      'the simplified proposal saves its type, tier, perks, notes and exclusivity: one line a month, $1,650 × 24 = $39,600');
+    ok(V.deposit === true && V.depositAmt === Math.round(V.totals.first * 0.5) || V.depositOk === (V.totals.total >= 0), 'the deposit rule runs on the new total');
+    ok((await b('dealsave', { id: co, simple: { type: 'Gym', amount: '', tier: 0 }, months: 12 })).error === 'Type how much a month.', 'no amount: refused');
+    let D1 = await dealOf(d1); ok(D1.close.flow === 'new' && D1.ip && D1.ip.dep.state === 'open' && D1.ip.over.state === 'open' && D1.ip.sf.state === 'open' && !D1.ip.finished && D1.close.steps[1].state === 'wait', 'a new proposal: the new close, three bubbles open, the welcome waiting');
+    /* the full agreement filled from the proposal, by section */
+    const P1 = await b('cfprep', { did: d1 }); const S1 = (P1.full.sections || []).map((s) => s.html).join('\n');
+    ok(P1.ok && P1.full.v === TF.v && P1.full.sections.filter((s) => s.n >= 1 && s.n <= 3).length === 3 && /Category Exclusivity:<\/b> Yes/.test(S1) && /Med spa and aesthetics/.test(S1) && /\$1,650/.test(S1) && /\$39,600/.test(S1) && /Sponsorship tier:<\/b> \$1,650 \/ month/.test(S1) && /1 pass to an expo each year/.test(S1) && /One extra lobby banner in March/.test(S1) && /Logo goes up within 30 days of signing/.test(S1),
+      'Go over full contract: Scott’s agreement in sections, filled from the proposal (fee, total, exclusivity, the tier and its perks in 1.1, the notes in 1.2)');
+    { const res = await fetch(`${API}?action=ctpdfprev&did=${d1}`, { headers: { Cookie: b.cookie() } }); const buf = Buffer.from(await res.arrayBuffer()); mkdirSync(join(ROOT, 'tests', 'closeflow'), { recursive: true }); writeFileSync(join(ROOT, 'tests', 'closeflow', 'full-agreement-preview.pdf'), buf); ok(res.status === 200 && buf.slice(0, 5).toString() === '%PDF-' && buf.length > 3000, 'Preview the contract: Scott’s full agreement as a PDF' + (res.status === 200 ? '' : ' [' + res.status + ' ' + buf.toString().slice(0, 200) + ']')); }
+    /* who may work it */
+    ok((await c2('cfstep', { did: d1, what: 'dep', do: 'skip' }))._status >= 403, 'someone who did not make it cannot work the bubbles');
+    z = await asM('cfstep', { did: d1, what: 'dep', do: 'skip' }); ok(z.code !== 0 && !raw()[d1].ip, 'J.A.R.V.I.S. cannot either');
+    /* skip and undo; ticks */
+    r = await b('cfstep', { did: d1, what: 'dep', do: 'skip' }); ok(r.ok && r.ip.dep.state === 'skip' && r.ip.dep.skip.by === 'Test Seller' && r.ip.dep.skip.at > 0 && !r.finished, 'Skip on Take deposit: kept with who and when');
+    r = await b('cfstep', { did: d1, what: 'dep', do: 'unskip' }); ok(r.ok && r.ip.dep.state === 'open', 'Undo skip: open again');
+    r = await b('cfstep', { did: d1, what: 'over', do: 'tick', n: 1 }); r = await b('cfstep', { did: d1, what: 'over', do: 'tick', n: 2 });
+    ok(r.ok && r.ip.over.n === 2 && r.ip.over.state === 'open' && r.ip.over.ticks[1].by === 'Test Seller' && r.ip.over.ticks[2].device && !('ip' in r.ip.over.ticks[1]), 'a tick after Section 1 and 2: time, who was signed in, the device kept; two of three is not done');
+    ok(raw()[d1].ip.over.ticks[1].tv === TF.v && raw()[d1].ip.over.ticks[1].sec === 'Sponsorship Summary', 'each tick keeps the agreement version and the section it was for');
+    /* the short form while it is a draft */
+    const P1b = await b('cfprep', { did: d1 }); ok(P1b.sf.draft === true && /still a draft/.test(P1b.sf.block), 'the short form is a draft: the step says so');
+    r = await b('cfsign', { did: d1, sv: P1b.sf.v, legal: 'New Close Wellness LLC', name: 'Jo Close', title: 'Owner', email: 'jo@newclose.example', agree: 1, sig: pngSig }); ok(r._status === 409 && /still a draft/.test(r.error), 'Sign simplified version is refused while it is a draft');
+    L = await cfload('sf', 'sponsorship-short-form-2026-12-13.txt', 'the short form wording is approved'); ok(L.ok && L.draft === false && CJ().sf.length === 2 && CJ().sf[0].text.startsWith('[DRAFT'), 'Matthew’s approved short form goes in as version 2; the draft is kept');
+    let g = GM.sent.length; z = await run(); ok(z.welcome === 0 && z.agree === 0 && GM.sent.length === g, 'not finished: the automatic run sends nothing');
+    const P1c = await b('cfprep', { did: d1 });
+    ok(P1c.sf.draft === false && /SPONSORSHIP COMMITMENT \(SHORT FORM\)/.test(P1c.sf.text) && !/\[DRAFT/.test(P1c.sf.text) && /New Close Wellness/.test(P1c.sf.text), 'the approved short form, filled from the proposal');
+    ok((await b('cfsign', { did: d1, sv: P1c.sf.v, legal: 'New Close Wellness LLC', name: 'Jo Close', title: 'Owner', email: 'jo@newclose.example', agree: 1, sig: 'data:image/png;base64,AAAA' })).error === 'Sign in the box first.', 'no drawn signature: refused');
+    r = await b('cfsign', { did: d1, sv: P1c.sf.v, legal: 'New Close Wellness LLC', name: 'Jo Close', title: 'Owner', email: 'jo@newclose.example', agree: 1, sig: pngSig });
+    ok(r.ok && r.ip.sf.state === 'done' && r.ip.sf.signed.name === 'Jo Close' && r.ip.sf.signed.pdf === true && !r.finished && raw()[d1].ctf.email === 'jo@newclose.example', 'signed on the tablet: kept with its PDF; what they typed fills the agreement details');
+    { const res = await fetch(`${API}?action=cfsfpdf&did=${d1}`, { headers: { Cookie: b.cookie() } }); const buf = Buffer.from(await res.arrayBuffer()); mkdirSync(join(ROOT, 'tests', 'closeflow'), { recursive: true }); writeFileSync(join(ROOT, 'tests', 'closeflow', 'short-form-signed.pdf'), buf); ok(res.status === 200 && buf.slice(0, 5).toString() === '%PDF-', 'the short form’s PDF opens from the proposal');
+      const res2 = await fetch(`${API}?action=cfsfpdf&did=${d1}`, { headers: { Cookie: c2.cookie() } }); ok(res2.status >= 403, 'not for someone who may not see the proposal'); }
+    ok((await b('cfstep', { did: d1, what: 'sf', do: 'skip' }))._status === 409, 'a done bubble cannot be skipped');
+    r = await b('cfstep', { did: d1, what: 'over', do: 'tick', n: 3 }); ok(r.ok && r.ip.over.state === 'done' && !r.finished, 'the third tick: Go over full contract is done; the deposit is still open');
+    g = GM.sent.length; z = await run(); ok(z.welcome === 0 && GM.sent.length === g, 'two of three bubbles: nothing goes');
+    /* the deposit in: finished, the welcome, then 30 minutes later the full agreement */
+    r = await b('dealpaid', { did: d1, amount: '1650', how: 'check', day: today }); D1 = raw()[d1];
+    ok(D1.ip.done && D1.ip.done.by === 'Test Seller' && dlog().some((l) => l.t === 'ip-done' && l.did === d1 && l.dep === 'done' && l.over === 'done' && l.sf === 'done'), 'the deposit recorded: all three done, the in-person step finishes (kept with who and when)');
+    ok((await b('cfstep', { did: d1, what: 'dep', do: 'skip' }))._status === 409 && (await b('cfflow', { did: d1, classic: true }))._status === 409, 'once finished: no more skips, and it stays on the new close');
+    g = GM.sent.length; z = await run(); D1 = raw()[d1]; const MW = mimeParts(GM.sent[GM.sent.length - 1] || '');
+    ok(z.welcome === 1 && GM.sent.length === g + 1 && /^Welcome to Peak Pickleball/.test(MW.subject) && /jo@newclose\.example/.test(MW.to) && D1.post.welcome.state === 'sent' && dlog().some((l) => l.t === 'auto-welcome' && l.did === d1 && l.via === 'automatic after the in-person step'), 'the welcome goes by itself as Peak Partnerships, to the signer');
+    g = GM.sent.length; z = await run(later(1200)); ok(z.agree === 0 && GM.sent.length === g, '20 minutes later: no agreement yet');
+    z = await run(later(1810)); const MA = mimeParts(GM.sent[GM.sent.length - 1] || ''); const C1 = Object.values(CJ().c).find((c) => c.did === d1);
+    ok(z.agree === 1 && GM.sent.length === g + 1 && /agreement to sign/.test(MA.subject) && C1 && C1.kind === 'full' && C1.noTerms && !C1.terms && C1.tv === TF.v && C1.auto.via === 'automatic after the in-person step', '30 minutes after the welcome: Scott’s full agreement to sign, by itself; no Sponsorship Terms on it');
+    { const link = (MA.text.match(/https?:\/\/\S+\?c=c[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0], html = await (await fetch(link)).text(), ftk = (html.match(/name="ft" value="([0-9a-f]+)"/) || [])[1];
+      ok(/STANDARD SPONSORSHIP TERMS/.test(html) && /GENERAL LEGAL PROVISIONS/.test(html) && /<b>Category Exclusivity:<\/b> Yes/.test(html) && !/name="terms"/.test(html) && !/Sponsorship Terms dated/.test(html), 'the signing page shows Scott’s sections and summary, with no Sponsorship Terms tick');
+      const fd = new FormData(); for (const [k, v] of Object.entries({ legal_name: 'New Close Wellness LLC', address: '1 Main St, Castle Rock, CO', signer_name: 'Jo Close', signer_title: 'Owner', email: 'jo@newclose.example', phone: '719-555-0123', billing_email: 'ap@newclose.example', website: '', typed: 'Jo Close', agree: '1', ft: ftk, sig: pngSig })) fd.append(k, v);
+      const t = await (await fetch(link, { method: 'POST', body: fd })).text(); const C1b = CJ().c[C1.cid];
+      ok(/Signed|You have signed|countersign/i.test(t) && C1b.signed && !C1b.signed.terms, 'they sign online without the Terms tick'); }
+    /* the deposit alone sends nothing */
+    r = await b('dealsave', { id: co, simple: { type: 'Gym', amount: 850, tier: 2 }, months: 24, plan: 'monthly', start: '2027-01-01' }); const d2 = r.did;
+    await b('dealpaid', { did: d2, amount: '850', how: 'card', day: today }); g = GM.sent.length; z = await run(later(4000)); let D2 = await dealOf(d2);
+    ok(D2.ip.dep.state === 'done' && !D2.ip.finished && !raw()[d2].post && GM.sent.length === g, 'the deposit alone: its bubble is done, nothing is sent');
+    ok((await b('ctdealpost', { did: d2, what: 'welcome', to: 'jo@newclose.example', preview: 1 }))._status === 409, 'and the welcome cannot be sent by hand before the step finishes');
+    /* skipping all three also finishes it */
+    await b('cfstep', { did: d2, what: 'over', do: 'skip' }); r = await b('cfstep', { did: d2, what: 'sf', do: 'skip' }); ok(r.ok && r.finished && raw()[d2].ip.done, 'done + skipped + skipped: finished');
+    /* per proposal: Use the classic close */
+    r = await b('dealsave', { id: co, ...classicLine }); const d3 = r.did; ok((await dealOf(d3)).close.flow === 'new', 'a classic-form proposal made now is on the new close too');
+    r = await b('cfflow', { did: d3, classic: true }); let D3 = await dealOf(d3);
+    ok(r.ok && D3.close.flow === 'classic' && D3.close.flowWhy === 'proposal' && !D3.ip && raw()[d3].flow.by === 'Test Seller', 'Use the classic close on one proposal: it goes back to today’s close');
+    ok((await b('cfstep', { did: d3, what: 'dep', do: 'skip' }))._status === 409, 'and its bubbles are refused');
+    { const P3 = await b('ctprep', { did: d3 }); ok(P3.kind === 'classic' && P3.v !== TF.v, 'its Send to sign uses the one-page agreement'); }
+    r = await b('cfflow', { did: d3, classic: false }); ok(r.ok && (await dealOf(d3)).close.flow === 'new', 'and back');
+    /* a proposal with money before the build stays Classic */
+    r = await b('dealsave', { id: co, ...classicLine }); const d4 = r.did; { const all = JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')); all.deals[d4].pays = [{ amount: 50000, how: 'check', at: 1797000000, day: '2026-12-11', by: 'Test Seller' }]; writeFileSync(join(LD, 'deals', 'deals.json'), JSON.stringify(all)); }
+    ok((await dealOf(d4)).close.flow === 'classic' && (await dealOf(d4)).close.flowWhy === 'old', 'a proposal with a deposit before this build stays Classic');
+    /* the switch back to Classic: a new proposal closes as today */
+    r = await a('ctset', { flow: 'classic' }); r = await b('dealsave', { id: co, ...classicLine }); const d5 = r.did;
+    ok((await dealOf(d5)).close.flow === 'classic' && (await b('ctprep', { did: d5 })).kind === 'classic' && (await dealOf(d2)).close.flow === 'new', 'Close flow back to Classic: new proposals close as today; a finished new-close proposal keeps going');
+    ok(JSON.stringify(CJ().c[cOut]) === cOut0 && CJ().c[cOut].tv === tv0, 'the Classic agreement out before all this is still exactly as it went');
+    await a('ctset', { flow: 'new' });
+    for (const dd of [dOut, d1, d2, d3, d4, d5]) await a('dealdel', { did: dd }).catch(() => {});
+    await a('ctset', { flow: 'classic' }); await a('del', { id: co });
+  } catch (e) { failN++; console.log('  FAIL the new close threw: ' + e.stack); }
   /* ---- Who makes proposals, who sees them, who changes them (2026-12-08 .3, Matthew: a setting per person; Nneka makes them; a proposal
      someone else made is read only; Matthew and Brandon see all). Enforced on the server, not only by hiding buttons. ---- */
   console.log('Who makes proposals (2026-12-08 .3)');
@@ -6409,6 +6527,69 @@ try {
     await js(`document.querySelector('${SEL} .closebox').scrollIntoView({block:'center'})`); await sleep(200); await shotD('close-sponsor-checklist-done.png');
     await comp(); await theme('dark'); await a('del', { id: SS.id }); await a('dmset', { on: false });
   }
+  /* ---- the new close on the screen (13 Dec 2026): the simplified proposal with Peak's four tiers (a tier fills How much, 24 months and
+     exclusivity), the In person bubbles (Take deposit, Go over full contract, Sign simplified version) and the go-over view with its three
+     section ticks; a Classic proposal still shows the close as it was. Pictures at 1366 and 390 into tests/closeflow/. ---- */
+  try {
+    console.log('The new close on the screen');
+    const RC = join(ROOT, 'tests', 'closeflow'); mkdirSync(RC, { recursive: true });
+    const shotF = async (n) => writeFileSync(join(RC, n), Buffer.from((await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false })).data, 'base64'));
+    const rawD = () => JSON.parse(readFileSync(join(LD, 'deals', 'deals.json'), 'utf8')).deals;
+    const cfl = (what, file, go) => new Promise((rs) => execFile('php', [join(WEB, 'api/desk.php'), 'cfload', what, join(ROOT, 'contracts', file), '--go', go], { encoding: 'utf8', env }, () => rs()));
+    const W1366 = () => send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }), W390 = () => send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
+    await a('dmset', { on: true }); await a('ctset', { live: true });
+    if (!JSON.parse(readFileSync(join(LD, 'deals', 'contracts.json'), 'utf8')).tpl.some((t) => t.kind === 'full')) await cfl('full', 'sponsorship-agreement-FULL-TEMPLATE-scott-2026-12-11.txt', 'This needs to replace the final agreement that we currently use');
+    await cfl('sf', 'sponsorship-short-form-2026-12-13.txt', 'the short form wording is approved');
+    await a('ctset', { flow: 'new' });
+    let r = await b('add', { world: 'sponsor', name: 'Screen Close Studio', kind: 'Yoga studio', cname: 'Kai Screen', cemail: 'kai@screenclose.example' }); const co = r.id;
+    await W1366(); await openCard(co); await sleep(500);
+    /* the simplified form */
+    await click('.detail [data-act="dealnew"]', 800);
+    ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.dsimp');return !!s&&s.querySelectorAll('.dtier').length===4&&/\\$650 \\/ month/.test(s.querySelector('.dtier[data-tier="1"]').textContent)&&/Tier 1/.test(s.textContent)&&/All pricing shown is per month/.test(s.textContent)&&/signage costs/.test(s.textContent)&&!s.querySelector('.dtile')})()`), 'Make a proposal (new close): the four tiers side by side with their perks and the flyer’s footer; no packages or add-on tiles');
+    await click('.dsimp .dtier[data-tier="2"]', 300);
+    ok(await js(`(()=>{const s=document.querySelector('.dsimp');return s.querySelector('[data-f="amount"]').value==='850'&&s.querySelector('[data-term="24"]').getAttribute('aria-pressed')==='true'&&s.querySelector('[data-excl="no"]').getAttribute('aria-pressed')==='true'&&s.querySelector('.dtier[data-tier="2"]').getAttribute('aria-pressed')==='true'})()`), 'picking $850 / month fills How much 850, 24 months, exclusivity No');
+    await click('.dsimp .dtier[data-tier="3"]', 300);
+    ok(await js(`(()=>{const s=document.querySelector('.dsimp');return s.querySelector('[data-f="amount"]').value==='1650'&&s.querySelector('[data-excl="yes"]').getAttribute('aria-pressed')==='true'&&!s.querySelector('[data-f="excat"]').hidden&&/\\$1,650.00 a month|\\$1,650 a month/.test(s.querySelector('.dsum b').textContent)&&/\\$39,600/.test(s.querySelector('.dsum b').textContent)})()`), 'picking $1,650 / month: exclusivity Yes with its category box; the sum reads $1,650 a month × 24 months = $39,600');
+    await js(`(()=>{const s=document.querySelector('.dsimp'),set=(f,v)=>{const i=s.querySelector('[data-f="'+f+'"]');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))};set('type','Yoga studio');set('excat','Yoga and pilates');set('perks','A spot on the spring flyer');set('notes','Logo files due by 15 January.');return 1})()`);
+    await shotF('proposal-tiers-1366.png');
+    await click('.dsimp [data-act="dealsave"]', 1500);
+    const dS = Object.values(rawD()).find((x) => x.id === co); const VS = dS && dS.versions[0];
+    ok(VS && VS.simple.tier === 3 && VS.simple.type === 'Yoga studio' && VS.simple.perks === 'A spot on the spring flyer' && VS.simple.notes === 'Logo files due by 15 January.' && VS.excl.on && VS.excl.cat === 'Yoga and pilates' && VS.months === 24 && VS.totals.total === 3960000, 'Save for later keeps the tier, type, perks, notes, exclusivity and 24 months');
+    /* the In person bubbles */
+    await openCard(co); await sleep(400); await click(`.detail .dline[data-did="${dS.did}"] .dlt`, 600);
+    const SEL = `.detail .dealblk[data-did="${dS.did}"]`;
+    ok(await jsUntil(`(()=>{const b=document.querySelector('${SEL}');if(!b)return false;const p=b.querySelectorAll('.ipbox .ipb');return p.length===3&&/Take deposit/.test(p[0].textContent)&&/Go over full contract/.test(p[1].textContent)&&/Sign simplified version/.test(p[2].textContent)&&[...p].every(x=>x.querySelector('[data-act="ipskip"]'))&&/Yoga studio · \\$1,650 \\/ month tier/.test(b.textContent)&&/Category exclusivity: Yes, Yoga and pilates/.test(b.textContent)&&/Additional notes: Logo files due/.test(b.textContent)&&!b.querySelector('.autobox')&&!!b.querySelector('[data-act="cfflow"]')})()`), 'the proposal: In person, three bubbles each with Skip; the tier, exclusivity and notes on it; no Classic automatic switch; Use the classic close');
+    await js(`(()=>{const e=document.querySelector('${SEL} .ipbox');e.scrollIntoView({block:'start'});let p=e.parentElement;while(p&&p.scrollHeight<=p.clientHeight+2)p=p.parentElement;if(p)p.scrollTop-=150;return 1})()`); await sleep(200); await shotF('bubbles-1366.png');
+    /* Skip and Undo skip */
+    await click(`${SEL} .ipb[data-ip="sf"] [data-act="ipskip"]`, 1500);
+    ok(await jsUntil(`(()=>{const p=document.querySelector('${SEL} .ipb[data-ip="sf"]');return !!p&&p.getAttribute('data-state')==='skip'&&/Skipped by/.test(p.textContent)&&!!p.querySelector('[data-act="ipunskip"]')})()`), 'Skip on Sign simplified version: Skipped by who and when, with Undo skip');
+    await click(`${SEL} .ipb[data-ip="sf"] [data-act="ipunskip"]`, 1500);
+    ok(await jsUntil(`document.querySelector('${SEL} .ipb[data-ip="sf"]').getAttribute('data-state')==='open'`), 'Undo skip: open again');
+    /* the go-over view */
+    await click(`${SEL} [data-act="ipover"]`, 1200);
+    ok(await jsUntil(`(()=>{const o=document.querySelector('.dover.cfover');return !!o&&o.querySelectorAll('.cftick').length===3&&/STANDARD SPONSORSHIP TERMS/.test(o.textContent)&&/We went over Section 1: Sponsorship Summary/.test(o.textContent)&&/Yoga and pilates/.test(o.textContent)})()`), 'Go over it: Scott’s agreement filled in, a tick after Sections 1, 2 and 3');
+    await js(`document.querySelector('.cfover [data-tick="1"]').click()`); await sleep(1200);
+    ok(await jsUntil(`(()=>{const l=document.querySelector('.cfover [data-tick="1"]').closest('.cftick');return l.getAttribute('data-on')==='1'&&/Ticked .* Test Seller signed in/.test(l.textContent)})()`) && rawD()[dS.did].ip.over.ticks[1].by === 'Test Seller', 'tapping the Section 1 box keeps it, with who was signed in');
+    await js(`(()=>{const t=document.querySelector('.cfover [data-tick="1"]').closest('.cftick');t.scrollIntoView({block:'center'});return 1})()`); await sleep(200); await shotF('ticks-1366.png');
+    await click('.cfover [data-act="overback"]', 1200);
+    /* the phone */
+    await W390(); await openCard(co); await sleep(400); await click(`.detail .dline[data-did="${dS.did}"] .dlt`, 600);
+    await jsUntil(`!!document.querySelector('${SEL} .ipbox')`); await js(`(()=>{const e=document.querySelector('${SEL} .ipbox');e.scrollIntoView({block:'start'});let p=e.parentElement;while(p&&p.scrollHeight<=p.clientHeight+2)p=p.parentElement;if(p)p.scrollTop-=150;return 1})()`); await sleep(300);
+    ok(await js(fits) && await js(`document.querySelector('${SEL} .ipb[data-ip="over"]').textContent.includes('1 of 3 sections ticked')`), 'on a phone: the bubbles stack and fit; Go over shows 1 of 3');
+    await shotF('bubbles-390.png');
+    await click(`${SEL} [data-act="ipover"]`, 1200); await jsUntil(`document.querySelectorAll('.cfover .cftick').length===3`);
+    await js(`(()=>{const t=document.querySelector('.cfover [data-tick="2"]').closest('.cftick');t.scrollIntoView({block:'center'});return 1})()`); await sleep(300);
+    ok(await js(fits), 'the go-over view fits a phone'); await shotF('ticks-390.png');
+    await click('.cfover [data-act="overback"]', 1000);
+    /* a Classic proposal: as it was */
+    await W1366(); r = await b('dealsave', { id: co, cu: [{ name: 'Sponsorship', amount: 1000, per: 'month' }], months: 12, plan: 'monthly', start: '2027-02-01' }); const dC = r.did; await b('cfflow', { did: dC, classic: true });
+    await openCard(co); await sleep(400); await click(`.detail .dline[data-did="${dC}"] .dlt`, 600);
+    ok(await jsUntil(`(()=>{const b=document.querySelector('.detail .dealblk[data-did="${dC}"]');return !!b&&!b.querySelector('.ipbox')&&!!b.querySelector('.autobox')&&/Take the deposit/.test(b.textContent)&&b.querySelector('[data-act="cfflow"]').checked})()`), 'a proposal on the classic close: Take the deposit and the automatic switch, as before');
+    await a('ctset', { flow: 'classic' }); await openCard(co); await sleep(400); await click('.detail [data-act="dealnew"]', 800);
+    ok(await jsUntil(`!!document.querySelector('.sheet.dealb .dtile')&&!document.querySelector('.sheet.dsimp')`), 'Close flow Classic: Make a proposal opens the packages and add-ons builder again');
+    await click('.sheet .close', 300);
+    await a('dealdel', { did: dS.did }).catch(() => {}); await a('dealdel', { did: dC }).catch(() => {}); await a('del', { id: co });
+  } catch (e) { failN++; console.log('  FAIL the new close on the screen threw: ' + e.stack); }
   /* ---- Hiring on the screen (2026-12-01): More, Hiring; add a candidate; book an interview; it on the Tours week marked Interview; another
      seller sees none of it. Pictures into reviews/2026-12-01-hiring/ ---- */
   if (globalThis.__HR) {

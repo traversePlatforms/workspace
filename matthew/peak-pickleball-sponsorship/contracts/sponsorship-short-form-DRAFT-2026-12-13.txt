@@ -1,0 +1,26 @@
+[DRAFT 13 Dec 2026, for Matthew and Scott to approve. The desk will not use this text while this line is here.]
+
+PEAK PICKLEBALL
+SPONSORSHIP COMMITMENT (SHORT FORM)
+
+This short form is between ST4C Holdings LLC, doing business as Peak Pickleball ("Peak"), and {sponsor.legal_name} ("Sponsor"). It is signed in person on {date}.
+
+1. The sponsorship
+Package: {packages}
+Add-ons: {addons}
+Term: {term}, from {start_date} to {end_date}
+Monthly sponsorship fee: {fee}
+Total financial commitment: {total}
+Category exclusivity: {exclusivity}
+
+2. Today's deposit
+{deposit_today}
+
+3. The full agreement
+Peak went over its full Sponsorship Agreement with Sponsor today. Peak will email the full agreement to Sponsor to sign online. Sponsor agrees to sign it. Once both parties sign it, the full agreement contains all the terms of this sponsorship and replaces this short form.
+
+4. Signatures
+By signing below, Sponsor commits to the sponsorship above.
+
+For the Sponsor: {sponsor.signer_name}, {sponsor.signer_title}
+For Peak Pickleball: {peak.signer}

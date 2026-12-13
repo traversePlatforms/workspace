@@ -23,7 +23,9 @@
    8 Dec 2026 (Matthew: "Allow jarvis to send me messages to my phone when im away and someone signs a contract or pays a deposit"): acNotice,
    a J.A.R.V.I.S. message in his main thread (pushed to his phone; J.A.R.V.I.S. has no "away" yet, so every time), once per event:
    a deposit paid or recorded, and a sponsor's signature on an agreement online. The alerts above go to Matthew only (Matthew 8 Dec: "It
-   doesnt need to alert the card owner"). */
+   doesnt need to alert the card owner").
+   13 Dec 2026: the new close (desk-closeflow.php, desk-contracts.php item 9) runs through acDeal too: a new-close proposal goes to cfDeal
+   (the welcome once the in-person step is finished, the full agreement 30 minutes after it: acSteps); Classic is everything above, unchanged. */
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 
@@ -101,10 +103,12 @@ function acNotice(string $key, string $text): bool {
 function acDepositIn(string $did, string $how = 'qbo', string $by = ''): void {
     $D = dlAll()[$did] ?? null; if (!$D || !empty($D['off'])) return;
     $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0)); if (!$P) return;
-    $amt = (int) $P[0]['amount']; $tail = acOn($D) && empty($D['signed']) ? ' Welcome letter and agreement are going out by themselves.' : '';
+    $new = function_exists('cfFlow') && cfFlow($D) === 'new';   /* 13 Dec 2026: in the new close the deposit is one of the three bubbles; the welcome waits for all three */
+    $amt = (int) $P[0]['amount']; $tail = !$new && acOn($D) && empty($D['signed']) ? ' Welcome letter and agreement are going out by themselves.' : '';
     $text = $how === 'qbo' ? 'Peak: ' . $D['company'] . ' paid the ' . dlUsd($amt) . ' deposit.' . $tail
         : 'Peak: ' . ($by !== '' ? $by . ' recorded ' : '') . $D['company'] . ($by !== '' ? '’s ' : ' paid the ') . dlUsd($amt) . ' deposit' . ($by !== '' ? ' (' . (DL_HOW[(string) ($P[0]['how'] ?? '')] ?? 'other') . ')' : '') . '.' . $tail;
     acNotice('dep:' . $did, $text);
+    if ($new) { if (empty($D['signed'])) cfMaybeFinish($did, $by !== '' ? $by : 'automatic'); return; }
     if (acOn($D) && empty($D['signed'])) acKick(true);
 }
 /** a sponsor signed an agreement online (final, or waiting on Peak's countersignature) */
@@ -139,7 +143,9 @@ function acSent(string $did, string $k, array $row): void {
 }
 /** one proposal, one step at most: none | wait | welcome | agree | stop | done */
 function acDeal(string $did, bool $qb): string {
-    $D = dlAll()[$did] ?? null; if (!$D || !acOn($D)) return 'none';
+    $D = dlAll()[$did] ?? null; if (!$D) return 'none';
+    if (function_exists('cfFlow') && cfFlow($D) === 'new') return cfDeal($did, $qb);   /* 13 Dec 2026: the new close (desk-closeflow.php): the deposit alone sends nothing */
+    if (!acOn($D)) return 'none';
     if (!empty($D['signed']) || !empty($D['auto']['sent']['agree'])) return 'done';
     $in = fn(array $D) => !empty($D['pay']['paid']) || array_sum(array_column((array) ($D['pays'] ?? []), 'amount')) > 0;
     if (!$in($D)) {
@@ -153,6 +159,11 @@ function acDeal(string $did, bool $qb): string {
     if ($a && $a['state'] === 'wait') return acStop($D, 'the price is below the floor and waits for Matthew’s OK', 'welcome');
     if ($a && $a['state'] === 'no') return acStop($D, 'Matthew declined this price', 'welcome');
     if (!dmConf()['on']) return acStop($D, 'desk emails are off', 'welcome');
+    return acSteps($D, $R, $did, AC_GAP, 'classic', AC_VIA, AC_RULE, 'after the deposit');
+}
+/** the welcome, then (a $gap or more after it, never before it) the agreement to sign of template kind $kind; shared by Classic (after the
+    deposit, a minute) and the new close (after the in-person step, 30 minutes; desk-closeflow.php cfDeal) */
+function acSteps(array $D, array $R, string $did, int $gap, string $kind, string $via, string $rule, string $after): string {
     $f = acFields($D, $R);
     $close = dlClose($D, ctAll()['c']); $w = $close['steps'][1];
     if ($w['state'] !== 'done') {
@@ -167,25 +178,25 @@ function acDeal(string $did, bool $qb): string {
         if (isset($x['error'])) return acStop($D, 'the welcome did not send: ' . $x['error'], 'welcome');
         if (!empty($x['dup'])) return 'wait';
         acSent($did, 'welcome', ['at' => ctNow(), 'to' => $to, 'state' => (string) ($x['state'] ?? '')]);
-        dlLog(['t' => 'auto-welcome', 'did' => $did, 'to' => $to, 'state' => (string) ($x['state'] ?? ''), 'by' => PE_BY, 'via' => AC_VIA, 'rule' => AC_RULE]);
-        try { if (alReach(IN_OWNER)) alertNew('ac-welcome:' . $did, 'inbox', 'Welcome sent: ' . $D['company'] . ' (to ' . $to . '), by itself after the deposit', './#card/sponsor/' . $D['id'], [IN_OWNER]); } catch (Throwable $e) { error_log('peak auto alert: ' . $e->getMessage()); }
+        dlLog(['t' => 'auto-welcome', 'did' => $did, 'to' => $to, 'state' => (string) ($x['state'] ?? ''), 'by' => PE_BY, 'via' => $via, 'rule' => $rule]);
+        try { if (alReach(IN_OWNER)) alertNew('ac-welcome:' . $did, 'inbox', 'Welcome sent: ' . $D['company'] . ' (to ' . $to . '), by itself ' . $after, './#card/sponsor/' . $D['id'], [IN_OWNER]); } catch (Throwable $e) { error_log('peak auto alert: ' . $e->getMessage()); }
         return 'welcome';
     }
     /* the agreement: a minute or more after the welcome, never before it */
-    if (ctNow() - (int) ($w['at'] ?? 0) < AC_GAP) return 'wait';
+    if (ctNow() - (int) ($w['at'] ?? 0) < $gap) return 'wait';
     foreach (ctAll()['c'] as $c) if (($c['did'] ?? '') === $did && in_array(ctState($c), ['sent', 'countersign', 'signed'], true)) return acStop($D, 'a contract for this proposal is already ' . (ctState($c) === 'sent' ? 'out to sign' : 'signed'), 'agree');
     if (!filter_var($f['email'], FILTER_VALIDATE_EMAIL)) return acStop($D, 'the signer’s email is missing or not valid (save it on the proposal: Agreement details)', 'agree');
-    $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A); $v = dlLast($D);
+    $A = ctAll(); $conf = ctConf($A); $tpl = ctTpl($A, null, $kind); $v = dlLast($D);
     $why = ctBlock($tpl, $conf); if ($why !== '') return acStop($D, $why, 'agree');
     $gate = (string) ($D['auto']['by'] ?? '') !== '' && (string) $D['auto']['by'] !== 'default' ? (string) $D['auto']['by'] : (string) $D['by'];
     $g = ctGate($conf, $gate); if ($g !== '') return acStop($D, $g . ' (for ' . $gate . ')', 'agree');
     $txt = ctMerge((string) $tpl['text'], ctVals($D, $v, $f, $conf, ctNow())); $m = ctSendWords($D, $v, $f, 'x', ctNow());
     if (preg_match('/\[[^\]\n]{3,}\]/', $txt . "\n" . $m['subject'] . "\n" . $m['text'], $hm)) return acStop($D, 'the agreement still has ' . $hm[0] . ' in it', 'agree');
     $no = dmMayGet($R, $f['email']); if ($no !== '') return acStop($D, 'the agreement can’t go to ' . $f['email'] . ': ' . $no, 'agree');
-    $x = ctSend(['did' => $did, 'v' => (int) $v['v'], 'fields' => $f], PE_BY, ['gateAs' => $gate, 'auto' => true]);
+    $x = ctSend(['did' => $did, 'v' => (int) $v['v'], 'fields' => $f], PE_BY, ['gateAs' => $gate, 'auto' => true, 'via' => $via, 'rule' => $rule]);
     if (isset($x['error'])) return acStop($D, 'the agreement did not send: ' . $x['error'], 'agree');
     acSent($did, 'agree', ['at' => ctNow(), 'to' => $f['email'], 'cid' => (string) $x['cid'], 'state' => (string) ($x['state'] ?? '')]);
-    dlLog(['t' => 'auto-agreement', 'did' => $did, 'cid' => (string) $x['cid'], 'to' => $f['email'], 'by' => PE_BY, 'via' => AC_VIA, 'rule' => AC_RULE]);
+    dlLog(['t' => 'auto-agreement', 'did' => $did, 'cid' => (string) $x['cid'], 'to' => $f['email'], 'by' => PE_BY, 'via' => $via, 'rule' => $rule]);
     try { if (alReach(IN_OWNER)) alertNew('ac-agree:' . $did, 'inbox', 'Agreement sent to sign: ' . $D['company'] . ' (to ' . $f['email'] . '), by itself after the welcome', './#card/sponsor/' . $D['id'], [IN_OWNER]); } catch (Throwable $e) { error_log('peak auto alert: ' . $e->getMessage()); }
     return 'agree';
 }
@@ -197,7 +208,7 @@ function acRun(bool $qb = true, int $sleep = 75): array {
         for ($pass = 0; $pass < 2; $pass++) {
             $sent = 0;
             foreach (dlAll() as $did => $D) {
-                if (!acOn($D) || !empty($D['signed'])) continue;
+                if (!empty($D['signed']) || (!acOn($D) && !(function_exists('cfFlow') && !empty($D['ip']) && empty($D['off']) && cfFlow($D) === 'new'))) continue;   /* 13 Dec: and the new close's proposals with an in-person step */
                 try { $r = acDeal((string) $did, $qb && $pass === 0); } catch (Throwable $e) { $r = 'errors'; error_log('peak auto close: ' . $e->getMessage() . ' @' . $e->getLine()); dlLog(['t' => 'auto-error', 'did' => $did, 'err' => mb_substr($e->getMessage(), 0, 200)]); }
                 if (isset($o[$r])) $o[$r]++; if ($r === 'welcome') $sent++;
             }

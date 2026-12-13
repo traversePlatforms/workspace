@@ -406,6 +406,10 @@ if (PHP_SAPI === 'cli') {
     if ($cmd === 'dsunlock') { $m = dsUnlock(); $v = dsTeamView(); echo $m !== null ? "opened for Cammie; Matthew told\n" : 'no change: switch ' . ($v['on'] ? 'on' : 'off') . ', ' . ($v['arm'] ? 'armed' : 'not armed') . ', interview ' . ($v['interview'] ? 'finished' : 'not finished') . "\n"; exit(0); }
     /* the welcome and agreement by themselves after the deposit (2026-12-08, desk-auto.php): the 5-minute run starts this in the background
        (acKick); --no-qb skips asking QuickBooks; DESK_AC_SLEEP (the tests: 0) is the wait before the second pass (75 s) */
+    /* the new close (13 Dec 2026, desk-closeflow.php): Scott's full agreement or the short form into contracts.json, a new version (the old
+       ones stay): php desk.php cfload full|sf <file> --go "<Matthew's words>" */
+    if ($cmd === 'cfload') { $gi = array_search('--go', $argv, true); $r = cfLoad((string) ($argv[2] ?? ''), (string) ($argv[3] ?? ''), $gi !== false ? (string) ($argv[$gi + 1] ?? '') : '');
+        echo json_encode($r), "\n"; exit(isset($r['error']) ? 1 : 0); }
     if ($cmd === 'autoclose') { $sl = getenv('DESK_AC_SLEEP'); $r = acRun(!in_array('--no-qb', $argv, true), $sl !== false && $sl !== '' ? (int) $sl : 75);
         if (!in_array('--quiet', $argv, true) || $r['welcome'] || $r['agree'] || $r['stop'] || $r['errors']) echo (in_array('--quiet', $argv, true) ? date('Y-m-d H:i') . ' ' : ''), json_encode($r), "\n"; exit(0); }
     /* who makes proposals (2026-12-08): php desk.php propmake "Name" on|off (More has the same switch) */
@@ -769,6 +773,8 @@ function handleIn(string $action, bool $isPost, array $body, string $ME, string 
     if (in_array($action, array_merge(DL_SELLER, DL_ADMIN, ['dealsig', 'dealcopyhtml', 'qboitems', 'mybook', 'mytick', 'achswitch', 'dealopstart']), true)) { prGate($action, $body, $ME, $ROLE); return dlAction($action, $isPost, $body, $ME, $ROLE); }
     /* contracts (2026-11-30, desk-contracts.php): Send to sign, void, the signed copy and the welcome package (sellers and admins); the agreement
        template and the after-signing settings (admins) */
+    /* 13 Dec 2026, the new close (desk-closeflow.php): the in-person step's three bubbles, the go-over view, the short form, Use the classic close */
+    if (in_array($action, CF_ACTIONS, true)) { prGate($action, $body, $ME, $ROLE); return cfAction($action, $isPost, $body, $ME, $ROLE); }
     if (in_array($action, array_merge(CT_SELLER, CT_ADMIN, ['ctfile', 'ctpdfprev']), true)) { prGate($action, $body, $ME, $ROLE); return ctAction($action, $isPost, $body, $ME, $ROLE); }
     /* Hiring (2026-12-01, Cai; desk-hiring.php): candidates and interviews, only the people hrPeople() names; J.A.R.V.I.S. as one of them, never Remove */
     if (in_array($action, HR_ACTIONS, true)) return hrAction($action, $isPost, $body, $ME, $ROLE);

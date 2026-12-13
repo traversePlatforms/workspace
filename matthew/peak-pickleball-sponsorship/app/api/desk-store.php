@@ -944,7 +944,7 @@ function acKick(bool $force = false): bool {
         $h = (int) date('G'); if ($h < 7 || $h >= 19) return false;
         $last = json_decode((string) @file_get_contents(DATA_DIR . '/autoclose-run.json'), true); if (is_array($last) && (int) ($last['at'] ?? 0) > time() - 840) return false;
         $all = json_decode((string) @file_get_contents(DATA_DIR . '/deals/deals.json'), true); $any = false;
-        foreach ((array) ($all['deals'] ?? []) as $D) if (!empty($D['auto']['on']) && empty($D['signed']) && empty($D['off']) && empty($D['auto']['sent']['agree'])) { $any = true; break; }
+        foreach ((array) ($all['deals'] ?? []) as $D) if ((!empty($D['auto']['on']) || !empty($D['ip'])) && empty($D['signed']) && empty($D['off']) && empty($D['auto']['sent']['agree'])) { $any = true; break; }   /* 13 Dec: and the new close's in-person step (desk-closeflow.php) */
         if (!$any) return false;
     }
     $lk = @fopen(DATA_DIR . '/autoclose-run.lock', 'c'); if (!$lk) return false;

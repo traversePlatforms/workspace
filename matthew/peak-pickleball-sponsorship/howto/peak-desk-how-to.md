@@ -200,10 +200,19 @@ Proposals are for the people who make them.
 
    ![Who is it for?: 1 search, or pick from your recent companies, 2 + New company.](shots/08-who.png)
 
-3. **Step 1, What are they buying?** Tap the packages. Use **2×?** for more than one and **Change price** to change a price. A price below the floor shows the floor, for example "Below $10,800 needs Matthew's OK".
-4. **Step 2, Extras.** Tap any add-ons.
-5. **Step 3, How do they pay?** Pick 12 months (or 6, 24 or Other), then Up front, Monthly or Quarterly. The total and "today" amount show at the bottom. The deposit is half of the first payment by default.
-6. To finish, tap one of:
+3. **Pick a tier.** The four tiers from Peak's flyer sit side by side, each with its perks: $650, $850, $1,650 and $2,000 a month. Picking one fills in how much (its price a month), how long (24 months, a 2-year term) and Category exclusivity (Yes on the $1,650 and $2,000 tiers). You can change any of them. All prices are per month, and the sponsor pays for signage on every tier.
+4. Fill in **Type of sponsor**, **How much ($ a month)** and **How long** (6, 12 or 24 months, or Other for 1 to 60). Set **Category exclusivity** to Yes or No; for Yes, type their business category.
+5. **Additional perks** is for anything on top of the tier. **Additional notes** go on the agreement (section 1.2, Additional Responsibilities or Special Terms).
+6. The total shows at the bottom, with the deposit (half the first month by default). To finish, tap **Show the sponsor** or **Save for later**.
+
+This is the new close, the way proposals are made since 13 December. When Matthew switches the desk to the Classic close, or for a proposal made the old way, the builder below is used instead.
+
+**Classic: the packages and add-ons builder**
+
+1. **Step 1, What are they buying?** Tap the packages. Use **2×?** for more than one and **Change price** to change a price. A price below the floor shows the floor, for example "Below $10,800 needs Matthew's OK".
+2. **Step 2, Extras.** Tap any add-ons.
+3. **Step 3, How do they pay?** Pick 12 months (or 6, 24 or Other), then Up front, Monthly or Quarterly. The total and "today" amount show at the bottom. The deposit is half of the first payment by default.
+4. To finish, tap one of:
    - **Show the sponsor**, which saves it and opens a clean screen for them. If the price needs Matthew's OK, the button is **Send to Matthew** instead.
    - **Save and take the deposit**, which saves it and goes straight to the deposit.
    - **Save for later**.
@@ -212,9 +221,21 @@ On a phone or tablet the three steps come one at a time. On a wide computer scre
 
 ![Make a proposal on a computer: 1 the packages, 2 2× and Change price, 3 Extras, 4 how long and how they pay, 5 Save for later or Show the sponsor.](shots/08-make-proposal.png)
 
-**Close this sponsor**
+**Close this sponsor: the new close**
 
-Open a proposal on the card or the Proposals page. Its **Close this sponsor** list runs four steps in order. Each says Done, Next or Later.
+Open a proposal on the card or the Proposals page. Under it, **In person** has three bubbles side by side. Do them in any order while the sponsor is with you:
+
+- **Take deposit.** **Take deposit** (an invoice and pay code) or **Record the deposit**, the same as before.
+- **Go over full contract.** **Go over it** opens Scott's full agreement, filled in from the proposal, one section at a time. After Sections 1, 2 and 3 the sponsor taps the box "We went over Section ...". The desk keeps the time, who was signed in and the device. All three ticked means this bubble is done.
+- **Sign simplified version.** **Sign it** opens the short form. The sponsor checks their details, signs with a finger and ticks I agree. Its PDF stays on the proposal (**Short form PDF**).
+
+Each bubble has **Skip** (the desk keeps who skipped it and when) and **Undo skip** until all three are through. Once all three are done or skipped, the welcome email goes out by itself. Scott's full agreement follows by email 30 minutes later (the desk checks every 15 minutes, 7 am to 7 pm, so allow up to 45 minutes). They sign online, Peak countersigns, and the signed copy goes out with the autopay link, as before. Taking the deposit alone sends nothing.
+
+Tick **Use the classic close** on a proposal to close that one the old way.
+
+**Close this sponsor: Classic**
+
+A proposal on the Classic close (and every proposal that had a payment, an agreement or a welcome before 13 December) runs four steps in order. Each says Done, Next or Later.
 
 1. **Take the deposit.** **Invoice the deposit** (they can pay online), or **Record the deposit** if they paid another way.
 2. **Send the welcome email.** **Preview and send**. If it already went out another way, tap **Already sent it**.
@@ -234,6 +255,9 @@ The label on each says what it's waiting on:
 | Label | What happens next |
 |---|---|
 | Needs Matthew's OK | The price is under the floor. Matthew gets a notice |
+| In person: 1 of 3 | The new close: the three bubbles, so far |
+| Welcome going out | The new close: in person is through; the welcome goes by itself |
+| Agreement going out | The new close: the full agreement goes 30 minutes after the welcome |
 | Price declined | Change the proposal first |
 | Deposit link to send | Step 1: invoice or record the deposit |
 | Waiting on deposit | The deposit invoice is out and not paid yet |

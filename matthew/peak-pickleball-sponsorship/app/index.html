@@ -522,6 +522,23 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .cstep[data-state="next"] .csn{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.cstep[data-state="done"] .csn{background:#1e7a3c;border-color:#1e7a3c;color:#fff}.tag.cnext{background:var(--btnBg);color:var(--btnInk)}
 .closebox{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.closehd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.closehd b{font-size:15px}.closehd small{color:var(--soft)}
 .autobox .autosw{display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:14.5px;cursor:pointer}.autobox .autosw input{width:20px;height:20px;flex:none;margin-top:1px}.autobox>small{display:block;color:var(--soft);font-size:13px;margin-top:4px}
+/* 13 Dec 2026, the new close (desk-closeflow.php): the simplified proposal (Peak's tiers), the in-person step's three bubbles, the go-over view, the short form */
+.sheet.dsimp{max-width:1240px}.dsimp .form{display:grid;gap:14px}.dsimp h3{margin:4px 0 0;font:800 19px/1.2 var(--disp)}
+.dtiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media (max-width:1000px){.dtiers{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.dtiers{grid-template-columns:minmax(0,1fr)}}
+.dtier{position:relative;text-align:left;padding:12px 14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;display:grid;gap:6px;align-content:start;cursor:pointer;width:100%}
+.dtier b{font:800 20px/1.2 var(--disp)}.dtier small{color:var(--soft);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em}.dtier ul{margin:0;padding-left:18px;font-size:13.5px;display:grid;gap:3px}
+.dtier[aria-pressed="true"]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,var(--bg))}.dtier[aria-pressed="true"]::after{content:'\2713';position:absolute;top:10px;right:12px;width:22px;height:22px;border-radius:50%;background:var(--btnBg);color:var(--btnInk);display:grid;place-items:center;font-size:13px}
+.dtierfoot{color:var(--soft);font-size:12.5px;margin:0}.dsimp2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media (max-width:900px){.dsimp2{grid-template-columns:minmax(0,1fr)}}
+.ipbox .ipgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}@media (max-width:760px){.ipbox .ipgrid{grid-template-columns:minmax(0,1fr)}}
+.ipb{border:2px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:6px;align-content:start;background:var(--bg)}.ipb[data-state="done"]{border-color:var(--good,#2e7d32)}.ipb[data-state="skip"]{border-style:dashed}
+.ipb .iph{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ipb .iph b{font-size:15.5px}.ipb small{color:var(--soft);font-size:13px}.ipb .seg{display:flex;flex-wrap:wrap;gap:6px}.ipb .seg button,.ipb .seg a{min-height:44px}
+.ipbox .ipnote{display:block;color:var(--soft);font-size:13px;margin-top:6px}.ipbox .ipcl{display:flex;gap:8px;align-items:center;font-size:13.5px;min-height:40px;cursor:pointer}.ipbox .ipcl input{width:20px;height:20px}
+.cfdoc{font:15px/1.55 Georgia,"Times New Roman",serif;color:#111;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}.cfdoc h3{font:800 15px/1.3 system-ui,sans-serif;color:#1F3D67;margin:16px 0 6px;padding-bottom:3px;border-bottom:1px solid #BAC1C7}
+.cfdoc h3.cftitle{text-align:center;border:0;font-size:17px}.cfdoc h4{margin:10px 0 6px;font-size:15px}.cfdoc p{margin:0 0 9px}.cfdoc p.li{margin-left:16px}
+.cftick{display:flex;gap:12px;align-items:center;margin:4px 0 18px;padding:14px 16px;border:2px solid #23C5E2;border-radius:14px;cursor:pointer;font-weight:750;font-size:16px;min-height:60px;background:#EEF9FC;color:#111}
+.cftick input{width:28px;height:28px;flex:none;margin:0}.cftick small{display:block;font-weight:600;color:#4A5560;font-size:12.5px}.cftick[data-on="1"]{border-color:#2e7d32;background:#EEF7EF}
+.dealsec .dline{grid-template-columns:minmax(0,1fr)}
+.sftext{white-space:pre-wrap;font:15px/1.55 Georgia,"Times New Roman",serif;background:#fff;color:#111;border:1px solid var(--line);border-radius:12px;padding:16px 18px;max-height:55vh;overflow:auto}
 .rotag{margin:6px 0;padding:6px 10px;border-radius:8px;background:color-mix(in srgb,var(--soft) 14%,transparent);font-size:13px;font-weight:600}.ctfsh .form label{display:grid;gap:3px;font-size:13px;color:var(--soft);margin-bottom:8px}
 .cstep.csremind{border-color:#d08a00;box-shadow:inset 3px 0 0 #d08a00}.ddepw{max-width:200px}.ddepw[hidden]{display:none}.drestsh ul{margin:6px 0 10px;padding-left:20px}.drestsh li{margin:3px 0}
 .cstep>small{color:var(--soft);font-size:13px;overflow-wrap:anywhere}.csacts{margin-top:2px}.csacts button.dprimary{background:var(--btnBg);border-color:var(--btnBg);color:var(--btnInk)}.cstep .ctline{margin-top:4px}
@@ -5780,6 +5797,93 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var rest = s.slice(1), even = rest.every(function (p) { return Math.abs(p.amount - rest[0].amount) <= 1; });
     return cents(s[0].amount) + ' first payment' + (c.deposit && !c.depOf ? ' (deposit)' : '') + ', then ' + (rest.length === 1 ? cents(rest[0].amount) + ' on ' + fmtYear(rest[0].date) : plural(rest.length, c.plan === 'quarterly' ? 'quarterly payment' : 'monthly payment') + ' of ' + (even ? '' : 'about ') + cents(rest[0].amount) + ' on the 1st, from ' + fmtYear(rest[0].date)) + '. Total ' + cents(t.total) + '.';
   };
+  /* 13 Dec 2026, the simplified proposal (Matthew: "lets get rid of all the proposals that scott had remade for all the packages, Make it
+     simplfied, type of sponsor, how much, for how long, and then also lets display the tiers of the sponsor perks for them to choose from then
+     a note for adding any additional perks, and a note for adding any additional notes"). The tiers are Peak's "New Sponsorship Package -
+     Monthly Sponsorship Options" flyer (desk-closeflow.php CF_TIERS, one place): picking one fills How much (its list price a month), How
+     long (24 months, every tier is a 2-year term) and Category exclusivity (Yes on tiers 3 and 4); each stays editable. The packages and the
+     add-on catalog builder below (dealBuilder) is Classic: it opens when Close flow is Classic, and for a proposal made with it. */
+  var newClose = function () { var C = DC(); return !!(C && C.flow === 'new'); };
+  function simpleBuilder(r, d) {
+    var C = DC(); if (!C) return toast('Proposals are for the sellers and admins.');
+    var TT = (C.tiers || {}), TI = TT.tiers || [], v0 = d ? lastV(d) : null, S0 = v0 && v0.simple ? v0.simple : null, E0 = v0 && v0.excl ? v0.excl : { on: false, cat: '' };
+    var st = S0 ? { type: S0.type, amount: S0.amount, tier: S0.tier || 0, perks: S0.perks || '', notes: S0.notes || '', months: v0.months, start: v0.start, excl: !!E0.on, cat: E0.cat || '', deposit: v0.depOf ? v0.deposit : null, depAmt: v0.depositSet ? v0.depositAmt / 100 : null, to: v0.to || '', note: v0.note || '', special: v0.special || '' }
+      : { type: (r.kind || ''), amount: '', tier: 0, perks: '', notes: '', months: TT.months || 24, start: today(), excl: false, cat: '', deposit: null, depAmt: null, to: '', note: '', special: '' };
+    if (!v0) { var P0 = (r.people || []).filter(function (x) { return x.name && x.name !== 'general inbox' && !x.dnc; }), pk = P0.filter(function (x) { return x.best; })[0] || P0[0]; if (pk) st.to = pk.name + (pk.role ? ', ' + pk.role : ''); }
+    var sh = sheet((d ? 'Change the proposal: ' : 'Make a proposal: ') + r.name); sh.box.classList.add('dsimp'); sh.box.setAttribute('data-deal', d ? d.did : 'new');
+    var f = el('div', 'form'); sh.box.appendChild(f);
+    var btn = function (t, cls, act) { var b = el('button', cls, t); b.type = 'button'; if (act) b.setAttribute('data-act', act); return b; };
+    /* the tiers, side by side */
+    f.appendChild(el('h3', null, 'Pick a tier'));
+    var tg = el('div', 'dtiers'); f.appendChild(tg); var tB = [];
+    TI.forEach(function (t) { var b = btn('', 'dtier', 'tier'); b.setAttribute('data-tier', String(t.n)); b.appendChild(el('small', null, t.label)); b.appendChild(el('b', null, t.name));
+      var ul = el('ul'); t.perks.forEach(function (p) { ul.appendChild(el('li', null, p)); }); b.appendChild(ul); tg.appendChild(b); tB.push(b);
+      b.addEventListener('click', function () { if (st.tier === t.n) { st.tier = 0; } else { st.tier = t.n; st.amount = t.price; st.months = TT.months || 24; st.excl = !!t.excl; aI.value = t.price; tCu.value = st.months; tCu.hidden = [6, 12, 24].indexOf(+st.months) >= 0; xpaint(); } paint(); }); });
+    (TT.foot || []).forEach(function (x) { f.appendChild(el('p', 'dtierfoot', x)); });
+    /* type, how much, how long */
+    var g3 = el('div', 'dsimp2'); f.appendChild(g3);
+    var tyL = el('label', 'lab', 'Type of sponsor'), tyI = el('input'); tyI.placeholder = 'e.g. Med spa, Coffee shop, Gym'; tyI.value = st.type; tyI.setAttribute('data-f', 'type'); tyL.appendChild(tyI); g3.appendChild(tyL);
+    tyI.addEventListener('input', function () { st.type = tyI.value; });
+    var aL = el('label', 'lab', 'How much ($ a month)'), aI = el('input'); aI.inputMode = 'decimal'; aI.placeholder = 'e.g. 850'; aI.value = st.amount === '' || st.amount == null ? '' : st.amount; aI.setAttribute('data-f', 'amount'); aL.appendChild(aI); g3.appendChild(aL);
+    aI.addEventListener('input', function () { st.amount = aI.value; paint(); });
+    var lenF = el('div', 'dfld'), tseg = el('div', 'dchips'), tCu = el('input'); lenF.appendChild(el('div', 'lab', 'How long')); lenF.appendChild(tseg); g3.appendChild(lenF);
+    tCu.type = 'number'; tCu.min = 1; tCu.max = 60; tCu.className = 'dmonths'; tCu.setAttribute('aria-label', 'Months'); tCu.placeholder = 'months'; tCu.setAttribute('data-f', 'months');
+    [[6, '6 months'], [12, '12 months'], [24, '24 months'], [0, 'Other']].forEach(function (o) { var b = btn(o[1]); b.setAttribute('data-term', o[0]); b.addEventListener('click', function () { if (o[0]) { st.months = o[0]; tCu.hidden = true; } else { tCu.hidden = false; tCu.value = st.months; tCu.focus(); } paint(); }); tseg.appendChild(b); });
+    tCu.hidden = [6, 12, 24].indexOf(+st.months) >= 0; tCu.value = st.months; tCu.addEventListener('input', function () { st.months = Math.max(0, Math.min(60, parseInt(tCu.value, 10) || 0)); paint(); }); lenF.appendChild(tCu);
+    /* Category exclusivity */
+    var xF = el('div', 'dfld'), xseg = el('div', 'dchips'), xI = el('input'); xF.appendChild(el('div', 'lab', 'Category exclusivity')); xF.appendChild(xseg); f.appendChild(xF);
+    [[false, 'No'], [true, 'Yes']].forEach(function (o) { var b = btn(o[1]); b.setAttribute('data-excl', o[0] ? 'yes' : 'no'); b.addEventListener('click', function () { st.excl = o[0]; xpaint(); if (o[0]) xI.focus(); }); xseg.appendChild(b); });
+    xI.placeholder = 'Their business category (e.g. Med spa)'; xI.value = st.cat; xI.setAttribute('data-f', 'excat'); xI.setAttribute('aria-label', 'Exclusive business category'); xF.appendChild(xI); xI.addEventListener('input', function () { st.cat = xI.value; });
+    var xpaint = function () { [].forEach.call(xseg.children, function (b) { b.setAttribute('aria-pressed', String((b.getAttribute('data-excl') === 'yes') === !!st.excl)); }); xI.hidden = !st.excl; };
+    /* the two notes */
+    var peL = el('label', 'lab', 'Additional perks'), peI = el('textarea'); peI.rows = 2; peI.placeholder = 'Anything they get on top of the tier'; peI.value = st.perks; peI.setAttribute('data-f', 'perks'); peL.appendChild(peI); f.appendChild(peL); peI.addEventListener('input', function () { st.perks = peI.value; });
+    var noL = el('label', 'lab', 'Additional notes'), noI = el('textarea'); noI.rows = 2; noI.placeholder = 'Goes on the agreement (1.2, Additional Responsibilities or Special Terms)'; noI.value = st.notes; noI.setAttribute('data-f', 'notes'); noL.appendChild(noI); f.appendChild(noL); noI.addEventListener('input', function () { st.notes = noI.value; });
+    /* the sum, the deposit, the start */
+    var sum = el('div', 'dsum'), sumB = el('b'), sumP = el('p'); sum.setAttribute('aria-live', 'polite'); sum.appendChild(sumB); sum.appendChild(sumP); f.appendChild(sum);
+    var depL = el('label', 'dtog'), depC = el('input'), depT = el('span'); depC.type = 'checkbox'; depC.setAttribute('data-act', 'deposit'); depL.appendChild(depC); depL.appendChild(depT); f.appendChild(depL);
+    var depI = el('input'); depI.inputMode = 'decimal'; depI.className = 'ddepamt'; depI.setAttribute('aria-label', 'The deposit ($)'); depI.value = st.depAmt == null ? '' : st.depAmt; var depW = el('label', 'lab ddepw', 'Deposit ($)'); depW.appendChild(depI); f.appendChild(depW);
+    depI.addEventListener('input', function () { st.depAmt = depI.value.trim() === '' ? null : depI.value; paint(); }); depC.addEventListener('change', function () { st.deposit = depC.checked; paint(); });
+    var later0 = st.start && st.start !== today(), stL = btn('Start later?', 'lnk', 'startlater'), stB = el('label', 'lab dstartb', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; stB.appendChild(sti);
+    stL.hidden = later0; stB.hidden = !later0; stL.addEventListener('click', function () { stL.hidden = true; stB.hidden = false; sti.focus(); }); sti.addEventListener('change', function () { st.start = sti.value || today(); paint(); });
+    f.appendChild(stL); f.appendChild(stB);
+    var of = el('details', 'dfold dopts'), ofs = el('summary'); ofs.appendChild(el('span', null, 'More options')); of.appendChild(ofs); var ofb = el('div', 'dfin'); of.appendChild(ofb); f.appendChild(of); of.open = !!(st.note || st.special);
+    var toI = el('input'); toI.placeholder = 'Name, role'; toI.value = st.to; toI.setAttribute('aria-label', 'Prepared for'); toI.addEventListener('input', function () { st.to = toI.value; }); ofb.appendChild(el('label', 'lab', 'Prepared for')); ofb.appendChild(toI);
+    var ntI = el('textarea'); ntI.rows = 2; ntI.placeholder = 'Note for the team (the sponsor never sees it)'; ntI.value = st.note; ntI.addEventListener('input', function () { st.note = ntI.value; }); ofb.appendChild(ntI);
+    if (isAdmin()) { var spI = el('textarea'); spI.rows = 4; spI.className = 'dspecial'; spI.placeholder = 'Special terms for this sponsor (on the agreement)'; spI.value = st.special; spI.addEventListener('input', function () { st.special = spI.value; }); ofb.appendChild(el('label', 'lab', 'Special terms (on the agreement)')); ofb.appendChild(spI); }
+    else if (st.special) ofb.appendChild(el('p', 'soft', 'This proposal has special terms set by an admin. They stay as they are.'));
+    /* the bar */
+    var bar = el('div', 'dbar'), bt = el('div', 'dbt'), btB = el('b'), btS = el('small'); bt.appendChild(btB); bt.appendChild(btS); bar.appendChild(bt);
+    var later = btn('Save for later', 'btn ghost', 'dealsave'), show = btn('Show the sponsor', 'btn', 'dealgo'); bar.appendChild(later); bar.appendChild(show); sh.box.appendChild(bar);
+    var cur = null;
+    var inp = function () { var nm = String(st.type || '').trim() || (st.tier ? (TI.filter(function (t) { return t.n === st.tier; })[0] || {}).name + ' sponsorship' : 'Sponsorship');
+      return { cu: [{ name: nm, amount: st.amount, per: 'month' }], months: st.months, plan: 'monthly', start: st.start, deposit: st.deposit, depAmt: st.depAmt }; };
+    function paint() {
+      tB.forEach(function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-tier') === st.tier)); });
+      [].forEach.call(tseg.children, function (b) { var k = +b.getAttribute('data-term'); b.setAttribute('aria-pressed', String(!tCu.hidden ? k === 0 : k === +st.months)); });
+      var a = num(st.amount), c = a && a > 0 ? dealCalc(inp()) : { error: 'Type how much a month, or pick a tier.' }; cur = c;
+      var why = c.error || (!c.lines.length ? 'Type how much a month, or pick a tier.' : '');
+      sum.classList.toggle('none', !!why);
+      if (!why) { var tdy = c.deposit ? cents(c.depositAmt) + ' deposit' : 'no deposit'; sumB.textContent = cents(c.totals.perMonth) + ' a month × ' + c.months + ' months = ' + cents(c.totals.total); sumP.textContent = 'Monthly payments from ' + fmtYear(c.start) + '. ' + (c.deposit ? 'Deposit: ' + cents(c.depositAmt) + ' (part of the first payment).' : 'No deposit on this one.'); btB.textContent = cents(c.totals.total) + ' total · ' + tdy; btS.textContent = c.months + ' months · ' + cents(c.totals.perMonth) + '/mo'; btS.className = ''; }
+      else { sumB.textContent = why; sumP.textContent = ''; btB.textContent = 'Nothing yet'; btS.textContent = why; btS.className = 'warn'; }
+      if (!c.error) { depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a deposit: ' + (+C.depositPct === 50 ? 'half the first month' : C.depositPct + '% of the first month') + ' (' + cents(c.depositAmt) + ')'; depW.hidden = !c.depositOk || !c.deposit; if (document.activeElement !== depI) depI.placeholder = (c.depositAmt / 100).toFixed(c.depositAmt % 100 ? 2 : 0); }
+      else depL.hidden = depW.hidden = true;
+      later.disabled = show.disabled = !!why;
+    }
+    var doSave = function (andShow) {
+      if (!cur || cur.error) return; later.disabled = show.disabled = true;
+      var body = { id: r.id, did: d ? d.did : '', simple: { type: st.type, amount: st.amount, tier: st.tier, perks: st.perks, notes: st.notes }, excl: { on: !!st.excl, cat: st.excl ? st.cat : '' }, months: st.months, plan: 'monthly', start: st.start, deposit: cur.depositOk ? cur.deposit : false, depAmt: cur.deposit ? st.depAmt : null, to: st.to, note: st.note };
+      if (isAdmin()) body.special = st.special || '';
+      S.dOpen = S.dOpen || {}; if (d) S.dOpen[d.did] = 1; else S.dOpenNew = r.id;
+      save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
+        S.dOpenNew = null; if (j && j.did) S.dOpen[j.did] = 1;
+        if (!(j && j.ok)) { paint(); return; } sh.close();
+        if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price.');
+        var dd = dealBy(j.did || (d && d.did)); if (andShow && dd) dealShow(dd);
+      });
+    };
+    later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); });
+    xpaint(); paint();
+  }
   /* 1. the deal builder (30 Nov; simplified the same evening, Matthew: "lets simplify how building a deal functions for brandon it looks over
      complicated"). Brandon builds it mid-tour on a tablet or phone, in front of the sponsor, in three short steps: What are they buying?
      (Tyler's packages as tiles), Extras (the priced add-ons as tiles; the rest of the catalog and a line of his own folded away) and How do
@@ -5789,6 +5893,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
      sponsor's screen. What is saved is the same as before; d = the deal to change (a new version), or none for a new deal. */
   function dealBuilder(r, d) {
     var C = DC(); if (!C) return toast('Proposals are for the sellers and admins.');
+    if (d ? !!lastV(d).simple : newClose()) return simpleBuilder(r, d);   /* 13 Dec: the simplified form in the new close; this builder is Classic */
     var v0 = d ? lastV(d) : null, P = S.data.sponsor.packages || [];
     var st = v0 ? { pk: v0.lines.filter(function (l) { return l.kind === 'pk'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price }; }), ad: v0.lines.filter(function (l) { return l.kind === 'ad'; }).map(function (l) { return { k: l.k, qty: l.qty, price: l.price, waive: !!l.waive }; }),
       special: v0.special || '', introN: v0.intro ? v0.intro.n : '', introAmt: v0.intro ? v0.intro.amount / 100 : '',
@@ -5980,6 +6085,10 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       return A && A.on ? ['Active · autopay on', 'good'] : ['Signed', 'good'];
     }
     if (sg.state === 'done') return sg.ct === 'countersign' ? ['Waiting on Peak to countersign', 'careful'] : ['Waiting on their signature', 'careful'];
+    if (d.close && d.close.flow === 'new') {   /* 13 Dec: the new close */
+      if (!d.close.ipDone) { var I = d.ip || {}, n = ['dep', 'over', 'sf'].filter(function (k) { return I[k] && (I[k].state === 'done' || I[k].state === 'skip'); }).length; return ['In person: ' + n + ' of 3', n ? 'careful' : '']; }
+      return wel.state !== 'done' ? ['Welcome going out', ''] : ['Agreement going out', ''];
+    }
     if (dep.state !== 'done') return dep.inv ? ['Waiting on deposit', 'careful'] : ['Deposit link to send', ''];
     if (wel.state !== 'done') return ['Welcome letter to send', ''];
     return ['Agreement to send', ''];
@@ -6106,7 +6215,11 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function dealBlock(r, d) {
     var v = d.signed ? verOf(d, d.signed.v) : lastV(d), b = el('div', 'dealblk'); b.setAttribute('data-did', d.did); b.setAttribute('data-status', d.status);
     var h = el('div', 'dbhd'); h.appendChild(el('b', null, dealAmt(v) + ' · ' + v.months + ' months · ' + PLANS[v.plan])); var t = DSTAT[d.status] || ['', '']; h.appendChild(el('span', 'tag ' + t[1], t[0])); b.appendChild(h);
-    b.appendChild(el('small', null, v.lines.map(function (l) { return (l.qty > 1 ? l.qty + ' × ' : '') + l.name; }).join(', ')));
+    var SV = v.simple, TN = SV && SV.tier ? ((((DC() || {}).tiers || {}).tiers || []).filter(function (t) { return t.n === SV.tier; })[0] || {}).name : '';
+    b.appendChild(el('small', null, SV ? [SV.type || 'Sponsorship', TN ? TN + ' tier' : ''].filter(Boolean).join(' · ') : v.lines.map(function (l) { return (l.qty > 1 ? l.qty + ' × ' : '') + l.name; }).join(', ')));   /* 13 Dec: the simplified form */
+    if (v.excl && v.excl.on) b.appendChild(el('small', 'dexcl', 'Category exclusivity: Yes' + (v.excl.cat ? ', ' + v.excl.cat : '')));
+    if (SV && SV.perks) b.appendChild(el('small', 'dperks', 'Additional perks: ' + SV.perks));
+    if (SV && SV.notes) b.appendChild(el('small', 'dnotes', 'Additional notes: ' + SV.notes));
     b.appendChild(el('small', null, 'Version ' + v.v + ' by ' + first(v.by) + ', ' + ago(v.at) + (d.versions.length > 1 && !d.signed ? ' · ' + plural(d.versions.length - 1, 'earlier version') : '') + ' · first payment ' + cents(v.totals.first)));
     if (v.note) b.appendChild(el('div', 'note', v.note));
     termsHist(d, b);   /* 9 Dec: Change terms, each version's why and what changed */
@@ -6117,8 +6230,11 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (d.signed) b.appendChild(el('div', 'dsigned', (d.signed.online ? 'Signed online by ' : 'Signed by ') + d.signed.name + ', ' + d.signed.title + ' (' + d.signed.email + '), ' + when(d.signed.at) + '. Peak: ' + d.signed.peakBy + '.'));
     /* the close order (1 Dec, Brandon: "Take payment right when you get the verbal yes, then send welcome packet and receipt, then send
        contract once it's done"): three steps on the proposal, each done, next, or waiting on the one before */
+    var cfNew = !!(d.close && d.close.flow === 'new');   /* 13 Dec: the new close (desk-closeflow.php); Classic below as it was */
+    if (cfNew && d.ip && !d.signed) ipBox(r, d, b);
     closeSteps(r, d, v, b);
-    if (!d.signed) autoBox(d, b);   /* 8 Dec: the welcome and agreement by themselves after the deposit */
+    if (!d.signed && !cfNew) autoBox(d, b);   /* 8 Dec: the welcome and agreement by themselves after the deposit (Classic) */
+    if (!d.signed) flowLine(d, b);
     if (d.ach) achBox(d, b);
     if (d.monthly) monthlyBox(d, b);   /* 11 Dec .6: the Operational Start Date and the monthly series */
     qbHandBox(d, b);
@@ -6226,6 +6342,114 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     eb.addEventListener('click', function () { ctfSheet(d); });
   }
   var Z0 = function (d) { return (d.pays || []).some(function (p) { return p.amount > 0; }) || !!(d.pay && d.pay.paid); };
+  /* 13 Dec 2026, the new close (desk-closeflow.php; Matthew: "3 bubbles that says, take deposit, go over full contract, sign simplified
+     version. and each button also needs a skip option"). In person, in any order: Take deposit (the usual payment flow), Go over full contract
+     (Scott's agreement, a tick after Sections 1, 2 and 3 that the sponsor taps), Sign simplified version (the short form on the tablet). Each
+     is Done or Skipped (who and when; Undo skip until all three are through). All three through: the welcome goes by itself, the full
+     agreement 30 minutes after it. "Use the classic close" puts one proposal back on the close as it was (the switch for everyone is in More,
+     Proposals). */
+  var IPST = { open: ['To do', ''], wait: ['Waiting on payment', 'careful'], done: ['Done', 'good'], skip: ['Skipped', ''] };
+  function ipBox(r, d, into) {
+    var I = d.ip, box = el('div', 'closebox ipbox'); box.setAttribute('data-ip', I.done ? 'done' : I.finished ? 'finished' : 'open'); into.appendChild(box);
+    var nDone = ['dep', 'over', 'sf'].filter(function (k) { return I[k].state === 'done' || I[k].state === 'skip'; }).length;
+    var hb = el('div', 'closehd'); hb.appendChild(el('b', null, 'In person')); hb.appendChild(el('small', null, I.done ? 'Finished ' + when(I.done.at) + ' by ' + first(I.done.by) + '.' : nDone + ' of 3 through · any order')); box.appendChild(hb);
+    var g = el('div', 'ipgrid'); box.appendChild(g); var q = DC().qbo || {}, mine = dealMine(d), open = !I.done && !d.signed && mine;
+    var bub = function (k, title) {
+      var x = I[k], b = el('div', 'ipb'); b.setAttribute('data-ip', k); b.setAttribute('data-state', x.state); g.appendChild(b);
+      var hd = el('div', 'iph'), t = IPST[x.state] || IPST.open; hd.appendChild(el('b', null, title)); hd.appendChild(el('span', 'tag ' + t[1], x.state === 'done' && k === 'over' ? 'Done · 3 of 3' : t[0])); b.appendChild(hd);
+      var row = el('div', 'seg'); var B = function (txt, act, fn, cls) { var y = el('button', cls || null, txt); y.type = 'button'; y.setAttribute('data-act', act); y.addEventListener('click', fn); row.appendChild(y); return y; };
+      if (x.skip && x.state === 'skip') b.appendChild(el('small', null, 'Skipped by ' + first(x.skip.by) + ' ' + when(x.skip.at) + '.'));
+      return { b: b, B: B, row: row, x: x };
+    };
+    var step = function (k, st) { return save('cfstep', { did: d.did, what: k, do: st }, st === 'skip' ? 'Skipped' : 'Back on').then(function (j) { if (j && j.finished) toast('All three through: the welcome goes now, the full agreement 30 minutes after it.'); }); };
+    var skipB = function (o, k) { if (!open) return; if (o.x.state === 'skip') o.B('Undo skip', 'ipunskip', function () { step(k, 'unskip'); }); else if (o.x.state !== 'done') o.B('Skip', 'ipskip', function () { step(k, 'skip'); }); };
+    /* 1. Take deposit */
+    var o1 = bub('dep', 'Take deposit'), x1 = o1.x;
+    o1.b.appendChild(el('small', null, x1.state === 'done' ? (x1.pays || []).map(function (p) { return cents(p.amount) + ' on ' + fmtYear(p.day) + ', ' + (HOW[p.how] || p.how); }).join(' · ') + '.' : x1.state === 'wait' ? 'QuickBooks invoice out: waiting for them to pay.' : 'The deposit, as usual: an invoice and pay code, or record how they paid.'));
+    if (open && x1.state !== 'done' && x1.state !== 'skip') { if (q.on) { o1.B(x1.state === 'wait' ? 'Show the pay code' : 'Take deposit', 'ipdep', function () { dealPay(d, 'dep'); }, 'dprimary'); o1.B('Paid another way', 'dealpaid', function () { dealPaidForm(d, true); }); } else o1.B('Record the deposit', 'dealpaid', function () { dealPaidForm(d, true); }, 'dprimary'); }
+    skipB(o1, 'dep'); o1.b.appendChild(o1.row);
+    /* 2. Go over full contract */
+    var o2 = bub('over', 'Go over full contract'), x2 = o2.x;
+    o2.b.appendChild(el('small', null, x2.state === 'done' ? 'All three sections ticked' + (x2.ticks[3] ? ', the last ' + when(x2.ticks[3].at) : '') + '.' : x2.n ? x2.n + ' of 3 sections ticked.' : 'Scott’s agreement, section by section; they tick each one.'));
+    if (!I.done && !d.signed) o2.B(x2.state === 'done' ? 'See it' : x2.n ? 'Carry on' : 'Go over it', 'ipover', function () { overView(r, d); }, x2.state === 'done' || x2.state === 'skip' ? null : 'dprimary');
+    skipB(o2, 'over'); o2.b.appendChild(o2.row);
+    /* 3. Sign simplified version */
+    var o3 = bub('sf', 'Sign simplified version'), x3 = o3.x, K = CC() || {}, sfD = !K.sf || K.sf.draft;
+    o3.b.appendChild(el('small', null, x3.state === 'done' ? 'Signed by ' + x3.signed.name + ', ' + x3.signed.title + ', ' + when(x3.signed.at) + '.' : sfD && x3.state !== 'skip' ? 'The simplified version is still a draft. Skip it for now.' : 'The short form, signed on this screen.'));
+    if (open && x3.state === 'open' && !sfD) o3.B('Sign it', 'ipsf', function () { sfSheet(r, d); }, 'dprimary');
+    if (x3.signed && x3.signed.pdf) { var a = el('a', null, 'Short form PDF'); a.href = API + '?action=cfsfpdf&did=' + encodeURIComponent(d.did); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-act', 'cfsfpdf'); o3.row.appendChild(a); }
+    skipB(o3, 'sf'); o3.b.appendChild(o3.row);
+    box.appendChild(el('small', 'ipnote', I.done ? 'The welcome and the full agreement go by themselves (the agreement 30 minutes after the welcome; the check runs every 15 minutes, 7 am to 7 pm).' : 'Once all three are done or skipped, the welcome goes by itself, then the full agreement to sign 30 minutes later.'));
+    if (mine && !d.signed && !I.done) { var row = el('div', 'seg csacts'); box.appendChild(row); var F = d.ctf || {}, have = ['legal_name', 'signer_name', 'signer_title', 'email', 'phone', 'billing_email'].filter(function (k) { return F[k]; });
+      var eb = el('button', null, have.length ? 'Agreement details (' + have.length + ' saved)' : 'Agreement details'); eb.type = 'button'; eb.setAttribute('data-act', 'dealctf'); row.appendChild(eb); eb.addEventListener('click', function () { ctfSheet(d); }); }
+    var A = d.auto || {}; if (A.stop) box.appendChild(el('div', 'warnline', 'Stopped, nothing sent (' + (A.stop.step === 'agree' ? 'the agreement' : 'the welcome') + '): ' + A.stop.why + '. Matthew was told.'));
+  }
+  /* the proposal's own "Use the classic close" (and why a proposal is on Classic when it is) */
+  function flowLine(d, into) {
+    var Z = d.close || {}; if (d.signed || Z.flow === 'custom' || !Z.flow || (d.ip && d.ip.done)) return;
+    if (Z.flowWhy === 'old') { into.appendChild(el('small', 'ipnote', 'Classic close: this proposal had a payment, an agreement or a welcome before the new close (13 Dec).')); return; }
+    if (Z.flowWhy === 'setting' && Z.flow === 'classic') return;
+    if (!dealMine(d)) return;
+    var l = el('label', 'ipcl'), c = el('input'); c.type = 'checkbox'; c.checked = Z.flow === 'classic'; c.setAttribute('data-act', 'cfflow'); l.appendChild(c); l.appendChild(el('span', null, 'Use the classic close (deposit, then the welcome and the one-page agreement)')); into.appendChild(l);
+    c.addEventListener('change', function () { c.disabled = true; save('cfflow', { did: d.did, classic: c.checked }, c.checked ? 'This one uses the classic close' : 'Back on the new close').then(function (j) { c.disabled = false; if (!j || !j.ok) c.checked = !c.checked; }); });
+  }
+  /* Go over full contract: Scott's agreement, filled in from this proposal, section by section, with a big tick after Sections 1, 2 and 3 */
+  function overView(r, d) {
+    var o = overlay('cfover'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'overback'); top.appendChild(bk); o.appendChild(top);
+    var p = el('div', 'paper dpaper'); o.appendChild(p); p.appendChild(el('p', 'soft', 'Loading the agreement…'));
+    bk.addEventListener('click', function () { o._close(); load(function () { draw(); }, true); });
+    api('cfprep', { did: d.did }).then(function (j) {
+      p.textContent = ''; if (!j.ok) { p.appendChild(el('div', 'warnline', j.error || 'It did not load.')); return; }
+      if (j.full.block) { p.appendChild(el('div', 'warnline', j.full.block)); return; }
+      p.appendChild(el('div', 'dbrand', 'Peak Pickleball · the full agreement, to go over together')); p.appendChild(el('h1', null, d.company));
+      p.appendChild(el('p', 'soft', 'Read each section together. They tick the box after it. The agreement itself comes by email to sign 30 minutes after the welcome.'));
+      var T = (j.ip.over.ticks || {}), done = !!(d.ip && d.ip.done);
+      j.full.sections.forEach(function (s) {
+        var doc = el('div', 'cfdoc'); doc.setAttribute('data-sec', String(s.n)); doc.innerHTML = s.html; p.appendChild(doc);   /* the server's HTML: every word escaped there (cfBlocksHtml) */
+        if (s.n < 1 || s.n > 3) return;
+        var tk = T[s.n], l = el('label', 'cftick'), c = el('input'); c.type = 'checkbox'; c.checked = !!tk; c.setAttribute('data-tick', String(s.n)); c.disabled = done; l.setAttribute('data-on', tk ? '1' : '0');
+        var tx = el('span', null, 'We went over Section ' + s.n + ': ' + s.title); var sm = el('small', null, tk ? 'Ticked ' + when(tk.at) + ' · ' + tk.by + ' signed in' : ''); tx.appendChild(sm); l.appendChild(c); l.appendChild(tx); p.appendChild(l);
+        c.addEventListener('change', function () { c.disabled = true; api('cfstep', { did: d.did, what: 'over', do: c.checked ? 'tick' : 'untick', n: s.n }).then(function (x) { c.disabled = false;
+          if (!x.ok) { c.checked = !c.checked; return toast(x.error || 'Not saved.'); } var t2 = x.ip.over.ticks[s.n]; l.setAttribute('data-on', t2 ? '1' : '0'); sm.textContent = t2 ? 'Ticked ' + when(t2.at) + ' · ' + t2.by + ' signed in' : '';
+          if (x.ip.over.state === 'done') toast(x.finished ? 'All three through: the welcome goes now.' : 'Gone over: all three sections ticked.'); }).catch(function () { c.disabled = false; c.checked = !c.checked; toast('No connection. Not saved.'); }); });
+      });
+    }).catch(function () { p.textContent = ''; p.appendChild(el('div', 'warnline', 'No connection.')); });
+    o.scrollTop = 0;
+  }
+  /* Sign simplified version: the short form filled in from this proposal, signed on this screen (as Show the sponsor's Sign) */
+  function sfSheet(r, d) {
+    var o = overlay('cfsf'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'sfback'); top.appendChild(bk); o.appendChild(top);
+    var p = el('div', 'paper dpaper'); o.appendChild(p); p.appendChild(el('p', 'soft', 'Loading…')); bk.addEventListener('click', function () { o._close(); });
+    api('cfprep', { did: d.did }).then(function (j) {
+      p.textContent = ''; if (!j.ok) { p.appendChild(el('div', 'warnline', j.error || 'It did not load.')); return; }
+      p.appendChild(el('div', 'dbrand', 'Peak Pickleball · simplified version')); p.appendChild(el('h1', null, d.company));
+      if (j.sf.block) { p.appendChild(el('div', 'warnline', j.sf.block)); return; }
+      var tx = el('div', 'sftext'); tx.textContent = j.sf.text; p.appendChild(tx);
+      var f = el('div', 'form'); p.appendChild(f); var F = j.fields || {};
+      var lI = el('input'), nI = el('input'), tI = el('input'), eI = el('input'); lI.placeholder = 'Business name'; nI.placeholder = 'Full name'; tI.placeholder = 'Title'; eI.placeholder = 'Email'; eI.type = 'email';
+      [[lI, 'Business name', F.legal_name], [nI, 'Signer’s full name', F.signer_name], [tI, 'Signer’s title', F.signer_title], [eI, 'Signer’s email', F.email]].forEach(function (x) { x[0].setAttribute('aria-label', x[1]); x[0].value = x[2] || ''; f.appendChild(x[0]); });
+      f.appendChild(el('label', 'lab', 'Sign with a finger or the mouse'));
+      var pad = el('div', 'dpad'), cv = document.createElement('canvas'); cv.className = 'dcanvas'; cv.setAttribute('aria-label', 'Signature box'); pad.appendChild(cv); var clr = el('button', 'btn ghost small', 'Clear'); clr.type = 'button'; pad.appendChild(clr); f.appendChild(pad);
+      var ag = el('label', 'dcheck dagree'), agc = el('input'); agc.type = 'checkbox'; ag.appendChild(agc); ag.appendChild(el('span', null, 'I agree to the simplified version above for ' + d.company + '.')); f.appendChild(ag);
+      var go = el('button', 'btn dsignbtn', 'Sign'); go.type = 'button'; go.setAttribute('data-act', 'cfsign'); f.appendChild(go); var msg = el('div', 'warnline'); msg.hidden = true; f.appendChild(msg);
+      var g = cv.getContext('2d'), strokes = 0, drawing = false, last = null, ratio = Math.min(2, window.devicePixelRatio || 1);
+      var paint = function () { go.disabled = !strokes || !agc.checked || !lI.value.trim() || !nI.value.trim() || !tI.value.trim() || !/\S+@\S+\.\S+/.test(eI.value); };
+      var size = function () { var w = Math.min(pad.clientWidth || 600, 900); cv.width = w * ratio; cv.height = 180 * ratio; cv.style.width = w + 'px'; cv.style.height = '180px'; g.setTransform(ratio, 0, 0, ratio, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, w, 180); g.lineWidth = 2.6; g.lineCap = g.lineJoin = 'round'; g.strokeStyle = '#111'; strokes = 0; paint(); };
+      var pos = function (e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+      cv.addEventListener('pointerdown', function (e) { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pos(e); g.beginPath(); g.arc(last[0], last[1], 1.2, 0, 7); g.fillStyle = '#111'; g.fill(); });
+      cv.addEventListener('pointermove', function (e) { if (!drawing) return; e.preventDefault(); var p2 = pos(e); g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p2[0], p2[1]); g.stroke(); last = p2; });
+      var up = function () { if (drawing) { drawing = false; strokes++; paint(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); clr.addEventListener('click', size);
+      [lI, nI, tI, eI].forEach(function (i) { i.addEventListener('input', paint); }); agc.addEventListener('change', paint);
+      go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Signing…';
+        api('cfsign', { did: d.did, sv: j.sf.v, legal: lI.value, name: nI.value, title: tI.value, email: eI.value, agree: agc.checked ? 1 : 0, sig: cv.toDataURL('image/png') }).then(function (x) { go.textContent = 'Sign';
+          if (!x.ok) { msg.hidden = false; msg.textContent = x.error || 'Not signed. Try again.'; paint(); return; }
+          p.textContent = ''; p.setAttribute('data-signed', '1'); p.appendChild(el('div', 'dbig', 'Signed. Thank you!')); p.appendChild(el('p', null, d.company + ': the simplified version, signed by ' + nI.value + ', ' + when(Date.now() / 1000) + '.' + (x.finished ? ' The welcome goes now, the full agreement 30 minutes after it.' : '')));
+          var bb = el('button', 'btn', 'Back to the desk'); bb.type = 'button'; bb.setAttribute('data-act', 'sfdone'); bb.addEventListener('click', function () { o._close(); }); p.appendChild(bb); load(function () { draw(); }, true);
+        }).catch(function () { go.textContent = 'Sign'; msg.hidden = false; msg.textContent = 'No connection. Not signed.'; paint(); }); });
+      setTimeout(size, 30);
+    }).catch(function () { p.textContent = ''; p.appendChild(el('div', 'warnline', 'No connection.')); });
+    o.scrollTop = 0;
+  }
   function ctfSheet(d) {
     var sh = sheet('Agreement details: ' + d.company), B = sh.box; B.classList.add('ctfsh'); var F = d.ctf || {}, I = {};
     B.appendChild(el('p', 'soft', 'Saved on this proposal for the agreement (by hand or by itself). Empty ones come from the card. The sponsor can still correct them when they sign.'));
@@ -6333,15 +6557,16 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       : held ? (ap.state === 'wait' ? 'Waiting for Matthew’s OK on the price first.' : 'Matthew declined this price. Change the proposal first.')
       : s1.inv ? 'QuickBooks invoice ' + s1.inv.doc + ' for ' + cents(s1.inv.amount) + ': waiting for payment.'
       : (isDep ? 'Take a ' + cents(s1.amount) + ' deposit (of the ' + cents(s1.first) + ' ' + unit + ') when they say yes.' : 'Take the ' + unit + ' (' + cents(s1.first) + ') when they say yes.') + (q.on ? '' : ' QuickBooks isn’t connected yet, so record how they paid.');
-    var e1 = step(1, isDep ? 'Take the deposit' : 'Take the first payment', s1, l1);
-    if (s1.state === 'next') {
+    var cfN = d.close.flow === 'new'; if (cfN) l1 = s1.state === 'done' ? (d.close.ipDone ? 'In person finished ' + when(d.close.ipDone.at) + ' by ' + first(d.close.ipDone.by) + '.' : l1) : 'The three bubbles above: deposit, the full contract, the simplified version (each can be skipped).';   /* 13 Dec: the new close */
+    var e1 = step(1, cfN ? 'In person' : isDep ? 'Take the deposit' : 'Take the first payment', s1, l1);
+    if (s1.state === 'next' && !cfN) {
       var A1 = acts(e1);
       if (q.on) { A1(s1.inv ? 'Show the pay code' : isDep ? 'Invoice the deposit' : 'Take payment', 'dealpay', function () { dealPay(d, isDep ? 'dep' : ''); }, 'dprimary'); A1('Paid another way', 'dealpaid', function () { dealPaidForm(d, isDep); }); }
       else A1(isDep ? 'Record the deposit' : 'Record the payment', 'dealpaid', function () { dealPaidForm(d, isDep); }, 'dprimary');
     }
     /* 2. the welcome email (and a receipt, if they want one) */
     var s2 = Z[1], wp = dealPostOf(d, 'welcome'), rp = dealPostOf(d, 'receipt');
-    var e2 = step(2, 'Send the welcome email', s2, s2.state === 'done' ? (s2.outside ? 'Sent outside the desk (marked ' + when(s2.at) + ' by ' + first(s2.by) + ').' : 'Sent ' + when(s2.at) + (s2.by === 'Peak email' ? ' (automatic).' : ' by ' + first(s2.by) + '.')) : s2.state === 'wait' ? 'After the deposit.' : 'Peak’s welcome: it thanks them, says what comes next, and asks for their logo, photos and handles. Preview it, then one tap sends it.');
+    var e2 = step(2, 'Send the welcome email', s2, s2.state === 'done' ? (s2.outside ? 'Sent outside the desk (marked ' + when(s2.at) + ' by ' + first(s2.by) + ').' : 'Sent ' + when(s2.at) + (s2.by === 'Peak email' ? ' (automatic).' : ' by ' + first(s2.by) + '.')) : s2.state === 'wait' ? (cfN ? 'By itself once the in-person step is through.' : 'After the deposit.') : cfN ? 'Goes by itself on the next check (every 15 minutes, 7 am to 7 pm), or preview and send it now.' : 'Peak’s welcome: it thanks them, says what comes next, and asks for their logo, photos and handles. Preview it, then one tap sends it.');
     if (s2.state !== 'wait') {
       var A2 = acts(e2);
       A2(s2.state === 'done' ? 'See it' : 'Preview and send', 'dpost-welcome', function () { dealPostSheet(d, 'welcome'); }, s2.state === 'done' ? null : 'dprimary');
@@ -6353,9 +6578,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       });
     }
     /* 3. Send to sign */
-    var s3 = Z[2], c0 = ctOfDeal(d.did)[0], block = K && K.block;
+    var s3 = Z[2], c0 = ctOfDeal(d.did)[0], block = K && (cfN ? K.blockFull : K.block);   /* 13 Dec: the new close sends Scott's full agreement */
     var l3 = s3.state === 'done' ? (s3.tablet ? 'Signed on the desk ' + when(s3.signedAt) + '.' : 'Sent to ' + s3.to + ' ' + when(s3.at) + (s3.signedAt ? '; signed ' + when(s3.signedAt) + '.' : s3.ct === 'countersign' ? '; signed, Peak countersigns next.' : '; waiting for them to sign.'))
-      : s3.state === 'wait' ? 'After the welcome email.' : block ? block : 'The agreement, filled in from this proposal, by email to sign online.';
+      : s3.state === 'wait' ? (cfN ? 'By itself 30 minutes after the welcome.' : 'After the welcome email.') : block ? block : cfN ? 'Scott’s full agreement, filled in from this proposal: it goes by itself 30 minutes after the welcome, or send it now.' : 'The agreement, filled in from this proposal, by email to sign online.';
     var e3 = step(3, 'Send the agreement to sign', s3, l3);
     if (K && c0) ctLines(d, e3);
     var A3 = null; if (!d.signed && s3.state !== 'wait' && K && !held) { A3 = acts(e3); var sb = A3(ctOpenOf(d) ? 'Send to sign again' : 'Send to sign', 'ctsend', function () { ctSendSheet(r, d); }, s3.state === 'next' ? 'dprimary' : null); if (block) { sb.disabled = true; sb.title = block; } }
@@ -6538,6 +6763,12 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var t = el('table'), hr = el('tr'); [['What'], ['Price', 1], ['Over the term', 1]].forEach(function (x) { hr.appendChild(el('th', x[1] ? 'n' : null, x[0])); }); t.appendChild(hr);
     v.lines.forEach(function (l) { var tr = el('tr'); tr.appendChild(el('td', null, (l.qty > 1 ? l.qty + ' × ' : '') + l.name)); tr.appendChild(el('td', 'n', perText(l))); tr.appendChild(el('td', 'n', cents(l.value))); t.appendChild(tr); });
     var tt = el('tr', 'tot'); tt.appendChild(el('td', null, 'Total')); tt.appendChild(el('td')); tt.appendChild(el('td', 'n', cents(v.totals.total))); t.appendChild(tt); var tw = el('div', 'tw'); tw.appendChild(t); p.appendChild(tw);
+    if (v.simple) {   /* 13 Dec: the simplified form: the tier's perks (Peak's flyer), the additional perks, exclusivity */
+      var TS = ((((DC() || {}).tiers || {}).tiers || []).filter(function (x) { return x.n === v.simple.tier; })[0]);
+      if (TS || v.simple.perks || (v.excl && v.excl.on)) { p.appendChild(el('h2', null, TS ? 'Included: the ' + TS.name + ' tier' : 'Included')); var ul = el('ul', 'dperklist'); (TS ? TS.perks : []).forEach(function (x) { ul.appendChild(el('li', null, x)); });
+        if (v.simple.perks) ul.appendChild(el('li', null, 'Additional perks: ' + v.simple.perks)); if (v.excl && v.excl.on) ul.appendChild(el('li', null, 'Category exclusivity' + (v.excl.cat ? ': ' + v.excl.cat : ''))); p.appendChild(ul);
+        if (TS) p.appendChild(el('p', 'soft', 'Sponsor is responsible for signage costs on all packages.')); }
+    }
     var k = el('div', 'dkpis'); [['A year', cents(v.totals.perYear)], ['A month', cents(v.totals.perMonth)], ['First payment', cents(v.totals.first)]].concat(v.totals.once ? [['One-time', cents(v.totals.once)]] : []).forEach(function (x) { var c = el('div'); c.appendChild(el('span', null, x[0])); c.appendChild(el('b', null, x[1])); k.appendChild(c); }); p.appendChild(k);
     p.appendChild(el('h2', null, 'Payments')); var ps = el('table'); v.schedule.forEach(function (s, i) { if (i > 3 && i < v.schedule.length - 1) { if (i === 4) { var m = el('tr'); m.appendChild(el('td', null, '… ' + plural(v.schedule.length - 5, 'more payment') + ' on the 1st')); m.appendChild(el('td')); ps.appendChild(m); } return; } var tr = el('tr'); tr.appendChild(el('td', null, s.date ? fmtYear(s.date) : 'First payment' + (v.deposit && !v.depOf ? ' (deposit)' : ''))); tr.appendChild(el('td', 'n', cents(s.amount))); ps.appendChild(tr); }); p.appendChild(ps);
     p.appendChild(el('p', 'soft', schedLine(v) + ' Through QuickBooks: the deposit by bank transfer (ACH) or card, every payment after it by bank transfer (ACH).'));
@@ -6754,7 +6985,16 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   function ctSettings(g) {
     var K = CC(); if (!K || !K.fields) return;
     var lab = function (t, i) { var w = el('label', 'lab', t); w.appendChild(i); return w; };
-    var c5 = el('div', 'card info cttpl'); c5.setAttribute('data-set', 'cttpl'); g.appendChild(c5); c5.appendChild(el('h3', null, 'Sponsorship agreement (the contract)'));
+    /* 13 Dec 2026 (Matthew: "This needs to replace our currently infrastructe but ... I need to have the old infrasture just stored somewhere
+       and not deleted"): Close flow, New or Classic, for every proposal not started yet (a proposal can still pick Classic on its own) */
+    var c0 = el('div', 'card info cfflowset'); c0.setAttribute('data-set', 'cfflow'); g.appendChild(c0); c0.appendChild(el('h3', null, 'Close flow'));
+    var fseg = el('div', 'dchips'); c0.appendChild(fseg);
+    [['new', 'New'], ['classic', 'Classic']].forEach(function (x) { var b = el('button', null, x[1]); b.type = 'button'; b.setAttribute('data-flow', x[0]); b.setAttribute('aria-pressed', String(K.flow === x[0])); fseg.appendChild(b);
+      b.addEventListener('click', function () { if (K.flow === x[0]) return; if (!confirm(x[0] === 'new' ? 'Use the new close for proposals not started yet? (In person: deposit, the full contract, the simplified version; then the welcome and Scott’s agreement by themselves.)' : 'Go back to the classic close for proposals not started yet? (Deposit, then the welcome and the one-page agreement.)')) return; save('ctset', { flow: x[0] }, x[0] === 'new' ? 'New close on' : 'Classic close on'); }); });
+    c0.appendChild(el('p', 'soft', (K.flow === 'new' ? 'New: make a proposal from a tier, then in person take the deposit, go over the full contract and sign the simplified version (any order, each can be skipped); the welcome goes by itself, Scott’s full agreement 30 minutes later.' : 'Classic: the packages and add-ons, the deposit, then the welcome and the one-page agreement with the Sponsorship Terms, as before 13 Dec.') + (K.flowBy ? ' Set by ' + K.flowBy + ', ' + ago(K.flowAt) + '.' : '') + ' Proposals already started keep the close they started with.'));
+    c0.appendChild(el('small', null, K.full ? 'Full agreement (Scott’s): version ' + K.full.v + (K.full.name ? ', from ' + K.full.name : '') + ', ' + ago(K.full.at) + '.' : 'Full agreement (Scott’s): not in the desk yet.'));
+    c0.appendChild(el('small', null, K.sf && K.sf.v ? 'Simplified version: version ' + K.sf.v + (K.sf.draft ? ', still a draft (it cannot be signed yet)' : '') + '.' : 'Simplified version: not in the desk yet.'));
+    var c5 = el('div', 'card info cttpl'); c5.setAttribute('data-set', 'cttpl'); g.appendChild(c5); c5.appendChild(el('h3', null, 'Classic: the one-page sponsorship agreement (the contract)'));   /* 13 Dec: Classic; Scott's full agreement goes in from the server (php desk.php cfload) */
     c5.appendChild(el('p', K.placeholder ? 'warnline' : 'soft', K.placeholder ? 'Still the placeholder: no contract can be sent. Brandon sees “' + K.wait + '” Upload or paste Tyler’s contract here, put the fields where the details go, and save.'
       : 'Version ' + K.tv + ' is what Send to sign fills in. A contract keeps the version it was sent with.' + (K.versions[0] ? ' Saved by ' + K.versions[0].by + ', ' + ago(K.versions[0].at) + '.' : '')));
     var fi = el('input'); fi.type = 'file'; fi.accept = '.docx,.pdf,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain'; fi.setAttribute('data-act', 'cttplfile');
@@ -6766,7 +7006,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     c5.appendChild(el('small', null, 'Tap a field to put it where the cursor is:'));
     var chips = el('div', 'ctchips'); K.fields.forEach(function (x) { var b = el('button', 'chip', '{' + x + '}'); b.type = 'button'; b.addEventListener('click', function () { var a = ta.selectionStart || 0, e = ta.selectionEnd || a; ta.value = ta.value.slice(0, a) + '{' + x + '}' + ta.value.slice(e); ta.focus(); ta.selectionStart = ta.selectionEnd = a + x.length + 2; }); chips.appendChild(b); }); c5.appendChild(chips);
     var sv = el('button', 'btn small', 'Save as a new version'); sv.type = 'button'; sv.setAttribute('data-act', 'cttplsave'); sv.addEventListener('click', function () { save('cttplsave', { text: ta.value, src: src, name: nm }, 'Agreement saved'); }); c5.appendChild(sv);
-    if (K.versions.length) { var vl = el('div', 'ctvers'); K.versions.slice(0, 6).forEach(function (x) { vl.appendChild(el('small', null, 'Version ' + x.v + ': ' + x.by + ', ' + ago(x.at) + (x.name ? ', from ' + x.name : x.src ? ', ' + x.src : '') + (x.placeholder ? ' (placeholder)' : ''))); }); c5.appendChild(vl); }
+    if (K.versions.length) { var vl = el('div', 'ctvers'); K.versions.slice(0, 6).forEach(function (x) { vl.appendChild(el('small', null, 'Version ' + x.v + ': ' + x.by + ', ' + ago(x.at) + (x.name ? ', from ' + x.name : x.src ? ', ' + x.src : '') + (x.placeholder ? ' (placeholder)' : '') + (x.kind === 'full' ? ' · Scott’s full agreement (new close)' : ''))); }); c5.appendChild(vl); }
     var pl = el('input'); pl.value = K.peakLegal; pl.placeholder = 'e.g. Peak Pickleball LLC (as Tyler’s contract has it)';
     pl.setAttribute('data-set', 'peaklegal'); c5.appendChild(lab('Peak’s legal name {peak.legal_name}', pl)); c5.appendChild(el('small', null, 'Who signs for Peak {peak.signer} is set under Peak’s signature, below.'));
     var dy = el('input'); dy.type = 'number'; dy.min = 1; dy.max = 90; dy.value = K.days; c5.appendChild(lab('A signing link works for (days)', dy));

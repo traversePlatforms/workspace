@@ -106,6 +106,15 @@ function dlCalc(array $in, array $conf, array $packages): array {
     $PK = []; foreach ($packages as $p) $PK[(string) ($p['k'] ?? substr(sha1((string) $p['name']), 0, 6))] = $p;
     $CT = []; foreach ($conf['catalog'] as $c) $CT[(string) $c['k']] = $c;
     $lines = []; $below = [];
+    /* 13 Dec 2026 (Matthew: "Make it simplfied, type of sponsor, how much, for how long ..."): the simplified form (desk-closeflow.php) is one
+       line a month named by the type of sponsor (or the tier); its fields are kept on the version ('simple'). The packages and the catalog
+       below are Classic and stay for every proposal made with them. */
+    $simple = function_exists('cfSimpleIn') && array_key_exists('simple', $in) ? cfSimpleIn($in['simple']) : null;
+    if ($simple) {
+        if ($simple['amount'] === null || $simple['amount'] <= 0) return ['error' => 'Type how much a month.'];
+        $nm = $simple['type'] !== '' ? $simple['type'] : ($simple['tier'] ? cfTierName($simple['tier']) . ' sponsorship' : 'Sponsorship');
+        $in['pk'] = []; $in['ad'] = []; $in['cu'] = [['name' => mb_substr($nm, 0, 100), 'amount' => $simple['amount'], 'per' => 'month']];
+    }
     foreach (array_slice((array) ($in['pk'] ?? []), 0, 30) as $x) {
         if (!is_array($x)) continue; $p = $PK[(string) ($x['k'] ?? '')] ?? null; if (!$p) return ['error' => 'A package in this proposal is no longer on the list. Take it out and add it again.'];
         $q = max(1, min(50, (int) ($x['qty'] ?? 1))); $list = (float) $p['price']; $pr = dlMoney($x['price'] ?? null) ?? $list;
@@ -165,7 +174,8 @@ function dlCalc(array $in, array $conf, array $packages): array {
     return ['lines' => $lines, 'months' => $M, 'plan' => $plan, 'start' => $start, 'below' => array_values(array_unique($below)),
         'totals' => ['total' => $total, 'once' => $once, 'rec' => $rec, 'perMonth' => (int) round($rec / $M), 'perYear' => (int) round($rec * 12 / $M), 'first' => $first, 'period' => $period, 'n' => count($sched)],
         'deposit' => $useDep, 'depositOk' => $big, 'depositAmt' => $depAmt, 'depositSet' => $dIn !== null, 'depOf' => 'first', 'schedule' => $sched,
-        'intro' => $intro, 'special' => dlSpecialIn($in['special'] ?? '')];
+        'intro' => $intro, 'special' => dlSpecialIn($in['special'] ?? '')]
+        + (function_exists('cfExclIn') ? ['excl' => cfExclIn($in['excl'] ?? null)] : []) + ($simple ? ['simple' => $simple] : []);
 }
 /** special terms for one sponsor (4 Dec 2026, Matthew, Travelin Toms): plain text, kept as typed (paragraphs), on the agreement under its own heading */
 function dlSpecialIn($t): string { $t = trim(str_replace(["\r\n", "\r"], "\n", (string) $t)); $t = (string) preg_replace("/\n{3,}/", "\n\n", (string) preg_replace('/[ \t]+/', ' ', $t)); return mb_substr($t, 0, 6000); }
@@ -204,7 +214,7 @@ function dlCredit(array $D, array $tours): string {
     return (string) ($D['by'] ?? '') !== '' ? (string) $D['by'] : 'Matthew Sharpe';
 }
 function dlOut(): array {
-    $o = []; $cts = function_exists('ctAll') ? ctAll()['c'] : [];
+    $o = []; $CA = function_exists('ctAll') ? ctAll() : null; $cts = $CA['c'] ?? [];
     $TB = []; if (function_exists('toursOf')) foreach (toursOf('sponsor') as $t) $TB[(string) ($t['id'] ?? '')][] = $t;
     foreach (dlAll() as $D) {
         $x = $D; $x['status'] = dlStatus($D);
@@ -212,7 +222,8 @@ function dlOut(): array {
         if (!empty($x['pay'])) unset($x['pay']['cust']); if (!empty($x['dpay'])) unset($x['dpay']['cust']);
         unset($x['ach']); if (function_exists('achOutOf') && ($ao = achOutOf($D)) !== null) $x['ach'] = $ao;   /* 7 Dec: autopay, without the bank's id, the IP, the device or the words */
         if (function_exists('achMonthlyOut') && ($mo = achMonthlyOut($D)) !== null) $x['monthly'] = $mo; unset($x['opStart']);   /* 11 Dec, late: the Operational Start Date and the monthly series */
-        $x['close'] = dlClose($D, $cts); $x['credit'] = dlCredit($D, $TB[(string) ($D['id'] ?? '')] ?? []);
+        $x['close'] = dlClose($D, $cts, $CA); unset($x['ip']); if (function_exists('cfIpOut') && $x['close']['flow'] === 'new') $x['ip'] = cfIpOut($D);   /* 13 Dec: the in-person step, without the tick's IP */
+        $x['credit'] = dlCredit($D, $TB[(string) ($D['id'] ?? '')] ?? []);
         $o[] = $x;
     }
     usort($o, fn($a, $b) => ($b['at'] ?? 0) <=> ($a['at'] ?? 0));
@@ -220,7 +231,8 @@ function dlOut(): array {
 }
 function dlConfOut(bool $admin): array {
     $c = dlConf(); $o = ['floorPct' => $c['floorPct'], 'depositFrom' => $c['depositFrom'], 'depositPct' => $c['depositPct'], 'catalog' => array_values(array_filter($c['catalog'], fn($x) => $admin || !empty($x['on']))),
-        'terms' => $c['terms'], 'placeholder' => $c['placeholder'], 'plans' => DL_PLANS, 'qbo' => qbOut($admin)];
+        'terms' => $c['terms'], 'placeholder' => $c['placeholder'], 'plans' => DL_PLANS, 'qbo' => qbOut($admin)]
+        + (function_exists('cfTiersOut') ? ['tiers' => cfTiersOut(), 'flow' => cfConfFlow()] : []);   /* 13 Dec 2026: the simplified form's tiers and the Close flow setting */
     if ($admin) { $o['termsBy'] = $c['termsBy']; $o['termsAt'] = $c['termsAt']; $o['qboItem'] = $c['qboItem']; }
     if ($admin && function_exists('achSwitch')) $o['ach'] = achSwitch() + ['why' => achWhyNot(), 'env' => achEnv(), 'scope' => achScope(), 'captcha' => achCaptcha() !== null];   /* 7 Dec: ACH autopay */
     return $o;
@@ -318,6 +330,8 @@ function dlTermsIn(array $v0, array $b): array {
         elseif ($l['kind'] === 'ad') $in['ad'][] = ['k' => $l['k'], 'qty' => $l['qty'], 'price' => $pr, 'waive' => !empty($l['waive'])];
         else $in['cu'][] = ['name' => $l['name'], 'amount' => $pr, 'per' => $l['per']];
     }
+    if (isset($v0['excl'])) $in['excl'] = $v0['excl'];   /* 13 Dec 2026: Category exclusivity and the simplified form carry over */
+    if (is_array($v0['simple'] ?? null) && count($in['cu']) === 1) { $in['simple'] = $v0['simple']; $in['simple']['amount'] = $in['cu'][0]['amount']; }
     return $in;
 }
 /** what was already paid, applied to the new version: in order (toward the first payment), or the extra over the first payment carried into
@@ -639,15 +653,19 @@ function dlHad(array $D): int {
 function dlRestDue(array $D): int { return max(0, (int) dlCloseVer($D)['totals']['first'] - dlHad($D)); }
 function dlPayDay(array $p): string { return okDay((string) ($p['day'] ?? '')) ? (string) $p['day'] : date('Y-m-d', (int) $p['at']); }
 /** the four steps, as the page draws them: state done | next | wait, and when */
-function dlClose(array $D, array $cts): array {
+function dlClose(array $D, array $cts, ?array $A = null): array {
+    /* 13 Dec 2026, the new close (desk-closeflow.php): step 1 is the in-person step (done once its three bubbles are done or skipped), the
+       welcome waits for it; Classic is as before */
+    $flow = function_exists('cfFlowWhy') ? cfFlowWhy($D, $A ?? ctAll()) : ['classic', 'setting']; $ipDone = $flow[0] === 'new' && !empty($D['ip']['done']);
     $v = dlCloseVer($D); $first = (int) $v['totals']['first']; $dep = dlDepTarget($v); $signed = !empty($D['signed']);
     $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0)); $in = array_sum(array_column($P, 'amount'));
     $a = $v['appr'] ?? null; $held = !$signed && $a && $a['state'] !== 'ok';
     $s1 = ['k' => 'deposit', 'amount' => $dep, 'paid' => $in, 'first' => $first];
-    if ($P) $s1 += ['state' => 'done', 'at' => (int) $P[0]['at'], 'day' => dlPayDay($P[0])]; else $s1['state'] = $held ? 'wait' : 'next';
+    if ($P) $s1 += ['state' => 'done', 'at' => (int) $P[0]['at'], 'day' => dlPayDay($P[0])]; elseif (!$ipDone) $s1['state'] = $held ? 'wait' : 'next';
     if (!$P && !empty($D['dpay']['inv'])) $s1['inv'] = ['doc' => (string) ($D['dpay']['doc'] ?? $D['dpay']['inv']), 'amount' => (int) $D['dpay']['amount']];
     $w = $D['post']['welcome'] ?? null; if (!is_array($w) || ($w['state'] ?? '') !== 'sent') { $w = null; foreach ($cts as $c) if (($c['did'] ?? '') === $D['did'] && (($c['post']['welcome']['state'] ?? '') === 'sent')) $w = $c['post']['welcome']; }
-    $s2 = ['k' => 'welcome'] + ($w ? ['state' => 'done', 'at' => (int) $w['at'], 'by' => (string) ($w['by'] ?? ''), 'outside' => !empty($w['outside'])] : ['state' => $s1['state'] === 'done' ? 'next' : 'wait']);
+    if ($flow[0] === 'new' && !$P && $ipDone) $s1 += ['state' => 'done', 'skip' => 1, 'at' => (int) $D['ip']['done']['at']];
+    $s2 = ['k' => 'welcome'] + ($w ? ['state' => 'done', 'at' => (int) $w['at'], 'by' => (string) ($w['by'] ?? ''), 'outside' => !empty($w['outside'])] : ['state' => ($flow[0] === 'new' ? $ipDone : $s1['state'] === 'done') ? 'next' : 'wait']);
     $sent = null; foreach ($cts as $c) { if (($c['did'] ?? '') !== $D['did'] || !empty($c['superseded'])) continue; $st = function_exists('ctState') ? ctState($c) : (string) ($c['state'] ?? ''); if (in_array($st, ['sent', 'countersign', 'signed'], true) && (!$sent || $c['at'] > $sent['at'])) $sent = $c + ['st' => $st]; }
     $s3 = ['k' => 'sign'];
     if ($sent) $s3 += ['state' => 'done', 'at' => (int) $sent['at'], 'to' => (string) $sent['to'], 'by' => (string) $sent['by'], 'ct' => $sent['st']];
@@ -660,7 +678,8 @@ function dlClose(array $D, array $cts): array {
     elseif (!empty($D['pay']['inv'])) $s4 += ['state' => 'done', 'how' => 'qbo', 'at' => (int) ($D['pay']['at'] ?? 0), 'doc' => (string) ($D['pay']['doc'] ?? $D['pay']['inv']), 'invAmt' => (int) ($D['pay']['amount'] ?? 0), 'by' => (string) ($D['pay']['by'] ?? '')];
     elseif (!empty($D['restInv'])) $s4 += ['state' => 'done', 'how' => 'hand', 'at' => (int) $D['restInv']['at'], 'by' => (string) $D['restInv']['by'], 'invAmt' => (int) $D['restInv']['amount']];
     else $s4['state'] = 'next';
-    return ['steps' => [$s1, $s2, $s3, $s4], 'done' => $s1['state'] === 'done' && $s2['state'] === 'done' && $s3['state'] === 'done' && $s4['state'] === 'done'];
+    return ['steps' => [$s1, $s2, $s3, $s4], 'done' => $s1['state'] === 'done' && $s2['state'] === 'done' && $s3['state'] === 'done' && $s4['state'] === 'done',
+        'flow' => $flow[0], 'flowWhy' => $flow[1], 'ipDone' => $ipDone ? $D['ip']['done'] : null];
 }
 /** the rest of the first payment, invoiced by hand (QuickBooks not connected): one tap once it has gone from QuickBooks */
 function dlRestInv(array $b, string $me): array {
