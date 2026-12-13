@@ -527,6 +527,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .dtiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media (max-width:1000px){.dtiers{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.dtiers{grid-template-columns:minmax(0,1fr)}}
 .dtier{position:relative;text-align:left;padding:12px 14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;display:grid;gap:6px;align-content:start;cursor:pointer;width:100%}
 .dtier b{font:800 20px/1.2 var(--disp)}.dtier small{color:var(--soft);font-weight:700;font-size:11.5px;text-transform:uppercase;letter-spacing:.07em}.dtier ul{margin:0;padding-left:18px;font-size:13.5px;display:grid;gap:3px}
+.dtier small.dtierrec{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}   /* 13 Dec 2026: the flyer price as a recommended value */
 .dtier[aria-pressed="true"]{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 13%,var(--bg))}.dtier[aria-pressed="true"]::after{content:'\2713';position:absolute;top:10px;right:12px;width:22px;height:22px;border-radius:50%;background:var(--btnBg);color:var(--btnInk);display:grid;place-items:center;font-size:13px}
 .dtierfoot{color:var(--soft);font-size:12.5px;margin:0}.dsimp2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}@media (max-width:900px){.dsimp2{grid-template-columns:minmax(0,1fr)}}
 .ipbox .ipgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}@media (max-width:760px){.ipbox .ipgrid{grid-template-columns:minmax(0,1fr)}}
@@ -3954,8 +3955,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       else if (O.length) { var oo = el('button', 'btn small', 'Open the proposal'); oo.type = 'button'; oo.setAttribute('data-act', 'tpprop'); oo.addEventListener('click', function () { S.tourPanel = null; S.print = { kind: 'proposal', pid: O[0].pid }; draw(); window.scrollTo(0, 0); }); pr.appendChild(oo); }
       if (propOk()) { var mk = el('button', d0 || O.length ? null : 'btn small', d0 || O.length ? 'Make another' : 'Make a proposal'); mk.type = 'button'; mk.setAttribute('data-act', 'tpmake'); mk.addEventListener('click', function () { if (DC()) { propRecent(r.id); dealBuilder(r); } else { S.tourPanel = null; openRec(r); } }); pr.appendChild(mk); }
       if (pr.firstChild) cl.appendChild(pr);
-      var tt = el('table', 'tptiers'); tt.setAttribute('aria-label', 'Sponsor perk tiers, a month, 2-year terms'); tt.appendChild(el('caption', null, 'Perk tiers · a month, 2-year terms'));
-      tourTiers().forEach(function (x) { var tr = el('tr'); tr.appendChild(el('th', null, money(x[0]) + '/mo')); tr.appendChild(el('td', null, x[1])); tt.appendChild(tr); }); cl.appendChild(tt);
+      var tt = el('table', 'tptiers'); tt.setAttribute('aria-label', 'Sponsor perk tiers, 2-year terms, recommended values'); tt.appendChild(el('caption', null, 'Perk tiers · 2-year terms · price is what you agree'));
+      /* 13 Dec 2026 (Matthew: the flyer price is a recommended value, not the price): Tier N, the perks, the recommended value small */
+      tourTiers().forEach(function (x, i) { var tr = el('tr'); tr.appendChild(el('th', null, 'Tier ' + (i + 1))); var td = el('td', null, x[1]); td.appendChild(el('small', 'soft', ' · recommended ' + money(x[0]) + '/mo')); tr.appendChild(td); tt.appendChild(tr); }); cl.appendChild(tt);
       cl.appendChild(el('div', 'tpline soft tptierfoot', 'Sponsor pays signage costs.'));
     }
     /* this tour: its note, where the email and their answer stand, Move / Cancel / Add to my calendar, how it went (the tour's own block) */
@@ -5817,15 +5819,15 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     /* the tiers, side by side */
     f.appendChild(el('h3', null, 'Pick a tier'));
     var tg = el('div', 'dtiers'); f.appendChild(tg); var tB = [];
-    TI.forEach(function (t) { var b = btn('', 'dtier', 'tier'); b.setAttribute('data-tier', String(t.n)); b.appendChild(el('small', null, t.label)); b.appendChild(el('b', null, t.name));
+    TI.forEach(function (t) { var b = btn('', 'dtier', 'tier'); b.setAttribute('data-tier', String(t.n)); b.appendChild(el('b', null, t.name)); if (t.rec) b.appendChild(el('small', 'dtierrec', t.rec));   /* 13 Dec 2026: Tier N, the flyer price only as a recommended value */
       var ul = el('ul'); t.perks.forEach(function (p) { ul.appendChild(el('li', null, p)); }); b.appendChild(ul); tg.appendChild(b); tB.push(b);
-      b.addEventListener('click', function () { if (st.tier === t.n) { st.tier = 0; } else { st.tier = t.n; st.amount = t.price; st.months = TT.months || 24; st.excl = !!t.excl; aI.value = t.price; tCu.value = st.months; tCu.hidden = [6, 12, 24].indexOf(+st.months) >= 0; xpaint(); } paint(); }); });
+      b.addEventListener('click', function () { if (st.tier === t.n) { st.tier = 0; } else { st.tier = t.n; st.months = TT.months || 24; st.excl = !!t.excl; aI.placeholder = 'Recommended value: ' + t.price;   /* 13 Dec 2026: never types the price in; the closer types what they agreed */ tCu.value = st.months; tCu.hidden = [6, 12, 24].indexOf(+st.months) >= 0; xpaint(); } paint(); }); });
     (TT.foot || []).forEach(function (x) { f.appendChild(el('p', 'dtierfoot', x)); });
     /* type, how much, how long */
     var g3 = el('div', 'dsimp2'); f.appendChild(g3);
     var tyL = el('label', 'lab', 'Type of sponsor'), tyI = el('input'); tyI.placeholder = 'e.g. Med spa, Coffee shop, Gym'; tyI.value = st.type; tyI.setAttribute('data-f', 'type'); tyL.appendChild(tyI); g3.appendChild(tyL);
     tyI.addEventListener('input', function () { st.type = tyI.value; });
-    var aL = el('label', 'lab', 'How much ($ a month)'), aI = el('input'); aI.inputMode = 'decimal'; aI.placeholder = 'e.g. 850'; aI.value = st.amount === '' || st.amount == null ? '' : st.amount; aI.setAttribute('data-f', 'amount'); aL.appendChild(aI); g3.appendChild(aL);
+    var aL = el('label', 'lab', 'Price agreed ($ a month)'), aI = el('input'); aI.inputMode = 'decimal'; aI.placeholder = 'e.g. 850'; aI.value = st.amount === '' || st.amount == null ? '' : st.amount; aI.setAttribute('data-f', 'amount'); aL.appendChild(aI); g3.appendChild(aL);
     aI.addEventListener('input', function () { st.amount = aI.value; paint(); });
     var lenF = el('div', 'dfld'), tseg = el('div', 'dchips'), tCu = el('input'); lenF.appendChild(el('div', 'lab', 'How long')); lenF.appendChild(tseg); g3.appendChild(lenF);
     tCu.type = 'number'; tCu.min = 1; tCu.max = 60; tCu.className = 'dmonths'; tCu.setAttribute('aria-label', 'Months'); tCu.placeholder = 'months'; tCu.setAttribute('data-f', 'months');
@@ -5861,8 +5863,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     function paint() {
       tB.forEach(function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-tier') === st.tier)); });
       [].forEach.call(tseg.children, function (b) { var k = +b.getAttribute('data-term'); b.setAttribute('aria-pressed', String(!tCu.hidden ? k === 0 : k === +st.months)); });
-      var a = num(st.amount), c = a && a > 0 ? dealCalc(inp()) : { error: 'Type how much a month, or pick a tier.' }; cur = c;
-      var why = c.error || (!c.lines.length ? 'Type how much a month, or pick a tier.' : '');
+      var a = num(st.amount), c = a && a > 0 ? dealCalc(inp()) : { error: 'Type the monthly price you agreed with the sponsor.' }; cur = c;
+      var why = c.error || (!c.lines.length ? 'Type the monthly price you agreed with the sponsor.' : '');
       sum.classList.toggle('none', !!why);
       if (!why) { var tdy = c.deposit ? cents(c.depositAmt) + ' deposit' : 'no deposit'; sumB.textContent = cents(c.totals.perMonth) + ' a month × ' + c.months + ' months = ' + cents(c.totals.total); sumP.textContent = 'Monthly payments from ' + fmtYear(c.start) + '. ' + (c.deposit ? 'Deposit: ' + cents(c.depositAmt) + ' (part of the first payment).' : 'No deposit on this one.'); btB.textContent = cents(c.totals.total) + ' total · ' + tdy; btS.textContent = c.months + ' months · ' + cents(c.totals.perMonth) + '/mo'; btS.className = ''; }
       else { sumB.textContent = why; sumP.textContent = ''; btB.textContent = 'Nothing yet'; btS.textContent = why; btS.className = 'warn'; }

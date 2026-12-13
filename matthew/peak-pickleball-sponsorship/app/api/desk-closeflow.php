@@ -41,9 +41,12 @@ const CF_TIERS = [
     4 => ['price' => 2000, 'excl' => true, 'perks' => ['1 of 2 logos on a court', 'Category exclusivity', '4 Unlimited Memberships (2 for owners + 2 for management personnel)', 'Digital signage', 'Logo in Peak newsletters', 'Tournament access', 'Lobby tabling up to 8 times per month', 'Free entry into all Peak-hosted expos each year', 'Up to 10 additional monthly memberships for employees']],
 ];
 const CF_TIER_MONTHS = 24;
-const CF_TIER_FOOT = ['All pricing shown is per month.', 'Sponsor is responsible for signage costs on all packages.'];
-function cfTierName(int $n): string { return isset(CF_TIERS[$n]) ? '$' . number_format(CF_TIERS[$n]['price']) . ' / month' : ''; }
-function cfTiersOut(): array { $o = []; foreach (CF_TIERS as $n => $t) $o[] = ['n' => $n, 'name' => cfTierName($n), 'label' => 'Tier ' . $n] + $t; return ['tiers' => $o, 'months' => CF_TIER_MONTHS, 'foot' => CF_TIER_FOOT]; }
+const CF_TIER_FOOT = ['Recommended values are per month. Type the price you agree with the sponsor below.', 'Sponsor is responsible for signage costs on all packages.'];
+/* 13 Dec 2026 (Matthew: "That prices isnt being used, its a recommeded value but no the price we will be offering the contract at. So lets remove the prices to the perks. But you can leave it on as recommended value. And then allow the people closing the deal to add in their own price"):
+   a tier is named Tier 1-4 everywhere (form, agreement, short form); its flyer price is only a recommended value, never typed in for them */
+function cfTierName(int $n): string { return isset(CF_TIERS[$n]) ? 'Tier ' . $n : ''; }
+function cfTierRec(int $n): string { return isset(CF_TIERS[$n]) ? 'Recommended value: $' . number_format(CF_TIERS[$n]['price']) . ' / month' : ''; }
+function cfTiersOut(): array { $o = []; foreach (CF_TIERS as $n => $t) $o[] = ['n' => $n, 'name' => cfTierName($n), 'label' => 'Tier ' . $n, 'rec' => cfTierRec($n)] + $t; return ['tiers' => $o, 'months' => CF_TIER_MONTHS, 'foot' => CF_TIER_FOOT]; }
 
 /* ---- the simplified proposal (dlCalc's input and the version's own fields) ---- */
 /** the simple form's fields, cleaned: type, amount (dollars a month), tier (0-4), perks, notes; null when the input is not the simple form */
