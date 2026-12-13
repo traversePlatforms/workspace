@@ -498,7 +498,9 @@ function ctVals(array $D, array $ver, array $f, array $conf, int $when, array $c
     $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0)); $in = array_sum(array_column($P, 'amount'));
     $day = fn(array $p) => ctDay(okDay((string) ($p['day'] ?? '')) ? (string) $p['day'] : date('Y-m-d', (int) $p['at']));
     $pd = fn(array $p) => ctMoney((int) $p['amount']) . ' paid on ' . $day($p);
-    if (!$P) $v['first_payment_terms'] = ctMoney($first) . $what . ', which Peak invoices once this agreement is signed';
+    $dI = !$P && !empty($D['dpay']['inv']) && empty($D['dpay']['paid']) && function_exists('cfFlowWhy') && cfFlowWhy($D)[0] === 'new' ? min($first, (int) $D['dpay']['amount']) : 0;   /* 13 Dec: the bubble's deposit invoice, not paid yet */
+    if ($dI) $v['first_payment_terms'] = ctMoney($first) . $what . ', in two parts: a ' . ctMoney($dI) . ' deposit, invoiced on ' . ctDay(date('Y-m-d', (int) ($D['dpay']['at'] ?? time()))) . ($dI < $first ? ', and the remaining ' . ctMoney($first - $dI) . ', which Peak invoices once this agreement is signed' : '');
+    elseif (!$P) $v['first_payment_terms'] = ctMoney($first) . $what . ', which Peak invoices once this agreement is signed';
     elseif ($in >= $first) $v['first_payment_terms'] = ctMoney($first) . $what . ', ' . (count($P) === 1 ? 'paid on ' . $day($P[0]) : 'paid in parts: ' . implode(' and ', array_map($pd, $P)));
     else $v['first_payment_terms'] = ctMoney($first) . $what . ', in two parts: ' . (count($P) === 1 ? 'a ' . ctMoney($in) . ' deposit, paid on ' . $day($P[0]) : implode(' and ', array_map($pd, $P)) . ' (together ' . ctMoney($in) . ')')
         . ', and the remaining ' . ctMoney($first - $in) . ', which Peak invoices once this agreement is signed';

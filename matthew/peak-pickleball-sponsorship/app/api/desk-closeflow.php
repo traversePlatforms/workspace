@@ -101,8 +101,25 @@ function cfSfBody(string $t): string { $L = explode("\n", str_replace(["\r\n", "
 /** what was paid on the proposal, for {deposit_today} (13 Dec: the amount and how, else "No deposit was taken today.") */
 function cfDepToday(array $D): string {
     $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0));
+    if (!$P && !empty($D['dpay']['inv']) && empty($D['dpay']['paid'])) return 'Sponsor is paying a deposit of ' . ctMoney((int) $D['dpay']['amount']) . ' by QuickBooks invoice ' . (string) ($D['dpay']['doc'] ?? '') . ', sent ' . ctDay(date('Y-m-d', (int) ($D['dpay']['at'] ?? time()))) . '.';   /* 13 Dec: the bubble's invoice, not paid yet */
     if (!$P) return 'No deposit was taken today.';
     return implode("\n", array_map(fn($p) => 'Sponsor paid a deposit of ' . ctMoney((int) $p['amount']) . ' by ' . (DL_HOW[(string) ($p['how'] ?? '')] ?? 'other') . ' on ' . ctDay(dlPayDay($p)) . '.', $P));
+}
+/* 13 Dec 2026, later (Matthew: "shouldnt the deposit part be in the section that has the skip? doesnt make since to have a toggle to turn of
+   deposit while having the option to skip deposit later on"): on the new close the proposal form has no deposit toggle or amount; the Take
+   deposit bubble owns the amount. Half the first payment by default (depositPct); the amount typed in the bubble is kept on the proposal
+   (ip.dep.amt, cents) when the QuickBooks invoice is made, and the close's step 1, the pay screen, the rest of the first payment, the
+   short form and the agreement read it from there. Classic keeps the proposal's own toggle and amount (dlDepTarget). */
+/** the default deposit on the new close: half the first payment (depositPct) */
+function cfDepDef(array $v): int { $f = (int) $v['totals']['first']; return max(1, min($f, (int) round($f * dlConf()['depositPct'] / 100))); }
+/** the deposit on the new close: the amount kept from the bubble, else the default; never more than the first payment */
+function cfDepAmt(array $D, ?array $v = null): int { $v = $v ?? dlCloseVer($D); $a = (int) ($D['ip']['dep']['amt'] ?? 0); return $a > 0 ? min((int) $v['totals']['first'], $a) : cfDepDef($v); }
+/** the amount typed in the bubble (dollars) as cents, or an error: more than $0 and at most the first payment */
+function cfDepIn($x, int $first): array {
+    $m = dlMoney($x); if ($m === null || !preg_match('/\d/', (string) $x)) return ['error' => 'Type the deposit amount.'];
+    $c = (int) round($m * 100); if ($c < 1) return ['error' => 'The deposit is more than $0.'];
+    if ($c > $first) return ['error' => 'The deposit is at most the first payment (' . dlUsd($first) . ').'];
+    return ['amt' => $c];
 }
 /** the fields every template may use, added to ctVals (13 Dec): Scott's summary, 1.1 and 1.2, and the short form's */
 function cfVals(array $D, array $ver, array $v): array {
@@ -209,7 +226,7 @@ function cfPdfSigs(?array $c, array $f, string $peakName): array {
 function cfIp(array $D): array {
     $I = is_array($D['ip'] ?? null) ? $D['ip'] : [];
     $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0)); $paid = array_sum(array_column($P, 'amount'));
-    $dep = ['k' => 'dep', 'paid' => $paid, 'skip' => $I['dep']['skip'] ?? null];
+    $dep = ['k' => 'dep', 'paid' => $paid, 'skip' => $I['dep']['skip'] ?? null, 'amt' => cfDepAmt($D), 'def' => cfDepDef(dlCloseVer($D)), 'set' => (int) ($I['dep']['amt'] ?? 0) > 0];
     $dep['state'] = $paid > 0 || !empty($D['pay']['paid']) ? 'done' : (!empty($I['dep']['skip']) ? 'skip' : (!empty($D['dpay']['inv']) && empty($D['dpay']['paid']) ? 'wait' : 'open'));
     if ($P) $dep['pays'] = array_map(fn($p) => ['amount' => (int) $p['amount'], 'how' => (string) ($p['how'] ?? ''), 'day' => dlPayDay($p)], $P);
     $T = (array) ($I['over']['ticks'] ?? []); $ticks = [];

@@ -533,6 +533,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .ipbox .ipgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:8px}@media (max-width:760px){.ipbox .ipgrid{grid-template-columns:minmax(0,1fr)}}
 .ipb{border:2px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:6px;align-content:start;background:var(--bg)}.ipb[data-state="done"]{border-color:var(--good,#2e7d32)}.ipb[data-state="skip"]{border-style:dashed}
 .ipb .iph{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.ipb .iph b{font-size:15.5px}.ipb small{color:var(--soft);font-size:13px}.ipb .seg{display:flex;flex-wrap:wrap;gap:6px}.ipb .seg button,.ipb .seg a{min-height:44px}
+.ipb{grid-template-columns:minmax(0,1fr);min-width:0}.ipb .ipdepl{display:grid;gap:4px;font-size:13px;min-width:0}.ipb .ipdepl input{min-height:44px;font-size:17px;width:100%;max-width:180px;min-width:0;box-sizing:border-box}
 .ipbox .ipnote{display:block;color:var(--soft);font-size:13px;margin-top:6px}.ipbox .ipcl{display:flex;gap:8px;align-items:center;font-size:13.5px;min-height:40px;cursor:pointer}.ipbox .ipcl input{width:20px;height:20px}
 .cfdoc{font:15px/1.55 Georgia,"Times New Roman",serif;color:#111;background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px 18px}.cfdoc h3{font:800 15px/1.3 system-ui,sans-serif;color:#1F3D67;margin:16px 0 6px;padding-bottom:3px;border-bottom:1px solid #BAC1C7}
 .cfdoc h3.cftitle{text-align:center;border:0;font-size:17px}.cfdoc h4{margin:10px 0 6px;font-size:15px}.cfdoc p{margin:0 0 9px}.cfdoc p.li{margin-left:16px}
@@ -5846,11 +5847,9 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     /* the two notes */
     var peL = el('label', 'lab', 'Additional perks'), peI = el('textarea'); peI.rows = 2; peI.placeholder = 'Anything they get on top of the tier'; peI.value = st.perks; peI.setAttribute('data-f', 'perks'); peL.appendChild(peI); f.appendChild(peL); peI.addEventListener('input', function () { st.perks = peI.value; });
     var noL = el('label', 'lab', 'Additional notes'), noI = el('textarea'); noI.rows = 2; noI.placeholder = 'Goes on the agreement (1.2, Additional Responsibilities or Special Terms)'; noI.value = st.notes; noI.setAttribute('data-f', 'notes'); noL.appendChild(noI); f.appendChild(noL); noI.addEventListener('input', function () { st.notes = noI.value; });
-    /* the sum, the deposit, the start */
+    /* the sum and the start. 13 Dec, later (Matthew: "shouldnt the deposit part be in the section that has the skip?"): no deposit toggle or
+       amount here; the Take deposit bubble sets it (half the first month by default) or skips it */
     var sum = el('div', 'dsum'), sumB = el('b'), sumP = el('p'); sum.setAttribute('aria-live', 'polite'); sum.appendChild(sumB); sum.appendChild(sumP); f.appendChild(sum);
-    var depL = el('label', 'dtog'), depC = el('input'), depT = el('span'); depC.type = 'checkbox'; depC.setAttribute('data-act', 'deposit'); depL.appendChild(depC); depL.appendChild(depT); f.appendChild(depL);
-    var depI = el('input'); depI.inputMode = 'decimal'; depI.className = 'ddepamt'; depI.setAttribute('aria-label', 'The deposit ($)'); depI.value = st.depAmt == null ? '' : st.depAmt; var depW = el('label', 'lab ddepw', 'Deposit ($)'); depW.appendChild(depI); f.appendChild(depW);
-    depI.addEventListener('input', function () { st.depAmt = depI.value.trim() === '' ? null : depI.value; paint(); }); depC.addEventListener('change', function () { st.deposit = depC.checked; paint(); });
     var later0 = st.start && st.start !== today(), stL = btn('Start later?', 'lnk', 'startlater'), stB = el('label', 'lab dstartb', 'Starts '), sti = el('input'); sti.type = 'date'; sti.value = st.start; stB.appendChild(sti);
     stL.hidden = later0; stB.hidden = !later0; stL.addEventListener('click', function () { stL.hidden = true; stB.hidden = false; sti.focus(); }); sti.addEventListener('change', function () { st.start = sti.value || today(); paint(); });
     f.appendChild(stL); f.appendChild(stB);
@@ -5864,22 +5863,20 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var later = btn('Save for later', 'btn ghost', 'dealsave'), show = btn('Show the sponsor', 'btn', 'dealgo'); bar.appendChild(later); bar.appendChild(show); sh.box.appendChild(bar);
     var cur = null;
     var inp = function () { var nm = String(st.type || '').trim() || (st.tier ? (TI.filter(function (t) { return t.n === st.tier; })[0] || {}).name + ' sponsorship' : 'Sponsorship');
-      return { cu: [{ name: nm, amount: st.amount, per: 'month' }], months: st.months, plan: 'monthly', start: st.start, deposit: st.deposit, depAmt: st.depAmt }; };
+      return { cu: [{ name: nm, amount: st.amount, per: 'month' }], months: st.months, plan: 'monthly', start: st.start, deposit: null, depAmt: null }; };
     function paint() {
       tB.forEach(function (b) { b.setAttribute('aria-pressed', String(+b.getAttribute('data-tier') === st.tier)); });
       [].forEach.call(tseg.children, function (b) { var k = +b.getAttribute('data-term'); b.setAttribute('aria-pressed', String(!tCu.hidden ? k === 0 : k === +st.months)); });
       var a = num(st.amount), c = a && a > 0 ? dealCalc(inp()) : { error: 'Type the monthly price you agreed with the sponsor.' }; cur = c;
       var why = c.error || (!c.lines.length ? 'Type the monthly price you agreed with the sponsor.' : '');
       sum.classList.toggle('none', !!why);
-      if (!why) { var tdy = c.deposit ? cents(c.depositAmt) + ' deposit' : 'no deposit'; sumB.textContent = cents(c.totals.perMonth) + ' a month × ' + c.months + ' months = ' + cents(c.totals.total); sumP.textContent = 'Monthly payments from ' + fmtYear(c.start) + '. ' + (c.deposit ? 'Deposit: ' + cents(c.depositAmt) + ' (part of the first payment).' : 'No deposit on this one.'); btB.textContent = cents(c.totals.total) + ' total · ' + tdy; btS.textContent = c.months + ' months · ' + cents(c.totals.perMonth) + '/mo'; btS.className = ''; }
+      if (!why) { var half = +C.depositPct === 50 ? 'half the first month' : C.depositPct + '% of the first month'; sumB.textContent = cents(c.totals.perMonth) + ' a month × ' + c.months + ' months = ' + cents(c.totals.total); sumP.textContent = 'Monthly payments from ' + fmtYear(c.start) + '. ' + (c.depositOk ? 'Deposit: taken in person (about ' + cents(c.depositAmt) + ', ' + half + ').' : 'No deposit on this one.'); btB.textContent = cents(c.totals.total) + ' total' + (c.depositOk ? ' · deposit in person' : ''); btS.textContent = c.months + ' months · ' + cents(c.totals.perMonth) + '/mo'; btS.className = ''; }
       else { sumB.textContent = why; sumP.textContent = ''; btB.textContent = 'Nothing yet'; btS.textContent = why; btS.className = 'warn'; }
-      if (!c.error) { depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a deposit: ' + (+C.depositPct === 50 ? 'half the first month' : C.depositPct + '% of the first month') + ' (' + cents(c.depositAmt) + ')'; depW.hidden = !c.depositOk || !c.deposit; if (document.activeElement !== depI) depI.placeholder = (c.depositAmt / 100).toFixed(c.depositAmt % 100 ? 2 : 0); }
-      else depL.hidden = depW.hidden = true;
       later.disabled = show.disabled = !!why;
     }
     var doSave = function (andShow) {
       if (!cur || cur.error) return; later.disabled = show.disabled = true;
-      var body = { id: r.id, did: d ? d.did : '', simple: { type: st.type, amount: st.amount, tier: st.tier, perks: st.perks, notes: st.notes }, excl: { on: !!st.excl, cat: st.excl ? st.cat : '' }, months: st.months, plan: 'monthly', start: st.start, deposit: cur.depositOk ? cur.deposit : false, depAmt: cur.deposit ? st.depAmt : null, to: st.to, note: st.note };
+      var body = { id: r.id, did: d ? d.did : '', simple: { type: st.type, amount: st.amount, tier: st.tier, perks: st.perks, notes: st.notes }, excl: { on: !!st.excl, cat: st.excl ? st.cat : '' }, months: st.months, plan: 'monthly', start: st.start, to: st.to, note: st.note };
       if (isAdmin()) body.special = st.special || '';
       S.dOpen = S.dOpen || {}; if (d) S.dOpen[d.did] = 1; else S.dOpenNew = r.id;
       save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
@@ -6235,7 +6232,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var v = d.signed ? verOf(d, d.signed.v) : lastV(d), b = el('div', 'dealblk'); b.setAttribute('data-did', d.did); b.setAttribute('data-status', d.status);
     var h = el('div', 'dbhd'); h.appendChild(el('b', null, dealAmt(v) + ' · ' + v.months + ' months · ' + PLANS[v.plan])); var t = DSTAT[d.status] || ['', '']; h.appendChild(el('span', 'tag ' + t[1], t[0])); b.appendChild(h);
     var SV = v.simple, TN = SV && SV.tier ? ((((DC() || {}).tiers || {}).tiers || []).filter(function (t) { return t.n === SV.tier; })[0] || {}).name : '';
-    b.appendChild(el('small', null, SV ? [SV.type || 'Sponsorship', TN ? TN + ' tier' : ''].filter(Boolean).join(' · ') : v.lines.map(function (l) { return (l.qty > 1 ? l.qty + ' × ' : '') + l.name; }).join(', ')));   /* 13 Dec: the simplified form */
+    b.appendChild(el('small', null, SV ? [SV.type || 'Sponsorship', TN || ''].filter(Boolean).join(' · ') : v.lines.map(function (l) { return (l.qty > 1 ? l.qty + ' × ' : '') + l.name; }).join(', ')));   /* 13 Dec: the simplified form */
     if (v.excl && v.excl.on) b.appendChild(el('small', 'dexcl', 'Category exclusivity: Yes' + (v.excl.cat ? ', ' + v.excl.cat : '')));
     if (SV && SV.perks) b.appendChild(el('small', 'dperks', 'Additional perks: ' + SV.perks));
     if (SV && SV.notes) b.appendChild(el('small', 'dnotes', 'Additional notes: ' + SV.notes));
@@ -6384,8 +6381,16 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var skipB = function (o, k) { if (!open) return; if (o.x.state === 'skip') o.B('Undo skip', 'ipunskip', function () { step(k, 'unskip'); }); else if (o.x.state !== 'done') o.B('Skip', 'ipskip', function () { step(k, 'skip'); }); };
     /* 1. Take deposit */
     var o1 = bub('dep', 'Take deposit'), x1 = o1.x;
-    o1.b.appendChild(el('small', null, x1.state === 'done' ? (x1.pays || []).map(function (p) { return cents(p.amount) + ' on ' + fmtYear(p.day) + ', ' + (HOW[p.how] || p.how); }).join(' · ') + '.' : x1.state === 'wait' ? 'QuickBooks invoice out: waiting for them to pay.' : 'The deposit, as usual: an invoice and pay code, or record how they paid.'));
-    if (open && x1.state !== 'done' && x1.state !== 'skip') { if (q.on) { o1.B(x1.state === 'wait' ? 'Show the pay code' : 'Take deposit', 'ipdep', function () { dealPay(d, 'dep'); }, 'dprimary'); o1.B('Paid another way', 'dealpaid', function () { dealPaidForm(d, true); }); } else o1.B('Record the deposit', 'dealpaid', function () { dealPaidForm(d, true); }, 'dprimary'); }
+    o1.b.appendChild(el('small', null, x1.state === 'done' ? (x1.pays || []).map(function (p) { return cents(p.amount) + ' on ' + fmtYear(p.day) + ', ' + (HOW[p.how] || p.how); }).join(' · ') + '.' : x1.state === 'wait' ? 'QuickBooks invoice for ' + cents(d.dpay && d.dpay.amount || x1.amt) + ' out: waiting for them to pay.' : 'The deposit, as usual: an invoice and pay code, or record how they paid.'));
+    /* 13 Dec, later (Matthew: "shouldnt the deposit part be in the section that has the skip?"): the bubble owns the amount, half the first
+       month by default, typed over here; Take deposit makes the invoice for it, Paid another way / Record the deposit opens with it */
+    var dA = null;
+    if (open && x1.state === 'open') {
+      var dl = el('label', 'lab ipdepl', 'Deposit ($)'); dA = el('input'); dA.inputMode = 'decimal'; dA.setAttribute('data-f', 'ipdepamt'); dA.setAttribute('aria-label', 'Deposit ($)'); dA.value = (x1.amt / 100).toFixed(x1.amt % 100 ? 2 : 0); dl.appendChild(dA); o1.b.appendChild(dl);
+      o1.b.appendChild(el('small', 'soft', (+DC().depositPct === 50 ? 'Half the first month' : DC().depositPct + '% of the first month') + ' is ' + cents(x1.def) + '. Type another amount if you agreed one.'));
+    }
+    var dAmt = function () { if (!dA) return null; var t = dA.value.trim(), n = num(t), f = lastV(d).totals.first; if (n == null || !(n > 0)) { toast('Type the deposit amount.'); dA.focus(); return false; } if (Math.round(n * 100) > f) { toast('The deposit is at most the first payment (' + cents(f) + ').'); dA.focus(); return false; } return t; };
+    if (open && x1.state !== 'done' && x1.state !== 'skip') { if (q.on) { o1.B(x1.state === 'wait' ? 'Show the pay code' : 'Take deposit', 'ipdep', function () { var a = dAmt(); if (a !== false) dealPay(d, 'dep', a); }, 'dprimary'); o1.B('Paid another way', 'dealpaid', function () { var a = dAmt(); if (a !== false) dealPaidForm(d, true, a); }); } else o1.B('Record the deposit', 'dealpaid', function () { var a = dAmt(); if (a !== false) dealPaidForm(d, true, a); }, 'dprimary'); }
     skipB(o1, 'dep'); o1.b.appendChild(o1.row);
     /* 2. Go over full contract */
     var o2 = bub('over', 'Go over full contract'), x2 = o2.x;
@@ -6758,14 +6763,14 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var to = prompt('Email the signed copy from ' + FROML() + ' to:', d.signed.email); if (!to) return;
     save('dealmail', { did: d.did, to: to.trim() }).then(function (j) { if (j && j.ok) toast(j.state === 'sent' ? 'Sent to ' + to.trim() : 'Saved, but it did not send: ' + (j.why || 'try again')); });
   }
-  function dealPaidForm(d, dep) {
+  function dealPaidForm(d, dep, amt0) {
     var v = d.signed ? verOf(d, d.signed.v) : lastV(d), sum = (d.pays || []).reduce(function (n, p) { return n + p.amount; }, 0), left = Math.max(0, v.totals.first - sum);
     var Z = closeOf(d); if (dep && Z && !sum) left = Math.min(left, Z[0].amount);   /* 3 Dec: the deposit step fills in the deposit */
     var sh = sheet((dep ? 'Record the deposit: ' : 'Record the payment: ') + d.company), f = el('div', 'form dpaidf'); sh.box.appendChild(f);
     f.appendChild(el('p', 'soft', 'How they paid, how much and when. The first payment is ' + cents(v.totals.first) + (dep && Z && !sum ? '; the deposit is ' + cents(Z[0].amount) : '') + (sum ? '; ' + cents(sum) + ' is recorded so far' : '') + '.'));
     var h = el('select'); h.setAttribute('data-f', 'how'); h.setAttribute('aria-label', 'How they paid'); [['qbinv', 'QuickBooks invoice'], ['check', 'Check'], ['card', 'Card at the front desk'], ['transfer', 'Bank transfer'], ['cash', 'Cash'], ['other', 'Other']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; h.appendChild(o); }); h.value = 'check';
     var lh = el('label', 'lab', 'How they paid'); lh.appendChild(h); f.appendChild(lh);
-    var a = el('input'); a.inputMode = 'decimal'; a.setAttribute('data-f', 'amount'); a.value = left ? (left / 100).toFixed(left % 100 ? 2 : 0) : ''; a.placeholder = 'e.g. ' + cents(v.totals.first).replace('$', '');
+    var a = el('input'); a.inputMode = 'decimal'; a.setAttribute('data-f', 'amount'); a.value = amt0 != null ? amt0 : left ? (left / 100).toFixed(left % 100 ? 2 : 0) : ''; a.placeholder = 'e.g. ' + cents(v.totals.first).replace('$', '');
     var la = el('label', 'lab', 'Amount ($)'); la.appendChild(a); f.appendChild(la);
     var dy = el('input'); dy.type = 'date'; dy.setAttribute('data-f', 'day'); dy.value = today(); dy.max = today();
     var ld = el('label', 'lab', 'The day it was paid'); ld.appendChild(dy); f.appendChild(ld);
@@ -6784,7 +6789,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var tt = el('tr', 'tot'); tt.appendChild(el('td', null, 'Total')); tt.appendChild(el('td')); tt.appendChild(el('td', 'n', cents(v.totals.total))); t.appendChild(tt); var tw = el('div', 'tw'); tw.appendChild(t); p.appendChild(tw);
     if (v.simple) {   /* 13 Dec: the simplified form: the tier's perks (Peak's flyer), the additional perks, exclusivity */
       var TS = ((((DC() || {}).tiers || {}).tiers || []).filter(function (x) { return x.n === v.simple.tier; })[0]);
-      if (TS || v.simple.perks || (v.excl && v.excl.on)) { p.appendChild(el('h2', null, TS ? 'Included: the ' + TS.name + ' tier' : 'Included')); var ul = el('ul', 'dperklist'); (TS ? TS.perks : []).forEach(function (x) { ul.appendChild(el('li', null, x)); });
+      if (TS || v.simple.perks || (v.excl && v.excl.on)) { p.appendChild(el('h2', null, TS ? 'Included: ' + TS.name : 'Included')); var ul = el('ul', 'dperklist'); (TS ? TS.perks : []).forEach(function (x) { ul.appendChild(el('li', null, x)); });
         if (v.simple.perks) ul.appendChild(el('li', null, 'Additional perks: ' + v.simple.perks)); if (v.excl && v.excl.on) ul.appendChild(el('li', null, 'Category exclusivity' + (v.excl.cat ? ': ' + v.excl.cat : ''))); p.appendChild(ul);
         if (TS) p.appendChild(el('p', 'soft', 'Sponsor is responsible for signage costs on all packages.')); }
     }
@@ -6842,11 +6847,11 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     sb.appendChild(el('div', null, S2.name + ', ' + S2.title + ' · ' + S2.email)); sb.appendChild(el('small', null, 'Signed ' + when(S2.at) + ' for ' + d.company + '. Peak Pickleball: ' + S2.peakBy + '.' + (S2.device ? ' Signed on: ' + S2.device + ', IP address ' + (S2.ip || '') + '.' : '') + ' Reference ' + d.did + '-v' + v.v + '.')); p.appendChild(sb);
   }
   /* 4. take payment: QuickBooks' invoice for the first payment, its pay link as a big QR; the desk asks every few seconds whether it is paid */
-  function dealPay(d, part) {
+  function dealPay(d, part, amt0) {
     var dep = part === 'dep', PY = dep ? d.dpay : d.pay, C = DC(), q = C.qbo || {}, o = overlay('dpay'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'payback'); top.appendChild(bk); o.appendChild(top);
     var p = el('div', 'paper dpaper dpaybox'); o.appendChild(p); var timer = null; bk.addEventListener('click', function () { clearInterval(timer); o._close(); draw(); });
     var v = d.signed ? verOf(d, d.signed.v) : lastV(d), Z = closeOf(d), sum0 = (d.pays || []).reduce(function (n, x) { return n + x.amount; }, 0) + (d.dpay && d.dpay.inv && !d.dpay.paid ? d.dpay.amount : 0);
-    var amt = dep && Z ? Z[0].amount : Math.max(0, v.totals.first - sum0) || v.totals.first; if (PY && PY.inv) amt = PY.amount;
+    var amt = dep && Z ? Z[0].amount : Math.max(0, v.totals.first - sum0) || v.totals.first; if (dep && amt0 != null && num(amt0) > 0) amt = Math.round(num(amt0) * 100); if (PY && PY.inv) amt = PY.amount;   /* 13 Dec: the new close's bubble amount */
     p.appendChild(el('div', 'dbrand', 'Peak Pickleball · ' + (dep ? 'deposit' : sum0 ? 'the rest of the first payment' : 'first payment'))); p.appendChild(el('h1', null, d.company)); p.appendChild(el('div', 'dbig', cents(amt)));
     var body = el('div'); p.appendChild(body);
     if (!q.on) { body.appendChild(el('p', 'warnline', 'QuickBooks is not connected yet, so the desk can’t make the invoice. ' + (isAdmin() ? 'Connect it in More, Proposals.' : 'Matthew connects it.') + ' Until then: Record the payment on the proposal (a check, a card at the front desk, or an invoice sent from QuickBooks).')); return; }
@@ -6875,7 +6880,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var sel = el('select'); sel.setAttribute('aria-label', 'QuickBooks product'); var lab = el('label', 'lab', 'QuickBooks product'); body.appendChild(lab); body.appendChild(sel);
     var go = el('button', 'btn dsignbtn', 'Make the invoice'); go.type = 'button'; go.setAttribute('data-act', 'payinvoice'); go.disabled = true; body.appendChild(go);
     api('qboitems').then(function (j) { if (!j.ok) { body.appendChild(el('p', 'warnline', j.error || 'QuickBooks did not answer.')); return; } (j.items || []).forEach(function (it) { var op = el('option', null, it.name); op.value = it.id; if (it.id === j.pick) op.selected = true; sel.appendChild(op); }); go.disabled = !sel.value; if (!sel.value) body.appendChild(el('p', 'warnline', 'QuickBooks has no product to put on the invoice.')); });
-    go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Making the invoice…'; api('dealpay', { did: d.did, item: sel.value, email: emI.value.trim(), part: dep ? 'dep' : '' }).then(function (j) { if (!j.ok) { go.disabled = false; go.textContent = 'Make the invoice'; toast(j.error || 'No invoice.'); return; } load(function () { draw(); }, true); show(j.pay); }); });
+    go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Making the invoice…'; api('dealpay', { did: d.did, item: sel.value, email: emI.value.trim(), part: dep ? 'dep' : '', amount: dep && amt0 != null ? amt0 : undefined }).then(function (j) { if (!j.ok) { go.disabled = false; go.textContent = 'Make the invoice'; toast(j.error || 'No invoice.'); return; } load(function () { draw(); }, true); show(j.pay); }); });
   }
   /* waiting for an admin's OK (Today, for admins) */
   /* Scott's calendar (2026-12-02): when the booking links can't read the tour host's calendar, Matthew sees why and where to reconnect */

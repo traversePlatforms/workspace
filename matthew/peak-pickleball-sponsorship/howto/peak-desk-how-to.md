@@ -203,7 +203,7 @@ Proposals are for the people who make them.
 3. **Pick a tier.** The four tiers from Peak's flyer sit side by side, each with its perks: $650, $850, $1,650 and $2,000 a month. Picking one fills in how much (its price a month), how long (24 months, a 2-year term) and Category exclusivity (Yes on the $1,650 and $2,000 tiers). You can change any of them. All prices are per month, and the sponsor pays for signage on every tier.
 4. Fill in **Type of sponsor**, **How much ($ a month)** and **How long** (6, 12 or 24 months, or Other for 1 to 60). Set **Category exclusivity** to Yes or No; for Yes, type their business category.
 5. **Additional perks** is for anything on top of the tier. **Additional notes** go on the agreement (section 1.2, Additional Responsibilities or Special Terms).
-6. The total shows at the bottom, with the deposit (half the first month by default). To finish, tap **Show the sponsor** or **Save for later**.
+6. The total shows at the bottom. There is no deposit switch on this form: you set or skip the deposit in person, in the **Take deposit** bubble. To finish, tap **Show the sponsor** or **Save for later**.
 
 This is the new close, the way proposals are made since 13 December. When Matthew switches the desk to the Classic close, or for a proposal made the old way, the builder below is used instead.
 
@@ -225,7 +225,7 @@ On a phone or tablet the three steps come one at a time. On a wide computer scre
 
 Open a proposal on the card or the Proposals page. Under it, **In person** has three bubbles side by side. Do them in any order while the sponsor is with you:
 
-- **Take deposit.** **Take deposit** (an invoice and pay code) or **Record the deposit**, the same as before.
+- **Take deposit.** The amount box starts at half the first month; type another amount if you agreed one. Then **Take deposit** (an invoice and pay code for that amount) or **Paid another way** / **Record the deposit**. **Skip** means no deposit today.
 - **Go over full contract.** **Go over it** opens Scott's full agreement, filled in from the proposal, one section at a time. After Sections 1, 2 and 3 the sponsor taps the box "We went over Section ...". The desk keeps the time, who was signed in and the device. All three ticked means this bubble is done.
 - **Sign simplified version.** **Sign it** opens the short form. The sponsor checks their details, signs with a finger and ticks I agree. Its PDF stays on the proposal (**Short form PDF**).
 

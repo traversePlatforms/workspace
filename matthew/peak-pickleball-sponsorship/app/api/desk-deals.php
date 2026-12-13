@@ -161,7 +161,8 @@ function dlCalc(array $in, array $conf, array $packages): array {
     $big = $conf['depositPct'] > 0 && $total >= $conf['depositFrom'] * 100;
     $depDef = $big ? max(1, min($first, (int) round($first * $conf['depositPct'] / 100))) : 0;
     $useDep = array_key_exists('deposit', $in) && $in['deposit'] !== null ? !empty($in['deposit']) && $big : $big;
-    $dIn = $useDep ? dlMoney($in['depAmt'] ?? null) : null; $depAmt = $dIn === null ? $depDef : max(1, min($first, (int) round($dIn * 100)));
+    if ($simple) $useDep = $big;   /* 13 Dec 2026: the new form has no deposit toggle; the Take deposit bubble sets the amount (desk-closeflow.php cfDepAmt) */
+    $dIn = $useDep && !$simple ? dlMoney($in['depAmt'] ?? null) : null; $depAmt = $dIn === null ? $depDef : max(1, min($first, (int) round($dIn * 100)));
     $rest = $total - $first; $F = $N - 1; if ($F < 1 && $rest > 0) $F = 1; if ($rest <= 0) $F = 0;
     $sched = [['n' => 1, 'date' => '', 'label' => 'First payment', 'amount' => $first]];
     if ($F > 0 && $intro) {
@@ -661,7 +662,8 @@ function dlClose(array $D, array $cts, ?array $A = null): array {
     /* 13 Dec 2026, the new close (desk-closeflow.php): step 1 is the in-person step (done once its three bubbles are done or skipped), the
        welcome waits for it; Classic is as before */
     $flow = function_exists('cfFlowWhy') ? cfFlowWhy($D, $A ?? ctAll()) : ['classic', 'setting']; $ipDone = $flow[0] === 'new' && !empty($D['ip']['done']);
-    $v = dlCloseVer($D); $first = (int) $v['totals']['first']; $dep = dlDepTarget($v); $signed = !empty($D['signed']);
+    $v = dlCloseVer($D); $first = (int) $v['totals']['first']; $signed = !empty($D['signed']);
+    $dep = $flow[0] === 'new' && function_exists('cfDepAmt') ? cfDepAmt($D, $v) : dlDepTarget($v);   /* 13 Dec: on the new close the bubble's amount */
     $P = array_values(array_filter((array) ($D['pays'] ?? []), fn($p) => (int) ($p['amount'] ?? 0) > 0)); $in = array_sum(array_column($P, 'amount'));
     $a = $v['appr'] ?? null; $held = !$signed && $a && $a['state'] !== 'ok';
     $s1 = ['k' => 'deposit', 'amount' => $dep, 'paid' => $in, 'first' => $first];
@@ -677,6 +679,7 @@ function dlClose(array $D, array $cts, ?array $A = null): array {
     else $s3['state'] = $s2['state'] === 'done' ? 'next' : 'wait';
     if ($signed) $s3['signedAt'] = (int) $D['signed']['at'];
     $rest = max(0, $first - dlHad($D)); $s4 = ['k' => 'rest', 'amount' => $signed ? $rest : max(0, $first - max($in, $dep))];
+    if (!$signed && $flow[0] === 'new') $s4['amount'] = max(0, $first - ($in ?: (!empty($D['dpay']['inv']) ? (int) $D['dpay']['amount'] : ($ipDone ? 0 : $dep))));   /* the deposit taken, invoiced, or skipped */
     if (!$signed) $s4['state'] = 'wait';
     elseif ($rest === 0) { $s4 += ['state' => 'done', 'how' => $first > $in && !empty($D['dpay']['inv']) ? 'qbo' : 'paid', 'at' => $P ? (int) end($P)['at'] : (int) $D['signed']['at']]; if ($P) $s4['day'] = dlPayDay(end($P)); }
     elseif (!empty($D['pay']['inv'])) $s4 += ['state' => 'done', 'how' => 'qbo', 'at' => (int) ($D['pay']['at'] ?? 0), 'doc' => (string) ($D['pay']['doc'] ?? $D['pay']['inv']), 'invAmt' => (int) ($D['pay']['amount'] ?? 0), 'by' => (string) ($D['pay']['by'] ?? '')];

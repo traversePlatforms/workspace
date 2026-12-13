@@ -342,7 +342,12 @@ function qbTakeDeposit(array $D, array $b, string $me): array {
     $v = dlLast($D); $who = dlEmailOf($D); $typed = strtolower(clean($b['email'] ?? '', 160)); $email = filter_var($typed, FILTER_VALIDATE_EMAIL) ? $typed : $who['email'];
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => 'Type the email the invoice goes to.'];
     $c = qbCustomer((string) $D['company'], $email); if (isset($c['error'])) return $c; if ($c['id'] === '') return ['error' => 'QuickBooks did not add the customer.'];
-    $amt = dlDepTarget($v); $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
+    $amt = dlDepTarget($v); $nw = function_exists('cfFlowWhy') && cfFlowWhy($D, ctAll())[0] === 'new';
+    if ($nw) {   /* 13 Dec 2026: the new close's Take deposit bubble sends the amount (more than $0, at most the first payment); kept on the proposal */
+        $f = (int) dlCloseVer($D)['totals']['first'];
+        if (isset($b['amount']) && $b['amount'] !== '' && $b['amount'] !== null) { $x = cfDepIn($b['amount'], $f); if (isset($x['error'])) return $x; $amt = $x['amt']; } else $amt = cfDepAmt($D);
+    }
+    $what = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $v['lines']));
     $x = qbApi('POST', '/invoice', ['CustomerRef' => ['value' => $c['id']], 'BillEmail' => ['Address' => $email], 'TxnDate' => date('Y-m-d'), 'DueDate' => date('Y-m-d'), 'AllowOnlineACHPayment' => true, 'AllowOnlineCreditCardPayment' => true,
         'Line' => [['Amount' => round($amt / 100, 2), 'DetailType' => 'SalesItemLineDetail', 'Description' => mb_substr('Peak Pickleball sponsorship, deposit on the first payment: ' . $what, 0, 4000), 'SalesItemLineDetail' => ['ItemRef' => ['value' => $item], 'Qty' => 1, 'UnitPrice' => round($amt / 100, 2)]]],
         'PrivateNote' => 'Peak desk deal ' . $did . ' v' . $v['v'] . ', deposit']);
@@ -352,7 +357,7 @@ function qbTakeDeposit(array $D, array $b, string $me): array {
     $online = !empty($g['j']['Invoice']['AllowOnlineACHPayment']) || !empty($g['j']['Invoice']['AllowOnlineCreditCardPayment']);
     $pay = ['inv' => $iid, 'doc' => (string) ($I['DocNumber'] ?? ''), 'amount' => $amt, 'email' => $email, 'name' => $email === $who['email'] ? $who['name'] : '', 'link' => preg_match('#^https://#', $link) ? $link : '', 'cust' => $c['id'], 'item' => $item, 'by' => $me, 'at' => time(), 'env' => (string) (qbState()['env'] ?? ''), 'part' => 'dep'];
     $pay['payOk'] = $pay['link'] !== '' && $online; if (!$pay['payOk']) $pay['why'] = qbPaymentsOff();
-    dlLock(function () use ($did, $pay) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$did]['dpay'] = $pay;
+    dlLock(function () use ($did, $pay, $nw) { $all = dlJ('deals.json', ['deals' => []]); $all['deals'][$did]['dpay'] = $pay; if ($nw) $all['deals'][$did]['ip']['dep']['amt'] = (int) $pay['amount'];
         /* 8 Dec 2026: a proposal made after this build gets "Send the welcome and agreement by themselves" on with its deposit link (desk-auto.php) */
         if (!isset($all['deals'][$did]['auto']) && function_exists('acNew') && acNew($all['deals'][$did])) $all['deals'][$did]['auto'] = ['on' => true, 'by' => 'default', 'at' => time()];
         dlW('deals.json', $all); });

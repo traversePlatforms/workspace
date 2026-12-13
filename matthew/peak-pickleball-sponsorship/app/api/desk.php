@@ -408,6 +408,8 @@ if (PHP_SAPI === 'cli') {
        (acKick); --no-qb skips asking QuickBooks; DESK_AC_SLEEP (the tests: 0) is the wait before the second pass (75 s) */
     /* the new close (13 Dec 2026, desk-closeflow.php): Scott's full agreement or the short form into contracts.json, a new version (the old
        ones stay): php desk.php cfload full|sf <file> --go "<Matthew's words>" */
+    /* 13 Dec 2026: the agreement's fields for one proposal as they would merge now (read only; checks the deposit's first-payment terms) */
+    if ($cmd === 'ctvals' && $name !== '') { $x = ctDealFor($name); if (isset($x['error'])) { $json($x); exit(1); } [$D, $ver, $R] = $x; $A = ctAll(); $f = function_exists('acFields') ? acFields($D, $R) : ctFromCard($R, $A); $json(ctVals($D, $ver, $f, ctConf($A), ctNow())); exit(0); }
     if ($cmd === 'cfload') { $gi = array_search('--go', $argv, true); $r = cfLoad((string) ($argv[2] ?? ''), (string) ($argv[3] ?? ''), $gi !== false ? (string) ($argv[$gi + 1] ?? '') : '');
         echo json_encode($r), "\n"; exit(isset($r['error']) ? 1 : 0); }
     if ($cmd === 'autoclose') { $sl = getenv('DESK_AC_SLEEP'); $r = acRun(!in_array('--no-qb', $argv, true), $sl !== false && $sl !== '' ? (int) $sl : 75);

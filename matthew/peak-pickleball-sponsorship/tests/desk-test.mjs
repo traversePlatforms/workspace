@@ -3396,6 +3396,32 @@ try {
     ok((await b('ctdealpost', { did: d2, what: 'welcome', to: 'jo@newclose.example', preview: 1 }))._status === 409, 'and the welcome cannot be sent by hand before the step finishes');
     /* skipping all three also finishes it */
     await b('cfstep', { did: d2, what: 'over', do: 'skip' }); r = await b('cfstep', { did: d2, what: 'sf', do: 'skip' }); ok(r.ok && r.finished && raw()[d2].ip.done, 'done + skipped + skipped: finished');
+    /* 13 Dec, later (Matthew: "shouldnt the deposit part be in the section that has the skip?"): the new form has no deposit toggle; the
+       Take deposit bubble owns the amount, half the first month by default, typed over there; it flows to the invoice, the short form and the
+       first-payment terms */
+    r = await b('dealsave', { id: co, simple: { type: 'Med spa', amount: 1650, tier: 3 }, months: 24, plan: 'monthly', start: '2027-01-01', deposit: false, depAmt: '100' }); const d6 = r.did;
+    V = raw()[d6].versions[0]; let D6 = await dealOf(d6);
+    ok(r.ok && V.deposit === true && V.depositAmt === 82500 && !V.depositSet, 'the new form: a deposit toggle or amount sent anyway is not used; the proposal carries the default, half the first month ($825)');
+    ok(D6.ip.dep.amt === 82500 && D6.ip.dep.def === 82500 && D6.ip.dep.set === false && D6.close.steps[0].amount === 82500 && D6.close.steps[3].amount === 82500, 'the Take deposit bubble starts at half the first month ($825); step 4 would be the other $825');
+    ok((await b('dealpay', { did: d6, item: '7', part: 'dep', amount: '0' })).error === 'The deposit is more than $0.' && (await b('dealpay', { did: d6, item: '7', part: 'dep', amount: '2000' })).error === 'The deposit is at most the first payment ($1,650).' && !raw()[d6].dpay, 'the bubble’s amount: more than $0, at most the first payment');
+    r = await b('dealpay', { did: d6, item: '7', part: 'dep', amount: '500' }); const inv6 = QB.invoices[r.pay && r.pay.inv]; D6 = await dealOf(d6);
+    ok(r.ok && r.pay.amount === 50000 && inv6 && inv6.Line[0].Amount === 500 && raw()[d6].dpay.amount === 50000 && raw()[d6].ip.dep.amt === 50000 && D6.ip.dep.amt === 50000 && D6.ip.dep.set && D6.ip.dep.state === 'wait', 'Take deposit with $500 typed: the QuickBooks invoice is for $500, kept on the proposal; the bubble waits for the payment');
+    ok(D6.close.steps[0].amount === 50000 && D6.close.steps[0].inv.amount === 50000 && D6.close.steps[3].amount === 115000, 'the close follows it: the deposit $500, the rest of the first payment $1,150');
+    { const P6 = await b('cfprep', { did: d6 }); ok(/Sponsor is paying a deposit of \$500 by QuickBooks invoice/.test(P6.sf.text), 'the short form, invoice not paid yet: “Sponsor is paying a deposit of $500 by QuickBooks invoice …”'); }
+    inv6.Balance = 0; r = await b('dealpaycheck', { did: d6, part: 'dep' }); D6 = await dealOf(d6);
+    ok(r.paid && raw()[d6].pays.length === 1 && raw()[d6].pays[0].amount === 50000 && D6.ip.dep.state === 'done', 'paid: $500 recorded, the bubble is done');
+    { const P6 = await b('cfprep', { did: d6 }); ok(/Sponsor paid a deposit of \$500 by/.test(P6.sf.text) && !/\$825/.test(P6.sf.text), 'the short form’s Today’s deposit: $500'); }
+    { const fv = await new Promise((rs) => execFile('php', [join(WEB, 'api/desk.php'), 'ctvals', d6], { encoding: 'utf8', env }, (e, so) => { try { rs(JSON.parse(so)); } catch { rs({}); } }));
+      ok(/^\$1,650, in two parts: a \$500 deposit, paid on .+, and the remaining \$1,150, which Peak invoices once this agreement is signed$/.test(fv.first_payment_terms || '') && /Sponsor paid a deposit of \$500/.test(fv.deposit_today || ''), 'the agreement’s fields: first-payment terms “$1,650, in two parts: a $500 deposit … and the remaining $1,150”; today’s deposit $500'); }
+    /* Skip still works with the amount there; and Record opens with the bubble's amount (the page passes it) */
+    r = await b('dealsave', { id: co, simple: { type: 'Gym', amount: 850, tier: 2 }, months: 24, plan: 'monthly', start: '2027-01-01' }); const d7 = r.did;
+    await b('cfstep', { did: d7, what: 'dep', do: 'skip' }); await b('cfstep', { did: d7, what: 'over', do: 'skip' }); r = await b('cfstep', { did: d7, what: 'sf', do: 'skip' }); let D7 = await dealOf(d7);
+    ok(r.finished && D7.ip.dep.state === 'skip' && !raw()[d7].dpay && D7.close.steps[0].state === 'done' && D7.close.steps[0].skip && (await b('cfprep', { did: d7 })).sf.text.includes('No deposit was taken today.'), 'Skip on Take deposit: no deposit today, nothing invoiced; all three skipped finishes it');
+    /* Classic keeps its own: the proposal's toggle and amount, and the bubble's amount is not used */
+    r = await b('dealsave', { id: co, ...classicLine, depAmt: '300' }); const d8 = r.did; await b('cfflow', { did: d8, classic: true });
+    r = await b('dealpay', { did: d8, item: '7', part: 'dep', amount: '1' }); ok(r.ok && r.pay.amount === 30000 && !(raw()[d8].ip && raw()[d8].ip.dep) && (await dealOf(d8)).close.steps[0].amount === 30000, 'Classic: the deposit is the proposal’s own ($300 typed on it); an amount sent with Take deposit is not used');
+    r = await b('dealsave', { id: co, ...classicLine, deposit: false }); const d9 = r.did; await b('cfflow', { did: d9, classic: true }); ok(raw()[d9].versions[0].deposit === false && (await dealOf(d9)).close.steps[0].amount === 100000, 'Classic: the deposit toggle off still means the whole first payment today, as before');
+    for (const dd of [d6, d7, d8, d9]) await a('dealdel', { did: dd }).catch(() => {});
     /* per proposal: Use the classic close */
     r = await b('dealsave', { id: co, ...classicLine }); const d3 = r.did; ok((await dealOf(d3)).close.flow === 'new', 'a classic-form proposal made now is on the new close too');
     r = await b('cfflow', { did: d3, classic: true }); let D3 = await dealOf(d3);
@@ -6551,6 +6577,7 @@ try {
     await click('.dsimp .dtier[data-tier="3"]', 300);
     await js(`(()=>{const i=document.querySelector('.dsimp [data-f="amount"]');i.value='1650';i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`);   /* 13 Dec: the closer types the agreed price */
     ok(await js(`(()=>{const s=document.querySelector('.dsimp');return s.querySelector('[data-f="amount"]').value==='1650'&&s.querySelector('[data-excl="yes"]').getAttribute('aria-pressed')==='true'&&!s.querySelector('[data-f="excat"]').hidden&&/\\$1,650.00 a month|\\$1,650 a month/.test(s.querySelector('.dsum b').textContent)&&/\\$39,600/.test(s.querySelector('.dsum b').textContent)})()`), 'picking $1,650 / month: exclusivity Yes with its category box; the sum reads $1,650 a month × 24 months = $39,600');
+    ok(await js(`(()=>{const s=document.querySelector('.dsimp');return !s.querySelector('[data-act="deposit"]')&&!s.querySelector('.ddepamt')&&!/Take a deposit/.test(s.textContent)&&/Deposit: taken in person \\(about \\$825, half the first month\\)/.test(s.querySelector('.dsum p').textContent)})()`), 'the new form has no deposit toggle or amount; the sum says “Deposit: taken in person (about $825, half the first month)”');
     await js(`(()=>{const s=document.querySelector('.dsimp'),set=(f,v)=>{const i=s.querySelector('[data-f="'+f+'"]');i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}))};set('type','Yoga studio');set('excat','Yoga and pilates');set('perks','A spot on the spring flyer');set('notes','Logo files due by 15 January.');return 1})()`);
     await shotF('proposal-tiers-1366.png');
     await click('.dsimp [data-act="dealsave"]', 1500);
@@ -6559,8 +6586,13 @@ try {
     /* the In person bubbles */
     await openCard(co); await sleep(400); await click(`.detail .dline[data-did="${dS.did}"] .dlt`, 600);
     const SEL = `.detail .dealblk[data-did="${dS.did}"]`;
-    ok(await jsUntil(`(()=>{const b=document.querySelector('${SEL}');if(!b)return false;const p=b.querySelectorAll('.ipbox .ipb');return p.length===3&&/Take deposit/.test(p[0].textContent)&&/Go over full contract/.test(p[1].textContent)&&/Sign simplified version/.test(p[2].textContent)&&[...p].every(x=>x.querySelector('[data-act="ipskip"]'))&&/Yoga studio · \\$1,650 \\/ month tier/.test(b.textContent)&&/Category exclusivity: Yes, Yoga and pilates/.test(b.textContent)&&/Additional notes: Logo files due/.test(b.textContent)&&!b.querySelector('.autobox')&&!!b.querySelector('[data-act="cfflow"]')})()`), 'the proposal: In person, three bubbles each with Skip; the tier, exclusivity and notes on it; no Classic automatic switch; Use the classic close');
+    ok(await jsUntil(`(()=>{const b=document.querySelector('${SEL}');if(!b)return false;const p=b.querySelectorAll('.ipbox .ipb');return p.length===3&&/Take deposit/.test(p[0].textContent)&&/Go over full contract/.test(p[1].textContent)&&/Sign simplified version/.test(p[2].textContent)&&[...p].every(x=>x.querySelector('[data-act="ipskip"]'))&&/Yoga studio · Tier 3(?! tier)/.test(b.textContent)&&/Category exclusivity: Yes, Yoga and pilates/.test(b.textContent)&&/Additional notes: Logo files due/.test(b.textContent)&&!b.querySelector('.autobox')&&!!b.querySelector('[data-act="cfflow"]')})()`), 'the proposal: In person, three bubbles each with Skip; the tier, exclusivity and notes on it; no Classic automatic switch; Use the classic close');
     await js(`(()=>{const e=document.querySelector('${SEL} .ipbox');e.scrollIntoView({block:'start'});let p=e.parentElement;while(p&&p.scrollHeight<=p.clientHeight+2)p=p.parentElement;if(p)p.scrollTop-=150;return 1})()`); await sleep(200); await shotF('bubbles-1366.png');
+    /* the deposit's amount lives in its bubble (13 Dec, later) */
+    ok(await js(`(()=>{const p=document.querySelector('${SEL} .ipb[data-ip="dep"]'),i=p.querySelector('[data-f="ipdepamt"]');return !!i&&i.value==='825'&&/Half the first month is \\$825/.test(p.textContent)&&!!p.querySelector('[data-act="ipskip"]')&&!!p.querySelector('[data-act="dealpaid"]')})()`), 'Take deposit: an amount box at half the first month ($825), with Skip and Paid another way / Record the deposit');
+    await js(`(()=>{const i=document.querySelector('${SEL} [data-f="ipdepamt"]');i.value='400';i.dispatchEvent(new Event('input',{bubbles:true}));return 1})()`); await click(`${SEL} .ipb[data-ip="dep"] [data-act="dealpaid"]`, 800);
+    ok(await jsUntil(`(()=>{const f=document.querySelector('.dpaidf [data-f="amount"]');return !!f&&f.value==='400'})()`), 'the amount typed there ($400) opens Record the deposit with $400');
+    await click('.sheet .close', 300);
     /* Skip and Undo skip */
     await click(`${SEL} .ipb[data-ip="sf"] [data-act="ipskip"]`, 1500);
     ok(await jsUntil(`(()=>{const p=document.querySelector('${SEL} .ipb[data-ip="sf"]');return !!p&&p.getAttribute('data-state')==='skip'&&/Skipped by/.test(p.textContent)&&!!p.querySelector('[data-act="ipunskip"]')})()`), 'Skip on Sign simplified version: Skipped by who and when, with Undo skip');
