@@ -154,6 +154,19 @@ echo json_encode(['ok' => true, 'today' => '2026-12-12', 'last' => ['from' => '2
       N = await nums('surge'); ok(N.groups.length === 1 && N.groups[0].figs.includes('3=Drafts waiting for an OK') && N.notes.some(t => /LinkedIn and Facebook/.test(t)), 'Surge numbers: Posts, and what is not pulled said ' + JSON.stringify(N));
       N = await nums('traverse');
       ok(N.groups.map(g => g.src.split(' (')[0]).join('|') === 'Prospect Desk|Traverse client list|Posts' && N.notes.some(t => /paused/.test(t)), 'Traverse numbers: prospects, clients, posts, the paused site ' + JSON.stringify(N.groups.map(g => g.src)));
+      /* 13 Dec 2026 (Matthew: "the numbers sections in each home page needs to be stored in a bubble"): closed to start, title + one line, a tap opens it, remembered */
+      await pg.goto(base + 'sixfold/', { waitUntil: 'networkidle0' }); await pg.evaluate(() => localStorage.removeItem('home.nums.open.sixfold')); await pg.reload({ waitUntil: 'networkidle0' }); await new Promise(r => setTimeout(r, 400));
+      const NB = () => pg.evaluate(() => { const w = document.querySelector('section[data-co] .nbx'), b = w.querySelector('.nbi'), t = w.querySelector('.nbtog'); return { shut: w.classList.contains('shut'), hidden: b.hidden, h: Math.round(w.getBoundingClientRect().height), title: t.querySelector('.nbtl b').textContent, sum: t.querySelector('.nbsum').textContent, exp: t.getAttribute('aria-expanded'), h2s: document.querySelectorAll('section[data-co] h2').length }; });
+      let nb = await NB();
+      ok(nb.shut && nb.hidden && nb.exp === 'false' && nb.h < 90 && nb.title === 'Numbers' && nb.sum === 'Last week: 2 jobs · $749' && nb.h2s === 1, 'numbers bubble: closed to start, title + one line ' + JSON.stringify(nb));
+      if (process.env.HOME_SHOTS) await pg.screenshot({ path: path.join(process.env.HOME_SHOTS, 'sixfold-numbers-shut-1366.png'), fullPage: true });
+      await pg.click('section[data-co] .nbtog'); nb = await NB();
+      ok(!nb.shut && !nb.hidden && nb.exp === 'true' && nb.h > 300, 'numbers bubble: a tap opens the full numbers ' + JSON.stringify(nb));
+      await pg.reload({ waitUntil: 'networkidle0' }); await new Promise(r => setTimeout(r, 300)); nb = await NB();
+      ok(!nb.shut, 'numbers bubble: stays open on this device after a reload');
+      await pg.click('section[data-co] .nbtog'); await pg.goto(base + 'surge/', { waitUntil: 'networkidle0' }); await new Promise(r => setTimeout(r, 400)); nb = await NB();
+      ok(nb.shut && nb.sum === '3 post drafts · 0 published', 'numbers bubble: Surge closed, its own line ' + JSON.stringify(nb));
+      await pg.goto(base + 'traverse/', { waitUntil: 'networkidle0' }); await new Promise(r => setTimeout(r, 400));
       const WB = async () => pg.evaluate(() => { const s = [...document.querySelectorAll('section')].find(x => x.getAttribute('aria-label') === 'Websites'); return [...s.querySelectorAll('.client')].map(a => { const r = a.getBoundingClientRect(); return { top: Math.round(r.top), left: Math.round(r.left), w: Math.round(r.width), h: Math.round(r.height), img: !!a.querySelector('.lg img'), url: a.textContent }; }); });
       let wb = await WB();
       ok(wb.length === 4 && new Set(wb.map(x => x.top)).size === 1 && wb.every(x => x.img && x.h < 170), 'websites: all 4 on one line at 1366, picture kept, smaller ' + JSON.stringify(wb.map(x => [x.top, x.w, x.h])));

@@ -238,7 +238,7 @@
     });
   }
   function numbersCard(s) {
-    var box = el('div', 'nb'); box.setAttribute('aria-live', 'polite');
+    var box = el('div', 'nbi'); box.setAttribute('aria-live', 'polite');   /* inside the numbers bubble (13 Dec 2026) */
     var msg = el('p', 'nbm', 'Loading the numbers…'); box.appendChild(msg);
     var group = function (g) {
       var d = el('div', 'nbg'), h = el('div', 'nbh');
@@ -303,7 +303,21 @@
       set(openNow()); bt.addEventListener('click', function () { set(body.hidden); });
       sec.appendChild(body); main.appendChild(sec); return;
     }
-    if (s.kind === 'numbers') { sec.setAttribute('data-co', s.co); sec.appendChild(numbersCard(s)); main.appendChild(sec); return; }
+    if (s.kind === 'numbers') {
+      /* 13 Dec 2026 (Matthew: "the numbers sections in each home page needs to be stored in a bubble"): one bubble, closed to start, with the
+         title and one short line of numbers; a tap opens the full numbers inside it. Remembered per company on this device. */
+      sec.setAttribute('data-co', s.co); sec.removeChild(sec.querySelector('h2'));
+      var nw = el('div', 'nb nbx'), nh = el('h2', 'nbhd'), nt = el('button', 'nbtog'); nt.type = 'button';
+      var nl = el('span', 'nbtl'); nl.appendChild(el('b', null, s.title)); var ns = el('small', 'nbsum'); ns.hidden = true; nl.appendChild(ns); nt.appendChild(nl);
+      var nhs = el('em', 'tdhs'); nt.appendChild(nhs); var nch = el('i', null, '⌄'); nch.setAttribute('aria-hidden', 'true'); nt.appendChild(nch);
+      nh.appendChild(nt); nw.appendChild(nh);
+      var nb = numbersCard(s); nb.id = 'nb-body-' + s.co; nt.setAttribute('aria-controls', nb.id); nw.appendChild(nb);
+      var nkey = 'home.nums.open.' + s.co, nOpen = function () { var v = null; try { v = localStorage.getItem(nkey); } catch (e) {} return v === '1'; };
+      var nset = function (o, save) { nhs.textContent = o ? 'Hide' : 'Show'; nt.setAttribute('aria-expanded', o ? 'true' : 'false'); nb.hidden = !o; nw.classList.toggle('shut', !o); if (save) try { localStorage.setItem(nkey, o ? '1' : '0'); } catch (e) {} };
+      nset(nOpen(), false); nt.addEventListener('click', function () { nset(nb.hidden, true); });
+      cardNums({ nums: s.co }, ns);
+      sec.appendChild(nw); main.appendChild(sec); return;
+    }
     /* small: true (12 Dec 2026, Matthew: "make those widget a little bit smaller still keep the graphic and url just maybe small so that all 4
        can fit on the line"): four to a row on a computer, two by two on a phone */
     var g = el('div', s.kind === 'clients' ? 'clients' + (s.small ? ' sm' : '') : s.kind === 'stats' ? 'svs' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
