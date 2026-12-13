@@ -12,6 +12,9 @@ const G_CAL_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 /* 25 Nov: Google approved project 808186776004 for the Business Profile API (case 0-9004000042336). business.manage rides on the same
    J.A.R.V.I.S. calendar connect (only the Traverse account uses it), so one reconnect lets the nightly pull read Peak's profile and reviews. */
 const G_GBP_SCOPE = 'https://www.googleapis.com/auth/business.manage';
+/* 13 Dec 2026 (Matthew: "i give you permission to do it", for a Gmail filter on the DMARC reports): Gmail settings (filters and labels'
+   settings; not forwarding to other addresses, that is settings.sharing), on the same J.A.R.V.I.S. calendar connect (the Traverse account). */
+const G_SET_SCOPE = 'https://www.googleapis.com/auth/gmail.settings.basic';
 
 function gClient(): array {
     $c = cfg();
@@ -40,7 +43,7 @@ function gAuthUrl(bool $cal = false, bool $hub = false): string {
     $_SESSION['gstate'] = bin2hex(random_bytes(16));
     $_SESSION['greturn'] = $cal ? ($hub ? 'hub' : 'jarvis/') : '';   /* a calendar connect started on J.A.R.V.I.S. goes back there (inside the hub: the hub, which reopens its last tab) */
     return 'https://accounts.google.com/o/oauth2/v2/auth?' . http_build_query(['client_id' => gClient()['id'], 'redirect_uri' => gRedirect(), 'response_type' => 'code',
-        'scope' => G_SCOPES . ($cal ? ' ' . G_CAL_SCOPE . ' ' . G_GBP_SCOPE : ''), 'access_type' => 'offline', 'prompt' => 'consent select_account', 'include_granted_scopes' => 'true', 'state' => $_SESSION['gstate']]);
+        'scope' => G_SCOPES . ($cal ? ' ' . G_CAL_SCOPE . ' ' . G_GBP_SCOPE . ' ' . G_SET_SCOPE : ''), 'access_type' => 'offline', 'prompt' => 'consent select_account', 'include_granted_scopes' => 'true', 'state' => $_SESSION['gstate']]);
 }
 /** where the oauth answer sends the page back to (set by gAuthUrl, used once) */
 function gReturn(): string { aSessionStart(); $r = (string) ($_SESSION['greturn'] ?? ''); unset($_SESSION['greturn']); return $r === 'hub' ? '../hub-cc1f31de/' : ($r === 'jarvis/' ? 'jarvis/' : ''); }
