@@ -1121,7 +1121,7 @@ function ctAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($action === 'ctfile') { ctFileOut((string) ($_GET['cid'] ?? ''), (string) ($_GET['k'] ?? 'pdf')); }
     if ($action === 'ctpdfprev') ctPdfPreview((string) ($_GET['did'] ?? ''), $ME);
     if (!$isPost) fail('POST required', 405);
-    if (in_array($action, CT_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
+    if (in_array($action, CT_ADMIN, true) && $ROLE !== 'admin' && !($action === 'ctretpl' && prAll($ME, $ROLE))) fail('Only an admin does that.', 403);   /* 13 Dec 2026: moving one agreement to the newest wording = the proposal leads too */
     $look = $action === 'ctprep' || (in_array($action, ['ctpost', 'ctdealpost'], true) && !empty($body['preview']));
     if ($ME === 'Claude Check' && !$look) fail('This account only looks, so nothing is saved.', 403);
     /* 8 Dec 2026 (Matthew): a proposal someone else made is read only (only its maker, Matthew and Brandon act on it) */

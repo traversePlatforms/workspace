@@ -1377,7 +1377,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
      seller the figures behind them either. */
   var ADMIN_SUBS = { settings: 1, report: 1, pl: 1, pk: 1, offer: 1, better: 1, dealset: 1 };
   var isAdmin = function () { return !!(S.data && S.data.me.role === 'admin'); };
-  var mayTerms = function () { return !!(S.data && (S.data.me.role === 'admin' || S.data.me.special)); };   /* 13 Dec 2026: special terms = admins + Brandon and Scott */
+  var mayTerms = function () { return !!(S.data && (S.data.me.role === 'admin' || S.data.me.special)); };   /* 13 Dec 2026 (Matthew: "Brandon and scott should have full acess to the proposal/make propsoals and all functionalities that come with that"): the proposal tools (special terms, intro price, Change terms, approve a price, autopay stop/resume) = admins + the proposal leads (me.special = prAll: Brandon, Scott) */
   var DESC_SELLER = { sponsor: 'Your email and booking link, your alerts (a notice on your phone or computer when an email comes in), your calendar link and the look.', expo: 'The questions for Peak and the competing venues, your email and booking link, your alerts, your calendar link and the look.' };
   /* the research account (2026-11-21, Claire): Companies (or Organisations) and Look only; on a card, what she found and where (the server
      refuses everything else, desk.php RESEARCH_OK) */
@@ -5993,7 +5993,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var toI = el('input'); toI.placeholder = 'Name, role'; toI.value = st.to; toI.setAttribute('aria-label', 'Prepared for'); toI.addEventListener('input', function () { st.to = toI.value; }); of.box.appendChild(el('label', 'lab', 'Prepared for')); of.box.appendChild(toI);
     var ntI = el('textarea'); ntI.rows = 2; ntI.placeholder = 'Note for the team (the sponsor never sees it)'; ntI.value = st.note; ntI.addEventListener('input', function () { st.note = ntI.value; }); of.box.appendChild(ntI);
     /* 4 Dec 2026 (Matthew, Travelin Toms): an admin's intro price and special terms; on the agreement; a seller sees them, never changes them */
-    if (isAdmin()) {
+    if (mayTerms()) {
       var iw = el('div', 'dintro'), iN = el('input'), iA = el('input'); iN.inputMode = 'numeric'; iA.inputMode = 'decimal'; iN.className = 'dintron'; iA.className = 'dintroa';
       iN.setAttribute('aria-label', 'Intro price: how many payments'); iA.setAttribute('aria-label', 'Intro price: each payment ($)'); iN.placeholder = 'e.g. 2'; iA.placeholder = 'e.g. 1250'; iN.value = st.introN || ''; iA.value = st.introAmt || '';
       var ich = function () { st.introN = iN.value.trim(); st.introAmt = iA.value.trim(); calc(); }; iN.addEventListener('input', ich); iA.addEventListener('input', ich);
@@ -6004,7 +6004,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var spI = el('textarea'); spI.rows = 6; spI.className = 'dspecial'; spI.placeholder = 'Special terms for this sponsor (on the agreement, under their own heading)'; spI.value = st.special || ''; spI.addEventListener('input', function () { st.special = spI.value; });
       of.box.appendChild(el('label', 'lab', 'Special terms (on the agreement)')); of.box.appendChild(spI);
     }
-    if (!isAdmin() && st.introN) of.box.appendChild(el('p', 'soft', 'This proposal has an intro price set by an admin. It stays as it is.'));
+    if (!mayTerms() && st.introN) of.box.appendChild(el('p', 'soft', 'This proposal has an intro price set by Matthew, Brandon or Scott. It stays as it is.'));
     if (!mayTerms() && st.special) of.box.appendChild(el('p', 'soft', 'This proposal has special terms set by an admin, Brandon or Scott. They stay as they are.'));
     /* the bar at the bottom: the running total, Back and Next; on the last step (or a computer) Save for later and Show the sponsor */
     var bar = el('div', 'dbar'), bt = el('div', 'dbt'), btB = el('b'), btS = el('small'); bt.appendChild(btB); bt.appendChild(btS); bar.appendChild(bt); bt.setAttribute('aria-live', 'polite');
@@ -6027,7 +6027,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
         var A = arrOf(t.kind), mine = A.filter(function (o) { return o.k === t.s.k; }), low = false; t.pr.textContent = tagOf(t.kind, t.s, mine[0]);
         t.rows.forEach(function (row) { var l = c.error ? null : c.lines.filter(function (x) { return x.kind === t.kind; })[A.indexOf(row._o)]; row._need.hidden = true; if (!l) return;
           if (l.noPrice) { row._need.hidden = false; row._need.textContent = 'Type the price a month'; }
-          else if (l.below) { low = true; row._need.hidden = false; row._need.textContent = 'Below ' + dollars(l.floor) + (isAdmin() ? ': you are an admin, so saving approves it' : ' needs Matthew’s OK'); } });
+          else if (l.below) { low = true; row._need.hidden = false; row._need.textContent = 'Below ' + dollars(l.floor) + (mayTerms() ? ': your OK counts, so saving approves it' : ' needs Matthew’s OK'); } });
         t.b.classList.toggle('below', low);
       });
       if (mf) { var nOn = more.filter(function (m) { return st.ad.some(function (o) { return o.k === m.k; }); }).length; mf.count.textContent = nOn ? nOn + ' on' : ''; }
@@ -6038,20 +6038,20 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       sum.classList.toggle('none', !!why); sum.setAttribute('data-total', has ? String(c.totals.total) : '');
       if (has && !why) { var tdy = c.deposit ? cents(c.depositAmt) + ' deposit today' : cents(c.totals.first) + ' today'; sumB.textContent = cents(c.totals.total) + ' total · ' + tdy; sumP.textContent = restLine(c); btB.textContent = cents(c.totals.total) + ' total · ' + tdy; }
       else { sumB.textContent = why; sumP.textContent = ''; btB.textContent = has ? cents(c.totals.total) + ' total' : 'Nothing picked yet'; }
-      sumN.hidden = !(below.length && !isAdmin()); sumN.setAttribute('data-need', '1'); sumN.textContent = sumN.hidden ? '' : 'The price on ' + below.join(', ') + ' needs Matthew’s OK before they sign. Saving sends him an alert.';
-      btS.textContent = why || (below.length && !isAdmin() ? 'Needs Matthew’s OK on the price' : c.months + ' months · ' + ({ full: 'up front', monthly: 'monthly', quarterly: 'quarterly' })[c.plan]); btS.className = why || (below.length && !isAdmin()) ? 'warn' : '';
+      sumN.hidden = !(below.length && !mayTerms()); sumN.setAttribute('data-need', '1'); sumN.textContent = sumN.hidden ? '' : 'The price on ' + below.join(', ') + ' needs Matthew’s OK before they sign. Saving sends him an alert.';
+      btS.textContent = why || (below.length && !mayTerms() ? 'Needs Matthew’s OK on the price' : c.months + ' months · ' + ({ full: 'up front', monthly: 'monthly', quarterly: 'quarterly' })[c.plan]); btS.className = why || (below.length && !mayTerms()) ? 'warn' : '';
       if (!c.error) { var unit = c.plan === 'full' || c.totals.first !== c.totals.period + c.totals.once ? 'payment' : c.plan === 'quarterly' ? 'quarter' : 'month';
         depL.hidden = !c.depositOk; depC.checked = c.deposit; depT.textContent = 'Take a deposit today: ' + (+C.depositPct === 50 ? 'half the first ' + unit : C.depositPct + '% of the first ' + unit) + ' (' + cents(c.depositAmt) + ')';
         depW.hidden = !c.depositOk || !c.deposit; if (document.activeElement !== depI) depI.placeholder = (c.depositAmt / 100).toFixed(c.depositAmt % 100 ? 2 : 0);
         fIn.placeholder = cents(c.dfirst).replace('$', '') + (c.plan === 'full' ? ' (all of it)' : ' (the first ' + (c.plan === 'quarterly' ? 'quarter' : 'month') + (c.totals.once ? ' + set-up' : '') + ')'); }
       else depL.hidden = depW.hidden = true;
-      later.disabled = show.disabled = sendB.disabled = !!why || (below.length && !isAdmin()); later.disabled = show.disabled = !!why; show.textContent = below.length && !isAdmin() ? 'Send to Matthew' : 'Show the sponsor';
+      later.disabled = show.disabled = sendB.disabled = !!why || (below.length && !mayTerms()); later.disabled = show.disabled = !!why; show.textContent = below.length && !mayTerms() ? 'Send to Matthew' : 'Show the sponsor';
     }
     var doSave = function (andShow) {
       if (!cur || cur.error) return; later.disabled = show.disabled = true;
       var body = { id: r.id, did: d ? d.did : '', pk: st.pk.map(function (o) { return { k: o.k, qty: o.qty, price: o.price }; }), ad: st.ad.map(function (o) { return { k: o.k, qty: o.qty, price: o.price, waive: !!o.waive }; }),
         cu: st.cu.filter(function (x) { return String(x.name).trim() || num(x.amount) != null; }).map(function (x) { return { name: x.name, amount: x.amount, per: x.per }; }), months: st.months, plan: st.plan, start: st.start, first: st.first, deposit: cur.depositOk ? cur.deposit : false, depAmt: cur.deposit ? st.depAmt : null, to: st.to, note: st.note };
-      if (isAdmin()) { body.special = st.special || ''; body.introN = st.introN || 0; body.introAmt = st.introAmt === '' ? null : st.introAmt; }
+      if (mayTerms()) { body.special = st.special || ''; body.introN = st.introN || 0; body.introAmt = st.introAmt === '' ? null : st.introAmt; }
       S.dOpen = S.dOpen || {}; if (d) S.dOpen[d.did] = 1; else S.dOpenNew = r.id;   /* the one saved opens on the card (30 Nov late) */
       save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
         S.dOpenNew = null; if (j && j.did) S.dOpen[j.did] = 1;
@@ -6246,12 +6246,12 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     qbHandBox(d, b);
     var row = el('div', 'seg dacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; };
     var fixed = !!(d.pays && d.pays.length) || !!(d.pay && (d.pay.inv || d.pay.paid));
-    if (isAdmin() && moreOn()) B('Change terms', 'dealterms', function () { termsSheet(r, d); });   /* 9 Dec (Matthew): price, length, start; same agreement link. 9 Dec .8 (Matthew: "only you and i need to be able to change terms"): his own login only */
+    if (mayTerms()) B('Change terms', 'dealterms', function () { termsSheet(r, d); });   /* 9 Dec (Matthew): price, length, start; same agreement link. 9 Dec .8 (Matthew: "only you and i need to be able to change terms"): his own login only */
     if (!d.signed) {
       B('Show the sponsor', 'dealshow', function () { dealShow(d); });
       if (!fixed) B('Change it', 'dealedit', function () { dealBuilder(r, d); });
       B('Print / PDF', 'dealprint', function () { S.print = { kind: 'deal', did: d.did }; draw(); window.scrollTo(0, 0); });
-      if (ap && ap.state === 'wait' && isAdmin()) { B('Approve the price', 'dealok', function () { dealApprove(d, true); }, 'dprimary'); B('Decline', 'dealno', function () { dealApprove(d, false); }); }
+      if (ap && ap.state === 'wait' && mayTerms()) { B('Approve the price', 'dealok', function () { dealApprove(d, true); }, 'dprimary'); B('Decline', 'dealno', function () { dealApprove(d, false); }); }
       if (!fixed) B('Remove', 'dealdel', function () { if (confirm('Remove this proposal from the card? It stays in the desk’s records.')) save('dealdel', { did: d.did }, 'Proposal removed'); });
     } else {
       B('Signed copy', 'dealcopy', function () { S.print = { kind: 'dealcopy', did: d.did }; draw(); window.scrollTo(0, 0); });
@@ -6310,7 +6310,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       else if (paid > 0) note = ' The ' + cents(paid) + ' paid counts toward the first payment' + (paid < first0 ? '; the remaining ' + cents(first0 - paid) + ' is invoiced as before.' : '.');
       nw.appendChild(el('b', null, 'New: ' + c.months + ' months · ' + cents(c.plan === 'full' ? c.totals.total : c.totals.period) + (c.plan === 'full' ? ' in full' : c.plan === 'quarterly' ? ' per quarter' : ' per payment') + ' · ' + cents(c.totals.total) + ' total'));
       nw.appendChild(el('div', 'soft', 'Was ' + v.months + ' months · ' + cents(v.plan === 'full' ? v.totals.total : v.totals.period) + ' · ' + cents(v.totals.total) + ' total.' + note));
-      if (c.below.length) nw.appendChild(el('div', 'warnline', 'Below the floor on ' + c.below.join(', ') + (isAdmin() ? ': you are an admin, so saving approves it.' : ': it waits for Matthew’s OK.')));
+      if (c.below.length) nw.appendChild(el('div', 'warnline', 'Below the floor on ' + c.below.join(', ') + (mayTerms() ? ': your OK counts, so saving approves it.' : ': it waits for Matthew’s OK.')));
       go.disabled = !o.why || (paid > c.totals.first && o.apply !== 'carry');
     }
     go.addEventListener('click', function () {
@@ -6513,7 +6513,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
         li.appendChild(el('small', null, (d.custom ? p.what.charAt(0).toUpperCase() + p.what.slice(1) : p.k === 0 ? 'The rest of the first payment' : 'Payment ' + p.what.replace(/^payment /, '')) + (p.doc ? ', QuickBooks invoice ' + p.doc : '') + (p.retryOn ? ', next try ' + fmtYear(p.retryOn) : '') + (p.why && p.state === 'owed' ? ' (' + p.why + ')' : ''))); ol.appendChild(li); }); }
     var row = el('div', 'seg csacts'), B = function (txt, act, fn, cls) { var x = el('button', cls || null, txt); x.type = 'button'; x.setAttribute('data-act', act); x.addEventListener('click', fn); row.appendChild(x); return x; }; box.appendChild(row);
     if (A.url && !A.on && (!A.stop || A.redo)) B('Copy their autopay link', 'achcopy', function () { var u = A.url; (navigator.clipboard ? navigator.clipboard.writeText(u) : Promise.reject()).then(function () { toast('Copied. It is also in their signed-copy email.'); }).catch(function () { prompt('Their autopay link:', u); }); }, 'dprimary');
-    if (S.data.me.role === 'admin') {
+    if (mayTerms()) {
       if (A.held) B('It’s gone in QuickBooks', 'achrecoff', function () { if (confirm('The repeating invoice for ' + d.company + ' is deleted in QuickBooks?')) save('achrecoff', { did: d.did }, 'Marked: autopay goes ahead'); });
       if (A.on && A.paused) B('Resume autopay', 'achresume', function () { if (confirm('Resume autopay for ' + d.company + '? A returned payment is tried once more tomorrow.')) save('achresume', { did: d.did }, 'Autopay resumed'); });
       if (A.on) B('Stop autopay', 'achstop', function () { var why = prompt('Stop autopay for ' + d.company + '? Why (for example: they emailed to cancel)?'); if (why !== null) save('achstop', { did: d.did, why: why }, 'Autopay stopped'); });
@@ -6896,7 +6896,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     into.appendChild(c);
   }
   function dealWaits(into) {
-    var L = dealsAll().filter(function (d) { return d.status === 'wait'; }); if (!L.length || !isAdmin() || isX()) return;
+    var L = dealsAll().filter(function (d) { return d.status === 'wait'; }); if (!L.length || !mayTerms() || isX()) return;
     var c = el('div', 'card dwaits'); c.setAttribute('data-waits', String(L.length)); c.appendChild(el('h3', null, 'Waiting for your OK: ' + plural(L.length, 'proposal') + ' below the floor'));
     L.forEach(function (d) { var v = lastV(d), r = rec(d.id), row = el('div', 'nrow'); var nm = el('div', 'nm'); nm.appendChild(el('b', null, d.company + ' · ' + cents(v.totals.total)));
       nm.appendChild(el('small', null, 'Version ' + v.v + ' by ' + v.by + ' · below on ' + v.below.join(', ') + ' · ' + v.lines.filter(function (l) { return l.below; }).map(function (l) { return dollars(l.price) + ' (list ' + dollars(l.list) + ', floor ' + dollars(l.floor) + ')'; }).join('; '))); row.appendChild(nm);

@@ -255,8 +255,9 @@ function dlSave(array $b, string $me, string $role): array {
     foreach (['special', 'introN', 'introAmt'] as $k) if (!array_key_exists($k, $b)) $b[$k] = $was[$k];
     /* 13 Dec 2026 (Matthew: "give brandon and scott acess to special terms. Tyler does not need permission to special terms"): special terms = an admin
        or a Peak lead (Brandon Long, Scott Wilson); the intro price stays an admin's */
-    if ($role !== 'admin' && !(in_array($me, PEAK_LEADS, true) && $role === 'seller') && dlSpecialIn($b['special']) !== $was['special']) return ['error' => 'Special terms are set by an admin, Brandon or Scott.', 'code' => 403];
-    if ($role !== 'admin' && ((int) $b['introN'] !== $was['introN'] || dlMoney($b['introAmt']) != $was['introAmt'])) return ['error' => 'An intro price is set by an admin.', 'code' => 403];
+    /* 13 Dec 2026 (Matthew: "Brandon and scott should have full acess to the proposal/make propsoals and all functionalities that come with that"):
+       special terms and the intro price = an admin or a proposal lead (prAll: Matthew, Brandon Long, Scott Wilson) */
+    if (!prAll($me, $role) && (dlSpecialIn($b['special']) !== $was['special'] || (int) $b['introN'] !== $was['introN'] || dlMoney($b['introAmt']) != $was['introAmt'])) return ['error' => 'Special terms and an intro price are set by Matthew, Brandon or Scott.', 'code' => 403];
     $c = dlCalc($b, dlConf(), settingOf('sponsor', 'packages', [])); if (isset($c['error'])) return $c;
     $res = dlLock(function () use ($b, $me, $role, $R, $id, $c) {
         $all = dlJ('deals.json', ['deals' => []]); $now = time(); $did = (string) ($b['did'] ?? '');
@@ -265,7 +266,7 @@ function dlSave(array $b, string $me, string $role): array {
         else { $did = 'd' . bin2hex(random_bytes(5)); $D = ['did' => $did, 'id' => $id, 'company' => (string) $R['name'], 'by' => $me, 'at' => $now, 'versions' => []]; }
         $v = count($D['versions']) + 1;
         if ($v > 1 && function_exists('ctOnNewVersion')) ctOnNewVersion($did, $me);   /* a contract link out for the old version is voided (2026-11-30, desk-contracts.php) */
-        $appr = null; if ($c['below']) $appr = $role === 'admin' && !defined('DESK_VIA') ? ['state' => 'ok', 'by' => $me, 'at' => $now, 'why' => 'Made by an admin'] : ['state' => 'wait', 'at' => $now];
+        $appr = null; if ($c['below']) $appr = prAll($me, $role) && !defined('DESK_VIA') ? ['state' => 'ok', 'by' => $me, 'at' => $now, 'why' => 'Made by ' . ($role === 'admin' ? 'an admin' : $me)] : ['state' => 'wait', 'at' => $now];
         $ver = ['v' => $v, 'by' => $me, 'at' => $now, 'to' => clean($b['to'] ?? '', 120), 'note' => clean($b['note'] ?? '', 1200), 'pid' => bin2hex(random_bytes(5)), 'appr' => $appr] + $c;
         $D['versions'][] = $ver; $D['at'] = $now; $D['company'] = (string) $R['name']; $all['deals'][$did] = $D;
         if (!dlW('deals.json', $all)) return ['error' => 'The proposal could not be saved.', 'code' => 500];
@@ -382,7 +383,7 @@ function dlTerms(array $b, string $me, string $role): array {
         $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did] ?? null; if (!$D || !empty($D['off'])) return ['error' => 'No such proposal.', 'code' => 404];
         if ((int) dlLast($D)['v'] !== (int) $v0['v']) return ['error' => 'The proposal changed meanwhile. Look at it again.', 'code' => 409];
         $now = time(); $v = count($D['versions']) + 1; $go = defined('DESK_GO') ? ['go' => DESK_GO, 'via' => defined('DESK_VIA') ? DESK_VIA : ''] : [];
-        $appr = null; if ($c['below']) $appr = $role === 'admin' && !defined('DESK_VIA') ? ['state' => 'ok', 'by' => $me, 'at' => $now, 'why' => 'Changed by an admin'] : ['state' => 'wait', 'at' => $now];
+        $appr = null; if ($c['below']) $appr = prAll($me, $role) && !defined('DESK_VIA') ? ['state' => 'ok', 'by' => $me, 'at' => $now, 'why' => 'Changed by ' . ($role === 'admin' ? 'an admin' : $me)] : ['state' => 'wait', 'at' => $now];
         $chg = ['why' => $why, 'line' => $line, 'apply' => $mode, 'paid' => (int) ($c['applied']['paid'] ?? 0), 'from' => ['v' => (int) $v0['v'], 'months' => (int) $v0['months'], 'start' => (string) $v0['start'],
             'period' => (int) $v0['totals']['period'], 'total' => (int) $v0['totals']['total'], 'first' => (int) $v0['totals']['first']]] + $go;
         $ver = ['v' => $v, 'by' => $me, 'at' => $now, 'to' => (string) ($v0['to'] ?? ''), 'note' => 'Terms changed: ' . $why, 'pid' => bin2hex(random_bytes(5)), 'appr' => $appr, 'change' => $chg] + $c;
@@ -768,9 +769,12 @@ function dlAction(string $action, bool $isPost, array $body, string $ME, string 
     if ($action === 'dealopstart') { if (defined('DESK_VIEWER')) fail('You are looking through someone else’s eyes: set it from your own sign-in.', 403);
         if (!achStartMay($ME)) fail('Matthew, Tyler or Brandon sets the Operational Start Date.', 403);
         $x = achStartSet((string) ($body['did'] ?? ''), (string) ($body['day'] ?? ''), $ME); if (isset($x['error'])) fail((string) $x['error'], (int) ($x['code'] ?? 400)); return $x; }
-    if (in_array($action, DL_ADMIN, true) && $ROLE !== 'admin') fail('Only an admin does that.', 403);
+    /* 13 Dec 2026: the per-proposal tools (Change terms, approve a price, the pay day, ACH stop/resume/recurring off) for the proposal leads
+       too (prAll: Brandon, Scott); the desk-wide proposal settings and QuickBooks stay an admin's */
+    if (in_array($action, DL_ADMIN, true) && $ROLE !== 'admin' && !(in_array($action, ['dealterms', 'dealapprove', 'dealpayday', 'achstop', 'achresume', 'achrecoff'], true) && prAll($ME, $ROLE))) fail('Only an admin does that.', 403);
     /* 9 Dec 2026 .8 (Matthew: "only you and i need to be able to change terms"): Change terms is Matthew's own login (moreOk), or J.A.R.V.I.S. as him with his words */
-    if ($action === 'dealterms' && !moreOk($ME, $ROLE)) fail('Only Matthew changes the terms of a proposal. Ask him to make the change.', 403);
+    /* 13 Dec 2026 (Matthew: "Brandon and scott should have full acess to the proposal ... and all functionalities that come with that"): and Brandon and Scott (prAll) */
+    if ($action === 'dealterms' && !moreOk($ME, $ROLE) && !($ROLE === 'seller' && in_array($ME, PEAK_LEADS, true) && !defined('DESK_VIA'))) fail('Only Matthew, Brandon or Scott change the terms of a proposal.', 403);
     if (in_array($action, ['qboconnect', 'qbodisconnect', 'dealpayqb'], true) && defined('DESK_VIA')) fail('QuickBooks stays with Matthew.', 403);
     /* 8 Dec 2026 (Matthew): who makes proposals is a per-person setting (prMakes); a proposal someone else made is read only: only its maker,
        Matthew and Brandon (prAll) change it or act on it. Checking whether a deposit is paid (dealpaycheck) is open to everyone who sees it. */

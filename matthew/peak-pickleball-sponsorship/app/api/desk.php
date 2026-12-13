@@ -1120,7 +1120,7 @@ function dataOut(string $ME, string $ROLE): array {
     $MORE = moreOk($ME, $ROLE);
     /* 7 Dec 2026: leadsAll = Matthew's Mine / Everyone switch on Leads (his own login only); propAll = sees every proposal (prAll)
        9 Dec 2026 (Matthew): leadsAll also for whoever has setdesk leads=all (Scott, Brandon); propSeeAll = every proposal, read only (Bria, Lance) */
-    $base = ['ok' => true, 'build' => BUILD, 'me' => ['name' => $ME, 'role' => $ROLE, 'more' => $MORE, 'special' => $ROLE === 'admin' || ($ROLE === 'seller' && in_array($ME, PEAK_LEADS, true)), 'folds' => (object) foldsOf($ME), 'leadsAll' => $MORE || (in_array($ROLE, ['admin', 'seller'], true) && deskSee($ME)['leads'] === 'all'), 'propAll' => prAll($ME, $ROLE), 'propSeeAll' => prSeeAll($ME, $ROLE)] + (defined('DESK_VIEWER') ? ['viewer' => DESK_VIEWER] : []), 'methods' => METHODS, 'outs' => OUTS, 'mouts' => MOUTS, 'today' => date('Y-m-d'),
+    $base = ['ok' => true, 'build' => BUILD, 'me' => ['name' => $ME, 'role' => $ROLE, 'more' => $MORE, 'special' => prAll($ME, $ROLE), 'folds' => (object) foldsOf($ME), 'leadsAll' => $MORE || (in_array($ROLE, ['admin', 'seller'], true) && deskSee($ME)['leads'] === 'all'), 'propAll' => prAll($ME, $ROLE), 'propSeeAll' => prSeeAll($ME, $ROLE)] + (defined('DESK_VIEWER') ? ['viewer' => DESK_VIEWER] : []), 'methods' => METHODS, 'outs' => OUTS, 'mouts' => MOUTS, 'today' => date('Y-m-d'),
         'nextBiz' => noAnswerDay(), 'tries' => ['max' => TRIES_MAX, 'back' => TRIES_BACK_DAYS]];   /* 7 Dec: nextBiz is a No answer's follow-up day (noAnswerDay: two days, a weekend moves on) */
     if ($MORE) $base['eod'] = eodConf();   /* 2 Dec: More's settings, Matthew's login only */
     $base['tourmail'] = tmOut($MORE);
