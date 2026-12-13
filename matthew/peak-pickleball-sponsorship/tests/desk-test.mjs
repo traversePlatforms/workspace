@@ -5099,11 +5099,11 @@ try {
       ok(D1.length === freshAll.length && sorted(D1, true), `${dev}: Distance sorts the whole list, page after page (${D1.length} companies over ${Math.ceil(D1.length / 25)} pages, each page going on from the last)`);
       await tcSet('.tcsort', 'name:1'); const N1 = await allPages('name');
       ok(N1.length === freshAll.length && sorted(N1, false), `${dev}: Name, A to Z, over the whole list too`);
+      /* 12 Dec 2026: How to use in the desk's top bar, no menu opened, 40 px or more on a phone, inside the screen, opening the guide */
+      ok(await js(`(()=>{const a=document.getElementById('howtoTop');if(!a||!a.getClientRects().length||a.closest('[hidden]'))return false;const r=a.getBoundingClientRect(),sp=a.querySelector('span');return r.height>=40&&r.width>=40&&r.left>=0&&r.right<=innerWidth&&/How to use/.test(a.getAttribute('aria-label'))&&/api\\/desk\\.php\\?action=howto&k=seller$/.test(a.getAttribute('href'))&&(${mob}?!sp.getClientRects().length:!!sp.getClientRects().length)})()`), `${dev}: How to use is in the desk's top bar without opening a menu`);
     }
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
     await click('.tct thead .tcs[data-sort="name"]', 300); ok((await selTxt()).startsWith('name:'), 'a header tap keeps the Sort box in step');
-      /* 12 Dec 2026: How to use in the desk's top bar, no menu opened, 40 px or more on a phone, inside the screen, opening the guide */
-      ok(await js(`(()=>{const a=document.getElementById('howtoTop');if(!a||!a.getClientRects().length||a.closest('[hidden]'))return false;const r=a.getBoundingClientRect(),sp=a.querySelector('span');return r.height>=40&&r.width>=40&&r.left>=0&&r.right<=innerWidth&&/How to use/.test(a.getAttribute('aria-label'))&&/api\\/desk\\.php\\?action=howto&k=seller$/.test(a.getAttribute('href'))&&(${mob}?!sp.getClientRects().length:!!sp.getClientRects().length)})()`), `${dev}: How to use is in the desk's top bar without opening a menu`);
     await tcSet('.tcsort', 'rank:1'); ok((await selTxt()) === 'rank:1|Off (best first)|Off (best first)' && await js(`document.querySelector('.tct thead .tcs[data-sort="rank"]').parentNode.getAttribute('aria-sort')==='ascending'`), 'and Off goes back to the desk’s own order (best first)'); }
   await click('.tct thead .tcs[data-sort="name"]', 300); const nm = await js(`[...document.querySelectorAll('tr.tcr td:first-child b')].map(t=>t.textContent.toLowerCase())`);
   ok(nm.length >= 2 && nm.every((x, i) => !i || nm[i - 1].localeCompare(x) <= 0) && await js(`document.querySelector('.tct thead .tcs[data-sort="name"]').parentNode.getAttribute('aria-sort')==='ascending'`), 'a header sorts it (Name, A to Z) and goes back to page 1');
@@ -5397,6 +5397,7 @@ try {
     await shot('desk-tour-panel-phone.png');
     await click('.tpanel .close', 300); ok(await js(`!document.querySelector('.tpanel')&&!document.documentElement.classList.contains('lock')`), 'and Close shuts it');
     await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    await click('.tabs [data-tab="leads"]', 300); await tab('tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${T0.date}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(500);   /* the computer's week grid again, as before this check */
   } catch (e) { failN++; console.log('  FAIL the tour panel threw: ' + e.stack); }
   await click('.tpanel .close', 200);
   /* 2 Dec (the facelift): the days are a calendar's columns now (Sixfold's scheduler); an empty one says free in its head, and a tap on an empty future time books a tour there */
