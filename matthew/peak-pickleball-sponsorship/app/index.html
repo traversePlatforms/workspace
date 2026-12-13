@@ -813,6 +813,7 @@ main:has(> .tpanel){padding-right:436px}
 .tpanel .tonetag{align-self:flex-start;margin:0 0 6px}.tpwhen{font-size:15px}.tpmeta{font-size:13px;color:var(--soft);margin-top:2px}
 .tpsec{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.tpsec h3{margin:0 0 6px;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);font-weight:700}
 .tpline{font-size:13.5px;margin-top:3px}.tpline.soft,.tpanel .soft{color:var(--soft)}.tpwhy{overflow-wrap:anywhere}.tpwho{display:grid;gap:3px;font-size:14px}.tpwho a,.tpline a{overflow-wrap:anywhere}
+.tpanel .btn.tpmaketop{display:block;width:100%;margin:12px 0 2px;padding:12px 14px;font-size:16px;font-weight:800;background:var(--acc);color:#fff;border:0;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}.tpanel .btn.tpmaketop:hover{filter:brightness(1.08)}.tpanel .btn.tpmaketop:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .tpacts{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--soft)}.tpacts li{margin:2px 0}
 .tpprop{font-size:14px}.tpprop .tag{margin-left:4px}.tpbtns{margin-top:8px}
 .tptiers{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}.tptiers caption{text-align:left;font-weight:700;color:var(--soft);font-size:12px;padding-bottom:4px}
@@ -3919,6 +3920,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var whenL = el('div', 'tpwhen'); whenL.appendChild(el('b', null, dayLong(t.date) + ', ' + fmtTime(t.time))); whenL.appendChild(document.createTextNode(' · ' + (+t.mins || 30) + ' min')); p.appendChild(whenL);
     var giver = t.calhost && t.calhost.name ? t.calhost.name : t.host || '';
     p.appendChild(el('div', 'tpmeta', ['Booked by ' + (t.src === 'link' ? (t.host ? whoFull(t.host) + '’s link' : 'the general link') : t.by === me() ? 'you' : whoFull(t.by)), giver ? 'gives it: ' + (giver === me() ? 'you' : giver) : t.src === 'link' && !t.host ? 'no host yet' : ''].filter(Boolean).join(' · ')));
+    /* Make a proposal: first thing under the header, big and in the accent colour (Matthew 13 Dec: "put it at the top and make it stand out more") */
+    if (r.id && !readOnly() && propOk()) { var mkt = el('button', 'btn tpmaketop', 'Make a proposal'); mkt.type = 'button'; mkt.setAttribute('data-act', 'tpmaketop'); mkt.addEventListener('click', function () { if (DC()) { propRecent(r.id); dealBuilder(r); } else { S.tourPanel = null; openRec(r); } }); p.appendChild(mkt); }
     var sec = function (title, k) { var s = el('section', 'tpsec'); s.setAttribute('data-tp', k); s.appendChild(el('h3', null, title)); p.appendChild(s); return s; };
     /* who is coming: the name on the tour, matched to the card's contact for the title and phone */
     var wc = sec('Who is coming', 'who'), em = String(t.email || '').toLowerCase(), nm = String(t.who || '').toLowerCase().trim();
@@ -3971,7 +3974,6 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var nsh = el('button', null, 'Did not show'); nsh.type = 'button'; nsh.setAttribute('data-act', 'tpnoshow'); nsh.addEventListener('click', function () { save('tourout', { tid: t.tid, out: 'noshow' }, 'Marked did not show'); }); fa.appendChild(nsh);
     }
     /* 13 Dec 2026 (Matthew: "Add a make propsoal button right into the tours panel"): always in view at the bottom, first */
-    if (r.id && !readOnly() && propOk()) { var mkf = el('button', 'btn small', 'Make a proposal'); mkf.type = 'button'; mkf.setAttribute('data-act', 'tpmakefoot'); mkf.addEventListener('click', function () { if (DC()) { propRecent(r.id); dealBuilder(r); } else { S.tourPanel = null; openRec(r); } }); fa.appendChild(mkf); }
     if (r.id) { var oc = el('button', null, 'Open the full card'); oc.type = 'button'; oc.setAttribute('data-act', 'tpcard'); oc.addEventListener('click', function () { S.tourPanel = null; openRec(r); }); fa.appendChild(oc); }
     var c2 = el('button', null, 'Close'); c2.type = 'button'; c2.addEventListener('click', tourPanelClose); fa.appendChild(c2);
     p.appendChild(fa);
