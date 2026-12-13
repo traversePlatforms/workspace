@@ -56,7 +56,9 @@
   var today = new Date(); var ymd = today.getFullYear() + "-" + ("0" + (today.getMonth() + 1)).slice(-2) + "-" + ("0" + today.getDate()).slice(-2);
   Array.prototype.forEach.call(document.querySelectorAll("[data-events]"), function (wrap) {
     var items = wrap.querySelectorAll("[data-ends]"), left = 0;
-    Array.prototype.forEach.call(items, function (it) { if (it.getAttribute("data-ends") < ymd) it.hidden = true; else left++; });
+    // 13 Dec 2026: data-limit="6" shows only the next N that haven't passed (the free-class dates list).
+    var limit = parseInt(wrap.getAttribute("data-limit"), 10) || 0;
+    Array.prototype.forEach.call(items, function (it) { if (it.getAttribute("data-ends") < ymd || (limit && left >= limit)) it.hidden = true; else left++; });
     if (items.length && !left) wrap.classList.add("all-past");
   });
 })();

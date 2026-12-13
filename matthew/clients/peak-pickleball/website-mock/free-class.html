@@ -18,7 +18,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsActivityLocation","@id":"https://www.peakpickleball.us/#peak","name":"Peak Pickleball","url":"https://www.peakpickleball.us/","telephone":"+1-719-377-4725","email":"info@peakpickleball.us","address":{"@type":"PostalAddress","streetAddress":"1730 Briargate Blvd","addressLocality":"Colorado Springs","addressRegion":"CO","postalCode":"80920","addressCountry":"US"},"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"07:00","closes":"21:00"},{"@type":"OpeningHoursSpecification","dayOfWeek":["Saturday","Sunday"],"opens":"07:00","closes":"20:00"}],"sameAs":["https://www.instagram.com/peakpickleball.us/","https://www.facebook.com/profile.php?id=61559624409713"]}</script>
 <link rel="icon" href="img/favicon.png" type="image/png">
 <link rel="preload" href="fonts/golos-text-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=20261211">
+<link rel="stylesheet" href="css/site.css?v=20261213">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -41,6 +41,7 @@
       <ul>
         <li><a class="nav-top" href="play.html">Play <span class="caret" aria-hidden="true"></span></a>
           <ul class="sub">
+            <li><a href="book.html">Book a court</a></li>
             <li><a href="play.html">Play schedule</a></li>
             <li><a href="leagues.html">Leagues &amp; tournaments</a></li>
             <li><a href="coaches.html">Lessons &amp; coaches</a></li>
@@ -74,18 +75,18 @@
             <li><a href="sponsors.html">Partner with Peak (sponsors)</a></li>
             <li><a class="soon" href="coming-soon.html?p=Give+'Em+Heaven">Give 'Em Heaven</a></li>
           </ul></li>
-        <li><a class="nav-top" href="faq.html">Visit <span class="caret" aria-hidden="true"></span></a>
+        <li><a class="nav-top" href="visit.html">Visit <span class="caret" aria-hidden="true"></span></a>
           <ul class="sub">
             <li><a href="faq.html">FAQ</a></li>
             <li><a href="faq.html#visit">Hours &amp; getting here</a></li>
-            <li><a class="soon" href="coming-soon.html?p=Visit+%26+Contact">Visit &amp; contact</a></li>
+            <li><a href="visit.html">Visit &amp; directions</a></li>
           </ul></li>
-        <li class="mobile-cta"><a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">Try a free class</a><a class="btn btn-navy" href="https://app.courtreserve.com/Online/publicbookings/11811/landing" target="_blank" rel="noopener" data-event="book_click">Book now</a></li>
+        <li class="mobile-cta"><a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">Try a free class</a><a class="btn btn-navy" href="book.html" data-event="book_click">Book now</a></li>
       </ul>
     </nav>
     <div class="head-cta">
       <a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">Try a free class</a>
-      <a class="btn btn-navy" href="https://app.courtreserve.com/Online/publicbookings/11811/landing" target="_blank" rel="noopener" data-event="book_click">Book now</a>
+      <a class="btn btn-navy" href="book.html" data-event="book_click">Book now</a>
     </div>
     <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu"><span></span></button>
   </div>
@@ -98,7 +99,7 @@
     <h1>Your first class is free</h1>
     <p class="lead">A beginner-friendly intro class where you'll learn the rules, court positions, key terminology and scoring. We provide all the equipment, so all you have to do is show up.</p>
     <div class="btn-row">
-      <a class="btn btn-cyan" href="https://app.courtreserve.com/Online/Events/List/11811/G4A31KWFRE11811" target="_blank" rel="noopener" data-event="free_class_click">Save my spot <span class="arrow" aria-hidden="true"></span></a>
+      <a class="btn btn-cyan" href="#dates" data-event="free_class_click">Pick a date <span class="arrow" aria-hidden="true"></span></a>
       <a class="btn btn-ghost-light" href="tel:+17193774725" data-event="call_click">Questions? (719) 377-4725</a>
     </div>
     <p class="rating"><span class="stars" aria-hidden="true">&#9733;&#9733;&#9733;&#9733;&#9733;</span> <span>4.9 stars from 587 Google reviews</span></p>
@@ -116,7 +117,36 @@
   </div>
 </section>
 
-<section class="section">
+<!-- 13 Dec 2026 (deep dive F1): the next free class dates on the page, each opening its own class in CourtReserve.
+     HAND-KEPT LIST: copied from Peak's CourtReserve event list (read-only pull, 13 Dec 2026; "FREE - Learn to Play Pickleball").
+     Cammie updates it, or the full build pulls it from CourtReserve. Each date hides itself the day after (data-ends); the page shows the next 6 (data-limit). -->
+<section class="section-tight" id="dates" aria-labelledby="dates-h">
+  <div class="wrap" style="max-width:860px" data-events data-limit="6">
+    <div class="sec-head" style="margin-bottom:8px">
+      <span class="eyebrow">Pick a date</span>
+      <h2 id="dates-h">Next free classes</h2>
+      <p class="muted" style="margin:0">Each class runs two hours. Tap a date to save your spot in CourtReserve.</p>
+    </div>
+    <ul class="class-dates">
+        <li data-ends="2026-12-16"><div class="cd-when">Wed, Dec 16<span>6:00-8:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2007830&amp;reservationId=59410275" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Wed, Dec 16, 6:00-8:00pm">Save my spot</a></li>
+        <li data-ends="2026-12-19"><div class="cd-when">Sat, Dec 19<span>9:00-11:00am &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2239688&amp;reservationId=59650717" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sat, Dec 19, 9:00-11:00am">Save my spot</a></li>
+        <li data-ends="2026-12-19"><div class="cd-when">Sat, Dec 19<span>5:00-7:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2234291&amp;reservationId=59413679" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sat, Dec 19, 5:00-7:00pm">Save my spot</a></li>
+        <li data-ends="2026-12-20"><div class="cd-when">Sun, Dec 20<span>3:00-5:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2234059&amp;reservationId=59402982" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sun, Dec 20, 3:00-5:00pm">Save my spot</a></li>
+        <li data-ends="2026-12-23"><div class="cd-when">Wed, Dec 23<span>6:00-8:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2007830&amp;reservationId=59410288" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Wed, Dec 23, 6:00-8:00pm">Save my spot</a></li>
+        <li data-ends="2026-12-26"><div class="cd-when">Sat, Dec 26<span>9:00-11:00am &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2239688&amp;reservationId=59650718" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sat, Dec 26, 9:00-11:00am">Save my spot</a></li>
+        <li data-ends="2026-12-26"><div class="cd-when">Sat, Dec 26<span>5:00-7:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2234291&amp;reservationId=59413680" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sat, Dec 26, 5:00-7:00pm">Save my spot</a></li>
+        <li data-ends="2026-12-27"><div class="cd-when">Sun, Dec 27<span>3:00-5:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2234059&amp;reservationId=59402983" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sun, Dec 27, 3:00-5:00pm">Save my spot</a></li>
+        <li data-ends="2026-12-30"><div class="cd-when">Wed, Dec 30<span>6:00-8:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2007830&amp;reservationId=59410332" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Wed, Dec 30, 6:00-8:00pm">Save my spot</a></li>
+        <li data-ends="2027-01-02"><div class="cd-when">Sat, Jan 2<span>9:00-11:00am &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2239688&amp;reservationId=59650719" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sat, Jan 2, 9:00-11:00am">Save my spot</a></li>
+        <li data-ends="2027-01-02"><div class="cd-when">Sat, Jan 2<span>5:00-7:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2234291&amp;reservationId=59413681" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sat, Jan 2, 5:00-7:00pm">Save my spot</a></li>
+        <li data-ends="2027-01-03"><div class="cd-when">Sun, Jan 3<span>3:00-5:00pm &middot; Free Learn to Play class</span></div><a class="btn btn-cyan" href="https://app.courtreserve.com/Online/publicbookings/11811?tab=explore&amp;eventId=2234059&amp;reservationId=59402984" target="_blank" rel="noopener" data-event="free_class_click" aria-label="Save my spot: Sun, Jan 3, 3:00-5:00pm">Save my spot</a></li>
+    </ul>
+    <p class="no-events muted">No dates listed right now. <a href="https://app.courtreserve.com/Online/Events/List/11811/G4A31KWFRE11811" target="_blank" rel="noopener" data-event="free_class_click">See every class date in CourtReserve</a>.</p>
+    <p class="class-dates-note">Dates from Peak's CourtReserve calendar, 13 Dec 2026. Classes can fill up; the full list is <a href="https://app.courtreserve.com/Online/Events/List/11811/G4A31KWFRE11811" target="_blank" rel="noopener" data-event="free_class_click">in CourtReserve</a>. <span class="tbc">[holiday closures around Christmas and New Year: Tyler]</span></p>
+  </div>
+</section>
+
+<section class="section bg-light">
   <div class="wrap split">
     <div>
       <span class="eyebrow">What you'll learn</span>
@@ -130,21 +160,20 @@
       <h3>What to bring</h3>
       <p class="muted">Paddles and balls are provided. Wear comfortable athletic clothing and court shoes or sneakers, and bring a water bottle.</p>
       <h3>Class times</h3>
-      <p class="muted">Every upcoming date and time is on the class list, and you choose the one that suits you. <span class="tbc">[usual days and times to list here: Peak]</span></p>
-      <div class="btn-row"><a class="btn btn-navy" href="https://app.courtreserve.com/Online/Events/List/11811/G4A31KWFRE11811" target="_blank" rel="noopener" data-event="free_class_click">See class dates</a></div>
+      <p class="muted">Usually Wednesdays 6:00-8:00pm, Saturdays 9:00-11:00am and 5:00-7:00pm, and Sundays 3:00-5:00pm (Peak's CourtReserve calendar, 13 Dec 2026). <a href="#dates">See the next dates</a>.</p>
     </div>
     <img src="img/players-laughing.webp" alt="Two players laughing together on court at Peak" width="900" height="1350" loading="lazy">
   </div>
 </section>
 
-<section class="section bg-light">
+<section class="section">
   <div class="wrap">
     <div class="sec-head center">
       <span class="eyebrow">How it works</span>
       <h2>Four steps to your first game</h2>
     </div>
     <ol class="steps">
-      <li><h3>Pick a date</h3><p>Open the class list and choose a free Learn to Play class.</p></li>
+      <li><h3>Pick a date</h3><p>Choose a free Learn to Play class <a href="#dates">from the list above</a>.</p></li>
       <li><h3>Make your free account</h3><p>Classes are booked through CourtReserve, Peak's booking app. <span class="tbc">[if account approval is still needed, how long it takes: Tyler]</span></p></li>
       <li><h3>Check in at the desk</h3><p>Show the QR code in your CourtReserve app, or a photo ID.</p></li>
       <li><h3>Play</h3><p>Grab a loaner paddle and meet your coach on court.</p></li>
@@ -154,49 +183,56 @@
   </div>
 </section>
 
-<section class="section">
+<section class="section bg-light" id="next">
   <div class="wrap">
     <div class="sec-head">
       <span class="eyebrow">After your class</span>
-      <h2>Where to go next</h2>
-      <p class="lead">Here's the path from your first class to playing with the club.</p>
+      <h2>Your path from first class to league play</h2>
+      <p class="lead">Four steps, at your own pace. Peak's own Pickleball University path, with the price at each step.</p>
     </div>
-    <div class="grid g3">
-      <div class="path">
-        <span class="num">1</span>
+    <ol class="ladder">
+      <li>
+        <span class="price-tag">Free</span>
+        <h3>Free Learn to Play class</h3>
+        <p>The rules, court positions, key terms and scoring, with paddles and balls provided.</p>
+        <a class="link" href="#dates">Pick a date <span class="arrow" aria-hidden="true"></span></a>
+      </li>
+      <li>
+        <span class="price-tag">$25 a class</span>
         <h3>Peak Pickleball University</h3>
-        <p>Classes 101 and 102 take you from beginner to intermediate skills. $25 a class.</p>
-        <a class="link" href="coming-soon.html?p=Peak+Pickleball+University">About PPU <span class="arrow" aria-hidden="true"></span></a>
-      </div>
-      <div class="path">
-        <span class="num">2</span>
+        <p>Class 101 (dinking, dropping and resetting) and Class 102 (serve, return and game play) take you from beginner to intermediate.</p>
+        <a class="link" href="https://app.courtreserve.com/Online/Events/List/11811/PH9MXCRBS811811" target="_blank" rel="noopener" data-event="book_click">See PPU classes <span class="arrow" aria-hidden="true"></span></a>
+      </li>
+      <li>
+        <span class="price-tag">Free</span>
         <h3>Guided Open Play</h3>
-        <p>The bridge between classes and Open Play: games with players at your level, with light coaching. Free.</p>
-        <a class="link" href="https://app.courtreserve.com/Online/Events/List/11811/HPD4A9BCX711811" target="_blank" rel="noopener">See Guided Open Play <span class="arrow" aria-hidden="true"></span></a>
-      </div>
-      <div class="path path-featured">
-        <span class="num">3</span>
-        <h3>Join the club</h3>
-        <p>Month-to-month memberships with no long-term contract.</p>
-        <p><span class="tbc">[Starter plan, $35 a month, for Learn to Play grads: Tyler to decide whether it's shown here]</span></p>
-        <a class="link" href="memberships.html">Compare memberships <span class="arrow" aria-hidden="true"></span></a>
-      </div>
-    </div>
+        <p>The bridge between classes and Open Play: games with players at your level, with light coaching. Paddles and balls provided.</p>
+        <a class="link" href="https://app.courtreserve.com/Online/Events/List/11811/HPD4A9BCX711811" target="_blank" rel="noopener" data-event="book_click">See Guided Open Play <span class="arrow" aria-hidden="true"></span></a>
+      </li>
+      <li>
+        <span class="price-tag"><span class="tbc">[league price: Tyler]</span></span>
+        <h3>Leagues</h3>
+        <p>Play with the same group each week, from Leagues &amp; Ladders up to the Peak Premier League.</p>
+        <a class="link" href="leagues.html">Leagues &amp; tournaments <span class="arrow" aria-hidden="true"></span></a>
+      </li>
+    </ol>
+    <p class="muted" style="margin:24px 0 0">Along the way, join the club: month-to-month memberships with no long-term contract, from $39 a month. <a href="memberships.html">Compare memberships</a>. <span class="tbc">[Starter plan, $35 a month, for Learn to Play grads: Tyler to decide whether it's shown here]</span></p>
   </div>
 </section>
 
-<section class="section bg-light">
+<section class="section">
   <div class="wrap" style="max-width:860px">
     <div class="sec-head center">
       <span class="eyebrow">Questions</span>
       <h2>Before your first class</h2>
+      <p class="muted">Finding us for the first time? <a href="visit.html">Map, parking and the way in</a>.</p>
     </div>
     <div class="faq">
       <details open><summary>I've never played. Is that OK?</summary><div><p>Yes. The class is for complete beginners, and no experience is needed.</p></div></details>
       <details><summary>Do I need my own paddle?</summary><div><p>No. We have a whole bucket of loaner paddles, and every court is stocked with balls provided by our sponsor Selkirk.</p></div></details>
       <details><summary>Can I bring a friend or my kids?</summary><div><p>Yes, all ages are welcome. Each person books their own spot on the class list. <span class="tbc">[minimum age, if any: Peak]</span></p></div></details>
       <details><summary>Is it really free?</summary><div><p>Yes, the Learn to Play class is free. After it, Peak Pickleball University classes are $25 each, and Guided Open Play is free.</p></div></details>
-      <details><summary>Where do I go when I get there?</summary><div><p>Peak is at 1730 Briargate Blvd, connected to Chapel Hills Mall between Dillard's and American Freight. Come into the parking lot from Jamboree Drive and use the entrance from the parking lot. There is no entrance from inside the mall.</p></div></details>
+      <details><summary>Where do I go when I get there?</summary><div><p>Peak is at 1730 Briargate Blvd, connected to Chapel Hills Mall between Dillard's and American Freight. Come into the parking lot from Jamboree Drive and use the entrance from the parking lot. There is no entrance from inside the mall. <a href="visit.html">Map, parking and directions</a>.</p></div></details>
       <details><summary>What if I need to cancel?</summary><div><p>Classes need to be cancelled at least 24 hours before the start, in your CourtReserve account. <span class="tbc">[any fee for a late cancel on the free class: Tyler]</span></p></div></details>
     </div>
     <p class="center" style="margin-top:18px"><a class="link" href="faq.html">More questions and answers <span class="arrow" aria-hidden="true"></span></a></p>
@@ -249,9 +285,11 @@
         <ul>
           <li><a href="free-class.html">Free Learn to Play class</a></li>
           <li><a href="memberships.html">Memberships</a></li>
+          <li><a href="book.html">Book a court</a></li>
           <li><a href="leagues.html">Leagues &amp; tournaments</a></li>
           <li><a href="coaches.html">Lessons &amp; coaches</a></li>
           <li><a href="faq.html">FAQ</a></li>
+          <li><a href="visit.html">Visit &amp; directions</a></li>
           <li><a href="sponsors.html">Partner with Peak</a></li>
           <li><a href="coming-soon.html?p=About+Peak">About Peak</a></li>
           <li><a href="coming-soon.html?p=Employment">Work with us</a></li>
@@ -272,9 +310,9 @@
 </footer>
 <nav class="mbar" aria-label="Quick actions">
   <a class="m-free" href="free-class.html" data-event="free_class_click">Free class</a>
-  <a class="m-book" href="https://app.courtreserve.com/Online/publicbookings/11811/landing" target="_blank" rel="noopener" data-event="book_click">Book</a>
+  <a class="m-book" href="book.html" data-event="book_click">Book</a>
   <a class="m-call" href="tel:+17193774725" data-event="call_click">Call</a>
 </nav>
-<script src="js/site.js?v=20261211" defer></script>
+<script src="js/site.js?v=20261213" defer></script>
 </body>
 </html>

@@ -18,7 +18,7 @@
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"SportsActivityLocation","@id":"https://www.peakpickleball.us/#peak","name":"Peak Pickleball","url":"https://www.peakpickleball.us/","telephone":"+1-719-377-4725","email":"info@peakpickleball.us","address":{"@type":"PostalAddress","streetAddress":"1730 Briargate Blvd","addressLocality":"Colorado Springs","addressRegion":"CO","postalCode":"80920","addressCountry":"US"},"openingHoursSpecification":[{"@type":"OpeningHoursSpecification","dayOfWeek":["Monday","Tuesday","Wednesday","Thursday","Friday"],"opens":"07:00","closes":"21:00"},{"@type":"OpeningHoursSpecification","dayOfWeek":["Saturday","Sunday"],"opens":"07:00","closes":"20:00"}],"sameAs":["https://www.instagram.com/peakpickleball.us/","https://www.facebook.com/profile.php?id=61559624409713"]}</script>
 <link rel="icon" href="img/favicon.png" type="image/png">
 <link rel="preload" href="fonts/golos-text-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="css/site.css?v=20261211">
+<link rel="stylesheet" href="css/site.css?v=20261213">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -41,6 +41,7 @@
       <ul>
         <li><a class="nav-top" href="play.html">Play <span class="caret" aria-hidden="true"></span></a>
           <ul class="sub">
+            <li><a href="book.html">Book a court</a></li>
             <li><a href="play.html">Play schedule</a></li>
             <li><a href="leagues.html">Leagues &amp; tournaments</a></li>
             <li><a href="coaches.html">Lessons &amp; coaches</a></li>
@@ -74,34 +75,34 @@
             <li><a href="sponsors.html">Partner with Peak (sponsors)</a></li>
             <li><a class="soon" href="coming-soon.html?p=Give+'Em+Heaven">Give 'Em Heaven</a></li>
           </ul></li>
-        <li><a class="nav-top" href="faq.html">Visit <span class="caret" aria-hidden="true"></span></a>
+        <li><a class="nav-top" href="visit.html">Visit <span class="caret" aria-hidden="true"></span></a>
           <ul class="sub">
             <li><a href="faq.html">FAQ</a></li>
             <li><a href="faq.html#visit">Hours &amp; getting here</a></li>
-            <li><a class="soon" href="coming-soon.html?p=Visit+%26+Contact">Visit &amp; contact</a></li>
+            <li><a href="visit.html">Visit &amp; directions</a></li>
           </ul></li>
-        <li class="mobile-cta"><a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">Try a free class</a><a class="btn btn-navy" href="https://app.courtreserve.com/Online/publicbookings/11811/landing" target="_blank" rel="noopener" data-event="book_click">Book now</a></li>
+        <li class="mobile-cta"><a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">Try a free class</a><a class="btn btn-navy" href="book.html" data-event="book_click">Book now</a></li>
       </ul>
     </nav>
     <div class="head-cta">
       <a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">Try a free class</a>
-      <a class="btn btn-navy" href="https://app.courtreserve.com/Online/publicbookings/11811/landing" target="_blank" rel="noopener" data-event="book_click">Book now</a>
+      <a class="btn btn-navy" href="book.html" data-event="book_click">Book now</a>
     </div>
     <button class="menu-btn" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu"><span></span></button>
   </div>
 </header>
 <main id="main">
 <section class="hero">
-  <video class="hero-img" id="hero-video" poster="img/hero-video-poster.webp" muted loop playsinline preload="none" aria-label="A fly-through of Peak Pickleball: the building, the courts, the stairs and the front desk" data-src-lg="video/peak-flight-1280.mp4" data-src-sm="video/peak-flight-854.mp4"></video>
+  <video class="hero-img" id="hero-video" poster="img/hero-video-poster.webp?v=20261213" muted loop playsinline preload="none" aria-label="A fly-through of Peak Pickleball: the building, the courts, the stairs and the front desk" data-src-lg="video/peak-flight-1280.mp4" data-src-sm="video/peak-flight-854.mp4"></video>
   <button class="hero-pause" id="hero-pause" type="button" aria-pressed="false" hidden>Pause video</button>
   <div class="wrap hero-grid">
     <div>
       <img class="slogan" src="img/logo-fit-white.png" alt="Peak Pickleball" width="640" height="60">
       <h1>Indoor pickleball in Colorado Springs</h1>
-      <p class="lead">24 indoor courts at Chapel Hills Mall, open 7 days a week. New to the game? Your first class is free, and we provide the paddles and balls.</p>
+      <p class="lead">24 indoor courts at Chapel Hills Mall, open 7 days a week. <strong class="hero-nomem">No membership needed:</strong> drop in from $12 an hour. New to the game? Your first class is free, and we provide the paddles and balls.</p>
       <div class="btn-row">
         <a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">Try a free class <span class="arrow" aria-hidden="true"></span></a>
-        <a class="btn btn-ghost-light" href="https://app.courtreserve.com/Online/publicbookings/11811/landing" target="_blank" rel="noopener" data-event="book_click">Book a court</a>
+        <a class="btn btn-navy" href="book.html" data-event="book_click">Book a court</a>
       </div>
       <!-- 11 Dec (Matthew: the hero stats "look like it got copy and pasted in and just takes up too much space"): a slim line under the buttons, no card -->
       <dl class="hero-stats" aria-label="Peak at a glance">
@@ -158,7 +159,8 @@
   </div>
 </section>
 
-<section class="section bg-navy">
+<!-- 13 Dec (Matthew: "add the heavier headings, navy band and button colors"): the one navy band on Home moved to "Play your way"; the facility section takes the cyan tint -->
+<section class="section bg-light">
   <div class="wrap split">
     <div>
       <span class="eyebrow">The facility</span>
@@ -200,7 +202,7 @@
   </div>
 </section>
 
-<section class="section bg-light">
+<section class="section bg-navy band-navy">
   <div class="wrap split">
     <img src="img/members-smiles.webp" alt="Four Peak members smiling on court with their paddles" width="900" height="1200" loading="lazy">
     <div>
@@ -213,8 +215,8 @@
         <li>5% military and senior discount on eligible plans</li>
       </ul>
       <div class="btn-row">
-        <a class="btn btn-navy" href="memberships.html">Compare plans</a>
-        <a class="btn btn-ghost" href="free-class.html" data-event="free_class_click">New? Start with a free class</a>
+        <a class="btn btn-ghost-light" href="memberships.html">Compare plans</a>
+        <a class="btn btn-cyan" href="free-class.html" data-event="free_class_click">New? Start with a free class</a>
       </div>
     </div>
   </div>
@@ -227,7 +229,7 @@
       <h2>Host it at Peak</h2>
       <p class="lead">Birthday parties, corporate team building, fundraisers and multi-court events, with The Kitchen meeting room, cornhole, ping pong and the golf simulator as add-ons.</p>
       <div class="btn-row">
-        <a class="btn btn-navy" href="events.html#private">Send an event enquiry</a>
+        <a class="btn btn-ghost" href="events.html#private">Send an event enquiry</a>
         <a class="btn btn-ghost" href="events.html#upcoming">What's on</a>
       </div>
     </div>
@@ -245,7 +247,7 @@
         <div class="card-body">
           <h3>Donate to Give 'Em Heaven</h3>
           <p>Give 'Em Heaven, Exchange Ministries' 501(c)(3) nonprofit, fights social isolation through sport and wellness for veterans and first responders, adaptive athletes, seniors and young people. <span class="tbc">[what the $100,000 Club is: Scott]</span></p>
-          <a class="btn btn-navy" href="https://fundraise.givesmart.com/e/XLEl6Q?vid=1oufz8" target="_blank" rel="noopener">Donate</a>
+          <a class="btn btn-ghost" href="https://fundraise.givesmart.com/e/XLEl6Q?vid=1oufz8" target="_blank" rel="noopener">Donate</a>
         </div>
       </article>
       <article class="card">
@@ -253,14 +255,14 @@
         <div class="card-body">
           <h3>Visiting for a tournament?</h3>
           <p>Hotel Polaris, just minutes from Peak, offers Peak guests its lowest rates, exclusive to Peak Pickleball. <span class="tbc">[the live booking link opens on March 2026 dates: Peak to refresh it]</span></p>
-          <a class="btn btn-navy" href="https://be.synxis.com/?adult=1&amp;arrive=2026-03-10&amp;chain=25042&amp;child=0&amp;config=Group&amp;currency=USD&amp;depart=2026-03-11&amp;hotel=43597&amp;level=hotel&amp;locale=en-US&amp;productcurrency=USD&amp;promo=H-PBAL&amp;rooms=1" target="_blank" rel="noopener">Book Peak's rate</a>
+          <a class="btn btn-ghost" href="https://be.synxis.com/?adult=1&amp;arrive=2026-03-10&amp;chain=25042&amp;child=0&amp;config=Group&amp;currency=USD&amp;depart=2026-03-11&amp;hotel=43597&amp;level=hotel&amp;locale=en-US&amp;productcurrency=USD&amp;promo=H-PBAL&amp;rooms=1" target="_blank" rel="noopener">Book Peak's rate</a>
         </div>
       </article>
     </div>
     <h3 style="font-size:1.05rem;margin-top:10px">Thank you to our sponsors</h3>
     <p class="muted" style="max-width:40em;margin:0 auto 18px">Local businesses that invest in our players and programs. Look for their signs and QR codes around the courts.</p>
     <div class="tbc-block" style="max-width:760px;margin:0 auto 18px;text-align:left"><strong>[Sponsor logo strip]</strong>Title sponsor logos go here, from the Sponsors folder in Peak's library, once Cammie confirms the current list.</div>
-    <p style="margin:0"><a class="btn btn-cyan" href="sponsors.html">Your business here? Partner with Peak <span class="arrow" aria-hidden="true"></span></a></p>
+    <p style="margin:0"><a class="btn btn-ghost" href="sponsors.html">Your business here? Partner with Peak <span class="arrow" aria-hidden="true"></span></a></p>
   </div>
 </section>
 
@@ -310,9 +312,11 @@
         <ul>
           <li><a href="free-class.html">Free Learn to Play class</a></li>
           <li><a href="memberships.html">Memberships</a></li>
+          <li><a href="book.html">Book a court</a></li>
           <li><a href="leagues.html">Leagues &amp; tournaments</a></li>
           <li><a href="coaches.html">Lessons &amp; coaches</a></li>
           <li><a href="faq.html">FAQ</a></li>
+          <li><a href="visit.html">Visit &amp; directions</a></li>
           <li><a href="sponsors.html">Partner with Peak</a></li>
           <li><a href="coming-soon.html?p=About+Peak">About Peak</a></li>
           <li><a href="coming-soon.html?p=Employment">Work with us</a></li>
@@ -333,10 +337,10 @@
 </footer>
 <nav class="mbar" aria-label="Quick actions">
   <a class="m-free" href="free-class.html" data-event="free_class_click">Free class</a>
-  <a class="m-book" href="https://app.courtreserve.com/Online/publicbookings/11811/landing" target="_blank" rel="noopener" data-event="book_click">Book</a>
+  <a class="m-book" href="book.html" data-event="book_click">Book</a>
   <a class="m-call" href="tel:+17193774725" data-event="call_click">Call</a>
 </nav>
-<script src="js/site.js?v=20261211" defer></script>
+<script src="js/site.js?v=20261213" defer></script>
 <script>
 /* Hero video (Peak's own site video, 23 Nov: Matthew). Smaller file on phones; the still only when the visitor asks for less motion or to save data. */
 (function () {
