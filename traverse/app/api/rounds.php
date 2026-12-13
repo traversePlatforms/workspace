@@ -8538,6 +8538,7 @@ function adSpendReminder(): void {
     $today = $now->format('Y-m-d'); $f = DATA_DIR . '/ad-spend-reminded.txt';
     if (trim((string) @file_get_contents($f)) === $today) return;
     $j = json_decode((string) @file_get_contents(adSpendFile()), true);
+    if (is_array($j) && !empty($j['stopped'])) return;   /* ads stopped (13 Dec 2026, Matthew: "we stopped ad spend awhile ago ... we are no longer adding to ads"): no nightly nudge while ad-spend.json carries "stopped" */
     if (is_array($j) && !empty($j['at']) && (new DateTime('@' . (int) $j['at']))->setTimezone($tz)->format('Y-m-d') === $today) { @file_put_contents($f, $today); return; }
     @file_put_contents($f, $today);
     foreach (acctRows($basePeople, $acct, $sessionKey) as $r) if (!$r['off'] && in_array($r['role'], ['admin', 'super'], true) && !boardHidden((string) $r['name']) && !offAdmId($r['id'])) feedAdd((string) $r['name'], 'End of day: ad spend', "Type today's Meta spend in Stats, Update ad spend.", './', 'adspend-' . $today);   /* the in-app list too (2026-10-27) */
@@ -8579,7 +8580,8 @@ if ($action === 'adspendsave') {   /* an admin types each ad's lifetime spend fr
         $out[] = ['key' => preg_replace('/[^a-z0-9]/', '', strtolower((string) ($a['key'] ?? '')) ) ?: 'ad' . count($out), 'label' => $label, 'src' => $src, 'spend' => max(0, round((float) ($a['spend'] ?? 0), 2)), 'results' => max(0, (int) ($a['results'] ?? 0)), 'asof' => date('Y-m-d'), 'by' => $me];
     }
     if (!$out) fail('Add at least one ad with a name and where its leads come from.');
-    if (!writeJsonAtomic(adSpendFile(), ['ads' => $out, 'at' => time(), 'by' => $me])) fail('Could not save that. Try again.', 500);
+    $was = json_decode((string) @file_get_contents(adSpendFile()), true); $keep = is_array($was) ? array_intersect_key($was, ['stopped' => 1, 'stoppedNote' => 1]) : [];   /* an update keeps the ads-stopped record (13 Dec 2026) */
+    if (!writeJsonAtomic(adSpendFile(), ['ads' => $out, 'at' => time(), 'by' => $me] + $keep)) fail('Could not save that. Try again.', 500);
     out(['ok' => true]);
 }
 function squarePageOk(): bool { global $role, $session; return feature('walkdesk') && ($role === 'admin' || $role === 'office' || paysOn((string) ($session['c'] ?? ''))); }
