@@ -211,6 +211,7 @@ a.tv-home[hidden]{display:none!important}
   function approver() { return !!D.me && (D.me.role === 'admin' || D.me.role === 'client'); }
   function scoped() { return !!D.me && !!D.me.clients; }
   function viewer() { return !!D.me && D.me.role === 'viewer'; }   /* 2026-12-05: looks only (the Peak home screen's view-only sign-in) */
+  function noHowto() { return !!(D.me && D.me.app === 'traverse'); }
   function home() { if (D.me && D.me.app) return D.me.app; return scoped() && D.me.clients.length === 1 ? D.me.clients[0] : ''; }   /* 2026-12-09: each company has its own calendar (me.app): it always lives on that client, no switching */   /* a one-client sign-in lives on that client's calendar */
   function api(action, body, query) {
     var url = API + '?action=' + action + (query || ''), o = { credentials: 'same-origin', headers: VA ? { 'X-View-As': VA } : {} };
@@ -297,6 +298,7 @@ a.tv-home[hidden]{display:none!important}
   function showClient(cid) { cid = cid || ''; store('postcal.client', cid || 'all'); nav({ client: cid }); return load(cid).catch(function () {}); }
   function start(me) {
     if (me && me.name) D.me = { name: me.name, role: me.role, clients: me.clients, app: me.app };
+    $('howtobar').style.display = noHowto() ? 'none' : '';   /* 13 Dec 2026 (Matthew: "Traverse doesn't need any since its all my stuff"): no How to use in Traverse's Posts */
     $('signin').hidden = true; $('app').hidden = false;
     var c = store('postcal.client'); c = c && c !== 'all' ? c : '';
     if (home()) c = home();
@@ -332,7 +334,7 @@ a.tv-home[hidden]{display:none!important}
     if (window.PCOnboard && PCOnboard.menuOk()) h += '<button data-a="brand">Brand guide</button>';
     if (D.me.role === 'admin') h += '<button data-a="clients">Manage clients</button>';
     else if (scoped() && cur() && approver()) h += '<button data-a="days">Posting days</button>';   /* 2026-12-09: an approver's (not a viewer's or a drafter's) */
-    h += '<button data-a="howto">How to use (PDF)</button>';   /* 12 Dec 2026: the how-to (traverse/post-calendar/howto/), every sign-in */
+    if (!noHowto()) h += '<button data-a="howto">How to use (PDF)</button>';   /* 12 Dec 2026: the how-to (traverse/post-calendar/howto/), every sign-in; 13 Dec: not in Traverse's */
     h += '<button data-a="look">Look: ' + ({ light: 'Light', dark: 'Dark' }[store('sixfold.theme')] || 'Auto') + '</button><button data-a="out">Sign out</button>';
     $('mbox').innerHTML = h; $('menu').hidden = false;
   });

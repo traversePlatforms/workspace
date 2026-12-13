@@ -163,6 +163,7 @@ if ($action === 'me') out(['ok' => true] + $MEVIEW);
 /* the how-to (12 Dec 2026, Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): made in
    traverse/post-calendar/howto/, kept in post-calendar-tools/ beside public_html (never in the web root), for anyone signed in here */
 if ($action === 'howto') {
+    if (PC_COMPANY === 'traverse') fail('Not found.', 404);   /* 13 Dec 2026 (Matthew: "Traverse doesn't need any"): Peak, Sixfold and Surge only */
     $f = dirname((string) (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php')) . '/how-to-use.pdf';
     if (!is_file($f)) fail('No guide here yet.', 404);
     header('Content-Type: application/pdf'); header('Content-Disposition: inline; filename="posts-how-to.pdf"'); header('Content-Length: ' . (string) filesize($f));

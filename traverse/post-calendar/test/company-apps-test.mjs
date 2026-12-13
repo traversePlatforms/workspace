@@ -72,6 +72,16 @@ try {
     }
     const ov = await call(co, 'data'); ok(Object.keys(ov.counts || {}).every((k) => k === co), co + ': the counts carry its own company only');
   }
+  /* 13 Dec 2026 (Matthew: "For Peak ... Post calendars", "For Sixfold: ... Post calendar", "For Surge: Post calendar"; "Traverse doesn't need any"):
+     the how-to opens in Peak's, Sixfold's and Surge's calendars, never Traverse's; the page hides its link there too */
+  writeFileSync(join(SITE, 'post-calendar-tools', 'how-to-use.pdf'), '%PDF-1.4 posts guide');
+  for (const co of Object.keys(INST)) {
+    const r = await fetch(ORIGIN + '/' + INST[co].public + '/api/cal.php?action=howto', { headers: { cookie: 'postcal=' + jar[co] } });
+    const b = await r.text();
+    ok(co === 'traverse' ? r.status === 404 : r.status === 200 && b.includes('posts guide'), co + ': How to use ' + (co === 'traverse' ? 'answers 404' : 'opens the guide') + ' (' + r.status + ')');
+  }
+  { const pg = readFileSync(join(ROOT, 'app', 'index.html'), 'utf8');
+    ok(/function noHowto\(\) \{ return !!\(D\.me && D\.me\.app === 'traverse'\); \}/.test(pg) && /\$\('howtobar'\)\.style\.display = noHowto\(\) \? 'none'/.test(pg) && /if \(!noHowto\(\)\) h \+= '<button data-a="howto">/.test(pg), 'the page hides How to use (bar and menu) in Traverse\'s calendar'); }
   /* the Sixfold data still holds Surge's and Peak's posts: unreachable by id, by edit, by requests */
   for (const pid of ['p0000000002', 'p0000000003']) {
     ok((await call('sixfold', 'reqphoto', undefined, '&post=' + pid + '&f=000000000000000000000000.jpg'))._status === 404, 'Sixfold calendar: another company\'s post ' + pid + ' answers 404 (request photos)');
