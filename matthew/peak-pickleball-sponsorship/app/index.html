@@ -459,7 +459,7 @@ body:has(.sheet.dealb) .jvfab{display:none}
 .dterms{white-space:pre-wrap;font-size:10pt;border:1px solid #bbb;border-radius:6px;padding:10px;max-height:40vh;overflow:auto;background:#fafafa;color:#111}
 .dsign .form input{background:#fff;color:#111;border:1px solid #999;min-height:48px;font-size:16px}.dsign .lab{color:#444;margin-top:4px}.dsign .dcheck{color:#111}
 /* 13 Dec (Matthew: "It is black outlined which i dont like"): the short form's sponsor boxes look like the paper, as on Show the sponsor */
-.dpaper .form input{background:#fff;color:#111;border:1px solid #c4c8cc;border-radius:8px;min-height:48px;font-size:16px;box-shadow:none}.dpaper .form input:focus{border-color:#0f6c83;outline:2px solid rgba(15,108,131,.25);outline-offset:0}.dpaper .form .lab{color:#444;margin-top:6px;font-weight:600}.dpaper .form .dcheck{color:#111}
+.dpaper .form input{background:#fff;color:#111;border:1px solid #c4c8cc;border-radius:8px;min-height:48px;font-size:16px;box-shadow:none}.dpaper .form input:focus{border-color:#0f6c83;outline:2px solid rgba(15,108,131,.25);outline-offset:0}.dpaper .form .lab{color:#444;margin-top:6px;font-weight:600}.dpaper .form .dcheck{color:#111}.dpaper .sfhow{margin:2px 0 6px}.dpaper .sfhow button{min-height:40px}
 .dpad{position:relative;border:2px dashed #8a9aa0;border-radius:10px;background:#fff;touch-action:none}.dpad canvas{display:block;touch-action:none;border-radius:8px;cursor:crosshair}.dpad .btn{position:absolute;right:8px;top:8px}
 .dsignbtn{font-size:18px;min-height:56px;width:100%}.dsign .warnline,.dpaybox .warnline{color:#a3420c;font-weight:650}
 .dbig{font:800 30pt/1.2 Arial,Helvetica,sans-serif;color:#1e7a3c;margin:10px 0}.ddone .seg button{min-height:48px}
@@ -6452,15 +6452,18 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var p = el('div', 'paper dpaper'); o.appendChild(p); p.appendChild(el('p', 'soft', 'Loading…')); bk.addEventListener('click', function () { o._close(); });
     api('cfprep', { did: d.did }).then(function (j) {
       p.textContent = ''; if (!j.ok) { p.appendChild(el('div', 'warnline', j.error || 'It did not load.')); return; }
-      p.appendChild(el('div', 'dbrand', 'Peak Pickleball · simplified version')); p.appendChild(el('h1', null, d.company));
+      p.appendChild(el('div', 'dbrand', 'Peak Pickleball · Sponsorship commitment')); p.appendChild(el('h1', null, d.company));
       if (j.sf.block) { p.appendChild(el('div', 'warnline', j.sf.block)); return; }
       var tx = el('div', 'sftext'); tx.textContent = j.sf.text; p.appendChild(tx);
       var f = el('div', 'form'); p.appendChild(f); var F = j.fields || {};
       var lI = el('input'), nI = el('input'), tI = el('input'), eI = el('input'); lI.placeholder = 'Business name'; nI.placeholder = 'Full name'; tI.placeholder = 'Title'; eI.placeholder = 'Email'; eI.type = 'email';
       [[lI, 'Sponsor’s business name (legal)', F.legal_name], [nI, 'Who is signing for the sponsor', F.signer_name], [tI, 'Their title', F.signer_title], [eI, 'Their email (the signed copy and the full agreement go here)', F.email]].forEach(function (x) { f.appendChild(el('label', 'lab', x[1])); x[0].setAttribute('aria-label', x[1]); x[0].value = x[2] || '';   /* 13 Dec (Matthew: "What is this section at the bottom with scotts name"): visible labels */ f.appendChild(x[0]); });
-      f.appendChild(el('label', 'lab', 'Sign with a finger or the mouse'));
+      /* 13 Dec (Matthew: "give the option for the esign on here"): draw it, or type the name and adopt it as the signature (as the online signing page) */
+      var how = 'drawn', hseg = el('div', 'seg sfhow'), hD = el('button', null, 'Draw it'), hT = el('button', null, 'Type it'); [hD, hT].forEach(function (x) { x.type = 'button'; hseg.appendChild(x); }); hD.setAttribute('data-act', 'sfdraw'); hT.setAttribute('data-act', 'sftype');
+      var sigL = el('label', 'lab', 'Sign with a finger or the mouse'); f.appendChild(el('label', 'lab', 'Signature')); f.appendChild(hseg); f.appendChild(sigL);
+      var tyI = el('input'); tyI.placeholder = 'Type the full name to sign'; tyI.setAttribute('aria-label', 'Typed signature'); tyI.setAttribute('data-f', 'sftyped'); tyI.hidden = true; f.appendChild(tyI);
       var pad = el('div', 'dpad'), cv = document.createElement('canvas'); cv.className = 'dcanvas'; cv.setAttribute('aria-label', 'Signature box'); pad.appendChild(cv); var clr = el('button', 'btn ghost small', 'Clear'); clr.type = 'button'; pad.appendChild(clr); f.appendChild(pad);
-      var ag = el('label', 'dcheck dagree'), agc = el('input'); agc.type = 'checkbox'; ag.appendChild(agc); ag.appendChild(el('span', null, 'I agree to the simplified version above for ' + d.company + '.')); f.appendChild(ag);
+      var ag = el('label', 'dcheck dagree'), agc = el('input'); agc.type = 'checkbox'; ag.appendChild(agc); ag.appendChild(el('span', null, 'The terms and agreement have been explained to me, and I consent.')); f.appendChild(ag);
       var go = el('button', 'btn dsignbtn', 'Sign'); go.type = 'button'; go.setAttribute('data-act', 'cfsign'); f.appendChild(go); var msg = el('div', 'warnline'); msg.hidden = true; f.appendChild(msg);
       var g = cv.getContext('2d'), strokes = 0, drawing = false, last = null, ratio = Math.min(2, window.devicePixelRatio || 1);
       var paint = function () { go.disabled = !strokes || !agc.checked || !lI.value.trim() || !nI.value.trim() || !tI.value.trim() || !/\S+@\S+\.\S+/.test(eI.value); };
@@ -6468,12 +6471,15 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var pos = function (e) { var b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
       cv.addEventListener('pointerdown', function (e) { e.preventDefault(); cv.setPointerCapture(e.pointerId); drawing = true; last = pos(e); g.beginPath(); g.arc(last[0], last[1], 1.2, 0, 7); g.fillStyle = '#111'; g.fill(); });
       cv.addEventListener('pointermove', function (e) { if (!drawing) return; e.preventDefault(); var p2 = pos(e); g.beginPath(); g.moveTo(last[0], last[1]); g.lineTo(p2[0], p2[1]); g.stroke(); last = p2; });
-      var up = function () { if (drawing) { drawing = false; strokes++; paint(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); clr.addEventListener('click', size);
+      var up = function () { if (drawing) { drawing = false; strokes++; paint(); } }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); clr.addEventListener('click', function () { size(); if (how === 'typed') { tyI.value = ''; tyI.focus(); } });
+      var typeSig = function () { size(); var w = cv.width / ratio, t = tyI.value.trim(); if (!t) return; var fs = 54; g.fillStyle = '#111'; do { g.font = 'italic ' + fs + 'px "Segoe Script","Brush Script MT","Snell Roundhand","Apple Chancery",cursive'; fs -= 2; } while (g.measureText(t).width > w - 40 && fs > 18); g.textBaseline = 'middle'; g.fillText(t, 20, 95); strokes = 1; paint(); };
+      var setHow = function (m) { how = m; hD.setAttribute('aria-pressed', String(m === 'drawn')); hT.setAttribute('aria-pressed', String(m === 'typed')); tyI.hidden = m !== 'typed'; sigL.textContent = m === 'typed' ? 'Their typed name, adopted as their signature' : 'Sign with a finger or the mouse'; cv.style.pointerEvents = m === 'typed' ? 'none' : ''; if (m === 'typed') { if (!tyI.value.trim()) tyI.value = nI.value.trim(); typeSig(); tyI.focus(); } else size(); };
+      hD.addEventListener('click', function () { setHow('drawn'); }); hT.addEventListener('click', function () { setHow('typed'); }); tyI.addEventListener('input', typeSig); setTimeout(function () { setHow('drawn'); }, 40);
       [lI, nI, tI, eI].forEach(function (i) { i.addEventListener('input', paint); }); agc.addEventListener('change', paint);
       go.addEventListener('click', function () { go.disabled = true; go.textContent = 'Signing…';
-        api('cfsign', { did: d.did, sv: j.sf.v, legal: lI.value, name: nI.value, title: tI.value, email: eI.value, agree: agc.checked ? 1 : 0, sig: cv.toDataURL('image/png') }).then(function (x) { go.textContent = 'Sign';
+        api('cfsign', { did: d.did, sv: j.sf.v, legal: lI.value, name: nI.value, title: tI.value, email: eI.value, agree: agc.checked ? 1 : 0, sig: cv.toDataURL('image/png'), method: how }).then(function (x) { go.textContent = 'Sign';
           if (!x.ok) { msg.hidden = false; msg.textContent = x.error || 'Not signed. Try again.'; paint(); return; }
-          p.textContent = ''; p.setAttribute('data-signed', '1'); p.appendChild(el('div', 'dbig', 'Signed. Thank you!')); p.appendChild(el('p', null, d.company + ': the simplified version, signed by ' + nI.value + ', ' + when(Date.now() / 1000) + '.' + (x.finished ? ' The welcome goes now, the full agreement 30 minutes after it.' : '')));
+          p.textContent = ''; p.setAttribute('data-signed', '1'); p.appendChild(el('div', 'dbig', 'Signed. Thank you!')); p.appendChild(el('p', null, d.company + ': the sponsorship commitment, signed by ' + nI.value + ', ' + when(Date.now() / 1000) + '.' + (x.finished ? ' The welcome goes now, the full agreement 30 minutes after it.' : '')));
           var bb = el('button', 'btn', 'Back to the desk'); bb.type = 'button'; bb.setAttribute('data-act', 'sfdone'); bb.addEventListener('click', function () { o._close(); }); p.appendChild(bb); load(function () { draw(); }, true);
         }).catch(function () { go.textContent = 'Sign'; msg.hidden = false; msg.textContent = 'No connection. Not signed.'; paint(); }); });
       setTimeout(size, 30);

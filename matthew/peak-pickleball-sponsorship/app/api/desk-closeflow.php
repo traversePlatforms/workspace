@@ -29,6 +29,8 @@ const CF_GAP = 1800;           /* the full agreement 30 minutes after the welcom
 const CF_VIA = 'automatic after the in-person step';
 const CF_RULE = 'Matthew 13 Dec 2026: "Welcome email goes out - Shortly after full agreement to sign goes out" (30 minutes after the welcome, once the three bubbles are done or skipped)';
 const CF_SECTIONS = [1 => 'Sponsorship Summary', 2 => 'Standard Sponsorship Terms', 3 => 'General Legal Provisions'];
+/* 13 Dec (Matthew: "remove the word simplified and just say I have been explained the terms and agreement and I consent"): the tick's words, kept with the signature */
+const CF_SF_CONSENT = 'The terms and agreement have been explained to me, and I consent.';
 const CF_SF_WAIT = 'The simplified version is still a draft: Matthew and Scott approve its wording before anyone signs it. Skip it for now.';
 const CF_FULL_WAIT = 'Scott’s full agreement is not in the desk yet.';
 const CF_STEPS = ['dep' => 'Take deposit', 'over' => 'Go over full contract', 'sf' => 'Sign simplified version'];
@@ -318,7 +320,7 @@ function cfPrep(array $b, string $me, string $role): array {
 function cfSfSign(array $b, string $me, string $role): array {
     $did = (string) ($b['did'] ?? ''); $g = cfGuard($did, $me, $role); if (isset($g['error'])) return $g; $D = $g['D'];
     $A = ctAll(); $sf = cfSf($A); if ($sf['draft']) return ['error' => CF_SF_WAIT, 'code' => 409];
-    if ((int) ($b['sv'] ?? 0) !== (int) $sf['v']) return ['error' => 'The simplified version changed while this was open. Show them the new one.', 'code' => 409];
+    if ((int) ($b['sv'] ?? 0) !== (int) $sf['v']) return ['error' => 'The short form changed while this was open. Show them the new one.', 'code' => 409];
     $legal = clean($b['legal'] ?? '', 160); $name = clean($b['name'] ?? '', 100); $title = clean($b['title'] ?? '', 100); $email = strtolower(clean($b['email'] ?? '', 160));
     if ($legal === '') return ['error' => 'Type the business name.']; if ($name === '') return ['error' => 'Type the signer’s name.']; if ($title === '') return ['error' => 'Type the signer’s title.'];
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) return ['error' => 'Type the signer’s email.'];
@@ -334,11 +336,11 @@ function cfSfSign(array $b, string $me, string $role): array {
         if ((int) dlLast($D)['v'] !== (int) $v['v']) return ['error' => 'The proposal changed while this was open.', 'code' => 409];
         $sfn = 'sfsig-' . $did . '.png'; $t = dlDir() . '/' . $sfn . '.tmp'; if (file_put_contents($t, $png) === false) return ['error' => 'Not saved.', 'code' => 500]; @chmod($t, 0600); rename($t, dlDir() . '/' . $sfn);
         $rec = ['legal' => $legal, 'name' => $name, 'title' => $title, 'email' => $email, 'at' => $now, 'by' => $me, 'ip' => (string) ($_SERVER['REMOTE_ADDR'] ?? ''), 'ua' => mb_substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 300),
-            'device' => dlDevice(), 'sig' => $sfn, 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16), 'sv' => (int) $sf['v'], 'v' => (int) $v['v']];
-        $B = ctPdfHead($legal, 'Signed in person · proposal ' . $did . ' version ' . $v['v'] . ' · simplified version ' . $sf['v'], 'SPONSORSHIP COMMITMENT (SHORT FORM)');
+            'device' => dlDevice(), 'method' => in_array((string) ($b['method'] ?? ''), ['drawn', 'typed'], true) ? (string) $b['method'] : 'drawn', 'consent' => CF_SF_CONSENT, 'sig' => $sfn, 'text' => $text, 'th' => substr(hash('sha256', $text), 0, 16), 'sv' => (int) $sf['v'], 'v' => (int) $v['v']];
+        $B = ctPdfHead($legal, 'Signed in person · proposal ' . $did . ' version ' . $v['v'] . ' · short form version ' . $sf['v'], 'SPONSORSHIP COMMITMENT (SHORT FORM)');
         foreach (ctPdfBody((string) preg_replace('/^PEAK PICKLEBALL\nSPONSORSHIP COMMITMENT \(SHORT FORM\)\n*/', '', $text)) as $bk) $B[] = $bk;
         $B[] = ['h2', 'Signed']; $B[] = ['b', 'For the Sponsor: ' . $legal]; $im = ctPngDecode($png); if ($im) $B[] = ['img', $im];
-        $B[] = ['p', $name . ', ' . $title . ' · ' . $email];
+        $B[] = ['p', $name . ', ' . $title . ' · ' . $email]; $B[] = ['small', 'Ticked: “' . CF_SF_CONSENT . '”']; if (ctSigHow($rec) !== '') $B[] = ['small', ctSigHow($rec)];
         $B[] = ['small', 'Signed in person on ' . date('F j, Y \a\t g:i a', $now) . ' (Colorado time) on ' . $rec['device'] . ', with ' . $me . ' signed in to Peak’s sponsor desk for Peak Pickleball.'];
         $pf = 'shortform-' . $did . '.pdf'; $t = dlDir() . '/' . $pf . '.tmp';
         if (file_put_contents($t, ctPdf($B, 'Peak Pickleball sponsorship commitment (short form) · ' . $legal, 'Short form · ' . $did)) !== false) { @chmod($t, 0600); rename($t, dlDir() . '/' . $pf); $rec['pdf'] = $pf; }
