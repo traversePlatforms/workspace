@@ -931,10 +931,12 @@ function ctPostWords(array $c, array $D, string $what, array $conf, ?array $pay)
             . "\n\nSigned " . date('F j, Y', (int) $s['at']) . ' by ' . $s['typed'] . (!empty($c['counter']) ? ', and countersigned ' . date('F j, Y', (int) $c['counter']['at']) . ' by ' . $c['counter']['name'] . ' for Peak Pickleball' : '') . ".\n\nThanks,"];
     }
     $due = max(0, (int) $v['totals']['first'] - array_sum(array_column((array) ($D['pays'] ?? []), 'amount')));   /* 3 Dec: part of the first payment may be in already */
-    $payTxt = $pay === null ? ($due < (int) $v['totals']['first'] ? 'We’ll send the invoice for the remaining ' . ctMoney($due) . ' of your first payment.' : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')
+    /* 13 Dec 2026 (Matthew: "yes fix it"): the first payment already paid in full (Lux & Lav paid her $1,000 by card first) read "the remaining $0" */
+    $firstIn = $due <= 0 && (int) $v['totals']['first'] > 0;
+    $payTxt = $firstIn ? 'Your first payment is in. Thank you!' : ($pay === null ? ($due < (int) $v['totals']['first'] ? 'We’ll send the invoice for the remaining ' . ctMoney($due) . ' of your first payment.' : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')
         : ($pay === [] ? '(When QuickBooks is connected, the link to pay the first ' . ctMoney((int) $v['totals']['first']) . ' online goes here.)'
-        : (!empty($pay['paid']) ? 'Your first payment is in. Thank you!' : (!empty($pay['payOk']) && !empty($pay['link']) ? 'Your first payment, ' . ctMoney((int) $pay['amount']) . ", can be paid online by bank transfer (ACH) here:\n" . $pay['link'] : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.')));
-    if (!empty($D['signed']) && ctAchFirst($D, $v) && !(is_array($pay) && !empty($pay['paid'])))   /* 8 Dec: no deposit: the first payment is the first ACH pull */
+        : (!empty($pay['paid']) ? 'Your first payment is in. Thank you!' : (!empty($pay['payOk']) && !empty($pay['link']) ? 'Your first payment, ' . ctMoney((int) $pay['amount']) . ", can be paid online by bank transfer (ACH) here:\n" . $pay['link'] : 'We’ll send your first invoice for ' . ctMoney((int) $v['totals']['first']) . '.'))));
+    if (!$firstIn && !empty($D['signed']) && ctAchFirst($D, $v) && !(is_array($pay) && !empty($pay['paid'])))   /* 8 Dec: no deposit: the first payment is the first ACH pull */
         $payTxt = 'Your first payment, ' . ctMoney($due) . ", comes out of your bank account by ACH as soon as you set up autopay, and every payment after it on its day, as the agreement says. Set up autopay here (your bank details go straight to Intuit, Peak's payment processor; Peak never asks for them by email):\n" . achUrl($D);
     /* 7 Dec 2026 (ACH autopay, desk-ach.php): the link to turn on autopay for the payments after this one, once autopay is open */
     elseif (function_exists('achLive') && !empty($D['signed']) && empty($D['ach']['on']) && achLive() && array_filter(achPlan($D, achToday()), fn($p) => empty($p['skip']) && $p['k'] > 0))
