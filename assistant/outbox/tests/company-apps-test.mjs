@@ -4,7 +4,7 @@
  * automation workspaces, whoever signs in, and that only Peak's app takes a Peak home screen handoff. Sends nothing.
  *   node assistant/outbox/tests/company-apps-test.mjs */
 import { spawn, spawnSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, existsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -134,6 +134,19 @@ try {
     if (co === 'surge') continue;
     const fw = await (await fetch(O + '/' + APPS[co].dir + '/auto/?w=x')).text();
     ok(/location\.replace\("\.\.\/\?w=x" \+/.test(fw) && fw.includes("'#/automations'"), co + ': the old Automations address forwards to the one page, #/automations');
+  }
+  /* 13 Dec 2026 (Matthew: Emails how-tos for Peak, Sixfold and Surge; "Traverse doesn't need any"): each app links its own guide from its data
+     folder (Surge's beside the page, it has no auto/), Traverse's never, even with a PDF there */
+  for (const co of Object.keys(APPS)) writeFileSync(path.join(R, APPS[co].data, 'how-to-use.pdf'), '%PDF-1.4 ' + co + ' guide');
+  for (const co of Object.keys(APPS)) {
+    const ck = Object.entries(jar[co] || {}).map(([k, v]) => k + '=' + v).join('; ');
+    const t = await (await fetch(O + '/' + APPS[co].dir + '/', { headers: { cookie: ck } })).text(); const m = /id="howto" href="([^"?]+)\?/.exec(t);
+    if (co === 'traverse') { ok(!m && !/id="howto"/.test(t) && /Sending/.test(t), 'traverse: no How to use in its Emails app');
+      ok((await fetch(O + '/' + APPS[co].dir + '/howto.php', { headers: { cookie: ck } })).status === 404, 'traverse: howto.php answers 404'); continue; }
+    ok(m && m[1] === (co === 'surge' ? 'howto.php' : 'auto/howto.php'), co + ': How to use links ' + (m && m[1]));
+    const g = m ? await fetch(O + '/' + APPS[co].dir + '/' + m[1], { headers: { cookie: ck } }) : null; const b = g ? await g.text() : '';
+    ok(g && g.status === 200 && /pdf/.test(g.headers.get('content-type') || '') && b.includes(co + ' guide'), co + ': the link opens its own guide');
+    ok(m && (await fetch(O + '/' + APPS[co].dir + '/' + m[1])).status === 401, co + ': the guide needs a sign-in');
   }
   const signedOut = await (await fetch(O + '/emails-e0c051/')).text();
   ok(/data-r="sending" hidden/.test(signedOut) && signedOut.includes('data-ob="0"'), 'signed out: no Sending tab until Outbox\'s own sign-in');
