@@ -44,7 +44,7 @@ if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__
 const ACH_SCOPE = 'com.intuit.quickbooks.payment';
 const ACH_AUTH_V = 'ach-2026-12-07';
 const ACH_RETRY_DAYS = 3;          /* a returned debit is tried once more, this many days later */
-const ACH_BASE = 'https://traverseplatforms.com/peak-autopay/';
+const ACH_BASE = 'https://links.peakpickleball.us/autopay/';   /* 13 Dec 2026: on Peak's own name (Matthew: the ACH links went to traverseplatforms); the old https://traverseplatforms.com/peak-autopay/ still works */
 const ACH_CANCEL_EMAIL = 'partnerships@peakpickleball.us';
 const ACH_LATE_DAYS = 10;          /* 12 Dec 2026: a payment not taken within this many days of its date is owed, never pulled late */
 const ACH_DONE = ['paid', 'sent', 'skip'];   /* a pull in one of these: the money is in, on its way, or was paid another way */

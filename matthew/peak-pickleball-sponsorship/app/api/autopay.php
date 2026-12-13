@@ -1,6 +1,6 @@
 <?php
 /* The autopay page (2026-12-07, desk-ach.php explains): where a signed sponsor turns on ACH autopay for the payments after the deposit.
- * Public at https://traverseplatforms.com/peak-autopay/ (a two-line index.php there requires this file), as the signing page is.
+ * Public at https://links.peakpickleball.us/autopay/ (13 Dec; the old https://traverseplatforms.com/peak-autopay/ still works; a two-line index.php there requires this file), as the signing page is.
  *   ?d=<deal>&token=   the sponsor's link (in the signed-copy email and on the proposal): the payments with their days, the bank details,
  *                      the ACH authorization (its exact words, a typed name, a tick), Turn on autopay.
  * The bank details never reach this server: the inputs have no name, and the page's own script sends them to Intuit's token endpoint and
