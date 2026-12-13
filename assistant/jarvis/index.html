@@ -3616,6 +3616,7 @@ ol.steps,ul.steps{margin:0;padding-left:20px;display:grid;gap:6px;font-size:13px
   window.addEventListener('message', function (e) { if (e.origin === location.origin && e.data && e.data.jv === 'writeoffs' && S.ok !== false) openWriteoffs(); });
   function openFromUrl(u) {
     if (/[?&]writeoffs=1\b/.test(u)) { if (u === location.search) { try { history.replaceState(null, '', location.pathname); } catch (e) {} } openWriteoffs(); return; }   /* 30 Nov: the hub's Write-offs link */
+    if (/[?&]connect=1\b/.test(u)) { if (u === location.search) { try { history.replaceState(null, '', location.pathname); } catch (e) {} } connectCal(); return; }   /* 13 Dec: a link that starts the Google connect (Matthew couldn't find the calendar panel) */
     if (/[?&]money=1\b/.test(u)) { if (u === location.search) { try { history.replaceState(null, '', location.pathname); } catch (e) {} } moneySheet(); return; }   /* 21 Nov (P-15): a money alert opens the Money sheet */
     /* 21 Nov: the Record meeting icon (record.html; Matthew: "make the record icon") opens ?record=1 (and &for=peak and so on): straight to
        the Record a meeting screen. Only the screen: the tap "Everyone here knows this is being recorded" is still needed before the microphone opens. */
