@@ -253,7 +253,10 @@ function dlSave(array $b, string $me, string $role): array {
     $prev = ($b['did'] ?? '') !== '' && isset(dlAll()[(string) $b['did']]) ? dlLast(dlAll()[(string) $b['did']]) : null;
     $was = ['special' => (string) ($prev['special'] ?? ''), 'introN' => (int) ($prev['intro']['n'] ?? 0), 'introAmt' => isset($prev['intro']) ? $prev['intro']['amount'] / 100 : null];
     foreach (['special', 'introN', 'introAmt'] as $k) if (!array_key_exists($k, $b)) $b[$k] = $was[$k];
-    if ($role !== 'admin' && (dlSpecialIn($b['special']) !== $was['special'] || (int) $b['introN'] !== $was['introN'] || dlMoney($b['introAmt']) != $was['introAmt'])) return ['error' => 'Special terms and an intro price are set by an admin.', 'code' => 403];
+    /* 13 Dec 2026 (Matthew: "give brandon and scott acess to special terms. Tyler does not need permission to special terms"): special terms = an admin
+       or a Peak lead (Brandon Long, Scott Wilson); the intro price stays an admin's */
+    if ($role !== 'admin' && !(in_array($me, PEAK_LEADS, true) && $role === 'seller') && dlSpecialIn($b['special']) !== $was['special']) return ['error' => 'Special terms are set by an admin, Brandon or Scott.', 'code' => 403];
+    if ($role !== 'admin' && ((int) $b['introN'] !== $was['introN'] || dlMoney($b['introAmt']) != $was['introAmt'])) return ['error' => 'An intro price is set by an admin.', 'code' => 403];
     $c = dlCalc($b, dlConf(), settingOf('sponsor', 'packages', [])); if (isset($c['error'])) return $c;
     $res = dlLock(function () use ($b, $me, $role, $R, $id, $c) {
         $all = dlJ('deals.json', ['deals' => []]); $now = time(); $did = (string) ($b['did'] ?? '');

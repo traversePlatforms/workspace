@@ -1377,6 +1377,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
      seller the figures behind them either. */
   var ADMIN_SUBS = { settings: 1, report: 1, pl: 1, pk: 1, offer: 1, better: 1, dealset: 1 };
   var isAdmin = function () { return !!(S.data && S.data.me.role === 'admin'); };
+  var mayTerms = function () { return !!(S.data && (S.data.me.role === 'admin' || S.data.me.special)); };   /* 13 Dec 2026: special terms = admins + Brandon and Scott */
   var DESC_SELLER = { sponsor: 'Your email and booking link, your alerts (a notice on your phone or computer when an email comes in), your calendar link and the look.', expo: 'The questions for Peak and the competing venues, your email and booking link, your alerts, your calendar link and the look.' };
   /* the research account (2026-11-21, Claire): Companies (or Organisations) and Look only; on a card, what she found and where (the server
      refuses everything else, desk.php RESEARCH_OK) */
@@ -5849,8 +5850,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var of = el('details', 'dfold dopts'), ofs = el('summary'); ofs.appendChild(el('span', null, 'More options')); of.appendChild(ofs); var ofb = el('div', 'dfin'); of.appendChild(ofb); f.appendChild(of); of.open = !!(st.note || st.special);
     var toI = el('input'); toI.placeholder = 'Name, role'; toI.value = st.to; toI.setAttribute('aria-label', 'Prepared for'); toI.addEventListener('input', function () { st.to = toI.value; }); ofb.appendChild(el('label', 'lab', 'Prepared for')); ofb.appendChild(toI);
     var ntI = el('textarea'); ntI.rows = 2; ntI.placeholder = 'Note for the team (the sponsor never sees it)'; ntI.value = st.note; ntI.addEventListener('input', function () { st.note = ntI.value; }); ofb.appendChild(ntI);
-    if (isAdmin()) { var spI = el('textarea'); spI.rows = 4; spI.className = 'dspecial'; spI.placeholder = 'Special terms for this sponsor (on the agreement)'; spI.value = st.special; spI.addEventListener('input', function () { st.special = spI.value; }); ofb.appendChild(el('label', 'lab', 'Special terms (on the agreement)')); ofb.appendChild(spI); }
-    else if (st.special) ofb.appendChild(el('p', 'soft', 'This proposal has special terms set by an admin. They stay as they are.'));
+    if (mayTerms()) { var spI = el('textarea'); spI.rows = 4; spI.className = 'dspecial'; spI.placeholder = 'Special terms for this sponsor (on the agreement)'; spI.value = st.special; spI.addEventListener('input', function () { st.special = spI.value; }); ofb.appendChild(el('label', 'lab', 'Special terms (on the agreement)')); ofb.appendChild(spI); }
+    else if (st.special) ofb.appendChild(el('p', 'soft', 'This proposal has special terms set by an admin, Brandon or Scott. They stay as they are.'));
     /* the bar */
     var bar = el('div', 'dbar'), bt = el('div', 'dbt'), btB = el('b'), btS = el('small'); bt.appendChild(btB); bt.appendChild(btS); bar.appendChild(bt);
     var later = btn('Save for later', 'btn ghost', 'dealsave'), show = btn('Show the sponsor', 'btn', 'dealgo'); bar.appendChild(later); bar.appendChild(show); sh.box.appendChild(bar);
@@ -5997,9 +5998,14 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       iN.setAttribute('aria-label', 'Intro price: how many payments'); iA.setAttribute('aria-label', 'Intro price: each payment ($)'); iN.placeholder = 'e.g. 2'; iA.placeholder = 'e.g. 1250'; iN.value = st.introN || ''; iA.value = st.introAmt || '';
       var ich = function () { st.introN = iN.value.trim(); st.introAmt = iA.value.trim(); calc(); }; iN.addEventListener('input', ich); iA.addEventListener('input', ich);
       iw.appendChild(el('label', 'lab', 'Intro price: the first payments')); iw.appendChild(iN); iw.appendChild(el('label', 'lab', 'at ($ each)')); iw.appendChild(iA); of.box.appendChild(iw);
+    }
+    /* 13 Dec 2026: special terms = admins + Brandon and Scott (mayTerms); the intro price stays an admin's */
+    if (mayTerms()) {
       var spI = el('textarea'); spI.rows = 6; spI.className = 'dspecial'; spI.placeholder = 'Special terms for this sponsor (on the agreement, under their own heading)'; spI.value = st.special || ''; spI.addEventListener('input', function () { st.special = spI.value; });
       of.box.appendChild(el('label', 'lab', 'Special terms (on the agreement)')); of.box.appendChild(spI);
-    } else if (st.special || st.introN) of.box.appendChild(el('p', 'soft', 'This proposal has ' + [st.introN ? 'an intro price' : '', st.special ? 'special terms' : ''].filter(Boolean).join(' and ') + ' set by an admin. They stay as they are.'));
+    }
+    if (!isAdmin() && st.introN) of.box.appendChild(el('p', 'soft', 'This proposal has an intro price set by an admin. It stays as it is.'));
+    if (!mayTerms() && st.special) of.box.appendChild(el('p', 'soft', 'This proposal has special terms set by an admin, Brandon or Scott. They stay as they are.'));
     /* the bar at the bottom: the running total, Back and Next; on the last step (or a computer) Save for later and Show the sponsor */
     var bar = el('div', 'dbar'), bt = el('div', 'dbt'), btB = el('b'), btS = el('small'); bt.appendChild(btB); bt.appendChild(btS); bar.appendChild(bt); bt.setAttribute('aria-live', 'polite');
     var back = button('‹ Back', 'btn ghost', 'dback'), next = button('Next ›', 'btn', 'dnext'), later = button('Save for later', 'btn ghost', 'dealsave'), show = button('Show the sponsor', 'btn', 'dealgo');
