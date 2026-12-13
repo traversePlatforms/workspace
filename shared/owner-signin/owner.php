@@ -211,3 +211,26 @@ function ownStaff(string $app): ?array {
     if (ownStaffOut($app, $o['name'])) return null;
     return $o + ['home' => $cfg['home']];
 }
+
+/* ==== See through their eyes in the desk apps (13 Dec 2026, Matthew: "build in an options so that I can click on apps in their homepage so i
+ * can see what they see inside the apps incase i need to remove or add stuff") ====
+ * The Peak home's See someone's home keeps the person in this browser tab (sessionStorage peakhome.viewas, the same site), and Member emails
+ * & texts and Posts send it as a header, X-View-As: <Peak person>, exactly as the Peak desk's own See through their eyes does. A header, never
+ * a session: nothing is signed in as them and nothing is written here. ownViewAsPeak only says who the person is and the level their own
+ * home tile gives them in that app; THE APP must first have decided the real sign-in is Matthew's own (his own session there, or ownAnchor),
+ * because the header means nothing on anyone else's, and the app must refuse every change while it answers as them (look only).
+ * Returns null when there is no header; ['name', 'role', 'level' => view|full|draft|null] otherwise (level null: the app is not on their home,
+ * or the app is switched off; the app says so and shows nothing). Refused (['error']): no such Peak account, two by that name, or Matthew. */
+function ownViewAsHeader(): string { return trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')); }
+function ownViewAsPeak(string $deskApp): ?array {
+    $n = ownViewAsHeader(); if ($n === '') return null;
+    if (mb_strlen($n) > 60 || strcasecmp($n, OWN_NAME) === 0) return ['error' => 'No such person to look through.'];
+    $hit = null;
+    foreach ((array) (ownJson(ownPeakDir() . '/accounts.json')['codes'] ?? []) as $a) if (is_array($a) && strcasecmp(trim((string) ($a['name'] ?? '')), $n) === 0) {
+        if ($hit !== null) return ['error' => 'Two accounts have that name.'];
+        $hit = $a;
+    }
+    if ($hit === null || trim((string) ($hit['role'] ?? '')) === '') return ['error' => 'No such person to look through.'];
+    $p = ['name' => trim((string) $hit['name']), 'role' => (string) $hit['role'], 'apps' => array_values(array_map('strval', is_array($hit['apps'] ?? null) ? $hit['apps'] : []))];
+    return ['name' => $p['name'], 'role' => $p['role'], 'level' => ownPeakLevel($p, $deskApp)];
+}
