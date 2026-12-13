@@ -821,8 +821,6 @@ main:has(> .tpanel){padding-right:436px}
 .tpanel .btn.tpmaketop{display:block;width:100%;margin:12px 0 2px;padding:12px 14px;font-size:16px;font-weight:800;background:var(--acc);color:#fff;border:0;border-radius:10px;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}.tpanel .btn.tpmaketop:hover{filter:brightness(1.08)}.tpanel .btn.tpmaketop:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
 .tpacts{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--soft)}.tpacts li{margin:2px 0}
 .tpprop{font-size:14px}.tpprop .tag{margin-left:4px}.tpbtns{margin-top:8px}
-.tptiers{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}.tptiers caption{text-align:left;font-weight:700;color:var(--soft);font-size:12px;padding-bottom:4px}
-.tptiers th,.tptiers td{border-top:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}.tptiers th{white-space:nowrap;font-weight:800;padding-right:10px}.tptierfoot{font-size:12px}
 .tpanel .card{margin:0;border:0;padding:0;background:none}.tpanel .links{display:inline-flex;gap:12px;flex-wrap:wrap}.tpanel a{color:var(--accInk)}.tpnote{white-space:pre-wrap}
 .tpfoot{position:sticky;bottom:0;margin:14px -18px 0;padding:10px 18px;background:var(--card);border-top:1px solid var(--line);margin-top:auto;flex-wrap:wrap}
 @media (max-width:999px){.tpanel{top:0;left:0;right:0;bottom:0;width:auto;border-radius:0;border:0;z-index:30;box-shadow:none;padding:14px 14px 0}main:has(> .tpanel){padding-right:14px}.tpfoot{margin:14px -14px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}.tpanel .close{min-height:44px;top:6px;right:10px}.tpfoot button{min-height:44px}}
@@ -3900,10 +3898,6 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
      proposal and the four perk tiers), and the actions. Only what the desk already has; nothing is looked up. Esc closes it and the tour
      row gets the focus back. It stays open across a save (drawToursTab draws it again). */
   function tourOpenSheet(t, from) { S.tourPanel = t.tid; S.tourFrom = from || null; tourPanel(t, true); }
-  /* the four sponsor perk tiers at a glance (Peak's sponsorship flyer: a month, all on 2-year terms); a shared constant wins if one is added */
-  var TOUR_TIERS = [[650, '1 of 6 court logos, 1 membership, tabling quarterly, no tournament access'], [850, '1 of 4 court logos, 2 memberships, tabling monthly, tournament access'],
-    [1650, '1 of 2 court logos, category exclusivity, 3 memberships, tabling weekly, 1 expo pass a year'], [2000, '1 of 2 court logos, category exclusivity, 4 memberships + up to 10 employee memberships, tabling up to 8 a month, all Peak expos']];
-  var tourTiers = function () { try { if (typeof PERK_TIERS !== 'undefined' && PERK_TIERS && PERK_TIERS.length) return PERK_TIERS.map(function (x) { return Array.isArray(x) ? x : [x.monthly || x.price || x.amount, x.perks || x.what || x.text || '']; }); } catch (e) {} return TOUR_TIERS; };
   function tourPanelClose() {
     var tid = S.tourPanel, from = S.tourFrom; S.tourPanel = null; S.tourFrom = null;
     [].forEach.call(document.querySelectorAll('.tpanel'), function (x) { x.remove(); }); document.documentElement.classList.remove('lock');
@@ -3949,25 +3943,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var acts = (r.touches || []).slice().sort(function (a, b) { return b.when - a.when; }).slice(0, 4);
     if (acts.length) { var al = el('ul', 'tpacts'); acts.forEach(function (x) { al.appendChild(el('li', null, touchName(x) + ' · ' + when(x.when) + (x.by ? ' · ' + first(whoFull(x.by)) : ''))); }); ab.appendChild(al); }
     else ab.appendChild(el('div', 'tpline soft', 'Nothing logged on the card yet.'));
-    /* to close it: the proposal (where it stands, Make or Open), the perk tiers at a glance, the tour's note */
-    if (!X && r.id && propView()) {
-      var cl = sec('To close it', 'close'), D = DC() ? dealsOf(r.id) : [], O = oldProps(r);
-      var d0 = D.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0];
-      var ps = el('div', 'tpprop');
-      if (d0) { var v = dealV(d0), st = pstOf(d0); ps.setAttribute('data-pst', pstKey(d0)); ps.appendChild(el('b', null, 'Proposal: ')); ps.appendChild(el('span', 'tag ' + st[1], st[0])); ps.appendChild(el('div', 'tpline', dealAmt(v) + ' · ' + v.months + ' months' + (D.length > 1 ? ' · ' + plural(D.length, 'proposal') + ' in all' : ''))); }
-      else if (O.length) { ps.setAttribute('data-pst', 'old'); ps.appendChild(el('b', null, 'Proposal: ')); ps.appendChild(document.createTextNode(money(O[0].total) + ', ' + ago(O[0].at))); }
-      else { ps.setAttribute('data-pst', 'none'); ps.appendChild(el('b', null, 'Proposal: ')); ps.appendChild(el('span', 'soft', 'none yet')); }
-      cl.appendChild(ps);
-      var pr = el('div', 'seg tpbtns');
-      if (d0) { var op = el('button', 'btn small', 'Open the proposal'); op.type = 'button'; op.setAttribute('data-act', 'tpprop'); op.addEventListener('click', function () { S.dOpen = S.dOpen || {}; S.dOpen[d0.did] = 1; S.tourPanel = null; openRec(r); }); pr.appendChild(op); }
-      else if (O.length) { var oo = el('button', 'btn small', 'Open the proposal'); oo.type = 'button'; oo.setAttribute('data-act', 'tpprop'); oo.addEventListener('click', function () { S.tourPanel = null; S.print = { kind: 'proposal', pid: O[0].pid }; draw(); window.scrollTo(0, 0); }); pr.appendChild(oo); }
-      if (propOk()) { var mk = el('button', d0 || O.length ? null : 'btn small', d0 || O.length ? 'Make another' : 'Make a proposal'); mk.type = 'button'; mk.setAttribute('data-act', 'tpmake'); mk.addEventListener('click', function () { if (DC()) { propRecent(r.id); dealBuilder(r); } else { S.tourPanel = null; openRec(r); } }); pr.appendChild(mk); }
-      if (pr.firstChild) cl.appendChild(pr);
-      var tt = el('table', 'tptiers'); tt.setAttribute('aria-label', 'Sponsor perk tiers, 2-year terms, recommended values'); tt.appendChild(el('caption', null, 'Perk tiers · 2-year terms · price is what you agree'));
-      /* 13 Dec 2026 (Matthew: the flyer price is a recommended value, not the price): Tier N, the perks, the recommended value small */
-      tourTiers().forEach(function (x, i) { var tr = el('tr'); tr.appendChild(el('th', null, 'Tier ' + (i + 1))); var td = el('td', null, x[1]); td.appendChild(el('small', 'soft', ' · recommended ' + money(x[0]) + '/mo')); tr.appendChild(td); tt.appendChild(tr); }); cl.appendChild(tt);
-      cl.appendChild(el('div', 'tpline soft tptierfoot', 'Sponsor pays signage costs.'));
-    }
+    /* 13 Dec (Matthew: "remove this from it" ... "remove the tiers all together, thatll all be in the proposal section"): no To close it section and no tiers here; Make a proposal stays at the top */
     /* this tour: its note, where the email and their answer stand, Move / Cancel / Add to my calendar, how it went (the tour's own block) */
     var ts = sec('This tour', 'tour');
     if (t.note) ts.appendChild(el('div', 'tpline tpnote', 'Note: ' + t.note));
