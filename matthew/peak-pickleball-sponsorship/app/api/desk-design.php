@@ -264,7 +264,10 @@ function dsSpent(): array {
 /* ---- the page's calls (desk.php sends ds* here from the page only; handleIn refuses them through php desk.php as) ---- */
 function dsAction(string $action, bool $isPost, array $body, string $ME, string $ROLE): array {
     if (defined('DESK_VIA')) fail('The Design studio is Matthew’s own, from the page, never through J.A.R.V.I.S.', 403);
-    if (defined('DESK_VIEWER') || trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '') fail('The Design studio opens on your own sign-in only.', 403);
+    /* 13 Dec 2026 (Matthew, See someone's home: "click on apps in their homepage so i can see what they see"): while Matthew looks through
+       someone's eyes, the studio's reads answer as them (their designs and folders, look only); anything else is refused */
+    if (defined('DESK_VIEWER') && !in_array($action, ['dslib', 'dsimg', 'dsversions', 'dsrstat', 'dsrget'], true)) { http_response_code(409); return ['ok' => false, 'why' => 'viewing', 'error' => 'You are looking through someone else’s eyes: look only.']; }
+    if (!defined('DESK_VIEWER') && trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '') fail('The Design studio opens on your own sign-in only.', 403);
     if ($action === 'dsteam') return dsTeamAction($isPost, $body, $ME);
     if (!dsMay($ME)) fail('Not available on this account.', 403);
     $own = dsOwner($ME);

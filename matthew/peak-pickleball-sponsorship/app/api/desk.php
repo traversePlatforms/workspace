@@ -559,6 +559,8 @@ if (PHP_SAPI === 'cli') {
 
 /* ---- the web ---- */
 const VA_READS = ['data', 'tourpreview', 'dmpreview', 'eodpreview', 'numbers'];   /* 7 Dec: the POSTs that only read, allowed while seeing someone's desk */
+/* 13 Dec 2026: the home screen's own apps, where an apps account (Tyler, Cammie) is seen too (see X-View-As in handle) */
+function vaApps(): array { return array_merge(QR_ACTIONS, NUMBERS_ACTIONS, RV_ACTIONS, CC_ACTIONS, DS_ACTIONS, TH_ACTIONS, ['howto']); }
 final class DeskFail extends Exception {}
 final class DeskLocked extends Exception { public function __construct(string $m, public array $claim) { parent::__construct($m); } }
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
@@ -656,9 +658,8 @@ function handle(string $action, bool $isPost, array $body): array {
         /* 13 Dec 2026 (Matthew: "build in an options so that I can click on apps in their homepage so i can see what they see inside the apps"):
            an apps account (Tyler, Cammie) is seen in its apps too (QR codes, Peak numbers, Review replies, Contracts, Tours, the Design
            studio); the desk itself still answers it 403 (handleIn), as it does them. Look only as before: every POST but VA_READS is 409 */
-        $who = null; foreach ((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []) as $a) if (strcasecmp((string) ($a['name'] ?? ''), $VA) === 0 && (($a['role'] ?? '') !== APPS_ROLE || $action === 'me' || in_array($action, VA_APPS, true))) { $who = $a; break; }
+        $who = null; foreach ((array) (jread('accounts.json', ['codes' => []])['codes'] ?? []) as $a) if (strcasecmp((string) ($a['name'] ?? ''), $VA) === 0 && (($a['role'] ?? '') !== APPS_ROLE || $action === 'me' || in_array($action, vaApps(), true))) { $who = $a; break; }
         if (!$who) fail('There is no desk account called ' . mb_substr($VA, 0, 40) . '.', 404);   /* an apps account (Tyler, Cammie...) has a Peak home and its apps, no desk */
-        if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile', 'homego', 'homedocs', 'signout'], true)) { http_response_code(409); return ['ok' => false, 'why' => 'viewing', 'error' => 'You are looking through ' . $who['name'] . '\'s eyes: the chat and their other sign-ins stay theirs.']; }
         if ($isPost && !in_array($action, VA_READS, true)) {
             if ($action === 'folds') return ['ok' => true, 'saved' => false, 'viewing' => true];   /* what is open on their page is theirs: never saved from here */
             http_response_code(409); return ['ok' => false, 'why' => 'viewing', 'error' => 'You are looking at ' . $who['name'] . '\'s desk: look only. Turn on Make changes to do this as yourself.'];

@@ -191,6 +191,22 @@ try {
     ok([M, T, BR, SC, BRIA, N].every(hb), 'the Home button (house, Home, to /peak-desk-28d38d/home/) first in the header for Matthew, Tyler, Brandon, Scott, Bria and on the sign-in page');
     ok(M.b.includes('>Open the desk</a></header>') && !/>Peak app<\/a>/.test(T.b + BR.b + SC.b + BRIA.b), 'Matthew keeps Open the desk on the right; the others’ second way home (Peak app) is gone'); }
   ok(M.h.get('cache-control')?.includes('no-store') && /noindex/.test(M.h.get('x-robots-tag') || ''), 'not cached, not indexed');
+  { /* 13 Dec 2026 (Matthew: "build in an options so that I can click on apps in their homepage so i can see what they see inside the apps"):
+       See someone's home opens this page as ?as=<name>, on Matthew's own sign-in only; their page, every button off, the bar on top */
+    const as = (ck, n) => get(ck, { url: URL0 + '?as=' + encodeURIComponent(n) });
+    const VT = await as('peakdesk=' + P.matthew, 'Tyler'), VB = await as('peakdesk=' + P.matthew, 'bria'), VC = await as('peakdesk=' + P.matthew, 'Cammie');
+    const bar = (r, n) => r.b.includes('Viewing ' + n + '’s Contracts — look only') && r.b.includes('id="vaexit"') && r.b.includes('href="/peak-desk-28d38d/home/">Back to ' + n.split(' ')[0] + '’s home</a>');
+    ok(VT.s === 200 && VT.b.includes('Hi Tyler') && bar(VT, 'Tyler') && sec0(VT, 'To sign').includes('Waiting on your signature'), 'Matthew as Tyler: Tyler’s page (his To sign), the look-only bar with Back to Tyler’s home and Exit');
+    ok(/data-act="sign" disabled title="Look only[^"]*" data-cid="c2"/.test(VT.b) && /data-act="opstart" disabled title="Look only[^"]*" data-did="dZEN"/.test(VT.b), 'Matthew as Tyler: Open & sign and the start date are there, as Tyler sees them, but off');
+    ok((VT.b.match(/\{"X-View-As":"Tyler"\}/g) || []).length === 2, 'Matthew as Tyler: both scripts send X-View-As, so the desk refuses them too');
+    ok(VB.s === 200 && VB.b.includes('Hi Bria') && bar(VB, 'Bria') && !/ccpdf|data-act="pdf"|data-act="sign" (disabled|data-cid)|id="completed"/.test(VB.b), 'Matthew as Bria (any case): Bria’s page, no PDFs, no sign, no folder');
+    ok(VC.s === 404 && VC.b.includes('does not have Contracts') && noData(VC), 'Matthew as Cammie (no Contracts on her home): 404, no data');
+    const TA = await as('peakdesk=' + P.tyler, 'Brandon Long'), BA = await as('peakdesk=' + P.bria, 'Tyler'), NA = await as('', 'Tyler');
+    ok(TA.s === 200 && TA.b.includes('Hi Tyler') && !TA.b.includes('id="vabar"') && !/disabled title="Look only/.test(TA.b), 'Tyler with ?as=Brandon Long: still Tyler, no bar');
+    ok(BA.s === 200 && BA.b.includes('Hi Bria') && !BA.b.includes('id="vabar"') && !/ccpdf/.test(BA.b), 'Bria with ?as=Tyler: still Bria, never the PDFs');
+    ok(NA.s === 401 && noData(NA), 'nobody signed in with ?as=Tyler: 401, no data');
+    const BACK = await get('peakdesk=' + P.matthew);
+    ok(BACK.b.includes('Hi Matthew') && !BACK.b.includes('id="vabar"') && BACK.b.includes('Waiting on Tyler Somogye’s signature'), 'without ?as Matthew is himself again'); }
   if (process.env.PN_KEEP) {   /* for the screenshots: the page as Tyler and the sign-in page, saved as plain files on the test server */
     mk(path.join(R, 'public_html/shot-tyler.html'), T.b); mk(path.join(R, 'public_html/shot-signin.html'), N.b);
     console.log('PN_KEEP: serving', `http://127.0.0.1:${PORT}/shot-tyler.html`, 'and', `http://127.0.0.1:${PORT}/shot-signin.html`); await new Promise(() => {});

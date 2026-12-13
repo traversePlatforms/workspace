@@ -91,6 +91,8 @@ a{color:var(--acc)}a:focus-visible,button:focus-visible{outline:2px solid var(--
 .top{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top) + 12px) 16px 12px;display:flex;align-items:center;gap:12px;border-bottom:3px solid var(--cyan);position:sticky;top:0;z-index:5}
 .top img{height:18px;width:auto;filter:invert(1);display:block}
 .top .t{font:700 17px var(--disp)}.top .sp{flex:1}
+.vabar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:8px 16px;background:var(--cyan);color:var(--navy);font:700 14px/1.3 var(--sans)}.vabar span{flex:1;min-width:0}.vabar a,.vabar button{flex:none;min-height:36px;padding:0 14px;border-radius:999px;border:0;background:var(--navy);color:#fff;font:700 14px var(--sans);text-decoration:none;display:inline-flex;align-items:center;cursor:pointer}   /* 13 Dec: See someone's home */
+.pbtn[disabled]{opacity:.55;cursor:not-allowed}
 .top a,.top button{color:#fff;text-decoration:none;font:600 14px var(--sans);border:1px solid #ffffff55;border-radius:10px;min-height:40px;padding:0 12px;display:inline-flex;align-items:center;background:transparent;cursor:pointer}
 .top a:hover,.top button:hover{background:#ffffff1a}
 @media (max-width:520px){.top img{display:none}}
@@ -193,6 +195,23 @@ if ($ME === null) {
 </body></html>
 <?php
     exit;
+}
+
+/* ---- See someone's home (13 Dec 2026, Matthew: "build in an options so that I can click on apps in their homepage so i can see what they see
+   inside the apps"): the Peak home, while Matthew looks at someone's home, opens this page as ?as=<name>. On Matthew's own sign-in only (the
+   address means nothing on anyone else's: they stay themselves); only someone this page is for (PN_WHO). The page is then theirs: their To
+   sign, their PDFs or none, their Operational Start Date row, drawn with every button off; its two scripts send X-View-As so the desk refuses
+   them too (ccopen, ccstart: 403 while seeing through someone's eyes). A cyan bar says whose it is, with Back to their home and Exit. ---- */
+$VIEW = '';
+$asQ = trim((string) ($_GET['as'] ?? ''));
+if ($asQ !== '' && $ME === 'Matthew Sharpe') {
+    foreach (PN_WHO as $n) if (strcasecmp($n, $asQ) === 0) $VIEW = $n;
+    if ($VIEW === '') {
+        http_response_code(404); pnHead('Peak contracts');
+        ?><main class="gate"><div class="card"><h1>Not on their home</h1><p class="soft"><?= h(mb_substr($asQ, 0, 40)) ?> does not have Contracts on their Peak home.</p><a class="btn" href="<?= PN_DESK ?>home/">Back to the Peak home</a> <a class="btn" href="./">Your own Contracts</a></div></main></body></html><?php
+        exit;
+    }
+    $ME = $VIEW;
 }
 
 /* ---- the desk's files, read only ---- */
@@ -348,7 +367,8 @@ foreach ($cts as $x) {
 }
 usort($toSign, fn($a, $b) => $a['at'] <=> $b['at']);
 $mayPdf = in_array($ME, PN_PDF, true);
-$mayStart = in_array($ME, ['Matthew Sharpe', 'Tyler', 'Brandon Long'], true);   /* 11 Dec, late: who sets the Operational Start Date (desk-ach.php ACH_START_WHO) */
+$mayStart = in_array($ME, ['Matthew Sharpe', 'Tyler', 'Brandon Long'], true);
+$OFF = $VIEW !== '' ? ' disabled title="Look only: you are seeing ' . h($VIEW) . '’s Contracts"' : '';   /* 13 Dec: their buttons, off */   /* 11 Dec, late: who sets the Operational Start Date (desk-ach.php ACH_START_WHO) */
 /* the contracts the desk does not track (extra.php) */
 $extraF = ($TEST ? (string) getenv('PN_EXTRA') : '') ?: __DIR__ . '/extra.php';
 $extra = is_file($extraF) ? (static function (string $f) { return require $f; })($extraF) : [];
@@ -416,7 +436,7 @@ function pnCard(array $r, bool $mayPdf = false): void {
   <?php if (!empty($r['counter'])): ?><p class="src">Signed for Peak by <?= h($r['counter']) ?></p><?php endif; ?>
   <?php if (!empty($r['monthly'])): $M = $r['monthly']; /* 11 Dec, late: the Operational Start Date and the dates it makes; Matthew, Tyler and Brandon set it here */ ?>
   <div class="next opstart" data-did="<?= h($M['did']) ?>"><b>Operational Start Date:</b> <?= h($M['start'] !== '' ? pnDayS($M['start']) . ($M['by'] !== '' ? ' (set by ' . pnFirst($M['by']) . ')' : '') : 'not set yet') ?><br><span class="soft"><?= h($M['rule']) ?><?= $M['dates'] ? ': ' . h(implode(', ', array_map('pnDayS', $M['dates']))) : '' ?></span>
-  <?php if ($GLOBALS['mayStart']): ?><p class="acts"><input type="date" class="pbtn" aria-label="Operational Start Date" value="<?= h($M['start']) ?>"><button type="button" class="pbtn go" data-act="opstart" data-did="<?= h($M['did']) ?>"><?= $M['start'] !== '' ? 'Change the start date' : 'Set the start date' ?></button><span class="msg" role="status"></span></p>
+  <?php if ($GLOBALS['mayStart']): ?><p class="acts"><input type="date" class="pbtn" aria-label="Operational Start Date" value="<?= h($M['start']) ?>"><button type="button" class="pbtn go" data-act="opstart"<?= $GLOBALS['OFF'] ?> data-did="<?= h($M['did']) ?>"><?= $M['start'] !== '' ? 'Change the start date' : 'Set the start date' ?></button><span class="msg" role="status"></span></p>
   <p class="src">Set it once every machine is installed, powered, connected, stocked and operational. The vendor gets an email with the monthly dates; changing it moves the dates not yet paid.</p><?php endif; ?></div>
   <?php endif; ?>
   <?php if ($mayPdf && !empty($r['pdf']) && preg_match('/^c[0-9a-f]{10}$/', (string) $r['cid'])): ?><p class="acts"><a class="pbtn" data-act="pdf" href="<?= h(PN_DESK . 'api/desk.php?action=ccpdf&cid=' . $r['cid']) ?>" target="_blank" rel="noopener">View PDF</a></p><?php endif; ?>
@@ -427,6 +447,8 @@ function pnCard(array $r, bool $mayPdf = false): void {
 http_response_code(200);
 pnHead('Peak contracts');
 ?><header class="top"><a class="pk-home" href="<?= PN_DESK ?>home/" aria-label="Back to the Peak home screen"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><img src="<?= PN_DESK ?>peak-logo.png" alt="Peak Pickleball"><span class="t">Peak contracts</span><span class="sp"></span><a class="hwtop" id="hwtop" href="<?= PN_DESK ?>api/desk.php?action=howto&k=admin" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a><button type="button" id="look">Light</button><?php if ($isM) { ?><a href="<?= PN_DESK ?>#sponsor/proposals">Open the desk</a><?php } ?></header><script>(function(){var a=document.getElementById("hwtop");if(!a)return;a.addEventListener("click",function(e){e.preventDefault();var u=a.getAttribute("href"),s=u.replace("k=admin","k=seller"),w=window.open("","_blank");if(!w){location.href=u;return}fetch(u,{credentials:"same-origin"}).then(function(r){w.location.href=r.ok?u:s}).catch(function(){w.location.href=s})})})();</script>
+<?php if ($VIEW !== ''): ?><div class="vabar" id="vabar" role="status"><span>Viewing <?= h($VIEW) ?>’s Contracts — look only</span><a href="<?= PN_DESK ?>home/">Back to <?= h(pnFirst($VIEW)) ?>’s home</a><button type="button" id="vaexit">Exit</button></div>
+<script>(function(){document.getElementById('vaexit').addEventListener('click',function(){try{sessionStorage.removeItem('peakhome.viewas');sessionStorage.removeItem('peakhome.vaapp')}catch(e){}location.replace('./')})})();</script><?php endif; ?>
 <main>
 <h1>Every contract and where it stands</h1>
 <p class="soft small">Live from the Peak desk, read only. As of <?= h(date('D M j, g:i a')) ?> (Mountain). Hi <?= h(pnFirst($ME)) ?>.</p>
@@ -443,7 +465,7 @@ foreach ($toSign as $x): ?>
 <article class="card sign<?= $x['mine'] ? ' mine' : '' ?>" data-cid="<?= h($x['cid']) ?>">
   <div class="hd"><div class="co"><?= h($x['company']) ?></div><span class="pills"><span class="stage peak"><?= h($x['mine'] ? 'Waiting on your signature' : 'Waiting on ' . $x['who'] . '’s signature') ?></span></span></div>
   <p class="what">Signed by <?= h($x['signer'] . ($x['title'] !== '' ? ', ' . $x['title'] : '')) ?><?= $x['at'] ? ' on ' . h(pnDay($x['at'])) : '' ?></p>
-  <?php if ($x['canSign']): ?><p class="acts"><button type="button" class="pbtn go" data-act="sign" data-cid="<?= h($x['cid']) ?>">Open &amp; sign</button><span class="msg" role="status"></span></p>
+  <?php if ($x['canSign']): ?><p class="acts"><button type="button" class="pbtn go" data-act="sign"<?= $OFF ?> data-cid="<?= h($x['cid']) ?>">Open &amp; sign</button><span class="msg" role="status"></span></p>
   <?php elseif ($x['mine']): ?><p class="src">Sign it from the countersign email for now.</p><?php endif; ?>
 </article>
 <?php endforeach; endif; ?>
@@ -469,14 +491,14 @@ foreach ($toSign as $x): ?>
 <script>/* 11 Dec: Open & sign asks the desk (ccopen) for this one contract's countersign link; the desk gives it to the countersigner's own sign-in only */
 (function(){document.querySelectorAll('[data-act="sign"]').forEach(function(b){var m=b.nextElementSibling;b.addEventListener('click',function(){b.disabled=true;b.textContent='Opening…';m.textContent='';m.className='msg';
 var bad=function(t){b.disabled=false;b.textContent='Open & sign';m.className='msg bad';m.textContent=t};
-fetch('<?= PN_DESK ?>api/desk.php?action=ccopen',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Desk':'1'},body:JSON.stringify({cid:b.getAttribute('data-cid')})})
+fetch('<?= PN_DESK ?>api/desk.php?action=ccopen',{method:'POST',credentials:'same-origin',headers:Object.assign({'Content-Type':'application/json','X-Desk':'1'},<?= $VIEW !== '' ? json_encode(['X-View-As' => $VIEW], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) : '{}' ?>),body:JSON.stringify({cid:b.getAttribute('data-cid')})})
 .then(function(r){if(r.status===401){bad('Sign in to the Peak app on this device first.');return null}return r.json()}).then(function(j){if(!j)return;if(j.ok&&j.url){location.assign(j.url);return}bad(j.error||'It did not open. Try again.')})
 .catch(function(){bad('No connection. Try again.')})})})})();</script>
 <script>/* 11 Dec, late: the Operational Start Date goes to the desk (ccstart), which checks who is signed in; then the page reloads */
 (function(){document.querySelectorAll('[data-act="opstart"]').forEach(function(b){var i=b.previousElementSibling,m=b.nextElementSibling;b.addEventListener('click',function(){var v=i.value;m.className='msg';m.textContent='';
 if(!/^\d{4}-\d\d-\d\d$/.test(v)){m.className='msg bad';m.textContent='Pick the date first.';return}
 if(!confirm('Save '+v+' as the Operational Start Date? The monthly dates follow from it, and the vendor gets an email with them.'))return;b.disabled=true;
-fetch('<?= PN_DESK ?>api/desk.php?action=ccstart',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json','X-Desk':'1'},body:JSON.stringify({did:b.getAttribute('data-did'),day:v})})
+fetch('<?= PN_DESK ?>api/desk.php?action=ccstart',{method:'POST',credentials:'same-origin',headers:Object.assign({'Content-Type':'application/json','X-Desk':'1'},<?= $VIEW !== '' ? json_encode(['X-View-As' => $VIEW], JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) : '{}' ?>),body:JSON.stringify({did:b.getAttribute('data-did'),day:v})})
 .then(function(r){return r.json()}).then(function(j){b.disabled=false;if(j&&j.ok){m.textContent='Saved.';location.reload();return}m.className='msg bad';m.textContent=(j&&j.error)||'Not saved. Try again.'})
 .catch(function(){b.disabled=false;m.className='msg bad';m.textContent='No connection. Try again.'})})})})();</script>
 <script>/* 12 Dec: Open all / Close all, and an address with #ct-<id> opens that contract */

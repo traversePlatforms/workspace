@@ -117,7 +117,7 @@ body.viewing .tile{cursor:pointer}
   <p class="date" id="today"></p><h1 id="hello">Peak</h1>
 </div></header>
 <div class="wrap"><section class="sum" id="sum" aria-label="Peak this week" hidden></section></div>
-<div class="vapick" id="vapick" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="vaph"><h2 id="vaph">See someone’s home</h2><p>Their home exactly as they see it. Look only: nothing is changed or opened as them.</p><ul id="valist"><li><p>Loading…</p></li></ul><div class="foot"><button type="button" id="vaclose">Close</button></div></div></div>
+<div class="vapick" id="vapick" hidden><div class="box" role="dialog" aria-modal="true" aria-labelledby="vaph"><h2 id="vaph">See someone’s home</h2><p>Their home exactly as they see it, and a tap on one of their apps opens it as they see it. Look only: nothing is changed or sent as them.</p><ul id="valist"><li><p>Loading…</p></li></ul><div class="foot"><button type="button" id="vaclose">Close</button></div></div></div>
 <main class="wrap" id="main"><div class="tiles" id="tiles" role="list"><div class="empty" role="status">Loading…</div></div></main>
 <script>
 (function () {
@@ -252,6 +252,16 @@ body.viewing .tile{cursor:pointer}
     var href = a.getAttribute('href') || a.getAttribute('data-href') || '', first = String(ME.name || '').split(' ')[0];   /* 12 Dec: a summary line's place too */
     if (ME.role !== 'apps' && (a.getAttribute('data-app') === 'desk' || /^\.\.\/(#|$)/.test(href))) {
       try { sessionStorage.setItem('peakdesk.viewas', ME.name); sessionStorage.removeItem('peakdesk.vawrite'); } catch (x) {} location.href = href || '../'; return; }
+    /* 13 Dec 2026 (Matthew: "build in an options so that I can click on apps in their homepage so i can see what they see inside the apps"):
+       every other app opens as them too, look only. The Peak apps (QR codes, numbers, reviews, tours, design) read the person from this tab
+       (va.js adds X-View-As to their desk calls); Contracts takes ?as=; Member emails & texts and Posts read it too (owner.php ownViewAsPeak).
+       Each app's server answers as them only on Matthew's own sign-in and refuses every change. */
+    var k = a.getAttribute('data-app') || '', CT = '/peak-numbers-7a33b1/';
+    var off = a.classList && a.classList.contains('soon');
+    var APPS = { emails: '/outbox-092b0f/auto/?w=peak', posts: '/posts-9f88b1/?from=peak' };
+    if (!off && APPS[k]) { try { sessionStorage.setItem('peakhome.vaapp', k); } catch (x) {} location.href = APPS[k]; return; }
+    if (!off && href && href.indexOf(CT) === 0) { var hs = href.indexOf('#'); location.href = CT + '?as=' + encodeURIComponent(ME.name) + (hs >= 0 ? href.slice(hs) : ''); return; }
+    if (!off && href && /^\.\.\/(qr|numbers|reviews|tours|design)\//.test(href)) { location.href = href; return; }
     var d = a.querySelector('[data-line]'); if (d) d.textContent = 'Opens only from ' + first + '’s own sign-in'; else a.title = 'Opens only from ' + first + '’s own sign-in';
   }
   function tileOf(t) {
