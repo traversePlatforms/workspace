@@ -119,6 +119,8 @@ function cfVals(array $D, array $ver, array $v): array {
     } else {
         $cat = []; foreach (dlConf()['catalog'] as $c) $cat[(string) $c['k']] = (string) ($c['text'] ?? '');
         foreach ($ver['lines'] as $l) $B[] = '• ' . ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'] . ($l['kind'] === 'ad' && trim($cat[(string) $l['k']] ?? '') !== '' ? ': ' . trim($cat[(string) $l['k']]) : '');
+        /* 13 Dec 2026: a proposal made the old way (lines, no tier) names its lines on the short form, never "Package: None" (TOR Wellness Center) */
+        if (in_array(trim((string) ($v['packages'] ?? '')), ['', 'None', 'none'], true) && $ver['lines']) $v['packages'] = implode(', ', array_map(fn($l) => ($l['qty'] > 1 ? $l['qty'] . ' × ' : '') . $l['name'], $ver['lines']));
     }
     $v['benefits'] = $B ? implode("\n", $B) : 'None';
     $add = $S ? trim((string) $S['notes']) : ''; $sp = trim((string) ($ver['special'] ?? ''));

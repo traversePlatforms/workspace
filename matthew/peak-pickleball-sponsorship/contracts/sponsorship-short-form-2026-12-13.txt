@@ -7,7 +7,7 @@ This short form is between ST4C Holdings LLC, doing business as Peak Pickleball 
 Package: {packages}
 Add-ons: {addons}
 Term: {term}, from {start_date} to {end_date}
-Monthly sponsorship fee: {fee}
+Monthly sponsorship fee: {monthly_fee}
 Total financial commitment: {total}
 Category exclusivity: {exclusivity}
 
