@@ -466,6 +466,7 @@ function dlRemove(array $b, string $me): array {
 /* ---- signing ---- */
 function dlSign(array $b, string $me): array {
     if (dlCustom(dlAll()[(string) ($b['did'] ?? '')] ?? null)) return ['error' => 'This proposal has an agreement of its own: it is signed online (Send to sign), not on the tablet.', 'code' => 409];   /* 11 Dec 2026 */
+    { $D0 = dlAll()[(string) ($b['did'] ?? '')] ?? null; if ($D0 && function_exists('cfFlow') && cfFlow($D0) === 'new') return ['error' => 'This proposal closes in person: sign the short form in its In person steps. The full agreement goes out to sign online after.', 'code' => 409]; }   /* 13 Dec 2026 (Matthew: Show the sponsor bypassed the deposit) */
     $conf = dlConf(); if ($conf['placeholder']) return ['error' => 'The agreement terms are still the placeholder. An admin puts Peak’s wording in More, Proposals before anyone signs.', 'code' => 409];
     $name = clean($b['name'] ?? '', 100); $title = clean($b['title'] ?? '', 100); $email = strtolower(clean($b['email'] ?? '', 160));
     if ($name === '') return ['error' => 'Type the signer’s name.']; if ($title === '') return ['error' => 'Type the signer’s title.'];

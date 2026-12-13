@@ -707,6 +707,7 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 /* 30 Nov late (Matthew: "I just want a proposal button up top so he can just go right there"): Make a proposal in the bar on the Sponsors side
    (sellers and admins); a computer has the words and a Proposals link beside it, a phone a compact "+ Proposal" by the initials */
 .plist h3.pstep{margin:14px 2px 4px;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);font-weight:700}.plist h3.pstep:first-child{margin-top:2px}
+.ipbox.ipflash{box-shadow:0 0 0 3px var(--acc);transition:box-shadow .3s}
 .propbtn{padding:8px 14px;font-size:14px;border-radius:10px;gap:5px;white-space:nowrap;min-height:38px}.propbtn[hidden],.proplist[hidden]{display:none}
 .propbtn .pbp{font-size:17px;line-height:1;font-weight:700}.propbtn .pbm{display:none}.propbtn.view .pbp{display:none}
 @media (min-width:641px) and (max-width:1599px){.bar:has(#propbtn:not([hidden])) .brand small,.bar:has(#propbtn:not([hidden])) #whoName{display:none}.bar:has(.world:not([hidden])) .brand small,.bar:has(.world:not([hidden])) #brandName{display:none}}   /* 11 Dec: with Sponsors / Expo leads showing, the desk's name (which they already say) makes room for the Home button, so the bar stays one row */   /* room for the button: the brand's second line and the name go (the initials stay, the name on hover) */
@@ -2461,7 +2462,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var c = el('div', 'card info'); c.appendChild(el('h3', null, 'How to use'));
     c.appendChild(el('p', 'soft', 'Step-by-step guides with pictures. Each opens as a PDF in a new tab, to read or print.'));
     var L = [['seller', 'How to use the Peak Sponsor Desk', 'Cards, calls, tours, the Inbox and proposals']];
-    if (S.data.me.role === 'admin') L.push(['admin', 'How to use the Peak home and admin tools', 'Home, More, review replies, QR codes, Peak numbers, Design studio']);
+    if (S.data.me.role === 'admin') L.push(['admin', 'How to use More and Peak numbers', 'The admin tools in More, and the Peak numbers app']);   /* 13 Dec 2026: QR codes, Review replies and the Design studio have their own guides, in each app */
     L.forEach(function (t) {
       var a = el('a', 'mitem'); a.href = API + '?action=howto&k=' + t[0]; a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('data-howto', t[0]);
       a.appendChild(icBox('doc', 'ico mic')); var tx = el('span', 'mt'); tx.appendChild(el('b', null, t[1])); tx.appendChild(el('small', null, t[2])); a.appendChild(tx); a.appendChild(el('span', 'mgo', '›'));
@@ -5860,7 +5861,10 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     else if (st.special) ofb.appendChild(el('p', 'soft', 'This proposal has special terms set by an admin, Brandon or Scott. They stay as they are.'));
     /* the bar */
     var bar = el('div', 'dbar'), bt = el('div', 'dbt'), btB = el('b'), btS = el('small'); bt.appendChild(btB); bt.appendChild(btS); bar.appendChild(bt);
-    var later = btn('Save for later', 'btn ghost', 'dealsave'), show = btn('Show the sponsor', 'btn', 'dealgo'); bar.appendChild(later); bar.appendChild(show); sh.box.appendChild(bar);
+    /* 13 Dec (Matthew: "We want them after the info is filled in to go through the steps of deposit, explain, sign with the skip functions"): on the new
+       close the main button saves and opens the three in-person steps; Show the sponsor stays a look-only screen on the card */
+    var ipNext = d ? !!(d.close && d.close.flow === 'new') : newClose();
+    var later = btn('Save for later', 'btn ghost', 'dealsave'), show = btn(ipNext ? 'Next: deposit, explain, sign' : 'Show the sponsor', 'btn', ipNext ? 'dealip' : 'dealgo'); bar.appendChild(later); bar.appendChild(show); sh.box.appendChild(bar);
     var cur = null;
     var inp = function () { var nm = String(st.type || '').trim() || (st.tier ? (TI.filter(function (t) { return t.n === st.tier; })[0] || {}).name + ' sponsorship' : 'Sponsorship');
       return { cu: [{ name: nm, amount: st.amount, per: 'month' }], months: st.months, plan: 'monthly', start: st.start, deposit: null, depAmt: null }; };
@@ -5877,13 +5881,13 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var doSave = function (andShow) {
       if (!cur || cur.error) return; later.disabled = show.disabled = true;
       var body = { id: r.id, did: d ? d.did : '', simple: { type: st.type, amount: st.amount, tier: st.tier, perks: st.perks, notes: st.notes }, excl: { on: !!st.excl, cat: st.excl ? st.cat : '' }, months: st.months, plan: 'monthly', start: st.start, to: st.to, note: st.note };
-      if (isAdmin()) body.special = st.special || '';
+      if (mayTerms()) body.special = st.special || '';   /* 13 Dec: Brandon and Scott too, as the field shows them (was admins only) */
       S.dOpen = S.dOpen || {}; if (d) S.dOpen[d.did] = 1; else S.dOpenNew = r.id;
       save('dealsave', body, andShow ? '' : d ? 'Saved as version ' + (v0.v + 1) : 'Proposal saved').then(function (j) {
         S.dOpenNew = null; if (j && j.did) S.dOpen[j.did] = 1;
         if (!(j && j.ok)) { paint(); return; } sh.close();
         if (j.wait) return toast('Saved. It waits for Matthew’s OK on the price.');
-        var dd = dealBy(j.did || (d && d.did)); if (andShow && dd) dealShow(dd);
+        var dd = dealBy(j.did || (d && d.did)); if (andShow && dd) { if (dd.close && dd.close.flow === 'new') goInPerson(dd); else dealShow(dd); }
       });
     };
     later.addEventListener('click', function () { doSave(false); }); show.addEventListener('click', function () { doSave(true); });
@@ -6798,9 +6802,26 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     p.appendChild(el('p', 'soft', schedLine(v) + ' Through QuickBooks: the deposit by bank transfer (ACH) or card, every payment after it by bank transfer (ACH).'));
     into.appendChild(p); return p;
   }
+  /* 13 Dec: open the company's card at this proposal's In person steps (the three bubbles), scrolled into view */
+  function goInPerson(d) {
+    var r = rec(d.id); if (!r) return toast('That company is off the desk.');
+    S.dOpen = S.dOpen || {}; S.dOpen[d.did] = 1; S.tourPanel = null; S.plist = false;
+    [].forEach.call(document.querySelectorAll('.tpanel'), function (x) { x.remove(); });
+    if (S.sel !== r.id || S.tab !== 'leads') openRec(r); else draw();
+    var n = 0, t = setInterval(function () {
+      var bx = document.querySelector('.dealblk[data-did="' + d.did + '"] .ipbox');
+      if (bx || ++n > 30) { clearInterval(t); if (!bx) return; bx.scrollIntoView({ block: 'start', behavior: 'smooth' }); bx.classList.add('ipflash'); setTimeout(function () { bx.classList.remove('ipflash'); }, 1800); var f0 = bx.querySelector('button:not([disabled])'); if (f0) f0.focus({ preventScroll: true }); }
+    }, 100);
+  }
   function dealShow(d) {
     var v = lastV(d), C = DC(), o = overlay('dshow'), top = el('div', 'dobar'), bk = el('button', 'btn ghost small', '‹ Back to the desk'); bk.type = 'button'; bk.setAttribute('data-act', 'showback'); bk.addEventListener('click', function () { o._close(); }); top.appendChild(bk); o.appendChild(top);
     var p = dealPaper(d, v, o);
+    if (d.close && d.close.flow === 'new') {   /* 13 Dec: on the new close this screen is look-only; the deposit, the full contract and the short form are the in-person steps */
+      var nb = el('div', 'dsign dipnext'); p.appendChild(nb);
+      nb.appendChild(el('p', 'soft', d.signed ? 'Signed.' : 'This proposal closes in person: take the deposit, go over the full contract, and sign the short form. Any order; each can be skipped.'));
+      if (!d.signed) { var gb = el('button', 'btn dsignbtn', 'Next: deposit, explain, sign'); gb.type = 'button'; gb.setAttribute('data-act', 'showip'); gb.addEventListener('click', function () { o._close(); goInPerson(d); }); nb.appendChild(gb); }
+      return;
+    }
     p.appendChild(el('h2', null, 'Agreement terms')); var tm = el('div', 'dterms'); tm.textContent = C.terms; p.appendChild(tm);
     var sg = el('div', 'dsign'); p.appendChild(sg); sg.appendChild(el('h2', null, 'Sign'));
     var block = C.placeholder ? 'Signing opens once Peak’s agreement terms are in the desk (an admin adds them in More, Proposals).' : v.appr && v.appr.state === 'wait' ? 'This proposal is waiting for Matthew’s OK on the price. It can be signed once he approves it.' : v.appr && v.appr.state === 'no' ? 'This price was declined. Change the proposal first.' : '';
