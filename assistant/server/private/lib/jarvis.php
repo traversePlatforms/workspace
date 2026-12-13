@@ -41,6 +41,7 @@ function jvStatus(): array {
         'calendar' => jvCalendar(), 'waiting' => jvWaiting($j), 'money' => jvMoney($j), 'reminders' => jvReminders(), 'calWrite' => jvCalAccount(true) !== null,
         /* 25 Nov: has any connect granted business.manage (Peak's Google Business Profile)? The Calendar panel offers Connect again until one has */
         'gbp' => (bool) array_filter(jget('accounts.json'), fn($a) => is_array($a) && !empty($a['gbp']) && !empty($a['refresh'])),
+        'gset' => (bool) array_filter(jget('accounts.json'), fn($a) => is_array($a) && !empty($a['gset']) && !empty($a['refresh'])),   /* 13 Dec: Gmail filters allowed */
         /* 25 Nov: the Reports panel (weekly PDFs the cloud computer drops in with jvreport-add.php) */
         'reports' => rpList()];
 }

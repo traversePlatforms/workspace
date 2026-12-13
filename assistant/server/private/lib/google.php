@@ -66,7 +66,8 @@ function gCallback(string $code, string $state): ?string {
             'cal' => str_contains((string) ($t['scope'] ?? ''), 'auth/calendar') || !empty($old['cal']),
             /* 19 Nov: events can be ADDED (J.A.R.V.I.S. reminders) only when this connect granted calendar.events itself, not calendar.readonly */
             'calWrite' => (bool) preg_match('#auth/calendar\.events(\s|$)#', (string) ($t['scope'] ?? '')) || !empty($old['calWrite']),
-            'gbp' => str_contains((string) ($t['scope'] ?? ''), 'auth/business.manage') || !empty($old['gbp'])];   /* Google lists every granted scope */
+            'gbp' => str_contains((string) ($t['scope'] ?? ''), 'auth/business.manage') || !empty($old['gbp']),
+            'gset' => str_contains((string) ($t['scope'] ?? ''), 'auth/gmail.settings.basic') || !empty($old['gset'])];   /* 13 Dec: Gmail filters */   /* Google lists every granted scope */
         return $a;
     });
     alog('account connected', ['email' => $email]);
