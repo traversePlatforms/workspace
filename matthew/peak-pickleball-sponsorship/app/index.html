@@ -3970,6 +3970,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var y = el('button', 'btn small', 'They came: mark Toured'); y.type = 'button'; y.setAttribute('data-act', 'tptoured'); y.addEventListener('click', function () { save('tourout', { tid: t.tid, out: 'toured' }, 'Marked toured'); }); fa.appendChild(y);
       var nsh = el('button', null, 'Did not show'); nsh.type = 'button'; nsh.setAttribute('data-act', 'tpnoshow'); nsh.addEventListener('click', function () { save('tourout', { tid: t.tid, out: 'noshow' }, 'Marked did not show'); }); fa.appendChild(nsh);
     }
+    /* 13 Dec 2026 (Matthew: "Add a make propsoal button right into the tours panel"): always in view at the bottom, first */
+    if (r.id && !readOnly() && propOk()) { var mkf = el('button', 'btn small', 'Make a proposal'); mkf.type = 'button'; mkf.setAttribute('data-act', 'tpmakefoot'); mkf.addEventListener('click', function () { if (DC()) { propRecent(r.id); dealBuilder(r); } else { S.tourPanel = null; openRec(r); } }); fa.appendChild(mkf); }
     if (r.id) { var oc = el('button', null, 'Open the full card'); oc.type = 'button'; oc.setAttribute('data-act', 'tpcard'); oc.addEventListener('click', function () { S.tourPanel = null; openRec(r); }); fa.appendChild(oc); }
     var c2 = el('button', null, 'Close'); c2.type = 'button'; c2.addEventListener('click', tourPanelClose); fa.appendChild(c2);
     p.appendChild(fa);
