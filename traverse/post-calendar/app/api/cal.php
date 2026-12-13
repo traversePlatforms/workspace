@@ -13,7 +13,7 @@ require (getenv('PC_LIB') ?: dirname(__DIR__, 3) . '/post-calendar-tools/lib.php
 header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN'); header("Content-Security-Policy: frame-ancestors 'self'"); header('X-Robots-Tag: noindex, nofollow');
 function out(array $a): void { echo json_encode($a, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); exit; }
-function fail(string $m, int $code = 400): void { http_response_code($code); out(['ok' => false, 'error' => $m]); }
+function fail(string $m, int $code = 400, array $more = []): void { http_response_code($code); out(['ok' => false, 'error' => $m] + $more); }   /* $more: 13 Dec 2026, why => viewing */
 $action = (string) ($_GET['action'] ?? '');
 $isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
 $multipart = $isPost && stripos((string) ($_SERVER['CONTENT_TYPE'] ?? ''), 'multipart/form-data') === 0;
@@ -96,6 +96,9 @@ if ($action === 'signin') {
 $ses = pcJread('sessions.json', []); $tokH = hash('sha256', (string) ($_COOKIE['postcal'] ?? '')); $me = $ses[$tokH] ?? null;
 /* 12 Dec 2026: a session made from his passkey sign-in (Face ID / fingerprint on the Traverse home) ends when that sign-in ends */
 if ($me && !empty($me['pk']) && !(pcOwnerLib() && function_exists('ownMintOk') && ownMintOk($me))) { $dead = $tokH; pcJedit('sessions.json', function (&$ses) use ($dead) { unset($ses[$dead]); }, 0600); $me = null; }
+/* See through their eyes (13 Dec 2026): never a sign-out (or any other session change) while the X-View-As header is present */
+$VAH = trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? ''));
+if ($VAH !== '' && $action === 'signout') fail('You are looking through someone else’s eyes: look only. Exit first.', 409, ['why' => 'viewing']);
 /* one sign-in (10 Dec 2026): no session here, or only a Peak home screen handoff's, and his own sign-in is in this browser: his full session */
 if ($action === 'signout') { if (pcOwnerLib()) ownSignedOut(PC_PUBLIC, (string) ($me['name'] ?? '')); }   /* 11 Dec: a staff person's sign-out marks them only */
 elseif ((!$me || !empty($me['handoff'])) && ($oa = pcOwnerAcct()) !== null) {
@@ -117,6 +120,24 @@ $ROLE = (string) ($me['role'] ?? ''); if (!in_array($ROLE, PC_ROLES, true)) fail
    again; it is never more than viewer, client or drafter on the Peak client */
 $HANDOFF = !empty($me['handoff']);
 if ($HANDOFF && (!in_array($ROLE, PC_HANDOFF_LEVELS, true) || (array) ($me['clients'] ?? []) !== [PC_HANDOFF_CLIENT] || (int) ($me['at'] ?? 0) < time() - PC_HANDOFF_HOURS * 3600)) { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); fail('Signed out.', 401); }
+/* See through their eyes (13 Dec 2026, Matthew: "click on apps in their homepage so i can see what they see inside the apps incase i need to
+   remove or add stuff"). The Peak home's See someone's home keeps the person in this tab; the page sends X-View-As: <Peak person>. Only on
+   Matthew's OWN admin sign-in here (never a handoff, staff or client session: on theirs the header means nothing and they stay themselves)
+   and only in Peak's Posts, the request is answered as that person exactly as their own Posts tile would sign them in (owner.php
+   ownViewAsPeak: view = viewer, full = client, draft = drafter; the Peak client only). A header, never a session: no cookie or session is made
+   or changed for them, and only the reads below answer; every change, the chat, the brand guide interview and signing out are refused. */
+$VIEWAS = false;
+if ($VAH !== '' && !$HANDOFF && $ROLE === 'admin' && (string) ($me['name'] ?? '') === 'Matthew Sharpe' && ($me['via'] ?? '') !== 'staff') {
+    if (!pcMine(PC_HANDOFF_CLIENT) || !pcOwnerLib() || !function_exists('ownViewAsPeak')) fail('Seeing through someone’s eyes works in Peak’s Posts only.', 403, ['why' => 'viewing']);
+    $v = ownViewAsPeak('posts');
+    if (!is_array($v) || isset($v['error'])) fail((string) ($v['error'] ?? 'No such person to look through.'), 404, ['why' => 'viewing']);
+    $lv = (string) ($v['level'] ?? '');
+    if (!isset(PC_HANDOFF_LEVELS[$lv])) fail($v['name'] . ' doesn’t have Posts on their home, so there is nothing to see here.', 403, ['why' => 'viewing']);
+    if ($isPost || !in_array($action, ['me', 'howto', 'data', 'slots', 'requests', 'nlpreview', 'reqphoto'], true))
+        fail('You are looking through ' . $v['name'] . '’s eyes: look only. Exit to do this as yourself.', 409, ['why' => 'viewing']);
+    $me = ['name' => (string) $v['name'], 'role' => PC_HANDOFF_LEVELS[$lv], 'clients' => [PC_HANDOFF_CLIENT], 'handoff' => 'peak-home', 'at' => time()];
+    $ROLE = $me['role']; $HANDOFF = true; $VIEWAS = true;
+}
 /* Matthew's own admin sign-in stays a rolling year: renewed at most once a day (10 Dec 2026); everyone else's is unchanged */
 if (!$HANDOFF && $ROLE === 'admin' && (string) $me['name'] === 'Matthew Sharpe' && (int) ($me['at'] ?? 0) < time() - 86400) {
     $now = time(); pcJedit('sessions.json', function (&$ses) use ($tokH, $now) { if (isset($ses[$tokH])) $ses[$tokH]['at'] = $now; }, 0600);
@@ -124,7 +145,7 @@ if (!$HANDOFF && $ROLE === 'admin' && (string) $me['name'] === 'Matthew Sharpe' 
 }
 $ME = (string) $me['name']; $ADMIN = $ROLE === 'admin'; $APPROVER = $ADMIN || $ROLE === 'client'; $VIEWER = $ROLE === 'viewer'; $DRAFTER = $ROLE === 'drafter';
 $SCOPE = in_array($ROLE, PC_SCOPED, true) ? array_values(array_map('strval', (array) ($me['clients'] ?? []))) : null;   /* null = every client; a client, viewer or drafter sign-in with none sees nothing */
-$MEVIEW = ['name' => $ME, 'role' => $ROLE, 'nlApprove' => $ADMIN && !$HANDOFF && $ME === 'Matthew Sharpe'] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []);
+$MEVIEW = ['name' => $ME, 'role' => $ROLE, 'nlApprove' => $ADMIN && !$HANDOFF && $ME === 'Matthew Sharpe'] + (PC_COMPANY !== '' ? ['app' => PC_COMPANY] : []) + ($SCOPE !== null ? ['clients' => $SCOPE] : []) + ($HANDOFF ? ['handoff' => true] : []) + ($VIEWAS ? ['viewing' => true] : []);
 if ($action === 'signout') { pcJedit('sessions.json', function (&$ses) use ($tokH) { unset($ses[$tokH]); }, 0600); setcookie('postcal', '', ['expires' => 1, 'path' => $cookiePath]); out(['ok' => true]); }
 function needAdmin(): void { global $ADMIN; if (!$ADMIN) fail('Only Matthew\'s sign-in can do that.', 403); }
 function needApprover(): void { global $APPROVER; if (!$APPROVER) fail('Only an approver\'s sign-in can do that. This one adds drafts and answers change requests.', 403); }

@@ -250,6 +250,53 @@ homeApps(true, true);
   ok((await posts('posts-ab8c57', D('matthew'))).status === 200, 'Matthew: Sixfold Posts opens for him from his Peak sign-in, as before');
 }
 
+/* See through their eyes (13 Dec 2026): X-View-As on Matthew's own sign-in answers as the Peak person, look only; on anyone else's it means nothing */
+{
+  const VA = n => ({ 'X-View-As': n });
+  const pfile = path.join(R, 'post-calendar-peak-data', 'sessions.json'), efile = path.join(R, 'outbox-auto-data', 'sessions.json');
+  const mp = (await posts('posts-9f88b1', D('matthew'))).cookie('postcal'); const MP = { postcal: mp };
+  const me = await req('/outbox-092b0f/api.php?action=nosuch', D('matthew')); const ME = { outbox: me.cookie('outbox') };
+  const pBefore = fs.readFileSync(pfile, 'utf8'), eBefore = fs.existsSync(efile) ? fs.readFileSync(efile, 'utf8') : '';
+  /* Posts: each person at their own level, Peak only, no cookie made */
+  for (const [n, want] of [['Tyler', 'viewer'], ['Cammie', 'client'], ['Bria', 'drafter']]) {
+    const r = await req('/posts-9f88b1/api/cal.php?action=me', MP, { headers: VA(n) });
+    ok(r.status === 200 && r.j.name === n && r.j.role === want && JSON.stringify(r.j.clients) === '["peak"]' && r.j.viewing === true && !r.set.length, `Posts eyes: Matthew sees ${n} as ${want}, Peak only, no cookie (${r.status} ${r.text.slice(0, 120)})`);
+    const d = await req('/posts-9f88b1/api/cal.php?action=data&client=peak', MP, { headers: VA(n) });
+    ok(d.status === 200 && d.j.me?.name === n && d.j.pages === null && d.j.clients.length === 1, `Posts eyes: ${n}'s data, their scope`);
+  }
+  const pw = await req('/posts-9f88b1/api/cal.php?action=create', MP, { method: 'POST', headers: { ...VA('Cammie'), 'X-PC': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ client: 'peak' }) });
+  ok(pw.status === 409 && pw.j.why === 'viewing', `Posts eyes: a change as Cammie is refused by the server (${pw.status} ${pw.text.slice(0, 100)})`);
+  ok((await req('/posts-9f88b1/api/cal.php?action=jvlist', MP, { headers: VA('Cammie') })).status === 409, 'Posts eyes: the chat is refused');
+  ok((await req('/posts-9f88b1/api/cal.php?action=signout', MP, { method: 'POST', headers: { ...VA('Cammie'), 'X-PC': '1', 'Content-Type': 'application/json' }, body: '{}' })).status === 409, 'Posts eyes: signing out is refused');
+  ok((await req('/posts-9f88b1/api/cal.php?action=me', MP, { headers: VA('Lance') })).status === 403, 'Posts eyes: someone without Posts: 403');
+  ok((await req('/posts-9f88b1/api/cal.php?action=me', MP, { headers: VA('Nobody Here') })).status === 404, 'Posts eyes: no such person: 404');
+  ok((await req('/posts-9f88b1/api/cal.php?action=me', MP, { headers: VA('Matthew Sharpe') })).status === 404, 'Posts eyes: not himself');
+  ok((await req('/posts-ab8c57/api/cal.php?action=me', D('matthew'), { headers: VA('Cammie') })).status === 403, 'Posts eyes: Sixfold\'s Posts never takes it');
+  const t = await req('/posts-9f88b1/api/cal.php?action=me', D('tyler'), { headers: VA('Cammie') });
+  ok(t.status === 200 && t.j.name === 'Tyler' && t.j.role === 'viewer' && !t.j.viewing, `Posts eyes: on Tyler's own sign-in the header means nothing (${t.status} ${t.text.slice(0, 100)})`);
+  const back = await req('/posts-9f88b1/api/cal.php?action=me', MP);
+  ok(back.status === 200 && back.j.name === 'Matthew Sharpe' && back.j.role === 'admin' && !back.j.viewing, 'Posts eyes: without the header Matthew is himself again');
+  ok(fs.readFileSync(pfile, 'utf8').length >= pBefore.length - 0 && JSON.parse(fs.readFileSync(pfile, 'utf8'))[sha(mp)]?.name === 'Matthew Sharpe', 'Posts eyes: his own session is still his');
+  /* Emails */
+  for (const [n, want] of [['Tyler', 'viewer'], ['Cammie', 'editor'], ['Nneka', 'editor']]) {
+    const r = await req('/outbox-092b0f/auto/api.php?action=me', ME, { headers: VA(n) });
+    ok(r.status === 200 && r.j.me?.name === n && r.j.me?.super === false && peakRole(r) === want && r.j.workspaces.length === 1 && !r.set.length, `Emails eyes: Matthew sees ${n} as ${want}, Peak only, no cookie (${r.status} ${r.text.slice(0, 120)})`);
+  }
+  const st = await req('/outbox-092b0f/auto/api.php?action=state&w=peak', ME, { headers: VA('Cammie') });
+  ok(st.status === 200, `Emails eyes: Cammie's Peak state reads (${st.status} ${st.text.slice(0, 80)})`);
+  const ew = await req('/outbox-092b0f/auto/api.php?action=create', ME, { method: 'POST', headers: { ...VA('Cammie'), 'X-OB': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ w: 'peak', name: 'x' }) });
+  ok(ew.status === 409 && ew.j.why === 'viewing', `Emails eyes: a change as Cammie is refused by the server (${ew.status} ${ew.text.slice(0, 100)})`);
+  ok((await req('/outbox-092b0f/auto/api.php?action=csv&w=peak', ME, { headers: VA('Cammie') })).status === 409, 'Emails eyes: a change by GET is refused too');
+  ok((await req('/outbox-092b0f/auto/api.php?action=csv&w=peak', ME)).status === 405, 'Emails: a change by GET is refused for anyone (POST required)');
+  ok((await req('/outbox-092b0f/auto/api.php?action=jvlist', ME, { headers: VA('Cammie') })).status === 409, 'Emails eyes: the chat is refused');
+  ok((await req('/outbox-092b0f/api.php?action=nosuch', ME, { headers: VA('Cammie') })).status === 409, 'Emails eyes: Sending (Matthew\'s alone) is refused');
+  ok((await req('/outbox-092b0f/auto/api.php?action=me', ME, { headers: VA('Bria') })).status === 403, 'Emails eyes: someone without Emails: 403');
+  const ct = await req('/outbox-092b0f/auto/api.php?action=me', D('cammie'), { headers: VA('Tyler') });
+  ok(ct.status === 200 && ct.j.me?.name === 'Cammie' && peakRole(ct) === 'editor', `Emails eyes: on Cammie's own sign-in the header means nothing (${ct.status} ${ct.text.slice(0, 100)})`);
+  const eb = await req('/outbox-092b0f/auto/api.php?action=me', ME);
+  ok(eb.status === 200 && eb.j.me?.super === true, 'Emails eyes: without the header Matthew is the super user again');
+}
+
 /* nothing wrote the homes */
 const deskNow = JSON.parse(fs.readFileSync(path.join(DESK, 'sessions.json'), 'utf8'));
 ok(JSON.stringify(deskNow) === JSON.stringify(ses), 'the Peak desk\'s sessions file is untouched');

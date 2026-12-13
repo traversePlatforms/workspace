@@ -27,7 +27,8 @@ const OA = document.documentElement.dataset.oa || '';
 const HAS_SENDING = () => !!window.SV && document.documentElement.dataset.ob === '1';
 async function api(action, body, get) {
   const q = new URLSearchParams(Object.assign({action}, get || {}));
-  const r = await fetch(OA + 'api.php?' + q, body ? {method: 'POST', headers: {'Content-Type': 'application/json', 'X-OB': '1'}, body: JSON.stringify(body)} : {cache: 'no-store'});
+  const H = window.OA_VA ? {'X-View-As': window.OA_VA} : {};   /* 13 Dec 2026: See through their eyes (index.php), look only; the server decides */
+  const r = await fetch(OA + 'api.php?' + q, body ? {method: 'POST', headers: Object.assign({'Content-Type': 'application/json', 'X-OB': '1'}, H), body: JSON.stringify(body)} : {cache: 'no-store', headers: H});
   const j = await r.json().catch(() => ({ok: false, error: 'The server did not answer.'}));
   if (r.status === 401 && j.signin) { signin(); throw new Error('signin') }
   if (!j.ok) { const e = new Error(j.error || 'That did not work.'); e.j = j; throw e }
@@ -64,7 +65,7 @@ function mock(r) {
    A view-only sign-in asks (any change goes to Matthew); an editor gets help within an editor's own buttons; the server decides (api.php jv*). */
 let jvOn = false;
 function jvMount() {
-  if (jvOn || !window.JVChat || !ME) return; jvOn = true;
+  if (jvOn || !window.JVChat || !ME || window.OA_VA) return; jvOn = true;   /* 13 Dec: no chat while looking through someone's eyes */
   const view = !ME.me.super && ME.workspaces.every(w => w.role === 'viewer');
   JVChat.mount(JVChat.plain(OA + 'api.php', {'X-OB': '1'}, {me: () => ME.me.super ? 'Matthew Sharpe' : ME.me.name, seenKey: 'oa.jvSeen',
     dark: () => { const t = document.documentElement.dataset.theme; return t === 'dark' || (!t && !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches)) },
@@ -85,7 +86,7 @@ async function load(keepView) {
     { const pk = WS === 'peak', vw = V.me.role === 'viewer' && !V.me.super; $('#pkhome').hidden = !pk; if (pk) $('#tvhome').hidden = true; else if (window.tvHomeShow) window.tvHomeShow(); const ob = $('#obback'); if (ob) ob.hidden = pk && vw; const lg = document.querySelector('header a.logo'); if (lg) lg.setAttribute('href', pk && vw ? 'https://traverseplatforms.com/peak-desk-28d38d/home/' : OA ? './' : '../') }
     jvMount();
     if (!keepView) route(); else { badge(); if (drId) drDraw() }
-  } catch (e) { fail(e); if (!V && HAS_SENDING() && e.message !== 'signin') route() }   /* the Sending tab works even when the automations cannot load */
+  } catch (e) { fail(e); if (!V && window.OA_VA && e.message !== 'signin') $('#view').innerHTML = '<p>' + esc(e.message) + '</p>'; if (!V && HAS_SENDING() && e.message !== 'signin') route() }   /* the Sending tab works even when the automations cannot load */
 }
 $('#wsel').onchange = e => { WS = e.target.value; try { localStorage.setItem('oa.ws', WS) } catch (x) {} location.hash = '#/automations'; load() };
 

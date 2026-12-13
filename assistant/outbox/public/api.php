@@ -14,6 +14,8 @@ $action = (string) ($_GET['action'] ?? '');
 $isPost = ($_SERVER['REQUEST_METHOD'] ?? '') === 'POST';
 $body = $isPost ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
 if ($isPost && ($_SERVER['HTTP_X_OB'] ?? '') !== '1') fail('Bad request.');
+/* 13 Dec 2026: See through their eyes (auto/lib.php oaViewAs) shows a Peak person's Automations only; Sending is Matthew's alone, on nobody else's page */
+if (trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')) !== '') fail('Sending is not on their page: look only.', 409, ['why' => 'viewing']);
 $https = ($_SERVER['HTTPS'] ?? '') !== '' && $_SERVER['HTTPS'] !== 'off';
 $now = obNow(); $ip = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
 

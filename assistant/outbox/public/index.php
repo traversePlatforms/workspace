@@ -76,6 +76,18 @@ a.tv-home[hidden]{display:none!important}
 <aside id="dr" class="hide" role="dialog" aria-modal="true" aria-labelledby="drt"></aside>
 <div id="ed" class="hide" role="dialog" aria-modal="true" aria-label="Change the words"></div>
 <div id="toast" role="status" aria-live="polite"></div>
+<script>/* See through their eyes (13 Dec 2026, Matthew: "click on apps in their homepage so i can see what they see inside the apps"): the Peak home's
+   See someone's home keeps the person in this tab (peakhome.viewas). Peak's Emails then shows their page only: no Sending tab, every call with
+   X-View-As (the automations script), which the server honours on Matthew's own sign-in only and answers look only (auto/lib.php oaViewAs). */
+(function(){var n="";try{n=sessionStorage.getItem("peakhome.viewas")||""}catch(e){}var d=document.documentElement;if(!n||d.dataset.co!=="peak")return;
+d.dataset.ob="0";d.dataset.va="1";window.OA_VA=n;var s=document.querySelector('#nav [data-r=sending]');if(s)s.hidden=true;
+var f=n.split(" ")[0],b=document.createElement("div");b.id="vabar";b.setAttribute("role","status");
+b.style.cssText="display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:8px 12px;background:#23C5E2;color:#1F3D67;font:700 14px/1.3 Inter,system-ui,sans-serif";
+var t=document.createElement("span");t.style.flex="1";t.textContent="Viewing "+n+"’s Member emails & texts — look only";b.appendChild(t);
+var a=document.createElement("a");a.href="/peak-desk-28d38d/home/";a.textContent="Back to "+f+"’s home";a.style.cssText="color:#1F3D67;text-decoration:underline";b.appendChild(a);
+var x=document.createElement("button");x.type="button";x.id="vaexit";x.textContent="Exit";x.style.cssText="min-height:36px;padding:0 14px;border-radius:999px;border:0;background:#1F3D67;color:#fff;font:700 14px Inter,system-ui,sans-serif;cursor:pointer";
+x.addEventListener("click",function(){try{sessionStorage.removeItem("peakhome.viewas");sessionStorage.removeItem("peakhome.vaapp")}catch(e){}location.reload()});b.appendChild(x);
+document.body.insertBefore(b,document.body.firstChild);document.title="Viewing "+n+" · Emails"})();</script>
 <script src="jv-chat.js"></script>
 <script src="sending.js?v=<?= $v ?>"></script>
 <?php if ($auto): ?><script src="auto/app.js?v=<?= $v ?>"></script>

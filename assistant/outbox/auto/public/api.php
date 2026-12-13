@@ -67,6 +67,16 @@ if ($action === 'signin') {
     out(['ok' => true]);
 }
 $U = oaUser(); if (!$U) fail('Sign in first.', 401, ['signin' => true]);
+/* See through their eyes (13 Dec 2026, lib.php oaViewAs): on Matthew's own sign-in, X-View-As answers as that Peak person, look only.
+   Every POST but the two previews (they draw an email and save nothing) is refused before anything is read or written, the chat too
+   (it would ask as them), and signing out; nothing is ever saved, sent, approved or switched as them. */
+$VA = oaViewAs($U);
+if ($VA !== null) {
+    if (isset($VA['error'])) fail((string) $VA['error'], (int) $VA['code'], ['why' => 'viewing']);
+    if (!in_array($action, $isPost ? ['preview', 'bpreview'] : ['me', 'state', 'compare', 'shadow', 'daily', 'log', 'tracking'], true))   /* the reads only: the chat, signout and every change are refused */
+        fail('You are looking through ' . $VA['name'] . '’s eyes: look only. Exit to do this as yourself.', 409, ['why' => 'viewing']);
+    $U = $VA;
+}
 if ($action === 'signout') {
     if (empty($U['super'])) { $S = oaJ('sessions.json', []); unset($S[hash('sha256', (string) ($_COOKIE[oaCookie()] ?? ''))]); oaW('sessions.json', $S); setcookie(oaCookie(), '', ['expires' => 1, 'path' => OA_PATH . '/']);
         if (obOwnerLib()) ownSignedOut(obOwnerApp(), (string) $U['name']); }   /* 11 Dec 2026: their own "signed out here" mark, so the one sign-in does not open it straight back up */
@@ -88,6 +98,8 @@ if (in_array($action, ['jvlist', 'jvsend', 'jvclose', 'jvfile'], true)) {
 }
 $wid = (string) ($isPost ? ($B['w'] ?? '') : ($_GET['w'] ?? '')); $W = in_array($wid, $mine, true) ? oaWs($wid) : null;
 if (!$W) fail('No such workspace, or no access to it.', 404);
+/* 13 Dec 2026 (review): a change only by POST (with X-OB), so a plain link or picture from another site can't run one (a GET csv took an empty list) */
+if (!$isPost && !in_array($action, ['state', 'compare', 'shadow', 'daily', 'log', 'tracking'], true)) fail('POST required', 405);
 $need = function (string $what) use ($U, &$W) { if (!oaCan($U, $W, $what)) fail('Your role in this workspace cannot do that.', 403); };
 /* a viewer only looks (5 Dec 2026 night, Matthew: "view and read only access"): every POST but the two previews (which draw an email and
    save nothing) is refused before anything is read or written: no comment, edit, approve, pause, settings, switch or Send */

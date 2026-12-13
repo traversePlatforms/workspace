@@ -110,6 +110,23 @@ function oaStaffStart(): bool {
     oaLog(OA_HANDOFF_WS, ['by' => $name, 'what' => ($role === 'viewer' ? 'opened view only' : 'opened as ' . $role) . ' from their own Peak app sign-in']);
     return true;
 }
+/* ---- See through their eyes (13 Dec 2026, Matthew: "click on apps in their homepage so i can see what they see inside the apps incase i
+   need to remove or add stuff"). The Peak home's See someone's home keeps the person in this tab; the page sends X-View-As: <Peak person>.
+   Only on Matthew's OWN sign-in here (his own code or his one sign-in; never the second code, never a workspace user or a staff session:
+   on theirs the header means nothing and they stay themselves) and only in Peak's Emails, the request is answered as that person exactly as
+   their own home tile would sign them in (owner.php ownViewAsPeak: their level, view = viewer, full = editor; Peak alone). A header, never a
+   session: no cookie or session is made or changed for them, and api.php refuses every change while it is present (look only).
+   Returns null (no header, or not Matthew's own sign-in), the person as a user, or ['error', 'code']. */
+function oaViewAsName(): string { return trim((string) ($_SERVER['HTTP_X_VIEW_AS'] ?? '')); }
+function oaViewAs(?array $real): ?array {
+    if (oaViewAsName() === '' || !$real || empty($real['super']) || empty($real['own'])) return null;
+    if (!oaWsAllowed(OA_HANDOFF_WS) || !oaWs(OA_HANDOFF_WS) || !obOwnerLib() || !function_exists('ownViewAsPeak')) return ['error' => 'Seeing through someone’s eyes works in Peak’s Emails only.', 'code' => 403];
+    $v = ownViewAsPeak('emails');
+    if (!is_array($v) || isset($v['error'])) return ['error' => (string) ($v['error'] ?? 'No such person to look through.'), 'code' => 404];
+    $lv = (string) ($v['level'] ?? '');
+    if (!isset(OA_HANDOFF_LEVELS[$lv])) return ['error' => $v['name'] . ' doesn’t have Member emails & texts on their home, so there is nothing to see here.', 'code' => 403];
+    return ['id' => 'peak-home:' . $v['name'], 'name' => (string) $v['name'], 'super' => false, 'roles' => [OA_HANDOFF_WS => OA_HANDOFF_LEVELS[$lv]], 'handoff' => true, 'viewas' => true];
+}
 function oaRole(?array $u, string $ws): ?string { if (!$u) return null; if (!empty($u['super'])) return 'owner'; $r = $u['roles'][$ws] ?? null; return in_array($r, OA_ROLES, true) ? $r : null; }
 /** can: view, edit (words, rules, new automation, shadow on/off), approve, pause, comment, settings, sendswitch.
  *  A viewer only looks (5 Dec 2026 night, Matthew: "view and read only access"): no comments either, and api.php refuses it every change. */
