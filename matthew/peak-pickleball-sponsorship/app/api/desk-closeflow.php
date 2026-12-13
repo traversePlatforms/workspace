@@ -330,7 +330,7 @@ function cfSfSign(array $b, string $me, string $role): array {
     $R = recs('sponsor')[$D['id']] ?? ['id' => $D['id'], 'name' => $D['company']]; $f = acFields($D, $R);
     $f['legal_name'] = $legal; $f['signer_name'] = $name; $f['signer_title'] = $title; $f['email'] = $email; $now = ctNow();
     $text = ctMerge(cfSfBody((string) $sf['text']), ctVals($D, $v, $f, ctConf($A), $now));
-    $res = dlLock(function () use ($did, $png, $text, $legal, $name, $title, $email, $me, $now, $sf, $v) {
+    $res = dlLock(function () use ($did, $png, $text, $legal, $name, $title, $email, $me, $now, $sf, $v, $b) {
         $all = dlJ('deals.json', ['deals' => []]); $D = $all['deals'][$did] ?? null; if (!$D) return ['error' => 'No such proposal.', 'code' => 404];
         if (!empty($D['ip']['done']) || !empty($D['ip']['sf']['signed'])) return ['error' => 'It is signed already.', 'code' => 409];
         if ((int) dlLast($D)['v'] !== (int) $v['v']) return ['error' => 'The proposal changed while this was open.', 'code' => 409];
