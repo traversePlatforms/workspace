@@ -5374,7 +5374,31 @@ try {
   await signAs(SELLER, 'the seller again'); await world('sponsor');
   { const T0 = (await b('data')).sponsor.tours.filter((t) => t.date >= today()).sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time))[0]; await tourOpen(T0); }
   ok(await jsUntil(`[...document.querySelectorAll('.tsheet button')].some(b=>b.textContent==='Add to my calendar')&&/Coming up/.test(document.querySelector('main').textContent)&&!!document.querySelector('.schednav')&&document.querySelectorAll('.tday').length===7`), 'Tours: the week, each day, a tour opened with Add to my calendar'); await shot('desk-tours.png');
-  await click('.sheet-bg .close', 200);
+  /* 13 Dec (Matthew: "bring up a company card to the right ... just the details they need to help give them a tour but also to help close
+     the tour"): the tour panel, docked right at 1366 with the calendar still beside it; a full sheet at 390; Esc closes it */
+  try {
+    const T0 = (await b('data')).sponsor.tours.filter((t) => t.date >= today()).sort((p, q) => (p.date + p.time).localeCompare(q.date + q.time))[0];
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    await click('.tpanel .close', 200); await tourOpen(T0);
+    const P = await jsUntil(`(()=>{const p=document.querySelector('.tpanel');if(!p)return null;const r=p.getBoundingClientRect(),g=document.querySelector('.tgrid').getBoundingClientRect();return {left:r.left,right:r.right,w:r.width,gridRight:g.right,tid:p.dataset.tid,focus:p.contains(document.activeElement),box:!!document.querySelector('.sheet-bg .tsheet'),secs:[...p.querySelectorAll('.tpsec')].map(s=>s.dataset.tp).join(','),txt:p.textContent,tiers:p.querySelectorAll('.tptiers tr').length,make:!!p.querySelector('[data-act="tpmake"],[data-act="tpprop"]'),card:!!p.querySelector('[data-act="tpcard"]')}})()`);
+    ok(P && P.tid === T0.tid && P.right >= 1366 - 40 && P.w >= 360 && P.w <= 440 && P.gridRight <= P.left && P.focus && !P.box, 'tour panel at 1366: docked on the right (' + (P && Math.round(P.left)) + '–' + (P && Math.round(P.right)) + 'px), the calendar beside it, the focus inside; no small box');
+    ok(P && P.secs === 'who,about,close,tour' && /Who is coming/.test(P.txt) && /About them/.test(P.txt) && /To close it/.test(P.txt) && /Proposal:/.test(P.txt) && P.tiers === 4 && /\$650\/mo/.test(P.txt) && /\$2,000\/mo/.test(P.txt) && /2-year terms/.test(P.txt) && /Sponsor pays signage costs/.test(P.txt) && !/est\./.test(P.txt) && P.make && P.card && new RegExp(T0.mins ? T0.mins + ' min' : 'min').test(P.txt), 'the panel: who is coming, about them, to close it (the proposal, the four perk tiers on 2-year terms), this tour, Open the full card');
+    await shot('desk-tour-panel.png');
+    await js(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`); await sleep(300);
+    ok(await js(`!document.querySelector('.tpanel')&&!!document.activeElement&&!!document.activeElement.closest('.trow[data-tid="${T0.tid}"]')`), 'Esc closes the panel and the tour row gets the focus back');
+    await tourOpen(T0); await click('.tpanel [data-act="tpmake"], .tpanel [data-act="tpprop"]', 700);
+    ok(await jsUntil(`!!document.querySelector('.sheet.dealb')||(!!document.querySelector('.detail .propsec')&&!document.querySelector('.tpanel'))`), 'Make a proposal (or Open the proposal) in the panel opens the proposal flow for that company');
+    await js(`(()=>{const s=document.querySelector('.sheet.dealb .close');if(s)s.click();return 1})()`); await sleep(200);
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }); await sleep(300);
+    await click('.tpanel .close', 200); await tab('tours'); await js(`(()=>{const i=document.querySelector('[data-wk="pick"]');i.value='${T0.date}';i.dispatchEvent(new Event('change'));return 1})()`); await sleep(500);
+    await click(`[data-sday="${T0.date}"]`, 400); await click(`.trow[data-tid="${T0.tid}"] .trh`, 500);
+    const Q = await jsUntil(`(()=>{const p=document.querySelector('.tpanel');if(!p)return null;const r=p.getBoundingClientRect(),c=p.querySelector('.close').getBoundingClientRect();return {l:r.left,t:r.top,w:r.width,h:r.height,closeH:c.height,fits:${'document.documentElement.scrollWidth<=document.documentElement.clientWidth+1'}}})()`);
+    ok(Q && Q.l === 0 && Q.t === 0 && Q.w === 390 && Q.h === 844 && Q.closeH >= 40 && Q.fits, 'tour panel at 390: a full-screen sheet with a clear Close');
+    await shot('desk-tour-panel-phone.png');
+    await click('.tpanel .close', 300); ok(await js(`!document.querySelector('.tpanel')&&!document.documentElement.classList.contains('lock')`), 'and Close shuts it');
+    await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  } catch (e) { failN++; console.log('  FAIL the tour panel threw: ' + e.stack); }
+  await click('.tpanel .close', 200);
   /* 2 Dec (the facelift): the days are a calendar's columns now (Sixfold's scheduler); an empty one says free in its head, and a tap on an empty future time books a tour there */
   ok(await js(`(()=>{const D=[...document.querySelectorAll('.tgcol.tday')],H=[...document.querySelectorAll('.tgday')];return D.length===7&&H.length===7&&D.some(d=>d.querySelector('.trow'))&&D.every(d=>d.querySelector('.trow')||!d.querySelector('.tev'))})()`), 'Tours: a column a day with its tours on it');
   await goHash('#sponsor/leads/all/signed'); await clickText('main button', '/\\+ Add a sponsor/', 300);
@@ -5601,7 +5625,7 @@ try {
     ok(GM.calls === n0 + 1 && await js(`/Tour booked\\. Email sent to casey@example.com/.test(document.getElementById('toast').textContent)`), 'Book the tour: booked, and the toast says the email went');
     ok(await jsUntil(`[...document.querySelectorAll('.detail .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'the card shows it went');
     { const T1 = (await b('data')).sponsor.tours.filter((t) => t.lead === TS.id && t.date >= today())[0]; await tourOpen(T1); }
-    ok(await jsUntil(`[...document.querySelectorAll('.tsheet .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'and so does the tour on Tours'); await click('.sheet-bg .close', 200);
+    ok(await jsUntil(`[...document.querySelectorAll('.tsheet .tmline')].some(l=>/Confirmation sent to casey@example.com/.test(l.textContent))`), 'and so does the tour on Tours'); await click('.tpanel .close', 200);
     ok((await a('tourmailset', { on: false })).tourmail.on === false, 'switched off again');
     await send('Page.reload'); await waitFor(`!!document.querySelector('.shead')`, 'reload');
     ok(await openCo(TS.id, find('sponsor', TS.id).name), 'the card again');
@@ -5622,7 +5646,7 @@ try {
     ok(await jsUntil(`(()=>{const l=document.querySelector('.tsheet[data-tid="${RV.tidD}"] .tmline[data-rsvp="no"]');return !!l&&/Declined: Dana Decline said no to this time in their calendar/.test(l.textContent)&&/find another time/.test(l.textContent)})()`), 'the declined tour, opened: who said no, when, and to find another time');
     await shotV('tours-declined-open-computer-dark.png');
     await js(`document.documentElement.dataset.theme='light'`); await sleep(200); await shotV('tours-declined-open-computer-light.png'); await js(`document.documentElement.dataset.theme='dark'`);
-    await click('.sheet-bg .close', 200);
+    await click('.tpanel .close', 200);
     ok(await openCo(RV.RA, find('sponsor', RV.RA).name), 'Sam’s card opens');
     ok(await jsUntil(`(()=>{const l=document.querySelector('.detail .tmline[data-rsvp="yes"]');return !!l&&/Confirmed: Sam Answer accepted the calendar invite/.test(l.textContent)&&[...document.querySelectorAll('.detail *')].some(x=>x.children.length===0&&/Accepted the tour invite for /.test(x.textContent))})()`), 'the card: its tour line says Confirmed, and the Activity has "Accepted the tour invite for ..."');
     await js(`document.querySelector('.detail .tmline[data-rsvp="yes"]').scrollIntoView({block:'center'})`); await sleep(250); await shotV('card-tour-line-computer-dark.png');
@@ -5666,7 +5690,7 @@ try {
       ok(R.nT === R.toured.length && R.nN === R.need.length && /Toured: say how it went/.test(R.title || ''), w + `: the tiles' numbers match the rows (Toured ${R.nT}, No date yet ${R.nN})`);
       ok(R.how.includes(P) && !R.how.includes(Q), w + ': How did it go? only where the tour has no answer yet');
       await click(`[data-blk="toured"] .nrow[data-id="${P}"] [data-act="touredhow"]`, 500);
-      ok(await jsUntil(`!!document.querySelector('.tsheet[data-tid="${tP}"]')`), w + ': How did it go? opens that tour'); await click('.sheet-bg .close', 200);
+      ok(await jsUntil(`!!document.querySelector('.tsheet[data-tid="${tP}"]')`), w + ': How did it go? opens that tour'); await click('.tpanel .close', 200);
       if (w === 'sponsor') { await js(`(()=>{const t=document.querySelector('[data-blk="toured"]');if(t.classList.contains('shut')||!t.querySelector('.nrow').offsetParent)t.querySelector('.bh').click();t.scrollIntoView({block:'start'});return 1})()`); await sleep(250); await shot('tours-toured-split.png'); }
     }
     await world('sponsor');
@@ -5808,7 +5832,7 @@ try {
     ok(await js(`(()=>{const b=document.querySelector('[data-blk="linkbooked"]');return !!b&&/Booked from your booking link/.test(b.textContent)&&/Brand New Co/.test(b.textContent)})()`), 'Today: "Booked from your booking link", for the host');
     await js(`document.querySelector('[data-blk="linkbooked"]').scrollIntoView({block:'center'})`); await sleep(200); await shot('desk-booked-today.png');
     { const DD = await b('data'), T2 = DD.sponsor.tours.find((t) => t.src === 'link' && t.date >= today() && /Brand New Co/.test((DD.sponsor.recs.find((r) => r.id === t.lead) || {}).name || '')); await tourOpen(T2); }
-    ok(await jsUntil(`[...document.querySelectorAll('.tsheet .card')].some(c=>/Brand New Co/.test(c.textContent)&&/Booked from Test Seller’s link/.test(c.textContent))`), 'Tours: the tour says it was booked from the seller’s link'); await click('.sheet-bg .close', 200);
+    ok(await jsUntil(`[...document.querySelectorAll('.tpanel.tsheet')].some(c=>/Brand New Co/.test(c.textContent)&&/Booked from Test Seller’s link/.test(c.textContent))`), 'Tours: the tour says it was booked from the seller’s link'); await click('.tpanel .close', 200);
     await tab('more'); await sub('mine'); await click('[data-act="booklink"]', 800);
     ok(await jsUntil(`/Your emails go out as Peak Partnerships \\(partnerships@peakpickleball.us\\)/.test(document.querySelector('[data-set="mysig"]').textContent)&&/replies come to Peak Partnerships \\(partnerships@peakpickleball.us\\)/.test(document.querySelector('[data-set="mysig"]').textContent)`), 'My email: who it goes out as (read only) and where replies come');
     ok(await js(`/book\\.php\\?p=[0-9a-f]{12}-[0-9a-f]{16}$/.test(document.querySelector('.bookurl').value)&&document.querySelector('.mysig').value.endsWith('(719) 555-0100')&&document.querySelector('.myreply').value==='seller@example.com'&&/Mon, Wed, Fri 2:30-4:00 pm/.test(document.querySelector('main').textContent)&&/Mon, Tue 1:00-4:00 pm/.test(document.querySelector('main').textContent)`), 'More › My email & booking link: the link, the shared hours, my signature and reply address');
@@ -6571,7 +6595,7 @@ try {
     await goHash('#sponsor/tours'); await sleep(700);
     ok(await jsUntil(`!!document.querySelector('.tgrid')&&document.querySelectorAll('.tgcol[data-day]').length===7&&!!document.querySelector('.tgday.today')&&!!document.querySelector('.tnow')`), 'Tours: the week on a time grid (Sixfold’s schedule), today marked with a line at now');
     const tid = await js(`(()=>{const t=[...document.querySelectorAll('.tgcol .trow.tev')].find(x=>x.closest('.tgcol').getAttribute('data-day')>=new Date().toISOString().slice(0,10));return t?t.getAttribute('data-tid'):''})()`);
-    if (tid) { await click(`.tgcol .trow[data-tid="${tid}"] .trh`, 500); ok(await jsUntil(`(()=>{const s=document.querySelector('.sheet.tsheet');return !!s&&[...s.querySelectorAll('button')].some(b=>b.textContent==='Add to my calendar')&&[...s.querySelectorAll('button')].some(b=>b.textContent==='Move')&&!!s.querySelector('.tonetag')})()`), 'a tour on the calendar opens with everything it had: Move, Cancel, Add to my calendar, where their answer stands'); await shotF('computer-1440-dark-tour-open.png'); await click('.sheet-bg .close', 200); }
+    if (tid) { await click(`.tgcol .trow[data-tid="${tid}"] .trh`, 500); ok(await jsUntil(`(()=>{const s=document.querySelector('.tpanel.tsheet');return !!s&&[...s.querySelectorAll('button')].some(b=>b.textContent==='Add to my calendar')&&[...s.querySelectorAll('button')].some(b=>b.textContent==='Move')&&!!s.querySelector('.tonetag')})()`), 'a tour on the calendar opens with everything it had: Move, Cancel, Add to my calendar, where their answer stands'); await shotF('computer-1440-dark-tour-open.png'); await click('.tpanel .close', 200); }
     else ok(true, 'no tour this week to open (skipped)');
     await click('[data-act="tquick"]', 400);
     ok(await jsUntil(`!!document.querySelector('.sheet.tquicksheet .tqq')`), '+ Book a tour: pick the company, then the usual form');
@@ -6650,7 +6674,7 @@ try {
     if (found) { await js(`document.querySelector('.trow[data-tid="${H.tid}"] .trh').click()`); await sleep(400); }
     ok(found && await jsUntil(`(()=>{const p=document.querySelector('.tsheet [data-tourhost]');return !!p&&/Brandon Long gives this tour/.test(p.textContent)})()`) && await js(`/gives it: Brandon/.test(document.querySelector('.trow[data-tid="${H.tid}"]').textContent)`), 'the tour says "Brandon Long gives this tour" (and "gives it: Brandon" on the week)');
     await shotH('computer-1440-dark-tour-brandon.png');
-    await js(`(()=>{const c=document.querySelector('.sheet-bg .close, .sheet .close');if(c)c.click();return 1})()`); await sleep(200);
+    await js(`(()=>{const c=document.querySelector('.tpanel .close');if(c)c.click();return 1})()`); await sleep(200);
     await a('bookset', { hosts: { sponsor: { name: '', email: '' }, expo: { name: '', email: '' } } });
   } catch (e) { failN++; console.log('  FAIL Tour hosts on the screen threw: ' + e.stack); }
   /* ---- Local advertisers on the screen (2026-12-02): Hot and Warm on the Leads board, Where we saw them on a card, Claire's + Local

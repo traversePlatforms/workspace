@@ -788,6 +788,20 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .tbandl{font-size:12.5px;color:var(--ok);padding:8px 14px 0}.tqday{display:block;margin:0 14px 12px}
 .tgcol.tday.past{background-color:color-mix(in srgb,var(--chip) 60%,transparent)}.tgcol.tday.now{background-color:color-mix(in srgb,var(--acc) 5%,transparent)}
 .tsheet .tonetag{margin:0 0 10px;background:var(--t);color:var(--k);border-color:transparent}.tsheet .card{margin:0;border:0;padding:0;background:none}
+/* 13 Dec: the tour panel, docked right on a computer (the calendar keeps the rest), a full-screen sheet below 1000px */
+.tpanel{position:fixed;top:calc(var(--tpTop,64px) + 12px);right:16px;bottom:16px;width:400px;z-index:14;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:16px 18px 0;overflow-y:auto;overscroll-behavior:contain;box-shadow:0 10px 30px rgba(0,0,0,.25);display:flex;flex-direction:column}
+main:has(> .tpanel){padding-right:436px}
+.tpanel .close{position:absolute;top:14px;right:16px}.tpanel h2{margin:0 0 6px;font-size:21px;font-weight:800;line-height:1.15;padding-right:70px}.tpanel h2:focus{outline:none}.tpanel h2:focus-visible{outline:2px solid var(--acc);border-radius:4px}
+.tpanel .tonetag{align-self:flex-start;margin:0 0 6px}.tpwhen{font-size:15px}.tpmeta{font-size:13px;color:var(--soft);margin-top:2px}
+.tpsec{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}.tpsec h3{margin:0 0 6px;font-size:12.5px;text-transform:uppercase;letter-spacing:.04em;color:var(--soft);font-weight:700}
+.tpline{font-size:13.5px;margin-top:3px}.tpline.soft,.tpanel .soft{color:var(--soft)}.tpwhy{overflow-wrap:anywhere}.tpwho{display:grid;gap:3px;font-size:14px}.tpwho a,.tpline a{overflow-wrap:anywhere}
+.tpacts{margin:6px 0 0;padding-left:18px;font-size:12.5px;color:var(--soft)}.tpacts li{margin:2px 0}
+.tpprop{font-size:14px}.tpprop .tag{margin-left:4px}.tpbtns{margin-top:8px}
+.tptiers{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:10px}.tptiers caption{text-align:left;font-weight:700;color:var(--soft);font-size:12px;padding-bottom:4px}
+.tptiers th,.tptiers td{border-top:1px solid var(--line);padding:5px 4px;text-align:left;vertical-align:top}.tptiers th{white-space:nowrap;font-weight:800;padding-right:10px}.tptierfoot{font-size:12px}
+.tpanel .card{margin:0;border:0;padding:0;background:none}.tpanel .links{display:inline-flex;gap:12px;flex-wrap:wrap}.tpanel a{color:var(--accInk)}.tpnote{white-space:pre-wrap}
+.tpfoot{position:sticky;bottom:0;margin:14px -18px 0;padding:10px 18px;background:var(--card);border-top:1px solid var(--line);margin-top:auto;flex-wrap:wrap}
+@media (max-width:999px){.tpanel{top:0;left:0;right:0;bottom:0;width:auto;border-radius:0;border:0;z-index:30;box-shadow:none;padding:14px 14px 0}main:has(> .tpanel){padding-right:14px}.tpfoot{margin:14px -14px 0;padding:10px 14px calc(10px + env(safe-area-inset-bottom))}.tpanel .close{min-height:44px;top:6px;right:10px}.tpfoot button{min-height:44px}}
 /* 7 Dec 2026: Home's To contact table, Leads' stage tiles and stage list (Sixfold's pipeline) */
 .homecol > .blk,.homewide > .blk{margin-bottom:12px}
 .hgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:0 18px;align-items:start}
@@ -1463,6 +1477,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     });
   }
   function draw() {
+    S.tpFocus = !!(document.activeElement && document.activeElement.closest && document.activeElement.closest('.tpanel')); if (S.tab !== 'tours') S.tourPanel = null;   /* 13 Dec: the tour panel lives on Tours */
     main.textContent = ''; document.documentElement.classList.remove('lock'); vaBar();
     if (S.print && S.print.kind === 'report' && !isAdmin()) S.print = null;   /* the report: admins only (2026-11-20) */
     if (S.print) return S.print.kind === 'proposal' ? printProposal(S.print.pid) : S.print.kind === 'deal' || S.print.kind === 'dealcopy' ? printDeal(S.print.did, S.print.kind === 'dealcopy') : printReport();
@@ -3694,6 +3709,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
   }
   function drawToursTab() {
     [].forEach.call(document.querySelectorAll('.sheet-bg'), function (x) { if (x.querySelector('.tsheet')) x.remove(); });   /* a tour that was open: saved, so drawn again */
+    var tpWasIn = !!S.tpFocus; S.tpFocus = false;
     var now = today(), T = W().tours.slice().sort(function (a, b) { return (a.date + a.time).localeCompare(b.date + b.time); });
     var up = T.filter(function (t) { return t.date >= now; }), past = T.filter(function (t) { return t.date < now; }).reverse();
     var ask = past.filter(function (t) { return !t.out; }), done = past.filter(function (t) { return t.out; });
@@ -3812,7 +3828,7 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
       var t = lastPast(r), c = el('div', 'nrow'); c.setAttribute('data-id', r.id); var nm = el('div', 'nm'); nm.appendChild(el('b', null, r.name));
       nm.appendChild(el('small', null, ['Tour ' + fmtDay(t.date) + (t.out ? (t.out === 'toured' ? ', they came' : ', did not show') : ''), r.owner && r.owner !== PE ? 'owner ' + r.owner : 'open', r.next && r.next.what ? 'Next: ' + (r.next.date ? fmtDay(r.next.date) + ', ' : '') + r.next.what : ''].filter(Boolean).join(' · '))); c.appendChild(nm);
       var acts = el('div', 'seg'), op = el('button', null, 'Open the card');
-      if (!t.out) { var hw = el('button', 'btn small', 'How did it go?'); hw.type = 'button'; hw.setAttribute('data-act', 'touredhow'); hw.addEventListener('click', function () { tourOpenSheet(t); }); acts.appendChild(hw); }
+      if (!t.out) { var hw = el('button', 'btn small', 'How did it go?'); hw.type = 'button'; hw.setAttribute('data-act', 'touredhow'); hw.addEventListener('click', function () { tourOpenSheet(t, hw); }); acts.appendChild(hw); }
       if (!readOnly() && !research()) { var ag = el('button', t.out ? 'btn small' : null, 'Book another'); ag.type = 'button'; ag.setAttribute('data-act', 'picktime'); ag.addEventListener('click', function () { var sh = sheet('Book a tour: ' + r.name); tourForm(r, sh.box, 'Book it', function () { sh.close(); }); }); acts.appendChild(ag); }
       op.type = 'button'; op.addEventListener('click', function () { openRec(r); }); acts.appendChild(op); c.appendChild(acts);
       tt._body.appendChild(c);
@@ -3831,6 +3847,8 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (need.length) { var em0 = nt._body.querySelector('.empty'); if (em0) em0.remove(); }
     tile(main, { key: 'ask', fk: 'tours', hue: 'pink', icon: 'flag', title: 'How did it go?', n: ask.length, note: 'past tours waiting on an answer', empty: 'Nothing waiting: every past tour says how it went.', rows: ask.map(function (t) { return tourCard(t, 'ask'); }) });
     tile(main, { key: 'done', fk: 'tours', hue: 'green', icon: 'cal', title: 'Past tours', n: done.length, empty: 'No past tours yet.', rows: done.map(function (t) { return tourCard(t, 'done'); }) });
+    /* 13 Dec: the tour panel that was open stays open across a save (drawn again; the focus goes back into it if it was there) */
+    if (S.tourPanel) { var tpT = T.filter(function (t) { return t.tid === S.tourPanel; })[0]; if (tpT) tourPanel(tpT, tpWasIn); else { S.tourPanel = null; S.tourFrom = null; } }
   }
   /* one tour as a block on the calendar: time, the company, who is coming and who meets them, their calendar's answer; a tap opens it all */
   function tourBlock(t) {
@@ -3847,15 +3865,98 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     if (mode === 'ask') bd.appendChild(el('span', 'tag careful', 'How did it go?'));
     if (mode === 'done') bd.appendChild(el('span', 'pill o-' + t.out, t.out === 'toured' ? 'Toured' : 'Did not show'));
     mid.appendChild(bd); b.appendChild(mid); w.appendChild(b);
-    b.addEventListener('click', function (e) { e.stopPropagation(); tourOpenSheet(t); });
+    b.addEventListener('click', function (e) { e.stopPropagation(); tourOpenSheet(t, b); });
     return w;
   }
-  /* a tour opened: everything it had, in a sheet over the calendar */
-  function tourOpenSheet(t) {
-    var r = rec(t.lead) || { name: 'A removed company' }, mode = t.date >= today() ? 'up' : t.out ? 'done' : 'ask';
-    S.tourOpen = t.tid; var sh = sheet('Tour: ' + r.name); sh.box.classList.add('tsheet'); sh.box.setAttribute('data-tid', t.tid);
-    var tn = TONE[tourTone(t)], tg = sh.box.appendChild(el('span', 'tag tonetag h-' + tn[0], tn[1])); tg.setAttribute('data-tone', tourTone(t));
-    sh.box.appendChild(tourCard(t, mode));
+  /* a tour opened (13 Dec 2026, Matthew: "in the tours section instead of bringing up a small box. bring up a company card to the right. But
+     instead of it being a full card make it a card with just the details they need to help give them a tour but also to help close the
+     tour"): a slim panel docked on the right on a computer (the calendar stays on the left), a full-screen sheet with Close on a phone. The
+     tour (day, time, length, how it stands, who booked it, who gives it), who is coming, a few lines about them, what closes it (the
+     proposal and the four perk tiers), and the actions. Only what the desk already has; nothing is looked up. Esc closes it and the tour
+     row gets the focus back. It stays open across a save (drawToursTab draws it again). */
+  function tourOpenSheet(t, from) { S.tourPanel = t.tid; S.tourFrom = from || null; tourPanel(t, true); }
+  /* the four sponsor perk tiers at a glance (Peak's sponsorship flyer: a month, all on 2-year terms); a shared constant wins if one is added */
+  var TOUR_TIERS = [[650, '1 of 6 court logos, 1 membership, tabling quarterly, no tournament access'], [850, '1 of 4 court logos, 2 memberships, tabling monthly, tournament access'],
+    [1650, '1 of 2 court logos, category exclusivity, 3 memberships, tabling weekly, 1 expo pass a year'], [2000, '1 of 2 court logos, category exclusivity, 4 memberships + up to 10 employee memberships, tabling up to 8 a month, all Peak expos']];
+  var tourTiers = function () { try { if (typeof PERK_TIERS !== 'undefined' && PERK_TIERS && PERK_TIERS.length) return PERK_TIERS.map(function (x) { return Array.isArray(x) ? x : [x.monthly || x.price || x.amount, x.perks || x.what || x.text || '']; }); } catch (e) {} return TOUR_TIERS; };
+  function tourPanelClose() {
+    var tid = S.tourPanel, from = S.tourFrom; S.tourPanel = null; S.tourFrom = null;
+    [].forEach.call(document.querySelectorAll('.tpanel'), function (x) { x.remove(); }); document.documentElement.classList.remove('lock');
+    var back = (from && document.body.contains(from) && from) || (tid && document.querySelector('.trow[data-tid="' + tid + '"] .trh'));
+    if (back) { try { back.focus({ preventScroll: true }); } catch (e) { back.focus(); } }
+  }
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !S.tourPanel || !document.querySelector('.tpanel') || document.querySelector('.sheet-bg')) return;   /* a sheet over it (a proposal) keeps Esc */
+    e.preventDefault(); tourPanelClose();
+  });
+  function tourPanel(t, focus) {
+    [].forEach.call(document.querySelectorAll('.tpanel'), function (x) { x.remove(); });
+    var r = rec(t.lead) || { name: 'A removed company', people: [] }, mode = t.date >= today() ? 'up' : t.out ? 'done' : 'ask', X = isX(), tone = tourTone(t), tn = TONE[tone];
+    var p = el('aside', 'tpanel tsheet'); p.setAttribute('data-tid', t.tid); p.setAttribute('role', 'dialog'); p.setAttribute('aria-labelledby', 'tpH'); if (isPhone()) p.setAttribute('aria-modal', 'true');
+    var bar0 = $('bar'); p.style.setProperty('--tpTop', (bar0 && !isPhone() ? bar0.getBoundingClientRect().height : 0) + 'px');
+    var cx = el('button', 'lnk close', 'Close ×'); cx.type = 'button'; cx.setAttribute('data-act', 'tpclose'); cx.addEventListener('click', tourPanelClose); p.appendChild(cx);
+    var h = el('h2', null, r.name); h.id = 'tpH'; h.tabIndex = -1; p.appendChild(h);
+    var tg = p.appendChild(el('span', 'tag tonetag h-' + tn[0], tn[1])); tg.setAttribute('data-tone', tone);
+    var whenL = el('div', 'tpwhen'); whenL.appendChild(el('b', null, dayLong(t.date) + ', ' + fmtTime(t.time))); whenL.appendChild(document.createTextNode(' · ' + (+t.mins || 30) + ' min')); p.appendChild(whenL);
+    var giver = t.calhost && t.calhost.name ? t.calhost.name : t.host || '';
+    p.appendChild(el('div', 'tpmeta', ['Booked by ' + (t.src === 'link' ? (t.host ? whoFull(t.host) + '’s link' : 'the general link') : t.by === me() ? 'you' : whoFull(t.by)), giver ? 'gives it: ' + (giver === me() ? 'you' : giver) : t.src === 'link' && !t.host ? 'no host yet' : ''].filter(Boolean).join(' · ')));
+    var sec = function (title, k) { var s = el('section', 'tpsec'); s.setAttribute('data-tp', k); s.appendChild(el('h3', null, title)); p.appendChild(s); return s; };
+    /* who is coming: the name on the tour, matched to the card's contact for the title and phone */
+    var wc = sec('Who is coming', 'who'), em = String(t.email || '').toLowerCase(), nm = String(t.who || '').toLowerCase().trim();
+    var pp = (r.people || []).filter(function (x) { return !x.dnc && ((em && String(x.email || '').toLowerCase() === em) || (nm && String(x.name || '').toLowerCase().trim() === nm)); })[0] || null;
+    if (!t.who && !t.email && !pp) wc.appendChild(el('div', 'soft', 'Not given when it was booked.'));
+    else {
+      var ct = el('div', 'tpwho'), top = el('div'); top.appendChild(el('b', null, t.who || (pp && pp.name) || t.email)); if (pp && pp.role) top.appendChild(el('span', 'soft', ' · ' + pp.role)); ct.appendChild(top);
+      var mail = t.email || (pp && pp.email); if (mail) { var md = el('div'); mailLink(r, mail, t.who || '', md); ct.appendChild(md); }
+      var ph = pp && pp.phone; if (ph) { var pd = el('div'); telLink(r, ph, t.who || '', pd); ct.appendChild(pd); }
+      wc.appendChild(ct);
+    }
+    if (r.phone && !(pp && pp.phone)) { var mp = el('div', 'tpline'); mp.appendChild(el('span', 'soft', 'Main line: ')); telLink(r, r.phone, '', mp); wc.appendChild(mp); }
+    /* about them: kind, website, why, the list and how they came in, the last few things that happened */
+    var ab = sec('About them', 'about');
+    var kind = X ? r.cat : r.kind; if (kind) ab.appendChild(el('div', 'tpline', kind));
+    if (r.site) { var sw = el('div', 'tpline'), sa = el('a', null, hostOf(r.site) + ' ›'); sa.href = /^https?:/.test(r.site) ? r.site : 'https://' + r.site; sa.target = '_blank'; sa.rel = 'noopener'; sw.appendChild(sa); ab.appendChild(sw); }
+    if (r.why) { var wy = el('div', 'tpline tpwhy'); wy.appendChild(el('b', null, X ? 'Why Peak: ' : 'Why: ')); wy.appendChild(document.createTextNode(r.why)); ab.appendChild(wy); }
+    else if (r.about) { var wa = el('div', 'tpline tpwhy'); wa.appendChild(el('b', null, 'What they do: ')); wa.appendChild(document.createTextNode(r.about)); ab.appendChild(wa); }
+    ab.appendChild(el('div', 'tpline soft', [X ? 'Expo lead' : 'Sponsor', !X && LISTNAME[r.list] ? 'came in as: ' + LISTNAME[r.list] : '', r.mine && r.by ? 'added by ' + whoFull(r.by) : '', t.src === 'link' ? 'booked the tour themselves' : '', r.stage ? 'now ' + STN(r.stage) : ''].filter(Boolean).join(' · ')));
+    var acts = (r.touches || []).slice().sort(function (a, b) { return b.when - a.when; }).slice(0, 4);
+    if (acts.length) { var al = el('ul', 'tpacts'); acts.forEach(function (x) { al.appendChild(el('li', null, touchName(x) + ' · ' + when(x.when) + (x.by ? ' · ' + first(whoFull(x.by)) : ''))); }); ab.appendChild(al); }
+    else ab.appendChild(el('div', 'tpline soft', 'Nothing logged on the card yet.'));
+    /* to close it: the proposal (where it stands, Make or Open), the perk tiers at a glance, the tour's note */
+    if (!X && r.id && propView()) {
+      var cl = sec('To close it', 'close'), D = DC() ? dealsOf(r.id) : [], O = oldProps(r);
+      var d0 = D.slice().sort(function (a, b) { return (b.at || 0) - (a.at || 0); })[0];
+      var ps = el('div', 'tpprop');
+      if (d0) { var v = dealV(d0), st = pstOf(d0); ps.setAttribute('data-pst', pstKey(d0)); ps.appendChild(el('b', null, 'Proposal: ')); ps.appendChild(el('span', 'tag ' + st[1], st[0])); ps.appendChild(el('div', 'tpline', dealAmt(v) + ' · ' + v.months + ' months' + (D.length > 1 ? ' · ' + plural(D.length, 'proposal') + ' in all' : ''))); }
+      else if (O.length) { ps.setAttribute('data-pst', 'old'); ps.appendChild(el('b', null, 'Proposal: ')); ps.appendChild(document.createTextNode(money(O[0].total) + ', ' + ago(O[0].at))); }
+      else { ps.setAttribute('data-pst', 'none'); ps.appendChild(el('b', null, 'Proposal: ')); ps.appendChild(el('span', 'soft', 'none yet')); }
+      cl.appendChild(ps);
+      var pr = el('div', 'seg tpbtns');
+      if (d0) { var op = el('button', 'btn small', 'Open the proposal'); op.type = 'button'; op.setAttribute('data-act', 'tpprop'); op.addEventListener('click', function () { S.dOpen = S.dOpen || {}; S.dOpen[d0.did] = 1; S.tourPanel = null; openRec(r); }); pr.appendChild(op); }
+      else if (O.length) { var oo = el('button', 'btn small', 'Open the proposal'); oo.type = 'button'; oo.setAttribute('data-act', 'tpprop'); oo.addEventListener('click', function () { S.tourPanel = null; S.print = { kind: 'proposal', pid: O[0].pid }; draw(); window.scrollTo(0, 0); }); pr.appendChild(oo); }
+      if (propOk()) { var mk = el('button', d0 || O.length ? null : 'btn small', d0 || O.length ? 'Make another' : 'Make a proposal'); mk.type = 'button'; mk.setAttribute('data-act', 'tpmake'); mk.addEventListener('click', function () { if (DC()) { propRecent(r.id); dealBuilder(r); } else { S.tourPanel = null; openRec(r); } }); pr.appendChild(mk); }
+      if (pr.firstChild) cl.appendChild(pr);
+      var tt = el('table', 'tptiers'); tt.setAttribute('aria-label', 'Sponsor perk tiers, a month, 2-year terms'); tt.appendChild(el('caption', null, 'Perk tiers · a month, 2-year terms'));
+      tourTiers().forEach(function (x) { var tr = el('tr'); tr.appendChild(el('th', null, money(x[0]) + '/mo')); tr.appendChild(el('td', null, x[1])); tt.appendChild(tr); }); cl.appendChild(tt);
+      cl.appendChild(el('div', 'tpline soft tptierfoot', 'Sponsor pays signage costs.'));
+    }
+    /* this tour: its note, where the email and their answer stand, Move / Cancel / Add to my calendar, how it went (the tour's own block) */
+    var ts = sec('This tour', 'tour');
+    if (t.note) ts.appendChild(el('div', 'tpline tpnote', 'Note: ' + t.note));
+    ts.appendChild(tourCard(t, mode, { panel: true }));
+    /* the actions, kept at the bottom */
+    var fa = el('div', 'tpfoot seg');
+    if (mode === 'ask' && !readOnly()) {
+      var y = el('button', 'btn small', 'They came: mark Toured'); y.type = 'button'; y.setAttribute('data-act', 'tptoured'); y.addEventListener('click', function () { save('tourout', { tid: t.tid, out: 'toured' }, 'Marked toured'); }); fa.appendChild(y);
+      var nsh = el('button', null, 'Did not show'); nsh.type = 'button'; nsh.setAttribute('data-act', 'tpnoshow'); nsh.addEventListener('click', function () { save('tourout', { tid: t.tid, out: 'noshow' }, 'Marked did not show'); }); fa.appendChild(nsh);
+    }
+    if (r.id) { var oc = el('button', null, 'Open the full card'); oc.type = 'button'; oc.setAttribute('data-act', 'tpcard'); oc.addEventListener('click', function () { S.tourPanel = null; openRec(r); }); fa.appendChild(oc); }
+    var c2 = el('button', null, 'Close'); c2.type = 'button'; c2.addEventListener('click', tourPanelClose); fa.appendChild(c2);
+    p.appendChild(fa);
+    main.appendChild(p);
+    if (isPhone()) document.documentElement.classList.add('lock');
+    if (focus) setTimeout(function () { try { h.focus({ preventScroll: true }); } catch (e) { h.focus(); } }, 20);
+    return p;
   }
   /* + Book a tour (2 Dec): pick the company (search), then the usual form, with the day (and the time tapped) filled in.
      10 Dec .8 (Matthew: "under tours calendar where theres book a tour, make it also book and interview. and send confirmation to whoever i
@@ -3972,22 +4073,24 @@ table.ptt{font-size:13.5px}.ptt th{padding:0;white-space:nowrap}.ptt th .tcs{all
     var go = el('button', 'btn small', label || 'Book the tour'); go.type = 'button'; go.addEventListener('click', function () { save('tour', { id: r.id, lead: r.id, date: d.value, time: h.value, mins: +ln.value, who: who.value, email: em.value.trim(), mail: tick.want(), note: nt.value }).then(function (j) { (pre && pre.full ? bkToast : tmToast)('Tour booked', j); if (j && j.ok && done) done(); }); }); f.appendChild(go);
     into.appendChild(f); return f;
   }
-  function tourCard(t, mode) {
+  function tourCard(t, mode, opt) {
+    opt = opt || {}; var pnl = !!opt.panel;   /* 13 Dec: in the tour panel, which has its own heading, who is coming and actions */
     var r = rec(t.lead) || { name: 'A removed company', stage: '' }, c = el('div', 'card');
-    c.appendChild(el('h3', null, fmtDay(t.date) + ', ' + fmtTime(t.time) + ' · ' + r.name));
-    c.appendChild(el('small', null, [t.who ? 'Coming: ' + t.who : '', t.email || '', t.mins ? t.mins + ' min' : '', t.note, 'booked by ' + whoFull(t.by)].filter(Boolean).join(' · ')));
+    if (!pnl) c.appendChild(el('h3', null, fmtDay(t.date) + ', ' + fmtTime(t.time) + ' · ' + r.name));
+    if (!pnl) c.appendChild(el('small', null, [t.who ? 'Coming: ' + t.who : '', t.email || '', t.mins ? t.mins + ' min' : '', t.note, 'booked by ' + whoFull(t.by)].filter(Boolean).join(' · ')));
     if (t.src === 'link') { var lt = el('span', 'tag good', 'Booked from ' + (t.host ? t.host + '’s link' : 'the general link' + (mode === 'up' ? ', no host yet' : ''))); lt.setAttribute('data-src', 'link'); c.appendChild(lt); }
     if (t.calhost && t.calhost.name) { var gl2 = c.appendChild(el('p', 'soft tourhost', (t.calhost.name === me() ? 'You give' : t.calhost.name + ' gives') + ' this tour' + (t.calhost.k === 'cal' ? ' (outside the weekly tour hours, from their calendar)' : '') + '; they get the calendar invite.')); gl2.setAttribute('data-tourhost', t.calhost.name); }   /* 4 Dec */
     if (mode === 'up') { var tl = tmLine(t, r); if (tl) c.appendChild(tl); var rl = rsvLine(t); if (rl) c.appendChild(rl); }
-    if (mode === 'done') { var pl = el('span', 'pill o-' + t.out, t.out === 'toured' ? 'Toured' : 'Did not show'); pl.style.marginLeft = '8px'; c.appendChild(pl); }
+    if (mode === 'done' && !pnl) { var pl = el('span', 'pill o-' + t.out, t.out === 'toured' ? 'Toured' : 'Did not show'); pl.style.marginLeft = '8px'; c.appendChild(pl); }
     var row = el('div', 'seg'); row.style.marginTop = '8px';
     var b = function (txt, fn) { var x = el('button', null, txt); x.type = 'button'; x.addEventListener('click', fn); row.appendChild(x); return x; };
-    if (mode === 'ask') {
+    if (mode === 'ask' && !pnl) {
       b('They came: mark Toured', function () { save('tourout', { tid: t.tid, out: 'toured' }, 'Marked toured'); });
       b('Did not show', function () { save('tourout', { tid: t.tid, out: 'noshow' }, 'Marked did not show'); });
       if (r.id) { var again = b('Book again', function () { again.disabled = true; tourForm(r, c, 'Book the new tour'); }); }
     }
-    if (r.id) b('Open the card', function () { openRec(r); });
+    if (mode === 'ask' && pnl && r.id && !readOnly()) { var again2 = b('Book again', function () { again2.disabled = true; tourForm(r, c, 'Book the new tour'); }); }
+    if (r.id && !pnl) b('Open the card', function () { openRec(r); });
     if (mode === 'up') {
       b('Add to my calendar', function () { ics(t, r); });
       var mv = b('Move', function () {
