@@ -24,7 +24,6 @@
   <div class="bar">
     <span class="brand"><img src="traverse-mark-reverse.svg" alt="" width="34" height="34"><span class="wm">Traverse</span></span>
     <span class="sp"></span>
-    <a class="ib hw" id="howto" href="api/howto.php" target="_blank" rel="noopener" aria-label="How to use (PDF guide)" title="How to use (PDF guide)"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 6.5C10.5 5.2 8 4.5 4 4.5v13c4 0 6.5.7 8 2 1.5-1.3 4-2 8-2v-13c-4 0-6.5.7-8 2zM12 6.5v13"/></svg><span>How to use</span></a>
     <button type="button" class="ib" id="look"></button>
   </div>
   <p class="date" id="today"></p>
@@ -46,10 +45,9 @@ window.HOME = { sections: [
   /* 12 Dec 2026 (Matthew: "include that connectivity pdf we made, so i know what all traverse is connected to. Make it a separate page and
      bubble."): connections/ shows assistant/connections/connections.html and its PDF, his one sign-in only */
   { title: 'Reference', kind: 'tiles', items: [
-    { k: 'connections', name: 'Connections', line: 'Everything Traverse and Claude are connected to', href: 'connections/', ic: 'link' },
-    /* 12 Dec 2026 (Matthew: "in each app that weve built there needs to be a how to use pdf with pictures"): the homes' how-to
-       (assistant/home/howto/), kept in home-private/ and served by api/howto.php to his one sign-in only */
-    { k: 'howto', name: 'How to use', line: 'A guide to these home pages (PDF)', href: 'api/howto.php', ic: 'docs', ext: true }
+    /* 13 Dec 2026 (Matthew: "Remove the how to use document from my main home page"): the homes' How to use tile and bar link are gone;
+       the guides live inside each app now */
+    { k: 'connections', name: 'Connections', line: 'Everything Traverse and Claude are connected to', href: 'connections/', ic: 'link' }
   ] },
   { title: 'Personal', kind: 'tiles', items: [
     { k: 'docs', name: 'Personal documents', line: 'Your own papers, yours only', href: '/docs-6c1f4e/?c=personal', ic: 'docs' }
