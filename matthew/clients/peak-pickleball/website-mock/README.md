@@ -69,6 +69,10 @@ Matthew: "the new tagline for peak is Learn. Play. CONNECT. Belong. Can you make
 - `node tests/check-pages.mjs`: all 13 pages pass. Headless Chrome at 1440 and 390, Home hero and the Visit footer, looked at by eye: `tests/2026-12-14-tagline-*.jpg`.
 - Deploy: the live files matched commit 1bed5642 first; backup `~/upload-backups/peak-site-mock-site.before-tagline-1214.tar.gz` (0600, images/fonts/video left out); 13 HTML pages and `css/site.css` uploaded (modes kept: pages 0600, CSS 0644); md5 of all 14 on the server matches local. Signed out: the sign-in form; signed in: all 14 match by md5 over HTTPS, unknown path 404.
 
+## $100,000 Club (14 Dec 2026)
+
+Scott's answer (14 Dec), via Matthew: "what if we could find 100 individuals or businesses that would give $1000 once a year. They would be a part of the give them heaven $100,000 club. So join the $100,000 dollar club." The Give 'Em Heaven card on Home now says "Join the $100,000 Club. 100 people or businesses, each giving $1,000 once a year to Give 'Em Heaven." How to join is not known, so a bracket asks Scott for it (no join method, payment detail or deadline written). Marked answered in QUESTIONS-2026-12-14.md. check-pages 13/13; the card looked at in Chrome at 1440 and 390 (`tests/2026-12-14-club-*.png`). Deployed with the same checks as the tagline (index.html md5 matched).
+
 ## Checks run (14 Dec 2026)
 
 - `node tests/check-pages.mjs`: all 13 pages pass. Headless Chrome at 1440 and 390 on Sponsors, Events, Memberships, FAQ, Leagues, Coaches, Book, Visit and Free class: no sideways overflow, no console errors.

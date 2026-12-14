@@ -72,7 +72,7 @@ From Matthew's answers (14 Dec) to the 46-question list built from the mock's ye
 5. Junior Play: keep it on the site? (It's not on her site map.)
 
 ### Scott
-1. What is the $100,000 Club? (for the Give 'Em Heaven card on Home)
+1. ~~What is the $100,000 Club?~~ Answered (Scott, 14 Dec): "what if we could find 100 individuals or businesses that would give $1000 once a year. They would be a part of the give them heaven $100,000 club. So join the $100,000 dollar club." The Home card now says so. Still open: how to join (the card keeps a bracket for it; the Donate button is Give 'Em Heaven's existing GiveSmart page).
 
 ### Peak (front desk or whoever knows)
 1. Coach photos, an OK on each coach's line, and any coaches beyond Ernie, Stephen and Coach K.
