@@ -525,6 +525,11 @@ html.light .tag.heat.hot,[data-theme="light"] .tag.heat.hot{color:#b91c1c}html.l
 .closebox{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}.closehd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}.closehd b{font-size:15px}.closehd small{color:var(--soft)}
 .autobox .autosw{display:flex;gap:8px;align-items:flex-start;font-weight:600;font-size:14.5px;cursor:pointer}.autobox .autosw input{width:20px;height:20px;flex:none;margin-top:1px}.autobox>small{display:block;color:var(--soft);font-size:13px;margin-top:4px}
 /* 13 Dec 2026, the new close (desk-closeflow.php): the simplified proposal (Peak's tiers), the in-person step's three bubbles, the go-over view, the short form */
+/* 14 Dec 2026 (Matthew: "Is the new make proposal flow efficent from viewing and using on the phone/tablet. Brandon does a lot of his work on the phone"):
+   on a phone the bar wraps: the total on its own line, then Save for later and the main button side by side (it was squeezed to one word a
+   line and the main button ran off the screen); the chat button hides while the form is open, as it does over the classic builder */
+@media (max-width:640px){.dsimp .dbar{flex-wrap:wrap;row-gap:8px}.dsimp .dbt{flex:1 1 100%}.dsimp .dbar .btn{flex:1 1 0;white-space:normal;line-height:1.2}.dsimp .dbar [data-act="dealip"],.dsimp .dbar [data-act="dealgo"]{flex:1.6 1 0}}
+body:has(.sheet.dsimp) .jvfab{display:none}
 .sheet.dsimp{max-width:1240px}.dsimp .form{display:grid;gap:14px}.dsimp h3{margin:4px 0 0;font:800 19px/1.2 var(--disp)}
 .dtiers{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}@media (max-width:1000px){.dtiers{grid-template-columns:repeat(2,minmax(0,1fr))}}@media (max-width:560px){.dtiers{grid-template-columns:minmax(0,1fr)}}
 .dtier{position:relative;text-align:left;padding:12px 14px;border:2px solid var(--line);background:var(--bg);color:var(--ink);border-radius:14px;display:grid;gap:6px;align-content:start;cursor:pointer;width:100%}
