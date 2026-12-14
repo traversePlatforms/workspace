@@ -22,7 +22,7 @@
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<div class="draft-banner" role="note"><strong>Draft mock for Peak, not the live site.</strong> Prices and rules are copied from peakpickleball.us (23 Nov 2026) for Tyler to confirm. <span class="tbc">[Yellow brackets]</span> = waiting on Peak.</div>
+<div class="draft-banner" role="note"><strong>Draft mock for Peak, not the live site.</strong> Prices and rules from peakpickleball.us, Peak's CourtReserve and Tyler's answers (checked 14 Dec 2026). <span class="tbc">[Yellow brackets]</span> = waiting on Peak.</div>
 <div class="utility">
   <div class="wrap util-in">
     <a class="util-phone" href="tel:+17193774725" data-event="call_click"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1A17 17 0 0 1 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.3.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg><span>(719) 377-4725</span></a>
@@ -147,7 +147,8 @@
         <div class="btn-row"><a class="btn btn-navy" href="https://app.courtreserve.com/Online/Events/List/11811/WF1ZXMT7OM11811" target="_blank" rel="noopener" data-event="book_click">Book a class or clinic</a><a class="btn btn-ghost" href="coaches.html#book-a-pro">Book a pro</a></div>
       </article>
     </div>
-    <div class="tbc-block" style="margin-top:26px"><strong>[Live court schedule here: Tyler]</strong>The open courts for today and the next few days, shown on this page, if Peak's CourtReserve plan allows its schedule to be embedded. Until then, "Book a court" opens CourtReserve.</div>
+    <div class="tbc-block" style="margin-top:26px"><strong>In the full build: open courts, live</strong>The open court times for today and the next few days appear here, each with a Book button into CourtReserve.</div>
+    <!-- 14 Dec 2026: settled from our own access. Peak's read-only CourtReserve API key (Momentum plan) already returns every court's open hours and booked times for the next 14 days (the nightly pull's availability-next14, 13 Dec), so the site can show open times from it without an embed. Built server-side and cached; 60 calls a minute is the API limit. -->
   </div>
 </section>
 
@@ -160,16 +161,17 @@
     </div>
     <div class="table-wrap">
       <table class="price-table">
-        <caption class="small muted" style="caption-side:bottom;text-align:left;padding:10px 14px">From peakpickleball.us, 13 Dec 2026. <span class="tbc">[court fee per player or per court: Tyler]</span></caption>
+        <caption class="small muted" style="caption-side:bottom;text-align:left;padding:10px 14px">Court fees are per player, per hour. From peakpickleball.us and Peak's CourtReserve plans, 14 Dec 2026.</caption>
+        <!-- Per player: CourtReserve sales, court reservations Oct-Dec 2026, charge each player on a booking their own plan's hourly rate. -->
         <thead><tr><th scope="col">How you play</th><th scope="col">Book ahead</th><th scope="col">Court fee</th></tr></thead>
         <tbody>
-          <tr><th scope="row">Drop-In (no membership)</th><td>3 days</td><td>$12 an hour</td></tr>
+          <tr><th scope="row">Drop-In (no membership)</th><td>3 days <span class="tbc">[or 5? Tyler]</span></td><td>$12 an hour</td></tr>
           <tr><th scope="row">Peak Play, $39 a month</th><td>7 days</td><td>$7 an hour</td></tr>
-          <tr><th scope="row">Peak Student, $9 a month (ages 14-22)</th><td>7 days</td><td>$7 an hour</td></tr>
+          <tr><th scope="row">Peak Student, $9 a month (ages 14-22)</th><td>7 days</td><td>$7 an hour <span class="tbc">[or $6? Tyler]</span></td></tr>
           <tr><th scope="row">Peak Flex, $99 a month (Mon-Sat 12-5pm, all day Sunday)</th><td>7 days</td><td>None</td></tr>
           <tr><th scope="row">Peak Unlimited, $159 a month</th><td>10 days</td><td>None</td></tr>
           <tr><th scope="row">Peak Platinum, $199 a month</th><td>14 days</td><td>None</td></tr>
-          <tr><th scope="row">Family Plan (under-18s on a parent's eligible plan)</th><td>&ndash;</td><td>$7 an hour <span class="tbc">[$7 or $6: Tyler]</span></td></tr>
+          <tr><th scope="row">Family Plan (under-18s on a parent's eligible plan)</th><td>&ndash;</td><td>$7 an hour</td></tr>
         </tbody>
       </table>
     </div>
@@ -194,7 +196,8 @@
       <div>
         <h3>Booking and check-in</h3>
         <ul>
-          <li>Bookings are made in CourtReserve, with a free account. <span class="tbc">[can a guest book a court without an account? Tyler]</span></li>
+          <li>Bookings are made in CourtReserve, with a free account. <span class="tbc">[courts: can a guest book without an account? Tyler]</span></li>
+          <!-- Sessions can already be booked as a guest: CourtReserve shows public (no-account) sign-ups for Learn to Play, Open Play, Social Play and others, Oct-Dec 2026. Courts: not shown in our data. -->
           <li>Payment is taken when you book online.</li>
           <li>Check in with the QR code in your CourtReserve app, or a photo ID.</li>
           <li>Peak may move a reservation to another court to make the best use of the courts.</li>

@@ -50,6 +50,18 @@ Shared header (logo, menus, "Try a free class" and "Book now"), footer (address,
 - Tyler: guest booking without a CourtReserve account; whether the live court schedule can be embedded (Peak's CourtReserve plan); court fee per player or per court; Family rate $7 or $6 (also on Book); lesson prices (also on Book); league price (ladder); parking (free? marked spaces? where the Platinum parking is); holiday closures for the free-class dates and hours.
 - Cammie: keep the free-class dates list current (or the full build pulls it).
 
+**Changed 14 Dec 2026** (Matthew's answers to the 46-question list; findings and the questions still open are in [QUESTIONS-2026-12-14.md](QUESTIONS-2026-12-14.md)). Resolved text is plain, with its source in an HTML comment beside it; anything still open keeps the yellow `tbc` bracket.
+- **Prices settled from data** (Matthew: "nothing else should be different then whats listed in data we have"): Family Plan $7 an hour (CourtReserve plan texts and charges; the live FAQ's $6 is stale); court fees are per player, per hour (CourtReserve sales); cancel notice 15 days before the next billing date, every plan, by phone or at the desk, not in the app (Tyler, 9 Dec); "Most popular" on Unlimited kept (CourtReserve, 13 Dec: 203 on Unlimited incl. annual, 183 Play); discounts don't combine (Tyler, 9 Dec); annual wording from the live FAQ, the price left as a question. New true conflicts marked: Drop-In booking window 3 (site) vs 5 days (CourtReserve), Student court fee $7 vs $6, Flex military/senior discount no vs yes.
+- **Free class:** no late-cancel fee (Matthew); ladder's league step reads "Priced per league" (prices live on each CourtReserve league).
+- **Book:** the court-schedule box is now "in the full build: open courts, live" (our read-only API returns 14 days of court availability; no embed needed).
+- **Events:** list "comes from CourtReserve" (Matthew: yes); venue rates ($40 a court-hour, $60 add-ons) taken off everywhere, incl. FAQ and meta description; expo path is "Book a tour" (the desk's general link with `t=expo`, so expo-hours times go to Nneka) plus the enquiry form.
+- **Sponsors:** the three package cards and the "More ways" prices are gone (Matthew: packages and deals are done after a tour, by phone or in person); new "Start with a walk through Peak" section with the desk's `t=sponsor` tour link; steps reworded; form asks the best way to reach you instead of a level. Audience band: 6,139 check-ins (Nov 2026) and 720 members on paid plans (13 Dec), from CourtReserve.
+- **Visit:** parking is free; founding-member spaces noted, with a question for Tyler.
+- **Coaches/Play:** Stephen Moore and Coach K from the live Book a Pro page; Book a Pro now opens Peak's real CourtReserve lesson booking; the Professor bracket is gone (Matthew: don't worry about it).
+- **Leagues:** PPL Pre-Season Player Social (Thu 17 Dec, 5-7 pm, CourtReserve) and the commissioner route from the live page; standings feed is Matthew's later item.
+- **FAQ:** aligned to the live FAQ (walk-in play, lockers and showers, pets, paying a year up front added); FAQPage schema rebuilt from the answers with no bracket (25). Matthew signs off on every answer before launch.
+- Every page's banner now reads "Prices and rules from peakpickleball.us, Peak's CourtReserve and Tyler's answers (checked 14 Dec 2026)".
+
 ## Checks run (13 Dec 2026)
 
 - `node tests/check-pages.mjs`: all 13 pages pass.

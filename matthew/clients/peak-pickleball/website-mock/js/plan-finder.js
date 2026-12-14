@@ -5,7 +5,7 @@
   var form = document.getElementById('finder'); if (!form) return;
   var WEEKS = 52 / 12;      // weeks in an average month
   var DROPIN = 12;          // Drop-In court fee, $/hour (also used for children on plans without the Family Plan)
-  var FAMILY_RATE = 7;      // Family Plan court fee for under-18s: the site says $7 and $6 (Tyler); $7 used
+  var FAMILY_RATE = 7;      // Family Plan court fee for under-18s: $7 (CourtReserve plan text and charges, 14 Dec 2026)
   var PLANS = [
     { id: 'dropin', name: 'Peak Drop-In', dues: 0, fee: 12, mil: false, family: false },
     { id: 'play', name: 'Peak Play', dues: 39, fee: 7, mil: true, family: true },
