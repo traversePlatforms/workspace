@@ -95,7 +95,10 @@ function qbApi(string $method, string $path, ?array $body = null, array $q = [])
     $A = qbAccess(); if (isset($A['error'])) return $A;
     for ($try = 0; $try < 2; $try++) {
         $url = qbUrl('api', $A['env']) . '/v3/company/' . rawurlencode($A['realm']) . $path . '?' . http_build_query($q + ['minorversion' => QB_MINOR]);
-        [$st, $j, $raw] = qbHttp($method, $url, ['Authorization: Bearer ' . $A['a'], 'Accept: application/json', 'Content-Type: application/json'], $body === null ? null : (string) json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        /* 14 Dec 2026: a POST with no body (only /invoice/<id>/send) goes as application/octet-stream with an empty body, as Intuit's
+           "Send an invoice" reference shows; sent as application/json with no body, QuickBooks answered 500 NullPointerException */
+        $bare = $body === null && $method === 'POST';
+        [$st, $j, $raw] = qbHttp($method, $url, ['Authorization: Bearer ' . $A['a'], 'Accept: application/json', 'Content-Type: ' . ($bare ? 'application/octet-stream' : 'application/json')], $bare ? '' : ($body === null ? null : (string) json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)));
         if ($st === 401 && $try === 0) { $A = qbAccess(true); if (isset($A['error'])) return $A; continue; }
         if ($st === 0) { qbErrLog($method . ' ' . $path, 0, 'no answer'); return ['error' => 'QuickBooks did not answer just now. Try again in a minute.']; }
         if ($st >= 400) { $f = $j['Fault']['Error'][0] ?? []; qbErrLog($method . ' ' . $path, $st, trim((string) ($f['Message'] ?? 'error') . '. ' . (string) ($f['Detail'] ?? '')), (string) ($f['code'] ?? '')); return ['error' => 'QuickBooks said: ' . mb_substr(trim((string) ($f['Message'] ?? 'error') . '. ' . (string) ($f['Detail'] ?? '')), 0, 300), 's' => $st, 'qcode' => (string) ($f['code'] ?? '')]; }

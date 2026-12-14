@@ -151,7 +151,8 @@ const qmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
     const inv = { Id: id, DocNumber: '10' + id, TotalAmt: tot, Balance: tot, ...body, AllowOnlineACHPayment: QB.payments && body.AllowOnlineACHPayment, AllowOnlineCreditCardPayment: QB.payments && body.AllowOnlineCreditCardPayment }; QB.invoices[id] = inv; return j(200, { Invoice: inv }); }
   const im = p.match(/^\/invoice\/(\d+)(\/send)?$/);
   if (im) { const inv = QB.invoices[im[1]]; if (!inv) return j(400, { Fault: { Error: [{ Message: 'Object Not Found' }] } });
-    if (im[2]) { QB.sent.push({ id: im[1], to: u.searchParams.get('sendTo') }); return j(200, { Invoice: inv }); }
+    if (im[2]) { if (!/^application\/octet-stream/.test(req.headers['content-type'] || '') || bd) return j(500, { Fault: { Error: [{ Message: 'java.lang.NullPointerException' }], type: 'SystemFault' } });   /* 14 Dec 2026: what production QuickBooks did with application/json and no body */
+      QB.sent.push({ id: im[1], to: u.searchParams.get('sendTo') }); return j(200, { Invoice: inv }); }
     return j(200, { Invoice: { ...inv, ...(u.searchParams.get('include') === 'invoiceLink' && QB.payments ? { InvoiceLink: 'https://connect.intuit.com/portal/app/CommerceNetwork/view/scs-v1-mock' + inv.Id + 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa?locale=EN_US' } : {}) } }); }
   /* ACH autopay (2026-12-07): a repeating invoice read and deleted (?operation=delete, Id and SyncToken), and the payment received against an invoice */
   if (p === '/recurringtransaction' && req.method === 'POST' && u.searchParams.get('operation') === 'delete') { const id = body && body.Invoice && body.Invoice.Id; (QB.recDel ||= []).push(id);
