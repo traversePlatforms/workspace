@@ -326,7 +326,8 @@ function fullForm(b, i, ro) {
   const inp = (k, ph, v, mf) => '<input data-b="' + i + '" data-k="' + k + '"' + (mf ? ' data-mfok' : '') + ' value="' + esc(v ?? '') + '" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '"' + ro + '>';
   const ta = (k, ph, v, rows) => '<textarea data-b="' + i + '" data-k="' + k + '" data-mfok rows="' + (rows || 2) + '" placeholder="' + esc(ph) + '" aria-label="' + esc(ph) + '"' + ro + '>' + esc(v ?? '') + '</textarea>';
   const col = (k, v) => '<div class="sm">Colour <select data-b="' + i + '" data-k="' + k + '"' + ro + '>' + SWATCH.map(([x, l]) => '<option value="' + x + '"' + (x === v ? ' selected' : '') + '>' + esc(l) + (V.ws.brand.colors[x] ? ' (' + esc(V.ws.brand.colors[x]) + ')' : '') + '</option>').join('') + '</select><span class="sw" style="background:' + esc(x2hex(v)) + '"></span></div>';
-  const src = (k, v) => '<input list="oa-assets" data-b="' + i + '" data-k="' + k + '" value="' + esc(v || '') + '" placeholder="Image: a brand file or https://…" aria-label="Image file or https address"' + ro + '>';
+  const src = (k, v) => (ro ? '' : '<span class="srcup">') + '<input list="oa-assets" data-b="' + i + '" data-k="' + k + '" value="' + esc(v || '') + '" placeholder="Image: a brand file or https://…" aria-label="Image file or https address"' + ro + '>'
+    + (ro ? '' : '<button type="button" class="btn sm" data-upe title="Upload your own photo">Upload</button><input type="file" accept="image/*" class="hide" data-upef></span>');   /* 14 Dec 2026: upload a photo */
   if (b.t === 'hero') return src('src', b.src) + '<div class="row2" style="margin-top:6px">' + inp('alt', 'Alt text (required)', b.alt, 1) + inp('link', 'Link (optional) https://…', b.link) + '</div>' + '<div class="sm"><span>Full width, edge to edge. Alt text is required.</span></div>';
   if (b.t === 'band') return inp('kicker', 'Small line above (optional)', b.kicker, 1) + '<div style="margin-top:6px">' + inp('h', 'Heading', b.h, 1) + '</div><div style="margin-top:6px">' + ta('v', 'Text', b.v, 2) + '</div>' + col('c', b.c) + '<div class="sm">Align <select data-b="' + i + '" data-k="align"' + ro + '><option value="center">Centre</option><option value="left"' + (b.align === 'left' ? ' selected' : '') + '>Left</option></select></div>';
   if (b.t === 'offer') return inp('big', 'Big number or headline (50% off)', b.big, 1) + '<div style="margin-top:6px">' + inp('h', 'What it is', b.h, 1) + '</div><div style="margin-top:6px">' + ta('small', 'Small print', b.small, 2) + '</div>' + col('c', b.c);
@@ -448,6 +449,9 @@ function drawEditor(aid, si, isB) {
       return '<div class="blk sp" data-i="' + i + '">' + head(i, 'Spacer') + '<div class="bb">Height <select data-b="' + i + '" data-k="size"' + ro + ' style="width:auto;height:28px">' + [16, 24, 40].map(z => '<option' + ((b.size || 24) === z ? ' selected' : '') + '>' + z + '</option>').join('') + '</select> px</div></div>';
     }).join('') || '<p class="soft tiny">No blocks. Add one below.</p>';
     $$('#blocks [data-b]').forEach(el => { const ev = el.tagName === 'SELECT' ? 'onchange' : 'oninput'; el[ev] = () => { const b = B[+el.dataset.b], k = el.dataset.k; if (k.includes('.')) { const p = k.split('.'); b[p[0]][+p[1]][p[2]] = el.value } else b[k] = k === 'h' && b.t === 'text' ? !!el.value : k === 'size' ? +el.value : el.value; if ((k === 'h' && b.t === 'text') || k === 'c') { const f = document.activeElement && document.activeElement.dataset; const fk = f && f.k, fb = f && f.b; drawBlocks(); if (fk) { const n = $('#blocks [data-b="' + fb + '"][data-k="' + fk + '"]'); if (n) n.focus() } } changed() } });
+    $$('#blocks [data-upe]').forEach(x => { const box = x.parentNode, f = box.querySelector('[data-upef]'), inp = box.querySelector('[data-b]'); x.onclick = () => f.click();
+      f.onchange = async () => { const file = f.files[0]; f.value = ''; if (!file) return; x.disabled = true; x.textContent = 'Uploading…';
+        try { const j = await uploadPhoto(file); inp.value = j.url; inp.oninput(); toast('Photo uploaded.') } catch (e) { fail(e) } x.disabled = false; x.textContent = 'Upload' } });
     $$('#blocks [data-pladd]').forEach(x => x.onclick = () => { B[+x.dataset.pladd].items.push({name: 'Plan', price: '$0', per: 'a month', v: '', label: 'Join', link: '[link]'}); drawBlocks(); changed() });
     $$('#blocks [data-plrm]').forEach(x => x.onclick = () => { const [bi, j] = x.dataset.plrm.split('.').map(Number); B[bi].items.splice(j, 1); drawBlocks(); changed() });
     $$('#blocks [data-mv]').forEach(x => x.onclick = () => { const i = +x.dataset.mv, j = i + +x.dataset.dir; [B[i], B[j]] = [B[j], B[i]]; drawBlocks(); changed() });
@@ -607,11 +611,13 @@ async function drawCompare(aid, si) {
      version as a field, the bracket text as its hint; one Save makes a new version and keeps it waiting for approval */
   const bl = r.blanks || [], bS = r.blankSteps || {}, nAll = Object.values(bS).reduce((x, y) => x + y, 0), nb = bl.length, pl = n => n + ' blank' + (n === 1 ? '' : 's');
   const otherBl = others.filter(({k}) => bS[k]);
+  const bkInput = (b, j) => '<input id="bk' + j + '" data-bk="' + j + '" type="' + (b.kind === 'words' ? 'text' : 'url') + '" autocomplete="off" maxlength="500" placeholder="' + (b.kind === 'photo' ? 'Upload a photo, or paste its web address' : b.kind === 'link' ? 'The web address, https://…' : 'Type what goes here') + '">';
+  /* 14 Dec 2026: a photo blank has Upload a photo (her phone's camera roll or camera; a file on a computer) and shows the photo it will use */
   const bkField = (b, j) => '<div class="bk"><label for="bk' + j + '" class="bkk">' + esc(b.key) + '</label>'
-    + (r.can.edit ? '<input id="bk' + j + '" data-bk="' + j + '" type="' + (b.kind === 'words' ? 'text' : 'url') + '" autocomplete="off" maxlength="500" placeholder="' + (b.kind === 'photo' ? 'The photo\'s web address, https://…' : b.kind === 'link' ? 'The web address, https://…' : 'Type what goes here') + '">'
+    + (r.can.edit ? (b.kind === 'photo' ? '<div class="bkup">' + bkInput(b, j) + '<button type="button" class="btn" data-up="' + j + '">Upload a photo</button><input type="file" accept="image/*" class="hide" data-upf="' + j + '"></div><div class="bkth" data-th="' + j + '" aria-live="polite"></div>' : bkInput(b, j))
       + (b.line ? '<label class="bkleave"><input type="checkbox" data-bl="' + j + '"> Leave this line out</label>' : '') : '') + '</div>';
   const blanksBox = nb ? '<div class="blanks" id="blanks"><p class="bkh"><b>' + (waiting && r.can.approve ? 'Fill in the ' + pl(nb) + ' below to approve.' : 'This email has ' + pl(nb) + ' to fill in before it can be approved.') + '</b></p>'
-      + (r.can.edit ? '<p class="soft tiny">Type what goes in each one. A photo or a link needs its web address. Saving makes a new version of this email' + (waiting ? ' and it stays waiting for approval' : '') + (r.new.v !== r.currentV ? ' (from the current version, v' + r.currentV + ')' : '') + '.</p>' : '')
+      + (r.can.edit ? '<p class="soft tiny">Type what goes in each one. A link needs its web address; a photo: upload your own, or paste its web address. Saving makes a new version of this email' + (waiting ? ' and it stays waiting for approval' : '') + (r.new.v !== r.currentV ? ' (from the current version, v' + r.currentV + ')' : '') + '.</p>' : '')
       + bl.map(bkField).join('') + (r.can.edit ? '<div class="btnrow"><button class="btn pri" id="bksave">Save the blanks</button></div>' : '') + '</div>' : '';
   const blanksElse = otherBl.length ? '<p class="soft tiny bko">' + (nb ? 'Its other emails have ' + pl(nAll - nb) + ' more: ' : 'Fill in the ' + pl(nAll) + ' in its other emails to approve: ') + otherBl.map(({x, k}) => '<a href="#/approvals/' + esc(a.id) + '/' + k + '">' + esc(x.label) + ' (' + bS[k] + ')</a>').join(', ') + '.</p>' : '';
   const other = r.waitBlockers || [];
@@ -645,6 +651,16 @@ async function drawCompare(aid, si) {
       toast('Saved as version ' + x.v + '.' + (x.blanksLeft ? ' ' + pl(x.blanksLeft) + ' left in this automation.' : x.state === 'Awaiting approval' && r.can.approve ? ' No blanks left: you can approve it now.' : ' No blanks left.')); again() } catch (e) { fail(e) }
   };
   $$('[data-bl]').forEach(x => x.onchange = () => { const f = $('#bk' + x.dataset.bl); f.disabled = x.checked; if (x.checked) f.value = '' });
+  /* the photo blanks: Upload a photo fills the box with the photo's own address; a pasted address shows its photo too */
+  const thumb = j => { const u = $('#bk' + j).value.trim(), t = $('[data-th="' + j + '"]'); if (!t) return;
+    if (!/^https:\/\/\S+$/i.test(u)) { t.innerHTML = u && /^http:/i.test(u) ? '<p class="bkerr">A photo needs an address starting https://.</p>' : ''; return }
+    const src = r.photoBase && u.startsWith(r.photoBase) ? OA + u.slice(r.photoBase.length) : u;
+    t.innerHTML = '<img alt="The photo for this blank" src="' + esc(src) + '">'; t.querySelector('img').onerror = () => { t.innerHTML = '<p class="bkerr">That address doesn\'t show a photo. Check it, or upload the photo instead.</p>' } };
+  $$('[data-th]').forEach(t => { const j = t.dataset.th, f = $('#bk' + j); let tm; f.addEventListener('input', () => { clearTimeout(tm); tm = setTimeout(() => thumb(j), 400) }) });
+  $$('[data-up]').forEach(x => { const j = x.dataset.up, f = $('[data-upf="' + j + '"]'); x.onclick = () => f.click();
+    f.onchange = async () => { const file = f.files[0]; f.value = ''; if (!file) return; x.disabled = true; x.textContent = 'Uploading…'; $('[data-th="' + j + '"]').innerHTML = '<p class="soft tiny">Uploading the photo…</p>';
+      try { const u = await uploadPhoto(file); $('#bk' + j).value = u.url; thumb(j); toast('Photo uploaded. Save the blanks to use it.') } catch (e) { $('[data-th="' + j + '"]').innerHTML = ''; fail(e) }
+      x.disabled = false; x.textContent = 'Upload a photo' } });
   const again = () => drawCompare(aid, si);
   $$('[data-pick]').forEach(x => x.onchange = () => { CMP[x.dataset.pick === 'old' ? 'o' : 'n'] = +x.value; again() });
   $$('[data-cv]').forEach(b => b.onclick = () => { if (CMP.view === b.dataset.cv) return; CMP.view = b.dataset.cv; again() });   /* drawn again: each frame then sizes itself to its email at the new width */
@@ -656,6 +672,27 @@ async function drawCompare(aid, si) {
   if ($('#cmpdgo')) $('#cmpdgo').onclick = () => { const t = $('#cmpdn').value.trim(); if (!t) { $('#cmpdn').focus(); toast('Say what should change first.'); return } go('Shadow', t, 'Declined: back to Shadow with your note.') };
   if ($('#cmpsend')) $('#cmpsend').onclick = () => go('Awaiting approval', '', 'Sent for approval. (No email goes to the approver in this build.)');
   if ($('#cmpnb')) $('#cmpnb').onclick = async () => { const t = $('#cmpnote').value.trim(); if (!t) { $('#cmpnote').focus(); return } try { await post('comment', {a: a.id, s: si, text: t}); await load(true); toast('Note added.'); again() } catch (e) { fail(e) } };
+}
+/** 14 Dec 2026: one photo up to the workspace (api.php upload), the photo itself as the body; returns {url, thumb}. An iPhone usually hands
+ *  over a JPG; a HEIC file (or one over 10 MB) is redrawn here as a JPG first when the browser can read it (Safari can), else the reason. */
+async function uploadPhoto(file) {
+  const MAX = 10 * 1024 * 1024, heic = /\.hei[cf]$/i.test(file.name || '') || /hei[cf]/i.test(file.type || '');
+  let body = file;
+  if (heic || file.size > MAX) { body = await shrinkPhoto(file).catch(() => null);
+    if (!body || body.size > MAX) throw new Error(heic ? 'That is an iPhone HEIC photo, which this can\'t read. Use a JPG or PNG.' : 'That photo is too big (10 MB at most).') }
+  else if (file.type && !/^image\/(jpeg|png|webp)$/i.test(file.type)) throw new Error('That isn\'t a photo this can use. Use a JPG, PNG or WebP.');
+  const H = window.OA_VA ? {'X-View-As': window.OA_VA} : {};
+  const r = await fetch(OA + 'api.php?' + new URLSearchParams({action: 'upload', w: WS}), {method: 'POST', headers: Object.assign({'Content-Type': 'application/octet-stream', 'X-OB': '1'}, H), body});
+  const j = await r.json().catch(() => ({ok: false, error: r.status === 413 ? 'That photo is too big (10 MB at most).' : 'The server did not answer.'}));
+  if (r.status === 401 && j.signin) { signin(); throw new Error('signin') }
+  if (!j.ok) throw new Error(j.error || 'That did not work.');
+  return j;
+}
+async function shrinkPhoto(file) {
+  const bm = await createImageBitmap(file, {imageOrientation: 'from-image'}), k = Math.min(1, 2400 / Math.max(bm.width, bm.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k);
+  const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(bm, 0, 0, c.width, c.height);
+  return await new Promise(res => c.toBlob(res, 'image/jpeg', 0.9));
 }
 /** the side by side's new version: each [bracket] in its words marked, so the blanks are easy to find in place (images: their own fields) */
 function markBlanks(d) {

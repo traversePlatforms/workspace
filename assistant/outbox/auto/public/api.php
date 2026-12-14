@@ -34,7 +34,8 @@ if ($action === 'handoff') {
     oaLog(OA_HANDOFF_WS, ['by' => $name, 'what' => ($hrole === 'viewer' ? 'opened view only' : 'opened as ' . $hrole) . ' from the Peak home screen']);
     header('Cache-Control: no-store'); header('Location: ' . OB_PATH . '/?w=' . OA_HANDOFF_WS . '#/automations', true, 303); exit;   /* 12 Dec 2026: the one Emails page, its Automations tab */
 }
-$B = $isPost ? (json_decode((string) file_get_contents('php://input'), true) ?: []) : [];
+/* 14 Dec 2026: a photo upload's body is the photo itself (raw bytes, not JSON); its workspace comes in the address */
+$B = $isPost ? ($action === 'upload' ? ['w' => (string) ($_GET['w'] ?? '')] : (json_decode((string) file_get_contents('php://input'), true) ?: [])) : [];
 if ($isPost && ($_SERVER['HTTP_X_OB'] ?? '') !== '1') fail('Bad request.');
 
 /* ---- sign-in for workspace users (Matthew uses Outbox's own). Ten wrong tries in 15 minutes from one place pause it. */
@@ -185,7 +186,7 @@ if ($action === 'compare') {
     $bl = oaBlockers($W, $a); $lab = (string) $st['label'];
     /* the blanks (14 Dec 2026): the current version's, each once, to fill in right here (api.php fill); and the other emails' counts */
     $blanks = array_map(fn($x) => ['key' => $x['key'], 'kind' => $x['kind'], 'line' => $x['line']], oaBlanks(oaStepCur($st)));
-    out(['ok' => true, 'blanks' => $blanks, 'blankSteps' => (object) oaBlankCounts($a), 'waitBlockers' => oaBlockers($W, $a, false), 'a' => ['id' => $a['id'], 'name' => $a['name'], 'state' => $a['state'], 'src' => (string) ($a['origin']['src'] ?? '')], 's' => $si, 'label' => $lab, 'name' => $a['name'] . ': ' . $lab,
+    out(['ok' => true, 'blanks' => $blanks, 'photoBase' => oaBase() . '/', 'blankSteps' => (object) oaBlankCounts($a), 'waitBlockers' => oaBlockers($W, $a, false), 'a' => ['id' => $a['id'], 'name' => $a['name'], 'state' => $a['state'], 'src' => (string) ($a['origin']['src'] ?? '')], 's' => $si, 'label' => $lab, 'name' => $a['name'] . ': ' . $lab,
         'versions' => array_map(fn($x) => ['v' => (int) $x['v'], 'tag' => $tag((int) $x['v']), 'at' => (int) ($x['at'] ?? 0), 'by' => (string) ($x['by'] ?? '')], $V), 'approvedV' => $apv, 'currentV' => $curV,
         'old' => $one($o), 'new' => $one($n), 'person' => (string) ($p['label'] ?? $p['first_name'] ?? ''), 'blockers' => $bl, 'mine' => array_values(array_filter($bl, fn($b) => str_starts_with($b, $lab . ':'))),
         'can' => ['approve' => oaCan($U, $W, 'approve'), 'edit' => oaCan($U, $W, 'edit'), 'comment' => oaCan($U, $W, 'comment')], 'sending' => false]);
@@ -248,6 +249,22 @@ if ($action === 'fill') {
     else $hist($A[$i], $msg . ($A[$i]['state'] === 'Awaiting approval' ? ': still waiting for approval' : ''));
     $save(); oaLog($wid, ['by' => $by, 'what' => 'blanks filled', 'a' => $A[$i]['id'], 'v' => $v['v']]);
     out(['ok' => true, 'v' => $v['v'], 'state' => $A[$i]['state'], 'filled' => $r['filled'], 'left' => $r['left'], 'blanksLeft' => $left]);
+}
+/* ---- a photo for a photo blank (14 Dec 2026, Matthew: "Do what you think is best"): Cammie's own photo from her phone or computer, instead of
+   a web address she would have to find. Anyone who can edit (a viewer was refused above). The body is the photo (10 MB at most), checked by
+   its content, made a JPEG of at most 1200 px with no metadata (lib.php oaPhotoStore) and kept under a random name; the answer is its public
+   address, which the page puts in the blank's box. Nothing else changes until Save the blanks. 30 tries an hour a person. */
+if ($action === 'upload') {
+    $need('edit');
+    $len = (int) ($_SERVER['CONTENT_LENGTH'] ?? 0);
+    if ($len > OA_PHOTO_MAX_BYTES) fail('That photo is too big (10 MB at most).', 413);
+    if (oaPhotoRate($wid . '|' . $U['id'], 1) < 1) fail('That is a lot of photos for one hour. Wait a while and try again.', 429);
+    $raw = (string) file_get_contents('php://input', false, null, 0, OA_PHOTO_MAX_BYTES + 1);
+    @ini_set('memory_limit', '768M');
+    $r = oaPhotoStore($wid, $raw); unset($raw);
+    if (isset($r['error'])) fail((string) $r['error'], (int) $r['code']);
+    oaLog($wid, ['by' => $by, 'what' => 'photo uploaded', 'file' => $r['file'], 'px' => $r['w'] . 'x' . $r['h'], 'bytes' => $r['bytes'], 'in' => $len]);
+    out(['ok' => true, 'url' => $r['url'], 'thumb' => 'a.php?w=' . rawurlencode($wid) . '&p=' . rawurlencode($r['file']), 'w' => $r['w'], 'h' => $r['h']]);
 }
 if ($action === 'restore') {
     $need('edit'); $i = $autoIdx(); $si = (int) ($B['s'] ?? -1); if (!isset($A[$i]['steps'][$si])) fail('No such email.');

@@ -549,6 +549,15 @@ table.t tr.grp td{padding:14px 8px 4px;font-size:12px;font-weight:600;border-bot
 .blanks input[type=text],.blanks input[type=url]{width:100%;box-sizing:border-box;font-size:16px;padding:9px 10px;border:1px solid #CBD2D9;border-radius:6px;background:#fff}
 .blanks .bkleave{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-top:5px}
 .blanks .btnrow{margin-top:12px}
+/* a photo blank: Upload a photo beside the address box, and the photo it will use (14 Dec 2026) */
+.blanks .bkup{display:flex;gap:8px;align-items:center}
+.blanks .bkup input{flex:1;min-width:0}
+.blanks .bkup .btn{white-space:nowrap;flex:none}
+.blanks .bkth img{display:block;max-width:240px;max-height:160px;margin-top:8px;border-radius:6px;border:1px solid #E4E7EB;background:#fff;object-fit:cover}
+.blanks .bkerr{margin:6px 0 0;font-size:12.5px;color:#B42318}
+@media(max-width:520px){.blanks .bkup{flex-direction:column}.blanks .bkup .btn{width:100%;min-height:42px}.blanks .bkth img{max-width:100%}}
+.srcup{display:flex;gap:6px;align-items:center}
+.srcup input{flex:1;min-width:0}
 .bko a{overflow-wrap:anywhere}
 .emv .bkn{display:block;font-size:11.5px;font-weight:700;color:#8A6100}
 .cm.here p{border-left:3px solid var(--ac);padding-left:8px}

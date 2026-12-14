@@ -23,6 +23,7 @@ declare(strict_types=1);
  *       ws/<id>/ledger.json                              shadow: who would have got which step, by day (for once-only and caps)
  *       ws/<id>/shadow/<Y-m-d>.json                      each day's readout
  *       ws/<id>/assets/                                  the workspace's own logo files (served by a.php)
+ *       ws/<id>/photos/<32 hex>.jpg                      photos uploaded for photo blanks (14 Dec 2026; a.php ?p=, oaPhotoStore)
  *       ws/<id>/log.jsonl                                every change, with who and when
  *       ws/<id>/track/sends.jsonl, events.jsonl          opens and clicks of emails really sent (tracking.php; never an address or IP) */
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
@@ -941,6 +942,68 @@ function oaBlanksFill(array $v, array $fills, array $leave): array {
     $still = array_intersect(array_column(oaBlanks($n), 'key'), array_merge(array_keys($F), array_keys($L)));
     if ($still) return ['error' => 'Could not fill ' . mb_substr((string) reset($still), 0, 80) . ' everywhere it appears. Change it in the editor instead.'];
     return ['v' => $n, 'filled' => count($F), 'left' => count($L)];
+}
+
+/* ---- photos for the blanks (14 Dec 2026, Matthew: "Do what you think is best"): a photo blank took only a pasted https address and the app
+   had no upload, so Cammie (editor on Peak) uploads her own photo from her phone or computer. Kept in ws/<id>/photos/ (beside public_html,
+   never in git), served by a.php?w=<ws>&p=<32 hex>.jpg to anyone (an email client loads images with no sign-in), so the name is the only key:
+   128 random bits, no listing anywhere. Every upload is redrawn by GD: JPEG, the long side at most OA_PHOTO_EDGE, turned upright from its
+   EXIF orientation, and with no EXIF or other metadata left (a phone photo can carry where it was taken). Only her own photos: never AI. */
+const OA_PHOTO_MAX_BYTES = 10 * 1024 * 1024;   /* what comes in */
+const OA_PHOTO_MAX_PX = 60000000;              /* 60 megapixels: anything bigger is refused before it is decoded */
+const OA_PHOTO_EDGE = 1200;                    /* the long side of what goes out (an email is 600 px wide: sharp at 2x) */
+const OA_PHOTO_Q = 82;
+const OA_PHOTO_PER_HOUR = 30;                  /* per person */
+const OA_PHOTO_PER_WS = 2000;                  /* files in one workspace */
+function oaPhotoDir(string $ws): string { return oaData() . '/ws/' . $ws . '/photos'; }
+function oaPhotoUrl(string $ws, string $file): string { return oaBase() . '/a.php?w=' . rawurlencode($ws) . '&p=' . rawurlencode($file); }
+/** how many uploads this person had left this hour (before this one); $take = 1 counts one now, if any were left. Every try counts, a refused
+ *  one too. One file per data folder (photo-tries.json; the key is a hash of workspace and person). */
+function oaPhotoRate(string $who, int $take = 0): int {
+    $f = oaData() . '/photo-tries.json'; $h = @fopen($f, 'c+'); if (!$h) return 0;
+    flock($h, LOCK_EX); $T = json_decode((string) stream_get_contents($h), true); $T = is_array($T) ? $T : []; $now = obNow();
+    foreach ($T as $k => $v) { $T[$k] = array_values(array_filter((array) $v, fn($t) => (int) $t > $now - 3600)); if (!$T[$k]) unset($T[$k]); }
+    $k = hash('sha256', $who); $left = OA_PHOTO_PER_HOUR - count($T[$k] ?? []);
+    if ($take && $left > 0) $T[$k][] = $now;
+    ftruncate($h, 0); rewind($h); fwrite($h, (string) json_encode($T)); fflush($h); flock($h, LOCK_UN); fclose($h); @chmod($f, 0600);
+    return max(0, $left);
+}
+/**
+ * One uploaded photo (the raw bytes) for workspace $ws: checked by its content (JPEG, PNG or WebP; HEIC is refused with a plain answer, as
+ * this host's PHP has no HEIC decoder), turned upright, resized, re-encoded without metadata and stored. Returns
+ * ['file', 'url', 'w', 'h', 'bytes'] or ['error' => ..., 'code' => http status].
+ */
+function oaPhotoStore(string $ws, string $bytes): array {
+    $n = strlen($bytes);
+    if ($n === 0) return ['error' => 'No photo came through. Try again.', 'code' => 400];
+    if ($n > OA_PHOTO_MAX_BYTES) return ['error' => 'That photo is too big (10 MB at most).', 'code' => 413];
+    $mime = (string) (new finfo(FILEINFO_MIME_TYPE))->buffer($bytes);
+    if (in_array($mime, ['image/heic', 'image/heif', 'image/avif'], true) || preg_match('/^.{4}ftyp(heic|heix|hevc|mif1|msf1|avif)/s', $bytes))
+        return ['error' => 'That is an iPhone HEIC photo, which this can\'t read. Use a JPG or PNG (on an iPhone: Settings > Camera > Formats > Most Compatible, or share it as a JPG).', 'code' => 415];
+    if (!in_array($mime, ['image/jpeg', 'image/png', 'image/webp'], true)) return ['error' => 'That isn\'t a photo this can use. Use a JPG, PNG or WebP.', 'code' => 415];
+    $sz = @getimagesizefromstring($bytes);
+    if (!$sz || $sz[0] < 1 || $sz[1] < 1) return ['error' => 'That photo could not be read. Try another.', 'code' => 415];
+    if ($sz[0] * $sz[1] > OA_PHOTO_MAX_PX) return ['error' => 'That photo has too many pixels. Use a smaller copy.', 'code' => 413];
+    if (count(glob(oaPhotoDir($ws) . '/*.jpg') ?: []) >= OA_PHOTO_PER_WS) return ['error' => 'This workspace has too many photos. Ask Matthew.', 'code' => 507];
+    $im = @imagecreatefromstring($bytes);
+    if (!$im) return ['error' => 'That photo could not be read. Try another.', 'code' => 415];
+    if ($mime === 'image/jpeg' && function_exists('exif_read_data')) {   /* turn it upright: the orientation a phone camera records */
+        $s = fopen('php://memory', 'r+'); fwrite($s, $bytes); rewind($s); $ex = @exif_read_data($s); fclose($s);
+        $o = (int) ($ex['Orientation'] ?? 1);
+        if (in_array($o, [2, 4, 5, 7], true)) imageflip($im, $o === 4 ? IMG_FLIP_VERTICAL : IMG_FLIP_HORIZONTAL);
+        $deg = [3 => 180, 5 => 90, 6 => 270, 7 => 270, 8 => 90][$o] ?? 0;   /* imagerotate turns anticlockwise */
+        if ($deg) { $r = imagerotate($im, $deg, 0); if ($r) { imagedestroy($im); $im = $r; } }
+    }
+    $w = imagesx($im); $h = imagesy($im); $k = min(1, OA_PHOTO_EDGE / max($w, $h)); $nw = max(1, (int) round($w * $k)); $nh = max(1, (int) round($h * $k));
+    $out = imagecreatetruecolor($nw, $nh); imagefill($out, 0, 0, imagecolorallocate($out, 255, 255, 255));   /* a see-through PNG lands on white */
+    imagecopyresampled($out, $im, 0, 0, 0, 0, $nw, $nh, $w, $h); imagedestroy($im); imageinterlace($out, true);
+    ob_start(); imagejpeg($out, null, OA_PHOTO_Q); $jpg = (string) ob_get_clean(); imagedestroy($out);
+    if ($jpg === '') return ['error' => 'Could not keep the photo. Try again.', 'code' => 500];
+    $d = oaPhotoDir($ws); if (!is_dir($d) && !@mkdir($d, 0700, true)) return ['error' => 'Could not keep the photo. Try again.', 'code' => 500];
+    $file = bin2hex(random_bytes(16)) . '.jpg'; $t = $d . '/.' . $file . '.tmp';
+    if (@file_put_contents($t, $jpg, LOCK_EX) !== strlen($jpg)) { @unlink($t); return ['error' => 'Could not keep the photo. Try again.', 'code' => 500]; }
+    @chmod($t, 0600); if (!@rename($t, $d . '/' . $file)) { @unlink($t); return ['error' => 'Could not keep the photo. Try again.', 'code' => 500]; }
+    return ['file' => $file, 'url' => oaPhotoUrl($ws, $file), 'w' => $nw, 'h' => $nh, 'bytes' => strlen($jpg)];
 }
 
 /* ---- send for approval from the command line (14 Dec 2026, Matthew: "Have them all ready for approval send the 9 but also send the 15 with

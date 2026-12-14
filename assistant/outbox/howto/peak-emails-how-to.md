@@ -88,7 +88,8 @@ An open automation shows its trigger, who it goes to, the email type and **How i
 **Filling in the blanks.** Some emails have blanks in `[brackets]`, like `[FILL: front counter or pro shop]`. They are marked yellow in the email, and **Approve** stays grey until they are filled in.
 
 1. Open the email in **Approvals**. Under **Decision** it says "Fill in the 2 blanks below to approve."
-2. Type what goes in each blank. A photo or a link needs its web address (starting https://). A blank on a line of its own can be left out: tick **Leave this line out**.
+2. Type what goes in each blank. A link needs its web address (starting https://). A blank on a line of its own can be left out: tick **Leave this line out**.
+   For a photo blank, tap **Upload a photo** and pick one of your own (on a phone: your photos or the camera). The box fills in by itself and the photo shows under it. JPG, PNG or WebP, up to 10 MB; it is made email-sized and the photo's location data is taken out. You can still paste a photo's web address instead.
 3. Tap **Save the blanks**. That makes a new version, and the email stays waiting for approval.
 4. If the automation's other emails have blanks too, the links under the blanks open them.
 5. When the last blank is filled in, **Approve** turns on.

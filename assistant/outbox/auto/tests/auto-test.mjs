@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { mapToFacts, mapRoster, visitFacts, PATCH_KEYS, paidType, unpaidDues, rosterMembers } from '../connectors/courtreserve.mjs';
 /* 2026-12-09: these cases are the old one-page Outbox with every company; one Emails app per company is tested in company-apps-test.mjs */
 process.env.OUTBOX_INSTANCE = 'all';
@@ -329,7 +330,7 @@ ok(!/method:\s*['"](POST|PUT|PATCH|DELETE)/i.test(cr) && /getJson/.test(cr), 'th
 }
 
 /* ---- the server */
-const srv = spawn('php', ['-S', '127.0.0.1:' + PORT, '-t', PUB], { stdio: 'ignore', env: { ...process.env, HOME: R, OA_FAKE_SENDER: '' } });
+const srv = spawn('php', ['-d', 'post_max_size=64M', '-S', '127.0.0.1:' + PORT, '-t', PUB], { stdio: 'ignore', env: { ...process.env, HOME: R, OA_FAKE_SENDER: '' } });
 let jar = '', ujar = '';
 const call = async (action, body, get = {}, cookie = jar, extra = {}) => {
   const r = await fetch(BASE + 'api.php?' + new URLSearchParams({ action, ...get }), body ? { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-OB': '1', Cookie: cookie, ...extra }, body: JSON.stringify(body) } : { headers: { Cookie: cookie } });
@@ -741,6 +742,64 @@ try {
       r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc); ok(r.j.blanks.length === 0 && r.j.blockers.length === 0, 'the side by side: no blanks, nothing blocks Approve');
       r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved', s: 0 }, {}, cc); ok(r.j.ok && pfa().state === 'Approved' && pfa().approved.versions[0].v === fv.v, 'after the last blank, Cammie can approve (the filled version is what is approved)');
       ok((await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[FILL: the hours]': 'x' } }, {}, cc)).status === 400, 'no blanks left: nothing to fill');
+      { /* photo upload for photo blanks (14 Dec 2026, Matthew: "Do what you think is best"): Cammie uploads her own photo; it is redrawn as a
+           JPEG of at most 1200 px, upright, with no EXIF, kept under a random name and served to anyone (email clients load images anonymously) */
+        const T = path.join(R, 'photo-fixtures'); fs.mkdirSync(T, { recursive: true });
+        const phpx = code => spawnSync('php', ['-r', code], { encoding: 'utf8' }).stdout;
+        /* 1600 x 900, red left half, blue right half; then an EXIF block saying "turn it 90 degrees clockwise" and a camera make */
+        phpx(`$i=imagecreatetruecolor(1600,900);imagefilledrectangle($i,0,0,799,899,imagecolorallocate($i,255,0,0));imagefilledrectangle($i,800,0,1599,899,imagecolorallocate($i,0,0,255));imagejpeg($i,'${T}/base.jpg',90);`);
+        const base = fs.readFileSync(path.join(T, 'base.jpg'));
+        const tiff = Buffer.from([0x4d, 0x4d, 0, 0x2a, 0, 0, 0, 8, 0, 2, 0x01, 0x0f, 0, 2, 0, 0, 0, 4, 0x54, 0x73, 0x74, 0, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]);
+        const app1 = Buffer.concat([Buffer.from([0xff, 0xe1, 0, 2 + 6 + tiff.length]), Buffer.from('Exif\0\0', 'binary'), tiff]);
+        const exifJpg = Buffer.concat([base.subarray(0, 2), app1, base.subarray(2)]);
+        ok(phpx(`$e=@exif_read_data('data://image/jpeg;base64,${exifJpg.toString('base64')}');echo $e['Orientation']??'none';`) === '6', 'fixture: a phone-style JPEG with EXIF orientation 6 and a camera make');
+        const up = (bytes, cookie = cc, w = 'peak', extra = {}) => fetch(BASE + 'api.php?' + new URLSearchParams({ action: 'upload', w }), { method: 'POST', headers: { 'Content-Type': 'application/octet-stream', 'X-OB': '1', Cookie: cookie, ...extra }, body: bytes }).then(async x => ({ status: x.status, j: await x.json().catch(() => ({})) }));
+        /* a waiting email with a photo blank: payment-failed (approved above) gets one, goes back for approval */
+        r = await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Your payment', pre: '', design: 'full', logo: true, blocks: [{ t: 'html', html: '<p>Hi {first_name}.</p>\n<img src="https://example.com/[IMAGE: the front desk, 1200 x 640]" alt="The front desk" width="536">' }], text: 'Hi {first_name}.' }, {}, cc);
+        ok(r.j.ok && (await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Awaiting approval' }, {}, cc)).j.ok && pfa().state === 'Awaiting approval', 'payment-failed: a photo blank, waiting for approval');
+        const logN = () => fs.readFileSync(path.join(DATA, 'ws', 'peak', 'log.jsonl'), 'utf8').split('\n').filter(l => /photo uploaded/.test(l)).length, log0 = logN();
+        r = await up(exifJpg);
+        const P = r.j.url || '', pm = P.match(/^https:\/\/traverseplatforms\.com\/outbox-092b0f\/auto\/a\.php\?w=peak&p=([a-f0-9]{32}\.jpg)$/);
+        ok(r.status === 200 && r.j.ok && !!pm && r.j.thumb === 'a.php?w=peak&p=' + (pm && pm[1]), 'Cammie (editor) uploads a photo: its public https address on the app, a random 32-hex name: ' + P);
+        ok(r.j.w === 675 && r.j.h === 1200, 'resized to 1200 px on the long side and turned upright from its EXIF (1600 x 900 sideways -> 675 x 1200): ' + r.j.w + 'x' + r.j.h);
+        const pf = pm ? path.join(DATA, 'ws', 'peak', 'photos', pm[1]) : '';
+        ok(pm && fs.existsSync(pf) && (fs.statSync(pf).mode & 0o777) === 0o600 && !fs.readdirSync(path.join(DATA, 'ws', 'peak', 'assets')).some(f => f === pm[1]), 'kept in the workspace\'s photos folder (0600, beside public_html), not among the brand files');
+        const g = await fetch(BASE + r.j.thumb), gb = Buffer.from(await g.arrayBuffer());
+        ok(g.status === 200 && g.headers.get('content-type') === 'image/jpeg' && /public/.test(g.headers.get('cache-control') || '') && g.headers.get('x-content-type-options') === 'nosniff' && gb[0] === 0xff && gb[1] === 0xd8, 'served to anyone, no sign-in (as an email client fetches it): 200, image/jpeg, nosniff, cacheable');
+        ok(!gb.includes(Buffer.from('Exif')) && !gb.includes(Buffer.from('Tst\0')), 'no EXIF left in what is served (the camera make is gone)');
+        fs.writeFileSync(path.join(T, 'out.jpg'), gb);
+        ok(phpx(`$i=imagecreatefromjpeg('${T}/out.jpg');$c=fn($x,$y)=>imagecolorsforindex($i,imagecolorat($i,$x,$y));$t=$c(337,100);$b=$c(337,1100);echo ($t['red']>200&&$t['blue']<60&&$b['blue']>200&&$b['red']<60)?'upright':'wrong';`) === 'upright', 'turned the right way: the red left half is now on top (90 degrees clockwise)');
+        ok((await fetch(BASE + 'a.php?w=demo&p=' + (pm && pm[1]))).status === 404 && (await fetch(BASE + 'a.php?w=peak&p=' + '0'.repeat(32) + '.jpg')).status === 404 && (await fetch(BASE + 'a.php?w=peak&p=..%2Fworkspace.json')).status === 404 && (await fetch(BASE + 'a.php?w=peak&p=' + (pm && pm[1].toUpperCase()))).status === 404, 'only the exact name in its own workspace: another workspace, a made-up name, a path or a changed name is a plain 404');
+        ok(logN() === log0 + 1 && /"by":"Cammie"/.test(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'log.jsonl'), 'utf8').split('\n').filter(l => /photo uploaded/.test(l)).at(-1)), 'the upload is in the workspace log, by Cammie');
+        /* who may: an editor; never a viewer, a view-only handoff, nobody signed in, or a request without X-OB */
+        for (const [who, ck, code] of [['Val Viewer', vw, 403], ['Tyler (view-only handoff)', hc, 403], ['nobody signed in', '', 401]]) ok((await up(exifJpg, ck)).status === code, who + ': cannot upload (' + code + ')');
+        ok((await fetch(BASE + 'api.php?action=upload&w=peak', { method: 'POST', headers: { Cookie: cc }, body: exifJpg })).status === 400, 'no X-OB header: refused');
+        ok((await up(exifJpg, cc, 'demo')).status === 404, 'Cammie\'s session is Peak alone: another workspace is 404');
+        ok((await up(exifJpg, ed)).j.ok, 'a workspace editor with a code (Eddie) can upload too');
+        /* what: the content decides, not the name or type */
+        r = await up(Buffer.from('<?php echo "hi"; ?>\nnot a photo at all')); ok(r.status === 415 && /JPG, PNG or WebP/.test(r.j.error), 'not an image: refused (415) ' + r.j.error);
+        r = await up(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from('JFIF but then rubbish '.repeat(20))])); ok(r.status === 415, 'a fake JPEG (the right first bytes, then nothing readable): refused');
+        r = await up(Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypheic'), Buffer.alloc(200)])); ok(r.status === 415 && /HEIC/.test(r.j.error) && /JPG or PNG/.test(r.j.error), 'an iPhone HEIC: refused with what to do instead');
+        r = await up(Buffer.alloc(0)); ok(r.status === 400, 'an empty upload: refused');
+        r = await up(Buffer.alloc(10 * 1024 * 1024 + 1, 0x41)); ok(r.status === 413 && /10 MB/.test(r.j.error), 'over 10 MB: refused (413)');
+        phpx(`$i=imagecreatetruecolor(300,200);imagesavealpha($i,true);imagefill($i,0,0,imagecolorallocatealpha($i,0,0,0,127));imagepng($i,'${T}/a.png');$w=imagecreatetruecolor(800,600);imagewebp($w,'${T}/a.webp');`);
+        r = await up(fs.readFileSync(path.join(T, 'a.png'))); ok(r.j.ok && r.j.w === 300 && r.j.h === 200 && /\.jpg$/.test(r.j.url), 'a small see-through PNG: never made bigger, kept as a JPEG (on white)');
+        r = await up(fs.readFileSync(path.join(T, 'a.webp'))); ok(r.j.ok && r.j.w === 800, 'a WebP is taken too');
+        const photos = () => fs.readdirSync(path.join(DATA, 'ws', 'peak', 'photos')).filter(f => f.endsWith('.jpg')).length, nPh = photos();
+        ok(nPh === 4, 'nothing refused left a file (4 photos kept): ' + nPh);
+        /* how often: 30 tries an hour a person */
+        const tf = path.join(DATA, 'photo-tries.json'), keep = fs.readFileSync(tf, 'utf8'), tj = JSON.parse(keep), now = Math.floor(Date.now() / 1000);
+        const ck = createHash('sha256').update('peak|peak-home:Cammie').digest('hex'); ok(Array.isArray(tj[ck]) && tj[ck].length >= 3 && !keep.includes('Cammie'), 'tries are kept per person, under a hash (no name in the file)');
+        tj[ck] = Array(30).fill(now); fs.writeFileSync(tf, JSON.stringify(tj));
+        r = await up(exifJpg); ok(r.status === 429 && photos() === nPh, 'the 31st try in an hour: refused (429), nothing kept');
+        fs.writeFileSync(tf, keep);
+        /* the uploaded photo fills the blank; it stays waiting; approve works as before */
+        r = await call('fill', { w: 'peak', a: 'payment-failed', s: 0, fills: { '[IMAGE: the front desk, 1200 x 640]': P } }, {}, cc);
+        ok(r.j.ok && r.j.blanksLeft === 0 && pfa().state === 'Awaiting approval' && pcur().blocks[0].html.includes('src="' + P.replace(/&/g, '&amp;') + '"'), 'Save the blanks with the uploaded address: the photo is in the new version, still waiting for approval');
+        r = await call('compare', null, { w: 'peak', a: 'payment-failed', s: 0 }, cc);
+        ok(r.j.blanks.length === 0 && r.j.photoBase === 'https://traverseplatforms.com/outbox-092b0f/auto/' && r.j.new.html.includes(P.replace(/&/g, '&amp;')), 'the email as sent carries the public address (the page knows its own photos\' base for thumbnails)');
+        r = await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Approved', s: 0 }, {}, cc); ok(r.j.ok && pfa().state === 'Approved', 'and Cammie can approve it (nothing sends: sending stays off)');
+      }
       /* for the page check below: payment-failed back in Shadow with something other than a blank blocking it (an unknown merge field) */
       ok((await call('state-to', { w: 'peak', a: 'payment-failed', to: 'Shadow' })).j.ok && (await call('save', { w: 'peak', a: 'payment-failed', s: 0, subject: 'Payment', pre: '', blocks: [{ t: 'text', v: 'Hi {nickname}, please update your card.' }] })).j.ok, 'payment-failed back to Shadow, blocked by an unknown merge field');
       /* for the page check below: a waiting email with blanks to fill in on the side by side */
@@ -775,6 +834,7 @@ try {
     const until = async (e, ms = 6000) => { for (let t = 0; t < ms; t += 100) { if (await ev(e)) return true; await sleep(100); } return false; };
     const shot = async name => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); const x = await cdp('Page.captureScreenshot', { format: 'png', captureBeyondViewport: false }); fs.writeFileSync(path.join(SHOTS, name + '.png'), Buffer.from(x.result.data, 'base64')); };
     await cdp('Page.enable'); await cdp('Runtime.enable'); await cdp('Network.enable');
+    await cdp('Network.setBlockedURLs', { urls: ['https://traverseplatforms.com/*'] });   /* 14 Dec 2026: an uploaded photo's public address is the live server's; never fetched from a test */
     await cdp('Network.setCookie', { name: 'outbox', value: jar.split('=')[1], domain: '127.0.0.1', path: '/outbox-092b0f/' });
     const size = (w, h, mobile) => cdp('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: !!mobile });
     await size(1440, 950);
@@ -859,17 +919,33 @@ try {
     await sleep(700); await shot('blanks-desktop');
     await size(390, 844, true); await sleep(500); ok(await ev('document.documentElement.scrollWidth<=400 && document.querySelector("#bk0").getBoundingClientRect().width>250'), 'phone: the blanks fit, full-width fields, no sideways scroll');
     await ev('document.querySelector("#blanks").scrollIntoView()'); await sleep(300); await shot('blanks-phone'); await size(1440, 950); await sleep(300);
-    await ev('(()=>{const f=[...document.querySelectorAll("#blanks .bk")];const by=t=>f.find(x=>x.querySelector(".bkk").textContent.includes(t));by("front counter").querySelector("input").value="front desk & pro shop";by("busy courts").querySelector("input").value="https://example.com/courts.jpg";by("what is new").querySelector("[data-bl]").click();document.querySelector("#bksave").click()})()');
+    /* Upload a photo (14 Dec 2026): the photo blank has the button; a pasted address that isn't a photo says so; an uploaded one fills the box and shows */
+    const pj = '(()=>{const f=[...document.querySelectorAll("#blanks .bk")];return f.find(x=>x.querySelector(".bkk").textContent.includes("busy courts"))})()';
+    ok(await ev('(()=>{const b=' + pj + ';return !!b.querySelector("[data-up]") && /Upload a photo/.test(b.querySelector("[data-up]").textContent) && b.querySelector("input[type=file]").accept==="image/*"})()'), 'the photo blank: an "Upload a photo" button (the phone\'s camera roll or camera, a file on a computer)');
+    ok(await ev('document.querySelectorAll("#blanks [data-up]").length===1'), 'only the photo blank has it (words and links don\'t)');
+    await ev('(()=>{const i=' + pj + '.querySelector("input[type=url]");i.value="https://example.com/not-a-photo.jpg";i.dispatchEvent(new Event("input"))})()');
+    ok(await until(pj + '.querySelector(".bkth img, .bkth .bkerr")!==null', 8000), 'a pasted address gets a thumbnail (or, when it shows no photo, says so)');
+    const fx = path.join(R, 'photo-fixtures', 'page.jpg'); spawnSync('php', ['-r', `$i=imagecreatetruecolor(1400,800);for($x=0;$x<1400;$x+=100)imagefilledrectangle($i,$x,0,$x+99,799,imagecolorallocate($i,30+$x/8,160,200-$x/10));imagejpeg($i,'${fx}',88);`]);
+    { const doc = await cdp('DOM.getDocument', { depth: -1, pierce: true }), q = await cdp('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: '#blanks input[type=file][data-upf]' });
+      await cdp('DOM.setFileInputFiles', { nodeId: q.result.nodeId, files: [fx] }); }
+    ok(await until('(()=>{const b=' + pj + ',i=b.querySelector(".bkth img");return /\\/auto\\/a\\.php\\?w=peak&p=[a-f0-9]{32}\\.jpg$/.test(b.querySelector("input[type=url]").value) && i && i.complete && i.naturalWidth===1200})()', 10000), 'Upload a photo: the box fills with the photo\'s public address and its thumbnail shows (resized to 1200 px)');
+    ok(/Save the blanks to use it/.test(await ev('document.querySelector("#toast").textContent')), 'and it says to save the blanks');
+    await ev(pj + '.scrollIntoView({block:"center"})'); await sleep(400); await shot('blanks-photo-desktop');
+    await size(390, 844, true); await sleep(500);
+    ok(await ev('(()=>{const b=' + pj + ',u=b.querySelector("[data-up]").getBoundingClientRect(),t=b.querySelector(".bkth img").getBoundingClientRect();return document.documentElement.scrollWidth<=400 && u.width>250 && u.height>=40 && t.width>100 && t.right<=390})()'), 'phone (390 px): the button is full width and easy to tap, the thumbnail fits, no sideways scroll: ' + await ev('(()=>{const b=' + pj + ',u=b.querySelector("[data-up]").getBoundingClientRect(),t=b.querySelector(".bkth img")?.getBoundingClientRect();return JSON.stringify([document.documentElement.scrollWidth,u.width,u.height,t&&t.width,t&&t.right])})()'));
+    await ev(pj + '.scrollIntoView({block:"center"})'); await sleep(300); await shot('blanks-photo-phone'); await size(1440, 950); await sleep(300);
+    await ev('(()=>{const f=[...document.querySelectorAll("#blanks .bk")];const by=t=>f.find(x=>x.querySelector(".bkk").textContent.includes(t));by("front counter").querySelector("input").value="front desk & pro shop";by("what is new").querySelector("[data-bl]").click();document.querySelector("#bksave").click()})()');
     ok(await until('/No blanks left: you can approve it now/.test(document.querySelector("#toast").textContent)', 8000), 'Save the blanks: "No blanks left: you can approve it now."');
     ok(await until('!document.querySelector("#blanks") && document.querySelector("#cmpok") && !document.querySelector("#cmpok").disabled', 8000), 'the page redraws: no blanks, Approve available, still waiting');
     const gr = JSON.parse(fs.readFileSync(path.join(DATA, 'ws', 'peak', 'automations.json'), 'utf8')).automations.find(a => a.id === 'google-review');
+    ok(gr.steps[0].versions.at(-1).blocks[0].html.includes('/outbox-092b0f/auto/a.php?w=peak&amp;p='), 'on disk: the uploaded photo\'s address is in the saved version');
     ok(gr.state === 'Awaiting approval' && gr.steps[0].versions.at(-1).by === 'Cammie' && gr.steps[0].versions.at(-1).blocks[0].html.includes('front desk &amp; pro shop'), 'on disk: Cammie\'s new version, still Awaiting approval (not approved: nobody pressed Approve)');
     await sleep(600); await shot('blanks-filled-desktop');
     fs.rmSync(rtf2); await cdp('Network.deleteCookies', { name: 'oauto', domain: '127.0.0.1' }); await cdp('Network.setCookie', { name: 'outbox', value: jar.split('=')[1], domain: '127.0.0.1', path: '/outbox-092b0f/' });
     await cdp('Page.navigate', { url: 'http://127.0.0.1:' + PORT + '/outbox-092b0f/?w=peak#/automations' }); await until('document.querySelectorAll(".lt tbody tr").length>5', 10000);
     await size(390, 844, true); await ev('location.hash="#/automations"'); await sleep(600); ok(await ev('document.documentElement.scrollWidth<=400'), 'phone: no sideways scroll'); await shot('phone-list');
     ok(errs.length === 0, 'no script errors: ' + errs.slice(0, 3).join(' | '));
-    ok(!reqs.some(u => !u.startsWith('http://127.0.0.1:' + PORT) && !u.startsWith('data:') && !u.startsWith('about:') && !u.startsWith('https://example.com/')),   /* example.com: the photos this test itself filled into blanks (14 Dec 2026) */ 'the page asks nothing of any other server: ' + reqs.filter(u => !u.startsWith('http://127.0.0.1')).slice(0, 3).join(' '));
+    ok(!reqs.some(u => !u.startsWith('http://127.0.0.1:' + PORT) && !u.startsWith('data:') && !u.startsWith('about:') && !u.startsWith('https://example.com/') && !u.startsWith('https://traverseplatforms.com/outbox-092b0f/auto/a.php?w=peak&p=')),   /* the uploaded photo in the email preview: blocked above, never fetched */   /* example.com: the photos this test itself filled into blanks (14 Dec 2026) */ 'the page asks nothing of any other server: ' + reqs.filter(u => !u.startsWith('http://127.0.0.1')).slice(0, 3).join(' '));
     /* full design in the editor (7 Dec 2026): the birthday draft (its placeholder images point at peakpickleball.us, so this comes after the check above) */
     await size(1440, 2600); await ev('location.hash="#/automations"'); await sleep(300); await ev('location.hash="#/edit/birthday/0"');
     ok(await until('!!document.querySelector("#pv iframe") && document.querySelector("#pv iframe").srcdoc.includes("Happy birthday from all of us at Peak") && document.querySelector("#pv iframe").srcdoc.includes("1730 Briargate")', 10000), 'the Peak birthday opens in the editor as a full design, with Outbox\'s footer');
@@ -888,6 +964,11 @@ try {
     for (const t of ['hero', 'band', 'offer', 'cols', 'plans', 'bigbutton', 'html']) await ev('document.querySelector("[data-add=' + t + ']").click()');
     ok(await until('document.querySelectorAll("#blocks .blk.full").length===7 && document.querySelector("#pv iframe").srcdoc.includes("class=\\"col\\"")', 8000), 'every new block adds and previews');
     await sleep(600); await shot('editor-all-blocks');
+    /* 14 Dec 2026: the editor's image addresses (hero, the two columns) have Upload too; an upload fills the address and the preview uses it */
+    ok(await ev('document.querySelectorAll("#blocks .srcup [data-upe]").length===3'), 'the editor: an Upload button beside each image address (the hero and both columns)');
+    { const doc = await cdp('DOM.getDocument', { depth: -1, pierce: true }), q = await cdp('DOM.querySelector', { nodeId: doc.result.root.nodeId, selector: '#blocks .srcup [data-upef]' });
+      await cdp('DOM.setFileInputFiles', { nodeId: q.result.nodeId, files: [path.join(R, 'photo-fixtures', 'page.jpg')] }); }
+    ok(await until('/\\/auto\\/a\\.php\\?w=[a-z0-9-]+&p=[a-f0-9]{32}\\.jpg$/.test(document.querySelector("#blocks .srcup input[data-k=src]").value) && /a\\.php\\?w=[a-z0-9-]+&amp;p=[a-f0-9]{32}\\.jpg/.test(document.querySelector("#pv iframe").srcdoc)', 10000), 'Upload in the editor: the hero\'s address is the uploaded photo, and the preview shows it');
     ok(errs.length === 0, 'no script errors in the full-design editor: ' + errs.slice(0, 3).join(' | '));
     await size(1440, 950);
     ws.close();
