@@ -792,6 +792,8 @@ body:has(.sheet.dsimp) .jvfab{display:none}
 .bc2 .bl2{display:flex;align-items:center;gap:6px;margin-top:3px;min-width:0}.bc2 .bl2 .due{flex:none;font-size:11.5px}.bc2 .bl2 small{margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .bc2.late{border-left-color:var(--lateC)}.bmore{display:block;margin:4px auto 0;font-size:13px}.bnote{color:var(--soft);font-size:13.5px}
 @media (pointer:coarse),(max-width:640px){.btool input,.btool select{min-height:44px}.board2 .bhead{min-height:48px}}
+/* 14 Dec (Matthew: "Make sure that everything weve done built and run works well on phone and tablet"): on a touch screen the card Close, fold headers and the signature Clear take a full tap, and every box is 16px so an iPhone does not zoom in */
+@media (pointer:coarse),(max-width:640px){.lnk.close{min-height:40px;min-width:40px;display:inline-flex;align-items:center;justify-content:center}.fold>.fhead{min-height:40px}.dpad .btn.small,.sfhow button{min-height:44px}input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea{font-size:16px!important}.signin input{font-size:28px!important}.ipb .ipdepl input{font-size:17px!important}}
 /* Tours: Sixfold's scheduler as a calendar (2 Dec) */
 .sched2{gap:12px}.schedtop{display:grid;gap:8px}@media (min-width:1000px){.schedtop{grid-template-columns:minmax(0,1fr) auto;align-items:center}}
 .tquick{margin-left:auto}.tlegend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--soft)}.tlegend span{display:inline-flex;align-items:center;gap:6px}
