@@ -189,6 +189,7 @@ main{padding-bottom:96px}
 <div id="toast" class="toast" hidden></div>
 <script src="jv-chat.js"></script>
 <script src="onboard.js"></script>   <!-- the brand guide interview (2026-12-11), behind its switch; onboard.js explains -->   <!-- J.A.R.V.I.S. (2026-11-21): one file shared with the Peak desk (shared/jv-chat/jv-chat.js) -->
+<script src="ads.js"></script>   <!-- ads, Peak only (2026-12-14): ads.js explains -->
 <script>
 (function () {
   'use strict';
@@ -336,6 +337,7 @@ main{padding-bottom:96px}
       h += '<hr><button data-c="">All clients (counts)</button>';
     }
     if (window.PCOnboard && PCOnboard.menuOk()) h += '<button data-a="brand">Brand guide</button>';
+    if (cur() && cur().ads && window.PCAds) h += '<button data-a="ads">Ads</button>';   /* 14 Dec 2026: Peak only */
     if (D.me.role === 'admin') h += '<button data-a="clients">Manage clients</button>';
     else if (scoped() && cur() && approver()) h += '<button data-a="days">Posting days</button>';   /* 2026-12-09: an approver's (not a viewer's or a drafter's) */
     if (!noHowto()) h += '<button data-a="howto">How to use (PDF)</button>';   /* 12 Dec 2026: the how-to (traverse/post-calendar/howto/), every sign-in; 13 Dec: not in Traverse's */
@@ -350,6 +352,7 @@ main{padding-bottom:96px}
     if (a === 'howto') { window.open('api/cal.php?action=howto', '_blank', 'noopener'); return; }
     if (a === 'clients') openClients();
     if (a === 'brand') PCOnboard.openGuide();
+    if (a === 'ads') PCAds.openList(adCtx());
     if (a === 'days') daysForm(cur());
     if (a === 'look') { var t = store('sixfold.theme'), n = t === 'light' ? 'dark' : t === 'dark' ? null : 'light'; try { if (n) localStorage.setItem('sixfold.theme', n); else localStorage.removeItem('sixfold.theme'); } catch (er) {} if (n) document.documentElement.setAttribute('data-theme', n); else document.documentElement.removeAttribute('data-theme'); }
     if (a === 'out') api('signout', {}).then(showSignin).catch(showSignin);
@@ -385,6 +388,7 @@ main{padding-bottom:96px}
       + (c.li ? ' &middot; LinkedIn: ' + (c.li.state === 'ok' ? esc(c.li.org_name) : c.li.state === 'reconnect' ? 'needs reconnecting' : c.li.state === 'pick' ? 'pick the Page' : 'not connected') : '');
     var h = (home() ? '' : '<button class="backlink" id="toall">&#8249; All clients</button>') + '<section class="band"><h1><i class="dot" style="background:' + esc(c.color) + '"></i>' + esc(c.name) + (c.archived ? ' <span class="pill">archived</span>' : '') + '</h1><div class="where">' + where + '</div>'
       + (c.rules ? '<details class="rules"><summary>Rules for ' + esc(c.name) + '</summary><p>' + linkify(c.rules) + '</p></details>' : '')
+      + (c.ads && window.PCAds ? '<div class="acts"><button class="btn small ghost" id="adsbtn">Ads</button>' + (writer() && !c.archived && !VA ? '<button class="btn small ghost" id="newad">+ New ad</button>' : '') + '</div>' : '')   /* 14 Dec 2026: ads, Peak only (ads.js) */
       + (c.archived || viewer() ? '' : '<div class="acts"><button class="btn small" id="newp">+ New post</button><button class="btn small ghost" id="news">+ New photo set</button><button class="btn small ghost" id="newnl">+ New newsletter</button>' + (scoped() && approver() ? '<button class="btn small ghost" id="days">Posting days</button>' : '') + (writer() ? '<button class="btn small ghost" id="skipday">Skip a day</button>' : '') + '</div>') + '</section>';
     var att = [], up = [], uns = [], pub = [];
     D.posts.forEach(function (p) {
@@ -448,10 +452,13 @@ main{padding-bottom:96px}
     m.querySelectorAll('[data-slot]').forEach(function (b) { b.onclick = function () { var at = +b.getAttribute('data-slot'); newPost(b.getAttribute('data-type'), { date: dstr(at), time: tstr(at) }); }; });
     if ($('toall')) $('toall').onclick = function () { showClient(''); };
     if ($('days')) $('days').onclick = function () { daysForm(c); };
+    if ($('adsbtn')) $('adsbtn').onclick = function () { PCAds.openList(adCtx()); };
+    if ($('newad')) $('newad').onclick = function () { PCAds.newAd(adCtx()); };
     if ($('newp')) $('newp').onclick = function () { newPost('single'); };
     if ($('news')) $('news').onclick = function () { newPost('photoset'); };
     if ($('newnl')) $('newnl').onclick = function () { api('create', { client: D.client, type: 'newsletter', unscheduled: true }).then(function (j) { return load(D.client).then(function () { openPost(j.id || j.dup); }); }).catch(function (e) { toast(e.message); }); };
   }
+  function adCtx() { return { api: api, esc: esc, toast: toast, when: when, client: cur() }; }   /* what ads.js needs from the page (14 Dec 2026) */
   function linkify(t) { return esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener">$1</a>'); }
   function newPost(type, at) {
     var b = { client: D.client, type: type, targets: ['fb', 'ig'] };
@@ -536,10 +543,11 @@ main{padding-bottom:96px}
     if (past.length) h += '<div class="box"><h3>Earlier requests</h3><ul class="log">' + past.map(function (r) { return '<li>' + esc(r.text) + rqThumbs(r) + ' <small>(' + esc(r.by) + ', ' + esc(when(r.at)) + '; ' + (r.answered.how === 'closed' ? 'closed' : 'answered') + ' by ' + esc(r.answered.by) + ')</small></li>'; }).join('') + '</ul></div>';
     /* preview */
     h += '<div class="box"><h3>Preview</h3><div class="seg" role="group" aria-label="Preview"><button data-pv="fb" aria-pressed="' + (pvWhich === 'fb') + '">Facebook</button><button data-pv="ig" aria-pressed="' + (pvWhich === 'ig') + '">Instagram</button>' + (c.li ? '<button data-pv="li" aria-pressed="' + (pvWhich === 'li') + '">LinkedIn</button>' : '') + '</div><div style="margin-top:10px" id="pv"></div></div>';
+    if (c.ads && window.PCAds && writer() && !VA && P.images && P.images.length) h += '<div class="box"><h3>Ad</h3><button class="btn small" id="runad">Run as an ad</button><p class="empty">Makes a paid ad from this post\'s picture and words, paused. Nothing spends until Matthew presses Start spending.</p></div>';   /* 14 Dec 2026 */
     h += toolsBox();
     h += '<div class="box"><h3>Log</h3><ul class="log">' + (P.log || []).slice().reverse().slice(0, 20).map(function (l) { return '<li>' + esc(when(l.at)) + ', ' + esc(l.by) + ': ' + esc(l.what) + '</li>'; }).join('') + '</ul></div>';
     h += '</div><div class="savebar" id="savebar" hidden><button class="btn ghost" id="undo">Undo changes</button><button class="btn" id="save">Save' + (P.status === 'approved' ? ' (drops the approval)' : '') + '</button></div>';
-    $('sheet').innerHTML = h; wire(); drawPreview(); igCount(); $('savebar').hidden = !dirty; if (dirty && $('approve')) $('approve').disabled = true;
+    $('sheet').innerHTML = h; wire(); drawPreview(); igCount(); if ($('runad')) $('runad').onclick = function () { PCAds.fromPost(adCtx(), P); }; $('savebar').hidden = !dirty; if (dirty && $('approve')) $('approve').disabled = true;
   }
   /* ---- newsletters (2026-12-12, Matthew: "All newletters should be into the post calendars that way we can approve it similiarly to a
      post"). Written here, previewed as the recipient sees it (the company's own sender draws it), approved by Matthew's own sign-in only;

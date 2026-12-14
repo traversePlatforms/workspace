@@ -133,7 +133,7 @@ if ($VAH !== '' && !$HANDOFF && $ROLE === 'admin' && (string) ($me['name'] ?? ''
     if (!is_array($v) || isset($v['error'])) fail((string) ($v['error'] ?? 'No such person to look through.'), 404, ['why' => 'viewing']);
     $lv = (string) ($v['level'] ?? '');
     if (!isset(PC_HANDOFF_LEVELS[$lv])) fail($v['name'] . ' doesn’t have Posts on their home, so there is nothing to see here.', 403, ['why' => 'viewing']);
-    if ($isPost || !in_array($action, ['me', 'howto', 'data', 'slots', 'requests', 'nlpreview', 'reqphoto'], true))
+    if ($isPost || !in_array($action, ['me', 'howto', 'data', 'slots', 'requests', 'nlpreview', 'reqphoto', 'ads'], true))
         fail('You are looking through ' . $v['name'] . '’s eyes: look only. Exit to do this as yourself.', 409, ['why' => 'viewing']);
     $me = ['name' => (string) $v['name'], 'role' => PC_HANDOFF_LEVELS[$lv], 'clients' => [PC_HANDOFF_CLIENT], 'handoff' => 'peak-home', 'at' => time()];
     $ROLE = $me['role']; $HANDOFF = true; $VIEWAS = true;
@@ -241,6 +241,110 @@ if ($action === 'reqphoto') {
     $path = $mine ? pcReqPhotoPath($f) : null; if (!$path) fail('No such photo.', 404);
     header('Content-Type: ' . (substr($f, -4) === '.png' ? 'image/png' : 'image/jpeg')); header('Cache-Control: private, max-age=86400'); header('Content-Length: ' . filesize($path));
     readfile($path); exit;
+}
+
+/* ---- ads, Peak only (2026-12-14, Matthew: "yes build it for peak, only i can start spending"; post-calendar-tools/ads.php). Every other
+   calendar answers 404. Look: anyone signed in here. Make and send to Meta (paused): whoever writes posts. Pause: Matthew or the client's
+   own approver (Cammie). Start, un-pause, budget and end-date changes and the monthly cap: Matthew's own sign-in only (pcAdOwner). ---- */
+/** Matthew's own sign-in, really his: admin named Matthew Sharpe, not a Peak home or staff session, not "see through their eyes" */
+function pcAdOwner(): bool { global $ADMIN, $HANDOFF, $VIEWAS, $ME, $me; return $ADMIN && !$HANDOFF && !$VIEWAS && $ME === 'Matthew Sharpe' && ($me['via'] ?? '') !== 'staff' && !pcAdCli(); }
+function pcAdMayPause(): bool { global $ROLE, $ME, $VIEWAS; return pcAdOwner() || ($ROLE === 'client' && !$VIEWAS && $ME !== 'Claude Check' && inScope(PC_COMPANY)); }
+if (in_array($action, ['ads', 'adgeo', 'adinterest', 'adupload', 'adsave', 'adsend', 'adstart', 'adpause', 'adbudget', 'adcap', 'adremove'], true)) {
+    if (!pcAdsOn() || !inScope(PC_COMPANY)) fail('Not found.', 404);
+    if ($action === 'ads') {
+        if (!empty($_GET['sync']) && !$VIEWAS && pcAdToken() !== '') {   /* read Meta's numbers on open, at most every 2 minutes per ad */
+            $due = []; foreach (pcAdsRead()['ads'] as $ad) if (!empty($ad['meta']['ad']) && empty($ad['removed']) && (int) ($ad['synced'] ?? 0) < pcNow() - PC_AD_SYNC_PAGE) $due[] = $ad['id'];
+            foreach (array_slice($due, 0, 8) as $aid) pcAdsEdit(function (&$A) use ($aid) { foreach ($A['ads'] as &$ad) if ($ad['id'] === $aid) pcAdSync($ad); unset($ad); });
+        }
+        $A = pcAdsRead(); $list = []; $gone = [];
+        foreach ($A['ads'] as $ad) { if (!empty($ad['removed'])) $gone[] = pcAdView($ad); else $list[] = pcAdView($ad); }
+        usort($list, fn($a, $b) => (int) $b['made']['at'] <=> (int) $a['made']['at']);
+        $set = pcAdSettings(); $ym = substr(pcAdToday(), 0, 7); $run = 0; foreach ($A['ads'] as $ad) if (($ad['state'] ?? '') === 'active' && empty($ad['removed'])) $run += pcAdMonthMost($ad, $ym);
+        out(['ok' => true, 'ads' => $list, 'removed' => array_slice($gone, -20), 'cap' => $set['cap'], 'capSet' => $set['capSet'], 'capBy' => $set['capBy'], 'capAt' => $set['capAt'], 'monthMost' => $run, 'month' => pcWall(pcNow(), 'F Y'),
+            'can' => ['make' => !$VIEWER && $ME !== 'Claude Check' && !$VIEWAS, 'pause' => pcAdMayPause(), 'start' => pcAdOwner()], 'token' => pcAdToken() !== '', 'today' => pcAdToday(),
+            'places' => PC_AD_PLACES, 'ctas' => PC_AD_CTAS, 'goals' => array_map(fn($g) => $g[1], PC_AD_GOALS), 'interests' => PC_AD_INTERESTS, 'dailyMax' => PC_AD_DAILY_MAX / 100, 'daysMax' => PC_AD_DAYS_MAX]);
+    }
+    needWriter(); if ($VIEWAS) fail('Look only.', 409, ['why' => 'viewing']);
+    if ($action === 'adgeo' || $action === 'adinterest') {   /* read-only searches in Meta's own lists: a city (with its key), an interest */
+        $q = pcClean($_GET['q'] ?? '', 60); if (mb_strlen($q) < 2) out(['ok' => true, 'items' => []]);
+        $r = $action === 'adgeo' ? pcAdG('GET', 'search', ['type' => 'adgeolocation', 'location_types' => '["city"]', 'country_code' => 'US', 'q' => $q, 'limit' => 8])
+                                 : pcAdG('GET', 'search', ['type' => 'adinterest', 'q' => $q, 'limit' => 8]);
+        if (pcErr($r) !== '') fail('Meta did not answer the search: ' . pcAdErr($r), 502);
+        $items = []; foreach ((array) ($r['data'] ?? []) as $x) $items[] = $action === 'adgeo' ? ['key' => (string) ($x['key'] ?? ''), 'name' => (string) ($x['name'] ?? ''), 'region' => (string) ($x['region'] ?? '')] : ['id' => (string) ($x['id'] ?? ''), 'name' => (string) ($x['name'] ?? ''), 'size' => (int) ($x['audience_size_upper_bound'] ?? 0)];
+        out(['ok' => true, 'items' => $items]);
+    }
+    if (!$isPost) fail('POST required', 405);
+    if ($action === 'adupload') {   /* a real photo or video for a new ad (no post): kept in media/ like a post's */
+        $f = $_FILES['file'] ?? null; if (!$f || ($f['error'] ?? 1) !== UPLOAD_ERR_OK) fail('The picture or video did not arrive. Try again.');
+        pcStripMeta((string) $f['tmp_name']);
+        $m = pcStoreMedia((string) $f['tmp_name'], (string) ($f['name'] ?? ''), ['w' => $body['w'] ?? 0, 'h' => $body['h'] ?? 0, 'sec' => $body['sec'] ?? 0]); if (isset($m['error'])) fail($m['error']);
+        out(['ok' => true, 'media' => ['file' => $m['file'], 'url' => $m['url'], 'kind' => pcIsVideo($m) ? 'video' : 'image', 'w' => (int) ($m['w'] ?? 0), 'h' => (int) ($m['h'] ?? 0)]]);
+    }
+    $client = pcState()['clients'][PC_COMPANY] ?? null; if (!$client) fail('No such client.', 404);
+    $aid = (string) ($body['id'] ?? '');
+    /** run $fn on one ad under the ads lock; 404 when there is none */
+    $withAd = function (callable $fn) use ($aid) {
+        return pcAdsEdit(function (&$A) use ($aid, $fn) { foreach ($A['ads'] as $i => &$ad) if ($ad['id'] === $aid && empty($ad['removed'])) { $r = $fn($ad, $A, $i); return $r; } unset($ad); fail('No such ad.', 404); });
+    };
+    if ($action === 'adsave') {   /* make or change an ad that is not in Meta yet; send: true also sends it to Meta, paused */
+        $post = (string) ($body['post'] ?? '');
+        if ($post !== '') { $S = pcState(); needPost($S, $post); }
+        $go = !empty($body['send']);
+        $ad = pcAdsEdit(function (&$A) use ($aid, $body, $post, $ME, $client, $go) {
+            if ($aid !== '') { $k = null; foreach ($A['ads'] as $i => $x) if ($x['id'] === $aid && empty($x['removed'])) $k = $i; if ($k === null) fail('No such ad.', 404); $ad = $A['ads'][$k]; if (!empty($ad['meta'])) fail('This ad is already in Meta, so its words and picture stay. Make a new ad to change them (Matthew can change the budget and end date).', 409); }
+            else { $ad = pcAdNew($ME, $post !== '' ? $post : null); $k = null; }
+            if (($e = pcAdFields($ad, (array) $body)) !== null) fail($e);
+            pcAdLog($ad, $ME, $k === null ? 'Made' . ($post !== '' ? ' from post ' . $post : '') . ': ' . pcMoney((int) $ad['daily']) . ' a day, ' . $ad['start'] . ' to ' . $ad['end'] . ' (at most ' . pcMoney(pcAdMost($ad)) . ')' : 'Changed');
+            if ($go) pcAdBuild($ad, $client, $ME);
+            if ($k === null) $A['ads'][] = $ad; else $A['ads'][$k] = $ad;
+            return $ad;
+        });
+        out(['ok' => true, 'ad' => pcAdView($ad)]);
+    }
+    if ($action === 'adsend') { $ad = $withAd(function (&$ad) use ($client, $ME) { if (!in_array($ad['state'], ['draft', 'failed', 'building'], true)) fail('This ad is already in Meta.', 409); pcAdBuild($ad, $client, $ME); return $ad; }); out(['ok' => true, 'ad' => pcAdView($ad)]); }
+    if ($action === 'adpause') {
+        if (!pcAdMayPause()) fail('Only Matthew or the club\'s own approver can pause an ad.', 403);
+        $ad = $withAd(function (&$ad) use ($ME) { if (($e = pcAdPause($ad, $ME)) !== null) fail($e, 502); return $ad; }); out(['ok' => true, 'ad' => pcAdView($ad)]);
+    }
+    if (in_array($action, ['adstart', 'adbudget', 'adcap'], true) && !pcAdOwner()) {
+        pcEvent(['t' => 'ad', 'id' => $aid, 'by' => $ME, 'what' => 'refused: ' . $action . ' (not Matthew\'s own sign-in)']);
+        fail('Only Matthew\'s own sign-in can ' . ['adstart' => 'start an ad or spend money', 'adbudget' => 'change an ad\'s budget or end date', 'adcap' => 'change the monthly cap'][$action] . '.', 403);
+    }
+    $said = pcText($body['said'] ?? '', 300);
+    if ($action === 'adstart') {
+        $ad = $withAd(function (&$ad, $A) use ($body, $ME, $said) {
+            $c = (array) ($body['confirm'] ?? []);   /* the numbers on the confirm he pressed must be the numbers now */
+            if ((int) ($c['daily'] ?? -1) !== (int) $ad['daily'] || (int) ($c['days'] ?? -1) !== pcAdDays($ad) || (int) ($c['most'] ?? -1) !== pcAdMost($ad)) fail('The amounts changed since you looked. Look again and confirm.', 409);
+            if (($e = pcAdStart($ad, $A, $ME, $said)) !== null) fail($e, 409);
+            return $ad;
+        });
+        out(['ok' => true, 'ad' => pcAdView($ad)]);
+    }
+    if ($action === 'adbudget') {
+        $ad = $withAd(function (&$ad, $A) use ($body, $ME, $said) {
+            if (empty($ad['meta']['adset'])) fail('This ad is not in Meta yet: change it in the form.', 409);
+            if (($e = pcAdBudget($ad, $A, (int) round(((float) ($body['daily'] ?? 0)) * 100), (string) ($body['end'] ?? ''), $ME, $said)) !== null) fail($e, 409);
+            return $ad;
+        });
+        out(['ok' => true, 'ad' => pcAdView($ad)]);
+    }
+    if ($action === 'adcap') {
+        $cap = (int) round(((float) ($body['cap'] ?? -1)) * 100); if ($cap < 0 || $cap > 10000000) fail('The cap must be $0 to $100,000 a month.');
+        $old = pcAdSettings()['cap']; pcJedit('ads-settings.json', function (&$s) use ($cap, $ME) { $s['cap'] = $cap; $s['capBy'] = $ME; $s['capAt'] = pcNow(); }, 0640);
+        pcEvent(['t' => 'ad', 'by' => $ME, 'what' => 'Monthly cap ' . pcMoney($old) . ' -> ' . pcMoney($cap)] + ($said !== '' ? ['said' => $said] : []));
+        out(['ok' => true, 'cap' => $cap]);
+    }
+    if ($action === 'adremove') {   /* a draft goes; an ad made in Meta is only hidden here, and never while it runs */
+        pcAdsEdit(function (&$A) use ($aid, $ME) {
+            foreach ($A['ads'] as $i => &$ad) if ($ad['id'] === $aid && empty($ad['removed'])) {
+                if ($ad['state'] === 'active') fail('Pause it first.', 409);
+                if (empty($ad['meta'])) { pcEvent(['t' => 'ad', 'id' => $aid, 'by' => $ME, 'what' => 'Draft deleted']); array_splice($A['ads'], $i, 1); return; }
+                $ad['removed'] = ['by' => $ME, 'at' => pcNow()]; pcAdLog($ad, $ME, 'Taken off the list (still paused in Meta)'); return;
+            }
+            unset($ad); fail('No such ad.', 404);
+        });
+        out(['ok' => true]);
+    }
 }
 
 if (!$isPost) fail('POST required', 405);

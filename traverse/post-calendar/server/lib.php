@@ -826,7 +826,7 @@ function pcPostView(array $S, array $p): array {
     $p['approvedNow'] = $p['status'] === 'approved' && ($p['approval']['hash'] ?? '') === pcFingerprint($p);
     return $p;
 }
-function pcClientView(array $c): array { $c['ownToken'] = ($c['conn'] ?? '') === 'own' && pcClientToken((string) $c['id']) !== ''; $c['li'] = pcLiView($c); $c['nl'] = pcNlView((string) $c['id']); $c['holds'] = (object) ($c['holds'] ?? []); return $c; }
+function pcClientView(array $c): array { $c['ownToken'] = ($c['conn'] ?? '') === 'own' && pcClientToken((string) $c['id']) !== ''; $c['li'] = pcLiView($c); $c['nl'] = pcNlView((string) $c['id']); $c['holds'] = (object) ($c['holds'] ?? []); $c['ads'] = function_exists('pcAdsOn') && pcAdsOn(); return $c; }
 function pcRequestsOpen(array $S, string $client = ''): array {
     $out = [];
     foreach ($S['posts'] as $p) {
@@ -928,3 +928,4 @@ function pcSessionMe(): ?array {
 require __DIR__ . '/linkedin.php';   /* LinkedIn company-page posting and the Facebook/Instagram hold (2026-11-18) */
 require __DIR__ . '/newsletter.php';   /* newsletters on the calendar, sent by the company's own sender (2026-12-12) */
 require __DIR__ . '/onboard.php';   /* the brand guide interview, behind its switch (2026-12-11) */
+require __DIR__ . '/ads.php';   /* ads from the calendar, Peak only, Start is Matthew's own sign-in only (2026-12-14) */

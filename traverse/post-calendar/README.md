@@ -86,6 +86,38 @@ Matthew's approval calendar for the clients' Facebook and Instagram posts, with 
   is the Peak client only; a handoff session whose role or clients are anything else is signed out. Handoff sessions get no J.A.R.V.I.S.
   chat (no post calendar account for it to act as). Who has which level is set on the Peak desk (`php desk.php setapps "Name" posts:view|full|draft`).
 
+## Ads, Peak only (14 Dec 2026)
+
+Matthew, 14 Dec: "Is it possible for the post calendar to also post ads?" ... "yes build it for peak, only i can start spending". Code:
+`server/ads.php` (loaded by lib.php), the `ad*` actions in api/cal.php, `app/ads.js` (the screens), the runner's pass. Switch:
+instances.php `'ads' => ['account' => 'act_1188880533429803']` on Peak only; every other calendar answers 404 and shows nothing new.
+
+- **Make:** "Run as an ad" on a post (its picture or video and words) or Ads > "+ New ad" (upload). Primary text, headline, button
+  (Learn more, Sign up, Book now, Contact us, Get tickets, Shop now), https link (utm tags added when it has none), daily budget ($1-$500),
+  start and end (at most 120 days), places (Colorado Springs 15, Denver 15, Pueblo 10, Castle Rock 10, or a city from Meta's list, 10-50 mi),
+  ages 18-65+, optional interests, Facebook and/or Instagram, goal landing page views (or link clicks). Leads ads are not built. The form
+  shows daily x days = the most it can spend. Who: anyone who writes posts here (not a viewer, not Claude Check).
+- **Save and send to Meta (paused):** picture (adimages) or video (advideos; the runner carries on once Meta has processed it), creative
+  (AI enhancements opted out), campaign OUTCOME_TRAFFIC **PAUSED**, ad set **PAUSED** (cities + miles only, home/recent, advantage_audience 0),
+  ad ACTIVE inside them so Meta reviews it; nothing can show or spend while the campaign and ad set are paused. Each id is kept, so a
+  refusal is retried from that step ("Try again"). Kept in `post-calendar-peak-data/ads.json`, history in events.log (t: ad).
+- **Start spending:** Matthew's own sign-in only (`pcAdOwner`: admin named Matthew Sharpe; not a Peak home or staff session, not "see
+  through their eyes", never the editor or Claude Check). A confirm shows daily, days and the most it can spend; the server refuses if
+  the numbers changed. The command line (jv.php, runner.php, any script) can never start, un-pause or raise a budget (`pcAdCli`).
+  Budget / end-date changes and the monthly cap: Matthew only. **Pause:** Matthew or the client's own approver (Cammie, posts:full).
+- **Monthly cap:** `ads-settings.json`, default **$300** (a placeholder for Matthew), changed in Ads by Matthew. Start and budget changes on
+  a running ad are refused when, in any calendar month, daily x the run's days in that month for every running ad here plus this one would
+  pass it. Ads made outside this app (Ads Manager, the Golden Ring ad) are not counted.
+- **Results:** status (Draft, Paused, In review, Active, Rejected with Meta's reason, Ended), spend, reach, impressions, clicks, CTR, cost per
+  click, link clicks, cost per link click, landing page views, with the time read. Read (GET only) when Ads opens (at most every 2 minutes
+  per ad) and by the runner hourly (ended ads for 3 more days). `PC_INSTANCE=peak php runner.php ads [--json]` lists them.
+- **Token:** `post-calendar-peak-data/private/ads-token.json` (the Traverse Claude system user's token), `bash tools/ads-token.sh compare|push`.
+- **Known gap:** on 25 Nov Meta refused this app ad creatives because the "Traverse Claude" app was in development mode. If it still is,
+  Save stops at the creative with that reason and a plain fix (switch the app Live, or make the ad in Ads Manager); nothing else is made.
+- **Tests:** `test/ads-test.mjs` (API against a stand-in Marketing API: paused on create, Start refused for every non-Matthew sign-in,
+  view-as and the command line, the cap, pause by Cammie, no un-pause by her, insights, other companies 404), `test/ads-ui-test.mjs
+  [pictures]` (390 and 820 wide; the how-to's ads pictures come from it).
+
 ## Remove, Keep on its date, Skip this day (12 Dec 2026)
 
 Matthew, 12 Dec: "give me the option also to remove posts from the post calendars in case we dont want something to post or want to skip a

@@ -13,6 +13,8 @@ return [
                    /* 2026-12-12: its newsletter is approved here and sent by the field app's own newsletter code (newsletter.php, nl-bridge.php) */
                    'newsletter' => ['api' => 'public_html/api/rounds.php', 'label' => 'the Sixfold 365 newsletter (the 365 mailbox, hello@365aeration.com)']],
     'surge'    => ['public' => 'posts-5b27dc', 'data' => 'post-calendar-surge-data',    'name' => 'Surge'],
-    'peak'     => ['public' => 'posts-9f88b1', 'data' => 'post-calendar-peak-data',     'name' => 'Peak Pickleball'],
+    'peak'     => ['public' => 'posts-9f88b1', 'data' => 'post-calendar-peak-data',     'name' => 'Peak Pickleball',
+                   /* 2026-12-14 (Matthew: "yes build it for peak, only i can start spending"): ads from the calendar (ads.php); Peak's own ad account */
+                   'ads' => ['account' => 'act_1188880533429803']],
     'traverse' => ['public' => 'posts-b7bd0e', 'data' => 'post-calendar-traverse-data', 'name' => 'Traverse'],
 ];

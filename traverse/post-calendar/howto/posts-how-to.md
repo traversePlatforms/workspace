@@ -142,12 +142,47 @@ Any change to the words, subject, date or time takes the approval off.
 - **View only** looks at the calendar and the posts. No changes, no approving.
 - Peak's calendar is a demo for now: nothing on it goes out, even when approved, until Matthew turns it on.
 
-## 10. Phone or computer
+## 10. Ads (Peak)
+
+Peak's calendar can also run a post as a paid Facebook and Instagram ad. Nothing spends until Matthew presses **Start spending**.
+
+1. Open a post and tap **Run as an ad**, or tap **Ads** then **+ New ad** to start from a fresh photo or video. Use real photos or video, never AI pictures.
+2. Check the words, write a short **Headline**, pick the **Button** and the **Link**.
+3. Set the **Daily budget** and the **Start** and **End** dates. Under them it says the most the ad can spend.
+4. Tick the **Places** (Colorado Springs, Denver, Pueblo, Castle Rock), or type **Another city** and pick it. Set the ages, interests if you want them, and Facebook, Instagram or both.
+5. Tap **Save and send to Meta (paused)**. The ad is made in Peak's ad account, paused, and Meta reviews it. **Save as a draft** keeps it here only.
+
+![Phone: 1 Run as an ad, on a post.](shots/ads-runad.png)
+
+![Phone: 1 the most it can spend, as you type.](shots/ads-money.png)
+
+![Phone: 1 the places and miles, 2 another city.](shots/ads-form.png)
+
+**Ads** lists every ad with its status: Draft, Paused, In review, Active, Rejected (with Meta's reason) or Ended. The filter shows Running, Paused, Drafts or Ended. Open one to see its numbers from Meta: spent, reach, impressions, link clicks, landing page views, CTR and cost per click, with the time they were read.
+
+![Phone: the Ads list and the monthly cap.](shots/ads-list.png)
+
+![Phone: an ad's numbers.](shots/ads-results.png)
+
+> Only Matthew can start an ad, start it again after a pause, change its budget or end date, or change the monthly cap. He sees the daily amount, the days and the most it can spend before it starts.
+
+![Phone: 1 Start spending (Matthew only).](shots/ads-start.png)
+
+![Phone: 1 the confirm, with the most it can spend.](shots/ads-confirm.png)
+
+- **Pause** stops spending at once. Matthew and the club's approver can pause.
+- The **monthly cap** (starts at $300) is checked on every start and budget change: if the running ads could spend more than the cap in a month, it is refused.
+
+![Phone: 1 Pause, on a running ad.](shots/ads-pause.png)
+
+![Phone: what the club's approver sees on a paused ad.](shots/ads-approver.png)
+
+## 11. Phone or computer
 
 The app works the same on both. On a phone the buttons wrap under the company name and each post opens full screen.
 
 ![Phone: the calendar.](shots/p-phone.png)
 
-## 11. Help
+## 12. Help
 
 The round chat button opens J.A.R.V.I.S. It answers questions and can make changes to a draft you ask for. It never approves or posts. For anything else, ask Matthew.

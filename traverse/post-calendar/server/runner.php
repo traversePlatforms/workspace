@@ -200,6 +200,16 @@ if ($cmd === 'linkedin') {   /* what the page shows, never tokens */
     }
     exit(0);
 }
+/* ads (2026-12-14): `PC_INSTANCE=peak php runner.php ads [--json]` lists them as the page does (never a token). Read only: nothing here starts,
+   pauses or changes an ad (ads.php pcAdCli). */
+if ($cmd === 'ads') {
+    if (!pcAdsOn()) { fwrite(STDERR, "no ads in this calendar\n"); exit(1); }
+    $L = array_map('pcAdView', pcAdsRead()['ads']); $set = pcAdSettings();
+    if (in_array('--json', $args, true)) { echo json_encode(['cap' => $set['cap'], 'ads' => $L], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n"; exit(0); }
+    echo 'monthly cap ', pcMoney($set['cap']), $set['capSet'] ? ' (set by ' . $set['capBy'] . ')' : ' (the default)', '; ads token on the server: ', pcAdToken() !== '' ? 'yes' : 'no', "\n";
+    foreach ($L as $a) { $r = (array) ($a['results'] ?? []); echo $a['id'], ' | ', $a['label'], ' | ', $a['name'], ' | ', pcMoney((int) $a['daily']), '/day ', $a['start'], ' to ', $a['end'], ' (most ', pcMoney((int) $a['most']), ')', $r ? ' | spent $' . number_format((float) $r['spend'], 2) . ', reach ' . $r['reach'] . ', link clicks ' . $r['linkClicks'] : '', "\n"; }
+    exit(0);
+}
 if ($cmd !== '') { fwrite(STDERR, "unknown command\n"); exit(1); }
 
 /* ---- the run ---- */
@@ -301,6 +311,7 @@ foreach ($claimed as $id) {
     if ($failed) pcFailMail($id);
 }
 pcNlProgress($say);   /* newsletters going out: read the sender's progress; published when the last email went (2026-12-12) */
+pcAdsRunnerPass($say);   /* ads (Peak, 2026-12-14): finish sending ones Meta was still processing, read the numbers hourly; never starts anything */
 pcLiChores($say);   /* LinkedIn: keep the sign-in fresh, say once when it cannot be, read the numbers of recent posts (2026-11-18) */
 flock($lk, LOCK_UN);
 exit(0);

@@ -15,14 +15,14 @@ SG_DEF=(bash /c/Users/SURGEI~1/.ssh/sg.sh trav); [ -f /c/Users/SURGEI~1/.ssh/sg.
 MIN="$REPO/shared/tools/minify-public.cjs"; [ -d "$REPO/node_modules/terser" ] || MIN="$REPO/../../../shared/tools/minify-public.cjs"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 D="$PC/dist"; rm -rf "${D:?}"; mkdir -p "$D/public/api" "$D/public/media" "$D/tools"
-node "$MIN" "$PC/app" "$D/public" index.html sw.js onboard.js >/dev/null   # onboard.js: the brand guide interview (2026-12-11)
+node "$MIN" "$PC/app" "$D/public" index.html sw.js onboard.js ads.js >/dev/null   # onboard.js: the brand guide interview (2026-12-11); ads.js: ads, Peak only (2026-12-14)
 node "$MIN" "$REPO/shared/jv-chat" "$D/public" jv-chat.js >/dev/null   # J.A.R.V.I.S. chat (2026-11-21), shared with the Peak desk
 # 11 Dec: the host caches scripts for a year (max-age=31536000), so the page asks for each by its own content stamp (?v=) and a change is seen at once
-for JS in onboard.js jv-chat.js; do V="$(md5sum "$D/public/$JS" | cut -c1-10)"; sed -i "s#src=\"$JS\"#src=\"$JS?v=$V\"#; s#src=\"$JS?v=[0-9a-f]*\"#src=\"$JS?v=$V\"#" "$D/public/index.html"; grep -q "src=\"$JS?v=$V\"" "$D/public/index.html" || { echo "deploy: could not stamp $JS in index.html"; exit 1; }; done
+for JS in onboard.js ads.js jv-chat.js; do V="$(md5sum "$D/public/$JS" | cut -c1-10)"; sed -i "s#src=\"$JS\"#src=\"$JS?v=$V\"#; s#src=\"$JS?v=[0-9a-f]*\"#src=\"$JS?v=$V\"#" "$D/public/index.html"; grep -q "src=\"$JS?v=$V\"" "$D/public/index.html" || { echo "deploy: could not stamp $JS in index.html"; exit 1; }; done
 cp "$PC/app/manifest.json" "$PC/app/icon-192.png" "$PC/app/icon-512.png" "$PC/app/icon-maskable-512.png" "$PC/app/apple-touch-icon.png" "$D/public/"
 cp "$PC/howto/posts-how-to.pdf" "$D/tools/how-to-use.pdf"   # 12 Dec 2026: the how-to, beside public_html; api/cal.php?action=howto serves it to a signed-in person
 cp "$PC/app/api/cal.php" "$PC/app/api/linkedin-oauth.php" "$D/public/api/"; cp "$PC/app/media/.htaccess" "$D/public/media/"
-cp "$PC/server/lib.php" "$PC/server/linkedin.php" "$PC/server/runner.php" "$PC/server/public-path.txt" "$PC/server/instances.php" "$PC/server/onboard.php" "$PC/server/onboard-api.php" "$PC/server/newsletter.php" "$PC/server/nl-bridge.php" "$D/tools/"   # + newsletters (2026-12-12)
+cp "$PC/server/lib.php" "$PC/server/linkedin.php" "$PC/server/runner.php" "$PC/server/public-path.txt" "$PC/server/instances.php" "$PC/server/onboard.php" "$PC/server/onboard-api.php" "$PC/server/newsletter.php" "$PC/server/nl-bridge.php" "$PC/server/ads.php" "$D/tools/"   # + newsletters (2026-12-12)
 mkdir -p "$D/jvtools"; cp "$REPO/shared/jv-chat/jv.php" "$REPO/shared/jv-chat/jv-look.php" "$D/jvtools/"   # 2026-12-11: jv-tools/ (jv.php posts build|guide); deploy-desk.sh sends the same files
 cp "$REPO/shared/jv-chat/jv-lib.php" "$D/tools/"   # the chat code cal.php and jv-tools/jv.php load (2026-11-21)
 norm() { tr -d '*' | awk '{print $1, $2}' | LC_ALL=C sort -k2; }   # "hash path", whatever md5sum's flavour
@@ -37,7 +37,7 @@ if [ "${1:-}" = "--check" ]; then
   exit 0
 fi
 # back up what is there (nothing on the first upload)
-BK="jv-tools"; for PUBP in $PUBS; do BK="$BK public_html/$PUBP/index.html public_html/$PUBP/sw.js public_html/$PUBP/onboard.js public_html/$PUBP/jv-chat.js public_html/$PUBP/manifest.json public_html/$PUBP/api/cal.php public_html/$PUBP/api/linkedin-oauth.php public_html/$PUBP/media/.htaccess"; done
+BK="jv-tools"; for PUBP in $PUBS; do BK="$BK public_html/$PUBP/index.html public_html/$PUBP/sw.js public_html/$PUBP/onboard.js public_html/$PUBP/ads.js public_html/$PUBP/jv-chat.js public_html/$PUBP/manifest.json public_html/$PUBP/api/cal.php public_html/$PUBP/api/linkedin-oauth.php public_html/$PUBP/media/.htaccess"; done
 "${SG[@]}" "cd $SITE && mkdir -p \$HOME/upload-backups && f=\$(ls -d $BK post-calendar-tools 2>/dev/null || true); if [ -n \"\$f\" ]; then tar czf \$HOME/upload-backups/before-postcal-$STAMP.tgz \$f && echo backed up to upload-backups/before-postcal-$STAMP.tgz; else echo nothing to back up; fi" < /dev/null
 ok=1
 tar -C "$D/tools" -cf - . | "${SG[@]}" "mkdir -p $SITE/post-calendar-tools && \$HOME/bin/safe-extract.sh $SITE/post-calendar-tools -" > "$D/tools.placed"
@@ -51,4 +51,4 @@ for PUBP in $PUBS; do
   "${SG[@]}" "php -l $SITE/public_html/$PUBP/api/cal.php && php -l $SITE/public_html/$PUBP/api/linkedin-oauth.php" < /dev/null
 done
 [ $ok = 1 ] && echo "uploaded: $(wc -l < "$D/public.md5") page files to each of $PUBS, $(wc -l < "$D/tools.md5") tool files, md5 match"
-"${SG[@]}" "php -l $SITE/post-calendar-tools/lib.php && php -l $SITE/post-calendar-tools/linkedin.php && php -l $SITE/post-calendar-tools/runner.php && php -l $SITE/post-calendar-tools/instances.php && php -l $SITE/post-calendar-tools/onboard.php && php -l $SITE/post-calendar-tools/onboard-api.php && php -l $SITE/post-calendar-tools/newsletter.php && php -l $SITE/post-calendar-tools/nl-bridge.php && php -l $SITE/jv-tools/jv.php" < /dev/null
+"${SG[@]}" "php -l $SITE/post-calendar-tools/lib.php && php -l $SITE/post-calendar-tools/linkedin.php && php -l $SITE/post-calendar-tools/runner.php && php -l $SITE/post-calendar-tools/instances.php && php -l $SITE/post-calendar-tools/onboard.php && php -l $SITE/post-calendar-tools/onboard-api.php && php -l $SITE/post-calendar-tools/newsletter.php && php -l $SITE/post-calendar-tools/nl-bridge.php && php -l $SITE/post-calendar-tools/ads.php && php -l $SITE/jv-tools/jv.php" < /dev/null
