@@ -43,8 +43,8 @@ function dashboard(int $locId, string $range, ?int $now = null): array {
     /* Leads */
     $S[] = ['key' => 'leads', 'title' => 'Leads', 'tiles' => [
         $tile('leads', 'New leads', $col('SELECT id FROM applicants WHERE loc_id = ? AND applied_at >= ? AND applied_at < ?', [$locId, $a, $z]), null, 'Applied in the range'),
-        $tile('processed', 'Processed', $col('SELECT id FROM applicants WHERE loc_id = ? AND processed_at >= ? AND processed_at < ?', [$locId, $a, $z]), null, 'Saved to the call list (or put on hold) from Process'),
-        $tile('waiting', 'Waiting in Process', $col("SELECT id FROM applicants WHERE loc_id = ? AND status = 'new'", [$locId]), null, 'Right now'),
+        $tile('processed', 'Processed', $col('SELECT id FROM applicants WHERE loc_id = ? AND processed_at >= ? AND processed_at < ?', [$locId, $a, $z]), null, 'Saved to the call list (or put on hold) from New to process on the Call Hub'),
+        $tile('waiting', 'Waiting to process', $col("SELECT id FROM applicants WHERE loc_id = ? AND status = 'new'", [$locId]), null, 'Right now'),
         ['k' => 'contacts', 'label' => 'Contacts', 'n' => (int) val("SELECT COUNT(*) FROM applicants WHERE loc_id = ? AND status <> 'removed'", [$locId]), 'ids' => [], 'hint' => 'Everyone on the desk (not removed), right now'],
     ]];
     /* Calls */

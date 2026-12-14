@@ -8,7 +8,7 @@ For Surge's hiring team: admins, callers and interviewers. Some tabs only show f
 
 1. Open the desk at the address you were given and bookmark it.
 2. Type your email and your code, then **Sign in**. Your code is yours alone; **New code** in Admin replaces a lost one.
-3. The tabs run along the top: **Dashboard**, **Process**, **Resumes**, **Call Hub**, **Calendar**, **Brought on board**, **Reports** and **Admin**.
+3. The tabs run along the top: **Dashboard**, **Resumes**, **Call Hub**, **Calendar**, **Brought on board**, **Reports** and **Admin**.
 4. **+ Add applicant** is at the top right. **My calendar feed** puts your interviews in your own calendar.
 5. The **Demo** switch runs the whole desk on made-up data, to practise. A yellow band says when it's on. Nothing done in Demo touches the real desk.
 
@@ -18,20 +18,20 @@ For Surge's hiring team: admins, callers and interviewers. Some tabs only show f
 
 One office's day: **Leads**, **Calls**, then each round in order (booked, on the calendar, confirmed, showed, no-show) and Brought on board. Pick **Today**, **Yesterday** or **This week**. Tap a number to see who.
 
-## 3. Process: new applicants
+## 3. New applicants (New to process, in the Call Hub)
 
-One new applicant at a time, newest first.
+One new applicant at a time, newest first. There is no separate Process tab: it is the **New to process** tile at the top left of the **Call Hub**.
 
-1. Open **Process**. The resume shows beside the form.
+1. Open **Call Hub** and tap **New to process**. The next new applicant opens in the middle; the resume is under the form, and the new ones are listed on the right (tap one to open that one).
 2. Fix the fields: name, job, phone, email, source, city, ZIP.
 3. If the desk finds a duplicate, pick **Merge**, **Keep both** or **Skip**.
-4. Press Enter (or **Save**) to put them on the call list. **Book now** books them straight away.
+4. Press Enter (or **Save**) to put them on the call list. The next new one opens. **Book now** books them straight away; **Skip for now** moves on.
 5. **On hold**: pick the day they come back (a time too, if you want) and write a hold note.
 6. **Remove** needs a reason.
 
-The search box at the top finds anyone already on the desk. Today's numbers sit under it: tap one to see who.
+The search box at the top finds anyone already on the desk. Today's numbers sit under it: tap one to list who on the right.
 
-![Process: 1 search, then today's numbers and the applicant.](shots/h-process.png)
+![New to process: 1 the tile, 2 search; the applicant under it.](shots/h-process.png)
 
 ## 4. Call Hub: calling
 
@@ -41,6 +41,7 @@ The search box at the top finds anyone already on the desk. Today's numbers sit 
 4. Tap how it went: **No answer**, **Left message 1**, **2** or **3**, **Wrong number** or **Not interested**. The follow-up date sets itself, and the next person opens.
 5. To book: tap **Booked…**, pick the round and the time. Only open seats show.
 6. **Send booking link** writes them a private link to pick their own time.
+7. **Open their page** shows their full page (interviews, emails, notes, resume) in the middle. **Back to the call card** returns to the call.
 
 ![The Call Hub: 1 the tiles, 2 how the call went, 3 Booked.](shots/h-hub.png)
 

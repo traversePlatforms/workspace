@@ -50,9 +50,11 @@ const run = async (w, hgt, tag) => {
   const view = async (v) => { await page.evaluate((v) => document.querySelector(`nav button[data-v="${v}"]`).click(), v); await wait(700); };
   const has = async (sel) => !!(await page.$(sel));
   const need = async (sel, what) => { if (!(await has(sel))) errors.push(`${tag}: missing ${what} (${sel})`); };
-  await view('process'); await need('#fvetted_by', 'vetted by on Process'); await need('#fno_email', 'No email on Process'); await need('.stars', 'stars on Process'); await snap('process');
+  /* 14 Dec (Cai): Process is the Call Hub's "New to process" tile */
+  const proc = async () => { await view('hub'); await wait(600); await page.evaluate(() => document.querySelector('#ntile .stat').click()); await wait(1000); };
+  await proc(); await need('#fvetted_by', 'vetted by on Process'); await need('#fno_email', 'No email on Process'); await need('.stars', 'stars on Process'); await snap('process');
   await need('#stats .stat', 'the Today tiles on Process'); await need('#porder', 'Newest / Oldest first'); await page.type('#psearch', 'Test Applicant'); await wait(900); await need('#psr [data-pp]', 'Process search results'); await snap('process-search');
-  await page.evaluate(() => document.querySelector('#stats .stat')?.click()); await wait(600); await need('#pstatl #lst_rows', 'the list from a Today tile'); await page.evaluate(() => document.querySelector('#pclr')?.click()); await wait(1500);
+  await page.evaluate(() => document.querySelector('#stats .stat')?.click()); await wait(600); await need('#lst #lst_rows', 'the list from a Today tile'); await snap('process-today-list'); await page.evaluate(() => document.querySelector('#pclr')?.click()); await wait(1500);
   /* 10 Dec (Cai): On hold with its date on the Process form; the Dashboard; the Message scheduler */
   await need('#phold_until', 'the On hold date on Process'); await need('#pholdgo', 'On hold on Process'); await page.evaluate(() => document.querySelector('#pholdgo').scrollIntoView({ block: 'center' })); await snap('process-hold');
   await view('dash'); await wait(600); await need('#dbody .dtile', 'the Dashboard tiles'); await need('#drefresh', 'Refresh'); await snap('dashboard');
@@ -64,9 +66,9 @@ const run = async (w, hgt, tag) => {
   /* 9 Dec (Cai): People merged into the Call Hub: status tiles filter the list; Everyone shows what People showed */
   await need('#ctiles .stat[data-c="lm3"]', 'the LM3 tile'); await need('#ctiles .stat[data-c="offhold"]', 'the Came off hold tile'); await page.evaluate(() => document.querySelector('#ctiles .stat[data-c="open"]').click()); await wait(600); await snap('hub-tile-open');
   await page.evaluate(() => document.querySelector('[data-cl=""]').click()); await wait(600); await snap('people');
-  /* 11 Dec (Cai): a name in the Call Hub list opens in the middle; "Open their page" opens the drawer */
+  /* 11 Dec (Cai): a name in the Call Hub list opens in the middle; 14 Dec: "Open their page" opens the full page in the middle too */
   await page.evaluate(() => document.querySelector('#lst_rows tr.click td')?.click()); await wait(800); await need('#nextc #cname', 'the person in the middle'); await need('#nextc .stars', 'stars on the middle card');
-  await page.evaluate(() => document.querySelector('#copen')?.click()); await wait(800); await need('.drawer .stars', 'stars in the drawer'); await snap('drawer');
+  await page.evaluate(() => document.querySelector('#copen')?.click()); await wait(800); await need('#nextc .hpage .stars', 'stars on their page in the middle'); await need('#nextc .hback #dx', 'Back to the call card'); await snap('page-in-middle');
   await page.evaluate(() => document.querySelector('#dlink')?.click()); await wait(500); await need('#lgo', 'booking link panel'); await snap('link'); await page.evaluate(() => document.querySelector('#lx')?.click());
   await page.evaluate(() => document.querySelector('#dx')?.click());
   await view('calendar'); await need('#rsp', 'Resend'); await page.click('#rsp'); await wait(600); await snap('calendar');
@@ -80,7 +82,7 @@ const run = async (w, hgt, tag) => {
   /* hire details from the drawer of the booked person (moved into the past first) */
   await page.close();
 };
-await run(1366, 900, 'desktop'); await run(390, 844, 'phone');
+await run(1366, 900, 'desktop'); await run(820, 1180, 'tablet'); await run(390, 844, 'phone');
 /* demo mode: the switch, the band, every screen full of made-up data, at both widths; no script errors and nothing wider than the screen */
 const runDemo = async (w, hgt, tag) => {
   const page = await browser.newPage(); await page.setViewport({ width: w, height: hgt, isMobile: w < 500, deviceScaleFactor: 1 });
@@ -97,7 +99,7 @@ const runDemo = async (w, hgt, tag) => {
   await page.reload({ waitUntil: 'networkidle0' }); await wait(600); await band('a reload (the mode is remembered)');
   for (const loc of ['1', 'all']) {
     await page.select('#locsel', loc); await wait(900);
-    await view('process'); await snap(`demo-${loc}-process`);
+    await view('hub'); await wait(600); await page.evaluate(() => document.querySelector('#ntile .stat')?.click()); await wait(1000); await wide('New to process'); await snap(`demo-${loc}-process`);
     await view('hub'); await wait(500); await snap(`demo-${loc}-hub`);
     for (const st of ['due', 'stagnant', 'booked', 'hold', 'react', 'removed']) { await page.select('#lst_s', st); await wait(500); await wide('the list: ' + st); }
     await view('hub'); await wait(600); await snap(`demo-${loc}-hub-tiles`);

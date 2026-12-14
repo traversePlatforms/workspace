@@ -1012,7 +1012,10 @@ section('Cai, 9 Dec (round 4): Process newest first with a search; Call Hub stat
   const pg = readFileSync(join(APP, 'index.html'), 'utf8');
   ok(!/\['people', 'People'\]/.test(pg) && !/viewPeople/.test(pg) && /S\.view === 'people'\) S\.view = 'hub'/.test(pg) && /hv === 'people' \? 'hub'/.test(pg), 'People is no longer its own tab; old #people links land on the Call Hub');
   ok(/'New \/ Open'/.test(pg) && /'Came off hold'/.test(pg) && /data-cl="">Everyone</.test(pg) && /api\('calltiles'/.test(pg) && /hubTab\('c:' \+ b\.dataset\.c/.test(pg), 'the Call Hub has the status tiles, Everyone, and tapping filters the list');
-  ok(/id="psearch"/.test(pg) && /Newest first<\/option><option value="old"/.test(pg) && /id="stats"/.test(pg.slice(pg.indexOf('async function viewProcess'), pg.indexOf('async function procBody'))), 'Process has the search, Newest/Oldest first, and the Today tiles');
+  ok(/id="psearch"/.test(pg) && /Newest first<\/option><option value="old"/.test(pg) && /id="stats"/.test(pg.slice(pg.indexOf('async function hubProc'), pg.indexOf('async function procBody'))), 'New to process (was Process) has the search, Newest/Oldest first, and the Today tiles');
+  /* 14 Dec 2026 (Cai): Process merged into the Call Hub */
+  ok(!/\['process', 'Process'\]/.test(pg) && !/viewProcess/.test(pg) && /hv === 'process'\) \{ S\.view = 'hub'; S\.hubStart = 'new'/.test(pg) && /S\.view === 'process'\) \{ S\.view = 'hub'; S\.hubStart = 'new'/.test(pg), 'Process is no longer its own tab; #process lands on the Call Hub\'s New to process');
+  ok(typeof (await own.get('calltiles', { loc: LT })).newN === 'number', 'the tiles carry the New to process count');
 }
 
 section('Cai, 10 Dec (round 5): On hold from Process, Came off hold by itself, the Dashboard, the Message scheduler, a Final round and Orientation');
@@ -1114,7 +1117,7 @@ section('Cai, 10 Dec (round 5): On hold from Process, Came off hold by itself, t
   ok(/\['dash', 'Dashboard'\]/.test(pg) && /api\('dash'/.test(pg) && /3600000/.test(pg) && /'updated '/.test(pg) && /id="drefresh"/.test(pg) && /\['today', 'Today'\], \['yesterday', 'Yesterday'\], \['week', 'This week'\]/.test(pg), 'the page: a Dashboard tab with Today / Yesterday / This week, Refresh, "updated", every hour');
   ok(/Not sending yet: Matthew turns this on\./.test(pg) && /id="scsms" disabled/.test(pg) && /texting is off/.test(pg) && /id="schedbox"/.test(pg.slice(pg.indexOf('Call-list sequence</h3>'), pg.indexOf('Calendar invites</h3>'))), 'the page: the scheduler under the call-list sequence; the banner; SMS greyed (texting is off)');
   await own.post('personsave', { loc: LD, id: caller.id, roles: [] });
-  ok(/holdControl\('p'\)/.test(pg.slice(pg.indexOf('async function procBody'), pg.indexOf('function removeGo'))) && /id="\$\{p\}hold_until"/.test(pg), 'the page: On hold with its date on the Process form');
+  ok(/holdControl\('p'\)/.test(pg.slice(pg.indexOf('async function procBody'), pg.indexOf('function removeGo'))) && /id="\$\{p\}hold_until"/.test(pg), 'the page: On hold with its date on the New to process form');
 }
 
 section('Cai, 11 Dec (round 6): On hold with a time and a hold note; the Call Hub opens the first person of a tapped tile');
@@ -1188,7 +1191,31 @@ section('Cai, 11 Dec (round 6): On hold with a time and a hold note; the Call Hu
       m = await mid(); const ev = await pg.evaluate(() => +document.querySelector('#lst tr.click')?.dataset.id);
       ok(m.on.join() === String(ev) && m.name, 'Everyone opens its first person too');
       await pg.evaluate((id) => openApp(id), P1); await wait(1200);
-      ok(await pg.evaluate(() => /Came off hold/.test(document.querySelector('.drawer .holdnote')?.textContent || '') && /Finishing finals/.test(document.querySelector('.drawer .holdnote')?.textContent || '')), 'their page shows the hold note when they come off hold');
+      ok(await pg.evaluate(() => /Came off hold/.test(document.querySelector('#nextc .hpage .holdnote')?.textContent || '') && /Finishing finals/.test(document.querySelector('#nextc .hpage .holdnote')?.textContent || '') && !document.querySelector('.drawer')), 'their page shows the hold note when they come off hold (in the middle on the Call Hub)');
+      /* 14 Dec 2026 (Cai: "instead of it opening up separately, can we make it open up in the middle?"): Open their page fills the middle, Back returns */
+      await pg.evaluate(() => document.querySelector('#ctiles .stat[data-c="lm2"]').click()); await wait(1500);
+      const cardName = await pg.evaluate(() => document.querySelector('#cname')?.value);
+      await pg.evaluate(() => document.querySelector('#copen').click()); await wait(1200);
+      ok(await pg.evaluate((n) => !document.querySelector('.drawer') && !!document.querySelector('#nextc .hpage') && /Back to the call card/.test(document.querySelector('#nextc #dx')?.textContent || '') && document.querySelector('#nextc .hpage h2')?.textContent.includes(n) && !!document.querySelector('#nextc #dsave'), cardName), 'Open their page opens the full page in the middle (no drawer), with Back to the call card', cardName);
+      await pg.evaluate(() => document.querySelector('#nextc #dx').click()); await wait(1200);
+      ok((await mid()).name === cardName && !!(await pg.evaluate(() => document.querySelector('#nextc [data-o="lm3"]'))), 'Back to the call card opens the same person\'s call card again');
+      /* New to process: the tile, the form in the middle, save opens the next new one; #process lands here */
+      const NP1 = mk('Test Six Newone Older', 'new', NW - 3 * 3600), NP2 = mk('Test Six Newtwo Newer', 'new', NW - 3600);
+      await pg.evaluate(() => document.querySelector('#ctiles .stat[data-c="lm2"]').click()); await wait(1200);
+      ok(await pg.evaluate(() => !document.querySelector('nav button[data-v="process"]') && !!document.querySelector('#ntile .stat[data-c="new"]')), 'no Process tab; the Call Hub has a New to process tile');
+      await pg.evaluate(() => document.querySelector('#ntile .stat').click()); await wait(1600);
+      let np = await pg.evaluate(() => ({ name: document.querySelector('#nextc #fname')?.value, hash: location.hash, on: document.querySelector('#ntile .stat')?.classList.contains('on'), list: [...document.querySelectorAll('#lst tr.click')].map((t) => +t.dataset.id), srch: !!document.querySelector('#nextc #psearch'), ord: !!document.querySelector('#nextc #porder'), hold: !!document.querySelector('#nextc #pholdgo') && !!document.querySelector('#nextc #phold_until'), today: !!document.querySelector('#nextc #stats') }));
+      ok(np.name === 'Test Six Newtwo Newer' && np.hash === '#process' && np.on && np.list.includes(NP1) && np.list.includes(NP2) && np.srch && np.ord && np.hold && np.today, 'the New to process tile opens the newest new applicant in the middle with the Process form (search, order, hold, Today); the right list has the new ones', JSON.stringify(np));
+      await pg.evaluate(() => document.querySelector('#nextc #save').click()); await wait(1800);
+      np = await pg.evaluate(() => document.querySelector('#nextc #fname')?.value);
+      ok(np === 'Test Six Newone Older' && sql('SELECT status FROM applicants WHERE id = ?', NP2)[0].status === 'processed', 'Save moves them to the call list and the next new one opens', np);
+      await pg.evaluate(() => document.querySelector('#nextc #popen').click()); await wait(1200);
+      ok(await pg.evaluate(() => /Back to New to process/.test(document.querySelector('#nextc #dx')?.textContent || '')), 'Open their page from New to process: Back to New to process');
+      await pg.evaluate(() => document.querySelector('#nextc #dx').click()); await wait(1200);
+      ok((await pg.evaluate(() => document.querySelector('#nextc #fname')?.value)) === 'Test Six Newone Older', 'Back returns to the same new applicant');
+      await pg.evaluate((id) => document.querySelector(`#lst tr.click[data-id="${id}"] td`)?.click(), NP1); await wait(1000);
+      await pg.goto(BASE + '#dash', { waitUntil: 'networkidle0' }); await wait(800); await pg.goto(BASE + '#process', { waitUntil: 'networkidle0' }); await wait(1600);
+      ok(await pg.evaluate(() => document.querySelector('nav button.on')?.dataset.v === 'hub' && !!document.querySelector('#nextc #psearch')), 'an old #process link lands on the Call Hub\'s New to process');
       await pg.close();
     } catch (e) { errs.push(e.message); }
     await br.close(); ok(errs.length === 0, 'no script errors in the Call Hub checks', errs.join(' | ').slice(0, 500));

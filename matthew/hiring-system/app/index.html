@@ -26,7 +26,7 @@ main{padding:14px;max-width:1500px;margin:0 auto}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px}
 .grid2{display:grid;grid-template-columns:minmax(320px,1fr) minmax(320px,1.2fr);gap:14px}
 .hub{display:grid;grid-template-columns:220px minmax(320px,1fr) minmax(300px,420px);gap:14px;align-items:start}.hub.nowork{grid-template-columns:220px minmax(0,1fr)}.hub.nowork .list .c4,.hub.nowork .list .c5{display:table-cell}.hub.nowork .list .js2{display:none}
-.stat.on{outline:2px solid var(--focus);background:var(--chip)}.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.ptiles .stat{margin:0}.inset{margin-top:10px}tr.on td{font-weight:700}
+.stat.on{outline:2px solid var(--focus);background:var(--chip)}#ntile{margin-bottom:12px}.hback{justify-content:space-between;margin-bottom:6px}.ptoday{margin-top:8px}.ptoday summary{cursor:pointer;min-height:30px}.psr{border:1px solid var(--line);border-radius:8px;padding:8px}.ptiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px}.ptiles .stat{margin:0}.inset{margin-top:10px}tr.on td{font-weight:700}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:0 0 auto}.f2{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
 .mute{color:var(--mute)}.small{font-size:13px}h2{font-size:18px;margin:0 0 10px}h3{font-size:15px;margin:14px 0 6px}
 .chip{display:inline-block;background:var(--chip);border-radius:20px;padding:1px 9px;font-size:12.5px}
@@ -108,7 +108,7 @@ a.tv-home[hidden]{display:none!important}
 <script>
 'use strict';
 const A = 'api/hire.php';
-const S = { me: null, loc: null, locs: [], L: null, view: 'process', skip: [], hubSkip: [], cal: { day: null, mode: 'week', round: '' } };
+const S = { me: null, loc: null, locs: [], L: null, view: 'hub', hubStart: 'new', skip: [], hubSkip: [], cal: { day: null, mode: 'week', round: '' } };
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const h = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const app = () => $('#app');
@@ -150,10 +150,13 @@ async function boot() {
   try { S.me = await api('me'); } catch { return renderSignin(); }
   S.locs = S.me.locations; if (!S.locs.length) { app().innerHTML = '<main><div class="card">Your sign-in has no location yet. Ask an admin to add you to one.</div></main>'; return; }
   const LK = locKey(), saved = +localStorage.getItem(LK); S.L = S.locs.find((l) => l.id === saved) ? saved : (localStorage.getItem(LK) === 'all' && S.locs.length > 1 ? null : S.locs[0].id);
-  const hv = location.hash.slice(1); if (hv) S.view = hv === 'people' ? 'hub' : hv;
+  const hv = location.hash.slice(1); if (hv) viewFromHash(hv);
   await loadLoc(); shell(); jvMount();
 }
-window.addEventListener('hashchange', () => { const hv = location.hash.slice(1); if (!S.me || !S.loc || !hv || hv === S.view) return; S.view = hv === 'people' ? 'hub' : hv; shell(); });
+/* 14 Dec 2026 (Cai: "I don't think we need a separate process and call hub tab I think they're serving the same function?"): Process is
+   part of the Call Hub now, its "New to process" tile. Old #process links (and opening the desk with no link) land there; #people lands on the Call Hub. */
+function viewFromHash(hv) { if (hv === 'process') { S.view = 'hub'; S.hubStart = 'new'; } else S.view = hv === 'people' ? 'hub' : hv; }
+window.addEventListener('hashchange', () => { const hv = location.hash.slice(1); if (!S.me || !S.loc || !hv || hv === S.view) return; viewFromHash(hv); shell(); });
 /* J.A.R.V.I.S. (2026-12-09, Matthew: "Every application should have access to jarvis"): the blue chat button for every sign-in. Your own
    conversations; the owner sees everyone's. For everyone but the owner it answers questions and passes any change to Matthew (api/hire.php jv*). */
 let jvOn = false;
@@ -166,7 +169,7 @@ function jvMount() {
 /* the remembered location, kept apart for demo and real (their locations differ) */
 const locKey = () => (S.me?.demo ? 'hire.loc.demo' : 'hire.loc');
 /* the Demo switch: the server keeps the mode on the session; the page just starts again in the other store */
-async function demoSwitch(on) { await tryDo(async () => { await post('demo', { on }); S.skip = []; S.hubSkip = []; S.view = 'process'; S.ad = 'loc'; toast(on ? 'Demo on: made-up data.' : 'Demo off: the real desk.'); await boot(); }); }
+async function demoSwitch(on) { await tryDo(async () => { await post('demo', { on }); S.skip = []; S.hubSkip = []; S.view = 'hub'; S.hubStart = 'new'; S.ad = 'loc'; toast(on ? 'Demo on: made-up data.' : 'Demo off: the real desk.'); await boot(); }); }
 async function demoReset() {
   if (!confirm('Reset the demo? Every made-up applicant, call and booking goes back to the starting picture. The real desk is not touched.')) return;
   await tryDo(async () => { const r = await post('demoreset', {}); toast('Demo reset: ' + r.totals.applicants + ' made-up applicants.'); S.skip = []; S.hubSkip = []; await boot(); });
@@ -175,11 +178,13 @@ async function loadLoc() { const id = S.L ?? S.locs[0].id; S.loc = (await api('l
 function shell() {
   /* 9 Dec 2026 (Cai): People is part of the Call Hub now (one tab); old #people links land there */
   if (S.view === 'people') S.view = 'hub';
-  const tabs = [['dash', 'Dashboard'], ['process', 'Process'], ['resumes', 'Resumes'], ['hub', 'Call Hub'], ['calendar', 'Calendar'], ['hired', 'Brought on board'], ['reports', 'Reports'], ['admin', 'Admin']]
-    .filter(([k]) => (k === 'admin' || k === 'reports') ? (S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin'))) : isAdmin()) : (k === 'process' || k === 'resumes') ? (S.L === null ? true : canWork()) : true)
+  if (S.view === 'process') { S.view = 'hub'; S.hubStart = 'new'; }   /* 14 Dec 2026 (Cai): Process merged into the Call Hub */
+  if (S.view === 'hub' && S.hubStart === 'new' && !workAny()) { S.view = 'dash'; S.hubStart = ''; }   /* people who can't call land where they did (Process was never theirs) */
+  const tabs = [['dash', 'Dashboard'], ['resumes', 'Resumes'], ['hub', 'Call Hub'], ['calendar', 'Calendar'], ['hired', 'Brought on board'], ['reports', 'Reports'], ['admin', 'Admin']]
+    .filter(([k]) => (k === 'admin' || k === 'reports') ? (S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.includes('admin'))) : isAdmin()) : k === 'resumes' ? (S.L === null ? true : canWork()) : true)
     .filter(([k]) => !(k === 'admin' && S.L === null));
-  if (!tabs.find(([k]) => k === S.view)) S.view = tabs.find(([k]) => k === 'process') ? 'process' : tabs[0][0];
-  if (location.hash.slice(1) !== S.view) history.replaceState(null, '', '#' + S.view);
+  if (!tabs.find(([k]) => k === S.view)) S.view = tabs.find(([k]) => k === 'hub') ? 'hub' : tabs[0][0];
+  if (location.hash.slice(1) !== S.view && !(S.view === 'hub' && S.hubStart === 'new' && location.hash === '#process')) history.replaceState(null, '', '#' + S.view);
   const D = S.me.demo; document.body.classList.toggle('demo', !!D);
   app().innerHTML = `<header class="${D ? 'demo' : ''}">${D ? `<div class="demoband" role="note" id="demoband">${h(S.me.band)}${S.me.canReset ? '<button id="demoreset">Reset demo</button>' : ''}</div>` : ''}<a class="tv-home" id="tvhome" href="/home-bb5624/surge/" aria-label="Back to the home screen" hidden><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h4.5v-5.5h3V20H18V9.5"/></svg><span>Home</span></a><b>Hiring desk</b><select id="locsel" aria-label="Location">${S.locs.length > 1 ? `<option value="all" ${S.L === null ? 'selected' : ''}>All locations</option>` : ''}${S.locs.map((l) => `<option value="${l.id}" ${l.id === S.L ? 'selected' : ''}>${h(l.name)}</option>`).join('')}</select>
   <nav>${tabs.map(([k, n]) => `<button data-v="${k}" class="${k === S.view ? 'on' : ''}">${n}</button>`).join('')}</nav><span class="sp"></span>
@@ -189,11 +194,11 @@ function shell() {
   $('#howtobtn').onclick = () => window.open('api/hire.php?action=howto', '_blank', 'noopener');   /* 12 Dec: the How to use PDF */
   if ($('#demoreset')) $('#demoreset').onclick = demoReset;
   $('#locsel').onchange = async (e) => { S.L = e.target.value === 'all' ? null : +e.target.value; localStorage.setItem(locKey(), e.target.value); S.skip = []; S.hubSkip = []; await loadLoc(); shell(); };
-  $$('nav button').forEach((b) => (b.onclick = () => { S.view = b.dataset.v; shell(); }));
+  $$('nav button').forEach((b) => (b.onclick = () => { S.view = b.dataset.v; S.hubStart = ''; shell(); }));
   $('#so').onclick = async () => { await tryDo(() => post('signout', {})); location.reload(); };
   if ($('#addbtn')) $('#addbtn').onclick = addModal;
   $('#feedbtn').onclick = feedModal; $('#alertbtn').onclick = alertsModal; alertsPoll();
-  ({ dash: viewDash, process: viewProcess, resumes: viewResumes, hub: viewHub, calendar: viewCalendar, hired: viewHired, reports: viewReports, admin: viewAdmin })[S.view]();
+  ({ dash: viewDash, resumes: viewResumes, hub: viewHub, calendar: viewCalendar, hired: viewHired, reports: viewReports, admin: viewAdmin })[S.view]();
 }
 const main = () => $('#main');
 function needLoc(what) { if (S.L !== null) return false; main().innerHTML = `<div class="card">Pick one location at the top for ${h(what)}.</div>`; return true; }
@@ -342,47 +347,60 @@ async function dashLoad() {
   dashTimer = setTimeout(() => { if (S.view === 'dash' && $('#dbody')) dashLoad(); }, 3600000);
 }
 
-/* ---- Process ---- */
-/* 9 Dec 2026 (Cai): newest first (Oldest first still a choice), a search box that filters as you type, and the "Today" tiles that were on the Call Hub */
-async function viewProcess() {
+/* ---- New to process (the old Process tab, in the Call Hub's middle since 14 Dec 2026) ---- */
+/* 9 Dec 2026 (Cai): newest first (Oldest first still a choice), a search box that filters as you type, and the "Today" tiles.
+   14 Dec 2026 (Cai: "I don't think we need a separate process and call hub tab I think they're serving the same function?"): the
+   Call Hub's "New to process" tile opens this in the middle: the next new applicant in the same form (Save to the call list, Book now,
+   Skip for now, Remove, On hold with its date, time and note); after a save the next new one opens. The right list shows the new ones. */
+async function hubProc() {
+  const c = $('#nextc'); if (!c) return;
   S.porder = S.porder || localStorage.getItem('hire.porder') || 'new'; S.pq = S.pq || ''; S.hubMine = S.hubMine ?? false;
-  main().innerHTML = `<div class="card ptop"><div class="row" style="gap:8px"><input id="psearch" type="search" placeholder="Search: name, phone, email, job, source, city, ZIP" value="${h(S.pq)}" style="flex:1;min-width:220px" aria-label="Search applicants">
+  S.hub.mode = 'proc'; S.hub.cur = 0; S.hub.back = null; S.hubStart = ''; S.ctile = 'new'; callTilesMark();
+  if (location.hash !== '#process') history.replaceState(null, '', '#process');
+  c.innerHTML = `<div class="ptop"><div class="row" style="justify-content:space-between"><h2 style="margin:0">New to process</h2><span class="small mute" id="pleft"></span></div>
+  <div class="row" style="gap:8px;margin-top:6px"><input id="psearch" type="search" placeholder="Search: name, phone, email, job, source, city, ZIP" value="${h(S.pq)}" style="flex:1;min-width:200px" aria-label="Search applicants">
   <select id="porder" style="width:auto" aria-label="Order"><option value="new" ${S.porder === 'new' ? 'selected' : ''}>Newest first</option><option value="old" ${S.porder === 'old' ? 'selected' : ''}>Oldest first</option></select></div>
-  <div class="row small" style="margin:10px 0 6px"><b>Today</b><label class="row" style="margin:0"><input type="checkbox" id="mine" ${S.hubMine ? 'checked' : ''}> just mine</label><span class="mute">Tap a tile to see who.</span></div><div class="stats ptiles" id="stats"></div><div id="pstatl"></div></div>
+  <details class="ptoday"${S.ptoday ?? !matchMedia('(max-width:560px)').matches ? ' open' : ''}><summary class="small"><b>Today</b> <span class="mute">(calls, bookings, shows; tap a tile to list them on the right)</span></summary>
+  <div class="row small" style="margin:6px 0"><label class="row" style="margin:0"><input type="checkbox" id="mine" ${S.hubMine ? 'checked' : ''}> just mine</label></div><div class="stats ptiles" id="stats"></div></details></div>
   <div id="psr"></div><div id="pbody">Loading…</div>`;
   let tmo; $('#psearch').oninput = () => { clearTimeout(tmo); tmo = setTimeout(() => { S.pq = $('#psearch').value.trim(); S.ppick = 0; procBody(); }, 250); };
   $('#porder').onchange = (e) => { S.porder = e.target.value; localStorage.setItem('hire.porder', S.porder); S.ppick = 0; procBody(); };
   $('#mine').onchange = (e) => { S.hubMine = e.target.checked; hubStatsLoad(); };
+  $('.ptoday', c).ontoggle = (e) => { S.ptoday = e.target.open; };
   hubStatsLoad(); procBody();
 }
 async function procBody() {
-  const r = await tryDo(() => api('next', { loc: locParam(), skip: S.skip.join(','), order: S.porder, q: S.pq, id: S.ppick || '' })); if (!r || !$('#pbody')) return;
-  const a = r.a, sr = $('#psr');
-  sr.innerHTML = S.pq ? `<div class="card"><div class="small"><b>${r.matchN} new applicant${r.matchN === 1 ? '' : 's'}</b> match "${h(S.pq)}"${r.matchN ? ' (tap one to process it)' : ''}</div>
-    ${r.matches.length ? `<div class="list"><table>${r.matches.map((x) => `<tr class="click${a && a.id === x.id ? ' on' : ''}" data-pp="${x.id}"><td>${h(x.name || '(no name)')}</td><td class="small mute">${h(fmtPh(x.phone))}</td><td class="small mute">${h(x.email)}</td><td class="small mute">${h(x.job)}${x.source ? ' · ' + h(x.source) : ''}</td><td class="small mute">applied ${fmtD(x.applied_at)}</td></tr>`).join('')}</table></div>` : ''}
-    ${r.others.length ? `<div class="small" style="margin-top:8px"><b>Also on the desk</b> <span class="mute">(already processed or removed; tap to open)</span></div><div class="list"><table>${r.others.map((x) => `<tr class="click" data-po="${x.id}"><td>${h(x.name || '(no name)')}</td><td class="small mute">${h(fmtPh(x.phone))}</td><td>${chip(x.status)}</td><td class="small mute">applied ${fmtD(x.applied_at)}</td></tr>`).join('')}</table></div>` : ''}
+  if (S.hub?.mode !== 'proc' || !$('#pbody')) return;
+  const r = await tryDo(() => api('next', { loc: locParam(), skip: S.skip.join(','), order: S.porder, q: S.pq, id: S.ppick || '' })); if (!r || !$('#pbody') || S.hub.mode !== 'proc') return;
+  const a = r.a, sr = $('#psr'); S.hub.cur = a ? a.id : 0; hubMarkRow();
+  $('#pleft').textContent = `${r.left} new · ${S.porder === 'old' ? 'oldest' : 'newest'} first`;
+  sr.innerHTML = S.pq ? `<div class="inset psr"><div class="small"><b>${r.matchN} new applicant${r.matchN === 1 ? '' : 's'}</b> match "${h(S.pq)}"${r.matchN ? ' (tap one to process it)' : ''}</div>
+    ${r.matches.length ? `<div class="list"><table>${r.matches.map((x) => `<tr class="click${a && a.id === x.id ? ' on' : ''}" data-pp="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div></td><td class="small mute">${h(x.email)}<div>${h(x.job)}${x.source ? ' · ' + h(x.source) : ''}</div></td><td class="small mute">applied ${fmtD(x.applied_at)}</td></tr>`).join('')}</table></div>` : ''}
+    ${r.others.length ? `<div class="small" style="margin-top:8px"><b>Also on the desk</b> <span class="mute">(already processed or removed; tap to open their page here)</span></div><div class="list"><table>${r.others.map((x) => `<tr class="click" data-po="${x.id}"><td>${h(x.name || '(no name)')}<div class="small mute">${h(fmtPh(x.phone))}</div></td><td>${chip(x.status)}</td><td class="small mute">applied ${fmtD(x.applied_at)}</td></tr>`).join('')}</table></div>` : ''}
     <div class="row" style="margin-top:6px"><button class="s" id="pclr">Clear the search</button></div></div>` : '';
   $$('[data-pp]', sr).forEach((tr) => (tr.onclick = () => { S.ppick = +tr.dataset.pp; procBody(); }));
   $$('[data-po]', sr).forEach((tr) => (tr.onclick = () => openApp(+tr.dataset.po)));
   if ($('#pclr')) $('#pclr').onclick = () => { S.pq = ''; S.ppick = 0; $('#psearch').value = ''; procBody(); };
   const body = $('#pbody');
-  if (!a) { body.innerHTML = `<div class="card"><h2>Process</h2><p>${S.pq ? 'No new applicant matches the search.' : 'Nothing new to process'}${S.skip.length ? ' (some were skipped: <button class="s" id="unskip">show them again</button>)' : ''}.</p></div>`; if ($('#unskip')) $('#unskip').onclick = () => { S.skip = []; procBody(); }; return; }
+  S.hub.back = () => { S.ppick = a ? a.id : 0; hubProc(); };   /* "Back" from their full page opens this one again */
+  if (!a) { body.innerHTML = `<p>${S.pq ? 'No new applicant matches the search.' : 'Nothing new to process'}${S.skip.length ? ' (some were skipped: <button class="s" id="unskip">show them again</button>)' : ''}.</p>`; if ($('#unskip')) $('#unskip').onclick = () => { S.skip = []; procBody(); }; return; }
   await locFor(a);
-  body.innerHTML = `<div class="grid2"><div class="card"><div class="row" style="justify-content:space-between"><h2 style="margin:0">Process <span class="mute small">${r.left} new · ${S.porder === 'old' ? 'oldest' : 'newest'} first</span></h2><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
+  body.innerHTML = `<div class="pform"><div class="row" style="justify-content:space-between;margin-top:10px"><h3 style="margin:0">${h(a.name || '(no name)')}</h3><span class="small mute">Applied ${fmtT(a.applied_at)} · ${h(a.loc_name)}</span></div>
   ${dupBox(a)}${appFieldsForm(a)}<label>Notes</label><textarea id="fnotes">${h(a.notes)}</textarea>${readBox(a)}<label>Rating and quick note</label>${rateBox(a)}
-  <div class="row" style="margin-top:12px"><button class="p" id="save">Save (Enter)</button><button id="book">Book now</button><button id="skipb">Skip for now</button>${removeControl(a)}${holdControl('p')}</div>
-  <p class="small mute">Save moves them to the call list. Enter saves and opens the next. On hold: pick the day they come off it (and a time, if you like) and write a hold note; then they show in the Call Hub's "Came off hold" with the note.</p><h3>History</h3>${histHtml(a)}</div><div>${resumePane(a)}</div></div>`;
-  const reload = () => { S.ppick = 0; procBody(); hubStatsLoad(); };
+  <div class="row" style="margin-top:12px"><button class="p" id="save">Save (Enter)</button><button id="book">Book now</button><button id="skipb">Skip for now</button><button id="popen">Open their page</button>${removeControl(a)}${holdControl('p')}</div>
+  <p class="small mute">Save moves them to the call list and opens the next new one. On hold: pick the day they come off it (and a time, if you like) and write a hold note; then they show in "Came off hold" with the note.</p><h3>History</h3>${histHtml(a)}<h3>Resume</h3>${resumePane(a)}</div>`;
+  const reload = () => { S.ppick = 0; procBody(); hubStatsLoad(); callTilesLoad(); $('#lst')?._reload?.(); };
   wireDup(body, a, reload); wirePick(body, a, () => procBody()); wireRate(body);
   const save = () => tryDo(async () => { await post('process', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); toast('Saved to the call list.'); reload(); });
   $('#save').onclick = save;
   $('#skipb').onclick = () => { S.skip.push(a.id); S.ppick = 0; procBody(); };
+  $('#popen').onclick = () => openApp(a.id);
   $('#book').onclick = () => tryDo(async () => { await post('edit', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); bookPanel(a, null, reload); });
   $('#rmgo').onclick = () => removeGo(a, reload);
   $('#phold_note').onkeydown = (e) => e.stopPropagation();   /* Enter in the hold note is a new line, not Save */
   $('#pholdgo').onclick = () => tryDo(async () => { await post('edit', { id: a.id, fields: { ...readFields(), notes: $('#fnotes').value } }); holdGo(a, reload, 'p'); });
   body.onkeydown = (e) => { if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA' && e.target.tagName !== 'BUTTON') { e.preventDefault(); save(); } };
-  if (document.activeElement?.id !== 'psearch' && document.activeElement?.id !== 'porder') $('#fname').focus();
+  if (!matchMedia('(pointer:coarse)').matches && document.activeElement?.id !== 'psearch' && document.activeElement?.id !== 'porder') $('#fname').focus({ preventScroll: true });
 }
 function removeGo(a, after) { const r = $('#rmreason').value; if (!r) return toast('Pick a reason first.'); tryDo(async () => { await post('remove', { id: a.id, reason: r }); toast('Removed: ' + r); after(); }); }
 
@@ -509,25 +527,35 @@ const workAny = () => S.L === null ? (S.me.owner || S.locs.some((l) => l.roles.i
    is "Next to call" as before. S.hub: mode 'next' | 'list', cur = the open person, order = the list's ids as shown. */
 async function viewHub() {
   const work = workAny();
-  main().innerHTML = `<div class="hub${work ? '' : ' nowork'}"><div class="htiles"><div class="row small" style="margin-bottom:6px"><b>Call list</b></div><div class="stats" id="ctiles"></div>
+  main().innerHTML = `<div class="hub${work ? '' : ' nowork'}"><div class="htiles">${work ? '<div class="stats" id="ntile"></div>' : ''}<div class="row small" style="margin-bottom:6px"><b>Call list</b></div><div class="stats" id="ctiles"></div>
   <div class="row small" style="margin-top:4px"><button class="s" data-cl="due">Follow-up due</button><button class="s" data-cl="">Everyone</button></div></div>
   ${work ? '<div class="card hmid" id="nextc">Loading…</div>' : ''}<div class="card hlist"><div id="lst"></div></div></div>`;
   $$('[data-cl]').forEach((b) => (b.onclick = () => { S.ctile = ''; hubTab(b.dataset.cl, b.textContent); callTilesMark(); }));
-  S.ctile = ''; S.hub = { mode: 'next', cur: 0, order: [], first: false, advance: null, title: '' };
-  callTilesLoad(); if (work) hubNext(); hubList({ status: work ? 'due' : '' });
+  S.ctile = ''; S.hub = { mode: 'next', cur: 0, order: [], first: false, advance: null, title: '', back: null };
+  const proc = work && S.hubStart === 'new'; S.hubStart = '';
+  if (!proc && location.hash === '#process') history.replaceState(null, '', '#hub');
+  callTilesLoad(); if (proc) { hubProc(); hubList({ status: 'new', title: 'New to process' }); } else { if (work) hubNext(); hubList({ status: work ? 'due' : '' }); }
 }
+/* 14 Dec 2026 (Cai: Process merged in): the "New to process" tile, above the call list tiles */
+function hubNewTile() { S.ctile = 'new'; hubProc(); hubList({ status: 'new', title: 'New to process' }); }
+/* leaving New to process: the address goes back to #hub */
+const hubLeaveProc = () => { if (location.hash === '#process') history.replaceState(null, '', '#hub'); };
+/* on a phone (one column) the middle is above the list: bring it into view when a name in the list opens there */
+const midShow = () => { const c = $('#nextc'); if (c && c.getBoundingClientRect().top < 0) c.scrollIntoView({ block: 'start' }); };
 /* the list on the right; in the Call Hub a tap on a name opens it in the middle (people who can't call get their page, as before) */
 function hubList(init) {
   const work = workAny() && $('#nextc');
-  listPanel($('#lst'), { ...init, onPick: work ? (id) => { S.hub.mode = 'list'; S.hub.title ||= 'Call list'; hubOpen(id); } : null, onRows: (rows) => hubRows(rows) });
+  /* 14 Dec: a new applicant (not yet processed) opens in the New to process form; anyone else on the call card */
+  listPanel($('#lst'), { ...init, onPick: work ? (id) => { if (S.hub.newIds?.has(id)) { S.ppick = id; if (S.hub.mode !== 'proc') { hubProc(); } else procBody(); return midShow(); } if (S.hub.mode === 'proc') { S.ctile = ''; callTilesMark(); } hubLeaveProc(); S.hub.mode = 'list'; S.hub.title ||= 'Call list'; hubOpen(id); midShow(); } : null, onRows: (rows) => hubRows(rows) });
 }
 function hubTab(status, title) {
   if (!$('#nextc')) return hubList({ status });
+  hubLeaveProc();
   S.hub = { mode: 'list', cur: 0, order: [], first: true, advance: null, title };
   $('#nextc').innerHTML = 'Loading…'; hubList({ status });
 }
 function hubRows(rows) {
-  const H = S.hub, ids = rows.map((x) => +x.id);
+  const H = S.hub, ids = rows.map((x) => +x.id); H.newIds = new Set(rows.filter((x) => x.status === 'new').map((x) => +x.id));
   if (H.mode !== 'list' || !$('#nextc')) { H.order = ids; return hubMarkRow(); }
   if (H.first) { H.first = false; H.order = ids; return ids.length ? hubOpen(ids[0]) : hubEmpty(); }
   if (H.advance) {   /* the one after the person just done, in the order the list had; else the top of the list */
@@ -549,7 +577,7 @@ async function hubOpen(id, nx = null) {
 }
 async function hubNext() {
   const r = await tryDo(() => api('hubnext', { loc: locParam(), skip: S.hubSkip.join(',') })); if (!r) return;
-  const a = r.a, c = $('#nextc'); if (!c) return; S.hub.mode = 'next';
+  const a = r.a, c = $('#nextc'); if (!c) return; S.hub.mode = 'next'; S.hub.back = null;
   if (!a) { S.hub.cur = 0; hubMarkRow(); c.innerHTML = `<h2>Next to call</h2><p class="mute">No one is due right now.</p>${S.hubSkip.length ? '<button class="s" id="unsk">Show the skipped ones again</button>' : ''}`; if ($('#unsk')) $('#unsk').onclick = () => { S.hubSkip = []; hubNext(); }; return; }
   hubCard(a, r);
 }
@@ -583,21 +611,25 @@ async function hubCard(a, nx) {
   if ($('#cunhold')) $('#cunhold').onclick = () => tryDo(async () => { await post('unhold', { id: a.id }); toast('Back on the call list.'); stay(); });
   $('#csave').onclick = () => tryDo(async () => { dirty = true; await saveFields(); toast('Saved.'); stay(); });
   $('#cskip').onclick = () => { if (H.mode === 'list') { const i = H.order.indexOf(a.id), nxt = H.order[i + 1] ?? H.order.find((x) => x !== a.id); return nxt ? hubOpen(nxt) : hubEmpty('Nobody else here.'); } S.hubSkip.push(a.id); hubNext(); };
+  /* 14 Dec 2026 (Cai: "instead of it opening up separately, can we make it open up in the middle?"): their full page opens here, with Back */
+  H.back = () => (H.mode === 'list' ? hubOpen(a.id) : hubNext());
   $('#copen').onclick = () => openApp(a.id);
   wireRate(c); wireViewNotes(c); wirePick(c, a, stay);
 }
 async function callTilesLoad() {
   const r = await tryDo(() => api('calltiles', { loc: locParam() })); if (!r || !$('#ctiles')) return;
+  if ($('#ntile')) { $('#ntile').innerHTML = `<button class="stat ctile ntile" data-c="new" title="New applicants not processed yet: opens the next one in the middle (the old Process tab)"><span>New to process</span><b>${r.newN ?? 0}</b></button>`; $('#ntile .stat').onclick = hubNewTile; }
   $('#ctiles').innerHTML = CTILES.map(([k, n, t]) => `<button class="stat ctile" data-c="${k}" title="${h(t)}"><span>${n}</span><b>${r.tiles[k]}</b></button>`).join('');
   $$('#ctiles .stat').forEach((b) => (b.onclick = () => { S.ctile = b.dataset.c; hubTab('c:' + b.dataset.c, b.querySelector('span').textContent); callTilesMark(); }));
   callTilesMark();
 }
-const callTilesMark = () => $$('#ctiles .stat').forEach((b) => b.classList.toggle('on', b.dataset.c === S.ctile));
+const callTilesMark = () => $$('#ctiles .stat, #ntile .stat').forEach((b) => b.classList.toggle('on', b.dataset.c === S.ctile));
 async function hubStatsLoad() {
   if (!$('#stats')) return;
   const r = await tryDo(() => api('hubstats', { loc: locParam(), mine: S.hubMine ? '1' : '' })); if (!r || !$('#stats')) return;
   $('#stats').innerHTML = STATN.map(([k, n]) => `<button class="stat" data-k="${k}"><span>${n}</span><b>${r.stats[k].n}</b></button>`).join('');
-  $$('#stats .stat').forEach((b) => (b.onclick = () => { const el = $('#pstatl'); el.className = 'card inset'; listPanel(el, { ids: r.stats[b.dataset.k].ids.join(',') || '0', title: b.querySelector('span').textContent + ' today', onClear: () => { el.innerHTML = ''; el.className = ''; } }); }));
+  /* 14 Dec: a Today tile lists its people in the Call Hub's right list (Clear goes back to the new ones) */
+  $$('#stats .stat').forEach((b) => (b.onclick = () => { hubList({ ids: r.stats[b.dataset.k].ids.join(',') || '0', title: b.querySelector('span').textContent + ' today', onClear: () => hubList({ status: 'new', title: 'New to process' }) }); const l = $('#lst'); if (l && l.getBoundingClientRect().top > innerHeight) l.scrollIntoView({ block: 'start' }); }));
 }
 /* ---- the list (Call Hub right side; People merged in 9 Dec 2026; Process's Today tiles) ---- */
 async function listPanel(el, init = {}) {
@@ -626,12 +658,25 @@ async function listPanel(el, init = {}) {
 /* ---- the applicant (drawer) ---- */
 /* 9 Dec 2026: the call-list sequence step someone is due for (Day 1 = the next work day after they came in, and so on) */
 const seqChip = (q) => q ? `<div class="small"><span class="chip ${q.when === 'ahead' ? '' : 'st-react'}" title="Call-list sequence: mark it with ${h(S.me.outcomes[q.outcome] || q.outcome)}">${h(q.step)} · ${q.when === 'today' ? 'due today' : q.when === 'late' ? 'due since ' + fmtD(q.due) : 'due ' + fmtD(q.due)}</span></div>` : '';
+/* 14 Dec 2026 (Cai: "So in the call hub, on the right side when clicking a candidate, instead of it opening up separately, can we make it
+   open up in the middle?"): on the Call Hub (for people who call) their full page opens in the middle column, with "Back to the call
+   card" (or "Back to New to process"); everywhere else (Calendar, Brought on board, Reports, the Dashboard) it is the drawer, as before. */
 async function openApp(id) {
   const r = await tryDo(() => api('applicant', { id })); if (!r) return; const a = r.a; await locFor(a);
-  $('.drawer')?.remove(); const d = document.createElement('div'); d.className = 'drawer'; document.body.append(d);
-  const close = () => d.remove(), again = () => { close(); openApp(id); };
+  const mid = S.view === 'hub' && S.hub && $('#nextc');
+  let d, close, again;
+  $('.drawer')?.remove();
+  if (mid) {
+    const H = S.hub, back = H.back || (() => (H.mode === 'proc' ? hubProc() : hubNext()));
+    mid.innerHTML = ''; d = document.createElement('div'); d.className = 'hpage'; mid.append(d); H.cur = id; hubMarkRow();
+    close = () => { if (d.isConnected) back(); }; again = () => { callTilesLoad(); $('#lst')?._reload?.(); openApp(id); }; midShow();
+  } else {
+    d = document.createElement('div'); d.className = 'drawer'; document.body.append(d);
+    close = () => d.remove(); again = () => { close(); openApp(id); };
+  }
+  const xBtn = mid ? `<div class="row hback"><button class="s" id="dx">&larr; Back to ${S.hub.mode === 'proc' ? 'New to process' : 'the call card'}</button><span class="small mute">Their full page</span></div>` : '<button class="x s" id="dx">Close</button>';
   const ivs = a.interviews.map((i) => `<tr><td>${h(i.round_name)}</td><td>${fmtT(i.start)}</td><td>${h(i.status)}${i.confirmed ? ' · confirmed' : ''}</td><td class="small">${h(i.booked_by)}</td><td class="small">${h(i.done_by)}</td><td>${i.status === 'booked' && a.may.mark ? `<button class="s" data-iv="${i.id}" data-st="confirmed">Confirmed</button><button class="s" data-iv="${i.id}" data-st="showed">Showed</button><button class="s" data-iv="${i.id}" data-st="noshow">No-show</button><button class="s" data-iv="${i.id}" data-st="cancelled">Cancel</button>` : ''}</td></tr>`).join('');
-  d.innerHTML = `<button class="x s" id="dx">Close</button><h2>${h(a.name || '(no name)')} ${chip(a.status)}${a.opted_out ? ' <span class="chip st-removed">Opted out</span>' : ''}${a.no_email ? ' <span class="chip">No email</span>' : ''}</h2>${seqChip(a.seq)}<div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}${a.vetted_by ? ' · vetted by ' + h(a.vetted_by) : ''}${a.status === 'hold' ? (a.hold_until ? ' · on hold until ' + fmtHold(a.hold_until) : ' · on hold, no date') : ''}${a.react_n ? ' · reactivated ' + fmtD(a.react_at) : ''}${a.hire_role || a.start_date ? ' · ' + h([a.hire_role, a.start_date && 'starts ' + a.start_date, a.onboard_by && 'brought on by ' + a.onboard_by].filter(Boolean).join(', ')) : ''}</div>
+  d.innerHTML = `${xBtn}<h2>${h(a.name || '(no name)')} ${chip(a.status)}${a.opted_out ? ' <span class="chip st-removed">Opted out</span>' : ''}${a.no_email ? ' <span class="chip">No email</span>' : ''}</h2>${seqChip(a.seq)}<div class="small mute">#${a.id} · ${h(a.loc_name)} · applied ${fmtT(a.applied_at)}${a.removed_reason ? ' · removed: ' + h(a.removed_reason) : ''}${a.next_at ? ' · next call ' + fmtT(a.next_at) : ''}${a.owner ? ' · owner ' + h(a.owner) : ''}${a.vetted_by ? ' · vetted by ' + h(a.vetted_by) : ''}${a.status === 'hold' ? (a.hold_until ? ' · on hold until ' + fmtHold(a.hold_until) : ' · on hold, no date') : ''}${a.react_n ? ' · reactivated ' + fmtD(a.react_at) : ''}${a.hire_role || a.start_date ? ' · ' + h([a.hire_role, a.start_date && 'starts ' + a.start_date, a.onboard_by && 'brought on by ' + a.onboard_by].filter(Boolean).join(', ')) : ''}</div>
   ${holdNoteBox(a)}
   ${a.opted_out ? '<div class="warn small">They asked not to be contacted: nothing is written to the outbox for them, and reactivation never picks them.' + (a.may.admin ? ' <button class="s" id="doptin">Clear the opt-out</button>' : '') + '</div>' : ''}
   ${a.may.mark ? rateBox(a) : ''}${dupBox(a)}${a.may.work ? appFieldsForm(a, 'd') + `<label>Notes</label><textarea id="dnotes">${h(a.notes)}</textarea>` : `<p>${h(a.phoneShow)} · ${h(a.email)} · ${h(a.job)} · ${h(a.source)}</p>`}${readBox(a)}

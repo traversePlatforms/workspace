@@ -10,7 +10,7 @@
 declare(strict_types=1);
 if (realpath((string) ($_SERVER['SCRIPT_FILENAME'] ?? '')) === realpath(__FILE__)) { http_response_code(404); exit; }
 umask(0077);
-const HIRE_BUILD = '2026-12-11.1';
+const HIRE_BUILD = '2026-12-14.1';
 const IS_LOCAL = PHP_SAPI === 'cli-server' || PHP_SAPI === 'cli';
 if (!defined('DATA_DIR')) {
     $d = getenv('HIRE_DATA');
@@ -456,7 +456,7 @@ function cadOutcome(array $a, string $o, string $by, int $now): ?array {
    hold = status On hold. offhold = back on the call list from On hold (taken off by hand, by its date, or reactivated from On hold)
    and not called since. Otherwise the last call since they came back on the list: No answer, LM1, LM2, LM3 (the Left message 1-3
    buttons). open = not called yet since they came on the list (or reactivated), or the last call was something else (a call back,
-   a booking link sent, a no-show back on the list). New applicants not yet processed are under Process, not here. */
+   a booking link sent, a no-show back on the list). New applicants not yet processed are under the Call Hub's New to process, not here. */
 const CALL_TILES = ['open' => 'New / Open', 'noanswer' => 'No answer', 'lm1' => 'LM1', 'lm2' => 'LM2', 'lm3' => 'LM3', 'hold' => 'On hold', 'offhold' => 'Came off hold'];
 function callStates(array $locIds): array {
     $in = inList($locIds); $out = [];

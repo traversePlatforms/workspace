@@ -5,8 +5,9 @@ export default ({ c, view }) => {
   def('h-dash.png', async () => { await c.size(1280, 900); await view('dash');
     await c.shot('h-dash.png', { area: `[document.querySelector('header, .top, nav'), ...[...document.querySelectorAll('h3, h4, .sec')].filter(e=>/1st interview/.test(e.textContent)&&e.getClientRects().length).slice(0,1)]`, pad: 4, marks: [
       { el: `document.querySelector('nav')`, n: 1, pad: 2 }, { el: `$q('button',/Add applicant/)`, n: 2, pad: 2 }] }); });
-  def('h-process.png', async () => { await view('process');
-    await c.shot('h-process.png', { pad: 4, marks: [{ el: `document.querySelector('input[type=search], input[placeholder^="Search"]')`, n: 1, pad: 2 }] }); });
+  /* 14 Dec 2026: Process is the Call Hub's "New to process" tile */
+  def('h-process.png', async () => { await view('hub'); await c.tap(`document.querySelector('#ntile .stat')`, 1300);
+    await c.shot('h-process.png', { pad: 4, marks: [{ el: `document.querySelector('#ntile .stat')`, n: 1, pad: 2 }, { el: `document.querySelector('#psearch')`, n: 2, pad: 2 }] }); });
   def('h-hub.png', async () => { await view('hub');
     await c.shot('h-hub.png', { pad: 4, marks: [
       { el: `$q('button, .tile, div',/^\\s*New \\/ Open/)`, n: 1, pad: 2 },

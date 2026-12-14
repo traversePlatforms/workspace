@@ -341,7 +341,9 @@ function handle(string $action, bool $isPost, array $b): array {
         if (!$row) fail('No such schedule.', 404);
         return ['preview' => schedRun($row, $now, $ME, false)];
     }
-    if ($action === 'calltiles') { return ['tiles' => callTiles(scope($me, $L)), 'names' => CALL_TILES]; }
+    if ($action === 'calltiles') {   /* 14 Dec (Cai: Process merged into the Call Hub): newN = the "New to process" tile */
+        $ids = scope($me, $L); return ['tiles' => callTiles($ids), 'names' => CALL_TILES, 'newN' => (int) val("SELECT COUNT(*) FROM applicants WHERE loc_id IN (" . inList($ids) . ") AND status = 'new'")];
+    }
     if ($action === 'hubnext') { $ids = scope($me, $L, 'work'); $n = hubQueue($ids, array_map('intval', array_filter(explode(',', (string) ($b['skip'] ?? ''))))); return ['a' => $n['first'] ? detail(app($n['first']), $me) : null, 'why' => $n['why'], 'waiting' => $n['count']]; }
     if ($action === 'hubstats') { $ids = scope($me, $L, 'work'); return ['stats' => hubStats($ids, ($b['mine'] ?? '') === '1' ? $ME : '')]; }
     if ($action === 'slots') {

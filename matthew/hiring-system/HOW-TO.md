@@ -79,7 +79,7 @@ Email sending (off until a mailbox is connected), texting (phase 2, after the ca
 
 ## For changes
 
-Code: `matthew/hiring-system/` in the repo. Tests: `node matthew/hiring-system/tests/hiring-test.mjs` (615 checks) and, for the screens in a browser, `tests/hiring-screens.mjs`. Deploy: `bash matthew/hiring-system/tools/deploy-hiring.sh <label>` (must end "deploy: OK"). The data lives beside public_html in `hiring-data/`, never served; the demo copy in `hiring-data/demo/`. `php hire.php demoreset` (in the api folder) refills the demo from the command line; `php hire.php check --demo` counts it.
+Code: `matthew/hiring-system/` in the repo. Tests: `node matthew/hiring-system/tests/hiring-test.mjs` (630 checks) and, for the screens in a browser, `tests/hiring-screens.mjs`. Deploy: `bash matthew/hiring-system/tools/deploy-hiring.sh <label>` (must end "deploy: OK"). The data lives beside public_html in `hiring-data/`, never served; the demo copy in `hiring-data/demo/`. `php hire.php demoreset` (in the api folder) refills the demo from the command line; `php hire.php check --demo` counts it.
 
 ## Added 9 December, evening: Cai's real questions and corrections
 
@@ -97,3 +97,8 @@ Code: `matthew/hiring-system/` in the repo. Tests: `node matthew/hiring-system/t
 - **The questionnaire goes with the Final round**: Englewood's Final Round confirmation already carries the private questionnaire link (Cai's 25 questions); a new location sends it by itself when someone is booked into its Final round (once it has questions). Held like every message.
 - All of it is in **Demo** too: the five rounds with people in each, the Dashboard filled in, and three made-up schedules with their dry runs in the log.
 
+## Added 14 December: Cai's round 7
+
+- **Process is part of the Call Hub** (Cai: "I don't think we need a separate process and call hub tab"). The **New to process** tile at the top left of the Call Hub opens the next new applicant in the middle with the same form as before: search, Newest / Oldest first, Today's numbers, Save (Enter) to the call list, Book now, Skip, Remove, On hold with a day, time and note. After Save the next new one opens. The new ones are listed on the right. Old #process links land there.
+- **Their page opens in the middle** (Cai: "instead of it opening up separately, can we make it open up in the middle?"). On the Call Hub, **Open their page** shows the full page in the middle column; **Back to the call card** (or Back to New to process) returns. Elsewhere (Dashboard, Calendar, Brought on board, Reports) it still slides in from the right.
+- Both are in **Demo** too.
