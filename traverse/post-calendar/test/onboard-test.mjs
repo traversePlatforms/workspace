@@ -178,7 +178,10 @@ try {
   const md = readFileSync(join(SITE, INST.peak.data, 'brand', 'brand-guide.md'), 'utf8');
   ok(md.includes('Tip Tuesday') && md.includes('Winter Classic') && md.includes('Fun, Welcoming, Community') && md.includes('Never AI-made pictures'), 'the brand guide holds her answers and the standing rules');
   ok(!md.includes('tyler@example.com'), 'who-else-should-help is NOT in the drafting guide');
+  const kit = JSON.parse(readFileSync(join(SITE, INST.peak.data, 'brand', 'brand-kit.json'), 'utf8'));
+  ok(kit.voice === 'Fun, Welcoming, Community' && kit.emoji === 'A few' && kit.words.love === 'Dink' && kit.words.never === 'Pickler' && kit.look.logo === 'On designed graphics only' && /^[0-9a-f]{16}$/.test(kit.sha) && !JSON.stringify(kit).includes('tyler@example.com'), 'the brand kit (for the Design studio and Emails) holds her voice, words and look, with the guide\'s sha, never the helpers');
   const fin2 = await call('peak', 'obfinish', {}, '', 'c'); ok(fin2.ok && !fin2.first && !fin2.ticket, 'Finish again (a revision): guide saved, no second build');
+  ok(JSON.parse(readFileSync(join(SITE, INST.peak.data, 'brand', 'brand-kit.json'), 'utf8')).sha === kit.sha, 'the same answers finished again keep the same sha (so the Emails redraft does not run twice)');
   const ms2 = await call('peak', 'obstate', undefined, '', 'm'); ok(ms2.done > 0 && ms2.answers.q8 && ms2.uploads.length === 2, 'Matthew sees Cammie\'s finished answers and uploads');
 
   /* ---- 4. the build path (jv.php posts build) ---- */
@@ -373,7 +376,7 @@ try {
     /* a fresh small guide: 2 a week, one series for 2 weeks, one event */
     const small = JSON.parse(JSON.stringify(ANS)); small.q2 = { a: { per: { Facebook: { picks: ['2'] }, Instagram: { picks: ['2'] } }, own: '' } }; small.q3.days.picks = ['Tue', 'Sat'];
     small.q18.rows = { series: [{ name: 'Tip Tuesday', often: 'Every week', day: 'Tue', start: day(1), end: day(14) }], events: [{ kind: 'Tournament', name: 'Winter Classic', date: day(10), ahead: '1' }] };
-    const d = join(SITE, INST.peak.data, 'brand'); for (const f of ['first-plan.json', 'brand-guide.json', 'brand-guide.md']) { try { spawnSync('rm', ['-f', join(d, f)]); } catch {} }
+    const d = join(SITE, INST.peak.data, 'brand'); for (const f of ['first-plan.json', 'brand-guide.json', 'brand-guide.md', 'brand-kit.json']) { try { spawnSync('rm', ['-f', join(d, f)]); } catch {} }
     writeFileSync(join(d, 'answers.json'), JSON.stringify({ answers: small, step: 22, uploads: JSON.parse(readFileSync(join(d, 'answers.json'), 'utf8')).uploads || [], done: 0 }));
     runner(['clearposts', 'peak', '--backup', join(T, 'cleared3.json'), '--go']);
     const f = await call('peak', 'obfinish', {}, '', 'c'); ok(f.ok && f.ticket, 'e2e: Finish opened the build ' + f.ticket + ' with ' + f.plan.items.length + ' slots');

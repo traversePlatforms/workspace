@@ -51,6 +51,8 @@ Each post shows its date and time (Mountain time), its status, where it goes (FB
 
 It saves as you go and stays a draft until it is approved.
 
+Peak: once Cammie finishes the brand guide interview, J.A.R.V.I.S. builds her first month as drafts from her answers. The Design studio and Peak's emails follow the same guide.
+
 ## 4. Approving a post (approvers)
 
 1. Open the post.

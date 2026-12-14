@@ -251,7 +251,14 @@ build|guide` (the only tools the build session has). Only `PC_OB_APPS` (peak) ha
   the burst only once the conversation is answered. The preview plays a simulation marked "Preview: nothing is being built" and asks the
   server nothing. Reduced motion: a still globe, fades only. Visual only: questions, data, the build and the switch are unchanged.
 - The guide is added to every later posts and tool session's prompt for that company. `php runner.php brandguide peak [--preview]`
-  prints it.
+  prints it (`--kit`: the short kit below).
+- **One brand guide for every Peak app (14 Dec, Matthew: "when cammie finishes her interview the post calendar should populate ... but
+  so should the design studio ... all the updated version of the email html I want it to also redo"):** Finish also writes
+  `brand/brand-kit.json` (`pcObKit`: her voice, emoji, words she loves and never, audience, call to action, logo rule, look, #hex
+  colours and studio fonts she typed, who may be in photos, off-limits; `sha` = her answers' fingerprint, the same answers finished
+  again keep it). The Peak desk's Design studio reads the guide and the kit on every J.A.R.V.I.S. design (assistant-private/design-chat.php)
+  and says "following Cammie's brand guide". Peak's Emails app redrafts every email to it once per sha (outbox `auto/public/brand.php`,
+  started by `tools/peak-golive-watch.sh`, which now keeps running after going live for this one check).
 
 ## Designed cards: Change photo, and photos on a change request (19 Nov 2026)
 

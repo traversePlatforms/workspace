@@ -144,7 +144,7 @@ if ($cmd === 'restorepost') {
          it only lists. Refuses an approved, publishing or published post.
      php runner.php practice <client> on|off     practice approvals on its held platforms (linkedin.php pcSetPractice)
      php runner.php onboarding <client> on "Name"[,"Name"] | off | status    the switch (and who it is for)
-     php runner.php brandguide <client> [--preview]   the finished guide as J.A.R.V.I.S. reads it ---- */
+     php runner.php brandguide <client> [--preview] [--kit]   the finished guide as J.A.R.V.I.S. reads it (--kit: the short kit the other apps read) ---- */
 if ($cmd === 'clearposts') {
     $cid = (string) ($args[1] ?? ''); $bi = array_search('--backup', $args, true); $bk = $bi !== false ? (string) ($args[$bi + 1] ?? '') : '';
     $ki = array_search('--keep-by', $args, true); $keep = $ki !== false ? trim((string) ($args[$ki + 1] ?? '')) : ''; $go = in_array('--go', $args, true);
@@ -188,7 +188,7 @@ if ($cmd === 'onboarding') {
     $c = pcObCfg(); $A = pcObRead(false);
     echo 'onboarding ', $c['on'] ? 'ON' : 'off', ' for ', implode(', ', $c['for']) ?: '(nobody)', '; answers: ', $A['done'] ? 'finished ' . pcWall((int) $A['done']) : ($A['started'] ? 'started, step ' . $A['step'] : 'none'), ', ', count((array) $A['uploads']), ' upload(s)', $A['ticket'] !== '' ? ', build conversation ' . $A['ticket'] : '', "\n"; exit(0);
 }
-if ($cmd === 'brandguide') { $pv = in_array('--preview', $args, true); $f = pcObDir($pv) . '/brand-guide.md'; if (!is_file($f)) { fwrite(STDERR, "no finished brand guide\n"); exit(1); } echo file_get_contents($f); exit(0); }
+if ($cmd === 'brandguide') { $pv = in_array('--preview', $args, true); $f = pcObDir($pv) . (in_array('--kit', $args, true) ? '/brand-kit.json' : '/brand-guide.md'); if (!is_file($f)) { fwrite(STDERR, "no finished brand guide\n"); exit(1); } echo file_get_contents($f); exit(0); }
 if ($cmd === 'linkedin') {   /* what the page shows, never tokens */
     $S = pcState(); echo 'LinkedIn app keys on the server: ', pcLiApp() ? 'yes' : 'no', "\n";
     foreach (PC_LI_CLIENTS as $cid) {

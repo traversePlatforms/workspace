@@ -16,6 +16,7 @@ declare(strict_types=1);
  *   brand/uploads/         her photos and videos (u<hex>.jpg|.mp4|.mov and u<hex>.t.jpg thumbnails); never in public_html
  *   brand/brand-guide.md   the finished guide, read by J.A.R.V.I.S. for every future draft of this company (jv.php posts guide)
  *   brand/brand-guide.json the same, as data, plus the plan (the dated slots the first build fills)
+ *   brand/brand-kit.json   her rules as short data for the other Peak apps (Design studio, Emails brand redraft), with her answers' sha (14 Dec)
  *   brand-preview/         Matthew's preview run: the same files, never a build, never seen by anyone else */
 if (!defined('PC')) { http_response_code(404); exit; }
 
@@ -317,13 +318,35 @@ function pcObGuideMd(array $A, string $company, array $plan): string {
     $L[] = '- No invented facts: no prices, dates, names, scores or numbers she did not give. Where a fact is missing, write around it or leave a [bracketed] gap for her.';
     return implode("\n", $L) . "\n";
 }
+/* ---- the shared brand kit (14 Dec 2026, Matthew: "when cammie finishes her interview the post calendar should populate customize to her answers
+   and brand vision and board but so should the design studio ... all the updated version of the email html I want it to also redo"). One short
+   file beside the guide that the other apps read (the Peak desk's Design studio, the Emails app's brand redraft): her rules pulled out of the
+   answers, nothing invented. brand-guide.md stays the whole guide; this is the part a tool needs as data. sha = her answers' fingerprint, so
+   an app can tell when she changed her answers and finished again. */
+const PC_OB_FONTS = ['Golos Text', 'Inter', 'Montserrat', 'Bebas Neue', 'Great Vibes', 'Cormorant Garamond'];   /* the fonts the Design studio has */
+function pcObKit(array $A, string $company): array {
+    $say = fn(string $q, string $k = 'a') => pcObSay($A, $q, $k);
+    $look = pcObOwn($A, 'q16', 'look') . ' ' . pcObOwn($A, 'q16', 'logo') . ' ' . pcObOwn($A, 'q21');
+    preg_match_all('/#[0-9a-fA-F]{6}\b/', $look, $m); $hex = array_values(array_unique(array_map('strtoupper', $m[0])));
+    $fonts = array_values(array_filter(PC_OB_FONTS, fn($f) => stripos($look, $f) !== false));
+    $notes = fn(string $q) => trim(implode(', ', pcObPicks($A, $q, 'note')) . (pcObOwn($A, $q, 'note') !== '' ? '. In her words: ' . pcObOwn($A, $q, 'note') : ''));
+    $caps = pcObOwn($A, 'q12');
+    return ['company' => $company, 'at' => (int) ($A['done'] ?: pcNow()), 'by' => (string) ($A['finishedBy'] ?: $A['by']), 'sha' => substr(sha1(json_encode([$A['answers'], array_column((array) $A['uploads'], 'id')])), 0, 16),   /* her answers' fingerprint: the same answers finished again = the same sha, so nothing is redrafted twice */
+        'voice' => $say('q8'), 'emoji' => $say('q9'), 'hashtags' => ['use' => $say('q10', 'use'), 'avoid' => $say('q10', 'avoid')],
+        'words' => ['love' => $say('q11', 'love'), 'never' => $say('q11', 'never')], 'captions' => $caps,
+        'audience' => $say('q5'), 'action' => $say('q6'), 'oneThing' => $say('q7'),
+        'look' => ['logo' => $say('q16', 'logo'), 'style' => $say('q16', 'look'), 'colours' => $hex, 'fonts' => $fonts, 'prefer' => $say('q15')],
+        'photos' => ['who' => $say('q17'), 'likes' => $notes('q13'), 'dislikes' => $notes('q14')], 'offLimits' => $say('q20'), 'anythingElse' => $say('q21'),
+        'rules' => ['Real photos only (hers or Peak\'s own); never AI-made pictures.', 'No invented facts: no prices, dates, names or numbers she did not give; a missing fact stays a [bracketed] gap.']];
+}
 /** finish: the guide and plan written (live: brand/; preview: brand-preview/). Returns [guide, plan, first time?] */
 function pcObFinish(bool $preview, string $by, string $company): array {
     $first = false;
     $A = pcObEdit($preview, function (array &$A) use ($by, &$first) { $first = !$A['done']; $A['done'] = pcNow(); $A['finishedBy'] = $by; return $A; });
     $plan = pcObPlan($A); $md = pcObGuideMd($A, $company, $plan); $d = pcObDir($preview);
     $J = ['company' => $company, 'by' => $by, 'at' => pcNow(), 'answers' => $A['answers'], 'uploads' => $A['uploads'], 'helpers' => pcObOwn($A, 'q4', 'helpers'), 'plan' => $plan];
-    foreach (['brand-guide.md' => $md, 'brand-guide.json' => json_encode($J, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)] as $f => $s) { $t = $d . '/.' . $f . '.tmp'; file_put_contents($t, (string) $s); @chmod($t, 0600); rename($t, $d . '/' . $f); }
+    $K = pcObKit($A, $company);
+    foreach (['brand-guide.md' => $md, 'brand-guide.json' => json_encode($J, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), 'brand-kit.json' => json_encode($K, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)] as $f => $s) { $t = $d . '/.' . $f . '.tmp'; file_put_contents($t, (string) $s); @chmod($t, 0600); rename($t, $d . '/' . $f); }
     if ($first && !$preview) @copy($d . '/brand-guide.json', $d . '/first-plan.json');   /* the build works from the plan as it was at the first Finish */
     return [$md, $plan, $first];
 }
