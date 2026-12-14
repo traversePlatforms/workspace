@@ -42,6 +42,20 @@
     var s = el('span', null, it.line), i = el('i', null, it.ext ? 'Open ↗' : 'Open ›'); i.setAttribute('aria-hidden', 'true'); s.appendChild(i); a.appendChild(s);
     return a;
   }
+  /* A bubble that holds other bubbles (14 Dec 2026, Matthew: "Instead of the traverse app having all the editions in the home there needs to be
+     a bubble that says Field sales app. And then within that bubble can be all the editions"): an item with sub: [...] is a button; a tap
+     opens its own tiles under the row (a tap again closes it). */
+  function groupTile(it, sec) {
+    var a = el('button', 'tile grp'); a.type = 'button'; a.setAttribute('role', 'listitem'); a.setAttribute('aria-expanded', 'false'); if (it.k) a.setAttribute('data-app', it.k);
+    var ic = el('span', 'ic'); ic.innerHTML = IC[it.ic] || ''; a.appendChild(ic);
+    a.appendChild(el('b', 'nm', it.name)); a.appendChild(el('span', 'd', it.line || (it.sub.length + ' editions'))); a.appendChild(el('i', 'grpm', 'Open ›'));
+    var box = el('div', 'subtiles'); box.hidden = true; box.setAttribute('data-group', it.k || '');
+    box.appendChild(el('h3', 'subh', it.name));
+    var g = el('div', 'tiles'); g.setAttribute('role', 'list'); it.sub.forEach(function (x) { g.appendChild(tile(x)); }); box.appendChild(g);
+    a.addEventListener('click', function () { var open = box.hidden; box.hidden = !open; a.setAttribute('aria-expanded', open ? 'true' : 'false'); a.classList.toggle('on', open); if (open) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); });
+    sec._subs = (sec._subs || []).concat([box]);
+    return a;
+  }
   function tile(it) {
     var a = el(it.soon ? 'div' : 'a', 'tile' + (it.soon ? ' soon' : '')); a.setAttribute('role', 'listitem');
     if (!it.soon) { a.href = it.href; if (it.ext) { a.target = '_blank'; a.rel = 'noopener'; } a.addEventListener('click', go(it)); }
@@ -321,8 +335,8 @@
     /* small: true (12 Dec 2026, Matthew: "make those widget a little bit smaller still keep the graphic and url just maybe small so that all 4
        can fit on the line"): four to a row on a computer, two by two on a phone */
     var g = el('div', s.kind === 'clients' ? 'clients' + (s.small ? ' sm' : '') : s.kind === 'stats' ? 'svs' : 'tiles' + (s.items.length === 5 ? ' five' : '')); g.setAttribute('role', 'list');
-    s.items.forEach(function (it) { g.appendChild(s.kind === 'clients' ? client(it) : s.kind === 'stats' ? statsCard(it) : tile(it)); });
-    sec.appendChild(g); main.appendChild(sec);
+    s.items.forEach(function (it) { g.appendChild(s.kind === 'clients' ? client(it) : s.kind === 'stats' ? statsCard(it) : it.sub ? groupTile(it, sec) : tile(it)); });
+    sec.appendChild(g); (sec._subs || []).forEach(function (x) { sec.appendChild(x); }); main.appendChild(sec);
   });
   var d = $('today'); if (d) d.textContent = new Date().toLocaleDateString('en-US', { timeZone: 'America/Denver', weekday: 'long', month: 'long', day: 'numeric' });
   var LOOKS = { auto: ['Look: Auto (follows this device)', '<path d="M12 3a9 9 0 1 0 0 18z" fill="currentColor"/><circle cx="12" cy="12" r="9"/>'],

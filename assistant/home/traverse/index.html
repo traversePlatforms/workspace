@@ -35,18 +35,19 @@ window.HOME = { sections: [
     { k: 'posts', name: 'Posts', line: 'Traverse’s post calendar', href: '/posts-b7bd0e/', ic: 'posts' },
     /* 12 Dec 2026 (Matthew: "remove the site stat bubble now that we have the larger site stat widget"; "there is a website bubble and a
        larger website bubble. lets get rid of the smaller one"): the Site stats and Website tiles are gone; the cards below do both */
-    { k: 'docs', name: 'Documents', line: 'Every Traverse PDF and document', href: '/docs-6c1f4e/?c=traverse', ic: 'docs' }
-  ] },
-  /* Traverse app (13 Dec 2026, Matthew: "The traverse home page needs to have the traverse app" ... "All five editions but also add the houston
-     editon and the solar exit edition"): one tile per install, each opening its own sign-in. Sixfold 365 stays on the Sixfold home. */
-  { title: 'Traverse app', kind: 'tiles', items: [
-    { k: 'app-tr', name: 'Roofing', line: 'TraverseRoofing', href: '/tr-cb2e8587/', ic: 'app' },
-    { k: 'app-ty', name: 'Yards', line: 'Traverse Lawn & Landscape', href: '/ty-25604fff/', ic: 'app' },
-    { k: 'app-ts', name: 'Solar', line: 'TraverseSolar', href: '/ts-016064fc/', ic: 'app' },
-    { k: 'app-tq', name: 'Pest', line: 'TraversePest', href: '/tq-9cf8d9de/', ic: 'app' },
-    { k: 'app-tg', name: 'Security', line: 'TraverseSecurity', href: '/tg-3b0b89e7/', ic: 'app' },
-    { k: 'app-hl', name: 'Houston', line: 'Houston Lawn (test install)', href: '/hl-f98938/', ic: 'app' },
-    { k: 'app-tx', name: 'Solar Exit', line: 'The Solar Exit proof of concept', href: '/tx-5e1f0a3c/', ic: 'app' }
+    { k: 'docs', name: 'Documents', line: 'Every Traverse PDF and document', href: '/docs-6c1f4e/?c=traverse', ic: 'docs' },
+    /* Field sales app (14 Dec 2026, Matthew: "Instead of the traverse app having all the editions in the home there needs to be a bubble that
+       says Field sales app. And then within that bubble can be all the editions"); the editions were their own row from 13 Dec ("All five
+       editions but also add the houston editon and the solar exit edition"). Each opens its own sign-in; Sixfold 365 stays on the Sixfold home. */
+    { k: 'fieldapp', name: 'Field sales app', line: 'All 7 editions: tap to open', ic: 'app', sub: [
+      { k: 'app-tr', name: 'Roofing', line: 'TraverseRoofing', href: '/tr-cb2e8587/', ic: 'app' },
+      { k: 'app-ty', name: 'Yards', line: 'Traverse Lawn & Landscape', href: '/ty-25604fff/', ic: 'app' },
+      { k: 'app-ts', name: 'Solar', line: 'TraverseSolar', href: '/ts-016064fc/', ic: 'app' },
+      { k: 'app-tq', name: 'Pest', line: 'TraversePest', href: '/tq-9cf8d9de/', ic: 'app' },
+      { k: 'app-tg', name: 'Security', line: 'TraverseSecurity', href: '/tg-3b0b89e7/', ic: 'app' },
+      { k: 'app-hl', name: 'Houston', line: 'Houston Lawn (test install)', href: '/hl-f98938/', ic: 'app' },
+      { k: 'app-tx', name: 'Solar Exit', line: 'The Solar Exit proof of concept', href: '/tx-5e1f0a3c/', ic: 'app' }
+    ] }
   ] },
   /* Numbers (12 Dec 2026, Matthew: "can we make a number bubble for all of the business, and include all the number we pull from data just like
      we do with peak"): home.js numbersCard; every number with its source and as-of time; only numbers we already pull or hold */
