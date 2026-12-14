@@ -133,8 +133,8 @@ const qmock = http.createServer((req, res) => { let bd = ''; req.on('data', (d) 
       return j(201, { id, name: t.name, accountNumber: 'xxxxxxxxxxxx' + t.accountNumber.slice(-4), routingNumber: 'xxxxx' + t.routingNumber.slice(-4), accountType: t.accountType, phone: t.phone, default: false, created: new Date().toISOString() }); }
     if (u.pathname === '/quickbooks/v4/payments/echecks' && req.method === 'POST') { const rid = req.headers['request-id'];
       if (PM.rids[rid]) return j(201, PM.echecks[PM.rids[rid]]);
-      if (!pb || !PM.banks[pb.bankAccountOnFile] || pb.paymentMode !== 'WEB' || !(Number(pb.amount) > 0)) return j(400, { errors: [{ code: 'PMT-4000', message: 'eCheck is invalid' }] });
-      const id = 'ec' + (Object.keys(PM.echecks).length + 1) + crypto.randomBytes(5).toString('hex'); const e = { id, status: PM.next || 'PENDING', amount: pb.amount, paymentMode: 'WEB', description: pb.description, bankAccountOnFile: pb.bankAccountOnFile, authCode: '769-357', created: new Date().toISOString() };
+      if (!pb || !PM.banks[pb.bankAccountOnFile] || !['WEB', 'CCD'].includes(pb.paymentMode) || !(Number(pb.amount) > 0)) return j(400, { errors: [{ code: 'PMT-4000', message: 'eCheck is invalid' }] });
+      const id = 'ec' + (Object.keys(PM.echecks).length + 1) + crypto.randomBytes(5).toString('hex'); const e = { id, status: PM.next || 'PENDING', amount: pb.amount, paymentMode: pb.paymentMode, context: pb.context, description: pb.description, bankAccountOnFile: pb.bankAccountOnFile, authCode: '769-357', created: new Date().toISOString() };
       PM.echecks[id] = e; PM.rids[rid] = id; if (PM.drop) { PM.drop = false; return j(502, { errors: [{ message: 'gateway' }] }); } return j(201, e); }
     const em = u.pathname.match(/^\/quickbooks\/v4\/payments\/echecks\/([^/]+)$/); if (em && req.method === 'GET') return PM.echecks[em[1]] ? j(200, PM.echecks[em[1]]) : j(404, { errors: [{ message: 'not found' }] });
     return j(404, { errors: [{ message: 'not in the stand-in: ' + u.pathname }] }); }
@@ -3587,7 +3587,8 @@ try {
     /* 4. the run: the rest of the first payment, today, against the invoice already out */
     const nInv = Object.keys(QB.invoices).length, nEc = Object.keys(QB.pm.echecks).length;
     R0 = await run(today); RD = dealsRaw()[did]; let P0 = RD.ach.pulls['0']; const ec0 = QB.pm.echecks[P0 && P0.echeck];
-    ok(R0.pulled === 1 && Object.keys(QB.invoices).length === nInv && P0.inv === RD.pay.inv && P0.state === 'sent' && ec0 && ec0.amount === '1500.00' && ec0.bankAccountOnFile === A.bank && ec0.paymentMode === 'WEB', 'the run: the rest of the first payment ($1,500) is debited by eCheck from the bank on file, against the invoice made at signing (no second invoice)');
+    ok(R0.pulled === 1 && Object.keys(QB.invoices).length === nInv && P0.inv === RD.pay.inv && P0.state === 'sent' && ec0 && ec0.amount === '1500.00' && ec0.bankAccountOnFile === A.bank && ec0.paymentMode === 'CCD', 'the run: the rest of the first payment ($1,500) is debited by eCheck from the bank on file, against the invoice made at signing (no second invoice)');
+    ok(ec0.context && ec0.context.deviceInfo && ec0.context.deviceInfo.ipAddress === '127.0.0.1' && readFileSync(join(DLD, 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ach-echeck"/.test(l) && /"mode":"CCD"/.test(l) && /"tid":/.test(l)), '14 Dec: a business account goes as CCD, with the authorizer’s IP as device info; the log keeps the mode and Intuit’s trace id');
     R0 = await run(today); ok(Object.keys(QB.pm.echecks).length === nEc + 1 && R0.waiting === 1 && dealsRaw()[did].ach.pulls['0'].state === 'sent', 'run again the same day: the eCheck is checked, never sent twice');
     ok(!(await b('dealpaycheck', { did })).paid, 'still pending: the proposal isn’t marked paid');
     ec0.status = 'SUCCEEDED'; R0 = await run(today); RD = dealsRaw()[did]; P0 = RD.ach.pulls['0']; const qp0 = QB.qpays[QB.qpays.length - 1];
@@ -3597,10 +3598,11 @@ try {
     ok(readFileSync(join(DLD, 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ach-paid"/.test(l) && l.includes(did)) && readFileSync(join(DLD, 'deals.log'), 'utf8').split('\n').some((l) => /"t":"ach-qbo-payment"/.test(l)), 'the deals log has each step');
     /* 5. 28 days after the deposit: payment 1, its own invoice; returned once, tried once more 3 days later; returned again: paused */
     R0 = await run(plusDays(today, 27)); ok(R0.pulled === 0 && !dealsRaw()[did].ach.pulls['1'], 'the day before: nothing');
-    QB.pm.next = 'DECLINED'; const nInv2 = Object.keys(QB.invoices).length;
+    QB.pm.next = 'PENDING'; const nInv2 = Object.keys(QB.invoices).length;
     R0 = await run(due1); RD = dealsRaw()[did]; let P1 = RD.ach.pulls['1']; const inv1 = QB.invoices[P1 && P1.inv];
+    QB.pm.echecks[P1.echeck].status = 'DECLINED'; R0 = await run(due1); RD = dealsRaw()[did]; P1 = RD.ach.pulls['1'];   /* 14 Dec: a return comes later (sent, then DECLINED); refused at once is case 8b */
     ok(Object.keys(QB.invoices).length === nInv2 + 1 && inv1 && inv1.Line[0].Amount === 3000 && inv1.DueDate === due1 && inv1.AllowOnlineACHPayment === false && inv1.AllowOnlineCreditCardPayment === false && inv1.EmailStatus === 'NotSet' && /autopay/.test(inv1.Line[0].Description) && inv1.CustomerRef.value === A.cust, 'due: its own QuickBooks invoice ($3,000, due that day, not emailed, no pay-online buttons: autopay pays it)');
-    ok(R0.declined === 1 && P1.state === 'retry' && P1.retryOn === plusDays(due1, 3) && P1.tries === 1, 'returned at once: tried once more 3 days later');
+    ok(R0.declined === 1 && P1.state === 'retry' && P1.retryOn === plusDays(due1, 3) && P1.tries === 1, 'returned by the bank after it was sent: tried once more 3 days later');
     let AL = JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.filter((q) => q.k.startsWith('ach-ret:' + did + ':1'));
     ok(AL.some((q) => q.who === 'Matthew Sharpe' && /ACH returned: Autopay Dental’s \$3,000/.test(q.text) && /once more/.test(q.text)), 'the alert: returned, tried once more on the day');
     const nEc2 = Object.keys(QB.pm.echecks).length; R0 = await run(plusDays(due1, 1)); ok(Object.keys(QB.pm.echecks).length === nEc2 && R0.waiting >= 1, 'before the retry day: nothing sent');
@@ -3683,6 +3685,14 @@ try {
     html = await (await fetch(url3)).text(); await post(url3, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'BUSINESS_CHECKING', agree: '1', qbtok: await tokOf('000555666777') });
     QB.invoices[dealsRaw()[did3].pay.inv].Balance = 0; const nEc7 = Object.keys(QB.pm.echecks).length; await run(today);
     ok(dealsRaw()[did3].ach.pulls['0'].state === 'skip' && Object.keys(QB.pm.echecks).length === nEc7, 'its invoice already paid another way: skipped, nothing debited');
+    /* 8b. 14 Dec 2026 (Zenith): QuickBooks refuses it in the same answer: never tried again, paused at once, Matthew told to ask support */
+    const S9 = await signDeal(), did9 = S9.did, url9 = (S9.copy.text.match(/https?:\/\/\S+autopay\.php\?d=d[0-9a-f]{10}&token=[0-9a-f]{32}/) || [''])[0];
+    html = await (await fetch(url9)).text(); await post(url9, { ft: ft(html), th: thOf(html), typed: 'Ana Autopay', title: 'Owner', acct: 'PERSONAL_CHECKING', agree: '1', qbtok: await tokOf('000135792468') });
+    QB.pm.next = 'DECLINED'; R0 = await run(today); QB.pm.next = 'PENDING'; let R9 = dealsRaw()[did9]; let P9 = R9.ach.pulls['0']; const ec9 = QB.pm.echecks[P9.echeck];
+    ok(ec9 && ec9.paymentMode === 'WEB', 'a personal account goes as WEB');
+    ok(P9.state === 'failed' && !P9.retryOn && P9.declines[0].refused && R9.ach.paused && /refused the payment when it was sent/.test(R9.ach.paused.why), 'refused when sent: no retry, autopay paused for them at once');
+    ok(JSON.parse(readFileSync(join(LD, 'alerts.json'), 'utf8')).q.some((q) => q.k.startsWith('ach-ref:' + did9) && q.who === 'Matthew Sharpe' && /^QuickBooks refused autopay \(eCheck /.test(q.text) && /not the bank/.test(q.text) && q.text.includes(ec9.id)) && lines('jv-out.jsonl').map((l) => JSON.parse(l)).some((m) => /^Peak: QuickBooks REFUSED/.test(m.text) && m.text.includes(ec9.id)), 'Matthew gets the alert and a J.A.R.V.I.S. message with the eCheck id to give QuickBooks support');
+    const nEc9b = Object.keys(QB.pm.echecks).length; await run(plusDays(today, 3)); ok(Object.keys(QB.pm.echecks).length === nEc9b, '3 days later: nothing is tried again');
     /* 9. the master switch: Matthew's own login only; production pulls nothing while it is off; production needs reCAPTCHA too */
     const other = client(); await other('signin', { code: addAccount('Ach Other Admin', 'admin') });
     ok((await b('achswitch', { on: true }))._status === 403 && (await other('achswitch', { on: true }))._status === 403 && (await cc('achswitch', { on: true }))._status === 403, 'the switch: not a seller, not another admin, not Claude Check');

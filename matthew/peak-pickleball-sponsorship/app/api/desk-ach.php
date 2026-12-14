@@ -9,12 +9,16 @@
      to this server. Here the token becomes a bank account on file for the sponsor's QuickBooks customer (POST /quickbooks/v4/customers/<id>/
      bank-accounts/createFromToken). The desk keeps only Intuit's id for it and the last 4 digits Intuit shows; never the numbers.
    - On each due day the run (php desk.php achrun, daily) makes the QuickBooks invoice (ACH only) and debits the bank on file by eCheck
-     (POST /quickbooks/v4/payments/echecks, bankAccountOnFile, paymentMode WEB; a Request-Id per deal, payment and try, so a call repeated
+     (POST /quickbooks/v4/payments/echecks, bankAccountOnFile, paymentMode CCD for a business account, WEB for a personal one, the
+     authorizer's IP as context.deviceInfo.ipAddress, Intuit's intuit_tid kept on every one; a Request-Id per deal, payment and try, so a call repeated
      after a dropped connection never debits twice). An eCheck starts PENDING; once Intuit says SUCCEEDED the run records the QuickBooks
      payment against that invoice (CreditCardPayment.CreditChargeResponse.CCTransId = the eCheck id, ProcessPayment, TxnSource IntuitPayment,
      Intuit's way to link a Payments API transaction to its sale and the deposit), so Nathan sees the invoice and its payment together.
    - DECLINED (a return: NSF, closed account ...): the seller and Matthew get an alert; it is tried ONCE more, 3 days later; a second
      return (or a void) pauses autopay for that sponsor and alerts again. Nothing is ever retried a third time.
+   - REFUSED by Intuit when it is sent (14 Dec 2026, Zenith: DECLINED in the same answer, or a 4xx): that is Intuit's own check, not the
+     bank, so it is never tried again (a second refused try counts against Peak's merchant account). Autopay pauses for that sponsor at
+     once and Matthew is told to call QuickBooks Payments support with the eCheck id and Intuit's trace id.
    - A sponsor on autopay never also gets QuickBooks' repeating invoice from Take payment (no double billing): qbTakePay leaves it out, and
      one made before autopay was set up is deleted in QuickBooks; until it is gone the run pulls nothing for that sponsor.
    Needs the Payments scope (com.intuit.quickbooks.payment) on the QuickBooks connection: qbo-app.json "payments": true asks for it on the
@@ -591,17 +595,23 @@ function achPull(array $D, array $p, array $P): string {
     if ($bal > 0 && $bal < $amt) $amt = $bal;
     $P['tries'] = (int) $P['tries'] + 1; $P['amount'] = $amt;
     $rid = achRid('echeck', $did, $k, (string) $P['tries'], (string) $A['bank']);
-    $x = achApi('POST', '/quickbooks/v4/payments/echecks', ['amount' => number_format($amt / 100, 2, '.', ''), 'bankAccountOnFile' => (string) $A['bank'], 'paymentMode' => 'WEB',
-        'description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ', QuickBooks invoice ' . ($P['doc'] ?? $inv), 0, 4000)], $rid);
+    /* 14 Dec 2026 (Zenith's decline): CCD for a business account, WEB for a personal one (NACHA; Intuit allows only these two), and the
+       authorizer's IP from the autopay page as device info, so Intuit's check has more than a typed account to go on */
+    $mode = str_starts_with((string) ($A['acct'] ?? ''), 'PERSONAL') ? 'WEB' : 'CCD';
+    $ec = ['amount' => number_format($amt / 100, 2, '.', ''), 'bankAccountOnFile' => (string) $A['bank'], 'paymentMode' => $mode,
+        'description' => mb_substr((($cu = dlCustom($D)) ? 'Peak Pickleball ' . $cu['title'] : 'Peak Pickleball sponsorship') . ', ' . $p['what'] . ', QuickBooks invoice ' . ($P['doc'] ?? $inv), 0, 4000)];
+    $ip = (string) ($A['auth']['ip'] ?? ''); if (filter_var($ip, FILTER_VALIDATE_IP)) $ec['context'] = ['deviceInfo' => ['ipAddress' => $ip]];
+    $x = achApi('POST', '/quickbooks/v4/payments/echecks', $ec, $rid);
+    $P['tid'] = (string) ($GLOBALS['qbTid'] ?? '');   /* Intuit's trace id for this call, for QuickBooks support */
     if (isset($x['error'])) {
         $s = (int) ($x['s'] ?? 0);
         if ($s === 0 || $s >= 500 || $s === 401) { $P['tries']--; $P['lastErr'] = ['at' => time(), 's' => $s]; achPullSave($did, $k, $P); return 'errors'; }   /* no answer: tried again next run, same Request-Id */
-        $P['echeck'] = ''; $P['status'] = 'DECLINED'; $P['err'] = mb_substr((string) $x['error'], 0, 200); return achDeclined($D, $p, $P);
+        $P['echeck'] = ''; $P['status'] = 'DECLINED'; $P['refused'] = true; $P['err'] = mb_substr((string) $x['error'], 0, 200); return achDeclined($D, $p, $P);
     }
     $P['echeck'] = (string) ($x['j']['id'] ?? ''); $P['status'] = strtoupper((string) ($x['j']['status'] ?? 'PENDING')); $P['sentAt'] = time(); $P['rid'] = $rid; $P['state'] = 'sent';
-    achPullSave($did, $k, $P); dlLog(['t' => 'ach-echeck', 'did' => $did, 'k' => $k, 'inv' => $inv, 'echeck' => $P['echeck'], 'status' => $P['status'], 'amount' => $amt, 'try' => $P['tries']]);
+    achPullSave($did, $k, $P); dlLog(['t' => 'ach-echeck', 'did' => $did, 'k' => $k, 'inv' => $inv, 'echeck' => $P['echeck'], 'status' => $P['status'], 'amount' => $amt, 'try' => $P['tries'], 'mode' => $mode, 'tid' => $P['tid']]);
     if ($P['status'] === 'SUCCEEDED') { achSucceeded($did, $k); return 'paid'; }
-    if (in_array($P['status'], ['DECLINED', 'VOIDED'], true)) return achDeclined(dlAll()[$did], $p, $P);
+    if (in_array($P['status'], ['DECLINED', 'VOIDED'], true)) { $P['refused'] = true; return achDeclined(dlAll()[$did], $p, $P); }   /* refused in the same answer: Intuit's own check */
     return 'pulled';
 }
 /** an eCheck sent before: Intuit's state now */
@@ -641,8 +651,18 @@ function achRecordPay(string $did, string $k): void {
 }
 /** returned: once more 3 days later; a second return (or a void) pauses autopay for this sponsor */
 function achDeclined(array $D, array $p, array $P): string {
-    $did = (string) $D['did']; $k = (string) $p['k']; $again = (int) $P['tries'] < 2 && ($P['status'] ?? '') === 'DECLINED';
-    $P['declines'][] = ['at' => time(), 'status' => (string) ($P['status'] ?? ''), 'echeck' => (string) ($P['echeck'] ?? ''), 'err' => (string) ($P['err'] ?? '')]; unset($P['err']);
+    $did = (string) $D['did']; $k = (string) $p['k']; $refused = !empty($P['refused']); unset($P['refused']);
+    $again = !$refused && (int) $P['tries'] < 2 && ($P['status'] ?? '') === 'DECLINED';
+    $P['declines'][] = ['at' => time(), 'status' => (string) ($P['status'] ?? ''), 'echeck' => (string) ($P['echeck'] ?? ''), 'err' => (string) ($P['err'] ?? ''), 'tid' => (string) ($P['tid'] ?? '')] + ($refused ? ['refused' => true] : []); unset($P['err']);
+    if ($refused) {   /* 14 Dec 2026: Intuit refused it when it was sent; never tried again, paused at once */
+        $P['state'] = 'failed'; achPullSave($did, $k, $P, function (array &$X) { $X['ach']['paused'] = ['at' => time(), 'by' => 'autopay', 'why' => 'QuickBooks refused the payment when it was sent']; });
+        $ref = 'eCheck ' . ((string) ($P['echeck'] ?? '') ?: '(none: refused before one was made)') . (($P['tid'] ?? '') !== '' ? ', trace id ' . $P['tid'] : '');
+        dlLog(['t' => 'ach-refused', 'did' => $did, 'k' => $k, 'status' => (string) ($P['status'] ?? ''), 'echeck' => (string) ($P['echeck'] ?? ''), 'tid' => (string) ($P['tid'] ?? ''), 'try' => (int) $P['tries']]);
+        /* an alert keeps 140 characters: the eCheck id first, the full story in the J.A.R.V.I.S. message below */
+        achAlert($did, 'ach-ref:' . $did . ':' . $k . ':' . (int) $P['tries'], 'QuickBooks refused autopay (eCheck ' . ((string) ($P['echeck'] ?? '') ?: 'none') . '), not the bank: ' . $D['company'] . ' ' . dlUsd((int) $P['amount']) . '. Paused; ask QuickBooks support.');
+        if (function_exists('acNotice')) acNotice('ach-refused:' . $did . ':' . $k, 'Peak: QuickBooks REFUSED ' . $D['company'] . '’s ' . dlUsd((int) $P['amount']) . ' autopay payment when it was sent (' . $ref . '). Autopay is paused for them; send the invoice from QuickBooks instead and ask QuickBooks Payments support why.');
+        return 'declined';
+    }
     if ($again) { $P['state'] = 'retry'; $P['retryOn'] = date('Y-m-d', (int) strtotime(achToday() . ' +' . ACH_RETRY_DAYS . ' days')); achPullSave($did, $k, $P); }
     else { $P['state'] = 'failed'; achPullSave($did, $k, $P, function (array &$X) { $X['ach']['paused'] = ['at' => time(), 'by' => 'autopay', 'why' => 'a payment was returned twice']; }); }
     dlLog(['t' => $again ? 'ach-returned' : 'ach-failed', 'did' => $did, 'k' => $k, 'status' => (string) ($P['status'] ?? ''), 'try' => (int) $P['tries']]);
